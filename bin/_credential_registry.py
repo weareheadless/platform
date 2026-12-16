@@ -192,7 +192,21 @@ def parse_home(home):
     if home.startswith("postgres:"):
         return ("postgres", home[9:])
     if home.startswith("secrets-store:"):
-        return ("secrets-store", home[14:])
+        spec = home[len("secrets-store:"):]
+        scopes = None
+        if "@" in spec:
+            spec, scope_text = spec.split("@", 1)
+            scopes = [part.strip() for part in scope_text.split(",") if part.strip()]
+        if not spec:
+            raise ValueError(f"bad secrets-store home: {home}")
+        return ("secrets-store", spec, scopes)
+    if home.startswith("ai-gateway-key:"):
+        spec = home[len("ai-gateway-key:"):]
+        provider, sep, alias = spec.partition(":")
+        alias = alias if sep and alias else "default"
+        if not provider:
+            raise ValueError(f"bad ai-gateway-key home: {home}")
+        return ("ai-gateway-key", provider, alias)
     selector = None
     if "#" in home:
         base, sel = home.rsplit("#", 1)

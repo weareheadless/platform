@@ -24,6 +24,7 @@ import stat
 import subprocess
 import sys
 import tempfile
+import urllib.error
 import urllib.request
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -38,7 +39,9 @@ def print_plan(cred):
     method = rot.get("method")
     print(f"method: {method}")
     homes = cred.get("homes") or []
-    print("homes to write:" if method in ("generate", "signing-key") else "homes:")
+    if method == "move":
+        homes = [home for home in homes if home != rot.get("source_home")]
+    print("homes to write:" if method in ("generate", "signing-key", "move", "cloudflare-token") else "homes:")
     if homes:
         for home in homes:
             print(f"  - {home}")
@@ -65,12 +68,23 @@ def print_plan(cred):
         print(f"previous home: {rot.get('previous_home')}")
         print(f"jwks url: {rot.get('jwks_url')}")
         print(f"kid prefix: {rot.get('kid_prefix', 'ta')}")
+    if method == "move":
+        print(f"source home: {rot.get('source_home')}")
+    if method == "cloudflare-token":
+        print(f"token name: {rot.get('token_name')}")
+        print(f"permission group: {rot.get('permission_group_id')}")
     if rot.get("runbook"):
         print("runbook:")
         print(f"  {rot['runbook']}")
 
 
 CLOUDFLARE_ENV_FILE = os.environ.get("CLOUDFLARE_ENV_FILE", "/SOCIAL/configs/cloudflare.env")
+CF_API_BASE = os.environ.get("CLOUDFLARE_API_BASE", "https://api.cloudflare.com/client/v4")
+SECRETS_STORE_ID = os.environ.get(
+    "SECRETS_STORE_ID", "ba88b39e3bf346f0b2c4ebd4155a195d"
+)
+AI_GATEWAY_ID = os.environ.get("AI_GATEWAY_ID", "weareheadless")
+SECRETS_STORE_SCOPES = ("workers", "ai_gateway")
 
 
 def _command_env(api_token_env=None):
@@ -109,6 +123,105 @@ def _command_env(api_token_env=None):
             raise RuntimeError(f"token environment variable is empty: {api_token_env}")
         env["CLOUDFLARE_API_TOKEN"] = token
     return env
+
+
+def _cf_credentials(token_env=None):
+    """Cloudflare account id and API token from env/file; never printed."""
+    account_id = os.environ.get("CLOUDFLARE_ACCOUNT_ID")
+    loaded = {}
+    try:
+        with open(CLOUDFLARE_ENV_FILE, "r", encoding="utf-8") as fh:
+            for line in fh:
+                s = line.strip()
+                if not s or s.startswith("#") or "=" not in s:
+                    continue
+                key, _, val = s.partition("=")
+                key = key.strip()
+                val = val.strip()
+                if len(val) >= 2 and val[0] == val[-1] and val[0] in ('"', "'"):
+                    val = val[1:-1]
+                loaded[key] = val
+    except OSError:
+        pass
+    if not account_id:
+        account_id = loaded.get("CLOUDFLARE_ACCOUNT_ID")
+    token_env = token_env or "CLOUDFLARE_SANDBOX_TOKEN"
+    token = os.environ.get(token_env) or loaded.get(token_env)
+    if not account_id:
+        raise RuntimeError("CLOUDFLARE_ACCOUNT_ID is empty")
+    if not token:
+        raise RuntimeError(f"token environment variable is empty: {token_env}")
+    return account_id, token
+
+
+def _cf_request(method, path, body=None, token_env=None):
+    """Call the Cloudflare API; error messages never include values or bodies."""
+    account_id, token = _cf_credentials(token_env)
+    url = f"{CF_API_BASE}/accounts/{account_id}{path}"
+    data = None if body is None else json.dumps(body).encode("utf-8")
+    request = urllib.request.Request(
+        url,
+        data=data,
+        method=method,
+        headers={
+            "Authorization": f"Bearer {token}",
+            "Content-Type": "application/json",
+            "User-Agent": "headless-credential-registry/1",
+        },
+    )
+    try:
+        with urllib.request.urlopen(request, timeout=30) as response:
+            raw = response.read()
+            parsed = json.loads(raw.decode("utf-8")) if raw else {}
+            return response.status, parsed
+    except urllib.error.HTTPError as exc:
+        message = ""
+        try:
+            parsed = json.loads(exc.read().decode("utf-8"))
+            errors = parsed.get("errors") if isinstance(parsed, dict) else None
+            if isinstance(errors, list):
+                message = "; ".join(
+                    str(item.get("message", ""))
+                    for item in errors
+                    if isinstance(item, dict)
+                )[:300]
+        except Exception:  # noqa: BLE001 - never echo a raw API body
+            message = ""
+        suffix = f" ({message})" if message else ""
+        raise RuntimeError(f"Cloudflare API {method} {path} failed: HTTP {exc.code}{suffix}") from exc
+
+
+def _cf_list(path, token_env=None):
+    items = []
+    page = 1
+    while True:
+        sep = "&" if "?" in path else "?"
+        _status, body = _cf_request(
+            "GET", f"{path}{sep}per_page=100&page={page}", token_env=token_env
+        )
+        result = body.get("result") if isinstance(body, dict) else None
+        if isinstance(result, list):
+            items.extend(result)
+        info = body.get("result_info") if isinstance(body, dict) else None
+        total_pages = None
+        if isinstance(info, dict):
+            total_pages = info.get("total_pages")
+            if total_pages is None:
+                total = info.get("total_count")
+                per_page = info.get("per_page") or 100
+                if isinstance(total, (int, float)) and per_page:
+                    total_pages = max(1, (int(total) + int(per_page) - 1) // int(per_page))
+        if not isinstance(result, list):
+            break
+        if total_pages is not None:
+            if page >= int(total_pages):
+                break
+        elif len(result) < 100:
+            break
+        page += 1
+        if page > 100:
+            break
+    return items
 
 
 def run_command(action, stdin_bytes=None):
@@ -188,18 +301,23 @@ except Exception:
         raise RuntimeError("sudo atomic write failed")
 
 
-def write_env_homes(path, keys, value):
-    """Atomically set every key in one host env file to value; keep mode/owner."""
+def write_env_values(path, values):
+    """Atomically set keys in a host env file; create a missing file at 0600."""
     target = os.path.realpath(path)
-    st = os.stat(target)
-    original = cr.read_file_bytes(path)
+    try:
+        st = os.stat(target)
+        mode, uid, gid = st.st_mode, st.st_uid, st.st_gid
+        original = cr.read_file_bytes(path)
+    except FileNotFoundError:
+        mode, uid, gid = 0o600, os.getuid(), os.getgid()
+        original = b""
     text = original.decode("utf-8", "replace")
     lines = text.splitlines(keepends=True)
-    remaining = set(keys)
+    remaining = dict(values)
     out = []
     for line in lines:
         matched = None
-        for key in keys:
+        for key in values:
             m = re.match(r'^(\s*(?:export\s+)?)' + re.escape(key) + r'(\s*=)(.*?)(\r?\n)?$', line)
             if m:
                 matched = (key, m)
@@ -207,19 +325,24 @@ def write_env_homes(path, keys, value):
         if matched:
             key, m = matched
             newline = m.group(4) or ""
-            out.append(f"{m.group(1)}{key}{m.group(2)}{value}{newline}")
-            remaining.discard(key)
+            out.append(f"{m.group(1)}{key}{m.group(2)}{values[key]}{newline}")
+            remaining.pop(key, None)
         else:
             out.append(line)
     if text and not text.endswith(("\n", "\r")):
         out.append("\n")
     for key in sorted(remaining):
-        out.append(f"{key}={value}\n")
+        out.append(f"{key}={remaining[key]}\n")
     new_bytes = "".join(out).encode("utf-8")
     try:
-        _atomic_write_local(target, new_bytes, st.st_mode, st.st_uid, st.st_gid)
+        _atomic_write_local(target, new_bytes, mode, uid, gid)
     except PermissionError:
-        _atomic_write_sudo(target, new_bytes, st.st_mode, st.st_uid, st.st_gid)
+        _atomic_write_sudo(target, new_bytes, mode, uid, gid)
+
+
+def write_env_homes(path, keys, value):
+    """Atomically set every key in one host env file to value; keep mode/owner."""
+    write_env_values(path, {key: value for key in keys})
 
 
 def _env_json_map_update(path, key, mutate):
@@ -323,11 +446,100 @@ def write_worker_secret(script, secret_name, value, workdir=None, config=None, t
     return True
 
 
+def _parse_store_scopes(scopes):
+    if scopes is None:
+        return ["workers"]
+    out = []
+    for scope in scopes:
+        if scope not in SECRETS_STORE_SCOPES:
+            raise RuntimeError(f"unsupported Secrets Store scope: {scope}")
+        if scope not in out:
+            out.append(scope)
+    if not out:
+        raise RuntimeError("Secrets Store home needs at least one scope")
+    return out
+
+
+def write_secrets_store(name, scopes, value, comment="", token_env=None):
+    """Create or PATCH a Secrets Store secret by name; value stays in the body."""
+    wanted_scopes = _parse_store_scopes(scopes)
+    base = f"/secrets_store/stores/{SECRETS_STORE_ID}/secrets"
+    items = _cf_list(base, token_env=token_env)
+    matches = [
+        item for item in items
+        if isinstance(item, dict) and item.get("name") == name
+    ]
+    if len(matches) > 1:
+        raise RuntimeError(f"multiple Secrets Store secrets named {name}")
+    if matches:
+        secret_id = matches[0].get("id")
+        if not secret_id:
+            raise RuntimeError(f"Secrets Store secret {name} has no id")
+        _cf_request(
+            "PATCH",
+            f"{base}/{secret_id}",
+            {"value": value, "scopes": wanted_scopes},
+            token_env=token_env,
+        )
+        return "updated", secret_id
+    _status, response = _cf_request(
+        "POST",
+        base,
+        [{"name": name, "value": value, "scopes": wanted_scopes, "comment": comment}],
+        token_env=token_env,
+    )
+    result = response.get("result") if isinstance(response, dict) else None
+    secret_id = ""
+    if isinstance(result, list) and result and isinstance(result[0], dict):
+        secret_id = result[0].get("id", "")
+    elif isinstance(result, dict):
+        secret_id = result.get("id", "")
+    return "created", secret_id
+
+
+def write_ai_gateway_key(provider, alias, value, token_env=None):
+    """Ensure a BYOK provider_config exists and its named secret holds value."""
+    secret_name = f"{AI_GATEWAY_ID}_{provider}_{alias}"
+    secret_action, _secret_id = write_secrets_store(
+        secret_name,
+        ["ai_gateway"],
+        value,
+        comment="AI Gateway BYOK key",
+        token_env=token_env,
+    )
+    configs = _cf_list(
+        f"/ai-gateway/gateways/{AI_GATEWAY_ID}/provider_configs", token_env=token_env
+    )
+    existing = [
+        cfg for cfg in configs
+        if isinstance(cfg, dict)
+        and cfg.get("provider_slug") == provider
+        and cfg.get("alias") == alias
+    ]
+    if existing:
+        return secret_name, existing[0].get("id", ""), secret_action, "kept"
+    _status, response = _cf_request(
+        "POST",
+        f"/ai-gateway/gateways/{AI_GATEWAY_ID}/provider_configs",
+        {
+            "alias": alias,
+            "default_config": alias == "default",
+            "provider_slug": provider,
+        },
+        token_env=token_env,
+    )
+    result = response.get("result") if isinstance(response, dict) else {}
+    config_id = result.get("id", "") if isinstance(result, dict) else ""
+    return secret_name, config_id, secret_action, "created"
+
+
 def write_homes(homes, value):
     """Write every home in one phase with the same minted value; return 0 or 2."""
     host_groups = {}
     json_maps = []
     workers = []
+    stores = []
+    gateway_keys = []
     unsupported = []
     for home in homes or []:
         kind = cr.parse_home(home)
@@ -344,23 +556,45 @@ def write_homes(homes, value):
             config = kind[4] if len(kind) > 4 else None
             token_env = kind[5] if len(kind) > 5 else None
             workers.append((kind[1], kind[2], workdir, config, token_env))
+        elif kind[0] == "secrets-store":
+            stores.append((kind[1], kind[2] if len(kind) > 2 else None))
+        elif kind[0] == "ai-gateway-key":
+            gateway_keys.append(
+                (kind[1], kind[2] if len(kind) > 2 else "default")
+            )
         else:
             unsupported.append(home)
     if unsupported:
         print("REFUSED: generate cannot write these homes: " + ", ".join(unsupported), file=sys.stderr)
         return 2
-    for path, keys in host_groups.items():
-        write_env_homes(path, sorted(keys), value)
-        print(f"wrote {path} ({len(keys)} key(s))")
-    for path, key, selector in json_maps:
-        write_json_map_token(path, key, selector, value)
-        print(f"wrote {path} ({key} {selector[0]}={selector[1]})")
-    for script, secret_name, workdir, config, token_env in workers:
-        write_worker_secret(
-            script, secret_name, value, workdir=workdir, config=config, token_env=token_env
-        )
-        suffix = f" (token_env={token_env})" if token_env else ""
-        print(f"wrote worker:{script}:{secret_name}{suffix}")
+    try:
+        for path, keys in host_groups.items():
+            write_env_homes(path, sorted(keys), value)
+            print(f"wrote {path} ({len(keys)} key(s))")
+        for path, key, selector in json_maps:
+            write_json_map_token(path, key, selector, value)
+            print(f"wrote {path} ({key} {selector[0]}={selector[1]})")
+        for name, scopes in stores:
+            action, secret_id = write_secrets_store(name, scopes, value)
+            scope_text = ",".join(_parse_store_scopes(scopes))
+            print(f"wrote secrets-store:{name} ({action}, scopes={scope_text}, id={secret_id})")
+        for provider, alias in gateway_keys:
+            secret_name, config_id, action, config_state = write_ai_gateway_key(
+                provider, alias, value
+            )
+            print(
+                f"wrote ai-gateway-key:{provider}:{alias} "
+                f"(secret {secret_name} {action}, provider_config id={config_id} {config_state})"
+            )
+        for script, secret_name, workdir, config, token_env in workers:
+            write_worker_secret(
+                script, secret_name, value, workdir=workdir, config=config, token_env=token_env
+            )
+            suffix = f" (token_env={token_env})" if token_env else ""
+            print(f"wrote worker:{script}:{secret_name}{suffix}")
+    except RuntimeError as exc:
+        print(f"write failed: {exc}", file=sys.stderr)
+        return 1
     return 0
 
 
@@ -617,6 +851,142 @@ def apply_generate(cred):
     return 0
 
 
+def apply_move(cred):
+    """Copy the current value from its source home to the target homes."""
+    rot = cred.get("rotation") or {}
+    source = rot.get("source_home")
+    if not source:
+        print("REFUSED: move needs source_home", file=sys.stderr)
+        return 2
+    value = cr.home_value(source)
+    if not value:
+        print(f"REFUSED: source home has no value: {source}", file=sys.stderr)
+        return 2
+    targets = [home for home in (cred.get("homes") or []) if home != source]
+    if not targets:
+        print("REFUSED: move has no target homes", file=sys.stderr)
+        return 2
+    rc = write_homes(targets, value)
+    if rc:
+        return rc
+    for action in rot.get("restart") or []:
+        if action.startswith("manual:"):
+            print(f"manual: {action[7:].strip()}")
+            continue
+        print(f"restart: {action}")
+        ok, msg = run_command(action)
+        if not ok:
+            print(f"restart failed: {msg}", file=sys.stderr)
+            return 1
+    for check in rot.get("verify") or []:
+        if check.startswith("manual:"):
+            print(f"verify (manual): {check[7:].strip()}")
+            continue
+        print(f"verify: {check}")
+        ok, msg = run_command(check)
+        if not ok:
+            print(f"verification failed: {msg}", file=sys.stderr)
+            return 1
+    fp = hashlib.sha256(value.encode("utf-8")).hexdigest()[:8]
+    print(f"moved {cred['id']} to new home(s) (sha256:{fp})")
+    return 0
+
+
+def apply_cloudflare_token(cred):
+    """Create a new account-owned API token, write it, verify, then revoke old."""
+    rot = cred.get("rotation") or {}
+    token_name = rot.get("token_name")
+    permission_group = rot.get("permission_group_id")
+    if not token_name or not permission_group:
+        print("REFUSED: cloudflare-token needs token_name and permission_group_id", file=sys.stderr)
+        return 2
+    token_env = rot.get("token_env") or "CLOUDFLARE_SANDBOX_TOKEN"
+    try:
+        account_id, _existing_token = _cf_credentials(token_env)
+    except RuntimeError as exc:
+        print(f"REFUSED: {exc}", file=sys.stderr)
+        return 2
+    body = {
+        "name": token_name,
+        "policies": [
+            {
+                "effect": "allow",
+                "resources": {f"com.cloudflare.api.account.{account_id}": "*"},
+                "permission_groups": [{"id": permission_group}],
+            }
+        ],
+    }
+    try:
+        _status, response = _cf_request("POST", "/tokens", body, token_env=token_env)
+    except RuntimeError as exc:
+        print(f"token create failed: {exc}", file=sys.stderr)
+        return 1
+    result = response.get("result") if isinstance(response, dict) else {}
+    token_id = result.get("id") if isinstance(result, dict) else None
+    value = result.get("value") if isinstance(result, dict) else None
+    if not token_id or not value:
+        print("token create response missing id or value", file=sys.stderr)
+        return 1
+    host_groups = {}
+    for home in cred.get("homes") or []:
+        kind = cr.parse_home(home)
+        if kind[0] != "host" or kind[2] is None:
+            print(f"REFUSED: cloudflare-token cannot write home: {home}", file=sys.stderr)
+            return 2
+        host_groups.setdefault(kind[1], set()).add(kind[2])
+    extra = {}
+    url_key = rot.get("url_key")
+    gateway_id = rot.get("gateway_id")
+    if url_key and gateway_id:
+        extra[url_key] = f"https://gateway.ai.cloudflare.com/v1/{account_id}/{gateway_id}"
+    for path, keys in host_groups.items():
+        values = {key: value for key in keys}
+        values.update(extra)
+        write_env_values(path, values)
+        print(f"wrote {path} ({len(keys)} key(s))")
+    for action in rot.get("restart") or []:
+        if action.startswith("manual:"):
+            print(f"manual: {action[7:].strip()}")
+            continue
+        print(f"restart: {action}")
+        ok, msg = run_command(action)
+        if not ok:
+            print(f"restart failed: {msg}", file=sys.stderr)
+            return 1
+    for check in rot.get("verify") or []:
+        if check.startswith("manual:"):
+            print(f"verify (manual): {check[7:].strip()}")
+            continue
+        print(f"verify: {check}")
+        ok, msg = run_command(check)
+        if not ok:
+            print(f"verification failed: {msg}", file=sys.stderr)
+            return 1
+    try:
+        tokens = _cf_list("/tokens", token_env=token_env)
+    except RuntimeError as exc:
+        print(f"token list failed: {exc}", file=sys.stderr)
+        return 1
+    revoked = []
+    for item in tokens:
+        if (
+            isinstance(item, dict)
+            and item.get("name") == token_name
+            and item.get("id")
+            and item.get("id") != token_id
+        ):
+            try:
+                _cf_request("DELETE", f"/tokens/{item['id']}", token_env=token_env)
+            except RuntimeError as exc:
+                print(f"token revoke failed for {item['id']}: {exc}", file=sys.stderr)
+                return 1
+            revoked.append(item["id"])
+    fp = hashlib.sha256(value.encode("utf-8")).hexdigest()[:8]
+    revoked_text = ", ".join(revoked) if revoked else "none"
+    print(f"rotated {cred['id']} API token {token_id} (revoked {revoked_text}; sha256:{fp})")
+    return 0
+
+
 def main():
     ap = argparse.ArgumentParser(description="Rotate a registered credential (dry-run default).")
     ap.add_argument("id", help="credential id from ops/credentials.yaml")
@@ -643,7 +1013,7 @@ def main():
         if runbook:
             print(f"runbook: {runbook}")
         return 2
-    if method not in ("generate", "signing-key"):
+    if method not in ("generate", "signing-key", "move", "cloudflare-token"):
         print(f"REFUSED: unknown rotation method '{method}'.")
         return 2
     if status != "active":
@@ -656,6 +1026,10 @@ def main():
         return 0
     if method == "signing-key":
         return apply_signing_key(cred)
+    if method == "move":
+        return apply_move(cred)
+    if method == "cloudflare-token":
+        return apply_cloudflare_token(cred)
     return apply_generate(cred)
 
 

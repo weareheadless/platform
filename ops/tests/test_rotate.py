@@ -561,5 +561,467 @@ class SigningKeyRotateTest(unittest.TestCase):
         self.assertIn("JWKS", proc.stderr)
 
 
+class FakeCloudflare:
+    """In-memory Cloudflare API mock; records only hashed values."""
+
+    def __init__(self, account_id, store_id, gateway_id):
+        self.account_id = account_id
+        self.store_id = store_id
+        self.gateway_id = gateway_id
+        self.requests = []
+        self.secrets = []
+        self.provider_configs = []
+        self.tokens = []
+        self.new_token_id = "new-token-id-0123456789abcdef01"
+        self.new_token_value = "new-fixture-token-value-0123456789abcdef"
+        self.token_counter = 0
+
+    @staticmethod
+    def _sanitize(obj):
+        import hashlib
+        if isinstance(obj, dict):
+            out = {}
+            for key, val in obj.items():
+                if key in ("value", "secret") and isinstance(val, str):
+                    out[key + "_sha256"] = hashlib.sha256(val.encode()).hexdigest()
+                else:
+                    out[key] = FakeCloudflare._sanitize(val)
+            return out
+        if isinstance(obj, list):
+            return [FakeCloudflare._sanitize(item) for item in obj]
+        return obj
+
+    def handle(self, method, raw_path, body):
+        from urllib.parse import parse_qs, urlparse
+        parsed = urlparse(raw_path)
+        path = parsed.path
+        query = parsed.query
+        self.requests.append({
+            "method": method,
+            "path": path,
+            "query": query,
+            "body": self._sanitize(body),
+        })
+        prefix = f"/accounts/{self.account_id}"
+        if not path.startswith(prefix):
+            return 404, {"success": False, "errors": [{"message": "account"}]}
+        p = path[len(prefix):]
+        secrets_base = f"/secrets_store/stores/{self.store_id}/secrets"
+        if p == secrets_base and method == "GET":
+            return 200, {
+                "success": True,
+                "result": list(self.secrets),
+                "result_info": {
+                    "page": 1, "per_page": 100,
+                    "count": len(self.secrets), "total_count": len(self.secrets),
+                },
+            }
+        if p == secrets_base and method == "POST":
+            items = body if isinstance(body, list) else []
+            result = []
+            for item in items:
+                secret_id = f"sec-{len(self.secrets) + 1}"
+                rec = {
+                    "id": secret_id,
+                    "name": item.get("name"),
+                    "scopes": item.get("scopes"),
+                }
+                self.secrets.append(rec)
+                result.append(rec)
+            return 200, {"success": True, "result": result}
+        if p.startswith(secrets_base + "/") and method == "PATCH":
+            secret_id = p.rsplit("/", 1)[-1]
+            for rec in self.secrets:
+                if rec["id"] == secret_id:
+                    if isinstance(body, dict) and "scopes" in body:
+                        rec["scopes"] = body["scopes"]
+                    return 200, {"success": True, "result": rec}
+            return 404, {"success": False, "errors": [{"message": "not found"}]}
+        providers_path = f"/ai-gateway/gateways/{self.gateway_id}/provider_configs"
+        if p == providers_path and method == "GET":
+            return 200, {
+                "success": True,
+                "result": list(self.provider_configs),
+                "result_info": {
+                    "page": 1, "per_page": 100,
+                    "count": len(self.provider_configs),
+                    "total_count": len(self.provider_configs),
+                },
+            }
+        if p == providers_path and method == "POST":
+            cfg = {
+                "id": f"cfg-{len(self.provider_configs) + 1}",
+                "gateway_id": self.gateway_id,
+            }
+            if isinstance(body, dict):
+                cfg.update(body)
+            self.provider_configs.append(cfg)
+            return 200, {"success": True, "result": cfg}
+        if p == "/tokens" and method == "GET":
+            return 200, {
+                "success": True,
+                "result": list(self.tokens),
+                "result_info": {
+                    "page": 1, "per_page": 100,
+                    "count": len(self.tokens), "total_count": len(self.tokens),
+                },
+            }
+        if p == "/tokens" and method == "POST":
+            self.token_counter += 1
+            token_id = self.new_token_id
+            if self.token_counter > 1:
+                token_id = f"new-token-id-0123456789abcdef{self.token_counter:02d}"
+            name = body.get("name") if isinstance(body, dict) else None
+            self.tokens.append({"id": token_id, "name": name, "status": "active"})
+            return 200, {
+                "success": True,
+                "result": {
+                    "id": token_id,
+                    "name": name,
+                    "status": "active",
+                    "value": self.new_token_value,
+                },
+            }
+        if p.startswith("/tokens/") and method == "DELETE":
+            token_id = p.rsplit("/", 1)[-1]
+            self.tokens = [t for t in self.tokens if t.get("id") != token_id]
+            return 200, {"success": True, "result": {"id": token_id}}
+        return 404, {"success": False, "errors": [{"message": "unhandled"}]}
+
+
+class CloudflareHomeTest(unittest.TestCase):
+    def setUp(self):
+        import json, threading
+        from http.server import BaseHTTPRequestHandler, HTTPServer
+        self.tmp = tempfile.TemporaryDirectory()
+        self.base = self.tmp.name
+        self.account_id = "acctfixture012345678901234567890"
+        self.store_id = "storefixture"
+        self.gateway_id = "weareheadless"
+        self.app = FakeCloudflare(self.account_id, self.store_id, self.gateway_id)
+        app = self.app
+
+        class Handler(BaseHTTPRequestHandler):
+            def _serve(self, method):
+                length = int(self.headers.get("content-length") or 0)
+                raw = self.rfile.read(length) if length else b""
+                body = json.loads(raw.decode("utf-8")) if raw else None
+                status, payload = app.handle(method, self.path, body)
+                data = json.dumps(payload).encode("utf-8")
+                self.send_response(status)
+                self.send_header("content-type", "application/json")
+                self.send_header("content-length", str(len(data)))
+                self.end_headers()
+                self.wfile.write(data)
+
+            def do_GET(self):
+                self._serve("GET")
+
+            def do_POST(self):
+                self._serve("POST")
+
+            def do_PATCH(self):
+                self._serve("PATCH")
+
+            def do_DELETE(self):
+                self._serve("DELETE")
+
+            def log_message(self, *args):
+                pass
+
+        self.server = HTTPServer(("127.0.0.1", 0), Handler)
+        self.thread = threading.Thread(target=self.server.serve_forever, daemon=True)
+        self.thread.start()
+        self.addCleanup(self.server.shutdown)
+        self.addCleanup(self.server.server_close)
+        self.base_url = f"http://127.0.0.1:{self.server.server_address[1]}"
+        self.cf_env = os.path.join(self.base, "cloudflare.env")
+        with open(self.cf_env, "w", encoding="utf-8") as fh:
+            fh.write(
+                f"CLOUDFLARE_ACCOUNT_ID={self.account_id}\n"
+                "CLOUDFLARE_SANDBOX_TOKEN=sandbox-fixture-token-not-real\n"
+            )
+        os.chmod(self.cf_env, 0o600)
+        self.registry = os.path.join(self.base, "credentials.yaml")
+        self.base_env = {
+            "CLOUDFLARE_ENV_FILE": self.cf_env,
+            "CLOUDFLARE_API_BASE": self.base_url,
+            "SECRETS_STORE_ID": self.store_id,
+            "AI_GATEWAY_ID": self.gateway_id,
+            "CLOUDFLARE_ACCOUNT_ID": self.account_id,
+            "CLOUDFLARE_SANDBOX_TOKEN": "sandbox-fixture-token-not-real",
+        }
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def write_registry(self, homes, rotation_lines):
+        lines = [
+            "credentials:",
+            "  - id: sample-token",
+            "    names:",
+            "      - consumer: sample",
+            "        name: SAMPLE_TOKEN",
+            "    class: ai",
+            "    issuer: test",
+            "    verifiers:",
+            "      - test",
+            "    homes:",
+        ]
+        for home in homes:
+            lines.append(f"      - {home}")
+        lines += [
+            "    consumers:",
+            "      - sample.service",
+            "    rotation:",
+        ]
+        for line in rotation_lines:
+            lines.append(f"      {line}")
+        lines += [
+            "    status: active",
+            '    notes: "fixture"',
+            "",
+        ]
+        with open(self.registry, "w", encoding="utf-8") as fh:
+            fh.write("\n".join(lines))
+
+    def run_rotate(self, *args, extra_env=None):
+        env = os.environ.copy()
+        env.update(self.base_env)
+        if extra_env:
+            env.update(extra_env)
+        return subprocess.run(
+            [SCRIPT, "sample-token", "--registry", self.registry, *args],
+            capture_output=True, text=True, env=env,
+        )
+
+    def printed_fingerprint(self, proc):
+        m = re.search(r"\(sha256:([0-9a-f]{8})\)", proc.stdout)
+        self.assertIsNotNone(m, proc.stdout)
+        return m.group(1)
+
+    def secret_requests(self, method):
+        return [
+            r for r in self.app.requests
+            if r["method"] == method
+            and "/secrets_store/stores/" in r["path"]
+            and r["path"].endswith("/secrets")
+        ]
+
+    def test_secrets_store_home_creates_secret_with_value_in_body(self):
+        self.write_registry(
+            ["secrets-store:worker-secret@workers,ai_gateway"],
+            ["method: generate", "restart: []", "verify: []"],
+        )
+        proc = self.run_rotate("--apply")
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        fp = self.printed_fingerprint(proc)
+        self.assertIn("wrote secrets-store:worker-secret (created, scopes=workers,ai_gateway", proc.stdout)
+        posts = self.secret_requests("POST")
+        self.assertEqual(len(posts), 1)
+        items = posts[0]["body"]
+        self.assertEqual(len(items), 1)
+        self.assertEqual(items[0]["name"], "worker-secret")
+        self.assertEqual(items[0]["scopes"], ["workers", "ai_gateway"])
+        self.assertEqual(items[0]["value_sha256"][:8], fp)
+        self.assertEqual(self.secret_requests("PATCH"), [])
+        self.assertEqual(len(self.app.secrets), 1)
+        self.assertNotIn("value", self.app.secrets[0])
+
+    def test_secrets_store_home_patches_existing_secret(self):
+        self.app.secrets.append({"id": "sec-existing", "name": "worker-secret", "scopes": ["workers"]})
+        self.write_registry(
+            ["secrets-store:worker-secret@workers"],
+            ["method: generate", "restart: []", "verify: []"],
+        )
+        proc = self.run_rotate("--apply")
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        fp = self.printed_fingerprint(proc)
+        self.assertIn("wrote secrets-store:worker-secret (updated, scopes=workers, id=sec-existing)", proc.stdout)
+        patches = [
+            r for r in self.app.requests
+            if r["method"] == "PATCH" and r["path"].endswith("/secrets/sec-existing")
+        ]
+        self.assertEqual(len(patches), 1)
+        self.assertEqual(patches[0]["body"]["scopes"], ["workers"])
+        self.assertEqual(patches[0]["body"]["value_sha256"][:8], fp)
+        self.assertEqual(self.secret_requests("POST"), [])
+
+    def test_ai_gateway_key_home_creates_secret_and_provider_config(self):
+        self.write_registry(
+            ["ai-gateway-key:opencode-go:team"],
+            ["method: generate", "restart: []", "verify: []"],
+        )
+        proc = self.run_rotate("--apply")
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        fp = self.printed_fingerprint(proc)
+        self.assertIn("wrote ai-gateway-key:opencode-go:team", proc.stdout)
+        self.assertIn("secret weareheadless_opencode-go_team created", proc.stdout)
+        self.assertIn("provider_config id=cfg-1 created", proc.stdout)
+        posts = self.secret_requests("POST")
+        self.assertEqual(len(posts), 1)
+        item = posts[0]["body"][0]
+        self.assertEqual(item["name"], "weareheadless_opencode-go_team")
+        self.assertEqual(item["scopes"], ["ai_gateway"])
+        self.assertEqual(item["value_sha256"][:8], fp)
+        cfg_posts = [
+            r for r in self.app.requests
+            if r["method"] == "POST" and r["path"].endswith("/provider_configs")
+        ]
+        self.assertEqual(len(cfg_posts), 1)
+        self.assertEqual(
+            cfg_posts[0]["body"],
+            {
+                "alias": "team",
+                "default_config": False,
+                "provider_slug": "opencode-go",
+            },
+        )
+        self.assertEqual(self.app.provider_configs[0]["provider_slug"], "opencode-go")
+        self.assertEqual(self.app.provider_configs[0]["alias"], "team")
+
+    def test_ai_gateway_key_home_updates_existing_secret_and_keeps_config(self):
+        self.app.secrets.append({
+            "id": "sec-existing",
+            "name": "weareheadless_openrouter_default",
+            "scopes": ["ai_gateway"],
+        })
+        self.app.provider_configs.append({
+            "id": "cfg-existing",
+            "provider_slug": "openrouter",
+            "alias": "default",
+            "default_config": True,
+        })
+        self.write_registry(
+            ["ai-gateway-key:openrouter"],
+            ["method: generate", "restart: []", "verify: []"],
+        )
+        proc = self.run_rotate("--apply")
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        fp = self.printed_fingerprint(proc)
+        self.assertIn("secret weareheadless_openrouter_default updated", proc.stdout)
+        self.assertIn("provider_config id=cfg-existing kept", proc.stdout)
+        patches = [
+            r for r in self.app.requests
+            if r["method"] == "PATCH" and r["path"].endswith("/secrets/sec-existing")
+        ]
+        self.assertEqual(len(patches), 1)
+        self.assertEqual(patches[0]["body"]["scopes"], ["ai_gateway"])
+        self.assertEqual(patches[0]["body"]["value_sha256"][:8], fp)
+        cfg_posts = [
+            r for r in self.app.requests
+            if r["method"] == "POST" and r["path"].endswith("/provider_configs")
+        ]
+        self.assertEqual(cfg_posts, [])
+
+    def test_move_reads_source_value_and_writes_new_home_only(self):
+        source = os.path.join(self.base, "llm.env")
+        source_value = "old-fixture-provider-key-0123456789"
+        with open(source, "w", encoding="utf-8") as fh:
+            fh.write(f"OPENCODE={source_value}\nOTHER=keep\n")
+        os.chmod(source, 0o600)
+        before = open(source, encoding="utf-8").read()
+        source_home = f"{source}:OPENCODE"
+        self.write_registry(
+            [source_home, "ai-gateway-key:opencode-go:default"],
+            ["method: move", f"source_home: {source_home}", "restart: []", "verify: []"],
+        )
+        proc = self.run_rotate("--apply")
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        import hashlib
+        expected_fp = hashlib.sha256(source_value.encode()).hexdigest()[:8]
+        self.assertIn(f"moved sample-token to new home(s) (sha256:{expected_fp})", proc.stdout)
+        self.assertEqual(open(source, encoding="utf-8").read(), before)
+        posts = self.secret_requests("POST")
+        self.assertEqual(len(posts), 1)
+        item = posts[0]["body"][0]
+        self.assertEqual(item["name"], "weareheadless_opencode-go_default")
+        self.assertEqual(item["value_sha256"][:8], expected_fp)
+        self.assertNotIn(source_value, proc.stdout + proc.stderr)
+        cfg_posts = [
+            r for r in self.app.requests
+            if r["method"] == "POST" and r["path"].endswith("/provider_configs")
+        ]
+        self.assertEqual(cfg_posts[0]["body"]["default_config"], True)
+
+    def test_cloudflare_token_creates_0600_file_and_revokes_old(self):
+        self.app.tokens.append({
+            "id": "old-token-id-0123456789abcdef",
+            "name": "weareheadless-ai-gateway",
+            "status": "active",
+        })
+        env_dir = os.path.join(self.base, "configs")
+        os.makedirs(env_dir)
+        target = os.path.join(env_dir, "ai-gateway.env")
+        self.write_registry(
+            [f"{target}:AI_GATEWAY_TOKEN"],
+            [
+                "method: cloudflare-token",
+                "token_name: weareheadless-ai-gateway",
+                "permission_group_id: pgfixture",
+                "token_env: CLOUDFLARE_SANDBOX_TOKEN",
+                "gateway_id: weareheadless",
+                "url_key: AI_GATEWAY_URL",
+                "restart: []",
+                "verify: []",
+            ],
+        )
+        proc = self.run_rotate("--apply")
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        import hashlib
+        fp = hashlib.sha256(self.app.new_token_value.encode()).hexdigest()[:8]
+        self.assertEqual(stat.S_IMODE(os.stat(target).st_mode), 0o600)
+        text = open(target, encoding="utf-8").read()
+        lines = {line.split("=", 1)[0]: line.split("=", 1)[1] for line in text.splitlines() if "=" in line}
+        self.assertEqual(lines["AI_GATEWAY_TOKEN"], self.app.new_token_value)
+        self.assertEqual(
+            lines["AI_GATEWAY_URL"],
+            f"https://gateway.ai.cloudflare.com/v1/{self.account_id}/weareheadless",
+        )
+        token_posts = [
+            r for r in self.app.requests
+            if r["method"] == "POST" and r["path"] == f"/accounts/{self.account_id}/tokens"
+        ]
+        self.assertEqual(len(token_posts), 1)
+        body = token_posts[0]["body"]
+        self.assertEqual(body["name"], "weareheadless-ai-gateway")
+        policy = body["policies"][0]
+        self.assertEqual(policy["effect"], "allow")
+        self.assertEqual(policy["permission_groups"], [{"id": "pgfixture"}])
+        self.assertEqual(
+            policy["resources"],
+            {f"com.cloudflare.api.account.{self.account_id}": "*"},
+        )
+        deletes = [r for r in self.app.requests if r["method"] == "DELETE"]
+        self.assertEqual(len(deletes), 1)
+        self.assertTrue(deletes[0]["path"].endswith("/tokens/old-token-id-0123456789abcdef"))
+        self.assertIn("rotated sample-token API token new-token-id-0123456789abcdef01", proc.stdout)
+        self.assertIn("revoked old-token-id-0123456789abcdef", proc.stdout)
+        self.assertIn(f"sha256:{fp}", proc.stdout)
+        self.assertNotIn(self.app.new_token_value, proc.stdout + proc.stderr)
+        self.assertNotIn("old-token-id", proc.stderr)
+
+    def test_cloudflare_token_dry_run_does_not_call_api_or_write(self):
+        target = os.path.join(self.base, "dry.env")
+        self.write_registry(
+            [f"{target}:AI_GATEWAY_TOKEN"],
+            [
+                "method: cloudflare-token",
+                "token_name: weareheadless-ai-gateway",
+                "permission_group_id: pgfixture",
+                "token_env: CLOUDFLARE_SANDBOX_TOKEN",
+                "gateway_id: weareheadless",
+                "url_key: AI_GATEWAY_URL",
+                "restart: []",
+                "verify: []",
+            ],
+        )
+        proc = self.run_rotate("--dry-run")
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        self.assertIn("token name: weareheadless-ai-gateway", proc.stdout)
+        self.assertEqual(self.app.requests, [])
+        self.assertFalse(os.path.exists(target))
+
+
 if __name__ == "__main__":
     unittest.main()
