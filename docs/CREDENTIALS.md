@@ -91,6 +91,19 @@ Out of scope (stays on its box, its own registry entry, no platform consumer): R
 MCP credentials, FYE, operator tooling (OpenCode, OpenChamber, Hermes, Cline, gcloud). They still
 get 0600 and the leak check.
 
+## Status
+- 2026-12-16 wave 1 done: registry, leak check and `bin/rotate` (branch `feat/credential-registry`,
+  worktree `/home/admin/hp-credential-registry`); CrawlSEO HelloAda routes and token removed
+  (release b3f3f49).
+- 2026-12-16 wave 2 done for platform-issued credentials: own tokens for collector, Evidence and
+  Cicero into CrawlSEO and for dashboard and Editorial into Evidence; CrawlSEO `AUTH_SECRET` single
+  name; Cicero `CICERO_TOKEN_ENCRYPTION_KEY` with Meta tokens re-sealed; all Editorial actor tokens
+  rotated after a transcript exposure (`editorial-local` retired); gateway assertion token rotated;
+  tenant assertion key rotated (`ta-2026-12-16` → `-b`, previous published as public key only).
+  Open: `INTERNAL_SERVICE_TOKEN` (CrawlSEO → Cicero social, step 10); issuer-held keys (Clerk,
+  Stripe, OpenRouter, DeepSeek, Wix, Unsplash) rotate once, when they move home in wave 3; the
+  dashboard should accept a public-only previous JWK instead of a placeholder `d`.
+
 ## Waves
 
 1. Registry, leak check, rotate framework; retire dead credentials (revoke at issuer, delete
