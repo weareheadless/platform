@@ -1,4 +1,6 @@
-import { afterEach, describe, expect, it } from "vitest";
+import { createHash } from "node:crypto";
+import { z } from "zod";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { marketResearchLine, sweepMarketResearch, currentWeekKey } from "@/lib/market-research";
 import { HttpEvidenceProviderClient, type ResearchRequestPayload } from "@/lib/evidence-client";
@@ -7,6 +9,48 @@ import type { OwnerContentContext } from "@/lib/content-job-context";
 import type { ContentKind } from "@/lib/content-jobs";
 import { seedBinding, seedCustomer, seedProfile, seedTenant, testDatabase } from "./fixtures/fake-d1";
 import { startStub, type Stub, type StubRequest, type StubReply } from "./fixtures/http-stub";
+
+const crawlseoMocks = vi.hoisted(() => ({ readSiteContext: vi.fn() }));
+vi.mock("@/lib/crawlseo", () => ({ readSiteContext: crawlseoMocks.readSiteContext }));
+
+beforeEach(() => {
+  crawlseoMocks.readSiteContext.mockReset();
+  crawlseoMocks.readSiteContext.mockRejectedValue(new Error("unexpected CrawlSEO call"));
+});
+
+function crawlerContext(overrides: Record<string, unknown> = {}) {
+  return {
+    siteId: "tenant-a-site-crawl",
+    domain: "fixture.invalid",
+    language: "en",
+    country: null,
+    audience: null,
+    topics: [],
+    services: [],
+    competitors: null,
+    brandVoice: null,
+    updatedAt: null,
+    ...overrides,
+  };
+}
+
+/**
+ * The evidence provider's strict `researchRequest.context` shape, copied from
+ * evidence-provider/src/contracts/research-run.ts:61-64. Any extra key is rejected on the wire.
+ */
+const PROVIDER_CONTEXT = z.strictObject({
+  profileRevision: z.number().int().min(1),
+  profileHash: z.string().regex(/^sha256:[0-9a-f]{64}$/),
+});
+
+function hashFields(fields: unknown): string {
+  return `sha256:${createHash("sha256").update(JSON.stringify(fields)).digest("hex")}`;
+}
+
+function expectStrictProviderContext(body: ResearchRequestPayload): void {
+  expect(Object.keys(body.context).sort()).toEqual(["profileHash", "profileRevision"]);
+  expect(PROVIDER_CONTEXT.parse(body.context)).toEqual(body.context);
+}
 
 /** Monday 14 December 2026, 09:00 UTC: ISO week 2026-W51. */
 const T0 = Date.parse("2026-12-14T09:00:00Z");
@@ -148,11 +192,26 @@ describe("weekly market research sweep", () => {
         window: { from: "2026-12-07T09:00:00Z", to: "2026-12-14T09:00:00Z" },
         geography: null,
       },
-      context: { profileRevision: 3, profileHash: expect.stringMatching(/^sha256:[0-9a-f]{64}$/) },
+      context: {
+        profileRevision: 3,
+        profileHash: expect.stringMatching(/^sha256:[0-9a-f]{64}$/),
+      },
       budget: { maxSources: 30, maxCostUsd: 1, maxWallSeconds: 900 },
       idempotencyKey: "market:tenant-a:2026-W51",
       requestedBy: { appId: "headless-platform", runId: null, actionId: null },
     });
+    expectStrictProviderContext(body);
+    // The owner hash is byte-identical to the pre-fallback computation (fields only, no source).
+    expect(body.context.profileHash).toBe(
+      hashFields({
+        name: "Fixture Bakery",
+        language: "en",
+        audience: "People who live nearby",
+        market: "Bristol",
+        services: ["baking"],
+        topics: ["bread", "seasonal produce"],
+      }),
+    );
     expect(body.question).toContain("Bristol");
     expect(body.question).toContain("Fixture Bakery");
     expect(body.question).toContain("baking");
@@ -162,7 +221,9 @@ describe("weekly market research sweep", () => {
       evidence_run_id: "run_week_51",
       status: "requested",
       finished_at: null,
+      scope_source: "owner",
     });
+    expect(crawlseoMocks.readSiteContext).not.toHaveBeenCalled();
   });
 
   it("admits at most five customers per tick, oldest-served first", async () => {
@@ -208,19 +269,20 @@ describe("weekly market research sweep", () => {
     expect(after.map((row) => row.customer_id)).toContain("tenant-7");
   });
 
-  it("records skipped for a week when there is no profile or no topic/service to research", async () => {
+  it("records skipped for a week when there is no profile/site mapping or no topic/service in either source", async () => {
     const { database, sqlite } = testDatabase();
     seedCustomer(sqlite, "no-profile");
     seedResearchTenant(sqlite, "empty-profile", { market: "Bristol", topics: [], services: [] });
+    crawlseoMocks.readSiteContext.mockResolvedValue(crawlerContext({ siteId: "empty-profile-site-crawl" }));
     const stub = await stubFor(() => ({ status: 500, json: {} }));
     const provider = providerFor(stub);
 
     const result = await sweepMarketResearch(database, provider, T0);
     expect(result).toMatchObject({ admitted: 2, skipped: 2, started: 0 });
-    expect(researchRow(sqlite, "no-profile")).toMatchObject({ status: "skipped", reason: "no business profile" });
+    expect(researchRow(sqlite, "no-profile")).toMatchObject({ status: "skipped", reason: "no crawlseo_site mapping" });
     expect(researchRow(sqlite, "empty-profile")).toMatchObject({
       status: "skipped",
-      reason: "add what you offer or the topics you cover in Settings",
+      reason: "no topics in business profile or site context",
     });
     expect(stub.requests).toHaveLength(0);
 
@@ -318,6 +380,7 @@ describe("weekly market research sweep", () => {
   it("re-checks a skipped row once the profile changes, using the same customer-week key", async () => {
     const { database, sqlite } = testDatabase();
     seedResearchTenant(sqlite, "tenant-a", { market: "Bristol", topics: [], services: [] });
+    crawlseoMocks.readSiteContext.mockResolvedValue(crawlerContext());
     const stub = await stubFor((request) => {
       if (request.method === "POST" && request.pathname === "/v1/research-runs") {
         return { status: 202, json: { runId: "run_after_settings", status: "queued" } };
@@ -330,7 +393,7 @@ describe("weekly market research sweep", () => {
     expect(first).toMatchObject({ admitted: 1, skipped: 1, started: 0 });
     expect(researchRow(sqlite, "tenant-a")).toMatchObject({
       status: "skipped",
-      reason: "add what you offer or the topics you cover in Settings",
+      reason: "no topics in business profile or site context",
     });
 
     const unchanged = await sweepMarketResearch(database, provider, T0 + 60_000);
@@ -355,6 +418,7 @@ describe("weekly market research sweep", () => {
   it("re-checks a skipped row when only the profile revision changed", async () => {
     const { database, sqlite } = testDatabase();
     seedResearchTenant(sqlite, "tenant-a", { market: "Bristol", topics: [], services: [] });
+    crawlseoMocks.readSiteContext.mockResolvedValue(crawlerContext());
     const stub = await stubFor((request) => {
       if (request.method === "POST" && request.pathname === "/v1/research-runs") {
         return { status: 202, json: { runId: "run_revision", status: "queued" } };
@@ -390,7 +454,7 @@ describe("weekly market research sweep", () => {
     expect(first).toMatchObject({ admitted: 1, skipped: 1, started: 0 });
     expect(researchRow(sqlite, "late-profile")).toMatchObject({
       status: "skipped",
-      reason: "no business profile",
+      reason: "no crawlseo_site mapping",
     });
     const unchanged = await sweepMarketResearch(database, provider, T0 + 60_000);
     expect(unchanged).toMatchObject({ admitted: 0, started: 0 });
@@ -411,6 +475,180 @@ describe("weekly market research sweep", () => {
       status: "requested",
       evidence_run_id: "run_late",
     });
+  });
+
+  it("uses the site's CrawlSEO context when the owner profile is absent, as unconfirmed scope", async () => {
+    const { database, sqlite } = testDatabase();
+    seedCustomer(sqlite, "crawler-only");
+    seedBinding(sqlite, "crawler-only", "crawlseo_site", "crawler-only-crawl");
+    crawlseoMocks.readSiteContext.mockResolvedValue(
+      crawlerContext({
+        siteId: "crawler-only-crawl",
+        language: "fr",
+        country: "FR",
+        topics: ["heat pumps", "HVAC"],
+        services: ["Installation", "Repair"],
+      }),
+    );
+    const stub = await stubFor((request) => {
+      if (request.method === "POST" && request.pathname === "/v1/research-runs") {
+        return { status: 202, json: { runId: "run_crawler", status: "queued" } };
+      }
+      return { status: 501, json: { error: "not implemented" } };
+    });
+
+    const result = await sweepMarketResearch(database, providerFor(stub), T0);
+    expect(result).toMatchObject({ admitted: 1, skipped: 0, started: 1 });
+    expect(crawlseoMocks.readSiteContext).toHaveBeenCalledWith("crawler-only-crawl");
+    const body = stub.requests.find((request) => request.method === "POST")!.body as ResearchRequestPayload;
+    expect(body.scope).toMatchObject({
+      market: "FR",
+      topics: ["heat pumps", "HVAC"],
+      languages: ["fr"],
+    });
+    expectStrictProviderContext(body);
+    expect(researchRow(sqlite, "crawler-only")).toMatchObject({
+      status: "requested",
+      reason: null,
+      evidence_run_id: "run_crawler",
+      scope_source: "crawler_assumed",
+    });
+    const profiles = sqlite.prepare("SELECT COUNT(*) AS count FROM business_profiles WHERE customer_id = ?").get("crawler-only") as {
+      count: number;
+    };
+    expect(profiles.count).toBe(0);
+  });
+
+  it("falls back to crawler-extracted services when the owner profile has no topics/services", async () => {
+    const { database, sqlite } = testDatabase();
+    seedResearchTenant(sqlite, "empty-owner", { market: "Bristol", topics: [], services: [] });
+    crawlseoMocks.readSiteContext.mockResolvedValue(
+      crawlerContext({
+        siteId: "empty-owner-site-crawl",
+        language: "es",
+        country: "ES",
+        topics: [],
+        services: ["Roofing", "Gutters", "Roofing"],
+      }),
+    );
+    const before = sqlite
+      .prepare("SELECT topics_json, services_json, updated_at, revision FROM business_profiles WHERE customer_id = ?")
+      .get("empty-owner") as Record<string, unknown>;
+    const stub = await stubFor((request) => {
+      if (request.method === "POST" && request.pathname === "/v1/research-runs") {
+        return { status: 202, json: { runId: "run_owner_services", status: "queued" } };
+      }
+      return { status: 501, json: { error: "not implemented" } };
+    });
+
+    const result = await sweepMarketResearch(database, providerFor(stub), T0);
+    expect(result).toMatchObject({ admitted: 1, skipped: 0, started: 1 });
+    const body = stub.requests.find((request) => request.method === "POST")!.body as ResearchRequestPayload;
+    expect(body.scope.topics).toEqual(["Roofing", "Gutters"]);
+    expect(body.scope.languages).toEqual(["es"]);
+    expectStrictProviderContext(body);
+    expect(researchRow(sqlite, "empty-owner")).toMatchObject({
+      status: "requested",
+      scope_source: "crawler_assumed",
+    });
+    const after = sqlite
+      .prepare("SELECT topics_json, services_json, updated_at, revision FROM business_profiles WHERE customer_id = ?")
+      .get("empty-owner") as Record<string, unknown>;
+    expect(after).toEqual(before);
+  });
+
+  it("skips with a clear reason when the site context also has no topics or services", async () => {
+    const { database, sqlite } = testDatabase();
+    seedCustomer(sqlite, "no-topics");
+    seedBinding(sqlite, "no-topics", "crawlseo_site", "no-topics-crawl");
+    crawlseoMocks.readSiteContext.mockResolvedValue(crawlerContext({ siteId: "no-topics-crawl", topics: null, services: null }));
+    const stub = await stubFor(() => ({ status: 500, json: {} }));
+
+    const result = await sweepMarketResearch(database, providerFor(stub), T0);
+    expect(result).toMatchObject({ admitted: 1, skipped: 1, started: 0 });
+    expect(researchRow(sqlite, "no-topics")).toMatchObject({
+      status: "skipped",
+      reason: "no topics in business profile or site context",
+      scope_source: null,
+    });
+    expect(stub.requests).toHaveLength(0);
+  });
+
+  it("treats a CrawlSEO read failure as a transient skip and re-admits on the next tick", async () => {
+    const { database, sqlite } = testDatabase();
+    seedCustomer(sqlite, "flaky-context");
+    seedBinding(sqlite, "flaky-context", "crawlseo_site", "flaky-context-crawl");
+    crawlseoMocks.readSiteContext
+      .mockRejectedValueOnce(new Error("CrawlSEO did not answer"))
+      .mockResolvedValue(
+        crawlerContext({
+          siteId: "flaky-context-crawl",
+          topics: ["solar"],
+          language: "de",
+          country: "DE",
+        }),
+      );
+    const stub = await stubFor((request) => {
+      if (request.method === "POST" && request.pathname === "/v1/research-runs") {
+        return { status: 202, json: { runId: "run_flaky", status: "queued" } };
+      }
+      return { status: 501, json: { error: "not implemented" } };
+    });
+    const provider = providerFor(stub);
+
+    const first = await sweepMarketResearch(database, provider, T0);
+    expect(first).toMatchObject({ admitted: 1, skipped: 1, started: 0 });
+    expect(researchRow(sqlite, "flaky-context")).toMatchObject({
+      status: "skipped",
+      reason: "site context unavailable",
+    });
+
+    const retry = await sweepMarketResearch(database, provider, T0 + 60_000);
+    expect(retry).toMatchObject({ admitted: 1, skipped: 0, started: 1 });
+    expect(researchRow(sqlite, "flaky-context")).toMatchObject({
+      status: "requested",
+      reason: null,
+      evidence_run_id: "run_flaky",
+      scope_source: "crawler_assumed",
+    });
+    const posts = stub.requests.filter((request) => request.method === "POST");
+    expect(posts).toHaveLength(1);
+    expect((posts[0]!.body as ResearchRequestPayload).idempotencyKey).toBe("market:flaky-context:2026-W51");
+  });
+
+  it("re-admits a previously skipped 'no business profile' row when site context has topics", async () => {
+    const { database, sqlite } = testDatabase();
+    seedCustomer(sqlite, "legacy-skip");
+    seedBinding(sqlite, "legacy-skip", "crawlseo_site", "legacy-skip-crawl");
+    sqlite
+      .prepare(
+        `INSERT INTO market_research
+          (customer_id, week_key, evidence_run_id, status, reason, requested_at, checked_at, finished_at, profile_revision)
+         VALUES ('legacy-skip', ?, NULL, 'skipped', 'no business profile', ?, ?, ?, NULL)`,
+      )
+      .run(WEEK, "2026-12-14T08:00:00Z", "2026-12-14T08:00:00Z", "2026-12-14T08:00:00Z");
+    crawlseoMocks.readSiteContext.mockResolvedValue(
+      crawlerContext({ siteId: "legacy-skip-crawl", topics: ["plumbing"], language: "en", country: "GB" }),
+    );
+    const stub = await stubFor((request) => {
+      if (request.method === "POST" && request.pathname === "/v1/research-runs") {
+        return { status: 202, json: { runId: "run_legacy", status: "queued" } };
+      }
+      return { status: 501, json: { error: "not implemented" } };
+    });
+
+    const result = await sweepMarketResearch(database, providerFor(stub), T0);
+    expect(result).toMatchObject({ admitted: 1, skipped: 0, started: 1 });
+    expect(researchRow(sqlite, "legacy-skip")).toMatchObject({
+      status: "requested",
+      reason: null,
+      evidence_run_id: "run_legacy",
+      scope_source: "crawler_assumed",
+    });
+    const body = stub.requests.find((request) => request.method === "POST")!.body as ResearchRequestPayload;
+    expect(body.scope.topics).toEqual(["plumbing"]);
+    expectStrictProviderContext(body);
+    expect(body.idempotencyKey).toBe("market:legacy-skip:2026-W51");
   });
 
   it("replays a lost start response with the same idempotency key", async () => {
@@ -671,6 +909,7 @@ describe("jobs page market research line", () => {
       requestedAt: "2026-12-14T09:00:00Z",
       checkedAt: "2026-12-14T09:20:00Z",
       finishedAt: "2026-12-14T09:20:00Z",
+      scopeSource: null,
     };
     expect(marketResearchLine({ ...base, status: "completed" }, T0)).toBe("finished 2026-12-14 09:20Z");
     expect(marketResearchLine({ ...base, status: "completed_with_gaps" }, T0)).toBe("finished 2026-12-14 09:20Z");

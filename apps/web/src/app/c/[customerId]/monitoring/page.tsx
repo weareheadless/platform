@@ -65,6 +65,7 @@ function MarketResearchCell({ row }: { row: MonitoringRow }) {
         {market.weekKey} · <span className="ops-mono">{shortTime(market.time)}</span> ({timeAgo(market.time)})
       </div>
       <small>{marketGaps(market)}</small>
+      {market.scopeSource === "crawler_assumed" ? <small>topics from site crawl (unconfirmed)</small> : null}
       {market.reason ? <small>{market.reason}</small> : null}
       <div><Link href={`${base}/updates`}>Market research →</Link></div>
     </>

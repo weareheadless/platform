@@ -77,12 +77,13 @@ async function seedFixture(sqlite: Database.Database, database: D1Database, now 
 
   const market = sqlite.prepare(
     `INSERT INTO market_research
-       (customer_id, week_key, evidence_run_id, status, reason, requested_at, checked_at, finished_at, profile_revision)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+       (customer_id, week_key, evidence_run_id, status, reason, requested_at, checked_at, finished_at, profile_revision, scope_source)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
   );
-  market.run("customer-a", "2026-W50", "old-run", "completed", null, iso(now - 7 * 86_400_000), iso(now - 7 * 86_400_000 + 300_000), iso(now - 7 * 86_400_000 + 600_000), 1);
-  market.run("customer-a", "2026-W51", "new-run", "completed_with_gaps", null, iso(now - 2 * 3_600_000), iso(now - 2 * 3_600_000 + 300_000), iso(now - 2 * 3_600_000 + 1_200_000), 1);
-  market.run("customer-b", "2026-W51", null, "skipped", "add what you offer or the topics you cover in Settings", iso(now - 3_600_000), iso(now - 3_600_000), iso(now - 3_600_000), 1);
+  market.run("customer-a", "2026-W50", "old-run", "completed", null, iso(now - 7 * 86_400_000), iso(now - 7 * 86_400_000 + 300_000), iso(now - 7 * 86_400_000 + 600_000), 1, "owner");
+  market.run("customer-a", "2026-W51", "new-run", "completed_with_gaps", null, iso(now - 2 * 3_600_000), iso(now - 2 * 3_600_000 + 300_000), iso(now - 2 * 3_600_000 + 1_200_000), 1, "owner");
+  market.run("customer-b", "2026-W51", null, "skipped", "add what you offer or the topics you cover in Settings", iso(now - 3_600_000), iso(now - 3_600_000), iso(now - 3_600_000), 1, null);
+  market.run("customer-d", "2026-W51", "crawler-run", "completed", null, iso(now - 1_800_000), iso(now - 1_800_000 + 300_000), iso(now - 1_800_000 + 600_000), 1, "crawler_assumed");
 
   const firstJob = await createContentJob(
     database,
@@ -245,6 +246,7 @@ describe("agency monitoring read model", () => {
 
     const delta = monitoring.rows.find((row) => row.customerId === "customer-d")!;
     expect(delta.freshness.analytics).toEqual({ state: "not-cached" });
+    expect(delta.marketResearch).toMatchObject({ status: "completed", scopeSource: "crawler_assumed" });
   });
 
   it("reads only exact analytics cache endpoints within the literal project prefix", async () => {
@@ -355,6 +357,7 @@ describe("agency monitoring page", () => {
     expect(html).not.toContain("Old Studio");
     expect(html).toContain("Completed with gaps");
     expect(html).toContain("Gaps: reported");
+    expect(html).toContain("topics from site crawl (unconfirmed)");
     expect(html).toContain("Weekly market note");
     expect(html).toContain("Next run:");
     expect(html).toContain("/c/customer-a/jobs/");

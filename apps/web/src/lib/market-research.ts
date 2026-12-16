@@ -4,10 +4,12 @@
  * The platform's scheduled sweep admits customers, not content jobs: jobs only pin whatever
  * finished market research the provider already has. A row is inserted before the provider is
  * called and the provider's idempotency key is `market:<customer>:<week>`, so a lost start
- * response is replayed safely instead of starting a second paid run. A customer with no profile
- * or no topic/service to research is recorded as skipped for the week, and re-checked once the
- * profile changes after that skip.
+ * response is replayed safely instead of starting a second paid run. A customer whose owner
+ * profile is absent or has no topic/service falls back to the site's CrawlSEO context
+ * (`crawler_assumed`, unconfirmed context only); with neither source the week is recorded as
+ * skipped, and re-checked once the profile changes or a transient site-context read succeeds.
  */
+import { readSiteContext } from "./crawlseo";
 import { all, first } from "./db";
 import type { D1Database } from "./d1";
 import { isoInstant } from "./content-job-schedule";
@@ -35,6 +37,8 @@ export type MarketResearchStatus =
   | "failed"
   | "skipped";
 
+export type MarketResearchScopeSource = "owner" | "crawler_assumed";
+
 export type MarketResearchRow = {
   customerId: string;
   weekKey: string;
@@ -44,6 +48,7 @@ export type MarketResearchRow = {
   requestedAt: string;
   checkedAt: string;
   finishedAt: string | null;
+  scopeSource: MarketResearchScopeSource | null;
 };
 
 export interface MarketResearchProvider {
@@ -64,7 +69,8 @@ export type MarketResearchSweepResult = {
 };
 
 const ROW_COLUMNS = `customer_id AS customerId, week_key AS weekKey, evidence_run_id AS evidenceRunId,
-  status, reason, requested_at AS requestedAt, checked_at AS checkedAt, finished_at AS finishedAt`;
+  status, reason, requested_at AS requestedAt, checked_at AS checkedAt, finished_at AS finishedAt,
+  scope_source AS scopeSource`;
 
 /** The ISO week key of the Monday 00:00 UTC containing `nowMs`, e.g. `2026-W51`. */
 export function currentWeekKey(nowMs: number): string {
@@ -119,8 +125,23 @@ function questionFor(input: {
 }
 
 type BuildResult =
-  | { ok: true; payload: ResearchRequestPayload; profileRevision: number }
+  | {
+      ok: true;
+      payload: ResearchRequestPayload;
+      profileRevision: number;
+      scopeSource: MarketResearchScopeSource;
+    }
   | { ok: false; reason: string; profileRevision: number | null };
+
+function stringList(value: unknown): string[] {
+  return Array.isArray(value)
+    ? value.filter((item): item is string => typeof item === "string" && Boolean(item.trim()))
+    : [];
+}
+
+function stringField(value: unknown): string | null {
+  return typeof value === "string" && value.trim() ? value.trim() : null;
+}
 
 /**
  * The market run needs only the tenant (the customer id) and the CrawlSEO site id, which is
@@ -148,31 +169,71 @@ async function buildRequest(
   nowMs: number,
 ): Promise<BuildResult> {
   const profile = await readProfile(database, customerId);
-  if (!profile) return { ok: false, reason: "no business profile", profileRevision: null };
-  const profileRevision = Math.max(1, profile.revision);
-  const market = (profile.market ?? "").trim() || null;
-  // A market run needs at least one topic: the owner's declared topics, else what they offer.
-  // With neither there is nothing to research, so the week is skipped with an actionable reason.
-  let topics = cleanTopics(profile.topics);
-  if (!topics.length) topics = cleanTopics(profile.services);
-  if (!topics.length) {
-    return {
-      ok: false,
-      reason: "add what you offer or the topics you cover in Settings",
-      profileRevision,
-    };
-  }
+  // The owner's record is the declaration; the row is never invented from a crawl. A profile
+  // that is absent or has no topics/services uses the site's CrawlSEO context instead, marked
+  // as unconfirmed (`crawler_assumed`) on the market_research row. Provenance stays out of the
+  // provider wire contract, whose `context` is a strict { profileRevision, profileHash } object.
+  const profileRevision = Math.max(1, profile?.revision ?? 0);
+  const skippedRevision = profile ? profileRevision : null;
   const site = await readMarketSiteId(database, customerId);
-  if (!site.ok) return { ok: false, reason: site.reason, profileRevision };
+  if (!site.ok) return { ok: false, reason: site.reason, profileRevision: skippedRevision };
 
-  const rawLanguage = (profile.language ?? "").trim().toLowerCase();
+  let scopeSource: MarketResearchScopeSource = "owner";
+  let name: string | null = profile?.name ?? null;
+  let audience: string | null = profile?.audience ?? null;
+  let market: string | null = (profile?.market ?? "").trim() || null;
+  let services: string[] = profile?.services ?? [];
+  let rawLanguage = (profile?.language ?? "").trim().toLowerCase();
+  // A market run needs at least one topic: the owner's declared topics, else what they offer.
+  let topics = profile ? cleanTopics(profile.topics) : [];
+  if (!topics.length && profile) topics = cleanTopics(profile.services);
+
+  if (!topics.length) {
+    scopeSource = "crawler_assumed";
+    if (!site.siteId) {
+      return { ok: false, reason: "no crawlseo_site mapping", profileRevision: skippedRevision };
+    }
+    let context: Awaited<ReturnType<typeof readSiteContext>>;
+    try {
+      context = await readSiteContext(site.siteId);
+    } catch {
+      // A transient read failure is recorded as a skip that the next tick reconsiders.
+      return { ok: false, reason: "site context unavailable", profileRevision: skippedRevision };
+    }
+    if (!context || typeof context !== "object") {
+      return { ok: false, reason: "site context unavailable", profileRevision: skippedRevision };
+    }
+    const crawlerServices = cleanTopics(stringList(context.services));
+    topics = cleanTopics(stringList(context.topics));
+    if (!topics.length) topics = crawlerServices;
+    if (!topics.length) {
+      return {
+        ok: false,
+        reason: "no topics in business profile or site context",
+        profileRevision: skippedRevision,
+      };
+    }
+    const crawlerLanguage = stringField(context.language)?.toLowerCase() ?? null;
+    rawLanguage = crawlerLanguage || rawLanguage || "en";
+    // The site-context read carries `country`; also accept market/location if the endpoint
+    // grows them, so the location context is never dropped when present.
+    const contextRecord = context as unknown as Record<string, unknown>;
+    const crawlerMarket =
+      stringField(contextRecord.market) ??
+      stringField(contextRecord.location) ??
+      stringField(context.country);
+    market = crawlerMarket ?? market;
+    services = crawlerServices.length ? crawlerServices : services;
+    audience = audience ?? stringField(context.audience);
+  }
+
   const languages = [rawLanguage || "en"];
   const usedFields = {
-    name: profile.name ?? null,
+    name,
     language: rawLanguage || "en",
-    audience: profile.audience ?? null,
+    audience,
     market,
-    services: profile.services,
+    services,
     topics,
   };
   const profileHash = `sha256:${await sha256Hex(JSON.stringify(usedFields))}`;
@@ -183,10 +244,10 @@ async function buildRequest(
     siteId: site.siteId,
     purpose: "market",
     question: questionFor({
-      name: profile.name,
+      name,
       market,
-      audience: profile.audience,
-      services: profile.services,
+      audience,
+      services,
       topics,
     }),
     scope: {
@@ -206,7 +267,7 @@ async function buildRequest(
     idempotencyKey: `market:${customerId}:${weekKey}`,
     requestedBy: { appId: "headless-platform", runId: null, actionId: null },
   };
-  return { ok: true, payload, profileRevision };
+  return { ok: true, payload, profileRevision, scopeSource };
 }
 
 function mapProviderStatus(status: string): MarketResearchStatus {
@@ -247,6 +308,7 @@ async function insertRow(
     status: "requested" | "skipped";
     reason: string | null;
     profileRevision: number | null;
+    scopeSource: MarketResearchScopeSource | null;
     nowIso: string;
   },
 ): Promise<boolean> {
@@ -254,8 +316,8 @@ async function insertRow(
   const result = await database
     .prepare(
       `INSERT INTO market_research
-        (customer_id, week_key, evidence_run_id, status, reason, requested_at, checked_at, finished_at, profile_revision)
-       VALUES (?1, ?2, NULL, ?3, ?4, ?5, ?5, ?6, ?7)
+        (customer_id, week_key, evidence_run_id, status, reason, requested_at, checked_at, finished_at, profile_revision, scope_source)
+       VALUES (?1, ?2, NULL, ?3, ?4, ?5, ?5, ?6, ?7, ?8)
        ON CONFLICT (customer_id, week_key) DO NOTHING`,
     )
     .bind(
@@ -266,6 +328,7 @@ async function insertRow(
       input.nowIso,
       finishedAt,
       input.profileRevision,
+      input.scopeSource,
     )
     .run();
   return (result.meta.changes ?? 0) > 0;
@@ -280,6 +343,7 @@ async function updateSkippedRow(
     previousCheckedAt: string;
     reason: string;
     profileRevision: number | null;
+    scopeSource: MarketResearchScopeSource | null;
     nowIso: string;
   },
 ): Promise<boolean> {
@@ -287,7 +351,7 @@ async function updateSkippedRow(
     .prepare(
       `UPDATE market_research
           SET status = 'skipped', evidence_run_id = NULL, reason = ?4, requested_at = ?5,
-              checked_at = ?5, finished_at = ?5, profile_revision = ?6
+              checked_at = ?5, finished_at = ?5, profile_revision = ?6, scope_source = ?7
         WHERE customer_id = ?1 AND week_key = ?2 AND status = 'skipped' AND checked_at = ?3`,
     )
     .bind(
@@ -297,6 +361,7 @@ async function updateSkippedRow(
       input.reason,
       input.nowIso,
       input.profileRevision,
+      input.scopeSource,
     )
     .run();
   return (result.meta.changes ?? 0) > 0;
@@ -310,6 +375,7 @@ async function claimSkippedRow(
     weekKey: string;
     previousCheckedAt: string;
     profileRevision: number;
+    scopeSource: MarketResearchScopeSource;
     nowIso: string;
   },
 ): Promise<boolean> {
@@ -317,7 +383,7 @@ async function claimSkippedRow(
     .prepare(
       `UPDATE market_research
           SET status = 'requested', evidence_run_id = NULL, reason = NULL, requested_at = ?4,
-              checked_at = ?4, finished_at = NULL, profile_revision = ?5
+              checked_at = ?4, finished_at = NULL, profile_revision = ?5, scope_source = ?6
         WHERE customer_id = ?1 AND week_key = ?2 AND status = 'skipped' AND checked_at = ?3`,
     )
     .bind(
@@ -326,6 +392,7 @@ async function claimSkippedRow(
       input.previousCheckedAt,
       input.nowIso,
       input.profileRevision,
+      input.scopeSource,
     )
     .run();
   return (result.meta.changes ?? 0) > 0;
@@ -403,12 +470,16 @@ async function admitCustomers(
           WHERE m.customer_id IS NULL
              OR (
                m.status = 'skipped'
-               AND p.id IS NOT NULL
                AND (
-                 m.reason = 'no business profile'
-                 OR p.updated_at > m.checked_at
-                 OR p.created_at > m.checked_at
-                 OR (m.profile_revision IS NOT NULL AND p.revision <> m.profile_revision)
+                 m.reason IN ('no business profile', 'site context unavailable')
+                 OR (
+                   p.id IS NOT NULL
+                   AND (
+                     p.updated_at > m.checked_at
+                     OR p.created_at > m.checked_at
+                     OR (m.profile_revision IS NOT NULL AND p.revision <> m.profile_revision)
+                   )
+                 )
                )
              )
           ORDER BY COALESCE(
@@ -431,6 +502,7 @@ async function admitCustomers(
             status: "skipped",
             reason: built.reason,
             profileRevision: built.profileRevision,
+            scopeSource: null,
             nowIso,
           })
         : await updateSkippedRow(database, {
@@ -439,6 +511,7 @@ async function admitCustomers(
             previousCheckedAt: candidate.previousCheckedAt,
             reason: built.reason,
             profileRevision: built.profileRevision,
+            scopeSource: null,
             nowIso,
           });
       if (recorded) counts.skipped += 1;
@@ -451,6 +524,7 @@ async function admitCustomers(
           status: "requested",
           reason: null,
           profileRevision: built.profileRevision,
+          scopeSource: built.scopeSource,
           nowIso,
         })
       : await claimSkippedRow(database, {
@@ -458,6 +532,7 @@ async function admitCustomers(
           weekKey,
           previousCheckedAt: candidate.previousCheckedAt,
           profileRevision: built.profileRevision,
+          scopeSource: built.scopeSource,
           nowIso,
         });
     if (!claimed) continue;

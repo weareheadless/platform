@@ -16,6 +16,8 @@ export type MonitoringMarketResearch = {
   requestedAt: string;
   checkedAt: string;
   finishedAt: string | null;
+  /** Where the week's scope came from: owner profile or unconfirmed site crawl. */
+  scopeSource: string | null;
   /** The newest recorded timestamp for the row: finished, else last checked, else requested. */
   time: string;
 };
@@ -139,11 +141,12 @@ export async function readAgencyMonitoring(
       requestedAt: string;
       checkedAt: string;
       finishedAt: string | null;
+      scopeSource: string | null;
     }>(
       database.prepare(
         `SELECT c.id AS customerId, m.week_key AS weekKey, m.evidence_run_id AS evidenceRunId,
                 m.status, m.reason, m.requested_at AS requestedAt, m.checked_at AS checkedAt,
-                m.finished_at AS finishedAt
+                m.finished_at AS finishedAt, m.scope_source AS scopeSource
            FROM customers c
            JOIN market_research m
              ON m.customer_id = c.id
@@ -287,6 +290,7 @@ export async function readAgencyMonitoring(
       requestedAt: row.requestedAt,
       checkedAt: row.checkedAt,
       finishedAt: row.finishedAt,
+      scopeSource: row.scopeSource ?? null,
       time: row.finishedAt ?? row.checkedAt ?? row.requestedAt,
     });
   }
