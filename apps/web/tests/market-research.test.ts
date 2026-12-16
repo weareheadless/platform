@@ -212,9 +212,10 @@ describe("weekly market research sweep", () => {
         topics: ["bread", "seasonal produce"],
       }),
     );
-    expect(body.question).toContain("Bristol");
-    expect(body.question).toContain("Fixture Bakery");
-    expect(body.question).toContain("baking");
+    expect(body.question).toBe(
+      "What changed this week in bread, seasonal produce that matters to People who live nearby in Bristol? Include notable news, developments, and anything customers are asking about. Context — business: Fixture Bakery; services: baking; topics: bread, seasonal produce.",
+    );
+    expect(body.question).not.toContain("Prices, supply, demand, regulation");
     expect(researchRow(sqlite, "tenant-a")).toMatchObject({
       customer_id: "tenant-a",
       week_key: "2026-W51",
@@ -289,6 +290,85 @@ describe("weekly market research sweep", () => {
     const retry = await sweepMarketResearch(database, provider, T0 + 60_000);
     expect(retry.admitted).toBe(0);
     expect(stub.requests).toHaveLength(0);
+  });
+
+  it("asks a neutral question from the supplied fields and generic customer wording when audience and market are absent", async () => {
+    const { database, sqlite } = testDatabase();
+    seedResearchTenant(sqlite, "plain", {
+      name: "Plain Studio",
+      market: null,
+      audience: null,
+      topics: ["garden design", "planting"],
+      services: ["consulting"],
+      language: null,
+    });
+    updateProfile(sqlite, "plain", { audience: null, market: null });
+    const stub = await stubFor((request) => {
+      if (request.method === "POST" && request.pathname === "/v1/research-runs") {
+        return { status: 202, json: { runId: "run_plain", status: "queued" } };
+      }
+      return { status: 501, json: { error: "not implemented" } };
+    });
+
+    const result = await sweepMarketResearch(database, providerFor(stub), T0);
+    expect(result.started).toBe(1);
+    const body = stub.requests.find((request) => request.method === "POST")!.body as ResearchRequestPayload;
+    expect(body.question).toBe(
+      "What changed this week in garden design, planting that matters to this business's customers? Include notable news, developments, and anything customers are asking about. Context — business: Plain Studio; services: consulting; topics: garden design, planting.",
+    );
+    expect(body.question).not.toContain("local customers");
+    expect(body.question).not.toContain("Prices, supply, demand, regulation");
+    expect(body.scope.market).toBeNull();
+  });
+
+  it("does not let no-profile skips without a crawlseo_site mapping consume the admission budget", async () => {
+    const { database, sqlite } = testDatabase();
+    const insertSkip = sqlite.prepare(
+      `INSERT INTO market_research
+        (customer_id, week_key, evidence_run_id, status, reason, requested_at, checked_at, finished_at, profile_revision)
+       VALUES (?, ?, NULL, 'skipped', 'no business profile', ?, ?, ?, NULL)`,
+    );
+    for (let index = 1; index <= 6; index += 1) {
+      const id = `legacy-no-site-${index}`;
+      seedCustomer(sqlite, id);
+      insertSkip.run(id, WEEK, "2026-12-14T08:00:00Z", "2026-12-14T08:00:00Z", "2026-12-14T08:00:00Z");
+    }
+    seedCustomer(sqlite, "legacy-with-site");
+    seedBinding(sqlite, "legacy-with-site", "crawlseo_site", "legacy-with-site-crawl");
+    insertSkip.run(
+      "legacy-with-site",
+      WEEK,
+      "2026-12-14T08:05:00Z",
+      "2026-12-14T08:05:00Z",
+      "2026-12-14T08:05:00Z",
+    );
+    crawlseoMocks.readSiteContext.mockResolvedValue(
+      crawlerContext({ siteId: "legacy-with-site-crawl", topics: ["plumbing"], language: "en", country: "GB" }),
+    );
+    const stub = await stubFor((request) => {
+      if (request.method === "POST" && request.pathname === "/v1/research-runs") {
+        return { status: 202, json: { runId: "run_with_site", status: "queued" } };
+      }
+      return { status: 501, json: { error: "not implemented" } };
+    });
+
+    const result = await sweepMarketResearch(database, providerFor(stub), T0);
+    expect(result).toMatchObject({ admitted: 1, skipped: 0, started: 1 });
+    expect(researchRow(sqlite, "legacy-with-site")).toMatchObject({
+      status: "requested",
+      reason: null,
+      evidence_run_id: "run_with_site",
+      scope_source: "crawler_assumed",
+    });
+    for (let index = 1; index <= 6; index += 1) {
+      expect(researchRow(sqlite, `legacy-no-site-${index}`)).toMatchObject({
+        status: "skipped",
+        reason: "no business profile",
+      });
+    }
+    const posts = stub.requests.filter((request) => request.method === "POST");
+    expect(posts).toHaveLength(1);
+    expect((posts[0]!.body as ResearchRequestPayload).tenantId).toBe("legacy-with-site");
   });
 
   it("allows a null market when topics exist and falls back to services for topics", async () => {

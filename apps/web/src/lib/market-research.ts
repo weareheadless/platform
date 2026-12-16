@@ -111,14 +111,15 @@ function questionFor(input: {
   services: string[];
   topics: string[];
 }): string {
-  const audience = input.audience?.trim() || "local customers";
-  const subject = input.market ? `the ${input.market} market` : input.topics.slice(0, 5).join(", ");
-  const base = `What changed this week in ${subject} that matters to ${audience}? Prices, supply, demand, regulation, and notable news.`;
+  const audience = input.audience?.trim() || "this business's customers";
+  const services = input.services.map((item) => item.trim()).filter(Boolean).slice(0, 5);
+  const topics = input.topics.map((item) => item.trim()).filter(Boolean).slice(0, 8);
+  const subject = topics.slice(0, 5).join(", ") || services.join(", ") || "this business's market";
+  const market = input.market?.trim();
+  const base = `What changed this week in ${subject} that matters to ${audience}${market ? ` in ${market}` : ""}? Include notable news, developments, and anything customers are asking about.`;
   const context: string[] = [];
   if (input.name?.trim()) context.push(`business: ${input.name.trim()}`);
-  const services = input.services.map((item) => item.trim()).filter(Boolean).slice(0, 5);
   if (services.length) context.push(`services: ${services.join(", ")}`);
-  const topics = input.topics.slice(0, 8);
   if (topics.length) context.push(`topics: ${topics.join(", ")}`);
   const full = context.length ? `${base} Context — ${context.join("; ")}.` : base;
   return full.slice(0, 2000);
@@ -471,7 +472,23 @@ async function admitCustomers(
              OR (
                m.status = 'skipped'
                AND (
-                 m.reason IN ('no business profile', 'site context unavailable')
+                 (
+                   m.reason = 'no business profile'
+                   AND (
+                     p.id IS NOT NULL
+                     OR EXISTS (
+                       SELECT 1 FROM bindings b
+                        WHERE b.customer_id = c.id AND b.system = 'crawlseo_site'
+                     )
+                   )
+                 )
+                 OR (
+                   m.reason = 'site context unavailable'
+                   AND EXISTS (
+                     SELECT 1 FROM bindings b
+                      WHERE b.customer_id = c.id AND b.system = 'crawlseo_site'
+                   )
+                 )
                  OR (
                    p.id IS NOT NULL
                    AND (
