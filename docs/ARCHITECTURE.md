@@ -142,6 +142,34 @@ deploy key. Target, built on Cloudflare Containers outbound interception
   gateway and attached for their own host (e.g. `www.wixapis.com`), instead of living on the
   container's disk. This is isolation, not shell config.
 
+## Credentials: one place, one owner, one way to rotate
+
+Today credentials live in ~30 env files, per-Worker secrets, a host YAML, tenant `preview.env` and
+`tenant.env` files, Cicero's SQLite, git remotes and copies on container disks, often the same value
+under several names. Target: every credential is in exactly one of three places, listed in one
+registry, and nothing else holds a copy.
+
+| Class | What | Single home | Who can read it |
+|---|---|---|---|
+| **Platform** | app-to-app tokens (one per connection), AI provider keys, GitHub App key, Meta app secret, Stripe, Clerk, Cloudflare API tokens, tenant-assertion signing key, the tenant-store master key | **Cloudflare Secrets Store** (account level), bound by name to the Workers that use them. AI provider keys sit behind **AI Gateway** (BYOK from the store) so every model call, Editorial's, Evidence's and the workspace gateway's, uses one provider chain and one set of keys | only the bound Workers; values are not readable back through the API or dashboard |
+| **Tenant** | credentials an external app issued for one tenant: Wix API key or headless OAuth client, Meta user/page tokens, Google/Microsoft OAuth, GitHub App installation id, CrawlSEO project token | **dashboard tenant credential store**: `site_connections` generalised to one row per (tenant, provider), sealed with AES-GCM under the master key, status/verified/last-error kept beside it. The owner connects in the dashboard; nobody pastes a tenant credential into a file | the dashboard, and the tenant gateway for that tenant only (it attaches the credential for its own host). Never a container, never a box file |
+| **Derived** | tenant assertions, GitHub installation tokens, AI Gateway request tokens | minted on demand, minutes long | the one request they were minted for |
+
+- **Registry.** `docs/CREDENTIALS.md` lists every credential: name, class, owner app, consumers,
+  scopes, rotation command, last rotated. A check fails CI and the host audit when a credential-
+  shaped value appears anywhere else (repo, env files, git remotes, unit files, argv, logs,
+  container images or snapshots).
+- **Rotation is one command per credential**: write the new value to its home, switch every
+  consumer, verify each, revoke the old one, record it in the registry. No consumer keeps a copy,
+  so rotation never chases files.
+- **Box services** (CrawlSEO, City Guide lane) are the only exception while they stay off
+  Cloudflare: each gets one root-only env file written by the rotation command from the registry,
+  never edited by hand, and holding only its own tokens.
+- **Migrated in:** Cicero's Meta tokens, the coordinator's tenant `preview.env`/`tenant.env`, the
+  plaintext `project_credentials` tokens, D1 `site_agents` per-site tokens, `/SOCIAL/configs/*`,
+  `host-credentials.yaml`, the shared GitHub token. Each is deleted from its old place once its
+  consumer reads from the new home.
+
 ## Cicero on Editorial's model
 
 Keep what only Cicero does (rendering, Meta delivery, per-brand Meta credentials); adopt Editorial's
@@ -171,12 +199,14 @@ and articles complete unattended, verified, for every tenant.
 |---|---|---|---|
 | 1 | **Clean slate.** Portfolio served by the dashboard; site-agent, helloada, Ada, oceanicvibes-admin, social-cycle-api, strays retired; REAI public routes locked; loopback binds; Cicero reads production CrawlSEO; stale tokens, nginx literal, git credential rotated; one checkout per running service | removes mix-ups for all three | marketing portfolio live; nothing calls a retired port for 24 h; `ss -tlnp` matches this file |
 | 2 | **Tenant gateway + signed tenant assertions.** Container without internet or secrets; credentials, AI keys, per-repo GitHub tokens and the tenant's Wix credentials attached by the gateway | workspace (closes its check C, credential delivery) | disposable container: no secret on disk; cross-tenant call refused; Wix preview marker for two isolated identities; a normal design turn still passes |
-| 3 | **Every website on weareheadless.** astridrincon.com, oceanicvibes.com, inmersionfreediving.com, superincompetence.com, casamigo.net (legacy site-agent/HelloAda Workers), alaguillotine.com / fuckyouelon.net (own Next.js Worker) and `atelier-headless` (repo `weareheadless/atelier-headless`, today a Wix-hosted headless build; it becomes atelier-harmonie.com at the domain switch) become platform sites on `wh-sites` with one migration mechanism, the same for each; then the `helloada`, `helloada-*`, `susi-*`, `oceanicvibes`, `alaguillotine` Workers and the legacy Payload pipeline are deleted. Not touched: the atelier-harmonie.com Wix Editor site, managed through wix-bridge until the domain moves to the headless build. Test sites are already deleted | one architecture serves every website; owners edit again (site-agent is stopped) | each domain served by `wh-dispatch` with content, media, URLs and SEO tags identical; owner edits through the workspace; no legacy Worker left |
-| 4 | **Workspace acceptance A, B, D** (rollback, CMS undo, integrated run) | workspace | as in `ONE-WEBSITE-WORKSPACE.md` |
-| 5 | **Platform tools in the container** (one MCP server: CrawlSEO, Editorial, Evidence, Cicero previews, owner context) | owner journey "research → proposed edit" | the agent answers from its tenant's findings and drafts an edit and an article for that tenant only |
-| 6 | **Owner experience phases 0–3** (audit, decision model, prototype, first working slice) on those tools | owner workspace | as in `OWNER-EXPERIENCE-PLAN.md` §7 |
-| 7 | **Cicero on Editorial's model, on Cloudflare**; social becomes a dashboard job with owner approval | content platform (Posts) | disposable brand: render → approval → draft publish → receipt; media URLs resolve |
-| 8 | **Off the box.** Coordinator into the sandbox Worker; Editorial on Cloudflare; autopilot as a dashboard cron; collector retired; CrawlSEO + City Guide lane on a clean production box | reliability for all three | this box can be switched off without any customer or owner effect |
-| 9 | **Owner experience phases 4–8** | owner workspace | as in `OWNER-EXPERIENCE-PLAN.md` §7 |
+| 3 | **Credentials centralised.** Secrets Store + AI Gateway for platform credentials; tenant credential store in the dashboard; `CREDENTIALS.md` registry and the leak check; every listed source migrated in and deleted | one way to hold and rotate every credential, for every tenant | the leak check is clean on the box, repos and a container snapshot; each credential rotates with its one command |
+| 4 | **Wix from zero, two tenants.** Disconnect Susi's Wix connection from the platform (her live site's own deployment is not touched), then connect again exactly as a new owner would, through the dashboard; do the same for atelier with its own, different Wix credentials | the end-user Wix connection works for any tenant; isolation is proven | both connect from zero without operator help; each preview and each write reaches only its own Wix site; a request from one tenant with the other's site id is refused; no Wix credential on any container disk |
+| 5 | **Every website on weareheadless.** astridrincon.com, oceanicvibes.com, inmersionfreediving.com, superincompetence.com, casamigo.net (legacy site-agent/HelloAda Workers), alaguillotine.com / fuckyouelon.net (own Next.js Worker) and `atelier-headless` (repo `weareheadless/atelier-headless`, today a Wix-hosted headless build; it becomes atelier-harmonie.com at the domain switch) become platform sites on `wh-sites` with one migration mechanism, the same for each; then the `helloada`, `helloada-*`, `susi-*`, `oceanicvibes`, `alaguillotine` Workers and the legacy Payload pipeline are deleted. Not touched: the atelier-harmonie.com Wix Editor site, managed through wix-bridge until the domain moves to the headless build. Test sites are already deleted | one architecture serves every website; owners edit again (site-agent is stopped) | each domain served by `wh-dispatch` with content, media, URLs and SEO tags identical; owner edits through the workspace; no legacy Worker left |
+| 6 | **Workspace acceptance A, B, D** (rollback, CMS undo, integrated run) | workspace | as in `ONE-WEBSITE-WORKSPACE.md` |
+| 7 | **Platform tools in the container** (one MCP server: CrawlSEO, Editorial, Evidence, Cicero previews, owner context) | owner journey "research → proposed edit" | the agent answers from its tenant's findings and drafts an edit and an article for that tenant only |
+| 8 | **Owner experience phases 0–3** (audit, decision model, prototype, first working slice) on those tools | owner workspace | as in `OWNER-EXPERIENCE-PLAN.md` §7 |
+| 9 | **Cicero on Editorial's model, on Cloudflare**; social becomes a dashboard job with owner approval | content platform (Posts) | disposable brand: render → approval → draft publish → receipt; media URLs resolve |
+| 10 | **Off the box.** Coordinator into the sandbox Worker; Editorial on Cloudflare; autopilot as a dashboard cron; collector retired; CrawlSEO + City Guide lane on a clean production box | reliability for all three | this box can be switched off without any customer or owner effect |
+| 11 | **Owner experience phases 4–8** | owner workspace | as in `OWNER-EXPERIENCE-PLAN.md` §7 |
 
 Out of order only for a live regression. New ideas are recorded and slotted here, not started.
