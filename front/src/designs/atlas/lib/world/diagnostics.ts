@@ -125,6 +125,9 @@ export function nativeOwnershipKeys(features: any[] = []): { reliable: boolean; 
 	const keys: OwnershipKey[] = [];
 	const missing: string[] = [];
 	for (const f of features) {
+		// Synthetic test/diagnostic fixtures have no native archive record to replace; they never
+		// contribute an ownership tuple (and must not make a real fixture's key list unreliable).
+		if (f?.synthetic === true) continue;
 		const p = f?.properties ?? {};
 		const ok = Number.isFinite(Number(p.height)) && typeof p.source === "string" && Number.isFinite(Number(p.tone)) && Number.isFinite(Number(p.roof)) && Number.isFinite(Number(p.wall));
 		if (!ok) {

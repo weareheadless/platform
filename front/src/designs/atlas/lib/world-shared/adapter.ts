@@ -8,8 +8,19 @@
  * setPixelRatio, shadow target or forced context loss.
  */
 import { buildWorldMesh } from "../world/mesh.ts";
-import { buildSharedArchitecture, buildSharedFoliage, type SharedFoliageRecord } from "./geometry.ts";
+import {
+	buildSharedArchitecture,
+	buildSharedArchitectureByMaterial,
+	buildSharedFoliage,
+	buildSharedFoliageInstanced,
+	buildSharedRecessTrim,
+	buildPropTemplate,
+	type SharedFoliageRecord,
+	type SharedPropTemplate,
+} from "./geometry.ts";
+import { parseWorldEnhancements, WORLD_ENHANCEMENT_IDS, WORLD_ENHANCEMENT_INFO, isWorldEnhancementId, enhancementListString, type WorldEnhancementId, type WorldEnhancements } from "./enhancements.ts";
 import { nativeOwnershipFilter, nativeOwnershipKeys } from "../world/diagnostics.ts";
+import { lonLatToENU, projectionOf } from "../world/fixture.ts";
 import { WORLD_KIT, WORLD_KIT_ENTRIES } from "../world/kit-manifest.ts";
 import { lightContractFor, ANISOTROPY_CAP } from "../world/materials.ts";
 import {
@@ -41,6 +52,7 @@ in vec4 a_rect;
 in vec2 a_period;
 in vec2 a_offset;
 in vec4 a_flags;
+in vec4 a_meta;
 uniform mat4 u_matrix;
 out vec3 v_nrm;
 out vec3 v_pos;
@@ -49,6 +61,7 @@ out vec4 v_rect;
 out vec2 v_period;
 out vec2 v_offset;
 out vec4 v_flags;
+out vec4 v_meta;
 void main() {
   gl_Position = u_matrix * vec4(position, 1.0);
   v_nrm = a_nrm;
@@ -58,6 +71,7 @@ void main() {
   v_period = a_period;
   v_offset = a_offset;
   v_flags = a_flags;
+  v_meta = a_meta;
 }`;
 
 const ARCH_FRAG = `precision highp float;
@@ -69,6 +83,7 @@ in vec4 v_rect;
 in vec2 v_period;
 in vec2 v_offset;
 in vec4 v_flags;
+in vec4 v_meta;
 uniform sampler2D u_albedo;
 uniform sampler2D u_mask;
 uniform vec3 u_camPosENU;
@@ -83,6 +98,13 @@ uniform float u_opacity;
 uniform float u_hiStrength;
 uniform float u_hiShininess;
 uniform float u_roughFloor;
+uniform float u_recessRelief;
+uniform float u_weathering;
+uniform float u_lighting;
+uniform float u_roofscape;
+uniform int u_boxCount;
+uniform vec4 u_boxes[8];
+uniform vec2 u_boxZ[8];
 out vec4 outColor;
 
 vec3 srgbToLinear(vec3 c) {
@@ -93,6 +115,85 @@ float linearToSrgb1(float x) {
   return x <= 0.0031308 ? x * 12.92 : 1.055 * pow(x, 1.0 / 2.4) - 0.055;
 }
 vec3 linearToSrgb(vec3 c) { return vec3(linearToSrgb1(c.r), linearToSrgb1(c.g), linearToSrgb1(c.b)); }
+
+float hash31(vec3 p) {
+  p = fract(p * vec3(0.1031, 0.1030, 0.0973));
+  p += dot(p, p.yxz + 33.33);
+  return fract((p.x + p.y) * p.z);
+}
+float noise3(vec3 p) {
+  vec3 i = floor(p);
+  vec3 f = fract(p);
+  f = f * f * (3.0 - 2.0 * f);
+  float n000 = hash31(i + vec3(0.0, 0.0, 0.0));
+  float n100 = hash31(i + vec3(1.0, 0.0, 0.0));
+  float n010 = hash31(i + vec3(0.0, 1.0, 0.0));
+  float n110 = hash31(i + vec3(1.0, 1.0, 0.0));
+  float n001 = hash31(i + vec3(0.0, 0.0, 1.0));
+  float n101 = hash31(i + vec3(1.0, 0.0, 1.0));
+  float n011 = hash31(i + vec3(0.0, 1.0, 1.0));
+  float n111 = hash31(i + vec3(1.0, 1.0, 1.0));
+  float nx00 = mix(n000, n100, f.x);
+  float nx10 = mix(n010, n110, f.x);
+  float nx01 = mix(n001, n101, f.x);
+  float nx11 = mix(n011, n111, f.x);
+  return mix(mix(nx00, nx10, f.y), mix(nx01, nx11, f.y), f.z);
+}
+
+bool rayBox(vec3 ro, vec3 rd, vec3 mn, vec3 mx, out float tHit) {
+  vec3 inv = 1.0 / (rd + vec3(1.0e-6) * step(rd, vec3(0.0)));
+  vec3 t0 = (mn - ro) * inv;
+  vec3 t1 = (mx - ro) * inv;
+  vec3 tmin3 = min(t0, t1);
+  vec3 tmax3 = max(t0, t1);
+  float tmin = max(max(tmin3.x, tmin3.y), tmin3.z);
+  float tmax = min(min(tmax3.x, tmax3.y), tmax3.z);
+  tHit = tmin;
+  return tmax >= max(tmin, 0.0);
+}
+
+float sunVisibility(vec3 pos, vec3 n) {
+  if (u_lighting < 0.5) return 1.0;
+  vec3 L = normalize(u_lightDir);
+  if (L.z <= 0.015) return 1.0;
+  vec3 ro = pos + n * 0.18 + L * 0.02;
+  vec3 up = abs(L.z) < 0.95 ? vec3(0.0, 0.0, 1.0) : vec3(1.0, 0.0, 0.0);
+  vec3 tx = normalize(cross(up, L));
+  vec3 ty = cross(L, tx);
+  float lit = 0.0;
+  for (int s = 0; s < 3; s++) {
+    vec2 off = s == 0 ? vec2(0.0) : (s == 1 ? tx.xy : ty.xy) * 0.055;
+    vec3 rd = normalize(L + vec3(off, 0.0));
+    bool occluded = false;
+    for (int i = 0; i < 8; i++) {
+      if (i >= u_boxCount) break;
+      if (abs(float(i) - v_meta.w) < 0.5) continue;
+      vec3 mn = vec3(u_boxes[i].x, u_boxes[i].y, u_boxZ[i].x);
+      vec3 mx = vec3(u_boxes[i].z, u_boxes[i].w, u_boxZ[i].y);
+      if (mn.x >= mx.x || mn.y >= mx.y || mn.z >= mx.z) continue;
+      float tHit;
+      if (rayBox(ro, rd, mn, mx, tHit) && tHit > 0.05) { occluded = true; break; }
+    }
+    if (!occluded) lit += 1.0;
+  }
+  return lit / 3.0;
+}
+
+float skyVisibility(vec3 pos, vec3 n) {
+  if (u_lighting < 0.5) return 1.0;
+  vec3 bent = normalize(n + vec3(0.0, 0.0, 0.55));
+  vec3 ro = pos + n * 0.20;
+  for (int i = 0; i < 8; i++) {
+    if (i >= u_boxCount) break;
+    if (abs(float(i) - v_meta.w) < 0.5) continue;
+    vec3 mn = vec3(u_boxes[i].x, u_boxes[i].y, u_boxZ[i].x);
+    vec3 mx = vec3(u_boxes[i].z, u_boxes[i].w, u_boxZ[i].y);
+    if (mn.x >= mx.x || mn.y >= mx.y || mn.z >= mx.z) continue;
+    float tHit;
+    if (rayBox(ro, bent, mn, mx, tHit) && tHit > 0.05) return 0.62;
+  }
+  return 1.0;
+}
 
 void main() {
   float fu, fv;
@@ -107,11 +208,26 @@ void main() {
   vec2 auv = vec2(mix(v_rect.x, v_rect.z, fu), mix(v_rect.y, v_rect.w, fv));
   vec3 albedoLin = srgbToLinear(texture(u_albedo, auv).rgb);
   float maskMode = floor(v_flags.y + 0.5);
+  int matId = int(floor(v_meta.y + 0.5));
+  if (u_weathering > 0.5 && (matId == 3 || matId == 4)) {
+    float fu2 = fract((v_uv.x + v_offset.x * v_period.x + 17.3) / v_period.x);
+    float fv2 = fract((v_uv.y + v_offset.y * v_period.y + 9.1) / v_period.y);
+    if (v_flags.x > 0.5) fv2 = 1.0 - fv2;
+    vec2 auv2 = vec2(mix(v_rect.x, v_rect.z, fu2), mix(v_rect.y, v_rect.w, fv2));
+    vec3 albedo2 = srgbToLinear(texture(u_albedo, auv2).rgb);
+    float mixAmt = clamp(0.30 + 0.12 * noise3(v_pos * 0.085 + vec3(v_meta.x * 9.0)), 0.0, 0.44);
+    albedoLin = mix(albedoLin, albedo2, mixAmt);
+  }
   float sunOcc = 1.0, skyOcc = 1.0;
   if (maskMode > 0.5 && maskMode < 1.5) {
     float om = texture(u_mask, auv).r;
     sunOcc = 1.0 - om * (1.0 - u_contactSun);
     skyOcc = 1.0 - om * (1.0 - u_contactSky);
+    if (u_recessRelief > 0.5) {
+      float screenMask = texture(u_mask, auv).g;
+      sunOcc *= 1.0 - screenMask * 0.18;
+      skyOcc *= 1.0 - screenMask * 0.10;
+    }
   } else if (maskMode > 1.5) {
     sunOcc = u_contactSun;
     skyOcc = u_contactSky;
@@ -125,8 +241,89 @@ void main() {
   float ndh = max(dot(n, h), 0.0);
   float shin = max(4.0, u_hiShininess / max(u_roughFloor, max(v_flags.z, 0.05)));
   float spec = u_hiStrength * pow(ndh, shin) * u_sunIntensity * nl * sunOcc;
-  vec3 col = albedoLin * (u_sunColor * (u_sunIntensity * nl * sunOcc) + u_skyColor * (skyTerm * skyOcc)) + u_sunColor * spec;
+  if (u_recessRelief > 0.5) {
+    float cavity = clamp(v_meta.z, 0.0, 1.0);
+    float relief = 1.0 - 0.40 * cavity;
+    if (matId == 2) relief *= 0.86 + 0.20 * (1.0 - cavity);
+    if (matId == 6) relief *= 1.04 - 0.34 * cavity;
+    sunOcc *= relief;
+    skyTerm *= mix(1.0, relief * 0.94, 1.0);
+  }
+  if (u_weathering > 0.5) {
+    vec3 wp = v_pos + vec3(v_meta.x * 11.3, v_meta.x * 5.7, v_meta.x * 2.1);
+    float n1 = noise3(wp * 0.16);
+    float n2 = noise3(wp * 0.62 + vec3(7.1, 3.3, 5.7));
+    float n3 = noise3(wp * 2.1 + vec3(1.3, 8.2, 4.4));
+    if (matId == 0) {
+      float rising = clamp(v_pos.z / 2.8, 0.0, 1.0);
+      float base = 1.0 - smoothstep(0.0, 0.72, rising);
+      float grime = base * (0.13 + 0.16 * n1);
+      albedoLin *= vec3(1.0) - grime * vec3(0.92, 0.84, 0.90);
+      albedoLin *= mix(vec3(1.0), vec3(1.03, 0.985, 0.93), (n1 - 0.5) * 0.58);
+      albedoLin *= mix(vec3(1.0), vec3(0.91, 0.96, 0.92), max(0.0, 0.63 - n2) * 0.68);
+      albedoLin *= 0.965 + (n3 - 0.5) * 0.11;
+    } else if (matId == 1 || matId == 6) {
+      albedoLin *= 0.94 + (n1 - 0.5) * 0.15 + (n2 - 0.5) * 0.07;
+    } else if (matId == 3 || matId == 4) {
+      float patchMask = smoothstep(0.30, 0.75, n1) * 0.12;
+      albedoLin *= 1.0 + (n2 - 0.5) * 0.16 - patchMask * 0.46;
+      albedoLin *= mix(vec3(1.0), vec3(0.955, 0.98, 1.025), (n3 - 0.5) * 0.68);
+    } else if (matId == 5) {
+      albedoLin *= 0.92 + (n2 - 0.5) * 0.12;
+    }
+    spec *= 0.78 + 0.42 * n2;
+  }
+  float shadow = sunVisibility(v_pos, n);
+  float skyShadow = skyVisibility(v_pos, n);
+  if (u_roofscape > 0.5) {
+    if (matId == 4) {
+      float topFace = step(0.5, n.z);
+      albedoLin *= mix(0.84, 1.055, topFace);
+      sunOcc *= mix(0.92, 1.03, topFace);
+    } else if (matId == 3) {
+      float deckBand = 0.97 + 0.06 * noise3(v_pos * 0.9 + vec3(v_meta.x * 7.0));
+      albedoLin *= deckBand;
+    }
+  }
+  vec3 col = albedoLin * (u_sunColor * (u_sunIntensity * nl * sunOcc * shadow) + u_skyColor * (skyTerm * skyOcc * skyShadow)) + u_sunColor * (spec * shadow);
   outColor = vec4(linearToSrgb(col), u_opacity);
+}`;
+
+const PROP_VERT = `precision highp float;
+in vec3 position;
+in vec3 a_nrm;
+in vec2 a_uv;
+in vec4 i_m0;
+in vec4 i_m1;
+in vec4 i_m2;
+in vec4 i_m3;
+in vec4 i_rect;
+in vec2 i_period;
+in vec2 i_offset;
+in vec4 i_flags;
+in vec4 i_meta;
+uniform mat4 u_matrix;
+out vec3 v_nrm;
+out vec3 v_pos;
+out vec2 v_uv;
+out vec4 v_rect;
+out vec2 v_period;
+out vec2 v_offset;
+out vec4 v_flags;
+out vec4 v_meta;
+void main() {
+  mat4 i_matrix = mat4(i_m0, i_m1, i_m2, i_m3);
+  vec4 wp = i_matrix * vec4(position, 1.0);
+  vec3 n = normalize(mat3(i_matrix) * a_nrm);
+  gl_Position = u_matrix * wp;
+  v_nrm = n;
+  v_pos = wp.xyz;
+  v_uv = a_uv;
+  v_rect = i_rect;
+  v_period = i_period;
+  v_offset = i_offset;
+  v_flags = i_flags;
+  v_meta = i_meta;
 }`;
 
 const FOLIAGE_VERT = `precision highp float;
@@ -199,6 +396,137 @@ void main() {
   float skyTerm = max(u_skyFill * hemi * (1.0 - 0.34 + 0.34 * hemi), 0.02);
   vec3 col = albedoLin * (u_sunColor * (u_sunIntensity * nl * 0.92) + u_skyColor * (skyTerm * 0.95));
   outColor = vec4(linearToSrgb(col), 1.0);
+}`;
+
+const FOLIAGE_CLUSTER_VERT = `precision highp float;
+in vec3 position;
+in vec3 a_nrm;
+in vec2 a_uv;
+in vec4 a_flags;
+in vec2 i_root;
+in vec4 i_dims;
+in vec4 i_var;
+in vec3 i_tint;
+in vec4 i_rect;
+uniform mat4 u_matrix;
+uniform float u_time;
+out vec3 v_nrm;
+out vec3 v_pos;
+out vec2 v_uv;
+out vec4 v_rect;
+out vec3 v_tint;
+out vec4 v_aux;
+out float v_local;
+void main() {
+  float height = i_dims.x;
+  float radius = i_dims.y;
+  float rot = i_dims.z;
+  float phase = i_dims.w;
+  float ca = cos(rot), sa = sin(rot);
+  vec2 lp = vec2(position.x * i_var.x, position.y * i_var.y);
+  vec2 rp = vec2(ca * lp.x - sa * lp.y, sa * lp.x + ca * lp.y);
+  vec3 p = vec3(i_root.x + rp.x * radius, i_root.y + rp.y * radius, position.z * height);
+  float palm = (i_var.w > 0.5 && i_var.w < 1.5) ? 1.0 : 0.0;
+  float gust = sin(u_time * 0.55 + i_root.x * 0.011 + i_root.y * 0.006 + phase);
+  float rustle = sin(u_time * 1.9 + i_root.x * 0.05 - i_root.y * 0.03 + phase);
+  float wind = 0.62 * gust + 0.38 * rustle;
+  float amp = min(1.35, max(0.55, height / 15.0)) * mix(1.0, 1.15, palm);
+  float bend = a_flags.w;
+  p.x += wind * 0.105 * height * amp * bend;
+  p.z += -abs(wind) * 0.012 * height * amp * bend;
+  vec3 n = a_nrm;
+  vec2 rn = vec2(ca * n.x - sa * n.y, sa * n.x + ca * n.y);
+  v_nrm = normalize(vec3(rn.x, rn.y, n.z));
+  v_pos = p;
+  v_uv = a_uv;
+  v_rect = i_rect;
+  v_tint = i_tint;
+  v_aux = a_flags;
+  v_local = position.z;
+  gl_Position = u_matrix * vec4(p, 1.0);
+}`;
+
+const FOLIAGE_CLUSTER_FRAG = `precision highp float;
+precision highp sampler2D;
+in vec3 v_nrm;
+in vec3 v_pos;
+in vec2 v_uv;
+in vec4 v_rect;
+in vec3 v_tint;
+in vec4 v_aux;
+in float v_local;
+uniform sampler2D u_canopy;
+uniform vec3 u_camPosENU;
+uniform vec3 u_lightDir;
+uniform vec3 u_sunColor;
+uniform vec3 u_skyColor;
+uniform float u_sunIntensity;
+uniform float u_skyFill;
+uniform float u_dayVisible;
+out vec4 outColor;
+
+vec3 srgbToLinear(vec3 c) {
+  return mix(c / 12.92, pow((c + 0.055) / 1.055, vec3(2.4)), step(vec3(0.04045), c));
+}
+float linearToSrgb1(float x) {
+  x = clamp(x, 0.0, 1.0);
+  return x <= 0.0031308 ? x * 12.92 : 1.055 * pow(x, 1.0 / 2.4) - 0.055;
+}
+vec3 linearToSrgb(vec3 c) { return vec3(linearToSrgb1(c.r), linearToSrgb1(c.g), linearToSrgb1(c.b)); }
+
+void main() {
+  vec3 albedoLin;
+  float part = v_aux.x;
+  if (part > 0.5) {
+    albedoLin = srgbToLinear(vec3(0.34, 0.27, 0.19)) * mix(vec3(1.0), v_tint, 0.65);
+  } else {
+    vec2 uv = vec2(mix(v_uv.x, 1.0 - v_uv.x, step(0.5, v_aux.y)), mix(v_uv.y, 1.0 - v_uv.y, step(0.5, v_aux.z)));
+    vec2 auv = vec2(mix(v_rect.x, v_rect.z, uv.x), mix(v_rect.y, v_rect.w, uv.y));
+    vec4 tex = texture(u_canopy, auv);
+    if (tex.a < 0.46) discard;
+    albedoLin = srgbToLinear(tex.rgb) * v_tint;
+  }
+  vec3 n = normalize(v_nrm);
+  float nl = max(dot(n, u_lightDir), 0.0);
+  float hemi = 0.5 + 0.5 * n.z;
+  float skyTerm = max(u_skyFill * hemi * (1.0 - 0.34 + 0.34 * hemi), 0.02);
+  vec3 col = albedoLin * (u_sunColor * (u_sunIntensity * nl * 0.95) + u_skyColor * (skyTerm * 0.97));
+  if (part < 0.5) col *= mix(0.72, 1.0, smoothstep(0.0, 0.55, v_local));
+  else col *= mix(0.80, 1.0, smoothstep(0.0, 0.35, v_local));
+  outColor = vec4(linearToSrgb(col), 1.0);
+}`;
+
+const CONTACT_VERT = `precision highp float;
+in vec3 position;
+in vec2 a_uv;
+in vec2 i_root;
+in vec4 i_contact;
+in vec3 i_tint;
+uniform mat4 u_matrix;
+out vec2 v_uv;
+out vec3 v_tint;
+void main() {
+  float ca = cos(i_contact.w), sa = sin(i_contact.w);
+  vec2 lp = vec2(position.x * i_contact.x * i_contact.y, position.y * i_contact.x * i_contact.z);
+  vec2 rp = vec2(ca * lp.x - sa * lp.y, sa * lp.x + ca * lp.y);
+  vec3 p = vec3(i_root.x + rp.x, i_root.y + rp.y, 0.06);
+  gl_Position = u_matrix * vec4(p, 1.0);
+  v_uv = a_uv;
+  v_tint = i_tint;
+}`;
+
+const CONTACT_FRAG = `precision highp float;
+in vec2 v_uv;
+in vec3 v_tint;
+uniform vec3 u_contactColor;
+uniform float u_contactAlpha;
+out vec4 outColor;
+void main() {
+  vec2 p = v_uv * 2.0 - 1.0;
+  float d = length(p);
+  float a = u_contactAlpha * (1.0 - smoothstep(0.18, 1.0, d));
+  if (a < 0.004) discard;
+  outColor = vec4(v_tint * u_contactColor, a);
 }`;
 
 const MARKER_VERT = `precision highp float;
@@ -298,7 +626,7 @@ function lngLatTile(lng: number, lat: number, z: number): [number, number] {
 
 async function loadTreeRecords(fixture: any, indexUrl: string, binUrl: string, fetchImpl: any, signal?: AbortSignal): Promise<SharedFoliageRecord[]> {
 	const proj = fixture.projection ?? {};
-	const bounds = fixture.boundsLonLat;
+	const bounds = fixture.blockBoundsLonLat ?? fixture.boundsLonLat;
 	if (!Array.isArray(bounds) || bounds.length < 4) return [];
 	const marginLon = 220 / (Number(proj.metresPerDegreeLon) || 111320);
 	const marginLat = 220 / (Number(proj.metresPerDegreeLat) || 110574);
@@ -367,8 +695,17 @@ function probeDefinitions(fixture: any, mesh: any) {
 			tileB = `${z}/${adjacent[1]}/${tileY}`;
 		}
 	}
-	const b = mesh?.bounds ?? { minE: 0, maxE: 100, minN: 0, maxN: 100 };
+	const seamIds = new Set(convs.map((c: any) => c.tile.replace(/^15\//, "15/")));
+	const seamFeatureIds = new Set(features.filter((f: any) => f.tileConvention).map((f: any) => f.canonicalId ?? f.featureId));
+	const seamFeats = (mesh?.features ?? []).filter((f: any) => seamFeatureIds.has(f.canonicalId) && f.bounds);
+	const b = seamFeats.length ? {
+		minN: Math.min(...seamFeats.map((f: any) => Number(f.bounds.minN))),
+		maxN: Math.max(...seamFeats.map((f: any) => Number(f.bounds.maxN))),
+		minE: Math.min(...seamFeats.map((f: any) => Number(f.bounds.minE))),
+		maxE: Math.max(...seamFeats.map((f: any) => Number(f.bounds.maxE))),
+	} : (mesh?.bounds ?? { minE: 0, maxE: 100, minN: 0, maxN: 100 });
 	const midN = (Number(b.minN) + Number(b.maxN)) * 0.5;
+	void seamIds;
 	return [
 		{ id: "origin", kind: "ground", local: [0, 0, 0] as Vec3, color: [1, 0.12, 0.1] },
 		{ id: "east", kind: "ground", local: [60, 0, 0] as Vec3, color: [0.1, 0.95, 0.2] },
@@ -376,6 +713,19 @@ function probeDefinitions(fixture: any, mesh: any) {
 		{ id: "raised", kind: "raised", local: [0, 0, 18] as Vec3, color: [1, 0.82, 0.1] },
 		{ id: "seam", kind: "ground", local: [seamE, midN, 0] as Vec3, color: [0.1, 0.9, 1], tileA, tileB, seamTileBoundaryE: seamE },
 	];
+}
+
+function fixturePreviewBounds(fixture: any) {
+	const b = fixture?.blockBoundsLonLat ?? fixture?.boundsLonLat;
+	if (!Array.isArray(b) || b.length < 4) return undefined;
+	try {
+		const proj = projectionOf(fixture);
+		const a = lonLatToENU(proj, b[0], b[1]);
+		const c = lonLatToENU(proj, b[2], b[3]);
+		return { minE: Math.min(a[0], c[0]), maxE: Math.max(a[0], c[0]), minN: Math.min(a[1], c[1]), maxN: Math.max(a[1], c[1]) };
+	} catch {
+		return undefined;
+	}
 }
 
 export function createSharedWorldLayer(options: any = {}) {
@@ -403,8 +753,8 @@ export function createSharedWorldLayer(options: any = {}) {
 		renderer: null,
 		scene: null,
 		camera: null,
-		meshes: { facade: null, roof: null, foliage: null, probes: null, sentinel: null },
-		materials: { facade: null, roof: null, foliage: null, marker: null, sentinel: null },
+		meshes: { facade: null, roof: null, foliage: null, probes: null, sentinel: null, arch: [] as any[], trim: null, propsBase: null, propDetailed: [] as any[], foliageBaseline: null, foliageEnhanced: [] as any[], contact: null },
+		materials: { facade: null, roof: null, foliage: null, foliageClusters: null, contact: null, prop: null, marker: null, sentinel: null },
 		materialList: [] as any[],
 		geometries: [] as any[],
 		textures: [] as any[],
@@ -413,7 +763,17 @@ export function createSharedWorldLayer(options: any = {}) {
 		mesh: null as any,
 		arch: null as any,
 		foliageCpu: null as any,
+		foliageInstanced: null as any,
+		propTemplates: null as any,
+		propTemplatesDetailed: null as any,
 		treeRecords: [] as SharedFoliageRecord[],
+		fixtureBounds: undefined as any,
+		enhancements: (options?.enhancements ?? parseWorldEnhancements(typeof window !== "undefined" ? window.location?.search ?? "" : "")) as WorldEnhancements,
+		enhancementBuilt: new Set<string>(),
+		enhancementStats: {} as Record<string, any>,
+		enhancementBaseTiming: { dataBuildMs: 0, sceneBuildMs: 0 },
+		boxBuffers: { minmax: new Float32Array(8 * 4), z: new Float32Array(8 * 2) },
+		boxCount: 0,
 		probes: [] as any[],
 		sentinelLocal: [0, 0, 0] as Vec3,
 		cached: null as any,
@@ -449,6 +809,7 @@ export function createSharedWorldLayer(options: any = {}) {
 			triangles: 0,
 			vertices: 0,
 			glError: null as any,
+			renderTiming: { calls: 0, totalMs: 0, lastMs: 0, avgMs: 0 },
 			dayVisible: false,
 			opacity: 0,
 			fallback: false,
@@ -472,6 +833,13 @@ export function createSharedWorldLayer(options: any = {}) {
 			phase: "idle" as string,
 		},
 	};
+
+	for (const id of WORLD_ENHANCEMENT_IDS) {
+		state.enhancementStats[id] = {
+			id, label: WORLD_ENHANCEMENT_INFO[id].label, aCanReproduce: WORLD_ENHANCEMENT_INFO[id].aCanReproduce, note: WORLD_ENHANCEMENT_INFO[id].note,
+			enabled: Boolean(state.enhancements[id]), built: false, cpuMs: 0, gpuMs: 0, bytes: 0, gpuBytes: 0, vertices: 0, triangles: 0, draws: 0, detail: null as any,
+		};
+	}
 
 	function nowMs() {
 		return typeof performance !== "undefined" ? performance.now() : Date.now();
@@ -577,8 +945,21 @@ export function createSharedWorldLayer(options: any = {}) {
 				u_hiStrength: { value: 0.035 },
 				u_hiShininess: { value: 48 },
 				u_roughFloor: { value: 0.22 },
+				u_recessRelief: { value: 0 },
+				u_weathering: { value: 0 },
+				u_lighting: { value: 0 },
+				u_roofscape: { value: 0 },
+				u_boxCount: { value: 0 },
+				u_boxes: { value: state.boxBuffers.minmax },
+				u_boxZ: { value: state.boxBuffers.z },
 			},
 		});
+	}
+
+	function makePropMaterial(THREE: any, albedo: any, mask: any) {
+		const m = makeArchMaterial(THREE, albedo, mask);
+		m.vertexShader = PROP_VERT;
+		return m;
 	}
 
 	function makeFoliageMaterial(THREE: any, canopy: any) {
@@ -604,6 +985,47 @@ export function createSharedWorldLayer(options: any = {}) {
 		});
 	}
 
+	function makeFoliageClusterMaterial(THREE: any, canopy: any) {
+		return new THREE.RawShaderMaterial({
+			glslVersion: THREE.GLSL3,
+			vertexShader: FOLIAGE_CLUSTER_VERT,
+			fragmentShader: FOLIAGE_CLUSTER_FRAG,
+			side: THREE.DoubleSide,
+			transparent: false,
+			depthTest: true,
+			depthWrite: true,
+			uniforms: {
+				u_matrix: { value: new THREE.Matrix4() },
+				u_time: { value: 0 },
+				u_canopy: { value: canopy },
+				u_camPosENU: { value: [0, 0, 0] },
+				u_lightDir: { value: [0, 0, 1] },
+				u_sunColor: { value: [1, 1, 1] },
+				u_skyColor: { value: [1, 1, 1] },
+				u_sunIntensity: { value: 1 },
+				u_skyFill: { value: 0.4 },
+				u_dayVisible: { value: 1 },
+			},
+		});
+	}
+
+	function makeContactMaterial(THREE: any) {
+		return new THREE.RawShaderMaterial({
+			glslVersion: THREE.GLSL3,
+			vertexShader: CONTACT_VERT,
+			fragmentShader: CONTACT_FRAG,
+			side: THREE.DoubleSide,
+			transparent: true,
+			depthTest: true,
+			depthWrite: false,
+			uniforms: {
+				u_matrix: { value: new THREE.Matrix4() },
+				u_contactColor: { value: [0.12, 0.16, 0.1] },
+				u_contactAlpha: { value: 0.24 },
+			},
+		});
+	}
+
 	function makeMarkerMaterial(THREE: any, halfPx: number) {
 		return new THREE.RawShaderMaterial({
 			glslVersion: THREE.GLSL3,
@@ -625,8 +1047,196 @@ export function createSharedWorldLayer(options: any = {}) {
 	function trackMaterial(m: any) { state.materialList.push(m); return m; }
 	function trackTexture(t: any) { state.textures.push(t); return t; }
 
+	function makeInstancedGeometry(THREE: any, template: { attrs: Record<string, Float32Array>; itemSize: Record<string, number> }, instances: Record<string, Float32Array>, instanceItemSize: Record<string, number>, instanceCount: number) {
+		const g = new THREE.InstancedBufferGeometry();
+		for (const key of Object.keys(template.attrs)) g.setAttribute(key, new THREE.BufferAttribute(template.attrs[key], template.itemSize[key]));
+		for (const key of Object.keys(instances)) g.setAttribute(key, new THREE.InstancedBufferAttribute(instances[key], instanceItemSize[key]));
+		g.instanceCount = Math.max(0, instanceCount);
+		return g;
+	}
+
+	function makeMesh(THREE: any, geometry: any, material: any, renderOrder = 0) {
+		const mesh = new THREE.Mesh(geometry, material);
+		mesh.matrixAutoUpdate = false;
+		mesh.matrixWorldAutoUpdate = false;
+		mesh.matrix.identity();
+		mesh.matrixWorld.identity();
+		mesh.frustumCulled = false;
+		mesh.renderOrder = renderOrder;
+		return mesh;
+	}
+
+	function propInstanceArrays(props: any[]) {
+		const n = props.length;
+		const i_m0 = new Float32Array(n * 4);
+		const i_m1 = new Float32Array(n * 4);
+		const i_m2 = new Float32Array(n * 4);
+		const i_m3 = new Float32Array(n * 4);
+		const i_rect = new Float32Array(n * 4);
+		const i_period = new Float32Array(n * 2);
+		const i_offset = new Float32Array(n * 2);
+		const i_flags = new Float32Array(n * 4);
+		const i_meta = new Float32Array(n * 4);
+		for (let i = 0; i < n; i += 1) {
+			const p = props[i];
+			i_m0.set(p.matrix.slice(0, 4), i * 4);
+			i_m1.set(p.matrix.slice(4, 8), i * 4);
+			i_m2.set(p.matrix.slice(8, 12), i * 4);
+			i_m3.set(p.matrix.slice(12, 16), i * 4);
+			i_rect.set([p.rect.u0, p.rect.v0, p.rect.u1, p.rect.v1], i * 4);
+			i_period.set([p.periodU, p.periodV], i * 2);
+			i_offset.set([p.offsetU, p.offsetV], i * 2);
+			i_flags.set([0, 0, 0.7, 1], i * 4);
+			i_meta.set([((p.seed % 65536) + 0.5) / 65536, 5, 0, p.featureIndex], i * 4);
+		}
+		return {
+			instances: { i_m0, i_m1, i_m2, i_m3, i_rect, i_period, i_offset, i_flags, i_meta },
+			itemSize: { i_m0: 4, i_m1: 4, i_m2: 4, i_m3: 4, i_rect: 4, i_period: 2, i_offset: 2, i_flags: 4, i_meta: 4 },
+			bytes: i_m0.byteLength + i_m1.byteLength + i_m2.byteLength + i_m3.byteLength + i_rect.byteLength + i_period.byteLength + i_offset.byteLength + i_flags.byteLength + i_meta.byteLength,
+		};
+	}
+
+	function buildPropMeshes(scene: any, cached: any, detailed: boolean) {
+		const THREE = state.THREE;
+		const props: any[] = cached.arch.props ?? [];
+		if (!props.length) return [];
+		const made: any[] = [];
+		const roofMat = state.materials.prop;
+		if (!detailed) {
+			const tpl = cached.propTemplates.basic;
+			if (!tpl) return [];
+			const arr = propInstanceArrays(props);
+			const g = trackGeometry(makeInstancedGeometry(THREE, tpl, arr.instances, arr.itemSize, props.length));
+			const mesh = makeMesh(THREE, g, roofMat, 0);
+			mesh.visible = !state.enhancements.roofscape;
+			scene.add(mesh);
+			state.meshes.propsBase = mesh;
+			made.push({ mesh, kind: "basic", count: props.length, template: tpl, instanceBytes: arr.bytes, bytes: tpl.bytes + arr.bytes, triangles: tpl.triangles * props.length });
+			return made;
+		}
+		const kinds: any = { tank: [], shade: [], vent: [] };
+		for (const p of props) kinds[p.kind]?.push(p);
+		for (const kind of ["tank", "shade", "vent"]) {
+			const list = kinds[kind];
+			if (!list.length) continue;
+			const tpl = cached.propTemplatesDetailed?.[kind];
+			if (!tpl) continue;
+			const arr = propInstanceArrays(list);
+			const g = trackGeometry(makeInstancedGeometry(THREE, tpl, arr.instances, arr.itemSize, list.length));
+			const mesh = makeMesh(THREE, g, roofMat, 0);
+			mesh.visible = Boolean(state.enhancements.roofscape);
+			scene.add(mesh);
+			state.meshes.propDetailed.push(mesh);
+			made.push({ mesh, kind, count: list.length, template: tpl, instanceBytes: arr.bytes, bytes: tpl.bytes + arr.bytes, triangles: tpl.triangles * list.length });
+		}
+		return made;
+	}
+
+	function buildFoliageBaselineMesh(scene: any, cached: any) {
+		const THREE = state.THREE;
+		if (!cached.foliageCpu || cached.foliageCpu.vertexCount <= 0) return;
+		if (!state.materials.foliage) state.materials.foliage = trackMaterial(makeFoliageMaterial(THREE, state.texturesByName.canopy));
+		const g = trackGeometry(makeGeometry(THREE, cached.foliageCpu.attrs, cached.foliageCpu.itemSize));
+		const mesh = makeMesh(THREE, g, state.materials.foliage, 1);
+		mesh.visible = !state.enhancements.foliage;
+		scene.add(mesh);
+		state.meshes.foliageBaseline = mesh;
+		state.meshes.foliage = mesh;
+	}
+
+	function buildFoliageEnhancedMeshes(scene: any, cached: any) {
+		const THREE = state.THREE;
+		const enh = cached.foliageInstanced;
+		if (!enh || !enh.trees) return;
+		if (!state.materials.foliageClusters) state.materials.foliageClusters = trackMaterial(makeFoliageClusterMaterial(THREE, state.texturesByName.canopy));
+		if (!state.materials.contact) state.materials.contact = trackMaterial(makeContactMaterial(THREE));
+		for (const family of ["broadleaf", "palm"]) {
+			const set = enh[family];
+			if (!set?.instanceCount) continue;
+			const g = trackGeometry(makeInstancedGeometry(THREE, set.template, set.instances, set.itemSize, set.instanceCount));
+			const mesh = makeMesh(THREE, g, state.materials.foliageClusters, 1);
+			mesh.visible = Boolean(state.enhancements.foliage);
+			scene.add(mesh);
+			state.meshes.foliageEnhanced.push(mesh);
+			if (!state.meshes.foliage) state.meshes.foliage = mesh;
+		}
+		const c = enh.contact;
+		if (c?.instanceCount) {
+			const g = trackGeometry(makeInstancedGeometry(THREE, c.template, c.instances, c.itemSize, c.instanceCount));
+			const mesh = makeMesh(THREE, g, state.materials.contact, 2);
+			mesh.visible = Boolean(state.enhancements.foliage);
+			scene.add(mesh);
+			state.meshes.foliageEnhanced.push(mesh);
+			state.meshes.contact = mesh;
+		}
+	}
+
+	function applyEnhancementState() {
+		const cfg = state.enhancements;
+		const archOn = Boolean(state.dayVisible) && state.partsHidden?.architecture !== true;
+		const foliageOn = state.partsHidden?.foliage !== true;
+		for (const mesh of state.meshes.arch ?? []) mesh.visible = archOn;
+		if (state.meshes.trim) state.meshes.trim.visible = Boolean(archOn && cfg.recesses);
+		if (state.meshes.propsBase) state.meshes.propsBase.visible = Boolean(archOn && !(cfg.roofscape && state.enhancementBuilt.has("roofscape")));
+		for (const mesh of state.meshes.propDetailed ?? []) mesh.visible = Boolean(archOn && cfg.roofscape);
+		if (state.meshes.foliageBaseline) state.meshes.foliageBaseline.visible = Boolean(foliageOn && !cfg.foliage);
+		for (const mesh of state.meshes.foliageEnhanced ?? []) mesh.visible = Boolean(foliageOn && cfg.foliage);
+	}
+
+	function syncEnhancementStats(cached: any) {
+		const cfg = state.enhancements;
+		const times = cached?.enhancementTimes ?? {};
+		for (const id of WORLD_ENHANCEMENT_IDS) {
+			const rec = state.enhancementStats[id];
+			rec.enabled = Boolean(cfg[id]);
+			rec.built = state.enhancementBuilt.has(id);
+			if (!rec.built) continue;
+			rec.cpuMs = Number(times[id]?.cpuMs ?? 0);
+			rec.gpuMs = Number(times[id]?.gpuMs ?? 0);
+			rec.live = true;
+			if (id === "recesses") {
+				const t = cached.trim;
+				rec.bytes = t?.bytes ?? 0; rec.gpuBytes = t?.bytes ?? 0; rec.vertices = t?.vertexCount ?? 0; rec.triangles = t?.triangles ?? 0; rec.draws = 1;
+				rec.detail = { trimBatch: t ? { material: t.material, sheet: t.sheet, vertices: t.vertexCount, triangles: t.triangles, bytes: t.bytes } : null };
+			} else if (id === "roofscape") {
+				const det = state.detailedPropStats ?? [];
+				rec.bytes = det.reduce((s: number, x: any) => s + x.bytes, 0);
+				rec.gpuBytes = rec.bytes;
+				rec.vertices = det.reduce((s: number, x: any) => s + x.template.vertexCount * x.count, 0);
+				rec.triangles = det.reduce((s: number, x: any) => s + x.triangles, 0);
+				rec.draws = det.length;
+				rec.detail = { kinds: Object.fromEntries(det.map((x: any) => [x.kind, x.count])), templateTriangles: Object.fromEntries(det.map((x: any) => [x.kind, x.template.triangles])), instanceBytes: det.reduce((s: number, x: any) => s + x.instanceBytes, 0), parapetDeckRelief: "shader relief on shared P06a parapet/roof-cap groups", fixtureKindsEmitted: ["shade", "tank"], ventSupport: "template supported; frozen fixtures emit no vent prop" };
+			} else if (id === "foliage") {
+				const f = cached.foliageInstanced;
+				rec.bytes = f?.bytes ?? 0; rec.gpuBytes = f?.bytes ?? 0; rec.vertices = f ? f.broadleaf.template.vertexCount + f.palm.template.vertexCount + f.contact.template.vertexCount : 0;
+				rec.triangles = f?.triangles ?? 0; rec.draws = f ? (f.broadleafCount ? 1 : 0) + (f.palmCount ? 1 : 0) + (f.contact.instanceCount ? 1 : 0) : 0;
+				rec.detail = f ? {
+					trees: f.trees, broadleaf: f.broadleafCount, palm: f.palmCount, understory: f.understoryCount,
+					broadleafTemplateTriangles: f.broadleaf.template.triangles, palmTemplateTriangles: f.palm.template.triangles,
+					contactDiscs: f.contact.instanceCount, contactTemplateTriangles: f.contact.template.triangles,
+					instanced: true, baselineCpuBytes: cached.foliageCpuBaseBytes ?? null,
+				} : null;
+			} else if (id === "materials") {
+				rec.bytes = 0; rec.gpuBytes = 0; rec.vertices = 0; rec.triangles = 0; rec.draws = 0;
+				rec.detail = { shaderOnly: true, uniforms: ["u_weathering"], textureBytesAdded: 0, uvContract: "world-metre P06b UV + anisotropy cap 8; non-periodic world-space weathering" };
+			} else if (id === "lighting") {
+				rec.bytes = state.boxBuffers.minmax.byteLength + state.boxBuffers.z.byteLength; rec.gpuBytes = rec.bytes; rec.vertices = 0; rec.triangles = 0; rec.draws = 0;
+				rec.detail = { shaderOnly: true, boxes: state.boxCount, uniformBytes: rec.bytes, shadowMap: false, raysPerFragment: 4, shadowBoxes: state.boxCount, nightRule: "day surfaces hidden; native windows restored" };
+			}
+		}
+	}
+
+	function cachedEnhancementTiming() {
+		return {
+			base: { ...state.enhancementBaseTiming },
+			byEnhancement: Object.fromEntries(WORLD_ENHANCEMENT_IDS.map((id) => [id, { ...(state.cached?.enhancementTimes?.[id] ?? {}) }])),
+			data: { ...(state.cached?.enhancementCpuTiming ?? {}) },
+		};
+	}
+
 	function buildThreeScene(cached: any) {
 		const THREE = state.THREE;
+		const sceneStart = nowMs();
 		const scene = new THREE.Scene();
 		scene.matrixWorldAutoUpdate = false;
 		const camera = new THREE.Camera();
@@ -641,8 +1251,10 @@ export function createSharedWorldLayer(options: any = {}) {
 		state.geometries = [];
 		state.textures = [];
 		state.materialList = [];
-		state.materials = { facade: null, roof: null, foliage: null, marker: null, sentinel: null };
-		state.meshes = { facade: null, roof: null, foliage: null, probes: null, sentinel: null };
+		state.materials = { facade: null, roof: null, foliage: null, foliageClusters: null, contact: null, prop: null, marker: null, sentinel: null };
+		state.meshes = { facade: null, roof: null, foliage: null, probes: null, sentinel: null, arch: [], trim: null, propsBase: null, propDetailed: [], foliageBaseline: null, foliageEnhanced: [], contact: null };
+		state.enhancementBuilt = new Set<string>();
+		state.detailedPropStats = [];
 		const maxAniso = Number(state.renderer?.capabilities?.getMaxAnisotropy?.() || 1);
 		const tex = {
 			facadeAlbedo: trackTexture(makeDataTexture(THREE, cached.textureData.facadeAlbedo, maxAniso)),
@@ -654,56 +1266,81 @@ export function createSharedWorldLayer(options: any = {}) {
 
 		const facadeMat = trackMaterial(makeArchMaterial(THREE, tex.facadeAlbedo, tex.facadeMask));
 		const roofMat = trackMaterial(makeArchMaterial(THREE, tex.roofAlbedo, tex.facadeMask));
+		const propMat = trackMaterial(makePropMaterial(THREE, tex.roofAlbedo, tex.facadeMask));
 		state.materials.facade = facadeMat;
 		state.materials.roof = roofMat;
+		state.materials.prop = propMat;
 		for (const batch of cached.arch.batches) {
 			const g = trackGeometry(makeGeometry(THREE, batch.attrs, batch.itemSize));
 			const mat = batch.sheet === "facade" ? facadeMat : roofMat;
-			const mesh = new THREE.Mesh(g, mat);
-			mesh.matrixAutoUpdate = false;
-			mesh.matrixWorldAutoUpdate = false;
-			mesh.matrix.identity();
-			mesh.matrixWorld.identity();
-			mesh.frustumCulled = false;
-			mesh.renderOrder = 0;
+			const mesh = makeMesh(THREE, g, mat, 0);
+			mesh.visible = Boolean(state.dayVisible);
 			scene.add(mesh);
+			state.meshes.arch.push(mesh);
 			state.meshes[batch.sheet] = mesh;
+			mesh.userData.materialBatch = batch.material;
 		}
-
-		let folMat: any = null;
-		let folMesh: any = null;
-		if (cached.foliageCpu && cached.foliageCpu.vertexCount > 0) {
-			folMat = trackMaterial(makeFoliageMaterial(THREE, tex.canopy));
-			state.materials.foliage = folMat;
-			const g = trackGeometry(makeGeometry(THREE, cached.foliageCpu.attrs, cached.foliageCpu.itemSize));
-			folMesh = new THREE.Mesh(g, folMat);
-			folMesh.matrixAutoUpdate = false;
-			folMesh.matrixWorldAutoUpdate = false;
-			folMesh.matrix.identity();
-			folMesh.matrixWorld.identity();
-			folMesh.frustumCulled = false;
-			folMesh.renderOrder = 1;
-			scene.add(folMesh);
-			state.meshes.foliage = folMesh;
+		if (!cached.enhancementTimes) cached.enhancementTimes = {};
+		if (cached.trim) {
+			const t0 = nowMs();
+			const g = trackGeometry(makeGeometry(THREE, cached.trim.attrs, cached.trim.itemSize));
+			const mesh = makeMesh(THREE, g, roofMat, 0);
+			scene.add(mesh);
+			state.meshes.trim = mesh;
+			state.enhancementBuilt.add("recesses");
+			cached.enhancementTimes.recesses = { ...(cached.enhancementTimes.recesses ?? {}), gpuMs: nowMs() - t0 };
 		}
+		// Base unit-cube prop instances (parity) + detailed templates (roofscape).
+		const baseProps = buildPropMeshes(scene, cached, false);
+		state.stats.propBase = baseProps.map((x: any) => ({ kind: x.kind, count: x.count, templateBytes: x.template.bytes, instanceBytes: x.instanceBytes, bytes: x.bytes, triangles: x.triangles }));
+		if (cached.propTemplatesDetailed) {
+			const t0 = nowMs();
+			state.detailedPropStats = buildPropMeshes(scene, cached, true);
+			if (state.detailedPropStats.length) {
+				state.enhancementBuilt.add("roofscape");
+				cached.enhancementTimes.roofscape = { ...(cached.enhancementTimes.roofscape ?? {}), gpuMs: nowMs() - t0 };
+			}
+		}
+		// Foliage: baseline cutout cards (parity) + enhanced instanced templates (toggled).
+		if (cached.foliageCpu) buildFoliageBaselineMesh(scene, cached);
+		if (cached.foliageInstanced) {
+			const t0 = nowMs();
+			buildFoliageEnhancedMeshes(scene, cached);
+			state.enhancementBuilt.add("foliage");
+			cached.enhancementTimes.foliage = { ...(cached.enhancementTimes.foliage ?? {}), gpuMs: nowMs() - t0 };
+		}
+		state.enhancementBuilt.add("materials");
+		state.enhancementBuilt.add("lighting");
+		// Analytic sun-shadow boxes (local ENU AABB per P06a feature, aligned with a_meta.w).
+		state.boxBuffers = { minmax: new Float32Array(8 * 4), z: new Float32Array(8 * 2) };
+		for (let i = 0; i < 8; i += 1) {
+			const b = cached.arch.featureBoxes?.[i];
+			if (!b) continue;
+			state.boxBuffers.minmax.set([b.minE, b.minN, b.maxE, b.maxN], i * 4);
+			state.boxBuffers.z.set([b.minU, b.maxU], i * 2);
+		}
+		state.boxCount = Math.min(8, cached.arch.featureBoxes?.length ?? 0);
 
 		const probeDefs = probeDefinitions(cached.fixture, cached.mesh);
 		state.probes = probeDefs;
+		const seamIds = new Set((cached.fixture.features ?? []).filter((f: any) => f.tileConvention).map((f: any) => f.canonicalId ?? f.featureId));
+		const seamFeats = (cached.mesh.features ?? []).filter((f: any) => seamIds.has(f.canonicalId) && f.bounds);
+		const sb = seamFeats.length ? seamFeats.map((f: any) => f.bounds) : [cached.mesh.bounds];
+		const sMinE = Math.min(...sb.map((b: any) => Number(b.minE)));
+		const sMaxE = Math.max(...sb.map((b: any) => Number(b.maxE)));
+		const sMinN = Math.min(...sb.map((b: any) => Number(b.minN)));
+		const sMaxN = Math.max(...sb.map((b: any) => Number(b.maxN)));
+		const sMinU = Math.min(...sb.map((b: any) => Number(b.minU)));
+		const sMaxU = Math.max(...sb.map((b: any) => Number(b.maxU)));
 		state.sentinelLocal = [
-			(cached.mesh.bounds.minE + cached.mesh.bounds.maxE) * 0.5,
-			(cached.mesh.bounds.minN + cached.mesh.bounds.maxN) * 0.5,
-			cached.mesh.bounds.minU + Math.min(8, (cached.mesh.bounds.maxU - cached.mesh.bounds.minU) * 0.5),
+			(sMinE + sMaxE) * 0.5,
+			(sMinN + sMaxN) * 0.5,
+			sMinU + Math.min(8, Math.max(1, (sMaxU - sMinU) * 0.5)),
 		];
 		const probeGeo = createMarkerGeometry(THREE, probeDefs.map((p: any) => ({ local: p.local, color: p.color })), 5);
 		const probeMat = trackMaterial(makeMarkerMaterial(THREE, 5));
 		state.materials.marker = probeMat;
-		const probeMesh = new THREE.Mesh(trackGeometry(probeGeo.geometry), probeMat);
-		probeMesh.matrixAutoUpdate = false;
-		probeMesh.matrixWorldAutoUpdate = false;
-		probeMesh.matrix.identity();
-		probeMesh.matrixWorld.identity();
-		probeMesh.frustumCulled = false;
-		probeMesh.renderOrder = 1000;
+		const probeMesh = makeMesh(THREE, trackGeometry(probeGeo.geometry), probeMat, 1000);
 		probeMesh.visible = false;
 		scene.add(probeMesh);
 		state.meshes.probes = probeMesh;
@@ -711,13 +1348,7 @@ export function createSharedWorldLayer(options: any = {}) {
 		const sentinelGeo = createMarkerGeometry(THREE, [{ local: state.sentinelLocal, color: SENTINEL.glColor.slice(0, 3) }], 8);
 		const sentinelMat = trackMaterial(makeMarkerMaterial(THREE, 8));
 		state.materials.sentinel = sentinelMat;
-		const sentinelMesh = new THREE.Mesh(trackGeometry(sentinelGeo.geometry), sentinelMat);
-		sentinelMesh.matrixAutoUpdate = false;
-		sentinelMesh.matrixWorldAutoUpdate = false;
-		sentinelMesh.matrix.identity();
-		sentinelMesh.matrixWorld.identity();
-		sentinelMesh.frustumCulled = false;
-		sentinelMesh.renderOrder = 1001;
+		const sentinelMesh = makeMesh(THREE, trackGeometry(sentinelGeo.geometry), sentinelMat, 1001);
 		sentinelMesh.visible = false;
 		scene.add(sentinelMesh);
 		state.meshes.sentinel = sentinelMesh;
@@ -732,21 +1363,48 @@ export function createSharedWorldLayer(options: any = {}) {
 			totalBytes: cached.textureData.facadeAlbedo.bytes + cached.textureData.facadeMask.bytes + cached.textureData.roofAlbedo.bytes + cached.textureData.canopy.bytes,
 			totalDecodedBytes: cached.textureData.facadeAlbedo.decodedBytes + cached.textureData.facadeMask.decodedBytes + cached.textureData.roofAlbedo.decodedBytes + cached.textureData.canopy.decodedBytes,
 		};
+		const trimTriangles = cached.trim && state.enhancements.recesses ? cached.trim.triangles : 0;
+		const trimBytes = cached.trim && state.enhancements.recesses ? cached.trim.bytes : 0;
 		state.stats.geometry = {
-			batches: cached.arch.batches.map((b: any) => ({ sheet: b.sheet, vertices: b.vertexCount, triangles: b.triangles, bytes: b.bytes })),
-			vertices: cached.arch.vertices,
-			triangles: cached.arch.triangles,
-			props: cached.arch.props,
-			bytes: cached.arch.bytes,
+			batches: cached.arch.batches.map((b: any) => ({ material: b.material, sheet: b.sheet, featureCount: b.featureCount, vertices: b.vertexCount, triangles: b.triangles, bytes: b.bytes })),
+			vertices: cached.arch.vertices + (cached.trim && state.enhancements.recesses ? cached.trim.vertexCount : 0),
+			triangles: (cached.mesh.triangleCount ?? 0) + (cached.arch.propCount ?? 0) * 12 + trimTriangles,
+			props: cached.arch.propCount ?? (cached.arch.props?.length ?? 0),
+			bytes: cached.arch.baseBytes + trimBytes,
+			meshTriangles: cached.mesh.triangleCount ?? 0,
+			propTrianglesBase: (cached.arch.propCount ?? 0) * 12,
+			trimTriangles,
+			basePropInstances: cached.arch.props?.length ?? 0,
 		};
+		const folActive = state.enhancements.foliage && cached.foliageInstanced;
 		state.stats.foliage = {
-			trees: cached.foliageCpu?.trees ?? 0,
-			vertices: cached.foliageCpu?.vertexCount ?? 0,
-			triangles: cached.foliageCpu?.triangles ?? 0,
-			bytes: cached.foliageCpu?.bytes ?? 0,
-			cells: cached.foliageCpu?.crowns?.length ?? 0,
+			mode: folActive ? "instanced-clusters" : cached.foliageCpu ? "cutout-cards" : "none",
+			trees: folActive ? cached.foliageInstanced.trees : cached.foliageCpu?.trees ?? 0,
+			vertices: folActive
+				? cached.foliageInstanced.broadleaf.template.vertexCount * cached.foliageInstanced.broadleafCount + cached.foliageInstanced.palm.template.vertexCount * cached.foliageInstanced.palmCount + cached.foliageInstanced.contact.template.vertexCount * cached.foliageInstanced.contact.instanceCount
+				: cached.foliageCpu?.vertexCount ?? 0,
+			triangles: folActive ? cached.foliageInstanced.triangles : cached.foliageCpu?.triangles ?? 0,
+			bytes: folActive ? cached.foliageInstanced.bytes : cached.foliageCpu?.bytes ?? 0,
+			cells: folActive ? cached.foliageInstanced.crowns?.length ?? 0 : cached.foliageCpu?.crowns?.length ?? 0,
 			archiveRecords: cached.treeRecords.length,
+			broadleaf: folActive ? cached.foliageInstanced.broadleafCount : 0,
+			palm: folActive ? cached.foliageInstanced.palmCount : 0,
+			understory: folActive ? cached.foliageInstanced.understoryCount : 0,
+			contactDiscs: folActive ? cached.foliageInstanced.contact.instanceCount : 0,
+			crownSamples: (folActive ? cached.foliageInstanced.crowns : cached.foliageCpu?.crowns ?? []).slice(0, 24).map((c: any) => ({ e: Math.round(c.e * 100) / 100, n: Math.round(c.n * 100) / 100, heightM: Math.round(c.heightM * 100) / 100 })),
 		};
+		state.stats.fixture = {
+			fixtureId: cached.fixture.fixtureId,
+			featureCount: cached.mesh.features?.length ?? 0,
+			features: (cached.mesh.features ?? []).map((f: any) => ({ id: f.canonicalId, family: f.family, openingMode: f.openingMode, openings: f.openings?.length ?? 0, props: f.props?.length ?? 0, heightM: f.heightM, synthetic: Boolean((cached.fixture.features ?? []).find((x: any) => (x.canonicalId ?? x.featureId) === f.canonicalId)?.synthetic) })),
+			ownershipKeys: cached.ownership.keys.length,
+			ownershipReliable: cached.ownership.reliable,
+			sourceFiles: cached.fixture.p07cFixtureSources ?? null,
+		};
+		const sceneMs = nowMs() - sceneStart;
+		state.enhancementBaseTiming.sceneBuildMs = sceneMs;
+		syncEnhancementStats(cached);
+		applyEnhancementState();
 	}
 
 	function createRendererFromContext() {
@@ -796,11 +1454,25 @@ export function createSharedWorldLayer(options: any = {}) {
 	async function loadAll() {
 		const fetchImpl = opts.fetchImpl;
 		const signal = state.controller?.signal;
+		const dataStart = nowMs();
 		const res = await fetchImpl(opts.fixtureUrl, { signal });
 		if (!res.ok) throw new Error(`fixture HTTP ${res.status}`);
 		const fixture = await res.json();
 		const mesh = buildWorldMesh(fixture, { expectedKitVersion: fixture.kitVersion, expectedHashes: fixture.contentHashes });
-		const arch = buildSharedArchitecture(mesh, fixture);
+		const arch = buildSharedArchitectureByMaterial(mesh, fixture);
+		// Base parity units are all built; enhancement-only resources are timed separately so the
+		// reported incremental CPU/GPU cost is honest and each enhancement can be toggled live.
+		const propTemplates = { basic: buildPropTemplate("basic") };
+		const tRecess0 = nowMs();
+		const trim = buildSharedRecessTrim(mesh, fixture);
+		const recessCpuMs = nowMs() - tRecess0;
+		const tRoof0 = nowMs();
+		const propTemplatesDetailed = {
+			tank: buildPropTemplate("tank"),
+			shade: buildPropTemplate("shade"),
+			vent: buildPropTemplate("vent"),
+		};
+		const roofCpuMs = nowMs() - tRoof0;
 		const [facadeAlbedo, facadeMask, roofAlbedo, canopy, treeRecords] = await Promise.all([
 			decodeLevels(filesFor("facade-modular", "albedo", tier), fetchImpl, signal),
 			decodeLevels(filesFor("facade-modular", "mask", tier), fetchImpl, signal),
@@ -808,16 +1480,35 @@ export function createSharedWorldLayer(options: any = {}) {
 			decodeLevels(filesFor("canopy-cutout", "albedoAlpha", tier), fetchImpl, signal),
 			loadTreeRecords(fixture, opts.treeIndexUrl, opts.treeBinUrl, fetchImpl, signal).catch(() => []),
 		]);
-		const foliageCpu = buildSharedFoliage(treeRecords, fixture, { cap: tier === "mobile" ? 120 : 190, marginM: 190, bounds: mesh.bounds });
+		const bounds = fixturePreviewBounds(fixture) ?? mesh.bounds;
+		const foliageCpu = buildSharedFoliage(treeRecords, fixture, { cap: tier === "mobile" ? 120 : 190, marginM: 190, bounds });
+		const tFoliage0 = nowMs();
+		const foliageInstanced = buildSharedFoliageInstanced(treeRecords, fixture, { cap: tier === "mobile" ? 120 : 190, marginM: 190, bounds });
+		const foliageCpuMs = nowMs() - tFoliage0;
 		const ownership = nativeOwnershipKeys(fixture.features ?? []);
+		const enhancementTimes: Record<string, any> = {
+			recesses: { cpuMs: recessCpuMs, gpuMs: 0 },
+			roofscape: { cpuMs: roofCpuMs, gpuMs: 0 },
+			foliage: { cpuMs: foliageCpuMs, gpuMs: 0 },
+			materials: { cpuMs: 0, gpuMs: 0 },
+			lighting: { cpuMs: 0, gpuMs: 0 },
+		};
+		const dataBuildMs = nowMs() - dataStart;
 		return {
 			fixture,
 			mesh,
 			arch,
+			trim,
+			propTemplates,
+			propTemplatesDetailed,
 			foliageCpu,
+			foliageCpuBaseBytes: foliageCpu?.bytes ?? 0,
+			foliageInstanced,
 			treeRecords,
 			textureData: { facadeAlbedo, facadeMask, roofAlbedo, canopy },
 			ownership,
+			enhancementTimes,
+			enhancementCpuTiming: { dataBuildMs, recessCpuMs, roofCpuMs, foliageCpuMs },
 		};
 	}
 
@@ -883,6 +1574,13 @@ export function createSharedWorldLayer(options: any = {}) {
 		if (u.u_hiStrength) u.u_hiStrength.value = light.highlight.strength;
 		if (u.u_hiShininess) u.u_hiShininess.value = light.highlight.shininess;
 		if (u.u_roughFloor) u.u_roughFloor.value = light.highlight.roughnessFloor;
+		if (u.u_recessRelief) u.u_recessRelief.value = state.enhancements.recesses ? 1 : 0;
+		if (u.u_weathering) u.u_weathering.value = state.enhancements.materials ? 1 : 0;
+		if (u.u_lighting) u.u_lighting.value = state.enhancements.lighting ? 1 : 0;
+		if (u.u_roofscape) u.u_roofscape.value = state.enhancements.roofscape ? 1 : 0;
+		if (u.u_boxCount) u.u_boxCount.value = state.boxCount;
+		if (u.u_boxes) u.u_boxes.value = state.boxBuffers.minmax;
+		if (u.u_boxZ) u.u_boxZ.value = state.boxBuffers.z;
 	}
 
 	function readPixel(gl: WebGL2RenderingContext, x: number, y: number) {
@@ -964,6 +1662,7 @@ export function createSharedWorldLayer(options: any = {}) {
 		state.opacity = light.optionalDaySurfaceOpacity;
 		state.stats.dayVisible = dayVisible;
 		state.stats.opacity = light.optionalDaySurfaceOpacity;
+		applyEnhancementState();
 		const cp = tr.cameraPosition ?? [0, 0, 0];
 		const worldSize = comp.worldSize;
 		const eyeLocal: Vec3 = [
@@ -973,6 +1672,8 @@ export function createSharedWorldLayer(options: any = {}) {
 		];
 		updateMaterialLight(state.materials.facade, light, eyeLocal, cameraProjection);
 		updateMaterialLight(state.materials.roof, light, eyeLocal, cameraProjection);
+		updateMaterialLight(state.materials.prop, light, eyeLocal, cameraProjection);
+		updateMaterialLight(state.materials.trim, light, eyeLocal, cameraProjection);
 		const folMat = state.materials.foliage;
 		if (folMat) {
 			const u = folMat.uniforms;
@@ -986,8 +1687,22 @@ export function createSharedWorldLayer(options: any = {}) {
 			const t = opts.time ? Number(opts.time()) : 0;
 			u.u_time.value = Number.isFinite(t) ? t : 0;
 		}
-		if (state.meshes.facade) state.meshes.facade.visible = dayVisible;
-		if (state.meshes.roof) state.meshes.roof.visible = dayVisible;
+		const clusterMat = state.materials.foliageClusters;
+		if (clusterMat) {
+			const u = clusterMat.uniforms;
+			u.u_matrix.value.copy(cameraProjection);
+			u.u_camPosENU.value = eyeLocal;
+			u.u_lightDir.value = light.sunDirENU;
+			u.u_sunColor.value = light.sunColorLinear;
+			u.u_skyColor.value = light.skyColorLinear;
+			u.u_sunIntensity.value = light.sunIntensity;
+			u.u_skyFill.value = light.skyFill;
+			u.u_dayVisible.value = 1;
+			const t = opts.time ? Number(opts.time()) : 0;
+			u.u_time.value = Number.isFinite(t) ? t : 0;
+		}
+		const contactMat = state.materials.contact;
+		if (contactMat) contactMat.uniforms.u_matrix.value.copy(cameraProjection);
 		if (state.materials.facade) {
 			state.materials.facade.transparent = light.optionalDaySurfaceOpacity < 0.999;
 			state.materials.roof.transparent = light.optionalDaySurfaceOpacity < 0.999;
@@ -1020,8 +1735,15 @@ export function createSharedWorldLayer(options: any = {}) {
 			state.stats.viewportUpdates += 1;
 		}
 		const drawOnce = () => {
+			const t0 = nowMs();
 			state.renderer.resetState();
 			state.renderer.render(state.scene, camera);
+			const dt = nowMs() - t0;
+			const rt = state.stats.renderTiming;
+			rt.calls += 1;
+			rt.totalMs += dt;
+			rt.lastMs = dt;
+			rt.avgMs = rt.totalMs / rt.calls;
 		};
 		drawOnce();
 		let sentinelProof: any = null;
@@ -1193,13 +1915,13 @@ export function createSharedWorldLayer(options: any = {}) {
 		if (state.renderer) { once(state.renderer, () => state.renderer?.dispose?.()); disposed.renderer += 1; }
 		state.geometries = [];
 		state.materialList = [];
-		state.materials = { facade: null, roof: null, foliage: null, marker: null, sentinel: null };
+		state.materials = { facade: null, roof: null, foliage: null, foliageClusters: null, contact: null, prop: null, marker: null, sentinel: null };
 		state.textures = [];
 		state.texturesByName = null;
 		state.renderer = null;
 		state.scene = null;
 		state.camera = null;
-		state.meshes = { facade: null, roof: null, foliage: null, probes: null, sentinel: null };
+		state.meshes = { facade: null, roof: null, foliage: null, probes: null, sentinel: null, arch: [], trim: null, propsBase: null, propDetailed: [], foliageBaseline: null, foliageEnhanced: [], contact: null };
 		if (state.canvas) {
 			try {
 				if (state.prevEngineAttr === null || state.prevEngineAttr === undefined) state.canvas.removeAttribute("data-engine");
@@ -1296,6 +2018,53 @@ export function createSharedWorldLayer(options: any = {}) {
 				fail(String(error?.message ?? error));
 			}
 		},
+		setPartVisible(part: string, visible: boolean) {
+			const on = Boolean(visible);
+			if (part === "architecture") {
+				state.partsHidden = state.partsHidden ?? {};
+				state.partsHidden.architecture = !on;
+			} else if (part === "foliage") {
+				state.partsHidden = state.partsHidden ?? {};
+				state.partsHidden.foliage = !on;
+			} else return false;
+			applyEnhancementState();
+			try { state.map?.triggerRepaint?.(); } catch {}
+			return true;
+		},
+		setEnhancement(id: string, on: boolean) {
+			if (!isWorldEnhancementId(id)) return { ok: false, error: `unknown enhancement ${id}`, ...layer.getEnhancements() };
+			state.enhancements[id] = Boolean(on);
+			applyEnhancementState();
+			syncEnhancementStats(state.cached);
+			try { state.map?.triggerRepaint?.(); } catch {}
+			return { ok: true, ...layer.getEnhancements() };
+		},
+		setEnhancements(next: any = {}) {
+			for (const id of WORLD_ENHANCEMENT_IDS) if (id in (next ?? {})) state.enhancements[id] = Boolean(next[id]);
+			applyEnhancementState();
+			syncEnhancementStats(state.cached);
+			try { state.map?.triggerRepaint?.(); } catch {}
+			return { ok: true, ...layer.getEnhancements() };
+		},
+		getEnhancements() {
+			return {
+				ids: [...WORLD_ENHANCEMENT_IDS],
+				enabled: { ...state.enhancements },
+				list: enhancementListString(state.enhancements),
+				built: [...state.enhancementBuilt],
+				info: WORLD_ENHANCEMENT_INFO,
+				stats: Object.fromEntries(WORLD_ENHANCEMENT_IDS.map((id) => [id, { ...state.enhancementStats[id], detail: state.enhancementStats[id]?.detail ? JSON.parse(JSON.stringify(state.enhancementStats[id].detail)) : null }])),
+			};
+		},
+		projectLocal(local: Vec3) {
+			if (!state.fixture || !state.map?.transform) return null;
+			const tr: any = state.map.transform;
+			const base = tr.modelViewProjectionMatrix ?? state.lastBase;
+			if (!base) return null;
+			const comp = composeForTransform(base, tr);
+			const viewport = { width: Number(tr.width) || Number(state.map.getCanvas?.()?.clientWidth) || 1, height: Number(tr.height) || Number(state.map.getCanvas?.()?.clientHeight) || 1 };
+			return projectLocalToCss(comp.clipFromLocal, local, viewport);
+		},
 		getStats() {
 			const THREE = state.THREE;
 			const sentinel = state.lastSentinel;
@@ -1319,6 +2088,8 @@ export function createSharedWorldLayer(options: any = {}) {
 				geometry: state.stats.geometry,
 				textures: state.stats.textures,
 				foliage: state.stats.foliage,
+				enhancements: layer.getEnhancements(),
+				enhancementTiming: { ...cachedEnhancementTiming() },
 				framebuffer: { ...state.stats.framebuffer },
 				glState: { ...state.stats.glState, passed: state.stats.glState.totalMismatches === 0 },
 				projection: { ...state.stats.projection },
@@ -1376,6 +2147,9 @@ export function createSharedWorldLayer(options: any = {}) {
 			state.mesh = null;
 			state.textureData = null;
 			state.foliageCpu = null;
+			state.foliageInstanced = null;
+			state.propTemplates = null;
+			state.propTemplatesDetailed = null;
 			state.treeRecords = [];
 			state.THREE = null;
 			state.stats.phase = "disposed";

@@ -205,7 +205,74 @@ async function serveAsset(req, res, url, assetsDir, manifest) {
 
 /** Dev-only P06d native world block fixture: served straight from the frozen P06 evidence,
  *  never copied into the production public tree. Only a local dev preview requests it. */
+const previewFixtureDir = new URL("../../../docs/evidence/atlas-world-focus/P06/geometry/fixtures/", import.meta.url).pathname;
+const previewFixtureFiles = ["seam-block-real.json", "courtyard.json", "multipart.json", "gable.json"];
+let previewFixtureCache = null;
+function loadPreviewFixture() {
+	if (previewFixtureCache) return previewFixtureCache;
+	const seam = new URL("../../../docs/evidence/atlas-world-focus/P06/geometry/fixtures/seam-block-real.json", import.meta.url).pathname;
+	if (!existsSync(seam)) return null;
+	const docs = previewFixtureFiles.map((name) => {
+		const file = join(previewFixtureDir, name);
+		if (!existsSync(file)) throw new Error(`preview fixture missing: ${name}`);
+		return JSON.parse(readFileSync(file, "utf8"));
+	});
+	const [base, ...extras] = docs;
+	// P07c deterministic preview union: the frozen real seam block plus the existing frozen
+	// courtyard/multipart/gable fixtures, read straight from P06 evidence. No geometry is
+	// hardcoded here and no P06 evidence file is modified.
+	let minLon = Infinity, minLat = Infinity, maxLon = -Infinity, maxLat = -Infinity;
+	const includeBounds = (b) => {
+		if (!Array.isArray(b) || b.length < 4) return;
+		minLon = Math.min(minLon, Number(b[0])); minLat = Math.min(minLat, Number(b[1]));
+		maxLon = Math.max(maxLon, Number(b[2])); maxLat = Math.max(maxLat, Number(b[3]));
+	};
+	for (const doc of docs) {
+		includeBounds(doc.boundsLonLat);
+		for (const feat of doc.features ?? []) {
+			for (const ring of feat.ringsLonLat ?? []) for (const pt of ring) {
+				minLon = Math.min(minLon, Number(pt[0])); minLat = Math.min(minLat, Number(pt[1]));
+				maxLon = Math.max(maxLon, Number(pt[0])); maxLat = Math.max(maxLat, Number(pt[1]));
+			}
+			for (const poly of feat.polygons ?? []) for (const ring of [poly.exterior, ...(poly.holes ?? [])]) for (const pt of ring ?? []) {
+				minLon = Math.min(minLon, Number(pt[0])); minLat = Math.min(minLat, Number(pt[1]));
+				maxLon = Math.max(maxLon, Number(pt[0])); maxLat = Math.max(maxLat, Number(pt[1]));
+			}
+		}
+	}
+	const eps = 1e-9;
+	previewFixtureCache = {
+		...base,
+		fixtureId: "p07c-seam-block-preview",
+		description: `${base.description} P07c preview union adds the frozen P06 courtyard, multipart and gable fixtures for recess/prop diagnostics (synthetic features stay explicitly labelled synthetic).`,
+		boundsLonLat: [minLon - eps, minLat - eps, maxLon + eps, maxLat + eps],
+		blockBoundsLonLat: base.boundsLonLat,
+		features: [...base.features, ...extras.flatMap((doc) => doc.features ?? [])],
+		p07cFixtureSources: previewFixtureFiles,
+	};
+	return previewFixtureCache;
+}
+
 async function servePreviewFixture(req, res) {
+	let fixture = null;
+	try { fixture = loadPreviewFixture(); } catch { fixture = null; }
+	if (!fixture) {
+		res.statusCode = 404;
+		res.end("preview fixture missing");
+		return;
+	}
+	res.setHeader("content-type", "application/json; charset=utf-8");
+	res.setHeader("cache-control", "no-store");
+	if (req.method === "HEAD") {
+		res.end();
+		return;
+	}
+	res.end(JSON.stringify(fixture));
+}
+
+/** Dev-only P06d native world block fixture: served straight from the frozen P06 evidence,
+ *  never copied into the production public tree. Only a local dev preview requests it. */
+async function servePreviewFixtureLegacy(req, res) {
 	const file = new URL("../../../docs/evidence/atlas-world-focus/P06/geometry/fixtures/seam-block-real.json", import.meta.url).pathname;
 	if (!existsSync(file)) {
 		res.statusCode = 404;

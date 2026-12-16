@@ -3427,6 +3427,11 @@ async function boot(root: HTMLElement, initial: MapPayload) {
 							getProbeDefinitions: () => worldSharedLayer?.getProbeDefinitions?.() ?? [],
 							isReady: () => Boolean(worldSharedLayer?.isReady?.()),
 							hasFailed: () => Boolean(worldSharedLayer?.hasFailed?.()),
+							getEnhancements: () => worldSharedLayer?.getEnhancements?.() ?? null,
+							setEnhancement: (id: string, on: boolean) => worldSharedLayer?.setEnhancement?.(id, on) ?? null,
+							setEnhancements: (next: Record<string, boolean>) => worldSharedLayer?.setEnhancements?.(next) ?? null,
+							projectLocal: (local: [number, number, number]) => worldSharedLayer?.projectLocal?.(local) ?? null,
+							setPartVisible: (part: string, visible: boolean) => worldSharedLayer?.setPartVisible?.(part, visible) ?? false,
 						},
 						stats: () => ({
 							mode: WORLD,
