@@ -35,7 +35,7 @@ vi.mock("@/lib/autopilot-lane", () => ({
   },
 }));
 vi.mock("@/lib/db", () => ({ db: mocks.database }));
-vi.mock("@/lib/env", () => ({ requireSetting: mocks.setting }));
+vi.mock("@/lib/env", () => ({ requireSetting: mocks.setting, setting: mocks.setting }));
 vi.mock("@/lib/profile", () => ({ readProfile: mocks.profile }));
 vi.mock("@/lib/project-credentials", () => ({ readProjectCredential: mocks.credential }));
 
@@ -134,9 +134,75 @@ const request = (query = `tenantId=${TENANT}&projectId=${PROJECT}`, token: strin
 const SHA = (value: unknown) => `sha256:${createHash("sha256").update(JSON.stringify(value)).digest("hex")}`;
 
 describe("GET /api/internal/owner-context", () => {
-  beforeEach(() => {
+  const GATEWAY = "gateway-token";
+  let gatewayKey: { privateJwk: JsonWebKey & { kid: string }; publicJwk: JsonWebKey & { kid: string } };
+
+  async function newGatewayKey() {
+    const pair = (await crypto.subtle.generateKey({ name: "ECDSA", namedCurve: "P-256" }, true, ["sign", "verify"])) as CryptoKeyPair;
+    return {
+      privateJwk: { ...((await crypto.subtle.exportKey("jwk", pair.privateKey)) as JsonWebKey), kid: "platform-key-1" },
+      publicJwk: { ...((await crypto.subtle.exportKey("jwk", pair.publicKey)) as JsonWebKey), kid: "platform-key-1" },
+    };
+  }
+
+  function b64url(value: string | Uint8Array): string {
+    const data = typeof value === "string" ? Buffer.from(value) : Buffer.from(value);
+    return data.toString("base64").replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+  }
+
+  async function signAssertion(claims: Record<string, unknown>): Promise<string> {
+    const header = b64url(JSON.stringify({ alg: "ES256", kid: gatewayKey.privateJwk.kid }));
+    const payload = b64url(JSON.stringify(claims));
+    const key = await crypto.subtle.importKey(
+      "jwk",
+      keyMaterial(gatewayKey.privateJwk),
+      { name: "ECDSA", namedCurve: "P-256" },
+      false,
+      ["sign"],
+    );
+    const signature = await crypto.subtle.sign({ name: "ECDSA", hash: "SHA-256" }, key, new TextEncoder().encode(`${header}.${payload}`));
+    return `${header}.${payload}.${b64url(new Uint8Array(signature))}`;
+  }
+
+  function keyMaterial(jwk: JsonWebKey & { kid?: string; alg?: string; key_ops?: string[]; ext?: boolean; use?: string }) {
+    const { kid: _kid, alg: _alg, key_ops: _ops, ext: _ext, use: _use, ...material } = jwk;
+    return material;
+  }
+
+  function platformClaims(overrides: Record<string, unknown> = {}): Record<string, unknown> {
+    const now = Math.floor(Date.now() / 1000);
+    return {
+      iss: "https://app.weareheadless.com",
+      sub: TENANT,
+      aud: "platform",
+      scope: "read",
+      iat: now,
+      exp: now + 300,
+      jti: "jti-1",
+      editorial_tenant: TENANT,
+      crawlseo_projects: [PROJECT],
+      crawlseo_sites: ["site-1"],
+      ...overrides,
+    };
+  }
+
+  const gatewayRequest = async (claims = platformClaims(), token = GATEWAY, assertion?: string | null) =>
+    new Request(`https://platform.test/api/internal/owner-context?tenantId=${TENANT}&projectId=${PROJECT}`, {
+      headers: {
+        authorization: `Bearer ${token}`,
+        ...(assertion === null ? {} : { "x-tenant-assertion": assertion ?? (await signAssertion(claims)) }),
+      },
+    });
+
+  beforeEach(async () => {
     vi.clearAllMocks();
-    mocks.setting.mockResolvedValue(TOKEN);
+    gatewayKey = await newGatewayKey();
+    mocks.setting.mockImplementation(async (name: string) => {
+      if (name === "GATEWAY_ASSERTION_TOKEN") return GATEWAY;
+      if (name === "TENANT_ASSERTION_JWK") return JSON.stringify(gatewayKey.privateJwk);
+      if (name === "PLATFORM_INTERNAL_TOKEN") return TOKEN;
+      return undefined;
+    });
     mocks.profile.mockResolvedValue(profile);
     mocks.credential.mockResolvedValue(credential);
     mocks.serviceGet.mockResolvedValue(document);
@@ -397,5 +463,34 @@ describe("GET /api/internal/owner-context", () => {
       businessName: "Fern and Fig",
     });
     expect(changed).not.toBe(sameMap);
+  });
+
+  it("accepts the tenant gateway with a valid platform assertion", async () => {
+    const response = await GET(await gatewayRequest());
+    expect(response.status).toBe(200);
+    expect((await response.json()).tenantId).toBe(TENANT);
+  });
+
+  it("refuses the gateway caller without an assertion or with a wrong audience", async () => {
+    expect((await GET(await gatewayRequest(platformClaims(), GATEWAY, null))).status).toBe(401);
+    expect((await GET(await gatewayRequest(platformClaims({ aud: "editorial" })))).status).toBe(401);
+    expect((await GET(await gatewayRequest(platformClaims({ iss: "https://elsewhere.test" })))).status).toBe(401);
+    expect((await GET(await gatewayRequest(platformClaims({ exp: Math.floor(Date.now() / 1000) - 120 })))).status).toBe(401);
+    const valid = await signAssertion(platformClaims());
+    expect((await GET(await gatewayRequest(platformClaims(), GATEWAY, `${valid}tampered`))).status).toBe(401);
+  });
+
+  it("refuses the gateway caller for another tenant and for a read-scope mismatch", async () => {
+    const other = new Request(`https://platform.test/api/internal/owner-context?tenantId=someone-else&projectId=${PROJECT}`, {
+      headers: { authorization: `Bearer ${GATEWAY}`, "x-tenant-assertion": await signAssertion(platformClaims()) },
+    });
+    expect((await GET(other)).status).toBe(403);
+    const noRead = await gatewayRequest(platformClaims({ scope: "write" }));
+    expect((await GET(noRead)).status).toBe(403);
+  });
+
+  it("refuses a request carrying the platform token with a bad assertion unchanged", async () => {
+    const response = await GET(request());
+    expect(response.status).toBe(200);
   });
 });

@@ -18,13 +18,38 @@
  */
 import { same } from "@/lib/autopilot-lane";
 import { db } from "@/lib/db";
-import { requireSetting } from "@/lib/env";
+import { requireSetting, setting } from "@/lib/env";
 import { readOwnerContext } from "@/lib/owner-context";
+import {
+  scopeCovers,
+  tenantJwksResponse,
+  tenantSigningJwks,
+  verifyTenantAssertion,
+  type TenantAssertionClaims,
+} from "@/lib/tenant-assertions";
 
 export async function GET(request: Request): Promise<Response> {
   const token = (request.headers.get("authorization") ?? "").replace(/^Bearer /, "");
   if (!token) return new Response("Unauthorized", { status: 401 });
-  if (!same(token, await requireSetting("PLATFORM_INTERNAL_TOKEN"))) return new Response("Forbidden", { status: 403 });
+
+  let gatewayClaims: TenantAssertionClaims | null = null;
+  if (same(token, await requireSetting("PLATFORM_INTERNAL_TOKEN"))) {
+    // The existing platform/provider caller: unchanged.
+  } else {
+    const gatewayToken = await setting("GATEWAY_ASSERTION_TOKEN");
+    if (!gatewayToken || !same(token, gatewayToken)) return new Response("Forbidden", { status: 403 });
+    // The tenant gateway proves which tenant with a short-lived assertion (aud `platform`).
+    const assertion = request.headers.get("x-tenant-assertion");
+    if (!assertion) return new Response("Unauthorized", { status: 401 });
+    const keys = await tenantSigningJwks()
+      .then((jwks) => tenantJwksResponse(jwks).keys)
+      .catch(() => null);
+    if (!keys) return new Response("Tenant assertion key is not configured", { status: 500 });
+    const verified = await verifyTenantAssertion(assertion, { audience: "platform", jwks: keys });
+    if (!verified.ok) return new Response("Unauthorized", { status: 401 });
+    if (!scopeCovers(verified.claims.scope, "read")) return new Response("Forbidden", { status: 403 });
+    gatewayClaims = verified.claims;
+  }
 
   const query = new URL(request.url).searchParams;
   const tenantId = query.get("tenantId");
@@ -32,6 +57,7 @@ export async function GET(request: Request): Promise<Response> {
   if (!tenantId || !projectId) {
     return Response.json({ error: "tenantId and projectId are required" }, { status: 400 });
   }
+  if (gatewayClaims && gatewayClaims.sub !== tenantId) return new Response("Forbidden", { status: 403 });
 
   const result = await readOwnerContext(await db(), tenantId, projectId);
   if (result.state === "not-found") return Response.json({ error: "not found" }, { status: 404 });
