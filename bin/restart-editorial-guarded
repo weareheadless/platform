@@ -1,0 +1,35 @@
+#!/usr/bin/env python3
+"""Restart Editorial only when it has no post in a writing state.
+
+The live check is the one in the credential registry's hard rules: a restart
+during planning/researching/drafting/verifying/translating/correcting would
+interrupt work in progress.
+"""
+import sqlite3
+import subprocess
+import sys
+
+DB = "/SOCIAL/editorial/var/editorial.db"
+STATES = ("planning", "researching", "drafting", "verifying", "translating", "correcting")
+
+
+def main() -> int:
+    try:
+        con = sqlite3.connect(f"file:{DB}?mode=ro", uri=True)
+        placeholders = ",".join("?" for _ in STATES)
+        active = con.execute(
+            f"select count(*) from posts where state in ({placeholders})", STATES
+        ).fetchone()[0]
+        con.close()
+    except Exception as exc:  # never restart when the guard cannot be read
+        print(f"editorial restart guard failed: {exc}", file=sys.stderr)
+        return 1
+    if active:
+        print(f"editorial restart refused: {active} active post(s)", file=sys.stderr)
+        return 1
+    proc = subprocess.run(["sudo", "-n", "systemctl", "restart", "editorial.service"])
+    return proc.returncode
+
+
+if __name__ == "__main__":
+    sys.exit(main())

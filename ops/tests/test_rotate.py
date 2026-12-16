@@ -150,6 +150,74 @@ class RotateTest(unittest.TestCase):
         self.assertIsNotNone(m)
         self.assertEqual(got["sha"][:8], m.group(1))
 
+    def test_worker_home_carries_workdir_and_config(self):
+        rec = os.path.join(self.base, "wrangler-record2")
+        fake = os.path.join(self.base, "fake-wrangler2")
+        with open(fake, "w", encoding="utf-8") as fh:
+            fh.write(
+                "#!/usr/bin/env python3\n"
+                "import json, os, sys\n"
+                f"open({rec!r}, 'w').write(json.dumps({{'argv': sys.argv[1:], 'cwd': os.getcwd()}}))\n"
+            )
+        os.chmod(fake, 0o755)
+        workdir = os.path.join(self.base, "work")
+        os.makedirs(workdir)
+        self.write_registry(None, homes=[f"worker:fake-worker:SAMPLE_SECRET@{workdir}#wrangler.jsonc"])
+        proc = self.run_rotate("--apply", env={"WRANGLER_CMD": fake})
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        import json
+        got = json.load(open(rec))
+        self.assertEqual(got["argv"], ["secret", "put", "SAMPLE_SECRET", "--name", "fake-worker", "--config", "wrangler.jsonc"])
+        self.assertEqual(got["cwd"], workdir)
+
+    def test_phases_write_and_restart_in_order(self):
+        second = os.path.join(self.base, "second.env")
+        with open(second, "w", encoding="utf-8") as fh:
+            fh.write("SECOND_TOKEN=old-fake\n")
+        os.chmod(second, 0o600)
+        order = os.path.join(self.base, "order.log")
+        rec = os.path.join(self.base, "value.log")
+        script = os.path.join(self.base, "record")
+        with open(script, "w", encoding="utf-8") as fh:
+            fh.write("#!/usr/bin/env python3\nimport sys\nopen(%r,'a').write(sys.argv[1]+'\\n')\n" % order)
+        os.chmod(script, 0o755)
+        lines = [
+            "credentials:",
+            "  - id: sample-token",
+            "    names:",
+            "      - consumer: sample",
+            "        name: SAMPLE_TOKEN",
+            "    class: platform",
+            "    issuer: test",
+            "    verifiers:",
+            "      - test",
+            "    homes:",
+            f"      - {self.env_file}:SAMPLE_TOKEN",
+            f"      - {second}:SECOND_TOKEN",
+            "    consumers:",
+            "      - sample.service",
+            "    rotation:",
+            "      method: generate",
+            "      phases:",
+            "        - homes:",
+            f"            - {self.env_file}:SAMPLE_TOKEN",
+            "          restart:",
+            f'            - "{script} first"',
+            "        - homes:",
+            f"            - {second}:SECOND_TOKEN",
+            "          restart:",
+            f'            - "{script} second"',
+            "    status: active",
+            '    notes: "fixture"',
+            "",
+        ]
+        with open(self.registry, "w", encoding="utf-8") as fh:
+            fh.write("\n".join(lines))
+        proc = self.run_rotate("--apply")
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        self.assertEqual(open(order).read().splitlines(), ["first", "second"])
+        self.assertEqual(self.read_value(), open(second, encoding="utf-8").read().split("=", 1)[1].strip())
+
     def test_issuer_and_runbook_refused_with_runbook_text(self):
         self.write_registry(
             f"      - {self.env_file}:SAMPLE_TOKEN",

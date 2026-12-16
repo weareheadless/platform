@@ -159,12 +159,25 @@ def load_registry(path=None):
 
 
 def parse_home(home):
-    """Return (kind, ...) for a registry home string."""
+    """Return (kind, ...) for a registry home string.
+
+    A worker home may carry an optional wrangler working directory and config
+    path after the secret name: ``worker:<script>:<secret>[@<workdir>][#<config>]``.
+    """
     if home.startswith("worker:"):
         parts = home.split(":", 2)
         if len(parts) != 3:
             raise ValueError(f"bad worker home: {home}")
-        return ("worker", parts[1], parts[2])
+        secret = parts[2]
+        config = None
+        if "#" in secret:
+            secret, config = secret.split("#", 1)
+        workdir = None
+        if "@" in secret:
+            secret, workdir = secret.split("@", 1)
+        if not secret:
+            raise ValueError(f"bad worker home: {home}")
+        return ("worker", parts[1], secret, workdir, config)
     if home.startswith("d1:"):
         return ("d1", home[3:])
     if home.startswith("postgres:"):
