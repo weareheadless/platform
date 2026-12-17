@@ -78,6 +78,7 @@ const worker = {
         { sweepScheduledDrafts },
         { sweepMarketResearch },
         { sweepTenantProvisioning },
+        { sweepReviewBranches },
         { productionEvidenceProviderClient },
         { setting },
       ] = await Promise.all([
@@ -86,6 +87,7 @@ const worker = {
         import("./src/lib/scheduled-drafts.ts"),
         import("./src/lib/market-research.ts"),
         import("./src/lib/tenant-provisioning.ts"),
+        import("./src/lib/site-revision.ts"),
         import("./src/lib/evidence-client.ts"),
         import("./src/lib/env.ts"),
       ]);
@@ -118,6 +120,16 @@ const worker = {
         if (provisioning.customers > 0) console.log("[tenant-provisioning] sweep", { ...provisioning, tick: controller.scheduledTime });
       } catch (error) {
         console.error("[tenant-provisioning] sweep failed", error);
+      }
+      // Review branches for previews: expired after 14 days or once their revision was
+      // published/discarded. A cleanup failure is logged and left for the next tick.
+      try {
+        const revisions = await sweepReviewBranches(database, { now });
+        if (revisions.deleted > 0 || revisions.failed > 0) {
+          console.log("[site-revision] sweep", { ...revisions, tick: controller.scheduledTime });
+        }
+      } catch (error) {
+        console.error("[site-revision] sweep failed", error);
       }
     });
   },

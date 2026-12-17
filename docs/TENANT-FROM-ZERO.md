@@ -85,8 +85,23 @@ no step once bindings exist.
   `config`) only for an active/readable Wix connection; no bearer or secret is returned.
   `site_agents.token` is sealed like `project_credentials` and covered by
   `POST /api/ops/reseal-site-secrets` (`siteAgents`, with `legacy`).
+- `POST /api/internal/site-revision` (`PLATFORM_INTERNAL_TOKEN`) body
+  `{ customerId, workspaceId, identity, baseCommit, files: [{ path, contentBase64 | null }] }`
+  writes a prepared workspace revision to the site repository (`sites.code_repo` resolved from
+  `customerId` + `site_agents.workspace_id`, defaulting to the site id) via the GitHub git data
+  API with `GITHUB_CODE_TOKEN`: `baseCommit` plus changed files (null deletes), one commit,
+  branch `review/<identity>`, returning `{ ref: "review/<identity>", commit }`. Same identity and
+  content is idempotent (same commit returned); different content force-updates the branch.
+  Rejects paths outside the repository, `.github/` and `.env*` changes, duplicate paths, invalid
+  base64, and more than 20 MiB total changed content (400); 404 when no site repository matches
+  the customer/workspace, 422 when `baseCommit` is not in the repository. The coordinator then
+  dispatches `POST /api/internal/site-preview` with `ref` = that `review/<identity>` branch.
+  Review branches are deleted by the Worker's minute sweep (`sweepReviewBranches` in
+  `lib/site-revision.ts`) once older than 14 days or when their identity was published/discarded
+  (terminal code proposal or site review).
 - `POST /api/internal/site-preview` (`{ customerId, ref }`) dispatches the customer's site
-  repository `build.yml` with `inputs: { mode: "preview" }` on `ref` and returns `{ runId }`.
+  repository `build.yml` with `inputs: { mode: "preview" }` on `ref` (for a workspace revision,
+  the `review/<identity>` branch from `site-revision`) and returns `{ runId }`.
   `GET /api/internal/site-preview/{runId}?customerId=` returns `{ status: queued|running|done|failed }`
   and, once `done`, `url` read from the preview job's plain-text job log. Site-repo change
   contract: the preview job echoes a single `preview_url=<https url>` line (it may also append

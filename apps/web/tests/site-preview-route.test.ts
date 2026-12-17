@@ -105,14 +105,14 @@ describe("POST /api/internal/site-preview", () => {
   it("dispatches build.yml with inputs.mode=preview on the named ref and returns the run id", async () => {
     seedSite("owner/fixture-site");
     replies = [{ status: 200, json: { workflow_run_id: 987, run_url: "https://api.github.com/repos/owner/fixture-site/actions/runs/987" } }];
-    const response = await POST(request("/api/internal/site-preview", { method: "POST", body: { customerId: "cust-1", ref: "feature/preview-1" } }));
+    const response = await POST(request("/api/internal/site-preview", { method: "POST", body: { customerId: "cust-1", ref: "review/rev-abc123" } }));
     expect(response.status).toBe(200);
     expect(await response.json()).toEqual({ runId: "987" });
     expect(calls).toHaveLength(1);
     expect(calls[0]).toMatchObject({
       url: "https://api.github.com/repos/owner/fixture-site/actions/workflows/build.yml/dispatches?return_run_details=true",
       method: "POST",
-      body: { ref: "feature/preview-1", inputs: { mode: "preview" } },
+      body: { ref: "review/rev-abc123", inputs: { mode: "preview" } },
     });
     expect(calls[0]!.headers.get("authorization")).toBe(`Bearer ${GITHUB}`);
   });
