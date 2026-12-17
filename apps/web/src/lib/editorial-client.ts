@@ -421,37 +421,54 @@ function refusalText(body: unknown): string {
   return safe(typeof record.error === "string" ? record.error : record.detail, 300);
 }
 
+/** A count is kept only when it is a safe non-negative integer; unknown/malformed stays absent. */
+function evidenceCount(value: unknown): number | undefined {
+  return typeof value === "number" && Number.isSafeInteger(value) && value >= 0 ? value : undefined;
+}
+
 function evidenceOf(value: unknown): EnvelopeEvidence | undefined {
-  if (!value || typeof value !== "object") return undefined;
+  if (!value || typeof value !== "object" || Array.isArray(value)) return undefined;
   const record = value as Record<string, unknown>;
-  return {
-    status: typeof record.status === "string" ? record.status : undefined,
-    supported: Number(record.supported ?? 0) || 0,
-    unassessed: Number(record.unassessed ?? 0) || 0,
-    unsupported: Number(record.unsupported ?? 0) || 0,
-  };
+  const evidence: EnvelopeEvidence = {};
+  if (typeof record.status === "string") evidence.status = record.status;
+  const supported = evidenceCount(record.supported);
+  if (supported !== undefined) evidence.supported = supported;
+  const unassessed = evidenceCount(record.unassessed);
+  if (unassessed !== undefined) evidence.unassessed = unassessed;
+  const unsupported = evidenceCount(record.unsupported);
+  if (unsupported !== undefined) evidence.unsupported = unsupported;
+  return evidence;
 }
 
 /**
  * Decision 3, read from fields the service already returns.
  *
- * `verified` is never inferred from a successful call. It needs the artifact's own verified
- * status and an evidence status that backs it: `supported`, or `partial` with no unassessed
- * claim. A held artifact, a held outcome or a refusal is `held` (the caller checks the first
- * two; this function reads the artifact statuses). Everything else is `unassessed`.
+ * `verified` is never inferred from a successful call, a status word, or a missing/malformed
+ * count: it requires a completed outcome, every artifact `verified`, explicit evidence status
+ * `supported`, a positive supported count, and explicit zero unassessed and unsupported counts
+ * (all safe non-negative integers). `partial`, gaps, absent or contradictory proof, and anything
+ * malformed stay `unassessed`. A held artifact or outcome is `held` before evidence is read; the
+ * caller also maps a held generation state before calling generationFrom.
  */
 export function deriveAssessment(
   artifactStatuses: string[],
   evidence: EnvelopeEvidence | undefined,
   outcome: string | null,
 ): Assessment {
-  if (artifactStatuses.includes("held")) return "held";
-  const status = evidence?.status ?? "none";
-  const unassessed = evidence?.unassessed ?? 0;
-  const supported = status === "supported" || (status === "partial" && unassessed === 0);
+  if (artifactStatuses.includes("held") || outcome === "held") return "held";
   const allVerified = artifactStatuses.length > 0 && artifactStatuses.every((value) => value === "verified");
-  if (allVerified && supported && !(outcome === "completed_with_gaps" && unassessed > 0)) return "verified";
-  return "unassessed";
+  const supported = evidenceCount(evidence?.supported);
+  const unassessed = evidenceCount(evidence?.unassessed);
+  const unsupported = evidenceCount(evidence?.unsupported);
+  const completeSupportedEvidence =
+    outcome === "completed"
+    && allVerified
+    && evidence?.status === "supported"
+    && supported !== undefined
+    && supported > 0
+    && unassessed === 0
+    && unsupported === 0;
+  return completeSupportedEvidence ? "verified" : "unassessed";
 }
 
 type Attempt =
