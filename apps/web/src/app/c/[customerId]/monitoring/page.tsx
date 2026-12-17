@@ -143,6 +143,25 @@ function FailuresCell({ row }: { row: MonitoringRow }) {
   );
 }
 
+function ProvisioningCell({ row }: { row: MonitoringRow }) {
+  const base = `/c/${row.customerId}`;
+  if (!row.provisioning.length) return <div className="ops-muted">No provisioning steps recorded</div>;
+  return (
+    <>
+      {row.provisioning.map((step) => (
+        <div key={step.step}>
+          <span className="ops-status" data-status={step.state === "done" ? "succeeded" : step.state === "failed" || step.state === "blocked" ? "failed" : "running"}>
+            {step.state}
+          </span>{" "}
+          <span className="ops-mono">{step.step}</span>
+          {step.lastError ? <small>{step.lastError.slice(0, 200)}</small> : null}
+        </div>
+      ))}
+      <div><Link href={`${base}/settings`}>Settings →</Link></div>
+    </>
+  );
+}
+
 function FreshnessCell({ row }: { row: MonitoringRow }) {
   const analytics = row.freshness.analytics;
   const base = `/c/${row.customerId}`;
@@ -244,6 +263,7 @@ export default async function MonitoringPage({ params }: { params: Promise<{ cus
                     <th>Content jobs</th>
                     <th>Operational failures</th>
                     <th>Freshness</th>
+                    <th>Provisioning</th>
                     <th>Detail</th>
                   </tr>
                 </thead>
@@ -258,6 +278,7 @@ export default async function MonitoringPage({ params }: { params: Promise<{ cus
                       <td><ContentJobsCell row={row} /></td>
                       <td><FailuresCell row={row} /></td>
                       <td><FreshnessCell row={row} /></td>
+                      <td><ProvisioningCell row={row} /></td>
                       <td><DetailLinks customerId={row.customerId} /></td>
                     </tr>
                   ))}
@@ -278,6 +299,8 @@ export default async function MonitoringPage({ params }: { params: Promise<{ cus
                   <div><ContentJobsCell row={row} /></div>
                   <p className="ops-run-customer"><b>Operational failures</b></p>
                   <div><FailuresCell row={row} /></div>
+                  <p className="ops-run-customer"><b>Provisioning</b></p>
+                  <div><ProvisioningCell row={row} /></div>
                   <p className="ops-run-customer"><b>Freshness</b></p>
                   <div><FreshnessCell row={row} /></div>
                   <div><DetailLinks customerId={row.customerId} /></div>

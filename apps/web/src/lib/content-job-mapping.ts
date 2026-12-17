@@ -48,7 +48,7 @@ export type MappingResult =
   | { state: "ok"; mapping: ContentJobMapping }
   | { state: "missing"; code: "editorial_tenant_unmapped" | "destination_not_mapped"; detail: string };
 
-type BindingRow = { system: string; value: string };
+type BindingRow = { system: string; value: string; note: string | null };
 
 /** One mapping per system. Two values is an unmapped ambiguity, never a first-row pick. */
 function oneBinding(bindings: BindingRow[], system: string): { value: string | null; ambiguous: boolean } {
@@ -75,7 +75,7 @@ export async function readContentJobMapping(
       )
     : null;
   const bindings = await all<BindingRow>(
-    database.prepare("SELECT system, value FROM bindings WHERE customer_id = ?1 ORDER BY system, value").bind(customerId),
+    database.prepare("SELECT system, value, note FROM bindings WHERE customer_id = ?1 ORDER BY system, value").bind(customerId),
   );
   // The reference is authorised the same way `destinationAuthorised` reads it: an owned site
   // row, or a value issued to this customer. Anything else is not a destination.
@@ -113,7 +113,17 @@ export async function readContentJobMapping(
   }
 
   const project = oneBinding(bindings, "crawlseo_project");
-  const providerSite = oneBinding(bindings, "crawlseo_site");
+  // One binding is the account's site mapping. With several sites, provisioned bindings carry
+  // their dashboard site id in `note` (`site:<id>`): the referenced site resolves to its own
+  // binding; anything still ambiguous (or a job with no site reference) holds, never a first pick.
+  const siteBindings = bindings.filter((binding) => binding.system === "crawlseo_site");
+  let providerSite: { value: string | null; ambiguous: boolean };
+  if (siteBindings.length <= 1) {
+    providerSite = { value: siteBindings[0]?.value ?? null, ambiguous: false };
+  } else {
+    const own = site ? siteBindings.filter((binding) => binding.note === `site:${site.id}`) : [];
+    providerSite = own.length === 1 ? { value: own[0]!.value, ambiguous: false } : { value: null, ambiguous: true };
+  }
   if (project.ambiguous || providerSite.ambiguous) {
     return {
       state: "missing",

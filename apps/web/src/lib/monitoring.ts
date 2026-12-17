@@ -64,6 +64,15 @@ export type MonitoringFreshness = {
       };
 };
 
+export type MonitoringProvisioningStep = {
+  step: string;
+  state: string;
+  attempts: number;
+  lastError: string | null;
+  nextAttemptAt: string | null;
+  updatedAt: string;
+};
+
 export type MonitoringRow = {
   customerId: string;
   customerName: string;
@@ -74,6 +83,7 @@ export type MonitoringRow = {
   failures14d: number;
   latestFailure: MonitoringFailure | null;
   freshness: MonitoringFreshness;
+  provisioning: MonitoringProvisioningStep[];
 };
 
 export type AgencyMonitoring = {
@@ -109,6 +119,7 @@ export async function readAgencyMonitoring(
     failureRows,
     cacheRows,
     bindingRows,
+    provisioningRows,
     lastCollected,
   ] = await Promise.all([
     all<{
@@ -277,6 +288,24 @@ export async function readAgencyMonitoring(
           ORDER BY customer_id, value`,
       ),
     ),
+    all<{
+      customerId: string;
+      step: string;
+      state: string;
+      attempts: number;
+      lastError: string | null;
+      nextAttemptAt: string | null;
+      updatedAt: string;
+    }>(
+      database.prepare(
+        `SELECT customer_id AS customerId, step, state, attempts, last_error AS lastError,
+                next_attempt_at AS nextAttemptAt, updated_at AS updatedAt
+           FROM tenant_provisioning
+          ORDER BY customer_id,
+                   CASE step WHEN 'crawlseo_project' THEN 0 ELSE 1 END,
+                   step`,
+      ),
+    ),
     database.prepare("SELECT MAX(observed_at) AS at FROM runs").first<{ at: string | null }>(),
   ]);
 
@@ -311,6 +340,14 @@ export async function readAgencyMonitoring(
   for (const row of failureRows) {
     const { customerId, ...failure } = row;
     failureByCustomer.set(customerId, failure);
+  }
+
+  const provisioningByCustomer = new Map<string, MonitoringProvisioningStep[]>();
+  for (const row of provisioningRows ?? []) {
+    const { customerId, ...step } = row;
+    const list = provisioningByCustomer.get(customerId) ?? [];
+    list.push(step);
+    provisioningByCustomer.set(customerId, list);
   }
 
   const projectsByCustomer = new Map<string, string[]>();
@@ -370,6 +407,7 @@ export async function readAgencyMonitoring(
         collectorAt: customer.collectedAt,
         analytics,
       },
+      provisioning: provisioningByCustomer.get(customer.id) ?? [],
     };
   });
 

@@ -6,6 +6,7 @@
 import { clerkClient } from "@clerk/nextjs/server";
 
 import { db, first, nowIso } from "./db";
+import { enqueueTenantProvisioning } from "./tenant-provisioning";
 
 function slug(name: string): string {
   const base = name
@@ -25,23 +26,40 @@ export async function customerForOrganization(orgId: string): Promise<string> {
   if (found) return found.customer_id;
   const organization = await (await clerkClient()).organizations.getOrganization({ organizationId: orgId });
   const id = slug(organization.name);
+  let created = false;
   try {
-    // One transaction: a customer never exists without its bindings. Its canonical Editorial
-    // tenant is its customer id, established here once and never computed at read time.
+    // One transaction: a customer never exists without its bindings and its provisioning record.
+    // Its canonical Editorial tenant is its customer id, established here once and never computed
+    // at read time; provisioning starts as `pending` and is queued below.
+    const now = nowIso();
     await database.batch([
-      database.prepare("INSERT INTO customers (id, name, status, created_at) VALUES (?1, ?2, 'active', ?3)").bind(id, organization.name, nowIso()),
+      database.prepare("INSERT INTO customers (id, name, status, created_at) VALUES (?1, ?2, 'active', ?3)").bind(id, organization.name, now),
       database.prepare("INSERT INTO bindings (customer_id, system, value, note) VALUES (?1, 'clerk_org', ?2, 'Clerk organisation')").bind(id, orgId),
       database
         .prepare(
           "INSERT OR IGNORE INTO bindings (customer_id, system, value, note) VALUES (?1, 'editorial_tenant', ?1, 'Canonical Editorial tenant')",
         )
         .bind(id),
+      database
+        .prepare(
+          "INSERT OR IGNORE INTO tenant_provisioning (customer_id, step, state, attempts, last_error, next_attempt_at, updated_at) VALUES (?1, 'crawlseo_project', 'pending', 0, NULL, ?2, ?2)",
+        )
+        .bind(id, now),
     ]);
+    created = true;
   } catch (error) {
     // Two first requests raced and the other one won (unique binding); use its customer.
     console.warn("[accounts] customer creation", error instanceof Error ? error.message : error);
   }
-  return (await first<{ customer_id: string }>(database.prepare("SELECT customer_id FROM bindings WHERE system = 'clerk_org' AND value = ?1").bind(orgId)))!.customer_id;
+  const customerId = (await first<{ customer_id: string }>(database.prepare("SELECT customer_id FROM bindings WHERE system = 'clerk_org' AND value = ?1").bind(orgId)))!.customer_id;
+  if (created) {
+    // Sign-up is the only input: record and queue the CrawlSEO project step. Never fail the
+    // customer's first request because provisioning could not be queued; the sweep picks it up.
+    await enqueueTenantProvisioning(database, customerId).catch((error) => {
+      console.error("[accounts] tenant provisioning enqueue", error instanceof Error ? error.message : error);
+    });
+  }
+  return customerId;
 }
 
 /**

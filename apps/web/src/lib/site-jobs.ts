@@ -21,6 +21,7 @@ import { uploadOwnerPhotos } from "./owner-media";
 import { readIntake, readProfileForSite } from "./profile";
 import { readProposal } from "./code-proposals";
 import { runPublishOperation } from "./publish-operations";
+import { processDueTenantProvisioning } from "./tenant-provisioning";
 import { readRelease, refreshRelease } from "./site-release";
 import { claimBrief, readSiteById, runSiteCreation } from "./sites";
 import type { D1Database } from "./d1";
@@ -46,7 +47,9 @@ export type SiteJob =
   /** One durable publish operation: CMS writes and/or a code release under one approval. */
   | { kind: "publish-review"; siteId: string; operationId: string }
   /** A workspace revision was still preparing; freeze its review once it is prepared or the bound is spent. */
-  | { kind: "review-freeze"; siteId: string; proposalId: string; identity: string; attempt: number };
+  | { kind: "review-freeze"; siteId: string; proposalId: string; identity: string; attempt: number }
+  /** Run the due tenant provisioning steps for one customer (CrawlSEO project/site). */
+  | { kind: "tenant-provision"; customerId: string };
 
 /**
  * A queue message is only run when it is one of ours. The queue is shared with content jobs, and
@@ -55,6 +58,7 @@ export type SiteJob =
 export function isSiteJobMessage(body: unknown): body is SiteJob {
   if (!body || typeof body !== "object") return false;
   const value = body as Record<string, unknown>;
+  if (value.kind === "tenant-provision") return typeof value.customerId === "string" && Boolean(value.customerId);
   if (typeof value.siteId !== "string" || !value.siteId) return false;
   if (value.kind === "site-create") return true;
   if (value.kind === "first-build") return typeof value.author === "string" && Boolean(value.author);
@@ -230,6 +234,10 @@ export async function enqueueSiteJob(
  */
 export async function runSiteJob(job: SiteJob, options: { inline?: boolean; database?: D1Database } = {}): Promise<void> {
   const database = options.database ?? (await db());
+  if (job.kind === "tenant-provision") {
+    await processDueTenantProvisioning(database, job.customerId);
+    return;
+  }
   if (job.kind === "site-create") {
     await runSiteCreation(job.siteId);
     return;

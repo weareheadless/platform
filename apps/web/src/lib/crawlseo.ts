@@ -88,8 +88,8 @@ export class CrawlSeoNotConfigured extends Error {}
  * owner back to a page that could never load.
  */
 export class CrawlSeoHttpError extends Error {
-  constructor(readonly status: number, readonly path: string) {
-    super(`CrawlSEO ${path} returned ${status}`);
+  constructor(readonly status: number, readonly path: string, readonly detail = "") {
+    super(`CrawlSEO ${path} returned ${status}${detail ? `: ${detail}` : ""}`);
   }
 
   /** The other end understood the request and refused it: a retry changes nothing. */
@@ -419,4 +419,121 @@ export function platformOf(bindings: { system: string; value: string }[]): "wix"
 
 export async function crawlseoConfigured(): Promise<boolean> {
   return Boolean((await setting("CRAWLSEO_URL")) && (await setting("PLATFORM_INTERNAL_TOKEN")));
+}
+
+// --- Platform provisioning routes (dashboard caller only) --------------------------------
+//
+// These call CrawlSEO's own -> platform API on the platform bearer (PLATFORM_INTERNAL_TOKEN,
+// resolved through env.ts's Secrets Store accessor), under the same base path as the reads.
+// The caller supplies the action.
+
+/** Provisioning writes can wait on workspace/project creation; the read timeout is too tight. */
+const PROVISION_TIMEOUT_MS = 15_000;
+
+async function platformRequest<T>(
+  method: "PUT" | "DELETE" | "POST",
+  path: string,
+  body?: unknown,
+  timeoutMs: number = PROVISION_TIMEOUT_MS,
+): Promise<T> {
+  const { base, token } = await config();
+  const response = await fetch(`${base}${path}`, {
+    method,
+    headers: {
+      authorization: `Bearer ${token}`,
+      ...(body === undefined ? {} : { "content-type": "application/json" }),
+    },
+    body: body === undefined ? undefined : JSON.stringify(body),
+    signal: AbortSignal.timeout(timeoutMs),
+    cache: "no-store",
+  });
+  const raw = await response.text();
+  if (!response.ok) {
+    let detail = "";
+    try {
+      const parsed = JSON.parse(raw) as { error?: unknown; message?: unknown };
+      detail =
+        parsed && typeof parsed.error === "string"
+          ? parsed.error.slice(0, 300)
+          : parsed && typeof parsed.message === "string"
+            ? parsed.message.slice(0, 300)
+            : "";
+    } catch {
+      // no structured refusal
+    }
+    throw new CrawlSeoHttpError(response.status, path, detail);
+  }
+  if (!raw) return undefined as T;
+  try {
+    return JSON.parse(raw) as T;
+  } catch {
+    throw new CrawlSeoHttpError(502, path, "the response was not JSON");
+  }
+}
+
+export type PlatformTenantResponse = {
+  projectId: string;
+  workspaceId: string;
+  created: boolean;
+  credential?: { token: string; prefix?: string; scopes?: string[] };
+};
+
+export type PlatformTenantRetired = {
+  retired: { project: number; sites: number; credentials: number; grants: number };
+};
+
+export type PlatformSiteResponse = {
+  siteId: string;
+  created: boolean;
+  crawlQueued: boolean;
+  vitalsQueued: boolean;
+};
+
+export type PlatformGoogleResult = {
+  gsc?: { status: "granted" | "refused"; reason?: string };
+  ga4?: { status: "granted" | "refused"; reason?: string };
+};
+
+export async function putCrawlseoTenant(
+  customerId: string,
+  body: { name: string },
+  options: { reissue?: boolean } = {},
+): Promise<PlatformTenantResponse> {
+  const query = options.reissue ? "?reissue=1" : "";
+  return platformRequest<PlatformTenantResponse>("PUT", `/api/internal/platform/tenants/${encodeURIComponent(customerId)}${query}`, body);
+}
+
+export async function deleteCrawlseoTenant(customerId: string): Promise<PlatformTenantRetired> {
+  return platformRequest<PlatformTenantRetired>("DELETE", `/api/internal/platform/tenants/${encodeURIComponent(customerId)}`);
+}
+
+export async function putCrawlseoSite(
+  customerId: string,
+  siteRef: string,
+  body: { url: string; name?: string },
+): Promise<PlatformSiteResponse> {
+  return platformRequest<PlatformSiteResponse>(
+    "PUT",
+    `/api/internal/platform/tenants/${encodeURIComponent(customerId)}/sites/${encodeURIComponent(siteRef)}`,
+    body,
+  );
+}
+
+export async function deleteCrawlseoSite(customerId: string, siteRef: string): Promise<unknown> {
+  return platformRequest<unknown>(
+    "DELETE",
+    `/api/internal/platform/tenants/${encodeURIComponent(customerId)}/sites/${encodeURIComponent(siteRef)}`,
+  );
+}
+
+export async function connectCrawlseoGoogle(
+  customerId: string,
+  siteRef: string,
+  body: { gscProperty?: string; ga4Property?: string },
+): Promise<PlatformGoogleResult> {
+  return platformRequest<PlatformGoogleResult>(
+    "POST",
+    `/api/internal/platform/tenants/${encodeURIComponent(customerId)}/sites/${encodeURIComponent(siteRef)}/google`,
+    body,
+  );
 }

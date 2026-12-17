@@ -25,12 +25,15 @@ export type TableResealCounts = {
   unreadable: number;
   resealed: number;
   conflicts: number;
+  /** Rows still holding a legacy plaintext value (project_credentials.token). */
+  legacy: number;
 };
 
 export type ResealReport = {
   dryRun: boolean;
   sites: TableResealCounts;
   siteConnections: TableResealCounts;
+  projectCredentials: TableResealCounts;
   oldKey: number;
   unreadable: number;
 };
@@ -171,6 +174,7 @@ async function summarize(
     unreadable: rowStates.filter((row) => row.state === "unreadable").length,
     resealed: 0,
     conflicts: 0,
+    legacy: 0,
   };
   return { rowStates, counts };
 }
@@ -201,6 +205,83 @@ async function resealTable(
   return counts;
 }
 
+type ProjectCredentialResealRow = { projectId: string; sealed: string | null; plaintext: string | null; state: SealedKeyState };
+
+async function scanProjectCredentials(database: D1Database): Promise<ProjectCredentialResealRow[]> {
+  const rows = (
+    await database
+      .prepare(
+        "SELECT project_id, token_sealed, token FROM project_credentials WHERE (token_sealed IS NOT NULL AND token_sealed != '') OR (token IS NOT NULL AND token != '')",
+      )
+      .all<{ project_id: string; token_sealed: string | null; token: string | null }>()
+  ).results;
+  const out: ProjectCredentialResealRow[] = [];
+  for (const row of rows) {
+    const sealed = row.token_sealed ?? "";
+    if (sealed) {
+      const result = await classify(sealed);
+      out.push({ projectId: row.project_id, sealed, plaintext: null, state: result.state });
+    } else if (row.token) {
+      // Legacy plaintext token from before the seal rollout: migrated by apply, counted on dry-run.
+      out.push({ projectId: row.project_id, sealed: null, plaintext: row.token, state: "unreadable" });
+    }
+  }
+  return out;
+}
+
+async function projectCredentialCounts(database: D1Database): Promise<TableResealCounts> {
+  const rows = await scanProjectCredentials(database);
+  const sealed = rows.filter((row) => row.sealed !== null);
+  return {
+    total: sealed.length,
+    current: sealed.filter((row) => row.state === "current").length,
+    old: sealed.filter((row) => row.state === "old").length,
+    unreadable: sealed.filter((row) => row.state === "unreadable").length,
+    resealed: 0,
+    conflicts: 0,
+    legacy: rows.filter((row) => row.sealed === null).length,
+  };
+}
+
+async function resealProjectCredentials(database: D1Database, apply: boolean): Promise<TableResealCounts> {
+  const counts = await projectCredentialCounts(database);
+  if (!apply) return counts;
+  const rows = await scanProjectCredentials(database);
+  const newKey = await newTokenKey();
+  let resealed = 0;
+  let conflicts = 0;
+  for (const row of rows) {
+    if (row.sealed) {
+      if (row.state === "unreadable") continue;
+      // The plaintext was classified above; re-decrypt to get the value without widening classify.
+      const value = (await classify(row.sealed)).value;
+      if (value === undefined) continue;
+      const sealed = await encryptWith(newKey, value);
+      const result = await database
+        .prepare("UPDATE project_credentials SET token_sealed = ?2, token = NULL WHERE project_id = ?1 AND token_sealed = ?3")
+        .bind(row.projectId, sealed, row.sealed)
+        .run();
+      if ((result.meta?.changes ?? 0) > 0) resealed += 1;
+      else conflicts += 1;
+    } else if (row.plaintext) {
+      const sealed = await encryptWith(newKey, row.plaintext);
+      const result = await database
+        .prepare(
+          "UPDATE project_credentials SET token_sealed = ?2, token = NULL WHERE project_id = ?1 AND token = ?3 AND (token_sealed IS NULL OR token_sealed = '')",
+        )
+        .bind(row.projectId, sealed, row.plaintext)
+        .run();
+      if ((result.meta?.changes ?? 0) > 0) resealed += 1;
+      else conflicts += 1;
+    }
+  }
+  if (resealed > 0) {
+    const after = await projectCredentialCounts(database);
+    return { ...after, resealed, conflicts };
+  }
+  return { ...counts, conflicts };
+}
+
 /**
  * Count rows by key, and with `apply` re-seal every readable row under the new key. Only counts
  * leave this function; no sealed value, plaintext or row id is ever returned.
@@ -218,11 +299,13 @@ export async function resealSiteSecrets(database: D1Database, options: { apply?:
     sites = (await summarize(database, "sites")).counts;
     siteConnections = (await summarize(database, "site_connections")).counts;
   }
+  const projectCredentials = await resealProjectCredentials(database, apply);
   return {
     dryRun: !apply,
     sites,
     siteConnections,
-    oldKey: sites.old + siteConnections.old,
-    unreadable: sites.unreadable + siteConnections.unreadable,
+    projectCredentials,
+    oldKey: sites.old + siteConnections.old + projectCredentials.old,
+    unreadable: sites.unreadable + siteConnections.unreadable + projectCredentials.unreadable,
   };
 }

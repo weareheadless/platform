@@ -8,6 +8,7 @@ import { LANES, friendlySchedule } from "@/lib/plain";
 import { readProfile } from "@/lib/profile";
 import { recordGaps } from "@/lib/record";
 import { readBindings } from "@/lib/views";
+import { readTenantProvisioning } from "@/lib/tenant-provisioning";
 import "@/components/setup-workspace.css";
 import { ProfileForm } from "@/components/profile-form";
 
@@ -16,6 +17,23 @@ function field(value: unknown): string | null {
   if (Array.isArray(value)) return value.map((item) => (typeof item === "string" ? item : JSON.stringify(item))).join(", ") || null;
   if (typeof value === "object") return JSON.stringify(value);
   return String(value);
+}
+
+/** A short human summary of a google:<siteId> row's stored check result. */
+function googleSummary(raw: string): string {
+  try {
+    const parsed = JSON.parse(raw) as {
+      gsc?: { status?: string; reason?: string } | null;
+      ga4?: { status?: string; reason?: string } | null;
+      error?: string | null;
+    };
+    if (parsed.error) return parsed.error;
+    const part = (label: string, entry: { status?: string; reason?: string } | null | undefined) =>
+      entry ? `${label}: ${entry.status === "granted" ? "granted" : entry.reason ?? "refused"}` : null;
+    return [part("Search Console", parsed.gsc), part("GA4", parsed.ga4)].filter(Boolean).join(" · ") || "Checked.";
+  } catch {
+    return raw;
+  }
 }
 
 export default async function SettingsPage({ params }: { params: Promise<{ customerId: string }> }) {
@@ -47,8 +65,13 @@ export default async function SettingsPage({ params }: { params: Promise<{ custo
   const gaps = recordGaps(profile);
   // Whether the assistant can talk at all: it continues a site's conversation, so an account
   // with no site is sent to the intake instead. One existence check, not a site read.
-  const hasSite = (await database.prepare("SELECT id FROM sites WHERE customer_id = ?1 LIMIT 1").bind(customerId).all<{ id: string }>()).results.length > 0;
+  const siteRows = (
+    await database.prepare("SELECT id FROM sites WHERE customer_id = ?1 ORDER BY created_at DESC").bind(customerId).all<{ id: string }>()
+  ).results;
+  const hasSite = siteRows.length > 0;
+  const siteRowId = siteRows[0]?.id ?? null;
   const siteId = bindings.find((binding) => binding.system === "crawlseo_site")?.value;
+  const provisioning = await readTenantProvisioning(database, customerId);
   let context: SiteContext | null = null;
   let contextError: string | null = null;
   if (siteId && (await crawlseoConfigured())) {
@@ -169,6 +192,49 @@ export default async function SettingsPage({ params }: { params: Promise<{ custo
             );
           })}
         </div>
+      </section>
+
+      <section className="block">
+        <header className="block-head">
+          <h2>Setup</h2>
+          <p>What the platform has recorded while setting up this account. Failed steps are retried automatically.</p>
+        </header>
+        {siteRowId ? (
+          <p className="muted small">
+            <a href={`/c/${customerId}/site/${siteRowId}/settings`}>Site settings: connect Google Search Console and Analytics</a>
+          </p>
+        ) : null}
+        {provisioning.length ? (
+          <div className="settings-list">
+            {provisioning.map((step) => (
+              <div key={step.step} className="setting" data-off={step.state === "done" ? undefined : "true"}>
+                <div className="setting-head">
+                  <div>
+                    <h3>
+                      {step.step === "crawlseo_project"
+                        ? "SEO project"
+                        : step.step.startsWith("crawlseo_site:")
+                          ? "SEO site"
+                          : step.step.startsWith("google:")
+                            ? "Google connection"
+                            : step.step}
+                    </h3>
+                    {step.step.startsWith("google:") && step.lastError ? (
+                      <p>{googleSummary(step.lastError)}</p>
+                    ) : step.lastError ? (
+                      <p>{step.lastError}</p>
+                    ) : null}
+                  </div>
+                  <span className="pill" data-tone={step.state === "done" ? "good" : step.state === "failed" || step.state === "blocked" ? "calm" : undefined}>
+                    {step.state === "pending" ? "Waiting" : step.state === "running" ? "Running" : step.state === "done" ? "Done" : step.state === "failed" ? "Failed" : "Blocked"}
+                  </span>
+                </div>
+              </div>
+            ))}
+          </div>
+        ) : (
+          <p className="empty">No setup steps are recorded yet.</p>
+        )}
       </section>
 
       <section className="block">

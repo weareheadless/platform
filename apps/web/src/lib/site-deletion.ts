@@ -10,6 +10,7 @@ import type { D1Database } from "./d1";
 import { first } from "./db";
 import { readSiteById, sitesCloudflare } from "./sites";
 import { deleteSnapshotObjects } from "./snapshots";
+import { onSiteDeleted } from "./tenant-provisioning";
 
 export type DeletedSite = { nextSiteId: string | null };
 
@@ -17,8 +18,11 @@ export async function deleteSiteForCustomer(database: D1Database, customerId: st
   const site = await readSiteById(database, siteId);
   if (!site || site.customer_id !== customerId) throw new Error("that site was not found");
   if (isPaying(await readSiteSubscription(database, siteId))) throw new Error("cancel its plan first");
+  const before = await first<{ n: number }>(database.prepare("SELECT COUNT(*) AS n FROM sites WHERE customer_id = ?1").bind(customerId));
 
-  await deleteSite(await sitesCloudflare(), siteId);
+  // Only a site this platform provisioned has a Worker, database and bucket; a Wix site lives in
+  // Wix, and its rows go below.
+  if (site.provider === "emdash") await deleteSite(await sitesCloudflare(), siteId);
   // The snapshot files, read while the rows are still there (the rows go next).
   await deleteSnapshotObjects(database, siteId);
   await database.batch([
@@ -28,6 +32,10 @@ export async function deleteSiteForCustomer(database: D1Database, customerId: st
     database.prepare("DELETE FROM site_domains_bought WHERE site_id = ?1").bind(siteId),
     database.prepare("DELETE FROM sites WHERE id = ?1").bind(siteId),
   ]);
+  // Remove its CrawlSEO site, binding and provisioning rows (best effort on the external call).
+  await onSiteDeleted(database, customerId, siteId, before?.n ?? 1).catch((error) => {
+    console.error("[site-deletion] tenant provisioning cleanup", error instanceof Error ? error.message : error);
+  });
 
   const next = await first<{ id: string }>(database.prepare("SELECT id FROM sites WHERE customer_id = ?1 ORDER BY created_at DESC LIMIT 1").bind(customerId));
   return { nextSiteId: next?.id ?? null };

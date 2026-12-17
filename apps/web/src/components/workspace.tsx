@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { buyDomainAction, checkDomainAction, connectDomainAction, deleteSiteAction, disconnectDomainAction, manageBillingAction, searchDomainAction, subscribeAction } from "@/app/c/[customerId]/opportunities/site-actions";
 import { ActionButton } from "@/components/action-button";
 import { RefreshWhile } from "@/components/refresh-while";
@@ -541,6 +542,7 @@ export async function Workspace({
                 <SurfaceTrigger target={domainId} className="workspaceToolbarButton">{site.domain || (paying ? "Domain settings" : "Domain")}</SurfaceTrigger>
                 <details className="workspaceOptions">
                   <summary aria-label="Site options">Site options</summary>
+                  <Link href={`/c/${customerId}/site/${site.id}/settings`} className="workspaceToolbarButton">Site settings</Link>
                   <SurfaceTrigger target={deleteId} destructive>Delete site…</SurfaceTrigger>
                 </details>
               </>

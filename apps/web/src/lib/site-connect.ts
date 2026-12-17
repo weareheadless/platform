@@ -10,6 +10,7 @@ import type { D1Database } from "./d1";
 import { first } from "./db";
 import { markVerified, wixReadiness, type WixCredential } from "./connectors/wix-headless";
 import { newSiteId, sealSecret } from "./sites";
+import { requestSiteProvisioning } from "./tenant-provisioning";
 
 /** A refusal with a code the screen can turn into one sentence. */
 export class ConnectError extends Error {
@@ -94,6 +95,10 @@ export async function connectWixSite(input: {
     .bind(id, await sealSecret(JSON.stringify({ clientId, clientSecret })), clientId, input.connectedBy, now)
     .run();
   await markVerified(database, id);
+  // A connected Wix site is a ready site with a public URL: queue its CrawlSEO site step.
+  await requestSiteProvisioning(database, customerId, id).catch((error) => {
+    console.error("[wix] tenant provisioning hook", error instanceof Error ? error.message : error);
+  });
 
   return {
     siteId: id,

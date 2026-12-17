@@ -77,6 +77,7 @@ const worker = {
         { db },
         { sweepScheduledDrafts },
         { sweepMarketResearch },
+        { sweepTenantProvisioning },
         { productionEvidenceProviderClient },
         { setting },
       ] = await Promise.all([
@@ -84,6 +85,7 @@ const worker = {
         import("./src/lib/db.ts"),
         import("./src/lib/scheduled-drafts.ts"),
         import("./src/lib/market-research.ts"),
+        import("./src/lib/tenant-provisioning.ts"),
         import("./src/lib/evidence-client.ts"),
         import("./src/lib/env.ts"),
       ]);
@@ -108,6 +110,14 @@ const worker = {
         console.log("[market-research] sweep", { ...research, tick: controller.scheduledTime });
       } catch (error) {
         console.error("[market-research] sweep failed", error);
+      }
+      // Tenant provisioning retries due steps with backoff; a failure here is logged and left
+      // for the next tick so it never stops content jobs.
+      try {
+        const provisioning = await sweepTenantProvisioning(database, now);
+        if (provisioning.customers > 0) console.log("[tenant-provisioning] sweep", { ...provisioning, tick: controller.scheduledTime });
+      } catch (error) {
+        console.error("[tenant-provisioning] sweep failed", error);
       }
     });
   },

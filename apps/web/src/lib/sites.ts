@@ -30,6 +30,7 @@ import { all, db, first, nowIso } from "./db";
 import { requireSetting } from "./env";
 import type { Session } from "./session";
 import { freeSitesReached, siteIdFromName } from "./site-limits";
+import { requestSiteProvisioning } from "./tenant-provisioning";
 
 export type SiteRow = {
   id: string;
@@ -503,6 +504,10 @@ async function provision(database: D1Database, site: SiteRow, fresh: boolean): P
       .prepare("UPDATE sites SET status = 'ready', step = 'mcp token', release = ?2, database_id = ?3, mcp_token = ?4, updated_at = ?5 WHERE id = ?1")
       .bind(siteId, release.manifest.version, created.databaseId, created.mcpToken ? await seal(created.mcpToken) : null, nowIso())
       .run();
+    // A ready site has a public URL: queue its CrawlSEO site step (and the project if needed).
+    await requestSiteProvisioning(database, site.customer_id, siteId).catch((error) => {
+      console.error("[sites] tenant provisioning hook", error instanceof Error ? error.message : error);
+    });
   } catch (error) {
     console.error("[sites] creation failed", siteId, error);
     await database

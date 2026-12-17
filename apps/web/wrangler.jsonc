@@ -55,7 +55,9 @@
     "EDITORIAL_URL": "https://editorial.helloada.app",
     "EVIDENCE_PROVIDER_URL": "https://evidence.weareheadless.com",
     // Platform administrators by verified Clerk email (comma-separated, case-insensitive).
-    "PLATFORM_ADMIN_EMAILS": "valle.benjamin@gmail.com"
+    "PLATFORM_ADMIN_EMAILS": "valle.benjamin@gmail.com",
+    // The CrawlSEO platform service account email shown on the owner's Google connect screen.
+    "GOOGLE_SERVICE_ACCOUNT_EMAIL": ""
   },
   // Template releases for hosted sites (packages/sites/scripts/release.mjs writes them).
   // The assistant looks at its own change: a rendered picture of the preview

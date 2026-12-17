@@ -100,4 +100,25 @@ describe("content job mapping", () => {
       code: "destination_not_mapped",
     });
   });
+
+  it("resolves the referenced site's own binding when a customer has several sites", async () => {
+    const { database, sqlite } = setup();
+    sqlite.prepare("DELETE FROM bindings WHERE customer_id = 'cust-1' AND system = 'crawlseo_site'").run();
+    sqlite.prepare("INSERT INTO sites (id, customer_id, url, status) VALUES ('site-1', 'cust-1', 'https://one.fixture.invalid', 'ready')").run();
+    sqlite.prepare("INSERT INTO sites (id, customer_id, url, status) VALUES ('site-2', 'cust-1', 'https://two.fixture.invalid', 'ready')").run();
+    sqlite.prepare("INSERT INTO bindings (customer_id, system, value, note) VALUES ('cust-1', 'crawlseo_site', 'crawl-site-1', 'site:site-1')").run();
+    sqlite.prepare("INSERT INTO bindings (customer_id, system, value, note) VALUES ('cust-1', 'crawlseo_site', 'crawl-site-2', 'site:site-2')").run();
+
+    const first = await readContentJobMapping(database, "cust-1", "site-1");
+    expect(first.state).toBe("ok");
+    if (first.state === "ok") expect(first.mapping.siteId).toBe("crawl-site-1");
+    const second = await readContentJobMapping(database, "cust-1", "site-2");
+    expect(second.state).toBe("ok");
+    if (second.state === "ok") expect(second.mapping.siteId).toBe("crawl-site-2");
+    // An unreferenced target stays a hold: ambiguity is never resolved by picking a row.
+    expect(await readContentJobMapping(database, "cust-1", "")).toMatchObject({
+      state: "missing",
+      code: "destination_not_mapped",
+    });
+  });
 });
