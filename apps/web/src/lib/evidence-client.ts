@@ -206,8 +206,23 @@ export class HttpEvidenceProviderClient implements EvidenceProviderClient {
     return { state: "ok", runId, status: runStatus };
   }
 
-  /** Read one research run: a `200` finished document or a `202` in-progress summary. */
-  async readResearch(runId: string): Promise<ResearchReadResult> {
+  /**
+   * Read one research run: a `200` finished document or a `202` in-progress summary.
+   *
+   * The provider scopes a run read to one tenant, so `tenantId` is required and always sent,
+   * encoded the same way as the other scoped reads. A read with no tenant is never sent: it
+   * would be unscoped. The tenant is the owning row's customer id — the same identity
+   * namespace the research start body named as `tenantId`. If the answer names another tenant
+   * or run, it is refused instead of being applied to the wrong row.
+   */
+  async readResearch(runId: string, tenantId: string): Promise<ResearchReadResult> {
+    if (typeof tenantId !== "string" || !tenantId.trim() || tenantId !== tenantId.trim()) {
+      return {
+        state: "failed",
+        code: "research_tenant_required",
+        detail: "A research read requires the owning tenant id.",
+      };
+    }
     const settings = await this.options.settings();
     if (!settings) {
       return {
@@ -216,9 +231,12 @@ export class HttpEvidenceProviderClient implements EvidenceProviderClient {
         detail: "The evidence provider URL or token is not configured.",
       };
     }
-    const attempt = await this.call(settings, `/v1/research-runs/${encodeURIComponent(runId)}`, {
-      method: "GET",
-    });
+    const query = new URLSearchParams({ tenantId });
+    const attempt = await this.call(
+      settings,
+      `/v1/research-runs/${encodeURIComponent(runId)}?${query.toString()}`,
+      { method: "GET" },
+    );
     if (attempt.state !== "response") return this.researchTransportFailure(attempt);
     const { status, body } = attempt;
     if (status === 401 || status === 403) {
@@ -244,6 +262,20 @@ export class HttpEvidenceProviderClient implements EvidenceProviderClient {
       };
     }
     const record = body && typeof body === "object" ? (body as Record<string, unknown>) : null;
+    if (record && record.runId !== undefined && record.runId !== runId) {
+      return {
+        state: "failed",
+        code: "research_identity_mismatch",
+        detail: "The research answer named a different run id.",
+      };
+    }
+    if (record && record.tenantId !== undefined && record.tenantId !== tenantId) {
+      return {
+        state: "failed",
+        code: "research_identity_mismatch",
+        detail: "The research answer named a different tenant id.",
+      };
+    }
     const runStatus = typeof record?.status === "string" ? record.status : "";
     if (!runStatus) {
       return {

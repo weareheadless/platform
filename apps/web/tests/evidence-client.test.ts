@@ -347,6 +347,80 @@ describe("research runs named in the manifest request", () => {
   });
 });
 
+describe("research run polling read", () => {
+  it("sends the owning tenant on the read and returns the status", async () => {
+    const stub = await stubFor((request) => {
+      expect(request.method).toBe("GET");
+      expect(request.pathname).toBe("/v1/research-runs/run_1");
+      expect(request.query.get("tenantId")).toBe("cust_fixture");
+      return {
+        status: 200,
+        json: {
+          schemaVersion: "research-run/1",
+          kind: "research_result",
+          runId: "run_1",
+          tenantId: "cust_fixture",
+          status: "running",
+          finishedAt: null,
+          error: null,
+        },
+      };
+    });
+
+    const read = await clientFor(stub).readResearch("run_1", "cust_fixture");
+    expect(read).toEqual({
+      state: "ok",
+      runId: "run_1",
+      status: "running",
+      finishedAt: null,
+      error: null,
+    });
+    expect(stub.requests).toHaveLength(1);
+    expect(stub.requests[0]?.query.get("tenantId")).toBe("cust_fixture");
+  });
+
+  it("refuses a missing tenant before making an unscoped request", async () => {
+    const stub = await stubFor(() => ({ status: 200, json: { runId: "run_1", status: "running" } }));
+    for (const tenantId of ["", "   ", undefined as unknown as string]) {
+      expect(await clientFor(stub).readResearch("run_1", tenantId)).toMatchObject({
+        state: "failed",
+        code: "research_tenant_required",
+      });
+    }
+    expect(stub.requests).toHaveLength(0);
+  });
+
+  it("refuses an answer that names another tenant or run", async () => {
+    const otherTenant = await stubFor(() => ({
+      status: 200,
+      json: { runId: "run_1", tenantId: "other_tenant", status: "completed" },
+    }));
+    expect(await clientFor(otherTenant).readResearch("run_1", "cust_fixture")).toMatchObject({
+      state: "failed",
+      code: "research_identity_mismatch",
+    });
+
+    const otherRun = await stubFor(() => ({
+      status: 200,
+      json: { runId: "run_2", tenantId: "cust_fixture", status: "completed" },
+    }));
+    expect(await clientFor(otherRun).readResearch("run_1", "cust_fixture")).toMatchObject({
+      state: "failed",
+      code: "research_identity_mismatch",
+    });
+  });
+
+  it("accepts a status answer that omits the tenant", async () => {
+    const stub = await stubFor(() => ({
+      status: 202,
+      json: { runId: "run_1", status: "queued", finishedAt: null, error: null },
+    }));
+    const read = await clientFor(stub).readResearch("run_1", "cust_fixture");
+    expect(read).toMatchObject({ state: "ok", runId: "run_1", status: "queued" });
+    expect(stub.requests[0]?.query.get("tenantId")).toBe("cust_fixture");
+  });
+});
+
 describe("research result detail read", () => {
   it("sends the tenant on the read and returns the finished document", async () => {
     const result = { schemaVersion: "research-run/1", kind: "research_result", runId: "run_1" };
