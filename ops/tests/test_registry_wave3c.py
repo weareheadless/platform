@@ -82,7 +82,17 @@ class Wave3cRegistryTest(unittest.TestCase):
         proof = self.creds["sandbox-proof-token"]
         self.assertIn("secrets-store:sandbox-token@workers", live["homes"])
         self.assertNotIn("secrets-store:sandbox-token-proof@workers", live["homes"])
-        self.assertEqual(proof["homes"], ["secrets-store:sandbox-token-proof@workers"])
+        self.assertEqual(
+            proof["homes"],
+            [
+                "secrets-store:sandbox-token-proof@workers",
+                "/SOCIAL/configs/sandbox-proof.env:SANDBOX_TOKEN",
+            ],
+        )
+        self.assertIn(
+            ("host", "/SOCIAL/configs/sandbox-proof.env", "SANDBOX_TOKEN", None),
+            [cr.parse_home(home) for home in proof["homes"]],
+        )
         self.assertNotEqual(live["rotation"]["verify"], proof["rotation"]["verify"] or [])
 
     def test_urls_are_removed_and_never_secrets(self):
