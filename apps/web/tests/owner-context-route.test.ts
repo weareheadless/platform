@@ -103,20 +103,44 @@ const credential = {
   issuedAt: "2026-12-01",
 };
 
-const bindings = (...rows: { system: string; value: string }[]) =>
-  rows.map((row) => ({ ...row, note: null }));
+const bindings = (...rows: { system: string; value: string; note?: string | null }[]) =>
+  rows.map((row) => ({ note: null, ...row }));
+
+type SiteFixture = {
+  id: string;
+  status: string;
+  domain?: string | null;
+  domain_status?: string | null;
+  created_at?: string;
+};
 
 /**
- * A D1 stand-in for the two reads the route makes: the project binding that names the customer and
- * the customer's bindings. The profile row is read through `readProfile`, mocked separately.
+ * A D1 stand-in for the reads the route makes: the project binding that names the customer, the
+ * customer's bindings and (when several sites are bound) the dashboard sites that pick the primary.
+ * The profile row is read through `readProfile`, mocked separately.
  */
-function database(input: { owner?: string | null; bindings?: { system: string; value: string; note: string | null }[] } = {}) {
+function database(
+  input: {
+    owner?: string | null;
+    bindings?: { system: string; value: string; note: string | null }[];
+    sites?: SiteFixture[];
+  } = {},
+) {
   const rows = input.bindings ?? [];
+  const sites = input.sites ?? [];
   const prepare = vi.fn((sql: string) => {
     if (sql.includes("SELECT customer_id FROM bindings")) {
       return {
         bind: () => ({
           first: async () => (input.owner === null ? null : { customer_id: input.owner ?? TENANT }),
+        }),
+      };
+    }
+    if (sql.includes("FROM sites")) {
+      return {
+        bind: (...args: unknown[]) => ({
+          all: async () => ({ results: sites, success: true, meta: {} }),
+          first: async () => sites.find((row) => row.id === args[0]) ?? null,
         }),
       };
     }
@@ -271,6 +295,70 @@ describe("GET /api/internal/owner-context", () => {
     });
     const response = await GET(request());
     expect(response.status).toBe(409);
+  });
+
+  it("resolves the primary site's binding when a customer has several sites", async () => {
+    const multiSite = () =>
+      database({
+        owner: TENANT,
+        bindings: bindings(
+          { system: "crawlseo_project", value: PROJECT },
+          { system: "crawlseo_site", value: "crawl-old", note: "site:site-old" },
+          { system: "crawlseo_site", value: "crawl-domain", note: "site:site-domain" },
+        ),
+        sites: [
+          { id: "site-old", status: "ready", domain: null, domain_status: null, created_at: "2026-12-01T00:00:00Z" },
+          { id: "site-domain", status: "ready", domain: "brand.fixture.invalid", domain_status: "active", created_at: "2026-12-02T00:00:00Z" },
+        ],
+      });
+
+    multiSite();
+    const withDomain = await GET(request());
+    expect(withDomain.status).toBe(200);
+    expect((await withDomain.json()).siteId).toBe("crawl-domain");
+
+    database({
+      owner: TENANT,
+      bindings: bindings(
+        { system: "crawlseo_project", value: PROJECT },
+        { system: "crawlseo_site", value: "crawl-old", note: "site:site-old" },
+        { system: "crawlseo_site", value: "crawl-domain", note: "site:site-domain" },
+      ),
+      sites: [
+        { id: "site-old", status: "ready", domain: null, domain_status: null, created_at: "2026-12-01T00:00:00Z" },
+        { id: "site-domain", status: "ready", domain: "brand.fixture.invalid", domain_status: "pending", created_at: "2026-12-02T00:00:00Z" },
+      ],
+    });
+    const oldestReady = await GET(request());
+    expect(oldestReady.status).toBe(200);
+    expect((await oldestReady.json()).siteId).toBe("crawl-old");
+  });
+
+  it("resolves an explicit site reference by dashboard site id or CrawlSEO site id", async () => {
+    database({
+      owner: TENANT,
+      bindings: bindings(
+        { system: "crawlseo_project", value: PROJECT },
+        { system: "crawlseo_site", value: "crawl-old", note: "site:site-old" },
+        { system: "crawlseo_site", value: "crawl-domain", note: "site:site-domain" },
+      ),
+      sites: [
+        { id: "site-old", status: "ready", domain: null, domain_status: null, created_at: "2026-12-01T00:00:00Z" },
+        { id: "site-domain", status: "ready", domain: "brand.fixture.invalid", domain_status: "active", created_at: "2026-12-02T00:00:00Z" },
+      ],
+    });
+    const byDashboard = await GET(request(`tenantId=${TENANT}&projectId=${PROJECT}&siteId=site-old`));
+    expect(byDashboard.status).toBe(200);
+    expect((await byDashboard.json()).siteId).toBe("crawl-old");
+
+    const byCrawlseo = await GET(request(`tenantId=${TENANT}&projectId=${PROJECT}&siteId=crawl-old`));
+    expect(byCrawlseo.status).toBe(200);
+    expect((await byCrawlseo.json()).siteId).toBe("crawl-old");
+
+    mocks.serviceGet.mockClear();
+    const missing = await GET(request(`tenantId=${TENANT}&projectId=${PROJECT}&siteId=site-unknown`));
+    expect(missing.status).toBe(409);
+    expect(mocks.serviceGet).not.toHaveBeenCalled();
   });
 
   it("answers 409 when the project bindings no longer name the requested project", async () => {
