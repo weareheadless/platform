@@ -448,6 +448,43 @@ def render_config(worker, bindings, existing_names=None):
     return tmp
 
 
+def restore_store_bindings(worker, bindings):
+    """Persist bindings omitted from wrangler.jsonc until their store secret exists.
+
+    The three issuer-held V credentials (stripe-secret-key, stripe-webhook-secret,
+    dashboard-unsplash-key) stay classic Worker secrets until the rollout applies them; their
+    store bindings are absent from the checked-in config so ordinary deploys do not fail. Once a
+    V id is applied and its secret is in the store, put its binding back into the config.
+    """
+    base_path = os.path.join(worker["workdir"], worker["config"])
+    with open(base_path, "r", encoding="utf-8") as fh:
+        text = fh.read()
+    added = []
+    for binding_env, store_name in sorted(bindings.items()):
+        if re.search(r'"binding"\s*:\s*"' + re.escape(binding_env) + r'"', text):
+            continue
+        marker = '"secrets_store_secrets": ['
+        index = text.find(marker)
+        if index < 0:
+            raise RuntimeError(f"{worker['config']} has no secrets_store_secrets array")
+        insert_at = index + len(marker)
+        entry = (
+            f'\n    {{ "binding": "{binding_env}", "store_id": "{STORE_ID}", '
+            f'"secret_name": "{store_name}" }},'
+        )
+        text = text[:insert_at] + entry + text[insert_at:]
+        added.append(binding_env)
+    if not added:
+        return
+    mode = os.stat(base_path).st_mode & 0o777
+    tmp = base_path + ".rollout-tmp"
+    with open(tmp, "w", encoding="utf-8") as fh:
+        fh.write(text)
+    os.chmod(tmp, mode)
+    os.replace(tmp, base_path)
+    print(f"  restored store binding(s) in {worker['config']}: {', '.join(sorted(added))}")
+
+
 def config_vars(worker):
     base_path = os.path.join(worker["workdir"], worker["config"])
     try:
@@ -657,6 +694,8 @@ def rollout_one(e, value, migrated_bindings, state):
                     pass
             homes_written.append(f"worker:{script}")
             print(f"  deployed {script} with binding(s): {', '.join(sorted(e['binding_map'][script]))}")
+            if e["value_source"] == "value-env":
+                restore_store_bindings(worker, e["binding_map"][script])
             if script == "headless-platform":
                 enable_workers_dev()
                 verify_dashboard_login()
