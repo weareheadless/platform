@@ -45,6 +45,8 @@
     "NEXT_PUBLIC_SITE_URL": "https://app.weareheadless.com",
     "AI_GATEWAY_URL": "https://gateway.ai.cloudflare.com/v1/a56e5e6ad51b52baa84d4c88a26c2161/weareheadless",
     "RELEASE_SHA": "dev",
+    // The platform repository whose `front/` is the template for every new platform site's repo.
+    "GITHUB_PLATFORM_REPO": "weareheadless/platform",
     "CRAWLSEO_URL": "https://crawlseo.helloada.app/crawlseo",
     "CLOUDFLARE_ACCOUNT_ID": "a56e5e6ad51b52baa84d4c88a26c2161",
     // The one plan (apps/web/scripts/stripe-setup.mjs prints it). Stripe test mode for now.
