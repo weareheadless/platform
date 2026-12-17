@@ -33,7 +33,7 @@ import {
 import type { D1Database } from "./d1";
 import { all, first, nowIso } from "./db";
 import { setting } from "./env";
-import { readProjectCredential, recordProjectCredential } from "./project-credentials";
+import { hasProjectCredentialRow, recordProjectCredential } from "./project-credentials";
 
 export const PROJECT_STEP = "crawlseo_project";
 /** Phase 4c hook: a tenant whose site has a code repository. Not built or swept in 4b. */
@@ -247,10 +247,10 @@ type Adoption =
   | { action: "blocked"; reason: string };
 
 /**
- * A step whose mapping binding already exists is adopted, never recreated: the existing
- * customers' CrawlSEO projects have external ids from older origins and a PUT would create a
- * second project. Any project credential row already stored is kept as-is (the reseal route
- * handles legacy plaintext).
+ * A project binding that already exists is adopted through CrawlSEO: `PUT /tenants/{customerId}`
+ * takes `adoptProjectId`, relabels that project to `platform:<customerId>` and returns
+ * `adopted: true` (409 on conflict). The dry-run preview shows this as `adopt`. A project
+ * credential row already stored (sealed or legacy plaintext) is kept as-is.
  */
 async function projectAdoption(database: D1Database, customerId: string): Promise<Adoption> {
   const rows = await all<{ value: string }>(
@@ -260,7 +260,7 @@ async function projectAdoption(database: D1Database, customerId: string): Promis
     return { action: "blocked", reason: `This account has ${rows.length} crawlseo_project bindings; exactly one is required to adopt.` };
   }
   if (rows.length === 1) {
-    return { action: "adopt", id: rows[0]!.value, reason: "existing crawlseo_project binding" };
+    return { action: "adopt", id: rows[0]!.value, reason: "existing crawlseo_project binding will be adopted via PUT tenant" };
   }
   return { action: "run", reason: "no crawlseo_project binding: would create the CrawlSEO tenant and project" };
 }
@@ -276,12 +276,12 @@ async function siteAdoption(database: D1Database, customerId: string, siteId: st
     return { action: "blocked", reason: `This account has ${own.length} crawlseo_site bindings for this site; exactly one is required to adopt.` };
   }
   if (own.length === 1) {
-    return { action: "adopt", id: own[0]!.value, reason: "existing crawlseo_site binding for this site" };
+    return { action: "adopt", id: own[0]!.value, reason: "existing crawlseo_site binding will be adopted via PUT site" };
   }
   if (bindings.length === 1) {
     const siteCount = await first<{ n: number }>(database.prepare("SELECT COUNT(*) AS n FROM sites WHERE customer_id = ?1").bind(customerId));
     if ((siteCount?.n ?? 0) === 1) {
-      return { action: "adopt", id: bindings[0]!.value, reason: "existing crawlseo_site binding for the account's only site" };
+      return { action: "adopt", id: bindings[0]!.value, reason: "existing crawlseo_site binding for the account's only site will be adopted via PUT site" };
     }
   }
   return { action: "run", reason: "no crawlseo_site binding for this site: would create the CrawlSEO site" };
@@ -292,21 +292,22 @@ async function runProjectStep(database: D1Database, customerId: string): Promise
   if (!customer) throw new ProvisioningBlocked("customer not found");
   const adoption = await projectAdoption(database, customerId);
   if (adoption.action === "blocked") throw new ProvisioningBlocked(adoption.reason);
-  if (adoption.action === "adopt") {
-    // No CrawlSEO call: the existing binding points at the customer's real project. A stored
-    // project credential row is left untouched.
-    return JSON.stringify({ adopted: adoption.id });
-  }
-  const result = await putCrawlseoTenant(customerId, { name: customer.name });
+  // An existing binding is adopted through CrawlSEO (relabelled to platform:<customerId>),
+  // never left as a second project. A 409 conflict throws and the step is marked blocked.
+  const result = await putCrawlseoTenant(customerId, {
+    name: customer.name,
+    ...(adoption.action === "adopt" ? { adoptProjectId: adoption.id } : {}),
+  });
   let projectId = result.projectId;
   let workspaceId = result.workspaceId;
   if (!projectId || !workspaceId) throw new Error("CrawlSEO returned no project or workspace id");
   let credential = result.credential;
   if (!credential?.token) {
-    // The project exists (idempotent PUT) but we have no credential row: lost or legacy. Only a
-    // reissue can recover it, and CrawlSEO returns it only with `?reissue=1`.
-    const existing = await readProjectCredential(database, projectId).catch(() => null);
-    if (!existing) {
+    // Adoption returns no credential; a created project normally does. If a credential row is
+    // already stored (sealed or legacy plaintext awaiting reseal), keep it untouched. Otherwise
+    // the credential was lost: only `?reissue=1` can recover it.
+    const rowExists = await hasProjectCredentialRow(database, projectId);
+    if (!rowExists) {
       const reissued = await putCrawlseoTenant(customerId, { name: customer.name }, { reissue: true });
       if (!reissued.credential?.token) throw new Error("CrawlSEO reissued no credential for the existing project");
       credential = reissued.credential;
@@ -333,7 +334,7 @@ async function runProjectStep(database: D1Database, customerId: string): Promise
       .prepare("INSERT OR IGNORE INTO bindings (customer_id, system, value, note) VALUES (?1, 'crawlseo_project', ?2, 'CrawlSEO project')")
       .bind(customerId, projectId),
   ]);
-  return null;
+  return result.adopted === true ? JSON.stringify({ adopted: projectId }) : null;
 }
 
 async function runSiteStep(database: D1Database, customerId: string, siteId: string): Promise<string | null> {
@@ -344,9 +345,8 @@ async function runSiteStep(database: D1Database, customerId: string, siteId: str
   );
   // The site was deleted or moved: its step is obsolete, not failed.
   if (!site) return null;
-  const adoption = await siteAdoption(database, customerId, siteId);
-  if (adoption.action === "blocked") throw new ProvisioningBlocked(adoption.reason);
-  if (adoption.action === "adopt") return JSON.stringify({ adopted: adoption.id });
+  // Always PUT the site: CrawlSEO adopts an existing Site of the project with the same host,
+  // attaches the dashboard siteRef and queues no new crawl, so every tenant ends up identical.
   const url = publicSiteUrl(site);
   const name = (site.name ?? "").trim() || new URL(url).host;
   const result = await putCrawlseoSite(customerId, siteId, { url, name });

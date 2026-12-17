@@ -475,6 +475,8 @@ export type PlatformTenantResponse = {
   projectId: string;
   workspaceId: string;
   created: boolean;
+  /** True when `adoptProjectId` relabelled an existing project to `platform:<customerId>`. */
+  adopted?: boolean;
   credential?: { token: string; prefix?: string; scopes?: string[] };
 };
 
@@ -498,7 +500,7 @@ export type PlatformGoogleResult = {
 
 export async function putCrawlseoTenant(
   customerId: string,
-  body: { name: string },
+  body: { name: string; adoptProjectId?: string },
   options: { reissue?: boolean } = {},
 ): Promise<PlatformTenantResponse> {
   const query = options.reissue ? "?reissue=1" : "";

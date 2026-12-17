@@ -41,6 +41,18 @@ const parseScopes = (json: string | null): string[] => {
   }
 };
 
+/** Whether any credential row exists for the project (including a legacy plaintext row awaiting reseal). */
+export async function hasProjectCredentialRow(
+  database: Awaited<ReturnType<typeof db>>,
+  projectId: string,
+): Promise<boolean> {
+  const row = await database
+    .prepare("SELECT 1 AS present FROM project_credentials WHERE project_id = ?1")
+    .bind(projectId)
+    .first<{ present: number }>();
+  return Boolean(row);
+}
+
 export async function readProjectCredential(
   database: Awaited<ReturnType<typeof db>>,
   projectId: string,
