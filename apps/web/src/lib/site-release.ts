@@ -19,7 +19,7 @@ import type { D1Database } from "./d1";
 
 import { releaseBranch, type CodeProposal } from "./code-proposals";
 import { first, nowIso } from "./db";
-import { publishInContainer } from "./container-publish";
+import { requestContainerPublish } from "./container-publish";
 import { isWixWorkspaceSite, readWixAppId } from "./publish-grants";
 import { readTenantCredentialSealed } from "./tenant-credentials";
 import { readSiteAgent } from "./site-agent-api";
@@ -64,6 +64,9 @@ export type SiteRelease = {
   reviewId: string | null;
   /** The URL the container reported publishing to, when a container publish named one. */
   publishedUrl?: string | null;
+  /** A dry-run container preview's id and URL, when the publish was a dry run. */
+  previewId?: string | null;
+  previewUrl?: string | null;
 };
 
 type Row = {
@@ -84,6 +87,8 @@ type Row = {
   restores: string | null;
   review_id: string | null;
   published_url?: string | null;
+  preview_id?: string | null;
+  preview_url?: string | null;
 };
 
 function show(row: Row): SiteRelease {
@@ -105,6 +110,8 @@ function show(row: Row): SiteRelease {
     restores: row.restores,
     reviewId: row.review_id ?? null,
     publishedUrl: row.published_url ?? null,
+    previewId: row.preview_id ?? null,
+    previewUrl: row.preview_url ?? null,
   };
 }
 
@@ -331,7 +338,9 @@ async function settleOperationForRelease(
 
 async function remember(database: D1Database, release: SiteRelease): Promise<SiteRelease> {
   await database
-    .prepare("UPDATE site_releases SET sha = ?2, run_id = ?3, run_url = ?4, state = ?5, detail = ?6, finished_at = ?7, published_url = ?8 WHERE id = ?1")
+    .prepare(
+      "UPDATE site_releases SET sha = ?2, run_id = ?3, run_url = ?4, state = ?5, detail = ?6, finished_at = ?7, published_url = ?8, preview_id = ?9, preview_url = ?10 WHERE id = ?1",
+    )
     .bind(
       release.id,
       release.sha,
@@ -341,6 +350,8 @@ async function remember(database: D1Database, release: SiteRelease): Promise<Sit
       release.detail,
       release.state === "succeeded" || release.state === "failed" ? (release.finishedAt ?? nowIso()) : null,
       release.publishedUrl ?? null,
+      release.previewId ?? null,
+      release.previewUrl ?? null,
     )
     .run();
   /* A release that has reached a terminal state settles its linked operation (by exact
@@ -456,6 +467,12 @@ export async function releaseForReview(database: D1Database, reviewId: string): 
 export async function refreshRelease(database: D1Database, release: SiteRelease): Promise<SiteRelease> {
   if (release.state === "succeeded" || release.state === "failed") return release;
   try {
+    /* A container publish reports its own result to the internal route; it has no GitHub Actions
+       run to read, and its state lives on the release row until that report lands. */
+    const containerGrant = await first<{ id: string }>(
+      database.prepare("SELECT id FROM publish_grants WHERE release_id = ?1 LIMIT 1").bind(release.id),
+    );
+    if (containerGrant) return release;
     const site = await first<{ provider: string; code_repo: string | null }>(
       database.prepare("SELECT provider, code_repo FROM sites WHERE id = ?1").bind(release.siteId),
     );
@@ -838,7 +855,7 @@ export async function startRelease(
       sha: commit,
       runId: null,
       runUrl: null,
-      state: "dispatched",
+      state: "running",
       detail: null,
       requestedBy: author,
       createdAt: nowIso(),
@@ -847,6 +864,8 @@ export async function startRelease(
       restores: null,
       reviewId: reviewId ?? null,
       publishedUrl: null,
+      previewId: null,
+      previewUrl: null,
     };
     try {
       await database
@@ -874,7 +893,7 @@ export async function startRelease(
       return { release: null, error: detail };
     }
     await journal?.begin("code:dispatch", { grantFor: commit, dryRun: Boolean(options.dryRun) });
-    const outcome = await publishInContainer(database, site, {
+    const submit = await requestContainerPublish(database, site, {
       commit,
       dryRun: Boolean(options.dryRun),
       proposalId: proposal.id,
@@ -882,28 +901,45 @@ export async function startRelease(
       releaseId: release.id,
       createdBy: author,
     });
+    if (submit.accepted) {
+      /* The grant is accepted and the container runs in the background. The release stays
+         "running" until the DO posts the result to the dashboard internal route. */
+      await database.prepare("UPDATE code_proposals SET status = 'released' WHERE id = ?1").bind(proposal.id).run();
+      await journal?.finish("code:dispatch", {
+        status: "succeeded",
+        detail: null,
+        retryable: false,
+        outcome: { grantId: submit.grantId, commit: submit.commit, dryRun: submit.dryRun, accepted: true },
+      });
+      await journal?.finish("code:release", {
+        status: "succeeded",
+        detail: null,
+        retryable: false,
+        outcome: { releaseId: release.id, grantId: submit.grantId, commit: submit.commit, dryRun: submit.dryRun, accepted: true },
+      });
+      return { release, error: null };
+    }
     const finished: SiteRelease = {
       ...release,
-      state: outcome.ok ? "succeeded" : "failed",
-      detail: outcome.ok ? null : outcome.detail ?? "The container publish failed.",
+      state: "failed",
+      detail: submit.detail ?? "The container publish was not accepted.",
       finishedAt: nowIso(),
-      publishedUrl: outcome.url,
     };
     const saved = await saveReleaseResult(database, finished);
     await database.prepare("UPDATE code_proposals SET status = 'released' WHERE id = ?1").bind(proposal.id).run();
     await journal?.finish("code:dispatch", {
-      status: outcome.ok ? "succeeded" : "failed",
-      detail: outcome.ok ? null : finished.detail,
+      status: "failed",
+      detail: finished.detail,
       retryable: false,
-      outcome: { grantId: outcome.grantId, url: outcome.url, commit: outcome.commit ?? commit, dryRun: outcome.dryRun, pushed: outcome.pushed ?? null },
+      outcome: { grantId: submit.grantId, commit: submit.commit, dryRun: submit.dryRun, accepted: false },
     });
     await journal?.finish("code:release", {
-      status: outcome.ok ? "succeeded" : "failed",
-      detail: outcome.ok ? null : finished.detail,
+      status: "failed",
+      detail: finished.detail,
       retryable: false,
-      outcome: { releaseId: saved.id, grantId: outcome.grantId, url: outcome.url, commit: outcome.commit ?? commit, dryRun: outcome.dryRun },
+      outcome: { releaseId: saved.id, grantId: submit.grantId, commit: submit.commit, dryRun: submit.dryRun },
     });
-    return { release: saved, error: outcome.ok ? null : finished.detail };
+    return { release: saved, error: finished.detail };
   }
 
   let dispatchedRunId: string | null = null;

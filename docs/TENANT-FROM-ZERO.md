@@ -151,11 +151,16 @@ already does. It is removed. One mechanism for every tenant and every hosting:
   and issues a one-time publish grant (tenant, revision commit, ≤ 10 min, single use) to the
   sandbox; the agent is stopped for the publish; the container checks out the approved commit
   into a clean directory, installs from the lockfile and builds there (never the working copy, so
-  what goes live is exactly what the owner approved), then runs the hosting's publish command (Wix: `wix build` then `wix release`; platform sites:
-  `wrangler deploy` of the site Worker); the gateway attaches the hosting credential only on that
-  hosting's publish routes and only under the grant. Then the container commits and pushes the
-  published tree to `main` of the tenant's repository (gateway push token, own repo only) and the
-  dashboard records commit, time and result. Rollback = publish an earlier commit the same way.
+  what goes live is exactly what the owner approved), then runs the hosting's publish command
+  (Wix: `npm run build`, which runs the site's build — Astro build + `wix build` on Susi — then
+  `wix release`; platform sites: `wrangler deploy` of the site Worker); the gateway attaches the
+  hosting credential only on that hosting's publish routes and only under the grant. Then the
+  container pushes the published commit fast-forward to `main` of the tenant's repository (gateway
+  push token, own repo only) and the DO reports the outcome to the dashboard, which records commit,
+  time, result and URL (or `{previewId, previewUrl}` for a dry-run `wix preview --json`). Rollback
+  to commit X = create one new commit on top of the current `main` whose tree is X's tree
+  ("Roll back to <short X>"), name that commit in the grant, and publish/push it the same way so
+  history stays linear and `main` always equals what is live.
 - **Wix CLI session** is the tenant's Wix hosting credential, sealed in the tenant store
   (`provider=wix, kind=cli_session`), like the headless client. The gateway injects it on the
   `wix publish` routes, refreshes it, and writes refreshed tokens back through the dashboard. The
@@ -191,6 +196,9 @@ already does. It is removed. One mechanism for every tenant and every hosting:
   `POST /api/internal/site-revision` and the review-branch sweep, the coordinator's
   `wix-preview` routes and host-side preview. The repo's `build.yml` release stays as a manual
   fallback until container publish is proven, then goes too.
+- Follow-up removal (once container publish is proven on Susi): remove the GitHub release path for
+  Wix workspace sites — the legacy non-container release branch in the dashboard — and the site
+  repo's `build.yml` release job. No other branch on tenant identity.
 
 ## Status (2026-12-17)
 - 4a/4b live and proven on a disposable tenant via a real sign-up: project in ~11 s, site ready in

@@ -41,7 +41,7 @@ import { requireSetting, setting } from "./env";
 import { FrontApprovalRefusal, frontApproval, frontChange, repositoryName, type FrontChange } from "./front-approval";
 import { dispatchFrontRelease, reconcileFrontRelease } from "./front-dispatch";
 import { createPublishOperation, readPublishOperation } from "./publish-operations";
-import { publishInContainer } from "./container-publish";
+import { requestContainerPublish } from "./container-publish";
 import { isWixWorkspaceSite } from "./publish-grants";
 import { enqueueSiteJob } from "./site-jobs";
 
@@ -297,9 +297,13 @@ function outcomeNumber(outcome: Record<string, unknown> | null | undefined, key:
 }
 
 /**
- * Rollback in the tenant's container: publish the earlier release's commit the same way an
- * ordinary press does (one grant, one clean checkout, one release, one push), and record the
- * rollback release row naming that commit and the release it restored.
+ * Rollback in the tenant's container: `main` stays linear and equals what is live.
+ *
+ * Rollback to commit X creates one new commit on top of the current `main` whose tree is X's tree
+ * (message "Roll back to <short X>"), names that new commit in the single-use grant, and runs the
+ * same container publish flow (clean checkout, build, release, fast-forward push). The grant names
+ * the new commit, so the runner's ancestry check passes only while main has not moved. The
+ * rollback release row names that new commit and the release it restored.
  */
 async function runContainerRollback(
   database: D1Database,
@@ -315,19 +319,99 @@ async function runContainerRollback(
     const existing = await readRelease(database, rememberedReleaseId);
     if (existing) return { status: "dispatched", release: existing, error: null };
   }
-  const commit = target.sha;
-  if (!commit) return { status: "failed", release: null, error: "That release did not record a commit, so it cannot be restored." };
+  const targetCommit = target.sha;
+  if (!targetCommit) return { status: "failed", release: null, error: "That release did not record a commit, so it cannot be restored." };
+  const repo = site.code_repo!;
+
+  /* 1. The linear rollback commit: current main + the tree of the release being restored. Reuse
+     the commit a prior attempt recorded so a retry never creates a second one. */
+  const commitStep = await journal.read(ROLLBACK_COMMIT);
+  let rollbackCommit = outcomeString(commitStep?.outcome, "sha");
+  let targetTree = outcomeString(commitStep?.outcome, "tree");
+  if (!rollbackCommit || !targetTree) {
+    let targetRead: Awaited<ReturnType<typeof jsonAt<{ tree?: { sha?: string } }>>>;
+    try {
+      targetRead = await jsonAt<{ tree?: { sha?: string } }>(`/repos/${repo}/git/commits/${targetCommit}`);
+    } catch (error) {
+      return {
+        status: "failed",
+        release: null,
+        error: `The commit that release built could not be read (${rollbackFailureMessage(error)}).`,
+      };
+    }
+    if (!targetRead.ok || !targetRead.value.tree?.sha) {
+      return {
+        status: "failed",
+        release: null,
+        error: `The commit that release built is no longer in the repository (${targetRead.ok ? "no tree" : targetRead.status}).`,
+      };
+    }
+    targetTree = targetRead.value.tree.sha;
+    let head: Awaited<ReturnType<typeof jsonAt<{ object?: { sha?: string } }>>>;
+    try {
+      head = await jsonAt<{ object?: { sha?: string } }>(`/repos/${repo}/git/ref/heads/main`);
+    } catch (error) {
+      return {
+        status: "failed",
+        release: null,
+        error: `The site's current code could not be read (${rollbackFailureMessage(error)}).`,
+      };
+    }
+    if (!head.ok || !head.value.object?.sha) {
+      return {
+        status: "failed",
+        release: null,
+        error: `The site's current code could not be read (${head.ok ? "no head" : head.status}).`,
+      };
+    }
+    const parent = head.value.object.sha;
+    const message = `Roll back to ${targetCommit.slice(0, 7)}`;
+    await journal.begin(ROLLBACK_COMMIT, { targetId: target.id, target: targetCommit, tree: targetTree, parent, message });
+    let committed: Awaited<ReturnType<typeof jsonAt<{ sha: string; tree?: { sha?: string } }>>>;
+    try {
+      committed = await jsonAt<{ sha: string; tree?: { sha?: string } }>(`/repos/${repo}/git/commits`, {
+        method: "POST",
+        body: { message, tree: targetTree, parents: [parent] },
+      });
+    } catch (error) {
+      const detail = `The rollback commit could not be confirmed (${rollbackFailureMessage(error)}).`;
+      await journal.finish(ROLLBACK_COMMIT, { status: "failed", detail, retryable: false });
+      return { status: "failed", release: null, error: detail };
+    }
+    if (!committed.ok || !committed.value.sha) {
+      const detail = `The rollback commit could not be written (${committed.ok ? "no commit" : committed.status}).`;
+      await journal.finish(ROLLBACK_COMMIT, {
+        status: "failed",
+        detail,
+        retryable: committed.ok ? false : committed.status >= 500,
+      });
+      return { status: "failed", release: null, error: detail };
+    }
+    if (committed.value.tree?.sha && committed.value.tree.sha !== targetTree) {
+      const detail =
+        "The rollback commit does not have the exact tree of the release being restored, so nothing was published.";
+      await journal.finish(ROLLBACK_COMMIT, { status: "failed", detail, retryable: false });
+      return { status: "failed", release: null, error: detail };
+    }
+    rollbackCommit = committed.value.sha;
+    await journal.finish(ROLLBACK_COMMIT, {
+      status: "succeeded",
+      outcome: { sha: rollbackCommit, tree: targetTree, parent, message },
+    });
+  }
+
+  /* 2. One grant naming the new commit; the container publishes it and pushes main fast-forward. */
   const releaseId = rememberedReleaseId ?? crypto.randomUUID();
   const release: SiteRelease = {
     id: releaseId,
     siteId: site.id,
     proposalId: null,
-    repo: site.code_repo ?? "",
+    repo,
     branch: "main",
-    sha: commit,
+    sha: rollbackCommit,
     runId: null,
     runUrl: null,
-    state: "dispatched",
+    state: "running",
     detail: null,
     requestedBy: author,
     createdAt: nowIso(),
@@ -336,28 +420,38 @@ async function runContainerRollback(
     restores: target.id,
     reviewId: null,
     publishedUrl: null,
+    previewId: null,
+    previewUrl: null,
   };
-  await insertRollbackRelease(database, release);
-  await journal.begin(stepName, { releaseId, commit });
-  const outcome = await publishInContainer(database, site, {
-    commit,
+  if (!rememberedReleaseId) await insertRollbackRelease(database, release);
+  await journal.begin(stepName, { releaseId, commit: rollbackCommit, target: targetCommit });
+  const outcome = await requestContainerPublish(database, site, {
+    commit: rollbackCommit,
     dryRun: false,
     releaseId,
     createdBy: author,
   });
+  if (outcome.accepted) {
+    await journal.finish(stepName, {
+      status: "succeeded",
+      detail: null,
+      retryable: false,
+      outcome: { releaseId, grantId: outcome.grantId, commit: rollbackCommit, accepted: true },
+    });
+    return { status: "dispatched", release, error: null };
+  }
   const finished: SiteRelease = {
     ...release,
-    state: outcome.ok ? "succeeded" : "failed",
-    detail: outcome.ok ? null : outcome.detail ?? "The container rollback failed.",
+    state: "failed",
+    detail: outcome.detail ?? "The container rollback was not accepted.",
     finishedAt: nowIso(),
-    publishedUrl: outcome.url,
   };
   const saved = await saveReleaseResult(database, finished);
   await journal.finish(stepName, {
-    status: outcome.ok ? "succeeded" : "failed",
-    detail: outcome.ok ? null : finished.detail,
+    status: "failed",
+    detail: finished.detail,
     retryable: false,
-    outcome: { releaseId: saved.id, grantId: outcome.grantId, url: outcome.url, commit: outcome.commit ?? commit, dryRun: outcome.dryRun },
+    outcome: { releaseId: saved.id, grantId: outcome.grantId, commit: rollbackCommit, accepted: false },
   });
   return { status: "dispatched", release: saved, error: null };
 }

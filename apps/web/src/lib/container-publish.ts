@@ -1,29 +1,28 @@
 /**
- * The owner's press, run in the tenant's own container.
+ * Request one granted container publish for a Wix workspace site (async).
  *
- * The dashboard records the approval, mints a single-use grant for the exact commit and calls the
- * tenant's coordinator workspace (`POST {agent.baseUrl}/publish`) with the owner's workspace
- * bearer. The coordinator hands the grant to the sandbox Worker and runs `bin/publish-container`
- * in the container: checkout the granted commit into a clean directory, install, build, `wix
- * release` with placeholder session files, and push the published commit to main (all through the
- * gateway, which attaches the Wix hosting credential only under this grant). The credential
- * itself never leaves the dashboard: the gateway asks `wix-cli-token` for one access token.
+ * The dashboard records the owner's approval, mints a single-use grant for the exact commit and
+ * calls the tenant's coordinator workspace (`POST {agent.baseUrl}/publish`) with the owner's
+ * workspace bearer. The coordinator validates the grant and asks the sandbox Worker to accept it;
+ * the Worker's Durable Object stores the grant, pauses the agent and starts
+ * `bin/publish-container` in the background, answering 202. No request waits for the build,
+ * release or push: the DO reports the outcome to the dashboard internal route, which records
+ * commit, time, result, URL (or preview) on the grant and release rows.
  *
- * The result is recorded on the grant and the release row: commit, time, result, published URL.
+ * The credential itself never leaves the dashboard: the gateway asks `wix-cli-token` for one
+ * access token while the grant is live.
  */
 import type { D1Database } from "./d1";
 import { issuePublishGrant, parsePublishGrantWire, publishGrantWire, recordPublishGrantResult } from "./publish-grants";
 import { readSiteAgent } from "./site-agent-api";
 import type { SiteRow } from "./sites";
 
-export type ContainerPublishOutcome = {
-  ok: boolean;
-  url: string | null;
-  commit: string | null;
-  detail: string | null;
-  dryRun: boolean;
+export type ContainerPublishSubmit = {
+  accepted: boolean;
   grantId: string;
-  pushed?: boolean | null;
+  commit: string;
+  dryRun: boolean;
+  detail: string | null;
 };
 
 export type ContainerPublishInput = {
@@ -36,32 +35,39 @@ export type ContainerPublishInput = {
   timeoutMs?: number;
 };
 
-const DEFAULT_PUBLISH_TIMEOUT_MS = 30 * 60_000;
+/** A request only accepts the publish; it never waits for the build, release or push (the old wait was 30 min). */
+const DEFAULT_PUBLISH_ACCEPT_TIMEOUT_MS = 120_000;
 
 type CoordinatorPublishAnswer = {
-  state?: unknown;
-  url?: unknown;
-  commit?: unknown;
-  detail?: unknown;
-  dryRun?: unknown;
+  accepted?: unknown;
   grantId?: unknown;
-  pushed?: unknown;
+  state?: unknown;
+  commit?: unknown;
+  dryRun?: unknown;
+  error?: unknown;
+  detail?: unknown;
 };
 
-export async function publishInContainer(
+/**
+ * Issue the grant and ask the workspace to accept it. On a 202 the grant stays `issued` (the
+ * dashboard shows the release as running) until the container's result report arrives; a refusal
+ * or unreachable workspace records the grant failed immediately and never leaves a release
+ * running with no job behind it.
+ */
+export async function requestContainerPublish(
   database: D1Database,
   site: SiteRow,
   input: ContainerPublishInput,
-): Promise<ContainerPublishOutcome> {
+): Promise<ContainerPublishSubmit> {
+  const dryRun = Boolean(input.dryRun);
   const agent = await readSiteAgent(database, site.id).catch(() => null);
   if (!agent) {
     return {
-      ok: false,
-      url: null,
-      commit: input.commit,
-      detail: "This site has no workspace connected, so it cannot publish in its container.",
-      dryRun: Boolean(input.dryRun),
+      accepted: false,
       grantId: "",
+      commit: input.commit,
+      dryRun,
+      detail: "This site has no workspace connected, so it cannot publish in its container.",
     };
   }
   const grant = await issuePublishGrant(database, {
@@ -72,8 +78,9 @@ export async function publishInContainer(
     reviewId: input.reviewId ?? null,
     releaseId: input.releaseId ?? null,
     createdBy: input.createdBy ?? null,
-    dryRun: Boolean(input.dryRun),
+    dryRun,
   });
+  const grantId = grant.id;
   let answer: CoordinatorPublishAnswer | null = null;
   let failure: string | null = null;
   try {
@@ -90,7 +97,7 @@ export async function publishInContainer(
         siteId: site.id,
         siteUrl: site.url ?? "",
       }),
-      signal: AbortSignal.timeout(input.timeoutMs ?? DEFAULT_PUBLISH_TIMEOUT_MS),
+      signal: AbortSignal.timeout(input.timeoutMs ?? DEFAULT_PUBLISH_ACCEPT_TIMEOUT_MS),
     });
     const text = await response.text().catch(() => "");
     let parsed: unknown = null;
@@ -99,12 +106,12 @@ export async function publishInContainer(
     } catch {
       parsed = null;
     }
-    if (!response.ok) {
+    if (response.status !== 202) {
       const said = parsed && typeof parsed === "object" ? (parsed as { error?: unknown; detail?: unknown }) : null;
       const code = typeof said?.error === "string" ? said.error : `HTTP ${response.status}`;
       failure = `The container publish was refused (${code.slice(0, 120)}).`;
     } else if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
-      failure = "The workspace returned an unreadable publish answer.";
+      failure = "The workspace returned an unreadable publish acceptance.";
     } else {
       answer = parsed as CoordinatorPublishAnswer;
     }
@@ -112,39 +119,24 @@ export async function publishInContainer(
     const name = error instanceof Error ? error.name : "Error";
     failure = `The workspace's container could not be reached for publishing (${name}).`;
   }
-  // Never trust an echoed grant: a malformed answer could name another tenant or commit.
+  // Never trust an echoed grant: a malformed acceptance could name another tenant or commit.
   if (answer) {
-    const state = typeof answer.state === "string" ? answer.state : "";
-    if (state !== "succeeded" && state !== "failed") {
-      failure = "The workspace returned an unexpected publish state.";
-    } else if (typeof answer.commit === "string" && answer.commit && answer.commit !== input.commit) {
-      failure = "The container reported a different commit than the one this grant approved.";
-    } else if (typeof answer.dryRun === "boolean" && answer.dryRun !== Boolean(input.dryRun)) {
-      failure = "The container reported a different dry-run mode than the grant approved.";
+    if (answer.accepted !== true) {
+      failure = "The workspace did not accept the container publish.";
+    } else if (typeof answer.grantId === "string" && answer.grantId.trim() && answer.grantId.trim() !== grantId) {
+      failure = "The workspace accepted a different publish grant.";
+    } else if (typeof answer.commit === "string" && answer.commit.trim() && answer.commit.trim() !== input.commit) {
+      failure = "The workspace accepted a different commit than the one this grant approved.";
+    } else if (typeof answer.dryRun === "boolean" && answer.dryRun !== dryRun) {
+      failure = "The workspace accepted a different dry-run mode than the grant approved.";
     }
   }
-  const grantId = grant.id;
   if (failure || !answer) {
-    const detail = failure ?? "The container publish did not answer.";
+    const detail = failure ?? "The container publish was not accepted.";
     await recordPublishGrantResult(database, { id: grantId, ok: false, detail, commit: input.commit });
-    return { ok: false, url: null, commit: input.commit, detail, dryRun: Boolean(input.dryRun), grantId };
+    return { accepted: false, grantId, commit: input.commit, dryRun, detail };
   }
-  const ok = answer.state === "succeeded";
-  const url = typeof answer.url === "string" && answer.url.trim() ? answer.url.trim() : null;
-  const commit = typeof answer.commit === "string" && answer.commit.trim() ? answer.commit.trim() : input.commit;
-  const detailRaw = typeof answer.detail === "string" && answer.detail.trim() ? answer.detail.trim() : null;
-  const detail = ok ? null : detailRaw ?? "The container publish failed.";
-  const pushed = typeof answer.pushed === "boolean" ? answer.pushed : null;
-  await recordPublishGrantResult(database, { id: grantId, ok, detail, url, commit });
-  return {
-    ok,
-    url,
-    commit,
-    detail,
-    dryRun: typeof answer.dryRun === "boolean" ? answer.dryRun : Boolean(input.dryRun),
-    grantId,
-    pushed,
-  };
+  return { accepted: true, grantId, commit: input.commit, dryRun, detail: null };
 }
 
 export { parsePublishGrantWire };

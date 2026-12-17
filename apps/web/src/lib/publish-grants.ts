@@ -8,7 +8,7 @@
  * without a live grant it attaches no publish credential and refuses every publish route.
  */
 import type { D1Database } from "./d1";
-import { first, nowIso } from "./db";
+import { all, first, nowIso } from "./db";
 import { readSiteAgent } from "./site-agent-api";
 
 export const PUBLISH_GRANT_MAX_TTL_MS = 10 * 60_000;
@@ -34,6 +34,9 @@ export type PublishGrant = {
   resultDetail?: string | null;
   resultUrl?: string | null;
   resultCommit?: string | null;
+  previewId?: string | null;
+  previewUrl?: string | null;
+  finishedAt?: string | null;
 };
 
 /** The exact non-secret wire contract the sandbox receives. */
@@ -75,6 +78,9 @@ type Row = {
   result_detail?: string | null;
   result_url?: string | null;
   result_commit?: string | null;
+  result_preview_id?: string | null;
+  result_preview_url?: string | null;
+  finished_at?: string | null;
 };
 
 function show(row: Row): PublishGrant {
@@ -95,6 +101,9 @@ function show(row: Row): PublishGrant {
     resultDetail: row.result_detail ?? null,
     resultUrl: row.result_url ?? null,
     resultCommit: row.result_commit ?? null,
+    previewId: row.result_preview_id ?? null,
+    previewUrl: row.result_preview_url ?? null,
+    finishedAt: row.finished_at ?? null,
   };
 }
 
@@ -183,6 +192,8 @@ export async function recordPublishGrantResult(
     commit?: string | null;
     consumedAt?: string | null;
     finishedAt?: string | null;
+    previewId?: string | null;
+    previewUrl?: string | null;
   },
 ): Promise<PublishGrant | null> {
   const existing = await readPublishGrant(database, input.id);
@@ -193,7 +204,9 @@ export async function recordPublishGrantResult(
     .prepare(
       `UPDATE publish_grants
           SET status = ?2, consumed_at = COALESCE(consumed_at, ?3), result_state = ?4,
-              result_detail = ?5, result_url = ?6, result_commit = ?7, finished_at = ?8
+              result_detail = ?5, result_url = ?6, result_commit = ?7, finished_at = ?8,
+              result_preview_id = COALESCE(?9, result_preview_id),
+              result_preview_url = COALESCE(?10, result_preview_url)
         WHERE id = ?1`,
     )
     .bind(
@@ -205,9 +218,59 @@ export async function recordPublishGrantResult(
       input.url ?? null,
       input.commit ?? existing.commit,
       stamp,
+      input.previewId ?? null,
+      input.previewUrl ?? null,
     )
     .run();
   return readPublishGrant(database, input.id);
+}
+
+export const PUBLISH_RESULT_GRACE_MS = 30 * 60_000;
+export const PUBLISH_RESULT_MISSING_DETAIL = "no result";
+
+/**
+ * The dashboard's minute sweep: a grant whose expiry is more than thirty minutes past and that
+ * has no reported result is failed with "no result", and any release row still running for it is
+ * failed the same way. A publish that runs longer than that has lost its container's answer.
+ */
+export async function sweepStalePublishGrants(
+  database: D1Database,
+  nowMs: number = Date.now(),
+): Promise<{ grants: number; releases: number }> {
+  const cutoff = new Date(nowMs - PUBLISH_RESULT_GRACE_MS).toISOString();
+  const now = new Date(nowMs).toISOString();
+  const rows = await all<Row>(
+    database
+      .prepare(
+        "SELECT * FROM publish_grants WHERE status IN ('issued','consumed') AND finished_at IS NULL AND expires_at <= ?1",
+      )
+      .bind(cutoff),
+  );
+  let grants = 0;
+  let releases = 0;
+  for (const row of rows) {
+    const changed = await database
+      .prepare(
+        `UPDATE publish_grants
+            SET status = 'failed', result_state = 'failed', result_detail = ?3, finished_at = ?4
+          WHERE id = ?1 AND status IN ('issued','consumed') AND finished_at IS NULL AND expires_at <= ?2`,
+      )
+      .bind(row.id, cutoff, PUBLISH_RESULT_MISSING_DETAIL, now)
+      .run();
+    if ((changed.meta?.changes ?? 0) > 0) grants += 1;
+    if (row.release_id) {
+      const releaseChanged = await database
+        .prepare(
+          `UPDATE site_releases
+              SET state = 'failed', detail = ?2, finished_at = ?3
+            WHERE id = ?1 AND state IN ('dispatched','running')`,
+        )
+        .bind(row.release_id, PUBLISH_RESULT_MISSING_DETAIL, now)
+        .run();
+      releases += releaseChanged.meta?.changes ?? 0;
+    }
+  }
+  return { grants, releases };
 }
 
 /**

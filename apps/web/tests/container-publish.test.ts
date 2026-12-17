@@ -16,6 +16,7 @@ import { rollbackRelease } from "@/lib/site-stage";
 import { putTenantCredential } from "@/lib/tenant-credentials";
 import { readProposal } from "@/lib/code-proposals";
 import { isWixWorkspaceSite, readPublishGrant } from "@/lib/publish-grants";
+import { applyContainerPublishResult } from "@/lib/publish-result";
 import { WIX_CLI_KIND, WIX_CLI_PROVIDER } from "@/lib/wix-cli-session";
 import type { SiteRow } from "@/lib/sites";
 import { seedTenant, testDatabase } from "./fixtures/fake-d1";
@@ -23,6 +24,7 @@ import { seedTenant, testDatabase } from "./fixtures/fake-d1";
 const KEY = Buffer.from("0123456789abcdef0123456789abcdef").toString("base64");
 const COMMIT = "3f786850e387550fdab836ed7e6dc881de23001b";
 const TARGET_SHA = "4a897961f4986610ebc948fe8f7dd992ef34112c";
+const NEW_COMMIT = "5c8d2f1a9b7e4d6f0a1b2c3d4e5f6a7b8c9d0e1f";
 const REVISION = "rev-3bb2f8d53327c10b";
 const USER_ID = "11111111-2222-4333-8444-555555555555";
 
@@ -128,9 +130,25 @@ function json(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
 }
 
+function accepted(call: Call, options: { dryRun?: boolean; commit?: string; state?: string } = {}): Response | undefined {
+  if (call.url !== "https://workspace.invalid/v1/workspace/publish") return undefined;
+  const body = call.body as { grant: { id: string; commit: string; dryRun: boolean } };
+  return json(
+    {
+      accepted: true,
+      state: "running",
+      grantId: body.grant.id,
+      commit: options.commit ?? body.grant.commit,
+      dryRun: options.dryRun ?? body.grant.dryRun,
+    },
+    202,
+  );
+}
+
 beforeEach(() => {
   env.clear();
   env.set("SITE_TOKEN_KEY_STORE", KEY);
+  env.set("GITHUB_CODE_TOKEN", "github-code-token-fixture");
   calls = [];
 });
 
@@ -138,35 +156,23 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-describe("publishing a Wix workspace change in the tenant container", () => {
-  it("issues a single-use grant for the approved commit and records commit, time, result and URL", async () => {
+describe("publishing a Wix workspace change in the tenant container (async)", () => {
+  it("issues a single-use grant, gets 202, and records the reported commit, time, result and URL", async () => {
     const fixture = await world();
-    stubFetch(fixture, (call) => {
-      if (call.url === "https://workspace.invalid/v1/workspace/publish") {
-        return json({
-          state: "succeeded",
-          url: "https://www.fixture.test/",
-          commit: COMMIT,
-          detail: null,
-          dryRun: false,
-          grantId: "ignored",
-          pushed: true,
-        });
-      }
-      return undefined;
-    });
+    stubFetch(fixture, (call) => accepted(call));
     const before = Date.now();
     const proposal = (await readProposal(fixture.database, "proposal-1"))!;
     const { release, error } = await startRelease(fixture.database, site, proposal, "owner");
 
     expect(error).toBeNull();
     expect(release).toMatchObject({
-      state: "succeeded",
+      state: "running",
       sha: COMMIT,
-      publishedUrl: "https://www.fixture.test/",
+      publishedUrl: null,
       kind: "release",
+      finishedAt: null,
     });
-    expect(release?.finishedAt).toBeTruthy();
+    expect(release?.finishedAt).toBeNull();
 
     expect(calls).toHaveLength(1);
     const call = calls[0]!;
@@ -188,71 +194,116 @@ describe("publishing a Wix workspace change in the tenant container", () => {
     expect(expiresMs - before).toBeLessThanOrEqual(10 * 60_000 + 50);
     expect(expiresMs - before).toBeGreaterThan(9 * 60_000);
 
-    const grant = await readPublishGrant(fixture.database, body.grant.id);
-    expect(grant).toMatchObject({
-      status: "succeeded",
+    const runningGrant = await readPublishGrant(fixture.database, body.grant.id);
+    expect(runningGrant).toMatchObject({
+      status: "issued",
       commit: COMMIT,
       tenant: "tenant-a",
       siteId: "site-a",
       releaseId: release!.id,
       dryRun: false,
     });
-    expect(Date.parse(grant!.expiresAt) - Date.parse(grant!.createdAt)).toBeLessThanOrEqual(10 * 60_000);
-    const storedProposal = await readProposal(fixture.database, "proposal-1");
-    expect(storedProposal?.status).toBe("released");
+    const runningRow = fixture.sqlite.prepare("SELECT state, finished_at FROM site_releases WHERE id = ?").get(release!.id) as {
+      state: string;
+      finished_at: string | null;
+    };
+    expect(runningRow).toEqual({ state: "running", finished_at: null });
+
+    // The DO reports the outcome later to the dashboard internal route.
+    const applied = await applyContainerPublishResult(fixture.database, "tenant-a", {
+      grantId: body.grant.id,
+      state: "succeeded",
+      commit: COMMIT,
+      url: "https://www.fixture.test/",
+      dryRun: false,
+      pushed: true,
+    });
+    expect(applied.ok).toBe(true);
+    const grant = await readPublishGrant(fixture.database, body.grant.id);
+    expect(grant).toMatchObject({
+      status: "succeeded",
+      commit: COMMIT,
+      resultUrl: "https://www.fixture.test/",
+      resultCommit: COMMIT,
+      dryRun: false,
+    });
+    expect(grant?.finishedAt).toBeTruthy();
+    expect(grant?.consumedAt).toBeTruthy();
     const storedRelease = await readRelease(fixture.database, release!.id);
-    expect(storedRelease?.publishedUrl).toBe("https://www.fixture.test/");
+    expect(storedRelease).toMatchObject({
+      state: "succeeded",
+      publishedUrl: "https://www.fixture.test/",
+    });
+    expect(storedRelease?.finishedAt).toBeTruthy();
     const row = fixture.sqlite.prepare("SELECT published_url, finished_at FROM site_releases WHERE id = ?").get(release!.id) as {
       published_url: string;
       finished_at: string;
     };
     expect(row.published_url).toBe("https://www.fixture.test/");
     expect(row.finished_at).toBeTruthy();
+    expect((await readProposal(fixture.database, "proposal-1"))?.status).toBe("released");
   });
 
-  it("dryRun sends a dry-run grant and records the result without a live change", async () => {
+  it("dryRun sends a dry-run grant and records {previewId, previewUrl} from the reported result", async () => {
     const fixture = await world();
-    stubFetch(fixture, (call) => {
-      if (call.url.endsWith("/publish")) {
-        return json({ state: "succeeded", url: null, commit: COMMIT, detail: null, dryRun: true, pushed: false });
-      }
-      return undefined;
-    });
+    stubFetch(fixture, (call) => accepted(call, { dryRun: true }));
     const proposal = (await readProposal(fixture.database, "proposal-1"))!;
     const { release, error } = await startRelease(fixture.database, site, proposal, "owner", null, undefined, { dryRun: true });
     expect(error).toBeNull();
-    expect(release?.state).toBe("succeeded");
+    expect(release?.state).toBe("running");
     expect(release?.publishedUrl).toBeNull();
     const grantBody = calls[0]!.body as { grant: { id: string; dryRun: boolean } };
     expect(grantBody.grant.dryRun).toBe(true);
+    expect((await readPublishGrant(fixture.database, grantBody.grant.id))?.dryRun).toBe(true);
+
+    await applyContainerPublishResult(fixture.database, "tenant-a", {
+      grantId: grantBody.grant.id,
+      state: "succeeded",
+      commit: COMMIT,
+      dryRun: true,
+      previewId: "pv-1",
+      previewUrl: "https://preview.example.test/pv-1",
+    });
     const grant = await readPublishGrant(fixture.database, grantBody.grant.id);
-    expect(grant?.dryRun).toBe(true);
+    expect(grant).toMatchObject({ status: "succeeded", dryRun: true, previewId: "pv-1", previewUrl: "https://preview.example.test/pv-1", resultUrl: null });
+    const stored = await readRelease(fixture.database, release!.id);
+    expect(stored).toMatchObject({
+      state: "succeeded",
+      previewId: "pv-1",
+      previewUrl: "https://preview.example.test/pv-1",
+      publishedUrl: null,
+    });
   });
 
-  it("records a failed container publish as a failed release and grant, with no URL", async () => {
+  it("records a refused container publish as a failed release and grant immediately, with no URL", async () => {
     const fixture = await world();
     stubFetch(fixture, (call) => {
       if (call.url.endsWith("/publish")) {
-        return json({
-          state: "failed",
-          url: null,
-          commit: COMMIT,
-          detail: "wix release failed (exit 1): publish refused",
-          dryRun: false,
-        });
+        return json({ error: "publish_failed", detail: "something failed" }, 502);
       }
       return undefined;
     });
     const proposal = (await readProposal(fixture.database, "proposal-1"))!;
     const { release, error } = await startRelease(fixture.database, site, proposal, "owner");
-    expect(error).toContain("wix release failed");
+    expect(error).toContain("refused");
     expect(release?.state).toBe("failed");
     expect(release?.publishedUrl ?? null).toBeNull();
-    expect(release?.detail).toContain("wix release failed");
+    expect(release?.detail).toContain("refused");
     const grantRow = fixture.sqlite.prepare("SELECT id FROM publish_grants LIMIT 1").get() as { id: string };
     const grant = await readPublishGrant(fixture.database, grantRow.id);
     expect(grant?.status).toBe("failed");
-    expect(grant?.resultDetail).toContain("wix release failed");
+    expect(grant?.resultDetail).toContain("refused");
+  });
+
+  it("refuses a container publish that acknowledges a different commit", async () => {
+    const fixture = await world();
+    stubFetch(fixture, (call) => accepted(call, { commit: TARGET_SHA }));
+    const proposal = (await readProposal(fixture.database, "proposal-1"))!;
+    const { release, error } = await startRelease(fixture.database, site, proposal, "owner");
+    expect(error).toContain("different commit");
+    expect(release?.state).toBe("failed");
+    const grantRow = fixture.sqlite.prepare("SELECT id FROM publish_grants LIMIT 1").get() as { id: string };
+    expect((await readPublishGrant(fixture.database, grantRow.id))?.status).toBe("failed");
   });
 
   it("refuses a container publish when the tenant's Wix app id is not configured", async () => {
@@ -273,8 +324,8 @@ describe("publishing a Wix workspace change in the tenant container", () => {
   });
 });
 
-describe("rolling back a Wix workspace site in the container", () => {
-  it("publishes the earlier commit the same way with a fresh grant and a rollback release row", async () => {
+describe("rolling back a Wix workspace site in the container (linear history)", () => {
+  it("creates a new commit on main with the earlier tree, grants that commit, and records the result", async () => {
     const fixture = await world({ proposal: false });
     fixture.sqlite
       .prepare(
@@ -282,17 +333,21 @@ describe("rolling back a Wix workspace site in the container", () => {
       )
       .run(TARGET_SHA);
     stubFetch(fixture, (call) => {
-      if (call.url.endsWith("/publish")) {
-        return json({
-          state: "succeeded",
-          url: "https://www.fixture.test/older",
-          commit: TARGET_SHA,
-          detail: null,
-          dryRun: false,
-          pushed: false,
-        });
+      if (call.method === "GET" && call.url.endsWith(`/git/commits/${TARGET_SHA}`)) {
+        return json({ sha: TARGET_SHA, tree: { sha: "tree-old" } });
       }
-      return undefined;
+      if (call.method === "GET" && call.url.endsWith("/git/ref/heads/main")) {
+        return json({ object: { sha: "main-head-before-rollback" } });
+      }
+      if (call.method === "POST" && call.url.endsWith("/git/commits")) {
+        expect(call.body).toEqual({
+          message: "Roll back to 4a89796",
+          tree: "tree-old",
+          parents: ["main-head-before-rollback"],
+        });
+        return json({ sha: NEW_COMMIT, tree: { sha: "tree-old" } }, 201);
+      }
+      return accepted(call);
     });
     const target = (await readRelease(fixture.database, "rel-live"))!;
     const { release, error } = await rollbackRelease(fixture.database, site, target, "owner");
@@ -300,21 +355,38 @@ describe("rolling back a Wix workspace site in the container", () => {
     expect(release).toMatchObject({
       kind: "rollback",
       restores: "rel-live",
-      sha: TARGET_SHA,
-      state: "succeeded",
-      publishedUrl: "https://www.fixture.test/older",
+      sha: NEW_COMMIT,
+      state: "running",
+      finishedAt: null,
     });
-    expect(calls).toHaveLength(1);
-    const body = calls[0]!.body as { grant: { tenant: string; commit: string; id: string } };
+    const publishCall = calls.find((call) => call.url.endsWith("/publish"))!;
+    const body = publishCall.body as { grant: { tenant: string; commit: string; id: string } };
     expect(body.grant.tenant).toBe("tenant-a");
-    expect(body.grant.commit).toBe(TARGET_SHA);
+    expect(body.grant.commit).toBe(NEW_COMMIT);
     const grant = await readPublishGrant(fixture.database, body.grant.id);
-    expect(grant).toMatchObject({ commit: TARGET_SHA, releaseId: release!.id, status: "succeeded" });
-    const stored = fixture.sqlite.prepare("SELECT kind, restores, published_url FROM site_releases WHERE id = ?").get(release!.id) as {
+    expect(grant).toMatchObject({ commit: NEW_COMMIT, releaseId: release!.id, status: "issued" });
+
+    await applyContainerPublishResult(fixture.database, "tenant-a", {
+      grantId: body.grant.id,
+      state: "succeeded",
+      commit: NEW_COMMIT,
+      url: "https://www.fixture.test/older",
+    });
+    const finalGrant = await readPublishGrant(fixture.database, body.grant.id);
+    expect(finalGrant).toMatchObject({ commit: NEW_COMMIT, status: "succeeded" });
+    const stored = fixture.sqlite.prepare("SELECT kind, restores, state, published_url, sha FROM site_releases WHERE id = ?").get(release!.id) as {
       kind: string;
       restores: string;
+      state: string;
       published_url: string;
+      sha: string;
     };
-    expect(stored).toEqual({ kind: "rollback", restores: "rel-live", published_url: "https://www.fixture.test/older" });
+    expect(stored).toEqual({
+      kind: "rollback",
+      restores: "rel-live",
+      state: "succeeded",
+      published_url: "https://www.fixture.test/older",
+      sha: NEW_COMMIT,
+    });
   });
 });

@@ -210,7 +210,7 @@ export default async function PreviewPage({
       : released === "failed"
         ? "Release failed · not live"
         : released
-          ? "Releasing · not live yet"
+          ? "Running · not live yet"
           : operationStopped
             ? operation?.status === "partial"
               ? "Partly published · check the result"
@@ -223,7 +223,9 @@ export default async function PreviewPage({
 
   return (
     <main className="pv">
-      {!superseded && operationBusy ? <RefreshWhile ms={5000} /> : null}
+      {!superseded && (operationBusy || (release && release.state !== "succeeded" && release.state !== "failed")) ? (
+        <RefreshWhile ms={5000} />
+      ) : null}
       <header className="pv-head">
         <span className="pv-badge">{badge}</span>
         <h1>{change.title}</h1>
@@ -238,6 +240,10 @@ export default async function PreviewPage({
               ? operationStopped && operation?.status === "partial"
                 ? "The site's build published the code, but this publish did not fully finish. What is still unfinished is below."
                 : "You released this and the site's build published it. What you see above was the sketch before it went out."
+              : released === "failed"
+                ? "The release failed and nothing on your site changed."
+                : released
+                  ? "The publish is running. Your site updates when it finishes."
               : change.staged
                 ? "Nothing on your site changes until this is released. What you see below is a sketch of the change."
                 : revision
@@ -391,6 +397,11 @@ export default async function PreviewPage({
                 <a className="btn" href={new URL(path, site.url).toString()} target="_blank" rel="noreferrer">
                   See it live
                 </a>
+                {release?.previewUrl ? (
+                  <a className="btn" href={release.previewUrl} target="_blank" rel="noreferrer">
+                    Open preview
+                  </a>
+                ) : null}
                 {previous ? (
                   <form action={rollbackReleaseAction.bind(null, customerId, site.id, previous.id)}>
                     <button className="pv-ghost" type="submit">
@@ -434,7 +445,7 @@ export default async function PreviewPage({
                     ? operation.error
                     : `${release?.detail ?? "The build failed."} Nothing on your site changed.`
                   : released
-                    ? "Your site's build is running. Its result lands here and in the chat."
+                    ? "The publish is running. Its result lands here and in the chat."
                     : operationStopped
                       ? operationRetryable
                         ? "This publish did not finish. Nothing is retried unless you press Try publishing again."

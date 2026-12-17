@@ -78,6 +78,7 @@ const worker = {
         { sweepScheduledDrafts },
         { sweepMarketResearch },
         { sweepTenantProvisioning },
+        { sweepStalePublishGrants },
         { productionEvidenceProviderClient },
         { setting },
       ] = await Promise.all([
@@ -86,6 +87,7 @@ const worker = {
         import("./src/lib/scheduled-drafts.ts"),
         import("./src/lib/market-research.ts"),
         import("./src/lib/tenant-provisioning.ts"),
+        import("./src/lib/publish-grants.ts"),
         import("./src/lib/evidence-client.ts"),
         import("./src/lib/env.ts"),
       ]);
@@ -118,6 +120,14 @@ const worker = {
         if (provisioning.customers > 0) console.log("[tenant-provisioning] sweep", { ...provisioning, tick: controller.scheduledTime });
       } catch (error) {
         console.error("[tenant-provisioning] sweep failed", error);
+      }
+      // A container publish whose result report never landed is failed once its grant is more
+      // than thirty minutes past expiry, so a release row never stays "running" forever.
+      try {
+        const stale = await sweepStalePublishGrants(database, now);
+        if (stale.grants > 0 || stale.releases > 0) console.log("[publish-grants] sweep", { ...stale, tick: controller.scheduledTime });
+      } catch (error) {
+        console.error("[publish-grants] sweep failed", error);
       }
     });
   },
