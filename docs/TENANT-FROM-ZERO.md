@@ -89,6 +89,28 @@ Decisions:
   edge routes with a gateway-minted token, `astro dev` boot with placeholders); her first
   container run on the new rules is the cut-over, with the old path one revert away.
 
+Live read-only checks on Susi's site (2026-12-17) settled the open points: an app token minted
+from the headless client (client id + secret; instance id optional) is accepted on every route the
+site reads, with or without `wix-site-id`, with identical results to the API key; the edge routes
+accept it too; `astro dev` boots with only non-secret identifiers and placeholder secrets and
+fails only at the Wix call. So:
+- The tenant's Wix credential is the headless client already sealed in `site_connections`. The
+  API key leaves the box and the container. Non-secret identifiers (site id, client id, public
+  key, form ids) are stored beside it as connection config.
+- The gateway gets Wix app tokens from the dashboard (`POST /api/internal/wix-token`, gateway
+  caller + assertion, aud platform; the dashboard mints from the sealed client and returns the
+  token and expiry; the secret never leaves the dashboard) and caches them until shortly before
+  expiry. It replaces `Authorization` and drops `wix-site-id` on allowed routes.
+- Allowed from a workspace: reads and token mints only (`www.wixapis.com` read routes the site
+  uses, `oauth2/token` anonymous; `edge.wixapis.com` GET site-scripts and SEO). Writes to the live
+  site (forms, bookings, contacts, CMS) are refused from a workspace: a preview must not create
+  real contacts or bookings. `manage.wix.com` is refused.
+- Preview moves to the site repo's GitHub Actions (`preview` job beside `release`, same
+  secrets); the coordinator asks the dashboard to dispatch it (the dashboard already dispatches
+  workflows) and shows the preview URL. The Wix CLI session and the site's production env stay
+  GitHub Actions secrets of the site repo: they belong to the site's hosting, not to a box or a
+  container.
+
 ## Phases
 
 - **4a CrawlSEO**: tenant route (PUT/DELETE), site route, Google connect with domain match,
