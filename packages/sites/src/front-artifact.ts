@@ -309,8 +309,9 @@ async function readFileBytes(path: string): Promise<Uint8Array> {
 }
 
 async function gzip(text: string): Promise<Uint8Array> {
-	const stream = new Blob([text]).stream().pipeThrough(new CompressionStream("gzip"));
-	return new Uint8Array(await new Response(stream).arrayBuffer());
+	// Match gunzip: node:zlib is native in Workers, while the Compression Streams API is not.
+	const { gzipSync } = await import("node:zlib");
+	return new Uint8Array(gzipSync(text));
 }
 
 /**

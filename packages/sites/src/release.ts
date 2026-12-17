@@ -109,8 +109,10 @@ export function r2RestStore(account: { accountId: string; apiToken: string }, bu
 }
 
 export async function gunzip(bytes: Uint8Array): Promise<string> {
-	const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream("gzip"));
-	return new Response(stream).text();
+	// Workers rejects the native DecompressionStream with a WebAssembly compile refusal;
+	// node:zlib is natively supported with nodejs_compat and has no Wasm dependency.
+	const { gunzipSync } = await import("node:zlib");
+	return gunzipSync(bytes).toString("utf8");
 }
 
 const decoder = new TextDecoder();
