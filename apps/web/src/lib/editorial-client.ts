@@ -30,6 +30,7 @@ import { writableSlots } from "./content-destinations";
 import type { ContentJobMapping } from "./content-job-mapping";
 import { readOwnerContentContext, type OwnerContentContext, type OwnerContextRead } from "./content-job-context";
 import type { D1Database } from "./d1";
+import { localeEvidenceMatches } from "./editorial-evidence";
 import { isSafeHttpUrl, listResearchFindings } from "./research";
 
 const DEFAULT_TIMEOUT_MS = 15_000;
@@ -84,6 +85,7 @@ type EnvelopeArtifact = {
 type Envelope = {
   schemaVersion?: unknown;
   requestId?: unknown;
+  tenant?: unknown;
   state?: unknown;
   outcome?: unknown;
   artifactsAvailable?: unknown;
@@ -258,11 +260,32 @@ export function wireLocale(locale: string): string {
   return locale.trim().toLowerCase();
 }
 
+/** The deployed service's BCP 47 core; `es-419` and `zh-hant` travel whole. */
+const WIRE_LOCALE = /^[a-z]{2,3}(-[a-z0-9]{2,8}){0,3}$/;
+
+function normalizedWireLocale(value: unknown): string | null {
+  if (typeof value !== "string") return null;
+  const normalized = wireLocale(value);
+  return WIRE_LOCALE.test(normalized) ? normalized : null;
+}
+
 /** Map a service locale back to the platform's canonical spelling, when one was requested. */
 export function displayLocale(locale: string, requested: string[]): string {
   const match = requested.find((value) => wireLocale(value) === wireLocale(locale));
   return match ?? locale;
 }
+
+type RequestedLocales = {
+  /** False when the caller only asked for state (no locale set to compare). */
+  known: boolean;
+  original: string[];
+  normalized: string[];
+};
+
+type ParsedEnvelopeArtifact = {
+  artifact: EnvelopeArtifact;
+  locale: string;
+};
 
 function isTimeout(error: unknown): boolean {
   const name = error && typeof error === "object" ? (error as { name?: unknown }).name : "";
@@ -294,20 +317,64 @@ function fieldsText(value: unknown): string {
 }
 
 /**
- * One artifact per language. The live post document keys them by locale
- * (`"artifacts": {"en": {...}}`) while an older envelope sent a list; both are the same thing, so
- * the locale from the key is the artifact's locale when the artifact itself does not carry one.
+ * One artifact per language, kept strict: no missing-locale default, no silent filtering of a
+ * malformed entry, and no duplicate or conflicting locale. The live envelope sends a list sorted
+ * by locale; an older/shape-keyed document may send an object keyed by locale, where the key and
+ * any declared `locale` must agree.
  */
-function artifactsOf(value: unknown): EnvelopeArtifact[] {
-  if (Array.isArray(value)) {
-    return value.filter((item): item is EnvelopeArtifact => Boolean(item) && typeof item === "object");
+function artifactsOf(value: unknown): { artifacts: ParsedEnvelopeArtifact[] } | { detail: string } {
+  const entries: { entry: unknown; key: string | null }[] = Array.isArray(value)
+    ? value.map((entry) => ({ entry, key: null }))
+    : value && typeof value === "object"
+      ? Object.entries(value as Record<string, unknown>).map(([key, entry]) => ({ entry, key }))
+      : [];
+  if (!Array.isArray(value) && (!value || typeof value !== "object")) {
+    return { detail: "The envelope carries no readable artifact collection." };
   }
-  if (!value || typeof value !== "object") return [];
-  return Object.entries(value as Record<string, unknown>).flatMap(([locale, entry]) => {
-    if (!entry || typeof entry !== "object") return [];
+
+  const artifacts: ParsedEnvelopeArtifact[] = [];
+  const seen = new Set<string>();
+  for (const { entry, key } of entries) {
+    if (!entry || typeof entry !== "object" || Array.isArray(entry)) {
+      return { detail: "An artifact entry is not an object." };
+    }
     const artifact = entry as EnvelopeArtifact;
-    return [{ ...artifact, locale: typeof artifact.locale === "string" && artifact.locale ? artifact.locale : locale }];
-  });
+    const declaredLocale = artifact.locale;
+    const rawLocale = key ?? declaredLocale;
+    const locale = normalizedWireLocale(rawLocale);
+    if (!locale) {
+      return { detail: `An artifact entry has a missing or malformed locale: ${safe(rawLocale, 60) || "absent"}.` };
+    }
+    if (key !== null && declaredLocale !== undefined && declaredLocale !== null && declaredLocale !== "") {
+      const keyLocale = normalizedWireLocale(key);
+      const entryLocale = normalizedWireLocale(declaredLocale);
+      if (!keyLocale || !entryLocale || keyLocale !== entryLocale) {
+        return { detail: `An artifact locale conflicts with its key: ${safe(key, 60)}.` };
+      }
+    }
+    if (seen.has(locale)) {
+      return { detail: `The envelope repeats the ${locale} artifact locale.` };
+    }
+    seen.add(locale);
+    artifacts.push({ artifact, locale });
+  }
+  return { artifacts };
+}
+
+/** Envelope hash fields must agree when both are present; an absent hash is not a match. */
+function envelopeHashOf(artifact: EnvelopeArtifact): { hash: string | null } | { detail: string } {
+  const values: string[] = [];
+  for (const raw of [artifact.hash, artifact.content_hash]) {
+    if (raw === undefined || raw === null || raw === "") continue;
+    if (typeof raw !== "string") return { detail: "An artifact hash is not a string." };
+    const value = raw.trim();
+    if (!value) return { detail: "An artifact hash is empty." };
+    values.push(value);
+  }
+  if (values.length === 2 && values[0] !== values[1]) {
+    return { detail: "The envelope carries two different artifact hashes." };
+  }
+  return { hash: values[0] ?? null };
 }
 
 /**
@@ -454,6 +521,7 @@ export function deriveAssessment(
   artifactStatuses: string[],
   evidence: EnvelopeEvidence | undefined,
   outcome: string | null,
+  localeSetComplete = true,
 ): Assessment {
   if (artifactStatuses.includes("held") || outcome === "held") return "held";
   const allVerified = artifactStatuses.length > 0 && artifactStatuses.every((value) => value === "verified");
@@ -461,7 +529,8 @@ export function deriveAssessment(
   const unassessed = evidenceCount(evidence?.unassessed);
   const unsupported = evidenceCount(evidence?.unsupported);
   const completeSupportedEvidence =
-    outcome === "completed"
+    localeSetComplete
+    && outcome === "completed"
     && allVerified
     && evidence?.status === "supported"
     && supported !== undefined
@@ -574,6 +643,56 @@ export class HttpEditorialClient implements EditorialClient {
       };
     }
 
+    // A post id alone is not a tenant identity. Never read a generation without the tenant
+    // pinned before submit: an unpinned legacy pending post fails closed rather than returning
+    // another tenant's text or substituting a live mapping. Saved historical drafts stay on
+    // their own stored outputs and never come through this observation path.
+    const pinnedTenant = typeof input.tenant === "string" ? input.tenant.trim() : "";
+    if (!pinnedTenant || pinnedTenant !== input.tenant) {
+      return {
+        state: "failed",
+        postId: input.postId,
+        code: "editorial_tenant_unpinned",
+        detail: "This pending Editorial post has no pinned tenant, so it cannot be observed safely. Start a new draft.",
+      };
+    }
+
+    let requested: RequestedLocales = { known: false, original: [], normalized: [] };
+    if (input.locales !== undefined) {
+      if (!Array.isArray(input.locales) || !input.locales.length) {
+        return {
+          state: "failed",
+          postId: input.postId,
+          code: "editorial_bad_response",
+          detail: "The requested locale set is empty or unreadable.",
+        };
+      }
+      const normalized: string[] = [];
+      const original: string[] = [];
+      for (const value of input.locales) {
+        const tag = normalizedWireLocale(value);
+        if (!tag) {
+          return {
+            state: "failed",
+            postId: input.postId,
+            code: "editorial_bad_response",
+            detail: `A requested locale is missing or malformed: ${safe(value, 60) || "absent"}.`,
+          };
+        }
+        if (normalized.includes(tag)) {
+          return {
+            state: "failed",
+            postId: input.postId,
+            code: "locale_duplicated",
+            detail: `The same Editorial locale was requested twice: ${tag}.`,
+          };
+        }
+        normalized.push(tag);
+        original.push(value);
+      }
+      requested = { known: true, original, normalized };
+    }
+
     const read = await this.call(settings, `/v1/generations/${encodeURIComponent(input.postId)}`, { method: "GET" });
     if (read.state !== "response") return this.observeTransportFailure(read, input.postId);
 
@@ -596,7 +715,7 @@ export class HttpEditorialClient implements EditorialClient {
     }
 
     const envelope = body as Envelope | null;
-    if (!envelope || typeof envelope !== "object" || envelope.schemaVersion !== "generation/1") {
+    if (!envelope || typeof envelope !== "object" || Array.isArray(envelope) || envelope.schemaVersion !== "generation/1") {
       return {
         state: "failed",
         postId: input.postId,
@@ -604,7 +723,31 @@ export class HttpEditorialClient implements EditorialClient {
         detail: "The answer was not a generation/1 envelope.",
       };
     }
-    return this.generationFrom(settings, envelope, input.postId, input.locales ?? []);
+    if (typeof envelope.requestId !== "string" || !envelope.requestId || envelope.requestId !== input.postId) {
+      return {
+        state: "failed",
+        postId: input.postId,
+        code: "editorial_bad_response",
+        detail: "Editorial answered with a different post identity than the one requested.",
+      };
+    }
+    if (typeof envelope.tenant !== "string" || !envelope.tenant) {
+      return {
+        state: "failed",
+        postId: input.postId,
+        code: "editorial_bad_response",
+        detail: "The generation envelope carried no Editorial tenant.",
+      };
+    }
+    if (envelope.tenant !== pinnedTenant) {
+      return {
+        state: "failed",
+        postId: input.postId,
+        code: "editorial_bad_response",
+        detail: "The generation envelope belongs to a different Editorial tenant than the pinned request.",
+      };
+    }
+    return this.generationFrom(settings, envelope, input.postId, requested);
   }
 
   // -- the brief -----------------------------------------------------------------------------
@@ -795,7 +938,7 @@ export class HttpEditorialClient implements EditorialClient {
     settings: EditorialSettings,
     envelope: Envelope,
     postId: string,
-    requested: string[],
+    requested: RequestedLocales,
   ): Promise<EditorialGeneration> {
     const state = String(envelope.state ?? "");
     // Editorial's provider-chain summary names every provider's own failure; 2000 chars keeps
@@ -831,7 +974,16 @@ export class HttpEditorialClient implements EditorialClient {
         ? { code: "editorial_queued", detail: "Waiting in Editorial's queue." } : {}) };
     }
 
-    const artifacts = artifactsOf(envelope.artifacts);
+    const parsedArtifacts = artifactsOf(envelope.artifacts);
+    if ("detail" in parsedArtifacts) {
+      return {
+        state: "failed",
+        postId,
+        code: "editorial_bad_response",
+        detail: parsedArtifacts.detail,
+      };
+    }
+    const artifacts = parsedArtifacts.artifacts;
     if (!artifacts.length) {
       return {
         state: "failed",
@@ -841,22 +993,63 @@ export class HttpEditorialClient implements EditorialClient {
       };
     }
 
+    const requestedSet = new Set(requested.normalized);
+    if (requested.known) {
+      for (const entry of artifacts) {
+        if (!requestedSet.has(entry.locale)) {
+          return {
+            state: "failed",
+            postId,
+            code: "editorial_bad_response",
+            detail: `Editorial returned an unrequested locale (${entry.locale}).`,
+          };
+        }
+      }
+    }
+    const artifactLocales = new Set(artifacts.map((entry) => entry.locale));
+    const localeSetComplete =
+      requested.known
+      && artifactLocales.size === requestedSet.size
+      && [...requestedSet].every((locale) => artifactLocales.has(locale));
+
     const outputs: EditorialOutput[] = [];
-    for (const artifact of artifacts) {
-      const artifactLocale = typeof artifact.locale === "string" ? artifact.locale : "en";
-      const locale = displayLocale(artifactLocale, requested);
+    for (const { artifact, locale: artifactLocale } of artifacts) {
+      const locale = displayLocale(artifactLocale, requested.original);
       const document = hasDocument(artifact.document) ? documentText(artifact.document) : null;
+      if (hasDocument(artifact.document)) {
+        const documentLocaleRaw = (artifact.document as Record<string, unknown>).locale;
+        if (documentLocaleRaw !== undefined && documentLocaleRaw !== null && documentLocaleRaw !== "") {
+          const documentLocale = normalizedWireLocale(documentLocaleRaw);
+          if (!documentLocale || documentLocale !== artifactLocale) {
+            return {
+              state: "failed",
+              postId,
+              code: "editorial_bad_response",
+              detail: `The ${artifactLocale} document carries a conflicting locale.`,
+            };
+          }
+        }
+      }
       let title = document?.title ?? "";
       let body = document?.body ?? "";
       let fields = fieldsOf(artifact.document);
       let meta = metaOf(artifact.document);
-      let hash = firstText(artifact.hash, artifact.content_hash);
+      const envelopeHash = envelopeHashOf(artifact);
+      if ("detail" in envelopeHash) {
+        return {
+          state: "failed",
+          postId,
+          code: "editorial_bad_response",
+          detail: envelopeHash.detail,
+        };
+      }
+      let hash = envelopeHash.hash;
 
       if (!title && !body) {
         // The only read that reliably yields text: `document` is `{}` on older rows.
         const read = await this.call(
           settings,
-          `/v1/posts/${encodeURIComponent(postId)}/artifact/${encodeURIComponent(wireLocale(artifactLocale))}`,
+          `/v1/posts/${encodeURIComponent(postId)}/artifact/${encodeURIComponent(artifactLocale)}`,
           { method: "GET" },
         );
         if (read.state !== "response") {
@@ -887,14 +1080,64 @@ export class HttpEditorialClient implements EditorialClient {
             detail: refusalText(read.body) || `Editorial returned ${read.status} reading the artifact.`,
           };
         }
-        const detail = read.body as { title?: unknown; body_markdown?: unknown; content_hash?: unknown; fields?: unknown } | null;
-        title = firstText(detail?.title);
-        body = firstText(detail?.body_markdown);
+        const readBody = read.body;
+        if (!readBody || typeof readBody !== "object" || Array.isArray(readBody)) {
+          return {
+            state: "failed",
+            postId,
+            code: "editorial_bad_response",
+            detail: `The ${artifactLocale} artifact read was not an object.`,
+          };
+        }
+        const detail = readBody as {
+          post_id?: unknown;
+          locale?: unknown;
+          title?: unknown;
+          body_markdown?: unknown;
+          content_hash?: unknown;
+          fields?: unknown;
+        };
+        if (typeof detail.post_id !== "string" || !detail.post_id || detail.post_id !== postId) {
+          return {
+            state: "failed",
+            postId,
+            code: "editorial_bad_response",
+            detail: `The ${artifactLocale} artifact read belongs to a different post.`,
+          };
+        }
+        const fallbackLocale = normalizedWireLocale(detail.locale);
+        if (!fallbackLocale || fallbackLocale !== artifactLocale) {
+          return {
+            state: "failed",
+            postId,
+            code: "editorial_bad_response",
+            detail: `The ${artifactLocale} artifact read carries a different or malformed locale.`,
+          };
+        }
+        if (typeof detail.content_hash !== "string" || !detail.content_hash.trim()) {
+          return {
+            state: "failed",
+            postId,
+            code: "editorial_bad_response",
+            detail: `The ${artifactLocale} artifact read carries no explicit content hash.`,
+          };
+        }
+        const fallbackHash = detail.content_hash.trim();
+        if (hash !== null && fallbackHash !== hash) {
+          return {
+            state: "failed",
+            postId,
+            code: "editorial_bad_response",
+            detail: `The ${artifactLocale} artifact body does not match the envelope hash.`,
+          };
+        }
+        hash = fallbackHash;
+        title = firstText(detail.title);
+        body = firstText(detail.body_markdown);
         // The artifact read is the only route left when the envelope's document is `{}`; it
         // carries the same `fields[]` for a collection entry and the article's SEO/image.
         fields = fieldsOf(detail);
         meta = metaOf(detail);
-        hash = hash || firstText(detail?.content_hash);
       }
 
       if (!hash) {
@@ -920,13 +1163,17 @@ export class HttpEditorialClient implements EditorialClient {
 
     // The platform's own order is the requested locale order; the service sorts by locale.
     const ordered = [
-      ...requested.flatMap((locale) => outputs.filter((output) => wireLocale(output.locale) === wireLocale(locale))),
-      ...outputs.filter((output) => !requested.some((locale) => wireLocale(locale) === wireLocale(output.locale))),
+      ...requested.original.flatMap((locale) => outputs.filter((output) => wireLocale(output.locale) === wireLocale(locale))),
+      ...outputs.filter((output) => !requested.original.some((locale) => wireLocale(locale) === wireLocale(output.locale))),
     ];
     const primary = ordered.find((output) => /^en(-|$)/i.test(output.locale)) ?? ordered[0]!;
-    const statuses = artifacts.map((artifact) => textOf(artifact.status) || "draft");
+    const statuses = artifacts.map(({ artifact }) => textOf(artifact.status) || "draft");
     const evidence = evidenceOf(envelope.evidence);
-    const assessment = deriveAssessment(statuses, evidence, outcome);
+    const baseAssessment = deriveAssessment(statuses, evidence, outcome, localeSetComplete);
+    const localeEvidenceComplete =
+      requested.known
+      && localeEvidenceMatches(envelope.evidence, requested.original.map((locale) => wireLocale(locale)));
+    const assessment = baseAssessment === "verified" && !localeEvidenceComplete ? "unassessed" : baseAssessment;
 
     return {
       state: "settled",
@@ -944,7 +1191,9 @@ export class HttpEditorialClient implements EditorialClient {
     // held post into a different state.
     const read = await this.call(settings, `/v1/posts/${encodeURIComponent(postId)}`, { method: "GET" });
     if (read.state !== "response" || read.status < 200 || read.status > 299) return null;
-    const refusal = (read.body as { refusal?: unknown } | null)?.refusal;
+    const body = read.body as { id?: unknown; refusal?: unknown } | null;
+    if (typeof body?.id === "string" && body.id && body.id !== postId) return null;
+    const refusal = body?.refusal;
     return refusal && typeof refusal === "object" ? (refusal as Refusal) : null;
   }
 

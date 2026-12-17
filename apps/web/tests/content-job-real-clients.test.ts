@@ -135,6 +135,7 @@ function manifestDocument(purpose: string) {
 }
 
 function recordedService(overrides: { collectionEntryRejects?: boolean; readyEvidence?: Record<string, unknown> } = {}) {
+  let submittedTenant = "fixture-site-editorial";
   return async (request: { method: string; pathname: string; body: unknown }) => {
     if (request.method === "GET" && request.pathname === "/v1/research-runs") {
       // Nothing finished for this fixture: the manifest is composed without pinned research.
@@ -148,7 +149,8 @@ function recordedService(overrides: { collectionEntryRejects?: boolean; readyEvi
       return { status: 200, json: manifestDocument("article") };
     }
     if (request.method === "POST" && request.pathname === "/v1/generations") {
-      const body = request.body as { deliverable?: string };
+      const body = request.body as { deliverable?: string; tenant?: string };
+      if (typeof body.tenant === "string" && body.tenant) submittedTenant = body.tenant;
       if (overrides.collectionEntryRejects && body.deliverable === "collection_entry") {
         return {
           status: 422,
@@ -169,7 +171,7 @@ function recordedService(overrides: { collectionEntryRejects?: boolean; readyEvi
         json: {
           schemaVersion: "generation/1",
           requestId: "post_1",
-          tenant: "fixture-site-editorial",
+          tenant: submittedTenant,
           state: "queued",
           outcome: null,
           artifactsAvailable: false,
@@ -188,7 +190,7 @@ function recordedService(overrides: { collectionEntryRejects?: boolean; readyEvi
         json: {
           schemaVersion: "generation/1",
           requestId: "post_1",
-          tenant: "fixture-site-editorial",
+          tenant: submittedTenant,
           state: "ready",
           outcome: "completed",
           artifactsAvailable: true,
@@ -216,6 +218,7 @@ function recordedService(overrides: { collectionEntryRejects?: boolean; readyEvi
       return {
         status: 200,
         json: {
+          post_id: "post_1",
           locale: "en",
           title: "What is on the winter menu",
           body_markdown: "Soup, and more soup.",
@@ -286,6 +289,143 @@ describe("the executor with the real clients", () => {
     expect(result.state).toBe("succeeded");
     const stored = (await readContentJobRun(database, claimed!.run.id))!;
     expect(stored.assessment).toBe("unassessed");
+    expect(stored.outcome).toBe("succeeded");
+    expect(JSON.parse(stored.localeOutputsJson ?? "[]")).toEqual([
+      { locale: "en", title: "What is on the winter menu", body: "Soup, and more soup.", hash: "sha256:artifact-en" },
+    ]);
+  });
+
+  it("observes against the pinned submission tenant after the live mapping changes", async () => {
+    const { database, sqlite } = setup();
+    const queued = {
+      schemaVersion: "generation/1",
+      requestId: "post_pinned",
+      tenant: "fixture-site-editorial",
+      state: "queued",
+      outcome: null,
+      artifactsAvailable: false,
+      artifacts: [],
+      evidence: { status: "none", supported: 0, unassessed: 0, unsupported: 0 },
+      evidenceSource: null,
+      delivery: { state: "pending" },
+      error: "",
+      nextActions: ["wait", "cancel"],
+    };
+    const stub = await startStub((request) => {
+      if (request.method === "GET" && request.pathname === "/v1/research-runs") {
+        return { status: 200, json: { schemaVersion: "research-runs/1", items: [] } };
+      }
+      if (request.method === "POST" && request.pathname === "/v1/manifests") {
+        return { status: 201, json: { id: "m_7afbdf4a80e6a60f952a9014", hash: MANIFEST_HASH } };
+      }
+      if (request.method === "GET" && request.pathname.startsWith("/v1/manifests/")) {
+        return { status: 200, json: manifestDocument("article") };
+      }
+      if (request.method === "POST" && request.pathname === "/v1/generations") {
+        return { status: 202, json: queued };
+      }
+      if (request.method === "GET" && request.pathname === "/v1/generations/post_pinned") {
+        return {
+          status: 200,
+          json: {
+            ...queued,
+            state: "ready",
+            outcome: "completed",
+            artifactsAvailable: true,
+            artifacts: [{
+              locale: "en",
+              deliverable: "article",
+              role: "original",
+              parentRevision: "",
+              hash: "sha256:pinned-en",
+              status: "verified",
+              revision: 1,
+              document: {
+                schemaVersion: "deliverable/1",
+                kind: "article",
+                locale: "en",
+                title: "Pinned tenant draft",
+                body_markdown: "Still the pinned tenant.",
+              },
+            }],
+            evidence: { status: "supported", supported: 2, unassessed: 0, unsupported: 0 },
+            nextActions: ["publish", "cancel"],
+          },
+        };
+      }
+      return { status: 501, json: { error: "not implemented" } };
+    });
+    other.push(stub);
+    const deps = realDeps(stub, database);
+
+    const job = await createContentJob(
+      database,
+      { customerId: "tenant-a", contentKind: "article", instruction: "Write about the winter menu", destinationRef: "fixture-site", locales: ["en"], createdBy: "fixture-owner" },
+      FIXED_NOW,
+    );
+    const claimed = await claimManualOccurrence(database, "tenant-a", job.id, { requestId: "request-pinned-tenant", now: FIXED_NOW });
+    const first = await runContentJob(database, message((await readContentJobRun(database, claimed!.run.id))!), deps, FIXED_NOW);
+    expect(first.state).toBe("running");
+    expect((await readContentJobRun(database, claimed!.run.id))!.submissionTenant).toBe("fixture-site-editorial");
+
+    // The live mapping changes after submit; observation must stay on the pinned request tenant.
+    sqlite.prepare("UPDATE bindings SET value = 'changed-editorial' WHERE customer_id = 'tenant-a' AND system = 'editorial_tenant'").run();
+    const result = await drive(database, claimed!.run.id, deps);
+    expect(result.state).toBe("succeeded");
+    const stored = (await readContentJobRun(database, claimed!.run.id))!;
+    expect(stored.assessment).toBe("verified");
+    expect(stored.submissionTenant).toBe("fixture-site-editorial");
+    expect(stub.requests.filter((request) => request.pathname === "/v1/generations/post_pinned")).toHaveLength(1);
+  });
+
+  it("fails closed for an unpinned legacy pending run without substituting the mapping", async () => {
+    const { database, sqlite } = setup();
+    const stub = await startStub(recordedService());
+    other.push(stub);
+    const deps = realDeps(stub, database);
+
+    const job = await createContentJob(
+      database,
+      { customerId: "tenant-a", contentKind: "article", instruction: "Write about the winter menu", destinationRef: "fixture-site", locales: ["en"], createdBy: "fixture-owner" },
+      FIXED_NOW,
+    );
+    const claimed = await claimManualOccurrence(database, "tenant-a", job.id, { requestId: "request-legacy-unpinned", now: FIXED_NOW });
+    const first = await runContentJob(database, message((await readContentJobRun(database, claimed!.run.id))!), deps, FIXED_NOW);
+    expect(first.state).toBe("running");
+
+    // Legacy pending rows predate the pinned submission identity; a live mapping must not stand in.
+    sqlite.prepare("UPDATE content_job_runs SET submission_tenant = NULL, submission_digest = NULL WHERE id = ?").run(claimed!.run.id);
+    sqlite.prepare("UPDATE bindings SET value = 'changed-editorial' WHERE customer_id = 'tenant-a' AND system = 'editorial_tenant'").run();
+    const result = await drive(database, claimed!.run.id, deps);
+
+    expect(result.state).toBe("failed");
+    const stored = (await readContentJobRun(database, claimed!.run.id))!;
+    expect(stored.reasonCode).toBe("editorial_tenant_unpinned");
+    expect(stored.reasonDetail).toContain("Start a new draft");
+    expect(stored.localeOutputsJson).toBeNull();
+    expect(stub.requests.filter((request) => request.pathname.startsWith("/v1/generations/post_"))).toHaveLength(0);
+    expect(stub.paths().some((path) => /publish|approve/.test(path))).toBe(false);
+  });
+
+  it("keeps a saved historical draft readable when its row has no pinned tenant", async () => {
+    const { database, sqlite } = setup();
+    const stub = await startStub(recordedService());
+    other.push(stub);
+    const deps = realDeps(stub, database);
+
+    const job = await createContentJob(
+      database,
+      { customerId: "tenant-a", contentKind: "article", instruction: "Write about the winter menu", destinationRef: "fixture-site", locales: ["en"], createdBy: "fixture-owner" },
+      FIXED_NOW,
+    );
+    const claimed = await claimManualOccurrence(database, "tenant-a", job.id, { requestId: "request-historical-draft", now: FIXED_NOW });
+    const first = await runContentJob(database, message((await readContentJobRun(database, claimed!.run.id))!), deps, FIXED_NOW);
+    expect(first.state).toBe("running");
+    const result = await drive(database, claimed!.run.id, deps);
+    expect(result.state).toBe("succeeded");
+
+    sqlite.prepare("UPDATE content_job_runs SET submission_tenant = NULL, submission_digest = NULL WHERE id = ?").run(claimed!.run.id);
+    const stored = (await readContentJobRun(database, claimed!.run.id))!;
     expect(stored.outcome).toBe("succeeded");
     expect(JSON.parse(stored.localeOutputsJson ?? "[]")).toEqual([
       { locale: "en", title: "What is on the winter menu", body: "Soup, and more soup.", hash: "sha256:artifact-en" },
@@ -376,7 +516,7 @@ describe("the executor with the real clients", () => {
         };
       }
       if (request.pathname === "/v1/posts/post_1/artifact/en") {
-        return { status: 200, json: { locale: "en", title: "Reconciled", body_markdown: "Same key, one post.", content_hash: "sha256:artifact-en" } };
+        return { status: 200, json: { post_id: "post_1", locale: "en", title: "Reconciled", body_markdown: "Same key, one post.", content_hash: "sha256:artifact-en" } };
       }
       return { status: 501, json: { error: "not implemented" } };
     });

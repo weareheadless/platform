@@ -111,6 +111,9 @@ export type ContentJobRun = {
   attempt: number;
   contextRevision: number | null;
   generationKey: string;
+  /** The tenant and brief digest pinned before submit; observation compares against these, never a changed mapping. */
+  submissionTenant: string | null;
+  submissionDigest: string | null;
   providerManifestId: string | null;
   providerManifestHash: string | null;
   /** Derived from the manifest document's `passages.length`; persisted so a resume can rebuild. */
@@ -306,7 +309,7 @@ export interface EditorialClient {
     runId: string;
     customerId: string;
   }): Promise<EditorialGeneration>;
-  observe(input: { generationKey: string; postId: string | null; locales?: string[] }): Promise<EditorialGeneration>;
+  observe(input: { generationKey: string; postId: string | null; locales?: string[]; tenant?: string | null }): Promise<EditorialGeneration>;
 }
 
 export type ContentJobDeps = {
@@ -342,7 +345,8 @@ const RUN_COLUMNS = `id, job_id AS jobId, definition_revision AS definitionRevis
   definition_json AS definitionJson, occurrence_key AS occurrenceKey, trigger, stage, outcome,
   reason_code AS reasonCode, reason_detail AS reasonDetail, lease_owner AS leaseOwner,
   lease_expires_at AS leaseExpiresAt, attempt, context_revision AS contextRevision,
-  generation_key AS generationKey, provider_manifest_id AS providerManifestId,
+  generation_key AS generationKey, submission_tenant AS submissionTenant, submission_digest AS submissionDigest,
+  provider_manifest_id AS providerManifestId,
   provider_manifest_hash AS providerManifestHash, provider_manifest_item_count AS providerManifestItemCount,
   provider_gaps_json AS providerGapsJson, editorial_post_id AS editorialPostId,
   artifact_hash AS artifactHash, assessment, locale_outputs_json AS localeOutputsJson,
@@ -1588,7 +1592,28 @@ export async function runContentJob(
           customerId: definition.customerId,
         });
       } else {
-        generation = await deps.editorial.observe({ generationKey: run.generationKey, postId: run.editorialPostId, locales: definition.locales });
+        const pinnedTenant = typeof run.submissionTenant === "string" ? run.submissionTenant.trim() : "";
+        if (!pinnedTenant || pinnedTenant !== run.submissionTenant) {
+          return {
+            state: "failed",
+            run: await finish(
+              database,
+              run,
+              input.leaseOwner,
+              "failed",
+              "editorial_tenant_unpinned",
+              "This pending Editorial post has no pinned tenant, so it cannot be observed safely. Start a new draft.",
+              nowMs,
+              deps,
+            ),
+          };
+        }
+        generation = await deps.editorial.observe({
+          generationKey: run.generationKey,
+          postId: run.editorialPostId,
+          locales: definition.locales,
+          tenant: pinnedTenant,
+        });
       }
       if (generation.state === "running") {
         // Editorial's own writer takes minutes, so the wait is measured in spaced polls, not in
@@ -1948,6 +1973,7 @@ const REASON_COPY: Record<string, string> = {
   editorial_timeout: "Editorial did not answer in time; the same request will be retried.",
   editorial_not_found: "Editorial has no record of this content any more.",
   editorial_bad_response: "Editorial answered with something the platform could not read.",
+  editorial_tenant_unpinned: "This pending Editorial post has no pinned tenant, so it cannot be observed safely. Start a new draft.",
   generation_key_conflict: "This run's request was already used for different content; it needs a person.",
   provider_auth: "The research provider did not accept the platform's credential.",
   provider_bad_request: "The research provider rejected the request for this destination.",

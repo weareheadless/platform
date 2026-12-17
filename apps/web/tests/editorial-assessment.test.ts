@@ -28,6 +28,7 @@ type DesiredAssessment = "verified" | "unassessed" | "held" | null;
 type Scenario = {
   id: string;
   label: string;
+  locales?: string[];
   generation: Record<string, unknown>;
   post?: Record<string, unknown>;
   desired: {
@@ -192,13 +193,57 @@ const SCENARIOS: Scenario[] = [
   {
     id: "not-all-artifacts-verified",
     label: "one draft artifact beside a verified one",
-    generation: generation({ artifacts: [artifact(), artifact({ locale: "es", status: "draft", hash: "sha256:q1a-artifact-es" })] }),
+    locales: ["en", "es"],
+    generation: generation({
+      artifacts: [
+        artifact(),
+        artifact({
+          locale: "es",
+          status: "draft",
+          hash: "sha256:q1a-artifact-es",
+          document: {
+            schemaVersion: "deliverable/1",
+            kind: "article",
+            locale: "es",
+            title: "Fixture title",
+            body_markdown: "Fixture body",
+          },
+        }),
+      ],
+    }),
     desired: { state: "settled", assessment: "unassessed" },
   },
   {
     id: "all-artifacts-verified",
     label: "two verified artifacts with the true control evidence",
-    generation: generation({ artifacts: [artifact(), artifact({ locale: "es", hash: "sha256:q1a-artifact-es" })] }),
+    locales: ["en", "es"],
+    generation: generation({
+      artifacts: [
+        artifact(),
+        artifact({
+          locale: "es",
+          hash: "sha256:q1a-artifact-es",
+          document: {
+            schemaVersion: "deliverable/1",
+            kind: "article",
+            locale: "es",
+            title: "Fixture title",
+            body_markdown: "Fixture body",
+          },
+        }),
+      ],
+      evidence: {
+        status: "supported",
+        supported: 3,
+        unassessed: 0,
+        unsupported: 0,
+        needs_input: [],
+        locales: {
+          en: { status: "supported", supported: 2, unassessed: 0, unsupported: 0, needs_input: [] },
+          es: { status: "supported", supported: 1, unassessed: 0, unsupported: 0, needs_input: [] },
+        },
+      },
+    }),
     desired: { state: "settled", assessment: "verified" },
   },
   {
@@ -363,7 +408,12 @@ async function runScenario(scenario: Scenario): Promise<Observed> {
     settings: async () => ({ baseUrl: stub.url, token: "offline-regression-token" }),
     timeoutMs: 1_000,
   });
-  const result = await client.observe({ generationKey: "q1a-offline-key", postId: POST_ID, locales: ["en"] });
+  const result = await client.observe({
+    generationKey: "q1a-offline-key",
+    postId: POST_ID,
+    locales: scenario.locales ?? ["en"],
+    tenant: "fixture-editorial",
+  });
 
   if (result.state === "settled") {
     return {
@@ -433,6 +483,7 @@ describe("editorial assessment regression", () => {
     expect(deriveAssessment(["verified"], { ...VALID_EVIDENCE, unsupported: 1 }, "completed")).toBe("unassessed");
     expect(deriveAssessment(["verified"], VALID_EVIDENCE, "completed_with_gaps")).toBe("unassessed");
     expect(deriveAssessment(["verified"], VALID_EVIDENCE, null)).toBe("unassessed");
+    expect(deriveAssessment(["verified"], VALID_EVIDENCE, "completed", false)).toBe("unassessed");
     expect(deriveAssessment(["verified", "verified"], VALID_EVIDENCE, "completed")).toBe("verified");
     expect(deriveAssessment(["held"], { status: "supported" }, "completed")).toBe("held");
     expect(deriveAssessment(["verified"], undefined, "held")).toBe("held");

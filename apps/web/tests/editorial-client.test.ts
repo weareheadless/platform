@@ -274,7 +274,7 @@ describe("submit", () => {
     expect(await client.submit(submitInput())).toMatchObject({
       state: "running", postId: "post-queued", code: "editorial_queued",
     });
-    expect(await client.observe({ generationKey: "key-1", postId: "post-queued", locales: ["en"] }))
+    expect(await client.observe({ generationKey: "key-1", postId: "post-queued", locales: ["en"], tenant: "fixture-editorial" }))
       .toMatchObject({ state: "running", postId: "post-queued", code: "editorial_queued" });
   });
 
@@ -763,8 +763,8 @@ describe("market planning data in requirements.why_now", () => {
 
 describe("observe", () => {
   it("keeps polling while Editorial is working", async () => {
-    const stub = await stubFor(() => ({ status: 200, json: envelope({ state: "drafting", nextActions: ["wait", "cancel"] }) }));
-    const result = await clientFor(stub).observe({ generationKey: "key-1", postId: "post_1" });
+    const stub = await stubFor(() => ({ status: 200, json: envelope({ requestId: "post_1", state: "drafting", nextActions: ["wait", "cancel"] }) }));
+    const result = await clientFor(stub).observe({ generationKey: "key-1", postId: "post_1", tenant: "fixture-editorial" });
     expect(result).toMatchObject({ state: "running", postId: "post_1" });
   });
 
@@ -787,11 +787,11 @@ describe("observe", () => {
       expect(request.pathname).toBe("/v1/posts/post_1/artifact/en-us");
       return {
         status: 200,
-        json: { locale: "en-us", title: "The winter menu", body_markdown: "Soup, and more soup.", content_hash: "sha256:artifact-en" },
+        json: { post_id: "post_1", locale: "en-us", title: "The winter menu", body_markdown: "Soup, and more soup.", content_hash: "sha256:artifact-en" },
       };
     });
 
-    const result = await clientFor(stub).observe({ generationKey: "key-1", postId: "post_1", locales: ["en-US", "es-419"] });
+    const result = await clientFor(stub).observe({ generationKey: "key-1", postId: "post_1", locales: ["en-US"], tenant: "fixture-editorial" });
     expect(result).toMatchObject({
       state: "settled",
       postId: "post_1",
@@ -819,7 +819,7 @@ describe("observe", () => {
         evidence: { status: "supported", supported: 3, unassessed: 0, unsupported: 0 },
       }),
     }));
-    const result = await clientFor(stub).observe({ generationKey: "key-1", postId: "post_2", locales: ["en-US"] });
+    const result = await clientFor(stub).observe({ generationKey: "key-1", postId: "post_2", locales: ["en-US"], tenant: "fixture-editorial" });
     expect(result).toMatchObject({
       state: "settled",
       assessment: "verified",
@@ -880,21 +880,46 @@ describe("observe", () => {
   it("reads artifacts keyed by locale, the shape the post document uses", async () => {
     // The same service sends a list on the generation envelope and an object on the post
     // document. A key is a locale here, so it cannot be dropped as an unreadable envelope.
-    const stub = await stubFor(() => ({
-      status: 200,
-      json: envelope({
-        requestId: "post_keyed",
-        state: "ready",
-        outcome: "completed",
-        artifactsAvailable: true,
-        artifacts: {
-          "en-us": artifact({ locale: "en-us", hash: "sha256:keyed-en" }),
-          "es-419": artifact({ locale: "es-419", hash: "sha256:keyed-es" }),
+    const stub = await stubFor((request) => {
+      if (request.pathname.startsWith("/v1/generations/")) {
+        return {
+          status: 200,
+          json: envelope({
+            requestId: "post_keyed",
+            state: "ready",
+            outcome: "completed",
+            artifactsAvailable: true,
+            artifacts: {
+              "en-us": artifact({ locale: "en-us", hash: "sha256:keyed-en" }),
+              "es-419": artifact({ locale: "es-419", hash: "sha256:keyed-es" }),
+            },
+            evidence: {
+              status: "supported",
+              supported: 2,
+              unassessed: 0,
+              unsupported: 0,
+              needs_input: [],
+              locales: {
+                "en-us": { status: "supported", supported: 1, unassessed: 0, unsupported: 0, needs_input: [] },
+                "es-419": { status: "supported", supported: 1, unassessed: 0, unsupported: 0, needs_input: [] },
+              },
+            },
+          }),
+        };
+      }
+      const locale = request.pathname.split("/").pop()!;
+      return {
+        status: 200,
+        json: {
+          post_id: "post_keyed",
+          locale,
+          title: `Keyed ${locale}`,
+          body_markdown: "Keyed body",
+          content_hash: locale === "en-us" ? "sha256:keyed-en" : "sha256:keyed-es",
         },
-        evidence: { status: "supported", supported: 2, unassessed: 0, unsupported: 0 },
-      }),
-    }));
-    const result = await clientFor(stub).observe({ generationKey: "key-1", postId: "post_keyed", locales: ["en-US", "es-419"] });
+      };
+    });
+    const result = await clientFor(stub).observe({ generationKey: "key-1", postId: "post_keyed", locales: ["en-US", "es-419"], tenant: "fixture-editorial" });
     expect(result).toMatchObject({
       state: "settled",
       artifactHash: "sha256:keyed-en",
@@ -930,7 +955,7 @@ describe("observe", () => {
       }),
     }));
 
-    const result = await clientFor(stub).observe({ generationKey: "key-1", postId: "post_6", locales: ["en"] });
+    const result = await clientFor(stub).observe({ generationKey: "key-1", postId: "post_6", locales: ["en"], tenant: "fixture-editorial" });
     if (result.state !== "settled") throw new Error(`expected settled, got ${result.state}`);
     expect(result.outputs[0]!.fields).toEqual([
       { slot: "title", value: "The winter menu" },
@@ -960,6 +985,7 @@ describe("observe", () => {
       return {
         status: 200,
         json: {
+          post_id: "post_7",
           locale: "en",
           content_hash: "sha256:artifact-en",
           fields: [
@@ -970,7 +996,7 @@ describe("observe", () => {
       };
     });
 
-    const result = await clientFor(stub).observe({ generationKey: "key-1", postId: "post_7", locales: ["en"] });
+    const result = await clientFor(stub).observe({ generationKey: "key-1", postId: "post_7", locales: ["en"], tenant: "fixture-editorial" });
     if (result.state !== "settled") throw new Error(`expected settled, got ${result.state}`);
     expect(result.outputs[0]).toMatchObject({
       locale: "en",
@@ -997,7 +1023,7 @@ describe("observe", () => {
       }),
     }));
 
-    const result = await clientFor(stub).observe({ generationKey: "key-1", postId: "post_8", locales: ["en-US"] });
+    const result = await clientFor(stub).observe({ generationKey: "key-1", postId: "post_8", locales: ["en-US"], tenant: "fixture-editorial" });
     if (result.state !== "settled") throw new Error(`expected settled, got ${result.state}`);
     expect(result.outputs[0]).not.toHaveProperty("fields");
   });
@@ -1018,7 +1044,7 @@ describe("observe", () => {
       };
     });
 
-    const result = await clientFor(stub).observe({ generationKey: "key-1", postId: "post_3" });
+    const result = await clientFor(stub).observe({ generationKey: "key-1", postId: "post_3", tenant: "fixture-editorial" });
     expect(result).toMatchObject({ state: "held", postId: "post_3", code: "editorial_held" });
     if (result.state !== "held") return;
     expect(result.detail).toContain("no_thesis");
@@ -1030,8 +1056,8 @@ describe("observe", () => {
       ["failed", "evidence_timeout: the provider did not answer", "evidence_timeout"],
       ["cancelled", "", "editorial_failed"],
     ] as const) {
-      const stub = await stubFor(() => ({ status: 200, json: envelope({ state, error }) }));
-      const result = await clientFor(stub).observe({ generationKey: "key-1", postId: "post_4" });
+      const stub = await stubFor(() => ({ status: 200, json: envelope({ requestId: "post_4", state, error }) }));
+      const result = await clientFor(stub).observe({ generationKey: "key-1", postId: "post_4", tenant: "fixture-editorial" });
       expect(result).toMatchObject({ state: "failed", postId: "post_4", code });
     }
   });
@@ -1080,15 +1106,26 @@ describe("observe", () => {
               artifact({ locale: "es-419", hash: "sha256:artifact-es" }),
               artifact({ locale: "en-us", hash: "sha256:artifact-en" }),
             ],
-            evidence: { status: "supported", supported: 5, unassessed: 0, unsupported: 0 },
+            evidence: {
+              status: "supported",
+              supported: 5,
+              unassessed: 0,
+              unsupported: 0,
+              needs_input: [],
+              locales: {
+                "en-us": { status: "supported", supported: 2, unassessed: 0, unsupported: 0, needs_input: [] },
+                "es-419": { status: "supported", supported: 3, unassessed: 0, unsupported: 0, needs_input: [] },
+              },
+            },
           }),
         };
       }
       const locale = request.pathname.split("/").pop()!;
-      return { status: 200, json: { locale, title: `Title ${locale}`, body_markdown: `Body ${locale}`, content_hash: `sha256:artifact-${locale}` } };
+      const hash = locale === "en-us" ? "sha256:artifact-en" : "sha256:artifact-es";
+      return { status: 200, json: { post_id: "post_5", locale, title: `Title ${locale}`, body_markdown: `Body ${locale}`, content_hash: hash } };
     });
 
-    const result = await clientFor(stub).observe({ generationKey: "key-1", postId: "post_5", locales: ["en-US", "es-419"] });
+    const result = await clientFor(stub).observe({ generationKey: "key-1", postId: "post_5", locales: ["en-US", "es-419"], tenant: "fixture-editorial" });
     if (result.state !== "settled") throw new Error(`expected settled, got ${result.state}`);
     expect(result.outputs.map((output) => output.locale)).toEqual(["en-US", "es-419"]);
     expect(result.outputs.map((output) => output.hash)).toEqual(["sha256:artifact-en", "sha256:artifact-es"]);
@@ -1110,17 +1147,444 @@ describe("observe", () => {
     const stub = await stubFor((request) => {
       if (request.pathname === "/v1/generations") return { status: 202, json: envelope() };
       if (request.pathname === "/v1/generations/post_1") return { status: 200, json: envelope({ requestId: "post_1", state: "ready", artifactsAvailable: true, artifacts: [artifact()], outcome: "completed", evidence: { status: "supported" } }) };
-      return { status: 200, json: { locale: "en-us", title: "T", body_markdown: "B", content_hash: "sha256:artifact-en" } };
+      return { status: 200, json: { post_id: "post_1", locale: "en-us", title: "T", body_markdown: "B", content_hash: "sha256:artifact-en" } };
     });
     const client = clientFor(stub);
     await client.submit(submitInput());
-    await client.observe({ generationKey: "generation-key-1", postId: "post_1" });
+    await client.observe({ generationKey: "generation-key-1", postId: "post_1", tenant: "fixture-editorial" });
     for (const path of stub.paths()) {
       expect(path).not.toMatch(/publish|approve/);
       expect(path).not.toContain("generation-key-1");
     }
     expect((client as unknown as Record<string, unknown>).publish).toBeUndefined();
     expect((client as unknown as Record<string, unknown>).approve).toBeUndefined();
+  });
+
+  it("rejects a fallback artifact whose body hash does not match the envelope hash", async () => {
+    const stub = await stubFor((request) => {
+      if (request.pathname === "/v1/generations/post_stale") {
+        return {
+          status: 200,
+          json: envelope({
+            requestId: "post_stale",
+            state: "ready",
+            outcome: "completed",
+            artifactsAvailable: true,
+            artifacts: [artifact({ hash: "sha256:envelope-old" })],
+            evidence: { status: "supported", supported: 2, unassessed: 0, unsupported: 0 },
+          }),
+        };
+      }
+      expect(request.pathname).toBe("/v1/posts/post_stale/artifact/en-us");
+      return {
+        status: 200,
+        json: {
+          post_id: "post_stale",
+          locale: "en-us",
+          title: "Fresh body",
+          body_markdown: "This text is not what the envelope hash signed.",
+          content_hash: "sha256:fallback-new",
+        },
+      };
+    });
+
+    const result = await clientFor(stub).observe({
+      generationKey: "key-stale",
+      postId: "post_stale",
+      locales: ["en-US"],
+      tenant: "fixture-editorial",
+    });
+    expect(result).toMatchObject({ state: "failed", postId: "post_stale", code: "editorial_bad_response" });
+    expect(result).not.toHaveProperty("outputs");
+    expect(stub.paths().every((path) => !/publish|approve/.test(path))).toBe(true);
+  });
+
+  it("accepts a fallback body with an explicit hash when the envelope supplied none", async () => {
+    const stub = await stubFor((request) => {
+      if (request.pathname === "/v1/generations/post_fallback_hash") {
+        return {
+          status: 200,
+          json: envelope({
+            requestId: "post_fallback_hash",
+            state: "ready",
+            outcome: "completed",
+            artifactsAvailable: true,
+            artifacts: [artifact({ hash: "" })],
+            evidence: { status: "supported", supported: 2, unassessed: 0, unsupported: 0 },
+          }),
+        };
+      }
+      return {
+        status: 200,
+        json: {
+          post_id: "post_fallback_hash",
+          locale: "en-us",
+          title: "Fallback hash",
+          body_markdown: "Body signed by the fallback read.",
+          content_hash: "sha256:fallback-explicit",
+        },
+      };
+    });
+    const result = await clientFor(stub).observe({
+      generationKey: "key-fallback-hash",
+      postId: "post_fallback_hash",
+      locales: ["en-US"],
+      tenant: "fixture-editorial",
+    });
+    expect(result).toMatchObject({
+      state: "settled",
+      postId: "post_fallback_hash",
+      assessment: "verified",
+      artifactHash: "sha256:fallback-explicit",
+    });
+  });
+
+  it("rejects a fallback artifact that omits the explicit content hash", async () => {
+    const stub = await stubFor((request) => {
+      if (request.pathname === "/v1/generations/post_nohash") {
+        return {
+          status: 200,
+          json: envelope({
+            requestId: "post_nohash",
+            state: "ready",
+            outcome: "completed",
+            artifactsAvailable: true,
+            artifacts: [artifact({ hash: "sha256:envelope-only" })],
+            evidence: { status: "supported", supported: 2, unassessed: 0, unsupported: 0 },
+          }),
+        };
+      }
+      return { status: 200, json: { post_id: "post_nohash", locale: "en-us", title: "Body", body_markdown: "Body text" } };
+    });
+
+    const result = await clientFor(stub).observe({
+      generationKey: "key-nohash",
+      postId: "post_nohash",
+      locales: ["en-US"],
+      tenant: "fixture-editorial",
+    });
+    expect(result).toMatchObject({ state: "failed", postId: "post_nohash", code: "editorial_bad_response" });
+    expect(result).not.toHaveProperty("outputs");
+  });
+
+  it("verifies a reordered regional pair against the exact requested wire locale set", async () => {
+    const stub = await stubFor((request) => {
+      if (request.pathname.startsWith("/v1/generations/")) {
+        return {
+          status: 200,
+          json: envelope({
+            requestId: "post_regional",
+            state: "ready",
+            outcome: "completed",
+            artifactsAvailable: true,
+            artifacts: [
+              artifact({ locale: "en-us", hash: "sha256:regional-en" }),
+              artifact({ locale: "es-419", hash: "sha256:regional-es" }),
+            ],
+            evidence: {
+              status: "supported",
+              supported: 4,
+              unassessed: 0,
+              unsupported: 0,
+              needs_input: [],
+              locales: {
+                "en-us": { status: "supported", supported: 2, unassessed: 0, unsupported: 0, needs_input: [] },
+                "es-419": { status: "supported", supported: 2, unassessed: 0, unsupported: 0, needs_input: [] },
+              },
+            },
+          }),
+        };
+      }
+      const locale = request.pathname.split("/").pop()!;
+      const hash = locale === "es-419" ? "sha256:regional-es" : "sha256:regional-en";
+      return {
+        status: 200,
+        json: {
+          post_id: "post_regional",
+          locale,
+          title: `Title ${locale}`,
+          body_markdown: `Body ${locale}`,
+          content_hash: hash,
+        },
+      };
+    });
+
+    const result = await clientFor(stub).observe({
+      generationKey: "key-regional",
+      postId: "post_regional",
+      locales: ["es-419", "en-US"],
+      tenant: "fixture-editorial",
+    });
+    expect(result).toMatchObject({
+      state: "settled",
+      postId: "post_regional",
+      assessment: "verified",
+      artifactHash: "sha256:regional-en",
+    });
+    if (result.state !== "settled") return;
+    expect(result.outputs).toEqual([
+      { locale: "es-419", title: "Title es-419", body: "Body es-419", hash: "sha256:regional-es" },
+      { locale: "en-US", title: "Title en-us", body: "Body en-us", hash: "sha256:regional-en" },
+    ]);
+    expect(stub.paths()).toEqual([
+      "/v1/generations/post_regional",
+      "/v1/posts/post_regional/artifact/en-us",
+      "/v1/posts/post_regional/artifact/es-419",
+    ]);
+  });
+
+  it("keeps an absent requested locale readable but cannot verify the incomplete set", async () => {
+    const stub = await stubFor((request) => {
+      if (request.pathname.startsWith("/v1/generations/")) {
+        return {
+          status: 200,
+          json: envelope({
+            requestId: "post_absent",
+            state: "ready",
+            outcome: "completed",
+            artifactsAvailable: true,
+            artifacts: [artifact({ locale: "en-us", hash: "sha256:absent-en" })],
+            evidence: { status: "supported", supported: 3, unassessed: 0, unsupported: 0 },
+          }),
+        };
+      }
+      return {
+        status: 200,
+        json: {
+          post_id: "post_absent",
+          locale: "en-us",
+          title: "Only English",
+          body_markdown: "The Spanish draft is missing, but this draft is readable.",
+          content_hash: "sha256:absent-en",
+        },
+      };
+    });
+
+    const result = await clientFor(stub).observe({
+      generationKey: "key-absent",
+      postId: "post_absent",
+      locales: ["en-US", "es-419"],
+      tenant: "fixture-editorial",
+    });
+    expect(result).toMatchObject({
+      state: "settled",
+      postId: "post_absent",
+      assessment: "unassessed",
+      artifactHash: "sha256:absent-en",
+      outputs: [{
+        locale: "en-US",
+        title: "Only English",
+        body: "The Spanish draft is missing, but this draft is readable.",
+        hash: "sha256:absent-en",
+      }],
+    });
+    expect(stub.paths().every((path) => !/publish|approve/.test(path))).toBe(true);
+  });
+
+  it("rejects an unrequested extra locale before reading or storing its text", async () => {
+    const stub = await stubFor(() => ({
+      status: 200,
+      json: envelope({
+        requestId: "post_extra",
+        state: "ready",
+        outcome: "completed",
+        artifactsAvailable: true,
+        artifacts: [
+          artifact({ locale: "en-us", hash: "sha256:extra-en" }),
+          artifact({ locale: "es-419", hash: "sha256:extra-es" }),
+        ],
+        evidence: { status: "supported", supported: 3, unassessed: 0, unsupported: 0 },
+      }),
+    }));
+
+    const result = await clientFor(stub).observe({
+      generationKey: "key-extra",
+      postId: "post_extra",
+      locales: ["en-US"],
+      tenant: "fixture-editorial",
+    });
+    expect(result).toMatchObject({ state: "failed", postId: "post_extra", code: "editorial_bad_response" });
+    expect(result).not.toHaveProperty("outputs");
+    expect(stub.paths()).toEqual(["/v1/generations/post_extra"]);
+  });
+
+  it("rejects duplicate or malformed artifact entries before filtering", async () => {
+    const cases: { name: string; artifacts: unknown; locales: string[] }[] = [
+      {
+        name: "duplicate locale",
+        artifacts: [
+          artifact({ locale: "en-us", hash: "sha256:one" }),
+          artifact({ locale: "en-us", hash: "sha256:two" }),
+        ],
+        locales: ["en-US"],
+      },
+      {
+        name: "missing locale next to a valid entry",
+        artifacts: [artifact({ locale: "en-us" }), { ...artifact(), locale: undefined }],
+        locales: ["en-US"],
+      },
+      {
+        name: "malformed locale entry",
+        artifacts: [artifact({ locale: "en_US" })],
+        locales: ["en-US"],
+      },
+      {
+        name: "keyed locale conflict",
+        artifacts: { "en-us": artifact({ locale: "es-419" }) },
+        locales: ["en-US"],
+      },
+    ];
+    for (const entry of cases) {
+      const stub = await stubFor(() => ({
+        status: 200,
+        json: envelope({
+          requestId: "post_bad_locale",
+          state: "ready",
+          outcome: "completed",
+          artifactsAvailable: true,
+          artifacts: entry.artifacts,
+          evidence: { status: "supported", supported: 2, unassessed: 0, unsupported: 0 },
+        }),
+      }));
+      const result = await clientFor(stub).observe({
+        generationKey: `key-${entry.name}`,
+        postId: "post_bad_locale",
+        locales: entry.locales,
+        tenant: "fixture-editorial",
+      });
+      expect(result, entry.name).toMatchObject({ state: "failed", code: "editorial_bad_response" });
+      expect(result, entry.name).not.toHaveProperty("outputs");
+      expect(stub.paths(), entry.name).toEqual(["/v1/generations/post_bad_locale"]);
+    }
+  });
+
+  it("rejects malformed or duplicate requested locales before any HTTP read", async () => {
+    for (const locales of [["en_US"], ["en-US", "EN-us"], []]) {
+      const stub = await stubFor(() => ({ status: 200, json: envelope() }));
+      const result = await clientFor(stub).observe({
+        generationKey: "key-bad-request-locales",
+        postId: "post_bad_request",
+        locales,
+        tenant: "fixture-editorial",
+      });
+      expect(result).toMatchObject({ state: "failed", postId: "post_bad_request" });
+      expect(stub.requests).toHaveLength(0);
+    }
+  });
+
+  it("rejects contradictory envelope hash fields before reading a fallback body", async () => {
+    const stub = await stubFor(() => ({
+      status: 200,
+      json: envelope({
+        requestId: "post_hash_conflict",
+        state: "ready",
+        outcome: "completed",
+        artifactsAvailable: true,
+        artifacts: [artifact({ locale: "en-us", hash: "sha256:one", content_hash: "sha256:two" })],
+        evidence: { status: "supported", supported: 2, unassessed: 0, unsupported: 0 },
+      }),
+    }));
+    const result = await clientFor(stub).observe({
+      generationKey: "key-hash-conflict",
+      postId: "post_hash_conflict",
+      locales: ["en-US"],
+      tenant: "fixture-editorial",
+    });
+    expect(result).toMatchObject({ state: "failed", postId: "post_hash_conflict", code: "editorial_bad_response" });
+    expect(result).not.toHaveProperty("outputs");
+  });
+
+  it("rejects conflicting post and tenant identities on envelope and fallback reads", async () => {
+    const scenarios: { name: string; envelope: Record<string, unknown>; fallback?: Record<string, unknown> }[] = [
+      {
+        name: "envelope post",
+        envelope: { requestId: "post_other" },
+      },
+      {
+        name: "envelope tenant",
+        envelope: { tenant: "other-editorial" },
+      },
+      {
+        name: "missing envelope tenant",
+        envelope: { tenant: undefined },
+      },
+      {
+        name: "fallback post",
+        envelope: {},
+        fallback: { post_id: "post_other" },
+      },
+      {
+        name: "fallback locale",
+        envelope: {},
+        fallback: { locale: "es-419" },
+      },
+    ];
+    for (const entry of scenarios) {
+      const stub = await stubFor((request) => {
+        if (request.pathname.startsWith("/v1/generations/")) {
+          return {
+            status: 200,
+            json: envelope({
+              requestId: "post_identity",
+              tenant: "fixture-editorial",
+              state: "ready",
+              outcome: "completed",
+              artifactsAvailable: true,
+              artifacts: [artifact({ locale: "en-us", hash: "sha256:identity" })],
+              evidence: { status: "supported", supported: 2, unassessed: 0, unsupported: 0 },
+              ...entry.envelope,
+            }),
+          };
+        }
+        return {
+          status: 200,
+          json: {
+            post_id: "post_identity",
+            locale: "en-us",
+            title: "Body",
+            body_markdown: "Body text",
+            content_hash: "sha256:identity",
+            ...(entry.fallback ?? {}),
+          },
+        };
+      });
+      const result = await clientFor(stub).observe({
+        generationKey: `key-${entry.name}`,
+        postId: "post_identity",
+        locales: ["en-US"],
+        tenant: "fixture-editorial",
+      });
+      expect(result, entry.name).toMatchObject({ state: "failed", postId: "post_identity", code: "editorial_bad_response" });
+      expect(result, entry.name).not.toHaveProperty("outputs");
+      expect(stub.paths().every((path) => !/publish|approve/.test(path)), entry.name).toBe(true);
+    }
+  });
+
+  it("fails closed before any read when the pinned tenant is absent, null or blank", async () => {
+    const pins: (string | null | undefined)[] = [undefined, null, "", "   "];
+    for (const tenant of pins) {
+      const stub = await stubFor(() => ({
+        status: 200,
+        json: envelope({ requestId: "post_unpinned", state: "ready", outcome: "completed" }),
+      }));
+      const input = {
+        generationKey: "key-unpinned",
+        postId: "post_unpinned",
+        locales: ["en-US"],
+        ...(tenant === undefined ? {} : { tenant }),
+      };
+      const result = await clientFor(stub).observe(input);
+      expect(result, `pin=${String(tenant)}`).toMatchObject({
+        state: "failed",
+        postId: "post_unpinned",
+        code: "editorial_tenant_unpinned",
+      });
+      if (result.state === "failed") {
+        expect(result.detail, `pin=${String(tenant)}`).toContain("Start a new draft");
+      }
+      expect(result, `pin=${String(tenant)}`).not.toHaveProperty("outputs");
+      expect(stub.requests, `pin=${String(tenant)}`).toHaveLength(0);
+    }
   });
 
   it("fails a missing post id honestly instead of inventing a read-by-key route", async () => {
@@ -1130,9 +1594,46 @@ describe("observe", () => {
     expect(stub.requests).toHaveLength(0);
   });
 
+  it("keeps a fallback artifact read timeout non-terminal", async () => {
+    const stub = await stubFor((request) => {
+      if (request.pathname === "/v1/generations/post_timeout_fallback") {
+        return {
+          status: 200,
+          json: envelope({
+            requestId: "post_timeout_fallback",
+            state: "ready",
+            outcome: "completed",
+            artifactsAvailable: true,
+            artifacts: [artifact({ locale: "en-us", hash: "sha256:timeout-en" })],
+            evidence: { status: "supported", supported: 2, unassessed: 0, unsupported: 0 },
+          }),
+        };
+      }
+      return {
+        status: 200,
+        json: {
+          post_id: "post_timeout_fallback",
+          locale: "en-us",
+          title: "Slow",
+          body_markdown: "Body",
+          content_hash: "sha256:timeout-en",
+        },
+        delayMs: 300,
+      };
+    });
+    const result = await clientFor(stub, { timeoutMs: 40 }).observe({
+      generationKey: "key-timeout-fallback",
+      postId: "post_timeout_fallback",
+      locales: ["en-US"],
+      tenant: "fixture-editorial",
+    });
+    expect(result).toMatchObject({ state: "running", postId: null, code: "editorial_timeout" });
+    expect(result).not.toHaveProperty("outputs");
+  });
+
   it("keeps a transient observe failure non-terminal so the post is not lost", async () => {
     const stub = await stubFor(() => ({ status: 503, json: { error: "AdapterUnavailable" } }));
-    const result = await clientFor(stub).observe({ generationKey: "key-1", postId: "post_6" });
+    const result = await clientFor(stub).observe({ generationKey: "key-1", postId: "post_6", tenant: "fixture-editorial" });
     expect(result).toMatchObject({ state: "running", postId: "post_6", code: "editorial_unavailable" });
   });
 });
