@@ -79,6 +79,10 @@ Out of place:
 - CrawlSEO agent worktrees under `/SEO/.agent-worktrees` with full production env.
 - Rotation and 2b backup files in `/home/admin/.cache/opencode-tmp/opencode/`.
 - `POSTGRES_PASSWORD` is 8 characters.
+- `/SEO/.env.local` is a stale full copy of CrawlSEO's env (old Editorial and platform tokens). A
+  release staged from it on 2026-12-17 ran with stale tokens until its env was replaced by the
+  previous release's. Releases are staged only from the previous release's `.env`; the file is
+  retired with the move off the box.
 
 Retire (consumer gone): legacy site-agent env and backups, `legacy/preview` tenant envs, Ada
 (`/etc/ada`), site-intel env, social-cycle-api env, OceanicVibes/Atelier site-agent configs,
