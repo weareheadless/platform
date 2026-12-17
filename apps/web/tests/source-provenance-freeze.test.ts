@@ -50,12 +50,6 @@ beforeEach(() => {
   vi.stubGlobal("fetch", async (input: RequestInfo | URL) => {
     const url = String(input);
     state.calls.push(url);
-    if (url.endsWith("/wix-preview")) {
-      return new Response(JSON.stringify({ url: "https://preview.wix.com/site/preview-123", previewId: "preview-1" }), {
-        status: 200,
-        headers: { "content-type": "application/json" },
-      });
-    }
     return new Response(JSON.stringify({ error: "unexpected request" }), { status: 500 });
   });
 });
@@ -109,7 +103,7 @@ describe("a hosted code review's source provenance", () => {
     expect(rows).toHaveLength(1);
     expect(rows[0]).toMatchObject({ status: "ready", error: null });
     expect(JSON.parse(rows[0]!.source_json!)).toEqual({ identity: IDENTITY, base_commit: BASE, tree: "tree-snapshot-1" });
-    expect(state.calls).toEqual([`https://workspace.test/v1/workspace/revision/${IDENTITY}/wix-preview`]);
+    expect(state.calls).toEqual([]);
   });
 
   it("never fills the tree from the base commit when the workspace states no tree", async () => {
@@ -164,7 +158,7 @@ describe("a hosted code review's source provenance", () => {
     expect(rows).toHaveLength(1);
     expect(rows[0]!.status).toBe("ready");
     expect(JSON.parse(rows[0]!.source_json!)).toEqual({ identity: IDENTITY, base_commit: BASE, tree: "tree-verified-stage" });
-    expect(state.calls).toEqual([`https://workspace.test/v1/workspace/revision/${IDENTITY}/wix-preview`]);
+    expect(state.calls).toEqual([]);
   });
 
   it("fails the review rather than ready when the source revision or base commit is not established", async () => {
@@ -202,7 +196,6 @@ describe("a hosted code review's source provenance", () => {
       content_text: "{}",
       calls: [],
       bases: { calls: [] },
-      preview_url: null,
       author: "owner",
       error: null,
       created_at: "2026-12-14T00:00:00Z",

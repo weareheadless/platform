@@ -11,6 +11,14 @@ describe("the design window's key", () => {
     await expect(frameAllowed("customer-a", "proposal-2", token)).resolves.toBe(false);
   });
 
+  it("mints a short-lived capability, not a session-long credential", async () => {
+    process.env.SESSION_SECRET = "test-secret";
+    const token = await frameToken("customer-a", "proposal-1");
+    const remaining = Number(token.split(".")[0]) - Date.now();
+    expect(remaining).toBeGreaterThan(0);
+    expect(remaining).toBeLessThanOrEqual(15 * 60_000);
+  });
+
   it("refuses a token that was edited or has expired", async () => {
     process.env.SESSION_SECRET = "test-secret";
     const token = await frameToken("customer-a", "proposal-1");

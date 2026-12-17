@@ -10,13 +10,11 @@ import type { SiteJob } from "@/lib/site-jobs";
  *
  * The dashboard keeps the change waiting, re-reads the workspace's revision state, and only
  * freezes a ready review once it is prepared. A revision that never becomes prepared records one
- * failed review after the bounded attempts, and that failed review can be prepared again once the
- * revision is ready.
+ * failed review after the bounded attempts.
  */
 
 const IDENTITY = "rev-1a2b3c4d5e6f7a8b";
 const BASE = "db6e9511475f4061130c57ca453a1ae959652e14";
-const NATIVE = "https://preview.wix.com/site/preview-123";
 const DIFF = "- gap: 14px;\n+ gap: 12px;";
 const json = { "content-type": "application/json" };
 
@@ -109,9 +107,6 @@ function world() {
     state.fetchCalls.push(url.toString());
     if (url.hostname === "workspace.test" && url.pathname.endsWith("/preview") && (init?.method ?? "GET") === "GET") {
       return new Response(JSON.stringify({ attempt: state.revision, serving: null }), { status: 200, headers: json });
-    }
-    if (url.hostname === "workspace.test" && url.pathname.endsWith("/wix-preview")) {
-      return new Response(JSON.stringify({ url: NATIVE, previewId: "preview-1" }), { status: 200, headers: json });
     }
     return new Response(JSON.stringify({ error: "unexpected request" }), { status: 500, headers: json });
   });
@@ -214,8 +209,8 @@ describe("a review whose workspace revision is still preparing", () => {
     expect(saved).toMatchObject({ identity: IDENTITY, state: "prepared", baseCommit: BASE, tree: "tree-ready" });
   });
 
-  it("records one failed review after the bounded attempts, then prepares it again once ready", async () => {
-    const { site, proposal } = await startPreparing();
+  it("records one failed review after the bounded attempts", async () => {
+    const { proposal } = await startPreparing();
 
     const { runSiteJob } = await import("@/lib/site-jobs");
     let processed = 0;
@@ -234,22 +229,8 @@ describe("a review whose workspace revision is still preparing", () => {
     const notes = messages().filter((message) => message.author === "webmaster");
     expect(notes).toHaveLength(1);
     expect(notes[0]!.body).toContain("still preparing");
-    expect(notes[0]!.body).toContain("Prepare preview again");
-    expect(notes[0]!.body).not.toContain("Ask for the change again");
-
-    state.revision = { identity: IDENTITY, state: "prepared", base_commit: BASE, tree: "tree-ready" };
-    const { retryFailedProposalPreview } = await import("@/lib/webmaster");
-    const retried = await retryFailedProposalPreview(state.database, site, proposal.id, rows[0]!.id, "owner");
-    expect(retried.status).toBe("ready");
-    const after = reviews();
-    expect(after.filter((review) => review.status === "ready")).toHaveLength(1);
-    expect(after.filter((review) => review.status === "failed")).toHaveLength(1);
-    expect(JSON.parse(after.find((review) => review.status === "ready")!.source_json!)).toEqual({
-      identity: IDENTITY,
-      base_commit: BASE,
-      tree: "tree-ready",
-    });
-    expect(JSON.parse(proposalRow().preview_json).revision.state).toBe("prepared");
+    expect(notes[0]!.body).toContain("Ask for the change again");
+    expect(rows[0]!.status).toBe("failed");
   });
 
   it("freezes one review for duplicate follow-up messages", async () => {
@@ -262,7 +243,6 @@ describe("a review whose workspace revision is still preparing", () => {
     const rows = reviews();
     expect(rows).toHaveLength(1);
     expect(rows[0]!.status).toBe("ready");
-    expect(state.fetchCalls.filter((url) => url.endsWith("/wix-preview"))).toHaveLength(1);
   });
 
   it("validates the review-freeze queue message", async () => {

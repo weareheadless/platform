@@ -240,50 +240,6 @@ export async function readRevisionFiles(agent: SiteAgent, identity: string): Pro
  * same one. Any other refusal is an answer that cannot be read, and is thrown in one sentence
  * rather than mistaken for a missing freeze (which would rebuild a review that already exists).
  */
-/** The native Wix preview the workspace prepared for one immutable code revision. */
-export type WixPreview = { url: string; previewId: string };
-
-const WIX_PREVIEW_MS = 240_000;
-
-function httpsUrl(value: unknown): string | null {
-  if (typeof value !== "string") return null;
-  const trimmed = value.trim();
-  if (!trimmed) return null;
-  try {
-    const parsed = new URL(trimmed);
-    return parsed.protocol === "https:" && parsed.hostname ? trimmed : null;
-  } catch {
-    return null;
-  }
-}
-
-/**
- * Ask the workspace's runtime to prepare the native Wix preview for one prepared revision.
- *
- * The runtime runs `wix preview` in the pinned checkout (Local code, not the default branch) and
- * answers with the shareable preview URL and its preview id. Non-2xx answers carry an `error`
- * sentence, which is surfaced as a readable failure rather than a URL to show.
- */
-export async function requestWixPreview(agent: SiteAgent, identity: string): Promise<WixPreview> {
-  const answered = await call(`${agent.baseUrl}/revision/${encodeURIComponent(identity)}/wix-preview`, agent.token, {
-    method: "POST",
-    timeout: WIX_PREVIEW_MS,
-  });
-  if (!answered.ok) {
-    const body = (await answered.json().catch(() => null)) as { error?: unknown } | null;
-    const said = typeof body?.error === "string" && body.error.trim() ? body.error.trim().slice(0, 300) : "";
-    throw new SiteAgentError(
-      said ? `The native Wix preview could not be prepared: ${said}` : `The native Wix preview could not be prepared (${answered.status}).`,
-    );
-  }
-  const body = (await answered.json().catch(() => null)) as { url?: unknown; previewId?: unknown } | null;
-  const url = httpsUrl(body?.url);
-  const previewId = typeof body?.previewId === "string" && body.previewId.trim() ? body.previewId.trim() : null;
-  if (!url) throw new SiteAgentError("The workspace did not return a valid https native Wix preview URL for this revision.");
-  if (!previewId) throw new SiteAgentError("The workspace did not return a native Wix preview id for this revision.");
-  return { url, previewId };
-}
-
 export async function readReviewContent(
   agent: SiteAgent,
   identity: string,

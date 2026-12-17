@@ -45,13 +45,13 @@ describe("the site frame", () => {
     expect(html).not.toContain(">Live site<");
   });
 
-  it("never labels a private or native preview URL as the live site", () => {
-    const native = renderToStaticMarkup(
-      <SiteFrame {...live} preview={{ ...change, src: "https://preview.wix.example/private-frame", native: true }} />,
+  it("never labels a private preview URL as the live site", () => {
+    const privateFrame = renderToStaticMarkup(
+      <SiteFrame {...live} preview={{ ...change, src: "https://preview.example/private-frame" }} />,
     );
-    expect(native).toContain("Preview · change not live");
-    expect(native).toContain('class="address-flag">Preview</b>');
-    expect(native).not.toContain(">Live site");
+    expect(privateFrame).toContain("Preview · change not live");
+    expect(privateFrame).toContain('class="address-flag">Preview</b>');
+    expect(privateFrame).not.toContain(">Live site");
 
     // A private preview URL passed as the frame's URL while loading is also not live.
     const starting = renderToStaticMarkup(

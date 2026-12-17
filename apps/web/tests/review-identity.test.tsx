@@ -35,7 +35,7 @@ vi.mock("next/navigation", () => ({
 const { seedTenant, testDatabase } = await import("./fixtures/fake-d1");
 
 const IDENTITY = "rev-1a2b3c4d5e6f7a8b";
-const DOCUMENT = `<!doctype html><html><head><meta charset="utf-8"><link rel="stylesheet" href="/v1/workspace/preview/${IDENTITY}/site.css"></head><body><p>revision document</p></body></html>`;
+const DOCUMENT = `<!doctype html><html><head><meta charset="utf-8"><link rel="stylesheet" href="/v1/workspace/live/site.css"></head><body><p>revision document</p></body></html>`;
 
 beforeEach(async () => {
   process.env.SESSION_SECRET = "test-secret";
@@ -72,15 +72,15 @@ beforeEach(async () => {
         if (state.heldDigest) return new Response(JSON.stringify({ identity: IDENTITY, digest: state.heldDigest, bytes: 1 }), { status: 200, headers });
         return new Response(JSON.stringify({ error: "no content yet" }), { status: 404, headers });
       }
-      if (url.pathname.includes("/preview/")) {
+      if (url.pathname.includes("/live")) {
         const isModule = url.pathname.endsWith(".js");
-        return new Response(isModule ? `import "/v1/workspace/preview/${IDENTITY}/dep.js";` : DOCUMENT, {
+        return new Response(isModule ? `import "/v1/workspace/live/dep.js";` : DOCUMENT, {
           status: 200,
           headers: {
             "content-type": isModule ? "application/javascript" : "text/html; charset=utf-8",
             "x-preview-revision": IDENTITY,
-            "x-preview-state": "prepared",
-            "x-preview-mount": `/v1/workspace/preview/${IDENTITY}`,
+            "x-preview-state": "live",
+            "x-preview-mount": `/v1/workspace/live`,
           },
         });
       }
@@ -188,7 +188,7 @@ describe("two stored reviews sharing one proposal and identity", () => {
     expect(newAnswer.headers.get("x-preview-content")).toBe(newer.content_digest);
     expect(await newAnswer.text()).toContain("revision document");
     // The proxied asset URL in the document carries the exact review id too.
-    expect(state.calls.some((call) => call.includes(`/preview/${IDENTITY}/`))).toBe(true);
+    expect(state.calls.some((call) => call.includes("/live/"))).toBe(true);
   });
 
   it("does not let a token minted for review A fetch review B", async () => {
@@ -246,7 +246,7 @@ describe("two stored reviews sharing one proposal and identity", () => {
     const rewritten = await newAnswer.text();
     // The module's own imports name the proxy with the exact review id; `r` is not forwarded upstream.
     expect(rewritten).toContain(`/asset/dep.js?r=${newer.id}`);
-    expect(state.calls.find((call) => call.includes("/preview/"))).not.toContain("?r=");
+    expect(state.calls.find((call) => call.includes("/live/"))).not.toContain("?r=");
   });
 
   it("refuses a frame request with no review id for a reviewed revision, without workspace or live fetch", async () => {
@@ -285,6 +285,6 @@ describe("two stored reviews sharing one proposal and identity", () => {
       { params: Promise.resolve({ customerId: "tenant-a", proposalId: proposal.id, path: ["src", "main.js"] }) },
     );
     expect(answer.status).toBe(200);
-    expect(state.calls.some((call) => call.includes(`/preview/${IDENTITY}/src/main.js`))).toBe(true);
+    expect(state.calls.some((call) => call.includes("/live/src/main.js"))).toBe(true);
   });
 });

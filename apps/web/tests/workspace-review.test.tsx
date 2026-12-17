@@ -383,52 +383,6 @@ describe("the workspace's one review", () => {
     expect(frame).toContain("k=");
   });
 
-  it("refuses approval, frame and press for a held Wix change", async () => {
-    const { database, sqlite } = world();
-    sqlite
-      .prepare("INSERT INTO sites (id, customer_id, url, status, provider) VALUES ('site-w', 'tenant-a', 'https://w.example.com', 'ready', 'wix')")
-      .run();
-    const held = await pending(database, "site-w", "2026-12-01T10:00:00Z");
-
-    const html = await render("site-w");
-
-    expect(html).toContain("Wix can’t show these content or menu changes");
-    expect(html).toContain("You can’t publish them here");
-    expect(framed(html)).toEqual([]);
-    expect(html).not.toContain(held.id);
-    expect(html).not.toContain(">Approve<");
-    expect(html).not.toContain("Open preview");
-  });
-
-  it("refuses a sketch-only Wix code change in the workspace, with no frame or stage/publish press", async () => {
-    const { database, sqlite } = world();
-    sqlite
-      .prepare("INSERT INTO sites (id, customer_id, url, status, provider, code_repo) VALUES ('site-w', 'tenant-a', 'https://w.example.com', 'ready', 'wix', 'owner/wix-site')")
-      .run();
-    const source = await proposal(database, "site-w", "2026-12-01T10:00:00Z", "rev-wix111122223333");
-
-    const html = await render("site-w");
-
-    expect(html).toContain("The Wix preview is unavailable");
-    expect(html).toContain("Ask in chat for a new preview");
-    expect(framed(html)).toEqual([]);
-    expect(html).not.toContain(source.id);
-    expect(html).not.toContain("Stage ");
-    expect(html).not.toContain("Publish ");
-    expect(html).not.toContain("Open preview");
-
-    const url = "https://example.wix-site-host.com";
-    const attach = sqlite.prepare("UPDATE code_proposals SET preview_json=json_set(preview_json,'$.viewOnly',json_object('identity', ?, 'url', ?)) WHERE id=?");
-    attach.run("rev-other", url, source.id);
-    expect(await render("site-w")).not.toContain(url);
-    attach.run(source.revision!.identity, url, source.id);
-    const restored = await render("site-w");
-    expect(restored).toContain(`href="${url}"`);
-    expect(restored).toContain(`src="${url}"`);
-    expect(restored).toContain("Preview only");
-    expect(restored).not.toContain("Publish ");
-  });
-
   it("binds the toolbar stage press to the current ready review", async () => {
     const { database, sqlite } = world();
     const identity = "rev-aaaabbbbccccdddd";

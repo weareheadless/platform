@@ -11,12 +11,12 @@ import { db } from "@/lib/db";
 import { encodeRouteQuery } from "@/lib/preview-route";
 import { frameToken } from "@/lib/preview-frame-token";
 import { stateNote } from "@/lib/preview-revision";
-import { currentReviewForChange, isRetryablePreviewFailure, isWixPreviewFailure, linkedReview, type SiteReview } from "@/lib/site-reviews";
+import { currentReviewForChange, linkedReview, type SiteReview } from "@/lib/site-reviews";
 import { readSiteById } from "@/lib/sites";
 import { previousRelease, refreshRelease, releaseOfProposal, rollbackTargetProblem } from "@/lib/site-release";
 import { activePublishOperationForSite, canRetryOperation, latestPublishOperationFor, latestPublishOperationForReview } from "@/lib/publish-operations";
 
-import { approvePendingAction, discardPendingAction, releaseProposalAction, retryPreviewAction, retryPublishAction, rollbackReleaseAction, stageRevisionAction } from "../actions";
+import { approvePendingAction, discardPendingAction, releaseProposalAction, retryPublishAction, rollbackReleaseAction, stageRevisionAction } from "../actions";
 import "../preview.css";
 
 /**
@@ -89,27 +89,6 @@ export default async function PreviewPage({
   const superseded = storedReview?.status === "superseded";
   const previewProblem = change.previewProblem;
   const approvalProblem = change.approvalProblem;
-  const nativePreviewUrl = !superseded && !previewProblem ? change.nativePreviewUrl : null;
-  const retryableWixPreview = Boolean(
-    !superseded &&
-      site.provider === "wix" &&
-      change.kind === "code" &&
-      change.status === "proposed" &&
-      latestCodeReview &&
-      latestCodeReview.proposal_id === change.id &&
-      latestCodeReview.status === "failed" &&
-      isRetryablePreviewFailure(latestCodeReview) &&
-      (latestCodeReview.source?.identity ?? null) === (change.revision?.identity ?? null),
-  );
-  const retryWixMessage = retryableWixPreview && latestCodeReview
-    ? isWixPreviewFailure(latestCodeReview)
-      ? `This change's native Wix preview could not be prepared, so it cannot be approved${
-          latestCodeReview.error?.trim() ? ` (${latestCodeReview.error.trim().slice(0, 200)})` : ""
-        }. Use Prepare preview again to try again.`
-      : `This change's review could not be prepared yet${
-          latestCodeReview.error?.trim() ? ` (${latestCodeReview.error.trim().slice(0, 200)})` : ""
-        }. Use Prepare preview again to try again.`
-    : null;
   const operation = storedReview
     ? await latestPublishOperationForReview(database, storedReview.id).catch(() => null)
     : await latestPublishOperationFor(
@@ -148,7 +127,7 @@ export default async function PreviewPage({
     // Rendered outside a request (a test): the deployed host is the answer anyway.
   }
   // A revision owns the frame. Fetching a live sketch here delays it by up to five seconds.
-  if (change.preview && !change.revision?.identity && !superseded && !previewProblem && !nativePreviewUrl) {
+  if (change.preview && !change.revision?.identity && !superseded && !previewProblem) {
     try {
       const live = await fetch(new URL(path, site.url), {
         headers: { "user-agent": "WeAreHeadless/preview" },
@@ -197,7 +176,7 @@ export default async function PreviewPage({
   const contentDigest = revision?.identity && !superseded && !previewProblem ? (storedReview?.content_digest ?? null) : null;
   const frameReviewId = storedReview && storedReview.status !== "superseded" && (storedReview.status !== "failed" || publishFailed) ? storedReview.id : null;
   const revisionUrl =
-    revision?.identity && !superseded && !previewProblem && !nativePreviewUrl
+    revision?.identity && !superseded && !previewProblem
       ? `${origin}/c/${encodeURIComponent(customerId)}/preview/${encodeURIComponent(change.id)}/frame?k=${encodeURIComponent(
           await frameToken(customerId, change.id, frameReviewId),
         )}${frameReviewId ? `&r=${encodeURIComponent(frameReviewId)}` : ""}${
@@ -274,18 +253,8 @@ export default async function PreviewPage({
         </p>
       ) : previewProblem ? (
         <p className="pv-miss" role="status">
-          {retryWixMessage ?? previewProblem}
+          {previewProblem}
         </p>
-      ) : nativePreviewUrl ? (
-        <div className="pv-frame">
-          <div className="pv-bar">
-            <span>Wix preview</span>
-            <a href={nativePreviewUrl} target="_blank" rel="noreferrer">
-              Open the Wix preview
-            </a>
-          </div>
-          <iframe title="Native Wix preview of the proposed code" src={nativePreviewUrl} />
-        </div>
       ) : revisionUrl ? (
         <div className="pv-frame">
           <div className="pv-bar">
@@ -372,14 +341,7 @@ export default async function PreviewPage({
 
       {superseded ? null : previewProblem || (!pending && approvalProblem) ? (
         <footer className="pv-actions">
-          {retryableWixPreview && latestCodeReview ? (
-            <form action={retryPreviewAction.bind(null, customerId, site.id, change.id, latestCodeReview.id)}>
-              <button className="btn" type="submit">
-                Prepare preview again
-              </button>
-            </form>
-          ) : null}
-          <a className={retryableWixPreview ? "pv-ghost" : "btn"} href={`/c/${customerId}/site/${site.id}/edit`}>
+          <a className="btn" href={`/c/${customerId}/site/${site.id}/edit`}>
             Back to the site
           </a>
         </footer>

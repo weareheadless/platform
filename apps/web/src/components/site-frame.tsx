@@ -33,8 +33,6 @@ export type PreviewFrame = {
    */
   digest?: string | null;
   label: string;
-  /** A stored third-party preview URL (native Wix preview) used as-is, without appending a path. */
-  native?: boolean;
 };
 
 /**
@@ -100,9 +98,7 @@ export function SiteFrame({
      double-encoded by a second pass. See lib/preview-route.ts. */
   const srcFor = (show: boolean, at: string) =>
     show && preview
-      ? preview.native
-        ? preview.src
-        : `${preview.src}${preview.src.includes("?") ? "&" : "?"}path=${encodeRouteQuery(at)}`
+      ? `${preview.src}${preview.src.includes("?") ? "&" : "?"}path=${encodeRouteQuery(at)}`
       : `${origin}${at}${at.includes("?") ? "&" : "?"}v=${encodeURIComponent(version)}`;
 
   /* The URL is held against the document's identity, and React sets the iframe's src from it. A
@@ -199,7 +195,7 @@ export function SiteFrame({
               onLoad={() => setLoaded(held.identity)}
               src={held.src}
               title={showing ? "Preview of the proposed change" : liveSite ? "Your live site" : "Preview of your site"}
-              sandbox={showing && !preview?.native ? "allow-scripts" : undefined}
+              sandbox={showing ? "allow-scripts" : undefined}
             />
           )}
           {(placeholder || loaded !== held.identity) && loadingAllowed ? (

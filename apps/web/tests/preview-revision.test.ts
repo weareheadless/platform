@@ -39,9 +39,9 @@ const LIVE = `<!doctype html><html><head><link rel="stylesheet" href="/_astro/si
 
 const REVISION_DOCUMENT = `<!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta name="preview-revision" content="${IDENTITY}"><meta name="preview-route" content="/">
-<link rel="stylesheet" href="/v1/workspace/preview/${IDENTITY}/src/Header.astro?astro&type=style&lang.css">
-</head><body><header><img class="brand__mark" src="/v1/workspace/preview/${IDENTITY}/brand/lotus-128.webp" srcset="/v1/workspace/preview/${IDENTITY}/brand/lotus-128.webp 2x, /v1/workspace/preview/${IDENTITY}/brand/lotus-192.webp 3x" alt=""><span class="brand__name">Susi MacDonald</span></header><p>the revision</p>
-<script type="module" src="/v1/workspace/preview/${IDENTITY}/src/scripts/city-walk.js"></script></body></html>`;
+<link rel="stylesheet" href="/v1/workspace/live/src/Header.astro?astro&type=style&lang.css">
+</head><body><header><img class="brand__mark" src="/v1/workspace/live/brand/lotus-128.webp" srcset="/v1/workspace/live/brand/lotus-128.webp 2x, /v1/workspace/live/brand/lotus-192.webp 3x" alt=""><span class="brand__name">Susi MacDonald</span></header><p>the revision</p>
+<script type="module" src="/v1/workspace/live/src/scripts/city-walk.js"></script></body></html>`;
 
 beforeEach(async () => {
   process.env.SESSION_SECRET = "test-secret";
@@ -85,14 +85,13 @@ beforeEach(async () => {
         );
       }
       if (state.workspace) return await state.workspace();
-      const served = decodeURIComponent(url.match(/\/preview\/([^/?#]+)/)?.[1] ?? IDENTITY);
-      return new Response(REVISION_DOCUMENT.replaceAll(IDENTITY, served), {
+      return new Response(REVISION_DOCUMENT, {
         status: 200,
         headers: {
           "content-type": "text/html; charset=utf-8",
-          "x-preview-revision": served,
-          "x-preview-state": "prepared",
-          "x-preview-mount": `/v1/workspace/preview/${served}`,
+          "x-preview-revision": IDENTITY,
+          "x-preview-state": "live",
+          "x-preview-mount": "/v1/workspace/live",
         },
       });
     }
@@ -211,7 +210,7 @@ describe("the frame draws the prepared revision", () => {
 
     expect(answer.status).toBe(200);
     expect(answer.headers.get("x-preview-revision")).toBe(IDENTITY);
-    expect(answer.headers.get("x-preview-source")).toBe("revision");
+    expect(answer.headers.get("x-preview-source")).toBe("live");
     // The document is the revision's own: the workspace wrote the identity into it.
     expect(html).toContain(`content="${IDENTITY}"`);
     expect(html).toContain("the revision");
@@ -235,12 +234,12 @@ describe("the frame draws the prepared revision", () => {
     // with the tenant's own credential — the content question first, because it is the cheap one.
     expect(state.calls.filter((url) => url.startsWith("https://workspace.test/"))).toEqual([
       `https://workspace.test/v1/workspace/revision/${IDENTITY}/review-content`,
-      `https://workspace.test/v1/workspace/preview/${IDENTITY}/`,
+      `https://workspace.test/v1/workspace/live/`,
     ]);
   });
 
   it("keeps assets on the proxy but sends internal links back through the frame route", async () => {
-    const mount = `/v1/workspace/preview/${IDENTITY}`;
+    const mount = `/v1/workspace/live`;
     state.workspace = () =>
       new Response(
         `<!doctype html><html><head><meta name="preview-revision" content="${IDENTITY}"></head><body>` +
@@ -254,7 +253,7 @@ describe("the frame draws the prepared revision", () => {
           headers: {
             "content-type": "text/html; charset=utf-8",
             "x-preview-revision": IDENTITY,
-            "x-preview-state": "prepared",
+            "x-preview-state": "live",
             "x-preview-mount": mount,
           },
         },
@@ -282,7 +281,7 @@ describe("the frame draws the prepared revision", () => {
             "content-type": "text/html; charset=utf-8",
             "x-preview-revision": IDENTITY,
             "x-preview-state": "preparing",
-            "x-preview-mount": `/v1/workspace/preview/${IDENTITY}`,
+            "x-preview-mount": `/v1/workspace/live`,
           },
         },
       );
@@ -303,8 +302,8 @@ describe("the frame draws the prepared revision", () => {
         headers: {
           "content-type": "text/html; charset=utf-8",
           "x-preview-revision": IDENTITY,
-          "x-preview-state": "prepared",
-          "x-preview-mount": `/v1/workspace/preview/${IDENTITY}`,
+          "x-preview-state": "live",
+          "x-preview-mount": `/v1/workspace/live`,
           "x-preview-note": "The newest change is not ready, so this is the last good preview.",
         },
       });
@@ -318,9 +317,9 @@ describe("the frame draws the prepared revision", () => {
     const proposal = await change({ revision: revision as unknown as undefined });
     await frame(proposal.id, "&path=/homes");
     await frame(proposal.id, "&path=/homes");
-    expect(state.calls.filter((url) => url.includes("/preview/"))).toEqual([
-      `https://workspace.test/v1/workspace/preview/${IDENTITY}/homes`,
-      `https://workspace.test/v1/workspace/preview/${IDENTITY}/homes`,
+    expect(state.calls.filter((url) => url.includes("/v1/workspace/live"))).toEqual([
+      `https://workspace.test/v1/workspace/live/homes`,
+      `https://workspace.test/v1/workspace/live/homes`,
     ]);
   });
 });
@@ -334,16 +333,16 @@ describe("the frame draws the prepared revision", () => {
  * page into `/about/team` and made a real page 404 in a review.
  */
 describe("the route the frame hands the runtime", () => {
-  const asked = () => state.calls.filter((url) => url.includes("/preview/"));
+  const asked = () => state.calls.filter((url) => url.includes("/v1/workspace/live"));
 
   it("forwards an encoded route as one encoded segment, not as two the runtime has to guess", async () => {
     const proposal = await change({ revision: revision as unknown as undefined });
 
     await frame(proposal.id, "&path=/about%2Fteam");
 
-    expect(asked()).toEqual([`https://workspace.test/v1/workspace/preview/${IDENTITY}/about%2Fteam`]);
+    expect(asked()).toEqual([`https://workspace.test/v1/workspace/live/about%2Fteam`]);
     // Not the decoded path: the runtime would be asked for a page the site does not serve.
-    expect(asked()).not.toContain(`https://workspace.test/v1/workspace/preview/${IDENTITY}/about/team`);
+    expect(asked()).not.toContain(`https://workspace.test/v1/workspace/live/about/team`);
   });
 
   it("reads the query-escaped route value the frame URL transports", async () => {
@@ -351,7 +350,7 @@ describe("the route the frame hands the runtime", () => {
 
     await frame(proposal.id, "&path=%2Fabout%252Fteam");
 
-    expect(asked()).toEqual([`https://workspace.test/v1/workspace/preview/${IDENTITY}/about%2Fteam`]);
+    expect(asked()).toEqual([`https://workspace.test/v1/workspace/live/about%2Fteam`]);
   });
 
   it("carries a query route through the outer encoding without losing its separators", async () => {
@@ -359,7 +358,7 @@ describe("the route the frame hands the runtime", () => {
 
     await frame(proposal.id, "&path=%2Fproducts%3Fsort%3Dprice%2526x%253D1");
 
-    expect(asked()).toEqual([`https://workspace.test/v1/workspace/preview/${IDENTITY}/products?sort=price&x=1`]);
+    expect(asked()).toEqual([`https://workspace.test/v1/workspace/live/products?sort=price&x=1`]);
   });
 
   it("still forwards a plain route as the path it is", async () => {
@@ -367,7 +366,7 @@ describe("the route the frame hands the runtime", () => {
 
     await frame(proposal.id, "&path=/about/team");
 
-    expect(asked()).toEqual([`https://workspace.test/v1/workspace/preview/${IDENTITY}/about/team`]);
+    expect(asked()).toEqual([`https://workspace.test/v1/workspace/live/about/team`]);
   });
 
   it("never lets a route climb out of the revision's own prefix", async () => {
@@ -375,7 +374,7 @@ describe("the route the frame hands the runtime", () => {
 
     await frame(proposal.id, "&path=/../../elsewhere");
 
-    expect(asked()).toEqual([`https://workspace.test/v1/workspace/preview/${IDENTITY}/%2E%2E/%2E%2E/elsewhere`]);
+    expect(asked()).toEqual([`https://workspace.test/v1/workspace/live/%2E%2E/%2E%2E/elsewhere`]);
   });
 
   it("reads the route back through the query transport Next normalized", async () => {
@@ -385,25 +384,25 @@ describe("the route the frame hands the runtime", () => {
     // query re-encodes the leading slash, and the frame decodes exactly that layer once.
     await frame(proposal.id, "&path=%2Fabout%252Fteam");
 
-    expect(asked()).toEqual([`https://workspace.test/v1/workspace/preview/${IDENTITY}/about%2Fteam`]);
+    expect(asked()).toEqual([`https://workspace.test/v1/workspace/live/about%2Fteam`]);
   });
 
   it("answers an internal link with the frame's own URL, while assets stay on the proxy", async () => {
     state.workspace = () =>
       new Response(
         `<!doctype html><html><head><meta name="preview-revision" content="${IDENTITY}"></head><body>
-          <a href="/v1/workspace/preview/${IDENTITY}/about%2Fteam?x=1&amp;y=2">Our team</a>
+          <a href="/v1/workspace/live/about%2Fteam?x=1&amp;y=2">Our team</a>
           <a href="https://example.org/elsewhere">Elsewhere</a>
           <a href="#main">Top</a>
-          <img src="/v1/workspace/preview/${IDENTITY}/og.jpg" alt="">
+          <img src="/v1/workspace/live/og.jpg" alt="">
         </body></html>`,
         {
           status: 200,
           headers: {
             "content-type": "text/html; charset=utf-8",
             "x-preview-revision": IDENTITY,
-            "x-preview-state": "prepared",
-            "x-preview-mount": `/v1/workspace/preview/${IDENTITY}`,
+            "x-preview-state": "live",
+            "x-preview-mount": `/v1/workspace/live`,
           },
         },
       );
@@ -452,7 +451,7 @@ describe("the content of the revision the frame draws", () => {
     const digest = state.contentDigest!;
     const answer = await frame(proposal.id, `&c=${digest}`);
     expect(answer.status).toBe(200);
-    expect(answer.headers.get("x-preview-source")).toBe("revision");
+    expect(answer.headers.get("x-preview-source")).toBe("live");
     expect(state.writes).toEqual([
       {
         method: "POST",
@@ -617,7 +616,7 @@ describe("a held content change with a durable review", () => {
     state.reviewContent = "missing";
     const answer = await frame(held.id);
     expect(answer.status).toBe(200);
-    expect(answer.headers.get("x-preview-source")).toBe("revision");
+    expect(answer.headers.get("x-preview-source")).toBe("live");
     expect(answer.headers.get("x-preview-content")).toBe(review.content_digest);
     expect(await answer.text()).toContain("the revision");
     expect(state.writes).toHaveLength(1);
@@ -647,7 +646,7 @@ describe("a superseded review", () => {
     // The newer review is served exactly as before.
     const newer = await frame(second.id);
     expect(newer.status).toBe(200);
-    expect(newer.headers.get("x-preview-source")).toBe("revision");
+    expect(newer.headers.get("x-preview-source")).toBe("live");
   });
 
   it("still serves a change whose stored review is ready", async () => {
@@ -656,7 +655,7 @@ describe("a superseded review", () => {
     const answer = await frame(proposal.id);
 
     expect(answer.status).toBe(200);
-    expect(answer.headers.get("x-preview-source")).toBe("revision");
+    expect(answer.headers.get("x-preview-source")).toBe("live");
     expect(await answer.text()).toContain("the revision");
   });
 
@@ -710,7 +709,7 @@ describe("the query the asset proxy forwards to the workspace", () => {
         headers: {
           "content-type": "text/javascript",
           "x-preview-revision": IDENTITY,
-          "x-preview-mount": `/v1/workspace/preview/${IDENTITY}`,
+          "x-preview-mount": `/v1/workspace/live`,
         },
       });
   }
@@ -723,9 +722,9 @@ describe("the query the asset proxy forwards to the workspace", () => {
     const answer = await getAsset(proposal.id, `astro=&type=script&index=0&lang.ts=&r=${reviewId}`);
 
     expect(answer.status).toBe(200);
-    const forwarded = state.calls.find((url) => url.includes(`/preview/${IDENTITY}/`));
+    const forwarded = state.calls.find((url) => url.includes("/v1/workspace/live/"));
     expect(forwarded).toBe(
-      `https://workspace.test/v1/workspace/preview/${IDENTITY}/@fs/tmp/src/Shell.astro?astro&type=script&index=0&lang.ts`,
+      `https://workspace.test/v1/workspace/live/@fs/tmp/src/Shell.astro?astro&type=script&index=0&lang.ts`,
     );
     expect(forwarded).not.toContain("lang.ts=");
     expect(forwarded).not.toContain(`r=${reviewId}`);
@@ -739,8 +738,8 @@ describe("the query the asset proxy forwards to the workspace", () => {
     const answer = await getAsset(proposal.id, `token=abc=&r=${reviewId}`);
 
     expect(answer.status).toBe(200);
-    expect(state.calls.find((url) => url.includes(`/preview/${IDENTITY}/`))).toBe(
-      `https://workspace.test/v1/workspace/preview/${IDENTITY}/@fs/tmp/src/Shell.astro?token=abc=`,
+    expect(state.calls.find((url) => url.includes("/v1/workspace/live/"))).toBe(
+      `https://workspace.test/v1/workspace/live/@fs/tmp/src/Shell.astro?token=abc=`,
     );
   });
 
@@ -752,15 +751,15 @@ describe("the query the asset proxy forwards to the workspace", () => {
     const answer = await getAsset(proposal.id, `x=1&%72=${reviewId}`);
 
     expect(answer.status).toBe(200);
-    expect(state.calls.find((url) => url.includes(`/preview/${IDENTITY}/`))).toBe(
-      `https://workspace.test/v1/workspace/preview/${IDENTITY}/@fs/tmp/src/Shell.astro?x=1`,
+    expect(state.calls.find((url) => url.includes("/v1/workspace/live/"))).toBe(
+      `https://workspace.test/v1/workspace/live/@fs/tmp/src/Shell.astro?x=1`,
     );
   });
 });
 
 describe("the CSS the asset proxy returns for a prepared revision", () => {
   it("moves mounted and raw urls onto the proxy once, without nesting the mount", async () => {
-    const mount = `/v1/workspace/preview/${IDENTITY}`;
+    const mount = `/v1/workspace/live`;
     const css = [
       `@font-face{src:url(${mount}/fonts/allura.woff2) format("woff2")}`,
       `.raw{background:url(/img/icon.png)}`,
@@ -772,7 +771,7 @@ describe("the CSS the asset proxy returns for a prepared revision", () => {
         headers: {
           "content-type": "text/css",
           "x-preview-revision": IDENTITY,
-          "x-preview-state": "prepared",
+          "x-preview-state": "live",
           "x-preview-mount": mount,
         },
       });
@@ -795,8 +794,8 @@ describe("the CSS the asset proxy returns for a prepared revision", () => {
     expect(out).not.toContain(`${prefix}${mount}`);
     expect(out).not.toContain(`${mount}/fonts`);
     expect(out.match(new RegExp(`r=${reviewId}`, "g"))).toHaveLength(3);
-    expect(state.calls.find((url) => url.includes(`/preview/${IDENTITY}/`))).toBe(
-      `https://workspace.test/v1/workspace/preview/${IDENTITY}/src/Header.astro?type=style&lang.css`,
+    expect(state.calls.find((url) => url.includes("/v1/workspace/live/"))).toBe(
+      `https://workspace.test/v1/workspace/live/src/Header.astro?type=style&lang.css`,
     );
   });
 });
@@ -844,23 +843,24 @@ describe("the labelled approximation", () => {
     expect(state.calls.filter((url) => url.startsWith("https://www.example.com"))).toEqual([]);
   });
 
-  it("refuses an upstream document that names a different revision instead of synthesizing proof", async () => {
+  it("draws the running working copy and reports its identity after an edit moved it past the proposal", async () => {
+    const moved = "rev-9999888877776666";
     state.workspace = () =>
-      new Response(`<!doctype html><html><head><meta name="preview-revision" content="rev-other"></head><body>the wrong revision</body></html>`, {
+      new Response(`<!doctype html><html><head><meta name="preview-revision" content="${moved}"></head><body>the newer working copy</body></html>`, {
         status: 200,
         headers: {
           "content-type": "text/html; charset=utf-8",
-          "x-preview-revision": "rev-other",
-          "x-preview-state": "prepared",
-          "x-preview-mount": `/v1/workspace/preview/rev-other`,
+          "x-preview-revision": moved,
+          "x-preview-state": "live",
+          "x-preview-mount": "/v1/workspace/live",
         },
       });
     const proposal = await change({ revision: revision as unknown as undefined });
     const answer = await frame(proposal.id);
     const html = await answer.text();
-    expect(answer.status).toBe(409);
-    expect(answer.headers.get("x-preview-revision")).toBeNull();
-    expect(html).not.toContain("the wrong revision");
-    expect(html).toContain("could not be prepared");
+    expect(answer.status).toBe(200);
+    expect(answer.headers.get("x-preview-revision")).toBe(moved);
+    expect(answer.headers.get("x-preview-source")).toBe("live");
+    expect(html).toContain("the newer working copy");
   });
 });

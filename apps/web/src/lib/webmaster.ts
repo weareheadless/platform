@@ -27,15 +27,14 @@ import { LEDGER_TOOL, readLedger } from "./ledger";
 import { publishEntry, readEntryView } from "./site-publish";
 import { readDesigns, setIndexable, siteMcpToken, type SiteRow } from "./sites";
 import { createProposal, latestProposal, latestWorkspaceProposal, readProposal, setProposalRevision } from "./code-proposals";
-import { askSiteAgent, prepareWorkspaceRevision, readAgentTurn, readCurrentPreparedRevision, readRevisionSnapshot, readSiteAgent, requestWixPreview, saveSiteAgent, type SiteAgent, type WorkingCopy } from "./site-agent-api";
+import { askSiteAgent, prepareWorkspaceRevision, readAgentTurn, readCurrentPreparedRevision, readRevisionSnapshot, readSiteAgent, saveSiteAgent, type SiteAgent, type WorkingCopy } from "./site-agent-api";
 import { jobElapsedMs, jobPhases, jobToolCount, turnTiming, type JobTimings, type TurnTiming } from "./workspace-timings";
 import { latestRelease, releaseLine, type SiteRelease } from "./site-release";
 import { patchPage } from "./code-preview";
 import { appOrigin } from "./preview-assets";
 import { frameToken } from "./preview-frame-token";
 import { readRevision, shortIdentity, type PreviewRevision } from "./preview-revision";
-import { claimFailedReviewPreviewRetry, currentReviewForChange, freezeReview, isRetryablePreviewFailure, recordFailedReview, releaseFailedReviewPreviewRetry, restoreReviewContent, settleReview, type SiteReview } from "./site-reviews";
-import { wixNativePreviewUrl } from "./change-view";
+import { currentReviewForChange, freezeReview, recordFailedReview, restoreReviewContent, settleReview, type SiteReview } from "./site-reviews";
 import { buildReviewContent } from "./review-content";
 import { workingLine } from "./working-lines";
 import { createPending, describeCalls, holdDrafts, menuStateForWrite } from "./site-pending";
@@ -2012,53 +2011,6 @@ function isProvenanceError(error: unknown): error is Error {
   return error instanceof Error && error.name === "ReviewSourceProvenanceError";
 }
 
-function wixPreviewError(message: string): Error {
-  const error = new Error(message);
-  error.name = "WixNativePreviewError";
-  return error;
-}
-
-function isWixPreviewError(error: unknown): error is Error {
-  return error instanceof Error && error.name === "WixNativePreviewError";
-}
-
-/**
- * The native Wix preview URL for one prepared revision, requested once and validated as https.
- *
- * An existing reusable review row for this exact revision already carries a verified preview: it is
- * kept rather than requesting a second one. Any refusal (no workspace, runtime non-2xx error,
- * timeout, malformed or non-https answer) is thrown as a Wix preview error so the caller records a
- * failed review and never lets a sketch become approvable.
- */
-async function wixReviewPreviewUrl(
-  database: D1Database,
-  site: SiteRow,
-  identity: string,
-  existing: SiteReview | null,
-): Promise<string | null> {
-  if (site.provider !== "wix") return null;
-  const reusable =
-    existing && existing.status !== "superseded" && existing.status !== "failed" ? existing : null;
-  const saved = wixNativePreviewUrl(reusable?.preview_url);
-  if (saved) return saved;
-  const agent = await readSiteAgent(database, site.id).catch(() => null);
-  if (!agent) {
-    throw wixPreviewError("The site's workspace is not available, so the native Wix preview could not be prepared.");
-  }
-  let preview: Awaited<ReturnType<typeof requestWixPreview>>;
-  try {
-    preview = await requestWixPreview(agent, identity);
-  } catch (error) {
-    const said = error instanceof Error && error.message.trim() ? error.message.trim() : "";
-    throw wixPreviewError(said ? said.slice(0, 300) : "The native Wix preview could not be prepared.");
-  }
-  const url = wixNativePreviewUrl(preview.url);
-  if (!url) {
-    throw wixPreviewError("The workspace returned a Wix preview URL that is not a valid https address.");
-  }
-  return url;
-}
-
 /**
  * The exact source tree of a reviewed change, from only the two places that can prove one: the
  * workspace's immutable revision record, or a verified staging row for this same revision. It is
@@ -2170,14 +2122,6 @@ async function freezeHeldReview(
     }
 
     const content = await buildReviewContent(database, site, { calls: pending.calls });
-    const existing =
-      site.provider === "wix"
-        ? await currentReviewForChange(database, site.id, {
-            ...(proposalId ? { proposalId } : { changeId: pending.id }),
-            identity,
-          }).catch(() => null)
-        : null;
-    const previewUrl = await wixReviewPreviewUrl(database, site, identity, existing);
     review = await freezeReview(database, site, {
       message: pending.message,
       changeId: pending.id,
@@ -2187,7 +2131,6 @@ async function freezeHeldReview(
       tree,
       calls: pending.calls,
       author,
-      previewUrl,
       content,
     });
     await restoreReviewContent(database, site, review);
@@ -2242,7 +2185,7 @@ type ProposalFreezeOutcome =
     }
   | {
       ok: false;
-      kind: "wix-preview" | "provenance" | "other";
+      kind: "provenance" | "other";
       error: unknown;
       said: string;
       proposal: Awaited<ReturnType<typeof readProposal>>;
@@ -2371,11 +2314,6 @@ async function freezeProposalRevision(
       );
     }
     tree = snapshotTree ?? staged;
-    const existing =
-      site.provider === "wix"
-        ? await currentReviewForChange(database, site.id, { proposalId: proposal.id, identity }).catch(() => null)
-        : null;
-    const previewUrl = await wixReviewPreviewUrl(database, site, identity, existing);
     const review = await freezeReview(database, site, {
       message: proposal.message ?? "",
       proposalId: proposal.id,
@@ -2384,20 +2322,15 @@ async function freezeProposalRevision(
       tree,
       author: author ?? proposal.author ?? null,
       calls: [],
-      previewUrl,
     });
     await restoreReviewContent(database, site, review);
     return { ok: true, review };
   } catch (error) {
-    const kind = isWixPreviewError(error) ? "wix-preview" : isProvenanceError(error) ? "provenance" : "other";
+    const kind = isProvenanceError(error) ? "provenance" : "other";
     const raw = error instanceof Error ? error.message.trim() : String(error).trim();
     const said =
       raw ||
-      (kind === "wix-preview"
-        ? "The native Wix preview could not be prepared."
-        : kind === "provenance"
-          ? "The review's exact source could not be established."
-          : "");
+      (kind === "provenance" ? "The review's exact source could not be established." : "");
     return { ok: false, kind, error, said, proposal, baseCommit, tree };
   }
 }
@@ -2409,15 +2342,9 @@ async function recordProposalFreezeFailure(
   outcome: Extract<ProposalFreezeOutcome, { ok: false }>,
   author?: string | null,
 ): Promise<void> {
-  const wixPreview = outcome.kind === "wix-preview";
   const proposal = outcome.proposal;
   const said = outcome.said;
-  console.error(
-    `[webmaster] ${site.id} could not ${
-      wixPreview ? "prepare the native Wix preview" : "record the exact source"
-    } of revision ${identity}`,
-    outcome.error,
-  );
+  console.error(`[webmaster] ${site.id} could not record the exact source of revision ${identity}`, outcome.error);
   try {
     await recordFailedReview(database, site, {
       message: proposal?.message ?? "",
@@ -2428,7 +2355,6 @@ async function recordProposalFreezeFailure(
       author: author ?? proposal?.author ?? null,
       calls: [],
       error: said,
-      previewUrl: null,
     });
   } catch (recordError) {
     console.error(`[webmaster] ${site.id} could not record the failed review of revision ${identity}`, recordError);
@@ -2437,20 +2363,13 @@ async function recordProposalFreezeFailure(
     database,
     site.id,
     "assistant",
-    `${
-      wixPreview
-        ? "This change's native Wix preview could not be prepared, so it cannot be approved"
-        : "This change's exact source could not be recorded, so it cannot be approved"
-    }${said ? ` (${said.slice(0, 200)})` : ""}. Use Prepare preview again on the change to try again.`,
+    `This change's exact source could not be recorded, so it cannot be approved${
+      said ? ` (${said.slice(0, 200)})` : ""
+    }. Ask for the change again.`,
     [],
     "webmaster",
   ).catch((failure) => {
-    console.error(
-      `[webmaster] ${site.id} could not note that revision ${identity}'s ${
-        wixPreview ? "native Wix preview was not prepared" : "source was not established"
-      }`,
-      failure,
-    );
+    console.error(`[webmaster] ${site.id} could not note that revision ${identity}'s source was not established`, failure);
   });
 }
 
@@ -2470,7 +2389,7 @@ async function freezeRevisionContent(
     await scheduleReviewFreeze(database, site.id, id, identity, 1);
     return;
   }
-  if (outcome.kind === "wix-preview" || outcome.kind === "provenance") {
+  if (outcome.kind === "provenance") {
     await recordProposalFreezeFailure(database, site, identity, outcome, author);
     return;
   }
@@ -2541,155 +2460,11 @@ async function resumeProposalReviewFreezeOnce(
     );
     return;
   }
-  if (outcome.kind === "wix-preview" || outcome.kind === "provenance") {
+  if (outcome.kind === "provenance") {
     await recordProposalFreezeFailure(database, site, identity, outcome, proposal.author ?? null);
     return;
   }
   await noteUnfrozenReview(database, site, identity, outcome.error);
-}
-
-export type ProposalPreviewRetryResult =
-  | { status: "ready"; review: SiteReview }
-  | { status: "failed"; reviewId: string; error: string }
-  | { status: "refused"; reviewId: string | null; reason: string };
-
-/**
- * Prepare a failed change's native Wix preview again for the same exact revision.
- *
- * The failed review is the durable record of the refusal; nothing is prepared in the workspace and
- * no new revision is named. The revision must still be the workspace's current prepared revision
- * and the failed review must be the change's latest one, and a conditional claim on the failed row
- * keeps two concurrent presses from freezing two reviews.
- */
-export async function retryFailedProposalPreview(
-  database: D1Database,
-  site: SiteRow,
-  proposalId: string,
-  reviewId?: string | null,
-  author?: string | null,
-): Promise<ProposalPreviewRetryResult> {
-  if (site.provider !== "wix") {
-    return { status: "refused", reviewId: null, reason: "Only a Wix change has a native Wix preview to prepare again." };
-  }
-  const proposal = await readProposal(database, proposalId).catch(() => null);
-  if (!proposal || proposal.site_id !== site.id) {
-    return { status: "refused", reviewId: null, reason: "That change is not on this site, so its preview was not prepared again." };
-  }
-  if (proposal.status !== "proposed") {
-    return {
-      status: "refused",
-      reviewId: null,
-      reason: `That change is ${proposal.status}, so there is no preview to prepare again.`,
-    };
-  }
-  const identity = proposal.revision?.identity?.trim() || null;
-  if (!identity) {
-    return {
-      status: "refused",
-      reviewId: null,
-      reason: "This change has no prepared revision whose preview can be prepared again.",
-    };
-  }
-  const latest = await currentReviewForChange(database, site.id, { proposalId: proposal.id }).catch(() => null);
-  if (!latest) {
-    return { status: "refused", reviewId: null, reason: "This change has no failed preview to prepare again." };
-  }
-  const wanted = reviewId?.trim() || null;
-  if (wanted && latest.id !== wanted) {
-    return {
-      status: "refused",
-      reviewId: latest.id,
-      reason:
-        latest.status === "ready" && latest.preview_url
-          ? "This preview is already ready."
-          : "That failed preview is no longer this change's latest review, so nothing was prepared again.",
-    };
-  }
-  if (latest.status === "preparing") {
-    return { status: "refused", reviewId: latest.id, reason: "This preview is already being prepared." };
-  }
-  if (latest.status === "ready" && latest.preview_url) {
-    return { status: "refused", reviewId: latest.id, reason: "This preview is already ready." };
-  }
-  if (latest.status !== "failed") {
-    return {
-      status: "refused",
-      reviewId: latest.id,
-      reason: "This change's latest preview has not failed, so there is nothing to prepare again.",
-    };
-  }
-  if (latest.proposal_id !== proposal.id || latest.change_id) {
-    return { status: "refused", reviewId: latest.id, reason: "That failed review is not this code change's preview, so nothing was prepared again." };
-  }
-  if (!isRetryablePreviewFailure(latest)) {
-    return {
-      status: "refused",
-      reviewId: latest.id,
-      reason: "That failed preview was not caused by preparing the preview, so it cannot be prepared again here.",
-    };
-  }
-  if ((latest.source?.identity ?? null) !== identity) {
-    return {
-      status: "refused",
-      reviewId: latest.id,
-      reason: "This review is for an older revision of the change, so its native Wix preview cannot be prepared again.",
-    };
-  }
-  const agent = await readSiteAgent(database, site.id).catch(() => null);
-  if (!agent) {
-    return {
-      status: "refused",
-      reviewId: latest.id,
-      reason: "The site's workspace is not available, so the native Wix preview could not be prepared again.",
-    };
-  }
-  const current = await readCurrentPreparedRevision(agent).catch(() => null);
-  if (!current || current.identity !== identity || current.state !== "prepared") {
-    return {
-      status: "refused",
-      reviewId: latest.id,
-      reason: "This revision is no longer the workspace's current prepared revision, so its preview cannot be prepared again. Ask for the change again.",
-    };
-  }
-  if (proposal.revision && proposal.revision.state !== "prepared") {
-    const updated = updatedRevisionFromFreshRead(proposal.revision, { ...current, state: "prepared" });
-    await setProposalRevision(database, proposal.id, proposal.preview, updated);
-    proposal.revision = updated;
-  }
-  const claimed = await claimFailedReviewPreviewRetry(database, site.id, latest.id);
-  if (!claimed) {
-    return { status: "refused", reviewId: latest.id, reason: "This preview is already being prepared." };
-  }
-  const outcome = await freezeProposalRevision(
-    database,
-    site,
-    identity,
-    proposal.id,
-    author ?? latest.author ?? proposal.author ?? null,
-  );
-  if (outcome.ok) {
-    await releaseFailedReviewPreviewRetry(database, latest.id).catch((failure) => {
-      console.error(`[webmaster] ${site.id} could not release its preview retry claim for review ${latest.id}`, failure);
-    });
-    return { status: "ready", review: outcome.review };
-  }
-  const wixPreview = outcome.kind === "wix-preview";
-  const said =
-    outcome.said || (wixPreview ? "The native Wix preview could not be prepared." : "The review's exact source could not be established.");
-  console.error(
-    `[webmaster] ${site.id} could not ${
-      wixPreview ? "prepare the native Wix preview" : "record the exact source"
-    } of revision ${identity} when preparing it again`,
-    outcome.error,
-  );
-  await releaseFailedReviewPreviewRetry(
-    database,
-    latest.id,
-    outcome.kind === "other" ? latest.error ?? null : said,
-  ).catch((failure) => {
-    console.error(`[webmaster] ${site.id} could not release its preview retry claim for review ${latest.id}`, failure);
-  });
-  return { status: "failed", reviewId: latest.id, error: said };
 }
 
 /**
@@ -2723,8 +2498,8 @@ export async function recordWorkingCopy(
   if (previous && previous.files[0]?.replace === diff) {
     /* A turn that changed nothing can prepare a new revision identity for the same working copy.
        Its exact source tree is the change's existing ready review's tree: keep that review and
-       the revision it names, rather than superseding it and asking for a new Wix preview. An
-       unknown tree falls back to the ordinary recording path below. */
+       the revision it names, rather than superseding it. An unknown tree falls back to the
+       ordinary recording path below. */
     const preparedTree =
       revision?.state === "prepared" && cleanSourceValue(revision.baseCommit)
         ? exactSourceTree(cleanSourceValue(revision.baseCommit), revision.tree)
@@ -2739,8 +2514,7 @@ export async function recordWorkingCopy(
         current.status === "ready" &&
         current.proposal_id === previous.id &&
         current.source?.identity === previous.revision?.identity &&
-        currentTree === preparedTree &&
-        (site.provider !== "wix" || Boolean(wixNativePreviewUrl(current.preview_url)))
+        currentTree === preparedTree
       ) {
         return;
       }

@@ -94,13 +94,13 @@ beforeEach(async () => {
       }
       return new Response(JSON.stringify({ error: "this revision has no review content yet" }), { status: 404, headers });
     }
-    if (url.pathname.includes("/preview/")) {
+    if (url.pathname.includes("/live")) {
       return new Response("<!doctype html><html><body>the revision document</body></html>", {
         status: 200,
         headers: {
           "content-type": "text/html; charset=utf-8",
           "x-preview-revision": "rev-a",
-          "x-preview-state": "prepared",
+          "x-preview-state": "live",
         },
       });
     }
@@ -353,7 +353,7 @@ describe("preview reads never recapture live content", () => {
     const answer = await GET(request, { params: Promise.resolve({ customerId: "tenant-a", proposalId: proposal.id }) });
 
     expect(answer.status).toBe(200);
-    expect(answer.headers.get("x-preview-source")).toBe("revision");
+    expect(answer.headers.get("x-preview-source")).toBe("live");
     expect(answer.headers.get("x-preview-content")).toBe(digestA);
     expect(state.builder.calls).toBe(1);
     const posted = state.requests.find((call) => call.method === "POST");

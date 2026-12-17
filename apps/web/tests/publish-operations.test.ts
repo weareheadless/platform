@@ -273,43 +273,6 @@ async function publishCode(customerId: string, siteId: string, proposalId: strin
 }
 
 describe("content-only publishing through the operation", () => {
-  it("refuses a held Wix approval before creating an operation, applying the CMS change or claiming the review", async () => {
-    const { database } = makeWorld("wix", "owner/site");
-    const site = (await readSiteById(database, "site-a"))!;
-    const pending = await createPending(database, site, "Change the words", [contentCall()], "owner");
-    const review = await freezeContentReview(database, site, pending);
-
-    await approve("tenant-a", "site-a", pending.id, review.id);
-
-    const operations = await listPublishOperations(database, "site-a");
-    expect(operations).toEqual([]);
-    expect(state.connectorCalls).toEqual([]);
-    expect(state.wixItem.en).toBe("Alpha");
-    expect((await readPending(database, pending.id))!.status).toBe("pending");
-    expect((await readReview(database, review.id))!.status).toBe("ready");
-    expect(state.fetchCalls).toEqual([]);
-    const messages = state.sqlite.prepare("SELECT body FROM chat_messages WHERE site_id = 'site-a' ORDER BY rowid DESC LIMIT 1").all() as { body: string }[];
-    expect(messages.at(-1)?.body).toContain("show these content or menu changes in a preview");
-    expect(messages.at(-1)?.body).toContain("publish them here");
-  });
-
-  it("refuses both concurrent presses of a held Wix change without claiming or publishing", async () => {
-    const { database } = makeWorld("wix", "owner/site");
-    const site = (await readSiteById(database, "site-a"))!;
-    const pending = await createPending(database, site, "Change the words", [contentCall()], "owner");
-    const review = await freezeContentReview(database, site, pending);
-
-    await Promise.all([
-      approve("tenant-a", "site-a", pending.id, review.id),
-      approve("tenant-a", "site-a", pending.id, review.id),
-    ]);
-
-    expect(state.connectorCalls).toEqual([]);
-    expect(await listPublishOperations(database, "site-a")).toEqual([]);
-    expect((await readReview(database, review.id))!.status).toBe("ready");
-    expect((await readPending(database, pending.id))!.status).toBe("pending");
-  });
-
   it("runs one operation once even when two queue deliveries arrive at the same time", async () => {
     const { database } = makeWorld("wix", "owner/site");
     const site = (await readSiteById(database, "site-a"))!;
@@ -332,54 +295,6 @@ describe("content-only publishing through the operation", () => {
     expect((await readPending(database, pending.id))!.status).toBe("applied");
   });
 
-  it("refuses a held Wix approval while another operation is active, leaving that operation and the review unchanged", async () => {
-    const { database } = makeWorld("wix", "owner/site");
-    const site = (await readSiteById(database, "site-a"))!;
-    const pending = await createPending(database, site, "Change the words", [contentCall()], "owner");
-    const review = await freezeContentReview(database, site, pending);
-    const first = await createPublishOperation(database, site, { reviewId: "older-review", changeId: "older-change", requestedBy: "owner" });
-    expect(first.error).toBeNull();
-    // Simulate the first operation still running when the Wix press arrives.
-    await database.prepare("UPDATE publish_operations SET status = 'running', started_at = '2026-12-14T00:00:00Z' WHERE id = ?1").bind(first.operation!.id).run();
-    const blocked = await createPublishOperation(database, site, { changeId: "another-change", requestedBy: "owner" });
-    expect(blocked.operation).toBeNull();
-    expect(blocked.error).toContain("already running for this site");
-
-    await approve("tenant-a", "site-a", pending.id, review.id);
-
-    expect(state.connectorCalls).toHaveLength(0);
-    expect((await readReview(database, review.id))!.status).toBe("ready");
-    expect((await readPending(database, pending.id))!.status).toBe("pending");
-    expect((await listPublishOperations(database, "site-a")).filter((op) => op.status === "running")).toHaveLength(1);
-    const messages = state.sqlite.prepare("SELECT body FROM chat_messages WHERE site_id = 'site-a'").all() as { body: string }[];
-    expect(messages.at(-1)?.body).toContain("show these content or menu changes in a preview");
-  });
-
-  it("refuses a held Wix approval before any queue call, leaving no operation and the review ready", async () => {
-    const { database } = makeWorld("wix", "owner/site");
-    const site = (await readSiteById(database, "site-a"))!;
-    const pending = await createPending(database, site, "Change the words", [contentCall()], "owner");
-    const review = await freezeContentReview(database, site, pending);
-    let sent = 0;
-    state.env = {
-      SITE_JOBS: {
-        send: async () => {
-          sent += 1;
-          throw new Error("queue down");
-        },
-      },
-    };
-
-    await approve("tenant-a", "site-a", pending.id, review.id);
-
-    expect(sent).toBe(0);
-    expect(state.connectorCalls).toHaveLength(0);
-    expect((await readReview(database, review.id))!.status).toBe("ready");
-    expect((await readReview(database, review.id))!.error).toBeNull();
-    expect(await listPublishOperations(database, "site-a")).toEqual([]);
-    const messages = state.sqlite.prepare("SELECT body FROM chat_messages WHERE site_id = 'site-a'").all() as { body: string }[];
-    expect(messages.at(-1)?.body).toContain("publish them here");
-  });
 });
 
 describe("content preflight and partial failures", () => {
@@ -1183,35 +1098,6 @@ describe("mixed content and code review under one operation", () => {
     expect(shownCode?.edits.length).toBeGreaterThan(0);
     expect(await isCurrentReview(database, "site-a", { kind: "pending", id: pending.id })).toBe(true);
     expect(await isCurrentReview(database, "site-a", { kind: "code", id: proposal.id })).toBe(true);
-  });
-
-  it("refuses a mixed Wix approval press because the native preview cannot represent its held half", async () => {
-    const { database } = makeWorld("wix", "owner/site");
-    const site = (await readSiteById(database, "site-a"))!;
-    const pending = await createPending(database, site, "Words and spacing", [contentCall()], "owner");
-    const proposal = await createProposal(database, proposalInput({ message: "Spacing change" }));
-    const review = await freezeReview(database, site, {
-      message: "Words and spacing",
-      changeId: pending.id,
-      proposalId: proposal.id,
-      identity: "rev-mixed-action",
-      author: "owner",
-      calls: pending.calls,
-      content: contentBody,
-    });
-
-    await approve("tenant-a", "site-a", pending.id, review.id);
-
-    expect(await listPublishOperations(database, "site-a")).toEqual([]);
-    expect(state.connectorCalls).toEqual([]);
-    expect(state.fetchCalls).toEqual([]);
-    expect((await readPending(database, pending.id))!.status).toBe("pending");
-    expect(state.wixItem.en).toBe("Alpha");
-    expect((await readProposal(database, proposal.id))!.status).toBe("proposed");
-    expect((await readReview(database, review.id))!.status).toBe("ready");
-    expect((state.sqlite.prepare("SELECT COUNT(*) AS n FROM site_releases WHERE site_id = 'site-a'").get() as { n: number }).n).toBe(0);
-    const messages = state.sqlite.prepare("SELECT body FROM chat_messages WHERE site_id = 'site-a' ORDER BY rowid DESC LIMIT 1").all() as { body: string }[];
-    expect(messages.at(-1)?.body).toContain("show these content or menu changes in a preview");
   });
 
   it("retries a mixed operation only from the explicit retry press, for either half's change page", async () => {

@@ -389,7 +389,6 @@ describe("a publish press binds the stored review", () => {
       message: change.message,
       proposalId: change.id,
       identity: "rev-1111222233334444",
-      previewUrl: "https://preview.wix.com/site/preview-123",
       author: "owner",
     });
 

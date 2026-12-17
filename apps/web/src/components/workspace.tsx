@@ -11,7 +11,7 @@ import { WorkspaceToolbar } from "@/components/workspace-toolbar";
 import { isPaying, type Subscription } from "@/lib/billing";
 import { rollbackReleaseAction } from "@/app/c/[customerId]/preview/actions";
 import { preparePreviewAction } from "@/lib/sandbox-actions";
-import { PREPARING_PREVIEW_NOTICE, VIEW_ONLY_NOTICE, wixCodeNativePreviewUrl, wixPreviewRefusal } from "@/lib/change-view";
+import { PREPARING_PREVIEW_NOTICE } from "@/lib/change-view";
 import { currentReviewForChange, pendingPreviewProblem, pendingReviewBlock } from "@/lib/site-reviews";
 import { activePublishOperationForSite, latestPublishOperationFor, latestPublishOperationForReview } from "@/lib/publish-operations";
 import { latestRelease, previousRelease, rollbackTargetProblem } from "@/lib/site-release";
@@ -132,20 +132,16 @@ export async function Workspace({
     review.proposal.status === "proposed" &&
     !(storedReview && (storedReview.status === "failed" || storedReview.status === "ready")) &&
     (review.proposal.revision?.state === "preparing" || storedReview?.status === "preparing");
-  const pendingChosen = Boolean(
-    chosen && (chosen.kind === "pending" ? chosen.change.status === "pending" : chosen.proposal.status === "proposed"),
-  );
-  const wixProblem =
-    waitingForRevision || !pendingChosen || !chosen ? null : wixPreviewRefusal({ site, kind: chosen.kind, review: storedReview });
-  const recovered = site.provider === "wix" && !storedReview && review?.kind === "code" && review.proposal.status === "proposed"
-    ? review.proposal.viewOnlyUrl : null;
-  const approvalProblem = recovered ? VIEW_ONLY_NOTICE :
-    waitingForRevision ? PREPARING_PREVIEW_NOTICE :
-    wixProblem ??
-    (chosen?.kind === "pending" ? pendingReviewBlock(storedReview, chosen.change, hostedRepo, publishFailed) : null);
-  const previewProblem = recovered ? null :
-    waitingForRevision ? PREPARING_PREVIEW_NOTICE :
-    wixProblem ?? (chosen?.kind === "pending" ? pendingPreviewProblem(storedReview, hostedRepo, publishFailed) : null);
+  const approvalProblem = waitingForRevision
+    ? PREPARING_PREVIEW_NOTICE
+    : chosen?.kind === "pending"
+      ? pendingReviewBlock(storedReview, chosen.change, hostedRepo, publishFailed)
+      : null;
+  const previewProblem = waitingForRevision
+    ? PREPARING_PREVIEW_NOTICE
+    : chosen?.kind === "pending"
+      ? pendingPreviewProblem(storedReview, hostedRepo, publishFailed)
+      : null;
   const operationBusy = Boolean(
     activeOperation || (operation && (operation.status === "queued" || operation.status === "running")),
   );
@@ -167,43 +163,29 @@ export async function Workspace({
       : review?.kind === "pending"
         ? (storedReview?.source?.identity ?? null)
         : null;
-  const nativePreviewUrl = recovered ?? (
-    review?.kind === "code" && storedReview && storedReview.status !== "superseded" && !previewProblem
-      ? wixCodeNativePreviewUrl(site, review.proposal, storedReview)
-      : null);
   /* The frame is sandboxed, and a sandboxed document sends no cookies: it carries a signed
      capability for this one change and its exact stored review instead of the session. See
      lib/preview-frame-token.ts. A review that cannot be drawn does not take the window over; the
-     live site stays. A Wix code review draws its stored native Wix preview URL instead of the
-     local revision frame. */
+     live site stays. */
   const preview =
     review?.drawable && !previewProblem
-      ? nativePreviewUrl
-        ? {
-            revision: `${review.id}:${review.created_at}`,
-            preparedRevision,
-            digest: contentDigest,
-            src: nativePreviewUrl,
-            label: `${site.url.replace(/^https?:\/\//, "")}`,
-            native: true,
-          }
-        : {
-            /* Three identities, kept apart: what the conversation is doing, which prepared change the
-               frame draws, and the credential that lets it in. The revision here is the change itself —
-               its row and when it was prepared — so a re-minted token or a new message never moves the
-               window; only a different prepared change does. */
-            revision: `${review.id}:${review.created_at}`,
-            /* The workspace's own revision identity, which the frame's document carries too: the window
-               and a picture the assistant took of the same URL name one revision between them. */
-            preparedRevision,
-            digest: contentDigest,
-            src: `/c/${customerId}/preview/${review.id}/frame?k=${encodeURIComponent(
-              await frameToken(customerId, review.id, frameReviewId),
-            )}${frameReviewId ? `&r=${encodeURIComponent(frameReviewId)}` : ""}${
-              contentDigest ? `&c=${encodeURIComponent(contentDigest)}` : ""
-            }`,
-            label: `${site.url.replace(/^https?:\/\//, "")}`,
-          }
+      ? {
+          /* Three identities, kept apart: what the conversation is doing, which prepared change the
+             frame draws, and the credential that lets it in. The revision here is the change itself —
+             its row and when it was prepared — so a re-minted token or a new message never moves the
+             window; only a different prepared change does. */
+          revision: `${review.id}:${review.created_at}`,
+          /* The workspace's own revision identity, which the frame's document carries too: the window
+             and a picture the assistant took of the same URL name one revision between them. */
+          preparedRevision,
+          digest: contentDigest,
+          src: `/c/${customerId}/preview/${review.id}/frame?k=${encodeURIComponent(
+            await frameToken(customerId, review.id, frameReviewId),
+          )}${frameReviewId ? `&r=${encodeURIComponent(frameReviewId)}` : ""}${
+            contentDigest ? `&c=${encodeURIComponent(contentDigest)}` : ""
+          }`,
+          label: `${site.url.replace(/^https?:\/\//, "")}`,
+        }
       : null;
   const revision = review?.kind === "code" ? review.proposal.revision : null;
   const previewNote = stateNote(revision);
@@ -231,17 +213,16 @@ export async function Workspace({
   /* What the window has to say before it can show the change: the workspace itself waking, or the
      change's preview being built. Read from the workspace on the load, so the panel is about the
      real state and not a guess from the proposal's own row. */
-  const previewState = agent && preview && !preview.native ? await readPreviewState(agent) : null;
+  const previewState = agent && preview ? await readPreviewState(agent) : null;
   const startPhase: StartPhase | null =
     sandbox?.state === "failed"
       ? "failed"
       : sandbox && (sandbox.state === "absent" || sandbox.state === "starting")
         ? "workspace"
-        : preview && !preview.native && revision?.identity && previewState?.identity === revision.identity && previewState.state !== "prepared"
+        : preview && revision?.identity && previewState?.identity === revision.identity && previewState.state !== "prepared"
           ? "preview"
           : null;
-  // A saved native preview is already served independently of the editing container.
-  const placeholder = startPhase && !preview?.native ? (
+  const placeholder = startPhase ? (
     <WorkspaceStarting
       phase={startPhase}
       cold={!sandbox?.warm}

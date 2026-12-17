@@ -148,8 +148,9 @@ async function fromRevision(input: {
   if (!agent) return null;
   /* `route` is an encoded path already, so it goes into this URL's path exactly as it stands.
      Parsing it as a decoded path first — or encoding it again — is what asks the runtime for a page
-     the site does not serve. */
-  const target = `${agent.baseUrl}/preview/${encodeURIComponent(input.identity)}${input.route}${input.query ? `?${input.query}` : ""}`;
+     the site does not serve. Rule 7: the preview is the tenant's running dev server on its working
+     copy, so an edit in the workspace is the next reload rather than a new snapshot and build. */
+  const target = `${agent.baseUrl}/live${input.route}${input.query ? `?${input.query}` : ""}`;
   let answer: Response;
   try {
     answer = await fetch(target, {
@@ -178,13 +179,11 @@ async function fromRevision(input: {
     return null;
   }
 
-  /* The upstream document is the revision only when the workspace itself names that same
-     immutable identity. Never synthesize the identity from the request: a mismatch is not proof. */
+  /* The running site is the site's own working copy; the workspace names the identity it answered
+     from. Never synthesize the identity from the request: wait for the workspace's own answer. */
   const served = answer.headers.get("x-preview-revision")?.trim() || null;
-  if (!served || served !== input.identity) {
-    console.error(
-      `[preview] ${input.proposalId} workspace answered revision ${served ?? "none"} where ${input.identity} was asked for`,
-    );
+  if (!served) {
+    console.error(`[preview] ${input.proposalId} workspace answered without naming its live revision`);
     return null;
   }
   const state = answer.headers.get("x-preview-state") || "";
@@ -205,7 +204,7 @@ async function fromRevision(input: {
       "cache-control": "no-store",
       "x-frame-options": "SAMEORIGIN",
       "x-preview-revision": served,
-      "x-preview-source": state === "prepared" ? "revision" : "state",
+      "x-preview-source": state === "live" ? "live" : "state",
       ...(input.content ? { "x-preview-content": input.content } : {}),
       ...(state ? { "x-preview-state": state } : {}),
       ...(note ? { "x-preview-note": note.slice(0, 300) } : {}),

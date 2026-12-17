@@ -8,21 +8,18 @@ import { db } from "@/lib/db";
 import { readPending, withdrawPending, type PendingChange } from "@/lib/site-pending";
 import {
   claimReview,
-  currentReviewForChange,
   linkedReview,
   pendingReviewMatches,
   reviewRefForChange,
   settleReview,
   type SiteReview,
 } from "@/lib/site-reviews";
-import { wixPreviewRefusal } from "@/lib/change-view";
 import { isCurrentReview } from "@/lib/site-review";
 import { readSiteForCustomer } from "@/lib/sites";
 import { readProposal } from "@/lib/code-proposals";
 import { readRelease } from "@/lib/site-release";
 import { rollbackRelease, stageRevision } from "@/lib/site-stage";
 import { enqueueSiteJob } from "@/lib/site-jobs";
-import { retryFailedProposalPreview } from "@/lib/webmaster";
 import {
   cancelQueuedOperation,
   canRetryOperation,
@@ -47,32 +44,6 @@ import {
 const editorPath = (customerId: string, siteId: string) => `/c/${customerId}/site/${siteId}/edit`;
 const reviewIdOf = (value: string | null | undefined): string | null => (typeof value === "string" && value.trim() ? value.trim() : null);
 const hostedRepo = (site: { provider: string; code_repo?: string | null }): boolean => site.provider === "emdash" && Boolean(site.code_repo);
-
-/**
- * One Wix refusal check shared by every code press: a Wix change needs a stored review with a
- * saved native Wix preview URL, and a mixed review holding CMS/Custom Code edits is refused too.
- * Other providers return null and keep their existing behaviour.
- */
-async function wixCodeProblem(
-  database: Awaited<ReturnType<typeof db>>,
-  site: { id: string; provider: "emdash" | "wix" },
-  proposal: { id: string; revision?: { identity?: string } | null },
-  stored: SiteReview | null,
-): Promise<string | null> {
-  if (site.provider !== "wix") return null;
-  const identity = proposal.revision?.identity?.trim() || null;
-  /* A Wix code sketch with no prepared revision has no native preview to approve. */
-  if (!identity) return wixPreviewRefusal({ site, kind: "code", review: null });
-  const review =
-    stored ??
-    (await currentReviewForChange(database, site.id, {
-      proposalId: proposal.id,
-      identity,
-    }).catch(() => null));
-  const exact =
-    review && review.proposal_id === proposal.id && (review.source?.identity ?? null) === identity ? review : null;
-  return wixPreviewRefusal({ site, kind: "code", review: exact });
-}
 
 function previewPath(customerId: string, changeId: string, reviewId: string | null, refused?: string): string {
   const params = new URLSearchParams();
@@ -202,12 +173,6 @@ export async function approvePendingAction(
     );
     redirect(editorPath(customerId, siteId));
   }
-  const wixProblem = wixPreviewRefusal({ site, kind: "pending" });
-  if (wixProblem) {
-    await note(site.id, wixProblem);
-    redirect(editorPath(customerId, siteId));
-  }
-
   const wanted = reviewIdOf(reviewId);
   const messages = {
     invalid: "That review is not this change's preview, so nothing was applied. Reload the workspace and look at the change that is waiting now.",
@@ -388,12 +353,6 @@ export async function stageRevisionAction(
       redirect(editorPath(customerId, siteId));
     }
   }
-  const wixProblem = await wixCodeProblem(database, site, proposal, stored);
-  if (wixProblem) {
-    await note(site.id, `Staging refused: ${wixProblem}`);
-    redirect(editorPath(customerId, siteId));
-  }
-
   const { staged, error } = await stageRevision(database, site, proposal, session.sub);
   if (error) {
     await note(site.id, `Staging refused: ${error}`);
@@ -473,11 +432,6 @@ export async function publishRevisionAction(
   if (problem) {
     await note(site.id, `Publish refused: ${problem}`);
     redirect(`${editorPath(customerId, siteId)}?refused=${encodeURIComponent(problem)}`);
-  }
-  const wixProblem = await wixCodeProblem(database, site, proposal, stored);
-  if (wixProblem) {
-    await note(site.id, `Publish refused: ${wixProblem}`);
-    redirect(`${editorPath(customerId, siteId)}?refused=${encodeURIComponent(wixProblem)}`);
   }
   if (stored && !(await claimReview(database, site.id, stored.id))) {
     const sentence =
@@ -594,11 +548,6 @@ export async function releaseProposalAction(
     await note(site.id, `Release refused: ${problem}`);
     redirect(previewPath(customerId, proposalId, stored?.id ?? wanted, problem));
   }
-  const wixProblem = await wixCodeProblem(database, site, proposal, stored);
-  if (wixProblem) {
-    await note(site.id, `Release refused: ${wixProblem}`);
-    redirect(previewPath(customerId, proposalId, stored?.id ?? wanted, wixProblem));
-  }
   if (stored && !(await claimReview(database, site.id, stored.id))) {
     const sentence =
       "That review has already been published or replaced, so nothing was published. Look at the change that is waiting now.";
@@ -619,56 +568,6 @@ export async function releaseProposalAction(
   }
   revalidatePath(`/c/${customerId}/preview/${proposalId}`);
   revalidatePath(editorPath(customerId, siteId));
-}
-
-/**
- * Prepare the current change's native Wix preview again after a transient Wix preview failure.
- *
- * It freezes the same proposal and the same prepared revision again — no new turn, no new
- * revision — and refuses a stale tab, a failure that was not the Wix preview, or a revision the
- * workspace no longer holds as its current prepared one. A conditional claim on the failed review
- * keeps two concurrent presses from creating two reviews.
- */
-export async function retryPreviewAction(
-  customerId: string,
-  siteId: string,
-  proposalId: string,
-  reviewId?: string | null,
-): Promise<void> {
-  const session = await requireAccess(customerId);
-  const database = await db();
-  const site = await readSiteForCustomer(database, customerId, siteId);
-  if (!site) redirect(editorPath(customerId, siteId));
-  const proposal = await readProposal(database, proposalId);
-  if (!proposal || proposal.site_id !== site.id) {
-    await note(site.id, "That change is not on this site, so its preview was not prepared again.");
-    redirect(editorPath(customerId, siteId));
-  }
-  if (proposal.status !== "proposed") {
-    await note(site.id, `That change is ${proposal.status}, so there is no preview to prepare again.`);
-    redirect(editorPath(customerId, siteId));
-  }
-  if (!(await isCurrentReview(database, site.id, { kind: "code", id: proposalId }))) {
-    await note(
-      site.id,
-      "That change is no longer the one waiting on this site, so its preview was not prepared again. Look at the change that is waiting now.",
-    );
-    redirect(editorPath(customerId, siteId));
-  }
-  const wanted = reviewIdOf(reviewId);
-  const result = await retryFailedProposalPreview(database, site, proposal.id, wanted, session.sub);
-  revalidatePath(`/c/${customerId}/preview/${proposalId}`);
-  revalidatePath(editorPath(customerId, siteId));
-  if (result.status === "ready") {
-    redirect(previewPath(customerId, proposalId, result.review.id));
-  }
-  if (result.status === "failed") {
-    const sentence = `The native Wix preview could not be prepared again (${result.error.slice(0, 200)}).`;
-    await note(site.id, sentence);
-    redirect(previewPath(customerId, proposalId, result.reviewId, sentence));
-  }
-  await note(site.id, `Preview not prepared again: ${result.reason}`);
-  redirect(previewPath(customerId, proposalId, result.reviewId ?? wanted, result.reason));
 }
 
 /**
@@ -693,13 +592,6 @@ export async function retryPublishAction(
     redirect(editorPath(customerId, siteId));
   }
   const wanted = reviewIdOf(reviewId);
-  if (pending) {
-    const wixProblem = wixPreviewRefusal({ site, kind: "pending" });
-    if (wixProblem) {
-      await note(site.id, `Retry refused: ${wixProblem}`);
-      redirect(previewPath(customerId, targetId, wanted));
-    }
-  }
   let stored: SiteReview | null = null;
   if (wanted) {
     stored = await linkedReview(database, wanted, {
@@ -710,13 +602,6 @@ export async function retryPublishAction(
     if (!stored) {
       await note(site.id, "That review is not this change's preview, so nothing was retried.");
       redirect(editorPath(customerId, siteId));
-    }
-  }
-  if (proposal) {
-    const wixProblem = await wixCodeProblem(database, site, proposal, stored);
-    if (wixProblem) {
-      await note(site.id, `Retry refused: ${wixProblem}`);
-      redirect(previewPath(customerId, targetId, stored?.id ?? wanted));
     }
   }
   if (stored && stored.status !== "failed") {

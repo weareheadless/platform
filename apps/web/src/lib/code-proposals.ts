@@ -29,8 +29,6 @@ export type CodeProposal = {
   url: string;
   pull_request: boolean;
   files: ProposedFile[];
-  /** The rendered sketch, when the model stated one: an approximation, labelled as one. */
-  viewOnlyUrl?: string | null;
   preview: PreviewPatch | null;
   /** The real revision of the site's source, when one was prepared. */
   revision: PreviewRevision | null;
@@ -82,13 +80,8 @@ function show(row: Row): CodeProposal {
     stored = null;
   }
   const revision = stored ? readRevision(stored.revision) : null;
-  // Recovered previews are display-only. Replacing the proposal snapshot drops this association.
-  const recovered = stored?.viewOnly as { identity?: unknown; url?: unknown } | undefined;
-  const viewOnlyUrl = revision && recovered?.identity === revision.identity && typeof recovered.url === "string" &&
-    /^https:\/\/[a-z0-9-]+\.wix-site-host\.com\/?$/i.test(recovered.url) ? recovered.url : null;
   return {
     ...row,
-    viewOnlyUrl,
     pull_request: Boolean(row.pull_request),
     files: JSON.parse(row.files_json) as ProposedFile[],
     /* Normalised on the way out as well as in: a row written before a swap that changed nothing

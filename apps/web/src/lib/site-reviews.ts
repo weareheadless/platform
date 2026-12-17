@@ -15,6 +15,7 @@ import { readReviewContent, readSiteAgent, workspaceCall } from "./site-agent-ap
 import type { PendingChange } from "./site-pending";
 import type { SiteRow } from "./sites";
 
+
 export type SiteReviewStatus = "preparing" | "ready" | "publishing" | "published" | "failed" | "superseded";
 
 export type SiteReviewSource = {
@@ -37,7 +38,6 @@ export type SiteReview = {
   content_text: string | null;
   calls: unknown[];
   bases: Record<string, unknown>;
-  preview_url: string | null;
   author: string | null;
   error: string | null;
   created_at: string;
@@ -60,7 +60,6 @@ type ReviewRow = {
   content_text: string | null;
   calls_json: string;
   bases_json: string;
-  preview_url: string | null;
   author: string | null;
   error: string | null;
   created_at: string;
@@ -78,7 +77,6 @@ export type FreezeReviewInput = {
   tree?: string | null;
   calls?: unknown;
   bases?: unknown;
-  previewUrl?: string | null;
   author?: string | null;
   content?: ReviewContent;
 };
@@ -102,21 +100,6 @@ export function isReviewSourceProvenanceError(error: unknown): boolean {
 
 function cleanText(value: unknown): string | null {
   return typeof value === "string" && value.trim() ? value.trim() : null;
-}
-
-/** A stored Wix native preview must be an absolute https URL; a sketch or placeholder is not one. */
-function storedPreviewUrl(site: Pick<SiteRow, "provider">, value: unknown): string | null {
-  const cleaned = cleanText(value);
-  if (!cleaned) return null;
-  /* EmDash preview URLs are not part of the Wix native preview contract; only Wix needs the
-     https check at write time (the read side validates Wix URLs again). */
-  if (site.provider !== "wix") return cleaned;
-  try {
-    const parsed = new URL(cleaned);
-    return parsed.protocol === "https:" && parsed.hostname ? cleaned : null;
-  } catch {
-    return null;
-  }
 }
 
 /** The immutable source fields a review stores; a field is written only when it is known. */
@@ -187,7 +170,6 @@ function show(row: ReviewRow): SiteReview {
     content_text: row.content_text,
     calls: parseJson<unknown[]>(row.calls_json, []),
     bases: parseJson<Record<string, unknown>>(row.bases_json, {}),
-    preview_url: row.preview_url,
     author: row.author,
     error: row.error,
     created_at: row.created_at,
@@ -246,18 +228,7 @@ export async function freezeReview(database: D1Database, site: SiteRow, input: F
   const suppliedText = input.content ? canonicalJson(input.content.body) : null;
   const suppliedDigest = suppliedText !== null ? await sha256(suppliedText) : null;
 
-  const previewUrl = storedPreviewUrl(site, input.previewUrl);
-  const reuse = async (row: SiteReview): Promise<SiteReview> => {
-    /* A reusable ready row from before this preview existed (or one whose stored URL is missing)
-       can be completed in place with the native preview URL for the same exact review. Never
-       change its status, content, digest or any published/publishing row. */
-    if (!previewUrl || row.status !== "ready" || row.preview_url === previewUrl) return row;
-    await database
-      .prepare("UPDATE site_reviews SET preview_url = ?2 WHERE id = ?1 AND status = 'ready'")
-      .bind(row.id, previewUrl)
-      .run();
-    return (await readReview(database, row.id)) ?? { ...row, preview_url: previewUrl };
-  };
+  const reuse = async (row: SiteReview): Promise<SiteReview> => row;
 
   const existing = await reusableReview(database, site.id, input, suppliedDigest);
   if (existing) return reuse(existing);
@@ -286,8 +257,8 @@ export async function freezeReview(database: D1Database, site: SiteRow, input: F
         `INSERT INTO site_reviews
           (id, site_id, customer_id, status, message, proposal_id, change_id, source_json,
            content_contract, content_digest, content_text, calls_json, bases_json,
-           preview_url, author, error, created_at, frozen_at, finished_at, superseded_by)
-         VALUES (?1, ?2, ?3, 'ready', ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, NULL, ?15, ?15, NULL, NULL)`,
+           author, error, created_at, frozen_at, finished_at, superseded_by)
+         VALUES (?1, ?2, ?3, 'ready', ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, NULL, ?14, ?14, NULL, NULL)`,
       )
       .bind(
         id,
@@ -302,7 +273,6 @@ export async function freezeReview(database: D1Database, site: SiteRow, input: F
         text,
         calls,
         bases,
-        previewUrl,
         input.author ?? null,
         now,
       ),
@@ -439,7 +409,6 @@ export async function recordFailedReview(
     calls?: unknown;
     author?: string | null;
     error: string;
-    previewUrl?: string | null;
   },
 ): Promise<SiteReview> {
   const id = crypto.randomUUID();
@@ -455,8 +424,8 @@ export async function recordFailedReview(
         `INSERT INTO site_reviews
           (id, site_id, customer_id, status, message, proposal_id, change_id, source_json,
            content_contract, content_digest, content_text, calls_json, bases_json,
-           preview_url, author, error, created_at, frozen_at, finished_at, superseded_by)
-         VALUES (?1, ?2, ?3, 'failed', ?4, ?5, ?6, ?7, NULL, NULL, NULL, ?8, ?9, ?10, ?11, ?12, ?13, NULL, ?13, NULL)`,
+           author, error, created_at, frozen_at, finished_at, superseded_by)
+         VALUES (?1, ?2, ?3, 'failed', ?4, ?5, ?6, ?7, NULL, NULL, NULL, ?8, ?9, ?10, ?11, ?12, NULL, ?12, NULL)`,
       )
       .bind(
         id,
@@ -468,7 +437,6 @@ export async function recordFailedReview(
         sourceJson,
         JSON.stringify(callsList),
         JSON.stringify(expectedBases(callsList)),
-        null,
         input.author ?? null,
         reason,
         now,
@@ -484,79 +452,6 @@ export async function recordFailedReview(
   const saved = await readReview(database, id);
   if (!saved) throw new Error(`The failed review record ${id} could not be read back.`);
   return saved;
-}
-
-/**
- * Whether a failed review failed because the workspace could not prepare the native Wix preview,
- * rather than because its exact source could not be established. The error sentence is the durable
- * record for rows written before any dedicated marker existed, so both are recognised.
- */
-export function isWixPreviewFailure(review: Pick<SiteReview, "status" | "error"> | null | undefined): boolean {
-  if (!review || review.status !== "failed") return false;
-  const error = (review.error ?? "").trim();
-  return /native Wix preview could not be prepared|Wix preview URL/i.test(error);
-}
-
-/**
- * Whether a failed review can be prepared again once its exact revision is ready: either the native
- * Wix preview was refused, or the review was recorded when the workspace revision timed out while
- * still preparing (including rows written before the freeze waited for preparation).
- */
-export function isRetryablePreviewFailure(review: Pick<SiteReview, "status" | "error"> | null | undefined): boolean {
-  if (!review || review.status !== "failed") return false;
-  if (isWixPreviewFailure(review)) return true;
-  const error = (review.error ?? "").trim();
-  return /workspace revision (?:is|was)(?: still)? preparing/i.test(error);
-}
-
-/** A retry claim older than this is treated as abandoned so a crashed press cannot wedge the review. */
-const PREVIEW_RETRY_CLAIM_MS = 10 * 60_000;
-
-/**
- * Claim one failed review for preparing its native Wix preview again. A single conditional UPDATE,
- * so two concurrent presses cannot both freeze a new review; the failed row itself stays history.
- */
-export async function claimFailedReviewPreviewRetry(
-  database: D1Database,
-  siteId: string,
-  reviewId: string,
-): Promise<boolean> {
-  const now = nowIso();
-  const stale = new Date(Date.now() - PREVIEW_RETRY_CLAIM_MS).toISOString();
-  const result = await database
-    .prepare(
-      `UPDATE site_reviews SET preview_retry_at = ?2
-        WHERE id = ?1 AND site_id = ?3 AND status = 'failed'
-          AND (preview_retry_at IS NULL OR preview_retry_at < ?4)
-          AND NOT EXISTS (
-            SELECT 1 FROM site_reviews newer
-             WHERE newer.site_id = site_reviews.site_id
-               AND newer.proposal_id = site_reviews.proposal_id
-               AND (
-                 newer.created_at > site_reviews.created_at
-                 OR (newer.created_at = site_reviews.created_at AND newer.rowid > site_reviews.rowid)
-               )
-          )`,
-    )
-    .bind(reviewId, now, siteId, stale)
-    .run();
-  return (result.meta?.changes ?? 0) === 1;
-}
-
-/** Release the retry claim, optionally updating the failed review's reason to the latest refusal. */
-export async function releaseFailedReviewPreviewRetry(
-  database: D1Database,
-  reviewId: string,
-  error?: string | null,
-): Promise<void> {
-  if (error === undefined) {
-    await database.prepare("UPDATE site_reviews SET preview_retry_at = NULL WHERE id = ?1").bind(reviewId).run();
-    return;
-  }
-  await database
-    .prepare("UPDATE site_reviews SET preview_retry_at = NULL, error = ?2 WHERE id = ?1 AND status = 'failed'")
-    .bind(reviewId, (error ?? "").trim().slice(0, 400) || null)
-    .run();
 }
 
 /** Whether a stored review's calls and bases still match the pending change it is shown with. */

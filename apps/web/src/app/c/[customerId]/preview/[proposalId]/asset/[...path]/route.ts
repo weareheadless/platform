@@ -118,7 +118,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ cust
     if (!bounded(rest)) return new Response("Not found", { status: 404 });
     const agent = await readSiteAgent(database, site.id).catch(() => null);
     if (agent) {
-      const target = `${agent.baseUrl}/preview/${encodeURIComponent(revisionIdentity)}/${rest}${asked}`;
+      const target = `${agent.baseUrl}/live/${rest}${asked}`;
       let upstream: Response;
       try {
         upstream = await fetch(target, {
@@ -128,12 +128,6 @@ export async function GET(request: Request, { params }: { params: Promise<{ cust
         });
       } catch {
         return new Response("The prepared revision could not be reached", { status: 502 });
-      }
-      /* Where the workspace names the revision its runtime answered for, it must be the exact
-         identity this review is bound to; a conflicting upstream identity is refused. */
-      const served = upstream.headers.get("x-preview-revision")?.trim();
-      if (served && served !== revisionIdentity) {
-        return new Response("The prepared revision did not match this review.", { status: 409 });
       }
       if (upstream.ok) {
         /* The workspace names the mount its module graph is written against; the files are read

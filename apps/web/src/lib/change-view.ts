@@ -28,12 +28,6 @@ export type ShownChange = {
   /** The sketch, when the change substitutes words that are on the page. */
   preview: PreviewPatch | null;
   /**
-   * The stored review's native Wix preview URL for a Wix code change, validated as https. Only
-   * exposed when the exact stored review matches this proposal and prepared source revision;
-   * null for sketches, held/mixed reviews, superseded rows and every other provider.
-   */
-  nativePreviewUrl: string | null;
-  /**
    * The prepared revision of the site's own source, when there is one: what the frame draws.
    * A held content change gets one when its proposed content was frozen into a durable review;
    * otherwise `null` (a content change with only a sketch, and a source change whose revision could
@@ -65,69 +59,7 @@ export type ShownChange = {
 
 const text = (value: unknown): string => (value === undefined || value === null ? "" : typeof value === "string" ? value : JSON.stringify(value));
 
-export const VIEW_ONLY_NOTICE = "Preview only. Ask in chat for a new preview before publishing.";
-const WIX_SKETCH_REFUSAL =
-  "The Wix preview is unavailable. Ask in chat for a new preview before publishing.";
-const WIX_HELD_REFUSAL =
-  "Wix can’t show these content or menu changes in a preview. You can’t publish them here.";
 export const PREPARING_PREVIEW_NOTICE = "Preparing the preview…";
-
-/** A saved Wix native preview URL must be an absolute https URL, never a sketch or placeholder. */
-export function wixNativePreviewUrl(value: string | null | undefined): string | null {
-  if (typeof value !== "string") return null;
-  const trimmed = value.trim();
-  if (!trimmed) return null;
-  try {
-    const parsed = new URL(trimmed);
-    if (parsed.protocol !== "https:" || !parsed.hostname) return null;
-    return trimmed;
-  } catch {
-    return null;
-  }
-}
-
-/**
- * Why a Wix change cannot be approved as shown, or null when its preview represents the change.
- *
- * Wix approvals only work from a native Wix preview saved with the stored review (never from an
- * HTML sketch or an unverified preview URL). Held CMS and Custom Code changes are refused on every
- * Wix site because the native preview does not include them. Other providers are untouched.
- */
-export function wixPreviewRefusal(input: {
-  site: Pick<SiteRow, "provider"> | null | undefined;
-  kind: "code" | "pending";
-  review?: SiteReview | null;
-  hasHeldChange?: boolean;
-}): string | null {
-  if (input.site?.provider !== "wix") return null;
-  if (input.kind === "pending" || input.hasHeldChange || Boolean(input.review?.change_id)) return WIX_HELD_REFUSAL;
-  if (!input.review) return WIX_SKETCH_REFUSAL;
-  if (input.review.status === "superseded") {
-    return "This review has been replaced by a newer change, so this change cannot be approved here.";
-  }
-  if (!wixNativePreviewUrl(input.review.preview_url)) return WIX_SKETCH_REFUSAL;
-  return null;
-}
-
-/**
- * The stored review's native Wix preview URL, only for the exact Wix code proposal and prepared
- * source revision it was frozen for. A wrong, mixed, superseded or sketch-only review yields null,
- * so no link or frame can point at another change's preview.
- */
-export function wixCodeNativePreviewUrl(
-  site: Pick<SiteRow, "provider"> | null | undefined,
-  proposal: { id: string; revision?: { identity?: string | null } | null },
-  review: SiteReview | null | undefined,
-): string | null {
-  if (site?.provider !== "wix" || !review) return null;
-  if (review.status === "superseded") return null;
-  if (review.proposal_id !== proposal.id) return null;
-  if (review.change_id) return null;
-  const identity = proposal.revision?.identity?.trim() || null;
-  if (!identity) return null;
-  if ((review.source?.identity ?? null) !== identity) return null;
-  return wixNativePreviewUrl(review.preview_url);
-}
 
 function editsForCalls(calls: PendingChange["calls"]): ShownChange["edits"] {
   const edits: ShownChange["edits"] = [];
@@ -178,41 +110,24 @@ export async function readChange(
   if (proposal) {
     const site = await readSiteById(database, proposal.site_id).catch(() => null);
     const linkedChange = review?.change_id ? await readPending(database, review.change_id).catch(() => null) : null;
-    const storedWixReview =
-      site?.provider === "wix"
-        ? review ??
-          (await currentReviewForChange(database, proposal.site_id, {
-            proposalId: proposal.id,
-            identity: proposal.revision?.identity ?? null,
-          }).catch(() => null))
-        : null;
-    const proposalIdentity = proposal.revision?.identity?.trim() || null;
-    const wixReview =
-      site?.provider === "wix" &&
-      storedWixReview &&
-      storedWixReview.proposal_id === proposal.id &&
-      proposalIdentity &&
-      (storedWixReview.source?.identity ?? null) === proposalIdentity
-        ? storedWixReview
-        : null;
-    /* Preview and approval gates are for a change still waiting to be published. Once the
-       proposal is decided (or its release has succeeded), a missing or pruned review must not
-       turn the finished page into a preview refusal: the page shows the result instead. */
+    const storedReview =
+      review ??
+      (await currentReviewForChange(database, proposal.site_id, {
+        proposalId: proposal.id,
+        identity: proposal.revision?.identity ?? null,
+      }).catch(() => null));
+    /* Preview gates are for a change still waiting to be published. Once the proposal is decided
+       (or its release has succeeded), a missing or pruned review must not turn the finished page
+       into a preview refusal: the page shows the result instead. */
     const released =
       proposal.status === "proposed" && site?.provider === "wix"
         ? (await releaseOfProposal(database, proposal.id).catch(() => null))?.state === "succeeded"
         : false;
     const awaitingPublication = proposal.status === "proposed" && !released;
-    const wixProblem =
-      site?.provider === "wix" && awaitingPublication
-        ? wixPreviewRefusal({ site, kind: "code", review: wixReview })
-        : null;
-    const recovered = site?.provider === "wix" && awaitingPublication && !storedWixReview ? proposal.viewOnlyUrl : null;
     const waitingForRevision =
       awaitingPublication &&
-      !(storedWixReview && (storedWixReview.status === "failed" || storedWixReview.status === "ready")) &&
-      (proposal.revision?.state === "preparing" || storedWixReview?.status === "preparing");
-    const nativePreviewUrl = wixCodeNativePreviewUrl(site, proposal, wixReview) ?? recovered ?? null;
+      !(storedReview && (storedReview.status === "failed" || storedReview.status === "ready")) &&
+      (proposal.revision?.state === "preparing" || storedReview?.status === "preparing");
     return {
       id: proposal.id,
       kind: "code",
@@ -220,7 +135,6 @@ export async function readChange(
       siteId: proposal.site_id,
       title: proposal.message,
       preview: proposal.preview,
-      nativePreviewUrl,
       revision: proposal.revision,
       status: proposal.status,
       files: proposal.files,
@@ -229,8 +143,8 @@ export async function readChange(
       staged: Boolean(releaseBranch(proposal)),
       stagedRevision: proposal.staged?.revision ?? null,
       edits: linkedChange ? editsForCalls(linkedChange.calls) : [],
-      approvalProblem: recovered ? VIEW_ONLY_NOTICE : waitingForRevision ? PREPARING_PREVIEW_NOTICE : wixProblem,
-      previewProblem: recovered ? null : waitingForRevision ? PREPARING_PREVIEW_NOTICE : wixProblem,
+      approvalProblem: waitingForRevision ? PREPARING_PREVIEW_NOTICE : null,
+      previewProblem: waitingForRevision ? PREPARING_PREVIEW_NOTICE : null,
     };
   }
 
@@ -272,16 +186,14 @@ export async function readChange(
   /* A change that was applied is live: its page shows the result, never a preview refusal,
      even if its review has since been pruned. Other states keep their existing gate. */
   const applied = pending.status === "applied";
-  const wixProblem = applied ? null : wixPreviewRefusal({ site, kind: "pending", review: stored });
-  const approvalProblem = applied ? null : (wixProblem ?? pendingReviewBlock(stored, pending, hostedRepo, publishFailed));
+  const approvalProblem = applied ? null : pendingReviewBlock(stored, pending, hostedRepo, publishFailed);
   const previewProblem = applied
     ? null
-    : wixProblem ??
-      (stored
-        ? drawableReview
-          ? null
-          : pendingPreviewProblem(stored, hostedRepo, publishFailed)
-        : pendingPreviewProblem(null, hostedRepo));
+    : stored
+      ? drawableReview
+        ? null
+        : pendingPreviewProblem(stored, hostedRepo, publishFailed)
+      : pendingPreviewProblem(null, hostedRepo);
   return {
     id: pending.id,
     kind: "pending",
@@ -289,7 +201,6 @@ export async function readChange(
     siteId: pending.site_id,
     title: pending.message,
     preview: pendingSketch(pending),
-    nativePreviewUrl: null,
     revision,
     status: pending.status,
     files: linkedProposal?.files ?? [],

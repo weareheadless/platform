@@ -6,14 +6,16 @@
  * "Not found" while the change was perfectly readable on the page beside it. The owner saw an
  * empty window with an error in it.
  *
- * So the frame carries its own capability instead of a session: a signature over the change and
- * the exact stored review it is allowed to draw, minted when the editor renders and checked by the
- * frame route. It authorises reading one review, it expires, and it grants nothing else.
+ * So the frame carries its own capability instead of a session: a short-lived signature over the
+ * tenant, change and exact stored review it is allowed to draw, minted when the editor renders and
+ * checked by the frame route. It authorises reading one review, expires in fifteen minutes, and
+ * grants nothing else.
  */
 import { requireSetting } from "./env";
 
 const encoder = new TextEncoder();
-const TTL_MS = 12 * 60 * 60_000;
+/** A frame is loaded immediately; a token that outlives the tab is not a short-lived capability. */
+const TTL_MS = 15 * 60_000;
 
 function b64url(bytes: Uint8Array): string {
   let binary = "";
