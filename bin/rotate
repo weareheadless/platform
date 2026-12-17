@@ -664,41 +664,6 @@ def _fetch_jwks(url):
     return [_validate_ec_public_jwk(key, "JWKS key") for key in keys]
 
 
-def _read_readable_private_jwk(homes):
-    """Read the current private JWK if a current home is a readable host file.
-
-    Worker secrets are write-only, so their current private material cannot be read
-    back; callers fall back to the old public JWK from the live JWKS.
-    """
-    for home in homes or []:
-        kind = cr.parse_home(home)
-        if kind[0] != "host" or kind[2] is None:
-            continue
-        if len(kind) > 3 and kind[3] is not None:
-            continue
-        try:
-            data = cr.read_file_bytes(kind[1], sudo=True)
-            value = cr.parse_value(data, kind[1], kind[2])
-        except (OSError, PermissionError):
-            continue
-        if not value:
-            continue
-        try:
-            candidate = json.loads(value)
-        except ValueError:
-            continue
-        if (
-            isinstance(candidate, dict)
-            and candidate.get("kty") == "EC"
-            and candidate.get("crv") == "P-256"
-            and candidate.get("d")
-            and isinstance(candidate.get("kid"), str)
-            and candidate["kid"]
-        ):
-            return candidate
-    return None
-
-
 def _next_signing_kid(prefix, existing_kids, now=None):
     """Pick ``<prefix>-<utc-date>``, then ``-b``, ``-c`` … when that kid is taken."""
     stamp = (now or datetime.datetime.now(datetime.timezone.utc)).strftime("%Y-%m-%d")
@@ -718,27 +683,14 @@ def _next_signing_kid(prefix, existing_kids, now=None):
     raise RuntimeError("no free tenant assertion kid suffix")
 
 
-def _previous_signing_jwk(old_private, old_public):
-    """The value for TENANT_ASSERTION_JWK_PREVIOUS.
+def _previous_signing_jwk(old_public):
+    """The value for TENANT_ASSERTION_JWK_PREVIOUS: public-only, never a private key.
 
-    The dashboard publishes only the public half of this key and never signs with it.
-    When the old private key is readable (host-file home) copy it; when the old home is
-    a write-only Worker secret, publish the old public JWK with a non-secret placeholder
-    ``d`` that satisfies the dashboard's private-JWK parser.
+    The dashboard publishes this key in JWKS and never signs with it; the previous-JWK
+    parser accepts a public-only EC JWK without any ``d`` member.
     """
-    if old_private is not None:
-        if old_private.get("kid") != old_public.get("kid"):
-            raise RuntimeError("current key on disk does not match the JWKS current kid")
-        return json.dumps(old_private, ensure_ascii=False, separators=(",", ":"))
-    placeholder = {
-        "kty": old_public["kty"],
-        "crv": old_public["crv"],
-        "kid": old_public["kid"],
-        "x": old_public["x"],
-        "y": old_public["y"],
-        "d": "verification-only",
-    }
-    return json.dumps(placeholder, ensure_ascii=False, separators=(",", ":"))
+    public = {key: old_public[key] for key in ("kty", "crv", "kid", "x", "y")}
+    return json.dumps(public, ensure_ascii=False, separators=(",", ":"))
 
 
 def apply_signing_key(cred):
@@ -771,14 +723,9 @@ def apply_signing_key(cred):
         print("REFUSED: JWKS has no keys", file=sys.stderr)
         return 2
     old_public = keys[0]
-    old_private = _read_readable_private_jwk(homes)
     new_kid = _next_signing_kid(prefix, [key.get("kid") for key in keys])
     new_jwk = _generate_ec_p256_jwk(new_kid)
-    try:
-        previous_value = _previous_signing_jwk(old_private, old_public)
-    except RuntimeError as exc:
-        print(f"REFUSED: {exc}", file=sys.stderr)
-        return 2
+    previous_value = _previous_signing_jwk(old_public)
     new_value = json.dumps(new_jwk, ensure_ascii=False, separators=(",", ":"))
     current_homes = [home for home in homes if home not in previous_homes]
     if not current_homes:

@@ -27,6 +27,8 @@ import shlex
 import subprocess
 import sys
 import tempfile
+import urllib.error
+import urllib.request
 
 ROOT = sys.argv[1]
 sys.path.insert(0, os.path.join(ROOT, "bin"))
@@ -42,18 +44,13 @@ REGISTRY = os.environ.get("CREDENTIALS_REGISTRY", os.path.join(ROOT, "ops", "cre
 # value is proven before two-sided and multi-Worker credentials. Every credential is independent
 # (one value, one name), so this order is about blast radius and verification, not shared data.
 ORDER = [
+    # G items: platform-generated or copied from an existing home; no operator value needed.
     # Single-Worker secrets (own value only; no cross-service window)
-    "editorial-url",
-    "evidence-provider-url",
-    "operator-password-hash",
-    "dashboard-unsplash-key",
     "session-secret",
-    "stripe-webhook-secret",
-    "github-code-token",
+    "ops-token",
     "cloudflare-sites-token",
-    "site-signing-jwk",
-    "site-token-key",
     "tenant-assertion-jwk",
+    "site-token-key",
     # Dashboard + Editorial map: callee accepts old+new (no mismatch window)
     "editorial-platform-token",
     # Two-sided / shared Workers
@@ -61,7 +58,6 @@ ORDER = [
     "evidence-provider-token-editorial",
     "platform-internal-token",
     "ingest-token",
-    "ops-token",
     "gateway-assertion-token",
     # Sandbox (live then proof)
     "sandbox-token",
@@ -71,13 +67,20 @@ ORDER = [
     "gateway-editorial-token",
     "gateway-evidence-token",
     "gateway-evidence-token-proof",
-    "sandbox-github-read-token",
-    "sandbox-github-read-token-proof",
     # Evidence <-> CrawlSEO / dashboard
     "evidence-crawlseo-token",
     "workspace-gateway-token",
+    # V items: user/issuer provides the new value, kept at the end so G-only runs need no input.
+    "dashboard-unsplash-key",
+    "stripe-webhook-secret",
     "stripe-secret-key",
 ]
+
+# Classic Worker secrets that became plain vars in wrangler.jsonc. Deleted after the first
+# successful headless-platform deployment (which carries the vars), never before it.
+VAR_CLEANUP = {
+    "headless-platform": ["EDITORIAL_URL", "EVIDENCE_PROVIDER_URL"],
+}
 
 WORKER_DEFS = {
     "headless-platform": {
@@ -158,7 +161,12 @@ def describe(cred):
             store_name = next((n for n in store_names if n.endswith("-previous")), store_names[-1])
         else:
             store_name = next((n for n in store_names if not n.endswith("-previous")), store_names[0])
-        binding_map.setdefault(script, {})[secret_name] = store_name
+        binding_env = secret_name
+        # The new site-token-key store key has its own binding name so the classic
+        # SITE_TOKEN_KEY can stay present until the re-seal pass reports oldKey=0.
+        if secret_name == "SITE_TOKEN_KEY" and store_name == "site-token-key":
+            binding_env = "SITE_TOKEN_KEY_STORE"
+        binding_map.setdefault(script, {})[binding_env] = store_name
     hosts = []
     map_hosts = []
     for home in cred.get("homes") or []:
@@ -178,6 +186,8 @@ def describe(cred):
     rot_cfg = cred.get("rotation") or {}
     restarts = [a for a in (rot_cfg.get("restart") or []) if isinstance(a, str)]
     verifies = [a for a in (rot_cfg.get("verify") or []) if isinstance(a, str)]
+    source_home = rot_cfg.get("source_home") if isinstance(rot_cfg.get("source_home"), str) else None
+    reseal = cid == "site-token-key"
     if map_hosts:
         mode = "map"
         window = "none: Editorial token map accepts old+new (new added beside old before deploy; old removed after verify)"
@@ -192,12 +202,17 @@ def describe(cred):
         window = "none cross-service: only this Worker reads the value; binding wins on deploy and the old secret is deleted after verify"
     if hosts and len(workers) > 1:
         window = "brief browser window: host files written before deploy, all bound Workers deployed in one step, then host services restarted immediately (one value per name)"
+    if reseal:
+        mode = "worker-only"
+        window = "none cross-service: the deploy keeps the classic SITE_TOKEN_KEY readable beside the new store binding, the reseal route converts D1 rows, and the old classic secret is deleted only after it reports oldKey=0"
     return {
         "id": cid,
         "cred": cred,
         "move": move,
         "store_names": store_names,
         "value_source": move.get("new_value") or "generate",
+        "source_home": source_home,
+        "reseal": reseal,
         "workers": workers,
         "binding_map": binding_map,
         "old_secrets": old_secrets,
@@ -222,11 +237,19 @@ def load_plan():
 
 def print_plan(entries):
     print(f"Secrets Store rollout plan (store {STORE_ID}) — dry-run: no changes")
+    for script, secrets in VAR_CLEANUP.items():
+        if any(script in e["binding_map"] for e in entries):
+            print(
+                f"After the first {script} deploy, delete obsolete classic Worker secrets "
+                f"{', '.join(secrets)} (now plain vars in wrangler.jsonc)"
+            )
     for idx, e in enumerate(entries, 1):
         vs = e["value_source"]
         if vs == "value-env":
             ev = e.get("env_var") or env_name_for(e["id"])
             vs = f"value-env (from ${ev}; never printed)"
+        elif vs == "move":
+            vs = f"move from host home {e.get('source_home')} (same value, never printed)"
         print(f"\n[{idx}/{len(entries)}] {e['id']} — new value: {vs}")
         print(f"  store secret(s): {', '.join(e['store_names'])} (scope workers)")
         if e["map_hosts"]:
@@ -250,6 +273,9 @@ def print_plan(entries):
             print(f"    {n}. write host home {h['path']}:{h['key']} (before deploy; running service keeps old value until restart)"); n += 1
         scripts = list(e["binding_map"].keys())
         print(f"    {n}. deploy Worker(s) with binding(s): {', '.join(scripts)}"); n += 1
+        if e["reseal"]:
+            print(f"    {n}. call POST {platform_base()}/api/ops/reseal-site-secrets as OPS_TOKEN (dry-run; counts only)"); n += 1
+            print(f"    {n}. call POST {platform_base()}/api/ops/reseal-site-secrets with apply=true and require oldKey=0 (counts only)"); n += 1
         for action in e["restarts"]:
             if e["map_hosts"] and "editorial" in action:
                 continue
@@ -261,6 +287,74 @@ def print_plan(entries):
         for script, secret_name in e["old_secrets"]:
             print(f"    {n}. delete old classic Worker secret {script}:{secret_name}"); n += 1
         print(f"  window: {e['window']}")
+
+
+# --- Re-seal pass for site-token-key ------------------------------------------------------
+
+def platform_base():
+    return os.environ.get("PLATFORM_BASE_URL", "https://app.weareheadless.com").rstrip("/")
+
+
+def ops_token_value():
+    for name in ("ROLLOUT_OPS_TOKEN", "OPS_TOKEN"):
+        value = os.environ.get(name)
+        if value:
+            return value
+    creds = {cred["id"]: cred for cred in cr.load_registry(REGISTRY)}
+    for home in (creds.get("ops-token") or {}).get("homes") or []:
+        if not isinstance(home, str):
+            continue
+        kind = cr.parse_home(home)
+        if kind[0] == "host" and kind[2] == "OPS_TOKEN":
+            value = cr.home_value(home)
+            if value:
+                return value
+    return None
+
+
+def post_reseal(apply):
+    token = ops_token_value()
+    if not token:
+        raise RuntimeError("OPS_TOKEN is not available for reseal auth (set ROLLOUT_OPS_TOKEN)")
+    body = json.dumps({"apply": bool(apply)}).encode("utf-8")
+    request = urllib.request.Request(
+        f"{platform_base()}/api/ops/reseal-site-secrets",
+        data=body,
+        method="POST",
+        headers={
+            "authorization": f"Bearer {token}",
+            "content-type": "application/json",
+            "user-agent": "headless-credential-registry/1",
+        },
+    )
+    try:
+        with urllib.request.urlopen(request, timeout=60) as response:
+            raw = response.read().decode("utf-8")
+    except urllib.error.HTTPError as exc:
+        raise RuntimeError(f"reseal-site-secrets failed: HTTP {exc.code}") from exc
+    except Exception as exc:  # noqa: BLE001 - never include request headers
+        raise RuntimeError(f"reseal-site-secrets failed: {type(exc).__name__}") from exc
+    try:
+        report = json.loads(raw)
+    except ValueError as exc:
+        raise RuntimeError("reseal-site-secrets returned non-JSON") from exc
+    if not isinstance(report, dict):
+        raise RuntimeError("reseal-site-secrets returned an unexpected body")
+    return report
+
+
+def print_reseal(report, label):
+    def counts(key):
+        table = report.get(key) if isinstance(report.get(key), dict) else {}
+        return (
+            f"total={table.get('total')} current={table.get('current')} old={table.get('old')} "
+            f"unreadable={table.get('unreadable')} resealed={table.get('resealed')} conflicts={table.get('conflicts')}"
+        )
+    print(
+        f"  reseal {label}: dryRun={report.get('dryRun')} oldKey={report.get('oldKey')} "
+        f"unreadable={report.get('unreadable')}; sites {counts('sites')}; "
+        f"site_connections {counts('siteConnections')}"
+    )
 
 
 # --- JSONC config rendering for per-credential deploy -------------------------------------
@@ -328,6 +422,17 @@ def render_config(worker, bindings):
     return tmp
 
 
+def config_vars(worker):
+    base_path = os.path.join(worker["workdir"], worker["config"])
+    try:
+        with open(base_path, "r", encoding="utf-8") as fh:
+            cfg = json.loads(strip_jsonc(fh.read()))
+    except (OSError, ValueError):
+        return set()
+    vars_cfg = cfg.get("vars")
+    return set(vars_cfg) if isinstance(vars_cfg, dict) else set()
+
+
 def wrangler(argv, workdir, token_env):
     cmd = shlex.split(os.environ.get("WRANGLER_CMD", "npx wrangler")) + argv
     env = rot._command_env(token_env)
@@ -348,7 +453,7 @@ def run_action(action):
     return True
 
 
-def rollout_one(e, value, migrated_bindings):
+def rollout_one(e, value, migrated_bindings, state):
     cid = e["id"]
     print(f"\nApplying {cid} ...")
     # 1. Editorial map callees that accept old+new: add new beside old before deploying callers.
@@ -396,6 +501,16 @@ def rollout_one(e, value, migrated_bindings):
                 pass
         print(f"  deployed {script} with binding(s): {', '.join(sorted(e['binding_map'][script]))}")
 
+    # 4b. Re-seal site credentials with the new store key while the classic secret is still
+    #     readable; the old classic secret is deleted only if the pass reports oldKey=0.
+    if e["reseal"]:
+        dry = post_reseal(False)
+        print_reseal(dry, "dry-run")
+        report = post_reseal(True)
+        print_reseal(report, "apply")
+        if report.get("oldKey") != 0:
+            raise RuntimeError(f"reseal reported oldKey={report.get('oldKey')}; keeping the old classic secret")
+
     # 5. Callee/client restart immediately after deploy (single-value env names: this is the
     #    brief window; the callee is updated in the same step as the deploy).
     for action in e["restarts"]:
@@ -418,13 +533,34 @@ def rollout_one(e, value, migrated_bindings):
             if "editorial" in action:
                 run_action(action)
 
-    # 8. Delete old classic Worker secrets only after deploy + verification passed.
+    # 8. Delete old classic Worker secrets only after deploy + verification passed (for
+    #    site-token-key, only after the reseal pass above reported oldKey=0).
     for script, secret_name in e["old_secrets"]:
         worker = e["workers"][script]
         wrangler(["secret", "delete", secret_name, "--name", script,
                   "--config", worker["config"]],
                  worker["workdir"], worker["token_env"])
         print(f"  deleted old classic Worker secret {script}:{secret_name}")
+
+    # 9. Once the dashboard carrying the URL vars is deployed, remove the obsolete classic
+    #    Worker secrets those URLs used to live in. Done once per script per run.
+    for script in e["binding_map"]:
+        if script not in VAR_CLEANUP or script in state["var_cleanup_done"]:
+            continue
+        worker = e["workers"][script]
+        declared_vars = config_vars(worker)
+        done = True
+        for secret_name in VAR_CLEANUP[script]:
+            if secret_name not in declared_vars:
+                print(f"  kept classic Worker secret {script}:{secret_name} (not a plain var in {worker['config']} yet)")
+                done = False
+                continue
+            wrangler(["secret", "delete", secret_name, "--name", script,
+                      "--config", worker["config"]],
+                     worker["workdir"], worker["token_env"])
+            print(f"  deleted obsolete classic Worker secret {script}:{secret_name} (now a plain var)")
+        if done:
+            state["var_cleanup_done"].add(script)
 
 
 def main():
@@ -484,21 +620,29 @@ def main():
         if vs == "value-env":
             raw = os.environ.get(e["env_var"])
             if not raw:
-                missing.append((cid, e["env_var"]))
+                missing.append((cid, f"environment variable {e['env_var']} is not set"))
+            else:
+                values[cid] = raw
+        elif vs == "move":
+            source = e.get("source_home")
+            raw = cr.home_value(source) if source else None
+            if not raw:
+                missing.append((cid, f"source home {source or '(none)'} has no value"))
             else:
                 values[cid] = raw
         elif vs == "generate":
             values[cid] = secrets.token_urlsafe(32)
     if missing:
-        for cid, var in missing:
-            print(f"error: environment variable {var} is not set for credential {cid}", file=sys.stderr)
+        for cid, what in missing:
+            print(f"error: {what} for credential {cid}", file=sys.stderr)
         return 2
     migrated_bindings = {}
+    state = {"var_cleanup_done": set()}
     for e in plan:
         cid = e["id"]
         value = values.get(cid, "")
         try:
-            rollout_one(e, value, migrated_bindings)
+            rollout_one(e, value, migrated_bindings, state)
         except Exception as exc:  # noqa: BLE001 - report the failed credential, never a value
             print(f"FAILED {cid}: {exc}", file=sys.stderr)
             return 1

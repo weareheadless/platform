@@ -503,7 +503,8 @@ class SigningKeyRotateTest(unittest.TestCase):
         self.assertTrue(new["d"])
         self.assertNotEqual(new["x"], old["x"])
         self.assertNotEqual(new["y"], old["y"])
-        self.assertEqual(previous, old)
+        self.assertEqual(previous, self.public(old))
+        self.assertNotIn("d", previous)
         # the generated key is a usable P-256 private key
         def num(text):
             import base64
@@ -548,10 +549,11 @@ class SigningKeyRotateTest(unittest.TestCase):
         self.assertEqual(rows[0]["kid"], old["kid"])
         self.assertEqual(rows[0]["x"], old["x"])
         self.assertEqual(rows[0]["y"], old["y"])
-        self.assertTrue(rows[0]["has_d"])
+        self.assertIsNone(rows[0]["d"])
+        self.assertFalse(rows[0]["has_d"])
         self.assertEqual(rows[1]["kid"], f"ta-{today}-b")
         self.assertNotEqual(rows[1]["x"], old["x"])
-        for secret in (old["d"], rows[0]["d"], rows[1]["d"]):
+        for secret in (old["d"], rows[1]["d"]):
             self.assertNotIn(secret, proc.stdout + proc.stderr)
 
     def test_signing_key_refuses_missing_jwks_config(self):
