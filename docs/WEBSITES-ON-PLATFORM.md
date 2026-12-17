@@ -47,7 +47,11 @@ switch waits for the user's press.
    and static manifest (plus internal links) → same status (200, or 301 to its new URL when a URL
    must change), same `<title>`, meta description, canonical, hreflang, OG tags, H1, main text
    (normalised), image count and every image resolving, robots/sitemap equivalent, forms working
-   (submission to a test inbox). Zero unexplained diffs.
+   (submission to a test inbox). Zero unexplained diffs. For a switch, explanations may only be
+   `platform` (tags the new site adds, e.g. canonical/og:url) or `legacy-defect` (the old value was
+   broken, e.g. localhost OG images); `front-repo` and `design` diffs must be zero (the site's own
+   front is built to match), main text is compared on the page's main content, and an explanation
+   names exact URLs, never a wildcard.
 4. **Switch on the user's press:** add the hostnames to `wh-hosts`, move the Workers Custom
    Domains from the legacy Worker to `wh-dispatch`, verify live parity again, keep the legacy
    Worker deployed (no domain) as the rollback for 14 days.
