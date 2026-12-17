@@ -132,11 +132,11 @@ async function render(siteId: string, extra: { refused?: string | null } = {}): 
 
 function release(
   sqlite: Database.Database,
-  input: { id: string; siteId?: string; repo: string; sha: string; at: string; state?: string; kind?: string; restores?: string | null },
+  input: { id: string; siteId?: string; repo: string; sha: string; at: string; state?: string; kind?: string; restores?: string | null; source?: string },
 ): void {
   sqlite
     .prepare(
-      "INSERT INTO site_releases (id, site_id, proposal_id, repo, branch, sha, state, requested_by, created_at, finished_at, kind, restores) VALUES (?, ?, NULL, ?, 'main', ?, ?, 'owner', ?, ?, ?, ?)",
+      "INSERT INTO site_releases (id, site_id, proposal_id, repo, branch, sha, state, requested_by, created_at, finished_at, kind, restores, source) VALUES (?, ?, NULL, ?, 'main', ?, ?, 'owner', ?, ?, ?, ?, ?)",
     )
     .run(
       input.id,
@@ -148,6 +148,7 @@ function release(
       input.at,
       input.kind ?? "release",
       input.restores ?? null,
+      input.source ?? "container",
     );
 }
 
@@ -337,21 +338,21 @@ describe("the workspace's one review", () => {
     expect(html).toContain("no longer matches the preview");
   });
 
-  it("offers rollback only for a verified earlier release on the hosted provider path", async () => {
+  it("offers rollback only for a verified container release from the site's own repository", async () => {
     const { sqlite } = world();
-    release(sqlite, { id: "rel-live", repo: "owner/platform", sha: "1".repeat(40), at: "2026-12-10T15:00:00Z" });
-    release(sqlite, { id: "rel-old", repo: "owner/platform", sha: "2".repeat(40), at: "2026-12-09T10:00:00Z" });
+    release(sqlite, { id: "rel-live", repo: "owner/site", sha: "1".repeat(40), at: "2026-12-10T15:00:00Z" });
+    release(sqlite, { id: "rel-old", repo: "owner/site", sha: "2".repeat(40), at: "2026-12-09T10:00:00Z" });
     expect(await render("site-h")).toContain("Roll back");
 
-    // A row built by the site-repository workflow is not a hosted rollback target.
-    sqlite.prepare("UPDATE site_releases SET repo = 'owner/site', run_id = '77' WHERE id = 'rel-old'").run();
+    // A legacy workflow row is not a platform rollback target.
+    sqlite.prepare("UPDATE site_releases SET source = 'legacy' WHERE id = 'rel-old'").run();
     expect(await render("site-h")).not.toContain("Roll back");
   });
 
   it("hides rollback while another publish operation is active and shows a refusal honestly", async () => {
     const { sqlite } = world();
-    release(sqlite, { id: "rel-live", repo: "owner/platform", sha: "1".repeat(40), at: "2026-12-10T15:00:00Z" });
-    release(sqlite, { id: "rel-old", repo: "owner/platform", sha: "2".repeat(40), at: "2026-12-09T10:00:00Z" });
+    release(sqlite, { id: "rel-live", repo: "owner/site", sha: "1".repeat(40), at: "2026-12-10T15:00:00Z" });
+    release(sqlite, { id: "rel-old", repo: "owner/site", sha: "2".repeat(40), at: "2026-12-09T10:00:00Z" });
     sqlite
       .prepare("INSERT INTO publish_operations (id, site_id, customer_id, status, steps_json, requested_by, created_at) VALUES ('op-1', 'site-h', 'tenant-a', 'running', '[]', 'owner', '2026-12-14T00:00:00Z')")
       .run();

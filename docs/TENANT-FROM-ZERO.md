@@ -215,9 +215,20 @@ already does. It is removed. One mechanism for every tenant and every hosting:
   `POST /api/internal/site-revision` and the review-branch sweep, the coordinator's
   `wix-preview` routes and host-side preview. The repo's `build.yml` release stays as a manual
   fallback until container publish is proven, then goes too.
+- Removed (platform front release workflow, phase 5a): `.github/workflows/build.yml` (the platform
+  `Build front artifact` / `front-publish` workflow), `apps/web/src/lib/front-dispatch.ts`,
+  `apps/web/src/lib/front-approval.ts`, `packages/sites/scripts/check-workflow.mjs`, and the
+  hosted-workflow release/rollback branches in `site-release.ts` and `site-stage.ts`.
+  `site_releases.source` (migration 0060: `container` or `legacy`) now records how a release row
+  was built; platform/worker sites release and roll back only through their tenant workspace
+  container and are refused before any write or dispatch when no workspace is connected. Rollback
+  targets for platform sites must be `container` rows from the site's own repository; Wix sites
+  accept matching-repository `legacy` or `container` rows. The Wix site repository's own
+  `build.yml` release stays only as the documented fallback for Wix sites (Susi) until her first
+  container publish, then goes too.
 - Follow-up removal (once container publish is proven on Susi): remove the GitHub release path for
-  Wix workspace sites — the legacy non-container release branch in the dashboard — and the site
-  repo's `build.yml` release job. No other branch on tenant identity.
+  Wix workspace sites — the legacy non-container release branch in the dashboard — and the Wix
+  site repo's `build.yml` release job. No other branch on tenant identity.
 
 ## Status (2026-12-17)
 - 4a/4b live and proven on a disposable tenant via a real sign-up: project in ~11 s, site ready in

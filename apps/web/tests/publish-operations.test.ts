@@ -24,6 +24,8 @@ const state = vi.hoisted(() => ({
   wixItem: { en: "Alpha" } as Record<string, unknown>,
   fetchCalls: [] as { url: string; method: string; body: unknown }[],
   answers: [] as { status: number; body?: unknown }[],
+  containerRefuse: null as null | { status: number; body?: unknown },
+  lastGrantId: null as string | null,
 }));
 
 vi.mock("@/lib/db", async (importOriginal) => ({
@@ -86,7 +88,7 @@ const { createPending, readPending } = await import("@/lib/site-pending");
 const { createProposal, markStaged, readProposal } = await import("@/lib/code-proposals");
 const { readSiteById } = await import("@/lib/sites");
 const { latestRelease, refreshRelease, releaseForReview } = await import("@/lib/site-release");
-const { frontRunName } = await import("@/lib/front-dispatch");
+const { applyContainerPublishResult } = await import("@/lib/publish-result");
 
 type SiteRow = Parameters<typeof createPending>[1];
 
@@ -108,33 +110,19 @@ function makeWorld(provider = "wix", codeRepo: string | null = null) {
   state.wixItem = { en: "Alpha" };
   state.fetchCalls = [];
   state.answers = [];
+  state.containerRefuse = null;
+  state.lastGrantId = null;
   state.env = {};
   return { database, sqlite };
 }
 
 const contentBody = { contract: "content-v1" as const, digest: "", body: { settings: { title: "Fixture" }, menus: {}, entries: {} } };
 
-const PLATFORM = "owner/platform";
 const MIXED_IDENTITY = "rev-mixed-11112222";
 const MIXED_BASE = "db6e9511475f4061130c57ca453a1ae959652e14";
 const STAGED_SHA = "3f786850e387550fdab836ed7e6dc881de23001b";
 const MERGED_SHA = "4a897961f4986610ebc948fe8f7dd992ef34112c";
 const TREE = "9b2b1a3f4c5d6e7f8091a2b3c4d5e6f708192a3b";
-
-function hostedRun(id: number, status = "queued", conclusion: string | null = null) {
-  return {
-    id,
-    event: "workflow_dispatch",
-    path: ".github/workflows/build.yml",
-    head_branch: "main",
-    display_title: frontRunName({ site: "site-a", sha: MERGED_SHA, tree: TREE }),
-    created_at: new Date(Date.now() - 1_000).toISOString(),
-    status,
-    conclusion,
-    html_url: `https://github.com/${PLATFORM}/actions/runs/${id}`,
-    head_sha: "platform-main-head-is-not-the-site-commit",
-  };
-}
 
 async function freezeContentReview(
   database: import("@/lib/d1").D1Database,
@@ -232,8 +220,6 @@ function contentCall(id = "row-1") {
 
 beforeEach(async () => {
   process.env.GITHUB_CODE_TOKEN = "test-token";
-  process.env.GITHUB_PLATFORM_REPO = PLATFORM;
-  delete process.env.GITHUB_PLATFORM_REF;
   const pair = (await crypto.subtle.generateKey({ name: "ECDSA", namedCurve: "P-256" }, true, ["sign", "verify"])) as CryptoKeyPair;
   const { d, ...rest } = (await crypto.subtle.exportKey("jwk", pair.privateKey)) as JsonWebKey;
   process.env.SITE_SIGNING_JWK = JSON.stringify({ ...rest, d, kid: "publish-operations-test" });
@@ -241,7 +227,14 @@ beforeEach(async () => {
     "fetch",
     vi.fn(async (input: string | URL | Request, init?: RequestInit) => {
       const url = String(input);
-      state.fetchCalls.push({ url, method: init?.method ?? "GET", body: init?.body ? JSON.parse(String(init.body)) : null });
+      const body = init?.body ? JSON.parse(String(init.body)) : null;
+      state.fetchCalls.push({ url, method: init?.method ?? "GET", body });
+      if (url.endsWith("/publish")) {
+        if (state.containerRefuse) return answer(state.containerRefuse.status, state.containerRefuse.body);
+        const grant = (body as { grant?: { id?: string; commit?: string; dryRun?: boolean } } | null)?.grant ?? {};
+        state.lastGrantId = typeof grant.id === "string" ? grant.id : null;
+        return answer(202, { accepted: true, state: "running", grantId: grant.id, commit: grant.commit, dryRun: grant.dryRun });
+      }
       const next = state.answers.shift();
       if (!next) throw new Error(`unexpected request: ${url}`);
       return answer(next.status, next.body);
@@ -252,7 +245,6 @@ beforeEach(async () => {
 afterEach(() => {
   vi.unstubAllGlobals();
   delete process.env.GITHUB_CODE_TOKEN;
-  delete process.env.GITHUB_PLATFORM_REPO;
   delete process.env.SITE_SIGNING_JWK;
 });
 
@@ -911,6 +903,12 @@ describe("mixed content and code review under one operation", () => {
   async function mixedWorld() {
     const made = makeWorld("emdash", "owner/site");
     const database = made.database;
+    made.sqlite.prepare("UPDATE sites SET hosting = 'platform' WHERE id = 'site-a'").run();
+    made.sqlite
+      .prepare(
+        "INSERT INTO site_agents (site_id, workspace_id, base_url, token, token_sealed, conversation_id, created_at, updated_at) VALUES ('site-a', 'tenant-a', 'https://workspace.invalid/v1/workspace', 'workspace-token', NULL, NULL, 'now', 'now')",
+      )
+      .run();
     const site = (await readSiteById(database, "site-a"))!;
     const pending = await createPending(
       database,
@@ -970,13 +968,16 @@ describe("mixed content and code review under one operation", () => {
     return { database, site, pending, proposal, review, operation: operation.operation!, drafts };
   }
 
-  it("applies content and starts code release, reports partial when the build dispatch fails, and retries only the code half", async () => {
-    const { database, pending, proposal, review, operation, drafts } = await mixedWorld();
-    state.answers = [
+  function gitAnswers() {
+    return [
       { status: 200, body: { sha: MERGED_SHA } },
       { status: 200, body: { tree: { sha: TREE } } },
-      { status: 500, body: { message: "dispatch unavailable" } },
     ];
+  }
+
+  it("applies content and starts the container release, then settles both when the container reports success", async () => {
+    const { database, pending, proposal, review, operation, drafts } = await mixedWorld();
+    state.answers = gitAnswers();
     const watchers: { kind: string; releaseId: string; proposalId: string }[] = [];
 
     await runPublishOperation(database, operation.id, {
@@ -988,102 +989,100 @@ describe("mixed content and code review under one operation", () => {
 
     expect(drafts.published).toEqual(["pages/pg_home"]);
     expect((await readPending(database, pending.id))!.status).toBe("applied");
-    const partial = (await readPublishOperation(database, operation.id))!;
-    expect(partial.status).toBe("partial");
-    expect(partial.error).toContain("Content changes are live");
-    expect(partial.error).toContain("did not confirm the release");
-    const failed = (await readReview(database, review.id))!;
-    expect(failed.status).toBe("failed");
-    expect(failed.error).toContain("Content changes are live");
-    expect((state.sqlite.prepare("SELECT COUNT(*) AS n FROM site_releases WHERE site_id = 'site-a'").get() as { n: number }).n).toBe(0);
-    expect(partial.steps).toEqual(
-      expect.arrayContaining([
-        expect.objectContaining({ name: "content:call:0", status: "succeeded" }),
-        expect.objectContaining({ name: "code:merge", status: "succeeded" }),
-        expect.objectContaining({ name: "code:dispatch", status: "uncertain" }),
-      ]),
-    );
-
-    state.fetchCalls = [];
-    state.answers = [{ status: 200, body: { workflow_runs: [hostedRun(88)] } }];
-    await retryPublishOperation(database, operation.id);
-    await runPublishOperation(database, operation.id, {
-      drafts: drafts.gateway,
-      enqueue: async (job) => {
-        watchers.push(job);
-      },
-    });
-
-    // Content already applied: no second CMS publish, no second merge; the dispatch is reconciled.
-    expect(drafts.published).toEqual(["pages/pg_home"]);
-    expect(state.fetchCalls.map((call) => `${call.method} ${new URL(call.url).pathname}`)).toEqual([
-      `GET /repos/${PLATFORM}/actions/workflows/build.yml/runs`,
-    ]);
-    const release = await releaseForReview(database, review.id);
-    expect(release?.state).toBe("dispatched");
-    expect(release?.repo).toBe(PLATFORM);
-    expect(release?.runId).toBe("88");
-    expect(watchers).toHaveLength(1);
-    expect((await readPublishOperation(database, operation.id))!.status).toBe("running");
+    const active = (await readPublishOperation(database, operation.id))!;
+    expect(active.status).toBe("running");
+    expect(active.releaseId).toBeTruthy();
     expect((await readReview(database, review.id))!.status).toBe("publishing");
+    const release = (await releaseForReview(database, review.id))!;
+    expect(release).toMatchObject({
+      id: active.releaseId,
+      repo: "owner/site",
+      sha: MERGED_SHA,
+      state: "running",
+      kind: "release",
+      source: "container",
+    });
+    expect(watchers).toEqual([{ kind: "release-watch", siteId: "site-a", releaseId: release.id, proposalId: proposal.id }]);
+    expect(state.fetchCalls.map((call) => `${call.method} ${new URL(call.url).pathname}`)).toEqual([
+      "PUT /repos/owner/site/pulls/7/merge",
+      `GET /repos/owner/site/git/commits/${MERGED_SHA}`,
+      "POST /v1/workspace/publish",
+    ]);
 
-    state.answers = [{ status: 200, body: hostedRun(88, "completed", "success") }];
-    await refreshRelease(database, release!);
+    await applyContainerPublishResult(database, "tenant-a", {
+      grantId: state.lastGrantId!,
+      state: "succeeded",
+      commit: MERGED_SHA,
+      url: "https://site.test/",
+    });
     expect((await readReview(database, review.id))!.status).toBe("published");
+    expect((await readPublishOperation(database, operation.id))!.status).toBe("succeeded");
     expect((await readProposal(database, proposal.id))!.status).toBe("released");
   });
 
-  it("reports partial honestly when content is live but the release build later fails", async () => {
+  it("reports partial honestly when content is live but the container refuses the publish", async () => {
     const { database, pending, review, operation, drafts } = await mixedWorld();
-    state.answers = [
-      { status: 200, body: { sha: MERGED_SHA } },
-      { status: 200, body: { tree: { sha: TREE } } },
-      { status: 200, body: { workflow_run_id: 99, run_url: `https://api.github.com/repos/${PLATFORM}/actions/runs/99` } },
-    ];
+    state.answers = gitAnswers();
+    state.containerRefuse = { status: 503, body: { error: "publish_unavailable" } };
+
+    await runPublishOperation(database, operation.id, { drafts: drafts.gateway, enqueue: async () => undefined });
+
+    expect(drafts.published).toEqual(["pages/pg_home"]);
+    expect((await readPending(database, pending.id))!.status).toBe("applied");
+    const partial = (await readPublishOperation(database, operation.id))!;
+    expect(partial.status).toBe("partial");
+    expect(partial.error).toContain("Content changes are live");
+    expect(partial.error).toContain("refused");
+    expect((await readReview(database, review.id))!.status).toBe("failed");
+    const release = (await releaseForReview(database, review.id))!;
+    expect(release).toMatchObject({ state: "failed", source: "container" });
+    expect((await canRetryOperation(partial))).toBe(false);
+  });
+
+  it("reports partial honestly when content is live but the container publish later fails", async () => {
+    const { database, pending, review, operation, drafts } = await mixedWorld();
+    state.answers = gitAnswers();
     await runPublishOperation(database, operation.id, { drafts: drafts.gateway, enqueue: async () => undefined });
     const release = (await releaseForReview(database, review.id))!;
     expect((await readPending(database, pending.id))!.status).toBe("applied");
     expect((await readPublishOperation(database, operation.id))!.status).toBe("running");
 
-    state.answers = [
-      { status: 200, body: hostedRun(99, "completed", "failure") },
-      { status: 200, body: { jobs: [{ steps: [{ name: "Publish on Wix", conclusion: "failure" }] }] } },
-    ];
-    await refreshRelease(database, release);
+    await applyContainerPublishResult(database, "tenant-a", {
+      grantId: state.lastGrantId!,
+      state: "failed",
+      commit: MERGED_SHA,
+      detail: "The site build failed.",
+    });
 
     const op = (await readPublishOperation(database, operation.id))!;
     expect(op.status).toBe("partial");
     expect(op.error).toContain("Content changes are live");
-    expect(op.error).toContain('The build failed at "Publish on Wix"');
+    expect(op.error).toContain("The site build failed.");
     const failed = (await readReview(database, review.id))!;
     expect(failed.status).toBe("failed");
     expect(failed.error).toContain("Content changes are live");
   });
 
-  it("keeps both failures honest when a mixed release also fails after an uncertain content write", async () => {
+  it("keeps both failures honest when the container release fails after an uncertain content write", async () => {
     const { database, review, operation, drafts } = await mixedWorld();
     drafts.fail("pages/pg_home");
-    state.answers = [
-      { status: 200, body: { sha: MERGED_SHA } },
-      { status: 200, body: { tree: { sha: TREE } } },
-      { status: 200, body: { workflow_run_id: 99, run_url: `https://api.github.com/repos/${PLATFORM}/actions/runs/99` } },
-    ];
+    state.answers = gitAnswers();
     await runPublishOperation(database, operation.id, { drafts: drafts.gateway, enqueue: async () => undefined });
-    const release = (await releaseForReview(database, review.id))!;
     const active = (await readPublishOperation(database, operation.id))!;
     expect(active.status).toBe("running");
     expect(active.error).toContain("network reset");
 
-    state.answers = [
-      { status: 200, body: hostedRun(99, "completed", "failure") },
-      { status: 200, body: { jobs: [{ steps: [{ name: "Publish on Wix", conclusion: "failure" }] }] } },
-    ];
-    await refreshRelease(database, release);
+    await applyContainerPublishResult(database, "tenant-a", {
+      grantId: state.lastGrantId!,
+      state: "failed",
+      commit: MERGED_SHA,
+      detail: "The site build failed.",
+    });
 
     const failed = (await readPublishOperation(database, operation.id))!;
     expect(failed.status).toBe("partial");
     expect(failed.error).toContain("network reset");
-    expect(failed.error).toContain('The build failed at "Publish on Wix"');
+    expect(failed.error).toContain("The site build failed.");
     expect((await readReview(database, review.id))!.status).toBe("failed");
   });
 
@@ -1100,54 +1099,42 @@ describe("mixed content and code review under one operation", () => {
     expect(await isCurrentReview(database, "site-a", { kind: "code", id: proposal.id })).toBe(true);
   });
 
-  it("retries a mixed operation only from the explicit retry press, for either half's change page", async () => {
+  it("refuses an explicit retry press for a mixed operation whose container publish was refused", async () => {
     const { database, pending, proposal, review, operation, drafts } = await mixedWorld();
-    state.answers = [
-      { status: 200, body: { sha: MERGED_SHA } },
-      { status: 200, body: { tree: { sha: TREE } } },
-      { status: 500, body: { message: "dispatch unavailable" } },
-    ];
+    state.answers = gitAnswers();
+    state.containerRefuse = { status: 503, body: { error: "publish_unavailable" } };
     await runPublishOperation(database, operation.id, { drafts: drafts.gateway, enqueue: async () => undefined });
     expect((await readPublishOperation(database, operation.id))!.status).toBe("partial");
     expect((await readReview(database, review.id))!.status).toBe("failed");
+    expect((await readPending(database, pending.id))!.status).toBe("applied");
 
     state.fetchCalls = [];
-    state.answers = [{ status: 200, body: { workflow_runs: [hostedRun(89)] } }];
     const { retryPublishAction } = await import("@/app/c/[customerId]/preview/actions");
     await retryPublishAction("tenant-a", "site-a", proposal.id, review.id).catch((error: unknown) => {
       if (error instanceof Error && error.message.startsWith("NEXT_REDIRECT")) return null;
       throw error;
     });
 
-    // The retry press resumed only the unfinished dispatch; content stayed applied and the
-    // 5xx dispatch was reconciled against the run list instead of sent twice.
+    // The refused container dispatch is not retried behind the owner's back or on the same press.
+    expect(state.fetchCalls.filter((call) => call.url.includes("api.github.com") || call.url.endsWith("/publish"))).toEqual([]);
     expect(drafts.published).toEqual(["pages/pg_home"]);
-    expect(state.fetchCalls.map((call) => `${call.method} ${new URL(call.url).pathname}`)).toEqual([
-      `GET /repos/${PLATFORM}/actions/workflows/build.yml/runs`,
-    ]);
-    expect((await readPublishOperation(database, operation.id))!.status).toBe("running");
-    expect((await readReview(database, review.id))!.status).toBe("publishing");
     expect((await readPending(database, pending.id))!.status).toBe("applied");
+    expect((await readPublishOperation(database, operation.id))!.status).toBe("partial");
+    expect((await readReview(database, review.id))!.status).toBe("failed");
     const messages = state.sqlite.prepare("SELECT body FROM chat_messages WHERE site_id = 'site-a' ORDER BY rowid").all() as { body: string }[];
-    expect(messages.some((row) => row.body.includes("Retrying:"))).toBe(true);
-    // No success claim while the code release is still building.
-    expect(messages.at(-1)?.body).not.toContain("It is live on the site now.");
+    expect(messages.some((row) => row.body.includes("cannot be retried safely"))).toBe(true);
   });
 
   it("reports partial when code succeeds and content fails, and retries only the content half", async () => {
     const { database, pending, review, operation, drafts } = await mixedWorld();
     drafts.fail("pages/pg_home", { applyBeforeThrow: false });
-    state.answers = [
-      { status: 200, body: { sha: MERGED_SHA } },
-      { status: 200, body: { tree: { sha: TREE } } },
-      { status: 200, body: { workflow_run_id: 90, run_url: `https://api.github.com/repos/${PLATFORM}/actions/runs/90` } },
-    ];
+    state.answers = gitAnswers();
     await runPublishOperation(database, operation.id, { drafts: drafts.gateway, enqueue: async () => undefined });
 
     expect(drafts.published).toEqual(["pages/pg_home"]);
     const release = await releaseForReview(database, review.id);
     expect(release).not.toBeNull();
-    expect(release?.state).toBe("dispatched");
+    expect(release?.state).toBe("running");
     const active = (await readPublishOperation(database, operation.id))!;
     expect(active.status).toBe("running");
     expect(active.error).toContain("code release was started");
@@ -1157,9 +1144,12 @@ describe("mixed content and code review under one operation", () => {
     expect((state.sqlite.prepare("SELECT COUNT(*) AS n FROM site_releases WHERE site_id = 'site-a'").get() as { n: number }).n).toBe(1);
 
     /* The release must finish before the operation becomes retryable for its unfinished content. */
-    state.fetchCalls = [];
-    state.answers = [{ status: 200, body: hostedRun(90, "completed", "success") }];
-    await refreshRelease(database, release!);
+    await applyContainerPublishResult(database, "tenant-a", {
+      grantId: state.lastGrantId!,
+      state: "succeeded",
+      commit: MERGED_SHA,
+      url: "https://site.test/",
+    });
     const partial = (await readPublishOperation(database, operation.id))!;
     expect(partial.status).toBe("partial");
     expect(partial.error).toContain("code release was started");
@@ -1171,7 +1161,7 @@ describe("mixed content and code review under one operation", () => {
     await retryPublishOperation(database, operation.id);
     await runPublishOperation(database, operation.id, { drafts: drafts.gateway, enqueue: async () => undefined });
 
-    // The code release already exists: no GitHub call repeats; only the failed CMS call is retried.
+    // The code release already exists: no GitHub or workspace call repeats; only the failed CMS call is retried.
     expect(state.fetchCalls).toEqual([]);
     expect(drafts.published).toEqual(["pages/pg_home", "pages/pg_home"]);
     expect((await readPending(database, pending.id))!.status).toBe("applied");
@@ -1181,20 +1171,16 @@ describe("mixed content and code review under one operation", () => {
     expect((await readReview(database, review.id))!.status).toBe("published");
   });
 
-  it("keeps code progress and release_id on a stale CMS conflict after dispatch, and never repeats GitHub on retry", async () => {
+  it("keeps code progress and release_id on a stale CMS conflict after the container publish, and never repeats publishing on retry", async () => {
     const { database, pending, review, operation, drafts } = await mixedWorld();
     drafts.fail("pages/pg_home", { kind: "conflict" });
-    state.answers = [
-      { status: 200, body: { sha: MERGED_SHA } },
-      { status: 200, body: { tree: { sha: TREE } } },
-      { status: 200, body: { workflow_run_id: 91, run_url: `https://api.github.com/repos/${PLATFORM}/actions/runs/91` } },
-    ];
+    state.answers = gitAnswers();
     await runPublishOperation(database, operation.id, { drafts: drafts.gateway, enqueue: async () => undefined });
 
     expect(drafts.published).toEqual(["pages/pg_home"]);
     expect((await readPending(database, pending.id))!.status).toBe("stale");
     const release = await releaseForReview(database, review.id);
-    expect(release?.state).toBe("dispatched");
+    expect(release?.state).toBe("running");
     const active = (await readPublishOperation(database, operation.id))!;
     expect(active.status).toBe("running");
     expect(active.releaseId).toBe(release!.id);
@@ -1207,11 +1193,13 @@ describe("mixed content and code review under one operation", () => {
       ]),
     );
     expect((await readReview(database, review.id))!.status).toBe("publishing");
-    expect(state.fetchCalls).toHaveLength(3);
 
-    state.fetchCalls = [];
-    state.answers = [{ status: 200, body: hostedRun(91, "completed", "success") }];
-    await refreshRelease(database, release!);
+    await applyContainerPublishResult(database, "tenant-a", {
+      grantId: state.lastGrantId!,
+      state: "succeeded",
+      commit: MERGED_SHA,
+      url: "https://site.test/",
+    });
     const partial = (await readPublishOperation(database, operation.id))!;
     expect(partial.status).toBe("partial");
     expect(partial.releaseId).toBe(release!.id);
@@ -1229,20 +1217,16 @@ describe("mixed content and code review under one operation", () => {
     expect((await readReview(database, review.id))!.status).toBe("failed");
   });
 
-  it("keeps code progress and release_id on an unverifiable CMS publish after dispatch, and retries only the content half", async () => {
+  it("keeps code progress and release_id on an unverifiable CMS publish after the container release, and retries only the content half", async () => {
     const { database, pending, review, operation, drafts } = await mixedWorld();
     drafts.fail("pages/pg_home", { kind: "verification", applyBeforeThrow: true });
-    state.answers = [
-      { status: 200, body: { sha: MERGED_SHA } },
-      { status: 200, body: { tree: { sha: TREE } } },
-      { status: 200, body: { workflow_run_id: 92, run_url: `https://api.github.com/repos/${PLATFORM}/actions/runs/92` } },
-    ];
+    state.answers = gitAnswers();
     await runPublishOperation(database, operation.id, { drafts: drafts.gateway, enqueue: async () => undefined });
 
     expect(drafts.published).toEqual(["pages/pg_home"]);
     expect((await readPending(database, pending.id))!.status).toBe("pending");
     const release = await releaseForReview(database, review.id);
-    expect(release?.state).toBe("dispatched");
+    expect(release?.state).toBe("running");
     const active = (await readPublishOperation(database, operation.id))!;
     expect(active.status).toBe("running");
     expect(active.releaseId).toBe(release!.id);
@@ -1252,11 +1236,13 @@ describe("mixed content and code review under one operation", () => {
       expect.arrayContaining([expect.objectContaining({ name: "content:call:0", status: "uncertain" })]),
     );
     expect((await readReview(database, review.id))!.status).toBe("publishing");
-    expect(state.fetchCalls).toHaveLength(3);
 
-    state.fetchCalls = [];
-    state.answers = [{ status: 200, body: hostedRun(92, "completed", "success") }];
-    await refreshRelease(database, release!);
+    await applyContainerPublishResult(database, "tenant-a", {
+      grantId: state.lastGrantId!,
+      state: "succeeded",
+      commit: MERGED_SHA,
+      url: "https://site.test/",
+    });
     const partial = (await readPublishOperation(database, operation.id))!;
     expect(partial.status).toBe("partial");
     expect(partial.releaseId).toBe(release!.id);
@@ -1270,14 +1256,13 @@ describe("mixed content and code review under one operation", () => {
     expect(retried.error).toBeNull();
     await runPublishOperation(database, operation.id, { drafts: drafts.gateway, enqueue: async () => undefined });
 
-    // Code already released: no GitHub call repeats; content reconciles without a second POST.
+    // Code already released: no GitHub or workspace call repeats; content reconciles without a second POST.
     expect(state.fetchCalls).toEqual([]);
     expect(drafts.published).toEqual(["pages/pg_home"]);
     expect((await readPending(database, pending.id))!.status).toBe("applied");
     const done = (await readPublishOperation(database, operation.id))!;
     expect(done.status).toBe("succeeded");
-    expect((await state.sqlite.prepare("SELECT COUNT(*) AS n FROM site_releases WHERE site_id = 'site-a'").get() as { n: number }).n).toBe(1);
+    expect((state.sqlite.prepare("SELECT COUNT(*) AS n FROM site_releases WHERE site_id = 'site-a'").get() as { n: number }).n).toBe(1);
     expect((await readReview(database, review.id))!.status).toBe("published");
   });
 });
-

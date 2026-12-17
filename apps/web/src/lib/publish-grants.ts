@@ -328,8 +328,8 @@ export function siteHosting(site: { provider: string; hosting?: string | null })
  *
  * A platform site has no publish credential of its own: the container builds the granted commit,
  * packs the front and uploads the artifact to the dashboard, which holds the sites credential and
- * installs it on that site only. It needs its workspace row; a platform site without one keeps
- * the legacy hosted workflow until the workspace exists.
+ * installs it on that site only. It needs its workspace row; a platform site without one cannot
+ * release or roll back and is refused before any write or dispatch.
  */
 export async function isPlatformWorkspaceSite(
   database: D1Database,

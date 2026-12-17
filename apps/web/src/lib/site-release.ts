@@ -20,21 +20,18 @@ import type { D1Database } from "./d1";
 import { releaseBranch, type CodeProposal } from "./code-proposals";
 import { first, nowIso } from "./db";
 import { requestContainerPublish } from "./container-publish";
-import { isContainerPublishSite, isWixWorkspaceSite, readWixAppId } from "./publish-grants";
+import { isContainerPublishSite, isWixWorkspaceSite, readWixAppId, siteHosting } from "./publish-grants";
 import { readTenantCredentialSealed } from "./tenant-credentials";
 import { readSiteAgent } from "./site-agent-api";
 import { WIX_CLI_KIND, WIX_CLI_PROVIDER } from "./wix-cli-api-key";
-import { requireSetting, setting } from "./env";
-import { frontChange, repositoryName, type FrontChange } from "./front-approval";
-import { dispatchFrontRelease, reconcileFrontRelease, reviewedFrontChange } from "./front-dispatch";
-import { readReview, settleClaimedReview } from "./site-reviews";
+import { requireSetting } from "./env";
+import { settleClaimedReview } from "./site-reviews";
 import type { SiteRow } from "./sites";
 
-/** A hosted EmDash site has its front built by the platform's protected workflow; a connected
- *  site (Wix) keeps using its own repository workflow. */
-export function isHostedSite(site: Pick<SiteRow, "provider" | "code_repo">): boolean {
-  return site.provider === "emdash" && Boolean(site.code_repo);
-}
+/** A platform (or own-Worker) site publishes only through its tenant workspace container; a Wix
+ *  site without a workspace keeps the repository's own workflow as the documented fallback. */
+const PLATFORM_NO_WORKSPACE =
+  "This site publishes through its tenant workspace container, but no workspace is connected, so nothing can be released.";
 
 const API = "https://api.github.com";
 /** The workflow a site's repository runs to publish itself. */
@@ -62,6 +59,9 @@ export type SiteRelease = {
   restores: string | null;
   /** The exact stored review claimed for this release; null for rollbacks or no stored review. */
   reviewId: string | null;
+  /** How the release was built: in the tenant container under a grant, or by the repository's
+   *  own workflow (the Wix fallback). Rollback targets must come from the site's own path. */
+  source: "container" | "legacy";
   /** The URL the container reported publishing to, when a container publish named one. */
   publishedUrl?: string | null;
   /** A dry-run container preview's id and URL, when the publish was a dry run. */
@@ -86,6 +86,7 @@ type Row = {
   kind: "release" | "rollback" | null;
   restores: string | null;
   review_id: string | null;
+  source?: "container" | "legacy" | null;
   published_url?: string | null;
   preview_id?: string | null;
   preview_url?: string | null;
@@ -109,6 +110,7 @@ function show(row: Row): SiteRelease {
     kind: row.kind === "rollback" ? "rollback" : "release",
     restores: row.restores,
     reviewId: row.review_id ?? null,
+    source: row.source === "container" ? "container" : "legacy",
     publishedUrl: row.published_url ?? null,
     previewId: row.preview_id ?? null,
     previewUrl: row.preview_url ?? null,
@@ -399,22 +401,21 @@ export async function latestRelease(database: D1Database, siteId: string): Promi
  * other provider path is refused before any repository write.
  */
 export function rollbackTargetProblem(
-  site: Pick<SiteRow, "id" | "provider" | "code_repo">,
-  target: Pick<SiteRelease, "siteId" | "repo" | "sha" | "state" | "runId"> | null,
+  site: Pick<SiteRow, "id" | "provider" | "code_repo"> & { hosting?: string | null },
+  target: Pick<SiteRelease, "siteId" | "repo" | "sha" | "state" | "source"> | null,
 ): string | null {
   if (!site.code_repo) return "This site has no repository mapped, so there is nothing to roll back.";
   if (!target) return "There is no verified earlier release to put back.";
   if (target.siteId !== site.id) return "That release belongs to another site, so nothing was rolled back.";
   if (target.state !== "succeeded") return "Only a release that was verified live can be restored.";
   if (!target.sha) return "That release did not record a commit, so it cannot be restored.";
-  if (isHostedSite(site)) {
-    /* A platform site's container publish records the site's own repository and no workflow run;
-       a workflow row on that repository (with a run id) was built by the site's own workflow. */
-    if (target.repo === site.code_repo && target.runId) {
-      return "That release was not built by the hosted platform workflow, so it cannot be restored here.";
-    }
-  } else if (target.repo !== site.code_repo) {
+  if (target.repo !== site.code_repo) {
     return "That release belongs to a different repository, so it cannot be restored here.";
+  }
+  /* A platform site publishes only through its tenant container, so only a container release can
+     be put back. A Wix site may still have legacy workflow releases alongside container ones. */
+  if (siteHosting(site) !== "wix" && target.source !== "container") {
+    return "That release was not built in the site's container, so it cannot be restored here.";
   }
   return null;
 }
@@ -471,22 +472,12 @@ export async function refreshRelease(database: D1Database, release: SiteRelease)
   try {
     /* A container publish reports its own result to the internal route; it has no GitHub Actions
        run to read, and its state lives on the release row until that report lands. */
-    const containerGrant = await first<{ id: string }>(
-      database.prepare("SELECT id FROM publish_grants WHERE release_id = ?1 LIMIT 1").bind(release.id),
-    );
-    if (containerGrant) return release;
-    const site = await first<{ provider: string; code_repo: string | null }>(
-      database.prepare("SELECT provider, code_repo FROM sites WHERE id = ?1").bind(release.siteId),
-    );
-    /* A hosted front is built by the protected platform workflow: its run's head is the platform
-       commit, while the approved site commit and tree are verified inside the workflow. A connected
-       site's own run still has to report the approved commit as its head. */
-    const hostedRun = Boolean(site && site.provider === "emdash" && site.code_repo && site.code_repo !== release.repo);
+    if (release.source === "container") return release;
     let run: Run | null = null;
     if (release.runId) {
       const answered = await codeGithub(`/repos/${release.repo}/actions/runs/${release.runId}`);
       if (answered.ok) run = (await answered.json()) as Run;
-    } else if (release.sha && !hostedRun) {
+    } else if (release.sha) {
       /* The dispatch answers before the run exists. The run is found by the commit it builds,
          which is also the proof that this release built the change the owner pressed. */
       const listed = await codeGithub(`/repos/${release.repo}/actions/runs?head_sha=${encodeURIComponent(release.sha)}&per_page=5`);
@@ -500,7 +491,7 @@ export async function refreshRelease(database: D1Database, release: SiteRelease)
        the newer head of main, is somebody else's build: accepting its success would call the
        site live on a commit nobody pressed for. */
     const built = run.head_sha ?? "";
-    if (!hostedRun && release.sha && built && !built.startsWith(release.sha.slice(0, 7)) && !built.startsWith(release.sha)) {
+    if (release.sha && built && !built.startsWith(release.sha.slice(0, 7)) && !built.startsWith(release.sha)) {
       return remember(database, {
         ...release,
         runId: String(run.id),
@@ -630,23 +621,7 @@ export async function preflightRelease(
     }
     return { release: null, error: null };
   }
-  if (isHostedSite(site)) {
-    try {
-      if (!reviewId) throw new Error("This hosted change has no claimed review, so nothing can be released.");
-      const review = await readReview(database, reviewId);
-      reviewedFrontChange({ site, proposal, review });
-    } catch (error) {
-      return { release: null, error: failureMessage(error) };
-    }
-    const platform = (await setting("GITHUB_PLATFORM_REPO")) ?? "";
-    if (!repositoryName(platform)) {
-      return {
-        release: null,
-        error: "The platform repository that runs the front build (GITHUB_PLATFORM_REPO) is not configured, so no release can be started.",
-      };
-    }
-    return { release: null, error: null };
-  }
+  if (siteHosting(site) !== "wix") return { release: null, error: PLATFORM_NO_WORKSPACE };
   const priorWorkflow = journal ? await journal.read("code:workflow") : null;
   if (priorWorkflow?.status === "succeeded") return { release: null, error: null };
   await journal?.begin("code:workflow");
@@ -706,18 +681,11 @@ export async function startRelease(
   }
 
   const containerPublish = await isContainerPublishSite(database, site);
-  const hosted = isHostedSite(site) && !containerPublish;
-  let reviewedFront: FrontChange | null = null;
-  if (hosted) {
-    try {
-      const review = reviewId ? await readReview(database, reviewId) : null;
-      reviewedFront = reviewedFrontChange({ site, proposal, review });
-    } catch (error) {
-      const detail = failureMessage(error);
-      await journal?.finish("code:dispatch", { status: "failed", detail, retryable: false });
-      return { release: null, error: detail };
-    }
-  } else if (!containerPublish) {
+  if (!containerPublish && siteHosting(site) !== "wix") {
+    await journal?.finish("code:dispatch", { status: "failed", detail: PLATFORM_NO_WORKSPACE, retryable: false });
+    return { release: null, error: PLATFORM_NO_WORKSPACE };
+  }
+  if (!containerPublish) {
     const priorWorkflow = journal ? await journal.read("code:workflow") : null;
     if (priorWorkflow?.status !== "succeeded") {
       await journal?.begin("code:workflow");
@@ -867,6 +835,7 @@ export async function startRelease(
       kind: "release",
       restores: null,
       reviewId: reviewId ?? null,
+      source: "container",
       publishedUrl: null,
       previewId: null,
       previewUrl: null,
@@ -874,7 +843,7 @@ export async function startRelease(
     try {
       await database
         .prepare(
-          "INSERT INTO site_releases (id, site_id, proposal_id, repo, branch, sha, run_id, run_url, state, requested_by, created_at, review_id) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12)",
+          "INSERT INTO site_releases (id, site_id, proposal_id, repo, branch, sha, run_id, run_url, state, requested_by, created_at, review_id, source) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, 'container')",
         )
         .bind(
           release.id,
@@ -948,110 +917,10 @@ export async function startRelease(
 
   let dispatchedRunId: string | null = null;
   let dispatchedRunUrl: string | null = null;
-  let releaseRepo = repo;
-  let releaseRunRef = branch;
+  const releaseRepo = repo;
+  const releaseRunRef = branch;
   const priorDispatch = journal ? await journal.read("code:dispatch") : null;
   let dispatchDone = false;
-  if (hosted) {
-    if (!reviewedFront || !sha) {
-      const detail = "The hosted release has no verified commit to build, so it was not started.";
-      await journal?.finish("code:dispatch", { status: "failed", detail, retryable: false });
-      return { release: null, error: detail };
-    }
-    /* The merge created the commit on main; its tree was just verified equal to the reviewed/staged
-       tree. The approval names that merged commit and the exact tree, which the protected workflow
-       checks independently. */
-    const change = frontChange({ ...reviewedFront, sha });
-    if (priorDispatch?.status === "succeeded") {
-      const rememberedRepo = typeof priorDispatch.outcome?.repo === "string" ? priorDispatch.outcome.repo : null;
-      const rememberedRef = typeof priorDispatch.outcome?.ref === "string" ? priorDispatch.outcome.ref : null;
-      const runId = typeof priorDispatch.outcome?.runId === "string" ? priorDispatch.outcome.runId : null;
-      const runUrl = typeof priorDispatch.outcome?.runUrl === "string" ? priorDispatch.outcome.runUrl : null;
-      if (!rememberedRepo || !rememberedRef || !runId || !runUrl) {
-        const detail = "The earlier hosted release did not record its platform run, so it cannot be resumed or sent again.";
-        await journal?.finish("code:dispatch", { status: "uncertain", detail, retryable: true });
-        return { release: null, error: detail };
-      }
-      dispatchDone = true;
-      dispatchedRunId = runId;
-      dispatchedRunUrl = runUrl;
-      releaseRepo = rememberedRepo;
-      releaseRunRef = rememberedRef;
-    } else if (priorDispatch && dispatchMayHaveRun(priorDispatch)) {
-      const attemptedAt = typeof priorDispatch.outcome?.attemptedAt === "number" ? priorDispatch.outcome.attemptedAt : null;
-      const platformRepo = typeof priorDispatch.outcome?.platformRepo === "string" ? priorDispatch.outcome.platformRepo : null;
-      const platformRef = typeof priorDispatch.outcome?.ref === "string" ? priorDispatch.outcome.ref : null;
-      const failClosed = async (detail: string): Promise<ReleaseResult> => {
-        await journal?.finish("code:dispatch", {
-          status: "uncertain",
-          detail,
-          retryable: true,
-          outcome: { ...(priorDispatch.outcome ?? {}), platformRepo, ref: platformRef, attemptedAt },
-        });
-        return { release: null, error: detail };
-      };
-      if (!attemptedAt || !platformRepo || !platformRef) {
-        return failClosed("The earlier hosted release lacks its dispatch details, so it was not sent again.");
-      }
-      const reconciled = await reconcileFrontRelease(change, {
-        platformRepo,
-        ref: platformRef,
-        since: attemptedAt,
-      });
-      if (!reconciled.dispatched) {
-        return failClosed(
-          reconciled.status === "uncertain"
-            ? reconciled.error
-            : `The earlier hosted release could not be confirmed (${reconciled.error}), so it was not sent again.`,
-        );
-      }
-      dispatchDone = true;
-      dispatchedRunId = reconciled.runId;
-      dispatchedRunUrl = reconciled.runUrl;
-      releaseRepo = reconciled.platformRepo;
-      releaseRunRef = reconciled.ref;
-      await journal?.finish("code:dispatch", {
-        status: "succeeded",
-        outcome: { runId: dispatchedRunId, runUrl: dispatchedRunUrl, repo: releaseRepo, ref: releaseRunRef, reconciled: true },
-      });
-    }
-    if (!dispatchDone) {
-      await journal?.begin("code:dispatch");
-      const dispatched = await dispatchFrontRelease(change);
-      if (dispatched.dispatched) {
-        dispatchDone = true;
-        dispatchedRunId = dispatched.runId;
-        dispatchedRunUrl = dispatched.runUrl;
-        releaseRepo = dispatched.platformRepo;
-        releaseRunRef = dispatched.ref;
-        await journal?.finish("code:dispatch", {
-          status: "succeeded",
-          outcome: { runId: dispatchedRunId, runUrl: dispatchedRunUrl, repo: releaseRepo, ref: releaseRunRef },
-        });
-      } else if (dispatched.status === "uncertain") {
-        await journal?.finish("code:dispatch", {
-          status: "uncertain",
-          detail: dispatched.error,
-          retryable: true,
-          outcome: {
-            platformRepo: dispatched.platformRepo,
-            ref: dispatched.ref,
-            attemptedAt: dispatched.attemptedAt,
-            httpStatus: dispatched.httpStatus,
-          },
-        });
-        return { release: null, error: dispatched.error };
-      } else {
-        await journal?.finish("code:dispatch", {
-          status: "failed",
-          detail: dispatched.error,
-          retryable: false,
-          outcome: { platformRepo: dispatched.platformRepo, ref: dispatched.ref, httpStatus: dispatched.httpStatus },
-        });
-        return { release: null, error: dispatched.error };
-      }
-    }
-  } else {
     if (priorDispatch?.status === "succeeded") {
       dispatchDone = true;
       dispatchedRunId = typeof priorDispatch.outcome?.runId === "string" ? priorDispatch.outcome.runId : null;
@@ -1130,7 +999,6 @@ export async function startRelease(
         return { release: null, error: `The site's build could not be started (${detail}).` };
       }
     }
-  }
 
   const release: SiteRelease = {
     id: crypto.randomUUID(),
@@ -1149,10 +1017,11 @@ export async function startRelease(
     kind: "release",
     restores: null,
     reviewId: reviewId ?? null,
+    source: "legacy",
   };
   await database
     .prepare(
-      "INSERT INTO site_releases (id, site_id, proposal_id, repo, branch, sha, run_id, run_url, state, requested_by, created_at, review_id) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12)",
+      "INSERT INTO site_releases (id, site_id, proposal_id, repo, branch, sha, run_id, run_url, state, requested_by, created_at, review_id, source) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, 'legacy')",
     )
     .bind(
       release.id,
