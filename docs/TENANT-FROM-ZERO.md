@@ -1,0 +1,85 @@
+# Step 4 — Tenant from zero
+
+Status: spec, 2026-12-17. Sequenced by `ARCHITECTURE.md` step 4. Current-state map: every
+cross-system link of a tenant is an operator action today (SQL bindings, CrawlSEO scripts, ops
+routes, hand-edited `workspace.yaml`, host `preview.env`). This step makes sign-up the only input.
+
+## Rules
+
+- One mechanism for every tenant; the tenant id (dashboard `customers.id`) is the parameter.
+  No per-tenant script, flag or file. Seeded tenants (Susi) are re-run through the same mechanism.
+- Every step is idempotent, keyed by the customer id, recorded, and retried by a sweep; running it
+  twice changes nothing. A step that fails leaves a visible reason, never a half-made tenant.
+- Tenant credentials live only in the dashboard tenant store (sealed). Nothing tenant-specific on
+  the box or in a container.
+- Proof on a disposable tenant created through the real sign-up path, then deleted through the
+  real deprovision path. Then Susi (Wix disconnect/reconnect). Atelier when its credentials arrive.
+
+## Target flow
+
+1. **Sign-up.** Clerk org → `customerForOrganization` (exists) creates the customer and its
+   `clerk_org` / `editorial_tenant` bindings, and enqueues `tenant-provision` for the customer.
+2. **Provisioning record.** D1 `tenant_provisioning(customer_id, step, state, attempts, last_error,
+   updated_at)`; steps below run from a queue consumer and the existing minute cron sweeps
+   anything `pending`/`failed` with backoff. Owner and ops see the steps and reasons.
+3. **CrawlSEO project** (step `crawlseo_project`). New CrawlSEO platform route
+   `PUT /api/internal/platform/tenants/{customerId}` (dashboard caller only): idempotent on
+   `externalProjectId = platform:<customerId>`; creates workspace (`externalOrganizationId =
+   platform:<customerId>`) and project; issues the project's `cseo_` credential
+   (`project:read document:read document:write`) and returns it only on creation or on an explicit
+   `?reissue=1`. The dashboard seals it in the tenant store (the `project_credentials.token`
+   plaintext column goes) and writes the `crawlseo_project` binding.
+4. **CrawlSEO site** (step `crawlseo_site`, runs when the tenant has a site: a platform site turns
+   `ready`, a Wix site connects, or a domain connects/changes). `PUT
+   /api/internal/platform/tenants/{customerId}/sites/{siteRef}` with the public URL; creates or
+   updates the CrawlSEO site, queues the first crawl and PageSpeed (`VITALS_SYNC` gets a platform
+   path), returns the id; the dashboard writes the `crawlseo_site` binding. One site per dashboard
+   site; the profile sync (`syncProfile`) then publishes knowledge as today.
+5. **Google** (owner action, step `google`). One platform service account (a platform credential
+   in CrawlSEO, `SERVICE_ACCOUNT` connection in a platform workspace). The dashboard shows its
+   email and asks the owner to add it to their Search Console property and GA4 property, then
+   `POST .../sites/{id}/google {gscProperty?, ga4Property?}`: CrawlSEO checks the service account
+   can read each one and that it belongs to the tenant's domain (GSC `sc-domain:<domain>` or a
+   URL prefix on that host; GA4 web data stream `defaultUri` host = the site's host), creates the
+   `IntegrationGrant`s and queues GSC/GA4 sync. A property that doesn't match is refused with the
+   reason. Owner OAuth stays only for mail/calendar later.
+6. **Workspace** (step `workspace`, for a tenant whose site has a code repository; repository
+   creation itself is `ONE-WEBSITE-WORKSPACE.md` phase 3). The coordinator stops reading tenants
+   from `workspace.yaml`/`tenants.json`: it reads them from the dashboard
+   (`GET /api/internal/workspace-tenants`, platform token: customer id, workspace id, repository,
+   branch, site URL). The tenant's workspace bearer is minted by the dashboard and sealed in the
+   tenant store; the coordinator verifies through the dashboard, so no `tenant.env` exists.
+7. **Wix and other tenant credentials.** `site_connections` generalises to
+   `tenant_credentials(customer_id, provider, kind, ref, secret_sealed, status, verified_at,
+   last_error)`; Wix connect writes there (exists for the headless client). The container gets no
+   Wix credential and no `preview.env`: the gateway attaches the tenant's Wix credential for Wix
+   API hosts, and the 31-host Wix pass-through is removed. What the container actually calls on
+   Wix (CLI preview vs REST) and which credential each call needs is investigated first (4c).
+8. **Deprovision.** `DELETE` on the same CrawlSEO route (retires project/sites, revokes the
+   `cseo_` credential and grants), dashboard removes bindings, credentials, provisioning rows and
+   the platform site through the existing site deletion; workspace container destroyed. Used by
+   the disposable proof.
+
+Weekly market research and the CrawlSEO site cycle already run for every customer/site; they need
+no step once bindings exist.
+
+## Phases
+
+- **4a CrawlSEO**: tenant route (PUT/DELETE), site route, Google connect with domain match,
+  platform `VITALS_SYNC`, first-crawl queueing. Dashboard caller only.
+- **4b Dashboard**: provisioning record, queue consumer + sweep, sealed project credential,
+  bindings, site-ready / Wix-connected / domain-changed hooks, Google connect screen, owner/ops
+  view, deprovision.
+- **4c Tenant store and workspace**: `tenant_credentials`, coordinator tenants from the
+  dashboard, workspace bearer from the store, Wix via gateway (investigation first), pass-through
+  removed, `preview.env`/`tenant.env` gone from the box.
+- **4d Proof**: disposable tenant via a real Clerk sign-up (test user), site, CrawlSEO project +
+  site + first crawl, Google refused for a foreign property and granted for a matching one
+  (if a test property exists; otherwise refusal only), content job end to end, then deprovision
+  leaves nothing in any system. Then Susi: disconnect and reconnect Wix, provisioning re-run is a
+  no-op, her workspace wakes from the dashboard's tenant list. Retire `cust_disposable_intake`
+  and the orphan CrawlSEO projects.
+
+Done when a sign-up with no operator step reaches: site, CrawlSEO project/site with a first
+crawl, research scheduled, content job deliverable, workspace (when a repo exists), and the box
+holds no tenant file.
