@@ -39,8 +39,17 @@ nothing else on it; legacy is retired completely, not left running beside the ne
 4. **Untrusted code holds no secret.** A tenant container (agent runs as root, can read anything on
    its disk) receives no platform, provider or cross-tenant credential. Credentials are attached
    outside the container.
-5. **Nothing is published without the owner's approval.** Drafts are free; publish and approve
-   are scopes that only the dashboard (on the owner's press) holds.
+5. **Nothing is published without the owner's approval.** Drafts are free. The owner's press in the
+   dashboard issues a one-time publish grant for that tenant and that revision; without a live
+   grant no publish credential is attached anywhere.
+7. **The tenant's container is the tenant's machine.** One container per website does the whole
+   loop: edit, preview (the site's own dev server, shown privately in the dashboard), build and
+   publish (`wix publish`, `wrangler deploy`, whatever the site's hosting uses). No second build
+   system: no preview or release pipeline in GitHub Actions, no host-side preview. The container
+   holds no secret; the gateway attaches each credential on its own routes (rule 4), and publish
+   routes only under a grant (rule 5). GitHub is the code's remote and history: after a publish
+   the container pushes the published commit to `main` through the gateway (write limited to the
+   tenant's own repository), so rollback is publishing an earlier commit from the same container.
 6. **Loopback by default.** A host service binds `127.0.0.1`. Public ingress is an explicit nginx
    server over HTTPS for a Cloudflare caller, and nothing else.
 
@@ -127,8 +136,10 @@ deploy key. Target, built on Cloudflare Containers outbound interception
   (`iss` platform, `sub` tenant id, `aud` service, `scope`, `exp` ≤ 5 min), verified by the callee
   against the dashboard's JWKS. The gateway's own app token proves the caller is the gateway; the
   assertion proves which tenant. A request naming another tenant fails at the callee.
-- Scopes from a container are `read` and `write` (drafts, renders, research requests). Never
-  `publish` or `approve`: those stay with the dashboard and the owner's press.
+- Scopes from a container are `read` and `write` (drafts, renders, research requests). `approve`
+  never; `publish` only while a dashboard-issued grant for this tenant is live (owner's press,
+  one revision, minutes, single use): then the gateway attaches the site's hosting credential
+  (Wix CLI session, the site Worker's deploy token) on that hosting's publish routes only.
 - **Agent tools:** one MCP server (`platform`) shipped in the image and registered in the turn's
   `opencode.json`. Tools for CrawlSEO (site, search, crawl issues, findings), Editorial (create and
   read drafts, social copy), Cicero (render previews), Evidence (research runs) and the platform
@@ -136,7 +147,7 @@ deploy key. Target, built on Cloudflare Containers outbound interception
 - **AI calls:** OpenCode uses a provider with base URL `http://llm.internal`; the gateway applies the
   same ordered chain as Editorial (`opencode, commandcode, openrouter`) and keeps the keys. Keys are
   removed from tenant OpenCode stores and snapshots.
-- **Git:** HTTPS with one fine-grained, read-only token for the org's site repositories, held by the gateway and never by the container; the gateway's route check limits each tenant to its own repository (no GitHub App: fewer dependencies). The org-wide deploy key is removed from images, bootstrap and snapshots.
+- **Git:** HTTPS with fine-grained tokens for the org's site repositories (read; push only under a publish grant, to `main` of the tenant's own repository), held by the gateway and never by the container; the gateway's route check limits each tenant to its own repository (no GitHub App: fewer dependencies). The org-wide deploy key is removed from images, bootstrap and snapshots.
 - **Site credentials** (`preview.env`, Wix keys): read from the tenant's isolation store by the
   gateway and attached for their own host (e.g. `www.wixapis.com`), instead of living on the
   container's disk. This is isolation, not shell config.

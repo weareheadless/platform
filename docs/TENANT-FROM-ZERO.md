@@ -127,10 +127,7 @@ Decisions:
   caches tokens from the sealed client, and injects them; the anonymous visitor grant passes
   through. Exact method+path rules on the three hosts; everything else on Wix is denied; media
   hosts move to the ordinary public read rule. The 31-host pass-through goes.
-- `wix preview` and `wix release` leave the container: they need the Wix account user's OAuth
-  session, which must not sit in a tenant container. Preview runs in the site repo's GitHub
-  Actions like release already does; the workspace review shows that preview URL. The CLI session
-  is a platform credential (our Wix account), not a tenant one.
+- (Superseded 2026-12-17, see "Preview and publish in the container" below.)
 - The container gets only non-secret Wix identifiers (site id, client id, instance id, public key,
   form ids) from the dashboard; no `preview.env`, no `.env.local` secrets.
 - Live checks run read-only against Susi's site from the host before the switch (token style,
@@ -153,11 +150,33 @@ fails only at the Wix call. So:
   uses, `oauth2/token` anonymous; `edge.wixapis.com` GET site-scripts and SEO). Writes to the live
   site (forms, bookings, contacts, CMS) are refused from a workspace: a preview must not create
   real contacts or bookings. `manage.wix.com` is refused.
-- Preview moves to the site repo's GitHub Actions (`preview` job beside `release`, same
-  secrets); the coordinator asks the dashboard to dispatch it (the dashboard already dispatches
-  workflows) and shows the preview URL. The Wix CLI session and the site's production env stay
-  GitHub Actions secrets of the site repo: they belong to the site's hosting, not to a box or a
-  container.
+- (Superseded 2026-12-17: preview and publish do not use GitHub Actions.)
+
+## Preview and publish in the container (decision 2026-12-17, ARCHITECTURE rule 7)
+
+The GitHub Actions preview path (review branch → `site-revision` → `site-preview` dispatch →
+Wix dev-host URL read from a job log) failed at every hop and duplicated what the container
+already does. It is removed. One mechanism for every tenant and every hosting:
+- **Preview** is the site's own dev server in the tenant's container (`astro dev` on the working
+  copy; proven 2026-12-17: `/`, `/es`, blog, post, city guide, contact, booking slots all 200 with
+  live Wix data through the gateway, 0 denials). The dashboard shows it through the sandbox
+  Worker's preview route to the owner's signed-in session only. Edits show on reload.
+- **Publish** runs in the same container on the owner's press: the dashboard records the approval
+  and issues a one-time publish grant (tenant, revision commit, ≤ 10 min, single use) to the
+  sandbox; the container runs the hosting's publish command (Wix: `wix publish`; platform sites:
+  `wrangler deploy` of the site Worker); the gateway attaches the hosting credential only on that
+  hosting's publish routes and only under the grant. Then the container commits and pushes the
+  published tree to `main` of the tenant's repository (gateway push token, own repo only) and the
+  dashboard records commit, time and result. Rollback = publish an earlier commit the same way.
+- **Wix CLI session** is the tenant's Wix hosting credential, sealed in the tenant store
+  (`provider=wix, kind=cli_session`), like the headless client. The gateway injects it on the
+  `wix publish` routes, refreshes it, and writes refreshed tokens back through the dashboard. The
+  exact routes and the refresh flow are mapped first with the session the box already uses,
+  using `wix preview` only (it does not change the live site), never `wix publish`.
+- Removed: the `preview` mode in the site repo's `build.yml`, `POST/GET /api/internal/site-preview`,
+  `POST /api/internal/site-revision` and the review-branch sweep, the coordinator's
+  `wix-preview` routes and host-side preview. The repo's `build.yml` release stays as a manual
+  fallback until container publish is proven, then goes too.
 
 ## Status (2026-12-17)
 - 4a/4b live and proven on a disposable tenant via a real sign-up: project in ~11 s, site ready in
@@ -169,7 +188,8 @@ fails only at the Wix call. So:
   and the dashboard var `GOOGLE_SERVICE_ACCOUNT_EMAIL`. Positive grant still unproven (no matching
   property for a disposable host).
 - Content delivery to platform sites moved to step 5.
-- 4c cut-over in progress (preview job push approved).
+- 4c: runtime half proven on Susi's container (reads via gateway, writes refused, no secrets).
+  Cut-over redone on the container-publish design above.
 
 ## Phases
 
