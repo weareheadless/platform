@@ -115,7 +115,7 @@ deploy key. Target, built on Cloudflare Containers outbound interception
                        http://cicero.internal ───┤  mints tenant assertion (aud = service, 5 min)
                        http://evidence.internal ─┤  attaches gateway app token, redirect: manual
  OpenCode model calls ─ http://llm.internal ─────┤  provider chain + keys live here only
- git ───────────────── https://github.com ───────┤  GitHub App token limited to the tenant's repo
+ git ───────────────── https://github.com ───────┤  read-only org token; gateway allows the tenant's repo only
  npm / webfetch ─────── https://* (GET/HEAD) ────┘  public internet only; private ranges and
                                                     platform hosts denied
 ```
@@ -136,8 +136,7 @@ deploy key. Target, built on Cloudflare Containers outbound interception
 - **AI calls:** OpenCode uses a provider with base URL `http://llm.internal`; the gateway applies the
   same ordered chain as Editorial (`opencode, commandcode, openrouter`) and keeps the keys. Keys are
   removed from tenant OpenCode stores and snapshots.
-- **Git:** HTTPS with a GitHub App installation token limited to the tenant's repository, minted per
-  container start. The org-wide deploy key is removed from images, bootstrap and snapshots.
+- **Git:** HTTPS with one fine-grained, read-only token for the org's site repositories, held by the gateway and never by the container; the gateway's route check limits each tenant to its own repository (no GitHub App: fewer dependencies). The org-wide deploy key is removed from images, bootstrap and snapshots.
 - **Site credentials** (`preview.env`, Wix keys): read from the tenant's isolation store by the
   gateway and attached for their own host (e.g. `www.wixapis.com`), instead of living on the
   container's disk. This is isolation, not shell config.
@@ -151,8 +150,8 @@ registry, and nothing else holds a copy.
 
 | Class | What | Single home | Who can read it |
 |---|---|---|---|
-| **Platform** | app-to-app tokens (one per connection), AI provider keys, GitHub App key, Meta app secret, Stripe, Clerk, Cloudflare API tokens, tenant-assertion signing key, the tenant-store master key | **Cloudflare Secrets Store** (account level), bound by name to the Workers that use them. AI provider keys sit behind **AI Gateway** (BYOK from the store) so every model call, Editorial's, Evidence's and the workspace gateway's, uses one provider chain and one set of keys | only the bound Workers; values are not readable back through the API or dashboard |
-| **Tenant** | credentials an external app issued for one tenant: Wix API key or headless OAuth client, Meta user/page tokens, Google/Microsoft OAuth for mail and calendar, GitHub App installation id, CrawlSEO project token. Google Search Console/GA4 grants are the exception: they live in CrawlSEO (its encrypted `GoogleConnection`/`IntegrationGrant`), because CrawlSEO is the only app that calls those APIs; the dashboard only starts and shows the connection | **dashboard tenant credential store**: `site_connections` generalised to one row per (tenant, provider), sealed with AES-GCM under the master key, status/verified/last-error kept beside it. The owner connects in the dashboard; nobody pastes a tenant credential into a file | the dashboard, and the tenant gateway for that tenant only (it attaches the credential for its own host). Never a container, never a box file |
+| **Platform** | app-to-app tokens (one per connection), AI provider keys, GitHub fine-grained tokens (read for the gateway, code for the dashboard), Meta app secret, Stripe, Clerk, Cloudflare API tokens, tenant-assertion signing key, the tenant-store master key | **Cloudflare Secrets Store** (account level), bound by name to the Workers that use them. AI provider keys sit behind **AI Gateway** (BYOK from the store) so every model call, Editorial's, Evidence's and the workspace gateway's, uses one provider chain and one set of keys | only the bound Workers; values are not readable back through the API or dashboard |
+| **Tenant** | credentials an external app issued for one tenant: Wix API key or headless OAuth client, Meta user/page tokens, Google/Microsoft OAuth for mail and calendar, CrawlSEO project token. Google Search Console/GA4 grants are the exception: they live in CrawlSEO (its encrypted `GoogleConnection`/`IntegrationGrant`), because CrawlSEO is the only app that calls those APIs; the dashboard only starts and shows the connection | **dashboard tenant credential store**: `site_connections` generalised to one row per (tenant, provider), sealed with AES-GCM under the master key, status/verified/last-error kept beside it. The owner connects in the dashboard; nobody pastes a tenant credential into a file | the dashboard, and the tenant gateway for that tenant only (it attaches the credential for its own host). Never a container, never a box file |
 | **Derived** | tenant assertions, GitHub installation tokens, AI Gateway request tokens | minted on demand, minutes long | the one request they were minted for |
 
 - **Registry.** `docs/CREDENTIALS.md` lists every credential: name, class, owner app, consumers,
