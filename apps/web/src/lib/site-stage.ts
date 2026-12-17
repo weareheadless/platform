@@ -31,6 +31,7 @@ import {
   provesSameRun,
   readRelease,
   rollbackTargetProblem,
+  saveReleaseResult,
   type ReleaseJournal,
   type Run,
   type SiteRelease,
@@ -40,6 +41,8 @@ import { requireSetting, setting } from "./env";
 import { FrontApprovalRefusal, frontApproval, frontChange, repositoryName, type FrontChange } from "./front-approval";
 import { dispatchFrontRelease, reconcileFrontRelease } from "./front-dispatch";
 import { createPublishOperation, readPublishOperation } from "./publish-operations";
+import { publishInContainer } from "./container-publish";
+import { isWixWorkspaceSite } from "./publish-grants";
 import { enqueueSiteJob } from "./site-jobs";
 
 export type StageResult = { staged: CodeProposal["staged"]; error: string | null };
@@ -294,6 +297,72 @@ function outcomeNumber(outcome: Record<string, unknown> | null | undefined, key:
 }
 
 /**
+ * Rollback in the tenant's container: publish the earlier release's commit the same way an
+ * ordinary press does (one grant, one clean checkout, one release, one push), and record the
+ * rollback release row naming that commit and the release it restored.
+ */
+async function runContainerRollback(
+  database: D1Database,
+  site: SiteRow,
+  target: SiteRelease,
+  author: string | null,
+  journal: ReleaseJournal,
+): Promise<RollbackRunResult> {
+  const stepName = "rollback:container";
+  const existingStep = await journal.read(stepName);
+  const rememberedReleaseId = outcomeString(existingStep?.outcome, "releaseId");
+  if (rememberedReleaseId) {
+    const existing = await readRelease(database, rememberedReleaseId);
+    if (existing) return { status: "dispatched", release: existing, error: null };
+  }
+  const commit = target.sha;
+  if (!commit) return { status: "failed", release: null, error: "That release did not record a commit, so it cannot be restored." };
+  const releaseId = rememberedReleaseId ?? crypto.randomUUID();
+  const release: SiteRelease = {
+    id: releaseId,
+    siteId: site.id,
+    proposalId: null,
+    repo: site.code_repo ?? "",
+    branch: "main",
+    sha: commit,
+    runId: null,
+    runUrl: null,
+    state: "dispatched",
+    detail: null,
+    requestedBy: author,
+    createdAt: nowIso(),
+    finishedAt: null,
+    kind: "rollback",
+    restores: target.id,
+    reviewId: null,
+    publishedUrl: null,
+  };
+  await insertRollbackRelease(database, release);
+  await journal.begin(stepName, { releaseId, commit });
+  const outcome = await publishInContainer(database, site, {
+    commit,
+    dryRun: false,
+    releaseId,
+    createdBy: author,
+  });
+  const finished: SiteRelease = {
+    ...release,
+    state: outcome.ok ? "succeeded" : "failed",
+    detail: outcome.ok ? null : outcome.detail ?? "The container rollback failed.",
+    finishedAt: nowIso(),
+    publishedUrl: outcome.url,
+  };
+  const saved = await saveReleaseResult(database, finished);
+  await journal.finish(stepName, {
+    status: outcome.ok ? "succeeded" : "failed",
+    detail: outcome.ok ? null : finished.detail,
+    retryable: false,
+    outcome: { releaseId: saved.id, grantId: outcome.grantId, url: outcome.url, commit: outcome.commit ?? commit, dryRun: outcome.dryRun },
+  });
+  return { status: "dispatched", release: saved, error: null };
+}
+
+/**
  * Run (or resume) the restore, move, dispatch and release-row steps of a rollback operation.
  *
  * Every external call is journaled before and after it, so a restarted worker reuses the restore
@@ -310,6 +379,9 @@ export async function runRollbackOperation(
 ): Promise<RollbackRunResult> {
   const problem = rollbackTargetProblem(site, target);
   if (problem) return { status: "failed", release: null, error: problem };
+  if (await isWixWorkspaceSite(database, site)) {
+    return runContainerRollback(database, site, target, author, journal);
+  }
   const repo = site.code_repo!;
   const hosted = isHostedSite(site);
 

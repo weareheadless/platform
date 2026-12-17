@@ -19,6 +19,11 @@ import type { D1Database } from "./d1";
 
 import { releaseBranch, type CodeProposal } from "./code-proposals";
 import { first, nowIso } from "./db";
+import { publishInContainer } from "./container-publish";
+import { isWixWorkspaceSite, readWixAppId } from "./publish-grants";
+import { readTenantCredentialSealed } from "./tenant-credentials";
+import { readSiteAgent } from "./site-agent-api";
+import { WIX_CLI_KIND, WIX_CLI_PROVIDER } from "./wix-cli-session";
 import { requireSetting, setting } from "./env";
 import { frontChange, repositoryName, type FrontChange } from "./front-approval";
 import { dispatchFrontRelease, reconcileFrontRelease, reviewedFrontChange } from "./front-dispatch";
@@ -57,6 +62,8 @@ export type SiteRelease = {
   restores: string | null;
   /** The exact stored review claimed for this release; null for rollbacks or no stored review. */
   reviewId: string | null;
+  /** The URL the container reported publishing to, when a container publish named one. */
+  publishedUrl?: string | null;
 };
 
 type Row = {
@@ -76,6 +83,7 @@ type Row = {
   kind: "release" | "rollback" | null;
   restores: string | null;
   review_id: string | null;
+  published_url?: string | null;
 };
 
 function show(row: Row): SiteRelease {
@@ -96,6 +104,7 @@ function show(row: Row): SiteRelease {
     kind: row.kind === "rollback" ? "rollback" : "release",
     restores: row.restores,
     reviewId: row.review_id ?? null,
+    publishedUrl: row.published_url ?? null,
   };
 }
 
@@ -322,7 +331,7 @@ async function settleOperationForRelease(
 
 async function remember(database: D1Database, release: SiteRelease): Promise<SiteRelease> {
   await database
-    .prepare("UPDATE site_releases SET sha = ?2, run_id = ?3, run_url = ?4, state = ?5, detail = ?6, finished_at = ?7 WHERE id = ?1")
+    .prepare("UPDATE site_releases SET sha = ?2, run_id = ?3, run_url = ?4, state = ?5, detail = ?6, finished_at = ?7, published_url = ?8 WHERE id = ?1")
     .bind(
       release.id,
       release.sha,
@@ -331,6 +340,7 @@ async function remember(database: D1Database, release: SiteRelease): Promise<Sit
       release.state,
       release.detail,
       release.state === "succeeded" || release.state === "failed" ? (release.finishedAt ?? nowIso()) : null,
+      release.publishedUrl ?? null,
     )
     .run();
   /* A release that has reached a terminal state settles its linked operation (by exact
@@ -355,6 +365,11 @@ async function remember(database: D1Database, release: SiteRelease): Promise<Sit
     }
   }
   return release;
+}
+
+/** Persist a release's outcome and settle its linked operation/review, for the container path. */
+export async function saveReleaseResult(database: D1Database, release: SiteRelease): Promise<SiteRelease> {
+  return remember(database, release);
 }
 
 /** The newest release of this site, for the card and for the chat's own knowledge. */
@@ -568,6 +583,7 @@ export async function preflightRelease(
   proposal: CodeProposal,
   reviewId: string | null = null,
   journal?: ReleaseJournal,
+  options: { dryRun?: boolean } = {},
 ): Promise<ReleaseResult> {
   const repo = site.code_repo;
   if (!repo) return { release: null, error: "This site has no repository mapped, so there is nothing to build." };
@@ -579,6 +595,19 @@ export async function preflightRelease(
   if (reviewId) {
     const existing = await releaseForReview(database, reviewId);
     if (existing) return { release: existing, error: null };
+  }
+  if (await isWixWorkspaceSite(database, site)) {
+    const agent = await readSiteAgent(database, site.id).catch(() => null);
+    if (!agent) return { release: null, error: "This site has no workspace connected, so it cannot publish in its container." };
+    const session = await readTenantCredentialSealed(database, site.customer_id, WIX_CLI_PROVIDER, WIX_CLI_KIND);
+    if (!session) {
+      return { release: null, error: "The Wix CLI session is not connected for this tenant, so nothing can be published." };
+    }
+    const appId = await readWixAppId(database, site.id);
+    if (!appId) {
+      return { release: null, error: "The site's Wix app id is not configured, so the gateway cannot confine the publish. Add appId to the Wix connection config." };
+    }
+    return { release: null, error: null };
   }
   if (isHostedSite(site)) {
     try {
@@ -631,6 +660,7 @@ export async function startRelease(
   author: string | null,
   reviewId: string | null = null,
   journal?: ReleaseJournal,
+  options: { dryRun?: boolean } = {},
 ): Promise<ReleaseResult> {
   const repo = site.code_repo;
   if (!repo) return { release: null, error: "This site has no repository mapped, so there is nothing to build." };
@@ -655,6 +685,7 @@ export async function startRelease(
   }
 
   const hosted = isHostedSite(site);
+  const containerPublish = await isWixWorkspaceSite(database, site);
   let reviewedFront: FrontChange | null = null;
   if (hosted) {
     try {
@@ -665,7 +696,7 @@ export async function startRelease(
       await journal?.finish("code:dispatch", { status: "failed", detail, retryable: false });
       return { release: null, error: detail };
     }
-  } else {
+  } else if (!containerPublish) {
     const priorWorkflow = journal ? await journal.read("code:workflow") : null;
     if (priorWorkflow?.status !== "succeeded") {
       await journal?.begin("code:workflow");
@@ -789,6 +820,90 @@ export async function startRelease(
         return { release: null, error: `The merged commit could not be read (${detail}).` };
       }
     }
+  }
+
+  if (containerPublish) {
+    const commit = sha ?? proposal.staged?.sha ?? null;
+    if (!commit) {
+      const detail = "The approved change has no commit for the container to publish, so it was not released.";
+      await journal?.finish("code:dispatch", { status: "failed", detail, retryable: false });
+      return { release: null, error: detail };
+    }
+    const release: SiteRelease = {
+      id: crypto.randomUUID(),
+      siteId: site.id,
+      proposalId: proposal.id,
+      repo,
+      branch,
+      sha: commit,
+      runId: null,
+      runUrl: null,
+      state: "dispatched",
+      detail: null,
+      requestedBy: author,
+      createdAt: nowIso(),
+      finishedAt: null,
+      kind: "release",
+      restores: null,
+      reviewId: reviewId ?? null,
+      publishedUrl: null,
+    };
+    try {
+      await database
+        .prepare(
+          "INSERT INTO site_releases (id, site_id, proposal_id, repo, branch, sha, run_id, run_url, state, requested_by, created_at, review_id) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12)",
+        )
+        .bind(
+          release.id,
+          release.siteId,
+          release.proposalId,
+          release.repo,
+          release.branch,
+          release.sha,
+          release.runId,
+          release.runUrl,
+          release.state,
+          author,
+          release.createdAt,
+          release.reviewId,
+        )
+        .run();
+    } catch (error) {
+      const detail = `The container release could not be recorded (${failureMessage(error)}).`;
+      await journal?.finish("code:dispatch", { status: "failed", detail, retryable: false });
+      return { release: null, error: detail };
+    }
+    await journal?.begin("code:dispatch", { grantFor: commit, dryRun: Boolean(options.dryRun) });
+    const outcome = await publishInContainer(database, site, {
+      commit,
+      dryRun: Boolean(options.dryRun),
+      proposalId: proposal.id,
+      reviewId: reviewId ?? null,
+      releaseId: release.id,
+      createdBy: author,
+    });
+    const finished: SiteRelease = {
+      ...release,
+      state: outcome.ok ? "succeeded" : "failed",
+      detail: outcome.ok ? null : outcome.detail ?? "The container publish failed.",
+      finishedAt: nowIso(),
+      publishedUrl: outcome.url,
+    };
+    const saved = await saveReleaseResult(database, finished);
+    await database.prepare("UPDATE code_proposals SET status = 'released' WHERE id = ?1").bind(proposal.id).run();
+    await journal?.finish("code:dispatch", {
+      status: outcome.ok ? "succeeded" : "failed",
+      detail: outcome.ok ? null : finished.detail,
+      retryable: false,
+      outcome: { grantId: outcome.grantId, url: outcome.url, commit: outcome.commit ?? commit, dryRun: outcome.dryRun, pushed: outcome.pushed ?? null },
+    });
+    await journal?.finish("code:release", {
+      status: outcome.ok ? "succeeded" : "failed",
+      detail: outcome.ok ? null : finished.detail,
+      retryable: false,
+      outcome: { releaseId: saved.id, grantId: outcome.grantId, url: outcome.url, commit: outcome.commit ?? commit, dryRun: outcome.dryRun },
+    });
+    return { release: saved, error: outcome.ok ? null : finished.detail };
   }
 
   let dispatchedRunId: string | null = null;

@@ -1,3 +1,5 @@
+> **Superseded (2026-12-17, ARCHITECTURE rule 7):** the preview/release path described in this document is replaced by container preview and publish; see [TENANT-FROM-ZERO.md](TENANT-FROM-ZERO.md) ("Preview and publish in the container").
+
 # One website workspace
 
 > **Order of work:** this plan is sequenced together with the platform architecture in `docs/ARCHITECTURE.md` ("One sequence for all three plans"). Follow that order.

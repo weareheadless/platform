@@ -116,6 +116,7 @@ describe("GET /api/internal/workspace-tenants", () => {
       .run(
         sealedCredentialA,
         JSON.stringify({
+          appId: "app-a",
           publicKey: "pub-a",
           instanceId: "inst-a",
           contactFormId: "form-a",
@@ -166,6 +167,7 @@ describe("GET /api/internal/workspace-tenants", () => {
       wix: {
         siteId: "wix-site-a",
         clientId: "client-a",
+        appId: "app-a",
         publicKey: "pub-a",
         instanceId: "inst-a",
         config: { contactFormId: "form-a", cloudProvider: "wix", cmsSource: "wix", pageSwitch: true },

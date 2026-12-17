@@ -18,6 +18,7 @@ import { parseStoredConfig, type ConnectionConfig } from "./site-connection-conf
 export type WorkspaceWix = {
   siteId: string;
   clientId: string;
+  appId?: string;
   publicKey?: string;
   instanceId?: string;
   config: ConnectionConfig;
@@ -78,13 +79,16 @@ async function wixForSite(
   const config: ConnectionConfig = { ...storedConfig };
   const publicKey = typeof config.publicKey === "string" ? config.publicKey : undefined;
   const instanceId = typeof config.instanceId === "string" ? config.instanceId : undefined;
+  const appId = typeof config.appId === "string" ? config.appId.trim() : undefined;
   if ("publicKey" in config) delete config.publicKey;
   if ("instanceId" in config) delete config.instanceId;
+  delete config.appId;
   for (const key of BRANCH_KEYS) delete config[key];
   const siteIdValue = externalRef?.trim() || configuredWixSiteId || "";
   return {
     siteId: siteIdValue,
     clientId: connection.credential.clientId,
+    ...(appId ? { appId } : {}),
     ...(publicKey ? { publicKey } : {}),
     ...(instanceId ? { instanceId } : {}),
     config,

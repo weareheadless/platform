@@ -1,3 +1,5 @@
+> **Superseded (2026-12-17, ARCHITECTURE rule 7):** the preview/release path described in this document is replaced by container preview and publish; see [TENANT-FROM-ZERO.md](TENANT-FROM-ZERO.md) ("Preview and publish in the container").
+
 # Slice C — one real, immutable preview revision
 
 Status: implemented and measured. No deployment, no publish, no release. This file is the design
