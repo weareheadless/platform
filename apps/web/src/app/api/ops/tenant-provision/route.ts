@@ -29,7 +29,9 @@ import { requireSetting } from "@/lib/env";
 import { same } from "@/lib/autopilot-lane";
 import {
   DeprovisionRefused,
+  EditorialDeleteRefused,
   deleteCustomer,
+  deleteEditorialTenants,
   deprovisionTenant,
   ensureTenantProvisioned,
   listTenantProvisioningFleet,
@@ -108,10 +110,13 @@ export async function DELETE(request: Request): Promise<Response> {
       // Dry-run by default: counts only, no CrawlSEO/Clerk/D1 deletion.
       const plan = await deleteCustomer(database, customerId, { apply: false });
       if (!apply) return Response.json(plan);
+      // Editorial deletes (and its 409 active-post refusal) happen before any dashboard
+      // deprovision or row deletion, so a refusal leaves the dashboard untouched.
+      const editorial = await deleteEditorialTenants(database, customerId, true);
       const deprovision = await deprovisionTenant(database, customerId);
       // Deprovision deleted the sites/mappings/credentials; deleteCustomer then clears everything
       // else (including the customer row) and the Clerk organization.
-      const deletion = await deleteCustomer(database, customerId, { apply: true, siteIds: plan.sites });
+      const deletion = await deleteCustomer(database, customerId, { apply: true, siteIds: plan.sites, editorial });
       return Response.json({
         ...deletion,
         dryRun: false,
@@ -119,7 +124,7 @@ export async function DELETE(request: Request): Promise<Response> {
         counts: plan.counts,
         total: plan.total,
         sites: plan.sites,
-        editorial: plan.editorial,
+        editorial: deletion.editorial,
         deprovision,
       });
     }
@@ -128,6 +133,12 @@ export async function DELETE(request: Request): Promise<Response> {
   } catch (error) {
     if (error instanceof DeprovisionRefused) {
       return Response.json({ error: error.code }, { status: error.code === "active_subscription" ? 409 : 404 });
+    }
+    if (error instanceof EditorialDeleteRefused) {
+      return Response.json(
+        { error: error.code, tenant: error.tenant, detail: error.detail, activePosts: error.activePosts },
+        { status: error.status === 409 ? 409 : 502 },
+      );
     }
     console.error("[tenant-provision] delete", error instanceof Error ? error.message : "failed");
     return Response.json({ error: "deprovision_failed" }, { status: 500 });
