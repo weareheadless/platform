@@ -63,6 +63,54 @@ routes, hand-edited `workspace.yaml`, host `preview.env`). This step makes sign-
 Weekly market research and the CrawlSEO site cycle already run for every customer/site; they need
 no step once bindings exist.
 
+## 4c findings and decisions (2026-12-17)
+
+The container's Wix traffic is three hosts: `www.wixapis.com` (site data, forms, bookings,
+contacts with `Authorization: <api key>` + `wix-site-id`; visitor and app token mints),
+`edge.wixapis.com` (site scripts and SEO tags, GET, visitor token) and `manage.wix.com` (`wix
+preview` only, with the CLI user's OAuth tokens). Media hosts are public reads. The other 24
+pass-through hosts are telemetry, links or unused.
+
+Decisions:
+- One Wix credential per site, the headless client (client id + secret, plus instance id), sealed
+  in the tenant store. If a `client_credentials` token is accepted on the API-key routes (test),
+  the site API key is dropped; otherwise the API key is a second sealed field of the same row.
+- The gateway owns Wix auth: it strips container auth headers on the allowed routes, mints and
+  caches tokens from the sealed client, and injects them; the anonymous visitor grant passes
+  through. Exact method+path rules on the three hosts; everything else on Wix is denied; media
+  hosts move to the ordinary public read rule. The 31-host pass-through goes.
+- `wix preview` and `wix release` leave the container: they need the Wix account user's OAuth
+  session, which must not sit in a tenant container. Preview runs in the site repo's GitHub
+  Actions like release already does; the workspace review shows that preview URL. The CLI session
+  is a platform credential (our Wix account), not a tenant one.
+- The container gets only non-secret Wix identifiers (site id, client id, instance id, public key,
+  form ids) from the dashboard; no `preview.env`, no `.env.local` secrets.
+- Live checks run read-only against Susi's site from the host before the switch (token style,
+  edge routes with a gateway-minted token, `astro dev` boot with placeholders); her first
+  container run on the new rules is the cut-over, with the old path one revert away.
+
+Live read-only checks on Susi's site (2026-12-17) settled the open points: an app token minted
+from the headless client (client id + secret; instance id optional) is accepted on every route the
+site reads, with or without `wix-site-id`, with identical results to the API key; the edge routes
+accept it too; `astro dev` boots with only non-secret identifiers and placeholder secrets and
+fails only at the Wix call. So:
+- The tenant's Wix credential is the headless client already sealed in `site_connections`. The
+  API key leaves the box and the container. Non-secret identifiers (site id, client id, public
+  key, form ids) are stored beside it as connection config.
+- The gateway gets Wix app tokens from the dashboard (`POST /api/internal/wix-token`, gateway
+  caller + assertion, aud platform; the dashboard mints from the sealed client and returns the
+  token and expiry; the secret never leaves the dashboard) and caches them until shortly before
+  expiry. It replaces `Authorization` and drops `wix-site-id` on allowed routes.
+- Allowed from a workspace: reads and token mints only (`www.wixapis.com` read routes the site
+  uses, `oauth2/token` anonymous; `edge.wixapis.com` GET site-scripts and SEO). Writes to the live
+  site (forms, bookings, contacts, CMS) are refused from a workspace: a preview must not create
+  real contacts or bookings. `manage.wix.com` is refused.
+- Preview moves to the site repo's GitHub Actions (`preview` job beside `release`, same
+  secrets); the coordinator asks the dashboard to dispatch it (the dashboard already dispatches
+  workflows) and shows the preview URL. The Wix CLI session and the site's production env stay
+  GitHub Actions secrets of the site repo: they belong to the site's hosting, not to a box or a
+  container.
+
 ## Phases
 
 - **4a CrawlSEO**: tenant route (PUT/DELETE), site route, Google connect with domain match,
