@@ -44,6 +44,8 @@ export async function connectWixAction(customerId: string, formData: FormData): 
       connectedBy: session.sub,
       ...(Object.keys(config).length ? { config } : {}),
       ...(clean(formData, "wixSiteId", 200) ? { wixSiteId: clean(formData, "wixSiteId", 200) } : {}),
+      ...(clean(formData, "wixCliApiKey", 4096) ? { wixCliApiKey: clean(formData, "wixCliApiKey", 4096) } : {}),
+      ...(clean(formData, "wixCliAccountId", 100) ? { wixCliAccountId: clean(formData, "wixCliAccountId", 100) } : {}),
     });
     revalidatePath(`/c/${customerId}`);
     redirect(`/c/${customerId}/site/${result.siteId}/edit`);

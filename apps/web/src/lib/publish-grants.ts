@@ -276,9 +276,9 @@ export async function sweepStalePublishGrants(
 /**
  * Whether this site publishes through its tenant workspace container (Wix-hosted workspace).
  *
- * The switch is the tenant's sealed Wix CLI session, the hosting credential the container publish
- * uses: a Wix site with a workspace and that credential publishes in the container; a legacy Wix
- * site without one keeps the repository workflow until the cut-over removes it.
+ * The switch is the tenant's active sealed Wix CLI API key, the hosting credential the container
+ * publish uses: a Wix site with a workspace and that credential publishes in the container; a
+ * legacy Wix site without one keeps the repository workflow until the cut-over removes it.
  */
 export async function isWixWorkspaceSite(
   database: D1Database,
@@ -291,7 +291,7 @@ export async function isWixWorkspaceSite(
     const credential = await first<{ customer_id: string }>(
       database
         .prepare(
-          "SELECT customer_id FROM tenant_credentials WHERE customer_id = ?1 AND provider = 'wix' AND kind = 'cli_session' AND status = 'active' AND secret_sealed != ''",
+          "SELECT customer_id FROM tenant_credentials WHERE customer_id = ?1 AND provider = 'wix' AND kind = 'cli_api_key' AND status = 'active' AND secret_sealed != ''",
         )
         .bind(site.customer_id),
     );

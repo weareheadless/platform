@@ -23,7 +23,7 @@ import { requestContainerPublish } from "./container-publish";
 import { isWixWorkspaceSite, readWixAppId } from "./publish-grants";
 import { readTenantCredentialSealed } from "./tenant-credentials";
 import { readSiteAgent } from "./site-agent-api";
-import { WIX_CLI_KIND, WIX_CLI_PROVIDER } from "./wix-cli-session";
+import { WIX_CLI_KIND, WIX_CLI_PROVIDER } from "./wix-cli-api-key";
 import { requireSetting, setting } from "./env";
 import { frontChange, repositoryName, type FrontChange } from "./front-approval";
 import { dispatchFrontRelease, reconcileFrontRelease, reviewedFrontChange } from "./front-dispatch";
@@ -616,9 +616,9 @@ export async function preflightRelease(
   if (await isWixWorkspaceSite(database, site)) {
     const agent = await readSiteAgent(database, site.id).catch(() => null);
     if (!agent) return { release: null, error: "This site has no workspace connected, so it cannot publish in its container." };
-    const session = await readTenantCredentialSealed(database, site.customer_id, WIX_CLI_PROVIDER, WIX_CLI_KIND);
-    if (!session) {
-      return { release: null, error: "The Wix CLI session is not connected for this tenant, so nothing can be published." };
+    const credential = await readTenantCredentialSealed(database, site.customer_id, WIX_CLI_PROVIDER, WIX_CLI_KIND);
+    if (!credential || credential.row.status !== "active") {
+      return { release: null, error: "The Wix CLI API key is not connected for this tenant, so nothing can be published." };
     }
     const appId = await readWixAppId(database, site.id);
     if (!appId) {

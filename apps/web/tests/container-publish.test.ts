@@ -17,7 +17,7 @@ import { putTenantCredential } from "@/lib/tenant-credentials";
 import { readProposal } from "@/lib/code-proposals";
 import { isWixWorkspaceSite, readPublishGrant } from "@/lib/publish-grants";
 import { applyContainerPublishResult } from "@/lib/publish-result";
-import { WIX_CLI_KIND, WIX_CLI_PROVIDER } from "@/lib/wix-cli-session";
+import { WIX_CLI_KIND, WIX_CLI_PROVIDER } from "@/lib/wix-cli-api-key";
 import type { SiteRow } from "@/lib/sites";
 import { seedTenant, testDatabase } from "./fixtures/fake-d1";
 
@@ -82,7 +82,7 @@ async function world(options: { appId?: boolean; cliSession?: boolean; proposal?
       customerId: "tenant-a",
       provider: WIX_CLI_PROVIDER,
       kind: WIX_CLI_KIND,
-      secret: { refreshToken: "refresh-token-fixture-0123456789", userInfo: { userId: USER_ID, email: "owner@example.test" } },
+      secret: { key: "wix-cli-api-key-fixture-0123456789", accountId: USER_ID },
     });
   }
   if (options.proposal !== false) {

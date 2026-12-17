@@ -12,10 +12,27 @@ import { markVerified, wixReadiness, type WixCredential } from "./connectors/wix
 import { cleanConnectionConfig } from "./site-connection-config";
 import { newSiteId, sealSecret } from "./sites";
 import { requestSiteProvisioning } from "./tenant-provisioning";
+import {
+  parseWixCliApiKeyInput,
+  saveWixCliApiKey,
+  verifyWixCliApiKey,
+  type WixCliApiKeySecret,
+} from "./wix-cli-api-key";
 
 /** A refusal with a code the screen can turn into one sentence. */
 export class ConnectError extends Error {
-  constructor(readonly code: "url" | "missing" | "credentials" | "unreachable" | "already" | "taken" | "config") {
+  constructor(
+    readonly code:
+      | "url"
+      | "missing"
+      | "credentials"
+      | "unreachable"
+      | "already"
+      | "taken"
+      | "config"
+      | "cli_missing"
+      | "cli_credentials",
+  ) {
     super(code);
   }
 }
@@ -59,6 +76,9 @@ export async function connectWixSite(input: {
   config?: unknown;
   /** The Wix site id (metaSiteId); if omitted, a readiness response site id is used when present. */
   wixSiteId?: string;
+  /** The owner-created Wix CLI API key and its account id (both optional together). */
+  wixCliApiKey?: string;
+  wixCliAccountId?: string;
 }): Promise<ConnectResult> {
   const { database, customerId } = input;
   const url = normalizeUrl(input.url);
@@ -66,7 +86,27 @@ export async function connectWixSite(input: {
   const clientSecret = input.clientSecret.trim();
   if (!url) throw new ConnectError("url");
   if (!clientId || !clientSecret) throw new ConnectError("missing");
-  const cleaned = cleanConnectionConfig(input.config, { wixSiteId: input.wixSiteId });
+
+  const cliKey = input.wixCliApiKey?.trim() ?? "";
+  const cliAccountId = input.wixCliAccountId?.trim() ?? "";
+  if (Boolean(cliKey) !== Boolean(cliAccountId)) throw new ConnectError("cli_missing");
+  let cliSecret: WixCliApiKeySecret | null = null;
+  if (cliKey && cliAccountId) {
+    const parsed = parseWixCliApiKeyInput({ key: cliKey, accountId: cliAccountId });
+    if (!parsed.ok) throw new ConnectError("cli_credentials");
+    const verified = await verifyWixCliApiKey(parsed.value);
+    if (!verified.ok) throw new ConnectError("cli_credentials");
+    cliSecret = parsed.value;
+  }
+
+  let rawConfig = input.config;
+  if (cliSecret) {
+    if (rawConfig !== undefined && rawConfig !== null && (typeof rawConfig !== "object" || Array.isArray(rawConfig))) {
+      throw new ConnectError("config");
+    }
+    rawConfig = { ...((rawConfig as Record<string, unknown> | undefined) ?? {}), accountId: cliSecret.accountId };
+  }
+  const cleaned = cleanConnectionConfig(rawConfig, { wixSiteId: input.wixSiteId });
   if (!cleaned.ok) throw new ConnectError("config");
 
   // A Wix headless client belongs to exactly one project, so its id identifies the connection:
@@ -103,6 +143,17 @@ export async function connectWixSite(input: {
     .bind(id, await sealSecret(JSON.stringify({ clientId, clientSecret })), clientId, input.connectedBy, now, JSON.stringify(cleaned.config))
     .run();
   await markVerified(database, id);
+  if (cliSecret) {
+    await saveWixCliApiKey({
+      database,
+      customerId,
+      key: cliSecret.key,
+      accountId: cliSecret.accountId,
+      connectedBy: input.connectedBy,
+      ref: wixSiteId ?? id,
+      preverified: true,
+    });
+  }
   // A connected Wix site is a ready site with a public URL: queue its CrawlSEO site step.
   await requestSiteProvisioning(database, customerId, id).catch((error) => {
     console.error("[wix] tenant provisioning hook", error instanceof Error ? error.message : error);

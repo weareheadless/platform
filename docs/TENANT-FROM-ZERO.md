@@ -161,35 +161,54 @@ already does. It is removed. One mechanism for every tenant and every hosting:
   to commit X = create one new commit on top of the current `main` whose tree is X's tree
   ("Roll back to <short X>"), name that commit in the grant, and publish/push it the same way so
   history stays linear and `main` always equals what is live.
-- **Wix CLI session** is the tenant's Wix hosting credential, sealed in the tenant store
-  (`provider=wix, kind=cli_session`), like the headless client. The gateway injects it on the
-  `wix publish` routes, refreshes it, and writes refreshed tokens back through the dashboard. The
-  exact routes and the refresh flow are mapped first with the session the box already uses,
-  using `wix preview` only (it does not change the live site), never `wix publish`.
+- **Wix CLI API key** is the tenant's Wix hosting credential, sealed in the tenant store
+  (`provider=wix, kind=cli_api_key`, secret `{key, accountId}`), like the headless client. It is
+  an owner-created account API key in Wix's API Keys Manager with the permission
+  **Wix CLI - Git Integration** (Wix CLI for Sites - Git Integration); the owner sets its scope,
+  and there is no refresh token or rotation. The owner enters the key and account ID in the Wix
+  connect form beside the headless client (or an operator sets them through the OPS_TOKEN
+  `POST /api/ops/wix-cli-api-key` route); the dashboard verifies on save with the CLI's own
+  read-only account call and stores status/last_error. The gateway injects the key on the
+  `manage.wix.com` publish routes exactly as the CLI sends it and keeps it only in the tenant DO's
+  memory for the grant's lifetime. The old account-wide user session (refresh token, token
+  minting, refresh/rotation/locking and its import script/route) is removed.
 - **Wix CLI facts (mapped 2026-12-17, `@wix/cli` 1.2.16, the repo-local CLI; `wix publish` is not
   a command for these sites, `wix release` is; Node >= 24.22.1):**
-  - Session = `~/.wix/auth/account.json` {accessToken, refreshToken, expiresIn, issuedAt, userInfo}
-    + `~/.wix/auth/<siteId>.json` {accessToken, refreshToken, expiresIn, issuedAt}. Access token sent
-    raw in `authorization`. Refresh: anonymous `POST manage.wix.com/oauth2/token` {clientId,
-    grantType: refresh_token, refreshToken (the account's), siteId?}. No local validation: the
-    container gets placeholder files with `issuedAt = now` (valid ~4 h, so it never refreshes) and
-    the gateway replaces `authorization`. The gateway holds the refresh token (sealed, tenant
-    store), mints the site token itself, and writes rotated refresh tokens back via the dashboard.
-    `/oauth2/token` from a container is denied.
-  - `wix release` calls, all on `manage.wix.com` with the session: `POST
+  - Auth file = `~/.wix/auth/api-key.json` `{token, accountId, userInfo: {userId, email}}`:
+    `token` is the raw API key string, `accountId` and `userId` are UUIDs, `email` a string.
+    `wix login --api-key <key>` validates the key with `GET
+    https://manage.wix.com/_api/account-server/v1/accounts/my_account`, sending the key **raw** in
+    `authorization` (no `Bearer`, no `wix-site-id`/`wix-account-id` on that call); the response
+    `account {slug, accountId, accountOwner}` fills the file, and old auth files are deleted. No
+    token is exchanged or minted from the key: `getAccessToken` returns the key itself,
+    `getRefreshToken` throws, and there is no expiry or refresh. No local validation on load:
+    preview/release read `api-key.json` and start without calling login, so the container writes a
+    schema-valid placeholder (`token` fixed placeholder, real non-secret `accountId`, placeholder
+    `userInfo`) and never holds the key.
+  - On `wix preview --json` and `wix release` calls the CLI sends the key raw in `authorization`
+    and, for a Site project, `wix-site-id: <siteId>` on every request (from `wix.config.json`);
+    `wix-account-id: <accountId>` is used only when no siteId is available (account-scoped
+    commands). The CLI also sends its own XSRF cookie/header and user-agent.
+  - `wix preview --json` calls, all on `manage.wix.com`: `POST
     /_api/wix-code-app-deployments/v1/app-projects/{appId}/app-deployments` and `.../{id}/complete`,
     `GET /_api/app-versions/v1/app-versions/get-latest-production?appId=`, `POST
-    /_api/components-overrides/v1/components-override`, `POST
+    /_api/components-overrides/v1/components-override` (JSON body is
+    `{"componentsOverride":{"appId":…,…}}`, so the gateway reads the nested `appId`), and presigned
+    static uploads (`PUT`/`POST wix-code-file-storage.s3.amazonaws.com`; the preview bucket upload
+    is a multipart `POST`). `wix release` runs the preview upload first and then adds `POST
     /apps-release-manager-service-web/apps/release/{appId}/{overrideId}` (the live change), `GET
     /_api/wix-code-app-projects/v1/app-projects/{appId}`, and best-effort source save
-    (`/_api/headless-business-setup/v1/headless-business/source-upload-url`, `.../source-upload/commit`
-    + a response-supplied PUT URL). Static files go to presigned `PUT
-    wix-code-file-storage.s3.amazonaws.com` (no session). Telemetry (`panorama.wixapps.net`,
+    (`POST /_api/headless-business-setup/v1/headless-business/source-upload-url`,
+    `.../source-upload/commit` + a response-supplied PUT URL). Telemetry (`panorama.wixapps.net`,
     `frog.wix.com`, Sentry) is off with `DO_NOT_TRACK=1` and denied.
   - Gateway rule: every `manage.wix.com` route and the S3 upload host are denied unless a publish
     grant is live for the tenant; under a grant only the routes above, with `{appId}` equal to the
-    tenant's own app id from its connection config. The session is account-wide (it can reach any
-    site the Wix user can); the gateway's appId check is what confines it to the tenant's site.
+    tenant's own app id from its connection config. The gateway strips the container's
+    `authorization`, `cookie`, `wix-site-id` and `wix-account-id`, then sends the key raw in
+    `authorization` with the tenant's own `wix-site-id` (or `wix-account-id` when no site id is
+    configured). The key's permission is chosen by the owner in Wix; the gateway's appId check is
+    what confines it to the tenant's site. `/oauth2/token` is always denied (API-key auth never
+    calls it).
   - Site targeting comes only from `wix.config.json` (appId, siteId); `.wix/build-metadata.json`
     holds absolute paths, so build and release run in the same clean directory.
 - Removed: the `preview` mode in the site repo's `build.yml`, `POST/GET /api/internal/site-preview`,

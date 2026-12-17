@@ -225,3 +225,105 @@ describe("POST /api/ops/site-connect with non-secret identifiers", () => {
     expect((sqlite.prepare("SELECT COUNT(*) AS n FROM sites").get() as { n: number }).n).toBe(before);
   });
 });
+
+describe("connect with the owner's Wix CLI API key", () => {
+  const ACCOUNT_ID = "11111111-2222-4333-8444-555555555555";
+  const ACCOUNT_OWNER = "aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee";
+  const CLI_KEY = "wix-cli-api-key-fixture-0123456789";
+
+  it("verifies the key on connect, stores the sealed credential and mirrors accountId into the connection config", async () => {
+    state.wixReadiness.mockResolvedValue({
+      siteName: "Fixture Wix",
+      liveStatus: 200,
+      pages: 1,
+      collections: [],
+      posts: 0,
+      liveTitle: "Fixture",
+    });
+    const calls: string[] = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: string | URL | Request, init?: RequestInit) => {
+        calls.push(`${init?.method ?? "GET"} ${String(input)}`);
+        const headers = new Headers(init?.headers);
+        expect(headers.get("authorization")).toBe(CLI_KEY);
+        return new Response(
+          JSON.stringify({ account: { slug: "owner@example.test", accountId: ACCOUNT_ID, accountOwner: ACCOUNT_OWNER } }),
+          { status: 200, headers: { "content-type": "application/json" } },
+        );
+      }),
+    );
+    try {
+      const response = await connectSite(
+        jsonRequest("/api/ops/site-connect", {
+          customerId: "cust-1",
+          url: "https://www.site.fixture",
+          clientId: "client-cli-1",
+          clientSecret: CLIENT_SECRET,
+          wixSiteId: "wix-meta-cli",
+          wixCliApiKey: CLI_KEY,
+          wixCliAccountId: ACCOUNT_ID,
+        }),
+      );
+      expect(response.status).toBe(200);
+      const text = await response.text();
+      expect(text).not.toContain(CLI_KEY);
+      const { siteId } = JSON.parse(text) as { siteId: string };
+      expect(calls).toEqual(["GET https://manage.wix.com/_api/account-server/v1/accounts/my_account"]);
+      const connection = sqlite
+        .prepare("SELECT config_json FROM site_connections WHERE site_id = ?")
+        .get(siteId) as { config_json: string };
+      expect(JSON.parse(connection.config_json)).toEqual({ accountId: ACCOUNT_ID });
+      const credential = sqlite
+        .prepare("SELECT provider, kind, status, verified_at, last_error FROM tenant_credentials WHERE customer_id = 'cust-1'")
+        .get() as { provider: string; kind: string; status: string; verified_at: string | null; last_error: string | null };
+      expect(credential).toEqual({
+        provider: "wix",
+        kind: "cli_api_key",
+        status: "active",
+        verified_at: expect.any(String),
+        last_error: null,
+      });
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it("refuses a rejected CLI key before creating the site", async () => {
+    state.wixReadiness.mockResolvedValue({
+      siteName: "Fixture Wix",
+      liveStatus: 200,
+      pages: 1,
+      collections: [],
+      posts: 0,
+      liveTitle: "Fixture",
+    });
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () =>
+        new Response(JSON.stringify({ details: { applicationError: { code: "48876" } } }), {
+          status: 428,
+          headers: { "content-type": "application/json" },
+        }),
+      ),
+    );
+    try {
+      const response = await connectSite(
+        jsonRequest("/api/ops/site-connect", {
+          customerId: "cust-1",
+          url: "https://www.site.fixture",
+          clientId: "client-cli-2",
+          clientSecret: CLIENT_SECRET,
+          wixCliApiKey: CLI_KEY,
+          wixCliAccountId: ACCOUNT_ID,
+        }),
+      );
+      expect(response.status).toBe(400);
+      expect(await response.json()).toEqual({ error: "cli_credentials" });
+      expect((sqlite.prepare("SELECT COUNT(*) AS n FROM sites").get() as { n: number }).n).toBe(0);
+      expect((sqlite.prepare("SELECT COUNT(*) AS n FROM tenant_credentials").get() as { n: number }).n).toBe(0);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+});

@@ -139,7 +139,7 @@ deploy key. Target, built on Cloudflare Containers outbound interception
 - Scopes from a container are `read` and `write` (drafts, renders, research requests). `approve`
   never; `publish` only while a dashboard-issued grant for this tenant is live (owner's press,
   one revision, minutes, single use): then the gateway attaches the site's hosting credential
-  (Wix CLI session, the site Worker's deploy token) on that hosting's publish routes only.
+  (Wix CLI API key, the site Worker's deploy token) on that hosting's publish routes only.
 - **Agent tools:** one MCP server (`platform`) shipped in the image and registered in the turn's
   `opencode.json`. Tools for CrawlSEO (site, search, crawl issues, findings), Editorial (create and
   read drafts, social copy), Cicero (render previews), Evidence (research runs) and the platform

@@ -25,6 +25,8 @@ export async function POST(request: Request): Promise<Response> {
     clientSecret?: string;
     siteId?: string;
     wixSiteId?: string;
+    wixCliApiKey?: string;
+    wixCliAccountId?: string;
     config?: unknown;
   } & Record<string, unknown>;
   if (!body.customerId || !body.url || !body.clientId || !body.clientSecret) {
@@ -55,6 +57,10 @@ export async function POST(request: Request): Promise<Response> {
       connectedBy: "ops",
       ...(config !== undefined ? { config } : {}),
       ...(wixSiteId !== undefined ? { wixSiteId } : {}),
+      ...(typeof body.wixCliApiKey === "string" && body.wixCliApiKey.trim() ? { wixCliApiKey: body.wixCliApiKey } : {}),
+      ...(typeof body.wixCliAccountId === "string" && body.wixCliAccountId.trim()
+        ? { wixCliAccountId: body.wixCliAccountId }
+        : {}),
     });
     return Response.json(result);
   } catch (error) {

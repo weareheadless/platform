@@ -20,6 +20,8 @@ const ERRORS: Record<string, string> = {
   already: "This site is already connected to your account.",
   taken: "That Wix project is already connected to another account.",
   config: "One of the extra identifiers is not allowed. Only non-secret identifiers belong there (public key, form ids); never a secret, token or private key.",
+  cli_missing: "Enter both the Wix CLI API key and the Wix account ID, or leave both empty.",
+  cli_credentials: "Wix didn't accept that CLI API key for that account ID. Create the key with the Wix CLI - Git Integration permission and check the account ID.",
 };
 
 export default async function ConnectSitePage({
@@ -75,6 +77,14 @@ export default async function ConnectSitePage({
               <input name="wixSiteId" placeholder="The project's metaSiteId" autoComplete="off" />
             </label>
             <label className="workspaceDomainLabel">
+              <span>Wix CLI API key (for publishing)</span>
+              <input name="wixCliApiKey" type="password" placeholder="API key with the Wix CLI - Git Integration permission" autoComplete="off" />
+            </label>
+            <label className="workspaceDomainLabel">
+              <span>Wix account ID</span>
+              <input name="wixCliAccountId" placeholder="Your Wix account ID (UUID)" autoComplete="off" />
+            </label>
+            <label className="workspaceDomainLabel">
               <span>Wix public key (optional)</span>
               <input name="publicKey" placeholder="Non-secret identifier for the site's app" autoComplete="off" />
             </label>
@@ -114,7 +124,13 @@ export default async function ConnectSitePage({
             With the Wix CLI, <code>wix env pull</code> gives the same two values as <code>WIX_CLIENT_ID</code> and <code>WIX_CLIENT_SECRET</code>.
           </p>
           <p className="muted">
-            We store the secret sealed, use it only to read and change your content, and never show it again. Disconnecting in settings deletes it.
+            For publishing, create an account API key in your Wix project&apos;s <strong>API Keys Manager</strong> with
+            the <strong>Wix CLI - Git Integration</strong> permission (the owner chooses the scope; there is no refresh
+            token), and paste it with your Wix account ID in the two fields above. Leave both empty to connect only the
+            headless client for content.
+          </p>
+          <p className="muted">
+            We store the secrets sealed, use them only for what you authorised, and never show them again. Disconnecting in settings deletes them.
           </p>
 
           <h2 className="panel-title">What we can change on a headless site</h2>

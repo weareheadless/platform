@@ -9,8 +9,8 @@
  * release or push: the DO reports the outcome to the dashboard internal route, which records
  * commit, time, result, URL (or preview) on the grant and release rows.
  *
- * The credential itself never leaves the dashboard: the gateway asks `wix-cli-token` for one
- * access token while the grant is live.
+ * The API key never lives in the container: the gateway asks `wix-cli-api-key` for the tenant's
+ * owner-created CLI key while the grant is live and keeps it only in the tenant DO's memory.
  */
 import type { D1Database } from "./d1";
 import { issuePublishGrant, parsePublishGrantWire, publishGrantWire, recordPublishGrantResult } from "./publish-grants";

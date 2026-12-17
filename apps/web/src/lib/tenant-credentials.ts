@@ -2,9 +2,10 @@
  * Sealed tenant app credentials, keyed by (customer, provider, kind).
  *
  * These are credentials an external app issued for one tenant (Wix's headless client, the Wix CLI
- * session, and later Meta/Google). The value is AES-GCM sealed with the same key as
+ * API key, and later Meta/Google). The value is AES-GCM sealed with the same key as
  * `site_connections.secret_sealed`, and the plaintext leaves this module only for the call that
- * needs it (a token mint), never a route response, log line or container.
+ * needs it (a token mint or the gateway's publish credential request), never a log line or
+ * container.
  */
 import type { D1Database } from "./d1";
 import { first } from "./db";
@@ -69,6 +70,10 @@ export type PutTenantCredentialInput = {
   ref?: string;
   config?: Record<string, unknown> | null;
   connectedBy?: string | null;
+  /** Defaults to active with verified_at = now; a failed save stores blocked + last_error. */
+  status?: TenantCredentialStatus;
+  verifiedAt?: string | null;
+  lastError?: string | null;
 };
 
 /** Seal and store one credential. New writes always use the current key. */
@@ -77,21 +82,25 @@ export async function putTenantCredential(
   input: PutTenantCredentialInput,
 ): Promise<TenantCredentialRow> {
   const now = new Date().toISOString();
+  const status = input.status ?? "active";
+  const verifiedAt = input.verifiedAt !== undefined ? input.verifiedAt : status === "active" ? now : null;
+  const lastError = input.lastError ?? null;
+  const lastErrorAt = lastError ? now : null;
   const sealed = await sealSecretValue(JSON.stringify(input.secret));
   await database
     .prepare(
       `INSERT INTO tenant_credentials
-         (customer_id, provider, kind, ref, config_json, secret_sealed, status, connected_by, verified_at, created_at, updated_at)
-       VALUES (?1, ?2, ?3, ?4, ?5, ?6, 'active', ?7, ?8, ?9, ?9)
+         (customer_id, provider, kind, ref, config_json, secret_sealed, status, connected_by, verified_at, last_error, last_error_at, created_at, updated_at)
+       VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?12)
        ON CONFLICT(customer_id, provider, kind) DO UPDATE SET
          ref = excluded.ref,
          config_json = excluded.config_json,
          secret_sealed = excluded.secret_sealed,
-         status = 'active',
+         status = excluded.status,
          connected_by = excluded.connected_by,
          verified_at = excluded.verified_at,
-         last_error = NULL,
-         last_error_at = NULL,
+         last_error = excluded.last_error,
+         last_error_at = excluded.last_error_at,
          updated_at = excluded.updated_at`,
     )
     .bind(
@@ -101,8 +110,11 @@ export async function putTenantCredential(
       input.ref ?? "",
       input.config ? JSON.stringify(input.config) : null,
       sealed,
+      status,
       input.connectedBy ?? null,
-      now,
+      verifiedAt,
+      lastError,
+      lastErrorAt,
       now,
     )
     .run();
@@ -112,9 +124,9 @@ export async function putTenantCredential(
     kind: input.kind,
     ref: input.ref ?? "",
     config: input.config ?? {},
-    status: "active",
-    verifiedAt: now,
-    lastError: null,
+    status,
+    verifiedAt,
+    lastError,
     updatedAt: now,
   };
 }
@@ -153,25 +165,4 @@ export async function readTenantCredentialSecret<T>(
     console.error("[tenant-credentials] cannot open credential", customerId, provider, kind, error instanceof Error ? error.message : "");
     return null;
   }
-}
-
-/**
- * Replace a sealed secret only if the row still holds the exact sealed value this rotation started
- * from. That compare-and-swap is what makes a rotated refresh token atomic: a concurrent rotation
- * that already wrote a newer token loses neither write silently, it fails the stale one.
- */
-export async function rotateTenantCredentialSecret(
-  database: D1Database,
-  input: { customerId: string; provider: string; kind: string; previousSealed: string; secret: unknown },
-): Promise<boolean> {
-  const sealed = await sealSecretValue(JSON.stringify(input.secret));
-  const now = new Date().toISOString();
-  const result = await database
-    .prepare(
-      `UPDATE tenant_credentials SET secret_sealed = ?4, updated_at = ?5
-        WHERE customer_id = ?1 AND provider = ?2 AND kind = ?3 AND secret_sealed = ?6`,
-    )
-    .bind(input.customerId, input.provider, input.kind, sealed, now, input.previousSealed)
-    .run();
-  return (result.meta?.changes ?? 0) === 1;
 }
