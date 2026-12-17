@@ -1,0 +1,84 @@
+# Step 5 — Every website on weareheadless
+
+Decided 2026-12-17 (user). Serves the one-website workspace (owners edit every site the same way)
+and the content platform (articles land on every site). Inventory: evidence report of 2026-12-17
+(summarised below). Rules: ARCHITECTURE.md rules 1–7; one mechanism for every site; prove on a
+disposable site or our own (weareheadless.com), never first on a customer; every customer domain
+switch waits for the user's press.
+
+## Decisions
+1. **Every site = one repo + one container** (rule 7). The container edits, previews (dev server)
+   and publishes. What differs per site is only its **hosting**, one of three, chosen by what the
+   site is, never by tenant:
+   - `platform` — EmDash site on `wh-sites` (shared engine, fleet-updated by inheritance; the
+     site's **front** lives in its own repo). Publish: the container builds the front from the
+     granted commit in a clean dir and uploads the packed artifact to the dashboard under the
+     grant (`POST /api/internal/site-front`, gateway caller + tenant assertion); the dashboard,
+     which already holds the sites credential, stores it (`release-front --site` semantics) and
+     installs it on that site only (`install-front`). No Cloudflare credential in the gateway or
+     container. Content changes are EmDash writes (drafts free, publish on the owner's press).
+   - `wix` — Wix-managed headless (Susi; atelier-headless later): `wix release` as built in 4c.
+   - `worker` — the site's own Worker (alaguillotine: a data app, D1 + 9 crons, no CMS). Publish:
+     `wrangler deploy` in the container from the granted commit; the gateway attaches a Workers
+     deploy token only under the grant and only for that Worker's script name.
+   (TENANT-FROM-ZERO.md's "`wrangler deploy` of the site Worker" for platform sites is replaced by
+   the artifact upload above.)
+2. **Legacy HelloAda sites become platform sites** with one importer: astridrincon, oceanicvibes,
+   inmersion, superincompetence, casamigo. Payload content (pages, posts, media, settings,
+   navigation, products/categories) → EmDash; media R2 copied to `wh-site-<id>-media`; pages that
+   today are static files or hard-coded source (astrid's static manifest, inmersion's `page.tsx`
+   pages, casamigo's 1,200 generated property/dashboard/city routes) go into the site's own repo
+   front, generated from its data where they were generated before.
+3. **alaguillotine.com / fuckyouelon.net** keep their own Worker (`worker` hosting) and gain the
+   workspace: repo `weareheadless/alaguillotine` (exists), container, publish as above. Its D1,
+   crons and data are untouched.
+4. **atelier-headless** is a `wix` site (same account key settings as Susi); it is connected when
+   atelier-harmonie.com moves off the Wix Editor site (not in this step's cut-overs). The Editor
+   site stays untouched.
+5. **Delete** `superincompetence-weekly-directive` and its D1 `superincompetence` (the live site no
+   longer reads it) and the old repo `weareheadless/superincompetence` is archived.
+
+## Mechanism (one, for every legacy site)
+1. Create the platform site through the normal path (as sign-up does), its repo from the front
+   template, `sites.code_repo`, `site_agents` workspace row — no operator step.
+2. Import: one script, input = legacy D1 id + R2 bucket + repo static/source pages; output =
+   EmDash content + media + the site's front repo commit. Idempotent; re-runnable until switch.
+3. **Parity report** against the live legacy domain, crawled by us: every URL in the old sitemap
+   and static manifest (plus internal links) → same status (200, or 301 to its new URL when a URL
+   must change), same `<title>`, meta description, canonical, hreflang, OG tags, H1, main text
+   (normalised), image count and every image resolving, robots/sitemap equivalent, forms working
+   (submission to a test inbox). Zero unexplained diffs.
+4. **Switch on the user's press:** add the hostnames to `wh-hosts`, move the Workers Custom
+   Domains from the legacy Worker to `wh-dispatch`, verify live parity again, keep the legacy
+   Worker deployed (no domain) as the rollback for 14 days.
+5. After 14 clean days: delete the legacy Worker, its D1s (content + mail), R2 buckets, the repo's
+   `.github/helloada-release.json` + release workflows, and its legacy receipts.
+
+## Phases
+- **5a Platform hosting under rule 7, proven on weareheadless.com** (ours): repo for its front,
+  container, preview = front dev server against its EmDash, publish = artifact upload + install
+  under a grant; dry run then one real publish of a trivial change we choose. Also the
+  `site_agents` row and sign-up creating repo + workspace for new platform sites.
+- **5b Content jobs deliver to platform sites** (EmDash destination beside Wix), proven on
+  weareheadless.com (draft only; publish on press).
+- **5c Importer + parity report**, proven on a disposable platform site built from oceanicvibes'
+  data (the live domain is not touched).
+- **5d Customer sites**: run 5c's mechanism for each legacy site; each switch on the user's press.
+- **5e alaguillotine** to `worker` hosting with its workspace.
+- **5f Retire**: legacy Workers (`helloada`, `helloada-*`, `oceanicvibes`, `susi-payload` and
+  `susi-elements` after a page-level check that nothing live loads them, the weekly directive),
+  legacy services and files (`site-agent-api`, `site-intel`, `social-cycle-api` — disabled
+  2026-12-17 after a reboot had restarted them; `/srv/headless-platform/legacy`, `/SOCIAL/
+  site-agent-api`, release receipts, helloada nginx vhosts, `helloada-cleanup` cron, content-platform
+  paths into legacy tenants), per-repo legacy pipelines, legacy D1/R2, stale `platform` bindings.
+
+## Acceptance
+Each domain answers from `wh-dispatch` (alaguillotine from its own Worker) with the parity report
+clean; the owner edits it through the workspace (preview + publish under a grant); an Editorial
+article reaches it as a draft; no legacy Worker, service, pipeline or credential is left.
+
+## Open (to settle inside the phases)
+- `costa-atlas-*` Workers (4, Dec 16–17) and `wh-hosts` key `whpaidplhmcu.com`: identify; delete
+  if test leftovers.
+- The Cloudflare token cannot read DNS or zone routes; the switch needs a token that can (issuer
+  batch) or Workers Custom Domains only (sufficient for all sites found).
