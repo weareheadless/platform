@@ -4,6 +4,8 @@
  *   POST /api/ops/tenant-provision   { "customerId": "…" }   (or ?customerId=…)
  *     Creates any missing provisioning rows (CrawlSEO project, one site step per ready site)
  *     and runs every step that is not done now, returning the recorded steps and reasons.
+ *     With ?dryRun=1 (or body {"dryRun":true}) nothing is written and no external call is
+ *     made: returns the steps that would be adopted or run for the customer.
  *
  *   DELETE /api/ops/tenant-provision { "customerId": "…" }   (or ?customerId=…)
  *     Deprovisions the tenant: CrawlSEO tenant retired, mappings/credentials/provisioning rows
@@ -17,6 +19,8 @@
  *     CrawlSEO, delete all D1 rows and the Clerk organization.
  *
  *   GET /api/ops/tenant-provision?customerId=…   recorded steps only, no external call.
+ *   GET /api/ops/tenant-provision?all=1          read-only fleet view: every active customer's
+ *                                                adopted/missing project and site steps.
  *
  * Authorization: Bearer <OPS_TOKEN>.
  */
@@ -28,6 +32,8 @@ import {
   deleteCustomer,
   deprovisionTenant,
   ensureTenantProvisioned,
+  listTenantProvisioningFleet,
+  planTenantProvisioning,
   readTenantProvisioning,
 } from "@/lib/tenant-provisioning";
 
@@ -56,7 +62,11 @@ async function parseDeleteRequest(request: Request): Promise<DeleteFlags> {
 export async function GET(request: Request): Promise<Response> {
   const token = (request.headers.get("authorization") ?? "").replace(/^Bearer /, "");
   if (forbidden(token, await requireSetting("OPS_TOKEN"))) return new Response("Forbidden", { status: 403 });
-  const customerId = new URL(request.url).searchParams.get("customerId")?.trim() ?? "";
+  const query = new URL(request.url).searchParams;
+  if (query.get("all") === "1" || query.get("all") === "true") {
+    return Response.json(await listTenantProvisioningFleet(await db()));
+  }
+  const customerId = query.get("customerId")?.trim() ?? "";
   if (!customerId) return Response.json({ error: "customerId is required" }, { status: 400 });
   const steps = await readTenantProvisioning(await db(), customerId);
   return Response.json({ customerId, steps });
@@ -65,11 +75,18 @@ export async function GET(request: Request): Promise<Response> {
 export async function POST(request: Request): Promise<Response> {
   const token = (request.headers.get("authorization") ?? "").replace(/^Bearer /, "");
   if (forbidden(token, await requireSetting("OPS_TOKEN"))) return new Response("Forbidden", { status: 403 });
-  const queryId = new URL(request.url).searchParams.get("customerId")?.trim();
-  const body = queryId ? null : ((await request.json().catch(() => null)) as { customerId?: unknown } | null);
+  const query = new URL(request.url).searchParams;
+  const queryId = query.get("customerId")?.trim();
+  const body = (await request.json().catch(() => null)) as { customerId?: unknown; dryRun?: unknown } | null;
   const customerId = queryId ?? (typeof body?.customerId === "string" ? body.customerId.trim() : "");
   if (!customerId) return Response.json({ error: "customerId is required" }, { status: 400 });
+  const dryRun = query.get("dryRun") === "1" || query.get("dryRun") === "true" || body?.dryRun === true || body?.dryRun === "1";
   try {
+    if (dryRun) {
+      const plan = await planTenantProvisioning(await db(), customerId);
+      if (!plan) return Response.json({ error: "not_found" }, { status: 404 });
+      return Response.json({ ...plan, dryRun: true });
+    }
     const steps = await ensureTenantProvisioned(await db(), customerId);
     return Response.json({ customerId, steps });
   } catch (error) {

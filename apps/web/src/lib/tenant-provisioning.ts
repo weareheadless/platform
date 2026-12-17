@@ -241,9 +241,62 @@ export function publicSiteUrl(site: Pick<SiteUrlRow, "id" | "url" | "provider" |
   return siteNames(site.id).url;
 }
 
-async function runProjectStep(database: D1Database, customerId: string): Promise<void> {
+type Adoption =
+  | { action: "adopt"; id: string; reason: string }
+  | { action: "run"; reason: string }
+  | { action: "blocked"; reason: string };
+
+/**
+ * A step whose mapping binding already exists is adopted, never recreated: the existing
+ * customers' CrawlSEO projects have external ids from older origins and a PUT would create a
+ * second project. Any project credential row already stored is kept as-is (the reseal route
+ * handles legacy plaintext).
+ */
+async function projectAdoption(database: D1Database, customerId: string): Promise<Adoption> {
+  const rows = await all<{ value: string }>(
+    database.prepare("SELECT value FROM bindings WHERE customer_id = ?1 AND system = 'crawlseo_project' ORDER BY value").bind(customerId),
+  );
+  if (rows.length > 1) {
+    return { action: "blocked", reason: `This account has ${rows.length} crawlseo_project bindings; exactly one is required to adopt.` };
+  }
+  if (rows.length === 1) {
+    return { action: "adopt", id: rows[0]!.value, reason: "existing crawlseo_project binding" };
+  }
+  return { action: "run", reason: "no crawlseo_project binding: would create the CrawlSEO tenant and project" };
+}
+
+async function siteAdoption(database: D1Database, customerId: string, siteId: string): Promise<Adoption> {
+  const bindings = await all<{ value: string; note: string | null }>(
+    database
+      .prepare("SELECT value, note FROM bindings WHERE customer_id = ?1 AND system = 'crawlseo_site' ORDER BY value, note")
+      .bind(customerId),
+  );
+  const own = bindings.filter((binding) => binding.note === `site:${siteId}`);
+  if (own.length > 1) {
+    return { action: "blocked", reason: `This account has ${own.length} crawlseo_site bindings for this site; exactly one is required to adopt.` };
+  }
+  if (own.length === 1) {
+    return { action: "adopt", id: own[0]!.value, reason: "existing crawlseo_site binding for this site" };
+  }
+  if (bindings.length === 1) {
+    const siteCount = await first<{ n: number }>(database.prepare("SELECT COUNT(*) AS n FROM sites WHERE customer_id = ?1").bind(customerId));
+    if ((siteCount?.n ?? 0) === 1) {
+      return { action: "adopt", id: bindings[0]!.value, reason: "existing crawlseo_site binding for the account's only site" };
+    }
+  }
+  return { action: "run", reason: "no crawlseo_site binding for this site: would create the CrawlSEO site" };
+}
+
+async function runProjectStep(database: D1Database, customerId: string): Promise<string | null> {
   const customer = await first<{ name: string }>(database.prepare("SELECT name FROM customers WHERE id = ?1").bind(customerId));
   if (!customer) throw new ProvisioningBlocked("customer not found");
+  const adoption = await projectAdoption(database, customerId);
+  if (adoption.action === "blocked") throw new ProvisioningBlocked(adoption.reason);
+  if (adoption.action === "adopt") {
+    // No CrawlSEO call: the existing binding points at the customer's real project. A stored
+    // project credential row is left untouched.
+    return JSON.stringify({ adopted: adoption.id });
+  }
   const result = await putCrawlseoTenant(customerId, { name: customer.name });
   let projectId = result.projectId;
   let workspaceId = result.workspaceId;
@@ -280,16 +333,20 @@ async function runProjectStep(database: D1Database, customerId: string): Promise
       .prepare("INSERT OR IGNORE INTO bindings (customer_id, system, value, note) VALUES (?1, 'crawlseo_project', ?2, 'CrawlSEO project')")
       .bind(customerId, projectId),
   ]);
+  return null;
 }
 
-async function runSiteStep(database: D1Database, customerId: string, siteId: string): Promise<void> {
+async function runSiteStep(database: D1Database, customerId: string, siteId: string): Promise<string | null> {
   const site = await first<SiteUrlRow>(
     database
       .prepare("SELECT id, customer_id, name, url, status, provider, domain, domain_status FROM sites WHERE id = ?1 AND customer_id = ?2")
       .bind(siteId, customerId),
   );
   // The site was deleted or moved: its step is obsolete, not failed.
-  if (!site) return;
+  if (!site) return null;
+  const adoption = await siteAdoption(database, customerId, siteId);
+  if (adoption.action === "blocked") throw new ProvisioningBlocked(adoption.reason);
+  if (adoption.action === "adopt") return JSON.stringify({ adopted: adoption.id });
   const url = publicSiteUrl(site);
   const name = (site.name ?? "").trim() || new URL(url).host;
   const result = await putCrawlseoSite(customerId, siteId, { url, name });
@@ -303,9 +360,11 @@ async function runSiteStep(database: D1Database, customerId: string, siteId: str
       .prepare("INSERT OR IGNORE INTO bindings (customer_id, system, value, note) VALUES (?1, 'crawlseo_site', ?2, ?3)")
       .bind(customerId, result.siteId, note),
   ]);
+  return null;
 }
 
-async function executeStep(database: D1Database, customerId: string, step: string): Promise<void> {
+/** Runs one step and returns its success detail (JSON `{adopted: id}` when adopted), or null. */
+async function executeStep(database: D1Database, customerId: string, step: string): Promise<string | null> {
   if (step === PROJECT_STEP) return runProjectStep(database, customerId);
   if (step.startsWith(SITE_STEP_PREFIX)) return runSiteStep(database, customerId, step.slice(SITE_STEP_PREFIX.length));
   throw new ProvisioningBlocked(`step ${step} is not run automatically`);
@@ -339,13 +398,13 @@ async function runProvisionRow(
     return (await readTenantProvisioning(database, row.customerId)).find((entry) => entry.step === row.step) ?? row;
   }
   try {
-    await executeStep(database, row.customerId, row.step);
+    const detail = await executeStep(database, row.customerId, row.step);
     await database
       .prepare(
-        `UPDATE tenant_provisioning SET state = 'done', last_error = NULL, detail = NULL, next_attempt_at = NULL, updated_at = ?3
+        `UPDATE tenant_provisioning SET state = 'done', last_error = NULL, detail = ?4, next_attempt_at = NULL, updated_at = ?3
           WHERE customer_id = ?1 AND step = ?2`,
       )
-      .bind(row.customerId, row.step, now)
+      .bind(row.customerId, row.step, now, detail)
       .run();
   } catch (error) {
     const permanent = isPermanent(error);
@@ -957,4 +1016,93 @@ export async function deleteCustomer(
     database.prepare("DELETE FROM customers WHERE id = ?1").bind(customerId),
   ]);
   return plan;
+}
+
+// --- Fleet preview (read-only) -------------------------------------------------------------
+
+export type ProvisioningPlanStep = {
+  step: string;
+  kind: "project" | "site";
+  action: "adopt" | "run" | "blocked";
+  /** The existing binding value when `action` is adopt. */
+  adoptedId: string | null;
+  /** Public URL the site step would use (or adopted under). Null for the project step. */
+  url: string | null;
+  reason: string;
+  /** Current provisioning row for this step, when one exists. Nothing is created here. */
+  state: ProvisioningState | null;
+  lastError: string | null;
+  detail: string | null;
+  attempts: number | null;
+};
+
+export type TenantProvisioningPlan = {
+  customerId: string;
+  name: string | null;
+  steps: ProvisioningPlanStep[];
+};
+
+function planStepFromAdoption(
+  step: string,
+  kind: "project" | "site",
+  adoption: Adoption,
+  row: ProvisioningRow | undefined,
+  url: string | null,
+): ProvisioningPlanStep {
+  return {
+    step,
+    kind,
+    action: adoption.action,
+    adoptedId: adoption.action === "adopt" ? adoption.id : null,
+    url,
+    reason: adoption.reason,
+    state: row?.state ?? null,
+    lastError: row?.lastError ?? null,
+    detail: row?.detail ?? null,
+    attempts: row?.attempts ?? null,
+  };
+}
+
+/**
+ * Read-only preview of what ensure would do for one customer: adopt existing bindings or run
+ * CrawlSEO calls for missing ones. Writes nothing and makes no external call.
+ */
+export async function planTenantProvisioning(
+  database: D1Database,
+  customerId: string,
+): Promise<TenantProvisioningPlan | null> {
+  const customer = await first<{ id: string; name: string | null }>(database.prepare("SELECT id, name FROM customers WHERE id = ?1").bind(customerId));
+  if (!customer) return null;
+  const rows = await readTenantProvisioning(database, customerId);
+  const byStep = new Map(rows.map((row) => [row.step, row]));
+  const steps: ProvisioningPlanStep[] = [];
+  steps.push(planStepFromAdoption(PROJECT_STEP, "project", await projectAdoption(database, customerId), byStep.get(PROJECT_STEP), null));
+  const sites = await all<SiteUrlRow>(
+    database
+      .prepare(
+        "SELECT id, customer_id, name, url, status, provider, domain, domain_status FROM sites WHERE customer_id = ?1 AND status = 'ready' ORDER BY created_at, id",
+      )
+      .bind(customerId),
+  );
+  for (const site of sites) {
+    const step = siteStep(site.id);
+    const adoption = await siteAdoption(database, customerId, site.id);
+    steps.push(planStepFromAdoption(step, "site", adoption, byStep.get(step), publicSiteUrl(site)));
+  }
+  return { customerId, name: customer.name, steps };
+}
+
+/** Read-only fleet view for the ops GET: each active customer's adopt/run plan. */
+export async function listTenantProvisioningFleet(
+  database: D1Database,
+): Promise<{ dryRun: true; customers: TenantProvisioningPlan[] }> {
+  const customers = await all<{ id: string }>(
+    database.prepare("SELECT id FROM customers WHERE status != 'retired' ORDER BY name, id"),
+  );
+  const plans: TenantProvisioningPlan[] = [];
+  for (const customer of customers) {
+    const plan = await planTenantProvisioning(database, customer.id);
+    if (plan) plans.push(plan);
+  }
+  return { dryRun: true, customers: plans };
 }

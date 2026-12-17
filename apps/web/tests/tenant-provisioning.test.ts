@@ -20,7 +20,8 @@ vi.mock("@/lib/db", async (importOriginal) => ({
   db: async () => state.database,
 }));
 
-import { DELETE as opsDelete } from "@/app/api/ops/tenant-provision/route";
+import { DELETE as opsDelete, GET as opsGet, POST as opsPost } from "@/app/api/ops/tenant-provision/route";
+import { sweepTenantProvisioning as sweepForDeployTest } from "@/lib/tenant-provisioning";
 import { readProjectCredential, recordProjectCredential } from "@/lib/project-credentials";
 import { deleteSiteForCustomer } from "@/lib/site-deletion";
 import {
@@ -30,6 +31,7 @@ import {
   DeprovisionRefused,
   deprovisionTenant,
   ensureTenantProvisioned,
+  planTenantProvisioning,
   processDueTenantProvisioning,
   readSiteGoogleCheck,
   readTenantProvisioning,
@@ -163,8 +165,9 @@ describe("tenant provisioning state machine", () => {
     expect(calls.length).toBe(before);
   });
 
-  it("reissues a lost credential when the project already exists without a credential row", async () => {
-    seedBinding(sqlite, "cust-a", "crawlseo_project", "proj-existing");
+  it("reissues a lost credential when CrawlSEO already has the platform project but no credential row or binding exists", async () => {
+    // No local binding: the PUT resolves the existing platform project and asks for a reissue
+    // because no credential row exists either.
     handler = (call) => {
       if (call.method === "PUT" && call.url.endsWith("/tenants/cust-a?reissue=1")) {
         return {
@@ -666,5 +669,143 @@ describe("deleteCustomer", () => {
     expect(sqlite.prepare("SELECT COUNT(*) AS n FROM site_agents").get()).toEqual({ n: 0 });
     expect(sqlite.prepare("SELECT COUNT(*) AS n FROM site_releases").get()).toEqual({ n: 0 });
     expect(sqlite.prepare("SELECT COUNT(*) AS n FROM bindings WHERE customer_id = 'cust-ops'").get()).toEqual({ n: 0 });
+  });
+});
+
+
+describe("existing customer rollout (adoption and preview)", () => {
+  it("deploying changes nothing for an existing customer: the sweep does not create or run rows", async () => {
+    const database = state.database as Parameters<typeof sweepForDeployTest>[0];
+    seedBinding(sqlite, "cust-a", "crawlseo_project", "proj-legacy");
+    seedBinding(sqlite, "cust-a", "crawlseo_site", "site-legacy");
+    seedSite("site-a");
+    const result = await sweepForDeployTest(database, Date.now() + 60_000, 25);
+    expect(result).toEqual({ customers: 0, steps: 0, failed: 0 });
+    expect(calls).toHaveLength(0);
+    expect(sqlite.prepare("SELECT COUNT(*) AS n FROM tenant_provisioning WHERE customer_id = 'cust-a'").get()).toEqual({ n: 0 });
+  });
+
+  it("adopts an existing project and single-site binding without a CrawlSEO PUT, keeping the stored credential row", async () => {
+    seedBinding(sqlite, "cust-a", "crawlseo_project", "proj-legacy");
+    seedBinding(sqlite, "cust-a", "crawlseo_site", "site-legacy");
+    seedSite("site-a");
+    sqlite
+      .prepare("INSERT INTO project_credentials (project_id, workspace_id, token, scopes_json, issued_at) VALUES ('proj-legacy', 'ws-legacy', 'cseo_legacy_keep', '[\"document:read\"]', '2026-12-01T00:00:00Z')")
+      .run();
+    const database = state.database as Parameters<typeof ensureTenantProvisioned>[0];
+    const rows = await ensureTenantProvisioned(database, "cust-a");
+    expect(calls).toHaveLength(0);
+    expect(rows.map((row) => [row.step, row.state, row.detail])).toEqual([
+      ["crawlseo_project", "done", JSON.stringify({ adopted: "proj-legacy" })],
+      ["crawlseo_site:site-a", "done", JSON.stringify({ adopted: "site-legacy" })],
+    ]);
+    // Bindings unchanged, credential row untouched (the reseal route migrates it).
+    const bindings = sqlite.prepare("SELECT system, value, note FROM bindings WHERE customer_id = 'cust-a' ORDER BY system").all();
+    expect(bindings).toEqual([
+      { system: "crawlseo_project", value: "proj-legacy", note: null },
+      { system: "crawlseo_site", value: "site-legacy", note: null },
+    ]);
+    expect(sqlite.prepare("SELECT token, token_sealed FROM project_credentials WHERE project_id = 'proj-legacy'").get()).toEqual({
+      token: "cseo_legacy_keep",
+      token_sealed: null,
+    });
+    // A second ensure is a no-op and calls nothing.
+    await ensureTenantProvisioned(database, "cust-a");
+    expect(calls).toHaveLength(0);
+  });
+
+  it("adopts a site's own binding on a multi-site account, and only adopts a legacy binding for a single-site account", async () => {
+    seedCustomer(sqlite, "cust-multi");
+    seedBinding(sqlite, "cust-multi", "crawlseo_project", "proj-1");
+    seedBinding(sqlite, "cust-multi", "crawlseo_site", "crawl-1");
+    sqlite.prepare("UPDATE bindings SET note = 'site:site-1' WHERE customer_id = 'cust-multi' AND value = 'crawl-1'").run();
+    sqlite
+      .prepare("INSERT INTO sites (id, customer_id, name, url, status, provider) VALUES ('site-1', 'cust-multi', 'One', 'https://one.weareheadless.site', 'ready', 'emdash')")
+      .run();
+    sqlite
+      .prepare("INSERT INTO sites (id, customer_id, name, url, status, provider) VALUES ('site-2', 'cust-multi', 'Two', 'https://two.weareheadless.site', 'ready', 'emdash')")
+      .run();
+    handler = (call) => {
+      if (call.method === "PUT" && call.url.includes("/sites/site-2")) {
+        return { body: { siteId: "crawl-2", created: true, crawlQueued: true, vitalsQueued: false } };
+      }
+      return { body: {} };
+    };
+    const database = state.database as Parameters<typeof ensureTenantProvisioned>[0];
+    const plan = await planTenantProvisioning(database, "cust-multi");
+    expect(plan?.steps.map((step) => [step.step, step.action, step.adoptedId])).toEqual([
+      ["crawlseo_project", "adopt", "proj-1"],
+      ["crawlseo_site:site-1", "adopt", "crawl-1"],
+      ["crawlseo_site:site-2", "run", null],
+    ]);
+    const rows = await ensureTenantProvisioned(database, "cust-multi");
+    expect(calls.map((call) => `${call.method} ${call.url}`)).toEqual([`PUT ${BASE}/api/internal/platform/tenants/cust-multi/sites/site-2`]);
+    expect(rows.find((row) => row.step === "crawlseo_site:site-1")?.detail).toBe(JSON.stringify({ adopted: "crawl-1" }));
+    expect(rows.find((row) => row.step === "crawlseo_site:site-2")?.state).toBe("done");
+    expect(rows.find((row) => row.step === "crawlseo_site:site-2")?.detail).toBeNull();
+  });
+
+  it("POST ?dryRun=1 previews adopt/run steps per customer without writing or calling CrawlSEO", async () => {
+    env.set("OPS_TOKEN", "fixture-ops-token");
+    seedBinding(sqlite, "cust-a", "crawlseo_project", "proj-legacy");
+    seedBinding(sqlite, "cust-a", "crawlseo_site", "site-legacy");
+    seedSite("site-a");
+    const response = await opsPost(
+      new Request("https://platform.test/api/ops/tenant-provision?dryRun=1", {
+        method: "POST",
+        headers: { authorization: "Bearer fixture-ops-token", "content-type": "application/json" },
+        body: JSON.stringify({ customerId: "cust-a" }),
+      }),
+    );
+    expect(response.status).toBe(200);
+    const body = (await response.json()) as {
+      dryRun: boolean;
+      customerId: string;
+      steps: { step: string; action: string; adoptedId: string | null; reason: string }[];
+    };
+    expect(body.dryRun).toBe(true);
+    expect(body.customerId).toBe("cust-a");
+    expect(body.steps.map((step) => [step.step, step.action, step.adoptedId])).toEqual([
+      ["crawlseo_project", "adopt", "proj-legacy"],
+      ["crawlseo_site:site-a", "adopt", "site-legacy"],
+    ]);
+    expect(calls).toHaveLength(0);
+    expect(sqlite.prepare("SELECT COUNT(*) AS n FROM tenant_provisioning WHERE customer_id = 'cust-a'").get()).toEqual({ n: 0 });
+  });
+
+  it("GET ?all=1 lists every active customer's adopted and missing steps without writing", async () => {
+    env.set("OPS_TOKEN", "fixture-ops-token");
+    seedBinding(sqlite, "cust-a", "crawlseo_project", "proj-legacy");
+    seedBinding(sqlite, "cust-a", "crawlseo_site", "site-legacy");
+    seedSite("site-a");
+    seedCustomer(sqlite, "cust-new");
+    sqlite.prepare("UPDATE customers SET name = 'New Fixture' WHERE id = 'cust-new'").run();
+    sqlite
+      .prepare("INSERT INTO sites (id, customer_id, name, url, status, provider) VALUES ('site-new', 'cust-new', 'New', 'https://new.weareheadless.site', 'ready', 'emdash')")
+      .run();
+    const response = await opsGet(
+      new Request("https://platform.test/api/ops/tenant-provision?all=1", {
+        method: "GET",
+        headers: { authorization: "Bearer fixture-ops-token" },
+      }),
+    );
+    expect(response.status).toBe(200);
+    const body = (await response.json()) as {
+      dryRun: boolean;
+      customers: { customerId: string; steps: { step: string; action: string; adoptedId: string | null }[] }[];
+    };
+    expect(body.dryRun).toBe(true);
+    const old = body.customers.find((entry) => entry.customerId === "cust-a")!;
+    expect(old.steps.map((step) => [step.step, step.action, step.adoptedId])).toEqual([
+      ["crawlseo_project", "adopt", "proj-legacy"],
+      ["crawlseo_site:site-a", "adopt", "site-legacy"],
+    ]);
+    const fresh = body.customers.find((entry) => entry.customerId === "cust-new")!;
+    expect(fresh.steps.map((step) => [step.step, step.action])).toEqual([
+      ["crawlseo_project", "run"],
+      ["crawlseo_site:site-new", "run"],
+    ]);
+    expect(calls).toHaveLength(0);
+    expect(sqlite.prepare("SELECT COUNT(*) AS n FROM tenant_provisioning").get()).toEqual({ n: 0 });
   });
 });

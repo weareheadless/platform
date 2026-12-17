@@ -489,6 +489,8 @@ export type PlatformSiteResponse = {
   vitalsQueued: boolean;
 };
 
+export type PlatformSiteRetired = { siteId: string; retired: boolean };
+
 export type PlatformGoogleResult = {
   gsc?: { status: "granted" | "refused"; reason?: string };
   ga4?: { status: "granted" | "refused"; reason?: string };
@@ -519,8 +521,8 @@ export async function putCrawlseoSite(
   );
 }
 
-export async function deleteCrawlseoSite(customerId: string, siteRef: string): Promise<unknown> {
-  return platformRequest<unknown>(
+export async function deleteCrawlseoSite(customerId: string, siteRef: string): Promise<PlatformSiteRetired> {
+  return platformRequest<PlatformSiteRetired>(
     "DELETE",
     `/api/internal/platform/tenants/${encodeURIComponent(customerId)}/sites/${encodeURIComponent(siteRef)}`,
   );
