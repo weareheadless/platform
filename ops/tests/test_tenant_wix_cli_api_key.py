@@ -21,6 +21,9 @@ class TenantWixCliApiKeyTest(unittest.TestCase):
         self.assertIn("Wix CLI - Git Integration", cred["notes"])
         self.assertIn("owner-created", cred["notes"].lower())
         self.assertIn("no refresh token", cred["notes"].lower())
+        self.assertIn('"All sites"', cred["notes"])
+        self.assertIn("a site-restricted key cannot reach the headless site's private app, which is account-level; verified 2026-12-17", cred["notes"])
+        self.assertIn("Basic + Manage Custom Apps + Manage Code Store Project Code", cred["notes"])
         self.assertNotIn("cli_session", cred["notes"])
 
     def test_the_removed_session_has_no_registry_entry(self):
