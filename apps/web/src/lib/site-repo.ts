@@ -18,6 +18,7 @@ import { requireSetting, setting } from "./env";
 import { readSiteAgent, saveSiteAgent } from "./site-agent-api";
 
 const API = "https://api.github.com";
+const GRAPHQL = "https://api.github.com/graphql";
 const COMMIT = /^(?:[0-9a-f]{40}|[0-9a-f]{64})$/i;
 const TREE = /^(?:[0-9a-f]{40}|[0-9a-f]{64})$/i;
 const REPO = /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/;
@@ -264,8 +265,12 @@ async function ensureEmptyRepo(token: string, repository: string, description: s
   return { created: true };
 }
 
-/** Copy the template blob into the new repository and return its new blob SHA. */
-async function copyBlob(token: string, template: FrontTemplate, targetRepo: string, entry: TemplateTreeEntry): Promise<string> {
+/** Read one template blob from the platform repository as base64 for a commit addition. */
+async function readTemplateBlob(
+  token: string,
+  template: FrontTemplate,
+  entry: TemplateTreeEntry,
+): Promise<{ path: string; contents: string }> {
   const source = await github(token, `/repos/${template.platformRepo}/git/blobs/${entry.sha}`, {
     accept: "application/vnd.github.raw",
   });
@@ -273,21 +278,16 @@ async function copyBlob(token: string, template: FrontTemplate, targetRepo: stri
   const bytes = new Uint8Array(await source.arrayBuffer());
   let binary = "";
   for (let i = 0; i < bytes.length; i += 0x8000) binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
-  const created = await github(token, `/repos/${targetRepo}/git/blobs`, {
-    method: "POST",
-    body: { content: btoa(binary), encoding: "base64" },
-  });
-  const body = await jsonOf<{ sha?: string }>(created, "blob_create_refused");
-  if (!body.sha || !TREE.test(body.sha)) throw new SiteRepoError("blob_create_refused");
-  return body.sha;
+  return { path: entry.path, contents: btoa(binary) };
 }
 
 /**
  * GitHub's Git Data API refuses blobs, trees and refs on a repository with no commits ("Git
- * Repository is empty", 409). A one-file Contents API commit gives it the first commit object;
- * `populateRepo` then replaces main with the template's root commit.
+ * Repository is empty", 409), and one-by-one blob creation hits GitHub's secondary rate limit
+ * for a front of hundreds of files. A one-file Contents API commit gives the repository its first
+ * commit and main branch; `populateRepo` then writes the whole template in one GraphQL commit.
  */
-async function initializeEmptyRepo(token: string, repository: string): Promise<void> {
+async function initializeEmptyRepo(token: string, repository: string): Promise<string> {
   const response = await github(token, `/repos/${repository}/contents/.wh-initialize`, {
     method: "PUT",
     body: {
@@ -296,37 +296,51 @@ async function initializeEmptyRepo(token: string, repository: string): Promise<v
       branch: "main",
     },
   });
-  if (!response.ok) throw new SiteRepoError("repo_init_refused");
+  const body = await jsonOf<{ commit?: { sha?: string } }>(response, "repo_init_refused");
+  const sha = body.commit?.sha ?? "";
+  if (!COMMIT.test(sha)) throw new SiteRepoError("repo_init_refused");
+  return sha;
 }
 
-async function populateRepo(token: string, targetRepo: string, template: FrontTemplate): Promise<void> {
-  const blobs = await mapLimit(template.entries, 8, async (entry) => ({
-    path: entry.path,
-    mode: entry.mode,
-    type: "blob",
-    sha: await copyBlob(token, template, targetRepo, entry),
-  }));
-  const treeResponse = await github(token, `/repos/${targetRepo}/git/trees`, {
+const CREATE_COMMIT_ON_BRANCH = `mutation($input: CreateCommitOnBranchInput!) {
+  createCommitOnBranch(input: $input) { commit { oid } }
+}`;
+
+async function populateRepo(token: string, targetRepo: string, template: FrontTemplate, headOid: string): Promise<void> {
+  const additions = await mapLimit(template.entries, 8, (entry) => readTemplateBlob(token, template, entry));
+  const message = `Initialize site front from ${template.platformRepo}@${template.commit.slice(0, 12)}`;
+  const response = await fetch(GRAPHQL, {
     method: "POST",
-    body: { tree: blobs },
-  });
-  const treeBody = await jsonOf<{ sha?: string }>(treeResponse, "tree_create_refused");
-  if (!treeBody.sha || !TREE.test(treeBody.sha)) throw new SiteRepoError("tree_create_refused");
-  const commitResponse = await github(token, `/repos/${targetRepo}/git/commits`, {
-    method: "POST",
-    body: {
-      message: `Initialize site front from ${template.platformRepo}@${template.commit.slice(0, 12)}`,
-      tree: treeBody.sha,
-      parents: [],
+    headers: {
+      authorization: `Bearer ${token}`,
+      "content-type": "application/json",
+      "user-agent": "WeAreHeadless/1.0",
     },
+    body: JSON.stringify({
+      query: CREATE_COMMIT_ON_BRANCH,
+      variables: {
+        input: {
+          branch: { repositoryNameWithOwner: targetRepo, branchName: "main" },
+          expectedHeadOid: headOid,
+          message: { headline: message },
+          fileChanges: {
+            additions,
+            deletions: [{ path: ".wh-initialize" }],
+          },
+        },
+      },
+    }),
+    signal: AbortSignal.timeout(120_000),
   });
-  const commitBody = await jsonOf<{ sha?: string }>(commitResponse, "commit_create_refused");
-  if (!commitBody.sha || !COMMIT.test(commitBody.sha)) throw new SiteRepoError("commit_create_refused");
-  const refResponse = await github(token, `/repos/${targetRepo}/git/refs/heads/main`, {
-    method: "PATCH",
-    body: { sha: commitBody.sha, force: true },
-  });
-  if (!refResponse.ok) throw new SiteRepoError("ref_update_refused");
+  if (!response.ok) throw new SiteRepoError("commit_create_refused");
+  const body = (await response.json().catch(() => null)) as {
+    data?: { createCommitOnBranch?: { commit?: { oid?: string } } };
+    errors?: unknown;
+  } | null;
+  const oid = body?.data?.createCommitOnBranch?.commit?.oid ?? "";
+  if (!COMMIT.test(oid) || (Array.isArray(body?.errors) && body.errors.length > 0)) {
+    throw new SiteRepoError("commit_create_refused");
+  }
   // Keep the repository's default branch aligned with the ref the container clones. Best effort:
   // a failure here does not change the source that was written.
   await github(token, `/repos/${targetRepo}`, { method: "PATCH", body: { default_branch: "main" } }).catch(() => undefined);
@@ -366,9 +380,9 @@ export async function ensureSiteRepo(site: Pick<RepoTarget, "id" | "name">): Pro
     throw new SiteRepoError("repo_unreadable");
   }
 
-  await initializeEmptyRepo(token, repository);
+  const headOid = await initializeEmptyRepo(token, repository);
   const template = await resolveFrontTemplate(platformRepo, site.id);
-  await populateRepo(token, repository, template);
+  await populateRepo(token, repository, template, headOid);
   return {
     repository,
     created,

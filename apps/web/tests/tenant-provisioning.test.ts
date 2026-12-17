@@ -1091,10 +1091,8 @@ describe("platform site provisioning steps", () => {
         if (method === "GET" && path.startsWith("/repos/weareheadless/platform/git/blobs/")) return new Response("export {}", { status: 200 });
         if (method === "GET" && path === "/repos/weareheadless/site-plat-site") return json({ message: "Not Found" }, 404);
         if (method === "POST" && path === "/orgs/weareheadless/repos") return json({ full_name: "weareheadless/site-plat-site", private: true }, 201);
-        if (method === "POST" && path === "/repos/weareheadless/site-plat-site/git/blobs") return json({ sha: "e".repeat(40) }, 201);
-        if (method === "POST" && path === "/repos/weareheadless/site-plat-site/git/trees") return json({ sha: "f".repeat(40) }, 201);
-        if (method === "POST" && path === "/repos/weareheadless/site-plat-site/git/commits") return json({ sha: "1".repeat(40) }, 201);
-        if (method === "POST" && path === "/repos/weareheadless/site-plat-site/git/refs") return json({ ref: "refs/heads/main" }, 201);
+        if (method === "PUT" && path === "/repos/weareheadless/site-plat-site/contents/.wh-initialize") return json({ commit: { sha: "2".repeat(40) } }, 201);
+        if (method === "POST" && path === "/graphql") return json({ data: { createCommitOnBranch: { commit: { oid: "3".repeat(40) } } } });
         if (method === "PATCH" && path === "/repos/weareheadless/site-plat-site") return json({ default_branch: "main" });
         if (method === "GET" && path === "/repos/weareheadless/site-plat-site/git/ref/heads/main") return json({ message: "Not Found" }, 404);
         return json({ body: {} });

@@ -146,8 +146,9 @@ function githubStub(options: {
       hasMain = true;
       return json({ content: { path: ".wh-initialize" }, commit: { sha: "f".repeat(40) } }, 201);
     }
-    if (method === "PATCH" && path === `/repos/${target}/git/refs/heads/main`) {
-      return json({ ref: "refs/heads/main", object: { sha: String(body?.sha ?? "") } });
+    if (method === "POST" && path === "/graphql") {
+      createdCommit = "e".repeat(40);
+      return json({ data: { createCommitOnBranch: { commit: { oid: createdCommit } } } });
     }
     if (method === "POST" && path === `/repos/${target}/git/blobs`) {
       const content = Buffer.from(String(body?.content ?? ""), "base64").toString("utf8");
@@ -223,10 +224,18 @@ describe("POST /api/ops/site-workspace", () => {
     expect(create?.body).toMatchObject({ name: `${SITE_ID}-site`, private: true, auto_init: false });
     const init = calls.find((call) => call.method === "PUT" && call.path === `/repos/weareheadless/${SITE_ID}-site/contents/.wh-initialize`);
     expect(init?.body).toMatchObject({ branch: "main" });
-    const blobs = calls.filter((call) => call.method === "POST" && call.path.endsWith("/git/blobs"));
-    expect(blobs).toHaveLength(2);
-    const ref = calls.find((call) => call.method === "PATCH" && call.path === `/repos/weareheadless/${SITE_ID}-site/git/refs/heads/main`);
-    expect(ref?.body).toMatchObject({ force: true });
+    const commit = calls.find((call) => call.method === "POST" && call.path === "/graphql");
+    const input = (commit?.body?.variables as { input?: Record<string, unknown> } | undefined)?.input as
+      | { branch?: unknown; expectedHeadOid?: string; fileChanges?: { additions?: Array<{ path: string }>; deletions?: unknown } }
+      | undefined;
+    expect(input?.branch).toEqual({ repositoryNameWithOwner: `weareheadless/${SITE_ID}-site`, branchName: "main" });
+    expect(input?.expectedHeadOid).toBe("f".repeat(40));
+    expect(input?.fileChanges?.additions?.map((entry) => entry.path)).toEqual([
+      "package.json",
+      "src/designs/index.ts",
+    ]);
+    expect(input?.fileChanges?.deletions).toEqual([{ path: ".wh-initialize" }]);
+    expect(calls.some((call) => call.method === "POST" && call.path.endsWith("/git/blobs"))).toBe(false);
     expect(calls.some((call) => call.path.includes("packages/sites"))).toBe(false);
 
     const site = await readSiteById(database, SITE_ID);
