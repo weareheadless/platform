@@ -49,10 +49,12 @@ if (isMain && !process.execArgv.includes("--experimental-transform-types")) {
 const {
 	buildPlanSummary,
 	categoryCriteriaData,
+	classifyImageKind,
 	categoryStatus,
 	contactFormEntryData,
 	contactFormStatus,
 	effectiveMediaMetadata,
+	mediaMetadataData,
 	entryStatus,
 	factRowsForLocale,
 	formatLegacyPrice,
@@ -316,6 +318,7 @@ export async function loadLegacySite(d1, args, log = () => {}) {
 		source_id: nullable(row.source_id),
 		focal_x: numberOrNull(row.focal_x),
 		focal_y: numberOrNull(row.focal_y),
+		analysis: parseJson(row.analysis, null),
 	}));
 	const mediaLocalesOut = {};
 	for (const row of media) {
@@ -1236,6 +1239,7 @@ async function seedTarget({ api, r2, args, site, account, log, dryRun }) {
 		site_settings: new Map(),
 		collection_criteria: new Map(),
 		contact_forms: new Map(),
+		media_metadata: new Map(),
 	};
 	for (const collection of Object.keys(existing)) {
 		for (const locale of site.locales) {
@@ -1256,6 +1260,7 @@ async function seedTarget({ api, r2, args, site, account, log, dryRun }) {
 	const mediaById = (id) => mediaByLegacy.emdash.get(Number(id));
 	const counts = {
 		media: media.counts,
+		media_metadata: { created: 0, updated: 0, rows: site.media.length, kinds: { photograph: 0, render: 0, showroom: 0, construction: 0, unknown: 0 } },
 		pages: { created: 0, updated: 0, published: 0, draft: 0 },
 		posts: { created: 0, updated: 0, published: 0, draft: 0 },
 		products: { created: 0, updated: 0, published: 0, draft: 0 },
@@ -1269,6 +1274,28 @@ async function seedTarget({ api, r2, args, site, account, log, dryRun }) {
 		menus: { menus: [], items: 0 },
 		settings: { updated: false },
 	};
+
+	// --- media attributes (generic site-defined media_metadata collection: image_kind) ---
+	for (const row of site.media) {
+		const item = mediaByLegacy.emdash.get(row.id);
+		if (!item?.id) continue;
+		const imageKind = classifyImageKind(row.analysis);
+		const slug = `media-${row.id}`;
+		const data = mediaMetadataData(row, item.id);
+		const had = existing.media_metadata.has(`${site.defaultLocale}:${slug}`);
+		await syncEntry(api, {
+			collection: "media_metadata",
+			existing: existing.media_metadata,
+			docId: slug,
+			slug,
+			locale: site.defaultLocale,
+			data,
+			status: "published",
+			log,
+		});
+		counts.media_metadata[had ? "updated" : "created"] += 1;
+		counts.media_metadata.kinds[imageKind] += 1;
+	}
 
 	const localesPresent = (doc) => {
 		const available = Object.keys(doc.locales ?? {});

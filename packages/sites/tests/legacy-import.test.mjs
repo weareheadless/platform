@@ -5,6 +5,7 @@ import { parseArgs } from "../scripts/import-legacy.mjs";
 import {
 	buildPlanSummary,
 	categoryCriteriaData,
+	classifyImageKind,
 	categoryStatus,
 	contactFormEntryData,
 	contactFormStatus,
@@ -17,6 +18,7 @@ import {
 	mapCategoryTerms,
 	mapNavigation,
 	mapSettings,
+	mediaMetadataData,
 	mediaR2Keys,
 	normalizeLegacyFocalPoint,
 	pageContentBlocks,
@@ -273,6 +275,37 @@ test("normalizeLegacyFocalPoint converts 0..100 percentages to 0..1", () => {
 	assert.equal(normalizeLegacyFocalPoint(101, 50), undefined);
 });
 
+test("classifyImageKind mirrors the front image-kind derivation order and guards", () => {
+	assert.equal(classifyImageKind(null), "unknown");
+	assert.equal(classifyImageKind({ description: "Photograph of a living room", tags: ["interior"], quality_notes: [] }), "photograph");
+	// Construction beats showroom and render; showroom beats render.
+	assert.equal(classifyImageKind({ description: "A 3D render of a showroom under construction", tags: [] }), "construction");
+	assert.equal(classifyImageKind({ description: "A 3D render of the model apartment", tags: [] }), "showroom");
+	assert.equal(classifyImageKind({ description: "Interior", tags: ["architectural visualization"] }), "render");
+	// Lone ambiguous construction tags do not count without concrete in the description.
+	assert.equal(classifyImageKind({ description: "Finished lobby", tags: ["construction", "unfinished", "scaffolding"] }), "photograph");
+	assert.equal(classifyImageKind({ description: "Bare concrete lobby", tags: ["construction", "unfinished", "scaffolding"] }), "construction");
+	// Quality notes can only raise a photograph to render, not construction.
+	assert.equal(classifyImageKind({ description: "Interior", tags: [], quality_notes: ["looks like a render"] }), "render");
+	assert.equal(classifyImageKind({ description: "Interior", tags: [], quality_notes: ["construction site nearby"] }), "render");
+});
+
+test("mediaMetadataData stores the generic image_kind field alongside the EmDash media id", () => {
+	const data = mediaMetadataData(
+		{ id: 7, filename: "house.jpg", source_id: "media:7", analysis: { description: "Showroom model apartment", tags: [] } },
+		"01MEDIAID",
+	);
+	assert.deepEqual(data, {
+		title: "house.jpg",
+		media_id: "01MEDIAID",
+		filename: "house.jpg",
+		source_id: "media:7",
+		image_kind: "showroom",
+	});
+	assert.equal(mediaMetadataData({ id: 8, filename: null, analysis: null }, "01OTHER").image_kind, "unknown");
+	assert.equal(mediaMetadataData({ id: 8, filename: null, analysis: null }, "01OTHER").title, "media-8");
+});
+
 test("effectiveMediaMetadata prefers default-locale alt/caption and falls back to base or other locales", () => {
 	const row = { id: 1, filename: "a.jpg", alt: "Base alt", description: "Base caption", focal_x: 25, focal_y: 75 };
 	assert.deepEqual(
@@ -425,8 +458,8 @@ test("buildPlanSummary reports mapped facts/gallery/settings, dropped analysis m
 		defaultLocale: "en",
 		locales: ["en", "es"],
 		media: [
-			{ id: 1, filename: "a.jpg", mime_type: "image/jpeg", width: 10, height: 10, alt: null, description: null, focal_x: 50, focal_y: 50 },
-			{ id: 2, filename: "b.jpg", mime_type: "image/jpeg", width: 10, height: 10, alt: null, description: null, focal_x: null, focal_y: null },
+			{ id: 1, filename: "a.jpg", mime_type: "image/jpeg", width: 10, height: 10, alt: null, description: null, focal_x: 50, focal_y: 50, analysis: { description: "A 3D render of a living room", tags: [] } },
+			{ id: 2, filename: "b.jpg", mime_type: "image/jpeg", width: 10, height: 10, alt: null, description: null, focal_x: null, focal_y: null, analysis: null },
 		],
 		mediaLocales: { 1: { en: { locale: "en", alt: "Alt A", description: "Cap A" } } },
 		settings: {
@@ -477,6 +510,9 @@ test("buildPlanSummary reports mapped facts/gallery/settings, dropped analysis m
 	assert.equal(report.mapped.media.alt, 1);
 	assert.equal(report.mapped.media.caption, 1);
 	assert.equal(report.mapped.media.focal, 1);
+	assert.deepEqual(report.mapped.media.imageKind, { photograph: 0, render: 1, showroom: 0, construction: 0, unknown: 1 });
+	assert.equal(report.mapped.media.imageKindRows, 2);
+	assert.equal(report.mapped.media.fields.includes("image_kind"), true);
 	assert.equal(report.mapped.settings.detailEntries, 2);
 	assert.deepEqual(report.mapped.settings.detailStatuses, { en: "draft", es: "draft" });
 	assert.equal(report.mapped.settings.detailFields.includes("journal_title"), true);

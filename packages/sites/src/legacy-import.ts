@@ -34,6 +34,8 @@ export type LegacyMediaRow = {
 	source_id?: string | null;
 	focal_x?: number | null;
 	focal_y?: number | null;
+	/** Parsed legacy image analysis JSON (used only to derive image_kind). */
+	analysis?: unknown;
 };
 
 export type LegacyMediaLocale = { locale: string; alt?: string | null; description?: string | null };
@@ -794,6 +796,67 @@ export function localeOrder(locales: string[], defaultLocale: string): string[] 
 // ---------------------------------------------------------------------------------------
 // Property / settings / contact / media gap helpers
 
+export type LegacyImageKind = "photograph" | "render" | "showroom" | "construction" | "unknown";
+
+export const LEGACY_IMAGE_KINDS: readonly LegacyImageKind[] = ["photograph", "render", "showroom", "construction", "unknown"];
+
+/**
+ * The buyer-facing image classification, ported exactly from the legacy front's
+ * `src/lib/image-kind.ts` so a property page can keep labelling renders, showrooms and
+ * construction progress without storing the whole analysis payload. Keep this algorithm in
+ * lockstep with that file: the order of checks and the ambiguous-tag guard are intentional.
+ */
+export function classifyImageKind(analysis: unknown): LegacyImageKind {
+	if (!analysis || typeof analysis !== "object") return "unknown";
+	const record = analysis as { description?: unknown; tags?: unknown; quality_notes?: unknown };
+	const words = (value: unknown): string => {
+		if (Array.isArray(value)) return value.map((item) => String(item ?? "")).join(" ");
+		return String(value ?? "");
+	};
+	const render = [
+		"3d render", "render", "rendering", "architectural visualization", "architectural visualisation",
+		"cgi", "computer-generated", "computer generated", "visualization",
+	];
+	const construction = [
+		"under construction", "construction site", "construction progress", "still being built",
+		"building under construction", "exposed rebar", "concrete shell", "structural shell",
+		"building site", "unfinished concrete", "no roof yet", "crane on site",
+	];
+	const constructionTags = ["construction", "unfinished", "scaffolding", "scaffold"];
+	const showroom = [
+		"showroom", "show room", "model unit", "model apartment", "sales gallery", "sales center",
+		"sales centre", "furniture store", "display kitchen", "mock-up", "mockup",
+	];
+	const matches = (haystack: string, needles: string[]): boolean => needles.some((needle) => haystack.includes(needle));
+	const description = String(record.description ?? "").toLowerCase();
+	const tags = words(record.tags).toLowerCase();
+	const notes = words(record.quality_notes).toLowerCase();
+	const strong = `${description} ${tags}`;
+
+	if (matches(strong, construction)) return "construction";
+	if (matches(strong, showroom)) return "showroom";
+	if (matches(strong, render)) return "render";
+
+	const tagList = (Array.isArray(record.tags) ? record.tags : []).map((tag) => String(tag ?? "").toLowerCase());
+	const ambiguousTags = tagList.filter((tag) => constructionTags.includes(tag)).length;
+	if (ambiguousTags >= 3 && description.includes("concrete")) return "construction";
+
+	if (matches(notes, construction) || matches(notes, render)) return "render";
+	return "photograph";
+}
+
+/** Map one legacy media row to the site-defined media_metadata entry data. */
+export function mediaMetadataData(row: LegacyMediaRow, mediaId: string): Record<string, unknown> {
+	const slug = `media-${row.id}`;
+	return {
+		title: row.filename || slug,
+		media_id: mediaId,
+		...(row.filename ? { filename: row.filename } : {}),
+		...(row.source_id ? { source_id: row.source_id } : {}),
+		image_kind: classifyImageKind(row.analysis),
+	};
+}
+
 /** Convert the legacy Payload focal point (0..100 percentages) to EmDash's 0..1 fractions. */
 export function normalizeLegacyFocalPoint(focalX: unknown, focalY: unknown): { focalX: number; focalY: number } | undefined {
 	const x = typeof focalX === "number" ? focalX : typeof focalX === "string" && focalX.trim() ? Number(focalX) : NaN;
@@ -1061,7 +1124,7 @@ export function contactFormFieldsCount(form: LegacyContactForm): number {
 const ANALYSIS_MEDIA_COLUMNS: Array<[string, string]> = [
 	["ocr_text", "pure analysis metadata (OCR text)"],
 	["proposed_knowledge", "derived analysis metadata (proposed knowledge markdown)"],
-	["analysis", "image analysis JSON (description, tags, quality, colors, suggested uses, OCR)"],
+	["analysis", "image analysis JSON; only the derived image_kind is kept (description, tags, quality, colors, suggested uses, OCR dropped)"],
 	["analysis_status", "analysis pipeline bookkeeping"],
 	["analysis_provider", "analysis pipeline bookkeeping"],
 	["analysis_model", "analysis pipeline bookkeeping"],
@@ -1128,12 +1191,16 @@ export function buildPlanSummary(site: LegacySite): {
 	}
 
 	const mediaMetadata = site.media.map((row) => effectiveMediaMetadata(row, site.mediaLocales?.[row.id], site.defaultLocale));
+	const imageKindCounts: Record<LegacyImageKind, number> = { photograph: 0, render: 0, showroom: 0, construction: 0, unknown: 0 };
+	for (const row of site.media) imageKindCounts[classifyImageKind(row.analysis)] += 1;
 	const mediaCounts = {
 		count: site.media.length,
 		alt: mediaMetadata.filter((meta) => Boolean(meta.alt)).length,
 		caption: mediaMetadata.filter((meta) => Boolean(meta.caption)).length,
 		focal: mediaMetadata.filter((meta) => meta.focalX !== undefined && meta.focalY !== undefined).length,
 		localeRows: Object.values(site.mediaLocales ?? {}).reduce((total, locales) => total + Object.keys(locales ?? {}).length, 0),
+		imageKind: imageKindCounts,
+		imageKindRows: site.media.length,
 	};
 
 	const settingsDetails = settingsDetailsLocales(site.settings, site.defaultLocale);
@@ -1220,7 +1287,7 @@ export function buildPlanSummary(site: LegacySite): {
 		},
 		media: {
 			...mediaCounts,
-			fields: ["bytes", "filename", "mime_type", "width", "height", "alt", "caption", "focalX", "focalY"],
+			fields: ["bytes", "filename", "mime_type", "width", "height", "alt", "caption", "focalX", "focalY", "image_kind"],
 		},
 		categories: {
 			postCategoryTerms: categoryTermCount(site.postCategories ?? []),

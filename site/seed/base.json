@@ -1808,6 +1808,61 @@
 					}
 				}
 			]
+		},
+		{
+			"slug": "media_metadata",
+			"label": "Media metadata",
+			"labelSingular": "Media details",
+			"description": "Per-media attributes EmDash media rows cannot carry themselves (for example the derived image kind). One entry per media item, keyed by its EmDash media id.",
+			"hidden": true,
+			"routable": false,
+			"titleField": "title",
+			"supports": [
+				"drafts",
+				"revisions",
+				"preview"
+			],
+			"fields": [
+				{
+					"slug": "title",
+					"label": "File name",
+					"type": "string",
+					"required": true,
+					"translatable": false
+				},
+				{
+					"slug": "media_id",
+					"label": "EmDash media id",
+					"type": "string",
+					"required": true,
+					"translatable": false
+				},
+				{
+					"slug": "filename",
+					"label": "Original file name",
+					"type": "string",
+					"translatable": false
+				},
+				{
+					"slug": "source_id",
+					"label": "Source ID",
+					"type": "string",
+					"translatable": false
+				},
+				{
+					"slug": "image_kind",
+					"label": "Image kind (derived from image analysis)",
+					"type": "select",
+					"translatable": false,
+					"options": [
+						"photograph",
+						"render",
+						"showroom",
+						"construction",
+						"unknown"
+					]
+				}
+			]
 		}
 	],
 	"menus": [
