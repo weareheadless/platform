@@ -111,6 +111,18 @@ fails only at the Wix call. So:
   GitHub Actions secrets of the site repo: they belong to the site's hosting, not to a box or a
   container.
 
+## Status (2026-12-17)
+- 4a/4b live and proven on a disposable tenant via a real sign-up: project in ~11 s, site ready in
+  ~27 s, first crawl + PageSpeed within 3 min (5-minute drain-only CrawlSEO wake), Google refusal
+  for foreign/non-existent properties, full deprovision clean. The ten real customers adopted
+  (`platform:<id>` projects); 62 test customers deleted.
+- Google: interim service account `ada-google-provisioner@helloada-509616`; the user will create a
+  weareheadless GCP project + service account; switching is `CRAWLSEO_PLATFORM_GOOGLE_CONNECTION_ID`
+  and the dashboard var `GOOGLE_SERVICE_ACCOUNT_EMAIL`. Positive grant still unproven (no matching
+  property for a disposable host).
+- Content delivery to platform sites moved to step 5.
+- 4c cut-over in progress (preview job push approved).
+
 ## Phases
 
 - **4a CrawlSEO**: tenant route (PUT/DELETE), site route, Google connect with domain match,
