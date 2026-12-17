@@ -3,7 +3,14 @@ import assert from "node:assert/strict";
 
 import { parseArgs } from "../scripts/import-legacy.mjs";
 import {
+	buildPlanSummary,
+	categoryCriteriaData,
+	categoryStatus,
+	contactFormEntryData,
+	contactFormStatus,
+	effectiveMediaMetadata,
 	entryStatus,
+	factRowsForLocale,
 	formatLegacyPrice,
 	lexicalToPortableText,
 	localeOrder,
@@ -11,9 +18,14 @@ import {
 	mapNavigation,
 	mapSettings,
 	mediaR2Keys,
+	normalizeLegacyFocalPoint,
 	pageContentBlocks,
 	parseJson,
 	portableTextToPlainText,
+	productFieldsForLocale,
+	settingsDetailsData,
+	settingsDetailsLocales,
+	settingsDetailsStatus,
 } from "../src/legacy-import.ts";
 
 const lexical = (children) => JSON.stringify({ root: { type: "root", children } });
@@ -212,7 +224,8 @@ test("mapNavigation maps visible items, keeps destination and filters hidden row
 			{ label: "Instagram", url: "https://instagram.com/x", target: "_blank", sortOrder: 2 },
 		],
 	);
-	assert.equal(menus[0].locale, undefined);
+	assert.equal(menus[0].locale, "en");
+	assert.equal(menus[1].locale, "en");
 	assert.equal(menus[1].name, "footer_company");
 	assert.equal(menus[1].items.length, 1);
 });
@@ -244,6 +257,243 @@ test("localeOrder puts the default first then sorts the rest", () => {
 	assert.deepEqual(localeOrder([], "en"), []);
 });
 
+test("mapNavigation includes a non-English default locale explicitly", () => {
+	const menus = mapNavigation({
+		locale: "es",
+		navigation: { locales: { es: { items: [{ label: "Inicio", href: "/" }], footer: [] } } },
+	});
+	assert.equal(menus[0].locale, "es");
+	assert.equal(menus[1].locale, "es");
+});
+
+test("normalizeLegacyFocalPoint converts 0..100 percentages to 0..1", () => {
+	assert.deepEqual(normalizeLegacyFocalPoint(50, 50), { focalX: 0.5, focalY: 0.5 });
+	assert.deepEqual(normalizeLegacyFocalPoint(0, 100), { focalX: 0, focalY: 1 });
+	assert.equal(normalizeLegacyFocalPoint(null, 50), undefined);
+	assert.equal(normalizeLegacyFocalPoint(101, 50), undefined);
+});
+
+test("effectiveMediaMetadata prefers default-locale alt/caption and falls back to base or other locales", () => {
+	const row = { id: 1, filename: "a.jpg", alt: "Base alt", description: "Base caption", focal_x: 25, focal_y: 75 };
+	assert.deepEqual(
+		effectiveMediaMetadata(row, { en: { locale: "en", alt: "English alt", description: "English caption" }, es: { locale: "es", alt: "Spanish alt", description: null } }, "es"),
+		{ alt: "Spanish alt", caption: "English caption", focalX: 0.25, focalY: 0.75 },
+	);
+	assert.deepEqual(
+		effectiveMediaMetadata({ id: 2, filename: "b.jpg", focal_x: null, focal_y: null }, undefined, "en"),
+		{},
+	);
+	assert.deepEqual(effectiveMediaMetadata(row, undefined, "en"), { alt: "Base alt", caption: "Base caption", focalX: 0.25, focalY: 0.75 });
+});
+
+test("productFieldsForLocale keeps locale overrides and falls back to base catalog columns", () => {
+	const product = {
+		id: 1,
+		published: true,
+		status: "published",
+		priceMinor: 14080300,
+		currency: "USD",
+		locationCity: "Tulum",
+		locationRegion: "Region 15",
+		locationNeighbourhood: null,
+		locationPostalCode: null,
+		locationCountryCode: "MX",
+		latitude: 20.18,
+		longitude: -87.47,
+		locales: {
+			en: { locale: "en", slug: "a", title: "A", availability: "Ready", priceMinor: null, locationCity: null },
+			es: { locale: "es", slug: "a", title: "A es", availability: "Listo", priceMinor: 15000000, locationCity: "Playa del Carmen" },
+		},
+	};
+	const en = productFieldsForLocale(product, "en");
+	assert.equal(en.priceMinor, 14080300);
+	assert.equal(en.locationCity, "Tulum");
+	assert.equal(en.availability, "Ready");
+	assert.equal(en.latitude, 20.18);
+	const es = productFieldsForLocale(product, "es");
+	assert.equal(es.priceMinor, 15000000);
+	assert.equal(es.locationCity, "Playa del Carmen");
+	assert.equal(es.currency, "USD");
+});
+
+test("factRowsForLocale maps all attributes with locale label fallback, filterable and status", () => {
+	const attributes = [
+		{
+			id: 2, productId: 1, key: "bedrooms-min", valueType: "number", valueText: null, valueNumber: 2, valueBoolean: null,
+			unit: null, group: "facts", filterable: true, published: true, status: "published",
+			labels: { en: "Bedrooms (minimum)", es: "Recámaras (mínimo)" },
+		},
+		{
+			id: 1, productId: 1, key: "amenities", valueType: "text", valueText: "pool", valueNumber: null, valueBoolean: null,
+			unit: null, group: "facts", filterable: false, published: true, status: "draft",
+			labels: { en: "Amenities" },
+		},
+	];
+	const es = factRowsForLocale(attributes, "es", "en");
+	assert.deepEqual(es.map((row) => row.key), ["amenities", "bedrooms-min"]);
+	assert.equal(es[0].label, "Amenities");
+	assert.equal(es[0].status, "draft");
+	assert.equal(es[0].filterable, false);
+	assert.equal(es[0].value_text, "pool");
+	assert.equal(es[1].label, "Recámaras (mínimo)");
+	assert.equal(es[1].value_number, 2);
+	assert.equal(es[1].filterable, true);
+	assert.equal(es[1].value_text, undefined);
+});
+
+test("settings detail helpers map all legacy settings fields and preserve draft status", () => {
+	const row = {
+		_status: "draft",
+		site_name: "Superincompetence",
+		description: "Description",
+		tagline: "Tagline",
+		journal_title: "The Archive",
+		journal_description: "Notes",
+		contact_label: "Talk",
+		email: "hello@example.com",
+		tiktok_url: "https://tiktok.com/@x",
+		footer_note: "Note",
+	};
+	const data = settingsDetailsData(row);
+	assert.equal(data.site_name, "Superincompetence");
+	assert.equal(data.journal_title, "The Archive");
+	assert.equal(data.journal_description, "Notes");
+	assert.equal(data.email, "hello@example.com");
+	assert.equal(settingsDetailsStatus(row), "draft");
+	assert.equal(settingsDetailsStatus({ _status: "published" }), "published");
+	const entries = settingsDetailsLocales(
+		{ en: { ...row, _status: "published", logo_id: 3 }, es: { ...row, site_name: "Nombre", logo_id: null } },
+		"es",
+	);
+	assert.deepEqual(entries.map((entry) => entry.locale), ["es", "en"]);
+	assert.equal(entries[0].status, "draft");
+	assert.equal(entries[0].logoId, undefined);
+	assert.equal(entries[1].status, "published");
+	assert.equal(entries[1].logoId, 3);
+});
+
+test("category criteria and contact form helpers map locale fields and statuses", () => {
+	const category = {
+		id: 4,
+		sourceId: "productCategories:colosio",
+		sourceUrl: null,
+		canonicalUrl: "https://example.com/collections/colosio/",
+		published: true,
+		status: "published",
+		locales: {
+			en: { title: "Colosio", slug: "colosio", description: "Desc", criteriaCity: "Playa del Carmen", criteriaRegion: "Colosio", criteriaPriceMaxMinor: 100000000 },
+			es: { title: "Colosio es", slug: "colosio", criteriaCity: "Playa del Carmen", criteriaRegion: "Colosio", criteriaAvailability: "Ready", criteriaPriceMinMinor: 0 },
+		},
+	};
+	assert.equal(categoryStatus(category), "published");
+	const es = categoryCriteriaData(category, "es");
+	assert.equal(es.title, "Colosio es");
+	assert.equal(es.city, "Playa del Carmen");
+	assert.equal(es.region, "Colosio");
+	assert.equal(es.availability, "Ready");
+	assert.equal(es.price_min_minor, 0);
+	assert.equal(es.price_max_minor, undefined);
+	assert.equal(es.source_id, "productCategories:colosio");
+	assert.equal(categoryStatus({ ...category, status: "draft" }), "draft");
+
+	const form = {
+		id: 1,
+		slug: "consulta-novia",
+		enabled: true,
+		status: "published",
+		locales: { es: { title: "Consulta", intro: "Cuéntame", submitLabel: "Enviar", successMessage: "Gracias" } },
+		fields: [
+			{ id: "f2", key: "ha-email", order: 2, type: "email", mapsTo: "email", required: true, maxLength: 500, labels: { es: { label: "Correo", placeholder: "tu@correo.com" } } },
+			{ id: "f1", key: "ha-name", order: 1, type: "text", mapsTo: "name", required: true, maxLength: 500, labels: { es: { label: "Nombre" } } },
+		],
+	};
+	assert.equal(contactFormStatus(form), "published");
+	const data = contactFormEntryData(form, "es", "es");
+	assert.equal(data.title, "Consulta");
+	assert.equal(data.enabled, true);
+	assert.equal(data.submit_label, "Enviar");
+	assert.deepEqual(data.fields.map((field) => [field.key, field.label, field.required]), [
+		["ha-name", "Nombre", true],
+		["ha-email", "Correo", true],
+	]);
+	assert.equal(data.fields[1].placeholder, "tu@correo.com");
+	assert.equal(contactFormStatus({ ...form, enabled: false }), "draft");
+});
+
+test("buildPlanSummary reports mapped facts/gallery/settings, dropped analysis metadata and unmapped provenance", () => {
+	const site = {
+		defaultLocale: "en",
+		locales: ["en", "es"],
+		media: [
+			{ id: 1, filename: "a.jpg", mime_type: "image/jpeg", width: 10, height: 10, alt: null, description: null, focal_x: 50, focal_y: 50 },
+			{ id: 2, filename: "b.jpg", mime_type: "image/jpeg", width: 10, height: 10, alt: null, description: null, focal_x: null, focal_y: null },
+		],
+		mediaLocales: { 1: { en: { locale: "en", alt: "Alt A", description: "Cap A" } } },
+		settings: {
+			en: { _status: "draft", site_name: "Casa", journal_title: "Journal", journal_description: "Notes" },
+			es: { _status: "draft", site_name: "Casa", journal_title: "Diario", journal_description: "Notas" },
+		},
+		pages: [],
+		posts: [{ id: 1, published: true, status: "published", publishedAt: "2026-01-01T00:00:00.000Z", modifiedAt: "2026-01-02T00:00:00.000Z", locales: { en: { locale: "en", slug: "p", title: "P", author: "Ada" } } }],
+		products: [{
+			id: 3, published: true, status: "published", priceMinor: 1000, currency: "USD",
+			locationCity: "Tulum", locationRegion: "Centro", latitude: 20.1, longitude: -87.4,
+			locales: {
+				en: { locale: "en", slug: "p1", title: "P1", availability: "Ready", priceMinor: null, locationCity: null },
+				es: { locale: "es", slug: "p1-es", title: "P1 es", availability: "Listo", priceMinor: 2000, locationCity: "Tulum" },
+			},
+		}],
+		productAttributes: [
+			{ id: 1, productId: 3, key: "bedrooms-min", valueType: "number", valueText: null, valueNumber: 2, valueBoolean: null, unit: null, group: "facts", filterable: true, published: true, status: "published", labels: { en: "Bedrooms" } },
+			{ id: 2, productId: 3, key: "amenities", valueType: "text", valueText: "pool", valueNumber: null, valueBoolean: null, unit: null, group: "facts", filterable: false, published: true, status: "published", labels: { en: "Amenities" } },
+		],
+		productGallery: [{ id: 1, productId: 3, order: 1, path: "gallery", locale: "en", mediaId: 1 }],
+		postCategories: [],
+		productCategories: [{
+			id: 1, sourceId: "productCategories:c", canonicalUrl: "https://example.com/collections/c/", published: true, status: "published",
+			locales: { en: { title: "C", slug: "c", criteriaCity: "Tulum", criteriaPriceMaxMinor: 100000000 }, es: { title: "C es", slug: "c", criteriaCity: "Tulum" } },
+		}],
+		contactForms: [{
+			id: 1, slug: "form", enabled: true, status: "published",
+			locales: { es: { title: "Formulario" } },
+			fields: [{ id: "f", key: "k", order: 1, type: "text", mapsTo: "name", required: true, maxLength: 10, labels: { es: { label: "Nombre" } } }],
+		}],
+		navigation: { locales: {} },
+		droppedMediaStats: {
+			columns: { ocr_text: 1, analysis: 2, source_url: 1 },
+			tables: { media_tags: 4, media_quality_notes: 0, media_dominant_colors: 3, media_suggested_uses: 0 },
+		},
+	};
+	const report = buildPlanSummary(site);
+	assert.equal(report.mapped.posts.authorRows, 1);
+	assert.equal(report.mapped.posts.modifiedAtRows, 1);
+	assert.equal(report.mapped.products.prices.priceMinorRows, 2);
+	assert.equal(report.mapped.products.facts.rows, 2);
+	assert.equal(report.mapped.products.facts.keys, 2);
+	assert.deepEqual(report.mapped.products.facts.keyList, ["amenities", "bedrooms-min"]);
+	assert.equal(report.mapped.products.facts.filterable, 1);
+	assert.equal(report.mapped.products.gallery.rows, 1);
+	assert.equal(report.mapped.products.gallery.products, 1);
+	assert.equal(report.mapped.media.alt, 1);
+	assert.equal(report.mapped.media.caption, 1);
+	assert.equal(report.mapped.media.focal, 1);
+	assert.equal(report.mapped.settings.detailEntries, 2);
+	assert.deepEqual(report.mapped.settings.detailStatuses, { en: "draft", es: "draft" });
+	assert.equal(report.mapped.settings.detailFields.includes("journal_title"), true);
+	assert.equal(report.mapped.categories.criteria.entries, 2);
+	assert.equal(report.mapped.contactForms.count, 1);
+	assert.equal(report.mapped.contactForms.fields, 1);
+	const ocr = report.dropped.find((item) => item.source === "media.ocr_text");
+	assert.equal(ocr.rows, 1);
+	assert.match(ocr.reason, /pure analysis metadata/);
+	const tags = report.dropped.find((item) => item.source === "media_tags");
+	assert.equal(tags.rows, 4);
+	assert.equal(report.dropped.some((item) => item.source === "media.analysis"), true);
+	assert.deepEqual(report.unmapped, [{ source: "media.source_url", rows: 1, reason: report.unmapped[0].reason }]);
+	assert.match(report.platform.contact.endpoint, /wh-events-v1/);
+	assert.match(report.platform.contact.formDefinitions, /no generic engine form-definition/);
+});
+
 test("entryStatus and parseJson handle legacy values", () => {
 	assert.equal(entryStatus({ status: "published", published: true }), "published");
 	assert.equal(entryStatus({ status: "draft", published: true }), "draft");
@@ -255,10 +505,11 @@ test("entryStatus and parseJson handle legacy values", () => {
 
 test("--plan is a read-only plan with no target site; --dry-run still accepts a target site id", () => {
 	const d1 = "56d3f277-fbaf-43d4-91e5-b3a195653a05";
-	const plan = parseArgs(["--legacy-d1", d1, "--legacy-r2", "legacy-media", "--plan"]);
+	const plan = parseArgs(["--legacy-d1", d1, "--legacy-r2", "legacy-media", "--plan", "--default-locale", "es"]);
 	assert.equal(plan.plan, true);
 	assert.equal(plan.dryRun, true);
 	assert.equal(plan.site, null);
+	assert.equal(plan.defaultLocale, "es");
 	const dry = parseArgs(["--legacy-d1", d1, "--legacy-r2", "legacy-media", "--site", "import-site", "--dry-run"]);
 	assert.equal(dry.dryRun, true);
 	assert.equal(dry.site, "import-site");

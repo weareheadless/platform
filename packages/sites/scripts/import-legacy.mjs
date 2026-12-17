@@ -47,7 +47,14 @@ if (isMain && !process.execArgv.includes("--experimental-transform-types")) {
 }
 
 const {
+	buildPlanSummary,
+	categoryCriteriaData,
+	categoryStatus,
+	contactFormEntryData,
+	contactFormStatus,
+	effectiveMediaMetadata,
 	entryStatus,
+	factRowsForLocale,
 	formatLegacyPrice,
 	imageRef,
 	lexicalToBody,
@@ -58,6 +65,8 @@ const {
 	mediaR2Keys,
 	pageContentBlocks,
 	parseJson,
+	productFieldsForLocale,
+	settingsDetailsLocales,
 } = await import("../src/legacy-import.ts");
 const { siteToken } = await import("../src/token.ts");
 
@@ -278,6 +287,11 @@ const intOrNull = (value) => {
 	const n = Number(value);
 	return Number.isFinite(n) ? Math.trunc(n) : null;
 };
+const numberOrNull = (value) => {
+	if (value === null || value === undefined || value === "") return null;
+	const n = Number(value);
+	return Number.isFinite(n) ? n : null;
+};
 const boolFlag = (value) => value === true || value === 1 || value === "1" || value === "true";
 
 export async function loadLegacySite(d1, args, log = () => {}) {
@@ -300,6 +314,8 @@ export async function loadLegacySite(d1, args, log = () => {}) {
 		description: nullable(row.description),
 		url: nullable(row.url),
 		source_id: nullable(row.source_id),
+		focal_x: numberOrNull(row.focal_x),
+		focal_y: numberOrNull(row.focal_y),
 	}));
 	const mediaLocalesOut = {};
 	for (const row of media) {
@@ -307,8 +323,27 @@ export async function loadLegacySite(d1, args, log = () => {}) {
 		if (!byLocale) continue;
 		mediaLocalesOut[row.id] = {};
 		for (const [locale, localeRow] of byLocale) {
-			mediaLocalesOut[row.id][locale] = { locale, alt: nullable(localeRow.alt) ?? row.alt, description: nullable(localeRow.description) ?? row.description };
+			mediaLocalesOut[row.id][locale] = { locale, alt: nullable(localeRow.alt), description: nullable(localeRow.description) };
 		}
+	}
+	const droppedMediaStats = { columns: {}, tables: {} };
+	for (const column of [
+		"ocr_text", "proposed_knowledge", "analysis", "analysis_status", "analysis_provider",
+		"analysis_model", "analysis_version", "analysis_error", "analysis_updated_at",
+		"source_url", "original_url", "source_kind", "owner_note",
+	]) {
+		droppedMediaStats.columns[column] = mediaBase.filter((row) => {
+			const value = row[column];
+			return value !== null && value !== undefined && value !== "";
+		}).length;
+	}
+	for (const table of ["media_tags", "media_quality_notes", "media_dominant_colors", "media_suggested_uses"]) {
+		if (!(await hasTable(d1, databaseId, table, cache))) {
+			droppedMediaStats.tables[table] = 0;
+			continue;
+		}
+		const rows = await d1.query(databaseId, `SELECT COUNT(*) AS n FROM ${quoteIdent(table)}`);
+		droppedMediaStats.tables[table] = Number(rows[0]?.n ?? 0);
 	}
 
 	// --- pages + sections + block entries ---
@@ -539,6 +574,10 @@ export async function loadLegacySite(d1, args, log = () => {}) {
 				featuredImageId: intOrNull(row.featured_image_id) ?? intOrNull(base.featured_image_id),
 				availability: nullable(row.availability),
 				locationAddress: nullable(row.location_address),
+				priceMinor: numberOrNull(row.price_minor),
+				locationCity: nullable(row.location_city),
+				locationRegion: nullable(row.location_region),
+				locationNeighbourhood: nullable(row.location_neighbourhood),
 			};
 		}
 		return {
@@ -549,16 +588,61 @@ export async function loadLegacySite(d1, args, log = () => {}) {
 			status: str(base._status) || "draft",
 			price: base.price === null || base.price === undefined ? null : Number(base.price),
 			currency: nullable(base.currency),
-			priceMinor: base.price_minor === null || base.price_minor === undefined ? null : Number(base.price_minor),
+			priceMinor: numberOrNull(base.price_minor),
 			categoryId: intOrNull(base.category_id),
 			locationCity: nullable(base.location_city),
 			locationRegion: nullable(base.location_region),
 			locationNeighbourhood: nullable(base.location_neighbourhood),
 			locationPostalCode: nullable(base.location_postal_code),
 			locationCountryCode: nullable(base.location_country_code),
+			latitude: numberOrNull(base.location_latitude),
+			longitude: numberOrNull(base.location_longitude),
 			locales,
 		};
 	});
+
+	// --- product facts (product_attributes) and gallery relations (products_rels) ---
+	const attributeBase = await readOptional(d1, databaseId, "product_attributes", cache);
+	const attributeLocales = await readOptional(d1, databaseId, "product_attributes_locales", cache);
+	const attributeLocaleByParent = localeRowsByParent(attributeLocales);
+	const productAttributes = attributeBase
+		.filter((row) => row.product_id !== null && row.product_id !== undefined && str(row.key))
+		.map((row) => {
+			const labels = {};
+			for (const [locale, localeRow] of attributeLocaleByParent.get(row.id) ?? []) {
+				const label = str(localeRow.label);
+				if (label) labels[locale] = label;
+			}
+			const published = row.published === undefined || row.published === null ? true : boolFlag(row.published);
+			return {
+				id: Number(row.id),
+				productId: Number(row.product_id),
+				sourceId: nullable(row.source_id),
+				key: str(row.key),
+				valueType: str(row.value_type) || "text",
+				valueText: nullable(row.value_text),
+				valueNumber: numberOrNull(row.value_number),
+				valueBoolean: row.value_boolean === null || row.value_boolean === undefined ? null : boolFlag(row.value_boolean),
+				unit: nullable(row.unit),
+				group: nullable(row.group),
+				filterable: boolFlag(row.filterable),
+				published,
+				status: str(row._status) || (published ? "published" : "draft"),
+				labels,
+			};
+		});
+	const productRelsBase = await readOptional(d1, databaseId, "products_rels", cache);
+	const productGallery = productRelsBase
+		.filter((row) => str(row.path) === "gallery" && row.parent_id !== null && row.parent_id !== undefined && row.media_id !== null && row.media_id !== undefined)
+		.map((row) => ({
+			id: Number(row.id),
+			productId: Number(row.parent_id),
+			order: Number(row.order ?? 0),
+			path: str(row.path) || "gallery",
+			locale: str(row.locale) || str(row._locale) || "en",
+			mediaId: intOrNull(row.media_id),
+		}))
+		.sort((a, b) => a.productId - b.productId || a.order - b.order || a.id - b.id);
 
 	async function readCategories(table) {
 		const base = await readOptional(d1, databaseId, table, cache);
@@ -574,13 +658,74 @@ export async function loadLegacySite(d1, args, log = () => {}) {
 					summary: nullable(localeRow.summary),
 					seoTitle: nullable(localeRow.seo_title),
 					seoDescription: nullable(localeRow.seo_description),
+					criteriaCity: nullable(localeRow.criteria_city ?? row.criteria_city),
+					criteriaRegion: nullable(localeRow.criteria_region ?? row.criteria_region),
+					criteriaAvailability: nullable(localeRow.criteria_availability ?? row.criteria_availability),
+					criteriaPriceMinMinor: numberOrNull(localeRow.criteria_price_min_minor ?? row.criteria_price_min_minor),
+					criteriaPriceMaxMinor: numberOrNull(localeRow.criteria_price_max_minor ?? row.criteria_price_max_minor),
 				};
 			}
-			return { id: Number(row.id), locales: out };
+			return {
+				id: Number(row.id),
+				sourceId: nullable(row.source_id),
+				sourceUrl: nullable(row.source_url),
+				canonicalUrl: nullable(row.canonical_url),
+				featuredImageId: intOrNull(row.featured_image_id),
+				published: row.published === undefined || row.published === null ? true : boolFlag(row.published),
+				status: str(row._status) || "published",
+				locales: out,
+			};
 		});
 	}
 	const postCategories = await readCategories("post_categories");
 	const productCategories = await readCategories("product_categories");
+
+	// --- contact forms (definitions; submissions use the platform submissions endpoint) ---
+	const formBase = await readOptional(d1, databaseId, "contact_forms", cache);
+	const formLocales = await readOptional(d1, databaseId, "contact_forms_locales", cache);
+	const formLocaleByParent = localeRowsByParent(formLocales);
+	const formFieldsBase = await readOptional(d1, databaseId, "contact_forms_fields", cache);
+	const formFieldsLocales = await readOptional(d1, databaseId, "contact_forms_fields_locales", cache);
+	const formFieldLocaleByParent = localeRowsByParent(formFieldsLocales);
+	const formFieldsByParent = groupBy(formFieldsBase, "_parent_id");
+	const contactForms = formBase.map((base) => {
+		const id = Number(base.id);
+		const locales = {};
+		for (const [locale, localeRow] of formLocaleByParent.get(base.id) ?? formLocaleByParent.get(id) ?? []) {
+			locales[locale] = {
+				title: nullable(localeRow.title),
+				intro: nullable(localeRow.intro),
+				submitLabel: nullable(localeRow.submit_label),
+				successMessage: nullable(localeRow.success_message),
+			};
+		}
+		const fields = (formFieldsByParent.get(base.id) ?? formFieldsByParent.get(id) ?? [])
+			.map((field) => {
+				const labels = {};
+				for (const [locale, localeRow] of formFieldLocaleByParent.get(field.id) ?? []) {
+					labels[locale] = { label: nullable(localeRow.label), placeholder: nullable(localeRow.placeholder) };
+				}
+				return {
+					id: String(field.id),
+					key: str(field.key),
+					order: Number(field._order ?? 0),
+					type: str(field.type) || "text",
+					mapsTo: str(field.maps_to) || "none",
+					required: boolFlag(field.required),
+					maxLength: numberOrNull(field.max_length),
+					labels,
+				};
+			})
+			.sort((a, b) => a.order - b.order || a.id.localeCompare(b.id));
+		return {
+			id,
+			slug: str(base.slug) || String(id),
+			enabled: base.enabled === undefined || base.enabled === null ? true : boolFlag(base.enabled),
+			status: str(base._status) || "published",
+			locales,
+			fields,
+		};
+	});
 
 	// --- settings ---
 	const settingBase = await readOptional(d1, databaseId, "site_settings", cache);
@@ -632,12 +777,22 @@ export async function loadLegacySite(d1, args, log = () => {}) {
 
 	// --- locales ---
 	const localeSet = new Set();
-	for (const table of [pageLocales, postLocales, productLocales, mediaLocales, settingLocales, navItemsLocales, navFooterLocales]) {
+	for (const table of [
+		pageLocales, postLocales, productLocales, mediaLocales, settingLocales, navItemsLocales, navFooterLocales,
+		attributeLocales, formLocales, formFieldsLocales,
+	]) {
 		for (const row of table) if (str(row._locale)) localeSet.add(str(row._locale));
 	}
 	for (const page of pages) for (const locale of Object.keys(page.locales)) localeSet.add(locale);
 	for (const post of posts) for (const locale of Object.keys(post.locales)) localeSet.add(locale);
 	for (const product of products) for (const locale of Object.keys(product.locales)) localeSet.add(locale);
+	for (const category of [...postCategories, ...productCategories]) for (const locale of Object.keys(category.locales)) localeSet.add(locale);
+	for (const form of contactForms) {
+		for (const locale of Object.keys(form.locales)) localeSet.add(locale);
+		for (const field of form.fields) for (const locale of Object.keys(field.labels)) localeSet.add(locale);
+	}
+	for (const row of productGallery) if (row.locale) localeSet.add(row.locale);
+	for (const locale of Object.keys(settings)) localeSet.add(locale);
 	const locales = localeOrder([...localeSet], args.defaultLocale);
 	const site = {
 		defaultLocale: locales.includes(args.defaultLocale) ? args.defaultLocale : locales[0] ?? args.defaultLocale,
@@ -648,13 +803,17 @@ export async function loadLegacySite(d1, args, log = () => {}) {
 		pages,
 		posts,
 		products,
+		productAttributes,
+		productGallery,
 		postCategories,
 		productCategories,
+		contactForms,
 		navigation,
+		droppedMediaStats,
 	};
 
 	log(
-		`legacy ${args.legacyD1}: pages=${pages.length} posts=${posts.length} products=${products.length} media=${media.length} postCategories=${postCategories.length} productCategories=${productCategories.length} locales=${site.locales.join(",")}`,
+		`legacy ${args.legacyD1}: pages=${pages.length} posts=${posts.length} products=${products.length} attributes=${productAttributes.length} gallery=${productGallery.length} media=${media.length} postCategories=${postCategories.length} productCategories=${productCategories.length} contactForms=${contactForms.length} settingsLocales=${Object.keys(settings).length} locales=${site.locales.join(",")}`,
 	);
 	return site;
 }
@@ -737,6 +896,9 @@ class Api {
 	}
 	async uploadMedia(form) {
 		return await this.client.raw("/_emdash/api/media", { method: "POST", body: form });
+	}
+	async updateMedia(id, body) {
+		return await this.client.raw(`/_emdash/api/media/${encodeURIComponent(id)}`, { method: "PUT", body: JSON.stringify(body) });
 	}
 	async getSettings() {
 		return await this.client.raw("/_emdash/api/settings");
@@ -822,7 +984,7 @@ async function syncEntry(api, { collection, existing, docId, slug, locale, data,
 	} else {
 		const create = {
 			...bodyBase,
-			...(locale && locale !== "en" ? { locale } : {}),
+			...(locale ? { locale } : {}),
 			...(translationOf ? { translationOf } : {}),
 		};
 		const created = await api.createContent(collection, create);
@@ -842,17 +1004,39 @@ async function uploadLegacyMedia(api, r2, args, site, account, log) {
 	const existingMedia = await api.listMedia();
 	const byFilename = new Map(existingMedia.map((item) => [item.filename, item]));
 	const mediaByLegacy = { row: new Map(site.media.map((row) => [row.id, row])), emdash: new Map() };
-	const counts = { total: site.media.length, uploaded: 0, existing: 0 };
+	const counts = { total: site.media.length, uploaded: 0, existing: 0, metadataUpdated: 0 };
 	const errors = [];
+	const sameFocal = (existing, meta) =>
+		meta.focalX === undefined || meta.focalY === undefined ||
+		(Math.abs((Number(existing?.focalX) || 0) - meta.focalX) < 0.0001 && Math.abs((Number(existing?.focalY) || 0) - meta.focalY) < 0.0001);
+	const updateMetadata = async (item, meta) => {
+		const patch = {};
+		if (meta.alt !== undefined && (item.alt ?? "") !== meta.alt) patch.alt = meta.alt;
+		if (meta.caption !== undefined && (item.caption ?? "") !== meta.caption) patch.caption = meta.caption;
+		if (meta.focalX !== undefined && meta.focalY !== undefined && !sameFocal(item, meta)) {
+			patch.focalX = meta.focalX;
+			patch.focalY = meta.focalY;
+		}
+		if (!Object.keys(patch).length) return item;
+		const updated = await api.updateMedia(item.id, patch);
+		counts.metadataUpdated += 1;
+		return updated.item ?? updated;
+	};
 	for (const row of site.media) {
 		mediaByLegacy.row.set(row.id, row);
-		const localeUntracked = site.mediaLocales[row.id];
-		const alt = row.alt ?? Object.values(localeUntracked ?? {})[0]?.alt ?? null;
-		const description = row.description ?? Object.values(localeUntracked ?? {})[0]?.description ?? null;
+		const meta = effectiveMediaMetadata(row, site.mediaLocales[row.id], site.defaultLocale);
+		const alt = meta.alt ?? null;
+		const description = meta.caption ?? null;
 		const existing = row.filename ? byFilename.get(row.filename) : null;
 		if (existing) {
-			const src = existing.url ?? `/_emdash/api/media/file/${existing.storageKey}`;
-			mediaByLegacy.emdash.set(row.id, { id: existing.id, src, width: existing.width ?? row.width ?? undefined, height: existing.height ?? row.height ?? undefined, alt: existing.alt ?? alt ?? undefined });
+			const updated = await updateMetadata(existing, meta).catch(() => existing);
+			const src = updated.url ?? `/_emdash/api/media/file/${updated.storageKey}`;
+			mediaByLegacy.emdash.set(row.id, {
+				id: existing.id, src,
+				width: updated.width ?? row.width ?? undefined,
+				height: updated.height ?? row.height ?? undefined,
+				alt: updated.alt ?? alt ?? undefined,
+			});
 			counts.existing += 1;
 			continue;
 		}
@@ -878,10 +1062,20 @@ async function uploadLegacyMedia(api, r2, args, site, account, log) {
 		if (row.height && Number(row.height) > 0) form.set("height", String(Math.round(Number(row.height))));
 		try {
 			const result = await api.uploadMedia(form);
-			const item = result.item ?? result;
+			let item = result.item ?? result;
 			if (!item?.id) throw new Error("response had no item id");
+			if (meta.focalX !== undefined && meta.focalY !== undefined && !sameFocal(item, meta)) {
+				const updated = await api.updateMedia(item.id, { focalX: meta.focalX, focalY: meta.focalY });
+				item = updated.item ?? updated;
+				counts.metadataUpdated += 1;
+			}
 			const src = item.url ?? `/_emdash/api/media/file/${item.storageKey}`;
-			mediaByLegacy.emdash.set(row.id, { id: item.id, src, width: item.width ?? row.width ?? undefined, height: item.height ?? row.height ?? undefined, alt: item.alt ?? alt ?? undefined });
+			mediaByLegacy.emdash.set(row.id, {
+				id: item.id, src,
+				width: item.width ?? row.width ?? undefined,
+				height: item.height ?? row.height ?? undefined,
+				alt: item.alt ?? alt ?? undefined,
+			});
 			byFilename.set(filename, item);
 			counts.uploaded += 1;
 		} catch (error) {
@@ -889,6 +1083,7 @@ async function uploadLegacyMedia(api, r2, args, site, account, log) {
 		}
 	}
 	if (errors.length) throw new Error(`media copy incomplete (${errors.length} failed):\n  ${errors.slice(0, 15).join("\n  ")}${errors.length > 15 ? `\n  … and ${errors.length - 15} more` : ""}`);
+	log(`media: ${counts.uploaded} uploaded, ${counts.existing} existing, ${counts.metadataUpdated} metadata updates`);
 	return { mediaByLegacy, counts };
 }
 
@@ -897,10 +1092,9 @@ async function syncTaxonomies(api, site, sourceCategories, { taxonomy, collectio
 	const termIds = new Map(); // `${locale}:${legacyCategoryId}` -> {slug, termId}
 	const counts = { terms: 0, created: 0 };
 	for (const locale of locales) {
-		const primary = locale === site.defaultLocale;
 		const map = mapCategoryTerms({ categories: sourceCategories, taxonomy, collection, locale });
 		if (!map.terms.length) continue;
-		let def = existingDefs.find((item) => item.name === taxonomy && (item.locale === locale || (primary && !item.locale)));
+		let def = existingDefs.find((item) => item.name === taxonomy && item.locale === locale);
 		if (!def) {
 			const created = await api.createTaxonomy({
 				name: taxonomy,
@@ -908,7 +1102,7 @@ async function syncTaxonomies(api, site, sourceCategories, { taxonomy, collectio
 				labelSingular: map.labelSingular,
 				hierarchical: false,
 				collections: [collection],
-				...(primary ? {} : { locale }),
+				locale,
 			});
 			def = created.taxonomy ?? created;
 			existingDefs.push(def);
@@ -928,7 +1122,7 @@ async function syncTaxonomies(api, site, sourceCategories, { taxonomy, collectio
 					slug,
 					label,
 					...(str(row?.description ?? row?.summary) ? { description: str(row?.description ?? row?.summary) } : {}),
-					...(locale !== "en" ? { locale } : {}),
+					locale,
 				});
 				term = created.term ?? created;
 				bySlug.set(slug, term);
@@ -955,7 +1149,7 @@ async function syncMenus(api, site, log) {
 	// Menus are keyed by (name, locale); never touch another locale's items.
 	for (const locale of site.locales) {
 		if (!navLocales.includes(locale)) continue;
-		const queryLocale = locale !== "en" ? locale : undefined;
+		const queryLocale = locale;
 		const menus = mapNavigation({ navigation: site.navigation, locale });
 		for (const menu of menus) {
 			let current = byKey.get(`${menu.name}:${locale}`);
@@ -963,7 +1157,7 @@ async function syncMenus(api, site, log) {
 				const body = {
 					name: menu.name,
 					label: menu.label,
-					...(queryLocale ? { locale: queryLocale } : {}),
+					locale,
 				};
 				const created = await api.createMenu(body);
 				current = created.menu ?? created;
@@ -1035,7 +1229,14 @@ async function pruneTargetExtras(api, site, allTarget, log) {
 
 async function seedTarget({ api, r2, args, site, account, log, dryRun }) {
 	// Existing entries by locale+slug (content list is paginated; status=all includes drafts).
-	const existing = { pages: new Map(), posts: new Map(), products: new Map() };
+	const existing = {
+		pages: new Map(),
+		posts: new Map(),
+		products: new Map(),
+		site_settings: new Map(),
+		collection_criteria: new Map(),
+		contact_forms: new Map(),
+	};
 	for (const collection of Object.keys(existing)) {
 		for (const locale of site.locales) {
 			let items;
@@ -1058,8 +1259,13 @@ async function seedTarget({ api, r2, args, site, account, log, dryRun }) {
 		pages: { created: 0, updated: 0, published: 0, draft: 0 },
 		posts: { created: 0, updated: 0, published: 0, draft: 0 },
 		products: { created: 0, updated: 0, published: 0, draft: 0 },
+		product_attributes: { facts: site.productAttributes?.length ?? 0, keys: new Set((site.productAttributes ?? []).map((attribute) => attribute.key)).size },
+		product_gallery: { rows: site.productGallery?.length ?? 0 },
 		post_category: { created: 0, terms: 0 },
 		product_category: { created: 0, terms: 0 },
+		collection_criteria: { created: 0, updated: 0, published: 0, draft: 0 },
+		contact_forms: { created: 0, updated: 0, published: 0, draft: 0 },
+		site_settings: { created: 0, updated: 0, published: 0, draft: 0 },
 		menus: { menus: [], items: 0 },
 		settings: { updated: false },
 	};
@@ -1135,10 +1341,18 @@ async function seedTarget({ api, r2, args, site, account, log, dryRun }) {
 			if (!slug) continue;
 			const title = str(loc.title) || slug;
 			const cover = legacyImageFor(loc.featuredImageId ?? post.featuredImageId, mediaByLegacy, loc);
+			const modifiedAt = str(post.modifiedAt);
+			let modifiedAtIso = null;
+			if (modifiedAt) {
+				const date = new Date(modifiedAt);
+				if (!Number.isNaN(date.getTime())) modifiedAtIso = date.toISOString();
+			}
 			const data = {
 				title,
 				...(str(loc.summary) ? { excerpt: str(loc.summary) } : {}),
 				...(cover ? { cover } : {}),
+				...(str(loc.author) ? { author: str(loc.author) } : {}),
+				...(modifiedAtIso ? { modified_at: modifiedAtIso } : {}),
 				body: lexicalToBody(loc.body),
 			};
 			const status = entryStatus({ status: post.status, published: post.published });
@@ -1168,6 +1382,24 @@ async function seedTarget({ api, r2, args, site, account, log, dryRun }) {
 	}
 
 	// --- products ---
+	const attributesByProduct = new Map();
+	for (const attribute of site.productAttributes ?? []) {
+		let list = attributesByProduct.get(attribute.productId);
+		if (!list) {
+			list = [];
+			attributesByProduct.set(attribute.productId, list);
+		}
+		list.push(attribute);
+	}
+	const galleryByProduct = new Map();
+	for (const row of site.productGallery ?? []) {
+		let list = galleryByProduct.get(row.productId);
+		if (!list) {
+			list = [];
+			galleryByProduct.set(row.productId, list);
+		}
+		list.push(row);
+	}
 	for (const product of site.products) {
 		const locales = localesPresent(product);
 		let primaryId = null;
@@ -1178,11 +1410,40 @@ async function seedTarget({ api, r2, args, site, account, log, dryRun }) {
 			const title = str(loc.title) || slug;
 			const image = legacyImageFor(loc.featuredImageId ?? product.featuredImageId, mediaByLegacy, loc);
 			const price = formatLegacyPrice(product.price, product.currency);
+			const productFields = productFieldsForLocale(product, locale);
+			const productFacts = factRowsForLocale(attributesByProduct.get(product.id) ?? [], locale, site.defaultLocale);
+			const productGalleryRows = galleryByProduct.get(product.id) ?? [];
+			const localeGalleryRows = productGalleryRows.some((row) => row.locale === locale)
+				? productGalleryRows.filter((row) => row.locale === locale)
+				: productGalleryRows;
+			const galleryData = [];
+			for (const relation of localeGalleryRows) {
+				const mediaRow = mediaByLegacy.row.get(Number(relation.mediaId));
+				const emdash = mediaByLegacy.emdash.get(Number(relation.mediaId));
+				const galleryImage = imageRef(mediaRow, emdash);
+				if (!galleryImage) {
+					throw new Error(`product ${product.id} gallery references legacy media ${relation.mediaId} with no copied EmDash media id`);
+				}
+				galleryData.push({ image: galleryImage, sort_order: relation.order, path: relation.path, source_locale: relation.locale });
+			}
 			const data = {
 				title,
 				...(str(loc.summary) ? { summary: str(loc.summary) } : {}),
 				...(price ? { price } : {}),
+				...(productFields.priceMinor !== null ? { price_minor: Math.trunc(productFields.priceMinor) } : {}),
+				...(str(productFields.currency) ? { currency: str(productFields.currency) } : {}),
+				...(str(productFields.availability) ? { availability: str(productFields.availability) } : {}),
 				...(image ? { image } : {}),
+				...(productFacts.length ? { facts: productFacts } : {}),
+				...(galleryData.length ? { gallery: galleryData } : {}),
+				...(str(productFields.locationAddress) ? { location_address: str(productFields.locationAddress) } : {}),
+				...(str(productFields.locationCity) ? { location_city: str(productFields.locationCity) } : {}),
+				...(str(productFields.locationRegion) ? { location_region: str(productFields.locationRegion) } : {}),
+				...(str(productFields.locationNeighbourhood) ? { location_neighbourhood: str(productFields.locationNeighbourhood) } : {}),
+				...(str(productFields.locationPostalCode) ? { location_postal_code: str(productFields.locationPostalCode) } : {}),
+				...(str(productFields.locationCountryCode) ? { location_country_code: str(productFields.locationCountryCode) } : {}),
+				...(productFields.latitude !== null ? { latitude: productFields.latitude } : {}),
+				...(productFields.longitude !== null ? { longitude: productFields.longitude } : {}),
 				body: lexicalToBody(loc.body),
 			};
 			const status = entryStatus({ status: product.status, published: product.published });
@@ -1207,6 +1468,101 @@ async function seedTarget({ api, r2, args, site, account, log, dryRun }) {
 			if (!primaryId) primaryId = id;
 			counts.products[had ? "updated" : "created"] += 1;
 			counts.products[status] += 1;
+		}
+	}
+
+	// --- product collection criteria ---
+	for (const category of site.productCategories ?? []) {
+		const categoryLocales = localeOrder(Object.keys(category.locales ?? {}), site.defaultLocale);
+		let primaryId = null;
+		for (const locale of categoryLocales) {
+			const row = category.locales?.[locale];
+			const slug = str(row?.slug);
+			if (!slug) continue;
+			const data = categoryCriteriaData(category, locale);
+			if (!Object.keys(data).length) continue;
+			const featured = category.featuredImageId !== null && category.featuredImageId !== undefined
+				? legacyImageFor(category.featuredImageId, mediaByLegacy, row)
+				: undefined;
+			if (featured) data.featured_image = featured;
+			const status = categoryStatus(category);
+			const had = existing.collection_criteria.has(`${locale}:${slug}`);
+			const id = await syncEntry(api, {
+				collection: "collection_criteria",
+				existing: existing.collection_criteria,
+				docId: String(category.id),
+				slug,
+				locale,
+				data,
+				status,
+				translationOf: primaryId,
+				log,
+			});
+			if (!primaryId) primaryId = id;
+			counts.collection_criteria[had ? "updated" : "created"] += 1;
+			counts.collection_criteria[status] += 1;
+		}
+	}
+
+	// --- contact forms (site-defined definitions; submissions arrive through /wh-events-v1) ---
+	for (const form of site.contactForms ?? []) {
+		const formLocales = Object.keys(form.locales ?? {}).length
+			? localeOrder(Object.keys(form.locales ?? {}), site.defaultLocale)
+			: [site.defaultLocale];
+		let primaryId = null;
+		for (const locale of formLocales) {
+			const slug = form.slug;
+			if (!slug) continue;
+			const data = contactFormEntryData(form, locale, site.defaultLocale);
+			const status = contactFormStatus(form);
+			const had = existing.contact_forms.has(`${locale}:${slug}`);
+			const id = await syncEntry(api, {
+				collection: "contact_forms",
+				existing: existing.contact_forms,
+				docId: String(form.id),
+				slug,
+				locale,
+				data,
+				status,
+				translationOf: primaryId,
+				log,
+			});
+			if (!primaryId) primaryId = id;
+			counts.contact_forms[had ? "updated" : "created"] += 1;
+			counts.contact_forms[status] += 1;
+		}
+	}
+
+	// --- site details (all legacy settings fields; draft settings stay draft) ---
+	{
+		const detailRows = settingsDetailsLocales(site.settings, site.defaultLocale);
+		let primaryId = null;
+		for (const detail of detailRows) {
+			const data = { ...detail.data };
+			if (detail.logoId) {
+				const logo = legacyImageFor(detail.logoId, mediaByLegacy, {});
+				if (logo) data.logo = logo;
+			}
+			if (detail.defaultSocialImageId) {
+				const socialImage = legacyImageFor(detail.defaultSocialImageId, mediaByLegacy, {});
+				if (socialImage) data.default_social_image = socialImage;
+			}
+			const slug = "settings";
+			const had = existing.site_settings.has(`${detail.locale}:${slug}`);
+			const id = await syncEntry(api, {
+				collection: "site_settings",
+				existing: existing.site_settings,
+				docId: "settings",
+				slug,
+				locale: detail.locale,
+				data,
+				status: detail.status,
+				translationOf: primaryId,
+				log,
+			});
+			if (!primaryId) primaryId = id;
+			counts.site_settings[had ? "updated" : "created"] += 1;
+			counts.site_settings[detail.status] += 1;
 		}
 	}
 
@@ -1288,6 +1644,7 @@ async function main() {
 	};
 	if (args.dryRun) {
 		const publishable = (doc) => Object.keys(doc.locales ?? {}).length;
+		const report = buildPlanSummary(site);
 		summary.planned = {
 			pages: site.pages.filter(publishable).length,
 			posts: site.posts.filter(publishable).length,
@@ -1295,8 +1652,15 @@ async function main() {
 			media: site.media.length,
 			menus: mapNavigation({ navigation: site.navigation, locale: site.defaultLocale }).map((menu) => `${menu.name}(${menu.items.length})`),
 			settings: mapSettings({ settings: site.settings, defaultLocale: site.defaultLocale, mediaIdByLegacy: new Map() }),
+			settingsDetails: report.mapped.settings.detailEntries,
+			categoryCriteria: report.mapped.categories.criteria.entries,
+			contactForms: site.contactForms?.length ?? 0,
 			pruneNonLegacyTargetEntries: args.prune,
 		};
+		summary.mapped = report.mapped;
+		summary.dropped = report.dropped;
+		summary.unmapped = report.unmapped;
+		summary.platform = report.platform;
 		console.log(JSON.stringify(summary, null, 2));
 		return;
 	}

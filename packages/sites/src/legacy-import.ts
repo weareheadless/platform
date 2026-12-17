@@ -32,6 +32,8 @@ export type LegacyMediaRow = {
 	description?: string | null;
 	url?: string | null;
 	source_id?: string | null;
+	focal_x?: number | null;
+	focal_y?: number | null;
 };
 
 export type LegacyMediaLocale = { locale: string; alt?: string | null; description?: string | null };
@@ -86,6 +88,10 @@ export type LegacyDocumentLocale = {
 	author?: string | null;
 	availability?: string | null;
 	locationAddress?: string | null;
+	priceMinor?: number | null;
+	locationCity?: string | null;
+	locationRegion?: string | null;
+	locationNeighbourhood?: string | null;
 };
 
 export type LegacyPage = {
@@ -130,12 +136,87 @@ export type LegacyProduct = {
 	locationNeighbourhood?: string | null;
 	locationPostalCode?: string | null;
 	locationCountryCode?: string | null;
+	latitude?: number | null;
+	longitude?: number | null;
 	locales: Record<string, LegacyDocumentLocale>;
+};
+
+export type LegacyCategoryLocale = {
+	title?: string | null;
+	slug?: string | null;
+	description?: string | null;
+	summary?: string | null;
+	seoTitle?: string | null;
+	seoDescription?: string | null;
+	criteriaCity?: string | null;
+	criteriaRegion?: string | null;
+	criteriaAvailability?: string | null;
+	criteriaPriceMinMinor?: number | null;
+	criteriaPriceMaxMinor?: number | null;
 };
 
 export type LegacyCategory = {
 	id: number;
-	locales: Record<string, { title?: string | null; slug?: string | null; description?: string | null; summary?: string | null; seoTitle?: string | null; seoDescription?: string | null }>;
+	sourceId?: string | null;
+	sourceUrl?: string | null;
+	canonicalUrl?: string | null;
+	featuredImageId?: number | null;
+	published?: boolean;
+	status?: string;
+	locales: Record<string, LegacyCategoryLocale>;
+};
+
+export type LegacyProductAttribute = {
+	id: number;
+	productId: number;
+	sourceId?: string | null;
+	key: string;
+	valueType: string;
+	valueText?: string | null;
+	valueNumber?: number | null;
+	valueBoolean?: boolean | null;
+	unit?: string | null;
+	group?: string | null;
+	filterable: boolean;
+	published: boolean;
+	status: string;
+	labels: Record<string, string>;
+};
+
+export type LegacyProductGalleryItem = {
+	id: number;
+	productId: number;
+	order: number;
+	path: string;
+	locale: string;
+	mediaId?: number | null;
+};
+
+export type LegacyContactFormField = {
+	id: string;
+	key: string;
+	order: number;
+	type: string;
+	mapsTo: string;
+	required: boolean;
+	maxLength?: number | null;
+	labels: Record<string, { label?: string | null; placeholder?: string | null }>;
+};
+
+export type LegacyContactForm = {
+	id: number;
+	slug: string;
+	enabled: boolean;
+	status: string;
+	locales: Record<string, { title?: string | null; intro?: string | null; submitLabel?: string | null; successMessage?: string | null }>;
+	fields: LegacyContactFormField[];
+};
+
+export type LegacyDroppedMediaStats = {
+	/** Non-empty row counts for media columns that are not copied (analysis metadata and provenance). */
+	columns: Record<string, number>;
+	/** Row counts for media child tables that are not copied (analysis metadata). */
+	tables: Record<string, number>;
 };
 
 export type LegacySetting = Record<string, Record<string, unknown>>;
@@ -161,9 +242,13 @@ export type LegacySite = {
 	pages: LegacyPage[];
 	posts: LegacyPost[];
 	products: LegacyProduct[];
+	productAttributes?: LegacyProductAttribute[];
+	productGallery?: LegacyProductGalleryItem[];
 	postCategories: LegacyCategory[];
 	productCategories: LegacyCategory[];
+	contactForms?: LegacyContactForm[];
 	navigation: LegacyNavigation;
+	droppedMediaStats?: LegacyDroppedMediaStats;
 };
 
 export type EmDashImage = { id: string; src: string; width?: number; height?: number; alt?: string };
@@ -629,8 +714,8 @@ export function mapNavigation(input: {
 	const primary = clean(nav.items ?? []);
 	const footer = clean(nav.footer ?? []);
 	return [
-		{ name: "primary", label: "Primary", ...(locale && locale !== "en" ? { locale } : {}), items: primary },
-		{ name: "footer_company", label: "Footer", ...(locale && locale !== "en" ? { locale } : {}), items: footer },
+		{ name: "primary", label: "Primary", ...(locale ? { locale } : {}), items: primary },
+		{ name: "footer_company", label: "Footer", ...(locale ? { locale } : {}), items: footer },
 	];
 }
 
@@ -705,3 +790,513 @@ export function localeOrder(locales: string[], defaultLocale: string): string[] 
 	const ordered = unique.includes(defaultLocale) ? [defaultLocale, ...unique.filter((locale) => locale !== defaultLocale)] : unique;
 	return ordered.sort((a, b) => (a === defaultLocale ? -1 : b === defaultLocale ? 1 : a.localeCompare(b)));
 }
+
+// ---------------------------------------------------------------------------------------
+// Property / settings / contact / media gap helpers
+
+/** Convert the legacy Payload focal point (0..100 percentages) to EmDash's 0..1 fractions. */
+export function normalizeLegacyFocalPoint(focalX: unknown, focalY: unknown): { focalX: number; focalY: number } | undefined {
+	const x = typeof focalX === "number" ? focalX : typeof focalX === "string" && focalX.trim() ? Number(focalX) : NaN;
+	const y = typeof focalY === "number" ? focalY : typeof focalY === "string" && focalY.trim() ? Number(focalY) : NaN;
+	if (!Number.isFinite(x) || !Number.isFinite(y)) return undefined;
+	if (x < 0 || x > 100 || y < 0 || y > 100) return undefined;
+	return { focalX: x / 100, focalY: y / 100 };
+}
+
+/**
+ * The single EmDash media record carries one alt, one caption and one focal point. Prefer the
+ * site's default locale, then the other locales in order, then the legacy base row (some sites
+ * keep alt/description on the base row and only migrate the other rows to media_locales).
+ */
+export function effectiveMediaMetadata(
+	row: LegacyMediaRow,
+	locales: Record<string, LegacyMediaLocale> | undefined,
+	defaultLocale: string,
+): { alt?: string; caption?: string; focalX?: number; focalY?: number } {
+	const ordered = localeOrder([defaultLocale, ...Object.keys(locales ?? {})], defaultLocale);
+	const pick = (field: "alt" | "description"): string => {
+		for (const locale of ordered) {
+			const value = textOf(locales?.[locale]?.[field]);
+			if (value) return value;
+		}
+		return field === "alt" ? textOf(row.alt) : textOf(row.description);
+	};
+	const alt = pick("alt");
+	const caption = pick("description");
+	const focal = normalizeLegacyFocalPoint(row.focal_x, row.focal_y);
+	return {
+		...(alt ? { alt } : {}),
+		...(caption ? { caption } : {}),
+		...(focal ? focal : {}),
+	};
+}
+
+export type ProductLocaleFields = {
+	priceMinor: number | null;
+	currency: string | null;
+	availability: string | null;
+	locationAddress: string | null;
+	locationCity: string | null;
+	locationRegion: string | null;
+	locationNeighbourhood: string | null;
+	locationPostalCode: string | null;
+	locationCountryCode: string | null;
+	latitude: number | null;
+	longitude: number | null;
+};
+
+/**
+ * Resolve the product's catalog fields for one locale. The old base-table columns are retained
+ * by the legacy migrations (and still hold prices/cities for rows the locale backfill missed), so
+ * a missing locale value falls back to the base column rather than silently losing the fact.
+ */
+export function productFieldsForLocale(product: LegacyProduct, locale: string): ProductLocaleFields {
+	const loc = product.locales?.[locale] ?? {};
+	return {
+		priceMinor: loc.priceMinor ?? product.priceMinor ?? null,
+		currency: product.currency ?? null,
+		availability: loc.availability ?? null,
+		locationAddress: loc.locationAddress ?? null,
+		locationCity: loc.locationCity ?? product.locationCity ?? null,
+		locationRegion: loc.locationRegion ?? product.locationRegion ?? null,
+		locationNeighbourhood: loc.locationNeighbourhood ?? product.locationNeighbourhood ?? null,
+		locationPostalCode: product.locationPostalCode ?? null,
+		locationCountryCode: product.locationCountryCode ?? null,
+		latitude: product.latitude ?? null,
+		longitude: product.longitude ?? null,
+	};
+}
+
+/** Build one product's facts repeater rows for a locale (labels fall back to default/no locale). */
+export function factRowsForLocale(
+	attributes: LegacyProductAttribute[],
+	locale: string,
+	defaultLocale: string,
+): Record<string, unknown>[] {
+	const pickLabel = (attribute: LegacyProductAttribute): string => {
+		const candidates = [locale, defaultLocale, "en", ...Object.keys(attribute.labels ?? {})];
+		for (const candidate of candidates) {
+			const label = textOf(attribute.labels?.[candidate]);
+			if (label) return label;
+		}
+		return attribute.key;
+	};
+	return [...attributes]
+		.sort((a, b) => a.key.localeCompare(b.key) || a.id - b.id)
+		.map((attribute) => ({
+			key: attribute.key,
+			label: pickLabel(attribute),
+			value_type: textOf(attribute.valueType) || "text",
+			...(attribute.valueText !== null && attribute.valueText !== undefined ? { value_text: attribute.valueText } : {}),
+			...(attribute.valueNumber !== null && attribute.valueNumber !== undefined ? { value_number: attribute.valueNumber } : {}),
+			...(attribute.valueBoolean !== null && attribute.valueBoolean !== undefined ? { value_boolean: attribute.valueBoolean } : {}),
+			...(textOf(attribute.unit) ? { unit: textOf(attribute.unit) } : {}),
+			...(textOf(attribute.group) ? { group: textOf(attribute.group) } : {}),
+			filterable: attribute.filterable,
+			published: attribute.published,
+			status: attribute.status === "published" ? "published" : "draft",
+			...(textOf(attribute.sourceId) ? { source_id: textOf(attribute.sourceId) } : {}),
+		}));
+}
+
+export const SETTINGS_DETAIL_FIELDS = [
+	"site_name",
+	"description",
+	"tagline",
+	"promo_text",
+	"promo_href",
+	"promo_cta",
+	"footer_kicker",
+	"footer_title",
+	"footer_note",
+	"default_seo_title",
+	"default_seo_description",
+	"journal_title",
+	"journal_description",
+	"address_street_address",
+	"address_address_locality",
+	"address_address_region",
+	"address_address_country",
+	"contact_label",
+	"email",
+	"telephone",
+	"facebook_url",
+	"instagram_url",
+	"tiktok_url",
+	"address_postal_code",
+] as const;
+
+/** Map one locale's legacy settings row to the site-defined site_settings entry data. */
+export function settingsDetailsData(row: Record<string, unknown>): Record<string, unknown> {
+	const data: Record<string, unknown> = {};
+	for (const field of SETTINGS_DETAIL_FIELDS) {
+		const value = textOf(row?.[field]);
+		if (value) data[field] = value;
+	}
+	return data;
+}
+
+export function settingsDetailsStatus(row: Record<string, unknown>): "published" | "draft" {
+	return textOf(row?._status) === "draft" ? "draft" : "published";
+}
+
+export type SettingsDetailsLocale = {
+	locale: string;
+	data: Record<string, unknown>;
+	status: "published" | "draft";
+	logoId?: number;
+	defaultSocialImageId?: number;
+};
+
+/** Every locale settings row that has detail fields, in the site's locale order (default first). */
+export function settingsDetailsLocales(settings: LegacySetting, defaultLocale: string): SettingsDetailsLocale[] {
+	const locales = Object.keys(settings ?? {});
+	const ordered = localeOrder(locales, defaultLocale);
+	const out: SettingsDetailsLocale[] = [];
+	for (const locale of ordered) {
+		const row = settings[locale] ?? {};
+		const data = settingsDetailsData(row);
+		if (!Object.keys(data).length) continue;
+		const logoId = Number(row.logo_id ?? NaN);
+		const socialId = Number(row.default_social_image_id ?? NaN);
+		out.push({
+			locale,
+			data,
+			status: settingsDetailsStatus(row),
+			...(Number.isFinite(logoId) && logoId > 0 ? { logoId } : {}),
+			...(Number.isFinite(socialId) && socialId > 0 ? { defaultSocialImageId: socialId } : {}),
+		});
+	}
+	return out;
+}
+
+/** Map one legacy product category locale to the site-defined collection_criteria entry data. */
+export function categoryCriteriaData(category: LegacyCategory, locale: string): Record<string, unknown> {
+	const row = category.locales?.[locale];
+	if (!row) return {};
+	const data: Record<string, unknown> = {};
+	const title = textOf(row.title) || textOf(row.slug);
+	if (title) data.title = title;
+	if (textOf(row.description)) data.description = textOf(row.description);
+	if (textOf(row.seoTitle)) data.seo_title = textOf(row.seoTitle);
+	if (textOf(row.seoDescription)) data.seo_description = textOf(row.seoDescription);
+	if (textOf(category.canonicalUrl)) data.canonical_url = textOf(category.canonicalUrl);
+	if (textOf(row.criteriaCity)) data.city = textOf(row.criteriaCity);
+	if (textOf(row.criteriaRegion)) data.region = textOf(row.criteriaRegion);
+	if (textOf(row.criteriaAvailability)) data.availability = textOf(row.criteriaAvailability);
+	if (typeof row.criteriaPriceMinMinor === "number" && Number.isFinite(row.criteriaPriceMinMinor)) data.price_min_minor = row.criteriaPriceMinMinor;
+	if (typeof row.criteriaPriceMaxMinor === "number" && Number.isFinite(row.criteriaPriceMaxMinor)) data.price_max_minor = row.criteriaPriceMaxMinor;
+	if (textOf(category.sourceId)) data.source_id = textOf(category.sourceId);
+	if (textOf(category.sourceUrl)) data.source_url = textOf(category.sourceUrl);
+	if (category.published !== undefined) data.source_published = category.published;
+	return data;
+}
+
+export function categoryStatus(category: LegacyCategory): "published" | "draft" {
+	return category.status === "published" && category.published !== false ? "published" : "draft";
+}
+
+/** Map one legacy contact form locale to the site-defined contact_forms entry data. */
+export function contactFormEntryData(form: LegacyContactForm, locale: string, defaultLocale: string): Record<string, unknown> {
+	const candidates = [locale, defaultLocale, "en", ...Object.keys(form.locales ?? {})];
+	const pickLocale = <T>(read: (row: { title?: string | null; intro?: string | null; submitLabel?: string | null; successMessage?: string | null }) => T): T | undefined => {
+		for (const candidate of candidates) {
+			const row = form.locales?.[candidate];
+			if (!row) continue;
+			const value = read(row);
+			if (value !== undefined && value !== null && value !== "") return value;
+		}
+		return undefined;
+	};
+	const title = pickLocale((row) => textOf(row.title)) || form.slug;
+	const data: Record<string, unknown> = {
+		title,
+		enabled: form.enabled !== false,
+		...(textOf(form.id) ? { source_id: String(form.id) } : {}),
+	};
+	const intro = pickLocale((row) => textOf(row.intro));
+	if (intro) data.intro = intro;
+	const submitLabel = pickLocale((row) => textOf(row.submitLabel));
+	if (submitLabel) data.submit_label = submitLabel;
+	const successMessage = pickLocale((row) => textOf(row.successMessage));
+	if (successMessage) data.success_message = successMessage;
+	const fields = [...(form.fields ?? [])]
+		.sort((a, b) => a.order - b.order || a.id.localeCompare(b.id))
+		.map((field) => {
+			const fieldCandidates = [locale, defaultLocale, "en", ...Object.keys(field.labels ?? {})];
+			const pickField = (key: "label" | "placeholder"): string => {
+				for (const candidate of fieldCandidates) {
+					const value = textOf(field.labels?.[candidate]?.[key]);
+					if (value) return value;
+				}
+				return "";
+			};
+			const label = pickField("label");
+			const placeholder = pickField("placeholder");
+			return {
+				key: field.key || field.id,
+				type: field.type || "text",
+				maps_to: field.mapsTo || "none",
+				required: field.required === true,
+				...(field.maxLength !== null && field.maxLength !== undefined ? { max_length: field.maxLength } : {}),
+				...(label ? { label } : {}),
+				...(placeholder ? { placeholder } : {}),
+			};
+		});
+	if (fields.length) data.fields = fields;
+	return data;
+}
+
+export function contactFormStatus(form: LegacyContactForm): "published" | "draft" {
+	return form.status === "published" && form.enabled !== false ? "published" : "draft";
+}
+
+export function contactFormFieldsCount(form: LegacyContactForm): number {
+	return form.fields?.length ?? 0;
+}
+
+// ---------------------------------------------------------------------------------------
+// Plan report (read-only mapping / dropping inventory)
+
+const ANALYSIS_MEDIA_COLUMNS: Array<[string, string]> = [
+	["ocr_text", "pure analysis metadata (OCR text)"],
+	["proposed_knowledge", "derived analysis metadata (proposed knowledge markdown)"],
+	["analysis", "image analysis JSON (description, tags, quality, colors, suggested uses, OCR)"],
+	["analysis_status", "analysis pipeline bookkeeping"],
+	["analysis_provider", "analysis pipeline bookkeeping"],
+	["analysis_model", "analysis pipeline bookkeeping"],
+	["analysis_version", "analysis pipeline bookkeeping"],
+	["analysis_error", "analysis pipeline bookkeeping"],
+	["analysis_updated_at", "analysis pipeline bookkeeping"],
+];
+
+const ANALYSIS_MEDIA_TABLES: Array<[string, string]> = [
+	["media_tags", "pure analysis metadata (image tags)"],
+	["media_quality_notes", "pure analysis metadata (quality notes)"],
+	["media_dominant_colors", "pure analysis metadata (dominant colors)"],
+	["media_suggested_uses", "pure analysis metadata (suggested uses)"],
+];
+
+export function buildPlanSummary(site: LegacySite): {
+	mapped: Record<string, unknown>;
+	dropped: Array<{ source: string; rows: number; reason: string }>;
+	unmapped: Array<{ source: string; rows: number; reason: string }>;
+	platform: Record<string, unknown>;
+} {
+	const localeSetFor = (records: Array<{ locales?: Record<string, unknown> }>) =>
+		localeOrder([...new Set(records.flatMap((record) => Object.keys(record.locales ?? {})))], site.defaultLocale);
+
+	const pageLocales = pageLocaleEntries(site.pages);
+	const postLocales = postLocaleEntries(site.posts);
+	const productLocales = productLocaleEntries(site.products);
+
+	const attributeKeys = [...new Set((site.productAttributes ?? []).map((attribute) => attribute.key))].sort();
+	const attributeFilterable = (site.productAttributes ?? []).filter((attribute) => attribute.filterable).length;
+	const attributeDraft = (site.productAttributes ?? []).filter((attribute) => attribute.status !== "published").length;
+	const attributesByLocale: Record<string, { attributes: number; nativeLabels: number; fallbackLabels: number }> = {};
+	for (const locale of site.locales) {
+		const attributes = site.productAttributes ?? [];
+		const nativeLabels = attributes.filter((attribute) => Boolean(textOf(attribute.labels?.[locale]))).length;
+		attributesByLocale[locale] = {
+			attributes: attributes.length,
+			nativeLabels,
+			fallbackLabels: attributes.length - nativeLabels,
+		};
+	}
+
+	const galleryLocales: Record<string, number> = {};
+	for (const row of site.productGallery ?? []) galleryLocales[row.locale] = (galleryLocales[row.locale] ?? 0) + 1;
+
+	let priceMinorCount = 0;
+	let availabilityCount = 0;
+	let cityCount = 0;
+	let regionCount = 0;
+	let neighbourhoodCount = 0;
+	let addressCount = 0;
+	let currencyCount = 0;
+	for (const product of site.products) {
+		for (const locale of Object.keys(product.locales ?? {})) {
+			const fields = productFieldsForLocale(product, locale);
+			if (fields.priceMinor !== null) priceMinorCount += 1;
+			if (fields.availability !== null && textOf(fields.availability)) availabilityCount += 1;
+			if (textOf(fields.locationCity)) cityCount += 1;
+			if (textOf(fields.locationRegion)) regionCount += 1;
+			if (textOf(fields.locationNeighbourhood)) neighbourhoodCount += 1;
+			if (textOf(fields.locationAddress)) addressCount += 1;
+			if (textOf(fields.currency)) currencyCount += 1;
+		}
+	}
+
+	const mediaMetadata = site.media.map((row) => effectiveMediaMetadata(row, site.mediaLocales?.[row.id], site.defaultLocale));
+	const mediaCounts = {
+		count: site.media.length,
+		alt: mediaMetadata.filter((meta) => Boolean(meta.alt)).length,
+		caption: mediaMetadata.filter((meta) => Boolean(meta.caption)).length,
+		focal: mediaMetadata.filter((meta) => meta.focalX !== undefined && meta.focalY !== undefined).length,
+		localeRows: Object.values(site.mediaLocales ?? {}).reduce((total, locales) => total + Object.keys(locales ?? {}).length, 0),
+	};
+
+	const settingsDetails = settingsDetailsLocales(site.settings, site.defaultLocale);
+	const settingsBuiltIn = mapSettings({ settings: site.settings, defaultLocale: site.defaultLocale, mediaIdByLegacy: new Map() });
+	const settingsFieldNames = [...new Set(settingsDetails.flatMap((row) => Object.keys(row.data)))].sort();
+
+	const criteriaEntries: Array<{ categoryId: number; locale: string; data: Record<string, unknown> }> = [];
+	for (const category of site.productCategories ?? []) {
+		for (const locale of Object.keys(category.locales ?? {})) {
+			const data = categoryCriteriaData(category, locale);
+			if (Object.keys(data).length) criteriaEntries.push({ categoryId: category.id, locale, data });
+		}
+	}
+	const criteriaFieldCounts: Record<string, number> = {};
+	for (const entry of criteriaEntries) {
+		for (const [key, value] of Object.entries(entry.data)) {
+			if (key === "title" || key === "description" || key === "seo_title" || key === "seo_description") continue;
+			if (value !== undefined && value !== null && value !== "") criteriaFieldCounts[key] = (criteriaFieldCounts[key] ?? 0) + 1;
+		}
+	}
+
+	const contactForms = site.contactForms ?? [];
+	const contactFormLocaleEntries = contactForms.reduce((total, form) => total + Object.keys(form.locales ?? {}).length, 0);
+	const contactFormFieldCount = contactForms.reduce((total, form) => total + contactFormFieldsCount(form), 0);
+
+	const categoryTermCount = (categories: LegacyCategory[]) =>
+		categories.reduce(
+			(total, category) =>
+				total +
+				Object.values(category.locales ?? {}).filter((row) => textOf(row?.slug) && (textOf(row?.title) || textOf(row?.slug))).length,
+			0,
+		);
+
+	const mapped = {
+		locales: { defaultLocale: site.defaultLocale, locales: site.locales },
+		pages: {
+			count: site.pages.length,
+			localeEntries: pageLocales,
+			locales: localeSetFor(site.pages),
+			fields: ["title", "summary", "content/sections", "featured_image", "seo_title", "seo_description", "seo_image", "canonical_url"],
+			publicRoles: { published: site.pages.filter((page) => entryStatus({ status: page.status, published: page.published }) === "published").length, draft: site.pages.filter((page) => entryStatus({ status: page.status, published: page.published }) === "draft").length },
+		},
+		posts: {
+			count: site.posts.length,
+			localeEntries: postLocales,
+			locales: localeSetFor(site.posts),
+			fields: ["title", "summary", "body", "featured_image", "author", "modified_at", "published_at", "canonical_url", "seo", "post_category"],
+			authorRows: site.posts.reduce((total, post) => total + Object.values(post.locales ?? {}).filter((loc) => Boolean(textOf(loc.author))).length, 0),
+			modifiedAtRows: site.posts.filter((post) => Boolean(textOf(post.modifiedAt))).length,
+		},
+		products: {
+			count: site.products.length,
+			localeEntries: productLocales,
+			locales: localeSetFor(site.products),
+			fields: [
+				"title", "summary", "body", "price", "price_minor", "currency", "availability", "image",
+				"facts", "gallery", "location_address", "location_city", "location_region",
+				"location_neighbourhood", "location_postal_code", "location_country_code",
+				"latitude", "longitude", "canonical_url", "seo", "product_category",
+			],
+			prices: { priceMinorRows: priceMinorCount, currencyRows: currencyCount },
+			location: {
+				cityRows: cityCount,
+				regionRows: regionCount,
+				neighbourhoodRows: neighbourhoodCount,
+				addressRows: addressCount,
+				latitudeRows: site.products.filter((product) => typeof product.latitude === "number" && Number.isFinite(product.latitude)).length,
+				longitudeRows: site.products.filter((product) => typeof product.longitude === "number" && Number.isFinite(product.longitude)).length,
+			},
+			availabilityRows: availabilityCount,
+			facts: {
+				rows: (site.productAttributes ?? []).length,
+				keys: attributeKeys.length,
+				keyList: attributeKeys,
+				filterable: attributeFilterable,
+				draftRows: attributeDraft,
+				labelsByLocale: attributesByLocale,
+			},
+			gallery: {
+				rows: (site.productGallery ?? []).length,
+				products: new Set((site.productGallery ?? []).map((row) => row.productId)).size,
+				locales: galleryLocales,
+			},
+		},
+		media: {
+			...mediaCounts,
+			fields: ["bytes", "filename", "mime_type", "width", "height", "alt", "caption", "focalX", "focalY"],
+		},
+		categories: {
+			postCategoryTerms: categoryTermCount(site.postCategories ?? []),
+			productCategoryTerms: categoryTermCount(site.productCategories ?? []),
+			criteria: {
+				categories: (site.productCategories ?? []).length,
+				entries: criteriaEntries.length,
+				fields: criteriaFieldCounts,
+				locales: localeSetFor(site.productCategories ?? []),
+			},
+		},
+		settings: {
+			builtIn: settingsBuiltIn,
+			builtInFields: Object.keys(settingsBuiltIn).sort(),
+			detailEntries: settingsDetails.length,
+			detailStatuses: Object.fromEntries(settingsDetails.map((row) => [row.locale, row.status])),
+			detailFields: settingsFieldNames,
+		},
+		navigation: {
+			locales: Object.keys(site.navigation.locales ?? {}),
+			items: Object.values(site.navigation.locales ?? {}).reduce((total, nav) => total + (nav.items?.length ?? 0) + (nav.footer?.length ?? 0), 0),
+		},
+		contactForms: {
+			count: contactForms.length,
+			localeEntries: contactFormLocaleEntries,
+			fields: contactFormFieldCount,
+			statuses: Object.fromEntries(contactForms.map((form) => [form.slug, contactFormStatus(form)])),
+			mappedFields: ["title", "intro", "submit_label", "success_message", "enabled", "fields"],
+		},
+	};
+
+	const stats = site.droppedMediaStats ?? { columns: {}, tables: {} };
+	const dropped: Array<{ source: string; rows: number; reason: string }> = [
+		...ANALYSIS_MEDIA_COLUMNS.map(([column, reason]) => ({
+			source: `media.${column}`,
+			rows: stats.columns?.[column] ?? 0,
+			reason,
+		})),
+		...ANALYSIS_MEDIA_TABLES.map(([table, reason]) => ({
+			source: table,
+			rows: stats.tables?.[table] ?? 0,
+			reason,
+		})),
+	];
+
+	const unmapped: Array<{ source: string; rows: number; reason: string }> = [];
+	for (const [column, reason] of [
+		["source_url", "media provenance metadata; the file bytes are copied and the new media URL is stored"],
+		["original_url", "media provenance metadata; the file bytes are copied and the new media URL is stored"],
+		["source_kind", "media provenance metadata; not an EmDash media field"],
+		["owner_note", "owner-authored media note; EmDash media has alt and caption only"],
+	] as const) {
+		const rows = stats.columns?.[column] ?? 0;
+		if (rows > 0) unmapped.push({ source: `media.${column}`, rows, reason });
+	}
+
+	const platform = {
+		contact: {
+			submissionsCollection: "submissions",
+			endpoint: "POST /wh-events-v1",
+			formDefinitions:
+				"Form definitions live in site-defined contact_forms; the platform's submissions collection and /wh-events-v1 endpoint receive submissions. There is no generic engine form-definition collection or API, so rendering a form's labels/extra fields needs the front component props.",
+			formsImported: contactForms.length,
+		},
+	};
+
+	return { mapped, dropped, unmapped, platform };
+}
+
+function pageLocaleEntries(pages: LegacyPage[]): number {
+	return pages.reduce((total, page) => total + Object.keys(page.locales ?? {}).length, 0);
+}
+function postLocaleEntries(posts: LegacyPost[]): number {
+	return posts.reduce((total, post) => total + Object.keys(post.locales ?? {}).length, 0);
+}
+function productLocaleEntries(products: LegacyProduct[]): number {
+	return products.reduce((total, product) => total + Object.keys(product.locales ?? {}).length, 0);
+}
+

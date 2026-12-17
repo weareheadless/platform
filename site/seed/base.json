@@ -1142,6 +1142,174 @@
 					"slug": "body",
 					"label": "Full description",
 					"type": "portableText"
+				},
+				{
+					"slug": "price_minor",
+					"label": "Price in minor units (integer)",
+					"type": "integer"
+				},
+				{
+					"slug": "currency",
+					"label": "Currency code (three letters)",
+					"type": "string",
+					"translatable": false
+				},
+				{
+					"slug": "availability",
+					"label": "Availability",
+					"type": "string"
+				},
+				{
+					"slug": "location_address",
+					"label": "Street address",
+					"type": "text"
+				},
+				{
+					"slug": "location_city",
+					"label": "City",
+					"type": "string"
+				},
+				{
+					"slug": "location_region",
+					"label": "Region or neighbourhood",
+					"type": "string"
+				},
+				{
+					"slug": "location_neighbourhood",
+					"label": "Neighbourhood",
+					"type": "string"
+				},
+				{
+					"slug": "location_postal_code",
+					"label": "Postal code",
+					"type": "string",
+					"translatable": false
+				},
+				{
+					"slug": "location_country_code",
+					"label": "Country code",
+					"type": "string",
+					"translatable": false
+				},
+				{
+					"slug": "latitude",
+					"label": "Latitude",
+					"type": "number",
+					"translatable": false
+				},
+				{
+					"slug": "longitude",
+					"label": "Longitude",
+					"type": "number",
+					"translatable": false
+				},
+				{
+					"slug": "facts",
+					"label": "Facts",
+					"type": "repeater",
+					"validation": {
+						"subFields": [
+							{
+								"slug": "key",
+								"type": "string",
+								"label": "Key",
+								"required": true
+							},
+							{
+								"slug": "label",
+								"type": "string",
+								"label": "Label"
+							},
+							{
+								"slug": "value_type",
+								"type": "select",
+								"label": "Value type",
+								"options": [
+									"text",
+									"number",
+									"boolean"
+								]
+							},
+							{
+								"slug": "value_text",
+								"type": "text",
+								"label": "Text value"
+							},
+							{
+								"slug": "value_number",
+								"type": "number",
+								"label": "Numeric value"
+							},
+							{
+								"slug": "value_boolean",
+								"type": "boolean",
+								"label": "Boolean value"
+							},
+							{
+								"slug": "unit",
+								"type": "string",
+								"label": "Unit"
+							},
+							{
+								"slug": "group",
+								"type": "string",
+								"label": "Group"
+							},
+							{
+								"slug": "filterable",
+								"type": "boolean",
+								"label": "Filterable"
+							},
+							{
+								"slug": "published",
+								"type": "boolean",
+								"label": "Published"
+							},
+							{
+								"slug": "status",
+								"type": "select",
+								"label": "Status",
+								"options": [
+									"draft",
+									"published"
+								]
+							},
+							{
+								"slug": "source_id",
+								"type": "string",
+								"label": "Source ID"
+							}
+						]
+					}
+				},
+				{
+					"slug": "gallery",
+					"label": "Gallery",
+					"type": "repeater",
+					"validation": {
+						"subFields": [
+							{
+								"slug": "image",
+								"type": "image",
+								"label": "Image"
+							},
+							{
+								"slug": "sort_order",
+								"type": "integer",
+								"label": "Order"
+							},
+							{
+								"slug": "path",
+								"type": "string",
+								"label": "Legacy relation path"
+							},
+							{
+								"slug": "source_locale",
+								"type": "string",
+								"label": "Source locale"
+							}
+						]
+					}
 				}
 			]
 		},
@@ -1178,6 +1346,17 @@
 					"slug": "body",
 					"label": "Article",
 					"type": "portableText"
+				},
+				{
+					"slug": "author",
+					"label": "Author",
+					"type": "string"
+				},
+				{
+					"slug": "modified_at",
+					"label": "Last modified",
+					"type": "datetime",
+					"translatable": false
 				}
 			]
 		},
@@ -1290,6 +1469,343 @@
 						]
 					},
 					"defaultValue": "new"
+				}
+			]
+		},
+		{
+			"slug": "site_settings",
+			"label": "Site settings details",
+			"labelSingular": "Site settings details",
+			"description": "Site-wide text and contact settings imported from a legacy site; EmDash's fixed settings hold the theme title, tagline, logo and social links.",
+			"routable": false,
+			"titleField": "site_name",
+			"supports": [
+				"drafts",
+				"revisions",
+				"preview"
+			],
+			"fields": [
+				{
+					"slug": "site_name",
+					"label": "Site name",
+					"type": "string"
+				},
+				{
+					"slug": "description",
+					"label": "Site description",
+					"type": "text"
+				},
+				{
+					"slug": "tagline",
+					"label": "Tagline",
+					"type": "text"
+				},
+				{
+					"slug": "promo_text",
+					"label": "Promo text",
+					"type": "text"
+				},
+				{
+					"slug": "promo_href",
+					"label": "Promo link",
+					"type": "string"
+				},
+				{
+					"slug": "promo_cta",
+					"label": "Promo button label",
+					"type": "string"
+				},
+				{
+					"slug": "footer_kicker",
+					"label": "Footer kicker",
+					"type": "string"
+				},
+				{
+					"slug": "footer_title",
+					"label": "Footer title",
+					"type": "string"
+				},
+				{
+					"slug": "footer_note",
+					"label": "Footer note",
+					"type": "text"
+				},
+				{
+					"slug": "default_seo_title",
+					"label": "Default SEO title",
+					"type": "string"
+				},
+				{
+					"slug": "default_seo_description",
+					"label": "Default SEO description",
+					"type": "text"
+				},
+				{
+					"slug": "journal_title",
+					"label": "Journal title",
+					"type": "string"
+				},
+				{
+					"slug": "journal_description",
+					"label": "Journal description",
+					"type": "text"
+				},
+				{
+					"slug": "address_street_address",
+					"label": "Street address",
+					"type": "string"
+				},
+				{
+					"slug": "address_address_locality",
+					"label": "Address locality",
+					"type": "string"
+				},
+				{
+					"slug": "address_address_region",
+					"label": "Address region",
+					"type": "string"
+				},
+				{
+					"slug": "address_address_country",
+					"label": "Address country",
+					"type": "string"
+				},
+				{
+					"slug": "contact_label",
+					"label": "Contact label",
+					"type": "string"
+				},
+				{
+					"slug": "email",
+					"label": "Email",
+					"type": "string",
+					"translatable": false
+				},
+				{
+					"slug": "telephone",
+					"label": "Telephone",
+					"type": "string",
+					"translatable": false
+				},
+				{
+					"slug": "facebook_url",
+					"label": "Facebook URL",
+					"type": "string",
+					"translatable": false
+				},
+				{
+					"slug": "instagram_url",
+					"label": "Instagram URL",
+					"type": "string",
+					"translatable": false
+				},
+				{
+					"slug": "tiktok_url",
+					"label": "TikTok URL",
+					"type": "string",
+					"translatable": false
+				},
+				{
+					"slug": "address_postal_code",
+					"label": "Postal code",
+					"type": "string",
+					"translatable": false
+				},
+				{
+					"slug": "logo",
+					"label": "Logo",
+					"type": "image",
+					"translatable": false
+				},
+				{
+					"slug": "default_social_image",
+					"label": "Default social image",
+					"type": "image",
+					"translatable": false
+				}
+			]
+		},
+		{
+			"slug": "collection_criteria",
+			"label": "Collection criteria",
+			"labelSingular": "Collection criteria",
+			"description": "Saved-search criteria and metadata for product or post collection pages imported from a legacy site.",
+			"routable": false,
+			"titleField": "title",
+			"supports": [
+				"drafts",
+				"revisions",
+				"preview"
+			],
+			"fields": [
+				{
+					"slug": "title",
+					"label": "Title",
+					"type": "string",
+					"required": true
+				},
+				{
+					"slug": "description",
+					"label": "Description",
+					"type": "text"
+				},
+				{
+					"slug": "seo_title",
+					"label": "SEO title",
+					"type": "string"
+				},
+				{
+					"slug": "seo_description",
+					"label": "SEO description",
+					"type": "text"
+				},
+				{
+					"slug": "canonical_url",
+					"label": "Canonical URL",
+					"type": "string",
+					"translatable": false
+				},
+				{
+					"slug": "city",
+					"label": "City criterion",
+					"type": "string"
+				},
+				{
+					"slug": "region",
+					"label": "Region criterion",
+					"type": "string"
+				},
+				{
+					"slug": "availability",
+					"label": "Availability criterion",
+					"type": "string"
+				},
+				{
+					"slug": "price_min_minor",
+					"label": "Minimum price in minor units",
+					"type": "integer"
+				},
+				{
+					"slug": "price_max_minor",
+					"label": "Maximum price in minor units",
+					"type": "integer"
+				},
+				{
+					"slug": "source_id",
+					"label": "Source ID",
+					"type": "string",
+					"translatable": false
+				},
+				{
+					"slug": "source_url",
+					"label": "Source URL",
+					"type": "string",
+					"translatable": false
+				},
+				{
+					"slug": "source_published",
+					"label": "Source published flag",
+					"type": "boolean",
+					"translatable": false
+				},
+				{
+					"slug": "featured_image",
+					"label": "Featured image",
+					"type": "image",
+					"translatable": false
+				}
+			]
+		},
+		{
+			"slug": "contact_forms",
+			"label": "Contact forms",
+			"labelSingular": "Contact form",
+			"description": "Contact form definitions imported from a legacy site. Submissions arrive in the Messages (submissions) collection through the site contact endpoint.",
+			"routable": false,
+			"titleField": "title",
+			"supports": [
+				"drafts",
+				"revisions",
+				"preview"
+			],
+			"fields": [
+				{
+					"slug": "title",
+					"label": "Title",
+					"type": "string",
+					"required": true
+				},
+				{
+					"slug": "intro",
+					"label": "Introduction",
+					"type": "text"
+				},
+				{
+					"slug": "submit_label",
+					"label": "Submit button label",
+					"type": "string"
+				},
+				{
+					"slug": "success_message",
+					"label": "Success message",
+					"type": "text"
+				},
+				{
+					"slug": "enabled",
+					"label": "Enabled",
+					"type": "boolean",
+					"translatable": false
+				},
+				{
+					"slug": "source_id",
+					"label": "Source ID",
+					"type": "string",
+					"translatable": false
+				},
+				{
+					"slug": "fields",
+					"label": "Fields",
+					"type": "repeater",
+					"validation": {
+						"subFields": [
+							{
+								"slug": "key",
+								"type": "string",
+								"label": "Key",
+								"required": true
+							},
+							{
+								"slug": "type",
+								"type": "string",
+								"label": "Type"
+							},
+							{
+								"slug": "maps_to",
+								"type": "string",
+								"label": "Maps to"
+							},
+							{
+								"slug": "required",
+								"type": "boolean",
+								"label": "Required"
+							},
+							{
+								"slug": "max_length",
+								"type": "integer",
+								"label": "Maximum length"
+							},
+							{
+								"slug": "label",
+								"type": "string",
+								"label": "Label"
+							},
+							{
+								"slug": "placeholder",
+								"type": "string",
+								"label": "Placeholder"
+							}
+						]
+					}
 				}
 			]
 		}
