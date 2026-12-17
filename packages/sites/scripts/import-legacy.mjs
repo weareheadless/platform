@@ -6,6 +6,10 @@
  *     --legacy-d1 <d1 database uuid> --legacy-r2 <r2 bucket> --site <platform site id> \
  *     [--dry-run] [--default-locale en]
  *
+ *   --plan: read-only plan with no target site and no writes (drop --site); useful for surveying
+ *   legacy sites before a platform site exists. --dry-run implies the same read-only plan when a
+ *   target site id is already known.
+ *
  * Reads the legacy side READ-ONLY (D1 SQL API and R2 object GET). Writes only to the target
  * EmDash site through its own authenticated API: content entries (pages/posts/products),
  * categories as taxonomies, media uploads, settings and menus. Idempotent: an existing entry is
@@ -69,11 +73,12 @@ function usage() {
 	return [
 		"usage: node packages/sites/scripts/import-legacy.mjs --legacy-d1 <uuid> --legacy-r2 <bucket> --site <site id>",
 		"       [--dry-run] [--default-locale en] [--no-prune]",
+		"       node packages/sites/scripts/import-legacy.mjs --legacy-d1 <uuid> --legacy-r2 <bucket> --plan",
 	].join("\n");
 }
 
 export function parseArgs(argv) {
-	const out = { dryRun: false, prune: true, defaultLocale: "en", legacyD1: null, legacyR2: null, site: null };
+	const out = { dryRun: false, plan: false, prune: true, defaultLocale: "en", legacyD1: null, legacyR2: null, site: null };
 	const seen = new Set();
 	for (let i = 0; i < argv.length; i += 1) {
 		const arg = argv[i];
@@ -84,6 +89,13 @@ export function parseArgs(argv) {
 		if (arg === "--dry-run") {
 			if (seen.has("--dry-run")) throw new Refusal("--dry-run was given twice");
 			seen.add("--dry-run");
+			out.dryRun = true;
+			continue;
+		}
+		if (arg === "--plan") {
+			if (seen.has("--plan")) throw new Refusal("--plan was given twice");
+			seen.add("--plan");
+			out.plan = true;
 			out.dryRun = true;
 			continue;
 		}
@@ -111,8 +123,8 @@ export function parseArgs(argv) {
 	if (!UUID.test(out.legacyD1)) throw new Refusal(`--legacy-d1 "${out.legacyD1}" is not a D1 database uuid`);
 	if (!out.legacyR2) throw new Refusal("--legacy-r2 is required");
 	if (!/^[a-z0-9][a-z0-9-]{1,62}$/.test(out.legacyR2)) throw new Refusal(`--legacy-r2 "${out.legacyR2}" is not a bucket name`);
-	if (!out.site) throw new Refusal("--site is required");
-	if (!SITE_ID.test(out.site)) throw new Refusal(`--site "${out.site}" is not a platform site id`);
+	if (!out.site && !out.plan) throw new Refusal("--site is required (or use --plan for a read-only plan with no target site)");
+	if (out.site && !SITE_ID.test(out.site)) throw new Refusal(`--site "${out.site}" is not a platform site id`);
 	if (!/^[a-z]{2,3}(-[a-z0-9]{2,8})*$/i.test(out.defaultLocale)) throw new Refusal(`--default-locale "${out.defaultLocale}" is not a locale code`);
 	return out;
 }
@@ -133,16 +145,20 @@ function readEnvFile(path) {
 	return out;
 }
 
-function loadCredentials() {
+function loadCredentials({ requireSigningKey = true } = {}) {
 	const cloudflare = { ...readEnvFile(LEGACY_CLOUDFLARE_ENV), ...readEnvFile(LEGACY_SITES_ENV) };
 	const accountId = process.env.CLOUDFLARE_ACCOUNT_ID || cloudflare.CLOUDFLARE_ACCOUNT_ID;
 	const apiToken = process.env.CLOUDFLARE_API_TOKEN || cloudflare.CLOUDFLARE_API_TOKEN;
 	const sitesToken = process.env.CLOUDFLARE_SITES_TOKEN || cloudflare.CLOUDFLARE_SITES_TOKEN;
 	if (!accountId) throw new Error(`CLOUDFLARE_ACCOUNT_ID is not set (looked in ${LEGACY_CLOUDFLARE_ENV})`);
 	if (!apiToken) throw new Error(`CLOUDFLARE_API_TOKEN is not set (looked in ${LEGACY_CLOUDFLARE_ENV})`);
-	const signingKeyFile = process.env.PLATFORM_SIGNING_KEY_FILE || DEFAULT_SIGNING_KEY;
-	if (!existsSync(signingKeyFile)) throw new Error(`the platform signing key is not at ${signingKeyFile}`);
-	const signingJwk = JSON.parse(readFileSync(signingKeyFile, "utf8")).private;
+	let signingKeyFile = null;
+	let signingJwk = null;
+	if (requireSigningKey) {
+		signingKeyFile = process.env.PLATFORM_SIGNING_KEY_FILE || DEFAULT_SIGNING_KEY;
+		if (!existsSync(signingKeyFile)) throw new Error(`the platform signing key is not at ${signingKeyFile}`);
+		signingJwk = JSON.parse(readFileSync(signingKeyFile, "utf8")).private;
+	}
 	return {
 		accountId,
 		apiToken,
@@ -152,7 +168,7 @@ function loadCredentials() {
 		envUsed: [
 			`${LEGACY_CLOUDFLARE_ENV}:CLOUDFLARE_ACCOUNT_ID,CLOUDFLARE_API_TOKEN`,
 			`${LEGACY_SITES_ENV}:CLOUDFLARE_SITES_TOKEN`,
-			`PLATFORM_SIGNING_KEY_FILE=${signingKeyFile}`,
+			...(signingKeyFile ? [`PLATFORM_SIGNING_KEY_FILE=${signingKeyFile}`] : []),
 		],
 	};
 }
@@ -1234,13 +1250,13 @@ async function main() {
 
 	let creds;
 	try {
-		creds = loadCredentials();
+		creds = loadCredentials({ requireSigningKey: !args.plan && !args.dryRun });
 	} catch (error) {
 		console.error(`import-legacy: ${error instanceof Error ? error.message : String(error)}`);
 		process.exit(1);
 	}
 
-	console.log(`plan: legacy D1 ${args.legacyD1} (read-only) + R2 ${args.legacyR2} (read-only) -> EmDash site ${args.site}${args.dryRun ? " [dry-run: no writes]" : ""}`);
+	console.log(`plan: legacy D1 ${args.legacyD1} (read-only) + R2 ${args.legacyR2} (read-only) -> ${args.site ? `EmDash site ${args.site}` : "no target site"}${args.plan ? " [plan: no writes, no target]" : args.dryRun ? " [dry-run: no writes]" : ""}`);
 	console.log(`credentials: ${creds.envUsed.join(", ")}${creds.sitesToken ? "" : " (CLOUDFLARE_SITES_TOKEN not set; not needed for this import)"}`);
 
 	const d1 = legacyD1Client(creds);
@@ -1255,6 +1271,7 @@ async function main() {
 		legacyD1: args.legacyD1,
 		legacyR2: args.legacyR2,
 		site: args.site,
+		mode: args.plan ? "plan" : args.dryRun ? "dry-run" : "import",
 		dryRun: args.dryRun,
 		defaultLocale: site.defaultLocale,
 		locales: site.locales,

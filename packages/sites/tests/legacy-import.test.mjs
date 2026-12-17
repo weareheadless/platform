@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 
+import { parseArgs } from "../scripts/import-legacy.mjs";
 import {
 	entryStatus,
 	formatLegacyPrice,
@@ -250,4 +251,16 @@ test("entryStatus and parseJson handle legacy values", () => {
 	assert.deepEqual(parseJson('{"a":1}', null), { a: 1 });
 	assert.deepEqual(parseJson("bad", { fallback: true }), { fallback: true });
 	assert.deepEqual(parseJson({ a: 2 }, null), { a: 2 });
+});
+
+test("--plan is a read-only plan with no target site; --dry-run still accepts a target site id", () => {
+	const d1 = "56d3f277-fbaf-43d4-91e5-b3a195653a05";
+	const plan = parseArgs(["--legacy-d1", d1, "--legacy-r2", "legacy-media", "--plan"]);
+	assert.equal(plan.plan, true);
+	assert.equal(plan.dryRun, true);
+	assert.equal(plan.site, null);
+	const dry = parseArgs(["--legacy-d1", d1, "--legacy-r2", "legacy-media", "--site", "import-site", "--dry-run"]);
+	assert.equal(dry.dryRun, true);
+	assert.equal(dry.site, "import-site");
+	assert.throws(() => parseArgs(["--legacy-d1", d1, "--legacy-r2", "legacy-media", "--dry-run"]), /--site is required/);
 });
