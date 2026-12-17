@@ -4,8 +4,38 @@ import { defineConfig, fontProviders } from "astro/config";
 import { Features } from "lightningcss";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
+import devContent from "./src/kit/dev-content.ts";
 
 const kit = (file) => fileURLToPath(new URL(`./src/kit/${file}`, import.meta.url));
+
+/**
+ * The content contract this front reads, declared once in package.json. It is not a build
+ * setting: every build copies it into dist/content-contract.txt, and packages/sites stores a
+ * build only when that file says which contract it reads, and refuses one whose declaration is
+ * not the contract the engine serves. A build with no declaration is never stored.
+ */
+const { contentContract } = JSON.parse(readFileSync(fileURLToPath(new URL("./package.json", import.meta.url)), "utf8"));
+if (typeof contentContract !== "string" || contentContract.trim() === "") {
+	throw new Error("front/package.json declares no contentContract: a build must say which content contract it reads");
+}
+
+/** Writes the declaration into the build root, where packaging reads it. */
+function contentContractFile() {
+	let outDir;
+	return {
+		name: "wh-content-contract",
+		hooks: {
+			"astro:config:done": ({ config }) => {
+				outDir = config.outDir;
+			},
+			"astro:build:done": async ({ logger }) => {
+				const { writeFile } = await import("node:fs/promises");
+				await writeFile(new URL("content-contract.txt", outDir), `${contentContract}\n`, "utf8");
+				logger.info(`content contract ${contentContract} written to dist/content-contract.txt`);
+			},
+		},
+	};
+}
 
 // Each design (src/designs/<id>/design.json) brings its own fonts. A font entry is a Google
 // font by default; one that names "provider": "local" ships its own files in the design
@@ -51,6 +81,11 @@ export default defineConfig({
 		ssr: { optimizeDeps: { include: ["astro-iconset/components"] } },
 	},
 	integrations: [
+		// The build's own declaration of the contract it reads (package.json → dist).
+		contentContractFile(),
+		// Development only: answers the content contract from the workspace's review snapshot
+		// (WH_REVIEW_SNAPSHOT). A no-op unless `astro dev`, so no build contains a reader.
+		devContent(contentContract),
 		icon({
 			// Only ship the Phosphor icons actually referenced in templates,
 			// not the full @iconify-json/ph set (which adds megabytes to the

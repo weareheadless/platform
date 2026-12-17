@@ -69,7 +69,7 @@ validates the payload the way the original did, and builds the cards.
 
 ```json
 {
-	"endpoint": "https://api.helloada.app/v1/public/portfolio",
+	"endpoint": "https://app.weareheadless.com/api/public/portfolio",
 	"note": "…",
 	"labels": { "sites": "…", "health": "…", "speed": "…", "growth": "…", "fixes": "…", "fixesNote": "…", "growthWindow": "…", "sinceLaunch": "…", "updated": "…", "daily": "…", "live": "…", "newSite": "…", "firstWindow": "…", "noGrowth": "…", "seePlans": "…", "percentOnly": "…" },
 	"packages": { "growth": "Growth", "website": "Website only" }

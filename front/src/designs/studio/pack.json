@@ -77,7 +77,7 @@
 						"cta_url": "https://app.weareheadless.com/sign-up",
 						"cta2": "See the plans",
 						"cta2_url": "#plans",
-						"portfolio_endpoint": "https://api.helloada.app/v1/public/portfolio",
+						"portfolio_endpoint": "https://app.weareheadless.com/api/public/portfolio",
 						"live_lead": "sites live",
 						"live_tail": "median speed",
 						"anchor_id": "top"
@@ -198,7 +198,7 @@
 						"title_b": "in numbers.",
 						"lede": "Sites we designed and run. Every number comes from the same public dashboard we give every client.",
 						"note": "PageSpeed, crawl health and growth, read live from our public portfolio — the whole series, not a snapshot.",
-						"endpoint": "https://api.helloada.app/v1/public/portfolio",
+						"endpoint": "https://app.weareheadless.com/api/public/portfolio",
 						"label_health": "Health",
 						"label_speed": "Speed",
 						"cases": [
