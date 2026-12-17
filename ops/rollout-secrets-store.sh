@@ -39,6 +39,10 @@ rot = SourceFileLoader("rotate", os.path.join(ROOT, "bin", "rotate")).load_modul
 
 STORE_ID = "ba88b39e3bf346f0b2c4ebd4155a195d"
 REGISTRY = os.environ.get("CREDENTIALS_REGISTRY", os.path.join(ROOT, "ops", "credentials.yaml"))
+STATE_DIR = os.environ.get("ROLLOUT_STATE_DIR", "/home/admin/.cache/opencode-tmp/opencode/rollout-state")
+DASHBOARD_BUILD_CMD = os.environ.get(
+    "ROLLOUT_DASHBOARD_BUILD_CMD", "../../node_modules/.bin/opennextjs-cloudflare build"
+)
 
 # Order chosen so a credential that is local to one Worker or carries an operator-provided
 # value is proven before two-sided and multi-Worker credentials. Every credential is independent
@@ -87,7 +91,7 @@ WORKER_DEFS = {
         "dir_env": "HEADLESS_PLATFORM_DIR",
         "default_dir": "/home/admin/headless-platform",
         "config": "apps/web/wrangler.jsonc",
-        "token_env": None,
+        "token_env": "CLOUDFLARE_SANDBOX_TOKEN",
     },
     "headless-sandbox": {
         "dir_env": "SANDBOX_DIR",
@@ -105,7 +109,7 @@ WORKER_DEFS = {
         "dir_env": "EVIDENCE_DIR",
         "default_dir": "/home/admin/evidence-provider",
         "config": "wrangler.jsonc",
-        "token_env": None,
+        "token_env": "CLOUDFLARE_SANDBOX_TOKEN",
     },
 }
 
@@ -262,6 +266,7 @@ def print_plan(entries):
             t = e["workers"][script]
             for env_name, store_name in bmap.items():
                 print(f"  binding: {script} {env_name} -> secrets-store:{store_name}@workers ({t['config']})")
+        print(f"  rollback note: on failure, the new value stays at {os.path.join(STATE_DIR, e['id'] + '.new')} (0600) and the failure output lists every home written")
         print("  order:")
         n = 1
         if e["map_hosts"]:
@@ -399,20 +404,41 @@ def strip_jsonc(text):
     return cleaned
 
 
-def render_config(worker, bindings):
+def store_secret_names():
+    items = rot._cf_list(
+        f"/secrets_store/stores/{STORE_ID}/secrets", token_env="CLOUDFLARE_SANDBOX_TOKEN"
+    )
+    names = set()
+    for item in items:
+        if isinstance(item, dict) and isinstance(item.get("name"), str):
+            names.add(item["name"])
+    return names
+
+
+def render_config(worker, bindings, existing_names=None):
     base_path = os.path.join(worker["workdir"], worker["config"])
     with open(base_path, "r", encoding="utf-8") as fh:
         cfg = json.loads(strip_jsonc(fh.read()))
-    existing_ai = None
-    for entry in cfg.get("secrets_store_secrets") or []:
-        if entry.get("binding") == "AI_GATEWAY_TOKEN":
-            existing_ai = entry
-            break
+    existing = store_secret_names() if existing_names is None else existing_names
+    overlay = dict(bindings)
     entries = []
-    if existing_ai:
-        entries.append(existing_ai)
-    for binding_env, store_name in sorted(bindings.items()):
-        entries.append({"binding": binding_env, "store_id": STORE_ID, "secret_name": store_name})
+    seen = set()
+    for entry in cfg.get("secrets_store_secrets") or []:
+        if not isinstance(entry, dict):
+            continue
+        binding_env = entry.get("binding")
+        secret_name = entry.get("secret_name")
+        if not isinstance(binding_env, str) or not isinstance(secret_name, str):
+            continue
+        if binding_env in overlay:
+            entries.append({"binding": binding_env, "store_id": STORE_ID, "secret_name": overlay[binding_env]})
+            seen.add(binding_env)
+        elif secret_name == "ai-gateway-token" or secret_name in existing:
+            entries.append(entry)
+            seen.add(binding_env)
+    for binding_env, store_name in sorted(overlay.items()):
+        if binding_env not in seen:
+            entries.append({"binding": binding_env, "store_id": STORE_ID, "secret_name": store_name})
     cfg["secrets_store_secrets"] = entries
     directory = os.path.dirname(base_path)
     fd, tmp = tempfile.mkstemp(prefix=".rollout-wrangler-", suffix=".jsonc", dir=directory)
@@ -433,14 +459,125 @@ def config_vars(worker):
     return set(vars_cfg) if isinstance(vars_cfg, dict) else set()
 
 
-def wrangler(argv, workdir, token_env):
+def wrangler_run(argv, workdir, token_env):
     cmd = shlex.split(os.environ.get("WRANGLER_CMD", "npx wrangler")) + argv
     env = rot._command_env(token_env)
-    proc = subprocess.run(cmd, cwd=workdir, env=env, capture_output=True, text=True)
+    return subprocess.run(cmd, cwd=workdir, env=env, capture_output=True, text=True)
+
+
+def wrangler(argv, workdir, token_env):
+    proc = wrangler_run(argv, workdir, token_env)
     if proc.returncode != 0:
         detail = (proc.stderr or proc.stdout or "").strip().splitlines()
         msg = detail[-1][:200] if detail else f"exit {proc.returncode}"
         raise RuntimeError(f"wrangler {' '.join(argv[:2])} failed: {msg}")
+
+
+def build_dashboard(worker):
+    cwd = os.path.join(worker["workdir"], "apps", "web")
+    cmd = shlex.split(DASHBOARD_BUILD_CMD)
+    proc = subprocess.run(cmd, cwd=cwd, env=rot._command_env(worker["token_env"]), capture_output=True, text=True)
+    if proc.returncode != 0:
+        detail = (proc.stderr or proc.stdout or "").strip().splitlines()
+        msg = detail[-1][:200] if detail else f"exit {proc.returncode}"
+        raise RuntimeError(f"dashboard build failed: {msg}")
+    print("  built dashboard (opennextjs-cloudflare build)")
+
+
+def enable_workers_dev():
+    _status, body = rot._cf_request(
+        "POST",
+        "/workers/scripts/headless-platform/subdomain",
+        {"enabled": True},
+        token_env="CLOUDFLARE_SANDBOX_TOKEN",
+    )
+    if isinstance(body, dict) and body.get("success") is False:
+        raise RuntimeError("re-enabling workers.dev failed")
+    print("  re-enabled workers.dev for headless-platform")
+
+
+def verify_dashboard_login():
+    url = platform_base() + "/login"
+    request = urllib.request.Request(
+        url,
+        headers={"User-Agent": "headless-credential-registry/1", "Accept": "text/html"},
+    )
+    try:
+        with urllib.request.urlopen(request, timeout=30) as response:
+            if response.status != 200:
+                raise RuntimeError(f"dashboard /login returned HTTP {response.status}")
+    except urllib.error.HTTPError as exc:
+        raise RuntimeError(f"dashboard /login returned HTTP {exc.code}") from exc
+    except Exception as exc:  # noqa: BLE001 - never include headers
+        raise RuntimeError(f"dashboard /login failed: {type(exc).__name__}") from exc
+    print("  verified dashboard /login 200")
+
+
+def delete_classic_secret(worker, script, secret_name):
+    proc = wrangler_run(
+        ["secret", "delete", secret_name, "--name", script, "--config", worker["config"]],
+        worker["workdir"],
+        worker["token_env"],
+    )
+    if proc.returncode == 0:
+        print(f"  deleted old classic Worker secret {script}:{secret_name}")
+        return "deleted"
+    listing = wrangler_run(
+        ["secret", "list", "--name", script, "--config", worker["config"]],
+        worker["workdir"],
+        worker["token_env"],
+    )
+    names = []
+    if listing.returncode == 0:
+        try:
+            parsed = json.loads(listing.stdout or "[]")
+            if isinstance(parsed, list):
+                names = [item.get("name") for item in parsed if isinstance(item, dict)]
+        except ValueError:
+            names = []
+    if secret_name not in names:
+        print(f"  classic Worker secret {script}:{secret_name} already replaced by the store binding on deploy")
+        return "already_replaced"
+    detail = (proc.stderr or proc.stdout or "").strip().splitlines()
+    msg = detail[-1][:200] if detail else f"exit {proc.returncode}"
+    raise RuntimeError(f"wrangler secret delete failed for {script}:{secret_name}: {msg}")
+
+
+def write_state_file(cid, value):
+    os.makedirs(STATE_DIR, mode=0o700, exist_ok=True)
+    try:
+        os.chmod(STATE_DIR, 0o700)
+    except OSError:
+        pass
+    path = os.path.join(STATE_DIR, cid + ".new")
+    fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    try:
+        os.fchmod(fd, 0o600)
+        os.write(fd, value.encode("utf-8"))
+    finally:
+        os.close(fd)
+    return path
+
+
+def clear_state_file(path):
+    try:
+        os.unlink(path)
+    except FileNotFoundError:
+        pass
+
+
+def run_verify_hook(cid):
+    hook = os.environ.get("ROLLOUT_VERIFY_HOOK", "").strip()
+    if not hook:
+        return
+    argv = shlex.split(hook) + [cid]
+    proc = subprocess.run(argv, env=rot._command_env(), capture_output=True, text=True)
+    if proc.stdout:
+        sys.stdout.write(proc.stdout if proc.stdout.endswith("\n") else proc.stdout + "\n")
+    if proc.stderr:
+        sys.stderr.write(proc.stderr if proc.stderr.endswith("\n") else proc.stderr + "\n")
+    if proc.returncode != 0:
+        raise RuntimeError(f"verification hook failed for {cid} (exit {proc.returncode})")
 
 
 def run_action(action):
@@ -456,111 +593,145 @@ def run_action(action):
 def rollout_one(e, value, migrated_bindings, state):
     cid = e["id"]
     print(f"\nApplying {cid} ...")
-    # 1. Editorial map callees that accept old+new: add new beside old before deploying callers.
-    for h in e["map_hosts"]:
-        fld, wanted = h["selector"]
-        rot.write_json_map_token(h["path"], h["key"], (fld, wanted), value)
-        print(f"  map: added new token beside old in {h['path']} ({h['key']} {fld}={wanted})")
-    if e["map_hosts"]:
-        for action in e["restarts"]:
-            if "editorial" in action:
-                run_action(action)
-
-    # 2. Write host homes (plain env files) with the new value before deploy, without restarting
-    #    yet; running services keep the old value until the restart right after deploy.
-    groups = {}
-    for h in e["hosts"]:
-        groups.setdefault(h["path"], set()).add(h["key"])
-    for path, keys in groups.items():
-        rot.write_env_homes(path, sorted(keys), value)
-        print(f"  wrote host home {path} ({len(keys)} key(s))")
-
-    # 3. Create/update store secret(s).
-    if e["value_source"] == "signing-key":
-        rc = rot.apply_signing_key(e["cred"])
-        if rc:
-            raise RuntimeError(f"signing-key rotation failed for {cid}")
-    else:
-        for name in e["store_names"]:
-            action, secret_id = rot.write_secrets_store(name, ["workers"], value)
-            print(f"  wrote secrets-store:{name} ({action}, scopes=workers, id={secret_id})")
-
-    # 4. Deploy every affected Worker in one step with all migrated bindings plus this one.
-    for script, bmap in e["binding_map"].items():
-        migrated_bindings.setdefault(script, {}).update(bmap)
-    for script in e["binding_map"]:
-        worker = e["workers"][script]
-        tmp = render_config(worker, migrated_bindings[script])
-        rel = os.path.relpath(tmp, worker["workdir"])
-        try:
-            wrangler(["deploy", "--config", rel], worker["workdir"], worker["token_env"])
-        finally:
-            try:
-                os.unlink(tmp)
-            except OSError:
-                pass
-        print(f"  deployed {script} with binding(s): {', '.join(sorted(e['binding_map'][script]))}")
-
-    # 4b. Re-seal site credentials with the new store key while the classic secret is still
-    #     readable; the old classic secret is deleted only if the pass reports oldKey=0.
-    if e["reseal"]:
-        dry = post_reseal(False)
-        print_reseal(dry, "dry-run")
-        report = post_reseal(True)
-        print_reseal(report, "apply")
-        if report.get("oldKey") != 0:
-            raise RuntimeError(f"reseal reported oldKey={report.get('oldKey')}; keeping the old classic secret")
-
-    # 5. Callee/client restart immediately after deploy (single-value env names: this is the
-    #    brief window; the callee is updated in the same step as the deploy).
-    for action in e["restarts"]:
-        if e["map_hosts"] and "editorial" in action:
-            continue
-        run_action(action)
-
-    # 6. Verify.
-    for action in e["verifies"]:
-        run_action(action)
-    print(f"  verified {cid} (sha256:{hashlib.sha256(value.encode('utf-8')).hexdigest()[:8]})")
-
-    # 7. Editorial map old-token cleanup after success.
-    if e["map_hosts"]:
+    state_path = write_state_file(cid, value)
+    homes_written = []
+    actions_done = []
+    try:
+        # 1. Editorial map callees that accept old+new: add new beside old before deploying callers.
         for h in e["map_hosts"]:
             fld, wanted = h["selector"]
-            rot.remove_json_map_tokens(h["path"], h["key"], (fld, wanted), value)
-            print(f"  map: removed old token from {h['path']} ({h['key']} {fld}={wanted})")
+            rot.write_json_map_token(h["path"], h["key"], (fld, wanted), value)
+            homes_written.append(f"map:{h['path']}:{h['key']}({fld}={wanted})")
+            print(f"  map: added new token beside old in {h['path']} ({h['key']} {fld}={wanted})")
+        if e["map_hosts"]:
+            for action in e["restarts"]:
+                if "editorial" in action:
+                    run_action(action)
+                    actions_done.append(f"restart:{action}")
+
+        # 2. Write host homes (plain env files) with the new value before deploy, without restarting
+        #    yet; running services keep the old value until the restart right after deploy.
+        groups = {}
+        for h in e["hosts"]:
+            groups.setdefault(h["path"], set()).add(h["key"])
+        for path, keys in groups.items():
+            rot.write_env_homes(path, sorted(keys), value)
+            for h in e["hosts"]:
+                if h["path"] == path:
+                    homes_written.append(h["home"])
+            print(f"  wrote host home {path} ({len(keys)} key(s))")
+
+        # 3. Create/update store secret(s).
+        if e["value_source"] == "signing-key":
+            rc = rot.apply_signing_key(e["cred"])
+            if rc:
+                raise RuntimeError(f"signing-key rotation failed for {cid}")
+            for name in e["store_names"]:
+                homes_written.append(f"secrets-store:{name}@workers")
+        else:
+            for name in e["store_names"]:
+                action, secret_id = rot.write_secrets_store(name, ["workers"], value)
+                homes_written.append(f"secrets-store:{name}@workers")
+                print(f"  wrote secrets-store:{name} ({action}, scopes=workers, id={secret_id})")
+
+        # 4. Deploy every affected Worker in one step with all migrated bindings plus this one.
+        for script, bmap in e["binding_map"].items():
+            migrated_bindings.setdefault(script, {}).update(bmap)
+        existing_names = store_secret_names() if e["binding_map"] else set()
+        for script in e["binding_map"]:
+            worker = e["workers"][script]
+            tmp = render_config(worker, migrated_bindings[script], existing_names)
+            rel = os.path.relpath(tmp, worker["workdir"])
+            try:
+                wrangler(["deploy", "--config", rel], worker["workdir"], worker["token_env"])
+            finally:
+                try:
+                    os.unlink(tmp)
+                except OSError:
+                    pass
+            homes_written.append(f"worker:{script}")
+            print(f"  deployed {script} with binding(s): {', '.join(sorted(e['binding_map'][script]))}")
+            if script == "headless-platform":
+                enable_workers_dev()
+                verify_dashboard_login()
+
+        # 4b. Re-seal site credentials with the new store key while the classic secret is still
+        #     readable; the old classic secret is deleted only if the pass reports oldKey=0.
+        if e["reseal"]:
+            dry = post_reseal(False)
+            print_reseal(dry, "dry-run")
+            report = post_reseal(True)
+            print_reseal(report, "apply")
+            homes_written.append("d1:reseal-site-secrets")
+            if report.get("oldKey") != 0:
+                raise RuntimeError(f"reseal reported oldKey={report.get('oldKey')}; keeping the old classic secret")
+
+        # 5. Callee/client restart immediately after deploy (single-value env names: this is the
+        #    brief window; the callee is updated in the same step as the deploy).
         for action in e["restarts"]:
-            if "editorial" in action:
-                run_action(action)
-
-    # 8. Delete old classic Worker secrets only after deploy + verification passed (for
-    #    site-token-key, only after the reseal pass above reported oldKey=0).
-    for script, secret_name in e["old_secrets"]:
-        worker = e["workers"][script]
-        wrangler(["secret", "delete", secret_name, "--name", script,
-                  "--config", worker["config"]],
-                 worker["workdir"], worker["token_env"])
-        print(f"  deleted old classic Worker secret {script}:{secret_name}")
-
-    # 9. Once the dashboard carrying the URL vars is deployed, remove the obsolete classic
-    #    Worker secrets those URLs used to live in. Done once per script per run.
-    for script in e["binding_map"]:
-        if script not in VAR_CLEANUP or script in state["var_cleanup_done"]:
-            continue
-        worker = e["workers"][script]
-        declared_vars = config_vars(worker)
-        done = True
-        for secret_name in VAR_CLEANUP[script]:
-            if secret_name not in declared_vars:
-                print(f"  kept classic Worker secret {script}:{secret_name} (not a plain var in {worker['config']} yet)")
-                done = False
+            if e["map_hosts"] and "editorial" in action:
                 continue
-            wrangler(["secret", "delete", secret_name, "--name", script,
-                      "--config", worker["config"]],
-                     worker["workdir"], worker["token_env"])
-            print(f"  deleted obsolete classic Worker secret {script}:{secret_name} (now a plain var)")
-        if done:
-            state["var_cleanup_done"].add(script)
+            run_action(action)
+            actions_done.append(f"restart:{action}")
+
+        # 6. Verify.
+        for action in e["verifies"]:
+            run_action(action)
+
+        # 7. Editorial map old-token cleanup after success.
+        if e["map_hosts"]:
+            for h in e["map_hosts"]:
+                fld, wanted = h["selector"]
+                rot.remove_json_map_tokens(h["path"], h["key"], (fld, wanted), value)
+                homes_written.append(f"map-old-removed:{h['path']}:{h['key']}({fld}={wanted})")
+                print(f"  map: removed old token from {h['path']} ({h['key']} {fld}={wanted})")
+            for action in e["restarts"]:
+                if "editorial" in action:
+                    run_action(action)
+                    actions_done.append(f"restart:{action}")
+
+        # 7b. External live verification hook, before any classic secret is removed.
+        run_verify_hook(cid)
+
+        # 8. Delete old classic Worker secrets only after deploy + verification passed (for
+        #    site-token-key, only after the reseal pass above reported oldKey=0). A same-named
+        #    Secrets Store binding replaces the classic secret when the Worker deploys, so an
+        #    absent classic secret is a success, not a failure.
+        for script, secret_name in e["old_secrets"]:
+            worker = e["workers"][script]
+            outcome = delete_classic_secret(worker, script, secret_name)
+            actions_done.append(f"classic:{script}:{secret_name}:{outcome}")
+
+        # 9. Once the dashboard carrying the URL vars is deployed, remove the obsolete classic
+        #    Worker secrets those URLs used to live in. Done once per script per run.
+        for script in e["binding_map"]:
+            if script not in VAR_CLEANUP or script in state["var_cleanup_done"]:
+                continue
+            worker = e["workers"][script]
+            declared_vars = config_vars(worker)
+            done = True
+            for secret_name in VAR_CLEANUP[script]:
+                if secret_name not in declared_vars:
+                    print(f"  kept classic Worker secret {script}:{secret_name} (not a plain var in {worker['config']} yet)")
+                    done = False
+                    continue
+                wrangler(["secret", "delete", secret_name, "--name", script,
+                          "--config", worker["config"]],
+                         worker["workdir"], worker["token_env"])
+                actions_done.append(f"classic:{script}:{secret_name}:deleted")
+                print(f"  deleted obsolete classic Worker secret {script}:{secret_name} (now a plain var)")
+            if done:
+                state["var_cleanup_done"].add(script)
+
+        clear_state_file(state_path)
+    except Exception as exc:
+        exc.rollback_detail = {
+            "state_path": state_path,
+            "homes": homes_written,
+            "actions": actions_done,
+        }
+        raise
+    print(f"  verified {cid} (sha256:{hashlib.sha256(value.encode('utf-8')).hexdigest()[:8]})")
 
 
 def main():
@@ -637,7 +808,14 @@ def main():
             print(f"error: {what} for credential {cid}", file=sys.stderr)
         return 2
     migrated_bindings = {}
-    state = {"var_cleanup_done": set()}
+    state = {"var_cleanup_done": set(), "dashboard_built": False}
+    if any("headless-platform" in e["binding_map"] for e in plan):
+        try:
+            build_dashboard(worker_target("headless-platform"))
+        except Exception as exc:  # noqa: BLE001 - never print values, stop before any credential
+            print(f"FAILED dashboard build: {exc}", file=sys.stderr)
+            return 1
+        state["dashboard_built"] = True
     for e in plan:
         cid = e["id"]
         value = values.get(cid, "")
@@ -645,6 +823,14 @@ def main():
             rollout_one(e, value, migrated_bindings, state)
         except Exception as exc:  # noqa: BLE001 - report the failed credential, never a value
             print(f"FAILED {cid}: {exc}", file=sys.stderr)
+            detail = getattr(exc, "rollback_detail", None)
+            if detail:
+                print(f"ROLLBACK NOTE {cid}:", file=sys.stderr)
+                print(f"  new value kept at {detail['state_path']} (0600) for completion or retry", file=sys.stderr)
+                written = ", ".join(detail["homes"]) if detail["homes"] else "(none)"
+                print(f"  homes written before failure: {written}", file=sys.stderr)
+                done = ", ".join(detail["actions"]) if detail["actions"] else "(none)"
+                print(f"  actions completed: {done}", file=sys.stderr)
             return 1
     print(f"\nrollout complete: {len(plan)} credential(s) moved to Secrets Store {STORE_ID}")
     return 0

@@ -148,6 +148,45 @@ class Wave3cRegistryTest(unittest.TestCase):
             self.assertNotIn("wrangler secret list", blob, cid)
             self.assertNotIn("deploy wh-evidence", blob, cid)
 
+    def test_g_systemd_actions_use_sudo_and_oneshot_result_checks(self):
+        def actions(cid):
+            rot = self.creds[cid].get("rotation") or {}
+            out = list(rot.get("restart") or []) + list(rot.get("verify") or [])
+            for phase in rot.get("phases") or []:
+                out += list(phase.get("restart") or []) + list(phase.get("verify") or [])
+            return [a for a in out if isinstance(a, str)]
+
+        for cid in G_ORDER:
+            for action in actions(cid):
+                self.assertFalse(action.startswith("systemctl restart "), (cid, action))
+                self.assertFalse(action.startswith("systemctl start "), (cid, action))
+                self.assertFalse(action.startswith("systemctl enable "), (cid, action))
+                if "pm2 " in action:
+                    self.assertNotIn("sudo", action, (cid, action))
+
+        ops = actions("ops-token")
+        self.assertIn("sudo -n systemctl start headless-autopilot.service", ops)
+        self.assertTrue(any("systemctl show -p Result --value headless-autopilot.service" in a and "= success" in a for a in ops))
+        self.assertFalse(any("systemctl is-active --quiet headless-autopilot.service" in a for a in ops))
+
+        internal = actions("platform-internal-token")
+        self.assertIn("sudo -n systemctl start headless-collector.service", internal)
+        self.assertTrue(any("systemctl show -p Result --value headless-collector.service" in a and "= success" in a for a in internal))
+        self.assertFalse(any("systemctl is-active --quiet headless-collector.service" in a for a in internal))
+
+        sandbox = actions("sandbox-token")
+        self.assertIn("sudo -n systemctl restart headless-platform-api.service", sandbox)
+        self.assertFalse(any(a.startswith("systemctl restart headless-platform-api.service") for a in sandbox))
+
+        for cid in ("editorial-platform-token", "evidence-provider-token-editorial", "gateway-editorial-token"):
+            rot_actions = [
+                a for a in actions(cid)
+                if not a.startswith("manual:") and "editorial" in a and "restart" in a
+            ]
+            self.assertTrue(rot_actions, cid)
+            for action in rot_actions:
+                self.assertEqual(action, "/home/admin/hp-credential-registry/bin/restart-editorial-guarded", (cid, action))
+
 
 class RolloutDryRunTest(unittest.TestCase):
     def run_script(self, *args, env=None):
@@ -214,6 +253,9 @@ class RolloutApplyTest(unittest.TestCase):
         self.reseal_calls = []
         self.reseal_report = None
         self.reseal_status = 200
+        self.login_gets = 0
+        self.subdomain_calls = []
+        self.build_calls = []
         outer = self
 
         class Handler(BaseHTTPRequestHandler):
@@ -224,7 +266,10 @@ class RolloutApplyTest(unittest.TestCase):
                 path = self.path.split("?", 1)[0]
                 prefix = f"/accounts/{outer.account}"
                 base = f"/secrets_store/stores/{outer.store}/secrets"
-                if path == "/api/ops/reseal-site-secrets":
+                if path == "/login" and method == "GET":
+                    outer.login_gets += 1
+                    status, payload = 200, {"ok": True}
+                elif path == "/api/ops/reseal-site-secrets":
                     apply = isinstance(body, dict) and body.get("apply") is True
                     outer.reseal_calls.append({"apply": apply, "auth": self.headers.get("authorization")})
                     status = outer.reseal_status
@@ -245,7 +290,10 @@ class RolloutApplyTest(unittest.TestCase):
                     status, payload = 404, {"success": False}
                 else:
                     p = path[len(prefix):]
-                    if p == base and method == "GET":
+                    if p == "/workers/scripts/headless-platform/subdomain" and method == "POST":
+                        outer.subdomain_calls.append(body)
+                        status, payload = 200, {"success": True, "result": {"enabled": True}}
+                    elif p == base and method == "GET":
                         records = [{k: v for k, v in rec.items() if k != "value"} for rec in outer.secrets]
                         status, payload = 200, {"success": True, "result": records,
                                                 "result_info": {"page": 1, "per_page": 100,
@@ -308,6 +356,15 @@ class RolloutApplyTest(unittest.TestCase):
   "vars": { "AI_GATEWAY_URL": "https://gateway.example", "EDITORIAL_URL": "https://editorial.example", "EVIDENCE_PROVIDER_URL": "https://evidence.example" }
 }
 ''')
+        self.build_record = os.path.join(self.base, "build-record.log")
+        self.fake_build = os.path.join(self.base, "fake-build")
+        with open(self.fake_build, "w", encoding="utf-8") as fh:
+            fh.write(
+                "#!/usr/bin/env python3\n"
+                "import json, os, sys\n"
+                f"open({self.build_record!r}, 'a').write(json.dumps({{'cwd': os.getcwd(), 'argv': sys.argv[1:]}}) + '\\n')\n"
+            )
+        os.chmod(self.fake_build, 0o755)
         self.record = os.path.join(self.base, "wrangler-record.jsonl")
         self.fake_wrangler = os.path.join(self.base, "fake-wrangler")
         with open(self.fake_wrangler, "w", encoding="utf-8") as fh:
@@ -340,6 +397,8 @@ class RolloutApplyTest(unittest.TestCase):
             "HEADLESS_PLATFORM_DIR": self.worker_dir,
             "WRANGLER_CMD": self.fake_wrangler,
             "PLATFORM_BASE_URL": self.base_url,
+            "ROLLOUT_STATE_DIR": os.path.join(self.base, "rollout-state"),
+            "ROLLOUT_DASHBOARD_BUILD_CMD": self.fake_build,
         })
         if env:
             full.update(env)
@@ -415,6 +474,92 @@ class RolloutApplyTest(unittest.TestCase):
         self.assertIn("oldKey=1", proc.stderr)
         self.assertNotIn("SITE_TOKEN_KEY", self.deletes())
         self.assertNotIn("fixture-ops-token", proc.stdout + proc.stderr)
+        state_path = os.path.join(self.base, "rollout-state", "site-token-key.new")
+        self.assertTrue(os.path.exists(state_path))
+        self.assertEqual(stat.S_IMODE(os.stat(state_path).st_mode), 0o600)
+        self.assertEqual(open(state_path, encoding="utf-8").read(), self.secret_values["site-token-key"])
+        self.assertIn("ROLLBACK NOTE site-token-key", proc.stderr)
+        self.assertIn("homes written before failure", proc.stderr)
+        self.assertIn("secrets-store:site-token-key@workers", proc.stderr)
+        self.assertIn("worker:headless-platform", proc.stderr)
+        self.assertIn(state_path, proc.stderr)
+        self.assertNotIn(self.secret_values["site-token-key"], proc.stdout + proc.stderr)
+
+    def test_two_dashboard_deploys_build_once_reenable_workers_dev_and_check_login(self):
+        fixture_host = os.path.join(self.base, "cloudflare-sites.env")
+        fixture_value = "fixture-sites-token-never-print"
+        with open(fixture_host, "w", encoding="utf-8") as fh:
+            fh.write(f"CLOUDFLARE_ACCOUNT_ID=fixture\nCLOUDFLARE_SITES_TOKEN={fixture_value}\n")
+        os.chmod(fixture_host, 0o600)
+        registry = os.path.join(self.base, "credentials.yaml")
+        source = open(os.path.join(ROOT, "ops", "credentials.yaml"), encoding="utf-8").read()
+        with open(registry, "w", encoding="utf-8") as fh:
+            fh.write(source.replace("/SOCIAL/configs/cloudflare-sites.env", fixture_host))
+        proc = self.run_apply(
+            "--only", "session-secret,cloudflare-sites-token",
+            env={"CREDENTIALS_REGISTRY": registry},
+        )
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        builds = [json.loads(line) for line in open(self.build_record, encoding="utf-8") if line.strip()]
+        self.assertEqual(len(builds), 1)
+        self.assertEqual(builds[0]["cwd"], os.path.join(self.worker_dir, "apps", "web"))
+        deploys = [c for c in self.calls() if c["argv"][0] == "deploy"]
+        self.assertEqual(len(deploys), 2)
+        for deploy in deploys:
+            self.assertEqual(deploy["cwd"], self.worker_dir)
+            self.assertIn("--config", deploy["argv"])
+            self.assertTrue(deploy["argv"][deploy["argv"].index("--config") + 1].startswith("apps/web/.rollout-wrangler-"))
+        self.assertEqual(self.subdomain_calls, [{"enabled": True}, {"enabled": True}])
+        self.assertEqual(self.login_gets, 2)
+        state_dir = os.path.join(self.base, "rollout-state")
+        self.assertEqual([f for f in os.listdir(state_dir) if f.endswith(".new")], [])
+        self.assertNotIn(fixture_value, proc.stdout + proc.stderr)
+
+    def test_verify_hook_failure_keeps_classic_and_state_with_rollback_note(self):
+        hook_log = os.path.join(self.base, "hook.log")
+        hook = os.path.join(self.base, "verify-hook")
+        with open(hook, "w", encoding="utf-8") as fh:
+            fh.write(
+                "#!/usr/bin/env python3\n"
+                "import sys\n"
+                f"open({hook_log!r}, 'a').write(sys.argv[1] + '\\n')\n"
+                "raise SystemExit(1)\n"
+            )
+        os.chmod(hook, 0o755)
+        proc = self.run_apply("--only", "session-secret", env={"ROLLOUT_VERIFY_HOOK": hook})
+        self.assertEqual(proc.returncode, 1)
+        self.assertEqual(open(hook_log, encoding="utf-8").read().strip(), "session-secret")
+        self.assertEqual(self.deletes(), [])
+        state_path = os.path.join(self.base, "rollout-state", "session-secret.new")
+        self.assertTrue(os.path.exists(state_path))
+        self.assertEqual(stat.S_IMODE(os.stat(state_path).st_mode), 0o600)
+        produced = self.secret_values["session-secret"]
+        self.assertEqual(open(state_path, encoding="utf-8").read(), produced)
+        self.assertIn("FAILED session-secret", proc.stderr)
+        self.assertIn("ROLLBACK NOTE session-secret", proc.stderr)
+        self.assertIn(state_path, proc.stderr)
+        self.assertIn("homes written before failure", proc.stderr)
+        self.assertIn("secrets-store:session-secret@workers", proc.stderr)
+        self.assertIn("worker:headless-platform", proc.stderr)
+        self.assertNotIn(produced, proc.stdout + proc.stderr)
+
+    def test_verify_hook_success_runs_before_delete_and_clears_state(self):
+        hook_log = os.path.join(self.base, "hook-ok.log")
+        hook = os.path.join(self.base, "verify-hook-ok")
+        with open(hook, "w", encoding="utf-8") as fh:
+            fh.write(
+                "#!/usr/bin/env python3\n"
+                "import sys\n"
+                f"open({hook_log!r}, 'a').write(sys.argv[1] + '\\n')\n"
+            )
+        os.chmod(hook, 0o755)
+        proc = self.run_apply("--only", "session-secret", env={"ROLLOUT_VERIFY_HOOK": hook})
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        self.assertEqual(open(hook_log, encoding="utf-8").read().strip(), "session-secret")
+        self.assertIn("SESSION_SECRET", self.deletes())
+        self.assertEqual(
+            [f for f in os.listdir(os.path.join(self.base, "rollout-state")) if f.endswith(".new")], []
+        )
 
 
 if __name__ == "__main__":
