@@ -28,12 +28,20 @@ class Wave3bRegistryTest(unittest.TestCase):
         ):
             self.assertIn(consumer, cred["consumers"])
 
-    def test_provider_key_entries_mark_old_homes_retire_after_wave_3b(self):
+    def test_provider_key_old_homes_removed_after_wave_3b(self):
+        editorial_gateway_homes = {
+            "ai-editorial-opencode": "ai-gateway-key:opencode-go:default",
+            "ai-editorial-commandcode": "ai-gateway-key:commandcode:default",
+            "ai-editorial-openrouter": "ai-gateway-key:openrouter:default",
+            "ai-editorial-deepseek": "ai-gateway-key:deepseek:default",
+        }
+        for cid, gateway_home in editorial_gateway_homes.items():
+            cred = self.creds[cid]
+            self.assertEqual(cred["homes"], [gateway_home], cid)
+            self.assertEqual(cred["rotation"]["method"], "runbook", cid)
+            self.assertEqual(cred["status"], "active", cid)
+            self.assertNotIn("retire_after", cred, cid)
         for cid in (
-            "ai-editorial-opencode",
-            "ai-editorial-commandcode",
-            "ai-editorial-openrouter",
-            "ai-editorial-deepseek",
             "ai-platform-worker-opencode",
             "ai-platform-worker-commandcode",
             "ai-platform-worker-openrouter",
@@ -46,7 +54,11 @@ class Wave3bRegistryTest(unittest.TestCase):
             "ai-sandbox-proof-commandcode",
             "ai-sandbox-proof-openrouter",
         ):
-            self.assertEqual(self.creds[cid].get("retire_after"), "wave-3b rollout", cid)
+            cred = self.creds[cid]
+            self.assertEqual(cred["homes"], [], cid)
+            self.assertEqual(cred["consumers"], [], cid)
+            self.assertEqual(cred["status"], "retire", cid)
+            self.assertNotIn("retire_after", cred, cid)
 
     def test_ai_gateway_token_rotation_writes_both_homes(self):
         cred = self.creds["ai-gateway-token"]
