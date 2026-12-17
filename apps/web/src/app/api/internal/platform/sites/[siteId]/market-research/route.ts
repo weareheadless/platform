@@ -38,7 +38,7 @@ function json(body: unknown, status = 200): Response {
 /** Read one setting through whichever env helper the runtime/test provides; missing is undefined. */
 async function readSetting(name: string): Promise<string | undefined> {
   const reader = env.setting ?? env.requireSetting;
-  if (!reader) return process.env[name];
+  if (!reader) return undefined;
   try {
     return await reader(name);
   } catch {
