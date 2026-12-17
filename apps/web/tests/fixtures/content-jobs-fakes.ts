@@ -220,6 +220,15 @@ export class FakeEditorial implements EditorialClient {
 
   async submit(input: Parameters<EditorialClient["submit"]>[0]): Promise<EditorialGeneration> {
     this.submitCalls.push({ generationKey: input.generationKey, manifest: input.manifest });
+    if (input.pinSubmission) {
+      const pinned = await input.pinSubmission(
+        input.mapping.editorialTenant,
+        `fixture-digest:${input.generationKey}`,
+      );
+      if (!pinned) {
+        return { state: "held", postId: null, code: "submission_changed", detail: "The pinned Editorial request changed." };
+      }
+    }
     const existing = this.stored.get(input.generationKey);
     if (existing) return existing;
     const postId = `post-${this.generations.size + 1}`;
@@ -240,7 +249,7 @@ export class FakeEditorial implements EditorialClient {
     return result;
   }
 
-  async observe(input: { generationKey: string; postId: string | null; locales?: string[] }): Promise<EditorialGeneration> {
+  async observe(input: { generationKey: string; postId: string | null; locales?: string[]; tenant?: string | null }): Promise<EditorialGeneration> {
     this.observeCalls += 1;
     return this.observeResult ?? this.stored.get(input.generationKey) ?? { state: "running", postId: input.postId };
   }

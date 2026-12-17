@@ -102,6 +102,16 @@ clients over their deployed contracts (`apps/web/src/lib/evidence-client.ts`,
   integers) is `verified`; partial, missing/malformed/contradictory counts, gaps, or an
   incomplete outcome is `unassessed`; a held artifact, held outcome or `refusal.decision:"refuse"`
   is `held`. Missing counts stay unknown, never fabricated as zero.
+- Observation checks identity before accepting text: the envelope `requestId` must be the
+  observed post, its `tenant` must match the pinned submission tenant (never a changed live
+  mapping), and languages use the exact normalized requested set (no missing-locale default,
+  duplicate, extra, or malformed entry). An incomplete locale set stays a readable draft but
+  cannot verify. A per-locale fallback read must carry the same `post_id` and `locale`, and an
+  explicit `content_hash` matching the envelope hash when one was supplied.
+- A verified assessment also requires the raw envelope evidence's per-locale breakdown to match
+  the requested wire locales: each locale `supported` with a positive safe count and zero gaps,
+  and its sums agreeing with the aggregate counts. A clean aggregate with a missing, swapped,
+  unsupported, or mis-keyed locale breakdown downgrades to `unassessed`; held stays held.
 - Locales are lowercased on the wire (`en-US` → `en-us`, `es-419` → `es-419`) and mapped back on
   read. One generation key is one submit: `409` is `generation_key_conflict` and is never retried
   under a new key.
