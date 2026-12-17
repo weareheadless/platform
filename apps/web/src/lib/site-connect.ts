@@ -9,12 +9,13 @@
 import type { D1Database } from "./d1";
 import { first } from "./db";
 import { markVerified, wixReadiness, type WixCredential } from "./connectors/wix-headless";
+import { cleanConnectionConfig } from "./site-connection-config";
 import { newSiteId, sealSecret } from "./sites";
 import { requestSiteProvisioning } from "./tenant-provisioning";
 
 /** A refusal with a code the screen can turn into one sentence. */
 export class ConnectError extends Error {
-  constructor(readonly code: "url" | "missing" | "credentials" | "unreachable" | "already" | "taken") {
+  constructor(readonly code: "url" | "missing" | "credentials" | "unreachable" | "already" | "taken" | "config") {
     super(code);
   }
 }
@@ -54,6 +55,10 @@ export async function connectWixSite(input: {
   clientId: string;
   clientSecret: string;
   connectedBy: string | null;
+  /** Non-secret identifiers for the site's app (public key, instance id, form ids...). */
+  config?: unknown;
+  /** The Wix site id (metaSiteId); if omitted, a readiness response site id is used when present. */
+  wixSiteId?: string;
 }): Promise<ConnectResult> {
   const { database, customerId } = input;
   const url = normalizeUrl(input.url);
@@ -61,6 +66,8 @@ export async function connectWixSite(input: {
   const clientSecret = input.clientSecret.trim();
   if (!url) throw new ConnectError("url");
   if (!clientId || !clientSecret) throw new ConnectError("missing");
+  const cleaned = cleanConnectionConfig(input.config, { wixSiteId: input.wixSiteId });
+  if (!cleaned.ok) throw new ConnectError("config");
 
   // A Wix headless client belongs to exactly one project, so its id identifies the connection:
   // the same project cannot be connected twice, by this account or another.
@@ -84,15 +91,16 @@ export async function connectWixSite(input: {
   const name = readiness.siteName || new URL(url).host.replace(/^www\./, "");
   const id = await newSiteId(database, name);
   const now = new Date().toISOString();
+  const wixSiteId = cleaned.wixSiteId ?? readiness.siteId ?? null;
   await database
-    .prepare("INSERT INTO sites (id, customer_id, name, url, status, provider, external_ref, created_at, updated_at) VALUES (?1, ?2, ?3, ?4, 'ready', 'wix', NULL, ?5, ?5)")
-    .bind(id, customerId, name, url, now)
+    .prepare("INSERT INTO sites (id, customer_id, name, url, status, provider, external_ref, created_at, updated_at) VALUES (?1, ?2, ?3, ?4, 'ready', 'wix', ?6, ?5, ?5)")
+    .bind(id, customerId, name, url, now, wixSiteId)
     .run();
   await database
     .prepare(
-      "INSERT INTO site_connections (site_id, provider, credential, secret_sealed, site_ref, status, connected_by, connected_at, verified_at) VALUES (?1, 'wix', 'headless-client', ?2, ?3, 'active', ?4, ?5, ?5)",
+      "INSERT INTO site_connections (site_id, provider, credential, secret_sealed, site_ref, status, connected_by, connected_at, verified_at, config_json) VALUES (?1, 'wix', 'headless-client', ?2, ?3, 'active', ?4, ?5, ?5, ?6)",
     )
-    .bind(id, await sealSecret(JSON.stringify({ clientId, clientSecret })), clientId, input.connectedBy, now)
+    .bind(id, await sealSecret(JSON.stringify({ clientId, clientSecret })), clientId, input.connectedBy, now, JSON.stringify(cleaned.config))
     .run();
   await markVerified(database, id);
   // A connected Wix site is a ready site with a public URL: queue its CrawlSEO site step.

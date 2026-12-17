@@ -14,6 +14,7 @@
  * log. The API's own words are written for whoever reads them, not for her.
  */
 import type { D1Database } from "./d1";
+import { openSecretValue, sealSecretValue } from "./sealed-secrets";
 import type { JobTimings } from "./workspace-timings";
 
 export type SiteAgent = {
@@ -26,23 +27,40 @@ export type SiteAgent = {
 type Row = {
   site_id: string;
   base_url: string;
-  token: string;
+  token: string | null;
+  token_sealed: string | null;
   conversation_id: number | null;
 };
 
-const fromRow = (row: Row): SiteAgent => ({
-  siteId: row.site_id,
-  baseUrl: row.base_url.replace(/\/+$/, ""),
-  token: row.token,
-  conversationId: row.conversation_id,
-});
+/**
+ * The bearer plaintext from either its sealed column or a legacy plaintext row awaiting reseal.
+ * A sealed value that cannot be opened is absent, never silently replaced by plaintext.
+ */
+export async function resolveAgentToken(sealed: string | null, plaintext: string | null): Promise<string | null> {
+  if (sealed) {
+    try {
+      return await openSecretValue(sealed);
+    } catch {
+      return null;
+    }
+  }
+  return plaintext && plaintext.trim() ? plaintext : null;
+}
 
 export async function readSiteAgent(database: D1Database, siteId: string): Promise<SiteAgent | null> {
   const row = await database
-    .prepare("SELECT site_id, base_url, token, conversation_id FROM site_agents WHERE site_id = ?1")
+    .prepare("SELECT site_id, base_url, token, token_sealed, conversation_id FROM site_agents WHERE site_id = ?1")
     .bind(siteId)
     .first<Row>();
-  return row ? fromRow(row) : null;
+  if (!row) return null;
+  const token = await resolveAgentToken(row.token_sealed, row.token);
+  if (!token) return null;
+  return {
+    siteId: row.site_id,
+    baseUrl: row.base_url.replace(/\/+$/, ""),
+    token,
+    conversationId: row.conversation_id,
+  };
 }
 
 export async function saveSiteAgent(
@@ -50,17 +68,19 @@ export async function saveSiteAgent(
   agent: { siteId: string; baseUrl: string; token: string; conversationId?: number | null },
 ): Promise<void> {
   const now = new Date().toISOString();
+  const sealed = await sealSecretValue(agent.token);
   await database
     .prepare(
-      `INSERT INTO site_agents (site_id, base_url, token, conversation_id, created_at, updated_at)
-       VALUES (?1, ?2, ?3, ?4, ?5, ?5)
+      `INSERT INTO site_agents (site_id, base_url, token, token_sealed, conversation_id, created_at, updated_at)
+       VALUES (?1, ?2, NULL, ?3, ?4, ?5, ?5)
        ON CONFLICT(site_id) DO UPDATE SET
          base_url = excluded.base_url,
-         token = excluded.token,
+         token = NULL,
+         token_sealed = excluded.token_sealed,
          conversation_id = COALESCE(excluded.conversation_id, site_agents.conversation_id),
          updated_at = excluded.updated_at`,
     )
-    .bind(agent.siteId, agent.baseUrl.replace(/\/+$/, ""), agent.token, agent.conversationId ?? null, now)
+    .bind(agent.siteId, agent.baseUrl.replace(/\/+$/, ""), sealed, agent.conversationId ?? null, now)
     .run();
 }
 

@@ -19,6 +19,20 @@ export async function connectWixAction(customerId: string, formData: FormData): 
   const session = await requireAccess(customerId);
   const database = await db();
   const back = (code: string) => `/c/${customerId}/site/connect?error=${code}`;
+  const config: Record<string, string | boolean> = {};
+  for (const [field, name] of [
+    ["publicKey", "publicKey"],
+    ["instanceId", "instanceId"],
+    ["contactFormId", "contactFormId"],
+    ["cloudProvider", "cloudProvider"],
+    ["cmsSource", "cmsSource"],
+    ["pageSwitch", "pageSwitch"],
+  ] as const) {
+    const value = clean(formData, name, 300);
+    if (!value) continue;
+    if (field === "pageSwitch" && (value === "true" || value === "false")) config[field] = value === "true";
+    else config[field] = value;
+  }
   try {
     const result = await connectWixSite({
       database,
@@ -27,6 +41,8 @@ export async function connectWixAction(customerId: string, formData: FormData): 
       clientId: clean(formData, "clientId", 200),
       clientSecret: clean(formData, "clientSecret", 400),
       connectedBy: session.sub,
+      ...(Object.keys(config).length ? { config } : {}),
+      ...(clean(formData, "wixSiteId", 200) ? { wixSiteId: clean(formData, "wixSiteId", 200) } : {}),
     });
     revalidatePath(`/c/${customerId}`);
     redirect(`/c/${customerId}/site/${result.siteId}/edit`);

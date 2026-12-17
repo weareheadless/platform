@@ -19,6 +19,7 @@ const ERRORS: Record<string, string> = {
   unreachable: "The credentials work, but the site at that address didn't answer. Check the address is the live site.",
   already: "This site is already connected to your account.",
   taken: "That Wix project is already connected to another account.",
+  config: "One of the extra identifiers is not allowed. Only non-secret identifiers belong there (public key, form ids); never a secret, token or private key.",
 };
 
 export default async function ConnectSitePage({
@@ -68,6 +69,34 @@ export default async function ConnectSitePage({
             <label className="workspaceDomainLabel">
               <span>Wix client secret</span>
               <input name="clientSecret" type="password" placeholder="The secret generated for that client" autoComplete="off" required />
+            </label>
+            <label className="workspaceDomainLabel">
+              <span>Wix site ID (optional)</span>
+              <input name="wixSiteId" placeholder="The project's metaSiteId" autoComplete="off" />
+            </label>
+            <label className="workspaceDomainLabel">
+              <span>Wix public key (optional)</span>
+              <input name="publicKey" placeholder="Non-secret identifier for the site's app" autoComplete="off" />
+            </label>
+            <label className="workspaceDomainLabel">
+              <span>Wix instance ID (optional)</span>
+              <input name="instanceId" placeholder="App instance id" autoComplete="off" />
+            </label>
+            <label className="workspaceDomainLabel">
+              <span>Contact form ID (optional)</span>
+              <input name="contactFormId" placeholder="Form id for contact submissions" autoComplete="off" />
+            </label>
+            <label className="workspaceDomainLabel">
+              <span>Cloud provider (optional)</span>
+              <input name="cloudProvider" placeholder="e.g. wix" autoComplete="off" />
+            </label>
+            <label className="workspaceDomainLabel">
+              <span>CMS source (optional)</span>
+              <input name="cmsSource" placeholder="e.g. wix" autoComplete="off" />
+            </label>
+            <label className="workspaceDomainLabel">
+              <span>Page switch (optional)</span>
+              <input name="pageSwitch" placeholder="true or false" autoComplete="off" />
             </label>
             <button className="btn" type="submit">
               Connect the site

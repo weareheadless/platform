@@ -63,6 +63,36 @@ routes, hand-edited `workspace.yaml`, host `preview.env`). This step makes sign-
 Weekly market research and the CrawlSEO site cycle already run for every customer/site; they need
 no step once bindings exist.
 
+### 4c dashboard contract (feat/tenant-store-wix)
+
+- `POST /api/internal/wix-token` (gateway bearer + platform assertion, scope `read`):
+  body `{ siteId? }` (dashboard site id; default the customer's only Wix site) → 200
+  `{ token, expiresAt, wixSiteId }` (ISO expiry), 404 `{ error: "no_wix_connection" }`, 409
+  `{ error: "wix_site_required" }` when the customer has several Wix sites and none was named.
+  Tokens are cached in memory per site until five minutes before expiry; the sealed client
+  secret never leaves the dashboard. `wixSiteId` is `sites.external_ref` (or `wixSiteId`/`siteId`
+  in the connection config for rows set through the ops route).
+- `GET /api/internal/workspace-tenants` (`PLATFORM_INTERNAL_TOKEN`) → `{ tenants: [...] }`.
+  A customer has a workspace when one of its sites has both a `site_agents` row carrying a
+  bearer (sealed `token_sealed`, or legacy plaintext `token` until resealed) and a non-empty
+  `sites.code_repo`; one entry per such site. `workspaceId` is the dashboard site id (the
+  unique handle per workspace), `branch` is `main`, `displayName` is the customer name (falling
+  back to the site name), and `bearerSha256` is lowercase hex SHA-256 of the opened bearer.
+  `wix` carries a non-secret subset (`siteId`, `clientId`, `publicKey?`, `instanceId?`,
+  `config`) only for an active/readable Wix connection; no bearer or secret is returned.
+  `site_agents.token` is sealed like `project_credentials` and covered by
+  `POST /api/ops/reseal-site-secrets` (`siteAgents`, with `legacy`).
+- `POST /api/internal/site-preview` (`{ customerId, ref }`) dispatches the customer's site
+  repository `build.yml` with `inputs: { mode: "preview" }` on `ref` and returns `{ runId }`.
+  `GET /api/internal/site-preview/{runId}?customerId=` returns `{ status: queued|running|done|failed }`
+  and, once `done`, `url` read from the preview job's plain-text job log. Site-repo change
+  contract: the preview job echoes a single `preview_url=<https url>` line (it may also append
+  it to `$GITHUB_STEP_SUMMARY`); the dashboard reads the last such line via the job logs API.
+- `POST /api/ops/site-connection-config` (`OPS_TOKEN`) sets one existing site's non-secret
+  `config_json` and optional Wix site id (`wixSiteId`/`siteId` in config → `sites.external_ref`);
+  secret-like keys (secret/token/password/credential/key except `publicKey`) are refused.
+  `POST /api/ops/site-connect` and the connect form accept the same optional non-secret fields.
+
 ## Phases
 
 - **4a CrawlSEO**: tenant route (PUT/DELETE), site route, Google connect with domain match,

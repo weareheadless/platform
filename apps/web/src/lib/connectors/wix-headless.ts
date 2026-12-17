@@ -70,11 +70,18 @@ export class WixError extends Error {
   }
 }
 
-async function token(credential: WixCredential, baseUrl: string): Promise<string> {
-  const cacheKey = `${baseUrl}|${credential.clientId}`;
-  const cached = tokens.get(cacheKey);
-  if (cached && cached.expiresAt > Date.now()) return cached.token;
-  const response = await fetch(`${baseUrl}/oauth2/token`, {
+export type WixAppToken = { token: string; expiresAt: string };
+
+/**
+ * Mint one `client_credentials` app token from the sealed headless client and return its expiry.
+ * The form-urlencoded token endpoint needs no instance id; the client alone identifies the site.
+ */
+export async function mintWixAppToken(
+  credential: Pick<WixCredential, "clientId" | "clientSecret">,
+  baseUrl: string = API,
+): Promise<WixAppToken> {
+  const base = baseUrl.replace(/\/$/, "");
+  const response = await fetch(`${base}/oauth2/token`, {
     method: "POST",
     headers: { "content-type": "application/x-www-form-urlencoded" },
     body: new URLSearchParams({
@@ -88,9 +95,18 @@ async function token(credential: WixCredential, baseUrl: string): Promise<string
   if (!response.ok) throw new WixError(`Wix refused the credentials (${response.status})`, response.status, text.slice(0, 200));
   const parsed = JSON.parse(text) as { access_token?: string; expires_in?: number };
   if (!parsed.access_token) throw new WixError("Wix returned no token", response.status, text.slice(0, 200));
-  const ttl = Math.max(60, (parsed.expires_in ?? 14_400) - 60);
-  tokens.set(cacheKey, { token: parsed.access_token, expiresAt: Date.now() + ttl * 1000 });
-  return parsed.access_token;
+  const seconds = typeof parsed.expires_in === "number" && Number.isFinite(parsed.expires_in) && parsed.expires_in > 0 ? parsed.expires_in : 14_400;
+  return { token: parsed.access_token, expiresAt: new Date(Date.now() + seconds * 1000).toISOString() };
+}
+
+async function token(credential: WixCredential, baseUrl: string): Promise<string> {
+  const cacheKey = `${baseUrl}|${credential.clientId}`;
+  const cached = tokens.get(cacheKey);
+  if (cached && cached.expiresAt > Date.now()) return cached.token;
+  const minted = await mintWixAppToken(credential, baseUrl);
+  const ttl = Math.max(60, Math.floor((Date.parse(minted.expiresAt) - Date.now()) / 1000) - 60);
+  tokens.set(cacheKey, { token: minted.token, expiresAt: Date.now() + ttl * 1000 });
+  return minted.token;
 }
 
 /**
@@ -353,6 +369,8 @@ export async function markVerified(database: D1Database, siteId: string): Promis
  */
 export async function wixReadiness(credential: WixCredential, siteUrl: string): Promise<{
   siteName: string;
+  /** The Wix site id the properties answer names, when it names one. */
+  siteId?: string;
   collections: { id: string; displayName: string }[];
   posts: number;
   pages: number;
@@ -368,9 +386,17 @@ export async function wixReadiness(credential: WixCredential, siteUrl: string): 
     wixReadPage(siteUrl, 0).catch(() => null),
   ]);
   // The API answers { version, properties: { siteDisplayName, … } }; the name is inside.
-  const props = ((properties as { properties?: Record<string, unknown> }).properties ?? properties) as { siteDisplayName?: string };
+  const props = ((properties as { properties?: Record<string, unknown> }).properties ?? properties) as {
+    siteDisplayName?: unknown;
+    metaSiteId?: unknown;
+    siteId?: unknown;
+    id?: unknown;
+  };
+  const rawSiteId = props.metaSiteId ?? props.siteId ?? props.id;
+  const siteId = typeof rawSiteId === "string" && rawSiteId.trim() ? rawSiteId.trim() : undefined;
   return {
     siteName: String(props.siteDisplayName ?? ""),
+    ...(siteId ? { siteId } : {}),
     collections: collections.map((collection) => ({ id: collection.id, displayName: collection.displayName })),
     posts: posts.length,
     pages: pages.length,

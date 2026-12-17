@@ -34,6 +34,7 @@ export type ResealReport = {
   sites: TableResealCounts;
   siteConnections: TableResealCounts;
   projectCredentials: TableResealCounts;
+  siteAgents: TableResealCounts;
   oldKey: number;
   unreadable: number;
 };
@@ -282,6 +283,81 @@ async function resealProjectCredentials(database: D1Database, apply: boolean): P
   return { ...counts, conflicts };
 }
 
+type SiteAgentResealRow = { siteId: string; sealed: string | null; plaintext: string | null; state: SealedKeyState };
+
+async function scanSiteAgents(database: D1Database): Promise<SiteAgentResealRow[]> {
+  const rows = (
+    await database
+      .prepare(
+        "SELECT site_id, token_sealed, token FROM site_agents WHERE (token_sealed IS NOT NULL AND token_sealed != '') OR (token IS NOT NULL AND token != '')",
+      )
+      .all<{ site_id: string; token_sealed: string | null; token: string | null }>()
+  ).results;
+  const out: SiteAgentResealRow[] = [];
+  for (const row of rows) {
+    const sealed = row.token_sealed ?? "";
+    if (sealed) {
+      const result = await classify(sealed);
+      out.push({ siteId: row.site_id, sealed, plaintext: null, state: result.state });
+    } else if (row.token) {
+      out.push({ siteId: row.site_id, sealed: null, plaintext: row.token, state: "unreadable" });
+    }
+  }
+  return out;
+}
+
+async function siteAgentCounts(database: D1Database): Promise<TableResealCounts> {
+  const rows = await scanSiteAgents(database);
+  const sealed = rows.filter((row) => row.sealed !== null);
+  return {
+    total: sealed.length,
+    current: sealed.filter((row) => row.state === "current").length,
+    old: sealed.filter((row) => row.state === "old").length,
+    unreadable: sealed.filter((row) => row.state === "unreadable").length,
+    resealed: 0,
+    conflicts: 0,
+    legacy: rows.filter((row) => row.sealed === null).length,
+  };
+}
+
+async function resealSiteAgents(database: D1Database, apply: boolean): Promise<TableResealCounts> {
+  const counts = await siteAgentCounts(database);
+  if (!apply) return counts;
+  const rows = await scanSiteAgents(database);
+  const newKey = await newTokenKey();
+  let resealed = 0;
+  let conflicts = 0;
+  for (const row of rows) {
+    if (row.sealed) {
+      if (row.state === "unreadable") continue;
+      const value = (await classify(row.sealed)).value;
+      if (value === undefined) continue;
+      const sealed = await encryptWith(newKey, value);
+      const result = await database
+        .prepare("UPDATE site_agents SET token_sealed = ?2, token = NULL WHERE site_id = ?1 AND token_sealed = ?3")
+        .bind(row.siteId, sealed, row.sealed)
+        .run();
+      if ((result.meta?.changes ?? 0) > 0) resealed += 1;
+      else conflicts += 1;
+    } else if (row.plaintext) {
+      const sealed = await encryptWith(newKey, row.plaintext);
+      const result = await database
+        .prepare(
+          "UPDATE site_agents SET token_sealed = ?2, token = NULL WHERE site_id = ?1 AND token = ?3 AND (token_sealed IS NULL OR token_sealed = '')",
+        )
+        .bind(row.siteId, sealed, row.plaintext)
+        .run();
+      if ((result.meta?.changes ?? 0) > 0) resealed += 1;
+      else conflicts += 1;
+    }
+  }
+  if (resealed > 0) {
+    const after = await siteAgentCounts(database);
+    return { ...after, resealed, conflicts };
+  }
+  return { ...counts, conflicts };
+}
+
 /**
  * Count rows by key, and with `apply` re-seal every readable row under the new key. Only counts
  * leave this function; no sealed value, plaintext or row id is ever returned.
@@ -300,12 +376,14 @@ export async function resealSiteSecrets(database: D1Database, options: { apply?:
     siteConnections = (await summarize(database, "site_connections")).counts;
   }
   const projectCredentials = await resealProjectCredentials(database, apply);
+  const siteAgents = await resealSiteAgents(database, apply);
   return {
     dryRun: !apply,
     sites,
     siteConnections,
     projectCredentials,
-    oldKey: sites.old + siteConnections.old + projectCredentials.old,
-    unreadable: sites.unreadable + siteConnections.unreadable + projectCredentials.unreadable,
+    siteAgents,
+    oldKey: sites.old + siteConnections.old + projectCredentials.old + siteAgents.old,
+    unreadable: sites.unreadable + siteConnections.unreadable + projectCredentials.unreadable + siteAgents.unreadable,
   };
 }

@@ -6,12 +6,13 @@
  *
  * Dry-run by default: counts rows sealed under the new key (`current`), the old classic
  * `SITE_TOKEN_KEY` (`old`), and rows neither key opens (`unreadable`), and writes nothing.
- * With apply, every readable row in `sites.mcp_token`, `site_connections.secret_sealed` and
+ * With apply, every readable row in `sites.mcp_token`, `site_connections.secret_sealed`,
  * `project_credentials` (both sealed rows under the old key and legacy plaintext `token` rows,
- * reported as `legacy`) is sealed/re-sealed under the new key and the response reports the
+ * reported as `legacy`) and `site_agents` (sealed and legacy plaintext bearer rows) is
+ * sealed/re-sealed under the new key and the response reports the
  * counts after the pass. Only counts leave the route; no sealed value, plaintext or row id is
  * returned. The rollout deletes the old classic Worker secret only after this reports
- * `oldKey: 0` and `projectCredentials.legacy: 0`.
+ * `oldKey: 0` and `projectCredentials.legacy: 0` plus `siteAgents.legacy: 0`.
  */
 import { db } from "@/lib/db";
 import { requireSetting } from "@/lib/env";
