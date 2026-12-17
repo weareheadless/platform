@@ -1025,3 +1025,133 @@ class CloudflareHomeTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class ValueEnvAndMoveRotateTest(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.base = self.tmp.name
+        self.env_file = os.path.join(self.base, "value.env")
+        with open(self.env_file, "w", encoding="utf-8") as fh:
+            fh.write("SAMPLE_TOKEN=old-fake-value\n")
+        os.chmod(self.env_file, 0o600)
+        self.registry = os.path.join(self.base, "credentials.yaml")
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def write_registry(self, method, homes, runbook=None):
+        lines = [
+            "credentials:",
+            "  - id: sample-token",
+            "    names:",
+            "      - consumer: test",
+            "        name: SAMPLE_TOKEN",
+            "    class: platform",
+            "    issuer: test",
+            "    verifiers:",
+            "      - test",
+            "    homes:",
+        ]
+        for home in homes:
+            lines.append(f"      - {home}")
+        lines += [
+            "    consumers:",
+            "      - test",
+            "    rotation:",
+            f"      method: {method}",
+        ]
+        if runbook:
+            lines.append(f'      runbook: "{runbook}"')
+        if method == "move":
+            lines += [
+                "      source_home: worker:fake-worker:SAMPLE_SECRET",
+            ]
+        lines += [
+            "      restart:",
+            '        - "true"',
+            "      verify:",
+            '        - "true"',
+            "    status: active",
+            '    notes: "fixture"',
+            "",
+        ]
+        with open(self.registry, "w", encoding="utf-8") as fh:
+            fh.write("\n".join(lines))
+
+    def run_rotate(self, *args, env=None):
+        full_env = os.environ.copy()
+        full_env.pop("SAMPLE_NEW", None)
+        if env:
+            full_env.update(env)
+        return subprocess.run(
+            [SCRIPT, "sample-token", "--registry", self.registry, *args],
+            capture_output=True, text=True, env=full_env,
+        )
+
+    def read_value(self):
+        m = re.search(r"^SAMPLE_TOKEN=(.*)$", open(self.env_file, encoding="utf-8").read(), re.M)
+        return m.group(1)
+
+    def test_issuer_value_env_dry_run_then_apply_without_echo(self):
+        self.write_registry("issuer", [f"{self.env_file}:SAMPLE_TOKEN"], runbook="do it")
+        before = open(self.env_file, encoding="utf-8").read()
+        dry = self.run_rotate("--dry-run", "--value-env", "SAMPLE_NEW")
+        self.assertEqual(dry.returncode, 0, dry.stderr)
+        self.assertIn("value source: env SAMPLE_NEW", dry.stdout)
+        self.assertIn("dry-run", dry.stdout)
+        self.assertEqual(open(self.env_file, encoding="utf-8").read(), before)
+
+        new_value = "issuer-provided-new-fake-value-0123456789"
+        proc = self.run_rotate("--apply", "--value-env", "SAMPLE_NEW", env={"SAMPLE_NEW": new_value})
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        self.assertEqual(self.read_value(), new_value)
+        self.assertNotIn(new_value, proc.stdout + proc.stderr)
+        self.assertNotIn("old-fake-value", proc.stdout + proc.stderr)
+        import hashlib
+        fp = hashlib.sha256(new_value.encode()).hexdigest()[:8]
+        self.assertIn(f"rotated sample-token (sha256:{fp})", proc.stdout)
+
+    def test_runbook_value_env_applies_all_homes_and_requires_variable(self):
+        second = os.path.join(self.base, "second.env")
+        with open(second, "w", encoding="utf-8") as fh:
+            fh.write("SAMPLE_TOKEN=old2\n")
+        os.chmod(second, 0o600)
+        self.write_registry("runbook", [f"{self.env_file}:SAMPLE_TOKEN", f"{second}:SAMPLE_TOKEN"], runbook="manual steps")
+        missing = self.run_rotate("--apply", "--value-env", "SAMPLE_NEW")
+        self.assertEqual(missing.returncode, 2)
+        self.assertIn("SAMPLE_NEW", missing.stderr)
+        self.assertNotIn("old-fake-value", missing.stdout + missing.stderr)
+        self.assertEqual(self.read_value(), "old-fake-value")
+
+        new_value = "runbook-new-fake-value-0123456789"
+        proc = self.run_rotate("--apply", "--value-env", "SAMPLE_NEW", env={"SAMPLE_NEW": new_value})
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        self.assertEqual(self.read_value(), new_value)
+        self.assertIn(f"SAMPLE_TOKEN={new_value}", open(second, encoding="utf-8").read())
+        self.assertNotIn(new_value, proc.stdout + proc.stderr)
+
+    def test_move_from_worker_secret_refuses_without_new_value(self):
+        self.write_registry("move", [f"worker:fake-worker:SAMPLE_SECRET", f"{self.env_file}:SAMPLE_TOKEN"])
+        proc = self.run_rotate("--apply")
+        self.assertEqual(proc.returncode, 2)
+        self.assertIn("write-only", proc.stderr)
+        self.assertIn("NEW value", proc.stderr)
+        self.assertEqual(self.read_value(), "old-fake-value")
+
+    def test_move_from_worker_secret_with_value_env_writes_new_value(self):
+        self.write_registry("move", [f"worker:fake-worker:SAMPLE_SECRET", f"{self.env_file}:SAMPLE_TOKEN"])
+        new_value = "moved-new-fake-value-0123456789"
+        proc = self.run_rotate("--apply", "--value-env", "SAMPLE_NEW", env={"SAMPLE_NEW": new_value})
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        self.assertEqual(self.read_value(), new_value)
+        self.assertNotIn(new_value, proc.stdout + proc.stderr)
+        self.assertIn("moved sample-token", proc.stdout)
+
+    def test_generate_accepts_value_env_override(self):
+        self.write_registry("generate", [f"{self.env_file}:SAMPLE_TOKEN"])
+        new_value = "explicit-generated-fake-value-0123456789"
+        proc = self.run_rotate("--apply", "--value-env", "SAMPLE_NEW", env={"SAMPLE_NEW": new_value})
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        self.assertEqual(self.read_value(), new_value)
+        self.assertNotIn(new_value, proc.stdout + proc.stderr)

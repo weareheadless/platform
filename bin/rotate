@@ -70,6 +70,9 @@ def print_plan(cred):
         print(f"kid prefix: {rot.get('kid_prefix', 'ta')}")
     if method == "move":
         print(f"source home: {rot.get('source_home')}")
+    if cred.get("move"):
+        move = cred["move"]
+        print(f"move plan: {move.get('from')} -> {move.get('to')} (new value: {move.get('new_value')})")
     if method == "cloudflare-token":
         print(f"token name: {rot.get('token_name')}")
         print(f"permission group: {rot.get('permission_group_id')}")
@@ -777,11 +780,15 @@ def apply_signing_key(cred):
         print(f"REFUSED: {exc}", file=sys.stderr)
         return 2
     new_value = json.dumps(new_jwk, ensure_ascii=False, separators=(",", ":"))
+    current_homes = [home for home in homes if home not in previous_homes]
+    if not current_homes:
+        print("REFUSED: signing-key rotation has no current homes", file=sys.stderr)
+        return 2
     # Publish the previous key before switching current so no request sees a gap.
     rc = write_homes(previous_homes, previous_value)
     if rc:
         return rc
-    rc = write_homes(homes, new_value)
+    rc = write_homes(current_homes, new_value)
     if rc:
         return rc
     for action in rot.get("restart") or []:
@@ -807,8 +814,9 @@ def apply_signing_key(cred):
     return 0
 
 
-def apply_generate(cred):
-    value = secrets.token_urlsafe(32)
+def apply_generate(cred, value=None):
+    if value is None:
+        value = secrets.token_urlsafe(32)
     rot = cred.get("rotation") or {}
     phases = rot.get("phases")
     if not phases:
@@ -851,21 +859,37 @@ def apply_generate(cred):
     return 0
 
 
-def apply_move(cred):
-    """Copy the current value from its source home to the target homes."""
+def apply_move(cred, provided_value=None):
+    """Copy the current value from its source home to the target homes.
+
+    A Worker secret source is write-only (Cloudflare never returns its value), so moving one
+    requires a NEW value: pass it with --value-env (issuer-provided) or rotate the credential
+    with method generate for a platform-generated value instead.
+    """
     rot = cred.get("rotation") or {}
     source = rot.get("source_home")
     if not source:
         print("REFUSED: move needs source_home", file=sys.stderr)
         return 2
-    value = cr.home_value(source)
-    if not value:
-        print(f"REFUSED: source home has no value: {source}", file=sys.stderr)
-        return 2
+    kind = cr.parse_home(source)
     targets = [home for home in (cred.get("homes") or []) if home != source]
     if not targets:
         print("REFUSED: move has no target homes", file=sys.stderr)
         return 2
+    if kind[0] == "worker":
+        if provided_value is None:
+            print(
+                "REFUSED: Worker secret values are write-only; a move needs a NEW value "
+                "(use method generate or --value-env NAME)",
+                file=sys.stderr,
+            )
+            return 2
+        value = provided_value
+    else:
+        value = cr.home_value(source)
+        if not value:
+            print(f"REFUSED: source home has no value: {source}", file=sys.stderr)
+            return 2
     rc = write_homes(targets, value)
     if rc:
         return rc
@@ -993,6 +1017,12 @@ def main():
     ap.add_argument("--dry-run", action="store_true", help="print the plan only (default)")
     ap.add_argument("--apply", action="store_true", help="write homes, run restarts and verifications")
     ap.add_argument("--registry", default=None, help="path to credentials.yaml (default ops/credentials.yaml)")
+    ap.add_argument(
+        "--value-env",
+        metavar="NAME",
+        default=None,
+        help="read the new value from environment variable NAME (issuer/runbook methods; never printed)",
+    )
     args = ap.parse_args()
     if args.apply and args.dry_run:
         print("error: choose either --dry-run or --apply", file=sys.stderr)
@@ -1004,16 +1034,19 @@ def main():
         return 2
     dry_run = not args.apply
     print_plan(cred)
+    if args.value_env:
+        print(f"value source: env {args.value_env} (value is never printed)")
     rot = cred.get("rotation") or {}
     method = rot.get("method")
     status = cred.get("status")
-    if method in ("issuer", "runbook"):
+    needs_value_env = method in ("issuer", "runbook")
+    if needs_value_env and not args.value_env:
         print(f"REFUSED: rotation method '{method}' is not automated.")
         runbook = rot.get("runbook") or cred.get("notes") or ""
         if runbook:
             print(f"runbook: {runbook}")
         return 2
-    if method not in ("generate", "signing-key", "move", "cloudflare-token"):
+    if method not in ("generate", "signing-key", "move", "cloudflare-token", "issuer", "runbook"):
         print(f"REFUSED: unknown rotation method '{method}'.")
         return 2
     if status != "active":
@@ -1022,15 +1055,26 @@ def main():
             return 2
         print(f"warning: status is '{status}'; --apply would refuse.")
     if dry_run:
-        print("dry-run: no changes written. Re-run with --apply to rotate.")
+        if args.value_env:
+            print(f"dry-run: would read new value from env {args.value_env}; no changes written. Re-run with --apply to rotate.")
+        else:
+            print("dry-run: no changes written. Re-run with --apply to rotate.")
         return 0
+    provided_value = None
+    if args.value_env:
+        provided_value = os.environ.get(args.value_env)
+        if provided_value is None or provided_value == "":
+            print(f"REFUSED: environment variable {args.value_env} is empty or not set", file=sys.stderr)
+            return 2
     if method == "signing-key":
         return apply_signing_key(cred)
     if method == "move":
-        return apply_move(cred)
+        return apply_move(cred, provided_value)
     if method == "cloudflare-token":
         return apply_cloudflare_token(cred)
-    return apply_generate(cred)
+    if method in ("issuer", "runbook"):
+        return apply_generate(cred, provided_value)
+    return apply_generate(cred, provided_value)
 
 
 if __name__ == "__main__":
