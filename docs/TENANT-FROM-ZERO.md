@@ -165,7 +165,7 @@ already does. It is removed. One mechanism for every tenant and every hosting:
   and issues a one-time publish grant (tenant, revision commit, ≤ 10 min, single use) to the
   sandbox; the agent is stopped for the publish; the container checks out the approved commit
   into a clean directory, installs from the lockfile and builds there (never the working copy, so
-  what goes live is exactly what the owner approved), then runs the hosting's publish command (Wix: `wix publish`; platform sites:
+  what goes live is exactly what the owner approved), then runs the hosting's publish command (Wix: `wix build` then `wix release`; platform sites:
   `wrangler deploy` of the site Worker); the gateway attaches the hosting credential only on that
   hosting's publish routes and only under the grant. Then the container commits and pushes the
   published tree to `main` of the tenant's repository (gateway push token, own repo only) and the
@@ -175,6 +175,32 @@ already does. It is removed. One mechanism for every tenant and every hosting:
   `wix publish` routes, refreshes it, and writes refreshed tokens back through the dashboard. The
   exact routes and the refresh flow are mapped first with the session the box already uses,
   using `wix preview` only (it does not change the live site), never `wix publish`.
+- **Wix CLI facts (mapped 2026-12-17, `@wix/cli` 1.2.16, the repo-local CLI; `wix publish` is not
+  a command for these sites, `wix release` is; Node >= 24.22.1):**
+  - Session = `~/.wix/auth/account.json` {accessToken, refreshToken, expiresIn, issuedAt, userInfo}
+    + `~/.wix/auth/<siteId>.json` {accessToken, refreshToken, expiresIn, issuedAt}. Access token sent
+    raw in `authorization`. Refresh: anonymous `POST manage.wix.com/oauth2/token` {clientId,
+    grantType: refresh_token, refreshToken (the account's), siteId?}. No local validation: the
+    container gets placeholder files with `issuedAt = now` (valid ~4 h, so it never refreshes) and
+    the gateway replaces `authorization`. The gateway holds the refresh token (sealed, tenant
+    store), mints the site token itself, and writes rotated refresh tokens back via the dashboard.
+    `/oauth2/token` from a container is denied.
+  - `wix release` calls, all on `manage.wix.com` with the session: `POST
+    /_api/wix-code-app-deployments/v1/app-projects/{appId}/app-deployments` and `.../{id}/complete`,
+    `GET /_api/app-versions/v1/app-versions/get-latest-production?appId=`, `POST
+    /_api/components-overrides/v1/components-override`, `POST
+    /apps-release-manager-service-web/apps/release/{appId}/{overrideId}` (the live change), `GET
+    /_api/wix-code-app-projects/v1/app-projects/{appId}`, and best-effort source save
+    (`/_api/headless-business-setup/v1/headless-business/source-upload-url`, `.../source-upload/commit`
+    + a response-supplied PUT URL). Static files go to presigned `PUT
+    wix-code-file-storage.s3.amazonaws.com` (no session). Telemetry (`panorama.wixapps.net`,
+    `frog.wix.com`, Sentry) is off with `DO_NOT_TRACK=1` and denied.
+  - Gateway rule: every `manage.wix.com` route and the S3 upload host are denied unless a publish
+    grant is live for the tenant; under a grant only the routes above, with `{appId}` equal to the
+    tenant's own app id from its connection config. The session is account-wide (it can reach any
+    site the Wix user can); the gateway's appId check is what confines it to the tenant's site.
+  - Site targeting comes only from `wix.config.json` (appId, siteId); `.wix/build-metadata.json`
+    holds absolute paths, so build and release run in the same clean directory.
 - Removed: the `preview` mode in the site repo's `build.yml`, `POST/GET /api/internal/site-preview`,
   `POST /api/internal/site-revision` and the review-branch sweep, the coordinator's
   `wix-preview` routes and host-side preview. The repo's `build.yml` release stays as a manual
