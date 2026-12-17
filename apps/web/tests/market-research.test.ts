@@ -774,12 +774,14 @@ describe("weekly market research sweep", () => {
         return { status: 202, json: { runId: "run_1", status: "queued" } };
       }
       if (request.method === "GET" && request.pathname === "/v1/research-runs/run_1") {
+        expect(request.query.get("tenantId")).toBe("tenant-a");
         return {
           status: 200,
           json: {
             schemaVersion: "research-run/1",
             kind: "research_result",
             runId: "run_1",
+            tenantId: "tenant-a",
             status: "completed",
             finishedAt: "2026-12-14T09:20:00Z",
             error: null,
@@ -804,6 +806,93 @@ describe("weekly market research sweep", () => {
       evidence_run_id: "run_1",
       finished_at: "2026-12-14T09:20:00Z",
       checked_at: "2026-12-14T09:02:00Z",
+    });
+  });
+
+  it("polls two tenants with each owning row's tenant id, the same namespace used to start", async () => {
+    const { database, sqlite } = testDatabase();
+    seedResearchTenant(sqlite, "tenant-a");
+    seedResearchTenant(sqlite, "tenant-b");
+    const startedTenantByRun = new Map<string, string>();
+    const stub = await stubFor((request) => {
+      if (request.method === "POST" && request.pathname === "/v1/research-runs") {
+        const body = request.body as ResearchRequestPayload;
+        const runId = `run_${body.tenantId}`;
+        startedTenantByRun.set(runId, body.tenantId);
+        return { status: 202, json: { runId, status: "queued" } };
+      }
+      if (request.method === "GET" && request.pathname.startsWith("/v1/research-runs/")) {
+        const runId = request.pathname.slice("/v1/research-runs/".length);
+        const tenantId = request.query.get("tenantId");
+        // Each read must carry the tenant that started that run, never the other tenant.
+        expect(tenantId).toBe(startedTenantByRun.get(runId));
+        if (!tenantId) return { status: 400, json: { error: "tenantId required" } };
+        return {
+          status: 200,
+          json: {
+            schemaVersion: "research-run/1",
+            kind: "research_result",
+            runId,
+            tenantId,
+            status: "completed",
+            finishedAt: "2026-12-14T09:20:00Z",
+            error: null,
+          },
+        };
+      }
+      return { status: 501, json: { error: "not implemented" } };
+    });
+    const provider = providerFor(stub);
+
+    const started = await sweepMarketResearch(database, provider, T0);
+    expect(started).toMatchObject({ admitted: 2, started: 2 });
+    expect(startedTenantByRun).toEqual(
+      new Map([
+        ["run_tenant-a", "tenant-a"],
+        ["run_tenant-b", "tenant-b"],
+      ]),
+    );
+
+    const result = await sweepMarketResearch(database, provider, T0 + TWO_MINUTES);
+    expect(result).toMatchObject({ polled: 2, completed: 2 });
+    const reads = stub.requests.filter((request) => request.method === "GET");
+    expect(reads).toHaveLength(2);
+    const runByTenant = new Map(reads.map((request) => [request.query.get("tenantId"), request.pathname]));
+    expect(runByTenant.get("tenant-a")).toBe("/v1/research-runs/run_tenant-a");
+    expect(runByTenant.get("tenant-b")).toBe("/v1/research-runs/run_tenant-b");
+    expect(researchRow(sqlite, "tenant-a")).toMatchObject({
+      status: "completed",
+      evidence_run_id: "run_tenant-a",
+    });
+    expect(researchRow(sqlite, "tenant-b")).toMatchObject({
+      status: "completed",
+      evidence_run_id: "run_tenant-b",
+    });
+  });
+
+  it("does not apply a status read that names another tenant", async () => {
+    const { database, sqlite } = testDatabase();
+    seedResearchTenant(sqlite, "tenant-a");
+    const stub = await stubFor((request) => {
+      if (request.method === "POST" && request.pathname === "/v1/research-runs") {
+        return { status: 202, json: { runId: "run_1", status: "queued" } };
+      }
+      if (request.method === "GET" && request.pathname === "/v1/research-runs/run_1") {
+        return {
+          status: 200,
+          json: { runId: "run_1", tenantId: "tenant-b", status: "completed" },
+        };
+      }
+      return { status: 501, json: { error: "not implemented" } };
+    });
+    const provider = providerFor(stub);
+
+    await sweepMarketResearch(database, provider, T0);
+    const result = await sweepMarketResearch(database, provider, T0 + TWO_MINUTES);
+    expect(result).toMatchObject({ polled: 1, completed: 0 });
+    expect(researchRow(sqlite, "tenant-a")).toMatchObject({
+      status: "requested",
+      evidence_run_id: "run_1",
     });
   });
 

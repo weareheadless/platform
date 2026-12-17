@@ -53,7 +53,8 @@ export type MarketResearchRow = {
 
 export interface MarketResearchProvider {
   startResearch(input: ResearchRequestPayload): Promise<ResearchStartResult>;
-  readResearch(runId: string): Promise<ResearchReadResult>;
+  /** Scoped to the owning tenant: the same customer id the start body named as `tenantId`. */
+  readResearch(runId: string, tenantId: string): Promise<ResearchReadResult>;
 }
 
 export type MarketResearchSweepResult = {
@@ -624,7 +625,10 @@ async function pollActive(
     }
 
     counts.polled += 1;
-    const read = await provider.readResearch(row.evidenceRunId);
+    // The read is scoped by the owning row's customer id, the same identity namespace
+    // `buildRequest` sends as `tenantId` when the run is started (never a site or editorial
+    // binding). A provider that refuses another tenant's run is what keeps the poll honest.
+    const read = await provider.readResearch(row.evidenceRunId, row.customerId);
     if (read.state === "failed") {
       await database
         .prepare(`UPDATE market_research SET reason = ?3, checked_at = ?4 ${ACTIVE_WHERE}`)
