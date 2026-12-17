@@ -9,11 +9,21 @@
  * into the server-only virtual module `virtual:wh-review-content` that `engineFor()` falls back
  * to in development.
  *
- * One input: WH_REVIEW_SNAPSHOT, the absolute path of the review's JSON snapshot. The snapshot is
- * read in Node each time the module is loaded and inlined into the dev module graph, so the dev
- * runtime (workerd or Node, depending on the adapter) never touches the filesystem and nothing is
- * reachable over HTTP. The module is served to the browser by Vite's module URL, so the dev
- * server refuses that URL; without that, the whole snapshot would be one request away.
+ * Two transports, both development-only:
+ *
+ *  - WH_REVIEW_SNAPSHOT, the absolute path of the review's JSON snapshot (the Wix workspace
+ *    preview). It is read in Node each time the module is loaded and inlined into the dev module
+ *    graph, so the dev runtime (workerd or Node, depending on the adapter) never touches the
+ *    filesystem and nothing is reachable over HTTP. The module is served to the browser by Vite's
+ *    module URL, so the dev server refuses that URL; without that, the whole snapshot would be
+ *    one request away.
+ *  - WH_PLATFORM_CONTENT_URL, the platform content route to ask (with WH_PLATFORM_SITE_ID and
+ *    WH_PLATFORM_SITE_REPO). The platform company's dev server renders against the site's own
+ *    EmDash content through the tenant gateway, which asserts the tenant and site; the container
+ *    holds no CMS token. Each content call is forwarded over HTTP, so edits in the CMS show on
+ *    the next reload.
+ *
+ * A platform URL wins when both are set: its server renders the live site's own published content.
  *
  * The workspace starts this server and freezes the review's content afterwards, so the snapshot
  * usually arrives late: the path is watched, and a snapshot that appears or changes is read on
@@ -69,9 +79,38 @@ export default async function engine(request) {
 /** A dev server with no snapshot still boots; its first content read says why it cannot answer. */
 const UNCONFIGURED = `
 export default async function engine() {
-	throw new Error("The development content reader has no review snapshot: set WH_REVIEW_SNAPSHOT to the review's JSON snapshot before starting the dev server.");
+	throw new Error("The development content reader has no content source: set WH_REVIEW_SNAPSHOT to the review's JSON snapshot or WH_PLATFORM_CONTENT_URL to the platform content route before starting the dev server.");
 }
 `;
+
+/**
+ * The development reader that asks the platform content route for each content-v1 call.
+ *
+ * The route is reached through the tenant gateway, which asserts this tenant and the site; the
+ * module carries only the non-secret site id and repository the request is pinned to. Nothing is
+ * cached here: the route reads the site's published EmDash content, so a CMS edit or a fresh
+ * reload is answered on the next call.
+ */
+export function platformSource(input: { url: string; siteId: string; repository: string }): string {
+	return `/* WH_DEV_PLATFORM_MARKER */
+const url = ${JSON.stringify(input.url)};
+const siteId = ${JSON.stringify(input.siteId)};
+const repository = ${JSON.stringify(input.repository)};
+export default async function engine(request) {
+	const call = await request.json();
+	const response = await fetch(url, {
+		method: "POST",
+		headers: { "content-type": "application/json", accept: "application/json" },
+		body: JSON.stringify({ siteId, repository, fn: call?.fn, args: call?.args ?? {} }),
+	});
+	if (!response.ok) {
+		const detail = (await response.text().catch(() => "")).slice(0, 300);
+		throw new Error(\`content v1 \${call?.fn ?? "?"}: \${response.status} \${detail}\`);
+	}
+	return response;
+}
+`;
+}
 
 /**
  * A snapshot that cannot be read yet (the workspace writes content after it starts the server)
@@ -330,7 +369,16 @@ export default function devContent(contract: string): AstroIntegration {
 				// The only condition: a build has the engine attached and must have no reader at all.
 				if (command !== "dev") return;
 				const snapshot = process.env.WH_REVIEW_SNAPSHOT;
-				logger.info(snapshot ? `development content (${contract}) from ${snapshot}` : `development content (${contract}): WH_REVIEW_SNAPSHOT is not set`);
+				const platformUrl = process.env.WH_PLATFORM_CONTENT_URL;
+				const platformSiteId = process.env.WH_PLATFORM_SITE_ID ?? "";
+				const platformRepository = process.env.WH_PLATFORM_SITE_REPO ?? "";
+				logger.info(
+					platformUrl
+						? `development content (${contract}) from ${platformUrl}`
+						: snapshot
+							? `development content (${contract}) from ${snapshot}`
+							: `development content (${contract}): WH_REVIEW_SNAPSHOT is not set`,
+				);
 				updateConfig({
 					vite: {
 						plugins: [
@@ -343,6 +391,14 @@ export default function devContent(contract: string): AstroIntegration {
 									if (id !== RESOLVED) return undefined;
 									// Read on every module load, so an invalidated module gets the snapshot as it
 									// is now: the file can appear, or change, long after this server started.
+									if (platformUrl) {
+										if (!platformSiteId || !platformRepository) {
+											return FAILURE(
+												"The platform development content reader has no site id or repository: WH_PLATFORM_SITE_ID and WH_PLATFORM_SITE_REPO must be set.",
+											);
+										}
+										return platformSource({ url: platformUrl, siteId: platformSiteId, repository: platformRepository });
+									}
 									if (!snapshot) return UNCONFIGURED;
 									try {
 										return fixtureSource(readSnapshot(snapshot));
@@ -358,7 +414,7 @@ export default function devContent(contract: string): AstroIntegration {
 								// freezes a review's content while the dev server is already running.
 								name: "wh-dev-content:watch-snapshot",
 								configureServer(server) {
-									if (!snapshot) return;
+									if (!snapshot || platformUrl) return;
 									const file = resolve(snapshot);
 									/* chokidar never reports a path it was pointed at before it existed, and it
 									   cannot watch a directory that is not there. The snapshot usually arrives late,

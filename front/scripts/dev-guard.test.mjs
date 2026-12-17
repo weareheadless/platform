@@ -14,7 +14,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, it } from "node:test";
 
-import { devPreviewRoots, refusesDevRequest } from "../src/kit/dev-content.ts";
+import devContent, { devPreviewRoots, platformSource, refusesDevRequest } from "../src/kit/dev-content.ts";
 
 describe("the development server's path guard", () => {
 	it("refuses the review's own directory, at any depth", () => {
@@ -190,5 +190,80 @@ describe("the development server's path guard", () => {
 		assert.equal(refusesDevRequest(undefined), false);
 		assert.equal(refusesDevRequest(null), false);
 		assert.equal(refusesDevRequest(""), false);
+	});
+});
+
+
+describe("the platform development content reader", () => {
+	it("asks the content route for each call with the non-secret site id and repository", async () => {
+		const source = platformSource({
+			url: "http://platform.internal/api/internal/site-content",
+			siteId: "site-1",
+			repository: "weareheadless/site-1-site",
+		});
+		assert.match(source, /WH_DEV_PLATFORM_MARKER/);
+		assert.doesNotMatch(source, /token|secret|authorization/i);
+		const module = await import(`data:text/javascript;base64,${Buffer.from(source).toString("base64")}`);
+		const calls = [];
+		const original = globalThis.fetch;
+		globalThis.fetch = async (url, init) => {
+			calls.push({ url, method: init.method, body: JSON.parse(init.body), headers: init.headers });
+			return new Response(JSON.stringify({ settings: {}, menus: {} }), { status: 200 });
+		};
+		try {
+			const answered = await module.default({ json: async () => ({ fn: "site", args: { menus: ["primary"] } }) });
+			assert.equal(answered.status, 200);
+		} finally {
+			globalThis.fetch = original;
+		}
+		assert.deepEqual(calls, [
+			{
+				url: "http://platform.internal/api/internal/site-content",
+				method: "POST",
+				body: { siteId: "site-1", repository: "weareheadless/site-1-site", fn: "site", args: { menus: ["primary"] } },
+				headers: { "content-type": "application/json", accept: "application/json" },
+			},
+		]);
+	});
+
+	it("wins over a review snapshot and needs a site id and repository", () => {
+		const values = {
+			WH_PLATFORM_CONTENT_URL: "http://platform.internal/api/internal/site-content",
+			WH_PLATFORM_SITE_ID: "site-1",
+			WH_PLATFORM_SITE_REPO: "weareheadless/site-1-site",
+			WH_REVIEW_SNAPSHOT: "/nonexistent/snapshot.json",
+		};
+		const previous = Object.fromEntries(Object.keys(values).map((key) => [key, process.env[key]]));
+		Object.assign(process.env, values);
+		const load = () => {
+			let config;
+			const integration = devContent("content-v1");
+			integration.hooks["astro:config:setup"]({
+				command: "dev",
+				updateConfig(next) {
+					config = next;
+				},
+				logger: { info() {} },
+			});
+			return config.vite.plugins.find((entry) => entry.name === "wh-dev-content:virtual").load("\0virtual:wh-review-content");
+		};
+		try {
+			const loaded = load();
+			assert.match(loaded, /WH_DEV_PLATFORM_MARKER/);
+			assert.match(loaded, /site-1/);
+			assert.doesNotMatch(loaded, /snapshot\.json/);
+
+			delete process.env.WH_PLATFORM_SITE_ID;
+			assert.match(load(), /WH_PLATFORM_SITE_ID/);
+
+			delete process.env.WH_PLATFORM_CONTENT_URL;
+			assert.doesNotMatch(load(), /WH_DEV_PLATFORM_MARKER/);
+			assert.match(load(), /snapshot\.json/);
+		} finally {
+			for (const [key, value] of Object.entries(previous)) {
+				if (value === undefined) delete process.env[key];
+				else process.env[key] = value;
+			}
+		}
 	});
 });
