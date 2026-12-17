@@ -81,6 +81,7 @@ function seedEngineFront(source?: { repo: string; sha: string; tree: string }) {
 function githubStub(options: {
   targetExists?: boolean;
   targetHasMain?: boolean;
+  emptyRepoConflict?: boolean;
   calls: Call[];
   platformFrontTree?: string;
   platformTreeEntries?: Entry[];
@@ -136,7 +137,10 @@ function githubStub(options: {
       return json({ full_name: target, private: true }, 201);
     }
     if (method === "GET" && path === `/repos/${target}/git/ref/heads/main`) {
-      return hasMain ? json({ object: { sha: "c".repeat(40) } }) : json({ message: "Not Found" }, 404);
+      if (hasMain) return json({ object: { sha: "c".repeat(40) } });
+      return options.emptyRepoConflict
+        ? json({ message: "Git Repository is empty." }, 409)
+        : json({ message: "Not Found" }, 404);
     }
     if (method === "POST" && path === `/repos/${target}/git/blobs`) {
       const content = Buffer.from(String(body?.content ?? ""), "base64").toString("utf8");
@@ -261,7 +265,7 @@ describe("POST /api/ops/site-workspace", () => {
     siteRow();
     seedEngineFront();
     const calls: Call[] = [];
-    vi.stubGlobal("fetch", githubStub({ calls, targetExists: true, targetHasMain: false }));
+    vi.stubGlobal("fetch", githubStub({ calls, targetExists: true, targetHasMain: false, emptyRepoConflict: true }));
 
     const body = (await (await workspacePost(request({ siteId: SITE_ID }))).json()) as Record<string, unknown>;
     expect(body).toMatchObject({ repoCreated: false, repoPopulated: true });

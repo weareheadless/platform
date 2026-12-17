@@ -344,7 +344,8 @@ export async function ensureSiteRepo(site: Pick<RepoTarget, "id" | "name">): Pro
         templateCommit: "",
       };
     }
-  } else if (ref.status !== 404) {
+  } else if (ref.status !== 404 && ref.status !== 409) {
+    // GitHub answers 409 ("Git Repository is empty") for a freshly created repo's ref.
     throw new SiteRepoError("repo_unreadable");
   }
 
