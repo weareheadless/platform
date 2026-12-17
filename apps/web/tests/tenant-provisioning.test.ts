@@ -29,6 +29,7 @@ import {
   checkGoogleConnect,
   deleteCustomer,
   DeprovisionRefused,
+  EditorialDeleteRefused,
   deprovisionTenant,
   ensureTenantProvisioned,
   planTenantProvisioning,
@@ -516,8 +517,8 @@ describe("deleteCustomer", () => {
     env.set("EDITORIAL_TOKEN", "fixture-editorial-token");
     seedDeletable("cust-del");
     handler = (call) => {
-      if (call.url.startsWith("https://editorial.test/v1/posts")) {
-        return { body: { count: 2, items: [{ id: "e1" }, { id: "e2" }] } };
+      if (call.method === "DELETE" && call.url.startsWith("https://editorial.test/v1/tenants/cust-del")) {
+        return { body: { posts: 2, jobs: 1, artifacts: 2, events: 3, receipts: 2, artifact_files: 4 } };
       }
       return { body: {} };
     };
@@ -561,14 +562,37 @@ describe("deleteCustomer", () => {
     expect(dry.sites).toEqual(["site-1"]);
     expect(dry.clerkOrganization).toEqual({ id: "org_fixture_1", deleted: false });
     expect(dry.editorial.counts).toEqual([
-      { tenant: "cust-del", configured: true, count: 2, capped: false, error: null },
+      {
+        tenant: "cust-del",
+        configured: true,
+        applied: false,
+        counts: { posts: 2, jobs: 1, artifacts: 2, events: 3, receipts: 2, artifact_files: 4 },
+        error: null,
+        status: 200,
+      },
     ]);
-    expect(dry.editorial.note).toContain("Editorial posts are out of the dashboard's reach");
+    expect(dry.editorial.note).toContain("Editorial DELETE /v1/tenants/{tenant}");
+    expect(
+      calls.some(
+        (call) =>
+          call.method === "DELETE" &&
+          call.url === "https://editorial.test/v1/tenants/cust-del",
+      ),
+    ).toBe(true);
+    expect(calls.some((call) => call.url.includes("apply=1"))).toBe(false);
     expect(state.deleteOrganization).not.toHaveBeenCalled();
     expect(sqlite.prepare("SELECT COUNT(*) AS n FROM customers WHERE id = 'cust-del'").get()).toEqual({ n: 1 });
 
     const applied = await deleteCustomer(database, "cust-del", { apply: true });
     expect(applied.dryRun).toBe(false);
+    expect(applied.editorial.counts[0]).toMatchObject({ tenant: "cust-del", applied: true, error: null });
+    expect(
+      calls.some(
+        (call) =>
+          call.method === "DELETE" &&
+          call.url === "https://editorial.test/v1/tenants/cust-del?apply=1",
+      ),
+    ).toBe(true);
     expect(applied.clerkOrganization).toEqual({ id: "org_fixture_1", deleted: true });
     expect(state.deleteOrganization).toHaveBeenCalledWith("org_fixture_1");
     for (const table of [
@@ -619,13 +643,36 @@ describe("deleteCustomer", () => {
     expect(sqlite.prepare("SELECT COUNT(*) AS n FROM customers WHERE id = 'cust-del'").get()).toEqual({ n: 1 });
   });
 
+  it("aborts apply on an Editorial 409 before deleting any dashboard row or Clerk organization", async () => {
+    env.set("EDITORIAL_URL", "https://editorial.test");
+    env.set("EDITORIAL_TOKEN", "fixture-editorial-token");
+    seedDeletable("cust-del");
+    handler = (call) => {
+      if (call.method === "DELETE" && call.url.startsWith("https://editorial.test/v1/tenants/cust-del")) {
+        return { status: 409, body: { error: "tenant 'cust-del' has 2 post(s) in an active state", active_posts: 2 } };
+      }
+      return { body: {} };
+    };
+    const database = state.database as Parameters<typeof deleteCustomer>[0];
+    const dry = await deleteCustomer(database, "cust-del");
+    expect(dry.dryRun).toBe(true);
+    expect(dry.editorial.counts[0]).toMatchObject({ tenant: "cust-del", error: expect.stringContaining("2 post"), status: 409 });
+    await expect(deleteCustomer(database, "cust-del", { apply: true })).rejects.toBeInstanceOf(EditorialDeleteRefused);
+    expect(state.deleteOrganization).not.toHaveBeenCalled();
+    expect(sqlite.prepare("SELECT COUNT(*) AS n FROM customers WHERE id = 'cust-del'").get()).toEqual({ n: 1 });
+    expect(sqlite.prepare("SELECT COUNT(*) AS n FROM site_agents").get()).toEqual({ n: 1 });
+    expect(sqlite.prepare("SELECT COUNT(*) AS n FROM bindings WHERE customer_id = 'cust-del'").get()).toEqual({ n: 4 });
+  });
+
   it("ops DELETE ?deleteCustomer=1 is dry-run by default and apply=1 runs deprovision + deleteCustomer", async () => {
     env.set("OPS_TOKEN", "fixture-ops-token");
     env.set("EDITORIAL_URL", "https://editorial.test");
     env.set("EDITORIAL_TOKEN", "fixture-editorial-token");
     seedDeletable("cust-ops");
     handler = (call) => {
-      if (call.url.startsWith("https://editorial.test/v1/posts")) return { body: { count: 1, items: [{ id: "e1" }] } };
+      if (call.method === "DELETE" && call.url.startsWith("https://editorial.test/v1/tenants/cust-ops")) {
+        return { body: { posts: 1, jobs: 0, artifacts: 1, events: 1, receipts: 1, artifact_files: 2 } };
+      }
       if (call.method === "DELETE" && call.url.endsWith("/tenants/cust-ops")) {
         return { body: { retired: { project: 1, sites: 1, credentials: 1, grants: 0 } } };
       }
@@ -637,12 +684,17 @@ describe("deleteCustomer", () => {
       new Request("https://platform.test/api/ops/tenant-provision?customerId=cust-ops&deleteCustomer=1", { method: "DELETE", headers: auth }),
     );
     expect(dryResponse.status).toBe(200);
-    const dry = (await dryResponse.json()) as { dryRun: boolean; counts: Record<string, number>; editorial: { counts: { count: number }[] } };
+    const dry = (await dryResponse.json()) as {
+      dryRun: boolean;
+      counts: Record<string, number>;
+      editorial: { counts: { counts: Record<string, number> | null }[] };
+    };
     expect(dry.dryRun).toBe(true);
     expect(dry.counts.business_profiles).toBe(1);
-    expect(dry.editorial.counts[0]?.count).toBe(1);
-    // No destructive call in dry-run.
-    expect(calls.some((call) => call.method === "DELETE" && call.url.includes("/tenants/"))).toBe(false);
+    expect(dry.editorial.counts[0]?.counts?.posts).toBe(1);
+    // No destructive call in dry-run: Editorial is asked to count only, and nothing is deleted.
+    expect(calls.some((call) => call.url.includes("apply=1"))).toBe(false);
+    expect(calls.some((call) => call.method === "DELETE" && call.url.includes("crawlseo.test"))).toBe(false);
     expect(state.deleteOrganization).not.toHaveBeenCalled();
 
     const applyResponse = await opsDelete(
@@ -662,13 +714,46 @@ describe("deleteCustomer", () => {
     expect(applied.counts.customers).toBe(1);
     expect(applied.deprovision.sitesDeleted).toBe(1);
     expect(applied.clerkOrganization?.deleted).toBe(true);
-    expect(calls.some((call) => call.method === "DELETE" && call.url.endsWith("/tenants/cust-ops"))).toBe(true);
+    const editorialApplyIndex = calls.findIndex(
+      (call) => call.method === "DELETE" && call.url === "https://editorial.test/v1/tenants/cust-ops?apply=1",
+    );
+    const deprovisionIndex = calls.findIndex(
+      (call) => call.method === "DELETE" && call.url.endsWith("/tenants/cust-ops") && call.url.includes("crawlseo.test"),
+    );
+    expect(editorialApplyIndex).toBeGreaterThanOrEqual(0);
+    expect(deprovisionIndex).toBeGreaterThan(editorialApplyIndex);
     expect(state.deleteOrganization).toHaveBeenCalledWith("org_fixture_1");
     expect(sqlite.prepare("SELECT COUNT(*) AS n FROM customers WHERE id = 'cust-ops'").get()).toEqual({ n: 0 });
     expect(sqlite.prepare("SELECT COUNT(*) AS n FROM business_profiles WHERE customer_id = 'cust-ops'").get()).toEqual({ n: 0 });
     expect(sqlite.prepare("SELECT COUNT(*) AS n FROM site_agents").get()).toEqual({ n: 0 });
     expect(sqlite.prepare("SELECT COUNT(*) AS n FROM site_releases").get()).toEqual({ n: 0 });
     expect(sqlite.prepare("SELECT COUNT(*) AS n FROM bindings WHERE customer_id = 'cust-ops'").get()).toEqual({ n: 0 });
+  });
+
+  it("ops DELETE apply returns 409 on Editorial active posts without deprovisioning or deleting dashboard rows", async () => {
+    env.set("OPS_TOKEN", "fixture-ops-token");
+    env.set("EDITORIAL_URL", "https://editorial.test");
+    env.set("EDITORIAL_TOKEN", "fixture-editorial-token");
+    seedDeletable("cust-ops");
+    handler = (call) => {
+      if (call.method === "DELETE" && call.url.startsWith("https://editorial.test/v1/tenants/cust-ops")) {
+        return { status: 409, body: { error: "tenant 'cust-ops' has 1 post(s) in an active state", active_posts: 1 } };
+      }
+      return { body: {} };
+    };
+    const response = await opsDelete(
+      new Request("https://platform.test/api/ops/tenant-provision?customerId=cust-ops&deleteCustomer=1&apply=1", {
+        method: "DELETE",
+        headers: { authorization: "Bearer fixture-ops-token" },
+      }),
+    );
+    expect(response.status).toBe(409);
+    const body = (await response.json()) as { error: string; activePosts: number };
+    expect(body).toMatchObject({ error: "editorial_active_posts", activePosts: 1 });
+    expect(calls.some((call) => call.url.includes("crawlseo.test"))).toBe(false);
+    expect(state.deleteOrganization).not.toHaveBeenCalled();
+    expect(sqlite.prepare("SELECT COUNT(*) AS n FROM customers WHERE id = 'cust-ops'").get()).toEqual({ n: 1 });
+    expect(sqlite.prepare("SELECT COUNT(*) AS n FROM site_agents").get()).toEqual({ n: 1 });
   });
 });
 

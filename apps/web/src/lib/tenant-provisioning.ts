@@ -724,15 +724,34 @@ export async function deprovisionTenant(database: D1Database, customerId: string
 // --- Customer deletion (after deprovision) -------------------------------------------------
 
 export const EDITORIAL_DELETE_NOTE =
-  "Editorial posts are out of the dashboard's reach (no delete route); the count is read from Editorial GET /v1/posts?tenant=…&limit=200 and they are not deleted here.";
+  "Editorial tenants are counted and deleted through Editorial DELETE /v1/tenants/{tenant} with the dashboard's Editorial token; an active post returns 409 and aborts apply before any dashboard deletion.";
 
-export type EditorialTenantCount = {
+export type EditorialTenantDeletion = {
   tenant: string;
   configured: boolean;
-  count: number | null;
-  capped: boolean;
+  applied: boolean;
+  counts: Record<string, number> | null;
   error: string | null;
+  status: number | null;
 };
+
+export type EditorialDeletion = { counts: EditorialTenantDeletion[]; note: string };
+
+export class EditorialDeleteRefused extends Error {
+  constructor(
+    readonly code: "editorial_active_posts" | "editorial_delete_failed",
+    readonly tenant: string,
+    readonly status: number,
+    readonly detail: string | null = null,
+    readonly activePosts: number | null = null,
+  ) {
+    super(
+      code === "editorial_active_posts"
+        ? `Editorial tenant ${tenant} has active posts; nothing was deleted.`
+        : `Editorial tenant ${tenant} delete failed${detail ? `: ${detail}` : ""}.`,
+    );
+  }
+}
 
 async function editorialTenantIds(database: D1Database, customerId: string): Promise<string[]> {
   const rows = await all<{ tenant: string | null }>(
@@ -750,44 +769,59 @@ async function editorialTenantIds(database: D1Database, customerId: string): Pro
 }
 
 /**
- * Count the tenant's Editorial posts through Editorial's read route (`GET /v1/posts?tenant=…`).
- * Editorial has no delete route the dashboard may call, so these are reported and left alone.
+ * Count or delete the customer's Editorial tenants through Editorial's admin route
+ * (`DELETE /v1/tenants/{tenant}`), with the dashboard's Editorial token. Editorial checks for
+ * active posts and returns 409; in apply mode that refusal throws before the caller deletes any
+ * dashboard row or Clerk organization.
  */
-export async function countEditorialPosts(
+export async function deleteEditorialTenants(
   database: D1Database,
   customerId: string,
-): Promise<{ counts: EditorialTenantCount[]; note: string }> {
+  apply: boolean,
+): Promise<EditorialDeletion> {
   const tenants = await editorialTenantIds(database, customerId);
   const base = (await setting("EDITORIAL_URL").catch(() => undefined))?.replace(/\/$/, "");
   const token = await setting("EDITORIAL_TOKEN").catch(() => undefined);
   if (!base || !token) {
     return {
-      counts: tenants.map((tenant) => ({ tenant, configured: false, count: null, capped: false, error: null })),
+      counts: tenants.map((tenant) => ({ tenant, configured: false, applied: false, counts: null, error: null, status: null })),
       note: EDITORIAL_DELETE_NOTE,
     };
   }
-  const counts: EditorialTenantCount[] = [];
+  const counts: EditorialTenantDeletion[] = [];
   for (const tenant of tenants) {
+    const url = `${base}/v1/tenants/${encodeURIComponent(tenant)}${apply ? "?apply=1" : ""}`;
     try {
-      const response = await fetch(`${base}/v1/posts?tenant=${encodeURIComponent(tenant)}&limit=200`, {
+      const response = await fetch(url, {
+        method: "DELETE",
         headers: { authorization: `Bearer ${token}`, accept: "application/json" },
-        signal: AbortSignal.timeout(5_000),
+        signal: AbortSignal.timeout(15_000),
         cache: "no-store",
       });
-      if (!response.ok) {
-        counts.push({ tenant, configured: true, count: null, capped: false, error: `Editorial returned ${response.status}` });
+      const body = (await response.json().catch(() => null)) as Record<string, unknown> | null;
+      if (response.status === 409) {
+        const detail = body && typeof body.error === "string" ? body.error : "Editorial returned 409";
+        const activePosts = body && typeof body.active_posts === "number" ? body.active_posts : null;
+        if (apply) throw new EditorialDeleteRefused("editorial_active_posts", tenant, 409, detail, activePosts);
+        counts.push({ tenant, configured: true, applied: false, counts: null, error: detail, status: 409 });
         continue;
       }
-      const body = (await response.json().catch(() => null)) as { count?: unknown; items?: unknown } | null;
-      const count =
-        body && typeof body.count === "number"
-          ? body.count
-          : body && Array.isArray(body.items)
-            ? body.items.length
-            : 0;
-      counts.push({ tenant, configured: true, count, capped: count >= 200, error: null });
+      if (!response.ok) {
+        const detail = body && typeof body.error === "string" ? body.error : `Editorial returned ${response.status}`;
+        if (apply) throw new EditorialDeleteRefused("editorial_delete_failed", tenant, response.status, detail);
+        counts.push({ tenant, configured: true, applied: false, counts: null, error: detail, status: response.status });
+        continue;
+      }
+      const numeric: Record<string, number> = {};
+      for (const [key, value] of Object.entries(body ?? {})) {
+        if (typeof value === "number" && Number.isFinite(value)) numeric[key] = value;
+      }
+      counts.push({ tenant, configured: true, applied: apply, counts: numeric, error: null, status: response.status });
     } catch (error) {
-      counts.push({ tenant, configured: true, count: null, capped: false, error: messageOf(error) });
+      if (error instanceof EditorialDeleteRefused) throw error;
+      const detail = messageOf(error);
+      if (apply) throw new EditorialDeleteRefused("editorial_delete_failed", tenant, 502, detail);
+      counts.push({ tenant, configured: true, applied: false, counts: null, error: detail, status: null });
     }
   }
   return { counts, note: EDITORIAL_DELETE_NOTE };
@@ -875,7 +909,7 @@ export type DeleteCustomerPlan = {
   /** Site ids deleted through the existing site deletion path. */
   sites: string[];
   clerkOrganization: { id: string; deleted: boolean } | null;
-  editorial: { counts: EditorialTenantCount[]; note: string };
+  editorial: EditorialDeletion;
   sharedTablesNotDeleted: string[];
 };
 
@@ -888,7 +922,7 @@ export type DeleteCustomerPlan = {
 export async function deleteCustomer(
   database: D1Database,
   customerId: string,
-  options: { apply?: boolean; siteIds?: string[] } = {},
+  options: { apply?: boolean; siteIds?: string[]; editorial?: EditorialDeletion } = {},
 ): Promise<DeleteCustomerPlan> {
   const apply = options.apply === true;
   const customer = await first<{ id: string }>(database.prepare("SELECT id FROM customers WHERE id = ?1").bind(customerId));
@@ -925,7 +959,7 @@ export async function deleteCustomer(
   counts.customers = await countWhere(database, "customers", "id = ?1", [customerId]);
   total += counts.customers;
 
-  const editorial = await countEditorialPosts(database, customerId);
+  const editorial = options.editorial ?? (await deleteEditorialTenants(database, customerId, apply));
   const plan: DeleteCustomerPlan = {
     dryRun: !apply,
     customerId,
