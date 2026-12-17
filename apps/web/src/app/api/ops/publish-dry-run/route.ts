@@ -14,7 +14,7 @@ import { same } from "@/lib/autopilot-lane";
 import { requestContainerPublish } from "@/lib/container-publish";
 import { db, first } from "@/lib/db";
 import { requireSetting } from "@/lib/env";
-import { isWixWorkspaceSite, readWixAppId } from "@/lib/publish-grants";
+import { isContainerPublishSite, isWixWorkspaceSite, readWixAppId } from "@/lib/publish-grants";
 import { readSite } from "@/lib/sites";
 
 const COMMIT = /^(?:[0-9a-f]{40}|[0-9a-f]{64})$/i;
@@ -48,11 +48,13 @@ export async function POST(request: Request): Promise<Response> {
   if (!customer) return failure(404, "no_such_customer");
   const site = await readSite(database, customerId);
   if (!site) return failure(404, "no_such_site");
-  if (!(await isWixWorkspaceSite(database, site))) {
-    return failure(409, "not_a_wix_workspace_site");
+  if (!(await isContainerPublishSite(database, site))) {
+    return failure(409, "not_a_workspace_site");
   }
-  const appId = await readWixAppId(database, site.id);
-  if (!appId) return failure(409, "wix_app_not_configured");
+  if (await isWixWorkspaceSite(database, site)) {
+    const appId = await readWixAppId(database, site.id);
+    if (!appId) return failure(409, "wix_app_not_configured");
+  }
 
   const submit = await requestContainerPublish(database, site, {
     commit,

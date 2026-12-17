@@ -30,7 +30,7 @@ import { all, db, first, nowIso } from "./db";
 import { requireSetting } from "./env";
 import type { Session } from "./session";
 import { freeSitesReached, siteIdFromName } from "./site-limits";
-import { requestSiteProvisioning } from "./tenant-provisioning";
+import { requestPlatformSiteProvisioning, requestSiteProvisioning } from "./tenant-provisioning";
 
 export type SiteRow = {
   id: string;
@@ -57,6 +57,8 @@ export type SiteRow = {
    * else keys on this row, so the switch is here and nowhere else.
    */
   provider: "emdash" | "wix";
+  /** Where this site is hosted (a site property, never a tenant flag). */
+  hosting?: "platform" | "wix" | "worker";
   /** The provider's own site id (a Wix metaSiteId), when it is not ours. */
   external_ref: string | null;
   /**
@@ -105,7 +107,7 @@ export async function readDesigns(): Promise<Record<string, DesignManifest>> {
   return designsCache.designs;
 }
 
-const SITE_COLUMNS = "id, customer_id, name, url, status, step, error, release, brief, brief_used_at, design, direction, domain, domain_id, domain_status, provider, external_ref, code_repo, updated_at";
+const SITE_COLUMNS = "id, customer_id, name, url, status, step, error, release, brief, brief_used_at, design, direction, domain, domain_id, domain_status, provider, hosting, external_ref, code_repo, updated_at";
 
 /** A creation that stopped moving is shown as failed rather than left "creating" forever. */
 function stale(row: SiteRow | null): SiteRow | null {
@@ -507,6 +509,10 @@ async function provision(database: D1Database, site: SiteRow, fresh: boolean): P
     // A ready site has a public URL: queue its CrawlSEO site step (and the project if needed).
     await requestSiteProvisioning(database, site.customer_id, siteId).catch((error) => {
       console.error("[sites] tenant provisioning hook", error instanceof Error ? error.message : error);
+    });
+    // A new platform site has its own repository and workspace row: queue those steps too.
+    await requestPlatformSiteProvisioning(database, site.customer_id, siteId).catch((error) => {
+      console.error("[sites] platform provisioning hook", error instanceof Error ? error.message : error);
     });
   } catch (error) {
     console.error("[sites] creation failed", siteId, error);

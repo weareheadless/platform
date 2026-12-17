@@ -133,7 +133,7 @@ export async function connectWixSite(input: {
   const now = new Date().toISOString();
   const wixSiteId = cleaned.wixSiteId ?? readiness.siteId ?? null;
   await database
-    .prepare("INSERT INTO sites (id, customer_id, name, url, status, provider, external_ref, created_at, updated_at) VALUES (?1, ?2, ?3, ?4, 'ready', 'wix', ?6, ?5, ?5)")
+    .prepare("INSERT INTO sites (id, customer_id, name, url, status, provider, hosting, external_ref, created_at, updated_at) VALUES (?1, ?2, ?3, ?4, 'ready', 'wix', 'wix', ?6, ?5, ?5)")
     .bind(id, customerId, name, url, now, wixSiteId)
     .run();
   await database

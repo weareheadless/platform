@@ -20,7 +20,7 @@ import type { D1Database } from "./d1";
 import { releaseBranch, type CodeProposal } from "./code-proposals";
 import { first, nowIso } from "./db";
 import { requestContainerPublish } from "./container-publish";
-import { isWixWorkspaceSite, readWixAppId } from "./publish-grants";
+import { isContainerPublishSite, isWixWorkspaceSite, readWixAppId } from "./publish-grants";
 import { readTenantCredentialSealed } from "./tenant-credentials";
 import { readSiteAgent } from "./site-agent-api";
 import { WIX_CLI_KIND, WIX_CLI_PROVIDER } from "./wix-cli-api-key";
@@ -400,7 +400,7 @@ export async function latestRelease(database: D1Database, siteId: string): Promi
  */
 export function rollbackTargetProblem(
   site: Pick<SiteRow, "id" | "provider" | "code_repo">,
-  target: Pick<SiteRelease, "siteId" | "repo" | "sha" | "state"> | null,
+  target: Pick<SiteRelease, "siteId" | "repo" | "sha" | "state" | "runId"> | null,
 ): string | null {
   if (!site.code_repo) return "This site has no repository mapped, so there is nothing to roll back.";
   if (!target) return "There is no verified earlier release to put back.";
@@ -408,7 +408,9 @@ export function rollbackTargetProblem(
   if (target.state !== "succeeded") return "Only a release that was verified live can be restored.";
   if (!target.sha) return "That release did not record a commit, so it cannot be restored.";
   if (isHostedSite(site)) {
-    if (target.repo === site.code_repo) {
+    /* A platform site's container publish records the site's own repository and no workflow run;
+       a workflow row on that repository (with a run id) was built by the site's own workflow. */
+    if (target.repo === site.code_repo && target.runId) {
       return "That release was not built by the hosted platform workflow, so it cannot be restored here.";
     }
   } else if (target.repo !== site.code_repo) {
@@ -613,16 +615,18 @@ export async function preflightRelease(
     const existing = await releaseForReview(database, reviewId);
     if (existing) return { release: existing, error: null };
   }
-  if (await isWixWorkspaceSite(database, site)) {
+  if (await isContainerPublishSite(database, site)) {
     const agent = await readSiteAgent(database, site.id).catch(() => null);
     if (!agent) return { release: null, error: "This site has no workspace connected, so it cannot publish in its container." };
-    const credential = await readTenantCredentialSealed(database, site.customer_id, WIX_CLI_PROVIDER, WIX_CLI_KIND);
-    if (!credential || credential.row.status !== "active") {
-      return { release: null, error: "The Wix CLI API key is not connected for this tenant, so nothing can be published." };
-    }
-    const appId = await readWixAppId(database, site.id);
-    if (!appId) {
-      return { release: null, error: "The site's Wix app id is not configured, so the gateway cannot confine the publish. Add appId to the Wix connection config." };
+    if (await isWixWorkspaceSite(database, site)) {
+      const credential = await readTenantCredentialSealed(database, site.customer_id, WIX_CLI_PROVIDER, WIX_CLI_KIND);
+      if (!credential || credential.row.status !== "active") {
+        return { release: null, error: "The Wix CLI API key is not connected for this tenant, so nothing can be published." };
+      }
+      const appId = await readWixAppId(database, site.id);
+      if (!appId) {
+        return { release: null, error: "The site's Wix app id is not configured, so the gateway cannot confine the publish. Add appId to the Wix connection config." };
+      }
     }
     return { release: null, error: null };
   }
@@ -701,8 +705,8 @@ export async function startRelease(
     }
   }
 
-  const hosted = isHostedSite(site);
-  const containerPublish = await isWixWorkspaceSite(database, site);
+  const containerPublish = await isContainerPublishSite(database, site);
+  const hosted = isHostedSite(site) && !containerPublish;
   let reviewedFront: FrontChange | null = null;
   if (hosted) {
     try {

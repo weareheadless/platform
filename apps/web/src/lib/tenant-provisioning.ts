@@ -13,7 +13,11 @@
  * - `crawlseo_site:<siteId>`: PUT one CrawlSEO site per dashboard site with its public URL and
  *   write the `crawlseo_site` binding (note `site:<siteId>`).
  * - `google:<siteId>`: owner-driven connection check (never swept automatically).
- * - `workspace`: hook for phase 4c; never swept.
+ * - `site_repo:<siteId>`: create/verify the platform site's private `<siteId>-site` repository from
+ *   the front template and record `sites.code_repo` (platform sites; idempotent).
+ * - `workspace:<siteId>`: mint and seal the site's workspace bearer once, preserving an existing
+ *   `site_agents` row (platform sites; idempotent).
+ * - `workspace`: legacy hook for phase 4c; never swept.
  */
 import { clerkClient } from "@clerk/nextjs/server";
 import { getCloudflareContext } from "@opennextjs/cloudflare";
@@ -34,15 +38,26 @@ import type { D1Database } from "./d1";
 import { all, first, nowIso } from "./db";
 import { setting } from "./env";
 import { hasProjectCredentialRow, recordProjectCredential } from "./project-credentials";
+import { SiteRepoError, ensureSiteRepo, ensureSiteWorkspace, readWorkspaceSite } from "./site-repo";
 
 export const PROJECT_STEP = "crawlseo_project";
 /** Phase 4c hook: a tenant whose site has a code repository. Not built or swept in 4b. */
 export const WORKSPACE_STEP = "workspace";
 const SITE_STEP_PREFIX = "crawlseo_site:";
 const GOOGLE_STEP_PREFIX = "google:";
+const SITE_REPO_STEP_PREFIX = "site_repo:";
+const WORKSPACE_SITE_STEP_PREFIX = "workspace:";
 
 export const siteStep = (siteId: string): string => `${SITE_STEP_PREFIX}${siteId}`;
 export const googleStep = (siteId: string): string => `${GOOGLE_STEP_PREFIX}${siteId}`;
+export const siteRepoStep = (siteId: string): string => `${SITE_REPO_STEP_PREFIX}${siteId}`;
+export const workspaceSiteStep = (siteId: string): string => `${WORKSPACE_SITE_STEP_PREFIX}${siteId}`;
+
+function platformHosting(site: { provider?: string; hosting?: string | null }): string {
+  if (site.provider === "wix" && (site.hosting === null || site.hosting === undefined || site.hosting === "platform")) return "wix";
+  if (site.hosting === "platform" || site.hosting === "wix" || site.hosting === "worker") return site.hosting;
+  return site.provider === "wix" ? "wix" : "platform";
+}
 
 export type ProvisioningState = "pending" | "running" | "done" | "failed" | "blocked";
 
@@ -107,12 +122,32 @@ function messageOf(error: unknown): string {
 }
 
 function isRetryableStep(step: string): boolean {
-  return step === PROJECT_STEP || step.startsWith(SITE_STEP_PREFIX);
+  return (
+    step === PROJECT_STEP ||
+    step.startsWith(SITE_STEP_PREFIX) ||
+    step.startsWith(SITE_REPO_STEP_PREFIX) ||
+    step.startsWith(WORKSPACE_SITE_STEP_PREFIX)
+  );
 }
+
+/** Site-repo failures with a permanent cause (bad id/config/template); network and 5xx retry. */
+const PERMANENT_SITE_REPO_CODES = new Set([
+  "invalid_site_id",
+  "invalid_repo_owner",
+  "platform_repo_not_configured",
+  "platform_repo_invalid",
+  "front_template_missing",
+  "front_template_too_large",
+  "front_template_unsupported_entry",
+  "front_template_unreadable",
+  "not_a_platform_site",
+  "workspace_base_url_invalid",
+]);
 
 function isPermanent(error: unknown): boolean {
   if (error instanceof ProvisioningBlocked) return true;
   if (error instanceof CrawlSeoHttpError) return error.status >= 400 && error.status < 500 && error.status !== 408 && error.status !== 429;
+  if (error instanceof SiteRepoError) return PERMANENT_SITE_REPO_CODES.has(error.code);
   return false;
 }
 
@@ -123,10 +158,12 @@ export async function readTenantProvisioning(database: D1Database, customerId: s
         .prepare(
           `SELECT customer_id, step, state, attempts, last_error, detail, next_attempt_at, updated_at
              FROM tenant_provisioning WHERE customer_id = ?1
-            ORDER BY CASE step
-                       WHEN 'crawlseo_project' THEN 0
-                       WHEN 'crawlseo_site' THEN 1
-                       ELSE 2
+            ORDER BY CASE
+                       WHEN step = 'crawlseo_project' THEN 0
+                       WHEN substr(step, 1, length('crawlseo_site:')) = 'crawlseo_site:' THEN 1
+                       WHEN substr(step, 1, length('site_repo:')) = 'site_repo:' THEN 2
+                       WHEN substr(step, 1, length('workspace:')) = 'workspace:' THEN 3
+                       ELSE 4
                      END, step`,
         )
         .bind(customerId)
@@ -214,6 +251,33 @@ export async function requestSiteProvisioning(database: D1Database, customerId: 
     )
     .bind(customerId, siteStep(siteId), now)
     .run();
+  await sendProvisioningMessage(customerId);
+}
+
+/**
+ * A new platform site is ready: queue its repository and workspace row steps in addition to the
+ * CrawlSEO site step. Idempotent; a running claim is left alone.
+ */
+export async function requestPlatformSiteProvisioning(database: D1Database, customerId: string, siteId: string): Promise<void> {
+  const site = await readWorkspaceSite(database, siteId).catch(() => null);
+  if (!site || site.customer_id !== customerId) return;
+  const hosting = platformHosting(site);
+  if (hosting !== "platform") return;
+  await ensureProvisioningRows(database, customerId);
+  const now = nowIso();
+  for (const step of [siteRepoStep(siteId), workspaceSiteStep(siteId)]) {
+    await database
+      .prepare(
+        `INSERT INTO tenant_provisioning (customer_id, step, state, attempts, last_error, detail, next_attempt_at, updated_at)
+         VALUES (?1, ?2, 'pending', 0, NULL, NULL, ?3, ?3)
+         ON CONFLICT(customer_id, step) DO UPDATE SET
+           state = 'pending', attempts = 0, last_error = NULL, detail = NULL,
+           next_attempt_at = excluded.next_attempt_at, updated_at = excluded.updated_at
+         WHERE tenant_provisioning.state != 'running' AND tenant_provisioning.state != 'done'`,
+      )
+      .bind(customerId, step, now)
+      .run();
+  }
   await sendProvisioningMessage(customerId);
 }
 
@@ -363,10 +427,43 @@ async function runSiteStep(database: D1Database, customerId: string, siteId: str
   return null;
 }
 
+async function runSiteRepoStep(database: D1Database, customerId: string, siteId: string): Promise<string | null> {
+  const site = await readWorkspaceSite(database, siteId);
+  // The site was deleted or moved: its step is obsolete, not failed.
+  if (!site || site.customer_id !== customerId) return null;
+  const hosting = platformHosting(site);
+  if (hosting !== "platform") return null;
+  const repo = await ensureSiteRepo(site);
+  await database
+    .prepare("UPDATE sites SET code_repo = ?2, updated_at = ?3 WHERE id = ?1")
+    .bind(siteId, repo.repository, nowIso())
+    .run();
+  return JSON.stringify({
+    repository: repo.repository,
+    created: repo.created,
+    populated: repo.populated,
+    templateBasis: repo.templateBasis,
+    templateCommit: repo.templateCommit,
+  });
+}
+
+async function runWorkspaceSiteStep(database: D1Database, customerId: string, siteId: string): Promise<string | null> {
+  const site = await readWorkspaceSite(database, siteId);
+  if (!site || site.customer_id !== customerId) return null;
+  const hosting = platformHosting(site);
+  if (hosting !== "platform") return null;
+  const workspace = await ensureSiteWorkspace(database, site);
+  return JSON.stringify({ workspaceId: workspace.workspaceId, created: workspace.created });
+}
+
 /** Runs one step and returns its success detail (JSON `{adopted: id}` when adopted), or null. */
 async function executeStep(database: D1Database, customerId: string, step: string): Promise<string | null> {
   if (step === PROJECT_STEP) return runProjectStep(database, customerId);
   if (step.startsWith(SITE_STEP_PREFIX)) return runSiteStep(database, customerId, step.slice(SITE_STEP_PREFIX.length));
+  if (step.startsWith(SITE_REPO_STEP_PREFIX)) return runSiteRepoStep(database, customerId, step.slice(SITE_REPO_STEP_PREFIX.length));
+  if (step.startsWith(WORKSPACE_SITE_STEP_PREFIX)) {
+    return runWorkspaceSiteStep(database, customerId, step.slice(WORKSPACE_SITE_STEP_PREFIX.length));
+  }
   throw new ProvisioningBlocked(`step ${step} is not run automatically`);
 }
 
@@ -447,6 +544,15 @@ export async function processDueTenantProvisioning(
     if (!isRunnable(row, { force: options.force, nowMs })) continue;
     await runProvisionRow(database, row, { force: options.force, nowMs });
   }
+  // Platform repository + workspace steps do not depend on CrawlSEO being reachable: run them
+  // whether the project succeeded or not (repo first, then the workspace row).
+  for (const prefix of [SITE_REPO_STEP_PREFIX, WORKSPACE_SITE_STEP_PREFIX]) {
+    rows = await readTenantProvisioning(database, customerId);
+    for (const row of rows.filter((entry) => entry.step.startsWith(prefix))) {
+      if (!isRunnable(row, { force: options.force, nowMs })) continue;
+      await runProvisionRow(database, row, { force: options.force, nowMs });
+    }
+  }
   return readTenantProvisioning(database, customerId);
 }
 
@@ -476,14 +582,19 @@ export async function sweepTenantProvisioning(
     database
       .prepare(
         `SELECT DISTINCT customer_id FROM tenant_provisioning
-          WHERE (step = ?1 OR substr(step, 1, length(?2)) = ?2)
+          WHERE (
+              step = ?1
+              OR substr(step, 1, length(?2)) = ?2
+              OR substr(step, 1, length(?6)) = ?6
+              OR substr(step, 1, length(?7)) = ?7
+            )
             AND (
               (state IN ('pending', 'failed') AND (next_attempt_at IS NULL OR next_attempt_at <= ?3))
               OR (state = 'running' AND updated_at <= ?4)
             )
           LIMIT ?5`,
       )
-      .bind(PROJECT_STEP, SITE_STEP_PREFIX, now, leaseCutoff, limit),
+      .bind(PROJECT_STEP, SITE_STEP_PREFIX, now, leaseCutoff, limit, SITE_REPO_STEP_PREFIX, WORKSPACE_SITE_STEP_PREFIX),
   );
   let steps = 0;
   let failed = 0;
@@ -648,8 +759,8 @@ export async function onSiteDeleted(database: D1Database, customerId: string, si
       .run();
   }
   await database
-    .prepare("DELETE FROM tenant_provisioning WHERE customer_id = ?1 AND step IN (?2, ?3)")
-    .bind(customerId, siteStep(siteId), googleStep(siteId))
+    .prepare("DELETE FROM tenant_provisioning WHERE customer_id = ?1 AND step IN (?2, ?3, ?4, ?5)")
+    .bind(customerId, siteStep(siteId), googleStep(siteId), siteRepoStep(siteId), workspaceSiteStep(siteId))
     .run();
 }
 

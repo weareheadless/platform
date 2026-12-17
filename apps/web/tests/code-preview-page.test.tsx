@@ -176,7 +176,7 @@ describe("the proposal page", () => {
     expect(shown).toContain("Roll back to the release from");
 
     // A row from the site repository workflow is not offered as a hosted rollback target.
-    await database.prepare("UPDATE site_releases SET repo = 'owner/site' WHERE id = 'r-old'").run();
+    await database.prepare("UPDATE site_releases SET repo = 'owner/site', run_id = '77' WHERE id = 'r-old'").run();
     const refused = renderToStaticMarkup(
       await PreviewPage({
         params: Promise.resolve({ customerId: "tenant-a", proposalId: row!.id }),

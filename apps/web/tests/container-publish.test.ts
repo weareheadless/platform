@@ -11,7 +11,7 @@ vi.mock("@/lib/env", () => ({
   },
 }));
 
-import { readRelease, startRelease } from "@/lib/site-release";
+import { preflightRelease, readRelease, rollbackTargetProblem, startRelease } from "@/lib/site-release";
 import { rollbackRelease } from "@/lib/site-stage";
 import { putTenantCredential } from "@/lib/tenant-credentials";
 import { readProposal } from "@/lib/code-proposals";
@@ -321,6 +321,66 @@ describe("publishing a Wix workspace change in the tenant container (async)", ()
     expect(await isWixWorkspaceSite(legacy.database, site)).toBe(false);
     const configured = await world();
     expect(await isWixWorkspaceSite(configured.database, site)).toBe(true);
+  });
+});
+
+describe("publishing a platform workspace site in the tenant container (artifact upload)", () => {
+  const platformSite = {
+    ...site,
+    provider: "emdash",
+    hosting: "platform",
+    external_ref: null,
+  } as SiteRow;
+
+  it("uses the container grant path with no Wix credential, connection or app id", async () => {
+    const fixture = await world({ cliSession: false });
+    fixture.sqlite
+      .prepare("UPDATE sites SET provider = 'emdash', hosting = 'platform', external_ref = NULL WHERE id = 'site-a'")
+      .run();
+    fixture.sqlite.prepare("DELETE FROM site_connections WHERE site_id = 'site-a'").run();
+    fixture.sqlite.prepare("DELETE FROM tenant_credentials WHERE customer_id = 'tenant-a'").run();
+    stubFetch(fixture, (call) => accepted(call));
+
+    const proposal = (await readProposal(fixture.database, "proposal-1"))!;
+    const preflight = await preflightRelease(fixture.database, platformSite, proposal);
+    expect(preflight).toEqual({ release: null, error: null });
+
+    const { release, error } = await startRelease(fixture.database, platformSite, proposal, "owner");
+    expect(error).toBeNull();
+    expect(release).toMatchObject({
+      state: "running",
+      repo: "weareheadless/fixture-site",
+      sha: COMMIT,
+      runId: null,
+    });
+    const publishCall = calls.find((call) => call.url.endsWith("/publish"))!;
+    expect(publishCall.authorization).toBe("Bearer tenant-workspace-bearer-token");
+    expect(publishCall.body).toMatchObject({
+      repository: "weareheadless/fixture-site",
+      siteId: "site-a",
+      grant: { tenant: "tenant-a", commit: COMMIT, dryRun: false },
+    });
+    expect(calls.some((call) => call.url.includes("api.wix.com") || call.url.includes("/actions/"))).toBe(false);
+  });
+
+  it("accepts a platform container release as a rollback target, unlike a site-workflow release", async () => {
+    const fixture = await world({ cliSession: false });
+    fixture.sqlite
+      .prepare("UPDATE sites SET provider = 'emdash', hosting = 'platform', external_ref = NULL WHERE id = 'site-a'")
+      .run();
+    fixture.sqlite
+      .prepare(
+        "INSERT INTO site_releases (id, site_id, proposal_id, repo, branch, sha, state, created_at, finished_at, kind) VALUES ('rel-container', 'site-a', NULL, 'weareheadless/fixture-site', 'main', ?, 'succeeded', '2026-12-17T15:00:00Z', '2026-12-17T15:04:00Z', 'release')",
+      )
+      .run(TARGET_SHA);
+    const target = (await readRelease(fixture.database, "rel-container"))!;
+    expect(rollbackTargetProblem(platformSite, target)).toBeNull();
+    expect(
+      rollbackTargetProblem(platformSite, {
+        ...target,
+        runId: "99",
+      }),
+    ).toMatch(/hosted platform workflow/);
   });
 });
 

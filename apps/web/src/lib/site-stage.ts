@@ -42,7 +42,7 @@ import { FrontApprovalRefusal, frontApproval, frontChange, repositoryName, type 
 import { dispatchFrontRelease, reconcileFrontRelease } from "./front-dispatch";
 import { createPublishOperation, readPublishOperation } from "./publish-operations";
 import { requestContainerPublish } from "./container-publish";
-import { isWixWorkspaceSite } from "./publish-grants";
+import { isContainerPublishSite } from "./publish-grants";
 import { enqueueSiteJob } from "./site-jobs";
 
 export type StageResult = { staged: CodeProposal["staged"]; error: string | null };
@@ -473,7 +473,7 @@ export async function runRollbackOperation(
 ): Promise<RollbackRunResult> {
   const problem = rollbackTargetProblem(site, target);
   if (problem) return { status: "failed", release: null, error: problem };
-  if (await isWixWorkspaceSite(database, site)) {
+  if (await isContainerPublishSite(database, site)) {
     return runContainerRollback(database, site, target, author, journal);
   }
   const repo = site.code_repo!;

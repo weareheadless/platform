@@ -113,6 +113,44 @@ describe("POST /api/ops/publish-dry-run", () => {
     expect(sqlite.prepare("SELECT count(*) AS n FROM publish_grants").get()).toEqual({ n: 0 });
   });
 
+  it("allows a platform workspace site without a Wix app id or CLI key", async () => {
+    sqlite
+      .prepare(
+        "INSERT INTO sites (id, customer_id, name, url, status, provider, hosting, code_repo, created_at, updated_at) VALUES ('site-p', 'cust-1', 'Fixture Platform', 'https://site-p.weareheadless.site', 'ready', 'emdash', 'platform', 'weareheadless/site-p-site', '2026-12-01T00:00:00Z', '2026-12-01T00:00:00Z')",
+      )
+      .run();
+    sqlite
+      .prepare(
+        "INSERT INTO site_agents (site_id, workspace_id, base_url, token, token_sealed, conversation_id, created_at, updated_at) VALUES ('site-p', 'site-p', 'https://workspace.invalid/v1/workspace', NULL, ?, NULL, 'now', 'now')",
+      )
+      .run(await sealSecretValue("platform-workspace-bearer-token"));
+    let called: { url: string; body: { grant: { id: string; dryRun: boolean }; siteId: string; repository: string } } | null = null;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: string | URL | Request, init?: RequestInit) => {
+        const body = JSON.parse(String(init?.body));
+        called = { url: String(input), body };
+        return new Response(
+          JSON.stringify({ accepted: true, grantId: body.grant.id, commit: body.grant.commit, dryRun: body.grant.dryRun }),
+          { status: 202, headers: { "content-type": "application/json" } },
+        );
+      }),
+    );
+    const response = await dryRunPost(request({ customerId: "cust-1", commit: COMMIT }));
+    expect(response.status).toBe(202);
+    expect((await response.json()) as unknown).toMatchObject({
+      accepted: true,
+      dryRun: true,
+      siteId: "site-p",
+      commit: COMMIT,
+    });
+    expect(called!.url).toBe("https://workspace.invalid/v1/workspace/publish");
+    expect(called!.body.siteId).toBe("site-p");
+    expect(called!.body.grant.dryRun).toBe(true);
+    const grant = await readPublishGrant(database, (called!.body.grant as { id: string }).id);
+    expect(grant).toMatchObject({ siteId: "site-p", dryRun: true, status: "issued" });
+  });
+
   it("issues a dry-run grant and calls the coordinator without creating a release row", async () => {
     await seedWixWorkspaceSite();
     let called: { url: string; body: { grant: { id: string; tenant: string; commit: string; dryRun: boolean }; siteId: string } } | null = null;

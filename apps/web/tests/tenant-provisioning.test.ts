@@ -1039,3 +1039,106 @@ describe("existing customer rollout (adoption and preview)", () => {
     expect(sqlite.prepare("SELECT COUNT(*) AS n FROM tenant_provisioning").get()).toEqual({ n: 0 });
   });
 });
+
+describe("platform site provisioning steps", () => {
+  it("queues site_repo and workspace steps only for a platform site and runs them idempotently", async () => {
+    const customerId = "cust-plat";
+    seedCustomer(sqlite, customerId);
+    sqlite.prepare("UPDATE customers SET name = ? WHERE id = ?").run("Platform Co", customerId);
+    sqlite
+      .prepare(
+        "INSERT INTO sites (id, customer_id, name, url, status, provider, hosting, created_at, updated_at) VALUES ('site-plat', ?, 'Platform', 'https://site-plat.weareheadless.site', 'ready', 'emdash', 'platform', '2026-12-01T00:00:00Z', '2026-12-01T00:00:00Z')",
+      )
+      .run(customerId);
+    sqlite
+      .prepare(
+        "INSERT INTO tenant_provisioning (customer_id, step, state, attempts, updated_at) VALUES (?, 'crawlseo_project', 'done', 1, '2026-12-01T00:00:00Z')",
+      )
+      .run(customerId);
+
+    const { requestPlatformSiteProvisioning } = await import("@/lib/tenant-provisioning");
+    const database = state.database as Parameters<typeof requestPlatformSiteProvisioning>[0];
+    await requestPlatformSiteProvisioning(database, customerId, "site-plat");
+    expect((await readTenantProvisioning(database, customerId)).map((row) => row.step)).toEqual([
+      "crawlseo_project",
+      "crawlseo_site:site-plat",
+      "site_repo:site-plat",
+      "workspace:site-plat",
+    ]);
+
+    env.set("GITHUB_CODE_TOKEN", "github-code-fixture");
+    env.set("GITHUB_PLATFORM_REPO", "weareheadless/platform");
+    const calls: Array<{ method: string; path: string }> = [];
+    const platformEntry = { path: "package.json", mode: "100644", type: "blob", sha: "a".repeat(40) };
+    const json = (value: unknown, status = 200) => new Response(JSON.stringify(value), { status, headers: { "content-type": "application/json" } });
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: string | URL | Request, init?: RequestInit) => {
+        const url = new URL(String(input));
+        const method = (init?.method ?? "GET").toUpperCase();
+        const path = url.pathname;
+        calls.push({ method, path });
+        if (url.hostname === "crawlseo.test") {
+          if (method === "PUT" && path.endsWith("/tenants/cust-plat/sites/site-plat")) {
+            return json({ siteId: "crawl-plat", created: true, crawlQueued: true, vitalsQueued: false });
+          }
+          return json({});
+        }
+        if (method === "GET" && path === "/repos/weareheadless/platform/git/ref/heads/main") return json({ object: { sha: "b".repeat(40) } });
+        if (method === "GET" && path === `/repos/weareheadless/platform/git/commits/${"b".repeat(40)}`) return json({ tree: { sha: "c".repeat(40) } });
+        if (method === "GET" && path === `/repos/weareheadless/platform/git/trees/${"c".repeat(40)}`) return json({ tree: [{ path: "front", type: "tree", sha: "d".repeat(40) }] });
+        if (method === "GET" && path === `/repos/weareheadless/platform/git/trees/${"d".repeat(40)}`) return json({ truncated: false, tree: [platformEntry] });
+        if (method === "GET" && path.startsWith("/repos/weareheadless/platform/git/blobs/")) return new Response("export {}", { status: 200 });
+        if (method === "GET" && path === "/repos/weareheadless/site-plat-site") return json({ message: "Not Found" }, 404);
+        if (method === "POST" && path === "/orgs/weareheadless/repos") return json({ full_name: "weareheadless/site-plat-site", private: true }, 201);
+        if (method === "POST" && path === "/repos/weareheadless/site-plat-site/git/blobs") return json({ sha: "e".repeat(40) }, 201);
+        if (method === "POST" && path === "/repos/weareheadless/site-plat-site/git/trees") return json({ sha: "f".repeat(40) }, 201);
+        if (method === "POST" && path === "/repos/weareheadless/site-plat-site/git/commits") return json({ sha: "1".repeat(40) }, 201);
+        if (method === "POST" && path === "/repos/weareheadless/site-plat-site/git/refs") return json({ ref: "refs/heads/main" }, 201);
+        if (method === "PATCH" && path === "/repos/weareheadless/site-plat-site") return json({ default_branch: "main" });
+        if (method === "GET" && path === "/repos/weareheadless/site-plat-site/git/ref/heads/main") return json({ message: "Not Found" }, 404);
+        return json({ body: {} });
+      }),
+    );
+
+    const builder = (await import("@/lib/tenant-provisioning")).ensureTenantProvisioned;
+    const rows = await builder(database, customerId);
+    const byStep = new Map(rows.map((row) => [row.step, row]));
+    expect(byStep.get("crawlseo_site:site-plat")?.state).toBe("done");
+    expect(byStep.get("site_repo:site-plat")?.state).toBe("done");
+    expect(byStep.get("workspace:site-plat")?.state).toBe("done");
+    expect(JSON.parse(byStep.get("site_repo:site-plat")?.detail ?? "{}")).toMatchObject({
+      repository: "weareheadless/site-plat-site",
+      templateBasis: "default",
+    });
+    expect(sqlite.prepare("SELECT code_repo FROM sites WHERE id = 'site-plat'").get()).toEqual({ code_repo: "weareheadless/site-plat-site" });
+    const agent = sqlite.prepare("SELECT workspace_id, token, token_sealed FROM site_agents WHERE site_id = 'site-plat'").get() as {
+      workspace_id: string;
+      token: string | null;
+      token_sealed: string;
+    };
+    expect(agent.workspace_id).toBe("site-plat");
+    expect(agent.token).toBeNull();
+    expect(agent.token_sealed).not.toContain("token");
+
+    // Re-running does no further external work.
+    const before = calls.length;
+    const again = await builder(database, customerId);
+    expect(again.every((row) => row.state === "done")).toBe(true);
+    expect(calls.length).toBe(before);
+  });
+
+  it("does not queue platform steps for a Wix site", async () => {
+    seedCustomer(sqlite, "cust-w");
+    sqlite
+      .prepare(
+        "INSERT INTO sites (id, customer_id, name, url, status, provider, hosting, created_at, updated_at) VALUES ('site-w', 'cust-w', 'Wix', 'https://www.wix.test', 'ready', 'wix', 'wix', '2026-12-01T00:00:00Z', '2026-12-01T00:00:00Z')",
+      )
+      .run();
+    const { requestPlatformSiteProvisioning } = await import("@/lib/tenant-provisioning");
+    const database = state.database as Parameters<typeof requestPlatformSiteProvisioning>[0];
+    await requestPlatformSiteProvisioning(database, "cust-w", "site-w");
+    const steps = (await readTenantProvisioning(database, "cust-w")).map((row) => row.step);
+    expect(steps).toEqual([]);
+  });
+});

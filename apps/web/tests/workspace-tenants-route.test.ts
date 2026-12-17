@@ -163,6 +163,7 @@ describe("GET /api/internal/workspace-tenants", () => {
       branch: "develop",
       siteUrl: "https://www.site-a.example",
       siteId: "site-a",
+      hosting: "wix",
       bearerSha256: sha256("bearer-legacy-a"),
       wix: {
         siteId: "wix-site-a",
@@ -181,6 +182,7 @@ describe("GET /api/internal/workspace-tenants", () => {
       branch: "main",
       siteUrl: "https://site-d.example.test",
       siteId: "site-d",
+      hosting: "platform",
       bearerSha256: sha256("bearer-sealed-d"),
     });
     expect(d).not.toHaveProperty("wix");

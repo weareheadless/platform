@@ -32,6 +32,7 @@ export type WorkspaceTenant = {
   branch: string;
   siteUrl: string;
   siteId: string;
+  hosting: "platform" | "wix" | "worker";
   bearerSha256: string;
   wix?: WorkspaceWix;
 };
@@ -45,6 +46,7 @@ type Row = {
   siteName: string | null;
   siteUrl: string;
   provider: string;
+  hosting: string;
   external_ref: string | null;
   code_repo: string;
   customerName: string | null;
@@ -53,6 +55,12 @@ type Row = {
   token_sealed: string | null;
   config_json: string | null;
 };
+
+function hostingOf(provider: string, hosting: string | null | undefined): "platform" | "wix" | "worker" {
+  if (provider === "wix" && (hosting === null || hosting === undefined || hosting === "platform")) return "wix";
+  if (hosting === "platform" || hosting === "wix" || hosting === "worker") return hosting;
+  return provider === "wix" ? "wix" : "platform";
+}
 
 async function sha256Hex(value: string): Promise<string> {
   const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value));
@@ -100,7 +108,7 @@ export async function listWorkspaceTenants(database: D1Database): Promise<Worksp
     await database
       .prepare(
         `SELECT s.id AS siteId, s.customer_id AS customerId, s.name AS siteName, s.url AS siteUrl,
-                s.provider, s.external_ref, s.code_repo, c.name AS customerName,
+                s.provider, s.hosting, s.external_ref, s.code_repo, c.name AS customerName,
                 a.workspace_id, a.token AS legacyToken, a.token_sealed,
                 sc.config_json
            FROM sites s
@@ -132,6 +140,7 @@ export async function listWorkspaceTenants(database: D1Database): Promise<Worksp
       branch: configuredBranch(stored.config),
       siteUrl: (row.siteUrl ?? "").trim().replace(/\/$/, ""),
       siteId: row.siteId,
+      hosting: hostingOf(row.provider, row.hosting),
       bearerSha256: await sha256Hex(bearer),
       ...(wix ? { wix } : {}),
     });

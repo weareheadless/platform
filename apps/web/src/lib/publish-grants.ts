@@ -314,3 +314,40 @@ export async function readWixAppId(database: D1Database, siteId: string): Promis
     return "";
   }
 }
+
+/** A site's hosting, with the provider-derived default for callers holding an older row shape. */
+export function siteHosting(site: { provider: string; hosting?: string | null }): "platform" | "wix" | "worker" {
+  // Rows written before migration 0059 (or fixtures that omit hosting) keep their provider meaning.
+  if (site.provider === "wix" && (site.hosting === null || site.hosting === undefined || site.hosting === "platform")) return "wix";
+  if (site.hosting === "platform" || site.hosting === "wix" || site.hosting === "worker") return site.hosting;
+  return site.provider === "wix" ? "wix" : "platform";
+}
+
+/**
+ * Whether this platform site publishes through its tenant workspace container.
+ *
+ * A platform site has no publish credential of its own: the container builds the granted commit,
+ * packs the front and uploads the artifact to the dashboard, which holds the sites credential and
+ * installs it on that site only. It needs its workspace row; a platform site without one keeps
+ * the legacy hosted workflow until the workspace exists.
+ */
+export async function isPlatformWorkspaceSite(
+  database: D1Database,
+  site: { id: string; provider: string; hosting?: string | null },
+): Promise<boolean> {
+  if (siteHosting(site) !== "platform") return false;
+  try {
+    return Boolean(await readSiteAgent(database, site.id));
+  } catch {
+    return false;
+  }
+}
+
+/** One switch for every site that publishes in its tenant container (platform or Wix hosting). */
+export async function isContainerPublishSite(
+  database: D1Database,
+  site: { id: string; provider: string; customer_id: string; hosting?: string | null },
+): Promise<boolean> {
+  if (siteHosting(site) === "wix") return isWixWorkspaceSite(database, site);
+  return isPlatformWorkspaceSite(database, site);
+}

@@ -344,7 +344,7 @@ describe("the workspace's one review", () => {
     expect(await render("site-h")).toContain("Roll back");
 
     // A row built by the site-repository workflow is not a hosted rollback target.
-    sqlite.prepare("UPDATE site_releases SET repo = 'owner/site' WHERE id = 'rel-old'").run();
+    sqlite.prepare("UPDATE site_releases SET repo = 'owner/site', run_id = '77' WHERE id = 'rel-old'").run();
     expect(await render("site-h")).not.toContain("Roll back");
   });
 
