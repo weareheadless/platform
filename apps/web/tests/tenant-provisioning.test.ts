@@ -1,5 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import type { D1Database, D1PreparedStatement } from "@/lib/d1";
+
 const env = vi.hoisted(() => new Map<string, string>());
 const state = vi.hoisted(() => ({ database: null as unknown, deleteOrganization: vi.fn() }));
 
@@ -634,6 +636,63 @@ describe("deleteCustomer", () => {
     expect(sqlite.prepare("SELECT COUNT(*) AS n FROM customers WHERE id = 'cust-del'").get()).toEqual({ n: 0 });
   });
 
+  it("counts and deletes integration_cache rows under a 100-character prefix without a long LIKE pattern", async () => {
+    env.set("EDITORIAL_URL", "https://editorial.test");
+    env.set("EDITORIAL_TOKEN", "fixture-editorial-token");
+    const customerId = "cust-long-prefix";
+    const projectId = `platform:${"p".repeat(90)}_`;
+    expect(projectId).toHaveLength(100);
+    seedCustomer(sqlite, customerId);
+    seedBinding(sqlite, customerId, "crawlseo_project", projectId);
+    seedBinding(sqlite, customerId, "editorial_tenant", customerId);
+    const prefix = `crawlseo:/api/internal/platform/projects/${projectId}/`;
+    const insertCache = sqlite.prepare("INSERT INTO integration_cache (key, body, fetched_at) VALUES (?, '{}', '2026-12-01T00:00:00Z')");
+    insertCache.run(`${prefix}overview`);
+    insertCache.run(`${prefix}analytics?window=30`);
+    // A sibling project sharing the prefix up to its last character, and an unrelated project.
+    insertCache.run(`crawlseo:/api/internal/platform/projects/${projectId}x/overview`);
+    insertCache.run("crawlseo:/api/internal/platform/projects/other-project/overview");
+    handler = (call) => {
+      if (call.method === "DELETE" && call.url.startsWith("https://editorial.test/v1/tenants/cust-long-prefix")) {
+        return { body: { posts: 0 } };
+      }
+      return { body: {} };
+    };
+
+    // D1 rejects LIKE patterns beyond ~56 characters with SQLITE_ERROR 7500.
+    const guarded = (database: D1Database): D1Database => {
+      const wrap = (statement: D1PreparedStatement, query: string): D1PreparedStatement => ({
+        bind: (...values) => {
+          if (/\bLIKE\b/i.test(query) && values.some((value) => typeof value === "string" && value.length >= 56)) {
+            throw new Error("D1_ERROR: LIKE or GLOB pattern too complex: SQLITE_ERROR");
+          }
+          return wrap(statement.bind(...values), query);
+        },
+        first: () => statement.first(),
+        all: () => statement.all(),
+        run: () => statement.run(),
+      });
+      return {
+        prepare: (query) => wrap(database.prepare(query), query),
+        batch: (statements) => database.batch(statements),
+      };
+    };
+    const database = guarded(state.database as D1Database);
+
+    const dry = await deleteCustomer(database, customerId);
+    expect(dry.counts.integration_cache).toBe(2);
+    expect(dry.counts.customers).toBe(1);
+
+    const applied = await deleteCustomer(database, customerId, { apply: true });
+    expect(applied.dryRun).toBe(false);
+    expect(sqlite.prepare("SELECT COUNT(*) AS n FROM integration_cache WHERE substr(key, 1, ?) = ?").get(prefix, prefix)).toEqual({ n: 0 });
+    expect(sqlite.prepare("SELECT key FROM integration_cache ORDER BY key").all()).toEqual([
+      { key: "crawlseo:/api/internal/platform/projects/other-project/overview" },
+      { key: `crawlseo:/api/internal/platform/projects/${projectId}x/overview` },
+    ]);
+    expect(sqlite.prepare("SELECT COUNT(*) AS n FROM customers WHERE id = ?").get(customerId)).toEqual({ n: 0 });
+  });
+
   it("refuses to delete a customer with an active subscription", async () => {
     seedDeletable("cust-del");
     sqlite.prepare("UPDATE subscriptions SET status = 'active' WHERE customer_id = 'cust-del'").run();
@@ -641,6 +700,29 @@ describe("deleteCustomer", () => {
     await expect(deleteCustomer(database, "cust-del", { apply: true })).rejects.toBeInstanceOf(DeprovisionRefused);
     expect(state.deleteOrganization).not.toHaveBeenCalled();
     expect(sqlite.prepare("SELECT COUNT(*) AS n FROM customers WHERE id = 'cust-del'").get()).toEqual({ n: 1 });
+  });
+
+  it("ops DELETE returns 500 with the failing step and a secret-free reason", async () => {
+    env.set("OPS_TOKEN", "fixture-ops-token");
+    seedBinding(sqlite, "cust-a", "crawlseo_project", "proj-1");
+    handler = (call) => {
+      if (call.method === "DELETE" && call.url.endsWith("/tenants/cust-a")) {
+        return { status: 500, body: { error: "upstream exploded Bearer super-secret-token-value" } };
+      }
+      return { body: {} };
+    };
+    const response = await opsDelete(
+      new Request("https://platform.test/api/ops/tenant-provision?customerId=cust-a", {
+        method: "DELETE",
+        headers: { authorization: "Bearer fixture-ops-token" },
+      }),
+    );
+    expect(response.status).toBe(500);
+    const body = (await response.json()) as { error: string; step: string; reason: string };
+    expect(body.error).toBe("deprovision_failed");
+    expect(body.step).toBe("crawlseo_retire");
+    expect(body.reason).toContain("500");
+    expect(JSON.stringify(body)).not.toContain("super-secret-token-value");
   });
 
   it("aborts apply on an Editorial 409 before deleting any dashboard row or Clerk organization", async () => {

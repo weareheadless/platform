@@ -75,10 +75,69 @@ export type OwnerContextResult =
   | { state: "conflict" }
   | { state: "ok"; body: OwnerContextBody };
 
+type SiteBindingRow = { system: string; value: string; note: string | null };
+
+/**
+ * Resolve the one `crawlseo_site` binding this owner-context read names.
+ *
+ * Older accounts carry a single binding with no note. Provisioned accounts carry one binding
+ * per dashboard site, noted `site:<dashboard site id>`. An explicit reference may name either
+ * the dashboard site id (through the note) or the issued CrawlSEO site id (through the value).
+ * Without one, several bindings are resolved through the primary dashboard site: the site with
+ * a verified custom domain, else the oldest ready site. An ambiguous or unmapped set is still
+ * a conflict, never a first-row pick.
+ */
+async function resolveSiteBinding(
+  database: Awaited<ReturnType<typeof db>>,
+  customerId: string,
+  bindings: SiteBindingRow[],
+  requested: string | null,
+): Promise<{ state: "ok"; value: string | null } | { state: "conflict" }> {
+  const siteBindings = bindings.filter((binding) => binding.system === "crawlseo_site");
+  if (requested) {
+    const direct = siteBindings.filter(
+      (binding) => binding.value === requested || binding.note === `site:${requested}`,
+    );
+    if (direct.length === 1) return { state: "ok", value: direct[0]!.value };
+    if (direct.length > 1) return { state: "conflict" };
+    // A legacy single-site binding carries no note; a dashboard site id naming this account's
+    // only site still resolves, without inventing a mapping for an ambiguous set.
+    if (siteBindings.length === 1) {
+      const row = await database
+        .prepare("SELECT id FROM sites WHERE id = ?1 AND customer_id = ?2")
+        .bind(requested, customerId)
+        .first<{ id: string }>();
+      if (row) return { state: "ok", value: siteBindings[0]!.value };
+    }
+    return { state: "conflict" };
+  }
+  if (siteBindings.length === 0) return { state: "ok", value: null };
+  if (siteBindings.length === 1) return { state: "ok", value: siteBindings[0]!.value };
+
+  const rows = (
+    await database
+      .prepare(
+        `SELECT id, status, domain, domain_status
+           FROM sites
+          WHERE customer_id = ?1
+          ORDER BY created_at, id`,
+      )
+      .bind(customerId)
+      .all<{ id: string; status: string; domain: string | null; domain_status: string | null }>()
+  ).results;
+  const ready = (rows ?? []).filter((row) => row.status === "ready");
+  const primary =
+    ready.find((row) => row.domain_status === "active" && Boolean(row.domain?.trim())) ?? ready[0];
+  if (!primary) return { state: "conflict" };
+  const own = siteBindings.filter((binding) => binding.note === `site:${primary.id}`);
+  return own.length === 1 ? { state: "ok", value: own[0]!.value } : { state: "conflict" };
+}
+
 export async function readOwnerContext(
   database: Awaited<ReturnType<typeof db>>,
   tenantId: string,
   projectId: string,
+  siteId?: string | null,
 ): Promise<OwnerContextResult> {
   // The project binding is the way in, because the caller names the project it is composing for.
   // The unique index on (system, value) means there is at most one row, and the customer it names
@@ -91,17 +150,18 @@ export async function readOwnerContext(
 
   const bindings = await readBindings(database, owner.customer_id);
   const projects = bindings.filter((binding) => binding.system === "crawlseo_project");
-  const sites = bindings.filter((binding) => binding.system === "crawlseo_site");
   // The same refusal `publishOwnerKnowledge` makes: pick one and an article gets written for one
   // site and published for another, so an unresolvable mapping is answered as a conflict, not as
   // the first row.
-  if (projects.length !== 1 || projects[0]!.value !== projectId || sites.length > 1) return { state: "conflict" };
-  const siteId = sites[0]?.value ?? null;
+  if (projects.length !== 1 || projects[0]!.value !== projectId) return { state: "conflict" };
+  const site = await resolveSiteBinding(database, owner.customer_id, bindings, siteId?.trim() || null);
+  if (site.state === "conflict") return { state: "conflict" };
+  const resolvedSiteId = site.value;
   // A site binding that repeats the project binding is a copied id, not a mapping: CrawlSEO issues
   // site ids and project ids from different tables. Passing it on would make the provider read a
   // site that does not exist and report "not crawled", so the operator would go and re-crawl
   // instead of fixing the mapping.
-  if (siteId !== null && siteId === projects[0]?.value) return { state: "conflict" };
+  if (resolvedSiteId !== null && resolvedSiteId === projects[0]?.value) return { state: "conflict" };
 
   const profile = await readProfile(database, owner.customer_id);
   if (!profile || profile.customer_id !== owner.customer_id) return { state: "not-found" };
@@ -125,7 +185,7 @@ export async function readOwnerContext(
     schemaVersion: OWNER_CONTEXT_SCHEMA,
     kind: "owner_context",
     tenantId,
-    siteId,
+    siteId: resolvedSiteId,
     projectId,
     profile: {
       profileId: profile.id,
