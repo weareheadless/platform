@@ -282,6 +282,23 @@ async function copyBlob(token: string, template: FrontTemplate, targetRepo: stri
   return body.sha;
 }
 
+/**
+ * GitHub's Git Data API refuses blobs, trees and refs on a repository with no commits ("Git
+ * Repository is empty", 409). A one-file Contents API commit gives it the first commit object;
+ * `populateRepo` then replaces main with the template's root commit.
+ */
+async function initializeEmptyRepo(token: string, repository: string): Promise<void> {
+  const response = await github(token, `/repos/${repository}/contents/.wh-initialize`, {
+    method: "PUT",
+    body: {
+      message: "Initialize site front repository",
+      content: btoa("initializing\n"),
+      branch: "main",
+    },
+  });
+  if (!response.ok) throw new SiteRepoError("repo_init_refused");
+}
+
 async function populateRepo(token: string, targetRepo: string, template: FrontTemplate): Promise<void> {
   const blobs = await mapLimit(template.entries, 8, async (entry) => ({
     path: entry.path,
@@ -305,11 +322,11 @@ async function populateRepo(token: string, targetRepo: string, template: FrontTe
   });
   const commitBody = await jsonOf<{ sha?: string }>(commitResponse, "commit_create_refused");
   if (!commitBody.sha || !COMMIT.test(commitBody.sha)) throw new SiteRepoError("commit_create_refused");
-  const refResponse = await github(token, `/repos/${targetRepo}/git/refs`, {
-    method: "POST",
-    body: { ref: "refs/heads/main", sha: commitBody.sha },
+  const refResponse = await github(token, `/repos/${targetRepo}/git/refs/heads/main`, {
+    method: "PATCH",
+    body: { sha: commitBody.sha, force: true },
   });
-  if (!refResponse.ok && refResponse.status !== 422) throw new SiteRepoError("ref_create_refused");
+  if (!refResponse.ok) throw new SiteRepoError("ref_update_refused");
   // Keep the repository's default branch aligned with the ref the container clones. Best effort:
   // a failure here does not change the source that was written.
   await github(token, `/repos/${targetRepo}`, { method: "PATCH", body: { default_branch: "main" } }).catch(() => undefined);
@@ -349,6 +366,7 @@ export async function ensureSiteRepo(site: Pick<RepoTarget, "id" | "name">): Pro
     throw new SiteRepoError("repo_unreadable");
   }
 
+  await initializeEmptyRepo(token, repository);
   const template = await resolveFrontTemplate(platformRepo, site.id);
   await populateRepo(token, repository, template);
   return {

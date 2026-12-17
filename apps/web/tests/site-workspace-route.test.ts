@@ -142,6 +142,13 @@ function githubStub(options: {
         ? json({ message: "Git Repository is empty." }, 409)
         : json({ message: "Not Found" }, 404);
     }
+    if (method === "PUT" && path === `/repos/${target}/contents/.wh-initialize`) {
+      hasMain = true;
+      return json({ content: { path: ".wh-initialize" }, commit: { sha: "f".repeat(40) } }, 201);
+    }
+    if (method === "PATCH" && path === `/repos/${target}/git/refs/heads/main`) {
+      return json({ ref: "refs/heads/main", object: { sha: String(body?.sha ?? "") } });
+    }
     if (method === "POST" && path === `/repos/${target}/git/blobs`) {
       const content = Buffer.from(String(body?.content ?? ""), "base64").toString("utf8");
       const sha = createHash("sha1").update(content).digest("hex");
@@ -211,13 +218,15 @@ describe("POST /api/ops/site-workspace", () => {
     });
     expect(JSON.stringify(body)).not.toContain("github-code-fixture");
 
-    // Private repo creation, two blobs, one root commit on refs/heads/main.
+    // Private repo creation, initial Contents commit, two blobs, one root commit on main.
     const create = calls.find((call) => call.method === "POST" && call.path === "/orgs/weareheadless/repos");
     expect(create?.body).toMatchObject({ name: `${SITE_ID}-site`, private: true, auto_init: false });
+    const init = calls.find((call) => call.method === "PUT" && call.path === `/repos/weareheadless/${SITE_ID}-site/contents/.wh-initialize`);
+    expect(init?.body).toMatchObject({ branch: "main" });
     const blobs = calls.filter((call) => call.method === "POST" && call.path.endsWith("/git/blobs"));
     expect(blobs).toHaveLength(2);
-    const ref = calls.find((call) => call.method === "POST" && call.path.endsWith("/git/refs"));
-    expect(ref?.body).toMatchObject({ ref: "refs/heads/main" });
+    const ref = calls.find((call) => call.method === "PATCH" && call.path === `/repos/weareheadless/${SITE_ID}-site/git/refs/heads/main`);
+    expect(ref?.body).toMatchObject({ force: true });
     expect(calls.some((call) => call.path.includes("packages/sites"))).toBe(false);
 
     const site = await readSiteById(database, SITE_ID);
