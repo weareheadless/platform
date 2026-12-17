@@ -27,3 +27,21 @@ export async function requireSetting(name: string): Promise<string> {
   if (!value) throw new Error(`${name} is not configured on the Worker`);
   return value;
 }
+
+
+/**
+ * A Worker secret that may be a plain string (dev/test) or a Secrets Store
+ * binding. The store binding exposes `get()` and holds the value in the store;
+ * `process.env` is again only the local/test fallback.
+ */
+export async function secretSetting(name: string): Promise<string | undefined> {
+  const env = (await config()) as Record<string, unknown>;
+  const value = env[name];
+  if (typeof value === "string") return value;
+  if (value && typeof value === "object" && typeof (value as { get?: unknown }).get === "function") {
+    const resolved = await (value as { get(): Promise<unknown> }).get();
+    return typeof resolved === "string" ? resolved : undefined;
+  }
+  const fallback = process.env[name];
+  return typeof fallback === "string" ? fallback : undefined;
+}

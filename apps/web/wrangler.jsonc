@@ -15,8 +15,18 @@
     "enabled": true,
     "head_sampling_rate": 1
   },
+  // AI Gateway base for every model call; provider keys are BYOK in the gateway and the
+  // Worker holds only AI_GATEWAY_TOKEN, bound from the Secrets Store below.
+  "secrets_store_secrets": [
+    {
+      "binding": "AI_GATEWAY_TOKEN",
+      "store_id": "ba88b39e3bf346f0b2c4ebd4155a195d",
+      "secret_name": "ai-gateway-token"
+    }
+  ],
   "vars": {
     "NEXT_PUBLIC_SITE_URL": "https://app.weareheadless.com",
+    "AI_GATEWAY_URL": "https://gateway.ai.cloudflare.com/v1/a56e5e6ad51b52baa84d4c88a26c2161/weareheadless",
     "RELEASE_SHA": "dev",
     "CRAWLSEO_URL": "https://crawlseo.helloada.app/crawlseo",
     "CLOUDFLARE_ACCOUNT_ID": "a56e5e6ad51b52baa84d4c88a26c2161",
