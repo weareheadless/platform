@@ -219,6 +219,7 @@ function recordedService(overrides: { collectionEntryRejects?: boolean; readyEvi
         json: {
           post_id: "post_1",
           locale: "en",
+          deliverable: "article",
           title: "What is on the winter menu",
           body_markdown: "Soup, and more soup.",
           content_hash: "sha256:artifact-en",
@@ -466,6 +467,40 @@ describe("the executor with the real clients", () => {
     for (const path of stub.paths()) expect(path).not.toMatch(/publish|approve/);
   });
 
+  it("rejects an observed artifact whose deliverable does not match the pinned content kind before storing outputs", async () => {
+    const { database } = setup();
+    const stub = await startStub(recordedService());
+    other.push(stub);
+    const deps = realDeps(stub, database);
+
+    const job = await createContentJob(
+      database,
+      {
+        customerId: "tenant-a",
+        contentKind: "collection_entry",
+        instruction: "Add the winter menu as a collection entry",
+        destinationRef: "fixture-site",
+        target: { collection: "posts" },
+        locales: ["en"],
+        createdBy: "fixture-owner",
+      },
+      FIXED_NOW,
+    );
+    const claimed = await claimManualOccurrence(database, "tenant-a", job.id, { requestId: "request-collection-mismatch", now: FIXED_NOW });
+    const result = await drive(database, claimed!.run.id, deps);
+
+    // The producer answered with an article artifact for a collection_entry run. The pinned
+    // contentKind from the frozen definition rejects it before any outputs are stored.
+    expect(result.state).toBe("failed");
+    const stored = (await readContentJobRun(database, claimed!.run.id))!;
+    expect(stored.reasonCode).toBe("editorial_bad_response");
+    expect(stored.localeOutputsJson).toBeNull();
+    expect(stored.artifactHash).toBeNull();
+    expect(stub.requests.filter((request) => request.pathname === "/v1/generations/post_1")).toHaveLength(1);
+    expect(stub.requests.filter((request) => request.pathname.startsWith("/v1/posts/post_1/artifact/"))).toHaveLength(0);
+    for (const path of stub.paths()) expect(path).not.toMatch(/publish|approve/);
+  });
+
   it.each(["unchanged", "tenant", "brief"])("fences lost-submit replay: %s", async (change) => {
     const { database, sqlite } = setup();
     let generationPosts = 0;
@@ -515,7 +550,7 @@ describe("the executor with the real clients", () => {
         };
       }
       if (request.pathname === "/v1/posts/post_1/artifact/en") {
-        return { status: 200, json: { post_id: "post_1", locale: "en", title: "Reconciled", body_markdown: "Same key, one post.", content_hash: "sha256:artifact-en" } };
+        return { status: 200, json: { post_id: "post_1", locale: "en", deliverable: "article", title: "Reconciled", body_markdown: "Same key, one post.", content_hash: "sha256:artifact-en" } };
       }
       return { status: 501, json: { error: "not implemented" } };
     });

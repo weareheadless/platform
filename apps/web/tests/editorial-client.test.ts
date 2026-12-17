@@ -274,7 +274,7 @@ describe("submit", () => {
     expect(await client.submit(submitInput())).toMatchObject({
       state: "running", postId: "post-queued", code: "editorial_queued",
     });
-    expect(await client.observe({ generationKey: "key-1", postId: "post-queued", locales: ["en"], tenant: "fixture-editorial" }))
+    expect(await client.observe({ contentKind: "article", generationKey: "key-1", postId: "post-queued", locales: ["en"], tenant: "fixture-editorial" }))
       .toMatchObject({ state: "running", postId: "post-queued", code: "editorial_queued" });
   });
 
@@ -764,7 +764,7 @@ describe("market planning data in requirements.why_now", () => {
 describe("observe", () => {
   it("keeps polling while Editorial is working", async () => {
     const stub = await stubFor(() => ({ status: 200, json: envelope({ requestId: "post_1", state: "drafting", nextActions: ["wait", "cancel"] }) }));
-    const result = await clientFor(stub).observe({ generationKey: "key-1", postId: "post_1", tenant: "fixture-editorial" });
+    const result = await clientFor(stub).observe({ contentKind: "article", generationKey: "key-1", postId: "post_1", tenant: "fixture-editorial" });
     expect(result).toMatchObject({ state: "running", postId: "post_1" });
   });
 
@@ -787,11 +787,11 @@ describe("observe", () => {
       expect(request.pathname).toBe("/v1/posts/post_1/artifact/en-us");
       return {
         status: 200,
-        json: { post_id: "post_1", locale: "en-us", title: "The winter menu", body_markdown: "Soup, and more soup.", content_hash: "sha256:artifact-en" },
+        json: { post_id: "post_1", deliverable: "article", locale: "en-us", title: "The winter menu", body_markdown: "Soup, and more soup.", content_hash: "sha256:artifact-en" },
       };
     });
 
-    const result = await clientFor(stub).observe({ generationKey: "key-1", postId: "post_1", locales: ["en-US"], tenant: "fixture-editorial" });
+    const result = await clientFor(stub).observe({ contentKind: "article", generationKey: "key-1", postId: "post_1", locales: ["en-US"], tenant: "fixture-editorial" });
     expect(result).toMatchObject({
       state: "settled",
       postId: "post_1",
@@ -819,7 +819,7 @@ describe("observe", () => {
         evidence: { status: "supported", supported: 3, unassessed: 0, unsupported: 0 },
       }),
     }));
-    const result = await clientFor(stub).observe({ generationKey: "key-1", postId: "post_2", locales: ["en-US"], tenant: "fixture-editorial" });
+    const result = await clientFor(stub).observe({ contentKind: "article", generationKey: "key-1", postId: "post_2", locales: ["en-US"], tenant: "fixture-editorial" });
     expect(result).toMatchObject({
       state: "settled",
       assessment: "verified",
@@ -863,6 +863,7 @@ describe("observe", () => {
         status: 200,
         json: {
           post_id: "post_keyed",
+          deliverable: "article",
           locale,
           title: `Keyed ${locale}`,
           body_markdown: "Keyed body",
@@ -870,7 +871,7 @@ describe("observe", () => {
         },
       };
     });
-    const result = await clientFor(stub).observe({ generationKey: "key-1", postId: "post_keyed", locales: ["en-US", "es-419"], tenant: "fixture-editorial" });
+    const result = await clientFor(stub).observe({ contentKind: "article", generationKey: "key-1", postId: "post_keyed", locales: ["en-US", "es-419"], tenant: "fixture-editorial" });
     expect(result).toMatchObject({
       state: "settled",
       artifactHash: "sha256:keyed-en",
@@ -906,7 +907,7 @@ describe("observe", () => {
       }),
     }));
 
-    const result = await clientFor(stub).observe({ generationKey: "key-1", postId: "post_6", locales: ["en"], tenant: "fixture-editorial" });
+    const result = await clientFor(stub).observe({ contentKind: "collection_entry", generationKey: "key-1", postId: "post_6", locales: ["en"], tenant: "fixture-editorial" });
     if (result.state !== "settled") throw new Error(`expected settled, got ${result.state}`);
     expect(result.outputs[0]!.fields).toEqual([
       { slot: "title", value: "The winter menu" },
@@ -937,6 +938,7 @@ describe("observe", () => {
         status: 200,
         json: {
           post_id: "post_7",
+          deliverable: "collection_entry",
           locale: "en",
           content_hash: "sha256:artifact-en",
           fields: [
@@ -947,7 +949,7 @@ describe("observe", () => {
       };
     });
 
-    const result = await clientFor(stub).observe({ generationKey: "key-1", postId: "post_7", locales: ["en"], tenant: "fixture-editorial" });
+    const result = await clientFor(stub).observe({ contentKind: "collection_entry", generationKey: "key-1", postId: "post_7", locales: ["en"], tenant: "fixture-editorial" });
     if (result.state !== "settled") throw new Error(`expected settled, got ${result.state}`);
     expect(result.outputs[0]).toMatchObject({
       locale: "en",
@@ -957,6 +959,332 @@ describe("observe", () => {
         { slot: "slug", value: "winter-menu" },
       ],
     });
+  });
+
+  it("rejects wrong, missing or untyped artifact deliverables before reading or storing outputs", async () => {
+    const articleDocument = {
+      schemaVersion: "deliverable/1",
+      kind: "article",
+      locale: "en-us",
+      title: "Typed title",
+      body_markdown: "Typed body",
+    };
+    const collectionDocument = {
+      schemaVersion: "deliverable/1",
+      kind: "collection_entry",
+      locale: "en",
+      fields: [{ slot: "title", value: "The winter menu" }],
+    };
+    const cases: { name: string; contentKind: "article" | "collection_entry"; locale: string; deliverable?: string; document: Record<string, unknown> }[] = [
+      {
+        name: "collection job given an article deliverable",
+        contentKind: "collection_entry",
+        locale: "en",
+        deliverable: "article",
+        document: { ...articleDocument, locale: "en" },
+      },
+      {
+        name: "article job given a collection entry deliverable",
+        contentKind: "article",
+        locale: "en-us",
+        deliverable: "collection_entry",
+        document: { ...collectionDocument, locale: "en-us" },
+      },
+      {
+        name: "article deliverable missing entirely",
+        contentKind: "article",
+        locale: "en-us",
+        document: articleDocument,
+      },
+      {
+        name: "article document with a missing kind",
+        contentKind: "article",
+        locale: "en-us",
+        deliverable: "article",
+        document: { schemaVersion: "deliverable/1", locale: "en-us", title: "Typed title", body_markdown: "Typed body" },
+      },
+      {
+        name: "collection document claiming article kind",
+        contentKind: "collection_entry",
+        locale: "en",
+        deliverable: "collection_entry",
+        document: { ...articleDocument, locale: "en" },
+      },
+      {
+        name: "document locale conflicting with the artifact",
+        contentKind: "article",
+        locale: "en-us",
+        deliverable: "article",
+        document: { ...articleDocument, locale: "es-419" },
+      },
+      {
+        name: "document schema version missing",
+        contentKind: "article",
+        locale: "en-us",
+        deliverable: "article",
+        document: { kind: "article", locale: "en-us", title: "Typed title", body_markdown: "Typed body" },
+      },
+    ];
+    for (const entry of cases) {
+      const stub = await stubFor(() => ({
+        status: 200,
+        json: envelope({
+          requestId: "post_deliverable",
+          state: "ready",
+          outcome: "completed",
+          artifactsAvailable: true,
+          artifacts: [
+            artifact({
+              locale: entry.locale,
+              deliverable: entry.deliverable,
+              document: entry.document,
+            }),
+          ],
+          evidence: { status: "supported", supported: 2, unassessed: 0, unsupported: 0 },
+        }),
+      }));
+      const result = await clientFor(stub).observe({
+        generationKey: `key-${entry.name}`,
+        postId: "post_deliverable",
+        contentKind: entry.contentKind,
+        locales: [entry.locale],
+        tenant: "fixture-editorial",
+      });
+      expect(result, entry.name).toMatchObject({ state: "failed", postId: "post_deliverable", code: "editorial_bad_response" });
+      expect(result, entry.name).not.toHaveProperty("outputs");
+      expect(stub.paths(), entry.name).toEqual(["/v1/generations/post_deliverable"]);
+    }
+  });
+
+  it("rejects a fallback artifact whose deliverable or document identity conflicts with the pinned kind", async () => {
+    const cases: {
+      name: string;
+      contentKind: "article" | "collection_entry";
+      envelopeDeliverable: string;
+      fallback: Record<string, unknown>;
+    }[] = [
+      {
+        name: "fallback article for a collection entry job",
+        contentKind: "collection_entry",
+        envelopeDeliverable: "collection_entry",
+        fallback: { deliverable: "article" },
+      },
+      {
+        name: "fallback missing its deliverable",
+        contentKind: "article",
+        envelopeDeliverable: "article",
+        fallback: {},
+      },
+      {
+        name: "fallback document claiming the wrong kind",
+        contentKind: "article",
+        envelopeDeliverable: "article",
+        fallback: {
+          deliverable: "article",
+          document: {
+            schemaVersion: "deliverable/1",
+            kind: "collection_entry",
+            locale: "en-us",
+            fields: [{ slot: "title", value: "Wrong shape" }],
+          },
+        },
+      },
+    ];
+    for (const entry of cases) {
+      const stub = await stubFor((request) => {
+        if (request.pathname === "/v1/generations/post_fallback_kind") {
+          return {
+            status: 200,
+            json: envelope({
+              requestId: "post_fallback_kind",
+              state: "ready",
+              outcome: "completed",
+              artifactsAvailable: true,
+              artifacts: [
+                artifact({
+                  locale: "en-us",
+                  deliverable: entry.envelopeDeliverable,
+                  hash: "sha256:fallback-kind",
+                  document: {},
+                }),
+              ],
+              evidence: { status: "supported", supported: 2, unassessed: 0, unsupported: 0 },
+            }),
+          };
+        }
+        expect(request.pathname).toBe("/v1/posts/post_fallback_kind/artifact/en-us");
+        return {
+          status: 200,
+          json: {
+            post_id: "post_fallback_kind",
+            locale: "en-us",
+            title: "Fallback body",
+            body_markdown: "Fallback text",
+            content_hash: "sha256:fallback-kind",
+            ...entry.fallback,
+          },
+        };
+      });
+      const result = await clientFor(stub).observe({
+        generationKey: `key-${entry.name}`,
+        postId: "post_fallback_kind",
+        contentKind: entry.contentKind,
+        locales: ["en-US"],
+        tenant: "fixture-editorial",
+      });
+      expect(result, entry.name).toMatchObject({ state: "failed", postId: "post_fallback_kind", code: "editorial_bad_response" });
+      expect(result, entry.name).not.toHaveProperty("outputs");
+      expect(stub.paths(), entry.name).toEqual([
+        "/v1/generations/post_fallback_kind",
+        "/v1/posts/post_fallback_kind/artifact/en-us",
+      ]);
+    }
+  });
+
+  it("rejects unsolicited translation wrappers on envelope and fallback before storing outputs", async () => {
+    const articleDocument = {
+      schemaVersion: "deliverable/1",
+      kind: "article",
+      locale: "en-us",
+      title: "Typed title",
+      body_markdown: "Typed body",
+    };
+    const wrapper = (inner?: Record<string, unknown>) => ({
+      schemaVersion: "deliverable/1",
+      kind: "translation",
+      locale: "en-us",
+      parent: { artifact_hash: "sha256:parent-artifact-1234" },
+      targetKind: "article",
+      ...(inner === undefined ? {} : { document: inner }),
+    });
+    const cases: { name: string; document: Record<string, unknown> }[] = [
+      { name: "unexpected translation wrapping an original", document: wrapper(articleDocument) },
+      { name: "disguised wrong inner kind", document: wrapper({ ...articleDocument, kind: "collection_entry" }) },
+      { name: "disguised wrong inner locale", document: wrapper({ ...articleDocument, locale: "es-419" }) },
+      { name: "disguised wrong inner schema", document: wrapper({ ...articleDocument, schemaVersion: "deliverable/2" }) },
+      { name: "translation wrapper missing its payload", document: wrapper() },
+      { name: "nested translation wrapper", document: wrapper(wrapper(articleDocument)) },
+    ];
+    for (const surface of ["envelope", "fallback"] as const) {
+      for (const entry of cases) {
+        const stub = await stubFor((request) => {
+          if (request.pathname === "/v1/generations/post_translation_wrapper") {
+            return {
+              status: 200,
+              json: envelope({
+                requestId: "post_translation_wrapper",
+                state: "ready",
+                outcome: "completed",
+                artifactsAvailable: true,
+                artifacts: [
+                  artifact({
+                    locale: "en-us",
+                    deliverable: "article",
+                    hash: "sha256:translation-wrapper",
+                    document: surface === "envelope" ? entry.document : {},
+                  }),
+                ],
+                evidence: { status: "supported", supported: 2, unassessed: 0, unsupported: 0 },
+              }),
+            };
+          }
+          return {
+            status: 200,
+            json: {
+              post_id: "post_translation_wrapper",
+              locale: "en-us",
+              deliverable: "article",
+              title: "Wrapped body",
+              body_markdown: "Wrapped text",
+              content_hash: "sha256:translation-wrapper",
+              document: entry.document,
+            },
+          };
+        });
+        const result = await clientFor(stub).observe({
+          generationKey: `key-${surface}-${entry.name}`,
+          postId: "post_translation_wrapper",
+          contentKind: "article",
+          locales: ["en-US"],
+          tenant: "fixture-editorial",
+        });
+        expect(result, `${surface}: ${entry.name}`).toMatchObject({
+          state: "failed",
+          postId: "post_translation_wrapper",
+          code: "editorial_bad_response",
+        });
+        expect(result, `${surface}: ${entry.name}`).not.toHaveProperty("outputs");
+        expect(stub.paths(), `${surface}: ${entry.name}`).toEqual(
+          surface === "envelope"
+            ? ["/v1/generations/post_translation_wrapper"]
+            : [
+                "/v1/generations/post_translation_wrapper",
+                "/v1/posts/post_translation_wrapper/artifact/en-us",
+              ],
+        );
+      }
+    }
+  });
+
+  it("accepts a producer-shaped collection fallback document with matching kind, locale and fields", async () => {
+    const stub = await stubFor((request) => {
+      if (request.pathname === "/v1/generations/post_collection_fallback") {
+        return {
+          status: 200,
+          json: envelope({
+            requestId: "post_collection_fallback",
+            state: "ready",
+            outcome: "completed",
+            artifactsAvailable: true,
+            artifacts: [artifact({ locale: "en", deliverable: "collection_entry", hash: "sha256:collection-fallback" })],
+            evidence: { status: "supported", supported: 2, unassessed: 0, unsupported: 0 },
+          }),
+        };
+      }
+      expect(request.pathname).toBe("/v1/posts/post_collection_fallback/artifact/en");
+      return {
+        status: 200,
+        json: {
+          post_id: "post_collection_fallback",
+          locale: "en",
+          deliverable: "collection_entry",
+          title: "The winter menu",
+          body_markdown: "",
+          content_hash: "sha256:collection-fallback",
+          document: {
+            schemaVersion: "deliverable/1",
+            kind: "collection_entry",
+            locale: "en",
+            title: "The winter menu",
+            fields: [
+              { slot: "title", value: "The winter menu" },
+              { slot: "slug", value: "winter-menu" },
+            ],
+          },
+        },
+      };
+    });
+    const result = await clientFor(stub).observe({
+      generationKey: "key-collection-fallback",
+      postId: "post_collection_fallback",
+      contentKind: "collection_entry",
+      locales: ["en"],
+      tenant: "fixture-editorial",
+    });
+    if (result.state !== "settled") throw new Error(`expected settled, got ${result.state}`);
+    expect(result.assessment).toBe("verified");
+    expect(result.outputs).toEqual([
+      {
+        locale: "en",
+        title: "The winter menu",
+        body: "",
+        hash: "sha256:collection-fallback",
+        fields: [
+          { slot: "title", value: "The winter menu" },
+          { slot: "slug", value: "winter-menu" },
+        ],
+      },
+    ]);
   });
 
   it("yields no fields for a document that is not a field list", async () => {
@@ -974,7 +1302,7 @@ describe("observe", () => {
       }),
     }));
 
-    const result = await clientFor(stub).observe({ generationKey: "key-1", postId: "post_8", locales: ["en-US"], tenant: "fixture-editorial" });
+    const result = await clientFor(stub).observe({ contentKind: "article", generationKey: "key-1", postId: "post_8", locales: ["en-US"], tenant: "fixture-editorial" });
     if (result.state !== "settled") throw new Error(`expected settled, got ${result.state}`);
     expect(result.outputs[0]).not.toHaveProperty("fields");
   });
@@ -995,7 +1323,7 @@ describe("observe", () => {
       };
     });
 
-    const result = await clientFor(stub).observe({ generationKey: "key-1", postId: "post_3", tenant: "fixture-editorial" });
+    const result = await clientFor(stub).observe({ contentKind: "article", generationKey: "key-1", postId: "post_3", tenant: "fixture-editorial" });
     expect(result).toMatchObject({ state: "held", postId: "post_3", code: "editorial_held" });
     if (result.state !== "held") return;
     expect(result.detail).toContain("no_thesis");
@@ -1008,7 +1336,7 @@ describe("observe", () => {
       ["cancelled", "", "editorial_failed"],
     ] as const) {
       const stub = await stubFor(() => ({ status: 200, json: envelope({ requestId: "post_4", state, error }) }));
-      const result = await clientFor(stub).observe({ generationKey: "key-1", postId: "post_4", tenant: "fixture-editorial" });
+      const result = await clientFor(stub).observe({ contentKind: "article", generationKey: "key-1", postId: "post_4", tenant: "fixture-editorial" });
       expect(result).toMatchObject({ state: "failed", postId: "post_4", code });
     }
   });
@@ -1043,10 +1371,10 @@ describe("observe", () => {
       }
       const locale = request.pathname.split("/").pop()!;
       const hash = locale === "en-us" ? "sha256:artifact-en" : "sha256:artifact-es";
-      return { status: 200, json: { post_id: "post_5", locale, title: `Title ${locale}`, body_markdown: `Body ${locale}`, content_hash: hash } };
+      return { status: 200, json: { post_id: "post_5", deliverable: "article", locale, title: `Title ${locale}`, body_markdown: `Body ${locale}`, content_hash: hash } };
     });
 
-    const result = await clientFor(stub).observe({ generationKey: "key-1", postId: "post_5", locales: ["en-US", "es-419"], tenant: "fixture-editorial" });
+    const result = await clientFor(stub).observe({ contentKind: "article", generationKey: "key-1", postId: "post_5", locales: ["en-US", "es-419"], tenant: "fixture-editorial" });
     if (result.state !== "settled") throw new Error(`expected settled, got ${result.state}`);
     expect(result.outputs.map((output) => output.locale)).toEqual(["en-US", "es-419"]);
     expect(result.outputs.map((output) => output.hash)).toEqual(["sha256:artifact-en", "sha256:artifact-es"]);
@@ -1068,11 +1396,11 @@ describe("observe", () => {
     const stub = await stubFor((request) => {
       if (request.pathname === "/v1/generations") return { status: 202, json: envelope() };
       if (request.pathname === "/v1/generations/post_1") return { status: 200, json: envelope({ requestId: "post_1", state: "ready", artifactsAvailable: true, artifacts: [artifact()], outcome: "completed", evidence: { status: "supported" } }) };
-      return { status: 200, json: { post_id: "post_1", locale: "en-us", title: "T", body_markdown: "B", content_hash: "sha256:artifact-en" } };
+      return { status: 200, json: { post_id: "post_1", deliverable: "article", locale: "en-us", title: "T", body_markdown: "B", content_hash: "sha256:artifact-en" } };
     });
     const client = clientFor(stub);
     await client.submit(submitInput());
-    await client.observe({ generationKey: "generation-key-1", postId: "post_1", tenant: "fixture-editorial" });
+    await client.observe({ contentKind: "article", generationKey: "generation-key-1", postId: "post_1", tenant: "fixture-editorial" });
     for (const path of stub.paths()) {
       expect(path).not.toMatch(/publish|approve/);
       expect(path).not.toContain("generation-key-1");
@@ -1101,6 +1429,7 @@ describe("observe", () => {
         status: 200,
         json: {
           post_id: "post_stale",
+          deliverable: "article",
           locale: "en-us",
           title: "Fresh body",
           body_markdown: "This text is not what the envelope hash signed.",
@@ -1110,6 +1439,7 @@ describe("observe", () => {
     });
 
     const result = await clientFor(stub).observe({
+      contentKind: "article",
       generationKey: "key-stale",
       postId: "post_stale",
       locales: ["en-US"],
@@ -1139,6 +1469,7 @@ describe("observe", () => {
         status: 200,
         json: {
           post_id: "post_fallback_hash",
+          deliverable: "article",
           locale: "en-us",
           title: "Fallback hash",
           body_markdown: "Body signed by the fallback read.",
@@ -1147,6 +1478,7 @@ describe("observe", () => {
       };
     });
     const result = await clientFor(stub).observe({
+      contentKind: "article",
       generationKey: "key-fallback-hash",
       postId: "post_fallback_hash",
       locales: ["en-US"],
@@ -1175,10 +1507,11 @@ describe("observe", () => {
           }),
         };
       }
-      return { status: 200, json: { post_id: "post_nohash", locale: "en-us", title: "Body", body_markdown: "Body text" } };
+      return { status: 200, json: { post_id: "post_nohash", deliverable: "article", locale: "en-us", title: "Body", body_markdown: "Body text" } };
     });
 
     const result = await clientFor(stub).observe({
+      contentKind: "article",
       generationKey: "key-nohash",
       postId: "post_nohash",
       locales: ["en-US"],
@@ -1222,6 +1555,7 @@ describe("observe", () => {
         status: 200,
         json: {
           post_id: "post_regional",
+          deliverable: "article",
           locale,
           title: `Title ${locale}`,
           body_markdown: `Body ${locale}`,
@@ -1231,6 +1565,7 @@ describe("observe", () => {
     });
 
     const result = await clientFor(stub).observe({
+      contentKind: "article",
       generationKey: "key-regional",
       postId: "post_regional",
       locales: ["es-419", "en-US"],
@@ -1273,6 +1608,7 @@ describe("observe", () => {
         status: 200,
         json: {
           post_id: "post_absent",
+          deliverable: "article",
           locale: "en-us",
           title: "Only English",
           body_markdown: "The Spanish draft is missing, but this draft is readable.",
@@ -1282,6 +1618,7 @@ describe("observe", () => {
     });
 
     const result = await clientFor(stub).observe({
+      contentKind: "article",
       generationKey: "key-absent",
       postId: "post_absent",
       locales: ["en-US", "es-419"],
@@ -1319,6 +1656,7 @@ describe("observe", () => {
     }));
 
     const result = await clientFor(stub).observe({
+      contentKind: "article",
       generationKey: "key-extra",
       postId: "post_extra",
       locales: ["en-US"],
@@ -1368,6 +1706,7 @@ describe("observe", () => {
         }),
       }));
       const result = await clientFor(stub).observe({
+        contentKind: "article",
         generationKey: `key-${entry.name}`,
         postId: "post_bad_locale",
         locales: entry.locales,
@@ -1383,6 +1722,7 @@ describe("observe", () => {
     for (const locales of [["en_US"], ["en-US", "EN-us"], []]) {
       const stub = await stubFor(() => ({ status: 200, json: envelope() }));
       const result = await clientFor(stub).observe({
+        contentKind: "article",
         generationKey: "key-bad-request-locales",
         postId: "post_bad_request",
         locales,
@@ -1406,6 +1746,7 @@ describe("observe", () => {
       }),
     }));
     const result = await clientFor(stub).observe({
+      contentKind: "article",
       generationKey: "key-hash-conflict",
       postId: "post_hash_conflict",
       locales: ["en-US"],
@@ -1461,6 +1802,7 @@ describe("observe", () => {
           status: 200,
           json: {
             post_id: "post_identity",
+            deliverable: "article",
             locale: "en-us",
             title: "Body",
             body_markdown: "Body text",
@@ -1470,6 +1812,7 @@ describe("observe", () => {
         };
       });
       const result = await clientFor(stub).observe({
+        contentKind: "article",
         generationKey: `key-${entry.name}`,
         postId: "post_identity",
         locales: ["en-US"],
@@ -1491,6 +1834,7 @@ describe("observe", () => {
       const input = {
         generationKey: "key-unpinned",
         postId: "post_unpinned",
+        contentKind: "article" as const,
         locales: ["en-US"],
         ...(tenant === undefined ? {} : { tenant }),
       };
@@ -1508,9 +1852,33 @@ describe("observe", () => {
     }
   });
 
+  it("fails closed before any read when the pinned content kind is missing or unknown", async () => {
+    for (const contentKind of [undefined, null, "", "video"]) {
+      const stub = await stubFor(() => ({
+        status: 200,
+        json: envelope({ requestId: "post_no_kind", state: "ready", outcome: "completed" }),
+      }));
+      const input = {
+        generationKey: "key-no-kind",
+        postId: "post_no_kind",
+        locales: ["en-US"],
+        tenant: "fixture-editorial",
+        ...(contentKind === undefined ? {} : { contentKind }),
+      };
+      const result = await clientFor(stub).observe(input as never);
+      expect(result, `kind=${String(contentKind)}`).toMatchObject({
+        state: "failed",
+        postId: "post_no_kind",
+        code: "editorial_bad_response",
+      });
+      expect(result, `kind=${String(contentKind)}`).not.toHaveProperty("outputs");
+      expect(stub.requests, `kind=${String(contentKind)}`).toHaveLength(0);
+    }
+  });
+
   it("fails a missing post id honestly instead of inventing a read-by-key route", async () => {
     const stub = await stubFor(() => ({ status: 200, json: envelope() }));
-    const result = await clientFor(stub).observe({ generationKey: "key-1", postId: null });
+    const result = await clientFor(stub).observe({ contentKind: "article", generationKey: "key-1", postId: null });
     expect(result).toMatchObject({ state: "failed", code: "editorial_not_found" });
     expect(stub.requests).toHaveLength(0);
   });
@@ -1534,6 +1902,7 @@ describe("observe", () => {
         status: 200,
         json: {
           post_id: "post_timeout_fallback",
+          deliverable: "article",
           locale: "en-us",
           title: "Slow",
           body_markdown: "Body",
@@ -1545,6 +1914,7 @@ describe("observe", () => {
     const result = await clientFor(stub, { timeoutMs: 40 }).observe({
       generationKey: "key-timeout-fallback",
       postId: "post_timeout_fallback",
+      contentKind: "article",
       locales: ["en-US"],
       tenant: "fixture-editorial",
     });
@@ -1554,7 +1924,7 @@ describe("observe", () => {
 
   it("keeps a transient observe failure non-terminal so the post is not lost", async () => {
     const stub = await stubFor(() => ({ status: 503, json: { error: "AdapterUnavailable" } }));
-    const result = await clientFor(stub).observe({ generationKey: "key-1", postId: "post_6", tenant: "fixture-editorial" });
+    const result = await clientFor(stub).observe({ contentKind: "article", generationKey: "key-1", postId: "post_6", tenant: "fixture-editorial" });
     expect(result).toMatchObject({ state: "running", postId: "post_6", code: "editorial_unavailable" });
   });
 });

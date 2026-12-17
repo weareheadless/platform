@@ -249,7 +249,7 @@ export class FakeEditorial implements EditorialClient {
     return result;
   }
 
-  async observe(input: { generationKey: string; postId: string | null; locales?: string[]; tenant?: string | null }): Promise<EditorialGeneration> {
+  async observe(input: Parameters<EditorialClient["observe"]>[0]): Promise<EditorialGeneration> {
     this.observeCalls += 1;
     return this.observeResult ?? this.stored.get(input.generationKey) ?? { state: "running", postId: input.postId };
   }

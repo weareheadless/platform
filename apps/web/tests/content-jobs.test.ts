@@ -27,7 +27,7 @@ import { destinationAuthorised, type DestinationAdapter } from "@/lib/content-de
 import { readContentJobMapping } from "@/lib/content-job-mapping";
 import { CmsDestination, FakeEditorial, FakeProvider, UnsupportedDestination, depsFor, fixedClock, FIXED_NOW } from "./fixtures/content-jobs-fakes";
 import { seedBinding, seedProfile, seedTenant, testDatabase } from "./fixtures/fake-d1";
-import type { D1Database } from "@/lib/d1";
+import type { D1Database, D1PreparedStatement } from "@/lib/d1";
 
 /**
  * The invariants of the content-job layer, exercised against the real migrations in SQLite.
@@ -408,6 +408,54 @@ describe("delivery", () => {
     expect(editorial.submitCalls).toHaveLength(1);
     const stored = (await readContentJobRun(database, run.id))!;
     expect(stored.deliveryReceipt).toBeTruthy();
+  });
+
+  it("refuses approval when the assessment is downgraded between the read and the update", async () => {
+    const { database, sqlite } = setup();
+    const job = await makeJob(database, { delivery: "publish" });
+    const run = await claim(database, job.id);
+    const cms = new CmsDestination();
+    const deps = mappedDeps(database, cms, new FakeProvider(), new FakeEditorial("verified"));
+    const waiting = await drive(database, run.id, deps);
+    expect(waiting.state).toBe("held");
+    expect(waiting.run!.reasonCode).toBe("approval_required");
+    expect(waiting.run!.assessment).toBe("verified");
+
+    let downgraded = false;
+    const raceStatement = (inner: D1PreparedStatement): D1PreparedStatement => ({
+      bind: (...values) => raceStatement(inner.bind(...values)),
+      first: <T = Record<string, unknown>>() => inner.first<T>(),
+      all: <T = Record<string, unknown>>() => inner.all<T>(),
+      run: async () => {
+        if (!downgraded) {
+          downgraded = true;
+          // Simulate another writer reclassifying the artifact after approval's read.
+          sqlite.prepare("UPDATE content_job_runs SET assessment = 'unassessed' WHERE id = ?").run(run.id);
+        }
+        return inner.run();
+      },
+    });
+    const racing = new Proxy(database, {
+      get(target, property, receiver) {
+        if (property === "prepare") {
+          return (query: string) => {
+            const statement = target.prepare(query);
+            return query.includes("SET approval_hash") ? raceStatement(statement) : statement;
+          };
+        }
+        const value = Reflect.get(target, property, receiver);
+        return typeof value === "function" ? value.bind(target) : value;
+      },
+    }) as D1Database;
+
+    const approved = await approveContentJobArtifact(racing, "tenant-a", job.id, run.id, "fixture-owner", FIXED_NOW);
+    expect(downgraded).toBe(true);
+    expect(approved).toEqual({ error: "artifact_unassessed" });
+    const stored = (await readContentJobRun(database, run.id))!;
+    expect(stored.assessment).toBe("unassessed");
+    expect(stored.approvalHash).toBeNull();
+    expect(stored.outcome).toBe("held");
+    expect(cms.writeCalls).toBe(0);
   });
 
   it("reconciles a written entry after a read-back failure without a second write", async () => {
