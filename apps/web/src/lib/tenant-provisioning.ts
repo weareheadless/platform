@@ -476,14 +476,14 @@ export async function sweepTenantProvisioning(
     database
       .prepare(
         `SELECT DISTINCT customer_id FROM tenant_provisioning
-          WHERE (step = ?1 OR step LIKE ?2)
+          WHERE (step = ?1 OR substr(step, 1, length(?2)) = ?2)
             AND (
               (state IN ('pending', 'failed') AND (next_attempt_at IS NULL OR next_attempt_at <= ?3))
               OR (state = 'running' AND updated_at <= ?4)
             )
           LIMIT ?5`,
       )
-      .bind(PROJECT_STEP, `${SITE_STEP_PREFIX}%`, now, leaseCutoff, limit),
+      .bind(PROJECT_STEP, SITE_STEP_PREFIX, now, leaseCutoff, limit),
   );
   let steps = 0;
   let failed = 0;
@@ -659,6 +659,13 @@ export class DeprovisionRefused extends Error {
   }
 }
 
+/** A failure during deprovision/deletion, carrying the failing step and a safe reason. */
+export class DeprovisionFailed extends Error {
+  constructor(readonly step: string, readonly reason: string) {
+    super(`Deprovision failed at ${step}: ${reason}`);
+  }
+}
+
 export type DeprovisionResult = {
   customerId: string;
   crawlseo: PlatformTenantRetired["retired"] | null;
@@ -682,42 +689,52 @@ export async function deprovisionTenant(database: D1Database, customerId: string
   );
   if (active) throw new DeprovisionRefused("active_subscription");
 
-  const projectIds = await all<{ value: string }>(
-    database.prepare("SELECT DISTINCT value FROM bindings WHERE customer_id = ?1 AND system = 'crawlseo_project'").bind(customerId),
-  );
-  let crawlseo: PlatformTenantRetired["retired"] | null = null;
+  let step = "crawlseo_retire";
   try {
-    const retired = await deleteCrawlseoTenant(customerId);
-    crawlseo = retired.retired;
-  } catch (error) {
-    // 404: nothing left in CrawlSEO (a retry of a deprovision that got past this point).
-    if (!(error instanceof CrawlSeoHttpError && error.status === 404)) throw error;
-  }
-
-  const sites = await all<{ id: string }>(database.prepare("SELECT id FROM sites WHERE customer_id = ?1 ORDER BY created_at, id").bind(customerId));
-  let sitesDeleted = 0;
-  if (sites.length) {
-    const { deleteSiteForCustomer } = await import("./site-deletion");
-    for (const site of sites) {
-      await deleteSiteForCustomer(database, customerId, site.id);
-      sitesDeleted += 1;
+    const projectIds = await all<{ value: string }>(
+      database.prepare("SELECT DISTINCT value FROM bindings WHERE customer_id = ?1 AND system = 'crawlseo_project'").bind(customerId),
+    );
+    let crawlseo: PlatformTenantRetired["retired"] | null = null;
+    try {
+      const retired = await deleteCrawlseoTenant(customerId);
+      crawlseo = retired.retired;
+    } catch (error) {
+      // 404: nothing left in CrawlSEO (a retry of a deprovision that got past this point).
+      if (!(error instanceof CrawlSeoHttpError && error.status === 404)) throw error;
     }
-  }
 
-  const bindingsRemoved = (
-    await database.prepare("DELETE FROM bindings WHERE customer_id = ?1 AND system LIKE 'crawlseo_%'").bind(customerId).run()
-  ).meta?.changes ?? 0;
-  let credentialsRemoved = 0;
-  for (const project of projectIds) {
-    credentialsRemoved += (
-      await database.prepare("DELETE FROM project_credentials WHERE project_id = ?1").bind(project.value).run()
+    step = "site_delete";
+    const sites = await all<{ id: string }>(database.prepare("SELECT id FROM sites WHERE customer_id = ?1 ORDER BY created_at, id").bind(customerId));
+    let sitesDeleted = 0;
+    if (sites.length) {
+      const { deleteSiteForCustomer } = await import("./site-deletion");
+      for (const site of sites) {
+        await deleteSiteForCustomer(database, customerId, site.id);
+        sitesDeleted += 1;
+      }
+    }
+
+    step = "bindings_remove";
+    const bindingsRemoved = (
+      await database.prepare("DELETE FROM bindings WHERE customer_id = ?1 AND system LIKE 'crawlseo_%'").bind(customerId).run()
     ).meta?.changes ?? 0;
-  }
-  const provisioningRemoved = (
-    await database.prepare("DELETE FROM tenant_provisioning WHERE customer_id = ?1").bind(customerId).run()
-  ).meta?.changes ?? 0;
+    step = "credentials_remove";
+    let credentialsRemoved = 0;
+    for (const project of projectIds) {
+      credentialsRemoved += (
+        await database.prepare("DELETE FROM project_credentials WHERE project_id = ?1").bind(project.value).run()
+      ).meta?.changes ?? 0;
+    }
+    step = "provisioning_remove";
+    const provisioningRemoved = (
+      await database.prepare("DELETE FROM tenant_provisioning WHERE customer_id = ?1").bind(customerId).run()
+    ).meta?.changes ?? 0;
 
-  return { customerId, crawlseo, sitesDeleted, bindingsRemoved, credentialsRemoved, provisioningRemoved };
+    return { customerId, crawlseo, sitesDeleted, bindingsRemoved, credentialsRemoved, provisioningRemoved };
+  } catch (error) {
+    if (error instanceof DeprovisionRefused || error instanceof DeprovisionFailed) throw error;
+    throw new DeprovisionFailed(step, messageOf(error));
+  }
 }
 
 
@@ -879,8 +896,9 @@ async function countWhere(database: D1Database, table: string, where: string, va
   return row?.n ?? 0;
 }
 
-function likePattern(value: string): string {
-  return value.replace(/[\\%_]/g, (char) => `\\${char}`);
+function likePrefixClause(column: string, index: number): string {
+  // D1 rejects LIKE/GLOB patterns beyond ~56 chars; substr matches arbitrary prefixes.
+  return `substr(${column}, 1, length(?${index})) = ?${index}`;
 }
 
 async function integrationCacheScope(
@@ -891,13 +909,13 @@ async function integrationCacheScope(
     database.prepare("SELECT value FROM bindings WHERE customer_id = ?1 AND system = 'crawlseo_project'").bind(customerId),
   );
   const sites = await all<{ id: string }>(database.prepare("SELECT id FROM sites WHERE customer_id = ?1").bind(customerId));
-  const patterns: string[] = [];
-  for (const project of projects) patterns.push(`crawlseo:/api/internal/platform/projects/${likePattern(project.value)}/%`);
-  for (const site of sites) patterns.push(`crawlseo:/api/internal/platform/sites/${likePattern(site.id)}/%`);
-  if (!patterns.length) return { where: "1 = 0", values: [] };
+  const prefixes: string[] = [];
+  for (const project of projects) prefixes.push(`crawlseo:/api/internal/platform/projects/${project.value}/`);
+  for (const site of sites) prefixes.push(`crawlseo:/api/internal/platform/sites/${site.id}/`);
+  if (!prefixes.length) return { where: "1 = 0", values: [] };
   return {
-    where: patterns.map(() => "key LIKE ? ESCAPE '\\'").join(" OR "),
-    values: patterns,
+    where: prefixes.map((_, index) => likePrefixClause("key", index + 1)).join(" OR "),
+    values: prefixes,
   };
 }
 
@@ -932,124 +950,135 @@ export async function deleteCustomer(
   );
   if (active) throw new DeprovisionRefused("active_subscription");
 
-  const orgRow = await first<{ value: string }>(
-    database.prepare("SELECT value FROM bindings WHERE customer_id = ?1 AND system = 'clerk_org' LIMIT 1").bind(customerId),
-  );
-  const orgId = orgRow?.value ?? null;
-  const siteRows = await all<{ id: string }>(
-    database.prepare("SELECT id FROM sites WHERE customer_id = ?1 ORDER BY created_at, id").bind(customerId),
-  );
-  const currentSiteIds = siteRows.map((row) => row.id);
-  // In the combined deprovision + deleteCustomer flow the sites are already gone from D1 when
-  // deleteCustomer runs; the caller passes the ids captured before deprovision so their orphaned
-  // site-scoped rows are still removed.
-  const allSiteIds = [...new Set([...(options.siteIds ?? []), ...currentSiteIds])];
+  let step = "count";
+  try {
+    const orgRow = await first<{ value: string }>(
+      database.prepare("SELECT value FROM bindings WHERE customer_id = ?1 AND system = 'clerk_org' LIMIT 1").bind(customerId),
+    );
+    const orgId = orgRow?.value ?? null;
+    const siteRows = await all<{ id: string }>(
+      database.prepare("SELECT id FROM sites WHERE customer_id = ?1 ORDER BY created_at, id").bind(customerId),
+    );
+    const currentSiteIds = siteRows.map((row) => row.id);
+    // In the combined deprovision + deleteCustomer flow the sites are already gone from D1 when
+    // deleteCustomer runs; the caller passes the ids captured before deprovision so their orphaned
+    // site-scoped rows are still removed.
+    const allSiteIds = [...new Set([...(options.siteIds ?? []), ...currentSiteIds])];
 
-  const counts: Record<string, number> = {};
-  let total = 0;
-  for (const scope of CUSTOMER_TABLE_SCOPE) {
-    const count = await countWhere(database, scope.table, scope.where, [customerId]);
-    counts[scope.table] = count;
-    total += count;
-  }
-  const cache = await integrationCacheScope(database, customerId);
-  const cacheCount = await countWhere(database, "integration_cache", cache.where, cache.values);
-  counts.integration_cache = cacheCount;
-  total += cacheCount;
-  counts.customers = await countWhere(database, "customers", "id = ?1", [customerId]);
-  total += counts.customers;
-
-  const editorial = options.editorial ?? (await deleteEditorialTenants(database, customerId, apply));
-  const plan: DeleteCustomerPlan = {
-    dryRun: !apply,
-    customerId,
-    counts,
-    total,
-    sites: allSiteIds,
-    clerkOrganization: orgId ? { id: orgId, deleted: false } : null,
-    editorial,
-    sharedTablesNotDeleted: SHARED_TABLES_NOT_DELETED,
-  };
-  if (!apply) return plan;
-
-  // 1. Clerk organization (backend API). A 404 means it is already gone: the retry is safe.
-  if (orgId) {
-    try {
-      await (await clerkClient()).organizations.deleteOrganization(orgId);
-    } catch (error) {
-      const status = (error as { status?: number; statusCode?: number } | null)?.status ?? (error as { statusCode?: number } | null)?.statusCode;
-      if (status !== 404) throw error;
+    const counts: Record<string, number> = {};
+    let total = 0;
+    for (const scope of CUSTOMER_TABLE_SCOPE) {
+      const count = await countWhere(database, scope.table, scope.where, [customerId]);
+      counts[scope.table] = count;
+      total += count;
     }
-    plan.clerkOrganization = { id: orgId, deleted: true };
-  }
+    const cache = await integrationCacheScope(database, customerId);
+    const cacheCount = await countWhere(database, "integration_cache", cache.where, cache.values);
+    counts.integration_cache = cacheCount;
+    total += cacheCount;
+    counts.customers = await countWhere(database, "customers", "id = ?1", [customerId]);
+    total += counts.customers;
 
-  // 2. Child rows and non-site customer rows. Site-scoped deletes use the captured site ids (not
-  //    a subquery on `sites`) so orphaned rows for sites deprovision already removed still go.
-  const siteDelete = (table: string) => {
-    if (!allSiteIds.length) return null;
-    const placeholders = allSiteIds.map(() => "?").join(", ");
-    return database.prepare(`DELETE FROM ${table} WHERE site_id IN (${placeholders})`).bind(...allSiteIds);
-  };
-  const batchOne = [
-    database.prepare("DELETE FROM intake_messages WHERE profile_id IN (SELECT id FROM business_profiles WHERE customer_id = ?1)").bind(customerId),
-    database.prepare("DELETE FROM content_job_runs WHERE job_id IN (SELECT id FROM content_jobs WHERE customer_id = ?1)").bind(customerId),
-    database.prepare("DELETE FROM run_artifacts WHERE run_id IN (SELECT id FROM runs WHERE customer_id = ?1)").bind(customerId),
-    siteDelete("site_connections"),
-    siteDelete("site_writes"),
-    siteDelete("site_agents"),
-    siteDelete("site_releases"),
-    siteDelete("photo_downloads"),
-    siteDelete("feed_stories"),
-    siteDelete("hub_runs"),
-    siteDelete("research_ratings"),
-    siteDelete("site_reviews"),
-    siteDelete("publish_operations"),
-    siteDelete("code_proposals"),
-    siteDelete("pending_changes"),
-    database.prepare("DELETE FROM site_domains_bought WHERE customer_id = ?1").bind(customerId),
-    database.prepare("DELETE FROM site_reviews WHERE customer_id = ?1").bind(customerId),
-    database.prepare("DELETE FROM publish_operations WHERE customer_id = ?1").bind(customerId),
-    database.prepare("DELETE FROM code_proposals WHERE customer_id = ?1").bind(customerId),
-    database.prepare("DELETE FROM pending_changes WHERE customer_id = ?1").bind(customerId),
-    database
-      .prepare("DELETE FROM project_credentials WHERE project_id IN (SELECT value FROM bindings WHERE customer_id = ?1 AND system = 'crawlseo_project')")
-      .bind(customerId),
-    database.prepare("DELETE FROM idea_runs WHERE customer_id = ?1").bind(customerId),
-    database.prepare("DELETE FROM autopilot_steps WHERE customer_id = ?1").bind(customerId),
-    database.prepare("DELETE FROM autopilot_locks WHERE customer_id = ?1").bind(customerId),
-    database.prepare("DELETE FROM model_usage WHERE customer_id = ?1").bind(customerId),
-    database.prepare("DELETE FROM instruction_revisions WHERE customer_id = ?1").bind(customerId),
-    database.prepare("DELETE FROM lane_configs WHERE customer_id = ?1").bind(customerId),
-    database.prepare("DELETE FROM items WHERE customer_id = ?1").bind(customerId),
-    database.prepare("DELETE FROM market_research WHERE customer_id = ?1").bind(customerId),
-    database.prepare("DELETE FROM content_jobs WHERE customer_id = ?1").bind(customerId),
-    database.prepare("DELETE FROM business_profiles WHERE customer_id = ?1").bind(customerId),
-    database.prepare("DELETE FROM runs WHERE customer_id = ?1").bind(customerId),
-  ].filter((statement): statement is NonNullable<typeof statement> => statement !== null);
-  if (cache.values.length) {
-    batchOne.push(database.prepare(`DELETE FROM integration_cache WHERE ${cache.where}`).bind(...cache.values));
-  }
-  await database.batch(batchOne);
+    step = "editorial";
+    const editorial = options.editorial ?? (await deleteEditorialTenants(database, customerId, apply));
+    const plan: DeleteCustomerPlan = {
+      dryRun: !apply,
+      customerId,
+      counts,
+      total,
+      sites: allSiteIds,
+      clerkOrganization: orgId ? { id: orgId, deleted: false } : null,
+      editorial,
+      sharedTablesNotDeleted: SHARED_TABLES_NOT_DELETED,
+    };
+    if (!apply) return plan;
 
-  // 3. Sites through the existing site deletion path (Worker/database/bucket, snapshots,
-  //    site children and the row; the hook also removes its CrawlSEO site when mapped).
-  //    Only rows that still exist are deleted here; the combined flow already removed them.
-  if (currentSiteIds.length) {
-    const { deleteSiteForCustomer } = await import("./site-deletion");
-    for (const siteId of currentSiteIds) {
-      await deleteSiteForCustomer(database, customerId, siteId);
+    // 1. Clerk organization (backend API). A 404 means it is already gone: the retry is safe.
+    step = "clerk_org_delete";
+    if (orgId) {
+      try {
+        await (await clerkClient()).organizations.deleteOrganization(orgId);
+      } catch (error) {
+        const status = (error as { status?: number; statusCode?: number } | null)?.status ?? (error as { statusCode?: number } | null)?.statusCode;
+        if (status !== 404) throw error;
+      }
+      plan.clerkOrganization = { id: orgId, deleted: true };
     }
-  }
 
-  // 4. Remaining customer-level rows, then the customer row itself.
-  await database.batch([
-    database.prepare("DELETE FROM subscriptions WHERE customer_id = ?1").bind(customerId),
-    database.prepare("DELETE FROM portfolio_sites WHERE customer_id = ?1").bind(customerId),
-    database.prepare("DELETE FROM tenant_provisioning WHERE customer_id = ?1").bind(customerId),
-    database.prepare("DELETE FROM bindings WHERE customer_id = ?1").bind(customerId),
-    database.prepare("DELETE FROM customers WHERE id = ?1").bind(customerId),
-  ]);
-  return plan;
+    // 2. Child rows and non-site customer rows. Site-scoped deletes use the captured site ids (not
+    //    a subquery on `sites`) so orphaned rows for sites deprovision already removed still go.
+    step = "rows_delete";
+    const siteDelete = (table: string) => {
+      if (!allSiteIds.length) return null;
+      const placeholders = allSiteIds.map(() => "?").join(", ");
+      return database.prepare(`DELETE FROM ${table} WHERE site_id IN (${placeholders})`).bind(...allSiteIds);
+    };
+    const batchOne = [
+      database.prepare("DELETE FROM intake_messages WHERE profile_id IN (SELECT id FROM business_profiles WHERE customer_id = ?1)").bind(customerId),
+      database.prepare("DELETE FROM content_job_runs WHERE job_id IN (SELECT id FROM content_jobs WHERE customer_id = ?1)").bind(customerId),
+      database.prepare("DELETE FROM run_artifacts WHERE run_id IN (SELECT id FROM runs WHERE customer_id = ?1)").bind(customerId),
+      siteDelete("site_connections"),
+      siteDelete("site_writes"),
+      siteDelete("site_agents"),
+      siteDelete("site_releases"),
+      siteDelete("photo_downloads"),
+      siteDelete("feed_stories"),
+      siteDelete("hub_runs"),
+      siteDelete("research_ratings"),
+      siteDelete("site_reviews"),
+      siteDelete("publish_operations"),
+      siteDelete("code_proposals"),
+      siteDelete("pending_changes"),
+      database.prepare("DELETE FROM site_domains_bought WHERE customer_id = ?1").bind(customerId),
+      database.prepare("DELETE FROM site_reviews WHERE customer_id = ?1").bind(customerId),
+      database.prepare("DELETE FROM publish_operations WHERE customer_id = ?1").bind(customerId),
+      database.prepare("DELETE FROM code_proposals WHERE customer_id = ?1").bind(customerId),
+      database.prepare("DELETE FROM pending_changes WHERE customer_id = ?1").bind(customerId),
+      database
+        .prepare("DELETE FROM project_credentials WHERE project_id IN (SELECT value FROM bindings WHERE customer_id = ?1 AND system = 'crawlseo_project')")
+        .bind(customerId),
+      database.prepare("DELETE FROM idea_runs WHERE customer_id = ?1").bind(customerId),
+      database.prepare("DELETE FROM autopilot_steps WHERE customer_id = ?1").bind(customerId),
+      database.prepare("DELETE FROM autopilot_locks WHERE customer_id = ?1").bind(customerId),
+      database.prepare("DELETE FROM model_usage WHERE customer_id = ?1").bind(customerId),
+      database.prepare("DELETE FROM instruction_revisions WHERE customer_id = ?1").bind(customerId),
+      database.prepare("DELETE FROM lane_configs WHERE customer_id = ?1").bind(customerId),
+      database.prepare("DELETE FROM items WHERE customer_id = ?1").bind(customerId),
+      database.prepare("DELETE FROM market_research WHERE customer_id = ?1").bind(customerId),
+      database.prepare("DELETE FROM content_jobs WHERE customer_id = ?1").bind(customerId),
+      database.prepare("DELETE FROM business_profiles WHERE customer_id = ?1").bind(customerId),
+      database.prepare("DELETE FROM runs WHERE customer_id = ?1").bind(customerId),
+    ].filter((statement): statement is NonNullable<typeof statement> => statement !== null);
+    if (cache.values.length) {
+      batchOne.push(database.prepare(`DELETE FROM integration_cache WHERE ${cache.where}`).bind(...cache.values));
+    }
+    await database.batch(batchOne);
+
+    // 3. Sites through the existing site deletion path (Worker/database/bucket, snapshots,
+    //    site children and the row; the hook also removes its CrawlSEO site when mapped).
+    //    Only rows that still exist are deleted here; the combined flow already removed them.
+    step = "site_delete";
+    if (currentSiteIds.length) {
+      const { deleteSiteForCustomer } = await import("./site-deletion");
+      for (const siteId of currentSiteIds) {
+        await deleteSiteForCustomer(database, customerId, siteId);
+      }
+    }
+
+    // 4. Remaining customer-level rows, then the customer row itself.
+    step = "final_delete";
+    await database.batch([
+      database.prepare("DELETE FROM subscriptions WHERE customer_id = ?1").bind(customerId),
+      database.prepare("DELETE FROM portfolio_sites WHERE customer_id = ?1").bind(customerId),
+      database.prepare("DELETE FROM tenant_provisioning WHERE customer_id = ?1").bind(customerId),
+      database.prepare("DELETE FROM bindings WHERE customer_id = ?1").bind(customerId),
+      database.prepare("DELETE FROM customers WHERE id = ?1").bind(customerId),
+    ]);
+    return plan;
+  } catch (error) {
+    if (error instanceof DeprovisionRefused || error instanceof EditorialDeleteRefused || error instanceof DeprovisionFailed) throw error;
+    throw new DeprovisionFailed(step, messageOf(error));
+  }
 }
 
 // --- Fleet preview (read-only) -------------------------------------------------------------

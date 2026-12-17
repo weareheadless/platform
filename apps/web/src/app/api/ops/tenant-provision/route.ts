@@ -28,6 +28,7 @@ import { db } from "@/lib/db";
 import { requireSetting } from "@/lib/env";
 import { same } from "@/lib/autopilot-lane";
 import {
+  DeprovisionFailed,
   DeprovisionRefused,
   EditorialDeleteRefused,
   deleteCustomer,
@@ -41,6 +42,17 @@ import {
 
 function forbidden(token: string, expected: string): boolean {
   return !token || !same(token, expected);
+}
+
+/** Error text safe to return: no bearer tokens, credential-shaped strings or long opaque ids. */
+function safeReason(error: unknown): string {
+  const text = error instanceof Error ? error.message : typeof error === "string" ? error : "failed";
+  return text
+    .replace(/Bearer\s+\S+/gi, "Bearer [redacted]")
+    .replace(/\b(?:cseo|sk|whsec|rk|pk)_[A-Za-z0-9_-]{8,}/g, "[redacted]")
+    .replace(/([?&](?:token|key|secret|password|api_key)=)[^&\s]+/gi, "$1[redacted]")
+    .replace(/\b[A-Za-z0-9_-]{40,}\b/g, "[redacted]")
+    .slice(0, 300);
 }
 
 type DeleteFlags = { customerId: string; deleteCustomer: boolean; apply: boolean };
@@ -105,6 +117,7 @@ export async function DELETE(request: Request): Promise<Response> {
   const { customerId, deleteCustomer: withDeleteCustomer, apply } = await parseDeleteRequest(request);
   if (!customerId) return Response.json({ error: "customerId is required" }, { status: 400 });
   const database = await db();
+  let step = withDeleteCustomer ? "delete_customer_plan" : "deprovision";
   try {
     if (withDeleteCustomer) {
       // Dry-run by default: counts only, no CrawlSEO/Clerk/D1 deletion.
@@ -112,10 +125,13 @@ export async function DELETE(request: Request): Promise<Response> {
       if (!apply) return Response.json(plan);
       // Editorial deletes (and its 409 active-post refusal) happen before any dashboard
       // deprovision or row deletion, so a refusal leaves the dashboard untouched.
+      step = "editorial_delete";
       const editorial = await deleteEditorialTenants(database, customerId, true);
+      step = "deprovision";
       const deprovision = await deprovisionTenant(database, customerId);
       // Deprovision deleted the sites/mappings/credentials; deleteCustomer then clears everything
       // else (including the customer row) and the Clerk organization.
+      step = "delete_customer";
       const deletion = await deleteCustomer(database, customerId, { apply: true, siteIds: plan.sites, editorial });
       return Response.json({
         ...deletion,
@@ -140,7 +156,9 @@ export async function DELETE(request: Request): Promise<Response> {
         { status: error.status === 409 ? 409 : 502 },
       );
     }
-    console.error("[tenant-provision] delete", error instanceof Error ? error.message : "failed");
-    return Response.json({ error: "deprovision_failed" }, { status: 500 });
+    const failedStep = error instanceof DeprovisionFailed ? error.step : step;
+    const reason = safeReason(error instanceof DeprovisionFailed ? error.reason : error);
+    console.error("[tenant-provision] delete", failedStep, reason);
+    return Response.json({ error: "deprovision_failed", step: failedStep, reason }, { status: 500 });
   }
 }
