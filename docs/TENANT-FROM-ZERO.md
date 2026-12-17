@@ -163,7 +163,9 @@ already does. It is removed. One mechanism for every tenant and every hosting:
   Worker's preview route to the owner's signed-in session only. Edits show on reload.
 - **Publish** runs in the same container on the owner's press: the dashboard records the approval
   and issues a one-time publish grant (tenant, revision commit, ≤ 10 min, single use) to the
-  sandbox; the container runs the hosting's publish command (Wix: `wix publish`; platform sites:
+  sandbox; the agent is stopped for the publish; the container checks out the approved commit
+  into a clean directory, installs from the lockfile and builds there (never the working copy, so
+  what goes live is exactly what the owner approved), then runs the hosting's publish command (Wix: `wix publish`; platform sites:
   `wrangler deploy` of the site Worker); the gateway attaches the hosting credential only on that
   hosting's publish routes and only under the grant. Then the container commits and pushes the
   published tree to `main` of the tenant's repository (gateway push token, own repo only) and the
