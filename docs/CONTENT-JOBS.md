@@ -96,10 +96,12 @@ clients over their deployed contracts (`apps/web/src/lib/evidence-client.ts`,
   locale. A typed refusal is read from `GET /v1/posts/{postId}` only when the post is held.
 - The client has no `publish` and no `approve` method. A content job's approval is the platform's
   own record, bound to the artifact hash the service returned.
-- `assessment` is derived, never inferred from a successful call: artifact `status:"verified"`
-  plus `evidence.status` `supported` (or `partial` with `unassessed == 0`) is `verified`;
-  `incomplete`, an unassessed claim, or an outcome with gaps is `unassessed`; a held artifact,
-  held outcome or `refusal.decision:"refuse"` is `held`.
+- `assessment` is derived, never inferred from a successful call: every artifact
+  `status:"verified"`, `outcome:"completed"`, explicit `evidence.status:"supported"`, a positive
+  supported count, and explicit zero unassessed/unsupported counts (all safe non-negative
+  integers) is `verified`; partial, missing/malformed/contradictory counts, gaps, or an
+  incomplete outcome is `unassessed`; a held artifact, held outcome or `refusal.decision:"refuse"`
+  is `held`. Missing counts stay unknown, never fabricated as zero.
 - Locales are lowercased on the wire (`en-US` → `en-us`, `es-419` → `es-419`) and mapped back on
   read. One generation key is one submit: `409` is `generation_key_conflict` and is never retried
   under a new key.

@@ -1020,8 +1020,9 @@ describe("observe", () => {
     const evidence = { status: "partial", supported: 2, unassessed: 1, unsupported: 0 };
     expect(deriveAssessment(["verified"], evidence, "completed_with_gaps")).toBe("unassessed");
     expect(deriveAssessment(["incomplete"], evidence, "completed_with_gaps")).toBe("unassessed");
-    expect(deriveAssessment(["verified"], { status: "partial", unassessed: 0 }, null)).toBe("verified");
-    expect(deriveAssessment(["verified"], { status: "supported" }, null)).toBe("verified");
+    expect(deriveAssessment(["verified"], { status: "partial", supported: 2, unassessed: 0, unsupported: 0 }, "completed")).toBe("unassessed");
+    expect(deriveAssessment(["verified"], { status: "supported" }, "completed")).toBe("unassessed");
+    expect(deriveAssessment(["verified"], { status: "supported", supported: 3, unassessed: 0, unsupported: 0 }, "completed")).toBe("verified");
     expect(deriveAssessment(["held"], { status: "supported" }, null)).toBe("held");
     expect(deriveAssessment(["verified"], { status: "none" }, null)).toBe("unassessed");
   });

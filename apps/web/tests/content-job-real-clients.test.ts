@@ -133,7 +133,7 @@ function manifestDocument(purpose: string) {
   };
 }
 
-function recordedService(overrides: { collectionEntryRejects?: boolean } = {}) {
+function recordedService(overrides: { collectionEntryRejects?: boolean; readyEvidence?: Record<string, unknown> } = {}) {
   return async (request: { method: string; pathname: string; body: unknown }) => {
     if (request.method === "GET" && request.pathname === "/v1/research-runs") {
       // Nothing finished for this fixture: the manifest is composed without pinned research.
@@ -203,7 +203,7 @@ function recordedService(overrides: { collectionEntryRejects?: boolean } = {}) {
               document: {},
             },
           ],
-          evidence: { status: "supported", supported: 2, unassessed: 0, unsupported: 0 },
+          evidence: overrides.readyEvidence ?? { status: "supported", supported: 2, unassessed: 0, unsupported: 0 },
           evidenceSource: null,
           delivery: { state: "not_requested" },
           error: "",
@@ -266,6 +266,29 @@ describe("the executor with the real clients", () => {
     });
     expect(String(generation.idempotency_key)).toBe(claimed!.run.generationKey);
     for (const path of stub.paths()) expect(path).not.toMatch(/publish|approve/);
+  });
+
+  it("persists an unassessed draft when evidence counts are missing", async () => {
+    const { database } = setup();
+    const stub = await startStub(recordedService({ readyEvidence: { status: "supported" } }));
+    other.push(stub);
+    const deps = realDeps(stub, database);
+
+    const job = await createContentJob(
+      database,
+      { customerId: "tenant-a", contentKind: "article", instruction: "Write about the winter menu", destinationRef: "fixture-site", locales: ["en"], createdBy: "fixture-owner" },
+      FIXED_NOW,
+    );
+    const claimed = await claimManualOccurrence(database, "tenant-a", job.id, { requestId: "request-missing-evidence", now: FIXED_NOW });
+    const result = await drive(database, claimed!.run.id, deps);
+
+    expect(result.state).toBe("succeeded");
+    const stored = (await readContentJobRun(database, claimed!.run.id))!;
+    expect(stored.assessment).toBe("unassessed");
+    expect(stored.outcome).toBe("succeeded");
+    expect(JSON.parse(stored.localeOutputsJson ?? "[]")).toEqual([
+      { locale: "en", title: "What is on the winter menu", body: "Soup, and more soup.", hash: "sha256:artifact-en" },
+    ]);
   });
 
   it("drives a collection_entry run to the service's own 422", async () => {
