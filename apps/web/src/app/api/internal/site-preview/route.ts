@@ -5,10 +5,11 @@
  *   Authorization: Bearer <PLATFORM_INTERNAL_TOKEN>
  *   Body { customerId, ref }
  *
- * 200 { runId }; 404 when the customer has no site with a code repository. The repo's
- * `build.yml` is dispatched with `inputs.mode = "preview"` on `ref` using GITHUB_CODE_TOKEN.
- * For a workspace revision, `ref` is the `review/<identity>` branch written by
- * `POST /api/internal/site-revision`.
+ * 200 { runId }; 404 when the customer has no site with a code repository. `ref` is the branch
+ * to preview. The repository's `build.yml` is dispatched on the repository's default branch with
+ * `inputs: { mode: "preview", branch: ref }` using GITHUB_CODE_TOKEN, so the workflow definition
+ * never comes from the branch being previewed. For a workspace revision, `ref` is the
+ * `review/<identity>` branch written by `POST /api/internal/site-revision`.
  */
 import { same } from "@/lib/autopilot-lane";
 import { db } from "@/lib/db";

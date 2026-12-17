@@ -102,19 +102,50 @@ describe("POST /api/internal/site-preview", () => {
     expect(calls).toHaveLength(0);
   });
 
-  it("dispatches build.yml with inputs.mode=preview on the named ref and returns the run id", async () => {
+  it("dispatches build.yml from the default branch with inputs.mode=preview and the requested branch as input", async () => {
     seedSite("owner/fixture-site");
-    replies = [{ status: 200, json: { workflow_run_id: 987, run_url: "https://api.github.com/repos/owner/fixture-site/actions/runs/987" } }];
+    replies = [
+      { status: 200, json: { default_branch: "main" } },
+      { status: 200, json: { workflow_run_id: 987, run_url: "https://api.github.com/repos/owner/fixture-site/actions/runs/987" } },
+    ];
     const response = await POST(request("/api/internal/site-preview", { method: "POST", body: { customerId: "cust-1", ref: "review/rev-abc123" } }));
     expect(response.status).toBe(200);
     expect(await response.json()).toEqual({ runId: "987" });
-    expect(calls).toHaveLength(1);
+    expect(calls).toHaveLength(2);
     expect(calls[0]).toMatchObject({
+      url: "https://api.github.com/repos/owner/fixture-site",
+      method: "GET",
+    });
+    expect(calls[1]).toMatchObject({
       url: "https://api.github.com/repos/owner/fixture-site/actions/workflows/build.yml/dispatches?return_run_details=true",
       method: "POST",
-      body: { ref: "review/rev-abc123", inputs: { mode: "preview" } },
+      body: { ref: "main", inputs: { mode: "preview", branch: "review/rev-abc123" } },
     });
-    expect(calls[0]!.headers.get("authorization")).toBe(`Bearer ${GITHUB}`);
+    expect(calls[1]!.headers.get("authorization")).toBe(`Bearer ${GITHUB}`);
+  });
+
+  it("uses the repository's actual default branch, not a hardcoded main", async () => {
+    seedSite("owner/fixture-site");
+    replies = [
+      { status: 200, json: { default_branch: "production" } },
+      { status: 200, json: { workflow_run_id: 988 } },
+    ];
+    const response = await POST(request("/api/internal/site-preview", { method: "POST", body: { customerId: "cust-1", ref: "review/rev-abc123" } }));
+    expect(response.status).toBe(200);
+    expect(calls[1]).toMatchObject({
+      method: "POST",
+      body: { ref: "production", inputs: { mode: "preview", branch: "review/rev-abc123" } },
+    });
+  });
+
+  it("does not dispatch when the repository default branch cannot be read", async () => {
+    seedSite("owner/fixture-site");
+    replies = [{ status: 500, json: { message: "repository unavailable" } }];
+    const response = await POST(request("/api/internal/site-preview", { method: "POST", body: { customerId: "cust-1", ref: "review/rev-abc123" } }));
+    expect(response.status).toBe(502);
+    expect(await response.json()).toEqual({ error: "dispatch_failed" });
+    expect(calls).toHaveLength(1);
+    expect(calls[0]!.method).toBe("GET");
   });
 
   it("reports a missing GitHub credential and a refused or detail-less dispatch as errors", async () => {
@@ -125,12 +156,18 @@ describe("POST /api/internal/site-preview", () => {
     expect(await missing.json()).toEqual({ error: "github_not_configured" });
 
     env.set("GITHUB_CODE_TOKEN", GITHUB);
-    replies = [{ status: 422, json: { message: "bad ref" } }];
+    replies = [
+      { status: 200, json: { default_branch: "main" } },
+      { status: 422, json: { message: "bad ref" } },
+    ];
     const refused = await POST(request("/api/internal/site-preview", { method: "POST", body: { customerId: "cust-1", ref: "main" } }));
     expect(refused.status).toBe(502);
     expect(await refused.json()).toEqual({ error: "dispatch_failed" });
 
-    replies = [{ status: 204 }];
+    replies = [
+      { status: 200, json: { default_branch: "main" } },
+      { status: 204 },
+    ];
     const noRun = await POST(request("/api/internal/site-preview", { method: "POST", body: { customerId: "cust-1", ref: "main" } }));
     expect(noRun.status).toBe(502);
     expect(await noRun.json()).toEqual({ error: "run_not_returned" });

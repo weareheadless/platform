@@ -1,6 +1,12 @@
 /**
  * Site preview runs in the site's own repository, as a dispatch of `build.yml` with
- * `inputs.mode = "preview"`.
+ * `inputs.mode = "preview"` and `inputs.branch = <ref>`.
+ *
+ * The workflow definition is always taken from the repository's DEFAULT branch
+ * (`POST .../actions/workflows/build.yml/dispatches { ref: defaultBranch, inputs: { mode:
+ * "preview", branch: ref } }`), never from the review branch's copy: review content can add
+ * changed files, but it must not be able to supply the workflow code that builds and uploads a
+ * preview. The default branch's `build.yml` checks out `inputs.branch`.
  *
  * The dashboard asks GitHub for the run id and later maps the run's state. The preview URL is
  * read from the preview job's plain-text job log: the workflow's preview job must print one line
@@ -72,16 +78,44 @@ function readRunId(body: unknown): string | null {
   return null;
 }
 
+async function defaultBranch(token: string, repo: string): Promise<string | null> {
+  let response: Response;
+  try {
+    response = await github(token, `/repos/${repo}`);
+  } catch (error) {
+    console.error("[site-preview] repository read failed", repo, error instanceof Error ? error.message : "unknown");
+    return null;
+  }
+  if (!response.ok) {
+    console.error("[site-preview] GitHub refused repository read", repo, response.status);
+    return null;
+  }
+  let body: unknown = null;
+  try {
+    body = await response.json();
+  } catch {
+    body = null;
+  }
+  if (!body || typeof body !== "object") return null;
+  const name = (body as { default_branch?: unknown }).default_branch;
+  if (typeof name !== "string") return null;
+  const branch = name.trim();
+  if (!branch || branch.length > 256 || /[\s\u0000-\u001f\u007f]/.test(branch)) return null;
+  return branch;
+}
+
 export async function dispatchSitePreview(database: D1Database, customerId: string, ref: string): Promise<DispatchPreviewResult> {
   const site = await siteForCustomer(database, customerId);
   if (!site) return { ok: false, status: 404, error: "no_site_repository" };
   const token = await setting("GITHUB_CODE_TOKEN");
   if (!token) return { ok: false, status: 500, error: "github_not_configured" };
+  const target = await defaultBranch(token, site.code_repo);
+  if (!target) return { ok: false, status: 502, error: "dispatch_failed" };
   let response: Response;
   try {
     response = await github(token, `/repos/${site.code_repo}/actions/workflows/${WORKFLOW}/dispatches?return_run_details=true`, {
       method: "POST",
-      body: { ref, inputs: { mode: "preview" } },
+      body: { ref: target, inputs: { mode: "preview", branch: ref } },
     });
   } catch (error) {
     console.error("[site-preview] dispatch failed", site.id, error instanceof Error ? error.message : "unknown");

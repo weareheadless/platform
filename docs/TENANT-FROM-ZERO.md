@@ -99,13 +99,16 @@ no step once bindings exist.
   Review branches are deleted by the Worker's minute sweep (`sweepReviewBranches` in
   `lib/site-revision.ts`) once older than 14 days or when their identity was published/discarded
   (terminal code proposal or site review).
-- `POST /api/internal/site-preview` (`{ customerId, ref }`) dispatches the customer's site
-  repository `build.yml` with `inputs: { mode: "preview" }` on `ref` (for a workspace revision,
-  the `review/<identity>` branch from `site-revision`) and returns `{ runId }`.
-  `GET /api/internal/site-preview/{runId}?customerId=` returns `{ status: queued|running|done|failed }`
-  and, once `done`, `url` read from the preview job's plain-text job log. Site-repo change
-  contract: the preview job echoes a single `preview_url=<https url>` line (it may also append
-  it to `$GITHUB_STEP_SUMMARY`); the dashboard reads the last such line via the job logs API.
+- `POST /api/internal/site-preview` (`{ customerId, ref }`, where `ref` is the branch to
+  preview) resolves the site repository's default branch and dispatches its `build.yml` from
+  that default branch with `inputs: { mode: "preview", branch: ref }` (for a workspace revision,
+  `ref` is the `review/<identity>` branch from `site-revision`; the workflow definition never
+  comes from the review branch) and returns `{ runId }`. The default-branch workflow checks out
+  `inputs.branch` for the build. `GET /api/internal/site-preview/{runId}?customerId=` returns
+  `{ status: queued|running|done|failed }` and, once `done`, `url` read from the preview job's
+  plain-text job log. Site-repo change contract: the preview job echoes a single
+  `preview_url=<https url>` line (it may also append it to `$GITHUB_STEP_SUMMARY`); the
+  dashboard reads the last such line via the job logs API.
 - `POST /api/ops/site-connection-config` (`OPS_TOKEN`) sets one existing site's non-secret
   `config_json` and optional Wix site id (`wixSiteId`/`siteId` in config → `sites.external_ref`);
   secret-like keys (secret/token/password/credential/key except `publicKey`) are refused.

@@ -8,7 +8,8 @@
  *
  *   baseCommit + changed files -> one commit -> branch `review/<identity>`
  *
- * A preview is then dispatched on that branch (`POST /api/internal/site-preview { ref }`). This
+ * A preview is then dispatched for that branch (`POST /api/internal/site-preview { ref }`), with
+ * the workflow definition always taken from the repository's default branch. This
  * writes only the review branch; nothing is merged, staged to `main` or released. The existing
  * publish stage (`site-stage.ts`) uses the same git data API for a reviewed proposal's branch,
  * but it reads the workspace snapshot itself, names the branch for the revision's proposal and
