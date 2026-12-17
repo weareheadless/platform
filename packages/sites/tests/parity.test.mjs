@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 
 import {
+	checkGate,
 	comparePageFacts,
 	compareRobots,
 	compareSitemapPaths,
@@ -12,6 +13,7 @@ import {
 	parseSitemapXml,
 	parseUrlsFileContent,
 } from "../src/parity.ts";
+import { parseArgs } from "../scripts/parity.mjs";
 
 const OLD = "https://legacy.example";
 const NEW = "https://site.weareheadless.site";
@@ -199,4 +201,78 @@ test("explainDiffs requires a matching path and field and records category", () 
 	assert.equal(explainDiffs(diffs, "/other", explanations).filter((diff) => diff.explained).length, 1);
 	assert.equal(explainDiffs(diffs, "/about/team", [{ path: "/about/*", field: "h1", reason: "x" }])[0].explained, true);
 	assert.equal(explainDiffs(diffs, "/about", [{ path: "*", field: "*", reason: " " }])[0].explained, false);
+});
+
+test("switch gate accepts exact platform and legacy-defect explanations for structural diffs", () => {
+	const diffs = [
+		{ path: "/about", field: "canonical", kind: "structural", old: null, new: "/about" },
+		{ path: "/about", field: "og:image", kind: "structural", old: "http://localhost/x", new: "/media/x.jpg" },
+	];
+	const explanations = [
+		{ path: "/about", field: "canonical", category: "platform", reason: "new front adds canonical" },
+		{ path: "/about", field: "og:image", category: "legacy-defect", reason: "legacy image pointed at localhost" },
+	];
+	const explained = diffs.map((diff) => ({ path: diff.path, ...explainDiffs([diff], diff.path, explanations, "switch")[0] }));
+	assert.equal(explained.every((diff) => diff.explained), true);
+	assert.deepEqual(checkGate("switch", explained, explanations), { mode: "switch", ok: true, failures: [] });
+});
+
+test("switch gate rejects design/front-repo categories, wildcard paths and design/main-content diffs", () => {
+	const diffs = [
+		{ path: "/about", field: "title", kind: "structural", old: "Old", new: "New" },
+		{ path: "/about", field: "canonical", kind: "structural", old: null, new: "/about" },
+		{ path: "/about", field: "h1", kind: "design", old: ["Old"], new: ["New"] },
+		{ path: "/about", field: "mainText", kind: "design", old: "One", new: "Two" },
+	];
+	const explanations = [
+		{ path: "/about", field: "title", category: "design", reason: "generic front title" },
+		{ path: "*", field: "canonical", category: "platform", reason: "wildcard is invalid for a switch" },
+		{ path: "/about", field: "h1", category: "platform", reason: "even an allowed category cannot explain a design diff" },
+		{ path: "/about", field: "mainText", category: "legacy-defect", reason: "main content must still match" },
+		{ path: "/about", field: "title", category: "front-repo", reason: "front repo explanation does not count" },
+	];
+	const explained = diffs.map((diff) => ({ path: diff.path, ...explainDiffs([diff], diff.path, explanations, "switch")[0] }));
+	// Only the h1 and mainText entries matched (both disallowed diff kinds); title stays unexplained
+	// and the wildcard canonical entry was ignored before matching.
+	assert.equal(explained[0].explained, false);
+	assert.equal(explained[1].explained, false);
+	assert.equal(explained[2].explained, true);
+	assert.equal(explained[3].explained, true);
+	const gate = checkGate("switch", explained, explanations);
+	assert.equal(gate.ok, false);
+	const codes = gate.failures.map((failure) => failure.code);
+	assert.ok(codes.includes("wildcard-explanation"));
+	assert.ok(codes.includes("unexplained"));
+	assert.ok(codes.includes("design-diff"));
+	assert.ok(codes.includes("main-text-diff"));
+	// A structural diff wrongly marked explained with a front-repo category is also rejected.
+	const badCategory = checkGate("switch", [{ path: "/about", field: "title", kind: "structural", explained: true, explanation: { reason: "x", category: "front-repo" } }], []);
+	assert.equal(badCategory.ok, false);
+	assert.equal(badCategory.failures[0].code, "disallowed-explanation-category");
+});
+
+test("proof gate keeps accepting wildcard design explanations; switch gate requires matching main content", () => {
+	const diffs = [{ field: "mainText", kind: "design", old: "a", new: "b" }];
+	const explanations = [{ path: "*", field: "mainText", category: "design", reason: "generic prism front" }];
+	const proof = explainDiffs(diffs, "/about", explanations, "proof");
+	assert.equal(proof[0].explained, true);
+	assert.equal(checkGate("proof", [{ path: "/about", ...proof[0] }], explanations).ok, true);
+
+	const oldFacts = extractPageFacts(pageHtml({ chrome: "<nav>Old nav</nav><footer>Old footer</footer>", main: "<p>Same body.</p>" }), `${OLD}/about`);
+	const sameMain = extractPageFacts(pageHtml({ chrome: "<nav>New nav</nav><footer>New footer</footer>", main: "<p>Same body.</p>" }), `${NEW}/about`);
+	assert.deepEqual(comparePageFacts(oldFacts, sameMain, { oldOrigin: OLD, newOrigin: NEW }), []);
+	const changedMain = extractPageFacts(pageHtml({ main: "<p>Different body.</p>" }), `${NEW}/about`);
+	const contentDiffs = comparePageFacts(oldFacts, changedMain, { oldOrigin: OLD, newOrigin: NEW });
+	assert.deepEqual(contentDiffs.map((diff) => diff.field), ["mainText"]);
+	const allowed = [{ path: "/about", field: "mainText", category: "platform", reason: "not allowed on main content" }];
+	const explained = explainDiffs(contentDiffs, "/about", allowed, "switch");
+	const gate = checkGate("switch", explained.map((diff) => ({ path: "/about", ...diff })), allowed);
+	assert.equal(gate.ok, false);
+	assert.equal(gate.failures[0].code, "main-text-diff");
+});
+
+test("parity CLI parses --gate proof by default and --gate switch; rejects other modes", () => {
+	assert.equal(parseArgs(["--old", OLD, "--new", NEW]).gate, "proof");
+	assert.equal(parseArgs(["--old", OLD, "--new", NEW, "--gate", "switch"]).gate, "switch");
+	assert.throws(() => parseArgs(["--old", OLD, "--new", NEW, "--gate", "other"]), /--gate must be/);
 });

@@ -3,7 +3,7 @@
  * Compare a legacy HelloAda site with its imported platform site, URL by URL.
  *
  *   node packages/sites/scripts/parity.mjs --old https://oceanicvibes.com --new https://site.weareheadless.site \
- *     [--urls routes.txt] [--design-explanations explanations.json] [--out report.json] [--json]
+ *     [--gate proof|switch] [--urls routes.txt] [--design-explanations explanations.json] [--out report.json] [--json]
  *
  * The URL set is the old site's sitemap + the optional static manifest file (`--urls`) + every
  * internal page link found by crawling the old site. For each path the script compares status
@@ -14,7 +14,9 @@
  * Diffs are structural or design. Every diff is "unexplained" until an explanation entry names
  * its path + field (or `*`); each entry carries a `reason` and a `category` (for the proof report
  * `design` is used for presentation diffs, `legacy-defect` / `platform` for others). The script
- * exits non-zero when any diff is unexplained.
+ * exits non-zero when any diff is unexplained. `--gate proof` (default) allows any explanation
+ * category and wildcard paths; `--gate switch` requires exact-URL `platform`/`legacy-defect`
+ * explanations, rejects design and main-content text diffs, and fails on wildcard explanations.
  *
  * Explanation file shape (JSON):
  *   { "explanations": [ { "path": "*", "field": "h1", "category": "design", "reason": "..." } ] }
@@ -42,6 +44,7 @@ if (isMain && !process.execArgv.includes("--experimental-transform-types")) {
 }
 
 const {
+	checkGate,
 	comparePageFacts,
 	compareRobots,
 	compareSitemapPaths,
@@ -58,6 +61,7 @@ function usage() {
 	return [
 		"usage: node packages/sites/scripts/parity.mjs --old <https url> --new <https url> [options]",
 		"options:",
+		"  --gate <proof|switch>         explanation gate (default proof; switch allows only exact platform/legacy-defect explanations)",
 		"  --urls <file>                 extra routes (one path/URL per line, or JSON array): static manifest",
 		"  --design-explanations <file>  JSON explanations for diffs (path/field/reason/category)",
 		"  --out <file>                  write the JSON report to this path",
@@ -69,8 +73,8 @@ function usage() {
 
 class Refusal extends Error {}
 
-function parseArgs(argv) {
-	const out = { old: null, new: null, urls: null, explanations: null, out: null, json: false, crawlLimit: 200, concurrency: 6 };
+export function parseArgs(argv) {
+	const out = { old: null, new: null, gate: "proof", urls: null, explanations: null, out: null, json: false, crawlLimit: 200, concurrency: 6 };
 	const seen = new Set();
 	for (let i = 0; i < argv.length; i += 1) {
 		const arg = argv[i];
@@ -82,12 +86,13 @@ function parseArgs(argv) {
 			out.json = true;
 			continue;
 		}
-		if (["--old", "--new", "--urls", "--design-explanations", "--out", "--crawl-limit", "--concurrency"].includes(arg)) {
+		if (["--old", "--new", "--gate", "--urls", "--design-explanations", "--out", "--crawl-limit", "--concurrency"].includes(arg)) {
 			if (seen.has(arg)) throw new Refusal(`${arg} was given twice`);
 			seen.add(arg);
 			const value = argv[++i];
 			if (value === undefined || value.startsWith("--")) throw new Refusal(`${arg} needs a value`);
 			if (arg === "--old") out.old = value;
+			if (arg === "--gate") out.gate = value;
 			if (arg === "--new") out.new = value;
 			if (arg === "--urls") out.urls = value;
 			if (arg === "--design-explanations") out.explanations = value;
@@ -110,6 +115,7 @@ function parseArgs(argv) {
 		if (url.protocol !== "https:" && url.protocol !== "http:") throw new Refusal(`${flag} must be http or https`);
 		if (url.search || url.hash) throw new Refusal(`${flag} must not carry a query or hash`);
 	}
+	if (out.gate !== "proof" && out.gate !== "switch") throw new Refusal('--gate must be "proof" or "switch"');
 	if (!Number.isInteger(out.crawlLimit) || out.crawlLimit < 1 || out.crawlLimit > 2000) throw new Refusal("--crawl-limit must be an integer 1..2000");
 	if (!Number.isInteger(out.concurrency) || out.concurrency < 1 || out.concurrency > 32) throw new Refusal("--concurrency must be an integer 1..32");
 	return out;
@@ -387,7 +393,7 @@ async function main() {
 				new: newResult.error ?? newResult.status,
 				note: "HTTP request failed",
 			});
-			pages.push(finalizePage(path, oldRequestUrl, newRequestUrl, oldResult, newResult, null, rawDiffs, explanations));
+			pages.push(finalizePage(path, oldRequestUrl, newRequestUrl, oldResult, newResult, null, rawDiffs, explanations, args.gate));
 			continue;
 		}
 		if (oldResult.status !== newResult.status) {
@@ -465,7 +471,7 @@ async function main() {
 				new: newResult.contentType,
 			});
 		}
-		pages.push(finalizePage(path, oldRequestUrl, newRequestUrl, oldResult, newResult, { oldFacts, newFacts }, rawDiffs, explanations));
+		pages.push(finalizePage(path, oldRequestUrl, newRequestUrl, oldResult, newResult, { oldFacts, newFacts }, rawDiffs, explanations, args.gate));
 	}
 
 	// Site-level checks.
@@ -493,7 +499,7 @@ async function main() {
 		siteDiffs.push({ field: "robotsStatus", kind: "structural", path: "/robots.txt", old: oldRobots.status, new: newRobots.status });
 	}
 
-	const siteExplained = siteDiffs.map((diff) => explainDiffs([diff], diff.path ?? "/", explanations)[0]);
+	const siteExplained = siteDiffs.map((diff) => explainDiffs([diff], diff.path ?? "/", explanations, args.gate)[0]);
 
 	const flatten = (entries) => entries.flatMap((entry) => entry.diffs.map((diff) => ({ path: entry.path, ...diff })));
 	const allPageDiffs = flatten(pages);
@@ -507,10 +513,14 @@ async function main() {
 		explainedByCategory[category] = (explainedByCategory[category] ?? 0) + 1;
 	}
 	const designDiffs = allDiffs.filter((diff) => diff.kind === "design" || diff.explanation?.category === "design");
+	const gateResult = checkGate(args.gate, allDiffs, explanations);
+	const gateFailures = gateResult.failures;
+	const ok = unexplainedDiffs.length === 0 && gateResult.ok;
 
 	const report = {
 		old: oldOrigin,
 		new: newOrigin,
+		gate: args.gate,
 		generatedAt: new Date().toISOString(),
 		sources: {
 			oldSitemap: oldSitemap.paths,
@@ -536,6 +546,7 @@ async function main() {
 		})),
 		site: { diffs: siteExplained },
 		summary: {
+			gate: args.gate,
 			urls: allPaths.length,
 			pages: pages.length,
 			diffCount: allDiffs.length,
@@ -544,7 +555,8 @@ async function main() {
 			designDiffs: designDiffs.length,
 			explainedByCategory,
 			unexplainedDiffs,
-			ok: unexplainedDiffs.length === 0,
+			gateFailures,
+			ok,
 		},
 	};
 
@@ -562,8 +574,8 @@ async function main() {
 	process.exitCode = cleanReport.summary.ok ? 0 : 1;
 }
 
-function finalizePage(path, oldUrl, newUrl, oldResult, newResult, facts, rawDiffs, explanations) {
-	const explained = explainDiffs(rawDiffs, path, explanations);
+function finalizePage(path, oldUrl, newUrl, oldResult, newResult, facts, rawDiffs, explanations, gate) {
+	const explained = explainDiffs(rawDiffs, path, explanations, gate);
 	const unexplained = explained.filter((diff) => !diff.explained).length;
 	return {
 		path,
@@ -583,9 +595,12 @@ function reexplainSiteDiff() {
 function printHuman(report) {
 	const lines = [];
 	lines.push(`parity: ${report.old} -> ${report.new}`);
+	lines.push(`gate: ${report.gate ?? "proof"}`);
 	lines.push(`urls: ${report.urls.length} (old sitemap ${report.sources.oldSitemap.length}, manifest ${report.sources.manifest.length}, crawled extra ${report.sources.crawl.length})`);
+	const gateFailures = report.summary.gateFailures ?? [];
 	for (const page of report.pages) {
-		const marker = page.unexplained > 0 ? "UNEXPLAINED" : page.diffs.some((diff) => diff.kind === "design" || diff.explanation?.category === "design") ? "design" : page.diffs.length ? "explained" : "ok";
+		const pageGateFailed = gateFailures.some((failure) => failure.path === page.path);
+		const marker = page.unexplained > 0 || pageGateFailed ? "UNEXPLAINED" : page.diffs.some((diff) => diff.kind === "design" || diff.explanation?.category === "design") ? "design" : page.diffs.length ? "explained" : "ok";
 		lines.push(`  [${marker}] ${page.path} (old ${page.oldStatus}, new ${page.newStatus})`);
 		for (const diff of page.diffs) {
 			const tag = diff.explained ? `explained:${diff.explanation?.category ?? "design"}` : "UNEXPLAINED";
@@ -607,8 +622,15 @@ function printHuman(report) {
 		}
 	}
 	const s = report.summary;
+	if (gateFailures.length) {
+		lines.push(`gate failures:`);
+		for (const failure of gateFailures) {
+			lines.push(`  [${failure.code}] ${failure.path} ${failure.field}${failure.category ? ` (${failure.category})` : ""} — ${failure.reason}`);
+		}
+	}
 	lines.push(`summary: ${s.pages} pages, ${s.diffCount} diffs, ${s.unexplained} unexplained, ${s.designDiffs} design-only, categories ${JSON.stringify(s.explainedByCategory)}`);
-	lines.push(`result: ${s.ok ? "PASS (zero unexplained diffs)" : "FAIL (unexplained diffs present)"}`);
+	const gateLabel = report.gate === "switch" ? "switch gate" : "proof gate";
+	lines.push(`result: ${s.ok ? `PASS (zero unexplained diffs, ${gateLabel})` : `FAIL (${gateLabel}: ${s.unexplained} unexplained, ${gateFailures.length} gate failure(s))`}`);
 	console.log(lines.join("\n"));
 }
 

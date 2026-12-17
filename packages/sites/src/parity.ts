@@ -48,6 +48,42 @@ export type ExplainedDiff = ParityDiff & {
 	explanation?: { reason: string; category: string };
 };
 
+export type GateMode = "proof" | "switch";
+
+export type GateFailure = {
+	path: string;
+	field: string;
+	code: string;
+	category?: string;
+	reason: string;
+};
+
+export type GateResult = {
+	mode: GateMode;
+	ok: boolean;
+	failures: GateFailure[];
+};
+
+/** Categories that may explain a diff when a site is about to switch to the platform. */
+export const SWITCH_GATE_CATEGORIES = ["platform", "legacy-defect"] as const;
+
+export function explanationCategory(explanation: Pick<Explanation, "category"> | { category?: string } | undefined): string {
+	return (explanation?.category ?? "design").trim() || "design";
+}
+
+/** Switch explanations must name an exact URL; a missing path matches every URL like "*". */
+export function explanationHasWildcardPath(explanation: Pick<Explanation, "path">): boolean {
+	const path = explanation.path?.trim();
+	return !path || path.includes("*");
+}
+
+export function explanationAllowedForGate(explanation: Explanation, gate: GateMode): boolean {
+	if (gate === "proof") return true;
+	if (explanationHasWildcardPath(explanation)) return false;
+	const category = explanationCategory(explanation);
+	return category === "platform" || category === "legacy-defect";
+}
+
 const ENTITY_MAP: Record<string, string> = {
 	amp: "&",
 	lt: "<",
@@ -494,21 +530,108 @@ export function explanationMatches(explanation: Explanation, diff: ParityDiff, p
 	return false;
 }
 
-export function explainDiffs(diffs: ParityDiff[], path: string, explanations: Explanation[]): ExplainedDiff[] {
+export function explainDiffs(
+	diffs: ParityDiff[],
+	path: string,
+	explanations: Explanation[],
+	gate: GateMode = "proof",
+): ExplainedDiff[] {
 	return diffs.map((diff) => {
 		for (const explanation of explanations) {
+			if (!explanationAllowedForGate(explanation, gate)) continue;
 			if (!explanationMatches(explanation, diff, path)) continue;
 			return {
 				...diff,
 				explained: true,
 				explanation: {
 					reason: String(explanation.reason).trim(),
-					category: (explanation.category ?? "design").trim() || "design",
+					category: explanationCategory(explanation),
 				},
 			};
 		}
 		return { ...diff, explained: false };
 	});
+}
+
+/**
+ * Gate a parity run.
+ *
+ * - proof: existing report semantics, every diff needs an explanation, wildcards are fine.
+ * - switch: the site's own front is built to match, so only exact-URL explanations with category
+ *   `platform` or `legacy-defect` count, design diffs (H1, main text, image count) are failures,
+ *   a main-content text diff is always a failure, and any wildcard-path explanation is invalid.
+ */
+export function checkGate(
+	gate: GateMode,
+	diffs: Array<ExplainedDiff & { path?: string }>,
+	explanations: Explanation[],
+): GateResult {
+	const failures: GateFailure[] = [];
+	if (gate === "switch") {
+		for (const [index, explanation] of explanations.entries()) {
+			if (!explanationHasWildcardPath(explanation)) continue;
+			failures.push({
+				path: explanation.path?.trim() || "*",
+				field: explanation.field?.trim() || "*",
+				code: "wildcard-explanation",
+				reason: `explanation ${index} must name an exact URL path, not ${JSON.stringify(explanation.path ?? null)}`,
+			});
+		}
+		for (const diff of diffs) {
+			const path = diff.path ?? "/";
+			const explanation = diff.explained ? diff.explanation : undefined;
+			if (diff.field === "mainText") {
+				failures.push({
+					path,
+					field: diff.field,
+					code: "main-text-diff",
+					...(explanation ? { category: explanation.category } : {}),
+					reason: "page main-content text differs; a switch requires matching main content (chrome is excluded)",
+				});
+				continue;
+			}
+			if (diff.kind === "design") {
+				failures.push({
+					path,
+					field: diff.field,
+					code: "design-diff",
+					...(explanation ? { category: explanation.category } : {}),
+					reason: "design diff is not allowed for a switch gate",
+				});
+				continue;
+			}
+			if (!diff.explained || !explanation) {
+				failures.push({
+					path,
+					field: diff.field,
+					code: "unexplained",
+					reason: "no exact platform or legacy-defect explanation covers this diff",
+				});
+				continue;
+			}
+			const category = explanationCategory(explanation);
+			if (category !== "platform" && category !== "legacy-defect") {
+				failures.push({
+					path,
+					field: diff.field,
+					code: "disallowed-explanation-category",
+					category,
+					reason: `explanation category ${JSON.stringify(category)} is not allowed for a switch gate`,
+				});
+			}
+		}
+	} else {
+		for (const diff of diffs) {
+			if (diff.explained) continue;
+			failures.push({
+				path: diff.path ?? "/",
+				field: diff.field,
+				code: "unexplained",
+				reason: "unexplained diff",
+			});
+		}
+	}
+	return { mode: gate, ok: failures.length === 0, failures };
 }
 
 export function parseUrlsFileContent(content: string): string[] {
