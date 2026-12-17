@@ -9,6 +9,7 @@ CREATE TABLE tenant_provisioning (
   state           TEXT NOT NULL CHECK (state IN ('pending','running','done','failed','blocked')),
   attempts        INTEGER NOT NULL DEFAULT 0,
   last_error      TEXT,
+  detail          TEXT,
   next_attempt_at TEXT,
   updated_at      TEXT NOT NULL,
   PRIMARY KEY (customer_id, step)

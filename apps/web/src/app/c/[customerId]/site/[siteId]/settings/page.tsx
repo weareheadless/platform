@@ -123,7 +123,7 @@ export default async function SiteSettingsPage({
                 <div className="setting-head">
                   <div>
                     <h3>{step.step.startsWith("google:") ? "Google connection" : "SEO site"}</h3>
-                    {step.lastError && !step.step.startsWith("google:") ? <p>{step.lastError}</p> : null}
+                    {step.lastError ? <p>{step.lastError}</p> : null}
                   </div>
                   <span className="pill" data-tone={step.state === "done" ? "good" : step.state === "failed" || step.state === "blocked" ? "calm" : undefined}>
                     {STATE_LABEL[step.state] ?? step.state}

@@ -10,6 +10,12 @@
  *     removed, sites deleted through the existing deletion path. Refused while a subscription
  *     is active (409).
  *
+ *   DELETE /api/ops/tenant-provision?customerId=…&deleteCustomer=1
+ *     Dry-run by default: per-table counts of every customer-scoped D1 row, the Clerk
+ *     organization id and the Editorial post count, with no destructive call.
+ *     Add `apply=1` (or body {"apply":true}) to run deprovision + deleteCustomer: retire
+ *     CrawlSEO, delete all D1 rows and the Clerk organization.
+ *
  *   GET /api/ops/tenant-provision?customerId=…   recorded steps only, no external call.
  *
  * Authorization: Bearer <OPS_TOKEN>.
@@ -17,17 +23,34 @@
 import { db } from "@/lib/db";
 import { requireSetting } from "@/lib/env";
 import { same } from "@/lib/autopilot-lane";
-import { DeprovisionRefused, deprovisionTenant, ensureTenantProvisioned, readTenantProvisioning } from "@/lib/tenant-provisioning";
+import {
+  DeprovisionRefused,
+  deleteCustomer,
+  deprovisionTenant,
+  ensureTenantProvisioned,
+  readTenantProvisioning,
+} from "@/lib/tenant-provisioning";
 
 function forbidden(token: string, expected: string): boolean {
   return !token || !same(token, expected);
 }
 
-async function customerIdFrom(request: Request): Promise<string> {
-  const query = new URL(request.url).searchParams.get("customerId");
-  if (query) return query.trim();
-  const body = (await request.json().catch(() => null)) as { customerId?: unknown } | null;
-  return typeof body?.customerId === "string" ? body.customerId.trim() : "";
+type DeleteFlags = { customerId: string; deleteCustomer: boolean; apply: boolean };
+
+async function parseDeleteRequest(request: Request): Promise<DeleteFlags> {
+  const query = new URL(request.url).searchParams;
+  const body = (await request.json().catch(() => null)) as
+    | { customerId?: unknown; deleteCustomer?: unknown; apply?: unknown }
+    | null;
+  const customerId =
+    query.get("customerId")?.trim() ?? (typeof body?.customerId === "string" ? body.customerId.trim() : "");
+  const deleteCustomerFlag =
+    query.get("deleteCustomer") === "1" ||
+    query.get("deleteCustomer") === "true" ||
+    body?.deleteCustomer === true ||
+    body?.deleteCustomer === "1";
+  const apply = query.get("apply") === "1" || query.get("apply") === "true" || body?.apply === true;
+  return { customerId, deleteCustomer: deleteCustomerFlag, apply };
 }
 
 export async function GET(request: Request): Promise<Response> {
@@ -42,7 +65,9 @@ export async function GET(request: Request): Promise<Response> {
 export async function POST(request: Request): Promise<Response> {
   const token = (request.headers.get("authorization") ?? "").replace(/^Bearer /, "");
   if (forbidden(token, await requireSetting("OPS_TOKEN"))) return new Response("Forbidden", { status: 403 });
-  const customerId = await customerIdFrom(request);
+  const queryId = new URL(request.url).searchParams.get("customerId")?.trim();
+  const body = queryId ? null : ((await request.json().catch(() => null)) as { customerId?: unknown } | null);
+  const customerId = queryId ?? (typeof body?.customerId === "string" ? body.customerId.trim() : "");
   if (!customerId) return Response.json({ error: "customerId is required" }, { status: 400 });
   try {
     const steps = await ensureTenantProvisioned(await db(), customerId);
@@ -58,16 +83,36 @@ export async function POST(request: Request): Promise<Response> {
 export async function DELETE(request: Request): Promise<Response> {
   const token = (request.headers.get("authorization") ?? "").replace(/^Bearer /, "");
   if (forbidden(token, await requireSetting("OPS_TOKEN"))) return new Response("Forbidden", { status: 403 });
-  const customerId = await customerIdFrom(request);
+  const { customerId, deleteCustomer: withDeleteCustomer, apply } = await parseDeleteRequest(request);
   if (!customerId) return Response.json({ error: "customerId is required" }, { status: 400 });
+  const database = await db();
   try {
-    const result = await deprovisionTenant(await db(), customerId);
+    if (withDeleteCustomer) {
+      // Dry-run by default: counts only, no CrawlSEO/Clerk/D1 deletion.
+      const plan = await deleteCustomer(database, customerId, { apply: false });
+      if (!apply) return Response.json(plan);
+      const deprovision = await deprovisionTenant(database, customerId);
+      // Deprovision deleted the sites/mappings/credentials; deleteCustomer then clears everything
+      // else (including the customer row) and the Clerk organization.
+      const deletion = await deleteCustomer(database, customerId, { apply: true, siteIds: plan.sites });
+      return Response.json({
+        ...deletion,
+        dryRun: false,
+        // The plan taken before deprovision is the honest total of what this operation removes.
+        counts: plan.counts,
+        total: plan.total,
+        sites: plan.sites,
+        editorial: plan.editorial,
+        deprovision,
+      });
+    }
+    const result = await deprovisionTenant(database, customerId);
     return Response.json(result);
   } catch (error) {
     if (error instanceof DeprovisionRefused) {
       return Response.json({ error: error.code }, { status: error.code === "active_subscription" ? 409 : 404 });
     }
-    console.error("[tenant-provision] deprovision", error instanceof Error ? error.message : "failed");
+    console.error("[tenant-provision] delete", error instanceof Error ? error.message : "failed");
     return Response.json({ error: "deprovision_failed" }, { status: 500 });
   }
 }

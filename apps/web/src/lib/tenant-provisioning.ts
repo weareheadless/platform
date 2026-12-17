@@ -15,6 +15,7 @@
  * - `google:<siteId>`: owner-driven connection check (never swept automatically).
  * - `workspace`: hook for phase 4c; never swept.
  */
+import { clerkClient } from "@clerk/nextjs/server";
 import { getCloudflareContext } from "@opennextjs/cloudflare";
 import { siteNames } from "@platform/sites";
 
@@ -31,6 +32,7 @@ import {
 } from "./crawlseo";
 import type { D1Database } from "./d1";
 import { all, first, nowIso } from "./db";
+import { setting } from "./env";
 import { readProjectCredential, recordProjectCredential } from "./project-credentials";
 
 export const PROJECT_STEP = "crawlseo_project";
@@ -49,7 +51,10 @@ export type ProvisioningRow = {
   step: string;
   state: ProvisioningState;
   attempts: number;
+  /** A plain reason string (or null). Never JSON. */
   lastError: string | null;
+  /** Structured result for steps that carry one (the Google check), JSON text or null. */
+  detail: string | null;
   nextAttemptAt: string | null;
   updatedAt: string;
 };
@@ -67,6 +72,7 @@ type Row = {
   state: ProvisioningState;
   attempts: number;
   last_error: string | null;
+  detail: string | null;
   next_attempt_at: string | null;
   updated_at: string;
 };
@@ -77,6 +83,7 @@ const fromRow = (row: Row): ProvisioningRow => ({
   state: row.state,
   attempts: row.attempts,
   lastError: row.last_error,
+  detail: row.detail ?? null,
   nextAttemptAt: row.next_attempt_at,
   updatedAt: row.updated_at,
 });
@@ -114,7 +121,7 @@ export async function readTenantProvisioning(database: D1Database, customerId: s
     const rows = (
       await database
         .prepare(
-          `SELECT customer_id, step, state, attempts, last_error, next_attempt_at, updated_at
+          `SELECT customer_id, step, state, attempts, last_error, detail, next_attempt_at, updated_at
              FROM tenant_provisioning WHERE customer_id = ?1
             ORDER BY CASE step
                        WHEN 'crawlseo_project' THEN 0
@@ -151,8 +158,8 @@ export async function ensureProvisioningRows(database: D1Database, customerId: s
   const statements = [
     database
       .prepare(
-        `INSERT OR IGNORE INTO tenant_provisioning (customer_id, step, state, attempts, last_error, next_attempt_at, updated_at)
-         VALUES (?1, ?2, 'pending', 0, NULL, ?3, ?3)`,
+        `INSERT OR IGNORE INTO tenant_provisioning (customer_id, step, state, attempts, last_error, detail, next_attempt_at, updated_at)
+         VALUES (?1, ?2, 'pending', 0, NULL, NULL, ?3, ?3)`,
       )
       .bind(customerId, PROJECT_STEP, now),
   ];
@@ -160,8 +167,8 @@ export async function ensureProvisioningRows(database: D1Database, customerId: s
     statements.push(
       database
         .prepare(
-          `INSERT OR IGNORE INTO tenant_provisioning (customer_id, step, state, attempts, last_error, next_attempt_at, updated_at)
-           VALUES (?1, ?2, 'pending', 0, NULL, ?3, ?3)`,
+          `INSERT OR IGNORE INTO tenant_provisioning (customer_id, step, state, attempts, last_error, detail, next_attempt_at, updated_at)
+           VALUES (?1, ?2, 'pending', 0, NULL, NULL, ?3, ?3)`,
         )
         .bind(customerId, siteStep(siteId), now),
     );
@@ -198,10 +205,10 @@ export async function requestSiteProvisioning(database: D1Database, customerId: 
   const now = nowIso();
   await database
     .prepare(
-      `INSERT INTO tenant_provisioning (customer_id, step, state, attempts, last_error, next_attempt_at, updated_at)
-       VALUES (?1, ?2, 'pending', 0, NULL, ?3, ?3)
+      `INSERT INTO tenant_provisioning (customer_id, step, state, attempts, last_error, detail, next_attempt_at, updated_at)
+       VALUES (?1, ?2, 'pending', 0, NULL, NULL, ?3, ?3)
        ON CONFLICT(customer_id, step) DO UPDATE SET
-         state = 'pending', attempts = 0, last_error = NULL,
+         state = 'pending', attempts = 0, last_error = NULL, detail = NULL,
          next_attempt_at = excluded.next_attempt_at, updated_at = excluded.updated_at
        WHERE tenant_provisioning.state != 'running'`,
     )
@@ -335,7 +342,7 @@ async function runProvisionRow(
     await executeStep(database, row.customerId, row.step);
     await database
       .prepare(
-        `UPDATE tenant_provisioning SET state = 'done', last_error = NULL, next_attempt_at = NULL, updated_at = ?3
+        `UPDATE tenant_provisioning SET state = 'done', last_error = NULL, detail = NULL, next_attempt_at = NULL, updated_at = ?3
           WHERE customer_id = ?1 AND step = ?2`,
       )
       .bind(row.customerId, row.step, now)
@@ -348,7 +355,7 @@ async function runProvisionRow(
     console.error("[tenant-provisioning] step failed", row.customerId, row.step, permanent ? "blocked" : "failed", lastError);
     await database
       .prepare(
-        `UPDATE tenant_provisioning SET state = ?4, attempts = ?5, last_error = ?6, next_attempt_at = ?7, updated_at = ?3
+        `UPDATE tenant_provisioning SET state = ?4, attempts = ?5, last_error = ?6, detail = NULL, next_attempt_at = ?7, updated_at = ?3
           WHERE customer_id = ?1 AND step = ?2`,
       )
       .bind(row.customerId, row.step, now, permanent ? "blocked" : "failed", attempts, lastError, nextAttemptAt)
@@ -452,17 +459,20 @@ export type GoogleCheckOutcome = {
   reason: string | null;
 };
 
-/** Read the stored result of the owner's Google check from the `google:<siteId>` row. */
+/** Read the stored result of the owner's Google check from the `google:<siteId>` row (`detail` JSON). */
 export function readGoogleResult(row: ProvisioningRow | undefined | null): GoogleConnectRecord | null {
   if (!row) return null;
-  if (!row.lastError) return null;
-  try {
-    const parsed = JSON.parse(row.lastError) as GoogleConnectRecord;
-    if (parsed && typeof parsed === "object") return parsed;
-  } catch {
-    // A plain error message is shown as an error, not dropped.
+  if (row.detail) {
+    try {
+      const parsed = JSON.parse(row.detail) as GoogleConnectRecord;
+      if (parsed && typeof parsed === "object") {
+        return { ...parsed, ...(row.lastError && !parsed.error ? { error: row.lastError } : {}) };
+      }
+    } catch {
+      // A malformed detail falls through to the plain reason.
+    }
   }
-  return { error: row.lastError };
+  return row.lastError ? { error: row.lastError } : null;
 }
 
 function summarizeGoogle(result: PlatformGoogleResult, requested: { gscProperty?: string; ga4Property?: string }): GoogleCheckOutcome {
@@ -503,16 +513,17 @@ export async function checkGoogleConnect(
   if (!jobProject) throw new Error("This site has no CrawlSEO project yet. Provisioning runs first.");
   const step = googleStep(siteId);
   const now = nowIso();
-  const save = async (state: ProvisioningState, lastError: string) => {
+  const save = async (state: ProvisioningState, lastError: string | null, detail: string) => {
     await database
       .prepare(
-        `INSERT INTO tenant_provisioning (customer_id, step, state, attempts, last_error, next_attempt_at, updated_at)
-         VALUES (?1, ?2, ?3, 1, ?4, NULL, ?5)
+        `INSERT INTO tenant_provisioning (customer_id, step, state, attempts, last_error, detail, next_attempt_at, updated_at)
+         VALUES (?1, ?2, ?3, 1, ?4, ?5, NULL, ?6)
          ON CONFLICT(customer_id, step) DO UPDATE SET
            state = excluded.state, attempts = tenant_provisioning.attempts + 1,
-           last_error = excluded.last_error, next_attempt_at = NULL, updated_at = excluded.updated_at`,
+           last_error = excluded.last_error, detail = excluded.detail,
+           next_attempt_at = NULL, updated_at = excluded.updated_at`,
       )
-      .bind(customerId, step, state, lastError, now)
+      .bind(customerId, step, state, lastError, detail, now)
       .run();
   };
   try {
@@ -521,12 +532,12 @@ export async function checkGoogleConnect(
       ...(ga4Property ? { ga4Property } : {}),
     });
     const outcome = summarizeGoogle(result, { gscProperty: gscProperty || undefined, ga4Property: ga4Property || undefined });
-    await save(outcome.state, JSON.stringify({ gsc: outcome.gsc, ga4: outcome.ga4 }));
+    await save(outcome.state, outcome.reason, JSON.stringify({ gsc: outcome.gsc, ga4: outcome.ga4 }));
     return outcome;
   } catch (error) {
     const permanent = isPermanent(error);
     const lastError = messageOf(error);
-    await save(permanent ? "blocked" : "failed", JSON.stringify({ error: lastError }));
+    await save(permanent ? "blocked" : "failed", lastError, JSON.stringify({ error: lastError }));
     const outcome: GoogleCheckOutcome = {
       state: permanent ? "blocked" : "failed",
       gsc: null,
@@ -648,4 +659,302 @@ export async function deprovisionTenant(database: D1Database, customerId: string
   ).meta?.changes ?? 0;
 
   return { customerId, crawlseo, sitesDeleted, bindingsRemoved, credentialsRemoved, provisioningRemoved };
+}
+
+
+// --- Customer deletion (after deprovision) -------------------------------------------------
+
+export const EDITORIAL_DELETE_NOTE =
+  "Editorial posts are out of the dashboard's reach (no delete route); the count is read from Editorial GET /v1/posts?tenant=…&limit=200 and they are not deleted here.";
+
+export type EditorialTenantCount = {
+  tenant: string;
+  configured: boolean;
+  count: number | null;
+  capped: boolean;
+  error: string | null;
+};
+
+async function editorialTenantIds(database: D1Database, customerId: string): Promise<string[]> {
+  const rows = await all<{ tenant: string | null }>(
+    database
+      .prepare(
+        `SELECT value AS tenant FROM bindings WHERE customer_id = ?1 AND system = 'editorial_tenant'
+         UNION
+         SELECT c.editorial_tenant AS tenant FROM site_connections c JOIN sites s ON s.id = c.site_id
+          WHERE s.customer_id = ?1 AND c.editorial_tenant IS NOT NULL AND c.editorial_tenant != ''`,
+      )
+      .bind(customerId),
+  );
+  const tenants = [...new Set(rows.map((row) => row.tenant?.trim()).filter((value): value is string => Boolean(value)))];
+  return tenants.length ? tenants : [customerId];
+}
+
+/**
+ * Count the tenant's Editorial posts through Editorial's read route (`GET /v1/posts?tenant=…`).
+ * Editorial has no delete route the dashboard may call, so these are reported and left alone.
+ */
+export async function countEditorialPosts(
+  database: D1Database,
+  customerId: string,
+): Promise<{ counts: EditorialTenantCount[]; note: string }> {
+  const tenants = await editorialTenantIds(database, customerId);
+  const base = (await setting("EDITORIAL_URL").catch(() => undefined))?.replace(/\/$/, "");
+  const token = await setting("EDITORIAL_TOKEN").catch(() => undefined);
+  if (!base || !token) {
+    return {
+      counts: tenants.map((tenant) => ({ tenant, configured: false, count: null, capped: false, error: null })),
+      note: EDITORIAL_DELETE_NOTE,
+    };
+  }
+  const counts: EditorialTenantCount[] = [];
+  for (const tenant of tenants) {
+    try {
+      const response = await fetch(`${base}/v1/posts?tenant=${encodeURIComponent(tenant)}&limit=200`, {
+        headers: { authorization: `Bearer ${token}`, accept: "application/json" },
+        signal: AbortSignal.timeout(5_000),
+        cache: "no-store",
+      });
+      if (!response.ok) {
+        counts.push({ tenant, configured: true, count: null, capped: false, error: `Editorial returned ${response.status}` });
+        continue;
+      }
+      const body = (await response.json().catch(() => null)) as { count?: unknown; items?: unknown } | null;
+      const count =
+        body && typeof body.count === "number"
+          ? body.count
+          : body && Array.isArray(body.items)
+            ? body.items.length
+            : 0;
+      counts.push({ tenant, configured: true, count, capped: count >= 200, error: null });
+    } catch (error) {
+      counts.push({ tenant, configured: true, count: null, capped: false, error: messageOf(error) });
+    }
+  }
+  return { counts, note: EDITORIAL_DELETE_NOTE };
+}
+
+/** Every D1 table holding rows scoped to one customer, with the count query for that scope. */
+const CUSTOMER_TABLE_SCOPE: Array<{ table: string; where: string }> = [
+  { table: "bindings", where: "customer_id = ?1" },
+  { table: "lane_configs", where: "customer_id = ?1" },
+  { table: "instruction_revisions", where: "customer_id = ?1" },
+  { table: "runs", where: "customer_id = ?1" },
+  { table: "run_artifacts", where: "run_id IN (SELECT id FROM runs WHERE customer_id = ?1)" },
+  { table: "items", where: "customer_id = ?1" },
+  { table: "model_usage", where: "customer_id = ?1" },
+  { table: "business_profiles", where: "customer_id = ?1" },
+  { table: "intake_messages", where: "profile_id IN (SELECT id FROM business_profiles WHERE customer_id = ?1)" },
+  { table: "market_research", where: "customer_id = ?1" },
+  { table: "content_jobs", where: "customer_id = ?1" },
+  { table: "content_job_runs", where: "job_id IN (SELECT id FROM content_jobs WHERE customer_id = ?1)" },
+  {
+    table: "project_credentials",
+    where: "project_id IN (SELECT value FROM bindings WHERE customer_id = ?1 AND system = 'crawlseo_project')",
+  },
+  { table: "tenant_provisioning", where: "customer_id = ?1" },
+  { table: "sites", where: "customer_id = ?1" },
+  { table: "chat_messages", where: "site_id IN (SELECT id FROM sites WHERE customer_id = ?1)" },
+  { table: "site_publishes", where: "site_id IN (SELECT id FROM sites WHERE customer_id = ?1)" },
+  { table: "site_snapshots", where: "site_id IN (SELECT id FROM sites WHERE customer_id = ?1)" },
+  { table: "site_connections", where: "site_id IN (SELECT id FROM sites WHERE customer_id = ?1)" },
+  { table: "site_writes", where: "site_id IN (SELECT id FROM sites WHERE customer_id = ?1)" },
+  { table: "site_agents", where: "site_id IN (SELECT id FROM sites WHERE customer_id = ?1)" },
+  { table: "site_releases", where: "site_id IN (SELECT id FROM sites WHERE customer_id = ?1)" },
+  { table: "site_reviews", where: "customer_id = ?1" },
+  { table: "publish_operations", where: "customer_id = ?1" },
+  { table: "code_proposals", where: "customer_id = ?1" },
+  { table: "pending_changes", where: "customer_id = ?1" },
+  { table: "photo_downloads", where: "site_id IN (SELECT id FROM sites WHERE customer_id = ?1)" },
+  { table: "feed_stories", where: "site_id IN (SELECT id FROM sites WHERE customer_id = ?1)" },
+  { table: "hub_runs", where: "site_id IN (SELECT id FROM sites WHERE customer_id = ?1)" },
+  { table: "research_ratings", where: "site_id IN (SELECT id FROM sites WHERE customer_id = ?1)" },
+  { table: "site_domains_bought", where: "customer_id = ?1" },
+  { table: "subscriptions", where: "customer_id = ?1" },
+  { table: "idea_runs", where: "customer_id = ?1" },
+  { table: "autopilot_steps", where: "customer_id = ?1" },
+  { table: "autopilot_locks", where: "customer_id = ?1" },
+  { table: "portfolio_sites", where: "customer_id = ?1" },
+];
+
+/** Platform tables that are NOT customer-scoped and stay untouched. */
+export const SHARED_TABLES_NOT_DELETED = ["lanes", "photo_catalog", "photo_queries", "login_attempts"];
+
+async function countWhere(database: D1Database, table: string, where: string, values: string[]): Promise<number> {
+  const statement = database.prepare(`SELECT COUNT(*) AS n FROM ${table} WHERE ${where}`);
+  const row = await (values.length ? statement.bind(...values) : statement).first<{ n: number }>();
+  return row?.n ?? 0;
+}
+
+function likePattern(value: string): string {
+  return value.replace(/[\\%_]/g, (char) => `\\${char}`);
+}
+
+async function integrationCacheScope(
+  database: D1Database,
+  customerId: string,
+): Promise<{ where: string; values: string[] }> {
+  const projects = await all<{ value: string }>(
+    database.prepare("SELECT value FROM bindings WHERE customer_id = ?1 AND system = 'crawlseo_project'").bind(customerId),
+  );
+  const sites = await all<{ id: string }>(database.prepare("SELECT id FROM sites WHERE customer_id = ?1").bind(customerId));
+  const patterns: string[] = [];
+  for (const project of projects) patterns.push(`crawlseo:/api/internal/platform/projects/${likePattern(project.value)}/%`);
+  for (const site of sites) patterns.push(`crawlseo:/api/internal/platform/sites/${likePattern(site.id)}/%`);
+  if (!patterns.length) return { where: "1 = 0", values: [] };
+  return {
+    where: patterns.map(() => "key LIKE ? ESCAPE '\\'").join(" OR "),
+    values: patterns,
+  };
+}
+
+export type DeleteCustomerPlan = {
+  dryRun: boolean;
+  customerId: string;
+  counts: Record<string, number>;
+  total: number;
+  /** Site ids deleted through the existing site deletion path. */
+  sites: string[];
+  clerkOrganization: { id: string; deleted: boolean } | null;
+  editorial: { counts: EditorialTenantCount[]; note: string };
+  sharedTablesNotDeleted: string[];
+};
+
+/**
+ * Delete a customer completely after deprovision: every D1 row scoped to the customer (including
+ * the customer row) and the Clerk organization. Refused with an active subscription. Dry-run by
+ * default returns per-table counts and the Editorial post count, changing nothing and calling no
+ * destructive API. `apply: true` deletes the Clerk organization and all rows.
+ */
+export async function deleteCustomer(
+  database: D1Database,
+  customerId: string,
+  options: { apply?: boolean; siteIds?: string[] } = {},
+): Promise<DeleteCustomerPlan> {
+  const apply = options.apply === true;
+  const customer = await first<{ id: string }>(database.prepare("SELECT id FROM customers WHERE id = ?1").bind(customerId));
+  if (!customer) throw new DeprovisionRefused("not_found");
+  const active = await first<{ id: string }>(
+    database.prepare("SELECT id FROM subscriptions WHERE customer_id = ?1 AND status IN ('active', 'trialing') LIMIT 1").bind(customerId),
+  );
+  if (active) throw new DeprovisionRefused("active_subscription");
+
+  const orgRow = await first<{ value: string }>(
+    database.prepare("SELECT value FROM bindings WHERE customer_id = ?1 AND system = 'clerk_org' LIMIT 1").bind(customerId),
+  );
+  const orgId = orgRow?.value ?? null;
+  const siteRows = await all<{ id: string }>(
+    database.prepare("SELECT id FROM sites WHERE customer_id = ?1 ORDER BY created_at, id").bind(customerId),
+  );
+  const currentSiteIds = siteRows.map((row) => row.id);
+  // In the combined deprovision + deleteCustomer flow the sites are already gone from D1 when
+  // deleteCustomer runs; the caller passes the ids captured before deprovision so their orphaned
+  // site-scoped rows are still removed.
+  const allSiteIds = [...new Set([...(options.siteIds ?? []), ...currentSiteIds])];
+
+  const counts: Record<string, number> = {};
+  let total = 0;
+  for (const scope of CUSTOMER_TABLE_SCOPE) {
+    const count = await countWhere(database, scope.table, scope.where, [customerId]);
+    counts[scope.table] = count;
+    total += count;
+  }
+  const cache = await integrationCacheScope(database, customerId);
+  const cacheCount = await countWhere(database, "integration_cache", cache.where, cache.values);
+  counts.integration_cache = cacheCount;
+  total += cacheCount;
+  counts.customers = await countWhere(database, "customers", "id = ?1", [customerId]);
+  total += counts.customers;
+
+  const editorial = await countEditorialPosts(database, customerId);
+  const plan: DeleteCustomerPlan = {
+    dryRun: !apply,
+    customerId,
+    counts,
+    total,
+    sites: allSiteIds,
+    clerkOrganization: orgId ? { id: orgId, deleted: false } : null,
+    editorial,
+    sharedTablesNotDeleted: SHARED_TABLES_NOT_DELETED,
+  };
+  if (!apply) return plan;
+
+  // 1. Clerk organization (backend API). A 404 means it is already gone: the retry is safe.
+  if (orgId) {
+    try {
+      await (await clerkClient()).organizations.deleteOrganization(orgId);
+    } catch (error) {
+      const status = (error as { status?: number; statusCode?: number } | null)?.status ?? (error as { statusCode?: number } | null)?.statusCode;
+      if (status !== 404) throw error;
+    }
+    plan.clerkOrganization = { id: orgId, deleted: true };
+  }
+
+  // 2. Child rows and non-site customer rows. Site-scoped deletes use the captured site ids (not
+  //    a subquery on `sites`) so orphaned rows for sites deprovision already removed still go.
+  const siteDelete = (table: string) => {
+    if (!allSiteIds.length) return null;
+    const placeholders = allSiteIds.map(() => "?").join(", ");
+    return database.prepare(`DELETE FROM ${table} WHERE site_id IN (${placeholders})`).bind(...allSiteIds);
+  };
+  const batchOne = [
+    database.prepare("DELETE FROM intake_messages WHERE profile_id IN (SELECT id FROM business_profiles WHERE customer_id = ?1)").bind(customerId),
+    database.prepare("DELETE FROM content_job_runs WHERE job_id IN (SELECT id FROM content_jobs WHERE customer_id = ?1)").bind(customerId),
+    database.prepare("DELETE FROM run_artifacts WHERE run_id IN (SELECT id FROM runs WHERE customer_id = ?1)").bind(customerId),
+    siteDelete("site_connections"),
+    siteDelete("site_writes"),
+    siteDelete("site_agents"),
+    siteDelete("site_releases"),
+    siteDelete("photo_downloads"),
+    siteDelete("feed_stories"),
+    siteDelete("hub_runs"),
+    siteDelete("research_ratings"),
+    siteDelete("site_reviews"),
+    siteDelete("publish_operations"),
+    siteDelete("code_proposals"),
+    siteDelete("pending_changes"),
+    database.prepare("DELETE FROM site_domains_bought WHERE customer_id = ?1").bind(customerId),
+    database.prepare("DELETE FROM site_reviews WHERE customer_id = ?1").bind(customerId),
+    database.prepare("DELETE FROM publish_operations WHERE customer_id = ?1").bind(customerId),
+    database.prepare("DELETE FROM code_proposals WHERE customer_id = ?1").bind(customerId),
+    database.prepare("DELETE FROM pending_changes WHERE customer_id = ?1").bind(customerId),
+    database
+      .prepare("DELETE FROM project_credentials WHERE project_id IN (SELECT value FROM bindings WHERE customer_id = ?1 AND system = 'crawlseo_project')")
+      .bind(customerId),
+    database.prepare("DELETE FROM idea_runs WHERE customer_id = ?1").bind(customerId),
+    database.prepare("DELETE FROM autopilot_steps WHERE customer_id = ?1").bind(customerId),
+    database.prepare("DELETE FROM autopilot_locks WHERE customer_id = ?1").bind(customerId),
+    database.prepare("DELETE FROM model_usage WHERE customer_id = ?1").bind(customerId),
+    database.prepare("DELETE FROM instruction_revisions WHERE customer_id = ?1").bind(customerId),
+    database.prepare("DELETE FROM lane_configs WHERE customer_id = ?1").bind(customerId),
+    database.prepare("DELETE FROM items WHERE customer_id = ?1").bind(customerId),
+    database.prepare("DELETE FROM market_research WHERE customer_id = ?1").bind(customerId),
+    database.prepare("DELETE FROM content_jobs WHERE customer_id = ?1").bind(customerId),
+    database.prepare("DELETE FROM business_profiles WHERE customer_id = ?1").bind(customerId),
+    database.prepare("DELETE FROM runs WHERE customer_id = ?1").bind(customerId),
+  ].filter((statement): statement is NonNullable<typeof statement> => statement !== null);
+  if (cache.values.length) {
+    batchOne.push(database.prepare(`DELETE FROM integration_cache WHERE ${cache.where}`).bind(...cache.values));
+  }
+  await database.batch(batchOne);
+
+  // 3. Sites through the existing site deletion path (Worker/database/bucket, snapshots,
+  //    site children and the row; the hook also removes its CrawlSEO site when mapped).
+  //    Only rows that still exist are deleted here; the combined flow already removed them.
+  if (currentSiteIds.length) {
+    const { deleteSiteForCustomer } = await import("./site-deletion");
+    for (const siteId of currentSiteIds) {
+      await deleteSiteForCustomer(database, customerId, siteId);
+    }
+  }
+
+  // 4. Remaining customer-level rows, then the customer row itself.
+  await database.batch([
+    database.prepare("DELETE FROM subscriptions WHERE customer_id = ?1").bind(customerId),
+    database.prepare("DELETE FROM portfolio_sites WHERE customer_id = ?1").bind(customerId),
+    database.prepare("DELETE FROM tenant_provisioning WHERE customer_id = ?1").bind(customerId),
+    database.prepare("DELETE FROM bindings WHERE customer_id = ?1").bind(customerId),
+    database.prepare("DELETE FROM customers WHERE id = ?1").bind(customerId),
+  ]);
+  return plan;
 }

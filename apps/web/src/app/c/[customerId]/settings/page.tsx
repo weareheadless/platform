@@ -19,23 +19,6 @@ function field(value: unknown): string | null {
   return String(value);
 }
 
-/** A short human summary of a google:<siteId> row's stored check result. */
-function googleSummary(raw: string): string {
-  try {
-    const parsed = JSON.parse(raw) as {
-      gsc?: { status?: string; reason?: string } | null;
-      ga4?: { status?: string; reason?: string } | null;
-      error?: string | null;
-    };
-    if (parsed.error) return parsed.error;
-    const part = (label: string, entry: { status?: string; reason?: string } | null | undefined) =>
-      entry ? `${label}: ${entry.status === "granted" ? "granted" : entry.reason ?? "refused"}` : null;
-    return [part("Search Console", parsed.gsc), part("GA4", parsed.ga4)].filter(Boolean).join(" · ") || "Checked.";
-  } catch {
-    return raw;
-  }
-}
-
 export default async function SettingsPage({ params }: { params: Promise<{ customerId: string }> }) {
   const { customerId } = await params;
   const session = await requireAccess(customerId);
@@ -219,11 +202,7 @@ export default async function SettingsPage({ params }: { params: Promise<{ custo
                             ? "Google connection"
                             : step.step}
                     </h3>
-                    {step.step.startsWith("google:") && step.lastError ? (
-                      <p>{googleSummary(step.lastError)}</p>
-                    ) : step.lastError ? (
-                      <p>{step.lastError}</p>
-                    ) : null}
+                    {step.lastError ? <p>{step.lastError}</p> : null}
                   </div>
                   <span className="pill" data-tone={step.state === "done" ? "good" : step.state === "failed" || step.state === "blocked" ? "calm" : undefined}>
                     {step.state === "pending" ? "Waiting" : step.state === "running" ? "Running" : step.state === "done" ? "Done" : step.state === "failed" ? "Failed" : "Blocked"}

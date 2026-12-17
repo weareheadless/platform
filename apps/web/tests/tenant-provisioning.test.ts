@@ -1,8 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const env = vi.hoisted(() => new Map<string, string>());
-const state = vi.hoisted(() => ({ database: null as unknown }));
+const state = vi.hoisted(() => ({ database: null as unknown, deleteOrganization: vi.fn() }));
 
+vi.mock("@clerk/nextjs/server", () => ({
+  clerkClient: async () => ({ organizations: { deleteOrganization: state.deleteOrganization } }),
+}));
 vi.mock("@/lib/env", () => ({
   setting: async (name: string) => env.get(name),
   requireSetting: async (name: string) => {
@@ -17,11 +20,13 @@ vi.mock("@/lib/db", async (importOriginal) => ({
   db: async () => state.database,
 }));
 
+import { DELETE as opsDelete } from "@/app/api/ops/tenant-provision/route";
 import { readProjectCredential, recordProjectCredential } from "@/lib/project-credentials";
 import { deleteSiteForCustomer } from "@/lib/site-deletion";
 import {
   backoffMs,
   checkGoogleConnect,
+  deleteCustomer,
   DeprovisionRefused,
   deprovisionTenant,
   ensureTenantProvisioned,
@@ -54,6 +59,8 @@ beforeEach(() => {
   env.set("SITE_TOKEN_KEY_STORE", OPS_KEY_NEW);
   env.set("SITE_TOKEN_KEY", OPS_KEY_OLD);
   calls = [];
+  state.deleteOrganization.mockReset();
+  state.deleteOrganization.mockResolvedValue({});
   handler = () => ({ body: {} });
   vi.stubGlobal(
     "fetch",
@@ -325,6 +332,9 @@ describe("Google connect", () => {
     expect(call.body).toEqual({ gscProperty: "sc-domain:other.test", ga4Property: "123456" });
     const stored = await readSiteGoogleCheck(database, "cust-a", "site-a");
     expect(stored.row?.state).toBe("blocked");
+    // last_error is a plain reason string; the structured result is in detail.
+    expect(stored.row?.lastError).toBe("Search Console: property does not belong to the site's domain");
+    expect(JSON.parse(stored.row?.detail ?? "{}")).toMatchObject({ gsc: { status: "refused" }, ga4: { status: "granted" } });
     expect(stored.result?.gsc?.status).toBe("refused");
     expect(stored.result?.ga4?.status).toBe("granted");
 
@@ -335,7 +345,10 @@ describe("Google connect", () => {
       ga4Property: "123456",
     });
     expect(granted.state).toBe("done");
-    expect((await readSiteGoogleCheck(database, "cust-a", "site-a")).row?.state).toBe("done");
+    const storedGranted = await readSiteGoogleCheck(database, "cust-a", "site-a");
+    expect(storedGranted.row?.state).toBe("done");
+    expect(storedGranted.row?.lastError).toBeNull();
+    expect(storedGranted.result?.gsc?.status).toBe("granted");
   });
 });
 
@@ -447,5 +460,211 @@ describe("requestSiteProvisioning", () => {
     await requestSiteProvisioning(database, "cust-a", "site-a");
     row = (await readTenantProvisioning(database, "cust-a")).find((entry) => entry.step === "crawlseo_site:site-a")!;
     expect(row.state).toBe("running");
+  });
+});
+
+
+describe("deleteCustomer", () => {
+  function seedDeletable(customerId: string) {
+    seedCustomer(sqlite, customerId);
+    seedBinding(sqlite, customerId, "clerk_org", "org_fixture_1");
+    seedBinding(sqlite, customerId, "editorial_tenant", customerId);
+    seedBinding(sqlite, customerId, "crawlseo_project", "proj-1");
+    seedBinding(sqlite, customerId, "crawlseo_site", "crawl-1");
+    sqlite.prepare("UPDATE bindings SET note = 'site:site-1' WHERE customer_id = ? AND system = 'crawlseo_site'").run(customerId);
+    sqlite
+      .prepare("INSERT INTO sites (id, customer_id, name, url, status, provider) VALUES ('site-1', ?, 'Fixture', 'https://www.wix.fixture.test', 'ready', 'wix')")
+      .run(customerId);
+    sqlite
+      .prepare("INSERT INTO site_connections (site_id, provider, credential, secret_sealed, site_ref, status, connected_at) VALUES ('site-1', 'wix', 'headless-client', 'sealed', 'ref-1', 'active', '2026-12-01T00:00:00Z')")
+      .run();
+    sqlite.prepare("INSERT INTO site_agents (site_id, base_url, token, created_at, updated_at) VALUES ('site-1', 'https://agent.test', 'secret', '2026-12-01T00:00:00Z', '2026-12-01T00:00:00Z')").run();
+    sqlite.prepare("INSERT INTO site_writes (id, site_id, connector, kind, target, published, created_at) VALUES ('w1', 'site-1', 'wix', 'write', 'x', 0, '2026-12-01T00:00:00Z')").run();
+    sqlite.prepare("INSERT INTO site_releases (id, site_id, repo, branch, sha, state, created_at) VALUES ('r1', 'site-1', 'o/r', 'main', 'abc', 'succeeded', '2026-12-01T00:00:00Z')").run();
+    sqlite.prepare("INSERT INTO site_reviews (id, site_id, customer_id, status, created_at) VALUES ('rev1', 'site-1', ?, 'frozen', '2026-12-01T00:00:00Z')").run(customerId);
+    sqlite.prepare("INSERT INTO publish_operations (id, site_id, customer_id, status, created_at) VALUES ('po1', 'site-1', ?, 'succeeded', '2026-12-01T00:00:00Z')").run(customerId);
+    sqlite.prepare("INSERT INTO code_proposals (id, site_id, customer_id, message, branch, url, files_json, status, created_at) VALUES ('cp1', 'site-1', ?, 'm', 'change-1', 'https://example.test/pr/1', '[]', 'open', '2026-12-01T00:00:00Z')").run(customerId);
+    sqlite.prepare("INSERT INTO pending_changes (id, site_id, customer_id, message, calls_json, status, created_at) VALUES ('pc1', 'site-1', ?, 'm', '[]', 'pending', '2026-12-01T00:00:00Z')").run(customerId);
+    sqlite.prepare("INSERT INTO photo_downloads (id, site_id, photo_id, download_location, status, attempts, created_at, updated_at) VALUES ('pd1', 'site-1', 'p1', 'loc', 'sent', 1, '2026-12-01T00:00:00Z', '2026-12-01T00:00:00Z')").run();
+    sqlite.prepare("INSERT INTO feed_stories (site_id, week_start, text, created_at) VALUES ('site-1', '2026-12-01', 'story', '2026-12-01T00:00:00Z')").run();
+    sqlite.prepare("INSERT INTO hub_runs (id, site_id, event_type, ref, ability, status, created_at, updated_at) VALUES ('hr1', 'site-1', 'e', 'r', 'a', 'sent', '2026-12-01T00:00:00Z', '2026-12-01T00:00:00Z')").run();
+    sqlite.prepare("INSERT INTO research_ratings (id, site_id, finding_id, rating, created_at, updated_at) VALUES ('rr1', 'site-1', 'f1', 'relevant', '2026-12-01T00:00:00Z', '2026-12-01T00:00:00Z')").run();
+    sqlite.prepare("INSERT INTO site_domains_bought (domain_name, site_id, customer_id, status, created_at, updated_at) VALUES ('fixture.test', 'site-1', ?, 'connected', '2026-12-01T00:00:00Z', '2026-12-01T00:00:00Z')").run(customerId);
+    sqlite.prepare("INSERT INTO subscriptions (id, site_id, customer_id, stripe_customer_id, status, updated_at) VALUES ('sub-1', 'site-1', ?, 'cus_1', 'canceled', '2026-12-01T00:00:00Z')").run(customerId);
+    sqlite.prepare("INSERT INTO business_profiles (id, customer_id, status, created_at, updated_at) VALUES ('bp-1', ?, 'ready', '2026-12-01T00:00:00Z', '2026-12-01T00:00:00Z')").run(customerId);
+    sqlite.prepare("INSERT INTO intake_messages (id, profile_id, role, body, created_at) VALUES ('im1', 'bp-1', 'owner', 'hi', '2026-12-01T00:00:00Z')").run();
+    sqlite.prepare("INSERT INTO market_research (customer_id, week_key, status, requested_at, checked_at) VALUES (?, '2026-W50', 'skipped', '2026-12-01T00:00:00Z', '2026-12-01T00:00:00Z')").run(customerId);
+    sqlite.prepare("INSERT INTO content_jobs (id, customer_id, content_kind, instruction, locales_json, destination_ref, schedule_kind, timezone, delivery, state, revision, created_by, created_at, updated_at) VALUES ('cj1', ?, 'article', 'Write', '[\"en\"]', '', 'manual', 'UTC', 'draft', 'active', 1, 'operator', '2026-12-01T00:00:00Z', '2026-12-01T00:00:00Z')").run(customerId);
+    sqlite.prepare("INSERT INTO content_job_runs (id, job_id, definition_revision, definition_json, occurrence_key, trigger, stage, outcome, attempt, generation_key, created_at, updated_at) VALUES ('cjr1', 'cj1', 1, '{}', 'k', 'manual', 'done', 'succeeded', 1, 'g1', '2026-12-01T00:00:00Z', '2026-12-01T00:00:00Z')").run();
+    sqlite.prepare("INSERT INTO runs (id, customer_id, customer_key, lane_id, stage, status, started_at, trigger, source, source_ref, observed_at) VALUES ('run1', ?, 'site-1', 'website', 'done', 'succeeded', '2026-12-01T00:00:00Z', 'manual', 'crawlseo', 'ref-1', '2026-12-01T00:00:00Z')").run(customerId);
+    sqlite.prepare("INSERT INTO run_artifacts (run_id, artifact_key, kind, checked_at) VALUES ('run1', 'a1', 'report', '2026-12-01T00:00:00Z')").run();
+    sqlite.prepare("INSERT INTO items (id, customer_id, customer_key, lane_id, kind, state, source, source_ref, happened_at, observed_at) VALUES ('it1', ?, 'site-1', 'website', 'article', 'published', 'crawlseo', 'ref-1', '2026-12-01T00:00:00Z', '2026-12-01T00:00:00Z')").run(customerId);
+    sqlite.prepare("INSERT INTO idea_runs (id, customer_id, site_id, opportunity_id, title, verdict, instruction, created_at) VALUES ('ir1', ?, 'site-1', 'opp', 't', 'accepted', 'i', '2026-12-01T00:00:00Z')").run(customerId);
+    sqlite.prepare("INSERT INTO autopilot_steps (id, run_id, customer_id, site_id, kind, detail, created_at) VALUES ('as1', 'run1', ?, 'site-1', 'sent', 'd', '2026-12-01T00:00:00Z')").run(customerId);
+    sqlite.prepare("INSERT INTO autopilot_locks (customer_id, locked_at) VALUES (?, '2026-12-01T00:00:00Z')").run(customerId);
+    sqlite.prepare("INSERT INTO model_usage (id, customer_id, purpose, model, input_tokens, output_tokens, created_at) VALUES ('mu1', ?, 'p', 'm', 1, 1, '2026-12-01T00:00:00Z')").run(customerId);
+    sqlite.prepare("INSERT INTO instruction_revisions (customer_id, lane_id, revision, body, author, created_at) VALUES (?, 'website', 1, 'b', 'operator', '2026-12-01T00:00:00Z')").run(customerId);
+    sqlite.prepare("INSERT INTO project_credentials (project_id, workspace_id, token, scopes_json, issued_at) VALUES ('proj-1', 'ws-1', 'cseo_plain', '[\"document:read\"]', '2026-12-01T00:00:00Z')").run();
+    sqlite.prepare("INSERT INTO tenant_provisioning (customer_id, step, state, attempts, updated_at) VALUES (?, 'crawlseo_project', 'done', 1, '2026-12-01T00:00:00Z')").run(customerId);
+  }
+
+  it("dry-runs per-table counts and Editorial post count, then apply removes every D1 row and the Clerk organization", async () => {
+    env.set("EDITORIAL_URL", "https://editorial.test");
+    env.set("EDITORIAL_TOKEN", "fixture-editorial-token");
+    seedDeletable("cust-del");
+    handler = (call) => {
+      if (call.url.startsWith("https://editorial.test/v1/posts")) {
+        return { body: { count: 2, items: [{ id: "e1" }, { id: "e2" }] } };
+      }
+      return { body: {} };
+    };
+    const database = state.database as Parameters<typeof deleteCustomer>[0];
+    const dry = await deleteCustomer(database, "cust-del");
+    expect(dry.dryRun).toBe(true);
+    expect(dry.counts).toMatchObject({
+      customers: 1,
+      bindings: 4,
+      business_profiles: 1,
+      intake_messages: 1,
+      market_research: 1,
+      content_jobs: 1,
+      content_job_runs: 1,
+      project_credentials: 1,
+      tenant_provisioning: 1,
+      sites: 1,
+      site_connections: 1,
+      site_agents: 1,
+      site_writes: 1,
+      site_releases: 1,
+      site_reviews: 1,
+      publish_operations: 1,
+      code_proposals: 1,
+      pending_changes: 1,
+      photo_downloads: 1,
+      feed_stories: 1,
+      hub_runs: 1,
+      research_ratings: 1,
+      site_domains_bought: 1,
+      subscriptions: 1,
+      items: 1,
+      runs: 1,
+      run_artifacts: 1,
+      idea_runs: 1,
+      autopilot_steps: 1,
+      autopilot_locks: 1,
+      model_usage: 1,
+      instruction_revisions: 1,
+    });
+    expect(dry.sites).toEqual(["site-1"]);
+    expect(dry.clerkOrganization).toEqual({ id: "org_fixture_1", deleted: false });
+    expect(dry.editorial.counts).toEqual([
+      { tenant: "cust-del", configured: true, count: 2, capped: false, error: null },
+    ]);
+    expect(dry.editorial.note).toContain("Editorial posts are out of the dashboard's reach");
+    expect(state.deleteOrganization).not.toHaveBeenCalled();
+    expect(sqlite.prepare("SELECT COUNT(*) AS n FROM customers WHERE id = 'cust-del'").get()).toEqual({ n: 1 });
+
+    const applied = await deleteCustomer(database, "cust-del", { apply: true });
+    expect(applied.dryRun).toBe(false);
+    expect(applied.clerkOrganization).toEqual({ id: "org_fixture_1", deleted: true });
+    expect(state.deleteOrganization).toHaveBeenCalledWith("org_fixture_1");
+    for (const table of [
+      "bindings",
+      "business_profiles",
+      "intake_messages",
+      "market_research",
+      "content_jobs",
+      "content_job_runs",
+      "project_credentials",
+      "tenant_provisioning",
+      "sites",
+      "site_connections",
+      "site_agents",
+      "site_writes",
+      "site_releases",
+      "site_reviews",
+      "publish_operations",
+      "code_proposals",
+      "pending_changes",
+      "photo_downloads",
+      "feed_stories",
+      "hub_runs",
+      "research_ratings",
+      "site_domains_bought",
+      "subscriptions",
+      "items",
+      "runs",
+      "run_artifacts",
+      "idea_runs",
+      "autopilot_steps",
+      "autopilot_locks",
+      "model_usage",
+      "instruction_revisions",
+    ]) {
+      const row = sqlite.prepare(`SELECT COUNT(*) AS n FROM ${table}`).get() as { n: number };
+      expect(row.n, table).toBe(0);
+    }
+    expect(sqlite.prepare("SELECT COUNT(*) AS n FROM customers WHERE id = 'cust-del'").get()).toEqual({ n: 0 });
+  });
+
+  it("refuses to delete a customer with an active subscription", async () => {
+    seedDeletable("cust-del");
+    sqlite.prepare("UPDATE subscriptions SET status = 'active' WHERE customer_id = 'cust-del'").run();
+    const database = state.database as Parameters<typeof deleteCustomer>[0];
+    await expect(deleteCustomer(database, "cust-del", { apply: true })).rejects.toBeInstanceOf(DeprovisionRefused);
+    expect(state.deleteOrganization).not.toHaveBeenCalled();
+    expect(sqlite.prepare("SELECT COUNT(*) AS n FROM customers WHERE id = 'cust-del'").get()).toEqual({ n: 1 });
+  });
+
+  it("ops DELETE ?deleteCustomer=1 is dry-run by default and apply=1 runs deprovision + deleteCustomer", async () => {
+    env.set("OPS_TOKEN", "fixture-ops-token");
+    env.set("EDITORIAL_URL", "https://editorial.test");
+    env.set("EDITORIAL_TOKEN", "fixture-editorial-token");
+    seedDeletable("cust-ops");
+    handler = (call) => {
+      if (call.url.startsWith("https://editorial.test/v1/posts")) return { body: { count: 1, items: [{ id: "e1" }] } };
+      if (call.method === "DELETE" && call.url.endsWith("/tenants/cust-ops")) {
+        return { body: { retired: { project: 1, sites: 1, credentials: 1, grants: 0 } } };
+      }
+      if (call.method === "DELETE" && call.url.includes("/sites/")) return { status: 404, body: { error: "not found" } };
+      return { body: {} };
+    };
+    const auth = { authorization: "Bearer fixture-ops-token" };
+    const dryResponse = await opsDelete(
+      new Request("https://platform.test/api/ops/tenant-provision?customerId=cust-ops&deleteCustomer=1", { method: "DELETE", headers: auth }),
+    );
+    expect(dryResponse.status).toBe(200);
+    const dry = (await dryResponse.json()) as { dryRun: boolean; counts: Record<string, number>; editorial: { counts: { count: number }[] } };
+    expect(dry.dryRun).toBe(true);
+    expect(dry.counts.business_profiles).toBe(1);
+    expect(dry.editorial.counts[0]?.count).toBe(1);
+    // No destructive call in dry-run.
+    expect(calls.some((call) => call.method === "DELETE" && call.url.includes("/tenants/"))).toBe(false);
+    expect(state.deleteOrganization).not.toHaveBeenCalled();
+
+    const applyResponse = await opsDelete(
+      new Request("https://platform.test/api/ops/tenant-provision?customerId=cust-ops&deleteCustomer=1&apply=1", {
+        method: "DELETE",
+        headers: auth,
+      }),
+    );
+    expect(applyResponse.status).toBe(200);
+    const applied = (await applyResponse.json()) as {
+      dryRun: boolean;
+      counts: Record<string, number>;
+      deprovision: { sitesDeleted: number };
+      clerkOrganization: { deleted: boolean } | null;
+    };
+    expect(applied.dryRun).toBe(false);
+    expect(applied.counts.customers).toBe(1);
+    expect(applied.deprovision.sitesDeleted).toBe(1);
+    expect(applied.clerkOrganization?.deleted).toBe(true);
+    expect(calls.some((call) => call.method === "DELETE" && call.url.endsWith("/tenants/cust-ops"))).toBe(true);
+    expect(state.deleteOrganization).toHaveBeenCalledWith("org_fixture_1");
+    expect(sqlite.prepare("SELECT COUNT(*) AS n FROM customers WHERE id = 'cust-ops'").get()).toEqual({ n: 0 });
+    expect(sqlite.prepare("SELECT COUNT(*) AS n FROM business_profiles WHERE customer_id = 'cust-ops'").get()).toEqual({ n: 0 });
+    expect(sqlite.prepare("SELECT COUNT(*) AS n FROM site_agents").get()).toEqual({ n: 0 });
+    expect(sqlite.prepare("SELECT COUNT(*) AS n FROM site_releases").get()).toEqual({ n: 0 });
+    expect(sqlite.prepare("SELECT COUNT(*) AS n FROM bindings WHERE customer_id = 'cust-ops'").get()).toEqual({ n: 0 });
   });
 });
