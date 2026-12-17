@@ -500,7 +500,10 @@ def verify_dashboard_login():
     url = platform_base() + "/login"
     request = urllib.request.Request(
         url,
-        headers={"User-Agent": "headless-credential-registry/1", "Accept": "text/html"},
+        # Not text/html: the Clerk development middleware answers document navigations
+        # without its dev-browser cookie with a handshake redirect, while an API-style accept
+        # renders the login page itself.
+        headers={"User-Agent": "headless-credential-registry/1", "Accept": "application/json"},
     )
     try:
         with urllib.request.urlopen(request, timeout=30) as response:
@@ -513,14 +516,14 @@ def verify_dashboard_login():
     print("  verified dashboard /login 200")
 
 
-def delete_classic_secret(worker, script, secret_name):
+def delete_classic_secret(worker, script, secret_name, describe="old classic Worker secret"):
     proc = wrangler_run(
         ["secret", "delete", secret_name, "--name", script, "--config", worker["config"]],
         worker["workdir"],
         worker["token_env"],
     )
     if proc.returncode == 0:
-        print(f"  deleted old classic Worker secret {script}:{secret_name}")
+        print(f"  deleted {describe} {script}:{secret_name}")
         return "deleted"
     listing = wrangler_run(
         ["secret", "list", "--name", script, "--config", worker["config"]],
@@ -536,7 +539,10 @@ def delete_classic_secret(worker, script, secret_name):
         except ValueError:
             names = []
     if secret_name not in names:
-        print(f"  classic Worker secret {script}:{secret_name} already replaced by the store binding on deploy")
+        if describe == "old classic Worker secret":
+            print(f"  classic Worker secret {script}:{secret_name} already replaced by the store binding on deploy")
+        else:
+            print(f"  {describe} {script}:{secret_name} already absent (replaced by the config var on deploy)")
         return "already_replaced"
     detail = (proc.stderr or proc.stdout or "").strip().splitlines()
     msg = detail[-1][:200] if detail else f"exit {proc.returncode}"
@@ -715,11 +721,10 @@ def rollout_one(e, value, migrated_bindings, state):
                     print(f"  kept classic Worker secret {script}:{secret_name} (not a plain var in {worker['config']} yet)")
                     done = False
                     continue
-                wrangler(["secret", "delete", secret_name, "--name", script,
-                          "--config", worker["config"]],
-                         worker["workdir"], worker["token_env"])
-                actions_done.append(f"classic:{script}:{secret_name}:deleted")
-                print(f"  deleted obsolete classic Worker secret {script}:{secret_name} (now a plain var)")
+                outcome = delete_classic_secret(
+                    worker, script, secret_name, describe="obsolete classic Worker secret"
+                )
+                actions_done.append(f"classic:{script}:{secret_name}:{outcome}")
             if done:
                 state["var_cleanup_done"].add(script)
 

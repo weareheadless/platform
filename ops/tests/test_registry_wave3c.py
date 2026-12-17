@@ -254,6 +254,7 @@ class RolloutApplyTest(unittest.TestCase):
         self.reseal_report = None
         self.reseal_status = 200
         self.login_gets = 0
+        self.login_accepts = []
         self.subdomain_calls = []
         self.build_calls = []
         outer = self
@@ -268,6 +269,7 @@ class RolloutApplyTest(unittest.TestCase):
                 base = f"/secrets_store/stores/{outer.store}/secrets"
                 if path == "/login" and method == "GET":
                     outer.login_gets += 1
+                    outer.login_accepts.append(self.headers.get("accept"))
                     status, payload = 200, {"ok": True}
                 elif path == "/api/ops/reseal-site-secrets":
                     apply = isinstance(body, dict) and body.get("apply") is True
@@ -372,6 +374,13 @@ class RolloutApplyTest(unittest.TestCase):
                 "#!/usr/bin/env python3\n"
                 "import json, os, sys\n"
                 "argv = sys.argv[1:]\n"
+                "absent = [s for s in os.environ.get('FAKE_WRANGLER_ABSENT', '').split(',') if s]\n"
+                "if argv[:2] == ['secret', 'delete'] and len(argv) > 2 and argv[2] in absent:\n"
+                "    print('secret not found', file=sys.stderr)\n"
+                "    raise SystemExit(1)\n"
+                "if argv[:2] == ['secret', 'list']:\n"
+                "    print('[]')\n"
+                "    raise SystemExit(0)\n"
                 "config = None\n"
                 "if '--config' in argv:\n"
                 "    path = os.path.join(os.getcwd(), argv[argv.index('--config') + 1])\n"
@@ -511,9 +520,21 @@ class RolloutApplyTest(unittest.TestCase):
             self.assertTrue(deploy["argv"][deploy["argv"].index("--config") + 1].startswith("apps/web/.rollout-wrangler-"))
         self.assertEqual(self.subdomain_calls, [{"enabled": True}, {"enabled": True}])
         self.assertEqual(self.login_gets, 2)
+        self.assertTrue(self.login_accepts)
+        self.assertTrue(all(a and "text/html" not in a for a in self.login_accepts))
         state_dir = os.path.join(self.base, "rollout-state")
         self.assertEqual([f for f in os.listdir(state_dir) if f.endswith(".new")], [])
         self.assertNotIn(fixture_value, proc.stdout + proc.stderr)
+
+    def test_obsolete_url_secret_already_removed_by_var_deploy_is_not_a_failure(self):
+        proc = self.run_apply(
+            "--only", "session-secret",
+            env={"FAKE_WRANGLER_ABSENT": "EDITORIAL_URL,EVIDENCE_PROVIDER_URL"},
+        )
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        self.assertIn("obsolete classic Worker secret headless-platform:EDITORIAL_URL already absent", proc.stdout)
+        self.assertIn("obsolete classic Worker secret headless-platform:EVIDENCE_PROVIDER_URL already absent", proc.stdout)
+        self.assertIn("SESSION_SECRET", self.deletes())
 
     def test_verify_hook_failure_keeps_classic_and_state_with_rollback_note(self):
         hook_log = os.path.join(self.base, "hook.log")
