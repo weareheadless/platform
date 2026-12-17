@@ -57,7 +57,7 @@
     // Platform administrators by verified Clerk email (comma-separated, case-insensitive).
     "PLATFORM_ADMIN_EMAILS": "valle.benjamin@gmail.com",
     // The CrawlSEO platform service account email shown on the owner's Google connect screen.
-    "GOOGLE_SERVICE_ACCOUNT_EMAIL": ""
+    "GOOGLE_SERVICE_ACCOUNT_EMAIL": "ada-google-provisioner@helloada-509616.iam.gserviceaccount.com"
   },
   // Template releases for hosted sites (packages/sites/scripts/release.mjs writes them).
   // The assistant looks at its own change: a rendered picture of the preview
