@@ -897,7 +897,10 @@ describe("tenancy and the registry", () => {
     seedBinding(sqlite, "tenant-b", "wix_site", "site-b");
 
     const previousKey = process.env.SITE_TOKEN_KEY;
-    process.env.SITE_TOKEN_KEY = Buffer.from("0123456789abcdef0123456789abcdef").toString("base64");
+    const previousStoreKey = process.env.SITE_TOKEN_KEY_STORE;
+    const fixtureKey = Buffer.from("0123456789abcdef0123456789abcdef").toString("base64");
+    process.env.SITE_TOKEN_KEY = fixtureKey;
+    process.env.SITE_TOKEN_KEY_STORE = fixtureKey;
     try {
       sqlite
         .prepare(
@@ -913,6 +916,8 @@ describe("tenancy and the registry", () => {
     } finally {
       if (previousKey === undefined) delete process.env.SITE_TOKEN_KEY;
       else process.env.SITE_TOKEN_KEY = previousKey;
+      if (previousStoreKey === undefined) delete process.env.SITE_TOKEN_KEY_STORE;
+      else process.env.SITE_TOKEN_KEY_STORE = previousStoreKey;
     }
   });
 

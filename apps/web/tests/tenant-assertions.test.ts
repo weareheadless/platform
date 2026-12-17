@@ -176,10 +176,24 @@ describe("GET /.well-known/tenant-assertions/jwks.json", () => {
     expect(body.keys[0]).not.toHaveProperty("d");
   });
 
-  it("includes the previous key during a rotation", async () => {
+  it("includes a public-only previous key during a rotation", async () => {
     const previous = await newKey("tenant-key-0");
-    env.set.set("TENANT_ASSERTION_JWK_PREVIOUS", JSON.stringify(previous.privateJwk));
-    const body = (await (await jwksRoute()).json()) as { keys: { kid: string }[] };
+    const publicOnly = { ...previous.publicJwk };
+    delete publicOnly.d;
+    env.set.set("TENANT_ASSERTION_JWK_PREVIOUS", JSON.stringify(publicOnly));
+    const response = await jwksRoute();
+    expect(response.status).toBe(200);
+    const body = (await response.json()) as { keys: Record<string, unknown>[] };
     expect(body.keys.map((entry) => entry.kid)).toEqual(["tenant-key-1", "tenant-key-0"]);
+    expect(body.keys[1]).toMatchObject({ x: previous.publicJwk.x, y: previous.publicJwk.y });
+    expect(body.keys[1]).not.toHaveProperty("d");
+  });
+
+  it("still refuses a public-only current signing key", async () => {
+    const publicOnly = { ...key.publicJwk };
+    delete publicOnly.d;
+    env.set.set("TENANT_ASSERTION_JWK", JSON.stringify(publicOnly));
+    const response = await jwksRoute();
+    expect(response.status).toBe(500);
   });
 });

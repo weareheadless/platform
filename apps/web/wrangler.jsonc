@@ -17,25 +17,24 @@
   },
   // AI Gateway base for every model call; provider keys are BYOK in the gateway and the
   // Worker holds only AI_GATEWAY_TOKEN, bound from the Secrets Store below.
-  // Every platform Worker secret except CLERK_SECRET_KEY (read synchronously from process.env by
-  // @clerk/nextjs) is a Secrets Store binding; env.ts reads either the binding or a classic
-  // Worker secret of the same name.
+  // Secrets Store bindings for the credentials rolled out here. CLERK_SECRET_KEY stays a classic
+  // Worker secret (@clerk/nextjs reads process.env synchronously); SITE_SIGNING_JWK,
+  // GITHUB_CODE_TOKEN and OPERATOR_PASSWORD_HASH stay classic for now (embedded verifiers / GitHub
+  // App replacement pending / legacy password login still live). env.ts reads either a binding or
+  // a classic Worker secret of the same name.
   "secrets_store_secrets": [
     { "binding": "AI_GATEWAY_TOKEN", "store_id": "ba88b39e3bf346f0b2c4ebd4155a195d", "secret_name": "ai-gateway-token" },
     { "binding": "CLOUDFLARE_SITES_TOKEN", "store_id": "ba88b39e3bf346f0b2c4ebd4155a195d", "secret_name": "cloudflare-sites-token" },
     { "binding": "EDITORIAL_TOKEN", "store_id": "ba88b39e3bf346f0b2c4ebd4155a195d", "secret_name": "editorial-platform-token" },
-    { "binding": "EDITORIAL_URL", "store_id": "ba88b39e3bf346f0b2c4ebd4155a195d", "secret_name": "editorial-url" },
     { "binding": "EVIDENCE_PROVIDER_TOKEN", "store_id": "ba88b39e3bf346f0b2c4ebd4155a195d", "secret_name": "evidence-provider-token-dashboard" },
-    { "binding": "EVIDENCE_PROVIDER_URL", "store_id": "ba88b39e3bf346f0b2c4ebd4155a195d", "secret_name": "evidence-provider-url" },
     { "binding": "GATEWAY_ASSERTION_TOKEN", "store_id": "ba88b39e3bf346f0b2c4ebd4155a195d", "secret_name": "gateway-assertion-token" },
-    { "binding": "GITHUB_CODE_TOKEN", "store_id": "ba88b39e3bf346f0b2c4ebd4155a195d", "secret_name": "github-code-token" },
     { "binding": "INGEST_TOKEN", "store_id": "ba88b39e3bf346f0b2c4ebd4155a195d", "secret_name": "ingest-token" },
-    { "binding": "OPERATOR_PASSWORD_HASH", "store_id": "ba88b39e3bf346f0b2c4ebd4155a195d", "secret_name": "operator-password-hash" },
     { "binding": "OPS_TOKEN", "store_id": "ba88b39e3bf346f0b2c4ebd4155a195d", "secret_name": "ops-token" },
     { "binding": "PLATFORM_INTERNAL_TOKEN", "store_id": "ba88b39e3bf346f0b2c4ebd4155a195d", "secret_name": "platform-internal-token" },
     { "binding": "SESSION_SECRET", "store_id": "ba88b39e3bf346f0b2c4ebd4155a195d", "secret_name": "session-secret" },
-    { "binding": "SITE_SIGNING_JWK", "store_id": "ba88b39e3bf346f0b2c4ebd4155a195d", "secret_name": "site-signing-jwk" },
-    { "binding": "SITE_TOKEN_KEY", "store_id": "ba88b39e3bf346f0b2c4ebd4155a195d", "secret_name": "site-token-key" },
+    // During the re-seal transition the new store key has its own binding so the old classic
+    // Worker secret SITE_TOKEN_KEY can stay readable beside it; sealed-secrets.ts uses both.
+    { "binding": "SITE_TOKEN_KEY_STORE", "store_id": "ba88b39e3bf346f0b2c4ebd4155a195d", "secret_name": "site-token-key" },
     { "binding": "STRIPE_SECRET_KEY", "store_id": "ba88b39e3bf346f0b2c4ebd4155a195d", "secret_name": "stripe-secret-key" },
     { "binding": "STRIPE_WEBHOOK_SECRET", "store_id": "ba88b39e3bf346f0b2c4ebd4155a195d", "secret_name": "stripe-webhook-secret" },
     { "binding": "TENANT_ASSERTION_JWK", "store_id": "ba88b39e3bf346f0b2c4ebd4155a195d", "secret_name": "tenant-assertion-jwk" },
@@ -52,6 +51,9 @@
     // Clerk (shared with HelloAda, which this app replaces). Public; the secret is a Worker secret.
     "NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY": "pk_test_aW50ZWdyYWwtY3ViLTk2MjkuY2xlcmsuYWNjb3VudHMuZGV2JA",
     "STRIPE_PRICE_ID": "price_1Ujf9iCSkp4EL8o9AenetndE",
+    // Service base URLs are configuration, never secrets: plain vars, not store bindings.
+    "EDITORIAL_URL": "https://editorial.helloada.app",
+    "EVIDENCE_PROVIDER_URL": "https://evidence.weareheadless.com",
     // Platform administrators by verified Clerk email (comma-separated, case-insensitive).
     "PLATFORM_ADMIN_EMAILS": "valle.benjamin@gmail.com"
   },

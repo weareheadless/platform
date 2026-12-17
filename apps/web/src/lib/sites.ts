@@ -24,6 +24,7 @@ import {
 
 import { emailOf } from "./accounts";
 import { llmSession } from "./llm";
+import { openSecretValue, sealSecretValue } from "./sealed-secrets";
 import type { D1Database } from "./d1";
 import { all, db, first, nowIso } from "./db";
 import { requireSetting } from "./env";
@@ -253,28 +254,15 @@ async function account() {
 
 // --- MCP token at rest -------------------------------------------------------------------
 
-async function tokenKey(): Promise<CryptoKey> {
-  const raw = Uint8Array.from(atob(await requireSetting("SITE_TOKEN_KEY")), (c) => c.charCodeAt(0));
-  return crypto.subtle.importKey("raw", raw, "AES-GCM", false, ["encrypt", "decrypt"]);
-}
-
-async function seal(value: string): Promise<string> {
-  const iv = crypto.getRandomValues(new Uint8Array(12));
-  const sealed = new Uint8Array(await crypto.subtle.encrypt({ name: "AES-GCM", iv }, await tokenKey(), new TextEncoder().encode(value)));
-  return `${btoa(String.fromCharCode(...iv))}.${btoa(String.fromCharCode(...sealed))}`;
-}
-
-async function decryptMcpToken(sealed: string): Promise<string> {
-  const [iv, payload] = sealed.split(".").map((part) => Uint8Array.from(atob(part), (c) => c.charCodeAt(0)));
-  return new TextDecoder().decode(await crypto.subtle.decrypt({ name: "AES-GCM", iv: iv! }, await tokenKey(), payload!));
-}
-
 /**
  * The same seal for a connector credential (a Wix client secret). One key, one format, so a
- * second provider adds no second way of keeping a secret at rest.
+ * second provider adds no second way of keeping a secret at rest. The dual-key rotation
+ * (old classic `SITE_TOKEN_KEY` + new store binding) lives in `sealed-secrets.ts`.
  */
-export const sealSecret = seal;
-export const openSecret = decryptMcpToken;
+export const sealSecret = sealSecretValue;
+export const openSecret = openSecretValue;
+const seal = sealSecretValue;
+const decryptMcpToken = openSecretValue;
 
 /**
  * The site's MCP token, decrypted. A site whose row has no token (one created outside the app,

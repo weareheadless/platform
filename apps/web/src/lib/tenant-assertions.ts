@@ -71,7 +71,7 @@ function unb64url(text: string): Uint8Array | null {
   }
 }
 
-function parseJwk(raw: string, label: string): PrivateJwk {
+function parseJwk(raw: string, label: string, requirePrivate: boolean): PrivateJwk {
   let jwk: unknown;
   try {
     jwk = JSON.parse(raw);
@@ -80,8 +80,17 @@ function parseJwk(raw: string, label: string): PrivateJwk {
   }
   if (!jwk || typeof jwk !== "object") throw new Error(`${label} is not a JSON JWK`);
   const candidate = jwk as PrivateJwk;
-  if (candidate.kty !== "EC" || candidate.crv !== "P-256" || !candidate.d) {
-    throw new Error(`${label} is not an EC P-256 private key`);
+  const validPublic =
+    candidate.kty === "EC" &&
+    candidate.crv === "P-256" &&
+    typeof candidate.x === "string" &&
+    candidate.x.length > 0 &&
+    typeof candidate.y === "string" &&
+    candidate.y.length > 0;
+  if (!validPublic || (requirePrivate && (typeof candidate.d !== "string" || !candidate.d))) {
+    throw new Error(
+      requirePrivate ? `${label} is not an EC P-256 private key` : `${label} is not an EC P-256 public key`,
+    );
   }
   if (typeof candidate.kid !== "string" || !candidate.kid) {
     throw new Error(`${label} has no kid`);
@@ -96,12 +105,13 @@ function parseJwk(raw: string, label: string): PrivateJwk {
 export async function tenantSigningJwks(): Promise<PrivateJwk[]> {
   const raw = await setting("TENANT_ASSERTION_JWK");
   if (!raw) throw new Error("TENANT_ASSERTION_JWK is not configured on the Worker");
-  const current = parseJwk(raw, "TENANT_ASSERTION_JWK");
+  const current = parseJwk(raw, "TENANT_ASSERTION_JWK", true);
   const jwks = [current];
   const previousRaw =
     (await setting("TENANT_ASSERTION_JWK_PREVIOUS")) ?? (await setting("TENANT_ASSERTION_PREVIOUS_JWK"));
   if (previousRaw) {
-    const previous = parseJwk(previousRaw, "TENANT_ASSERTION_JWK_PREVIOUS");
+    // The previous key only publishes its public half, so it never needs a private `d`.
+    const previous = parseJwk(previousRaw, "TENANT_ASSERTION_JWK_PREVIOUS", false);
     if (previous.kid !== current.kid) jwks.push(previous);
   }
   return jwks;
