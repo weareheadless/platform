@@ -411,6 +411,7 @@ async function runScenario(scenario: Scenario): Promise<Observed> {
   const result = await client.observe({
     generationKey: "q1a-offline-key",
     postId: POST_ID,
+    contentKind: "article",
     locales: scenario.locales ?? ["en"],
     tenant: "fixture-editorial",
   });

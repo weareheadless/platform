@@ -459,6 +459,43 @@ function hasDocument(document: unknown): boolean {
   return Boolean(document) && typeof document === "object" && Object.keys(document as object).length > 0;
 }
 
+/** A deliverable is accepted only when the service names the exact kind the pinned brief asked for. */
+function deliverableProblem(value: unknown, expected: string): string | null {
+  if (typeof value !== "string" || !value.trim()) return "carries no deliverable.";
+  if (value !== expected) return `is a ${safe(value, 60)} artifact, not ${expected}.`;
+  return null;
+}
+
+/**
+ * Typed documents state their own contract identity: schema version, kind and locale. A populated
+ * document whose identity disagrees with the requested deliverable or artifact locale is refused
+ * before its text is read. The Editorial contract declares `translation` as a localisation
+ * wrapper, but content jobs never request `deliverable: "translation"`; a wrapper (including any
+ * nested, wrong-inner-kind, wrong-inner-locale, wrong-inner-schema or payload-less wrapper) is
+ * therefore unsolicited and refused rather than partially interpreted.
+ */
+function documentIdentityProblem(document: unknown, expectedDeliverable: string, artifactLocale: string): string | null {
+  if (!document || typeof document !== "object" || Array.isArray(document)) {
+    return "is not a typed document object.";
+  }
+  const record = document as Record<string, unknown>;
+  if (record.schemaVersion !== "deliverable/1") {
+    return "does not declare schemaVersion deliverable/1.";
+  }
+  const kind = record.kind;
+  if (typeof kind !== "string" || !kind) return "carries no typed document kind.";
+  if (kind === "translation") {
+    return "is an unsolicited translation wrapper; content jobs do not request translations.";
+  }
+  if (kind !== expectedDeliverable) {
+    return `declares kind ${safe(kind, 60)} instead of ${expectedDeliverable}.`;
+  }
+  const documentLocale = normalizedWireLocale(record.locale);
+  if (!documentLocale) return "carries a missing or malformed document locale.";
+  if (documentLocale !== artifactLocale) return `carries a conflicting document locale (${documentLocale}).`;
+  return null;
+}
+
 /**
  * The service's own words for a FastAPI 422. Only the field path and the message are kept:
  * the body's echoed input may contain the whole brief, and a reply is not the place to print
@@ -657,6 +694,20 @@ export class HttpEditorialClient implements EditorialClient {
       };
     }
 
+    // The deliverable is pinned by the frozen run definition, never guessed from the answer.
+    const expectedDeliverable =
+      typeof input.contentKind === "string" && Object.prototype.hasOwnProperty.call(DELIVERABLE, input.contentKind)
+        ? DELIVERABLE[input.contentKind as ContentKind]
+        : undefined;
+    if (!expectedDeliverable) {
+      return {
+        state: "failed",
+        postId: input.postId,
+        code: "editorial_bad_response",
+        detail: "The observation has no pinned content kind, so its deliverable cannot be checked.",
+      };
+    }
+
     let requested: RequestedLocales = { known: false, original: [], normalized: [] };
     if (input.locales !== undefined) {
       if (!Array.isArray(input.locales) || !input.locales.length) {
@@ -747,7 +798,7 @@ export class HttpEditorialClient implements EditorialClient {
         detail: "The generation envelope belongs to a different Editorial tenant than the pinned request.",
       };
     }
-    return this.generationFrom(settings, envelope, input.postId, requested);
+    return this.generationFrom(settings, envelope, input.postId, requested, expectedDeliverable);
   }
 
   // -- the brief -----------------------------------------------------------------------------
@@ -939,6 +990,7 @@ export class HttpEditorialClient implements EditorialClient {
     envelope: Envelope,
     postId: string,
     requested: RequestedLocales,
+    expectedDeliverable: string,
   ): Promise<EditorialGeneration> {
     const state = String(envelope.state ?? "");
     // Editorial's provider-chain summary names every provider's own failure; 2000 chars keeps
@@ -1006,6 +1058,17 @@ export class HttpEditorialClient implements EditorialClient {
         }
       }
     }
+    for (const { artifact, locale } of artifacts) {
+      const problem = deliverableProblem(artifact.deliverable, expectedDeliverable);
+      if (problem) {
+        return {
+          state: "failed",
+          postId,
+          code: "editorial_bad_response",
+          detail: `The ${locale} artifact ${problem}`,
+        };
+      }
+    }
     const artifactLocales = new Set(artifacts.map((entry) => entry.locale));
     const localeSetComplete =
       requested.known
@@ -1017,17 +1080,14 @@ export class HttpEditorialClient implements EditorialClient {
       const locale = displayLocale(artifactLocale, requested.original);
       const document = hasDocument(artifact.document) ? documentText(artifact.document) : null;
       if (hasDocument(artifact.document)) {
-        const documentLocaleRaw = (artifact.document as Record<string, unknown>).locale;
-        if (documentLocaleRaw !== undefined && documentLocaleRaw !== null && documentLocaleRaw !== "") {
-          const documentLocale = normalizedWireLocale(documentLocaleRaw);
-          if (!documentLocale || documentLocale !== artifactLocale) {
-            return {
-              state: "failed",
-              postId,
-              code: "editorial_bad_response",
-              detail: `The ${artifactLocale} document carries a conflicting locale.`,
-            };
-          }
+        const documentProblem = documentIdentityProblem(artifact.document, expectedDeliverable, artifactLocale);
+        if (documentProblem) {
+          return {
+            state: "failed",
+            postId,
+            code: "editorial_bad_response",
+            detail: `The ${artifactLocale} document ${documentProblem}`,
+          };
         }
       }
       let title = document?.title ?? "";
@@ -1092,9 +1152,11 @@ export class HttpEditorialClient implements EditorialClient {
         const detail = readBody as {
           post_id?: unknown;
           locale?: unknown;
+          deliverable?: unknown;
           title?: unknown;
           body_markdown?: unknown;
           content_hash?: unknown;
+          document?: unknown;
           fields?: unknown;
         };
         if (typeof detail.post_id !== "string" || !detail.post_id || detail.post_id !== postId) {
@@ -1113,6 +1175,26 @@ export class HttpEditorialClient implements EditorialClient {
             code: "editorial_bad_response",
             detail: `The ${artifactLocale} artifact read carries a different or malformed locale.`,
           };
+        }
+        const fallbackDeliverableProblem = deliverableProblem(detail.deliverable, expectedDeliverable);
+        if (fallbackDeliverableProblem) {
+          return {
+            state: "failed",
+            postId,
+            code: "editorial_bad_response",
+            detail: `The ${artifactLocale} artifact read ${fallbackDeliverableProblem}`,
+          };
+        }
+        if (hasDocument(detail.document)) {
+          const documentProblem = documentIdentityProblem(detail.document, expectedDeliverable, artifactLocale);
+          if (documentProblem) {
+            return {
+              state: "failed",
+              postId,
+              code: "editorial_bad_response",
+              detail: `The ${artifactLocale} artifact document ${documentProblem}`,
+            };
+          }
         }
         if (typeof detail.content_hash !== "string" || !detail.content_hash.trim()) {
           return {
@@ -1134,9 +1216,12 @@ export class HttpEditorialClient implements EditorialClient {
         hash = fallbackHash;
         title = firstText(detail.title);
         body = firstText(detail.body_markdown);
-        // The artifact read is the only route left when the envelope's document is `{}`; it
-        // carries the same `fields[]` for a collection entry and the article's SEO/image.
+        // The artifact read is the only route left when the envelope's document is `{}`; a
+        // producer artifact keeps its fields in `document.fields[]`, while older reads put them
+        // at the top level. Both are checked for identity above before being copied. The detail
+        // route also carries the article's SEO/image metadata.
         fields = fieldsOf(detail);
+        if (!fields.length && hasDocument(detail.document)) fields = fieldsOf(detail.document);
         meta = metaOf(detail);
       }
 

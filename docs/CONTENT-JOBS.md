@@ -112,6 +112,16 @@ clients over their deployed contracts (`apps/web/src/lib/evidence-client.ts`,
   the requested wire locales: each locale `supported` with a positive safe count and zero gaps,
   and its sums agreeing with the aggregate counts. A clean aggregate with a missing, swapped,
   unsupported, or mis-keyed locale breakdown downgrades to `unassessed`; held stays held.
+- Observation binds the pinned `contentKind` from the frozen run definition to the decided
+  `DELIVERABLE` mapping: every envelope artifact, every per-locale fallback read, and each populated
+  typed document must declare that same deliverable kind (and the document's schemaVersion, kind
+  and locale identity must agree with the artifact). Wrong, missing or untyped deliverables are
+  refused with `editorial_bad_response` before any text is stored as outputs. Content jobs never
+  request `deliverable: "translation"`, so any `translation` wrapper is unsolicited and refused
+  regardless of its targetKind or inner document payload.
+- Approval is an atomic guarded UPDATE: it requires the stored `assessment = "verified"` together
+  with the existing artifact hash and outcome constraints, so a downgrade between read and write
+  returns `artifact_unassessed` and never records an approval or enters delivery.
 - Locales are lowercased on the wire (`en-US` → `en-us`, `es-419` → `es-419`) and mapped back on
   read. One generation key is one submit: `409` is `generation_key_conflict` and is never retried
   under a new key.

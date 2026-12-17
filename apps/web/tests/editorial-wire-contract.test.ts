@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { afterEach, describe, expect, it } from "vitest";
 
 import { HttpEditorialClient } from "@/lib/editorial-client";
-import type { EditorialGeneration } from "@/lib/content-jobs";
+import type { ContentKind, EditorialGeneration } from "@/lib/content-jobs";
 import { startStub, type Stub, type StubReply } from "./fixtures/http-stub";
 
 /**
@@ -49,6 +49,7 @@ type EnvelopeEvidence = {
 
 type EnvelopeArtifact = {
   locale: string;
+  deliverable?: string;
   status?: string;
   hash?: string;
   document?: Record<string, unknown>;
@@ -74,6 +75,7 @@ type QualityWireSample = {
   description: string;
   brief: {
     tenant: string;
+    deliverable?: string;
     locales: string[];
     [key: string]: unknown;
   };
@@ -121,6 +123,7 @@ type Observed = {
 async function observeSample(
   sample: QualityWireSample,
   requestedLocales: string[],
+  contentKind: ContentKind = "article",
 ): Promise<Observed> {
   expect(sample.brief.tenant).toBe(QUALITY_WIRE_TENANT);
   expect(sample.envelope.tenant).toBe(QUALITY_WIRE_TENANT);
@@ -175,6 +178,7 @@ async function observeSample(
   const result = await client.observe({
     generationKey: `generation-key-${sample.caseId}`,
     postId,
+    contentKind,
     locales: requestedLocales,
     tenant: sample.brief.tenant,
   });
@@ -311,6 +315,168 @@ describe("quality-wire producer contract through HttpEditorialClient.observe", (
     });
     if (run.result.state !== "held") throw new Error(`expected held, got ${run.result.state}`);
     expect(run.result.detail).toMatch(/omission pass|unproved/i);
+  });
+});
+
+describe("Q1d pinned deliverable and typed document identity", () => {
+  it("accepts the producer article fallback when the envelope document is empty and identity matches", async () => {
+    const sample = structuredClone(loadSample("completed_verified_en.json"));
+    sample.envelope.artifacts[0]!.document = {};
+    const run = await observeSample(sample, sample.brief.locales, "article");
+    expect(run.unauthorized).toBe(0);
+    expect(run.unexpected).toEqual([]);
+    expect(run.routes.artifact).toEqual(["en"]);
+
+    const en = artifactOf(sample, "en");
+    expect(run.result).toMatchObject({
+      state: "settled",
+      postId: sample.envelope.requestId,
+      assessment: "verified",
+      artifactHash: en.content_hash,
+    });
+  });
+
+  it("rejects a producer article whose envelope deliverable or typed document identity is wrong", async () => {
+    const cases: { name: string; mutate: (sample: QualityWireSample) => void }[] = [
+      {
+        name: "wrong envelope deliverable",
+        mutate: (sample) => {
+          sample.envelope.artifacts[0]!.deliverable = "collection_entry";
+        },
+      },
+      {
+        name: "missing envelope deliverable",
+        mutate: (sample) => {
+          delete sample.envelope.artifacts[0]!.deliverable;
+        },
+      },
+      {
+        name: "wrong document kind",
+        mutate: (sample) => {
+          sample.envelope.artifacts[0]!.document!.kind = "collection_entry";
+        },
+      },
+      {
+        name: "missing document kind",
+        mutate: (sample) => {
+          delete sample.envelope.artifacts[0]!.document!.kind;
+        },
+      },
+      {
+        name: "conflicting document locale",
+        mutate: (sample) => {
+          sample.envelope.artifacts[0]!.document!.locale = "es-419";
+        },
+      },
+      {
+        name: "missing document schema version",
+        mutate: (sample) => {
+          delete sample.envelope.artifacts[0]!.document!.schemaVersion;
+        },
+      },
+    ];
+    for (const entry of cases) {
+      const sample = structuredClone(loadSample("completed_verified_en.json"));
+      entry.mutate(sample);
+      const run = await observeSample(sample, sample.brief.locales, "article");
+      expect(run.unexpected, entry.name).toEqual([]);
+      expect(run.result, entry.name).toMatchObject({
+        state: "failed",
+        postId: sample.envelope.requestId,
+        code: "editorial_bad_response",
+      });
+      expect(run.result, entry.name).not.toHaveProperty("outputs");
+    }
+  });
+
+  it("rejects fallback artifact deliverable and document identity mismatches before storing outputs", async () => {
+    const cases: { name: string; mutate: (sample: QualityWireSample) => void }[] = [
+      {
+        name: "wrong fallback deliverable",
+        mutate: (sample) => {
+          sample.artifacts.en!.deliverable = "collection_entry";
+        },
+      },
+      {
+        name: "missing fallback deliverable",
+        mutate: (sample) => {
+          delete sample.artifacts.en!.deliverable;
+        },
+      },
+      {
+        name: "wrong fallback document kind",
+        mutate: (sample) => {
+          (sample.artifacts.en!.document as Record<string, unknown>).kind = "collection_entry";
+        },
+      },
+      {
+        name: "missing fallback document locale",
+        mutate: (sample) => {
+          delete (sample.artifacts.en!.document as Record<string, unknown>).locale;
+        },
+      },
+      {
+        name: "missing fallback document schema version",
+        mutate: (sample) => {
+          delete (sample.artifacts.en!.document as Record<string, unknown>).schemaVersion;
+        },
+      },
+    ];
+    for (const entry of cases) {
+      const sample = structuredClone(loadSample("completed_verified_en.json"));
+      sample.envelope.artifacts[0]!.document = {};
+      entry.mutate(sample);
+      const run = await observeSample(sample, sample.brief.locales, "article");
+      expect(run.unexpected, entry.name).toEqual([]);
+      expect(run.routes.artifact, entry.name).toEqual(["en"]);
+      expect(run.result, entry.name).toMatchObject({
+        state: "failed",
+        postId: sample.envelope.requestId,
+        code: "editorial_bad_response",
+      });
+      expect(run.result, entry.name).not.toHaveProperty("outputs");
+    }
+  });
+  it("rejects unsolicited translation wrappers and disguised inner documents on envelope and fallback", async () => {
+    const base = loadSample("completed_verified_en.json");
+    const inner = structuredClone(base.envelope.artifacts[0]!.document!);
+    const wrapper = (payload?: Record<string, unknown>) => ({
+      schemaVersion: "deliverable/1",
+      kind: "translation",
+      locale: "en",
+      parent: { artifact_hash: "sha256:parent-artifact-1234" },
+      targetKind: "article",
+      ...(payload === undefined ? {} : { document: payload }),
+    });
+    const cases: { name: string; document: Record<string, unknown> }[] = [
+      { name: "unexpected translation wrapping an original", document: wrapper(inner) },
+      { name: "disguised wrong inner kind", document: wrapper({ ...inner, kind: "collection_entry" }) },
+      { name: "disguised wrong inner locale", document: wrapper({ ...inner, locale: "es-419" }) },
+      { name: "disguised wrong inner schema", document: wrapper({ ...inner, schemaVersion: "deliverable/2" }) },
+      { name: "missing translation payload", document: wrapper() },
+      { name: "nested translation wrapper", document: wrapper(wrapper(inner)) },
+    ];
+    for (const surface of ["envelope", "fallback"] as const) {
+      for (const entry of cases) {
+        const sample = structuredClone(base);
+        if (surface === "envelope") {
+          sample.envelope.artifacts[0]!.document = entry.document;
+        } else {
+          sample.envelope.artifacts[0]!.document = {};
+          (sample.artifacts.en!.document as Record<string, unknown>) = entry.document;
+        }
+        const run = await observeSample(sample, sample.brief.locales, "article");
+        const label = `${surface}: ${entry.name}`;
+        expect(run.unexpected, label).toEqual([]);
+        expect(run.routes.artifact, label).toEqual(surface === "fallback" ? ["en"] : []);
+        expect(run.result, label).toMatchObject({
+          state: "failed",
+          postId: sample.envelope.requestId,
+          code: "editorial_bad_response",
+        });
+        expect(run.result, label).not.toHaveProperty("outputs");
+      }
+    }
   });
 });
 

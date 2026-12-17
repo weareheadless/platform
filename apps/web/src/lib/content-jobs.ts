@@ -309,7 +309,13 @@ export interface EditorialClient {
     runId: string;
     customerId: string;
   }): Promise<EditorialGeneration>;
-  observe(input: { generationKey: string; postId: string | null; locales?: string[]; tenant?: string | null }): Promise<EditorialGeneration>;
+  observe(input: {
+    generationKey: string;
+    postId: string | null;
+    contentKind: ContentKind;
+    locales?: string[];
+    tenant?: string | null;
+  }): Promise<EditorialGeneration>;
 }
 
 export type ContentJobDeps = {
@@ -1069,11 +1075,16 @@ export async function approveContentJobArtifact(  database: D1Database,
       `UPDATE content_job_runs SET approval_hash = ?3, approval_actor = ?4, outcome = 'running',
          reason_code = NULL, reason_detail = NULL, finished_at = NULL,
          lease_owner = ?5, lease_expires_at = ?6, updated_at = ?7
-       WHERE id = ?1 AND job_id = ?2 AND artifact_hash = ?3 AND outcome IN ('held','succeeded')`,
+       WHERE id = ?1 AND job_id = ?2 AND artifact_hash = ?3 AND assessment = 'verified'
+         AND outcome IN ('held','succeeded')`,
     )
     .bind(run.id, jobId, run.artifactHash, actor, owner, isoInstant(nowMs + LEASE_MS), now)
     .run();
-  if (!result.meta.changes) return { error: "run_not_approvable" };
+  if (!result.meta.changes) {
+    const current = await readContentJobRun(database, run.id);
+    if (current && current.assessment !== "verified") return { error: "artifact_unassessed" };
+    return { error: "run_not_approvable" };
+  }
   return { run: (await readContentJobRun(database, run.id))!, leaseOwner: owner };
 }
 
@@ -1611,6 +1622,7 @@ export async function runContentJob(
         generation = await deps.editorial.observe({
           generationKey: run.generationKey,
           postId: run.editorialPostId,
+          contentKind: definition.contentKind,
           locales: definition.locales,
           tenant: pinnedTenant,
         });
