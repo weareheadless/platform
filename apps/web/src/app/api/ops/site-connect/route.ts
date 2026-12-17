@@ -12,7 +12,7 @@ import { requireSetting } from "@/lib/env";
 import { same } from "@/lib/autopilot-lane";
 import { ConnectError, connectWixSite } from "@/lib/site-connect";
 
-const EXTRA_CONFIG_KEYS = ["publicKey", "instanceId", "contactFormId", "cloudProvider", "cmsSource", "pageSwitch"] as const;
+const EXTRA_CONFIG_KEYS = ["publicKey", "instanceId", "contactFormId", "cloudProvider", "cmsSource", "pageSwitch", "branch"] as const;
 
 export async function POST(request: Request): Promise<Response> {
   const token = (request.headers.get("authorization") ?? "").replace(/^Bearer /, "");

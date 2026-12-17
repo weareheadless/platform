@@ -74,6 +74,7 @@ describe("site_agents bearer sealing", () => {
     expect(await openSecretValue(row.token_sealed)).toBe("bearer-plain-fixture");
     expect(await readSiteAgent(state.database as Parameters<typeof readSiteAgent>[0], "site-1")).toEqual({
       siteId: "site-1",
+      workspaceId: "site-1",
       baseUrl: "https://workspace.test/v1/workspace",
       token: "bearer-plain-fixture",
       conversationId: 4,

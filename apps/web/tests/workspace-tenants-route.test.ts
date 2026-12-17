@@ -65,12 +65,13 @@ function seedAgent(
   siteId: string,
   plaintext: string | null,
   sealed: string | null,
+  workspaceId: string | null = null,
 ): void {
   sqlite
     .prepare(
-      "INSERT INTO site_agents (site_id, base_url, token, token_sealed, conversation_id, created_at, updated_at) VALUES (?, 'https://workspace.test/v1/workspace', ?, ?, NULL, '2026-12-01T00:00:00Z', '2026-12-01T00:00:00Z')",
+      "INSERT INTO site_agents (site_id, workspace_id, base_url, token, token_sealed, conversation_id, created_at, updated_at) VALUES (?, ?, 'https://workspace.test/v1/workspace', ?, ?, NULL, '2026-12-01T00:00:00Z', '2026-12-01T00:00:00Z')",
     )
-    .run(siteId, plaintext, sealed);
+    .run(siteId, workspaceId, plaintext, sealed);
 }
 
 beforeEach(() => {
@@ -106,7 +107,7 @@ describe("GET /api/internal/workspace-tenants", () => {
       externalRef: "wix-site-a",
       createdAt: "2026-12-01T00:00:00Z",
     });
-    seedAgent(made.sqlite, "site-a", "bearer-legacy-a", null);
+    seedAgent(made.sqlite, "site-a", "bearer-legacy-a", null, "susimacdonald");
     const sealedCredentialA = await sealSecretValue(JSON.stringify({ clientId: "client-a", clientSecret: "client-secret-a" }));
     made.sqlite
       .prepare(
@@ -121,6 +122,7 @@ describe("GET /api/internal/workspace-tenants", () => {
           cloudProvider: "wix",
           cmsSource: "wix",
           pageSwitch: true,
+          branch: "develop",
           clientSecret: "smuggled-secret",
         }),
       );
@@ -154,10 +156,10 @@ describe("GET /api/internal/workspace-tenants", () => {
     const [a, d, e] = body.tenants;
     expect(a).toEqual({
       customerId: "cust-a",
-      workspaceId: "site-a",
+      workspaceId: "susimacdonald",
       displayName: "Fixture cust-a",
       repository: "weareheadless/site-a",
-      branch: "main",
+      branch: "develop",
       siteUrl: "https://www.site-a.example",
       siteId: "site-a",
       bearerSha256: sha256("bearer-legacy-a"),

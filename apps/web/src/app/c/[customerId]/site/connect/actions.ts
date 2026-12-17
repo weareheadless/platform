@@ -27,6 +27,7 @@ export async function connectWixAction(customerId: string, formData: FormData): 
     ["cloudProvider", "cloudProvider"],
     ["cmsSource", "cmsSource"],
     ["pageSwitch", "pageSwitch"],
+    ["branch", "branch"],
   ] as const) {
     const value = clean(formData, name, 300);
     if (!value) continue;

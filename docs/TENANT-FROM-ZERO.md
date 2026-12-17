@@ -75,8 +75,11 @@ no step once bindings exist.
 - `GET /api/internal/workspace-tenants` (`PLATFORM_INTERNAL_TOKEN`) → `{ tenants: [...] }`.
   A customer has a workspace when one of its sites has both a `site_agents` row carrying a
   bearer (sealed `token_sealed`, or legacy plaintext `token` until resealed) and a non-empty
-  `sites.code_repo`; one entry per such site. `workspaceId` is the dashboard site id (the
-  unique handle per workspace), `branch` is `main`, `displayName` is the customer name (falling
+  `sites.code_repo`; one entry per such site. `workspaceId` is `site_agents.workspace_id`
+  (defaulting to the site id for new rows; existing sandboxes keep their own id, e.g.
+  `susimacdonald`, set through `POST /api/ops/site-agent` which accepts `workspaceId`).
+  `branch` is the site's configured branch from its connection config (`branch`, `frontBranch`,
+  `defaultBranch`…) when present, otherwise `main`. `displayName` is the customer name (falling
   back to the site name), and `bearerSha256` is lowercase hex SHA-256 of the opened bearer.
   `wix` carries a non-secret subset (`siteId`, `clientId`, `publicKey?`, `instanceId?`,
   `config`) only for an active/readable Wix connection; no bearer or secret is returned.

@@ -19,6 +19,8 @@ import type { JobTimings } from "./workspace-timings";
 
 export type SiteAgent = {
   siteId: string;
+  /** The coordinator workspace handle; defaults to the site id for a new row. */
+  workspaceId?: string;
   baseUrl: string;
   token: string;
   conversationId: number | null;
@@ -26,6 +28,7 @@ export type SiteAgent = {
 
 type Row = {
   site_id: string;
+  workspace_id: string | null;
   base_url: string;
   token: string | null;
   token_sealed: string | null;
@@ -49,7 +52,7 @@ export async function resolveAgentToken(sealed: string | null, plaintext: string
 
 export async function readSiteAgent(database: D1Database, siteId: string): Promise<SiteAgent | null> {
   const row = await database
-    .prepare("SELECT site_id, base_url, token, token_sealed, conversation_id FROM site_agents WHERE site_id = ?1")
+    .prepare("SELECT site_id, workspace_id, base_url, token, token_sealed, conversation_id FROM site_agents WHERE site_id = ?1")
     .bind(siteId)
     .first<Row>();
   if (!row) return null;
@@ -57,6 +60,7 @@ export async function readSiteAgent(database: D1Database, siteId: string): Promi
   if (!token) return null;
   return {
     siteId: row.site_id,
+    workspaceId: row.workspace_id?.trim() || row.site_id,
     baseUrl: row.base_url.replace(/\/+$/, ""),
     token,
     conversationId: row.conversation_id,
@@ -65,22 +69,24 @@ export async function readSiteAgent(database: D1Database, siteId: string): Promi
 
 export async function saveSiteAgent(
   database: D1Database,
-  agent: { siteId: string; baseUrl: string; token: string; conversationId?: number | null },
+  agent: { siteId: string; workspaceId?: string | null; baseUrl: string; token: string; conversationId?: number | null },
 ): Promise<void> {
   const now = new Date().toISOString();
   const sealed = await sealSecretValue(agent.token);
+  const workspaceId = typeof agent.workspaceId === "string" && agent.workspaceId.trim() ? agent.workspaceId.trim() : null;
   await database
     .prepare(
-      `INSERT INTO site_agents (site_id, base_url, token, token_sealed, conversation_id, created_at, updated_at)
-       VALUES (?1, ?2, NULL, ?3, ?4, ?5, ?5)
+      `INSERT INTO site_agents (site_id, workspace_id, base_url, token, token_sealed, conversation_id, created_at, updated_at)
+       VALUES (?1, COALESCE(?6, ?1), ?2, NULL, ?3, ?4, ?5, ?5)
        ON CONFLICT(site_id) DO UPDATE SET
+         workspace_id = COALESCE(?7, site_agents.workspace_id),
          base_url = excluded.base_url,
          token = NULL,
          token_sealed = excluded.token_sealed,
          conversation_id = COALESCE(excluded.conversation_id, site_agents.conversation_id),
          updated_at = excluded.updated_at`,
     )
-    .bind(agent.siteId, agent.baseUrl.replace(/\/+$/, ""), sealed, agent.conversationId ?? null, now)
+    .bind(agent.siteId, agent.baseUrl.replace(/\/+$/, ""), sealed, agent.conversationId ?? null, now, workspaceId, workspaceId)
     .run();
 }
 

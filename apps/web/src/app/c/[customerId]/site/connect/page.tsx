@@ -98,6 +98,10 @@ export default async function ConnectSitePage({
               <span>Page switch (optional)</span>
               <input name="pageSwitch" placeholder="true or false" autoComplete="off" />
             </label>
+            <label className="workspaceDomainLabel">
+              <span>Repository branch (optional)</span>
+              <input name="branch" placeholder="main" autoComplete="off" />
+            </label>
             <button className="btn" type="submit">
               Connect the site
             </button>
