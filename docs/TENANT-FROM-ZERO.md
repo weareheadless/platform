@@ -229,8 +229,15 @@ already does. It is removed. One mechanism for every tenant and every hosting:
   and the dashboard var `GOOGLE_SERVICE_ACCOUNT_EMAIL`. Positive grant still unproven (no matching
   property for a disposable host).
 - Content delivery to platform sites moved to step 5.
-- 4c: runtime half proven on Susi's container (reads via gateway, writes refused, no secrets).
-  Cut-over redone on the container-publish design above.
+- 4c live 2026-12-17 20:19Z on Susi: no tenant file on the box (tenants from the dashboard), no
+  secret in the container (scan 0/12,799 files), Wix reads via gateway token, writes and ungranted
+  `manage.wix.com` refused; preview = her container's dev server through the dashboard frame (7
+  routes, 0 site errors); dry-run publish in the container (clean checkout, npm ci, build, `wix
+  preview` with the gateway-injected key) produced a working Wix preview in 162 s; www unchanged.
+  Versions: dashboard 6708cab2 (de718a5), sandbox 2022dc82, coordinator ac77b9a. Credential: the
+  account's existing Wix API key (the narrow "Wix CLI - Git Integration" key lacks the account-level
+  app project/version rights `wix release` needs). Open: first real publish (needs
+  `GITHUB_PUSH_TOKEN` and the owner's press), then remove the GitHub release path.
 
 ## Phases
 
