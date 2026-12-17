@@ -12,16 +12,19 @@ class SandboxGithubPushTokenTest(unittest.TestCase):
     def setUpClass(cls):
         cls.creds = {c["id"]: c for c in cr.load_registry(os.path.join(ROOT, "ops", "credentials.yaml"))}
 
-    def test_the_push_token_is_registered_as_to_create_for_the_sandbox_worker(self):
+    def test_the_push_token_is_active_for_the_sandbox_worker(self):
         cred = self.creds["sandbox-github-push-token"]
-        self.assertEqual(cred["status"], "to create")
+        self.assertEqual(cred["status"], "active")
         self.assertEqual(cred["class"], "external")
         self.assertEqual(cred["issuer"], "GitHub")
         self.assertIn("GITHUB_PUSH_TOKEN", [name["name"] for name in cred["names"]])
         self.assertIn("worker:headless-sandbox:GITHUB_PUSH_TOKEN", cred["homes"])
         self.assertIn("worker:headless-sandbox", cred["consumers"])
-        self.assertIn("weareheadless site repositories only", cred["notes"])
-        self.assertIn("read+write", cred["notes"])
+        self.assertIn("Created 2026-12-17", cred["notes"])
+        self.assertIn("90-day expiry 2027-03-17", cred["notes"])
+        self.assertIn("fingerprint 54ca9335", cred["notes"])
+        self.assertIn("all repositories of weareheadless", cred["notes"])
+        self.assertIn("Contents read/write", cred["notes"])
         self.assertNotIn("move", cred)
 
 
