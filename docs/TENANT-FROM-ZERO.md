@@ -63,6 +63,32 @@ routes, hand-edited `workspace.yaml`, host `preview.env`). This step makes sign-
 Weekly market research and the CrawlSEO site cycle already run for every customer/site; they need
 no step once bindings exist.
 
+## 4c findings and decisions (2026-12-17)
+
+The container's Wix traffic is three hosts: `www.wixapis.com` (site data, forms, bookings,
+contacts with `Authorization: <api key>` + `wix-site-id`; visitor and app token mints),
+`edge.wixapis.com` (site scripts and SEO tags, GET, visitor token) and `manage.wix.com` (`wix
+preview` only, with the CLI user's OAuth tokens). Media hosts are public reads. The other 24
+pass-through hosts are telemetry, links or unused.
+
+Decisions:
+- One Wix credential per site, the headless client (client id + secret, plus instance id), sealed
+  in the tenant store. If a `client_credentials` token is accepted on the API-key routes (test),
+  the site API key is dropped; otherwise the API key is a second sealed field of the same row.
+- The gateway owns Wix auth: it strips container auth headers on the allowed routes, mints and
+  caches tokens from the sealed client, and injects them; the anonymous visitor grant passes
+  through. Exact method+path rules on the three hosts; everything else on Wix is denied; media
+  hosts move to the ordinary public read rule. The 31-host pass-through goes.
+- `wix preview` and `wix release` leave the container: they need the Wix account user's OAuth
+  session, which must not sit in a tenant container. Preview runs in the site repo's GitHub
+  Actions like release already does; the workspace review shows that preview URL. The CLI session
+  is a platform credential (our Wix account), not a tenant one.
+- The container gets only non-secret Wix identifiers (site id, client id, instance id, public key,
+  form ids) from the dashboard; no `preview.env`, no `.env.local` secrets.
+- Live checks run read-only against Susi's site from the host before the switch (token style,
+  edge routes with a gateway-minted token, `astro dev` boot with placeholders); her first
+  container run on the new rules is the cut-over, with the old path one revert away.
+
 ## Phases
 
 - **4a CrawlSEO**: tenant route (PUT/DELETE), site route, Google connect with domain match,
