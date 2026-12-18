@@ -8,7 +8,7 @@ in a repo, in a log or in argv; the registry names credentials and where they li
 
 | Class | Home | Read by |
 |---|---|---|
-| Platform app-to-app tokens and signing keys used by Workers | Cloudflare Secrets Store (account `804e…`), bound per Worker | Workers only |
+| Platform app-to-app tokens and signing keys used by Workers | Cloudflare Secrets Store (account `a56e5e6ad51b52baa84d4c88a26c2161`), bound per Worker | Workers only |
 | Platform credentials used by host services (Editorial, CrawlSEO, collector, autopilot, Cicero) | `/srv/headless-platform/env/<service>.env`, root:admin 0640, one file per service, nothing else on the box | that service's unit (`EnvironmentFile=`) |
 | AI provider keys | AI Gateway (stored keys, provider chain); host services hold one AI Gateway token, not provider keys | Editorial, sandbox `llm.internal`, dashboard |
 | External accounts the operator uses (Cloudflare, GitHub, Clerk, Stripe, Google Cloud) | `/SOCIAL/configs/<vendor>.env`, admin 0600, listed in `host-credentials.yaml` | operator tooling and deploy scripts only |

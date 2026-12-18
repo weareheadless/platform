@@ -230,7 +230,7 @@ already does. It is removed. One mechanism for every tenant and every hosting:
     placeholder `CLOUDFLARE_API_TOKEN`); no Cloudflare credential enters the container.
   - The gateway holds the deploy token as the Worker secret `CLOUDFLARE_DEPLOY_TOKEN` (registry
     `sandbox-cloudflare-worker-deploy-token`, scope **Workers Scripts:Edit + D1:Read + D1:Edit
-    (D1 Write)** on account `804e...` only; D1 Write is required by the D1 export API, which
+    (D1 Write)** on account `a56e5e6ad51b52baa84d4c88a26c2161` only; D1 Write is required by the D1 export API, which
     refuses a D1:Read-only token with error 10000), intercepts `https://api.cloudflare.com`, and
     allows exactly these
     `/client/v4/accounts/{accountId}` routes, all confined to the tenant's account id and
