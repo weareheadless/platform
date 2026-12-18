@@ -17,7 +17,7 @@
 import { cloudflare } from "@platform/sites";
 
 import type { D1Database } from "./d1";
-import { db, first, nowIso } from "./db";
+import { all, db, first, nowIso } from "./db";
 import { requireSetting } from "./env";
 
 export const MAIL_FORWARD_STEP_PREFIX = "mail_forward:";
@@ -293,9 +293,45 @@ export type SiteMailForwardingView = {
   forwardTo: string | null;
   addresses: string[];
   status: MailForwardingStatus;
+  /** The destination address the owner still has to verify before the swap can happen. */
+  waitingFor: string | null;
   error: string | null;
   state: MailForwardingState | null;
 };
+
+/** Enable one forward rule per address, replacing any existing literal rule for that address. */
+async function applyForwardingRules(api: MailForwardingApi, zoneId: string, addresses: string[], forwardTo: string): Promise<void> {
+  const rules = await api.listRules(zoneId);
+  for (const address of addresses) {
+    const rule: RoutingRuleInput = {
+      name: `${MAIL_FORWARD_RULE_PREFIX}${address}`,
+      enabled: true,
+      matchers: [{ type: "literal", field: "to", value: address }],
+      actions: [{ type: "forward", value: [forwardTo] }],
+    };
+    const existing = rules.filter((entry) => literalRuleAddress(entry) === address);
+    if (existing.length) {
+      for (const entry of existing) await api.updateRule(zoneId, entry.id, rule);
+    } else {
+      await api.createRule(zoneId, rule);
+    }
+  }
+  // Remove rules this feature created for addresses the owner has since removed.
+  for (const rule of rules) {
+    const address = literalRuleAddress(rule);
+    if (!address || addresses.includes(address)) continue;
+    if (typeof rule.name === "string" && rule.name.startsWith(MAIL_FORWARD_RULE_PREFIX)) {
+      await api.deleteRule(zoneId, rule.id);
+    }
+  }
+}
+
+async function markForwardingDone(database: D1Database, customerId: string, siteId: string): Promise<void> {
+  await database
+    .prepare("UPDATE tenant_provisioning SET state = 'done', last_error = NULL, updated_at = ?3 WHERE customer_id = ?1 AND step = ?2 AND state = 'pending'")
+    .bind(customerId, mailForwardStep(siteId), nowIso())
+    .run();
+}
 
 async function siteRow(database: D1Database, siteId: string, customerId?: string): Promise<{ id: string; customer_id: string; domain: string | null } | null> {
   if (customerId) {
@@ -325,10 +361,10 @@ export async function readSiteMailForwarding(
 ): Promise<SiteMailForwardingView> {
   const site = await siteRow(database, siteId, customerId);
   const domain = normalizeDomain(site?.domain ?? null);
-  if (!site) return { domain: null, forwardTo: null, addresses: [], status: "unset", error: "That site was not found.", state: null };
+  if (!site) return { domain: null, forwardTo: null, addresses: [], status: "unset", waitingFor: null, error: "That site was not found.", state: null };
   const record = await readMailForwardingRecord(database, customerId, siteId);
   if (!record.forwardTo) {
-    return { domain, forwardTo: null, addresses: [], status: "unset", error: null, state: record.state };
+    return { domain, forwardTo: null, addresses: [], status: "unset", waitingFor: null, error: null, state: record.state };
   }
   if (record.state === "failed" || record.state === "blocked") {
     return {
@@ -336,6 +372,7 @@ export async function readSiteMailForwarding(
       forwardTo: record.forwardTo,
       addresses: record.addresses,
       status: "error",
+      waitingFor: null,
       error: record.lastError ?? "Mail forwarding could not be configured.",
       state: record.state,
     };
@@ -346,10 +383,13 @@ export async function readSiteMailForwarding(
       forwardTo: record.forwardTo,
       addresses: record.addresses,
       status: "error",
+      waitingFor: null,
       error: "This site has no domain to forward mail from.",
       state: record.state,
     };
   }
+  const forwardTo = record.forwardTo;
+  const addresses = record.addresses.length ? record.addresses : [`${DEFAULT_MAIL_LOCAL_PART}@${domain}`];
   const storedPending = record.state === "done" ? "active" : "pending";
   try {
     const api = deps.api ?? (await emailRoutingApi());
@@ -357,9 +397,10 @@ export async function readSiteMailForwarding(
     if (!zoneId) {
       return {
         domain,
-        forwardTo: record.forwardTo,
-        addresses: record.addresses,
+        forwardTo,
+        addresses,
         status: "error",
+        waitingFor: null,
         error: `Cloudflare does not have a zone for ${domain}.`,
         state: record.state,
       };
@@ -368,32 +409,57 @@ export async function readSiteMailForwarding(
     if (!routing.enabled || (routing.status && routing.status !== "ready")) {
       return {
         domain,
-        forwardTo: record.forwardTo,
-        addresses: record.addresses,
+        forwardTo,
+        addresses,
         status: "error",
+        waitingFor: null,
         error: `Cloudflare Email Routing is not ready on ${domain}${routing.status ? ` (${routing.status})` : ""}.`,
         state: record.state,
       };
     }
     const destinations = await api.listDestinations();
-    const destination = destinations.find((entry) => entry.email.trim().toLowerCase() === record.forwardTo) ?? null;
+    let destination = destinations.find((entry) => entry.email.trim().toLowerCase() === forwardTo) ?? null;
+    if (!destination) destination = await api.createDestination(forwardTo);
+    if (!destinationVerified(destination)) {
+      // Never point a live rule at an unverified destination: mail would be dropped. Keep the
+      // existing rules as they are until Cloudflare reports the owner has confirmed.
+      return {
+        domain,
+        forwardTo,
+        addresses,
+        status: "pending",
+        waitingFor: forwardTo,
+        error: null,
+        state: record.state,
+      };
+    }
     const rules = await api.listRules(zoneId);
-    const verified = destinationVerified(destination);
-    const rulesReady = record.addresses.every((address) => rules.some((rule) => ruleForwardsAddress(rule, address, record.forwardTo!)));
+    const rulesReady = addresses.every((address) => rules.some((rule) => ruleForwardsAddress(rule, address, forwardTo)));
+    let state: MailForwardingState = record.state ?? "pending";
+    if (!rulesReady) {
+      await applyForwardingRules(api, zoneId, addresses, forwardTo);
+      state = "done";
+    }
+    if (state !== "done") {
+      await markForwardingDone(database, customerId, siteId);
+      state = "done";
+    }
     return {
       domain,
-      forwardTo: record.forwardTo,
-      addresses: record.addresses,
-      status: verified && rulesReady ? "active" : "pending",
+      forwardTo,
+      addresses,
+      status: "active",
+      waitingFor: null,
       error: null,
-      state: record.state,
+      state,
     };
   } catch (error) {
     return {
       domain,
-      forwardTo: record.forwardTo,
-      addresses: record.addresses,
+      forwardTo,
+      addresses,
       status: storedPending,
+      waitingFor: storedPending === "pending" ? forwardTo : null,
       error: `Cloudflare status could not be checked: ${describeCloudflareError(error).slice(0, 240)}`,
       state: record.state,
     };
@@ -406,14 +472,17 @@ export type SaveMailForwardingResult = {
   forwardTo: string;
   addresses: string[];
   status: "pending" | "active";
+  waitingFor: string | null;
   zoneId: string;
   destinationId: string;
 };
 
 /**
- * Owner action: store the forward-to address and forwarding addresses, create the Cloudflare
- * destination address (Cloudflare emails the owner verification), and upsert an enabled forward
- * rule per address. Refuses a zone where Cloudflare Email Routing is not already enabled/ready.
+ * Owner action: store the forward-to address and forwarding addresses and create the Cloudflare
+ * destination address (Cloudflare emails the owner verification). Only once Cloudflare reports the
+ * destination verified are the routing rules swapped/created; before that the existing rules stay
+ * untouched, so a live address is never pointed at an unverified destination. Refuses a zone where
+ * Cloudflare Email Routing is not already enabled/ready.
  */
 export async function saveSiteMailForwarding(
   database: D1Database,
@@ -443,31 +512,9 @@ export async function saveSiteMailForwarding(
   let destination = destinations.find((entry) => entry.email.trim().toLowerCase() === forwardTo) ?? null;
   if (!destination) destination = await api.createDestination(forwardTo);
 
-  const rules = await api.listRules(zone.id);
-  for (const address of addresses) {
-    const rule: RoutingRuleInput = {
-      name: `${MAIL_FORWARD_RULE_PREFIX}${address}`,
-      enabled: true,
-      matchers: [{ type: "literal", field: "to", value: address }],
-      actions: [{ type: "forward", value: [forwardTo] }],
-    };
-    const existing = rules.filter((entry) => literalRuleAddress(entry) === address);
-    if (existing.length) {
-      for (const entry of existing) await api.updateRule(zone.id, entry.id, rule);
-    } else {
-      await api.createRule(zone.id, rule);
-    }
-  }
-  // Remove rules this feature created for addresses the owner has since removed.
-  for (const rule of rules) {
-    const address = literalRuleAddress(rule);
-    if (!address || addresses.includes(address)) continue;
-    if (typeof rule.name === "string" && rule.name.startsWith(MAIL_FORWARD_RULE_PREFIX)) {
-      await api.deleteRule(zone.id, rule.id);
-    }
-  }
-
   const verified = destinationVerified(destination);
+  if (verified) await applyForwardingRules(api, zone.id, addresses, forwardTo);
+
   const state: MailForwardingState = verified ? "done" : "pending";
   const detail = JSON.stringify({
     forwardTo,
@@ -486,7 +533,79 @@ export async function saveSiteMailForwarding(
     )
     .bind(customerId, mailForwardStep(siteId), state, detail, now)
     .run();
-  return { forwardTo, addresses, status: verified ? "active" : "pending", zoneId: zone.id, destinationId: destination.id };
+  return {
+    forwardTo,
+    addresses,
+    status: verified ? "active" : "pending",
+    waitingFor: verified ? null : forwardTo,
+    zoneId: zone.id,
+    destinationId: destination.id,
+  };
+}
+
+/**
+ * Light scheduled pass over pending forwarding rows: if Cloudflare now reports the destination
+ * verified, swap/create the routing rules and mark the row done. Rows still waiting stay pending
+ * and no rule is touched. Runs from the existing minute cron; returns counts for the log.
+ */
+export async function sweepMailForwarding(
+  database: D1Database,
+  options: { api?: MailForwardingApi; limit?: number } = {},
+): Promise<{ checked: number; activated: number; pending: number }> {
+  const limit = options.limit ?? 25;
+  const rows = await all<{ customer_id: string; step: string; detail: string | null }>(
+    database
+      .prepare(
+        `SELECT customer_id, step, detail FROM tenant_provisioning
+          WHERE substr(step, 1, length(?2)) = ?2 AND state = 'pending'
+          ORDER BY updated_at LIMIT ?1`,
+      )
+      .bind(limit, MAIL_FORWARD_STEP_PREFIX),
+  );
+  if (!rows.length) return { checked: 0, activated: 0, pending: 0 };
+  let api: MailForwardingApi;
+  try {
+    api = options.api ?? (await emailRoutingApi());
+  } catch (error) {
+    console.error("[mail-forwarding] sweep API unavailable", describeCloudflareError(error).slice(0, 200));
+    return { checked: 0, activated: 0, pending: rows.length };
+  }
+  let destinations: DestinationAddress[];
+  try {
+    destinations = await api.listDestinations();
+  } catch (error) {
+    console.error("[mail-forwarding] sweep destination list failed", describeCloudflareError(error).slice(0, 200));
+    return { checked: rows.length, activated: 0, pending: rows.length };
+  }
+  let activated = 0;
+  for (const row of rows) {
+    const siteId = row.step.slice(MAIL_FORWARD_STEP_PREFIX.length);
+    const record = parseMailForwardingDetail(row.detail);
+    if (!record.forwardTo || !record.addresses.length || !record.zoneId) continue;
+    const forwardTo = record.forwardTo;
+    try {
+      const site = await first<{ domain: string | null }>(
+        database.prepare("SELECT domain FROM sites WHERE id = ?1 AND customer_id = ?2").bind(siteId, row.customer_id),
+      );
+      const domain = normalizeDomain(site?.domain ?? null) ?? emailDomain(record.addresses[0] ?? "");
+      if (!domain) continue;
+      let destination = destinations.find((entry) => entry.email.trim().toLowerCase() === forwardTo) ?? null;
+      if (!destination) {
+        destination = await api.createDestination(forwardTo);
+        destinations.push(destination);
+      }
+      if (!destinationVerified(destination)) continue;
+      await applyForwardingRules(api, record.zoneId, record.addresses, forwardTo);
+      await database
+        .prepare("UPDATE tenant_provisioning SET state = 'done', last_error = NULL, updated_at = ?3 WHERE customer_id = ?1 AND step = ?2 AND state = 'pending'")
+        .bind(row.customer_id, row.step, nowIso())
+        .run();
+      activated += 1;
+    } catch (error) {
+      console.error("[mail-forwarding] sweep row failed", row.customer_id, row.step, describeCloudflareError(error).slice(0, 200));
+    }
+  }
+  return { checked: rows.length, activated, pending: rows.length - activated };
 }
 
 /**

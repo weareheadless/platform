@@ -8,6 +8,7 @@ import {
   parseForwardingAddresses,
   readSiteMailForwarding,
   saveSiteMailForwarding,
+  sweepMailForwarding,
   type DestinationAddress,
   type MailForwardingApi,
   type RoutingRule,
@@ -108,20 +109,40 @@ describe("forwarding address parsing", () => {
   });
 });
 
+function legacyHelloRule(): RoutingRule {
+  return {
+    id: "legacy",
+    name: "HelloAda hello@fixture.example",
+    enabled: true,
+    matchers: [{ type: "literal", field: "to", value: "hello@fixture.example" }],
+    actions: [{ type: "worker", value: ["legacy-worker"] }],
+  };
+}
+
 describe("saving site mail forwarding", () => {
-  it("creates the destination, replaces a legacy worker rule and reports pending until verified", async () => {
-    apiState.rules.set("zone-1", [
-      {
-        id: "legacy",
-        name: "HelloAda hello@fixture.example",
-        enabled: true,
-        matchers: [{ type: "literal", field: "to", value: "hello@fixture.example" }],
-        actions: [{ type: "worker", value: ["legacy-worker"] }],
-      },
-    ]);
+  it("creates the destination but leaves the existing rule alone until Cloudflare reports it verified", async () => {
+    apiState.rules.set("zone-1", [legacyHelloRule()]);
     const saved = await saveSiteMailForwarding(database, "cust-a", "site-a", { forwardTo: "Owner@Example.com", extraAddresses: "info" }, { api });
-    expect(saved).toMatchObject({ forwardTo: "owner@example.com", addresses: ["hello@fixture.example", "info@fixture.example"], status: "pending" });
+    expect(saved).toMatchObject({
+      forwardTo: "owner@example.com",
+      addresses: ["hello@fixture.example", "info@fixture.example"],
+      status: "pending",
+      waitingFor: "owner@example.com",
+    });
     expect(apiState.destinations).toEqual([expect.objectContaining({ email: "owner@example.com", verified: null, status: "pending" })]);
+    // The live legacy rule is not touched while the destination is unverified (mail would drop).
+    expect(api.calls.some((call) => call.startsWith("updateRule:") || call.startsWith("createRule:"))).toBe(false);
+    expect(apiState.rules.get("zone-1")!.find((rule) => rule.id === "legacy")).toEqual(legacyHelloRule());
+
+    // The settings read says waiting for the owner to confirm.
+    const waiting = await readSiteMailForwarding(database, "cust-a", "site-a", { api });
+    expect(waiting).toMatchObject({ status: "pending", waitingFor: "owner@example.com", error: null });
+    expect(apiState.rules.get("zone-1")!.find((rule) => rule.id === "legacy")).toEqual(legacyHelloRule());
+
+    // Once Cloudflare reports the destination verified, the next settings page load swaps the rule.
+    apiState.destinations[0] = { ...apiState.destinations[0]!, verified: "2026-12-18T10:00:00Z", status: "verified" };
+    const active = await readSiteMailForwarding(database, "cust-a", "site-a", { api });
+    expect(active).toMatchObject({ status: "active", waitingFor: null, error: null, state: "done" });
     const rules = apiState.rules.get("zone-1")!;
     expect(rules.find((rule) => rule.id === "legacy")).toMatchObject({
       name: "Site mail hello@fixture.example",
@@ -129,17 +150,65 @@ describe("saving site mail forwarding", () => {
       actions: [{ type: "forward", value: ["owner@example.com"] }],
     });
     expect(rules.find((rule) => rule.name === "Site mail info@fixture.example")?.actions).toEqual([{ type: "forward", value: ["owner@example.com"] }]);
-
-    // The live read before verification is pending.
-    const view = await readSiteMailForwarding(database, "cust-a", "site-a", { api });
-    expect(view).toMatchObject({ forwardTo: "owner@example.com", status: "pending", error: null });
   });
 
-  it("shows active once the destination is verified and the rules are in place", async () => {
+  it("swaps on the scheduled pass while unverified passes touch nothing", async () => {
+    apiState.rules.set("zone-1", [legacyHelloRule()]);
     await saveSiteMailForwarding(database, "cust-a", "site-a", { forwardTo: "owner@example.com" }, { api });
+    const waiting = await sweepMailForwarding(database, { api });
+    expect(waiting).toEqual({ checked: 1, activated: 0, pending: 1 });
+    expect(apiState.rules.get("zone-1")!.find((rule) => rule.id === "legacy")).toEqual(legacyHelloRule());
+    const rowPending = await database.prepare("SELECT state FROM tenant_provisioning WHERE step = ?1").bind("mail_forward:site-a").first<{ state: string }>();
+    expect(rowPending?.state).toBe("pending");
+
     apiState.destinations[0] = { ...apiState.destinations[0]!, verified: "2026-12-18T10:00:00Z", status: "verified" };
-    const view = await readSiteMailForwarding(database, "cust-a", "site-a", { api });
-    expect(view).toMatchObject({ status: "active", error: null, addresses: ["hello@fixture.example"] });
+    const swapped = await sweepMailForwarding(database, { api });
+    expect(swapped).toEqual({ checked: 1, activated: 1, pending: 0 });
+    expect(apiState.rules.get("zone-1")!.find((rule) => rule.id === "legacy")).toMatchObject({
+      name: "Site mail hello@fixture.example",
+      actions: [{ type: "forward", value: ["owner@example.com"] }],
+    });
+    const rowDone = await database.prepare("SELECT state FROM tenant_provisioning WHERE step = ?1").bind("mail_forward:site-a").first<{ state: string }>();
+    expect(rowDone?.state).toBe("done");
+    // A second pass has no pending rows and makes no Cloudflare call.
+    const callsBefore = api.calls.length;
+    expect(await sweepMailForwarding(database, { api })).toEqual({ checked: 0, activated: 0, pending: 0 });
+    expect(api.calls.length).toBe(callsBefore);
+  });
+
+  it("with a verified destination creates and updates rules immediately and cleans up removed addresses", async () => {
+    apiState.destinations.push({ id: "dest-1", email: "owner@example.com", verified: "2026-12-18T09:00:00Z", status: "verified" });
+    const saved = await saveSiteMailForwarding(database, "cust-a", "site-a", { forwardTo: "owner@example.com", extraAddresses: "info" }, { api });
+    expect(saved).toMatchObject({ status: "active", waitingFor: null });
+    expect(apiState.destinations).toHaveLength(1);
+    let names = apiState.rules.get("zone-1")!.map((rule) => rule.name).sort();
+    expect(names).toEqual(["Site mail hello@fixture.example", "Site mail info@fixture.example"]);
+
+    await saveSiteMailForwarding(database, "cust-a", "site-a", { forwardTo: "owner@example.com", extraAddresses: "sales" }, { api });
+    names = apiState.rules.get("zone-1")!.map((rule) => rule.name).sort();
+    expect(names).toEqual(["Site mail hello@fixture.example", "Site mail sales@fixture.example"]);
+  });
+
+  it("keeps forwarding to the old verified destination while a new forward-to waits for verification", async () => {
+    apiState.destinations.push({ id: "dest-old", email: "old@example.com", verified: "2026-12-01T09:00:00Z", status: "verified" });
+    await saveSiteMailForwarding(database, "cust-a", "site-a", { forwardTo: "old@example.com" }, { api });
+    expect(apiState.rules.get("zone-1")!.find((rule) => rule.name === "Site mail hello@fixture.example")?.actions).toEqual([
+      { type: "forward", value: ["old@example.com"] },
+    ]);
+
+    const changed = await saveSiteMailForwarding(database, "cust-a", "site-a", { forwardTo: "new@example.com" }, { api });
+    expect(changed).toMatchObject({ status: "pending", waitingFor: "new@example.com" });
+    expect(apiState.rules.get("zone-1")!.find((rule) => rule.name === "Site mail hello@fixture.example")?.actions).toEqual([
+      { type: "forward", value: ["old@example.com"] },
+    ]);
+
+    const fresh = apiState.destinations.find((entry) => entry.email === "new@example.com")!;
+    fresh.verified = "2026-12-18T11:00:00Z";
+    fresh.status = "verified";
+    await sweepMailForwarding(database, { api });
+    expect(apiState.rules.get("zone-1")!.find((rule) => rule.name === "Site mail hello@fixture.example")?.actions).toEqual([
+      { type: "forward", value: ["new@example.com"] },
+    ]);
   });
 
   it("refuses a zone whose Email Routing is not enabled without writing a record", async () => {
@@ -158,14 +227,6 @@ describe("saving site mail forwarding", () => {
     await database.prepare("UPDATE sites SET domain = 'fixture.example', domain_status = 'active' WHERE id = 'site-a'").run();
     await expect(saveSiteMailForwarding(database, "cust-a", "site-a", { forwardTo: "nope" }, { api })).rejects.toThrow(/valid email/);
     await expect(saveSiteMailForwarding(database, "cust-a", "site-a", { forwardTo: "hello@fixture.example" }, { api })).rejects.toThrow(/cannot be one of/);
-  });
-
-  it("updates changed addresses and removes a rule this feature created for a removed address", async () => {
-    await saveSiteMailForwarding(database, "cust-a", "site-a", { forwardTo: "owner@example.com", extraAddresses: "info" }, { api });
-    await saveSiteMailForwarding(database, "cust-a", "site-a", { forwardTo: "owner@example.com", extraAddresses: "sales" }, { api });
-    const names = apiState.rules.get("zone-1")!.map((rule) => rule.name).sort();
-    expect(names).toEqual(["Site mail hello@fixture.example", "Site mail sales@fixture.example"]);
-    expect(apiState.destinations).toHaveLength(1);
   });
 });
 

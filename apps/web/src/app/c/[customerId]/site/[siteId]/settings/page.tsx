@@ -62,7 +62,7 @@ export default async function SiteSettingsPage({
     mail.status === "active"
       ? { label: "Active", tone: "good" as const }
       : mail.status === "pending"
-        ? { label: "Pending verification", tone: "act" as const }
+        ? { label: "Waiting for confirmation", tone: "act" as const }
         : mail.status === "error"
           ? { label: "Needs attention", tone: "bad" as const }
           : { label: "Not set", tone: undefined };
@@ -92,7 +92,7 @@ export default async function SiteSettingsPage({
                 {mail.status === "active"
                   ? `Forwarding ${mail.addresses.join(", ")} to ${mail.forwardTo}.`
                   : mail.status === "pending"
-                    ? `Cloudflare sent a verification email to ${mail.forwardTo}. Open the link in it, then reload this page.`
+                    ? `Waiting for ${mail.waitingFor ?? mail.forwardTo} to confirm. Cloudflare sent a verification email there; reload after confirming and the forwarding rules switch automatically.`
                     : mail.status === "error"
                       ? "Forwarding is not active yet."
                       : "No forwarding address is set for this site."}

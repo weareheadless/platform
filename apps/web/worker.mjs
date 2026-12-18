@@ -78,6 +78,7 @@ const worker = {
         { sweepScheduledDrafts },
         { sweepMarketResearch },
         { sweepTenantProvisioning },
+        { sweepMailForwarding },
         { sweepStalePublishGrants },
         { productionEvidenceProviderClient },
         { setting },
@@ -87,6 +88,7 @@ const worker = {
         import("./src/lib/scheduled-drafts.ts"),
         import("./src/lib/market-research.ts"),
         import("./src/lib/tenant-provisioning.ts"),
+        import("./src/lib/site-mail-forwarding.ts"),
         import("./src/lib/publish-grants.ts"),
         import("./src/lib/evidence-client.ts"),
         import("./src/lib/env.ts"),
@@ -120,6 +122,14 @@ const worker = {
         if (provisioning.customers > 0) console.log("[tenant-provisioning] sweep", { ...provisioning, tick: controller.scheduledTime });
       } catch (error) {
         console.error("[tenant-provisioning] sweep failed", error);
+      }
+      // Pending site mail forwarding rows: swap routing rules only once the destination is
+      // verified. A failure is logged and left for the next tick.
+      try {
+        const forwarding = await sweepMailForwarding(database);
+        if (forwarding.checked > 0) console.log("[mail-forwarding] sweep", { ...forwarding, tick: controller.scheduledTime });
+      } catch (error) {
+        console.error("[mail-forwarding] sweep failed", error);
       }
       // A container publish whose result report never landed is failed once its grant is more
       // than thirty minutes past expiry, so a release row never stays "running" forever.
