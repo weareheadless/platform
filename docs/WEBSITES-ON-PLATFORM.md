@@ -246,3 +246,5 @@ article reaches it as a draft; no legacy Worker, service, pipeline or credential
 - `0061` reserved 2026-12-18 for content-job evidence (editorial-quality integration branch,
   renumbered from its `0059_content_job_editorial_evidence.sql`). Architecture work takes `0062`+
   and announces each number before use.
+- `0062` reserved 2026-12-18 for content-job assessment intent/result on `content_job_runs`
+  (editorial-quality integration branch). Architecture work takes `0063`+.
