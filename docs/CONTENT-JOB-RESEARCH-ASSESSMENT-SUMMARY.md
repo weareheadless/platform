@@ -71,6 +71,7 @@ a draft was created, verified, approved or published.
 |---|---|---|
 | `queued` | Queued | The Editorial research assessment is waiting to start. |
 | `assessing` | Assessing | The Editorial research assessment is in progress. |
+| `dispatch_failed` | Not started | The Editorial research assessment could not be queued and was not run. No recommendation is available. |
 | `reconciliation_required` | Interrupted | The Editorial research assessment was interrupted and needs reconciliation. No recommendation is available yet. |
 | `new` | Editorial suggests new content | Editorial's research assessment suggests new coverage for this topic. |
 | `update_existing` | Editorial suggests an update | Editorial's research assessment suggests updating existing content. |
@@ -84,6 +85,13 @@ The summary maps only these persisted states, using the trusted clock sampled af
 
 - **Queued:** stage `research_assessment_claimed`, outcome `running`, result `null`, dispatch
   `null`. A pre-start expired lease remains queued ("waiting for pickup") until begin/recovery.
+- **Not started / dispatch failed:** stage `research_assessment_claimed`, outcome `held`, reason
+  code `queue_unavailable`, a parseable `finishedAt`, lease cleared, result `null` and dispatch
+  `null` — the durable row written by `dispatchContentJob` when no queue was available or the queue
+  send failed before any worker began, written by the isolated assessment-specific failure CAS
+  (`markResearchAssessmentDispatchUnavailable`) rather than the generic owner/running-only path.
+  The safe summary is `dispatch_failed` / "Not started" and never claims queued, assessing,
+  generation or a recommendation. A claimed held row without those exact fields still fails closed.
 - **Assessing:** stage `research_assessment_inflight`, outcome `running`, result `null`, pinned
   dispatch present, current run lease owner/attempt/expiry equal to the pinned dispatch, lease
   expiry is a parseable timestamp, and `leaseExpiresAt > nowMs`.
@@ -111,6 +119,8 @@ fixture SQL and proves:
 
 - queued -> assessing transitions and exact allowlisted copy, including an expired pre-start
   queued lease remaining waiting for pickup;
+- dispatch failure from the assessment-specific CAS maps to the fixed `dispatch_failed` / "Not started"
+  summary while claimed held rows missing the exact durable failure markers still fail closed;
 - wrong customer, wrong job, wrong run, empty identifier and non-assessment run rejection as
   `not_found`;
 - post-start recovery re-leased inflight and explicit reconciliation-required hold both return

@@ -464,6 +464,13 @@ describe("isolated research assessment Jobs receipt", () => {
         detail: "The Editorial research assessment is in progress.",
       },
       {
+        status: "dispatch_failed",
+        tone: "failed",
+        title: "Not started",
+        detail:
+          "The Editorial research assessment could not be queued and was not run. No recommendation is available.",
+      },
+      {
         status: "reconciliation_required",
         tone: "waiting_human",
         title: "Interrupted",

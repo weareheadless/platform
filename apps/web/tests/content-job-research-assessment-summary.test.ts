@@ -20,6 +20,7 @@ import {
   admitResearchAssessmentRun,
   beginResearchAssessmentAttempt,
   holdAmbiguousResearchAssessmentRun,
+  markResearchAssessmentDispatchUnavailable,
   recordResearchAssessmentResult,
   type AdmitResearchAssessmentRunInput,
   type ResearchAssessmentProviderAssignment,
@@ -479,6 +480,45 @@ describe("isolated research assessment Jobs summary read model", () => {
         ASSIGNMENT_DIGEST,
       ]);
     }
+  });
+
+  it("returns the fixed dispatch_failed summary for the exact assessment dispatch failure CAS", async () => {
+    const { database, sqlite } = assessmentDatabase();
+    seedTwoTenants(sqlite);
+    const job = await createManualJob(database);
+    const record = await admitOnly(database, job, "summary-dispatch-failed", "summary-owner-df");
+    const marked = await markResearchAssessmentDispatchUnavailable(
+      database,
+      {
+        customerId: TENANT,
+        jobId: job.id,
+        runId: record.run.id,
+        definitionRevision: record.run.definitionRevision,
+        leaseOwner: record.run.leaseOwner ?? "",
+        attempt: record.run.attempt,
+        leaseExpiresAt: record.run.leaseExpiresAt ?? "",
+      },
+      NOW_MS,
+    );
+    expect(marked.state).toBe("held");
+
+    const read = await readResearchAssessmentJobSummary(
+      database,
+      TENANT,
+      job.id,
+      record.run.id,
+      () => NOW_MS,
+    );
+    expect(read).toEqual({
+      state: "available",
+      summary: {
+        status: "dispatch_failed",
+        title: "Not started",
+        detail:
+          "The Editorial research assessment could not be queued and was not run. No recommendation is available.",
+      },
+    });
+    expectSafePlainSummary(read, [job.instruction, record.run.leaseOwner ?? ""]);
   });
 
   it("fails closed on inconsistent stage, outcome, result or dispatch combinations", async () => {

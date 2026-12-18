@@ -74,6 +74,10 @@ import {
   type ResearchAssessmentTrustedReads,
 } from "@/lib/content-job-research-assessment-executor";
 import {
+  requestManualResearchAssessmentAdmission,
+  type ResearchAssessmentAssignmentResolutionScope,
+} from "@/lib/content-job-research-assessment-admission";
+import {
   RESEARCH_ASSESSMENT_RECEIPT_QUERY_PARAM,
   loadResearchAssessmentReceipt,
   researchAssessmentReceiptHref,
@@ -783,6 +787,25 @@ function rawAssessmentJson(
 
 function fixtureDigest(fixture: Fixture): Promise<string> {
   return canonicalExpectedAssignmentDigest(expectedFor(fixture));
+}
+
+function resolvedAssignmentCandidate(
+  fixture: Fixture,
+  job: ContentJob,
+): Record<string, unknown> {
+  return {
+    assignmentId: ASSIGNMENT_ID,
+    jobId: job.id,
+    definitionRevision: job.revision,
+    tenantId: TENANT,
+    siteId: SITE,
+    runId: INDEPENDENT_RUN_ID,
+    profileId: PROFILE_ID,
+    profileRevision: PROFILE_REVISION,
+    profileHash: PROFILE_HASH,
+    topicIdentity: TOPIC_IDENTITY,
+    expectedAssignment: expectedFor(fixture),
+  };
 }
 
 describe("isolated unregistered research assessment executor", () => {
@@ -2260,22 +2283,68 @@ describe("isolated unregistered research assessment executor", () => {
 describeCrossRepo(
   "Platform research assessment executor with real Editorial resolver bridge (configured)",
   () => {
-    it("proves admission -> captured dispatch -> durable mapping digest -> begin -> two provider GETs -> one Editorial POST -> persisted result readback without lookup in request", async () => {
+    it("proves admission service -> captured dispatch -> router -> executor -> page receipt through durable mapping digest, begin, two provider GETs and one Editorial POST", async () => {
       const checkout = requireEditorialCheckout();
       const { database, sqlite } = assessmentDatabase();
       seedTwoTenants(sqlite);
       const fixture = loadFixture();
       const digest = await fixtureDigest(fixture);
-      const created = await admitDispatchedRun(database, {
-        requestId: "exec-acceptance",
-        leaseOwner: OWNER,
+      const job = await createManualJob(database);
+      const captured: ContentJobMessage[] = [];
+      const resolutionScopes: ResearchAssessmentAssignmentResolutionScope[] = [];
+      const admission = await requestManualResearchAssessmentAdmission(
+        {
+          database,
+          authorizedCustomer: { customerId: TENANT },
+          jobId: job.id,
+          requestId: "exec-acceptance",
+        },
+        {
+          resolveAssignment: async (scope) => {
+            resolutionScopes.push(scope);
+            return [resolvedAssignmentCandidate(fixture, job)];
+          },
+          send: async (message) => {
+            captured.push(message);
+          },
+          now: () => NOW_MS,
+        },
+      );
+      expect(admission.state).toBe("queued");
+      if (admission.state !== "queued") return;
+      expect(admission.status).toBe("claimed");
+      expect(admission.dispatch).toBe("queued");
+      expect(resolutionScopes).toEqual([
+        {
+          customerId: TENANT,
+          jobId: job.id,
+          definitionRevision: job.revision,
+          siteId: SITE,
+        },
+      ]);
+      expect(captured).toHaveLength(1);
+      const message = captured[0]!;
+      expect(isContentJobMessage(message)).toBe(true);
+      const leaseOwner = admission.record.run.leaseOwner ?? "";
+      expect(leaseOwner).toMatch(/^assessment:/);
+      expect(admission.receipt).toEqual({
+        ownerId: TENANT,
+        jobId: job.id,
+        executionId: admission.record.run.id,
+        href: `/c/${TENANT}/jobs/${job.id}?assessment=${admission.record.run.id}`,
       });
+      const created = {
+        job,
+        admitted: admission.record,
+        run: admission.record.run,
+        message,
+      };
       expect(created.message).toEqual({
         kind: "content-job",
         version: 1,
         executionId: created.admitted.run.id,
         definitionRevision: created.admitted.run.definitionRevision,
-        leaseOwner: OWNER,
+        leaseOwner,
       });
       expect(
         await readResearchAssessmentRunForCustomer(
@@ -2289,7 +2358,7 @@ describeCrossRepo(
           outcome: "running",
           stage: RESEARCH_ASSESSMENT_CLAIMED_STAGE,
           attempt: 1,
-          leaseOwner: OWNER,
+          leaseOwner,
         },
         dispatch: null,
         result: null,
@@ -2329,6 +2398,7 @@ describeCrossRepo(
       expect(receiptHref).toBe(
         `/c/${TENANT}/jobs/${created.job.id}?assessment=${created.admitted.run.id}`,
       );
+      expect(admission.receipt.href).toBe(receiptHref);
       const receiptExecutionId =
         new URL(receiptHref, "https://platform.test").searchParams.get(
           RESEARCH_ASSESSMENT_RECEIPT_QUERY_PARAM,
@@ -2365,6 +2435,7 @@ describeCrossRepo(
         TENANT,
         SITE,
         OWNER,
+        leaseOwner,
         FINDING_VALUE,
         PROVIDER_TOKEN,
         EDITORIAL_WRITE_TOKEN,
@@ -2431,7 +2502,7 @@ describeCrossRepo(
       });
       expect(held.dispatch).toEqual({
         schemaVersion: RESEARCH_ASSESSMENT_DISPATCH_SCHEMA,
-        leaseOwner: OWNER,
+        leaseOwner,
         attempt: 1,
         leaseExpiresAt: isoInstant(NOW_MS + RESEARCH_ASSESSMENT_LEASE_MS),
       });
@@ -2612,6 +2683,7 @@ describeCrossRepo(
         FINDING_VALUE,
         "skip_coverage_current",
         OWNER,
+        leaseOwner,
         PROVIDER_TOKEN,
         EDITORIAL_WRITE_TOKEN,
         ASSIGNMENT_ID,
@@ -2680,6 +2752,7 @@ describeCrossRepo(
         TENANT,
         SITE,
         OWNER,
+        leaseOwner,
         "newer-assessment-owner",
         FINDING_VALUE,
         PROVIDER_TOKEN,
@@ -2716,6 +2789,7 @@ describeCrossRepo(
         TENANT,
         SITE,
         OWNER,
+        leaseOwner,
         "newer-assessment-owner",
         FINDING_VALUE,
         PROVIDER_TOKEN,
@@ -2777,6 +2851,7 @@ describeCrossRepo(
         OTHER_TENANT,
         SITE,
         OWNER,
+        leaseOwner,
         FINDING_VALUE,
         PROVIDER_TOKEN,
         EDITORIAL_WRITE_TOKEN,

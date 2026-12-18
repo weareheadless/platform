@@ -13,6 +13,7 @@ import type { ResearchAssessmentJobSummaryStatus } from "@/lib/content-job-resea
 const STATUS_TONE: Readonly<Record<ResearchAssessmentJobSummaryStatus, string>> = {
   queued: "unknown",
   assessing: "running",
+  dispatch_failed: "failed",
   reconciliation_required: "waiting_human",
   new: "succeeded",
   update_existing: "succeeded",

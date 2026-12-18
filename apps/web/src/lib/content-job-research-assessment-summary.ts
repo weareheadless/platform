@@ -26,6 +26,7 @@ import {
 export const RESEARCH_ASSESSMENT_JOB_SUMMARY_STATUSES = [
   "queued",
   "assessing",
+  "dispatch_failed",
   "reconciliation_required",
   "new",
   "update_existing",
@@ -57,6 +58,11 @@ const SUMMARY_COPY: Readonly<
   assessing: {
     title: "Assessing",
     detail: "The Editorial research assessment is in progress.",
+  },
+  dispatch_failed: {
+    title: "Not started",
+    detail:
+      "The Editorial research assessment could not be queued and was not run. No recommendation is available.",
   },
   reconciliation_required: {
     title: "Interrupted",
@@ -99,6 +105,20 @@ function consistentStatus(
   const { run, dispatch, result } = record;
 
   if (run.stage === RESEARCH_ASSESSMENT_CLAIMED_STAGE) {
+    if (
+      run.outcome === "held" &&
+      run.reasonCode === "queue_unavailable" &&
+      run.finishedAt !== null &&
+      Number.isFinite(Date.parse(run.finishedAt)) &&
+      run.leaseOwner === null &&
+      run.leaseExpiresAt === null &&
+      result === null &&
+      dispatch === null
+    ) {
+      // dispatchContentJob marks a failed queue send on the claimed run as held/queue_unavailable
+      // before any worker begins. It is a truthful terminal non-start, never queued or assessing.
+      return "dispatch_failed";
+    }
     // A pre-start run can be expired while waiting for pickup and still remains queued.
     if (run.outcome !== "running" || result !== null || dispatch !== null) return null;
     return "queued";

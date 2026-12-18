@@ -1,0 +1,270 @@
+# Isolated unregistered manual research-assessment admission service
+
+**Status: isolated opt-in module plus disposable D1 proof only. Not imported by any route, action,
+Worker, queue consumer, scheduler or shared entrypoint. No numbered migration, live queue send,
+queue activation or runtime change is added.**
+
+This slice adds one service that starts a manual research-assessment run from only an authorized
+customer context, a job id and a request id:
+
+- `apps/web/src/lib/content-job-research-assessment-admission.ts` — the isolated admission
+  service. It resolves one trusted scoped assignment through an injected resolver, derives the
+  canonical expected-assignment digest internally, admits through the existing
+  `admitResearchAssessmentRun` primitive, runs an isolated assessment-specific send path using the
+  existing `content-job/1` message contract (`queueMessage`), and returns the exact read-only
+  receipt link immediately without waiting for execution. It never calls the generic
+  `dispatchContentJob`/`markDispatchFailed` path and logs no raw send errors.
+- `apps/web/tests/content-job-research-assessment-admission.test.ts` — always-on disposable D1
+  proof.
+- `apps/web/tests/content-job-research-assessment-executor.test.ts` — configured router ->
+  executor -> page proof now originates from this service.
+- `apps/web/src/lib/content-job-research-assessment-summary.ts` and
+  `apps/web/src/components/content-job-research-assessment-receipt.tsx` — add one safe
+  `dispatch_failed` / "Not started" summary for the durable failed-dispatch row; no raw reason or
+  identifier is exposed.
+- `docs/CONTENT-JOB-RESEARCH-ASSESSMENT-PERSISTENCE.md`,
+  `docs/CONTENT-JOB-RESEARCH-ASSESSMENT-EXECUTOR.md`,
+  `docs/CONTENT-JOB-RESEARCH-ASSESSMENT-QUEUE-ROUTER.md`,
+  `docs/CONTENT-JOB-RESEARCH-ASSESSMENT-RECEIPT.md` and
+  `docs/CONTENT-JOB-RESEARCH-ASSESSMENT-SUMMARY.md` — related contracts.
+
+No numbered migration, Worker, scheduler, queue consumer, route, action, shared content-job code or
+live service is changed or used.
+
+## API
+
+```ts
+requestManualResearchAssessmentAdmission(
+  {
+    database,
+    authorizedCustomer: { customerId }, // already authorized owner; never "all"
+    jobId,
+    requestId,
+  },
+  {
+    resolveAssignment(scope), // injected trusted scoped resolver
+    send,                     // injected existing ContentJobSend, or null when no queue exists
+    now?,                     // fresh clock for admission/dispatch, defaults to Date.now
+  },
+)
+```
+
+Callers provide only the authorized customer context, the job id and the request id. They never
+provide the site, definition revision, provider assignment pins, expected assignment, assignment
+digest, lookup, write token or queue route. The service reads the persisted job itself and scopes
+the resolver call to that exact customer, job, definition revision and destination/site:
+
+```ts
+type ResearchAssessmentAssignmentResolutionScope = {
+  customerId: string;
+  jobId: string;
+  definitionRevision: number;
+  siteId: string;
+};
+```
+
+Result:
+
+```ts
+type ManualResearchAssessmentAdmissionOutcome =
+  | {
+      state: "queued";
+      status: "claimed";
+      dispatch: "queued";
+      receipt: { ownerId; jobId; executionId; href };
+      record: ResearchAssessmentRunRecord;
+    }
+  | {
+      state: "dispatch_failed";
+      status: "claimed" | "replayed";
+      dispatch: "failed";
+      receipt: { ownerId; jobId; executionId; href };
+      record: ResearchAssessmentRunRecord;
+    }
+  | {
+      state: "replayed";
+      status: "replayed";
+      dispatch: "not_sent";
+      receipt: { ownerId; jobId; executionId; href };
+      record: ResearchAssessmentRunRecord;
+    }
+  | {
+      state: "dispatch_unconfirmed";
+      status: "claimed" | "replayed";
+      dispatch: "unconfirmed";
+      receipt: { ownerId; jobId; executionId; href };
+      record: ResearchAssessmentRunRecord | null;
+    }
+  | { state: "rejected"; reason: ManualAssessmentAdmissionRejectReason };
+```
+
+`receipt.href` is exactly `researchAssessmentReceiptHref(customerId, jobId, executionId)`:
+`/c/<customerId>/jobs/<jobId>?assessment=<executionId>`. It is returned from the durable admitted
+row before any executor, provider, Editorial, lookup or bridge call happens; the service never
+waits for execution.
+
+## Strict trusted assignment resolution
+
+The injected resolver is called at most once per fresh request, only after the customer-scoped
+manual active job has been read and no existing occurrence for this request was found. It returns
+one candidate, or an array with exactly one candidate:
+
+- `null`/`undefined`/`[]` -> rejected `assignment_missing`;
+- more than one entry -> rejected `assignment_ambiguous`;
+- resolver throws -> rejected `assignment_unavailable`.
+
+The candidate is validated strictly with exactly these keys:
+
+```ts
+{
+  assignmentId, jobId, definitionRevision, tenantId, siteId, runId, profileId,
+  profileRevision, profileHash, topicIdentity,
+  expectedAssignment, // strict market-intelligence expected assignment
+}
+```
+
+Rules enforced before admission or dispatch:
+
+- `expectedAssignment` is strictly parsed by `parseMarketIntelligenceExpectedAssignment`
+  (strict identity/profile/scope/query-constraints/time shape and `purpose: "market"`).
+- candidate `tenantId` and expected `identity.tenantId` must equal the authorized customer id;
+- candidate `jobId` must equal the requested persisted job id (a same-site cross-job swap rejects
+  `assignment_job_mismatch`);
+- candidate `definitionRevision` must equal the requested persisted job revision
+  (`assignment_revision_mismatch`);
+- candidate `siteId` and expected `identity.siteId` must equal the persisted job's destination ref;
+- candidate `runId` must equal expected `identity.runId`;
+- candidate `profileRevision`/`profileHash` must equal the expected assignment profile pins; a
+  malformed profile pin is rejected as `assignment_profile_mismatch`;
+- `topicIdentity` must be a bounded valid identity (`assignment_topic_invalid` otherwise);
+- missing/extra candidate keys, a caller-injected digest or malformed fields reject
+  `assignment_invalid`;
+- wrong tenant/site/profile/topic reject with their corresponding rejection reason;
+- the canonical `assignmentDigest` is derived internally from the strictly parsed expected
+  assignment via `canonicalExpectedAssignmentDigest`; no caller-supplied digest is accepted.
+
+Every rejection happens before any `content_job_runs` insert or queue send.
+
+## Admission, dispatch and truthful failure
+
+1. Validate the authorized customer context (`customerId` is a bounded identifier and never
+   `"all"`), job id and request id.
+2. Read the job scoped to that customer; missing/foreign rejects `job_not_found`. An existing
+   occurrence for this customer/job/revision/request id is read before eligibility or resolver
+   checks, so a replay returns the original occurrence even if the job was later paused or the
+   trusted mapping changed.
+3. Require an active manual job with a destination ref; otherwise reject `job_not_eligible`.
+4. Resolve and strictly validate one trusted assignment candidate and derive the canonical digest.
+5. Call `admitResearchAssessmentRun` with the existing persistence inputs and a fresh namespaced
+   lease owner (`assessment:<uuid>`). A raced `replayed` result returns that original record.
+6. Build the existing `content-job/1` message with `queueMessage(run, originalLeaseOwner)` and
+   call the injected send once directly (there is no generic `dispatchContentJob` call and no raw
+   error logging). A missing or throwing send triggers the isolated assessment-specific failure CAS
+   `markResearchAssessmentDispatchUnavailable`, which sets `queue_unavailable` **only** when the
+   row is still at `research_assessment_claimed`/`running` with the exact original lease owner,
+   attempt and expiry, and with null dispatch and result. If a consumer already began, completed
+   or re-leased the run, or if the CAS loses, the row is never overwritten and the outcome is
+   `dispatch_unconfirmed`, never `dispatch_failed`.
+7. Read the customer-scoped durable record back and return the exact receipt link. A confirmed
+   queued send returns `queued`; a confirmed CAS failure returns `dispatch_failed` with the
+   readback record. Any post-insert readback failure (or a failed admission readback whose scoped
+   occurrence can be recovered) returns `dispatch_unconfirmed` with the original receipt link
+   rather than losing it or guessing. No generation, provider, Editorial, approval or delivery
+   call is ever made by this service.
+
+Replaying the same request returns the original occurrence's receipt and record:
+
+- a queued original replays as `state: "replayed"`, `dispatch: "not_sent"` with zero resolver calls
+  and zero additional sends, even if the mapping now resolves differently;
+- a dispatch-failed original (exact claimed/held/`queue_unavailable` row with cleared lease and no
+  dispatch/result) replays as `state: "dispatch_failed"`, `status: "replayed"`,
+  `dispatch: "failed"` with zero resolver calls and zero additional sends; an unconfirmed/replayed
+  read failure returns `dispatch_unconfirmed` with the original receipt instead of a rejection;
+- a changed trusted assignment/digest for the same scoped occurrence conflicts at persistence and
+  is rejected `request_conflict` without rewriting the original.
+
+The durable dispatch-failure row (stage `research_assessment_claimed`, outcome `held`, reason code
+`queue_unavailable`, cleared lease, no dispatch/result) is rendered by the read-only receipt as the
+safe `dispatch_failed` summary ("Not started") rather than as queued or as a recommendation. A late
+queue delivery after that failure routes to the assessment executor and rejects `terminal` with
+zero provider, Editorial, trusted-read or generic calls. No generation is attempted, and the
+receipt stays read-only.
+
+## Proof
+
+`apps/web/tests/content-job-research-assessment-admission.test.ts` applies only the proposed
+fixture SQL and proves:
+
+- success from authorized customer/job/request id only: resolver called with exact scoped
+  customer/job/revision/site, digest derived internally from the strict expected assignment,
+  one admitted claimed run and one captured dispatch message carrying that run's lease owner, exact
+  receipt link returned immediately, receipt loader shows `queued`, no dispatch metadata/result/
+  artifact/approval/delivery fields;
+- replay after a mapping change: zero resolver calls, zero extra dispatch, identical receipt/record
+  and both call counts unchanged;
+- missing, ambiguous, throwing resolver, malformed strict expected assignment, caller-injected
+  digest, wrong tenant, same-site cross-job swap, wrong definition revision, wrong site, wrong
+  profile and invalid topic all reject before any run row or send;
+- invalid authorized context (`"all"`, empty), foreign job, paused/scheduled job and invalid
+  request id reject before resolver or send;
+- dispatch send failure and missing queue config return `dispatch_failed` from the durable
+  `held`/`queue_unavailable` row, return the exact receipt link, write no result/artifact/approval/
+  delivery fields, render the receipt as `dispatch_failed`/"Not started", never generate, and
+  replay returns the same failed receipt without resolving or sending again;
+- send that begins work then throws leaves the pinned inflight row and returns
+  `dispatch_unconfirmed` with the original link (receipt shows `Assessing`);
+- send that completes work then throws leaves the held recommendation and returns
+  `dispatch_unconfirmed` with the original link (receipt shows the Editorial decision);
+- a late delivery of the original message after a confirmed failure routes `assessment` and rejects
+  `terminal` with zero provider/Editorial/trusted-read/generic calls and an unchanged row;
+- post-insert readback failure after a queued send returns `dispatch_unconfirmed` with the original
+  receipt and leaves the queued row intact; failure-CAS readback failure returns
+  `dispatch_unconfirmed` rather than claiming failure and preserves the link even when the durable
+  CAS applied.
+
+The configured real proof in `content-job-research-assessment-executor.test.ts` now creates its
+manual job and captured message through this admission service: it asserts the exact resolver
+scope, returned receipt link, captured message and lease owner, then routes that captured message
+through the isolated queue router into the real provider/Editorial executor and page receipt with
+the same before/after page, lookup, recovery and duplicate assertions.
+
+Run from `apps/web`:
+
+```bash
+npx vitest run tests/content-job-research-assessment-admission.test.ts
+npx vitest run tests/content-job-research-assessment-receipt.test.tsx
+npx vitest run tests/content-job-research-assessment-summary.test.ts
+npx vitest run tests/content-job-queue-router.test.ts
+
+EDITORIAL_CHECKOUT=<path-to-editorial-checkout> \
+  npx vitest run tests/content-job-research-assessment-executor.test.ts
+
+npx eslint --max-warnings 0 \
+  src/lib/content-job-research-assessment-admission.ts \
+  src/lib/content-job-research-assessment-summary.ts \
+  src/components/content-job-research-assessment-receipt.tsx \
+  tests/content-job-research-assessment-admission.test.ts \
+  tests/content-job-research-assessment-executor.test.ts
+npx tsc --noEmit --incremental false
+```
+
+## Activation guards still required
+
+The persistence, executor, queue-router and receipt activation guards remain unchanged. In
+addition, before any runtime connection:
+
+1. Keep the proposed additive columns/triggers behind a reviewed numbered migration and do not
+   import this service from routes, actions, Worker or queue consumer yet.
+2. Production wiring must authorize the customer route/action first (`requireAccess`), pass only
+   the authorized owner context/job/request id, and never accept a client-supplied site, revision,
+   assignment, digest or queue route.
+3. Production must supply a trusted assignment resolver backed by tenant-scoped stored mappings
+   that returns at most one eligible candidate for the exact persisted customer/job/revision/site
+   scope (and no mapping for missing/foreign scopes); it must not fall back to a latest/first row.
+4. Production must supply the real Worker queue send only after the queue consumer is wired to the
+   isolated router and generic manual claim/recovery paths exclude assessment intent. A missing
+   queue must remain a truthful durable `dispatch_failed` receipt and never fall back to inline
+   generation.
+5. A production retry policy for a `dispatch_failed` request must use the same `requestId` so the
+   replay returns the original failed receipt; it must not create a second occurrence or dispatch
+   implicitly. Any operator retry/new request id is a separate reviewed decision.

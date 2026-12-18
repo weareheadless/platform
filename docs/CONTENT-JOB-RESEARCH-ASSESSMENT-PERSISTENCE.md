@@ -15,6 +15,11 @@ This slice adds:
   migrations. It is not a migration and is not applied to runtime storage.
 - `docs/CONTENT-JOB-RESEARCH-ASSESSMENT-PERSISTENCE.md` — this contract, read-only guard review
   and activation requirements.
+- `docs/CONTENT-JOB-RESEARCH-ASSESSMENT-ADMISSION.md` — the isolated manual admission service that
+  resolves one trusted scoped assignment, derives the canonical digest and calls this module's
+  `admitResearchAssessmentRun` plus `markResearchAssessmentDispatchUnavailable` through an isolated
+  assessment send path using the existing `content-job/1` message contract, without changing any
+  shared content-job code or migration.
 
 The module reuses the existing `content_jobs`/`content_job_runs` ledger and existing job identity;
 there is no parallel assessment job ledger. Existing shared code (`content-jobs.ts`, routes, queue
@@ -149,6 +154,29 @@ Other rejections are classified as `owner_mismatch`, `attempt_mismatch`, `lease_
 `lease_expired`, `stage_mismatch`, `dispatch_missing`, `already_terminal`, `not_found`,
 `fence_lost` or `persist_failed`; the authoritative guard is in the SQL WHERE clause.
 
+### Assessment-specific dispatch failure: `markResearchAssessmentDispatchUnavailable(database, input, nowMs?)`
+
+This isolated CAS replaces the generic content-job dispatch failure for assessment runs. Inputs are
+scoped and exact: `customerId`, `jobId`, `runId`, `definitionRevision`, and the original admitted
+`leaseOwner`, `attempt` and `leaseExpiresAt`.
+
+The guarded UPDATE applies `outcome = 'held'`, `reason_code = 'queue_unavailable'`, a bounded
+no-generation detail, `finished_at` and cleared lease **only** when all of:
+
+- owning customer/job/revision and assessment intent present;
+- `stage = research_assessment_claimed` and `outcome = 'running'`;
+- current `lease_owner`, `attempt` and `lease_expires_at` equal the original admitted values;
+- `research_assessment_dispatch_json IS NULL` and `research_assessment_result_json IS NULL`;
+- every artifact/evidence/approval/delivery column is null.
+
+It returns `{ state: "held", record }` only when the guarded update applied and the scoped readback
+matches the exact claimed/held/queue-unavailable row. Any CAS loss returns
+`{ state: "rejected", reason: "fence_lost" }`; any update/readback failure returns
+`{ state: "rejected", reason: "persist_failed" }`. It never overwrites begun, completed or
+re-leased work, and the admission service maps any non-confirmed outcome to `dispatch_unconfirmed`
+with the original receipt rather than claiming failure. The generic `dispatchContentJob` path and
+its owner/running-only guard remain untouched and unused by the admission service.
+
 ### Ambiguous post-start recovery: `holdAmbiguousResearchAssessmentRun(database, input, nowMs?)`
 
 An expired post-start in-flight assessment is ambiguous and is never retried for a second POST or
@@ -240,6 +268,11 @@ provider and Editorial clients with injected trusted reads and proves the full a
 dispatch -> assignment digest verification -> begin CAS -> two provider GETs -> one Editorial POST
 -> dedicated result readback path.
 
+The isolated admission service proof (`tests/content-job-research-assessment-admission.test.ts`)
+also exercises this CAS: send begins then throws, send completes then throws, late delivery after
+failure, and post-insert readback failure, proving begun/completed rows are never overwritten and
+unconfirmed outcomes keep the original receipt link.
+
 Run from `apps/web`:
 
 ```bash
@@ -266,7 +299,9 @@ an activation guarantee:
    executor with zero generic calls. Before activation, the actual Worker/queue consumer must be
    wired to that router (or equivalent) before calling `runContentJob`; the generic `content-job/1`
    message itself still carries no assessment marker and is never trusted to select the route.
-2. **Generic manual claim / Run now:** `claimManualOccurrence` without a request id currently
+2. **Generic manual claim / Run now:** manual research assessments must enter through the isolated
+   admission service (`docs/CONTENT-JOB-RESEARCH-ASSESSMENT-ADMISSION.md`) once authorized and
+   wired, not through generic job actions. `claimManualOccurrence` without a request id currently
    returns a live assessment run as the active execution (`created: false`), whether claimed or
    inflight. Generic callers (`runContentJobNowAction`, `writeArticleAction`, feed actions, ops
    routes) must exclude assessment-intent runs from active-run lookup/claim and route manual

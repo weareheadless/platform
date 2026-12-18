@@ -10,10 +10,12 @@ generic content-job executor and the isolated research-assessment executor:
 - `apps/web/src/lib/content-job-queue-router.ts` — the isolated router.
 - `apps/web/tests/content-job-queue-router.test.ts` — always-on disposable D1 proof.
 - `apps/web/tests/content-job-research-assessment-executor.test.ts` — configured real-executor
-  proof now routes the captured assessment message through the router into the real executor and
-  page receipt before/after completion.
+  proof now originates the run and captured message through the isolated manual admission service,
+  then routes that captured assessment message through the router into the real executor and page
+  receipt before/after completion.
 - `docs/CONTENT-JOB-RESEARCH-ASSESSMENT-EXECUTOR.md`,
-  `docs/CONTENT-JOB-RESEARCH-ASSESSMENT-PERSISTENCE.md` and
+  `docs/CONTENT-JOB-RESEARCH-ASSESSMENT-PERSISTENCE.md`,
+  `docs/CONTENT-JOB-RESEARCH-ASSESSMENT-ADMISSION.md` and
   `docs/CONTENT-JOB-RESEARCH-ASSESSMENT-RECEIPT.md` — related contracts.
 
 No Worker, scheduler, queue consumer, shared content-job code, numbered migration or live service
@@ -120,10 +122,12 @@ assessment rows exist and proves:
   calls.
 
 The configured real executor proof in `content-job-research-assessment-executor.test.ts` now
-routes the captured dispatched message through this router into the real provider/Editorial
-executor and page receipt:
+originates the job and captured dispatched message through the isolated manual admission service
+(which returns the exact receipt link before router/executor calls) and routes that captured
+message through this router into the real provider/Editorial executor and page receipt:
 
-- before execution, the page/link shows `Queued`;
+- the admission service resolves one trusted scoped assignment, admits and dispatches once; the
+  returned link equals the page link and before execution the page/link shows `Queued`;
 - the captured message routes `assessment` (never generic) and performs the real two provider GETs
   and one Editorial POST;
 - after completion the exact link/page shows “Editorial suggests no action” despite a newer run,
@@ -140,6 +144,7 @@ npx vitest run tests/content-job-queue-router.test.ts
 npx vitest run tests/content-job-research-assessment-receipt.test.tsx
 npx vitest run tests/content-job-research-assessment-page.test.tsx
 npx vitest run tests/content-job-research-assessment-summary.test.ts
+npx vitest run tests/content-job-research-assessment-admission.test.ts
 
 EDITORIAL_CHECKOUT=<path-to-editorial-checkout> \
   npx vitest run tests/content-job-research-assessment-executor.test.ts
@@ -147,7 +152,9 @@ EDITORIAL_CHECKOUT=<path-to-editorial-checkout> \
 npx eslint --max-warnings 0 \
   src/lib/content-job-queue-router.ts \
   src/lib/content-job-research-assessment-executor.ts \
+  src/lib/content-job-research-assessment-admission.ts \
   tests/content-job-queue-router.test.ts \
+  tests/content-job-research-assessment-admission.test.ts \
   tests/content-job-research-assessment-executor.test.ts
 npx tsc --noEmit --incremental false
 ```

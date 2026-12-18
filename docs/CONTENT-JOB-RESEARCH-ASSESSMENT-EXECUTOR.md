@@ -20,7 +20,9 @@ producer:
   Platform's `createPlatformResearchAssessmentLookup` producer from separate trusted reads.
 - `apps/web/tests/fixtures/research-assessment-run-columns.sql` — the proposed additive SQL from
   `a21755d`, applied only to an in-memory test database after the real migrations.
-- `docs/CONTENT-JOB-RESEARCH-ASSESSMENT-PERSISTENCE.md` — the persistence contract.
+- `docs/CONTENT-JOB-RESEARCH-ASSESSMENT-PERSISTENCE.md` and
+  `docs/CONTENT-JOB-RESEARCH-ASSESSMENT-ADMISSION.md` — the persistence and manual admission
+  service contracts. The configured proof now originates through the admission service.
 
 No shared code, migration, route, queue consumer, Worker entrypoint, live service or queue send is
 changed or used.
@@ -183,7 +185,10 @@ fixture SQL and proves:
 11. **Safe failures:** receipt read failure, provider failure and Editorial failure write no result;
     provider/Editorial failures leave the run inflight with pinned dispatch for recovery; no
     artifact/approval/delivery fields are written.
-12. **Configured cross-repo proof (`EDITORIAL_CHECKOUT`):** the same flow with the real
+12. **Configured cross-repo proof (`EDITORIAL_CHECKOUT`):** the same flow originated through the
+    isolated manual admission service (authorized customer/job/request id only -> trusted scoped
+    assignment resolution -> internally derived digest -> admitted and captured message with exact
+    receipt link returned immediately), then routed through the isolated queue router, with the real
     `HttpMarketIntelligenceClient` and real `HttpEditorialResearchAssessmentClient` passed directly
     as its actual `assess` method, the checked-in provider fixture fetch double, and the test fetch
     bridge independently invoking `createPlatformResearchAssessmentLookup` from separate trusted

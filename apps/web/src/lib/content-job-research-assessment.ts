@@ -20,7 +20,7 @@
  */
 import { z } from "zod";
 
-import type { D1Database } from "./d1";
+import type { D1Database, D1Result } from "./d1";
 import {
   RESEARCH_ASSESSMENT_DECISIONS,
   type ResearchAssessmentDecision,
@@ -47,6 +47,7 @@ export const RESEARCH_ASSESSMENT_OCCURRENCE_PREFIX = "research_assessment:" as c
 export const RESEARCH_ASSESSMENT_RESULT_REASON_CODE = "research_assessment_result_recorded" as const;
 export const RESEARCH_ASSESSMENT_RECONCILIATION_REASON_CODE =
   "research_assessment_reconciliation_required" as const;
+export const RESEARCH_ASSESSMENT_QUEUE_UNAVAILABLE_REASON_CODE = "queue_unavailable" as const;
 export const RESEARCH_ASSESSMENT_LEASE_MS = 10 * 60_000;
 
 const MAX_INTENT_JSON_BYTES = 4_096;
@@ -54,6 +55,8 @@ const MAX_DISPATCH_JSON_BYTES = 512;
 const MAX_RESULT_JSON_BYTES = 512;
 const RESULT_REASON_DETAIL =
   "Research assessment result recorded as held. No generation, approval or delivery was attempted.";
+const DISPATCH_UNAVAILABLE_REASON_DETAIL =
+  "The research assessment could not be queued to run. No generation, approval or delivery was attempted.";
 const RECONCILIATION_REASON_DETAIL =
   "An in-flight research assessment delivery expired and was re-leased. Reconciliation is required; no assessment result was recorded and no generation, approval or delivery was attempted.";
 
@@ -204,6 +207,16 @@ const resultWriteInputSchema = z.strictObject({
   result: assessmentResultSchema,
 });
 
+const dispatchUnavailableInputSchema = z.strictObject({
+  customerId: boundedIdentifier,
+  jobId: boundedIdentifier,
+  runId: boundedIdentifier,
+  definitionRevision: z.number().int().min(1).max(1_000_000_000),
+  leaseOwner: boundedIdentifier,
+  attempt: z.number().int().min(1).max(1_000_000_000),
+  leaseExpiresAt: z.string().min(1).max(40),
+});
+
 const holdInputSchema = z.strictObject({
   customerId: boundedIdentifier,
   jobId: boundedIdentifier,
@@ -221,6 +234,9 @@ export type ResearchAssessmentDispatch = z.infer<typeof dispatchSchema>;
 export type ResearchAssessmentResult = z.infer<typeof assessmentResultSchema>;
 export type BeginResearchAssessmentAttemptInput = z.infer<typeof beginInputSchema>;
 export type RecordResearchAssessmentResultInput = z.infer<typeof resultWriteInputSchema>;
+export type MarkResearchAssessmentDispatchUnavailableInput = z.infer<
+  typeof dispatchUnavailableInputSchema
+>;
 export type HoldAmbiguousResearchAssessmentInput = z.infer<typeof holdInputSchema>;
 
 export type ResearchAssessmentRunRecord = {
@@ -269,6 +285,10 @@ export type RecordResearchAssessmentResultOutcome =
         | "fence_lost"
         | "persist_failed";
     };
+
+export type MarkResearchAssessmentDispatchUnavailableOutcome =
+  | { state: "held"; record: ResearchAssessmentRunRecord }
+  | { state: "rejected"; reason: "fence_lost" | "persist_failed" };
 
 export type HoldAmbiguousResearchAssessmentOutcome =
   | { state: "held"; record: ResearchAssessmentRunRecord }
@@ -894,6 +914,90 @@ export async function recordResearchAssessmentResult(
   );
   if (!stored || !stored.result) return { state: "rejected", reason: "persist_failed" };
   return { state: "recorded", record: stored };
+}
+
+/**
+ * Assessment-specific dispatch-failure CAS. Unlike the generic content-job dispatch failure, this
+ * only marks `queue_unavailable` when the exact originally admitted lease/attempt is still at the
+ * non-generation claimed stage with no pinned dispatch and no result. A consumer that already
+ * began or completed the run, a recovery re-lease, or any readback failure is never overwritten
+ * and never reported as a confirmed failure.
+ */
+export async function markResearchAssessmentDispatchUnavailable(
+  database: D1Database,
+  input: MarkResearchAssessmentDispatchUnavailableInput,
+  nowMs: number = Date.now(),
+): Promise<MarkResearchAssessmentDispatchUnavailableOutcome> {
+  assertFiniteNow(nowMs);
+  const parsed = dispatchUnavailableInputSchema.safeParse(input);
+  if (!parsed.success) {
+    throw new ResearchAssessmentPersistenceError("invalid_assessment_dispatch_unavailable");
+  }
+  const data = parsed.data;
+  const nowIso = isoInstant(nowMs);
+  let updated: D1Result;
+  try {
+    updated = await database
+      .prepare(
+        `UPDATE content_job_runs
+            SET outcome = 'held', reason_code = ?1, reason_detail = ?2,
+                finished_at = ?3, lease_owner = NULL, lease_expires_at = NULL, updated_at = ?3
+          WHERE id = ?4 AND job_id = ?5 AND definition_revision = ?6
+            AND outcome = 'running' AND stage = ?7
+            AND lease_owner = ?8 AND attempt = ?9 AND lease_expires_at = ?10
+            AND research_assessment_intent_json IS NOT NULL
+            AND research_assessment_dispatch_json IS NULL
+            AND research_assessment_result_json IS NULL
+            AND EXISTS (
+              SELECT 1 FROM content_jobs j
+               WHERE j.id = content_job_runs.job_id AND j.customer_id = ?11
+            )
+            AND ${ARTIFACT_COLUMNS_NULL}`,
+      )
+      .bind(
+        RESEARCH_ASSESSMENT_QUEUE_UNAVAILABLE_REASON_CODE,
+        DISPATCH_UNAVAILABLE_REASON_DETAIL,
+        nowIso,
+        data.runId,
+        data.jobId,
+        data.definitionRevision,
+        RESEARCH_ASSESSMENT_CLAIMED_STAGE,
+        data.leaseOwner,
+        data.attempt,
+        data.leaseExpiresAt,
+        data.customerId,
+      )
+      .run();
+  } catch {
+    return { state: "rejected", reason: "persist_failed" };
+  }
+  if ((updated.meta.changes ?? 0) !== 1) {
+    return { state: "rejected", reason: "fence_lost" };
+  }
+  let stored: ResearchAssessmentRunRecord | null;
+  try {
+    stored = await readResearchAssessmentRunForCustomer(
+      database,
+      data.customerId,
+      data.jobId,
+      data.runId,
+    );
+  } catch {
+    return { state: "rejected", reason: "persist_failed" };
+  }
+  if (
+    !stored ||
+    stored.dispatch !== null ||
+    stored.result !== null ||
+    stored.run.stage !== RESEARCH_ASSESSMENT_CLAIMED_STAGE ||
+    stored.run.outcome !== "held" ||
+    stored.run.reasonCode !== RESEARCH_ASSESSMENT_QUEUE_UNAVAILABLE_REASON_CODE ||
+    stored.run.leaseOwner !== null ||
+    stored.run.leaseExpiresAt !== null
+  ) {
+    return { state: "rejected", reason: "persist_failed" };
+  }
+  return { state: "held", record: stored };
 }
 
 /**

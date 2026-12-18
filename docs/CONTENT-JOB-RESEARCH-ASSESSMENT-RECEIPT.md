@@ -88,7 +88,9 @@ type ResearchAssessmentReceiptLoadResult =
 - For an available summary, renders only the allowlisted plain-language `title` and `detail` (and
   the summary title in the status badge), never the raw summary status code, persisted reason
   code, stage, intent, dispatch/lease data, assignment/profile IDs, digests, findings, tokens,
-  execution id, job id, customer id, timestamps or internal JSON.
+  execution id, job id, customer id, timestamps or internal JSON. This includes the safe
+  `dispatch_failed` / "Not started" summary for a durable failed dispatch (tone `failed`), which
+  never claims queued/assessing or a recommendation.
 - Has no forms, buttons, links, inputs or generic generation/approval/delivery controls. It cannot
   start a run, resume generation, approve, verify or deliver.
 - For missing/foreign/unavailable ids it renders one identical neutral panel: “This assessment
@@ -106,7 +108,8 @@ In `apps/web/src/app/c/[customerId]/jobs/[jobId]/page.tsx`:
   null, calls `loadResearchAssessmentReceipt(database, customerId, jobId, executionId)`, and
   returns early before the generic job/runs loader. It renders only
   `ResearchAssessmentReceipt` inside `ops-workspace`; existing `RefreshWhile ms={10000}` is
-  rendered only when the available status is `queued` or `assessing`.
+  rendered only when the available status is `queued` or `assessing` (not for terminal
+  `dispatch_failed`).
 - No generic Run now/resume/pause/approval/delivery controls, job definition table, execution
   history or artifact panels are rendered in that branch.
 - Array, empty, `all`, missing and foreign ids all render the same unavailable receipt panel with
@@ -129,7 +132,8 @@ fixture SQL and proves:
   empty, non-assessment and inconsistent state all return the same `unavailable` result and the
   exact same neutral markup with no existence hint or identifier;
 - every allowlisted status renders its fixed copy with the expected existing Jobs tone and no
-  forms/buttons/links/raw reasons/internal data.
+  forms/buttons/links/raw reasons/internal data, including `dispatch_failed` / "Not started" with
+  the `failed` tone.
 
 `apps/web/tests/content-job-research-assessment-page.test.tsx` imports and calls the actual Next
 page function with mocked auth/db and real disposable D1 (plus a plain pre-migration migrated
@@ -159,6 +163,12 @@ resolver bridge and additionally proves on the same link and actual page query:
   controls, raw reasons or forbidden wording;
 - all provider GET, Editorial POST, lookup, bridge call and response counts remain unchanged — zero
   new service calls from receipt loading/rendering.
+
+The isolated admission service proof in `content-job-research-assessment-admission.test.ts` also
+loads the returned link after a confirmed dispatch failure (missing/failing queue send with the
+assessment-specific CAS) and proves it renders the safe `dispatch_failed` / "Not started" summary
+without generating or sending again; begun/completed/readback-unconfirmed cases keep the link and
+never render a false failure.
 
 Run from `apps/web`:
 
