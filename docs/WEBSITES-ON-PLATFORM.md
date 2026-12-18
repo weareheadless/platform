@@ -82,8 +82,8 @@ clean; the owner edits it through the workspace (preview + publish under a grant
 article reaches it as a draft; no legacy Worker, service, pipeline or credential is left.
 
 ## Open (to settle inside the phases)
-- `costa-atlas-*` Workers (4, Dec 16–17) and `wh-hosts` key `whpaidplhmcu.com`: identify; delete
-  if test leftovers.
+- `costa-atlas-*` Workers belong to the active Costa Atlas session (/home/admin/hp-atlas-living-light):
+  not leftovers, leave them. `wh-hosts` key `whpaidplhmcu.com`: identify; delete if a test leftover.
 - The Cloudflare token cannot read DNS or zone routes; the switch needs a token that can (issuer
   batch) or Workers Custom Domains only (sufficient for all sites found).
 
