@@ -146,9 +146,40 @@ clients over their deployed contracts (`apps/web/src/lib/evidence-client.ts`,
   refused with `editorial_bad_response` before any text is stored as outputs. Content jobs never
   request `deliverable: "translation"`, so any `translation` wrapper is unsolicited and refused
   regardless of its targetKind or inner document payload.
-- Approval is an atomic guarded UPDATE: it requires the stored `assessment = "verified"` together
-  with the existing artifact hash and outcome constraints, so a downgrade between read and write
-  returns `artifact_unassessed` and never records an approval or enters delivery.
+- Approval re-observes the current artifact through `EditorialClient.observe` before its atomic
+  CAS: the request is pinned to the frozen run's `submissionTenant`, `editorialPostId`,
+  `definition.contentKind` and `definition.locales`, and any missing/changed identity pin fails
+  closed before the external call. The current answer must be `assessment:"verified"` with no
+  refusal, the same artifact hash as the stored draft, and exact persisted outputs (locale, title,
+  body, hash, and typed `fields` slots/values). Stale/unassessed/held/refused answers, changed
+  hash/outputs including same-hash typed-field changes, pending observations, outages and
+  malformed responses never record approval or enter delivery. The owner sees bounded local copy
+  and reason codes only, never producer rationale or raw client detail. The stored draft outputs,
+  hash, evidence counts and pins are preserved.
+- Approval is an atomic guarded UPDATE after that await: it requires the stored
+  `assessment = "verified"` together with the existing artifact hash, post/tenant/digest pins,
+  generation key, frozen definition and stored locale outputs matching the row that was
+  re-observed. A downgrade between read and write returns `artifact_unassessed`; a concurrent
+  draft/pin change returns `artifact_changed` and never records an approval or enters delivery.
+  Its failure path is guarded by the same pins plus the observed approval hash/actor, so a late
+  approval failure cannot overwrite a newer approval's record or hold.
+- A fresh destination write also re-observes the pinned current artifact, after receipt handling
+  and ambiguous-write `externalEntryId` readback reconciliation and before the operation key is
+  persisted or `adapter.write` is called. The run-start clock is refreshed through the injected
+  `ContentJobDeps.now` clock after that await; production wiring uses `Date.now` and tests inject
+  a deterministic clock. One lease/owner/stage/approval/pin/hash/output/definition fence guards
+  the write together with an unchanged delivery operation key and an empty receipt and external
+  entry. An elapsed lease or lost owner returns `lease_lost`; a concurrent receipt, external
+  entry, operation-key change or stage advance is preserved as reconciliation progress and never
+  overwritten as `artifact_changed`; only unrelated artifact drift holds `artifact_changed`,
+  without writing. After a successful fence the local run row is used directly, so there is no
+  extra awaited SELECT between the fence and the destination write. A failed re-observation holds
+  with a bounded reason and persists no delivery operation key, no write and no automatic retry.
+  A run with a stored receipt or an external entry already written is still reconciled/read back
+  without requiring current Editorial evidence, so delivery history stays readable when evidence
+  later disappears. The re-observation is a point-in-time read: the platform fences its own run
+  row, but it cannot lock Editorial's retained evidence across the final check and the external
+  destination write.
 - Locales are lowercased on the wire (`en-US` → `en-us`, `es-419` → `es-419`) and mapped back on
   read. One generation key is one submit: `409` is `generation_key_conflict` and is never retried
   under a new key.
@@ -273,6 +304,7 @@ npx vitest run tests/content-jobs.test.ts tests/content-job-schedule.test.ts \
 npx vitest run tests/editorial-client.test.ts tests/evidence-client.test.ts \
   tests/editorial-wire-contract.test.ts tests/editorial-evidence.test.ts \
   tests/content-job-evidence.test.ts tests/content-job-refusal.test.ts \
+  tests/content-job-revalidation.test.ts \
   tests/content-job-mapping.test.ts tests/content-job-real-clients.test.ts
 npx vitest run tests/wix-content-destination.test.ts
 ```
@@ -284,7 +316,14 @@ revision-fencing proofs depend on the actual constraints. `tests/content-job-rea
 with the real HTTP clients and the real mapping resolver; only the destination adapter is a
 double. The evidence test also closes and reopens a file-backed SQLite database to prove persisted
 counts and owner-scoped reads; the refusal test uses the vendored quality-wire retention fixtures
-and proves the envelope refusal is honoured before any raw lookup.
+and proves the envelope refusal is honoured before any raw lookup. The revalidation test injects
+an in-process `fetch` into the real `HttpEditorialClient` and drives the real executor/approval
+against the vendored producer fixtures with no network: it proves re-observation before approval
+and before a fresh write, evidence loss at each boundary, unchanged-hash typed-content changes,
+missing pins, outage/pending/malformed/refused answers, actor/customer isolation, a newer
+approval not superseded by a late failure, lease/CAS fencing after awaits on the fresh clock,
+concurrent receipt/external-entry/operation-key history preserved without a fresh write, and
+evidence-independent receipt/readback reconciliation.
 
 ## Before anything may be scheduled, deployed, spent or published
 

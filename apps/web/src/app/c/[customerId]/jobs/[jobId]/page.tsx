@@ -20,6 +20,23 @@ import "@/components/operations-workspace.css";
 
 const PER_PAGE = 20;
 
+/**
+ * Reason codes on a held, verified draft that a person may retry from the same draft: the
+ * approval re-observation was transient or the service answered malformed. Terminal current
+ * refusals (evidence missing, changed artifact, unpinned identity, post gone) stay hidden here;
+ * the re-observation would only fail closed again.
+ */
+const APPROVAL_RETRY_REASONS = new Set([
+  "approval_required",
+  "editorial_unavailable",
+  "editorial_timeout",
+  "editorial_not_configured",
+  "editorial_failed",
+  "editorial_bad_response",
+  "editorial_auth",
+  "artifact_pending",
+]);
+
 export default async function JobDetailPage({
   params,
   searchParams,
@@ -59,7 +76,11 @@ export default async function JobDetailPage({
         <span className="ops-status" data-status={job.state === "active" ? "succeeded" : "unknown"}>{job.state}</span>
       </header>
 
-      {query.approval ? <p className="ops-empty">That approval could not be used: {query.approval.replace(/_/g, " ")}.</p> : null}
+      {query.approval ? (
+        <p className="ops-empty">
+          That approval could not be used: {plainJobReason(query.approval) ?? `${query.approval.replace(/_/g, " ")}.`}
+        </p>
+      ) : null}
 
       <section className="ops-table-wrap" aria-label="Job definition">
         <table className="ops-table">
@@ -112,7 +133,7 @@ export default async function JobDetailPage({
         </section>
       ) : null}
 
-      {latest && latest.outcome === "held" && latest.reasonCode === "approval_required" && latest.assessment === "verified" && !latest.approvalHash ? (
+      {latest && latest.outcome === "held" && latest.reasonCode && APPROVAL_RETRY_REASONS.has(latest.reasonCode) && latest.assessment === "verified" && !latest.approvalHash ? (
         <section className="ops-facts" aria-label="Approve delivery">
           <h2>Approve this draft for delivery</h2>
           <p className="ops-muted">

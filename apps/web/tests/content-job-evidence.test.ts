@@ -233,6 +233,7 @@ describe("persisted Editorial evidence through executor and reopened owner proje
       });
       const destination = new CmsDestination();
       const deps: ContentJobDeps = {
+        now: () => FIXED_NOW,
         destinationFor: async (customerId, target) =>
           (await destinationAuthorised(database, customerId, target.reference)) ? destination : null,
         mappingFor: (customerId, destinationRef) => readContentJobMapping(database, customerId, destinationRef),
@@ -429,6 +430,7 @@ describe("evidence summary write boundary and migration compatibility", () => {
       now: FIXED_NOW,
     });
     const deps: ContentJobDeps = {
+      now: () => FIXED_NOW,
       destinationFor: async (customerId, target) =>
         (await destinationAuthorised(database, customerId, target.reference)) ? destination : null,
       mappingFor: (customerId, destinationRef) => readContentJobMapping(database, customerId, destinationRef),
