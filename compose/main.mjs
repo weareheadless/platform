@@ -12,7 +12,9 @@ import front from "./front/entry.mjs";
 export * from "./engine/entry.mjs";
 
 const ENGINE = Symbol.for("weareheadless:engine");
-const ENGINE_PATHS = ["/_emdash", "/_astro/", "/_image", "/_server-islands", "/wh-", "/sitemap", "/robots.txt", "/.well-known/"];
+// Root files belong to the engine, not the front (front assets live under /_front/), so every
+// platform site answers /favicon.ico from the engine's public directory.
+const ENGINE_PATHS = ["/_emdash", "/_astro/", "/_image", "/_server-islands", "/wh-", "/sitemap", "/robots.txt", "/favicon.ico", "/.well-known/"];
 const CONTRACT = "/wh-content-";
 
 /** Which engine and front answered (headers only; the page bytes are the front's). */

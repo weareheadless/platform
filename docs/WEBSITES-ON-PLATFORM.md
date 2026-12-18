@@ -108,6 +108,34 @@ article reaches it as a draft; no legacy Worker, service, pipeline or credential
   dashboard 83d14bc4, sandbox 4395dcfd, proof f5eb2be6, coordinator 32f45b9.
 - 5c done on `feat/legacy-import` (fcf2456): importer + `--plan` + parity `--gate switch`, generic
   schema in site/seed/base.json, additive schema sync on engine update. Not yet released.
+- 2026-12-18 5d superincompetence switched: site `superincompetence-c8fb`, repo
+  `weareheadless/superincompetence-c8fb-site` main `61bf9d9`, front `f7b05c164302` published through
+  the container/grant path (engine `c5d561773a9a`); parity switch gate PASS before switch (2 pages
+  `/`, `/about`; 4 structural diffs all exact-URL `platform`: engine robots.txt/sitemap.xml; zero
+  design/main-text/image diffs) and re-verified live after switch. Switched 2026-12-18 04:06Z:
+  `wh-hosts` keys `superincompetence.com`/`www.superincompetence.com` → `superincompetence-c8fb`,
+  `canonical:superincompetence-c8fb` → `superincompetence.com`; Workers Custom Domains apex + www
+  moved from `helloada-site-be8225c72f3ba01a` to `wh-dispatch` (legacy Custom Domain records
+  snapshotted first at `archive/superincompetence-legacy-custom-domains-2026-12-18.json`); apex
+  answers x-wh-engine/x-wh-front, www and the platform address 301 to apex. Legacy Worker
+  `helloada-site-be8225c72f3ba01a`, its D1 (content `eea1ddeb…`, mail `d97349ce…`) and R2 buckets
+  are untouched as rollback and stay until **2027-01-01** (delete-after date; legacy reachable at
+  its workers.dev URL). Already removed/archived: D1 `superincompetence` `2170dcee…` exported
+  first to 0600 `archive/superincompetence-d1-2170dcee-2026-12-18.sql`, Worker
+  `superincompetence-weekly-directive` deleted, repo `weareheadless/superincompetence` archived.
+  Dashboard site row set `domain=superincompetence.com`, `domain_status=active` directly (the
+  dashboard domain connect path is Cloudflare-for-SaaS customer CNAMEs, not in-account Workers
+  Custom Domains); CrawlSEO site step blocked (409: host superincompetence.com still belongs to
+  legacy crawlseo site `cmwkx7tfc012boyrnt9wev524`); stale `platform=payload_helloada` binding left
+  (no dashboard path).
+- 2026-12-18 root `/favicon.ico` on every platform site: engine release `25a53af4373a` was abandoned
+  (snapshot-site name reuse after a failed run), released `2a8d25a075d5` (previous `c5d561773a9a`;
+  new-sites front still `ddab8e5fe8d1`): `site/public/favicon.ico` (weareheadless mark, 16/32/48)
+  plus `/favicon.ico` in compose `ENGINE_PATHS`; canary `split-b` (front `39e70e0e335c`) gate 24
+  pages byte-identical; fleet updated all 8 sites (superincompetence, weareheadless-com, 5 demos,
+  split-b), 0 failures; `/favicon.ico` 200 `image/x-icon` on the platform sites. Test site
+  `wh-test-adapter-emdash` (not a dashboard site) deleted via `delete-sites.mjs`: namespace script
+  `wh-site-wh-test-adapter-emdash`, D1 `16588cb2…`, R2 bucket `wh-site-wh-test-adapter-emdash-media`.
 
 ## Migration reservations
 - `0061` reserved 2026-12-18 for content-job evidence (editorial-quality integration branch,
