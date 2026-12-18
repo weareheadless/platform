@@ -17,12 +17,19 @@ const redirect = vi.fn((target: string) => {
 });
 const userProfile = vi.fn();
 const setting = vi.fn();
+const requestHeaders = vi.hoisted(() => ({ path: null as string | null }));
 
 vi.mock("@clerk/nextjs/server", () => ({ auth: () => auth() }));
 vi.mock("next/navigation", () => ({ redirect: (target: string) => redirect(target) }));
 vi.mock("next/headers", () => ({
   cookies: async () => ({ get: () => undefined, has: () => true }),
-  headers: async () => ({ get: (name: string) => (name === "host" ? "app.weareheadless.com" : null) }),
+  headers: async () => ({
+    get: (name: string) => {
+      if (name === "host") return "app.weareheadless.com";
+      if (name === "x-platform-request-path") return requestHeaders.path;
+      return null;
+    },
+  }),
 }));
 vi.mock("@/lib/accounts", () => ({
   userProfile: (...args: unknown[]) => userProfile(...args),
@@ -49,6 +56,7 @@ describe("reading a viewer", () => {
     redirect.mockClear();
     userProfile.mockReset();
     setting.mockReset().mockImplementation(async (name: string) => (name === "PLATFORM_ADMIN_EMAILS" ? "ben@jamin.io" : undefined));
+    requestHeaders.path = null;
   });
 
   it("does not turn a signed-in administrator into a customer when Clerk misses once", async () => {
@@ -100,5 +108,27 @@ describe("reading a viewer", () => {
     auth.mockResolvedValue({ userId: null, orgId: null });
 
     await expect(requireSession()).rejects.toThrow("NEXT_REDIRECT:/start");
+  });
+
+  it("keeps the page that asked for the session so resolving it returns there", async () => {
+    const { requireSession } = await authModule();
+    auth.mockResolvedValue({ userId: null, orgId: null });
+    requestHeaders.path = "/c/inmersion/jobs?_rsc=UwVf5YSD_MHHjhOi&view=schedules";
+
+    await expect(requireSession()).rejects.toThrow(
+      "NEXT_REDIRECT:/start?next=%2Fc%2Finmersion%2Fjobs%3Fview%3Dschedules",
+    );
+  });
+
+  it("does not send a resolved session to an off-site or foreign account page", async () => {
+    const { destinationFor } = await authModule();
+    const operator = { sub: "operator", role: "operator" as const, exp: 0 };
+    const customer = { sub: "user_2", role: "customer" as const, customerId: "acme", exp: 0 };
+
+    expect(destinationFor(operator, "/c/inmersion/jobs")).toBe("/c/inmersion/jobs");
+    expect(destinationFor(operator, "https://example.test/c/inmersion/jobs")).toBe("/c/all/feed");
+    expect(destinationFor(operator, "//example.test/c/inmersion/jobs")).toBe("/c/all/feed");
+    expect(destinationFor(customer, "/c/acme/jobs?view=schedules")).toBe("/c/acme/jobs?view=schedules");
+    expect(destinationFor(customer, "/c/other/jobs")).toBe("/c/acme/feed");
   });
 });

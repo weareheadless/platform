@@ -14,7 +14,7 @@ import { Suspense } from "react";
 
 import "@/components/setup-workspace.css";
 import { RefreshWhile } from "@/components/refresh-while";
-import { clerkSessionArriving, homeFor, readViewer } from "@/lib/auth";
+import { clerkSessionArriving, destinationFor, readViewer } from "@/lib/auth";
 
 /** The screen a viewer gets while the app cannot place them yet; it re-asks every 1.5 s. */
 function SettingUp({ signedIn }: { signedIn: boolean }) {
@@ -44,11 +44,14 @@ function SettingUp({ signedIn }: { signedIn: boolean }) {
   );
 }
 
-export default async function StartPage() {
+export default async function StartPage({ searchParams }: { searchParams: Promise<{ next?: string | string[] }> }) {
   const viewer = await readViewer();
-  // Placed (the operator, or a customer in their own company): its website. Same decision every
-  // page makes, one place. Without a company this page is already home, so it never redirects.
-  const home = viewer.session ? homeFor(viewer.session) : "/start";
+  const query = await searchParams;
+  const next = typeof query.next === "string" ? query.next : query.next?.[0];
+  // Placed (the operator, or a customer in their own company): the page that sent them here,
+  // when there was one and they can see it; otherwise their home. Without a company this page
+  // is already home, so it never redirects.
+  const home = viewer.session ? destinationFor(viewer.session, next) : "/start";
   if (home !== "/start") redirect(home);
 
   // Signed in, in a company, but the customer row is not readable yet: wait here and retry rather

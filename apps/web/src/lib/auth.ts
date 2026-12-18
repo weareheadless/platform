@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 
 import { customerForOrganization, userProfile } from "./accounts";
 import { requireSetting, setting } from "./env";
+import { nextPathFor, REQUEST_PATH_HEADER, safeReturnPath } from "./return-path";
 import { SESSION_COOKIE, canSee as canSeeCustomer, verifySessionValue, type Session } from "./session";
 
 export async function sessionSecret(): Promise<string> {
@@ -156,6 +157,25 @@ export function homeFor(session: Session): string {
   return session.customerId ? `/c/${session.customerId}/feed` : "/start";
 }
 
+/**
+ * Where to send a session that is now resolved. When it was waiting for Clerk on the way to a
+ * page, it goes back to that page (if this session can see it) instead of being dropped on its
+ * home. A click on Jobs or SEO is a navigation to that page, not a request to go to the feed.
+ */
+export function destinationFor(session: Session, next?: string | null): string {
+  return nextPathFor(session, next) ?? homeFor(session);
+}
+
+/** The path currently being rendered, recorded by the middleware for this request. */
+async function requestedPath(): Promise<string | null> {
+  try {
+    const list = await headers();
+    return safeReturnPath(list.get(REQUEST_PATH_HEADER));
+  } catch {
+    return null;
+  }
+}
+
 /** A page calls this, not a wrapper around every query. */
 export async function requireSession(): Promise<Session> {
   /* One unreadable request must not take a signed-in person off the page they were working on.
@@ -169,7 +189,12 @@ export async function requireSession(): Promise<Session> {
     if (attempt === 0) await pause(RETRY_MS);
   }
   // /start is the only page that can absorb every state this request may still turn out to be in.
-  redirect((await clerkSessionArriving()) ? "/start" : "/sign-in");
+  // It also carries the page that asked, so resolving the session returns there instead of to home.
+  if (await clerkSessionArriving()) {
+    const next = await requestedPath();
+    redirect(next ? `/start?next=${encodeURIComponent(next)}` : "/start");
+  }
+  redirect("/sign-in");
 }
 
 export async function requireAccess(customerId: string): Promise<Session> {

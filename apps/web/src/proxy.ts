@@ -5,8 +5,18 @@
  * outside Clerk: they never read a user cookie or set up a session handshake.
  */
 import { clerkMiddleware } from "@clerk/nextjs/server";
+import { NextResponse } from "next/server";
 
-export default clerkMiddleware();
+import { REQUEST_PATH_HEADER } from "./lib/return-path";
+
+export default clerkMiddleware((_auth, request) => {
+  // A server component cannot read its own URL. Record it so a request that has to wait for
+  // Clerk's session (for example an RSC navigation with an expired token) can return to this
+  // page after /start resolves the session, instead of landing on the home feed.
+  const headers = new Headers(request.headers);
+  headers.set(REQUEST_PATH_HEADER, `${request.nextUrl.pathname}${request.nextUrl.search}`);
+  return NextResponse.next({ request: { headers } });
+});
 
 export const config = {
   matcher: [
