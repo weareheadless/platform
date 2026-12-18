@@ -151,6 +151,50 @@ describe("POST /api/ops/publish-dry-run", () => {
     expect(grant).toMatchObject({ siteId: "site-p", dryRun: true, status: "issued" });
   });
 
+  it("refuses a worker site without its script and account id before issuing a grant", async () => {
+    sqlite
+      .prepare(
+        "INSERT INTO sites (id, customer_id, name, url, status, provider, hosting, code_repo, created_at, updated_at) VALUES ('site-w', 'cust-1', 'Fixture Worker', 'https://alaguillotine.com', 'ready', 'emdash', 'worker', 'weareheadless/alaguillotine', '2026-12-01T00:00:00Z', '2026-12-01T00:00:00Z')",
+      )
+      .run();
+    sqlite
+      .prepare(
+        "INSERT INTO site_agents (site_id, workspace_id, base_url, token, token_sealed, conversation_id, created_at, updated_at) VALUES ('site-w', 'alaguillotine', 'https://workspace.invalid/v1/workspace', NULL, ?, NULL, 'now', 'now')",
+      )
+      .run(await sealSecretValue("worker-workspace-bearer-token"));
+    sqlite
+      .prepare(
+        "INSERT INTO site_connections (site_id, provider, credential, secret_sealed, site_ref, status, connected_at, config_json) VALUES ('site-w', 'emdash', 'worker-config', '', 'worker-config', 'active', '2026-12-01T00:00:00Z', ?)",
+      )
+      .run(JSON.stringify({}));
+    const refused = await dryRunPost(request({ customerId: "cust-1", commit: COMMIT }));
+    expect(refused.status).toBe(409);
+    expect(await refused.json()).toEqual({ error: "worker_not_configured" });
+    expect(sqlite.prepare("SELECT count(*) AS n FROM publish_grants").get()).toEqual({ n: 0 });
+
+    sqlite
+      .prepare("UPDATE site_connections SET config_json = ? WHERE site_id = 'site-w'")
+      .run(
+        JSON.stringify({
+          workerScript: "alaguillotine",
+          cloudflareAccountId: "804e0000000000000000000000000000",
+          d1DatabaseId: "830aa6e6-d1bb-4cfa-98cf-b7c8e5284755",
+        }),
+      );
+    let called = false;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => {
+        called = true;
+        return new Response(JSON.stringify({ accepted: true }), { status: 202, headers: { "content-type": "application/json" } });
+      }),
+    );
+    // requestContainerPublish parses the coordinator answer; an accepted response without a grantId is fine.
+    const allowed = await dryRunPost(request({ customerId: "cust-1", commit: COMMIT }));
+    expect(allowed.status).toBe(202);
+    expect(called).toBe(true);
+  });
+
   it("issues a dry-run grant and calls the coordinator without creating a release row", async () => {
     await seedWixWorkspaceSite();
     let called: { url: string; body: { grant: { id: string; tenant: string; commit: string; dryRun: boolean }; siteId: string } } | null = null;

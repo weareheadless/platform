@@ -343,11 +343,75 @@ export async function isPlatformWorkspaceSite(
   }
 }
 
-/** One switch for every site that publishes in its tenant container (platform or Wix hosting). */
+/** The non-secret identifiers a worker-hosted site publishes with, from its connection config. */
+export type WorkerSiteConfig = {
+  workerScript: string;
+  cloudflareAccountId: string;
+  d1DatabaseId: string;
+};
+
+export const WORKER_SCRIPT_RE = /^[A-Za-z0-9_-]{1,64}$/;
+export const CLOUDFLARE_ACCOUNT_RE = /^[0-9a-f]{32}$/i;
+export const D1_DATABASE_ID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** Read the worker-hosting identifiers from `site_connections.config_json` (non-secret only). */
+export async function readWorkerSiteConfig(database: D1Database, siteId: string): Promise<WorkerSiteConfig> {
+  const row = await first<{ config_json: string | null }>(
+    database.prepare("SELECT config_json FROM site_connections WHERE site_id = ?1").bind(siteId),
+  );
+  if (!row?.config_json) return { workerScript: "", cloudflareAccountId: "", d1DatabaseId: "" };
+  let parsed: Record<string, unknown>;
+  try {
+    const value = JSON.parse(row.config_json) as unknown;
+    if (!value || typeof value !== "object" || Array.isArray(value)) {
+      return { workerScript: "", cloudflareAccountId: "", d1DatabaseId: "" };
+    }
+    parsed = value as Record<string, unknown>;
+  } catch {
+    return { workerScript: "", cloudflareAccountId: "", d1DatabaseId: "" };
+  }
+  const pick = (key: string): string => (typeof parsed[key] === "string" ? (parsed[key] as string).trim() : "");
+  return {
+    workerScript: pick("workerScript"),
+    cloudflareAccountId: pick("cloudflareAccountId") || pick("cloudflareAccountID"),
+    d1DatabaseId: pick("d1DatabaseId") || pick("d1DatabaseID"),
+  };
+}
+
+/** The refusal sentence when a worker site's publish identifiers are incomplete or malformed. */
+export function workerConfigProblem(config: WorkerSiteConfig): string | null {
+  if (!WORKER_SCRIPT_RE.test(config.workerScript)) {
+    return "The site's Worker script name is not configured, so the gateway cannot confine the publish. Add workerScript to the site connection config.";
+  }
+  if (!CLOUDFLARE_ACCOUNT_RE.test(config.cloudflareAccountId)) {
+    return "The site's Cloudflare account id is not configured, so the gateway cannot confine the publish. Add cloudflareAccountId to the site connection config.";
+  }
+  if (config.d1DatabaseId && !D1_DATABASE_ID_RE.test(config.d1DatabaseId)) {
+    return "The site's D1 database id is not valid. Check d1DatabaseId in the site connection config.";
+  }
+  return null;
+}
+
+/** Whether this worker site publishes through its tenant workspace container. */
+export async function isWorkerWorkspaceSite(
+  database: D1Database,
+  site: { id: string; provider: string; hosting?: string | null },
+): Promise<boolean> {
+  if (siteHosting(site) !== "worker") return false;
+  try {
+    return Boolean(await readSiteAgent(database, site.id));
+  } catch {
+    return false;
+  }
+}
+
+/** One switch for every site that publishes in its tenant container (platform, Wix or worker). */
 export async function isContainerPublishSite(
   database: D1Database,
   site: { id: string; provider: string; customer_id: string; hosting?: string | null },
 ): Promise<boolean> {
-  if (siteHosting(site) === "wix") return isWixWorkspaceSite(database, site);
+  const hosting = siteHosting(site);
+  if (hosting === "wix") return isWixWorkspaceSite(database, site);
+  if (hosting === "worker") return isWorkerWorkspaceSite(database, site);
   return isPlatformWorkspaceSite(database, site);
 }

@@ -39,13 +39,14 @@ function seedSite(
     repo?: string | null;
     url?: string;
     provider?: "emdash" | "wix";
+    hosting?: "platform" | "wix" | "worker";
     externalRef?: string | null;
     createdAt?: string;
   },
 ): void {
   sqlite
     .prepare(
-      "INSERT INTO sites (id, customer_id, name, url, status, provider, external_ref, code_repo, created_at, updated_at) VALUES (?, ?, ?, ?, 'ready', ?, ?, ?, ?, ?)",
+      "INSERT INTO sites (id, customer_id, name, url, status, provider, hosting, external_ref, code_repo, created_at, updated_at) VALUES (?, ?, ?, ?, 'ready', ?, ?, ?, ?, ?, ?)",
     )
     .run(
       input.id,
@@ -53,6 +54,7 @@ function seedSite(
       `Site ${input.id}`,
       input.url ?? `https://${input.id}.example.test`,
       input.provider ?? "emdash",
+      input.hosting ?? (input.provider === "wix" ? "wix" : "platform"),
       input.externalRef ?? null,
       input.repo === undefined ? "owner/repo" : input.repo,
       input.createdAt ?? "2026-12-01T00:00:00Z",
@@ -188,6 +190,56 @@ describe("GET /api/internal/workspace-tenants", () => {
     expect(d).not.toHaveProperty("wix");
     expect(e).not.toHaveProperty("wix");
     expect(e!.bearerSha256).toBe(sha256("bearer-e"));
+  });
+
+  it("maps a worker site's non-secret publish identity from its connection config", async () => {
+    const made = testDatabase();
+    state.database = made.database;
+    seedCustomer(made.sqlite, "cust-w");
+    seedSite(made.sqlite, {
+      id: "site-w",
+      customerId: "cust-w",
+      repo: "weareheadless/alaguillotine",
+      url: "https://alaguillotine.com/",
+      provider: "emdash",
+      hosting: "worker",
+      createdAt: "2026-12-01T00:00:00Z",
+    });
+    seedAgent(made.sqlite, "site-w", "bearer-w", null, "alaguillotine");
+    made.sqlite
+      .prepare(
+        "INSERT INTO site_connections (site_id, provider, credential, secret_sealed, site_ref, status, connected_at, config_json) VALUES ('site-w', 'emdash', 'worker-config', '', 'worker-config', 'active', '2026-12-01T00:00:00Z', ?)",
+      )
+      .run(
+        JSON.stringify({
+          workerScript: "alaguillotine",
+          cloudflareAccountId: "804e0000000000000000000000000000",
+          d1DatabaseId: "830aa6e6-d1bb-4cfa-98cf-b7c8e5284755",
+          branch: "main",
+          cloudflareToken: "must-not-travel",
+        }),
+      );
+    const response = await GET(request());
+    expect(response.status).toBe(200);
+    const text = await response.text();
+    expect(text).not.toContain("must-not-travel");
+    expect(text).not.toContain("bearer-w");
+    const body = JSON.parse(text) as { tenants: Array<Record<string, unknown>> };
+    expect(body.tenants).toHaveLength(1);
+    expect(body.tenants[0]).toMatchObject({
+      customerId: "cust-w",
+      workspaceId: "alaguillotine",
+      repository: "weareheadless/alaguillotine",
+      siteUrl: "https://alaguillotine.com",
+      hosting: "worker",
+      worker: {
+        script: "alaguillotine",
+        accountId: "804e0000000000000000000000000000",
+        d1DatabaseId: "830aa6e6-d1bb-4cfa-98cf-b7c8e5284755",
+      },
+    });
+    expect(body.tenants[0]).not.toHaveProperty("wix");
+    expect(JSON.stringify(body.tenants[0])).not.toContain("cloudflareToken");
   });
 
   it("uses the site name when the customer has no display name", async () => {

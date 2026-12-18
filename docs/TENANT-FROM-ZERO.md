@@ -211,6 +211,64 @@ already does. It is removed. One mechanism for every tenant and every hosting:
     calls it).
   - Site targeting comes only from `wix.config.json` (appId, siteId); `.wix/build-metadata.json`
     holds absolute paths, so build and release run in the same clean directory.
+- **Worker hosting facts (phase 5e, alaguillotine; mapped 2026-12-17, `wrangler` 4.158.0 in the
+  site repo, Node 22+):**
+  - Publish runs the same clean checkout of the granted commit, `npm ci --prefer-offline`, then
+    `npm run build:worker` when `package.json` defines it (alaguillotine: `opennextjs-cloudflare
+    build --dangerouslyUseUnsupportedNextVersion`) and otherwise `npm run build`; then
+    `npx wrangler deploy` in the same clean directory. `PUBLISH_DRY_RUN=1` runs
+    `npx wrangler deploy --dry-run` instead: it makes no Cloudflare API call, never pushes main
+    and reports no URL. A live deploy parses the printed public URL, then pushes the commit
+    fast-forward to `main` like Wix/platform publishes.
+  - Non-secret worker identity comes from `site_connections.config_json`: `workerScript` (the
+    one script, e.g. `alaguillotine`), `cloudflareAccountId` (32 hex) and `d1DatabaseId` (UUID).
+    The dashboard's workspace tenant entry carries `worker: {script, accountId, d1DatabaseId}`;
+    the coordinator validates them into `Tenant.worker_script`, `Tenant.cloudflare_account_id`,
+    `Tenant.d1_database_id`, sends them on `ensure` (`TENANT_WORKER_SCRIPT`,
+    `TENANT_CLOUDFLARE_ACCOUNT_ID`, `TENANT_D1_DATABASE_ID`), and bootstrap writes them into the
+    site role's `workspace.yaml`. The container receives only the non-secret account id (and a
+    placeholder `CLOUDFLARE_API_TOKEN`); no Cloudflare credential enters the container.
+  - The gateway holds the deploy token as the Worker secret `CLOUDFLARE_DEPLOY_TOKEN` (registry
+    `sandbox-cloudflare-worker-deploy-token`, scope **Workers Scripts:Edit + D1:Read** on account
+    `804e...` only), intercepts `https://api.cloudflare.com`, and allows exactly these
+    `/client/v4/accounts/{accountId}` routes, all confined to the tenant's account id and
+    `workerScript`: `GET /workers/services/{script}`; `GET /workers/scripts/{script}/secrets`;
+    `GET /workers/scripts/{script}/deployments`; `GET /workers/scripts/{script}/settings`;
+    `GET /workers/scripts/{script}/versions/{id}`; `GET /workers/workers/{script}`;
+    `POST /workers/scripts/{script}/assets-upload-session`;
+    `POST /workers/scripts/{script}/versions` (query `bindings_inherit=strict` included);
+    `POST /workers/scripts/{script}/deployments`; `PATCH /workers/scripts/{script}/script-settings`;
+    `POST /workers/scripts/{script}/subdomain`; `PUT /workers/scripts/{script}/schedules`;
+    `GET /workers/subdomain`; and the account-scoped asset uploads `POST /workers/assets/upload`
+    (`?base64=true`) and `POST /workers/assets/upload/{hash}`. Every other Cloudflare API route,
+    account or script name is refused (403). The D1 binding and the nine crons travel inside the
+    versions request metadata from the repo's own `wrangler.jsonc`; deploy makes no separate D1
+    or cron-configuration call beyond `PUT schedules` with those same crons.
+  - Grant rule: all deploy routes require a live, non-dry-run publish grant. `GET`s and the
+    post-promotion follow-ups (`PATCH script-settings`, `POST subdomain`, `PUT schedules`,
+    `GET workers/{script}`) remain allowed after promotion; a successful
+    `POST /workers/scripts/{script}/deployments` consumes the grant's `release` half, so a
+    second upload/version/deployment with the same grant is refused while the same grant's
+    single fast-forward `git push` stays allowed. The two asset-upload routes carry Cloudflare's
+    own short-lived upload JWT returned by `assets-upload-session`; the gateway preserves that
+    `authorization` header instead of attaching the account token (the container still gets only
+    the returned JWT, never the account token).
+  - Read-only D1 route (for preview content reads): exactly
+    `POST /client/v4/accounts/{accountId}/d1/database/{d1DatabaseId}/query` only, matching the
+    tenant's configured database id. The body must be JSON `{sql, params?}`; the SQL must be one
+    read-only `SELECT`/`WITH … SELECT` statement (no writes, DDL, PRAGMA, ATTACH, second statement,
+    comments/strings handled by stripping) and params must be scalar; the gateway re-serializes
+    the validated body and attaches the deploy token. It needs no publish grant because preview
+    runs outside a publish; if a stricter guard is wanted, add a preview-scoped token later.
+  - Preview: the alaguillotine Next app reads D1 through `getCloudflareContext({async:true})` →
+    `wrangler getPlatformProxy()`; in `next dev` that is a local miniflare D1 (empty) or, with
+    remote bindings, wrangler's preview-session proxy (read-write, not the SELECT-only D1 query
+    API). So the app cannot run against remote D1 read-only through this gateway without an app
+    change; `revisions.serve`/`serve_live` refuse worker hosting with a clear sentence instead of
+    trying `astro`. Proposed simplest preview (not built here): snapshot the tenant's D1 through
+    the read-only query route into the local miniflare D1 and run the repo's `next dev` against
+    that read-only copy (no site app change), or add a small read-only D1 shim in the site repo
+    that calls this query route from `next dev`.
 - Removed: the `preview` mode in the site repo's `build.yml`, `POST/GET /api/internal/site-preview`,
   `POST /api/internal/site-revision` and the review-branch sweep, the coordinator's
   `wix-preview` routes and host-side preview. The repo's `build.yml` release stays as a manual

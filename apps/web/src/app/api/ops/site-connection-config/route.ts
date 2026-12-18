@@ -6,6 +6,10 @@
  *     "instanceId": "…", "contactFormId": "…", "cloudProvider": "…", "cmsSource": "…",
  *     "pageSwitch": true } }
  *
+ * A worker-hosted site uses the same non-secret config for its publish identity:
+ *   { "workerScript": "alaguillotine", "cloudflareAccountId": "<32 hex>",
+ *     "d1DatabaseId": "<uuid>" }
+ *
  * `siteId` is the dashboard site's id. Every config key is checked: secret-like names
  * (`secret`, `token`, `password`, `credential`, `key` except `publicKey`) are refused and
  * nothing is written. A `wixSiteId` or `siteId` inside config sets `sites.external_ref` and is

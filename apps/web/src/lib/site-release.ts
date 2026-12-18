@@ -20,7 +20,14 @@ import type { D1Database } from "./d1";
 import { releaseBranch, type CodeProposal } from "./code-proposals";
 import { first, nowIso } from "./db";
 import { requestContainerPublish } from "./container-publish";
-import { isContainerPublishSite, isWixWorkspaceSite, readWixAppId, siteHosting } from "./publish-grants";
+import {
+  isContainerPublishSite,
+  isWixWorkspaceSite,
+  readWixAppId,
+  readWorkerSiteConfig,
+  siteHosting,
+  workerConfigProblem,
+} from "./publish-grants";
 import { readTenantCredentialSealed } from "./tenant-credentials";
 import { readSiteAgent } from "./site-agent-api";
 import { WIX_CLI_KIND, WIX_CLI_PROVIDER } from "./wix-cli-api-key";
@@ -619,6 +626,10 @@ export async function preflightRelease(
         return { release: null, error: "The site's Wix app id is not configured, so the gateway cannot confine the publish. Add appId to the Wix connection config." };
       }
     }
+    if (siteHosting(site) === "worker") {
+      const problem = workerConfigProblem(await readWorkerSiteConfig(database, site.id));
+      if (problem) return { release: null, error: problem };
+    }
     return { release: null, error: null };
   }
   if (siteHosting(site) !== "wix") return { release: null, error: PLATFORM_NO_WORKSPACE };
@@ -684,6 +695,13 @@ export async function startRelease(
   if (!containerPublish && siteHosting(site) !== "wix") {
     await journal?.finish("code:dispatch", { status: "failed", detail: PLATFORM_NO_WORKSPACE, retryable: false });
     return { release: null, error: PLATFORM_NO_WORKSPACE };
+  }
+  if (containerPublish && siteHosting(site) === "worker") {
+    const problem = workerConfigProblem(await readWorkerSiteConfig(database, site.id));
+    if (problem) {
+      await journal?.finish("code:dispatch", { status: "failed", detail: problem, retryable: false });
+      return { release: null, error: problem };
+    }
   }
   if (!containerPublish) {
     const priorWorkflow = journal ? await journal.read("code:workflow") : null;

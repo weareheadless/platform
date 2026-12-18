@@ -24,6 +24,12 @@ export type WorkspaceWix = {
   config: ConnectionConfig;
 };
 
+export type WorkspaceWorker = {
+  script: string;
+  accountId: string;
+  d1DatabaseId: string;
+};
+
 export type WorkspaceTenant = {
   customerId: string;
   workspaceId: string;
@@ -35,6 +41,7 @@ export type WorkspaceTenant = {
   hosting: "platform" | "wix" | "worker";
   bearerSha256: string;
   wix?: WorkspaceWix;
+  worker?: WorkspaceWorker;
 };
 
 const DEFAULT_BRANCH = "main";
@@ -103,6 +110,26 @@ async function wixForSite(
   };
 }
 
+/** The non-secret worker-hosting identifiers from the site connection config, if configured. */
+function workerForSite(
+  hosting: "platform" | "wix" | "worker",
+  storedConfig: ConnectionConfig,
+): WorkspaceWorker | undefined {
+  if (hosting !== "worker") return undefined;
+  const pick = (...keys: string[]): string => {
+    for (const key of keys) {
+      const value = storedConfig[key];
+      if (typeof value === "string" && value.trim()) return value.trim();
+    }
+    return "";
+  };
+  return {
+    script: pick("workerScript"),
+    accountId: pick("cloudflareAccountId", "cloudflareAccountID"),
+    d1DatabaseId: pick("d1DatabaseId", "d1DatabaseID"),
+  };
+}
+
 export async function listWorkspaceTenants(database: D1Database): Promise<WorkspaceTenant[]> {
   const rows = (
     await database
@@ -128,10 +155,12 @@ export async function listWorkspaceTenants(database: D1Database): Promise<Worksp
       continue;
     }
     const stored = parseStoredConfig(row.config_json);
+    const hosting = hostingOf(row.provider, row.hosting);
     const wix =
       row.provider === "wix"
         ? await wixForSite(database, row.siteId, row.external_ref, stored.config, stored.wixSiteId)
         : null;
+    const worker = workerForSite(hosting, stored.config);
     tenants.push({
       customerId: row.customerId,
       workspaceId: row.workspace_id?.trim() || row.siteId,
@@ -140,9 +169,10 @@ export async function listWorkspaceTenants(database: D1Database): Promise<Worksp
       branch: configuredBranch(stored.config),
       siteUrl: (row.siteUrl ?? "").trim().replace(/\/$/, ""),
       siteId: row.siteId,
-      hosting: hostingOf(row.provider, row.hosting),
+      hosting,
       bearerSha256: await sha256Hex(bearer),
       ...(wix ? { wix } : {}),
+      ...(worker ? { worker } : {}),
     });
   }
   return tenants;
