@@ -34,8 +34,11 @@ export class DomainSwitchError extends Error {
 
 const SWITCH_KEY_PREFIX = "ops:domain-switch:";
 const SWITCH_VALUE_PREFIX = "wh-switch-v1:";
-const DEFAULT_KV_SETTLE_MS = 10_000;
-const MAX_KV_SETTLE_MS = 60_000;
+// Cloudflare KV writes are eventually consistent: documented to reach every edge within 60s.
+// The host keys are written before the Custom Domains move and the move waits out that window,
+// so a request that reaches wh-dispatch the moment the domain is re-pointed already resolves.
+const DEFAULT_KV_SETTLE_MS = 60_000;
+const MAX_KV_SETTLE_MS = 120_000;
 
 const HOSTNAME = /^(?=.{4,253}$)([a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z][a-z0-9-]{0,61}[a-z0-9]$/;
 const SITE_ID = /^[a-z0-9][a-z0-9-]{1,40}[a-z0-9]$/;
