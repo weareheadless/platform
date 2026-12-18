@@ -224,3 +224,29 @@ and articles complete unattended, verified, for every tenant.
 **Status 2026-12-16.** Step 1 done: site-agent, Ada, oceanicvibes-admin, site-intel, social-cycle-api, helloada release timer and restart broker, FTP and 11 stray listeners stopped; 12 test Workers and their queues deleted; preview/opencode-internal/oceanicvibes/chat vhosts disabled; Editorial and Postgres on loopback; firewall 22/80/443 (+ Tailscale proxy); portfolio served by the dashboard (CrawlSEO `58b111d`, platform token only); credentials out of git remotes and argv. Left: delete rotation backups after a clean day; the front's new default endpoint ships with the next normal front release; seven CrawlSEO routes that only legacy site-agent called (provisioning, connector credentials, legacy budget import) are removed in step 3. Step 2 done and live (2a lockdown, 2b tenant assertions; `/srv/headless-platform/docs/TENANT-GATEWAY.md`); open items carried: disposable CrawlSEO positive case (step 4), key rotation drill (step 3), Wix pass-through (step 4).
 
 Out of order only for a live regression. New ideas are recorded and slotted here, not started.
+
+## Step 11 inputs (collected, not started)
+
+Listings source `srv-content-platform`, 2026-12-18. Source docs:
+`/srv/content-platform/docs/listing-pipeline-implementation.md` and `listing-pipeline-contract-repair.md`.
+
+What the source already provides:
+- **Identity:** a protected `dev_slug` and a monotonic revision ID per slug.
+- **Languages:** one frozen publication carries both EN and ES.
+- **Prices:** a project's "From" price and a unit's asking price are distinct; unknown is null.
+- **Location:** a place-level pin or none. Never infer an exact location.
+- **Rentals:** a separate stream.
+
+What it does not provide yet: a neutral media manifest, a price observation date, a normalized
+neighbourhood, or a withdrawal event.
+
+Consumers: Costa Atlas (lead `ses_dad3ebbb0ffefbRZx46pUSfLuj`). The contract announcement goes to
+that lead and to the pipeline lead `ses_da9bc45d4ffeTPjnaMy1BDVjeE`.
+
+Platform gaps to close as additive schema, the same for every site (sent to Costa Atlas 2026-12-18):
+- source + external ID;
+- locale pairing;
+- price min/max and observed date;
+- location precision;
+- an availability/withdrawal state set (withdrawn answers 410 or redirects);
+- media by URL + hash.
