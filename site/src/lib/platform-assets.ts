@@ -69,20 +69,24 @@ export async function handlePlatformAssets(request: Request, bucket: R2BucketLik
 		if (!uploadId) return json({ error: "invalid_upload_id" }, 400);
 		if (!Number.isInteger(partNumber) || partNumber < 1 || partNumber > 10_000) return json({ error: "invalid_part" }, 400);
 		if (!request.body) return json({ error: "missing_body" }, 400);
-		let size = 0;
-		const counted = request.body.pipeThrough(
-			new TransformStream<Uint8Array, Uint8Array>({
-				transform(chunk, controller) {
-					const bytes = chunk instanceof Uint8Array ? chunk : new Uint8Array(chunk as ArrayBuffer);
-					size += bytes.byteLength;
-					controller.enqueue(bytes);
-				},
-			}),
-		);
+		// R2's Workers binding requires a fixed-length stream for a part. The incoming request body
+		// keeps that length from Content-Length; piping it through TransformStream would erase the
+		// known length and make R2 reject the upload. Only buffer when no length was declared.
+		const declaredHeader = request.headers.get("content-length");
+		if (declaredHeader !== null && !/^\d+$/.test(declaredHeader.trim())) {
+			return json({ error: "invalid_content_length" }, 400);
+		}
+		const declared = declaredHeader === null ? null : Number(declaredHeader.trim());
+		if (declared !== null && declared <= 0) return json({ error: "invalid_content_length" }, 400);
 		try {
 			const upload = bucket.resumeMultipartUpload(key, uploadId);
-			const part = await upload.uploadPart(partNumber, counted);
-			return json({ ok: true, partNumber, etag: part.etag, size });
+			if (declared !== null) {
+				const part = await upload.uploadPart(partNumber, request.body);
+				return json({ ok: true, partNumber, etag: part.etag, size: declared });
+			}
+			const buffered = await request.arrayBuffer();
+			const part = await upload.uploadPart(partNumber, buffered);
+			return json({ ok: true, partNumber, etag: part.etag, size: buffered.byteLength });
 		} catch {
 			return json({ error: "part_upload_failed" }, 502);
 		}
