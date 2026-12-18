@@ -21,8 +21,9 @@ export async function deleteSiteForCustomer(database: D1Database, customerId: st
   const before = await first<{ n: number }>(database.prepare("SELECT COUNT(*) AS n FROM sites WHERE customer_id = ?1").bind(customerId));
 
   // Only a site this platform provisioned has a Worker, database and bucket; a Wix site lives in
-  // Wix, and its rows go below.
-  if (site.provider === "emdash") await deleteSite(await sitesCloudflare(), siteId);
+  // Wix and an existing worker-hosted site lives in its own Worker (registered, not provisioned),
+  // so only the platform-hosting part of the emdash connector is deleted here.
+  if (site.provider === "emdash" && site.hosting !== "worker") await deleteSite(await sitesCloudflare(), siteId);
   // The snapshot files, read while the rows are still there (the rows go next).
   await deleteSnapshotObjects(database, siteId);
   await database.batch([

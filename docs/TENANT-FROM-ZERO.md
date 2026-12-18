@@ -229,8 +229,10 @@ already does. It is removed. One mechanism for every tenant and every hosting:
     site role's `workspace.yaml`. The container receives only the non-secret account id (and a
     placeholder `CLOUDFLARE_API_TOKEN`); no Cloudflare credential enters the container.
   - The gateway holds the deploy token as the Worker secret `CLOUDFLARE_DEPLOY_TOKEN` (registry
-    `sandbox-cloudflare-worker-deploy-token`, scope **Workers Scripts:Edit + D1:Read** on account
-    `804e...` only), intercepts `https://api.cloudflare.com`, and allows exactly these
+    `sandbox-cloudflare-worker-deploy-token`, scope **Workers Scripts:Edit + D1:Read + D1:Edit
+    (D1 Write)** on account `804e...` only; D1 Write is required by the D1 export API, which
+    refuses a D1:Read-only token with error 10000), intercepts `https://api.cloudflare.com`, and
+    allows exactly these
     `/client/v4/accounts/{accountId}` routes, all confined to the tenant's account id and
     `workerScript`: `GET /workers/services/{script}`; `GET /workers/scripts/{script}/secrets`;
     `GET /workers/scripts/{script}/deployments`; `GET /workers/scripts/{script}/settings`;
@@ -253,22 +255,81 @@ already does. It is removed. One mechanism for every tenant and every hosting:
     own short-lived upload JWT returned by `assets-upload-session`; the gateway preserves that
     `authorization` header instead of attaching the account token (the container still gets only
     the returned JWT, never the account token).
-  - Read-only D1 route (for preview content reads): exactly
-    `POST /client/v4/accounts/{accountId}/d1/database/{d1DatabaseId}/query` only, matching the
-    tenant's configured database id. The body must be JSON `{sql, params?}`; the SQL must be one
-    read-only `SELECT`/`WITH … SELECT` statement (no writes, DDL, PRAGMA, ATTACH, second statement,
-    comments/strings handled by stripping) and params must be scalar; the gateway re-serializes
-    the validated body and attaches the deploy token. It needs no publish grant because preview
-    runs outside a publish; if a stricter guard is wanted, add a preview-scoped token later.
-  - Preview: the alaguillotine Next app reads D1 through `getCloudflareContext({async:true})` →
-    `wrangler getPlatformProxy()`; in `next dev` that is a local miniflare D1 (empty) or, with
-    remote bindings, wrangler's preview-session proxy (read-write, not the SELECT-only D1 query
-    API). So the app cannot run against remote D1 read-only through this gateway without an app
-    change; `revisions.serve`/`serve_live` refuse worker hosting with a clear sentence instead of
-    trying `astro`. Proposed simplest preview (not built here): snapshot the tenant's D1 through
-    the read-only query route into the local miniflare D1 and run the repo's `next dev` against
-    that read-only copy (no site app change), or add a small read-only D1 shim in the site repo
-    that calls this query route from `next dev`.
+  - Read-only D1 routes (for preview): all confined to the tenant's configured
+    `d1DatabaseId` and account id, all grantless (preview runs outside a publish), all log without
+    bodies or the token:
+    - `POST /client/v4/accounts/{accountId}/d1/database/{d1DatabaseId}/query`: body JSON
+      `{sql, params?}`; SQL must be one read-only `SELECT`/`WITH … SELECT` statement (no writes,
+      DDL, PRAGMA, ATTACH, second statement; comments/strings handled by stripping) and params
+      scalar; the gateway re-serializes the validated body and attaches the deploy token.
+    - `POST /client/v4/accounts/{accountId}/d1/database/{d1DatabaseId}/export`: body strictly JSON
+      `{output_format: "polling", current_bookmark?: string}` (unknown keys refused), re-serialized
+      and forwarded with the deploy token. Cloudflare returns 202 active with `result.at_bookmark`
+      and 200 complete with `result.status == "complete"` and `result.result.{signed_url, filename}`
+      (the flat `result.signed_url` shape seen in Cloudflare's Workflows example is accepted too).
+      Polling must continue with `current_bookmark` or Cloudflare auto-cancels the export; D1 is
+      locked while export runs. The export API needs D1 Write (D1:Read alone fails error 10000).
+    - `POST /client/v4/accounts/{accountId}/d1/database/{d1DatabaseId}/export/download` (gateway's
+      own hop): body strictly JSON `{url: signed_url}`; the gateway validates the URL is public
+      HTTPS (no credentials, no non-443 port, not a denied/platform/private host), then fetches it
+      as a plain `GET` with no account token, no cookies, `redirect: manual`, following at most
+      three redirects, each re-validated by the same rule. The `signed_url` hostname/redirect
+      contract is undocumented (Cloudflare docs/community issue), so the workspace never fetches it
+      directly; it posts it to this hop on the configured database. Every other D1 route, database,
+      account or script name is refused (403).
+  - Preview (implemented in `apps/platform-workspace/platform_workspace/preview_d1.py` and
+    `revisions.py`): the alaguillotine Next app reads D1 through
+    `getCloudflareContext({async:true})` → `wrangler getPlatformProxy()`, which opens a local
+    Miniflare D1 at `<checkout>/.wrangler/state/v3/d1/miniflare-D1DatabaseObject/<hash>.sqlite`.
+    The container therefore builds a read-only per-tenant snapshot under
+    `<checkout parent>/agent-d1/`: `snapshot.sql` (the downloaded dump), `snapshot.json`
+    (exported/fetched times, byte counts, sha256, table count, database id, bookmark) and the
+    Miniflare state tree, with `<checkout>/.wrangler` a symlink to it (excluded in
+    `.git/info/exclude`; `.next-dev` and the link also excluded from status). Steps: poll the
+    export route through the gateway, POST the returned `signed_url` to the gateway download hop,
+    point `.wrangler` at a staging directory, run a one-shot `getPlatformProxy()` probe script file
+    (not `node -e`: wrangler's proxy fails under ESM eval on Node 22.23.1) to create the hash-named
+    SQLite file, import the dump into that SQLite file with Python `sqlite3` `executescript` +
+    `PRAGMA quick_check`, then atomically swap staging over the previous snapshot. Nothing is
+    written to remote D1: the preview's writes hit only this local copy; the copy lives in the
+    tenant's container and is deleted with the workspace/DO snapshot.
+  - Worker live lane: `revisions.serve_live`/`fetch_live` (through the existing `/live` routes)
+    runs `node ./node_modules/next/dist/bin/next dev --hostname 127.0.0.1 --port <port>` on the
+    checkout with `NODE_ENV=development` and `NEXT_TELEMETRY_DISABLED=1`; readiness reads the
+    next log case-insensitively (`Ready in …`) and requests `/` (60 s per attempt). `fetch_live`
+    rewrites `/_next/...` references to the live mount, including inline RSC payloads, as well as
+    the existing root-relative/module rewrites. The static revision lane (`serve()`) still refuses
+    worker hosting with a clear sentence; prepare/snapshot still works for release staging.
+  - Refresh policy: whenever a worker live server starts (a wake or first look), the snapshot is
+    refreshed if missing or older than 24h, at most one attempt per 24h (`last-attempt` recorded
+    in `<checkout parent>/agent-d1-attempt.json`); a failed scheduled refresh keeps the previous
+    snapshot and defers the next scheduled attempt a day. On demand:
+    `POST /v1/workspace/d1/refresh` (coordinator forwards it through the Worker; the Worker allows
+    `POST /d1/refresh` to the site role with the tenant token) stops the live server (its
+    Miniflare binding holds the old SQLite file open), refreshes the snapshot and returns its
+    metadata; the next `/live` request starts the server from the new copy. A failed refresh
+    returns 502 with the old snapshot kept.
+  - Measurements (offline): a synthetic 137 MiB (144,309,024 bytes; 332,000 rows) SQL dump imported
+    through `import_dump` in **2.74 s** into a **144,306,176-byte** SQLite file (quick_check ok),
+    so budget roughly 2× the dump (dump + SQLite copy, plus transient WAL/journal during import)
+    under `agent-d1`. The real alaguillotine export's wall time, poll count and signed-URL host
+    were not measured: the token is `"to create"` and the live D1/crons must stay untouched.
+  - Registration (existing worker-hosted site): `POST /api/ops/site-register-worker`
+    (`Authorization: Bearer <OPS_TOKEN>`) validates and idempotently writes, with `dryRun` support
+    and no Cloudflare/GitHub calls: a `sites` row (`provider: "emdash"`, `hosting: "worker"`,
+    status `ready`, https `url`, primary `domain`, `domain_status: "active"`, `code_repo`), an
+    active `site_connections` row (`provider: "worker"`, `credential: "none"`,
+    `secret_sealed: ""`, `site_ref: workerScript`, `config_json` carrying the non-secret
+    `workerScript`, `cloudflareAccountId`, `d1DatabaseId`, `domains` array and `branch`), and a
+    sealed `site_agents` workspace row via `ensureSiteWorkspace` when missing. Conflicts (site id
+    of another customer/other hosting, non-worker connection, workerScript already registered to
+    another site) are 409 and never overwritten. `deleteSiteForCustomer` skips Cloudflare
+    `deleteSite` for `hosting: "worker"` rows.
+  - Assumptions / open questions: `config_json.domains` is stored as an array, but the current
+    generic readers (`parseStoredConfig`/`cleanConnectionConfig`) only keep scalar values, so the
+    ops `site-connection-config` route would drop it if used on a worker row later; the signed_url
+    hostname/redirect behaviour and actual export latency need one real run once a D1 Write token
+    exists; cron triggers and the D1 database are never touched by registration or preview.
 - Removed: the `preview` mode in the site repo's `build.yml`, `POST/GET /api/internal/site-preview`,
   `POST /api/internal/site-revision` and the review-branch sweep, the coordinator's
   `wix-preview` routes and host-side preview. The repo's `build.yml` release stays as a manual
