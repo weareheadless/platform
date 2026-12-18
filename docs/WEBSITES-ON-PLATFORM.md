@@ -262,10 +262,19 @@ article reaches it as a draft; no legacy Worker, service, pipeline or credential
   platform diffs). CrawlSEO step `crawlseo_site:astrid-rincon-6b89` done: legacy site
   `cmwf8790t0044oy3rhdkd7zse` (created 2026-11-13; 20 crawls / 51 pages / 122 jobs) adopted with
   `siteRef=astrid-rincon-6b89`, `retiredAt=null`; the platform-URL placeholder
-  `cmxslrdln0009oymtkcdk19ue` was retired (project `cmwf878vp0042oy3rn6vv6yl1`). Astrid's
-  first-build assistant was started concurrently at 11:39Z (owner chat message), publishing 5
-  `products` and 4 `faqs`; the 5 `/products/<slug>` URLs are in `sitemap-products.xml` and are
-  explained at `/sitemap.xml` (`platform`) in the parity report (`parity/report-after-switch.json`).
+  `cmxslrdln0009oymtkcdk19ue` was retired (project `cmwf878vp0042oy3rn6vv6yl1`). **Contained
+  2026-12-18:** the owner mounting the workspace triggered the first-build path at 11:39:03Z
+  (`AutoStart` → `startFirstBuildAction`, guard only `status/brief/brief_used_at`; the imported
+  site still had the intake brief with `brief_used_at=null`), and the first build went live
+  directly because `finishTurn` defaults to `hold=false`. It published 5 `products` and 4 `faqs`
+  (stock Unsplash photos, wording restating the owner brief, no prices) plus a theme palette and
+  rewritten menus. The 9 entries were unpublished to draft (kept for inspection, not deleted):
+  `/products/{balayage,haircut,root-touch-ups,bridal-hair-and-makeup,makeup-and-hairstyling}` and
+  their `/products/<slug>` pages now 404; `sitemap-products.xml` 404; `/sitemap.xml` lists only
+  `sitemap-front.xml` (8 routes). The product parity explanation was retracted
+  (`astrid/parity/explanations.json` is robots-only); parity `--gate switch` PASS with 1
+  explained diff (robots) in `astrid/parity/report-final.json`. Theme/menus from 11:39 remain live
+  pending decision.
   **Delete-after date for the legacy Worker `helloada-site-astridrincon`, its D1s (content
   `e82b4627-071a-4906-8124-0d9a1c2b6519`, Mailflare `26459b22-0e0b-47bd-a785-de66d0f916b4`) and
   R2 buckets (`helloada-site-ff8e9af06f56201f-{media,email,mail-files}`): 2027-01-01.**
