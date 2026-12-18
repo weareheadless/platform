@@ -1,4 +1,4 @@
-import { spawnSync } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -143,6 +143,11 @@ const EDITORIAL_BASE_URL = "http://editorial.test";
 const EDITORIAL_WRITE_TOKEN = "write-token";
 const LOOKUP_SERVICE_BASE_URL = "https://platform.test";
 const LOOKUP_SERVICE_TOKEN = "research-assessment-lookup-service-token";
+const LOOKUP_SERVICE_DENIED_TOKEN = "research-assessment-lookup-denied-token";
+const LOOKUP_SERVICE_TRANSPORT_TIMEOUT_SECONDS = 5;
+const LOOKUP_TRANSPORT_BRIDGE_TIMEOUT_MS = 60_000;
+const LOOKUP_TRANSPORT_MAX_STDIO_LINE_BYTES = 4 * 1024 * 1024;
+const LOOKUP_TRANSPORT_MAX_CALLBACKS = 1;
 const EDITORIAL_CHECKOUT = process.env.EDITORIAL_CHECKOUT?.trim() ?? "";
 const describeCrossRepo = EDITORIAL_CHECKOUT ? describe : describe.skip;
 
@@ -211,10 +216,15 @@ type CapturedEditorialRequest = {
 };
 type CapturedLookupServiceRequest = {
   method: string;
+  url: string;
   path: string;
   authorization: string | null;
   accept: string | null;
   contentType: string | null;
+  body: string;
+};
+type CapturedLookupServiceResponse = {
+  status: number;
   body: string;
 };
 type BridgeAssessmentResponse = {
@@ -222,6 +232,7 @@ type BridgeAssessmentResponse = {
   body: unknown;
   resolver_calls: Array<[string, string]>;
   environment_keys: string[];
+  lookup_transport_responses?: Array<{ status: number; body: string }>;
 };
 type ReaderName =
   | "readAssignments"
@@ -484,6 +495,236 @@ function runLookupBridge(
   return JSON.parse(result.stdout) as BridgeAssessmentResponse;
 }
 
+async function runLookupTransportBridge(input: {
+  checkout: string;
+  request: { method: string; path: string; headers: Record<string, string>; body: string };
+  lookupHandler: (request: Request) => Promise<Response>;
+  origin: string;
+  token: string;
+  timeoutSeconds: number;
+  onLookupRequest: (capture: CapturedLookupServiceRequest) => void;
+  onLookupResponse: (capture: CapturedLookupServiceResponse) => void;
+}): Promise<BridgeAssessmentResponse> {
+  const env = {
+    PATH: process.env.PATH ?? "",
+    PYTHONPATH: "src",
+    PYTHONDONTWRITEBYTECODE: "1",
+    PYTHONUTF8: "1",
+    TMPDIR: process.env.TMPDIR ?? "/tmp",
+  } as unknown as NodeJS.ProcessEnv;
+  const initialPayload = {
+    operation: "research_assessment",
+    mode: "platform_lookup_transport",
+    request: input.request,
+    clock: FRESH_NOW,
+    tenant: TENANT,
+    other_tenant: OTHER_TENANT,
+    lookup_transport: {
+      origin: input.origin,
+      token: input.token,
+      timeout: input.timeoutSeconds,
+    },
+  };
+  const child = spawn("python3", [HARNESS], {
+    cwd: input.checkout,
+    env,
+    stdio: ["pipe", "pipe", "pipe"],
+  });
+  let timedOut = false;
+  const timer = setTimeout(() => {
+    timedOut = true;
+    child.kill("SIGKILL");
+  }, LOOKUP_TRANSPORT_BRIDGE_TIMEOUT_MS);
+  let stderrBytes = 0;
+  child.stderr?.on("data", (chunk: Buffer) => {
+    stderrBytes += chunk.byteLength;
+    if (stderrBytes > LOOKUP_TRANSPORT_MAX_STDIO_LINE_BYTES) child.kill("SIGKILL");
+  });
+  child.stdin?.on("error", () => undefined);
+  const spawned = new Promise<void>((resolve, reject) => {
+    child.once("spawn", () => resolve());
+    child.once("error", () => reject(new Error("spawn failed")));
+  });
+  const closed = new Promise<void>((resolve) => {
+    child.once("close", () => resolve());
+    child.once("error", () => resolve());
+  });
+  const waitForClose = (ms: number): Promise<void> =>
+    new Promise<void>((resolve) => {
+      let settled = false;
+      const finish = (): void => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timeout);
+        resolve();
+      };
+      const timeout = setTimeout(finish, ms);
+      void closed.then(finish);
+    });
+  const reader = child.stdout![Symbol.asyncIterator]();
+  let buffered = Buffer.alloc(0);
+  let callbackCount = 0;
+  let result: BridgeAssessmentResponse | null = null;
+
+  const readLine = async (): Promise<Buffer> => {
+    while (true) {
+      const newline = buffered.indexOf(0x0a);
+      if (newline >= 0) {
+        const line = buffered.subarray(0, newline);
+        buffered = buffered.subarray(newline + 1);
+        if (line.byteLength > LOOKUP_TRANSPORT_MAX_STDIO_LINE_BYTES) {
+          throw new Error("line too large");
+        }
+        return line;
+      }
+      if (buffered.byteLength > LOOKUP_TRANSPORT_MAX_STDIO_LINE_BYTES) {
+        throw new Error("line too large");
+      }
+      const next = await reader.next();
+      if (next.done) {
+        if (buffered.byteLength === 0) throw new Error("bridge EOF");
+        const line = buffered;
+        buffered = Buffer.alloc(0);
+        if (line.byteLength > LOOKUP_TRANSPORT_MAX_STDIO_LINE_BYTES) {
+          throw new Error("line too large");
+        }
+        return line;
+      }
+      const value = next.value as Buffer | Uint8Array | string;
+      const bytes = typeof value === "string" ? Buffer.from(value) : Buffer.from(value);
+      buffered = buffered.byteLength === 0 ? bytes : Buffer.concat([buffered, bytes]);
+    }
+  };
+
+  const writeMessage = (message: unknown): void => {
+    if (!child.stdin || child.stdin.destroyed || child.stdin.writableEnded) {
+      throw new Error("bridge stdin closed");
+    }
+    const line = `${JSON.stringify(message)}\n`;
+    if (Buffer.byteLength(line, "utf8") > LOOKUP_TRANSPORT_MAX_STDIO_LINE_BYTES) {
+      throw new Error("line too large");
+    }
+    child.stdin.write(line);
+  };
+
+  try {
+    await spawned;
+    writeMessage(initialPayload);
+    while (true) {
+      const line = await readLine();
+      let parsed: unknown;
+      try {
+        parsed = JSON.parse(line.toString("utf8")) as unknown;
+      } catch {
+        throw new Error("invalid bridge JSON");
+      }
+      if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+        throw new Error("invalid bridge message");
+      }
+      const message = parsed as Record<string, unknown>;
+      if (message.type === "lookup_callback") {
+        if (callbackCount >= LOOKUP_TRANSPORT_MAX_CALLBACKS) {
+          throw new Error("callback limit exceeded");
+        }
+        callbackCount += 1;
+        const rawRequest = message.request;
+        if (!rawRequest || typeof rawRequest !== "object" || Array.isArray(rawRequest)) {
+          throw new Error("invalid callback request");
+        }
+        const request = rawRequest as Record<string, unknown>;
+        if (
+          request.method !== "POST" ||
+          typeof request.url !== "string" ||
+          !request.url ||
+          typeof request.bodyBase64 !== "string" ||
+          !request.headers ||
+          typeof request.headers !== "object" ||
+          Array.isArray(request.headers)
+        ) {
+          throw new Error("invalid callback request");
+        }
+        const headerEntries = Object.entries(request.headers as Record<string, unknown>);
+        if (headerEntries.some(([, value]) => typeof value !== "string")) {
+          throw new Error("invalid callback headers");
+        }
+        const bodyBytes = Buffer.from(request.bodyBase64, "base64");
+        if (bodyBytes.byteLength > 1024 * 1024) throw new Error("callback body too large");
+        const headers = new Headers();
+        for (const [name, value] of headerEntries) headers.append(name, value as string);
+        const callbackURL = new URL(request.url);
+        const callbackRequest = new Request(callbackURL, {
+          method: request.method,
+          headers,
+          body: bodyBytes,
+        });
+        input.onLookupRequest({
+          method: callbackRequest.method,
+          url: callbackRequest.url,
+          path: callbackURL.pathname,
+          authorization: callbackRequest.headers.get("authorization"),
+          accept: callbackRequest.headers.get("accept"),
+          contentType: callbackRequest.headers.get("content-type"),
+          body: bodyBytes.toString("utf8"),
+        });
+        let responseStatus: number;
+        let responseHeaders: Record<string, string>;
+        let responseBytes: Uint8Array;
+        try {
+          const response = await input.lookupHandler(callbackRequest);
+          responseStatus = response.status;
+          responseHeaders = Object.fromEntries(response.headers.entries());
+          responseBytes = new Uint8Array(await response.arrayBuffer());
+          if (responseBytes.byteLength > 1024 * 1024) throw new Error("response too large");
+        } catch {
+          responseStatus = 503;
+          responseHeaders = {
+            "content-type": "application/json",
+            "cache-control": "no-store, max-age=0",
+          };
+          responseBytes = new TextEncoder().encode(JSON.stringify({ error: "lookup_unavailable" }));
+        }
+        const responseBody = new TextDecoder().decode(responseBytes);
+        input.onLookupResponse({ status: responseStatus, body: responseBody });
+        writeMessage({
+          type: "lookup_callback_response",
+          status: responseStatus,
+          headers: responseHeaders,
+          bodyBase64: Buffer.from(responseBytes).toString("base64"),
+        });
+        continue;
+      }
+      if (
+        typeof message.status !== "number" ||
+        !Array.isArray(message.resolver_calls) ||
+        !Array.isArray(message.environment_keys)
+      ) {
+        throw new Error("invalid bridge result");
+      }
+      result = message as unknown as BridgeAssessmentResponse;
+      break;
+    }
+  } catch {
+    throw new Error(
+      timedOut
+        ? "Editorial lookup transport bridge timed out"
+        : "Editorial lookup transport bridge failed",
+    );
+  } finally {
+    clearTimeout(timer);
+    child.stdin?.end();
+    if (child.exitCode === null && child.signalCode === null) {
+      await waitForClose(1000);
+      if (child.exitCode === null && child.signalCode === null) child.kill("SIGKILL");
+      await waitForClose(1000);
+    }
+    child.stdin?.destroy();
+    child.stdout?.destroy();
+    child.stderr?.destroy();
+  }
+  if (!result) throw new Error("Editorial lookup transport bridge failed");
+  return result;
+}
+
 function createBridgeEditorialClient(input: {
   checkout: string;
   timeline: string[];
@@ -491,7 +732,9 @@ function createBridgeEditorialClient(input: {
   bridgeResponses: BridgeAssessmentResponse[];
   bridgeLookups: ResearchAssessmentLookupResponse[];
   lookupServiceRequests: CapturedLookupServiceRequest[];
+  lookupServiceResponses: CapturedLookupServiceResponse[];
   lookupReads: PlatformResearchAssessmentReads;
+  transportToken?: string;
 }): HttpEditorialResearchAssessmentClient {
   const lookupHandler = createResearchAssessmentLookupServiceHandler({
     producer: createPlatformResearchAssessmentLookup(input.lookupReads),
@@ -520,49 +763,28 @@ function createBridgeEditorialClient(input: {
       hasSignal: init?.signal instanceof AbortSignal,
     });
     input.timeline.push(`editorial:${method}:${url.pathname}${url.search}`);
-    // The test bridge independently calls Platform's unregistered authenticated lookup service
-    // with the assessment scope it observed; no lookup JSON comes from the executor or request.
-    const requestBody = JSON.parse(body) as { tenantId?: unknown; runId?: unknown };
-    const lookupTenantId = typeof requestBody.tenantId === "string" ? requestBody.tenantId : "";
-    const lookupRunId = typeof requestBody.runId === "string" ? requestBody.runId : "";
-    const lookupBody = JSON.stringify({ tenantId: lookupTenantId, runId: lookupRunId });
-    const lookupRequest = new Request(
-      `${LOOKUP_SERVICE_BASE_URL}${RESEARCH_ASSESSMENT_LOOKUP_SERVICE_PATH}`,
-      {
-        method: "POST",
-        headers: {
-          authorization: `Bearer ${LOOKUP_SERVICE_TOKEN}`,
-          accept: "application/json",
-          "content-type": "application/json",
-        },
-        body: lookupBody,
-      },
-    );
-    input.lookupServiceRequests.push({
-      method: lookupRequest.method,
-      path: new URL(lookupRequest.url).pathname,
-      authorization: lookupRequest.headers.get("authorization"),
-      accept: lookupRequest.headers.get("accept"),
-      contentType: lookupRequest.headers.get("content-type"),
-      body: lookupBody,
-    });
-    const lookupResponse = await lookupHandler(lookupRequest);
-    if (lookupResponse.status !== 200) {
-      throw new Error("platform research assessment lookup unavailable");
-    }
-    const lookup = JSON.parse(await lookupResponse.text()) as ResearchAssessmentLookupResponse | null;
-    if (!lookup) throw new Error("platform research assessment lookup unavailable");
-    input.bridgeLookups.push(lookup);
-    const bridge = runLookupBridge(
-      input.checkout,
-      {
+    const bridge = await runLookupTransportBridge({
+      checkout: input.checkout,
+      request: {
         method,
         path: `${url.pathname}${url.search}`,
         headers: Object.fromEntries(headers.entries()),
         body,
       },
-      lookup,
-    );
+      lookupHandler,
+      origin: LOOKUP_SERVICE_BASE_URL,
+      token: input.transportToken ?? LOOKUP_SERVICE_TOKEN,
+      timeoutSeconds: LOOKUP_SERVICE_TRANSPORT_TIMEOUT_SECONDS,
+      onLookupRequest: (capture) => input.lookupServiceRequests.push(capture),
+      onLookupResponse: (capture) => {
+        input.lookupServiceResponses.push(capture);
+        if (capture.status === 200) {
+          input.bridgeLookups.push(
+            JSON.parse(capture.body) as ResearchAssessmentLookupResponse,
+          );
+        }
+      },
+    });
     input.bridgeResponses.push(bridge);
     return new Response(JSON.stringify(bridge.body ?? null), {
       status: bridge.status,
@@ -2386,6 +2608,7 @@ describeCrossRepo(
       const bridgeResponses: BridgeAssessmentResponse[] = [];
       const bridgeLookups: ResearchAssessmentLookupResponse[] = [];
       const lookupServiceRequests: CapturedLookupServiceRequest[] = [];
+      const lookupServiceResponses: CapturedLookupServiceResponse[] = [];
       const editorialClient = createBridgeEditorialClient({
         checkout,
         timeline,
@@ -2393,6 +2616,7 @@ describeCrossRepo(
         bridgeResponses,
         bridgeLookups,
         lookupServiceRequests,
+        lookupServiceResponses,
         lookupReads: lookupReads.reads,
       });
       const mappingScopes: ResearchAssessmentMappingScope[] = [];
@@ -2480,6 +2704,7 @@ describeCrossRepo(
       expect(bridgeResponses).toHaveLength(0);
       expect(bridgeLookups).toHaveLength(0);
       expect(lookupServiceRequests).toHaveLength(0);
+      expect(lookupServiceResponses).toHaveLength(0);
       expect(lookupCalls).toHaveLength(0);
       const routerDeps: ContentJobQueueRouterDeps = {
         assessment: {
@@ -2589,19 +2814,26 @@ describeCrossRepo(
         siteId: SITE,
       });
       expect(bridgeLookups[0]!.assignments[0]?.coverage).not.toHaveProperty("topicIdentity");
-      expect(lookupServiceRequests).toEqual([
-        {
-          method: "POST",
-          path: RESEARCH_ASSESSMENT_LOOKUP_SERVICE_PATH,
-          authorization: `Bearer ${LOOKUP_SERVICE_TOKEN}`,
-          accept: "application/json",
-          contentType: "application/json",
-          body: JSON.stringify({ tenantId: TENANT, runId: INDEPENDENT_RUN_ID }),
-        },
-      ]);
+      expect(lookupServiceRequests).toHaveLength(1);
+      const callbackRequest = lookupServiceRequests[0]!;
+      expect(callbackRequest).toMatchObject({
+        method: "POST",
+        url: `${LOOKUP_SERVICE_BASE_URL}${RESEARCH_ASSESSMENT_LOOKUP_SERVICE_PATH}`,
+        path: RESEARCH_ASSESSMENT_LOOKUP_SERVICE_PATH,
+        authorization: `Bearer ${LOOKUP_SERVICE_TOKEN}`,
+        accept: "application/json",
+        contentType: "application/json",
+      });
+      const callbackBody = JSON.parse(callbackRequest.body) as Record<string, unknown>;
+      expect(callbackBody).toEqual({ tenantId: TENANT, runId: INDEPENDENT_RUN_ID });
+      expect(Object.keys(callbackBody).sort()).toEqual(["runId", "tenantId"]);
+      expect(lookupServiceResponses).toHaveLength(1);
+      expect(lookupServiceResponses[0]!.status).toBe(200);
+      expect(JSON.parse(lookupServiceResponses[0]!.body)).toEqual(bridgeLookups[0]);
       expect(JSON.stringify(bridgeResponses)).not.toContain(LOOKUP_SERVICE_TOKEN);
       expect(bridgeResponses).toHaveLength(1);
       expect(bridgeResponses[0]!.status).toBe(200);
+      expect(bridgeResponses[0]!.lookup_transport_responses).toEqual(lookupServiceResponses);
       expect(bridgeResponses[0]!.resolver_calls).toEqual([[TENANT, INDEPENDENT_RUN_ID]]);
       expect(editorialRequests).toHaveLength(1);
       const editorialRequest = editorialRequests[0]!;
@@ -2893,6 +3125,7 @@ describeCrossRepo(
       expect(bridgeResponses).toHaveLength(1);
       expect(bridgeLookups).toHaveLength(1);
       expect(lookupServiceRequests).toHaveLength(1);
+      expect(lookupServiceResponses).toHaveLength(1);
       expect(lookupCalls).toHaveLength(4);
 
       // Expired post-start assessment is reconciled directly by the bounded recovery service:
@@ -3007,6 +3240,7 @@ describeCrossRepo(
       expect(bridgeResponses).toHaveLength(1);
       expect(bridgeLookups).toHaveLength(1);
       expect(lookupServiceRequests).toHaveLength(1);
+      expect(lookupServiceResponses).toHaveLength(1);
       expect(lookupCalls).toHaveLength(4);
       expect(
         await readResearchAssessmentRunForCustomer(
@@ -3016,6 +3250,199 @@ describeCrossRepo(
           created.admitted.run.id,
         ),
       ).toEqual(held);
+    }, 300_000);
+
+    it("returns safe unavailable with one denied callback and persists no recommendation", async () => {
+      const checkout = requireEditorialCheckout();
+      const { database, sqlite } = assessmentDatabase();
+      seedTwoTenants(sqlite);
+      const fixture = loadFixture();
+      const job = await createManualJob(database);
+      const captured: ContentJobMessage[] = [];
+      const admission = await requestManualResearchAssessmentAdmission(
+        {
+          database,
+          authorizedCustomer: { customerId: TENANT },
+          jobId: job.id,
+          requestId: "exec-denied-callback",
+        },
+        {
+          resolveAssignment: async () => [resolvedAssignmentCandidate(fixture, job)],
+          send: async (message) => {
+            captured.push(message);
+          },
+          now: () => NOW_MS,
+        },
+      );
+      expect(admission.state).toBe("queued");
+      if (admission.state !== "queued") return;
+      expect(captured).toHaveLength(1);
+      const created = {
+        job,
+        admitted: admission.record,
+        run: admission.record.run,
+        message: captured[0]!,
+      };
+
+      const timeline: string[] = [];
+      const { fetchImpl, requests: providerRequests } = serveProviderFixture(fixture, timeline);
+      const provider = providerClient(fetchImpl);
+      const lookupReads = syntheticReads();
+      const editorialRequests: CapturedEditorialRequest[] = [];
+      const bridgeResponses: BridgeAssessmentResponse[] = [];
+      const bridgeLookups: ResearchAssessmentLookupResponse[] = [];
+      const lookupServiceRequests: CapturedLookupServiceRequest[] = [];
+      const lookupServiceResponses: CapturedLookupServiceResponse[] = [];
+      const editorialClient = createBridgeEditorialClient({
+        checkout,
+        timeline,
+        editorialRequests,
+        bridgeResponses,
+        bridgeLookups,
+        lookupServiceRequests,
+        lookupServiceResponses,
+        lookupReads: lookupReads.reads,
+        transportToken: LOOKUP_SERVICE_DENIED_TOKEN,
+      });
+      let genericCalls = 0;
+      const genericExecutor: ContentJobQueueGenericExecutor = async () => {
+        genericCalls += 1;
+        throw new Error("generic executor must not be called for an assessment");
+      };
+      const routed = await routeContentJobMessage(
+        { database, message: created.message },
+        {
+          assessment: {
+            provider,
+            editorial: editorialClient,
+            trustedReads: trustedReadsFor(created.admitted.run, fixture),
+            now: () => NOW_MS,
+          },
+          genericExecutor,
+          now: () => NOW_MS,
+        },
+      );
+      expect(routed.route).toBe("assessment");
+      if (routed.route !== "assessment") return;
+      expect(genericCalls).toBe(0);
+      expect(routed.outcome).toEqual({ state: "failed", reason: "editorial_unavailable" });
+      expect(timeline).toEqual([
+        `provider:GET:${fixture.requests.legacy.path}`,
+        `provider:GET:${fixture.requests.companion.path}`,
+        "editorial:POST:/v1/research-assessments",
+      ]);
+      expect(providerRequests).toHaveLength(2);
+      expect(editorialRequests).toHaveLength(1);
+      expect(bridgeLookups).toHaveLength(0);
+      expect(lookupReads.calls).toHaveLength(0);
+      expect(lookupServiceRequests).toHaveLength(1);
+      const callbackRequest = lookupServiceRequests[0]!;
+      expect(callbackRequest).toMatchObject({
+        method: "POST",
+        url: `${LOOKUP_SERVICE_BASE_URL}${RESEARCH_ASSESSMENT_LOOKUP_SERVICE_PATH}`,
+        path: RESEARCH_ASSESSMENT_LOOKUP_SERVICE_PATH,
+        authorization: `Bearer ${LOOKUP_SERVICE_DENIED_TOKEN}`,
+        accept: "application/json",
+        contentType: "application/json",
+      });
+      expect(JSON.parse(callbackRequest.body)).toEqual({
+        tenantId: TENANT,
+        runId: INDEPENDENT_RUN_ID,
+      });
+      expect(lookupServiceResponses).toEqual([
+        { status: 403, body: JSON.stringify({ error: "forbidden" }) },
+      ]);
+      expect(bridgeResponses).toHaveLength(1);
+      expect(bridgeResponses[0]!.status).toBe(503);
+      expect(bridgeResponses[0]!.body).toEqual({ error: "assessment context unavailable" });
+      expect(bridgeResponses[0]!.resolver_calls).toEqual([[TENANT, INDEPENDENT_RUN_ID]]);
+      expect(bridgeResponses[0]!.lookup_transport_responses).toEqual(lookupServiceResponses);
+      expect(JSON.stringify(bridgeResponses)).not.toContain(LOOKUP_SERVICE_TOKEN);
+      expect(JSON.stringify(bridgeResponses)).not.toContain(LOOKUP_SERVICE_DENIED_TOKEN);
+
+      const stored = await readResearchAssessmentRunForCustomer(
+        database,
+        TENANT,
+        created.job.id,
+        created.admitted.run.id,
+      );
+      expect(stored).toMatchObject({
+        run: {
+          id: created.admitted.run.id,
+          jobId: created.job.id,
+          outcome: "running",
+          stage: RESEARCH_ASSESSMENT_INFLIGHT_STAGE,
+          attempt: 1,
+          leaseOwner: admission.record.run.leaseOwner,
+          reasonCode: null,
+          reasonDetail: null,
+          finishedAt: null,
+        },
+        dispatch: {
+          leaseOwner: admission.record.run.leaseOwner,
+          attempt: 1,
+        },
+        result: null,
+      });
+      expect(stored!.dispatch).not.toBeNull();
+      expectNoArtifactApprovalOrDelivery(stored!.run);
+      const raw = rawAssessmentJson(sqlite, created.admitted.run.id);
+      expect(raw).toMatchObject({
+        stage: RESEARCH_ASSESSMENT_INFLIGHT_STAGE,
+        outcome: "running",
+        reasonCode: null,
+        assessment: null,
+        approvalHash: null,
+        externalEntryId: null,
+      });
+      expect(raw.resultJson).toBeNull();
+      expect(
+        await readResearchAssessmentJobSummary(
+          database,
+          TENANT,
+          created.job.id,
+          created.admitted.run.id,
+          () => NOW_MS,
+        ),
+      ).toEqual({
+        state: "available",
+        summary: {
+          status: "assessing",
+          title: "Assessing",
+          detail: "The Editorial research assessment is in progress.",
+        },
+      });
+      const receiptHref = researchAssessmentReceiptHref(
+        TENANT,
+        created.job.id,
+        created.admitted.run.id,
+      );
+      const executionId =
+        new URL(receiptHref, "https://platform.test").searchParams.get(
+          RESEARCH_ASSESSMENT_RECEIPT_QUERY_PARAM,
+        ) ?? "";
+      const receipt = await loadResearchAssessmentReceipt(
+        database,
+        TENANT,
+        created.job.id,
+        executionId,
+        () => NOW_MS + 1,
+      );
+      expect(receipt).toEqual({
+        state: "available",
+        summary: {
+          status: "assessing",
+          title: "Assessing",
+          detail: "The Editorial research assessment is in progress.",
+        },
+      });
+      const receiptHtml = renderToStaticMarkup(ResearchAssessmentReceipt({ receipt }));
+      expect(receiptHtml).toContain("Assessing");
+      expect(receiptHtml).not.toContain("Editorial suggests");
+      expect(receiptHtml).not.toContain("skip_coverage_current");
+      expect(receiptHtml).not.toContain(FINDING_VALUE);
+      expect(receiptHtml).not.toContain(LOOKUP_SERVICE_DENIED_TOKEN);
+      expect(receiptHtml).not.toContain(LOOKUP_SERVICE_TOKEN);
     }, 300_000);
   },
 );

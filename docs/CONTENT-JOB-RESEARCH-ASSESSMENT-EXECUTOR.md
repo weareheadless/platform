@@ -16,9 +16,16 @@ producer:
   consumer helper. Always-on tests use a strict Editorial stub and the fixture provider fetch
   double; the configured suite (`EDITORIAL_CHECKOUT`) passes the real
   `HttpEditorialResearchAssessmentClient` directly through its actual `assess` method and uses
-  Editorial's existing offline FastAPI resolver bridge. The test fetch bridge independently calls
-  Platform's unregistered authenticated `POST /v1/research-assessment-lookups` service handler
-  (built over `createPlatformResearchAssessmentLookup` and separate trusted reads).
+  Editorial's existing offline FastAPI router with Editorial `e9c4ccd`'s real
+  `create_platform_lookup_transport` over `httpx.MockTransport`. The MockTransport handler sends
+  the transport's actual `POST https://platform.test/v1/research-assessment-lookups` request over
+  bounded two-way stdio to the Node test bridge; Node calls Platform's unregistered authenticated
+  service handler (built over `createPlatformResearchAssessmentLookup` and separate trusted reads)
+  and returns the exact handler status/headers/body to Python. No lookup is precomputed in the
+  outer fetch. Socket calls remain denied, tokens are synthetic only, the Editorial transport and
+  Node child have bounded timeouts/line/response/callback limits with cleanup, and no sensitive
+  request, token or child output is logged. Legacy `platform_lookup` and `trusted` harness cases
+  remain for the other configured tests.
 - `apps/web/tests/fixtures/research-assessment-run-columns.sql` — the proposed additive SQL from
   `a21755d`, applied only to an in-memory test database after the real migrations.
 - `docs/CONTENT-JOB-RESEARCH-ASSESSMENT-PERSISTENCE.md` and
@@ -85,10 +92,12 @@ For a fresh `research_assessment_claimed` delivery the executor:
    Editorial POST;
 6. calls the actual Editorial client `assess({ tenantId, runId, handoff })` exactly once. The
    Editorial resolver obtains its trusted `research-assessment-lookup/1` context independently
-   through Platform's unregistered authenticated `POST /v1/research-assessment-lookups` service
-   handler; in the configured proof the test fetch bridge calls that handler from separate trusted
-   reads using the authenticated request scope. Lookup JSON is never in the request body, executor
-   dependencies or executor client input;
+   through its opt-in `create_platform_lookup_transport` calling Platform's unregistered
+   authenticated `POST /v1/research-assessment-lookups` service handler. In the configured proof
+   that transport's actual `httpx.MockTransport` request travels over bounded two-way stdio to the
+   Node test bridge, which calls the handler from separate trusted reads and returns the exact
+   handler status/headers/body to Python. Lookup JSON is never in the assessment request body,
+   executor dependencies, executor client input or precomputed by the outer fetch;
 7. validates the returned assessment tenant/run against the durable provider assignment before
    persistence;
 8. reads the clock fresh again and calls `recordResearchAssessmentResult` under the pinned dispatch
@@ -198,19 +207,27 @@ fixture SQL and proves:
     assignment resolution -> internally derived digest -> admitted and captured message with exact
     receipt link returned immediately), then routed through the isolated queue router, with the real
     `HttpMarketIntelligenceClient` and real `HttpEditorialResearchAssessmentClient` passed directly
-    as its actual `assess` method, the checked-in provider fixture fetch double, and the test fetch
-    bridge independently calling the authenticated
-    `POST /v1/research-assessment-lookups` handler from separate trusted reads using the strict
-    `{ tenantId, runId }` body. It asserts the handler request method/path/bearer/headers/body, the
-    POST body has only the four allowed fields (no lookup/coverage/profile/secret), the resolver is
-    called once, exactly one authenticated Editorial POST and two authenticated provider GETs
-    occur, the held result is persisted and read back scoped, the
+    as its actual `assess` method, the checked-in provider fixture fetch double, Editorial's real
+    mounted router with `create_platform_lookup_transport` and `httpx.MockTransport`, and the test
+    Node bridge handling the transport's actual callback request over bounded two-way stdio. It
+    asserts one independent authenticated callback with the exact `POST` path/headers/strict
+    `{ tenantId, runId }` body, the handler's exact status/body returned to Python, the POST body
+    has only the four allowed fields (no lookup/coverage/profile/secret), the resolver is called
+    once, exactly one authenticated Editorial POST and two authenticated provider GETs occur, the
+    held result is persisted and read back scoped, the
     isolated Jobs summary read model returns the safe Editorial-attributed plain-language
     recommendation with zero new service calls, the isolated receipt link/loader/server component
     and actual job-detail page query show queued before executor calls and the same exact-execution
     link shows the Editorial recommendation after completion even with a newer run on the job,
     cross-tenant and missing ids render one indistinguishable unavailable receipt with no internal
     ids/controls/raw reasons, and duplicate/cross-customer deliveries make no extra calls.
+13. **Denied callback:** a second configured test sends the synthetic denied bearer through the
+    same real Editorial transport. The Node handler rejects it before producer reads and returns
+    the exact `403 {"error":"forbidden"}` to Python; Editorial returns its generic `503`; the
+    executor returns `failed`/`editorial_unavailable` and persists no result/recommendation. The
+    run remains `running` at inflight with its pinned dispatch, and the scoped receipt/summary
+    truthfully reports `Assessing` with no recommendation. Exactly one independent callback, two
+    provider GETs and one Editorial POST occur.
 
 Run from `apps/web`:
 

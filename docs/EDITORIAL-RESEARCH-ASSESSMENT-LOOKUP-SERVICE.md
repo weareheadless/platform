@@ -106,14 +106,22 @@ request body is read or the producer is invoked.
 
 The configured test bridges prove independence from the executor/consumer:
 
-- In the executor proof, the Editorial fetch bridge observes the assessment POST's authenticated
-  `(tenantId, runId)`, then independently sends an authenticated
-  `POST /v1/research-assessment-lookups` request to this handler from separate trusted reads. The
-  test asserts the exact method/path, dedicated bearer, JSON headers and strict two-field body; the
-  executor receives no lookup producer or handler; pre-call rejections make zero service requests,
-  and duplicates make no additional request.
+- In the current executor configured proof, Editorial's real `create_platform_lookup_transport`
+  (`e9c4ccd`) builds its actual async `POST https://platform.test/v1/research-assessment-lookups`
+  request through `httpx.MockTransport`. The MockTransport handler serializes that request over
+  bounded two-way stdio to Node; the Node bridge invokes this handler with the reconstructed
+  request and returns the exact handler status/headers/body to Python. The outer Editorial fetch
+  does not precompute lookup. The test asserts one independent callback, exact method/URL/bearer/
+  JSON headers/strict two-field body, exact returned status/body, four scoped reads, two provider
+  GETs, one Editorial POST and receipt proof; pre-call rejections make zero callbacks and
+  duplicates make no additional callback. Legacy `platform_lookup`/`trusted` harness cases remain.
+- A denied-callback configured test sends a synthetic wrong token through the same real transport;
+  the handler returns `403 {"error":"forbidden"}` before reads, the exact status/body reaches
+  Python, Editorial returns generic unavailable, and the executor persists no recommendation
+  (run remains inflight; receipt shows `Assessing`).
 - The acceptance rehearsal consumer no longer accepts or resolves lookup; its test boundary makes
-  the same independent authenticated handler call before invoking Editorial's resolver.
+  an independent authenticated handler call before invoking Editorial's resolver (legacy direct
+  handler harness case).
 - The lookup cross-repo happy path obtains producer JSON through this handler. The deliberate
   ambiguous/foreign-lookup defense-in-depth cases still feed malformed lookup JSON directly to
   Editorial's resolver to prove its own generic `503`.

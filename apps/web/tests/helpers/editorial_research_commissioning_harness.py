@@ -12,6 +12,8 @@ ASGI, no sockets). It copies or reimplements neither path.
 
 from __future__ import annotations
 
+import base64
+import hashlib
 import json
 import os
 import socket
@@ -43,6 +45,30 @@ from editorial.providers.research_commissioning import (  # noqa: E402
 )
 
 HANDOFF_SCHEMA = "platform-market-intelligence-handoff/1"
+MAX_STDIO_LINE_BYTES = 4 * 1024 * 1024
+
+
+def _read_stdio_message() -> dict[str, Any]:
+    """Read one bounded newline-delimited JSON message from the Node bridge."""
+    raw = sys.stdin.buffer.readline(MAX_STDIO_LINE_BYTES + 1)
+    if not raw or len(raw) > MAX_STDIO_LINE_BYTES:
+        raise ValueError("invalid or oversized bridge message")
+    try:
+        decoded = json.loads(raw.decode("utf-8"))
+    except Exception:  # noqa: BLE001 - malformed bridge protocol is fatal
+        raise ValueError("invalid bridge JSON") from None
+    if not isinstance(decoded, dict):
+        raise ValueError("bridge message must be an object")
+    return decoded
+
+
+def _write_stdio_message(message: dict[str, Any]) -> None:
+    """Write one bounded newline-delimited JSON message to the Node bridge."""
+    raw = (json.dumps(message, ensure_ascii=False) + "\n").encode("utf-8")
+    if len(raw) > MAX_STDIO_LINE_BYTES:
+        raise ValueError("oversized bridge message")
+    sys.stdout.buffer.write(raw)
+    sys.stdout.buffer.flush()
 
 
 def _jsonable(value: Any) -> Any:
@@ -173,10 +199,16 @@ def _summarize(result: Any, expectations: dict[str, Any]) -> dict[str, Any]:
 def _run_research_assessment(data: dict[str, Any]) -> dict[str, Any]:
     """Drive Editorial's opt-in POST /v1/research-assessments via FastAPI TestClient.
 
-    Two test-only context modes are supported:
+    Three test-only context modes are supported:
     - ``platform_lookup``: a strict JSON ``lookup`` object (or null) is supplied to
       Editorial's real ``create_platform_context_resolver`` and mounted on the router. This
-      proves the Platform TS lookup producer JSON over the actual resolver boundary.
+      proves the Platform TS lookup producer JSON over the actual resolver boundary (legacy
+      precomputed-lookup harness case).
+    - ``platform_lookup_transport``: Editorial's real opt-in
+      ``create_platform_lookup_transport`` performs its actual async HTTP request through
+      ``httpx.MockTransport``. The MockTransport handler sends that request over bounded
+      two-way stdio to the Node bridge, which invokes Platform's service handler and returns
+      its exact status/headers/body; the transport then resolves the lookup itself.
     - default ``trusted``: trusted context (including the expected companion digest) is a
       separate harness input, never read from the HTTP request or Platform handoff.
 
@@ -220,6 +252,7 @@ def _run_research_assessment(data: dict[str, Any]) -> dict[str, Any]:
         return parsed
 
     resolver_calls: list[list[str]] = []
+    lookup_transport_responses: list[dict[str, Any]] = []
     mode = data.get("mode", "trusted")
 
     if mode == "platform_lookup":
@@ -247,6 +280,114 @@ def _run_research_assessment(data: dict[str, Any]) -> dict[str, Any]:
 
         resolver = create_platform_context_resolver(
             lookup=injected_lookup,
+            clock=lambda: clock_value,
+        )
+    elif mode == "platform_lookup_transport":
+        tenant = data.get("tenant")
+        if not isinstance(tenant, str):
+            raise ValueError("platform_lookup_transport mode needs a tenant string")
+        other_tenant = data.get("other_tenant", "other_tenant")
+        if not isinstance(other_tenant, str):
+            raise ValueError("other_tenant must be a string")
+        clock_value = aware(data.get("clock"))
+        transport_config = data.get("lookup_transport")
+        if not isinstance(transport_config, dict):
+            raise ValueError("platform_lookup_transport mode needs a lookup_transport object")
+        origin = transport_config.get("origin")
+        token = transport_config.get("token")
+        timeout = transport_config.get("timeout")
+        if not isinstance(origin, str) or not isinstance(token, str):
+            raise ValueError("lookup_transport needs synthetic origin and token strings")
+        if isinstance(timeout, bool) or not isinstance(timeout, (int, float)):
+            raise ValueError("lookup_transport needs a numeric timeout")
+
+        import httpx
+
+        from editorial.research_assessment_lookup_transport import (
+            MAX_RESPONSE_BYTES,
+            create_platform_lookup_transport,
+        )
+        from editorial.research_assessment_resolver import create_platform_context_resolver
+
+        callback_count = 0
+        max_callback_request_bytes = 1024 * 1024
+
+        async def stdio_callback_handler(request: httpx.Request) -> httpx.Response:
+            nonlocal callback_count
+            if callback_count >= 1:
+                raise ValueError("lookup callback limit exceeded")
+            callback_count += 1
+            request_body = request.content
+            if len(request_body) > max_callback_request_bytes:
+                raise ValueError("lookup callback request too large")
+            callback_headers = {
+                name: value for name, value in request.headers.items()
+            }
+            _write_stdio_message(
+                {
+                    "type": "lookup_callback",
+                    "request": {
+                        "method": request.method,
+                        "url": str(request.url),
+                        "headers": callback_headers,
+                        "bodyBase64": base64.b64encode(request_body).decode("ascii"),
+                    },
+                }
+            )
+            response_message = _read_stdio_message()
+            if response_message.get("type") != "lookup_callback_response":
+                raise ValueError("invalid lookup callback response")
+            status = response_message.get("status")
+            response_headers = response_message.get("headers")
+            body_base64 = response_message.get("bodyBase64")
+            if (
+                isinstance(status, bool)
+                or not isinstance(status, int)
+                or not 100 <= status <= 599
+                or not isinstance(response_headers, dict)
+                or any(
+                    not isinstance(key, str) or not isinstance(value, str)
+                    for key, value in response_headers.items()
+                )
+                or not isinstance(body_base64, str)
+            ):
+                raise ValueError("invalid lookup callback response fields")
+            try:
+                response_body = base64.b64decode(body_base64, validate=True)
+            except Exception:  # noqa: BLE001 - malformed bridge bytes are fatal
+                raise ValueError("invalid lookup callback body") from None
+            if len(response_body) > MAX_RESPONSE_BYTES:
+                raise ValueError("lookup callback response too large")
+            response = httpx.Response(
+                status_code=status,
+                headers=response_headers,
+                content=response_body,
+            )
+            try:
+                response_text = response_body.decode("utf-8")
+            except UnicodeDecodeError:
+                response_text = ""
+            lookup_transport_responses.append(
+                {
+                    "status": response.status_code,
+                    "body": response_text,
+                }
+            )
+            return response
+
+        lookup_transport = create_platform_lookup_transport(
+            origin=origin,
+            token=token,
+            timeout=timeout,
+            transport=httpx.MockTransport(stdio_callback_handler),
+        )
+
+        async def tracked_lookup(tenant_id: str, run_id: str) -> Any:
+            resolver_calls.append([tenant_id, run_id])
+            return await lookup_transport(tenant_id, run_id)
+
+        resolver = create_platform_context_resolver(
+            lookup=tracked_lookup,
             clock=lambda: clock_value,
         )
     elif mode == "trusted":
@@ -371,12 +512,15 @@ def _run_research_assessment(data: dict[str, Any]) -> dict[str, Any]:
                 response_body = response.json() if response.content else None
             except Exception:  # noqa: BLE001 - non-JSON error surface
                 response_body = None
-            return {
+            output = {
                 "status": response.status_code,
                 "body": response_body,
                 "resolver_calls": resolver_calls,
                 "environment_keys": sorted(os.environ.keys()),
             }
+            if mode == "platform_lookup_transport":
+                output["lookup_transport_responses"] = lookup_transport_responses
+            return output
 
 
 def _run_commissioning(data: dict[str, Any]) -> dict[str, Any]:
@@ -442,13 +586,14 @@ def _run_commissioning(data: dict[str, Any]) -> dict[str, Any]:
 
 
 def main() -> int:
-    data = json.load(sys.stdin)
+    data = _read_stdio_message()
     if data.get("operation") == "research_assessment":
         output = _run_research_assessment(data)
     else:
         output = _run_commissioning(data)
     json.dump(output, sys.stdout, ensure_ascii=False)
     sys.stdout.write("\n")
+    sys.stdout.flush()
     return 0
 
 
