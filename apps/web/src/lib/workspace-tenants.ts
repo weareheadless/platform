@@ -65,6 +65,7 @@ type Row = {
 
 function hostingOf(provider: string, hosting: string | null | undefined): "platform" | "wix" | "worker" {
   if (provider === "wix" && (hosting === null || hosting === undefined || hosting === "platform")) return "wix";
+  if (provider === "worker" && (hosting === null || hosting === undefined || hosting === "platform")) return "worker";
   if (hosting === "platform" || hosting === "wix" || hosting === "worker") return hosting;
   return provider === "wix" ? "wix" : "platform";
 }

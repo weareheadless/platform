@@ -319,6 +319,7 @@ export async function readWixAppId(database: D1Database, siteId: string): Promis
 export function siteHosting(site: { provider: string; hosting?: string | null }): "platform" | "wix" | "worker" {
   // Rows written before migration 0059 (or fixtures that omit hosting) keep their provider meaning.
   if (site.provider === "wix" && (site.hosting === null || site.hosting === undefined || site.hosting === "platform")) return "wix";
+  if (site.provider === "worker" && (site.hosting === null || site.hosting === undefined || site.hosting === "platform")) return "worker";
   if (site.hosting === "platform" || site.hosting === "wix" || site.hosting === "worker") return site.hosting;
   return site.provider === "wix" ? "wix" : "platform";
 }

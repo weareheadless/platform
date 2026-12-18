@@ -81,6 +81,19 @@ function failedDocument(message: string): string {
   </div></body></html>`;
 }
 
+/** What the frame shows when a worker site's preview D1 snapshot has never been refreshed. */
+function refreshNeededDocument(message: string): string {
+  const safe = message.replace(/[<>&]/g, (char) => ({ "<": "&lt;", ">": "&gt;", "&": "&amp;" })[char] ?? char).slice(0, 300);
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="robots" content="noindex"><style>
+  body{margin:0;min-height:100vh;display:grid;place-items:center;background:#0b0f13;color:#d5dde5;font:15px/1.6 ui-sans-serif,system-ui,sans-serif}
+  .n{max-width:46ch;padding:2rem;display:grid;gap:.6rem}
+  b{font-weight:600;color:#fff} p{margin:0;color:#93a1ad;font-size:.9rem}
+  </style></head><body><div class="n"><b>Refresh the preview data to see this change.</b>
+  <p>${safe}</p>
+  <p>Use <strong>Refresh preview data</strong> on this page. The preview reads a local copy of your site&apos;s database; nothing on your live site changes.</p>
+  </div></body></html>`;
+}
+
 /** The one note style both lanes use, so "this is an approximation" cannot be missed. */
 function noteStyle(id: string, text: string): string {
   const safe = text.replace(/[<>&"]/g, (char) => ({ "<": "&lt;", ">": "&gt;", "&": "&amp;", '"': "&quot;" })[char] ?? char);
@@ -165,8 +178,25 @@ async function fromRevision(input: {
   if (!answer.ok) {
     /* 503 is the one answer that means "not yet" rather than "no": the container is asleep. Ask it
        to come up (the wake answers when it does, so this request is given two seconds and left to
-       finish behind us) and show the starting document, which looks again in two. */
+       finish behind us) and show the starting document, which looks again in two.
+       A worker site with no D1 snapshot is the one 503 a wake cannot fix: the snapshot refreshes
+       only on an explicit request, so say so and point to the refresh button instead of looping. */
     if (answer.status === 503) {
+      const said = (await answer.json().catch(() => null)) as { code?: unknown; error?: unknown } | null;
+      if (said?.code === "snapshot_missing") {
+        const message =
+          typeof said.error === "string" && said.error.trim()
+            ? said.error.trim()
+            : "The preview's D1 snapshot has not been refreshed yet.";
+        return new Response(refreshNeededDocument(message), {
+          headers: {
+            "content-type": "text/html; charset=utf-8",
+            "cache-control": "no-store",
+            "x-frame-options": "SAMEORIGIN",
+            "x-preview-source": "snapshot-missing",
+          },
+        });
+      }
       await fetch(`${agent.baseUrl}/wake`, {
         method: "POST",
         headers: { authorization: `Bearer ${agent.token}`, "user-agent": "WeAreHeadless/preview" },
@@ -248,8 +278,9 @@ async function ensureContentForDraw(
     };
   };
   /* Connected sites have no workspace content freeze for now; their stored bytes still verify
-     against their own digest before the digest is reported, and there is no upstream workspace. */
-  if (site.provider !== "emdash") {
+     against their own digest before the digest is reported, and there is no upstream workspace.
+     Platform and worker sites both have a workspace and restore their frozen content there. */
+  if (site.provider === "wix") {
     try {
       const verified = await reviewContent(review);
       if (verified.digest !== digest) throw new Error("The stored review content does not match its digest.");

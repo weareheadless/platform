@@ -55,6 +55,7 @@ export const workspaceSiteStep = (siteId: string): string => `${WORKSPACE_SITE_S
 
 function platformHosting(site: { provider?: string; hosting?: string | null }): string {
   if (site.provider === "wix" && (site.hosting === null || site.hosting === undefined || site.hosting === "platform")) return "wix";
+  if (site.provider === "worker" && (site.hosting === null || site.hosting === undefined || site.hosting === "platform")) return "worker";
   if (site.hosting === "platform" || site.hosting === "wix" || site.hosting === "worker") return site.hosting;
   return site.provider === "wix" ? "wix" : "platform";
 }
@@ -289,7 +290,7 @@ export type SiteUrlRow = {
   name: string | null;
   url: string;
   status: string;
-  provider: "emdash" | "wix";
+  provider: "emdash" | "wix" | "worker";
   domain: string | null;
   domain_status: "pending" | "active" | "failed" | null;
 };
@@ -301,7 +302,9 @@ export type SiteUrlRow = {
  */
 export function publicSiteUrl(site: Pick<SiteUrlRow, "id" | "url" | "provider" | "domain" | "domain_status">): string {
   if (site.domain && site.domain_status === "active") return `https://${site.domain}`;
-  if (site.provider === "wix") return site.url.replace(/\/$/, "");
+  // Only a platform EmDash site lives at the platform's <id>.weareheadless.site address; a Wix
+  // or worker-hosted site keeps its own recorded URL.
+  if (site.provider !== "emdash") return site.url.replace(/\/$/, "");
   return siteNames(site.id).url;
 }
 

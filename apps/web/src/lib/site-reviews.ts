@@ -693,7 +693,7 @@ export async function restoreReviewContent(
 ): Promise<ReviewRestoreResult | null> {
   const digest = review.content_digest;
   if (!digest) return null;
-  if (site.provider !== "emdash") return { digest };
+  if (site.provider === "wix") return { digest };
   const identity = review.source?.identity;
   if (!identity) return null;
   const agent = await readSiteAgent(database, site.id);

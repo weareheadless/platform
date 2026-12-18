@@ -15,8 +15,9 @@ import { currentReviewForChange, linkedReview, type SiteReview } from "@/lib/sit
 import { readSiteById } from "@/lib/sites";
 import { previousRelease, refreshRelease, releaseOfProposal, rollbackTargetProblem } from "@/lib/site-release";
 import { activePublishOperationForSite, canRetryOperation, latestPublishOperationFor, latestPublishOperationForReview } from "@/lib/publish-operations";
+import { siteHosting } from "@/lib/publish-grants";
 
-import { approvePendingAction, discardPendingAction, releaseProposalAction, retryPublishAction, rollbackReleaseAction, stageRevisionAction } from "../actions";
+import { approvePendingAction, discardPendingAction, refreshPreviewDataAction, releaseProposalAction, retryPublishAction, rollbackReleaseAction, stageRevisionAction } from "../actions";
 import "../preview.css";
 
 /**
@@ -33,7 +34,7 @@ export default async function PreviewPage({
   searchParams,
 }: {
   params: Promise<{ customerId: string; proposalId: string }>;
-  searchParams: Promise<{ path?: string; refused?: string; r?: string }>;
+  searchParams: Promise<{ path?: string; refused?: string; r?: string; refreshed?: string }>;
 }) {
   const { customerId, proposalId } = await params;
   await requireAccess(customerId);
@@ -45,7 +46,7 @@ export default async function PreviewPage({
   const site = await readSiteById(database, change.siteId);
   if (!site || site.customer_id !== customerId) notFound();
 
-  const { path: askedPath, refused, r: askedReviewId } = await searchParams;
+  const { path: askedPath, refused, r: askedReviewId, refreshed } = await searchParams;
   const wantedReviewId = typeof askedReviewId === "string" && askedReviewId.trim() ? askedReviewId.trim() : null;
   const latestCodeReview =
     change.kind === "code"
@@ -251,6 +252,22 @@ export default async function PreviewPage({
                   : "This is your site's working copy, drawn on the page it serves today. Nothing on your site has changed: the edit is in the code and goes live only when a release is built from it."}
         </p>
       </header>
+
+      {refreshed === "1" ? (
+        <p className="pv-miss" role="status">
+          Preview data refreshed. The preview below uses the new copy of your site&apos;s data; your live site did not change.
+        </p>
+      ) : null}
+      {siteHosting(site) === "worker" ? (
+        <form className="pv-actions" action={refreshPreviewDataAction.bind(null, customerId, site.id, change.id, boundReviewId)}>
+          <button className="btn" type="submit">
+            Refresh preview data
+          </button>
+          <span className="pv-note">
+            Updates the local preview copy of this site&apos;s database. Nothing on your live site changes.
+          </span>
+        </form>
+      ) : null}
 
       {superseded ? (
         <p className="pv-miss" role="status">

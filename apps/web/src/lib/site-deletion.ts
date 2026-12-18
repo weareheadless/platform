@@ -8,6 +8,7 @@ import { deleteSite } from "@platform/sites";
 import { isPaying, readSiteSubscription } from "./billing";
 import type { D1Database } from "./d1";
 import { first } from "./db";
+import { siteHosting } from "./publish-grants";
 import { readSiteById, sitesCloudflare } from "./sites";
 import { deleteSnapshotObjects } from "./snapshots";
 import { onSiteDeleted } from "./tenant-provisioning";
@@ -20,10 +21,10 @@ export async function deleteSiteForCustomer(database: D1Database, customerId: st
   if (isPaying(await readSiteSubscription(database, siteId))) throw new Error("cancel its plan first");
   const before = await first<{ n: number }>(database.prepare("SELECT COUNT(*) AS n FROM sites WHERE customer_id = ?1").bind(customerId));
 
-  // Only a site this platform provisioned has a Worker, database and bucket; a Wix site lives in
-  // Wix and an existing worker-hosted site lives in its own Worker (registered, not provisioned),
-  // so only the platform-hosting part of the emdash connector is deleted here.
-  if (site.provider === "emdash" && site.hosting !== "worker") await deleteSite(await sitesCloudflare(), siteId);
+  // Only a platform-hosted site has a Worker, database and bucket here; a Wix site lives in
+  // Wix and a worker-hosted site lives in its own Worker (registered, not provisioned), so only
+  // platform hosting is deleted through the platform's Cloudflare client.
+  if (siteHosting(site) === "platform") await deleteSite(await sitesCloudflare(), siteId);
   // The snapshot files, read while the rows are still there (the rows go next).
   await deleteSnapshotObjects(database, siteId);
   await database.batch([

@@ -302,6 +302,16 @@ describe("POST /api/internal/site-front", () => {
     expect((await notPlatform.json()).error).toBe("not_a_platform_site");
   });
 
+  it("refuses a worker-hosted site for a platform front install", async () => {
+    seedSite({ hosting: "worker", provider: "worker", repo: "weareheadless/alaguillotine" });
+    seedEngine(state.releases);
+    const upload = await artifact(false);
+    vi.stubGlobal("fetch", cloudflareFetch([]));
+    const response = await post(upload);
+    expect(response.status).toBe(409);
+    expect(await response.json()).toEqual({ error: "not_a_platform_site" });
+  });
+
   it("refuses an artifact whose bytes are not the version it names or whose provenance is wrong", async () => {
     seedSite();
     seedEngine(state.releases);

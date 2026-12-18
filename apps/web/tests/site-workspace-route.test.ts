@@ -322,5 +322,9 @@ describe("POST /api/ops/site-workspace", () => {
     expect((await workspacePost(request({ siteId: "nope" }))).status).toBe(404);
     sqlite.prepare("UPDATE sites SET provider = 'wix', hosting = 'wix' WHERE id = ?").run(SITE_ID);
     expect((await workspacePost(request({ siteId: SITE_ID }))).status).toBe(409);
+    sqlite.prepare("UPDATE sites SET provider = 'worker', hosting = 'worker' WHERE id = ?").run(SITE_ID);
+    expect((await workspacePost(request({ siteId: SITE_ID }))).status).toBe(409);
+    sqlite.prepare("UPDATE sites SET provider = 'worker', hosting = 'platform' WHERE id = ?").run(SITE_ID);
+    expect((await workspacePost(request({ siteId: SITE_ID }))).status).toBe(409);
   });
 });

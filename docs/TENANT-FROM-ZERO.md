@@ -300,15 +300,17 @@ already does. It is removed. One mechanism for every tenant and every hosting:
     rewrites `/_next/...` references to the live mount, including inline RSC payloads, as well as
     the existing root-relative/module rewrites. The static revision lane (`serve()`) still refuses
     worker hosting with a clear sentence; prepare/snapshot still works for release staging.
-  - Refresh policy: whenever a worker live server starts (a wake or first look), the snapshot is
-    refreshed if missing or older than 24h, at most one attempt per 24h (`last-attempt` recorded
-    in `<checkout parent>/agent-d1-attempt.json`); a failed scheduled refresh keeps the previous
-    snapshot and defers the next scheduled attempt a day. On demand:
-    `POST /v1/workspace/d1/refresh` (coordinator forwards it through the Worker; the Worker allows
-    `POST /d1/refresh` to the site role with the tenant token) stops the live server (its
-    Miniflare binding holds the old SQLite file open), refreshes the snapshot and returns its
-    metadata; the next `/live` request starts the server from the new copy. A failed refresh
-    returns 502 with the old snapshot kept.
+  - Refresh policy: explicit only. A wake, a first look, or a live server start never exports the
+    live D1 (an export locks the database while the site's own crons write). A worker `/live`
+    start with no snapshot returns 503 JSON (`code: "snapshot_missing"`, `refresh` route) and the
+    dashboard frame shows a refresh-needed document instead of looping on "starting". Refresh is
+    requested only by `POST /v1/workspace/d1/refresh` (coordinator forwards it through the Worker;
+    the Worker allows `POST /d1/refresh` to the site role with the tenant token; the dashboard
+    preview page shows a "Refresh preview data" button for worker sites that calls it), which stops
+    the live server (its Miniflare binding holds the old SQLite file open), refreshes the snapshot
+    and returns its metadata; the next `/live` request starts the server from the new copy. A
+    failed refresh returns 502 with the old snapshot kept and records the attempt in
+    `<checkout parent>/agent-d1-attempt.json`.
   - Measurements (offline): a synthetic 137 MiB (144,309,024 bytes; 332,000 rows) SQL dump imported
     through `import_dump` in **2.74 s** into a **144,306,176-byte** SQLite file (quick_check ok),
     so budget roughly 2× the dump (dump + SQLite copy, plus transient WAL/journal during import)
@@ -316,20 +318,25 @@ already does. It is removed. One mechanism for every tenant and every hosting:
     were not measured: the token is `"to create"` and the live D1/crons must stay untouched.
   - Registration (existing worker-hosted site): `POST /api/ops/site-register-worker`
     (`Authorization: Bearer <OPS_TOKEN>`) validates and idempotently writes, with `dryRun` support
-    and no Cloudflare/GitHub calls: a `sites` row (`provider: "emdash"`, `hosting: "worker"`,
+    and no Cloudflare/GitHub calls: a `sites` row (`provider: "worker"`, `hosting: "worker"`,
     status `ready`, https `url`, primary `domain`, `domain_status: "active"`, `code_repo`), an
     active `site_connections` row (`provider: "worker"`, `credential: "none"`,
     `secret_sealed: ""`, `site_ref: workerScript`, `config_json` carrying the non-secret
     `workerScript`, `cloudflareAccountId`, `d1DatabaseId`, `domains` array and `branch`), and a
     sealed `site_agents` workspace row via `ensureSiteWorkspace` when missing. Conflicts (site id
     of another customer/other hosting, non-worker connection, workerScript already registered to
-    another site) are 409 and never overwritten. `deleteSiteForCustomer` skips Cloudflare
-    `deleteSite` for `hosting: "worker"` rows.
-  - Assumptions / open questions: `config_json.domains` is stored as an array, but the current
-    generic readers (`parseStoredConfig`/`cleanConnectionConfig`) only keep scalar values, so the
-    ops `site-connection-config` route would drop it if used on a worker row later; the signed_url
-    hostname/redirect behaviour and actual export latency need one real run once a D1 Write token
-    exists; cron triggers and the D1 database are never touched by registration or preview.
+    another site) are 409 and never overwritten. Provider `worker` is not EmDash: content
+    destinations return null, `connectorFor` refuses it as having no CMS connector, `siteMcpToken`
+    returns null, CrawlSEO provisioning skips it and uses the site's own recorded `url`,
+    `deleteSiteForCustomer` deletes rows without Cloudflare `deleteSite` (hosting check), the
+    platform front install refuses it (`not_a_platform_site`), and `update-sites.mjs` skips it
+    even when named explicitly (its own Worker script is not the platform `wh-site-*` engine).
+    `cleanConnectionConfig`/`parseStoredConfig` keep arrays of non-empty strings, and the ops
+    `site-connection-config` route preserves a stored `domains` array when an edit does not name it.
+  - Assumptions / open questions: the signed_url hostname/redirect behaviour and actual export
+    latency need one real run once a D1 Write token exists; cron triggers and the D1 database are
+    never touched by registration or refresh. `domains` has no dedicated `sites` column (the row
+    keeps one primary `domain`); the array lives in `config_json`.
 - Removed: the `preview` mode in the site repo's `build.yml`, `POST/GET /api/internal/site-preview`,
   `POST /api/internal/site-revision` and the review-branch sweep, the coordinator's
   `wix-preview` routes and host-side preview. The repo's `build.yml` release stays as a manual

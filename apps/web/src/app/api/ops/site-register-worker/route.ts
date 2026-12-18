@@ -255,7 +255,7 @@ export async function POST(request: Request): Promise<Response> {
       .prepare(
         `UPDATE sites
             SET name = ?2, url = ?3, status = 'ready', step = NULL, error = NULL,
-                provider = 'emdash', hosting = 'worker',
+                provider = 'worker', hosting = 'worker',
                 domain = ?4, domain_id = ?5, domain_status = 'active',
                 code_repo = ?6, updated_at = ?7
           WHERE id = ?1`,
@@ -268,7 +268,7 @@ export async function POST(request: Request): Promise<Response> {
         `INSERT INTO sites
            (id, customer_id, name, url, status, step, error, provider, hosting,
             domain, domain_id, domain_status, code_repo, created_at, updated_at)
-         VALUES (?1, ?2, ?3, ?4, 'ready', NULL, NULL, 'emdash', 'worker',
+         VALUES (?1, ?2, ?3, ?4, 'ready', NULL, NULL, 'worker', 'worker',
                  ?5, NULL, 'active', ?6, ?7, ?7)`,
       )
       .bind(siteId, customerId, effectiveName, url.url, primaryDomain, codeRepo, now)

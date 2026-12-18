@@ -187,7 +187,7 @@ describe("POST /api/ops/site-register-worker", () => {
       name: "Alaguillotine",
       url: "https://alaguillotine.com",
       status: "ready",
-      provider: "emdash",
+      provider: "worker",
       hosting: "worker",
       domain: "alaguillotine.com",
       domain_status: "active",
@@ -239,7 +239,7 @@ describe("POST /api/ops/site-register-worker", () => {
     expect(secondAnswer.workspace.baseUrl).toBe(firstAnswer.workspace.baseUrl);
     expect(agentRows()).toHaveLength(1);
     expect(agentRows()[0]!.token_sealed).toBe(firstAgent!.token_sealed);
-    expect(siteRows()).toMatchObject({ hosting: "worker", code_repo: "weareheadless/alaguillotine" });
+    expect(siteRows()).toMatchObject({ provider: "worker", hosting: "worker", code_repo: "weareheadless/alaguillotine" });
     expect(connectionRows()).toHaveLength(1);
     expect(fetchSpy).not.toHaveBeenCalled();
   });
@@ -253,7 +253,7 @@ describe("POST /api/ops/site-register-worker", () => {
     const renamed = await registerWorker(request(body({ name: "Alaguillotine Site", domain: "alaguillotine.com" })));
     expect(renamed.status).toBe(200);
     expect((await renamed.json()) as Record<string, any>).toMatchObject({ siteCreated: false, name: "Alaguillotine Site" });
-    expect(siteRows()).toMatchObject({ name: "Alaguillotine Site", domain: "alaguillotine.com", domain_id: "hostname-1" });
+    expect(siteRows()).toMatchObject({ name: "Alaguillotine Site", provider: "worker", domain: "alaguillotine.com", domain_id: "hostname-1" });
     expect(agentRows()[0]!.token_sealed).toBe(agentBefore!.token_sealed);
 
     const moved = await registerWorker(

@@ -98,7 +98,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ cust
     if (existing) {
       return new Response("This review must be named exactly for its assets.", { status: 409 });
     }
-    if (change.kind === "pending" && site.provider === "emdash" && site.code_repo) {
+    if (change.kind === "pending" && site.provider !== "wix" && site.code_repo) {
       return new Response("This preview has not been prepared.", { status: 409 });
     }
   }

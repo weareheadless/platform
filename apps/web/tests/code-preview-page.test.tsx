@@ -38,13 +38,14 @@ afterEach(() => {
 async function render(
   proposal: Parameters<typeof import("@/lib/code-proposals").createProposal>[1],
   searchParams: Record<string, string> = {},
+  site: { provider?: string; hosting?: string } = {},
 ) {
   const { seedTenant, testDatabase } = await import("./fixtures/fake-d1");
   const { database, sqlite } = testDatabase();
   seedTenant(sqlite, "tenant-a");
   sqlite
-    .prepare("INSERT INTO sites (id, customer_id, url, status) VALUES ('site-a', 'tenant-a', 'https://www.example.com', 'ready')")
-    .run();
+    .prepare("INSERT INTO sites (id, customer_id, url, status, provider, hosting) VALUES ('site-a', 'tenant-a', 'https://www.example.com', 'ready', ?, ?)")
+    .run(site.provider ?? "emdash", site.hosting ?? "platform");
   state.database = database;
   const { createProposal } = await import("@/lib/code-proposals");
   const created = await createProposal(database, proposal);
@@ -246,6 +247,18 @@ describe("the proposal page", () => {
 
     expect(html).not.toContain("f".repeat(64));
     expect(html).not.toContain("&c=");
+  });
+
+  it("shows the preview data refresh control only for a worker-hosted site", async () => {
+    const platform = await render({ ...base, preview: null });
+    expect(platform).not.toContain("Refresh preview data");
+
+    const worker = await render({ ...base, preview: null }, {}, { provider: "worker", hosting: "worker" });
+    expect(worker).toContain("Refresh preview data");
+    expect(worker).toContain("Nothing on your live site changes");
+
+    const refreshed = await render({ ...base, preview: null }, { refreshed: "1" }, { provider: "worker", hosting: "worker" });
+    expect(refreshed).toContain("Preview data refreshed");
   });
 
   it("refreshes while its publish operation is running, then shows the live result without ?r=", async () => {

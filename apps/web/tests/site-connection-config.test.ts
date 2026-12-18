@@ -27,6 +27,7 @@ vi.mock("@/lib/connectors/wix-headless", () => ({
 
 import { POST as saveConfig } from "@/app/api/ops/site-connection-config/route";
 import { POST as connectSite } from "@/app/api/ops/site-connect/route";
+import { cleanConnectionConfig, parseStoredConfig } from "@/lib/site-connection-config";
 import { openSecretValue, sealSecretValue } from "@/lib/sealed-secrets";
 import { seedCustomer, testDatabase } from "./fixtures/fake-d1";
 
@@ -134,6 +135,61 @@ describe("POST /api/ops/site-connection-config", () => {
     expect(next.status).toBe(200);
     expect(await next.json()).toEqual({ siteId: "site-1", wixSiteId: "wix-meta-9", config: { contactFormId: "form-2" } });
     expect(sqlite.prepare("SELECT external_ref FROM sites WHERE id = 'site-1'").get()).toEqual({ external_ref: "wix-meta-9" });
+  });
+});
+
+describe("non-secret config arrays (worker domains)", () => {
+  it("accepts an array of non-empty strings and rejects other arrays", () => {
+    const accepted = cleanConnectionConfig({
+      workerScript: "alaguillotine",
+      domains: ["alaguillotine.com", "fuckyouelon.net"],
+    });
+    expect(accepted).toEqual({
+      ok: true,
+      wixSiteId: null,
+      config: { workerScript: "alaguillotine", domains: ["alaguillotine.com", "fuckyouelon.net"] },
+    });
+    for (const domains of [[], ["a.com", 2], ["a.com", ""], ["a.com", ["b.com"]], Array.from({ length: 21 }, (_, i) => `d${i}.com`)]) {
+      const refused = cleanConnectionConfig({ domains });
+      expect(refused.ok, JSON.stringify(domains)).toBe(false);
+    }
+    expect(parseStoredConfig(JSON.stringify({ domains: ["alaguillotine.com", "fuckyouelon.net"], token: "secret" }))).toEqual({
+      wixSiteId: null,
+      config: { domains: ["alaguillotine.com", "fuckyouelon.net"] },
+    });
+  });
+
+  it("keeps stored domains through a later site-connection-config edit", async () => {
+    await seedConnectedWixSite();
+    sqlite
+      .prepare("UPDATE site_connections SET provider = 'worker', config_json = ? WHERE site_id = 'site-1'")
+      .run(JSON.stringify({ workerScript: "alaguillotine", domains: ["alaguillotine.com", "fuckyouelon.net"] }));
+
+    const edit = await saveConfig(jsonRequest("/api/ops/site-connection-config", { siteId: "site-1", config: { branch: "main" } }));
+    expect(edit.status).toBe(200);
+    expect(await edit.json()).toEqual({
+      siteId: "site-1",
+      wixSiteId: null,
+      config: { branch: "main", domains: ["alaguillotine.com", "fuckyouelon.net"] },
+    });
+    const stored = sqlite.prepare("SELECT config_json FROM site_connections WHERE site_id = 'site-1'").get() as { config_json: string };
+    expect(JSON.parse(stored.config_json)).toEqual({ branch: "main", domains: ["alaguillotine.com", "fuckyouelon.net"] });
+
+    const changed = await saveConfig(
+      jsonRequest("/api/ops/site-connection-config", {
+        siteId: "site-1",
+        config: { domains: ["fuckyouelon.net"], workerScript: "alaguillotine" },
+      }),
+    );
+    expect(changed.status).toBe(200);
+    const changedBody = (await changed.json()) as { config: Record<string, unknown> };
+    expect(changedBody.config.domains).toEqual(["fuckyouelon.net"]);
+
+    const refused = await saveConfig(
+      jsonRequest("/api/ops/site-connection-config", { siteId: "site-1", config: { domains: ["ok.com", 7] } }),
+    );
+    expect(refused.status).toBe(400);
+    expect(await refused.json()).toMatchObject({ error: "invalid_config" });
   });
 });
 

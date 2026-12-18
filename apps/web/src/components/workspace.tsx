@@ -125,7 +125,7 @@ export async function Workspace({
   /* A stored review a newer freeze replaced is not shown as the site's current review: its window
      would be rejected by the frame with 409 and its press publishes nothing. Treat it as no active
      review (the live site stays) instead. A legacy change with no stored review row is unchanged. */
-  const hostedRepo = site.provider === "emdash" && Boolean(site.code_repo);
+  const hostedRepo = site.provider !== "wix" && Boolean(site.code_repo);
   const review = storedReview?.status === "superseded" ? null : chosen;
   const waitingForRevision =
     review?.kind === "code" &&

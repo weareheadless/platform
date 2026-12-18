@@ -38,7 +38,7 @@ function seedSite(
     customerId: string;
     repo?: string | null;
     url?: string;
-    provider?: "emdash" | "wix";
+    provider?: "emdash" | "wix" | "worker";
     hosting?: "platform" | "wix" | "worker";
     externalRef?: string | null;
     createdAt?: string;
@@ -201,7 +201,7 @@ describe("GET /api/internal/workspace-tenants", () => {
       customerId: "cust-w",
       repo: "weareheadless/alaguillotine",
       url: "https://alaguillotine.com/",
-      provider: "emdash",
+      provider: "worker",
       hosting: "worker",
       createdAt: "2026-12-01T00:00:00Z",
     });
@@ -240,6 +240,30 @@ describe("GET /api/internal/workspace-tenants", () => {
     });
     expect(body.tenants[0]).not.toHaveProperty("wix");
     expect(JSON.stringify(body.tenants[0])).not.toContain("cloudflareToken");
+  });
+
+  it("maps a worker provider to worker hosting even when the hosting column is missing or platform", async () => {
+    const made = testDatabase();
+    state.database = made.database;
+    seedCustomer(made.sqlite, "cust-w");
+    seedSite(made.sqlite, {
+      id: "site-w2",
+      customerId: "cust-w",
+      repo: "weareheadless/alaguillotine",
+      url: "https://fuckyouelon.net/",
+      provider: "worker",
+      hosting: "platform",
+    });
+    seedAgent(made.sqlite, "site-w2", "bearer-w2", null, "alaguillotine");
+    made.sqlite
+      .prepare(
+        "INSERT INTO site_connections (site_id, provider, credential, secret_sealed, site_ref, status, connected_at, config_json) VALUES ('site-w2', 'worker', 'none', '', 'alaguillotine', 'active', '2026-12-01T00:00:00Z', ?)",
+      )
+      .run(JSON.stringify({ workerScript: "alaguillotine", cloudflareAccountId: "804e0000000000000000000000000000", d1DatabaseId: "830aa6e6-d1bb-4cfa-98cf-b7c8e5284755" }));
+    const body = (await (await GET(request())).json()) as { tenants: Array<Record<string, unknown>> };
+    expect(body.tenants).toHaveLength(1);
+    expect(body.tenants[0]).toMatchObject({ hosting: "worker", siteUrl: "https://fuckyouelon.net" });
+    expect(body.tenants[0]).not.toHaveProperty("wix");
   });
 
   it("uses the site name when the customer has no display name", async () => {

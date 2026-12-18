@@ -538,6 +538,9 @@ export async function connectorFor(database: D1Database, site: SiteRow, hooks: C
     const codeRepo = site.code_repo && (await codeConfigured()) ? site.code_repo : null;
     return wixConnector(database, site, connection.credential, codeRepo, hooks);
   }
+  if (site.provider === "worker") {
+    throw new Error("This site is hosted on its own Worker and has no CMS connector here.");
+  }
   const token = await siteMcpToken(database, site.id);
   if (!token) throw new Error("this site has no webmaster token, so it cannot be read");
   const listed = (await mcp(site.url, token, "tools/list", {})) as { tools?: ToolSpec[] };

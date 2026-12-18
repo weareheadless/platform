@@ -52,11 +52,12 @@ export type SiteRow = {
   domain_id: string | null;
   domain_status: "pending" | "active" | "failed" | null;
   /**
-   * Which connector serves this site. 'emdash' is a site this platform provisioned; 'wix' is a
-   * site that already exists on Wix Headless and is reached through Wix's own APIs. Everything
-   * else keys on this row, so the switch is here and nowhere else.
+   * Which connector serves this site. 'emdash' is the CMS site this platform provisioned; 'wix'
+   * is a site that already exists on Wix Headless and is reached through Wix's own APIs; 'worker'
+   * is a site hosted on its own Cloudflare Worker (no CMS). Hosting (`hosting`) says where the
+   * site runs; provider says which connector, if any, serves it.
    */
-  provider: "emdash" | "wix";
+  provider: "emdash" | "wix" | "worker";
   /** Where this site is hosted (a site property, never a tenant flag). */
   hosting?: "platform" | "wix" | "worker";
   /** The provider's own site id (a Wix metaSiteId), when it is not ours. */
