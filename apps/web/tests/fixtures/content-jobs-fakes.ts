@@ -50,12 +50,14 @@ export class CmsDestination implements DestinationAdapter {
   schemaUnsupported = false;
   /** A destination with no unpublished surface: the decision's `draft: false` case. */
   draftCapability = true;
+  /** A destination that can hold drafts but cannot publish them (a platform EmDash site). */
+  publishCapability = true;
   /** Locales this destination has no slot for: a write that would omit one is refused. */
   unmappedLocales: string[] = [];
   private counter = 0;
 
   capabilities(): DestinationCapabilities {
-    return { ...CAPABILITIES, draft: this.draftCapability };
+    return { ...CAPABILITIES, draft: this.draftCapability, publish: this.publishCapability };
   }
 
   seedEntry(collection: string, id: string, revision: string, fields: Record<string, string> = {}, live = false): FakeEntry {

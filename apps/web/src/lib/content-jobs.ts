@@ -47,7 +47,7 @@ import type { ContentJobMapping, MappingResult } from "./content-job-mapping";
 import { readContentJobMapping } from "./content-job-mapping";
 import { productionEditorialClient } from "./editorial-client";
 import { productionEvidenceProviderClient } from "./evidence-client";
-import { wixDestinationFor } from "./wix-content-destination";
+import { contentDestinationFor } from "./content-destination-registry";
 import { setting } from "./env";
 
 export { CONTENT_KINDS, type ContentKind } from "./content-destinations";
@@ -239,9 +239,20 @@ export interface EvidenceProviderClient {
 /**
  * One locale's document. `fields` is the destination's own slot list, carried as structure: a
  * collection entry is delivered by slot name, and flattening it into `body` would lose it. A
- * non-collection document has none, and older stored rows have no `fields` key at all.
+ * non-collection document has none, and older stored rows have no `fields` key at all. An article
+ * additionally carries the slug, excerpt, SEO pair and featured image its destination can write.
  */
-export type EditorialOutput = { locale: string; title: string; body: string; hash: string; fields?: { slot: string; value: string }[] };
+export type EditorialOutput = {
+  locale: string;
+  title: string;
+  body: string;
+  hash: string;
+  fields?: { slot: string; value: string }[];
+  slug?: string;
+  excerpt?: string;
+  seo?: { title?: string; description?: string };
+  image?: { url: string; alt?: string; credit?: string };
+};
 
 export type EditorialEvidence = {
   status?: string;
@@ -1256,6 +1267,10 @@ function artifactOf(run: ContentJobRun, definition: FrozenDefinition): ArtifactP
       locales: requestedOutputs,
       hash: run.artifactHash ?? "",
       ...(fields.length ? { fields } : {}),
+      ...(primary?.slug ? { slug: primary.slug } : {}),
+      ...(primary?.excerpt ? { excerpt: primary.excerpt } : {}),
+      ...(primary?.seo ? { seo: primary.seo } : {}),
+      ...(primary?.image ? { image: primary.image } : {}),
       ...(run.providerManifestHash
         ? {
             evidence: {
@@ -1323,15 +1338,27 @@ async function projectDraft(database: D1Database, job: ContentJob, run: ContentJ
     .run();
 }
 
-/** The draft is live: one fact, recorded on the same item the draft projected. */
-async function markItemDelivered(database: D1Database, run: ContentJobRun, receipt: { url: string | null }, nowMs: number): Promise<void> {
+/** The delivery receipt: one fact, recorded on the same item the draft projected. */
+async function markItemDelivered(
+  database: D1Database,
+  run: ContentJobRun,
+  receipt: { url: string | null; live?: boolean },
+  nowMs: number,
+): Promise<void> {
+  const live = receipt.live !== false;
   await database
     .prepare(
-      `UPDATE items SET state = 'published', link_url = ?2, link_status = NULL,
+      `UPDATE items SET state = ?5, link_url = ?2, link_status = NULL,
          happened_at = ?3, observed_at = ?3, notes = ?4
        WHERE source = 'platform:content-job' AND source_ref = ?1`,
     )
-    .bind(run.id, receipt.url, isoInstant(nowMs), JSON.stringify([`Job ${run.jobId}`, `Execution ${run.id}`, "Delivered"]))
+    .bind(
+      run.id,
+      receipt.url,
+      isoInstant(nowMs),
+      JSON.stringify([`Job ${run.jobId}`, `Execution ${run.id}`, live ? "Delivered" : "Delivered as draft"]),
+      live ? "published" : "ready",
+    )
     .run();
 }
 
@@ -1437,11 +1464,14 @@ export async function runContentJob(
       if (resolved.state === "schema_unsupported") {
         return { state: "held", run: await finish(database, run, input.leaseOwner, "held", resolved.code, resolved.detail ?? null, nowMs, deps) };
       }
-      // Draft is the conditional capability and publish is universal: only a job whose delivery
-      // authority is `draft` needs the unpublished surface. A publish job proceeds, and an
-      // impossible draft is refused by the adapter (`destination_cannot_hold_draft`).
+      // The job's own delivery authority must be a capability of the destination. A `draft` job
+      // writes an unpublished entry (a CMS draft); a `publish` job needs a destination that can
+      // publish. Either mismatch is a visible hold before any provider or Editorial spend.
       if (definition.delivery === "draft" && !resolved.capabilities.draft) {
         return { state: "held", run: await finish(database, run, input.leaseOwner, "held", "destination_draft_unsupported", "This destination cannot hold a draft.", nowMs, deps) };
+      }
+      if (definition.delivery === "publish" && !resolved.capabilities.publish) {
+        return { state: "held", run: await finish(database, run, input.leaseOwner, "held", "destination_publish_unsupported", "This destination cannot publish; its drafts are delivered for the owner to publish.", nowMs, deps) };
       }
       // The two externally issued mappings are resolved before any provider or Editorial call,
       // so an unmapped job is a visible hold with no request made.
@@ -1654,23 +1684,23 @@ export async function runContentJob(
       run = await updateRun(database, run, input.leaseOwner, { stage: "draft_projected" }, nowMs, deps);
     }
 
-    // 6. Deliver only an approved, assessed artifact for a publish-authorised job.
+    // 6. Deliver the assessed artifact to the destination. A draft-authority job writes an
+    // unpublished entry (a CMS draft) with no publication; a publish-authority job additionally
+    // needs the platform's approval bound to this exact artifact.
     if (run.stage === "draft_projected") {
       // No destination is the artifact-only shape: the draft is the product, and there is
       // nothing to publish into even when the job is scheduled.
       if (!definition.destinationRef) {
         return { state: "succeeded", run: await finish(database, run, input.leaseOwner, "succeeded", null, "Artifact made; this job has no destination.", nowMs, deps) };
       }
-      if (definition.delivery !== "publish") {
-        return { state: "succeeded", run: await finish(database, run, input.leaseOwner, "succeeded", null, "Draft made; publication was not authorised.", nowMs, deps) };
-      }
       if (run.assessment !== "verified") {
         return { state: "held", run: await finish(database, run, input.leaseOwner, "held", "artifact_unassessed", "The draft is not assessed, so it was not delivered.", nowMs, deps) };
       }
-      if (!run.approvalHash) {
+      const wantsPublish = definition.delivery === "publish";
+      if (wantsPublish && !run.approvalHash) {
         return { state: "held", run: await finish(database, run, input.leaseOwner, "held", "approval_required", "The draft is ready; it needs approval before delivery.", nowMs, deps) };
       }
-      if (run.approvalHash !== run.artifactHash) {
+      if (wantsPublish && run.approvalHash !== run.artifactHash) {
         return { state: "held", run: await finish(database, run, input.leaseOwner, "held", "approval_stale", "The artifact changed after approval, so this approval no longer applies.", nowMs, deps) };
       }
       if (run.deliveryReceipt) {
@@ -1682,8 +1712,11 @@ export async function runContentJob(
         return { state: "held", run: await finish(database, run, input.leaseOwner, "held", "destination_setup_required", "The destination is no longer connected.", nowMs, deps) };
       }
       const capabilities: DestinationCapabilities = adapter.capabilities(target);
-      if (!capabilities.publish || !capabilities.readback) {
+      if (wantsPublish && (!capabilities.publish || !capabilities.readback)) {
         return { state: "held", run: await finish(database, run, input.leaseOwner, "held", "destination_publish_unsupported", "This destination cannot publish and read the result back.", nowMs, deps) };
+      }
+      if (!wantsPublish && (!capabilities.draft || !capabilities.readback)) {
+        return { state: "held", run: await finish(database, run, input.leaseOwner, "held", "destination_draft_unsupported", "This destination cannot hold and read back a draft.", nowMs, deps) };
       }
       // Recovery without a second write: an entry was written but its receipt was not stored.
       if (run.externalEntryId) {
@@ -1711,7 +1744,7 @@ export async function runContentJob(
           kind: definition.contentKind,
           operationKey,
           expectedBaseRevision: target.baseRevision,
-          action: "publish",
+          action: wantsPublish ? "publish" : "draft",
         });
       } catch (error) {
         console.error("[content-jobs] delivery write", error);
@@ -1881,13 +1914,14 @@ export async function sweepContentJobs(
  * the call returns the same coded hold this layer has always returned and no request is made:
  * tests and local dev cannot accidentally start talking to a live service.
  *
- * The destination registry is the real Wix Headless CMS adapter. It resolves only an authorised
- * site reference this account owns and whose site row is a connected Wix project; anything else
- * is null, so the job holds at `destination_setup_required` before any Wix call.
+ * The destination registry chooses by the site's hosting: a platform-hosted site uses the EmDash
+ * adapter (draft posts), a Wix-hosted site its Wix connection. Either way it resolves only an
+ * authorised site reference this account owns; anything else is null, so the job holds at
+ * `destination_setup_required` before any destination call.
  */
 export function defaultContentJobDeps(database: D1Database): ContentJobDeps {
   return {
-    destinationFor: (customerId, target) => wixDestinationFor(database, customerId, target),
+    destinationFor: (customerId, target) => contentDestinationFor(database, customerId, target),
     mappingFor: (customerId, destinationRef) => readContentJobMapping(database, customerId, destinationRef),
     provider: productionEvidenceProviderClient(database, async () => {
       const baseUrl = (await setting("EVIDENCE_PROVIDER_URL"))?.replace(/\/$/, "") ?? "";
@@ -1925,7 +1959,7 @@ const REASON_COPY: Record<string, string> = {
   destination_schema_unsupported: "The destination does not support this content kind's fields.",
   destination_draft_unsupported: "This destination cannot hold a draft.",
   destination_cannot_hold_draft: "This destination has no unpublished surface, so the entry was not written.",
-  destination_publish_unsupported: "This destination cannot publish and read the result back.",
+  destination_publish_unsupported: "This destination cannot publish; its drafts are delivered for the owner to publish.",
   destination_revision_conflict: "The page changed after the draft was made, so it was not overwritten.",
   destination_write_unsupported: "The destination refused this kind of write.",
   destination_kind_unsupported: "This destination holds collection entries, not this content kind.",

@@ -342,6 +342,52 @@ function documentText(document: unknown): { title: string; body: string } {
   };
 }
 
+type OutputMeta = {
+  slug?: string;
+  excerpt?: string;
+  seo?: { title?: string; description?: string };
+  image?: { url: string; alt?: string; credit?: string };
+};
+
+/**
+ * The article's own delivery metadata, from a typed document or the artifact detail route.
+ *
+ * SEO is the service's `meta_title`/`meta_description` pair, never a guess from the body. The
+ * excerpt falls back to the dek, which is the same summary in the article contract. The featured
+ * image is the declared cover asset, only when its URL is a safe HTTP(S) address; an undeclared
+ * or unsafe asset is omitted rather than passed to a destination.
+ */
+function metaOf(record: unknown): OutputMeta {
+  if (!record || typeof record !== "object") return {};
+  const value = record as Record<string, unknown>;
+  const meta: OutputMeta = {};
+  const slug = firstText(value.slug).trim();
+  if (slug) meta.slug = slug.slice(0, 200);
+  const excerpt = firstText(value.excerpt, value.dek).trim();
+  if (excerpt) meta.excerpt = excerpt.slice(0, 500);
+  const seoTitle = firstText(value.meta_title).trim();
+  const seoDescription = firstText(value.meta_description).trim();
+  if (seoTitle || seoDescription) {
+    meta.seo = {
+      ...(seoTitle ? { title: seoTitle.slice(0, 200) } : {}),
+      ...(seoDescription ? { description: seoDescription.slice(0, 500) } : {}),
+    };
+  }
+  const assets = Array.isArray(value.assets) ? value.assets : [];
+  const covers = assets.filter((asset): asset is Record<string, unknown> => Boolean(asset) && typeof asset === "object");
+  const cover = covers.find((asset) => textOf(asset.role) === "cover") ?? covers[0];
+  if (cover && typeof cover.url === "string" && isSafeHttpUrl(cover.url)) {
+    const alt = firstText(cover.alt).trim();
+    const credit = firstText(cover.credit).trim();
+    meta.image = {
+      url: cover.url,
+      ...(alt ? { alt: alt.slice(0, 300) } : {}),
+      ...(credit ? { credit: credit.slice(0, 300) } : {}),
+    };
+  }
+  return meta;
+}
+
 function hasDocument(document: unknown): boolean {
   return Boolean(document) && typeof document === "object" && Object.keys(document as object).length > 0;
 }
@@ -784,6 +830,7 @@ export class HttpEditorialClient implements EditorialClient {
       let title = document?.title ?? "";
       let body = document?.body ?? "";
       let fields = fieldsOf(artifact.document);
+      let meta = metaOf(artifact.document);
       let hash = firstText(artifact.hash, artifact.content_hash);
 
       if (!title && !body) {
@@ -825,8 +872,9 @@ export class HttpEditorialClient implements EditorialClient {
         title = firstText(detail?.title);
         body = firstText(detail?.body_markdown);
         // The artifact read is the only route left when the envelope's document is `{}`; it
-        // carries the same `fields[]` for a collection entry.
+        // carries the same `fields[]` for a collection entry and the article's SEO/image.
         fields = fieldsOf(detail);
+        meta = metaOf(detail);
         hash = hash || firstText(detail?.content_hash);
       }
 
@@ -838,7 +886,17 @@ export class HttpEditorialClient implements EditorialClient {
           detail: `The ${artifactLocale} artifact carries no content hash.`,
         };
       }
-      outputs.push({ locale, title, body, hash, ...(fields.length ? { fields } : {}) });
+      outputs.push({
+        locale,
+        title,
+        body,
+        hash,
+        ...(fields.length ? { fields } : {}),
+        ...(meta.slug ? { slug: meta.slug } : {}),
+        ...(meta.excerpt ? { excerpt: meta.excerpt } : {}),
+        ...(meta.seo ? { seo: meta.seo } : {}),
+        ...(meta.image ? { image: meta.image } : {}),
+      });
     }
 
     // The platform's own order is the requested locale order; the service sorts by locale.

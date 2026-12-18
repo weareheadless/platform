@@ -828,6 +828,55 @@ describe("observe", () => {
     expect(stub.paths()).toEqual(["/v1/generations/post_2"]);
   });
 
+  it("keeps the article's slug, excerpt, SEO pair and cover asset from the typed document", async () => {
+    const stub = await stubFor(() => ({
+      status: 200,
+      json: envelope({
+        requestId: "post_3",
+        state: "awaiting_approval",
+        outcome: "completed",
+        artifactsAvailable: true,
+        artifacts: [
+          artifact({
+            locale: "en-us",
+            document: {
+              schemaVersion: "deliverable/1",
+              kind: "article",
+              locale: "en-us",
+              title: "Typed title",
+              body_markdown: "Typed body",
+              slug: "typed-title",
+              excerpt: "A short summary.",
+              meta_title: "Search title",
+              meta_description: "Search description",
+              assets: [
+                { id: "img_inline", role: "inline", url: "https://fixture.invalid/inline.jpg" },
+                { id: "img_1", role: "cover", url: "https://fixture.invalid/cover.jpg", alt: "A cover", credit: "Photo by Fixture" },
+              ],
+            },
+          }),
+        ],
+        evidence: { status: "supported", supported: 3, unassessed: 0, unsupported: 0 },
+      }),
+    }));
+    const result = await clientFor(stub).observe({ generationKey: "key-1", postId: "post_3", locales: ["en-US"] });
+    expect(result).toMatchObject({
+      state: "settled",
+      outputs: [
+        {
+          locale: "en-US",
+          title: "Typed title",
+          body: "Typed body",
+          hash: "sha256:artifact-en",
+          slug: "typed-title",
+          excerpt: "A short summary.",
+          seo: { title: "Search title", description: "Search description" },
+          image: { url: "https://fixture.invalid/cover.jpg", alt: "A cover", credit: "Photo by Fixture" },
+        },
+      ],
+    });
+  });
+
   it("reads artifacts keyed by locale, the shape the post document uses", async () => {
     // The same service sends a list on the generation envelope and an object on the post
     // document. A key is a locale here, so it cannot be dropped as an unreadable envelope.

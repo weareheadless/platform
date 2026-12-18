@@ -6,8 +6,10 @@
  * job refuses a kind or a schema it does not support, and a write names the base revision it
  * expects so an owner's intervening edit is a coded conflict rather than an overwrite.
  *
- * The real Wix Headless CMS adapter lives in `wix-content-destination.ts`; this file stays the
- * seam it implements, so a second CMS adds a file rather than a branch here.
+ * The real Wix Headless CMS adapter lives in `wix-content-destination.ts` and the EmDash
+ * platform-site adapter (draft posts on platform hosting) in `emdash-content-destination.ts`;
+ * `content-destination-registry.ts` chooses by the site's hosting. This file stays the seam they
+ * implement, so a second CMS adds a file rather than a branch here.
  * `destinationAuthorised` is the one production piece that keeps a destination reference inside
  * the tenant that owns its mapping.
  */
@@ -90,12 +92,37 @@ export function writableSlots(schema: DestinationSchema): DestinationSlot[] {
   return schema.slots.filter((slot) => !slot.readOnly && writableSlotType(slot.type));
 }
 
+/** The SEO pair an article carries (Editorial's meta_title/meta_description). */
+export type DestinationSeo = { title?: string; description?: string };
+
+/** A featured image an article carries, downloaded and uploaded to the destination's media library. */
+export type DestinationImage = { url: string; alt?: string; credit?: string };
+
+/**
+ * One locale's output. `title`/`body` are the common core; an article also carries its slug,
+ * excerpt, SEO pair and featured image, so a destination never has to reconstruct them.
+ */
+export type DestinationLocaleOutput = {
+  locale: string;
+  title: string;
+  body: string;
+  slug?: string;
+  excerpt?: string;
+  seo?: DestinationSeo;
+  image?: DestinationImage;
+};
+
 export type DestinationArtifact = {
   title: string;
   body: string;
   locale: string;
-  locales: { locale: string; title: string; body: string }[];
+  locales: DestinationLocaleOutput[];
   hash: string;
+  /** The primary locale's slug/excerpt/SEO/image, repeated at the top for destinations that read them there. */
+  slug?: string;
+  excerpt?: string;
+  seo?: DestinationSeo;
+  image?: DestinationImage;
   /**
    * The destination's own slots, in the destination's own names. When absent, the adapter may
    * derive only the conventional title/body slots it actually finds in the schema; it never

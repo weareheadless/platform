@@ -73,9 +73,10 @@ function realDeps(stub: Stub, database: D1Database, timeoutMs = 1000) {
     ownerContext: (customerId) => readOwnerContentContext(database, customerId),
     timeoutMs,
   });
+  const destination = new CmsDestination();
   return {
     destinationFor: async (customerId: string, target: { reference: string }) =>
-      (await destinationAuthorised(database, customerId, target.reference)) ? new CmsDestination() : null,
+      (await destinationAuthorised(database, customerId, target.reference)) ? destination : null,
     mappingFor: (customerId: string, destinationRef: string) => readContentJobMapping(database, customerId, destinationRef),
     provider,
     editorial,

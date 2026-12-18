@@ -380,6 +380,43 @@ describe("holds before generation", () => {
 });
 
 describe("delivery", () => {
+  it("delivers a draft-authority job to a destination's unpublished surface and records the entry id", async () => {
+    const { database } = setup();
+    const job = await makeJob(database, { delivery: "draft" });
+    const run = await claim(database, job.id);
+    const cms = new CmsDestination();
+    const editorial = new FakeEditorial("verified");
+    const result = await drive(database, run.id, mappedDeps(database, cms, new FakeProvider(), editorial));
+
+    expect(result.state).toBe("succeeded");
+    expect(cms.writeCalls).toBe(1);
+    expect(cms.writes[0]!.action).toBe("draft");
+    expect(cms.entries.size).toBe(1);
+    const [entry] = [...cms.entries.values()];
+    expect(entry!.live).toBe(false);
+    const stored = (await readContentJobRun(database, run.id))!;
+    expect(stored.externalEntryId).toBe(entry!.id);
+    expect(stored.deliveryReceipt).toBeTruthy();
+    expect(stored.approvalHash).toBeNull();
+  });
+
+  it("holds a publish-authority job before spend when the destination cannot publish", async () => {
+    const { database } = setup();
+    const job = await makeJob(database, { delivery: "publish" });
+    const run = await claim(database, job.id);
+    const cms = new CmsDestination();
+    cms.publishCapability = false;
+    const provider = new FakeProvider();
+    const editorial = new FakeEditorial("verified");
+    const result = await drive(database, run.id, mappedDeps(database, cms, provider, editorial));
+
+    expect(result.state).toBe("held");
+    expect(result.run!.reasonCode).toBe("destination_publish_unsupported");
+    expect(provider.composeCalls).toBe(0);
+    expect(editorial.submitCalls).toHaveLength(0);
+    expect(cms.writeCalls).toBe(0);
+  });
+
   it("delivers an approved artifact once and never regenerates on a retry", async () => {
     const { database } = setup();
     const job = await makeJob(database, { delivery: "publish" });
