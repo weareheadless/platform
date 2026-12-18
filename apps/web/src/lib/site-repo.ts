@@ -76,6 +76,7 @@ export type PlatformWorkspaceResult = {
 
 function hostingOf(site: Pick<RepoTarget, "provider" | "hosting">): string {
   if (site.provider === "wix" && (site.hosting === null || site.hosting === undefined || site.hosting === "platform")) return "wix";
+  if (site.provider === "worker" && (site.hosting === null || site.hosting === undefined || site.hosting === "platform")) return "worker";
   if (site.hosting === "platform" || site.hosting === "wix" || site.hosting === "worker") return site.hosting;
   return site.provider === "wix" ? "wix" : "platform";
 }

@@ -295,6 +295,30 @@ describe("the frame draws the prepared revision", () => {
     expect(state.calls.filter((url) => url.startsWith("https://www.example.com"))).toEqual([]);
   });
 
+  it("shows a refresh-needed document, not the starting loop, when a worker snapshot is missing", async () => {
+    state.workspace = () =>
+      new Response(
+        JSON.stringify({
+          error: "The preview's D1 snapshot has not been refreshed yet. Refresh the preview data, then open /live again.",
+          identity: "live",
+          route: "/",
+          state: "unavailable",
+          code: "snapshot_missing",
+          refresh: "/v1/workspace/d1/refresh",
+        }),
+        { status: 503, headers: { "content-type": "application/json" } },
+      );
+    const proposal = await change({ revision: revision as unknown as undefined });
+    const answer = await frame(proposal.id);
+    const html = await answer.text();
+    expect(answer.status).toBe(200);
+    expect(answer.headers.get("x-preview-source")).toBe("snapshot-missing");
+    expect(html).toContain("Refresh the preview data");
+    expect(html).toContain("has not been refreshed yet");
+    expect(html).not.toContain('http-equiv="refresh"');
+    expect(state.calls.some((url) => url.includes("/wake"))).toBe(false);
+  });
+
   it("says a failed preparation in the workspace's own words when a note comes with it", async () => {
     state.workspace = () =>
       new Response(`<!doctype html><html><head><meta name="preview-revision" content="${IDENTITY}"></head><body>the last good revision</body></html>`, {

@@ -409,7 +409,7 @@ describe("the EmDash platform destination", () => {
       .run();
     sqlite
       .prepare(
-        "INSERT INTO sites (id, customer_id, url, status, provider, hosting) VALUES ('site-worker', 'tenant-a', 'https://worker.invalid', 'ready', 'emdash', 'worker')",
+        "INSERT INTO sites (id, customer_id, url, status, provider, hosting) VALUES ('site-worker', 'tenant-a', 'https://worker.invalid', 'ready', 'worker', 'worker')",
       )
       .run();
     sqlite
@@ -423,6 +423,11 @@ describe("the EmDash platform destination", () => {
     expect(await emdashDestinationFor(database, "tenant-a", target({ reference: "site-platform" }))).not.toBeNull();
     expect(await emdashDestinationFor(database, "tenant-b", target({ reference: "site-platform" }))).toBeNull();
     expect(await contentDestinationFor(database, "tenant-a", target({ reference: "site-worker" }))).toBeNull();
+    expect(await emdashDestinationFor(database, "tenant-a", target({ reference: "site-worker" }))).toBeNull();
+    // Provider worker maps to worker hosting even when a legacy row still says platform.
+    sqlite.prepare("UPDATE sites SET hosting = 'platform' WHERE id = 'site-worker'").run();
+    expect(await contentDestinationFor(database, "tenant-a", target({ reference: "site-worker" }))).toBeNull();
+    expect(await emdashDestinationFor(database, "tenant-a", target({ reference: "site-worker" }))).toBeNull();
     expect(await contentDestinationFor(database, "tenant-a", target({ reference: "site-misdeclared" }))).toBeNull();
     expect(await contentDestinationFor(database, "tenant-b", target({ reference: "site-platform" }))).toBeNull();
   });

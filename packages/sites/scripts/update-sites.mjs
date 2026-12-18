@@ -4,8 +4,10 @@
  *
  *   node packages/sites/scripts/update-sites.mjs [--release <v>] [--front-for-unsplit <v|current>] [--set-front <v|current>] [--design <id>] [siteId ...]
  *
- * The fleet mechanism: an engine change reaches every site the same way. Sites are the
- * Workers named wh-site-*. Each upload keeps the site's own database and bucket, and the
+ * The fleet mechanism: an engine change reaches every platform site the same way. Sites are the
+ * Workers named wh-site-*. A worker-hosted site (provider `worker`, its own Worker such as
+ * `alaguillotine`) is not a platform engine site and is skipped, including when named explicitly.
+ * Each upload keeps the site's own database and bucket, and the
  * site's own front: the front version its Worker carries is read back and uploaded unchanged
  * (its bytes are checked against its version first). A site from before the split has no
  * front; it is refused unless --front-for-unsplit names the front to give it (a one-time move).
@@ -19,7 +21,7 @@
 import { cloudflare } from "../src/cloudflare.ts";
 import { readFileSync } from "node:fs";
 
-import { applyDesign, findDatabase, listSites, siteEngine, sitePlacement, siteFront, siteNames, siteUrl, syncSiteSchema, uploadSiteScript } from "../src/provision.ts";
+import { applyDesign, findDatabase, listSites, ownWorkerPlacement, siteEngine, sitePlacement, siteFront, siteNames, siteUrl, syncSiteSchema, uploadSiteScript } from "../src/provision.ts";
 import { currentVersions, openRelease, r2RestStore } from "../src/release.ts";
 
 const account = { accountId: process.env.CLOUDFLARE_ACCOUNT_ID, apiToken: process.env.CLOUDFLARE_SITES_TOKEN ?? process.env.CLOUDFLARE_API_TOKEN };
@@ -49,12 +51,26 @@ const releaseFor = (front) => {
 const signingJwk = JSON.parse(readFileSync(process.env.PLATFORM_SIGNING_KEY_FILE, "utf8")).private;
 if (setFront && !args.length) throw new Error("--set-front changes a site's public pages: name the sites");
 // Sites live in the wh-sites namespace (or, until moved, as account Workers); each is updated where it is.
-const sites = args.length ? await Promise.all(args.map(async (siteId) => ({ siteId, placement: await sitePlacement(cf, siteId) }))) : await listSites(cf);
+// A worker-hosted site has no wh-site-* Worker: if its own Worker script exists, skip it for the
+// fleet update (it is not the platform engine, and must never be overwritten with it).
+const sites = args.length
+	? await Promise.all(
+			args.map(async (siteId) => {
+				const placement = await sitePlacement(cf, siteId);
+				const ownWorker = placement ? null : await ownWorkerPlacement(cf, siteId);
+				return { siteId, placement, ownWorker };
+			}),
+		)
+	: (await listSites(cf)).map((entry) => ({ ...entry, ownWorker: null }));
 console.log(`engine ${engine} → ${sites.length} sites`);
 let failed = 0;
-for (const { siteId, placement } of sites) {
+for (const { siteId, placement, ownWorker } of sites) {
 	const started = Date.now();
 	try {
+		if (!placement && ownWorker) {
+			console.log(`  ${siteId}: skipped (worker-hosted site; its own Worker is not the platform engine)`);
+			continue;
+		}
 		if (!placement) throw new Error("no Worker");
 		const url = siteUrl(siteId, placement);
 		const databaseId = await findDatabase(cf, siteNames(siteId).database);

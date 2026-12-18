@@ -152,7 +152,7 @@ export async function readChange(
   if (!pending) return null;
   const edits = editsForCalls(pending.calls);
   const site = await readSiteById(database, pending.site_id).catch(() => null);
-  const hostedRepo = Boolean(site && site.provider === "emdash" && site.code_repo);
+  const hostedRepo = Boolean(site && site.provider !== "wix" && site.code_repo);
   const stored = review ?? null;
   /* Imported only when needed: change-view is read by modules that publish-operations itself
      imports, so a top-level import here would close a cycle. */

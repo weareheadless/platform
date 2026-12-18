@@ -28,6 +28,7 @@ import {
 } from "./site-publish";
 import type { PreviewPatch } from "./code-preview";
 import { reviewMatchesChange } from "./review-match";
+import { siteHosting } from "./publish-grants";
 import type { SiteRow } from "./sites";
 
 /**
@@ -780,9 +781,16 @@ export async function applyPending(
       );
     }
 
-    // A site we host: the turn saved a draft and the publish is what the owner is approving, so
-    // approving it publishes exactly the version she was shown.
-    if (site.provider !== "wix") return await applyDrafts(database, site, change, author, drafts, menus, hooks, options);
+    // A platform EmDash site: the turn saved a draft and the publish is what the owner is
+    // approving, so approving it publishes exactly the version she was shown. A worker-hosted
+    // site has no CMS content to apply.
+    const hosting = siteHosting(site);
+    if (hosting === "worker") {
+      throw new PendingApplyError("This site is hosted on its own Worker and has no CMS content to apply.", {
+        uncertainWrites: false,
+      });
+    }
+    if (hosting === "platform") return await applyDrafts(database, site, change, author, drafts, menus, hooks, options);
 
     const completed = new Set<number>(hooks?.completed ?? []);
     const uncertain = new Set<number>(hooks?.uncertain ?? []);
@@ -895,7 +903,7 @@ export async function withdrawPending(
   const change = await readPending(database, id);
   if (!change || change.site_id !== site.id) throw new Error("That change is not on this site");
   if (change.status !== "pending") return;
-  if (site.provider !== "wix") await discardDrafts(database, site, change, change.author ?? "webmaster", drafts);
+  if (siteHosting(site) === "platform") await discardDrafts(database, site, change, change.author ?? "webmaster", drafts);
   await setStatus(database, id, "withdrawn");
 }
 

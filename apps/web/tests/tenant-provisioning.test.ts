@@ -36,6 +36,7 @@ import {
   ensureTenantProvisioned,
   planTenantProvisioning,
   processDueTenantProvisioning,
+  publicSiteUrl,
   readSiteGoogleCheck,
   readTenantProvisioning,
   requestSiteProvisioning,
@@ -439,6 +440,43 @@ describe("site deletion hook", () => {
     expect(calls.some((call) => call.method === "DELETE" && call.url.endsWith("/tenants/cust-a/sites/site-a"))).toBe(true);
     expect(sqlite.prepare("SELECT COUNT(*) AS n FROM bindings WHERE customer_id = 'cust-a' AND system = 'crawlseo_site'").get()).toEqual({ n: 0 });
     expect(sqlite.prepare("SELECT COUNT(*) AS n FROM tenant_provisioning WHERE customer_id = 'cust-a'").get()).toEqual({ n: 0 });
+  });
+});
+
+describe("worker-hosted site provisioning and deletion", () => {
+  it("uses the site's own recorded URL for CrawlSEO and queues no platform steps", async () => {
+    seedCustomer(sqlite, "cust-w");
+    sqlite
+      .prepare(
+        "INSERT INTO sites (id, customer_id, name, url, status, provider, hosting, created_at, updated_at) VALUES ('site-w', 'cust-w', 'Worker', 'https://alaguillotine.com/', 'ready', 'worker', 'worker', '2026-12-01T00:00:00Z', '2026-12-01T00:00:00Z')",
+      )
+      .run();
+    expect(
+      publicSiteUrl({
+        id: "site-w",
+        url: "https://alaguillotine.com/",
+        provider: "worker",
+        domain: null,
+        domain_status: null,
+      }),
+    ).toBe("https://alaguillotine.com");
+    const { requestPlatformSiteProvisioning } = await import("@/lib/tenant-provisioning");
+    const database = state.database as Parameters<typeof requestPlatformSiteProvisioning>[0];
+    await requestPlatformSiteProvisioning(database, "cust-w", "site-w");
+    expect(await readTenantProvisioning(database, "cust-w")).toEqual([]);
+  });
+
+  it("deletes a registered worker site's rows without calling Cloudflare deleteSite", async () => {
+    seedCustomer(sqlite, "cust-w");
+    sqlite
+      .prepare(
+        "INSERT INTO sites (id, customer_id, name, url, status, provider, hosting, created_at, updated_at) VALUES ('site-w', 'cust-w', 'Worker', 'https://alaguillotine.com', 'ready', 'worker', 'worker', '2026-12-01T00:00:00Z', '2026-12-01T00:00:00Z')",
+      )
+      .run();
+    const database = state.database as Parameters<typeof deleteSiteForCustomer>[0];
+    await deleteSiteForCustomer(database, "cust-w", "site-w");
+    expect(sqlite.prepare("SELECT COUNT(*) AS n FROM sites WHERE id = 'site-w'").get()).toEqual({ n: 0 });
+    expect(calls.some((call) => call.url.includes("api.cloudflare.com") && call.method === "DELETE")).toBe(false);
   });
 });
 

@@ -20,6 +20,8 @@ import { readProposal } from "@/lib/code-proposals";
 import { readRelease } from "@/lib/site-release";
 import { rollbackRelease, stageRevision } from "@/lib/site-stage";
 import { enqueueSiteJob } from "@/lib/site-jobs";
+import { readSiteAgent, workspaceCall } from "@/lib/site-agent-api";
+import { siteHosting } from "@/lib/publish-grants";
 import {
   cancelQueuedOperation,
   canRetryOperation,
@@ -43,7 +45,7 @@ import {
  */
 const editorPath = (customerId: string, siteId: string) => `/c/${customerId}/site/${siteId}/edit`;
 const reviewIdOf = (value: string | null | undefined): string | null => (typeof value === "string" && value.trim() ? value.trim() : null);
-const hostedRepo = (site: { provider: string; code_repo?: string | null }): boolean => site.provider === "emdash" && Boolean(site.code_repo);
+const hostedRepo = (site: { provider: string; code_repo?: string | null }): boolean => site.provider !== "wix" && Boolean(site.code_repo);
 
 function previewPath(customerId: string, changeId: string, reviewId: string | null, refused?: string): string {
   const params = new URLSearchParams();
@@ -641,4 +643,54 @@ export async function retryPublishAction(
   revalidatePath(`/c/${customerId}/preview/${targetId}`);
   revalidatePath(editorPath(customerId, siteId));
   redirect(previewPath(customerId, targetId, stored?.id ?? wanted));
+}
+
+/**
+ * The owner/operator's explicit request to refresh a worker-hosted site's preview D1 snapshot.
+ *
+ * This is the only trigger for a D1 export: neither a wake nor the first `/live` starts one (an
+ * export locks the database while the site's own crons write). The workspace stops its live
+ * server, exports and imports the snapshot into the tenant's container, and the next `/live`
+ * request starts the runtime from the new copy. A failed refresh keeps the previous snapshot.
+ */
+export async function refreshPreviewDataAction(
+  customerId: string,
+  siteId: string,
+  proposalId: string,
+  reviewId?: string | null,
+): Promise<void> {
+  await requireAccess(customerId);
+  const database = await db();
+  const site = await readSiteForCustomer(database, customerId, siteId);
+  const wantedReviewId = reviewIdOf(reviewId);
+  if (!site) redirect(editorPath(customerId, siteId));
+  if (siteHosting(site) !== "worker") {
+    redirect(previewPath(customerId, proposalId, wantedReviewId, "Preview data refresh is only available for worker-hosted sites."));
+  }
+  const agent = await readSiteAgent(database, site.id).catch(() => null);
+  if (!agent) {
+    redirect(previewPath(customerId, proposalId, wantedReviewId, "The site's workspace is not connected, so the preview data cannot be refreshed."));
+  }
+  let answer: Response;
+  try {
+    answer = await workspaceCall(`${agent.baseUrl}/d1/refresh`, agent.token, {
+      method: "POST",
+      body: {},
+      timeout: 900_000,
+    });
+  } catch (error) {
+    console.error(`[preview] ${site.id} d1 refresh failed`, error);
+    redirect(previewPath(customerId, proposalId, wantedReviewId, "The preview data could not be refreshed: the workspace did not answer."));
+  }
+  if (!answer.ok) {
+    const said = (await answer.json().catch(() => null)) as { error?: unknown } | null;
+    const detail =
+      typeof said?.error === "string" && said.error.trim()
+        ? said.error.trim().slice(0, 240)
+        : `the workspace answered ${answer.status}`;
+    redirect(previewPath(customerId, proposalId, wantedReviewId, `The preview data could not be refreshed: ${detail}`));
+  }
+  revalidatePath(`/c/${customerId}/preview/${proposalId}`);
+  const base = previewPath(customerId, proposalId, wantedReviewId);
+  redirect(`${base}${base.includes("?") ? "&" : "?"}refreshed=1`);
 }

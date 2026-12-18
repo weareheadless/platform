@@ -39,7 +39,12 @@ import { first, nowIso } from "./db";
 import { requireSetting } from "./env";
 import { createPublishOperation, readPublishOperation } from "./publish-operations";
 import { requestContainerPublish } from "./container-publish";
-import { isContainerPublishSite, siteHosting } from "./publish-grants";
+import {
+  isContainerPublishSite,
+  readWorkerSiteConfig,
+  siteHosting,
+  workerConfigProblem,
+} from "./publish-grants";
 import { enqueueSiteJob } from "./site-jobs";
 
 export type StageResult = { staged: CodeProposal["staged"]; error: string | null };
@@ -316,6 +321,10 @@ async function runContainerRollback(
   if (rememberedReleaseId) {
     const existing = await readRelease(database, rememberedReleaseId);
     if (existing) return { status: "dispatched", release: existing, error: null };
+  }
+  if (siteHosting(site) === "worker") {
+    const problem = workerConfigProblem(await readWorkerSiteConfig(database, site.id));
+    if (problem) return { status: "failed", release: null, error: problem };
   }
   const targetCommit = target.sha;
   if (!targetCommit) return { status: "failed", release: null, error: "That release did not record a commit, so it cannot be restored." };

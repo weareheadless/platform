@@ -47,6 +47,24 @@ export async function sitePlacement(cf: Cloudflare, siteId: string): Promise<Pla
 	}
 	return null;
 }
+
+/**
+ * Where a Worker script with this exact name lives, when it is not a platform `wh-site-*` Worker.
+ * A worker-hosted site (provider `worker`) runs its own Worker named by its script (for example
+ * `alaguillotine`), so a fleet engine update must recognise and skip it rather than treat the
+ * missing `wh-site-*` Worker as an error or deploy the platform engine over it.
+ */
+export async function ownWorkerPlacement(cf: Cloudflare, script: string): Promise<Placement | null> {
+	for (const placement of ["namespace", "account"] as const) {
+		try {
+			await cf.call("GET", `${scriptPath(script, placement)}/settings`);
+			return placement;
+		} catch (error) {
+			if (!(error instanceof CloudflareError && error.status === 404)) throw error;
+		}
+	}
+	return null;
+}
 export const PLATFORM_IDENTITY = { email: "platform@weareheadless.com", name: "weareheadless", role: 50 };
 
 /** What the webmaster's site token may do. Publishing is enforced by the tool allowlist. */
