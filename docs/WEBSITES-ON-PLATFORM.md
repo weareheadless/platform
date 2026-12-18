@@ -120,7 +120,13 @@ article reaches it as a draft; no legacy Worker, service, pipeline or credential
   answers x-wh-engine/x-wh-front, www and the platform address 301 to apex. Legacy Worker
   `helloada-site-be8225c72f3ba01a`, its D1 (content `eea1ddeb…`, mail `d97349ce…`) and R2 buckets
   are untouched as rollback and stay until **2027-01-01** (delete-after date; legacy reachable at
-  its workers.dev URL). Already removed/archived: D1 `superincompetence` `2170dcee…` exported
+  its workers.dev URL). **ON HOLD (2026-12-18, Mailflare/email-routing audit): deletion of the mail
+  resources — Mailflare D1 `d97349ce-bca7-447e-b75f-0647b339ad26`, R2 buckets
+  `helloada-site-be8225c72f3ba01a-{email,mail-files}`, queues
+  `helloada-site-be8225c72f3ba01a-mail-{inbound,outbound,agent}`, the `MAILFLARE_REALTIME` DO and
+  the `hello@superincompetence.com` Email Routing target — is on hold until the Mailflare /
+  email-routing decision; do not delete those resources until decided.** Already removed/archived:
+  D1 `superincompetence` `2170dcee…` exported
   first to 0600 `archive/superincompetence-d1-2170dcee-2026-12-18.sql`, Worker
   `superincompetence-weekly-directive` deleted, repo `weareheadless/superincompetence` archived.
   Dashboard site row set `domain=superincompetence.com`, `domain_status=active` directly (the
@@ -281,7 +287,13 @@ article reaches it as a draft; no legacy Worker, service, pipeline or credential
   `/sitemap-products.xml` 404, zero `products` links in the 8 pages.
   **Delete-after date for the legacy Worker `helloada-site-astridrincon`, its D1s (content
   `e82b4627-071a-4906-8124-0d9a1c2b6519`, Mailflare `26459b22-0e0b-47bd-a785-de66d0f916b4`) and
-  R2 buckets (`helloada-site-ff8e9af06f56201f-{media,email,mail-files}`): 2027-01-01.**
+  R2 buckets (`helloada-site-ff8e9af06f56201f-{media,email,mail-files}`): 2027-01-01 — ON HOLD
+  (2026-12-18, Mailflare/email-routing audit) for the mail resources: deletion of Mailflare D1
+  `26459b22-0e0b-47bd-a785-de66d0f916b4`, R2 buckets
+  `helloada-site-ff8e9af06f56201f-{email,mail-files}`, queues
+  `helloada-site-ff8e9af06f56201f-mail-{inbound,outbound,agent}`, the `MAILFLARE_REALTIME` DO and
+  the `hello@astridrincon.com` Email Routing target is on hold until the Mailflare /
+  email-routing decision; do not delete those resources until decided.**
 - 2026-12-18 generic form path `/api/forms/<slug>`; booking stays `/booking/<id>`. Engine release
   `7d4e28049719` (previous `7d05c2e71e36`) moves the form intake to `site/src/pages/api/forms/`
   (log tag `[forms]`), routes `/api/forms/` to the engine, and keeps the old form path only as a
