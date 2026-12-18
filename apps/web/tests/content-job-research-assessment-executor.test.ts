@@ -104,6 +104,10 @@ import {
   type ValidatedProviderReadReceipt,
 } from "@/lib/editorial-research-assessment-lookup";
 import {
+  RESEARCH_ASSESSMENT_LOOKUP_SERVICE_PATH,
+  createResearchAssessmentLookupServiceHandler,
+} from "@/lib/editorial-research-assessment-lookup-service";
+import {
   HttpMarketIntelligenceClient,
   type MarketIntelligenceExpectedAssignment,
 } from "@/lib/market-intelligence";
@@ -137,6 +141,8 @@ const PROVIDER_BASE_URL = "http://provider.test";
 const PROVIDER_TOKEN = "provider-secret-token";
 const EDITORIAL_BASE_URL = "http://editorial.test";
 const EDITORIAL_WRITE_TOKEN = "write-token";
+const LOOKUP_SERVICE_BASE_URL = "https://platform.test";
+const LOOKUP_SERVICE_TOKEN = "research-assessment-lookup-service-token";
 const EDITORIAL_CHECKOUT = process.env.EDITORIAL_CHECKOUT?.trim() ?? "";
 const describeCrossRepo = EDITORIAL_CHECKOUT ? describe : describe.skip;
 
@@ -202,6 +208,14 @@ type CapturedEditorialRequest = {
   cache: RequestInit["cache"];
   body: string | null;
   hasSignal: boolean;
+};
+type CapturedLookupServiceRequest = {
+  method: string;
+  path: string;
+  authorization: string | null;
+  accept: string | null;
+  contentType: string | null;
+  body: string;
 };
 type BridgeAssessmentResponse = {
   status: number;
@@ -476,8 +490,13 @@ function createBridgeEditorialClient(input: {
   editorialRequests: CapturedEditorialRequest[];
   bridgeResponses: BridgeAssessmentResponse[];
   bridgeLookups: ResearchAssessmentLookupResponse[];
+  lookupServiceRequests: CapturedLookupServiceRequest[];
   lookupReads: PlatformResearchAssessmentReads;
 }): HttpEditorialResearchAssessmentClient {
+  const lookupHandler = createResearchAssessmentLookupServiceHandler({
+    producer: createPlatformResearchAssessmentLookup(input.lookupReads),
+    serviceToken: LOOKUP_SERVICE_TOKEN,
+  });
   const fetchImpl = (async (fetchInput: RequestInfo | URL, init?: RequestInit) => {
     const raw =
       typeof fetchInput === "string"
@@ -501,15 +520,37 @@ function createBridgeEditorialClient(input: {
       hasSignal: init?.signal instanceof AbortSignal,
     });
     input.timeline.push(`editorial:${method}:${url.pathname}${url.search}`);
-    // Independently invoke Platform's lookup producer from separate trusted reads using the
-    // authenticated request scope; no lookup JSON comes from the executor or request body.
+    // The test bridge independently calls Platform's unregistered authenticated lookup service
+    // with the assessment scope it observed; no lookup JSON comes from the executor or request.
     const requestBody = JSON.parse(body) as { tenantId?: unknown; runId?: unknown };
     const lookupTenantId = typeof requestBody.tenantId === "string" ? requestBody.tenantId : "";
     const lookupRunId = typeof requestBody.runId === "string" ? requestBody.runId : "";
-    const lookup = await createPlatformResearchAssessmentLookup(input.lookupReads)(
-      lookupTenantId,
-      lookupRunId,
+    const lookupBody = JSON.stringify({ tenantId: lookupTenantId, runId: lookupRunId });
+    const lookupRequest = new Request(
+      `${LOOKUP_SERVICE_BASE_URL}${RESEARCH_ASSESSMENT_LOOKUP_SERVICE_PATH}`,
+      {
+        method: "POST",
+        headers: {
+          authorization: `Bearer ${LOOKUP_SERVICE_TOKEN}`,
+          accept: "application/json",
+          "content-type": "application/json",
+        },
+        body: lookupBody,
+      },
     );
+    input.lookupServiceRequests.push({
+      method: lookupRequest.method,
+      path: new URL(lookupRequest.url).pathname,
+      authorization: lookupRequest.headers.get("authorization"),
+      accept: lookupRequest.headers.get("accept"),
+      contentType: lookupRequest.headers.get("content-type"),
+      body: lookupBody,
+    });
+    const lookupResponse = await lookupHandler(lookupRequest);
+    if (lookupResponse.status !== 200) {
+      throw new Error("platform research assessment lookup unavailable");
+    }
+    const lookup = JSON.parse(await lookupResponse.text()) as ResearchAssessmentLookupResponse | null;
     if (!lookup) throw new Error("platform research assessment lookup unavailable");
     input.bridgeLookups.push(lookup);
     const bridge = runLookupBridge(
@@ -2337,19 +2378,21 @@ describeCrossRepo(
       const timeline: string[] = [];
       const { fetchImpl, requests: providerRequests } = serveProviderFixture(fixture, timeline);
       const provider = providerClient(fetchImpl);
-      // Separate trusted reads used only by the Editorial fetch bridge to invoke Platform's lookup
-      // producer independently of the executor.
+      // Separate trusted reads used only by the Editorial fetch bridge to call Platform's
+      // authenticated lookup service handler independently of the executor.
       const lookupReads = syntheticReads();
       const lookupCalls = lookupReads.calls;
       const editorialRequests: CapturedEditorialRequest[] = [];
       const bridgeResponses: BridgeAssessmentResponse[] = [];
       const bridgeLookups: ResearchAssessmentLookupResponse[] = [];
+      const lookupServiceRequests: CapturedLookupServiceRequest[] = [];
       const editorialClient = createBridgeEditorialClient({
         checkout,
         timeline,
         editorialRequests,
         bridgeResponses,
         bridgeLookups,
+        lookupServiceRequests,
         lookupReads: lookupReads.reads,
       });
       const mappingScopes: ResearchAssessmentMappingScope[] = [];
@@ -2436,6 +2479,7 @@ describeCrossRepo(
       expect(editorialRequests).toHaveLength(0);
       expect(bridgeResponses).toHaveLength(0);
       expect(bridgeLookups).toHaveLength(0);
+      expect(lookupServiceRequests).toHaveLength(0);
       expect(lookupCalls).toHaveLength(0);
       const routerDeps: ContentJobQueueRouterDeps = {
         assessment: {
@@ -2545,6 +2589,17 @@ describeCrossRepo(
         siteId: SITE,
       });
       expect(bridgeLookups[0]!.assignments[0]?.coverage).not.toHaveProperty("topicIdentity");
+      expect(lookupServiceRequests).toEqual([
+        {
+          method: "POST",
+          path: RESEARCH_ASSESSMENT_LOOKUP_SERVICE_PATH,
+          authorization: `Bearer ${LOOKUP_SERVICE_TOKEN}`,
+          accept: "application/json",
+          contentType: "application/json",
+          body: JSON.stringify({ tenantId: TENANT, runId: INDEPENDENT_RUN_ID }),
+        },
+      ]);
+      expect(JSON.stringify(bridgeResponses)).not.toContain(LOOKUP_SERVICE_TOKEN);
       expect(bridgeResponses).toHaveLength(1);
       expect(bridgeResponses[0]!.status).toBe(200);
       expect(bridgeResponses[0]!.resolver_calls).toEqual([[TENANT, INDEPENDENT_RUN_ID]]);
@@ -2837,6 +2892,7 @@ describeCrossRepo(
       expect(editorialRequests).toHaveLength(1);
       expect(bridgeResponses).toHaveLength(1);
       expect(bridgeLookups).toHaveLength(1);
+      expect(lookupServiceRequests).toHaveLength(1);
       expect(lookupCalls).toHaveLength(4);
 
       // Expired post-start assessment is reconciled directly by the bounded recovery service:
@@ -2950,6 +3006,7 @@ describeCrossRepo(
       expect(editorialRequests).toHaveLength(1);
       expect(bridgeResponses).toHaveLength(1);
       expect(bridgeLookups).toHaveLength(1);
+      expect(lookupServiceRequests).toHaveLength(1);
       expect(lookupCalls).toHaveLength(4);
       expect(
         await readResearchAssessmentRunForCustomer(

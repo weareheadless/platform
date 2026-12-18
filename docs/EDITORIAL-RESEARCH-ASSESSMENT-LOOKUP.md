@@ -5,7 +5,9 @@ This slice adds a narrow Platform-side producer for Editorial's trusted context 
 `create_platform_context_resolver`). It is an isolated module
 (`apps/web/src/lib/editorial-research-assessment-lookup.ts`) with no route, job, scheduler, queue,
 Worker, migration, credential or external call. It persists nothing and does not change the
-assessment request/response wire.
+assessment request/response wire. The unregistered authenticated service handler factory that
+exposes this producer at `POST /v1/research-assessment-lookups` is documented separately in
+`docs/EDITORIAL-RESEARCH-ASSESSMENT-LOOKUP-SERVICE.md`.
 
 ## Contract
 
@@ -18,7 +20,9 @@ assessment request/response wire.
   `runId`, `siteId`, the current confirmed `profile` (`id`, `revision`, `sha256:` hash) and exactly
   one `eligible: true` assignment carrying the immutable assignment question/purpose/change-led
   intent/topic/context expiry/target/manifest id, the stored companion status/digest, and the
-  optional validated coverage snapshot.
+  optional validated coverage snapshot. The emitted wire is also pinned by the exported
+  `researchAssessmentLookupResponseSchema` and `parseResearchAssessmentLookupResponse` validator
+  used by the lookup service handler.
 - Any malformed read, unconfirmed profile, drift, ambiguity, key/scope mismatch or reader outage
   rejects with one generic `ResearchAssessmentLookupUnavailable` error (Editorial maps an outage
   to `503` without detail). Output is strict JSON-serializable data with no extra fields.
@@ -89,18 +93,20 @@ network call.
   lookup keeps Editorial's stable `research-assessment-lookup/1` wire and strips the stored
   wrapper `topicIdentity` pin. It also pins the independent-provenance fixture hash and source constants.
 - **Cross-repo tests (opt-in through `EDITORIAL_CHECKOUT`):** one validated Platform two-GET
-  provider read produces the handoff; the TS producer JSON is then passed as the harness `lookup`
-  input to Editorial's real `create_platform_context_resolver`, which is mounted on the real
-  authenticated `POST /v1/research-assessments` router through the existing stdio test bridge
-  (`FastAPI TestClient`, sockets denied, minimal subprocess environment). With the same producer
-  JSON and identical assessment POST bodies:
+  provider read produces the handoff; the TS producer is wrapped by the unregistered authenticated
+  `POST /v1/research-assessment-lookups` service handler, and its strict response JSON is then
+  passed as the harness `lookup` input to Editorial's real `create_platform_context_resolver`,
+  which is mounted on the real authenticated `POST /v1/research-assessments` router through the
+  existing stdio test bridge (`FastAPI TestClient`, sockets denied, minimal subprocess
+  environment). With the same producer JSON and identical assessment POST bodies:
   - fresh coverage (`FRESH_NOW` inside the snapshot window) → `skip` / `skip_coverage_current`;
   - expired coverage (`EXPIRED_NOW` at the exclusive expiry boundary) → `needs_reporting` /
     `unknown_coverage`.
 
-  Ambiguity and tenant drift reject in the producer; defense-in-depth bridge POSTs with an
-  ambiguous lookup JSON or a mismatched lookup `tenantId` return generic `503` from Editorial's
-  real resolver. Profile drift rejects in the producer (the resolver trusts lookup context). All
+  Ambiguity and tenant drift reject in the producer and service handler; defense-in-depth bridge
+  POSTs deliberately bypass the handler with an ambiguous lookup JSON or a mismatched lookup
+  `tenantId` and return generic `503` from Editorial's real resolver. Profile drift rejects in the
+  producer (the resolver trusts lookup context). All
   cases keep exactly the one provider two-GET read and add no research GET; the request wire remains
   the strict four-field `research-assessment/1` body. Editorial's resolver/clock race work remains
   owned by Editorial's separate resolver slice and is not modified here.
@@ -112,6 +118,8 @@ Run from `apps/web`:
 env -u EDITORIAL_CHECKOUT npx vitest run tests/editorial-research-assessment-lookup.test.ts
 # Focused cross-repo proof against a separate Editorial checkout.
 EDITORIAL_CHECKOUT=<path-to-editorial-checkout> npx vitest run tests/editorial-research-assessment-lookup.test.ts
+# Always-on handler proof (denied/malformed/oversized/foreign/ambiguous/no-log).
+npx vitest run tests/editorial-research-assessment-lookup-service.test.ts
 ```
 
 ## Remaining production boundary
@@ -119,7 +127,9 @@ EDITORIAL_CHECKOUT=<path-to-editorial-checkout> npx vitest run tests/editorial-r
 - **No production wiring or storage readers:** the module is not imported by any route, job or
   Worker. The four injected reads are synthetic in tests; connecting them to Platform's real
   owner-profile/assignment/coverage/receipt records and hosting the lookup for Editorial are
-  separate decisions.
+  separate decisions. The handler factory in
+  `docs/EDITORIAL-RESEARCH-ASSESSMENT-LOOKUP-SERVICE.md` is also unregistered and receives its
+  dedicated service token by injection.
 - **Editorial owns trusted time:** the producer deliberately has no clock. Editorial's injected
   server clock validates coverage freshness both at resolver entry and at the assessment endpoint.
 - **No policy or persistence change:** the producer only shapes and validates trusted lookup

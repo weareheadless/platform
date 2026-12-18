@@ -22,6 +22,10 @@ import {
   type ValidatedProviderReadReceipt,
 } from "@/lib/editorial-research-assessment-lookup";
 import {
+  RESEARCH_ASSESSMENT_LOOKUP_SERVICE_PATH,
+  createResearchAssessmentLookupServiceHandler,
+} from "@/lib/editorial-research-assessment-lookup-service";
+import {
   HttpMarketIntelligenceClient,
   type MarketIntelligenceExpectedAssignment,
 } from "@/lib/market-intelligence";
@@ -46,6 +50,8 @@ const PROVIDER_BASE_URL = "http://provider.test";
 const PROVIDER_TOKEN = "provider-secret-token";
 const EDITORIAL_BASE_URL = "http://editorial.test";
 const EDITORIAL_WRITE_TOKEN = "write-token";
+const LOOKUP_SERVICE_BASE_URL = "https://platform.test";
+const LOOKUP_SERVICE_TOKEN = "research-assessment-lookup-service-token";
 const EDITORIAL_CHECKOUT = process.env.EDITORIAL_CHECKOUT?.trim() ?? "";
 const describeCrossRepo = EDITORIAL_CHECKOUT ? describe : describe.skip;
 
@@ -873,10 +879,26 @@ describeCrossRepo(
       });
 
       const { reads, calls } = syntheticReads();
-      const lookup = await createPlatformResearchAssessmentLookup(reads)(
-        TENANT,
-        fixture.runId,
+      const lookupHandler = createResearchAssessmentLookupServiceHandler({
+        producer: createPlatformResearchAssessmentLookup(reads),
+        serviceToken: LOOKUP_SERVICE_TOKEN,
+      });
+      const lookupResponse = await lookupHandler(
+        new Request(`${LOOKUP_SERVICE_BASE_URL}${RESEARCH_ASSESSMENT_LOOKUP_SERVICE_PATH}`, {
+          method: "POST",
+          headers: {
+            authorization: `Bearer ${LOOKUP_SERVICE_TOKEN}`,
+            accept: "application/json",
+            "content-type": "application/json",
+          },
+          body: JSON.stringify({ tenantId: TENANT, runId: fixture.runId }),
+        }),
       );
+      expect(lookupResponse.status).toBe(200);
+      expect(lookupResponse.headers.get("cache-control")).toContain("no-store");
+      const lookup = JSON.parse(
+        await lookupResponse.text(),
+      ) as ResearchAssessmentLookupResponse | null;
       expect(lookup).not.toBeNull();
       if (!lookup) return;
       expect(lookup.assignments[0]?.coverage).toMatchObject({
@@ -1066,6 +1088,8 @@ describeCrossRepo(
         `provider:GET:${fixture.requests.companion.path}`,
       ]);
 
+      // Deliberately construct malformed/foreign lookup JSON outside Platform's service handler
+      // to prove Editorial's resolver independently rejects it with a generic 503.
       const { reads } = syntheticReads();
       const lookup = await createPlatformResearchAssessmentLookup(reads)(TENANT, fixture.runId);
       expect(lookup).not.toBeNull();

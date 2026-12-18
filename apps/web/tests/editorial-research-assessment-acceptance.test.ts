@@ -34,6 +34,10 @@ import {
   type ValidatedProviderReadReceipt,
 } from "@/lib/editorial-research-assessment-lookup";
 import {
+  RESEARCH_ASSESSMENT_LOOKUP_SERVICE_PATH,
+  createResearchAssessmentLookupServiceHandler,
+} from "@/lib/editorial-research-assessment-lookup-service";
+import {
   HttpMarketIntelligenceClient,
   type MarketIntelligenceExpectedAssignment,
 } from "@/lib/market-intelligence";
@@ -74,6 +78,8 @@ const PROVIDER_BASE_URL = "http://provider.test";
 const PROVIDER_TOKEN = "provider-secret-token";
 const EDITORIAL_BASE_URL = "http://editorial.test";
 const EDITORIAL_WRITE_TOKEN = "write-token";
+const LOOKUP_SERVICE_BASE_URL = "https://platform.test";
+const LOOKUP_SERVICE_TOKEN = "research-assessment-lookup-service-token";
 const EDITORIAL_CHECKOUT = process.env.EDITORIAL_CHECKOUT?.trim() ?? "";
 const describeCrossRepo = EDITORIAL_CHECKOUT ? describe : describe.skip;
 
@@ -129,6 +135,14 @@ type CapturedEditorialRequest = {
   cache: RequestInit["cache"];
   body: string | null;
   hasSignal: boolean;
+};
+type CapturedLookupServiceRequest = {
+  method: string;
+  path: string;
+  authorization: string | null;
+  accept: string | null;
+  contentType: string | null;
+  body: string;
 };
 type BridgeAssessmentResponse = {
   status: number;
@@ -371,9 +385,42 @@ function createBridgeBoundary(input: {
   editorialRequests: CapturedEditorialRequest[];
   bridgeResponses: BridgeAssessmentResponse[];
   bridgeLookups: ResearchAssessmentLookupResponse[];
+  lookupHandler: ReturnType<typeof createResearchAssessmentLookupServiceHandler>;
+  lookupServiceRequests: CapturedLookupServiceRequest[];
 }): IsolatedEditorialAssessmentBoundary {
   return {
-    async assess({ tenantId, runId, handoff, lookup }) {
+    async assess({ tenantId, runId, handoff }) {
+      // The test bridge independently calls Platform's unregistered authenticated lookup service
+      // with the assessment scope; no lookup comes from the consumer, handoff or POST body.
+      const lookupBody = JSON.stringify({ tenantId, runId });
+      const lookupRequest = new Request(
+        `${LOOKUP_SERVICE_BASE_URL}${RESEARCH_ASSESSMENT_LOOKUP_SERVICE_PATH}`,
+        {
+          method: "POST",
+          headers: {
+            authorization: `Bearer ${LOOKUP_SERVICE_TOKEN}`,
+            accept: "application/json",
+            "content-type": "application/json",
+          },
+          body: lookupBody,
+        },
+      );
+      input.lookupServiceRequests.push({
+        method: lookupRequest.method,
+        path: new URL(lookupRequest.url).pathname,
+        authorization: lookupRequest.headers.get("authorization"),
+        accept: lookupRequest.headers.get("accept"),
+        contentType: lookupRequest.headers.get("content-type"),
+        body: lookupBody,
+      });
+      const lookupResponse = await input.lookupHandler(lookupRequest);
+      if (lookupResponse.status !== 200) {
+        throw new Error("platform research assessment lookup unavailable");
+      }
+      const lookup = JSON.parse(
+        await lookupResponse.text(),
+      ) as ResearchAssessmentLookupResponse | null;
+      if (!lookup) throw new Error("platform research assessment lookup unavailable");
       input.bridgeLookups.push(lookup);
       const fetchImpl = (async (fetchInput: RequestInfo | URL, init?: RequestInit) => {
         const raw =
@@ -512,10 +559,11 @@ function bindingStoreFor(
 
 function countingBoundary(timeline: string[], counter: { calls: number }): IsolatedEditorialAssessmentBoundary {
   return {
-    async assess({ tenantId, runId, handoff, lookup }) {
+    async assess(input) {
+      const { tenantId, runId, handoff } = input;
       counter.calls += 1;
       timeline.push("editorial:stub:assess");
-      expect(lookup.schemaVersion).toBe(RESEARCH_ASSESSMENT_LOOKUP_SCHEMA);
+      expect(Object.keys(input).sort()).toEqual(["handoff", "runId", "tenantId"]);
       expect(handoff.schemaVersion).toBe("platform-market-intelligence-handoff/1");
       return {
         state: "assessed",
@@ -577,8 +625,7 @@ describe("test-only isolated assessment consumer fence", () => {
     const timeline: string[] = [];
     const { fetchImpl, requests: providerRequests } = serveProviderFixture(fixture, timeline);
     const provider = providerClient(fetchImpl);
-    const { reads, calls: lookupCalls } = syntheticReads();
-    const lookup = createPlatformResearchAssessmentLookup(reads);
+    const lookupCalls: ReadCall[] = [];
     const boundaryCounter = { calls: 0 };
     const boundary = countingBoundary(timeline, boundaryCounter);
 
@@ -590,7 +637,6 @@ describe("test-only isolated assessment consumer fence", () => {
       now: () => currentNow,
       provider,
       assignments: bindingStoreFor(created, fixture),
-      lookup,
       editorial: boundary,
     };
 
@@ -712,7 +758,7 @@ describe("test-only isolated assessment consumer fence", () => {
     });
     expect(contested).toEqual({ state: "rejected", reason: "fence_lost" });
     expect(providerRequests).toHaveLength(2);
-    expect(lookupCalls).toHaveLength(4);
+    expect(lookupCalls).toHaveLength(0);
     expect(boundaryCounter.calls).toBe(1);
     expect(timeline).toEqual([
       `provider:GET:${fixture.requests.legacy.path}`,
@@ -749,8 +795,7 @@ describe("test-only isolated assessment consumer fence", () => {
     const timeline: string[] = [];
     const { fetchImpl, requests: providerRequests } = serveProviderFixture(fixture, timeline);
     const realProvider = providerClient(fetchImpl);
-    const { reads, calls: lookupCalls } = syntheticReads();
-    const lookup = createPlatformResearchAssessmentLookup(reads);
+    const lookupCalls: ReadCall[] = [];
     const boundaryCounter = { calls: 0 };
     const boundary = countingBoundary(timeline, boundaryCounter);
 
@@ -780,7 +825,6 @@ describe("test-only isolated assessment consumer fence", () => {
       now: () => NOW_MS,
       provider: blockingProvider,
       assignments: bindingStoreFor(created, fixture),
-      lookup,
       editorial: boundary,
     };
 
@@ -843,14 +887,14 @@ describe("test-only isolated assessment consumer fence", () => {
       "editorial:stub:assess",
     ]);
     expect(providerRequests).toHaveLength(2);
-    expect(lookupCalls).toHaveLength(4);
+    expect(lookupCalls).toHaveLength(0);
     expect(boundaryCounter.calls).toBe(1);
 
     const duplicate = await consumeResearchAssessment(baseInput);
     expect(duplicate).toEqual({ state: "rejected", reason: "terminal" });
     expect(providerCalls).toBe(1);
     expect(providerRequests).toHaveLength(2);
-    expect(lookupCalls).toHaveLength(4);
+    expect(lookupCalls).toHaveLength(0);
     expect(boundaryCounter.calls).toBe(1);
   });
 
@@ -863,8 +907,7 @@ describe("test-only isolated assessment consumer fence", () => {
     const timeline: string[] = [];
     const { fetchImpl, requests: providerRequests } = serveProviderFixture(fixture, timeline);
     const provider = providerClient(fetchImpl);
-    const { reads, calls: lookupCalls } = syntheticReads();
-    const lookup = createPlatformResearchAssessmentLookup(reads);
+    const lookupCalls: ReadCall[] = [];
     const boundaryCounter = { calls: 0 };
     const boundary = countingBoundary(timeline, boundaryCounter);
 
@@ -881,7 +924,6 @@ describe("test-only isolated assessment consumer fence", () => {
       now,
       provider,
       assignments: bindingStoreFor(created, fixture),
-      lookup,
       editorial: boundary,
     };
 
@@ -899,7 +941,7 @@ describe("test-only isolated assessment consumer fence", () => {
       "editorial:stub:assess",
     ]);
     expect(providerRequests).toHaveLength(2);
-    expect(lookupCalls).toHaveLength(4);
+    expect(lookupCalls).toHaveLength(0);
     expect(boundaryCounter.calls).toBe(1);
 
     const afterExpiry = await readContentJobRunForCustomer(
@@ -936,7 +978,7 @@ describe("test-only isolated assessment consumer fence", () => {
     const replay = await consumeResearchAssessment(baseInput);
     expect(replay).toEqual({ state: "rejected", reason: "lease_mismatch" });
     expect(providerRequests).toHaveLength(2);
-    expect(lookupCalls).toHaveLength(4);
+    expect(lookupCalls).toHaveLength(0);
     expect(boundaryCounter.calls).toBe(1);
     expect(clockReads).toEqual([NOW_MS, LEASE_EXPIRED_NOW_MS]);
 
@@ -970,8 +1012,7 @@ describe("test-only isolated assessment consumer fence", () => {
     const timeline: string[] = [];
     const { fetchImpl, requests: providerRequests } = serveProviderFixture(fixture, timeline);
     const provider = providerClient(fetchImpl);
-    const { reads, calls: lookupCalls } = syntheticReads();
-    const lookup = createPlatformResearchAssessmentLookup(reads);
+    const lookupCalls: ReadCall[] = [];
     const boundaryCounter = { calls: 0 };
     const boundary = countingBoundary(timeline, boundaryCounter);
 
@@ -988,7 +1029,6 @@ describe("test-only isolated assessment consumer fence", () => {
       now,
       provider,
       assignments: bindingStoreFor(created, fixture),
-      lookup,
       editorial: boundary,
     };
 
@@ -1000,7 +1040,7 @@ describe("test-only isolated assessment consumer fence", () => {
     });
     expect(expired).toEqual({ state: "rejected", reason: "lease_expired" });
     expect(providerRequests).toHaveLength(2);
-    expect(lookupCalls).toHaveLength(4);
+    expect(lookupCalls).toHaveLength(0);
     expect(boundaryCounter.calls).toBe(1);
 
     const recovered = await recoverExpiredExecutions(database, LEASE_EXPIRED_NOW_MS);
@@ -1069,7 +1109,7 @@ describe("test-only isolated assessment consumer fence", () => {
       "editorial:stub:assess",
     ]);
     expect(providerRequests).toHaveLength(2);
-    expect(lookupCalls).toHaveLength(4);
+    expect(lookupCalls).toHaveLength(0);
     expect(boundaryCounter.calls).toBe(1);
 
     const stored = await readContentJobRunForCustomer(
@@ -1102,7 +1142,7 @@ describe("test-only isolated assessment consumer fence", () => {
       "editorial:stub:assess",
     ]);
     expect(providerRequests).toHaveLength(2);
-    expect(lookupCalls).toHaveLength(4);
+    expect(lookupCalls).toHaveLength(0);
     expect(boundaryCounter.calls).toBe(1);
     expect(
       await readContentJobRunForCustomer(database, TENANT, created.job.id, created.run.id),
@@ -1134,8 +1174,7 @@ describe("test-only isolated assessment consumer fence", () => {
     const timeline: string[] = [];
     const { fetchImpl, requests: providerRequests } = serveProviderFixture(fixture, timeline);
     const provider = providerClient(fetchImpl);
-    const { reads, calls: lookupCalls } = syntheticReads();
-    const lookup = createPlatformResearchAssessmentLookup(reads);
+    const lookupCalls: ReadCall[] = [];
     const boundaryCounter = { calls: 0 };
     const boundary = countingBoundary(timeline, boundaryCounter);
 
@@ -1152,7 +1191,6 @@ describe("test-only isolated assessment consumer fence", () => {
       now,
       provider,
       assignments: bindingStoreFor(created, fixture),
-      lookup,
       editorial: boundary,
     };
 
@@ -1178,7 +1216,7 @@ describe("test-only isolated assessment consumer fence", () => {
     expect(recoveredRun!.leaseOwner).not.toBe(created.run.leaseOwner);
     expect(clockReads).toEqual([NOW_MS, LEASE_EXPIRED_NOW_MS]);
     expect(providerRequests).toHaveLength(2);
-    expect(lookupCalls).toHaveLength(4);
+    expect(lookupCalls).toHaveLength(0);
     expect(boundaryCounter.calls).toBe(1);
 
     const afterRace = await readContentJobRunForCustomer(
@@ -1203,7 +1241,7 @@ describe("test-only isolated assessment consumer fence", () => {
     expect(staleWorker).toEqual({ state: "rejected", reason: "lease_mismatch" });
     expect(clockReads).toEqual([NOW_MS, LEASE_EXPIRED_NOW_MS]);
     expect(providerRequests).toHaveLength(2);
-    expect(lookupCalls).toHaveLength(4);
+    expect(lookupCalls).toHaveLength(0);
     expect(boundaryCounter.calls).toBe(1);
     expect(
       await readContentJobRunForCustomer(database, TENANT, created.job.id, created.run.id),
@@ -1252,7 +1290,11 @@ describeCrossRepo(
       const { fetchImpl, requests: providerRequests } = serveProviderFixture(fixture, timeline);
       const provider = providerClient(fetchImpl);
       const { reads, calls: lookupCalls } = syntheticReads();
-      const lookup = createPlatformResearchAssessmentLookup(reads);
+      const lookupHandler = createResearchAssessmentLookupServiceHandler({
+        producer: createPlatformResearchAssessmentLookup(reads),
+        serviceToken: LOOKUP_SERVICE_TOKEN,
+      });
+      const lookupServiceRequests: CapturedLookupServiceRequest[] = [];
       const editorialRequests: CapturedEditorialRequest[] = [];
       const bridgeResponses: BridgeAssessmentResponse[] = [];
       const bridgeLookups: ResearchAssessmentLookupResponse[] = [];
@@ -1262,6 +1304,8 @@ describeCrossRepo(
         editorialRequests,
         bridgeResponses,
         bridgeLookups,
+        lookupHandler,
+        lookupServiceRequests,
       });
 
       // The immediate link and claimed run exist before any provider, lookup or Editorial call.
@@ -1273,6 +1317,7 @@ describeCrossRepo(
         lookupCalls,
         boundaryCalls: bridgeLookups.length,
       });
+      expect(lookupServiceRequests).toEqual([]);
 
       const baseInput = {
         database,
@@ -1281,7 +1326,6 @@ describeCrossRepo(
         now: () => NOW_MS,
         provider,
         assignments: bindingStoreFor(created, fixture),
-        lookup,
         editorial: boundary,
       };
       for (const [label, input, expected] of [
@@ -1419,6 +1463,17 @@ describeCrossRepo(
         siteId: SITE,
       });
       expect(bridgeLookups[0]!.assignments[0]?.coverage).not.toHaveProperty("topicIdentity");
+      expect(lookupServiceRequests).toEqual([
+        {
+          method: "POST",
+          path: RESEARCH_ASSESSMENT_LOOKUP_SERVICE_PATH,
+          authorization: `Bearer ${LOOKUP_SERVICE_TOKEN}`,
+          accept: "application/json",
+          contentType: "application/json",
+          body: JSON.stringify({ tenantId: TENANT, runId: INDEPENDENT_RUN_ID }),
+        },
+      ]);
+      expect(JSON.stringify(bridgeResponses)).not.toContain(LOOKUP_SERVICE_TOKEN);
       expect(bridgeResponses).toHaveLength(1);
       expect(bridgeResponses[0]!.status).toBe(200);
       expect(bridgeResponses[0]!.resolver_calls).toEqual([[TENANT, INDEPENDENT_RUN_ID]]);
@@ -1495,6 +1550,7 @@ describeCrossRepo(
       expect(editorialRequests).toHaveLength(1);
       expect(bridgeResponses).toHaveLength(1);
       expect(bridgeLookups).toHaveLength(1);
+      expect(lookupServiceRequests).toHaveLength(1);
       expect(lookupCalls).toHaveLength(4);
       expect(
         await readContentJobRunForCustomer(database, TENANT, created.job.id, created.run.id),

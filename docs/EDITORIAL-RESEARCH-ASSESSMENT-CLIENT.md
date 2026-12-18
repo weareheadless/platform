@@ -223,8 +223,11 @@ EDITORIAL_CHECKOUT=<path-to-editorial-checkout> npx vitest run tests/editorial-r
   digest, to pin expected context. The isolated opt-in lookup producer
   (`apps/web/src/lib/editorial-research-assessment-lookup.ts`, see
   `docs/EDITORIAL-RESEARCH-ASSESSMENT-LOOKUP.md`) shapes/validates `research-assessment-lookup/1`
-  JSON over injected trusted scoped Platform reads, but it is not wired to production storage or
-  runtime.
+  JSON over injected trusted scoped Platform reads, and the unregistered authenticated handler
+  factory (`apps/web/src/lib/editorial-research-assessment-lookup-service.ts`, see
+  `docs/EDITORIAL-RESEARCH-ASSESSMENT-LOOKUP-SERVICE.md`) exposes it at
+  `POST /v1/research-assessment-lookups` with dedicated injected service auth, but neither is wired
+  to production storage, routes or runtime.
 - **Proof transport:** the offline proof uses FastAPI `TestClient` over a stdio test bridge, not a
   deployed network service. Live deployment, TLS, token provisioning/rotation, observability and
   failure alerting are not addressed here.

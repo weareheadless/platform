@@ -18,10 +18,10 @@
  *      guarded CAS, without retrying the assessment POST or touching generation/delivery;
  * 5. read the validated provider handoff through the real Platform market-intelligence client
  *    (exactly its two provider GETs);
- * 6. resolve the trusted Editorial context through Platform's `research-assessment-lookup/1`
- *    producer JSON (passed separately from the assessment POST);
- * 7. submit exactly one authenticated assessment POST through the injected Editorial boundary;
- * 8. persist only a bounded safe recommendation on a terminal held run using the existing
+ * 6. submit exactly one authenticated assessment POST through the injected Editorial boundary,
+ *    which resolves trusted Editorial context independently through Platform's lookup service
+ *    (never passed in this consumer's input, the handoff or the assessment request);
+ * 7. persist only a bounded safe recommendation on a terminal held run using the existing
  *    generic run hold fields (`stage`, `outcome`, `reason_code`, `reason_detail`, `finished_at`,
  *    lease release) with a guarded UPDATE conditional on `stage = 'assessing'`, the original
  *    attempt/lease owner/expiry and a fresh clock reading still before that expiry. It never
@@ -49,10 +49,6 @@ import type {
   EditorialResearchAssessmentResult,
   ResearchAssessmentDecision,
 } from "@/lib/editorial-research-assessment-client";
-import type {
-  PlatformResearchAssessmentLookup,
-  ResearchAssessmentLookupResponse,
-} from "@/lib/editorial-research-assessment-lookup";
 import type { HttpMarketIntelligenceClient } from "@/lib/market-intelligence";
 import type { MarketIntelligenceEditorialHandoff } from "@/lib/market-intelligence-editorial-handoff";
 import type { IsolatedExecutionAssignmentStore } from "./editorial_research_assessment_binding_store";
@@ -70,7 +66,6 @@ export type IsolatedEditorialAssessmentBoundary = {
     tenantId: string;
     runId: string;
     handoff: MarketIntelligenceEditorialHandoff;
-    lookup: ResearchAssessmentLookupResponse;
   }): Promise<EditorialResearchAssessmentResult>;
 };
 
@@ -101,8 +96,6 @@ export type IsolatedAssessmentOutcome =
       state: "failed";
       reason:
         | "provider_not_validated"
-        | "lookup_unavailable"
-        | "lookup_mismatch"
         | "assessment_unavailable"
         | "persist_failed";
     };
@@ -116,7 +109,6 @@ export type IsolatedAssessmentConsumerInput = {
   provider: Pick<HttpMarketIntelligenceClient, "readCompletedRunForEditorial">;
   /** Trusted immutable execution -> assignment bindings, scoped by customer/job/execution/revision. */
   assignments: IsolatedExecutionAssignmentStore;
-  lookup: PlatformResearchAssessmentLookup;
   editorial: IsolatedEditorialAssessmentBoundary;
   /** Diagnostic only: lets a test simulate a concurrent lease change or clock advance before persist. */
   beforePersist?: () => void | Promise<void>;
@@ -356,28 +348,12 @@ export async function consumeResearchAssessment(
   const tenantId = identity.tenantId;
   const runId = identity.runId;
 
-  let lookup: ResearchAssessmentLookupResponse | null;
-  try {
-    lookup = await input.lookup(tenantId, runId);
-  } catch {
-    return { state: "failed", reason: "lookup_unavailable" };
-  }
-  if (!lookup) return { state: "failed", reason: "lookup_unavailable" };
-  if (
-    lookup.tenantId !== tenantId ||
-    lookup.runId !== runId ||
-    lookup.siteId !== identity.siteId
-  ) {
-    return { state: "failed", reason: "lookup_mismatch" };
-  }
-
   let assessed: EditorialResearchAssessmentResult;
   try {
     assessed = await input.editorial.assess({
       tenantId,
       runId,
       handoff: read.handoff,
-      lookup,
     });
   } catch {
     return { state: "failed", reason: "assessment_unavailable" };

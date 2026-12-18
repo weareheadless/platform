@@ -312,6 +312,116 @@ const coverageSnapshotSchema = z
     message: "coverage window",
   });
 
+const lookupProfileSchema = z.strictObject({
+  id: identifierSchema,
+  revision: profileRevisionSchema,
+  hash: sha256Schema,
+});
+
+const lookupFactSchema = z.strictObject({
+  key: nonblankSchema(500),
+  value: nonblankSchema(4000),
+  scope: z.string().max(4000),
+  qualification: z.string().max(4000),
+});
+
+const lookupCoverageItemSchema = z.strictObject({
+  canonicalId: nonblankSchema(500),
+  revision: nonblankSchema(500),
+  topicIdentity: nonblankSchema(2000),
+  facts: z.array(lookupFactSchema),
+  aliases: z.array(z.string()),
+  locales: z.array(z.string()),
+  adapters: z.array(z.string()),
+});
+
+const lookupCoverageSchema = z
+  .strictObject({
+    snapshotId: nonblankSchema(500),
+    revision: nonblankSchema(500),
+    scope: z.strictObject({
+      tenantId: identifierSchema,
+      siteId: identifierSchema,
+    }),
+    complete: z.boolean(),
+    observedAt: awareTimestampSchema,
+    expiresAt: awareTimestampSchema,
+    items: z.array(lookupCoverageItemSchema),
+  })
+  .refine((coverage) => Date.parse(coverage.observedAt) < Date.parse(coverage.expiresAt), {
+    message: "coverage window",
+  });
+
+const lookupAssignmentSchema = z.strictObject({
+  assignmentId: identifierSchema,
+  eligible: z.literal(true),
+  purpose: purposeSchema,
+  question: nonblankSchema(2000),
+  changeLed: z.boolean(),
+  topicIdentity: nonblankSchema(2000),
+  companion: companionSchema,
+  contextExpiry: awareTimestampSchema,
+  target: targetSchema.nullable(),
+  manifestId: z.union([z.literal(""), identifierSchema]),
+  coverage: lookupCoverageSchema.nullable(),
+});
+
+/** Strict `research-assessment-lookup/1` response contract emitted by the producer. */
+export const researchAssessmentLookupResponseSchema = z.strictObject({
+  schemaVersion: z.literal(RESEARCH_ASSESSMENT_LOOKUP_SCHEMA),
+  tenantId: identifierSchema,
+  runId: identifierSchema,
+  siteId: identifierSchema,
+  profile: lookupProfileSchema,
+  assignments: z.array(lookupAssignmentSchema).length(1),
+});
+
+export type ResearchAssessmentLookupResponseValidation =
+  | { ok: true; value: ResearchAssessmentLookupResponse }
+  | { ok: false };
+
+/**
+ * Validate a decoded lookup value against the strict response wire, the requested tenant/run
+ * scope, nested coverage scope and target pins. The caller must pass the value parsed back from
+ * the exact response bytes (a serialization replacement such as `toJSON` must be judged by what
+ * will actually be sent). Any mismatch fails closed without detail.
+ */
+export function parseResearchAssessmentLookupResponse(
+  raw: unknown,
+  expected: { tenantId: string; runId: string },
+): ResearchAssessmentLookupResponseValidation {
+  const parsed = researchAssessmentLookupResponseSchema.safeParse(raw);
+  if (!parsed.success) return { ok: false };
+  const value = parsed.data as ResearchAssessmentLookupResponse;
+  if (value.tenantId !== expected.tenantId || value.runId !== expected.runId) {
+    return { ok: false };
+  }
+  const assignment = value.assignments[0];
+  if (!assignment || assignment.eligible !== true) return { ok: false };
+  const coverage = assignment.coverage;
+  if (
+    coverage !== null &&
+    (coverage.scope.tenantId !== value.tenantId || coverage.scope.siteId !== value.siteId)
+  ) {
+    return { ok: false };
+  }
+  if (assignment.target !== null) {
+    if (coverage === null) return { ok: false };
+    const matches = coverage.items.filter(
+      (item) => item.canonicalId === assignment.target!.canonicalId,
+    );
+    if (matches.length !== 1) return { ok: false };
+    const item = matches[0]!;
+    if (
+      item.topicIdentity !== assignment.topicIdentity ||
+      item.revision !== assignment.target.revision
+    ) {
+      return { ok: false };
+    }
+  }
+  return { ok: true, value };
+}
+
 function fail(): never {
   throw new ResearchAssessmentLookupUnavailable();
 }

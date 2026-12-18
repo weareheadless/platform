@@ -102,15 +102,17 @@ recommendation distinct from approval, verified evidence or a draft.
    used with the store-bound expected assignment and a fixture fetch double. It performs exactly two
    GETs (legacy and companion) with bearer authentication and validates the handoff before returning
    it.
-6. **Trusted lookup** — the real `createPlatformResearchAssessmentLookup()` producer runs against
-   four injected synthetic scoped reads (assignments, confirmed profile, provider read receipt,
-   coverage). Its strict `research-assessment-lookup/1` JSON is kept separate from the assessment
-   POST body, and the stored wrapper `topicIdentity` pin is stripped from the emitted lookup.
-7. **Editorial assessment** — the real `HttpEditorialResearchAssessmentClient.assess()` sends
+6. **Editorial assessment** — the real `HttpEditorialResearchAssessmentClient.assess()` sends
    exactly one authenticated `POST /v1/research-assessments` with the strict four-field body
-   (`schemaVersion`, `tenantId`, `runId`, `handoff`). In cross-repo mode the fetcher passes the
-   request and lookup JSON to Editorial's bridge; the bridge invokes Editorial's real FastAPI route
-   and `create_platform_context_resolver`, whose result is returned as the HTTP response.
+   (`schemaVersion`, `tenantId`, `runId`, `handoff`). The test-only consumer passes no lookup. In
+   cross-repo mode its test boundary independently calls Platform's unregistered authenticated
+   `POST /v1/research-assessment-lookups` handler with the strict `{ tenantId, runId }` body; the
+   handler runs the real `createPlatformResearchAssessmentLookup()` producer against four injected
+   synthetic scoped reads, returns strict `research-assessment-lookup/1` JSON, and the boundary
+   passes that separate lookup JSON with the request to Editorial's bridge. The bridge invokes
+   Editorial's real FastAPI route and `create_platform_context_resolver`, whose result is returned
+   as the HTTP response. The stored wrapper `topicIdentity` pin is stripped from the emitted
+   lookup.
 8. **Guarded terminal hold with a fresh persist clock** — after the external calls, the consumer
    reads the injected clock again. A single `UPDATE content_job_runs` requires the run to still be
    `outcome = 'running'` at `stage = 'assessing'`, the original attempt and lease owner unchanged,
@@ -191,8 +193,9 @@ reconciliation CAS here only demonstrates the required behavior with existing te
   not changed.
 - The provider fetch double serves the checked-in fixture over HTTP shape; the real Platform client
   performs the request construction, validation and digest checks.
-- The lookup reads are synthetic fixtures; only the producer logic is real. Production storage
-  readers for these four scopes are not implemented.
+- The lookup reads are synthetic fixtures; only the producer logic and unregistered service
+  handler are real. Production storage readers for these four scopes and route/credential mounting
+  are not implemented.
 - Editorial is the real FastAPI router and resolver running through the existing subprocess test
   bridge with sockets denied; the Editorial repository is not modified.
 
@@ -233,7 +236,9 @@ Configured cross-repo rehearsal (with `EDITORIAL_CHECKOUT` pointing at the Edito
   `null`.
 - The successful attempt performs exactly:
   - two provider GETs in legacy then companion order with bearer auth;
-  - four lookup reads with exact tenant/site/run/topic scopes;
+  - one independent authenticated `POST /v1/research-assessment-lookups` handler request with
+    strict `{ tenantId, runId }` body (not supplied by the consumer/executor) and four lookup
+    reads with exact tenant/site/run/topic scopes;
   - one authenticated Editorial POST with `accept: application/json`,
     `content-type: application/json`, `redirect: "error"`, `cache: "no-store"`, an abort signal,
     and a body containing only the four allowed fields — no lookup, coverage or profile data;

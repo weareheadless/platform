@@ -16,8 +16,9 @@ producer:
   consumer helper. Always-on tests use a strict Editorial stub and the fixture provider fetch
   double; the configured suite (`EDITORIAL_CHECKOUT`) passes the real
   `HttpEditorialResearchAssessmentClient` directly through its actual `assess` method and uses
-  Editorial's existing offline FastAPI resolver bridge. The test fetch bridge independently invokes
-  Platform's `createPlatformResearchAssessmentLookup` producer from separate trusted reads.
+  Editorial's existing offline FastAPI resolver bridge. The test fetch bridge independently calls
+  Platform's unregistered authenticated `POST /v1/research-assessment-lookups` service handler
+  (built over `createPlatformResearchAssessmentLookup` and separate trusted reads).
 - `apps/web/tests/fixtures/research-assessment-run-columns.sql` — the proposed additive SQL from
   `a21755d`, applied only to an in-memory test database after the real migrations.
 - `docs/CONTENT-JOB-RESEARCH-ASSESSMENT-PERSISTENCE.md` and
@@ -83,10 +84,11 @@ For a fresh `research_assessment_claimed` delivery the executor:
    expiry validation, so time advancing during the read or provider GETs is rejected before any
    Editorial POST;
 6. calls the actual Editorial client `assess({ tenantId, runId, handoff })` exactly once. The
-   Editorial resolver obtains its trusted `research-assessment-lookup/1` context independently from
-   Platform's lookup producer (in the configured proof, the test fetch bridge invokes the producer
-   from separate trusted reads using the authenticated request scope); lookup JSON is never in the
-   request body or executor client input;
+   Editorial resolver obtains its trusted `research-assessment-lookup/1` context independently
+   through Platform's unregistered authenticated `POST /v1/research-assessment-lookups` service
+   handler; in the configured proof the test fetch bridge calls that handler from separate trusted
+   reads using the authenticated request scope. Lookup JSON is never in the request body, executor
+   dependencies or executor client input;
 7. validates the returned assessment tenant/run against the durable provider assignment before
    persistence;
 8. reads the clock fresh again and calls `recordResearchAssessmentResult` under the pinned dispatch
@@ -197,10 +199,12 @@ fixture SQL and proves:
     receipt link returned immediately), then routed through the isolated queue router, with the real
     `HttpMarketIntelligenceClient` and real `HttpEditorialResearchAssessmentClient` passed directly
     as its actual `assess` method, the checked-in provider fixture fetch double, and the test fetch
-    bridge independently invoking `createPlatformResearchAssessmentLookup` from separate trusted
-    reads. It asserts the POST body has only the four allowed fields (no lookup/coverage/profile/
-    secret), the resolver is called once, exactly one authenticated Editorial POST and two
-    authenticated provider GETs occur, the held result is persisted and read back scoped, the
+    bridge independently calling the authenticated
+    `POST /v1/research-assessment-lookups` handler from separate trusted reads using the strict
+    `{ tenantId, runId }` body. It asserts the handler request method/path/bearer/headers/body, the
+    POST body has only the four allowed fields (no lookup/coverage/profile/secret), the resolver is
+    called once, exactly one authenticated Editorial POST and two authenticated provider GETs
+    occur, the held result is persisted and read back scoped, the
     isolated Jobs summary read model returns the safe Editorial-attributed plain-language
     recommendation with zero new service calls, the isolated receipt link/loader/server component
     and actual job-detail page query show queued before executor calls and the same exact-execution
@@ -217,12 +221,15 @@ env -u EDITORIAL_CHECKOUT npx vitest run tests/content-job-research-assessment-e
 # Configured focused cross-repo proof against a separate Editorial checkout.
 EDITORIAL_CHECKOUT=<path-to-editorial-checkout> \
   npx vitest run tests/content-job-research-assessment-executor.test.ts
+npx vitest run tests/editorial-research-assessment-lookup-service.test.ts
 
 npx eslint --max-warnings 0 \
   src/lib/content-job-research-assessment.ts \
   src/lib/content-job-research-assessment-executor.ts \
+  src/lib/editorial-research-assessment-lookup-service.ts \
   tests/content-job-research-assessment-persistence.test.ts \
-  tests/content-job-research-assessment-executor.test.ts
+  tests/content-job-research-assessment-executor.test.ts \
+  tests/editorial-research-assessment-lookup-service.test.ts
 npx tsc --noEmit --incremental false
 ```
 
@@ -252,11 +259,13 @@ any runtime connection:
    until activation.
 3. **Production trusted reads and resolver boundary:** the assignment mapping read and provider
    read receipt read are injected test doubles here; the four lookup reads are used by the resolver
-   side's lookup producer. Production needs tenant/run-scoped trusted storage readers,
-   authenticated customer/run boundaries, a canonical expected-assignment digest computed from the
-   same immutable assignment record at admission and execution, and a resolver host that invokes
-   Platform's lookup producer independently of the assessment POST. Never accept mapping, digest,
-   expected assignment, receipt or lookup from the assessment POST or queue message.
+   side's lookup producer through the unregistered service handler
+   (`docs/EDITORIAL-RESEARCH-ASSESSMENT-LOOKUP-SERVICE.md`). Production needs tenant/run-scoped
+   trusted storage readers, authenticated customer/run boundaries, a canonical expected-assignment
+   digest computed from the same immutable assignment record at admission and execution, a
+   dedicated service credential and a resolver host that calls the mounted lookup handler
+   independently of the assessment POST. Never accept mapping, digest, expected assignment,
+   receipt or lookup from the assessment POST or queue message.
 4. **Recovery plumbing:** a production scheduler/dispatcher must call the bounded recovery service
    only from its dedicated assessment path; any explicit recovery lease must come only from the
    authoritative persisted recovery result, never inferred from the current row; it must not retry a
