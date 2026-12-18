@@ -208,6 +208,21 @@ describe("HEAD presence", () => {
     world.objects.set(`assets-meta/${id}.json`, new TextEncoder().encode(JSON.stringify({ id, size: bytes.byteLength })));
     expect(await headStagedAsset(deps, id)).toEqual({ present: false });
   });
+
+  it("falls back to the object list when the R2 REST API refuses HEAD with 405", async () => {
+    const bytes = new TextEncoder().encode("staged bytes");
+    const id = blake3RawId(bytes);
+    seedPresent(id, bytes);
+    const base = world.fetcher;
+    deps.fetcher = (async (input: string | URL | Request, init?: RequestInit) => {
+      const url = new URL(String(input instanceof Request ? input.url : input));
+      if (url.hostname === "api.cloudflare.com" && url.pathname.includes("/objects/assets/") && (init?.method ?? "GET").toUpperCase() === "HEAD") {
+        return new Response(null, { status: 405 });
+      }
+      return base(input, init);
+    }) as typeof fetch;
+    expect(await headStagedAsset(deps, id)).toEqual({ present: true, size: bytes.byteLength });
+  });
 });
 
 describe("single streamed PUT", () => {

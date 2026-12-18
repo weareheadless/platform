@@ -136,6 +136,17 @@ export async function headSiteObject(
 ): Promise<R2ObjectHead | null> {
   const response = await fetcher(objectUrl(account, bucket, key), { method: "HEAD", headers: authHeaders(account) });
   await response.body?.cancel?.();
+  if (response.status === 405 || response.status === 501) {
+    // The R2 management REST API answers 405 to HEAD on an object (unlike the S3 API); its list
+    // endpoint returns the object's key and size without reading a blob.
+    const match = (await listSiteObjects(account, bucket, key, fetcher)).find((object) => object.key === key);
+    if (!match) return null;
+    return {
+      size: match.size,
+      etag: null,
+      ...(match.uploadedMs > 0 ? { uploaded: new Date(match.uploadedMs).toISOString() } : {}),
+    };
+  }
   if (response.status === 404) return null;
   if (!response.ok) throw new Error(`R2 head ${key} → ${response.status}`);
   const length = Number(response.headers.get("content-length") ?? "0");
