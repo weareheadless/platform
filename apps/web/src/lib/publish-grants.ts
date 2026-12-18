@@ -9,6 +9,7 @@
  */
 import type { D1Database } from "./d1";
 import { all, first, nowIso } from "./db";
+import { setting } from "./env";
 import { readSiteAgent } from "./site-agent-api";
 
 export const PUBLISH_GRANT_MAX_TTL_MS = 10 * 60_000;
@@ -227,11 +228,59 @@ export async function recordPublishGrantResult(
 
 export const PUBLISH_RESULT_GRACE_MS = 30 * 60_000;
 export const PUBLISH_RESULT_MISSING_DETAIL = "no result";
+/** A failure after the commit reached main: the source is restored, but the live result is unknown. */
+export const PUBLISH_RESULT_PUSHED_ROLLBACK_DETAIL =
+  "The rollback commit was pushed, so the source restored, not live: the container never reported the result.";
+
+type StaleRelease = {
+  id: string;
+  repo: string;
+  sha: string | null;
+  kind: string | null;
+  state: string;
+  review_id: string | null;
+};
+
+/** Whether the release's commit is what main now points at (the container pushed it). */
+async function pushedToMain(release: Pick<StaleRelease, "repo" | "sha">): Promise<boolean | null> {
+  if (!release.sha || !release.repo) return null;
+  const token = await setting("GITHUB_CODE_TOKEN");
+  if (!token) return null;
+  try {
+    const response = await fetch(`https://api.github.com/repos/${release.repo}/git/ref/heads/main`, {
+      headers: {
+        authorization: `Bearer ${token}`,
+        accept: "application/vnd.github+json",
+        "user-agent": "WeAreHeadless/1.0",
+        "x-github-api-version": "2022-11-28",
+      },
+      signal: AbortSignal.timeout(10_000),
+    });
+    if (!response.ok) return null;
+    const body = (await response.json()) as { object?: { sha?: string } };
+    const head = body.object?.sha ?? "";
+    return head ? head === release.sha : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Find the grant that was issued for one release (a release has at most one live publish grant). */
+export async function grantForRelease(database: D1Database, releaseId: string): Promise<PublishGrant | null> {
+  const row = await first<Row>(
+    database
+      .prepare("SELECT * FROM publish_grants WHERE release_id = ?1 ORDER BY created_at DESC, rowid DESC LIMIT 1")
+      .bind(releaseId),
+  );
+  return row ? show(row) : null;
+}
 
 /**
  * The dashboard's minute sweep: a grant whose expiry is more than thirty minutes past and that
- * has no reported result is failed with "no result", and any release row still running for it is
- * failed the same way. A publish that runs longer than that has lost its container's answer.
+ * has no reported result is failed, and any release row still running for it is settled the same
+ * way. If the commit already reached main, the sentence says the source restored, not live rather
+ * than pretending nothing happened. The linked publish operation and claimed review are settled
+ * too, so the site is not left busy forever.
  */
 export async function sweepStalePublishGrants(
   database: D1Database,
@@ -249,25 +298,62 @@ export async function sweepStalePublishGrants(
   let grants = 0;
   let releases = 0;
   for (const row of rows) {
+    let detail = PUBLISH_RESULT_MISSING_DETAIL;
+    let release: StaleRelease | null = null;
+    if (row.release_id) {
+      release =
+        (await first<StaleRelease>(
+          database
+            .prepare("SELECT id, repo, sha, kind, state, review_id FROM site_releases WHERE id = ?1")
+            .bind(row.release_id),
+        )) ?? null;
+      if (release && release.state !== "succeeded" && release.state !== "failed") {
+        const pushed = await pushedToMain(release);
+        if (pushed === true) {
+          detail =
+            release.kind === "rollback"
+              ? PUBLISH_RESULT_PUSHED_ROLLBACK_DETAIL
+              : "The release commit was pushed, but the live result was not confirmed: no result.";
+        }
+      }
+    }
     const changed = await database
       .prepare(
         `UPDATE publish_grants
             SET status = 'failed', result_state = 'failed', result_detail = ?3, finished_at = ?4
           WHERE id = ?1 AND status IN ('issued','consumed') AND finished_at IS NULL AND expires_at <= ?2`,
       )
-      .bind(row.id, cutoff, PUBLISH_RESULT_MISSING_DETAIL, now)
+      .bind(row.id, cutoff, detail, now)
       .run();
     if ((changed.meta?.changes ?? 0) > 0) grants += 1;
-    if (row.release_id) {
+    if (release) {
       const releaseChanged = await database
         .prepare(
           `UPDATE site_releases
               SET state = 'failed', detail = ?2, finished_at = ?3
             WHERE id = ?1 AND state IN ('dispatched','running')`,
         )
-        .bind(row.release_id, PUBLISH_RESULT_MISSING_DETAIL, now)
+        .bind(release.id, detail, now)
         .run();
-      releases += releaseChanged.meta?.changes ?? 0;
+      const changedReleases = releaseChanged.meta?.changes ?? 0;
+      releases += changedReleases;
+      if (changedReleases > 0) {
+        const operation = await first<{ id: string }>(
+          database.prepare("SELECT id FROM publish_operations WHERE release_id = ?1 ORDER BY created_at DESC, rowid DESC LIMIT 1").bind(release.id),
+        );
+        if (operation) {
+          await database
+            .prepare("UPDATE publish_operations SET status = 'failed', error = ?2, finished_at = COALESCE(finished_at, ?3) WHERE id = ?1 AND status IN ('queued','running')")
+            .bind(operation.id, detail, now)
+            .run();
+        }
+        if (release.review_id) {
+          await database
+            .prepare("UPDATE site_reviews SET status = 'failed', finished_at = COALESCE(finished_at, ?2), error = ?3 WHERE id = ?1 AND status = 'publishing'")
+            .bind(release.review_id, now, detail)
+            .run();
+        }
+      }
     }
   }
   return { grants, releases };

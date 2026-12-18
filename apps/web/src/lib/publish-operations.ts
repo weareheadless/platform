@@ -289,6 +289,15 @@ export async function createPublishOperation(
     requestedBy?: string | null;
   },
 ): Promise<{ operation: PublishOperation | null; error: string | null }> {
+  if (input.changeId && input.proposalId) {
+    return {
+      operation: null,
+      error: "A publish operation cannot combine a code release and a content change; publish them separately.",
+    };
+  }
+  if (input.kind === "rollback" && (input.changeId || input.proposalId)) {
+    return { operation: null, error: "A rollback is a code release only and cannot carry a content change or code proposal." };
+  }
   const active = await activePublishOperationForSite(database, site.id);
   if (active) {
     return {
@@ -297,6 +306,22 @@ export async function createPublishOperation(
         active.kind === "rollback"
           ? "A rollback is already running for this site. Wait for it to finish before starting another."
           : ACTIVE_REFUSAL,
+    };
+  }
+  /* A release whose result is still unknown keeps the site busy even if its operation row is
+     not active: a competing publish is refused before any operation, grant or release exists. */
+  const activeRelease = await first<{ id: string; kind: string | null }>(
+    database
+      .prepare("SELECT id, kind FROM site_releases WHERE site_id = ?1 AND state IN ('dispatched','running') ORDER BY created_at DESC, rowid DESC LIMIT 1")
+      .bind(site.id),
+  );
+  if (activeRelease) {
+    return {
+      operation: null,
+      error:
+        activeRelease.kind === "rollback"
+          ? "A rollback is already running for this site. Wait for it to finish before starting another."
+          : "A release is still running for this site. Wait for it to finish before starting another.",
     };
   }
   const kind = input.kind === "rollback" ? "rollback" : "publish";
@@ -910,7 +935,27 @@ export async function runPublishOperation(
       noteBody: "Publish failed: the stored review could not be read.",
     });
   }
+  if (operation.changeId && operation.proposalId) {
+    const refusal = "This publish combined code and content, which is no longer supported. Nothing was applied or released.";
+    return finishOperation(database, operation, runToken, {
+      status: "failed",
+      error: refusal,
+      reviewOutcome: operation.reviewId ? "failed" : null,
+      reviewError: refusal,
+      noteBody: `Publish failed: ${refusal}`,
+    });
+  }
   if (operation.reviewId && review) {
+    if (review.change_id && review.proposal_id) {
+      const refusal = "This review combined code and content, which is no longer supported. Nothing was applied or released.";
+      return finishOperation(database, operation, runToken, {
+        status: "failed",
+        error: refusal,
+        reviewOutcome: "failed",
+        reviewError: refusal,
+        noteBody: `Publish failed: ${refusal}`,
+      });
+    }
     const mismatched =
       review.site_id !== operation.siteId ||
       review.customer_id !== operation.customerId ||
@@ -1010,7 +1055,10 @@ export async function runPublishOperation(
       });
     }
     if (outcome.status === "dispatched") {
-      const release = outcome.release;
+      /* Link the exact release before reading it back: a fast container result can arrive while
+         this runner still holds the in-memory row, and its settlement must find this operation. */
+      await linkReleaseToOperation(database, operation.id, runToken, outcome.release.id);
+      const release = (await readRelease(database, outcome.release.id)) ?? outcome.release;
       if (release.state === "failed") {
         return finishOperation(database, operation, runToken, {
           status: "failed",
@@ -1030,7 +1078,6 @@ export async function runPublishOperation(
           proposalId: null,
         });
       }
-      await linkReleaseToOperation(database, operation.id, runToken, release.id);
       return finishOperation(database, operation, runToken, {
         status: "succeeded",
         error: null,
@@ -1057,13 +1104,21 @@ export async function runPublishOperation(
 
   const changeId = operation.changeId ?? review?.change_id ?? null;
   const proposalId = operation.proposalId ?? review?.proposal_id ?? null;
+  if (changeId && proposalId) {
+    const refusal = "This publish combined code and content, which is no longer supported. Nothing was applied or released.";
+    return finishOperation(database, operation, runToken, {
+      status: "failed",
+      error: refusal,
+      reviewOutcome: operation.reviewId ? "failed" : null,
+      reviewError: refusal,
+      noteBody: `Publish failed: ${refusal}`,
+    });
+  }
   const author = operation.requestedBy ?? review?.author ?? "webmaster";
 
   let content: ContentOutcome = { status: "none", error: null, detail: null, clean: true, message: null };
   let changeCalls: HeldCall[] = [];
   let changeMessage: string | null = null;
-  let contentPreflightPassed = false;
-  let abortBeforeCode = false;
   const snapshot = options.takeSnapshot ?? realTakeSnapshot;
   let snapshotId = operation.snapshotId;
   let undoWrites = operation.undoWrites;
@@ -1097,7 +1152,6 @@ export async function runPublishOperation(
     if (change.status === "applied") {
       await markContentSucceeded(database, operation.id, runToken, changeCalls);
       content = { status: "succeeded", error: null, detail: null, clean: true, message: change.message };
-      contentPreflightPassed = true;
       return;
     }
     if (change.status !== "pending") {
@@ -1106,31 +1160,6 @@ export async function runPublishOperation(
       content = { status: "failed", error: detail, detail, clean: true, message: detail };
       return;
     }
-    const mixed = Boolean(proposalId);
-    try {
-      if (mixed) {
-        const hooks = await contentHooks(database, operation.id, runToken, changeCalls);
-        await renewLease(database, operation.id, runToken);
-        await applyPending(database, site, changeId, author, options.drafts, options.menus, review, hooks, { preflightOnly: true });
-        contentPreflightPassed = true;
-        await upsertStep(database, operation.id, runToken, "content:preflight", { status: "succeeded", detail: null, retryable: true, updatedAt: nowIso() });
-      } else {
-        const hooks = await contentHooks(database, operation.id, runToken, changeCalls);
-        await saveSnapshotBeforeApply();
-        await renewLease(database, operation.id, runToken);
-        const applied = await applyPending(database, site, changeId, author, options.drafts, options.menus, review, hooks);
-        await captureWrites(applied?.writes);
-        await markContentSucceeded(database, operation.id, runToken, changeCalls);
-        content = { status: "succeeded", error: null, detail: null, clean: true, message: change.message };
-      }
-    } catch (error) {
-      content = await recordContentFailure(database, operation.id, runToken, changeCalls, error);
-      if (content.clean) abortBeforeCode = true;
-    }
-  };
-  const applyMixedContent = async () => {
-    if (!proposalId || !changeId || content.status === "succeeded" || content.status === "failed") return;
-    if (!contentPreflightPassed) return;
     try {
       const hooks = await contentHooks(database, operation.id, runToken, changeCalls);
       await saveSnapshotBeforeApply();
@@ -1138,7 +1167,7 @@ export async function runPublishOperation(
       const applied = await applyPending(database, site, changeId, author, options.drafts, options.menus, review, hooks);
       await captureWrites(applied?.writes);
       await markContentSucceeded(database, operation.id, runToken, changeCalls);
-      content = { status: "succeeded", error: null, detail: null, clean: true, message: changeMessage };
+      content = { status: "succeeded", error: null, detail: null, clean: true, message: change.message };
     } catch (error) {
       content = await recordContentFailure(database, operation.id, runToken, changeCalls, error);
     }
@@ -1146,7 +1175,7 @@ export async function runPublishOperation(
 
   let code: CodeOutcome = { status: "none", error: null, release: null, detail: null };
   const runCode = async () => {
-    if (!proposalId || abortBeforeCode) return;
+    if (!proposalId) return;
     const proposal: CodeProposal | null = await readProposal(database, proposalId).catch(() => null);
     if (!proposal || proposal.site_id !== site.id) {
       const detail = "That change is not on this site.";
@@ -1223,14 +1252,11 @@ export async function runPublishOperation(
   if (changeId) {
     await runContent();
   }
-  await runCode();
-  if (proposalId && changeId) {
-    await applyMixedContent();
-    /* When the mixed preflight failed cleanly there was no content write, so code was skipped. */
+  if (proposalId) {
+    await runCode();
   }
   if (code.status === "succeeded" && code.release && code.release.state !== "succeeded" && code.release.state !== "failed") {
-    /* The build can finish while a mixed operation is still writing its content half. Read the
-       current release row so a terminal result settles here rather than being misreported. */
+    /* Read the current release row so a terminal result settles here rather than being misreported. */
     const fresh = await readRelease(database, code.release.id);
     if (fresh) {
       code.release = fresh;
@@ -1258,12 +1284,12 @@ export async function runPublishOperation(
 
   if (!contentFailed && !codeFailed) {
     const reviewOutcome = codeSucceeded && release ? (release.state === "succeeded" ? "published" : release.state === "failed" ? "failed" : null) : "published";
-    let noteBody: string | null = null;
-    if (contentSucceeded) {
-      if (!proposalId) noteBody = changeMessage ? `Approved: ${changeMessage}. It is live on the site now.` : null;
-      else if (release?.state === "succeeded") noteBody = `Approved: ${changeMessage ?? "Your change"}. It is live on the site now.`;
-      else noteBody = "Content changes are live. The code release is building; I will say here when it is done.";
-    }
+    const noteBody =
+      contentSucceeded && !proposalId
+        ? changeMessage
+          ? `Approved: ${changeMessage}. It is live on the site now.`
+          : null
+        : null;
     return finishOperation(database, operation, runToken, {
       status: "succeeded",
       error: null,
@@ -1279,32 +1305,20 @@ export async function runPublishOperation(
   }
 
   let error: string;
-  if (contentFailed && codeFailed) {
-    error = [content.error, code.error].filter(Boolean).join(" ");
-  } else if (contentFailed && codeSucceeded) {
-    error = `The code release was started, but the content changes failed: ${content.error}`;
-  } else if (codeFailed && contentSucceeded) {
-    error = `Content changes are live, but the code release failed: ${code.error}`;
+  if (contentFailed) {
+    error = content.error ?? "The change was not applied.";
   } else if (codeFailed) {
     error = code.error ?? "The release failed.";
   } else {
-    error = content.error ?? "The change was not applied.";
+    error = "The change was not applied.";
   }
   const anySuccess = contentSucceeded || codeSucceeded || contentStepSucceeded;
   const status: PublishOperationStatus = anySuccess || contentUncertain || codeUncertain ? "partial" : "failed";
-  let noteBody: string;
-  if (contentFailed && !codeFailed && !codeSucceeded) {
-    noteBody =
-      content.clean && status === "failed"
-        ? `That change was not applied, and nothing on your live site moved. (${content.detail ?? error})`
-        : `That change did not finish applying, and part of it may already be on your live site. Check the page before trying again. (${content.detail ?? error})`;
-  } else if (!contentFailed && codeFailed && !proposalId) {
-    noteBody = `Publish failed: ${error}`;
-  } else if (!contentFailed && codeFailed && !contentSucceeded) {
-    noteBody = `Publish failed: ${error}`;
-  } else {
-    noteBody = `Partly published: ${error}`;
-  }
+  const noteBody = contentFailed
+    ? content.clean && status === "failed"
+      ? `That change was not applied, and nothing on your live site moved. (${content.detail ?? error})`
+      : `That change did not finish applying, and part of it may already be on your live site. Check the page before trying again. (${content.detail ?? error})`
+    : `Publish failed: ${error}`;
   return finishOperation(database, operation, runToken, {
     status,
     error,

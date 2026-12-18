@@ -899,8 +899,8 @@ describe("code publishing through the operation", () => {
   });
 });
 
-describe("mixed content and code review under one operation", () => {
-  async function mixedWorld() {
+describe("code and content are separate operations; legacy mixed input is refused fail-closed", () => {
+  async function legacyMixedWorld() {
     const made = makeWorld("emdash", "owner/site");
     const database = made.database;
     made.sqlite.prepare("UPDATE sites SET hosting = 'platform' WHERE id = 'site-a'").run();
@@ -949,7 +949,6 @@ describe("mixed content and code review under one operation", () => {
     const review = await freezeReview(database, site, {
       message: "Update the words and the spacing.",
       changeId: pending.id,
-      proposalId: proposal.id,
       identity: MIXED_IDENTITY,
       baseCommit: MIXED_BASE,
       tree: TREE,
@@ -957,312 +956,119 @@ describe("mixed content and code review under one operation", () => {
       calls: pending.calls,
       content: contentBody,
     });
+    // Simulate a legacy combined row left in the database from before separation.
+    made.sqlite.prepare("UPDATE site_reviews SET proposal_id = ? WHERE id = ?").run(proposal.id, review.id);
     expect(await claimReview(database, "site-a", review.id)).toBe(true);
-    const operation = await createPublishOperation(database, site, {
-      reviewId: review.id,
+    const drafts = fakeDrafts({ "pages/pg_home": { liveRevision: "live-1", draftRevision: "draft-1", live: { title: "Old" } } });
+    return { database, sqlite: made.sqlite, site, pending, proposal, review, drafts };
+  }
+
+  it("refuses to create an operation that names both a content change and a code proposal", async () => {
+    const { database, site, pending, proposal } = await legacyMixedWorld();
+    const refused = await createPublishOperation(database, site, {
       changeId: pending.id,
       proposalId: proposal.id,
       requestedBy: "owner",
     });
-    const drafts = fakeDrafts({ "pages/pg_home": { liveRevision: "live-1", draftRevision: "draft-1", live: { title: "Old" } } });
-    return { database, site, pending, proposal, review, operation: operation.operation!, drafts };
-  }
+    expect(refused.operation).toBeNull();
+    expect(refused.error).toContain("cannot combine a code release and a content change");
+    expect((await listPublishOperations(database, "site-a")).length).toBe(0);
+  });
 
-  function gitAnswers() {
-    return [
+  it("refuses a rollback operation that tries to carry content or a code proposal", async () => {
+    const { database, site, pending, proposal } = await legacyMixedWorld();
+    const withContent = await createPublishOperation(database, site, { kind: "rollback", rollbackTargetId: "rel-1", changeId: pending.id });
+    expect(withContent.operation).toBeNull();
+    expect(withContent.error).toContain("rollback is a code release only");
+    const withProposal = await createPublishOperation(database, site, { kind: "rollback", rollbackTargetId: "rel-1", proposalId: proposal.id });
+    expect(withProposal.operation).toBeNull();
+    expect(withProposal.error).toContain("rollback is a code release only");
+    expect((await listPublishOperations(database, "site-a")).length).toBe(0);
+  });
+
+  it("refuses a legacy mixed operation fail-closed before any content write or code call", async () => {
+    const { database, sqlite, pending, review, drafts } = await legacyMixedWorld();
+    const id = "legacy-mixed-op";
+    sqlite
+      .prepare(
+        `INSERT INTO publish_operations (id, site_id, customer_id, kind, review_id, change_id, proposal_id, status, steps_json, created_at)
+         VALUES (?, 'site-a', 'tenant-a', 'publish', ?, ?, ?, 'queued', '[]', '2026-12-17T10:00:00Z')`,
+      )
+      .run(id, review.id, pending.id, "proposal-1");
+
+    const op = await runPublishOperation(database, id, { drafts: drafts.gateway });
+
+    expect(op?.status).toBe("failed");
+    expect(op?.error).toContain("combined code and content");
+    expect(drafts.published).toEqual([]);
+    expect((await readPending(database, pending.id))?.status).toBe("pending");
+    expect(state.fetchCalls).toEqual([]);
+    expect((await readReview(database, review.id))?.status).toBe("failed");
+  });
+
+  it("refuses a legacy mixed review fail-closed even when the operation names only one half", async () => {
+    const { database, sqlite, pending, proposal, review, drafts } = await legacyMixedWorld();
+    const id = "legacy-mixed-review-op";
+    sqlite
+      .prepare(
+        `INSERT INTO publish_operations (id, site_id, customer_id, kind, review_id, change_id, status, steps_json, created_at)
+         VALUES (?, 'site-a', 'tenant-a', 'publish', ?, ?, 'queued', '[]', '2026-12-17T10:00:00Z')`,
+      )
+      .run(id, review.id, pending.id);
+
+    const op = await runPublishOperation(database, id, { drafts: drafts.gateway });
+
+    expect(op?.status).toBe("failed");
+    expect(op?.error).toContain("combined code and content");
+    expect(drafts.published).toEqual([]);
+    expect(state.fetchCalls).toEqual([]);
+    expect(proposal.id).toBeTruthy();
+  });
+
+  it("refuses to freeze a single review naming both a code proposal and a content change", async () => {
+    const { database, site, pending, proposal } = await legacyMixedWorld();
+    await expect(
+      freezeReview(database, site, {
+        message: "Mixed again",
+        proposalId: proposal.id,
+        changeId: pending.id,
+        identity: MIXED_IDENTITY,
+        baseCommit: MIXED_BASE,
+        tree: TREE,
+        author: "owner",
+        calls: pending.calls,
+        content: contentBody,
+      }),
+    ).rejects.toThrow(/cannot combine/);
+  });
+
+  it("publishes content without creating a release and releases code without touching content", async () => {
+    const { database, site, pending, proposal, drafts } = await legacyMixedWorld();
+    // Content-only: no GitHub calls and no release row.
+    const contentOp = await createPublishOperation(database, site, { changeId: pending.id, requestedBy: "owner" });
+    expect(contentOp.error).toBeNull();
+    await runPublishOperation(database, contentOp.operation!.id, { drafts: drafts.gateway });
+    expect(drafts.published).toEqual(["pages/pg_home"]);
+    expect((await readPending(database, pending.id))?.status).toBe("applied");
+    expect(state.fetchCalls).toEqual([]);
+    expect(sqliteCount()).toBe(0);
+
+    // Code-only: the content change is not applied again and no content gateway is called.
+    const before = drafts.published.length;
+    const codeOp = await createPublishOperation(database, site, { proposalId: proposal.id, requestedBy: "owner" });
+    expect(codeOp.error).toBeNull();
+    state.answers = [
       { status: 200, body: { sha: MERGED_SHA } },
       { status: 200, body: { tree: { sha: TREE } } },
     ];
+    await runPublishOperation(database, codeOp.operation!.id, { drafts: drafts.gateway, enqueue: async () => undefined });
+    expect(drafts.published.length).toBe(before);
+    expect((await readPending(database, pending.id))?.status).toBe("applied");
+    expect((await readPublishOperation(database, codeOp.operation!.id))?.releaseId).toBeTruthy();
+  });
+
+  function sqliteCount(): number {
+    const row = state.sqlite!.prepare("SELECT COUNT(*) AS n FROM site_releases WHERE site_id = 'site-a'").get() as { n: number };
+    return row.n;
   }
-
-  it("applies content and starts the container release, then settles both when the container reports success", async () => {
-    const { database, pending, proposal, review, operation, drafts } = await mixedWorld();
-    state.answers = gitAnswers();
-    const watchers: { kind: string; releaseId: string; proposalId: string }[] = [];
-
-    await runPublishOperation(database, operation.id, {
-      drafts: drafts.gateway,
-      enqueue: async (job) => {
-        watchers.push(job);
-      },
-    });
-
-    expect(drafts.published).toEqual(["pages/pg_home"]);
-    expect((await readPending(database, pending.id))!.status).toBe("applied");
-    const active = (await readPublishOperation(database, operation.id))!;
-    expect(active.status).toBe("running");
-    expect(active.releaseId).toBeTruthy();
-    expect((await readReview(database, review.id))!.status).toBe("publishing");
-    const release = (await releaseForReview(database, review.id))!;
-    expect(release).toMatchObject({
-      id: active.releaseId,
-      repo: "owner/site",
-      sha: MERGED_SHA,
-      state: "running",
-      kind: "release",
-      source: "container",
-    });
-    expect(watchers).toEqual([{ kind: "release-watch", siteId: "site-a", releaseId: release.id, proposalId: proposal.id }]);
-    expect(state.fetchCalls.map((call) => `${call.method} ${new URL(call.url).pathname}`)).toEqual([
-      "PUT /repos/owner/site/pulls/7/merge",
-      `GET /repos/owner/site/git/commits/${MERGED_SHA}`,
-      "POST /v1/workspace/publish",
-    ]);
-
-    await applyContainerPublishResult(database, "tenant-a", {
-      grantId: state.lastGrantId!,
-      state: "succeeded",
-      commit: MERGED_SHA,
-      url: "https://site.test/",
-    });
-    expect((await readReview(database, review.id))!.status).toBe("published");
-    expect((await readPublishOperation(database, operation.id))!.status).toBe("succeeded");
-    expect((await readProposal(database, proposal.id))!.status).toBe("released");
-  });
-
-  it("reports partial honestly when content is live but the container refuses the publish", async () => {
-    const { database, pending, review, operation, drafts } = await mixedWorld();
-    state.answers = gitAnswers();
-    state.containerRefuse = { status: 503, body: { error: "publish_unavailable" } };
-
-    await runPublishOperation(database, operation.id, { drafts: drafts.gateway, enqueue: async () => undefined });
-
-    expect(drafts.published).toEqual(["pages/pg_home"]);
-    expect((await readPending(database, pending.id))!.status).toBe("applied");
-    const partial = (await readPublishOperation(database, operation.id))!;
-    expect(partial.status).toBe("partial");
-    expect(partial.error).toContain("Content changes are live");
-    expect(partial.error).toContain("refused");
-    expect((await readReview(database, review.id))!.status).toBe("failed");
-    const release = (await releaseForReview(database, review.id))!;
-    expect(release).toMatchObject({ state: "failed", source: "container" });
-    expect((await canRetryOperation(partial))).toBe(false);
-  });
-
-  it("reports partial honestly when content is live but the container publish later fails", async () => {
-    const { database, pending, review, operation, drafts } = await mixedWorld();
-    state.answers = gitAnswers();
-    await runPublishOperation(database, operation.id, { drafts: drafts.gateway, enqueue: async () => undefined });
-    const release = (await releaseForReview(database, review.id))!;
-    expect((await readPending(database, pending.id))!.status).toBe("applied");
-    expect((await readPublishOperation(database, operation.id))!.status).toBe("running");
-
-    await applyContainerPublishResult(database, "tenant-a", {
-      grantId: state.lastGrantId!,
-      state: "failed",
-      commit: MERGED_SHA,
-      detail: "The site build failed.",
-    });
-
-    const op = (await readPublishOperation(database, operation.id))!;
-    expect(op.status).toBe("partial");
-    expect(op.error).toContain("Content changes are live");
-    expect(op.error).toContain("The site build failed.");
-    const failed = (await readReview(database, review.id))!;
-    expect(failed.status).toBe("failed");
-    expect(failed.error).toContain("Content changes are live");
-  });
-
-  it("keeps both failures honest when the container release fails after an uncertain content write", async () => {
-    const { database, review, operation, drafts } = await mixedWorld();
-    drafts.fail("pages/pg_home");
-    state.answers = gitAnswers();
-    await runPublishOperation(database, operation.id, { drafts: drafts.gateway, enqueue: async () => undefined });
-    const active = (await readPublishOperation(database, operation.id))!;
-    expect(active.status).toBe("running");
-    expect(active.error).toContain("network reset");
-
-    await applyContainerPublishResult(database, "tenant-a", {
-      grantId: state.lastGrantId!,
-      state: "failed",
-      commit: MERGED_SHA,
-      detail: "The site build failed.",
-    });
-
-    const failed = (await readPublishOperation(database, operation.id))!;
-    expect(failed.status).toBe("partial");
-    expect(failed.error).toContain("network reset");
-    expect(failed.error).toContain("The site build failed.");
-    expect((await readReview(database, review.id))!.status).toBe("failed");
-  });
-
-  it("presents both halves on the preview surface and uses one review for both presses", async () => {
-    const { database, pending, proposal, review } = await mixedWorld();
-    const { readChange } = await import("@/lib/change-view");
-    const { isCurrentReview } = await import("@/lib/site-review");
-    const shownPending = await readChange(database, pending.id, review);
-    expect(shownPending?.files).toEqual(proposal.files);
-    expect(shownPending?.edits.length).toBeGreaterThan(0);
-    const shownCode = await readChange(database, proposal.id, review);
-    expect(shownCode?.edits.length).toBeGreaterThan(0);
-    expect(await isCurrentReview(database, "site-a", { kind: "pending", id: pending.id })).toBe(true);
-    expect(await isCurrentReview(database, "site-a", { kind: "code", id: proposal.id })).toBe(true);
-  });
-
-  it("refuses an explicit retry press for a mixed operation whose container publish was refused", async () => {
-    const { database, pending, proposal, review, operation, drafts } = await mixedWorld();
-    state.answers = gitAnswers();
-    state.containerRefuse = { status: 503, body: { error: "publish_unavailable" } };
-    await runPublishOperation(database, operation.id, { drafts: drafts.gateway, enqueue: async () => undefined });
-    expect((await readPublishOperation(database, operation.id))!.status).toBe("partial");
-    expect((await readReview(database, review.id))!.status).toBe("failed");
-    expect((await readPending(database, pending.id))!.status).toBe("applied");
-
-    state.fetchCalls = [];
-    const { retryPublishAction } = await import("@/app/c/[customerId]/preview/actions");
-    await retryPublishAction("tenant-a", "site-a", proposal.id, review.id).catch((error: unknown) => {
-      if (error instanceof Error && error.message.startsWith("NEXT_REDIRECT")) return null;
-      throw error;
-    });
-
-    // The refused container dispatch is not retried behind the owner's back or on the same press.
-    expect(state.fetchCalls.filter((call) => call.url.includes("api.github.com") || call.url.endsWith("/publish"))).toEqual([]);
-    expect(drafts.published).toEqual(["pages/pg_home"]);
-    expect((await readPending(database, pending.id))!.status).toBe("applied");
-    expect((await readPublishOperation(database, operation.id))!.status).toBe("partial");
-    expect((await readReview(database, review.id))!.status).toBe("failed");
-    const messages = state.sqlite.prepare("SELECT body FROM chat_messages WHERE site_id = 'site-a' ORDER BY rowid").all() as { body: string }[];
-    expect(messages.some((row) => row.body.includes("cannot be retried safely"))).toBe(true);
-  });
-
-  it("reports partial when code succeeds and content fails, and retries only the content half", async () => {
-    const { database, pending, review, operation, drafts } = await mixedWorld();
-    drafts.fail("pages/pg_home", { applyBeforeThrow: false });
-    state.answers = gitAnswers();
-    await runPublishOperation(database, operation.id, { drafts: drafts.gateway, enqueue: async () => undefined });
-
-    expect(drafts.published).toEqual(["pages/pg_home"]);
-    const release = await releaseForReview(database, review.id);
-    expect(release).not.toBeNull();
-    expect(release?.state).toBe("running");
-    const active = (await readPublishOperation(database, operation.id))!;
-    expect(active.status).toBe("running");
-    expect(active.error).toContain("code release was started");
-    expect(active.error).toContain("network reset");
-    expect((await readReview(database, review.id))!.status).toBe("publishing");
-    expect((await readPending(database, pending.id))!.status).toBe("pending");
-    expect((state.sqlite.prepare("SELECT COUNT(*) AS n FROM site_releases WHERE site_id = 'site-a'").get() as { n: number }).n).toBe(1);
-
-    /* The release must finish before the operation becomes retryable for its unfinished content. */
-    await applyContainerPublishResult(database, "tenant-a", {
-      grantId: state.lastGrantId!,
-      state: "succeeded",
-      commit: MERGED_SHA,
-      url: "https://site.test/",
-    });
-    const partial = (await readPublishOperation(database, operation.id))!;
-    expect(partial.status).toBe("partial");
-    expect(partial.error).toContain("code release was started");
-    expect(partial.error).toContain("network reset");
-    expect((await readReview(database, review.id))!.status).toBe("failed");
-
-    state.fetchCalls = [];
-    state.answers = [];
-    await retryPublishOperation(database, operation.id);
-    await runPublishOperation(database, operation.id, { drafts: drafts.gateway, enqueue: async () => undefined });
-
-    // The code release already exists: no GitHub or workspace call repeats; only the failed CMS call is retried.
-    expect(state.fetchCalls).toEqual([]);
-    expect(drafts.published).toEqual(["pages/pg_home", "pages/pg_home"]);
-    expect((await readPending(database, pending.id))!.status).toBe("applied");
-    expect((state.sqlite.prepare("SELECT COUNT(*) AS n FROM site_releases WHERE site_id = 'site-a'").get() as { n: number }).n).toBe(1);
-    const finalOp = (await readPublishOperation(database, operation.id))!;
-    expect(finalOp.status).toBe("succeeded");
-    expect((await readReview(database, review.id))!.status).toBe("published");
-  });
-
-  it("keeps code progress and release_id on a stale CMS conflict after the container publish, and never repeats publishing on retry", async () => {
-    const { database, pending, review, operation, drafts } = await mixedWorld();
-    drafts.fail("pages/pg_home", { kind: "conflict" });
-    state.answers = gitAnswers();
-    await runPublishOperation(database, operation.id, { drafts: drafts.gateway, enqueue: async () => undefined });
-
-    expect(drafts.published).toEqual(["pages/pg_home"]);
-    expect((await readPending(database, pending.id))!.status).toBe("stale");
-    const release = await releaseForReview(database, review.id);
-    expect(release?.state).toBe("running");
-    const active = (await readPublishOperation(database, operation.id))!;
-    expect(active.status).toBe("running");
-    expect(active.releaseId).toBe(release!.id);
-    expect(active.error).toContain("code release was started");
-    expect(active.error).toContain("The site changed since this was prepared");
-    expect(active.steps).toEqual(
-      expect.arrayContaining([
-        expect.objectContaining({ name: "content:call:0", status: "failed", retryable: false }),
-        expect.objectContaining({ name: "code:dispatch", status: "succeeded" }),
-      ]),
-    );
-    expect((await readReview(database, review.id))!.status).toBe("publishing");
-
-    await applyContainerPublishResult(database, "tenant-a", {
-      grantId: state.lastGrantId!,
-      state: "succeeded",
-      commit: MERGED_SHA,
-      url: "https://site.test/",
-    });
-    const partial = (await readPublishOperation(database, operation.id))!;
-    expect(partial.status).toBe("partial");
-    expect(partial.releaseId).toBe(release!.id);
-    expect(partial.error).toContain("The site changed since this was prepared");
-    expect((await readReview(database, review.id))!.status).toBe("failed");
-    expect((await readPending(database, pending.id))!.status).toBe("stale");
-
-    state.fetchCalls = [];
-    const refused = await retryPublishOperation(database, operation.id);
-    expect(refused.error).toBeTruthy();
-    await runPublishOperation(database, operation.id, { drafts: drafts.gateway, enqueue: async () => undefined });
-    expect(state.fetchCalls).toEqual([]);
-    expect(drafts.published).toEqual(["pages/pg_home"]);
-    expect((await readPending(database, pending.id))!.status).toBe("stale");
-    expect((await readReview(database, review.id))!.status).toBe("failed");
-  });
-
-  it("keeps code progress and release_id on an unverifiable CMS publish after the container release, and retries only the content half", async () => {
-    const { database, pending, review, operation, drafts } = await mixedWorld();
-    drafts.fail("pages/pg_home", { kind: "verification", applyBeforeThrow: true });
-    state.answers = gitAnswers();
-    await runPublishOperation(database, operation.id, { drafts: drafts.gateway, enqueue: async () => undefined });
-
-    expect(drafts.published).toEqual(["pages/pg_home"]);
-    expect((await readPending(database, pending.id))!.status).toBe("pending");
-    const release = await releaseForReview(database, review.id);
-    expect(release?.state).toBe("running");
-    const active = (await readPublishOperation(database, operation.id))!;
-    expect(active.status).toBe("running");
-    expect(active.releaseId).toBe(release!.id);
-    expect(active.error).toContain("code release was started");
-    expect(active.error).toContain("could not be verified");
-    expect(active.steps).toEqual(
-      expect.arrayContaining([expect.objectContaining({ name: "content:call:0", status: "uncertain" })]),
-    );
-    expect((await readReview(database, review.id))!.status).toBe("publishing");
-
-    await applyContainerPublishResult(database, "tenant-a", {
-      grantId: state.lastGrantId!,
-      state: "succeeded",
-      commit: MERGED_SHA,
-      url: "https://site.test/",
-    });
-    const partial = (await readPublishOperation(database, operation.id))!;
-    expect(partial.status).toBe("partial");
-    expect(partial.releaseId).toBe(release!.id);
-    expect(partial.error).toContain("could not be verified");
-    expect((await readReview(database, review.id))!.status).toBe("failed");
-    expect((await readPending(database, pending.id))!.status).toBe("pending");
-
-    state.fetchCalls = [];
-    state.answers = [];
-    const retried = await retryPublishOperation(database, operation.id);
-    expect(retried.error).toBeNull();
-    await runPublishOperation(database, operation.id, { drafts: drafts.gateway, enqueue: async () => undefined });
-
-    // Code already released: no GitHub or workspace call repeats; content reconciles without a second POST.
-    expect(state.fetchCalls).toEqual([]);
-    expect(drafts.published).toEqual(["pages/pg_home"]);
-    expect((await readPending(database, pending.id))!.status).toBe("applied");
-    const done = (await readPublishOperation(database, operation.id))!;
-    expect(done.status).toBe("succeeded");
-    expect((state.sqlite.prepare("SELECT COUNT(*) AS n FROM site_releases WHERE site_id = 'site-a'").get() as { n: number }).n).toBe(1);
-    expect((await readReview(database, review.id))!.status).toBe("published");
-  });
 });

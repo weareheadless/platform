@@ -243,16 +243,23 @@ describe("the publish press is checked on the server", () => {
     expect(state.sqlite.prepare("SELECT status FROM pending_changes WHERE id = ?").get(current.id)).toMatchObject({ status: "pending" });
   });
 
-  it("refuses a change the site has moved past, even in another table", async () => {
+  it("keeps code and content as separate approvals, each checked against its own newest record", async () => {
     const { database } = world();
-    const { approvePendingAction } = await import("@/app/c/[customerId]/preview/actions");
+    const { isCurrentReview } = await import("@/lib/site-review");
     const held = await pending(database, "site-a", minutesAgo(20));
-    await proposal(database, "site-a", minutesAgo(10));
+    const source = await proposal(database, "site-a", minutesAgo(10));
 
-    await expect(approvePendingAction("tenant-a", "site-a", held.id)).rejects.toThrow(/NEXT_REDIRECT/);
-    const messages = state.sqlite.prepare("SELECT body FROM chat_messages WHERE site_id = 'site-a'").all() as { body: string }[];
-    expect(messages.at(-1)?.body).toContain("no longer the one waiting on this site");
-    expect(state.sqlite.prepare("SELECT status FROM pending_changes WHERE id = ?").get(held.id)).toMatchObject({ status: "pending" });
+    // A newer code proposal does not block the waiting content draft, and vice versa.
+    expect(await isCurrentReview(database, "site-a", { kind: "pending", id: held.id })).toBe(true);
+    expect(await isCurrentReview(database, "site-a", { kind: "code", id: source.id })).toBe(true);
+
+    // Within each kind, a newer record still makes the older one stale.
+    const newerPending = await pending(database, "site-a", minutesAgo(5));
+    expect(await isCurrentReview(database, "site-a", { kind: "pending", id: held.id })).toBe(false);
+    expect(await isCurrentReview(database, "site-a", { kind: "pending", id: newerPending.id })).toBe(true);
+    const newerProposal = await proposal(database, "site-a", minutesAgo(1), { identity: "rev-9999aaaabbbbcccc" });
+    expect(await isCurrentReview(database, "site-a", { kind: "code", id: source.id })).toBe(false);
+    expect(await isCurrentReview(database, "site-a", { kind: "code", id: newerProposal.id })).toBe(true);
   });
 
   it("refuses a proposal belonging to another site, and says so", async () => {
@@ -282,7 +289,7 @@ describe("the publish press is checked on the server", () => {
     const { database } = world();
     const { publishRevisionAction } = await import("@/app/c/[customerId]/preview/actions");
     const change = await proposal(database, "site-a", minutesAgo(20));
-    await pending(database, "site-a", minutesAgo(10));
+    await proposal(database, "site-a", minutesAgo(10), { identity: "rev-9999aaaabbbbcccc" });
 
     await expect(publishRevisionAction("tenant-a", "site-a", change.id)).rejects.toThrow(/NEXT_REDIRECT/);
     const messages = state.sqlite.prepare("SELECT body FROM chat_messages WHERE site_id = 'site-a'").all() as { body: string }[];
@@ -319,7 +326,7 @@ describe("the stage press is checked on the server", () => {
     const { database } = world();
     const { stageRevisionAction } = await import("@/app/c/[customerId]/preview/actions");
     const change = await proposal(database, "site-a", minutesAgo(20));
-    await pending(database, "site-a", minutesAgo(10));
+    await proposal(database, "site-a", minutesAgo(10), { identity: "rev-9999aaaabbbbcccc" });
 
     await expect(stageRevisionAction("tenant-a", "site-a", change.id)).rejects.toThrow(/NEXT_REDIRECT/);
     const messages = state.sqlite.prepare("SELECT body FROM chat_messages WHERE site_id = 'site-a'").all() as { body: string }[];

@@ -9,7 +9,7 @@ import { readProposal, releaseBranch } from "./code-proposals";
 import { pendingSketch, readPending, type PendingChange } from "./site-pending";
 import type { PreviewPatch } from "./code-preview";
 import type { PreviewRevision } from "./preview-revision";
-import { currentReviewForChange, pendingPreviewProblem, pendingReviewBlock, type SiteReview } from "./site-reviews";
+import { currentReviewForChange, mixedReviewProblem, pendingPreviewProblem, pendingReviewBlock, type SiteReview } from "./site-reviews";
 import { releaseOfProposal } from "./site-release";
 import { readSiteById, type SiteRow } from "./sites";
 
@@ -109,7 +109,6 @@ export async function readChange(
   const proposal = await readProposal(database, id).catch(() => null);
   if (proposal) {
     const site = await readSiteById(database, proposal.site_id).catch(() => null);
-    const linkedChange = review?.change_id ? await readPending(database, review.change_id).catch(() => null) : null;
     const storedReview =
       review ??
       (await currentReviewForChange(database, proposal.site_id, {
@@ -142,9 +141,9 @@ export async function readChange(
       pullRequest: proposal.pull_request,
       staged: Boolean(releaseBranch(proposal)),
       stagedRevision: proposal.staged?.revision ?? null,
-      edits: linkedChange ? editsForCalls(linkedChange.calls) : [],
-      approvalProblem: waitingForRevision ? PREPARING_PREVIEW_NOTICE : null,
-      previewProblem: waitingForRevision ? PREPARING_PREVIEW_NOTICE : null,
+      edits: [],
+      approvalProblem: storedReview && mixedReviewProblem(storedReview) ? mixedReviewProblem(storedReview) : waitingForRevision ? PREPARING_PREVIEW_NOTICE : null,
+      previewProblem: storedReview && mixedReviewProblem(storedReview) ? mixedReviewProblem(storedReview) : waitingForRevision ? PREPARING_PREVIEW_NOTICE : null,
     };
   }
 
@@ -182,7 +181,6 @@ export async function readChange(
           preparedAt: stored.frozen_at,
         }
       : null;
-  const linkedProposal = stored?.proposal_id ? await readProposal(database, stored.proposal_id).catch(() => null) : null;
   /* A change that was applied is live: its page shows the result, never a preview refusal,
      even if its review has since been pruned. Other states keep their existing gate. */
   const applied = pending.status === "applied";
@@ -203,9 +201,9 @@ export async function readChange(
     preview: pendingSketch(pending),
     revision,
     status: pending.status,
-    files: linkedProposal?.files ?? [],
-    url: linkedProposal?.url ?? null,
-    pullRequest: linkedProposal?.pull_request ?? false,
+    files: [],
+    url: null,
+    pullRequest: false,
     staged: true,
     stagedRevision: null,
     edits,

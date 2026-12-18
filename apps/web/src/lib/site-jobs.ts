@@ -120,12 +120,15 @@ async function watchRelease(database: D1Database, siteId: string, releaseId: str
   const proposal = proposalId ? await readProposal(database, proposalId).catch(() => null) : null;
   const what = proposal?.message ?? "your change";
   const at = (release.finishedAt ?? release.createdAt).slice(11, 16);
+  const sourceRestored = (release.detail ?? "").toLowerCase().includes("source restored, not live");
   const body =
     release.kind === "rollback"
       ? release.state === "succeeded"
         ? `Put back: your site is on the release from earlier, published by its own build at ${at} UTC.`
         : release.state === "failed"
-          ? `The rollback did not go live: ${release.detail ?? "the build failed"}. Your site is unchanged.`
+          ? sourceRestored
+            ? `The rollback is not live: ${release.detail}`
+            : `The rollback did not go live: ${release.detail ?? "the build failed"}. Your site is unchanged.`
           : `The rollback is still building. Your site is unchanged until that build finishes.`
       : release.state === "succeeded"
         ? `Released: ${what}. The site's own build published it — live at ${at} UTC.`

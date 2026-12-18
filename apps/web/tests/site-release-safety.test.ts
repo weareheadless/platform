@@ -412,18 +412,27 @@ describe("exact release_id operation settlement", () => {
   });
 });
 
-describe("mixed review settlement waits for content writing", () => {
-  it("does not settle a mixed review or its operation while content writing has not started", async () => {
+describe("legacy mixed reviews are refused fail-closed at release settlement", () => {
+  it("fails a legacy mixed review and its operation rather than settling either half as published", async () => {
     const { database, sqlite } = world();
-    const review = await claimedReview(database, { identity: "rev-mixed", proposalId: "proposal-1", changeId: "change-1" });
-    insertPending(sqlite, "change-1", "pending");
-    releaseRow(sqlite, { id: "release-mixed", sha: "merged-sha", reviewId: review.id });
+    // Freeze a content review, then simulate a legacy row that also carries a code proposal.
+    const review = await freezeReview(database, site, {
+      message: "Combined change",
+      changeId: "change-legacy",
+      identity: "rev-mixed-legacy",
+      author: "owner",
+      content: { contract: "content-v1", digest: "", body: { settings: { title: "Fixture" }, menus: {}, entries: {} } },
+    });
+    sqlite.prepare("UPDATE site_reviews SET proposal_id = 'proposal-1' WHERE id = ?").run(review.id);
+    expect(await claimReview(database, "site-a", review.id)).toBe(true);
+    insertPending(sqlite, "change-legacy", "pending");
+    releaseRow(sqlite, { id: "release-legacy-mixed", sha: "merged-sha", reviewId: review.id });
     insertOperation(sqlite, {
-      id: "operation-mixed",
+      id: "operation-legacy-mixed",
       reviewId: review.id,
-      changeId: "change-1",
+      changeId: "change-legacy",
       proposalId: "proposal-1",
-      releaseId: "release-mixed",
+      releaseId: "release-legacy-mixed",
       status: "running",
       steps: [
         { name: "content:preflight", status: "succeeded" },
@@ -434,157 +443,21 @@ describe("mixed review settlement waits for content writing", () => {
       { status: 200, body: { workflow_runs: [{ id: 99, status: "completed", conclusion: "success", html_url: "https://github.com/run/99", head_sha: "merged-sha" }] } },
     ];
 
-    await refreshRelease(database, (await readRelease(database, "release-mixed"))!);
+    await refreshRelease(database, (await readRelease(database, "release-legacy-mixed"))!);
 
-    expect((await readReview(database, review.id))?.status).toBe("publishing");
-    const op = await database.prepare("SELECT status, finished_at FROM publish_operations WHERE id = 'operation-mixed'").first<{
-      status: string;
-      finished_at: string | null;
-    }>();
-    expect(op).toEqual({ status: "running", finished_at: null });
-  });
-
-  it("leaves a mixed review publishing while its content call is still running", async () => {
-    const { database, sqlite } = world();
-    const review = await claimedReview(database, { identity: "rev-mixed-running", proposalId: "proposal-1", changeId: "change-running" });
-    insertPending(sqlite, "change-running", "pending", 2);
-    releaseRow(sqlite, { id: "release-running", sha: "merged-sha", reviewId: review.id });
-    insertOperation(sqlite, {
-      id: "operation-running",
-      reviewId: review.id,
-      changeId: "change-running",
-      proposalId: "proposal-1",
-      releaseId: "release-running",
-      status: "running",
-      steps: [
-        { name: "content:preflight", status: "succeeded" },
-        { name: "content:call:0", status: "succeeded" },
-        { name: "content:call:1", status: "running" },
-      ],
-    });
-    answers = [
-      { status: 200, body: { workflow_runs: [{ id: 99, status: "completed", conclusion: "success", html_url: "https://github.com/run/99", head_sha: "merged-sha" }] } },
-    ];
-
-    await refreshRelease(database, (await readRelease(database, "release-running"))!);
-
-    expect((await readReview(database, review.id))?.status).toBe("publishing");
-  });
-
-  it("settles the mixed review once content writing is complete, and keeps a content failure from becoming published", async () => {
-    const { database, sqlite } = world();
-    const done = await claimedReview(database, { identity: "rev-mixed-done", proposalId: "proposal-1", changeId: "change-done" });
-    insertPending(sqlite, "change-done", "applied");
-    releaseRow(sqlite, { id: "release-done", sha: "merged-sha", reviewId: done.id });
-    insertOperation(sqlite, {
-      id: "operation-done",
-      reviewId: done.id,
-      changeId: "change-done",
-      proposalId: "proposal-1",
-      releaseId: "release-done",
-      status: "running",
-      steps: [
-        { name: "content:preflight", status: "succeeded" },
-        { name: "content:call:0", status: "succeeded" },
-      ],
-    });
-    answers = [
-      { status: 200, body: { workflow_runs: [{ id: 99, status: "completed", conclusion: "success", html_url: "https://github.com/run/99", head_sha: "merged-sha" }] } },
-    ];
-    await refreshRelease(database, (await readRelease(database, "release-done"))!);
-    expect((await readReview(database, done.id))?.status).toBe("published");
-
-    const failedContent = await claimedReview(database, { identity: "rev-mixed-failed", proposalId: "proposal-1", changeId: "change-failed" });
-    insertPending(sqlite, "change-failed", "pending");
-    releaseRow(sqlite, { id: "release-failed-content", sha: "merged-sha-2", reviewId: failedContent.id });
-    insertOperation(sqlite, {
-      id: "operation-failed-content",
-      reviewId: failedContent.id,
-      changeId: "change-failed",
-      proposalId: "proposal-1",
-      releaseId: "release-failed-content",
-      status: "running",
-      steps: [
-        { name: "content:preflight", status: "succeeded" },
-        { name: "content:call:0", status: "uncertain" },
-      ],
-    });
-    answers = [
-      { status: 200, body: { workflow_runs: [{ id: 100, status: "completed", conclusion: "success", html_url: "https://github.com/run/100", head_sha: "merged-sha-2" }] } },
-    ];
-    await refreshRelease(database, (await readRelease(database, "release-failed-content"))!);
-
-    const settled = (await readReview(database, failedContent.id))!;
-    expect(settled.status).toBe("failed");
-    expect(settled.error).toContain("content changes did not finish");
-    const op = await database.prepare("SELECT status, error FROM publish_operations WHERE id = 'operation-failed-content'").first<{
+    const settled = await readReview(database, review.id);
+    expect(settled?.status).toBe("failed");
+    expect(settled?.error).toContain("combined code and content");
+    const op = await database.prepare("SELECT status, error FROM publish_operations WHERE id = 'operation-legacy-mixed'").first<{
       status: string;
       error: string | null;
     }>();
-    expect(op?.status).toBe("partial");
-    expect(op?.error).toContain("content changes did not finish");
+    expect(op?.status).toBe("failed");
+    expect(op?.error).toContain("no longer supported");
+    // The pending content change was never applied or published.
+    expect((sqlite.prepare("SELECT status FROM pending_changes WHERE id = 'change-legacy'").get() as { status: string }).status).toBe("pending");
   });
 });
-
-describe("mixed review settlement after a failed build", () => {
-  it("does not settle the mixed review when the build fails before content writing starts", async () => {
-    const { database, sqlite } = world();
-    const review = await claimedReview(database, { identity: "rev-mixed-fail-early", proposalId: "proposal-1", changeId: "change-fail-early" });
-    insertPending(sqlite, "change-fail-early", "pending");
-    releaseRow(sqlite, { id: "release-fail-early", sha: "merged-sha", reviewId: review.id });
-    insertOperation(sqlite, {
-      id: "operation-fail-early",
-      reviewId: review.id,
-      changeId: "change-fail-early",
-      proposalId: "proposal-1",
-      releaseId: "release-fail-early",
-      status: "running",
-      steps: [{ name: "content:preflight", status: "succeeded" }],
-    });
-    answers = [
-      { status: 200, body: { workflow_runs: [{ id: 99, status: "completed", conclusion: "failure", html_url: "https://github.com/run/99", head_sha: "merged-sha" }] } },
-      { status: 200, body: { jobs: [{ steps: [{ name: "Publish on Wix", conclusion: "failure" }] }] } },
-    ];
-
-    await refreshRelease(database, (await readRelease(database, "release-fail-early"))!);
-
-    expect((await readReview(database, review.id))?.status).toBe("publishing");
-    const op = await database.prepare("SELECT status, finished_at FROM publish_operations WHERE id = 'operation-fail-early'").first<{
-      status: string;
-      finished_at: string | null;
-    }>();
-    expect(op).toEqual({ status: "running", finished_at: null });
-  });
-});
-
-describe("mixed review without an exact release_id link", () => {
-  it("does not fall back to settling an operation by review id and leaves the mixed review publishing", async () => {
-    const { database, sqlite } = world();
-    const review = await claimedReview(database, { identity: "rev-mixed-unlinked", proposalId: "proposal-1", changeId: "change-unlinked" });
-    insertPending(sqlite, "change-unlinked", "pending");
-    releaseRow(sqlite, { id: "release-unlinked", sha: "merged-sha", reviewId: review.id });
-    insertOperation(sqlite, {
-      id: "operation-unlinked",
-      reviewId: review.id,
-      changeId: "change-unlinked",
-      proposalId: "proposal-1",
-      releaseId: null,
-      status: "running",
-      steps: [{ name: "content:preflight", status: "succeeded" }],
-    });
-    answers = [
-      { status: 200, body: { workflow_runs: [{ id: 99, status: "completed", conclusion: "success", html_url: "https://github.com/run/99", head_sha: "merged-sha" }] } },
-    ];
-
-    await refreshRelease(database, (await readRelease(database, "release-unlinked"))!);
-
-    expect((await readReview(database, review.id))?.status).toBe("publishing");
-    const op = await database.prepare("SELECT status, finished_at FROM publish_operations WHERE id = 'operation-unlinked'").first<{
-      status: string;
-      finished_at: string | null;
-    }>();
-    expect(op).toEqual({ status: "running", finished_at: null });
-  });
 
 describe("rollback operation settlement", () => {
   it("settles a rollback operation by exact release_id when its build is verified live", async () => {
@@ -639,5 +512,4 @@ describe("rollback operation settlement", () => {
     expect(op?.finished_at).not.toBeNull();
     expect((await readRelease(database, "rollback-fail"))?.state).toBe("failed");
   });
-});
 });

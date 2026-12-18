@@ -365,7 +365,7 @@ describe("freezing a held change's review at hold time", () => {
     expect(state.workspace).toEqual([]);
   });
 
-  it("links a held content change and the turn's code proposal in ONE review and ONE card", async () => {
+  it("keeps a held content change and the turn's code proposal in SEPARATE reviews and cards", async () => {
     const { createProposal } = await import("@/lib/code-proposals");
     const proposal = await createProposal(state.database, {
       site_id: "site-a",
@@ -378,25 +378,28 @@ describe("freezing a held change's review at hold time", () => {
       preview: null,
       author: "owner",
     });
-    const mixedTurn = turn(state.database) as unknown as { proposals: Set<string> };
-    mixedTurn.proposals.add(proposal.id);
+    const splitTurn = turn(state.database) as unknown as { proposals: Set<string> };
+    splitTurn.proposals.add(proposal.id);
 
-    await finishTurn(state.database, site, {} as never, mixedTurn as never, "Updated the offer and the spacing.", "owner", Promise.resolve(null), "asked");
+    await finishTurn(state.database, site, {} as never, splitTurn as never, "Updated the offer and the spacing.", "owner", Promise.resolve(null), "asked");
 
     const pending = state.sqlite!.prepare("SELECT id, status FROM pending_changes").get() as { id: string; status: string };
     expect(pending.status).toBe("pending");
     const rows = state.sqlite!.prepare("SELECT * FROM site_reviews").all() as ReviewRow[];
+    // Only the content change has a frozen review; the code proposal is its own separate review/card.
     expect(rows).toHaveLength(1);
-    expect(rows[0]).toMatchObject({ change_id: pending.id, proposal_id: proposal.id });
+    expect(rows[0]).toMatchObject({ change_id: pending.id, proposal_id: null });
     expect(rows[0]!.content_digest).toBe(sha(rows[0]!.content_text!));
-    // One approval card for the mixed edit, not a separate pending and proposal card.
     const cards = JSON.parse(answer()?.cards_json ?? "[]") as { kind?: string; id?: string; href?: string }[];
-    expect(cards).toHaveLength(1);
-    expect(cards[0]).toMatchObject({ kind: "pending", id: pending.id, href: expect.stringContaining(`?r=${rows[0]!.id}`) });
-    expect(cards[0]!.href).not.toContain(proposal.id);
+    expect(cards).toHaveLength(2);
+    const pendingCard = cards.find((card) => card.kind === "pending");
+    const proposalCard = cards.find((card) => card.kind === "proposal");
+    expect(pendingCard).toMatchObject({ id: pending.id, href: expect.stringContaining(`?r=${rows[0]!.id}`) });
+    expect(proposalCard).toMatchObject({ id: proposal.id });
+    expect(cards.every((card) => !(card.kind === "pending" && card.id === proposal.id))).toBe(true);
   });
 
-  it("links the newest of several code proposals deterministically and leaves the rest separate", async () => {
+  it("keeps every code proposal separate when a turn also held content", async () => {
     const { createProposal } = await import("@/lib/code-proposals");
     const base = {
       site_id: "site-a",
@@ -410,22 +413,20 @@ describe("freezing a held change's review at hold time", () => {
     };
     const first = await createProposal(state.database, { ...base, message: "First spacing change", branch: "webmaster/first-1", url: "https://github.com/owner/site/pull/3" });
     const second = await createProposal(state.database, { ...base, message: "Second spacing change", branch: "webmaster/second-1", url: "https://github.com/owner/site/pull/4" });
-    const mixedTurn = turn(state.database) as unknown as { proposals: Set<string> };
-    mixedTurn.proposals.add(first.id);
-    mixedTurn.proposals.add(second.id);
+    const splitTurn = turn(state.database) as unknown as { proposals: Set<string> };
+    splitTurn.proposals.add(first.id);
+    splitTurn.proposals.add(second.id);
 
-    await finishTurn(state.database, site, {} as never, mixedTurn as never, "Updated the offer and the spacing.", "owner", Promise.resolve(null), "asked");
+    await finishTurn(state.database, site, {} as never, splitTurn as never, "Updated the offer and the spacing.", "owner", Promise.resolve(null), "asked");
 
     const pending = state.sqlite!.prepare("SELECT id FROM pending_changes").get() as { id: string };
     const rows = state.sqlite!.prepare("SELECT * FROM site_reviews").all() as ReviewRow[];
     expect(rows).toHaveLength(1);
-    expect(rows[0]).toMatchObject({ change_id: pending.id, proposal_id: second.id });
+    expect(rows[0]).toMatchObject({ change_id: pending.id, proposal_id: null });
     const cards = JSON.parse(answer()?.cards_json ?? "[]") as { kind?: string; id?: string; href?: string }[];
-    expect(cards).toHaveLength(2);
-    const pendingCard = cards.find((card) => card.kind === "pending");
-    expect(pendingCard).toMatchObject({ id: pending.id, href: expect.stringContaining(`/preview/${pending.id}?r=`) });
-    const otherCard = cards.find((card) => card.kind === "proposal");
-    expect(otherCard).toMatchObject({ id: first.id, href: expect.stringContaining(`/preview/${first.id}`) });
-    expect(cards.some((card) => card.id === second.id || card.href?.includes(second.id))).toBe(false);
+    expect(cards).toHaveLength(3);
+    expect(cards.find((card) => card.kind === "pending")).toMatchObject({ id: pending.id, href: expect.stringContaining(`/preview/${pending.id}?r=`) });
+    expect(cards.find((card) => card.kind === "proposal" && card.id === first.id)).toBeTruthy();
+    expect(cards.find((card) => card.kind === "proposal" && card.id === second.id)).toBeTruthy();
   });
 });

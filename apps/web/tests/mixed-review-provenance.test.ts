@@ -222,18 +222,21 @@ async function runMixed(proposalId: string) {
   return state.sqlite!.prepare("SELECT id, change_id, proposal_id, status, source_json, error FROM site_reviews ORDER BY rowid DESC LIMIT 1").get() as ReviewRow;
 }
 
-describe("source provenance frozen for a mixed review", () => {
-  it("records the workspace revision, base commit and exact workspace tree, with no public write", async () => {
+describe("code and content are frozen separately, never as one mixed review", () => {
+  it("records a content-only review with its workspace revision, base commit and tree, and creates no mixed row", async () => {
     const proposal = await mixedProposal();
     const review = await runMixed(proposal.id);
 
-    expect(review).toMatchObject({ proposal_id: proposal.id, status: "ready", error: null });
+    expect(review).toMatchObject({ change_id: expect.any(String), proposal_id: null, status: "ready", error: null });
     expect(JSON.parse(review.source_json!)).toEqual({
       identity: IDENTITY,
       base_commit: BASE,
       tree: "tree-workspace-1",
     });
-    // Only the workspace's prepare and content restore were contacted.
+    // The proposal is separate and has no combined review.
+    const rows = state.sqlite!.prepare("SELECT change_id, proposal_id FROM site_reviews").all() as { change_id: string | null; proposal_id: string | null }[];
+    expect(rows).toHaveLength(1);
+    expect(rows[0]!.proposal_id).toBeNull();
     expect(state.workspace.map((call) => call.path).sort()).toEqual([
       `/v1/workspace/prepare`,
       `/v1/workspace/revision/${IDENTITY}/review-content`,
@@ -242,35 +245,7 @@ describe("source provenance frozen for a mixed review", () => {
     expect(state.workspace.some((call) => /github|merge|dispatch|refs|trees/i.test(call.path))).toBe(false);
   });
 
-  it("uses verified staging's tree when the workspace exposes no tree, and never the base commit", async () => {
-    state.prepare = { identity: IDENTITY, state: "prepared", base_commit: BASE };
-    const proposal = await mixedProposal({
-      identity: IDENTITY,
-      state: "prepared",
-      baseCommit: BASE,
-      manifest: [],
-      manifestTotal: 0,
-      error: null,
-      preparedAt: null,
-    });
-    const { markStaged } = await import("@/lib/code-proposals");
-    await markStaged(state.database, proposal.id, {
-      branch: "webmaster/mixed-1a2b3c4d",
-      revision: IDENTITY,
-      sha: "staged-sha",
-      tree: "tree-staged-verified",
-    });
-
-    const review = await runMixed(proposal.id);
-    expect(review.status).toBe("ready");
-    expect(JSON.parse(review.source_json!)).toEqual({
-      identity: IDENTITY,
-      base_commit: BASE,
-      tree: "tree-staged-verified",
-    });
-  });
-
-  it("fails the mixed review when the workspace and linked code proposal name different source revisions", async () => {
+  it("never links a code proposal even when the proposal names another source revision", async () => {
     const proposal = await mixedProposal({
       identity: "rev-different00000000",
       state: "prepared",
@@ -280,37 +255,43 @@ describe("source provenance frozen for a mixed review", () => {
       error: null,
       preparedAt: null,
     });
-
     const review = await runMixed(proposal.id);
-    expect(review.status).toBe("failed");
-    expect(review.error).toContain("exact source");
+    expect(review).toMatchObject({ proposal_id: null, status: "ready", error: null });
     const pending = state.sqlite!.prepare("SELECT status FROM pending_changes").get() as { status: string };
     expect(pending.status).toBe("pending");
   });
 
-  it("fails the mixed review when the workspace revision is not prepared yet", async () => {
+  it("fails a content review when the workspace revision is not prepared yet", async () => {
     state.prepare = { identity: IDENTITY, state: "preparing", base_commit: BASE };
     const proposal = await mixedProposal();
-
     const review = await runMixed(proposal.id);
-    expect(review.status).toBe("failed");
+    expect(review).toMatchObject({ proposal_id: null, status: "failed" });
     expect(review.error).toContain("exact source");
   });
 
-  it("fails the mixed review when a linked code revision names no exact tree anywhere", async () => {
-    state.prepare = { identity: IDENTITY, state: "prepared", base_commit: BASE };
-    const proposal = await mixedProposal({
-      identity: IDENTITY,
-      state: "prepared",
-      baseCommit: BASE,
-      manifest: [],
-      manifestTotal: 0,
-      error: null,
-      preparedAt: null,
-    });
-
-    const review = await runMixed(proposal.id);
-    expect(review.status).toBe("failed");
-    expect(review.error).toContain("exact source tree");
+  it("refuses to freeze a review that names both a code proposal and a content change", async () => {
+    const { freezeReview, recordFailedReview } = await import("@/lib/site-reviews");
+    const { readSiteById } = await import("@/lib/sites");
+    const site = (await readSiteById(state.database, "site-a"))!;
+    await expect(
+      freezeReview(state.database, site, {
+        message: "Mixed",
+        proposalId: "proposal-1",
+        changeId: "change-1",
+        identity: IDENTITY,
+        author: "owner",
+      }),
+    ).rejects.toThrow(/cannot combine/);
+    await expect(
+      recordFailedReview(state.database, site, {
+        message: "Mixed",
+        proposalId: "proposal-1",
+        changeId: "change-1",
+        identity: IDENTITY,
+        author: "owner",
+        error: "failed",
+      }),
+    ).rejects.toThrow(/cannot combine/);
+    expect(state.sqlite!.prepare("SELECT COUNT(*) AS n FROM site_reviews").get()).toMatchObject({ n: 0 });
   });
 });

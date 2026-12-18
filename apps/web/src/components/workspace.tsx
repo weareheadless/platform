@@ -147,7 +147,9 @@ export async function Workspace({
   );
   const operationStopped = Boolean(operation && (operation.status === "failed" || operation.status === "partial"));
   const operationNotice = operationBusy
-    ? "Publishing now. The result will land here and in the conversation when it finishes."
+    ? chosen?.kind === "pending"
+      ? "Publishing content now. The result will land here and in the conversation when it finishes."
+      : "Publishing now. The result will land here and in the conversation when it finishes."
     : operationStopped && operation?.error
       ? operation.error
       : null;

@@ -188,7 +188,7 @@ describe("a preview page opened without ?r=", () => {
 
     const html = await render(change.id);
 
-    expect(html).toContain("Approve and put it live");
+    expect(html).toContain("Publish this content");
     expect(captured.approve).toEqual([["tenant-a", "site-a", change.id, review.id]]);
   });
 

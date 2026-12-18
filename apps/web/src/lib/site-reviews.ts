@@ -116,26 +116,31 @@ function storedSource(input: { identity?: string | null; baseCommit?: string | n
   return source;
 }
 
+/** A review that combines code and content is retired: refuse it rather than approve either half. */
+export function mixedReviewProblem(review: Pick<SiteReview, "proposal_id" | "change_id">): string | null {
+  if (review.proposal_id && review.change_id) {
+    return "This review combines a code release and a content change, which is no longer supported. Nothing was applied; ask for the change again as a separate content change or code change.";
+  }
+  return null;
+}
+
 /**
  * Why a hosted review does not name the exact source it was frozen from, or null when it does.
  *
- * The workspace names the immutable source revision (`identity`). Hosted code and mixed reviews
- * must also name the base commit they were built from; a mixed review must name the exact source
- * tree as well, because its approval publishes both held content and source. A legacy content-only
- * review with a workspace revision identity keeps its frozen external content and needs no tree.
+ * The workspace names the immutable source revision (`identity`). A hosted code review must also
+ * name the base commit it was built from. Content reviews carry their frozen content and only
+ * need the source identity. A legacy review that combines code and content is refused.
  */
 export function sourceProvenanceProblem(review: Pick<SiteReview, "source" | "proposal_id" | "change_id">): string | null {
+  const mixed = mixedReviewProblem(review);
+  if (mixed) return mixed;
   const identity = cleanText(review.source?.identity);
   if (!identity) {
     return "This review does not record the exact source revision it was frozen from, so it cannot be approved. Ask for the change again.";
   }
   const baseCommit = cleanText(review.source?.base_commit);
-  const tree = cleanText(review.source?.tree);
   if (review.proposal_id && !baseCommit) {
     return "This review does not record the exact source commit it was frozen from, so it cannot be approved. Ask for the change again.";
-  }
-  if (review.proposal_id && review.change_id && !tree) {
-    return "This review does not record the exact source tree it was frozen from, so it cannot be approved. Ask for the change again.";
   }
   return null;
 }
@@ -195,7 +200,12 @@ async function reusableReview(
   if (input.changeId) keys.push({ column: "change_id", value: input.changeId });
   if (!keys.length) return null;
   const identity = input.identity?.trim() || null;
-  const clauses = ["site_id = ?1", ...keys.map((key, index) => `${key.column} = ?${index + 2}`), "status NOT IN ('superseded', 'failed')"];
+  const clauses = [
+    "site_id = ?1",
+    ...keys.map((key, index) => `${key.column} = ?${index + 2}`),
+    "status NOT IN ('superseded', 'failed')",
+    "NOT (proposal_id IS NOT NULL AND change_id IS NOT NULL)",
+  ];
   const values: string[] = [siteId, ...keys.map((key) => key.value)];
   if (identity) {
     clauses.push(`json_extract(source_json, '$.identity') = ?${values.length + 1}`);
@@ -224,6 +234,9 @@ async function reusableReview(
  * `published` rows.
  */
 export async function freezeReview(database: D1Database, site: SiteRow, input: FreezeReviewInput): Promise<SiteReview> {
+  if (input.proposalId && input.changeId) {
+    throw new Error("A review cannot combine a code proposal and a content change; freeze them separately.");
+  }
   const identity = input.identity?.trim() || null;
   const suppliedText = input.content ? canonicalJson(input.content.body) : null;
   const suppliedDigest = suppliedText !== null ? await sha256(suppliedText) : null;
@@ -315,15 +328,13 @@ export async function linkedReview(
   if (!review) return null;
   if (review.site_id !== expected.siteId) return null;
   if (review.customer_id !== expected.customerId) return null;
+  /* A legacy review that combines code and content is refused, never bound to a press. */
+  if (mixedReviewProblem(review)) return null;
   if (expected.proposalId && review.proposal_id !== expected.proposalId) return null;
   if (expected.changeId && review.change_id !== expected.changeId) return null;
   if (expected.identity !== undefined) {
     const wanted = expected.identity?.trim() || null;
-    /* A mixed review links both a proposal and a held change: its source identity belongs to the
-       rendered content revision, which a code proposal without a revision of its own does not
-       carry. The proposal/change links above still bind the row exactly. */
-    const mixedWithoutProposalRevision = wanted === null && Boolean(review.proposal_id && review.change_id);
-    if (!mixedWithoutProposalRevision && (review.source?.identity ?? null) !== wanted) return null;
+    if ((review.source?.identity ?? null) !== wanted) return null;
   }
   return review;
 }
@@ -349,34 +360,26 @@ async function currentReviewRow(
       ? { column: "change_id", value: key.changeId }
       : null;
   if (!link) return null;
+  const notMixed = "NOT (proposal_id IS NOT NULL AND change_id IS NOT NULL)";
   if (key.identity !== undefined) {
     const identity = key.identity?.trim() ?? null;
     if (identity) {
       return database
         .prepare(
-          `SELECT * FROM site_reviews WHERE site_id = ?1 AND ${link.column} = ?2 AND json_extract(source_json, '$.identity') = ?3 ORDER BY created_at DESC, rowid DESC LIMIT 1`,
+          `SELECT * FROM site_reviews WHERE site_id = ?1 AND ${link.column} = ?2 AND ${notMixed} AND json_extract(source_json, '$.identity') = ?3 ORDER BY created_at DESC, rowid DESC LIMIT 1`,
         )
         .bind(siteId, link.value, identity)
         .first<ReviewRow>();
     }
-    const exact = await database
-      .prepare(
-        `SELECT * FROM site_reviews WHERE site_id = ?1 AND ${link.column} = ?2 AND (source_json IS NULL OR json_extract(source_json, '$.identity') IS NULL) ORDER BY created_at DESC, rowid DESC LIMIT 1`,
-      )
-      .bind(siteId, link.value)
-      .first<ReviewRow>();
-    if (exact) return exact;
-    /* A mixed review's source identity is the held content's revision even when the linked code
-       proposal has no revision identity of its own. */
     return database
       .prepare(
-        `SELECT * FROM site_reviews WHERE site_id = ?1 AND ${link.column} = ?2 AND change_id IS NOT NULL AND proposal_id IS NOT NULL ORDER BY created_at DESC, rowid DESC LIMIT 1`,
+        `SELECT * FROM site_reviews WHERE site_id = ?1 AND ${link.column} = ?2 AND ${notMixed} AND (source_json IS NULL OR json_extract(source_json, '$.identity') IS NULL) ORDER BY created_at DESC, rowid DESC LIMIT 1`,
       )
       .bind(siteId, link.value)
       .first<ReviewRow>();
   }
   return database
-    .prepare(`SELECT * FROM site_reviews WHERE site_id = ?1 AND ${link.column} = ?2 ORDER BY created_at DESC, rowid DESC LIMIT 1`)
+    .prepare(`SELECT * FROM site_reviews WHERE site_id = ?1 AND ${link.column} = ?2 AND ${notMixed} ORDER BY created_at DESC, rowid DESC LIMIT 1`)
     .bind(siteId, link.value)
     .first<ReviewRow>();
 }
@@ -411,6 +414,9 @@ export async function recordFailedReview(
     error: string;
   },
 ): Promise<SiteReview> {
+  if (input.proposalId && input.changeId) {
+    throw new Error("A review cannot combine a code proposal and a content change; freeze them separately.");
+  }
   const id = crypto.randomUUID();
   const now = nowIso();
   const identity = input.identity?.trim() || null;
@@ -477,6 +483,8 @@ export function pendingReviewBlock(
   publishFailed = false,
 ): string | null {
   if (review) {
+    const mixed = mixedReviewProblem(review);
+    if (mixed) return mixed;
     if (review.status === "superseded") {
       return "This review has been replaced by a newer change, so this change cannot be approved here.";
     }
@@ -514,6 +522,8 @@ export function pendingPreviewProblem(
   publishFailed = false,
 ): string | null {
   if (review) {
+    const mixed = mixedReviewProblem(review);
+    if (mixed) return mixed;
     if (review.status === "superseded") return "This review has been replaced by a newer change.";
     if (review.status === "failed") {
       /* The frozen preview is still valid when only publishing failed; draw it and say what failed. */
@@ -559,6 +569,7 @@ export async function reviewForProposal(
         .prepare(
           `SELECT * FROM site_reviews
             WHERE site_id = ?1 AND (proposal_id = ?2 OR change_id = ?2)
+              AND NOT (proposal_id IS NOT NULL AND change_id IS NOT NULL)
               AND json_extract(source_json, '$.identity') = ?3
             ORDER BY created_at DESC, rowid DESC LIMIT 1`,
         )
@@ -566,7 +577,7 @@ export async function reviewForProposal(
         .first<ReviewRow>()
     : await database
         .prepare(
-          "SELECT * FROM site_reviews WHERE site_id = ?1 AND (proposal_id = ?2 OR change_id = ?2) ORDER BY created_at DESC, rowid DESC LIMIT 1",
+          "SELECT * FROM site_reviews WHERE site_id = ?1 AND (proposal_id = ?2 OR change_id = ?2) AND NOT (proposal_id IS NOT NULL AND change_id IS NOT NULL) ORDER BY created_at DESC, rowid DESC LIMIT 1",
         )
         .bind(siteId, proposalId)
         .first<ReviewRow>();

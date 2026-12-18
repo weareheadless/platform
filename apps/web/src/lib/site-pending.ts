@@ -79,11 +79,6 @@ export type ApplyPendingHooks = {
   reconciled?: (index: number, call: HeldCall, outcome: "succeeded" | "retry" | "conflict", detail?: string | null) => Promise<void> | void;
 };
 
-export type ApplyPendingOptions = {
-  /** Check the whole batch and reconcile stored/uncertain calls, but do not write anything. */
-  preflightOnly?: boolean;
-};
-
 export type PendingStatus = "pending" | "applied" | "withdrawn" | "superseded" | "stale";
 
 export type PendingChange = {
@@ -484,7 +479,6 @@ export async function applyDrafts(
   gateway: DraftGateway = defaultDraftGateway,
   menus: MenuGateway = defaultMenuGateway,
   hooks?: ApplyPendingHooks,
-  options: ApplyPendingOptions = {},
 ): Promise<{ writes: string[] }> {
   let mayHaveWritten = false;
   try {
@@ -543,7 +537,6 @@ export async function applyDrafts(
         throw new Error("This change cannot be applied to a site we host");
       }
     }
-    if (options.preflightOnly) return { writes: [] };
     for (let index = 0; index < change.calls.length; index += 1) {
       if (completed.has(index)) continue;
       const call = change.calls[index]!;
@@ -798,7 +791,6 @@ export async function applyPending(
   /** The exact stored review being approved; its calls and bases must match the change. */
   review?: { calls: unknown; bases: unknown } | null,
   hooks?: ApplyPendingHooks,
-  options: ApplyPendingOptions = {},
 ): Promise<{ writes: string[] }> {
   let mayHaveWritten = (hooks?.uncertain?.size ?? 0) > 0;
   try {
@@ -822,7 +814,7 @@ export async function applyPending(
         uncertainWrites: false,
       });
     }
-    if (hosting === "platform") return await applyDrafts(database, site, change, author, drafts, menus, hooks, options);
+    if (hosting === "platform") return await applyDrafts(database, site, change, author, drafts, menus, hooks);
 
     const completed = new Set<number>(hooks?.completed ?? []);
     const uncertain = new Set<number>(hooks?.uncertain ?? []);
@@ -896,7 +888,6 @@ export async function applyPending(
         }
       }
     }
-    if (options.preflightOnly) return { writes: [] };
 
     const writes: string[] = [];
     const connector = await connectorFor(database, site, { onWrite: (writeId) => writes.push(writeId) });

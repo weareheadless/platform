@@ -160,7 +160,7 @@ describe("a hosted repository pending change needs a complete ready review", () 
     const html = await renderPage("site-h", change.id);
 
     expect(html).toContain("cannot be shown or approved");
-    expect(html).not.toContain("Approve and put it live");
+    expect(html).not.toContain("Publish this content");
     expect(html).not.toContain("Discard");
     expect(html).not.toContain(`/preview/${change.id}/frame`);
     expect(html).not.toContain("The change, drawn on the live page");
@@ -182,7 +182,7 @@ describe("a hosted repository pending change needs a complete ready review", () 
 
     expect(html).toContain("could not be prepared");
     expect(html).toContain("cannot be approved");
-    expect(html).not.toContain("Approve and put it live");
+    expect(html).not.toContain("Publish this content");
     expect(html).not.toContain("Discard");
     expect(html).not.toContain(`/preview/${change.id}/frame`);
     expect(state.calls.filter((url) => url.includes("www.example.com"))).toEqual([]);
@@ -206,7 +206,7 @@ describe("a hosted repository pending change needs a complete ready review", () 
 
     const html = await renderPage("site-h", change.id, review.id);
 
-    expect(html).toContain("Approve and put it live");
+    expect(html).toContain("Publish this content");
     expect(html).toContain("Discard");
     expect(html).toContain(`r=${review.id}`);
     expect(html).toContain(`c=${review.content_digest}`);
@@ -224,7 +224,7 @@ describe("a hosted repository pending change needs a complete ready review", () 
     expect(shown?.revision).toBeNull();
 
     const html = await renderPage("site-l", change.id);
-    expect(html).toContain("Approve and put it live");
+    expect(html).toContain("Publish this content");
     expect(html).toContain("Discard");
     expect(html).toContain("New words");
     expect(html).not.toContain("?r=");

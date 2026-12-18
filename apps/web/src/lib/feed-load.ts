@@ -5,6 +5,7 @@ import { assembleFeed, type FeedEntry, type OpportunityBrief } from "./feed";
 import { readRatings, type RatingRow } from "./ratings";
 import { listResearchFindings, type ResearchFinding } from "./research";
 import { readPublishes } from "./site-publish";
+import { latestPending } from "./site-pending";
 import { readFeedMessages } from "./submissions";
 import type { SiteRow } from "./sites";
 import { readBindings } from "./views";
@@ -49,7 +50,7 @@ export async function loadFeed(
   const projectId = bindings.find((binding) => binding.system === "crawlseo_project")?.value ?? null;
   const researchSiteId = bindings.find((binding) => binding.system === "crawlseo_site")?.value ?? null;
 
-  const [items, researchList, ratings, messages, publishes] = await Promise.all([
+  const [items, researchList, ratings, messages, publishes, pending] = await Promise.all([
     readItems(database, { customerId, limit: 60 }),
     researchSiteId
       ? listResearchFindings(researchSiteId, { limit: 30 })
@@ -57,6 +58,7 @@ export async function loadFeed(
     readRatings(database, site.id),
     readFeedMessages(database, site),
     readPublishes(database, site.id),
+    latestPending(database, site.id).catch(() => null),
   ]);
 
   let opportunities: OpportunityRow[] = [];
@@ -92,6 +94,7 @@ export async function loadFeed(
     ratings,
     messages,
     publishes,
+    pending,
   });
 
   return {

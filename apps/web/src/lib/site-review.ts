@@ -18,7 +18,6 @@ import type { CodeProposal } from "./code-proposals";
 import { latestProposalForSite, releaseBranch } from "./code-proposals";
 import type { PendingChange } from "./site-pending";
 import { latestPending, pendingSketch } from "./site-pending";
-import { latestStoredReview } from "./site-reviews";
 
 export type SiteReview =
   | {
@@ -112,18 +111,14 @@ export async function isCurrentReview(
   siteId: string,
   wanted: { kind: SiteReview["kind"]; id: string },
 ): Promise<boolean> {
-  const review = await latestReview(database, siteId);
-  if (review && review.kind === wanted.kind && review.id === wanted.id) return true;
-  /* A mixed edit links one pending change and one code proposal in ONE review. Either half's
-     page may carry the press, so as long as the newest stored review links this record and the
-     site's current change is one of those two halves, the press is for this review. */
-  const stored = await latestStoredReview(database, siteId);
-  if (!stored || stored.status === "superseded" || stored.status === "failed" || !stored.proposal_id || !stored.change_id) return false;
-  const linked = wanted.kind === "pending" ? stored.change_id === wanted.id : stored.proposal_id === wanted.id;
-  if (!linked) return false;
-  if (!review) return true;
-  return (
-    (review.kind === "pending" && review.id === stored.change_id) ||
-    (review.kind === "code" && review.id === stored.proposal_id)
-  );
+  /* Code and content are separate approvals: a newer code proposal never blocks publishing the
+     site's waiting content draft, and a newer content draft never blocks releasing a proposal.
+     Each kind is still checked against its own newest waiting record, so a stale tab cannot
+     publish a change the site has moved past within that kind. */
+  if (wanted.kind === "pending") {
+    const change = await latestPending(database, siteId).catch(() => null);
+    return Boolean(change && change.id === wanted.id);
+  }
+  const proposal = await latestProposalForSite(database, siteId).catch(() => null);
+  return Boolean(proposal && proposal.id === wanted.id);
 }

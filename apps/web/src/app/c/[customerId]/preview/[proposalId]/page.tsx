@@ -26,8 +26,8 @@ import "../preview.css";
  * The site's pages are static HTML, so the change is drawn by swapping the strings it touches in
  * the page the site serves today — no build, no wait, and nothing released. A source change is a
  * sketch and says so: the pull request's build is what proves it, and the release stays a person's
- * act. A content change is the real change, held: pressing Apply is the owner approving it, and
- * only then is it sent to the site.
+ * act. A content change is the real change, held: publishing it sends it to the CMS only, with no
+ * code release. Code and content are separate approvals.
  */
 export default async function PreviewPage({
   params,
@@ -197,12 +197,12 @@ export default async function PreviewPage({
       ? "Live now"
       : open
         ? operationBusy
-          ? "Publishing now · not live yet"
+          ? "Publishing content now · not live yet"
           : operationStopped
             ? operation?.status === "partial"
               ? "Partly published · check the result"
-              : "Publish failed · not live"
-            : "Ready for you · not live"
+              : "Content publish failed · not live"
+            : "Content draft ready · not live"
         : "Not applied"
     : released === "succeeded"
       ? operationStopped && operation?.status === "partial"
@@ -233,9 +233,9 @@ export default async function PreviewPage({
         <p className="pv-sub">
           {site.provider === "wix" && (open || change.status === "proposed") && !released ? "Your changes aren’t live yet." : pending
             ? open
-              ? "Nothing on your site has changed. Approve this to put it live, or discard it and nothing happens."
+              ? "Nothing on your site has changed. Publishing this content updates the CMS only; no code release is built. You can discard it and nothing happens."
               : applied
-                ? "You approved this and it is on the site now. Undo in the chat puts it back."
+                ? "You published this content and it is on the site now. Undo in the chat puts it back."
                 : "This change was not applied, so your site is exactly as it was."
             : released === "succeeded"
               ? operationStopped && operation?.status === "partial"
@@ -330,7 +330,7 @@ export default async function PreviewPage({
       ) : null}
       {!superseded && operationBusy ? (
         <p className="pv-miss" role="status">
-          Publishing now. The result will land here and in the conversation when it finishes.
+          {pending ? "Publishing content now. The result will land here and in the conversation when it finishes." : "Publishing now. The result will land here and in the conversation when it finishes."}
         </p>
       ) : null}
       {!superseded &&
@@ -375,7 +375,7 @@ export default async function PreviewPage({
             {approvalProblem || operationBusy || operationStopped ? null : (
               <form action={approvePendingAction.bind(null, customerId, site.id, change.id, boundReviewId)}>
                 <button className="btn" type="submit">
-                  Approve and put it live
+                  Publish this content
                 </button>
               </form>
             )}
@@ -395,12 +395,12 @@ export default async function PreviewPage({
             )}
             <span className="pv-note">
               {operationBusy
-                ? "Publishing is running. Your site may be updated when it finishes."
+                ? "Publishing content is running. Your site's content updates when it finishes; no code release is built."
                 : operationStopped
                   ? operationRetryable
                     ? "This publish did not finish. Nothing is retried unless you press Try publishing again."
                     : "This publish stopped and cannot be retried safely. Ask for the change again."
-                  : "Your site is unchanged until you approve."}
+                  : "Your site's content is unchanged until you publish; no code release is built."}
             </span>
           </>
         ) : pending ? (

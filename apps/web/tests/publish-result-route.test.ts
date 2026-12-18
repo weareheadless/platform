@@ -230,6 +230,36 @@ describe("POST /api/internal/publish-result", () => {
     expect((await readRelease(database, "rel-dup"))?.state).toBe("succeeded");
   });
 
+  it("records a failed rollback result that pushed its commit as source restored, not live", async () => {
+    seedSite();
+    sqlite
+      .prepare(
+        "INSERT INTO site_releases (id, site_id, proposal_id, repo, branch, sha, state, created_at, kind, source) VALUES ('rel-rb-fail', 'site-1', NULL, 'example/fixture', 'main', ?, 'running', '2026-12-17T15:00:00Z', 'rollback', 'container')",
+      )
+      .run(COMMIT);
+    const grant = await issuePublishGrant(database, {
+      tenant: "cust-1",
+      siteId: "site-1",
+      commit: COMMIT,
+      releaseId: "rel-rb-fail",
+    });
+    const response = await post({
+      grantId: grant.id,
+      state: "failed",
+      commit: COMMIT,
+      dryRun: false,
+      pushed: true,
+      detail: "wix release failed (exit 1): boom",
+    });
+    expect(response.status).toBe(200);
+    const stored = await readPublishGrant(database, grant.id);
+    expect(stored?.status).toBe("failed");
+    expect(stored?.resultDetail).toContain("source restored, not live");
+    const release = await readRelease(database, "rel-rb-fail");
+    expect(release?.state).toBe("failed");
+    expect(release?.detail).toContain("source restored, not live");
+  });
+
   it("refuses an unauthenticated caller before touching the grant", async () => {
     seedSite();
     const grant = await seedGrant({ releaseId: "rel-auth" });
@@ -270,6 +300,61 @@ describe("the dashboard minute sweep for missing publish results", () => {
     expect((await readRelease(database, "rel-recent"))?.state).toBe("running");
     expect((await readPublishGrant(database, done.id))?.status).toBe("succeeded");
     expect((await readRelease(database, "rel-done"))?.state).toBe("succeeded");
+  });
+
+  it("sweeps a pushed rollback grant as source restored, not live and settles its operation", async () => {
+    seedSite();
+    const now = Date.now();
+    sqlite
+      .prepare(
+        "INSERT INTO site_releases (id, site_id, proposal_id, repo, branch, sha, state, created_at, kind, source) VALUES ('rel-rb-sweep', 'site-1', NULL, 'example/fixture', 'main', ?, 'running', '2026-12-17T15:00:00Z', 'rollback', 'container')",
+      )
+      .run(COMMIT);
+    sqlite
+      .prepare(
+        "INSERT INTO publish_operations (id, site_id, customer_id, kind, rollback_target_id, release_id, status, steps_json, created_at) VALUES ('op-rb-sweep', 'site-1', 'cust-1', 'rollback', 'rel-old', 'rel-rb-sweep', 'running', '[]', '2026-12-17T15:00:00Z')",
+      )
+      .run();
+    const stale = await issuePublishGrant(database, {
+      tenant: "cust-1",
+      siteId: "site-1",
+      commit: COMMIT,
+      releaseId: "rel-rb-sweep",
+      nowMs: now - 60 * 60_000,
+    });
+    env.set("GITHUB_CODE_TOKEN", "github-token-fixture");
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: string | URL | Request) => {
+        expect(String(input)).toContain("/repos/example/fixture/git/ref/heads/main");
+        return new Response(JSON.stringify({ object: { sha: COMMIT } }), {
+          status: 200,
+          headers: { "content-type": "application/json" },
+        });
+      }),
+    );
+
+    const swept = await sweepStalePublishGrants(database, now);
+    expect(swept).toEqual({ grants: 1, releases: 1 });
+    const grant = await readPublishGrant(database, stale.id);
+    expect(grant?.status).toBe("failed");
+    expect(grant?.resultDetail).toContain("source restored, not live");
+    const release = await readRelease(database, "rel-rb-sweep");
+    expect(release?.state).toBe("failed");
+    expect(release?.detail).toContain("source restored, not live");
+    const operation = await database
+      .prepare("SELECT status, error, finished_at FROM publish_operations WHERE id = 'op-rb-sweep'")
+      .first<{ status: string; error: string | null; finished_at: string | null }>();
+    expect(operation?.status).toBe("failed");
+    expect(operation?.error).toContain("source restored, not live");
+    expect(operation?.finished_at).toBeTruthy();
+
+    // A late container retry is acknowledged idempotently and never reopens or completes it.
+    const late = await post({ grantId: stale.id, state: "succeeded", commit: COMMIT, pushed: true, dryRun: false });
+    expect(late.status).toBe(200);
+    expect((await late.json()).duplicate).toBe(true);
+    expect((await readPublishGrant(database, stale.id))?.status).toBe("failed");
+    expect((await readRelease(database, "rel-rb-sweep"))?.state).toBe("failed");
   });
 
   it("is wired into the Worker's minute scheduled sweep", async () => {

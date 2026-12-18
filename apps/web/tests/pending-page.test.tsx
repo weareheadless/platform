@@ -90,7 +90,7 @@ describe("a change waiting for the owner", () => {
     expect(html).toContain("Reload the workspace to see what is waiting now.");
     expect(html).toContain("See the current change");
     expect(html).toContain('href="/c/tenant-a/site/site-a/edit"');
-    expect(html).not.toContain("Approve and put it live");
+    expect(html).not.toContain("Publish this content");
     expect(html).not.toContain("Discard");
     expect(html).not.toContain("/frame?k=");
     expect(html).not.toContain("<iframe");
@@ -104,7 +104,7 @@ describe("a change waiting for the owner", () => {
       return change.id;
     });
     expect(html).toContain("was not applied");
-    expect(html).not.toContain("Approve and put it live");
-    expect(html).not.toMatch(/Ready for you/);
+    expect(html).not.toContain("Publish this content");
+    expect(html).not.toMatch(/Content draft ready/);
   });
 });

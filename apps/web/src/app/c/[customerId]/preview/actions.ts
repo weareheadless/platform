@@ -234,7 +234,7 @@ export async function approvePendingAction(
   const result = await enqueuePublish(database, site, {
     review: stored,
     changeId: change.id,
-    proposalId: stored?.proposal_id ?? null,
+    proposalId: null,
     requestedBy: session.sub,
     pendingNote: `Publishing: ${change.message}. I will say here when it is done.`,
   });
@@ -444,7 +444,7 @@ export async function publishRevisionAction(
 
   const result = await enqueuePublish(database, site, {
     review: stored,
-    changeId: stored?.change_id ?? null,
+    changeId: null,
     proposalId: proposal.id,
     requestedBy: session.sub,
     pendingNote: `Publishing: ${proposal.message}. I will say here when it is done.`,
@@ -559,7 +559,7 @@ export async function releaseProposalAction(
 
   const result = await enqueuePublish(database, site, {
     review: stored,
-    changeId: stored?.change_id ?? null,
+    changeId: null,
     proposalId: proposal.id,
     requestedBy: session.sub,
     pendingNote: `Publishing: ${proposal.message}. I will say here when it is done.`,

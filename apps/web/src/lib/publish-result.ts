@@ -57,7 +57,19 @@ export async function applyContainerPublishResult(
   const url = clean(report.url, 500);
   const previewId = clean(report.previewId, 200);
   const previewUrl = clean(report.previewUrl, 500);
-  const detail = ok ? null : clean(report.detail, 600) ?? "The container publish failed.";
+  const existingRelease = grant.releaseId ? await readRelease(database, grant.releaseId) : null;
+  const reportedDetail = clean(report.detail, 600);
+  const rawDetail = reportedDetail ?? "The container publish failed.";
+  /* A rollback whose commit was pushed but whose live result failed did change the source: say
+     so plainly instead of claiming the site is unchanged. A succeeded publish that still reports
+     a caveat (for example the commit could not be pushed after the live install) keeps it. */
+  const detail = ok
+    ? report.pushed === false && reportedDetail
+      ? reportedDetail
+      : null
+    : report.pushed === true && existingRelease?.kind === "rollback"
+      ? `The rollback pushed its commit, so the source restored, not live: ${rawDetail}`
+      : rawDetail;
   const updated = await recordPublishGrantResult(database, {
     id: grant.id,
     ok,
@@ -68,19 +80,16 @@ export async function applyContainerPublishResult(
     previewId: ok ? previewId : null,
     previewUrl: ok ? previewUrl : null,
   });
-  if (grant.releaseId) {
-    const release = await readRelease(database, grant.releaseId);
-    if (release && release.state !== "succeeded" && release.state !== "failed") {
-      await saveReleaseResult(database, {
-        ...release,
-        state: ok ? "succeeded" : "failed",
-        detail: ok ? null : detail,
-        finishedAt: stamp,
-        publishedUrl: ok ? url ?? release.publishedUrl ?? null : release.publishedUrl ?? null,
-        previewId: ok ? previewId ?? release.previewId ?? null : release.previewId ?? null,
-        previewUrl: ok ? previewUrl ?? release.previewUrl ?? null : release.previewUrl ?? null,
-      });
-    }
+  if (grant.releaseId && existingRelease && existingRelease.state !== "succeeded" && existingRelease.state !== "failed") {
+    await saveReleaseResult(database, {
+      ...existingRelease,
+      state: ok ? "succeeded" : "failed",
+      detail,
+      finishedAt: stamp,
+      publishedUrl: ok ? url ?? existingRelease.publishedUrl ?? null : existingRelease.publishedUrl ?? null,
+      previewId: ok ? previewId ?? existingRelease.previewId ?? null : existingRelease.previewId ?? null,
+      previewUrl: ok ? previewUrl ?? existingRelease.previewUrl ?? null : existingRelease.previewUrl ?? null,
+    });
   }
   if (ok && grant.proposalId) {
     await database.prepare("UPDATE code_proposals SET status = 'released' WHERE id = ?1").bind(grant.proposalId).run();

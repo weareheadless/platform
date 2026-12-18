@@ -21,6 +21,7 @@ import { releaseBranch, type CodeProposal } from "./code-proposals";
 import { first, nowIso } from "./db";
 import { requestContainerPublish } from "./container-publish";
 import {
+  grantForRelease,
   isContainerPublishSite,
   isWixWorkspaceSite,
   readWixAppId,
@@ -218,88 +219,9 @@ async function operationForRelease(database: D1Database, releaseId: string): Pro
 }
 
 /**
- * Whether a mixed operation has finished its content-write phase. A release can become terminal
- * while the linked operation is still writing the content half of the same approval (the content
- * write follows dispatch); settling the review then would publish or fail it before content was
- * actually written. A pending change with no recorded write calls is not finished.
- */
-async function contentWritingFinished(
-  database: D1Database,
-  changeId: string,
-  steps: OperationStep[],
-): Promise<boolean> {
-  const change = await first<{ status: string; calls_json: string }>(
-    database.prepare("SELECT status, calls_json FROM pending_changes WHERE id = ?1").bind(changeId),
-  );
-  if (!change) return false;
-  if (change.status === "applied") return true;
-  /* A withdrawn/superseded/stale change will not be written; settlement can report that outcome. */
-  if (change.status !== "pending") return true;
-  const callSteps = new Map<number, string>();
-  let concludedByFailure = false;
-  for (const step of steps) {
-    if (typeof step.name !== "string") continue;
-    const status = typeof step.status === "string" ? step.status : "pending";
-    if (step.name === "content:preflight") {
-      if (status === "failed" || status === "uncertain") concludedByFailure = true;
-      continue;
-    }
-    const match = /^content:call:(\d+)$/.exec(step.name);
-    if (!match) continue;
-    if (status === "running" || status === "pending") return false;
-    callSteps.set(Number(match[1]), status);
-    if (status === "failed" || status === "uncertain") concludedByFailure = true;
-  }
-  if (concludedByFailure) return true;
-  let total = 0;
-  try {
-    const parsed = JSON.parse(change.calls_json) as unknown;
-    total = Array.isArray(parsed) ? parsed.length : 0;
-  } catch {
-    return false;
-  }
-  if (total === 0) return false;
-  for (let index = 0; index < total; index += 1) {
-    if (callSteps.get(index) !== "succeeded") return false;
-  }
-  return true;
-}
-
-/**
- * Whether this terminal release belongs to a mixed review whose linked operation has not yet
- * finished writing content. Legacy releases (no mixed review, or no linked operation and not a
- * mixed review) are never deferred.
- */
-async function mixedContentStillWriting(
-  database: D1Database,
-  release: SiteRelease,
-  operation: OperationRow | null,
-): Promise<boolean> {
-  let mixed = Boolean(operation && operation.change_id && (operation.proposal_id || release.proposalId));
-  let changeId = operation?.change_id ?? null;
-  if (release.reviewId) {
-    const review = await first<{ change_id: string | null; proposal_id: string | null }>(
-      database.prepare("SELECT change_id, proposal_id FROM site_reviews WHERE id = ?1").bind(release.reviewId),
-    );
-    if (review?.change_id && review.proposal_id) {
-      mixed = true;
-      changeId = changeId ?? review.change_id;
-    }
-  }
-  if (!mixed || !changeId) return false;
-  /* A mixed review must be tied to an operation by exact release_id before it can be settled; a
-     release without that link is either legacy (code-only, handled above) or its operation has
-     not recorded the link yet, so fail closed and leave the review publishing. */
-  if (!operation) return true;
-  /* Until the linked operation records the content write as finished, fail closed and leave the
-     review publishing. */
-  return !(await contentWritingFinished(database, changeId, parseOperationSteps(operation.steps_json)));
-}
-
-/**
- * The publish operation that started this release, if one did: a terminal build result updates
- * the operation row too, so a mixed approval whose content went live reports the partial result
- * honestly instead of staying "running" forever.
+ * Settle the publish operation linked by exact release_id when a code-only release becomes
+ * terminal. A legacy operation that still carries a held content half is refused fail-closed:
+ * code and content are never settled together.
  */
 async function settleOperationForRelease(
   database: D1Database,
@@ -308,19 +230,16 @@ async function settleOperationForRelease(
 ): Promise<string | null> {
   if (!row) return release.state === "failed" ? (release.detail ?? "The build failed.") : null;
   const steps = parseOperationSteps(row.steps_json);
-  const contentSteps = steps.filter((step) => typeof step.name === "string" && step.name.startsWith("content:"));
-  const contentSucceeded = contentSteps.some((step) => step.name?.startsWith("content:call:") && step.status === "succeeded");
-  const contentIncomplete = contentSteps.some((step) => step.status === "failed" || step.status === "uncertain" || step.status === "running");
-  const contentPartial = contentSteps.some((step) => step.status === "succeeded" || step.status === "uncertain" || step.status === "running");
+  const hasContent = Boolean(row.change_id) || steps.some((step) => typeof step.name === "string" && step.name.startsWith("content:"));
+  if (hasContent) {
+    const refusal = "This publish combined code and content, which is no longer supported. Nothing further was settled.";
+    await database
+      .prepare("UPDATE publish_operations SET status = 'failed', error = ?2, finished_at = COALESCE(finished_at, ?3) WHERE id = ?1")
+      .bind(row.id, refusal, nowIso())
+      .run();
+    return refusal;
+  }
   if (release.state === "succeeded") {
-    if (contentIncomplete) {
-      const error = row.error ?? "The code release succeeded, but the content changes did not finish.";
-      await database
-        .prepare("UPDATE publish_operations SET status = 'partial', error = ?2, finished_at = COALESCE(finished_at, ?3) WHERE id = ?1")
-        .bind(row.id, error, nowIso())
-        .run();
-      return error;
-    }
     await database
       .prepare("UPDATE publish_operations SET status = 'succeeded', error = NULL, finished_at = COALESCE(finished_at, ?2) WHERE id = ?1")
       .bind(row.id, nowIso())
@@ -328,21 +247,11 @@ async function settleOperationForRelease(
     return null;
   }
   const detail = release.detail ?? "The build failed.";
-  /* Both halves can have failed across the life of one mixed operation: keep the content failure
-     in the sentence as well, and do not downgrade an operation that had content/uncertain effects
-     to a plain code failure. */
-  const error =
-    contentIncomplete && row.error
-      ? `${row.error} The code release also failed: ${detail}`
-      : contentSucceeded
-        ? `Content changes are live, but the code release failed: ${detail}`
-        : detail;
-  const status = contentPartial ? "partial" : "failed";
   await database
-    .prepare("UPDATE publish_operations SET status = ?2, error = ?3, finished_at = COALESCE(finished_at, ?4) WHERE id = ?1")
-    .bind(row.id, status, error, nowIso())
+    .prepare("UPDATE publish_operations SET status = 'failed', error = ?2, finished_at = COALESCE(finished_at, ?3) WHERE id = ?1")
+    .bind(row.id, detail, nowIso())
     .run();
-  return error;
+  return detail;
 }
 
 async function remember(database: D1Database, release: SiteRelease): Promise<SiteRelease> {
@@ -365,12 +274,25 @@ async function remember(database: D1Database, release: SiteRelease): Promise<Sit
     .run();
   /* A release that has reached a terminal state settles its linked operation (by exact
      release_id only) and exactly the review it claimed, and only while that review is still
-     publishing (a newer review is never touched). A mixed review whose linked operation has not
-     finished writing content is left publishing for the operation to settle. Legacy releases
-     with no mixed review keep their original settlement. */
+     publishing (a newer review is never touched). A legacy review or operation that combines
+     code and content is refused fail-closed rather than settled as published. */
   if (release.state === "succeeded" || release.state === "failed") {
     const operation = await operationForRelease(database, release.id);
-    if (await mixedContentStillWriting(database, release, operation)) {
+    const review = release.reviewId
+      ? await first<{ change_id: string | null; proposal_id: string | null }>(
+          database.prepare("SELECT change_id, proposal_id FROM site_reviews WHERE id = ?1").bind(release.reviewId),
+        )
+      : null;
+    const legacyMixed = Boolean(review?.change_id && review?.proposal_id);
+    if (legacyMixed) {
+      const refusal = "This review combined code and content, which is no longer supported. Nothing further was settled.";
+      if (operation) {
+        await database
+          .prepare("UPDATE publish_operations SET status = 'failed', error = ?2, finished_at = COALESCE(finished_at, ?3) WHERE id = ?1")
+          .bind(operation.id, refusal, nowIso())
+          .run();
+      }
+      if (release.reviewId) await settleClaimedReview(database, release.reviewId, "failed", refusal);
       return release;
     }
     const operationError = await settleOperationForRelease(database, release, operation);
@@ -478,8 +400,25 @@ export async function refreshRelease(database: D1Database, release: SiteRelease)
   if (release.state === "succeeded" || release.state === "failed") return release;
   try {
     /* A container publish reports its own result to the internal route; it has no GitHub Actions
-       run to read, and its state lives on the release row until that report lands. */
-    if (release.source === "container") return release;
+       run to read. If the grant already reached a terminal state while the release row did not
+       (for example a crash between the two writes), reconcile from the grant so the same result
+       completes the release. An issued/consumed grant means the result is still unknown: stay
+       running and keep the site busy. */
+    if (release.source === "container") {
+      const grant = await grantForRelease(database, release.id);
+      if (!grant || (grant.status !== "succeeded" && grant.status !== "failed")) return release;
+      const ok = grant.status === "succeeded";
+      const detail = ok ? null : (grant.resultDetail ?? "The container publish failed.");
+      return remember(database, {
+        ...release,
+        state: ok ? "succeeded" : "failed",
+        detail,
+        finishedAt: grant.finishedAt ?? release.finishedAt ?? nowIso(),
+        publishedUrl: ok ? (grant.resultUrl ?? release.publishedUrl ?? null) : release.publishedUrl ?? null,
+        previewId: ok ? (grant.previewId ?? release.previewId ?? null) : release.previewId ?? null,
+        previewUrl: ok ? (grant.previewUrl ?? release.previewUrl ?? null) : release.previewUrl ?? null,
+      });
+    }
     let run: Run | null = null;
     if (release.runId) {
       const answered = await codeGithub(`/repos/${release.repo}/actions/runs/${release.runId}`);
@@ -590,9 +529,10 @@ export function provesSameRun(run: Run, sha: string): boolean {
 /**
  * Check the repository-side prerequisites without merging or dispatching anything.
  *
- * A mixed approval checks both halves before either external write starts, so a missing workflow
- * or an unstaged revision is reported before any content is written. The workflow GET and its
- * result are journaled as the `code:workflow` step, which `startRelease` then reuses.
+ * A code approval checks the repository-side prerequisites before any external write starts, so
+ * a missing workflow or an unstaged revision is reported before anything is merged or dispatched.
+ * The workflow GET and its result are journaled as the `code:workflow` step, which `startRelease`
+ * then reuses.
  */
 export async function preflightRelease(
   database: D1Database,

@@ -23,6 +23,8 @@ import {
   workerConfigProblem,
 } from "@/lib/publish-grants";
 import { applyContainerPublishResult } from "@/lib/publish-result";
+import { activePublishOperationForSite, createPublishOperation, latestPublishOperationForSite } from "@/lib/publish-operations";
+import { createPending, readPending } from "@/lib/site-pending";
 import { WIX_CLI_KIND, WIX_CLI_PROVIDER } from "@/lib/wix-cli-api-key";
 import type { SiteRow } from "@/lib/sites";
 import { seedTenant, testDatabase } from "./fixtures/fake-d1";
@@ -542,6 +544,53 @@ describe("publishing a worker-hosted site in the tenant container (wrangler depl
     expect(rolled.error).toMatch(/Worker script name/i);
     expect(calls).toEqual([]);
   });
+
+  it("rolls back a worker site in the container and completes the operation only on the reported live result", async () => {
+    const fixture = await workerWorld();
+    fixture.sqlite
+      .prepare(
+        "INSERT INTO site_releases (id, site_id, proposal_id, repo, branch, sha, state, created_at, finished_at, kind, source) VALUES ('rel-worker-live', 'site-a', NULL, 'weareheadless/fixture-site', 'main', ?, 'succeeded', '2026-12-17T15:00:00Z', '2026-12-17T15:04:00Z', 'release', 'container')",
+      )
+      .run(TARGET_SHA);
+    stubFetch(fixture, (call) => {
+      if (call.method === "GET" && call.url.endsWith(`/git/commits/${TARGET_SHA}`)) {
+        return json({ sha: TARGET_SHA, tree: { sha: "tree-old" } });
+      }
+      if (call.method === "GET" && call.url.endsWith("/git/ref/heads/main")) {
+        return json({ object: { sha: "main-head-before-rollback" } });
+      }
+      if (call.method === "POST" && call.url.endsWith("/git/commits")) {
+        return json({ sha: NEW_COMMIT, tree: { sha: "tree-old" } }, 201);
+      }
+      if (call.method === "GET" && call.url.endsWith(`/git/commits/${NEW_COMMIT}`)) {
+        return json({ sha: NEW_COMMIT, tree: { sha: "tree-old" } });
+      }
+      return accepted(call);
+    });
+    const target = (await readRelease(fixture.database, "rel-worker-live"))!;
+    const { release, error } = await rollbackRelease(fixture.database, workerSite, target, "owner");
+    expect(error).toBeNull();
+    expect(release).toMatchObject({ kind: "rollback", restores: "rel-worker-live", sha: NEW_COMMIT, state: "running" });
+    const publishCall = calls.find((call) => call.url.endsWith("/publish"))!;
+    const body = publishCall.body as { grant: { id: string; commit: string }; siteId: string };
+    expect(body.grant.commit).toBe(NEW_COMMIT);
+    expect(body.siteId).toBe("site-a");
+    expect(await activePublishOperationForSite(fixture.database, "site-a")).toMatchObject({
+      kind: "rollback",
+      status: "running",
+      releaseId: release!.id,
+    });
+    expect((await latestPublishOperationForSite(fixture.database, "site-a"))?.status).toBe("running");
+    await applyContainerPublishResult(fixture.database, "tenant-a", {
+      grantId: body.grant.id,
+      state: "succeeded",
+      commit: NEW_COMMIT,
+      url: "https://alaguillotine.weareheadless.workers.dev",
+      pushed: true,
+    });
+    expect((await latestPublishOperationForSite(fixture.database, "site-a"))?.status).toBe("succeeded");
+    expect((await readRelease(fixture.database, release!.id))?.state).toBe("succeeded");
+  });
 });
 
 describe("rolling back a Wix workspace site in the container (linear history)", () => {
@@ -675,13 +724,22 @@ describe("rolling back a platform workspace site in the container (linear histor
     });
     const grant = await readPublishGrant(fixture.database, body.grant.id);
     expect(grant).toMatchObject({ commit: NEW_COMMIT, releaseId: release!.id, status: "issued" });
+    // Only a verified live result completes the operation: dispatch alone leaves it running.
+    expect(await activePublishOperationForSite(fixture.database, "site-a")).toMatchObject({
+      kind: "rollback",
+      status: "running",
+      releaseId: release!.id,
+    });
+    expect((await latestPublishOperationForSite(fixture.database, "site-a"))?.status).toBe("running");
 
     await applyContainerPublishResult(fixture.database, "tenant-a", {
       grantId: body.grant.id,
       state: "succeeded",
       commit: NEW_COMMIT,
       url: "https://fixture.invalid/older",
+      pushed: true,
     });
+    expect((await latestPublishOperationForSite(fixture.database, "site-a"))?.status).toBe("succeeded");
     const stored = fixture.sqlite
       .prepare("SELECT kind, restores, state, published_url, sha, source FROM site_releases WHERE id = ?")
       .get(release!.id) as { kind: string; restores: string; state: string; published_url: string; sha: string; source: string };
@@ -734,5 +792,247 @@ describe("rolling back a platform workspace site in the container (linear histor
     expect(calls.some((call) => call.url.includes("/actions/"))).toBe(false);
     const rows = fixture.sqlite.prepare("SELECT COUNT(*) AS n FROM publish_grants").get() as { n: number };
     expect(rows.n).toBe(0);
+  });
+});
+
+
+describe("rollback recovery and boundaries in the container", () => {
+  async function rollbackWorld(options: { hosting?: "wix" | "platform" | "worker"; proposal?: boolean } = {}) {
+    const hosting = options.hosting ?? "wix";
+    const fixture = await world({ proposal: options.proposal ?? false, cliSession: hosting === "wix" });
+    if (hosting !== "wix") {
+      fixture.sqlite
+        .prepare("UPDATE sites SET provider = 'emdash', hosting = ?, external_ref = NULL WHERE id = 'site-a'")
+        .run(hosting);
+      fixture.sqlite.prepare("DELETE FROM site_connections WHERE site_id = 'site-a'").run();
+      fixture.sqlite.prepare("DELETE FROM tenant_credentials WHERE customer_id = 'tenant-a'").run();
+      if (hosting === "worker") {
+        fixture.sqlite
+          .prepare(
+            "INSERT INTO site_connections (site_id, provider, credential, secret_sealed, site_ref, status, connected_at, config_json) VALUES ('site-a', 'emdash', 'worker-config', '', 'worker-config', 'active', '2026-12-01T00:00:00Z', ?)",
+          )
+          .run(
+            JSON.stringify({
+              workerScript: "alaguillotine",
+              cloudflareAccountId: "804e0000000000000000000000000000",
+              d1DatabaseId: "830aa6e6-d1bb-4cfa-98cf-b7c8e5284755",
+            }),
+          );
+      }
+    }
+    fixture.sqlite
+      .prepare(
+        "INSERT INTO site_releases (id, site_id, proposal_id, repo, branch, sha, state, created_at, finished_at, kind, source) VALUES ('rel-live', 'site-a', NULL, 'weareheadless/fixture-site', 'main', ?, 'succeeded', '2026-12-17T15:00:00Z', '2026-12-17T15:04:00Z', 'release', 'container')",
+      )
+      .run(TARGET_SHA);
+    return fixture;
+  }
+
+  function rollbackServer(fixture: Fixture) {
+    let commits = 0;
+    let publishes = 0;
+    stubFetch(fixture, (call) => {
+      if (call.method === "GET" && call.url.endsWith(`/git/commits/${TARGET_SHA}`)) {
+        return json({ sha: TARGET_SHA, tree: { sha: "tree-old" } });
+      }
+      if (call.method === "GET" && call.url.endsWith("/git/ref/heads/main")) {
+        return json({ object: { sha: "main-head-before-rollback" } });
+      }
+      if (call.method === "POST" && call.url.endsWith("/git/commits")) {
+        commits += 1;
+        return json({ sha: NEW_COMMIT, tree: { sha: "tree-old" } }, 201);
+      }
+      if (call.method === "GET" && call.url.endsWith(`/git/commits/${NEW_COMMIT}`)) {
+        return json({ sha: NEW_COMMIT, tree: { sha: "tree-old" } });
+      }
+      if (call.url.endsWith("/publish")) {
+        publishes += 1;
+        return accepted(call);
+      }
+      return undefined;
+    });
+    return {
+      get commits() {
+        return commits;
+      },
+      get publishes() {
+        return publishes;
+      },
+    };
+  }
+
+  const count = (fixture: Fixture, table: string): number =>
+    (fixture.sqlite.prepare(`SELECT COUNT(*) AS n FROM ${table}`).get() as { n: number }).n;
+
+  const grantIdOf = (): string =>
+    (calls.find((call) => call.url.endsWith("/publish"))!.body as { grant: { id: string } }).grant.id;
+
+  it("keeps the rollback running and resumes the same restore and release on repeated presses", async () => {
+    const fixture = await rollbackWorld();
+    const server = rollbackServer(fixture);
+    const target = (await readRelease(fixture.database, "rel-live"))!;
+
+    const first = await rollbackRelease(fixture.database, site, target, "owner");
+    expect(first.error).toBeNull();
+    expect(first.release).toMatchObject({ kind: "rollback", sha: NEW_COMMIT, state: "running" });
+    expect(server.commits).toBe(1);
+    expect(server.publishes).toBe(1);
+    const active = await activePublishOperationForSite(fixture.database, "site-a");
+    expect(active).toMatchObject({
+      kind: "rollback",
+      rollbackTargetId: "rel-live",
+      status: "running",
+      releaseId: first.release!.id,
+    });
+    expect((await latestPublishOperationForSite(fixture.database, "site-a"))?.status).toBe("running");
+
+    // A second press while the result is unknown reuses the active operation and release.
+    const second = await rollbackRelease(fixture.database, site, target, "owner");
+    expect(second.error).toBeNull();
+    expect(second.release?.id).toBe(first.release!.id);
+    expect(server.commits).toBe(1);
+    expect(server.publishes).toBe(1);
+
+    // Even after the runner lease expires, resuming reads the journaled release and never restores or publishes again.
+    fixture.sqlite
+      .prepare("UPDATE publish_operations SET lease_expires_at = '2000-01-01T00:00:00.000Z' WHERE id = ?")
+      .run(active!.id);
+    const third = await rollbackRelease(fixture.database, site, target, "owner");
+    expect(third.error).toBeNull();
+    expect(third.release?.id).toBe(first.release!.id);
+    expect(server.commits).toBe(1);
+    expect(server.publishes).toBe(1);
+    expect((await readRelease(fixture.database, first.release!.id))?.state).toBe("running");
+
+    await applyContainerPublishResult(fixture.database, "tenant-a", {
+      grantId: grantIdOf(),
+      state: "succeeded",
+      commit: NEW_COMMIT,
+      url: "https://www.fixture.test/older",
+      pushed: true,
+    });
+    expect((await latestPublishOperationForSite(fixture.database, "site-a"))?.status).toBe("succeeded");
+    expect((await readRelease(fixture.database, first.release!.id))?.state).toBe("succeeded");
+    expect(server.commits).toBe(1);
+    expect(server.publishes).toBe(1);
+  });
+
+  it("reports source restored, not live when the rollback fails after the commit was pushed", async () => {
+    const fixture = await rollbackWorld();
+    const server = rollbackServer(fixture);
+    const target = (await readRelease(fixture.database, "rel-live"))!;
+    const first = await rollbackRelease(fixture.database, site, target, "owner");
+    expect(first.error).toBeNull();
+
+    await applyContainerPublishResult(fixture.database, "tenant-a", {
+      grantId: grantIdOf(),
+      state: "failed",
+      commit: NEW_COMMIT,
+      pushed: true,
+      detail: "wix release failed (exit 1): boom",
+    });
+
+    const release = await readRelease(fixture.database, first.release!.id);
+    expect(release?.state).toBe("failed");
+    expect(release?.detail).toContain("source restored, not live");
+    expect((await readPublishGrant(fixture.database, grantIdOf()))?.resultDetail).toContain("source restored, not live");
+    const operation = await latestPublishOperationForSite(fixture.database, "site-a");
+    expect(operation?.status).toBe("failed");
+    expect(operation?.error).toContain("source restored, not live");
+    expect(await activePublishOperationForSite(fixture.database, "site-a")).toBeNull();
+
+    const { runSiteJob } = await import("@/lib/site-jobs");
+    await runSiteJob(
+      { kind: "release-watch", siteId: "site-a", releaseId: release!.id, proposalId: "" },
+      { inline: true, database: fixture.database },
+    );
+    const message = fixture.sqlite
+      .prepare("SELECT body FROM chat_messages WHERE site_id = 'site-a' ORDER BY rowid DESC LIMIT 1")
+      .get() as { body: string };
+    expect(message.body).toContain("source restored, not live");
+    expect(message.body).not.toContain("site is unchanged");
+    expect(server.commits).toBe(1);
+    expect(server.publishes).toBe(1);
+  });
+
+  it("refuses a competing publish while a rollback result is unknown and leaves no trace", async () => {
+    const fixture = await rollbackWorld({ proposal: true });
+    rollbackServer(fixture);
+    fixture.sqlite
+      .prepare(
+        "INSERT INTO site_releases (id, site_id, proposal_id, repo, branch, sha, state, created_at, finished_at, kind, source) VALUES ('rel-other', 'site-a', NULL, 'weareheadless/fixture-site', 'main', ?, 'succeeded', '2026-12-16T15:00:00Z', '2026-12-16T15:04:00Z', 'release', 'container')",
+      )
+      .run(COMMIT);
+    const target = (await readRelease(fixture.database, "rel-live"))!;
+    const first = await rollbackRelease(fixture.database, site, target, "owner");
+    expect(first.error).toBeNull();
+    const before = {
+      operations: count(fixture, "publish_operations"),
+      grants: count(fixture, "publish_grants"),
+      releases: count(fixture, "site_releases"),
+      calls: calls.length,
+    };
+
+    const blockedProposal = await createPublishOperation(fixture.database, site, {
+      proposalId: "proposal-1",
+      requestedBy: "owner",
+    });
+    expect(blockedProposal.operation).toBeNull();
+    expect(blockedProposal.error).toMatch(/rollback is already running/i);
+    const blockedContent = await createPublishOperation(fixture.database, site, {
+      changeId: "change-1",
+      requestedBy: "owner",
+    });
+    expect(blockedContent.operation).toBeNull();
+    expect(blockedContent.error).toMatch(/rollback is already running/i);
+
+    const other = (await readRelease(fixture.database, "rel-other"))!;
+    const competing = await rollbackRelease(fixture.database, site, other, "owner");
+    expect(competing.release).toBeNull();
+    expect(competing.error).toMatch(/rollback is already running/i);
+
+    expect(count(fixture, "publish_operations")).toBe(before.operations);
+    expect(count(fixture, "publish_grants")).toBe(before.grants);
+    expect(count(fixture, "site_releases")).toBe(before.releases);
+    expect(calls.length).toBe(before.calls);
+  });
+
+  it("leaves CMS content untouched across a rollback and its result", async () => {
+    const fixture = await rollbackWorld();
+    const server = rollbackServer(fixture);
+    const pending = await createPending(
+      fixture.database,
+      site,
+      "Change the words.",
+      [
+        {
+          tool: "publish_draft",
+          args: { collection: "pages", id: "pg_home", title: "Home" },
+          swaps: [],
+          expect: { live_revision: "live-1", draft_revision: "draft-1" },
+        },
+      ],
+      "webmaster",
+    );
+    const before = await readPending(fixture.database, pending.id);
+    const target = (await readRelease(fixture.database, "rel-live"))!;
+    const first = await rollbackRelease(fixture.database, site, target, "owner");
+    expect(first.error).toBeNull();
+    await applyContainerPublishResult(fixture.database, "tenant-a", {
+      grantId: grantIdOf(),
+      state: "succeeded",
+      commit: NEW_COMMIT,
+      url: "https://www.fixture.test/older",
+      pushed: true,
+    });
+    expect(await readPending(fixture.database, pending.id)).toEqual(before);
+    expect(fixture.sqlite.prepare("SELECT COUNT(*) AS n FROM site_publishes").get()).toMatchObject({ n: 0 });
+    expect(server.commits).toBe(1);
+    expect(server.publishes).toBe(1);
+    expect(
+      calls.every(
+        (call) => call.url.startsWith("https://api.github.com/") || call.url === "https://workspace.invalid/v1/workspace/publish",
+      ),
+    ).toBe(true);
   });
 });

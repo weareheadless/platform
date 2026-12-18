@@ -181,7 +181,7 @@ describe("a hosted code review's source provenance", () => {
     expect(warned).toHaveBeenCalled();
   });
 
-  it("blocks readiness for a review without exact mixed provenance, but keeps a content-only legacy review", () => {
+  it("refuses legacy mixed reviews and requires exact provenance for each separate kind", () => {
     const baseReview: SiteReview = {
       id: "review-1",
       site_id: "site-a",
@@ -204,20 +204,25 @@ describe("a hosted code review's source provenance", () => {
       superseded_by: null,
     };
     const change = { calls: [] } as never;
-    expect(sourceProvenanceProblem(baseReview)).toContain("exact source commit");
-    expect(pendingReviewBlock(baseReview, change, true)).toContain("cannot be approved");
+    // A legacy review combining code and content is refused fail-closed, never approved.
+    expect(sourceProvenanceProblem(baseReview)).toContain("combines a code release and a content change");
+    expect(pendingReviewBlock(baseReview, change, true)).toContain("no longer supported");
 
-    const withBase: SiteReview = { ...baseReview, source: { identity: IDENTITY, base_commit: BASE } };
-    expect(sourceProvenanceProblem(withBase)).toContain("exact source tree");
-    expect(pendingReviewBlock(withBase, change, true)).toContain("cannot be approved");
+    // A code review needs its base commit; it no longer needs a content tree.
+    const codeWithoutBase: SiteReview = { ...baseReview, change_id: null };
+    expect(sourceProvenanceProblem(codeWithoutBase)).toContain("exact source commit");
+    expect(pendingReviewBlock(codeWithoutBase, change, true)).toContain("cannot be approved");
 
-    const exact: SiteReview = { ...baseReview, source: { identity: IDENTITY, base_commit: BASE, tree: "tree-1" } };
-    expect(sourceProvenanceProblem(exact)).toBeNull();
-    expect(pendingReviewBlock(exact, change, true)).toBeNull();
+    const codeExact: SiteReview = { ...codeWithoutBase, source: { identity: IDENTITY, base_commit: BASE } };
+    expect(sourceProvenanceProblem(codeExact)).toBeNull();
 
+    // A content review keeps its frozen content and only needs the source identity.
     const contentOnly: SiteReview = { ...baseReview, proposal_id: null, change_id: "change-only", source: { identity: IDENTITY } };
     expect(sourceProvenanceProblem(contentOnly)).toBeNull();
     expect(pendingReviewBlock(contentOnly, change, true)).toBeNull();
+
+    const contentWithoutIdentity: SiteReview = { ...contentOnly, source: {} };
+    expect(sourceProvenanceProblem(contentWithoutIdentity)).toContain("exact source revision");
   });
 });
 

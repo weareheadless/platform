@@ -1508,22 +1508,15 @@ export async function finishTurn(
             return null;
           })
         : null);
-    /* One approval for a mixed turn. When this turn held content/menu calls and also made code
-       proposals, the newest code proposal recorded by the turn (its last `code_propose` call) is
-       linked with the held change in ONE frozen review, and the two get one card. Additional
-       proposals in the same turn (rare) stay separate cards/reviews; the policy is deterministic
-       so the same turn always links the same proposal. */
+    /* Code and content are separate approvals: content is live data published in the CMS, and code
+       is a release of its own. A turn that made both creates one pending content change and its own
+       code proposal review(s), never a combined review. */
     const proposalIds = [...turn.proposals];
-    const linkedProposalId =
-      pending && review && site.provider === "emdash" && site.code_repo && proposalIds.length
-        ? proposalIds[proposalIds.length - 1]!
-        : null;
     // A proposal has no published entry to read: its own row is the card, and it links to the
     // exact stored review when one exists. Nothing about it is live, so no Undo is offered.
     const proposed = (
       await Promise.all(
         proposalIds
-          .filter((id) => id !== linkedProposalId)
           .map(async (id) => {
             const row = await readProposal(database, id).catch(() => null);
             if (!row) return null;
@@ -1546,13 +1539,12 @@ export async function finishTurn(
     const cards = [...changed, ...proposed];
     if (pending) {
       /* A hosted site with a workspace and a repository can render the held change as its own
-         revision, so freeze its proposed content once, tied to this pending change (and to the
-         turn's linked code proposal when there is one). A site without either keeps the existing
-         sketch path. A failed freeze records a failed review linked to the change and never
-         changes the turn's reply or loses the pending row. */
+         revision, so freeze its proposed content once, tied to this pending change. A site without
+         either keeps the existing sketch path. A failed freeze records a failed review linked to
+         the change and never changes the turn's reply or loses the pending row. */
       let reviewId: string | null = null;
       if (site.provider === "emdash" && site.code_repo) {
-        const frozen = await freezeHeldReview(database, site, pending, author, linkedProposalId);
+        const frozen = await freezeHeldReview(database, site, pending, author);
         reviewId = frozen?.id ?? null;
       }
       const url = `/c/${site.customer_id}/preview/${pending.id}${reviewId ? `?r=${encodeURIComponent(reviewId)}` : ""}`;
@@ -2008,7 +2000,6 @@ async function freezeHeldReview(
   site: SiteRow,
   pending: { id: string; message: string; calls: HeldCall[] },
   author: string,
-  proposalId: string | null = null,
 ): Promise<{ id: string; status: string } | null> {
   let review: Awaited<ReturnType<typeof freezeReview>> | null = null;
   let identity: string | null = null;
@@ -2039,61 +2030,12 @@ async function freezeHeldReview(
         snapshotTree = snapshotTree ?? cleanSourceValue(snapshot.tree);
       }
     }
-    const workspaceTree = exactSourceTree(baseCommit, snapshotTree);
-
-    const linkedProposal = proposalId ? await readProposal(database, proposalId).catch(() => null) : null;
-    if (proposalId && !linkedProposal) {
-      throw reviewProvenanceError("The linked code change could not be read, so the review's exact source cannot be established.");
-    }
-    if (linkedProposal?.revision) {
-      const revision = linkedProposal.revision;
-      if (revision.identity !== identity) {
-        throw reviewProvenanceError(
-          "The linked code change and the workspace preview name different source revisions, so the review's exact source cannot be established.",
-        );
-      }
-      if (revision.state !== "prepared") {
-        throw reviewProvenanceError("The linked code change's source revision is not prepared, so the review's exact source cannot be established.");
-      }
-      const revisionBase = cleanSourceValue(revision.baseCommit);
-      if (!revisionBase) {
-        throw reviewProvenanceError("The linked code change does not name its base commit, so the review's exact source cannot be established.");
-      }
-      if (baseCommit && baseCommit !== revisionBase) {
-        throw reviewProvenanceError(
-          "The workspace preview and the linked code change name different base commits, so the review's exact source cannot be established.",
-        );
-      }
-      baseCommit = revisionBase;
-      const revisionTree = exactSourceTree(baseCommit, revision.tree);
-      if (workspaceTree && revisionTree && workspaceTree !== revisionTree) {
-        throw reviewProvenanceError(
-          "The workspace preview and the linked code change name different source trees, so the review's exact source cannot be established.",
-        );
-      }
-      const snapshotTree = workspaceTree ?? revisionTree;
-      const staged = stagedTreeFor(linkedProposal, identity);
-      if (snapshotTree && staged && snapshotTree !== staged) {
-        throw reviewProvenanceError(
-          "The staged source tree does not match the reviewed workspace snapshot, so the review's exact source cannot be established.",
-        );
-      }
-      tree = snapshotTree ?? staged;
-      if (!tree) {
-        throw reviewProvenanceError("The linked code change does not name its exact source tree, so the review's exact source cannot be established.");
-      }
-    } else {
-      /* A code proposal with no workspace revision (for example a branch opened directly) can still
-         use the prepared workspace snapshot's identity and base commit; its staged tree is used
-         only when verified for this exact revision. */
-      tree = workspaceTree ?? stagedTreeFor(linkedProposal, identity);
-    }
+    tree = exactSourceTree(baseCommit, snapshotTree);
 
     const content = await buildReviewContent(database, site, { calls: pending.calls });
     review = await freezeReview(database, site, {
       message: pending.message,
       changeId: pending.id,
-      proposalId,
       identity,
       baseCommit,
       tree,
@@ -2114,7 +2056,6 @@ async function freezeHeldReview(
       const failed = await recordFailedReview(database, site, {
         message: pending.message,
         changeId: pending.id,
-        proposalId,
         identity,
         baseCommit,
         tree,

@@ -37,7 +37,7 @@ import {
 } from "./site-release";
 import { first, nowIso } from "./db";
 import { requireSetting } from "./env";
-import { createPublishOperation, readPublishOperation } from "./publish-operations";
+import { activePublishOperationForSite, createPublishOperation, readPublishOperation } from "./publish-operations";
 import { requestContainerPublish } from "./container-publish";
 import {
   isContainerPublishSite,
@@ -1027,6 +1027,43 @@ export async function rollbackRelease(
 ): Promise<RollbackResult> {
   const problem = rollbackTargetProblem(site, target);
   if (problem) return { release: null, error: problem };
+
+  /* Pressing rollback again while the same rollback is still unknown resumes that operation and
+     its journal: the same restore commit and the same release are reused, never a second one. */
+  const activeOperation = await activePublishOperationForSite(database, site.id);
+  if (activeOperation) {
+    if (activeOperation.kind !== "rollback" || activeOperation.rollbackTargetId !== target.id) {
+      return {
+        release: null,
+        error:
+          activeOperation.kind === "rollback"
+            ? "A rollback is already running for this site. Wait for it to finish before starting another."
+            : "A publish is already running for this site. Wait for it to finish before starting another.",
+      };
+    }
+    try {
+      await enqueueSiteJob({ kind: "publish-review", siteId: site.id, operationId: activeOperation.id }, { database });
+    } catch (error) {
+      const said = rollbackFailureMessage(error);
+      return {
+        release: null,
+        error: `The rollback is still being confirmed, and its resume could not be queued (${said}).`,
+        operationId: activeOperation.id,
+      };
+    }
+    const resumed = (await readPublishOperation(database, activeOperation.id)) ?? activeOperation;
+    if (resumed.status === "failed") {
+      return { release: null, error: resumed.error ?? "The rollback failed.", operationId: resumed.id };
+    }
+    if (resumed.releaseId) {
+      const release = await readRelease(database, resumed.releaseId);
+      if (release?.state === "failed") {
+        return { release: null, error: release.detail ?? "The rollback failed.", operationId: resumed.id };
+      }
+      if (release) return { release, error: null, operationId: resumed.id };
+    }
+    return { release: null, error: null, operationId: resumed.id };
+  }
 
   const activeBefore = await activeReleaseForSite(database, site.id);
   if (activeBefore) return { release: null, error: activeReleaseRefusal(activeBefore) };
