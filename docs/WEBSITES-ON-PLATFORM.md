@@ -524,6 +524,12 @@ article reaches it as a draft; no legacy Worker, service, pipeline or credential
     are stored/served (compressed artifacts or another store/route); (3) client-side or cached
     external fetches. Legacy Worker, D1, R2, cron, mail and domain untouched.
 
+- 2026-12-18 casamigo — **on hold (not migrated); likely replaced by Costa Atlas.** User
+  deprioritized Casamigo; it stays on its legacy Worker (`helloada-casamigo`), D1, R2, mail and
+  domain, untouched. No platform site was created and no import was run. Work started toward a
+  Casamigo move (content-v2 queries, large front upload, cached fetch) was reverted rather than
+  kept; nothing disposable was created. Revisit only if Casamigo is not replaced by Costa Atlas.
+
 ## Migration reservations
 - `0061` reserved 2026-12-18 for content-job evidence (editorial-quality integration branch,
   renumbered from its `0059_content_job_editorial_evidence.sql`). Architecture work takes `0062`+
