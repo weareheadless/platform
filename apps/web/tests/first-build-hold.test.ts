@@ -1,52 +1,32 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import type { EntryView } from "@/lib/site-publish";
+import type { D1Database } from "@/lib/d1";
 import { seedTenant, testDatabase } from "./fixtures/fake-d1";
 
 /**
- * The first build holds its whole result as ONE pending change for the owner.
- *
- * It used to write the theme, menus, pages, products and questions straight onto the live site
- * and delete the template's sample entries as it went. Every agent turn now holds (there is no
- * opt-out): the first build's content writes are drafts, its menu writes are held calls, it
- * deletes nothing live, and approving the one recorded change publishes exactly those drafts and
- * applies those menus. Nothing is live before that approval.
+ * SITE-STANDARD first build: the first build is one workspace turn writing the site's pages,
+ * theme and menus as code in the site repository (`src/site/`), recorded as one held code
+ * proposal/review for the owner's press. It writes nothing to CMS pages, theme or code, creates
+ * no CMS pending change, and nothing is published or live before the owner approves.
  */
 
-const TOOL_NAMES = [
-  "content_list",
-  "content_get",
-  "content_create",
-  "content_update",
-  "content_duplicate",
-  "content_discard_draft",
-  "content_publish",
-  "content_unpublish",
-  "menu_list",
-  "menu_get",
-  "menu_set_items",
-  "menu_update",
-  "settings_get",
-  "settings_update",
-  "schema_list_block_types",
-  "schema_get_block_type",
-];
-
 const state = vi.hoisted(() => ({
-  mcpCalls: [] as { name: string; args: Record<string, unknown> }[],
-  siteApiCalls: [] as { method: string; path: string }[],
-  forbiddenMcp: [] as string[],
-  published: [] as string[],
-  views: new Map<string, EntryView>(),
+  database: null as unknown as D1Database,
+  sqlite: null as unknown as ReturnType<typeof testDatabase>["sqlite"],
+  ensured: [] as { id: string; code_repo: string | null }[],
+  askCalls: [] as { message: string; context?: string; conversationId: number | null }[],
+  mcpCalls: [] as string[],
+  siteApiCalls: [] as string[],
+  reviews: [] as { siteId: string; proposalId: string | null | undefined; identity: string | null | undefined }[],
+  replies: {
+    text: "Your new site has a home page and contact page. It is ready for you to look at and approve.",
+    dirty: true,
+    files: ["src/site/config.ts", "src/site/pages/home.ts", "src/site/pages/contact.ts"],
+    diff: "- export const HOME_PAGE = ...\n+ export const HOME_PAGE = { title: \"Linden Bakery\" ... }",
+  },
 }));
 
-const mcpText = (value: unknown) => ({ content: [{ type: "text", text: JSON.stringify(value) }] });
-
-const currentMenu = {
-  name: "primary",
-  label: "Primary",
-  items: [{ id: "item-home", label: "Home", type: "custom", customUrl: "/", sortOrder: 0, parentId: null }],
-};
+const AGENT_ROW_TOKEN = "workspace-fixture-token";
 
 vi.mock("@opennextjs/cloudflare", () => ({
   getCloudflareContext: async () => ({ env: {}, ctx: { waitUntil: (work: Promise<unknown>) => void work.catch(() => undefined) } }),
@@ -59,202 +39,116 @@ vi.mock("@/lib/env", async (importOriginal) => ({
 
 vi.mock("@platform/sites", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@platform/sites")>()),
+  readDesigns: async () => ({
+    studio: { name: "Studio", recipe: "Studio recipe fixture", directions: {}, pages: ["home", "engine"] },
+  }),
   siteApi: async (_siteId: string, _jwk: unknown, path: string, init: RequestInit = {}) => {
-    const method = init.method ?? "GET";
-    state.siteApiCalls.push({ method, path });
-    if (path === "/_emdash/api/settings" && method === "POST") return {};
-    throw new Error(`unexpected siteApi ${method} ${path}`);
+    state.siteApiCalls.push(`${init.method ?? "GET"} ${path}`);
+    if (path === "/_emdash/api/settings" && (init.method ?? "GET") === "POST") return {};
+    throw new Error(`unexpected siteApi ${init.method ?? "GET"} ${path}`);
   },
 }));
 
 vi.mock("@/lib/sites", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/sites")>()),
+  readDesigns: async () => ({
+    studio: { name: "Studio", recipe: "Studio recipe fixture", directions: {}, pages: ["home", "engine"] },
+  }),
   siteMcpToken: async () => "fixture-token",
 }));
 
-vi.mock("@/lib/snapshots", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@/lib/snapshots")>()),
-  takeSnapshot: async () => ({ snapshotId: "snap-template" }),
+vi.mock("@/lib/site-repo", () => ({
+  ensurePlatformWorkspace: async (_database: unknown, site: { id: string; name: string | null; code_repo: string | null }) => {
+    state.ensured.push({ id: site.id, code_repo: site.code_repo });
+    state.sqlite!
+      .prepare(
+        "INSERT OR IGNORE INTO site_agents (site_id, workspace_id, base_url, token, conversation_id, created_at, updated_at) VALUES (?, ?, 'https://workspace.test/v1/workspace', ?, NULL, '2026-12-18T00:00:00Z', '2026-12-18T00:00:00Z')",
+      )
+      .run(site.id, site.id, AGENT_ROW_TOKEN);
+    state.sqlite!.prepare("UPDATE sites SET code_repo = ? WHERE id = ?").run(`${site.id}-site`, site.id);
+    return {
+      siteId: site.id,
+      repository: `${site.id}-site`,
+      repoCreated: true,
+      repoPopulated: true,
+      templateBasis: "default",
+      templateCommit: "fixture",
+      workspaceId: site.id,
+      workspaceCreated: true,
+    };
+  },
 }));
 
-vi.mock("@/lib/site-publish", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@/lib/site-publish")>()),
-  readEntryView: async (_site: unknown, collection: string, id: string): Promise<EntryView> => {
-    const view = state.views.get(`${collection}/${id}`);
-    if (!view) throw new Error(`no view for ${collection}/${id}`);
-    return view;
+vi.mock("@/lib/site-agent-api", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/site-agent-api")>()),
+  saveSiteAgent: async (_database: unknown, agent: { siteId: string; conversationId?: number | null }) => {
+    state.sqlite!
+      .prepare("UPDATE site_agents SET conversation_id = ? WHERE site_id = ?")
+      .run(agent.conversationId ?? null, agent.siteId);
   },
-  publishEntry: async (_database: unknown, _site: unknown, collection: string, id: string) => {
-    state.published.push(`${collection}/${id}`);
-    return "publish-row";
+  askSiteAgent: async (agent: { conversationId: number | null }, message: string, _onStep?: unknown, options: { context?: string } = {}) => {
+    state.askCalls.push({ message, context: options.context, conversationId: agent.conversationId });
+    return {
+      reply: state.replies.text,
+      steps: [],
+      conversationId: 42,
+      jobId: 7,
+      timings: null,
+      working: state.replies.dirty
+        ? {
+            dirty: true,
+            files: state.replies.files,
+            diff: state.replies.diff,
+            patch: null,
+            revision: {
+              identity: "rev-aaaabbbbccccdddd",
+              state: "prepared",
+              base_commit: "1111111111111111111111111111111111111111",
+              tree: "2222222222222222222222222222222222222222",
+            },
+          }
+        : { dirty: false, files: [], diff: "", patch: null },
+    };
   },
-  discardDraft: async () => undefined,
+}));
+
+vi.mock("@/lib/site-reviews", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/site-reviews")>()),
+  freezeReview: async (_database: unknown, site: { id: string }, input: { proposalId?: string | null; identity?: string | null }) => {
+    state.reviews.push({ siteId: site.id, proposalId: input.proposalId, identity: input.identity });
+    return { id: "review-1", status: "ready" } as never;
+  },
+  restoreReviewContent: async () => ({ digest: "0".repeat(64) }),
 }));
 
 vi.mock("@/lib/site-mcp", () => ({
   mcp: async (_url: string, _token: string, method: string, params: Record<string, unknown>) => {
-    if (method === "tools/list") {
-      return { tools: TOOL_NAMES.map((name) => ({ name, description: "", inputSchema: { type: "object" } })) };
-    }
-    if (method !== "tools/call") throw new Error(`unexpected MCP method ${method}`);
-    const name = String(params.name);
-    const args = (params.arguments ?? {}) as Record<string, unknown>;
-    state.mcpCalls.push({ name, args });
-    if (name === "content_list") {
-      if (args.collection === "pages") {
-        return mcpText({ items: [{ id: "page-home", slug: "home", title: "Home", data: { title: "Home" } }] });
-      }
-      return mcpText({ items: [] });
-    }
-    if (name === "content_get") {
-      if (args.collection === "pages") {
-        return mcpText({
-          item: {
-            id: "page-home",
-            slug: "home",
-            data: { title: "Home", content: [{ _key: "hero", _type: "hero", _version: 1, heading: "Bread worth getting up for" }] },
-          },
-          _rev: "rev-page",
-        });
-      }
-      if (args.collection === "theme") return mcpText({ item: { id: "site", data: { title: "Site theme", brand_color: "" } }, _rev: "rev-theme" });
-      if (args.collection === "code") return mcpText({ item: { id: "site", data: {} }, _rev: "rev-code" });
-      return mcpText({ item: { id: args.id, data: {} }, _rev: "rev-other" });
-    }
-    if (name === "menu_list") return mcpText([{ name: "primary" }]);
-    if (name === "menu_get") return mcpText(currentMenu);
-    if (name === "settings_get") return mcpText({ title: "Site", tagline: "Sample tagline" });
-    if (name === "schema_list_block_types") return mcpText({ items: [] });
-    if (name === "content_update") {
-      return mcpText({ item: { id: args.id ?? "site", status: "draft", data: args.data }, _rev: "rev-updated" });
-    }
-    if (name === "content_create") {
-      if (args.status === "published") state.forbiddenMcp.push("content_create:published");
-      return mcpText({ item: { id: "product-new", status: "draft", data: args.data }, _rev: "rev-created" });
-    }
-    if (["content_publish", "content_unpublish", "menu_set_items", "menu_update", "settings_update"].includes(name)) {
-      state.forbiddenMcp.push(name);
-      return { isError: true, content: [{ type: "text", text: `${name} should not be reached by the first build` }] };
-    }
-    return mcpText({});
+    state.mcpCalls.push(`mcp:${method}:${String(params?.name ?? "")}`);
+    throw new Error("the code first build must not call the site MCP server");
   },
 }));
 
-vi.mock("@/lib/llm", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@/lib/llm")>()),
-  llmSession: async () => async (body: { messages?: { role?: string; content?: unknown }[] }) => {
-    const messages = body.messages ?? [];
-    const system = String(messages.find((message) => message.role === "system")?.content ?? "");
-    const user = messages
-      .filter((message) => message.role === "user")
-      .map((message) => String(message.content ?? ""))
-      .join("\n");
-    const hasTool = messages.some((message) => message.role === "tool");
-    const final = (content: string) => ({
-      message: { role: "assistant" as const, content, tool_calls: [] },
-      usage: null,
-      provider: "fixture",
-      model: "fixture",
-    });
-    const tool = (id: string, name: string, args: Record<string, unknown>) => ({
-      message: {
-        role: "assistant" as const,
-        content: null,
-        tool_calls: [{ id, type: "function", function: { name, arguments: JSON.stringify(args) } }],
-      },
-      usage: null,
-      provider: "fixture",
-      model: "fixture",
-    });
-    if (system.includes("Your part is planning the pages")) {
-      if (hasTool) return final("Planned the page.");
-      return tool("plan-1", "assign_pages", {
-        voice: "Warm, plain English.",
-        pages: [{ id: "page-home", brief: "Rewrite the home page for the bakery." }],
-      });
-    }
-    if (system.includes("Your part is the look and the menus")) {
-      if (hasTool) return final("Set the look and the menus.");
-      return {
-        message: {
-          role: "assistant" as const,
-          content: null,
-          tool_calls: [
-            {
-              id: "look-1",
-              type: "function",
-              function: {
-                name: "content_update",
-                arguments: JSON.stringify({ collection: "theme", id: "site", data: { title: "Site theme", brand_color: "#123456" } }),
-              },
-            },
-            {
-              id: "look-2",
-              type: "function",
-              function: { name: "menu_update", arguments: JSON.stringify({ name: "primary", label: "Shop" }) },
-            },
-            {
-              id: "look-3",
-              type: "function",
-              function: {
-                name: "menu_set_items",
-                arguments: JSON.stringify({
-                  name: "primary",
-                  items: [
-                    { label: "Home", type: "custom", customUrl: "/" },
-                    { label: "Shop", type: "custom", customUrl: "/products" },
-                  ],
-                }),
-              },
-            },
-          ],
-        },
-        usage: null,
-        provider: "fixture",
-        model: "fixture",
-      };
-    }
-    if (system.includes("Your part is its content collections")) {
-      if (hasTool) return final("Created the product.");
-      return tool("cat-1", "content_create", {
-        collection: "products",
-        data: { title: "Sourdough loaf", summary: "Baked on Linden Street.", price: "$8" },
-      });
-    }
-    if (system.includes("Write the message the owner reads now")) {
-      return final("Your new site is ready for you to look at and approve.");
-    }
-    if (user.includes("Your page: home")) {
-      if (hasTool) return final("Rewrote the home page.");
-      return tool("write-1", "content_update", {
-        collection: "pages",
-        id: "page-home",
-        data: {
-          title: "Home",
-          content: [{ _key: "hero", _type: "hero", _version: 1, heading: "Bread worth getting up for" }],
-        },
-      });
-    }
-    return final("Done.");
-  },
-}));
-
-function world() {
+function world(design: string | null = null) {
   const { database, sqlite } = testDatabase();
   seedTenant(sqlite, "tenant-a");
   sqlite
     .prepare(
-      "INSERT INTO sites (id, customer_id, name, url, status, provider, brief, design) VALUES ('site-a', 'tenant-a', 'Linden Bakery', 'https://fixture.invalid', 'ready', 'emdash', 'A neighbourhood bakery on Linden Street.', NULL)",
+      "INSERT INTO sites (id, customer_id, name, url, status, provider, hosting, brief, design, code_repo) VALUES ('site-a', 'tenant-a', 'Linden Bakery', 'https://fixture.invalid', 'ready', 'emdash', 'platform', 'A neighbourhood bakery on Linden Street.', ?, NULL)",
     )
-    .run();
-  sqlite
-    .prepare("INSERT INTO sites (id, customer_id, url, status, provider) VALUES ('other-site', 'tenant-a', 'https://other.invalid', 'ready', 'emdash')")
-    .run();
+    .run(design);
+  state.database = database;
+  state.sqlite = sqlite;
+  state.ensured.length = 0;
+  state.askCalls.length = 0;
   state.mcpCalls.length = 0;
   state.siteApiCalls.length = 0;
-  state.forbiddenMcp.length = 0;
-  state.published.length = 0;
-  state.views.clear();
+  state.reviews.length = 0;
+  state.replies = {
+    text: "Your new site has a home page and contact page. It is ready for you to look at and approve.",
+    dirty: true,
+    files: ["src/site/config.ts", "src/site/pages/home.ts", "src/site/pages/contact.ts"],
+    diff: "- export const HOME_PAGE = ...\n+ export const HOME_PAGE = { title: \"Linden Bakery\" ... }",
+  };
   return { database, sqlite };
 }
 
@@ -265,120 +159,102 @@ const site = {
   url: "https://fixture.invalid",
   status: "ready",
   provider: "emdash",
+  hosting: "platform",
   brief: "A neighbourhood bakery on Linden Street.",
   brief_used_at: null,
   design: null,
+  direction: null,
   code_repo: null,
 } as never;
 
 beforeEach(() => {
+  process.env.SESSION_SECRET = "test-secret";
   world();
 });
 
-describe("the first build", () => {
-  it("makes drafts and held menus only, one pending change, and publishes only when the owner approves", async () => {
+afterEach(() => {
+  vi.restoreAllMocks();
+});
+
+describe("the SITE-STANDARD first build", () => {
+  it("writes the site's code in one workspace turn and holds one code review, with no CMS pages/theme/code write and nothing live", async () => {
     const { database, sqlite } = world();
-    state.views.set("theme/site", {
-      live: { title: "Site theme", brand_color: "" },
-      draft: { title: "Site theme", brand_color: "#123456" },
-      liveRevision: "live-theme",
-      draftRevision: "draft-theme",
-      rev: "rev-theme",
-      title: "Site theme",
-    });
-    state.views.set("pages/page-home", {
-      live: { title: "Home", content: [{ _key: "hero", heading: "Bread worth" }] },
-      draft: { title: "Home", content: [{ _key: "hero", heading: "Bread worth getting up for" }] },
-      liveRevision: "live-home",
-      draftRevision: "draft-home",
-      rev: "rev-page",
-      title: "Home",
-    });
-    state.views.set("products/product-new", {
-      live: null,
-      draft: { title: "Sourdough loaf", summary: "Baked on Linden Street.", price: "$8" },
-      liveRevision: null,
-      // A newly created EmDash entry has no staged revision until it is published.
-      draftRevision: null,
-      rev: "rev-product",
-      title: "Sourdough loaf",
-    });
 
     const { firstBuildTurn } = await import("@/lib/webmaster");
     await firstBuildTurn(database, site, "A neighbourhood bakery on Linden Street.", "owner");
 
-    // No direct publish, delete, menu write or settings write reached the site.
-    expect(state.forbiddenMcp).toEqual([]);
-    expect(state.published).toEqual([]);
-    expect(state.siteApiCalls).toEqual([{ method: "POST", path: "/_emdash/api/settings" }]);
-    expect(state.mcpCalls.some((call) => call.name === "settings_update")).toBe(false);
-    expect(state.mcpCalls.some((call) => call.name === "menu_set_items" || call.name === "menu_update")).toBe(false);
-    for (const call of state.mcpCalls.filter((entry) => entry.name === "content_create")) {
-      expect(call.args.status).toBe("draft");
-      expect("publishedAt" in call.args).toBe(false);
-    }
-    for (const call of state.mcpCalls.filter((entry) => entry.name === "content_update")) {
-      expect("status" in call.args).toBe(false);
-      expect("publishedAt" in call.args).toBe(false);
-    }
-    // The writers really wrote drafts through the connector.
-    expect(state.mcpCalls.filter((call) => call.name === "content_update").map((call) => call.args.collection).sort()).toEqual(["pages", "theme"]);
-    expect(state.mcpCalls.filter((call) => call.name === "content_create").map((call) => call.args.collection)).toEqual(["products"]);
+    // The repository/workspace is ensured before the build runs, and one workspace turn is asked.
+    expect(state.ensured).toEqual([{ id: "site-a", code_repo: null }]);
+    expect(state.askCalls).toHaveLength(1);
+    const prompt = `${state.askCalls[0]!.context ?? ""}\n\n${state.askCalls[0]!.message}`;
+    expect(prompt).toContain("A neighbourhood bakery on Linden Street.");
+    expect(prompt).toContain("src/site/pages/");
+    expect(prompt).toContain("src/site/config.ts");
+    expect(prompt).toContain("npm run build");
+    expect(prompt).toContain("uncommitted");
+    expect(prompt).toContain("never write pages, theme or code to the CMS");
 
-    // Exactly one pending change holds every draft and both menu writes.
-    const pending = sqlite.prepare("SELECT id, status, calls_json FROM pending_changes").all() as {
+    // No MCP/CMS page, theme or code write happened: no pending CMS change, nothing live.
+    expect(state.mcpCalls).toEqual([]);
+    expect(state.siteApiCalls).toEqual(["POST /_emdash/api/settings"]);
+    expect(sqlite.prepare("SELECT COUNT(*) AS n FROM pending_changes").get()).toMatchObject({ n: 0 });
+    expect(sqlite.prepare("SELECT COUNT(*) AS n FROM site_publishes").get()).toMatchObject({ n: 0 });
+
+    // Exactly one held code proposal, branchless (not staged/published), pointing at the prepared
+    // workspace revision; its review was frozen once against that exact source.
+    const proposals = sqlite.prepare("SELECT id, message, branch, status, preview_json FROM code_proposals").all() as {
       id: string;
+      message: string;
+      branch: string;
       status: string;
-      calls_json: string;
+      preview_json: string;
     }[];
-    expect(pending).toHaveLength(1);
-    expect(pending[0]!.status).toBe("pending");
-    const calls = JSON.parse(pending[0]!.calls_json) as { tool: string; args: Record<string, unknown>; expect?: Record<string, unknown> }[];
-    const publishes = calls.filter((call) => call.tool === "publish_draft");
-    expect(publishes.map((call) => `${String(call.args.collection)}/${String(call.args.id)}`).sort()).toEqual([
-      "pages/page-home",
-      "products/product-new",
-      "theme/site",
+    expect(proposals).toHaveLength(1);
+    expect(proposals[0]).toMatchObject({ message: "Build your new site from your description", branch: "", status: "proposed" });
+    expect(JSON.parse(proposals[0]!.preview_json).revision).toMatchObject({
+      identity: "rev-aaaabbbbccccdddd",
+      state: "prepared",
+      baseCommit: "1111111111111111111111111111111111111111",
+    });
+    expect(state.reviews).toEqual([{ siteId: "site-a", proposalId: proposals[0]!.id, identity: "rev-aaaabbbbccccdddd" }]);
+
+    // The chat has the brief and one assistant answer, and the workspace conversation is kept.
+    const messages = sqlite.prepare("SELECT role, body FROM chat_messages ORDER BY rowid").all() as { role: string; body: string }[];
+    expect(messages).toEqual([
+      { role: "user", body: "A neighbourhood bakery on Linden Street." },
+      { role: "assistant", body: "Your new site has a home page and contact page. It is ready for you to look at and approve." },
     ]);
-    expect(publishes.find((call) => call.args.collection === "theme" && call.args.id === "site")?.expect).toEqual({
-      live_revision: "live-theme",
-      draft_revision: "draft-theme",
-    });
-    expect(publishes.find((call) => call.args.id === "product-new")?.expect).toEqual({ live_revision: null, draft_revision: null });
-    expect(calls.filter((call) => call.tool === "menu_update")).toMatchObject([{ args: { name: "primary", label: "Shop" }, expect: { label: "Primary" } }]);
-    expect(calls.filter((call) => call.tool === "menu_set_items")).toHaveLength(1);
-    expect(calls.filter((call) => call.tool === "menu_set_items")[0]!.expect).toEqual({
-      items: [
-        {
-          label: "Home",
-          type: "custom",
-          customUrl: "/",
-          referenceCollection: null,
-          referenceId: null,
-          titleAttr: null,
-          target: null,
-          cssClasses: null,
-          parentIndex: null,
-        },
-      ],
-    });
+    expect(sqlite.prepare("SELECT conversation_id FROM site_agents WHERE site_id = 'site-a'").get()).toMatchObject({ conversation_id: 42 });
+  });
 
-    // The owner's approval is what publishes the drafts and applies the menus.
-    const { applyPending, readPending } = await import("@/lib/site-pending");
-    const appliedMenus: { tool: string; args: Record<string, unknown> }[] = [];
-    const menus = {
-      read: async () => currentMenu,
-      apply: async (_database: unknown, _site: unknown, tool: string, args: Record<string, unknown>) => {
-        appliedMenus.push({ tool, args });
-      },
-    };
-    await applyPending(database, site, pending[0]!.id, "owner", undefined, menus as never);
+  it("writes a chosen design as code in the same first-build turn (theme.design and the design's own page blocks)", async () => {
+    const { database } = world("studio");
+    const designSite = { ...(site as Record<string, unknown>), design: "studio", direction: null } as never;
 
-    expect(state.published.sort()).toEqual(["pages/page-home", "products/product-new", "theme/site"]);
-    expect(appliedMenus.map((call) => call.tool).sort()).toEqual(["menu_set_items", "menu_update"]);
-    expect((await readPending(database, pending[0]!.id))?.status).toBe("applied");
-    // Approval replays through the draft gateway and menu gateway; the assistant's loop still
-    // never sent a direct menu write or publish.
-    expect(state.forbiddenMcp).toEqual([]);
+    const { firstBuildTurn } = await import("@/lib/webmaster");
+    await firstBuildTurn(database, designSite, "A neighbourhood bakery on Linden Street.", "owner");
+
+    expect(state.askCalls).toHaveLength(1);
+    const prompt = `${state.askCalls[0]!.context ?? ""}\n\n${state.askCalls[0]!.message}`;
+    expect(prompt).toContain("src/designs/studio/recipe.md");
+    expect(prompt).toContain("src/designs/studio/pack.json");
+    expect(prompt).toContain('theme.design to "studio"');
+    expect(prompt).toContain("studio_");
+    expect(state.mcpCalls).toEqual([]);
+  });
+
+  it("does not hold or index a build that leaves no changes in the working copy", async () => {
+    const { database, sqlite } = world();
+    state.replies.dirty = false;
+
+    const { firstBuildTurn } = await import("@/lib/webmaster");
+    await firstBuildTurn(database, site, "A neighbourhood bakery on Linden Street.", "owner");
+
+    expect(sqlite.prepare("SELECT COUNT(*) AS n FROM code_proposals").get()).toMatchObject({ n: 0 });
+    expect(state.reviews).toEqual([]);
+    expect(sqlite.prepare("SELECT COUNT(*) AS n FROM pending_changes").get()).toMatchObject({ n: 0 });
+    // The answer is still written so the chat is not left waiting.
+    const answer = sqlite.prepare("SELECT body FROM chat_messages WHERE role = 'assistant'").get() as { body: string };
+    expect(answer.body).toContain("ready for you to look at and approve");
   });
 });

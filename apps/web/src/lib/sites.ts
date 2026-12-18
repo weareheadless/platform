@@ -8,7 +8,6 @@
  */
 import { getCloudflareContext } from "@opennextjs/cloudflare";
 import {
-  applyDesign,
   cloudflare,
   createSite,
   deleteSite,
@@ -491,17 +490,16 @@ async function provision(database: D1Database, site: SiteRow, fresh: boolean): P
         if (ms && STEP_WORDS[step]) void setStep(step);
       },
     });
-    // The chosen design goes on before the owner sees the site: it looks finished at once. A slow
-    // model still must not hold the site up: ten seconds, then the default look, and the owner can
-    // pick a design later.
+    // The chosen design is recorded on the site and written as code in its repository by the first
+    // build's workspace turn (SITE-STANDARD rule 2): it is not applied as CMS theme/pages here.
+    // A slow model still must not hold the site up: ten seconds, then the default look, and the
+    // owner can pick a design later.
     const picked = await withFallback(picking, 10_000, { design: null, direction: null });
     const chosen = picked.design ?? (site.design === "auto" ? null : site.design);
     const direction = picked.direction && release.manifest.designs?.[chosen ?? ""]?.directions?.[picked.direction] ? picked.direction : null;
     if (direction) await database.prepare("UPDATE sites SET direction = ?2 WHERE id = ?1").bind(siteId, direction).run();
-    if (chosen && release.manifest.designs?.[chosen]) {
-      if (chosen !== design) await database.prepare("UPDATE sites SET design = ?2 WHERE id = ?1").bind(siteId, chosen).run();
-      await setStep("design");
-      await applyDesign(siteId, await signingJwk(), chosen);
+    if (chosen && release.manifest.designs?.[chosen] && chosen !== design) {
+      await database.prepare("UPDATE sites SET design = ?2 WHERE id = ?1").bind(siteId, chosen).run();
     }
     await database
       .prepare("UPDATE sites SET status = 'ready', step = 'mcp token', release = ?2, database_id = ?3, mcp_token = ?4, updated_at = ?5 WHERE id = ?1")
@@ -622,7 +620,10 @@ async function freshTemplateContent(siteId: string, jwk: SigningJwk): Promise<bo
         }
       }
     } catch (error) {
-      // A site whose content could not be read is not proven to be the untouched template.
+      // The site standard removes pages/theme/code from the schema: a collection this site's
+      // schema does not have answers 404 and has no authored entries to find. Any other failure
+      // means the content could not be read, which is not proof of an untouched template.
+      if ((error as { status?: unknown })?.status === 404) continue;
       console.error(`[sites] ${siteId} first-build eligibility could not read ${collection}`, error);
       return false;
     }

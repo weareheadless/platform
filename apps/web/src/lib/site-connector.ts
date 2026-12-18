@@ -95,12 +95,40 @@ const EMDASH_READ = new Set([
   "revision_list",
 ]);
 
+/**
+ * SITE-STANDARD rules 1 and 2: page copy, design/theme and site-wide code are the front's source,
+ * never CMS entries. The assistant's CMS write tools refuse these collections; a page edit is a
+ * code edit through the workspace and the owner's press.
+ */
+export const FORBIDDEN_CMS_COLLECTIONS = new Set(["pages", "theme", "code"]);
+const CMS_WRITE_TOOLS = new Set([
+  "content_create",
+  "content_update",
+  "content_duplicate",
+  "content_discard_draft",
+  "content_delete",
+  "content_publish",
+  "content_unpublish",
+  "menu_set_items",
+  "menu_update",
+]);
+
+export function refuseNonCollectionWrite(tool: string, args: Record<string, unknown>): void {
+  if (!CMS_WRITE_TOOLS.has(tool)) return;
+  const collection = typeof args.collection === "string" ? args.collection : "";
+  if (collection && FORBIDDEN_CMS_COLLECTIONS.has(collection)) {
+    throw new Error(
+      `"${collection}" is not a CMS collection in this site standard: page copy, theme and code are the site's source. Change them as a code edit (preview, then the owner's press), not as a CMS entry.`,
+    );
+  }
+}
+
 const EMDASH_CAPABILITIES: Capabilities = {
   pages: "read",
-  pageCopy: "write",
-  content: ["pages", "products", "posts", "faqs", "testimonials"],
+  pageCopy: "deploy",
+  content: ["products", "posts", "faqs", "testimonials", "listings", "places", "signals", "datasets"],
   itemSeo: true,
-  siteText: true,
+  siteText: false,
   codeRead: false,
   pageSeo: true,
   publish: "api",
@@ -328,6 +356,7 @@ function wixConnector(database: D1Database, site: SiteRow, credential: WixCreden
   const HOLDABLE = new Set<HeldCall["tool"]>(["content_create", "content_update", "content_publish", "content_unpublish"]);
   const call = async (name: string, args: Record<string, unknown>): Promise<string> => {
     try {
+      refuseNonCollectionWrite(name, args);
       if (hooks.onHold && HOLDABLE.has(name as HeldCall["tool"])) return await hold(name as HeldCall["tool"], args);
       switch (name) {
         case "page_list": {
@@ -483,6 +512,7 @@ const EMDASH_HELD_BY_APPROVAL = new Set(["content_publish", "content_unpublish"]
  * here: a held change publishes through the draft gateway.
  */
 export function sanitizeEmdashAgentCall(name: string, args: Record<string, unknown>): Record<string, unknown> {
+  refuseNonCollectionWrite(name, args);
   if (EMDASH_HELD_BY_APPROVAL.has(name)) {
     throw new Error(`${name} is not available to the assistant: changes are saved as drafts and the owner approves them.`);
   }
@@ -521,8 +551,22 @@ function emdashConnector(site: SiteRow, token: string, tools: ToolSpec[]): Conne
     readOnly: EMDASH_READ,
     call,
     pages: async () => {
-      const listed = JSON.parse(await call("content_list", { collection: "pages", limit: 100 })) as { items?: { slug?: string }[] };
-      return (listed.items ?? []).map((page) => ({ url: `${site.url}${page.slug ?? "/"}`, path: page.slug ?? "/" }));
+      // Pages are code, not CMS entries: read them from the site's own sitemap.
+      try {
+        const response = await fetch(`${site.url}/sitemap.xml`, { signal: AbortSignal.timeout(15_000) });
+        if (!response.ok) return [];
+        const xml = await response.text();
+        const paths = new Set<string>();
+        for (const match of xml.matchAll(/<loc>\s*([^<]+?)\s*<\/loc>/gi)) {
+          try {
+            const url = new URL(match[1]!);
+            if (url.origin === new URL(site.url).origin) paths.add(url.pathname || "/");
+          } catch {}
+        }
+        return [...paths].map((path) => ({ url: `${site.url}${path}`, path }));
+      } catch {
+        return [];
+      }
     },
     page: async (url: string) => {
       const response = await fetch(url, { signal: AbortSignal.timeout(20_000) });

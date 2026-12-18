@@ -24,7 +24,7 @@ import { dashboardSnapshot, readDashboardFacts } from "./dashboard-context";
 import { readBriefing } from "./turn-briefing";
 import { selectorsOf, shootPreview, type PreviewShot } from "./preview-shot";
 import { LEDGER_TOOL, readLedger } from "./ledger";
-import { readDesigns, setIndexable, siteMcpToken, type SiteRow } from "./sites";
+import { readDesigns, readSiteById, setIndexable, siteMcpToken, type SiteRow } from "./sites";
 import { createProposal, latestProposal, latestWorkspaceProposal, readProposal, setProposalRevision } from "./code-proposals";
 import { askSiteAgent, prepareWorkspaceRevision, readAgentTurn, readCurrentPreparedRevision, readRevisionSnapshot, readSiteAgent, saveSiteAgent, type SiteAgent, type WorkingCopy } from "./site-agent-api";
 import { jobElapsedMs, jobPhases, jobToolCount, turnTiming, type JobTimings, type TurnTiming } from "./workspace-timings";
@@ -39,6 +39,7 @@ import { workingLine } from "./working-lines";
 import { AlreadyLiveError, createPending, describeCalls, holdDrafts, menuStateForWrite } from "./site-pending";
 import { firstSentence } from "./site-history";
 import { connectorFor, type Connector, type HeldCall } from "./site-connector";
+import { ensurePlatformWorkspace } from "./site-repo";
 import { takeSnapshot } from "./snapshots";
 
 /** Tools the webmaster may call. Everything here reads, or writes a draft. */
@@ -143,17 +144,14 @@ const FIRST_BUILD_STOPPED =
 const SYSTEM = `You are the webmaster of a small business website. You talk with the owner, who is not technical, and you change their site for them.
 
 How the site works:
-- The site is headless. Its content lives in collections the owner edits by hand in Content: "products" (Products & services: title, summary, price written as the owner states it, image, body), "posts" (Blog: title, excerpt, cover, body), "testimonials" (title = the customer's name, quote, detail) and "faqs" (Questions: title = the question, answer). Pages are yours: they only arrange sections, and the owner never edits them by hand. To show a collection on a page, add a "marketing_collection" section with source products, posts, testimonials or faqs; never retype a collection's items inside a page. Each product and post also has its own page (/products/<slug>, /blog/<slug>) and a list page (/products, /blog); link to those. A collection section with nothing published shows nothing, so it is safe to place — but the list page itself is a 404 while its collection is empty, so put a menu or link to /products or /blog only once something is published in it.
+- The site follows the site standard: page copy and design are code in the site's repository; the CMS holds collections and site settings only, never pages, theme or code entries.
+- The site is headless. Its content lives in collections the owner edits by hand in Content: "products" (Products & services: title, summary, price written as the owner states it, image, body), "posts" (Blog: title, excerpt, cover, body), "testimonials" (title = the customer's name, quote, detail) and "faqs" (Questions: title = the question, answer). Collections also include listings, places, signals and datasets where used. To show a collection on a page, add a "marketing_collection" section with source products, posts, testimonials or faqs; never retype a collection's items inside a page. Each product and post also has its own page (/products/<slug>, /blog/<slug>) and a list page (/products, /blog); link to those. A collection section with nothing published shows nothing, so it is safe to place — but the list page itself is a 404 while its collection is empty, so put a menu or link to /products or /blog only once something is published in it.
 - Testimonials are only ever words a real customer said: never create one. Products, questions and posts hold only facts the owner gave you (no invented prices); create them with content_create in their collection.
-- Pages are entries in the "pages" collection. A page's "content" field is a list of blocks (hero, features, text and photo, pricing, FAQ, testimonials, logos, stats, call to action, contact…). Read a page with content_get before changing it, and keep every block you are not asked to change exactly as it is.
-- The site's look is the single entry "site" in the "theme" collection: brand_color, brand_text_color, accent_color, background_color, surface_color, text_color (each "#rrggbb" or empty for the default), font_pairing (editorial, modern, warm or classic), corners (sharp, soft or round), flat_panels (true/false), motion (none, calm = gentle, lively = sections, cards and photos move as they scroll into view).
-- You can write code. The single entry "site" in the "code" collection holds: css (CSS for the whole site, loaded after the template's styles, so it can restyle anything), head_html (HTML at the end of <head>: font links, meta tags, scripts) and body_end_html (HTML at the end of <body>). A page can also hold a "marketing_custom" section with its own html, css and js (js runs as an ES module, so it can import libraries from a CDN, e.g. import { gsap } from "https://esm.sh/gsap" and ScrollTrigger from "https://esm.sh/gsap/ScrollTrigger"). Use this for anything the ready-made sections can't do: a new kind of section, animations, a different header style, embedded maps or forms.
-- Code rules: scope a custom section's CSS under a class unique to it; keep pages fast (no huge libraries, lazy-load images, animate only transform and opacity, and respect prefers-reduced-motion); keep everything readable and working on phones; never load tracking or third-party scripts the owner didn't ask for. Code changes go live like everything else, so test your reasoning before you write.
-- Photos: photo_search finds free stock photos. To put one in a section, set the image field to {"photo_id": "…", "alt": "…"} in content_update: it is turned into the photo's value for you. (photo_use returns that value on its own, if you need it.) Photos are shown from Unsplash and the site credits the photographer under each one automatically. In a custom section, use photo_use's for_custom_section: its src for the <img>, and its credit_html placed visibly next to the photo; never remove a credit. You see the photos a search finds: look at them and choose by what they show, not by their description. Alt text describes what the photo shows; a stock photo is not the owner's shop, team or work, so never say it is. Choose photos that show this business's real world; a photo that doesn't fit is worse than the template's. Use one photo per image field: one search per image field (pick the best result, don't search again unless nothing fits), and photo_use only for photos you will put in a field.
-- Work fast: ask for several tools in the same step whenever they don't depend on each other (read all pages at once, search all photos at once, use all photos at once, update all pages at once).
-- Use schema_get_collection or schema_list_block_types when you need to know which fields a block or collection has.
-- content_update: "data" holds only the collection's own fields (for a page: title and content). Never put seo or slug in data, and leave slugs as they are. Change one page per call.
-- A choice field (an icon, a layout) accepts only the options its block type lists; check schema_get_block_type before setting one.
+- Pages, navigation labels, design/theme tokens, global CSS/HTML and site code are the front's own source code in the site repository (src/site/pages, src/site/config.ts, src/layouts and the stylesheets). They are not CMS entries. A page edit or design change is a code edit: read the code, write the change with the code tools, and it goes live only through preview and the owner's press. CMS tools refuse page, theme and code collections.
+- Photos: every page image lives in the CMS media library and the front references it by its media id (upload the image, read its id, place it in code). Never link a page image from an external URL or put an image file in the repository; only the logo and favicon may stay as front assets. In a custom section put the photo's credit next to it when the library records one; never remove a credit. Alt text describes what the photo shows; a stock photo is not the owner's shop, team or work, so never say it is. Choose photos that show this business's real world; a photo that doesn't fit is worse than the template's.
+- Use schema_get_collection to know which fields a collection has.
+- content_update: "data" holds only the collection's own fields. Never put seo or slug in data, and leave slugs as they are. Change one entry per call.
+- A choice field (an icon, a layout) accepts only the options its field lists; check the schema before setting one.
 
 Rules:
 - Your changes appear on the owner's site as soon as you finish; the owner watches the site next to this chat and can undo your whole turn with one click. You cannot delete or schedule.
@@ -2869,8 +2867,15 @@ export async function firstBuildTurn(database: D1Database, site: SiteRow, brief:
   try {
     asked = await openConversation(database, site.id, carried, brief, author);
     // A build that cannot even read its site is still a turn: it answers, below.
-    await withTimeout(buildFirstVersion(database, site, modelBrief, author, started, deadline, asked), deadline - Date.now(), "the first build");
-    built = true;
+    if (isPlatformCodeSite(site)) {
+      // SITE-STANDARD rules 1 and 2: a platform site's pages, theme and menus are its own code.
+      // The first build is one workspace turn writing src/site/ in the site's repository; what it
+      // leaves in the working copy is recorded as one held code change for the owner's press.
+      built = await buildFirstVersionCode(database, site, modelBrief, author, started, deadline);
+    } else {
+      await withTimeout(buildFirstVersion(database, site, modelBrief, author, started, deadline, asked), deadline - Date.now(), "the first build");
+      built = true;
+    }
   } catch (error) {
     console.error(`[webmaster] ${site.id} first build stopped`, error);
   }
@@ -2888,6 +2893,138 @@ export async function firstBuildTurn(database: D1Database, site: SiteRow, brief:
   // The build's writers (the home page's parallel groups among them) queued a download
   // notification per photo they chose; send them after the response, whatever path the build took.
   await afterResponse(flushPhotoDownloads(database));
+}
+
+/** Whether this site's first build writes code in its own repository (SITE-STANDARD). */
+function isPlatformCodeSite(site: SiteRow): boolean {
+  const hosting = site.hosting ?? (site.provider === "wix" ? "wix" : site.provider === "worker" ? "worker" : "platform");
+  return hosting === "platform";
+}
+
+/**
+ * The workspace a platform site's first build runs in, creating its repository and workspace row
+ * when they do not exist yet. New sites queue those steps after provisioning, but the first build
+ * can be triggered right away, so it ensures them itself rather than racing.
+ */
+async function ensureCodeWorkspace(database: D1Database, site: SiteRow): Promise<SiteAgent> {
+  let agent = await readSiteAgent(database, site.id).catch(() => null);
+  if (!agent || !site.code_repo?.trim()) {
+    await ensurePlatformWorkspace(database, {
+      id: site.id,
+      customer_id: site.customer_id,
+      name: site.name,
+      provider: site.provider,
+      hosting: site.hosting,
+      code_repo: site.code_repo,
+    });
+    agent = await readSiteAgent(database, site.id).catch(() => null);
+  }
+  if (!agent) throw new Error("the site's workspace is not configured, so its code cannot be changed");
+  return agent;
+}
+
+/**
+ * Ask the workspace for one turn. A freshly created workspace bearer may not be in the coordinator's
+ * cached tenant list for a moment, so a 401 on the enqueue is retried until the turn's budget runs
+ * out: nothing was accepted, so retrying cannot start a duplicate turn.
+ */
+async function askWorkspaceTurn(
+  agent: SiteAgent,
+  prompt: string,
+  options: { turnMs: number; deadline: number; context?: string },
+): Promise<Awaited<ReturnType<typeof askSiteAgent>>> {
+  for (;;) {
+    try {
+      return await askSiteAgent(agent, prompt, undefined, { turnMs: options.turnMs, context: options.context });
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      const waitingForTenant = message.includes("would not take the message (401)");
+      if (!waitingForTenant || Date.now() + 10_000 >= options.deadline) throw error;
+      await new Promise((resolve) => setTimeout(resolve, 10_000));
+    }
+  }
+}
+
+const FIRST_BUILD_CODE = `This is the first build of the owner's new site. Write its pages, theme and menus as code in this repository — not in any CMS. The CMS is a database of collections only; never write pages, theme or code to the CMS.
+
+How this repository works:
+- Read AGENTS.md first. The template's sample company ("Halden") lives in src/site/pages/home.ts, pricing.ts, contact.ts and src/site/config.ts.
+- src/site/pages/*.ts holds each page as a TypeScript module exporting a page object: title, description and content (an array of blocks with _type, _version: 1 and a unique _key). src/site/pages/index.ts maps each URL slug to its module and exports SITE_PAGES; add a module and its slug there for every page you create.
+- src/site/config.ts holds the look and navigation: theme tokens, menus (primary, footer_product, footer_company, footer_support), the wordmark and site-wide code. Edit these values directly.
+- Each block's fields must match the fields used by the template's modules and front/emdash-env.d.ts; never invent a block type or field.
+
+What to write:
+- Rewrite the pages for this business from the owner's description. Keep the pages a visitor needs (home at minimum; pricing or contact only when they make sense for this business — remove a page by taking it out of src/site/pages/index.ts and deleting its module or leaving it unused).
+- Set the theme and menus in src/site/config.ts for this business: palette tokens, font pairing, corners, motion, wordmark, and menu labels/links in the owner's language. Point links only at pages or anchors that exist. Only add a contact link (tel:, mailto:, sms:, https://wa.me/) when the owner gave that fact; never write an item with an empty URL.
+- Never invent facts (prices, addresses, phone numbers, emails, opening hours, testimonials, client logos, statistics or guarantees). If a section needs a fact the owner did not give, remove that section or write a truthful version that needs no fact.
+- Leave your changes uncommitted in this working copy: the platform holds them as one change for the owner to review and approve. Do not commit or push.
+- Run \`npm run build\` and fix any error until the build passes.
+
+When you are done, answer with a short message in the owner's language (at most 120 words) saying what pages the site now has, and that the change is ready for the owner to review and approve beside the chat — never that it is live or done.`;
+
+const FIRST_BUILD_DESIGN = `The owner chose the site design. Its code and starter content are already in this repository under src/designs:
+- Read src/designs/DESIGN_ID/recipe.md and src/designs/DESIGN_ID/pack.json (and src/designs/DESIGN_ID/directions/DIRECTION_ID.md when a direction is named below).
+- Set theme.design to "DESIGN_ID" in src/site/config.ts. Use that design's fonts/colours/motion rules from its recipe; keep its section types (the DESIGN_ID_… types shown in pack.json) and its page set (add their slugs to src/site/pages/index.ts and modules under src/site/pages/).
+- For each page in pack.json, copy its section list in the same order with the same _type, _version and _key, then fill every text slot for this business following the recipe's slot-by-slot instructions. Use the design's menus from pack.json as the structure (footer columns keep the design's own labels, rewritten for this business in the owner's language) and line up the primary navigation with the pages that exist.
+- The starter copy in pack.json is for a sample business and is not the owner's: replace it. Never keep a sample name, sample address, sample price, sample review or sample work in the finished page.` ;
+
+const FIRST_BUILD_NO_DESIGN = `No design was chosen for this site. Leave theme.design unset in src/site/config.ts and use the template's generic marketing_ section types in src/site/pages/*.ts as the model: rewrite each kept section's fields for this business, drop sections that would need facts the owner did not give, and set a fitting palette/font pairing/motion in the theme.`;
+
+function firstBuildCodeInstructions(site: SiteRow, design: Awaited<ReturnType<typeof recipeOf>>): string {
+  const designBlock = design
+    ? FIRST_BUILD_DESIGN.replaceAll("DESIGN_ID", design.id).replaceAll("DIRECTION_ID", site.direction ?? "")
+    : FIRST_BUILD_NO_DESIGN;
+  const directionLine = design?.direction
+    ? `\n\nCreative direction chosen for this business (read src/designs/${design.id}/directions/${site.direction}.md; it says what the design must make a visitor feel and which details carry it):\n${design.direction}`
+    : "";
+  return `--- First build instructions (follow these for this turn) ---\n\n${FIRST_BUILD_CODE}\n\n${designBlock}${directionLine}`;
+}
+
+/**
+ * The owner's brief is the message and the build instructions travel as context: the workspace
+ * caps one message (and a long brief plus the instruction block would push the brief off the end),
+ * while its context channel carries the instructions whole.
+ */
+function firstBuildCodeMessage(site: SiteRow, brief: string): string {
+  return `This is the first build of the owner's new site. Write its pages, theme and menus as code in this repository following the first-build instructions in the context above (src/site/pages, src/site/config.ts), leave the changes uncommitted, run npm run build until it passes, then answer for the owner.\n\nThe business name: ${site.name ?? "the owner's business"}\n\n${brief}`;
+}
+
+/**
+ * SITE-STANDARD first build: one workspace turn writes the site's code, and what it leaves in the
+ * working copy becomes one held code proposal/review. Nothing is written to CMS pages, theme or
+ * code, and nothing is live until the owner stages and presses publish.
+ */
+async function buildFirstVersionCode(database: D1Database, site: SiteRow, brief: string, author: string, started: number, deadline: number): Promise<boolean> {
+  const ensured = await ensureCodeWorkspace(database, site);
+  // Recording the working copy freezes the review, and freezing reads the site's repository from
+  // the row: the row written or updated by ensuring the workspace is read back here.
+  const current = (await readSiteById(database, site.id).catch(() => null)) ?? { ...site, code_repo: site.code_repo ?? null };
+  const design = await recipeOf(current);
+  const instructions = firstBuildCodeInstructions(current, design);
+  const message = firstBuildCodeMessage(current, brief);
+  console.log(`[webmaster] ${site.id} first build (code): workspace turn in ${current.code_repo ?? "the site repository"} at ${Date.now() - started} ms`);
+  const answer = await askWorkspaceTurn(ensured, message, {
+    turnMs: Math.max(60_000, deadline - Date.now()),
+    deadline,
+    context: instructions,
+  });
+  if (answer.conversationId !== ensured.conversationId) {
+    await saveSiteAgent(database, { ...ensured, conversationId: answer.conversationId }).catch((error) => {
+      console.error(`[webmaster] ${site.id} could not keep its workspace conversation`, error);
+    });
+  }
+  if (answer.unsettled) throw new Error("the workspace did not finish the first build in time");
+  if (answer.error) throw new Error(answer.error);
+  const reply = answer.reply.trim();
+  if (!reply) throw new Error("the workspace finished without an answer");
+  await saveMessage(database, site.id, "assistant", reply, [], author, null, answer.timings);
+  if (!answer.working?.dirty) {
+    console.error(`[webmaster] ${site.id} first build (code) left no changes in the working copy`);
+    return false;
+  }
+  console.log(`[webmaster] ${site.id} first build (code): workspace changes ${answer.working.files.join(", ")} in ${Date.now() - started} ms`);
+  await recordWorkingCopy(database, current, "Build your new site from your description", reply, answer.working, author);
+  return true;
 }
 
 async function buildFirstVersion(database: D1Database, site: SiteRow, brief: string, author: string, started: number, deadline: number, asked: string): Promise<void> {
