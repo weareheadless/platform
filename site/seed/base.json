@@ -1474,6 +1474,13 @@
 						]
 					},
 					"defaultValue": "new"
+				},
+				{
+					"slug": "request_id",
+					"label": "Request ID",
+					"type": "string",
+					"translatable": false,
+					"indexed": true
 				}
 			]
 		},

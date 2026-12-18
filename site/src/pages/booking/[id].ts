@@ -15,6 +15,7 @@ import { getSiteSettings } from "emdash";
 import {
 	clean,
 	fail,
+	fingerprintPayload,
 	HONEYPOT,
 	isEmail,
 	json,
@@ -23,6 +24,7 @@ import {
 	runtimeDb,
 	sameOrigin,
 	storeSubmission,
+	submitOnce,
 } from "../../lib/form-delivery";
 
 export const prerender = false;
@@ -76,7 +78,7 @@ async function siteTitle(): Promise<string> {
 	}
 }
 
-function pageHtml(id: string, locale: "es" | "en", title: string, state: "form" | "sent" | "error"): string {
+function pageHtml(id: string, locale: "es" | "en", title: string, state: "form" | "sent" | "error", requestId = ""): string {
 	const copy = COPY[locale];
 	const fullTitle = title ? `${copy.title} — ${title}` : copy.title;
 	const body =
@@ -85,6 +87,7 @@ function pageHtml(id: string, locale: "es" | "en", title: string, state: "form" 
 			: `${state === "error" ? `<p class="error" role="alert">${escapeHtml(copy.error)}</p>` : ""}
 <form method="post" action="/booking/${encodeURIComponent(id)}?locale=${locale}">
   <input type="hidden" name="locale" value="${locale}" />
+  ${requestId ? `<input type="hidden" name="requestId" value="${escapeHtml(requestId)}" />` : ""}
   <label><span>${escapeHtml(copy.name)}</span><input name="name" autocomplete="name" maxlength="120" required /></label>
   <label><span>${escapeHtml(copy.email)}</span><input type="email" name="email" autocomplete="email" maxlength="254" required /></label>
   <div class="row">
@@ -140,7 +143,8 @@ export const GET: APIRoute = async ({ params, request }) => {
 	const url = new URL(request.url);
 	const locale = localeOf(request);
 	const state = url.searchParams.get("booked") === "1" ? "sent" : url.searchParams.get("error") === "1" ? "error" : "form";
-	return new Response(pageHtml(id, locale, await siteTitle(), state), {
+	const requestId = state === "form" && typeof crypto !== "undefined" && typeof crypto.randomUUID === "function" ? crypto.randomUUID() : "";
+	return new Response(pageHtml(id, locale, await siteTitle(), state, requestId), {
 		status: 200,
 		headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "x-robots-tag": "noindex" },
 	});
@@ -174,6 +178,10 @@ export const POST: APIRoute = async ({ params, request, locals }) => {
 		});
 	const refuse = (error: string, status = 400) => (form ? redirect("error=1") : fail(error, status));
 	if (String(input[HONEYPOT] ?? "").trim() !== "") return refuse("This request was not accepted.", 400);
+	if (typeof input.requestId !== "undefined" && (typeof input.requestId !== "string" || input.requestId.length > 100)) {
+		return refuse("This request could not be verified. Please try again.", 400);
+	}
+	const requestId = typeof input.requestId === "string" && input.requestId.length > 0 ? input.requestId : null;
 	const name = clean(input.name, 120);
 	const email = clean(input.email, 254);
 	const date = clean(input.date, 40);
@@ -190,21 +198,36 @@ export const POST: APIRoute = async ({ params, request, locals }) => {
 
 	const lines = [`Preferred date: ${date}`, `Preferred time: ${time || "—"}`, "", "Notes:", notes || "—"];
 	const page = `/booking/${id}`;
+	const submission = {
+		form: "booking",
+		page,
+		name,
+		email,
+		message: lines.join("\n"),
+		fields: { booking_id: id, preferred_date: date, ...(time ? { preferred_time: time } : {}) },
+	};
 	let entryId: string;
+	let replayed = false;
 	try {
-		entryId = await storeSubmission(db, {
-			form: "booking",
-			page,
-			name,
-			email,
-			message: lines.join("\n"),
-			fields: { booking_id: id, preferred_date: date, ...(time ? { preferred_time: time } : {}) },
-		});
+		if (requestId) {
+			const fingerprint = await fingerprintPayload({ booking_id: id, name, email, date, time, notes });
+			const result = await submitOnce(db as never, {
+				scope: `booking:${id}`,
+				requestId,
+				fingerprint,
+				store: () => storeSubmission(db, { ...submission, requestId }),
+			});
+			if (!result.ok) return refuse("This request was already sent with different details.", 409);
+			entryId = result.id;
+			replayed = result.replayed;
+		} else {
+			entryId = await storeSubmission(db, submission);
+		}
 	} catch (error) {
 		console.error("[booking] store failed", error);
 		return refuse("The request could not be stored.", 500);
 	}
-	notifyHub(entryId);
+	if (!replayed) notifyHub(entryId);
 	if (form) return redirect("booked=1");
 	return json({ accepted: true, booked: true, receiptId: entryId }, 202);
 };

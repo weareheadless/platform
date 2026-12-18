@@ -10,8 +10,16 @@ import { env, waitUntil } from "cloudflare:workers";
 import { ContentRepository, hashString } from "emdash";
 
 export const HUB_URL = "https://app.weareheadless.com/api/hub/events";
-export const SUBMISSIONS = "submissions";
 export const HONEYPOT = "website";
+
+export {
+	fingerprintPayload,
+	storeSubmission,
+	submitOnce,
+	SUBMISSIONS,
+	type SubmissionInput,
+	type SubmitOnceResult,
+} from "./submission-intake";
 
 export const json = (body: unknown, status = 200) =>
 	new Response(JSON.stringify(body), {
@@ -103,34 +111,6 @@ export async function rateLimited(request: Request, scope: string): Promise<bool
 }
 
 // --- Store and notify ------------------------------------------------------------------------
-
-export type SubmissionInput = {
-	form: string;
-	page: string;
-	name: string;
-	email: string;
-	message: string;
-	fields?: Record<string, string>;
-};
-
-export async function storeSubmission(db: NonNullable<ReturnType<typeof runtimeDb>>, input: SubmissionInput): Promise<string> {
-	const repo = new ContentRepository(db as never);
-	const entry = await repo.create({
-		type: SUBMISSIONS,
-		status: "published",
-		data: {
-			form: input.form.slice(0, 100),
-			page: input.page,
-			name: input.name.slice(0, 500),
-			email: input.email.slice(0, 500),
-			message: input.message.slice(0, 10_000),
-			fields: JSON.stringify(input.fields ?? {}),
-			received_at: new Date().toISOString(),
-			state: "new",
-		},
-	});
-	return entry.id;
-}
 
 export function notifyHub(submission: string): void {
 	const siteId = String((env as unknown as Record<string, unknown>).SITE_ID ?? "");

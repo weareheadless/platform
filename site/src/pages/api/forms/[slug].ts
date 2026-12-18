@@ -18,6 +18,7 @@ import { ContentRepository } from "emdash";
 
 import {
 	fail,
+	fingerprintPayload,
 	HONEYPOT,
 	notifyHub,
 	parseFormFields,
@@ -26,6 +27,7 @@ import {
 	sameOrigin,
 	sourcePage,
 	storeSubmission,
+	submitOnce,
 	validateAnswers,
 } from "../../../lib/form-delivery";
 
@@ -62,6 +64,7 @@ export const POST: APIRoute = async ({ request, params, locals }) => {
 	if (typeof input.requestId !== "undefined" && (typeof input.requestId !== "string" || input.requestId.length > 100)) {
 		return fail("The form request could not be verified. Please try again.", 400);
 	}
+	const requestId = typeof input.requestId === "string" && input.requestId.length > 0 ? input.requestId : null;
 	if (typeof input.turnstileToken !== "undefined" && typeof input.turnstileToken !== "string") {
 		return fail("Complete the security check and try again.", 400);
 	}
@@ -93,21 +96,42 @@ export const POST: APIRoute = async ({ request, params, locals }) => {
 	if (!checked.ok) return fail(checked.error, 400);
 
 	const page = sourcePage(request);
+	const submission = {
+		form: slug,
+		page,
+		name: checked.name,
+		email: checked.email,
+		message: checked.message,
+		fields: checked.fields,
+	};
 	let id: string;
+	let replayed = false;
 	try {
-		id = await storeSubmission(db, {
-			form: slug,
-			page,
-			name: checked.name,
-			email: checked.email,
-			message: checked.message,
-			fields: checked.fields,
-		});
+		if (requestId) {
+			const fingerprint = await fingerprintPayload({
+				form: slug,
+				name: checked.name,
+				email: checked.email,
+				message: checked.message,
+				fields: checked.fields,
+			});
+			const result = await submitOnce(db as never, {
+				scope: `form:${slug}`,
+				requestId,
+				fingerprint,
+				store: () => storeSubmission(db, { ...submission, requestId }),
+			});
+			if (!result.ok) return fail("This form request was already sent with different details.", 409);
+			id = result.id;
+			replayed = result.replayed;
+		} else {
+			id = await storeSubmission(db, submission);
+		}
 	} catch (error) {
 		console.error("[forms] store failed", error);
 		return fail("This form request could not be accepted right now. Please try again.", 500);
 	}
-	notifyHub(id);
+	if (!replayed) notifyHub(id);
 	return new Response(JSON.stringify({ accepted: true, receiptId: id }), {
 		status: 202,
 		headers: { "content-type": "application/json", "cache-control": "no-store", "x-robots-tag": "noindex" },

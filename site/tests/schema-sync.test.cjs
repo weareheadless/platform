@@ -22,9 +22,11 @@ const NEW_PRODUCT_FIELDS = [
 	"facts", "gallery",
 ];
 const NEW_POST_FIELDS = ["author", "modified_at"];
+const NEW_SUBMISSION_FIELDS = ["request_id"];
 const INDEXED_FIELDS = [
 	"products.availability", "products.currency", "products.location_city", "products.location_region", "products.price_minor",
 	"collection_criteria.city", "collection_criteria.region", "collection_criteria.availability", "collection_criteria.price_min_minor", "collection_criteria.price_max_minor",
+	"submissions.request_id",
 ];
 
 function previousTemplateSeed(seed) {
@@ -37,6 +39,9 @@ function previousTemplateSeed(seed) {
 			}
 			if (collection.slug === "posts") {
 				return { ...collection, fields: collection.fields.filter((field) => !NEW_POST_FIELDS.includes(field.slug)) };
+			}
+			if (collection.slug === "submissions") {
+				return { ...collection, fields: collection.fields.filter((field) => !NEW_SUBMISSION_FIELDS.includes(field.slug)) };
 			}
 			return collection;
 		});
@@ -74,6 +79,8 @@ test("engine schema sync on a local D1 adds new template collections/fields, pre
 		assert.equal(beforeProductFields.includes("price_minor"), false);
 		const beforePostFields = (await registry.getCollectionWithFields("posts")).fields.map((field) => field.slug);
 		assert.equal(beforePostFields.includes("author"), false);
+		const beforeSubmissionFields = (await registry.getCollectionWithFields("submissions")).fields.map((field) => field.slug);
+		assert.equal(beforeSubmissionFields.includes("request_id"), false);
 
 		// Owner-authored content that the schema sync must leave untouched.
 		const content = new emdash.ContentRepository(db);
@@ -92,6 +99,7 @@ test("engine schema sync on a local D1 adds new template collections/fields, pre
 		}
 		for (const field of NEW_PRODUCT_FIELDS) assert.equal(first.addedFields.includes(`products.${field}`), true, `products.${field} should be added`);
 		for (const field of NEW_POST_FIELDS) assert.equal(first.addedFields.includes(`posts.${field}`), true, `posts.${field} should be added`);
+		for (const field of NEW_SUBMISSION_FIELDS) assert.equal(first.addedFields.includes(`submissions.${field}`), true, `submissions.${field} should be added`);
 
 		const products = await registry.getCollectionWithFields("products");
 		const facts = products.fields.find((field) => field.slug === "facts");
