@@ -60,10 +60,14 @@ async function siteIcon(request, env) {
 /** Which engine and front answered (headers only; the page bytes are the front's). */
 function stamp(response, env) {
 	if (response.status === 101 || response.webSocket) return response;
-	const stamped = new Response(response.body, response);
-	stamped.headers.set("x-wh-engine", env.ENGINE_VERSION ?? "");
-	stamped.headers.set("x-wh-front", env.FRONT_VERSION ?? "");
-	return stamped;
+	const headers = new Headers(response.headers);
+	headers.set("x-wh-engine", env.ENGINE_VERSION ?? "");
+	headers.set("x-wh-front", env.FRONT_VERSION ?? "");
+	// Reconstructing a response resets Workers' encodeBody option to automatic; a response that
+	// already declares Content-Encoding carries its stored bytes and must stay manual.
+	const init = { status: response.status, statusText: response.statusText, headers };
+	if (headers.has("content-encoding")) init.encodeBody = "manual";
+	return new Response(response.body, init);
 }
 
 export default class SiteWorker extends Engine {

@@ -126,20 +126,24 @@ export async function serveStagedBlob(request, env, entry, options = {}) {
 	if (!bucket) return new Response("Not found", { status: 404 });
 	const key = `${BLOB_PREFIX}${entry.id}`;
 	const headers = assetHeaders(entry, { immutable: options.immutable === true });
+	// Staged bytes are stored exactly as served. Cloudflare Workers' default automatic response
+	// encoding would gzip them again when Content-Encoding is declared, so every response here
+	// is manual-encoded: raw bytes and the declared header pass through untouched.
+	const init = (status, extra = {}) => ({ status, headers: { ...headers, ...extra }, encodeBody: "manual" });
 	if ((request.headers.get("if-none-match") ?? "").trim() === headers.etag) {
-		return new Response(null, { status: 304, headers });
+		return new Response(null, init(304));
 	}
 	const rangeHeader = request.headers.get("range");
 	const range = parseByteRange(rangeHeader, entry.size);
 	if (range === "invalid") {
-		return new Response(null, { status: 416, headers: { ...headers, "content-range": `bytes */${entry.size}` } });
+		return new Response(null, init(416, { "content-range": `bytes */${entry.size}` }));
 	}
 	if (method === "HEAD") {
 		const head = typeof bucket.head === "function" ? await bucket.head(key) : await bucket.get(key);
 		if (!head) return new Response("Not found", { status: 404 });
-		headers["content-length"] = String(range ? range.length : entry.size);
-		if (range) headers["content-range"] = `bytes ${range.offset}-${range.offset + range.length - 1}/${entry.size}`;
-		return new Response(null, { status: range ? 206 : 200, headers });
+		const headHeaders = { ...headers, "content-length": String(range ? range.length : entry.size) };
+		if (range) headHeaders["content-range"] = `bytes ${range.offset}-${range.offset + range.length - 1}/${entry.size}`;
+		return new Response(null, init(range ? 206 : 200, headHeaders));
 	}
 	let object;
 	if (range) {
@@ -148,9 +152,9 @@ export async function serveStagedBlob(request, env, entry, options = {}) {
 		object = await bucket.get(key);
 	}
 	if (!object || !object.body) return new Response("Not found", { status: 404 });
-	headers["content-length"] = String(range ? range.length : entry.size);
-	if (range) headers["content-range"] = `bytes ${range.offset}-${range.offset + range.length - 1}/${entry.size}`;
-	return new Response(object.body, { status: range ? 206 : 200, headers });
+	const bodyHeaders = { ...headers, "content-length": String(range ? range.length : entry.size) };
+	if (range) bodyHeaders["content-range"] = `bytes ${range.offset}-${range.offset + range.length - 1}/${entry.size}`;
+	return new Response(object.body, init(range ? 206 : 200, bodyHeaders));
 }
 
 /**
