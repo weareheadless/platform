@@ -45,12 +45,15 @@ if (isMain && !process.execArgv.includes("--experimental-transform-types")) {
 
 const {
 	checkGate,
+	compareFlow,
 	comparePageFacts,
 	compareRobots,
 	compareSitemapPaths,
 	explainDiffs,
 	extractInternalLinks,
 	extractPageFacts,
+	extractPageFlows,
+	normalizeFlowTarget,
 	normalizePath,
 	parseRobotsTxt,
 	parseSitemapXml,
@@ -167,9 +170,18 @@ async function mapLimit(items, limit, fn) {
 	return out;
 }
 
-function createFetcher(origin, cache) {
+function createFetcher(origin, cache, exact = false) {
 	return async function getPath(path) {
-		const key = normalizePath(path) + (path.includes("?") ? `?${path.split("?")[1]}` : "");
+		let key;
+		if (exact) {
+			const queryAt = path.indexOf("?");
+			let pathname = queryAt >= 0 ? path.slice(0, queryAt) : path;
+			const search = queryAt >= 0 ? path.slice(queryAt).split("#")[0] : "";
+			if (!pathname.startsWith("/")) pathname = `/${pathname}`;
+			key = pathname.replace(/\/{2,}/g, "/") + search;
+		} else {
+			key = normalizePath(path) + (path.includes("?") ? `?${path.split("?")[1]}` : "");
+		}
 		if (cache.has(key)) return cache.get(key);
 		const url = `${origin}${key}`;
 		let result;
@@ -367,7 +379,33 @@ async function main() {
 	const oldFetchBase = createFetcher(oldOrigin, oldCache);
 	const newFetch = createFetcher(newOrigin, newCache);
 	const oldFetch = (path) => oldFetchBase(pathOf(path));
+	const oldFlowFetch = createFetcher(oldOrigin, new Map(), true);
+	const newFlowFetch = createFetcher(newOrigin, new Map(), true);
 	const resolveImage = createImageResolver();
+	const flows = new Map();
+	const registerFlows = (html, pageUrl, origin, side, page) => {
+		for (const flow of extractPageFlows(html, pageUrl, origin)) {
+			const entry = flows.get(flow.target) ?? { target: flow.target, kinds: new Set(), oldPages: new Set(), newPages: new Set() };
+			entry.kinds.add(flow.kind);
+			(side === "old" ? entry.oldPages : entry.newPages).add(page);
+			flows.set(flow.target, entry);
+		}
+	};
+	const effectiveHtml = async (fetchExact, origin, requestUrl, result, depth = 0) => {
+		if (result.status === 200 && isHtml(result)) return { html: result.text, url: requestUrl };
+		if (!REDIRECT_STATUSES.has(result.status) || !result.location || depth >= 3) return null;
+		let nextTarget;
+		try {
+			const url = new URL(result.location, requestUrl);
+			url.hash = "";
+			if (url.origin !== origin) return null;
+			nextTarget = normalizeFlowTarget(url);
+		} catch {
+			return null;
+		}
+		const next = await fetchExact(nextTarget);
+		return effectiveHtml(fetchExact, origin, `${origin}${nextTarget}`, next, depth + 1);
+	};
 
 	const oldSitemap = await fetchSitemap((path) => oldFetch(path), oldOrigin, `${oldUrl.pathname.replace(/\/$/, "") || ""}/sitemap.xml` === "/sitemap.xml" ? "/sitemap.xml" : normalizePath(`${oldUrl.pathname.replace(/\/$/, "")}/sitemap.xml`));
 	const newSitemap = await fetchSitemap((path) => newFetch(path), newOrigin, "/sitemap.xml");
@@ -472,6 +510,48 @@ async function main() {
 			});
 		}
 		pages.push(finalizePage(path, oldRequestUrl, newRequestUrl, oldResult, newResult, { oldFacts, newFacts }, rawDiffs, explanations, args.gate));
+		const oldPage = await effectiveHtml(oldFlowFetch, oldOrigin, oldRequestUrl, oldResult);
+		const newPage = await effectiveHtml(newFlowFetch, newOrigin, newRequestUrl, newResult);
+		if (oldPage) registerFlows(oldPage.html, oldPage.url, oldOrigin, "old", path);
+		if (newPage) registerFlows(newPage.html, newPage.url, newOrigin, "new", path);
+	}
+
+	// Every live flow the compared pages point at (links, form actions, inline-script requests).
+	const flowRecords = [];
+	const flowDiffs = [];
+	for (const target of [...flows.keys()].sort()) {
+		const entry = flows.get(target);
+		const oldResult = await oldFlowFetch(target);
+		const newResult = await newFlowFetch(target);
+		const oldRequestUrl = `${oldOrigin}${target}`;
+		const newRequestUrl = `${newOrigin}${target}`;
+		const kinds = [...entry.kinds].sort();
+		const diff = compareFlow(
+			{
+				target,
+				kinds,
+				oldStatus: oldResult.status,
+				newStatus: newResult.status,
+				oldLocation: oldResult.location ?? null,
+				newLocation: newResult.location ?? null,
+				oldError: oldResult.error ?? null,
+				newError: newResult.error ?? null,
+				oldRequestUrl,
+				newRequestUrl,
+			},
+			{ oldOrigin, newOrigin },
+		);
+		const explained = diff ? explainDiffs([diff], target, explanations, args.gate)[0] : null;
+		flowRecords.push({
+			target,
+			kinds,
+			discoveredOn: { old: [...entry.oldPages].sort(), new: [...entry.newPages].sort() },
+			old: { status: oldResult.status, ...(oldResult.location ? { location: oldResult.location } : {}), ...(oldResult.error ? { error: oldResult.error } : {}) },
+			new: { status: newResult.status, ...(newResult.location ? { location: newResult.location } : {}), ...(newResult.error ? { error: newResult.error } : {}) },
+			resolved: Boolean(!diff || explained?.explained),
+			diff: explained,
+		});
+		if (explained) flowDiffs.push({ path: target, ...explained });
 	}
 
 	// Site-level checks.
@@ -504,7 +584,7 @@ async function main() {
 	const flatten = (entries) => entries.flatMap((entry) => entry.diffs.map((diff) => ({ path: entry.path, ...diff })));
 	const allPageDiffs = flatten(pages);
 	const allSiteDiffs = siteExplained.map((diff) => ({ path: diff.path ?? "/", ...diff }));
-	const allDiffs = [...allPageDiffs, ...allSiteDiffs];
+	const allDiffs = [...allPageDiffs, ...allSiteDiffs, ...flowDiffs];
 	const unexplainedDiffs = allDiffs.filter((diff) => !diff.explained);
 	const explainedByCategory = {};
 	for (const diff of allDiffs) {
@@ -545,10 +625,13 @@ async function main() {
 			unexplained: page.unexplained,
 		})),
 		site: { diffs: siteExplained },
+		flows: flowRecords,
 		summary: {
 			gate: args.gate,
 			urls: allPaths.length,
 			pages: pages.length,
+			flows: flowRecords.length,
+			unresolvedFlows: flowRecords.filter((flow) => !flow.resolved).length,
 			diffCount: allDiffs.length,
 			unexplained: unexplainedDiffs.length,
 			explained: allDiffs.length - unexplainedDiffs.length,
@@ -609,6 +692,21 @@ function printHuman(report) {
 			if (diff.explained && diff.explanation?.reason) lines.push(`          reason: ${diff.explanation.reason}`);
 		}
 	}
+	if (report.flows?.length) {
+		lines.push(`flows (${report.flows.length}):`);
+		for (const flow of report.flows) {
+			const marker = flow.diff && !flow.diff.explained ? "UNEXPLAINED" : flow.diff ? "explained" : "ok";
+			const kinds = flow.kinds.join(",");
+			const oldInfo = flow.old.error ? `error ${flow.old.error}` : String(flow.old.status);
+			const newInfo = flow.new.error ? `error ${flow.new.error}` : String(flow.new.status);
+			lines.push(`  [${marker}] ${flow.target} (${kinds}; old ${oldInfo}, new ${newInfo})`);
+			if (flow.diff) {
+				const tag = flow.diff.explained ? `explained:${flow.diff.explanation?.category ?? "design"}` : "UNEXPLAINED";
+				lines.push(`      ${flow.diff.field} [${flow.diff.kind}/${tag}]${flow.diff.note ? ` — ${flow.diff.note}` : ""}`);
+				if (flow.diff.explained && flow.diff.explanation?.reason) lines.push(`          reason: ${flow.diff.explanation.reason}`);
+			}
+		}
+	}
 	if (report.site.diffs.length) {
 		lines.push(`site checks:`);
 		for (const diff of report.site.diffs) {
@@ -628,7 +726,7 @@ function printHuman(report) {
 			lines.push(`  [${failure.code}] ${failure.path} ${failure.field}${failure.category ? ` (${failure.category})` : ""} — ${failure.reason}`);
 		}
 	}
-	lines.push(`summary: ${s.pages} pages, ${s.diffCount} diffs, ${s.unexplained} unexplained, ${s.designDiffs} design-only, categories ${JSON.stringify(s.explainedByCategory)}`);
+	lines.push(`summary: ${s.pages} pages, ${s.flows ?? 0} flows, ${s.diffCount} diffs, ${s.unexplained} unexplained, ${s.designDiffs} design-only, categories ${JSON.stringify(s.explainedByCategory)}`);
 	const gateLabel = report.gate === "switch" ? "switch gate" : "proof gate";
 	lines.push(`result: ${s.ok ? `PASS (zero unexplained diffs, ${gateLabel})` : `FAIL (${gateLabel}: ${s.unexplained} unexplained, ${gateFailures.length} gate failure(s))`}`);
 	console.log(lines.join("\n"));

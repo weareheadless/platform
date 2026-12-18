@@ -225,6 +225,160 @@ export function extractInternalLinks(html: string, pageUrl: string, origin: stri
 	return [...links].sort();
 }
 
+export type FlowKind = "link" | "form" | "script-fetch" | "script-xhr";
+
+/** One live flow a page points at: a same-origin link, form action or script request. */
+export type PageFlow = {
+	/** Path and query, exactly as the browser would request it (a trailing slash is kept). */
+	target: string;
+	kind: FlowKind;
+	method?: string;
+};
+
+export function normalizeFlowTarget(url: URL): string {
+	let path = url.pathname.replace(/\/{2,}/g, "/") || "/";
+	if (!path.startsWith("/")) path = `/${path}`;
+	return path + url.search;
+}
+
+const FLOW_FRAMEWORK_PREFIX = /^\/(?:_next|_astro|_emdash|cdn-cgi)\b/;
+
+function addFlow(
+	flows: Map<string, PageFlow>,
+	raw: string | null | undefined,
+	kind: FlowKind,
+	pageUrl: string,
+	origin: string,
+	method?: string,
+) {
+	const value = (raw ?? "").trim();
+	if (!value || value.startsWith("#") || /^(?:mailto:|tel:|javascript:|data:|sms:)/i.test(value)) return;
+	// A template literal with an interpolation cannot be checked as one URL.
+	if (value.includes("${") || /[\r\n]/.test(value)) return;
+	let url: URL;
+	try {
+		url = new URL(value, pageUrl);
+	} catch {
+		return;
+	}
+	if ((url.protocol !== "http:" && url.protocol !== "https:") || url.origin !== origin) return;
+	const target = normalizeFlowTarget(url);
+	if (FLOW_FRAMEWORK_PREFIX.test(target)) return;
+	const normalizedMethod = method?.trim().toLowerCase() || undefined;
+	const key = `${kind}:${normalizedMethod ?? ""}:${target}`;
+	if (!flows.has(key)) flows.set(key, { target, kind, ...(normalizedMethod ? { method: normalizedMethod } : {}) });
+}
+
+/** Scan the inside of an inline script for fetch/XHR/beacon/axios request URLs. */
+function addScriptFlows(source: string, flows: Map<string, PageFlow>, pageUrl: string, origin: string) {
+	const add = (raw: string, kind: FlowKind, method?: string) => addFlow(flows, raw, kind, pageUrl, origin, method);
+	for (const match of source.matchAll(/\bfetch\s*\(\s*(['"`])((?:\\.|(?!\1)[\s\S])*?)\1/g)) add(match[2]!, "script-fetch");
+	for (const match of source.matchAll(/\bsendBeacon\s*\(\s*(['"`])((?:\\.|(?!\1)[\s\S])*?)\1/g)) add(match[2]!, "script-fetch", "post");
+	for (const match of source.matchAll(/\baxios(?:\.[A-Za-z]+)?\s*\(\s*(['"`])((?:\\.|(?!\1)[\s\S])*?)\1/g)) add(match[2]!, "script-fetch");
+	for (const match of source.matchAll(/\baxios\s*\(\s*\{[\s\S]{0,400}?\burl\s*:\s*(['"`])((?:\\.|(?!\1)[\s\S])*?)\1/g)) add(match[2]!, "script-fetch");
+	for (const match of source.matchAll(/\bnew\s+Request\s*\(\s*(['"`])((?:\\.|(?!\1)[\s\S])*?)\1/g)) add(match[2]!, "script-fetch");
+	for (const match of source.matchAll(
+		/\.open\s*\(\s*(['"])(GET|POST|PUT|PATCH|DELETE|HEAD|OPTIONS)\1\s*,\s*(['"`])((?:\\.|(?!\3)[\s\S])*?)\3/gi,
+	)) {
+		add(match[4]!, "script-xhr", match[2]!);
+	}
+}
+
+/**
+ * Every same-origin flow a page uses: `<a href>`, `<form action>` (an empty action is the page
+ * itself, as a browser treats it) and request URLs in inline scripts (`fetch`, `XHR.open`,
+ * `sendBeacon`, `axios`, `new Request`). Same-origin script/style/admin assets are not flows;
+ * `/api/...` is, because a form or script request to it is exactly what breaks after a switch.
+ */
+export function extractPageFlows(html: string, pageUrl: string, origin: string): PageFlow[] {
+	const flows = new Map<string, PageFlow>();
+	const cleaned = stripNonContent(html);
+	for (const match of cleaned.matchAll(/<a\b[^>]*>/gi)) {
+		const attrs = parseAttributes(match[0]);
+		addFlow(flows, attrs.href, "link", pageUrl, origin);
+	}
+	for (const match of html.matchAll(/<form\b[^>]*>/gi)) {
+		const attrs = parseAttributes(match[0]);
+		const action = attrs.action?.trim() || "";
+		const method = (attrs.method?.trim() || "get").toLowerCase();
+		addFlow(flows, action || pageUrl, "form", pageUrl, origin, method);
+	}
+	for (const match of html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)) {
+		const attrs = parseAttributes(`<script ${match[1] ?? ""}>`);
+		if (attrs.src) continue;
+		const type = (attrs.type ?? "").trim().toLowerCase();
+		if (type && !["text/javascript", "application/javascript", "module", "text/ecmascript", "application/ecmascript"].includes(type)) continue;
+		addScriptFlows(match[2] ?? "", flows, pageUrl, origin);
+	}
+	return [...flows.values()].sort((a, b) => a.target.localeCompare(b.target) || a.kind.localeCompare(b.kind) || (a.method ?? "").localeCompare(b.method ?? ""));
+}
+
+export type FlowCompareInput = {
+	target: string;
+	kinds: FlowKind[];
+	oldStatus: number;
+	newStatus: number;
+	oldLocation?: string | null;
+	newLocation?: string | null;
+	oldError?: string | null;
+	newError?: string | null;
+	oldRequestUrl?: string;
+	newRequestUrl?: string;
+};
+
+const EXPECTED_FLOW_ERRORS = new Set([400, 401, 403, 405, 429]);
+
+/**
+ * Whether a discovered flow resolves equivalently on the new site.
+ *
+ * A working new flow passes even if the legacy site had no such route. A new error status fails
+ * unless the old site answered the same non-404 error (an API that only accepts another method
+ * or requires sign-in). When both sides answer a success/redirect, the status must match and a
+ * redirect must land on the same path.
+ */
+export function compareFlow(
+	flow: FlowCompareInput,
+	origins: { oldOrigin: string; newOrigin: string },
+): ParityDiff | null {
+	if (flow.newError) {
+		return { field: "flow", kind: "structural", old: flow.oldError ?? flow.oldStatus, new: flow.newError, note: `flow (${flow.kinds.join(", ")}) failed on new site` };
+	}
+	if (flow.newStatus >= 400) {
+		if (flow.newStatus === flow.oldStatus && EXPECTED_FLOW_ERRORS.has(flow.newStatus)) return null;
+		return {
+			field: "flow",
+			kind: "structural",
+			old: flow.oldError ?? flow.oldStatus,
+			new: flow.newStatus,
+			note: `flow (${flow.kinds.join(", ")}) does not resolve on new site`,
+		};
+	}
+	if (flow.oldError || flow.oldStatus >= 400) return null;
+	if (flow.oldStatus !== flow.newStatus) {
+		return {
+			field: "flow",
+			kind: "structural",
+			old: flow.oldStatus,
+			new: flow.newStatus,
+			note: `flow (${flow.kinds.join(", ")}) status differs`,
+		};
+	}
+	if (flow.oldStatus >= 300 && flow.oldStatus < 400) {
+		const oldTarget = normalizeUrlForCompare(flow.oldLocation, flow.oldRequestUrl ?? `${origins.oldOrigin}${flow.target}`, origins.oldOrigin);
+		const newTarget = normalizeUrlForCompare(flow.newLocation, flow.newRequestUrl ?? `${origins.newOrigin}${flow.target}`, origins.newOrigin);
+		if (oldTarget !== newTarget) {
+			return {
+				field: "flow",
+				kind: "structural",
+				old: { status: flow.oldStatus, location: oldTarget },
+				new: { status: flow.newStatus, location: newTarget },
+				note: `flow (${flow.kinds.join(", ")}) redirect target differs`,
+			};
+		}
+	}
+	return null;
+}
+
 export function extractPageFacts(html: string, pageUrl: string): PageFacts {
 	const base = new URL(pageUrl);
 	const titleMatch = /<title\b[^>]*>([\s\S]*?)<\/title>/i.exec(html);

@@ -12,7 +12,10 @@ import front from "./front/entry.mjs";
 export * from "./engine/entry.mjs";
 
 const ENGINE = Symbol.for("weareheadless:engine");
-const ENGINE_PATHS = ["/_emdash", "/_astro/", "/_image", "/_server-islands", "/wh-", "/sitemap", "/robots.txt", "/.well-known/"];
+// The legacy-compatible public form and booking surfaces (`/api/helloada/forms/<slug>`,
+// `/booking/<id>`) are platform engine mechanisms: they read the site's own content and keep the
+// URLs legacy pages already link to working after a switch.
+const ENGINE_PATHS = ["/_emdash", "/_astro/", "/_image", "/_server-islands", "/wh-", "/sitemap", "/robots.txt", "/.well-known/", "/api/helloada/", "/booking/"];
 const CONTRACT = "/wh-content-";
 
 // /favicon.ico is the site's own icon, taken from the front's static files (the owner's repo can

@@ -7,8 +7,10 @@
  * `hasUserDefinedPublicRoute` in the integration). See lib/public-origin.ts.
  */
 import type { APIRoute } from "astro";
+import { env } from "cloudflare:workers";
 import { GET as sitemapIndex } from "emdash/internal/routes/sitemap.xml";
 
+import { addFrontSitemapToIndex, loadFrontRoutes } from "../lib/front-routes";
 import { rewriteSitemapOrigin } from "../lib/public-origin";
 
 export const prerender = false;
@@ -17,5 +19,9 @@ export const GET: APIRoute = async (context) => {
 	const response = await (sitemapIndex as unknown as (input: unknown) => Promise<Response>)(context);
 	if (response.status !== 200) return response;
 	const xml = await response.text();
-	return new Response(rewriteSitemapOrigin(xml, context.url.origin), { status: 200, headers: response.headers });
+	let output = rewriteSitemapOrigin(xml, context.url.origin);
+	const assets = (env as unknown as { ASSETS?: { fetch: (input: Request) => Promise<Response> } }).ASSETS;
+	const manifest = await loadFrontRoutes(assets, context.request.url);
+	if (manifest) output = addFrontSitemapToIndex(output, context.url.origin);
+	return new Response(output, { status: 200, headers: response.headers });
 };

@@ -16,7 +16,7 @@ import type { D1Database } from "../d1";
 import { requireSetting } from "../env";
 import type { MailMessage } from "./abilities";
 import { cloudflareEmail } from "./connectors/cloudflare-email";
-import { ownerEmails } from "./recipients";
+import { ownerEmails, siteContactEmail } from "./recipients";
 import { ruleFor, type Submission } from "./rules";
 
 /** The one event v1 carries. The body has only the two ids; the type is the endpoint's own. */
@@ -47,6 +47,8 @@ export type HubResult = {
 export type HubDeps = {
   readSubmission: (siteId: string, submissionId: string) => Promise<Submission | null>;
   ownerEmails: (customerId: string) => Promise<string[]>;
+  /** Fallback when the customer has no Clerk organisation admins: the site's own contact email. */
+  siteContactEmail?: (siteId: string) => Promise<string | null>;
   deliver: (message: MailMessage) => Promise<{ messageId: string }>;
 };
 
@@ -103,6 +105,7 @@ async function readSubmission(siteId: string, submissionId: string): Promise<Sub
 const DEFAULT_DEPS: HubDeps = {
   readSubmission,
   ownerEmails,
+  siteContactEmail,
   deliver: (message) => cloudflareEmail.deliver(message),
 };
 
@@ -122,7 +125,11 @@ export async function runHubEvent(database: D1Database, event: HubEvent, deps: H
   try {
     const submission = await deps.readSubmission(site.id, event.submission);
     if (!submission) throw new Error("the submission was not found on the site");
-    const recipients = await deps.ownerEmails(site.customer_id);
+    let recipients = await deps.ownerEmails(site.customer_id);
+    if (!recipients.length && deps.siteContactEmail) {
+      const contact = await deps.siteContactEmail(site.id);
+      if (contact) recipients = [contact];
+    }
     if (!recipients.length) throw new Error("the account has no verified owner email to deliver to");
     const customer = await first<{ name: string }>(database.prepare("SELECT name FROM customers WHERE id = ?1").bind(site.customer_id));
     const ability = rule.build({ siteId: site.id, siteTitle: customer?.name ?? site.id, submission, recipients });

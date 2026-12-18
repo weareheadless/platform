@@ -179,6 +179,69 @@ article reaches it as a draft; no legacy Worker, service, pipeline or credential
   `siteRef=superincompetence-c8fb`, retired null, counts crawls 17/jobs 107/grants 2/pages 11;
   placeholder `cmxsf2kgx0007oydyfac9zt5b` retired, `siteRef` null.
 
+- 2026-12-18 engine sitemap includes the front's static pages: the front build plugin
+  `frontRoutes()` in `front/astro.config.mjs` reads `front-routes.json` at the front root
+  (`{version:1, routes:[{path, alternates?}]}`, every alternate must itself be a listed route)
+  and writes `dist/client/_front/front-routes.json`; no file means no output change. The engine
+  reads the manifest from `env.ASSETS` at `/_front/front-routes.json`, serves
+  `/sitemap-front.xml` with `<xhtml:link rel="alternate" hreflang=…>` for each route, and
+  `/sitemap.xml` appends `<sitemap><loc>{origin}/sitemap-front.xml</loc></sitemap>` only when the
+  manifest exists (byte-identical otherwise; proven by the release gate). Engine release
+  `7d05c2e71e36` (previous `e880b6d0ecce`; adds the front manifest routes, generic form/booking
+  surfaces and a GET 405 for the form endpoint), canary `split-b` gate 24 pages byte-identical,
+  fleet updated 9 sites 0 failures. Astrid front commit `8efa02e` (base `4d39d4e`) declares 8
+  routes in 4 es/en pairs with alternates `es`, `en`, `x-default`; published front
+  `fde525838b09`. Superincompetence front commit `a5edbb8` (base `61bf9d9`) declares `/` and
+  `/about`; published front `159424419f40`. Live: astrid `/sitemap.xml` links
+  `/sitemap-front.xml` (8 `<loc>`, 24 alternates, 8 legacy trailing-slash URLs all 200);
+  superincompetence `/sitemap.xml` links `sitemap-pages.xml` and `sitemap-front.xml` (`/` and
+  `/about`). The old astrid `/sitemap.xml` parity explanation is retracted; astrid parity
+  `--gate switch` PASS (8 pages, 10 flows, 0 unresolved, 1 explained diff = robots). Super
+  parity `--gate switch` PASS (2 pages, 2 flows, 0 unresolved, 4 explained diffs = robots/
+  sitemap). Astrid is not switched; a fresh `dryRun` of `/api/ops/site-domain-switch` still
+  returns the planned in-place move.
+- 2026-12-18 parity `--gate switch` discovers live flows: from every compared page (following
+  same-origin redirects for discovery) it extracts same-origin anchors, form actions, and inline
+  script `fetch`/`sendBeacon`/`axios`/`Request`/`XMLHttpRequest` endpoints, then probes each
+  exact path+query on both origins. A working 2xx/3xx new flow passes even when the old flow
+  404s; a new >=400 fails unless the old status matches in {400,401,403,405,429}; when both
+  resolve, status must match and 3xx targets must match normalized path+search. Unresolved flows
+  are reported (`flows`, `unresolvedFlows`) and fail the gate unless an exact-URL explanation
+  covers the target. Astrid flows (10): all 8 static pages plus both booking links
+  `/booking/ha_booking_4e2631ae5767e3d17f03e3102faeb8c8?locale=es|en&stylesheet=/assets/style.css`
+  old 200 / new 200; superincompetence flows (2): `/` (form,link) and `/about` (link), old/new 200.
+- 2026-12-18 generic legacy form and booking surfaces (`feat/collection-entry-delivery`):
+  `POST /api/helloada/forms/<slug>` reads the published enabled `contact_forms` entry by slug,
+  validates the legacy `{answers, requestId, turnstileToken, website}` shape against the form's
+  fields (`key,type,maps_to,required,max_length,label`) including email/length checks and the
+  `website` honeypot, requires same-origin Origin/Referer when the browser sends one, rate-limits
+  in the site's D1 (`wh_form_rate`), stores the message in `submissions` (`form`, `page`,
+  `name`, `email`, `message`, `fields`) and notifies the hub (`POST
+  https://app.weareheadless.com/api/hub/events`). GET answers 405 `Allow: POST` like the legacy
+  route. `GET/POST /booking/<id>` serves a generic bilingual booking-request form (noindex, plain
+  HTML, `locale=es|en`), stores a `submissions` entry with `form:"booking"` and
+  `fields:{booking_id, preferred_date, preferred_time}`, notifies the hub and redirects 303 to
+  `?booked=1` (JSON 202). Compose routes `/api/helloada/` and `/booking/` to the engine.
+  Turnstile token is accepted unverified because the platform holds no Turnstile secret; the
+  honeypot and rate limit still apply.
+- 2026-12-18 owner notification fallback for sites without a Clerk organisation: hub
+  `runHubEvent` first tries the organisation admins' verified emails; if there are none it reads
+  the published `site_settings` entry's `email` via `siteContactEmail(siteId)` (site content
+  API). Dashboard deployed `29dc813b-3649-4cbf-82a2-8a8836759ab9` (previous
+  `571c9135-1190-488f-9688-9f741aa1298c`). Astrid `site_settings` entry
+  `01MA41RYP951XFG1NHVXFVY8XZ` (`slug:"settings"`, `site_name:"Astrid Rincón"`, `email:
+  "hello@astridrincon.com"`) created and published as site content. Proof: `POST
+  /api/helloada/forms/consulta-novia` returned 202 receipt `01MA41SNZKZ14F3WZYZXV0EAD3`;
+  `hub_runs` status `sent`; Mailflare D1 `messages` for mailbox `hello@astridrincon.com`
+  (`ha_mailbox_1c0814955b0aee012327e778ff7c0345`, D1 `26459b22-0e0b-47bd-a785-de66d0f916b4`)
+  received `msg_57f6fc10…` "New message from Luna Test (delete me) — Astrid Rincon" from
+  `"Astrid Rincon via weareheadless" <forms@weareheadless.com>` (the inbox the owner reads
+  today). Booking proof `01MA41TSZWK39XATK23245E60Z` also arrived as `msg_c71ca26b…` "New
+  message from Luna Booking Test (delete me) — Astrid Rincon". Cleaned up: all test submission
+  rows, revisions, `hub_runs` rows, and both Mailflare test messages deleted; `ec_submissions`
+  count 0 and mailbox test subjects count 0. Proof record saved outside the repo at
+  `.cache/opencode-tmp/opencode/astrid/form-proof.json`.
+
 ## Migration reservations
 - `0061` reserved 2026-12-18 for content-job evidence (editorial-quality integration branch,
   renumbered from its `0059_content_job_editorial_evidence.sql`). Architecture work takes `0062`+

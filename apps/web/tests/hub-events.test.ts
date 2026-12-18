@@ -126,6 +126,21 @@ describe("delivering a stored submission", () => {
     expect(delivered).toHaveLength(0);
   });
 
+  it("falls back to the site's own contact email when the account has no Clerk organisation", async () => {
+    const { deps: d, delivered } = makeDeps({ ownerEmails: async () => [], siteContactEmail: async (siteId) => (siteId === "demo" ? "hello@studio.example" : null) });
+    const result = await runHubEvent(db(), { v: 1, site: "demo", submission: "01HX" }, d);
+    expect(result).toMatchObject({ ok: true, status: "sent" });
+    expect(delivered).toHaveLength(1);
+    expect(delivered[0]!.to).toEqual(["hello@studio.example"]);
+  });
+
+  it("prefers verified organisation admins over the site contact email", async () => {
+    const { deps: d, delivered } = makeDeps({ siteContactEmail: async () => "hello@studio.example" });
+    const result = await runHubEvent(db(), { v: 1, site: "demo", submission: "01HX" }, d);
+    expect(result).toMatchObject({ ok: true, status: "sent" });
+    expect(delivered[0]!.to).toEqual(["owner@example.com"]);
+  });
+
   it("fails the run when the site does not have the submission", async () => {
     const { deps: d } = makeDeps({ readSubmission: async () => null });
     const result = await runHubEvent(db(), { v: 1, site: "demo", submission: "01HX" }, d);

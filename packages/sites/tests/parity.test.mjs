@@ -3,12 +3,14 @@ import assert from "node:assert/strict";
 
 import {
 	checkGate,
+	compareFlow,
 	comparePageFacts,
 	compareRobots,
 	compareSitemapPaths,
 	explainDiffs,
 	extractInternalLinks,
 	extractPageFacts,
+	extractPageFlows,
 	parseRobotsTxt,
 	parseSitemapXml,
 	parseUrlsFileContent,
@@ -275,4 +277,85 @@ test("parity CLI parses --gate proof by default and --gate switch; rejects other
 	assert.equal(parseArgs(["--old", OLD, "--new", NEW]).gate, "proof");
 	assert.equal(parseArgs(["--old", OLD, "--new", NEW, "--gate", "switch"]).gate, "switch");
 	assert.throws(() => parseArgs(["--old", OLD, "--new", NEW, "--gate", "other"]), /--gate must be/);
+});
+
+
+test("extractPageFlows finds same-origin links, form actions and inline-script fetch/XHR endpoints", () => {
+	const html = `<!doctype html><html><body>
+		<a href="/booking/ha_booking_abc?locale=es&amp;stylesheet=/assets/style.css">Book</a>
+		<a href="/about/">About</a><a href="#top">Top</a><a href="https://other.example/x">External</a>
+		<a href="mailto:a@b.example">Mail</a><a href="/_next/static/app.js">Next asset</a>
+		<form id="f" method="post" action="/api/helloada/forms/consulta-novia"><input name="x"></form>
+		<form id="empty"></form>
+		<form action="https://other.example/post"></form>
+		<script src="/assets/site.js"></script>
+		<script type="application/ld+json">{"url":"/not-a-flow"}</script>
+		<script>
+			fetch('/api/items?limit=2');
+			fetch(\`/api/dynamic/\${id}\`);
+			const xhr = new XMLHttpRequest(); xhr.open("POST", "/api/xhr");
+			navigator.sendBeacon("/api/beacon");
+			axios.post("/api/axios", { a: 1 });
+			window.open("/not-a-request");
+		</script>
+	</body></html>`;
+	const flows = extractPageFlows(html, `${OLD}/novias/`, OLD);
+	const byKey = Object.fromEntries(flows.map((flow) => [`${flow.kind}:${flow.target}`, flow]));
+	assert.deepEqual(Object.keys(byKey).sort(), [
+		"form:/api/helloada/forms/consulta-novia",
+		"form:/novias/",
+		"link:/about/",
+		"link:/booking/ha_booking_abc?locale=es&stylesheet=/assets/style.css",
+		"script-fetch:/api/axios",
+		"script-fetch:/api/beacon",
+		"script-fetch:/api/items?limit=2",
+		"script-xhr:/api/xhr",
+	]);
+	assert.equal(byKey["form:/api/helloada/forms/consulta-novia"].method, "post");
+	assert.equal(byKey["script-xhr:/api/xhr"].method, "post");
+});
+
+test("compareFlow fails when a flow works on the old site and not the new one, and accepts equivalent status", () => {
+	const origins = { oldOrigin: OLD, newOrigin: NEW };
+	const unresolved = compareFlow(
+		{ target: "/booking/ha_booking_abc?locale=es", kinds: ["link"], oldStatus: 200, newStatus: 404 },
+		origins,
+	);
+	assert.equal(unresolved.field, "flow");
+	assert.equal(unresolved.kind, "structural");
+	assert.match(unresolved.note, /does not resolve on new site/);
+	// The same POST-only endpoint returning 405 to a GET probe on both sides is resolved.
+	assert.equal(compareFlow({ target: "/api/form", kinds: ["form"], oldStatus: 405, newStatus: 405 }, origins), null);
+	// A dead link copied to the new site is still unresolved on the new site.
+	assert.ok(compareFlow({ target: "/gone", kinds: ["link"], oldStatus: 404, newStatus: 404 }, origins));
+	// A redirect keeps the same status and target.
+	assert.equal(
+		compareFlow(
+			{
+				target: "/old",
+				kinds: ["link"],
+				oldStatus: 301,
+				newStatus: 301,
+				oldLocation: `${OLD}/new`,
+				newLocation: `${NEW}/new`,
+			},
+			origins,
+		),
+		null,
+	);
+	assert.ok(
+		compareFlow(
+			{
+				target: "/old",
+				kinds: ["link"],
+				oldStatus: 301,
+				newStatus: 301,
+				oldLocation: `${OLD}/new`,
+				newLocation: `${NEW}/elsewhere`,
+			},
+			origins,
+		),
+	);
+	// A working new flow passes even when the legacy site had no such route.
+	assert.equal(compareFlow({ target: "/new", kinds: ["link"], oldStatus: 404, newStatus: 200 }, origins), null);
 });
