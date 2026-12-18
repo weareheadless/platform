@@ -12,10 +12,32 @@ import front from "./front/entry.mjs";
 export * from "./engine/entry.mjs";
 
 const ENGINE = Symbol.for("weareheadless:engine");
-// Root files belong to the engine, not the front (front assets live under /_front/), so every
-// platform site answers /favicon.ico from the engine's public directory.
-const ENGINE_PATHS = ["/_emdash", "/_astro/", "/_image", "/_server-islands", "/wh-", "/sitemap", "/robots.txt", "/favicon.ico", "/.well-known/"];
+const ENGINE_PATHS = ["/_emdash", "/_astro/", "/_image", "/_server-islands", "/wh-", "/sitemap", "/robots.txt", "/.well-known/"];
 const CONTRACT = "/wh-content-";
+
+// /favicon.ico is the site's own icon, taken from the front's static files (the owner's repo can
+// carry a favicon.ico, favicon.png, favicon.svg or icon.svg under /_front/). Only a site whose
+// front carries none gets the engine's neutral placeholder — never the platform's own mark.
+// The engine placeholder is stored under /_engine/ so it can never answer /favicon.ico directly.
+const FRONT_ICONS = ["/_front/favicon.ico", "/_front/favicon.png", "/_front/favicon.svg", "/_front/icon.svg"];
+const FALLBACK_ICON = "/_engine/favicon.ico";
+
+async function siteIcon(request, env) {
+	const url = new URL(request.url);
+	const method = request.method === "HEAD" ? "HEAD" : "GET";
+	const assets = env.ASSETS;
+	if (assets) {
+		for (const path of FRONT_ICONS) {
+			const response = await assets.fetch(new Request(new URL(path, url), { method }));
+			const type = response.headers.get("content-type") ?? "";
+			if (response.status === 200 && type.startsWith("image/")) return response;
+			await response.body?.cancel?.();
+		}
+		const fallback = await assets.fetch(new Request(new URL(FALLBACK_ICON, url), { method }));
+		if (fallback.status === 200) return fallback;
+	}
+	return new Response("Not found", { status: 404 });
+}
 
 /** Which engine and front answered (headers only; the page bytes are the front's). */
 function stamp(response, env) {
@@ -31,6 +53,9 @@ export default class SiteWorker extends Engine {
 		const { pathname } = new URL(request.url);
 		// The contract is called in process only.
 		if (pathname.startsWith(CONTRACT)) return new Response("Not found", { status: 404 });
+		if (pathname === "/favicon.ico" && (request.method === "GET" || request.method === "HEAD")) {
+			return stamp(await siteIcon(request, this.env), this.env);
+		}
 		if (ENGINE_PATHS.some((prefix) => pathname.startsWith(prefix))) return stamp(await super.fetch(request), this.env);
 		globalThis[ENGINE] = (inner) => super.fetch(inner);
 		const response = await front.fetch(request, this.env, this.ctx);
