@@ -781,7 +781,9 @@ export class HttpEditorialClient implements EditorialClient {
     requested: string[],
   ): Promise<EditorialGeneration> {
     const state = String(envelope.state ?? "");
-    const error = safe(envelope.error, 300);
+    // Editorial's provider-chain summary names every provider's own failure; 2000 chars keeps
+    // the whole chain visible. Editorial redacts provider keys before storing post.error.
+    const error = safe(envelope.error, 2000);
     const outcome = typeof envelope.outcome === "string" ? envelope.outcome : null;
 
     if (state === "failed" || state === "cancelled") {

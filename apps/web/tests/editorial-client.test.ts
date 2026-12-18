@@ -1036,6 +1036,36 @@ describe("observe", () => {
     }
   });
 
+  it("keeps the whole provider-chain failure summary in the run detail", async () => {
+    const chainError = [
+      "every provider in the chain refused:",
+      "  opencode: unusable completion: WriterError: writer returned no JSON object",
+      "  opencode: unusable completion: WriterError: writer returned no JSON object",
+      "  opencode: unusable completion: WriterError: writer returned no JSON object",
+      `  commandcode: 429 {"error":{"message":"You have insufficient credits to make this request. Please purchase more credits to continue using the service.","type":"rate_limit_error","code":"insufficient_quota"}}`,
+      `  openrouter: 402 {"error":{"message":"This request requires more credits, or fewer max_tokens. You requested up to 24000 tokens, but can only afford 213. To increase, visit https://openrouter.ai/settings/credits and add more credits","code":402}}`,
+    ].join("\n");
+    const stub = await stubFor(() => ({
+      status: 200,
+      json: envelope({ state: "failed", error: chainError }),
+    }));
+
+    const result = await clientFor(stub).observe({ generationKey: "key-1", postId: "post_chain" });
+    if (result.state !== "failed") throw new Error(`expected failed, got ${result.state}`);
+    expect(result.code).toBe("editorial_failed");
+    expect(result.detail).toContain("commandcode: 429");
+    expect(result.detail).toContain("openrouter: 402");
+    expect(result.detail).toContain("can only afford 213");
+
+    const longStub = await stubFor(() => ({
+      status: 200,
+      json: envelope({ state: "failed", error: "x".repeat(2500) }),
+    }));
+    const long = await clientFor(longStub).observe({ generationKey: "key-1", postId: "post_long" });
+    if (long.state !== "failed") throw new Error(`expected failed, got ${long.state}`);
+    expect(long.detail).toHaveLength(2000);
+  });
+
   it("orders per-locale outputs by the request and keeps the full hash map", async () => {
     const stub = await stubFor((request) => {
       if (request.pathname.startsWith("/v1/generations/")) {
