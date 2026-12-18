@@ -108,3 +108,8 @@ article reaches it as a draft; no legacy Worker, service, pipeline or credential
   dashboard 83d14bc4, sandbox 4395dcfd, proof f5eb2be6, coordinator 32f45b9.
 - 5c done on `feat/legacy-import` (fcf2456): importer + `--plan` + parity `--gate switch`, generic
   schema in site/seed/base.json, additive schema sync on engine update. Not yet released.
+
+## Migration reservations
+- `0061` reserved 2026-12-18 for content-job evidence (editorial-quality integration branch,
+  renumbered from its `0059_content_job_editorial_evidence.sql`). Architecture work takes `0062`+
+  and announces each number before use.
