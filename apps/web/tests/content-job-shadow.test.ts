@@ -463,6 +463,88 @@ describe("previewContentSweep: due decisions", () => {
     }
   });
 
+  it("keeps ordinary held runs blocking and excludes assessment runs from recovery with live parity", async () => {
+    const left = setup();
+    const right = setup();
+    const dueAt = "2026-12-07T08:59:00Z";
+    const assessmentRows = ["assess-both", "assess-stage", "assess-occurrence", "recovery-assess-run"];
+    const seed = (sqlite: Sqlite) => {
+      for (const [jobId, assessmentId, occurrenceKey, stage] of [
+        ["held-both", "assess-both", "research_assessment:shadow-both", "research_assessment_held"],
+        ["held-stage", "assess-stage", "manual:shadow-stage", "research_assessment_held"],
+        ["held-occurrence", "assess-occurrence", "research_assessment:shadow-occurrence", "claimed"],
+      ] as const) {
+        seedJob(sqlite, { id: jobId, nextDueAt: dueAt });
+        seedRun(sqlite, {
+          id: `ordinary-${jobId}`,
+          jobId,
+          occurrenceKey: "manual:prior-hold",
+          outcome: "held",
+          reasonCode: "approval_required",
+          createdAt: "2026-12-06T01:00:00Z",
+        });
+        seedRun(sqlite, {
+          id: assessmentId,
+          jobId,
+          occurrenceKey,
+          stage,
+          outcome: "held",
+          reasonCode: "research_assessment_result_recorded",
+          createdAt: "2026-12-06T02:00:00Z",
+        });
+      }
+      seedJob(sqlite, { id: "recovery-ordinary" });
+      seedRun(sqlite, {
+        id: "recovery-ordinary-run",
+        jobId: "recovery-ordinary",
+        occurrenceKey: "manual:recovery-ordinary",
+        stage: "manifest_pinned",
+        leaseOwner: "ordinary-owner",
+        leaseExpiresAt: "2026-12-07T08:59:00Z",
+        updatedAt: "2026-12-07T08:40:00Z",
+        attempt: 2,
+      });
+      seedJob(sqlite, { id: "recovery-assessment" });
+      seedRun(sqlite, {
+        id: "recovery-assess-run",
+        jobId: "recovery-assessment",
+        occurrenceKey: "research_assessment:recovery",
+        stage: "research_assessment_inflight",
+        leaseOwner: "assessment-owner",
+        leaseExpiresAt: "2026-12-07T08:20:00Z",
+        updatedAt: "2026-12-07T08:20:00Z",
+        attempt: 1,
+      });
+    };
+    seed(left.sqlite);
+    seed(right.sqlite);
+
+    const { preview } = await previewNoWrites(left.database, left.sqlite, NOW);
+    const dueByJob = new Map(preview.due.items.map((item) => [item.jobId, item.decision]));
+    expect(dueByJob.get("held-both")).toBe("blocked");
+    expect(dueByJob.get("held-stage")).toBe("blocked");
+    expect(dueByJob.get("held-occurrence")).toBe("blocked");
+    expect(preview.recovery.items).toEqual([
+      { runId: "recovery-ordinary-run", decision: "recoverable" },
+    ]);
+    expect(preview.recovery.oldestAt).toBe("2026-12-07T08:40:00Z");
+
+    const assessmentsBefore = right.sqlite
+      .prepare(`SELECT * FROM content_job_runs WHERE id IN (${assessmentRows.map(() => "?").join(", ")}) ORDER BY id`)
+      .all(...assessmentRows);
+    const actual = await claimDueOccurrences(right.database, NOW, 20);
+    expect(actual.claims).toHaveLength(0);
+    expect(actual.missed).toBe(0);
+    expect(actual.blocked).toBe(3);
+    const recovered = await recoverExpiredExecutions(right.database, NOW);
+    expect(recovered.map((entry) => entry.run.id)).toEqual(["recovery-ordinary-run"]);
+    expect(
+      right.sqlite
+        .prepare(`SELECT * FROM content_job_runs WHERE id IN (${assessmentRows.map(() => "?").join(", ")}) ORDER BY id`)
+        .all(...assessmentRows),
+    ).toEqual(assessmentsBefore);
+  });
+
   it("handles tied due times by comparing classifications without relying on SQL row order", async () => {
     const left = setup();
     const right = setup();

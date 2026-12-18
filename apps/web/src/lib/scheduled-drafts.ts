@@ -20,6 +20,7 @@ import {
   type JobRow,
 } from "./content-jobs";
 import { DUE_LATENESS_MS, isoInstant, nextOccurrenceAt } from "./content-job-schedule";
+import { genericRunMarkersSql } from "./content-job-run-markers";
 
 export const SCHEDULED_DRAFT_PAGE_SIZE = 20;
 export const SCHEDULED_DRAFT_PAGES_PER_MINUTE = 2;
@@ -71,12 +72,14 @@ const ELIGIBLE_JOB_FOR_UPDATE = `content_kind = 'article'
 
 const LATEST_NON_MISSED_RUN = `SELECT r.id FROM content_job_runs r
   WHERE r.job_id = j.id AND r.outcome != 'missed'
+    AND ${genericRunMarkersSql("r")}
   ORDER BY r.created_at DESC, r.id DESC
   LIMIT 1`;
 
 const HOLD_EXISTS_GUARD = `EXISTS (
   SELECT 1 FROM content_job_runs h
   WHERE h.id = (${LATEST_NON_MISSED_RUN})
+    AND ${genericRunMarkersSql("h")}
     AND h.outcome = 'held'
     AND h.reason_code IN (${BLOCKING_HOLD_SQL})
 )`;
@@ -84,6 +87,7 @@ const HOLD_EXISTS_GUARD = `EXISTS (
 const HOLD_MATCHES_GUARD = `EXISTS (
   SELECT 1 FROM content_job_runs h
   WHERE h.id = (${LATEST_NON_MISSED_RUN})
+    AND ${genericRunMarkersSql("h")}
     AND h.outcome = 'held'
     AND h.reason_code = ?
 )`;
@@ -93,6 +97,7 @@ const OCCURRENCE_EXISTS_FOR_UPDATE = `EXISTS (
   WHERE r.job_id = content_jobs.id
     AND r.definition_revision = content_jobs.revision
     AND r.occurrence_key = 'slot:' || content_jobs.next_due_at
+    AND ${genericRunMarkersSql("r")}
 )`;
 
 export type ScheduledDraftSweepCounts = {
@@ -122,6 +127,7 @@ async function usedBudgetThisMinute(database: D1Database, nowMs: number): Promis
           AND r.created_at >= ?
           AND r.created_at < ?
           AND r.created_at <= ?
+          AND ${genericRunMarkersSql("r")}
           AND j.content_kind = 'article'
           AND j.delivery = 'draft'
           AND j.destination_ref = ''
@@ -144,6 +150,7 @@ async function derivePreviousCustomer(database: D1Database, nowMs: number, nowIs
          JOIN content_jobs j ON j.id = r.job_id
         WHERE r.trigger = 'schedule'
           AND r.created_at <= ?
+          AND ${genericRunMarkersSql("r")}
           AND j.content_kind = 'article'
           AND j.delivery = 'draft'
           AND j.destination_ref = ''

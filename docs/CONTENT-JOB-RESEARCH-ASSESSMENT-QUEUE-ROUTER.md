@@ -170,7 +170,10 @@ The router is isolated and unregistered. Before production queue wiring:
 3. Production must supply the real `ResearchAssessmentExecutorDeps` (provider/Editorial clients,
    trusted scoped assignment/receipt reads, fresh clock) and authoritative explicit recovery lease
    plumbing from the recovery result.
-4. Generic manual claim, recovery/sweep and approval/delivery guards from the persistence contract
-   still need their explicit assessment-intent exclusion before assessment runs are created at
-   runtime. No shared Worker/scheduler/queue edit, numbered migration or activation is part of this
-   slice.
+4. Generic manual claim, recovery/sweep, generic executor, dispatch/dispatch-failure, approval,
+   delivery reconciliation, observation resume, scheduled-drafts, sweep shadow and monitoring now
+   share alias-safe assessment stage/occurrence marker exclusions (see
+   `docs/CONTENT-JOB-RESEARCH-ASSESSMENT-GENERIC-EXCLUSIONS.md`); a dedicated assessment recovery
+   path and the Worker/queue router wiring are still required before activation. UI latest panels
+   remain a documented handoff. No shared Worker/scheduler/queue edit, numbered migration or
+   activation is part of this slice.

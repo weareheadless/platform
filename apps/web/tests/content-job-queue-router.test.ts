@@ -5,9 +5,8 @@ import { describe, expect, it } from "vitest";
 import {
   claimManualOccurrence,
   createContentJob,
-  dispatchContentJob,
+  queueMessage,
   readContentJobRun,
-  recoverExpiredExecutions,
   runContentJob,
   type ContentJob,
   type ContentJobMessage,
@@ -39,6 +38,7 @@ import {
   FIXED_NOW,
   depsFor,
 } from "./fixtures/content-jobs-fakes";
+import { recoverAssessmentRunForTest } from "./helpers/assessment_recovery";
 import { seedTenant, testDatabase } from "./fixtures/fake-d1";
 
 const ADDITIVE_SQL = readFileSync(
@@ -195,26 +195,11 @@ async function recordOnly(
   return recorded.record;
 }
 
-async function capturedMessage(
-  database: ReturnType<typeof testDatabase>["database"],
+function capturedMessage(
   run: ResearchAssessmentRunRecord["run"],
   leaseOwner: string,
-  nowMs = NOW_MS,
-): Promise<ContentJobMessage> {
-  const sent: ContentJobMessage[] = [];
-  expect(
-    await dispatchContentJob(
-      database,
-      run,
-      leaseOwner,
-      async (message) => {
-        sent.push(message);
-      },
-      nowMs,
-    ),
-  ).toBe("queued");
-  expect(sent).toHaveLength(1);
-  return sent[0]!;
+): ContentJobMessage {
+  return queueMessage(run, leaseOwner);
 }
 
 function assessmentDepsFor(counts: SpyCounts, nowMs = NOW_MS): ResearchAssessmentExecutorDeps {
@@ -304,7 +289,7 @@ describe("isolated content-job queue router", () => {
     );
     const job = await createManualJob(database);
     const admitted = await admitOnly(database, job, "router-bad", "router-owner");
-    const message = await capturedMessage(database, admitted.run, "router-owner");
+    const message = await capturedMessage(admitted.run, "router-owner");
 
     expectRejected(
       await routeContentJobMessage(
@@ -347,7 +332,7 @@ describe("isolated content-job queue router", () => {
       await routeContentJobMessage(
         {
           database,
-          message: await capturedMessage(database, invalidDefinition.run, "router-owner"),
+          message: await capturedMessage(invalidDefinition.run, "router-owner"),
         },
         deps,
       ),
@@ -370,7 +355,7 @@ describe("isolated content-job queue router", () => {
       await routeContentJobMessage(
         {
           database,
-          message: await capturedMessage(database, missingJob.run, "router-owner"),
+          message: await capturedMessage(missingJob.run, "router-owner"),
         },
         deps,
       ),
@@ -406,7 +391,7 @@ describe("isolated content-job queue router", () => {
       await routeContentJobMessage(
         {
           database,
-          message: await capturedMessage(database, assessmentRun.run, "router-owner"),
+          message: await capturedMessage(assessmentRun.run, "router-owner"),
         },
         deps,
       ),
@@ -428,7 +413,7 @@ describe("isolated content-job queue router", () => {
       await routeContentJobMessage(
         {
           database,
-          message: await capturedMessage(database, claimed.run, claimed.run.leaseOwner ?? ""),
+          message: await capturedMessage(claimed.run, claimed.run.leaseOwner ?? ""),
         },
         deps,
       ),
@@ -460,7 +445,7 @@ describe("isolated content-job queue router", () => {
       "router-owner",
       VALID_RESULT,
     );
-    const assessmentMessage = await capturedMessage(database, completed.run, "router-owner");
+    const assessmentMessage = await capturedMessage(completed.run, "router-owner");
     const assessmentRouted = await routeContentJobMessage(
       {
         database,
@@ -486,9 +471,7 @@ describe("isolated content-job queue router", () => {
     });
     expect(genericClaimed?.created).toBe(true);
     if (!genericClaimed) return;
-    const genericMessage = await capturedMessage(
-      database,
-      genericClaimed.run,
+    const genericMessage = await capturedMessage(genericClaimed.run,
       genericClaimed.run.leaseOwner ?? "",
     );
     const genericRouted = await routeContentJobMessage(
@@ -549,12 +532,7 @@ describe("isolated content-job queue router", () => {
     });
     expect(claimed?.created).toBe(true);
     if (!claimed) return;
-    const message = await capturedMessage(
-      database,
-      claimed.run,
-      claimed.run.leaseOwner ?? "",
-      FIXED_NOW,
-    );
+    const message = capturedMessage(claimed.run, claimed.run.leaseOwner ?? "");
     const destination = new CmsDestination();
     const provider = new FakeProvider();
     const editorial = new FakeEditorial();
@@ -595,7 +573,7 @@ describe("isolated content-job queue router", () => {
 
     const liveJob = await createManualJob(database);
     const inflight = await beginOnly(database, liveJob, "router-live", "router-live-owner");
-    const liveMessage = await capturedMessage(database, inflight.run, "router-live-owner");
+    const liveMessage = await capturedMessage(inflight.run, "router-live-owner");
     expect(
       await routeContentJobMessage({ database, message: liveMessage }, deps),
     ).toEqual({
@@ -629,9 +607,7 @@ describe("isolated content-job queue router", () => {
       "router-terminal-owner",
       VALID_RESULT,
     );
-    const terminalMessage = await capturedMessage(
-      database,
-      completed.run,
+    const terminalMessage = await capturedMessage(completed.run,
       "router-terminal-owner",
     );
     expect(
@@ -655,22 +631,14 @@ describe("isolated content-job queue router", () => {
     };
     const job = await createManualJob(database);
     const inflight = await beginOnly(database, job, "router-recovered", "router-recovery-owner");
-    const originalMessage = await capturedMessage(
-      database,
-      inflight.run,
-      "router-recovery-owner",
-    );
-    const recovered = await recoverExpiredExecutions(database, LEASE_EXPIRED_MS);
-    expect(recovered).toHaveLength(1);
-    const recoveredOwner = recovered[0]!.leaseOwner;
-    const recoveredAttempt = recovered[0]!.run.attempt;
-    const recoveredLeaseExpiresAt = recovered[0]!.run.leaseExpiresAt ?? "";
-    const recoveredMessage = await capturedMessage(
-      database,
-      recovered[0]!.run,
-      recoveredOwner,
-      RECOVERY_NOW_MS,
-    );
+    const originalMessage = capturedMessage(inflight.run, "router-recovery-owner");
+    const recovered = await recoverAssessmentRunForTest(database, inflight.run.id, LEASE_EXPIRED_MS);
+    expect(recovered).not.toBeNull();
+    if (!recovered) return;
+    const recoveredOwner = recovered.leaseOwner;
+    const recoveredAttempt = recovered.run.attempt;
+    const recoveredLeaseExpiresAt = recovered.run.leaseExpiresAt ?? "";
+    const recoveredMessage = capturedMessage(recovered.run, recoveredOwner);
     const deps = routerDepsFor(counts, RECOVERY_NOW_MS);
 
     expect(

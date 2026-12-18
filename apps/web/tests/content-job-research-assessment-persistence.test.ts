@@ -39,6 +39,7 @@ import {
   type ResearchAssessmentResult,
 } from "@/lib/content-job-research-assessment";
 import { CmsDestination, FakeEditorial, FakeProvider, depsFor } from "./fixtures/content-jobs-fakes";
+import { recoverAssessmentRunForTest } from "./helpers/assessment_recovery";
 import { seedTenant, testDatabase } from "./fixtures/fake-d1";
 
 /**
@@ -286,29 +287,33 @@ describe("isolated research assessment persistence", () => {
     );
     expect(await readResearchAssessmentRunForCustomer(database, OTHER_TENANT, job.id, run.id)).toBeNull();
 
-    // A captured dispatch after binding carries the existing generic queue shape; no live send.
+    // Assessment rows carry the existing generic queue message shape, but are sent by the
+    // assessment-specific path. Generic dispatchContentJob refuses them before any send/mutation.
+    const message = queueMessage(run, run.leaseOwner ?? "");
+    expect(message).toEqual({
+      kind: "content-job",
+      version: 1,
+      executionId: run.id,
+      definitionRevision: job.revision,
+      leaseOwner: OWNER,
+    });
+    expect(isContentJobMessage(message)).toBe(true);
     const sent: ContentJobMessage[] = [];
     expect(
       await dispatchContentJob(
         database,
         run,
         run.leaseOwner ?? "",
-        async (message) => {
-          sent.push(message);
+        async (queued) => {
+          sent.push(queued);
         },
         NOW_MS,
       ),
-    ).toBe("queued");
-    expect(sent).toEqual([
-      {
-        kind: "content-job",
-        version: 1,
-        executionId: run.id,
-        definitionRevision: job.revision,
-        leaseOwner: OWNER,
-      },
-    ]);
-    expect(isContentJobMessage(sent[0])).toBe(true);
+    ).toBe("failed");
+    expect(sent).toEqual([]);
+    expect(await readResearchAssessmentRunForCustomer(database, TENANT, job.id, run.id)).toEqual(
+      admitted.record,
+    );
 
     // Same request replays the existing occurrence, including with a new proposed leaseOwner;
     // the original lease/dispatch is not rewritten.
@@ -673,12 +678,19 @@ describe("isolated research assessment persistence", () => {
       ),
     ).toEqual({ state: "rejected", reason: "stage_mismatch" });
 
-    const recovered = await recoverExpiredExecutions(database, LEASE_EXPIRED_MS);
-    expect(recovered).toHaveLength(1);
-    const recoveredOwner = recovered[0]!.leaseOwner;
-    const recoveredLeaseExpiresAt = recovered[0]!.run.leaseExpiresAt ?? "";
+    // Generic recovery excludes assessment runs; an assessment-specific re-lease is simulated.
+    const genericRecovered = await recoverExpiredExecutions(database, LEASE_EXPIRED_MS);
+    expect(genericRecovered).toEqual([]);
+    expect(
+      await readResearchAssessmentRunForCustomer(database, TENANT, job.id, run.id),
+    ).toEqual(admitted.record);
+    const recovered = await recoverAssessmentRunForTest(database, run.id, LEASE_EXPIRED_MS);
+    expect(recovered).not.toBeNull();
+    if (!recovered) return;
+    const recoveredOwner = recovered.leaseOwner;
+    const recoveredLeaseExpiresAt = recovered.run.leaseExpiresAt ?? "";
     expect(recoveredOwner).toMatch(/^recover:/);
-    expect(recovered[0]!.run).toMatchObject({
+    expect(recovered.run).toMatchObject({
       id: run.id,
       stage: RESEARCH_ASSESSMENT_CLAIMED_STAGE,
       outcome: "running",
@@ -837,13 +849,19 @@ describe("isolated research assessment persistence", () => {
     const pinnedDispatch = begun.record.dispatch;
     expect(pinnedDispatch).not.toBeNull();
 
-    const recovered = await recoverExpiredExecutions(database, LEASE_EXPIRED_MS);
-    expect(recovered).toHaveLength(1);
-    const recoveryOwner = recovered[0]!.leaseOwner;
-    const recoveryLeaseExpiresAt = recovered[0]!.run.leaseExpiresAt ?? "";
+    const genericRecovered = await recoverExpiredExecutions(database, LEASE_EXPIRED_MS);
+    expect(genericRecovered).toEqual([]);
+    expect(
+      await readResearchAssessmentRunForCustomer(database, TENANT, job.id, run.id),
+    ).toEqual(begun.record);
+    const recovered = await recoverAssessmentRunForTest(database, run.id, LEASE_EXPIRED_MS);
+    expect(recovered).not.toBeNull();
+    if (!recovered) return;
+    const recoveryOwner = recovered.leaseOwner;
+    const recoveryLeaseExpiresAt = recovered.run.leaseExpiresAt ?? "";
     expect(recoveryOwner).toMatch(/^recover:/);
     expect(recoveryOwner).not.toBe("assessment-owner-3");
-    expect(recovered[0]!.run).toMatchObject({
+    expect(recovered.run).toMatchObject({
       id: run.id,
       stage: RESEARCH_ASSESSMENT_INFLIGHT_STAGE,
       outcome: "running",
@@ -1062,7 +1080,7 @@ describe("isolated research assessment persistence", () => {
     ).toEqual({ n: 1 });
   });
 
-  it("keeps assessment runs out of approval, delivery and generation while documenting current generic claim/executor behavior", async () => {
+  it("keeps assessment runs out of generic manual claim, approval, delivery and generation", async () => {
     const { database, sqlite } = assessmentDatabase();
     seedTwoTenants(sqlite);
     const job = await createManualJob(database);
@@ -1077,7 +1095,7 @@ describe("isolated research assessment persistence", () => {
     const editorial = new FakeEditorial();
     const deps = depsFor({ destination, provider, editorial, now: () => NOW_MS });
 
-    // Current generic executor ignores the non-generation stage without any external call/mutation.
+    // Generic executor excludes the assessment row before any external call or mutation.
     const message = queueMessage(run, run.leaseOwner ?? "");
     const executed = await runContentJob(database, message, deps, NOW_MS);
     expect(executed.state).toBe("running");
@@ -1090,7 +1108,7 @@ describe("isolated research assessment persistence", () => {
       admitted.record,
     );
 
-    // Current approval path refuses the live run before any Editorial check.
+    // Approval excludes the assessment row before any Editorial check or update.
     const approval = await approveContentJobArtifact(database, TENANT, job.id, run.id, "actor", NOW_MS);
     expect(approval).toEqual({ error: "run_not_approvable" });
     expect(
@@ -1099,12 +1117,13 @@ describe("isolated research assessment persistence", () => {
         .get(run.id),
     ).toEqual({ h: null, a: null, assessment: null, outcome: "running" });
 
-    // Read-only baseline: generic manual claim without a request id currently returns the live
-    // assessment run as the active execution; activation must guard generic claim paths.
+    // Generic manual claim ignores the active assessment run and creates a generic occurrence.
     const genericClaim = await claimManualOccurrence(database, TENANT, job.id, { now: NOW_MS });
-    expect(genericClaim?.created).toBe(false);
-    expect(genericClaim?.run.id).toBe(run.id);
-    expect(sqlite.prepare("SELECT COUNT(*) AS n FROM content_job_runs").get()).toEqual({ n: 1 });
+    expect(genericClaim?.created).toBe(true);
+    expect(genericClaim?.run.id).not.toBe(run.id);
+    expect(genericClaim?.run.stage).toBe("claimed");
+    expect(genericClaim?.run.occurrenceKey).toMatch(/^manual:/);
+    expect(sqlite.prepare("SELECT COUNT(*) AS n FROM content_job_runs").get()).toEqual({ n: 2 });
 
     const begun = await beginResearchAssessmentAttempt(
       database,
@@ -1141,9 +1160,9 @@ describe("isolated research assessment persistence", () => {
     );
     expect(recorded.state).toBe("recorded");
 
-    // Even a terminal assessment hold cannot be approved: it has no verified artifact.
+    // Even a terminal assessment hold is excluded from approval by its markers.
     const approvalAfterHold = await approveContentJobArtifact(database, TENANT, job.id, run.id, "actor", NOW_MS);
-    expect(approvalAfterHold).toEqual({ error: "no_artifact" });
+    expect(approvalAfterHold).toEqual({ error: "run_not_approvable" });
 
     // A terminal assessment hold is returned as-is by the generic executor, with no calls.
     const afterTerminal = await runContentJob(database, message, deps, NOW_MS);

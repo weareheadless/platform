@@ -262,9 +262,13 @@ addition, before any runtime connection:
    that returns at most one eligible candidate for the exact persisted customer/job/revision/site
    scope (and no mapping for missing/foreign scopes); it must not fall back to a latest/first row.
 4. Production must supply the real Worker queue send only after the queue consumer is wired to the
-   isolated router and generic manual claim/recovery paths exclude assessment intent. A missing
-   queue must remain a truthful durable `dispatch_failed` receipt and never fall back to inline
-   generation.
+   isolated router. Generic manual claim/recovery/executor/dispatch/dispatch-failure/approval/
+   reconciliation/resume paths, scheduled-drafts, sweep shadow and monitoring now share
+   pre-migration assessment stage/occurrence marker exclusions
+   (`docs/CONTENT-JOB-RESEARCH-ASSESSMENT-GENERIC-EXCLUSIONS.md`), while a dedicated assessment
+   recovery path is still required before runtime recovery of assessments. Generic
+   `dispatchContentJob` no longer sends or mutates assessment rows; a missing queue must remain a
+   truthful durable `dispatch_failed` receipt and never fall back to inline generation.
 5. A production retry policy for a `dispatch_failed` request must use the same `requestId` so the
    replay returns the original failed receipt; it must not create a second occurrence or dispatch
    implicitly. Any operator retry/new request id is a separate reviewed decision.

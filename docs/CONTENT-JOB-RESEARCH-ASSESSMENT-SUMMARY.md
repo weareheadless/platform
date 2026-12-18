@@ -87,11 +87,12 @@ The summary maps only these persisted states, using the trusted clock sampled af
   `null`. A pre-start expired lease remains queued ("waiting for pickup") until begin/recovery.
 - **Not started / dispatch failed:** stage `research_assessment_claimed`, outcome `held`, reason
   code `queue_unavailable`, a parseable `finishedAt`, lease cleared, result `null` and dispatch
-  `null` — the durable row written by `dispatchContentJob` when no queue was available or the queue
-  send failed before any worker began, written by the isolated assessment-specific failure CAS
-  (`markResearchAssessmentDispatchUnavailable`) rather than the generic owner/running-only path.
-  The safe summary is `dispatch_failed` / "Not started" and never claims queued, assessing,
-  generation or a recommendation. A claimed held row without those exact fields still fails closed.
+  `null` — the durable row written by the isolated assessment-specific failure CAS
+  (`markResearchAssessmentDispatchUnavailable`) when no queue was available or the queue send
+  failed before any worker began. Generic `dispatchContentJob` / `markDispatchFailed` now refuses
+  assessment rows entirely. The safe summary is `dispatch_failed` / "Not started" and never claims
+  queued, assessing, generation or a recommendation. A claimed held row without those exact fields
+  still fails closed.
 - **Assessing:** stage `research_assessment_inflight`, outcome `running`, result `null`, pinned
   dispatch present, current run lease owner/attempt/expiry equal to the pinned dispatch, lease
   expiry is a parseable timestamp, and `leaseExpiresAt > nowMs`.
@@ -182,13 +183,16 @@ pre-migration databases never surface missing-column exceptions.
 Remaining activation work (not part of this slice):
 
 1. Add/review the numbered migration containing the proposed additive assessment columns/triggers
-   and complete the activation guards in the persistence and executor docs (dedicated dispatch,
-   generic claim/recovery exclusion, approval/delivery/generation guards).
+   and complete the activation guards in the persistence and executor docs (dedicated assessment
+   recovery, Worker/queue router wiring). Generic claim/recovery/executor/dispatch/approval/
+   delivery/resume, scheduled-drafts, sweep shadow and monitoring exclusions are now in place; see
+   `docs/CONTENT-JOB-RESEARCH-ASSESSMENT-GENERIC-EXCLUSIONS.md`.
 2. Do not register a jobs/scheduler/Worker/queue path for assessment writes until those guards and
    migration are in place. The page query is read-only; it never starts a run, approves or
    delivers.
 3. Keep the receipt distinct from artifact `assessment`, evidence, draft output, approval and
-   delivery UI, and ensure the generic run list does not expose raw assessment reason codes or
-   lease data once assessment runs can be created at runtime.
+   delivery UI. Generic Jobs list/detail latest panels still need the UI handoff recorded in
+   `docs/CONTENT-JOB-RESEARCH-ASSESSMENT-GENERIC-EXCLUSIONS.md` so raw assessment stage/reason
+   internals are not shown and ordinary approval controls are not displaced.
 
 No numbered migration or Worker/scheduler/queue activation is part of this slice.

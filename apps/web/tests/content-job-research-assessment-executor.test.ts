@@ -29,13 +29,12 @@ vi.mock("@/components/refresh-while", () => ({ RefreshWhile: () => null }));
 
 import {
   createContentJob,
-  dispatchContentJob,
   isContentJobMessage,
   listContentJobs,
+  queueMessage,
   readContentJob,
   readContentJobRunForCustomer,
   readContentJobRuns,
-  recoverExpiredExecutions,
   type ContentJob,
   type ContentJobMessage,
   type ContentJobRun,
@@ -105,6 +104,7 @@ import {
   type MarketIntelligenceExpectedAssignment,
 } from "@/lib/market-intelligence";
 import type { MarketIntelligenceEditorialHandoff } from "@/lib/market-intelligence-editorial-handoff";
+import { recoverAssessmentRunForTest } from "./helpers/assessment_recovery";
 import {
   createIsolatedExecutionAssignmentStore,
   type IsolatedExecutionAssignmentStore,
@@ -635,20 +635,9 @@ async function admitDispatchedRun(
     NOW_MS,
   );
   expect(admitted.status).toBe("claimed");
-  const sent: ContentJobMessage[] = [];
-  const dispatched = await dispatchContentJob(
-    database,
-    admitted.record.run,
-    admitted.record.run.leaseOwner ?? "",
-    async (message) => {
-      sent.push(message);
-    },
-    NOW_MS,
-  );
-  expect(dispatched).toBe("queued");
-  expect(sent).toHaveLength(1);
-  expect(isContentJobMessage(sent[0])).toBe(true);
-  return { job, admitted: admitted.record, run: admitted.record.run, message: sent[0]! };
+  const message = queueMessage(admitted.record.run, admitted.record.run.leaseOwner ?? "");
+  expect(isContentJobMessage(message)).toBe(true);
+  return { job, admitted: admitted.record, run: admitted.record.run, message };
 }
 
 function mappingScopeFor(run: ContentJobRun): IsolatedExecutionBindingScope {
@@ -823,28 +812,14 @@ describe("isolated unregistered research assessment executor", () => {
     expect(run.stage).toBe(RESEARCH_ASSESSMENT_CLAIMED_STAGE);
     expect(intent.assignmentDigest).toBe(digest);
 
-    const sent: ContentJobMessage[] = [];
-    expect(
-      await dispatchContentJob(
-        database,
-        run,
-        run.leaseOwner ?? "",
-        async (message) => {
-          sent.push(message);
-        },
-        NOW_MS,
-      ),
-    ).toBe("queued");
-    expect(sent).toEqual([
-      {
-        kind: "content-job",
-        version: 1,
-        executionId: run.id,
-        definitionRevision: job.revision,
-        leaseOwner: OWNER,
-      },
-    ]);
-    const message = sent[0]!;
+    const message = queueMessage(run, run.leaseOwner ?? "");
+    expect(message).toEqual({
+      kind: "content-job",
+      version: 1,
+      executionId: run.id,
+      definitionRevision: job.revision,
+      leaseOwner: OWNER,
+    });
 
     const timeline: string[] = [];
     const { fetchImpl, requests: providerRequests } = serveProviderFixture(fixture, timeline);
@@ -1040,17 +1015,7 @@ describe("isolated unregistered research assessment executor", () => {
     );
     expect(admitted.status).toBe("claimed");
     const { run } = admitted.record;
-    const sent: ContentJobMessage[] = [];
-    await dispatchContentJob(
-      database,
-      run,
-      run.leaseOwner ?? "",
-      async (message) => {
-        sent.push(message);
-      },
-      NOW_MS,
-    );
-    const message = sent[0]!;
+    const message = queueMessage(run, run.leaseOwner ?? "");
 
     const timeline: string[] = [];
     const { fetchImpl, requests: providerRequests } = serveProviderFixture(fixture, timeline);
@@ -1262,33 +1227,21 @@ describe("isolated unregistered research assessment executor", () => {
       externalEntryId: null,
     });
 
-    const recovered = await recoverExpiredExecutions(database, LEASE_EXPIRED_MS);
-    expect(recovered).toHaveLength(1);
-    const recoveryOwner = recovered[0]!.leaseOwner;
-    const recoveryLeaseExpiresAt = recovered[0]!.run.leaseExpiresAt ?? "";
+    const recovered = await recoverAssessmentRunForTest(database, run.id, LEASE_EXPIRED_MS);
+    expect(recovered).not.toBeNull();
+    if (!recovered) return;
+    const recoveryOwner = recovered.leaseOwner;
+    const recoveryLeaseExpiresAt = recovered.run.leaseExpiresAt ?? "";
     expect(recoveryOwner).toMatch(/^recover:/);
     expect(recoveryOwner).not.toBe("assessment-owner-3");
-    expect(recovered[0]!.run).toMatchObject({
+    expect(recovered.run).toMatchObject({
       id: run.id,
       outcome: "running",
       stage: RESEARCH_ASSESSMENT_INFLIGHT_STAGE,
       attempt: 2,
     });
 
-    const recoveredSent: ContentJobMessage[] = [];
-    expect(
-      await dispatchContentJob(
-        database,
-        recovered[0]!.run,
-        recoveryOwner,
-        async (message) => {
-          recoveredSent.push(message);
-        },
-        RECOVERY_NOW_MS,
-      ),
-    ).toBe("queued");
-    expect(recoveredSent).toHaveLength(1);
-    const recoveredMessage = recoveredSent[0]!;
+    const recoveredMessage = queueMessage(recovered.run, recoveryOwner);
     expect(recoveredMessage).toEqual({
       kind: "content-job",
       version: 1,
@@ -1458,10 +1411,11 @@ describe("isolated unregistered research assessment executor", () => {
       await readResearchAssessmentRunForCustomer(database, TENANT, created.job.id, run.id),
     ).toEqual(admitted);
 
-    const recovered = await recoverExpiredExecutions(database, LEASE_EXPIRED_MS);
-    expect(recovered).toHaveLength(1);
-    const recoveredRun = recovered[0]!.run;
-    const recoveredOwner = recovered[0]!.leaseOwner;
+    const recovered = await recoverAssessmentRunForTest(database, run.id, LEASE_EXPIRED_MS);
+    expect(recovered).not.toBeNull();
+    if (!recovered) return;
+    const recoveredRun = recovered.run;
+    const recoveredOwner = recovered.leaseOwner;
     const recoveredLeaseExpiresAt = recoveredRun.leaseExpiresAt ?? "";
     expect(recoveredOwner).toMatch(/^recover:/);
     expect(recoveredRun).toMatchObject({
@@ -1475,19 +1429,7 @@ describe("isolated unregistered research assessment executor", () => {
       await readResearchAssessmentRunForCustomer(database, TENANT, created.job.id, run.id),
     ).toMatchObject({ dispatch: null, result: null, intent: admitted.intent });
 
-    const recoveredSent: ContentJobMessage[] = [];
-    expect(
-      await dispatchContentJob(
-        database,
-        recoveredRun,
-        recoveredOwner,
-        async (message) => {
-          recoveredSent.push(message);
-        },
-        RECOVERY_NOW_MS,
-      ),
-    ).toBe("queued");
-    const recoveredMessage = recoveredSent[0]!;
+    const recoveredMessage = queueMessage(recoveredRun, recoveredOwner);
     expect(recoveredMessage.leaseOwner).toBe(recoveredOwner);
 
     const recoveryDeps: ResearchAssessmentExecutorDeps = {
@@ -1829,28 +1771,18 @@ describe("isolated unregistered research assessment executor", () => {
     });
     expect(rawAssessmentJson(sqlite, created.run.id).resultJson).toBeNull();
 
-    const recovered = await recoverExpiredExecutions(database, LEASE_EXPIRED_MS);
-    expect(recovered).toHaveLength(1);
-    const recoveredOwner = recovered[0]!.leaseOwner;
-    const recoveredLeaseExpiresAt = recovered[0]!.run.leaseExpiresAt ?? "";
-    const recoveredSent: ContentJobMessage[] = [];
-    expect(
-      await dispatchContentJob(
-        database,
-        recovered[0]!.run,
-        recoveredOwner,
-        async (message) => {
-          recoveredSent.push(message);
-        },
-        RECOVERY_NOW_MS,
-      ),
-    ).toBe("queued");
+    const recovered = await recoverAssessmentRunForTest(database, created.run.id, LEASE_EXPIRED_MS);
+    expect(recovered).not.toBeNull();
+    if (!recovered) return;
+    const recoveredOwner = recovered.leaseOwner;
+    const recoveredLeaseExpiresAt = recovered.run.leaseExpiresAt ?? "";
+    const recoveredMessage = queueMessage(recovered.run, recoveredOwner);
     currentNow = RECOVERY_NOW_MS;
     const reconciled = await executeResearchAssessmentRun(
       {
         database,
         customerId: TENANT,
-        message: recoveredSent[0]!,
+        message: recoveredMessage,
         recoveryLease: {
           leaseOwner: recoveredOwner,
           attempt: 2,
@@ -1890,9 +1822,9 @@ describe("isolated unregistered research assessment executor", () => {
     const provider: Pick<HttpMarketIntelligenceClient, "readCompletedRunForEditorial"> = {
       async readCompletedRunForEditorial(expected) {
         const result = await realProvider.readCompletedRunForEditorial(expected);
-        const recovered = await recoverExpiredExecutions(database, LEASE_EXPIRED_MS);
-        if (recovered.length !== 1) throw new Error("expected one recovery re-lease");
-        recoveredOwner = recovered[0]!.leaseOwner;
+        const recovered = await recoverAssessmentRunForTest(database, created.run.id, LEASE_EXPIRED_MS);
+        if (!recovered) throw new Error("expected one recovery re-lease");
+        recoveredOwner = recovered.leaseOwner;
         currentNow = RECOVERY_NOW_MS;
         return result;
       },
@@ -1942,23 +1874,12 @@ describe("isolated unregistered research assessment executor", () => {
     });
     expect(rawAssessmentJson(sqlite, created.run.id).resultJson).toBeNull();
 
-    const recoveredSent: ContentJobMessage[] = [];
-    expect(
-      await dispatchContentJob(
-        database,
-        reLeased!.run,
-        recoveredOwner,
-        async (message) => {
-          recoveredSent.push(message);
-        },
-        RECOVERY_NOW_MS,
-      ),
-    ).toBe("queued");
+    const recoveredMessage = queueMessage(reLeased!.run, recoveredOwner);
     const reconciled = await executeResearchAssessmentRun(
       {
         database,
         customerId: TENANT,
-        message: recoveredSent[0]!,
+        message: recoveredMessage,
         recoveryLease: {
           leaseOwner: recoveredOwner,
           attempt: 2,
@@ -2885,30 +2806,24 @@ describeCrossRepo(
         NOW_MS + 60_000,
       );
       expect(newerStarted.state).toBe("started");
-      const recoveredNewer = await recoverExpiredExecutions(database, newerLeaseExpiredMs);
-      expect(recoveredNewer).toHaveLength(1);
-      const newerRecoveryOwner = recoveredNewer[0]!.leaseOwner;
-      const newerRecoveryAttempt = recoveredNewer[0]!.run.attempt;
-      const newerRecoveryLeaseExpiresAt = recoveredNewer[0]!.run.leaseExpiresAt ?? "";
-      const recoveredSent: ContentJobMessage[] = [];
-      expect(
-        await dispatchContentJob(
-          database,
-          recoveredNewer[0]!.run,
-          newerRecoveryOwner,
-          async (message) => {
-            recoveredSent.push(message);
-          },
-          newerLeaseExpiredMs,
-        ),
-      ).toBe("queued");
+      const recoveredNewer = await recoverAssessmentRunForTest(
+        database,
+        newerAdmitted.record.run.id,
+        newerLeaseExpiredMs,
+      );
+      expect(recoveredNewer).not.toBeNull();
+      if (!recoveredNewer) return;
+      const newerRecoveryOwner = recoveredNewer.leaseOwner;
+      const newerRecoveryAttempt = recoveredNewer.run.attempt;
+      const newerRecoveryLeaseExpiresAt = recoveredNewer.run.leaseExpiresAt ?? "";
+      const recoveredSent = [queueMessage(recoveredNewer.run, newerRecoveryOwner)];
       expect(recoveredSent).toHaveLength(1);
       const newerRecoveryNowMs = newerLeaseExpiredMs + 30_000;
       const recoveryRouterDeps: ContentJobQueueRouterDeps = {
         assessment: {
           provider,
           editorial: editorialClient,
-          trustedReads: trustedReadsFor(recoveredNewer[0]!.run, fixture),
+          trustedReads: trustedReadsFor(recoveredNewer.run, fixture),
           now: () => newerRecoveryNowMs,
         },
         genericExecutor,

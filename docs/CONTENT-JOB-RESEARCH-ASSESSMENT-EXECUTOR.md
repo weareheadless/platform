@@ -105,15 +105,17 @@ For a fresh `research_assessment_claimed` delivery the executor:
   proves one winner under simultaneous deliveries.
 - **Terminal duplicate:** any delivery after a recorded result or reconciliation hold returns
   `{ state: "rejected", reason: "terminal" }` with no calls.
-- **Pre-start recovery (safe re-lease):** if a `claimed` run expires before begin, existing
-  `recoverExpiredExecutions` re-leases it (owner changed, attempt advanced) while stage stays
-  `claimed` and dispatch stays unpinned. A stale original delivery is rejected `lease_mismatch`. A
+- **Pre-start recovery (safe re-lease):** if a `claimed` run expires before begin, an
+  assessment-specific recovery re-lease (owner changed, attempt advanced) keeps stage `claimed`
+  and dispatch unpinned. Generic `recoverExpiredExecutions` deliberately excludes assessment rows;
+  executor tests stage this state with the test-only `assessment_recovery.ts` helper. A stale original delivery is rejected `lease_mismatch`. A
   delivery with the replacement owner/attempt begins with those replacement credentials, pins
   replacement dispatch metadata and completes once.
 - **Post-start recovery (ambiguous in-flight):** if the lease expires after begin (including after
   a provider/Editorial call or before result persistence), the row remains `running` at
-  `research_assessment_inflight` with its pinned original dispatch and no result. Existing recovery
-  re-leases it (attempt advanced, new `recover:` owner), keeping the pinned dispatch. A recovered
+  `research_assessment_inflight` with its pinned original dispatch and no result. An
+  assessment-specific recovery re-leases it (attempt advanced, new `recover:` owner), keeping the
+  pinned dispatch; generic sweep does not re-lease or enqueue assessments. A recovered
   delivery must pass the explicit expected `recoveryLease` (`leaseOwner`, `attempt`,
   `leaseExpiresAt`); without it the executor rejects `recovery_lease_required` and makes no calls.
   Wrong explicit credentials reject from `holdAmbiguousResearchAssessmentRun`
@@ -142,7 +144,8 @@ For a fresh `research_assessment_claimed` delivery the executor:
 fixture SQL and proves:
 
 1. **Full always-on flow:** actual `admitResearchAssessmentRun` (intent with canonical digest) +
-   captured `dispatchContentJob` -> scoped durable intent/mapping digest verification -> begin CAS
+   captured `queueMessage` (not generic `dispatchContentJob`, which now refuses assessments) ->
+   scoped durable intent/mapping digest verification -> begin CAS
    with pinned dispatch -> two authenticated fixture provider GETs -> trusted receipt comparison ->
    one Editorial client call with only `{ tenantId, runId, handoff }` -> returned scope validation
    -> dedicated result JSON -> scoped readback (`readResearchAssessmentRunForCustomer`), existing
@@ -165,7 +168,7 @@ fixture SQL and proves:
 5. **Expiry during provider GETs:** advancing the clock during the two GETs makes the fresh
    post-GET fence reject `lease_expired` with zero Editorial POST; recovery + explicit recovery
    lease later terminalizes as reconciliation-required with no additional POST.
-6. **Recovery re-lease during provider GETs:** `recoverExpiredExecutions` running between provider
+6. **Recovery re-lease during provider GETs:** an assessment recovery re-lease running between provider
    reads changes the current owner/attempt; the post-GET fence rejects `owner_mismatch` with zero
    Editorial POST, preserving the pinned dispatch and recovered inflight run; a later recovered
    delivery reconciles without a POST.
@@ -176,7 +179,7 @@ fixture SQL and proves:
    pinned dispatch and no result.
 8. **Returned response scope:** an Editorial assessment naming the wrong tenant or run is rejected
    `editorial_scope_mismatch` before persistence, leaving the run inflight with no result.
-9. **Pre-start recovery:** expired claimed run is re-leased by `recoverExpiredExecutions`, stale
+9. **Pre-start recovery:** expired claimed run is re-leased by the test-only assessment recovery helper, stale
    original message rejects `lease_mismatch`, replacement message begins with replacement dispatch
    and completes once with no duplicate POST or row.
 10. **Concurrent duplicate:** one delivery blocks inside the provider read after begin; the second
@@ -239,8 +242,10 @@ any runtime connection:
    stored run/job stage+occurrence markers, fails closed on conflicts, forwards explicit recovery
    credentials only to this executor, and makes zero generic calls on assessments. A production
    queue consumer still must call that router (or equivalent) before any generic executor and
-   never call `runContentJob` for assessment runs; the generic manual claim/feed actions and
-   recovery/sweep must exclude assessment-intent runs as documented in the persistence contract.
+   never call `runContentJob` for assessment runs. Generic claim/recovery/executor/approval/
+   reconciliation/resume now exclude assessment stage/occurrence markers in `content-jobs.ts`
+   (`docs/CONTENT-JOB-RESEARCH-ASSESSMENT-GENERIC-EXCLUSIONS.md`); a dedicated assessment recovery
+   path still must exist before activation.
 3. **Production trusted reads and resolver boundary:** the assignment mapping read and provider
    read receipt read are injected test doubles here; the four lookup reads are used by the resolver
    side's lookup producer. Production needs tenant/run-scoped trusted storage readers,
@@ -253,11 +258,10 @@ any runtime connection:
    retry a post-start Editorial POST, and must expose reconciliation-required state to operators
    without presenting it as approval, success, evidence or a draft.
 5. **No generation/approval/delivery:** keep the assessment result distinct from artifact
-   `assessment`, evidence, draft, approval and delivery columns; add explicit assessment-intent
-   guards to approval, delivery retry/reconciliation, generation resume and manual claim paths
-   before any stage/artifact change can make an assessment hold approvable/deliverable. Do not
-   store provider reports, findings, credentials, tokens or request prose in intent/dispatch/result
-   JSON.
+   `assessment`, evidence, draft, approval and delivery columns; the generic approval, delivery
+   retry/reconciliation, generation resume and manual claim paths now exclude assessment markers
+   before side effects (`CONTENT-JOB-RESEARCH-ASSESSMENT-GENERIC-EXCLUSIONS.md`). Do not store
+   provider reports, findings, credentials, tokens or request prose in intent/dispatch/result JSON.
 
 ## Limitations
 

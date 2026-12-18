@@ -7,6 +7,7 @@
  */
 import { all } from "./db";
 import type { D1Database } from "./d1";
+import { genericRunMarkersSql } from "./content-job-run-markers";
 
 export type MonitoringMarketResearch = {
   weekKey: string;
@@ -187,6 +188,7 @@ export async function readAgencyMonitoring(
                           FROM content_job_runs r2
                           JOIN content_jobs j2 ON j2.id = r2.job_id
                          WHERE j2.customer_id = c.id
+                           AND ${genericRunMarkersSql("r2")}
                          ORDER BY r2.created_at DESC, r2.id DESC
                          LIMIT 1)
            JOIN content_jobs j ON j.id = r.job_id

@@ -115,8 +115,9 @@ function consistentStatus(
       result === null &&
       dispatch === null
     ) {
-      // dispatchContentJob marks a failed queue send on the claimed run as held/queue_unavailable
-      // before any worker begins. It is a truthful terminal non-start, never queued or assessing.
+      // The assessment-specific dispatch-failure CAS marks an unqueued claimed run as
+      // held/queue_unavailable before any worker begins. It is a truthful terminal non-start,
+      // never queued or assessing. Generic dispatchContentJob refuses assessment rows entirely.
       return "dispatch_failed";
     }
     // A pre-start run can be expired while waiting for pickup and still remains queued.

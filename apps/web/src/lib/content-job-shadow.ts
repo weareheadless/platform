@@ -23,6 +23,7 @@
  */
 import type { D1Database } from "./d1";
 import { DUE_LATENESS_MS, isoInstant } from "./content-job-schedule";
+import { genericRunMarkersSql } from "./content-job-run-markers";
 
 /** Defaults match `claimDueOccurrences` / `recoverExpiredExecutions` in `content-jobs.ts`. */
 export const SHADOW_DUE_LIMIT = 20;
@@ -187,10 +188,11 @@ export async function previewContentSweep(
     } else {
       const latest = await database
         .prepare(
-          `SELECT outcome, reason_code AS reasonCode
-             FROM content_job_runs
-            WHERE job_id = ?1 AND outcome != 'missed'
-            ORDER BY created_at DESC, id DESC LIMIT 1`,
+          `SELECT r.outcome, r.reason_code AS reasonCode
+             FROM content_job_runs r
+            WHERE r.job_id = ?1 AND r.outcome != 'missed'
+              AND ${genericRunMarkersSql("r")}
+            ORDER BY r.created_at DESC, r.id DESC LIMIT 1`,
         )
         .bind(row.jobId)
         .first<RecentRunRow>();
@@ -218,11 +220,13 @@ export async function previewContentSweep(
   const recoveryRows = (
     await database
       .prepare(
-        `SELECT id AS runId, job_id AS jobId, stage, editorial_post_id AS editorialPostId,
-                attempt, updated_at AS updatedAt
-           FROM content_job_runs
-          WHERE outcome = 'running' AND (lease_expires_at IS NULL OR lease_expires_at <= ?1)
-          ORDER BY updated_at LIMIT ?2`,
+        `SELECT r.id AS runId, r.job_id AS jobId, r.stage,
+                r.editorial_post_id AS editorialPostId,
+                r.attempt, r.updated_at AS updatedAt
+           FROM content_job_runs r
+          WHERE r.outcome = 'running' AND (r.lease_expires_at IS NULL OR r.lease_expires_at <= ?1)
+            AND ${genericRunMarkersSql("r")}
+          ORDER BY r.updated_at LIMIT ?2`,
       )
       .bind(now, recoveryLimit + 1)
       .all<RecoveryRunRow>()

@@ -50,6 +50,13 @@ import { parseEditorialEvidenceSummary, type EditorialEvidenceSummary } from "./
 import { productionEvidenceProviderClient } from "./evidence-client";
 import { contentDestinationFor } from "./content-destination-registry";
 import { setting } from "./env";
+import { genericRunMarkersSql, isAssessmentRun } from "./content-job-run-markers";
+export {
+  RESEARCH_ASSESSMENT_OCCURRENCE_PREFIX,
+  RESEARCH_ASSESSMENT_STAGE_PREFIX,
+  genericRunMarkersSql,
+  isAssessmentRun,
+} from "./content-job-run-markers";
 
 export { CONTENT_KINDS, type ContentKind } from "./content-destinations";
 export type { DestinationTarget } from "./content-destinations";
@@ -139,6 +146,11 @@ export type ContentJobRun = {
   updatedAt: string;
   finishedAt: string | null;
 };
+
+// Isolated research-assessment executions share this ledger but never participate in generic
+// generation. The shared marker predicate uses only ordinary pre-migration columns so ordinary
+// databases remain unchanged and either marker alone excludes.
+const GENERIC_RUN_MARKERS_SQL = genericRunMarkersSql();
 
 /** Optional stored generation policy; kept on frozen definitions, not used to bound observation. */
 export type GenerationPolicy = { deadline_seconds?: number | string | null };
@@ -849,7 +861,7 @@ export async function claimManualOccurrence(
   if (!requestId) {
     const active = await first<ContentJobRun>(
       database
-        .prepare(`SELECT ${RUN_COLUMNS} FROM content_job_runs WHERE job_id = ?1 AND outcome = 'running' AND lease_expires_at > ?2 ORDER BY created_at DESC LIMIT 1`)
+        .prepare(`SELECT ${RUN_COLUMNS} FROM content_job_runs WHERE job_id = ?1 AND outcome = 'running' AND lease_expires_at > ?2 AND ${GENERIC_RUN_MARKERS_SQL} ORDER BY created_at DESC LIMIT 1`)
         .bind(job.id, now),
     );
     if (active) return { job, run: active, created: false };
@@ -898,7 +910,7 @@ const BLOCKING_HOLDS = new Set([
 export async function openHold(database: D1Database, jobId: string): Promise<string | null> {
   const latest = await first<{ outcome: string; reason_code: string | null }>(
     database
-      .prepare("SELECT outcome, reason_code FROM content_job_runs WHERE job_id = ?1 AND outcome != 'missed' ORDER BY created_at DESC, id DESC LIMIT 1")
+      .prepare(`SELECT outcome, reason_code FROM content_job_runs WHERE job_id = ?1 AND outcome != 'missed' AND ${GENERIC_RUN_MARKERS_SQL} ORDER BY created_at DESC, id DESC LIMIT 1`)
       .bind(jobId),
   );
   return latest?.outcome === "held" && latest.reason_code && BLOCKING_HOLDS.has(latest.reason_code) ? latest.reason_code : null;
@@ -994,6 +1006,7 @@ export async function recoverExpiredExecutions(database: D1Database, nowMs: numb
       .prepare(
         `SELECT ${RUN_COLUMNS} FROM content_job_runs
           WHERE outcome = 'running' AND (lease_expires_at IS NULL OR lease_expires_at <= ?1)
+          AND ${GENERIC_RUN_MARKERS_SQL}
           ${scheduledDraftsOnly ? `AND trigger = 'schedule'
             AND json_extract(definition_json, '$.contentKind') = 'article'
             AND json_extract(definition_json, '$.delivery') = 'draft'
@@ -1004,6 +1017,7 @@ export async function recoverExpiredExecutions(database: D1Database, nowMs: numb
   );
   const recovered: { job: ContentJob; run: ContentJobRun; leaseOwner: string }[] = [];
   for (const run of rows) {
+    if (isAssessmentRun(run)) continue;
     // Waiting on Editorial is not a crash loop: the post already exists, so picking an execution
     // up again only reads it and can neither spend nor write a second draft. Those executions are
     // recovered however many polls they have made; the generation window is what ends the wait.
@@ -1013,7 +1027,8 @@ export async function recoverExpiredExecutions(database: D1Database, nowMs: numb
         .prepare(
           `UPDATE content_job_runs SET outcome = 'failed', reason_code = 'attempts_exhausted',
              reason_detail = 'The job kept stopping before it finished.', finished_at = ?2, lease_owner = NULL,
-             lease_expires_at = NULL, updated_at = ?2 WHERE id = ?1 AND outcome = 'running' AND lease_owner IS ?3`,
+             lease_expires_at = NULL, updated_at = ?2 WHERE id = ?1 AND outcome = 'running' AND lease_owner IS ?3
+             AND ${GENERIC_RUN_MARKERS_SQL}`,
         )
         .bind(run.id, now, run.leaseOwner)
         .run();
@@ -1025,7 +1040,8 @@ export async function recoverExpiredExecutions(database: D1Database, nowMs: numb
     const result = await database
       .prepare(
         `UPDATE content_job_runs SET lease_owner = ?2, lease_expires_at = ?3, attempt = attempt + 1, updated_at = ?4
-          WHERE id = ?1 AND outcome = 'running' AND lease_owner IS ?5 AND (lease_expires_at IS NULL OR lease_expires_at <= ?4)`,
+          WHERE id = ?1 AND outcome = 'running' AND lease_owner IS ?5 AND (lease_expires_at IS NULL OR lease_expires_at <= ?4)
+          AND ${GENERIC_RUN_MARKERS_SQL}`,
       )
       .bind(run.id, owner, isoInstant(nowMs + LEASE_MS), now, run.leaseOwner)
       .run();
@@ -1404,7 +1420,8 @@ async function recordApprovalFailure(
           AND editorial_post_id IS ?7 AND locale_outputs_json IS ?8
           AND submission_tenant IS ?9 AND submission_digest IS ?10
           AND generation_key IS ?11 AND definition_json IS ?12
-          AND approval_hash IS ?13 AND approval_actor IS ?14`,
+          AND approval_hash IS ?13 AND approval_actor IS ?14
+          AND ${GENERIC_RUN_MARKERS_SQL}`,
     )
     .bind(
       failure.code,
@@ -1439,6 +1456,7 @@ export async function approveContentJobArtifact(
   if (!job) return { error: "job_not_found" };
   const run = await readContentJobRun(database, runId);
   if (!run || run.jobId !== job.id) return { error: "run_not_found" };
+  if (isAssessmentRun(run)) return { error: "run_not_approvable" };
   if (run.outcome !== "held" && run.outcome !== "succeeded") return { error: "run_not_approvable" };
   if (!run.artifactHash) return { error: "no_artifact" };
   if (run.assessment !== "verified") return { error: "artifact_unassessed" };
@@ -1460,7 +1478,8 @@ export async function approveContentJobArtifact(
        WHERE id = ?1 AND job_id = ?2 AND artifact_hash = ?3 AND assessment = 'verified'
          AND outcome IN ('held','succeeded')
          AND editorial_post_id IS ?8 AND submission_tenant IS ?9 AND submission_digest IS ?10
-         AND locale_outputs_json IS ?11 AND generation_key IS ?12 AND definition_json IS ?13`,
+         AND locale_outputs_json IS ?11 AND generation_key IS ?12 AND definition_json IS ?13
+         AND ${GENERIC_RUN_MARKERS_SQL}`,
     )
     .bind(
       run.id,
@@ -1515,6 +1534,7 @@ export async function retryContentJobDelivery(
   if (!job) return { error: "job_not_found" };
   const run = await readContentJobRun(database, runId);
   if (!run || run.jobId !== job.id) return { error: "run_not_found" };
+  if (isAssessmentRun(run)) return { error: "nothing_to_reconcile" };
   if (run.outcome !== "delivery_unknown") return { error: "nothing_to_reconcile" };
   const owner = `reconcile:${crypto.randomUUID()}`;
   const now = isoInstant(nowMs);
@@ -1522,7 +1542,8 @@ export async function retryContentJobDelivery(
     .prepare(
       `UPDATE content_job_runs SET outcome = 'running', reason_code = NULL, reason_detail = NULL,
          finished_at = NULL, lease_owner = ?3, lease_expires_at = ?4, updated_at = ?5
-       WHERE id = ?1 AND job_id = ?2 AND outcome = 'delivery_unknown'`,
+       WHERE id = ?1 AND job_id = ?2 AND outcome = 'delivery_unknown'
+         AND ${GENERIC_RUN_MARKERS_SQL}`,
     )
     .bind(run.id, jobId, owner, isoInstant(nowMs + LEASE_MS), now)
     .run();
@@ -1805,6 +1826,7 @@ export async function resumeGenerationObservation(
 ): Promise<{ run: ContentJobRun; leaseOwner: string } | null> {
   const run = await readContentJobRun(database, runId);
   if (!run) return null;
+  if (isAssessmentRun(run)) return null;
   if (run.outcome !== "failed" || run.reasonCode !== "generation_incomplete" || !run.editorialPostId) return null;
   if (run.leaseOwner && run.leaseExpiresAt && Date.parse(run.leaseExpiresAt) > nowMs) return null;
   const leaseOwner = crypto.randomUUID();
@@ -1813,7 +1835,7 @@ export async function resumeGenerationObservation(
       `UPDATE content_job_runs
           SET outcome = 'running', stage = 'generation_submitted', reason_code = NULL,
               reason_detail = NULL, attempt = 1, lease_owner = ?2, lease_expires_at = ?3, updated_at = ?4
-        WHERE id = ?1`,
+        WHERE id = ?1 AND ${GENERIC_RUN_MARKERS_SQL}`,
     )
     .bind(runId, leaseOwner, isoInstant(nowMs + LEASE_MS), isoInstant(nowMs))
     .run();
@@ -1843,6 +1865,9 @@ export async function runContentJob(
 ): Promise<ContentJobExecution> {
   let run = await readContentJobRun(database, input.executionId);
   if (!run) return { state: "not_running", run: null };
+  if (isAssessmentRun(run)) {
+    return { state: run.outcome === "running" ? "running" : run.outcome, run };
+  }
   if (run.definitionRevision !== input.definitionRevision) {
     // A message for a previous schedule revision. Once work has started, its frozen definition
     // finishes; an unstarted claimed slot is retired rather than generating content.
@@ -2364,6 +2389,13 @@ export async function dispatchContentJob(
   send: ContentJobSend | null,
   nowMs: number = Date.now(),
 ): Promise<"queued" | "failed"> {
+  if (isAssessmentRun(run)) return "failed";
+  const stored = await first<{ stage: string; occurrenceKey: string }>(
+    database
+      .prepare("SELECT stage, occurrence_key AS occurrenceKey FROM content_job_runs WHERE id = ?1")
+      .bind(run.id),
+  );
+  if (!stored || isAssessmentRun(stored)) return "failed";
   if (!send) {
     await markDispatchFailed(database, run, nowMs);
     return "failed";
@@ -2379,6 +2411,7 @@ export async function dispatchContentJob(
 }
 
 async function markDispatchFailed(database: D1Database, run: ContentJobRun, nowMs: number): Promise<void> {
+  if (isAssessmentRun(run)) return;
   const now = isoInstant(nowMs);
   const definition = parseJson<FrozenDefinition | null>(run.definitionJson, null);
   if (run.trigger === "schedule" && definition?.contentKind === "article" &&
@@ -2387,7 +2420,8 @@ async function markDispatchFailed(database: D1Database, run: ContentJobRun, nowM
     // the next heartbeat rotates its lease, fencing any late message.
     await database.prepare(
       `UPDATE content_job_runs SET lease_expires_at = ?2, updated_at = ?2
-       WHERE id = ?1 AND outcome = 'running' AND lease_owner = ?3 AND stage = ?4 AND updated_at = ?5`,
+       WHERE id = ?1 AND outcome = 'running' AND lease_owner = ?3 AND stage = ?4 AND updated_at = ?5
+         AND ${GENERIC_RUN_MARKERS_SQL}`,
     ).bind(run.id, now, run.leaseOwner, run.stage, run.updatedAt).run();
     return;
   }
@@ -2396,7 +2430,8 @@ async function markDispatchFailed(database: D1Database, run: ContentJobRun, nowM
       `UPDATE content_job_runs SET outcome = 'held', reason_code = 'queue_unavailable',
          reason_detail = 'The job was claimed but no queue was available to run it.',
          finished_at = ?2, lease_owner = NULL, lease_expires_at = NULL, updated_at = ?2
-       WHERE id = ?1 AND outcome = 'running' AND lease_owner IS ?3`,
+       WHERE id = ?1 AND outcome = 'running' AND lease_owner IS ?3
+         AND ${GENERIC_RUN_MARKERS_SQL}`,
     )
     .bind(run.id, now, run.leaseOwner)
     .run();

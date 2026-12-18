@@ -79,8 +79,9 @@ provider response, credential or secret field is accepted; extra keys fail stric
   rejected (`assessment_job_not_eligible`), an unknown/other-customer job is rejected
   (`assessment_job_not_found`), and mismatched trusted bindings are rejected
   (`assessment_binding_mismatch`) before any row exists.
-- Intended dispatch order is admission first, then the worker begins the attempt. The proof uses
-  the existing `dispatchContentJob` only with a captured in-memory send; no live queue is used.
+- Intended dispatch order is admission first, then the worker begins the attempt. The proof
+  captures the existing `content-job/1` message with `queueMessage(run, leaseOwner)` only (no live
+  queue); generic `dispatchContentJob` now refuses assessment rows before any send or mutation.
 
 ### Begin before I/O: `beginResearchAssessmentAttempt(database, input, nowMs?)`
 
@@ -174,8 +175,10 @@ matches the exact claimed/held/queue-unavailable row. Any CAS loss returns
 `{ state: "rejected", reason: "fence_lost" }`; any update/readback failure returns
 `{ state: "rejected", reason: "persist_failed" }`. It never overwrites begun, completed or
 re-leased work, and the admission service maps any non-confirmed outcome to `dispatch_unconfirmed`
-with the original receipt rather than claiming failure. The generic `dispatchContentJob` path and
-its owner/running-only guard remain untouched and unused by the admission service.
+with the original receipt rather than claiming failure. The generic `dispatchContentJob` /
+`markDispatchFailed` path is not used by the admission service and now refuses assessment rows
+(by either marker, in JS and SQL) before any send or mutation; ordinary runs keep their existing
+behavior.
 
 ### Ambiguous post-start recovery: `holdAmbiguousResearchAssessmentRun(database, input, nowMs?)`
 
@@ -234,8 +237,9 @@ SQL only to a migrated in-memory SQLite database and proves:
    `assessment_request_conflict` for the owning customer; another customer using the same job/
    request id gets `assessment_job_not_found` (no conflict exposure); bad bindings, unknown owner
    and non-manual jobs reject; extra report/secret inputs fail validation.
-3. **Captured dispatch after binding:** existing `dispatchContentJob` captures the generic message
-   for the admitted run without a live send; existing readers remain customer-scoped.
+3. **Captured message after binding:** `queueMessage` produces the existing generic message shape
+   for the admitted run without a live send; generic `dispatchContentJob` refuses the same
+   assessment row with zero sends/mutation; existing readers remain customer-scoped.
 4. **Begin CAS + dispatch metadata:** direct result from claimed rejects; begin transitions
    `claimed -> inflight`, pins dispatch metadata once, rejects a duplicate begin
    `delivery_in_progress`, and the fixture dispatch write-once trigger rejects mutation.
@@ -258,9 +262,10 @@ SQL only to a migrated in-memory SQLite database and proves:
 7. **Race and no accidental approval/delivery/generic resume:** concurrent begin deliveries produce
    exactly one winner and one rejected loser; existing `runContentJob` called on claimed, inflight or
    terminal assessment run/message makes zero destination/provider/editorial calls and does not
-   mutate the row; existing `approveContentJobArtifact` refuses live (`run_not_approvable`) and
-   held (`no_artifact`) assessment runs before Editorial; generic `claimManualOccurrence` baseline
-   behavior is recorded as a guard requirement.
+   mutate the row; `approveContentJobArtifact` refuses assessment rows (`run_not_approvable`)
+   before Editorial; `claimManualOccurrence`, `openHold`, generic recovery, dispatch/failure,
+   approval, reconciliation, resume, `scheduled-drafts`, the sweep shadow and monitoring exclude
+   assessment markers as documented in `CONTENT-JOB-RESEARCH-ASSESSMENT-GENERIC-EXCLUSIONS.md`.
 
 The isolated executor proof (`docs/CONTENT-JOB-RESEARCH-ASSESSMENT-EXECUTOR.md`,
 `tests/content-job-research-assessment-executor.test.ts`) connects this module to the existing
@@ -285,10 +290,12 @@ npx eslint --max-warnings 0 src/lib/content-job-research-assessment.ts \
 npx tsc --noEmit --incremental false
 ```
 
-## Existing executor/queue/recovery behavior checked read-only — must-have guards before activation
+## Existing executor/queue/recovery behavior — must-have guards before activation
 
-None of these paths were changed in this slice. Their current behavior is a safety review item, not
-an activation guarantee:
+The generic paths below have now been given minimal pre-migration-compatible stage/occurrence
+marker exclusions in `content-jobs.ts`; see
+`docs/CONTENT-JOB-RESEARCH-ASSESSMENT-GENERIC-EXCLUSIONS.md` for the guarded paths and proof.
+Remaining activation work is called out explicitly:
 
 1. **Worker/generic executor:** `runContentJob` matches only its known generation stages. Rows at
    `research_assessment_claimed`, `research_assessment_inflight` and terminal assessment holds fall
@@ -299,36 +306,29 @@ an activation guarantee:
    executor with zero generic calls. Before activation, the actual Worker/queue consumer must be
    wired to that router (or equivalent) before calling `runContentJob`; the generic `content-job/1`
    message itself still carries no assessment marker and is never trusted to select the route.
-2. **Generic manual claim / Run now:** manual research assessments must enter through the isolated
-   admission service (`docs/CONTENT-JOB-RESEARCH-ASSESSMENT-ADMISSION.md`) once authorized and
-   wired, not through generic job actions. `claimManualOccurrence` without a request id currently
-   returns a live assessment run as the active execution (`created: false`), whether claimed or
-   inflight. Generic callers (`runContentJobNowAction`, `writeArticleAction`, feed actions, ops
-   routes) must exclude assessment-intent runs from active-run lookup/claim and route manual
-   assessment through the dedicated admission/begin path; otherwise a UI/manual action can surface
-   an assessment run as normal job work, or after expiry create a separate generic occurrence for
-   the same job.
-3. **Recovery and sweep:** `recoverExpiredExecutions` selects every expired `running` execution and
-   currently re-leases both pre-start `claimed` and post-start `inflight` assessment runs (attempt
-   increment + `recover:` owner + generic dispatch in `sweepContentJobs`). It does not filter
-   assessment intent, begin pre-start recovery, or call the assessment-specific reconciliation
-   hold. Before activation, recovery must exclude assessment-intent rows or route them to the
-   assessment recovery rules: a pre-start re-lease can begin with replacement credentials; a
-   post-start re-lease must use the explicit recovery lease and reconciliation-required hold, never
-   generic generation. Otherwise generic recovery can churn attempts and eventually mark the run
-   generic `failed`/`attempts_exhausted` while dispatching messages the generic executor no-ops.
-4. **Approval, delivery and generic resume:** `approveContentJobArtifact` currently refuses an
-   assessment run because it is not approvable/no verified artifact, and generic terminal held runs
-   are not resumed by `runContentJob`. Before activation, add explicit assessment-intent guards to
-   approval, delivery retry/reconciliation, generation observation/resume and manual claim paths so
-   a future stage/artifact change cannot treat an assessment hold/result as approvable or
-   deliverable. The module's own writes never set approval, artifact verification, evidence, draft
-   or delivery columns.
-5. **UI/read models and hold semantics:** existing `listContentJobs`/Jobs detail will show assessment
-   runs as the latest run with their namespaced stage/reason; assessment result/reconciliation
-   reason codes are not in the generic `BLOCKING_HOLDS` set, so `openHold` does not treat them as
-   generic blockers. Activation needs a deliberate owner/operator view of the dedicated result and
-   reconciliation state, and must not present it as a draft, approval or success.
+2. **Generic manual claim / Run now (guarded):** `claimManualOccurrence` now excludes assessment
+   stage/occurrence markers from active-run reuse, so a live assessment cannot surface as a generic
+   generation; manual research assessments still must enter through the isolated admission service
+   (`docs/CONTENT-JOB-RESEARCH-ASSESSMENT-ADMISSION.md`) once authorized and wired, not through
+   generic job actions.
+3. **Recovery and sweep (generic exclusion guarded; assessment recovery still required):**
+   `recoverExpiredExecutions`/`sweepContentJobs` now exclude assessment rows before re-lease,
+   `attempts_exhausted` or dispatch, so generic sweeps neither re-lease nor enqueue assessments.
+   Before activation, a dedicated assessment recovery path must still apply the pre-start safe
+   re-lease and post-start explicit recovery lease/reconciliation-required rules; generic recovery
+   must never perform them.
+4. **Approval, delivery and generic resume (guarded):** `approveContentJobArtifact`,
+   `retryContentJobDelivery`, `resumeGenerationObservation` and `runContentJob` now exclude
+   assessment markers before any verification, mutation or dependency call. The module's own writes
+   never set approval, artifact verification, evidence, draft or delivery columns.
+5. **UI/read models and hold semantics:** generic server read models now exclude assessment
+   markers for `openHold`, scheduled-draft holds, sweep shadow recovery and agency monitoring;
+   `listContentJobs` / Jobs detail latest panels still need the UI handoff in
+   `docs/CONTENT-JOB-RESEARCH-ASSESSMENT-GENERIC-EXCLUSIONS.md` (ordinary latest vs safe assessment
+   summary/receipt, no raw namespaced stage/reason or displaced approval controls). Assessment
+   result/reconciliation reason codes remain outside the generic `BLOCKING_HOLDS` set. Activation
+   needs a deliberate owner/operator view of the dedicated result and reconciliation state, and
+   must not present it as a draft, approval or success.
 6. **Schema and activation controls:** coordinate the numbered migration containing the proposed
    additive columns/triggers before any runtime import or deployment. Until then the module must
    remain unwired and unimported by Worker/routes/actions; tests apply only the fixture SQL to
@@ -344,5 +344,7 @@ an activation guarantee:
   does not reproduce D1 latency, CPU/row/byte limits or Miniflare/workerd batch behavior.
 - No real Worker, Cloudflare Queue, provider, Editorial call or live service is used; dispatch is
   captured in memory.
-- The generic executor/claim/recovery paths are observed read-only; no shared code was modified
-  and no production readiness/activation is claimed.
+- Generic claim/recovery/executor/dispatch/approval/reconciliation/resume, scheduled-drafts,
+  sweep shadow and monitoring now use the shared pre-migration marker exclusions (see
+  `CONTENT-JOB-RESEARCH-ASSESSMENT-GENERIC-EXCLUSIONS.md`); no migration, UI change or
+  Worker/queue activation was added and no production readiness/activation is claimed.

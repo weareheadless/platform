@@ -360,6 +360,92 @@ describe("scheduled draft admission", () => {
     );
   });
 
+  it("keeps an ordinary hold visible and blocks scheduling when newer assessment runs follow it", async () => {
+    const { sqlite, database } = testDatabase();
+    seedTenant(sqlite, "tenant-a", "fixture-site");
+    const assessmentIds = ["assessment-both", "assessment-stage", "assessment-occurrence"];
+    const heldJobs = [
+      { id: "held-both", assessment: "assessment-both" },
+      { id: "held-stage", assessment: "assessment-stage" },
+      { id: "held-occurrence", assessment: "assessment-occurrence" },
+    ] as const;
+    for (const entry of heldJobs) {
+      seedDraftJob(sqlite, { id: entry.id, scheduleKind: "recurring", cron: "* * * * *", onceAt: null });
+      seedRun(sqlite, {
+        id: `ordinary-${entry.id}`,
+        jobId: entry.id,
+        occurrenceKey: `slot:${isoInstant(T0 - MINUTE)}`,
+        outcome: "held",
+        reasonCode: "evidence_empty",
+        createdAt: isoInstant(T0 - 2 * MINUTE),
+      });
+    }
+    // Both markers, stage-only and occurrence-only assessment rows are all newer than the hold.
+    seedRun(sqlite, {
+      id: "assessment-both",
+      jobId: "held-both",
+      occurrenceKey: "research_assessment:req-sched-both",
+      trigger: "manual",
+      stage: "research_assessment_held",
+      outcome: "held",
+      reasonCode: "research_assessment_result_recorded",
+      createdAt: isoInstant(T0 - MINUTE),
+    });
+    seedRun(sqlite, {
+      id: "assessment-stage",
+      jobId: "held-stage",
+      occurrenceKey: "manual:assessment-stage",
+      trigger: "manual",
+      stage: "research_assessment_held",
+      outcome: "held",
+      reasonCode: "research_assessment_result_recorded",
+      createdAt: isoInstant(T0 - MINUTE),
+    });
+    seedRun(sqlite, {
+      id: "assessment-occurrence",
+      jobId: "held-occurrence",
+      occurrenceKey: "research_assessment:req-sched-occurrence",
+      trigger: "manual",
+      stage: "claimed",
+      outcome: "held",
+      reasonCode: "research_assessment_result_recorded",
+      createdAt: isoInstant(T0 - MINUTE),
+    });
+    const assessmentsBefore = sqlite
+      .prepare(`SELECT * FROM content_job_runs WHERE id IN (${assessmentIds.map(() => "?").join(", ")}) ORDER BY id`)
+      .all(...assessmentIds);
+    const { send, messages } = makeSend();
+
+    const counts = await sweepScheduledDrafts(database, send, T0);
+    expect(counts).toEqual({ claimed: 0, missed: 0, blocked: 3, dispatchFailed: 0 });
+    expect(messages).toEqual([]);
+
+    for (const entry of heldJobs) {
+      expect(jobRow(sqlite, entry.id)).toMatchObject({
+        nextDueAt: isoInstant(T0 + MINUTE),
+        missedSlots: 0,
+      });
+      const held = runRows(sqlite).find(
+        (run) =>
+          run.jobId === entry.id &&
+          run.occurrenceKey === `slot:${isoInstant(T0)}`,
+      );
+      expect(held).toMatchObject({
+        outcome: "held",
+        stage: "claimed",
+        reasonCode: "blocked_by_open_hold",
+        reasonDetail: "Open hold: evidence_empty",
+        leaseOwner: null,
+        leaseExpiresAt: null,
+      });
+    }
+    expect(
+      sqlite
+        .prepare(`SELECT * FROM content_job_runs WHERE id IN (${assessmentIds.map(() => "?").join(", ")}) ORDER BY id`)
+        .all(...assessmentIds),
+    ).toEqual(assessmentsBefore);
+  });
+
   it("does nothing on a duplicate occurrence and advances the schedule only because the run exists", async () => {
     const { sqlite, database } = testDatabase();
     seedTenant(sqlite, "tenant-a", "fixture-site");

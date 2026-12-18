@@ -5,7 +5,6 @@ import { describe, expect, it } from "vitest";
 import {
   claimManualOccurrence,
   createContentJob,
-  recoverExpiredExecutions,
   type ContentJob,
 } from "@/lib/content-jobs";
 import { isoInstant } from "@/lib/content-job-schedule";
@@ -32,6 +31,7 @@ import {
   readResearchAssessmentJobSummary,
   type ResearchAssessmentJobSummaryStatus,
 } from "@/lib/content-job-research-assessment-summary";
+import { recoverAssessmentRunForTest } from "./helpers/assessment_recovery";
 import { seedTenant, testDatabase } from "./fixtures/fake-d1";
 
 const ADDITIVE_SQL = readFileSync(
@@ -340,10 +340,11 @@ describe("isolated research assessment Jobs summary read model", () => {
       detail: string;
     };
 
-    const recovered = await recoverExpiredExecutions(database, LEASE_EXPIRED_MS);
-    expect(recovered).toHaveLength(1);
-    const recoveryOwner = recovered[0]!.leaseOwner;
-    const recoveryLeaseExpiresAt = recovered[0]!.run.leaseExpiresAt ?? "";
+    const recovered = await recoverAssessmentRunForTest(database, begun.run.id, LEASE_EXPIRED_MS);
+    expect(recovered).not.toBeNull();
+    if (!recovered) return;
+    const recoveryOwner = recovered.leaseOwner;
+    const recoveryLeaseExpiresAt = recovered.run.leaseExpiresAt ?? "";
     const pending = await readResearchAssessmentJobSummary(
       database,
       TENANT,

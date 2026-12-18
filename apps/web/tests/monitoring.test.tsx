@@ -249,6 +249,70 @@ describe("agency monitoring read model", () => {
     expect(delta.marketResearch).toMatchObject({ status: "completed", scopeSource: "crawler_assumed" });
   });
 
+  it("keeps the ordinary latest job-run projection when assessment runs are newer or are the only run", async () => {
+    const { database, sqlite } = testDatabase();
+    const { firstJob } = await seedFixture(sqlite, database);
+    const gammaJob = await createContentJob(
+      database,
+      {
+        customerId: "customer-c",
+        contentKind: "article",
+        instruction: "Assessment-only fixture job",
+        subject: "Assessment-only job",
+        destinationRef: "",
+        locales: ["en"],
+        createdBy: "operator",
+      },
+      NOW,
+    );
+    const insert = sqlite.prepare(
+      `INSERT INTO content_job_runs
+        (id, job_id, definition_revision, definition_json, occurrence_key, trigger, stage, outcome,
+         reason_code, reason_detail, attempt, generation_key, created_at, updated_at, finished_at)
+       VALUES (?, ?, 1, '{}', ?, 'manual', ?, ?, ?, ?, 1, ?, ?, ?, ?)`,
+    );
+    insert.run(
+      "assessment-a",
+      firstJob.id,
+      "research_assessment:req-monitor-a",
+      "research_assessment_held",
+      "held",
+      "research_assessment_result_recorded",
+      "raw assessment internal detail",
+      "gen-assessment-a",
+      iso(NOW + 240_000),
+      iso(NOW + 240_000),
+      iso(NOW + 240_000),
+    );
+    insert.run(
+      "assessment-c",
+      gammaJob.id,
+      "research_assessment:req-monitor-c",
+      "research_assessment_reconciliation_required",
+      "held",
+      "research_assessment_reconciliation_required",
+      "raw reconciliation internal detail",
+      "gen-assessment-c",
+      iso(NOW + 300_000),
+      iso(NOW + 300_000),
+      iso(NOW + 300_000),
+    );
+
+    const monitoring = await readAgencyMonitoring(database, NOW);
+    const alpha = monitoring.rows.find((row) => row.customerId === "customer-a")!;
+    expect(alpha.jobRun).toMatchObject({
+      jobId: firstJob.id,
+      outcome: "succeeded",
+      reasonCode: null,
+    });
+    const alphaJobRunText = JSON.stringify(alpha.jobRun);
+    expect(alphaJobRunText).not.toContain("research_assessment");
+    expect(alphaJobRunText).not.toContain("raw assessment internal detail");
+
+    const gamma = monitoring.rows.find((row) => row.customerId === "customer-c")!;
+    expect(gamma.jobRun).toBeNull();
+  });
+
   it("reads only exact analytics cache endpoints within the literal project prefix", async () => {
     const { database, sqlite } = testDatabase();
     seedCustomer(sqlite, "customer-a");
