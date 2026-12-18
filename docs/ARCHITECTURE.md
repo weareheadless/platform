@@ -50,7 +50,9 @@ nothing else on it; legacy is retired completely, not left running beside the ne
    routes only under a grant (rule 5). GitHub is the code's remote and history: after a publish
    the container pushes the published commit to `main` through the gateway (write limited to the
    tenant's own repository), so rollback is publishing an earlier commit from the same container.
-8. **Content is live data; code is a release.** A site's CMS content (EmDash on platform sites,
+8. **Content is live data; code is a release.** CMS content means **collections**: posts/articles,
+   products, listings, FAQs, media, forms, settings. Page copy (headings, sections, the text of
+   home or about pages) is part of the front's code, not CMS fields. A site's CMS content (EmDash on platform sites,
    the Wix CMS on Wix sites) goes live when it is published in the CMS. It never needs a build, a
    release or the workspace's publish button, and the front reads it on each request. EmDash keeps
    every revision, so undo restores an earlier revision of one entry, guarded against a newer edit.
