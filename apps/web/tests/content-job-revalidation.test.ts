@@ -314,6 +314,89 @@ describe("Q1f re-observe before approval and fresh delivery", () => {
     expect(destination.writeCalls).toBe(1);
   });
 
+  it("re-observes before a draft-authority destination write and blocks a mutated artifact without writing", async () => {
+    // Draft authority (the EmDash shape): no approval, but a fresh write still re-observes.
+    {
+      const { database, feed, destination, deps } = setup();
+      const job = await createContentJob(
+        database,
+        {
+          customerId: "tenant-a",
+          contentKind: "article",
+          instruction: "Write a draft article",
+          subject: "Draft article",
+          destinationRef: "fixture-site",
+          target: { collection: "posts" },
+          locales: ["en"],
+          delivery: "draft",
+          createdBy: "fixture-owner",
+        },
+        FIXED_NOW,
+      );
+      const claimed = await claimManualOccurrence(database, "tenant-a", job.id, {
+        requestId: "revalidation-draft-positive",
+        now: FIXED_NOW,
+      });
+      const result = await drive(database, claimed!.run.id, deps);
+      expect(result.state).toBe("succeeded");
+      expect(feed.observeCount()).toBe(2);
+      expect(destination.writeCalls).toBe(1);
+      expect(destination.writes[0]?.action).toBe("draft");
+      const stored = (await readContentJobRun(database, claimed!.run.id))!;
+      expect(stored.approvalHash).toBeNull();
+      expect(stored.deliveryReceipt).toBeTruthy();
+    }
+
+    // Mutated title/body with the same hash before the fresh draft write: held, no write.
+    {
+      const { database, feed, destination, deps } = setup();
+      const created = await createContentJob(
+        database,
+        {
+          customerId: "tenant-a",
+          contentKind: "article",
+          instruction: "Write a draft article",
+          subject: "Draft article",
+          destinationRef: "fixture-site",
+          target: { collection: "posts" },
+          locales: ["en"],
+          delivery: "draft",
+          createdBy: "fixture-owner",
+        },
+        FIXED_NOW,
+      );
+      const claimed = await claimManualOccurrence(database, "tenant-a", created.id, {
+        requestId: "revalidation-draft-mutated",
+        now: FIXED_NOW,
+      });
+      const run = (await readContentJobRun(database, claimed!.run.id))!;
+      const first = await runContentJob(database, message(run), deps, FIXED_NOW);
+      expect(first.state).toBe("running");
+      const changed = withDocument(verifiedEnvelope(), (document) => {
+        document.title = "Changed title with the same hash";
+        document.body_markdown = "Changed body with the same hash.";
+      });
+      let generationReads = 0;
+      feed.setBehavior((method, pathname) => {
+        if (method === "GET" && pathname.startsWith("/v1/generations/")) {
+          generationReads += 1;
+          if (generationReads === 2) return { status: 200, json: changed };
+        }
+        return null;
+      });
+      const result = await drive(database, claimed!.run.id, deps);
+      expect(generationReads).toBe(2);
+      expect(result.state).toBe("held");
+      expect(result.run!.reasonCode).toBe("artifact_changed");
+      expect(destination.writeCalls).toBe(0);
+      const stored = (await readContentJobRun(database, claimed!.run.id))!;
+      expect(stored.approvalHash).toBeNull();
+      expect(stored.deliveryOperationKey).toBeNull();
+      expect(stored.externalEntryId).toBeNull();
+      expect(stored.deliveryReceipt).toBeNull();
+    }
+  });
+
   it("fails closed when evidence is lost before approval and keeps the original draft", async () => {
     const { database, feed, destination, deps, job, run } = await waitingRun();
     const original = draftState(run);

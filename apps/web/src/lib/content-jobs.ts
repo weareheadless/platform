@@ -1095,6 +1095,10 @@ type StoredEditorialOutput = {
   body: string;
   hash: string;
   fields?: { slot: string; value: string }[];
+  slug?: string;
+  excerpt?: string;
+  seo?: { title?: string; description?: string };
+  image?: { url: string; alt?: string; credit?: string };
 };
 
 type ArtifactVerification =
@@ -1136,7 +1140,7 @@ function frozenDefinitionOf(run: ContentJobRun): FrozenDefinition | null {
 
 function normalizedEditorialOutputs(value: unknown): StoredEditorialOutput[] | null {
   if (!Array.isArray(value) || value.length === 0) return null;
-  const allowed = new Set(["locale", "title", "body", "hash", "fields"]);
+  const allowed = new Set(["locale", "title", "body", "hash", "fields", "slug", "excerpt", "seo", "image"]);
   const outputs: StoredEditorialOutput[] = [];
   for (const entry of value) {
     if (!entry || typeof entry !== "object" || Array.isArray(entry)) return null;
@@ -1164,12 +1168,53 @@ function normalizedEditorialOutputs(value: unknown): StoredEditorialOutput[] | n
         fields.push({ slot: field.slot, value: field.value });
       }
     }
+    let slug: string | undefined;
+    if (record.slug !== undefined) {
+      if (typeof record.slug !== "string") return null;
+      slug = record.slug;
+    }
+    let excerpt: string | undefined;
+    if (record.excerpt !== undefined) {
+      if (typeof record.excerpt !== "string") return null;
+      excerpt = record.excerpt;
+    }
+    let seo: { title?: string; description?: string } | undefined;
+    if (record.seo !== undefined) {
+      if (!record.seo || typeof record.seo !== "object" || Array.isArray(record.seo)) return null;
+      const raw = record.seo as Record<string, unknown>;
+      if (Object.keys(raw).some((key) => key !== "title" && key !== "description")) return null;
+      if (raw.title !== undefined && typeof raw.title !== "string") return null;
+      if (raw.description !== undefined && typeof raw.description !== "string") return null;
+      if (raw.title === undefined && raw.description === undefined) return null;
+      seo = {
+        ...(raw.title !== undefined ? { title: raw.title } : {}),
+        ...(raw.description !== undefined ? { description: raw.description } : {}),
+      };
+    }
+    let image: { url: string; alt?: string; credit?: string } | undefined;
+    if (record.image !== undefined) {
+      if (!record.image || typeof record.image !== "object" || Array.isArray(record.image)) return null;
+      const raw = record.image as Record<string, unknown>;
+      if (Object.keys(raw).some((key) => key !== "url" && key !== "alt" && key !== "credit")) return null;
+      if (typeof raw.url !== "string" || !raw.url) return null;
+      if (raw.alt !== undefined && typeof raw.alt !== "string") return null;
+      if (raw.credit !== undefined && typeof raw.credit !== "string") return null;
+      image = {
+        url: raw.url,
+        ...(raw.alt !== undefined ? { alt: raw.alt } : {}),
+        ...(raw.credit !== undefined ? { credit: raw.credit } : {}),
+      };
+    }
     outputs.push({
       locale: record.locale,
       title: record.title,
       body: record.body,
       hash: record.hash,
       ...(fields !== undefined ? { fields } : {}),
+      ...(slug !== undefined ? { slug } : {}),
+      ...(excerpt !== undefined ? { excerpt } : {}),
+      ...(seo !== undefined ? { seo } : {}),
+      ...(image !== undefined ? { image } : {}),
     });
   }
   return outputs;
@@ -2158,7 +2203,7 @@ export async function runContentJob(
               SET delivery_operation_key = ?1, updated_at = ?2
             WHERE id = ?3 AND lease_owner = ?4 AND outcome = 'running' AND stage = 'draft_projected'
               AND lease_expires_at IS NOT NULL AND lease_expires_at > ?2
-              AND assessment = 'verified' AND artifact_hash = ?5 AND approval_hash = ?5
+              AND assessment = 'verified' AND artifact_hash = ?5 AND approval_hash IS ?13
               AND editorial_post_id = ?6 AND submission_tenant = ?7 AND submission_digest = ?8
               AND locale_outputs_json IS ?9 AND generation_key = ?10 AND definition_json = ?11
               AND delivery_operation_key IS ?12
@@ -2177,6 +2222,7 @@ export async function runContentJob(
           run.generationKey,
           run.definitionJson,
           run.deliveryOperationKey,
+          run.approvalHash,
         )
         .run();
       if (!fence.meta.changes) {

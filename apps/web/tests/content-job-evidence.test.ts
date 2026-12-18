@@ -270,7 +270,9 @@ describe("persisted Editorial evidence through executor and reopened owner proje
           now: FIXED_NOW,
         });
         const result = await drive(database, claimed!.run.id, deps);
-        expect(result.state, entry.name).toBe("succeeded");
+        const expectedState = entry.name === "partial" || entry.name === "corrupt" ? "held" : "succeeded";
+        expect(result.state, entry.name).toBe(expectedState);
+        if (expectedState === "held") expect(result.run?.reasonCode, entry.name).toBe("artifact_unassessed");
         runs[entry.name] = { jobId: job.id, runId: claimed!.run.id };
       }
 
@@ -383,35 +385,47 @@ describe("evidence summary write boundary and migration compatibility", () => {
   it("drops a foreign locale injected by a typed double before writing the DB", async () => {
     const { database, sqlite } = testDatabase();
     seedTenant(sqlite, "tenant-a", "fixture-site");
-    const editorial: EditorialClient = {
-      async submit(input) {
-        return {
-          state: "settled",
-          postId: "post_foreign_locale_double",
-          artifactHash: "sha256:foreign-locale",
-          assessment: "verified",
-          outputs: [
-            {
-              locale: input.locales[0] ?? "en",
-              title: "Double draft",
-              body: "Readable double draft.",
-              hash: "sha256:foreign-locale",
-            },
-          ],
-          evidence: { status: "supported", supported: 2, unassessed: 0, unsupported: 0 },
-          evidenceSummary: {
-            aggregate: { supported: 2, unassessed: 0, unsupported: 0 },
-            locales: [
-              { locale: "fr-FR", supported: 9, unassessed: 0, unsupported: 0 },
-              { locale: "en", supported: 2, unassessed: 0, unsupported: 0 },
-            ],
+    const editorial: EditorialClient = (() => {
+      const draft = {
+        state: "settled" as const,
+        postId: "post_foreign_locale_double",
+        artifactHash: "sha256:foreign-locale",
+        assessment: "verified" as const,
+        outputs: [
+          {
+            locale: "en",
+            title: "Double draft",
+            body: "Readable double draft.",
+            hash: "sha256:foreign-locale",
           },
-        };
-      },
-      async observe() {
-        throw new Error("observe should not be called");
-      },
-    };
+        ],
+        evidence: { status: "supported", supported: 2, unassessed: 0, unsupported: 0 },
+        evidenceSummary: {
+          aggregate: { supported: 2, unassessed: 0, unsupported: 0 },
+          locales: [
+            { locale: "fr-FR", supported: 9, unassessed: 0, unsupported: 0 },
+            { locale: "en", supported: 2, unassessed: 0, unsupported: 0 },
+          ],
+        },
+      };
+      return {
+        async submit(input) {
+          if (input.pinSubmission) {
+            const pinned = await input.pinSubmission(input.mapping.editorialTenant, `fixture-digest:${input.generationKey}`);
+            if (!pinned) {
+              return { state: "held", postId: null, code: "submission_changed", detail: "The pinned Editorial request changed." };
+            }
+          }
+          return {
+            ...draft,
+            outputs: [{ ...draft.outputs[0]!, locale: input.locales[0] ?? "en" }],
+          };
+        },
+        async observe() {
+          return draft;
+        },
+      };
+    })();
     const destination = new CmsDestination();
     const job = await createContentJob(
       database,
@@ -456,8 +470,8 @@ describe("evidence summary write boundary and migration compatibility", () => {
     expect(JSON.parse(raw.editorialEvidenceJson!)).toEqual(expected);
   });
 
-  it("upgrades a pre-0059 run row additively and keeps it readable as unknown", async () => {
-    const migrationName = "0059_content_job_editorial_evidence.sql";
+  it("upgrades a pre-0061 run row additively and keeps it readable as unknown", async () => {
+    const migrationName = "0061_content_job_editorial_evidence.sql";
     const sqlite = new Database(":memory:");
     try {
       sqlite.pragma("foreign_keys = ON");

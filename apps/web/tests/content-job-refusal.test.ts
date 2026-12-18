@@ -106,6 +106,34 @@ function loadFixture(filename: string): ProducerSample {
   return JSON.parse(readFileSync(new URL(filename, FIXTURE_DIR), "utf8")) as ProducerSample;
 }
 
+function expectedArticleOutput(sample: ProducerSample, locale: string) {
+  const artifact = sample.artifacts[locale];
+  if (!artifact) throw new Error(`fixture has no ${locale} artifact`);
+  const envelopeArtifact = sample.envelope.artifacts.find((entry) => entry.locale === locale);
+  const document = envelopeArtifact?.document ?? {};
+  const slug = typeof document.slug === "string" && document.slug ? document.slug : undefined;
+  const excerpt = typeof document.excerpt === "string" && document.excerpt ? document.excerpt : undefined;
+  const metaTitle = typeof document.meta_title === "string" && document.meta_title ? document.meta_title : undefined;
+  const metaDescription =
+    typeof document.meta_description === "string" && document.meta_description ? document.meta_description : undefined;
+  return {
+    locale,
+    title: artifact.title,
+    body: artifact.body_markdown,
+    hash: artifact.content_hash,
+    ...(slug ? { slug } : {}),
+    ...(excerpt ? { excerpt } : {}),
+    ...(metaTitle || metaDescription
+      ? {
+          seo: {
+            ...(metaTitle ? { title: metaTitle } : {}),
+            ...(metaDescription ? { description: metaDescription } : {}),
+          },
+        }
+      : {}),
+  };
+}
+
 function manifestDocument() {
   return {
     schemaVersion: "manifest/1",
@@ -297,13 +325,13 @@ describe("Editorial envelope refusal HTTP -> executor -> Jobs detail", () => {
       aggregate: { supported: 2, unassessed: 0, unsupported: 0 },
       locales: [{ locale: "en", supported: 2, unassessed: 0, unsupported: 0 }],
     });
-    expect(JSON.parse(run.localeOutputsJson ?? "[]")).toEqual([
-      { locale: "en", title: en.title, body: en.body_markdown, hash: en.content_hash },
-    ]);
-    expect(routes.generationReads).toBe(1);
+    expect(JSON.parse(run.localeOutputsJson ?? "[]")).toEqual([expectedArticleOutput(sample, "en")]);
+    expect(routes.generationReads).toBe(2);
     expect(routes.postReads).toBe(0);
     expect(routes.artifactReads).toEqual([]);
-    expect(destination.writeCalls).toBe(0);
+    expect(destination.writeCalls).toBe(1);
+    expect(destination.readCalls).toBe(1);
+    expect(run.deliveryReceipt).not.toBeNull();
 
     state.database = database;
     const html = await renderJob(job.id);
@@ -384,7 +412,7 @@ describe("Editorial envelope refusal HTTP -> executor -> Jobs detail", () => {
       expect(stored.externalEntryId, entry.name).toBeNull();
       expect(stored.deliveryReceipt, entry.name).toBeNull();
       expect(JSON.parse(stored.localeOutputsJson ?? "[]"), entry.name).toEqual([
-        { locale: "en", title: en.title, body: en.body_markdown, hash: en.content_hash },
+        expectedArticleOutput(sample, "en"),
       ]);
       expect(parseEditorialEvidenceSummary(stored.editorialEvidenceJson, ["en"]), entry.name).toEqual({
         aggregate: { supported: 2, unassessed: 0, unsupported: 0 },
@@ -457,9 +485,7 @@ describe("Editorial envelope refusal HTTP -> executor -> Jobs detail", () => {
     );
     expect(stored.approvalHash).toBeNull();
     expect(stored.deliveryReceipt).toBeNull();
-    expect(JSON.parse(stored.localeOutputsJson ?? "[]")).toEqual([
-      { locale: "en", title: en.title, body: en.body_markdown, hash: en.content_hash },
-    ]);
+    expect(JSON.parse(stored.localeOutputsJson ?? "[]")).toEqual([expectedArticleOutput(sample, "en")]);
     expect(parseEditorialEvidenceSummary(stored.editorialEvidenceJson, ["en"])).toEqual({
       aggregate: { supported: 2, unassessed: 0, unsupported: 0 },
       locales: [{ locale: "en", supported: 2, unassessed: 0, unsupported: 0 }],

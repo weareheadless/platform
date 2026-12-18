@@ -859,7 +859,7 @@ describe("observe", () => {
         evidence: { status: "supported", supported: 3, unassessed: 0, unsupported: 0 },
       }),
     }));
-    const result = await clientFor(stub).observe({ generationKey: "key-1", postId: "post_3", locales: ["en-US"] });
+    const result = await clientFor(stub).observe({ contentKind: "article", generationKey: "key-1", postId: "post_3", locales: ["en-US"], tenant: "fixture-editorial" });
     expect(result).toMatchObject({
       state: "settled",
       outputs: [
@@ -1401,10 +1401,10 @@ describe("observe", () => {
     ].join("\n");
     const stub = await stubFor(() => ({
       status: 200,
-      json: envelope({ state: "failed", error: chainError }),
+      json: envelope({ requestId: "post_chain", state: "failed", error: chainError }),
     }));
 
-    const result = await clientFor(stub).observe({ generationKey: "key-1", postId: "post_chain" });
+    const result = await clientFor(stub).observe({ contentKind: "article", generationKey: "key-1", postId: "post_chain", tenant: "fixture-editorial" });
     if (result.state !== "failed") throw new Error(`expected failed, got ${result.state}`);
     expect(result.code).toBe("editorial_failed");
     expect(result.detail).toContain("commandcode: 429");
@@ -1413,9 +1413,9 @@ describe("observe", () => {
 
     const longStub = await stubFor(() => ({
       status: 200,
-      json: envelope({ state: "failed", error: "x".repeat(2500) }),
+      json: envelope({ requestId: "post_long", state: "failed", error: "x".repeat(2500) }),
     }));
-    const long = await clientFor(longStub).observe({ generationKey: "key-1", postId: "post_long" });
+    const long = await clientFor(longStub).observe({ contentKind: "article", generationKey: "key-1", postId: "post_long", tenant: "fixture-editorial" });
     if (long.state !== "failed") throw new Error(`expected failed, got ${long.state}`);
     expect(long.detail).toHaveLength(2000);
   });

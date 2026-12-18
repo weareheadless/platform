@@ -288,10 +288,11 @@ describe("the executor with the real clients", () => {
     const claimed = await claimManualOccurrence(database, "tenant-a", job.id, { requestId: "request-missing-evidence", now: FIXED_NOW });
     const result = await drive(database, claimed!.run.id, deps);
 
-    expect(result.state).toBe("succeeded");
+    expect(result.state).toBe("held");
+    expect(result.run?.reasonCode).toBe("artifact_unassessed");
     const stored = (await readContentJobRun(database, claimed!.run.id))!;
     expect(stored.assessment).toBe("unassessed");
-    expect(stored.outcome).toBe("succeeded");
+    expect(stored.outcome).toBe("held");
     expect(JSON.parse(stored.localeOutputsJson ?? "[]")).toEqual([
       { locale: "en", title: "What is on the winter menu", body: "Soup, and more soup.", hash: "sha256:artifact-en" },
     ]);
@@ -377,7 +378,8 @@ describe("the executor with the real clients", () => {
     const stored = (await readContentJobRun(database, claimed!.run.id))!;
     expect(stored.assessment).toBe("verified");
     expect(stored.submissionTenant).toBe("fixture-site-editorial");
-    expect(stub.requests.filter((request) => request.pathname === "/v1/generations/post_pinned")).toHaveLength(1);
+    // One observation after the queued submit, then one fresh re-observation before the draft write.
+    expect(stub.requests.filter((request) => request.pathname === "/v1/generations/post_pinned")).toHaveLength(2);
   });
 
   it("fails closed for an unpinned legacy pending run without substituting the mapping", async () => {

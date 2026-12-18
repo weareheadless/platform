@@ -23,7 +23,7 @@ clients over their deployed contracts (`apps/web/src/lib/evidence-client.ts`,
 | Evidence provider client (two calls) | `apps/web/src/lib/evidence-client.ts` | implemented against the deployed contract |
 | Editorial client (submit + observe) | `apps/web/src/lib/editorial-client.ts` | implemented against the deployed contract |
 | Mapping columns | `migrations/0031_content_job_mappings.sql` | additive, nullable |
-| Editorial evidence counts on runs | `migrations/0059_content_job_editorial_evidence.sql` | additive nullable `editorial_evidence_json` |
+| Editorial evidence counts on runs | `migrations/0061_content_job_editorial_evidence.sql` | additive nullable `editorial_evidence_json` |
 | Assistant routing rule and `content_job_create` tool | `apps/web/src/lib/content-job-routing.ts`, `webmaster.ts` | implemented |
 | Jobs list and detail | `apps/web/src/app/c/[customerId]/jobs/` | implemented |
 | Run now, pause/resume, approve, reconcile delivery | `apps/web/src/app/c/[customerId]/jobs/actions.ts` | implemented |
@@ -110,7 +110,7 @@ clients over their deployed contracts (`apps/web/src/lib/evidence-client.ts`,
   copy is bounded and local; arbitrary producer refusal rationale and `error` prose are never
   displayed.
 - Editorial evidence counts are persisted alongside the assessment (migration
-  `0059_content_job_editorial_evidence.sql`, a nullable additive `editorial_evidence_json` column
+  `0061_content_job_editorial_evidence.sql`, a nullable additive `editorial_evidence_json` column
   that upgrades existing rows without rewriting them).
   The stored summary holds only safe non-negative integer aggregate counts, requested normalized
   locale counts in requested order, and one bounded block reason. The write boundary filters the
@@ -151,8 +151,9 @@ clients over their deployed contracts (`apps/web/src/lib/evidence-client.ts`,
   `definition.contentKind` and `definition.locales`, and any missing/changed identity pin fails
   closed before the external call. The current answer must be `assessment:"verified"` with no
   refusal, the same artifact hash as the stored draft, and exact persisted outputs (locale, title,
-  body, hash, and typed `fields` slots/values). Stale/unassessed/held/refused answers, changed
-  hash/outputs including same-hash typed-field changes, pending observations, outages and
+  body, hash, typed `fields` slots/values, and article metadata `slug`, `excerpt`, SEO pair and
+  featured image). Stale/unassessed/held/refused answers, changed
+  hash/outputs including same-hash typed-field or metadata changes, pending observations, outages and
   malformed responses never record approval or enter delivery. The owner sees bounded local copy
   and reason codes only, never producer rationale or raw client detail. The stored draft outputs,
   hash, evidence counts and pins are preserved.

@@ -26,6 +26,10 @@ type ArtifactBody = {
   content_hash: string;
   title: string;
   body_markdown: string;
+  slug?: string;
+  excerpt?: string;
+  meta_title?: string;
+  meta_description?: string;
   evidence?: { status?: string };
   [key: string]: unknown;
 };
@@ -115,6 +119,26 @@ function artifactOf(sample: QualityWireSample, locale: string): ArtifactBody {
   const artifact = sample.artifacts[locale];
   if (!artifact) throw new Error(`fixture ${sample.caseId} has no ${locale} artifact`);
   return artifact;
+}
+
+function expectedArticleOutput(sample: QualityWireSample, locale: string) {
+  const artifact = artifactOf(sample, locale);
+  return {
+    locale,
+    title: artifact.title,
+    body: artifact.body_markdown,
+    hash: artifact.content_hash,
+    ...(artifact.slug ? { slug: artifact.slug } : {}),
+    ...(artifact.excerpt ? { excerpt: artifact.excerpt } : {}),
+    ...(artifact.meta_title || artifact.meta_description
+      ? {
+          seo: {
+            ...(artifact.meta_title ? { title: artifact.meta_title } : {}),
+            ...(artifact.meta_description ? { description: artifact.meta_description } : {}),
+          },
+        }
+      : {}),
+  };
 }
 
 type Observed = {
@@ -211,14 +235,7 @@ describe("quality-wire producer contract through HttpEditorialClient.observe", (
       artifactHash: en.content_hash,
     });
     if (run.result.state !== "settled") throw new Error(`expected settled, got ${run.result.state}`);
-    expect(run.result.outputs).toEqual([
-      {
-        locale: "en",
-        title: en.title,
-        body: en.body_markdown,
-        hash: en.content_hash,
-      },
-    ]);
+    expect(run.result.outputs).toEqual([expectedArticleOutput(sample, "en")]);
   });
 
   it("verifies the paired control with es-419 requested first (reversed order)", async () => {
@@ -271,14 +288,7 @@ describe("quality-wire producer contract through HttpEditorialClient.observe", (
     });
     if (run.result.state !== "settled") throw new Error(`expected settled, got ${run.result.state}`);
     expect(run.result.evidence).toMatchObject({ status: "partial", unassessed: 1 });
-    expect(run.result.outputs).toEqual([
-      {
-        locale: "en",
-        title: en.title,
-        body: en.body_markdown,
-        hash: en.content_hash,
-      },
-    ]);
+    expect(run.result.outputs).toEqual([expectedArticleOutput(sample, "en")]);
     expect(run.result.outputs[0]?.body.length).toBeGreaterThan(0);
   });
 
