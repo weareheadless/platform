@@ -14,7 +14,12 @@
  * - `GET /v1/generations/{postId}` is the only state read. There is no read-by-key route.
  * - The envelope's typed `document` is `{}` on older rows. `title`/`body_markdown` are only on
  *   `GET /v1/posts/{postId}/artifact/{locale}`, so an empty document is one GET per locale.
- * - A typed refusal is only on `GET /v1/posts/{postId}`, never on the envelope.
+ * - A typed refusal may be projected on the generation envelope (`envelope.refusal`) on refused
+ *   or held responses. It is authoritative and is honoured before any raw `/posts` lookup: the
+ *   stored post can still report a stale ready or published/verified clearance after retained
+ *   evidence is gone. Clean results omit the field entirely; only an absent field keeps the
+ *   legacy best-effort `GET /v1/posts/{postId}` fallback. Any present malformed value still fails
+ *   closed.
  *
  * `assessment` is read from those fields, never from the fact that a call succeeded. See
  * `deriveAssessment`.
@@ -30,7 +35,12 @@ import { writableSlots } from "./content-destinations";
 import type { ContentJobMapping } from "./content-job-mapping";
 import { readOwnerContentContext, type OwnerContentContext, type OwnerContextRead } from "./content-job-context";
 import type { D1Database } from "./d1";
-import { localeEvidenceMatches } from "./editorial-evidence";
+import {
+  localeEvidenceMatches,
+  summarizeEditorialEvidence,
+  type EditorialEvidenceBlockReason,
+  type EditorialEvidenceSummary,
+} from "./editorial-evidence";
 import { isSafeHttpUrl, listResearchFindings } from "./research";
 
 const DEFAULT_TIMEOUT_MS = 15_000;
@@ -92,9 +102,16 @@ type Envelope = {
   artifacts?: unknown;
   evidence?: unknown;
   error?: unknown;
+  refusal?: unknown;
 };
 
-type Refusal = { decision?: unknown; reason?: unknown; rationale?: unknown };
+type Refusal = {
+  decision?: unknown;
+  reason?: unknown;
+  rationale?: unknown;
+  retryable?: unknown;
+  stage?: unknown;
+};
 
 type EditorialOptions = {
   settings: () => Promise<EditorialSettings | null>;
@@ -577,6 +594,80 @@ export function deriveAssessment(
   return completeSupportedEvidence ? "verified" : "unassessed";
 }
 
+/** A bounded, server-owned reason why an assessment could not be verified. */
+function assessmentBlockReason(input: {
+  baseAssessment: Assessment;
+  assessment: Assessment;
+  statuses: string[];
+  evidence: EnvelopeEvidence | undefined;
+  outcome: string | null;
+  localeSetComplete: boolean;
+  localeEvidenceComplete: boolean;
+}): EditorialEvidenceBlockReason | undefined {
+  const { baseAssessment, assessment, statuses, evidence, outcome, localeSetComplete, localeEvidenceComplete } = input;
+  if (assessment === "verified") return undefined;
+  if (assessment === "held") return "assessment_held";
+  if (baseAssessment === "verified" && !localeEvidenceComplete) return "locale_evidence_incomplete";
+
+  const status = evidence?.status;
+  if (status === "partial") return "evidence_partial";
+  if (status === "unsupported") return "evidence_unsupported";
+  if (status === "none") return "evidence_unavailable";
+  if (status !== "supported") return "evidence_status_unknown";
+
+  const supported = evidence?.supported;
+  const unassessed = evidence?.unassessed;
+  const unsupported = evidence?.unsupported;
+  if (unassessed !== undefined && unassessed > 0) return "evidence_partial";
+  if (unsupported !== undefined && unsupported > 0) return "evidence_unsupported";
+  if (supported === undefined || unassessed === undefined || unsupported === undefined) return "evidence_counts_unknown";
+  if (supported <= 0) return "evidence_insufficient";
+  if (!localeSetComplete || !localeEvidenceComplete) return "locale_evidence_incomplete";
+  if (outcome !== "completed") return "outcome_incomplete";
+  if (statuses.length === 0 || !statuses.every((value) => value === "verified")) return "artifact_not_verified";
+  return "evidence_not_supported";
+}
+
+/**
+ * Read the typed refusal from the generation envelope. The producer omits `refusal` entirely for
+ * clean results, so only an absent property can use the legacy path. Any present value that is
+ * not a well-formed refusal (null, {}, array, scalar, blank fields) still fails closed.
+ */
+function envelopeRefusalOf(envelope: Envelope): { reason: string } | null {
+  if (!Object.prototype.hasOwnProperty.call(envelope, "refusal")) return null;
+  const value = envelope.refusal;
+  if (!value || typeof value !== "object" || Array.isArray(value)) return { reason: "" };
+  const record = value as Record<string, unknown>;
+  const decision = typeof record.decision === "string" ? record.decision.trim().toLowerCase() : "";
+  const reason = typeof record.reason === "string" ? record.reason.trim() : "";
+  if (decision !== "refuse" || !reason) return { reason: "" };
+  return { reason };
+}
+
+/**
+ * Bounded, server-owned words for an envelope refusal. The producer's rationale and error strings
+ * are deliberately not copied: they are prose, may name producer internals, and have no place in
+ * owner-facing job detail. Only the exact evidence refusal gets its own safe explanation.
+ */
+function refusalExplanation(reason: string): {
+  code: "evidence_unavailable" | "editorial_held";
+  detail: string;
+  evidenceReason: EditorialEvidenceBlockReason;
+} {
+  if (reason === "evidence_unavailable") {
+    return {
+      code: "evidence_unavailable",
+      detail: "Editorial refused this content because its retained source evidence is missing or unreadable. The readable draft is kept, but it cannot be verified, approved or delivered.",
+      evidenceReason: "evidence_unavailable",
+    };
+  }
+  return {
+    code: "editorial_held",
+    detail: "Editorial refused this content. The readable draft is kept, but it cannot be verified, approved or delivered.",
+    evidenceReason: "assessment_held",
+  };
+}
+
 type Attempt =
   | { state: "response"; status: number; body: unknown }
   | { state: "timeout" }
@@ -997,37 +1088,45 @@ export class HttpEditorialClient implements EditorialClient {
     // the whole chain visible. Editorial redacts provider keys before storing post.error.
     const error = safe(envelope.error, 2000);
     const outcome = typeof envelope.outcome === "string" ? envelope.outcome : null;
+    const envelopeRefusal = envelopeRefusalOf(envelope);
+    const refused = envelopeRefusal ? refusalExplanation(envelopeRefusal.reason) : null;
 
-    if (state === "failed" || state === "cancelled") {
-      return {
-        state: "failed",
-        postId,
-        // The service's failures are prose; an evidence-provider prefix is the one typed part.
-        code: /^evidence_[a-z_]+/.test(error) ? error.match(/^evidence_[a-z_]+/)![0] : "editorial_failed",
-        detail: error || `Editorial ended this post as ${state}.`,
-      };
-    }
+    if (!refused) {
+      if (state === "failed" || state === "cancelled") {
+        return {
+          state: "failed",
+          postId,
+          // The service's failures are prose; an evidence-provider prefix is the one typed part.
+          code: /^evidence_[a-z_]+/.test(error) ? error.match(/^evidence_[a-z_]+/)![0] : "editorial_failed",
+          detail: error || `Editorial ended this post as ${state}.`,
+        };
+      }
 
-    if (state === "held") {
-      const refusal = await this.refusalFor(settings, postId);
-      const reason = refusal && refusal.decision === "refuse"
-        ? [safe(refusal.reason, 60), safe(refusal.rationale, 240)].filter(Boolean).join(": ")
-        : "";
-      return {
-        state: "held",
-        postId,
-        code: "editorial_held",
-        detail: reason || error || "Editorial held this post for a person.",
-      };
-    }
+      if (state === "held") {
+        const refusal = await this.refusalFor(settings, postId);
+        const reason = refusal && refusal.decision === "refuse"
+          ? [safe(refusal.reason, 60), safe(refusal.rationale, 240)].filter(Boolean).join(": ")
+          : "";
+        return {
+          state: "held",
+          postId,
+          code: "editorial_held",
+          detail: reason || error || "Editorial held this post for a person.",
+        };
+      }
 
-    if (state !== "ready" && state !== "awaiting_approval" && state !== "published") {
-      return { state: "running", postId, ...(state === "queued"
-        ? { code: "editorial_queued", detail: "Waiting in Editorial's queue." } : {}) };
+      if (state !== "ready" && state !== "awaiting_approval" && state !== "published") {
+        return { state: "running", postId, ...(state === "queued"
+          ? { code: "editorial_queued", detail: "Waiting in Editorial's queue." } : {}) };
+      }
+    } else if (state !== "ready" && state !== "awaiting_approval" && state !== "published" && state !== "held") {
+      // A refusal without an artifact-bearing projection is still terminal and never retried.
+      return { state: "held", postId, code: refused.code, detail: refused.detail };
     }
 
     const parsedArtifacts = artifactsOf(envelope.artifacts);
     if ("detail" in parsedArtifacts) {
+      if (refused) return { state: "held", postId, code: refused.code, detail: refused.detail };
       return {
         state: "failed",
         postId,
@@ -1037,6 +1136,7 @@ export class HttpEditorialClient implements EditorialClient {
     }
     const artifacts = parsedArtifacts.artifacts;
     if (!artifacts.length) {
+      if (refused) return { state: "held", postId, code: refused.code, detail: refused.detail };
       return {
         state: "failed",
         postId,
@@ -1105,8 +1205,9 @@ export class HttpEditorialClient implements EditorialClient {
       }
       let hash = envelopeHash.hash;
 
-      if (!title && !body) {
-        // The only read that reliably yields text: `document` is `{}` on older rows.
+      if (!title && !body && !refused) {
+        // The only read that reliably yields text: `document` is `{}` on older rows. A refused
+        // envelope never falls back to the stale raw artifact route.
         const read = await this.call(
           settings,
           `/v1/posts/${encodeURIComponent(postId)}/artifact/${encodeURIComponent(artifactLocale)}`,
@@ -1226,6 +1327,7 @@ export class HttpEditorialClient implements EditorialClient {
       }
 
       if (!hash) {
+        if (refused) return { state: "held", postId, code: refused.code, detail: refused.detail };
         return {
           state: "failed",
           postId,
@@ -1254,11 +1356,43 @@ export class HttpEditorialClient implements EditorialClient {
     const primary = ordered.find((output) => /^en(-|$)/i.test(output.locale)) ?? ordered[0]!;
     const statuses = artifacts.map(({ artifact }) => textOf(artifact.status) || "draft");
     const evidence = evidenceOf(envelope.evidence);
+    if (refused) {
+      // Envelope refusal wins over every status the envelope or stale raw post carries, including
+      // published history or a contradictory `verified` artifact. The draft stays readable and
+      // the evidence counts stay recorded, but the assessment is held and never approvable.
+      return {
+        state: "settled",
+        postId,
+        artifactHash: primary.hash,
+        assessment: "held",
+        outputs: ordered,
+        evidence,
+        evidenceSummary: {
+          ...summarizeEditorialEvidence(envelope.evidence, requested.normalized),
+          assessmentReason: refused.evidenceReason,
+        },
+        code: refused.code,
+        detail: refused.detail,
+      };
+    }
     const baseAssessment = deriveAssessment(statuses, evidence, outcome, localeSetComplete);
     const localeEvidenceComplete =
       requested.known
       && localeEvidenceMatches(envelope.evidence, requested.original.map((locale) => wireLocale(locale)));
     const assessment = baseAssessment === "verified" && !localeEvidenceComplete ? "unassessed" : baseAssessment;
+    const reason = assessmentBlockReason({
+      baseAssessment,
+      assessment,
+      statuses,
+      evidence,
+      outcome,
+      localeSetComplete,
+      localeEvidenceComplete,
+    });
+    const evidenceSummary: EditorialEvidenceSummary = {
+      ...summarizeEditorialEvidence(envelope.evidence, requested.normalized),
+      ...(reason ? { assessmentReason: reason } : {}),
+    };
 
     return {
       state: "settled",
@@ -1267,13 +1401,15 @@ export class HttpEditorialClient implements EditorialClient {
       assessment,
       outputs: ordered,
       evidence,
+      evidenceSummary,
       ...(assessment === "held" ? { code: "editorial_held", detail: error || "An artifact was held." } : {}),
     };
   }
 
   private async refusalFor(settings: EditorialSettings, postId: string): Promise<Refusal | null> {
-    // A refusal is only on the post read. It is best effort: a failed read must not turn a
-    // held post into a different state.
+    // Legacy fallback when the envelope carries no refusal: a held post may still have a typed
+    // refusal only on the raw post read. It is best effort: a failed read must not turn a held
+    // post into a different state.
     const read = await this.call(settings, `/v1/posts/${encodeURIComponent(postId)}`, { method: "GET" });
     if (read.state !== "response" || read.status < 200 || read.status > 299) return null;
     const body = read.body as { id?: unknown; refusal?: unknown } | null;

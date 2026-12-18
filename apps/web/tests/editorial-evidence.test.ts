@@ -1,7 +1,11 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
-import { localeEvidenceMatches } from "@/lib/editorial-evidence";
+import {
+  localeEvidenceMatches,
+  parseEditorialEvidenceSummary,
+  summarizeEditorialEvidence,
+} from "@/lib/editorial-evidence";
 
 /**
  * Standalone tests for the per-locale evidence completeness helper. The producer samples are
@@ -69,6 +73,108 @@ function mutated(mutate: (evidence: EvidenceRecord) => void): EvidenceRecord {
   mutate(evidence);
   return evidence;
 }
+
+describe("evidence summary persistence shape", () => {
+  it("keeps safe counts only, preserves explicit zeros, and orders requested locale keys", () => {
+    const raw = {
+      status: "partial",
+      supported: 4,
+      unassessed: 0,
+      unsupported: 0,
+      needs_input: [{ quote: "SECRET_QUOTE", credential: "sk-secret" }],
+      advisory: [{ text: "SECRET_ADVISORY" }],
+      note: "SECRET_PRODUCER_STRING",
+      locales: {
+        "fr-FR": { status: "supported", supported: 9, unassessed: 0, unsupported: 0 },
+        "es-419": { status: "partial", supported: 2, unassessed: 0, unsupported: 0, quote: "SECRET_LOCALE" },
+        en: { status: "supported", supported: 2, unassessed: 0, unsupported: 0 },
+      },
+    };
+    const summary = summarizeEditorialEvidence(raw, ["es-419", "en"]);
+    expect(summary).toEqual({
+      aggregate: { supported: 4, unassessed: 0, unsupported: 0 },
+      locales: [
+        { locale: "es-419", supported: 2, unassessed: 0, unsupported: 0 },
+        { locale: "en", supported: 2, unassessed: 0, unsupported: 0 },
+      ],
+    });
+    const serialized = JSON.stringify(summary);
+    for (const forbidden of ["fr-FR", "SECRET", "sk-secret", "partial", "status", "quote"]) {
+      expect(serialized).not.toContain(forbidden);
+    }
+  });
+
+  it("leaves malformed or unknown counts absent while keeping explicit zeroes", () => {
+    expect(summarizeEditorialEvidence(null, ["en"])).toEqual({ aggregate: {}, locales: [] });
+    expect(summarizeEditorialEvidence("supported", ["en"])).toEqual({ aggregate: {}, locales: [] });
+
+    const summary = summarizeEditorialEvidence(
+      {
+        status: 42,
+        supported: "4",
+        unassessed: 0,
+        unsupported: -1,
+        locales: {
+          en: { supported: true, unassessed: 0, unsupported: 1.5 },
+          "es-419": "not-an-object",
+        },
+      },
+      ["en", "es-419"],
+    );
+    expect(summary).toEqual({
+      aggregate: { unassessed: 0 },
+      locales: [
+        { locale: "en", unassessed: 0 },
+        { locale: "es-419" },
+      ],
+    });
+    expect(JSON.stringify(summary)).not.toContain("not-an-object");
+  });
+
+  it("parses persisted summaries defensively, dropping foreign locale keys, bad reason strings and raw fields", () => {
+    expect(parseEditorialEvidenceSummary(null)).toBeNull();
+    expect(parseEditorialEvidenceSummary(undefined)).toBeNull();
+    expect(parseEditorialEvidenceSummary("")).toBeNull();
+    expect(parseEditorialEvidenceSummary("{not json")).toBeNull();
+    expect(parseEditorialEvidenceSummary("null")).toBeNull();
+    expect(parseEditorialEvidenceSummary("[]")).toBeNull();
+
+    const stored = JSON.stringify({
+      aggregate: { supported: 2, unassessed: 0, unsupported: "0", quote: "SECRET_AGGREGATE" },
+      locales: [
+        { locale: "fr-FR", supported: 9, unassessed: 0, unsupported: 0 },
+        { locale: "en-us", supported: 2, unassessed: 0, unsupported: 0, quote: "SECRET_LOCALE" },
+        { locale: "en-us", supported: 99 },
+        { locale: "EN-US", supported: 5 },
+        { locale: "es-419", supported: 0 },
+      ],
+      assessmentReason: "producer_says_any_string",
+      note: "SECRET_NOTE",
+    });
+    const parsed = parseEditorialEvidenceSummary(stored, ["en-US", "es-419"]);
+    expect(parsed).toEqual({
+      aggregate: { supported: 2, unassessed: 0 },
+      locales: [
+        { locale: "en-us", supported: 2, unassessed: 0, unsupported: 0 },
+        { locale: "es-419", supported: 0 },
+      ],
+    });
+    const serialized = JSON.stringify(parsed);
+    for (const forbidden of ["SECRET", "fr-FR", "producer_says_any_string", "quote"]) {
+      expect(serialized).not.toContain(forbidden);
+    }
+
+    const validReason = parseEditorialEvidenceSummary(
+      JSON.stringify({ aggregate: { supported: 0, unassessed: 1 }, locales: [], assessmentReason: "evidence_partial" }),
+      ["en"],
+    );
+    expect(validReason).toEqual({
+      aggregate: { supported: 0, unassessed: 1 },
+      locales: [],
+      assessmentReason: "evidence_partial",
+    });
+  });
+});
 
 describe("localeEvidenceMatches", () => {
   it("accepts the producer verified samples in requested locale order", () => {

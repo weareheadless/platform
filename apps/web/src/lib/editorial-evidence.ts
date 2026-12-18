@@ -12,6 +12,140 @@
  * malformed containers and duplicate locale aliases are all rejected.
  */
 
+export type EditorialEvidenceCounts = {
+  supported?: number;
+  unassessed?: number;
+  unsupported?: number;
+};
+
+export type EditorialLocaleEvidenceSummary = EditorialEvidenceCounts & {
+  locale: string;
+};
+
+export const EVIDENCE_BLOCK_REASONS = [
+  "assessment_held",
+  "evidence_partial",
+  "evidence_unsupported",
+  "evidence_unavailable",
+  "evidence_status_unknown",
+  "evidence_counts_unknown",
+  "evidence_insufficient",
+  "locale_evidence_incomplete",
+  "outcome_incomplete",
+  "artifact_not_verified",
+  "evidence_not_supported",
+] as const;
+
+export type EditorialEvidenceBlockReason = (typeof EVIDENCE_BLOCK_REASONS)[number];
+
+/** Safe persisted evidence summary: counts, requested locales, and a bounded reason code only. */
+export type EditorialEvidenceSummary = {
+  aggregate: EditorialEvidenceCounts;
+  locales: EditorialLocaleEvidenceSummary[];
+  assessmentReason?: EditorialEvidenceBlockReason;
+};
+
+const COUNT_FIELDS = ["supported", "unassessed", "unsupported"] as const;
+const WIRE_LOCALE_TAG = /^[a-z]{2,3}(-[a-z0-9]{2,8}){0,3}$/;
+const MAX_SUMMARY_LOCALES = 8;
+
+function summaryLocaleTag(value: unknown): string | null {
+  if (typeof value !== "string") return null;
+  if (!value || value !== value.trim() || value !== value.toLowerCase()) return null;
+  return WIRE_LOCALE_TAG.test(value) ? value : null;
+}
+
+function safeCountsOf(value: unknown): EditorialEvidenceCounts {
+  if (!isPlainObject(value)) return {};
+  const counts: EditorialEvidenceCounts = {};
+  for (const field of COUNT_FIELDS) {
+    const count = value[field];
+    if (typeof count === "number" && Number.isSafeInteger(count) && count >= 0) counts[field] = count;
+  }
+  return counts;
+}
+
+/**
+ * Extract only the safe evidence proof from an unparsed producer envelope evidence object. Counts
+ * keep explicit zeros and leave missing/malformed counts absent. Locale keys are emitted only for
+ * the requested normalized wire locales, in requested order; foreign keys, raw quotes, credentials,
+ * producer status strings and every other field are dropped.
+ */
+export function summarizeEditorialEvidence(
+  rawEvidence: unknown,
+  requestedWireLocales: readonly string[],
+): EditorialEvidenceSummary {
+  const aggregate = isPlainObject(rawEvidence) ? safeCountsOf(rawEvidence) : {};
+  const locales: EditorialLocaleEvidenceSummary[] = [];
+  const requested = Array.isArray(requestedWireLocales) ? requestedWireLocales.slice(0, MAX_SUMMARY_LOCALES) : [];
+  if (isPlainObject(rawEvidence) && isPlainObject(rawEvidence.locales)) {
+    const rawLocales = rawEvidence.locales;
+    const seen = new Set<string>();
+    for (const value of requested) {
+      const locale = summaryLocaleTag(value);
+      if (!locale || seen.has(locale)) continue;
+      seen.add(locale);
+      if (!Object.prototype.hasOwnProperty.call(rawLocales, locale)) continue;
+      locales.push({ locale, ...safeCountsOf(rawLocales[locale]) });
+    }
+  }
+  return { aggregate, locales };
+}
+
+/**
+ * Decode a stored evidence summary defensively. Invalid JSON becomes null; malformed counts become
+ * absent; explicit zeros remain zeros; unknown reason codes and foreign/unbounded locale keys are
+ * dropped. Passing the requested locales also filters anything outside that set.
+ */
+export function parseEditorialEvidenceSummary(
+  value: unknown,
+  allowedLocales?: readonly string[],
+): EditorialEvidenceSummary | null {
+  let parsed: unknown = value;
+  if (typeof value === "string") {
+    if (!value.trim()) return null;
+    try {
+      parsed = JSON.parse(value);
+    } catch {
+      return null;
+    }
+  }
+  if (!isPlainObject(parsed)) return null;
+
+  const aggregate = safeCountsOf(parsed.aggregate);
+  const allowed = allowedLocales
+    ? new Set(
+        allowedLocales
+          .slice(0, MAX_SUMMARY_LOCALES)
+          .map((locale) => (typeof locale === "string" ? locale.trim().toLowerCase() : ""))
+          .filter((locale) => WIRE_LOCALE_TAG.test(locale)),
+      )
+    : null;
+  const locales: EditorialLocaleEvidenceSummary[] = [];
+  if (Array.isArray(parsed.locales)) {
+    const seen = new Set<string>();
+    for (const entry of parsed.locales) {
+      if (!isPlainObject(entry)) continue;
+      const locale = summaryLocaleTag(entry.locale);
+      if (!locale || seen.has(locale)) continue;
+      if (allowed && !allowed.has(locale)) continue;
+      seen.add(locale);
+      locales.push({ locale, ...safeCountsOf(entry) });
+      if (locales.length >= MAX_SUMMARY_LOCALES) break;
+    }
+  }
+  const candidateReason = parsed.assessmentReason;
+  const assessmentReason =
+    typeof candidateReason === "string" && (EVIDENCE_BLOCK_REASONS as readonly string[]).includes(candidateReason)
+      ? (candidateReason as EditorialEvidenceBlockReason)
+      : undefined;
+  return {
+    aggregate,
+    locales,
+    ...(assessmentReason ? { assessmentReason } : {}),
+  };
+}
+
 function isPlainObject(value: unknown): value is Record<string, unknown> {
   if (value === null || typeof value !== "object" || Array.isArray(value)) return false;
   const prototype = Object.getPrototypeOf(value);

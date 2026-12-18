@@ -46,6 +46,7 @@ import { readProfile } from "./profile";
 import type { ContentJobMapping, MappingResult } from "./content-job-mapping";
 import { readContentJobMapping } from "./content-job-mapping";
 import { productionEditorialClient } from "./editorial-client";
+import { parseEditorialEvidenceSummary, type EditorialEvidenceSummary } from "./editorial-evidence";
 import { productionEvidenceProviderClient } from "./evidence-client";
 import { contentDestinationFor } from "./content-destination-registry";
 import { setting } from "./env";
@@ -123,6 +124,8 @@ export type ContentJobRun = {
   editorialPostId: string | null;
   artifactHash: string | null;
   assessment: "verified" | "unassessed" | "held" | null;
+  /** Safe evidence counts and bounded blocked-assessment reason, JSON-encoded; null on legacy rows. */
+  editorialEvidenceJson: string | null;
   localeOutputsJson: string | null;
   /** The destination's `resolve` schema, as reported; null when it reported none. */
   destinationSchemaJson: string | null;
@@ -280,6 +283,8 @@ export type EditorialGeneration =
       assessment: "verified" | "unassessed" | "held";
       outputs: EditorialOutput[];
       evidence?: EditorialEvidence;
+      /** Safe persisted summary: aggregate counts, requested locale counts, bounded reason. */
+      evidenceSummary?: EditorialEvidenceSummary;
       code?: string;
       detail?: string;
     }
@@ -355,7 +360,8 @@ const RUN_COLUMNS = `id, job_id AS jobId, definition_revision AS definitionRevis
   provider_manifest_id AS providerManifestId,
   provider_manifest_hash AS providerManifestHash, provider_manifest_item_count AS providerManifestItemCount,
   provider_gaps_json AS providerGapsJson, editorial_post_id AS editorialPostId,
-  artifact_hash AS artifactHash, assessment, locale_outputs_json AS localeOutputsJson,
+  artifact_hash AS artifactHash, assessment, editorial_evidence_json AS editorialEvidenceJson,
+  locale_outputs_json AS localeOutputsJson,
   destination_schema_json AS destinationSchemaJson,
   approval_hash AS approvalHash, approval_actor AS approvalActor,
   delivery_operation_key AS deliveryOperationKey, external_entry_id AS externalEntryId,
@@ -378,6 +384,26 @@ function parseJson<T>(value: string | null, fallback: T): T {
   } catch {
     return fallback;
   }
+}
+
+function frozenRequestedLocales(definition: FrozenDefinition): string[] {
+  if (Array.isArray(definition.locales) && definition.locales.length) return definition.locales;
+  return Array.isArray(definition.brief?.locales) ? definition.brief.locales : [];
+}
+
+function serializedEvidenceSummary(
+  generation: Extract<EditorialGeneration, { state: "settled" }>,
+  requestedLocales: readonly string[],
+): string | null {
+  // The write boundary filters against the frozen run definition, not only the HTTP client or
+  // Jobs detail view: a typed double or tampered client summary must not persist foreign locales.
+  const direct = parseEditorialEvidenceSummary(generation.evidenceSummary, requestedLocales);
+  if (direct) return JSON.stringify(direct);
+  if (generation.evidence) {
+    const fallback = parseEditorialEvidenceSummary({ aggregate: generation.evidence, locales: [] }, requestedLocales);
+    if (fallback) return JSON.stringify(fallback);
+  }
+  return null;
 }
 
 export function jobFromRow(row: JobRow): ContentJob {
@@ -853,6 +879,7 @@ const BLOCKING_HOLDS = new Set([
   "destination_revision_conflict",
   "artifact_unassessed",
   "artifact_held",
+  "evidence_unavailable",
   "locale_not_delivered",
   "destination_locale_unmapped",
   "approval_required",
@@ -1136,6 +1163,7 @@ const ALLOWED_UPDATE_COLUMNS = new Set([
   "editorial_post_id",
   "artifact_hash",
   "assessment",
+  "editorial_evidence_json",
   "locale_outputs_json",
   "destination_schema_json",
   "approval_hash",
@@ -1687,6 +1715,7 @@ export async function runContentJob(
           editorial_post_id: generation.postId,
           artifact_hash: generation.artifactHash,
           assessment: generation.assessment,
+          editorial_evidence_json: serializedEvidenceSummary(generation, frozenRequestedLocales(definition)),
           locale_outputs_json: JSON.stringify(generation.outputs),
         },
         nowMs,
@@ -2022,6 +2051,7 @@ const REASON_COPY: Record<string, string> = {
   editorial_failed: "Editorial could not produce this content.",
   editorial_held: "Editorial held this content for a person to review.",
   artifact_held: "The written content was held and cannot be delivered.",
+  evidence_unavailable: "Editorial's retained source evidence is missing, so this content cannot be verified or delivered. The readable draft is kept.",
   locale_not_delivered: "A language this job asked for was never written, so nothing was delivered.",
   destination_locale_unmapped: "This destination has no field for one of the requested languages, so nothing was written.",
   artifact_unassessed: "The draft has not been assessed yet, so it cannot be delivered.",

@@ -109,6 +109,120 @@ describe("jobs screens", () => {
     expect(html).not.toContain("What happened");
   });
 
+  it("shows aggregate and requested locale evidence counts with explicit zeros and unknown absent counts", async () => {
+    const database = mocks.database as D1Database;
+    const sqlite = mocks.sqlite as ReturnType<typeof testDatabase>["sqlite"];
+    const job = await createContentJob(
+      database,
+      {
+        customerId: "tenant-a",
+        contentKind: "article",
+        instruction: "Write an article with evidence counts",
+        subject: "Evidence clean",
+        destinationRef: "fixture-site",
+        locales: ["en", "es-419"],
+        createdBy: "fixture-owner",
+      },
+      FIXED_NOW,
+    );
+    const claimed = await claimManualOccurrence(database, "tenant-a", job.id, { requestId: "evidence-clean", now: FIXED_NOW });
+    sqlite
+      .prepare(
+        `UPDATE content_job_runs SET outcome = 'succeeded', stage = 'draft_projected', reason_code = NULL,
+           reason_detail = 'Artifact made; this job has no destination.', assessment = ?, editorial_evidence_json = ?
+         WHERE id = ?`,
+      )
+      .run(
+        "verified",
+        JSON.stringify({
+          aggregate: { supported: 4, unassessed: 0, unsupported: 0 },
+          locales: [
+            { locale: "es-419", supported: 2, unassessed: 0, unsupported: 0 },
+            { locale: "en", supported: 2, unassessed: 0, unsupported: 0 },
+          ],
+        }),
+        claimed!.run.id,
+      );
+    mocks.jobId = job.id;
+    const html = renderToStaticMarkup(await JobDetailPage({
+      params: Promise.resolve({ customerId: "tenant-a", jobId: job.id }),
+      searchParams: Promise.resolve({}),
+    }));
+    expect(html).toContain("Aggregate: 4 supported · 0 unassessed · 0 unsupported");
+    expect(html).toContain("es-419: 2 supported · 0 unassessed · 0 unsupported");
+    expect(html).toContain("en: 2 supported · 0 unassessed · 0 unsupported");
+    expect(html).not.toContain("unknown supported");
+    expect(html).not.toContain("data-evidence-reason");
+  });
+
+  it("shows a bounded blocked-assessment reason and unknown malformed counts without exposing raw data or foreign locales", async () => {
+    const database = mocks.database as D1Database;
+    const sqlite = mocks.sqlite as ReturnType<typeof testDatabase>["sqlite"];
+    const job = await createContentJob(
+      database,
+      {
+        customerId: "tenant-a",
+        contentKind: "article",
+        instruction: "Write an article with a blocked assessment",
+        subject: "Evidence blocked",
+        destinationRef: "fixture-site",
+        locales: ["en"],
+        createdBy: "fixture-owner",
+      },
+      FIXED_NOW,
+    );
+    const claimed = await claimManualOccurrence(database, "tenant-a", job.id, { requestId: "evidence-blocked", now: FIXED_NOW });
+    sqlite
+      .prepare(
+        `UPDATE content_job_runs SET outcome = 'succeeded', stage = 'draft_projected', reason_code = NULL,
+           reason_detail = 'Artifact made; this job has no destination.', assessment = 'unassessed', editorial_evidence_json = ?
+         WHERE id = ?`,
+      )
+      .run(
+        JSON.stringify({
+          aggregate: { supported: 2, unassessed: 0, unsupported: "0", quote: "SECRET_AGGREGATE" },
+          locales: [
+            { locale: "fr-FR", supported: 9, unassessed: 0, unsupported: 0 },
+            { locale: "en", supported: 2, unassessed: 0, unsupported: 0, credential: "SECRET_LOCALE" },
+          ],
+          assessmentReason: "locale_evidence_incomplete",
+          note: "SECRET_NOTE",
+        }),
+        claimed!.run.id,
+      );
+    mocks.jobId = job.id;
+    const html = renderToStaticMarkup(await JobDetailPage({
+      params: Promise.resolve({ customerId: "tenant-a", jobId: job.id }),
+      searchParams: Promise.resolve({}),
+    }));
+    expect(html).toContain("Aggregate: 2 supported · 0 unassessed · unknown unsupported");
+    expect(html).toContain("en: 2 supported · 0 unassessed · 0 unsupported");
+    expect(html).toContain('data-evidence-reason="locale_evidence_incomplete"');
+    expect(html).toContain("Per-locale evidence is incomplete for the requested languages");
+    for (const forbidden of ["SECRET", "fr-FR", "quote", "credential", "producer_says"]) {
+      expect(html).not.toContain(forbidden);
+    }
+  });
+
+  it("shows historical records with unknown evidence counts instead of inferred zeros or a pass", async () => {
+    const html = renderToStaticMarkup(await JobDetailPage({
+      params: Promise.resolve({ customerId: "tenant-a", jobId: mocks.jobId }),
+      searchParams: Promise.resolve({}),
+    }));
+    expect(html).toContain("Evidence counts not recorded.");
+    expect(html).not.toContain("Aggregate:");
+    expect(html).not.toContain("0 unassessed");
+  });
+
+  it("does not expose a job detail or its evidence to another customer", async () => {
+    await expect(
+      JobDetailPage({
+        params: Promise.resolve({ customerId: "tenant-b", jobId: mocks.jobId }),
+        searchParams: Promise.resolve({}),
+      }),
+    ).rejects.toThrow();
+  });
+
   it("lists the scheduled jobs with their cadence and a switch, and keeps manual jobs out", async () => {
     const database = mocks.database as D1Database;
     await createContentJob(

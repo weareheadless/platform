@@ -8,7 +8,7 @@ import { startStub, type Stub, type StubReply } from "./fixtures/http-stub";
 /**
  * Cross-service contract tests against the sanitized Editorial producer fixtures.
  *
- * The five sample JSONs under `fixtures/quality-wire/` are a one-time byte-identical export
+ * The seven sample JSONs under `fixtures/quality-wire/` are a one-time byte-identical export
  * (see its PROVENANCE.md); no test reads the Editorial repository or filesystem at runtime.
  * Each sample's request brief names the tenant and locales, its envelope is the body served by
  * `GET /v1/generations/{post}` and its per-locale `artifacts` map is the readback body served by
@@ -66,6 +66,7 @@ type QualityWireEnvelope = {
   artifacts: EnvelopeArtifact[];
   evidence: EnvelopeEvidence;
   error: string;
+  refusal?: unknown;
   [key: string]: unknown;
 };
 
@@ -81,6 +82,9 @@ type QualityWireSample = {
   };
   envelope: QualityWireEnvelope;
   artifacts: Record<string, ArtifactBody>;
+  rawPost?: Record<string, unknown>;
+  rawPostState?: string;
+  envelopeRefusal?: unknown;
   expect: {
     postState: string;
     outcome: string | null;
@@ -148,7 +152,8 @@ async function observeSample(
     }
     if (request.pathname === `/v1/posts/${encodeURIComponent(postId)}`) {
       routes.postRead += 1;
-      // The fixtures carry no typed refusal document; observe falls back to the envelope error.
+      // Retention-projection fixtures carry the stale raw post; conventional fixtures do not.
+      if (sample.rawPost) return { status: 200, json: sample.rawPost };
       return { status: 404, json: { error: "not found" } };
     }
     const artifactPrefix = `/v1/posts/${encodeURIComponent(postId)}/artifact/`;
@@ -477,6 +482,253 @@ describe("Q1d pinned deliverable and typed document identity", () => {
         expect(run.result, label).not.toHaveProperty("outputs");
       }
     }
+  });
+});
+
+describe("retention-projection envelope refusal contract", () => {
+  const retentionFixtures = [
+    "ready_then_evidence_deleted_en.json",
+    "published_history_then_evidence_deleted_en.json",
+  ] as const;
+
+  it("honors the envelope refusal before any raw lookup and keeps the readable draft bounded", async () => {
+    for (const filename of retentionFixtures) {
+      const sample = structuredClone(loadSample(filename));
+      expect(sample.envelope.refusal).toMatchObject({
+        decision: "refuse",
+        reason: "evidence_unavailable",
+        retryable: false,
+      });
+      const rawPost = sample.rawPost as {
+        state?: string;
+        artifacts?: Record<string, { status?: string }>;
+      };
+      expect(rawPost.state).toBe(sample.rawPostState);
+      expect(rawPost.artifacts?.en?.status).toBe("verified");
+
+      const run = await observeSample(sample, sample.brief.locales, "article");
+      expect(run.unauthorized, filename).toBe(0);
+      expect(run.unexpected, filename).toEqual([]);
+      expect(run.routes.envelope, filename).toBe(1);
+      expect(run.routes.postRead, filename).toBe(0);
+      expect(run.routes.artifact, filename).toEqual([]);
+
+      const en = artifactOf(sample, "en");
+      expect(run.result, filename).toMatchObject({
+        state: "settled",
+        postId: sample.envelope.requestId,
+        assessment: "held",
+        code: "evidence_unavailable",
+        artifactHash: en.content_hash,
+        outputs: [
+          {
+            locale: "en",
+            title: en.title,
+            body: en.body_markdown,
+            hash: en.content_hash,
+          },
+        ],
+        evidenceSummary: {
+          aggregate: { supported: 2, unassessed: 0, unsupported: 0 },
+          locales: [{ locale: "en", supported: 2, unassessed: 0, unsupported: 0 }],
+          assessmentReason: "evidence_unavailable",
+        },
+      });
+      if (run.result.state !== "settled") throw new Error(`expected settled, got ${run.result.state}`);
+      expect(run.result.detail, filename).toContain("retained source evidence is missing");
+      expect(run.result.detail, filename).toContain("cannot be verified, approved or delivered");
+      const serialized = JSON.stringify(run.result);
+      for (const forbidden of ["src_wire_prices", "src_wire_supply", "corrupt for 2 source(s)", "SECRET"]) {
+        expect(serialized, filename).not.toContain(forbidden);
+      }
+    }
+  });
+
+  it("stays held when published or contradictory verified statuses cover an envelope refusal", async () => {
+    for (const filename of retentionFixtures) {
+      const sample = structuredClone(loadSample(filename));
+      sample.envelope.refusal = {
+        ...(sample.envelope.refusal as Record<string, unknown>),
+        rationale: "SECRET_ARBITRARY_REFUSAL_DETAIL",
+      };
+      sample.envelope.error = "SECRET_ARBITRARY_ERROR_DETAIL";
+      sample.envelope.state = "published";
+      sample.envelope.outcome = "completed";
+      for (const artifact of sample.envelope.artifacts) artifact.status = "verified";
+      const run = await observeSample(sample, sample.brief.locales, "article");
+      expect(run.unexpected, filename).toEqual([]);
+      expect(run.routes.postRead, filename).toBe(0);
+      expect(run.routes.artifact, filename).toEqual([]);
+      expect(run.result, filename).toMatchObject({
+        state: "settled",
+        postId: sample.envelope.requestId,
+        assessment: "held",
+        code: "evidence_unavailable",
+      });
+      if (run.result.state !== "settled") throw new Error(`expected settled, got ${run.result.state}`);
+      expect(run.result.detail).not.toContain("SECRET");
+      expect(JSON.stringify(run.result)).not.toContain("SECRET");
+      expect(run.result.outputs[0]?.body.length).toBeGreaterThan(0);
+    }
+  });
+
+  it("fails closed for every present malformed refusal and keeps legacy fallback only for an absent field", async () => {
+    const malformed: { name: string; refusal: unknown }[] = [
+      { name: "null", refusal: null },
+      { name: "empty object", refusal: {} },
+      { name: "array", refusal: [] },
+      { name: "scalar", refusal: "evidence_unavailable" },
+      { name: "blank scalar", refusal: "   " },
+      { name: "blank reason", refusal: { decision: "refuse", reason: "   " } },
+      { name: "blank decision and reason", refusal: { decision: "", reason: "" } },
+      { name: "wrong decision", refusal: { decision: "allow", reason: "evidence_unavailable" } },
+      { name: "non-string reason", refusal: { decision: "refuse", reason: 42 } },
+    ];
+    for (const entry of malformed) {
+      const sample = structuredClone(loadSample("completed_verified_en.json"));
+      // The clean fixture has positive supported counts and every artifact verified.
+      expect(sample.envelope.evidence).toMatchObject({ status: "supported", supported: 2, unassessed: 0, unsupported: 0 });
+      expect(sample.envelope.artifacts.every((artifact) => artifact.status === "verified")).toBe(true);
+      sample.envelope.refusal = entry.refusal;
+      const run = await observeSample(sample, sample.brief.locales, "article");
+      expect(run.unauthorized, entry.name).toBe(0);
+      expect(run.unexpected, entry.name).toEqual([]);
+      expect(run.routes.envelope, entry.name).toBe(1);
+      expect(run.routes.postRead, entry.name).toBe(0);
+      expect(run.routes.artifact, entry.name).toEqual([]);
+      expect(run.result, entry.name).toMatchObject({
+        state: "settled",
+        postId: sample.envelope.requestId,
+        assessment: "held",
+        code: "editorial_held",
+        evidenceSummary: { assessmentReason: "assessment_held" },
+      });
+      if (run.result.state !== "settled") throw new Error(`expected settled, got ${run.result.state}`);
+      expect(run.result.outputs, entry.name).toHaveLength(1);
+      expect(run.result.outputs[0]?.body.length, entry.name).toBeGreaterThan(0);
+      expect(run.result.detail, entry.name).toContain("cannot be verified, approved or delivered");
+    }
+
+    const absent = structuredClone(loadSample("completed_verified_en.json"));
+    absent.envelope.state = "held";
+    absent.envelope.outcome = "held";
+    absent.envelope.error = "legacy held";
+    delete absent.envelope.refusal;
+    const legacy = await observeSample(absent, absent.brief.locales, "article");
+    expect(legacy.unexpected).toEqual([]);
+    expect(legacy.routes.postRead).toBe(1);
+    expect(legacy.result).toMatchObject({ state: "held", code: "editorial_held" });
+  });
+
+  it("does not fall back to raw artifact reads when a refusal envelope has an empty document", async () => {
+    const sample = structuredClone(loadSample("ready_then_evidence_deleted_en.json"));
+    sample.envelope.artifacts[0]!.document = {};
+    const run = await observeSample(sample, sample.brief.locales, "article");
+    expect(run.unexpected).toEqual([]);
+    expect(run.routes.postRead).toBe(0);
+    expect(run.routes.artifact).toEqual([]);
+    expect(run.result).toMatchObject({
+      state: "settled",
+      assessment: "held",
+      code: "evidence_unavailable",
+      outputs: [{ locale: "en", title: "", body: "", hash: sample.envelope.artifacts[0]!.hash }],
+    });
+  });
+
+  it("keeps the legacy post refusal fallback when the envelope has no refusal", async () => {
+    const sample = structuredClone(loadSample("completed_verified_en.json"));
+    sample.envelope.state = "held";
+    sample.envelope.outcome = "held";
+    sample.envelope.error = "held by the editor";
+    delete sample.envelope.refusal;
+    const run = await observeSample(sample, sample.brief.locales, "article");
+    expect(run.unexpected).toEqual([]);
+    expect(run.routes.postRead).toBe(1);
+    expect(run.result).toMatchObject({
+      state: "held",
+      postId: sample.envelope.requestId,
+      code: "editorial_held",
+    });
+    if (run.result.state !== "held") throw new Error(`expected held, got ${run.result.state}`);
+    expect(run.result.detail).toBe("held by the editor");
+  });
+});
+
+describe("Q1e safe evidence summary from producer wire", () => {
+  it("keeps aggregate and requested locale counts with bounded reasons for clean, partial and corrupt totals", async () => {
+    const clean = await observeSample(loadSample("completed_verified_en_es_419.json"), ["es-419", "en"], "article");
+    expect(clean.result).toMatchObject({
+      state: "settled",
+      assessment: "verified",
+      evidenceSummary: {
+        aggregate: { supported: 4, unassessed: 0, unsupported: 0 },
+        locales: [
+          { locale: "es-419", supported: 2, unassessed: 0, unsupported: 0 },
+          { locale: "en", supported: 2, unassessed: 0, unsupported: 0 },
+        ],
+      },
+    });
+    if (clean.result.state !== "settled") throw new Error(`expected settled, got ${clean.result.state}`);
+    expect(clean.result.evidenceSummary?.assessmentReason).toBeUndefined();
+
+    const partialSample = structuredClone(loadSample("completed_with_gaps_partial_en.json"));
+    partialSample.envelope.evidence.note = "SECRET_PRODUCER_NOTE";
+    partialSample.envelope.evidence.credential = "sk-secret";
+    partialSample.envelope.evidence.locales = {
+      ...partialSample.envelope.evidence.locales,
+      "fr-FR": { status: "supported", supported: 9, unassessed: 0, unsupported: 0 },
+    };
+    const partial = await observeSample(partialSample, ["en"], "article");
+    expect(partial.result).toMatchObject({
+      state: "settled",
+      assessment: "unassessed",
+      evidenceSummary: {
+        aggregate: { supported: 0, unassessed: 1, unsupported: 0 },
+        locales: [{ locale: "en", supported: 0, unassessed: 1, unsupported: 0 }],
+        assessmentReason: "evidence_partial",
+      },
+    });
+    if (partial.result.state !== "settled") throw new Error(`expected settled, got ${partial.result.state}`);
+    const partialSummary = JSON.stringify(partial.result.evidenceSummary);
+    for (const forbidden of ["SECRET", "sk-secret", "fr-FR", "market softened", "status", "needs_input"]) {
+      expect(partialSummary).not.toContain(forbidden);
+    }
+
+    const corruptSample = structuredClone(loadSample("completed_verified_en_es_419.json"));
+    corruptSample.envelope.evidence.locales!["es-419"]!.supported = 9;
+    corruptSample.envelope.evidence.locales!["fr-FR"] = { status: "supported", supported: 5, unassessed: 0, unsupported: 0 };
+    corruptSample.envelope.evidence.credential = "SECRET_CREDENTIAL";
+    const corrupt = await observeSample(corruptSample, ["en", "es-419"], "article");
+    expect(corrupt.result).toMatchObject({
+      state: "settled",
+      assessment: "unassessed",
+      evidenceSummary: {
+        aggregate: { supported: 4, unassessed: 0, unsupported: 0 },
+        locales: [
+          { locale: "en", supported: 2, unassessed: 0, unsupported: 0 },
+          { locale: "es-419", supported: 9, unassessed: 0, unsupported: 0 },
+        ],
+        assessmentReason: "locale_evidence_incomplete",
+      },
+    });
+    const corruptSummary = JSON.stringify(corrupt.result.state === "settled" ? corrupt.result.evidenceSummary : null);
+    for (const forbidden of ["SECRET", "fr-FR", "status"]) expect(corruptSummary).not.toContain(forbidden);
+
+    const malformedSample = structuredClone(loadSample("completed_verified_en_es_419.json"));
+    malformedSample.envelope.evidence.locales!["es-419"]!.supported = "9" as unknown as number;
+    const malformed = await observeSample(malformedSample, ["en", "es-419"], "article");
+    expect(malformed.result).toMatchObject({
+      state: "settled",
+      assessment: "unassessed",
+      evidenceSummary: {
+        aggregate: { supported: 4, unassessed: 0, unsupported: 0 },
+        locales: [
+          { locale: "en", supported: 2, unassessed: 0, unsupported: 0 },
+          { locale: "es-419", unassessed: 0, unsupported: 0 },
+        ],
+        assessmentReason: "locale_evidence_incomplete",
+      },
+    });
   });
 });
 

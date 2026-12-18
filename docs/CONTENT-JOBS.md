@@ -23,6 +23,7 @@ clients over their deployed contracts (`apps/web/src/lib/evidence-client.ts`,
 | Evidence provider client (two calls) | `apps/web/src/lib/evidence-client.ts` | implemented against the deployed contract |
 | Editorial client (submit + observe) | `apps/web/src/lib/editorial-client.ts` | implemented against the deployed contract |
 | Mapping columns | `migrations/0031_content_job_mappings.sql` | additive, nullable |
+| Editorial evidence counts on runs | `migrations/0059_content_job_editorial_evidence.sql` | additive nullable `editorial_evidence_json` |
 | Assistant routing rule and `content_job_create` tool | `apps/web/src/lib/content-job-routing.ts`, `webmaster.ts` | implemented |
 | Jobs list and detail | `apps/web/src/app/c/[customerId]/jobs/` | implemented |
 | Run now, pause/resume, approve, reconcile delivery | `apps/web/src/app/c/[customerId]/jobs/actions.ts` | implemented |
@@ -93,7 +94,33 @@ clients over their deployed contracts (`apps/web/src/lib/evidence-client.ts`,
   invariant tests. `submit` posts one `Brief` to `POST /v1/generations` with
   `idempotency_key = generationKey`; `observe` reads `GET /v1/generations/{postId}` and, when the
   artifact's typed `document` is `{}`, one `GET /v1/posts/{postId}/artifact/{locale}` per output
-  locale. A typed refusal is read from `GET /v1/posts/{postId}` only when the post is held.
+  locale.
+- A typed refusal on the generation envelope (`envelope.refusal`, for example
+  `decision:"refuse"`, `reason:"evidence_unavailable"`, `retryable:false`) is authoritative and is
+  honoured before any raw `/posts` or `/posts/.../artifact/...` lookup. A stale raw post can still
+  show `ready`/`published` and `verified`; the envelope refusal wins even for published history or
+  contradictory `verified` artifact statuses. Clean producer results omit the `refusal` field
+  entirely; only an absent field keeps the legacy best-effort `GET /v1/posts/{postId}` fallback.
+  Any present value that is not a well-formed refusal (`null`, `{}`, arrays, scalars, blank or
+  malformed fields) also fails closed, even beside positive supported counts and verified
+  statuses. The run becomes a terminal hold (`evidence_unavailable` when that bounded reason is
+  named, otherwise `editorial_held`; assessment `held`), never retries, cannot be approved, and
+  never reaches delivery or a second publish. Its readable draft is kept in the run's stored
+  outputs so Jobs detail still shows the draft and earlier history remains readable. Owner-facing
+  copy is bounded and local; arbitrary producer refusal rationale and `error` prose are never
+  displayed.
+- Editorial evidence counts are persisted alongside the assessment (migration
+  `0059_content_job_editorial_evidence.sql`, a nullable additive `editorial_evidence_json` column
+  that upgrades existing rows without rewriting them).
+  The stored summary holds only safe non-negative integer aggregate counts, requested normalized
+  locale counts in requested order, and one bounded block reason. The write boundary filters the
+  summary against the frozen run definition's requested locale allowlist, so foreign locale keys
+  cannot be persisted even from a typed double or tampered client summary; HTTP and presentation
+  filtering are not the only defence. Explicit zeros are preserved, missing/malformed counts remain
+  absent (shown as `unknown`), foreign locale keys and producer strings/quotes/credentials are
+  dropped, and pre-Q1e rows with no stored JSON remain readable as "Evidence counts not recorded."
+  rather than inferred zeros or a pass. Jobs detail renders the aggregate and per-locale counts
+  plus the bounded blocked-assessment copy.
 - The client has no `publish` and no `approve` method. A content job's approval is the platform's
   own record, bound to the artifact hash the service returned.
 - `assessment` is derived, never inferred from a successful call: every artifact
@@ -144,7 +171,8 @@ clients over their deployed contracts (`apps/web/src/lib/evidence-client.ts`,
   script subtag (`zh-Hant`) is a `422` even after lowercasing. The mapping is still correct; the
   service's validator is narrower than BCP 47.
 - Failures and holds are prose in `post.error`; only the `evidence_*` prefix and `refusal`
-  (on the post read) are typed. The client maps the prefix and keeps the rest as detail.
+  (on the envelope when present, otherwise legacy post read) are typed. Envelope refusals use
+  bounded local copy; legacy prose stays on its existing fallback path.
 
 ### Evidence provider
 
@@ -243,15 +271,20 @@ npx vitest run                                 # full suite
 npx vitest run tests/content-jobs.test.ts tests/content-job-schedule.test.ts \
   tests/content-job-routing.test.ts tests/content-job-queue.test.ts tests/content-jobs-page.test.tsx
 npx vitest run tests/editorial-client.test.ts tests/evidence-client.test.ts \
+  tests/editorial-wire-contract.test.ts tests/editorial-evidence.test.ts \
+  tests/content-job-evidence.test.ts tests/content-job-refusal.test.ts \
   tests/content-job-mapping.test.ts tests/content-job-real-clients.test.ts
 npx vitest run tests/wix-content-destination.test.ts
 ```
 
 The executor tests run against the real migrations in an in-memory SQLite database
 (`tests/fixtures/fake-d1.ts`), not a hand-written query fake, because the duplicated-claim and
-revision-fencing proofs depend on the actual constraints. `tests/content-job-real-clients.test.ts`
-drives the executor with the real HTTP clients and the real mapping resolver; only the destination
-adapter is a double.
+revision-fencing proofs depend on the actual constraints. `tests/content-job-real-clients.test.ts`,
+`tests/content-job-evidence.test.ts` and `tests/content-job-refusal.test.ts` drive the executor
+with the real HTTP clients and the real mapping resolver; only the destination adapter is a
+double. The evidence test also closes and reopens a file-backed SQLite database to prove persisted
+counts and owner-scoped reads; the refusal test uses the vendored quality-wire retention fixtures
+and proves the envelope refusal is honoured before any raw lookup.
 
 ## Before anything may be scheduled, deployed, spent or published
 
