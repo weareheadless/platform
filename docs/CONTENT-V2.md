@@ -1,0 +1,272 @@
+# Content contract v2
+
+The engine → front content contract, version 2. `content-v1` (`site/src/pages/wh-content-v1.ts`)
+is frozen and keeps its exact meaning; v2 sits beside it (`site/src/pages/wh-content-v2.ts`) and
+adds locale-aware reads, indexed-field filters, ordering, cursor/offset pagination and published
+translations. This file is the contract to build a front against.
+
+- Engine: `site/src/pages/wh-content-v2.ts`, logic in `site/src/lib/content-v2.ts` and
+  `site/src/lib/site-locales.ts`.
+- Front kit: `front/src/kit/engine.ts`, `front/src/kit/emdash.ts`.
+- Sitemap hreflang: `site/src/pages/sitemap-[collection].xml.ts`, `site/src/lib/sitemap-i18n.ts`.
+- Tests: `site/tests/schema-sync.test.cjs`, `site/tests/content-v2.test.cjs`.
+
+## Transport
+
+The composed Worker mounts the engine and front in one Worker (`compose/main.mjs`). The front's
+only door to content is an in-process request to the engine:
+
+```
+POST https://engine.internal/wh-content-v2
+content-type: application/json
+
+{ "fn": "entries", "args": { ... } }
+```
+
+`/wh-content-*` is refused from outside the Worker. Responses are JSON, `cache-control:
+no-store`, no HTML. A successful call is `200` with the shape below. A validation or contract
+error is `400` with `{ "error": "<message>" }`; an unexpected engine failure is `500` with
+`{ "error": "<message>" }`.
+
+Every read is **published-only** and excludes trashed (`deleted_at` set) rows. Drafts and
+scheduled rows are never returned by `entries`, `entry` or `translations`.
+
+## Opting a front into content-v2
+
+A front declares the contract in its own `front/package.json`:
+
+```json
+{ "contentContract": "content-v2" }
+```
+
+`front/astro.config.mjs` compiles that declaration in as `__WH_CONTENT_CONTRACT__` and writes it
+to `dist/content-contract.txt`. `front/src/kit/engine.ts` builds the endpoint from it
+(`/wh-content-v1` or `/wh-content-v2`); `packages/sites` stores only builds whose declaration is
+a supported contract (`content-v1`, `content-v2`). An engine release lists the contracts it
+serves (`packages/sites/scripts/release.mjs`: currently `["content-v1", "content-v2"]`);
+`openRelease` pairs a front only with an engine that serves its declared contract. Changing a
+front's contract requires rebuilding the front, never a request flag.
+
+`front/src/kit/emdash.ts` keeps the existing templates working on either contract:
+
+```ts
+import {
+  getEmDashEntry,
+  getEmDashCollection,
+  getTranslations,
+  getSiteSettings,
+  getSiteSettingsWithCacheHint,
+  getMenuWithCacheHint,
+  decodeSlug,
+} from "emdash";
+
+// v2-aware, v1 unchanged when the option is omitted
+const { entry } = await getEmDashEntry("products", slug, { locale: "es" });
+const page = await getEmDashCollection("products", {
+  locale: "es",
+  where: { availability: "ready", price_minor: { gte: 10000, lte: 50000 } },
+  orderBy: { price_minor: "asc" },
+  limit: 24,
+  cursor,
+});
+// page: { entries, nextCursor, hasMore, locale, error: undefined, cacheHint }
+const { translationGroup, translations } = await getTranslations("products", entry.rowId);
+```
+
+Kit entry shape on v2 (`ContentEntry`): `id` is the slug (as templates expect), `slug` is the
+slug, `rowId` is the row id, `locale` and `translationGroup` are present, and `data` is the
+entry's field data with `id` (row id), `locale` and `translationGroup` merged in. The engine's
+own response envelope is narrower: `{ id: <row id>, slug, locale, translationGroup, data }`.
+Using a v2-only option (`locale`, `where`, `cursor`, `offset`) on a `content-v1` build, or calling
+`getTranslations` on it, throws a message saying the front must declare `content-v2` and rebuild.
+
+## Site locales: `site_settings`
+
+A site's languages are its own data, not shared build configuration. They live on the shared
+`site_settings` collection (`ec_site_settings`), entry slug `settings`:
+
+| field | type | meaning |
+| --- | --- | --- |
+| `locales` | JSON list of locale codes | configured locales, e.g. `["en", "es"]` |
+| `default_locale` | string | the locale an omitted request locale resolves to, e.g. `"en"` |
+
+Both fields are generic additions to `site/seed/base.json` (non-translatable). They are additive
+and optional: a site without a published `settings` entry, or without the columns (before schema
+sync), answers `{ locales: ["en"], defaultLocale: "en" }`.
+
+Parsing (`site/src/lib/site-locales.ts`):
+
+- Only the **published**, non-deleted `ec_site_settings` row with `slug = 'settings'` is read
+  (latest `updated_at` wins if several). Draft settings are ignored.
+- A JSON column may arrive parsed (Postgres) or as text (D1); strings are lowercased and trimmed
+  and must match `/^[a-z]{2,3}(?:-[a-z0-9]{2,8})*$/i` (`en`, `es`, `pt-br`). Duplicates are
+  dropped, order is kept.
+- Empty/missing `locales` falls back to `[default_locale]` when one is set, else `["en"]`.
+- A missing `default_locale` becomes `"en"` if listed, else the first locale. A `default_locale`
+  that is not listed is prepended to `locales`, so the default is always one of the locales.
+- There is no hard-coded default locale in the shared `site/astro.config.mjs`; resolution is per
+  site and per request from that site's published `site_settings`.
+
+An omitted `locale` on `entries`/`entry` resolves to the site's `defaultLocale`. An explicit valid
+locale is used as given (it need not be among the site's configured locales; a query for an
+unconfigured locale simply finds no rows in it). A page or entry never mixes locales.
+
+## Calls
+
+### `site`
+
+Request args: `{ menus?: string[] | "all", locale?: string }` (same as v1; `siteOnce` sends
+`{ menus: "all" }` once per request).
+
+Response:
+
+```json
+{
+  "settings": { "...": "site settings" },
+  "menus": { "<name>": { "name": "...", "items": [] } },
+  "locales": ["en", "es"],
+  "defaultLocale": "en"
+}
+```
+
+`settings` and `menus` are EmDash's published settings and menus (`locale` selects a localized
+menu where EmDash supports it). `locales` and `defaultLocale` are the parsed site locale
+configuration.
+
+### `entries`
+
+Request args:
+
+```ts
+{
+  collection: string;            // collection slug, e.g. "products"
+  locale?: string;               // omitted = site defaultLocale
+  where?: Record<string, Condition>; // indexed fields only
+  orderBy?: Record<string, "asc" | "desc">; // exactly one field
+  limit?: number;                // integer 1..100; default 50
+  cursor?: string;               // opaque nextCursor from the previous page
+  offset?: number;               // integer >= 0; cannot be combined with cursor
+}
+```
+
+Response:
+
+```ts
+{
+  entries: Array<{
+    id: string;              // row id (ULID); translation variants have different ids
+    slug: string;            // slug in this locale (same slug across locales is allowed)
+    locale: string;
+    translationGroup: string; // group id shared by all locale variants (row id when ungrouped)
+    data: Record<string, unknown>; // custom field values in this row
+  }>;
+  nextCursor: string | null; // present only when hasMore
+  hasMore: boolean;
+  locale: string;            // resolved locale actually queried
+}
+```
+
+`where` conditions, for one indexed field (see "Indexed fields" below):
+
+| condition | meaning |
+| --- | --- |
+| `"ready"` / `42` / `true` | equality |
+| `null` | field is NULL |
+| `["presale", "sold"]` | IN (non-empty array of scalar strings/numbers/booleans) |
+| `{ gte: "2026-01-01", lt: "2027-01-01" }` | range: `gt`, `gte`, `lt`, `lte` (string or number bounds); at least one bound |
+
+`orderBy` takes exactly one field and a direction. Allowed fields are the system order fields
+(`published_at`/`publishedAt`, `created_at`/`createdAt`, `updated_at`/`updatedAt`, `slug`,
+`locale`) and the collection's indexed custom fields. A custom field that is not indexed (or
+unknown) is `400`; an unindexed/unknown `where` field is `400`. Rows are ordered by the field and
+then row id (`ASC`/`DESC` matching the direction) so the order is total and stable.
+
+With no `orderBy`, the engine's default applies: `createdAt` descending, then `id` descending.
+
+Pagination:
+
+- `cursor` is the exact `nextCursor` string from a previous answer. Re-sending the same
+  `(collection, locale, where, orderBy, limit, cursor)` later returns the same page: rows ordered
+  by `(orderField, id)`, never by offset, so inserts/edits do not skip or repeat rows.
+- `nextCursor` is `null` and `hasMore` is `false` on the last page. A malformed cursor is `400`.
+- `offset` gives numbered pages (`limit` rows after `offset` rows) and cannot be combined with
+  `cursor`; ignore `nextCursor` when using offset paging.
+- `limit` above 100 (or `< 1`, or non-integer) is `400`.
+
+### `entry`
+
+Request args: `{ collection: string, slug: string, locale?: string }` (omitted `locale` =
+site `defaultLocale`).
+
+Response: `{ entry: V2Entry | null, locale: string }`.
+
+`entry` looks up the slug **in the resolved locale only**; it never falls back to another locale.
+A draft, missing, trashed or other-locale row answers `{ entry: null, locale }`. The entry has the
+same envelope as an `entries` item (`id`, `slug`, `locale`, `translationGroup`, `data`).
+
+### `translations`
+
+Request args: `{ collection: string, id: string }` where `id` is a published row id (for example
+`entry.id` from `entry`/`entries`) or a slug (looked up in the site's locales).
+
+Response:
+
+```ts
+{
+  translationGroup: string | null; // null when no published source entry was found
+  translations: Array<{ id: string; locale: string; slug: string | null }>;
+}
+```
+
+Published locale variants of the same translation group, sorted by locale then row id. Draft,
+trashed and missing rows are excluded; a draft row id is not a source (answers `{ translationGroup:
+null, translations: [] }`). The entry itself is included when published. A published row with no
+siblings answers a one-item list (its `translation_group` defaults to its own id). The same
+translation group can legitimately include a locale the site did not configure (published content
+exists); callers filter by `site.locales` if they need configured locales only.
+
+## Indexed fields
+
+Filtering and custom-field ordering require a field marked `indexed: true` in the collection
+schema (the engine creates a physical index as part of schema sync/creation). The template marks
+these scalar fields indexed in `site/seed/base.json`:
+
+- `products`: `availability`, `currency`, `location_city`, `location_region`, `price_minor`
+- `collection_criteria`: `city`, `region`, `availability`, `price_min_minor`, `price_max_minor`
+
+This is additive. `site/src/lib/schema-sync.ts` compares each existing site's fields with the
+seed and turns on missing indexes via `SchemaRegistry.updateField(collection, field, { indexed:
+true })` (it never removes an index or changes owner data), reporting them as `indexedFields` in
+the sync result; `packages/sites/scripts/update-sites.mjs` logs them. New sites get the indexes
+from the seed when created. No database migration is needed: EmDash 1.7.0 already has `locale`,
+`translation_group`, `UNIQUE(slug, locale)` and the index machinery.
+
+## CMS sitemap hreflang
+
+EmDash 1.7.0 emits hreflang in its sitemap only when Astro's global i18n is enabled, which is a
+build-time setting shared by every site (and per-request `setI18nConfig` is isolate-global), so
+it cannot express per-site locales. Instead the platform wrapper
+`site/src/pages/sitemap-[collection].xml.ts` reads the site's published locale configuration:
+
+- **One locale (or none configured, every existing site):** the wrapper calls EmDash's own route
+  untouched and applies its existing origin/`/home` rewrites, so output is byte-identical.
+- **More than one locale:** `site/src/lib/sitemap-i18n.ts` renders the collection sitemap from
+  the same published, non-deleted, non-noindex rows with a non-empty slug, from configured
+  locales only (rows in unconfigured locales are omitted, including as alternates), ordered by
+  row id, 2,000 rows per page. URLs use the collection's `url_pattern` (same `{slug}`/`{id}`/date
+  token rules), the default locale unprefixed and every other configured locale under
+  `/<locale>`, and the `pages` home entry at the root (`/` and `/<locale>`). `<lastmod>` is the
+  later of content and SEO `updated_at`; SEO images are included like the engine's sitemap.
+  Each `<url>` carries `<xhtml:link rel="alternate" hreflang="<locale>" href="…" />` for its
+  published configured-locale siblings (including itself, from `translation_group`), plus
+  `hreflang="x-default"` pointing at the default-locale sibling when the group has one.
+
+The sitemap index and `robots.txt` are unchanged (they already point at the per-collection
+sitemap URLs).
+
+## What v1 keeps
+
+`site/src/pages/wh-content-v1.ts` and its call shapes (`site`, `entry(collection, slug)`,
+`entries(collection, limit, order)`) are frozen: no locale, no filters, no cursor, no
+translations. A `content-v1` front keeps using it; the release gate proves its public pages remain
+byte-identical across engine releases.
