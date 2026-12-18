@@ -72,12 +72,45 @@ describe("a held change on a site we host", () => {
     expect(held?.message).toBe("Homes in Bacalar too.");
   });
 
-  it("does not name a page that has no draft waiting", async () => {
+  it("fails loudly on an already-live touched entry instead of silently skipping it", async () => {
     const { database } = world();
     const { fake } = gateway({
-      "pages/home": { ...page, draftRevision: "rev-1", draft: page.live },
+      "pages/home": { ...page, liveRevision: "rev-1", draftRevision: "rev-1", draft: page.live },
     });
-    expect(await holdDrafts(database, site, [{ collection: "pages", id: "home" }], "webmaster", null, fake)).toBeNull();
+    await expect(
+      holdDrafts(database, site, [{ collection: "pages", id: "home" }], "webmaster", null, fake),
+    ).rejects.toThrow(/already live before the owner approved it/);
+  });
+
+  it("fails loudly on a created-then-published entry with no draft waiting", async () => {
+    const { database } = world();
+    const { fake } = gateway({
+      "pages/home": { ...page, live: page.draft, liveRevision: "rev-live", draftRevision: null },
+    });
+    await expect(
+      holdDrafts(database, site, [{ collection: "pages", id: "home" }], "webmaster", null, fake),
+    ).rejects.toThrow(/already live before the owner approved it/);
+  });
+
+  it("holds a newly created draft with no staged revision, and publishes it on approval", async () => {
+    const { database } = world();
+    const created: DraftView = {
+      live: null,
+      draft: { title: "Agent hold proof", content: [{ heading: "Agent hold proof" }] },
+      liveRevision: null,
+      draftRevision: null,
+      rev: "rev-token-new",
+      title: "Agent hold proof",
+    };
+    const { fake, published } = gateway({ "pages/new-page": created });
+    const held = await holdDrafts(database, site, [{ collection: "pages", id: "new-page" }], "webmaster", "A new page.", fake);
+    expect(held?.calls).toHaveLength(1);
+    expect(held?.calls[0]?.expect).toEqual({ live_revision: null, draft_revision: null });
+    expect(published).toEqual([]);
+
+    await applyPending(database, site, held!.id, "owner", fake);
+    expect(published).toEqual(["pages/new-page"]);
+    expect((await readPending(database, held!.id))?.status).toBe("applied");
   });
 
   it("still holds a page it could not read, rather than publishing it without the owner", async () => {

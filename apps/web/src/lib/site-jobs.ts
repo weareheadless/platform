@@ -23,7 +23,7 @@ import { readProposal } from "./code-proposals";
 import { runPublishOperation } from "./publish-operations";
 import { processDueTenantProvisioning } from "./tenant-provisioning";
 import { readRelease, refreshRelease } from "./site-release";
-import { claimBrief, readSiteById, runSiteCreation } from "./sites";
+import { claimFirstBuild, readSiteById, runSiteCreation } from "./sites";
 import type { D1Database } from "./d1";
 import { collectChatTurn, firstBuildTurn, resumeProposalReviewFreeze, runChatTurn, setProgress, type ChatFollowUp } from "./webmaster";
 
@@ -314,7 +314,9 @@ export async function runSiteJob(job: SiteJob, options: { inline?: boolean; data
     return;
   }
   if (!site.brief) return;
-  if (!(await claimBrief(database, site.id))) return;
+  // Gate on the untouched-template check and the one atomic claim: the brief alone matches an
+  // imported site too, and a first build over imported content rewrote Astrid's catalogue.
+  if (!(await claimFirstBuild(database, site))) return;
   // The owner's own photos go into the site's media first, so the writers can put them on the
   // pages instead of stock ones. Their exact values are added to what the writers read.
   const profile = await readProfileForSite(database, site.id);

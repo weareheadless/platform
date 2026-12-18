@@ -22,18 +22,18 @@ vi.mock("@/lib/db", async (importOriginal) => ({
 vi.mock("@/lib/webmaster", () => ({ runChatTurn: state.chat, firstBuildTurn: state.build, collectChatTurn: vi.fn(async () => "waiting") }));
 vi.mock("@/lib/sites", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/sites")>()),
-  claimBrief: state.claim,
+  claimFirstBuild: state.claim,
 }));
 
 const { runSiteJob } = await import("@/lib/site-jobs");
 const { seedTenant, testDatabase } = await import("./fixtures/fake-d1");
 
-function site(status: "ready" | "creating" = "ready") {
+function site(status: "ready" | "creating" = "ready", brief: string | null = null) {
   const { database, sqlite } = testDatabase();
   seedTenant(sqlite, "tenant-a");
   sqlite
-    .prepare("INSERT INTO sites (id, customer_id, url, status) VALUES ('site-a', 'tenant-a', 'https://fixture.invalid', ?)")
-    .run(status);
+    .prepare("INSERT INTO sites (id, customer_id, url, status, brief) VALUES ('site-a', 'tenant-a', 'https://fixture.invalid', ?, ?)")
+    .run(status, brief);
   state.database = database;
   return database;
 }
@@ -52,5 +52,34 @@ describe("a chat-turn job", () => {
     site("creating");
     await runSiteJob({ kind: "chat-turn", siteId: "site-a", author: "owner", messageId: "message-1" });
     expect(state.chat).not.toHaveBeenCalled();
+  });
+});
+
+describe("a first-build job", () => {
+  it("does nothing when the site is not eligible (claimFirstBuild refuses an imported or edited site)", async () => {
+    state.build.mockClear();
+    state.claim.mockClear();
+    state.claim.mockResolvedValueOnce(false);
+    site("ready", "A bakery on Linden Street.");
+    await runSiteJob({ kind: "first-build", siteId: "site-a", author: "owner" });
+    expect(state.claim).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ id: "site-a" }));
+    expect(state.build).not.toHaveBeenCalled();
+  });
+
+  it("runs the build only after the one atomic claim succeeds", async () => {
+    state.build.mockClear();
+    state.claim.mockClear();
+    state.claim.mockResolvedValueOnce(true);
+    site("ready", "A bakery on Linden Street.");
+    await runSiteJob({ kind: "first-build", siteId: "site-a", author: "owner" });
+    expect(state.claim).toHaveBeenCalledTimes(1);
+    expect(state.build).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({ id: "site-a" }),
+      "A bakery on Linden Street.",
+      "owner",
+      expect.stringContaining("A bakery on Linden Street."),
+      [],
+    );
   });
 });

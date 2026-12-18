@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 
-import { parseArgs } from "../scripts/import-legacy.mjs";
+import { closeFirstBuild, parseArgs } from "../scripts/import-legacy.mjs";
 import {
 	buildPlanSummary,
 	categoryCriteriaData,
@@ -550,4 +550,40 @@ test("--plan is a read-only plan with no target site; --dry-run still accepts a 
 	assert.equal(dry.dryRun, true);
 	assert.equal(dry.site, "import-site");
 	assert.throws(() => parseArgs(["--legacy-d1", d1, "--legacy-r2", "legacy-media", "--dry-run"]), /--site is required/);
+});
+
+test("closeFirstBuild closes the target site's first build through the ops route before writing", async () => {
+	const calls = [];
+	const result = await closeFirstBuild({
+		dashboardUrl: "https://app.weareheadless.com/",
+		opsToken: "ops-token-fixture",
+		siteId: "astrid-rincon-6b89",
+		fetchImpl: async (url, init) => {
+			calls.push({ url, init });
+			return { ok: true, status: 200, text: async () => JSON.stringify({ siteId: "astrid-rincon-6b89", closed: true }) };
+		},
+	});
+	assert.equal(calls.length, 1);
+	assert.equal(calls[0].url, "https://app.weareheadless.com/api/ops/close-first-build");
+	assert.equal(calls[0].init.method, "POST");
+	assert.equal(calls[0].init.headers.authorization, "Bearer ops-token-fixture");
+	assert.deepEqual(JSON.parse(calls[0].init.body), { siteId: "astrid-rincon-6b89" });
+	assert.deepEqual(result, { siteId: "astrid-rincon-6b89", closed: true });
+});
+
+test("closeFirstBuild fails closed without a token and when the route refuses, so an import writes nothing", async () => {
+	await assert.rejects(
+		() => closeFirstBuild({ dashboardUrl: "https://app.weareheadless.com", opsToken: "", siteId: "import-site" }),
+		/OPS_TOKEN is required/,
+	);
+	await assert.rejects(
+		() =>
+			closeFirstBuild({
+				dashboardUrl: "https://app.weareheadless.com",
+				opsToken: "ops-token-fixture",
+				siteId: "import-site",
+				fetchImpl: async () => ({ ok: false, status: 500, text: async () => "the ops route failed" }),
+			}),
+		/close first build for import-site → 500/,
+	);
 });

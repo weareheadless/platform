@@ -44,6 +44,22 @@ export class PendingApplyError extends Error {
   }
 }
 
+/**
+ * A touched entry was already live when the turn ended. The assistant made it live before the
+ * owner saw it (for example a create sent with status "published"), so there is no draft to
+ * hold and approving nothing would hide it. The hold fails loudly instead.
+ */
+export class AlreadyLiveError extends Error {
+  readonly collection: string;
+  readonly id: string;
+  constructor(collection: string, id: string) {
+    super(`${collection}/${id} is already live before the owner approved it, so it cannot be held for approval. Nothing was published by this hold.`);
+    this.name = "AlreadyLiveError";
+    this.collection = collection;
+    this.id = id;
+  }
+}
+
 const errorMessage = (error: unknown): string =>
   error instanceof Error ? error.message : typeof error === "string" ? error : "unknown error";
 
@@ -378,8 +394,17 @@ export async function holdDrafts(
       });
       continue;
     }
-    // No draft, or a draft already published: there is nothing here to approve.
-    if (!view.draftRevision || view.draftRevision === view.liveRevision) continue;
+    // A touched entry that is already live with no separate draft waiting was put there before
+    // approval (the status bypass that leaked superincompetence's /chat): failing loudly stops
+    // the turn from pretending it only has to be approved. A never-published entry created
+    // without a staged revision (liveRevision and draftRevision both null) is still a holdable
+    // draft: approving it publishes the row's content as its starting revision.
+    if (view.liveRevision && (!view.draftRevision || view.draftRevision === view.liveRevision)) {
+      throw new AlreadyLiveError(entry.collection, entry.id);
+    }
+    if (!view.liveRevision && !view.draftRevision && !view.draft) {
+      throw new Error(`${entry.collection}/${entry.id} has no draft waiting to approve, so there is nothing to hold.`);
+    }
     const title = view.title ?? entry.id;
     const { swaps, edits } = draftEdits(view);
     calls.push({
@@ -425,8 +450,15 @@ async function reconcileHostedCall(
   }
   if (call.tool === "publish_draft") {
     const view = await gateway.view(database, site, String(call.args.collection), String(call.args.id));
-    if (view.liveRevision === expect.draft_revision) return { state: "succeeded" };
-    if (view.liveRevision === expect.live_revision && view.draftRevision === expect.draft_revision) return { state: "retry" };
+    const expectedDraft = expect.draft_revision ?? null;
+    const expectedLive = expect.live_revision ?? null;
+    if (expectedDraft === null) {
+      if (view.liveRevision !== null) return { state: "succeeded" };
+      if (view.liveRevision === null && view.draftRevision === null) return { state: "retry" };
+      return conflict;
+    }
+    if (view.liveRevision === expectedDraft) return { state: "succeeded" };
+    if (view.liveRevision === expectedLive && view.draftRevision === expectedDraft) return { state: "retry" };
     return conflict;
   }
   if (call.tool === "menu_set_items" || call.tool === "menu_update") {
@@ -494,7 +526,7 @@ export async function applyDrafts(
           );
         }
         const view = await gateway.view(database, site, collection, id);
-        if (view.liveRevision !== expect.live_revision || view.draftRevision !== expect.draft_revision) {
+        if (view.liveRevision !== (expect.live_revision ?? null) || view.draftRevision !== (expect.draft_revision ?? null)) {
           await setStatus(database, change.id, "stale");
           throw new Error(SITE_CHANGED_MESSAGE);
         }
@@ -524,7 +556,7 @@ export async function applyDrafts(
           await hooks?.result?.(index, call, "failed", detail);
           throw new PendingApplyError(detail, { uncertainWrites: false });
         }
-        const expect = call.expect as { live_revision?: string | null; draft_revision?: string };
+        const expect = call.expect as { live_revision?: string | null; draft_revision?: string | null };
         let view: DraftView;
         try {
           /* Re-read immediately before the write: the earlier preflight view may be stale, and
@@ -535,7 +567,7 @@ export async function applyDrafts(
           await hooks?.result?.(index, call, "failed", detail);
           throw new PendingApplyError(detail, { uncertainWrites: false });
         }
-        if (view.liveRevision !== expect.live_revision || view.draftRevision !== expect.draft_revision) {
+        if (view.liveRevision !== (expect.live_revision ?? null) || view.draftRevision !== (expect.draft_revision ?? null)) {
           await setStatus(database, change.id, "stale");
           await hooks?.result?.(index, call, "failed", SITE_CHANGED_MESSAGE);
           throw new PendingApplyError(SITE_CHANGED_MESSAGE, { uncertainWrites: false });
@@ -550,7 +582,7 @@ export async function applyDrafts(
           await gateway.publish(database, site, collection, id, String(call.args.title ?? ""), author, {
             rev: view.rev,
             liveRevision: expect.live_revision ?? null,
-            draftRevision: expect.draft_revision!,
+            draftRevision: expect.draft_revision ?? null,
           });
           await hooks?.result?.(index, call, "succeeded");
         } catch (error) {

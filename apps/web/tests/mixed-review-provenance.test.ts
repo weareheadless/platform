@@ -218,7 +218,7 @@ async function mixedProposal(revision: Record<string, unknown> | null = { identi
 async function runMixed(proposalId: string) {
   const mixed = turn(state.database) as unknown as { proposals: Set<string> };
   mixed.proposals.add(proposalId);
-  await finishTurn(state.database, site, {} as never, mixed as never, "Updated the offer and the spacing.", "owner", Promise.resolve(null), "asked", true);
+  await finishTurn(state.database, site, {} as never, mixed as never, "Updated the offer and the spacing.", "owner", Promise.resolve(null), "asked");
   return state.sqlite!.prepare("SELECT id, change_id, proposal_id, status, source_json, error FROM site_reviews ORDER BY rowid DESC LIMIT 1").get() as ReviewRow;
 }
 

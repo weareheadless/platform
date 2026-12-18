@@ -18,6 +18,7 @@
  * Cloudflare credentials are read by this script from their configured homes, never printed:
  *   /SOCIAL/configs/cloudflare.env        CLOUDFLARE_ACCOUNT_ID, CLOUDFLARE_API_TOKEN (legacy reads)
  *   /SOCIAL/configs/cloudflare-sites.env  CLOUDFLARE_SITES_TOKEN (dashboard sites credential)
+ *   /SOCIAL/configs/headless-ops.env      OPS_TOKEN (closes the target site's first build first)
  *   PLATFORM_SIGNING_KEY_FILE             default /home/admin/.platform-site-signing-key.json
  * Environment variables override the files when set. Output prints file paths and env names
  * only, never credential values.
@@ -76,6 +77,8 @@ const SITE_ID = /^[a-z0-9][a-z0-9-]{1,40}[a-z0-9]$/;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const LEGACY_CLOUDFLARE_ENV = "/SOCIAL/configs/cloudflare.env";
 const LEGACY_SITES_ENV = "/SOCIAL/configs/cloudflare-sites.env";
+const OPS_ENV = "/SOCIAL/configs/headless-ops.env";
+const DEFAULT_DASHBOARD = "https://app.weareheadless.com";
 const DEFAULT_SIGNING_KEY = "/home/admin/.platform-site-signing-key.json";
 
 class Refusal extends Error {}
@@ -156,13 +159,17 @@ function readEnvFile(path) {
 	return out;
 }
 
-function loadCredentials({ requireSigningKey = true } = {}) {
+function loadCredentials({ requireSigningKey = true, requireOps = false } = {}) {
 	const cloudflare = { ...readEnvFile(LEGACY_CLOUDFLARE_ENV), ...readEnvFile(LEGACY_SITES_ENV) };
 	const accountId = process.env.CLOUDFLARE_ACCOUNT_ID || cloudflare.CLOUDFLARE_ACCOUNT_ID;
 	const apiToken = process.env.CLOUDFLARE_API_TOKEN || cloudflare.CLOUDFLARE_API_TOKEN;
 	const sitesToken = process.env.CLOUDFLARE_SITES_TOKEN || cloudflare.CLOUDFLARE_SITES_TOKEN;
+	const ops = readEnvFile(OPS_ENV);
+	const opsToken = process.env.OPS_TOKEN || ops.OPS_TOKEN || "";
+	const dashboardUrl = (process.env.DASHBOARD_URL || DEFAULT_DASHBOARD).replace(/\/+$/, "");
 	if (!accountId) throw new Error(`CLOUDFLARE_ACCOUNT_ID is not set (looked in ${LEGACY_CLOUDFLARE_ENV})`);
 	if (!apiToken) throw new Error(`CLOUDFLARE_API_TOKEN is not set (looked in ${LEGACY_CLOUDFLARE_ENV})`);
+	if (requireOps && !opsToken) throw new Error(`OPS_TOKEN is not set (looked in ${OPS_ENV}); it closes the site's first build before content is imported`);
 	let signingKeyFile = null;
 	let signingJwk = null;
 	if (requireSigningKey) {
@@ -174,14 +181,37 @@ function loadCredentials({ requireSigningKey = true } = {}) {
 		accountId,
 		apiToken,
 		sitesToken: sitesToken || null,
+		opsToken: opsToken || null,
+		dashboardUrl,
 		signingKeyFile,
 		signingJwk,
 		envUsed: [
 			`${LEGACY_CLOUDFLARE_ENV}:CLOUDFLARE_ACCOUNT_ID,CLOUDFLARE_API_TOKEN`,
 			`${LEGACY_SITES_ENV}:CLOUDFLARE_SITES_TOKEN`,
+			`${OPS_ENV}:OPS_TOKEN`,
 			...(signingKeyFile ? [`PLATFORM_SIGNING_KEY_FILE=${signingKeyFile}`] : []),
 		],
 	};
+}
+
+/**
+ * Close the target site's first build through the platform ops route, before any content is
+ * written. An imported site keeps its intake brief, so without this a workspace visit could run
+ * a first build over the imported catalogue (Astrid, 18 Dec 2026). Fails closed: an import never
+ * proceeds if this call cannot be made.
+ */
+export async function closeFirstBuild({ dashboardUrl, opsToken, siteId, fetchImpl = fetch }) {
+	if (!opsToken) throw new Error("OPS_TOKEN is required to close the site's first build before importing");
+	const url = `${String(dashboardUrl).replace(/\/+$/, "")}/api/ops/close-first-build`;
+	const response = await fetchImpl(url, {
+		method: "POST",
+		headers: { authorization: `Bearer ${opsToken}`, "content-type": "application/json", accept: "application/json" },
+		body: JSON.stringify({ siteId }),
+		signal: AbortSignal.timeout(30_000),
+	});
+	const text = await response.text();
+	if (!response.ok) throw new Error(`close first build for ${siteId} → ${response.status}: ${text.slice(0, 200)}`);
+	return text ? JSON.parse(text) : {};
 }
 
 function legacyD1Client(account) {
@@ -1230,7 +1260,11 @@ async function pruneTargetExtras(api, site, allTarget, log) {
 	return counts;
 }
 
-async function seedTarget({ api, r2, args, site, account, log, dryRun }) {
+async function seedTarget({ api, r2, args, site, account, log, dryRun, dashboardUrl, opsToken }) {
+	// The site may be brand new with its intake brief; an import's content is not template, so
+	// the first build is closed before the first writer touches the site.
+	await closeFirstBuild({ dashboardUrl, opsToken, siteId: args.site });
+	if (log) log(`closed first build for ${args.site}`);
 	// Existing entries by locale+slug (content list is paginated; status=all includes drafts).
 	const existing = {
 		pages: new Map(),
@@ -1633,7 +1667,7 @@ async function main() {
 
 	let creds;
 	try {
-		creds = loadCredentials({ requireSigningKey: !args.plan && !args.dryRun });
+		creds = loadCredentials({ requireSigningKey: !args.plan && !args.dryRun, requireOps: !args.plan && !args.dryRun });
 	} catch (error) {
 		console.error(`import-legacy: ${error instanceof Error ? error.message : String(error)}`);
 		process.exit(1);
@@ -1696,7 +1730,17 @@ async function main() {
 	const client = targetClient({ siteId: args.site, signingJwk: creds.signingJwk });
 	const api = new Api(client);
 	try {
-		const counts = await seedTarget({ api, r2, args, site, account: creds, log: (line) => console.log(line), dryRun: false });
+		const counts = await seedTarget({
+			api,
+			r2,
+			args,
+			site,
+			account: creds,
+			log: (line) => console.log(line),
+			dryRun: false,
+			dashboardUrl: creds.dashboardUrl,
+			opsToken: creds.opsToken,
+		});
 		summary.counts = counts;
 		console.log(`imported into ${client.base}`);
 		for (const [collection, value] of Object.entries(counts)) {

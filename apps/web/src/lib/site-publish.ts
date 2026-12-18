@@ -82,7 +82,12 @@ type UpdateResponse = EntryResponse;
 export type PublishExpectation = {
   rev: string;
   liveRevision: string | null;
-  draftRevision: string;
+  /**
+   * The draft revision to promote. Null only for a never-published entry whose create staged no
+   * revision (EmDash's content_create leaves draftRevisionId null): publishing it writes the
+   * starting revision from the row's approved content, fenced by `rev`.
+   */
+  draftRevision: string | null;
 };
 
 export type PublishResult = {
@@ -181,7 +186,11 @@ function verifyPublished(response: EntryResponse, entryId: string, expected: Pub
     } else if (item.id !== entryId) {
       reasons.push(`the site published ${item.id} instead of ${entryId}`);
     }
-    if (item.liveRevisionId !== expected.draftRevision) {
+    if (expected.draftRevision === null) {
+      if (typeof item.liveRevisionId !== "string" || item.liveRevisionId.length === 0) {
+        reasons.push("the site did not publish a starting revision");
+      }
+    } else if (item.liveRevisionId !== expected.draftRevision) {
       reasons.push(
         `the live revision is ${item.liveRevisionId ?? "missing"} instead of the approved draft ${expected.draftRevision}`,
       );
@@ -209,7 +218,8 @@ async function conditionalPublish(
 ): Promise<PublishResult> {
   contentPathSegment(collection, "collection");
   contentPathSegment(entryId, "entry id");
-  if (!expected || typeof expected.draftRevision !== "string" || expected.draftRevision.length === 0) {
+  const starting = expected?.draftRevision === null && expected?.liveRevision === null;
+  if (!starting && (typeof expected?.draftRevision !== "string" || expected.draftRevision.length === 0)) {
     throw new Error("The approved draft revision is missing, so the entry cannot be published safely.");
   }
   if (typeof expected.rev !== "string" || expected.rev.trim().length === 0) {
@@ -242,7 +252,8 @@ export async function publishEntry(
   if (!expected || typeof expected.rev !== "string" || expected.rev.trim().length === 0) {
     throw new Error(MISSING_REVISION_MESSAGE);
   }
-  if (typeof expected.draftRevision !== "string" || expected.draftRevision.length === 0) {
+  const starting = expected.draftRevision === null && expected.liveRevision === null;
+  if (!starting && (typeof expected.draftRevision !== "string" || expected.draftRevision.length === 0)) {
     throw new Error("The approved draft revision is missing, so the entry cannot be published safely.");
   }
   const key = await jwk();

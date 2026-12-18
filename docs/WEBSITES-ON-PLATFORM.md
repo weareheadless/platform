@@ -273,8 +273,12 @@ article reaches it as a draft; no legacy Worker, service, pipeline or credential
   their `/products/<slug>` pages now 404; `sitemap-products.xml` 404; `/sitemap.xml` lists only
   `sitemap-front.xml` (8 routes). The product parity explanation was retracted
   (`astrid/parity/explanations.json` is robots-only); parity `--gate switch` PASS with 1
-  explained diff (robots) in `astrid/parity/report-final.json`. Theme/menus from 11:39 remain live
-  pending decision.
+  explained diff (robots) in `astrid/parity/report-final.json`. Theme and menus from 11:39 were
+  restored to the pre-first-build snapshot at 12:34Z (theme data restored and published, live
+  revision `01MA4JC1BKNKH6VZMZPQWRQYJZ`; menus `primary`/`footer_product`/`footer_company`/
+  `footer_support` items and labels `Primary`/`Bakery`/`About`/`Help` restored); post-restore
+  parity PASS (8 pages, 10 flows, 1 explained robots diff), 8 front pages 200, `/products` and
+  `/sitemap-products.xml` 404, zero `products` links in the 8 pages.
   **Delete-after date for the legacy Worker `helloada-site-astridrincon`, its D1s (content
   `e82b4627-071a-4906-8124-0d9a1c2b6519`, Mailflare `26459b22-0e0b-47bd-a785-de66d0f916b4`) and
   R2 buckets (`helloada-site-ff8e9af06f56201f-{media,email,mail-files}`): 2027-01-01.**
@@ -295,6 +299,35 @@ article reaches it as a draft; no legacy Worker, service, pipeline or credential
   canonical/hreflang/og:url, redirects and robots Sitemap URLs, and reduces cross-host sitemap
   `<loc>` entries to paths, so a workers.dev legacy host naming its canonical domain compares
   correctly against the new host.
+
+- 2026-12-18 containment and fix for the first-build and agent draft leaks: astrid theme/menus
+  restored as above. Superincompetence `/chat` (`01MA4EN7GVFTVKK8AF3ZARAPKX`, created by an
+  agent `content_create` with `status:"published"` at 11:30:07Z) unpublished to draft (live
+  revision null, draft `01MA4JCQA6MVWZDY8BX3BYB8Q4`); live `/chat` 404 and
+  `/sitemap-pages.xml` lists only `/`; the pending home change `c68327a7-f68f-48e1-9be6-e71f9e321b6f`
+  remains pending; `idea_runs` `41b304d0-746d-4354-bd61-8c0c94b2c28c` reason corrected from
+  "nothing went live". Fix (first-build eligibility): no new table/migration; eligibility is
+  brief present, `brief_used_at` null, and site content still exactly the installed template
+  (server check: all active and trashed entries in template collections and their revisions
+  have null author; read errors fail closed); `claimFirstBuild` checks then atomically claims
+  `brief_used_at`; gates both `startFirstBuildAction` and the `first-build` job; new
+  `POST /api/ops/close-first-build` (OPS_TOKEN) and `import-legacy` close the first build before
+  writing any imported content. Fix (agent drafts only): every agent turn holds drafts (no
+  opt-out), the first build produces one `PendingChange`; EmDash agent tool guard rejects
+  `status:"published"`, `publishedAt`, `content_publish` and `content_unpublish`, forces
+  `status:"draft"` on `content_create`; `holdDrafts` fails loudly (`AlreadyLiveError`) on an
+  already-live touched entry and handles a newly created EmDash draft with no staged revision
+  (approval publishes its starting revision); first-build menus held and no direct live writes;
+  `/chat` scenario covered end to end. Dashboard deployed
+  `ed8ddd67-c971-4164-b084-0effa9738042` (previous `fa954719-e060-4ae0-a951-8dfab36ca3c8`,
+  rollback target kept), `npm test` all workspaces pass (web 1345 passed/1 skipped, sites 4,
+  other 5 + 25), web lint/typecheck/build pass. Live proof on `weareheadless-com`: agent chat
+  turn created `/agent-hold-proof` draft and a menu item; before approval page status `draft`,
+  live 404, no live revisions, one pending change `e822ae87-a3fb-43f0-9a8b-b24be3ee4186`; owner
+  preview (review `94aab25d-fc02-4eb8-a75a-8336385ca864`) approval applied it: page published
+  live revision `01MA4P1X1AXR0NPBP26DHCEEYK`, live 200, menu updated; test page and menu item
+  removed after the proof (live 404, menu back to six items, sitemap has no proof page). Susi
+  Wix site unaffected (200); astrid `/products` 404 and super `/chat` 404 remain contained.
 
 ## Migration reservations
 - `0061` reserved 2026-12-18 for content-job evidence (editorial-quality integration branch,

@@ -228,7 +228,7 @@ function answer(): { body: string; cards_json: string | null } | undefined {
 describe("freezing a held change's review at hold time", () => {
   it("creates one durable review linked to the pending change, with the proposed draft content", async () => {
     const reply = "I extended the spring offer.";
-    await finishTurn(state.database, site, {} as never, turn(state.database), reply, "owner", Promise.resolve(null), "asked", true);
+    await finishTurn(state.database, site, {} as never, turn(state.database), reply, "owner", Promise.resolve(null), "asked");
 
     const pending = state.sqlite!.prepare("SELECT id, message, calls_json FROM pending_changes").get() as {
       id: string;
@@ -268,7 +268,7 @@ describe("freezing a held change's review at hold time", () => {
   });
 
   it("returns the same row when the same change and identity freeze again", async () => {
-    await finishTurn(state.database, site, {} as never, turn(state.database), "Done.", "owner", Promise.resolve(null), "asked", true);
+    await finishTurn(state.database, site, {} as never, turn(state.database), "Done.", "owner", Promise.resolve(null), "asked");
     const row = state.sqlite!.prepare("SELECT * FROM site_reviews").get() as ReviewRow;
     const pending = state.sqlite!.prepare("SELECT id, message, calls_json FROM pending_changes").get() as {
       id: string;
@@ -299,7 +299,7 @@ describe("freezing a held change's review at hold time", () => {
   it("records a failed review linked to the pending change when freezing fails, leaving the reply and pending row intact", async () => {
     state.failBuild = true;
     const reply = "I extended the spring offer.";
-    await finishTurn(state.database, site, {} as never, turn(state.database), reply, "owner", Promise.resolve(null), "asked", true);
+    await finishTurn(state.database, site, {} as never, turn(state.database), reply, "owner", Promise.resolve(null), "asked");
 
     // The pending change still exists and the turn's reply is unchanged.
     const pending = state.sqlite!.prepare("SELECT id, status FROM pending_changes").get() as { id: string; status: string };
@@ -328,7 +328,7 @@ describe("freezing a held change's review at hold time", () => {
 
   it("records a failed review when the workspace is unavailable, and does nothing when the site has no repository", async () => {
     state.sqlite!.prepare("DELETE FROM site_agents").run();
-    await finishTurn(state.database, site, {} as never, turn(state.database), "Done.", "owner", Promise.resolve(null), "asked", true);
+    await finishTurn(state.database, site, {} as never, turn(state.database), "Done.", "owner", Promise.resolve(null), "asked");
 
     const pending = state.sqlite!.prepare("SELECT id FROM pending_changes").get() as { id: string };
     const rows = state.sqlite!.prepare("SELECT id, change_id, status, error FROM site_reviews").all() as {
@@ -360,7 +360,6 @@ describe("freezing a held change's review at hold time", () => {
       "owner",
       Promise.resolve(null),
       "asked",
-      true,
     );
     expect(state.sqlite!.prepare("SELECT COUNT(*) AS n FROM site_reviews").get()).toMatchObject({ n: 0 });
     expect(state.workspace).toEqual([]);
@@ -382,7 +381,7 @@ describe("freezing a held change's review at hold time", () => {
     const mixedTurn = turn(state.database) as unknown as { proposals: Set<string> };
     mixedTurn.proposals.add(proposal.id);
 
-    await finishTurn(state.database, site, {} as never, mixedTurn as never, "Updated the offer and the spacing.", "owner", Promise.resolve(null), "asked", true);
+    await finishTurn(state.database, site, {} as never, mixedTurn as never, "Updated the offer and the spacing.", "owner", Promise.resolve(null), "asked");
 
     const pending = state.sqlite!.prepare("SELECT id, status FROM pending_changes").get() as { id: string; status: string };
     expect(pending.status).toBe("pending");
@@ -415,7 +414,7 @@ describe("freezing a held change's review at hold time", () => {
     mixedTurn.proposals.add(first.id);
     mixedTurn.proposals.add(second.id);
 
-    await finishTurn(state.database, site, {} as never, mixedTurn as never, "Updated the offer and the spacing.", "owner", Promise.resolve(null), "asked", true);
+    await finishTurn(state.database, site, {} as never, mixedTurn as never, "Updated the offer and the spacing.", "owner", Promise.resolve(null), "asked");
 
     const pending = state.sqlite!.prepare("SELECT id FROM pending_changes").get() as { id: string };
     const rows = state.sqlite!.prepare("SELECT * FROM site_reviews").all() as ReviewRow[];

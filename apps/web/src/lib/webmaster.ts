@@ -2,9 +2,9 @@
  * The webmaster: a chat that changes a hosted site through the site's own MCP server.
  *
  * Runs on the app Worker; no shell, no build. The model writes drafts with the site's own
- * tools; when its turn ends, code saves the whole site (a snapshot) and publishes every entry
- * it touched, so the owner sees the change on their site at once. Undo restores that
- * snapshot. Publishing, deleting, scheduling and schema changes are never offered to the model.
+ * tools; every turn — the first build included — holds what it wrote as one change for the
+ * owner's approval, and only the owner's approval publishes it. Undo lives with that change.
+ * Publishing, deleting, scheduling and schema changes are never offered to the model.
  */
 import { getCloudflareContext } from "@opennextjs/cloudflare";
 import { siteApi, siteNames, type SigningJwk } from "@platform/sites";
@@ -24,7 +24,6 @@ import { dashboardSnapshot, readDashboardFacts } from "./dashboard-context";
 import { readBriefing } from "./turn-briefing";
 import { selectorsOf, shootPreview, type PreviewShot } from "./preview-shot";
 import { LEDGER_TOOL, readLedger } from "./ledger";
-import { publishEntry, readEntryView } from "./site-publish";
 import { readDesigns, setIndexable, siteMcpToken, type SiteRow } from "./sites";
 import { createProposal, latestProposal, latestWorkspaceProposal, readProposal, setProposalRevision } from "./code-proposals";
 import { askSiteAgent, prepareWorkspaceRevision, readAgentTurn, readCurrentPreparedRevision, readRevisionSnapshot, readSiteAgent, saveSiteAgent, type SiteAgent, type WorkingCopy } from "./site-agent-api";
@@ -37,10 +36,9 @@ import { readRevision, shortIdentity, type PreviewRevision } from "./preview-rev
 import { currentReviewForChange, freezeReview, recordFailedReview, restoreReviewContent, settleReview, type SiteReview } from "./site-reviews";
 import { buildReviewContent } from "./review-content";
 import { workingLine } from "./working-lines";
-import { createPending, describeCalls, holdDrafts, menuStateForWrite } from "./site-pending";
+import { AlreadyLiveError, createPending, describeCalls, holdDrafts, menuStateForWrite } from "./site-pending";
 import { firstSentence } from "./site-history";
 import { connectorFor, type Connector, type HeldCall } from "./site-connector";
-import { mcp } from "./site-mcp";
 import { takeSnapshot } from "./snapshots";
 
 /** Tools the webmaster may call. Everything here reads, or writes a draft. */
@@ -167,10 +165,10 @@ Rules:
 - After changing something, say in one or two sentences what you changed; the owner sees it on their site next to the chat.`;
 
 /**
- * Said where a turn's change is live the moment it finishes — the first build, never an ordinary
- * turn on a site we host, where the change waits for the owner's approval (see HOLD_NOTE).
+ * Said where a first build's change is held for the owner's approval, like every other turn.
+ * It used to say the site went live as it was written; every agent turn now holds.
  */
-const LIVE_TURN_NOTE = " Don't tell them to preview or publish: there is nothing to press.";
+const FIRST_BUILD_HOLD_NOTE = " Don't tell them to preview or publish: there is nothing to press. Your changes do not go live when you finish: they are saved as one change the owner looks at and approves. Say what you wrote and that it is ready for her to look at and approve; never say it is live or done.";
 
 /** The base prompt for a site that is not ours: its pages are code in its own repository. */
 const SYSTEM_CONNECTED = `You are the webmaster of a small business website, and you talk with its owner, who is not technical.
@@ -462,6 +460,8 @@ async function cardFor(siteId: string, jwk: SigningJwk, collection: string, idOr
 
 function touchedEntry(name: string, args: Record<string, unknown>, resultText: string): { collection: string; id: string } | null {
   if (!DRAFT_TOOLS.has(name) || typeof args.collection !== "string") return null;
+  // Discarding a draft does not publish anything for the owner to approve.
+  if (name === "content_discard_draft") return null;
   if (name === "content_create" || name === "content_duplicate") {
     try {
       const parsed = JSON.parse(resultText) as { item?: { id?: string }; id?: string };
@@ -651,8 +651,6 @@ type Turn = {
   usedPhotos: Set<string>;
   /** Entries a draft tool changed, across every loop of this turn. */
   touched: Map<string, { collection: string; id: string }>;
-  /** Entries already put live during this turn. */
-  live: Set<string>;
   /** The site's own tools, through its connector: the same loop serves every kind of site. */
   connector: Connector;
   /** The proposals this turn made, by id: what the owner is offered at the end of it. */
@@ -661,11 +659,6 @@ type Turn = {
   writes: Set<string>;
   /** Writes held for the owner's approval instead of being made: what the preview shows. */
   holds: HeldCall[];
-  /**
-   * An ordinary turn: a menu write is held for the owner rather than sent to the site. A first
-   * build is not this: there the owner watches her site appear, so menus go live with it.
-   */
-  hold: boolean;
 };
 
 type Loop = {
@@ -1052,7 +1045,7 @@ export function afterSilentRound(
 }
 
 async function runLoop(turn: Turn, loop: Loop): Promise<string> {
-  const { database, site, token, complete, runPhoto, touched } = turn;
+  const { database, site, complete, runPhoto, touched } = turn;
   const { messages } = loop;
   for (let round = 0; round < loop.maxRounds; round += 1) {
     checkDeadline(turn, `${loop.label} round ${round + 1}`);
@@ -1116,9 +1109,9 @@ async function runLoop(turn: Turn, loop: Loop): Promise<string> {
             const looked = await lookAt(turn, args);
             seenImages.push(...looked.shots.map((shot) => ({ ...shot, kind: "shot" as const })));
             text = looked.note;
-          } else if (turn.hold && MENU_WRITES.has(call.function.name)) {
-            // An ordinary turn's menu change is never sent: it becomes the held change the owner
-            // approves, with the menu it read recorded as what the write replaces.
+          } else if (MENU_WRITES.has(call.function.name)) {
+            // A menu write is never sent: it becomes the held change the owner approves, with
+            // the menu it read recorded as what the write replaces. Every turn holds.
             if (!loop.allowed.has(call.function.name)) throw new Error(`${call.function.name} is not available to the webmaster`);
             text = await holdMenuWrite(turn, call.function.name as "menu_set_items" | "menu_update", args);
           } else {
@@ -1325,7 +1318,7 @@ async function runSectionWriter(
   return null;
 }
 
-async function startTurn(database: D1Database, site: SiteRow, deadline: number, hold = false) {
+async function startTurn(database: D1Database, site: SiteRow, deadline: number) {
   /* The connector reports a proposal as it is made, so the turn's card is the one this turn
      offered — never a neighbour's that happened to land in the same second. */
   const proposals = new Set<string>();
@@ -1335,9 +1328,8 @@ async function startTurn(database: D1Database, site: SiteRow, deadline: number, 
     connectorFor(database, site, {
       onProposal: (id) => proposals.add(id),
       onWrite: (id) => writes.add(id),
-      // Only a turn whose change is held asks its connector to hold writes; a first build is
-      // watched as it goes and writes live.
-      ...(hold ? { onHold: (call: HeldCall) => holds.push(call) } : {}),
+      // Every agent turn holds its writes for the owner's approval; there is no live mode.
+      onHold: (call: HeldCall) => holds.push(call),
     }),
     Math.min(PREPARE_MS, Math.max(0, deadline - Date.now())),
     "connecting to this site",
@@ -1364,7 +1356,7 @@ async function startTurn(database: D1Database, site: SiteRow, deadline: number, 
     ...extra,
   ];
   const direction = (await recipeOf(site).catch(() => null));
-  const turn: Turn = { database, site, token, complete, runPhoto, touched: new Map(), live: new Set(), photoSet: direction?.photos, usedPhotos: new Set<string>(), deadline, connector, proposals, writes, holds, hold };
+  const turn: Turn = { database, site, token, complete, runPhoto, touched: new Map(), photoSet: direction?.photos, usedPhotos: new Set<string>(), deadline, connector, proposals, writes, holds };
   return { turn, jwk, callTool, toolsFor };
 }
 
@@ -1383,39 +1375,6 @@ function snapshotBefore(database: D1Database, site: SiteRow, reason: string, aut
       console.error(`[webmaster] ${site.id} snapshot`, error);
       return null;
     });
-}
-
-/** Put one touched entry live. The look goes first so pages never show with the old one. */
-async function goLive(database: D1Database, site: SiteRow, jwk: SigningJwk, turn: Turn, entry: { collection: string; id: string }, author: string) {
-  const key = `${entry.collection}:${entry.id}`;
-  if (turn.live.has(key)) return;
-  turn.live.add(key);
-  try {
-    // Bounded: the reply is stored before this runs, so a slow publish leaves the page as it was
-    // rather than holding the request open.
-    await withTimeout(
-      (async () => {
-        const card = await cardFor(site.id, jwk, entry.collection, entry.id);
-        const view = await readEntryView(site, entry.collection, entry.id);
-        if (!view.draftRevision || view.draftRevision === view.liveRevision) return;
-        if (!view.rev) {
-          throw new Error(
-            "The site did not return the revision token needed to publish this entry, so it was left unpublished. Ask for the change again.",
-          );
-        }
-        await publishEntry(database, site, entry.collection, entry.id, card.title, author, {
-          rev: view.rev,
-          liveRevision: view.liveRevision,
-          draftRevision: view.draftRevision,
-        });
-      })(),
-      SITE_CALL_MS,
-      `publishing ${key}`,
-    );
-  } catch (error) {
-    // A discarded draft has nothing to publish; anything else is logged and the page stays as it was.
-    console.warn(`[webmaster] ${site.id} publish ${key}`, error instanceof Error ? error.message : error);
-  }
 }
 
 /**
@@ -1449,6 +1408,14 @@ const HOLD_FAILED_NOTE =
 const HOLD_FAILED_WITH_MENU_NOTE =
   "Your new version is saved, but I couldn't get it ready for you to approve, so the menu change wasn't prepared either. Nothing was prepared: nothing is waiting for your approval, and neither change is on your site yet. Ask me again in a moment and I'll get both ready.";
 
+/**
+ * Said when a turn touched an entry that was already live before the owner saw it. This should
+ * be unreachable (the tool guard keeps every assistant write a draft); the hold still refuses
+ * to hide it behind an approval, and the owner is told plainly.
+ */
+const HOLD_ALREADY_LIVE_NOTE =
+  "One of the changes was already on your site before you approved it, so it could not be held for you to approve. Look at it on your site and undo it if you don't want it.";
+
 /** Add that sentence to the answer just stored: the reply is kept, the retry is stated after it. */
 async function noteHoldFailed(
   database: D1Database,
@@ -1456,11 +1423,18 @@ async function noteHoldFailed(
   messageId: string | null,
   reply: string,
   withMenu = false,
+  reason: "hold" | "already-live" = "hold",
 ): Promise<void> {
   if (!messageId) return;
+  const note =
+    reason === "already-live"
+      ? HOLD_ALREADY_LIVE_NOTE
+      : withMenu
+        ? HOLD_FAILED_WITH_MENU_NOTE
+        : HOLD_FAILED_NOTE;
   await database
     .prepare("UPDATE chat_messages SET body = ?2 WHERE id = ?1")
-    .bind(messageId, `${reply}\n\n${withMenu ? HOLD_FAILED_WITH_MENU_NOTE : HOLD_FAILED_NOTE}`)
+    .bind(messageId, `${reply}\n\n${note}`)
     .run()
     .catch((error) => console.error(`[webmaster] ${siteId} could not note a failed hold`, error));
 }
@@ -1474,19 +1448,19 @@ export async function finishTurn(
   author: string,
   snapshot: Promise<string | null>,
   askedId: string | null = null,
-  /** A site we host: the turn's drafts are held for the owner instead of published. */
-  hold = false,
 ) {
-  // The reply must be stored even if publishing or the snapshot fails: a stored user message
+  // The reply must be stored even if holding or the snapshot fails: a stored user message
   // with no answer is the one thing that leaves the chat stuck. So it is saved first, without
-  // the cards, and updated with them once putting this turn's changes live worked. Every step
-  // below is bounded, so this cannot hold the request open after the owner has read the answer.
+  // the cards, and updated with them once preparing this turn's change for approval worked.
+  // Every step below is bounded, so this cannot hold the request open after the owner has read
+  // the answer.
   //
   // It is stored as "the answer to the owner's last message", so a turn that was abandoned and
   // answered with a stop message before it got here cannot also claim to have finished. Its
-  // changes still go live: they are real, and the earlier message did not know about them.
+  // change is still prepared from what it wrote: it is real, and the earlier message did not
+  // know about it.
   const messageId = await answerWithIdIfUnanswered(database, site.id, reply, askedId);
-  if (!messageId) console.warn(`[webmaster] ${site.id} was already answered when it finished: publishing without a second reply`);
+  if (!messageId) console.warn(`[webmaster] ${site.id} was already answered when it finished: preparing its change without a second reply`);
   try {
     const snapshotId = await withTimeout(snapshot, SITE_CALL_MS, "saving the site before this turn").catch((error) => {
       console.error(`[webmaster] ${site.id} snapshot`, error);
@@ -1494,32 +1468,26 @@ export async function finishTurn(
     });
     const entries = [...turn.touched.values()].sort((a, b) => Number(b.collection === "theme" || b.collection === "code") - Number(a.collection === "theme" || a.collection === "code"));
     /* A site we host serves its published revision, and a turn writes drafts. Publishing them
-       here is what put the owner's change live before she had seen it, so on an ordinary turn
-       they are held instead: the page shows the new words, and approving is the publish.
-       A first build still publishes as it goes — there the owner is watching the site appear. */
-    const review = hold && site.provider === "emdash";
+       here is what put the owner's change live before she had seen it: every turn — a first
+       build included — holds what it touched as one change for the owner's approval. There is
+       no opt-out and nothing is published by a turn itself. */
+    const review = site.provider === "emdash";
     let held: Awaited<ReturnType<typeof holdDrafts>> = null;
-    let holdFailed = false;
+    let holdFailed: "hold" | "already-live" | null = null;
     if (review && entries.length) {
       try {
         // Menu writes held in the same turn are recorded in the same change: the owner approves
         // the drafts and the menu together, and neither disappears behind the other.
         held = await holdDrafts(database, site, entries, author, firstSentence(reply) || null, undefined, turn.holds);
       } catch (error) {
-        /* The drafts are in the CMS and nothing went live. What happens next is decided by the
-           mode the turn is in, never by the result of the hold: there is no publish to fall back
-           on, because the owner has not approved anything. Saying so is the retry. */
-        holdFailed = true;
+        /* The drafts are in the CMS and nothing was published by this turn. A hold that failed
+           never falls back to publishing: the owner has not approved anything. Saying so is the
+           retry. An entry already live when it was touched is its own failure, said plainly. */
+        holdFailed = error instanceof AlreadyLiveError ? "already-live" : "hold";
         console.error(`[webmaster] ${site.id} could not hold this turn's change`, error);
       }
     }
-    // Only a turn that is not reviewing publishes here: the explicit first build, and the turns
-    // that carry their own approval, keep their path exactly as it was.
-    if (!review) {
-      for (const entry of entries.filter((e) => e.collection === "theme" || e.collection === "code")) await goLive(database, site, jwk, turn, entry, author);
-      await Promise.all(entries.filter((e) => e.collection !== "theme" && e.collection !== "code").map((entry) => goLive(database, site, jwk, turn, entry, author)));
-    }
-    if (holdFailed) await noteHoldFailed(database, site.id, messageId, reply, turn.holds.length > 0);
+    if (holdFailed) await noteHoldFailed(database, site.id, messageId, reply, turn.holds.length > 0, holdFailed);
     // Unsplash asks that a chosen photo's download be pinged: send what this turn queued after the
     // response, so a slow or rate-limited library never holds the turn open.
     await afterResponse(flushPhotoDownloads(database));
@@ -1669,7 +1637,7 @@ async function answerTurn(
   try {
     const deadline = started + budget;
     const { turn, jwk, reply, author, snapshot } = await run(deadline, asked);
-    await finishTurn(database, site, jwk, turn, reply, author, snapshot, asked.id, true);
+    await finishTurn(database, site, jwk, turn, reply, author, snapshot, asked.id);
   } catch (error) {
     console.error(`[webmaster] ${site.id} turn`, error);
     // Changes already put live stay, so the message says what the site is now rather than
@@ -2717,7 +2685,7 @@ export async function webmasterTurn(database: D1Database, site: SiteRow, userTex
     const history = (await readMessages(database, site.id)).filter((message) => message.id !== askedId).slice(-HISTORY_MESSAGES);
     asked.id = askedId ?? (await saveMessage(database, site.id, "user", userText, [], author));
     const snapshot = snapshotBefore(database, site, `Before: ${userText.slice(0, 80)}`, author);
-    const [{ turn, jwk, toolsFor, callTool }, design] = await Promise.all([startTurn(database, site, deadline, true), recipeOf(site)]);
+    const [{ turn, jwk, toolsFor, callTool }, design] = await Promise.all([startTurn(database, site, deadline), recipeOf(site)]);
     const siteNow = await withTimeout(readSiteNow(callTool, turn.connector), SITE_CALL_MS, "reading the site").catch((error) => {
       console.error(`[webmaster] ${site.id} could not read the site before the turn`, error);
       return "";
@@ -2842,7 +2810,6 @@ Your part is the look and the menus. Do it in one step, calling the tools togeth
 - content_update on the theme ("theme", id "site"): colours, font pairing, corners and motion that fit the business and the feel they asked for (lively for bold or playful, calm otherwise). Keep text readable. You may also set site-wide CSS in the code entry ("code", id "site") if the feel calls for it.
 - menu_update for each footer menu: its label is the heading that column shows above its links, and the template's labels ("Product", "Company", "Support", or a design's own) are starter text. Write each in the owner's language, short, saying what the column collects ("Shop", "Our bakery", "Practical", "Help"). Never invent a fact.
 - menu_set_items for every menu, pointing only to pages that exist, with short labels in the owner's language that say what each page is for. When the description names products or services, also point one item to /products (the list of what they offer, filled by another helper now). A contact link (tel:, mailto:, sms:, https://wa.me/) is only for a phone number, email address or number the owner gave you: add one only with a fact they gave, and with none add no contact item at all (never an item with an empty URL). A column left without it simply has one link fewer.
-- settings_update: the site title (the business name) and a tagline.
 Then answer with one short sentence.`;
 
 const PLANNER = `${FIRST_BUILD_CONTEXT}
@@ -2853,7 +2820,7 @@ Then answer with one short sentence.`;
 
 const SUMMARY = `
 
-The first build of the owner's site has just finished: the look, the menus and every page were done by separate helpers, whose reports are below. Write the message the owner reads now, in their language, short (at most about 150 words): what their site now has (one line per page, as it really is: use the reports, not the plan), a short list of the facts you need from them to finish (for example address, opening hours, prices, their own photos), that their products, services and questions are in Content where they can edit them or add more (and add real customer testimonials or blog posts there), and that they can ask you for any change to the design. If a report says something failed or photos were unavailable, say so plainly and what they can ask you to do. The owner already sees the new site next to this chat; end by inviting them to ask for any change.`;
+The first build of the owner's site has just finished: the look, the menus and every page were done by separate helpers, whose reports are below. Write the message the owner reads now, in their language, short (at most about 150 words): what their site now has (one line per page, as it really is: use the reports, not the plan), a short list of the facts you need from them to finish (for example address, opening hours, prices, their own photos), that They see your products, services and questions in Content where they can edit them or add more (and add real customer testimonials or blog posts there), and that they can ask you for any change to the design. If a report says something failed or photos were unavailable, say so plainly and what they can ask you to do. The whole first build is prepared as one change the owner looks at and approves beside this chat; say it is ready for her to look at and approve (never that it is live), end by inviting them to review it and to ask for any change.`;
 
 const WRITER = `
 
@@ -2936,7 +2903,7 @@ In as few steps as possible:
 Never create testimonials or posts, and never invent a fact. Then answer with one short sentence saying what you created.`;
 
 const CATALOGUE_TOOLS = new Set(["content_create"]);
-const LOOK_TOOLS = new Set(["content_update", "menu_update", "menu_set_items", "settings_update"]);
+const LOOK_TOOLS = new Set(["content_update", "menu_update", "menu_set_items"]);
 const WRITER_TOOLS = new Set(["content_update", "schema_get_block_type"]);
 
 /** The fields of each section type's current version, without the version history. */
@@ -3017,15 +2984,13 @@ async function buildFirstVersion(database: D1Database, site: SiteRow, brief: str
 
   // Read the whole site at once: facts, so no model round is spent on them.
   const json = async (name: string, args: Record<string, unknown> = {}) => JSON.parse(await callTool(name, args)) as any;
-  const [list, theme, code, menuList, settings, blockTypes, sampleProducts, sampleFaqs] = await Promise.all([
+  const [list, theme, code, menuList, settings, blockTypes] = await Promise.all([
     json("content_list", { collection: "pages", limit: 100 }),
     callTool("content_get", { collection: "theme", id: "site" }),
     callTool("content_get", { collection: "code", id: "site" }),
     json("menu_list"),
     callTool("settings_get", {}),
     callTool("schema_list_block_types", {}),
-    design ? json("content_list", { collection: "products", limit: 100 }).catch(() => ({ items: [] })) : { items: [] },
-    design ? json("content_list", { collection: "faqs", limit: 100 }).catch(() => ({ items: [] })) : { items: [] },
   ]);
   const pageIds = ((list.items ?? []) as { id: string }[]).map((item) => item.id);
   const [pages, menus] = await Promise.all([
@@ -3051,7 +3016,7 @@ async function buildFirstVersion(database: D1Database, site: SiteRow, brief: str
   const look = planned.then((plan) => !plan ? "" : runLoop(turn, {
     label: "look",
     messages: [
-      { role: "system", content: SYSTEM + designSystem(design) + adapt(LOOK) + DESIGN_LOOK + LIVE_TURN_NOTE },
+      { role: "system", content: SYSTEM + designSystem(design) + adapt(LOOK) + DESIGN_LOOK + FIRST_BUILD_HOLD_NOTE },
       { role: "user", content: `${siteNow}\n\n--- The page plan (the writers are rewriting the pages now; label the menus to match) ---\n${plan.pages.map((page) => `- /${pageById.get(page.id)?.item.slug === "home" ? "" : pageById.get(page.id)?.item.slug}: ${page.brief}`).join("\n")}` },
     ],
     tools: noPhotos(toolsFor(LOOK_TOOLS)),
@@ -3059,12 +3024,7 @@ async function buildFirstVersion(database: D1Database, site: SiteRow, brief: str
     maxRounds: 3,
     guard: (name, args) =>
       name === "content_update" && !["theme", "code"].includes(String(args.collection)) ? "Your part is the theme and the code entry; the writers rewrite the pages." : null,
-  })).then(async (reply) => {
-    // The owner watches the site fill in: the look goes live as soon as it is set.
-    await snapshot;
-    for (const entry of turn.touched.values()) if (entry.collection === "theme" || entry.collection === "code") await goLive(database, site, jwk, turn, entry, author);
-    return reply;
-  }).catch((error) => {
+  })).catch((error) => {
     console.error(`[webmaster] ${site.id} look`, error);
     return "";
   });
@@ -3079,7 +3039,7 @@ async function buildFirstVersion(database: D1Database, site: SiteRow, brief: str
   const planning = design ? Promise.resolve("") : runLoop(turn, {
     label: "plan",
     messages: [
-      { role: "system", content: SYSTEM + PLANNER + LIVE_TURN_NOTE },
+      { role: "system", content: SYSTEM + PLANNER + FIRST_BUILD_HOLD_NOTE },
       { role: "user", content: siteNow },
     ],
     tools: [ASSIGN_PAGES_TOOL],
@@ -3108,45 +3068,25 @@ async function buildFirstVersion(database: D1Database, site: SiteRow, brief: str
     })
     .finally(() => resolvePlan(null));
 
-  // The content collections: products and questions from the owner's own words, live as soon as they exist.
+  // The content collections: products and questions from the owner's own words, saved as drafts
+  // for the same one change the rest of the build makes.
   const catalogue = runLoop(turn, {
     label: "catalogue",
     messages: [
       // The creative direction is about how the design carries a business (voice, photos, what a
       // page leads with); the catalogue writes products and questions, so it reads the recipe's
       // rules for them and not the direction.
-      { role: "system", content: SYSTEM + designSystem(design ? { ...design, direction: null } : null) + CATALOGUE + LIVE_TURN_NOTE },
+      { role: "system", content: SYSTEM + designSystem(design ? { ...design, direction: null } : null) + CATALOGUE + FIRST_BUILD_HOLD_NOTE },
       { role: "user", content: `The owner's description:\n${brief}` },
     ],
     tools: toolsFor(CATALOGUE_TOOLS).filter((tool) => (tool as { function: { name: string } }).function.name !== "photo_use"),
     allowed: CATALOGUE_TOOLS,
     maxRounds: 4,
     guard: (name, args) => (name === "content_create" && !["products", "faqs"].includes(String(args.collection)) ? "Your part is the products and faqs collections only." : null),
-  })
-    .then(async (reply) => {
-      await snapshot;
-      const created = [...turn.touched.values()].filter((e) => e.collection === "products" || e.collection === "faqs");
-      await Promise.all(created.map((entry) => goLive(database, site, jwk, turn, entry, author)));
-      // A design's sample questions state facts about a sample business: always removed. Its
-      // sample products stay as the shop's skeleton until the owner's own replace them.
-      const trash = [
-        ...((sampleFaqs.items ?? []) as { id: string }[]).map((item) => ({ collection: "faqs", id: item.id })),
-        ...(created.some((e) => e.collection === "products") ? ((sampleProducts.items ?? []) as { id: string }[]).map((item) => ({ collection: "products", id: item.id })) : []),
-      ];
-      await Promise.all(
-        trash.map((entry) =>
-          siteApi(site.id, jwk, `/_emdash/api/content/${entry.collection}/${encodeURIComponent(entry.id)}`, { method: "DELETE" }).catch((error) =>
-            console.warn(`[webmaster] ${site.id} remove sample ${entry.collection}/${entry.id}`, error instanceof Error ? error.message : error),
-          ),
-        ),
-      );
-      const keptSamples = !created.some((e) => e.collection === "products") && (sampleProducts.items ?? []).length > 0;
-      return `${reply}${keptSamples ? " (The owner named no products, so the design's sample products are still in the shop; they should replace them in Content.)" : ""}`;
-    })
-    .catch((error) => {
-      console.error(`[webmaster] ${site.id} catalogue`, error);
-      return "";
-    });
+  }).catch((error) => {
+    console.error(`[webmaster] ${site.id} catalogue`, error);
+    return "";
+  });
 
   // Each writer gets the fields of its own page's section types, not the whole template's:
   // the rest is input it would never use, and prompt processing is most of a round's time.
@@ -3159,8 +3099,8 @@ async function buildFirstVersion(database: D1Database, site: SiteRow, brief: str
   /**
    * Write one page. The home page is the longest page of the build, so its sections are split
    * into a few contiguous groups written in parallel and joined here (merge by `_key`, remove
-   * what a writer marked); every other page keeps its single writer. Each page goes live as soon
-   * as it is done.
+   * what a writer marked); every other page keeps its single writer. Every write is a draft; the
+   * whole build is held as one change for the owner.
    */
   const writePage = async (page: { id: string; brief: string }, assigned: Plan) => {
     const current = pageById.get(page.id)!;
@@ -3183,7 +3123,7 @@ async function buildFirstVersion(database: D1Database, site: SiteRow, brief: str
         return await runLoop(turn, {
           label: `write ${slug}`,
           messages: [
-            { role: "system", content: SYSTEM + designSystem(design) + adapt(WRITER) + DESIGN_WRITER + LIVE_TURN_NOTE },
+            { role: "system", content: SYSTEM + designSystem(design) + adapt(WRITER) + DESIGN_WRITER + FIRST_BUILD_HOLD_NOTE },
             {
               role: "user",
               content: `The owner's description:\n${brief}\n\nVoice for the whole site: ${assigned.voice}\n\nYour page: ${slug} (id ${page.id}; the _rev is filled in for you, send any value).\nIts brief: ${page.brief}${design ? "" : `\n\nAll pages and their briefs:\n${sitePlan}`}\n\nIts current content:\n${JSON.stringify(current.item.data)}\n\nSection types and their fields:\n${typesFor(current.item.data?.content)}`,
@@ -3208,7 +3148,7 @@ async function buildFirstVersion(database: D1Database, site: SiteRow, brief: str
       report = await writeWholePage();
     } else {
       const pageKeys = new Set(pageBlocks!.map((block) => String(block._key)));
-      const system = SYSTEM + designSystem(design) + adapt(GROUP_WRITER) + DESIGN_WRITER + LIVE_TURN_NOTE;
+      const system = SYSTEM + designSystem(design) + adapt(GROUP_WRITER) + DESIGN_WRITER + FIRST_BUILD_HOLD_NOTE;
       const groupTools = writerTools.filter((tool) => (tool as { function: { name: string } }).function.name !== "content_update").concat(WRITE_SECTIONS_TOOL);
       const outcomes = await Promise.all(
         groups.map((group, index) =>
@@ -3262,13 +3202,13 @@ async function buildFirstVersion(database: D1Database, site: SiteRow, brief: str
       if (merged && (kept.length || removeKeys.size)) {
         const content = merged.merged.filter((block) => !(typeof block._key === "string" && removeKeys.has(block._key)));
         try {
-          const read = (await mcp(site.url, turn.token, "tools/call", { name: "content_get", arguments: { collection: "pages", id: page.id } })) as { content?: { text?: string }[] };
-          const parsed = JSON.parse((read.content ?? []).map((part) => part.text ?? "").join("")) as { _rev?: string };
-          const result = (await mcp(site.url, turn.token, "tools/call", {
-            name: "content_update",
-            arguments: { collection: "pages", id: page.id, data: { title: savedTitle, [BLOCKS_FIELD]: content }, ...(parsed._rev ? { _rev: parsed._rev } : {}) },
-          })) as { isError?: boolean; content?: { text?: string }[] };
-          if (result.isError) throw new Error((result.content ?? []).map((part) => part.text ?? "").join(" ").slice(0, 300));
+          const read = JSON.parse(await turn.connector.call("content_get", { collection: "pages", id: page.id })) as { _rev?: string };
+          await turn.connector.call("content_update", {
+            collection: "pages",
+            id: page.id,
+            data: { title: savedTitle, [BLOCKS_FIELD]: content },
+            ...(read._rev ? { _rev: read._rev } : {}),
+          });
           turn.touched.set(`pages:${page.id}`, { collection: "pages", id: page.id });
         } catch (error) {
           // The site refused the joined page (a block did not match its schema): write the whole
@@ -3281,11 +3221,6 @@ async function buildFirstVersion(database: D1Database, site: SiteRow, brief: str
       if (failed.length) report = `${report} These sections were left as they were (their writer did not finish): ${failed.join(", ")}.`.trim();
     }
 
-    // Each page goes live as soon as its writer is done.
-    if (turn.touched.has(`pages:${page.id}`)) {
-      await snapshot;
-      await goLive(database, site, jwk, turn, { collection: "pages", id: page.id }, author);
-    }
     return { title: savedTitle, done: turn.touched.has(`pages:${page.id}`), report };
   };
 
@@ -3312,7 +3247,7 @@ async function buildFirstVersion(database: D1Database, site: SiteRow, brief: str
       turn,
       {
         messages: [
-          { role: "system", content: SYSTEM + SUMMARY + LIVE_TURN_NOTE },
+          { role: "system", content: SYSTEM + SUMMARY + FIRST_BUILD_HOLD_NOTE },
           { role: "user", content: `The owner's description:\n${brief}\n\nThe plan:\nVoice: ${plan.voice}\n${plan.pages.map((page) => `- ${pageById.get(page.id)?.item.slug}: ${page.brief}`).join("\n")}\n\nReports:\n${reports.join("\n")}` },
         ],
         max_tokens: 4000,

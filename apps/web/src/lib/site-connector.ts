@@ -466,9 +466,52 @@ function wixConnector(database: D1Database, site: SiteRow, credential: WixCreden
   };
 }
 
+/** Label and content tools whose call would write a published entry in one step. */
+const EMDASH_DRAFT_WRITES = new Set(["content_create", "content_update", "content_duplicate"]);
+/** Publishing and unpublishing are the owner's approval, never an assistant tool call. */
+const EMDASH_HELD_BY_APPROVAL = new Set(["content_publish", "content_unpublish"]);
+
+/**
+ * The assistant's write guard for the EmDash MCP tool call.
+ *
+ * EmDash's `content_create` and `content_update` accept `status: "published"` and `publishedAt`
+ * and act on them immediately: an assistant call carrying that status bypassed the draft hold
+ * and put a page live before the owner saw it (superincompetence `/chat`, 18 Dec 2026). So the
+ * assistant's writes are always drafts: a non-draft status or a publication time is refused with
+ * what the model can correct, `status: "draft"` is kept on a create (EmDash needs it to stage a
+ * draft revision; omitting it creates an entry with no revision, which cannot be approved or
+ * published) and stripped on an update (omitted stages a draft there), and
+ * publishing/unpublishing is not offered at all. Owner-approved replay never passes through
+ * here: a held change publishes through the draft gateway.
+ */
+export function sanitizeEmdashAgentCall(name: string, args: Record<string, unknown>): Record<string, unknown> {
+  if (EMDASH_HELD_BY_APPROVAL.has(name)) {
+    throw new Error(`${name} is not available to the assistant: changes are saved as drafts and the owner approves them.`);
+  }
+  if (!EMDASH_DRAFT_WRITES.has(name)) return args;
+  const clean = { ...args };
+  if ("status" in clean) {
+    const status = clean.status;
+    if (status !== undefined && status !== null && status !== "draft") {
+      throw new Error('status must be "draft" or omitted: the assistant saves drafts only, and the owner approves what goes live.');
+    }
+    delete clean.status;
+  }
+  if ("publishedAt" in clean) {
+    const publishedAt = clean.publishedAt;
+    if (publishedAt !== undefined && publishedAt !== null && publishedAt !== "") {
+      throw new Error("publishedAt is not available to the assistant: the owner approves when a change goes live.");
+    }
+    delete clean.publishedAt;
+  }
+  if (name === "content_create") clean.status = "draft";
+  return clean;
+}
+
 function emdashConnector(site: SiteRow, token: string, tools: ToolSpec[]): Connector {
   const call = async (name: string, args: Record<string, unknown>): Promise<string> => {
-    const result = (await mcp(site.url, token, "tools/call", { name, arguments: args })) as { content?: { text?: string }[]; isError?: boolean };
+    const safe = sanitizeEmdashAgentCall(name, args);
+    const result = (await mcp(site.url, token, "tools/call", { name, arguments: safe })) as { content?: { text?: string }[]; isError?: boolean };
     const text = (result.content ?? []).map((part) => part.text ?? "").join("\n");
     if (result.isError) throw new Error(text.slice(0, 300));
     return text;

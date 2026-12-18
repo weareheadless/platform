@@ -112,7 +112,7 @@ export function WebmasterChat({
           <li className="chat-msg" data-role="assistant">
             <p className="chat-body chat-working">
               {needsFirstBuild || messages.length <= 1
-                ? "Writing your pages and choosing your look. Watch your site change on the right; each page appears as soon as it's ready."
+                ? "Writing your pages and choosing your look. Nothing goes live yet: when it's ready you'll see the whole change and approve it first."
                 : stage ?? workingLine()}
               <Elapsed since={messages.at(-1)?.created_at} />
             </p>

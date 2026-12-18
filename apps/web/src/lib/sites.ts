@@ -553,3 +553,122 @@ export async function claimBrief(database: D1Database, siteId: string): Promise<
   const result = await database.prepare("UPDATE sites SET brief_used_at = ?2 WHERE id = ?1 AND brief IS NOT NULL AND brief_used_at IS NULL").bind(siteId, nowIso()).run();
   return (result.meta?.changes ?? 0) > 0;
 }
+
+/**
+ * The collections the template installs and any import, owner or assistant turn would write.
+ * A site whose content is still exactly the installed template has no authored entry or
+ * revision here: template rows are seeded with `authorId = null`, and every write by a person,
+ * an import or an assistant records an author. A soft-deleted template row is still template
+ * (`authorId = null`); a row deleted after somebody wrote it keeps that author.
+ */
+const TEMPLATE_COLLECTIONS = [
+  "pages",
+  "posts",
+  "products",
+  "faqs",
+  "testimonials",
+  "contact_forms",
+  "collection_criteria",
+  "site_settings",
+  "theme",
+  "code",
+] as const;
+
+/** Whether an author field on an entry or revision names somebody (template seeds leave it empty). */
+function authored(value: unknown): boolean {
+  if (typeof value === "string") return value.trim().length > 0;
+  if (Array.isArray(value)) return value.some((item) => authored(item));
+  if (value && typeof value === "object") return true;
+  return false;
+}
+
+type ContentListResponse = { items?: { id?: unknown; authorId?: unknown }[]; nextCursor?: string; next_cursor?: string };
+type RevisionListResponse = { items?: { authorId?: unknown; author?: unknown; editedBy?: unknown; edited_by?: unknown }[] };
+
+/** Every page of one list endpoint, following the site's own cursor. */
+async function listAllPages<T extends ContentListResponse>(siteId: string, jwk: SigningJwk, base: string, query: URLSearchParams): Promise<T["items"]> {
+  const items: NonNullable<T["items"]> = [];
+  let cursor: string | undefined;
+  for (let page = 0; page < 50; page += 1) {
+    const params = new URLSearchParams(query);
+    if (cursor) params.set("cursor", cursor);
+    const listed = await siteApi<T>(siteId, jwk, `${base}?${params.toString()}`);
+    items.push(...(listed.items ?? []));
+    cursor = listed.nextCursor ?? listed.next_cursor;
+    if (!cursor) break;
+  }
+  return items;
+}
+
+/** True while a templated site has no authored entry or revision in any content collection. */
+async function freshTemplateContent(siteId: string, jwk: SigningJwk): Promise<boolean> {
+  for (const collection of TEMPLATE_COLLECTIONS) {
+    try {
+      const base = `/_emdash/api/content/${encodeURIComponent(collection)}`;
+      const active = await listAllPages<ContentListResponse>(siteId, jwk, base, new URLSearchParams({ limit: "100", status: "all" }));
+      const trashed = await listAllPages<ContentListResponse>(siteId, jwk, `${base}/trash`, new URLSearchParams({ limit: "100" }));
+      for (const item of [...(active ?? []), ...(trashed ?? [])]) {
+        if (authored(item.authorId)) return false;
+        if (typeof item.id !== "string" || !item.id) return false;
+        const revisions = await siteApi<RevisionListResponse>(
+          siteId,
+          jwk,
+          `${base}/${encodeURIComponent(item.id)}/revisions?limit=100`,
+        );
+        for (const revision of revisions.items ?? []) {
+          if (authored(revision.authorId) || authored(revision.author) || authored(revision.editedBy) || authored(revision.edited_by)) {
+            return false;
+          }
+        }
+      }
+    } catch (error) {
+      // A site whose content could not be read is not proven to be the untouched template.
+      console.error(`[sites] ${siteId} first-build eligibility could not read ${collection}`, error);
+      return false;
+    }
+  }
+  return true;
+}
+
+/**
+ * Whether the first build may run for this site.
+ *
+ * The brief alone is not enough: a site imported from another platform, or one whose owner has
+ * already edited it, keeps its intake brief with `brief_used_at` empty — that is how Astrid's
+ * imported catalogue was rewritten by a first build the moment her workspace opened. The first
+ * build rewrites every page, the look and the sample entries, so it is allowed only while the
+ * site still holds exactly the template it was provisioned with.
+ */
+export async function firstBuildEligible(site: SiteRow): Promise<boolean> {
+  if (site.provider !== "emdash" || site.status !== "ready") return false;
+  if (!site.brief || !site.brief.trim() || site.brief_used_at) return false;
+  try {
+    return await freshTemplateContent(site.id, await signingJwk());
+  } catch (error) {
+    console.error(`[sites] ${site.id} first-build eligibility`, error);
+    return false;
+  }
+}
+
+/**
+ * Claim the first build: eligibility checked first, then the one atomic claim. True for exactly
+ * one caller, and false for a site that is not an untouched template site (the content check
+ * fails after an import or any authored edit), or whose brief another caller already claimed.
+ */
+export async function claimFirstBuild(database: D1Database, site: SiteRow): Promise<boolean> {
+  if (!(await firstBuildEligible(site))) return false;
+  return claimBrief(database, site.id);
+}
+
+/**
+ * Close the first build for a site once something else has populated or is about to populate
+ * its content (an import). Sets the existing `brief_used_at` column, idempotently, so neither
+ * the workspace trigger nor a queued first-build job can run over content that is not template.
+ */
+export async function closeFirstBuild(database: D1Database, siteId: string): Promise<boolean> {
+  const result = await database
+    .prepare("UPDATE sites SET brief_used_at = ?2 WHERE id = ?1 AND brief_used_at IS NULL")
+    .bind(siteId, nowIso())
+    .run();
+  return (result.meta?.changes ?? 0) > 0;
+}

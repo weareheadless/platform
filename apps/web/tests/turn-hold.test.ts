@@ -148,7 +148,7 @@ describe("an ordinary turn on a site we host", () => {
   it("changes nothing live when the hold fails, and says to ask again", async () => {
     const { database, sqlite, turn } = world();
 
-    await finishTurn(refusingToHold(database), site, {} as never, turn, "I shortened the headline.", "owner", Promise.resolve(null), "asked", true);
+    await finishTurn(refusingToHold(database), site, {} as never, turn, "I shortened the headline.", "owner", Promise.resolve(null), "asked");
 
     // The write path itself: not one entry was published.
     expect(state.published).toEqual([]);
@@ -173,7 +173,7 @@ describe("an ordinary turn on a site we host", () => {
       },
     });
 
-    await finishTurn(refusingFirstHold(database), site, {} as never, turn, "I shortened the headline and added a Shop link.", "owner", Promise.resolve(null), "asked", true);
+    await finishTurn(refusingFirstHold(database), site, {} as never, turn, "I shortened the headline and added a Shop link.", "owner", Promise.resolve(null), "asked");
 
     // Neither a draft publish nor a menu-only pending change happened.
     expect(state.published).toEqual([]);
@@ -184,22 +184,26 @@ describe("an ordinary turn on a site we host", () => {
     expect(answer(sqlite)?.body).toMatch(/Ask me again/);
   });
 
-  it("publishes nothing when the hold found nothing to approve", async () => {
+  it("fails loudly when a touched entry is already live before approval", async () => {
+    // An entry already live has no draft waiting: the status bypass that leaked a page. It must
+    // not be skipped as "nothing to approve" — the hold fails loudly and records no change.
     state.views.set("pages/home", { ...page, draftRevision: "rev-1", draft: page.live });
     const { database, sqlite, turn } = world();
 
-    await finishTurn(database, site, {} as never, turn, "I left the page as it was.", "owner", Promise.resolve(null), "asked", true);
+    await finishTurn(database, site, {} as never, turn, "I left the page as it was.", "owner", Promise.resolve(null), "asked");
 
     expect(state.published).toEqual([]);
-    // Nothing was waiting and nothing failed: the answer is the reply, with no retry line.
-    expect(answer(sqlite)?.body).toBe("I left the page as it was.");
+    expect(sqlite.prepare("SELECT COUNT(*) AS n FROM pending_changes").get()).toMatchObject({ n: 0 });
+    // The reply is kept and the owner is told plainly that the change was already live.
+    expect(answer(sqlite)?.body).toMatch(/I left the page as it was\./);
+    expect(answer(sqlite)?.body).toMatch(/already on your site before you approved it/);
     expect(answer(sqlite)?.cards_json).toBeNull();
   });
 
   it("is a no-op when the turn touched nothing", async () => {
     const { database, sqlite, turn } = world([]);
 
-    await finishTurn(database, site, {} as never, turn, "Nothing needed changing.", "owner", Promise.resolve(null), "asked", true);
+    await finishTurn(database, site, {} as never, turn, "Nothing needed changing.", "owner", Promise.resolve(null), "asked");
 
     expect(state.published).toEqual([]);
     expect(sqlite.prepare("SELECT COUNT(*) AS n FROM pending_changes").get()).toMatchObject({ n: 0 });
@@ -209,7 +213,7 @@ describe("an ordinary turn on a site we host", () => {
   it("holds a change it could prepare, and shows it as the card the owner approves", async () => {
     const { database, sqlite, turn } = world();
 
-    await finishTurn(database, site, {} as never, turn, "I shortened the headline.", "owner", Promise.resolve(null), "asked", true);
+    await finishTurn(database, site, {} as never, turn, "I shortened the headline.", "owner", Promise.resolve(null), "asked");
 
     expect(state.published).toEqual([]);
     const pending = sqlite.prepare("SELECT id, status, calls_json FROM pending_changes").get() as { id: string; status: string; calls_json: string };
@@ -219,14 +223,19 @@ describe("an ordinary turn on a site we host", () => {
     expect(cards).toMatchObject([{ kind: "pending", id: pending.id }]);
   });
 
-  it("still publishes as it goes on the explicit first build", async () => {
+  it("holds the first build too: no opt-out, and one pending change to approve", async () => {
     const { database, sqlite, turn } = world();
 
-    await finishTurn(database, site, {} as never, turn, "Your site is up.", "owner", Promise.resolve(null), "asked", false);
+    await finishTurn(database, site, {} as never, turn, "Your site is up.", "owner", Promise.resolve(null), "asked");
 
-    expect(state.published).toEqual(["pages/home"]);
-    const cards = JSON.parse(answer(sqlite)?.cards_json ?? "[]") as { collection?: string }[];
-    expect(cards).toMatchObject([{ collection: "pages" }]);
-    expect(sqlite.prepare("SELECT COUNT(*) AS n FROM pending_changes").get()).toMatchObject({ n: 0 });
+    // Nothing went live and no direct publish happened: the first build is held like any turn.
+    expect(state.published).toEqual([]);
+    const pending = sqlite.prepare("SELECT id, status, calls_json FROM pending_changes").get() as { id: string; status: string; calls_json: string };
+    expect(pending.status).toBe("pending");
+    expect(JSON.parse(pending.calls_json)).toMatchObject([
+      { tool: "publish_draft", args: { collection: "pages", id: "home" }, expect: { live_revision: "rev-1", draft_revision: "rev-2" } },
+    ]);
+    const cards = JSON.parse(answer(sqlite)?.cards_json ?? "[]") as { kind?: string; id?: string }[];
+    expect(cards).toMatchObject([{ kind: "pending", id: pending.id }]);
   });
 });

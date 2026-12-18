@@ -212,6 +212,50 @@ describe("conditional publish", () => {
     expect(publishEventCount()).toBe(0);
   });
 
+  it("publishes a newly created draft without a staged revision as its starting revision", async () => {
+    const { database, sqlite } = world();
+    state.api = async (path, method, body) => {
+      expect(path).toBe("/_emdash/api/content/pages/new-page/publish");
+      expect(method).toBe("POST");
+      expect(body).toEqual({ _rev: "rev-new" });
+      return {
+        item: { id: "new-page", status: "published", liveRevisionId: "starting-rev", draftRevisionId: null },
+        _rev: "rev-after",
+      };
+    };
+    const pending = await createPending(
+      database,
+      site,
+      "Publish the new page.",
+      [
+        {
+          tool: "publish_draft",
+          args: { collection: "pages", id: "new-page", title: "New page" },
+          swaps: [],
+          expect: { live_revision: null, draft_revision: null },
+        },
+      ],
+      "webmaster",
+    );
+    // The default gateway reads the draft view, then publishes it.
+    const read = state.api;
+    state.api = async (path, method, body) => {
+      if (method === "GET" && path.endsWith("/_emdash/api/content/pages/new-page")) {
+        return {
+          item: { id: "new-page", slug: "new-page", status: "draft", data: { title: "New page" }, liveRevisionId: null, draftRevisionId: null },
+          _rev: "rev-new",
+        };
+      }
+      return read!(path, method, body);
+    };
+    const applied = await applyPending(database, site, pending.id, "owner");
+    expect(applied).toEqual({ writes: [] });
+    expect(sqlite.prepare("SELECT action, live_before, live_after FROM site_publishes").all()).toEqual([
+      { action: "publish", live_before: null, live_after: "starting-rev" },
+    ]);
+    expect((await readPending(database, pending.id))?.status).toBe("applied");
+  });
+
   it("publishes an approved draft through the default gateway with the fresh view's _rev and marks it applied", async () => {
     const { database, sqlite } = world();
     const pending = await createPending(
@@ -982,8 +1026,8 @@ describe("conditional snapshot restore", () => {
   });
 });
 
-describe("direct webmaster publish", () => {
-  it("goLive reads the fresh view's _rev and expects the approved draft revision", async () => {
+describe("a webmaster turn never publishes directly", () => {
+  it("holds the touched entry as a pending change and sends no publish, even when called with an explicit first build", async () => {
     const { database, sqlite } = world();
     sqlite
       .prepare("INSERT INTO chat_messages (id, site_id, role, body, author, created_at) VALUES ('asked', 'site-a', 'user', 'Update the page.', 'owner', '2026-12-14T00:00:00Z')")
@@ -1031,11 +1075,23 @@ describe("direct webmaster publish", () => {
       holds: [],
     } as never;
 
-    await finishTurn(database, siteRow, {} as never, turn, "Updated the page.", "owner", Promise.resolve(null), "asked", false);
+    await finishTurn(database, siteRow, {} as never, turn, "Updated the page.", "owner", Promise.resolve(null), "asked");
 
-    expect(state.calls.find((call) => call.path.endsWith("/publish"))?.rawBody).toBe(JSON.stringify({ _rev: "rev-live" }));
-    expect(sqlite.prepare("SELECT action, live_after FROM site_publishes").all()).toEqual([
-      { action: "publish", live_after: "draft-1" },
+    // No direct publish: the turn records the owner's approval instead.
+    expect(state.calls.filter((call) => call.path.endsWith("/publish"))).toEqual([]);
+    expect(sqlite.prepare("SELECT action, live_after FROM site_publishes").all()).toEqual([]);
+    const pending = sqlite.prepare("SELECT id, status, calls_json FROM pending_changes").get() as {
+      id: string;
+      status: string;
+      calls_json: string;
+    };
+    expect(pending.status).toBe("pending");
+    expect(JSON.parse(pending.calls_json)).toMatchObject([
+      {
+        tool: "publish_draft",
+        args: { collection: "pages", id: "home", title: "New" },
+        expect: { live_revision: "live-1", draft_revision: "draft-1" },
+      },
     ]);
   });
 });

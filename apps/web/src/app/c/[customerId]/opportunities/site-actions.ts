@@ -12,7 +12,7 @@ import { db, first, nowIso } from "@/lib/db";
 import { domainCheckoutUrl, resumeDomainPurchase } from "@/lib/domain-purchase";
 import { connectSiteDomain, disconnectSiteDomain, refreshSiteDomain } from "@/lib/domain";
 import { deleteSiteForCustomer } from "@/lib/site-deletion";
-import { editorLink, mayCreateFreeSite, newSiteId, readSiteForCustomer, sitesCloudflare, startSiteCreation, type SiteRow } from "@/lib/sites";
+import { editorLink, firstBuildEligible, mayCreateFreeSite, newSiteId, readSiteForCustomer, sitesCloudflare, startSiteCreation, type SiteRow } from "@/lib/sites";
 import { enqueueSiteJob } from "@/lib/site-jobs";
 import { discardDraft, undoPublish } from "@/lib/site-publish";
 import { restoreSnapshot, takeSnapshot } from "@/lib/snapshots";
@@ -122,6 +122,10 @@ export async function startFirstBuildAction(customerId: string, siteId: string):
   const session = await requireAccess(customerId);
   const site = await requireSite(customerId, siteId);
   if (site.status !== "ready" || !site.brief || site.brief_used_at) return;
+  // The trigger is only that: the first build rewrites every page and the look, so it runs
+  // only on a site whose content is still exactly the installed template. The job checks the
+  // same rule again before its one atomic claim.
+  if (!(await firstBuildEligible(site))) return;
   await enqueueSiteJob({ kind: "first-build", siteId: site.id, author: session.sub });
 }
 
