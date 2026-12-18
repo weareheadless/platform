@@ -80,6 +80,15 @@ own response envelope is narrower: `{ id: <row id>, slug, locale, translationGro
 Using a v2-only option (`locale`, `where`, `cursor`, `offset`) on a `content-v1` build, or calling
 `getTranslations` on it, throws a message saying the front must declare `content-v2` and rebuild.
 
+Local `astro dev` against a review snapshot uses the same contract (`front/src/kit/dev-content.ts`):
+the snapshot's `settings.locales` / `settings.default_locale` set the site's locales; entries may
+carry `slug`, `locale`, `translation_group`/`translationGroup` and `status` at the top level (or
+in `data`), and entries without them use the default locale, their own id as the translation
+group and published status. A content-v2 front's `entries` (`locale`, `where`, `orderBy`, `cursor`,
+`offset`), `entry`, `translations` and `site` calls are answered from that snapshot with the
+shapes above, published-only. The platform content-route transport
+(`WH_PLATFORM_CONTENT_URL`) remains content-v1.
+
 ## Site locales: `site_settings`
 
 A site's languages are its own data, not shared build configuration. They live on the shared
