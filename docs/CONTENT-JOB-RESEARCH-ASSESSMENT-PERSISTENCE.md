@@ -6,7 +6,9 @@ not activated, and no numbered migration exists.**
 This slice adds:
 
 - `apps/web/src/lib/content-job-research-assessment.ts` — an isolated persistence module. No
-  route, Worker, queue consumer, scheduler, executor, action or existing entrypoint imports it.
+  route, Worker, queue consumer, scheduler, shared content-job executor, action or existing
+  entrypoint imports it; only the isolated unregistered assessment executor added in a separate
+  slice imports it for the offline proof.
 - `apps/web/tests/content-job-research-assessment-persistence.test.ts` — disposable D1 proof.
 - `apps/web/tests/fixtures/research-assessment-run-columns.sql` — the **proposed additive SQL**,
   kept in tests/fixtures only and applied only to an in-memory test database after the real
@@ -41,8 +43,10 @@ edited or added.
 
 Inputs are strict and bounded: `requestId`, trusted `ownerId` (existing customer/tenant owner),
 `jobId`, `definitionRevision`, `siteId` (the job's mapped destination), a proposed `leaseOwner` for
-the initial insert only, and `providerAssignment` pins (`assignmentId`, `tenantId`, `siteId`,
-`runId`, `profileId`, `profileRevision`, `profileHash`, `topicIdentity`). No report body, findings,
+the initial insert only, `providerAssignment` pins (`assignmentId`, `tenantId`, `siteId`, `runId`,
+`profileId`, `profileRevision`, `profileHash`, `topicIdentity`), and `assignmentDigest`, the
+canonical SHA-256 digest of the complete expected provider assignment (identity, question,
+purpose, profile revision/hash, scope, query constraints and time). No report body, findings,
 provider response, credential or secret field is accepted; extra keys fail strict validation.
 
 - The existing `content_jobs` row must belong to `ownerId`, be active, be manual-only
@@ -55,15 +59,18 @@ provider response, credential or secret field is accepted; extra keys fail stric
   - dedicated namespaced occurrence key `research_assessment:<requestId>`
   - initial lease owner/expiry and existing frozen definition/generation key calculation
   - `research_assessment_intent_json` containing only immutable intent: owner, job, definition
-    revision, site and provider assignment pins. It does not include the proposed dispatch lease
-    owner; actual dispatch is pinned later in write-once dispatch metadata.
+    revision, site, provider assignment pins and the canonical `assignmentDigest`. It does not
+    include the proposed dispatch lease owner; actual dispatch is pinned later in write-once
+    dispatch metadata. An executor separately reads the full expected assignment through injected
+    trusted reads and verifies this digest before any begin CAS or external call, so a swapped
+    same-ID mapping is rejected even when identity and profile IDs match.
 - Same request replays the existing occurrence even when the caller proposes a new `leaseOwner`;
   the original row, lease and dispatch are not rewritten (`{ status: "replayed", record }`). Existing
   occurrence lookup joins `content_jobs` and is scoped by `ownerId` **before** exposing any
   conflict, so another customer requesting the same job/request id receives
   `assessment_job_not_found`, not a conflict signal.
-- Changed owner/job binding/site/provider pins for the same customer-scoped occurrence reject with
-  `ResearchAssessmentPersistenceError("assessment_request_conflict")`. A non-manual/inactive job is
+- Changed owner/job binding/site/provider pins or a changed `assignmentDigest` for the same
+  customer-scoped occurrence reject with `ResearchAssessmentPersistenceError("assessment_request_conflict")`. A non-manual/inactive job is
   rejected (`assessment_job_not_eligible`), an unknown/other-customer job is rejected
   (`assessment_job_not_found`), and mismatched trusted bindings are rejected
   (`assessment_binding_mismatch`) before any row exists.
@@ -189,12 +196,13 @@ SQL only to a migrated in-memory SQLite database and proves:
 1. **Atomic manual admission + existing identity:** one `content_job_runs` row is inserted for the
    existing job with its intent in the same statement, namespaced occurrence key, non-generation
    stage, manual trigger, lease/attempt, and all artifact/approval/delivery fields null. There is
-   no assessment table/parallel ledger. Intent JSON is strict, bounded, excludes proposed lease
-   owner/dispatch, contains no instruction/finding/report/secret data, and direct update is rejected
-   by the fixture immutability trigger.
+   no assessment table/parallel ledger. Intent JSON is strict, bounded, includes the canonical
+   `assignmentDigest`, excludes proposed lease owner/dispatch, contains no
+   instruction/finding/report/secret data, and direct update is rejected by the fixture
+   immutability trigger.
 2. **Replay, customer-scoped conflicts:** identical same request replays the existing row/intent;
    replay with a new proposed `leaseOwner` also returns the original occurrence without rewriting
-   its lease/dispatch; changed provider run/profile/site pins reject
+   its lease/dispatch; changed provider run/profile/site pins or `assignmentDigest` reject
    `assessment_request_conflict` for the owning customer; another customer using the same job/
    request id gets `assessment_job_not_found` (no conflict exposure); bad bindings, unknown owner
    and non-manual jobs reject; extra report/secret inputs fail validation.
@@ -226,11 +234,21 @@ SQL only to a migrated in-memory SQLite database and proves:
    held (`no_artifact`) assessment runs before Editorial; generic `claimManualOccurrence` baseline
    behavior is recorded as a guard requirement.
 
+The isolated executor proof (`docs/CONTENT-JOB-RESEARCH-ASSESSMENT-EXECUTOR.md`,
+`tests/content-job-research-assessment-executor.test.ts`) connects this module to the existing
+provider and Editorial clients with injected trusted reads and proves the full admission -> captured
+dispatch -> assignment digest verification -> begin CAS -> two provider GETs -> one Editorial POST
+-> dedicated result readback path.
+
 Run from `apps/web`:
 
 ```bash
 npx vitest run tests/content-job-research-assessment-persistence.test.ts
-npx eslint --max-warnings 0 src/lib/content-job-research-assessment.ts tests/content-job-research-assessment-persistence.test.ts
+npx vitest run tests/content-job-research-assessment-executor.test.ts
+npx eslint --max-warnings 0 src/lib/content-job-research-assessment.ts \
+  src/lib/content-job-research-assessment-executor.ts \
+  tests/content-job-research-assessment-persistence.test.ts \
+  tests/content-job-research-assessment-executor.test.ts
 npx tsc --noEmit --incremental false
 ```
 

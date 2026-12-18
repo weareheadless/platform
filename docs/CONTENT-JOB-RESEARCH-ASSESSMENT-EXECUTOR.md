@@ -1,0 +1,257 @@
+# Isolated unregistered research-assessment executor (not wired)
+
+**Status: isolated opt-in module plus disposable D1 proof only. Not production-ready, not wired,
+not activated, and no numbered migration, shared entrypoint or runtime change exists.**
+
+This slice connects the isolated persistence module from `a21755d` with the existing provider
+and Editorial clients through injected trusted reads (assignment mapping and trusted provider
+read receipt), while Editorial's resolver obtains its lookup independently from Platform's lookup
+producer:
+
+- `apps/web/src/lib/content-job-research-assessment-executor.ts` — the isolated executor. No
+  route, Worker, queue consumer, scheduler, `runContentJob`, action, UI or existing entrypoint
+  imports it.
+- `apps/web/tests/content-job-research-assessment-executor.test.ts` — disposable proof. It uses
+  actual assessment admission and a captured queue dispatch instead of the earlier test-only
+  consumer helper. Always-on tests use a strict Editorial stub and the fixture provider fetch
+  double; the configured suite (`EDITORIAL_CHECKOUT`) passes the real
+  `HttpEditorialResearchAssessmentClient` directly through its actual `assess` method and uses
+  Editorial's existing offline FastAPI resolver bridge. The test fetch bridge independently invokes
+  Platform's `createPlatformResearchAssessmentLookup` producer from separate trusted reads.
+- `apps/web/tests/fixtures/research-assessment-run-columns.sql` — the proposed additive SQL from
+  `a21755d`, applied only to an in-memory test database after the real migrations.
+- `docs/CONTENT-JOB-RESEARCH-ASSESSMENT-PERSISTENCE.md` — the persistence contract.
+
+No shared code, migration, route, queue consumer, Worker entrypoint, live service or queue send is
+changed or used.
+
+## Assignment binding beyond IDs
+
+Admission now persists `assignmentDigest` inside the immutable intent JSON:
+`sha256` of the canonical JSON of the complete expected provider assignment (identity, question,
+purpose, profile revision/hash, scope, query constraints and time), with object keys sorted
+recursively and arrays preserved.
+
+The executor does not trust only IDs from the queue message. Before the begin CAS or any
+provider/Editorial call it:
+
+1. reads the customer-scoped durable assessment record (intent, pinned dispatch, result) and
+   re-verifies the frozen job/customer/revision binding;
+2. asks the injected trusted `readAssignmentMapping(scope)` for the full expected assignment using
+   the durable intent's owner, job, execution, definition revision, site and provider pins;
+3. strictly parses the expected assignment (rejecting missing, malformed, non-market or
+   scope/identity/profile drift) and computes the canonical digest;
+4. compares it with the immutable `assignmentDigest` pin, rejecting with
+   `assignment_digest_mismatch` or `assignment_binding_mismatch` before begin and before any
+   provider GET or Editorial POST. A swapped same-ID mapping that changes the question, time,
+   constraints, scope or profile is therefore rejected before calls.
+
+## Flow and client boundaries
+
+`executeResearchAssessmentRun({ database, customerId, message, recoveryLease? }, deps)` takes the
+captured `content-job/1` queue message and these injected dependencies:
+
+- `provider: Pick<HttpMarketIntelligenceClient, "readCompletedRunForEditorial">` — the real
+  provider client performs exactly two authenticated `GET`s (legacy then companion) and validates
+  the pair/handoff before returning it;
+- `editorial: Pick<HttpEditorialResearchAssessmentClient, "assess">` — the actual Editorial client
+  method, called with only `{ tenantId, runId, handoff }`. No artificial wrapper or extra lookup
+  field is passed; the real strict client sends exactly one authenticated
+  `POST /v1/research-assessments` with only `schemaVersion`, `tenantId`, `runId` and `handoff` (no
+  lookup, coverage, profile, expected digest or secret);
+- `trustedReads.readAssignmentMapping(scope)` and `trustedReads.readProviderReadReceipt(scope)` —
+  immutable assignment mapping and stored validated provider read receipt;
+- `now: () => number` — a fresh injected clock read immediately before begin, the post-GET fence
+  and result persistence.
+
+For a fresh `research_assessment_claimed` delivery the executor:
+
+1. verifies the scoped durable intent, full expected assignment mapping and canonical digest;
+2. reads the fresh clock and runs `beginResearchAssessmentAttempt` (`claimed -> inflight`) before
+   any external call. The single CAS winner pins the actual dispatch
+   `{ leaseOwner, attempt, leaseExpiresAt }` in write-once dispatch metadata; an expired or changed
+   lease rejects without provider/Editorial calls;
+3. performs the validated two-GET provider read;
+4. compares the validated handoff companion status/digest against the trusted provider read
+   receipt, rejecting missing/invalid/drifted receipts or a mismatched companion with no Editorial
+   POST;
+5. re-reads the customer-scoped run and requires it still to be `running` at
+   `research_assessment_inflight` with the same pinned dispatch and live lease owner/attempt/expiry.
+   The fresh clock is sampled **after** that awaited scoped read, immediately before synchronous
+   expiry validation, so time advancing during the read or provider GETs is rejected before any
+   Editorial POST;
+6. calls the actual Editorial client `assess({ tenantId, runId, handoff })` exactly once. The
+   Editorial resolver obtains its trusted `research-assessment-lookup/1` context independently from
+   Platform's lookup producer (in the configured proof, the test fetch bridge invokes the producer
+   from separate trusted reads using the authenticated request scope); lookup JSON is never in the
+   request body or executor client input;
+7. validates the returned assessment tenant/run against the durable provider assignment before
+   persistence;
+8. reads the clock fresh again and calls `recordResearchAssessmentResult` under the pinned dispatch
+   and live-lease fence, writing only the dedicated bounded result JSON with held stage/reason,
+   finished timestamp and cleared lease;
+9. returns `{ state: "held", record }` where `record` is the scoped durable readback of run,
+   intent, dispatch and result. It never calls generation, approval, artifact verification, draft
+   projection, delivery or `runContentJob`, and never writes `assessment`, evidence, manifest,
+   submission, locale outputs, artifact hash, approval or delivery columns.
+
+## Duplicates, recovery and failures
+
+- **Duplicate while live:** a second delivery of the same message after begin sees the pinned
+  `inflight` dispatch and live lease and returns `{ state: "rejected", reason:
+  "delivery_in_progress" }` without provider, receipt, Editorial or row writes. The concurrent test
+  proves one winner under simultaneous deliveries.
+- **Terminal duplicate:** any delivery after a recorded result or reconciliation hold returns
+  `{ state: "rejected", reason: "terminal" }` with no calls.
+- **Pre-start recovery (safe re-lease):** if a `claimed` run expires before begin, existing
+  `recoverExpiredExecutions` re-leases it (owner changed, attempt advanced) while stage stays
+  `claimed` and dispatch stays unpinned. A stale original delivery is rejected `lease_mismatch`. A
+  delivery with the replacement owner/attempt begins with those replacement credentials, pins
+  replacement dispatch metadata and completes once.
+- **Post-start recovery (ambiguous in-flight):** if the lease expires after begin (including after
+  a provider/Editorial call or before result persistence), the row remains `running` at
+  `research_assessment_inflight` with its pinned original dispatch and no result. Existing recovery
+  re-leases it (attempt advanced, new `recover:` owner), keeping the pinned dispatch. A recovered
+  delivery must pass the explicit expected `recoveryLease` (`leaseOwner`, `attempt`,
+  `leaseExpiresAt`); without it the executor rejects `recovery_lease_required` and makes no calls.
+  Wrong explicit credentials reject from `holdAmbiguousResearchAssessmentRun`
+  (`owner_mismatch`/`attempt_mismatch`/`lease_mismatch`). Exact explicit credentials terminalize
+  the run as `research_assessment_reconciliation_required`/`held`, with result JSON still `NULL`,
+  dispatch and intent unchanged, lease cleared, and **zero new provider GETs or Editorial POSTs**.
+  The stale original delivery is also rejected without another POST. No retry or generation is
+  ever started.
+- **Expiry/recovery during provider GETs:** after the two GETs the executor compares the trusted
+  receipt and re-reads the run with a fresh clock. If the lease expired, it rejects `lease_expired`;
+  if recovery re-leased the run, it rejects `owner_mismatch`/`attempt_mismatch`/`lease_mismatch`
+  (pinned dispatch remains the original begun dispatch). Either way the Editorial POST is never
+  made and the row remains inflight/recovered with no result.
+- **Safe failures:** missing/invalid/swapped mapping rejects before begin/calls and leaves the run
+  `claimed`; receipt read failure returns `failed/provider_receipt_unavailable`, malformed/drifted
+  receipts reject `provider_receipt_invalid`, and companion status/digest mismatch rejects
+  `provider_receipt_mismatch` — all before any Editorial POST; provider or Editorial failure after
+  begin returns `failed/*` and leaves the run `inflight` with no result; a returned assessment with
+  wrong tenant/run returns `failed/editorial_scope_mismatch` and is not persisted; an expired clock
+  before begin, the post-GET fence or result rejects `lease_expired` without a write. The injected
+  clock is read fresh before begin, after the provider GETs and again before result persistence.
+
+## Proof
+
+`apps/web/tests/content-job-research-assessment-executor.test.ts` applies only the proposed
+fixture SQL and proves:
+
+1. **Full always-on flow:** actual `admitResearchAssessmentRun` (intent with canonical digest) +
+   captured `dispatchContentJob` -> scoped durable intent/mapping digest verification -> begin CAS
+   with pinned dispatch -> two authenticated fixture provider GETs -> trusted receipt comparison ->
+   one Editorial client call with only `{ tenantId, runId, handoff }` -> returned scope validation
+   -> dedicated result JSON -> scoped readback (`readResearchAssessmentRunForCustomer`), existing
+   scoped job/run readback, `listContentJobs`, raw column checks, null artifact/approval/delivery
+   fields, terminal duplicate and cross-customer rejection with no extra calls.
+2. **Canonical assignment digest and swapped mappings:** digest changes when only question, time,
+   query constraints, scope or profile changes; missing mapping, invalid mapping, swapped
+   question/time/constraints/scope (same IDs, digest mismatch), swapped profile revision/hash and
+   swapped identity are rejected before begin with zero provider/receipt/Editorial calls and the
+   claimed row unchanged.
+3. **Trusted receipt mismatch:** companion digest mismatch, missing companion status, tenant
+   drift, question drift, malformed extra fields and missing receipt are rejected after provider
+   GETs and before any Editorial POST, leaving the run inflight with pinned dispatch and no result.
+4. **Fresh clock, post-GET expiry and post-start recovery:** clock reads are
+   `[begin, post-GET fence, result]`; advancing past the lease after the Editorial call makes
+   result persistence reject `lease_expired`, leaves the run inflight with pinned dispatch and no
+   result, then recovery + explicit recovery lease reconciles without repeating either provider
+   GETs or the Editorial POST; missing/wrong explicit lease is rejected; terminal replay makes no
+   calls.
+5. **Expiry during provider GETs:** advancing the clock during the two GETs makes the fresh
+   post-GET fence reject `lease_expired` with zero Editorial POST; recovery + explicit recovery
+   lease later terminalizes as reconciliation-required with no additional POST.
+6. **Recovery re-lease during provider GETs:** `recoverExpiredExecutions` running between provider
+   reads changes the current owner/attempt; the post-GET fence rejects `owner_mismatch` with zero
+   Editorial POST, preserving the pinned dispatch and recovered inflight run; a later recovered
+   delivery reconciles without a POST.
+7. **Delayed scoped read crossing expiry:** a controlled D1 wrapper holds the awaited post-GET
+   `readResearchAssessmentRunForCustomer` read while advancing the clock past the lease. Because
+   the fresh clock is sampled after that read immediately before synchronous expiry validation,
+   the executor rejects `lease_expired` with zero Editorial POST and leaves the run inflight with
+   pinned dispatch and no result.
+8. **Returned response scope:** an Editorial assessment naming the wrong tenant or run is rejected
+   `editorial_scope_mismatch` before persistence, leaving the run inflight with no result.
+9. **Pre-start recovery:** expired claimed run is re-leased by `recoverExpiredExecutions`, stale
+   original message rejects `lease_mismatch`, replacement message begins with replacement dispatch
+   and completes once with no duplicate POST or row.
+10. **Concurrent duplicate:** one delivery blocks inside the provider read after begin; the second
+    delivery is rejected `delivery_in_progress` with zero additional provider/receipt/Editorial
+    calls; after release the first persists and a later delivery is `terminal`.
+11. **Safe failures:** receipt read failure, provider failure and Editorial failure write no result;
+    provider/Editorial failures leave the run inflight with pinned dispatch for recovery; no
+    artifact/approval/delivery fields are written.
+12. **Configured cross-repo proof (`EDITORIAL_CHECKOUT`):** the same flow with the real
+    `HttpMarketIntelligenceClient` and real `HttpEditorialResearchAssessmentClient` passed directly
+    as its actual `assess` method, the checked-in provider fixture fetch double, and the test fetch
+    bridge independently invoking `createPlatformResearchAssessmentLookup` from separate trusted
+    reads. It asserts the POST body has only the four allowed fields (no lookup/coverage/profile/
+    secret), the resolver is called once, exactly one authenticated Editorial POST and two
+    authenticated provider GETs occur, the held result is persisted and read back scoped, and
+    duplicate/cross-customer deliveries make no extra calls.
+
+Run from `apps/web`:
+
+```bash
+# Always-on executor tests; cross-repo suite skipped when EDITORIAL_CHECKOUT is unset.
+env -u EDITORIAL_CHECKOUT npx vitest run tests/content-job-research-assessment-executor.test.ts
+
+# Configured focused cross-repo proof against a separate Editorial checkout.
+EDITORIAL_CHECKOUT=<path-to-editorial-checkout> \
+  npx vitest run tests/content-job-research-assessment-executor.test.ts
+
+npx eslint --max-warnings 0 \
+  src/lib/content-job-research-assessment.ts \
+  src/lib/content-job-research-assessment-executor.ts \
+  tests/content-job-research-assessment-persistence.test.ts \
+  tests/content-job-research-assessment-executor.test.ts
+npx tsc --noEmit --incremental false
+```
+
+The earlier test-only consumer helper (`tests/helpers/editorial_research_assessment_consumer.ts`)
+is not used by this proof.
+
+## Must-have guards before activation
+
+The persistence contract's activation guards in
+`docs/CONTENT-JOB-RESEARCH-ASSESSMENT-PERSISTENCE.md` still apply unchanged. In addition, before
+any runtime connection:
+
+1. **No registration/wiring yet:** do not import the executor or persistence module from the
+   Worker, queue consumer, routes, actions, UI or `content-jobs.ts` until the proposed additive
+   columns/triggers have a reviewed numbered migration and a dedicated queue/dispatch contract
+   exists.
+2. **Dedicated delivery boundary:** the current generic `content-job/1` message has no assessment
+   marker. A production queue consumer must identify assessment-intent runs before calling any
+   executor, route them only to the assessment executor, and never call `runContentJob` for them;
+   the generic manual claim/feed actions and recovery/sweep must exclude assessment-intent runs as
+   documented in the persistence contract.
+3. **Production trusted reads and resolver boundary:** the assignment mapping read and provider
+   read receipt read are injected test doubles here; the four lookup reads are used by the resolver
+   side's lookup producer. Production needs tenant/run-scoped trusted storage readers,
+   authenticated customer/run boundaries, a canonical expected-assignment digest computed from the
+   same immutable assignment record at admission and execution, and a resolver host that invokes
+   Platform's lookup producer independently of the assessment POST. Never accept mapping, digest,
+   expected assignment, receipt or lookup from the assessment POST or queue message.
+4. **Recovery plumbing:** a production scheduler/dispatcher must pass the explicit expected recovery
+   lease only from the authoritative recovery result, never infer it from the current row, must not
+   retry a post-start Editorial POST, and must expose reconciliation-required state to operators
+   without presenting it as approval, success, evidence or a draft.
+5. **No generation/approval/delivery:** keep the assessment result distinct from artifact
+   `assessment`, evidence, draft, approval and delivery columns; add explicit assessment-intent
+   guards to approval, delivery retry/reconciliation, generation resume and manual claim paths
+   before any stage/artifact change can make an assessment hold approvable/deliverable. Do not
+   store provider reports, findings, credentials, tokens or request prose in intent/dispatch/result
+   JSON.
+
+## Limitations
+
+- The executor and persistence module remain unregistered and unimported by shared runtime code.
+- The additive columns/triggers are fixture SQL only; there is no numbered migration.
+- The proof uses in-memory SQLite plus a disposable Editorial checkout bridge; it does not exercise
+  Cloudflare D1/Queues/Miniflare, real Worker CPU/row/byte limits or live provider/Editorial
+  services.
+- The configured cross-repo proof requires `EDITORIAL_CHECKOUT`; no live call, deployment, commit
+  or push is performed by the tests.

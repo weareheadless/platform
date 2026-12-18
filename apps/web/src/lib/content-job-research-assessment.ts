@@ -1,10 +1,11 @@
 /**
  * Isolated opt-in persistence for manual Editorial research-assessment executions.
  *
- * NOT wired: no route, Worker, queue consumer, scheduler, executor or existing entrypoint imports
- * this module. The additive columns it uses are proposed in
- * `apps/web/tests/fixtures/research-assessment-run-columns.sql` for review only; there is no
- * numbered migration and no runtime schema change in this slice.
+ * NOT wired: no route, Worker, queue consumer, scheduler, shared content-job executor, action or
+ * existing entrypoint imports this module. Only the isolated unregistered assessment executor
+ * (`content-job-research-assessment-executor.ts`) imports it for the offline proof. The additive
+ * columns it uses are proposed in `apps/web/tests/fixtures/research-assessment-run-columns.sql`
+ * for review only; there is no numbered migration and no runtime schema change in this slice.
  *
  * It reuses the existing content_jobs/content_job_runs ledger and job identity. Admission inserts
  * one manual-only run with its immutable assessment intent JSON in the same statement, at the
@@ -66,6 +67,8 @@ const boundedTopicIdentity = z
   .max(200)
   .regex(/^[A-Za-z0-9][A-Za-z0-9._:-]*$/);
 
+const sha256Schema = z.string().regex(/^sha256:[0-9a-f]{64}$/);
+
 const providerAssignmentSchema = z.strictObject({
   assignmentId: boundedIdentifier,
   tenantId: boundedIdentifier,
@@ -86,6 +89,8 @@ const admissionInputSchema = z.strictObject({
   /** Proposed dispatch identity for the initial insert only; replays do not rewrite it. */
   leaseOwner: boundedIdentifier,
   providerAssignment: providerAssignmentSchema,
+  /** Canonical SHA-256 digest of the complete expected provider assignment. */
+  assignmentDigest: sha256Schema,
 });
 
 const intentSchema = z.strictObject({
@@ -95,6 +100,7 @@ const intentSchema = z.strictObject({
   definitionRevision: z.number().int().min(1).max(1_000_000_000),
   siteId: boundedIdentifier,
   providerAssignment: providerAssignmentSchema,
+  assignmentDigest: sha256Schema,
 });
 
 const dispatchSchema = z.strictObject({
@@ -327,6 +333,7 @@ function serializeIntent(intent: ResearchAssessmentIntent): string {
       profileHash: assignment.profileHash,
       topicIdentity: assignment.topicIdentity,
     },
+    assignmentDigest: intent.assignmentDigest,
   });
 }
 
@@ -425,6 +432,7 @@ function buildIntent(parsed: z.infer<typeof admissionInputSchema>): {
       profileHash: assignment.profileHash,
       topicIdentity: assignment.topicIdentity,
     },
+    assignmentDigest: parsed.assignmentDigest,
   };
   const intentJson = serializeIntent(intent);
   if (byteLength(intentJson) > MAX_INTENT_JSON_BYTES) {

@@ -65,6 +65,7 @@ const LEASE_EXPIRED_MS = NOW_MS + RESEARCH_ASSESSMENT_LEASE_MS + 1;
 const RECOVERY_NOW_MS = LEASE_EXPIRED_MS + 30_000;
 const REQUEST_ID = "req-001";
 const OWNER = "assessment-owner-1";
+const ASSIGNMENT_DIGEST = `sha256:${"a".repeat(64)}`;
 const RESULT: ResearchAssessmentResult = {
   schemaVersion: RESEARCH_ASSESSMENT_RESULT_SCHEMA,
   decision: "skip",
@@ -129,6 +130,7 @@ function admissionInput(
     siteId?: string;
     leaseOwner?: string;
     providerAssignment?: Partial<ResearchAssessmentProviderAssignment>;
+    assignmentDigest?: string;
   } = {},
 ): AdmitResearchAssessmentRunInput {
   return {
@@ -142,6 +144,7 @@ function admissionInput(
       ...PROVIDER_ASSIGNMENT,
       ...overrides.providerAssignment,
     },
+    assignmentDigest: overrides.assignmentDigest ?? ASSIGNMENT_DIGEST,
   };
 }
 
@@ -220,6 +223,7 @@ describe("isolated research assessment persistence", () => {
       definitionRevision: job.revision,
       siteId: SITE,
       providerAssignment: PROVIDER_ASSIGNMENT,
+      assignmentDigest: ASSIGNMENT_DIGEST,
     });
     expectNoArtifactOrDeliveryFields(run);
 
@@ -244,6 +248,7 @@ describe("isolated research assessment persistence", () => {
     expect(byteLength(raw.intentJson)).toBeLessThanOrEqual(4096);
     const intentBody = JSON.parse(raw.intentJson) as Record<string, unknown>;
     expect(Object.keys(intentBody).sort()).toEqual([
+      "assignmentDigest",
       "definitionRevision",
       "jobId",
       "ownerId",
@@ -328,6 +333,10 @@ describe("isolated research assessment persistence", () => {
     const conflicts: Array<[string, AdmitResearchAssessmentRunInput]> = [
       ["provider run", admissionInput(job, { providerAssignment: { runId: "run_other" } })],
       ["provider profile pin", admissionInput(job, { providerAssignment: { profileRevision: 5 } })],
+      [
+        "assignment digest",
+        admissionInput(job, { assignmentDigest: `sha256:${"b".repeat(64)}` }),
+      ],
       [
         "site identity",
         admissionInput(job, { siteId: "s_other_site", providerAssignment: { siteId: "s_other_site" } }),
@@ -617,6 +626,7 @@ describe("isolated research assessment persistence", () => {
         definitionRevision: job.revision,
         siteId: SITE,
         providerAssignment: PROVIDER_ASSIGNMENT,
+        assignmentDigest: ASSIGNMENT_DIGEST,
       }),
     );
 

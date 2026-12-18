@@ -3,6 +3,12 @@
 **Status: isolated test/docs rehearsal only. This is not a production integration and is not
 production-ready.**
 
+> Superseded for the current integration proof by
+> `docs/CONTENT-JOB-RESEARCH-ASSESSMENT-EXECUTOR.md` and
+> `tests/content-job-research-assessment-executor.test.ts`, which use the isolated persistence
+> module and unregistered assessment executor instead of this slice's test-only consumer helper.
+> This document and its rehearsal remain as the earlier slice's record.
+
 This slice adds an offline rehearsal for the flow from a Platform content job to an Editorial
 research-assessment recommendation:
 
