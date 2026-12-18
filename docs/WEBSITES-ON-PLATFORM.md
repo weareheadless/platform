@@ -136,6 +136,48 @@ article reaches it as a draft; no legacy Worker, service, pipeline or credential
   split-b), 0 failures; `/favicon.ico` 200 `image/x-icon` on the platform sites. Test site
   `wh-test-adapter-emdash` (not a dashboard site) deleted via `delete-sites.mjs`: namespace script
   `wh-site-wh-test-adapter-emdash`, D1 `16588cb2…`, R2 bucket `wh-site-wh-test-adapter-emdash-media`.
+- 2026-12-18 per-site `/favicon.ico` (branch `feat/collection-entry-delivery`, commit `ed5effc`):
+  the engine serves GET/HEAD `/favicon.ico` from the site's own front assets in order
+  `/_front/favicon.ico`, `/_front/favicon.png`, `/_front/favicon.svg`, `/_front/icon.svg`, else a
+  neutral generated ICO at `/_engine/favicon.ico` (3116 bytes, 16/32/48). Removed the engine
+  brand `site/public/favicon.ico` and `front/public/_front/favicon.svg` from the default front
+  template so new sites get the neutral fallback. Released front `793e0fe6d67e` (new sites only)
+  and engine `c4004ee9791d` (prev `2a8d25a075d5`; canary `split-b` gate 24 pages byte-identical),
+  fleet updated all 8 sites, 0 failures. Verified live: `superincompetence.com/favicon.ico` 200
+  `image/x-icon` 32038 bytes sha256 `354f5aad…` equals the legacy icon; `weareheadless.com` 200
+  `image/svg+xml` 950 bytes `fe49e9…` (its own front `/_front/favicon.svg`); `split-b` and demos
+  200 `image/x-icon` 3116 bytes `a8659e…` neutral fallback; headers `x-wh-engine: c4004ee9791d`.
+  Post-update superincompetence `/` and `/about` main text, title, description and H1 equal the
+  legacy snapshots; `robots.txt` and `sitemap.xml` 200.
+- 2026-12-18 gapless domain switch route `POST /api/ops/site-domain-switch` (`OPS_TOKEN`;
+  `customerId`, `siteId`, `hostnames`, optional `canonical`, `legacyService`, `dryRun`,
+  `mode:"rollback"`/`rollback:true`; commits `cad41fe`, `f12eb12`; dashboard `c36eb15c`, previous
+  `59bf1adf`). Switch validates platform site + one legacy Worker, records the legacy Workers
+  Custom Domain records, previous `wh-hosts` values and site row under
+  `ops:domain-switch:<siteId>` (`wh-switch-v1:` + base64), writes host keys + `canonical:<id>`,
+  waits out KV's 60s propagation window (default; `propagationMs` override, max 120s), re-points
+  each Custom Domain in place with `PUT /accounts/{acct}/workers/domains/{id}` (same id, cert,
+  DNS; no delete/attach gap), sets `sites.domain`/`domain_status='active'`, and queues the
+  CrawlSEO site step. Rollback reverses from that record in place and restores KV/site row.
+  Tested live on disposable `switch-probe15.weareheadless.com` (temp customer/site mapping to
+  `split-b`, cleaned after): auth 403; dryRun 200; switch 200 with 234 polls at 150 ms **0
+  non-2xx**, first `x-wh-engine: c4004ee9791d`, same domain id, KV `switch-probe15…`=`split-b`,
+  `canonical:split-b`=`switch-probe15…`; rollback 200 with 11 polls **0 non-2xx**, same id back on
+  legacy, KV keys deleted (KV list clean), site row null. Note: `wh-dispatch` caches KV lookups
+  for 300s, so after rollback the platform address can still redirect to the old canonical for up
+  to 5 minutes. Superincompetence (already switched manually 04:06Z) has no `ops:domain-switch`
+  record; legacy records remain archived at `archive/superincompetence-legacy-custom-domains-2026-12-18.json`.
+- 2026-12-18 CrawlSEO continuity (repo `crawlseo-portfolio-auth`, branch `feat/worker-drain-only`,
+  commit `738b7c0`; web release `738b7c0-20261218053919`, previous
+  `1129c7c-tenants-20261217092013`; `RELEASE_SHA` `738b7c09…`). `upsertPlatformSite` now adopts a
+  legacy same-project site (`siteRef null`) that owns the requested host even when a
+  platform-created placeholder already holds that `siteRef`: the placeholder's `siteRef` is
+  cleared and it is retired in the same transaction, `siteRef` is assigned to the legacy site,
+  and id/crawl history/Google grants are preserved. Route tests 17 passed. Re-ran
+  `POST /api/ops/tenant-provision` for `superincompetence`: `crawlseo_site:superincompetence-c8fb`
+  state done, `lastError:null`; CrawlSEO site `cmwkx7tfc012boyrnt9wev524` now
+  `siteRef=superincompetence-c8fb`, retired null, counts crawls 17/jobs 107/grants 2/pages 11;
+  placeholder `cmxsf2kgx0007oydyfac9zt5b` retired, `siteRef` null.
 
 ## Migration reservations
 - `0061` reserved 2026-12-18 for content-job evidence (editorial-quality integration branch,
