@@ -137,21 +137,7 @@ test("front locale kit and engine sitemap URLs agree on a bilingual local D1", a
 	});
 
 	const seed = JSON.parse(readFileSync(join(ROOT, "seed", "base.json"), "utf8"));
-	// The shared schema has no `pages` collection (pages are code); this fixture adds a local
-	// collection with a root URL pattern to exercise the sitemap's root/alternate rules.
-	const pageCollection = {
-		slug: "pages",
-		label: "Pages",
-		labelSingular: "Page",
-		urlPattern: "/{slug}",
-		supports: ["drafts", "seo"],
-		fields: [{ slug: "title", label: "Title", type: "string", required: true }],
-		hidden: true,
-	};
-	const collections = [
-		...seed.collections.filter((collection) => ["products", "site_settings"].includes(collection.slug)),
-		pageCollection,
-	];
+	const collections = seed.collections.filter((collection) => ["products", "pages", "site_settings"].includes(collection.slug));
 	const mf = new Miniflare(
 		convertV4MiniflareOptions({
 			script: "export default { fetch() { return new Response('ok') } }",

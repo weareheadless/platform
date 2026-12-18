@@ -135,8 +135,8 @@ vi.mock("@/lib/llm", async (importOriginal) => ({
     if (toolResults === 0) {
       return {
         message: call("call-1", {
-          collection: "products",
-          data: { title: "Reasoning, allegedly", summary: "The chat product." },
+          collection: "pages",
+          data: { title: "Reasoning, allegedly", content: [{ _type: "text", _key: "intro", text: "The chat is on the home page." }] },
           status: "published",
         }),
         usage: null,
@@ -147,8 +147,8 @@ vi.mock("@/lib/llm", async (importOriginal) => ({
     if (toolResults === 1) {
       return {
         message: call("call-2", {
-          collection: "products",
-          data: { title: "Reasoning, allegedly", summary: "The chat product." },
+          collection: "pages",
+          data: { title: "Reasoning, allegedly", content: [{ _type: "text", _key: "intro", text: "The chat is on the home page." }] },
           status: "draft",
         }),
         usage: null,
@@ -188,37 +188,31 @@ beforeEach(() => {
 
 describe("the assistant's EmDash tool guard", () => {
   it("refuses a non-draft status, publishedAt and publish/unpublish, and keeps status draft on create", () => {
-    expect(() => sanitizeEmdashAgentCall("content_create", { collection: "products", data: {}, status: "published" })).toThrow(/status must be "draft"/);
-    expect(() => sanitizeEmdashAgentCall("content_update", { collection: "products", id: "p", data: {}, status: "published" })).toThrow(/status must be "draft"/);
-    expect(() => sanitizeEmdashAgentCall("content_create", { collection: "products", data: {}, publishedAt: "2026-12-18T00:00:00Z" })).toThrow(/publishedAt is not available/);
-    expect(() => sanitizeEmdashAgentCall("content_publish", { collection: "products", id: "p" })).toThrow(/not available to the assistant/);
-    expect(() => sanitizeEmdashAgentCall("content_unpublish", { collection: "products", id: "p" })).toThrow(/not available to the assistant/);
-    // SITE-STANDARD: page copy, theme and code are code edits, never CMS entries.
-    for (const collection of ["pages", "theme", "code"]) {
-      expect(() => sanitizeEmdashAgentCall("content_create", { collection, data: {} })).toThrow(/not a CMS collection/);
-      expect(() => sanitizeEmdashAgentCall("content_update", { collection, id: "x", data: {} })).toThrow(/not a CMS collection/);
-    }
-    expect(() => sanitizeEmdashAgentCall("content_list", { collection: "products", limit: 100 })).not.toThrow();
+    expect(() => sanitizeEmdashAgentCall("content_create", { collection: "pages", data: {}, status: "published" })).toThrow(/status must be "draft"/);
+    expect(() => sanitizeEmdashAgentCall("content_update", { collection: "pages", id: "p", data: {}, status: "published" })).toThrow(/status must be "draft"/);
+    expect(() => sanitizeEmdashAgentCall("content_create", { collection: "pages", data: {}, publishedAt: "2026-12-18T00:00:00Z" })).toThrow(/publishedAt is not available/);
+    expect(() => sanitizeEmdashAgentCall("content_publish", { collection: "pages", id: "p" })).toThrow(/not available to the assistant/);
+    expect(() => sanitizeEmdashAgentCall("content_unpublish", { collection: "pages", id: "p" })).toThrow(/not available to the assistant/);
 
-    expect(sanitizeEmdashAgentCall("content_create", { collection: "products", data: { title: "Home" }, status: "draft", publishedAt: null })).toEqual({
-      collection: "products",
+    expect(sanitizeEmdashAgentCall("content_create", { collection: "pages", data: { title: "Home" }, status: "draft", publishedAt: null })).toEqual({
+      collection: "pages",
       data: { title: "Home" },
       status: "draft",
     });
     // Omitting status on a create must still stage a draft revision (EmDash creates a
     // revision-less entry otherwise, which cannot be held or published).
-    expect(sanitizeEmdashAgentCall("content_create", { collection: "products", data: { title: "Home" } })).toEqual({
-      collection: "products",
+    expect(sanitizeEmdashAgentCall("content_create", { collection: "pages", data: { title: "Home" } })).toEqual({
+      collection: "pages",
       data: { title: "Home" },
       status: "draft",
     });
-    expect(sanitizeEmdashAgentCall("content_update", { collection: "products", id: "p", data: { title: "Home" }, status: "draft" })).toEqual({
-      collection: "products",
+    expect(sanitizeEmdashAgentCall("content_update", { collection: "pages", id: "p", data: { title: "Home" }, status: "draft" })).toEqual({
+      collection: "pages",
       id: "p",
       data: { title: "Home" },
     });
     // A read or a menu call is untouched.
-    const read = { collection: "products", limit: 100 };
+    const read = { collection: "pages", limit: 100 };
     expect(sanitizeEmdashAgentCall("content_list", read)).toBe(read);
   });
 });
@@ -226,9 +220,9 @@ describe("the assistant's EmDash tool guard", () => {
 describe("the superincompetence /chat scenario", () => {
   it("refuses the published status, holds the draft as one pending change, and publishes only on approval", async () => {
     const { database, sqlite } = world();
-    state.views.set("products/page-chat", {
+    state.views.set("pages/page-chat", {
       live: null,
-      draft: { title: "Reasoning, allegedly", summary: "The chat product." },
+      draft: { title: "Reasoning, allegedly", content: [{ _type: "text", _key: "intro", text: "The chat is on the home page." }] },
       liveRevision: null,
       // EmDash's content_create leaves a never-published draft without a staged revision.
       draftRevision: null,
@@ -246,7 +240,7 @@ describe("the superincompetence /chat scenario", () => {
     expect(state.forbidden).toEqual([]);
     const creates = state.mcpCalls.filter((call) => call.name === "content_create");
     expect(creates).toHaveLength(1);
-    expect(creates[0]!.args).toMatchObject({ collection: "products", status: "draft" });
+    expect(creates[0]!.args).toMatchObject({ collection: "pages", status: "draft" });
     expect("publishedAt" in creates[0]!.args).toBe(false);
     // Nothing was live before the owner approved it.
     expect(state.published).toEqual([]);
@@ -261,7 +255,7 @@ describe("the superincompetence /chat scenario", () => {
     expect(JSON.parse(pending.calls_json)).toMatchObject([
       {
         tool: "publish_draft",
-        args: { collection: "products", id: "page-chat" },
+        args: { collection: "pages", id: "page-chat" },
         expect: { live_revision: null, draft_revision: null },
       },
     ]);
@@ -275,7 +269,7 @@ describe("the superincompetence /chat scenario", () => {
     // The owner's approval is what publishes the exact draft she was shown.
     const { applyPending, readPending } = await import("@/lib/site-pending");
     await applyPending(database, site, pending.id, "owner");
-    expect(state.published).toEqual(["products/page-chat"]);
+    expect(state.published).toEqual(["pages/page-chat"]);
     expect((await readPending(database, pending.id))?.status).toBe("applied");
   });
 });
