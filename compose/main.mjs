@@ -7,6 +7,7 @@
  */
 import Engine from "./engine/entry.mjs";
 import front from "./front/entry.mjs";
+import { handleStagedServing, loadStagedManifest, serveStagedBlob } from "./staged.mjs";
 
 // Durable Object classes and anything else the engine exports.
 export * from "./engine/entry.mjs";
@@ -33,6 +34,16 @@ async function siteIcon(request, env) {
 	const url = new URL(request.url);
 	const method = request.method === "HEAD" ? "HEAD" : "GET";
 	const assets = env.ASSETS;
+	const manifest = await loadStagedManifest(env);
+	if (manifest) {
+		for (const path of FRONT_ICONS) {
+			const entry = manifest.byPath.get(path);
+			if (!entry || !entry.contentType.startsWith("image/")) continue;
+			const response = await serveStagedBlob(request, env, entry, { immutable: false });
+			if (response.status === 200 || response.status === 304) return response;
+			await response.body?.cancel?.();
+		}
+	}
 	if (assets) {
 		for (const path of FRONT_ICONS) {
 			const response = await assets.fetch(new Request(new URL(path, url), { method }));
@@ -65,6 +76,10 @@ export default class SiteWorker extends Engine {
 			const target = `/api/forms/${pathname.slice(COMPAT_FORM_PREFIX.length)}${url.search}`;
 			return stamp(new Response(null, { status: 308, headers: { location: target, "cache-control": "no-store" } }), this.env);
 		}
+		// Staged assets (and the media-route refusal): resolved against the installed release in
+		// the site's own R2 before any front/engine route, so staging is invisible.
+		const staged = await handleStagedServing(request, this.env);
+		if (staged) return stamp(staged, this.env);
 		if (pathname === "/favicon.ico" && (request.method === "GET" || request.method === "HEAD")) {
 			return stamp(await siteIcon(request, this.env), this.env);
 		}

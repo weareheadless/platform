@@ -46,7 +46,11 @@ const dist = fileURLToPath(new URL("../../../site/dist/", import.meta.url));
 
 // 1. Read the build and store it.
 const wrangler = JSON.parse(readFileSync(join(dist, "server/wrangler.json"), "utf8"));
-const modules = { ...readModules(join(dist, "server"), "engine/"), "main.mjs": readFileSync(fileURLToPath(new URL("../../../compose/main.mjs", import.meta.url)), "utf8") };
+const modules = {
+	...readModules(join(dist, "server"), "engine/"),
+	"main.mjs": readFileSync(fileURLToPath(new URL("../../../compose/main.mjs", import.meta.url)), "utf8"),
+	"staged.mjs": readFileSync(fileURLToPath(new URL("../../../compose/staged.mjs", import.meta.url)), "utf8"),
+};
 const assets = await readAssets(join(dist, "client"));
 let headers = null;
 try {

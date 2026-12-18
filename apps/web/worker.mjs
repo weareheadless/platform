@@ -80,8 +80,9 @@ const worker = {
         { sweepTenantProvisioning },
         { sweepMailForwarding },
         { sweepStalePublishGrants },
+        { sweepSiteStagedAssets },
         { productionEvidenceProviderClient },
-        { setting },
+        { setting, requireSetting },
       ] = await Promise.all([
         import("./src/lib/content-jobs.ts"),
         import("./src/lib/db.ts"),
@@ -90,6 +91,7 @@ const worker = {
         import("./src/lib/tenant-provisioning.ts"),
         import("./src/lib/site-mail-forwarding.ts"),
         import("./src/lib/publish-grants.ts"),
+        import("./src/lib/site-assets-ops.ts"),
         import("./src/lib/evidence-client.ts"),
         import("./src/lib/env.ts"),
       ]);
@@ -138,6 +140,24 @@ const worker = {
         if (stale.grants > 0 || stale.releases > 0) console.log("[publish-grants] sweep", { ...stale, tick: controller.scheduledTime });
       } catch (error) {
         console.error("[publish-grants] sweep failed", error);
+      }
+      // Staged-asset retention (docs/STAGED-ASSETS.md): a bucket listing per platform site, so it
+      // runs once an hour rather than every minute. A failure is logged, never fatal to the tick.
+      try {
+        if (new Date(controller.scheduledTime).getUTCMinutes() === 17) {
+          const gc = await sweepSiteStagedAssets({
+            database,
+            account: {
+              accountId: await requireSetting("CLOUDFLARE_ACCOUNT_ID"),
+              apiToken: await requireSetting("CLOUDFLARE_SITES_TOKEN"),
+            },
+            signingJwk: JSON.parse(await requireSetting("SITE_SIGNING_JWK")),
+            nowMs: now,
+          });
+          console.log("[site-assets] gc", { ...gc, tick: controller.scheduledTime });
+        }
+      } catch (error) {
+        console.error("[site-assets] gc sweep failed", error);
       }
     });
   },

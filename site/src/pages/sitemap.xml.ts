@@ -20,8 +20,7 @@ export const GET: APIRoute = async (context) => {
 	if (response.status !== 200) return response;
 	const xml = await response.text();
 	let output = rewriteSitemapOrigin(xml, context.url.origin);
-	const assets = (env as unknown as { ASSETS?: { fetch: (input: Request) => Promise<Response> } }).ASSETS;
-	const manifest = await loadFrontRoutes(assets, context.request.url);
+	const manifest = await loadFrontRoutes(env as unknown as Parameters<typeof loadFrontRoutes>[0], context.request.url);
 	if (manifest) output = addFrontSitemapToIndex(output, context.url.origin);
 	return new Response(output, { status: 200, headers: response.headers });
 };

@@ -14,7 +14,8 @@
 import { blake3 } from "@noble/hashes/blake3";
 import { bytesToHex } from "@noble/hashes/utils";
 import type { AssetEntry, DesignManifest, FrontManifest, FrontSource } from "./release.ts";
-import { frontFingerprint, gunzip } from "./release.ts";
+import { frontFingerprint, frontManifestFingerprintAssets, gunzip } from "./release.ts";
+import { validateFrontReleaseManifest } from "./staged-assets.ts";
 
 /**
  * The content contracts a front may read (front/src/kit/engine.ts). The engine serves them; a
@@ -434,7 +435,7 @@ async function checkFrontStored(store: FrontObjectStore, version: string, contra
 	} catch {
 		throw new Error(`front ${version} cannot be promoted: fronts/${version}/modules.json.gz is not readable`);
 	}
-	const actual = await frontFingerprint(modules, manifest.assets ?? {});
+	const actual = await frontFingerprint(modules, frontManifestFingerprintAssets(manifest));
 	if (actual !== version) throw new Error(`front ${version} cannot be promoted: its stored bytes do not match its version (${actual}): the stored front is incomplete or corrupted`);
 }
 
@@ -483,6 +484,7 @@ export async function storeFront(store: FrontObjectStore, packaged: PackagedFron
 	for (const [path, asset] of Object.entries(packaged.assets)) bodies.set(path, await verifiedAssetBytes(version, path, asset));
 
 	const manifest: FrontManifest = { ...packaged.manifest, ...(source ? { source } : {}) };
+	if (manifest.staged !== undefined) manifest.staged = validateFrontReleaseManifest(manifest.staged);
 	const prefix = `fronts/${version}`;
 	const modulesText = JSON.stringify(packaged.modules);
 
@@ -535,7 +537,18 @@ export async function validateFrontArtifact(artifact: FrontArtifact, expected: F
 	}
 	if (!modules["front/entry.mjs"]) throw new Error(`front ${manifest.version} has no front/entry.mjs`);
 	for (const name of Object.keys(modules)) checkModuleName(name);
-	const actual = await frontFingerprint(modules, manifest.assets);
+	let fingerprintAssets: Record<string, { hash?: string; id?: string }> = manifest.assets;
+	if (manifest.staged !== undefined) {
+		const staged = validateFrontReleaseManifest(manifest.staged);
+		manifest.staged = staged;
+		const oldPaths = new Set(Object.keys(manifest.assets ?? {}));
+		const stagePaths = new Set(staged.entries.map((entry) => entry.path));
+		for (const path of stagePaths) {
+			if (oldPaths.has(path)) throw new Error(`front ${manifest.version} lists ${path} in both its front-asset-v1 map and its staged manifest`);
+		}
+		fingerprintAssets = frontManifestFingerprintAssets(manifest);
+	}
+	const actual = await frontFingerprint(modules, fingerprintAssets);
 	if (actual !== manifest.version) throw new Error(`front ${manifest.version} does not match its bytes (${actual}): refusing to publish it`);
 	return manifest.version;
 }

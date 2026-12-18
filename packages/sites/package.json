@@ -10,7 +10,7 @@
   },
   "scripts": {
     "typecheck": "tsc --noEmit",
-    "test": "node --experimental-transform-types --test tests/install-front.test.mjs tests/legacy-import.test.mjs tests/parity.test.mjs tests/update-sites.test.mjs",
+    "test": "node --experimental-transform-types --test tests/install-front.test.mjs tests/legacy-import.test.mjs tests/parity.test.mjs tests/update-sites.test.mjs tests/staged-assets.test.mjs tests/staged-serving.test.mjs",
     "release": "node scripts/release.mjs",
     "create-site": "node scripts/create-site.mjs"
   },

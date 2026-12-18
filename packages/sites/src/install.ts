@@ -8,7 +8,7 @@
  */
 import type { Cloudflare } from "./cloudflare.ts";
 import { SITES_NAMESPACE, findDatabase, siteEngine, siteFront, siteNames, sitePlacement, siteUrl, uploadSiteScript } from "./provision.ts";
-import { frontFingerprint, gunzip, openRelease, type ObjectStore } from "./release.ts";
+import { frontFingerprint, frontManifestFingerprintAssets, gunzip, openRelease, type ObjectStore } from "./release.ts";
 
 /** A refusal: the sentence is the log line, and nothing has been uploaded when it is thrown. */
 export class InstallRefusal extends Error {
@@ -37,9 +37,12 @@ export async function verifyStoredBytes(store: ObjectStore, front: string): Prom
 	if (!manifestBytes || !modulesBytes) {
 		refuse(`front ${front} is not stored whole in the release bucket: fronts/${front}/ needs both manifest.json and modules.json.gz`);
 	}
-	const manifest = JSON.parse(new TextDecoder().decode(manifestBytes)) as { assets?: Record<string, { hash: string; size: number; contentType: string }> };
+	const manifest = JSON.parse(new TextDecoder().decode(manifestBytes)) as {
+		assets?: Record<string, { hash: string; size: number; contentType: string }>;
+		staged?: import("./staged-assets.ts").FrontReleaseManifest;
+	};
 	const modules = JSON.parse(await gunzip(modulesBytes)) as Record<string, string>;
-	const actual = await frontFingerprint(modules, manifest.assets ?? {});
+	const actual = await frontFingerprint(modules, frontManifestFingerprintAssets(manifest as Parameters<typeof frontManifestFingerprintAssets>[0]));
 	if (actual !== front) {
 		refuse(`front ${front} does not match its bytes (${actual}): the store holds different modules under that version, so uploading it would serve bytes the version does not name`);
 	}

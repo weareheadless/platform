@@ -1,0 +1,166 @@
+const assert = require("node:assert/strict");
+const test = require("node:test");
+const { pathToFileURL } = require("node:url");
+const { join } = require("node:path");
+
+const ROOT = join(__dirname, "..");
+
+async function mod(name) {
+	return import(pathToFileURL(join(ROOT, "src/lib", name)).href);
+}
+
+function fakeBucket() {
+	const uploads = new Map();
+	const created = [];
+	let counter = 0;
+	return {
+		created,
+		uploads,
+		async createMultipartUpload(key) {
+			const uploadId = `upload-${++counter}`;
+			created.push({ key, uploadId });
+			const upload = {
+				uploadId,
+				parts: [],
+				aborted: false,
+				completed: false,
+				async uploadPart(partNumber, value) {
+					const bytes = new Uint8Array(await new Response(value).arrayBuffer());
+					const etag = `etag-${partNumber}-${bytes.byteLength}`;
+					this.parts.push({ partNumber, etag, bytes });
+					return { partNumber, etag };
+				},
+				async complete(parts) {
+					this.completed = parts;
+					return { size: this.parts.reduce((sum, part) => sum + part.bytes.byteLength, 0) };
+				},
+				async abort() {
+					this.aborted = true;
+				},
+			};
+			uploads.set(uploadId, upload);
+			return upload;
+		},
+		resumeMultipartUpload(key, uploadId) {
+			const upload = uploads.get(uploadId);
+			if (!upload) throw new Error("missing");
+			return upload;
+		},
+	};
+}
+
+const ID = "a".repeat(64);
+const KEY = `assets/${ID}`;
+
+test("multipart platform route streams parts and completes only blob keys", async () => {
+	const { handlePlatformAssets } = await mod("platform-assets.ts");
+	const bucket = fakeBucket();
+
+	const create = await handlePlatformAssets(
+		new Request("https://site.test/wh-site-assets/multipart?action=create", { method: "POST", body: JSON.stringify({ key: KEY }) }),
+		bucket,
+		"/wh-site-assets/multipart",
+	);
+	assert.equal(create.status, 200);
+	const { uploadId } = await create.json();
+	assert.ok(uploadId);
+
+	const part = await handlePlatformAssets(
+		new Request(`https://site.test/wh-site-assets/multipart?action=part&key=${KEY}&uploadId=${uploadId}&partNumber=1`, { method: "PUT", body: "hello world" }),
+		bucket,
+		"/wh-site-assets/multipart",
+	);
+	assert.equal(part.status, 200);
+	const partBody = await part.json();
+	assert.equal(partBody.size, 11);
+	assert.equal(partBody.etag, "etag-1-11");
+
+	const complete = await handlePlatformAssets(
+		new Request("https://site.test/wh-site-assets/multipart?action=complete", {
+			method: "POST",
+			body: JSON.stringify({ key: KEY, uploadId, parts: [{ partNumber: 1, etag: partBody.etag }] }),
+		}),
+		bucket,
+		"/wh-site-assets/multipart",
+	);
+	assert.equal(complete.status, 200);
+	assert.equal((await complete.json()).size, 11);
+	assert.equal(bucket.uploads.get(uploadId).completed[0].partNumber, 1);
+
+	const abortTarget = await handlePlatformAssets(
+		new Request("https://site.test/wh-site-assets/multipart?action=create", { method: "POST", body: JSON.stringify({ key: KEY }) }),
+		bucket,
+		"/wh-site-assets/multipart",
+	);
+	const abortId = (await abortTarget.json()).uploadId;
+	const abort = await handlePlatformAssets(
+		new Request("https://site.test/wh-site-assets/multipart?action=abort", { method: "POST", body: JSON.stringify({ key: KEY, uploadId: abortId }) }),
+		bucket,
+		"/wh-site-assets/multipart",
+	);
+	assert.equal(abort.status, 200);
+	assert.equal(bucket.uploads.get(abortId).aborted, true);
+});
+
+test("multipart platform route refuses media keys, bad upload ids and invalid parts", async () => {
+	const { handlePlatformAssets } = await mod("platform-assets.ts");
+	const bucket = fakeBucket();
+	for (const key of ["media/photo.png", "assets/abc", "assets/..%2f", "_sessions/x", `assets/${ID}/extra`]) {
+		const response = await handlePlatformAssets(
+			new Request("https://site.test/wh-site-assets/multipart?action=create", { method: "POST", body: JSON.stringify({ key }) }),
+			bucket,
+			"/wh-site-assets/multipart",
+		);
+		assert.equal(response.status, 400, key);
+		assert.equal((await response.json()).error, "invalid_key");
+	}
+	const create = await handlePlatformAssets(
+		new Request("https://site.test/wh-site-assets/multipart?action=create", { method: "POST", body: JSON.stringify({ key: KEY }) }),
+		bucket,
+		"/wh-site-assets/multipart",
+	);
+	const { uploadId } = await create.json();
+	const badPart = await handlePlatformAssets(
+		new Request(`https://site.test/wh-site-assets/multipart?action=part&key=${KEY}&uploadId=${uploadId}&partNumber=0`, { method: "PUT", body: "x" }),
+		bucket,
+		"/wh-site-assets/multipart",
+	);
+	assert.equal(badPart.status, 400);
+	const badComplete = await handlePlatformAssets(
+		new Request("https://site.test/wh-site-assets/multipart?action=complete", {
+			method: "POST",
+			body: JSON.stringify({ key: KEY, uploadId, parts: [{ partNumber: 1, etag: "" }] }),
+		}),
+		bucket,
+		"/wh-site-assets/multipart",
+	);
+	assert.equal(badComplete.status, 400);
+});
+
+test("engine reads front-routes.json from a staged release when the static assets lack it", async () => {
+	const { loadFrontRoutes } = await mod("front-routes.ts");
+	const { blake3RawId } = await import(pathToFileURL(join(ROOT, "../packages/sites/src/staged-assets.ts")).href);
+	const routes = JSON.stringify({ version: 1, routes: [{ path: "/", alternates: { en: "/en/" } }, { path: "/en/" }] });
+	const bytes = new TextEncoder().encode(routes);
+	const id = blake3RawId(bytes);
+	const record = {
+		version: "abcdefabcdef",
+		manifest: { version: 1, entries: [{ path: "/_front/front-routes.json", id, scheme: "blake3-raw", size: bytes.byteLength, contentType: "application/json" }] },
+	};
+	const objects = new Map([
+		["assets-releases/abcdefabcdef.json", new TextEncoder().encode(JSON.stringify(record))],
+		[`assets/${id}`, bytes],
+	]);
+	const env = {
+		FRONT_VERSION: "abcdefabcdef",
+		ASSETS: { async fetch() { return new Response("not found", { status: 404 }); } },
+		MEDIA: {
+			async get(key) {
+				const value = objects.get(key);
+				return value ? { async text() { return new TextDecoder().decode(value); } } : null;
+			},
+		},
+	};
+	const parsed = await loadFrontRoutes(env, "https://site.test/sitemap.xml");
+	assert.equal(parsed.routes.length, 2);
+});

@@ -48,15 +48,17 @@ export async function POST(request: Request): Promise<Response> {
     const { env } = await getCloudflareContext({ async: true });
     const releases = (env as unknown as { SITE_RELEASES?: ReleasesBucket }).SITE_RELEASES;
     if (!releases) return failure(500, "releases_not_configured");
-    const cf = cloudflare({
+    const account = {
       accountId: await requireSetting("CLOUDFLARE_ACCOUNT_ID"),
       apiToken: await requireSetting("CLOUDFLARE_SITES_TOKEN"),
-    });
+    };
+    const cf = cloudflare(account);
     const result = await acceptSiteFront(
       {
         database: await db(),
         releases,
         cf,
+        account,
         githubToken: await requireSetting("GITHUB_CODE_TOKEN"),
         tenant: auth.claims.sub,
       },

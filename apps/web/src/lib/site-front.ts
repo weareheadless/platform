@@ -9,14 +9,24 @@
  * (`install-front` semantics). A dry-run grant runs every check and skips the Worker upload.
  */
 import {
+  MAX_MANIFEST_BYTES,
+  StagedAssetError,
   frontFingerprint,
+  frontManifestFingerprintAssets,
   gunzip,
   installFront,
   isFrontContract,
+  referencedBlobIds,
   siteNames,
   storeFront,
   validateFrontArtifact,
+  validateFrontReleaseManifest,
+  verifyStagedPresence,
+  writeReleaseRecord,
+  writeState,
+  type CloudflareAccount,
   type FrontManifest,
+  type FrontReleaseManifest,
   type FrontSource,
   type ObjectStore,
   type PackagedFront,
@@ -86,6 +96,23 @@ export async function readSiteFrontUpload(raw: unknown, expected: FrontSource): 
   if (!isRecord(manifest.assets)) return fail(400, "invalid_manifest");
   if (manifest.designs !== undefined && !isRecord(manifest.designs)) return fail(400, "invalid_manifest");
 
+  let staged: FrontReleaseManifest | undefined;
+  if (manifest.staged !== undefined) {
+    try {
+      const text = JSON.stringify(manifest.staged);
+      if (new TextEncoder().encode(text).byteLength > MAX_MANIFEST_BYTES) return fail(400, "manifest_too_large");
+      staged = validateFrontReleaseManifest(manifest.staged);
+    } catch (error) {
+      if (error instanceof StagedAssetError && error.code === "manifest_too_large") return fail(400, "manifest_too_large");
+      return fail(400, "invalid_staged_manifest");
+    }
+    const inlinePaths = new Set(Object.keys(manifest.assets));
+    for (const entry of staged.entries) {
+      if (inlinePaths.has(entry.path)) return fail(400, "staged_path_conflict");
+    }
+    manifest.staged = staged;
+  }
+
   const modulesBytes = base64Bytes(raw.modules, "invalid_modules");
   let modules: unknown;
   try {
@@ -131,11 +158,14 @@ export async function readSiteFrontUpload(raw: unknown, expected: FrontSource): 
     await validateFrontArtifact({ manifest: typedManifest, modules: typedModules }, expected);
   } catch (error) {
     const message = error instanceof Error ? error.message : "";
+    if (error instanceof StagedAssetError) return fail(400, "invalid_staged_manifest");
+    if (/lists .* in both/.test(message)) return fail(400, "staged_path_conflict");
     if (/provenance|built from/.test(message)) return fail(400, "provenance_mismatch");
     if (/does not match its bytes/.test(message)) return fail(400, "fingerprint_mismatch");
     return fail(400, "invalid_artifact");
   }
-  const version = await frontFingerprint(typedModules, manifestAssets as FrontManifest["assets"]);
+  const fingerprintAssets = staged ? frontManifestFingerprintAssets(typedManifest) : (manifestAssets as FrontManifest["assets"]);
+  const version = await frontFingerprint(typedModules, fingerprintAssets);
   if (version !== typedManifest.version) return fail(400, "fingerprint_mismatch");
   return {
     version,
@@ -219,6 +249,8 @@ export type SiteFrontDependencies = {
   cf: Cloudflare;
   githubToken: string;
   tenant: string;
+  /** The account token for the site bucket's R2 REST metadata/release writes. */
+  account: CloudflareAccount;
   fetcher?: typeof fetch;
 };
 
@@ -272,11 +304,38 @@ export async function acceptSiteFront(deps: SiteFrontDependencies, raw: unknown)
 
   const source: FrontSource = { repo: repository, sha: commit, tree };
   const packaged = await readSiteFrontUpload(raw, source);
+  const staged = packaged.manifest.staged;
+  const bucket = siteNames(site.id).bucket;
+  const fetcher = deps.fetcher ?? fetch;
+  if (staged) {
+    // Every referenced blob must exist with its declared size in the metadata index; any
+    // failure refuses the whole release and installs nothing.
+    const presence = await verifyStagedPresence(deps.account, bucket, staged, fetcher);
+    if (!presence.ok) {
+      return fail(409, presence.reason === "missing" ? "staged_asset_missing" : "staged_asset_size_mismatch");
+    }
+  }
   const store = releasesStore(deps.releases);
   const stored = await storeFront(store, packaged, {
     site: site.id,
     provenance: source,
   });
+  if (!grant.dryRun) {
+    // The reference list sits next to the release record the engine reads for FRONT_VERSION.
+    const manifest: FrontReleaseManifest = staged ?? { version: 1, entries: [] };
+    await writeReleaseRecord(
+      deps.account,
+      bucket,
+      {
+        version: packaged.version,
+        installedAt: new Date().toISOString(),
+        references: referencedBlobIds(manifest),
+        manifest,
+        front: packaged.version,
+      },
+      fetcher,
+    );
+  }
   const installed = await installFront({
     store,
     cf: deps.cf,
@@ -285,6 +344,9 @@ export async function acceptSiteFront(deps: SiteFrontDependencies, raw: unknown)
     dryRun: grant.dryRun,
     log: () => undefined,
   });
+  if (!grant.dryRun) {
+    await writeState(deps.account, bucket, packaged.version, fetcher);
+  }
   return {
     ok: true,
     grantId: grant.id,

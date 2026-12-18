@@ -11,6 +11,8 @@
 export type FrontRoute = { path: string; alternates?: Record<string, string> };
 export type FrontRoutesManifest = { version: 1; routes: FrontRoute[] };
 
+import { readStagedAssetText, type StagedEnvLike } from "./staged-assets.ts";
+
 export const FRONT_ROUTES_ASSET = "/_front/front-routes.json";
 export const FRONT_SITEMAP_PATH = "/sitemap-front.xml";
 
@@ -49,18 +51,26 @@ export function parseFrontRoutes(input: unknown): FrontRoutesManifest | null {
 	return { version: 1, routes };
 }
 
-/** Read the manifest from the site's own assets; null when no front build declared one. */
+/** Read the manifest from the site's own static assets or staged release; null when no front build declared one. */
 export async function loadFrontRoutes(
-	assets: { fetch: (input: Request) => Promise<Response> } | undefined,
+	env: ({ ASSETS?: { fetch: (input: Request) => Promise<Response> } } & StagedEnvLike) | undefined,
 	requestUrl: string,
 ): Promise<FrontRoutesManifest | null> {
-	if (!assets) return null;
+	if (env?.ASSETS) {
+		try {
+			const response = await env.ASSETS.fetch(new Request(new URL(FRONT_ROUTES_ASSET, requestUrl), { method: "GET" }));
+			if (response.status === 200) return parseFrontRoutes(await response.json());
+			await response.body?.cancel?.();
+		} catch (error) {
+			console.error("[front-routes] could not read", FRONT_ROUTES_ASSET, error);
+		}
+	}
+	const text = await readStagedAssetText(env, FRONT_ROUTES_ASSET);
+	if (text === null) return null;
 	try {
-		const response = await assets.fetch(new Request(new URL(FRONT_ROUTES_ASSET, requestUrl), { method: "GET" }));
-		if (response.status !== 200) return null;
-		return parseFrontRoutes(await response.json());
+		return parseFrontRoutes(JSON.parse(text));
 	} catch (error) {
-		console.error("[front-routes] could not read", FRONT_ROUTES_ASSET, error);
+		console.error("[front-routes] could not parse staged", FRONT_ROUTES_ASSET, error);
 		return null;
 	}
 }

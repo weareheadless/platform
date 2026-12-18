@@ -14,8 +14,7 @@ import { loadFrontRoutes, renderFrontSitemap } from "../lib/front-routes";
 export const prerender = false;
 
 export const GET: APIRoute = async ({ request }) => {
-	const assets = (env as unknown as { ASSETS?: { fetch: (input: Request) => Promise<Response> } }).ASSETS;
-	const manifest = await loadFrontRoutes(assets, request.url);
+	const manifest = await loadFrontRoutes(env as unknown as Parameters<typeof loadFrontRoutes>[0], request.url);
 	if (!manifest) return new Response("Not found", { status: 404, headers: { "content-type": "text/plain; charset=utf-8" } });
 	return new Response(renderFrontSitemap(manifest, new URL(request.url).origin), {
 		status: 200,

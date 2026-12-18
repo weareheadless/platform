@@ -173,6 +173,12 @@ function cloudflareFetch(calls: Array<{ method: string; path: string; body: stri
     if (method === "PUT" && cfPath === settingsPath.slice(0, -"/settings".length)) {
       return Response.json({ success: true, result: { id: "wh-site-site-1" } });
     }
+    if (
+      url.hostname === "api.cloudflare.com" &&
+      cfPath.startsWith(`/accounts/${ACCOUNT}/r2/buckets/wh-site-site-1-media/objects/`)
+    ) {
+      return Response.json({ success: true, result: {} });
+    }
     throw new Error(`unexpected request: ${method} ${url}`);
   });
 }
