@@ -259,12 +259,13 @@ an activation guarantee:
 
 1. **Worker/generic executor:** `runContentJob` matches only its known generation stages. Rows at
    `research_assessment_claimed`, `research_assessment_inflight` and terminal assessment holds fall
-   through and return `{ state: "running" | "held", run }` without calls. Before activation, the
-   queue consumer/worker must explicitly load the run and reject or route rows with
-   `research_assessment_intent_json` / dedicated stages so the generic executor never interprets an
-   assessment run, even if future stage logic changes. The generic `content-job/1` queue message
-   currently carries no assessment marker; activation needs dedicated dispatch or an explicit
-   intent check before calling `runContentJob`.
+   through and return `{ state: "running" | "held", run }` without calls. An isolated, unregistered
+   queue router now exists in `docs/CONTENT-JOB-RESEARCH-ASSESSMENT-QUEUE-ROUTER.md`: it resolves
+   assessment vs generation from the authoritative stored run/job, fails closed on
+   stage/occurrence marker conflicts and routes consistent assessment rows only to the assessment
+   executor with zero generic calls. Before activation, the actual Worker/queue consumer must be
+   wired to that router (or equivalent) before calling `runContentJob`; the generic `content-job/1`
+   message itself still carries no assessment marker and is never trusted to select the route.
 2. **Generic manual claim / Run now:** `claimManualOccurrence` without a request id currently
    returns a live assessment run as the active execution (`created: false`), whether claimed or
    inflight. Generic callers (`runContentJobNowAction`, `writeArticleAction`, feed actions, ops

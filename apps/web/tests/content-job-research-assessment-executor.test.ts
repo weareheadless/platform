@@ -54,11 +54,17 @@ import {
   RESEARCH_ASSESSMENT_RESULT_REASON_CODE,
   RESEARCH_ASSESSMENT_RESULT_SCHEMA,
   admitResearchAssessmentRun,
+  beginResearchAssessmentAttempt,
   readResearchAssessmentRunForCustomer,
   type AdmitResearchAssessmentRunInput,
   type ResearchAssessmentProviderAssignment,
   type ResearchAssessmentRunRecord,
 } from "@/lib/content-job-research-assessment";
+import {
+  routeContentJobMessage,
+  type ContentJobQueueGenericExecutor,
+  type ContentJobQueueRouterDeps,
+} from "@/lib/content-job-queue-router";
 import {
   canonicalExpectedAssignmentDigest,
   executeResearchAssessmentRun,
@@ -2310,6 +2316,11 @@ describeCrossRepo(
       const mappingScopes: ResearchAssessmentMappingScope[] = [];
       const receiptScopes: ReceiptReadScope[] = [];
       const clockReads: number[] = [];
+      let genericCalls = 0;
+      const genericExecutor: ContentJobQueueGenericExecutor = async () => {
+        genericCalls += 1;
+        throw new Error("generic executor must not be called for an assessment");
+      };
       const receiptHref = researchAssessmentReceiptHref(
         TENANT,
         created.job.id,
@@ -2385,9 +2396,8 @@ describeCrossRepo(
       expect(bridgeResponses).toHaveLength(0);
       expect(bridgeLookups).toHaveLength(0);
       expect(lookupCalls).toHaveLength(0);
-      const result = await executeResearchAssessmentRun(
-        { database, customerId: TENANT, message: created.message },
-        {
+      const routerDeps: ContentJobQueueRouterDeps = {
+        assessment: {
           provider,
           editorial: editorialClient,
           trustedReads: trustedReadsFor(created.admitted.run, fixture, {
@@ -2399,7 +2409,17 @@ describeCrossRepo(
             return NOW_MS;
           },
         },
+        genericExecutor,
+        now: () => NOW_MS,
+      };
+      const routed = await routeContentJobMessage(
+        { database, message: created.message },
+        routerDeps,
       );
+      expect(routed.route).toBe("assessment");
+      if (routed.route !== "assessment") return;
+      expect(genericCalls).toBe(0);
+      const result = routed.outcome;
 
       expect(result.state).toBe("held");
       if (result.state !== "held") return;
@@ -2774,18 +2794,107 @@ describeCrossRepo(
       expect(bridgeLookups).toHaveLength(1);
       expect(lookupCalls).toHaveLength(4);
 
-      // Terminal duplicate and cross-customer delivery are rejected without another POST.
-      expectRejectedTerminalNoFields(
-        await executeResearchAssessmentRun(
-          { database, customerId: TENANT, message: created.message },
-          {
-            provider,
-            editorial: editorialClient,
-            trustedReads: trustedReadsFor(created.admitted.run, fixture),
-            now: () => NOW_MS,
-          },
-        ),
+      // Recovered post-start assessment through the router: explicit recovery credentials are
+      // forwarded and reconciliation is reached with zero generic or new service calls.
+      const newerLeaseExpiredMs = Date.parse(newerAdmitted.record.run.leaseExpiresAt ?? "") + 1;
+      const newerStarted = await beginResearchAssessmentAttempt(
+        database,
+        {
+          customerId: TENANT,
+          jobId: created.job.id,
+          runId: newerAdmitted.record.run.id,
+          leaseOwner: "newer-assessment-owner",
+          attempt: newerAdmitted.record.run.attempt,
+          leaseExpiresAt: newerAdmitted.record.run.leaseExpiresAt ?? "",
+        },
+        NOW_MS + 60_000,
       );
+      expect(newerStarted.state).toBe("started");
+      const recoveredNewer = await recoverExpiredExecutions(database, newerLeaseExpiredMs);
+      expect(recoveredNewer).toHaveLength(1);
+      const newerRecoveryOwner = recoveredNewer[0]!.leaseOwner;
+      const newerRecoveryAttempt = recoveredNewer[0]!.run.attempt;
+      const newerRecoveryLeaseExpiresAt = recoveredNewer[0]!.run.leaseExpiresAt ?? "";
+      const recoveredSent: ContentJobMessage[] = [];
+      expect(
+        await dispatchContentJob(
+          database,
+          recoveredNewer[0]!.run,
+          newerRecoveryOwner,
+          async (message) => {
+            recoveredSent.push(message);
+          },
+          newerLeaseExpiredMs,
+        ),
+      ).toBe("queued");
+      expect(recoveredSent).toHaveLength(1);
+      const newerRecoveryNowMs = newerLeaseExpiredMs + 30_000;
+      const recoveryRouterDeps: ContentJobQueueRouterDeps = {
+        assessment: {
+          provider,
+          editorial: editorialClient,
+          trustedReads: trustedReadsFor(recoveredNewer[0]!.run, fixture),
+          now: () => newerRecoveryNowMs,
+        },
+        genericExecutor,
+        now: () => newerRecoveryNowMs,
+      };
+      const missingRecovery = await routeContentJobMessage(
+        { database, message: recoveredSent[0]! },
+        recoveryRouterDeps,
+      );
+      expect(missingRecovery).toEqual({
+        route: "assessment",
+        outcome: { state: "rejected", reason: "recovery_lease_required" },
+      });
+      const recoveredOutcome = await routeContentJobMessage(
+        {
+          database,
+          message: recoveredSent[0]!,
+          recoveryLease: {
+            leaseOwner: newerRecoveryOwner,
+            attempt: newerRecoveryAttempt,
+            leaseExpiresAt: newerRecoveryLeaseExpiresAt,
+          },
+        },
+        recoveryRouterDeps,
+      );
+      expect(recoveredOutcome.route).toBe("assessment");
+      if (recoveredOutcome.route !== "assessment") return;
+      expect(recoveredOutcome.outcome.state).toBe("reconciliation_required");
+      if (recoveredOutcome.outcome.state !== "reconciliation_required") return;
+      expect(recoveredOutcome.outcome.record.result).toBeNull();
+      expect(genericCalls).toBe(0);
+
+      // Terminal duplicate, malformed delivery and cross-customer direct delivery are rejected
+      // without another POST; routed assessment cases never touch the generic executor.
+      const duplicateRouterDeps: ContentJobQueueRouterDeps = {
+        assessment: {
+          provider,
+          editorial: editorialClient,
+          trustedReads: trustedReadsFor(created.admitted.run, fixture),
+          now: () => NOW_MS,
+        },
+        genericExecutor,
+        now: () => NOW_MS,
+      };
+      const duplicateOutcome = await routeContentJobMessage(
+        { database, message: created.message },
+        duplicateRouterDeps,
+      );
+      expect(duplicateOutcome).toEqual({
+        route: "assessment",
+        outcome: { state: "rejected", reason: "terminal" },
+      });
+      const malformedOutcome = await routeContentJobMessage(
+        { database, message: { ...created.message, leaseOwner: "" } },
+        duplicateRouterDeps,
+      );
+      expect(malformedOutcome).toEqual({
+        route: "rejected",
+        reason: "malformed_message",
+      });
+      expect(genericCalls).toBe(0);
       await expect(
         executeResearchAssessmentRun(
           { database, customerId: OTHER_TENANT, message: created.message },

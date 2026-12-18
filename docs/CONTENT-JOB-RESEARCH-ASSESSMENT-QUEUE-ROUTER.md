@@ -1,0 +1,169 @@
+# Isolated unregistered content-job queue router (not wired)
+
+**Status: isolated opt-in routing module plus disposable/configured proof only. Not imported by
+`worker.mjs`, the queue consumer, scheduler, actions or any shared entrypoint. No queue activation,
+numbered migration or live/service call is added.**
+
+This module routes the **existing** Platform `content-job/1` queue message between the existing
+generic content-job executor and the isolated research-assessment executor:
+
+- `apps/web/src/lib/content-job-queue-router.ts` — the isolated router.
+- `apps/web/tests/content-job-queue-router.test.ts` — always-on disposable D1 proof.
+- `apps/web/tests/content-job-research-assessment-executor.test.ts` — configured real-executor
+  proof now routes the captured assessment message through the router into the real executor and
+  page receipt before/after completion.
+- `docs/CONTENT-JOB-RESEARCH-ASSESSMENT-EXECUTOR.md`,
+  `docs/CONTENT-JOB-RESEARCH-ASSESSMENT-PERSISTENCE.md` and
+  `docs/CONTENT-JOB-RESEARCH-ASSESSMENT-RECEIPT.md` — related contracts.
+
+No Worker, scheduler, queue consumer, shared content-job code, numbered migration or live service
+is changed or used.
+
+## API
+
+```ts
+routeContentJobMessage(
+  {
+    database,
+    message,          // raw unknown existing `content-job/1` body
+    recoveryLease?,   // optional explicit expected assessment recovery lease
+  },
+  {
+    assessment,       // injected ResearchAssessmentExecutorDeps
+    genericExecutor,  // injected (database, message, nowMs) => ContentJobExecution
+    now?,             // fresh clock for generic executor call
+  },
+)
+```
+
+Result:
+
+```ts
+type ContentJobQueueRouterOutcome =
+  | { route: "assessment"; outcome: ExecuteResearchAssessmentOutcome }
+  | { route: "generation"; outcome: ContentJobExecution }
+  | {
+      route: "rejected";
+      reason:
+        | "malformed_message"
+        | "not_found"
+        | "stale_message"
+        | "invalid_run_definition"
+        | "job_missing"
+        | "assessment_marker_conflict";
+    };
+```
+
+## Authoritative resolution, never message-selected route
+
+The existing `content-job/1` message has only `kind`, `version`, `executionId`,
+`definitionRevision` and `leaseOwner`; it carries no assessment marker. The router resolves the
+route only from stored Platform state:
+
+1. Validate the raw body with `isContentJobMessage`; malformed bodies are rejected before any
+   database read.
+2. Read the stored run (`readContentJobRun`) by `message.executionId`; missing rows reject
+   `not_found`; `definitionRevision` mismatch rejects `stale_message`.
+3. Parse the stored frozen definition's job/owner/revision binding, verify it matches the stored
+   run (`invalid_run_definition` otherwise), and read the stored job scoped to that owner
+   (`job_missing` if missing or mismatched). The current job revision is not required to equal the
+   frozen run revision; an already-created execution keeps its frozen definition.
+4. Resolve assessment vs generation from the **stored row's** ordinary migration columns:
+   - assessment stage prefix (`research_assessment_*`) **and** assessment occurrence prefix
+     (`research_assessment:`) must both be present to route to assessment;
+   - both absent routes to the injected generic executor;
+   - only one present rejects `assessment_marker_conflict` with no executor calls.
+5. Extra fields on the message (for example `assessment: true` or `route: "assessment"`) are
+   ignored; they can never select the route. The message is forwarded unchanged only after the
+   stored row decides the route.
+
+## Pre-migration ordinary operation
+
+Routing reads only `content_job_runs`/`content_jobs` columns that exist in the real migrations
+(`stage`, `occurrence_key`, frozen definition, job binding). For an ordinary non-assessment run it
+routes to the injected generic executor without querying any proposed assessment column, so an
+ordinary pre-migration database works normally. Only a row whose stored stage **and** occurrence
+are both assessment markers reaches the assessment executor and its proposed additive columns.
+
+## Assessment execution and recovery credentials
+
+- An assessment route calls the existing real `executeResearchAssessmentRun` with the injected
+  `assessment` dependencies and the authoritative `job.customerId` (resolved from stored
+  definition + job, never taken from the queue message).
+- The router forwards `recoveryLease` unchanged only to the assessment executor. It never infers
+  recovery credentials from the current row and never passes them to the generic executor.
+- Assessment deliveries — including queued, live duplicate, terminal duplicate, malformed, stale,
+  conflicting-marker and recovered post-start deliveries — never call the injected generic
+  executor. The assessment executor still owns duplicate/recovery/binding validation and rejects
+  safely.
+- The generic route calls `genericExecutor(database, message, nowMs)` exactly once for ordinary
+  rows and never calls the assessment dependencies.
+
+## Proof
+
+`apps/web/tests/content-job-queue-router.test.ts` applies only the proposed fixture SQL where
+assessment rows exist and proves:
+
+- malformed messages, missing rows, stale revisions, malformed stored definitions and missing jobs
+  reject with zero generic, provider, Editorial or trusted-read calls;
+- assessment stage/occurrence marker conflicts in both directions reject
+  `assessment_marker_conflict` with zero calls;
+- extra message fields claiming assessment/generation cannot override stored-row routing;
+- an ordinary run on a plain migrated database with **no** proposed columns routes through the
+  injected generic executor into real `runContentJob` and completes normally, with zero assessment
+  calls;
+- live duplicate, terminal duplicate, malformed and stale assessment deliveries make zero generic
+  calls;
+- a recovered post-start assessment with missing/wrong explicit recovery lease rejects
+  `recovery_lease_required`/`attempt_mismatch`/`lease_mismatch` with zero calls, and the exact
+  explicit recovery lease reaches `reconciliation_required` with zero generic/provider/Editorial
+  calls.
+
+The configured real executor proof in `content-job-research-assessment-executor.test.ts` now
+routes the captured dispatched message through this router into the real provider/Editorial
+executor and page receipt:
+
+- before execution, the page/link shows `Queued`;
+- the captured message routes `assessment` (never generic) and performs the real two provider GETs
+  and one Editorial POST;
+- after completion the exact link/page shows “Editorial suggests no action” despite a newer run,
+  all with zero new service calls;
+- a recovered post-start newer assessment routes through the router with explicit recovery
+  credentials to `reconciliation_required`;
+- terminal duplicate and malformed deliveries route/reject with zero generic calls and unchanged
+  service counts.
+
+Run from `apps/web`:
+
+```bash
+npx vitest run tests/content-job-queue-router.test.ts
+npx vitest run tests/content-job-research-assessment-receipt.test.tsx
+npx vitest run tests/content-job-research-assessment-page.test.tsx
+npx vitest run tests/content-job-research-assessment-summary.test.ts
+
+EDITORIAL_CHECKOUT=<path-to-editorial-checkout> \
+  npx vitest run tests/content-job-research-assessment-executor.test.ts
+
+npx eslint --max-warnings 0 \
+  src/lib/content-job-queue-router.ts \
+  src/lib/content-job-research-assessment-executor.ts \
+  tests/content-job-queue-router.test.ts \
+  tests/content-job-research-assessment-executor.test.ts
+npx tsc --noEmit --incremental false
+```
+
+## Activation guards still required
+
+The router is isolated and unregistered. Before production queue wiring:
+
+1. Add/review the numbered migration containing the proposed additive assessment
+   columns/triggers and satisfy all persistence/executor activation guards.
+2. `worker.mjs`/queue consumer must validate and call this router (or equivalent) before any
+   generic `runContentJob` call; it must not run both executors or retry a post-start assessment.
+3. Production must supply the real `ResearchAssessmentExecutorDeps` (provider/Editorial clients,
+   trusted scoped assignment/receipt reads, fresh clock) and authoritative explicit recovery lease
+   plumbing from the recovery result.
+4. Generic manual claim, recovery/sweep and approval/delivery guards from the persistence contract
+   still need their explicit assessment-intent exclusion before assessment runs are created at
+   runtime. No shared Worker/scheduler/queue edit, numbered migration or activation is part of this
+   slice.

@@ -229,10 +229,13 @@ any runtime connection:
    columns/triggers have a reviewed numbered migration and a dedicated queue/dispatch contract
    exists.
 2. **Dedicated delivery boundary:** the current generic `content-job/1` message has no assessment
-   marker. A production queue consumer must identify assessment-intent runs before calling any
-   executor, route them only to the assessment executor, and never call `runContentJob` for them;
-   the generic manual claim/feed actions and recovery/sweep must exclude assessment-intent runs as
-   documented in the persistence contract.
+   marker. The isolated unregistered router in
+   `docs/CONTENT-JOB-RESEARCH-ASSESSMENT-QUEUE-ROUTER.md` resolves the route from authoritative
+   stored run/job stage+occurrence markers, fails closed on conflicts, forwards explicit recovery
+   credentials only to this executor, and makes zero generic calls on assessments. A production
+   queue consumer still must call that router (or equivalent) before any generic executor and
+   never call `runContentJob` for assessment runs; the generic manual claim/feed actions and
+   recovery/sweep must exclude assessment-intent runs as documented in the persistence contract.
 3. **Production trusted reads and resolver boundary:** the assignment mapping read and provider
    read receipt read are injected test doubles here; the four lookup reads are used by the resolver
    side's lookup producer. Production needs tenant/run-scoped trusted storage readers,
