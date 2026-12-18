@@ -425,6 +425,40 @@ article reaches it as a draft; no legacy Worker, service, pipeline or credential
   queues are dead); no platform cron/queue was created and legacy Worker/D1/mail/crons/queues
   remain untouched. **Before live switch: user confirms `peter@oceanicvibes.com` mail forwarding
   is live.**
+- 2026-12-18 oceanicvibes.com switched to the platform via `POST /api/ops/site-domain-switch`
+  (`{customerId:"oceanicvibes", siteId:"oceanicvibes-7868", hostnames:["oceanicvibes.com",
+  "www.oceanicvibes.com"], canonical:"oceanicvibes.com"}`): 200 after 62.8 s, both Custom Domains
+  repointed in place from `oceanicvibes` to `wh-dispatch` (same ids `67516f8f…`, `9fe2673a…`),
+  KV `wh-hosts` keys → `oceanicvibes-7868`, `canonical:oceanicvibes-7868` → `oceanicvibes.com`,
+  record `ops:domain-switch:oceanicvibes-7868`, site row `domain=oceanicvibes.com,
+  domain_id=null, domain_status=active`. Live poll during the move (140 ms interval per host):
+  apex **386/386 200, 0 non-2xx**; www **371 polls = 350 legacy 200 then 21 × 301 to
+  `https://oceanicvibes.com/`**, 0 errors/failures. First platform response at
+  16:19:40.085Z. Live verified (`verify-live.json`): all 5 legacy pages 200 (`x-wh-engine:
+  7d4e28049719`, `x-wh-front: 16d05216a3e6`); 5 dead draft-post URLs 404; 14 front assets and
+  13 media refs 200; `/favicon.ico` 11238 bytes sha256 `7fb61dd7…`; trailing slash 308; www
+  301 preserves path+query; `/sitemap.xml` index links pages/posts/front (5 live routes);
+  robots 200. Pre-switch parity `--gate switch` PASS (10 pages, 5 flows, 12 exact-URL
+  explanations); legacy Worker `oceanicvibes` has workers.dev disabled, so post-switch
+  verification was the live route/content check rather than a second old-origin parity run.
+  CrawlSEO step done 16:19:41Z: `crawlseo_site` binding `cmuriqdgv00m8oyqfit3vbvbw` note
+  `site:oceanicvibes-7868` (project `cmuriqdgn00m6oyqf7wzdkxp6`, legacy site
+  `oceanicvibes.com` adopted, `retiredAt=null`). Mail forwarding saved through the dashboard
+  settings page (Site settings → Site email forwarding) at 16:20:30Z: the settings form
+  requires `sites.domain`, which the switch sets, so the switch ran first and the forward was
+  saved immediately after; `tenant_provisioning` `mail_forward:oceanicvibes-7868` is `pending`
+  with `forwardTo=peter@oceanicvibes.com`, `addresses=["hello@oceanicvibes.com"]`,
+  `destinationId=6f8452c5…`, Cloudflare destination `peter@oceanicvibes.com` is `unverified`
+  (verification email sent; the minute sweep swaps the rule once verified). Email Routing
+  rules are unchanged before/after switch and after saving the forward: enabled
+  `HelloAda hello@oceanicvibes.com` (`152deda2…`) still forwards `hello@oceanicvibes.com` to
+  Worker `oceanicvibes`, disabled catch-all drop unchanged. Legacy delete-after date:
+  **2027-01-01** for Worker `oceanicvibes`, D1s (content `56d3f277…`, Mailflare
+  `5e503625-c5a5-4a9a-ad28-be26dd602fd7`), R2 buckets `helloada-oceanicvibes-{media,email,
+  mail-files}` and queues `helloada-oceanicvibes-mail-{inbound,outbound,agent}` —
+  **condition: the legacy Worker must not be deleted while `mail_forward:oceanicvibes-7868`
+  is still pending**, because the `hello@oceanicvibes.com` rule keeps targeting legacy Worker
+  `oceanicvibes` until `peter@oceanicvibes.com` verifies and the sweep swaps it to forward.
 - 2026-12-18 casamigo inventory — **on hold before any platform build; design decision needed.**
   No site created, no import run. Legacy content D1 `006a55f5-eb51-4aa5-b594-9e104417de7f`
   (`helloada-casamigo`): 0 pages, 26 posts, 469 products, 3232 media, 2 settings, 24 collection
