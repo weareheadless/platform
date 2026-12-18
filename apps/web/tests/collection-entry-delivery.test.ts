@@ -224,6 +224,7 @@ function depsForServices(
   timeoutMs = 1000,
 ): ContentJobDeps {
   return {
+    now: () => FIXED_NOW,
     // The one production rule the executor trusts: a reference the account does not hold is no
     // destination. The real Wix adapter is returned for the authorised one.
     destinationFor: async (customerId: string, target) =>
@@ -302,7 +303,7 @@ describe("delivering a collection entry", () => {
     expect(waiting.run!.reasonCode).toBe("approval_required");
     expect(services.items.size).toBe(0);
 
-    const approved = await approveContentJobArtifact(database, "tenant-a", job.id, claimed!.run.id, "fixture-owner", FIXED_NOW);
+    const approved = await approveContentJobArtifact(database, "tenant-a", job.id, claimed!.run.id, "fixture-owner", FIXED_NOW, deps);
     if ("error" in approved) throw new Error(approved.error);
     const delivered = await runContentJob(database, message(approved.run), deps, FIXED_NOW);
     expect(delivered.state).toBe("succeeded");
@@ -333,7 +334,7 @@ describe("delivering a collection entry", () => {
     const claimed = await claimManualOccurrence(database, "tenant-a", job.id, { requestId: "request-missing", now: FIXED_NOW });
     const deps = depsForServices(database, services);
     await drive(database, claimed!.run.id, deps);
-    const approved = await approveContentJobArtifact(database, "tenant-a", job.id, claimed!.run.id, "fixture-owner", FIXED_NOW);
+    const approved = await approveContentJobArtifact(database, "tenant-a", job.id, claimed!.run.id, "fixture-owner", FIXED_NOW, deps);
     if ("error" in approved) throw new Error(approved.error);
     const result = await runContentJob(database, message(approved.run), deps, FIXED_NOW);
 

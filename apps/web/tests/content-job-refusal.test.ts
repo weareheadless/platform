@@ -227,6 +227,7 @@ async function stubForSample(sample: ProducerSample): Promise<{ stub: Stub; rout
 
 function depsFor(database: import("@/lib/d1").D1Database, stub: Stub, destination: CmsDestination): ContentJobDeps {
   return {
+    now: () => FIXED_NOW,
     destinationFor: async (customerId, target) =>
       (await destinationAuthorised(database, customerId, target.reference)) ? destination : null,
     mappingFor: (customerId, destinationRef) => readContentJobMapping(database, customerId, destinationRef),

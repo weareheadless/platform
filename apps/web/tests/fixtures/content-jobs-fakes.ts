@@ -272,9 +272,11 @@ export function depsFor(parts: {
   editorial?: FakeEditorial;
   mapping?: ContentJobMapping | MappingResult;
   afterStage?: ContentJobDeps["afterStage"];
+  now?: ContentJobDeps["now"];
 }): ContentJobDeps {
   const mapping = parts.mapping ?? FIXTURE_MAPPING;
   return {
+    now: parts.now ?? (() => FIXED_NOW),
     destinationFor: async () => parts.destination,
     mappingFor: async () => ("state" in mapping ? mapping : { state: "ok", mapping }),
     provider: parts.provider ?? new FakeProvider(),

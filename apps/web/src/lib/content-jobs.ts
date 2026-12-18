@@ -334,6 +334,11 @@ export type ContentJobDeps = {
   mappingFor(customerId: string, destinationRef: string): Promise<MappingResult>;
   provider: EvidenceProviderClient;
   editorial: EditorialClient;
+  /**
+   * Fresh wall clock for decisions made after an awaited boundary. Production wiring sets
+   * `Date.now`; tests inject a fixed or advancing clock.
+   */
+  now: () => number;
   /** Diagnostics only: tests inject a crash after a persisted boundary; production passes nothing. */
   afterStage?: (stage: string, run: ContentJobRun) => void | Promise<void>;
 };
@@ -879,6 +884,9 @@ const BLOCKING_HOLDS = new Set([
   "destination_revision_conflict",
   "artifact_unassessed",
   "artifact_held",
+  "artifact_changed",
+  "artifact_not_verifiable",
+  "artifact_pending",
   "evidence_unavailable",
   "locale_not_delivered",
   "destination_locale_unmapped",
@@ -1081,13 +1089,307 @@ export async function rescheduleContentJob(
   return readContentJob(database, customerId, jobId);
 }
 
-export async function approveContentJobArtifact(  database: D1Database,
+type StoredEditorialOutput = {
+  locale: string;
+  title: string;
+  body: string;
+  hash: string;
+  fields?: { slot: string; value: string }[];
+};
+
+type ArtifactVerification =
+  | { ok: true }
+  | { ok: false; code: string; detail: string };
+
+const RECHECK_DETAIL = {
+  changed: "The draft changed in Editorial after it was saved, so it was not approved or delivered. Run the job again to create a fresh draft.",
+  unverified: "Editorial no longer reports this draft as verified, so it was not approved or delivered. Run the job again to create a fresh draft.",
+  unpinned: "This draft has no pinned Editorial identity, so it cannot be approved or delivered. Start a new draft.",
+  tenantUnpinned: "This pending Editorial post has no pinned tenant, so it cannot be observed safely. Start a new draft.",
+  pending: "Editorial is still checking this draft, so it was not approved or delivered. Try again when it settles.",
+  held: "Editorial held or refused this draft, so it was not approved or delivered.",
+  evidenceUnavailable: "Editorial refused this content because its retained source evidence is missing or unreadable. The readable draft is kept, but it cannot be verified, approved or delivered.",
+  malformed: "Editorial's answer could not be checked against the saved draft, so it was not approved or delivered.",
+  unavailable: "Editorial could not be checked right now, so this draft was not approved or delivered. Try again later.",
+};
+
+const RECHECK_FAILURE_COPY: Record<string, string> = {
+  editorial_not_configured: "Editorial is not connected to the platform yet, so this draft could not be checked or delivered.",
+  editorial_auth: "Editorial did not accept the platform's credential, so this draft could not be checked or delivered.",
+  editorial_not_found: "Editorial has no record of this draft any more, so it was not approved or delivered.",
+  editorial_unavailable: RECHECK_DETAIL.unavailable,
+  editorial_timeout: "Editorial did not answer in time, so this draft was not approved or delivered. Try again later.",
+  editorial_bad_response: RECHECK_DETAIL.malformed,
+  editorial_failed: "Editorial could not check this draft, so it was not approved or delivered.",
+  editorial_tenant_unpinned: RECHECK_DETAIL.tenantUnpinned,
+};
+
+function verificationFailure(code: string, detail: string): ArtifactVerification {
+  return { ok: false, code, detail };
+}
+
+function frozenDefinitionOf(run: ContentJobRun): FrozenDefinition | null {
+  const parsed = parseJson<unknown>(run.definitionJson, null);
+  if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return null;
+  return parsed as FrozenDefinition;
+}
+
+function normalizedEditorialOutputs(value: unknown): StoredEditorialOutput[] | null {
+  if (!Array.isArray(value) || value.length === 0) return null;
+  const allowed = new Set(["locale", "title", "body", "hash", "fields"]);
+  const outputs: StoredEditorialOutput[] = [];
+  for (const entry of value) {
+    if (!entry || typeof entry !== "object" || Array.isArray(entry)) return null;
+    const record = entry as Record<string, unknown>;
+    for (const key of Object.keys(record)) if (!allowed.has(key)) return null;
+    if (
+      typeof record.locale !== "string"
+      || !record.locale
+      || typeof record.title !== "string"
+      || typeof record.body !== "string"
+      || typeof record.hash !== "string"
+      || !record.hash
+    ) {
+      return null;
+    }
+    let fields: { slot: string; value: string }[] | undefined;
+    if (record.fields !== undefined) {
+      if (!Array.isArray(record.fields)) return null;
+      fields = [];
+      for (const entryField of record.fields) {
+        if (!entryField || typeof entryField !== "object" || Array.isArray(entryField)) return null;
+        const field = entryField as Record<string, unknown>;
+        if (Object.keys(field).some((key) => key !== "slot" && key !== "value")) return null;
+        if (typeof field.slot !== "string" || !field.slot.trim() || typeof field.value !== "string") return null;
+        fields.push({ slot: field.slot, value: field.value });
+      }
+    }
+    outputs.push({
+      locale: record.locale,
+      title: record.title,
+      body: record.body,
+      hash: record.hash,
+      ...(fields !== undefined ? { fields } : {}),
+    });
+  }
+  return outputs;
+}
+
+async function verifyCurrentArtifact(
+  run: ContentJobRun,
+  definition: FrozenDefinition | null,
+  editorial: EditorialClient,
+): Promise<ArtifactVerification> {
+  const postId = typeof run.editorialPostId === "string" ? run.editorialPostId.trim() : "";
+  if (!postId || postId !== run.editorialPostId) {
+    return verificationFailure("artifact_not_verifiable", RECHECK_DETAIL.unpinned);
+  }
+  const tenant = typeof run.submissionTenant === "string" ? run.submissionTenant.trim() : "";
+  if (!tenant || tenant !== run.submissionTenant) {
+    return verificationFailure("editorial_tenant_unpinned", RECHECK_DETAIL.tenantUnpinned);
+  }
+  const digest = typeof run.submissionDigest === "string" ? run.submissionDigest.trim() : "";
+  if (!digest || digest !== run.submissionDigest) {
+    return verificationFailure("artifact_not_verifiable", RECHECK_DETAIL.unpinned);
+  }
+  if (
+    !definition
+    || typeof definition.contentKind !== "string"
+    || !CONTENT_KINDS.includes(definition.contentKind)
+    || !Array.isArray(definition.locales)
+    || definition.locales.length === 0
+    || definition.locales.some((locale) => typeof locale !== "string" || !locale.trim() || locale !== locale.trim())
+    || new Set(definition.locales.map((locale) => locale.toLowerCase())).size !== definition.locales.length
+    || definition.jobId !== run.jobId
+    || definition.definitionRevision !== run.definitionRevision
+  ) {
+    return verificationFailure("artifact_not_verifiable", RECHECK_DETAIL.unpinned);
+  }
+  if (typeof run.generationKey !== "string" || !run.generationKey.trim()) {
+    return verificationFailure("artifact_not_verifiable", RECHECK_DETAIL.unpinned);
+  }
+  if (typeof run.artifactHash !== "string" || !run.artifactHash) {
+    return verificationFailure("artifact_not_verifiable", RECHECK_DETAIL.malformed);
+  }
+  const storedData = parseJson<unknown>(run.localeOutputsJson, null);
+  const storedOutputs = normalizedEditorialOutputs(storedData);
+  if (!storedOutputs) return verificationFailure("artifact_not_verifiable", RECHECK_DETAIL.malformed);
+
+  let observed: EditorialGeneration;
+  try {
+    observed = await editorial.observe({
+      generationKey: run.generationKey,
+      postId,
+      contentKind: definition.contentKind,
+      locales: definition.locales,
+      tenant,
+    });
+  } catch {
+    return verificationFailure("editorial_unavailable", RECHECK_DETAIL.unavailable);
+  }
+  if (!observed || typeof observed !== "object" || Array.isArray(observed)) {
+    return verificationFailure("artifact_not_verifiable", RECHECK_DETAIL.malformed);
+  }
+  const rawObserved = observed as unknown as Record<string, unknown>;
+  if (Object.prototype.hasOwnProperty.call(rawObserved, "refusal")) {
+    const refusal = rawObserved.refusal;
+    const reason =
+      refusal && typeof refusal === "object" && !Array.isArray(refusal)
+        ? (refusal as { reason?: unknown }).reason
+        : undefined;
+    if (reason === "evidence_unavailable") {
+      return verificationFailure("evidence_unavailable", RECHECK_DETAIL.evidenceUnavailable);
+    }
+    return verificationFailure("artifact_held", RECHECK_DETAIL.held);
+  }
+  const state = rawObserved.state;
+  if (state === "running") {
+    const code =
+      typeof observed.code === "string" && Object.prototype.hasOwnProperty.call(RECHECK_FAILURE_COPY, observed.code)
+        ? observed.code
+        : "artifact_pending";
+    return verificationFailure(code, RECHECK_FAILURE_COPY[code] ?? RECHECK_DETAIL.pending);
+  }
+  if (state === "held") {
+    if (observed.code === "evidence_unavailable") {
+      return verificationFailure("evidence_unavailable", RECHECK_DETAIL.evidenceUnavailable);
+    }
+    return verificationFailure("artifact_held", RECHECK_DETAIL.held);
+  }
+  if (state === "failed") {
+    const code =
+      typeof observed.code === "string" && Object.prototype.hasOwnProperty.call(RECHECK_FAILURE_COPY, observed.code)
+        ? observed.code
+        : "editorial_failed";
+    return verificationFailure(code, RECHECK_FAILURE_COPY[code] ?? RECHECK_DETAIL.unavailable);
+  }
+  if (state !== "settled") {
+    return verificationFailure("artifact_not_verifiable", RECHECK_DETAIL.malformed);
+  }
+  const settled = observed as Extract<EditorialGeneration, { state: "settled" }>;
+  if (typeof settled.postId !== "string" || !settled.postId) {
+    return verificationFailure("artifact_not_verifiable", RECHECK_DETAIL.malformed);
+  }
+  if (settled.postId !== postId) {
+    return verificationFailure("artifact_changed", RECHECK_DETAIL.changed);
+  }
+  if (settled.assessment === "held") {
+    if (settled.code === "evidence_unavailable") {
+      return verificationFailure("evidence_unavailable", RECHECK_DETAIL.evidenceUnavailable);
+    }
+    return verificationFailure("artifact_held", RECHECK_DETAIL.held);
+  }
+  if (settled.assessment === "unassessed") {
+    return verificationFailure("artifact_changed", RECHECK_DETAIL.unverified);
+  }
+  if (settled.assessment !== "verified") {
+    return verificationFailure("artifact_not_verifiable", RECHECK_DETAIL.malformed);
+  }
+  if (settled.evidenceSummary?.assessmentReason !== undefined) {
+    return settled.evidenceSummary.assessmentReason === "evidence_unavailable"
+      ? verificationFailure("evidence_unavailable", RECHECK_DETAIL.evidenceUnavailable)
+      : verificationFailure("artifact_changed", RECHECK_DETAIL.unverified);
+  }
+  if (typeof settled.artifactHash !== "string" || !settled.artifactHash) {
+    return verificationFailure("artifact_not_verifiable", RECHECK_DETAIL.malformed);
+  }
+  if (settled.artifactHash !== run.artifactHash) {
+    return verificationFailure("artifact_changed", RECHECK_DETAIL.changed);
+  }
+  const observedOutputs = normalizedEditorialOutputs(settled.outputs);
+  if (!observedOutputs) {
+    return verificationFailure("artifact_not_verifiable", RECHECK_DETAIL.malformed);
+  }
+  if (JSON.stringify(observedOutputs) !== JSON.stringify(storedOutputs)) {
+    return verificationFailure("artifact_changed", RECHECK_DETAIL.changed);
+  }
+  return { ok: true };
+}
+
+type ApprovalDependency =
+  | EditorialClient
+  | Pick<ContentJobDeps, "editorial">
+  | { editorial?: EditorialClient; nowMs?: number }
+  | null
+  | undefined;
+
+function resolveApprovalArgs(
+  nowMsOrDeps: number | ApprovalDependency = Date.now(),
+  maybeDeps?: ApprovalDependency,
+): { nowMs: number; editorial: EditorialClient | null } {
+  let nowMs = Date.now();
+  let dependency: ApprovalDependency;
+  if (typeof nowMsOrDeps === "number") {
+    nowMs = nowMsOrDeps;
+    dependency = maybeDeps;
+  } else {
+    dependency = nowMsOrDeps;
+    if (
+      dependency
+      && typeof dependency === "object"
+      && "nowMs" in dependency
+      && typeof (dependency as { nowMs?: unknown }).nowMs === "number"
+    ) {
+      nowMs = (dependency as { nowMs: number }).nowMs;
+    }
+  }
+  if (!dependency || typeof dependency !== "object") return { nowMs, editorial: null };
+  if (typeof (dependency as EditorialClient).observe === "function") {
+    return { nowMs, editorial: dependency as EditorialClient };
+  }
+  if ("editorial" in dependency) return { nowMs, editorial: dependency.editorial ?? null };
+  return { nowMs, editorial: null };
+}
+
+async function recordApprovalFailure(
+  database: D1Database,
+  run: ContentJobRun,
+  jobId: string,
+  nowMs: number,
+  failure: Extract<ArtifactVerification, { ok: false }>,
+): Promise<void> {
+  const now = isoInstant(nowMs);
+  await database
+    .prepare(
+      `UPDATE content_job_runs
+          SET outcome = 'held', reason_code = ?1, reason_detail = ?2, finished_at = ?3,
+              updated_at = ?3, lease_owner = NULL, lease_expires_at = NULL
+        WHERE id = ?4 AND job_id = ?5 AND outcome = 'held'
+          AND artifact_hash IS ?6 AND assessment = 'verified'
+          AND editorial_post_id IS ?7 AND locale_outputs_json IS ?8
+          AND submission_tenant IS ?9 AND submission_digest IS ?10
+          AND generation_key IS ?11 AND definition_json IS ?12
+          AND approval_hash IS ?13 AND approval_actor IS ?14`,
+    )
+    .bind(
+      failure.code,
+      failure.detail.slice(0, 500),
+      now,
+      run.id,
+      jobId,
+      run.artifactHash,
+      run.editorialPostId,
+      run.localeOutputsJson,
+      run.submissionTenant,
+      run.submissionDigest,
+      run.generationKey,
+      run.definitionJson,
+      run.approvalHash,
+      run.approvalActor,
+    )
+    .run();
+}
+
+export async function approveContentJobArtifact(
+  database: D1Database,
   customerId: string,
   jobId: string,
   runId: string,
   actor: string,
-  nowMs: number = Date.now(),
+  nowMsOrDeps: number | ApprovalDependency = Date.now(),
+  maybeDeps?: ApprovalDependency,
 ): Promise<{ run: ContentJobRun; leaseOwner: string } | { error: string }> {
+  const { nowMs, editorial: providedEditorial } = resolveApprovalArgs(nowMsOrDeps, maybeDeps);
   const job = await readContentJob(database, customerId, jobId);
   if (!job) return { error: "job_not_found" };
   const run = await readContentJobRun(database, runId);
@@ -1095,6 +1397,14 @@ export async function approveContentJobArtifact(  database: D1Database,
   if (run.outcome !== "held" && run.outcome !== "succeeded") return { error: "run_not_approvable" };
   if (!run.artifactHash) return { error: "no_artifact" };
   if (run.assessment !== "verified") return { error: "artifact_unassessed" };
+
+  const editorial = providedEditorial ?? defaultContentJobDeps(database).editorial;
+  const verified = await verifyCurrentArtifact(run, frozenDefinitionOf(run), editorial);
+  if (!verified.ok) {
+    await recordApprovalFailure(database, run, jobId, nowMs, verified);
+    return { error: verified.code };
+  }
+
   const owner = `approval:${crypto.randomUUID()}`;
   const now = isoInstant(nowMs);
   const result = await database
@@ -1103,13 +1413,43 @@ export async function approveContentJobArtifact(  database: D1Database,
          reason_code = NULL, reason_detail = NULL, finished_at = NULL,
          lease_owner = ?5, lease_expires_at = ?6, updated_at = ?7
        WHERE id = ?1 AND job_id = ?2 AND artifact_hash = ?3 AND assessment = 'verified'
-         AND outcome IN ('held','succeeded')`,
+         AND outcome IN ('held','succeeded')
+         AND editorial_post_id IS ?8 AND submission_tenant IS ?9 AND submission_digest IS ?10
+         AND locale_outputs_json IS ?11 AND generation_key IS ?12 AND definition_json IS ?13`,
     )
-    .bind(run.id, jobId, run.artifactHash, actor, owner, isoInstant(nowMs + LEASE_MS), now)
+    .bind(
+      run.id,
+      jobId,
+      run.artifactHash,
+      actor,
+      owner,
+      isoInstant(nowMs + LEASE_MS),
+      now,
+      run.editorialPostId,
+      run.submissionTenant,
+      run.submissionDigest,
+      run.localeOutputsJson,
+      run.generationKey,
+      run.definitionJson,
+    )
     .run();
   if (!result.meta.changes) {
     const current = await readContentJobRun(database, run.id);
     if (current && current.assessment !== "verified") return { error: "artifact_unassessed" };
+    if (
+      current
+      && (
+        current.artifactHash !== run.artifactHash
+        || current.localeOutputsJson !== run.localeOutputsJson
+        || current.editorialPostId !== run.editorialPostId
+        || current.submissionTenant !== run.submissionTenant
+        || current.submissionDigest !== run.submissionDigest
+        || current.generationKey !== run.generationKey
+        || current.definitionJson !== run.definitionJson
+      )
+    ) {
+      return { error: "artifact_changed" };
+    }
     return { error: "run_not_approvable" };
   }
   return { run: (await readContentJobRun(database, run.id))!, leaseOwner: owner };
@@ -1798,10 +2138,76 @@ export async function runContentJob(
       if (plan.state === "held") {
         return { state: "held", run: await finish(database, run, input.leaseOwner, "held", plan.code, plan.detail, nowMs, deps) };
       }
-      const operationKey = run.deliveryOperationKey ?? operationKeyFor(run);
-      if (!run.deliveryOperationKey) {
-        run = await updateRun(database, run, input.leaseOwner, { delivery_operation_key: operationKey }, nowMs, deps, false);
+      // A fresh write needs a current Editorial verification, not only the saved assessment.
+      // Receipt and external-entry reconciliation above deliberately stay readable without it.
+      const verified = await verifyCurrentArtifact(run, definition, deps.editorial);
+      // The run-start instant can be stale after the awaited observation. Use the fresh clock for
+      // the fence, the lease-loss classification and every timestamp that follows it.
+      nowMs = deps.now();
+      if (!verified.ok) {
+        return { state: "held", run: await finish(database, run, input.leaseOwner, "held", verified.code, verified.detail, nowMs, deps) };
       }
+      const operationKey = run.deliveryOperationKey ?? operationKeyFor(run);
+      // Fence after the re-observation await: the lease, approval, pins, hash, saved outputs,
+      // operation key and untouched receipt/external entry must still be the verified ones before
+      // this fresh destination write.
+      const nowInstant = isoInstant(nowMs);
+      const fence = await database
+        .prepare(
+          `UPDATE content_job_runs
+              SET delivery_operation_key = ?1, updated_at = ?2
+            WHERE id = ?3 AND lease_owner = ?4 AND outcome = 'running' AND stage = 'draft_projected'
+              AND lease_expires_at IS NOT NULL AND lease_expires_at > ?2
+              AND assessment = 'verified' AND artifact_hash = ?5 AND approval_hash = ?5
+              AND editorial_post_id = ?6 AND submission_tenant = ?7 AND submission_digest = ?8
+              AND locale_outputs_json IS ?9 AND generation_key = ?10 AND definition_json = ?11
+              AND delivery_operation_key IS ?12
+              AND delivery_receipt IS NULL AND external_entry_id IS NULL`,
+        )
+        .bind(
+          operationKey,
+          nowInstant,
+          run.id,
+          input.leaseOwner,
+          run.artifactHash,
+          run.editorialPostId,
+          run.submissionTenant,
+          run.submissionDigest,
+          run.localeOutputsJson,
+          run.generationKey,
+          run.definitionJson,
+          run.deliveryOperationKey,
+        )
+        .run();
+      if (!fence.meta.changes) {
+        const latest = await readContentJobRun(database, run.id);
+        if (!latest) return { state: "lease_lost", run: null };
+        if (latest.outcome !== "running") return { state: latest.outcome, run: latest };
+        if (
+          latest.leaseOwner !== input.leaseOwner
+          || !latest.leaseExpiresAt
+          || Date.parse(latest.leaseExpiresAt) <= nowMs
+        ) {
+          return { state: "lease_lost", run: latest };
+        }
+        // A concurrent receipt, external entry, operation key or stage advance is reconciliation
+        // progress, not artifact drift. Preserve that history and let the next pass continue it.
+        if (
+          latest.deliveryReceipt !== null
+          || latest.externalEntryId !== null
+          || latest.deliveryOperationKey !== run.deliveryOperationKey
+          || latest.stage !== "draft_projected"
+        ) {
+          return { state: "running", run: latest };
+        }
+        return {
+          state: "held",
+          run: await finish(database, run, input.leaseOwner, "held", "artifact_changed", RECHECK_DETAIL.changed, nowMs, deps),
+        };
+      }
+      // The fence already proved the row fields are unchanged; do not issue a second awaited SELECT
+      // between the fence and the write.
+      run = { ...run, deliveryOperationKey: operationKey, updatedAt: nowInstant };
       let written: Awaited<ReturnType<DestinationAdapter["write"]>>;
       try {
         written = await adapter.write({
@@ -1987,6 +2393,7 @@ export async function sweepContentJobs(
  */
 export function defaultContentJobDeps(database: D1Database): ContentJobDeps {
   return {
+    now: () => Date.now(),
     destinationFor: (customerId, target) => contentDestinationFor(database, customerId, target),
     mappingFor: (customerId, destinationRef) => readContentJobMapping(database, customerId, destinationRef),
     provider: productionEvidenceProviderClient(database, async () => {
@@ -2051,6 +2458,9 @@ const REASON_COPY: Record<string, string> = {
   editorial_failed: "Editorial could not produce this content.",
   editorial_held: "Editorial held this content for a person to review.",
   artifact_held: "The written content was held and cannot be delivered.",
+  artifact_changed: "The draft no longer matches the version that was assessed, so it was not approved or delivered. Run the job again to create a fresh draft.",
+  artifact_not_verifiable: "This draft could not be checked against Editorial, so it was not approved or delivered.",
+  artifact_pending: "Editorial is still checking this draft, so it was not approved or delivered. Try again when it settles.",
   evidence_unavailable: "Editorial's retained source evidence is missing, so this content cannot be verified or delivered. The readable draft is kept.",
   locale_not_delivered: "A language this job asked for was never written, so nothing was delivered.",
   destination_locale_unmapped: "This destination has no field for one of the requested languages, so nothing was written.",

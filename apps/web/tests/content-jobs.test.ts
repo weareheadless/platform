@@ -429,7 +429,7 @@ describe("delivery", () => {
     expect(waiting.run!.reasonCode).toBe("approval_required");
     expect(cms.writeCalls).toBe(0);
 
-    const approved = await approveContentJobArtifact(database, "tenant-a", job.id, run.id, "fixture-owner", FIXED_NOW);
+    const approved = await approveContentJobArtifact(database, "tenant-a", job.id, run.id, "fixture-owner", FIXED_NOW, deps);
     expect("error" in approved).toBe(false);
     if ("error" in approved) return;
     const delivered = await runContentJob(database, message(approved.run), deps, FIXED_NOW);
@@ -452,7 +452,8 @@ describe("delivery", () => {
     const job = await makeJob(database, { delivery: "publish" });
     const run = await claim(database, job.id);
     const cms = new CmsDestination();
-    const deps = mappedDeps(database, cms, new FakeProvider(), new FakeEditorial("verified"));
+    const editorial = new FakeEditorial("verified");
+    const deps = mappedDeps(database, cms, new FakeProvider(), editorial);
     const waiting = await drive(database, run.id, deps);
     expect(waiting.state).toBe("held");
     expect(waiting.run!.reasonCode).toBe("approval_required");
@@ -485,7 +486,7 @@ describe("delivery", () => {
       },
     }) as D1Database;
 
-    const approved = await approveContentJobArtifact(racing, "tenant-a", job.id, run.id, "fixture-owner", FIXED_NOW);
+    const approved = await approveContentJobArtifact(racing, "tenant-a", job.id, run.id, "fixture-owner", FIXED_NOW, deps);
     expect(downgraded).toBe(true);
     expect(approved).toEqual({ error: "artifact_unassessed" });
     const stored = (await readContentJobRun(database, run.id))!;
@@ -503,7 +504,7 @@ describe("delivery", () => {
     const editorial = new FakeEditorial("verified");
     const deps = mappedDeps(database, cms, new FakeProvider(), editorial);
     await drive(database, run.id, deps);
-    const approved = await approveContentJobArtifact(database, "tenant-a", job.id, run.id, "fixture-owner", FIXED_NOW);
+    const approved = await approveContentJobArtifact(database, "tenant-a", job.id, run.id, "fixture-owner", FIXED_NOW, deps);
     if ("error" in approved) throw new Error(approved.error);
     cms.readFailures = 1;
     const written = await runContentJob(database, message(approved.run), deps, FIXED_NOW);
@@ -529,7 +530,7 @@ describe("delivery", () => {
     const run = await claim(database, job.id);
     const deps = mappedDeps(database, cms);
     await drive(database, run.id, deps);
-    const approved = await approveContentJobArtifact(database, "tenant-a", job.id, run.id, "fixture-owner", FIXED_NOW);
+    const approved = await approveContentJobArtifact(database, "tenant-a", job.id, run.id, "fixture-owner", FIXED_NOW, deps);
     if ("error" in approved) throw new Error(approved.error);
     const result = await runContentJob(database, message(approved.run), deps, FIXED_NOW);
     expect(result.state).toBe("held");
@@ -675,7 +676,7 @@ describe("the destination mapping", () => {
     const cms = new CmsDestination();
     const deps = mappedDeps(database, cms, new FakeProvider(), new FakeEditorial("verified"));
     await drive(database, run.id, deps);
-    const approved = await approveContentJobArtifact(database, "tenant-a", job.id, run.id, "fixture-owner", FIXED_NOW);
+    const approved = await approveContentJobArtifact(database, "tenant-a", job.id, run.id, "fixture-owner", FIXED_NOW, deps);
     if ("error" in approved) throw new Error(approved.error);
     const result = await runContentJob(database, message(approved.run), deps, FIXED_NOW);
 
@@ -702,7 +703,9 @@ describe("locale delivery", () => {
     const job = await makeJob(database, { delivery: "publish", locales: ["en", "es"] });
     const run = await claim(database, job.id);
     const cms = new CmsDestination();
-    const result = await drive(database, run.id, mappedDeps(database, cms, new FakeProvider(), new FakeEditorial("verified")));
+    const editorial = new FakeEditorial("verified");
+    const deps = mappedDeps(database, cms, new FakeProvider(), editorial);
+    const result = await drive(database, run.id, deps);
 
     expect(result.state).toBe("held");
     expect(result.run!.reasonCode).toBe("locale_not_delivered");
@@ -710,9 +713,9 @@ describe("locale delivery", () => {
     expect(cms.writeCalls).toBe(0);
     // Approving it does not turn one language into two: the run holds again, and still nothing
     // is written.
-    const approved = await approveContentJobArtifact(database, "tenant-a", job.id, run.id, "fixture-owner", FIXED_NOW);
+    const approved = await approveContentJobArtifact(database, "tenant-a", job.id, run.id, "fixture-owner", FIXED_NOW, deps);
     if ("error" in approved) throw new Error(approved.error);
-    const retried = await runContentJob(database, message(approved.run), mappedDeps(database, cms, new FakeProvider(), new FakeEditorial("verified")), FIXED_NOW);
+    const retried = await runContentJob(database, message(approved.run), deps, FIXED_NOW);
     expect(retried.state).toBe("held");
     expect(retried.run!.reasonCode).toBe("locale_not_delivered");
     expect(cms.writeCalls).toBe(0);
@@ -748,7 +751,7 @@ describe("locale delivery", () => {
     cms.unmappedLocales = ["es"];
     const deps = mappedDeps(database, cms, new FakeProvider(), editorial);
     await drive(database, run.id, deps);
-    const approved = await approveContentJobArtifact(database, "tenant-a", job.id, run.id, "fixture-owner", FIXED_NOW);
+    const approved = await approveContentJobArtifact(database, "tenant-a", job.id, run.id, "fixture-owner", FIXED_NOW, deps);
     if ("error" in approved) throw new Error(approved.error);
     const result = await runContentJob(database, message(approved.run), deps, FIXED_NOW);
 

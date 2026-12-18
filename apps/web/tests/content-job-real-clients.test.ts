@@ -75,6 +75,7 @@ function realDeps(stub: Stub, database: D1Database, timeoutMs = 1000) {
   });
   const destination = new CmsDestination();
   return {
+    now: () => FIXED_NOW,
     destinationFor: async (customerId: string, target: { reference: string }) =>
       (await destinationAuthorised(database, customerId, target.reference)) ? destination : null,
     mappingFor: (customerId: string, destinationRef: string) => readContentJobMapping(database, customerId, destinationRef),
