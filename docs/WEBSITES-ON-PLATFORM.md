@@ -94,5 +94,17 @@ article reaches it as a draft; no legacy Worker, service, pipeline or credential
   dashboard rollback (byte-identical to before); gateway pushes main. Publish ~3–4 min, npm ci ~2/3.
   Susi regression clean (preview, dry run, www unchanged). Follow-ups: npm cache for publish;
   runner removes `/workspace/publish` after a run (1.4 GB left behind).
+- 2026-12-18 5b live: dashboard edcdfbcc (eee1726), sandbox 490712df, proof 064e0b3b, coordinator
+  44232ee. Content jobs deliver to a site by its hosting: a platform site (weareheadless-com) gets
+  EmDash draft posts through the site's own MCP token (article title/body/excerpt/SEO/locale and a
+  featured image uploaded to media), never `content_publish`; a publish-authority job against that
+  destination holds `destination_publish_unsupported`. Live proof job `790b090e-a33c-45f3-82e9-
+  692d724124ad` run `16a6ab49-c901-4ebc-8531-d3ba815174e7` delivered draft
+  `01MA3ETRE5SHV3ZCWVNTW63A8G` on weareheadless.com with cover media and SEO, recorded the entry
+  id/receipt, and left `/blog` at 404; the draft, media and temporary token were deleted after the
+  proof. Runner follow-ups live: dry runs `ce27853c-5b69-49d7-8d65-bc24e60e8792` and
+  `36bed477-e32c-42ef-90f1-8f1d92913045` took 67.5 s (npm ci 46.6 s cold) and 51.1 s (npm ci 30.1 s
+  warm) with `/workspace/publish` absent and `/workspace/npm-cache` (279 MB) kept. Rollback versions:
+  dashboard 83d14bc4, sandbox 4395dcfd, proof f5eb2be6, coordinator 32f45b9.
 - 5c done on `feat/legacy-import` (fcf2456): importer + `--plan` + parity `--gate switch`, generic
   schema in site/seed/base.json, additive schema sync on engine update. Not yet released.
