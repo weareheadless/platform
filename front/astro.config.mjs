@@ -14,24 +14,33 @@ const kit = (file) => fileURLToPath(new URL(`./src/kit/${file}`, import.meta.url
  * build only when that file says which contract it reads, and refuses one whose declaration is
  * not the contract the engine serves. A build with no declaration is never stored.
  */
-const { contentContract } = JSON.parse(readFileSync(fileURLToPath(new URL("./package.json", import.meta.url)), "utf8"));
+const { contentContract, siteStandard } = JSON.parse(readFileSync(fileURLToPath(new URL("./package.json", import.meta.url)), "utf8"));
 if (typeof contentContract !== "string" || contentContract.trim() === "") {
 	throw new Error("front/package.json declares no contentContract: a build must say which content contract it reads");
 }
+if (siteStandard !== undefined && (!Number.isInteger(siteStandard) || siteStandard < 1)) {
+	throw new Error("front/package.json siteStandard must be a positive integer when declared");
+}
 
-/** Writes the declaration into the build root, where packaging reads it. */
-function contentContractFile() {
+/** Writes the build's own declarations into the build root, where packaging reads them. */
+function buildDeclarations() {
 	let outDir;
 	return {
-		name: "wh-content-contract",
+		name: "wh-build-declarations",
 		hooks: {
 			"astro:config:done": ({ config }) => {
 				outDir = config.outDir;
 			},
 			"astro:build:done": async ({ logger }) => {
-				const { writeFile } = await import("node:fs/promises");
+				const { rm, writeFile } = await import("node:fs/promises");
 				await writeFile(new URL("content-contract.txt", outDir), `${contentContract}\n`, "utf8");
 				logger.info(`content contract ${contentContract} written to dist/content-contract.txt`);
+				if (siteStandard !== undefined) {
+					await writeFile(new URL("site-standard.txt", outDir), `${siteStandard}\n`, "utf8");
+					logger.info(`site standard ${siteStandard} written to dist/site-standard.txt`);
+				} else {
+					await rm(new URL("site-standard.txt", outDir), { force: true });
+				}
 			},
 		},
 	};
@@ -162,8 +171,8 @@ export default defineConfig({
 		ssr: { optimizeDeps: { include: ["astro-iconset/components"] } },
 	},
 	integrations: [
-		// The build's own declaration of the contract it reads (package.json → dist).
-		contentContractFile(),
+		// The build's own declarations: content contract, and site standard when declared (package.json → dist).
+		buildDeclarations(),
 		// The front's own static pages, when its repository declares front-routes.json.
 		frontRoutes(),
 		// Development only: answers the content contract from the workspace's review snapshot

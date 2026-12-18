@@ -26,7 +26,7 @@ import { frontFingerprint } from "@platform/sites";
 const FRONT_ENTRY = "export default { fetch() { return new Response('ok'); } };\n";
 
 /** A build directory with the two halves a front has: server modules and `_front/` static files. */
-async function build(files: { modules?: Record<string, string>; assets?: Record<string, string>; contract?: string | null } = {}) {
+async function build(files: { modules?: Record<string, string>; assets?: Record<string, string>; contract?: string | null; siteStandard?: number | null } = {}) {
   const root = await mkdtemp(join(tmpdir(), "wh-front-"));
   const dist = join(root, "dist");
   const modules = files.modules ?? { "entry.mjs": FRONT_ENTRY };
@@ -42,8 +42,9 @@ async function build(files: { modules?: Record<string, string>; assets?: Record<
     await writeFile(path, body);
   }
   await mkdir(dist, { recursive: true });
-  // What front/astro.config.mjs writes from package.json: the build's own contract declaration.
+  // What front/astro.config.mjs writes from package.json: the build's own contract and standard declarations.
   if (files.contract !== null) await writeFile(join(dist, "content-contract.txt"), `${files.contract ?? "content-v1"}\n`);
+  if (files.siteStandard !== null && files.siteStandard !== undefined) await writeFile(join(dist, "site-standard.txt"), `${files.siteStandard}\n`);
   return { dist, root };
 }
 
@@ -121,8 +122,18 @@ describe("a build is packaged only when it is a front", () => {
     await expect(packageFront({ dist })).rejects.toThrow(/development content reader/);
   });
 
-  it("refuses a front that reads page copy, theme or code from the CMS", async () => {
+  it("still packages an unmigrated front with no site standard that reads CMS page copy", async () => {
+    // Sites not yet migrated keep reading pages/theme/code from the CMS: without the standard
+    // marker their owner's press must not be blocked.
     const { dist } = await build({
+      modules: { "entry.mjs": `const page = await getEmDashEntry("pages", "home");\n${FRONT_ENTRY}` },
+    });
+    await expect(packageFront({ dist })).resolves.toMatchObject({ version: expect.any(String) });
+  });
+
+  it("refuses a site-standard front that reads page copy, theme or code from the CMS", async () => {
+    const { dist } = await build({
+      siteStandard: 1,
       modules: { "entry.mjs": `const page = await getEmDashEntry("pages", "home");\n${FRONT_ENTRY}` },
     });
     await expect(packageFront({ dist })).rejects.toThrow(/reads page copy, design or code from the CMS/);
@@ -130,14 +141,17 @@ describe("a build is packaged only when it is a front", () => {
       ["theme", `getEmDashCollection("theme")`],
       ["code", `v1("entry", { collection: "code", slug: "site" })`],
     ] as const) {
-      const built = await build({ modules: { "entry.mjs": `const value = await ${call};\n${FRONT_ENTRY}` } });
+      const built = await build({ siteStandard: 1, modules: { "entry.mjs": `const value = await ${call};\n${FRONT_ENTRY}` } });
       await expect(packageFront({ dist: built.dist })).rejects.toThrow(/reads page copy, design or code from the CMS/);
     }
     // A collection read (products, posts, faqs, testimonials, listings) remains allowed.
     const allowed = await build({
+      siteStandard: 1,
       modules: { "entry.mjs": `const items = await getEmDashCollection("products");\n${FRONT_ENTRY}` },
     });
     await expect(packageFront({ dist: allowed.dist })).resolves.toMatchObject({ version: expect.any(String) });
+    // The caller cannot state a different standard than the build declared.
+    await expect(packageFront({ dist, siteStandard: 2 })).rejects.toThrow(/declares site standard 1, but the caller passed 2/);
   });
 
   it("refuses a build that does not say which contract it reads", async () => {

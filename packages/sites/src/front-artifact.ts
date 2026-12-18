@@ -36,6 +36,16 @@ export function isFrontContract(contract: string): contract is FrontContract {
 const CONTRACT_DECLARATION = "content-contract.txt";
 
 /**
+ * Where a build declares the site standard it follows (package.json `siteStandard`, set to 1 by
+ * the code-pages template). While unmigrated sites still read CMS pages/theme/code, only builds
+ * declaring this standard are held to the rule refusing those reads. Flip
+ * `SITE_STANDARD_REQUIRED` to true in the change that removes those collections from the schema.
+ */
+const SITE_STANDARD_DECLARATION = "site-standard.txt";
+export const SITE_STANDARD_REQUIRED = false;
+export const SITE_STANDARD_VERSION = 1;
+
+/**
  * Markers only the development content reader carries. A stored front answers content from the
  * engine the composed Worker attaches; a build carrying these would hand review data to every
  * visitor of every site built on it.
@@ -102,6 +112,13 @@ export type PackageFrontInput = {
 	 * is only a check that may repeat the declaration, never a value that stands in for it.
 	 */
 	contract?: string;
+	/**
+	 * The site standard the build follows (package.json `siteStandard`, carried into
+	 * `dist/site-standard.txt`). Against a directory the build declares it itself; without a
+	 * directory the caller may state it. A front declaring standard 1 is refused if it reads page
+	 * copy, design or code from the CMS.
+	 */
+	siteStandard?: number;
 };
 
 const ASSET_TYPES: Record<string, string> = { ".js": "application/javascript", ".mjs": "application/javascript", ".css": "text/css", ".html": "text/html", ".json": "application/json", ".svg": "image/svg+xml", ".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".webp": "image/webp", ".avif": "image/avif", ".gif": "image/gif", ".ico": "image/x-icon", ".woff": "font/woff", ".woff2": "font/woff2", ".ttf": "font/ttf", ".txt": "text/plain", ".xml": "application/xml", ".wasm": "application/wasm" };
@@ -186,6 +203,29 @@ async function readDeclaration(dist: string): Promise<string> {
 	}
 	const declared = (text.split(/\r?\n/)[0] ?? "").trim();
 	if (!declared) throw new Error(`this build does not say which content contract it reads: ${file} is empty`);
+	return declared;
+}
+
+/**
+ * The site standard a build declares, if any. Older builds (before the code-pages template) carry
+ * no declaration and return undefined so their owners can still publish while sites are migrated.
+ */
+async function readSiteStandardDeclaration(dist: string): Promise<number | undefined> {
+	const { readFile } = await import("node:fs/promises");
+	const { join } = await import("node:path");
+	const file = join(dist, SITE_STANDARD_DECLARATION);
+	let text: string;
+	try {
+		text = await readFile(file, "utf8");
+	} catch (error) {
+		if ((error as NodeJS.ErrnoException)?.code === "ENOENT") return undefined;
+		throw error;
+	}
+	const raw = (text.split(/\r?\n/)[0] ?? "").trim();
+	const declared = Number(raw);
+	if (!raw || !Number.isInteger(declared) || declared < 1) {
+		throw new Error(`front build declares site standard ${JSON.stringify(raw)}, which is not a positive integer`);
+	}
 	return declared;
 }
 
@@ -280,6 +320,18 @@ export async function packageFront(input: PackageFrontInput): Promise<PackagedFr
 	if (contract === undefined) throw new Error("this build does not say which content contract it reads: package it from its build directory, whose content-contract.txt declares that");
 	if (!isFrontContract(contract)) throw new Error(`front build reads content contract ${contract}, not a supported contract (${FRONT_CONTRACTS.join(", ")}): this platform stores only ${FRONT_CONTRACTS.join(" and ")} fronts`);
 
+	const declaredStandard = input.dist ? await readSiteStandardDeclaration(input.dist) : undefined;
+	if (declaredStandard !== undefined && input.siteStandard !== undefined && input.siteStandard !== declaredStandard) {
+		throw new Error(`front build declares site standard ${declaredStandard}, but the caller passed ${input.siteStandard}: the build's own declaration is what it reads`);
+	}
+	const siteStandard = declaredStandard ?? input.siteStandard;
+	if (siteStandard !== undefined && (!Number.isInteger(siteStandard) || siteStandard < 1)) {
+		throw new Error(`front build site standard ${siteStandard} is not a positive integer`);
+	}
+	if (SITE_STANDARD_REQUIRED && siteStandard === undefined) {
+		throw new Error(`this build does not declare a site standard: build front/ again (front/astro.config.mjs copies package.json's siteStandard into every build)`);
+	}
+
 	if (!input.modules || !input.assets) {
 		if (!input.dist) throw new Error("packageFront has no build directory: pass front/dist, or the modules and assets read from one");
 	}
@@ -292,11 +344,16 @@ export async function packageFront(input: PackageFrontInput): Promise<PackagedFr
 	const leaked = Object.entries(modules).flatMap(([name, source]) => DEVELOPMENT_ONLY.filter((needle) => source.includes(needle)).map((needle) => `${name}: ${needle}`));
 	if (leaked.length > 0) throw new Error(`front build contains a development content reader (${leaked.slice(0, 5).join(", ")}): build front/ in a production environment, without WH_REVIEW_SNAPSHOT`);
 
-	const cmsReads = findForbiddenCmsReads(modules);
-	if (cmsReads.length > 0) {
-		throw new Error(
-			`front build reads page copy, design or code from the CMS (${cmsReads.slice(0, 5).map((hit) => `${hit.module}: ${hit.match}`).join(", ")}): page copy, theme and code are the front's source (SITE-STANDARD rules 1 and 2)`,
-		);
+	// Only builds that declare the code-pages site standard (or once SITE_STANDARD_REQUIRED is
+	// true, every build) are refused for CMS page/theme/code reads: sites that have not been
+	// migrated yet still read those collections and must remain publishable.
+	if ((siteStandard ?? 0) >= SITE_STANDARD_VERSION) {
+		const cmsReads = findForbiddenCmsReads(modules);
+		if (cmsReads.length > 0) {
+			throw new Error(
+				`front build reads page copy, design or code from the CMS (${cmsReads.slice(0, 5).map((hit) => `${hit.module}: ${hit.match}`).join(", ")}): page copy, theme and code are the front's source (SITE-STANDARD rules 1 and 2)`,
+			);
+		}
 	}
 
 	const seen = new Map<string, string>();

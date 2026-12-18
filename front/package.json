@@ -4,6 +4,7 @@
   "type": "module",
   "description": "The owner's public site. Built once per front version; see packages/sites/src/release.ts.",
   "contentContract": "content-v1",
+  "siteStandard": 1,
   "scripts": {
     "build": "astro build",
     "check:standalone": "node scripts/check-standalone.mjs",
