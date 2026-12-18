@@ -8,8 +8,8 @@
  */
 import type { RegionCity } from "../lib/explorer";
 import type { Locale } from "../lib/model";
-import { copy as copyFor } from "../lib/copy";
-import { localeHref } from "../../router";
+import { copy as copyFor, locationPrecisionNote } from "../lib/copy";
+import { localeHrefFor } from "../../router";
 import overview1600 from "../fixtures/region-overview-1600.webp?url";
 import overview960 from "../fixtures/region-overview-960.webp?url";
 import FocusScale from "./FocusScale.astro";
@@ -26,7 +26,7 @@ interface Props {
 
 const { cities, locale, siteTitle, tagline, focusView = null, focusExperiment = false } = Astro.props;
 const t = copyFor(locale);
-const homeHref = localeHref("/explore", locale);
+const homeHref = localeHrefFor(Astro, "/explore", locale);
 const number = (value: number) => new Intl.NumberFormat(locale === "es" ? "es-MX" : "en-US").format(value);
 ---
 
@@ -52,6 +52,7 @@ const number = (value: number) => new Intl.NumberFormat(locale === "es" ? "es-MX
 		<p class="atlas-entry__kicker" data-entry-eyebrow>{t.workspace.entryKicker} · {number(cities.length)} {t.workspace.destinations}</p>
 		<h1 class="atlas-entry__title" id="atlas-entry-title">{t.workspace.entryTitle}</h1>
 		<p class="atlas-entry__lead">{t.workspace.entryLead}</p>
+		<p class="atlas-entry__precision ca-mono" data-location-precision="unknown">{locationPrecisionNote(t)}</p>
 		<div
 			class="atlas-entry__progress"
 			data-entry-progress

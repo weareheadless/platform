@@ -3,26 +3,46 @@
  * Everything the static routes do not claim: a design's own pages first, then the site's
  * `pages` collection (one path segment, as before). A design that ships no routes therefore
  * behaves exactly like the old `[slug].astro`.
+ *
+ * Locale routing and dynamic entry resolution happen here, in the top-level page frontmatter,
+ * before any output streams: the site's published locales decide the locale prefix (default
+ * unprefixed, others `/ <locale>`), dynamic design routes are resolved by the design's
+ * resolver, and a missing/unsupported path returns `Astro.rewrite("/404")` before rendering.
+ * Read errors propagate; they are never disguised as a 404.
  */
-import { decodeSlug, getEmDashEntry, getSeoMeta } from "emdash";
+import { decodeSlug, getEmDashEntry, getSeoMeta, getSite } from "emdash";
 import Base from "../layouts/Base.astro";
 import { heroSeoDefaults } from "../utils/page";
 import { resolveTheme } from "../utils/theme";
-import { designPageFor, notFoundPageOf } from "../designs/router";
+import { localeRoute } from "../kit/locales";
+import { designPageFor, resolveDesignRoute } from "../designs/router";
+
+const siteConfig = await getSite();
+const siteLocales = { locales: siteConfig.locales, defaultLocale: siteConfig.defaultLocale };
+const locals = Astro.locals as unknown as { siteLocales?: typeof siteLocales; locale?: string; localeRouteUnsupported?: boolean };
+locals.siteLocales = siteLocales;
+const route = localeRoute(Astro.url.pathname, siteLocales);
+locals.locale = route.locale;
+locals.localeRouteUnsupported = route.unsupportedDefaultPrefix;
+if (route.unsupportedDefaultPrefix) return Astro.rewrite("/404");
 
 const theme = await resolveTheme();
 const design = theme.design?.id ?? null;
-const match = designPageFor(design, Astro.url.pathname);
+const match = designPageFor(design, Astro.url.pathname, siteLocales);
 const DesignPage = match?.Component ?? null;
-const DesignNotFound = notFoundPageOf(design);
+let resolved: unknown = undefined;
+if (match && design) {
+	resolved = await resolveDesignRoute(design, match, Astro.url, siteLocales);
+	if (resolved === null) return Astro.rewrite("/404");
+}
 
-const rest = (Astro.params.path ?? "").replace(/\/+$/, "");
+const rest = route.path.replace(/\/+$/, "").replace(/^\//, "");
 let page = null;
 let seo = null;
 if (!DesignPage) {
 	const slug = rest && !rest.includes("/") ? decodeSlug(rest) : undefined;
 	if (slug) {
-		const result = await getEmDashEntry("pages", slug);
+		const result = await getEmDashEntry("pages", slug, { locale: route.locale });
 		if (result.error) throw result.error;
 		if (result.entry) {
 			page = result.entry;
@@ -35,7 +55,7 @@ if (!DesignPage) {
 	}
 }
 
-if (!DesignPage && !page) Astro.response.status = 404;
+if (!DesignPage && !page && !seo) return Astro.rewrite("/404");
 // The template's page renderer (and the CSS of every marketing block) is only loaded when a
 // design does not own this route, so a design page never ships the blocks' styles.
 const PageView = !DesignPage && page && seo ? (await import("../components/PageView.astro")).default : null;
@@ -43,7 +63,7 @@ const PageView = !DesignPage && page && seo ? (await import("../components/PageV
 
 {
 	DesignPage && match ? (
-		<DesignPage locale={match.locale} params={match.params} path={match.path} />
+		<DesignPage locale={match.locale} params={match.params} path={match.path} resolved={resolved} />
 	) : page && seo && PageView ? (
 		<Base
 			title={seo.title}
@@ -56,20 +76,5 @@ const PageView = !DesignPage && page && seo ? (await import("../components/PageV
 		>
 			<PageView page={page} />
 		</Base>
-	) : DesignNotFound ? (
-		<DesignNotFound locale={match?.locale ?? (Astro.url.pathname.startsWith("/es") ? "es" : "en")} params={{}} path={Astro.url.pathname} />
-	) : (
-		<Base title="Page not found" robots="noindex">
-			<section class="container empty-state">
-				<p class="display not-found__code">404</p>
-				<h1 class="display empty-state__title">Page not found</h1>
-				<p class="lead">
-					This room is empty. The page you’re looking for doesn’t exist or has moved.
-				</p>
-				<div class="actions">
-					<a href="/" class="btn btn-lg">Go home</a>
-				</div>
-			</section>
-		</Base>
-	)
+	) : null
 }

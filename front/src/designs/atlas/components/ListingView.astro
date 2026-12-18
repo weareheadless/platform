@@ -2,8 +2,8 @@
 import Base from "../../../layouts/Base.astro";
 import type { Bundle } from "../lib/data";
 import { placeOf } from "../lib/data";
-import { alternatesFor } from "../lib/request";
-import { copy as copyFor } from "../lib/copy";
+import { alternatesFor, siteLocalesFor } from "../lib/request";
+import { copy as copyFor, locationPrecisionNote } from "../lib/copy";
 import {
 	M2_TO_FT2,
 	amenityLabel,
@@ -27,11 +27,13 @@ import {
 import { nearestPoi } from "../lib/tour";
 import { nearbyPois } from "../lib/explorer";
 import { proseParagraphs } from "../lib/prose";
-import { localeHref } from "../../router";
+import { localeHrefFor } from "../../router";
+import { localeSlugFor } from "../../../kit/locales";
 import Plate from "../components/Plate.astro";
 import { plateFor } from "../lib/plate";
 import Photo from "../components/Photo.astro";
 import Price from "../components/Price.astro";
+import EnquiryForm from "./EnquiryForm.astro";
 import SignalRow from "../components/SignalRow.astro";
 
 interface Props {
@@ -40,10 +42,15 @@ interface Props {
 	fx: import("../lib/model").Fx | null;
 	units: import("../lib/model").Units;
 	locale: import("../lib/model").Locale;
+	translations?: { id: string; locale: string; slug: string | null }[];
 }
 
-const { item, data, fx, units, locale } = Astro.props;
+const { item, data, fx, units, locale, translations = [] } = Astro.props;
+const site = siteLocalesFor(Astro);
+const slugForLocale = (code: string): string => localeSlugFor(translations, code, site, item.slug);
+const currentSlug = slugForLocale(locale);
 const t = copyFor(locale);
+const precisionNote = locationPrecisionNote(t);
 const place = placeOf(data, item.townSlug);
 const townMedian = perSqm(place);
 const view = priceView(item, { units, fx, locale });
@@ -153,8 +160,10 @@ const fallbackRows = poiRows.length
 const aroundRows = poiRows.length ? poiRows : fallbackRows;
 const poiAttribution = item.pois?.attribution ?? (aroundRows.length ? t.towns.attribution : null);
 
-const listingHref = localeHref(`/listings/${item.slug}`, locale);
-const alternates = alternatesFor(Astro, locale);
+const listingHref = localeHrefFor(Astro, `/listings/${currentSlug}`, locale);
+const alternates = alternatesFor(Astro, locale, {
+	pathFor: (code) => localeHrefFor(Astro, `/listings/${slugForLocale(code)}`, code),
+});
 const jsonLd: Record<string, unknown> = {
 	"@context": "https://schema.org",
 	"@type": "Product",
@@ -165,14 +174,8 @@ const jsonLd: Record<string, unknown> = {
 };
 if (item.cover?.meta?.storageKey) jsonLd.image = [`${Astro.url.origin}/_emdash/api/media/file/${item.cover.meta.storageKey}`];
 if (proseText) jsonLd.description = proseText;
-if (view.amount !== null && item.currency) {
-	jsonLd.offers = {
-		"@type": "Offer",
-		price: item.priceFrom,
-		priceCurrency: item.currency,
-		availability: item.freshness === "fresh" ? "https://schema.org/InStock" : "https://schema.org/LimitedAvailability",
-	};
-}
+// No fabricated Offer/availability: the published catalogue carries price observations and
+// freshness states, not an availability-for-sale contract, so JSON-LD stays Product facts only.
 ---
 
 <Base
@@ -180,6 +183,7 @@ if (view.amount !== null && item.currency) {
 	pageTitle={item.title}
 	description={proseText ?? `${item.title}, ${item.town} — ${item.types.map((value) => propertyTypeLabel(value, locale)).join(", ")}`}
 	lang={locale}
+	canonical={`${Astro.url.origin}${listingHref}`}
 	alternates={alternates}
 >
 	<Fragment slot="head">
@@ -189,13 +193,19 @@ if (view.amount !== null && item.currency) {
 	<section class="ca-listing-hero" data-listing-hero data-listing-map={plate ? "1" : "0"}>
 		<div class="ca-listing-hero__grid">
 			<div class="ca-listing-hero__copy" data-listing-copy>
+				<p class="ca-mono ca-listing-back">
+					<a href={`${localeHrefFor(Astro, "/explore", locale)}?city=${encodeURIComponent(item.townSlug)}&dev=${encodeURIComponent(currentSlug)}`} data-explore-return>{locale === "es" ? "Volver a explorar" : "Back to explore"} <span aria-hidden="true">←</span></a>
+				</p>
 				<p class="ca-mono ca-listing-eyebrow">
-					<a href={localeHref(`/towns/${item.townSlug}`, locale)}>{item.town}</a>
+					<a href={localeHrefFor(Astro, `/towns/${item.townSlug}`, locale)}>{item.town}</a>
 					{item.neighbourhood ? ` · ${item.neighbourhood}` : ""}
 					{item.types.length ? ` · ${item.types.map((value) => propertyTypeLabel(value, locale)).join(", ")}` : ""}
 				</p>
 				<h1 class="ca-listing-title">{item.title}</h1>
 				{item.developer && <p class="ca-mono ca-listing-dev" data-listing-developer>{item.developer}</p>}
+				<p class="ca-mono ca-listing-location" data-location-precision="unknown">
+					{precisionNote}{!hasCoords ? ` · ${t.explorer.noPin}` : ""}
+				</p>
 				<div class="ca-listing-price" data-listing-price>
 					<Price listing={item} units={units} fx={fx} locale={locale} size="lg" showState={false} />
 					<span class:list={["ca-listing-state", `ca-state--${view.state}`]} data-listing-state={view.state}>
@@ -335,18 +345,22 @@ if (view.amount !== null && item.currency) {
 				</dl>
 			</article>
 
-			<div class="ca-brochure" data-brochure>
-				<p class="ca-eyebrow ca-mono ca-mono--ink">{t.listing.brochure}</p>
-				<p class="ca-brochure__note">{t.listing.brochureNote}</p>
-				<form onsubmit="return false">
-					<label class="ca-field">
-						<span class="ca-mono">{t.listing.email}</span>
-						<input class="ca-input" type="email" name="email" placeholder="you@example.com" autocomplete="email" />
-					</label>
-					<button class="ca-btn ca-btn--solid" type="submit">{t.listing.send}</button>
-				</form>
-			</div>
+			<EnquiryForm locale={locale} />
 		</aside>
 	</section>
 </Base>
 
+
+<script is:inline>
+	// Return to the Explore view with the filters, selection and camera pose preserved.
+	(function () {
+		var link = document.querySelector("[data-explore-return]");
+		if (!link) return;
+		try {
+			var saved = JSON.parse(sessionStorage.getItem("atlas:explore:return") || "null");
+			if (saved && typeof saved.href === "string" && saved.href.indexOf("/explore") !== -1 && Date.now() - Number(saved.savedAt || 0) < 1000 * 60 * 60 * 24) {
+				link.setAttribute("href", saved.href);
+			}
+		} catch (e) {}
+	})();
+</script>

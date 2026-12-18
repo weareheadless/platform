@@ -1,22 +1,39 @@
 /**
  * Local-only stand-in for the engine, for previewing the Atlas design against a deployed
- * site's content without touching that site.
+ * site's REST content without touching that site.
  *
  * The front calls the engine in process (`globalThis[Symbol.for("weareheadless:engine")]`);
  * in production the composed Worker puts EmDash there. For `astro dev` this shim answers the
- * same two contracts (content v1 and v2) from the site's own REST API, read with a
- * pipeline token, and overlays what applying the design's pack would write (theme, site
- * identity, menus) plus the map data the pipeline delivers as `datasets` entries. Nothing
- * here is part of a build: `atlas.dev.config.mjs` is only passed to `astro dev`.
+ * published content-v1 and content-v2 contracts over the upstream REST rows:
+ *  - content-v2 responses match platform docs/CONTENT-V2.md: `site` carries `locales` and
+ *    `defaultLocale`; `entries` returns `{ entries: [{ id, slug, locale, translationGroup,
+ *    data }], nextCursor, hasMore, locale }`; `entry` returns `{ entry, locale }` in that
+ *    locale only (no implicit fallback); `translations` lists published variants. `count` is
+ *    not a published function and answers HTTP 400 unknown function.
+ *  - projection-only shaping (upstream REST lacks published envelopes/translation_group, the
+ *    separate fx collection, synthetic map datasets and default en/es site locales) lives in
+ *    `projection-v2.mjs`, never in the production front.
  *
  * Read-only: the shim issues GETs, never a write.
  */
+import {
+	normalizeLocale,
+	parseProjectionSiteLocales,
+	projectionDatasets,
+	toPublishedEnvelope,
+} from "./projection-v2.mjs";
+
 const ENGINE = Symbol.for("weareheadless:engine");
 
-/**
- * `poiLayers` and `marineFixture` are read by the dev plugin and passed in, so this module
- * runs in the built worker without filesystem access.
- */
+const json = (body, status = 200) => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json", "cache-control": "no-store" } });
+const fail = (message, status = 400) => json({ error: message }, status);
+const contentError = (message, status = 400) => {
+	const error = new Error(message);
+	error.status = status;
+	error.isContentError = true;
+	return error;
+};
+
 export function createShim({ site, token, pack, poiLayers = [], marineFixture = null, localUpdatesFixture = null, title, tagline }) {
 	const base = site.replace(/\/+$/, "");
 	const headers = {
@@ -38,198 +55,239 @@ export function createShim({ site, token, pack, poiLayers = [], marineFixture = 
 		return { status: response.status, body };
 	}
 
-	const lists = new Map();
-	async function list(collection, { locale, limit = 100, page = 1, where, orderBy } = {}) {
-		const query = new URLSearchParams();
-		query.set("limit", String(limit));
-		query.set("page", String(page));
-		if (locale) query.set("locale", locale);
-		if (where && Object.keys(where).length) {
-			const filters = {};
-			for (const [field, value] of Object.entries(where)) {
-				filters[field] = Array.isArray(value) ? { in: value } : value;
-			}
-			query.set("fieldFilters", JSON.stringify(filters));
-		}
-		const [field, direction] = Object.entries(orderBy ?? {})[0] ?? [];
-		if (field) {
-			query.set("orderBy", field);
-			query.set("order", direction === "desc" ? "desc" : "asc");
-		}
-		const key = `${collection}?${query}`;
-		if (!lists.has(key)) {
-			lists.set(
-				key,
-				api(`/_emdash/api/content/${collection}?${query}`).then(({ status, body }) => {
-					if (status !== 200 || !body?.success) throw new Error(`content ${collection}: ${status} ${JSON.stringify(body)?.slice(0, 200)}`);
-					return { items: body.data.items ?? [], total: body.data.total ?? 0 };
-				}),
-			);
-		}
-		return lists.get(key);
-	}
-
-	async function entry(collection, slug, locale) {
-		const query = locale ? `?locale=${encodeURIComponent(locale)}` : "";
-		const { status, body } = await api(`/_emdash/api/content/${collection}/${encodeURIComponent(slug)}${query}`);
-		if (status !== 200 || !body?.success) return null;
-		return body.data.item ?? null;
-	}
-
-	/** Every published variant of a slug, for hreflang and locale fallback. */
-	async function translations(collection, slug) {
-		const found = await Promise.all(["en", "es"].map((locale) => entry(collection, slug, locale)));
-		return found
-			.filter(Boolean)
-			.map((item) => ({ locale: item.locale ?? "en", slug: item.slug, id: item.id }));
-	}
-
-	const poi = poiLayers;
-
-	function datasets(locale) {
-		const rows = [];
-		if (poi) {
-			for (const layer of poi) {
-				rows.push({
-					id: `poi-${layer.town_slug}`,
-					type: "datasets",
-					slug: `poi-${layer.town_slug}`,
-					status: "published",
-					locale: "en",
-					data: {
-						title: `Points of interest · ${layer.town}`,
-						summary: layer.attribution,
-						data: layer,
-						as_of: layer.as_of,
-					},
-				});
-			}
-		}
-		if (marineFixture) {
-			const marine = { ...marineFixture, as_of: new Date().toISOString() };
-			rows.push({
-				id: "marine",
-				type: "datasets",
-				slug: "marine",
-				status: "published",
-				locale: "en",
-				data: { title: "Marine conditions", summary: marine.attribution, data: marine, as_of: marine.as_of },
-			});
-		}
-		if (localUpdatesFixture) rows.push({
-			id: "local-updates", type: "datasets", slug: "local-updates", status: "published", locale: "en",
-			data: { title: "Local research sample", data: localUpdatesFixture, as_of: localUpdatesFixture.as_of },
-		});
-		return rows;
-	}
-
-	/** Merge the synthetic map datasets into whatever the site publishes. */
-	async function entriesOf(collection, options) {
-		if (collection !== "datasets") return list(collection, options);
-		const page = options.page ?? 1;
-		const limit = options.limit ?? 100;
-		if (page > 1) return { items: [], total: 0 };
-		const live = await list(collection, { ...options, limit: 100 });
-		const liveSlugs = new Set(live.items.map((item) => item.slug ?? item.id));
-		const synthetic = datasets(options.locale).filter((item) => !liveSlugs.has(item.slug));
-		const items = [...live.items, ...synthetic].filter((item) => {
-			if (!options.where) return true;
-			return Object.entries(options.where).every(([field, value]) => {
-				const actual = field === "slug" ? item.slug : item.data?.[field];
-				if (Array.isArray(value)) return value.includes(actual);
-				if (value && typeof value === "object") {
-					if ("gte" in value && !(actual >= value.gte)) return false;
-					if ("lte" in value && !(actual <= value.lte)) return false;
-					return true;
+	const rawCache = new Map();
+	async function rawRows(collection, locale) {
+		const key = `${collection}\u0000${locale}`;
+		if (!rawCache.has(key)) {
+			const promise = (async () => {
+				const items = [];
+				for (let page = 1; page <= 1000; page += 1) {
+					const query = new URLSearchParams({ limit: "100", page: String(page), locale });
+					const { status, body } = await api(`/_emdash/api/content/${collection}?${query}`);
+					if (status === 404) break;
+					if (status !== 200 || !body?.success) throw new Error(`projection ${collection}: ${status} ${JSON.stringify(body)?.slice(0, 200)}`);
+					const batch = body.data?.items ?? [];
+					items.push(...batch);
+					const total = Number(body.data?.total ?? items.length);
+					if (!batch.length || items.length >= total || batch.length < 100) break;
 				}
-				return actual === value;
-			});
-		});
-		return { items, total: items.length };
+				return items;
+			})();
+			rawCache.set(key, promise);
+		}
+		return rawCache.get(key);
 	}
 
-	/** Settings and menus: what the pack would write when the design is applied. */
-	function siteAnswer(locale) {
+	let localesPromise = null;
+	async function siteConfig() {
+		if (!localesPromise) {
+			localesPromise = rawRows("site_settings", "en")
+				.then((rows) => parseProjectionSiteLocales(rows))
+				.catch(() => parseProjectionSiteLocales([]));
+		}
+		return localesPromise;
+	}
+
+	function resolveLocale(requested, config) {
+		if (requested === undefined || requested === null || requested === "") return config.defaultLocale;
+		const code = normalizeLocale(requested);
+		if (!code) throw contentError(`invalid locale: ${JSON.stringify(requested)}`);
+		return code;
+	}
+
+	const envelopeCache = new Map();
+	async function collectionRows(collection, locale) {
+		const key = `${collection}\u0000${locale}`;
+		if (!envelopeCache.has(key)) {
+			const promise = (async () => {
+				const live = (await rawRows(collection, locale)).map((row) => toPublishedEnvelope(collection, row, locale));
+				if (collection !== "datasets") return live;
+				const fxRows = await rawRows("fx", locale).catch(() => []);
+				const synthetic = projectionDatasets({ fxRows, poiLayers, marineFixture, localUpdatesFixture }, locale);
+				const liveSlugs = new Set(live.map((row) => row.slug));
+				return [...live, ...synthetic.filter((row) => !liveSlugs.has(row.slug))];
+			})();
+			envelopeCache.set(key, promise);
+		}
+		return envelopeCache.get(key);
+	}
+
+	const themeData = () => ({ design: "atlas", motion: "calm", ...(pack.theme ?? {}) });
+	function themeEnvelope(locale) {
+		return { id: "theme-site", slug: "site", locale, translationGroup: "theme-site", data: JSON.parse(JSON.stringify(themeData())) };
+	}
+
+	function settingsAnswer(locale) {
 		return {
 			settings: {
 				title: title ?? process.env.WH_DEV_TITLE ?? pack.title ?? "Atlas",
 				tagline: tagline ?? process.env.WH_DEV_TAGLINE ?? pack.tagline ?? "",
 				seo: { titleSeparator: "—" },
+				// Local preview is a preview, not a launched site: the platform starts sites in
+				// staging (`noindex, nofollow`) until the launch step clears it. Set WH_DEV_STAGING=0
+				// only on a disposable local run to prove the launched (indexable) head.
+				staging: process.env.WH_DEV_STAGING !== "0",
 			},
 			menus: Object.fromEntries((pack.menus ?? []).map((menu) => [menu.name, menu])),
-			locale: locale ?? null,
+			locale,
 		};
 	}
 
-	const themeEntry = {
-		id: "theme-site",
-		data: { design: "atlas", motion: "calm", ...(pack.theme ?? {}) },
-	};
-
-	async function v1(call) {
-		if (call.fn === "site") return siteAnswer();
-		if (call.fn === "entries") {
-			const { items } = await list(call.args.collection, { limit: call.args.limit ?? 100, orderBy: { publishedAt: call.args.order ?? "desc" } });
-			return { entries: items.map(plain) };
+	function fieldValue(row, field) {
+		if (field === "slug") return row.slug;
+		if (field === "locale") return row.locale;
+		if (Object.prototype.hasOwnProperty.call(row.data ?? {}, field)) return row.data[field];
+		return null;
+	}
+	function matchesWhere(row, where) {
+		if (!where) return true;
+		return Object.entries(where).every(([field, condition]) => {
+			const actual = fieldValue(row, field);
+			if (condition === null) return actual === null || actual === undefined;
+			if (Array.isArray(condition)) return condition.includes(actual);
+			if (typeof condition === "object") {
+				if ("gt" in condition && !(actual > condition.gt)) return false;
+				if ("gte" in condition && !(actual >= condition.gte)) return false;
+				if ("lt" in condition && !(actual < condition.lt)) return false;
+				if ("lte" in condition && !(actual <= condition.lte)) return false;
+				return true;
+			}
+			return actual === condition;
+		});
+	}
+	function sortRows(rows, orderBy) {
+		const entry = Object.entries(orderBy ?? {})[0];
+		if (!entry) return rows;
+		const [field, direction] = entry;
+		const factor = direction === "desc" ? -1 : 1;
+		return [...rows].sort((left, right) => {
+			const a = fieldValue(left, field);
+			const b = fieldValue(right, field);
+			if (a === b) return left.id < right.id ? -factor : left.id > right.id ? factor : 0;
+			if (a === null || a === undefined) return 1;
+			if (b === null || b === undefined) return -1;
+			return a < b ? -factor : factor;
+		});
+	}
+	const encodeCursor = (offset) => Buffer.from(JSON.stringify({ v: 1, offset }), "utf8").toString("base64url");
+	function decodeCursor(cursor) {
+		try {
+			const parsed = JSON.parse(Buffer.from(String(cursor), "base64url").toString("utf8"));
+			if (!parsed || parsed.v !== 1 || !Number.isInteger(parsed.offset) || parsed.offset < 0) throw new Error("bad cursor");
+			return parsed.offset;
+		} catch {
+			throw contentError("Invalid pagination cursor");
 		}
-		if (call.fn === "entry") {
-			const { collection, slug } = call.args;
-			if (collection === "theme") return { entry: themeEntry };
-			if (collection === "code") return { entry: null };
-			const item = await entry(collection, slug, "en");
-			return { entry: item ? plain(item) : null };
-		}
-		return { error: "unknown function" };
 	}
 
 	async function v2(call) {
-		const args = call.args ?? {};
-		if (call.fn === "site") return siteAnswer(args.locale);
-		if (call.fn === "count") {
-			const { total } = await entriesOf(args.collection, { locale: args.locale, where: args.where, limit: 1 });
-			return { count: total, locale: args.locale ?? null };
+		const args = call.args && typeof call.args === "object" ? call.args : {};
+		const config = await siteConfig();
+		switch (call.fn) {
+			case "site": {
+				const locale = args.locale === undefined ? null : resolveLocale(args.locale, config);
+				const baseSite = settingsAnswer(locale);
+				return { settings: baseSite.settings, menus: baseSite.menus, locales: config.locales, defaultLocale: config.defaultLocale };
+			}
+			case "entries": {
+				const locale = resolveLocale(args.locale, config);
+				const collection = args.collection;
+				if (typeof collection !== "string" || !/^[a-z][a-z0-9_]*$/.test(collection)) throw contentError("collection is required");
+				const limit = args.limit === undefined ? 50 : args.limit;
+				if (!Number.isInteger(limit) || limit < 1 || limit > 100) throw contentError("limit must be an integer from 1 to 100");
+				if (args.cursor !== undefined && typeof args.cursor !== "string") throw contentError("cursor must be a string from a previous nextCursor");
+				if (args.cursor !== undefined && args.offset !== undefined) throw contentError("cursor and offset cannot be combined");
+				if (args.offset !== undefined && (!Number.isInteger(args.offset) || args.offset < 0)) throw contentError("offset must be a non-negative integer");
+				if (args.orderBy !== undefined && (typeof args.orderBy !== "object" || args.orderBy === null || Array.isArray(args.orderBy) || Object.keys(args.orderBy).length > 1)) throw contentError("orderBy takes exactly one field");
+				let rows = await collectionRows(collection, locale);
+				if (collection === "theme" && rows.length === 0 && locale === config.defaultLocale) rows = [themeEnvelope(locale)];
+				rows = rows.filter((row) => row.locale === locale && matchesWhere(row, args.where));
+				if (args.orderBy !== undefined) rows = sortRows(rows, args.orderBy);
+				const start = args.cursor !== undefined ? decodeCursor(args.cursor) : args.offset ?? 0;
+				const page = rows.slice(start, start + limit);
+				const hasMore = rows.length > start + limit;
+				return { entries: page, nextCursor: hasMore ? encodeCursor(start + limit) : null, hasMore, locale };
+			}
+			case "entry": {
+				const locale = resolveLocale(args.locale, config);
+				const collection = args.collection;
+				if (typeof collection !== "string" || !/^[a-z][a-z0-9_]*$/.test(collection)) throw contentError("collection is required");
+				if (typeof args.slug !== "string" || args.slug.trim() === "") throw contentError("slug is required");
+				if (collection === "theme") {
+					return { entry: args.slug === "site" && locale === config.defaultLocale ? themeEnvelope(locale) : null, locale };
+				}
+				if (collection === "code") return { entry: null, locale };
+				const rows = await collectionRows(collection, locale);
+				const found = rows.find((row) => row.locale === locale && row.slug === args.slug) ?? null;
+				return { entry: found, locale };
+			}
+			case "translations": {
+				const collection = args.collection;
+				if (typeof collection !== "string" || !/^[a-z][a-z0-9_]*$/.test(collection)) throw contentError("collection is required");
+				if (typeof args.id !== "string" || args.id.trim() === "") throw contentError("id is required");
+				const locales = [config.defaultLocale, ...config.locales.filter((code) => code !== config.defaultLocale)];
+				const rows = (await Promise.all(locales.map((code) => collectionRows(collection, code)))).flat();
+				let source = rows.find((row) => row.id === args.id) ?? null;
+				if (!source) {
+					for (const code of locales) {
+						const found = rows.find((row) => row.locale === code && row.slug === args.id);
+						if (found) { source = found; break; }
+					}
+				}
+				if (!source) return { translationGroup: null, translations: [] };
+				const group = source.translationGroup || source.id;
+				const translations = rows
+					.filter((row) => (row.translationGroup || row.id) === group)
+					.map((row) => ({ id: row.id, locale: row.locale, slug: row.slug }))
+					.sort((a, b) => a.locale !== b.locale ? (a.locale < b.locale ? -1 : 1) : a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
+				return { translationGroup: group, translations };
+			}
+			default:
+				throw contentError("unknown function");
+		}
+	}
+
+	async function v1(call) {
+		const args = call.args && typeof call.args === "object" ? call.args : {};
+		if (call.fn === "site") {
+			const { settings, menus } = settingsAnswer(null);
+			return { settings, menus };
 		}
 		if (call.fn === "entries") {
-			const page = args.cursor ? Number(String(args.cursor).replace(/^p:/, "")) || 1 : 1;
-			const limit = Math.min(Math.max(args.limit ?? 50, 1), 100);
-			const { items, total } = await entriesOf(args.collection, { locale: args.locale, where: args.where, orderBy: args.orderBy, limit, page });
-			const next = page * limit < total ? `p:${page + 1}` : null;
-			return { entries: items.map(plain), nextCursor: next, locale: args.locale ?? null };
+			const config = await siteConfig();
+			const rows = await collectionRows(args.collection, config.defaultLocale);
+			const limit = Number.isInteger(args.limit) ? Math.max(1, Math.min(100, args.limit)) : 100;
+			return { entries: rows.slice(0, limit).map((row) => ({ id: row.slug, data: row.data })) };
 		}
 		if (call.fn === "entry") {
-			const { collection, slug, locale } = args;
-			if (collection === "theme") return { entry: themeEntry, fallbackLocale: null, translations: [{ locale: "en", slug }] };
-			if (collection === "code") return { entry: null, fallbackLocale: null, translations: [] };
-			if (collection === "datasets" && slug.startsWith("poi-")) {
-				const row = datasets().find((item) => item.slug === slug);
-				return row ? { entry: plain(row), fallbackLocale: null, translations: [{ locale: "en", slug }] } : { entry: null, fallbackLocale: null, translations: [] };
-			}
-			const first = await entry(collection, slug, locale ?? "en");
-			const fallback = first ? null : locale && locale !== "en" ? await entry(collection, slug, "en") : null;
-			const found = first ?? fallback;
-			const variants = found ? await translations(collection, slug) : [];
-			return {
-				entry: found ? plain(found) : null,
-				fallbackLocale: !first && fallback ? "en" : null,
-				translations: variants.map(({ locale: l, slug: s }) => ({ locale: l, slug: s })),
-			};
+			const config = await siteConfig();
+			if (args.collection === "theme") return { entry: args.slug === "site" ? { id: "site", data: themeData() } : null };
+			if (args.collection === "code") return { entry: null };
+			const rows = await collectionRows(args.collection, config.defaultLocale);
+			const found = rows.find((row) => row.slug === args.slug);
+			return { entry: found ? { id: found.slug, data: found.data } : null };
 		}
-		return { error: "unknown function" };
+		throw contentError("unknown function");
 	}
 
 	async function handle(request) {
-		const call = await request.json();
-		const body = call.fn && ["site", "entry", "entries", "count"].includes(call.fn)
-			? await (new URL(request.url).pathname.endsWith("v2") ? v2(call) : v1(call))
-			: { error: "unknown function" };
-		return new Response(JSON.stringify(body), { status: 200, headers: { "content-type": "application/json" } });
+		let call;
+		try {
+			call = await request.json();
+		} catch {
+			return fail("invalid JSON body");
+		}
+		if (!call || typeof call.fn !== "string") return fail("unknown function");
+		const isV2 = new URL(request.url).pathname.endsWith("/wh-content-v2");
+		try {
+			return json(await (isV2 ? v2(call) : v1(call)));
+		} catch (error) {
+			const status = error && error.isContentError ? error.status : 500;
+			return fail(error instanceof Error ? error.message : String(error), status);
+		}
 	}
 
 	return { handle, base };
-}
-
-function plain(item) {
-	return { id: item.slug ?? item.id, data: JSON.parse(JSON.stringify(item.data)) };
 }
 
 export function installShim(shim) {

@@ -8,9 +8,9 @@
  * property's own page, so a visitor never lands there by accident.
  */
 import type { Fx, Listing, Locale, Units } from "../lib/model";
-import { deliveryLabel, formatArea } from "../lib/model";
+import { deliveryLabel, formatAreaRange } from "../lib/model";
 import { copy as copyFor } from "../lib/copy";
-import { localeHref } from "../../router";
+import { localeHrefFor } from "../../router";
 import Photo from "./Photo.astro";
 import Price from "./Price.astro";
 
@@ -25,13 +25,13 @@ interface Props {
 
 const { listing, units, fx, locale, showTown = false } = Astro.props;
 const t = copyFor(locale);
-const href = localeHref(`/listings/${listing.slug}`, locale);
+const href = localeHrefFor(Astro, `/listings/${listing.slug}`, locale);
 // The primary action is the same homepage state the in-page controller understands, so a
 // shared or no-JS link still lands on this home rather than the full page.
-const selected = `${localeHref("/", locale)}?city=${encodeURIComponent(listing.townSlug)}&property=${encodeURIComponent(listing.slug)}`;
+const selected = `${localeHrefFor(Astro, "/", locale)}?city=${encodeURIComponent(listing.townSlug)}&property=${encodeURIComponent(listing.slug)}`;
 const place = [showTown ? listing.town : null, listing.neighbourhood].filter(Boolean).join(" · ");
 const beds = listing.bedsMin !== null ? `${listing.bedsMin}${listing.bedsMax && listing.bedsMax !== listing.bedsMin ? `–${listing.bedsMax}` : ""}` : null;
-const size = listing.sizeMin !== null ? formatArea(listing.sizeMin, units, locale) : null;
+const size = formatAreaRange(listing.sizeMin, listing.sizeMax, units, locale);
 const delivery = deliveryLabel(listing.delivery, locale);
 const photo = listing.cover ?? listing.gallery[0] ?? null;
 const pinned = listing.lng !== null && listing.lat !== null;

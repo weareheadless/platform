@@ -1,34 +1,30 @@
 ---
 /**
- * The living atlas: the coast at a distance, then one place at depth.
+ * Explore: the bilingual Tulum listing surface (W2) and the regional entry.
  *
- * `/explore` with no city is the regional opening: a still of the published coast, accessible
- * destination links and no map engine. A city URL is the workspace, server-rendered as before
- * (so a shared link, a reload and a visitor without JavaScript all land on the same place), and
- * a link from the opening descends into it without a page load.
+ * With a city query the page renders the complete SSR browse/filter rows, price-coverage
+ * dashboard, selection subject and real detail links from the published bundle; the combined
+ * Three world mounts only as progressive enhancement after the visitor asks for it. Without a
+ * city query it stays the light regional entry with links to the same city URLs.
  */
 import Base from "../../../layouts/Base.astro";
-import { bundle, placeOf, poiOf } from "../lib/data";
-import { alternatesFor, localeFor, unitsFor } from "../lib/request";
+import { bundle, townsWithListings } from "../lib/data";
+import { alternatesFor, localeFor, siteLocalesFor, unitsFor } from "../lib/request";
 import { copy as copyFor } from "../lib/copy";
-import { fxOf, mapPoints } from "../lib/model";
-import { localeHref } from "../../router";
-import { cityChoices, explorerCity, regionCityList } from "../lib/explorer";
-import { hoodSummaries } from "../lib/workspace-state";
-import Workspace from "../components/Workspace.astro";
-import Region from "../components/Region.astro";
-import { focusExperimentOf, withFocusExperiment } from "../lib/focus-flag";
-import { buildFocusUnfoldedView } from "../lib/focus-unfolded";
+import { fxOf } from "../lib/model";
+import { localizedPath } from "../../../kit/locales";
+import { buildExploreView } from "../lib/explore-page";
+import ExploreDashboard from "../components/ExploreDashboard.astro";
+import { plateFor, platePercent, insidePlate } from "../lib/plate";
 import { getSiteSettings } from "emdash";
 import { resolveSiteIdentity } from "../../../utils/site";
-// Inlined rather than imported as a side effect: a page-level `import "./x.css"` is split into
-// the middleware chunk by the production build and never linked from the HTML, so the page
-// arrives unstyled. The design's own stylesheet takes the same route (see Base.astro).
-import workspaceCss from "../design-workspace.css?raw";
-import entryCss from "../design-entry.css?raw";
-import focusCss from "../design-focus.css?raw";
+import exploreCss from "../design-explore.css?raw";
+import overview1600 from "../fixtures/region-overview-1600.webp?url";
+import overview960 from "../fixtures/region-overview-960.webp?url";
 
 const locale = localeFor(Astro);
+const site = siteLocalesFor(Astro);
+const hrefFor = (path: string, code: string = locale) => localizedPath(path, code, site);
 const units = unitsFor(Astro, locale);
 const t = copyFor(locale);
 const data = await bundle(locale);
@@ -36,197 +32,103 @@ const fx = fxOf(data.datasets.get("fx"));
 const settings = await getSiteSettings();
 const { siteTitle, siteTagline: rawTagline } = resolveSiteIdentity(settings);
 const siteTagline = t.chrome(rawTagline);
-const homeHref = localeHref("/explore", locale);
+const es = locale === "es";
 const params = Astro.url.searchParams;
-const citySlug = params.get("city");
-const devParam = params.get("dev");
-const hoodParam = params.get("hood");
-// The dev-only Unfolded switch is parsed once from the whitelisted query pair. It is not
-// canonical, persistent or public navigation; every link rendered inside the experiment
-// carries the same flag forward.
-const focusExperiment = focusExperimentOf(params) || (import.meta.env.ATLAS_PREVIEW && !params.has("focus"));
-
-const choices = citySlug ? cityChoices(data) : [];
-const city = citySlug ? explorerCity(data, citySlug, { fx, units, locale }) : null;
-const missingCity = Boolean(citySlug && !city);
-const regionCities = city ? [] : regionCityList(data, locale);
-
-const wanted = city && devParam ? (city.cards.find((card) => card.slug === devParam) ?? null) : null;
-// A home owns its neighbourhood: a URL that names a home opens that home's area, not a
-// contradictory pair. An area URL opens that area. Nothing is selected for the visitor.
-const hood = city
-	? wanted?.hoodKey
-		? wanted.hoodKey
-		: hoodParam && city.hoods.some((entry) => entry.key === hoodParam)
-			? hoodParam
-			: null
+const hasCityQuery = params.has("city") || params.has("town");
+const view = hasCityQuery
+	? buildExploreView({
+			bundle: data,
+			locale,
+			units,
+			params,
+			pathname: Astro.url.pathname,
+			origin: Astro.url.origin,
+			pageSize: 12,
+			hrefFor: (path, code) => hrefFor(path, code),
+		})
 	: null;
-const cards = city ? (hood ? city.cards.filter((card) => card.hood === hood) : city.cards) : [];
-const selected = wanted;
-const listings = new Map(data.listings.map((listing) => [listing.slug, listing]));
-const points = city ? mapPoints(data.listings.filter((listing) => listing.townSlug === city.slug), { units, fx, locale }) : [];
-const place = city ? placeOf(data, city.slug) : null;
-const signals = city ? data.signals.filter((signal) => signal.townSlug === city.slug) : [];
-
-// The neighbourhood names are the catalogue's own; their position is the centroid of that
-// area's published homes. An area with no mapped home has no label, rather than a guess.
-const hoodLabels = new Map((city?.hoods ?? []).map((entry) => [entry.key, entry.label]));
-const hoods = city
-	? hoodSummaries(
-			city.cards.map((card) => ({
-				slug: card.slug,
-				hoodKey: card.hood,
-				lng: card.lng,
-				lat: card.lat,
-				priceAmount: card.priceAmount,
-				priceCurrency: card.priceCurrency,
-				state: card.state,
-			})),
-			hoodLabels,
-		)
-	: [];
-const hoodPoints = hoods
-	.filter((summary) => summary.centroid)
-	.map((summary) => ({ name: summary.label, key: summary.key, lng: summary.centroid![0], lat: summary.centroid![1], n: summary.count }));
-const poiLayer = city ? poiOf(data, city.slug) : null;
-const poiUrl = poiLayer ? `/atlas-map/poi/${encodeURIComponent(city!.slug)}.json` : null;
-
-// Focus experiment (P03): one server-side snapshot from the complete published bundle,
-// scoped to the visible depths. Nothing is fetched in the browser and the default route
-// (flag absent) never calls this builder or renders the focus markup/CSS.
-const focusHrefs = {
-	region: withFocusExperiment(homeHref, focusExperiment),
-	city: (townSlug: string) => withFocusExperiment(`${homeHref}?city=${encodeURIComponent(townSlug)}`, focusExperiment),
-	hood: (townSlug: string, key: string) =>
-		withFocusExperiment(`${homeHref}?city=${encodeURIComponent(townSlug)}&hood=${encodeURIComponent(key)}`, focusExperiment),
-	home: (townSlug: string, key: string | null, slug: string) => {
-		const query = new URLSearchParams();
-		query.set("city", townSlug);
-		if (key) query.set("hood", key);
-		query.set("dev", slug);
-		return withFocusExperiment(`${homeHref}?${query.toString()}`, focusExperiment);
-	},
-};
-const townLabels = Object.fromEntries(data.places.map((entry) => [entry.townSlug, entry.title]));
-const focusView = focusExperiment
-	? buildFocusUnfoldedView(
-			city
-				? {
-						listings: data.listings,
-						locale,
-						fx,
-						units,
-						depth: selected ? "home" : hood ? "neighbourhood" : "city",
-						citySlug: city.slug,
-						hoodKey: hood,
-						selectedSlug: selected?.slug ?? null,
-						selectedHref: selected?.href ?? null,
-						cards: cards.map((card) => ({ slug: card.slug, name: card.name, hoodKey: card.hood, hoodLabel: card.hoodLabel })),
-						entries:
-							!selected && !hood
-								? city.hoods.map((entry) => ({ kind: "hood" as const, hoodKey: entry.key, href: focusHrefs.hood(city.slug, entry.key) }))
-								: undefined,
-						hrefs: focusHrefs,
-						townLabels,
-						regionLabel: t.focus.region,
-					}
-				: {
-						listings: data.listings,
-						locale,
-						fx,
-						units,
-						depth: "region",
-						cards: [],
-						entries: regionCities.map((entry) => ({ kind: "city" as const, townSlug: entry.slug, href: focusHrefs.city(entry.slug) })),
-						hrefs: focusHrefs,
-						townLabels,
-						regionLabel: t.focus.region,
-					},
-		)
-	: null;
-
-// A city frame that the town actually fills: the 10th–90th percentile box of its mapped
-// homes, not the two most distant outliers. The homes outside it are counted, never hidden.
-const percentile = (values: number[], p: number) => {
-	const sorted = [...values].sort((a, b) => a - b);
-	const index = Math.min(sorted.length - 1, Math.max(0, Math.round((sorted.length - 1) * p)));
-	return sorted[index];
-};
-const mapped = city ? city.cards.filter((card) => card.lng !== null && card.lat !== null) : [];
-let cityBounds: [[number, number], [number, number]] | null = null;
-if (mapped.length >= 3) {
-	const lngs = mapped.map((card) => card.lng!);
-	const lats = mapped.map((card) => card.lat!);
-	const box = {
-		west: percentile(lngs, 0.1),
-		east: percentile(lngs, 0.9),
-		south: percentile(lats, 0.1),
-		north: percentile(lats, 0.9),
-	};
-	const padX = Math.max((box.east - box.west) * 0.18, 0.004);
-	const padY = Math.max((box.north - box.south) * 0.18, 0.004);
-	cityBounds = [
-		[box.west - padX, box.south - padY],
-		[box.east + padX, box.north + padY],
-	];
+const cityPlate = view?.city ? plateFor("town", view.city.slug) : null;
+if (view && cityPlate) {
+	const points: Record<string, { x: number; y: number }> = {};
+	for (const [slug, home] of Object.entries(view.payload.homes)) {
+		if (home.lat === null || home.lng === null) continue;
+		if (!insidePlate(cityPlate, home.lng, home.lat, 0)) continue;
+		const point = platePercent(cityPlate, home.lng, home.lat);
+		points[slug] = { x: Number(point.x.toFixed(2)), y: Number(point.y.toFixed(2)) };
+	}
+	view.payload.markerPoints = points;
 }
-// The landing is a volumetric overview of the whole built core, not a bounds fit, so the
-// "homes in this frame" count from the old flat frame would be false. State the catalogue's
-// own mapped total and the area count instead.
-const frameNote = city
-	? locale === "es"
-		? `${mapped.length} ${t.workspace.areaMapped} · ${city.hoods.length} ${t.workspace.neighbourhoods}`
-		: `${mapped.length} ${t.workspace.areaMapped} · ${city.hoods.length} ${t.workspace.neighbourhoods}`
-	: "";
+const regionCities = townsWithListings(data).map((town) => ({
+	slug: town.slug,
+	name: town.place?.title ?? town.name,
+	count: town.listings.length,
+	hoods: new Set(town.listings.map((listing) => listing.neighbourhood).filter(Boolean)).size,
+}));
 
-const meta = {
-	title: city ? `${city.name} — ${siteTitle}` : `${t.workspace.entryChoose} — ${siteTitle}`,
-	description: city
-		? locale === "es"
-			? `${city.count} casas publicadas en ${city.name}, con su precio, sus colonias y lo que las rodea.`
-			: `${city.count} published homes in ${city.name}, with their prices, their neighbourhoods and what is around them.`
-		: t.workspace.entryLead,
-};
+const meta = view?.city
+	? {
+			title: `${view.city.name} — ${siteTitle}`,
+			description: es
+				? `${view.total} listados en ${view.city.name} con filtros, cobertura de precios y ficha real.`
+				: `${view.total} listings in ${view.city.name} with filters, price coverage and real detail.`,
+		}
+	: view?.missingCity
+		? {
+				title: `${es ? "Ese destino no está publicado" : "That destination is not published"} — ${siteTitle}`,
+				description: t.listing.overview,
+			}
+		: {
+				title: `${t.workspace.entryChoose} — ${siteTitle}`,
+				description: t.workspace.entryLead,
+			};
 void siteTagline;
 ---
 
-<Base title={meta.title} pageTitle={city?.name ?? siteTitle} description={meta.description} lang={locale} alternates={alternatesFor(Astro, locale)}>
-	<style is:inline set:html={focusView ? (city ? workspaceCss : entryCss) + focusCss : city ? workspaceCss : entryCss} />
-	{city ? (
-		<Workspace
-			locale={locale}
-			units={units}
-			fx={fx}
-			t={t}
-			cities={choices}
-			city={city}
-			hood={hood}
-			cards={cards}
-			selected={selected}
-			listings={listings}
-			place={place}
-			signals={signals}
-			hoodPoints={hoodPoints}
-			hoods={hoods}
-			bounds={cityBounds}
-			frameNote={frameNote}
-			points={points}
-			poiUrl={poiUrl}
-			poiAttribution={poiLayer?.attribution ?? null}
-			poiAsOf={poiLayer?.as_of ?? null}
-			cardsScope={hood ? "hood" : "city"}
-			bootScope={selected ? "home" : hood ? "neighbourhood" : "city"}
-			origin={Astro.url.origin}
-			homeHref={homeHref}
-			focusView={focusView}
-			focusExperiment={focusExperiment}
-		/>
-	) : missingCity ? (
-		<div class="ca-wrap ca-section">
-			<h1 class="ca-h2">{locale === "es" ? "Ese destino no está publicado." : "That destination is not published."}</h1>
-			<p class="ca-lead"><a href={homeHref}>{t.workspace.entryChoose}</a></p>
-		</div>
+<Base title={meta.title} pageTitle={view?.city?.name ?? siteTitle} description={meta.description} lang={locale} alternates={alternatesFor(Astro, locale)}>
+	<style is:inline set:html={exploreCss} />
+	{view ? (
+		view.missingCity ? (
+			<div class="ce-missing">
+				<p class="ce__kicker ca-mono">{hrefFor("/explore")}</p>
+				<h1 class="ca-h2">{es ? "Ese destino no está publicado." : "That destination is not published."}</h1>
+				<p class="ca-lead">{es ? "Elige un destino publicado en la costa." : "Choose a published destination on the coast."}</p>
+				<p><a class="ca-btn" href={hrefFor("/explore")}>{t.workspace.entryChoose}</a></p>
+				<p class="ca-mono" data-location-precision="unknown">{view.coverage?.precisionNote ?? ""}</p>
+			</div>
+		) : (
+			<ExploreDashboard view={view} plate={cityPlate} origin={Astro.url.origin} />
+		)
 	) : (
-		<Region cities={regionCities} locale={locale} siteTitle={siteTitle} tagline={siteTagline} focusView={focusView} focusExperiment={focusExperiment} />
+		<section class="atlas-entry" data-atlas-entry aria-labelledby="atlas-entry-title">
+			<div class="atlas-entry__media" aria-hidden="true">
+				<img class="atlas-entry__still" src={overview1600} srcset={`${overview960} 960w, ${overview1600} 1600w`} sizes="100vw" width="1600" height="900" alt="" fetchpriority="high" decoding="async" />
+				<span class="atlas-entry__shade"></span>
+				<span class="atlas-entry__grain"></span>
+			</div>
+			<header class="atlas-entry__intro">
+				<p class="atlas-entry__kicker">{t.workspace.entryKicker} · {regionCities.length} {t.workspace.destinations}</p>
+				<h1 class="atlas-entry__title" id="atlas-entry-title">{t.workspace.entryTitle}</h1>
+				<p class="atlas-entry__lead">{t.workspace.entryLead}</p>
+				<p class="atlas-entry__precision ca-mono" data-location-precision="unknown">{t.focus.precision.unknown} · {t.focus.noVerifiedRooftop}</p>
+				<p class="atlas-entry__brand">{siteTitle} <span aria-hidden="true">·</span> <span>{siteTagline}</span></p>
+			</header>
+			<nav class="atlas-entry__cities" aria-label={t.workspace.entryChoose}>
+				<p class="atlas-entry__label">{t.workspace.entryChoose}</p>
+				<ol role="list">
+					{regionCities.map((city) => (
+						<li>
+							<a class="atlas-entry__city" href={`${hrefFor("/explore")}?city=${encodeURIComponent(city.slug)}`}>
+								<span class="atlas-entry__city-name">{city.name}</span>
+								<span class="atlas-entry__city-meta">
+									<span class="atlas-entry__num">{city.count}</span> {t.workspace.entryHomes}
+									{city.hoods > 0 && <><span class="atlas-entry__dot" aria-hidden="true">·</span> <span class="atlas-entry__num">{city.hoods}</span> {t.workspace.entryHoods}</>}
+								</span>
+							</a>
+						</li>
+					))}
+				</ol>
+			</nav>
+			<p class="atlas-entry__source">{t.footer.attribution} · {es ? "Vista regional estática" : "Static regional overview"}</p>
+		</section>
 	)}
 </Base>

@@ -6,6 +6,11 @@ import type { Locale } from "./model";
 
 export type Copy = ReturnType<typeof copy>;
 
+/** The default-surface location caveat, composed from the existing labels. */
+export function locationPrecisionNote(t: Copy): string {
+	return `${t.focus.precision.unknown} · ${t.focus.noVerifiedRooftop}`;
+}
+
 /**
  * Site chrome that arrives from the CMS — menu labels, footer headings, the tagline — is
  * content in the catalogue's language, not in this file. The design still owns how a

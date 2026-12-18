@@ -2,7 +2,7 @@
 /** One extracted update. Headline, category, place, and the measured deltas. No document link. */
 import { categoryLabel, convert, formatDate, formatNumber, type Fx, type Locale, type Signal, type Units } from "../lib/model";
 import { copy as copyFor } from "../lib/copy";
-import { localeHref } from "../../router";
+import { localeHrefFor } from "../../router";
 
 interface Props {
 	signal: Signal;
@@ -17,7 +17,7 @@ const t = copyFor(locale);
 const target = units === "mxn" ? "MXN" : "USD";
 const date = formatDate(signal.at, locale);
 const time = signal.at ? new Intl.DateTimeFormat(locale === "es" ? "es-MX" : "en-GB", { hour: "2-digit", minute: "2-digit", timeZone: "UTC" }).format(new Date(signal.at)) : "";
-const townHref = signal.townSlug ? localeHref(`/towns/${signal.townSlug}`, locale) : null;
+const townHref = signal.townSlug ? localeHrefFor(Astro, `/towns/${signal.townSlug}`, locale) : null;
 const prose = locale === "en" || signal.translated;
 
 function deltaValue(value: number | null | undefined, unit: string | null | undefined): string {
@@ -43,7 +43,7 @@ function deltaValue(value: number | null | undefined, unit: string | null | unde
 			<span class="ca-chip">{categoryLabel(signal.category, locale)}</span>
 			{signal.townSlug && <a class="ca-mono" href={townHref ?? "#"}>{signal.townSlug.replace(/-/g, " ")}</a>}
 			{listingSlug ? (
-				<a class="ca-mono ca-mono--coral" href={localeHref(`/listings/${listingSlug}`, locale)}>{signal.listingSourceId}</a>
+				<a class="ca-mono ca-mono--coral" href={localeHrefFor(Astro, `/listings/${listingSlug}`, locale)}>{signal.listingSourceId}</a>
 			) : (
 				signal.listingSourceId && <span class="ca-mono">{signal.listingSourceId}</span>
 			)}

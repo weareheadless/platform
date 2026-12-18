@@ -1,0 +1,1636 @@
+{
+  "at": "2026-12-18T20:12:27.934Z",
+  "contract": {
+    "endpoint": "/api/forms/<slug>",
+    "method": "POST",
+    "bodyKeys": [
+      "answers",
+      "requestId",
+      "website"
+    ],
+    "answerKeys": [
+      "email"
+    ],
+    "markerHeader": "x-atlas-enquiry-test",
+    "markerValue": "atlas-w3-enquiry-test",
+    "requestIdPrefix": "w3-test-",
+    "honeypotField": "website"
+  },
+  "sink": {
+    "origin": "http://127.0.0.1:38501",
+    "slug": "atlas-brochure-test",
+    "form": {
+      "slug": "atlas-brochure-test",
+      "enabled": true,
+      "fields": [
+        {
+          "key": "email",
+          "type": "email",
+          "maps_to": "email",
+          "required": true,
+          "max_length": 254,
+          "label": "Email"
+        }
+      ]
+    },
+    "allowlist": [
+      "brochure-test@example.test",
+      "slow-ok-test@example.test",
+      "retry-test@example.test",
+      "lost-response-test@example.test",
+      "slow-once-test@example.test",
+      "fail-test@example.test",
+      "limit-test@example.test",
+      "conflict-test@example.test"
+    ],
+    "behaviors": {
+      "brochure-test@example.test": "ok",
+      "slow-ok-test@example.test": "slow-ok",
+      "retry-test@example.test": "fail-once",
+      "lost-response-test@example.test": "lost-response",
+      "slow-once-test@example.test": "slow-once",
+      "fail-test@example.test": "always-500",
+      "limit-test@example.test": "ok",
+      "conflict-test@example.test": "ok"
+    },
+    "delivery": "none: in-memory local sink only",
+    "loopbackOnly": true
+  },
+  "externalRequests": [],
+  "scenarios": [
+    {
+      "name": "ssr-en-no-send",
+      "kind": "ssr",
+      "markup": {
+        "mode": "no-send",
+        "configured": "false",
+        "hasEndpoint": false,
+        "hasMarker": false,
+        "title": "Request the brochure",
+        "note": "Email delivery is not connected yet. Nothing is sent.",
+        "buttonDisabled": true,
+        "inputDescribedBy": "ca-enquiry-note"
+      }
+    },
+    {
+      "name": "ssr-es-no-send",
+      "kind": "ssr",
+      "markup": {
+        "mode": "no-send",
+        "configured": "false",
+        "hasEndpoint": false,
+        "hasMarker": false,
+        "title": "Solicitar el folleto",
+        "note": "El envío por correo aún no está conectado. No se envía nada.",
+        "buttonDisabled": true,
+        "inputDescribedBy": "ca-enquiry-note"
+      }
+    },
+    {
+      "name": "ssr-en-test",
+      "kind": "ssr",
+      "markup": {
+        "mode": "test",
+        "configured": true,
+        "endpoint": "http://127.0.0.1:38501/api/forms/atlas-brochure-test",
+        "marker": "atlas-w3-enquiry-test",
+        "testNote": "Test mode · local test sink only. No real request is sent.",
+        "buttonDisabled": true
+      }
+    },
+    {
+      "name": "ssr-es-test",
+      "kind": "ssr",
+      "markup": {
+        "mode": "test",
+        "configured": true,
+        "endpoint": "http://127.0.0.1:38501/api/forms/atlas-brochure-test",
+        "marker": "atlas-w3-enquiry-test",
+        "testNote": "Modo de prueba · solo receptor local de prueba. No se envía ninguna solicitud real.",
+        "buttonDisabled": true
+      }
+    },
+    {
+      "name": "ssr-blocked-external",
+      "kind": "ssr",
+      "markup": {
+        "mode": "test",
+        "configured": false,
+        "hasEndpoint": false,
+        "inputDisabled": true,
+        "buttonDisabled": true,
+        "statusState": "error",
+        "statusError": "config",
+        "statusText": "This test form is not configured. Nothing is sent."
+      }
+    },
+    {
+      "name": "controller-en-no-send",
+      "kind": "controller",
+      "requests": 0,
+      "ui": {
+        "rootMode": "no-send",
+        "rootConfigured": "false",
+        "statusState": "no-send",
+        "statusError": null,
+        "statusDuplicate": null,
+        "statusRetryAfter": null,
+        "statusText": "Email delivery is not connected yet. Nothing is sent.",
+        "inputValue": "brochure-test@example.test",
+        "inputInvalid": null,
+        "inputDescribedBy": "ca-enquiry-note",
+        "inputFocusCount": 0,
+        "buttonDisabled": false,
+        "buttonText": "Request",
+        "formBusy": null
+      },
+      "stateEvents": [
+        {
+          "state": "no-send"
+        },
+        {
+          "state": "no-send"
+        }
+      ]
+    },
+    {
+      "name": "controller-es-no-send",
+      "kind": "controller",
+      "requests": 0,
+      "ui": {
+        "rootMode": "no-send",
+        "rootConfigured": "false",
+        "statusState": "no-send",
+        "statusError": null,
+        "statusDuplicate": null,
+        "statusRetryAfter": null,
+        "statusText": "El envío por correo aún no está conectado. No se envía nada.",
+        "inputValue": "brochure-test@example.test",
+        "inputInvalid": null,
+        "inputDescribedBy": "ca-enquiry-note",
+        "inputFocusCount": 0,
+        "buttonDisabled": false,
+        "buttonText": "Solicitar",
+        "formBusy": null
+      },
+      "stateEvents": [
+        {
+          "state": "no-send"
+        },
+        {
+          "state": "no-send"
+        }
+      ]
+    },
+    {
+      "name": "controller-relative-non-loopback-blocked",
+      "kind": "controller",
+      "requests": 0,
+      "ui": {
+        "rootMode": "test",
+        "rootConfigured": "true",
+        "statusState": "error",
+        "statusError": "config",
+        "statusDuplicate": null,
+        "statusRetryAfter": null,
+        "statusText": "This test form is not configured. Nothing is sent.",
+        "inputValue": "brochure-test@example.test",
+        "inputInvalid": null,
+        "inputDescribedBy": "ca-enquiry-note",
+        "inputFocusCount": 0,
+        "buttonDisabled": true,
+        "buttonText": "Request",
+        "formBusy": null
+      },
+      "stateEvents": [
+        {
+          "state": "error",
+          "code": "config"
+        },
+        {
+          "state": "error",
+          "code": "config"
+        }
+      ]
+    },
+    {
+      "name": "validation-en",
+      "kind": "controller",
+      "requests": 0,
+      "ui": {
+        "rootMode": "test",
+        "rootConfigured": "true",
+        "statusState": "error",
+        "statusError": "too-long",
+        "statusDuplicate": null,
+        "statusRetryAfter": null,
+        "statusText": "That email address is too long.",
+        "inputValue": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa@b.co",
+        "inputInvalid": "true",
+        "inputDescribedBy": "ca-enquiry-note ca-enquiry-status",
+        "inputFocusCount": 3,
+        "buttonDisabled": false,
+        "buttonText": "Request",
+        "formBusy": null
+      },
+      "stateEvents": [
+        {
+          "state": "idle"
+        },
+        {
+          "state": "error",
+          "code": "validation",
+          "validation": "required"
+        },
+        {
+          "state": "error",
+          "code": "validation",
+          "validation": "invalid"
+        },
+        {
+          "state": "error",
+          "code": "validation",
+          "validation": "too-long"
+        }
+      ]
+    },
+    {
+      "name": "validation-es",
+      "kind": "controller",
+      "requests": 0,
+      "ui": {
+        "rootMode": "test",
+        "rootConfigured": "true",
+        "statusState": "error",
+        "statusError": "too-long",
+        "statusDuplicate": null,
+        "statusRetryAfter": null,
+        "statusText": "Ese correo electrónico es demasiado largo.",
+        "inputValue": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa@b.co",
+        "inputInvalid": "true",
+        "inputDescribedBy": "ca-enquiry-note ca-enquiry-status",
+        "inputFocusCount": 3,
+        "buttonDisabled": false,
+        "buttonText": "Solicitar",
+        "formBusy": null
+      },
+      "stateEvents": [
+        {
+          "state": "idle"
+        },
+        {
+          "state": "error",
+          "code": "validation",
+          "validation": "required"
+        },
+        {
+          "state": "error",
+          "code": "validation",
+          "validation": "invalid"
+        },
+        {
+          "state": "error",
+          "code": "validation",
+          "validation": "too-long"
+        }
+      ]
+    },
+    {
+      "name": "success-en",
+      "kind": "controller",
+      "requests": [
+        {
+          "url": "http://127.0.0.1:38501/api/forms/atlas-brochure-test",
+          "method": "POST",
+          "headers": {
+            "content-type": "application/json",
+            "x-atlas-enquiry-test": "atlas-w3-enquiry-test"
+          },
+          "body": {
+            "answers": {
+              "email": "brochure-test@example.test"
+            },
+            "requestId": "w3-test-ff9a1966-26e7-41ed-95c3-aaa3bdc19bdd",
+            "website": ""
+          }
+        }
+      ],
+      "responses": [
+        {
+          "method": "POST",
+          "path": "/api/forms/atlas-brochure-test",
+          "status": 202,
+          "outcome": "accepted",
+          "email": "brochure-test@example.test",
+          "requestId": "w3-test-ff9a1966-26e7-41ed-95c3-aaa3bdc19bdd",
+          "bodyKeys": [
+            "answers",
+            "requestId",
+            "website"
+          ],
+          "answerKeys": [
+            "email"
+          ],
+          "marker": true
+        }
+      ],
+      "submissions": [
+        {
+          "receiptId": "rcpt_w3_0001",
+          "form": "atlas-brochure-test",
+          "requestId": "w3-test-ff9a1966-26e7-41ed-95c3-aaa3bdc19bdd",
+          "email": "brochure-test@example.test",
+          "behavior": "ok",
+          "page": "/"
+        }
+      ],
+      "ui": {
+        "rootMode": "test",
+        "rootConfigured": "true",
+        "statusState": "success",
+        "statusError": null,
+        "statusDuplicate": null,
+        "statusRetryAfter": null,
+        "statusText": "Test request accepted by the local sink. Nothing was sent to a real recipient.",
+        "inputValue": "",
+        "inputInvalid": null,
+        "inputDescribedBy": "ca-enquiry-note",
+        "inputFocusCount": 0,
+        "buttonDisabled": false,
+        "buttonText": "Request",
+        "formBusy": null
+      },
+      "stateEvents": [
+        {
+          "state": "idle"
+        },
+        {
+          "state": "sending",
+          "requestId": "w3-test-ff9a1966-26e7-41ed-95c3-aaa3bdc19bdd"
+        },
+        {
+          "state": "success",
+          "status": 202,
+          "receiptId": "rcpt_w3_0001",
+          "duplicate": false,
+          "requestId": "w3-test-ff9a1966-26e7-41ed-95c3-aaa3bdc19bdd"
+        }
+      ]
+    },
+    {
+      "name": "success-es",
+      "kind": "controller",
+      "requests": [
+        {
+          "url": "http://127.0.0.1:38501/api/forms/atlas-brochure-test",
+          "method": "POST",
+          "headers": {
+            "content-type": "application/json",
+            "x-atlas-enquiry-test": "atlas-w3-enquiry-test"
+          },
+          "body": {
+            "answers": {
+              "email": "brochure-test@example.test"
+            },
+            "requestId": "w3-test-51bcf7e9-4aa9-46ac-b4fb-906a6fe2415b",
+            "website": ""
+          }
+        }
+      ],
+      "responses": [
+        {
+          "method": "POST",
+          "path": "/api/forms/atlas-brochure-test",
+          "status": 202,
+          "outcome": "accepted",
+          "email": "brochure-test@example.test",
+          "requestId": "w3-test-51bcf7e9-4aa9-46ac-b4fb-906a6fe2415b",
+          "bodyKeys": [
+            "answers",
+            "requestId",
+            "website"
+          ],
+          "answerKeys": [
+            "email"
+          ],
+          "marker": true
+        }
+      ],
+      "submissions": [
+        {
+          "receiptId": "rcpt_w3_0002",
+          "form": "atlas-brochure-test",
+          "requestId": "w3-test-51bcf7e9-4aa9-46ac-b4fb-906a6fe2415b",
+          "email": "brochure-test@example.test",
+          "behavior": "ok",
+          "page": "/"
+        }
+      ],
+      "ui": {
+        "rootMode": "test",
+        "rootConfigured": "true",
+        "statusState": "success",
+        "statusError": null,
+        "statusDuplicate": null,
+        "statusRetryAfter": null,
+        "statusText": "Solicitud de prueba aceptada por el receptor local. No se envió nada a un destinatario real.",
+        "inputValue": "",
+        "inputInvalid": null,
+        "inputDescribedBy": "ca-enquiry-note",
+        "inputFocusCount": 0,
+        "buttonDisabled": false,
+        "buttonText": "Solicitar",
+        "formBusy": null
+      },
+      "stateEvents": [
+        {
+          "state": "idle"
+        },
+        {
+          "state": "sending",
+          "requestId": "w3-test-51bcf7e9-4aa9-46ac-b4fb-906a6fe2415b"
+        },
+        {
+          "state": "success",
+          "status": 202,
+          "receiptId": "rcpt_w3_0002",
+          "duplicate": false,
+          "requestId": "w3-test-51bcf7e9-4aa9-46ac-b4fb-906a6fe2415b"
+        }
+      ]
+    },
+    {
+      "name": "double-submit-suppressed",
+      "kind": "controller",
+      "requests": [
+        {
+          "url": "http://127.0.0.1:38501/api/forms/atlas-brochure-test",
+          "method": "POST",
+          "headers": {
+            "content-type": "application/json",
+            "x-atlas-enquiry-test": "atlas-w3-enquiry-test"
+          },
+          "body": {
+            "answers": {
+              "email": "slow-ok-test@example.test"
+            },
+            "requestId": "w3-test-1cba51d6-589a-4e38-b50d-16ca62a636dd",
+            "website": ""
+          }
+        }
+      ],
+      "responses": [
+        {
+          "method": "POST",
+          "path": "/api/forms/atlas-brochure-test",
+          "status": 202,
+          "outcome": "accepted",
+          "email": "slow-ok-test@example.test",
+          "requestId": "w3-test-1cba51d6-589a-4e38-b50d-16ca62a636dd",
+          "bodyKeys": [
+            "answers",
+            "requestId",
+            "website"
+          ],
+          "answerKeys": [
+            "email"
+          ],
+          "marker": true
+        }
+      ],
+      "submissions": [
+        {
+          "receiptId": "rcpt_w3_0003",
+          "form": "atlas-brochure-test",
+          "requestId": "w3-test-1cba51d6-589a-4e38-b50d-16ca62a636dd",
+          "email": "slow-ok-test@example.test",
+          "behavior": "slow-ok",
+          "page": "/"
+        }
+      ],
+      "ui": {
+        "rootMode": "test",
+        "rootConfigured": "true",
+        "statusState": "success",
+        "statusError": null,
+        "statusDuplicate": null,
+        "statusRetryAfter": null,
+        "statusText": "Test request accepted by the local sink. Nothing was sent to a real recipient.",
+        "inputValue": "",
+        "inputInvalid": null,
+        "inputDescribedBy": "ca-enquiry-note",
+        "inputFocusCount": 0,
+        "buttonDisabled": false,
+        "buttonText": "Request",
+        "formBusy": null
+      },
+      "stateEvents": [
+        {
+          "state": "idle"
+        },
+        {
+          "state": "sending",
+          "requestId": "w3-test-1cba51d6-589a-4e38-b50d-16ca62a636dd"
+        },
+        {
+          "state": "success",
+          "status": 202,
+          "receiptId": "rcpt_w3_0003",
+          "duplicate": false,
+          "requestId": "w3-test-1cba51d6-589a-4e38-b50d-16ca62a636dd"
+        }
+      ]
+    },
+    {
+      "name": "retry-recovery-503",
+      "kind": "controller",
+      "requests": [
+        {
+          "url": "http://127.0.0.1:38501/api/forms/atlas-brochure-test",
+          "method": "POST",
+          "headers": {
+            "content-type": "application/json",
+            "x-atlas-enquiry-test": "atlas-w3-enquiry-test"
+          },
+          "body": {
+            "answers": {
+              "email": "retry-test@example.test"
+            },
+            "requestId": "w3-test-7fbd0ed4-ba5e-4a77-b29b-bae523df2ef4",
+            "website": ""
+          }
+        },
+        {
+          "url": "http://127.0.0.1:38501/api/forms/atlas-brochure-test",
+          "method": "POST",
+          "headers": {
+            "content-type": "application/json",
+            "x-atlas-enquiry-test": "atlas-w3-enquiry-test"
+          },
+          "body": {
+            "answers": {
+              "email": "retry-test@example.test"
+            },
+            "requestId": "w3-test-7fbd0ed4-ba5e-4a77-b29b-bae523df2ef4",
+            "website": ""
+          }
+        }
+      ],
+      "responses": [
+        {
+          "method": "POST",
+          "path": "/api/forms/atlas-brochure-test",
+          "status": 503,
+          "outcome": "simulated first-attempt failure",
+          "email": "retry-test@example.test",
+          "requestId": "w3-test-7fbd0ed4-ba5e-4a77-b29b-bae523df2ef4",
+          "bodyKeys": [
+            "answers",
+            "requestId",
+            "website"
+          ],
+          "answerKeys": [
+            "email"
+          ],
+          "marker": true
+        },
+        {
+          "method": "POST",
+          "path": "/api/forms/atlas-brochure-test",
+          "status": 202,
+          "outcome": "accepted",
+          "email": "retry-test@example.test",
+          "requestId": "w3-test-7fbd0ed4-ba5e-4a77-b29b-bae523df2ef4",
+          "bodyKeys": [
+            "answers",
+            "requestId",
+            "website"
+          ],
+          "answerKeys": [
+            "email"
+          ],
+          "marker": true
+        }
+      ],
+      "submissions": [
+        {
+          "receiptId": "rcpt_w3_0004",
+          "form": "atlas-brochure-test",
+          "requestId": "w3-test-7fbd0ed4-ba5e-4a77-b29b-bae523df2ef4",
+          "email": "retry-test@example.test",
+          "behavior": "fail-once",
+          "page": "/"
+        }
+      ],
+      "ui": {
+        "rootMode": "test",
+        "rootConfigured": "true",
+        "statusState": "success",
+        "statusError": null,
+        "statusDuplicate": null,
+        "statusRetryAfter": null,
+        "statusText": "Test request accepted by the local sink. Nothing was sent to a real recipient.",
+        "inputValue": "",
+        "inputInvalid": null,
+        "inputDescribedBy": "ca-enquiry-note",
+        "inputFocusCount": 0,
+        "buttonDisabled": false,
+        "buttonText": "Request",
+        "formBusy": null
+      },
+      "stateEvents": [
+        {
+          "state": "idle"
+        },
+        {
+          "state": "sending",
+          "requestId": "w3-test-7fbd0ed4-ba5e-4a77-b29b-bae523df2ef4"
+        },
+        {
+          "state": "error",
+          "code": "retry",
+          "status": 503,
+          "retryAfter": null,
+          "requestId": "w3-test-7fbd0ed4-ba5e-4a77-b29b-bae523df2ef4"
+        },
+        {
+          "state": "sending",
+          "requestId": "w3-test-7fbd0ed4-ba5e-4a77-b29b-bae523df2ef4"
+        },
+        {
+          "state": "success",
+          "status": 202,
+          "receiptId": "rcpt_w3_0004",
+          "duplicate": false,
+          "requestId": "w3-test-7fbd0ed4-ba5e-4a77-b29b-bae523df2ef4"
+        }
+      ]
+    },
+    {
+      "name": "lost-response-idempotent-retry",
+      "kind": "controller",
+      "requests": [
+        {
+          "url": "http://127.0.0.1:38501/api/forms/atlas-brochure-test",
+          "method": "POST",
+          "headers": {
+            "content-type": "application/json",
+            "x-atlas-enquiry-test": "atlas-w3-enquiry-test"
+          },
+          "body": {
+            "answers": {
+              "email": "lost-response-test@example.test"
+            },
+            "requestId": "w3-test-dcec4977-4cfd-48e9-9167-100b34347d7b",
+            "website": ""
+          }
+        },
+        {
+          "url": "http://127.0.0.1:38501/api/forms/atlas-brochure-test",
+          "method": "POST",
+          "headers": {
+            "content-type": "application/json",
+            "x-atlas-enquiry-test": "atlas-w3-enquiry-test"
+          },
+          "body": {
+            "answers": {
+              "email": "lost-response-test@example.test"
+            },
+            "requestId": "w3-test-dcec4977-4cfd-48e9-9167-100b34347d7b",
+            "website": ""
+          }
+        }
+      ],
+      "responses": [
+        {
+          "method": "POST",
+          "path": "/api/forms/atlas-brochure-test",
+          "status": 503,
+          "outcome": "stored but response lost",
+          "email": "lost-response-test@example.test",
+          "requestId": "w3-test-dcec4977-4cfd-48e9-9167-100b34347d7b",
+          "bodyKeys": [
+            "answers",
+            "requestId",
+            "website"
+          ],
+          "answerKeys": [
+            "email"
+          ],
+          "marker": true
+        },
+        {
+          "method": "POST",
+          "path": "/api/forms/atlas-brochure-test",
+          "status": 202,
+          "outcome": "duplicate replay",
+          "email": "lost-response-test@example.test",
+          "requestId": "w3-test-dcec4977-4cfd-48e9-9167-100b34347d7b",
+          "bodyKeys": [
+            "answers",
+            "requestId",
+            "website"
+          ],
+          "answerKeys": [
+            "email"
+          ],
+          "marker": true
+        }
+      ],
+      "submissions": [
+        {
+          "receiptId": "rcpt_w3_0005",
+          "form": "atlas-brochure-test",
+          "requestId": "w3-test-dcec4977-4cfd-48e9-9167-100b34347d7b",
+          "email": "lost-response-test@example.test",
+          "behavior": "lost-response",
+          "page": "/"
+        }
+      ],
+      "ui": {
+        "rootMode": "test",
+        "rootConfigured": "true",
+        "statusState": "success-duplicate",
+        "statusError": null,
+        "statusDuplicate": "true",
+        "statusRetryAfter": null,
+        "statusText": "Test request accepted by the local sink. Nothing was sent to a real recipient.",
+        "inputValue": "",
+        "inputInvalid": null,
+        "inputDescribedBy": "ca-enquiry-note",
+        "inputFocusCount": 0,
+        "buttonDisabled": false,
+        "buttonText": "Request",
+        "formBusy": null
+      },
+      "stateEvents": [
+        {
+          "state": "idle"
+        },
+        {
+          "state": "sending",
+          "requestId": "w3-test-dcec4977-4cfd-48e9-9167-100b34347d7b"
+        },
+        {
+          "state": "error",
+          "code": "retry",
+          "status": 503,
+          "retryAfter": null,
+          "requestId": "w3-test-dcec4977-4cfd-48e9-9167-100b34347d7b"
+        },
+        {
+          "state": "sending",
+          "requestId": "w3-test-dcec4977-4cfd-48e9-9167-100b34347d7b"
+        },
+        {
+          "state": "success-duplicate",
+          "status": 202,
+          "receiptId": "rcpt_w3_0005",
+          "duplicate": true,
+          "requestId": "w3-test-dcec4977-4cfd-48e9-9167-100b34347d7b"
+        }
+      ]
+    },
+    {
+      "name": "duplicate-conflict-and-recovery",
+      "kind": "controller",
+      "requests": [
+        {
+          "url": "http://127.0.0.1:38501/api/forms/atlas-brochure-test",
+          "method": "POST",
+          "headers": {
+            "content-type": "application/json",
+            "x-atlas-enquiry-test": "atlas-w3-enquiry-test"
+          },
+          "body": {
+            "answers": {
+              "email": "conflict-test@example.test"
+            },
+            "requestId": "w3-test-fixed-conflict",
+            "website": ""
+          }
+        },
+        {
+          "url": "http://127.0.0.1:38501/api/forms/atlas-brochure-test",
+          "method": "POST",
+          "headers": {
+            "content-type": "application/json",
+            "x-atlas-enquiry-test": "atlas-w3-enquiry-test"
+          },
+          "body": {
+            "answers": {
+              "email": "brochure-test@example.test"
+            },
+            "requestId": "w3-test-fixed-conflict",
+            "website": ""
+          }
+        },
+        {
+          "url": "http://127.0.0.1:38501/api/forms/atlas-brochure-test",
+          "method": "POST",
+          "headers": {
+            "content-type": "application/json",
+            "x-atlas-enquiry-test": "atlas-w3-enquiry-test"
+          },
+          "body": {
+            "answers": {
+              "email": "brochure-test@example.test"
+            },
+            "requestId": "w3-test-recovered-3",
+            "website": ""
+          }
+        }
+      ],
+      "responses": [
+        {
+          "method": "POST",
+          "path": "/api/forms/atlas-brochure-test",
+          "status": 202,
+          "outcome": "accepted",
+          "email": "conflict-test@example.test",
+          "requestId": "w3-test-fixed-conflict",
+          "bodyKeys": [
+            "answers",
+            "requestId",
+            "website"
+          ],
+          "answerKeys": [
+            "email"
+          ],
+          "marker": true
+        },
+        {
+          "method": "POST",
+          "path": "/api/forms/atlas-brochure-test",
+          "status": 409,
+          "outcome": "duplicate requestId with different answer",
+          "email": "brochure-test@example.test",
+          "requestId": "w3-test-fixed-conflict",
+          "bodyKeys": [
+            "answers",
+            "requestId",
+            "website"
+          ],
+          "answerKeys": [
+            "email"
+          ],
+          "marker": true
+        },
+        {
+          "method": "POST",
+          "path": "/api/forms/atlas-brochure-test",
+          "status": 202,
+          "outcome": "accepted",
+          "email": "brochure-test@example.test",
+          "requestId": "w3-test-recovered-3",
+          "bodyKeys": [
+            "answers",
+            "requestId",
+            "website"
+          ],
+          "answerKeys": [
+            "email"
+          ],
+          "marker": true
+        }
+      ],
+      "submissions": [
+        {
+          "receiptId": "rcpt_w3_0006",
+          "form": "atlas-brochure-test",
+          "requestId": "w3-test-fixed-conflict",
+          "email": "conflict-test@example.test",
+          "behavior": "ok",
+          "page": "/"
+        },
+        {
+          "receiptId": "rcpt_w3_0007",
+          "form": "atlas-brochure-test",
+          "requestId": "w3-test-recovered-3",
+          "email": "brochure-test@example.test",
+          "behavior": "ok",
+          "page": "/"
+        }
+      ],
+      "ui": {
+        "rootMode": "test",
+        "rootConfigured": "true",
+        "statusState": "success",
+        "statusError": null,
+        "statusDuplicate": null,
+        "statusRetryAfter": null,
+        "statusText": "Test request accepted by the local sink. Nothing was sent to a real recipient.",
+        "inputValue": "",
+        "inputInvalid": null,
+        "inputDescribedBy": "ca-enquiry-note",
+        "inputFocusCount": 0,
+        "buttonDisabled": false,
+        "buttonText": "Request",
+        "formBusy": null
+      },
+      "stateEvents": [
+        {
+          "state": "idle"
+        },
+        {
+          "state": "sending",
+          "requestId": "w3-test-fixed-conflict"
+        },
+        {
+          "state": "success",
+          "status": 202,
+          "receiptId": "rcpt_w3_0006",
+          "duplicate": false,
+          "requestId": "w3-test-fixed-conflict"
+        },
+        {
+          "state": "sending",
+          "requestId": "w3-test-fixed-conflict"
+        },
+        {
+          "state": "error",
+          "code": "duplicate",
+          "status": 409,
+          "retryAfter": null,
+          "requestId": "w3-test-fixed-conflict"
+        },
+        {
+          "state": "sending",
+          "requestId": "w3-test-recovered-3"
+        },
+        {
+          "state": "success",
+          "status": 202,
+          "receiptId": "rcpt_w3_0007",
+          "duplicate": false,
+          "requestId": "w3-test-recovered-3"
+        }
+      ]
+    },
+    {
+      "name": "rate-limit-429",
+      "kind": "controller",
+      "requests": [
+        {
+          "url": "http://127.0.0.1:38501/api/forms/atlas-brochure-test",
+          "method": "POST",
+          "headers": {
+            "content-type": "application/json",
+            "x-atlas-enquiry-test": "atlas-w3-enquiry-test"
+          },
+          "body": {
+            "answers": {
+              "email": "limit-test@example.test"
+            },
+            "requestId": "w3-test-16e853b4-4f4c-47bf-bec3-3c6845df177c",
+            "website": ""
+          }
+        },
+        {
+          "url": "http://127.0.0.1:38501/api/forms/atlas-brochure-test",
+          "method": "POST",
+          "headers": {
+            "content-type": "application/json",
+            "x-atlas-enquiry-test": "atlas-w3-enquiry-test"
+          },
+          "body": {
+            "answers": {
+              "email": "limit-test@example.test"
+            },
+            "requestId": "w3-test-8b035b9a-5bb3-444f-b631-3c47db8a6303",
+            "website": ""
+          }
+        },
+        {
+          "url": "http://127.0.0.1:38501/api/forms/atlas-brochure-test",
+          "method": "POST",
+          "headers": {
+            "content-type": "application/json",
+            "x-atlas-enquiry-test": "atlas-w3-enquiry-test"
+          },
+          "body": {
+            "answers": {
+              "email": "limit-test@example.test"
+            },
+            "requestId": "w3-test-5eb2dd4d-b54d-433a-8fcf-72477f0ec466",
+            "website": ""
+          }
+        }
+      ],
+      "responses": [
+        {
+          "method": "POST",
+          "path": "/api/forms/atlas-brochure-test",
+          "status": 202,
+          "outcome": "accepted",
+          "email": "limit-test@example.test",
+          "requestId": "w3-test-16e853b4-4f4c-47bf-bec3-3c6845df177c",
+          "bodyKeys": [
+            "answers",
+            "requestId",
+            "website"
+          ],
+          "answerKeys": [
+            "email"
+          ],
+          "marker": true
+        },
+        {
+          "method": "POST",
+          "path": "/api/forms/atlas-brochure-test",
+          "status": 202,
+          "outcome": "accepted",
+          "email": "limit-test@example.test",
+          "requestId": "w3-test-8b035b9a-5bb3-444f-b631-3c47db8a6303",
+          "bodyKeys": [
+            "answers",
+            "requestId",
+            "website"
+          ],
+          "answerKeys": [
+            "email"
+          ],
+          "marker": true
+        },
+        {
+          "method": "POST",
+          "path": "/api/forms/atlas-brochure-test",
+          "status": 429,
+          "outcome": "rate limited",
+          "email": "limit-test@example.test",
+          "requestId": "w3-test-5eb2dd4d-b54d-433a-8fcf-72477f0ec466",
+          "bodyKeys": [
+            "answers",
+            "requestId",
+            "website"
+          ],
+          "answerKeys": [
+            "email"
+          ],
+          "marker": true
+        }
+      ],
+      "submissions": [
+        {
+          "receiptId": "rcpt_w3_0008",
+          "form": "atlas-brochure-test",
+          "requestId": "w3-test-16e853b4-4f4c-47bf-bec3-3c6845df177c",
+          "email": "limit-test@example.test",
+          "behavior": "ok",
+          "page": "/"
+        },
+        {
+          "receiptId": "rcpt_w3_0009",
+          "form": "atlas-brochure-test",
+          "requestId": "w3-test-8b035b9a-5bb3-444f-b631-3c47db8a6303",
+          "email": "limit-test@example.test",
+          "behavior": "ok",
+          "page": "/"
+        }
+      ],
+      "ui": {
+        "rootMode": "test",
+        "rootConfigured": "true",
+        "statusState": "error",
+        "statusError": "rate-limited",
+        "statusDuplicate": null,
+        "statusRetryAfter": "30",
+        "statusText": "Too many attempts. Please wait 30 seconds before trying again.",
+        "inputValue": "limit-test@example.test",
+        "inputInvalid": null,
+        "inputDescribedBy": "ca-enquiry-note",
+        "inputFocusCount": 0,
+        "buttonDisabled": false,
+        "buttonText": "Request",
+        "formBusy": null
+      },
+      "stateEvents": [
+        {
+          "state": "idle"
+        },
+        {
+          "state": "sending",
+          "requestId": "w3-test-16e853b4-4f4c-47bf-bec3-3c6845df177c"
+        },
+        {
+          "state": "success",
+          "status": 202,
+          "receiptId": "rcpt_w3_0008",
+          "duplicate": false,
+          "requestId": "w3-test-16e853b4-4f4c-47bf-bec3-3c6845df177c"
+        },
+        {
+          "state": "sending",
+          "requestId": "w3-test-8b035b9a-5bb3-444f-b631-3c47db8a6303"
+        },
+        {
+          "state": "success",
+          "status": 202,
+          "receiptId": "rcpt_w3_0009",
+          "duplicate": false,
+          "requestId": "w3-test-8b035b9a-5bb3-444f-b631-3c47db8a6303"
+        },
+        {
+          "state": "sending",
+          "requestId": "w3-test-5eb2dd4d-b54d-433a-8fcf-72477f0ec466"
+        },
+        {
+          "state": "error",
+          "code": "rate-limited",
+          "status": 429,
+          "retryAfter": 30,
+          "requestId": "w3-test-5eb2dd4d-b54d-433a-8fcf-72477f0ec466"
+        }
+      ]
+    },
+    {
+      "name": "honeypot-rejected",
+      "kind": "controller",
+      "requests": [
+        {
+          "url": "http://127.0.0.1:38501/api/forms/atlas-brochure-test",
+          "method": "POST",
+          "headers": {
+            "content-type": "application/json",
+            "x-atlas-enquiry-test": "atlas-w3-enquiry-test"
+          },
+          "body": {
+            "answers": {
+              "email": "brochure-test@example.test"
+            },
+            "requestId": "w3-test-99a65d55-f424-4d65-9626-98387282e470",
+            "website": "local-test-bot"
+          }
+        }
+      ],
+      "responses": [
+        {
+          "method": "POST",
+          "path": "/api/forms/atlas-brochure-test",
+          "status": 400,
+          "outcome": "honeypot rejected",
+          "email": null,
+          "requestId": "w3-test-99a65d55-f424-4d65-9626-98387282e470",
+          "bodyKeys": [
+            "answers",
+            "requestId",
+            "website"
+          ],
+          "answerKeys": null,
+          "marker": true
+        }
+      ],
+      "submissions": [],
+      "ui": {
+        "rootMode": "test",
+        "rootConfigured": "true",
+        "statusState": "error",
+        "statusError": "rejected",
+        "statusDuplicate": null,
+        "statusRetryAfter": null,
+        "statusText": "The request was not accepted. Check the email address and try again.",
+        "inputValue": "brochure-test@example.test",
+        "inputInvalid": null,
+        "inputDescribedBy": "ca-enquiry-note",
+        "inputFocusCount": 0,
+        "buttonDisabled": false,
+        "buttonText": "Request",
+        "formBusy": null
+      },
+      "stateEvents": [
+        {
+          "state": "idle"
+        },
+        {
+          "state": "sending",
+          "requestId": "w3-test-99a65d55-f424-4d65-9626-98387282e470"
+        },
+        {
+          "state": "error",
+          "code": "rejected",
+          "status": 400,
+          "retryAfter": null,
+          "requestId": "w3-test-99a65d55-f424-4d65-9626-98387282e470"
+        }
+      ]
+    },
+    {
+      "name": "unavailable-404",
+      "kind": "controller",
+      "requests": [
+        {
+          "url": "http://127.0.0.1:38501/api/forms/not-allowlisted-test",
+          "method": "POST",
+          "headers": {
+            "content-type": "application/json",
+            "x-atlas-enquiry-test": "atlas-w3-enquiry-test"
+          },
+          "body": {
+            "answers": {
+              "email": "brochure-test@example.test"
+            },
+            "requestId": "w3-test-8fd81800-83ba-47ff-9042-88f3a53bb26a",
+            "website": ""
+          }
+        }
+      ],
+      "responses": [
+        {
+          "method": "POST",
+          "path": "/api/forms/not-allowlisted-test",
+          "status": 404,
+          "outcome": "unknown form",
+          "email": null,
+          "requestId": null,
+          "bodyKeys": null,
+          "answerKeys": null,
+          "marker": true
+        }
+      ],
+      "submissions": [],
+      "ui": {
+        "rootMode": "test",
+        "rootConfigured": "true",
+        "statusState": "error",
+        "statusError": "unavailable",
+        "statusDuplicate": null,
+        "statusRetryAfter": null,
+        "statusText": "This form is not available right now. Please try again later.",
+        "inputValue": "brochure-test@example.test",
+        "inputInvalid": null,
+        "inputDescribedBy": "ca-enquiry-note",
+        "inputFocusCount": 0,
+        "buttonDisabled": false,
+        "buttonText": "Request",
+        "formBusy": null
+      },
+      "stateEvents": [
+        {
+          "state": "idle"
+        },
+        {
+          "state": "sending",
+          "requestId": "w3-test-8fd81800-83ba-47ff-9042-88f3a53bb26a"
+        },
+        {
+          "state": "error",
+          "code": "unavailable",
+          "status": 404,
+          "retryAfter": null,
+          "requestId": "w3-test-8fd81800-83ba-47ff-9042-88f3a53bb26a"
+        }
+      ]
+    },
+    {
+      "name": "persistent-500",
+      "kind": "controller",
+      "requests": [
+        {
+          "url": "http://127.0.0.1:38501/api/forms/atlas-brochure-test",
+          "method": "POST",
+          "headers": {
+            "content-type": "application/json",
+            "x-atlas-enquiry-test": "atlas-w3-enquiry-test"
+          },
+          "body": {
+            "answers": {
+              "email": "fail-test@example.test"
+            },
+            "requestId": "w3-test-b139655e-2c36-404a-9aa2-9e2a599ab291",
+            "website": ""
+          }
+        },
+        {
+          "url": "http://127.0.0.1:38501/api/forms/atlas-brochure-test",
+          "method": "POST",
+          "headers": {
+            "content-type": "application/json",
+            "x-atlas-enquiry-test": "atlas-w3-enquiry-test"
+          },
+          "body": {
+            "answers": {
+              "email": "fail-test@example.test"
+            },
+            "requestId": "w3-test-b139655e-2c36-404a-9aa2-9e2a599ab291",
+            "website": ""
+          }
+        }
+      ],
+      "responses": [
+        {
+          "method": "POST",
+          "path": "/api/forms/atlas-brochure-test",
+          "status": 500,
+          "outcome": "simulated failure",
+          "email": "fail-test@example.test",
+          "requestId": "w3-test-b139655e-2c36-404a-9aa2-9e2a599ab291",
+          "bodyKeys": [
+            "answers",
+            "requestId",
+            "website"
+          ],
+          "answerKeys": [
+            "email"
+          ],
+          "marker": true
+        },
+        {
+          "method": "POST",
+          "path": "/api/forms/atlas-brochure-test",
+          "status": 500,
+          "outcome": "simulated failure",
+          "email": "fail-test@example.test",
+          "requestId": "w3-test-b139655e-2c36-404a-9aa2-9e2a599ab291",
+          "bodyKeys": [
+            "answers",
+            "requestId",
+            "website"
+          ],
+          "answerKeys": [
+            "email"
+          ],
+          "marker": true
+        }
+      ],
+      "submissions": [],
+      "ui": {
+        "rootMode": "test",
+        "rootConfigured": "true",
+        "statusState": "error",
+        "statusError": "retry",
+        "statusDuplicate": null,
+        "statusRetryAfter": null,
+        "statusText": "The request could not be sent right now. Please try again.",
+        "inputValue": "fail-test@example.test",
+        "inputInvalid": null,
+        "inputDescribedBy": "ca-enquiry-note",
+        "inputFocusCount": 0,
+        "buttonDisabled": false,
+        "buttonText": "Request",
+        "formBusy": null
+      },
+      "stateEvents": [
+        {
+          "state": "idle"
+        },
+        {
+          "state": "sending",
+          "requestId": "w3-test-b139655e-2c36-404a-9aa2-9e2a599ab291"
+        },
+        {
+          "state": "error",
+          "code": "retry",
+          "status": 500,
+          "retryAfter": null,
+          "requestId": "w3-test-b139655e-2c36-404a-9aa2-9e2a599ab291"
+        },
+        {
+          "state": "sending",
+          "requestId": "w3-test-b139655e-2c36-404a-9aa2-9e2a599ab291"
+        },
+        {
+          "state": "error",
+          "code": "retry",
+          "status": 500,
+          "retryAfter": null,
+          "requestId": "w3-test-b139655e-2c36-404a-9aa2-9e2a599ab291"
+        }
+      ]
+    },
+    {
+      "name": "timeout-then-idempotent-recovery",
+      "kind": "controller",
+      "requests": [
+        {
+          "url": "http://127.0.0.1:38501/api/forms/atlas-brochure-test",
+          "method": "POST",
+          "headers": {
+            "content-type": "application/json",
+            "x-atlas-enquiry-test": "atlas-w3-enquiry-test"
+          },
+          "body": {
+            "answers": {
+              "email": "slow-once-test@example.test"
+            },
+            "requestId": "w3-test-df9597f1-1e41-4ba0-a177-125698641c9c",
+            "website": ""
+          }
+        },
+        {
+          "url": "http://127.0.0.1:38501/api/forms/atlas-brochure-test",
+          "method": "POST",
+          "headers": {
+            "content-type": "application/json",
+            "x-atlas-enquiry-test": "atlas-w3-enquiry-test"
+          },
+          "body": {
+            "answers": {
+              "email": "slow-once-test@example.test"
+            },
+            "requestId": "w3-test-df9597f1-1e41-4ba0-a177-125698641c9c",
+            "website": ""
+          }
+        }
+      ],
+      "responses": [
+        {
+          "method": "POST",
+          "path": "/api/forms/atlas-brochure-test",
+          "status": 202,
+          "outcome": "accepted",
+          "email": "slow-once-test@example.test",
+          "requestId": "w3-test-df9597f1-1e41-4ba0-a177-125698641c9c",
+          "bodyKeys": [
+            "answers",
+            "requestId",
+            "website"
+          ],
+          "answerKeys": [
+            "email"
+          ],
+          "marker": true
+        },
+        {
+          "method": "POST",
+          "path": "/api/forms/atlas-brochure-test",
+          "status": 202,
+          "outcome": "duplicate replay",
+          "email": "slow-once-test@example.test",
+          "requestId": "w3-test-df9597f1-1e41-4ba0-a177-125698641c9c",
+          "bodyKeys": [
+            "answers",
+            "requestId",
+            "website"
+          ],
+          "answerKeys": [
+            "email"
+          ],
+          "marker": true
+        }
+      ],
+      "submissions": [
+        {
+          "receiptId": "rcpt_w3_0010",
+          "form": "atlas-brochure-test",
+          "requestId": "w3-test-df9597f1-1e41-4ba0-a177-125698641c9c",
+          "email": "slow-once-test@example.test",
+          "behavior": "slow-once",
+          "page": "/"
+        }
+      ],
+      "ui": {
+        "rootMode": "test",
+        "rootConfigured": "true",
+        "statusState": "error",
+        "statusError": "retry",
+        "statusDuplicate": null,
+        "statusRetryAfter": null,
+        "statusText": "The request could not be sent right now. Please try again.",
+        "inputValue": "slow-once-test@example.test",
+        "inputInvalid": null,
+        "inputDescribedBy": "ca-enquiry-note",
+        "inputFocusCount": 0,
+        "buttonDisabled": false,
+        "buttonText": "Request",
+        "formBusy": null
+      },
+      "uiAfterRetry": {
+        "rootMode": "test",
+        "rootConfigured": "true",
+        "statusState": "success-duplicate",
+        "statusError": null,
+        "statusDuplicate": "true",
+        "statusRetryAfter": null,
+        "statusText": "Test request accepted by the local sink. Nothing was sent to a real recipient.",
+        "inputValue": "",
+        "inputInvalid": null,
+        "inputDescribedBy": "ca-enquiry-note",
+        "inputFocusCount": 0,
+        "buttonDisabled": false,
+        "buttonText": "Request",
+        "formBusy": null
+      },
+      "stateEvents": [
+        {
+          "state": "idle"
+        },
+        {
+          "state": "sending",
+          "requestId": "w3-test-df9597f1-1e41-4ba0-a177-125698641c9c"
+        },
+        {
+          "state": "error",
+          "code": "retry",
+          "retryAfter": null,
+          "requestId": "w3-test-df9597f1-1e41-4ba0-a177-125698641c9c"
+        },
+        {
+          "state": "sending",
+          "requestId": "w3-test-df9597f1-1e41-4ba0-a177-125698641c9c"
+        },
+        {
+          "state": "success-duplicate",
+          "status": 202,
+          "receiptId": "rcpt_w3_0010",
+          "duplicate": true,
+          "requestId": "w3-test-df9597f1-1e41-4ba0-a177-125698641c9c"
+        }
+      ]
+    },
+    {
+      "name": "sink-contract-guards",
+      "kind": "sink-probes",
+      "probes": [
+        {
+          "name": "GET is 405 with Allow: POST",
+          "status": 405,
+          "body": {
+            "error": "Only POST is accepted."
+          },
+          "expectedStatus": 405
+        },
+        {
+          "name": "unknown slug is 404",
+          "status": 404,
+          "body": {
+            "error": "This form is unavailable."
+          },
+          "expectedStatus": 404
+        },
+        {
+          "name": "missing test marker is 403",
+          "status": 403,
+          "body": {
+            "error": "This test sink only accepts marked local test requests."
+          },
+          "expectedStatus": 403
+        },
+        {
+          "name": "wrong test marker is 403",
+          "status": 403,
+          "body": {
+            "error": "This test sink only accepts marked local test requests."
+          },
+          "expectedStatus": 403
+        },
+        {
+          "name": "non-allowlisted address is 422",
+          "status": 422,
+          "body": {
+            "error": "This test sink only accepts allowlisted test addresses."
+          },
+          "expectedStatus": 422
+        },
+        {
+          "name": "requestId without w3-test prefix is 400",
+          "status": 400,
+          "body": {
+            "error": "This test sink requires a marked requestId."
+          },
+          "expectedStatus": 400
+        },
+        {
+          "name": "unknown body key is 400",
+          "status": 400,
+          "body": {
+            "error": "This form request contains unsupported data."
+          },
+          "expectedStatus": 400
+        },
+        {
+          "name": "unknown answer key is 400",
+          "status": 400,
+          "body": {
+            "error": "This form request contains unsupported data."
+          },
+          "expectedStatus": 400
+        },
+        {
+          "name": "honeypot answer is 400",
+          "status": 400,
+          "body": {
+            "error": "This form request was not accepted."
+          },
+          "expectedStatus": 400
+        },
+        {
+          "name": "invalid JSON is 400",
+          "status": 400,
+          "body": {
+            "error": "The form submission could not be read."
+          },
+          "expectedStatus": 400
+        },
+        {
+          "name": "malformed email is 400",
+          "status": 400,
+          "body": {
+            "error": "Email must be a valid email address."
+          },
+          "expectedStatus": 400
+        }
+      ],
+      "submissions": []
+    }
+  ]
+}

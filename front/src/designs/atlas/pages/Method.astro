@@ -4,7 +4,7 @@ import { bundle, townsWithListings } from "../lib/data";
 import { alternatesFor, localeFor, unitsFor } from "../lib/request";
 import { copy as copyFor } from "../lib/copy";
 import { formatDate, formatNumber, fxOf } from "../lib/model";
-import { localeHref } from "../../router";
+import { localeHrefFor } from "../../router";
 
 const locale = localeFor(Astro);
 const units = unitsFor(Astro, locale);
@@ -57,7 +57,7 @@ const sections = [
 					{section.body.map((paragraph) => <p>{paragraph}</p>)}
 				</article>
 			))}
-			<p class="ca-mono"><a href={localeHref("/listings", locale)}>{t.home.explore} →</a></p>
+			<p class="ca-mono"><a href={localeHrefFor(Astro, "/listings", locale)}>{t.home.explore} →</a></p>
 		</div>
 	</section>
 </Base>

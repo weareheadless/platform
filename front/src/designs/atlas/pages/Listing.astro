@@ -1,23 +1,23 @@
 ---
-import { bundle, listing as loadListing } from "../lib/data";
+import { bundle } from "../lib/data";
 import { localeFor, unitsFor } from "../lib/request";
-import { fxOf } from "../lib/model";
+import { fxOf, type Locale } from "../lib/model";
 import ListingView from "../components/ListingView.astro";
-import NotFound from "./NotFound.astro";
 
 const locale = localeFor(Astro);
 const units = unitsFor(Astro, locale);
-const slug = Astro.props.params?.slug ?? "";
-const answer = slug ? await loadListing(slug, locale) : null;
-if (!answer) Astro.response.status = 404;
+// The top-level catch-all resolved this dynamic entry before output; a missing entry already
+// rewrote to the 404 route. This page renders exactly the resolved published entry.
+const resolved = Astro.props.resolved as
+	| { listing: import("../lib/model").Listing; translations: { id: string; locale: string; slug: string | null }[]; fallbackLocale: string | null }
+	| undefined;
+const answer = resolved ?? null;
 const data = answer ? await bundle(locale) : null;
 const fx = data ? fxOf(data.datasets.get("fx")) : null;
 ---
 
 {
 	answer && data ? (
-		<ListingView item={answer.listing} data={data} fx={fx} units={units} locale={locale} />
-	) : (
-		<NotFound locale={locale} params={{}} path={Astro.props.path} />
-	)
+		<ListingView item={answer.listing} data={data} fx={fx} units={units} locale={locale} translations={answer.translations} />
+	) : null
 }

@@ -1,0 +1,194 @@
+<section class="ca-enquiry" data-brochure data-enquiry data-enquiry-mode="no-send" data-enquiry-configured="false" aria-labelledby="ca-enquiry-title">
+	<style>/* Costa Atlas W3 controlled enquiry form. Every rule is scoped under the Atlas design root;
+   colours and type come from the existing design tokens and no external URL is referenced. */
+html[data-design="atlas"] .ca-enquiry {
+	border: 1px solid var(--ca-line);
+	padding: 18px;
+	background: var(--ca-paper);
+	display: grid;
+	gap: 10px;
+	min-width: 0;
+	max-width: 100%;
+	box-sizing: border-box;
+}
+html[data-design="atlas"] .ca-enquiry__title {
+	margin: 0;
+}
+html[data-design="atlas"] .ca-enquiry__note {
+	margin: 0;
+	font-size: 12px;
+	line-height: 1.5;
+	color: var(--ca-ink-soft);
+	overflow-wrap: anywhere;
+}
+html[data-design="atlas"] .ca-enquiry__note[data-enquiry-config-error] {
+	color: var(--ca-coral-ink);
+}
+html[data-design="atlas"] .ca-enquiry__test-note {
+	margin: 0;
+	padding: 8px 10px;
+	border: 1px solid var(--ca-coral);
+	background: var(--ca-paper);
+	font-family: var(--ca-mono);
+	font-size: 9px;
+	line-height: 1.5;
+	letter-spacing: 0.06em;
+	text-transform: uppercase;
+	color: var(--ca-ink);
+	overflow-wrap: anywhere;
+}
+html[data-design="atlas"] .ca-enquiry form {
+	display: grid;
+	gap: 10px;
+	margin: 0;
+	min-width: 0;
+}
+html[data-design="atlas"] .ca-enquiry__field {
+	display: grid;
+	gap: 6px;
+	min-width: 0;
+}
+html[data-design="atlas"] .ca-enquiry__label {
+	font-family: var(--ca-mono);
+	font-size: 10px;
+	letter-spacing: 0.12em;
+	text-transform: uppercase;
+	color: var(--ca-ink-soft);
+}
+html[data-design="atlas"] .ca-enquiry__input {
+	width: 100%;
+	min-width: 0;
+	min-height: 44px;
+	box-sizing: border-box;
+	border: 1px solid var(--ca-line);
+	border-radius: 0;
+	background: var(--ca-ivory);
+	color: var(--ca-ink);
+	padding: 11px 12px;
+	font: inherit;
+	font-size: 16px;
+	line-height: 1.3;
+	appearance: none;
+}
+html[data-design="atlas"] .ca-enquiry__input::placeholder {
+	color: var(--ca-ink-soft);
+	opacity: 0.75;
+}
+html[data-design="atlas"] .ca-enquiry__input:hover {
+	border-color: var(--ca-ink-soft);
+}
+html[data-design="atlas"] .ca-enquiry__input:focus-visible {
+	border-color: var(--ca-ink);
+	outline: 2px solid var(--ca-coral);
+	outline-offset: 2px;
+}
+html[data-design="atlas"] .ca-enquiry__input[aria-invalid="true"] {
+	border-color: var(--ca-coral-ink);
+}
+html[data-design="atlas"] .ca-enquiry__input:disabled {
+	opacity: 0.6;
+	cursor: not-allowed;
+}
+html[data-design="atlas"] .ca-enquiry__submit {
+	justify-self: start;
+	min-height: 44px;
+	max-width: 100%;
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	padding: 12px 20px;
+	border: 1px solid var(--ca-ink);
+	border-radius: 999px;
+	background: var(--ca-ink);
+	color: var(--ca-ivory);
+	font-family: var(--ca-mono);
+	font-size: 10px;
+	letter-spacing: 0.14em;
+	text-transform: uppercase;
+	cursor: pointer;
+	transition:
+		background-color 0.2s var(--ca-ease, ease),
+		color 0.2s var(--ca-ease, ease),
+		border-color 0.2s var(--ca-ease, ease);
+}
+html[data-design="atlas"] .ca-enquiry__submit:hover:not(:disabled) {
+	background: var(--ca-coral);
+	border-color: var(--ca-coral);
+	color: var(--ca-ink);
+}
+html[data-design="atlas"] .ca-enquiry__submit:focus-visible {
+	outline: 2px solid var(--ca-coral);
+	outline-offset: 2px;
+}
+html[data-design="atlas"] .ca-enquiry__submit:disabled {
+	opacity: 0.55;
+	cursor: not-allowed;
+}
+html[data-design="atlas"] .ca-enquiry__status {
+	margin: 0;
+	min-height: 1.35em;
+	font-size: 13px;
+	line-height: 1.45;
+	color: var(--ca-ink);
+	overflow-wrap: anywhere;
+}
+html[data-design="atlas"] .ca-enquiry__status:empty {
+	display: none;
+}
+html[data-design="atlas"] .ca-enquiry__status[data-state="error"] {
+	color: var(--ca-coral-ink);
+	font-weight: 500;
+}
+html[data-design="atlas"] .ca-enquiry__status[data-state="success"],
+html[data-design="atlas"] .ca-enquiry__status[data-state="success-duplicate"] {
+	color: var(--ca-ink);
+	font-weight: 500;
+}
+html[data-design="atlas"] .ca-enquiry__honeypot {
+	position: absolute;
+	left: -9999px;
+	width: 1px;
+	height: 1px;
+	overflow: hidden;
+}
+html[data-design="atlas"] .ca-enquiry__noscript {
+	margin: 0;
+	font-family: var(--ca-mono);
+	font-size: 9px;
+	line-height: 1.5;
+	color: var(--ca-ink-soft);
+}
+@media (max-width: 560px) {
+	html[data-design="atlas"] .ca-enquiry {
+		padding: 14px;
+	}
+	html[data-design="atlas"] .ca-enquiry__submit {
+		width: 100%;
+	}
+}
+@media (prefers-reduced-motion: reduce) {
+	html[data-design="atlas"] .ca-enquiry__submit {
+		transition: none;
+	}
+}
+</style>
+	<h2 class="ca-enquiry__title ca-eyebrow ca-mono ca-mono--ink" id="ca-enquiry-title">Solicitar el folleto</h2>
+	<p class="ca-enquiry__note" id="ca-enquiry-note">El envío por correo aún no está conectado. No se envía nada.</p>
+	<form method="post" novalidate data-enquiry-form data-enquiry-locale="es">
+		<div class="ca-enquiry__field">
+			<label class="ca-enquiry__label ca-mono" for="ca-enquiry-email">Correo</label>
+			<input class="ca-enquiry__input" id="ca-enquiry-email" type="email" name="email" inputmode="email" autocomplete="email" autocapitalize="off" spellcheck="false" maxlength="254" placeholder="tu@ejemplo.com" required aria-describedby="ca-enquiry-note">
+		</div>
+		<div class="ca-enquiry__honeypot" aria-hidden="true">
+			<label>
+				Empresa
+				<input type="text" name="website" tabindex="-1" autocomplete="off">
+			</label>
+		</div>
+		<button class="ca-enquiry__submit" type="submit" data-enquiry-submit disabled>Solicitar</button>
+		<p class="ca-enquiry__status" id="ca-enquiry-status" data-enquiry-status role="status" aria-live="polite" aria-atomic="true" data-state="idle"></p>
+		<noscript><p class="ca-enquiry__noscript">Se requiere JavaScript para enviar este formulario.</p></noscript>
+	</form>
+</section>
+
+<script type="module" src="EnquiryForm.astro?astro&type=script&index=0&lang.ts"></script>

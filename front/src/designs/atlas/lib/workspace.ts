@@ -115,6 +115,7 @@ type Bootstrap = {
 		statusUnknown: string;
 		noHood: string;
 		noPin: string;
+		locationPrecision: string;
 		aroundNote: string;
 		openListing: string;
 		compare: string;
@@ -1282,6 +1283,7 @@ export function initWorkspace() {
 			const caption = el("figcaption", "cw__hero-cap");
 			caption.append(el("span", undefined, card.town));
 			caption.append(el("span", "cw__num", COORDS(card) ?? data.strings.noPin));
+			caption.append(el("span", "cw__hero-precision", data.strings.locationPrecision));
 			figure.append(caption);
 			hero.replaceWith(figure);
 		}

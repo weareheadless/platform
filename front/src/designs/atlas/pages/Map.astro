@@ -9,9 +9,9 @@
 import Base from "../../../layouts/Base.astro";
 import { bundle, townsWithListings } from "../lib/data";
 import { alternatesFor, localeFor, unitsFor } from "../lib/request";
-import { copy as copyFor } from "../lib/copy";
+import { copy as copyFor, locationPrecisionNote } from "../lib/copy";
 import { formatDate, formatMoney, formatNumber, fxOf, mapPoints, perAreaCurrency, perAreaValue, perSqm } from "../lib/model";
-import { localeHref } from "../../router";
+import { localeHrefFor } from "../../router";
 import AtlasMap from "../components/Map.astro";
 import Photo from "../components/Photo.astro";
 import { cityOfDev, explorerCities } from "../lib/explorer";
@@ -53,9 +53,9 @@ const devHref = (card: { slug: string }) => {
 	if (city) query.set("city", city.slug);
 	if (hood) query.set("hood", hood);
 	query.set("dev", card.slug);
-	return `${localeHref("/map", locale)}?${query.toString()}`;
+	return `${localeHrefFor(Astro, "/map", locale)}?${query.toString()}`;
 };
-const homeHref = localeHref("/map", locale);
+const homeHref = localeHrefFor(Astro, "/map", locale);
 // A coordinate is all the map needs: ?lat=&lon=&zoom=&pitch= eases the camera there.
 const latParam = Number(Astro.url.searchParams.get("lat"));
 const lonParam = Number(Astro.url.searchParams.get("lon"));
@@ -103,6 +103,7 @@ const stillPin = selected && selected.lng !== null && selected.lat !== null ? { 
 							{figures.listings} {t.common.listings} · {figures.towns} {t.common.towns}{figures.fx ? ` · ${figures.fx}` : ""}
 						</p>
 					)}
+					<p class="ca-mono ca-location-note" data-location-precision="unknown">{locationPrecisionNote(t)}</p>
 					<ol class="ca-town-index">
 						<li>
 							<a href={homeHref} aria-current={city ? undefined : "page"}>

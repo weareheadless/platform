@@ -79,6 +79,7 @@ export default shim;`;
 					if (url.pathname === "/_image") return await proxyImage(req, res, url, site);
 					if (url.pathname.startsWith("/_emdash/api/media/file/")) return await proxyMedia(req, res, url, site);
 					if (url.pathname === "/atlas-world-preview/block.json") return await servePreviewFixture(req, res);
+					if (url.pathname === "/_front/front-routes.json") return await serveFrontRoutes(req, res);
 					if (url.pathname.startsWith("/atlas-map/")) return await serveAsset(req, res, url, assetsDir, manifest);
 				} catch (error) {
 					res.statusCode = 502;
@@ -89,6 +90,21 @@ export default shim;`;
 			});
 		},
 	};
+}
+
+async function serveFrontRoutes(req, res) {
+	const file = new URL("../../front-routes.json", import.meta.url);
+	if (!existsSync(file)) {
+		res.statusCode = 404;
+		res.end("not found");
+		return;
+	}
+	const body = readFileSync(file);
+	res.setHeader("content-type", "application/json; charset=utf-8");
+	res.setHeader("cache-control", "no-cache");
+	res.setHeader("content-length", String(body.length));
+	if (req.method === "HEAD") return res.end();
+	res.end(body);
 }
 
 async function proxyImage(req, res, url, site) {

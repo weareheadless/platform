@@ -4,7 +4,7 @@ import { bundle, townsWithListings } from "../lib/data";
 import { alternatesFor, localeFor, unitsFor } from "../lib/request";
 import { copy as copyFor } from "../lib/copy";
 import { displayUsd, formatArea, formatMoney, formatNumber, fxOf, hundredKBuys, perSqm } from "../lib/model";
-import { localeHref } from "../../router";
+import { localeHrefFor } from "../../router";
 
 const locale = localeFor(Astro);
 const units = unitsFor(Astro, locale);
@@ -34,7 +34,7 @@ const withFacts = towns.filter((town) => town.place?.facts);
 			const median = displayUsd(town.place?.facts?.price_from_usd?.median ?? null, units, fx);
 			const sqm = displayUsd(perSqm(town.place), units, fx);
 			return (
-				<a class="ca-town-row" href={localeHref(`/towns/${town.slug}`, locale)}>
+				<a class="ca-town-row" href={localeHrefFor(Astro, `/towns/${town.routeSlug}`, locale)}>
 					<span class="ca-town-row__name">{town.name}</span>
 					<span class="ca-num">{formatNumber(town.listings.length, locale)}</span>
 					<span class="ca-num">{median.value !== null ? formatMoney(median.value, median.currency, locale) : "—"}</span>

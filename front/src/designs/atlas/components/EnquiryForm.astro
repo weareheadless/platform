@@ -1,0 +1,136 @@
+---
+/**
+ * W3 controlled enquiry (brochure) form.
+ *
+ * Default: no-send. The honest note says nothing is sent and the controller never requests
+ * anything. Only an explicit `mode="test"` with an allowlisted loopback endpoint renders the
+ * test-sink path; a non-allowlisted endpoint fails closed. Submission is a same-origin/loopback
+ * `POST /api/forms/<slug>` JSON request following the platform contract
+ * `{ answers: { email }, requestId, website }` with the test marker in `x-atlas-enquiry-test`
+ * and the `w3-test-` request id prefix. Styling is scoped in `design-enquiry.css`.
+ */
+import enquiryCss from "../design-enquiry.css?raw";
+import {
+	allowedEnquiryEndpoint,
+	ENQUIRY_EMAIL_MAX,
+	ENQUIRY_MARKER,
+	enquiryCopy,
+	type EnquiryMode,
+} from "../lib/enquiry";
+
+interface Props {
+	locale?: "en" | "es";
+	/** Stable DOM id prefix; set a distinct value if more than one form is rendered. */
+	id?: string;
+	/** `no-send` is the default. `test` requires an allowlisted loopback endpoint. */
+	mode?: EnquiryMode;
+	endpoint?: string | null;
+	marker?: string;
+}
+
+const locale = Astro.props.locale === "es" ? "es" : "en";
+const uid = String(Astro.props.id ?? "ca-enquiry").replace(/[^a-zA-Z0-9_-]/g, "") || "ca-enquiry";
+const mode: EnquiryMode = Astro.props.mode === "test" ? "test" : "no-send";
+const copy = enquiryCopy(locale);
+// Shape check only here; the browser controller re-checks loopback against the actual page
+// hostname, and the sink independently enforces its own allowlist and marker.
+const endpointCheck =
+	mode === "test"
+		? allowedEnquiryEndpoint(Astro.props.endpoint, mode, { pageHostname: "127.0.0.1" })
+		: ({ ok: false, reason: "mode" } as const);
+const configured = mode === "test" && endpointCheck.ok;
+const blocked = mode === "test" && !endpointCheck.ok;
+const endpoint = configured ? endpointCheck.endpoint : "";
+const marker = Astro.props.marker ?? ENQUIRY_MARKER;
+const noteId = `${uid}-note`;
+const statusId = `${uid}-status`;
+const emailId = `${uid}-email`;
+const titleId = `${uid}-title`;
+---
+
+<section
+	class="ca-enquiry"
+	data-brochure
+	data-enquiry
+	data-enquiry-mode={mode}
+	data-enquiry-configured={configured ? "true" : "false"}
+	data-enquiry-endpoint={configured ? endpoint : undefined}
+	data-enquiry-marker={configured ? marker : undefined}
+	aria-labelledby={titleId}
+>
+	<style is:inline set:html={enquiryCss} />
+	<h2 class="ca-enquiry__title ca-eyebrow ca-mono ca-mono--ink" id={titleId}>{copy.title}</h2>
+	{
+		mode === "no-send" ? (
+			<p class="ca-enquiry__note" id={noteId}>{copy.noteNoSend}</p>
+		) : blocked ? (
+			<p class="ca-enquiry__note" id={noteId} data-enquiry-config-error>{copy.configError}</p>
+		) : (
+			<p class="ca-enquiry__test-note" id={noteId} data-enquiry-test-note>{copy.testNote}</p>
+		)
+	}
+	<form method="post" novalidate data-enquiry-form data-enquiry-locale={locale}>
+		<div class="ca-enquiry__field">
+			<label class="ca-enquiry__label ca-mono" for={emailId}>{copy.emailLabel}</label>
+			<input
+				class="ca-enquiry__input"
+				id={emailId}
+				type="email"
+				name="email"
+				inputmode="email"
+				autocomplete="email"
+				autocapitalize="off"
+				spellcheck="false"
+				maxlength={ENQUIRY_EMAIL_MAX}
+				placeholder={copy.placeholder}
+				required
+				aria-describedby={noteId}
+				disabled={blocked ? true : undefined}
+			/>
+		</div>
+		<div class="ca-enquiry__honeypot" aria-hidden="true">
+			<label>
+				{copy.honeypot}
+				<input type="text" name="website" tabindex="-1" autocomplete="off" />
+			</label>
+		</div>
+		<button class="ca-enquiry__submit" type="submit" data-enquiry-submit disabled>{copy.send}</button>
+		<p
+			class="ca-enquiry__status"
+			id={statusId}
+			data-enquiry-status
+			role="status"
+			aria-live="polite"
+			aria-atomic="true"
+			data-state={blocked ? "error" : "idle"}
+			data-error={blocked ? "config" : undefined}
+		>{blocked ? copy.configError : ""}</p>
+		<noscript><p class="ca-enquiry__noscript">{copy.jsRequired}</p></noscript>
+	</form>
+</section>
+
+<script>
+	import { wireEnquiryForm } from "../lib/enquiry";
+
+	for (const form of document.querySelectorAll<HTMLFormElement>("[data-enquiry-form]")) {
+		const root = form.closest<HTMLElement>("[data-enquiry]");
+		if (!root) continue;
+		const input = form.querySelector<HTMLInputElement>('input[name="email"]');
+		const button = form.querySelector<HTMLButtonElement>("[data-enquiry-submit]");
+		const status = form.querySelector<HTMLElement>("[data-enquiry-status]");
+		const honeypot = form.querySelector<HTMLInputElement>('input[name="website"]');
+		if (!input || !button || !status) continue;
+		const mode = root.dataset.enquiryMode === "test" ? "test" : "no-send";
+		const endpoint = root.dataset.enquiryEndpoint ?? null;
+		const marker = root.dataset.enquiryMarker ?? undefined;
+		wireEnquiryForm(
+			{ form, input, button, status, honeypot } as unknown as Parameters<typeof wireEnquiryForm>[0],
+			{
+				locale: form.dataset.enquiryLocale === "es" ? "es" : "en",
+				mode,
+				endpoint,
+				marker,
+			},
+		);
+	}
+</script>

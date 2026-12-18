@@ -1,0 +1,333 @@
+{
+  "at": "2026-12-18T20:04:32.816Z",
+  "base": "http://127.0.0.1:4348",
+  "total": 40,
+  "passed": 40,
+  "failed": 0,
+  "evidence": {
+    "localeLinks": {
+      "en": {
+        "detail": "/listings/muwan",
+        "allListingHrefs": [
+          "/listings/muwan",
+          "/listings/muwan",
+          "/listings/404-tulum",
+          "/listings/aak-g01",
+          "/listings/adhonai",
+          "/listings/afrodita",
+          "/listings/akasha",
+          "/listings/akua",
+          "/listings/akua-reserve",
+          "/listings/aldea-om",
+          "/listings/amari-tulum",
+          "/listings/amira-district",
+          "/listings/amour-by-giada",
+          "/listings/angelique"
+        ],
+        "langSwitch": [
+          "/es/explore?town=tulum&sort=name&dev=muwan",
+          "/es/explore?town=tulum&sort=name&dev=muwan"
+        ],
+        "crumbs": [
+          "/explore",
+          "/explore?town=tulum&sort=name&city=tulum"
+        ],
+        "canonical": "http://127.0.0.1:4349/explore",
+        "alternates": [
+          {
+            "hreflang": "en",
+            "href": "http://127.0.0.1:4349/explore"
+          },
+          {
+            "hreflang": "es",
+            "href": "http://127.0.0.1:4349/es/explore"
+          },
+          {
+            "hreflang": "x-default",
+            "href": "http://127.0.0.1:4349/explore"
+          }
+        ]
+      },
+      "es": {
+        "lang": "es",
+        "detail": "/es/listings/muwan",
+        "allListingHrefs": [
+          "/es/listings/muwan",
+          "/es/listings/muwan",
+          "/es/listings/404-tulum",
+          "/es/listings/aak-g01",
+          "/es/listings/adhonai",
+          "/es/listings/afrodita",
+          "/es/listings/akasha",
+          "/es/listings/akua",
+          "/es/listings/akua-reserve",
+          "/es/listings/aldea-om",
+          "/es/listings/amari-tulum",
+          "/es/listings/amira-district",
+          "/es/listings/amour-by-giada",
+          "/es/listings/angelique"
+        ],
+        "langSwitch": [
+          "/explore?town=tulum&sort=name&dev=muwan",
+          "/explore?town=tulum&sort=name&dev=muwan"
+        ],
+        "crumbs": [
+          "/es/explore",
+          "/es/explore?town=tulum&sort=name&city=tulum"
+        ],
+        "h1": "Muwan"
+      },
+      "entryEn": [
+        "/explore?city=tulum",
+        "/explore?city=playa-del-carmen"
+      ],
+      "entryEs": [
+        "/es/explore?city=tulum",
+        "/es/explore?city=playa-del-carmen"
+      ]
+    },
+    "detailEnquiry": {
+      "exists": true,
+      "mode": "no-send",
+      "configured": "false",
+      "endpoint": null,
+      "brochureHook": true,
+      "wired": "no-send",
+      "note": "Email delivery is not connected yet. Nothing is sent.",
+      "title": "Request the brochure",
+      "inputId": "ca-enquiry-email",
+      "labelFor": "ca-enquiry-email",
+      "buttonText": "Request",
+      "statusRole": "status",
+      "statusLive": "polite",
+      "oldBrochureMarkup": 0,
+      "stylesheetCount": 2
+    },
+    "afterSubmit": {
+      "value": "w3-test-visitor@example.test",
+      "status": "Email delivery is not connected yet. Nothing is sent.",
+      "state": "no-send",
+      "buttonDisabled": false,
+      "url": "/listings/muwan"
+    },
+    "warmOpening": {
+      "active": true,
+      "phase": "approach",
+      "elapsedS": 1.603,
+      "durationS": 15.6,
+      "progress": 0.10275000000038209,
+      "waitingForScenery": false,
+      "held": false,
+      "heldReason": null,
+      "interruptedBy": null,
+      "pinProgress": 0,
+      "pinsVisible": false,
+      "restView": "listing",
+      "redirects": 0,
+      "paused": false,
+      "reducedMotion": false
+    }
+  },
+  "results": [
+    {
+      "label": "initial Explore SSR view + rows",
+      "pass": true,
+      "detail": "{\"h1\":\"Tulum\",\"rows\":[\"404-tulum\",\"aak-g01\",\"adhonai\"]}"
+    },
+    {
+      "label": "initial history.state carries atlasExplore key/slug",
+      "pass": true,
+      "detail": "{\"slug\":null,\"pose\":null,\"key\":\"/explore?town=tulum&sort=name\"}"
+    },
+    {
+      "label": "no world runtime/Three requested before engagement",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "label": "row click pushes history and selects listing A",
+      "pass": true,
+      "detail": "{\"url\":\"?town=tulum&sort=name&dev=404-tulum\",\"title\":\"404 Tulum\",\"selected\":\"404-tulum\",\"stateSlug\":\"404-tulum\",\"summary\":\"404 Tulum · $429,000\",\"hasDev\":true}"
+    },
+    {
+      "label": "second selection updates URL/state without reload",
+      "pass": true,
+      "detail": "{\"url\":\"?town=tulum&sort=name&dev=aak-g01\",\"title\":\"AAK G01\",\"selected\":\"aak-g01\",\"summary\":\"AAK G01 · MXN 2,600,000\",\"stateSlug\":\"aak-g01\"}"
+    },
+    {
+      "label": "in-place selections did not navigate the document",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "label": "Back restores selection A and keeps filters",
+      "pass": true,
+      "detail": "{\"url\":\"?town=tulum&sort=name&dev=404-tulum\",\"title\":\"404 Tulum\",\"selected\":\"404-tulum\",\"filters\":{\"town\":\"tulum\",\"sort\":\"name\"}}"
+    },
+    {
+      "label": "Back again restores unselected scope",
+      "pass": true,
+      "detail": "{\"url\":\"?town=tulum&sort=name\",\"title\":\"Tulum\",\"selected\":\"\",\"summary\":\"12 of 145 listings\"}"
+    },
+    {
+      "label": "Forward twice restores selection B",
+      "pass": true,
+      "detail": "{\"selected\":\"aak-g01\",\"title\":\"AAK G01\",\"url\":\"?town=tulum&sort=name&dev=aak-g01\"}"
+    },
+    {
+      "label": "reload/share URL keeps selected listing and SSR view",
+      "pass": true,
+      "detail": "{\"selected\":\"aak-g01\",\"title\":\"AAK G01\",\"url\":\"?town=tulum&sort=name&dev=aak-g01\",\"stateSlug\":\"aak-g01\",\"rows\":12}"
+    },
+    {
+      "label": "invalid dev is dropped and reported honestly",
+      "pass": true,
+      "detail": "{\"selected\":\"\",\"title\":\"Tulum\",\"dropped\":\"Invalid values ignored: dev=not-a-real-listing\",\"rows\":12,\"summary\":\"12 of 145 listings\"}"
+    },
+    {
+      "label": "keyboard Enter on a row link selects in place",
+      "pass": true,
+      "detail": "{\"selected\":\"404-tulum\",\"url\":\"?town=tulum&sort=name&dev=404-tulum\"}"
+    },
+    {
+      "label": "no page errors or form requests during history checks",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "label": "EN Explore detail/listing links are unprefixed default-locale paths",
+      "pass": true,
+      "detail": "{\"detail\":\"/listings/muwan\",\"sample\":[\"/listings/muwan\",\"/listings/muwan\"]}"
+    },
+    {
+      "label": "EN→ES language switch preserves full query string",
+      "pass": true,
+      "detail": "[\"/es/explore?town=tulum&sort=name&dev=muwan\",\"/es/explore?town=tulum&sort=name&dev=muwan\"]"
+    },
+    {
+      "label": "ES Explore detail/listing links are under /es",
+      "pass": true,
+      "detail": "{\"lang\":\"es\",\"detail\":\"/es/listings/muwan\",\"sample\":[\"/es/listings/muwan\",\"/es/listings/muwan\"]}"
+    },
+    {
+      "label": "ES→EN language switch preserves full query string",
+      "pass": true,
+      "detail": "[\"/explore?town=tulum&sort=name&dev=muwan\",\"/explore?town=tulum&sort=name&dev=muwan\"]"
+    },
+    {
+      "label": "ES breadcrumb links stay in /es",
+      "pass": true,
+      "detail": "[\"/es/explore\",\"/es/explore?town=tulum&sort=name&city=tulum\"]"
+    },
+    {
+      "label": "Explore entry city links follow site locale paths",
+      "pass": true,
+      "detail": "{\"en\":[\"/explore?city=tulum\",\"/explore?city=playa-del-carmen\"],\"es\":[\"/es/explore?city=tulum\",\"/es/explore?city=playa-del-carmen\"]}"
+    },
+    {
+      "label": "unknown city query stays an honest not-published message without fake rows",
+      "pass": true,
+      "detail": "rows=0"
+    },
+    {
+      "label": "world not requested before engagement, requested after activation",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "label": "selected subject exposes real detail link",
+      "pass": true,
+      "detail": "/listings/muwan"
+    },
+    {
+      "label": "detail is real SSR with no world mount/resources",
+      "pass": true,
+      "detail": "h1=Muwan resources=0"
+    },
+    {
+      "label": "detail back link preserves filters + selection",
+      "pass": true,
+      "detail": "/explore?town=tulum&sort=name&dev=muwan"
+    },
+    {
+      "label": "listing mounts EnquiryForm in default no-send mode with no endpoint",
+      "pass": true,
+      "detail": "{\"exists\":true,\"mode\":\"no-send\",\"configured\":\"false\",\"endpoint\":null,\"brochureHook\":true,\"wired\":\"no-send\",\"note\":\"Email delivery is not connected yet. Nothing is sent.\",\"title\":\"Request the brochure\",\"inputId\":\"ca-enquiry-email\",\"labelFor\":\"ca-enquiry-email\",\"buttonText\":\"Request\",\"statusRole\":\"status\",\"statusLive\":\"polite\",\"oldBrochureMarkup\":0,\"stylesheetCount\":2}"
+    },
+    {
+      "label": "enquiry wired no-send, label tied to input, polite status",
+      "pass": true,
+      "detail": "{\"wired\":\"no-send\",\"inputId\":\"ca-enquiry-email\",\"labelFor\":\"ca-enquiry-email\",\"note\":\"Email delivery is not connected yet. Nothing is sent.\"}"
+    },
+    {
+      "label": "old .ca-brochure markup removed from listing page",
+      "pass": true,
+      "detail": "remaining=0"
+    },
+    {
+      "label": "no-send enquiry press makes zero requests (no real lead/spend)",
+      "pass": true,
+      "detail": "form=0 nonGet=0"
+    },
+    {
+      "label": "no-send enquiry shows honest note, keeps input and page",
+      "pass": true,
+      "detail": "{\"value\":\"w3-test-visitor@example.test\",\"status\":\"Email delivery is not connected yet. Nothing is sent.\",\"state\":\"no-send\",\"buttonDisabled\":false,\"url\":\"/listings/muwan\"}"
+    },
+    {
+      "label": "detail return restores Explore query/selection/rows",
+      "pass": true,
+      "detail": "{\"url\":\"/explore?town=tulum&sort=name&dev=muwan\",\"selected\":\"muwan\",\"title\":\"Muwan\",\"rows\":12,\"sheet\":\"open\",\"summary\":\"Muwan · MXN 2,887,500\"}"
+    },
+    {
+      "label": "returned world restores saved camera pose",
+      "pass": true,
+      "detail": "{\"x\":140,\"y\":72,\"z\":310,\"headingDeg\":37.5,\"pitchDeg\":-12} vs {\"x\":140,\"y\":72,\"z\":310,\"headingDeg\":37.5,\"pitchDeg\":-12}"
+    },
+    {
+      "label": "returned world keeps selected listing",
+      "pass": true,
+      "detail": "muwan"
+    },
+    {
+      "label": "returned world skips the opening shot",
+      "pass": true,
+      "detail": "null"
+    },
+    {
+      "label": "warm revisit plays the bounded opening (restore not passed from session pose)",
+      "pass": true,
+      "detail": "{\"active\":true,\"phase\":\"approach\",\"elapsedS\":1.603,\"durationS\":15.6,\"progress\":0.10275000000038209,\"waitingForScenery\":false,\"held\":false,\"heldReason\":null,\"interruptedBy\":null,\"pinProgress\":0,\"pinsVisible\":false,\"restView\":\"listing\",\"redirects\":0,\"paused\":false,\"reducedMotion\":false}"
+    },
+    {
+      "label": "page receives opening-start/first-paint events",
+      "pass": true,
+      "detail": "[\"mount\",\"loading\",\"opening-start\",\"first-paint\",\"opening-start\"]"
+    },
+    {
+      "label": "skipOpening settles the opening",
+      "pass": true,
+      "detail": "{\"active\":false,\"phase\":\"end\",\"elapsedS\":15.6,\"durationS\":15.6,\"progress\":1,\"waitingForScenery\":false,\"held\":false,\"heldReason\":null,\"interruptedBy\":null,\"pinProgress\":0,\"pinsVisible\":false,\"restView\":\"listing\",\"redirects\":0,\"paused\":false,\"reducedMotion\":false}"
+    },
+    {
+      "label": "no page errors, form posts or non-GET requests in detail/return/warm flow",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "label": "phone sheet collapses and persists in session storage",
+      "pass": true,
+      "detail": "{\"sheet\":\"closed\",\"stored\":\"true\",\"expanded\":\"false\",\"overflow\":0}"
+    },
+    {
+      "label": "collapsed sheet state survives reload",
+      "pass": true,
+      "detail": "{\"sheet\":\"closed\",\"expanded\":\"false\",\"bodyHidden\":true,\"stageH\":363}"
+    },
+    {
+      "label": "phone selection while collapsed expands the sheet, updates summary, keeps stage size/overflow",
+      "pass": true,
+      "detail": "{\"sheet\":\"open\",\"expanded\":\"true\",\"bodyHidden\":false,\"summary\":\"404 Tulum · $429,000\",\"selected\":\"404-tulum\",\"overflow\":0,\"stageH\":363}"
+    }
+  ]
+}

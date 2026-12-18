@@ -30,8 +30,8 @@
  */
 
 type ContentSeo = { title?: string | null; description?: string | null; image?: string | null; canonical?: string | null; noIndex?: boolean };
-import { buildSeoImageUrl, resolveSeoCanonicalUrl } from "./media-url.js";
-import { getEntryTitleField } from "./title-field.js";
+import { buildSeoImageUrl, resolveSeoCanonicalUrl } from "./media-url.ts";
+import { getEntryTitleField } from "./title-field.ts";
 
 
 const TRAILING_SLASH_RE = /\/$/;

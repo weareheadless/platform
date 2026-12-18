@@ -4,6 +4,7 @@ import { defineConfig, fontProviders } from "astro/config";
 import { Features } from "lightningcss";
 import { cpSync, existsSync, readdirSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
+import { atlasWorldV4Package } from "./scripts/atlas-world-v4/astro-integration.mjs";
 
 const kit = (file) => fileURLToPath(new URL(`./src/kit/${file}`, import.meta.url));
 // P07a: repo-local Three.js pin for the default-off B preview adapter only. Resolved by alias
@@ -34,6 +35,95 @@ const baseFonts = [
 ];
 
 /**
+ * Native platform front conventions (W1, reconciled locally with the current WeAreHeadless
+ * front):
+ *  - `contentContract` in package.json is written into dist/content-contract.txt and compiled
+ *    into the kit as `__WH_CONTENT_CONTRACT__`, so the build calls the contract it declares.
+ *    Atlas reads content-v2; the live engine serves content-v2 per platform docs/CONTENT-V2.md.
+ *  - `front-routes.json` lists source-owned static public pages for the engine sitemap; it is
+ *    copied to dist/client/_front/front-routes.json. Dynamic listing/town routes are served by
+ *    the Atlas design pages and the engine's content sitemap, not this static manifest.
+ */
+const { contentContract } = JSON.parse(readFileSync(fileURLToPath(new URL("./package.json", import.meta.url)), "utf8"));
+if (typeof contentContract !== "string" || contentContract.trim() === "") {
+	throw new Error("front/package.json declares no contentContract: a build must say which content contract it reads");
+}
+
+function contentContractFile() {
+	let outDir;
+	return {
+		name: "wh-content-contract",
+		hooks: {
+			"astro:config:done": ({ config }) => {
+				outDir = config.outDir;
+			},
+			"astro:build:done": async ({ logger }) => {
+				const { writeFile } = await import("node:fs/promises");
+				await writeFile(new URL("content-contract.txt", outDir), `${contentContract}\n`, "utf8");
+				logger.info(`content contract ${contentContract} written to dist/content-contract.txt`);
+			},
+		},
+	};
+}
+
+function frontRoutes() {
+	const source = fileURLToPath(new URL("./front-routes.json", import.meta.url));
+	const routePath = (value) => typeof value === "string" && value.startsWith("/") && !value.startsWith("//") && !/[?#\s]/.test(value) && !value.split("/").includes("..");
+	if (!existsSync(source)) return { name: "wh-front-routes", hooks: {} };
+	const parsed = JSON.parse(readFileSync(source, "utf8"));
+	if (!parsed || typeof parsed !== "object" || parsed.version !== 1 || !Array.isArray(parsed.routes)) {
+		throw new Error('front-routes.json must be an object with "version": 1 and a "routes" array');
+	}
+	const seen = new Set();
+	const routes = [];
+	for (const [index, entry] of parsed.routes.entries()) {
+		if (!entry || typeof entry !== "object" || !routePath(entry.path)) {
+			throw new Error(`front-routes.json route ${index} needs a site-relative "path" (no query, hash or whitespace)`);
+		}
+		if (seen.has(entry.path)) throw new Error(`front-routes.json lists ${entry.path} twice`);
+		seen.add(entry.path);
+		const route = { path: entry.path };
+		if (entry.alternates !== undefined) {
+			if (!entry.alternates || typeof entry.alternates !== "object" || Array.isArray(entry.alternates)) {
+				throw new Error(`front-routes.json route ${entry.path} has "alternates" that is not an object`);
+			}
+			const alternates = {};
+			for (const [lang, href] of Object.entries(entry.alternates)) {
+				if (!/^(?:x-default|[a-z]{2,3}(?:-[a-z0-9]{2,8})*)$/i.test(lang) || !routePath(href)) {
+					throw new Error(`front-routes.json route ${entry.path} has an invalid alternate ${JSON.stringify(lang)}: ${JSON.stringify(href)}`);
+				}
+				alternates[lang] = href;
+			}
+			if (Object.keys(alternates).length) route.alternates = alternates;
+		}
+		routes.push(route);
+	}
+	for (const route of routes) {
+		for (const [lang, href] of Object.entries(route.alternates ?? {})) {
+			if (!seen.has(href)) throw new Error(`front-routes.json route ${route.path} alternate ${lang} points at ${href}, which is not listed in routes`);
+		}
+	}
+	const manifest = { version: 1, routes };
+	const text = `${JSON.stringify(manifest, null, "\t")}\n`;
+	let outDir;
+	return {
+		name: "wh-front-routes",
+		hooks: {
+			"astro:config:done": ({ config }) => {
+				outDir = config.outDir;
+			},
+			"astro:build:done": async ({ logger }) => {
+				const { mkdir, writeFile } = await import("node:fs/promises");
+				const dir = new URL("client/_front/", outDir);
+				await mkdir(dir, { recursive: true });
+				await writeFile(new URL("front-routes.json", dir), text, "utf8");
+				logger.info(`front routes manifest written to dist/client/_front/front-routes.json (${manifest.routes.length} routes)`);
+			},
+		},
+	};
+}
+
+/**
  * The public site: the owner's pages. Built once per front version and never rebuilt by an
  * engine release. It reads content only through the engine's content contract: "emdash" and
  * "emdash/ui" resolve to the front's own kit (src/kit), not to EmDash.
@@ -44,7 +134,10 @@ export default defineConfig({
 	build: { assets: "_front", inlineStylesheets: "always" },
 	image: { layout: "constrained", responsiveStyles: true },
 	vite: {
-		define: { "import.meta.env.ATLAS_PREVIEW": JSON.stringify(process.env.ATLAS_PREVIEW === "1") },
+		define: {
+			"import.meta.env.ATLAS_PREVIEW": JSON.stringify(process.env.ATLAS_PREVIEW === "1"),
+			__WH_CONTENT_CONTRACT__: JSON.stringify(contentContract),
+		},
 		plugins: [{
 			name: "atlas-world-release-paths",
 			apply: "build",
@@ -59,9 +152,8 @@ export default defineConfig({
 				{ find: /^emdash$/, replacement: kit("emdash.ts") },
 				{ find: /^emdash\/ui$/, replacement: kit("ui.ts") },
 				{ find: /^emdash\/page$/, replacement: kit("page.ts") },
-				// Content contract v2 (locale-aware, filtered reads). A design imports this
-				// explicitly; the "emdash" above stays on v1, so nothing changes for a page
-				// that does not ask for it.
+				// Explicit low-level content-v2 adapter with the published envelopes; the primary
+				// "emdash" kit above is contract-aware and exposes the released-kit v2 surface.
 				{ find: /^emdash\/content-v2$/, replacement: kit("content-v2.ts") },
 				{ find: /^three$/, replacement: threeB },
 			],
@@ -70,6 +162,9 @@ export default defineConfig({
 		ssr: { optimizeDeps: { include: ["astro-iconset/components"] } },
 	},
 	integrations: [
+		atlasWorldV4Package(),
+		contentContractFile(),
+		frontRoutes(),
 		{
 			name: "atlas-world-release-assets",
 			hooks: {

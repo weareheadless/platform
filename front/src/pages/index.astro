@@ -1,5 +1,5 @@
 ---
-import { getContentSeo, getEmDashEntry, getSeoMeta, getSiteSettings } from "emdash";
+import { getContentSeo, getEmDashEntry, getSeoMeta, getSite, getSiteSettings } from "emdash";
 import Base from "../layouts/Base.astro";
 import { heroSeoDefaults } from "../utils/page";
 import { resolveSiteIdentity } from "../utils/site";
@@ -10,7 +10,12 @@ import { collectPhotoCredits } from "../kit/credit";
 // A design may own the home page (a data-led site draws it from collections, not from a
 // `pages` entry). It gets the first say; the template's page rendering is the fallback.
 const theme = await resolveTheme();
-const home = designPageFor(theme.design?.id, "/");
+const site = await getSite();
+const siteLocales = { locales: site.locales, defaultLocale: site.defaultLocale };
+const locals = Astro.locals as unknown as { siteLocales?: typeof siteLocales; locale?: string };
+locals.siteLocales = locals.siteLocales ?? siteLocales;
+locals.locale = locals.locale ?? siteLocales.defaultLocale;
+const home = designPageFor(theme.design?.id, "/", siteLocales);
 const DesignHome = home?.Component;
 
 const [{ entry: page, error, cacheHint }, settings] = await Promise.all([
@@ -38,7 +43,7 @@ const PageView = !DesignHome && page ? (await import("../components/PageView.ast
 
 {
 	DesignHome && home ? (
-		<DesignHome locale={home.locale} params={{}} path="/" />
+		<DesignHome locale={home.locale} params={{}} path="/" resolved={undefined} />
 	) : (
 		<Base
 			title={seoTitle}
@@ -48,6 +53,7 @@ const PageView = !DesignHome && page ? (await import("../components/PageView.ast
 			image={seo?.ogImage}
 			canonical={seo?.canonical}
 			robots={seo?.robots}
+			lang={siteLocales.defaultLocale}
 			content={page ? { collection: "pages", id: page.data.id, slug: page.id } : undefined}
 			photoCredits={page ? collectPhotoCredits(page.data.content) : undefined}
 		>

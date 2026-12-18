@@ -34,8 +34,10 @@ export type ShellProps = {
 	footerColumns: { heading?: string | null; items: { label: string; url: string }[] }[];
 	year: number;
 	path: string;
-	/** The page's language: `en` (unprefixed) or `es` (under `/es`). */
+	/** The page's language: the site's default locale (unprefixed) or another configured locale. */
 	locale: string;
+	/** The site's published locale setup (default unprefixed, other locales under `/<locale>`). */
+	siteLocales?: { locales: string[]; defaultLocale: string };
 	/** The site's header name, when the theme sets one; `*asterisks*` mark the bold part. */
 	wordmark?: string | null;
 	/** The photographers of the photos on this page, for the footer's credit line. */

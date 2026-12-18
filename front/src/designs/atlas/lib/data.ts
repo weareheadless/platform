@@ -1,14 +1,21 @@
 /**
- * Reads for the Atlas design: content contract v2, once per request, with the locale
- * fallback the engine defines for a single entry applied to whole lists.
- *
- * A bilingual site publishes a translation per row. A list read in `es` only answers rows
- * that have one, so the design reads both locales and prefers the page's own where it
- * exists — the same "es falls back to en" rule, applied to a list. Facts are never
- * translated: the Spanish row carries the same price, coordinates and dates.
+ * Reads for the Atlas design over the published content-v2 contract through the released
+ * platform front kit (`front/src/kit/emdash.ts`). Nothing here speaks the old draft v2 shape:
+ *  - list rows come from the published envelope (`id` = row ULID, `slug` = locale slug,
+ *    `locale`, `translationGroup`, custom `data`) normalised by the kit; links and keys use the
+ *    envelope slug, never the ULID;
+ *  - pagination walks `nextCursor` while `hasMore` is true, with explicit failure on a broken
+ *    page rather than silent truncation;
+ *  - locale variants are paired by `translationGroup` (locale identity), the requested locale wins,
+ *    and the English row is the fallback; prose from a fallback row is marked untranslated;
+ *  - a single listing reads `entry` in the resolved locale only, then uses `translations` to find
+ *    the published fallback variant (there is no implicit entry fallback in the engine);
+ *  - datasets are keyed by their envelope slug (`fx`, `poi-*`). The local projection's separate
+ *    upstream `fx` collection is isolated in the dev-only reader, which publishes it as a
+ *    `datasets` row; the design reads only `datasets`.
  */
-import { entries, entry } from "emdash/content-v2";
-import type { Locale } from "./model";
+import { getEmDashCollection, getEmDashEntry, getSite, getTranslations } from "../../../kit/emdash.ts";
+import type { Locale } from "./model.ts";
 import {
 	normalizeListing,
 	normalizePlace,
@@ -18,7 +25,7 @@ import {
 	type Listing,
 	type Place,
 	type Signal,
-} from "./model";
+} from "./model.ts";
 
 export type Bundle = {
 	locale: Locale;
@@ -26,91 +33,134 @@ export type Bundle = {
 	places: Place[];
 	signals: Signal[];
 	datasets: Map<string, Dataset>;
-	/** The number of listings that have a translation in the requested locale. */
+	/** The number of listings whose requested-locale row exists (paired by translationGroup). */
 	translatedListings: number;
 	readAt: number;
 };
 
-type Row = { id: string; data: Record<string, unknown> };
+type Row = {
+	id: string;
+	slug?: string;
+	rowId?: string;
+	locale?: string;
+	translationGroup?: string;
+	data: Record<string, unknown>;
+};
 
-const ENGINE = Symbol.for("weareheadless:engine");
-const MAX_PAGES = 8;
+type PublishedTranslation = { id: string; locale: string; slug: string | null };
+
 const TTL_MS = 20_000;
 
 let cached: { handle: unknown; locale: Locale; at: number; promise: Promise<Bundle> } | null = null;
 
-/** Every page of a collection in one locale (the contract's pages are 100 rows at most). */
+/** Published envelope slug; never the row ULID. The kit puts the slug in `row.slug`. */
+function slugOf(row: Row, collection: string): string {
+	const slug = typeof row.slug === "string" ? row.slug.trim() : "";
+	if (!slug) throw new Error(`content-v2 ${collection} row is missing its envelope slug (row id ${row.id || "?"})`);
+	return slug;
+}
+
+/** Published translation identity. The kit places the row ULID in `row.rowId`. */
+function groupOf(row: Row, collection: string): string {
+	if (typeof row.translationGroup === "string" && row.translationGroup) return row.translationGroup;
+	if (typeof row.rowId === "string" && row.rowId) return row.rowId;
+	throw new Error(`content-v2 ${collection} row is missing translationGroup/rowId`);
+}
+
+/** Every page of a collection in one locale, walking the published opaque cursor. */
 async function all(collection: string, locale: Locale): Promise<Row[]> {
 	const rows: Row[] = [];
-	let cursor: string | null = null;
-	for (let page = 0; page < MAX_PAGES; page += 1) {
-		const answer = await entries<Record<string, unknown>>(collection, {
+	const seenCursors = new Set<string>();
+	let cursor: string | undefined;
+	for (let page = 0; ; page += 1) {
+		const answer = await getEmDashCollection<Record<string, unknown>>(collection, {
 			locale,
 			limit: 100,
-			...(cursor ? { cursor } : {}),
+			...(cursor !== undefined ? { cursor } : {}),
 		});
-		rows.push(...(answer.entries as Row[]));
-		cursor = answer.nextCursor;
-		if (!cursor) break;
+		if (answer.error) throw new Error(`content-v2 ${collection} (${locale}): ${String(answer.error)}`);
+		rows.push(...((answer.entries ?? []) as unknown as Row[]));
+		const hasMore = answer.hasMore === true;
+		const next = answer.nextCursor ?? null;
+		if (!hasMore) {
+			if (next) throw new Error(`content-v2 ${collection} (${locale}) has nextCursor without hasMore`);
+			break;
+		}
+		if (!next) throw new Error(`content-v2 ${collection} (${locale}) hasMore=true without nextCursor`);
+		if (seenCursors.has(next)) throw new Error(`content-v2 ${collection} (${locale}) repeated nextCursor`);
+		seenCursors.add(next);
+		cursor = next;
+		if (page > 10_000) throw new Error(`content-v2 ${collection} (${locale}) exceeded page guard`);
 	}
 	return rows;
 }
 
-function slugOf(row: Row): string {
-	return text(row.data.slug) ?? row.id;
-}
-
 /**
- * Merge the English rows with the requested locale's: the translation wins where it exists,
- * the English row otherwise. A row only in the requested locale is kept too.
+ * Merge the fallback-locale rows with the requested locale's by translationGroup: the
+ * translation wins where it exists, the fallback row otherwise. Rows only in the requested
+ * locale are kept too. Facts are never translated: the fallback row carries the same facts.
  */
-function merge<T>(english: Row[], localized: Row[], keyOf: (row: Row) => string, build: (row: Row, translated: boolean) => T): { items: T[]; translated: number } {
-	const byKey = new Map<string, Row>();
-	for (const row of english) byKey.set(keyOf(row), row);
-	const localizedByKey = new Map<string, Row>();
-	for (const row of localized) localizedByKey.set(keyOf(row), row);
-	const keys = new Set([...byKey.keys(), ...localizedByKey.keys()]);
+function merge<T>(
+	fallbackRows: Row[],
+	localizedRows: Row[],
+	collection: string,
+	build: (row: Row, translated: boolean) => T,
+): { items: T[]; translated: number } {
+	const fallbackByGroup = new Map<string, Row>();
+	for (const row of fallbackRows) fallbackByGroup.set(groupOf(row, collection), row);
+	const localizedByGroup = new Map<string, Row>();
+	for (const row of localizedRows) localizedByGroup.set(groupOf(row, collection), row);
+	const groups = new Set([...fallbackByGroup.keys(), ...localizedByGroup.keys()]);
 	let translated = 0;
 	const items: T[] = [];
-	for (const key of keys) {
-		const own = localizedByKey.get(key);
-		const source = byKey.get(key) ?? own!;
+	for (const group of groups) {
+		const own = localizedByGroup.get(group);
+		const source = fallbackByGroup.get(group) ?? own!;
 		if (own) translated += 1;
 		items.push(build(own ?? source, Boolean(own)));
 	}
 	return { items, translated };
 }
 
+async function translationsOf(collection: string, id: string): Promise<{ translationGroup: string | null; translations: PublishedTranslation[] }> {
+	const result = await getTranslations(collection, id);
+	return { translationGroup: result.translationGroup ?? null, translations: (result.translations ?? []) as PublishedTranslation[] };
+}
+
 async function read(locale: Locale): Promise<Bundle> {
-	const [enListings, esListings, enPlaces, esPlaces, enSignals, esSignals, datasets] = await Promise.all([
-		all("listings", "en"),
-		locale === "es" ? all("listings", "es") : Promise.resolve([] as Row[]),
-		all("places", "en"),
-		locale === "es" ? all("places", "es") : Promise.resolve([] as Row[]),
-		all("signals", "en"),
-		locale === "es" ? all("signals", "es") : Promise.resolve([] as Row[]),
-		// Datasets are facts (an FX rate, a POI layer): they are read in the canonical
-		// locale, never from a translation that could carry its own stale copy.
-		all("datasets", "en"),
+	const site = await getSite();
+	const fallbackLocale = (site.defaultLocale || "en") as Locale;
+	const localizedOrEmpty = (collection: string) => (locale === fallbackLocale ? Promise.resolve([] as Row[]) : all(collection, locale));
+	const [fallbackListings, requestedListings, fallbackPlaces, requestedPlaces, fallbackSignals, requestedSignals, datasets] = await Promise.all([
+		all("listings", fallbackLocale),
+		localizedOrEmpty("listings"),
+		all("places", fallbackLocale),
+		localizedOrEmpty("places"),
+		all("signals", fallbackLocale),
+		localizedOrEmpty("signals"),
+		// Datasets are facts (an FX rate, a POI layer): read in the canonical fact locale.
+		all("datasets", fallbackLocale),
 	]);
 
-	const listings = merge(enListings, esListings, (row) => text(row.data.source_id) ?? slugOf(row), (row, translated) =>
-		normalizeListing(row.data, slugOf(row), translated),
+	const listings = merge(fallbackListings, locale === fallbackLocale ? fallbackListings : requestedListings, "listings", (row, translated) =>
+		normalizeListing(row.data, slugOf(row, "listings"), translated),
 	);
-	const places = merge(enPlaces, esPlaces, (row) => text(row.data.town_slug) ?? slugOf(row), (row, translated) =>
-		normalizePlace(row.data, slugOf(row), translated),
+	const places = merge(fallbackPlaces, locale === fallbackLocale ? fallbackPlaces : requestedPlaces, "places", (row, translated) =>
+		normalizePlace(row.data, slugOf(row, "places"), translated),
 	);
-	const signals = merge(enSignals, esSignals, (row) => text(row.data.source_id) ?? slugOf(row), (row, translated) =>
-		normalizeSignal(row.data, slugOf(row), translated),
+	const signals = merge(fallbackSignals, locale === fallbackLocale ? fallbackSignals : requestedSignals, "signals", (row, translated) =>
+		normalizeSignal(row.data, slugOf(row, "signals"), translated),
 	);
 	signals.items.sort((a, b) => (b.at ?? "").localeCompare(a.at ?? ""));
 
 	const datasetMap = new Map<string, Dataset>();
 	for (const row of datasets) {
-		const data = (row.data.data as Record<string, unknown> | undefined) ?? {};
-		datasetMap.set(slugOf(row), {
-			slug: slugOf(row),
-			title: text(row.data.title) ?? slugOf(row),
+		const slug = slugOf(row, "datasets");
+		const raw = row.data.data;
+		const data = raw && typeof raw === "object" && !Array.isArray(raw) ? (raw as Record<string, unknown>) : {};
+		datasetMap.set(slug, {
+			slug,
+			title: text(row.data.title) ?? slug,
 			asOf: text(row.data.as_of),
 			data,
 		});
@@ -129,7 +179,7 @@ async function read(locale: Locale): Promise<Bundle> {
 
 /** One bundle per request, reused for a few seconds by the isolate. */
 export function bundle(locale: Locale): Promise<Bundle> {
-	const handle = (globalThis as Record<symbol, unknown>)[ENGINE] ?? "static";
+	const handle = (globalThis as Record<symbol, unknown>)[Symbol.for("weareheadless:engine")] ?? "static";
 	const now = Date.now();
 	if (cached && cached.handle === handle && cached.locale === locale && now - cached.at < TTL_MS) return cached.promise;
 	const promise = read(locale);
@@ -137,14 +187,37 @@ export function bundle(locale: Locale): Promise<Bundle> {
 	return promise;
 }
 
-/** One listing, with the engine's own locale fallback (and its notice). */
+/**
+ * One listing, read in the requested locale only, then resolved to the published English
+ * fallback variant through `translations` when the requested slug/locale is missing.
+ */
 export async function listing(slug: string, locale: Locale) {
-	const answer = await entry<Record<string, unknown>>("listings", slug, locale);
-	if (!answer.entry) return null;
+	const ownAnswer = await getEmDashEntry<Record<string, unknown>>("listings", slug, { locale });
+	if (ownAnswer.entry) {
+		const entry = ownAnswer.entry as unknown as Row;
+		const group = await translationsOf("listings", entry.rowId ?? slugOf(entry, "listings"));
+		return {
+			listing: normalizeListing(entry.data, slugOf(entry, "listings"), true),
+			fallbackLocale: null as string | null,
+			translations: group.translations,
+			translationGroup: group.translationGroup,
+		};
+	}
+	const site = await getSite();
+	const fallbackLocale = site.defaultLocale || "en";
+	if (locale === fallbackLocale) return null;
+	const group = await translationsOf("listings", slug);
+	if (!group.translationGroup) return null;
+	const fallback = group.translations.find((variant) => variant.locale === fallbackLocale && typeof variant.slug === "string" && variant.slug);
+	if (!fallback?.slug) return null;
+	const fallbackAnswer = await getEmDashEntry<Record<string, unknown>>("listings", fallback.slug, { locale: fallbackLocale });
+	if (!fallbackAnswer.entry) return null;
+	const entry = fallbackAnswer.entry as unknown as Row;
 	return {
-		listing: normalizeListing(answer.entry.data, slug, answer.fallbackLocale === null),
-		fallbackLocale: answer.fallbackLocale,
-		translations: answer.translations,
+		listing: normalizeListing(entry.data, slugOf(entry, "listings"), false),
+		fallbackLocale: fallbackLocale as string | null,
+		translations: group.translations,
+		translationGroup: group.translationGroup,
 	};
 }
 
@@ -152,7 +225,7 @@ export function placeOf(bundle: Bundle, townSlug: string): Place | null {
 	return bundle.places.find((place) => place.townSlug === townSlug) ?? null;
 }
 
-export function townsWithListings(bundle: Bundle): { slug: string; name: string; place: Place | null; listings: Listing[] }[] {
+export function townsWithListings(bundle: Bundle): { slug: string; routeSlug: string; name: string; place: Place | null; listings: Listing[] }[] {
 	const groups = new Map<string, Listing[]>();
 	for (const listing of bundle.listings) {
 		if (!listing.townSlug) continue;
@@ -163,7 +236,7 @@ export function townsWithListings(bundle: Bundle): { slug: string; name: string;
 	return [...groups.entries()]
 		.map(([slug, listings]) => {
 			const place = placeOf(bundle, slug);
-			return { slug, name: place?.title ?? listings[0]?.town ?? slug, place, listings };
+			return { slug, routeSlug: place?.slug ?? slug, name: place?.title ?? listings[0]?.town ?? slug, place, listings };
 		})
 		.sort((a, b) => b.listings.length - a.listings.length);
 }
@@ -174,4 +247,28 @@ export function poiOf(bundle: Bundle, townSlug: string) {
 	const layer = dataset.data as Record<string, unknown>;
 	if (!Array.isArray(layer.points) || !Array.isArray(layer.categories)) return null;
 	return layer as unknown as import("./model").PoiLayer;
+}
+
+/**
+ * Find a town's place row by its localized route slug or by its canonical `town_slug`.
+ * Places translated into another locale carry a locale-specific envelope slug while the
+ * listings keep the shared `town_slug`; both addresses resolve and the canonical slug comes
+ * from the published translation.
+ */
+export function placeResolved(bundle: Bundle, slug: string): { place: Place | null; townSlug: string; listings: Listing[] } {
+	const place = bundle.places.find((row) => row.slug === slug) ?? bundle.places.find((row) => row.townSlug === slug) ?? null;
+	const townSlug = place?.townSlug || slug;
+	const listings = bundle.listings.filter((listing) => listing.townSlug === townSlug || listing.townSlug === slug);
+	return { place, townSlug, listings };
+}
+
+/** Published locale variants of a place (empty when the town has listings but no place row). */
+export async function placeTranslations(slug: string): Promise<{ translationGroup: string | null; translations: PublishedTranslation[] }> {
+	try {
+		const group = await translationsOf("places", slug);
+		return group;
+	} catch (error) {
+		// A read error is not "no translations": keep it visible to the caller.
+		throw error;
+	}
 }

@@ -1,0 +1,49 @@
+{
+  "schema": "atlas-staging-seed/provenance/1",
+  "exportedAt": "2026-12-18T20:30:23Z",
+  "projectionBuiltAt": "2026-12-18T15:04:47Z",
+  "source": {
+    "catalog": "/MCP/data/mcp_catalog.db",
+    "catalogReadOnlyBackupUsedForProjection": "/home/admin/.cache/opencode-tmp/atlas-content-mirror/mcp_catalog.db",
+    "catalogBackupAt": "2026-12-18T10:04Z",
+    "catalogBackupBytes": 584605696,
+    "catalogBackupSha256": "6893087427fd50259f83b50f290ef6928602cb68a70ae0c71e71a2077dd19cf9",
+    "catalogLiveObservedAtExport": "/MCP/data/mcp_catalog.db",
+    "catalogLiveObservedBytes": 590950400,
+    "catalogLiveObservedSha256": "094c4f5ae94e9adb2548e2c70a38d2e64e9ffd6e3c680255ed8de939e69a002e",
+    "catalogLiveNote": "The live catalog is mutable; its observed hash differs from the read-only backup the projection was built from. The frozen projection below is not re-read from the live catalog.",
+    "nativeProseReport": "/home/admin/cp-es/ops/reports/native-prose-286-v6-2026-12-07.json",
+    "nativeProseReportBytes": 4424733,
+    "nativeProseReportSha256": "6d025a6caf713b0b93998fc71785f00feb9912cc428c5f7efc65807337177837",
+    "projection": "/home/admin/cp-adapter/mcp/scripts/publish_emdash.py + mcp_server/emdash_site.py (deterministic projection; EN/ES prose loaded into localized_prose from the native prose report)",
+    "scope": "286 listing slugs from front/src/designs/atlas/lib/plate-index.json; the live catalog held 300 published at projection time"
+  },
+  "files": {
+    "mirror.json": {
+      "description": "Exact frozen copy of the read-only local projection snapshot served at :4390 (upstream REST rows, before content-v2 envelope normalisation).",
+      "bytes": 1764924,
+      "sha256": "df7bfddc6d6bd88e1ab1573b8a2fe89704d8cd0cfff9924b2d1e8d105764a830"
+    },
+    "content-v2.json": {
+      "description": "Frozen content-v2-shaped projection normalised from mirror.json using front/scripts/atlas-dev/projection-v2.mjs (published envelopes; fx published as the datasets row slug fx).",
+      "bytes": 2432155,
+      "sha256": "4ac7061eba1a48df75ac9be5de28c9f1dea9ad5a970b2f78953ebdb571474f23"
+    }
+  },
+  "counts": {
+    "listings": { "total": 572, "en": 286, "es": 286 },
+    "places": { "total": 14, "en": 14, "es": 0 },
+    "signals": { "total": 544, "en": 272, "es": 272 },
+    "datasets": { "total": 2, "en": 1, "es": 1 },
+    "poi": { "total": 0, "en": 0, "es": 0 },
+    "marine": { "total": 0, "en": 0, "es": 0 }
+  },
+  "fx": {
+    "base": "USD",
+    "rates": { "MXN": 19.8474, "CAD": 1.4374, "EUR": 0.9269 },
+    "as_of": "2026-12-14T11:15:06.990192+00:00",
+    "source": "frozen P02 snapshot (catalog fx table empty at projection time)",
+    "staleAtExport": true,
+    "staleRule": "older than 48 h; converted medians suppressed, native source-currency asks preserved"
+  }
+}

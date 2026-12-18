@@ -1,0 +1,307 @@
+{
+  "at": "2026-12-18T20:05:18.353Z",
+  "base": "http://127.0.0.1:4348",
+  "total": 27,
+  "passed": 27,
+  "failed": 0,
+  "evidence": {
+    "contextLoss": {
+      "before": {
+        "camera": {
+          "pose": {
+            "x": 200,
+            "y": 80,
+            "z": 280,
+            "headingDeg": 52,
+            "pitchDeg": -12
+          },
+          "restView": "listing",
+          "activeView": null,
+          "free": true
+        },
+        "selection": {
+          "id": "muwan",
+          "slug": "muwan",
+          "name": "Muwan",
+          "areaLabel": "Aldea Zama",
+          "precisionNote": "Precisión de ubicación desconocida · sin techo verificado",
+          "href": "/es/listings/muwan",
+          "lng": -87.4601411,
+          "lat": 20.1937468,
+          "anchor": [
+            -199.95412234307074,
+            -9.985744881081548
+          ]
+        },
+        "url": "/es/explore?town=tulum&sort=name&dev=muwan&units=mxn"
+      },
+      "lost": {
+        "status": "contextlost",
+        "errorShown": true,
+        "error": "Se perdió el contexto WebGL. El catálogo sigue disponible.",
+        "rows": 12,
+        "selected": "muwan",
+        "lang": "es",
+        "units": "mxn",
+        "url": "?town=tulum&sort=name&dev=muwan&units=mxn"
+      },
+      "restored": {
+        "status": "ready",
+        "camera": {
+          "pose": {
+            "x": 200,
+            "y": 80,
+            "z": 280,
+            "headingDeg": 52,
+            "pitchDeg": -12
+          },
+          "restView": "listing",
+          "activeView": null,
+          "free": true
+        },
+        "url": "/es/explore?town=tulum&sort=name&dev=muwan&units=mxn",
+        "canvases": 1
+      }
+    },
+    "failedTileRetry": {
+      "first": {
+        "status": "complete",
+        "live": true,
+        "canvas": 1,
+        "rows": 12,
+        "selected": "muwan",
+        "degradedAttr": "false",
+        "failed": [
+          "1_1"
+        ],
+        "loaded": 55,
+        "total": 56,
+        "loadStatusVisible": true,
+        "loadStatusText": "1 sector failed to load — provisional coverage shown",
+        "retryBtnVisible": true,
+        "pageErrorShown": false
+      },
+      "afterRetry": {
+        "status": "complete",
+        "failed": [],
+        "loaded": 56,
+        "rows": 12,
+        "url": "?town=tulum&sort=name&dev=muwan"
+      },
+      "attempts": 4
+    },
+    "optionalAsset": {
+      "skyRequests": 1,
+      "status": "ready",
+      "live": true,
+      "errorShown": false,
+      "rows": 12,
+      "canvas": 1,
+      "failed": []
+    },
+    "moduleRetry": {
+      "failedState": {
+        "status": "fallback",
+        "reason": "runtime-load-failed",
+        "error": "The 3D world could not load. · runtime-load-failed",
+        "live": false,
+        "retryVisible": true,
+        "rows": 12,
+        "selected": "muwan",
+        "h1": "Muwan",
+        "url": "/explore?town=tulum&neighbourhood=Aldea%20Zama&sort=name&dev=muwan",
+        "probe": true,
+        "navEntries": 1,
+        "filters": {
+          "town": "tulum",
+          "hood": "Aldea Zama",
+          "sort": "name"
+        },
+        "fallbackAria": "false"
+      },
+      "recovered": {
+        "live": true,
+        "status": "ready",
+        "selection": "muwan",
+        "errorHidden": true,
+        "h1": "Muwan",
+        "selected": "muwan",
+        "url": "/explore?town=tulum&neighbourhood=Aldea%20Zama&sort=name&dev=muwan",
+        "rows": 12,
+        "canvases": 1,
+        "roots": 1,
+        "probe": true,
+        "navEntries": 1,
+        "filters": {
+          "town": "tulum",
+          "hood": "Aldea Zama",
+          "sort": "name"
+        }
+      },
+      "runtimeRequests": [
+        "runtime.mjs",
+        "runtime.mjs?retry=2"
+      ]
+    },
+    "leak": {
+      "liveBefore": {
+        "roots": 1,
+        "canvases": 1,
+        "status": "ready"
+      },
+      "detail": {
+        "roots": 0,
+        "canvases": 0,
+        "worldResources": 0
+      },
+      "backAgain": {
+        "roots": 1,
+        "canvases": 1,
+        "status": "ready",
+        "selected": "muwan"
+      },
+      "resized": {
+        "roots": 1,
+        "canvases": 1,
+        "overflow": 0
+      }
+    }
+  },
+  "results": [
+    {
+      "label": "context loss shows honest message and keeps catalogue/selection usable",
+      "pass": true,
+      "detail": "{\"status\":\"contextlost\",\"errorShown\":true,\"error\":\"Se perdió el contexto WebGL. El catálogo sigue disponible.\",\"rows\":12,\"selected\":\"muwan\",\"lang\":\"es\",\"units\":\"mxn\",\"url\":\"?town=tulum&sort=name&dev=muwan&units=mxn\"}"
+    },
+    {
+      "label": "context restore returns world to ready and clears message",
+      "pass": true,
+      "detail": "ready"
+    },
+    {
+      "label": "context restore preserves camera pose from manifest/restore",
+      "pass": true,
+      "detail": "{\"x\":200,\"y\":80,\"z\":280,\"headingDeg\":52,\"pitchDeg\":-12} -> {\"x\":200,\"y\":80,\"z\":280,\"headingDeg\":52,\"pitchDeg\":-12}"
+    },
+    {
+      "label": "locale/units/selection/history survive context recovery",
+      "pass": true,
+      "detail": "{\"lang\":\"es\",\"units\":\"mxn\",\"selected\":\"muwan\",\"url\":\"/es/explore?town=tulum&sort=name&dev=muwan&units=mxn\"}"
+    },
+    {
+      "label": "ES/MXN state and single renderer retained after recovery",
+      "pass": true,
+      "detail": "{\"lang\":\"es\",\"units\":\"mxn\",\"canvases\":1,\"roots\":1}"
+    },
+    {
+      "label": "context loss/restore raises no page errors",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "label": "failed tile retries are bounded (no infinite request loop)",
+      "pass": true,
+      "detail": "attempts=3 stable=true"
+    },
+    {
+      "label": "failed tile keeps coherent live world and SSR catalogue usable",
+      "pass": true,
+      "detail": "{\"status\":\"complete\",\"live\":true,\"canvas\":1,\"loadStatusVisible\":true}"
+    },
+    {
+      "label": "failed asset is reported via failed sectors / retry notice / degraded state",
+      "pass": true,
+      "detail": "{\"failed\":[\"1_1\"],\"loadStatusVisible\":true,\"text\":\"1 sector failed to load — provisional coverage shown\",\"degraded\":\"false\"}"
+    },
+    {
+      "label": "explicit Retry reloads the failed tile and completes coverage",
+      "pass": true,
+      "detail": "{\"status\":\"complete\",\"failed\":[],\"loaded\":56,\"rows\":12,\"url\":\"?town=tulum&sort=name&dev=muwan\"}"
+    },
+    {
+      "label": "failed tile/retry raises no page errors",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "label": "missing optional sky asset does not break the world or catalogue",
+      "pass": true,
+      "detail": "{\"skyRequests\":1,\"status\":\"ready\",\"live\":true,\"errorShown\":false,\"rows\":12,\"canvas\":1,\"failed\":[]}"
+    },
+    {
+      "label": "missing optional asset raises no page errors",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "label": "failed runtime import resolves fallback + visible Retry, catalogue/selection usable",
+      "pass": true,
+      "detail": "{\"status\":\"fallback\",\"reason\":\"runtime-load-failed\",\"error\":\"The 3D world could not load. · runtime-load-failed\"}"
+    },
+    {
+      "label": "fallback keeps filters/selection/document identity (no navigation)",
+      "pass": true,
+      "detail": "/explore?town=tulum&neighbourhood=Aldea%20Zama&sort=name&dev=muwan {\"town\":\"tulum\",\"hood\":\"Aldea Zama\",\"sort\":\"name\"}"
+    },
+    {
+      "label": "explicit Retry mounts one world in place and keeps selection",
+      "pass": true,
+      "detail": "{\"status\":\"ready\",\"selection\":\"muwan\",\"canvases\":1,\"roots\":1}"
+    },
+    {
+      "label": "retry needed zero page navigation and preserved filters/URL/selection",
+      "pass": true,
+      "detail": "{\"url\":\"/explore?town=tulum&neighbourhood=Aldea%20Zama&sort=name&dev=muwan\",\"filters\":{\"town\":\"tulum\",\"hood\":\"Aldea Zama\",\"sort\":\"name\"}}"
+    },
+    {
+      "label": "exactly one fresh cache-busted runtime retry request",
+      "pass": true,
+      "detail": "requests=2 retries=1"
+    },
+    {
+      "label": "failed runtime import/retry raises no page errors",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "label": "desktop JS-off: SSR Explore browse/detail links stay usable",
+      "pass": true,
+      "detail": "{\"rows\":12,\"selected\":null,\"title\":\"Muwan\",\"detail\":\"/listings/muwan\",\"overflow\":0,\"toggleVisible\":false,\"rowsVisible\":12,\"worldNodes\":0}"
+    },
+    {
+      "label": "desktop JS-off: detail + no-send enquiry remain SSR-usable",
+      "pass": true,
+      "detail": "{\"h1\":\"Muwan\",\"enquiry\":true,\"mode\":\"no-send\",\"submitDisabled\":true,\"worldNodes\":0,\"note\":\"Email delivery is not connected yet. Nothing is sent.\",\"rows\":0}"
+    },
+    {
+      "label": "phone-390 JS-off: SSR Explore browse/detail links stay usable",
+      "pass": true,
+      "detail": "{\"rows\":12,\"selected\":null,\"title\":\"Muwan\",\"detail\":\"/listings/muwan\",\"overflow\":0,\"toggleVisible\":false,\"rowsVisible\":12,\"worldNodes\":0}"
+    },
+    {
+      "label": "phone-390 JS-off: detail + no-send enquiry remain SSR-usable",
+      "pass": true,
+      "detail": "{\"h1\":\"Muwan\",\"enquiry\":true,\"mode\":\"no-send\",\"submitDisabled\":true,\"worldNodes\":0,\"note\":\"Email delivery is not connected yet. Nothing is sent.\",\"rows\":0}"
+    },
+    {
+      "label": "leaving Explore disposes the world; detail mounts no renderer",
+      "pass": true,
+      "detail": "{\"liveBefore\":{\"roots\":1,\"canvases\":1,\"status\":\"ready\"},\"detail\":{\"roots\":0,\"canvases\":0,\"worldResources\":0}}"
+    },
+    {
+      "label": "returning to Explore mounts exactly one renderer/canvas and keeps selection",
+      "pass": true,
+      "detail": "{\"roots\":1,\"canvases\":1,\"status\":\"ready\",\"selected\":\"muwan\"}"
+    },
+    {
+      "label": "resize keeps one renderer and no overflow",
+      "pass": true,
+      "detail": "{\"roots\":1,\"canvases\":1,\"overflow\":0}"
+    },
+    {
+      "label": "leave/return raises no page errors",
+      "pass": true,
+      "detail": ""
+    }
+  ]
+}

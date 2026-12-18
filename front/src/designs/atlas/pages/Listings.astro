@@ -2,9 +2,9 @@
 import Base from "../../../layouts/Base.astro";
 import { bundle, townsWithListings } from "../lib/data";
 import { alternatesFor, localeFor, unitsFor } from "../lib/request";
-import { copy as copyFor } from "../lib/copy";
+import { copy as copyFor, locationPrecisionNote } from "../lib/copy";
 import { beamPrice, formatNumber, fxOf, type Listing } from "../lib/model";
-import { localeHref } from "../../router";
+import { localeHrefFor } from "../../router";
 import Plate from "../components/Plate.astro";
 import { coastPlate } from "../lib/plate";
 import Row from "../components/Row.astro";
@@ -92,7 +92,7 @@ const stateLabel = (value: string) =>
 		<p class="ca-lead">{t.listings.lead}</p>
 	</header>
 
-	<form class="ca-wrap ca-filters" method="get" action={localeHref("/listings", locale)} data-filters>
+	<form class="ca-wrap ca-filters" method="get" action={localeHrefFor(Astro, "/listings", locale)} data-filters>
 		<div class="ca-filters__grid">
 			<label class="ca-field">
 				<span class="ca-mono">{t.listings.town}</span>
@@ -133,7 +133,7 @@ const stateLabel = (value: string) =>
 			</label>
 			<div class="ca-filters__actions">
 				<button class="ca-btn ca-btn--solid" type="submit">{t.common.apply}</button>
-				{activeFilters > 0 && <a class="ca-btn ca-btn--ghost" href={localeHref("/listings", locale)}>{t.common.clear}</a>}
+				{activeFilters > 0 && <a class="ca-btn ca-btn--ghost" href={localeHrefFor(Astro, "/listings", locale)}>{t.common.clear}</a>}
 			</div>
 		</div>
 		{neighbourhood && <input type="hidden" name="neighbourhood" value={neighbourhood} />}
@@ -161,9 +161,11 @@ const stateLabel = (value: string) =>
 				alt={t.listings.title}
 				sizes="(min-width: 1100px) 92vw, 100vw"
 			/>
-			<p class="ca-plate-link ca-mono"><a href={localeHref("/map", locale)}>{t.map.open} ↗</a></p>
+			<p class="ca-plate-link ca-mono"><a href={localeHrefFor(Astro, "/map", locale)}>{t.map.open} ↗</a></p>
 		</div>
 	) : null}
+
+	<p class="ca-wrap ca-mono ca-location-note" data-location-precision="unknown">{locationPrecisionNote(t)}</p>
 
 	<section class="ca-wrap ca-results">
 		<div class="ca-results__head">

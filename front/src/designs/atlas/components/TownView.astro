@@ -1,10 +1,11 @@
 ---
 import Base from "../../../layouts/Base.astro";
 import { placeOf, poiOf } from "../lib/data";
-import { alternatesFor } from "../lib/request";
-import { copy as copyFor } from "../lib/copy";
+import { alternatesFor, siteLocalesFor } from "../lib/request";
+import { copy as copyFor, locationPrecisionNote } from "../lib/copy";
 import { buyAreaNote, convert, displayUsd, formatArea, formatMoney, formatNumber, hundredKBuys, median, perAreaCurrency, perAreaLabel, perAreaValue, perSqm, poiCategoryLabel, priceBins } from "../lib/model";
-import { localeHref } from "../../router";
+import { localeHrefFor } from "../../router";
+import { localeSlugFor } from "../../../kit/locales";
 import Plate from "../components/Plate.astro";
 import LivingBackground from "../components/LivingBackground.astro";
 import { plateFor } from "../lib/plate";
@@ -13,14 +14,20 @@ import Row from "../components/Row.astro";
 
 interface Props {
 	slug: string;
+	placeSlug?: string;
 	data: import("../lib/data").Bundle;
 	fx: import("../lib/model").Fx | null;
 	units: import("../lib/model").Units;
 	locale: import("../lib/model").Locale;
+	translations?: { id: string; locale: string; slug: string | null }[];
 }
 
-const { slug, data, fx, units, locale } = Astro.props;
+const { slug, placeSlug = slug, data, fx, units, locale, translations = [] } = Astro.props;
+const site = siteLocalesFor(Astro);
+const slugForLocale = (code: string): string => localeSlugFor(translations, code, site, placeSlug ?? slug);
+const currentSlug = slugForLocale(locale);
 const t = copyFor(locale);
+const precisionNote = locationPrecisionNote(t);
 const place = placeOf(data, slug);
 const listings = data.listings.filter((listing) => listing.townSlug === slug);
 const poi = poiOf(data, slug);
@@ -54,7 +61,7 @@ const changedThisWeek = facts?.changed_this_week ?? [];
 const plate = plateFor("town", slug);
 const pins = listings
 	.filter((listing) => listing.lat !== null && listing.lng !== null)
-	.map((listing) => ({ lng: listing.lng!, lat: listing.lat!, label: listing.title, kind: "listing" as const, href: localeHref(`/listings/${listing.slug}`, locale) }));
+	.map((listing) => ({ lng: listing.lng!, lat: listing.lat!, label: listing.title, kind: "listing" as const, href: localeHrefFor(Astro, `/listings/${listing.slug}`, locale) }));
 const categoryCounts = poi
 	? poi.categories.map((category, index) => ({ category, n: poi.points.filter((point) => point[2] === index).length })).filter((row) => row.n > 0)
 	: [];
@@ -88,14 +95,22 @@ const neighbourhoodRows = [...new Set(listings.map((listing) => listing.neighbou
 	})
 	.sort((a, b) => b.n - a.n || a.name.localeCompare(b.name))
 	.slice(0, 10);
+const townTitle = place?.title ?? slug;
+const townDescription =
+	(locale === "en" || place?.translated) && place?.summary
+		? place.summary
+		: `${listings.length} ${t.common.listings} ${locale === "es" ? "en" : "in"} ${townTitle}`;
 ---
 
 <Base
-	title={place?.title ?? slug}
-	pageTitle={place?.title ?? slug}
-	description={place?.summary || `${listings.length} listings in ${place?.title ?? slug}`}
+	title={townTitle}
+	pageTitle={townTitle}
+	description={townDescription}
 	lang={locale}
-	alternates={alternatesFor(Astro, locale)}
+	canonical={`${Astro.url.origin}${localeHrefFor(Astro, `/towns/${currentSlug}`, locale)}`}
+	alternates={alternatesFor(Astro, locale, {
+		pathFor: (code) => localeHrefFor(Astro, `/towns/${slugForLocale(code)}`, code),
+	})}
 >
 	<div class="ca-living">
 		<LivingBackground
@@ -116,7 +131,7 @@ const neighbourhoodRows = [...new Set(listings.map((listing) => listing.neighbou
 		data-focus={cityCenter ? focusOf(cityCenter, 12.2) : undefined}
 	>
 		<p class="ca-mono ca-mono--ink">
-			<a href={localeHref("/towns", locale)}>{t.common.towns}</a>
+			<a href={localeHrefFor(Astro, "/towns", locale)}>{t.common.towns}</a>
 			{facts?.as_of ? ` · ${t.common.dataAsOf} ${new Intl.DateTimeFormat(locale === "es" ? "es-MX" : "en-GB", { day: "numeric", month: "short", year: "numeric" }).format(new Date(facts.as_of))}` : ""}
 		</p>
 		<div class="ca-town-head__top" data-town-median={townMedian ?? ""} data-town-priced={priced} data-town-missing={missing} data-units={units}>
@@ -153,7 +168,7 @@ const neighbourhoodRows = [...new Set(listings.map((listing) => listing.neighbou
 						data-context-key={`nbhd-${slug}-${row.name}`}
 						data-focus={row.center ? focusOf(row.center, 14.4) : undefined}
 					>
-						<a class="ca-nbhd-row__link" href={`${localeHref("/listings", locale)}?town=${slug}&neighbourhood=${encodeURIComponent(row.name)}`}>
+						<a class="ca-nbhd-row__link" href={`${localeHrefFor(Astro, "/listings", locale)}?town=${slug}&neighbourhood=${encodeURIComponent(row.name)}`}>
 							<span class="ca-nbhd-row__name">{row.name}</span>
 							<span class="ca-nbhd-row__facts">
 								<span class="ca-mono ca-num">{formatNumber(row.n, locale)} {locale === "es" ? "casas" : "homes"}</span>
@@ -289,12 +304,13 @@ const neighbourhoodRows = [...new Set(listings.map((listing) => listing.neighbou
 		{plate ? (
 			<div class="ca-plate-wrap">
 				<Plate plate={plate} pins={pins} locale={locale} alt={place?.title ?? slug} sizes="(min-width: 1100px) 92vw, 100vw" note={poi?.attribution ?? plate.attribution} />
-				<p class="ca-plate-link ca-mono"><a href={`${localeHref("/map", locale)}?city=${slug}`}>{t.map.open} ↗</a></p>
+				<p class="ca-plate-link ca-mono"><a href={`${localeHrefFor(Astro, "/map", locale)}?city=${slug}`}>{t.map.open} ↗</a></p>
 			</div>
 		) : (
 			<p class="ca-wrap ca-mono">{t.towns.noPoiMap}</p>
 		)}
 		<div class="ca-wrap">
+			<p class="ca-mono ca-location-note" data-location-precision="unknown">{precisionNote}</p>
 			{poi ? (
 				<>
 					<div class="ca-poi-filter" data-poi-filter>
@@ -333,7 +349,7 @@ const neighbourhoodRows = [...new Set(listings.map((listing) => listing.neighbou
 					<p class="ca-eyebrow ca-mono ca-mono--ink">{t.common.listings}</p>
 					<h2 class="ca-h2">{formatNumber(listings.length, locale)} {t.common.listings}</h2>
 				</div>
-				<a class="ca-btn ca-btn--ghost" href={`${localeHref("/listings", locale)}?town=${slug}`}>{t.common.view}</a>
+				<a class="ca-btn ca-btn--ghost" href={`${localeHrefFor(Astro, "/listings", locale)}?town=${slug}`}>{t.common.view}</a>
 			</div>
 			<div class="ca-list">
 				{shownListings.map((listing) => <Row listing={listing} units={units} fx={fx} locale={locale} />)}

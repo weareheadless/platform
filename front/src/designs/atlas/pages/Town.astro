@@ -1,25 +1,34 @@
 ---
-import { bundle, placeOf } from "../lib/data";
 import { localeFor, unitsFor } from "../lib/request";
 import { fxOf } from "../lib/model";
 import TownView from "../components/TownView.astro";
-import NotFound from "./NotFound.astro";
 
 const locale = localeFor(Astro);
 const units = unitsFor(Astro, locale);
-const slug = Astro.props.params?.slug ?? "";
-const data = await bundle(locale);
-const place = placeOf(data, slug);
-const listings = data.listings.filter((listing) => listing.townSlug === slug);
-const exists = Boolean(place) || listings.length > 0;
-if (!exists) Astro.response.status = 404;
-const fx = fxOf(data.datasets.get("fx"));
+// Resolved in the top-level catch-all before output; a missing town already rewrote to /404.
+const resolved = Astro.props.resolved as
+	| {
+			data: import("../lib/data").Bundle;
+			place: import("../lib/model").Place | null;
+			townSlug: string;
+			listings: import("../lib/model").Listing[];
+			translations: { id: string; locale: string; slug: string | null }[];
+	  }
+	| undefined;
+const data = resolved?.data ?? null;
+const fx = data ? fxOf(data.datasets.get("fx")) : null;
 ---
 
 {
-	exists ? (
-		<TownView slug={slug} data={data} fx={fx} units={units} locale={locale} />
-	) : (
-		<NotFound locale={locale} params={{}} path={Astro.props.path} />
-	)
+	resolved && data ? (
+		<TownView
+			slug={resolved.townSlug}
+			placeSlug={resolved.place?.slug ?? resolved.townSlug}
+			data={data}
+			fx={fx}
+			units={units}
+			locale={locale}
+			translations={resolved.translations}
+		/>
+	) : null
 }

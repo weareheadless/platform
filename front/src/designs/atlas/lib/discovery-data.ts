@@ -14,9 +14,8 @@ import { nearbyPois } from "./explorer";
 import {
 	amenityLabel,
 	deliveryText,
-	formatArea,
+	formatAreaRange,
 	formatDate,
-	formatNumber,
 	listingPhotos,
 	poiCategorySingular,
 	priceView,
@@ -178,7 +177,7 @@ export function cardOf(listing: Listing, options: Options): DiscoveryCard {
 			currency: view.currency,
 		},
 		beds,
-		area: formatArea(listing.sizeMin, options.units, options.locale),
+		area: formatAreaRange(listing.sizeMin, listing.sizeMax, options.units, options.locale),
 		delivery: deliveryText(listing.delivery, listing.deliveryDate, options.locale),
 		photo: photoOf(listing, options.origin),
 		lng: listing.lng,
@@ -216,9 +215,9 @@ function factsOf(listing: Listing, options: Options): DiscoveryFact[] {
 			? `${listing.bedsMin}${listing.bedsMax && listing.bedsMax !== listing.bedsMin ? `–${listing.bedsMax}` : ""}`
 			: null;
 	if (beds) facts.push({ label: options.locale === "es" ? "Recámaras" : "Bedrooms", value: beds });
-	const area = formatArea(listing.sizeMin, options.units, options.locale);
+	const area = formatAreaRange(listing.sizeMin, listing.sizeMax, options.units, options.locale);
 	if (area) {
-		const size = listing.sizeMin !== null ? `${formatNumber(listing.sizeMin, options.locale, 1)}${listing.sizeMax !== null && listing.sizeMax !== listing.sizeMin ? `–${formatNumber(listing.sizeMax, options.locale, 1)}` : ""} m²` : null;
+		const size = formatAreaRange(listing.sizeMin, listing.sizeMax, "mxn", options.locale);
 		facts.push({ label: options.locale === "es" ? "Superficie" : "Area", value: area + (size && options.units === "usd" ? ` · ${size}` : "") });
 	}
 	const delivery = deliveryText(listing.delivery, listing.deliveryDate, options.locale);

@@ -7,7 +7,8 @@
 import type { ShellProps } from "../index";
 import { linkableColumns, linkableItems } from "../../kit/menu";
 import { copy as copyFor } from "./lib/copy";
-import { localeHref, otherLocale } from "../router";
+import { localeHref, localeRoutePath } from "../router";
+import { parseSiteLocales, stripLocalePath, type SiteLocales } from "../../kit/locales";
 import { focusExperimentOf } from "./lib/focus-flag";
 
 type Props = ShellProps;
@@ -16,20 +17,33 @@ const nav = linkableItems(props.nav);
 const buttons = linkableItems(props.buttons);
 const footerColumns = linkableColumns(props.footerColumns);
 const { siteTitle, siteTagline, siteLogo, year, path, locale } = props;
+const site: SiteLocales = props.siteLocales ?? parseSiteLocales(null);
 const t = copyFor(locale === "es" ? "es" : "en");
-const home = localeHref("/", locale);
-const isHome = path === "/" || path === "/es";
-const other = otherLocale(locale);
-const otherBase = locale === "en" ? (path === "/" ? "/es" : `/es${path}`) : path === "/es" ? "/" : path.replace(/^\/es/, "") || "/";
-// The Unfolded experiment carries only its whitelisted dev query across the same-page
-// language switch; every default route keeps the exact existing address.
-const otherHref = focusExperimentOf(Astro.url.searchParams) && Astro.url.search ? `${otherBase}${Astro.url.search}` : otherBase;
+const home = localeHref("/", locale, site);
+const basePath = stripLocalePath(path, locale, site);
+const isHome = basePath === "/";
+const otherLocales = site.locales.filter((code) => code !== locale);
+// Keep the visitor's query (filters, exact neighbourhood, selection, units and any
+// experiment flag) across the same-page language switch so it stays on the same scope.
+const switchHref = (target: string) => {
+	const href = localeHref(basePath, target, site);
+	return Astro.url.search ? `${href}${Astro.url.search}` : href;
+};
+const localeLabel = (code: string) => (code === "en" ? "EN" : code === "es" ? "ES" : code.toUpperCase());
+const localeName = (code: string) => (code === "en" ? "English" : code === "es" ? "Español" : code);
 const cookieUnits = Astro.cookies.get("atlas_units")?.value;
 const units = cookieUnits === "usd" || cookieUnits === "mxn" ? cookieUnits : locale === "es" ? "mxn" : "usd";
-const mapPage = path === "/explore" || path === "/es/explore";
+const mapPage = basePath === "/explore";
+const localize = (url: string) => {
+	if (!url.startsWith("/") || url.startsWith("//")) return url;
+	const route = localeRoutePath(url, site);
+	if (route.locale !== site.defaultLocale && (url === `/${route.locale}` || url.startsWith(`/${route.locale}/`) || url.startsWith(`/${route.locale}?`) || url.startsWith(`/${route.locale}#`))) return url;
+	return localeHref(url, locale, site);
+};
 const active = (url: string) => {
-	const target = localeHref(url, locale);
-	return target === "/" || target === "/es" ? path === target : path === target || path.startsWith(`${target}/`);
+	const target = localize(url).split(/[?#]/)[0] || "/";
+	const current = path.split(/[?#]/)[0] || "/";
+	return target === "/" || target === `/${site.defaultLocale}` ? current === target : current === target || current.startsWith(`${target}/`);
 };
 const unitsHref = (value: "usd" | "mxn") => {
 	const url = new URL(Astro.url);
@@ -48,7 +62,7 @@ const unitsHref = (value: "usd" | "mxn") => {
 		<nav class="ca-nav" aria-label={t.nav.index}>
 			<ul role="list">
 				{nav.map((item) => (
-					<li><a href={item.url} target={item.target ?? undefined} aria-current={active(item.url) ? "page" : undefined}>{t.chrome(item.label)}</a></li>
+					<li><a href={localize(item.url)} target={item.target ?? undefined} aria-current={active(item.url) ? "page" : undefined}>{t.chrome(item.label)}</a></li>
 				))}
 			</ul>
 		</nav>
@@ -57,18 +71,22 @@ const unitsHref = (value: "usd" | "mxn") => {
 				<a href={unitsHref("usd")} aria-current={units === "usd" ? "true" : undefined}>USD<span class="ca-units__sep">·</span>ft²</a>
 				<a href={unitsHref("mxn")} aria-current={units === "mxn" ? "true" : undefined}>MXN<span class="ca-units__sep">·</span>m²</a>
 			</div>
-			<a class="ca-lang" href={otherHref} hreflang={other} lang={other}>{t.other}</a>
+			{otherLocales.map((code) => (
+				<a class="ca-lang" href={switchHref(code)} hreflang={code} lang={code}>{localeLabel(code)}</a>
+			))}
 			<details class="ca-drawer">
 				<summary class="ca-drawer__toggle"><span>{t.nav.menu}</span><span class="ca-drawer__lines" aria-hidden="true"></span></summary>
 				<div class="ca-drawer__panel">
 					<ul role="list">
-						{nav.map((item) => <li><a href={item.url} aria-current={active(item.url) ? "page" : undefined}>{t.chrome(item.label)}</a></li>)}
-						{buttons.map((item) => <li><a href={item.url}>{t.chrome(item.label)}</a></li>)}
+						{nav.map((item) => <li><a href={localize(item.url)} aria-current={active(item.url) ? "page" : undefined}>{t.chrome(item.label)}</a></li>)}
+						{buttons.map((item) => <li><a href={localize(item.url)}>{t.chrome(item.label)}</a></li>)}
 					</ul>
 					<div class="ca-drawer__tools">
 						<a href={unitsHref("usd")} aria-current={units === "usd" ? "true" : undefined}>USD · ft²</a>
 						<a href={unitsHref("mxn")} aria-current={units === "mxn" ? "true" : undefined}>MXN · m²</a>
-						<a href={otherHref} hreflang={other} lang={other}>{t.otherName}</a>
+						{otherLocales.map((code) => (
+							<a href={switchHref(code)} hreflang={code} lang={code}>{localeName(code)}</a>
+						))}
 					</div>
 				</div>
 			</details>
@@ -93,7 +111,7 @@ const unitsHref = (value: "usd" | "mxn") => {
 					<div class="ca-foot__col">
 						{column.heading && <h2 class="ca-foot__head">{t.chrome(column.heading)}</h2>}
 						<ul role="list">
-							{column.items.map((item) => <li><a href={item.url} target={item.target ?? undefined}>{t.chrome(item.label)}</a></li>)}
+							{column.items.map((item) => <li><a href={localize(item.url)} target={item.target ?? undefined}>{t.chrome(item.label)}</a></li>)}
 						</ul>
 					</div>
 				))}

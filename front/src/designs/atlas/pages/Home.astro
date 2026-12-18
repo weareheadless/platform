@@ -2,9 +2,9 @@
 import Base from "../../../layouts/Base.astro";
 import { bundle, townsWithListings } from "../lib/data";
 import { alternatesFor, localeFor, unitsFor } from "../lib/request";
-import { copy as copyFor } from "../lib/copy";
+import { copy as copyFor, locationPrecisionNote } from "../lib/copy";
 import { buyAreaNote, convert, displayUsd, formatArea, formatDate, formatMoney, formatNumber, hundredKBuys, median, perAreaCurrency, perAreaLabel, perAreaValue, perSqm, fxOf, currencySplit } from "../lib/model";
-import { localeHref } from "../../router";
+import { localeHrefFor } from "../../router";
 import { mapPoints } from "../lib/model";
 import { coastPlate } from "../lib/plate";
 import { discoveryBootstrap, inventoryFor, positionOf, propertyFor } from "../lib/discovery-data";
@@ -83,7 +83,7 @@ const deliveryRows = (["ready", "under_construction", "presale"] as const).map((
 	n: data.listings.filter((listing) => listing.delivery === state).length,
 }));
 
-const homeHref = localeHref("/", locale);
+const homeHref = localeHrefFor(Astro, "/", locale);
 
 // The coast's four largest published destinations, each with a place to start reading.
 // The order is the catalogue's, never a random rotation.
@@ -224,11 +224,12 @@ const ssrHref = (slug: string) =>
 					<p class="ca-home-hero__lead">{t.home.lead}</p>
 					<div class="ca-home-hero__actions">
 						<a class="ca-btn ca-btn--solid" href="#destinations">{locale === "es" ? "Empezar por un lugar" : "Start with a place"}</a>
-						<a class="ca-btn" href={localeHref("/listings", locale)}>{t.home.listings}</a>
+						<a class="ca-btn" href={localeHrefFor(Astro, "/listings", locale)}>{t.home.listings}</a>
 					</div>
 					{figures && (
 						<p class="ca-mono ca-home-hero__figures">{figures.listings} {t.common.listings} · {figures.towns} {t.common.towns}{figures.fx ? ` · ${figures.fx}` : ""}</p>
 					)}
+					<p class="ca-mono ca-location-note" data-location-precision="unknown">{locationPrecisionNote(t)}</p>
 				</div>
 				<p class="ca-live-hero__aside ca-mono">
 					{locale === "es" ? "La costa sigue tu lectura" : "The coast follows your reading"}
@@ -255,7 +256,7 @@ const ssrHref = (slug: string) =>
 						</li>
 					))}
 					<li>
-						<a class="ca-live-chip ca-live-chip--quiet" href={localeHref("/towns", locale)}>
+						<a class="ca-live-chip ca-live-chip--quiet" href={localeHrefFor(Astro, "/towns", locale)}>
 							<span class="ca-live-chip__name">{locale === "es" ? `Los ${towns.length} destinos` : `All ${towns.length} destinations`}</span>
 							<span class="ca-mono">{t.common.view} ↗</span>
 						</a>
@@ -279,7 +280,7 @@ const ssrHref = (slug: string) =>
 						<div class="ca-stage__feed" data-feed>
 							<header class="ca-stage__overview" data-overview>
 								<p class="ca-eyebrow ca-mono ca-mono--ink">{String(index + 1).padStart(2, "0")} · {locale === "es" ? "Destino" : "Destination"}</p>
-								<h2 class="ca-live-place__title"><a href={localeHref(`/towns/${row.town.slug}`, locale)}>{row.town.name}</a></h2>
+								<h2 class="ca-live-place__title"><a href={localeHrefFor(Astro, `/towns/${row.town.routeSlug}`, locale)}>{row.town.name}</a></h2>
 								{row.town.place?.summary && <p class="ca-live-place__summary">{row.town.place.summary}</p>}
 								<dl class="ca-live-place__facts">
 									<div>
@@ -305,7 +306,7 @@ const ssrHref = (slug: string) =>
 									<ul class="ca-live-nbhds" role="list" data-nbhds>
 										{row.neighbourhoods.map((place, placeIndex) => (
 											<li class:list={[{ "is-extra": placeIndex >= 6 }]}>
-												<a href={`${localeHref("/listings", locale)}?town=${row.town.slug}&neighbourhood=${encodeURIComponent(place.name)}`} data-hood={place.name}>
+												<a href={`${localeHrefFor(Astro, "/listings", locale)}?town=${row.town.slug}&neighbourhood=${encodeURIComponent(place.name)}`} data-hood={place.name}>
 													{place.name}<span class="ca-mono ca-num">{place.n}</span>
 												</a>
 											</li>
@@ -332,8 +333,8 @@ const ssrHref = (slug: string) =>
 								</div>
 								<p class="ca-sr" data-results-live aria-live="polite"></p>
 								<div class="ca-live-place__links">
-									<a class="ca-btn ca-btn--ghost" href={localeHref(`/towns/${row.town.slug}`, locale)}>{locale === "es" ? "Guía de" : "Guide to"} {row.town.name}</a>
-									<a class="ca-mono ca-live-link" href={`${localeHref("/listings", locale)}?town=${row.town.slug}`}>
+									<a class="ca-btn ca-btn--ghost" href={localeHrefFor(Astro, `/towns/${row.town.routeSlug}`, locale)}>{locale === "es" ? "Guía de" : "Guide to"} {row.town.name}</a>
+									<a class="ca-mono ca-live-link" href={`${localeHrefFor(Astro, "/listings", locale)}?town=${row.town.slug}`}>
 										{locale === "es" ? `Ver las ${row.town.listings.length} propiedades` : `See all ${row.town.listings.length} properties`} ↗
 									</a>
 								</div>
@@ -407,7 +408,7 @@ const ssrHref = (slug: string) =>
 			<section class="ca-live-tail">
 				<p class="ca-mono">
 					{locale === "es" ? "¿Prefieres empezar por el mapa?" : "Would you rather start from the map?"}{" "}
-					<a href={localeHref("/map", locale)}>{t.home.openMap} ↗</a>
+					<a href={localeHrefFor(Astro, "/map", locale)}>{t.home.openMap} ↗</a>
 				</p>
 			</section>
 		</div>
@@ -463,7 +464,7 @@ const ssrHref = (slug: string) =>
 						<tbody>
 							{marketTowns.map((town) => (
 								<tr>
-									<td><a href={localeHref(`/towns/${town.slug}`, locale)}>{town.name}</a></td>
+									<td><a href={localeHrefFor(Astro, `/towns/${town.routeSlug}`, locale)}>{town.name}</a></td>
 									<td class="ca-num">{!fxStale && perAreaValue(perSqm(town.place), units, fx) !== null ? formatMoney(perAreaValue(perSqm(town.place), units, fx)!, perAreaCurrency(perSqm(town.place), units, fx), locale) : "—"}</td>
 									<td class="ca-num">{!fxStale && hundredKBuys(town.place) !== null ? formatArea(hundredKBuys(town.place), units, locale) : "—"}</td>
 								</tr>
@@ -540,7 +541,7 @@ const ssrHref = (slug: string) =>
 					<p class="ca-eyebrow ca-mono ca-mono--ink">{t.home.pulseTitle}</p>
 					<h2 class="ca-h2">{data.signals.length} {t.pulse.updates}</h2>
 				</div>
-				<a class="ca-btn ca-btn--ghost" href={localeHref("/pulse", locale)}>{t.home.pulseAll}</a>
+				<a class="ca-btn ca-btn--ghost" href={localeHrefFor(Astro, "/pulse", locale)}>{t.home.pulseAll}</a>
 			</div>
 			<div class="ca-wire">
 				{signals.map((signal) => (
@@ -557,14 +558,14 @@ const ssrHref = (slug: string) =>
 					<p class="ca-eyebrow ca-mono ca-mono--ink">{t.home.townsTitle}</p>
 					<h2 class="ca-h2">{towns.length} {t.common.towns}</h2>
 				</div>
-				<a class="ca-btn ca-btn--ghost" href={localeHref("/towns", locale)}>{t.common.view}</a>
+				<a class="ca-btn ca-btn--ghost" href={localeHrefFor(Astro, "/towns", locale)}>{t.common.view}</a>
 			</div>
 			<div class="ca-grid ca-grid--4">
 				{marketTowns.slice(0, 8).map((town) => {
 					const townMedianValue = fxStale ? null : (town.place?.facts?.price_from_usd?.median ?? null);
 					const shown = displayUsd(townMedianValue, units, fx);
 					return (
-						<a class="ca-tile" href={localeHref(`/towns/${town.slug}`, locale)}>
+						<a class="ca-tile" href={localeHrefFor(Astro, `/towns/${town.routeSlug}`, locale)}>
 							<div class="ca-tile__row">
 								<span class="ca-tile__title">{town.name}</span>
 								<span class="ca-mono">{formatNumber(town.listings.length, locale)}</span>
@@ -591,7 +592,7 @@ const ssrHref = (slug: string) =>
 					<p class="ca-eyebrow ca-mono ca-mono--ink">{t.listings.title}</p>
 					<h2 class="ca-h2">{t.home.latest}</h2>
 				</div>
-				<a class="ca-btn ca-btn--ghost" href={localeHref("/listings", locale)}>{t.home.explore}</a>
+				<a class="ca-btn ca-btn--ghost" href={localeHrefFor(Astro, "/listings", locale)}>{t.home.explore}</a>
 			</div>
 			<div class="ca-list">
 				{latest.map((listing) => <Row listing={listing} units={units} fx={fx} locale={locale} />)}

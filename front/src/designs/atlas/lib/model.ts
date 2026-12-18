@@ -549,6 +549,16 @@ export function formatArea(m2: number | null, units: Units, locale: Locale): str
 	return `${formatNumber(m2, locale, 1)} m²`;
 }
 
+/** A published area range; one bound is still published as that bound, neither is omitted. */
+export function formatAreaRange(min: number | null, max: number | null, units: Units, locale: Locale): string | null {
+	const low = min ?? max;
+	const high = max ?? min;
+	if (low === null || high === null) return null;
+	if (low === high) return formatArea(low, units, locale);
+	const amount = (value: number) => formatNumber(units === "usd" ? value * M2_TO_FT2 : value, locale, units === "usd" ? 0 : 1);
+	return `${amount(low)} – ${amount(high)} ${units === "usd" ? "ft²" : "m²"}`;
+}
+
 export type PriceState = "fresh" | "stale" | "expired" | "unknown";
 
 export type PriceView = {

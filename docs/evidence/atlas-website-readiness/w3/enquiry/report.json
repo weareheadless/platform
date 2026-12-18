@@ -1,0 +1,559 @@
+{
+  "at": "2026-12-18T20:12:28.386Z",
+  "total": 109,
+  "passed": 109,
+  "failed": 0,
+  "results": [
+    {
+      "label": "CSS parses with lightningcss",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "label": "every CSS selector is scoped under html[data-design=\"atlas\"] .ca-enquiry",
+      "pass": true,
+      "detail": "28 selectors"
+    },
+    {
+      "label": "CSS contains no @import, url() or external reference",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "label": "reduced-motion state removes submit transition",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "label": "phone layout makes submit full-width",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "label": "focus-visible, invalid and disabled states styled",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "label": "touch targets ≥44px and 16px input font",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "label": "CSS uses Atlas tokens only, no color hacks or remote URLs",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "label": "SSR en: brochure hook present",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "label": "SSR en: default is no-send with no endpoint or marker",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "label": "SSR en: localized heading and honest no-send note",
+      "pass": true,
+      "detail": "Request the brochure / Email delivery is not connected yet. Nothing is sent."
+    },
+    {
+      "label": "SSR en: no endpoint, mailto, external URL or action in no-send markup",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "label": "SSR en: email input has associated localized label and correct attributes",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "label": "SSR en: input described by the no-send note",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "label": "SSR en: submit starts disabled (no-JS sends nothing), localized label",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "label": "SSR en: empty polite status live region",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "label": "SSR en: honeypot is off-screen, aria-hidden, tabindex -1, platform field name website",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "label": "SSR en: form has no action target; native no-JS submit cannot reach a form endpoint",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "label": "SSR en: noscript explains JavaScript requirement",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "label": "SSR en: component includes scoped Atlas enquiry CSS once",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "label": "SSR en: element ids unique",
+      "pass": true,
+      "detail": "ca-enquiry-title,ca-enquiry-note,ca-enquiry-email,ca-enquiry-status"
+    },
+    {
+      "label": "SSR es: brochure hook present",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "label": "SSR es: default is no-send with no endpoint or marker",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "label": "SSR es: localized heading and honest no-send note",
+      "pass": true,
+      "detail": "Solicitar el folleto / El envío por correo aún no está conectado. No se envía nada."
+    },
+    {
+      "label": "SSR es: no endpoint, mailto, external URL or action in no-send markup",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "label": "SSR es: email input has associated localized label and correct attributes",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "label": "SSR es: input described by the no-send note",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "label": "SSR es: submit starts disabled (no-JS sends nothing), localized label",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "label": "SSR es: empty polite status live region",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "label": "SSR es: honeypot is off-screen, aria-hidden, tabindex -1, platform field name website",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "label": "SSR es: form has no action target; native no-JS submit cannot reach a form endpoint",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "label": "SSR es: noscript explains JavaScript requirement",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "label": "SSR es: component includes scoped Atlas enquiry CSS once",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "label": "SSR es: element ids unique",
+      "pass": true,
+      "detail": "ca-enquiry-title,ca-enquiry-note,ca-enquiry-email,ca-enquiry-status"
+    },
+    {
+      "label": "custom id gives disjoint ids across two forms",
+      "pass": true,
+      "detail": "4/4"
+    },
+    {
+      "label": "SSR en: test mode renders explicit loopback endpoint + marker",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "label": "SSR en: visible test-mode note and localized title",
+      "pass": true,
+      "detail": "Test mode · local test sink only. No real request is sent."
+    },
+    {
+      "label": "SSR en: input enabled, submit awaits JS, status idle",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "label": "SSR en: no legacy or external endpoint in test markup",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "label": "SSR es: test mode renders explicit loopback endpoint + marker",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "label": "SSR es: visible test-mode note and localized title",
+      "pass": true,
+      "detail": "Modo de prueba · solo receptor local de prueba. No se envía ninguna solicitud real."
+    },
+    {
+      "label": "SSR es: input enabled, submit awaits JS, status idle",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "label": "SSR es: no legacy or external endpoint in test markup",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "label": "SSR fail-closed: external endpoint omitted from markup",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "label": "SSR fail-closed: controls disabled and localized config error shown",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "label": "endpoint guard rejects \"http://127.0.0.1:99999/api/forms/atlas-brochure-test\"",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "label": "endpoint guard rejects \"https://127.0.0.1:1234/api/forms/atlas-brochure-test\"",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "label": "endpoint guard rejects \"http://user@127.0.0.1:1234/api/forms/atlas-brochure-test\"",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "label": "endpoint guard rejects \"http://127.0.0.1:1234/api/forms/atlas-brochure-test?x=1\"",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "label": "endpoint guard rejects \"/api/forms/Bad_Slug\"",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "label": "endpoint guard rejects \"javascript:alert(1)\"",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "label": "endpoint guard rejects \"\"",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "label": "endpoint guard allows loopback relative/absolute only in test mode, refuses non-loopback page and no-send",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "label": "controller en: wire enables no-send button, state no-send",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "label": "controller en: submit event is always prevented",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "label": "controller en: no-send makes 0 network requests and shows the honest note",
+      "pass": true,
+      "detail": "Email delivery is not connected yet. Nothing is sent."
+    },
+    {
+      "label": "controller es: wire enables no-send button, state no-send",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "label": "controller es: submit event is always prevented",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "label": "controller es: no-send makes 0 network requests and shows the honest note",
+      "pass": true,
+      "detail": "El envío por correo aún no está conectado. No se envía nada."
+    },
+    {
+      "label": "controller fail-closed: relative endpoint on non-loopback page never fetches",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "label": "controller fail-closed: external endpoint never passed to fetch",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "label": "validation en: empty email fails locally with localized error, focus and aria-invalid/describedby",
+      "pass": true,
+      "detail": "Enter an email address."
+    },
+    {
+      "label": "validation en: malformed email fails locally",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "label": "validation en: over-254-char email fails locally",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "label": "validation es: empty email fails locally with localized error, focus and aria-invalid/describedby",
+      "pass": true,
+      "detail": "Escribe un correo electrónico."
+    },
+    {
+      "label": "validation es: malformed email fails locally",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "label": "validation es: over-254-char email fails locally",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "label": "email validation mirrors trimmed/control-stripped platform rules",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "label": "platform payload has only answers.email, requestId and empty website; no extra body fields",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "label": "request id carries w3-test- test prefix and fits platform 100-char limit",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "label": "success en: one marked POST to loopback sink with exact platform contract body",
+      "pass": true,
+      "detail": "http://127.0.0.1:38501/api/forms/atlas-brochure-test"
+    },
+    {
+      "label": "success en: sink stored exactly one submission after marker/allowlist validation",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "label": "success en: localized success, input cleared, button restored, aria-busy cleared",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "label": "success en: state events include sending + success receipt",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "label": "success es: one marked POST to loopback sink with exact platform contract body",
+      "pass": true,
+      "detail": "http://127.0.0.1:38501/api/forms/atlas-brochure-test"
+    },
+    {
+      "label": "success es: sink stored exactly one submission after marker/allowlist validation",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "label": "success es: localized success, input cleared, button restored, aria-busy cleared",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "label": "success es: state events include sending + success receipt",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "label": "success scenarios made 0 external request attempts",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "label": "double submit: two submit events + direct submit while pending issue exactly one request; button disabled + aria-busy + sending status",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "label": "double submit: one stored submission, controls restored after completion",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "label": "retry: first 503 shows localized retry message, preserves email/button, stores nothing",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "label": "retry: second attempt reuses same requestId and recovers to one stored submission",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "label": "lost response: sink stores submission then returns 503; client shows retryable error",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "label": "lost response: pending retry id matches stored requestId",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "label": "lost response: same requestId retry returns same receipt as duplicate, still one stored submission, UI reports success-duplicate",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "label": "duplicate conflict: 409 shows localized duplicate message, preserves input, clears pending id, no extra store",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "label": "duplicate conflict recovery: next submit uses a fresh requestId and succeeds",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "label": "rate limit: third attempt gets 429 + Retry-After 30, localized message includes 30 seconds, input preserved, no third store",
+      "pass": true,
+      "detail": "Too many attempts. Please wait 30 seconds before trying again."
+    },
+    {
+      "label": "honeypot: filled website yields server 400, localized rejected message, no store, input preserved",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "label": "unavailable form: 404 maps to localized unavailable message, no store",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "label": "persistent 500: stays error, reuses same requestId, stores nothing, never claims success",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "label": "timeout: slow response aborts to retryable error, same requestId retry recovers duplicate 202 with one stored submission",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "label": "sink probe: GET is 405 with Allow: POST",
+      "pass": true,
+      "detail": "HTTP 405"
+    },
+    {
+      "label": "sink probe: unknown slug is 404",
+      "pass": true,
+      "detail": "HTTP 404"
+    },
+    {
+      "label": "sink probe: missing test marker is 403",
+      "pass": true,
+      "detail": "HTTP 403"
+    },
+    {
+      "label": "sink probe: wrong test marker is 403",
+      "pass": true,
+      "detail": "HTTP 403"
+    },
+    {
+      "label": "sink probe: non-allowlisted address is 422",
+      "pass": true,
+      "detail": "HTTP 422"
+    },
+    {
+      "label": "sink probe: requestId without w3-test prefix is 400",
+      "pass": true,
+      "detail": "HTTP 400"
+    },
+    {
+      "label": "sink probe: unknown body key is 400",
+      "pass": true,
+      "detail": "HTTP 400"
+    },
+    {
+      "label": "sink probe: unknown answer key is 400",
+      "pass": true,
+      "detail": "HTTP 400"
+    },
+    {
+      "label": "sink probe: honeypot answer is 400",
+      "pass": true,
+      "detail": "HTTP 400"
+    },
+    {
+      "label": "sink probe: invalid JSON is 400",
+      "pass": true,
+      "detail": "HTTP 400"
+    },
+    {
+      "label": "sink probe: malformed email is 400",
+      "pass": true,
+      "detail": "HTTP 400"
+    },
+    {
+      "label": "sink probes stored 0 submissions",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "label": "sink probes made 0 external request attempts",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "label": "platform form intake contract keys/honeypot are matched by the local sink (read-only source check)",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "label": "component uses the current generic form contract, never legacy wh-events/helloada/mailto",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "label": "every recorded request targeted the local 127.0.0.1 test sink; 0 external attempts",
+      "pass": true,
+      "detail": "19 local requests"
+    }
+  ],
+  "summary": {
+    "localSink": "http://127.0.0.1:38501",
+    "localRequests": 19,
+    "externalAttempts": 0,
+    "scenarios": 22
+  }
+}

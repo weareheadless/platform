@@ -1,0 +1,427 @@
+---
+/**
+ * W2 Explore visitor surface: SSR listing browse/filter, price-coverage dashboard, real
+ * detail links, selection and progressive combined Three world. Everything the visitor can
+ * do without JavaScript is an ordinary link or GET form; the client controller enhances
+ * selection/history and loads world-v4 only on engagement.
+ */
+import type { ExploreView } from "../lib/explore-page";
+import { copy as copyFor } from "../lib/copy";
+import type { Plate } from "../lib/plate";
+import { platePercent, plateSrc, srcset, insidePlate } from "../lib/plate";
+import { formatNumber } from "../lib/model";
+
+interface Props {
+	view: ExploreView;
+	plate: Plate | null;
+	origin: string;
+}
+const { view, plate } = Astro.props;
+const { locale, units, t, coverage, selected, city, filters, rows, dashboard, payload } = view;
+const es = locale === "es";
+const labels = t.focus;
+const cityName = city?.name ?? "";
+const hoodLabel = filters.hood ? view.hoodOptions.find((option) => option.value === filters.hood)?.label ?? filters.hood : null;
+const scopeTitle = selected ? selected.title : hoodLabel ?? cityName;
+const activeBenchmark = selected?.hoodKey && coverage?.hood && coverage.hood.key.endsWith(`:${selected.hoodKey}`)
+	? coverage.hood
+	: filters.hood && coverage?.hood
+		? coverage.hood
+		: coverage?.city ?? null;
+const subject = selected;
+const detailHref = subject?.detailHref ?? null;
+const stagePlate = plate;
+const marker = subject && subject.areaLabel && subject.exploreHref ? null : null;
+// Only a listing whose published row has coordinates gets a marker on the still.
+const selectedListing = view.selectedListing;
+const markerPoint = stagePlate && selectedListing && selectedListing.lat !== null && selectedListing.lng !== null && insidePlate(stagePlate, selectedListing.lng, selectedListing.lat, 0)
+	? platePercent(stagePlate, selectedListing.lng, selectedListing.lat)
+	: null;
+const stateCounts = view.stateOptions;
+const coverageActiveLabel = subject
+	? labels.listing
+	: filters.hood
+		? labels.neighbourhood
+		: labels.city;
+const geoCity = coverage?.city ?? null;
+const geoHood = coverage?.hood ?? null;
+const unitsQuery = units === "mxn" ? "mxn" : "usd";
+---
+
+<section
+	class="ce"
+	data-explore
+	data-city={city?.slug ?? ""}
+	data-selected={selected?.slug ?? ""}
+	data-locale={locale}
+	data-units={units}
+	data-depth={dashboard?.depth ?? "city"}
+	data-sheet="open"
+	aria-label={es ? `Explorar ${cityName}` : `Explore ${cityName}`}
+>
+	<style is:inline set:html={``}></style>
+	<div class="ce__stage" data-world-stage>
+		{stagePlate ? (
+			<picture class="ce__still" aria-hidden="true">
+				<source type="image/avif" srcset={srcset(stagePlate, "avif")} sizes="100vw" />
+				<source type="image/webp" srcset={srcset(stagePlate, "webp")} sizes="100vw" />
+				<img src={plateSrc(stagePlate, "avif")} alt="" width={stagePlate.w} height={stagePlate.h} decoding="async" fetchpriority="high" />
+			</picture>
+		) : (
+			<div class="ce__still ce__still--fallback" aria-hidden="true"><span>{es ? "Vista de terreno" : "Ground view"}</span></div>
+		)}
+		<span class="ce__stage-shade" aria-hidden="true"></span>
+		{markerPoint && (
+			<span class="ce__still-marker" data-still-marker style={`left:${markerPoint.x.toFixed(2)}%;top:${markerPoint.y.toFixed(2)}%`} aria-hidden="true">
+				<span class="ce__still-marker-ring"></span>
+				<span class="ce__still-marker-label">{subject?.title}</span>
+			</span>
+		)}
+		<div class="ce__world" data-world-mount></div>
+		<div class="ce__stage-fallback" data-world-fallback>
+			<p class="ce__stage-kicker ca-mono">{es ? "Tulum · vista publicada" : "Tulum · published view"}</p>
+			<p class="ce__stage-note" data-world-note>{es ? "El catálogo y la comparación ya están disponibles. Carga el mundo 3D cuando quieras." : "The catalogue and comparison are ready. Load the 3D world whenever you want."}</p>
+			<div class="ce__stage-actions">
+				<button class="ce__btn ce__btn--world" type="button" data-world-activate>
+					<span data-world-activate-label>{es ? "Cargar mundo 3D" : "Load 3D world"}</span>
+					<span class="ce__btn-note ca-mono" data-world-activate-note>{es ? "Solo cuando lo pides" : "Only when you ask"}</span>
+				</button>
+				<a class="ce__stage-link ca-mono" href={view.hrefs.detail(selected?.slug ?? rows[0]?.slug ?? "")}>{es ? "Abrir ficha" : "Open detail"} ↗</a>
+			</div>
+		</div>
+		<div class="ce__world-error" data-world-error role="status" aria-live="polite" hidden>
+			<p data-world-error-text></p>
+			<button class="ce__btn ce__btn--small" type="button" data-world-retry>{es ? "Reintentar" : "Retry"}</button>
+		</div>
+	</div>
+
+	<div class="ce__ui">
+		<nav class="ce__crumbs ca-mono" aria-label={es ? "Profundidad" : "Depth"} data-explore-crumbs>
+			<ol role="list">
+				<li><a href={view.hrefs.base}>{labels.region}</a></li>
+				<li aria-hidden="true">/</li>
+				<li>
+					<a href={view.hrefs.explore} aria-current={!filters.hood && !selected ? "location" : undefined}>{cityName}</a>
+				</li>
+				{filters.hood && (
+					<>
+						<li aria-hidden="true">/</li>
+						<li><a href={view.hrefs.hood(filters.hood)} aria-current={!selected ? "location" : undefined} data-crumb-hood>{hoodLabel}</a></li>
+					</>
+				)}
+				{selected && (
+					<>
+						<li aria-hidden="true">/</li>
+						<li><span aria-current="location" data-crumb-home>{selected.title}</span></li>
+					</>
+				)}
+			</ol>
+			<span class="ce__crumb-status ca-mono" data-explore-status aria-live="polite"></span>
+		</nav>
+
+		<button class="ce__sheet-toggle" type="button" data-explore-sheet-toggle aria-expanded="true" aria-controls="ce-sheet-body" hidden>
+			<span class="ce__sheet-toggle-label" data-sheet-toggle-label>{es ? "Ocultar panel" : "Hide panel"}</span>
+			<span class="ce__sheet-summary ca-mono" data-sheet-summary>{selected ? `${selected.title} · ${selected.priceDisplay}` : es ? `${rows.length} de ${view.total} listados` : `${rows.length} of ${view.total} listings`}</span>
+			<span class="ce__sheet-chevron" aria-hidden="true"></span>
+		</button>
+
+		<div class="ce__sheet-body" id="ce-sheet-body" data-explore-sheet-body>
+		<article class="ce__subject" data-explore-subject aria-labelledby="explore-title">
+			<header class="ce__subject-head">
+				<p class="ce__kicker ca-mono">{selected ? labels.home : filters.hood ? labels.neighbourhood : labels.city}</p>
+				<h1 class="ce__title" id="explore-title" data-explore-title>{scopeTitle}</h1>
+				{selected ? (
+					<div class="ce__price-line">
+						<strong class="ce__price ca-num" data-subject-price>{selected.priceDisplay}</strong>
+						<span class="ce__state ca-mono" data-subject-state>{selected.priceStateLabel}</span>
+					</div>
+				) : (
+					<p class="ce__prompt" data-subject-prompt>{es ? "Elige un listado en el panel o en el mundo para ver su ficha y compararlo con su colonia." : "Choose a listing in the panel or in the world to see its detail and compare it with its neighbourhood."}</p>
+				)}
+				<p class="ce__subject-meta ca-mono" data-subject-meta>
+					{selected ? (
+						<>
+							{activeBenchmark ? <span>{activeBenchmark.sample}</span> : null}
+							{selected.hoodLabel ? <span>{selected.hoodLabel}</span> : null}
+						</>
+					) : (
+						<span>{activeBenchmark?.sample ?? ""}</span>
+					)}
+				</p>
+			</header>
+
+			{selected ? (
+				<>
+					<div class="ce__subject-media">
+						<figure class="ce__photo" data-subject-photo>
+							{selected.photo ? (
+								<img src={selected.photo} alt={selected.photoAlt ?? ""} width="760" height="480" loading="lazy" decoding="async" />
+							) : (
+								<span class="ce__photo-empty" role="img" aria-label={es ? "Sin fotografía publicada" : "No photo published"}></span>
+							)}
+						</figure>
+						<div class="ce__subject-side">
+							<ul class="ce__facts" role="list" data-subject-facts>
+								{selected.facts.map((fact) => (
+									<li><span class="ce__fact-label ca-mono">{fact.label}</span><span>{fact.value}</span></li>
+								))}
+							</ul>
+							<p class="ce__subject-note ca-mono" data-subject-price-note>
+								{selected.priceSheetDateDisplay ? `${labels.priceList} ${selected.priceSheetDateDisplay}` : ""}
+								{selected.sourceAskDisplay ? `${selected.priceSheetDateDisplay ? " · " : ""}${selected.sourceAskDisplay}` : ""}
+							</p>
+							{selected.priceSecondary && <p class="ce__subject-note ca-mono" data-subject-price-secondary>{selected.priceSecondary}</p>}
+							{selected.unavailableReason && <p class="ce__subject-note ce__warn ca-mono" data-subject-unavailable>{selected.unavailableReason}</p>}
+							{selected.noCoords && <p class="ce__subject-note ce__warn ca-mono" data-subject-nocoords>{selected.noCoordsLabel}</p>}
+							<p class="ce__subject-note ca-mono" data-location-precision="unknown" data-subject-precision>{view.coverage?.precisionNote}</p>
+							{selected.detailHref && (
+								<a class="ce__action" href={selected.detailHref} data-detail-link data-detail-slug={selected.slug}>
+									{es ? "Ver ficha completa" : "Open full details"} <span aria-hidden="true">↗</span>
+								</a>
+							)}
+						</div>
+					</div>
+					<div class="ce__delta" data-subject-delta>
+						{selected.deltaText ? (
+							<>
+								<strong class="ce__delta-num ca-num">{selected.deltaFormatted}</strong>
+								<span class="ce__delta-caption ca-mono">{selected.deltaCaption}</span>
+								<p class="ce__delta-note ca-mono">{selected.hoodLabel ?? labels.neighbourhood} · {labels.notMarketIndex}</p>
+							</>
+						) : (
+							<p class="ce__subject-note ce__warn ca-mono">{t.focus.delta.unavailable}</p>
+						)}
+					</div>
+				</>
+			) : (
+				<div class="ce__subject-empty" data-subject-empty>
+					<p class="ce__subject-note ca-mono">{view.coverage?.labels.statements}</p>
+					<p class="ce__subject-note ce__warn ca-mono" data-location-precision="unknown">{view.coverage?.precisionNote}</p>
+					{filters.hood && (
+						<p class="ce__subject-note ca-mono">{es ? "Filtro de colonia exacto:" : "Exact neighbourhood filter:"} {hoodLabel}</p>
+					)}
+				</div>
+			)}
+		</article>
+
+		<section class="ce__compare" aria-labelledby="ce-asking-title" data-explore-compare>
+			<header class="ce__compare-head">
+				<h2 class="ce__asking-title" id="ce-asking-title">{labels.askingPrice}</h2>
+				<p class="ce__unit ca-mono">{dashboard?.domainDisplay ? `${coverage?.fxRateLabel ?? t.focus.metric} · ${labels.publishedStartingAsks}` : labels.publishedStartingAsks}</p>
+			</header>
+			<div class="ce__axis-ends ca-mono ca-num" aria-hidden="true">
+				<span>0</span>
+				<span>{dashboard?.domainDisplay ?? labels.unavailable}</span>
+			</div>
+			<ol class="ce__rows" role="list" aria-label={es ? "Comparación de precios solicitados" : "Asking-price comparison"} data-explore-compare-rows>
+				{(dashboard?.rows ?? []).map((row) => (
+					<li class:list={["ce__row", { "is-selected": row.isSelected, "is-unavailable": !row.available }]} data-compare-row data-key={row.key} data-kind={row.kind}>
+						<div class="ce__row-label">
+							<span class="ce__row-name">{row.label}</span>
+							<span class="ce__row-sub ca-mono">{row.sample}</span>
+						</div>
+						<div class="ce__row-track">
+							{row.available && row.xPercent !== null ? (
+								<>
+									<span class="ce__row-rule" style={`--ce-x:${row.xPercent.toFixed(2)}%`} aria-hidden="true"></span>
+									<span class="ce__row-dot" style={`--ce-x:${row.xPercent.toFixed(2)}%`} aria-hidden="true"></span>
+									<span class:list={["ce__row-value ca-mono", { "is-left": row.xPercent > 64 }]} style={`--ce-x:${row.xPercent.toFixed(2)}%`}>{row.valueDisplay}</span>
+								</>
+							) : (
+								<span class="ce__row-value ce__row-value--unavailable ca-mono">{row.valueDisplay}</span>
+							)}
+						</div>
+					</li>
+				))}
+			</ol>
+			<div class="ce__notes ca-mono" data-explore-notes>
+				{(dashboard?.notes ?? []).map((note) => <p>{note}</p>)}
+			</div>
+		</section>
+
+		<section class="ce__browser" aria-labelledby="ce-browse-title" data-explore-browser>
+			<header class="ce__browser-head">
+				<p class="ce__kicker ca-mono">{labels.orderedListings}</p>
+				<h2 class="ce__browser-title" id="ce-browse-title">{t.listings.title}</h2>
+				<p class="ce__browser-count ca-mono" data-explore-count data-explore-total={view.total}>
+					{t.listings.showing} {rows.length} {t.common.of} {formatNumber(view.total, locale)} {t.listings.count}
+					{view.activeFilterCount > 0 ? ` · ${view.activeFilterCount} ${t.listings.filters.toLowerCase()}` : ""}
+				</p>
+			</header>
+
+			<form class="ce__filters" method="get" action={view.hrefs.base} data-explore-filters>
+				<label class="ce__field">
+					<span class="ca-mono">{t.listings.town}</span>
+					<select class="ce__input" name="town">
+						{view.cities.map((option) => (
+							<option value={option.value} selected={option.value === filters.city}>{option.label} ({option.count})</option>
+						))}
+					</select>
+				</label>
+				<label class="ce__field">
+					<span class="ca-mono">{es ? "Colonia exacta" : "Exact neighbourhood"}</span>
+					<select class="ce__input" name="neighbourhood">
+						<option value="">{t.common.all}</option>
+						{view.hoodOptions.map((option) => (
+							<option value={option.value} selected={option.value === filters.hood}>{option.label} ({option.count})</option>
+						))}
+					</select>
+				</label>
+				<label class="ce__field">
+					<span class="ca-mono">{t.listings.type}</span>
+					<select class="ce__input" name="type">
+						<option value="">{t.common.all}</option>
+						{view.typeOptions.map((option) => (
+							<option value={option.value} selected={option.value === filters.type}>{option.label} ({option.count})</option>
+						))}
+					</select>
+				</label>
+				<label class="ce__field">
+					<span class="ca-mono">{t.listings.state}</span>
+					<select class="ce__input" name="state">
+						<option value="">{t.common.all}</option>
+						{stateCounts.map((option) => (
+							<option value={option.value} selected={option.value === filters.state}>{option.label} ({option.count})</option>
+						))}
+					</select>
+				</label>
+				<label class="ce__field">
+					<span class="ca-mono">{t.listings.beds}</span>
+					<select class="ce__input" name="beds">
+						<option value="">{t.common.any}</option>
+						{view.bedOptions.map((option) => (
+							<option value={option.value} selected={option.value === String(filters.beds ?? "")}>{option.label}</option>
+						))}
+					</select>
+				</label>
+				<label class="ce__field">
+					<span class="ca-mono">{t.listings.sort}</span>
+					<select class="ce__input" name="sort">
+						{view.sortOptions.map((option) => (
+							<option value={option.value} selected={option.value === filters.sort}>{option.label}</option>
+						))}
+					</select>
+				</label>
+				<input type="hidden" name="units" value={unitsQuery} />
+				<div class="ce__filters-actions">
+					<button class="ce__btn ce__btn--solid" type="submit">{t.common.apply}</button>
+					{view.activeFilterCount > 0 && <a class="ce__btn ce__btn--ghost" href={view.hrefs.resetFilters}>{t.common.clear}</a>}
+				</div>
+			</form>
+
+			{view.dropped.length > 0 && (
+				<p class="ce__dropped ca-mono" role="status">{payload.strings.dropped}: {view.dropped.join(" · ")}</p>
+			)}
+			<p class="ce__precision ca-mono" data-location-precision="unknown">{view.coverage?.precisionNote}</p>
+
+			{rows.length > 0 ? (
+				<div class="ce__results" data-explore-results>
+					{rows.map((row) => (
+						<article class:list={["ce__row-card", { "is-selected": row.selected }]} data-explore-row data-slug={row.slug} aria-current={row.selected ? "true" : undefined}>
+							<a class="ce__row-select" href={row.exploreHref} data-select-slug={row.slug}>
+								<span class="ce__card-top">
+									<span class="ce__card-name">{row.title}</span>
+									<span class="ce__card-price ca-mono ca-num">{row.priceDisplay}</span>
+								</span>
+								<span class="ce__card-where ca-mono">
+									{row.hoodLabel ?? t.workspace.noHood} · {row.town}
+								</span>
+								<span class="ce__card-facts ca-mono">
+									{[row.typeLabel, row.bedsLabel ? `${row.bedsLabel} ${t.common.beds.toLowerCase()}` : null, row.sizeLabel, row.deliveryLabel].filter(Boolean).join(" · ")}
+								</span>
+								{row.priceSecondary && <span class="ce__card-note ca-mono">{row.priceSecondary}</span>}
+								{row.noCoords && <span class="ce__card-note ce__warn ca-mono">{t.explorer.noPin}</span>}
+								<span class="ce__card-state ca-mono">{row.priceStateLabel}</span>
+							</a>
+							<a class="ce__card-detail ca-mono" href={row.detailHref} data-detail-link data-detail-slug={row.slug}>
+								{es ? "Ficha completa" : "Full details"} ↗
+							</a>
+						</article>
+					))}
+				</div>
+			) : (
+				<p class="ce__empty">{t.listings.empty}</p>
+			)}
+
+			{view.pageCount > 1 && (
+				<nav class="ce__pager" aria-label={t.common.pagination}>
+					{view.page > 1 ? <a class="ce__btn ce__btn--ghost" href={view.hrefs.page(view.page - 1)}>{t.common.previous}</a> : <span></span>}
+					<span class="ca-mono">{t.common.page} {view.page} {t.common.of} {view.pageCount}</span>
+					{view.page < view.pageCount ? <a class="ce__btn ce__btn--ghost" href={view.hrefs.page(view.page + 1)}>{t.common.next}</a> : <span></span>}
+				</nav>
+			)}
+		</section>
+
+		<aside class="ce__geo" aria-label={es ? "Cobertura de precios por ámbito" : "Price coverage by scope"} data-explore-geo>
+			<div class="ce__geo-active" data-geo-active>
+				<p class="ce__geo-kicker ca-mono">{coverage?.labels.coverage} · {coverageActiveLabel}</p>
+				{selected ? (
+					<>
+						<p class="ce__geo-title">{selected.title}</p>
+						<p class="ce__geo-value ca-num">{selected.priceDisplay}</p>
+						<p class="ce__geo-meta ca-mono">
+							{selected.available ? `${labels.listing} · ${selected.isFrom ? labels.from : labels.startingAsk}` : selected.unavailableReason ?? labels.unavailable}
+							{selected.priceStateLabel ? ` · ${selected.priceStateLabel}` : ""}
+						</p>
+						<p class="ce__geo-meta ca-mono">
+							{selected.priceSheetDateDisplay ? `${labels.priceList} ${selected.priceSheetDateDisplay}` : labels.unavailable}
+							{selected.sourceAskDisplay ? ` · ${selected.sourceAskDisplay}` : ""}
+						</p>
+					</>
+				) : filters.hood && geoHood ? (
+					<>
+						<p class="ce__geo-title">{geoHood.label}</p>
+						<p class="ce__geo-value ca-num">{geoHood.medianDisplay ?? labels.unavailable}</p>
+						<p class="ce__geo-meta ca-mono">{geoHood.sample} · {geoHood.exclusionText}</p>
+						<p class="ce__geo-meta ca-mono">{geoHood.asOfDisplay ? `${labels.sourcePeriod} ${geoHood.asOfDisplay}` : labels.unavailable} · {labels.notMarketIndex}</p>
+					</>
+				) : geoCity ? (
+					<>
+						<p class="ce__geo-title">{geoCity.label}</p>
+						<p class="ce__geo-value ca-num">{geoCity.medianDisplay ?? labels.unavailable}</p>
+						<p class="ce__geo-meta ca-mono">{geoCity.sample} · {geoCity.exclusionText}</p>
+						<p class="ce__geo-meta ca-mono">{geoCity.asOfDisplay ? `${labels.sourcePeriod} ${geoCity.asOfDisplay}` : labels.unavailable} · {labels.notMarketIndex}</p>
+					</>
+				) : null}
+				<p class="ce__geo-meta ca-mono" data-geo-fx>{coverage?.fxLine}</p>
+			</div>
+			<div class="ce__geo-cols">
+				<div class:list={["ce__geo-col", { "is-active": !selected && !filters.hood }]}>
+					<p class="ce__geo-label ca-mono">{labels.region}</p>
+					<p class="ce__geo-value ce__geo-value--small ca-num">{coverage?.region.medianDisplay ?? labels.unavailable}</p>
+					<p class="ce__geo-meta ca-mono">{coverage?.region.sample}</p>
+					<p class="ce__geo-meta ca-mono">{coverage?.region.exclusionText}</p>
+					<p class="ce__geo-meta ca-mono">{coverage?.region.asOfDisplay ? `${labels.sourcePeriod} ${coverage.region.asOfDisplay}` : labels.unavailable}</p>
+				</div>
+				<div class:list={["ce__geo-col", { "is-active": !selected && Boolean(filters.hood) }]}>
+					<p class="ce__geo-label ca-mono">{labels.city} · {cityName}</p>
+					<p class="ce__geo-value ce__geo-value--small ca-num">{geoCity?.medianDisplay ?? labels.unavailable}</p>
+					<p class="ce__geo-meta ca-mono">{geoCity?.sample}</p>
+					<p class="ce__geo-meta ca-mono">{geoCity?.exclusionText}</p>
+					<p class="ce__geo-meta ca-mono">{geoCity?.asOfDisplay ? `${labels.sourcePeriod} ${geoCity.asOfDisplay}` : labels.unavailable}</p>
+				</div>
+				{filters.hood || selected ? (
+					<div class:list={["ce__geo-col", { "is-active": Boolean(filters.hood) && !selected }]}>
+						<p class="ce__geo-label ca-mono">{labels.neighbourhood} · {geoHood?.label ?? hoodLabel ?? ""}</p>
+						<p class="ce__geo-value ce__geo-value--small ca-num">{geoHood?.medianDisplay ?? labels.unavailable}</p>
+						<p class="ce__geo-meta ca-mono">{geoHood?.sample}</p>
+						<p class="ce__geo-meta ca-mono">{geoHood?.exclusionText}</p>
+						<p class="ce__geo-meta ca-mono">{geoHood?.asOfDisplay ? `${labels.sourcePeriod} ${geoHood.asOfDisplay}` : labels.unavailable}</p>
+					</div>
+				) : (
+					<div class="ce__geo-col">
+						<p class="ce__geo-label ca-mono">{labels.neighbourhood}</p>
+						<p class="ce__geo-meta ca-mono">{es ? "Elige una colonia para ver su cobertura." : "Choose a neighbourhood to see its coverage."}</p>
+					</div>
+				)}
+			</div>
+		</aside>
+		</div>
+	</div>
+
+	<script type="application/json" data-explore-payload set:html={JSON.stringify(payload)} />
+	<script>
+		import { initExplore } from "../lib/explore-client";
+		initExplore();
+	</script>
+</section>

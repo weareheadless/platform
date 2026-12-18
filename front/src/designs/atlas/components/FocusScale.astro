@@ -8,7 +8,7 @@
  * link to the same URL contract (with the dev-only flag carried forward).
  */
 import type { Locale, Listing, Units } from "../lib/model";
-import { deliveryText, formatArea, formatNumber, type Media } from "../lib/model";
+import { deliveryText, formatAreaRange, formatNumber, type Media } from "../lib/model";
 import type { ExplorerCard } from "../lib/explorer";
 import { copy as copyFor } from "../lib/copy";
 import Photo from "./Photo.astro";
@@ -40,7 +40,7 @@ const activeMedianSubject = view.depth === "home" && subject ? subject : null;
 const titleCase = (value: string) => value.charAt(0).toUpperCase() + value.slice(1);
 const factsFor = (listing: Listing | null): { label: string; value: string }[] => {
 	if (!listing) return [];
-	const size = formatArea(listing.sizeMax ?? listing.sizeMin, units, locale);
+	const size = formatAreaRange(listing.sizeMin, listing.sizeMax, units, locale);
 	const beds = listing.bedsMin === null ? null : listing.bedsMax && listing.bedsMax !== listing.bedsMin ? `${listing.bedsMin}–${listing.bedsMax}` : String(listing.bedsMin);
 	const delivery = deliveryText(listing.delivery, listing.deliveryDate, locale);
 	const type = listing.types.length ? listing.types.map(titleCase).join(", ") : null;

@@ -14,6 +14,7 @@ import baseCss from "../styles/base.css?raw";
 import tokensCss from "../styles/tokens.css?raw";
 import themeFileCss from "../styles/theme.css?raw";
 import templateCss from "../styles/template.css?raw";
+import { parseSiteLocales, type SiteLocales } from "../kit/locales";
 
 interface Props {
 	title?: string;
@@ -34,7 +35,7 @@ interface Props {
 }
 
 const { title, pageTitle, description, ogTitle, image, canonical, robots, lang = "en", alternates = [], content, photoCredits } = Astro.props;
-const pageLocale = Astro.url.pathname === "/es" || Astro.url.pathname.startsWith("/es/") ? "es" : "en";
+const pageLocale = (Astro.locals as { locale?: string } | undefined)?.locale ?? (Astro.url.pathname === "/es" || Astro.url.pathname.startsWith("/es/") ? "es" : "en");
 const [settingsResult, menuResult, footerProductResult, footerCompanyResult, footerSupportResult] =
 	await Promise.all([
 		getSiteSettingsWithCacheHint(),
@@ -103,6 +104,7 @@ const design = theme.design;
 const DesignShell = design ? shellOf(design.id) : null;
 const designCss = design ? cssOf(design.id) : "";
 const linkOf = (item: (typeof menuItems)[number]) => ({ label: item.label, url: item.url, target: item.target ?? null });
+const siteLocales = (Astro.locals as { siteLocales?: SiteLocales } | undefined)?.siteLocales ?? parseSiteLocales(null);
 const shellProps = {
 	siteTitle,
 	siteTagline: siteTagline ?? null,
@@ -113,6 +115,7 @@ const shellProps = {
 	year,
 	path: Astro.url.pathname,
 	locale: pageLocale,
+	siteLocales,
 	wordmark: theme.wordmark,
 	photoCredits,
 };

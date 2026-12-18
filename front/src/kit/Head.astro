@@ -90,7 +90,8 @@ if (article) {
 }
 // EmDash's safeJsonLdSerialize (page/metadata.ts).
 const escapeJson = (json: string) => json.replace(/</g, "\\u003c").replace(/>/g, "\\u003e").replace(/\u2028/g, "\\u2028").replace(/\u2029/g, "\\u2029");
-const favicon = settings.favicon?.url as string | undefined;
+const favicon = (settings.favicon?.url as string | undefined) ?? "/_front/favicon.svg";
+const faviconType = (settings.favicon?.contentType as string | undefined) ?? (settings.favicon?.url ? undefined : "image/svg+xml");
 // EmDash's renderPageMetadata: escaped attributes, one tag per line; links only with a safe scheme.
 const attr = (value: string) => value.replace(/[&<>"']/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[ch]!);
 const metadataHtml = [
@@ -98,7 +99,7 @@ const metadataHtml = [
 	...properties.map(([property, content]) => `<meta property="${attr(property)}" content="${attr(content)}">`),
 	...(canonical && /^(https?|at):\/\//i.test(canonical) ? [`<link rel="canonical" href="${attr(canonical)}">`] : []),
 ].join("\n");
-const iconHtml = favicon ? `<link rel="icon" href="${attr(favicon)}"${settings.favicon?.contentType ? ` type="${attr(settings.favicon.contentType)}"` : ""}>` : "";
+const iconHtml = favicon ? `<link rel="icon" href="${attr(favicon)}"${faviconType ? ` type="${attr(faviconType)}"` : ""}>` : "";
 ---
 <Fragment set:html={metadataHtml} />
 {jsonLd && <script type="application/ld+json" set:html={escapeJson(JSON.stringify(jsonLd))} />}

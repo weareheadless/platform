@@ -2,10 +2,17 @@
 import Base from "../layouts/Base.astro";
 import { resolveTheme } from "../utils/theme";
 import { notFoundPageOf } from "../designs/router";
+import { getSite } from "../kit/emdash";
+import { localeRoute } from "../kit/locales";
 
 const theme = await resolveTheme();
 const DesignNotFound = notFoundPageOf(theme.design?.id ?? null);
-const locale = Astro.url.pathname === "/es" || Astro.url.pathname.startsWith("/es/") ? "es" : "en";
+const site = await getSite();
+const siteLocales = (Astro.locals as { siteLocales?: { locales: string[]; defaultLocale: string } }).siteLocales ?? {
+	locales: site.locales,
+	defaultLocale: site.defaultLocale,
+};
+const locale = (Astro.locals as { locale?: string }).locale ?? localeRoute(Astro.url.pathname, siteLocales).locale;
 Astro.response.status = 404;
 ---
 
@@ -28,12 +35,3 @@ Astro.response.status = 404;
 		</Base>
 	)
 }
-
-<style>
-	.not-found__code {
-		font-size: clamp(120px, 22vw, 240px);
-		line-height: 0.85;
-		letter-spacing: var(--tracking-tight);
-		color: var(--color-muted);
-	}
-</style>

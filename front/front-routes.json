@@ -1,0 +1,19 @@
+{
+	"version": 1,
+	"routes": [
+		{ "path": "/", "alternates": { "en": "/", "es": "/es", "x-default": "/" } },
+		{ "path": "/es", "alternates": { "en": "/", "es": "/es", "x-default": "/" } },
+		{ "path": "/explore", "alternates": { "en": "/explore", "es": "/es/explore", "x-default": "/explore" } },
+		{ "path": "/es/explore", "alternates": { "en": "/explore", "es": "/es/explore", "x-default": "/explore" } },
+		{ "path": "/map", "alternates": { "en": "/map", "es": "/es/map", "x-default": "/map" } },
+		{ "path": "/es/map", "alternates": { "en": "/map", "es": "/es/map", "x-default": "/map" } },
+		{ "path": "/listings", "alternates": { "en": "/listings", "es": "/es/listings", "x-default": "/listings" } },
+		{ "path": "/es/listings", "alternates": { "en": "/listings", "es": "/es/listings", "x-default": "/listings" } },
+		{ "path": "/towns", "alternates": { "en": "/towns", "es": "/es/towns", "x-default": "/towns" } },
+		{ "path": "/es/towns", "alternates": { "en": "/towns", "es": "/es/towns", "x-default": "/towns" } },
+		{ "path": "/pulse", "alternates": { "en": "/pulse", "es": "/es/pulse", "x-default": "/pulse" } },
+		{ "path": "/es/pulse", "alternates": { "en": "/pulse", "es": "/es/pulse", "x-default": "/pulse" } },
+		{ "path": "/method", "alternates": { "en": "/method", "es": "/es/method", "x-default": "/method" } },
+		{ "path": "/es/method", "alternates": { "en": "/method", "es": "/es/method", "x-default": "/method" } }
+	]
+}
