@@ -1,5 +1,3 @@
-import { readFileSync } from "node:fs";
-import { fileURLToPath } from "node:url";
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -57,10 +55,6 @@ import {
 import type { D1Database } from "@/lib/d1";
 import { seedTenant, testDatabase } from "./fixtures/fake-d1";
 
-const ADDITIVE_SQL = readFileSync(
-  fileURLToPath(new URL("./fixtures/research-assessment-run-columns.sql", import.meta.url)),
-  "utf8",
-);
 const TENANT = "tenant-a";
 const OTHER_TENANT = "tenant-b";
 const SITE = "fixture-site";
@@ -84,7 +78,6 @@ const UNAVAILABLE_PAGE =
 
 function assessmentDatabase(): ReturnType<typeof testDatabase> {
   const fixture = testDatabase();
-  fixture.sqlite.exec(ADDITIVE_SQL);
   return fixture;
 }
 
@@ -640,8 +633,13 @@ describe("Jobs job-detail assessment receipt query", () => {
     expect(mocks.db).not.toHaveBeenCalled();
   });
 
-  it("keeps ordinary routes working on a pre-migration database and fails closed for assessment queries without exceptions", async () => {
-    const { database, sqlite } = testDatabase();
+  it("keeps ordinary routes working on a pre-0062 database and fails closed for assessment queries without exceptions", async () => {
+    const { database, sqlite } = testDatabase({ beforeMigration: "0062_content_job_research_assessment.sql" });
+    expect(
+      (sqlite.prepare("PRAGMA table_info(content_job_runs)").all() as { name: string }[]).some(
+        (column) => column.name.startsWith("research_assessment_"),
+      ),
+    ).toBe(false);
     seedTenant(sqlite, TENANT, SITE);
     const job = await createManualJob(database);
     const claimed = await claimManualOccurrence(database, TENANT, job.id, {

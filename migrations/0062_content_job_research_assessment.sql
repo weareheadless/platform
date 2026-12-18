@@ -1,8 +1,6 @@
--- PROPOSED ADDITIVE SQL FOR REVIEW ONLY. This is not a numbered migration and is not applied to
--- the runtime database. Tests apply it only to a disposable in-memory SQLite database after the
--- real migrations, to prove the isolated opt-in persistence module against real D1 semantics.
+-- Platform-owned research-assessment metadata on the existing content-job run ledger.
 --
--- Three dedicated nullable JSON columns on the existing run ledger:
+-- Three dedicated nullable JSON columns:
 --   * research_assessment_intent_json: immutable trusted assessment intent, written in the same
 --     INSERT as the manual assessment run;
 --   * research_assessment_dispatch_json: write-once metadata pinning the actual begin dispatch
@@ -10,7 +8,8 @@
 --   * research_assessment_result_json: one bounded terminal assessment result.
 --
 -- Intent is immutable after insert; dispatch and result metadata are write-once. These triggers
--- are not a substitute for the module's guarded CAS writes.
+-- are a backstop, not a substitute for the module's guarded CAS writes. Additive and nullable so
+-- ordinary historical runs remain readable without rewriting them.
 ALTER TABLE content_job_runs ADD COLUMN research_assessment_intent_json TEXT;
 ALTER TABLE content_job_runs ADD COLUMN research_assessment_dispatch_json TEXT;
 ALTER TABLE content_job_runs ADD COLUMN research_assessment_result_json TEXT;

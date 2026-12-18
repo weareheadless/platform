@@ -5,8 +5,9 @@
  * existing entrypoint imports this module. Only the isolated unregistered assessment executor
  * (`content-job-research-assessment-executor.ts`) and the isolated Jobs summary read model
  * (`content-job-research-assessment-summary.ts`) import it for the offline proof. The additive
- * columns it uses are proposed in `apps/web/tests/fixtures/research-assessment-run-columns.sql`
- * for review only; there is no numbered migration and no runtime schema change in this slice.
+ * columns and immutable/write-once triggers it uses live in the single numbered migration
+ * `migrations/0062_content_job_research_assessment.sql`; they are not applied remotely and no
+ * runtime wiring or activation exists.
  *
  * It reuses the existing content_jobs/content_job_runs ledger and job identity. Admission inserts
  * one manual-only run with its immutable assessment intent JSON in the same statement, at the

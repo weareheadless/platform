@@ -1,8 +1,9 @@
 # Isolated bounded research-assessment recovery service (not wired)
 
-**Status: isolated unregistered recovery module plus disposable D1 proof only. Not production-ready,
-not wired, not activated, and no numbered migration, Worker, scheduler or shared entrypoint change
-exists.**
+**Status: opt-in unregistered recovery module, real additive migration
+`migrations/0062_content_job_research_assessment.sql`, and disposable D1 proof. Not production-ready,
+not wired, not activated, and no Worker, scheduler, shared entrypoint or remote apply/build/deploy
+change exists.**
 
 This slice replaces the test-only `tests/helpers/assessment_recovery.ts` helper with a real
 isolated recovery module:
@@ -13,7 +14,7 @@ isolated recovery module:
 - `apps/web/tests/content-job-research-assessment-recovery.test.ts` — always-on disposable D1
   proof for claimed requeue, bounded attempts/exhaustion, lost acknowledgements, direct in-flight
   reconciliation, concurrent sweeps, crash recovery, malformed markers/intent/lease, ordinary and
-  pre-migration databases, late originals and tenant isolation.
+  pre-0062 databases, late originals and tenant isolation.
 - Persistence/executor/queue-router/summary proofs now use this service instead of the deleted
   test-only helper (staging a crash-after-rotation state where the primitive explicit-recovery
   fence itself is under test).
@@ -82,8 +83,8 @@ recoverExpiredResearchAssessments(
 - The callback never supplies a tenant, job, intent, assignment or credential: authority comes only
   from the row's stored frozen definition and immutable `research_assessment_intent_json`,
   revalidated through `readResearchAssessmentRunForCustomer`. Conflicting markers are skipped before
-  any proposed assessment column is queried, so ordinary pre-migration databases never see a
-  missing-column error.
+  any 0062 assessment column is queried, so ordinary pre-0062 databases never see a missing-column
+  error.
 
 ## Recovery rules
 
@@ -159,8 +160,8 @@ message after terminal reconciliation or exhaustion is rejected `terminal`.
 
 - Ordinary runs (both markers absent) are never selected, sent or mutated; generic recovery still
   owns them.
-- Stage-only or occurrence-only marker conflicts are skipped as `marker_conflict` before proposed
-  columns are read, including on a pre-migration database.
+- Stage-only or occurrence-only marker conflicts are skipped as `marker_conflict` before 0062
+  assessment columns are read, including on a pre-0062 database.
 - Missing/invalid stored intent or frozen binding drift (including tenant ownership change) is
   skipped as `invalid_intent`; a missing/invalid lease snapshot is skipped as `invalid_lease`;
   dispatch/result/stage inconsistencies are skipped as `inconsistent_state`.
@@ -170,8 +171,9 @@ message after terminal reconciliation or exhaustion is rejected `terminal`.
 
 ## Proof
 
-`apps/web/tests/content-job-research-assessment-recovery.test.ts` applies only the proposed
-fixture SQL (and one disposable pre-migration fixture) and proves:
+`apps/web/tests/content-job-research-assessment-recovery.test.ts` uses the full migrated in-memory
+database including migration 0062 (and one disposable pre-0062 fixture via
+`testDatabase({ beforeMigration: "0062_..." })`) and proves:
 
 1. expired never-started claimed replay: one CAS, `recover:` owner, `attempt = 2`, trusted stored
    intent unchanged, dispatch/result null, exact `content-job/1` message sent; late original
@@ -192,7 +194,7 @@ fixture SQL (and one disposable pre-migration fixture) and proves:
 6. crash after lease rotation for both claimed and inflight rows remains recoverable on the next
    sweep after lease expiry (`attempt = 3`, requeued claimed or terminal reconciliation);
 7. malformed marker pairs, invalid stored intent JSON, tenant binding drift and malformed leases
-   fail closed with no send; ordinary runs, generic recovery and a pre-migration database with no
+   fail closed with no send; ordinary runs, generic recovery and a pre-0062 database with no
    assessment columns continue working;
 8. two tenants recover only through their own stored bindings and a job-ownership drift row is
    rejected as `invalid_intent` under both scopes;
@@ -225,8 +227,9 @@ npx tsc --noEmit --incremental false
 
 ## Activation guards still required
 
-1. Keep this service isolated/unregistered until the proposed additive columns/triggers have a
-   reviewed numbered migration and the Worker queue consumer is wired to the isolated queue router.
+1. Keep this service isolated/unregistered until the Worker queue consumer is wired to the
+   isolated queue router and the remaining activation guards are completed. Migration 0062 now
+   supplies the additive columns/triggers locally; it was not applied remotely.
 2. A production scheduler/dispatcher must call `recoverExpiredResearchAssessmentsPage` from the
    dedicated assessment recovery path (never generic `recoverExpiredExecutions`/`sweepContentJobs`),
    persist its cursor/wrap state durably across ticks at registration, advance only a bounded number

@@ -43,10 +43,6 @@ import { parseMarketIntelligenceExpectedAssignment } from "@/lib/market-intellig
 import { seedTenant, testDatabase } from "./fixtures/fake-d1";
 
 const FIXTURE_DIR = fileURLToPath(new URL("./fixtures/research-api", import.meta.url));
-const ADDITIVE_SQL = readFileSync(
-  fileURLToPath(new URL("./fixtures/research-assessment-run-columns.sql", import.meta.url)),
-  "utf8",
-);
 const TENANT = "t_api_fixture";
 const OTHER_TENANT = "other_tenant";
 const SITE = "s_api_fixture";
@@ -77,7 +73,6 @@ type Fixture = {
 
 function assessmentDatabase(): ReturnType<typeof testDatabase> {
   const fixture = testDatabase();
-  fixture.sqlite.exec(ADDITIVE_SQL);
   return fixture;
 }
 

@@ -133,10 +133,6 @@ import { seedTenant, testDatabase } from "./fixtures/fake-d1";
  */
 
 const FIXTURE_DIR = fileURLToPath(new URL("./fixtures/research-api", import.meta.url));
-const ADDITIVE_SQL = readFileSync(
-  fileURLToPath(new URL("./fixtures/research-assessment-run-columns.sql", import.meta.url)),
-  "utf8",
-);
 const HARNESS = fileURLToPath(
   new URL("./helpers/editorial_research_commissioning_harness.py", import.meta.url),
 );
@@ -261,7 +257,6 @@ type TrustedReadsOptions = {
 
 function assessmentDatabase(): ReturnType<typeof testDatabase> {
   const fixture = testDatabase();
-  fixture.sqlite.exec(ADDITIVE_SQL);
   return fixture;
 }
 

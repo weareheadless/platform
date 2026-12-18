@@ -1,5 +1,3 @@
-import { readFileSync } from "node:fs";
-import { fileURLToPath } from "node:url";
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -70,10 +68,6 @@ import {
 import type { D1Database, D1PreparedStatement, D1Result } from "@/lib/d1";
 import { seedTenant, testDatabase } from "./fixtures/fake-d1";
 
-const ADDITIVE_SQL = readFileSync(
-  fileURLToPath(new URL("./fixtures/research-assessment-run-columns.sql", import.meta.url)),
-  "utf8",
-);
 const TENANT = "tenant-a";
 const OTHER_TENANT = "tenant-b";
 const SITE = "fixture-site";
@@ -99,14 +93,13 @@ const RESULT: ResearchAssessmentResult = {
 
 function assessmentDatabase(): ReturnType<typeof testDatabase> {
   const fixture = testDatabase();
-  fixture.sqlite.exec(ADDITIVE_SQL);
   seedTenant(fixture.sqlite, TENANT, SITE);
   seedTenant(fixture.sqlite, OTHER_TENANT, OTHER_SITE);
   return fixture;
 }
 
 function plainDatabase(): ReturnType<typeof testDatabase> {
-  const fixture = testDatabase();
+  const fixture = testDatabase({ beforeMigration: "0062_content_job_research_assessment.sql" });
   seedTenant(fixture.sqlite, TENANT, SITE);
   seedTenant(fixture.sqlite, OTHER_TENANT, OTHER_SITE);
   return fixture;
@@ -459,8 +452,13 @@ describe("generic Jobs list/detail with isolated research assessment runs", () =
     expectNoRawAssessment(page2, [firstAssessment.run.id, `>${latestAssessment.run.id}<`]);
   });
 
-  it("keeps list and detail rendering working on a pre-migration database without assessment columns", async () => {
+  it("keeps list and detail rendering working on a pre-0062 database without assessment columns", async () => {
     const { database, sqlite } = plainDatabase();
+    expect(
+      (sqlite.prepare("PRAGMA table_info(content_job_runs)").all() as { name: string }[]).some(
+        (column) => column.name.startsWith("research_assessment_"),
+      ),
+    ).toBe(false);
     const job = await createManualJob(database);
     await seedApprovableOrdinaryRun(database, job);
 

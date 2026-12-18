@@ -1,5 +1,3 @@
-import { readFileSync } from "node:fs";
-import { fileURLToPath } from "node:url";
 import { describe, expect, it, vi } from "vitest";
 
 import {
@@ -52,17 +50,13 @@ import { seedTenant, testDatabase } from "./fixtures/fake-d1";
 /**
  * Disposable D1 proof for the isolated opt-in research-assessment persistence module.
  *
- * This is not a migration and is not wired to any route, Worker, queue consumer, scheduler or
- * executor. Proposed additive columns/triggers live only in
- * `tests/fixtures/research-assessment-run-columns.sql` and are applied to an in-memory SQLite
- * database after the real migrations. Existing content-job executor, queue, claim and recovery
- * behavior is exercised read-only, never activated or sent to a live queue.
+ * This is not wired to any route, Worker, queue consumer, scheduler or executor. The real
+ * additive migration `migrations/0062_content_job_research_assessment.sql` is applied to an
+ * in-memory SQLite database with the rest of the migration sequence. Existing content-job
+ * executor, queue, claim and recovery behavior is exercised read-only, never activated or sent
+ * to a live queue.
  */
 
-const ADDITIVE_SQL = readFileSync(
-  fileURLToPath(new URL("./fixtures/research-assessment-run-columns.sql", import.meta.url)),
-  "utf8",
-);
 const TENANT = "t_api_fixture";
 const OTHER_TENANT = "other_tenant";
 const SITE = "s_api_fixture";
@@ -98,7 +92,6 @@ const FINDING_VALUE = "Cinderport berthing fee rises to £56 per metre per day f
 
 function assessmentDatabase(): ReturnType<typeof testDatabase> {
   const fixture = testDatabase();
-  fixture.sqlite.exec(ADDITIVE_SQL);
   return fixture;
 }
 
@@ -246,7 +239,7 @@ function byteLength(value: string): number {
 }
 
 describe("isolated research assessment persistence", () => {
-  it("admits a manual-only assessment run atomically with immutable bounded intent on the existing job ledger, replays identically with a new proposed owner, and scopes conflicts by customer", async () => {
+  it("admits a manual-only assessment run atomically with immutable bounded intent on the existing job ledger, replays identically with a new proposed lease owner, and scopes conflicts by customer", async () => {
     const { database, sqlite } = assessmentDatabase();
     seedTwoTenants(sqlite);
     const job = await createManualJob(database);
@@ -326,7 +319,7 @@ describe("isolated research assessment persistence", () => {
     expect(raw.intentJson).not.toContain("provider-secret-token");
     expect(raw.intentJson).not.toMatch(/"report"|"findings"|"secret"|"token"/i);
 
-    // Immutable intent is enforced by the proposed additive SQL as well as the module.
+    // Immutable intent is enforced by migration 0062 as well as the module.
     expect(() =>
       sqlite
         .prepare("UPDATE content_job_runs SET research_assessment_intent_json = ? WHERE id = ?")

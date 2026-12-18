@@ -1,8 +1,9 @@
 # Isolated unregistered content-job queue router (not wired)
 
-**Status: isolated opt-in routing module plus disposable/configured proof only. Not imported by
-`worker.mjs`, the queue consumer, scheduler, actions or any shared entrypoint. No queue activation,
-numbered migration or live/service call is added.**
+**Status: opt-in routing module plus disposable/configured proof, backed by real additive migration
+`migrations/0062_content_job_research_assessment.sql`. Not imported by `worker.mjs`, the queue
+consumer, scheduler, actions or any shared entrypoint. No queue activation, live/service call,
+remote apply, build or deployment is added.**
 
 This module routes the **existing** Platform `content-job/1` queue message between the existing
 generic content-job executor and the isolated research-assessment executor:
@@ -18,8 +19,8 @@ generic content-job executor and the isolated research-assessment executor:
   `docs/CONTENT-JOB-RESEARCH-ASSESSMENT-ADMISSION.md` and
   `docs/CONTENT-JOB-RESEARCH-ASSESSMENT-RECEIPT.md` — related contracts.
 
-No Worker, scheduler, queue consumer, shared content-job code, numbered migration or live service
-is changed or used.
+No Worker, scheduler, queue consumer, shared content-job runtime code or live service is changed
+or used; migration 0062 is the only schema addition and remains local/unapplied remotely.
 
 ## API
 
@@ -79,13 +80,13 @@ route only from stored Platform state:
    ignored; they can never select the route. The message is forwarded unchanged only after the
    stored row decides the route.
 
-## Pre-migration ordinary operation
+## Pre-0062 ordinary operation
 
-Routing reads only `content_job_runs`/`content_jobs` columns that exist in the real migrations
+Routing reads only `content_job_runs`/`content_jobs` columns that exist before migration 0062
 (`stage`, `occurrence_key`, frozen definition, job binding). For an ordinary non-assessment run it
-routes to the injected generic executor without querying any proposed assessment column, so an
-ordinary pre-migration database works normally. Only a row whose stored stage **and** occurrence
-are both assessment markers reaches the assessment executor and its proposed additive columns.
+routes to the injected generic executor without querying any assessment column, so an ordinary
+pre-0062 database works normally. Only a row whose stored stage **and** occurrence are both
+assessment markers reaches the assessment executor and the columns added by migration 0062.
 
 ## Assessment execution and recovery credentials
 
@@ -103,17 +104,18 @@ are both assessment markers reaches the assessment executor and its proposed add
 
 ## Proof
 
-`apps/web/tests/content-job-queue-router.test.ts` applies only the proposed fixture SQL where
-assessment rows exist and proves:
+`apps/web/tests/content-job-queue-router.test.ts` uses the full migrated in-memory database
+including migration 0062 where assessment rows exist (and a pre-0062 fixture for ordinary routing)
+and proves:
 
 - malformed messages, missing rows, stale revisions, malformed stored definitions and missing jobs
   reject with zero generic, provider, Editorial or trusted-read calls;
 - assessment stage/occurrence marker conflicts in both directions reject
   `assessment_marker_conflict` with zero calls;
 - extra message fields claiming assessment/generation cannot override stored-row routing;
-- an ordinary run on a plain migrated database with **no** proposed columns routes through the
-  injected generic executor into real `runContentJob` and completes normally, with zero assessment
-  calls;
+- an ordinary run on a pre-0062 migrated database with **no** assessment columns routes through
+  the injected generic executor into real `runContentJob` and completes normally, with zero
+  assessment calls;
 - live duplicate, terminal duplicate, malformed and stale assessment deliveries make zero generic
   calls;
 - a recovered post-start assessment with missing/wrong explicit recovery lease rejects
@@ -163,8 +165,8 @@ npx tsc --noEmit --incremental false
 
 The router is isolated and unregistered. Before production queue wiring:
 
-1. Add/review the numbered migration containing the proposed additive assessment
-   columns/triggers and satisfy all persistence/executor activation guards.
+1. Migration 0062 supplies the additive assessment columns/triggers locally; satisfy the
+   remaining persistence/executor activation guards before wiring.
 2. `worker.mjs`/queue consumer must validate and call this router (or equivalent) before any
    generic `runContentJob` call; it must not run both executors or retry a post-start assessment.
 3. Production must supply the real `ResearchAssessmentExecutorDeps` (provider/Editorial clients,
@@ -178,5 +180,6 @@ The router is isolated and unregistered. Before production queue wiring:
    `docs/CONTENT-JOB-RESEARCH-ASSESSMENT-GENERIC-EXCLUSIONS.md`); the bounded assessment recovery
    service is isolated/unregistered and Worker/queue router wiring is still required before
    activation. Generic Jobs list/detail latest, counts/history and separate assessment link are
-   implemented in the generic exclusions doc; no shared Worker/scheduler/queue edit, numbered
-   migration or activation is part of this slice.
+   implemented in the generic exclusions doc; migration 0062 is the only schema addition and no
+   shared Worker/scheduler/queue edit, remote migration apply, build, deployment or activation is
+   part of this slice.

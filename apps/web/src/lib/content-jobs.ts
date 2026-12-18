@@ -148,7 +148,7 @@ export type ContentJobRun = {
 };
 
 // Isolated research-assessment executions share this ledger but never participate in generic
-// generation. The shared marker predicate uses only ordinary pre-migration columns so ordinary
+// generation. The shared marker predicate uses only ordinary pre-0062 columns so ordinary
 // databases remain unchanged and either marker alone excludes.
 const GENERIC_RUN_MARKERS_SQL = genericRunMarkersSql();
 

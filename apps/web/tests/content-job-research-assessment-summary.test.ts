@@ -1,5 +1,3 @@
-import { readFileSync } from "node:fs";
-import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 
 import {
@@ -41,10 +39,6 @@ import {
 } from "@/lib/content-job-research-assessment-recovery";
 import { seedTenant, testDatabase } from "./fixtures/fake-d1";
 
-const ADDITIVE_SQL = readFileSync(
-  fileURLToPath(new URL("./fixtures/research-assessment-run-columns.sql", import.meta.url)),
-  "utf8",
-);
 const TENANT = "t_api_fixture";
 const OTHER_TENANT = "other_tenant";
 const SITE = "s_api_fixture";
@@ -79,7 +73,6 @@ const FORBIDDEN_OUTPUT = /\b(draft|verified|approved|published|publish)\b/i;
 
 function assessmentDatabase(): ReturnType<typeof testDatabase> {
   const fixture = testDatabase();
-  fixture.sqlite.exec(ADDITIVE_SQL);
   return fixture;
 }
 

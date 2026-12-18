@@ -6,7 +6,7 @@
  * owner-scoped latest-link helper for discoverability on the generic detail path. Nothing here
  * activates jobs, scheduler, Worker or queue behavior. The exact loader requires the authorized
  * owner id (never the `"all"` operator view), re-checks that the job and exact execution belong to
- * that owner and that the execution carries an assessment stage before reading proposed additive
+ * that owner and that the execution carries an assessment stage before reading the additive
  * columns, and returns only the allowlisted summary from
  * `content-job-research-assessment-summary.ts`. It never falls back to the latest run, makes no
  * external service call, and maps missing/foreign/rejected IDs or any read failure to one
@@ -65,7 +65,7 @@ export function researchAssessmentReceiptHref(
  * Build one authorized owner-scoped link to the latest assessment execution for a job.
  *
  * Read-only and fail-closed: uses only ordinary `stage`/`occurrence_key` columns (so a
- * pre-migration database works), requires the job and latest marker row to belong to `ownerId`,
+ * pre-0062 database works), requires the job and latest marker row to belong to `ownerId`,
  * requires both assessment markers plus a known assessment stage (conflicting markers return
  * null), and performs at most one query. It never loads per-run summaries or exposes raw
  * internal fields; the link leads to the existing exact-execution receipt branch.
@@ -119,7 +119,7 @@ export async function latestResearchAssessmentReceiptHref(
  * - Rejects `"all"`, empty ids, an owner that does not own the job, a missing job, or an
  *   execution that does not belong to that exact job as `unavailable` without a reason.
  * - Checks the already-read execution's ordinary `stage` before the summary reader touches the
- *   proposed additive assessment columns, so a pre-migration database with ordinary jobs/runs
+ *   assessment columns added by migration 0062, so a pre-0062 database with ordinary jobs/runs
  *   fails closed without a missing-column exception.
  * - Uses only the summary reader and its fail-closed state checks; never selects the latest run.
  * - Catches read failures and returns the same `unavailable` result; no exception leaks to the
@@ -155,7 +155,7 @@ export async function loadResearchAssessmentReceipt(
       return { state: "unavailable" };
     }
     if (!ASSESSMENT_STAGES.has(execution.stage)) {
-      // Ordinary pre-migration runs are not assessment executions; never query proposed columns.
+      // Ordinary pre-0062 runs are not assessment executions; never query 0062 columns.
       return { state: "unavailable" };
     }
 

@@ -1,13 +1,14 @@
 # Research-assessment exclusions from generic content-job paths
 
-**Status: minimal pre-migration-compatible exclusions shared across `content-job-run-markers.ts`,
+**Status: minimal pre-0062-compatible exclusions shared across `content-job-run-markers.ts`,
 `content-jobs.ts`, `scheduled-drafts.ts`, `content-job-shadow.ts`, `monitoring.ts` and the generic
-Jobs list/detail read paths. No numbered migration, Worker, queue activation, new dispatch path,
-assessment registration or live call is added.**
+Jobs list/detail read paths. Migration 0062 adds the assessment columns/triggers locally; no
+Worker, queue activation, new dispatch path, assessment registration, live call, remote apply,
+build or deployment is added.**
 
 Assessment runs share the existing `content_job_runs` ledger with ordinary generation runs. Every
 generic path that could reuse, recover, execute, dispatch, fail, approve, reconcile, resume or
-project a run excludes assessment rows before any side effect, using only ordinary pre-migration
+project a run excludes assessment rows before any side effect, using only ordinary pre-0062
 columns:
 
 - stage prefix: `research_assessment_`;
@@ -22,7 +23,7 @@ A row is excluded if **either** marker is present. The shared
   using a validated simple SQL alias (or no alias for single-table queries), so joined/subquery
   callers cannot accidentally read an ambiguous or injected column reference.
 
-No proposed assessment column is queried, so an ordinary pre-migration database works unchanged.
+No 0062 assessment column is queried, so an ordinary pre-0062 database works unchanged.
 `content-jobs.ts` re-exports the shared helpers for future UI/read-model consumers.
 
 ## Paths reviewed and guarded
@@ -84,7 +85,8 @@ No proposed assessment column is queried, so an ordinary pre-migration database 
     detail panel exposes only `latestResearchAssessmentReceiptHref` (one owner-scoped join query
     over ordinary columns; requires both markers and a known assessment stage; returns null on
     missing/foreign job, conflicting markers, unknown stage or read failure; no per-row lookups,
-    no proposed columns, no raw internals) linking to the existing exact `?assessment=<id>` receipt.
+    no 0062 assessment columns, no raw internals) linking to the existing exact
+    `?assessment=<id>` receipt.
 
 No new dispatch or assessment registration is introduced. Ordinary paths keep their existing
 behavior; the only change to `dispatchContentJob` for ordinary runs is one lightweight persisted
@@ -92,8 +94,9 @@ marker read before send.
 
 ## Proof
 
-`apps/web/tests/content-job-research-assessment-integration.test.ts` applies only the proposed
-fixture SQL (where assessment rows are created) and proves with mixed ordinary and assessment jobs:
+`apps/web/tests/content-job-research-assessment-integration.test.ts` uses the full migrated
+in-memory database including migration 0062 (where assessment rows are created) and proves with
+mixed ordinary and assessment jobs:
 
 - the shared helper is alias-safe (`r2.` qualification on both columns) and rejects invalid aliases;
   both JS and SQL markers exclude either marker alone;
@@ -108,8 +111,8 @@ fixture SQL (where assessment rows are created) and proves with mixed ordinary a
 - an ordinary job still claims once, executes to `succeeded` through the real destination/provider/
   Editorial doubles and does not touch an assessment run alongside it;
 - job-level pause, resume and schedule edits succeed while leaving the assessment run unchanged;
-- a plain migrated database with **no** proposed columns still claims, recovers and executes an
-  ordinary job normally;
+- a pre-0062 migrated database with **no** assessment columns still claims, recovers and executes
+  an ordinary job normally;
 - `openHold` ignores assessment rows so an earlier ordinary blocker remains visible.
 
 Additional suite proofs:
@@ -125,7 +128,7 @@ Additional suite proofs:
   rendering proves a newer assessment run over an approvable ordinary draft keeps ordinary list/
   detail latest and approval controls, assessment-only jobs show only the separate receipt link,
   mixed ordinary/assessment history paginates and counts ordinary rows before pagination (with
-  bounded query count), pre-migration list/detail work without assessment columns, `/all` detail
+  bounded query count), pre-0062 list/detail work without assessment columns, `/all` detail
   suppresses assessment discovery, and conflicting markers or foreign/missing owner scopes fail
   closed without raw internals.
 - `tests/content-job-research-assessment-persistence.test.ts`,
@@ -207,12 +210,12 @@ separate read-only surface:
   `ops-facts` panel ("Editorial research assessment" with a "View assessment receipt" link) and
   renders no raw stage, reason, detail, lease, JSON or summary data. Clicking follows the existing
   exact `?assessment=<executionId>` receipt branch.
-- **Pre-migration safety:** ordinary list/detail rendering and the link lookup use only migrated
-  columns and work without proposed assessment columns; the receipt branch continues to fail
-  closed there.
+- **Pre-0062 safety:** ordinary list/detail rendering and the link lookup use only pre-0062
+  columns and work without the columns added by migration 0062; the receipt branch continues to
+  fail closed there.
 
 Actual page-rendering proof is in `tests/content-job-research-assessment-ui.test.tsx` (approvable
-ordinary draft plus newer assessment, assessment-only job, mixed pagination/counts, pre-migration
+ordinary draft plus newer assessment, assessment-only job, mixed pagination/counts, pre-0062
 database, conflicting markers/owner scope) alongside the existing receipt/page tests.
 
 ## Remaining activation work and out-of-scope flags

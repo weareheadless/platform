@@ -1,5 +1,3 @@
-import { readFileSync } from "node:fs";
-import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 
 import {
@@ -42,14 +40,10 @@ import type { D1Database } from "@/lib/d1";
 /**
  * Platform integration proof for mixed ordinary and assessment runs sharing the content-job
  * ledger. Generic claim, recovery sweep, executor, approval, delivery reconciliation and
- * observation resume use only ordinary pre-migration stage/occurrence markers for exclusion and
+ * observation resume use only ordinary pre-0062 stage/occurrence markers for exclusion and
  * never invoke assessment dependencies, generation, queue sends or mutations.
  */
 
-const ADDITIVE_SQL = readFileSync(
-  fileURLToPath(new URL("./fixtures/research-assessment-run-columns.sql", import.meta.url)),
-  "utf8",
-);
 const TENANT = "t_api_fixture";
 const SITE = "s_api_fixture";
 const NOW_MS = Date.parse("2027-04-05T10:00:00Z");
@@ -69,13 +63,12 @@ const PROVIDER_ASSIGNMENT: ResearchAssessmentProviderAssignment = {
 
 function mixedDatabase(): ReturnType<typeof testDatabase> {
   const fixture = testDatabase();
-  fixture.sqlite.exec(ADDITIVE_SQL);
   seedTenant(fixture.sqlite, TENANT, SITE);
   return fixture;
 }
 
 function plainDatabase(): ReturnType<typeof testDatabase> {
-  const fixture = testDatabase();
+  const fixture = testDatabase({ beforeMigration: "0062_content_job_research_assessment.sql" });
   seedTenant(fixture.sqlite, TENANT, SITE);
   return fixture;
 }
@@ -762,8 +755,13 @@ describe("research-assessment exclusions from generic content-job paths", () => 
     ).toEqual(assessment);
   });
 
-  it("preserves ordinary pre-migration claim, recovery and execution without proposed columns", async () => {
-    const { database } = plainDatabase();
+  it("preserves ordinary pre-0062 claim, recovery and execution without assessment columns", async () => {
+    const { database, sqlite } = plainDatabase();
+    expect(
+      (sqlite.prepare("PRAGMA table_info(content_job_runs)").all() as { name: string }[]).some(
+        (column) => column.name.startsWith("research_assessment_"),
+      ),
+    ).toBe(false);
     const job = await makeJob(database);
     const claimed = await claimManualOccurrence(database, TENANT, job.id, {
       requestId: "plain-request",

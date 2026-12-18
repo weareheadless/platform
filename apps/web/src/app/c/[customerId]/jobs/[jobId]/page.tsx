@@ -54,7 +54,7 @@ export default async function JobDetailPage({
   const query = await searchParams;
   if (query.assessment !== undefined) {
     // Read-only exact-execution receipt: reject array/empty/foreign/all uniformly and render no
-    // generic job controls. The loader checks owner/job/stage before touching proposed columns.
+    // generic job controls. The loader checks owner/job/stage before touching 0062 columns.
     const database = await db();
     const executionId = typeof query.assessment === "string" ? query.assessment : null;
     const receipt = await loadResearchAssessmentReceipt(database, customerId, jobId, executionId);

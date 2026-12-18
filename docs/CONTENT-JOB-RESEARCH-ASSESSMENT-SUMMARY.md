@@ -1,8 +1,9 @@
 # Research-assessment Jobs summary read model (read-only query wired)
 
-**Status: isolated read model plus read-only `?assessment=<executionId>` receipt query wired into
-the existing job-detail page. No jobs/scheduler/Worker/queue activation, numbered migration or
-live/service call is added.**
+**Status: read model plus read-only `?assessment=<executionId>` receipt query wired into the
+existing job-detail page, backed by real additive migration
+`migrations/0062_content_job_research_assessment.sql`. No jobs/scheduler/Worker/queue activation or
+live/service call, remote apply, build or deployment is added.**
 
 This slice prepares a tenant-scoped Jobs assessment summary for the existing job-detail route to
 consume later:
@@ -22,9 +23,10 @@ consume later:
 - `docs/CONTENT-JOB-RESEARCH-ASSESSMENT-EXECUTOR.md` and
   `docs/CONTENT-JOB-RESEARCH-ASSESSMENT-PERSISTENCE.md` — related isolated contracts.
 
-No migration, Worker, queue consumer, scheduler/jobs activation or live service is changed or
-used; the generic job-detail path now renders ordinary-only latest/count/history plus a separate
-latest assessment receipt link when one exists, without exposing raw assessment internals.
+No Worker, queue consumer, scheduler/jobs activation or live service is changed or used;
+migration 0062 is the only schema addition and remains local/unapplied remotely. The generic
+job-detail path now renders ordinary-only latest/count/history plus a separate latest assessment
+receipt link when one exists, without exposing raw assessment internals.
 
 ## API
 
@@ -134,8 +136,8 @@ result, unknown stage, or failed/succeeded terminal outcomes.
 
 ## Proof
 
-`apps/web/tests/content-job-research-assessment-summary.test.ts` applies only the proposed
-fixture SQL and proves:
+`apps/web/tests/content-job-research-assessment-summary.test.ts` uses the full migrated in-memory
+database including migration 0062 and proves:
 
 - queued -> assessing transitions and exact allowlisted copy, including an expired pre-start
   queued lease remaining waiting for pickup;
@@ -204,29 +206,29 @@ before the generic job/runs loader and has no generic Run now/resume/approval/de
 Without the query parameter the page renders ordinary-only latest/count/history through the
 ordinary run readers and, when an owner-scoped latest assessment exists, a separate existing-style
 `ops-facts` link to that exact receipt. It displays no raw assessment stage/reason/detail and works
-on a pre-migration database without the proposed additive columns.
+on a pre-0062 database without the assessment columns added by migration 0062.
 
 Ambiguous array values, empty values, `customerId === "all"`, missing and foreign ids all render
 one indistinguishable unavailable receipt. The loader checks the already-read execution's ordinary
-`stage` before accessing proposed assessment columns and catches read failures, so ordinary
-pre-migration databases never surface missing-column exceptions.
+`stage` before accessing the 0062 assessment columns and catches read failures, so ordinary
+pre-0062 databases never surface missing-column exceptions.
 
 Remaining activation work (not part of this slice):
 
-1. Add/review the numbered migration containing the proposed additive assessment columns/triggers
-   and complete the activation guards in the persistence and executor docs (dedicated assessment
-   recovery wiring, Worker/queue router wiring). The isolated bounded recovery service exists in
+1. Migration 0062 now supplies the additive assessment columns/triggers locally. Complete the
+   remaining activation guards in the persistence and executor docs (dedicated assessment recovery
+   wiring, Worker/queue router wiring). The isolated bounded recovery service exists in
    `docs/CONTENT-JOB-RESEARCH-ASSESSMENT-RECOVERY.md` but is unregistered; generic
    claim/recovery/executor/dispatch/approval/delivery/resume, scheduled-drafts, sweep shadow and
    monitoring exclusions are in place; see
    `docs/CONTENT-JOB-RESEARCH-ASSESSMENT-GENERIC-EXCLUSIONS.md`.
-2. Do not register a jobs/scheduler/Worker/queue path for assessment writes until those guards and
-   migration are in place. The page query is read-only; it never starts a run, approves or
-   delivers.
+2. Do not register a jobs/scheduler/Worker/queue path for assessment writes until those guards
+   are in place. The page query is read-only; it never starts a run, approves or delivers.
 3. Keep the receipt distinct from artifact `assessment`, evidence, draft output, approval and
    delivery UI. Generic Jobs list/detail latest, counts and history now exclude assessment markers
    and expose only a separate owner-scoped latest receipt link (see
    `docs/CONTENT-JOB-RESEARCH-ASSESSMENT-GENERIC-EXCLUSIONS.md`); raw assessment stage/reason
    internals are not shown and ordinary approval controls are not displaced.
 
-No numbered migration or Worker/scheduler/queue activation is part of this slice.
+No Worker/scheduler/queue activation, remote migration apply, build or deployment is part of this
+slice.

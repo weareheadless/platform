@@ -1,8 +1,8 @@
 /**
  * Shared exclusion markers for isolated research-assessment runs in the content-job ledger.
  *
- * These checks use only ordinary pre-migration columns (`stage`, `occurrence_key`). Either
- * marker alone identifies an assessment run, so ordinary paths never need a proposed assessment
+ * These checks use only ordinary pre-0062 columns (`stage`, `occurrence_key`). Either
+ * marker alone identifies an assessment run, so ordinary paths never need a 0062 assessment
  * column and an assessment row cannot leak into generic claim, hold, recovery, dispatch or
  * operator projections.
  */

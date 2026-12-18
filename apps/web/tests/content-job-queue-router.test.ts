@@ -1,5 +1,3 @@
-import { readFileSync } from "node:fs";
-import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 
 import {
@@ -44,10 +42,6 @@ import {
 } from "./fixtures/content-jobs-fakes";
 import { seedTenant, testDatabase } from "./fixtures/fake-d1";
 
-const ADDITIVE_SQL = readFileSync(
-  fileURLToPath(new URL("./fixtures/research-assessment-run-columns.sql", import.meta.url)),
-  "utf8",
-);
 const TENANT = "t_api_fixture";
 const OTHER_TENANT = "other_tenant";
 const SITE = "s_api_fixture";
@@ -81,7 +75,6 @@ type SpyCounts = {
 
 function assessmentDatabase(): ReturnType<typeof testDatabase> {
   const fixture = testDatabase();
-  fixture.sqlite.exec(ADDITIVE_SQL);
   return fixture;
 }
 
@@ -503,8 +496,13 @@ describe("isolated content-job queue router", () => {
     expect(counts.receiptReads).toBe(0);
   });
 
-  it("routes ordinary pre-migration runs through the injected generic executor without touching proposed columns", async () => {
-    const { database, sqlite } = testDatabase();
+  it("routes ordinary pre-0062 runs through the injected generic executor without touching assessment columns", async () => {
+    const { database, sqlite } = testDatabase({ beforeMigration: "0062_content_job_research_assessment.sql" });
+    expect(
+      (sqlite.prepare("PRAGMA table_info(content_job_runs)").all() as { name: string }[]).some(
+        (column) => column.name.startsWith("research_assessment_"),
+      ),
+    ).toBe(false);
     seedTenant(sqlite, TENANT, SITE);
     const counts: SpyCounts = {
       generic: 0,
@@ -530,7 +528,7 @@ describe("isolated content-job queue router", () => {
       FIXED_NOW,
     );
     const claimed = await claimManualOccurrence(database, TENANT, job.id, {
-      requestId: "router-pre-migration",
+      requestId: "router-pre-0062",
       now: FIXED_NOW,
     });
     expect(claimed?.created).toBe(true);

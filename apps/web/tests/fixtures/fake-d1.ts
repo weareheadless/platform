@@ -71,10 +71,26 @@ export class TestD1 implements D1Database {
   }
 }
 
-export function testDatabase(): { database: TestD1; sqlite: Database.Database } {
+/**
+ * Applies the real migrations in order. `beforeMigration` stops just before that file so
+ * pre-0062 compatibility tests run against a genuinely older schema; an unknown name throws.
+ */
+export function testDatabase(options: { beforeMigration?: string } = {}): {
+  database: TestD1;
+  sqlite: Database.Database;
+} {
+  const migrations = readdirSync(MIGRATIONS)
+    .filter((name) => name.endsWith(".sql"))
+    .sort();
+  let applied = migrations;
+  if (options.beforeMigration) {
+    const index = migrations.indexOf(options.beforeMigration);
+    if (index < 0) throw new Error(`unknown migration: ${options.beforeMigration}`);
+    applied = migrations.slice(0, index);
+  }
   const sqlite = new Database(":memory:");
   sqlite.pragma("foreign_keys = ON");
-  for (const file of readdirSync(MIGRATIONS).filter((name) => name.endsWith(".sql")).sort()) {
+  for (const file of applied) {
     sqlite.exec(readFileSync(join(MIGRATIONS, file), "utf8"));
   }
   return { database: new TestD1(sqlite), sqlite };

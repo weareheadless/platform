@@ -1,7 +1,9 @@
 # Isolated content-job research-assessment persistence (opt-in, not wired)
 
-**Status: isolated opt-in module plus disposable D1 proof only. Not production-ready, not wired,
-not activated, and no numbered migration exists.**
+**Status: opt-in persistence module, real additive migration
+`migrations/0062_content_job_research_assessment.sql`, and disposable D1 proof. Not
+production-ready, not wired into runtime paths and not activated. Nothing was applied remotely,
+built or deployed.**
 
 This slice adds:
 
@@ -9,10 +11,14 @@ This slice adds:
   route, Worker, queue consumer, scheduler, shared content-job executor, action or existing
   entrypoint imports it; only the isolated unregistered assessment executor and isolated Jobs
   summary read model added in separate slices import it for the offline proof.
-- `apps/web/tests/content-job-research-assessment-persistence.test.ts` — disposable D1 proof.
-- `apps/web/tests/fixtures/research-assessment-run-columns.sql` — the **proposed additive SQL**,
-  kept in tests/fixtures only and applied only to an in-memory test database after the real
-  migrations. It is not a migration and is not applied to runtime storage.
+- `migrations/0062_content_job_research_assessment.sql` — the single numbered additive migration
+  reserved for assessment metadata on `content_job_runs` (`0062`, per
+  `docs/WEBSITES-ON-PLATFORM.md`). It adds nullable columns and immutable/write-once triggers; no
+  existing migration was edited.
+- `apps/web/tests/content-job-research-assessment-persistence.test.ts` — disposable D1 proof using
+  the full real migration sequence.
+- `apps/web/tests/content-job-research-assessment-migration.test.ts` — disposable SQLite proof of
+  the full migration sequence and a populated 0061 upgrade.
 - `docs/CONTENT-JOB-RESEARCH-ASSESSMENT-PERSISTENCE.md` — this contract, read-only guard review
   and activation requirements.
 - `docs/CONTENT-JOB-RESEARCH-ASSESSMENT-ADMISSION.md` — the isolated manual admission service that
@@ -23,24 +29,30 @@ This slice adds:
 
 The module reuses the existing `content_jobs`/`content_job_runs` ledger and existing job identity;
 there is no parallel assessment job ledger. Existing shared code (`content-jobs.ts`, routes, queue
-handling, recovery, migrations) is not modified.
+handling, recovery and existing migrations) is not modified except for the marker exclusions
+documented separately.
 
-## Proposed additive SQL (tests/fixtures only)
+## Additive migration 0062
 
-`apps/web/tests/fixtures/research-assessment-run-columns.sql` proposes three nullable JSON columns
-on the existing `content_job_runs` table:
+`migrations/0062_content_job_research_assessment.sql` adds three nullable JSON columns on the
+existing `content_job_runs` table:
 
 - `research_assessment_intent_json TEXT` — immutable trusted assessment intent written in the same
-  INSERT as the run. A proposed trigger aborts any update that changes it.
+  INSERT as the run. Trigger `content_job_runs_research_assessment_intent_immutable` aborts any
+  update that changes it (including NULL to non-NULL, non-NULL to NULL or a changed value).
 - `research_assessment_dispatch_json TEXT` — write-once metadata pinning the actual begin dispatch
-  (`leaseOwner`, `attempt`, `leaseExpiresAt`), separate from initial admission. A proposed trigger
-  makes it write-once.
-- `research_assessment_result_json TEXT` — one bounded terminal assessment result. A proposed
-  trigger makes a recorded result write-once.
+  (`leaseOwner`, `attempt`, `leaseExpiresAt`), separate from initial admission. Trigger
+  `content_job_runs_research_assessment_dispatch_write_once` allows the first NULL to non-NULL
+  write and blocks any later change.
+- `research_assessment_result_json TEXT` — one bounded terminal assessment result. Trigger
+  `content_job_runs_research_assessment_result_write_once` allows the first NULL to non-NULL write
+  and blocks any later change.
 
-The module also enforces strict bounded JSON in code and guards every write with a CAS. The SQL
-remains a proposal for coordination before any numbered migration; no existing migration was
-edited or added.
+The module also enforces strict bounded JSON in code and guards every write with a CAS. The
+migration is additive and nullable so existing ordinary rows remain readable unchanged. It was
+written as a single SQL source for `0062`; the earlier disposable test fixture was removed and all
+tests now apply the real migration. No existing migration was edited, and 0062 was not applied
+remotely.
 
 The four begin, result, self-interrupt and ambiguous-hold primitives accept a trusted clock function
 `now: () => number` (default `Date.now`), never a pre-sampled numeric timestamp. Each awaits its
@@ -262,15 +274,16 @@ lease rejects `lease_expired`.
 
 ## Proof (disposable D1 test)
 
-`apps/web/tests/content-job-research-assessment-persistence.test.ts` applies the proposed additive
-SQL only to a migrated in-memory SQLite database and proves:
+`apps/web/tests/content-job-research-assessment-persistence.test.ts` uses the full real migration
+sequence (including `0062_content_job_research_assessment.sql`) on an in-memory SQLite database and
+proves:
 
 1. **Atomic manual admission + existing identity:** one `content_job_runs` row is inserted for the
    existing job with its intent in the same statement, namespaced occurrence key, non-generation
    stage, manual trigger, lease/attempt, and all artifact/approval/delivery fields null. There is
    no assessment table/parallel ledger. Intent JSON is strict, bounded, includes the canonical
    `assignmentDigest`, excludes proposed lease owner/dispatch, contains no
-   instruction/finding/report/secret data, and direct update is rejected by the fixture
+   instruction/finding/report/secret data, and direct update is rejected by the migration 0062
    immutability trigger.
 2. **Replay, customer-scoped conflicts:** identical same request replays the existing row/intent;
    replay with a new proposed `leaseOwner` also returns the original occurrence without rewriting
@@ -283,12 +296,12 @@ SQL only to a migrated in-memory SQLite database and proves:
    assessment row with zero sends/mutation; existing readers remain customer-scoped.
 4. **Begin CAS + dispatch metadata:** direct result from claimed rejects; begin transitions
    `claimed -> inflight`, pins dispatch metadata once, rejects a duplicate begin
-   `delivery_in_progress`, and the fixture dispatch write-once trigger rejects mutation.
+   `delivery_in_progress`, and the migration 0062 dispatch write-once trigger rejects mutation.
 5. **Terminal result fence + client rule pairs:** invalid decision/reason pairs and report/secret
    result fields reject; wrong owner/attempt/expiry, expired clock, wrong stage reject without
    mutation; the valid begun attempt records bounded result JSON + held stage/reason with cleared
    lease and null artifact/approval/delivery columns; second write is `already_terminal` and the
-   fixture result trigger rejects changing a recorded result.
+   migration 0062 result trigger rejects changing a recorded result.
 6. **Pre-start vs post-start recovery:**
    - pre-start re-lease (`claimed`, attempt 2, new owner, dispatch still null) is not treated as
      ambiguous (`hold` rejects `stage_mismatch`), direct result still rejects `stage_mismatch`,
@@ -322,6 +335,17 @@ SQL only to a migrated in-memory SQLite database and proves:
    the clock once after that read, rejects `lease_expired` at the exact boundary and performs zero
    mutation, UPDATE, batch, CAS or follow-up readback; the persisted row stays byte-for-byte
    unchanged.
+10. **Migration sequence and populated 0061 upgrade:** `content-job-research-assessment-migration.test.ts`
+    applies every migration in order to disposable local SQLite and asserts the three nullable
+    `TEXT` columns and all three triggers exist. A fresh database is migrated through
+    `0061_content_job_editorial_evidence.sql`, seeded with two ordinary runs (including existing
+    evidence/approval/delivery fields), then upgraded by `0062`. Every pre-0062 column stays
+    byte-for-byte identical, existing readers still work, new columns are `NULL` on ordinary rows,
+    intent cannot be attached or changed by UPDATE, and dispatch/result write-once guards reject
+    later mutation or clearing while preserving the first write. Pre-0062 compatibility proofs for
+    ordinary claim, recovery, execution, list/detail rendering, receipt query, router routing and
+    assessment recovery use `testDatabase({ beforeMigration: "0062_..." })` and assert no
+    `research_assessment_*` column exists.
 
 The isolated executor proof (`docs/CONTENT-JOB-RESEARCH-ASSESSMENT-EXECUTOR.md`,
 `tests/content-job-research-assessment-executor.test.ts`) connects this module to the existing
@@ -337,6 +361,7 @@ unconfirmed outcomes keep the original receipt link.
 Run from `apps/web`:
 
 ```bash
+npx vitest run tests/content-job-research-assessment-migration.test.ts
 npx vitest run tests/content-job-research-assessment-persistence.test.ts
 npx vitest run tests/content-job-research-assessment-executor.test.ts
 npx eslint --max-warnings 0 src/lib/content-job-research-assessment.ts \
@@ -348,7 +373,7 @@ npx tsc --noEmit --incremental false
 
 ## Existing executor/queue/recovery behavior — must-have guards before activation
 
-The generic paths below have now been given minimal pre-migration-compatible stage/occurrence
+The generic paths below have now been given minimal pre-0062-compatible stage/occurrence
 marker exclusions in `content-jobs.ts`; see
 `docs/CONTENT-JOB-RESEARCH-ASSESSMENT-GENERIC-EXCLUSIONS.md` for the guarded paths and proof.
 Remaining activation work is called out explicitly:
@@ -387,23 +412,23 @@ Remaining activation work is called out explicitly:
    Assessment result/reconciliation reason codes remain outside the generic `BLOCKING_HOLDS` set.
    Activation needs a deliberate owner/operator view of the dedicated result and reconciliation
    state, and must not present it as a draft, approval or success.
-6. **Schema and activation controls:** coordinate the numbered migration containing the proposed
-   additive columns/triggers before any runtime import or deployment. Until then the module must
-   remain unwired and unimported by Worker/routes/actions; tests apply only the fixture SQL to
-   disposable SQLite. Activation also needs explicit authorization/scope checks around admission,
-   dedicated queue handling, explicit recovery lease plumbing, observability, and confirmation that
-   no report/secret content is ever copied into intent/dispatch/result JSON.
+6. **Schema and activation controls:** migration 0062 supplies the additive columns/triggers, but
+   no remote apply, deployment or runtime activation has happened. Keep the module unwired and
+   unimported by Worker/routes/actions until the remaining activation guards are completed.
+   Activation also needs explicit authorization/scope checks around admission, dedicated queue
+   handling, explicit recovery lease plumbing, observability, and confirmation that no
+   report/secret content is ever copied into intent/dispatch/result JSON.
 
 ## Limitations
 
-- The added columns and triggers are proposed fixture SQL only; there is no production migration
-  in this slice.
-- The proof uses in-memory SQLite via better-sqlite3 after real migrations plus fixture SQL; it
+- Migration 0062 is local to this branch; it was not applied remotely and no build or deployment
+  was run. The module and its executor/router/recovery paths remain unregistered and unwired.
+- The proof uses in-memory SQLite via better-sqlite3 with the full real migration sequence; it
   does not reproduce D1 latency, CPU/row/byte limits or Miniflare/workerd batch behavior.
 - No real Worker, Cloudflare Queue, provider, Editorial call or live service is used; dispatch is
   captured in memory.
 - Generic claim/recovery/executor/dispatch/approval/reconciliation/resume, scheduled-drafts,
-  sweep shadow and monitoring use the shared pre-migration marker exclusions (see
+  sweep shadow and monitoring use the shared pre-0062-compatible marker exclusions (see
   `CONTENT-JOB-RESEARCH-ASSESSMENT-GENERIC-EXCLUSIONS.md`); the bounded assessment recovery service
-  is isolated and unregistered; no migration or Worker/queue activation was added and no production
+  is isolated and unregistered; no Worker/queue activation was added and no production
   readiness/activation is claimed.

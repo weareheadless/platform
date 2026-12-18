@@ -24,6 +24,7 @@ clients over their deployed contracts (`apps/web/src/lib/evidence-client.ts`,
 | Editorial client (submit + observe) | `apps/web/src/lib/editorial-client.ts` | implemented against the deployed contract |
 | Mapping columns | `migrations/0031_content_job_mappings.sql` | additive, nullable |
 | Editorial evidence counts on runs | `migrations/0061_content_job_editorial_evidence.sql` | additive nullable `editorial_evidence_json` |
+| Research-assessment intent/dispatch/result on runs | `migrations/0062_content_job_research_assessment.sql` | additive nullable JSON columns + immutable/write-once triggers; module not wired |
 | Assistant routing rule and `content_job_create` tool | `apps/web/src/lib/content-job-routing.ts`, `webmaster.ts` | implemented |
 | Jobs list and detail | `apps/web/src/app/c/[customerId]/jobs/` | implemented |
 | Run now, pause/resume, approve, reconcile delivery | `apps/web/src/app/c/[customerId]/jobs/actions.ts` | implemented |

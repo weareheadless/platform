@@ -14,7 +14,7 @@
  *   occurrence prefix on the stored row. If only one marker is present, the router fails closed
  *   with no executor calls;
  * - ordinary runs (both markers absent) route to the injected generic executor using only
- *   existing migration columns, so a pre-migration database works normally;
+ *   pre-0062 migration columns, so a pre-0062 database works normally;
  * - consistent assessment runs route to the existing real
  *   `executeResearchAssessmentRun` with injected assessment dependencies, forwarding any explicit
  *   recovery lease unchanged and never inferring one from the row.
@@ -116,7 +116,7 @@ function parseRunDefinitionBinding(definitionJson: string): RunDefinitionBinding
  *   definition and conflicting assessment stage/occurrence markers all fail closed with no
  *   executor calls.
  * - Assessment routing requires both stored markers; ordinary rows route to the injected generic
- *   executor before any proposed assessment column is queried.
+ *   executor before any 0062 assessment column is queried.
  */
 export async function routeContentJobMessage(
   input: RouteContentJobMessageInput,

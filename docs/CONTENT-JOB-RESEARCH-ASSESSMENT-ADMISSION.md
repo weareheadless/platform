@@ -1,8 +1,9 @@
 # Isolated unregistered manual research-assessment admission service
 
-**Status: isolated opt-in module plus disposable D1 proof only. Not imported by any route, action,
-Worker, queue consumer, scheduler or shared entrypoint. No numbered migration, live queue send,
-queue activation or runtime change is added.**
+**Status: opt-in module, real additive migration
+`migrations/0062_content_job_research_assessment.sql`, and disposable D1 proof. Not imported by any
+route, action, Worker, queue consumer, scheduler or shared entrypoint. No live queue send, remote
+apply, build, deployment, queue activation or runtime registration is added.**
 
 This slice adds one service that starts a manual research-assessment run from only an authorized
 customer context, a job id and a request id:
@@ -28,8 +29,9 @@ customer context, a job id and a request id:
   `docs/CONTENT-JOB-RESEARCH-ASSESSMENT-RECEIPT.md` and
   `docs/CONTENT-JOB-RESEARCH-ASSESSMENT-SUMMARY.md` — related contracts.
 
-No numbered migration, Worker, scheduler, queue consumer, route, action, shared content-job code or
-live service is changed or used.
+No Worker, scheduler, queue consumer, route, action, shared content-job runtime code or live
+service is changed or used. Migration 0062 is the only schema addition and remains local/unapplied
+remotely.
 
 ## API
 
@@ -192,8 +194,8 @@ receipt stays read-only.
 
 ## Proof
 
-`apps/web/tests/content-job-research-assessment-admission.test.ts` applies only the proposed
-fixture SQL and proves:
+`apps/web/tests/content-job-research-assessment-admission.test.ts` uses the full migrated
+in-memory database including migration 0062 and proves:
 
 - success from authorized customer/job/request id only: resolver called with exact scoped
   customer/job/revision/site, digest derived internally from the strict expected assignment,
@@ -253,8 +255,9 @@ npx tsc --noEmit --incremental false
 The persistence, executor, queue-router and receipt activation guards remain unchanged. In
 addition, before any runtime connection:
 
-1. Keep the proposed additive columns/triggers behind a reviewed numbered migration and do not
-   import this service from routes, actions, Worker or queue consumer yet.
+1. Migration 0062 supplies the additive columns/triggers, but do not import this service from
+   routes, actions, Worker or queue consumer until the remaining activation guards and wiring are
+   completed.
 2. Production wiring must authorize the customer route/action first (`requireAccess`), pass only
    the authorized owner context/job/request id, and never accept a client-supplied site, revision,
    assignment, digest or queue route.
@@ -264,7 +267,7 @@ addition, before any runtime connection:
 4. Production must supply the real Worker queue send only after the queue consumer is wired to the
    isolated router. Generic manual claim/recovery/executor/dispatch/dispatch-failure/approval/
    reconciliation/resume paths, scheduled-drafts, sweep shadow and monitoring now share
-   pre-migration assessment stage/occurrence marker exclusions
+   pre-0062-compatible assessment stage/occurrence marker exclusions
    (`docs/CONTENT-JOB-RESEARCH-ASSESSMENT-GENERIC-EXCLUSIONS.md`); the isolated bounded recovery
    service (`docs/CONTENT-JOB-RESEARCH-ASSESSMENT-RECOVERY.md`) remains unregistered until
    activation. Generic `dispatchContentJob` no longer sends or mutates assessment rows; a missing

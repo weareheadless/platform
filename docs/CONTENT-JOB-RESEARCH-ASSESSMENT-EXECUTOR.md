@@ -1,7 +1,9 @@
 # Isolated unregistered research-assessment executor (not wired)
 
-**Status: isolated opt-in module plus disposable D1 proof only. Not production-ready, not wired,
-not activated, and no numbered migration, shared entrypoint or runtime change exists.**
+**Status: opt-in module, real additive migration
+`migrations/0062_content_job_research_assessment.sql`, and disposable D1 proof. Not
+production-ready, not wired, not activated, and no shared entrypoint or runtime change exists.
+Nothing was applied remotely, built or deployed.**
 
 This slice connects the isolated persistence module from `a21755d` with the existing provider
 and Editorial clients through injected trusted reads (assignment mapping and trusted provider
@@ -26,14 +28,15 @@ producer:
   Node child have bounded timeouts/line/response/callback limits with cleanup, and no sensitive
   request, token or child output is logged. Legacy `platform_lookup` and `trusted` harness cases
   remain for the other configured tests.
-- `apps/web/tests/fixtures/research-assessment-run-columns.sql` — the proposed additive SQL from
-  `a21755d`, applied only to an in-memory test database after the real migrations.
+- `migrations/0062_content_job_research_assessment.sql` — the single additive migration supplying
+  the three assessment columns and immutable/write-once triggers, applied by the full real
+  migration sequence on in-memory test SQLite. No existing migration was edited.
 - `docs/CONTENT-JOB-RESEARCH-ASSESSMENT-PERSISTENCE.md` and
   `docs/CONTENT-JOB-RESEARCH-ASSESSMENT-ADMISSION.md` — the persistence and manual admission
   service contracts. The configured proof now originates through the admission service.
 
-No shared code, migration, route, queue consumer, Worker entrypoint, live service or queue send is
-changed or used.
+No shared runtime code, route, queue consumer, Worker entrypoint, live service or queue send is
+changed or used; migration 0062 is the only schema addition and remains local/unapplied remotely.
 
 ## Assignment binding beyond IDs
 
@@ -180,8 +183,8 @@ For a fresh `research_assessment_claimed` delivery the executor:
 
 ## Proof
 
-`apps/web/tests/content-job-research-assessment-executor.test.ts` applies only the proposed
-fixture SQL and proves:
+`apps/web/tests/content-job-research-assessment-executor.test.ts` uses the full migrated
+in-memory database including migration 0062 and proves:
 
 1. **Full always-on flow:** actual `admitResearchAssessmentRun` (intent with canonical digest) +
    captured `queueMessage` (not generic `dispatchContentJob`, which now refuses assessments) ->
@@ -297,10 +300,10 @@ The persistence contract's activation guards in
 `docs/CONTENT-JOB-RESEARCH-ASSESSMENT-PERSISTENCE.md` still apply unchanged. In addition, before
 any runtime connection:
 
-1. **No registration/wiring yet:** do not import the executor or persistence module from the
-   Worker, queue consumer, routes, actions, UI or `content-jobs.ts` until the proposed additive
-   columns/triggers have a reviewed numbered migration and a dedicated queue/dispatch contract
-   exists.
+1. **No registration/wiring yet:** migration 0062 supplies the additive columns/triggers, but
+   still do not import the executor or persistence module from the Worker, queue consumer, routes,
+   actions, UI or `content-jobs.ts` until a dedicated queue/dispatch contract and activation
+   wiring exist.
 2. **Dedicated delivery boundary:** the current generic `content-job/1` message has no assessment
    marker. The isolated unregistered router in
    `docs/CONTENT-JOB-RESEARCH-ASSESSMENT-QUEUE-ROUTER.md` resolves the route from authoritative
@@ -335,8 +338,10 @@ any runtime connection:
 ## Limitations
 
 - The executor and persistence module remain unregistered and unimported by shared runtime code.
-- The additive columns/triggers are fixture SQL only; there is no numbered migration.
-- The proof uses in-memory SQLite plus a disposable Editorial checkout bridge; it does not exercise
+- Migration 0062 exists locally with the additive columns/triggers; it was not applied remotely,
+  built or deployed.
+- The proof uses in-memory SQLite with the full real migration sequence plus a disposable
+  Editorial checkout bridge; it does not exercise
   Cloudflare D1/Queues/Miniflare, real Worker CPU/row/byte limits or live provider/Editorial
   services.
 - The configured cross-repo proof requires `EDITORIAL_CHECKOUT`; no live call, deployment, commit

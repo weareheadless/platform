@@ -1,5 +1,3 @@
-import { readFileSync } from "node:fs";
-import { fileURLToPath } from "node:url";
 import { describe, expect, it, vi } from "vitest";
 
 import {
@@ -43,10 +41,6 @@ import {
 } from "@/lib/content-job-research-assessment-summary";
 import { seedTenant, testDatabase } from "./fixtures/fake-d1";
 
-const ADDITIVE_SQL = readFileSync(
-  fileURLToPath(new URL("./fixtures/research-assessment-run-columns.sql", import.meta.url)),
-  "utf8",
-);
 const TENANT = "t_api_fixture";
 const OTHER_TENANT = "other_tenant";
 const SITE = "s_api_fixture";
@@ -68,14 +62,13 @@ const PROVIDER_ASSIGNMENT: ResearchAssessmentProviderAssignment = {
 
 function assessmentDatabase(): ReturnType<typeof testDatabase> {
   const fixture = testDatabase();
-  fixture.sqlite.exec(ADDITIVE_SQL);
   seedTenant(fixture.sqlite, TENANT, SITE);
   seedTenant(fixture.sqlite, OTHER_TENANT, OTHER_SITE);
   return fixture;
 }
 
 function plainDatabase(): ReturnType<typeof testDatabase> {
-  const fixture = testDatabase();
+  const fixture = testDatabase({ beforeMigration: "0062_content_job_research_assessment.sql" });
   seedTenant(fixture.sqlite, TENANT, SITE);
   seedTenant(fixture.sqlite, OTHER_TENANT, OTHER_SITE);
   return fixture;
@@ -796,7 +789,7 @@ describe("isolated bounded research-assessment recovery service", () => {
     });
   });
 
-  it("fails closed on malformed markers, invalid stored intent/binding/lease and leaves ordinary/pre-migration runs untouched", async () => {
+  it("fails closed on malformed markers, invalid stored intent/binding/lease and leaves ordinary/pre-0062 runs untouched", async () => {
     const { database, sqlite } = assessmentDatabase();
     const testJob = await createManualJob(database, { instruction: "Malformed cases" });
     const good = await admitClaimed(database, testJob, "req-good");
@@ -851,12 +844,17 @@ describe("isolated bounded research-assessment recovery service", () => {
         .get(badLease.run.id),
     ).toEqual({ outcome: "running", lease_owner: null, attempt: 1 });
 
-    // Pre-migration database: ordinary runs and conflicting assessment markers are handled without
-    // ever querying proposed assessment columns or sending/mutating.
+    // Pre-0062 database: ordinary runs and conflicting assessment markers are handled without
+    // ever querying assessment columns or sending/mutating.
     const plain = plainDatabase();
-    const ordinaryJob = await createManualJob(plain.database, { instruction: "Ordinary pre-migration" });
+    expect(
+      (plain.sqlite.prepare("PRAGMA table_info(content_job_runs)").all() as { name: string }[]).some(
+        (column) => column.name.startsWith("research_assessment_"),
+      ),
+    ).toBe(false);
+    const ordinaryJob = await createManualJob(plain.database, { instruction: "Ordinary pre-0062" });
     const ordinaryClaim = await claimManualOccurrence(plain.database, TENANT, ordinaryJob.id, {
-      requestId: "ordinary-pre-migration",
+      requestId: "ordinary-pre-0062",
       now: NOW_MS,
     });
     expect(ordinaryClaim?.created).toBe(true);
