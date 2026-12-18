@@ -483,8 +483,29 @@ export async function readContentJobRuns(
   );
 }
 
+/** Generic Jobs history only: assessment markers are excluded before ordering and pagination. */
+export async function readOrdinaryContentJobRuns(
+  database: D1Database,
+  jobId: string,
+  options: { limit: number; offset?: number },
+): Promise<ContentJobRun[]> {
+  return all<ContentJobRun>(
+    database
+      .prepare(`SELECT ${RUN_COLUMNS} FROM content_job_runs WHERE job_id = ?1 AND ${GENERIC_RUN_MARKERS_SQL} ORDER BY created_at DESC, id DESC LIMIT ?2 OFFSET ?3`)
+      .bind(jobId, options.limit, options.offset ?? 0),
+  );
+}
+
 export async function countContentJobRuns(database: D1Database, jobId: string): Promise<number> {
   const row = await first<{ n: number }>(database.prepare("SELECT COUNT(*) AS n FROM content_job_runs WHERE job_id = ?1").bind(jobId));
+  return row?.n ?? 0;
+}
+
+/** Generic Jobs page count only: assessment rows are excluded before page totals. */
+export async function countOrdinaryContentJobRuns(database: D1Database, jobId: string): Promise<number> {
+  const row = await first<{ n: number }>(
+    database.prepare(`SELECT COUNT(*) AS n FROM content_job_runs WHERE job_id = ?1 AND ${GENERIC_RUN_MARKERS_SQL}`).bind(jobId),
+  );
   return row?.n ?? 0;
 }
 
@@ -542,7 +563,9 @@ export async function listContentJobs(
                 r.reason_code AS latestReasonCode, r.created_at AS latestAt
            FROM content_jobs j
            LEFT JOIN content_job_runs r ON r.id = (
-             SELECT id FROM content_job_runs WHERE job_id = j.id ORDER BY created_at DESC, id DESC LIMIT 1
+             SELECT r2.id FROM content_job_runs r2
+              WHERE r2.job_id = j.id AND ${genericRunMarkersSql("r2")}
+              ORDER BY r2.created_at DESC, r2.id DESC LIMIT 1
            )
            ${sql}
           ORDER BY COALESCE(j.next_due_at, j.created_at) DESC

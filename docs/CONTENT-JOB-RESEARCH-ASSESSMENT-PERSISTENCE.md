@@ -321,14 +321,13 @@ Remaining activation work is called out explicitly:
    `retryContentJobDelivery`, `resumeGenerationObservation` and `runContentJob` now exclude
    assessment markers before any verification, mutation or dependency call. The module's own writes
    never set approval, artifact verification, evidence, draft or delivery columns.
-5. **UI/read models and hold semantics:** generic server read models now exclude assessment
-   markers for `openHold`, scheduled-draft holds, sweep shadow recovery and agency monitoring;
-   `listContentJobs` / Jobs detail latest panels still need the UI handoff in
-   `docs/CONTENT-JOB-RESEARCH-ASSESSMENT-GENERIC-EXCLUSIONS.md` (ordinary latest vs safe assessment
-   summary/receipt, no raw namespaced stage/reason or displaced approval controls). Assessment
-   result/reconciliation reason codes remain outside the generic `BLOCKING_HOLDS` set. Activation
-   needs a deliberate owner/operator view of the dedicated result and reconciliation state, and
-   must not present it as a draft, approval or success.
+5. **UI/read models and hold semantics:** generic server/UI read models now exclude assessment
+   markers for `openHold`, scheduled-draft holds, sweep shadow recovery, agency monitoring and
+   generic Jobs list/detail latest/counts/history (with a separate owner-scoped latest assessment
+   receipt link), as documented in `docs/CONTENT-JOB-RESEARCH-ASSESSMENT-GENERIC-EXCLUSIONS.md`.
+   Assessment result/reconciliation reason codes remain outside the generic `BLOCKING_HOLDS` set.
+   Activation needs a deliberate owner/operator view of the dedicated result and reconciliation
+   state, and must not present it as a draft, approval or success.
 6. **Schema and activation controls:** coordinate the numbered migration containing the proposed
    additive columns/triggers before any runtime import or deployment. Until then the module must
    remain unwired and unimported by Worker/routes/actions; tests apply only the fixture SQL to

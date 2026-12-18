@@ -585,9 +585,9 @@ describe("isolated research assessment persistence", () => {
     expect(await listContentJobs(database, { customerId: TENANT, limit: 10 })).toEqual([
       expect.objectContaining({
         id: job.id,
-        latestOutcome: "held",
-        latestStage: RESEARCH_ASSESSMENT_HELD_STAGE,
-        latestReasonCode: RESEARCH_ASSESSMENT_RESULT_REASON_CODE,
+        latestOutcome: null,
+        latestStage: null,
+        latestReasonCode: null,
       }),
     ]);
 
@@ -991,9 +991,9 @@ describe("isolated research assessment persistence", () => {
     expect(await listContentJobs(database, { customerId: TENANT, limit: 10 })).toEqual([
       expect.objectContaining({
         id: job.id,
-        latestOutcome: "held",
-        latestStage: RESEARCH_ASSESSMENT_RECONCILIATION_STAGE,
-        latestReasonCode: RESEARCH_ASSESSMENT_RECONCILIATION_REASON_CODE,
+        latestOutcome: null,
+        latestStage: null,
+        latestReasonCode: null,
       }),
     ]);
 

@@ -1,9 +1,9 @@
 # Research-assessment exclusions from generic content-job paths
 
 **Status: minimal pre-migration-compatible exclusions shared across `content-job-run-markers.ts`,
-`content-jobs.ts`, `scheduled-drafts.ts`, `content-job-shadow.ts` and `monitoring.ts`. No numbered
-migration, Worker, queue activation, new dispatch path, assessment registration, live call or UI
-change is added.**
+`content-jobs.ts`, `scheduled-drafts.ts`, `content-job-shadow.ts`, `monitoring.ts` and the generic
+Jobs list/detail read paths. No numbered migration, Worker, queue activation, new dispatch path,
+assessment registration or live call is added.**
 
 Assessment runs share the existing `content_job_runs` ledger with ordinary generation runs. Every
 generic path that could reuse, recover, execute, dispatch, fail, approve, reconcile, resume or
@@ -73,6 +73,18 @@ No proposed assessment column is queried, so an ordinary pre-migration database 
     `rescheduleContentJob`)** — intentionally unchanged. They edit only the job row and remain
     available alongside assessment runs without blocking legitimate unrelated changes or mutating
     assessment runs.
+13. **Generic Jobs UI read paths (`listContentJobs`, new ordinary run readers and job detail)** —
+    `listContentJobs` latest-run subquery uses the shared alias-safe marker predicate, so the list
+    renders ordinary latest outcome/stage/reason and action needed. New
+    `readOrdinaryContentJobRuns` / `countOrdinaryContentJobRuns` exclude assessment markers before
+    ordering, count and pagination; existing `readContentJobRuns` / `countContentJobRuns` remain
+    the complete-history contract for other readers. The detail page uses the ordinary readers for
+    latest action, approval/keep-waiting/reconcile controls, artifacts, execution history and page
+    counts, so a newer assessment row cannot displace an ordinary approvable draft. A separate
+    detail panel exposes only `latestResearchAssessmentReceiptHref` (one owner-scoped join query
+    over ordinary columns; requires both markers and a known assessment stage; returns null on
+    missing/foreign job, conflicting markers, unknown stage or read failure; no per-row lookups,
+    no proposed columns, no raw internals) linking to the existing exact `?assessment=<id>` receipt.
 
 No new dispatch or assessment registration is introduced. Ordinary paths keep their existing
 behavior; the only change to `dispatchContentJob` for ordinary runs is one lightweight persisted
@@ -109,6 +121,13 @@ Additional suite proofs:
   or hide ordinary holds and that expired assessment runs are absent from preview/live recovery.
 - `tests/monitoring.test.tsx` — newer assessment rows do not displace an ordinary latest job run;
   an assessment-only customer projects `jobRun: null` with no raw reason/detail leakage.
+- `tests/content-job-research-assessment-ui.test.tsx` — actual `JobsPage` / `JobDetailPage`
+  rendering proves a newer assessment run over an approvable ordinary draft keeps ordinary list/
+  detail latest and approval controls, assessment-only jobs show only the separate receipt link,
+  mixed ordinary/assessment history paginates and counts ordinary rows before pagination (with
+  bounded query count), pre-migration list/detail work without assessment columns, `/all` detail
+  suppresses assessment discovery, and conflicting markers or foreign/missing owner scopes fail
+  closed without raw internals.
 - `tests/content-job-research-assessment-persistence.test.ts`,
   `tests/content-job-research-assessment-executor.test.ts` and
   `tests/content-job-queue-router.test.ts` — captured assessment messages now come from
@@ -126,6 +145,8 @@ npx vitest run tests/content-job-research-assessment-persistence.test.ts
 npx vitest run tests/content-job-research-assessment-summary.test.ts
 npx vitest run tests/content-job-research-assessment-receipt.test.tsx
 npx vitest run tests/content-job-research-assessment-page.test.tsx
+npx vitest run tests/content-job-research-assessment-ui.test.tsx
+npx vitest run tests/content-jobs-page.test.tsx
 npx vitest run tests/content-job-queue-router.test.ts
 npx vitest run tests/content-job-queue.test.ts tests/content-jobs.test.ts
 npx vitest run tests/scheduled-drafts.test.ts tests/content-job-shadow.test.ts tests/monitoring.test.tsx
@@ -140,10 +161,13 @@ npx eslint --max-warnings 0 \
   src/lib/content-job-shadow.ts \
   src/lib/monitoring.ts \
   src/lib/content-job-research-assessment-summary.ts \
+  src/lib/content-job-research-assessment-receipt.ts \
+  "src/app/c/[customerId]/jobs/[jobId]/page.tsx" \
   tests/content-job-research-assessment-integration.test.ts \
   tests/content-job-research-assessment-persistence.test.ts \
   tests/content-job-research-assessment-executor.test.ts \
   tests/content-job-research-assessment-summary.test.ts \
+  tests/content-job-research-assessment-ui.test.tsx \
   tests/content-job-queue-router.test.ts \
   tests/helpers/assessment_recovery.ts \
   tests/scheduled-drafts.test.ts \
@@ -152,42 +176,39 @@ npx eslint --max-warnings 0 \
 npx tsc --noEmit --incremental false
 ```
 
-## UI handoff — generic Jobs list/detail latest panels (not changed in this slice)
+## Generic Jobs UI implementation
 
-The generic UI was deliberately not edited. These changes are still needed before assessment runs
-are created at runtime:
+The generic Jobs UI now consumes ordinary-only read models while the assessment receipt remains a
+separate read-only surface:
 
-1. **Jobs list read model (`listContentJobs` in `content-jobs.ts`)**: its `LEFT JOIN` subquery
-   selects the newest run of any kind for `latestOutcome` / `latestStage` / `latestReasonCode` /
-   `latestAt`. Add the shared alias-safe marker exclusion (for example
-   `genericRunMarkersSql("r2")` on the latest-run subquery) or expose separate ordinary-latest
-   and assessment-summary fields. Otherwise a newer assessment run supplies the row's latest
-   outcome/stage/reason and displaces the ordinary latest outcome used by the list.
-2. **Jobs list page (`app/c/[customerId]/jobs/page.tsx`)**: `JobOutcome` and
-   `latestActionNeeded(job)` render that latest reason/outcome. They must derive from the ordinary
-   latest run only; do not pass raw `research_assessment_*` stage/reason codes through
-   `plainJobReason` fallback or present an assessment hold as a generic "Needs a person"
-   generation failure. If assessment status is shown, use the safe summary/receipt link
-   (`researchAssessmentReceiptHref` / `readResearchAssessmentJobSummary`) and never raw internals.
-3. **Job detail page (`app/c/[customerId]/jobs/[jobId]/page.tsx`)**: `readContentJobRuns` /
-   `countContentJobRuns` currently include assessment rows, and `latest = runs[0]` drives:
-   - `action`/Needs (`plainJobReason(latest.reasonCode)` fallback) and the "What happened"
-     `reasonDetail` panel — can expose raw assessment reason/detail;
-   - `RefreshWhile` polling when an assessment run is `running`;
-   - approval (`approveContentJobArtifactAction`), keep-waiting (`keepWaitingOnEditorialAction`)
-     and delivery-reconciliation cards — a newer assessment row displaces the ordinary held/verified
-     run, hiding its approval/reconcile controls;
-   - `RunArtifact` and earlier-draft details — can show empty artifact fields or raw assessment
-     execution as the latest artifact;
-   - Executions table/mobile cards — render raw `run.stage` and fallback `plainJobReason`.
-   Needed: derive all generic latest/action/approval/artifact/history panels from the latest
-   **ordinary** run (shared marker exclusion, e.g. an ordinary-runs reader or filtering
-   `readContentJobRuns`/`countContentJobRuns` for the generic section) while keeping approval,
-   keep-waiting and reconcile controls tied to the ordinary run even when a newer assessment run
-   exists. Render assessment executions separately through the existing safe summary/receipt
-   (`?assessment=<executionId>` and `ResearchAssessmentReceipt`), with no raw stage, reason code,
-   reason detail, lease or JSON in generic tables. Keep exact-execution links rather than a
-   "latest assessment" assumption.
+- **List latest:** `listContentJobs` selects the latest ordinary run using
+  `genericRunMarkersSql("r2")`; the list renders ordinary outcome/stage/reason and action needed,
+  never raw `research_assessment_*` fallback or an assessment hold treated as a generic failure.
+  No per-row assessment lookup is added to the list.
+- **Detail latest, counts and history:** new `readOrdinaryContentJobRuns` and
+  `countOrdinaryContentJobRuns` filter assessment markers before ordering, counting and pagination.
+  Existing `readContentJobRuns` / `countContentJobRuns` are unchanged and still return the complete
+  ledger for assessment/read-model consumers. The detail page derives its action, approval,
+  keep-waiting, reconciliation, artifact and execution history panels from ordinary runs only, so
+  an ordinary approvable held draft keeps its approval controls even when a newer assessment run
+  exists.
+- **Latest assessment link:** `latestResearchAssessmentReceiptHref(database, ownerId, jobId)` in
+  `content-job-research-assessment-receipt.ts` returns one authorized owner-scoped link to the
+  latest assessment row using only ordinary `stage`/`occurrence_key` columns and a single joined
+  query. It requires both markers and a known assessment stage; missing/foreign jobs, `"all"` owner
+  scope, conflicting markers, unknown stages and read failures return `null`. The detail page
+  runs this owner-scoped discovery only for an owner route; under the operator-wide `/all` scope it
+  is suppressed and no assessment panel or link is rendered. This is a separate existing-style
+  `ops-facts` panel ("Editorial research assessment" with a "View assessment receipt" link) and
+  renders no raw stage, reason, detail, lease, JSON or summary data. Clicking follows the existing
+  exact `?assessment=<executionId>` receipt branch.
+- **Pre-migration safety:** ordinary list/detail rendering and the link lookup use only migrated
+  columns and work without proposed assessment columns; the receipt branch continues to fail
+  closed there.
+
+Actual page-rendering proof is in `tests/content-job-research-assessment-ui.test.tsx` (approvable
+ordinary draft plus newer assessment, assessment-only job, mixed pagination/counts, pre-migration
+database, conflicting markers/owner scope) alongside the existing receipt/page tests.
 
 ## Remaining activation work and out-of-scope flags
 
@@ -197,7 +218,8 @@ are created at runtime:
   without generic attempt failures or generic queue dispatch.
 - **Worker/queue consumer wiring:** the queue consumer must still call the isolated queue router
   before generic execution; this slice adds no Worker/queue registration.
-- **UI latest panels** remain as described in the handoff above; no UI file was changed here.
+- **Generic Jobs UI exclusions** are implemented as above; the receipt stays read-only and
+  separate from generation, approval and delivery controls.
 - **Other read-only queries noted:** `turn-briefing.ts` selects only
   `content_job_runs.outcome = 'succeeded'`, a state assessment runs never enter, so it was not
   changed; `tenant-provisioning.ts` deletes runs by owning customer as part of tenant removal and

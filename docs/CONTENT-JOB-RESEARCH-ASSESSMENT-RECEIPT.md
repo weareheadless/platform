@@ -11,13 +11,16 @@ read-only:
   with pre-migration stage guard.
 - `apps/web/src/components/content-job-research-assessment-receipt.tsx` — server-rendered
   read-only receipt using the existing Jobs `ops-*` styles.
-- `apps/web/src/app/c/[customerId]/jobs/[jobId]/page.tsx` — only added `?assessment=<executionId>`
-  branch after `requireAccess(customerId)`, before the generic job/runs loader. Pages without the
-  parameter are unchanged.
+- `apps/web/src/app/c/[customerId]/jobs/[jobId]/page.tsx` — `?assessment=<executionId>` exact
+  receipt branch after `requireAccess(customerId)`, plus separate latest-assessment receipt link
+  on the generic detail path using ordinary-only latest/count/history readers.
 - `apps/web/tests/content-job-research-assessment-receipt.test.tsx` — always-on disposable D1 and
   React server-rendering proof.
 - `apps/web/tests/content-job-research-assessment-page.test.tsx` — actual Next job-detail page
   proof with mocked auth/db and real disposable D1, including a pre-migration database.
+- `apps/web/tests/content-job-research-assessment-ui.test.tsx` — generic Jobs list/detail proof
+  with newer assessment over an approvable ordinary draft, assessment-only job, mixed pagination
+  and pre-migration database; conflicting-marker/owner-scope fail-closed link proof.
 - `apps/web/tests/content-job-research-assessment-executor.test.ts` — configured real executor
   proof extended to render the actual page query before and after executor calls.
 
@@ -34,6 +37,12 @@ researchAssessmentReceiptHref(ownerId, jobId, executionId)
 - `RESEARCH_ASSESSMENT_RECEIPT_QUERY_PARAM` is `"assessment"`.
 - Path and query segments are encoded; the helper only builds the link and performs no lookup.
 - The query names one exact execution. It is never interpreted as "the latest run".
+- `latestResearchAssessmentReceiptHref(database, ownerId, jobId)` is a separate link builder for
+  discovery on the generic detail page. It performs one owner/job-scoped query over ordinary
+  marker columns, requires both markers plus a known assessment stage, and returns `null` on
+  missing/foreign job, `"all"` scope, conflicting markers, unknown stage or read failure. It never
+  exposes raw internals or reads proposed columns; the link itself still names that exact
+  execution. The detail page calls it only for an owner route and suppresses the panel on `/all`.
 
 ## Scoped loader
 
@@ -102,8 +111,12 @@ type ResearchAssessmentReceiptLoadResult =
 In `apps/web/src/app/c/[customerId]/jobs/[jobId]/page.tsx`:
 
 - `await requireAccess(customerId)` remains first, before any database read.
-- If `searchParams.assessment` is absent, the existing generic job-detail render path is exactly
-  unchanged (same read of job/runs/artifacts/controls, and works on a pre-migration database).
+- If `searchParams.assessment` is absent, the generic job-detail path renders ordinary-only latest,
+  counts and history through `readOrdinaryContentJobRuns` / `countOrdinaryContentJobRuns` (existing
+  `readContentJobRuns` / `countContentJobRuns` remain the complete-ledger contracts), so a newer
+  assessment row never displaces ordinary approval/keep-waiting/reconcile/artifact panels. If an
+  owner-scoped latest assessment link exists, a separate read-only `ops-facts` panel renders that
+  link; no raw assessment stage/reason/detail is shown. This works on a pre-migration database.
 - If `searchParams.assessment` is present, the page opens the database, maps an ambiguous array to
   null, calls `loadResearchAssessmentReceipt(database, customerId, jobId, executionId)`, and
   returns early before the generic job/runs loader. It renders only
@@ -146,8 +159,8 @@ database) and proves:
 - ambiguous array, empty, `all`, missing, foreign-tenant and other-job executions render the exact
   same unavailable page with no generic controls or identifiers;
 - an unauthorized `requireAccess` rejection happens before any `db()` read;
-- a pre-migration database with no proposed columns still renders ordinary job pages unchanged and
-  fails closed on an assessment query without throwing.
+- a pre-migration database with no proposed columns still renders ordinary job pages and fails
+  closed on an assessment query without throwing.
 
 The configured real executor proof in
 `content-job-research-assessment-executor.test.ts` uses the real provider/Editorial clients and
@@ -200,8 +213,9 @@ runtime assessment write/worker path:
 2. Do not register assessment runs in jobs, scheduler, Worker or queue/feed paths without the
    dedicated assessment workflow; ordinary routes and generic job controls must remain unchanged
    and never call `runContentJob` for assessment runs.
-3. Keep generic run lists/details from exposing raw assessment reason codes or lease data once
-   assessment runs can be created at runtime, and keep artifact `assessment`, evidence, draft,
-   approval and delivery UI separate from this read-only receipt.
+3. Generic Jobs list/detail latest, counts and history now use the shared ordinary marker
+   exclusions and a separate owner-scoped latest receipt link (see
+   `docs/CONTENT-JOB-RESEARCH-ASSESSMENT-GENERIC-EXCLUSIONS.md`); keep artifact `assessment`,
+   evidence, draft, approval and delivery UI separate from this read-only receipt.
 
 No numbered migration, Worker/scheduler/queue activation or write path is part of this slice.

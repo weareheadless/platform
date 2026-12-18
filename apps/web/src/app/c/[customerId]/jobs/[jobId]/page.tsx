@@ -5,10 +5,10 @@ import { notFound } from "next/navigation";
 
 import { requireAccess } from "@/lib/auth";
 import {
-  countContentJobRuns,
+  countOrdinaryContentJobRuns,
   plainJobReason,
   readContentJob,
-  readContentJobRuns,
+  readOrdinaryContentJobRuns,
   type ContentJobRun,
 } from "@/lib/content-jobs";
 import { db } from "@/lib/db";
@@ -16,7 +16,10 @@ import { shortTime, timeAgo } from "@/lib/format";
 import { EVIDENCE_REASON_LABEL, KIND_LABEL, OUTCOME_LABEL, outcomeTone } from "@/lib/content-job-labels";
 import { parseEditorialEvidenceSummary, type EditorialEvidenceCounts } from "@/lib/editorial-evidence";
 import { describeSchedule } from "@/lib/content-job-schedule";
-import { loadResearchAssessmentReceipt } from "@/lib/content-job-research-assessment-receipt";
+import {
+  latestResearchAssessmentReceiptHref,
+  loadResearchAssessmentReceipt,
+} from "@/lib/content-job-research-assessment-receipt";
 import { approveContentJobArtifactAction, keepWaitingOnEditorialAction, pauseContentJobAction, reconcileContentJobDeliveryAction, resumeContentJobAction, runContentJobNowAction } from "../actions";
 import "@/components/operations-workspace.css";
 
@@ -70,12 +73,13 @@ export default async function JobDetailPage({
   const scope = customerId === "all" ? null : customerId;
   const job = await readContentJob(database, scope, jobId);
   if (!job) notFound();
-  const [runs, total] = await Promise.all([
-    readContentJobRuns(database, job.id, { limit: PER_PAGE, offset: (page - 1) * PER_PAGE }),
-    countContentJobRuns(database, job.id),
+  const [runs, total, latestAssessmentHref] = await Promise.all([
+    readOrdinaryContentJobRuns(database, job.id, { limit: PER_PAGE, offset: (page - 1) * PER_PAGE }),
+    countOrdinaryContentJobRuns(database, job.id),
+    scope ? latestResearchAssessmentReceiptHref(database, scope, job.id) : null,
   ]);
   const pages = Math.max(1, Math.ceil(total / PER_PAGE));
-  const latest = page === 1 ? runs[0] ?? null : (await readContentJobRuns(database, job.id, { limit: 1, offset: 0 }))[0] ?? null;
+  const latest = page === 1 ? runs[0] ?? null : (await readOrdinaryContentJobRuns(database, job.id, { limit: 1, offset: 0 }))[0] ?? null;
   const ownerId = job.customerId;
   const action = latest ? plainJobReason(latest.reasonCode) : "Not run yet";
 
@@ -93,6 +97,18 @@ export default async function JobDetailPage({
         </div>
         <span className="ops-status" data-status={job.state === "active" ? "succeeded" : "unknown"}>{job.state}</span>
       </header>
+
+      {latestAssessmentHref ? (
+        <section className="ops-facts" aria-label="Editorial research assessment">
+          <div className="ops-section-title">
+            <h2>Editorial research assessment</h2>
+            <Link href={latestAssessmentHref}>View assessment receipt →</Link>
+          </div>
+          <p className="ops-muted">
+            This read-only receipt is separate from generation runs, approval and delivery.
+          </p>
+        </section>
+      ) : null}
 
       {query.approval ? (
         <p className="ops-empty">

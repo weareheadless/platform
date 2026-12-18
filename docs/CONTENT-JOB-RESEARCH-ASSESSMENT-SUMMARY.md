@@ -23,7 +23,8 @@ consume later:
   `docs/CONTENT-JOB-RESEARCH-ASSESSMENT-PERSISTENCE.md` — related isolated contracts.
 
 No migration, Worker, queue consumer, scheduler/jobs activation or live service is changed or
-used; the job-detail page without `?assessment=` remains unchanged.
+used; the generic job-detail path now renders ordinary-only latest/count/history plus a separate
+latest assessment receipt link when one exists, without exposing raw assessment internals.
 
 ## API
 
@@ -172,8 +173,10 @@ read-only query branch: after `requireAccess(customerId)`, if `?assessment=<exec
 present it loads that exact execution through `loadResearchAssessmentReceipt` and renders only
 `ResearchAssessmentReceipt` (plus existing `RefreshWhile` only for `queued`/`assessing`). It runs
 before the generic job/runs loader and has no generic Run now/resume/approval/delivery controls.
-Without the query parameter the page is unchanged, including on a pre-migration database without
-the proposed additive columns.
+Without the query parameter the page renders ordinary-only latest/count/history through the
+ordinary run readers and, when an owner-scoped latest assessment exists, a separate existing-style
+`ops-facts` link to that exact receipt. It displays no raw assessment stage/reason/detail and works
+on a pre-migration database without the proposed additive columns.
 
 Ambiguous array values, empty values, `customerId === "all"`, missing and foreign ids all render
 one indistinguishable unavailable receipt. The loader checks the already-read execution's ordinary
@@ -191,8 +194,9 @@ Remaining activation work (not part of this slice):
    migration are in place. The page query is read-only; it never starts a run, approves or
    delivers.
 3. Keep the receipt distinct from artifact `assessment`, evidence, draft output, approval and
-   delivery UI. Generic Jobs list/detail latest panels still need the UI handoff recorded in
-   `docs/CONTENT-JOB-RESEARCH-ASSESSMENT-GENERIC-EXCLUSIONS.md` so raw assessment stage/reason
+   delivery UI. Generic Jobs list/detail latest, counts and history now exclude assessment markers
+   and expose only a separate owner-scoped latest receipt link (see
+   `docs/CONTENT-JOB-RESEARCH-ASSESSMENT-GENERIC-EXCLUSIONS.md`); raw assessment stage/reason
    internals are not shown and ordinary approval controls are not displaced.
 
 No numbered migration or Worker/scheduler/queue activation is part of this slice.

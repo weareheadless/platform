@@ -923,9 +923,9 @@ describe("isolated unregistered research assessment executor", () => {
     expect(await listContentJobs(database, { customerId: TENANT, limit: 10 })).toEqual([
       expect.objectContaining({
         id: job.id,
-        latestOutcome: "held",
-        latestStage: RESEARCH_ASSESSMENT_HELD_STAGE,
-        latestReasonCode: RESEARCH_ASSESSMENT_RESULT_REASON_CODE,
+        latestOutcome: null,
+        latestStage: null,
+        latestReasonCode: null,
       }),
     ]);
 
@@ -1340,9 +1340,9 @@ describe("isolated unregistered research assessment executor", () => {
     expect(await listContentJobs(database, { customerId: TENANT, limit: 10 })).toEqual([
       expect.objectContaining({
         id: created.job.id,
-        latestOutcome: "held",
-        latestStage: RESEARCH_ASSESSMENT_RECONCILIATION_STAGE,
-        latestReasonCode: RESEARCH_ASSESSMENT_RECONCILIATION_REASON_CODE,
+        latestOutcome: null,
+        latestStage: null,
+        latestReasonCode: null,
       }),
     ]);
     const rawAfter = rawAssessmentJson(sqlite, run.id);
@@ -2557,9 +2557,9 @@ describeCrossRepo(
       expect(await listContentJobs(database, { customerId: TENANT, limit: 10 })).toEqual([
         expect.objectContaining({
           id: created.job.id,
-          latestOutcome: "held",
-          latestStage: RESEARCH_ASSESSMENT_HELD_STAGE,
-          latestReasonCode: RESEARCH_ASSESSMENT_RESULT_REASON_CODE,
+          latestOutcome: null,
+          latestStage: null,
+          latestReasonCode: null,
         }),
       ]);
       expectNoArtifactApprovalOrDelivery(held.run);

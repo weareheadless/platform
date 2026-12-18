@@ -174,6 +174,7 @@ The router is isolated and unregistered. Before production queue wiring:
    delivery reconciliation, observation resume, scheduled-drafts, sweep shadow and monitoring now
    share alias-safe assessment stage/occurrence marker exclusions (see
    `docs/CONTENT-JOB-RESEARCH-ASSESSMENT-GENERIC-EXCLUSIONS.md`); a dedicated assessment recovery
-   path and the Worker/queue router wiring are still required before activation. UI latest panels
-   remain a documented handoff. No shared Worker/scheduler/queue edit, numbered migration or
-   activation is part of this slice.
+   path and the Worker/queue router wiring are still required before activation. Generic Jobs
+   list/detail latest, counts/history and separate assessment link are implemented in the generic
+   exclusions doc; no shared Worker/scheduler/queue edit, numbered migration or activation is part
+   of this slice.
