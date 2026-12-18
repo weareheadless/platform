@@ -44,7 +44,7 @@ recommendation distinct from approval, verified evidence or a draft.
 | Dispatch and captured queue | `dispatchContentJob()` with an injected `ContentJobSend` that captures the message instead of sending to Cloudflare Queues. The test asserts `isContentJobMessage()` and the exact `content-job`/`version: 1` message fields. |
 | Immediate Jobs link | The link is the existing `/c/<customerId>/jobs/<jobId>` convention used by the Jobs actions (`write-article-action.ts`, `feed-actions.ts`) and pages. Before any provider, lookup or Editorial call, the test asserts the job and claimed run are readable through `readContentJob()` and `readContentJobRunForCustomer()`, appear in `listContentJobs()`, and the service timeline is empty. |
 | Scoped readback | `readContentJobRunForCustomer()` for the owning customer, and `null` for another customer both for the job (`readContentJob`) and run. `listContentJobs()` shows the latest held outcome/stage/reason. |
-| Expired-run recovery | `recoverExpiredExecutions()` re-leases an expired `running` execution (new `recover:` owner, `attempt + 1`) in the expiry-during-POST test. |
+| Expired-run recovery | `recoverExpiredExecutions()` re-leases an expired `running` execution (new `recover:` owner, `attempt + 1`) in the expiry/reconciliation tests; a recovered delivery is then terminalized by the test-only consumer as `reconciliation_required`. |
 
 ## Test-only consumer boundary
 
@@ -53,43 +53,64 @@ recommendation distinct from approval, verified evidence or a draft.
 
 1. **Fence before any service call or row change** — execution exists; frozen definition matches
    the run/job identity, owning customer, definition revision and mapped destination; the job
-   belongs to the claimed customer; the message carries the current revision; the run is still
-   `running` at `stage: "claimed"`; the lease owner matches the message; the claim clock reading is
-   before the lease expiry. Any mismatch rejects with a coded reason and makes no provider, lookup,
-   Editorial or row change.
+   belongs to the claimed customer; the message carries the current revision; the run is
+   `running` at `stage: "claimed"` or `stage: "assessing"`; the lease owner matches the message;
+   the lease expiry is present. Any mismatch rejects with a coded reason and makes no provider,
+   lookup, Editorial or row change.
 2. **Independent trusted binding** — the consumer does not accept a caller-passed expected
    assignment. It reads an exact `(customerId, jobId, executionId, definitionRevision)` binding from
    the test-only scoped store. The store returns deep-frozen copies with no latest/first fallback.
-   The binding scope pins customer, job, execution, revision, mapped site (`destinationRef`) and
-   provider run id independently of the assignment payload. The consumer validates the scope
-   against the job/frozen definition and validates the assignment identity (`tenantId`, `siteId`,
-   `runId`) against that scope. A missing binding or a substituted tenant/site/run is rejected
-   before any CAS or provider GET.
-3. **Atomic claimed -> assessing CAS before service calls** — one guarded `UPDATE content_job_runs
-   SET stage = 'assessing', updated_at = ?` requires the claimed run, matching lease owner and
-   original lease expiry still in the future at the fresh claim clock reading, matching frozen
-   definition/customer, and all artifact/draft/approval/delivery columns null. The lease owner and
-   expiry are not changed. Only one delivery of the same message can win; simultaneous deliveries
-   see `stage: "assessing"` and are rejected without any service call.
-4. **Provider read** — the real `HttpMarketIntelligenceClient.readCompletedRunForEditorial()` is
+   The binding scope pins customer, job, execution, revision, mapped site (`destinationRef`),
+   provider run id and the immutable original claim owner/attempt. The consumer validates the
+   scope against the job/frozen definition and validates the assignment identity (`tenantId`,
+   `siteId`, `runId`) against that scope. A missing binding or a substituted tenant/site/run is
+   rejected before any CAS or provider GET.
+3. **Atomic claimed -> assessing CAS before service calls** — for a `claimed` delivery, one guarded
+   `UPDATE content_job_runs SET stage = 'assessing', updated_at = ?` requires the claimed run,
+   matching lease owner, original attempt and original lease expiry still in the future at the
+   fresh claim clock reading, matching frozen definition/customer, and all
+   artifact/draft/approval/delivery columns null. The lease owner, attempt and expiry are not
+   changed. Only one delivery of the same message can win. A simultaneous same-owner delivery
+   while the lease is live is rejected as `delivery_in_progress` with zero service calls; it is
+   not mistaken for a recovered lease.
+4. **Assessing-stage handling before any service call** — a delivery that finds `stage:
+   "assessing"` reads the injected clock fresh:
+   - owner mismatch against the current run lease is a stale worker (`lease_mismatch`);
+   - an expired current lease is rejected (`lease_expired`) and left for another recovery;
+   - the same original owner/attempt with a live lease is a same-owner duplicate
+     (`delivery_in_progress`);
+   - an **authoritative fresh re-lease** — the run's attempt is advanced beyond the immutable
+     original attempt and its lease owner changed from the immutable original owner, with the
+     fresh lease live at the clock reading — is treated as an ambiguous expired in-flight
+     assessment. One guarded CAS requires the current owner, changed owner vs original, exact
+     advanced attempt, matching lease expiry still in the future at the fresh reading, matching
+     frozen definition/customer, `stage = 'assessing'`, `outcome = 'running'`, and all
+     artifact/draft/approval/delivery columns null. It terminalizes as a bounded held record with
+     `stage = 'reconciliation_required'`, `outcome = 'held'`, `reason_code =
+     'research_assessment_reconciliation_required'`, a bounded detail stating reconciliation is
+     required and no retry/generation/approval/delivery was attempted, `finished_at`, and cleared
+     lease. It never retries the assessment POST and never calls the provider, lookup or Editorial
+     boundary;
+   - any other attempt/owner combination is rejected as `recovery_not_authoritative`.
+5. **Provider read** — the real `HttpMarketIntelligenceClient.readCompletedRunForEditorial()` is
    used with the store-bound expected assignment and a fixture fetch double. It performs exactly two
    GETs (legacy and companion) with bearer authentication and validates the handoff before returning
    it.
-5. **Trusted lookup** — the real `createPlatformResearchAssessmentLookup()` producer runs against
+6. **Trusted lookup** — the real `createPlatformResearchAssessmentLookup()` producer runs against
    four injected synthetic scoped reads (assignments, confirmed profile, provider read receipt,
    coverage). Its strict `research-assessment-lookup/1` JSON is kept separate from the assessment
    POST body, and the stored wrapper `topicIdentity` pin is stripped from the emitted lookup.
-6. **Editorial assessment** — the real `HttpEditorialResearchAssessmentClient.assess()` sends
+7. **Editorial assessment** — the real `HttpEditorialResearchAssessmentClient.assess()` sends
    exactly one authenticated `POST /v1/research-assessments` with the strict four-field body
    (`schemaVersion`, `tenantId`, `runId`, `handoff`). In cross-repo mode the fetcher passes the
    request and lookup JSON to Editorial's bridge; the bridge invokes Editorial's real FastAPI route
    and `create_platform_context_resolver`, whose result is returned as the HTTP response.
-7. **Guarded terminal hold with a fresh persist clock** — after the external calls, the consumer
+8. **Guarded terminal hold with a fresh persist clock** — after the external calls, the consumer
    reads the injected clock again. A single `UPDATE content_job_runs` requires the run to still be
-   `outcome = 'running'` at `stage = 'assessing'`, the original lease owner unchanged, the original
-   lease expiry unchanged and strictly in the future at the persist clock reading, matching
-   definition/json and owning customer, and all artifact/draft/approval/delivery columns null. It
-   writes only:
+   `outcome = 'running'` at `stage = 'assessing'`, the original attempt and lease owner unchanged,
+   the original lease expiry unchanged and strictly in the future at the persist clock reading,
+   matching definition/json and owning customer, and all artifact/draft/approval/delivery columns
+   null. It writes only:
 
    - `stage = 'research_assessed'`
    - `outcome = 'held'`
@@ -103,13 +124,16 @@ recommendation distinct from approval, verified evidence or a draft.
    fields, submission fields, draft outputs, artifact hash, approval fields or delivery fields.
 
 If the lease expires during the external calls, the completion update matches zero rows and the
-consumer returns `lease_expired`; no hold or recommendation is persisted. If the lease owner or
-stage changes, it returns `fence_lost`. In both cases the row remains `running` at `assessing` for
-Platform recovery rather than being silently released by this test helper.
+consumer returns `lease_expired`; no hold or recommendation is persisted. If the lease owner,
+attempt or stage changes — including when Platform recovery wins the race and re-leases the row —
+it returns `lease_expired` or `fence_lost` and cannot overwrite the recovered row. In all cases
+the row remains `running` at `assessing` for recovery/reconciliation rather than being silently
+released or retried by this test helper.
 
 The rehearsal's `stage`/`reason_code` labels are test-only hold metadata, not a production blocking
 hold code (they are not registered in `BLOCKING_HOLDS`), so they must not be treated as the final
-schema or UI contract.
+schema or UI contract. `reconciliation_required` is an explicit non-success outcome: the run is
+held for operator reconciliation, not marked succeeded, approved, assessed or delivered.
 
 ## Post-claim failure and recovery semantics
 
@@ -120,14 +144,34 @@ hold, clear the lease or retry. No recommendation is stored. Platform's real
 `recoverExpiredExecutions()` eventually re-leases that expired running execution (new owner,
 `attempt + 1`) and a scheduler would dispatch it under the new lease.
 
-That recovery path is intentionally only partly proven here. `recoverExpiredExecutions()` does not
-reset the stage: the recovered row stays `assessing`. The test-only consumer only accepts
-`stage: "claimed"`, so both the original and recovered deliveries for an expired in-flight attempt
-are rejected as `stage_mismatch` with zero extra calls, and the attempt remains unresolved. A
-production implementation needs an explicit, idempotent resume/recovery policy for the in-flight
-assessment stage (for example a durable assessment attempt/result key and safe retry or operator
-hold), together with orphan/timeout handling. The rehearsal does not claim that this production
-recovery exists.
+An expired in-flight assessment is ambiguous: the POST may or may not have been accepted, but this
+rehearsal never retries the POST or starts generation. The offline harness now proves the intended
+recovery terminalization:
+
+- after expiry during POST, the completing worker loses its guarded completion and preserves the
+  original assessing row; its later delivery is rejected as a stale worker (`lease_mismatch`);
+- a stale completion racing `recoverExpiredExecutions()` cannot overwrite the newly recovered
+  attempt (`attempt = 2`, new `recover:` owner) and leaves it untouched;
+- a fresh delivery of the recovered lease (real `recoverExpiredExecutions` + captured
+  `dispatchContentJob`) is terminalized as `reconciliation_required` with a guarded CAS and adds
+  zero provider GETs, lookup reads, Editorial POSTs or generation/delivery calls;
+- scoped readback (`readContentJobRunForCustomer`) and `listContentJobs()` show the held
+  reconciliation stage/reason; retry deliveries of either the recovered or old message are rejected
+  as `terminal` with no new service calls or row writes, and no success is implied.
+
+This remains a test-only proof, not production recovery. The production executor/consumer still
+needs to implement stage-aware assessment recovery/reconciliation with a durable assessment
+idempotency/result key, orphan/timeout handling, operator-visible reconciliation state and explicit
+ownership of the in-flight attempt.
+
+**Design requirement for future manual assessment intent:** a production manual assessment request
+must persist its assessment intent atomically at execution insert (for example an explicit
+execution kind/purpose written in the same transaction as the occurrence/run row), not infer intent
+later from a queue message or stage. That intent must be separated from normal generation and
+generation recovery: normal generation/recovery must never claim or re-enter an assessment-intent
+execution, and assessment recovery must not fall through to provider compose, Editorial generation,
+draft projection or delivery. This slice does not add that schema or production change; the
+reconciliation CAS here only demonstrates the required behavior with existing test-only fields.
 
 ## What is simulated
 
@@ -135,9 +179,10 @@ recovery exists.
   captured in memory.
 - The queue delivery to the consumer is a direct call to the test-only helper, not a real queue
   consumer registration.
-- The immutable execution -> assignment binding store, the CAS/terminal hold updates and the
-  recovery re-lease check are test-only orchestration around real D1 SQL semantics; production
-  executor/consumer code is not changed.
+- The immutable execution -> assignment binding store (including original claim owner/attempt),
+  the CAS/terminal hold updates, the reconciliation-required CAS and the recovery re-lease checks
+  are test-only orchestration around real D1 SQL semantics; production executor/consumer code is
+  not changed.
 - The provider fetch double serves the checked-in fixture over HTTP shape; the real Platform client
   performs the request construction, validation and digest checks.
 - The lookup reads are synthetic fixtures; only the producer logic is real. Production storage
@@ -154,15 +199,25 @@ Always-on local tests (no Editorial checkout required):
   change; a contested lease change before persist loses with `fence_lost` and leaves the row at
   `assessing`.
 - A simultaneous same-message delivery is blocked inside the first attempt's provider call after
-  the atomic CAS: the run is already `assessing`, the second delivery is rejected as
-  `stage_mismatch`, and it makes zero additional provider, lookup, Editorial or row calls. After
-  the first is released it persists held, and a later duplicate is rejected as `terminal` with zero
-  extra calls.
+  the atomic CAS: the run is already `assessing`, the second same-owner live delivery is rejected as
+  `delivery_in_progress` and makes zero additional provider, lookup, Editorial or row calls; the
+  row stays `assessing` at `attempt = 1` with the same owner/expiry. After the first is released it
+  persists held, and a later duplicate is rejected as `terminal` with zero extra calls.
 - When the injected clock advances past the original lease during the assessment POST, the
   completion update changes nothing and returns `lease_expired`. The clock is read fresh at claim
   and persist (`[NOW_MS, LEASE_EXPIRED_NOW_MS]`), the run stays `running` at `assessing` with no
-  held fields or artifacts, `recoverExpiredExecutions()` re-leases it with `attempt = 2`, and a
-  replayed delivery is rejected as `stage_mismatch` with no extra calls.
+  held fields or artifacts, `recoverExpiredExecutions()` re-leases it with `attempt = 2`, and the
+  stale original delivery is rejected as `lease_mismatch` with no extra calls.
+- A recovered delivery from the authoritative fresh re-lease (captured through real
+  `dispatchContentJob`) is terminalized with a guarded CAS as `reconciliation_required` / `held`
+  with the bounded reconciliation reason, finished timestamp and cleared lease. It makes zero new
+  provider, lookup or Editorial calls (no POST retry and no generation/delivery); scoped readback
+  and `listContentJobs()` show it, another customer cannot read it, and retry deliveries of both
+  the recovered and stale messages are rejected as `terminal` with no new calls or writes.
+- A stale completion racing `recoverExpiredExecutions()` inside `beforePersist` returns
+  `lease_expired`, preserves the recovered run (`attempt = 2`, new owner/lease expiry, still
+  `running`/`assessing`), and the stale worker's delivery is rejected as `lease_mismatch` with no
+  extra calls.
 
 Configured cross-repo rehearsal (with `EDITORIAL_CHECKOUT` pointing at the Editorial checkout):
 
@@ -203,12 +258,15 @@ EDITORIAL_CHECKOUT=<path-to-editorial-checkout> npx vitest run tests/editorial-r
 - Wire trusted Platform storage reads for assignments, confirmed profile, provider receipt and
   coverage, with the authenticated tenant/run boundary around lookup and a production execution ->
   assignment binding not supplied by a caller.
-- Add an explicit persisted research-assessment recommendation field/read model rather than
-  reusing generic hold text, and expose it through the Jobs UI/API without implying approval,
-  verified evidence or a draft.
-- Add production executor branching: on a terminal assessment recommendation stop before evidence
-  composition/generation/delivery, persist the decision under the same lease fence, and define
-  stage-aware recovery/resume semantics for an in-flight assessment attempt after expiry or failure.
+- Persist future manual assessment intent atomically at execution insert and separate it from
+  normal generation/generation recovery, so neither path can claim or fall through into the other.
+- Add an explicit persisted research-assessment recommendation/reconciliation field/read model
+  rather than reusing generic hold text, and expose it through the Jobs UI/API without implying
+  approval, verified evidence, success or a draft.
+- Add production executor/consumer branching and recovery: on a terminal assessment recommendation
+  stop before evidence composition/generation/delivery, persist the decision under the same lease
+  fence, and implement stage-aware reconciliation for an expired in-flight assessment attempt
+  without retrying the POST or starting generation.
 - Add the real queue consumer and production dispatch registration; keep the existing queue
   contract unchanged until then.
 - Define operator behavior for actionable decisions (`new`, `update_existing`, `needs_reporting`)

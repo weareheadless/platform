@@ -47,6 +47,9 @@ import {
   consumeResearchAssessment,
   ISOLATED_ASSESSING_STAGE,
   ISOLATED_ASSESSMENT_STAGE,
+  ISOLATED_RECONCILIATION_REASON_CODE,
+  ISOLATED_RECONCILIATION_REASON_DETAIL,
+  ISOLATED_RECONCILIATION_STAGE,
   type IsolatedEditorialAssessmentBoundary,
 } from "./helpers/editorial_research_assessment_consumer";
 import { seedTenant, testDatabase } from "./fixtures/fake-d1";
@@ -98,6 +101,7 @@ const CONTEXT_EXPIRY = "2027-04-06T10:00:00Z";
 const FRESH_NOW = "2027-04-05T10:00:00Z";
 const NOW_MS = Date.parse(FRESH_NOW);
 const LEASE_EXPIRED_NOW_MS = NOW_MS + 11 * 60_000;
+const RECOVERY_NOW_MS = LEASE_EXPIRED_NOW_MS + 30_000;
 const EXPECTED_REASON_CODE = "research_assessment_skip";
 const EXPECTED_REASON_DETAIL =
   "Editorial research assessment recommends skip (skip_coverage_current). No generation, approval or delivery was attempted.";
@@ -499,6 +503,8 @@ function bindingStoreFor(
     definitionRevision: created.run.definitionRevision,
     siteId: SITE,
     providerRunId: INDEPENDENT_RUN_ID,
+    originalLeaseOwner: created.run.leaseOwner ?? "",
+    originalAttempt: created.run.attempt,
     ...options.scope,
   };
   return createIsolatedExecutionAssignmentStore([{ scope, expectedAssignment }]);
@@ -804,11 +810,21 @@ describe("test-only isolated assessment consumer fence", () => {
     });
 
     const simultaneous = await consumeResearchAssessment(baseInput);
-    expect(simultaneous).toEqual({ state: "rejected", reason: "stage_mismatch" });
+    expect(simultaneous).toEqual({ state: "rejected", reason: "delivery_in_progress" });
     expect(providerCalls).toBe(1);
     expect(lookupCalls).toHaveLength(0);
     expect(boundaryCounter.calls).toBe(0);
     expect(timeline).toEqual([]);
+    expect(
+      await readContentJobRunForCustomer(database, TENANT, created.job.id, created.run.id),
+    ).toMatchObject({
+      outcome: "running",
+      stage: ISOLATED_ASSESSING_STAGE,
+      attempt: 1,
+      leaseOwner: created.run.leaseOwner,
+      leaseExpiresAt: created.run.leaseExpiresAt,
+      reasonCode: null,
+    });
 
     releaseFirst();
     const held = await firstPromise;
@@ -918,7 +934,7 @@ describe("test-only isolated assessment consumer fence", () => {
     expect(recovered[0]!.run.leaseOwner).not.toBe(created.run.leaseOwner);
 
     const replay = await consumeResearchAssessment(baseInput);
-    expect(replay).toEqual({ state: "rejected", reason: "stage_mismatch" });
+    expect(replay).toEqual({ state: "rejected", reason: "lease_mismatch" });
     expect(providerRequests).toHaveLength(2);
     expect(lookupCalls).toHaveLength(4);
     expect(boundaryCounter.calls).toBe(1);
@@ -940,6 +956,258 @@ describe("test-only isolated assessment consumer fence", () => {
       finishedAt: null,
     });
     expectNoDraftApprovalOrDelivery(afterReplay!);
+    expect(await readContentJob(database, OTHER_TENANT, created.job.id)).toBeNull();
+    expect(
+      await readContentJobRunForCustomer(database, OTHER_TENANT, created.job.id, created.run.id),
+    ).toBeNull();
+  });
+  it("terminalizes an authoritative fresh re-lease as reconciliation-required with zero new service calls and retry readback", async () => {
+    const { database, sqlite } = testDatabase();
+    seedTenant(sqlite, TENANT, SITE);
+    seedTenant(sqlite, OTHER_TENANT, "s_other_site");
+    const created = await createDispatchedJob(database, "reconcile-request");
+    const fixture = loadFixture();
+    const timeline: string[] = [];
+    const { fetchImpl, requests: providerRequests } = serveProviderFixture(fixture, timeline);
+    const provider = providerClient(fetchImpl);
+    const { reads, calls: lookupCalls } = syntheticReads();
+    const lookup = createPlatformResearchAssessmentLookup(reads);
+    const boundaryCounter = { calls: 0 };
+    const boundary = countingBoundary(timeline, boundaryCounter);
+
+    let currentNow = NOW_MS;
+    const clockReads: number[] = [];
+    const now = (): number => {
+      clockReads.push(currentNow);
+      return currentNow;
+    };
+    const baseInput = {
+      database,
+      customerId: TENANT,
+      message: created.message,
+      now,
+      provider,
+      assignments: bindingStoreFor(created, fixture),
+      lookup,
+      editorial: boundary,
+    };
+
+    const expired = await consumeResearchAssessment({
+      ...baseInput,
+      beforePersist: () => {
+        currentNow = LEASE_EXPIRED_NOW_MS;
+      },
+    });
+    expect(expired).toEqual({ state: "rejected", reason: "lease_expired" });
+    expect(providerRequests).toHaveLength(2);
+    expect(lookupCalls).toHaveLength(4);
+    expect(boundaryCounter.calls).toBe(1);
+
+    const recovered = await recoverExpiredExecutions(database, LEASE_EXPIRED_NOW_MS);
+    expect(recovered).toHaveLength(1);
+    const recoveredLeaseOwner = recovered[0]!.leaseOwner;
+    expect(recovered[0]!.run).toMatchObject({
+      id: created.run.id,
+      jobId: created.job.id,
+      outcome: "running",
+      stage: ISOLATED_ASSESSING_STAGE,
+      attempt: 2,
+    });
+    expect(recoveredLeaseOwner).toMatch(/^recover:/);
+    expect(recoveredLeaseOwner).not.toBe(created.run.leaseOwner);
+
+    const recoveredSent: ContentJobMessage[] = [];
+    expect(
+      await dispatchContentJob(
+        database,
+        recovered[0]!.run,
+        recoveredLeaseOwner,
+        async (message) => {
+          recoveredSent.push(message);
+        },
+        RECOVERY_NOW_MS,
+      ),
+    ).toBe("queued");
+    expect(recoveredSent).toHaveLength(1);
+    const recoveredMessage = recoveredSent[0]!;
+    expect(isContentJobMessage(recoveredMessage)).toBe(true);
+    expect(recoveredMessage).toEqual({
+      kind: "content-job",
+      version: 1,
+      executionId: created.run.id,
+      definitionRevision: created.run.definitionRevision,
+      leaseOwner: recoveredLeaseOwner,
+    });
+
+    currentNow = RECOVERY_NOW_MS;
+    const reconciled = await consumeResearchAssessment({
+      ...baseInput,
+      message: recoveredMessage,
+    });
+    expect(reconciled.state).toBe("reconciliation_required");
+    if (reconciled.state !== "reconciliation_required") return;
+    expect(reconciled.run).toMatchObject({
+      id: created.run.id,
+      jobId: created.job.id,
+      outcome: "held",
+      stage: ISOLATED_RECONCILIATION_STAGE,
+      reasonCode: ISOLATED_RECONCILIATION_REASON_CODE,
+      reasonDetail: ISOLATED_RECONCILIATION_REASON_DETAIL,
+      finishedAt: isoInstant(RECOVERY_NOW_MS),
+      leaseOwner: null,
+      leaseExpiresAt: null,
+      attempt: 2,
+    });
+    expect(reconciled.run.reasonDetail).not.toContain(FINDING_VALUE);
+    expectNoDraftApprovalOrDelivery(reconciled.run);
+    expect(clockReads).toEqual([NOW_MS, LEASE_EXPIRED_NOW_MS, RECOVERY_NOW_MS]);
+
+    // Reconciliation never retries the POST or starts generation/delivery.
+    expect(timeline).toEqual([
+      `provider:GET:${fixture.requests.legacy.path}`,
+      `provider:GET:${fixture.requests.companion.path}`,
+      "editorial:stub:assess",
+    ]);
+    expect(providerRequests).toHaveLength(2);
+    expect(lookupCalls).toHaveLength(4);
+    expect(boundaryCounter.calls).toBe(1);
+
+    const stored = await readContentJobRunForCustomer(
+      database,
+      TENANT,
+      created.job.id,
+      created.run.id,
+    );
+    expect(stored).toEqual(reconciled.run);
+    const listed = await listContentJobs(database, { customerId: TENANT, limit: 10 });
+    expect(listed.find((item) => item.id === created.job.id)).toMatchObject({
+      latestOutcome: "held",
+      latestStage: ISOLATED_RECONCILIATION_STAGE,
+      latestReasonCode: ISOLATED_RECONCILIATION_REASON_CODE,
+    });
+    expect(await readContentJob(database, OTHER_TENANT, created.job.id)).toBeNull();
+    expect(
+      await readContentJobRunForCustomer(database, OTHER_TENANT, created.job.id, created.run.id),
+    ).toBeNull();
+
+    // Retry deliveries only read back the terminal reconciliation; no new service calls or writes.
+    const retry = await consumeResearchAssessment({ ...baseInput, message: recoveredMessage });
+    expect(retry).toEqual({ state: "rejected", reason: "terminal" });
+    const staleRetry = await consumeResearchAssessment(baseInput);
+    expect(staleRetry).toEqual({ state: "rejected", reason: "terminal" });
+    expect(clockReads).toEqual([NOW_MS, LEASE_EXPIRED_NOW_MS, RECOVERY_NOW_MS]);
+    expect(timeline).toEqual([
+      `provider:GET:${fixture.requests.legacy.path}`,
+      `provider:GET:${fixture.requests.companion.path}`,
+      "editorial:stub:assess",
+    ]);
+    expect(providerRequests).toHaveLength(2);
+    expect(lookupCalls).toHaveLength(4);
+    expect(boundaryCounter.calls).toBe(1);
+    expect(
+      await readContentJobRunForCustomer(database, TENANT, created.job.id, created.run.id),
+    ).toEqual(stored);
+    expect(
+      sqlite
+        .prepare(
+          "SELECT outcome, stage, reason_code, attempt, editorial_post_id, assessment, approval_hash, external_entry_id FROM content_job_runs",
+        )
+        .get(),
+    ).toEqual({
+      outcome: "held",
+      stage: ISOLATED_RECONCILIATION_STAGE,
+      reason_code: ISOLATED_RECONCILIATION_REASON_CODE,
+      attempt: 2,
+      editorial_post_id: null,
+      assessment: null,
+      approval_hash: null,
+      external_entry_id: null,
+    });
+  });
+
+  it("rejects a stale completion racing recovery and preserves the recovered assessing run", async () => {
+    const { database, sqlite } = testDatabase();
+    seedTenant(sqlite, TENANT, SITE);
+    seedTenant(sqlite, OTHER_TENANT, "s_other_site");
+    const created = await createDispatchedJob(database, "race-request");
+    const fixture = loadFixture();
+    const timeline: string[] = [];
+    const { fetchImpl, requests: providerRequests } = serveProviderFixture(fixture, timeline);
+    const provider = providerClient(fetchImpl);
+    const { reads, calls: lookupCalls } = syntheticReads();
+    const lookup = createPlatformResearchAssessmentLookup(reads);
+    const boundaryCounter = { calls: 0 };
+    const boundary = countingBoundary(timeline, boundaryCounter);
+
+    let currentNow = NOW_MS;
+    const clockReads: number[] = [];
+    const now = (): number => {
+      clockReads.push(currentNow);
+      return currentNow;
+    };
+    const baseInput = {
+      database,
+      customerId: TENANT,
+      message: created.message,
+      now,
+      provider,
+      assignments: bindingStoreFor(created, fixture),
+      lookup,
+      editorial: boundary,
+    };
+
+    let recoveredRun: ContentJobRun | null = null;
+    const raced = await consumeResearchAssessment({
+      ...baseInput,
+      beforePersist: async () => {
+        currentNow = LEASE_EXPIRED_NOW_MS;
+        const recovered = await recoverExpiredExecutions(database, LEASE_EXPIRED_NOW_MS);
+        expect(recovered).toHaveLength(1);
+        recoveredRun = recovered[0]!.run;
+      },
+    });
+    expect(raced).toEqual({ state: "rejected", reason: "lease_expired" });
+    expect(recoveredRun).not.toBeNull();
+    expect(recoveredRun!).toMatchObject({
+      id: created.run.id,
+      outcome: "running",
+      stage: ISOLATED_ASSESSING_STAGE,
+      attempt: 2,
+    });
+    expect(recoveredRun!.leaseOwner).toMatch(/^recover:/);
+    expect(recoveredRun!.leaseOwner).not.toBe(created.run.leaseOwner);
+    expect(clockReads).toEqual([NOW_MS, LEASE_EXPIRED_NOW_MS]);
+    expect(providerRequests).toHaveLength(2);
+    expect(lookupCalls).toHaveLength(4);
+    expect(boundaryCounter.calls).toBe(1);
+
+    const afterRace = await readContentJobRunForCustomer(
+      database,
+      TENANT,
+      created.job.id,
+      created.run.id,
+    );
+    expect(afterRace).toMatchObject({
+      outcome: "running",
+      stage: ISOLATED_ASSESSING_STAGE,
+      attempt: 2,
+      leaseOwner: recoveredRun!.leaseOwner,
+      leaseExpiresAt: recoveredRun!.leaseExpiresAt,
+      reasonCode: null,
+      reasonDetail: null,
+      finishedAt: null,
+    });
+    expectNoDraftApprovalOrDelivery(afterRace!);
+
+    const staleWorker = await consumeResearchAssessment(baseInput);
+    expect(staleWorker).toEqual({ state: "rejected", reason: "lease_mismatch" });
+    expect(clockReads).toEqual([NOW_MS, LEASE_EXPIRED_NOW_MS]);
+    expect(providerRequests).toHaveLength(2);
+    expect(lookupCalls).toHaveLength(4);
+    expect(boundaryCounter.calls).toBe(1);
+    expect(
+      await readContentJobRunForCustomer(database, TENANT, created.job.id, created.run.id),
+    ).toEqual(afterRace);
     expect(await readContentJob(database, OTHER_TENANT, created.job.id)).toBeNull();
     expect(
       await readContentJobRunForCustomer(database, OTHER_TENANT, created.job.id, created.run.id),

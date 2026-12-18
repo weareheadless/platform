@@ -3,10 +3,10 @@
  * rehearsal. Never imported by production code.
  *
  * A binding pins the Platform execution scope (customer, job, execution, definition revision,
- * mapped site/destination) to the provider run id and the validated expected assignment that the
- * rehearsal is allowed to read. Records are copied and deep-frozen on insert, and reads are exact
- * scoped lookups with no latest/first fallback. Returning a frozen copy prevents callers from
- * mutating stored state between the claim fence and completion.
+ * mapped site/destination, original claim owner/attempt) to the provider run id and the validated
+ * expected assignment that the rehearsal is allowed to read. Records are copied and deep-frozen on
+ * insert, and reads are exact scoped lookups with no latest/first fallback. Returning a frozen copy
+ * prevents callers from mutating stored state between the claim fence and completion/reconciliation.
  */
 import type { MarketIntelligenceExpectedAssignment } from "@/lib/market-intelligence";
 
@@ -19,6 +19,10 @@ export type IsolatedExecutionBindingScope = {
   siteId: string;
   /** Provider research run id pinned independently of the expected assignment payload. */
   providerRunId: string;
+  /** Original manual claim owner at dispatch; an authoritative re-lease must change it. */
+  originalLeaseOwner: string;
+  /** Original manual claim attempt at dispatch; an authoritative re-lease must advance it. */
+  originalAttempt: number;
 };
 
 export type IsolatedExecutionAssignmentBinding = {

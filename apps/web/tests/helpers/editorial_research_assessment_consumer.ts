@@ -6,27 +6,35 @@
  *
  * 1. fence the execution, definition revision, stage, lease owner/expiry and owning customer;
  * 2. resolve the immutable execution scope + expected assignment from the injected test-only
- *    scoped binding store, validating tenant/site/provider-run against the frozen job/run rather
- *    than trusting a caller-passed expected assignment;
- * 3. atomically claim the delivery by changing `stage` from `claimed` to `assessing` (CAS) before
- *    any provider, lookup or Editorial call, so simultaneous same-message deliveries cannot both
- *    proceed;
- * 4. read the validated provider handoff through the real Platform market-intelligence client
+ *    scoped binding store, validating tenant/site/provider-run and original claim identity against
+ *    the frozen job/run rather than trusting a caller-passed expected assignment;
+ * 3. for a fresh `claimed` delivery, atomically CAS `claimed -> assessing` before any provider,
+ *    lookup or Editorial call, so simultaneous same-message deliveries cannot both proceed;
+ * 4. for an `assessing` delivery:
+ *    - reject a same-owner duplicate while its lease is live (`delivery_in_progress`);
+ *    - reject a message whose owner is not the current lease owner (`lease_mismatch`, stale worker);
+ *    - on an authoritative fresh re-lease (attempt advanced and owner changed from the immutable
+ *      original claim), terminalize the ambiguous execution as `reconciliation_required` with a
+ *      guarded CAS, without retrying the assessment POST or touching generation/delivery;
+ * 5. read the validated provider handoff through the real Platform market-intelligence client
  *    (exactly its two provider GETs);
- * 5. resolve the trusted Editorial context through Platform's `research-assessment-lookup/1`
+ * 6. resolve the trusted Editorial context through Platform's `research-assessment-lookup/1`
  *    producer JSON (passed separately from the assessment POST);
- * 6. submit exactly one authenticated assessment POST through the injected Editorial boundary;
- * 7. persist only a bounded safe recommendation on a terminal held run using the existing
+ * 7. submit exactly one authenticated assessment POST through the injected Editorial boundary;
+ * 8. persist only a bounded safe recommendation on a terminal held run using the existing
  *    generic run hold fields (`stage`, `outcome`, `reason_code`, `reason_detail`, `finished_at`,
  *    lease release) with a guarded UPDATE conditional on `stage = 'assessing'`, the original
- *    lease owner/expiry and a fresh clock reading still before that expiry. It never writes the
- *    artifact `assessment` column, evidence counts, outputs, draft/approval or delivery fields.
+ *    attempt/lease owner/expiry and a fresh clock reading still before that expiry. It never
+ *    writes the artifact `assessment` column, evidence counts, outputs, draft/approval or delivery
+ *    fields.
  *
  * The real `runContentJob` is deliberately not called: its next stages would proceed to evidence
- * manifest composition and Editorial generation/draft/delivery. A stale or duplicate delivery is
- * rejected before any provider, lookup or Editorial call and before any row update. If a call
- * fails or the lease expires after the CAS, the row remains `running` at `assessing` with its
- * lease for Platform recovery to re-lease; this helper does not forge a hold or release it.
+ * manifest composition and Editorial generation/draft/delivery. A stale, duplicate or expired
+ * delivery is rejected before any provider, lookup or Editorial call and before any row update. If
+ * a call fails or the lease expires after the CAS, the row remains `running` at `assessing` with
+ * its lease for Platform recovery to re-lease. This helper never retries the POST or forges a
+ * successful assessment; an expired in-flight attempt is ambiguous until an authoritative fresh
+ * re-lease reconciles it as reconciliation-required.
  */
 import {
   readContentJob,
@@ -51,6 +59,11 @@ import type { IsolatedExecutionAssignmentStore } from "./editorial_research_asse
 
 export const ISOLATED_ASSESSMENT_STAGE = "research_assessed" as const;
 export const ISOLATED_ASSESSING_STAGE = "assessing" as const;
+export const ISOLATED_RECONCILIATION_STAGE = "reconciliation_required" as const;
+export const ISOLATED_RECONCILIATION_REASON_CODE =
+  "research_assessment_reconciliation_required" as const;
+export const ISOLATED_RECONCILIATION_REASON_DETAIL =
+  "An in-flight research assessment delivery expired and was re-leased. Reconciliation is required; no assessment retry, generation, approval or delivery was attempted." as const;
 
 export type IsolatedEditorialAssessmentBoundary = {
   assess(input: {
@@ -72,6 +85,8 @@ export type IsolatedAssessmentRejection =
   | "lease_expired"
   | "binding_missing"
   | "binding_mismatch"
+  | "delivery_in_progress"
+  | "recovery_not_authoritative"
   | "fence_lost";
 
 export type IsolatedAssessmentOutcome =
@@ -80,6 +95,7 @@ export type IsolatedAssessmentOutcome =
       run: ContentJobRun;
       recommendation: { decision: ResearchAssessmentDecision; reason: string };
     }
+  | { state: "reconciliation_required"; run: ContentJobRun }
   | { state: "rejected"; reason: IsolatedAssessmentRejection }
   | {
       state: "failed";
@@ -95,7 +111,7 @@ export type IsolatedAssessmentConsumerInput = {
   database: D1Database;
   customerId: string;
   message: ContentJobMessage;
-  /** Injected clock, read fresh at claim/CAS and again at completion. */
+  /** Injected clock, read fresh at claim/CAS, recovery reconciliation and completion. */
   now: () => number;
   provider: Pick<HttpMarketIntelligenceClient, "readCompletedRunForEditorial">;
   /** Trusted immutable execution -> assignment bindings, scoped by customer/job/execution/revision. */
@@ -177,7 +193,9 @@ export async function consumeResearchAssessment(
     return { state: "rejected", reason: "revision_mismatch" };
   }
   if (run.outcome !== "running") return { state: "rejected", reason: "terminal" };
-  if (run.stage !== "claimed") return { state: "rejected", reason: "stage_mismatch" };
+  if (run.stage !== "claimed" && run.stage !== "assessing") {
+    return { state: "rejected", reason: "stage_mismatch" };
+  }
   if (!run.leaseOwner || run.leaseOwner !== message.leaseOwner) {
     return { state: "rejected", reason: "lease_mismatch" };
   }
@@ -201,7 +219,10 @@ export async function consumeResearchAssessment(
     !scope.siteId ||
     scope.siteId !== job.destinationRef ||
     scope.siteId !== frozen.destinationRef ||
-    !scope.providerRunId
+    !scope.providerRunId ||
+    !scope.originalLeaseOwner ||
+    !Number.isInteger(scope.originalAttempt) ||
+    scope.originalAttempt < 1
   ) {
     return { state: "rejected", reason: "binding_mismatch" };
   }
@@ -216,6 +237,78 @@ export async function consumeResearchAssessment(
     return { state: "rejected", reason: "binding_mismatch" };
   }
 
+  if (run.stage === "assessing") {
+    const reconcileNowMs = input.now();
+    if (!Number.isFinite(reconcileNowMs)) {
+      return { state: "rejected", reason: "lease_expired" };
+    }
+    if (Date.parse(run.leaseExpiresAt) <= reconcileNowMs) {
+      return { state: "rejected", reason: "lease_expired" };
+    }
+    const sameOriginalLease =
+      run.leaseOwner === scope.originalLeaseOwner && run.attempt === scope.originalAttempt;
+    if (sameOriginalLease) {
+      return { state: "rejected", reason: "delivery_in_progress" };
+    }
+    const authoritativeReLease =
+      run.attempt > scope.originalAttempt && run.leaseOwner !== scope.originalLeaseOwner;
+    if (!authoritativeReLease) {
+      return { state: "rejected", reason: "recovery_not_authoritative" };
+    }
+
+    // An expired in-flight assessment is ambiguous. On an authoritative fresh re-lease, close it
+    // as reconciliation-required with a guarded CAS; never retry the POST or touch generation.
+    const reconcileNow = isoInstant(reconcileNowMs);
+    const reconciled = await database
+      .prepare(
+        `UPDATE content_job_runs
+            SET stage = ?1, outcome = 'held', reason_code = ?2, reason_detail = ?3,
+                finished_at = ?4, lease_owner = NULL, lease_expires_at = NULL, updated_at = ?4
+          WHERE id = ?5 AND job_id = ?6 AND definition_revision = ?7
+            AND outcome = 'running' AND stage = ?8
+            AND lease_owner = ?9 AND lease_owner <> ?10
+            AND attempt = ?11 AND attempt > ?12
+            AND lease_expires_at = ?13 AND lease_expires_at > ?4
+            AND definition_json = ?14
+            AND EXISTS (
+              SELECT 1 FROM content_jobs j
+               WHERE j.id = content_job_runs.job_id AND j.customer_id = ?15
+            )
+            AND ${ARTIFACT_COLUMNS_NULL}`,
+      )
+      .bind(
+        ISOLATED_RECONCILIATION_STAGE,
+        ISOLATED_RECONCILIATION_REASON_CODE,
+        ISOLATED_RECONCILIATION_REASON_DETAIL,
+        reconcileNow,
+        run.id,
+        run.jobId,
+        run.definitionRevision,
+        ISOLATED_ASSESSING_STAGE,
+        message.leaseOwner,
+        scope.originalLeaseOwner,
+        run.attempt,
+        scope.originalAttempt,
+        run.leaseExpiresAt,
+        run.definitionJson,
+        customerId,
+      )
+      .run();
+    if ((reconciled.meta.changes ?? 0) !== 1) {
+      if (Date.parse(run.leaseExpiresAt) <= reconcileNowMs) {
+        return { state: "rejected", reason: "lease_expired" };
+      }
+      return { state: "rejected", reason: "fence_lost" };
+    }
+    const stored = await readContentJobRunForCustomer(database, customerId, run.jobId, run.id);
+    if (!stored) return { state: "failed", reason: "persist_failed" };
+    return { state: "reconciliation_required", run: stored };
+  }
+
+  if (run.attempt !== scope.originalAttempt || run.leaseOwner !== scope.originalLeaseOwner) {
+    return { state: "rejected", reason: "binding_mismatch" };
+  }
+
   const claimNowMs = input.now();
   if (!Number.isFinite(claimNowMs)) return { state: "rejected", reason: "lease_expired" };
   if (Date.parse(run.leaseExpiresAt) <= claimNowMs) {
@@ -223,19 +316,19 @@ export async function consumeResearchAssessment(
   }
 
   // Atomic claimed -> assessing CAS. Only one delivery of the same message can win, and it wins
-  // before any external call. The lease owner and expiry are not changed here.
+  // before any external call. The lease owner, attempt and expiry are not changed here.
   const claimNow = isoInstant(claimNowMs);
   const claimed = await database
     .prepare(
       `UPDATE content_job_runs
           SET stage = ?1, updated_at = ?2
         WHERE id = ?3 AND job_id = ?4 AND definition_revision = ?5
-          AND lease_owner = ?6 AND outcome = 'running' AND stage = 'claimed'
-          AND lease_expires_at = ?7 AND lease_expires_at > ?2
-          AND definition_json = ?8
+          AND lease_owner = ?6 AND attempt = ?7 AND outcome = 'running' AND stage = 'claimed'
+          AND lease_expires_at = ?8 AND lease_expires_at > ?2
+          AND definition_json = ?9
           AND EXISTS (
             SELECT 1 FROM content_jobs j
-             WHERE j.id = content_job_runs.job_id AND j.customer_id = ?9
+             WHERE j.id = content_job_runs.job_id AND j.customer_id = ?10
           )
           AND ${ARTIFACT_COLUMNS_NULL}`,
     )
@@ -246,6 +339,7 @@ export async function consumeResearchAssessment(
       run.jobId,
       run.definitionRevision,
       message.leaseOwner,
+      scope.originalAttempt,
       run.leaseExpiresAt,
       run.definitionJson,
       customerId,
@@ -298,8 +392,8 @@ export async function consumeResearchAssessment(
 
   if (input.beforePersist) await input.beforePersist();
 
-  // Fresh clock reading at completion; the guarded UPDATE requires the original lease to still
-  // be owned by this delivery and unexpired at this instant.
+  // Fresh clock reading at completion; the guarded UPDATE requires the original attempt and lease
+  // to still be owned by this delivery and unexpired at this instant.
   const persistNowMs = input.now();
   if (!Number.isFinite(persistNowMs)) {
     return { state: "rejected", reason: "lease_expired" };
@@ -313,12 +407,13 @@ export async function consumeResearchAssessment(
           SET stage = 'research_assessed', outcome = 'held', reason_code = ?1, reason_detail = ?2,
               finished_at = ?3, lease_owner = NULL, lease_expires_at = NULL, updated_at = ?3
         WHERE id = ?4 AND job_id = ?5 AND definition_revision = ?6
-          AND lease_owner = ?7 AND outcome = 'running' AND stage = ?8
-          AND lease_expires_at = ?9 AND lease_expires_at > ?3
-          AND definition_json = ?10
+          AND lease_owner = ?7 AND attempt = ?8
+          AND outcome = 'running' AND stage = ?9
+          AND lease_expires_at = ?10 AND lease_expires_at > ?3
+          AND definition_json = ?11
           AND EXISTS (
             SELECT 1 FROM content_jobs j
-             WHERE j.id = content_job_runs.job_id AND j.customer_id = ?11
+             WHERE j.id = content_job_runs.job_id AND j.customer_id = ?12
           )
           AND ${ARTIFACT_COLUMNS_NULL}`,
     )
@@ -330,6 +425,7 @@ export async function consumeResearchAssessment(
       run.jobId,
       run.definitionRevision,
       message.leaseOwner,
+      scope.originalAttempt,
       ISOLATED_ASSESSING_STAGE,
       run.leaseExpiresAt,
       run.definitionJson,
