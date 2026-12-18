@@ -8,6 +8,7 @@
     "seed": "seed/seed.json"
   },
   "scripts": {
+    "test": "node --experimental-transform-types --test tests/schema-sync.test.cjs",
     "dev": "astro dev",
     "build": "node scripts/compose-seed.mjs && astro build",
     "preview": "astro preview",
