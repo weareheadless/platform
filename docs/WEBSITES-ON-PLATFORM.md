@@ -341,6 +341,56 @@ article reaches it as a draft; no legacy Worker, service, pipeline or credential
   removed after the proof (live 404, menu back to six items, sitemap has no proof page). Susi
   Wix site unaffected (200); astrid `/products` 404 and super `/chat` 404 remain contained.
 
+- 2026-12-18 inmersionfreediving.com switched to the platform via
+  `POST /api/ops/site-domain-switch` (`{customerId:"inmersion", siteId:"inmersion-freediving-ca93",
+  hostnames:["inmersionfreediving.com", "www.inmersionfreediving.com"],
+  canonical:"inmersionfreediving.com"}`). First switch attempt returned 200 after 65.0 s with
+  apex **478/478 200, 0 non-2xx** and www 464 legacy 200 (0 failures), but a verification
+  false positive (the Email Routing rules list includes the disabled catch-all rule, so the
+  check treated 1 rule as an unexpected rule) fired `mode:"rollback"`; rollback returned 200,
+  repointed both Custom Domains back to `helloada-inmersion-freediving-bb2a4e404a7fcea4` (same
+  ids `efab60d2…`, `20c9a4ec…`), deleted the `wh-hosts` keys and restored the site row to
+  `domain=null` (CrawlSEO binding reverted to placeholder `cmxt24n6c000foymtsiwp0z31`). After
+  fixing the check, re-switched: 200 after 63.0 s, both Custom Domains repointed in place from
+  `helloada-inmersion-freediving-bb2a4e404a7fcea4` to `wh-dispatch` (same ids `efab60d2…`,
+  `20c9a4ec…`), KV `wh-hosts` `inmersionfreediving.com` / `www.inmersionfreediving.com` →
+  `inmersion-freediving-ca93`, `canonical:inmersion-freediving-ca93` → `inmersionfreediving.com`,
+  switch record `ops:domain-switch:inmersion-freediving-ca93`, site row
+  `domain=inmersionfreediving.com, domain_id=null, domain_status=active`. Live poll during the
+  second move (140 ms interval per host): apex **463/463 200, 0 non-2xx**; www **476 polls =
+  464 legacy 200 then 12 × 301 to `https://inmersionfreediving.com/` (expected canonical
+  redirect), 0 errors / 4xx / 5xx and 0 non-2xx-or-3xx failures**. First platform response at
+  15:09:51.915Z. Verified live: **51 routes (48×200 + 3×308 `/courses/training`→`/depth`,
+  `/es/courses/training`→`/es/depth`, `/fr/courses/training`→`/fr/depth`)** matching with
+  `x-wh-engine: 7d4e28049719`, `x-wh-front: 58154f788047`; www paths and query 301 to the same
+  apex path+query; trailing slash 308; 404 route 404; `/sitemap.xml` 200 links
+  `/sitemap-front.xml` (51 `<loc>`, 204 alternates, no route missing); `robots.txt` 200;
+  `/favicon.ico` and `/icon.svg` 200 `image/svg+xml` 490 bytes sha256 `b2161e33…` (legacy
+  `icon.svg`); `/media/<legacy filename>` 302 to `/_emdash/api/media/file/<key>`. Parity
+  `--gate switch` old `https://helloada-inmersion-freediving-bb2a4e404a7fcea4.weareheadless.workers.dev`
+  → new `https://inmersionfreediving.com` **PASS** (51 pages, 48 flows, 0 unresolved, 2 explained
+  diffs: `/sitemap.xml` legacy-defect and `/robots.txt` platform). CrawlSEO step
+  `crawlseo_site:inmersion-freediving-ca93` done: legacy site `cmwfjga50001eoyf8adj3fqoc`
+  adopted with binding `crawlseo_site=cmwfjga50001eoyf8adj3fqoc` note
+  `site:inmersion-freediving-ca93`, `domain=inmersionfreediving.com`, `retiredAt=null` (CrawlSEO
+  project `cmwfjga4w001coyf815prfo4s`, externalProjectId
+  `inmersion-freediving-bb2a4e404a7fcea4`); placeholder `cmxt24n6c000foymtsiwp0z31` removed from
+  the platform binding. Mail untouched by the move: `inmersionfreediving.com` stays GoDaddy MX
+  (`smtp.secureserver.net`, `mailstore1.secureserver.net`, SPF `include:secureserver.net`),
+  Cloudflare Email Routing remains `unconfigured` (0 user rules, disabled `drop` catch-all) and
+  Mailflare D1 `3e416b20-6e38-4d99-b8e8-f89412759270` unchanged (4 inbound / 0 outbound,
+  mailbox `inmersion-freediving-bb2a4e404a7fcea4@helloada.app` active).
+  **Delete-after date for the legacy Worker `helloada-inmersion-freediving-bb2a4e404a7fcea4`, its
+  D1s (content `8e48c514-0ed7-40ac-8362-a226ff9a8eed`, Mailflare `3e416b20-6e38-4d99-b8e8-f89412759270`)
+  and R2 buckets (`helloada-inmersion-freediving-bb2a4e404a7fcea4-{media,email,mail-files}`):
+  2027-01-01 — ON HOLD (2026-12-18, Mailflare/email-routing audit) for the mail resources:
+  deletion of Mailflare D1 `3e416b20-6e38-4d99-b8e8-f89412759270`, R2 buckets
+  `helloada-inmersion-freediving-bb2a4e404a7fcea4-{email,mail-files}`, queues
+  `helloada-inmersion-freediving-bb2a4e404a7fcea4-mail-{inbound,outbound,agent}`, the
+  `MAILFLARE_REALTIME` DO and the `helloada.app` Email Routing target
+  `inmersion-freediving-bb2a4e404a7fcea4@helloada.app` is on hold until the Mailflare /
+  email-routing decision; do not delete those resources until decided.**
+
 ## Migration reservations
 - `0061` reserved 2026-12-18 for content-job evidence (editorial-quality integration branch,
   renumbered from its `0059_content_job_editorial_evidence.sql`). Architecture work takes `0062`+
