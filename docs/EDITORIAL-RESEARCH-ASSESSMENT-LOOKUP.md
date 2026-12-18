@@ -129,7 +129,11 @@ npx vitest run tests/editorial-research-assessment-lookup-service.test.ts
   owner-profile/assignment/coverage/receipt records and hosting the lookup for Editorial are
   separate decisions. The handler factory in
   `docs/EDITORIAL-RESEARCH-ASSESSMENT-LOOKUP-SERVICE.md` is also unregistered and receives its
-  dedicated service token by injection.
+  dedicated service token by injection. `docs/EDITORIAL-RESEARCH-ASSESSMENT-PRODUCTION-READERS.md`
+  records what each real reader must supply from existing storage only: the confirmed profile can
+  use `business_profiles` plus the existing declaration hash, while assignment, provider receipt
+  and coverage records have required fields with no existing Platform storage source yet and must
+  fail closed until an existing authoritative source is supplied; no new schema is added.
 - **Editorial owns trusted time:** the producer deliberately has no clock. Editorial's injected
   server clock validates coverage freshness both at resolver entry and at the assessment endpoint.
 - **No policy or persistence change:** the producer only shapes and validates trusted lookup

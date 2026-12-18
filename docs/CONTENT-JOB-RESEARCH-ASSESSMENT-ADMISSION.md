@@ -15,10 +15,16 @@ customer context, a job id and a request id:
   existing `content-job/1` message contract (`queueMessage`), and returns the exact read-only
   receipt link immediately without waiting for execution. It never calls the generic
   `dispatchContentJob`/`markDispatchFailed` path and logs no raw send errors.
-- `apps/web/tests/content-job-research-assessment-admission.test.ts` — always-on disposable D1
-  proof.
+- `apps/web/src/lib/content-job-research-assessment-action.ts` — the isolated, unregistered action
+  boundary in front of that service. It has no `"use server"` registration, no route or Worker
+  import and no runtime importer; it accepts injected auth/db/resolver/send/clock dependencies,
+  calls trusted authorization before any database or resolver work, enforces an exact-owner scope
+  and a strict one-field form, and returns only an exact receipt redirect or one fixed safe error.
+- `apps/web/tests/content-job-research-assessment-admission.test.ts` and
+  `apps/web/tests/content-job-research-assessment-action.test.ts` — always-on disposable D1
+  proofs for the admission service and action boundary.
 - `apps/web/tests/content-job-research-assessment-executor.test.ts` — configured router ->
-  executor -> page proof now originates from this service.
+  executor -> page proof now originates through the action boundary.
 - `apps/web/src/lib/content-job-research-assessment-summary.ts` and
   `apps/web/src/components/content-job-research-assessment-receipt.tsx` — add one safe
   `dispatch_failed` / "Not started" summary for the durable failed-dispatch row; no raw reason or
@@ -104,6 +110,59 @@ type ManualResearchAssessmentAdmissionOutcome =
 `/c/<customerId>/jobs/<jobId>?assessment=<executionId>`. It is returned from the durable admitted
 row before any executor, provider, Editorial, lookup or bridge call happens; the service never
 waits for execution.
+
+## Unregistered action boundary
+
+`requestManualResearchAssessmentAction(customerId, jobId, formData, deps)` in
+`content-job-research-assessment-action.ts` mirrors the existing Jobs action authorization shape
+with every dependency injected by the future host wrapper (the module itself has no `"use server"`
+directive, imports no runtime `actions.ts`, route or Worker code, and is not imported by any
+runtime source):
+
+```ts
+deps: {
+  requireAccess(customerId);   // existing Jobs auth ordering; runs first on the exact owner
+  db();                        // only after authorization and form/scope checks
+  resolveAssignment(scope);    // trusted scoped resolver passed to admission
+  send;                        // existing ContentJobSend, or null when no queue is configured
+  now?;                        // fresh clock passed to admission, defaults to Date.now
+}
+```
+
+The boundary guarantees:
+
+- **Authorization first:** `requireAccess(customerId)` runs before `db()`, the resolver or `send`.
+  Its redirect/error propagates unchanged, as in existing Jobs actions. The returned session must
+  be the exact requested owner: a customer session must carry that exact `customerId`; a trusted
+  operator session may act on a specific non-`all` owner. `"all"`, missing/empty/malformed
+  identifiers, a foreign/mismatched session or an invalid job id returns the fixed safe error
+  before any database or resolver call.
+- **Strict form:** `FormData` must contain exactly one string key named `requestId` with a bounded
+  valid identifier. A missing/empty/blank/overlong/invalid value, repeated `requestId`, any extra
+  key (including caller-supplied `siteId`, `definitionRevision`, `ownerId`, `providerAssignment`,
+  `assignmentDigest`, lookup/queue/lease pins) rejects before database, resolver or send.
+- **Narrow delegation:** only the validated `customerId`, `jobId` and `requestId` are passed to
+  `requestManualResearchAssessmentAdmission`; no caller-supplied site, revision, assignment,
+  digest, expected assignment or queue route is accepted.
+- **Safe output only:** the result is exactly `{ kind: "redirect", location }` with the exact
+  `researchAssessmentReceiptHref(customerId, jobId, executionId)` (for `queued`, `replayed`,
+  `dispatch_failed` and `dispatch_unconfirmed`, after validating the receipt owner/job/href) or
+  exactly `{ kind: "error", error: "assessment_unavailable" }` for any rejected admission, `db()`
+  failure or admission exception. It never returns or logs rejection reasons, records, assignment
+  or profile pins, service internals, queue errors, credentials, secrets or raw exception text.
+- **Immediate response:** the action returns the redirect as soon as admission has durably
+  admitted/queued (or replayed) the request; it never waits for queue consumption, provider GETs,
+  lookup, Editorial or generation. Replaying the same form returns the same exact receipt redirect
+  with zero resolver calls and zero extra sends.
+
+The always-on `content-job-research-assessment-action.test.ts` proves auth-before-DB/resolver/send
+ordering, `"all"`/wrong-scope/denied/invalid-target rejection before DB, repeated/extra/pin form
+rejection before DB, safe mapping of every admission outcome (including queue failures and
+every rejection/exception with no leaked reason/secret), replay with no extra resolver/send, and
+source isolation (no `"use server"` directive, no runtime importer). The configured executor proof
+originates through this action boundary and also proves denial before DB, immediate receipt
+redirect before consumption, replay with no extra send/resolver, and then routes the captured
+message through the router/executor to the real Editorial callback and page.
 
 ## Strict trusted assignment resolution
 
@@ -224,16 +283,20 @@ in-memory database including migration 0062 and proves:
   `dispatch_unconfirmed` rather than claiming failure and preserves the link even when the durable
   CAS applied.
 
-The configured real proof in `content-job-research-assessment-executor.test.ts` now creates its
-manual job and captured message through this admission service: it asserts the exact resolver
-scope, returned receipt link, captured message and lease owner, then routes that captured message
-through the isolated queue router into the real provider/Editorial executor and page receipt with
-the same before/after page, lookup, recovery and duplicate assertions.
+The configured real proof in `content-job-research-assessment-executor.test.ts` now originates
+its manual job and captured message through the unregistered action boundary and admission
+service: it proves `"all"`/wrong-scope denial before DB/resolver, exact resolver scope, exact
+receipt redirect returned immediately while the captured message is unconsumed, replay of the same
+request returning the same redirect with no extra resolver or send, then routes that captured
+message through the isolated queue router into the real provider/Editorial executor, actual
+Editorial lookup callback and page receipt with the same before/after page, lookup, recovery and
+duplicate assertions.
 
 Run from `apps/web`:
 
 ```bash
 npx vitest run tests/content-job-research-assessment-admission.test.ts
+npx vitest run tests/content-job-research-assessment-action.test.ts
 npx vitest run tests/content-job-research-assessment-receipt.test.tsx
 npx vitest run tests/content-job-research-assessment-summary.test.ts
 npx vitest run tests/content-job-queue-router.test.ts
@@ -243,9 +306,11 @@ EDITORIAL_CHECKOUT=<path-to-editorial-checkout> \
 
 npx eslint --max-warnings 0 \
   src/lib/content-job-research-assessment-admission.ts \
+  src/lib/content-job-research-assessment-action.ts \
   src/lib/content-job-research-assessment-summary.ts \
   src/components/content-job-research-assessment-receipt.tsx \
   tests/content-job-research-assessment-admission.test.ts \
+  tests/content-job-research-assessment-action.test.ts \
   tests/content-job-research-assessment-executor.test.ts
 npx tsc --noEmit --incremental false
 ```
@@ -260,10 +325,16 @@ addition, before any runtime connection:
    completed.
 2. Production wiring must authorize the customer route/action first (`requireAccess`), pass only
    the authorized owner context/job/request id, and never accept a client-supplied site, revision,
-   assignment, digest or queue route.
+   assignment, digest or queue route. The unregistered action boundary
+   (`content-job-research-assessment-action.ts`) now encapsulates the required auth-first,
+   exact-owner, strict-form and fixed-error behavior for the future host wrapper; the wrapper
+   must still be reviewed before activation and must redirect/return only its fixed safe error.
 3. Production must supply a trusted assignment resolver backed by tenant-scoped stored mappings
    that returns at most one eligible candidate for the exact persisted customer/job/revision/site
    scope (and no mapping for missing/foreign scopes); it must not fall back to a latest/first row.
+   `docs/EDITORIAL-RESEARCH-ASSESSMENT-PRODUCTION-READERS.md` records the existing-storage
+   requirements for the resolver/assignment, profile, receipt and coverage reads; no new schema
+   was added, and fields with no existing trusted storage source must fail closed.
 4. Production must supply the real Worker queue send only after the queue consumer is wired to the
    isolated router. Generic manual claim/recovery/executor/dispatch/dispatch-failure/approval/
    reconciliation/resume paths, scheduled-drafts, sweep shadow and monitoring now share

@@ -76,9 +76,10 @@ import {
   type ResearchAssessmentTrustedReads,
 } from "@/lib/content-job-research-assessment-executor";
 import {
-  requestManualResearchAssessmentAdmission,
-  type ResearchAssessmentAssignmentResolutionScope,
-} from "@/lib/content-job-research-assessment-admission";
+  MANUAL_RESEARCH_ASSESSMENT_ACTION_ERROR,
+  requestManualResearchAssessmentAction,
+} from "@/lib/content-job-research-assessment-action";
+import type { ResearchAssessmentAssignmentResolutionScope } from "@/lib/content-job-research-assessment-admission";
 import {
   RESEARCH_ASSESSMENT_RECEIPT_QUERY_PARAM,
   loadResearchAssessmentReceipt,
@@ -3043,37 +3044,106 @@ describe("isolated unregistered research assessment executor", () => {
 describeCrossRepo(
   "Platform research assessment executor with real Editorial resolver bridge (configured)",
   () => {
-    it("proves admission service -> captured dispatch -> router -> executor -> page receipt through durable mapping digest, begin, two provider GETs and one Editorial POST", async () => {
+    it("proves the unregistered action boundary -> captured dispatch -> router -> executor -> page receipt through durable mapping digest, begin, two provider GETs and one Editorial POST", async () => {
       const checkout = requireEditorialCheckout();
       const { database, sqlite } = assessmentDatabase();
       seedTwoTenants(sqlite);
       const fixture = loadFixture();
       const digest = await fixtureDigest(fixture);
       const job = await createManualJob(database);
+      const requestForm = () => {
+        const form = new FormData();
+        form.set("requestId", "exec-acceptance");
+        return form;
+      };
+      // Denial and wrong-scope requests stop at trusted authorization before DB or resolver.
+      const deniedCalls = { db: 0, resolve: 0, send: 0 };
+      const deniedDeps = {
+        db: async () => {
+          deniedCalls.db += 1;
+          return database;
+        },
+        resolveAssignment: async () => {
+          deniedCalls.resolve += 1;
+          return [resolvedAssignmentCandidate(fixture, job)];
+        },
+        send: async () => {
+          deniedCalls.send += 1;
+        },
+      };
+      await expect(
+        requestManualResearchAssessmentAction("all", job.id, requestForm(), {
+          ...deniedDeps,
+          requireAccess: async () => ({
+            sub: "fixture-operator",
+            role: "operator",
+            exp: 2_000_000_000,
+          }),
+        }),
+      ).resolves.toEqual({
+        kind: "error",
+        error: MANUAL_RESEARCH_ASSESSMENT_ACTION_ERROR,
+      });
+      await expect(
+        requestManualResearchAssessmentAction(TENANT, job.id, requestForm(), {
+          ...deniedDeps,
+          requireAccess: async () => ({
+            sub: "other-owner",
+            role: "customer",
+            customerId: OTHER_TENANT,
+            exp: 2_000_000_000,
+          }),
+        }),
+      ).resolves.toEqual({
+        kind: "error",
+        error: MANUAL_RESEARCH_ASSESSMENT_ACTION_ERROR,
+      });
+      expect(deniedCalls).toEqual({ db: 0, resolve: 0, send: 0 });
+
       const captured: ContentJobMessage[] = [];
       const resolutionScopes: ResearchAssessmentAssignmentResolutionScope[] = [];
-      const admission = await requestManualResearchAssessmentAdmission(
+      const events: string[] = [];
+      const actionOutcome = await requestManualResearchAssessmentAction(
+        TENANT,
+        job.id,
+        requestForm(),
         {
-          database,
-          authorizedCustomer: { customerId: TENANT },
-          jobId: job.id,
-          requestId: "exec-acceptance",
-        },
-        {
+          requireAccess: async (customerId) => {
+            events.push(`auth:${customerId}`);
+            return {
+              sub: "fixture-owner",
+              role: "customer",
+              customerId,
+              exp: 2_000_000_000,
+            };
+          },
+          db: async () => {
+            events.push("db");
+            return database;
+          },
           resolveAssignment: async (scope) => {
+            events.push("resolve");
             resolutionScopes.push(scope);
             return [resolvedAssignmentCandidate(fixture, job)];
           },
           send: async (message) => {
+            events.push("send");
             captured.push(message);
           },
           now: () => NOW_MS,
         },
       );
-      expect(admission.state).toBe("queued");
-      if (admission.state !== "queued") return;
-      expect(admission.status).toBe("claimed");
-      expect(admission.dispatch).toBe("queued");
+      expect(actionOutcome.kind).toBe("redirect");
+      if (actionOutcome.kind !== "redirect") return;
+      expect(events).toEqual([`auth:${TENANT}`, "db", "resolve", "send"]);
+      expect(Object.keys(actionOutcome).sort()).toEqual(["kind", "location"]);
+      const receiptLocation = actionOutcome.location;
+      const executionId =
+        new URL(receiptLocation, "https://platform.test").searchParams.get(
+          RESEARCH_ASSESSMENT_RECEIPT_QUERY_PARAM,
+        ) ?? "";
+      expect(executionId).not.toBe("");
+      expect(receiptLocation).toBe(`/c/${TENANT}/jobs/${job.id}?assessment=${executionId}`);
       expect(resolutionScopes).toEqual([
         {
           customerId: TENANT,
@@ -3085,36 +3155,28 @@ describeCrossRepo(
       expect(captured).toHaveLength(1);
       const message = captured[0]!;
       expect(isContentJobMessage(message)).toBe(true);
-      const leaseOwner = admission.record.run.leaseOwner ?? "";
-      expect(leaseOwner).toMatch(/^assessment:/);
-      expect(admission.receipt).toEqual({
-        ownerId: TENANT,
-        jobId: job.id,
-        executionId: admission.record.run.id,
-        href: `/c/${TENANT}/jobs/${job.id}?assessment=${admission.record.run.id}`,
-      });
-      const created = {
-        job,
-        admitted: admission.record,
-        run: admission.record.run,
-        message,
-      };
-      expect(created.message).toEqual({
+      expect(message).toEqual({
         kind: "content-job",
         version: 1,
-        executionId: created.admitted.run.id,
-        definitionRevision: created.admitted.run.definitionRevision,
-        leaseOwner,
+        executionId,
+        definitionRevision: job.revision,
+        leaseOwner: expect.stringMatching(/^assessment:/),
       });
-      expect(
-        await readResearchAssessmentRunForCustomer(
-          database,
-          TENANT,
-          created.job.id,
-          created.admitted.run.id,
-        ),
-      ).toMatchObject({
+      const admittedRecord = await readResearchAssessmentRunForCustomer(
+        database,
+        TENANT,
+        job.id,
+        executionId,
+      );
+      expect(admittedRecord).not.toBeNull();
+      if (!admittedRecord) return;
+      const leaseOwner = admittedRecord.run.leaseOwner ?? "";
+      expect(leaseOwner).toBe(message.leaseOwner);
+      expect(leaseOwner).toMatch(/^assessment:/);
+      expect(admittedRecord).toMatchObject({
         run: {
+          id: executionId,
+          jobId: job.id,
           outcome: "running",
           stage: RESEARCH_ASSESSMENT_CLAIMED_STAGE,
           attempt: 1,
@@ -3123,6 +3185,45 @@ describeCrossRepo(
         dispatch: null,
         result: null,
       });
+      // The action has already returned the exact receipt link while the queue message sits
+      // captured and unconsumed: no provider, lookup or Editorial call has been made.
+      const replayCalls = { resolve: 0, send: 0 };
+      const replayOutcome = await requestManualResearchAssessmentAction(
+        TENANT,
+        job.id,
+        requestForm(),
+        {
+          requireAccess: async () => ({
+            sub: "fixture-owner",
+            role: "customer",
+            customerId: TENANT,
+            exp: 2_000_000_000,
+          }),
+          db: async () => database,
+          resolveAssignment: async () => {
+            replayCalls.resolve += 1;
+            throw new Error("replayed action must not resolve a changed mapping");
+          },
+          send: async () => {
+            replayCalls.send += 1;
+            throw new Error("replayed action must not send another message");
+          },
+          now: () => NOW_MS + 60_000,
+        },
+      );
+      expect(replayOutcome).toEqual({ kind: "redirect", location: receiptLocation });
+      expect(replayCalls).toEqual({ resolve: 0, send: 0 });
+      expect(resolutionScopes).toHaveLength(1);
+      expect(captured).toHaveLength(1);
+      expect(
+        await readResearchAssessmentRunForCustomer(database, TENANT, job.id, executionId),
+      ).toEqual(admittedRecord);
+      const created = {
+        job,
+        admitted: admittedRecord,
+        run: admittedRecord.run,
+        message,
+      };
 
       const timeline: string[] = [];
       const { fetchImpl, requests: providerRequests } = serveProviderFixture(fixture, timeline);
@@ -3162,7 +3263,7 @@ describeCrossRepo(
       expect(receiptHref).toBe(
         `/c/${TENANT}/jobs/${created.job.id}?assessment=${created.admitted.run.id}`,
       );
-      expect(admission.receipt.href).toBe(receiptHref);
+      expect(receiptLocation).toBe(receiptHref);
       const receiptExecutionId =
         new URL(receiptHref, "https://platform.test").searchParams.get(
           RESEARCH_ASSESSMENT_RECEIPT_QUERY_PARAM,
@@ -3786,14 +3887,20 @@ describeCrossRepo(
       const fixture = loadFixture();
       const job = await createManualJob(database);
       const captured: ContentJobMessage[] = [];
-      const admission = await requestManualResearchAssessmentAdmission(
+      const deniedForm = new FormData();
+      deniedForm.set("requestId", "exec-denied-callback");
+      const deniedAction = await requestManualResearchAssessmentAction(
+        TENANT,
+        job.id,
+        deniedForm,
         {
-          database,
-          authorizedCustomer: { customerId: TENANT },
-          jobId: job.id,
-          requestId: "exec-denied-callback",
-        },
-        {
+          requireAccess: async () => ({
+            sub: "fixture-owner",
+            role: "customer",
+            customerId: TENANT,
+            exp: 2_000_000_000,
+          }),
+          db: async () => database,
           resolveAssignment: async () => [resolvedAssignmentCandidate(fixture, job)],
           send: async (message) => {
             captured.push(message);
@@ -3801,13 +3908,28 @@ describeCrossRepo(
           now: () => NOW_MS,
         },
       );
-      expect(admission.state).toBe("queued");
-      if (admission.state !== "queued") return;
+      expect(deniedAction.kind).toBe("redirect");
+      if (deniedAction.kind !== "redirect") return;
       expect(captured).toHaveLength(1);
+      const deniedExecutionId =
+        new URL(deniedAction.location, "https://platform.test").searchParams.get(
+          RESEARCH_ASSESSMENT_RECEIPT_QUERY_PARAM,
+        ) ?? "";
+      const deniedAdmitted = await readResearchAssessmentRunForCustomer(
+        database,
+        TENANT,
+        job.id,
+        deniedExecutionId,
+      );
+      expect(deniedAdmitted).not.toBeNull();
+      if (!deniedAdmitted) return;
+      expect(deniedAction.location).toBe(
+        researchAssessmentReceiptHref(TENANT, job.id, deniedExecutionId),
+      );
       const created = {
         job,
-        admitted: admission.record,
-        run: admission.record.run,
+        admitted: deniedAdmitted,
+        run: deniedAdmitted.run,
         message: captured[0]!,
       };
 
@@ -3907,7 +4029,7 @@ describeCrossRepo(
         },
         dispatch: {
           schemaVersion: RESEARCH_ASSESSMENT_DISPATCH_SCHEMA,
-          leaseOwner: admission.record.run.leaseOwner,
+          leaseOwner: created.admitted.run.leaseOwner,
           attempt: 1,
           leaseExpiresAt: isoInstant(NOW_MS + RESEARCH_ASSESSMENT_LEASE_MS),
         },

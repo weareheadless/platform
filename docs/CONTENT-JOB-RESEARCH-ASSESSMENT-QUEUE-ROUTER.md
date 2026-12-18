@@ -124,12 +124,14 @@ and proves:
   calls.
 
 The configured real executor proof in `content-job-research-assessment-executor.test.ts` now
-originates the job and captured dispatched message through the isolated manual admission service
-(which returns the exact receipt link before router/executor calls) and routes that captured
-message through this router into the real provider/Editorial executor and page receipt:
+originates the job and captured dispatched message through the unregistered action boundary
+(`content-job-research-assessment-action.ts`) and the isolated manual admission service (which
+returns the exact receipt link before router/executor calls, denies `"all"`/wrong scope before DB
+and replays without another send) and routes that captured message through this router into the
+real provider/Editorial executor and page receipt:
 
-- the admission service resolves one trusted scoped assignment, admits and dispatches once; the
-  returned link equals the page link and before execution the page/link shows `Queued`;
+- the action/admission path resolves one trusted scoped assignment, admits and dispatches once;
+  the returned link equals the page link and before execution the page/link shows `Queued`;
 - the captured message routes `assessment` (never generic) and performs the real two provider GETs
   and one Editorial POST;
 - after completion the exact link/page shows “Editorial suggests no action” despite a newer run,

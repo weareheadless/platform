@@ -33,7 +33,12 @@ producer:
   migration sequence on in-memory test SQLite. No existing migration was edited.
 - `docs/CONTENT-JOB-RESEARCH-ASSESSMENT-PERSISTENCE.md` and
   `docs/CONTENT-JOB-RESEARCH-ASSESSMENT-ADMISSION.md` — the persistence and manual admission
-  service contracts. The configured proof now originates through the admission service.
+  service contracts. The configured proof now originates through the unregistered action
+  boundary (`content-job-research-assessment-action.ts`) into the admission service; both
+  configured executor tests use that boundary. `docs/EDITORIAL-RESEARCH-ASSESSMENT-PRODUCTION-READERS.md`
+  documents the trusted production reader requirements using existing storage only
+  (confirmed profile from `business_profiles`, with assignment/receipt/coverage gaps called out
+  fail-closed; no schema change).
 
 No shared runtime code, route, queue consumer, Worker entrypoint, live service or queue send is
 changed or used; migration 0062 is the only schema addition and remains local/unapplied remotely.
@@ -324,6 +329,8 @@ any runtime connection:
    dedicated service credential and a resolver host that calls the mounted lookup handler
    independently of the assessment POST. Never accept mapping, digest, expected assignment,
    receipt or lookup from the assessment POST or queue message.
+   `docs/EDITORIAL-RESEARCH-ASSESSMENT-PRODUCTION-READERS.md` specifies the existing-storage
+   requirements and fail-closed gaps for all six reads without adding schema.
 4. **Recovery plumbing:** a production scheduler/dispatcher must call the bounded recovery service
    only from its dedicated assessment path; any explicit recovery lease must come only from the
    authoritative persisted recovery result, never inferred from the current row; it must not retry a
