@@ -50,6 +50,7 @@ const BLOCKING_HOLDS = new Set([
   "destination_revision_conflict",
   "artifact_unassessed",
   "artifact_held",
+  "evidence_unavailable",
   "locale_not_delivered",
   "destination_locale_unmapped",
   "approval_required",

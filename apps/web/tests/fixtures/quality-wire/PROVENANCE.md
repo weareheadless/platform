@@ -1,6 +1,6 @@
 # Quality wire cross-service contract fixture export
 
-One-time, byte-identical export of the five sanitized sample JSONs from the Editorial
+One-time, byte-identical export of seven sanitized sample JSONs from the Editorial
 producer contract fixtures. This directory is self-contained: tests read only these
 copied files and never read the Editorial repository or any other service filesystem at
 runtime.
@@ -8,7 +8,9 @@ runtime.
 ## Source
 
 - Repository: `/home/admin/.cache/opencode-tmp/opencode/quality-editorial`
-- Commit: `b3a5d5691f8f491944e8c74faa6f9e245924fa88`
+- Commit: `aa80aeb9f964e4b2c0c65bacd3392b65ab26654f` (retention-projection fixtures;
+  the five earlier samples were exported from `b3a5d5691f8f491944e8c74faa6f9e245924fa88`
+  and are byte-identical at `aa80aeb`)
 - Source directory: `tests/fixtures/quality_wire/`
 - Excluded from the export: `evidence.json`, `manifest.json`
 - Exported: 2026-12-17
@@ -22,6 +24,8 @@ runtime.
 | `completed_with_gaps_partial_en.json` | `bc1b3de806ac5227a6f208006f8f5b196b1dab70b8cca7c2e44b44d95d18a831` |
 | `held_needs_input.json` | `55e4709cd16520f815b7a3fde23d3ca5cac17c26943c3c77e09752735a50a1a9` |
 | `unsupported_claims_held_en.json` | `2bd9e56ca6bca2496b7b85741422b9f1f49440bea7d430ea9006e1e2796b3a2e` |
+| `ready_then_evidence_deleted_en.json` | `79a30cec3d7b0ae3bdbcdebd4baeb5580e03387995ec04ab2ea01e6621484794` |
+| `published_history_then_evidence_deleted_en.json` | `5e788eac5145e95171f65f08c9ac675bc4159c5bdc5db3431e7761b6cbe67930` |
 
 ## Regeneration provenance
 

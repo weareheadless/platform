@@ -12,7 +12,8 @@ import {
 } from "@/lib/content-jobs";
 import { db } from "@/lib/db";
 import { shortTime, timeAgo } from "@/lib/format";
-import { KIND_LABEL, OUTCOME_LABEL, outcomeTone } from "@/lib/content-job-labels";
+import { EVIDENCE_REASON_LABEL, KIND_LABEL, OUTCOME_LABEL, outcomeTone } from "@/lib/content-job-labels";
+import { parseEditorialEvidenceSummary, type EditorialEvidenceCounts } from "@/lib/editorial-evidence";
 import { describeSchedule } from "@/lib/content-job-schedule";
 import { approveContentJobArtifactAction, keepWaitingOnEditorialAction, pauseContentJobAction, reconcileContentJobDeliveryAction, resumeContentJobAction, runContentJobNowAction } from "../actions";
 import "@/components/operations-workspace.css";
@@ -202,7 +203,23 @@ export default async function JobDetailPage({
   );
 }
 
+function evidenceCountsText(counts: EditorialEvidenceCounts): string {
+  const value = (count: number | undefined) => (count === undefined ? "unknown" : String(count));
+  return `${value(counts.supported)} supported · ${value(counts.unassessed)} unassessed · ${value(counts.unsupported)} unsupported`;
+}
+
+function requestedRunLocales(definitionJson: string): string[] {
+  try {
+    const definition = JSON.parse(definitionJson) as { locales?: unknown; brief?: { locales?: unknown } };
+    const value = Array.isArray(definition.locales) ? definition.locales : Array.isArray(definition.brief?.locales) ? definition.brief.locales : [];
+    return value.filter((locale): locale is string => typeof locale === "string");
+  } catch {
+    return [];
+  }
+}
+
 function RunArtifact({ run }: { run: ContentJobRun }) {
+  const evidence = parseEditorialEvidenceSummary(run.editorialEvidenceJson, requestedRunLocales(run.definitionJson));
   const outputs = (() => {
     try {
       return JSON.parse(run.localeOutputsJson ?? "[]") as { locale: string; title: string; body: string }[];
@@ -227,6 +244,30 @@ function RunArtifact({ run }: { run: ContentJobRun }) {
         <dt>Editorial post</dt><dd className="ops-mono">{run.editorialPostId ?? "Not submitted"}</dd>
         <dt>Artifact hash</dt><dd className="ops-mono">{run.artifactHash ?? "No artifact"}</dd>
         <dt>Assessment</dt><dd>{run.assessment ?? "Not assessed"}</dd>
+        <dt>Evidence counts</dt>
+        <dd>
+          {evidence ? (
+            <div>
+              <p>Aggregate: {evidenceCountsText(evidence.aggregate)}</p>
+              {evidence.assessmentReason ? (
+                <p data-evidence-reason={evidence.assessmentReason}>
+                  Assessment blocked: {EVIDENCE_REASON_LABEL[evidence.assessmentReason]}
+                </p>
+              ) : null}
+              {evidence.locales.length ? (
+                <ul>
+                  {evidence.locales.map((locale) => (
+                    <li key={locale.locale}>{locale.locale}: {evidenceCountsText(locale)}</li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="ops-muted">Per-locale evidence counts not recorded.</p>
+              )}
+            </div>
+          ) : (
+            <span className="ops-muted">Evidence counts not recorded.</span>
+          )}
+        </dd>
         <dt>Approval</dt><dd>{run.approvalHash ? `Approved by ${run.approvalActor ?? "a person"}` : "Not approved"}</dd>
         <dt>Delivery</dt><dd>{run.externalEntryId ? `Entry ${run.externalEntryId}${run.externalRevision ? ` at revision ${run.externalRevision}` : ""}` : run.deliveryOperationKey ? "Attempted; no entry recorded" : "Not delivered"}</dd>
       </dl>
