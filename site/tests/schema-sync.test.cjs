@@ -15,7 +15,10 @@ const { pathToFileURL } = require("node:url");
 
 const { Miniflare, convertV4MiniflareOptions } = require("miniflare");
 
-const NEW_COLLECTIONS = ["site_settings", "collection_criteria", "contact_forms", "media_metadata"];
+const NEW_COLLECTIONS = [
+	"site_settings", "collection_criteria", "contact_forms", "media_metadata",
+	"listings", "places", "signals", "datasets",
+];
 const NEW_PRODUCT_FIELDS = [
 	"price_minor", "currency", "availability", "location_address", "location_city", "location_region",
 	"location_neighbourhood", "location_postal_code", "location_country_code", "latitude", "longitude",
@@ -27,6 +30,12 @@ const INDEXED_FIELDS = [
 	"products.availability", "products.currency", "products.location_city", "products.location_region", "products.price_minor",
 	"collection_criteria.city", "collection_criteria.region", "collection_criteria.availability", "collection_criteria.price_min_minor", "collection_criteria.price_max_minor",
 	"submissions.request_id",
+	"listings.source_id", "listings.town", "listings.town_slug", "listings.price_from", "listings.currency", "listings.price_sheet_date",
+	"listings.size_m2_min", "listings.bedrooms_min", "listings.delivery_status", "listings.developer", "listings.freshness",
+	"listings.updated_from_source_at",
+	"places.town_slug",
+	"signals.source_id", "signals.category", "signals.town_slug", "signals.listing_source_id", "signals.at",
+	"datasets.as_of",
 ];
 
 function previousTemplateSeed(seed) {
@@ -119,6 +128,44 @@ test("engine schema sync on a local D1 adds new template collections/fields, pre
 		for (const slug of ["site_settings", "collection_criteria", "contact_forms"]) {
 			assert.equal((await registry.getCollection(slug))?.routable, false, `${slug} is not routable`);
 		}
+		// Generic real-estate content types: created on an existing site, hidden, not routable,
+		// with prose translatable and identity/facts shared across locales.
+		const listings = await registry.getCollectionWithFields("listings");
+		assert.equal(listings.fields.length, 36);
+		assert.equal((await registry.getCollection("listings"))?.routable, false);
+		assert.equal((await registry.getCollection("listings"))?.hidden, true);
+		assert.equal(listings.fields.find((field) => field.slug === "source_id")?.indexed, true);
+		assert.equal(listings.fields.find((field) => field.slug === "price_from")?.type, "number");
+		assert.equal(listings.fields.find((field) => field.slug === "currency")?.type, "select");
+		assert.equal(listings.fields.find((field) => field.slug === "delivery_status")?.type, "select");
+		assert.equal(listings.fields.find((field) => field.slug === "bedrooms_min")?.type, "integer");
+		assert.equal(listings.fields.find((field) => field.slug === "memo")?.type, "portableText");
+		assert.equal(listings.fields.find((field) => field.slug === "gallery")?.type, "repeater");
+		for (const slug of ["title", "summary", "brief", "memo", "verdict", "rating", "gallery"]) {
+			assert.equal(listings.fields.find((field) => field.slug === slug)?.translatable, true, `listings.${slug} is translatable`);
+		}
+		for (const slug of ["source_id", "town_slug", "lat", "lng", "price_from", "price_to", "currency", "price_sheet_date", "bedrooms_min", "delivery_status", "freshness_as_of", "updated_from_source_at", "cover"]) {
+			assert.equal(listings.fields.find((field) => field.slug === slug)?.translatable, false, `listings.${slug} is not translatable`);
+		}
+		const places = await registry.getCollectionWithFields("places");
+		assert.equal(places.fields.length, 6);
+		assert.equal((await registry.getCollection("places"))?.routable, false);
+		assert.equal(places.fields.find((field) => field.slug === "town_slug")?.indexed, true);
+		assert.equal(places.fields.find((field) => field.slug === "facts")?.type, "json");
+		assert.equal(places.fields.find((field) => field.slug === "facts")?.translatable, false);
+		assert.equal(places.fields.find((field) => field.slug === "summary")?.translatable, true);
+		const signals = await registry.getCollectionWithFields("signals");
+		assert.equal(signals.fields.length, 8);
+		assert.equal((await registry.getCollection("signals"))?.routable, false);
+		assert.equal(signals.fields.find((field) => field.slug === "source_id")?.indexed, true);
+		assert.equal(signals.fields.find((field) => field.slug === "source_id")?.required, true);
+		assert.equal(signals.fields.find((field) => field.slug === "headline")?.translatable, true);
+		assert.equal(signals.fields.find((field) => field.slug === "category")?.indexed, true);
+		const datasets = await registry.getCollectionWithFields("datasets");
+		assert.equal(datasets.fields.length, 3);
+		assert.equal((await registry.getCollection("datasets"))?.routable, false);
+		assert.equal(datasets.fields.find((field) => field.slug === "as_of")?.indexed, true);
+		assert.equal(datasets.fields.find((field) => field.slug === "data")?.type, "json");
 		// The template's scalar query fields are created with their index flag set.
 		for (const item of INDEXED_FIELDS) {
 			const [collection, field] = item.split(".");

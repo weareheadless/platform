@@ -9,7 +9,8 @@ translations. This file is the contract to build a front against.
   `site/src/lib/site-locales.ts`.
 - Front kit: `front/src/kit/engine.ts`, `front/src/kit/emdash.ts`.
 - Sitemap hreflang: `site/src/pages/sitemap-[collection].xml.ts`, `site/src/lib/sitemap-i18n.ts`.
-- Tests: `site/tests/schema-sync.test.cjs`, `site/tests/content-v2.test.cjs`.
+- Tests: `site/tests/schema-sync.test.cjs`, `site/tests/content-v2.test.cjs`,
+  `site/tests/real-estate-content.test.cjs`.
 
 ## Transport
 
@@ -242,6 +243,40 @@ these scalar fields indexed in `site/seed/base.json`:
 
 - `products`: `availability`, `currency`, `location_city`, `location_region`, `price_minor`
 - `collection_criteria`: `city`, `region`, `availability`, `price_min_minor`, `price_max_minor`
+- `listings`: `source_id`, `town`, `town_slug`, `price_from`, `currency`, `price_sheet_date`,
+  `size_m2_min`, `bedrooms_min`, `delivery_status`, `developer`, `freshness`,
+  `updated_from_source_at`
+- `places`: `town_slug`
+- `signals`: `source_id`, `category`, `town_slug`, `listing_source_id`, `at`
+- `datasets`: `as_of`
+
+## Generic real-estate collections and step-11 listing ingestion
+
+`site/seed/base.json` carries four generic real-estate collections next to `products`: the same
+definition on every site, hidden from the content manager and non-routable, empty where unused:
+
+- `listings` — a structured property, unit or offer. Text (`title`, `summary`, `brief`, `memo`,
+  `verdict`, `rating`, `gallery`) is translatable; identity, coordinates, numbers, dates, price
+  and fact payloads (`source_id`, `town`, `town_slug`, `neighbourhood`, `lat`, `lng`, `price_*`,
+  `currency`, `size_m2_*`, `bedrooms_*`, `property_types`, `delivery_*`, `freshness*`,
+  `price_per_sqm`, `price_history`, `construction`, `amenities`, `pois`, `cover`,
+  `updated_from_source_at`) are shared across locales. `source_id` is indexed and `slug` is the
+  external id in each locale.
+- `places` — a town or area; prose (`title`, `summary`) is translatable, `town_slug`, `facts`,
+  `bounds` and `cover` are shared.
+- `signals` — a dated event (price change, inventory, promotion, construction milestone);
+  `headline` is translatable, the identity, category, links, date and `deltas` are shared.
+- `datasets` — a site-level JSON snapshot keyed by slug (for example `fx`), with `title`
+  translatable and `data` / `as_of` shared.
+
+**Step-11 listing ingestion targets `listings`, keyed by `source_id` per locale — not
+`products`.** One listing is one `translation_group` with a row per locale (EN and ES share
+`slug`/`source_id` and the group; `source_id` stays the same across the locale variants). The
+content-v2 filters the Atlas front relies on (`town_slug`, `price_from`, `currency`,
+`delivery_status`, `bedrooms_min`) are indexed on `listings`. `products` remains the commerce /
+service catalogue and is never the destination for the listings pipeline. Unknown values stay
+null/missing; `gallery` and `cover` stay empty unless the source provides real listing media.
+`datasets` rows carry their own `as_of` and a stale snapshot is labelled stale wherever shown.
 
 This is additive. `site/src/lib/schema-sync.ts` compares each existing site's fields with the
 seed and turns on missing indexes via `SchemaRegistry.updateField(collection, field, { indexed:

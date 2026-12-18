@@ -261,3 +261,11 @@ Platform gaps to close as additive schema, the same for every site (sent to Cost
 - location precision;
 - an availability/withdrawal state set (withdrawn answers 410 or redirects);
 - media by URL + hash.
+
+Step-11 listing ingestion targets the generic `listings` collection (keyed by `source_id` per
+locale), not `products`. The shared `site/seed/base.json` now defines `listings`, `places`,
+`signals` and `datasets` for every site (hidden, non-routable, empty where unused); EN and ES
+rows of one listing share a `translation_group` and `source_id`, and the content-v2 filter
+fields (`town_slug`, `price_from`, `currency`, `delivery_status`, `bedrooms_min`) plus
+`source_id` are indexed. `products` remains the commerce/service catalogue. See
+`docs/CONTENT-V2.md`.
