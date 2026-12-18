@@ -1,0 +1,17 @@
+# Provider research API captures
+
+These four JSON files are verbatim copies of the synthetic response captures in
+`evidence-provider` at commit `0708936` (`Add synthetic research API response
+contract fixtures`), under `fixtures/research-api/`:
+
+- `findings.json`
+- `no_material_change.json`
+- `needs_research.json`
+- `missing_companion.json`
+
+They are test data only. They are served by an in-process fetch double: no
+network request, research start, POST or provider code is used. The captured
+bodies are the provider's authenticated `GET /v1/research-runs/:id` legacy
+`research-run/1` response and the explicit `view=market-intelligence` companion
+response. Do not hand-edit them; regenerate and copy from the provider commit
+instead.
