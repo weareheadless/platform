@@ -34,7 +34,12 @@ import type { MarketIntelligenceEditorialHandoff } from "@/lib/market-intelligen
  * digest, comes from independent synthetic fixture pins supplied outside the HTTP request.
  */
 
-type FixtureScenario = "findings" | "no_material_change" | "needs_research" | "missing_companion";
+type FixtureScenario =
+  | "findings"
+  | "findings_independent_provenance"
+  | "no_material_change"
+  | "needs_research"
+  | "missing_companion";
 type Fixture = {
   schemaVersion: string;
   scenario: FixtureScenario;
@@ -46,6 +51,26 @@ type Fixture = {
   };
   legacy: { status: number; body: unknown };
   companion: { status: number; body: unknown };
+};
+
+type TrustedCoverage = {
+  snapshot_id: string;
+  revision: string;
+  complete: boolean;
+  items?: Array<{
+    canonical_id: string;
+    revision: string;
+    topic_identity: string;
+    facts: Array<{
+      key: string;
+      value: string;
+      scope?: string;
+      qualification?: string;
+    }>;
+    aliases?: string[];
+    locales?: string[];
+    adapters?: string[];
+  }>;
 };
 
 type TrustedContext = {
@@ -64,7 +89,7 @@ type TrustedContext = {
   purpose: string;
   topic_identity: string;
   other_tenant: string;
-  coverage: { snapshot_id: string; revision: string; complete: boolean };
+  coverage: TrustedCoverage;
 };
 
 type CapturedProviderRequest = { method: string; url: URL; authorization: string | null };
@@ -110,6 +135,22 @@ const EXPIRED_AS_OF = "2027-04-06T10:00:01Z";
 const CONTEXT_EXPIRY = "2027-04-06T10:00:00Z";
 const SAFE_MISSING_COMPANION_MESSAGE = "market intelligence companion is not available";
 
+const INDEPENDENT_RUN_ID = "run_api_fixture_findings_independent_provenance";
+const INDEPENDENT_FIXTURE_SHA256 =
+  "0e5dcefc7e6edf4b2892128a4084904998a0f052b03b69db4d85f44efd4766ab";
+const INDEPENDENT_COMPANION_DIGEST =
+  "sha256:6aede16e4613bb855c99fc374460c0ff14bb9f65724dbbede7454024e35f9490";
+const INDEPENDENT_LEGACY_DIGEST =
+  "sha256:f4123fc2ce5de0fc2939253d91187be3af44a2ada9726e62a319424319266c36";
+const INDEPENDENT_TOPIC_IDENTITY = "cinderport:commercial-berthing-fees:2027";
+const INDEPENDENT_FACT_KEY = "mkt_find:0f70465864574202efa1b132";
+const INDEPENDENT_FACT_VALUE =
+  "Cinderport's 2027 inner harbour commercial berthing fee for visiting cargo barges rises from £48 to £56 per metre per day from 1 May 2027, and the separate £12 weekly waste-handling charge is withdrawn from the same date.";
+const INDEPENDENT_STALE_FACT_VALUE =
+  "Cinderport's 2026 inner harbour commercial berthing fee for visiting cargo barges is £48 per metre per day.";
+const INDEPENDENT_UNRESOLVED_EDGE =
+  "Whether Cinderport's outer waiting-pontoon berths are covered by the £56 inner-harbour fee remains unresolved";
+
 /**
  * Trusted synthetic pins matching Editorial's `tests/test_research_assessment_api.py`.
  * They are asserted here and passed to the bridge as trusted context; they are never read from
@@ -117,6 +158,7 @@ const SAFE_MISSING_COMPANION_MESSAGE = "market intelligence companion is not ava
  */
 const TRUSTED_COMPANION_DIGESTS: Record<FixtureScenario, string | null> = {
   findings: "sha256:8fedc9869fcd2797b5fbbf504405cd663d5f6a14ceef9428140e64a97be380ef",
+  findings_independent_provenance: INDEPENDENT_COMPANION_DIGEST,
   needs_research: "sha256:fdcb41958503572043cbfb17695444b0dbfa488cad0ff00e40bff85ad6b67671",
   no_material_change: "sha256:07e8a963c4f1877e6dd5a44ec5733a80b47fa0fc7d173d1859e22a0139cef16a",
   missing_companion: null,
@@ -198,6 +240,27 @@ function stoppedHandoffFor(fixture: Fixture): MarketIntelligenceEditorialHandoff
   return handoff;
 }
 
+function independentCoverage(kind: "empty" | "stale" | "current"): TrustedCoverage {
+  const base = { snapshot_id: "cov_cinderport_1", revision: "cov_rev_1", complete: true };
+  if (kind === "empty") return { ...base, items: [] };
+  return {
+    ...base,
+    items: [
+      {
+        canonical_id: "guide_cinderport_berthing",
+        revision: "r7",
+        topic_identity: INDEPENDENT_TOPIC_IDENTITY,
+        facts: [
+          {
+            key: INDEPENDENT_FACT_KEY,
+            value: kind === "stale" ? INDEPENDENT_STALE_FACT_VALUE : INDEPENDENT_FACT_VALUE,
+          },
+        ],
+      },
+    ],
+  };
+}
+
 function requestFor(fixture: Fixture): ResearchAssessmentRequest {
   return { tenantId: TENANT, runId: fixture.runId, handoff: handoffFor(fixture) };
 }
@@ -275,6 +338,22 @@ function isAssessment(
 }
 
 describe("Platform Editorial research assessment client (standalone)", () => {
+  it("copies the independent-provenance fixture byte-identically from provider 37fc358", () => {
+    const raw = readFileSync(join(FIXTURE_DIR, "findings_independent_provenance.json"), "utf8");
+    expect(createHash("sha256").update(raw, "utf8").digest("hex")).toBe(
+      INDEPENDENT_FIXTURE_SHA256,
+    );
+    const fixture = loadFixture("findings_independent_provenance");
+    expect(fixture.schemaVersion).toBe("research-api-fixture/1");
+    expect(fixture.runId).toBe(INDEPENDENT_RUN_ID);
+    expect(fixture.requests.legacy.path).toBe(
+      `/v1/research-runs/${INDEPENDENT_RUN_ID}?tenantId=${TENANT}`,
+    );
+    expect(fixture.requests.companion.path).toBe(
+      `/v1/research-runs/${INDEPENDENT_RUN_ID}?tenantId=${TENANT}&view=market-intelligence`,
+    );
+  });
+
   it("sends only the strict contract request with Editorial transport conventions", async () => {
     const fixture = loadFixture("findings");
     const request = requestFor(fixture);
@@ -1237,6 +1316,146 @@ describeCrossRepo(
       expectTwoGetsThenOnePost(needs, needsFixture);
       expect(needs.bridgeResponses[0]!.status).toBe(200);
     }, 120_000);
+
+    it("reuses one validated two-GET read across three authenticated POSTs varying only trusted coverage", async () => {
+      const checkout = requireEditorialCheckout();
+      const fixture = loadFixture("findings_independent_provenance");
+      const timeline: string[] = [];
+      const { fetchImpl: providerFetch, requests: providerRequests } = serveProviderFixture(
+        fixture,
+        timeline,
+      );
+      const read = await providerClient(providerFetch).readCompletedRunForEditorial(
+        expectedFor(fixture),
+      );
+      expect(providerRequests).toHaveLength(2);
+      expect(read.state).toBe("validated");
+      if (read.state !== "validated") return;
+      expect(read.result.state).toBe("findings");
+      expect(read.result.envelopeDigest).toBe(INDEPENDENT_COMPANION_DIGEST);
+      expect(read.handoff.envelopeDigest).toBe(INDEPENDENT_COMPANION_DIGEST);
+      expect(read.result.legacyDigest).toBe(INDEPENDENT_LEGACY_DIGEST);
+      expect(read.result.findings).toHaveLength(1);
+      expect(read.result.findings[0]).toMatchObject({
+        findingId: INDEPENDENT_FACT_KEY,
+        statement: INDEPENDENT_FACT_VALUE,
+      });
+      expect(read.result.findings[0]!.statement).not.toContain("waiting-pontoon");
+      expect(
+        read.result.uncertainty.unresolvedQuestions.some((question) =>
+          question.includes(INDEPENDENT_UNRESOLVED_EDGE),
+        ),
+      ).toBe(true);
+      expect(read.result.sources).toHaveLength(2);
+      expect(new Set(read.result.sources.map((source) => source.publisher)).size).toBe(2);
+
+      const variants = [
+        {
+          kind: "empty",
+          coverage: independentCoverage("empty"),
+          decision: "new",
+          reason: "new_topic_uncovered",
+        },
+        {
+          kind: "stale",
+          coverage: independentCoverage("stale"),
+          decision: "update_existing",
+          reason: "update_existing_fact_differs",
+        },
+        {
+          kind: "current",
+          coverage: independentCoverage("current"),
+          decision: "skip",
+          reason: "skip_coverage_current",
+        },
+      ] as const;
+      const trustedConfigs = variants.map((variant) =>
+        trustedFor(fixture, {
+          topic_identity: INDEPENDENT_TOPIC_IDENTITY,
+          coverage: variant.coverage,
+        }),
+      );
+      const withoutCoverage = (trusted: TrustedContext) => ({ ...trusted, coverage: null });
+      expect(withoutCoverage(trustedConfigs[1]!)).toEqual(withoutCoverage(trustedConfigs[0]!));
+      expect(withoutCoverage(trustedConfigs[2]!)).toEqual(withoutCoverage(trustedConfigs[0]!));
+
+      const requestBodies: Array<Record<string, unknown>> = [];
+      const rawRequestBodies: string[] = [];
+      for (const [index, variant] of variants.entries()) {
+        const trusted = trustedConfigs[index]!;
+        expect(trusted.expected_companion_digest).toBe(INDEPENDENT_COMPANION_DIGEST);
+        const editorialRequests: CapturedEditorialRequest[] = [];
+        const bridgeResponses: BridgeAssessmentResponse[] = [];
+        const fetchImpl = editorialBridgeFetch(
+          checkout,
+          trusted,
+          editorialRequests,
+          bridgeResponses,
+          timeline,
+        );
+        const result = await assessmentClient(fetchImpl).assess({
+          tenantId: TENANT,
+          runId: fixture.runId,
+          handoff: read.handoff,
+        });
+        expect(result, variant.kind).toEqual({
+          state: "assessed",
+          assessment: {
+            schemaVersion: RESEARCH_ASSESSMENT_RESULT_SCHEMA,
+            tenantId: TENANT,
+            runId: fixture.runId,
+            decision: variant.decision,
+            reason: variant.reason,
+          },
+        });
+        expect(editorialRequests, variant.kind).toHaveLength(1);
+        const request = editorialRequests[0]!;
+        expect(request.method).toBe("POST");
+        expect(request.authorization).toBe(`Bearer ${EDITORIAL_WRITE_TOKEN}`);
+        expect(request.redirect).toBe("error");
+        const body = expectRequestContract(request, {
+          tenantId: TENANT,
+          runId: fixture.runId,
+        });
+        expect(body).not.toHaveProperty("coverage");
+        expect(body.handoff).toEqual(read.handoff);
+        const requestFindingStatements = (
+          body.handoff as {
+            companionResponse: {
+              body: { report: { findings: Array<{ statement: string }> } };
+            };
+          }
+        ).companionResponse.body.report.findings.map((finding) => finding.statement);
+        expect(requestFindingStatements).toEqual([INDEPENDENT_FACT_VALUE]);
+        expect(requestFindingStatements.join(" ")).not.toContain("waiting-pontoon");
+        requestBodies.push(body);
+        rawRequestBodies.push(request.body ?? "");
+        const bridge = bridgeResponses[0]!;
+        expect(bridge.status, variant.kind).toBe(200);
+        expect(bridge.resolver_calls).toEqual([[TENANT, fixture.runId]]);
+      }
+
+      // The single provider read is reused; no assessment caused an extra research GET.
+      expect(providerRequests).toHaveLength(2);
+      expect(providerRequests.every((request) => request.method === "GET")).toBe(true);
+      expect(
+        providerRequests.map((request) => `${request.url.pathname}${request.url.search}`),
+      ).toEqual([fixture.requests.legacy.path, fixture.requests.companion.path]);
+      expect(timeline).toEqual([
+        `provider:GET:${fixture.requests.legacy.path}`,
+        `provider:GET:${fixture.requests.companion.path}`,
+        "editorial:POST:/v1/research-assessments",
+        "editorial:POST:/v1/research-assessments",
+        "editorial:POST:/v1/research-assessments",
+      ]);
+      expect(requestBodies[1]).toEqual(requestBodies[0]);
+      expect(requestBodies[2]).toEqual(requestBodies[0]);
+      expect(rawRequestBodies[1]).toBe(rawRequestBodies[0]);
+      expect(rawRequestBodies[2]).toBe(rawRequestBodies[0]);
+      for (const kind of ["empty", "stale", "current"] as const) {
+        expect(JSON.stringify(independentCoverage(kind))).not.toContain("waiting-pontoon");
+      }
+    }, 300_000);
 
     it("rejects a scoped wrong-tenant credential before resolver or assessment with a redacted error", async () => {
       const fixture = loadFixture("findings");

@@ -1,13 +1,12 @@
 # Provider research API captures
 
-These four JSON files are verbatim copies of the synthetic response captures in
-`evidence-provider` at commit `0708936` (`Add synthetic research API response
-contract fixtures`), under `fixtures/research-api/`:
+These five JSON files are verbatim copies of the synthetic response captures in
+`evidence-provider`, under `fixtures/research-api/`:
 
-- `findings.json`
-- `no_material_change.json`
-- `needs_research.json`
-- `missing_companion.json`
+- `findings.json`, `no_material_change.json`, `needs_research.json`, `missing_companion.json`:
+  copied from commit `0708936` (`Add synthetic research API response contract fixtures`);
+- `findings_independent_provenance.json`: copied byte-identically from commit `37fc358`
+  (`Add independent-provenance API fixture`).
 
 They are test data only. They are served by an in-process fetch double: no
 network request, research start, POST or provider code is used. The captured

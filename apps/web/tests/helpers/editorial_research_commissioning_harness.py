@@ -31,7 +31,12 @@ socket.getaddrinfo = _deny_external  # type: ignore[assignment]
 
 from editorial import commissioning  # noqa: E402
 from editorial.models import Brief, Post, PostState  # noqa: E402
-from editorial.providers.commission import CoverageSnapshot, Scope  # noqa: E402
+from editorial.providers.commission import (  # noqa: E402
+    CoverageItem,
+    CoverageSnapshot,
+    FactAssertion,
+    Scope,
+)
 from editorial.providers.reporting_packet import build_reporting_packet  # noqa: E402
 from editorial.providers.research_commissioning import (  # noqa: E402
     build_research_commissioning_input,
@@ -217,11 +222,40 @@ def _run_research_assessment(data: dict[str, Any]) -> dict[str, Any]:
     coverage = None
     coverage_config = trusted.get("coverage")
     if isinstance(coverage_config, dict):
+        coverage_items = []
+        raw_items = coverage_config.get("items", [])
+        if not isinstance(raw_items, list):
+            raise ValueError("trusted coverage items must be a list")
+        for item in raw_items:
+            if not isinstance(item, dict):
+                raise ValueError("trusted coverage item must be an object")
+            raw_facts = item.get("facts", [])
+            if not isinstance(raw_facts, list):
+                raise ValueError("trusted coverage item facts must be a list")
+            coverage_items.append(
+                CoverageItem(
+                    canonical_id=item["canonical_id"],
+                    revision=item["revision"],
+                    topic_identity=item["topic_identity"],
+                    facts=tuple(
+                        FactAssertion(
+                            key=fact["key"],
+                            value=fact["value"],
+                            scope=fact.get("scope", ""),
+                            qualification=fact.get("qualification", ""),
+                        )
+                        for fact in raw_facts
+                    ),
+                    aliases=tuple(item.get("aliases", ())),
+                    locales=tuple(item.get("locales", ())),
+                    adapters=tuple(item.get("adapters", ())),
+                )
+            )
         coverage = CoverageSnapshot(
             snapshot_id=coverage_config["snapshot_id"],
             revision=coverage_config["revision"],
             scope=Scope(trusted["tenant"], trusted["site_id"]),
-            items=(),
+            items=tuple(coverage_items),
             complete=bool(coverage_config.get("complete", True)),
         )
     context = TrustedResearchAssessmentContext(

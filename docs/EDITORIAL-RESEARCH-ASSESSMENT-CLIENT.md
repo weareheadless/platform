@@ -163,6 +163,32 @@ route:
   `envelope_digest_mismatch` because Editorial resolves the expected digest independently from
   the trusted pin; the tampered prose never appears in the response.
 
+### Independent-provenance coverage replay (tests/docs slice)
+
+`findings_independent_provenance.json` is copied byte-identically from
+`quality-provider` commit `37fc358` (`fixtures/research-api/findings_independent_provenance.json`,
+sha256 `0e5dcefc7e6edf4b2892128a4084904998a0f052b03b69db4d85f44efd4766ab`). The proof pins
+its companion digest (`sha256:6aede16e...f9490`) and legacy digest (`sha256:f4123fc2...6c36`)
+independently, along with the finding key and statement facts, in test constants — never from
+the request or handoff.
+
+One validated Platform two-GET read is performed once and its handoff is reused for **three**
+authenticated Editorial POSTs. The requests are byte-for-byte identical (no coverage field);
+only the bridge's trusted synthetic coverage changes, and all other trusted context is asserted
+identical between the three configurations:
+
+| Trusted synthetic coverage | Editorial decision / reason |
+|---|---|
+| verified empty snapshot (`complete=true`, no items) | `new` / `new_topic_uncovered` |
+| matching coverage item with stale £48 fact value | `update_existing` / `update_existing_fact_differs` |
+| matching coverage item with current finding statement | `skip` / `skip_coverage_current` |
+
+The proof verifies exactly two provider GETs and three Editorial POSTs in timeline order (zero
+extra research GETs), exact disposition/reason consistency, and that the unresolved outer
+waiting-pontoon question remains only in `uncertainty.unresolvedQuestions` — it is absent from
+the finding fact statement, the pinned coverage facts and the handoff request. It targets the
+existing Editorial runtime at `8a974d4`; no concurrent Editorial test changes are assumed.
+
 Run from `apps/web`:
 
 ```bash
@@ -194,3 +220,22 @@ EDITORIAL_CHECKOUT=<path-to-editorial-checkout> npx vitest run tests/editorial-r
   dispositions/reasons are currently pinned to Editorial's `commission.py` combinations above.
   Adding a new actionable reason requires updating this client contract, otherwise it fails closed
   as `editorial_bad_response`.
+
+## Policy gaps observed while proving coverage replay
+
+No production code was changed by this tests/docs slice. The replay exposes these policy/contract
+gaps for a future integration decision:
+
+- **Trusted coverage has no freshness metadata.** `CoverageSnapshot`/`CoverageItem` carry only
+  canonical ids, revisions, topic identity and structured facts. A stale coverage item is detected
+  only when its fact value differs from the finding statement; an old item carrying the same
+  value would be treated as current and could skip.
+- **Empty verified coverage is trusted as new.** `complete=true` with zero items yields `new`;
+  authenticating that an empty snapshot is genuinely complete remains the production resolver's
+  responsibility (not implemented here).
+- **Update target identity is not returned.** Editorial's decision includes a target id/revision
+  internally, but the minimal HTTP response exposes only `decision` and `reason`, so a caller
+  cannot bind an update target from this response alone.
+- **Two independent roots are URL-root based.** The independent-provenance fixture passes the
+  existing policy because its two sources have distinct URLs/publishers; the policy itself does
+  not independently authenticate publisher identity beyond the trusted pair.
