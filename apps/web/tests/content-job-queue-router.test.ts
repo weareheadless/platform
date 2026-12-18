@@ -32,13 +32,16 @@ import {
   type ContentJobQueueRouterOutcome,
 } from "@/lib/content-job-queue-router";
 import {
+  recoverExpiredResearchAssessments,
+  type ResearchAssessmentLeaseRotationDiagnostic,
+} from "@/lib/content-job-research-assessment-recovery";
+import {
   CmsDestination,
   FakeEditorial,
   FakeProvider,
   FIXED_NOW,
   depsFor,
 } from "./fixtures/content-jobs-fakes";
-import { recoverAssessmentRunForTest } from "./helpers/assessment_recovery";
 import { seedTenant, testDatabase } from "./fixtures/fake-d1";
 
 const ADDITIVE_SQL = readFileSync(
@@ -632,13 +635,30 @@ describe("isolated content-job queue router", () => {
     const job = await createManualJob(database);
     const inflight = await beginOnly(database, job, "router-recovered", "router-recovery-owner");
     const originalMessage = capturedMessage(inflight.run, "router-recovery-owner");
-    const recovered = await recoverAssessmentRunForTest(database, inflight.run.id, LEASE_EXPIRED_MS);
-    expect(recovered).not.toBeNull();
-    if (!recovered) return;
-    const recoveredOwner = recovered.leaseOwner;
-    const recoveredAttempt = recovered.run.attempt;
-    const recoveredLeaseExpiresAt = recovered.run.leaseExpiresAt ?? "";
-    const recoveredMessage = capturedMessage(recovered.run, recoveredOwner);
+    // Stage the crash-after-rotation state: the bounded service rotates the expired inflight lease
+    // then dies before direct reconciliation, leaving explicit recovery credentials to route.
+    let rotated: ResearchAssessmentLeaseRotationDiagnostic | null = null;
+    const crashed = await recoverExpiredResearchAssessments(
+      { database },
+      {
+        send: async () => undefined,
+        now: () => LEASE_EXPIRED_MS,
+        afterLeaseRotation: (entry) => {
+          rotated = entry;
+          throw new Error("simulated crash after lease rotation");
+        },
+      },
+    );
+    expect(crashed).toEqual([
+      expect.objectContaining({ runId: inflight.run.id, state: "skipped", reason: "persist_failed" }),
+    ]);
+    expect(rotated).not.toBeNull();
+    if (!rotated) return;
+    const recoveryLease = rotated as ResearchAssessmentLeaseRotationDiagnostic;
+    const recoveredOwner = recoveryLease.leaseOwner;
+    const recoveredAttempt = recoveryLease.attempt;
+    const recoveredLeaseExpiresAt = recoveryLease.leaseExpiresAt;
+    const recoveredMessage = capturedMessage(inflight.run, recoveredOwner);
     const deps = routerDepsFor(counts, RECOVERY_NOW_MS);
 
     expect(

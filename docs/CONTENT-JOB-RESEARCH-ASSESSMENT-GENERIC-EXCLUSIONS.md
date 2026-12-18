@@ -133,9 +133,11 @@ Additional suite proofs:
   `tests/content-job-queue-router.test.ts` — captured assessment messages now come from
   `queueMessage(run, leaseOwner)` (not generic dispatch), and the persistence proof also asserts
   generic dispatch refuses the assessment row with zero sends/mutation.
-- Existing assessment executor/summary/router tests use the test-only
-  `tests/helpers/assessment_recovery.ts` helper to stage an assessment-specific re-lease state,
-  because generic `recoverExpiredExecutions` deliberately no longer re-leases assessment rows.
+- Existing assessment executor/summary/router tests use the isolated bounded recovery service
+  (`docs/CONTENT-JOB-RESEARCH-ASSESSMENT-RECOVERY.md`) for claimed requeue and direct in-flight
+  reconciliation, or its crash-after-rotation diagnostic hook where the explicit-recovery fence
+  itself is under test; generic `recoverExpiredExecutions` still never re-leases assessment rows.
+  The test-only `tests/helpers/assessment_recovery.ts` helper was removed.
 
 Run from `apps/web`:
 
@@ -151,6 +153,8 @@ npx vitest run tests/content-job-queue-router.test.ts
 npx vitest run tests/content-job-queue.test.ts tests/content-jobs.test.ts
 npx vitest run tests/scheduled-drafts.test.ts tests/content-job-shadow.test.ts tests/monitoring.test.tsx
 
+npx vitest run tests/content-job-research-assessment-recovery.test.ts
+
 EDITORIAL_CHECKOUT=<path-to-editorial-checkout> \
   npx vitest run tests/content-job-research-assessment-executor.test.ts
 
@@ -162,14 +166,15 @@ npx eslint --max-warnings 0 \
   src/lib/monitoring.ts \
   src/lib/content-job-research-assessment-summary.ts \
   src/lib/content-job-research-assessment-receipt.ts \
+  src/lib/content-job-research-assessment-recovery.ts \
   "src/app/c/[customerId]/jobs/[jobId]/page.tsx" \
   tests/content-job-research-assessment-integration.test.ts \
   tests/content-job-research-assessment-persistence.test.ts \
   tests/content-job-research-assessment-executor.test.ts \
   tests/content-job-research-assessment-summary.test.ts \
   tests/content-job-research-assessment-ui.test.tsx \
+  tests/content-job-research-assessment-recovery.test.ts \
   tests/content-job-queue-router.test.ts \
-  tests/helpers/assessment_recovery.ts \
   tests/scheduled-drafts.test.ts \
   tests/content-job-shadow.test.ts \
   tests/monitoring.test.tsx
@@ -212,10 +217,11 @@ database, conflicting markers/owner scope) alongside the existing receipt/page t
 
 ## Remaining activation work and out-of-scope flags
 
-- **Assessment-specific recovery is still required before activation:** generic sweeps no longer
-  re-lease or enqueue assessment runs, so production needs a dedicated assessment recovery path
-  that applies the persistence pre-start re-lease and explicit post-start reconciliation rules
-  without generic attempt failures or generic queue dispatch.
+- **Assessment-specific recovery is implemented but unregistered:** the isolated bounded recovery
+  service in `docs/CONTENT-JOB-RESEARCH-ASSESSMENT-RECOVERY.md` handles expired claimed requeue
+  (bounded attempts, truthful exhaustion), lost acknowledgements through the assessment dispatch
+  fence and direct expired in-flight reconciliation with fresh explicit credentials and no enqueue.
+  Generic sweeps still never touch assessment rows; production wiring remains an activation step.
 - **Worker/queue consumer wiring:** the queue consumer must still call the isolated queue router
   before generic execution; this slice adds no Worker/queue registration.
 - **Generic Jobs UI exclusions** are implemented as above; the receipt stays read-only and

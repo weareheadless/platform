@@ -48,6 +48,7 @@ export const RESEARCH_ASSESSMENT_RESULT_REASON_CODE = "research_assessment_resul
 export const RESEARCH_ASSESSMENT_RECONCILIATION_REASON_CODE =
   "research_assessment_reconciliation_required" as const;
 export const RESEARCH_ASSESSMENT_QUEUE_UNAVAILABLE_REASON_CODE = "queue_unavailable" as const;
+export const RESEARCH_ASSESSMENT_RECOVERY_EXHAUSTED_REASON_CODE = "attempts_exhausted" as const;
 export const RESEARCH_ASSESSMENT_LEASE_MS = 10 * 60_000;
 
 const MAX_INTENT_JSON_BYTES = 4_096;
@@ -315,7 +316,8 @@ export class ResearchAssessmentPersistenceError extends Error {
   }
 }
 
-const ARTIFACT_COLUMNS_NULL = `assessment IS NULL AND editorial_evidence_json IS NULL
+/** Shared guard: assessment runs never own generation, evidence, artifact, approval or delivery. */
+export const RESEARCH_ASSESSMENT_ARTIFACT_COLUMNS_NULL_SQL = `assessment IS NULL AND editorial_evidence_json IS NULL
   AND editorial_post_id IS NULL AND artifact_hash IS NULL
   AND context_revision IS NULL
   AND provider_manifest_id IS NULL AND provider_manifest_hash IS NULL
@@ -325,6 +327,8 @@ const ARTIFACT_COLUMNS_NULL = `assessment IS NULL AND editorial_evidence_json IS
   AND approval_hash IS NULL AND approval_actor IS NULL
   AND delivery_operation_key IS NULL AND external_entry_id IS NULL
   AND external_revision IS NULL AND delivery_receipt IS NULL`;
+
+const ARTIFACT_COLUMNS_NULL = RESEARCH_ASSESSMENT_ARTIFACT_COLUMNS_NULL_SQL;
 
 function byteLength(value: string): number {
   return new TextEncoder().encode(value).length;

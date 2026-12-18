@@ -82,6 +82,10 @@ import {
   researchAssessmentReceiptHref,
 } from "@/lib/content-job-research-assessment-receipt";
 import { readResearchAssessmentJobSummary } from "@/lib/content-job-research-assessment-summary";
+import {
+  recoverExpiredResearchAssessments,
+  type ResearchAssessmentLeaseRotationDiagnostic,
+} from "@/lib/content-job-research-assessment-recovery";
 import { ResearchAssessmentReceipt } from "@/components/content-job-research-assessment-receipt";
 import JobDetailPage from "../src/app/c/[customerId]/jobs/[jobId]/page";
 import {
@@ -104,7 +108,6 @@ import {
   type MarketIntelligenceExpectedAssignment,
 } from "@/lib/market-intelligence";
 import type { MarketIntelligenceEditorialHandoff } from "@/lib/market-intelligence-editorial-handoff";
-import { recoverAssessmentRunForTest } from "./helpers/assessment_recovery";
 import {
   createIsolatedExecutionAssignmentStore,
   type IsolatedExecutionAssignmentStore,
@@ -1227,21 +1230,52 @@ describe("isolated unregistered research assessment executor", () => {
       externalEntryId: null,
     });
 
-    const recovered = await recoverAssessmentRunForTest(database, run.id, LEASE_EXPIRED_MS);
-    expect(recovered).not.toBeNull();
-    if (!recovered) return;
-    const recoveryOwner = recovered.leaseOwner;
-    const recoveryLeaseExpiresAt = recovered.run.leaseExpiresAt ?? "";
+    let rotated: ResearchAssessmentLeaseRotationDiagnostic | null = null;
+    const crashedSend = vi.fn();
+    const crashedOutcomes = await recoverExpiredResearchAssessments(
+      { database },
+      {
+        send: crashedSend,
+        now: () => LEASE_EXPIRED_MS,
+        afterLeaseRotation: (entry) => {
+          rotated = entry;
+          throw new Error("simulated crash after lease rotation");
+        },
+      },
+    );
+    expect(crashedSend).not.toHaveBeenCalled();
+    expect(crashedOutcomes).toEqual([
+      expect.objectContaining({ runId: run.id, state: "skipped", reason: "persist_failed" }),
+    ]);
+    expect(rotated).not.toBeNull();
+    if (!rotated) return;
+    const recoveryLease = rotated as ResearchAssessmentLeaseRotationDiagnostic;
+    const recoveryOwner = recoveryLease.leaseOwner;
+    const recoveryAttempt = recoveryLease.attempt;
+    const recoveryLeaseExpiresAt = recoveryLease.leaseExpiresAt;
     expect(recoveryOwner).toMatch(/^recover:/);
     expect(recoveryOwner).not.toBe("assessment-owner-3");
-    expect(recovered.run).toMatchObject({
+    expect(recoveryLease).toMatchObject({
+      runId: run.id,
+      stage: "inflight",
+      attempt: 2,
+    });
+    const reLeased = await readResearchAssessmentRunForCustomer(
+      database,
+      TENANT,
+      created.job.id,
+      run.id,
+    );
+    expect(reLeased?.run).toMatchObject({
       id: run.id,
       outcome: "running",
       stage: RESEARCH_ASSESSMENT_INFLIGHT_STAGE,
-      attempt: 2,
+      attempt: recoveryAttempt,
+      leaseOwner: recoveryOwner,
+      leaseExpiresAt: recoveryLeaseExpiresAt,
     });
 
-    const recoveredMessage = queueMessage(recovered.run, recoveryOwner);
+    const recoveredMessage = queueMessage(afterExpiry!.run, recoveryOwner);
     expect(recoveredMessage).toEqual({
       kind: "content-job",
       version: 1,
@@ -1274,7 +1308,7 @@ describe("isolated unregistered research assessment executor", () => {
           message: recoveredMessage,
           recoveryLease: {
             leaseOwner: recoveryOwner,
-            attempt: 3,
+            attempt: recoveryAttempt + 1,
             leaseExpiresAt: recoveryLeaseExpiresAt,
           },
         },
@@ -1292,7 +1326,7 @@ describe("isolated unregistered research assessment executor", () => {
         message: recoveredMessage,
         recoveryLease: {
           leaseOwner: recoveryOwner,
-          attempt: 2,
+          attempt: recoveryAttempt,
           leaseExpiresAt: recoveryLeaseExpiresAt,
         },
       },
@@ -1311,7 +1345,7 @@ describe("isolated unregistered research assessment executor", () => {
       finishedAt: isoInstant(RECOVERY_NOW_MS),
       leaseOwner: null,
       leaseExpiresAt: null,
-      attempt: 2,
+      attempt: recoveryAttempt,
     });
     expect(reconciled.record.run.reasonDetail).toContain("Reconciliation is required");
     expect(reconciled.record.run.reasonDetail).not.toContain(FINDING_VALUE);
@@ -1359,7 +1393,7 @@ describe("isolated unregistered research assessment executor", () => {
           message: recoveredMessage,
           recoveryLease: {
             leaseOwner: recoveryOwner,
-            attempt: 2,
+            attempt: recoveryAttempt,
             leaseExpiresAt: recoveryLeaseExpiresAt,
           },
         },
@@ -1411,11 +1445,22 @@ describe("isolated unregistered research assessment executor", () => {
       await readResearchAssessmentRunForCustomer(database, TENANT, created.job.id, run.id),
     ).toEqual(admitted);
 
-    const recovered = await recoverAssessmentRunForTest(database, run.id, LEASE_EXPIRED_MS);
-    expect(recovered).not.toBeNull();
-    if (!recovered) return;
-    const recoveredRun = recovered.run;
-    const recoveredOwner = recovered.leaseOwner;
+    const sent: ContentJobMessage[] = [];
+    const recoveryOutcomes = await recoverExpiredResearchAssessments(
+      { database },
+      {
+        send: async (message) => {
+          sent.push(message);
+        },
+        now: () => LEASE_EXPIRED_MS,
+      },
+    );
+    expect(recoveryOutcomes).toHaveLength(1);
+    const recoveryOutcome = recoveryOutcomes[0]!;
+    expect(recoveryOutcome.state).toBe("requeued");
+    if (recoveryOutcome.state !== "requeued") return;
+    const recoveredRun = recoveryOutcome.record.run;
+    const recoveredOwner = recoveryOutcome.leaseOwner;
     const recoveredLeaseExpiresAt = recoveredRun.leaseExpiresAt ?? "";
     expect(recoveredOwner).toMatch(/^recover:/);
     expect(recoveredRun).toMatchObject({
@@ -1430,7 +1475,7 @@ describe("isolated unregistered research assessment executor", () => {
     ).toMatchObject({ dispatch: null, result: null, intent: admitted.intent });
 
     const recoveredMessage = queueMessage(recoveredRun, recoveredOwner);
-    expect(recoveredMessage.leaseOwner).toBe(recoveredOwner);
+    expect(sent).toEqual([recoveredMessage]);
 
     const recoveryDeps: ResearchAssessmentExecutorDeps = {
       ...deps,
@@ -1771,31 +1816,38 @@ describe("isolated unregistered research assessment executor", () => {
     });
     expect(rawAssessmentJson(sqlite, created.run.id).resultJson).toBeNull();
 
-    const recovered = await recoverAssessmentRunForTest(database, created.run.id, LEASE_EXPIRED_MS);
-    expect(recovered).not.toBeNull();
-    if (!recovered) return;
-    const recoveredOwner = recovered.leaseOwner;
-    const recoveredLeaseExpiresAt = recovered.run.leaseExpiresAt ?? "";
-    const recoveredMessage = queueMessage(recovered.run, recoveredOwner);
-    currentNow = RECOVERY_NOW_MS;
-    const reconciled = await executeResearchAssessmentRun(
-      {
-        database,
-        customerId: TENANT,
-        message: recoveredMessage,
-        recoveryLease: {
-          leaseOwner: recoveredOwner,
-          attempt: 2,
-          leaseExpiresAt: recoveredLeaseExpiresAt,
-        },
-      },
-      deps,
+    const recoverySend = vi.fn(async () => {
+      throw new Error("inflight recovery must not enqueue");
+    });
+    const recoveryOutcomes = await recoverExpiredResearchAssessments(
+      { database },
+      { send: recoverySend, now: () => LEASE_EXPIRED_MS },
     );
-    expect(reconciled.state).toBe("reconciliation_required");
-    if (reconciled.state !== "reconciliation_required") return;
-    expect(reconciled.record.result).toBeNull();
-    expect(reconciled.record.dispatch).toEqual(inflight!.dispatch);
-    expect(clockReads).toEqual([NOW_MS, LEASE_EXPIRED_MS, RECOVERY_NOW_MS]);
+    expect(recoverySend).not.toHaveBeenCalled();
+    expect(recoveryOutcomes).toHaveLength(1);
+    const recovered = recoveryOutcomes[0]!;
+    expect(recovered.state).toBe("reconciled");
+    if (recovered.state !== "reconciled") return;
+    expect(recovered.record.result).toBeNull();
+    expect(recovered.record.dispatch).toEqual(inflight!.dispatch);
+    expect(recovered.record.run).toMatchObject({
+      id: created.run.id,
+      stage: RESEARCH_ASSESSMENT_RECONCILIATION_STAGE,
+      outcome: "held",
+      reasonCode: RESEARCH_ASSESSMENT_RECONCILIATION_REASON_CODE,
+      attempt: 2,
+      finishedAt: isoInstant(LEASE_EXPIRED_MS),
+      leaseOwner: null,
+      leaseExpiresAt: null,
+    });
+    currentNow = RECOVERY_NOW_MS;
+    expect(
+      await executeResearchAssessmentRun(
+        { database, customerId: TENANT, message: created.message },
+        deps,
+      ),
+    ).toEqual({ state: "rejected", reason: "terminal" });
+    expect(clockReads).toEqual([NOW_MS, LEASE_EXPIRED_MS]);
     expect(timeline).toEqual([
       `provider:GET:${fixture.requests.legacy.path}`,
       `provider:GET:${fixture.requests.companion.path}`,
@@ -1804,7 +1856,7 @@ describe("isolated unregistered research assessment executor", () => {
     expect(editorialCalls).toEqual([]);
   });
 
-  it("rejects a recovery re-lease during the provider GETs before Editorial POST, then reconciles without a POST", async () => {
+  it("directly reconciles a recovery during the provider GETs before Editorial POST with zero POST or enqueue", async () => {
     const { database, sqlite } = assessmentDatabase();
     seedTwoTenants(sqlite);
     const fixture = loadFixture();
@@ -1818,13 +1870,19 @@ describe("isolated unregistered research assessment executor", () => {
     let currentNow = NOW_MS;
     const clockReads: number[] = [];
     const editorialCalls: EditorialCall[] = [];
-    let recoveredOwner = "";
+    const recoverySend = vi.fn(async () => {
+      throw new Error("inflight recovery must not enqueue");
+    });
     const provider: Pick<HttpMarketIntelligenceClient, "readCompletedRunForEditorial"> = {
       async readCompletedRunForEditorial(expected) {
         const result = await realProvider.readCompletedRunForEditorial(expected);
-        const recovered = await recoverAssessmentRunForTest(database, created.run.id, LEASE_EXPIRED_MS);
-        if (!recovered) throw new Error("expected one recovery re-lease");
-        recoveredOwner = recovered.leaseOwner;
+        const recovered = await recoverExpiredResearchAssessments(
+          { database },
+          { send: recoverySend, now: () => LEASE_EXPIRED_MS },
+        );
+        expect(recovered).toEqual([
+          expect.objectContaining({ runId: created.run.id, state: "reconciled" }),
+        ]);
         currentNow = RECOVERY_NOW_MS;
         return result;
       },
@@ -1843,7 +1901,8 @@ describe("isolated unregistered research assessment executor", () => {
       { database, customerId: TENANT, message: created.message },
       deps,
     );
-    expect(result).toEqual({ state: "rejected", reason: "owner_mismatch" });
+    expect(result).toEqual({ state: "rejected", reason: "already_terminal" });
+    expect(recoverySend).not.toHaveBeenCalled();
     expect(clockReads).toEqual([NOW_MS]);
     expect(timeline).toEqual([
       `provider:GET:${fixture.requests.legacy.path}`,
@@ -1851,19 +1910,20 @@ describe("isolated unregistered research assessment executor", () => {
     ]);
     expect(providerRequests).toHaveLength(2);
     expect(editorialCalls).toEqual([]);
-    expect(recoveredOwner).toMatch(/^recover:/);
-    const reLeased = await readResearchAssessmentRunForCustomer(
+    const terminal = await readResearchAssessmentRunForCustomer(
       database,
       TENANT,
       created.job.id,
       created.run.id,
     );
-    expect(reLeased).toMatchObject({
+    expect(terminal).toMatchObject({
       run: {
-        outcome: "running",
-        stage: RESEARCH_ASSESSMENT_INFLIGHT_STAGE,
+        outcome: "held",
+        stage: RESEARCH_ASSESSMENT_RECONCILIATION_STAGE,
+        reasonCode: RESEARCH_ASSESSMENT_RECONCILIATION_REASON_CODE,
         attempt: 2,
-        leaseOwner: recoveredOwner,
+        leaseOwner: null,
+        leaseExpiresAt: null,
       },
       dispatch: {
         schemaVersion: RESEARCH_ASSESSMENT_DISPATCH_SCHEMA,
@@ -1874,25 +1934,14 @@ describe("isolated unregistered research assessment executor", () => {
     });
     expect(rawAssessmentJson(sqlite, created.run.id).resultJson).toBeNull();
 
-    const recoveredMessage = queueMessage(reLeased!.run, recoveredOwner);
-    const reconciled = await executeResearchAssessmentRun(
-      {
-        database,
-        customerId: TENANT,
-        message: recoveredMessage,
-        recoveryLease: {
-          leaseOwner: recoveredOwner,
-          attempt: 2,
-          leaseExpiresAt: reLeased!.run.leaseExpiresAt ?? "",
-        },
-      },
-      deps,
-    );
-    expect(reconciled.state).toBe("reconciliation_required");
-    if (reconciled.state !== "reconciliation_required") return;
-    expect(reconciled.record.result).toBeNull();
-    expect(reconciled.record.dispatch).toEqual(reLeased!.dispatch);
-    expect(clockReads).toEqual([NOW_MS, RECOVERY_NOW_MS]);
+    currentNow = RECOVERY_NOW_MS;
+    expect(
+      await executeResearchAssessmentRun(
+        { database, customerId: TENANT, message: created.message },
+        deps,
+      ),
+    ).toEqual({ state: "rejected", reason: "terminal" });
+    expect(clockReads).toEqual([NOW_MS]);
     expect(timeline).toEqual([
       `provider:GET:${fixture.requests.legacy.path}`,
       `provider:GET:${fixture.requests.companion.path}`,
@@ -2790,8 +2839,8 @@ describeCrossRepo(
       expect(bridgeLookups).toHaveLength(1);
       expect(lookupCalls).toHaveLength(4);
 
-      // Recovered post-start assessment through the router: explicit recovery credentials are
-      // forwarded and reconciliation is reached with zero generic or new service calls.
+      // Expired post-start assessment is reconciled directly by the bounded recovery service:
+      // no enqueue, no provider/Editorial/generic call, and a stale delivery is terminal.
       const newerLeaseExpiredMs = Date.parse(newerAdmitted.record.run.leaseExpiresAt ?? "") + 1;
       const newerStarted = await beginResearchAssessmentAttempt(
         database,
@@ -2806,54 +2855,54 @@ describeCrossRepo(
         NOW_MS + 60_000,
       );
       expect(newerStarted.state).toBe("started");
-      const recoveredNewer = await recoverAssessmentRunForTest(
-        database,
-        newerAdmitted.record.run.id,
-        newerLeaseExpiredMs,
+      if (newerStarted.state !== "started") return;
+      const newerRecoverySend = vi.fn(async () => {
+        throw new Error("inflight recovery must not enqueue");
+      });
+      const newerRecovered = await recoverExpiredResearchAssessments(
+        { database },
+        { send: newerRecoverySend, now: () => newerLeaseExpiredMs },
       );
-      expect(recoveredNewer).not.toBeNull();
-      if (!recoveredNewer) return;
-      const newerRecoveryOwner = recoveredNewer.leaseOwner;
-      const newerRecoveryAttempt = recoveredNewer.run.attempt;
-      const newerRecoveryLeaseExpiresAt = recoveredNewer.run.leaseExpiresAt ?? "";
-      const recoveredSent = [queueMessage(recoveredNewer.run, newerRecoveryOwner)];
-      expect(recoveredSent).toHaveLength(1);
+      expect(newerRecoverySend).not.toHaveBeenCalled();
+      expect(newerRecovered).toEqual([
+        expect.objectContaining({
+          runId: newerAdmitted.record.run.id,
+          state: "reconciled",
+        }),
+      ]);
+      const newerReconciled = newerRecovered[0]!;
+      if (newerReconciled.state !== "reconciled") return;
+      expect(newerReconciled.record.run).toMatchObject({
+        outcome: "held",
+        stage: RESEARCH_ASSESSMENT_RECONCILIATION_STAGE,
+        reasonCode: RESEARCH_ASSESSMENT_RECONCILIATION_REASON_CODE,
+        attempt: 2,
+        leaseOwner: null,
+        leaseExpiresAt: null,
+      });
+      expect(newerReconciled.record.result).toBeNull();
       const newerRecoveryNowMs = newerLeaseExpiredMs + 30_000;
       const recoveryRouterDeps: ContentJobQueueRouterDeps = {
         assessment: {
           provider,
           editorial: editorialClient,
-          trustedReads: trustedReadsFor(recoveredNewer.run, fixture),
+          trustedReads: trustedReadsFor(newerStarted.record.run, fixture),
           now: () => newerRecoveryNowMs,
         },
         genericExecutor,
         now: () => newerRecoveryNowMs,
       };
-      const missingRecovery = await routeContentJobMessage(
-        { database, message: recoveredSent[0]! },
-        recoveryRouterDeps,
-      );
-      expect(missingRecovery).toEqual({
-        route: "assessment",
-        outcome: { state: "rejected", reason: "recovery_lease_required" },
-      });
-      const recoveredOutcome = await routeContentJobMessage(
+      const staleNewer = await routeContentJobMessage(
         {
           database,
-          message: recoveredSent[0]!,
-          recoveryLease: {
-            leaseOwner: newerRecoveryOwner,
-            attempt: newerRecoveryAttempt,
-            leaseExpiresAt: newerRecoveryLeaseExpiresAt,
-          },
+          message: queueMessage(newerStarted.record.run, "newer-assessment-owner"),
         },
         recoveryRouterDeps,
       );
-      expect(recoveredOutcome.route).toBe("assessment");
-      if (recoveredOutcome.route !== "assessment") return;
-      expect(recoveredOutcome.outcome.state).toBe("reconciliation_required");
-      if (recoveredOutcome.outcome.state !== "reconciliation_required") return;
-      expect(recoveredOutcome.outcome.record.result).toBeNull();
+      expect(staleNewer).toEqual({
+        route: "assessment",
+        outcome: { state: "rejected", reason: "terminal" },
+      });
       expect(genericCalls).toBe(0);
 
       // Terminal duplicate, malformed delivery and cross-customer direct delivery are rejected

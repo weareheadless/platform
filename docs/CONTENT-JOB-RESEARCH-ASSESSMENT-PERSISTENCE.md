@@ -311,12 +311,14 @@ Remaining activation work is called out explicitly:
    generation; manual research assessments still must enter through the isolated admission service
    (`docs/CONTENT-JOB-RESEARCH-ASSESSMENT-ADMISSION.md`) once authorized and wired, not through
    generic job actions.
-3. **Recovery and sweep (generic exclusion guarded; assessment recovery still required):**
-   `recoverExpiredExecutions`/`sweepContentJobs` now exclude assessment rows before re-lease,
+3. **Recovery and sweep (generic exclusion guarded; assessment recovery isolated):**
+   `recoverExpiredExecutions`/`sweepContentJobs` exclude assessment rows before re-lease,
    `attempts_exhausted` or dispatch, so generic sweeps neither re-lease nor enqueue assessments.
-   Before activation, a dedicated assessment recovery path must still apply the pre-start safe
-   re-lease and post-start explicit recovery lease/reconciliation-required rules; generic recovery
-   must never perform them.
+   The isolated unregistered bounded recovery service
+   (`docs/CONTENT-JOB-RESEARCH-ASSESSMENT-RECOVERY.md`) now applies the pre-start safe re-lease
+   with bounded attempts/truthful exhaustion, assessment dispatch-fence handling for lost acks, and
+   direct post-start reconciliation using fresh explicit recovery credentials with no enqueue or
+   external call. Generic recovery must never perform them.
 4. **Approval, delivery and generic resume (guarded):** `approveContentJobArtifact`,
    `retryContentJobDelivery`, `resumeGenerationObservation` and `runContentJob` now exclude
    assessment markers before any verification, mutation or dependency call. The module's own writes
@@ -344,6 +346,7 @@ Remaining activation work is called out explicitly:
 - No real Worker, Cloudflare Queue, provider, Editorial call or live service is used; dispatch is
   captured in memory.
 - Generic claim/recovery/executor/dispatch/approval/reconciliation/resume, scheduled-drafts,
-  sweep shadow and monitoring now use the shared pre-migration marker exclusions (see
-  `CONTENT-JOB-RESEARCH-ASSESSMENT-GENERIC-EXCLUSIONS.md`); no migration, UI change or
-  Worker/queue activation was added and no production readiness/activation is claimed.
+  sweep shadow and monitoring use the shared pre-migration marker exclusions (see
+  `CONTENT-JOB-RESEARCH-ASSESSMENT-GENERIC-EXCLUSIONS.md`); the bounded assessment recovery service
+  is isolated and unregistered; no migration or Worker/queue activation was added and no production
+  readiness/activation is claimed.

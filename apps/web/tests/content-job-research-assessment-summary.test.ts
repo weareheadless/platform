@@ -18,7 +18,6 @@ import {
   RESEARCH_ASSESSMENT_RESULT_REASON_CODE,
   admitResearchAssessmentRun,
   beginResearchAssessmentAttempt,
-  holdAmbiguousResearchAssessmentRun,
   markResearchAssessmentDispatchUnavailable,
   recordResearchAssessmentResult,
   type AdmitResearchAssessmentRunInput,
@@ -31,7 +30,12 @@ import {
   readResearchAssessmentJobSummary,
   type ResearchAssessmentJobSummaryStatus,
 } from "@/lib/content-job-research-assessment-summary";
-import { recoverAssessmentRunForTest } from "./helpers/assessment_recovery";
+import {
+  RESEARCH_ASSESSMENT_MAX_ATTEMPTS,
+  RESEARCH_ASSESSMENT_RECOVERY_EXHAUSTED_REASON_CODE,
+  recoverExpiredResearchAssessments,
+  type ResearchAssessmentLeaseRotationDiagnostic,
+} from "@/lib/content-job-research-assessment-recovery";
 import { seedTenant, testDatabase } from "./fixtures/fake-d1";
 
 const ADDITIVE_SQL = readFileSync(
@@ -340,11 +344,27 @@ describe("isolated research assessment Jobs summary read model", () => {
       detail: string;
     };
 
-    const recovered = await recoverAssessmentRunForTest(database, begun.run.id, LEASE_EXPIRED_MS);
-    expect(recovered).not.toBeNull();
-    if (!recovered) return;
-    const recoveryOwner = recovered.leaseOwner;
-    const recoveryLeaseExpiresAt = recovered.run.leaseExpiresAt ?? "";
+    // Crash after the recovery lease CAS leaves a re-leased inflight row that reads as interrupted.
+    let rotated: ResearchAssessmentLeaseRotationDiagnostic | null = null;
+    const crashed = await recoverExpiredResearchAssessments(
+      { database },
+      {
+        send: async () => undefined,
+        now: () => LEASE_EXPIRED_MS,
+        afterLeaseRotation: (entry) => {
+          rotated = entry;
+          throw new Error("simulated crash after lease rotation");
+        },
+      },
+    );
+    expect(crashed).toEqual([
+      expect.objectContaining({ runId: begun.run.id, state: "skipped", reason: "persist_failed" }),
+    ]);
+    expect(rotated).not.toBeNull();
+    if (!rotated) return;
+    const recoveryLease = rotated as ResearchAssessmentLeaseRotationDiagnostic;
+    const recoveryOwner = recoveryLease.leaseOwner;
+    const recoveryLeaseExpiresAt = recoveryLease.leaseExpiresAt;
     const pending = await readResearchAssessmentJobSummary(
       database,
       TENANT,
@@ -357,31 +377,33 @@ describe("isolated research assessment Jobs summary read model", () => {
       expectSafePlainSummary(pending, [recoveryOwner, "summary-owner-3", "pinned-owner"]);
     }
 
-    const held = await holdAmbiguousResearchAssessmentRun(
-      database,
+    // The next bounded sweep directly reconciles the expired re-leased inflight row.
+    const reconciledAt = Date.parse(recoveryLeaseExpiresAt) + 1;
+    const reconciled = await recoverExpiredResearchAssessments(
+      { database },
       {
-        customerId: TENANT,
-        jobId: job.id,
-        runId: begun.run.id,
-        recoveryLeaseOwner: recoveryOwner,
-        recoveryAttempt: 2,
-        recoveryLeaseExpiresAt: recoveryLeaseExpiresAt,
+        send: async () => {
+          throw new Error("inflight reconciliation must not enqueue");
+        },
+        now: () => reconciledAt,
       },
-      RECOVERY_NOW_MS,
     );
-    expect(held.state).toBe("held");
+    expect(reconciled).toEqual([
+      expect.objectContaining({ runId: begun.run.id, state: "reconciled" }),
+    ]);
     const explicit = await readResearchAssessmentJobSummary(
       database,
       TENANT,
       job.id,
       begun.run.id,
-      () => RECOVERY_NOW_MS,
+      () => reconciledAt,
     );
     expect(explicit).toEqual({ state: "available", summary: expectedInterrupted });
     if (explicit.state === "available") {
       expectSafePlainSummary(explicit, [
         recoveryOwner,
         RECOVERY_NOW_MS.toString(),
+        reconciledAt.toString(),
         RESEARCH_ASSESSMENT_RECONCILIATION_REASON_CODE,
         RESEARCH_ASSESSMENT_RECONCILIATION_STAGE,
       ]);
@@ -392,7 +414,7 @@ describe("isolated research assessment Jobs summary read model", () => {
         TENANT,
         job.id,
         begun.run.id,
-        () => RECOVERY_NOW_MS,
+        () => reconciledAt,
       ),
     ).toEqual(explicit);
   });
@@ -520,6 +542,156 @@ describe("isolated research assessment Jobs summary read model", () => {
       },
     });
     expectSafePlainSummary(read, [job.instruction, record.run.leaseOwner ?? ""]);
+  });
+
+  it("returns fixed Not started only for the exact exhausted claimed state and fails closed on malformed exhausted variants", async () => {
+    const { database, sqlite } = assessmentDatabase();
+    seedTwoTenants(sqlite);
+    const job = await createManualJob(database);
+    const record = await admitOnly(database, job, "summary-exhausted", "summary-owner-exhausted");
+    sqlite
+      .prepare("UPDATE content_job_runs SET attempt = ? WHERE id = ?")
+      .run(RESEARCH_ASSESSMENT_MAX_ATTEMPTS, record.run.id);
+    const outcomes = await recoverExpiredResearchAssessments(
+      { database },
+      {
+        send: async () => {
+          throw new Error("exhausted run must not send");
+        },
+        now: () => LEASE_EXPIRED_MS,
+      },
+    );
+    expect(outcomes).toEqual([
+      expect.objectContaining({ runId: record.run.id, state: "exhausted" }),
+    ]);
+
+    const read = await readResearchAssessmentJobSummary(
+      database,
+      TENANT,
+      job.id,
+      record.run.id,
+      () => LEASE_EXPIRED_MS,
+    );
+    expect(read).toEqual({
+      state: "available",
+      summary: {
+        status: "recovery_exhausted",
+        title: "Not started",
+        detail:
+          "The Editorial research assessment could not be started and was not run. No recommendation is available.",
+      },
+    });
+    if (read.state === "available") {
+      expect(RESEARCH_ASSESSMENT_JOB_SUMMARY_STATUSES).toContain(read.summary.status);
+      expectSafePlainSummary(read, [
+        RESEARCH_ASSESSMENT_RECOVERY_EXHAUSTED_REASON_CODE,
+        record.run.id,
+        record.run.leaseOwner ?? "",
+        record.intent.ownerId,
+      ]);
+    }
+
+    const createExhausted = async (requestId: string, leaseOwner: string) => {
+      const variantJob = await createManualJob(database);
+      const admitted = await admitOnly(database, variantJob, requestId, leaseOwner);
+      sqlite
+        .prepare("UPDATE content_job_runs SET attempt = ? WHERE id = ?")
+        .run(RESEARCH_ASSESSMENT_MAX_ATTEMPTS, admitted.run.id);
+      const variantOutcomes = await recoverExpiredResearchAssessments(
+        { database },
+        { send: async () => undefined, now: () => LEASE_EXPIRED_MS },
+      );
+      const exhausted = variantOutcomes.find((entry) => entry.runId === admitted.run.id);
+      expect(exhausted?.state).toBe("exhausted");
+      return { job: variantJob, record: admitted };
+    };
+    const variants: Array<{ label: string; apply: (runId: string) => void }> = [
+      {
+        label: "held outcome",
+        apply: (runId) => {
+          sqlite.prepare("UPDATE content_job_runs SET outcome = 'held' WHERE id = ?").run(runId);
+        },
+      },
+      {
+        label: "wrong reason code",
+        apply: (runId) => {
+          sqlite
+            .prepare("UPDATE content_job_runs SET reason_code = 'queue_unavailable' WHERE id = ?")
+            .run(runId);
+        },
+      },
+      {
+        label: "lease owner still present",
+        apply: (runId) => {
+          sqlite
+            .prepare("UPDATE content_job_runs SET lease_owner = 'rogue-owner' WHERE id = ?")
+            .run(runId);
+        },
+      },
+      {
+        label: "lease expiry still present",
+        apply: (runId) => {
+          sqlite
+            .prepare("UPDATE content_job_runs SET lease_expires_at = ? WHERE id = ?")
+            .run(isoInstant(LEASE_EXPIRED_MS + RESEARCH_ASSESSMENT_LEASE_MS), runId);
+        },
+      },
+      {
+        label: "pinned dispatch present",
+        apply: (runId) => {
+          sqlite
+            .prepare(
+              "UPDATE content_job_runs SET research_assessment_dispatch_json = ? WHERE id = ?",
+            )
+            .run(VALID_DISPATCH_JSON, runId);
+        },
+      },
+      {
+        label: "result present",
+        apply: (runId) => {
+          sqlite
+            .prepare("UPDATE content_job_runs SET research_assessment_result_json = ? WHERE id = ?")
+            .run(VALID_RESULT_JSON, runId);
+        },
+      },
+      {
+        label: "missing finished timestamp",
+        apply: (runId) => {
+          sqlite.prepare("UPDATE content_job_runs SET finished_at = NULL WHERE id = ?").run(runId);
+        },
+      },
+      {
+        label: "invalid finished timestamp",
+        apply: (runId) => {
+          sqlite
+            .prepare("UPDATE content_job_runs SET finished_at = 'not-a-date' WHERE id = ?")
+            .run(runId);
+        },
+      },
+      {
+        label: "inflight stage with failed outcome",
+        apply: (runId) => {
+          sqlite
+            .prepare("UPDATE content_job_runs SET stage = ? WHERE id = ?")
+            .run(RESEARCH_ASSESSMENT_RECONCILIATION_STAGE, runId);
+        },
+      },
+    ];
+    for (const [index, variant] of variants.entries()) {
+      const fixture = await createExhausted(
+        `summary-exhausted-bad-${index}`,
+        `summary-owner-bad-${index}`,
+      );
+      variant.apply(fixture.record.run.id);
+      const badRead = await readResearchAssessmentJobSummary(
+        database,
+        TENANT,
+        fixture.job.id,
+        fixture.record.run.id,
+        () => LEASE_EXPIRED_MS,
+      );
+      expect(badRead, variant.label).toEqual({ state: "rejected", reason: "inconsistent_state" });
+    }
   });
 
   it("fails closed on inconsistent stage, outcome, result or dispatch combinations", async () => {

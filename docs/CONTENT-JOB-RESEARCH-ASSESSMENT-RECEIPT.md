@@ -98,8 +98,9 @@ type ResearchAssessmentReceiptLoadResult =
   the summary title in the status badge), never the raw summary status code, persisted reason
   code, stage, intent, dispatch/lease data, assignment/profile IDs, digests, findings, tokens,
   execution id, job id, customer id, timestamps or internal JSON. This includes the safe
-  `dispatch_failed` / "Not started" summary for a durable failed dispatch (tone `failed`), which
-  never claims queued/assessing or a recommendation.
+  `dispatch_failed` / "Not started" summary for a durable failed dispatch and the
+  `recovery_exhausted` / "Not started" summary for bounded claimed recovery exhaustion (both tone
+  `failed`), which never claim queued/assessing or a recommendation.
 - Has no forms, buttons, links, inputs or generic generation/approval/delivery controls. It cannot
   start a run, resume generation, approve, verify or deliver.
 - For missing/foreign/unavailable ids it renders one identical neutral panel: “This assessment
@@ -119,10 +120,14 @@ In `apps/web/src/app/c/[customerId]/jobs/[jobId]/page.tsx`:
   link; no raw assessment stage/reason/detail is shown. This works on a pre-migration database.
 - If `searchParams.assessment` is present, the page opens the database, maps an ambiguous array to
   null, calls `loadResearchAssessmentReceipt(database, customerId, jobId, executionId)`, and
-  returns early before the generic job/runs loader. It renders only
+  returns early before the generic job/runs loader. The exact receipt renders the fixed
+  `recovery_exhausted` / "Not started" copy for an exhausted claimed run (failed,
+  `attempts_exhausted`, cleared lease, null dispatch/result, valid finished timestamp) with no raw
+  code and no refresh; malformed exhausted variants render the same unavailable panel as other
+  inconsistent states. It renders only
   `ResearchAssessmentReceipt` inside `ops-workspace`; existing `RefreshWhile ms={10000}` is
   rendered only when the available status is `queued` or `assessing` (not for terminal
-  `dispatch_failed`).
+  `dispatch_failed` or `recovery_exhausted`).
 - No generic Run now/resume/pause/approval/delivery controls, job definition table, execution
   history or artifact panels are rendered in that branch.
 - Array, empty, `all`, missing and foreign ids all render the same unavailable receipt panel with
@@ -145,8 +150,8 @@ fixture SQL and proves:
   empty, non-assessment and inconsistent state all return the same `unavailable` result and the
   exact same neutral markup with no existence hint or identifier;
 - every allowlisted status renders its fixed copy with the expected existing Jobs tone and no
-  forms/buttons/links/raw reasons/internal data, including `dispatch_failed` / "Not started" with
-  the `failed` tone.
+  forms/buttons/links/raw reasons/internal data, including `dispatch_failed` and
+  `recovery_exhausted` / "Not started" with the `failed` tone.
 
 `apps/web/tests/content-job-research-assessment-page.test.tsx` imports and calls the actual Next
 page function with mocked auth/db and real disposable D1 (plus a plain pre-migration migrated
@@ -159,6 +164,8 @@ database) and proves:
 - ambiguous array, empty, `all`, missing, foreign-tenant and other-job executions render the exact
   same unavailable page with no generic controls or identifiers;
 - an unauthorized `requireAccess` rejection happens before any `db()` read;
+- an exact exhausted claimed run renders fixed "Not started" through the actual page with no
+  refresh/raw code, while malformed exhausted variants render the unavailable panel;
 - a pre-migration database with no proposed columns still renders ordinary job pages and fails
   closed on an assessment query without throwing.
 

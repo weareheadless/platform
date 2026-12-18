@@ -168,13 +168,15 @@ The router is isolated and unregistered. Before production queue wiring:
 2. `worker.mjs`/queue consumer must validate and call this router (or equivalent) before any
    generic `runContentJob` call; it must not run both executors or retry a post-start assessment.
 3. Production must supply the real `ResearchAssessmentExecutorDeps` (provider/Editorial clients,
-   trusted scoped assignment/receipt reads, fresh clock) and authoritative explicit recovery lease
-   plumbing from the recovery result.
+   trusted scoped assignment/receipt reads, fresh clock). The isolated bounded recovery service
+   (`docs/CONTENT-JOB-RESEARCH-ASSESSMENT-RECOVERY.md`) directly reconciles expired inflight rows
+   without enqueue; if a crash-after-rotation delivery still reaches the router, explicit recovery
+   credentials must come only from the authoritative persisted recovery result.
 4. Generic manual claim, recovery/sweep, generic executor, dispatch/dispatch-failure, approval,
    delivery reconciliation, observation resume, scheduled-drafts, sweep shadow and monitoring now
    share alias-safe assessment stage/occurrence marker exclusions (see
-   `docs/CONTENT-JOB-RESEARCH-ASSESSMENT-GENERIC-EXCLUSIONS.md`); a dedicated assessment recovery
-   path and the Worker/queue router wiring are still required before activation. Generic Jobs
-   list/detail latest, counts/history and separate assessment link are implemented in the generic
-   exclusions doc; no shared Worker/scheduler/queue edit, numbered migration or activation is part
-   of this slice.
+   `docs/CONTENT-JOB-RESEARCH-ASSESSMENT-GENERIC-EXCLUSIONS.md`); the bounded assessment recovery
+   service is isolated/unregistered and Worker/queue router wiring is still required before
+   activation. Generic Jobs list/detail latest, counts/history and separate assessment link are
+   implemented in the generic exclusions doc; no shared Worker/scheduler/queue edit, numbered
+   migration or activation is part of this slice.

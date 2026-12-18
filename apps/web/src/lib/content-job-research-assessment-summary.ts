@@ -19,6 +19,7 @@ import {
   RESEARCH_ASSESSMENT_HELD_STAGE,
   RESEARCH_ASSESSMENT_INFLIGHT_STAGE,
   RESEARCH_ASSESSMENT_RECONCILIATION_STAGE,
+  RESEARCH_ASSESSMENT_RECOVERY_EXHAUSTED_REASON_CODE,
   readResearchAssessmentRunForCustomer,
   type ResearchAssessmentRunRecord,
 } from "./content-job-research-assessment";
@@ -27,6 +28,7 @@ export const RESEARCH_ASSESSMENT_JOB_SUMMARY_STATUSES = [
   "queued",
   "assessing",
   "dispatch_failed",
+  "recovery_exhausted",
   "reconciliation_required",
   "new",
   "update_existing",
@@ -63,6 +65,11 @@ const SUMMARY_COPY: Readonly<
     title: "Not started",
     detail:
       "The Editorial research assessment could not be queued and was not run. No recommendation is available.",
+  },
+  recovery_exhausted: {
+    title: "Not started",
+    detail:
+      "The Editorial research assessment could not be started and was not run. No recommendation is available.",
   },
   reconciliation_required: {
     title: "Interrupted",
@@ -119,6 +126,20 @@ function consistentStatus(
       // held/queue_unavailable before any worker begins. It is a truthful terminal non-start,
       // never queued or assessing. Generic dispatchContentJob refuses assessment rows entirely.
       return "dispatch_failed";
+    }
+    if (
+      run.outcome === "failed" &&
+      run.reasonCode === RESEARCH_ASSESSMENT_RECOVERY_EXHAUSTED_REASON_CODE &&
+      run.finishedAt !== null &&
+      Number.isFinite(Date.parse(run.finishedAt)) &&
+      run.leaseOwner === null &&
+      run.leaseExpiresAt === null &&
+      result === null &&
+      dispatch === null
+    ) {
+      // Bounded recovery exhausted a never-started claimed run. This is a truthful fixed
+      // "Not started" terminal state, never queued, assessing, succeeded or a recommendation.
+      return "recovery_exhausted";
     }
     // A pre-start run can be expired while waiting for pickup and still remains queued.
     if (run.outcome !== "running" || result !== null || dispatch !== null) return null;

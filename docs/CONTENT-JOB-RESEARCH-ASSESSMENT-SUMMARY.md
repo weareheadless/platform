@@ -73,6 +73,7 @@ a draft was created, verified, approved or published.
 | `queued` | Queued | The Editorial research assessment is waiting to start. |
 | `assessing` | Assessing | The Editorial research assessment is in progress. |
 | `dispatch_failed` | Not started | The Editorial research assessment could not be queued and was not run. No recommendation is available. |
+| `recovery_exhausted` | Not started | The Editorial research assessment could not be started and was not run. No recommendation is available. |
 | `reconciliation_required` | Interrupted | The Editorial research assessment was interrupted and needs reconciliation. No recommendation is available yet. |
 | `new` | Editorial suggests new content | Editorial's research assessment suggests new coverage for this topic. |
 | `update_existing` | Editorial suggests an update | Editorial's research assessment suggests updating existing content. |
@@ -94,6 +95,13 @@ The summary maps only these persisted states, using the trusted clock sampled af
   assessment rows entirely. The safe summary is `dispatch_failed` / "Not started" and never claims
   queued, assessing, generation or a recommendation. A claimed held row without those exact fields
   still fails closed.
+- **Not started / recovery exhausted:** stage `research_assessment_claimed`, outcome `failed`,
+  reason code `attempts_exhausted`, parseable `finishedAt`, lease owner and expiry both `null`,
+  dispatch `null` and result `null`. This is the truthful terminal state written by bounded
+  recovery when a never-started claimed run exhausts attempts; any other failed/claimed combination,
+  wrong code, non-null lease/dispatch/result, missing/invalid finished timestamp or wrong stage fails
+  closed as `inconsistent_state`. The exact receipt renders the fixed "Not started" copy with no
+  raw code and no refresh.
 - **Assessing:** stage `research_assessment_inflight`, outcome `running`, result `null`, pinned
   dispatch present, current run lease owner/attempt/expiry equal to the pinned dispatch, lease
   expiry is a parseable timestamp, and `leaseExpiresAt > nowMs`.
@@ -123,6 +131,10 @@ fixture SQL and proves:
   queued lease remaining waiting for pickup;
 - dispatch failure from the assessment-specific CAS maps to the fixed `dispatch_failed` / "Not started"
   summary while claimed held rows missing the exact durable failure markers still fail closed;
+- bounded recovery exhaustion maps only the exact claimed/failed/`attempts_exhausted`/cleared-lease/
+  null-dispatch/null-result state to fixed `recovery_exhausted` / "Not started", and every malformed
+  exhausted variant (wrong outcome/reason/stage, lease still present, dispatch/result present,
+  missing/invalid finished timestamp) fails closed as `inconsistent_state`;
 - wrong customer, wrong job, wrong run, empty identifier and non-assessment run rejection as
   `not_found`;
 - post-start recovery re-leased inflight and explicit reconciliation-required hold both return
@@ -187,8 +199,10 @@ Remaining activation work (not part of this slice):
 
 1. Add/review the numbered migration containing the proposed additive assessment columns/triggers
    and complete the activation guards in the persistence and executor docs (dedicated assessment
-   recovery, Worker/queue router wiring). Generic claim/recovery/executor/dispatch/approval/
-   delivery/resume, scheduled-drafts, sweep shadow and monitoring exclusions are now in place; see
+   recovery wiring, Worker/queue router wiring). The isolated bounded recovery service exists in
+   `docs/CONTENT-JOB-RESEARCH-ASSESSMENT-RECOVERY.md` but is unregistered; generic
+   claim/recovery/executor/dispatch/approval/delivery/resume, scheduled-drafts, sweep shadow and
+   monitoring exclusions are in place; see
    `docs/CONTENT-JOB-RESEARCH-ASSESSMENT-GENERIC-EXCLUSIONS.md`.
 2. Do not register a jobs/scheduler/Worker/queue path for assessment writes until those guards and
    migration are in place. The page query is read-only; it never starts a run, approves or

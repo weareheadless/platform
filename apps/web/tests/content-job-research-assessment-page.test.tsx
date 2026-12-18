@@ -39,6 +39,7 @@ import {
   type ContentJob,
 } from "@/lib/content-jobs";
 import {
+  RESEARCH_ASSESSMENT_LEASE_MS,
   RESEARCH_ASSESSMENT_RESULT_SCHEMA,
   admitResearchAssessmentRun,
   beginResearchAssessmentAttempt,
@@ -48,6 +49,10 @@ import {
   type ResearchAssessmentResult,
   type ResearchAssessmentRunRecord,
 } from "@/lib/content-job-research-assessment";
+import {
+  RESEARCH_ASSESSMENT_MAX_ATTEMPTS,
+  recoverExpiredResearchAssessments,
+} from "@/lib/content-job-research-assessment-recovery";
 import type { D1Database } from "@/lib/d1";
 import { seedTenant, testDatabase } from "./fixtures/fake-d1";
 
@@ -352,6 +357,148 @@ describe("Jobs job-detail assessment receipt query", () => {
     expect(newerHtml).toContain("Queued");
     expect(newerHtml).toContain('data-refresh-while="10000"');
     expect(newerHtml).not.toContain("Editorial suggests no action");
+  });
+
+  it("renders the exact exhausted claimed run as fixed Not started without refresh and fails closed on malformed exhausted states", async () => {
+    const { database, sqlite } = assessmentDatabase();
+    seedTwoTenants(sqlite);
+    const recoveryNowMs = NOW_MS + RESEARCH_ASSESSMENT_LEASE_MS + 1;
+    const dispatchJson = JSON.stringify({
+      schemaVersion: "platform-research-assessment-dispatch/1",
+      leaseOwner: "page-exhausted-owner",
+      attempt: 1,
+      leaseExpiresAt: new Date(NOW_MS + RESEARCH_ASSESSMENT_LEASE_MS).toISOString(),
+    });
+    const resultJson = JSON.stringify({
+      schemaVersion: RESEARCH_ASSESSMENT_RESULT_SCHEMA,
+      decision: "skip",
+      reason: "skip_coverage_current",
+    });
+    const createExhausted = async (requestId: string) => {
+      const job = await createManualJob(database);
+      const record = await admitOnly(database, job, requestId, `page-owner-${requestId}`);
+      sqlite
+        .prepare("UPDATE content_job_runs SET attempt = ? WHERE id = ?")
+        .run(RESEARCH_ASSESSMENT_MAX_ATTEMPTS, record.run.id);
+      const outcomes = await recoverExpiredResearchAssessments(
+        { database },
+        {
+          send: async () => {
+            throw new Error("exhausted run must not send");
+          },
+          now: () => recoveryNowMs,
+        },
+      );
+      const outcome = outcomes.find((entry) => entry.runId === record.run.id);
+      expect(outcome?.state).toBe("exhausted");
+      if (!outcome || outcome.state !== "exhausted") throw new Error("fixture not exhausted");
+      return { job, record: outcome.record };
+    };
+
+    const valid = await createExhausted("page-exhausted");
+    const validHtml = await renderJobPage(database, TENANT, valid.job.id, {
+      assessment: valid.record.run.id,
+    });
+    expect(validHtml).toContain("Not started");
+    expect(validHtml).toContain(
+      "The Editorial research assessment could not be started and was not run. No recommendation is available.",
+    );
+    expect(validHtml).not.toContain("data-refresh-while");
+    expect(validHtml).not.toContain("Queued");
+    expect(validHtml).not.toContain("Assessing");
+    expect(validHtml).not.toContain("attempts_exhausted");
+    expect(validHtml).not.toContain("research_assessment_claimed");
+    expect(validHtml).not.toContain("recovery_exhausted");
+    expectReceiptOnlyMarkup(validHtml, [
+      TENANT,
+      SITE,
+      valid.job.id,
+      valid.record.run.id,
+      valid.record.run.reasonCode ?? "",
+      valid.record.run.stage,
+      valid.record.run.leaseOwner ?? "",
+      "attempts_exhausted",
+    ]);
+
+    const malformedCases: Array<{ label: string; apply: (runId: string) => void }> = [
+      {
+        label: "non-null lease owner",
+        apply: (runId) => {
+          sqlite
+            .prepare("UPDATE content_job_runs SET lease_owner = 'rogue-owner' WHERE id = ?")
+            .run(runId);
+        },
+      },
+      {
+        label: "non-null lease expiry",
+        apply: (runId) => {
+          sqlite
+            .prepare("UPDATE content_job_runs SET lease_expires_at = ? WHERE id = ?")
+            .run("2099-01-01T00:00:00.000Z", runId);
+        },
+      },
+      {
+        label: "pinned dispatch present",
+        apply: (runId) => {
+          sqlite
+            .prepare(
+              "UPDATE content_job_runs SET research_assessment_dispatch_json = ? WHERE id = ?",
+            )
+            .run(dispatchJson, runId);
+        },
+      },
+      {
+        label: "result present",
+        apply: (runId) => {
+          sqlite
+            .prepare("UPDATE content_job_runs SET research_assessment_result_json = ? WHERE id = ?")
+            .run(resultJson, runId);
+        },
+      },
+      {
+        label: "wrong outcome",
+        apply: (runId) => {
+          sqlite.prepare("UPDATE content_job_runs SET outcome = 'held' WHERE id = ?").run(runId);
+        },
+      },
+      {
+        label: "wrong reason code",
+        apply: (runId) => {
+          sqlite
+            .prepare("UPDATE content_job_runs SET reason_code = 'queue_unavailable' WHERE id = ?")
+            .run(runId);
+        },
+      },
+      {
+        label: "missing finished timestamp",
+        apply: (runId) => {
+          sqlite.prepare("UPDATE content_job_runs SET finished_at = NULL WHERE id = ?").run(runId);
+        },
+      },
+      {
+        label: "wrong stage",
+        apply: (runId) => {
+          sqlite
+            .prepare("UPDATE content_job_runs SET stage = 'research_assessment_inflight' WHERE id = ?")
+            .run(runId);
+        },
+      },
+    ];
+    for (const [index, entry] of malformedCases.entries()) {
+      const malformed = await createExhausted(`page-exhausted-bad-${index}`);
+      entry.apply(malformed.record.run.id);
+      const html = await renderJobPage(database, TENANT, malformed.job.id, {
+        assessment: malformed.record.run.id,
+      });
+      expect(html, entry.label).toBe(UNAVAILABLE_PAGE);
+      expect(html, entry.label).not.toContain("data-refresh-while");
+      expectReceiptOnlyMarkup(html, [
+        malformed.job.id,
+        malformed.record.run.id,
+        malformed.record.run.reasonCode ?? "",
+        "attempts_exhausted",
+      ]);
+    }
   });
 
   it("rejects ambiguous arrays, empty, all, missing and foreign ids uniformly through the page without generic controls", async () => {

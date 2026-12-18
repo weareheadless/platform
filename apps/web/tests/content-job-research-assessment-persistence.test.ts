@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import {
   approveContentJobArtifact,
@@ -38,8 +38,11 @@ import {
   type ResearchAssessmentProviderAssignment,
   type ResearchAssessmentResult,
 } from "@/lib/content-job-research-assessment";
+import {
+  recoverExpiredResearchAssessments,
+  type ResearchAssessmentLeaseRotationDiagnostic,
+} from "@/lib/content-job-research-assessment-recovery";
 import { CmsDestination, FakeEditorial, FakeProvider, depsFor } from "./fixtures/content-jobs-fakes";
-import { recoverAssessmentRunForTest } from "./helpers/assessment_recovery";
 import { seedTenant, testDatabase } from "./fixtures/fake-d1";
 
 /**
@@ -678,19 +681,32 @@ describe("isolated research assessment persistence", () => {
       ),
     ).toEqual({ state: "rejected", reason: "stage_mismatch" });
 
-    // Generic recovery excludes assessment runs; an assessment-specific re-lease is simulated.
+    // Generic recovery excludes assessment runs; the bounded assessment recovery service requeues
+    // the expired never-started claimed run with one atomic lease CAS.
     const genericRecovered = await recoverExpiredExecutions(database, LEASE_EXPIRED_MS);
     expect(genericRecovered).toEqual([]);
     expect(
       await readResearchAssessmentRunForCustomer(database, TENANT, job.id, run.id),
     ).toEqual(admitted.record);
-    const recovered = await recoverAssessmentRunForTest(database, run.id, LEASE_EXPIRED_MS);
-    expect(recovered).not.toBeNull();
-    if (!recovered) return;
-    const recoveredOwner = recovered.leaseOwner;
-    const recoveredLeaseExpiresAt = recovered.run.leaseExpiresAt ?? "";
+    const sent: ContentJobMessage[] = [];
+    const recoveryOutcomes = await recoverExpiredResearchAssessments(
+      { database },
+      {
+        send: async (message) => {
+          sent.push(message);
+        },
+        now: () => LEASE_EXPIRED_MS,
+      },
+    );
+    expect(recoveryOutcomes).toHaveLength(1);
+    const recoveryOutcome = recoveryOutcomes[0]!;
+    expect(recoveryOutcome.state).toBe("requeued");
+    if (recoveryOutcome.state !== "requeued") return;
+    const recoveredOwner = recoveryOutcome.leaseOwner;
+    const recoveredLeaseExpiresAt = recoveryOutcome.record.run.leaseExpiresAt ?? "";
     expect(recoveredOwner).toMatch(/^recover:/);
-    expect(recovered.run).toMatchObject({
+    expect(sent).toEqual([queueMessage(recoveryOutcome.record.run, recoveredOwner)]);
+    expect(recoveryOutcome.record.run).toMatchObject({
       id: run.id,
       stage: RESEARCH_ASSESSMENT_CLAIMED_STAGE,
       outcome: "running",
@@ -854,20 +870,43 @@ describe("isolated research assessment persistence", () => {
     expect(
       await readResearchAssessmentRunForCustomer(database, TENANT, job.id, run.id),
     ).toEqual(begun.record);
-    const recovered = await recoverAssessmentRunForTest(database, run.id, LEASE_EXPIRED_MS);
-    expect(recovered).not.toBeNull();
-    if (!recovered) return;
-    const recoveryOwner = recovered.leaseOwner;
-    const recoveryLeaseExpiresAt = recovered.run.leaseExpiresAt ?? "";
+    // Crash immediately after the assessment recovery CAS rotates the expired inflight lease.
+    // The row is re-leased, pending direct reconciliation, with no queue send or external call.
+    let rotated: ResearchAssessmentLeaseRotationDiagnostic | null = null;
+    const crashedSend = vi.fn();
+    const crashedOutcomes = await recoverExpiredResearchAssessments(
+      { database },
+      {
+        send: crashedSend,
+        now: () => LEASE_EXPIRED_MS,
+        afterLeaseRotation: (entry) => {
+          rotated = entry;
+          throw new Error("simulated crash after lease rotation");
+        },
+      },
+    );
+    expect(crashedSend).not.toHaveBeenCalled();
+    expect(crashedOutcomes).toEqual([
+      expect.objectContaining({ runId: run.id, state: "skipped", reason: "persist_failed" }),
+    ]);
+    expect(rotated).not.toBeNull();
+    if (!rotated) return;
+    const recoveryLease = rotated as ResearchAssessmentLeaseRotationDiagnostic;
+    const recoveryOwner = recoveryLease.leaseOwner;
+    const recoveryLeaseExpiresAt = recoveryLease.leaseExpiresAt;
     expect(recoveryOwner).toMatch(/^recover:/);
     expect(recoveryOwner).not.toBe("assessment-owner-3");
-    expect(recovered.run).toMatchObject({
+    expect(recoveryLease).toMatchObject({
+      stage: "inflight",
+      attempt: 2,
+    });
+    const afterRecovery = await readResearchAssessmentRunForCustomer(database, TENANT, job.id, run.id);
+    expect(afterRecovery?.run).toMatchObject({
       id: run.id,
       stage: RESEARCH_ASSESSMENT_INFLIGHT_STAGE,
       outcome: "running",
       attempt: 2,
     });
-    const afterRecovery = await readResearchAssessmentRunForCustomer(database, TENANT, job.id, run.id);
     expect(afterRecovery?.dispatch).toEqual(pinnedDispatch);
     expect(afterRecovery?.result).toBeNull();
     expect(afterRecovery?.intent).toEqual(intent);
