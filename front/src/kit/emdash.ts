@@ -85,6 +85,20 @@ const NO_HINT = {};
 const V2_ONLY = (method: string, option: string) =>
 	`${method} option "${option}" requires content contract v2: declare "contentContract": "content-v2" in the front's package.json and rebuild it`;
 
+/**
+ * SITE-STANDARD rules 1 and 2: page copy, design/theme and site-wide code are the front's source,
+ * never CMS entries. A front that asks the engine for one of these collections is refused at
+ * build time (packages/sites/src/front-artifact.ts) and gets no answer here either.
+ */
+export const FORBIDDEN_CMS_COLLECTIONS = ["pages", "theme", "code"] as const;
+function refuseForbiddenCollection(method: string, collection: string): void {
+	if ((FORBIDDEN_CMS_COLLECTIONS as readonly string[]).includes(collection)) {
+		throw new Error(
+			`${method}: "${collection}" is not a CMS collection in this site standard; page copy, theme and code live in the front's source`,
+		);
+	}
+}
+
 export async function getSiteSettings(): Promise<SiteSettings> {
 	return (await siteOnce<{ settings: SiteSettings }>()).settings;
 }
@@ -97,6 +111,7 @@ export async function getMenuWithCacheHint(name: string) {
 }
 
 export async function getEmDashEntry<T = Record<string, any>>(collection: string, slug: string, options: EntryOptions = {}) {
+	refuseForbiddenCollection("getEmDashEntry", collection);
 	if (IS_CONTENT_V2) {
 		const { entry } = await v1<{ entry: RawV2Entry<T> | null }>("entry", { collection, slug, ...(options.locale !== undefined ? { locale: options.locale } : {}) });
 		return { entry: v2EntryOf(entry), error: undefined, cacheHint: NO_HINT };
@@ -107,6 +122,7 @@ export async function getEmDashEntry<T = Record<string, any>>(collection: string
 }
 
 export async function getEmDashCollection<T = Record<string, any>>(collection: string, options: CollectionOptions = {}) {
+	refuseForbiddenCollection("getEmDashCollection", collection);
 	if (IS_CONTENT_V2) {
 		const args: Record<string, unknown> = { collection };
 		for (const key of ["locale", "where", "orderBy", "limit", "cursor", "offset"] as const) {

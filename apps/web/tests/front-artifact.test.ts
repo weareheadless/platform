@@ -121,6 +121,25 @@ describe("a build is packaged only when it is a front", () => {
     await expect(packageFront({ dist })).rejects.toThrow(/development content reader/);
   });
 
+  it("refuses a front that reads page copy, theme or code from the CMS", async () => {
+    const { dist } = await build({
+      modules: { "entry.mjs": `const page = await getEmDashEntry("pages", "home");\n${FRONT_ENTRY}` },
+    });
+    await expect(packageFront({ dist })).rejects.toThrow(/reads page copy, design or code from the CMS/);
+    for (const [collection, call] of [
+      ["theme", `getEmDashCollection("theme")`],
+      ["code", `v1("entry", { collection: "code", slug: "site" })`],
+    ] as const) {
+      const built = await build({ modules: { "entry.mjs": `const value = await ${call};\n${FRONT_ENTRY}` } });
+      await expect(packageFront({ dist: built.dist })).rejects.toThrow(/reads page copy, design or code from the CMS/);
+    }
+    // A collection read (products, posts, faqs, testimonials, listings) remains allowed.
+    const allowed = await build({
+      modules: { "entry.mjs": `const items = await getEmDashCollection("products");\n${FRONT_ENTRY}` },
+    });
+    await expect(packageFront({ dist: allowed.dist })).resolves.toMatchObject({ version: expect.any(String) });
+  });
+
   it("refuses a build that does not say which contract it reads", async () => {
     const { dist } = await build({ contract: null });
     await expect(packageFront({ dist })).rejects.toThrow(/does not say which content contract it reads/);

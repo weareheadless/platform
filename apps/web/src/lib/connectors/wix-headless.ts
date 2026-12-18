@@ -26,7 +26,7 @@ export type WixCapabilities = {
   pageCopy: "deploy";
   content: ["cms", "blog", "media"];
   itemSeo: true;
-  siteText: true;
+  siteText: false;
   codeRead: true;
   pageSeo: false;
   publish: "release";
@@ -40,7 +40,7 @@ export const WIX_CAPABILITIES: WixCapabilities = {
   pageCopy: "deploy",
   content: ["cms", "blog", "media"],
   itemSeo: true,
-  siteText: true,
+  siteText: false,
   codeRead: true,
   pageSeo: false,
   publish: "release",

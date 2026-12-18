@@ -95,12 +95,40 @@ const EMDASH_READ = new Set([
   "revision_list",
 ]);
 
+/**
+ * SITE-STANDARD rules 1 and 2: page copy, design/theme and site-wide code are the front's source,
+ * never CMS entries. The assistant's CMS write tools refuse these collections; a page edit is a
+ * code edit through the workspace and the owner's press.
+ */
+export const FORBIDDEN_CMS_COLLECTIONS = new Set(["pages", "theme", "code"]);
+const CMS_WRITE_TOOLS = new Set([
+  "content_create",
+  "content_update",
+  "content_duplicate",
+  "content_discard_draft",
+  "content_delete",
+  "content_publish",
+  "content_unpublish",
+  "menu_set_items",
+  "menu_update",
+]);
+
+export function refuseNonCollectionWrite(tool: string, args: Record<string, unknown>): void {
+  if (!CMS_WRITE_TOOLS.has(tool)) return;
+  const collection = typeof args.collection === "string" ? args.collection : "";
+  if (collection && FORBIDDEN_CMS_COLLECTIONS.has(collection)) {
+    throw new Error(
+      `"${collection}" is not a CMS collection in this site standard: page copy, theme and code are the site's source. Change them as a code edit (preview, then the owner's press), not as a CMS entry.`,
+    );
+  }
+}
+
 const EMDASH_CAPABILITIES: Capabilities = {
   pages: "read",
-  pageCopy: "write",
-  content: ["pages", "products", "posts", "faqs", "testimonials"],
+  pageCopy: "deploy",
+  content: ["products", "posts", "faqs", "testimonials", "listings", "places", "signals", "datasets"],
   itemSeo: true,
-  siteText: true,
+  siteText: false,
   codeRead: false,
   pageSeo: true,
   publish: "api",
@@ -253,12 +281,10 @@ const CODE_TOOLS: ToolSpec[] = [
 const WIX_READ = new Set(["page_list", "page_read", "schema_list_collections", "content_list", "content_get", "blog_list", "media_list", "search", "code_tree", "code_read"]);
 
 /** The one paragraph the model is given about this provider. Exported so a test can pin it. */
-export const WIX_NOTE = `This site is on Wix Headless. Its pages are built from code, so their text, layout and routes are a release, not an edit: say plainly that a page-text change needs the site's code. What you can change here is the site's CMS, and nothing you write there is live yet: every change is held for the owner, drawn on the page she already looks at, and applied only when she approves it. So say it is ready for her to look at and approve — never that it is done or live:
-- The header's own words. The collection "SiteText" holds one row per piece: key "wordmark" (the name beside the mark), key "tagline" (the first half of the line under it, e.g. "Real estate") and key "place" (the second half, e.g. "Riviera Maya"). Every row has "en" and "es". Read it with content_list, then content_update the row with the new words: that is the owner's header change, drawn at once and applied when she approves it, with no release. Fill both languages; a row with only one filled shows that language on both sites rather than the old words.
-- Everything else in the CMS: items can be created, updated and published.
+export const WIX_NOTE = `This site is on Wix Headless. Its pages and its header are built from code, so their text, layout and routes are a release, not an edit: say plainly that a page-text or header change needs the site's code. What you can change here is the site's CMS collections, and nothing you write there is live yet: every change is held for the owner, drawn on the page she already looks at, and applied only when she approves it. So say it is ready for her to look at and approve — never that it is done or live: items can be created, updated and published.
 The code that draws the pages is in this site's repository, and it is readable here: code_tree lists its files and code_read opens one with line numbers. Read it before you say how anything is built or why it looks the way it does — the header, the menu, a breakpoint, a section. Name the file and the lines, then write the change itself with code_propose: one exact replacement per file, as a pull request. Include its preview: the words the page shows now and what they become, so the owner can look at the change at once — a proposal without one shows her only the code. That is a proposal and you must say so — the site changes only when the change is released, and you must never say it is live.
 A design ask — "space the letters out", "the line under the name should fill the width", "the menu is too small on an iPad" — is one CSS rule in the file that draws it. Read that file, change the rule itself with code_propose (one exact replacement: the rule, never the whole file or the whole component), and put the new rule in \`css\` with a sentence on what looks different. The page you changed is rendered back to you, cropped to that rule, with its measurements — the same picture she sees. You are the one who can look at it, so look before you answer.
-What is NOT in the CMS: the rest of the header and the footer (the menu, the phone numbers, a new page) and every page's own copy. Those are code, and changing them needs a release. Never stop at "it can't be done here": say precisely what the code does now and what it should do instead. If the site has no repository mapped, say you cannot see the code rather than guessing.
+What is NOT in the CMS: the header and the footer (the words, the menu, the phone numbers, a new page) and every page's own copy. Those are code, and changing them needs a release. Never stop at "it can't be done here": say precisely what the code does now and what it should do instead. If the site has no repository mapped, say you cannot see the code rather than guessing.
 Blog posts can be read (blog_list, or page_read on the post's URL) but not changed yet. Never claim a page was changed when the change was to content.`;
 
 /** Said instead of the code paragraph's tools: the capability is optional per site. */
@@ -330,6 +356,7 @@ function wixConnector(database: D1Database, site: SiteRow, credential: WixCreden
   const HOLDABLE = new Set<HeldCall["tool"]>(["content_create", "content_update", "content_publish", "content_unpublish"]);
   const call = async (name: string, args: Record<string, unknown>): Promise<string> => {
     try {
+      refuseNonCollectionWrite(name, args);
       if (hooks.onHold && HOLDABLE.has(name as HeldCall["tool"])) return await hold(name as HeldCall["tool"], args);
       switch (name) {
         case "page_list": {
@@ -485,6 +512,7 @@ const EMDASH_HELD_BY_APPROVAL = new Set(["content_publish", "content_unpublish"]
  * here: a held change publishes through the draft gateway.
  */
 export function sanitizeEmdashAgentCall(name: string, args: Record<string, unknown>): Record<string, unknown> {
+  refuseNonCollectionWrite(name, args);
   if (EMDASH_HELD_BY_APPROVAL.has(name)) {
     throw new Error(`${name} is not available to the assistant: changes are saved as drafts and the owner approves them.`);
   }
@@ -523,8 +551,22 @@ function emdashConnector(site: SiteRow, token: string, tools: ToolSpec[]): Conne
     readOnly: EMDASH_READ,
     call,
     pages: async () => {
-      const listed = JSON.parse(await call("content_list", { collection: "pages", limit: 100 })) as { items?: { slug?: string }[] };
-      return (listed.items ?? []).map((page) => ({ url: `${site.url}${page.slug ?? "/"}`, path: page.slug ?? "/" }));
+      // Pages are code, not CMS entries: read them from the site's own sitemap.
+      try {
+        const response = await fetch(`${site.url}/sitemap.xml`, { signal: AbortSignal.timeout(15_000) });
+        if (!response.ok) return [];
+        const xml = await response.text();
+        const paths = new Set<string>();
+        for (const match of xml.matchAll(/<loc>\s*([^<]+?)\s*<\/loc>/gi)) {
+          try {
+            const url = new URL(match[1]!);
+            if (url.origin === new URL(site.url).origin) paths.add(url.pathname || "/");
+          } catch {}
+        }
+        return [...paths].map((path) => ({ url: `${site.url}${path}`, path }));
+      } catch {
+        return [];
+      }
     },
     page: async (url: string) => {
       const response = await fetch(url, { signal: AbortSignal.timeout(20_000) });

@@ -4,22 +4,20 @@ import { WIX_CAPABILITIES } from "@/lib/connectors/wix-headless";
 import { CODE_UNAVAILABLE_NOTE, WIX_NOTE } from "@/lib/site-connector";
 
 /**
- * The header's own words are content on this provider, and the prompt says so.
+ * Header and page text are code on every site, Wix included (SITE-STANDARD rules 1 and 2).
  *
- * The owner asked the assistant to change the line beside the logo and it answered that a header
- * is a code change. That answer was true when the words were typed into the site's Header.astro;
- * they are now rows in the Wix collection `SiteText`, which the connector already writes. The
- * note is the only place the model learns that, so it is what this test holds.
+ * The Wix note used to tell the assistant the header's words were rows in a CMS collection and
+ * could be changed with no release. They are code now: every header and page-text change is a
+ * code proposal and a release, and the note must never point the model at a CMS collection for
+ * them.
  */
 
 describe("what the prompt says about a Wix site", () => {
-  it("names the collection that holds the header's words, and both of their languages", () => {
-    expect(WIX_NOTE).toContain("SiteText");
-    expect(WIX_NOTE).toContain("wordmark");
-    expect(WIX_NOTE).toContain("tagline");
-    expect(WIX_NOTE).toContain("place");
-    expect(WIX_NOTE).toMatch(/"en" and "es"/);
-    expect(WIX_NOTE).toContain("no release");
+  it("treats the header and footer as code, never a CMS collection", () => {
+    expect(WIX_NOTE).not.toContain("SiteText");
+    expect(WIX_NOTE).toContain("header and the footer");
+    expect(WIX_NOTE).toMatch(/pages and its header are built from code/i);
+    expect(WIX_NOTE).toMatch(/page-text or header change needs the site's code/i);
   });
 
   it("says a content change is held for the owner, not live as it is written", () => {
@@ -30,8 +28,7 @@ describe("what the prompt says about a Wix site", () => {
     expect(WIX_NOTE).toMatch(/never that it is done or live/i);
   });
 
-  it("still says page copy, the menu and the footer are code", () => {
-    expect(WIX_NOTE).toContain("page-text change needs the site's code");
+  it("still says the menu and the footer are code", () => {
     expect(WIX_NOTE).toContain("menu");
     expect(WIX_NOTE).toContain("footer");
   });
@@ -45,7 +42,7 @@ describe("what the prompt says about a Wix site", () => {
   });
 
   it("reports the capability, so a refusal and a write cannot disagree", () => {
-    expect(WIX_CAPABILITIES.siteText).toBe(true);
+    expect(WIX_CAPABILITIES.siteText).toBe(false);
     expect(WIX_CAPABILITIES.pageCopy).toBe("deploy");
     expect(WIX_CAPABILITIES.codeRead).toBe(true);
   });

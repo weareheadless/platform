@@ -1,36 +1,45 @@
 ---
-import { decodeSlug, getEmDashEntry, getSeoMeta } from "emdash";
+import { decodeSlug, getSeoMeta, getSiteSettings } from "emdash";
 import Base from "../layouts/Base.astro";
 import PageView from "../components/PageView.astro";
 import { heroSeoDefaults } from "../utils/page";
 import { collectPhotoCredits } from "../kit/credit";
+import { pageOf } from "../site/pages";
 
 const slug = decodeSlug(Astro.params.slug);
 if (!slug) return Astro.rewrite("/404");
 
-const { entry: page, error, cacheHint } = await getEmDashEntry("pages", slug);
-if (error) throw error;
-if (Astro.cache?.enabled) Astro.cache.set(cacheHint);
-
+const page = pageOf(slug);
 if (!page) return Astro.rewrite("/404");
 
-const seo = getSeoMeta(page, {
+const settings = await getSiteSettings();
+const seoEntry = {
+	id: slug,
+	data: {
+		id: slug,
+		title: page.title,
+		description: page.description,
+		seo: { title: page.title, description: page.description ?? undefined },
+	},
+};
+const seo = getSeoMeta(seoEntry as never, {
 	siteUrl: Astro.url.origin,
-	path: `/${page.id}`,
-	...heroSeoDefaults(page.data.content, Astro.url.origin),
+	path: `/${slug}`,
+	...heroSeoDefaults(page.content, Astro.url.origin),
 });
+const siteTitle = typeof settings?.title === "string" ? settings.title : "";
+const title = seo.title && siteTitle ? `${seo.title}` : seo.title || page.title;
 ---
 
 <Base
-	title={seo.title}
-	pageTitle={page.data.title}
-	description={seo.description}
+	title={title}
+	pageTitle={page.title}
+	description={page.description ?? seo.description}
 	ogTitle={seo.ogTitle}
 	image={seo.ogImage}
 	canonical={seo.canonical}
 	robots={seo.robots}
-	content={{ collection: "pages", id: page.data.id, slug: page.id }}
-	photoCredits={collectPhotoCredits(page.data.content)}
+	photoCredits={collectPhotoCredits(page.content)}
 >
-	<PageView page={page} />
+	<PageView title={page.title} content={page.content} />
 </Base>

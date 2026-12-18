@@ -42,6 +42,36 @@ const CONTRACT_DECLARATION = "content-contract.txt";
  */
 const DEVELOPMENT_ONLY = ["WH_DEV_FIXTURE_MARKER", "virtual:wh-review-content"];
 
+/**
+ * SITE-STANDARD rules 1 and 2: a front's pages, design/theme and site-wide code are its own
+ * source, never entries in the CMS. Packaging refuses a build whose module source asks the
+ * content contract for one of those collections (`getEmDashEntry("pages", …)`, a direct
+ * `entry`/`entries` call with `collection: "theme"`, and so on). The pattern names the call and
+ * the collection, so incidental strings in page copy (a block field called "code") are not
+ * mistaken for a read.
+ */
+export const FORBIDDEN_CMS_READS: readonly RegExp[] = [
+	/\bgetEmDashEntry\s*\(\s*["'`](pages|theme|code)["'`]/g,
+	/\bgetEmDashCollection\s*\(\s*["'`](pages|theme|code)["'`]/g,
+	/\bv1\s*\(\s*["'`](?:entry|entries)["'`]\s*,\s*\{[^}]{0,240}\bcollection\s*:\s*["'`](pages|theme|code)["'`]/g,
+	/\bcollection\s*:\s*["'`](pages|theme|code)["'`][^}]{0,240}\bfn\s*:\s*["'`](?:entry|entries)["'`]/g,
+];
+
+export function findForbiddenCmsReads(modules: Record<string, string>): { module: string; match: string }[] {
+	const found: { module: string; match: string }[] = [];
+	for (const [name, source] of Object.entries(modules)) {
+		for (const pattern of FORBIDDEN_CMS_READS) {
+			pattern.lastIndex = 0;
+			let match: RegExpExecArray | null;
+			while ((match = pattern.exec(source)) !== null) {
+				found.push({ module: name, match: match[0].slice(0, 120) });
+				if (found.length >= 20) return found;
+			}
+		}
+	}
+	return found;
+}
+
 /** A static file as a front is stored: its content hash, and the file it was read from when it came from a build. */
 export type PackagedAsset = AssetEntry & { file?: string; bytes?: Uint8Array };
 
@@ -261,6 +291,13 @@ export async function packageFront(input: PackageFrontInput): Promise<PackagedFr
 
 	const leaked = Object.entries(modules).flatMap(([name, source]) => DEVELOPMENT_ONLY.filter((needle) => source.includes(needle)).map((needle) => `${name}: ${needle}`));
 	if (leaked.length > 0) throw new Error(`front build contains a development content reader (${leaked.slice(0, 5).join(", ")}): build front/ in a production environment, without WH_REVIEW_SNAPSHOT`);
+
+	const cmsReads = findForbiddenCmsReads(modules);
+	if (cmsReads.length > 0) {
+		throw new Error(
+			`front build reads page copy, design or code from the CMS (${cmsReads.slice(0, 5).map((hit) => `${hit.module}: ${hit.match}`).join(", ")}): page copy, theme and code are the front's source (SITE-STANDARD rules 1 and 2)`,
+		);
+	}
 
 	const seen = new Map<string, string>();
 	for (const path of Object.keys(assets)) {
