@@ -1,4 +1,4 @@
-> **Superseded (2026-12-17, ARCHITECTURE rule 7):** the preview/release path described in this document is replaced by container preview and publish; see [TENANT-FROM-ZERO.md](TENANT-FROM-ZERO.md) ("Preview and publish in the container").
+> **Updated 2026-12-18 (ARCHITECTURE rules 7 and 8):** step 6 below is current. Earlier sections (2026-12-17): the preview/release path described in this document is replaced by container preview and publish; see [TENANT-FROM-ZERO.md](TENANT-FROM-ZERO.md) ("Preview and publish in the container").
 
 # One website workspace
 
@@ -12,93 +12,82 @@ Promote the tested artifact when possible. If a provider rebuilds, verify the
 approved source tree and check the live result. A dev server is for fast edits;
 it is not proof that the production build works.
 
-## Final handoff — start here
+## Final handoff — start here (step 6, rewritten 2026-12-18)
 
-Finish the four checks below, in order. The three steps further down are the
-acceptance contract, not a backlog to restart. Keep one workspace, one saved
-review and one publish lifecycle. Preserve all tools. No new services, queues,
-provider frameworks or per-site switches.
+Two rules govern this: ARCHITECTURE rule 7 (the container edits, previews and publishes code under
+a one-time owner grant; GitHub is only the remote) and rule 8 (content is live data, code is a
+release). The earlier GitHub Actions workflow, `front-publish` environment and mixed
+code+content approval are gone. Do not test, restore or harden them.
 
-Baseline: dashboard `d1b13d0`, runtime `08a9abb`. Carry forward the disposable
-workspace/browser proof (72/72), isolated native Wix preview (40/40), hosted
-content-only proof (41/41, zero builds), direct hosted lifecycle proof and
-offline workflow checks. These do not prove cloud Wix credential delivery or
-the protected dashboard-to-live path. Rerun only checks affected by a change
-or a demonstrated regression.
+Rules for the run:
+- Keep one workspace, one saved review per code version, and one publish lifecycle. Add no new
+  services, queues or per-site switches.
+- Reuse the existing pieces: `publish-operations.ts` journal, `site-jobs.ts` queue,
+  `site-stage.ts` rollback target, the container publish path (`/api/internal/site-front`
+  install, grants, `publish-result`) and `packages/sites/scripts/proof-lifecycle.mjs` for
+  fixtures and retention.
 
-### A. Rollback is a publish of a previously verified tree
+### A. A code rollback cannot half-happen
+A rollback publishes an earlier verified tree from the container as a new commit on `main`, under a
+grant, exactly like a publish.
 
-In `apps/web/src/lib/site-stage.ts`, keep rollback target selection and the
-history-preserving restore commit. Reuse the existing `publish-operations.ts`
-journal, `site-jobs.ts` queue, `front-dispatch.ts` reconciliation and
-`site-release.ts` watcher. Remove the dispatch-time success and the rollback
-exception to operation settlement. A rollback has no new review to settle.
+**Pass:**
+- Interrupt after the commit is pushed, lose the publish-result response, restart and press twice.
+  This must recover the same commit and the same release, with no second restore and no second
+  publish.
+- The site shows busy while the result is unknown.
+- A failure after the push reports "source restored, not live".
+- Only a verified live result completes the operation.
+- A competing publish is refused and leaves no trace.
+- Content is untouched throughout (rule 8).
+- Platform and wix hostings are both covered; worker as a dry run unless the owner presses.
 
-**Pass:** interrupt after moving `main`, lose the dispatch response, restart
-and click twice. Recover the same commit and exact run without a second
-restore or dispatch. Keep the site busy while the result is unknown. A refusal
-after moving `main` reports source restored but not deployed. A failed build
-fails the operation; only verified live success completes it successfully.
-Cover these cases in the existing rollback/release tests, including a competing
-publish and an unrelated run. Preserve connected-site routing.
+### B. Reverting one content revision is guarded
+Undo of a CMS change restores one entry to a chosen earlier EmDash revision, as a conditional write
+that compares the live and draft revisions the owner saw. It is never a whole-site rollback, and it
+never publishes a draft the owner didn't choose.
 
-### B. Undo only the intended CMS revision
+**Pass:**
+- A normal revert restores the intended content.
+- A competing edit injected before staging, and again between staging and publish, is neither
+  overwritten nor published; the owner sees a clear conflict.
+- A lost response is reconciled before any retry.
+- If the guard can't be expressed, the revert refuses before writing and says why.
 
-In `site-publish.ts`, bind undo to the expected live **and draft** state.
-The restore endpoint lacks `_rev`; rereading afterward and publishing whatever
-draft is present is unsafe. Prefer staging the exact historical content with
-the existing conditional write, then conditionally publish that specific
-result. If exact restoration cannot be guarded, refuse before writing and
-report the missing capability. Do not silently count refusal as working undo.
+### C. Retired
+Wix credential delivery to the right preview was proven in step 4c (Susi: gateway-attached key,
+refusals, container preview 7 routes / 0 errors).
 
-**Pass:** normal undo restores the intended content. Inject a competing edit
-before staging and again between staging and publish. Neither overwrites nor
-publishes the competing draft. A lost response is reconciled before retry.
+### D. One code-only release cycle, end to end
+On a disposable platform site, through the dashboard and the container path only:
+1. code A;
+2. code B;
+3. engine fleet update keeping B;
+4. dashboard rollback to A.
 
-### C. Deliver Wix credentials to the right preview
+Throughout, content and media are edited live in the CMS and must stay exactly as edited across
+every release and the rollback.
 
-Trace the existing site credential boundary through `sandbox_cloudflare.py`
-and `revisions.py`. Resolve the pair for the authenticated site only, scoped
-to its isolated CLI invocation. No shared fallback, new credential service
-or secrets in the checkout, agent environment, logs or saved review.
+Also included:
+- a stale or duplicate approval;
+- an interrupted retry;
+- an agent content write that stays a draft until published in the CMS.
 
-**Pass:** exercise the cloud bootstrap path with two isolated identities.
-Missing, incomplete or mismatched credentials fail closed. Confirm the
-intended marker in native preview using an authorized isolated fixture.
-Verify child processes and temporary credentials are gone after success,
-failure and timeout. A manually seeded parent environment is not proof.
+Compare every approved tree with the anonymous live output. Check that the control site and fleet
+defaults are unchanged, then delete every proof resource.
 
-### D. One integrated acceptance run
-
-First run affected tests, dashboard type/lint checks, runtime checks for
-changed modules and `node packages/sites/scripts/check-workflow.mjs`.
-Before changing GitHub, obtain explicit authorization for the exact default
-branch workflow, `front-publish` environment, reviewers, keys, secrets and
-dispatch permissions. No push, merge or production deployment by implication.
-
-On a disposable hosted site use the dashboard approval action, real queue,
-protected workflow and watcher. Reuse `packages/sites/scripts/proof-lifecycle.mjs`
-for fixture and retention checks, not as a substitute for dashboard publishing.
-Exercise code A → B, engine update retaining B, mixed code + CMS, then
-dashboard rollback to A. Compare each approved tree and expected content with
-anonymous live output; frontend rollback must retain current CMS data and
-media. Include stale/duplicate approval, interrupted retry and another edit.
-Verify control site and fleet defaults unchanged and delete proof resources.
+### Remove
+- The mixed code+content approval path: one approval applying held CMS edits together with a
+  release.
+- UI copy that implies content needs the publish button.
+- Agent content drafts go to the owner's "needs you" list and are published there or in the CMS.
+  Pending changes that bundle content with code are no longer created.
 
 ### Stop rule
-
-For each check record **PASS**, **FAIL** (reproduction and expected vs actual)
-or **BLOCKED** (exact permission, fixture or capability needed) in one change
-report with commit IDs, test results, run IDs and cleanup evidence. Fix a
-reproduced failure against that check and rerun the affected path. Finish
-independent work before requesting missing access together. Resume at the
-blocked check, not step 1. Record unrelated findings separately; do not turn
-them into new gates. The known `content-job-real-clients.test.ts` lost-submit
-failure is baseline unless this work changes that behavior.
-
-When A–D pass, **stop and report complete**. No further architecture review
-or implementation round is required. Provisioning and rollout are separate
-decisions, never part of this assignment.
+For each check record **PASS**, **FAIL** (reproduction, expected vs actual) or **BLOCKED** (the exact
+permission, fixture or capability needed), with commit ids, test results, run ids and cleanup
+evidence. Fix a reproduced failure against that check and rerun the affected path. When A, B and D
+pass and the removal is shipped, step 6 is complete.
 
 ## What the owner sees
 
@@ -108,9 +97,9 @@ decisions, never part of this assignment.
 2. **Preview.** When the edit is ready, save the version before enabling
    Publish. Serve the actual site at one private URL in the frame and in
    fullscreen. Later edits must never silently change what a tab approves.
-3. **Publish.** One click approves the version on screen. Code changes deploy
-   code. Content changes apply held CMS edits without a build. A mixed edit
-   does both under the same approval. Show progress and the verified result.
+3. **Publish.** One click approves the code version on screen and deploys it.
+   Content is not part of it: CMS edits are live when published in the CMS
+   (rule 8). Show progress and the verified result.
 
 ## Acceptance contract — reference
 
