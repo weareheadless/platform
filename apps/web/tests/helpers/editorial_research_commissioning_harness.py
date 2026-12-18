@@ -1,11 +1,13 @@
 #!/usr/bin/env python3
-"""Test-only stdio bridge from Platform's validated handoff to Editorial's real adapter.
+"""Test-only stdio bridge from Platform to Editorial's real offline contracts.
 
 Run from a separate Editorial checkout with ``PYTHONPATH=src`` and JSON on stdin.
 This file is an offline contract-test harness only: it is never imported by Platform runtime,
-never holds credentials and performs no network, writer or storage call. It imports Editorial's
-actual ``build_research_commissioning_input`` and commissioning/reporting validation; it does not
-copy or reimplement them.
+never holds credentials and performs no network, writer or storage call. Its default operation
+imports Editorial's actual ``build_research_commissioning_input`` and commissioning/reporting
+validation; the optional ``research_assessment`` operation mounts Editorial's opt-in FastAPI
+router on a real ``create_app`` application and drives it through ``TestClient`` (in-process
+ASGI, no sockets). It copies or reimplements neither path.
 """
 
 from __future__ import annotations
@@ -163,8 +165,145 @@ def _summarize(result: Any, expectations: dict[str, Any]) -> dict[str, Any]:
     return summary
 
 
-def main() -> int:
-    data = json.load(sys.stdin)
+def _run_research_assessment(data: dict[str, Any]) -> dict[str, Any]:
+    """Drive Editorial's opt-in POST /v1/research-assessments via FastAPI TestClient.
+
+    Trusted context (including the expected companion digest) is a separate harness input,
+    never read from the HTTP request or Platform handoff. No network socket or inherited
+    environment value is used.
+    """
+
+    import tempfile
+    from datetime import datetime
+    from pathlib import Path
+
+    from fastapi.testclient import TestClient
+
+    from editorial.api import create_app
+    from editorial.config import Settings, Token
+    from editorial.research_assessment_api import (
+        TrustedResearchAssessmentContext,
+        create_research_assessment_router,
+    )
+
+    request = data.get("request")
+    trusted = data.get("trusted")
+    if not isinstance(request, dict) or not isinstance(trusted, dict):
+        raise ValueError("research_assessment needs request and trusted objects")
+    method = request.get("method")
+    path = request.get("path")
+    headers = request.get("headers") or {}
+    body = request.get("body")
+    if not isinstance(method, str) or not isinstance(path, str):
+        raise ValueError("request needs method and path")
+    if not isinstance(headers, dict):
+        raise ValueError("request headers must be an object")
+    if not isinstance(body, str):
+        body = json.dumps(body)
+
+    def aware(value: Any) -> datetime:
+        if not isinstance(value, str):
+            raise ValueError("trusted time must be an ISO string")
+        parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
+        if parsed.tzinfo is None:
+            raise ValueError("trusted time must be timezone-aware")
+        return parsed
+
+    if "expected_companion_digest" not in trusted:
+        raise ValueError("trusted context must pin expected_companion_digest independently")
+    expected_digest = trusted["expected_companion_digest"]
+    if expected_digest is not None and not isinstance(expected_digest, str):
+        raise ValueError("trusted expected_companion_digest must be a string or null")
+    coverage = None
+    coverage_config = trusted.get("coverage")
+    if isinstance(coverage_config, dict):
+        coverage = CoverageSnapshot(
+            snapshot_id=coverage_config["snapshot_id"],
+            revision=coverage_config["revision"],
+            scope=Scope(trusted["tenant"], trusted["site_id"]),
+            items=(),
+            complete=bool(coverage_config.get("complete", True)),
+        )
+    context = TrustedResearchAssessmentContext(
+        expected_companion_digest=expected_digest,
+        scope=Scope(trusted["tenant"], trusted["site_id"]),
+        profile_id=trusted["profile_id"],
+        profile_revision=trusted["profile_revision"],
+        profile_hash=trusted["profile_hash"],
+        context_expiry=aware(trusted["context_expiry"]),
+        change_led=trusted["change_led"],
+        assignment_id=trusted["assignment_id"],
+        purpose=trusted["purpose"],
+        topic_identity=trusted["topic_identity"],
+        coverage=coverage,
+    )
+    clock_value = aware(trusted["as_of"])
+    resolver_calls: list[list[str]] = []
+
+    def resolver(tenant: str, run_id: str) -> TrustedResearchAssessmentContext | None:
+        resolver_calls.append([tenant, run_id])
+        if tenant == trusted["tenant"] and run_id == trusted["run_id"]:
+            return context
+        return None
+
+    token_specs = {
+        "write-token": Token(
+            token="write-token",
+            tenant=trusted["tenant"],
+            scopes={"read", "write"},
+        ),
+        "read-token": Token(
+            token="read-token",
+            tenant=trusted["tenant"],
+            scopes={"read"},
+        ),
+        "other-token": Token(
+            token="other-token",
+            tenant=trusted.get("other_tenant", "other_tenant"),
+            scopes={"read", "write"},
+        ),
+    }
+
+    with tempfile.TemporaryDirectory(prefix="platform-editorial-assessment-") as tmp:
+        root = Path(tmp)
+        settings = Settings(
+            db_path=str(root / "editorial.db"),
+            artifact_dir=str(root / "artifacts"),
+            voice_dir=str(Path.cwd() / "voices"),
+            candidate_file=str(root / "candidates.json"),
+            prompt_dir=str(root / "prompts"),
+            writer="fake",
+            adapters={"filesystem"},
+            allow_anon=False,
+            tokens=token_specs,
+        )
+        app = create_app(settings, start_worker=False)
+        app.include_router(
+            create_research_assessment_router(
+                context_resolver=resolver,
+                clock=lambda: clock_value,
+            )
+        )
+        with TestClient(app) as client:
+            response = client.request(
+                method,
+                path,
+                content=body,
+                headers={str(key): str(value) for key, value in headers.items()},
+            )
+            try:
+                response_body = response.json() if response.content else None
+            except Exception:  # noqa: BLE001 - non-JSON error surface
+                response_body = None
+            return {
+                "status": response.status_code,
+                "body": response_body,
+                "resolver_calls": resolver_calls,
+                "environment_keys": sorted(os.environ.keys()),
+            }
+
+
+def _run_commissioning(data: dict[str, Any]) -> dict[str, Any]:
     handoff = data.get("handoff")
     expectations = data.get("expectations")
     if not isinstance(handoff, dict) or not isinstance(expectations, dict):
@@ -223,7 +362,16 @@ def main() -> int:
     result = build_research_commissioning_input(
         legacy_response, companion_response, **kwargs
     )
-    json.dump(_summarize(result, expectations), sys.stdout, ensure_ascii=False)
+    return _summarize(result, expectations)
+
+
+def main() -> int:
+    data = json.load(sys.stdin)
+    if data.get("operation") == "research_assessment":
+        output = _run_research_assessment(data)
+    else:
+        output = _run_commissioning(data)
+    json.dump(output, sys.stdout, ensure_ascii=False)
     sys.stdout.write("\n")
     return 0
 

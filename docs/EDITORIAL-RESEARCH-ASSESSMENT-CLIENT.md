@@ -1,0 +1,196 @@
+# Platform → Editorial research assessment client (standalone, opt-in)
+
+This slice adds a narrow Platform client for Editorial's authenticated
+`POST /v1/research-assessments` contract at Editorial `8a974d4`
+(`docs/RESEARCH-ASSESSMENT-WIRE.md`). It is a standalone module; it does not modify the shared
+Editorial client, content jobs, routes, queues, credentials or runtime wiring, and it has no
+generation, approval or delivery capability.
+
+## Contract
+
+`HttpEditorialResearchAssessmentClient` (`apps/web/src/lib/editorial-research-assessment-client.ts`)
+accepts Editorial settings (`baseUrl`, `token`), an injectable `fetch` and an optional timeout.
+Its only method is:
+
+```ts
+assess({
+  tenantId,
+  runId,
+  handoff, // validated platform-market-intelligence-handoff/1
+}): Promise<
+  | { state: "assessed"; assessment: ResearchAssessment }
+  | { state: "unavailable"; code: string; detail: string }
+>
+```
+
+The request body is exactly:
+
+```json
+{
+  "schemaVersion": "research-assessment/1",
+  "tenantId": "t_api_fixture",
+  "runId": "run_api_fixture_findings",
+  "handoff": {
+    "schemaVersion": "platform-market-intelligence-handoff/1",
+    "legacyResponse": { "status": 200, "body": {} },
+    "companionResponse": { "status": 200, "body": {} },
+    "envelopeDigest": "sha256:..."
+  }
+}
+```
+
+No caller-supplied profile, time, expiry, scope, coverage, assignment, change-led or expected
+digest fields are sent. The handoff is first validated locally as a strict object: legacy status
+`200`, companion status `200` or `404`, a `sha256` digest for `200`, and `null` only for `404`.
+Before the POST, the client also verifies that the nested provider tenant/run identities — the
+legacy body's `tenantId`/`runId` and, when present, the companion assignment's
+`assignment.identity.tenantId`/`runId` — match the requested `tenantId`/`runId`; any mismatch
+fails closed as `editorial_invalid_input` without forwarding the handoff. The client does not
+resolve trusted context or expected digests; Editorial's host resolver must supply those
+independently.
+
+Transport follows existing Editorial conventions: async settings lookup, bearer authorization,
+JSON accept/content-type headers, `AbortSignal.timeout`, `cache: "no-store"`, and at most one POST
+with no retry. Redirects are forbidden with `redirect: "error"` and any redirect/3xx response is
+rejected.
+
+The response stream is bounded to a tiny assessment size of `16 KiB`; reading stops and the
+stream is cancelled as soon as the bound is exceeded (`editorial_response_too_large`).
+
+A `200` response is accepted only when it has exactly
+`schemaVersion`, `tenantId`, `runId`, `decision`, `reason`; schema
+`research-assessment-result/1`; matching tenant and run scope; a decision in
+`new`, `update_existing`, `skip`, `needs_reporting`, `hold`; and a bounded lowercase machine-code
+reason (no prose, paths or provider text). The decision/reason must also be consistent with the
+validated handoff outcome:
+
+- missing companion, `needs_research`, and stopped investigations: `hold` only.
+- `no_material_change`: `hold`, or `skip` with exactly `no_material_change`.
+- `findings`: `hold`, or an actionable disposition/reason from Editorial's actual
+  `commission.py`: `new`/`new_topic_uncovered`; `update_existing`/
+  `update_existing_missing_facts` or `update_existing_fact_differs`; `skip`/
+  `skip_coverage_current`; or `needs_reporting` with a known commission failure reason
+  (`ambiguous_target`, `contradictory_coverage`, `contradictory_reporting`,
+  `contradictory_requirements`, `cross_tenant_input`, `duplicate_observation_id`,
+  `fact_scope_mismatch`, `inconsistent_provenance_root`, `ineligible_source`,
+  `insufficient_independent_provenance`, `invalid_authority`, `invalid_fact`, `invalid_identity`,
+  `invalid_required_fact_ownership`, `invalid_scope`, `incorrect_authority`,
+  `missing_passage_refs`, `missing_provenance_root`, `missing_reporting`,
+  `missing_required_facts`, `missing_source_identity`, `missing_topic_identity`,
+  `scope_mismatch`, `snapshot_mismatch`, `stale_reporting`, `target_revision_mismatch`,
+  `target_topic_mismatch`, `unknown_coverage`, `unknown_target`).
+
+Unknown actionable reasons or mismatched combinations fail closed as `editorial_bad_response`.
+
+Errors are fixed, redacted outcomes with no provider or Editorial body/detail echoed:
+
+| Condition | Code |
+|---|---|
+| invalid input/handoff | `editorial_invalid_input` |
+| no Editorial URL/token | `editorial_not_configured` |
+| `401`/`403` | `editorial_auth` |
+| `404` | `editorial_not_found` |
+| `422` | `editorial_bad_request` |
+| `503` | `editorial_unavailable` |
+| redirect, malformed/inconsistent `200`, 2xx other than `200` | `editorial_bad_response` |
+| response stream larger than 16 KiB | `editorial_response_too_large` |
+| other non-2xx | `editorial_failed` |
+| timeout/abort | `editorial_timeout` |
+| transport failure | `editorial_unreachable` |
+
+## Invocation
+
+```ts
+const read = await provider.readCompletedRunForEditorial(expectedAssignment);
+if (read.handoff) {
+  const assessed = await new HttpEditorialResearchAssessmentClient({
+    settings: editorialSettings,
+  }).assess({
+    tenantId: expectedAssignment.identity.tenantId,
+    runId: expectedAssignment.identity.runId,
+    handoff: read.handoff,
+  });
+  if (assessed.state === "assessed") {
+    // assessed.assessment.decision / reason only; no generation, approval or delivery action.
+  }
+}
+```
+
+A validated missing-companion read has `companionResponse.status = 404` and
+`envelopeDigest = null`; Editorial maps it to the explicit `hold` / `companion_missing` decision.
+
+## Offline proof
+
+`apps/web/tests/editorial-research-assessment-client.test.ts` contains both layers:
+
+- **Standalone tests (always run):** strict request/response validation; provider identity
+  preflight (request/legacy/companion nested tenant/run mismatches with zero fetches); full
+  decision/reason consistency across findings, no-change, needs-research, stopped and
+  missing-companion handoffs, including rejecting unknown actionable reasons; the 16 KiB stream
+  bound with overflow cancellation; scope/schema/decision/reason/extra-field drift; fixed
+  redaction of HTTP and transport errors; invalid input and unconfigured settings (zero fetches);
+  `redirect: "error"`; and one attempt per call. They also assert the client exposes only
+  `assess` — no generation, approval or delivery method.
+- **Cross-repo tests (opt-in through `EDITORIAL_CHECKOUT`):** unset skips only these tests; an
+  invalid path fails them. Each scenario reads the verbatim evidence-provider `0708936` fixtures
+  through Platform's real `readCompletedRunForEditorial` (exactly two provider GETs), then sends
+  the validated handoff through the existing isolated stdio test bridge
+  (`apps/web/tests/helpers/editorial_research_commissioning_harness.py`, now with an isolated
+  `research_assessment` operation). The bridge mounts Editorial's real
+  `research_assessment_api.create_research_assessment_router` on a real `create_app` app and drives
+  it through FastAPI `TestClient` (in-process ASGI, no sockets; sockets are denied in the
+  harness). The subprocess receives only `PATH`, `PYTHONPATH=src`,
+  `PYTHONDONTWRITEBYTECODE=1`, `PYTHONUTF8=1` (Python may add `LC_CTYPE`); inherited secrets are
+  proven absent with a parent sentinel. Temporary Editorial files live in a per-call temp
+  directory, never the checkout.
+
+The cross-repo tests assert the exact call order: two authenticated provider GETs, then one
+authenticated Editorial POST at `/v1/research-assessments` with bearer token, JSON headers,
+`redirect: "error"`, `cache: "no-store"` and no extra body fields. Trusted context — including the
+expected companion digest — is supplied to the bridge separately from the request from synthetic
+fixture pins, never derived from the handoff or request. Scenarios covered by the real Editorial
+route:
+
+- `findings` → `needs_reporting` / `insufficient_independent_provenance`.
+- `no_material_change` fresh → `skip` / `no_material_change`; expired trusted clock →
+  `hold` / `context_expired`.
+- `missing_companion` → `hold` / `companion_missing`; `needs_research` → `hold` /
+  `needs_research`.
+- wrong-tenant scoped credential (`other-token`) → `403` before the resolver is called while
+  request and nested handoff identities still match; Platform returns redacted `editorial_auth`
+  without echoing server detail.
+- tampered companion with a recomputed self-attested digest → `hold` /
+  `envelope_digest_mismatch` because Editorial resolves the expected digest independently from
+  the trusted pin; the tampered prose never appears in the response.
+
+Run from `apps/web`:
+
+```bash
+# Standalone client tests; cross-repo tests skipped when unset.
+npx vitest run tests/editorial-research-assessment-client.test.ts
+# Full cross-repo proof against a separate Editorial checkout.
+EDITORIAL_CHECKOUT=<path-to-editorial-checkout> npx vitest run tests/editorial-research-assessment-client.test.ts
+```
+
+## Remaining production boundary
+
+- **No runtime wiring:** no route, job, scheduler, queue, Worker, migration, shared Editorial
+  client or content-job edit calls this module. It persists no decision and changes no post state.
+- **Editorial resolver and clock remain host responsibilities:** the router is not registered by
+  `create_app`; a production host must mount it and provide an authenticated trusted context
+  resolver keyed by `(tenantId, runId)` and a server clock. Deciding where trusted expected
+  digests, scope, profile, expiry, assignment and coverage live and how they are authenticated is
+  still the open integration decision. Platform's client intentionally cannot supply or derive
+  them; production callers need a trusted Platform-side record, not the handoff's self-declared
+  digest, to pin expected context.
+- **Proof transport:** the offline proof uses FastAPI `TestClient` over a stdio test bridge, not a
+  deployed network service. Live deployment, TLS, token provisioning/rotation, observability and
+  failure alerting are not addressed here.
+- **Decision scope:** a returned decision is evidence for Editorial's existing commissioning
+  policy only. This slice generates nothing, approves nothing, publishes/delivers nothing and
+  grants no retry policy; callers must not treat `needs_reporting` or `new`/`update_existing` as
+  authorization for generation, approval or delivery.
+- **Reason growth:** `hold` reasons are accepted as bounded lowercase machine codes; actionable
+  dispositions/reasons are currently pinned to Editorial's `commission.py` combinations above.
+  Adding a new actionable reason requires updating this client contract, otherwise it fails closed
+  as `editorial_bad_response`.
