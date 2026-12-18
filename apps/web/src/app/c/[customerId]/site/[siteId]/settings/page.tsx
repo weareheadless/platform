@@ -7,10 +7,11 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
-import { checkGoogleAction } from "@/app/c/[customerId]/site/[siteId]/settings/actions";
+import { checkGoogleAction, saveMailForwardingAction } from "@/app/c/[customerId]/site/[siteId]/settings/actions";
 import { requireAccess } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { setting } from "@/lib/env";
+import { readSiteMailForwarding } from "@/lib/site-mail-forwarding";
 import { readSiteForCustomer } from "@/lib/sites";
 import { readSiteGoogleCheck, readTenantProvisioning, googleStep, type GooglePropertyResult } from "@/lib/tenant-provisioning";
 import "@/components/setup-workspace.css";
@@ -56,6 +57,17 @@ export default async function SiteSettingsPage({
 
   const serviceAccount = (await setting("GOOGLE_SERVICE_ACCOUNT_EMAIL"))?.trim() || null;
   const { result } = await readSiteGoogleCheck(database, customerId, siteId);
+  const mail = await readSiteMailForwarding(database, customerId, siteId);
+  const mailStatus =
+    mail.status === "active"
+      ? { label: "Active", tone: "good" as const }
+      : mail.status === "pending"
+        ? { label: "Pending verification", tone: "act" as const }
+        : mail.status === "error"
+          ? { label: "Needs attention", tone: "bad" as const }
+          : { label: "Not set", tone: undefined };
+  const defaultAddress = mail.domain ? `hello@${mail.domain}` : null;
+  const extraAddresses = mail.addresses.filter((address) => address !== defaultAddress).join(", ");
   const steps = await readTenantProvisioning(database, customerId);
   const siteSteps = steps.filter((step) => step.step === `crawlseo_site:${siteId}` || step.step === googleStep(siteId));
 
@@ -63,7 +75,64 @@ export default async function SiteSettingsPage({
     <>
       <section className="hero hero-small">
         <h1 className="display-sm">Site settings</h1>
-        <p className="lede">Search Console and Analytics for {site.name ?? site.url}.</p>
+        <p className="lede">Email forwarding, Search Console and Analytics for {site.name ?? site.url}.</p>
+      </section>
+
+      <section className="block" id="mail-forwarding">
+        <header className="block-head">
+          <h2>Site email forwarding</h2>
+          <p>Forward mail sent to your site&apos;s domain to your own inbox through Cloudflare Email Routing.</p>
+        </header>
+        {mail.error ? <p className="heads-up" role="alert">{mail.error}</p> : null}
+        <div className="setting" data-off={mail.status === "active" ? undefined : "true"}>
+          <div className="setting-head">
+            <div>
+              <h3>{defaultAddress ?? "Forwarding"}</h3>
+              <p>
+                {mail.status === "active"
+                  ? `Forwarding ${mail.addresses.join(", ")} to ${mail.forwardTo}.`
+                  : mail.status === "pending"
+                    ? `Cloudflare sent a verification email to ${mail.forwardTo}. Open the link in it, then reload this page.`
+                    : mail.status === "error"
+                      ? "Forwarding is not active yet."
+                      : "No forwarding address is set for this site."}
+              </p>
+            </div>
+          </div>
+          <span className="pill" data-tone={mailStatus.tone}>{mailStatus.label}</span>
+        </div>
+        {mail.domain ? (
+          <form action={saveMailForwardingAction.bind(null, customerId, siteId)} className="workspaceDomainForm">
+            <label className="workspaceDomainLabel">
+              <span>Forward to</span>
+              <input
+                type="email"
+                name="forwardTo"
+                defaultValue={mail.forwardTo ?? ""}
+                placeholder="you@example.com"
+                autoComplete="email"
+                required
+              />
+            </label>
+            <label className="workspaceDomainLabel">
+              <span>Other addresses to forward (optional)</span>
+              <input
+                name="extraAddresses"
+                defaultValue={extraAddresses}
+                placeholder={defaultAddress ? `e.g. info@${mail.domain}, sales@${mail.domain}` : ""}
+                autoComplete="off"
+              />
+            </label>
+            <p className="muted small">
+              {defaultAddress ? `${defaultAddress} is always included. ` : ""}Separate other addresses with commas. Your domain&apos;s Cloudflare Email Routing must already be enabled.
+            </p>
+            <button className="btn" type="submit">
+              Save forwarding
+            </button>
+          </form>
+        ) : (
+          <p className="empty">Connect a domain to this site before setting up email forwarding.</p>
+        )}
       </section>
 
       <section className="block">

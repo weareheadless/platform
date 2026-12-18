@@ -27,6 +27,7 @@
     { "binding": "CLOUDFLARE_SITES_TOKEN", "store_id": "ba88b39e3bf346f0b2c4ebd4155a195d", "secret_name": "cloudflare-sites-token" },
     { "binding": "EDITORIAL_TOKEN", "store_id": "ba88b39e3bf346f0b2c4ebd4155a195d", "secret_name": "editorial-platform-token" },
     { "binding": "EVIDENCE_PROVIDER_TOKEN", "store_id": "ba88b39e3bf346f0b2c4ebd4155a195d", "secret_name": "evidence-provider-token-dashboard" },
+    { "binding": "CLOUDFLARE_EMAIL_ROUTING_TOKEN", "store_id": "ba88b39e3bf346f0b2c4ebd4155a195d", "secret_name": "CLOUDFLARE_EMAIL_ROUTING_TOKEN" },
     { "binding": "GATEWAY_ASSERTION_TOKEN", "store_id": "ba88b39e3bf346f0b2c4ebd4155a195d", "secret_name": "gateway-assertion-token" },
     { "binding": "INGEST_TOKEN", "store_id": "ba88b39e3bf346f0b2c4ebd4155a195d", "secret_name": "ingest-token" },
     { "binding": "OPS_TOKEN", "store_id": "ba88b39e3bf346f0b2c4ebd4155a195d", "secret_name": "ops-token" },

@@ -762,8 +762,8 @@ export async function onSiteDeleted(database: D1Database, customerId: string, si
       .run();
   }
   await database
-    .prepare("DELETE FROM tenant_provisioning WHERE customer_id = ?1 AND step IN (?2, ?3, ?4, ?5)")
-    .bind(customerId, siteStep(siteId), googleStep(siteId), siteRepoStep(siteId), workspaceSiteStep(siteId))
+    .prepare("DELETE FROM tenant_provisioning WHERE customer_id = ?1 AND step IN (?2, ?3, ?4, ?5, ?6)")
+    .bind(customerId, siteStep(siteId), googleStep(siteId), siteRepoStep(siteId), workspaceSiteStep(siteId), `mail_forward:${siteId}`)
     .run();
 }
 
