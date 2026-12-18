@@ -17,13 +17,19 @@ import type { AssetEntry, DesignManifest, FrontManifest, FrontSource } from "./r
 import { frontFingerprint, gunzip } from "./release.ts";
 
 /**
- * The content contract a front reads (front/src/kit/engine.ts). The engine serves it; a front may
- * not invent another. A front declares the contract it reads in its own package.json, and that
- * declaration travels into every build (`dist/content-contract.txt`): a build that does not say
- * which contract it reads is refused, so an artifact can never be stored under a contract it was
- * not built for.
+ * The content contracts a front may read (front/src/kit/engine.ts). The engine serves them; a
+ * front may not invent another. A front declares the contract it reads in its own package.json,
+ * and that declaration travels into every build (`dist/content-contract.txt`): a build that does
+ * not say which contract it reads is refused, so an artifact can never be stored under a contract
+ * it was not built for. Which engine can run it is still decided per release by `openRelease`:
+ * an engine lists the contracts it serves and is only paired with a front whose contract is
+ * among them.
  */
-export const FRONT_CONTRACT = "content-v1";
+export const FRONT_CONTRACTS = ["content-v1", "content-v2"] as const;
+export type FrontContract = (typeof FRONT_CONTRACTS)[number];
+export function isFrontContract(contract: string): contract is FrontContract {
+	return (FRONT_CONTRACTS as readonly string[]).includes(contract);
+}
 
 /** Where a build carries its own declaration, written by front/astro.config.mjs. One line. */
 const CONTRACT_DECLARATION = "content-contract.txt";
@@ -241,7 +247,7 @@ export async function packageFront(input: PackageFrontInput): Promise<PackagedFr
 	}
 	const contract = declared ?? input.contract;
 	if (contract === undefined) throw new Error("this build does not say which content contract it reads: package it from its build directory, whose content-contract.txt declares that");
-	if (contract !== FRONT_CONTRACT) throw new Error(`front build reads content contract ${contract}, not ${FRONT_CONTRACT}: this platform stores only ${FRONT_CONTRACT} fronts`);
+	if (!isFrontContract(contract)) throw new Error(`front build reads content contract ${contract}, not a supported contract (${FRONT_CONTRACTS.join(", ")}): this platform stores only ${FRONT_CONTRACTS.join(" and ")} fronts`);
 
 	if (!input.modules || !input.assets) {
 		if (!input.dist) throw new Error("packageFront has no build directory: pass front/dist, or the modules and assets read from one");
@@ -521,7 +527,7 @@ export type FrontArtifact = { manifest: FrontManifest; modules: Record<string, s
  */
 export async function validateFrontArtifact(artifact: FrontArtifact, expected: FrontSource): Promise<string> {
 	const { manifest, modules } = artifact;
-	if (manifest.contract !== FRONT_CONTRACT) throw new Error(`front ${manifest.version} reads contract ${manifest.contract}, not ${FRONT_CONTRACT}`);
+	if (!isFrontContract(manifest.contract)) throw new Error(`front ${manifest.version} reads contract ${manifest.contract}, not a supported contract (${FRONT_CONTRACTS.join(", ")})`);
 	const source = manifest.source;
 	if (!source) throw new Error(`front ${manifest.version} has no build provenance: an artifact must name the repository, commit and tree it came from`);
 	for (const field of ["repo", "sha", "tree"] as const) {

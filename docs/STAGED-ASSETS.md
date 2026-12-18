@@ -11,7 +11,7 @@ world). The dashboard Worker can't take that: it has a 128 MB isolate, a request
 buffering. A grant lasts at most 10 minutes, which also can't cover a slow upload.
 
 ## Model
-- **Blob:** an immutable file stored once in the site's own R2 at `assets/<blake3>`, keyed by the
+- **Blob:** an immutable file stored once in the site's own R2 at `assets/<blake3-raw>` (full 64-hex BLAKE3 of the stored bytes), keyed by the
   hash of the **stored bytes** (see hashing below). The same bytes in a later release are not
   uploaded again.
 - **Asset set:** the list of blobs a front release needs.
@@ -45,9 +45,21 @@ buffering. A grant lasts at most 10 minutes, which also can't cover a slow uploa
 - `blake3` = the hash of the bytes **as stored and served**. For a precompressed file (`.br`/`.gz`
   served with `Content-Encoding`), that is the hash of the encoded bytes. `sourceBlake3` optionally
   records the hash of the decoded file, so a build can be traced back to its source.
-- Existing front file hashes (the deterministic BLAKE3 per front file) keep their meaning: the stored
-  bytes. A front file and an asset blob with identical bytes have the same hash, so moving a file
-  from the front into the asset set changes no hash.
+- **Two different identities; never compare them.** An existing front file is named by
+  `assetDigest` (`packages/sites/src/front-artifact.ts` and `scripts/build-store.mjs` `readAssets`):
+  BLAKE3 over `base64(bytes) + extension`, truncated to 32 hex characters. A staged blob is named by
+  BLAKE3 over its raw stored bytes, at full length (64 hex). The same file has a different id under
+  each scheme. Nothing may assume they are equal, or derive one from the other without the bytes.
+  - Manifest entries carry the scheme explicitly: `{"id": "<hex>", "scheme": "blake3-raw"}` for
+    staged blobs. Front files keep their own `front-asset-v1` names. A manifest that mixes schemes
+    in one entry is refused.
+  - Moving a file from the front artifact into the asset set changes its identity, and the new
+    release references it by its `blake3-raw` id.
+  - Tests:
+    - one file hashed under both schemes, asserting the two ids differ and that each is accepted
+      only by its own verifier;
+    - a manifest that reuses a `front-asset-v1` id as a blob id is refused;
+    - truncated ids are never accepted as `blake3-raw`.
 
 ## Serving
 - `/_assets/<blake3>` (and `/_assets/<blake3>.<ext>`) is same-origin, served by the engine with

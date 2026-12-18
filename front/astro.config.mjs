@@ -148,6 +148,9 @@ export default defineConfig({
 	build: { assets: "_front", inlineStylesheets: "always" },
 	image: { layout: "constrained", responsiveStyles: true },
 	vite: {
+		// The build's declared content contract (package.json), compiled into the kit so the
+		// front calls /wh-content-v1 or /wh-content-v2 accordingly.
+		define: { __WH_CONTENT_CONTRACT__: JSON.stringify(contentContract) },
 		resolve: {
 			alias: [
 				{ find: /^emdash$/, replacement: kit("emdash.ts") },

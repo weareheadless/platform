@@ -22,6 +22,10 @@ const NEW_PRODUCT_FIELDS = [
 	"facts", "gallery",
 ];
 const NEW_POST_FIELDS = ["author", "modified_at"];
+const INDEXED_FIELDS = [
+	"products.availability", "products.currency", "products.location_city", "products.location_region", "products.price_minor",
+	"collection_criteria.city", "collection_criteria.region", "collection_criteria.availability", "collection_criteria.price_min_minor", "collection_criteria.price_max_minor",
+];
 
 function previousTemplateSeed(seed) {
 	const old = JSON.parse(JSON.stringify(seed));
@@ -107,6 +111,12 @@ test("engine schema sync on a local D1 adds new template collections/fields, pre
 		for (const slug of ["site_settings", "collection_criteria", "contact_forms"]) {
 			assert.equal((await registry.getCollection(slug))?.routable, false, `${slug} is not routable`);
 		}
+		// The template's scalar query fields are created with their index flag set.
+		for (const item of INDEXED_FIELDS) {
+			const [collection, field] = item.split(".");
+			const created = (await registry.getCollectionWithFields(collection)).fields.find((f) => f.slug === field);
+			assert.equal(created?.indexed, true, `${item} should be indexed when created`);
+		}
 
 		// Existing content and its row identity remain exactly as the owner left them.
 		const afterFirst = await content.findBySlug("products", "owner-villa", "en");
@@ -126,6 +136,7 @@ test("engine schema sync on a local D1 adds new template collections/fields, pre
 		assert.deepEqual(second.addedFields, []);
 		assert.deepEqual(second.widened, []);
 		assert.deepEqual(second.hidden, []);
+		assert.deepEqual(second.indexedFields, []);
 		assert.equal(second.content?.content.created ?? 0, 0);
 		assert.equal((await registry.listCollections()).length, countsBeforeSecond.collections);
 		assert.equal((await registry.getCollectionWithFields("products")).fields.length, countsBeforeSecond.products);
@@ -134,6 +145,28 @@ test("engine schema sync on a local D1 adds new template collections/fields, pre
 		assert.equal(afterSecond.id, ownerEntry.id);
 		assert.equal(afterSecond.data.title, "Owner villa");
 		assert.equal(afterSecond.data.summary, "Owner-written summary");
+
+		// An existing site whose fields predate this template has the fields but no index.
+		// The next sync turns the indexes on through updateField, keeping the owner's row.
+		for (const item of INDEXED_FIELDS) {
+			const [collection, field] = item.split(".");
+			await registry.updateField(collection, field, { indexed: false });
+		}
+		for (const item of INDEXED_FIELDS) {
+			const [collection, field] = item.split(".");
+			const beforeIndex = (await registry.getCollectionWithFields(collection)).fields.find((f) => f.slug === field);
+			assert.equal(beforeIndex?.indexed, false, `${item} should start unindexed`);
+		}
+		const third = await syncSchema(db, seed);
+		assert.deepEqual([...third.indexedFields].sort(), [...INDEXED_FIELDS].sort());
+		for (const item of INDEXED_FIELDS) {
+			const [collection, field] = item.split(".");
+			const indexed = (await registry.getCollectionWithFields(collection)).fields.find((f) => f.slug === field);
+			assert.equal(indexed?.indexed, true, `${item} should be indexed by the sync`);
+		}
+		assert.equal((await content.findBySlug("products", "owner-villa", "en")).data.summary, "Owner-written summary");
+		const fourth = await syncSchema(db, seed);
+		assert.deepEqual(fourth.indexedFields, []);
 	} finally {
 		await mf.dispose();
 	}

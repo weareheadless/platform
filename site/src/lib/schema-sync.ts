@@ -13,7 +13,9 @@
  * - a collection that already exists gets the fields the template added to it ("skip"
  *   leaves an existing collection whole, so this step adds them one by one);
  * - a blocks field whose allowed section types grew in the template gets the new types
- *   added to its list (a union: none are removed).
+ *   added to its list (a union: none are removed);
+ * - an existing scalar field the template marks `indexed: true` gets its query index and flag
+ *   (additive: an index that already exists is left alone and none is ever removed).
  */
 import { applySeed, BlockTypeRegistry, SchemaRegistry, type SeedFile } from "emdash";
 
@@ -24,6 +26,7 @@ export type SyncSchemaResult = {
 	content: Awaited<ReturnType<typeof applySeed>> | null;
 	widened: string[];
 	hidden: string[];
+	indexedFields: string[];
 	updatedBlockTypes: string[];
 	incompatibleBlockTypes: string[];
 };
@@ -79,6 +82,24 @@ export async function syncSchema(db: Parameters<typeof applySeed>[0], seed: Seed
 		}
 	}
 
+	// Query indexes the template added to fields that already exist on the site. Turning an
+	// index on is additive (it creates a physical index and sets the flag); it never removes
+	// an owner's index, so a second sync is a no-op.
+	const indexedFields: string[] = [];
+	for (const collection of seed.collections ?? []) {
+		if (!before.has(collection.slug)) continue;
+		const current = await registry.getCollectionWithFields(collection.slug).catch(() => null);
+		if (!current) continue;
+		const have = new Map((current.fields ?? []).map((field) => [field.slug, field]));
+		for (const field of collection.fields ?? []) {
+			if (!(field as { indexed?: boolean }).indexed) continue;
+			const existingField = have.get(field.slug);
+			if (!existingField || existingField.indexed) continue;
+			await registry.updateField(collection.slug, field.slug, { indexed: true });
+			indexedFields.push(`${collection.slug}.${field.slug}`);
+		}
+	}
+
 	const widened: string[] = [];
 	for (const collection of seed.collections ?? []) {
 		for (const field of collection.fields ?? []) {
@@ -120,5 +141,5 @@ export async function syncSchema(db: Parameters<typeof applySeed>[0], seed: Seed
 		}
 	}
 
-	return { schema, createdCollections: created, addedFields, content, widened, hidden, updatedBlockTypes, incompatibleBlockTypes };
+	return { schema, createdCollections: created, addedFields, content, widened, hidden, indexedFields, updatedBlockTypes, incompatibleBlockTypes };
 }

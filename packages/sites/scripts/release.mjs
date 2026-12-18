@@ -28,8 +28,8 @@ import { createSite, deleteSite, exportSql, findDatabase, sitePlacement, siteFro
 import { openRelease } from "../src/release.ts";
 import { account, bucket, readAssets, readModules, withoutFiles } from "./build-store.mjs";
 
-/** The content contracts this engine serves (site/src/pages/wh-content-v1.ts). */
-const CONTRACTS = ["content-v1"];
+/** The content contracts this engine serves (site/src/pages/wh-content-v1.ts, wh-content-v2.ts). */
+const CONTRACTS = ["content-v1", "content-v2"];
 
 const args = process.argv.slice(2);
 const flag = (name, fallback) => {

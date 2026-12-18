@@ -1146,18 +1146,21 @@
 				{
 					"slug": "price_minor",
 					"label": "Price in minor units (integer)",
-					"type": "integer"
+					"type": "integer",
+					"indexed": true
 				},
 				{
 					"slug": "currency",
 					"label": "Currency code (three letters)",
 					"type": "string",
-					"translatable": false
+					"translatable": false,
+					"indexed": true
 				},
 				{
 					"slug": "availability",
 					"label": "Availability",
-					"type": "string"
+					"type": "string",
+					"indexed": true
 				},
 				{
 					"slug": "location_address",
@@ -1167,12 +1170,14 @@
 				{
 					"slug": "location_city",
 					"label": "City",
-					"type": "string"
+					"type": "string",
+					"indexed": true
 				},
 				{
 					"slug": "location_region",
 					"label": "Region or neighbourhood",
-					"type": "string"
+					"type": "string",
+					"indexed": true
 				},
 				{
 					"slug": "location_neighbourhood",
@@ -1622,6 +1627,18 @@
 					"label": "Default social image",
 					"type": "image",
 					"translatable": false
+				},
+				{
+					"slug": "locales",
+					"label": "Site locales (JSON list, for example [\"en\", \"es\"])",
+					"type": "json",
+					"translatable": false
+				},
+				{
+					"slug": "default_locale",
+					"label": "Default locale (for example en)",
+					"type": "string",
+					"translatable": false
 				}
 			]
 		},
@@ -1668,27 +1685,32 @@
 				{
 					"slug": "city",
 					"label": "City criterion",
-					"type": "string"
+					"type": "string",
+					"indexed": true
 				},
 				{
 					"slug": "region",
 					"label": "Region criterion",
-					"type": "string"
+					"type": "string",
+					"indexed": true
 				},
 				{
 					"slug": "availability",
 					"label": "Availability criterion",
-					"type": "string"
+					"type": "string",
+					"indexed": true
 				},
 				{
 					"slug": "price_min_minor",
 					"label": "Minimum price in minor units",
-					"type": "integer"
+					"type": "integer",
+					"indexed": true
 				},
 				{
 					"slug": "price_max_minor",
 					"label": "Maximum price in minor units",
-					"type": "integer"
+					"type": "integer",
+					"indexed": true
 				},
 				{
 					"slug": "source_id",

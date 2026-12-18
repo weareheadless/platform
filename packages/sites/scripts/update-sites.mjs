@@ -94,6 +94,7 @@ for (const { siteId, placement, ownWorker } of sites) {
 			sync?.schema.blockTypes.created && `${sync.schema.blockTypes.created} section types`,
 			...((sync?.updatedBlockTypes ?? []).length ? [`${sync.updatedBlockTypes.length} section types updated`] : []),
 			...((sync?.incompatibleBlockTypes ?? []).length ? [`INCOMPATIBLE section types: ${sync.incompatibleBlockTypes.join("; ")}`] : []),
+			...((sync?.indexedFields ?? []).map((field) => `indexed ${field}`)),
 			...(sync?.widened ?? []),
 		].filter(Boolean);
 		if (design) {

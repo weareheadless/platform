@@ -101,7 +101,7 @@ customers (seen in a log); close GitHub issues #4, #5, #22 (rest), #26, #27, #30
   The only thing a release updates on a site.
 - One Worker, several modules: `compose/main.mjs` sends `/_emdash`, `/_astro/`, `/wh-*`, sitemap,
   robots to the engine and everything else to the front; the front calls the engine in process
-  (`globalThis[Symbol.for("weareheadless:engine")]`). `/wh-content-v1` is refused from outside.
+  (`globalThis[Symbol.for("weareheadless:engine")]`). `/wh-content-*` is refused from outside.
 - **Front versions** are stored in R2 (`fronts/<fingerprint>/`), named by the SHA-256 of their
   modules and asset hashes, and checked against those bytes again before any upload. Each site's
   Worker carries `FRONT_VERSION` (and `ENGINE_VERSION`) as plain-text bindings; the fleet update
@@ -110,8 +110,9 @@ customers (seen in a log); close GitHub issues #4, #5, #22 (rest), #26, #27, #30
   an existing site's front unless `--set-front <v|current>` names the sites. Responses carry
   `x-wh-engine` / `x-wh-front` for verification only.
 - **Contracts**: an engine release lists the content contracts it serves (`contracts:
-  ["content-v1"]`); a front manifest names the one it reads; `openRelease` combines them only
-  when they match, so an old front is never paired with an engine that dropped its contract.
+  ["content-v1", "content-v2"]`); a front manifest names the one it reads; `openRelease` combines
+  them only when the engine's list includes it, so an old front is never paired with an engine
+  that dropped its contract.
 - **The release gate** (`release.mjs`, skippable with `--no-gate`): before promoting, the engine is
   installed on the canary site (default `split-b`, disposable) with the front it already has, and
   every public page reachable from the home page (two link levels, max 40) must be byte-identical;
@@ -128,6 +129,10 @@ customers (seen in a log); close GitHub issues #4, #5, #22 (rest), #26, #27, #30
 1. **Content v1** (engine → front): `site` (settings + named menus), `entry(collection, slug)`,
    `entries(collection, limit, order)`; published content only, plain JSON; media addresses under
    `/_emdash/api/media/file/`. `site/src/pages/wh-content-v1.ts`.
+   **Content v2** (added 2026-12-18): locale-aware entries/entry/translations, indexed-field
+   `where`, `orderBy`, cursor/offset pagination, per-site `site_settings.locales`/
+   `default_locale`, and multi-locale sitemap hreflang. Contract: `docs/CONTENT-V2.md`.
+   `site/src/pages/wh-content-v2.ts`; a front opts in with `"contentContract": "content-v2"`.
 2. **Events v1** (front → engine → hub): form submitted, booking requested, order paid… one
    endpoint; the engine stores the submission in the owner's content first, then passes it on.
 3. **Connector abilities** (rule → connector): each action/source declares a typed input, e.g.

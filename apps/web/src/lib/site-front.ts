@@ -9,10 +9,10 @@
  * (`install-front` semantics). A dry-run grant runs every check and skips the Worker upload.
  */
 import {
-  FRONT_CONTRACT,
   frontFingerprint,
   gunzip,
   installFront,
+  isFrontContract,
   siteNames,
   storeFront,
   validateFrontArtifact,
@@ -82,7 +82,7 @@ export async function readSiteFrontUpload(raw: unknown, expected: FrontSource): 
   if (typeof manifest.version !== "string" || !FRONT_VERSION.test(manifest.version)) {
     return fail(400, "invalid_manifest");
   }
-  if (manifest.contract !== FRONT_CONTRACT) return fail(400, "front_contract_unsupported");
+  if (!isFrontContract(manifest.contract as string)) return fail(400, "front_contract_unsupported");
   if (!isRecord(manifest.assets)) return fail(400, "invalid_manifest");
   if (manifest.designs !== undefined && !isRecord(manifest.designs)) return fail(400, "invalid_manifest");
 

@@ -126,9 +126,17 @@ describe("a build is packaged only when it is a front", () => {
     await expect(packageFront({ dist })).rejects.toThrow(/does not say which content contract it reads/);
   });
 
-  it("refuses a build that declares a contract this platform does not store", async () => {
+  it("stores a build that declares content-v2, for an engine whose release serves it", async () => {
     const { dist } = await build({ contract: "content-v2" });
-    await expect(packageFront({ dist })).rejects.toThrow(/reads content contract content-v2/);
+    const packaged = await packageFront({ dist, source });
+    expect(packaged.manifest.contract).toBe("content-v2");
+    const store = completeStore({ contracts: ["content-v1", "content-v2"] });
+    await storeFront(store, packaged, { promote: true });
+  });
+
+  it("refuses a build that declares a contract this platform does not store", async () => {
+    const { dist } = await build({ contract: "content-v9" });
+    await expect(packageFront({ dist })).rejects.toThrow(/reads content contract content-v9/);
   });
 
   it("refuses an override that disagrees with the build's declaration", async () => {
