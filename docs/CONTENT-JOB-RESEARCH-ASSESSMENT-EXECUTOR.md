@@ -189,8 +189,9 @@ fixture SQL and proves:
     bridge independently invoking `createPlatformResearchAssessmentLookup` from separate trusted
     reads. It asserts the POST body has only the four allowed fields (no lookup/coverage/profile/
     secret), the resolver is called once, exactly one authenticated Editorial POST and two
-    authenticated provider GETs occur, the held result is persisted and read back scoped, and
-    duplicate/cross-customer deliveries make no extra calls.
+    authenticated provider GETs occur, the held result is persisted and read back scoped, the
+    isolated Jobs summary read model returns the safe Editorial-attributed plain-language
+    recommendation with zero new service calls, and duplicate/cross-customer deliveries make no extra calls.
 
 Run from `apps/web`:
 

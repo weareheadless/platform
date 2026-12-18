@@ -43,6 +43,7 @@ import {
   type ResearchAssessmentMappingScope,
   type ResearchAssessmentTrustedReads,
 } from "@/lib/content-job-research-assessment-executor";
+import { readResearchAssessmentJobSummary } from "@/lib/content-job-research-assessment-summary";
 import {
   HttpEditorialResearchAssessmentClient,
   RESEARCH_ASSESSMENT_RESULT_SCHEMA as EDITORIAL_RESULT_SCHEMA,
@@ -2462,6 +2463,54 @@ describeCrossRepo(
       expect(JSON.parse(raw.intentJson!)).toMatchObject({ assignmentDigest: digest });
       expect(raw.intentJson).not.toContain(FINDING_VALUE);
       expect(raw.resultJson).not.toContain(FINDING_VALUE);
+
+      // The scoped Jobs summary reads the completed result safely with zero new service calls.
+      const summary = await readResearchAssessmentJobSummary(
+        database,
+        TENANT,
+        created.job.id,
+        created.admitted.run.id,
+        () => NOW_MS,
+      );
+      expect(summary).toEqual({
+        state: "available",
+        summary: {
+          status: "skip",
+          title: "Editorial suggests no action",
+          detail: "Editorial's research assessment recommends no editorial action for this topic.",
+        },
+      });
+      const summaryText = JSON.stringify(summary);
+      expect(summaryText).not.toMatch(/\b(draft|verified|approved|published|publish)\b/i);
+      for (const forbidden of [
+        FINDING_VALUE,
+        "skip_coverage_current",
+        OWNER,
+        PROVIDER_TOKEN,
+        EDITORIAL_WRITE_TOKEN,
+        ASSIGNMENT_ID,
+        PROFILE_ID,
+        RESEARCH_ASSESSMENT_RESULT_SCHEMA,
+        RESEARCH_ASSESSMENT_INTENT_SCHEMA,
+        RESEARCH_ASSESSMENT_DISPATCH_SCHEMA,
+      ]) {
+        expect(summaryText).not.toContain(forbidden);
+      }
+      expect(
+        await readResearchAssessmentJobSummary(
+          database,
+          OTHER_TENANT,
+          created.job.id,
+          created.admitted.run.id,
+          () => NOW_MS,
+        ),
+      ).toEqual({ state: "rejected", reason: "not_found" });
+      expect(timeline).toHaveLength(3);
+      expect(providerRequests).toHaveLength(2);
+      expect(editorialRequests).toHaveLength(1);
+      expect(bridgeResponses).toHaveLength(1);
+      expect(bridgeLookups).toHaveLength(1);
+      expect(lookupCalls).toHaveLength(4);
 
       // Terminal duplicate and cross-customer delivery are rejected without another POST.
       expectRejectedTerminalNoFields(

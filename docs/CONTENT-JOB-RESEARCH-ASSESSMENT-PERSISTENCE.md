@@ -7,8 +7,8 @@ This slice adds:
 
 - `apps/web/src/lib/content-job-research-assessment.ts` — an isolated persistence module. No
   route, Worker, queue consumer, scheduler, shared content-job executor, action or existing
-  entrypoint imports it; only the isolated unregistered assessment executor added in a separate
-  slice imports it for the offline proof.
+  entrypoint imports it; only the isolated unregistered assessment executor and isolated Jobs
+  summary read model added in separate slices import it for the offline proof.
 - `apps/web/tests/content-job-research-assessment-persistence.test.ts` — disposable D1 proof.
 - `apps/web/tests/fixtures/research-assessment-run-columns.sql` — the **proposed additive SQL**,
   kept in tests/fixtures only and applied only to an in-memory test database after the real

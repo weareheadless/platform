@@ -3,7 +3,8 @@
  *
  * NOT wired: no route, Worker, queue consumer, scheduler, shared content-job executor, action or
  * existing entrypoint imports this module. Only the isolated unregistered assessment executor
- * (`content-job-research-assessment-executor.ts`) imports it for the offline proof. The additive
+ * (`content-job-research-assessment-executor.ts`) and the isolated Jobs summary read model
+ * (`content-job-research-assessment-summary.ts`) import it for the offline proof. The additive
  * columns it uses are proposed in `apps/web/tests/fixtures/research-assessment-run-columns.sql`
  * for review only; there is no numbered migration and no runtime schema change in this slice.
  *
