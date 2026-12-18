@@ -220,7 +220,11 @@ EDITORIAL_CHECKOUT=<path-to-editorial-checkout> npx vitest run tests/editorial-r
   digests, scope, profile, expiry, assignment and coverage live and how they are authenticated is
   still the open integration decision. Platform's client intentionally cannot supply or derive
   them; production callers need a trusted Platform-side record, not the handoff's self-declared
-  digest, to pin expected context.
+  digest, to pin expected context. The isolated opt-in lookup producer
+  (`apps/web/src/lib/editorial-research-assessment-lookup.ts`, see
+  `docs/EDITORIAL-RESEARCH-ASSESSMENT-LOOKUP.md`) shapes/validates `research-assessment-lookup/1`
+  JSON over injected trusted scoped Platform reads, but it is not wired to production storage or
+  runtime.
 - **Proof transport:** the offline proof uses FastAPI `TestClient` over a stdio test bridge, not a
   deployed network service. Live deployment, TLS, token provisioning/rotation, observability and
   failure alerting are not addressed here.

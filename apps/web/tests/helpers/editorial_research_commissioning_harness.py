@@ -173,11 +173,17 @@ def _summarize(result: Any, expectations: dict[str, Any]) -> dict[str, Any]:
 def _run_research_assessment(data: dict[str, Any]) -> dict[str, Any]:
     """Drive Editorial's opt-in POST /v1/research-assessments via FastAPI TestClient.
 
-    Trusted context (including the expected companion digest) is a separate harness input,
-    never read from the HTTP request or Platform handoff. No network socket or inherited
-    environment value is used.
+    Two test-only context modes are supported:
+    - ``platform_lookup``: a strict JSON ``lookup`` object (or null) is supplied to
+      Editorial's real ``create_platform_context_resolver`` and mounted on the router. This
+      proves the Platform TS lookup producer JSON over the actual resolver boundary.
+    - default ``trusted``: trusted context (including the expected companion digest) is a
+      separate harness input, never read from the HTTP request or Platform handoff.
+
+    No network socket or inherited environment value is used.
     """
 
+    import copy
     import tempfile
     from datetime import datetime
     from pathlib import Path
@@ -192,9 +198,8 @@ def _run_research_assessment(data: dict[str, Any]) -> dict[str, Any]:
     )
 
     request = data.get("request")
-    trusted = data.get("trusted")
-    if not isinstance(request, dict) or not isinstance(trusted, dict):
-        raise ValueError("research_assessment needs request and trusted objects")
+    if not isinstance(request, dict):
+        raise ValueError("research_assessment needs a request object")
     method = request.get("method")
     path = request.get("path")
     headers = request.get("headers") or {}
@@ -214,86 +219,123 @@ def _run_research_assessment(data: dict[str, Any]) -> dict[str, Any]:
             raise ValueError("trusted time must be timezone-aware")
         return parsed
 
-    if "expected_companion_digest" not in trusted:
-        raise ValueError("trusted context must pin expected_companion_digest independently")
-    expected_digest = trusted["expected_companion_digest"]
-    if expected_digest is not None and not isinstance(expected_digest, str):
-        raise ValueError("trusted expected_companion_digest must be a string or null")
-    coverage = None
-    coverage_config = trusted.get("coverage")
-    if isinstance(coverage_config, dict):
-        coverage_items = []
-        raw_items = coverage_config.get("items", [])
-        if not isinstance(raw_items, list):
-            raise ValueError("trusted coverage items must be a list")
-        for item in raw_items:
-            if not isinstance(item, dict):
-                raise ValueError("trusted coverage item must be an object")
-            raw_facts = item.get("facts", [])
-            if not isinstance(raw_facts, list):
-                raise ValueError("trusted coverage item facts must be a list")
-            coverage_items.append(
-                CoverageItem(
-                    canonical_id=item["canonical_id"],
-                    revision=item["revision"],
-                    topic_identity=item["topic_identity"],
-                    facts=tuple(
-                        FactAssertion(
-                            key=fact["key"],
-                            value=fact["value"],
-                            scope=fact.get("scope", ""),
-                            qualification=fact.get("qualification", ""),
-                        )
-                        for fact in raw_facts
-                    ),
-                    aliases=tuple(item.get("aliases", ())),
-                    locales=tuple(item.get("locales", ())),
-                    adapters=tuple(item.get("adapters", ())),
-                )
-            )
-        coverage = CoverageSnapshot(
-            snapshot_id=coverage_config["snapshot_id"],
-            revision=coverage_config["revision"],
-            scope=Scope(trusted["tenant"], trusted["site_id"]),
-            items=tuple(coverage_items),
-            complete=bool(coverage_config.get("complete", True)),
-        )
-    context = TrustedResearchAssessmentContext(
-        expected_companion_digest=expected_digest,
-        scope=Scope(trusted["tenant"], trusted["site_id"]),
-        profile_id=trusted["profile_id"],
-        profile_revision=trusted["profile_revision"],
-        profile_hash=trusted["profile_hash"],
-        context_expiry=aware(trusted["context_expiry"]),
-        change_led=trusted["change_led"],
-        assignment_id=trusted["assignment_id"],
-        purpose=trusted["purpose"],
-        topic_identity=trusted["topic_identity"],
-        coverage=coverage,
-    )
-    clock_value = aware(trusted["as_of"])
     resolver_calls: list[list[str]] = []
+    mode = data.get("mode", "trusted")
 
-    def resolver(tenant: str, run_id: str) -> TrustedResearchAssessmentContext | None:
-        resolver_calls.append([tenant, run_id])
-        if tenant == trusted["tenant"] and run_id == trusted["run_id"]:
-            return context
-        return None
+    if mode == "platform_lookup":
+        tenant = data.get("tenant")
+        if not isinstance(tenant, str):
+            raise ValueError("platform_lookup mode needs a tenant string")
+        other_tenant = data.get("other_tenant", "other_tenant")
+        if not isinstance(other_tenant, str):
+            raise ValueError("other_tenant must be a string")
+        clock_value = aware(data.get("clock"))
+        lookup_payload = data.get("lookup")
+        lookup_error = data.get("lookup_error")
+        if lookup_error is not None and not isinstance(lookup_error, str):
+            raise ValueError("lookup_error must be a string or null")
+
+        from editorial.research_assessment_resolver import create_platform_context_resolver
+
+        async def injected_lookup(tenant_id: str, run_id: str) -> Any:
+            resolver_calls.append([tenant_id, run_id])
+            if lookup_error is not None:
+                raise RuntimeError("injected lookup outage")
+            if lookup_payload is None:
+                return None
+            return copy.deepcopy(lookup_payload)
+
+        resolver = create_platform_context_resolver(
+            lookup=injected_lookup,
+            clock=lambda: clock_value,
+        )
+    elif mode == "trusted":
+        trusted = data.get("trusted")
+        if not isinstance(trusted, dict):
+            raise ValueError("research_assessment needs a trusted object")
+        tenant = trusted["tenant"]
+        other_tenant = trusted.get("other_tenant", "other_tenant")
+        if "expected_companion_digest" not in trusted:
+            raise ValueError("trusted context must pin expected_companion_digest independently")
+        expected_digest = trusted["expected_companion_digest"]
+        if expected_digest is not None and not isinstance(expected_digest, str):
+            raise ValueError("trusted expected_companion_digest must be a string or null")
+        coverage = None
+        coverage_config = trusted.get("coverage")
+        if isinstance(coverage_config, dict):
+            coverage_items = []
+            raw_items = coverage_config.get("items", [])
+            if not isinstance(raw_items, list):
+                raise ValueError("trusted coverage items must be a list")
+            for item in raw_items:
+                if not isinstance(item, dict):
+                    raise ValueError("trusted coverage item must be an object")
+                raw_facts = item.get("facts", [])
+                if not isinstance(raw_facts, list):
+                    raise ValueError("trusted coverage item facts must be a list")
+                coverage_items.append(
+                    CoverageItem(
+                        canonical_id=item["canonical_id"],
+                        revision=item["revision"],
+                        topic_identity=item["topic_identity"],
+                        facts=tuple(
+                            FactAssertion(
+                                key=fact["key"],
+                                value=fact["value"],
+                                scope=fact.get("scope", ""),
+                                qualification=fact.get("qualification", ""),
+                            )
+                            for fact in raw_facts
+                        ),
+                        aliases=tuple(item.get("aliases", ())),
+                        locales=tuple(item.get("locales", ())),
+                        adapters=tuple(item.get("adapters", ())),
+                    )
+                )
+            coverage = CoverageSnapshot(
+                snapshot_id=coverage_config["snapshot_id"],
+                revision=coverage_config["revision"],
+                scope=Scope(trusted["tenant"], trusted["site_id"]),
+                items=tuple(coverage_items),
+                complete=bool(coverage_config.get("complete", True)),
+            )
+        context = TrustedResearchAssessmentContext(
+            expected_companion_digest=expected_digest,
+            scope=Scope(trusted["tenant"], trusted["site_id"]),
+            profile_id=trusted["profile_id"],
+            profile_revision=trusted["profile_revision"],
+            profile_hash=trusted["profile_hash"],
+            context_expiry=aware(trusted["context_expiry"]),
+            change_led=trusted["change_led"],
+            assignment_id=trusted["assignment_id"],
+            purpose=trusted["purpose"],
+            topic_identity=trusted["topic_identity"],
+            coverage=coverage,
+        )
+        clock_value = aware(trusted["as_of"])
+
+        def resolver(tenant_id: str, run_id: str) -> TrustedResearchAssessmentContext | None:
+            resolver_calls.append([tenant_id, run_id])
+            if tenant_id == trusted["tenant"] and run_id == trusted["run_id"]:
+                return context
+            return None
+    else:
+        raise ValueError("unknown research_assessment mode")
 
     token_specs = {
         "write-token": Token(
             token="write-token",
-            tenant=trusted["tenant"],
+            tenant=tenant,
             scopes={"read", "write"},
         ),
         "read-token": Token(
             token="read-token",
-            tenant=trusted["tenant"],
+            tenant=tenant,
             scopes={"read"},
         ),
         "other-token": Token(
             token="other-token",
-            tenant=trusted.get("other_tenant", "other_tenant"),
+            tenant=other_tenant,
             scopes={"read", "write"},
         ),
     }
