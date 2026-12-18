@@ -2,6 +2,7 @@ import { spawnSync } from "node:child_process";
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
 import {
@@ -11,6 +12,7 @@ import {
   listContentJobs,
   readContentJob,
   readContentJobRunForCustomer,
+  readContentJobRuns,
   recoverExpiredExecutions,
   type ContentJob,
   type ContentJobMessage,
@@ -43,7 +45,13 @@ import {
   type ResearchAssessmentMappingScope,
   type ResearchAssessmentTrustedReads,
 } from "@/lib/content-job-research-assessment-executor";
+import {
+  RESEARCH_ASSESSMENT_RECEIPT_QUERY_PARAM,
+  loadResearchAssessmentReceipt,
+  researchAssessmentReceiptHref,
+} from "@/lib/content-job-research-assessment-receipt";
 import { readResearchAssessmentJobSummary } from "@/lib/content-job-research-assessment-summary";
+import { ResearchAssessmentReceipt } from "@/components/content-job-research-assessment-receipt";
 import {
   HttpEditorialResearchAssessmentClient,
   RESEARCH_ASSESSMENT_RESULT_SCHEMA as EDITORIAL_RESULT_SCHEMA,
@@ -2279,6 +2287,66 @@ describeCrossRepo(
       const mappingScopes: ResearchAssessmentMappingScope[] = [];
       const receiptScopes: ReceiptReadScope[] = [];
       const clockReads: number[] = [];
+      const receiptHref = researchAssessmentReceiptHref(
+        TENANT,
+        created.job.id,
+        created.admitted.run.id,
+      );
+      expect(receiptHref).toBe(
+        `/c/${TENANT}/jobs/${created.job.id}?assessment=${created.admitted.run.id}`,
+      );
+      const receiptExecutionId =
+        new URL(receiptHref, "https://platform.test").searchParams.get(
+          RESEARCH_ASSESSMENT_RECEIPT_QUERY_PARAM,
+        ) ?? "";
+      expect(receiptExecutionId).toBe(created.admitted.run.id);
+      const beforeReceipt = await loadResearchAssessmentReceipt(
+        database,
+        TENANT,
+        created.job.id,
+        receiptExecutionId,
+        () => NOW_MS,
+      );
+      expect(beforeReceipt).toEqual({
+        state: "available",
+        summary: {
+          status: "queued",
+          title: "Queued",
+          detail: "The Editorial research assessment is waiting to start.",
+        },
+      });
+      const beforeReceiptHtml = renderToStaticMarkup(
+        ResearchAssessmentReceipt({ receipt: beforeReceipt }),
+      );
+      expect(beforeReceiptHtml).toContain("Queued");
+      expect(beforeReceiptHtml).toContain(
+        "The Editorial research assessment is waiting to start.",
+      );
+      expect(beforeReceiptHtml).not.toMatch(/\b(draft|verified|approved|published|publish)\b/i);
+      expect(beforeReceiptHtml).not.toContain("<form");
+      expect(beforeReceiptHtml).not.toContain("<button");
+      for (const forbidden of [
+        created.job.id,
+        created.admitted.run.id,
+        TENANT,
+        SITE,
+        OWNER,
+        FINDING_VALUE,
+        PROVIDER_TOKEN,
+        EDITORIAL_WRITE_TOKEN,
+        ASSIGNMENT_ID,
+        PROFILE_ID,
+        "research_assessment",
+        "skip_coverage_current",
+      ]) {
+        expect(beforeReceiptHtml).not.toContain(forbidden);
+      }
+      expect(timeline).toEqual([]);
+      expect(providerRequests).toHaveLength(0);
+      expect(editorialRequests).toHaveLength(0);
+      expect(bridgeResponses).toHaveLength(0);
+      expect(bridgeLookups).toHaveLength(0);
+      expect(lookupCalls).toHaveLength(0);
       const result = await executeResearchAssessmentRun(
         { database, customerId: TENANT, message: created.message },
         {
@@ -2505,6 +2573,126 @@ describeCrossRepo(
           () => NOW_MS,
         ),
       ).toEqual({ state: "rejected", reason: "not_found" });
+
+      // A newer run now exists on the same job; the same scoped link for the completed execution
+      // still renders its Editorial recommendation and adds no service calls.
+      const newerAdmitted = await admitResearchAssessmentRun(
+        database,
+        await admissionInput(created.job, {
+          requestId: "exec-acceptance-newer",
+          leaseOwner: "newer-assessment-owner",
+        }),
+        NOW_MS + 60_000,
+      );
+      expect(newerAdmitted.status).toBe("claimed");
+      expect(newerAdmitted.record.run.id).not.toBe(created.admitted.run.id);
+      expect((await readContentJobRuns(database, created.job.id, { limit: 1 }))[0]?.id).toBe(
+        newerAdmitted.record.run.id,
+      );
+      const afterReceipt = await loadResearchAssessmentReceipt(
+        database,
+        TENANT,
+        created.job.id,
+        receiptExecutionId,
+        () => NOW_MS,
+      );
+      expect(afterReceipt).toEqual({
+        state: "available",
+        summary: {
+          status: "skip",
+          title: "Editorial suggests no action",
+          detail: "Editorial's research assessment recommends no editorial action for this topic.",
+        },
+      });
+      const afterReceiptHtml = renderToStaticMarkup(
+        ResearchAssessmentReceipt({ receipt: afterReceipt }),
+      );
+      expect(afterReceiptHtml).toContain("Editorial suggests no action");
+      expect(afterReceiptHtml).toContain(
+        "Editorial&#x27;s research assessment recommends no editorial action for this topic.",
+      );
+      expect(afterReceiptHtml).not.toContain("Queued");
+      expect(afterReceiptHtml).not.toMatch(/\b(draft|verified|approved|published|publish)\b/i);
+      expect(afterReceiptHtml).not.toContain("<form");
+      expect(afterReceiptHtml).not.toContain("<button");
+      for (const forbidden of [
+        created.job.id,
+        created.admitted.run.id,
+        newerAdmitted.record.run.id,
+        TENANT,
+        SITE,
+        OWNER,
+        "newer-assessment-owner",
+        FINDING_VALUE,
+        PROVIDER_TOKEN,
+        EDITORIAL_WRITE_TOKEN,
+        ASSIGNMENT_ID,
+        PROFILE_ID,
+        "research_assessment",
+        "skip_coverage_current",
+      ]) {
+        expect(afterReceiptHtml).not.toContain(forbidden);
+      }
+      expect(
+        await loadResearchAssessmentReceipt(
+          database,
+          TENANT,
+          created.job.id,
+          newerAdmitted.record.run.id,
+          () => NOW_MS + 60_000,
+        ),
+      ).toEqual({
+        state: "available",
+        summary: {
+          status: "queued",
+          title: "Queued",
+          detail: "The Editorial research assessment is waiting to start.",
+        },
+      });
+      const foreignReceipt = await loadResearchAssessmentReceipt(
+        database,
+        OTHER_TENANT,
+        created.job.id,
+        receiptExecutionId,
+        () => NOW_MS,
+      );
+      expect(foreignReceipt).toEqual({ state: "unavailable" });
+      const missingReceipt = await loadResearchAssessmentReceipt(
+        database,
+        TENANT,
+        created.job.id,
+        "missing-execution",
+        () => NOW_MS,
+      );
+      expect(missingReceipt).toEqual({ state: "unavailable" });
+      const foreignHtml = renderToStaticMarkup(
+        ResearchAssessmentReceipt({ receipt: foreignReceipt }),
+      );
+      expect(foreignHtml).toBe(
+        renderToStaticMarkup(ResearchAssessmentReceipt({ receipt: missingReceipt })),
+      );
+      expect(foreignHtml).toContain("This assessment receipt is not available.");
+      expect(foreignHtml).not.toMatch(/\b(draft|verified|approved|published|publish)\b/i);
+      expect(foreignHtml).not.toContain("<form");
+      expect(foreignHtml).not.toContain("<button");
+      for (const forbidden of [
+        created.job.id,
+        created.admitted.run.id,
+        newerAdmitted.record.run.id,
+        TENANT,
+        OTHER_TENANT,
+        SITE,
+        OWNER,
+        FINDING_VALUE,
+        PROVIDER_TOKEN,
+        EDITORIAL_WRITE_TOKEN,
+        ASSIGNMENT_ID,
+        PROFILE_ID,
+        "research_assessment",
+        "skip_coverage_current",
+      ]) {
+        expect(foreignHtml).not.toContain(forbidden);
+      }
       expect(timeline).toHaveLength(3);
       expect(providerRequests).toHaveLength(2);
       expect(editorialRequests).toHaveLength(1);

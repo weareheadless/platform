@@ -191,7 +191,11 @@ fixture SQL and proves:
     secret), the resolver is called once, exactly one authenticated Editorial POST and two
     authenticated provider GETs occur, the held result is persisted and read back scoped, the
     isolated Jobs summary read model returns the safe Editorial-attributed plain-language
-    recommendation with zero new service calls, and duplicate/cross-customer deliveries make no extra calls.
+    recommendation with zero new service calls, the isolated receipt link/loader/server component
+    shows queued before executor calls and the same exact-execution link shows the Editorial
+    recommendation after completion even with a newer run on the job, cross-tenant and missing ids
+    render one indistinguishable unavailable receipt with no internal ids/controls/raw reasons, and
+    duplicate/cross-customer deliveries make no extra calls.
 
 Run from `apps/web`:
 

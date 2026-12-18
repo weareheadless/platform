@@ -13,6 +13,10 @@ consume later:
   proof.
 - `apps/web/tests/content-job-research-assessment-executor.test.ts` — configured real executor
   proof extended to read the safe summary after completion and prove zero new service calls.
+- `apps/web/src/lib/content-job-research-assessment-receipt.ts` and
+  `apps/web/src/components/content-job-research-assessment-receipt.tsx` — isolated scoped receipt
+  loader/URL helper and read-only server component documented in
+  `docs/CONTENT-JOB-RESEARCH-ASSESSMENT-RECEIPT.md`.
 - `docs/CONTENT-JOB-RESEARCH-ASSESSMENT-EXECUTOR.md` and
   `docs/CONTENT-JOB-RESEARCH-ASSESSMENT-PERSISTENCE.md` — related isolated contracts.
 
@@ -153,16 +157,23 @@ The existing Jobs job-detail page (`app/c/[customerId]/jobs/[jobId]/page.tsx`) a
 unchanged. Today they render the latest run's raw `stage`, generic outcome label and
 `plainJobReason(latest.reasonCode)`. Assessment stages/reason codes are not in the generic copy
 map, so the page currently falls back to underscore-replaced labels and does not render this
-dedicated summary.
+dedicated summary or the isolated receipt component.
+
+The isolated receipt slice in `docs/CONTENT-JOB-RESEARCH-ASSESSMENT-RECEIPT.md` already provides
+the URL helper (`researchAssessmentReceiptHref`), explicit owner/job/exact-execution scoped loader
+(`loadResearchAssessmentReceipt`) and read-only server component (`ResearchAssessmentReceipt`),
+with disposable D1 and configured executor proof. It is not imported by the page yet.
 
 Before wiring this read model into the UI:
 
 1. Add/review the numbered migration containing the proposed additive assessment columns/triggers
    and complete the activation guards in the persistence and executor docs (dedicated dispatch,
    generic claim/recovery exclusion, approval/delivery/generation guards).
-2. In the job-detail route, derive the owning customer from `job.customerId` (never the
-   `customerId === "all"` view) and pass the latest assessment run id to this read model. Handle
-   `rejected` fail-closed without displaying raw codes or internal state.
+2. In the job-detail route, after `requireAccess(customerId)`, derive the authorized owning
+   customer from `job.customerId` (never the `customerId === "all"` view), read only the exact
+   `?assessment=<executionId>` query through `loadResearchAssessmentReceipt`, and render
+   `ResearchAssessmentReceipt` for that run. Do not fall back to the latest run and do not show
+   raw rejection reasons or internal identifiers.
 3. Render only the allowlisted summary copy for assessment-intent runs, keeping it distinct from
    artifact `assessment`, evidence, draft output, approval and delivery controls. Do not offer
    approval/delivery or generic “Run now” resume for an assessment run without the dedicated

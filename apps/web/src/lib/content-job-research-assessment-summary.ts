@@ -1,8 +1,9 @@
 /**
  * Isolated tenant-scoped Jobs research-assessment summary read model.
  *
- * NOT wired: no page, route, component, action, Worker or shared module imports this module. It is
- * intended for the existing Jobs job-detail route to consume later after migration/activation.
+ * NOT wired: no page, route, action, Worker or shared entrypoint imports this module. Only the
+ * isolated receipt loader (`content-job-research-assessment-receipt.ts`) and receipt component
+ * type reference consume it; the existing Jobs job-detail route is not changed yet.
  * It reads only through `readResearchAssessmentRunForCustomer` from the isolated persistence
  * module, samples the trusted clock after that read, and returns a minimal allowlisted
  * plain-language status. Editorial owns the assessment decisions; shared research data does not
