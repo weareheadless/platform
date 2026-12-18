@@ -18,6 +18,8 @@ import {
   RESEARCH_ASSESSMENT_CLAIMED_STAGE,
   RESEARCH_ASSESSMENT_HELD_STAGE,
   RESEARCH_ASSESSMENT_INFLIGHT_STAGE,
+  RESEARCH_ASSESSMENT_INTERRUPTED_REASON_CODE,
+  RESEARCH_ASSESSMENT_INTERRUPTED_STAGE,
   RESEARCH_ASSESSMENT_RECONCILIATION_STAGE,
   RESEARCH_ASSESSMENT_RECOVERY_EXHAUSTED_REASON_CODE,
   readResearchAssessmentRunForCustomer,
@@ -30,6 +32,7 @@ export const RESEARCH_ASSESSMENT_JOB_SUMMARY_STATUSES = [
   "dispatch_failed",
   "recovery_exhausted",
   "reconciliation_required",
+  "interrupted",
   "new",
   "update_existing",
   "skip",
@@ -75,6 +78,11 @@ const SUMMARY_COPY: Readonly<
     title: "Interrupted",
     detail:
       "The Editorial research assessment was interrupted and needs reconciliation. No recommendation is available yet.",
+  },
+  interrupted: {
+    title: "Interrupted",
+    detail:
+      "The Editorial research assessment was interrupted before a recommendation was recorded. No recommendation is available.",
   },
   new: {
     title: "Editorial suggests new content",
@@ -180,6 +188,23 @@ function consistentStatus(
       return null;
     }
     return "reconciliation_required";
+  }
+
+  if (run.stage === RESEARCH_ASSESSMENT_INTERRUPTED_STAGE) {
+    if (
+      run.outcome !== "held" ||
+      result !== null ||
+      !dispatch ||
+      run.attempt !== dispatch.attempt ||
+      run.leaseOwner !== null ||
+      run.leaseExpiresAt !== null ||
+      run.reasonCode !== RESEARCH_ASSESSMENT_INTERRUPTED_REASON_CODE ||
+      run.finishedAt === null ||
+      !Number.isFinite(Date.parse(run.finishedAt))
+    ) {
+      return null;
+    }
+    return "interrupted";
   }
 
   if (run.stage === RESEARCH_ASSESSMENT_HELD_STAGE) {

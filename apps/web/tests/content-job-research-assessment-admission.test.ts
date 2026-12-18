@@ -730,7 +730,7 @@ describe("isolated manual research-assessment admission service", () => {
               attempt: 1,
               leaseExpiresAt: isoInstant(NOW_MS + RESEARCH_ASSESSMENT_LEASE_MS),
             },
-            NOW_MS,
+            () => (NOW_MS),
           );
           expect(begun.state).toBe("started");
           throw new Error("queue acknowledgement failed after consumer began");
@@ -802,7 +802,7 @@ describe("isolated manual research-assessment admission service", () => {
               attempt: 1,
               leaseExpiresAt: isoInstant(NOW_MS + RESEARCH_ASSESSMENT_LEASE_MS),
             },
-            NOW_MS,
+            () => (NOW_MS),
           );
           expect(begun.state).toBe("started");
           const recorded = await recordResearchAssessmentResult(
@@ -820,7 +820,7 @@ describe("isolated manual research-assessment admission service", () => {
                 reason: "skip_coverage_current",
               },
             },
-            NOW_MS,
+            () => (NOW_MS),
           );
           expect(recorded.state).toBe("recorded");
           throw new Error("queue acknowledgement failed after consumer completed");

@@ -11,6 +11,8 @@ import { isoInstant } from "@/lib/content-job-schedule";
 import type { D1Database, D1PreparedStatement } from "@/lib/d1";
 import {
   RESEARCH_ASSESSMENT_DISPATCH_SCHEMA,
+  RESEARCH_ASSESSMENT_INTERRUPTED_REASON_CODE,
+  RESEARCH_ASSESSMENT_INTERRUPTED_STAGE,
   RESEARCH_ASSESSMENT_LEASE_MS,
   RESEARCH_ASSESSMENT_RECONCILIATION_REASON_CODE,
   RESEARCH_ASSESSMENT_RECONCILIATION_STAGE,
@@ -18,6 +20,7 @@ import {
   RESEARCH_ASSESSMENT_RESULT_REASON_CODE,
   admitResearchAssessmentRun,
   beginResearchAssessmentAttempt,
+  interruptResearchAssessmentRun,
   markResearchAssessmentDispatchUnavailable,
   recordResearchAssessmentResult,
   type AdmitResearchAssessmentRunInput,
@@ -155,7 +158,7 @@ async function beginOnly(
       attempt: record.run.attempt,
       leaseExpiresAt: record.run.leaseExpiresAt ?? "",
     },
-    NOW_MS,
+    () => (NOW_MS),
   );
   if (begun.state !== "started") throw new Error("fixture begin did not start");
   return begun.record;
@@ -180,7 +183,7 @@ async function recordOnly(
       leaseExpiresAt: record.run.leaseExpiresAt ?? "",
       result,
     },
-    NOW_MS,
+    () => (NOW_MS),
   );
   if (recorded.state !== "recorded") throw new Error("fixture result was not recorded");
   return recorded.record;
@@ -417,6 +420,169 @@ describe("isolated research assessment Jobs summary read model", () => {
         () => reconciledAt,
       ),
     ).toEqual(explicit);
+  });
+
+  it("returns fixed Interrupted only for the exact self-interrupted held state and fails closed on malformed variants", async () => {
+    const { database, sqlite } = assessmentDatabase();
+    seedTwoTenants(sqlite);
+    const job = await createManualJob(database);
+    const created = await beginOnly(database, job, "summary-interrupted", "summary-owner-i");
+    const interrupted = await interruptResearchAssessmentRun(
+      database,
+      {
+        customerId: TENANT,
+        jobId: job.id,
+        runId: created.run.id,
+        leaseOwner: "summary-owner-i",
+        attempt: created.run.attempt,
+        leaseExpiresAt: created.run.leaseExpiresAt ?? "",
+      },
+      () => (NOW_MS),
+    );
+    expect(interrupted.state).toBe("interrupted");
+    const read = await readResearchAssessmentJobSummary(
+      database,
+      TENANT,
+      job.id,
+      created.run.id,
+      () => NOW_MS,
+    );
+    expect(read).toEqual({
+      state: "available",
+      summary: {
+        status: "interrupted",
+        title: "Interrupted",
+        detail:
+          "The Editorial research assessment was interrupted before a recommendation was recorded. No recommendation is available.",
+      },
+    });
+    expect(RESEARCH_ASSESSMENT_JOB_SUMMARY_STATUSES).toContain("interrupted");
+    if (read.state === "available") {
+      expectSafePlainSummary(read, [
+        "summary-owner-i",
+        job.id,
+        created.run.id,
+        RESEARCH_ASSESSMENT_INTERRUPTED_STAGE,
+        RESEARCH_ASSESSMENT_INTERRUPTED_REASON_CODE,
+      ]);
+      expect(JSON.stringify(read)).not.toMatch(/refresh|retry|recommendation is available yet/i);
+    }
+
+    const createInterrupted = async (requestId: string) => {
+      const owner = `summary-owner-${requestId}`;
+      const record = await beginOnly(database, job, requestId, owner);
+      const outcome = await interruptResearchAssessmentRun(
+        database,
+        {
+          customerId: TENANT,
+          jobId: job.id,
+          runId: record.run.id,
+          leaseOwner: owner,
+          attempt: record.run.attempt,
+          leaseExpiresAt: record.run.leaseExpiresAt ?? "",
+        },
+        () => (NOW_MS),
+      );
+      if (outcome.state !== "interrupted") throw new Error("fixture interruption failed");
+      return outcome.record;
+    };
+    const malformed: Array<{ label: string; apply: (runId: string) => void }> = [
+      {
+        label: "uncleared lease owner",
+        apply: (runId) => {
+          database
+            .prepare("UPDATE content_job_runs SET lease_owner = 'leftover-owner' WHERE id = ?1")
+            .bind(runId)
+            .run();
+        },
+      },
+      {
+        label: "uncleared lease expiry",
+        apply: (runId) => {
+          database
+            .prepare("UPDATE content_job_runs SET lease_expires_at = ?1 WHERE id = ?2")
+            .bind(isoInstant(NOW_MS + 1_000), runId)
+            .run();
+        },
+      },
+      {
+        label: "result present",
+        apply: (runId) => {
+          database
+            .prepare("UPDATE content_job_runs SET research_assessment_result_json = ?1 WHERE id = ?2")
+            .bind(VALID_RESULT_JSON, runId)
+            .run();
+        },
+      },
+      {
+        label: "advanced recovery attempt",
+        apply: (runId) => {
+          database
+            .prepare("UPDATE content_job_runs SET attempt = attempt + 1 WHERE id = ?1")
+            .bind(runId)
+            .run();
+        },
+      },
+      {
+        label: "running outcome",
+        apply: (runId) => {
+          database
+            .prepare("UPDATE content_job_runs SET outcome = 'running' WHERE id = ?1")
+            .bind(runId)
+            .run();
+        },
+      },
+      {
+        label: "failed outcome",
+        apply: (runId) => {
+          database
+            .prepare("UPDATE content_job_runs SET outcome = 'failed' WHERE id = ?1")
+            .bind(runId)
+            .run();
+        },
+      },
+      {
+        label: "wrong reason code",
+        apply: (runId) => {
+          database
+            .prepare("UPDATE content_job_runs SET reason_code = ?1 WHERE id = ?2")
+            .bind(RESEARCH_ASSESSMENT_RECONCILIATION_REASON_CODE, runId)
+            .run();
+        },
+      },
+      {
+        label: "missing finished timestamp",
+        apply: (runId) => {
+          database
+            .prepare("UPDATE content_job_runs SET finished_at = NULL WHERE id = ?1")
+            .bind(runId)
+            .run();
+        },
+      },
+      {
+        label: "wrong stage",
+        apply: (runId) => {
+          database
+            .prepare("UPDATE content_job_runs SET stage = ?1 WHERE id = ?2")
+            .bind(RESEARCH_ASSESSMENT_RECONCILIATION_STAGE, runId)
+            .run();
+        },
+      },
+    ];
+    for (const [index, entry] of malformed.entries()) {
+      const record = await createInterrupted(`summary-interrupted-bad-${index}`);
+      entry.apply(record.run.id);
+      expect(
+        await readResearchAssessmentJobSummary(
+          database,
+          TENANT,
+          job.id,
+          record.run.id,
+          () => NOW_MS,
+        ),
+        entry.label,
+      ).toEqual({ state: "rejected", reason: "inconsistent_state" });
+    }
   });
 
   it("maps every result decision to its allowlisted plain-language connection without echoing raw reason or internal data", async () => {

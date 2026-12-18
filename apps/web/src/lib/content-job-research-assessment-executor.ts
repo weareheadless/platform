@@ -26,9 +26,14 @@
  *      lookup independently from Platform's producer;
  *   8. validate the returned assessment tenant/run, read the fresh injected clock again and
  *      persist the dedicated bounded result under the owner/attempt/expiry/stage fence;
- *   9. duplicates, terminal replays and pre-start/post-start recovery are handled without
- *      repeating a POST or generation, and runtime/service failures leave an inflight run with
- *      no result for recovery reconciliation.
+ *   9. post-begin failures (provider/Editorial failures, malformed or drifted receipts/responses)
+ *      atomically self-interrupt the still-live pinned dispatch into the distinct terminal-held
+ *      `research_assessment_interrupted` state with fixed safe detail, cleared lease and null
+ *      result, without exposing failure details, retrying or recording a recommendation; a stale
+ *      or recovered lease, expiry, terminal row or lost write fence is never overwritten and
+ *      remains for ambiguity recovery;
+ *  10. duplicates, terminal replays and pre-start/post-start recovery are handled without
+ *      repeating a POST or generation.
  */
 import { z } from "zod";
 
@@ -38,6 +43,7 @@ import {
   RESEARCH_ASSESSMENT_RESULT_SCHEMA,
   beginResearchAssessmentAttempt,
   holdAmbiguousResearchAssessmentRun,
+  interruptResearchAssessmentRun,
   readResearchAssessmentRunForCustomer,
   recordResearchAssessmentResult,
   type ResearchAssessmentDispatch,
@@ -385,6 +391,40 @@ function dispatchOf(record: ResearchAssessmentRunRecord): ResearchAssessmentDisp
   return record.dispatch;
 }
 
+/**
+ * Best-effort atomic self-interrupt for one post-begin failure. The persistence CAS itself owns
+ * every safety fence (live exact pinned dispatch, unexpired lease, unchanged intent/dispatch,
+ * null result, null artifact fields); a lost fence is intentionally left intact for ambiguity
+ * recovery. No failure detail, provider/Editorial text, token or exception message is persisted
+ * or logged, and the original safe failure outcome is preserved.
+ */
+async function interruptLiveFailure(
+  database: D1Database,
+  customerId: string,
+  record: ResearchAssessmentRunRecord,
+  deps: ResearchAssessmentExecutorDeps,
+): Promise<void> {
+  const dispatch = dispatchOf(record);
+  if (!dispatch) return;
+  try {
+    await interruptResearchAssessmentRun(
+      database,
+      {
+        customerId,
+        jobId: record.run.jobId,
+        runId: record.run.id,
+        leaseOwner: dispatch.leaseOwner,
+        attempt: dispatch.attempt,
+        leaseExpiresAt: dispatch.leaseExpiresAt,
+      },
+      () => deps.now(),
+    );
+  } catch {
+    // Best-effort safe stop: the persistence primitive samples the trusted clock only after its
+    // own awaited read; invalid clock output or a lost fence never masks the failure outcome.
+  }
+}
+
 async function finishAssessment(
   database: D1Database,
   customerId: string,
@@ -394,13 +434,17 @@ async function finishAssessment(
 ): Promise<ExecuteResearchAssessmentOutcome> {
   const dispatch = dispatchOf(record);
   if (!dispatch) return { state: "rejected", reason: "dispatch_missing" };
+  const selfInterrupt = (): Promise<void> =>
+    interruptLiveFailure(database, customerId, record, deps);
   let read: Awaited<ReturnType<HttpMarketIntelligenceClient["readCompletedRunForEditorial"]>>;
   try {
     read = await deps.provider.readCompletedRunForEditorial(expected);
   } catch {
+    await selfInterrupt();
     return { state: "failed", reason: "provider_unavailable" };
   }
   if (read.state !== "validated" || !read.handoff) {
+    await selfInterrupt();
     return { state: "failed", reason: "provider_not_validated" };
   }
   const receipt = await compareTrustedProviderReceipt(
@@ -409,7 +453,10 @@ async function finishAssessment(
     read.handoff,
     deps.trustedReads,
   );
-  if (!receipt.ok) return { state: receipt.state, reason: receipt.reason };
+  if (!receipt.ok) {
+    await selfInterrupt();
+    return { state: receipt.state, reason: receipt.reason };
+  }
   const fence = await recheckInflightBeforeEditorial(database, customerId, record, deps);
   if (!fence.ok) return { state: "rejected", reason: fence.reason };
 
@@ -422,15 +469,18 @@ async function finishAssessment(
       handoff: read.handoff,
     });
   } catch {
+    await selfInterrupt();
     return { state: "failed", reason: "editorial_unavailable" };
   }
   if (assessed.state !== "assessed") {
+    await selfInterrupt();
     return { state: "failed", reason: "editorial_unavailable" };
   }
   if (
     assessed.assessment.tenantId !== intended.tenantId ||
     assessed.assessment.runId !== intended.runId
   ) {
+    await selfInterrupt();
     return { state: "failed", reason: "editorial_scope_mismatch" };
   }
   const result: ResearchAssessmentResult = {
@@ -438,21 +488,25 @@ async function finishAssessment(
     decision: assessed.assessment.decision,
     reason: assessed.assessment.reason,
   };
-  const resultNowMs = deps.now();
-  if (!Number.isFinite(resultNowMs)) return { state: "rejected", reason: "lease_expired" };
-  const recorded = await recordResearchAssessmentResult(
-    database,
-    {
-      customerId,
-      jobId: record.run.jobId,
-      runId: record.run.id,
-      leaseOwner: dispatch.leaseOwner,
-      attempt: dispatch.attempt,
-      leaseExpiresAt: dispatch.leaseExpiresAt,
-      result,
-    },
-    resultNowMs,
-  );
+  let recorded: Awaited<ReturnType<typeof recordResearchAssessmentResult>>;
+  try {
+    recorded = await recordResearchAssessmentResult(
+      database,
+      {
+        customerId,
+        jobId: record.run.jobId,
+        runId: record.run.id,
+        leaseOwner: dispatch.leaseOwner,
+        attempt: dispatch.attempt,
+        leaseExpiresAt: dispatch.leaseExpiresAt,
+        result,
+      },
+      () => deps.now(),
+    );
+  } catch (error) {
+    if (error instanceof RangeError) return { state: "rejected", reason: "lease_expired" };
+    throw error;
+  }
   if (recorded.state !== "recorded") return { state: "rejected", reason: recorded.reason };
   return { state: "held", record: recorded.record };
 }
@@ -477,20 +531,24 @@ async function handleInflightDelivery(
     if (recoveryLease.leaseOwner !== input.message.leaseOwner) {
       return { state: "rejected", reason: "lease_mismatch" };
     }
-    const holdNowMs = deps.now();
-    if (!Number.isFinite(holdNowMs)) return { state: "rejected", reason: "lease_expired" };
-    const held = await holdAmbiguousResearchAssessmentRun(
-      input.database,
-      {
-        customerId: input.customerId,
-        jobId: record.run.jobId,
-        runId: record.run.id,
-        recoveryLeaseOwner: recoveryLease.leaseOwner,
-        recoveryAttempt: recoveryLease.attempt,
-        recoveryLeaseExpiresAt: recoveryLease.leaseExpiresAt,
-      },
-      holdNowMs,
-    );
+    let held: Awaited<ReturnType<typeof holdAmbiguousResearchAssessmentRun>>;
+    try {
+      held = await holdAmbiguousResearchAssessmentRun(
+        input.database,
+        {
+          customerId: input.customerId,
+          jobId: record.run.jobId,
+          runId: record.run.id,
+          recoveryLeaseOwner: recoveryLease.leaseOwner,
+          recoveryAttempt: recoveryLease.attempt,
+          recoveryLeaseExpiresAt: recoveryLease.leaseExpiresAt,
+        },
+        () => deps.now(),
+      );
+    } catch (error) {
+      if (error instanceof RangeError) return { state: "rejected", reason: "lease_expired" };
+      throw error;
+    }
     if (held.state === "held") return { state: "reconciliation_required", record: held.record };
     return { state: "rejected", reason: held.reason };
   }
@@ -565,21 +623,25 @@ export async function executeResearchAssessmentRun(
   const mapping = await verifyFullAssignmentMapping(record, deps.trustedReads);
   if (!mapping.ok) return { state: mapping.state, reason: mapping.reason };
 
-  const beginNowMs = deps.now();
-  if (!Number.isFinite(beginNowMs)) return { state: "rejected", reason: "lease_expired" };
   if (!record.run.leaseExpiresAt) return { state: "rejected", reason: "lease_expired" };
-  const begun = await beginResearchAssessmentAttempt(
-    database,
-    {
-      customerId,
-      jobId: record.run.jobId,
-      runId: record.run.id,
-      leaseOwner: message.leaseOwner,
-      attempt: record.run.attempt,
-      leaseExpiresAt: record.run.leaseExpiresAt,
-    },
-    beginNowMs,
-  );
+  let begun: Awaited<ReturnType<typeof beginResearchAssessmentAttempt>>;
+  try {
+    begun = await beginResearchAssessmentAttempt(
+      database,
+      {
+        customerId,
+        jobId: record.run.jobId,
+        runId: record.run.id,
+        leaseOwner: message.leaseOwner,
+        attempt: record.run.attempt,
+        leaseExpiresAt: record.run.leaseExpiresAt,
+      },
+      () => deps.now(),
+    );
+  } catch (error) {
+    if (error instanceof RangeError) return { state: "rejected", reason: "lease_expired" };
+    throw error;
+  }
   if (begun.state !== "started") return { state: "rejected", reason: begun.reason };
   return finishAssessment(database, customerId, begun.record, mapping.expected, deps);
 }

@@ -75,6 +75,7 @@ a draft was created, verified, approved or published.
 | `dispatch_failed` | Not started | The Editorial research assessment could not be queued and was not run. No recommendation is available. |
 | `recovery_exhausted` | Not started | The Editorial research assessment could not be started and was not run. No recommendation is available. |
 | `reconciliation_required` | Interrupted | The Editorial research assessment was interrupted and needs reconciliation. No recommendation is available yet. |
+| `interrupted` | Interrupted | The Editorial research assessment was interrupted before a recommendation was recorded. No recommendation is available. |
 | `new` | Editorial suggests new content | Editorial's research assessment suggests new coverage for this topic. |
 | `update_existing` | Editorial suggests an update | Editorial's research assessment suggests updating existing content. |
 | `skip` | Editorial suggests no action | Editorial's research assessment recommends no editorial action for this topic. |
@@ -112,6 +113,15 @@ The summary maps only these persisted states, using the trusted clock sampled af
     advanced) before the reconciliation hold, or
   - stage `research_assessment_reconciliation_required`, outcome `held`, result `null`, pinned
     dispatch present, attempt advanced beyond the pinned dispatch attempt, and lease cleared.
+- **Interrupted / self-interrupted failure:** stage `research_assessment_interrupted`, outcome
+  `held`, reason code `research_assessment_interrupted`, parseable `finishedAt`, lease owner and
+  expiry both `null`, result `null`, pinned dispatch present, and `attempt` equal to the pinned
+  dispatch attempt (not advanced). This is the terminal held state written by the executor's
+  atomic self-interrupt after a post-begin provider/Editorial/malformed-response failure. The
+  fixed summary is `interrupted` / "Interrupted" with no refresh, retry or recommendation; the
+  persisted reason detail and any failure specifics are never rendered. Any malformed variant
+  (uncleared lease, present result, advanced attempt, running/failed outcome, wrong reason code,
+  missing/invalid finished timestamp or wrong stage) fails closed as `inconsistent_state`.
 - **Recommendation:** stage `research_assessment_held`, outcome `held`, validated result present
   with an allowlisted decision (`new`, `update_existing`, `skip`, `needs_reporting`, `hold`),
   pinned dispatch present, result attempt equal to the pinned dispatch attempt, and lease cleared.
@@ -139,6 +149,9 @@ fixture SQL and proves:
   `not_found`;
 - post-start recovery re-leased inflight and explicit reconciliation-required hold both return
   `reconciliation_required` without leaking recovery owner, lease or reason codes;
+- the exact self-interrupted held state returns fixed `interrupted` / "Interrupted" with no
+  refresh/retry/recommendation and no raw detail, while every malformed interrupted variant
+  fails closed as `inconsistent_state`;
 - injected-clock exact boundary: `expiry - 1` assessing, `expiry` and `expiry + 1` interrupted;
   event-order regression proves the clock is sampled after the awaited scoped read;
 - malformed active lease expiration fails closed; terminal held and reconciliation runs with an
@@ -147,6 +160,8 @@ fixture SQL and proves:
   map to their fixed Editorial-attributed plain-language summaries without echoing raw persisted
   reasons, leases, assignment/provider pins, digests, tokens, findings or internal JSON;
 - inconsistent stage/outcome/result/dispatch mutations fail closed as `inconsistent_state`;
+- every `RESEARCH_ASSESSMENT_JOB_SUMMARY_STATUSES` entry, including the new `interrupted`, has
+  fixed safe copy and maps in the read-only receipt with tone `failed` and no controls or refresh;
 - serialized summaries contain only allowlisted status/title/detail and never contain forbidden
   draft/verified/approved/published wording.
 
@@ -183,7 +198,8 @@ npx tsc --noEmit --incremental false
 The existing Jobs job-detail page (`app/c/[customerId]/jobs/[jobId]/page.tsx`) now handles one
 read-only query branch: after `requireAccess(customerId)`, if `?assessment=<executionId>` is
 present it loads that exact execution through `loadResearchAssessmentReceipt` and renders only
-`ResearchAssessmentReceipt` (plus existing `RefreshWhile` only for `queued`/`assessing`). It runs
+`ResearchAssessmentReceipt` (plus existing `RefreshWhile` only for `queued`/`assessing`, never for
+`interrupted` or the other terminal states). It runs
 before the generic job/runs loader and has no generic Run now/resume/approval/delivery controls.
 Without the query parameter the page renders ordinary-only latest/count/history through the
 ordinary run readers and, when an owner-scoped latest assessment exists, a separate existing-style

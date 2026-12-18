@@ -117,8 +117,12 @@ The configured test bridges prove independence from the executor/consumer:
   duplicates make no additional callback. Legacy `platform_lookup`/`trusted` harness cases remain.
 - A denied-callback configured test sends a synthetic wrong token through the same real transport;
   the handler returns `403 {"error":"forbidden"}` before reads, the exact status/body reaches
-  Python, Editorial returns generic unavailable, and the executor persists no recommendation
-  (run remains inflight; receipt shows `Assessing`).
+  Python, Editorial returns generic unavailable, and the executor atomically self-interrupts the
+  live pinned dispatch into `research_assessment_interrupted`/`held` with cleared lease, null
+  result, unchanged pinned dispatch/attempt, fixed safe detail and no token/error/recommendation
+  exposure. The scoped summary/receipt shows fixed `Interrupted` with no refresh, retry or
+  recommendation; a duplicate delivery is terminal and a recovery sweep selects nothing, with no
+  new provider GET, callback or Editorial POST.
 - The acceptance rehearsal consumer no longer accepts or resolves lookup; its test boundary makes
   an independent authenticated handler call before invoking Editorial's resolver (legacy direct
   handler harness case).

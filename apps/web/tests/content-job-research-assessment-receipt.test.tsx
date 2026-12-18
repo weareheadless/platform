@@ -143,7 +143,7 @@ async function recordOnly(
       attempt: record.run.attempt,
       leaseExpiresAt: record.run.leaseExpiresAt ?? "",
     },
-    NOW_MS,
+    () => (NOW_MS),
   );
   if (begun.state !== "started") throw new Error("fixture begin did not start");
   const recorded = await recordResearchAssessmentResult(
@@ -157,7 +157,7 @@ async function recordOnly(
       leaseExpiresAt: record.run.leaseExpiresAt ?? "",
       result,
     },
-    NOW_MS,
+    () => (NOW_MS),
   );
   if (recorded.state !== "recorded") throw new Error("fixture result was not recorded");
   return recorded.record;
@@ -483,6 +483,13 @@ describe("isolated research assessment Jobs receipt", () => {
         title: "Interrupted",
         detail:
           "The Editorial research assessment was interrupted and needs reconciliation. No recommendation is available yet.",
+      },
+      {
+        status: "interrupted",
+        tone: "failed",
+        title: "Interrupted",
+        detail:
+          "The Editorial research assessment was interrupted before a recommendation was recorded. No recommendation is available.",
       },
       {
         status: "new",

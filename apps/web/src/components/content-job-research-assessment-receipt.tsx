@@ -16,6 +16,7 @@ const STATUS_TONE: Readonly<Record<ResearchAssessmentJobSummaryStatus, string>> 
   dispatch_failed: "failed",
   recovery_exhausted: "failed",
   reconciliation_required: "waiting_human",
+  interrupted: "failed",
   new: "succeeded",
   update_existing: "succeeded",
   skip: "succeeded",

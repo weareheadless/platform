@@ -42,6 +42,12 @@ The module also enforces strict bounded JSON in code and guards every write with
 remains a proposal for coordination before any numbered migration; no existing migration was
 edited or added.
 
+The four begin, result, self-interrupt and ambiguous-hold primitives accept a trusted clock function
+`now: () => number` (default `Date.now`), never a pre-sampled numeric timestamp. Each awaits its
+own scoped read first and samples that clock only after the read returns, immediately before
+synchronous validation, the expiry guard and CAS. A caller cannot authorize a mutation from a
+timestamp sampled before a delayed read crossed exact lease expiry.
+
 ## Module contract
 
 ### Admission: `admitResearchAssessmentRun(database, input, nowMs?)`
@@ -83,7 +89,7 @@ provider response, credential or secret field is accepted; extra keys fail stric
   captures the existing `content-job/1` message with `queueMessage(run, leaseOwner)` only (no live
   queue); generic `dispatchContentJob` now refuses assessment rows before any send or mutation.
 
-### Begin before I/O: `beginResearchAssessmentAttempt(database, input, nowMs?)`
+### Begin before I/O: `beginResearchAssessmentAttempt(database, input, now = Date.now)`
 
 Before any provider, lookup or Editorial I/O, one atomic CAS transitions
 `research_assessment_claimed -> research_assessment_inflight` and writes the actual dispatch
@@ -92,7 +98,7 @@ metadata once:
 - Inputs: `customerId`, `jobId`, `runId`, and the dispatch credentials `leaseOwner`, `attempt`,
   `leaseExpiresAt`. The current row must still be `outcome = 'running'`, `stage =
   'research_assessment_claimed'`, dispatch metadata NULL, result NULL, matching owner/attempt/expiry,
-  and the expiry must be strictly after the fresh `nowMs`.
+  and the expiry must be strictly after the trusted clock sampled after the awaited scoped read.
 - The guarded UPDATE sets `stage = 'research_assessment_inflight'` and
   `research_assessment_dispatch_json = {"schemaVersion":"platform-research-assessment-dispatch/1",
   "leaseOwner":...,"attempt":...,"leaseExpiresAt":...}`. It does not change lease credentials,
@@ -114,7 +120,7 @@ another job, or a non-assessment run returns `null`. Existing `readContentJobRun
 continues to work because the additive columns are nullable and not selected by its existing
 projections.
 
-### Terminal result write: `recordResearchAssessmentResult(database, input, nowMs?)`
+### Terminal result write: `recordResearchAssessmentResult(database, input, now = Date.now)`
 
 The result is strict and bounded: `{ schemaVersion: "platform-research-assessment-result/1",
 decision, reason }` with a 512-byte JSON ceiling. Decision values come from the shared Editorial
@@ -131,7 +137,7 @@ One guarded UPDATE requires all of:
 - `outcome = 'running'` and `stage = 'research_assessment_inflight'`;
 - dispatched owner/attempt/expiry equal to the **pinned dispatch metadata**, and the current row
   lease owner/attempt/expiry still equal to that same pinned dispatch;
-- `lease_expires_at` still strictly after the fresh `nowMs`;
+- `lease_expires_at` still strictly after the trusted clock sampled after the awaited scoped read;
 - `research_assessment_result_json IS NULL`;
 - every artifact, evidence, manifest, submission, locale output, approval and delivery column null.
 
@@ -154,6 +160,40 @@ Consequences:
 Other rejections are classified as `owner_mismatch`, `attempt_mismatch`, `lease_mismatch`,
 `lease_expired`, `stage_mismatch`, `dispatch_missing`, `already_terminal`, `not_found`,
 `fence_lost` or `persist_failed`; the authoritative guard is in the SQL WHERE clause.
+
+### Post-begin self-interrupt: `interruptResearchAssessmentRun(database, input, now = Date.now)`
+
+A post-begin failure may stop a still-live pinned dispatch without retrying or recording a
+recommendation. Inputs are strict and scoped: `customerId`, `jobId`, `runId` and the exact pinned
+dispatch credentials (`leaseOwner`, `attempt`, `leaseExpiresAt`). Callers never supply a failure
+reason, provider/Editorial text, exception or other detail; the row always stores only fixed
+bounded interruption copy.
+
+One guarded UPDATE moves the row atomically to:
+
+- `stage = 'research_assessment_interrupted'`
+- `outcome = 'held'`
+- `reason_code = 'research_assessment_interrupted'`
+- fixed bounded `reason_detail` stating the assessment stopped before a result/recommendation was
+  recorded and no generation, approval or delivery was attempted
+- `finished_at` from the fresh clock and cleared `lease_owner`/`lease_expires_at`
+- `research_assessment_result_json` remains `NULL`; pinned dispatch metadata, attempt number and
+  immutable intent remain unchanged (the attempt is **not** advanced, so this cannot masquerade as
+  an authoritative post-start recovery attempt).
+
+It applies only when all of these still hold: owning customer/job/revision and assessment intent
+present; `stage = 'research_assessment_inflight'` and `outcome = 'running'`; current lease
+owner/attempt/expiry and supplied credentials exactly match the write-once pinned dispatch;
+`lease_expires_at` is strictly after the trusted clock sampled after the awaited scoped read;
+result is `NULL`; dispatch JSON matches
+its serialized pinned object; and every artifact/evidence/manifest/submission/approval/delivery
+column is null. Wrong/foreign scope, unbegun `claimed` stage, missing dispatch, mismatched
+owner/attempt/expiry, expired lease, already terminal or post-interrupt state reject without a
+write (`not_found`, `stage_mismatch`, `dispatch_missing`, `owner_mismatch`, `attempt_mismatch`,
+`lease_mismatch`, `lease_expired`, `already_terminal`); a lost concurrent write fence rejects
+`fence_lost`. Invalid input fails strict validation. A recovered/re-leased inflight row, a
+terminal recommendation or reconciliation hold, an expired lease or a stale original worker is
+therefore preserved intact for existing ambiguity recovery, never overwritten by a late failure.
 
 ### Assessment-specific dispatch failure: `markResearchAssessmentDispatchUnavailable(database, input, nowMs?)`
 
@@ -180,7 +220,7 @@ with the original receipt rather than claiming failure. The generic `dispatchCon
 (by either marker, in JS and SQL) before any send or mutation; ordinary runs keep their existing
 behavior.
 
-### Ambiguous post-start recovery: `holdAmbiguousResearchAssessmentRun(database, input, nowMs?)`
+### Ambiguous post-start recovery: `holdAmbiguousResearchAssessmentRun(database, input, now = Date.now)`
 
 An expired post-start in-flight assessment is ambiguous and is never retried for a second POST or
 treated as success. After the existing platform recovery re-leases an expired `running` inflight
@@ -201,7 +241,8 @@ from the current row. Reconciliation is allowed only when:
   `stage_mismatch`; never-started runs are not ambiguous);
 - dispatch metadata exists and the recovery attempt is advanced beyond the pinned dispatch attempt
   and the recovery owner differs from the pinned dispatch owner;
-- the fresh `nowMs` is before the explicit recovery expiry;
+- the trusted clock sampled after the awaited scoped read is strictly before the explicit
+  recovery expiry;
 - the row still has no result and all artifact/approval/delivery columns are null.
 
 The guarded CAS terminalizes as:
@@ -266,6 +307,21 @@ SQL only to a migrated in-memory SQLite database and proves:
    before Editorial; `claimManualOccurrence`, `openHold`, generic recovery, dispatch/failure,
    approval, reconciliation, resume, `scheduled-drafts`, the sweep shadow and monitoring exclude
    assessment markers as documented in `CONTENT-JOB-RESEARCH-ASSESSMENT-GENERIC-EXCLUSIONS.md`.
+8. **Self-interrupt fence:** only a live begun pinned dispatch can atomically self-interrupt into
+   `research_assessment_interrupted` / `held` with cleared lease, null result, unchanged
+   dispatch/intent/attempt and fixed safe detail; wrong/foreign credentials, claimed stage,
+   expired clock and replay fail without mutation; recovered/re-leased inflight ambiguity and
+   terminal recommendations/reconciliation are preserved, duplicate interruption/completion
+   rejects `already_terminal`, bounded recovery ignores the held row and concurrent
+   interruption/completion has one winner with no partial overwrite.
+9. **Delayed-read exact expiry clocks:** one controlled D1 wrapper delays exactly the final awaited
+   scoped assessment-row read, records every SQL call and advances the deterministic clock function
+   to exact lease expiry while that read is pending. For each of
+   `beginResearchAssessmentAttempt`, `recordResearchAssessmentResult`,
+   `interruptResearchAssessmentRun` and `holdAmbiguousResearchAssessmentRun`, the primitive samples
+   the clock once after that read, rejects `lease_expired` at the exact boundary and performs zero
+   mutation, UPDATE, batch, CAS or follow-up readback; the persisted row stays byte-for-byte
+   unchanged.
 
 The isolated executor proof (`docs/CONTENT-JOB-RESEARCH-ASSESSMENT-EXECUTOR.md`,
 `tests/content-job-research-assessment-executor.test.ts`) connects this module to the existing
@@ -298,7 +354,8 @@ marker exclusions in `content-jobs.ts`; see
 Remaining activation work is called out explicitly:
 
 1. **Worker/generic executor:** `runContentJob` matches only its known generation stages. Rows at
-   `research_assessment_claimed`, `research_assessment_inflight` and terminal assessment holds fall
+   `research_assessment_claimed`, `research_assessment_inflight` and terminal assessment holds
+   (including `research_assessment_interrupted`) fall
    through and return `{ state: "running" | "held", run }` without calls. An isolated, unregistered
    queue router now exists in `docs/CONTENT-JOB-RESEARCH-ASSESSMENT-QUEUE-ROUTER.md`: it resolves
    assessment vs generation from the authoritative stored run/job, fails closed on

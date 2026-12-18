@@ -14,9 +14,12 @@
  * key. Before any I/O, one atomic begin CAS moves `claimed -> research_assessment_inflight` and
  * pins the actual dispatch owner/attempt/expiry in write-once dispatch metadata separate from
  * initial admission. Only that actual inflight attempt/owner/expiry can complete, including after
- * a safe pre-start re-lease. Post-start recovery is ambiguous and is only terminalized as
- * reconciliation-required with explicit recovery lease credentials. No result is approval,
- * evidence verification, draft projection or delivery, and no provider report or secret is stored.
+ * a safe pre-start re-lease. A post-begin failure can atomically self-interrupt the still-live
+ * pinned dispatch into the distinct terminal-held `research_assessment_interrupted` state with
+ * cleared lease, unchanged attempt/dispatch and null result. Post-start recovery remains ambiguous
+ * and is only terminalized as reconciliation-required with explicit recovery lease credentials.
+ * No result is approval, evidence verification, draft projection or delivery, and no provider
+ * report or secret is stored.
  */
 import { z } from "zod";
 
@@ -41,10 +44,13 @@ export const RESEARCH_ASSESSMENT_RESULT_SCHEMA = "platform-research-assessment-r
 export const RESEARCH_ASSESSMENT_CLAIMED_STAGE = "research_assessment_claimed" as const;
 export const RESEARCH_ASSESSMENT_INFLIGHT_STAGE = "research_assessment_inflight" as const;
 export const RESEARCH_ASSESSMENT_HELD_STAGE = "research_assessment_held" as const;
+export const RESEARCH_ASSESSMENT_INTERRUPTED_STAGE = "research_assessment_interrupted" as const;
 export const RESEARCH_ASSESSMENT_RECONCILIATION_STAGE =
   "research_assessment_reconciliation_required" as const;
 export const RESEARCH_ASSESSMENT_OCCURRENCE_PREFIX = "research_assessment:" as const;
 export const RESEARCH_ASSESSMENT_RESULT_REASON_CODE = "research_assessment_result_recorded" as const;
+export const RESEARCH_ASSESSMENT_INTERRUPTED_REASON_CODE =
+  "research_assessment_interrupted" as const;
 export const RESEARCH_ASSESSMENT_RECONCILIATION_REASON_CODE =
   "research_assessment_reconciliation_required" as const;
 export const RESEARCH_ASSESSMENT_QUEUE_UNAVAILABLE_REASON_CODE = "queue_unavailable" as const;
@@ -60,6 +66,8 @@ const DISPATCH_UNAVAILABLE_REASON_DETAIL =
   "The research assessment could not be queued to run. No generation, approval or delivery was attempted.";
 const RECONCILIATION_REASON_DETAIL =
   "An in-flight research assessment delivery expired and was re-leased. Reconciliation is required; no assessment result was recorded and no generation, approval or delivery was attempted.";
+const INTERRUPTED_REASON_DETAIL =
+  "The research assessment stopped after it began and before a result was recorded. No recommendation was recorded and no generation, approval or delivery was attempted.";
 
 const boundedIdentifier = z
   .string()
@@ -208,6 +216,15 @@ const resultWriteInputSchema = z.strictObject({
   result: assessmentResultSchema,
 });
 
+const interruptInputSchema = z.strictObject({
+  customerId: boundedIdentifier,
+  jobId: boundedIdentifier,
+  runId: boundedIdentifier,
+  leaseOwner: boundedIdentifier,
+  attempt: z.number().int().min(1).max(1_000_000_000),
+  leaseExpiresAt: z.string().min(1).max(40),
+});
+
 const dispatchUnavailableInputSchema = z.strictObject({
   customerId: boundedIdentifier,
   jobId: boundedIdentifier,
@@ -235,6 +252,7 @@ export type ResearchAssessmentDispatch = z.infer<typeof dispatchSchema>;
 export type ResearchAssessmentResult = z.infer<typeof assessmentResultSchema>;
 export type BeginResearchAssessmentAttemptInput = z.infer<typeof beginInputSchema>;
 export type RecordResearchAssessmentResultInput = z.infer<typeof resultWriteInputSchema>;
+export type InterruptResearchAssessmentRunInput = z.infer<typeof interruptInputSchema>;
 export type MarkResearchAssessmentDispatchUnavailableInput = z.infer<
   typeof dispatchUnavailableInputSchema
 >;
@@ -272,6 +290,23 @@ export type BeginResearchAssessmentAttemptOutcome =
 
 export type RecordResearchAssessmentResultOutcome =
   | { state: "recorded"; record: ResearchAssessmentRunRecord }
+  | {
+      state: "rejected";
+      reason:
+        | "not_found"
+        | "already_terminal"
+        | "stage_mismatch"
+        | "dispatch_missing"
+        | "owner_mismatch"
+        | "attempt_mismatch"
+        | "lease_mismatch"
+        | "lease_expired"
+        | "fence_lost"
+        | "persist_failed";
+    };
+
+export type InterruptResearchAssessmentRunOutcome =
+  | { state: "interrupted"; record: ResearchAssessmentRunRecord }
   | {
       state: "rejected";
       reason:
@@ -338,6 +373,12 @@ function assertFiniteNow(nowMs: number): void {
   if (!Number.isFinite(nowMs)) {
     throw new RangeError("nowMs must be a finite UTC instant in milliseconds");
   }
+}
+
+function readTrustedNow(now: () => number): number {
+  const nowMs = now();
+  assertFiniteNow(nowMs);
+  return nowMs;
 }
 
 function serializeIntent(intent: ResearchAssessmentIntent): string {
@@ -699,9 +740,8 @@ export async function readResearchAssessmentRunForCustomer(
 export async function beginResearchAssessmentAttempt(
   database: D1Database,
   input: BeginResearchAssessmentAttemptInput,
-  nowMs: number = Date.now(),
+  now: () => number = Date.now,
 ): Promise<BeginResearchAssessmentAttemptOutcome> {
-  assertFiniteNow(nowMs);
   const parsed = parseBeginInput(input);
   const record = await readResearchAssessmentRunForCustomer(
     database,
@@ -709,6 +749,9 @@ export async function beginResearchAssessmentAttempt(
     parsed.jobId,
     parsed.runId,
   );
+  // Sample the trusted clock only after the awaited scoped read, immediately before synchronous
+  // validation and CAS, so time advancing during the read cannot authorize a stale mutation.
+  const nowMs = readTrustedNow(now);
   if (!record) return { state: "rejected", reason: "not_found" };
   if (record.result !== null || record.run.outcome !== "running") {
     return { state: "rejected", reason: "already_terminal" };
@@ -815,9 +858,8 @@ export async function beginResearchAssessmentAttempt(
 export async function recordResearchAssessmentResult(
   database: D1Database,
   input: RecordResearchAssessmentResultInput,
-  nowMs: number = Date.now(),
+  now: () => number = Date.now,
 ): Promise<RecordResearchAssessmentResultOutcome> {
-  assertFiniteNow(nowMs);
   const parsed = parseResultWriteInput(input);
   const result: ResearchAssessmentResult = {
     schemaVersion: RESEARCH_ASSESSMENT_RESULT_SCHEMA,
@@ -835,6 +877,9 @@ export async function recordResearchAssessmentResult(
     parsed.jobId,
     parsed.runId,
   );
+  // Sample the trusted clock only after the awaited scoped read, immediately before synchronous
+  // validation and CAS, so time advancing during the read cannot authorize a stale mutation.
+  const nowMs = readTrustedNow(now);
   if (!record) return { state: "rejected", reason: "not_found" };
   if (record.result !== null || record.run.outcome !== "running") {
     return { state: "rejected", reason: "already_terminal" };
@@ -918,6 +963,143 @@ export async function recordResearchAssessmentResult(
   );
   if (!stored || !stored.result) return { state: "rejected", reason: "persist_failed" };
   return { state: "recorded", record: stored };
+}
+
+/**
+ * Self-interrupt one live pinned post-begin failure into a distinct terminal-held state.
+ *
+ * Only the current live `research_assessment_inflight` row whose lease owner/attempt/expiry still
+ * exactly equal the write-once pinned dispatch and the supplied credentials, with a fresh clock
+ * strictly before that expiry, can move to `research_assessment_interrupted` / `held`. The row
+ * keeps its pinned dispatch, attempt number and immutable intent unchanged; result JSON stays
+ * `NULL`; lease, outcome/reason fields and finished timestamp are written atomically with the
+ * fixed bounded interruption detail (never a caller or failure detail). A stale original owner,
+ * a recovered/re-leased inflight row, an expired lease, a terminal result or an already-held row
+ * loses the fence without overwriting anything, preserving ambiguity recovery semantics.
+ */
+export async function interruptResearchAssessmentRun(
+  database: D1Database,
+  input: InterruptResearchAssessmentRunInput,
+  now: () => number = Date.now,
+): Promise<InterruptResearchAssessmentRunOutcome> {
+  const parsed = interruptInputSchema.safeParse(input);
+  if (!parsed.success) {
+    throw new ResearchAssessmentPersistenceError("invalid_assessment_interrupt");
+  }
+  const data = parsed.data;
+  const record = await readResearchAssessmentRunForCustomer(
+    database,
+    data.customerId,
+    data.jobId,
+    data.runId,
+  );
+  // Sample the trusted clock only after the awaited scoped read, immediately before synchronous
+  // validation and CAS, so time advancing during the read cannot authorize a stale mutation.
+  const nowMs = readTrustedNow(now);
+  if (!record) return { state: "rejected", reason: "not_found" };
+  if (record.result !== null || record.run.outcome !== "running") {
+    return { state: "rejected", reason: "already_terminal" };
+  }
+  if (record.run.stage !== RESEARCH_ASSESSMENT_INFLIGHT_STAGE) {
+    return { state: "rejected", reason: "stage_mismatch" };
+  }
+  if (record.dispatch === null) {
+    return { state: "rejected", reason: "dispatch_missing" };
+  }
+  const dispatch = record.dispatch;
+  if (data.leaseOwner !== dispatch.leaseOwner || record.run.leaseOwner !== dispatch.leaseOwner) {
+    return { state: "rejected", reason: "owner_mismatch" };
+  }
+  if (data.attempt !== dispatch.attempt || record.run.attempt !== dispatch.attempt) {
+    return { state: "rejected", reason: "attempt_mismatch" };
+  }
+  if (
+    data.leaseExpiresAt !== dispatch.leaseExpiresAt ||
+    !record.run.leaseExpiresAt ||
+    record.run.leaseExpiresAt !== dispatch.leaseExpiresAt
+  ) {
+    return { state: "rejected", reason: "lease_mismatch" };
+  }
+  if (
+    !Number.isFinite(Date.parse(dispatch.leaseExpiresAt)) ||
+    Date.parse(dispatch.leaseExpiresAt) <= nowMs
+  ) {
+    return { state: "rejected", reason: "lease_expired" };
+  }
+
+  const dispatchJson = serializeDispatch(dispatch);
+  const nowIso = isoInstant(nowMs);
+  let updated: D1Result;
+  try {
+    updated = await database
+      .prepare(
+        `UPDATE content_job_runs
+            SET stage = ?1, outcome = 'held', reason_code = ?2, reason_detail = ?3,
+                finished_at = ?4, lease_owner = NULL, lease_expires_at = NULL, updated_at = ?4
+          WHERE id = ?5 AND job_id = ?6 AND definition_revision = ?7
+            AND outcome = 'running' AND stage = ?8
+            AND lease_owner = ?9 AND attempt = ?10
+            AND lease_expires_at = ?11 AND lease_expires_at > ?4
+            AND research_assessment_intent_json IS NOT NULL
+            AND research_assessment_dispatch_json = ?12
+            AND research_assessment_result_json IS NULL
+            AND EXISTS (
+              SELECT 1 FROM content_jobs j
+               WHERE j.id = content_job_runs.job_id AND j.customer_id = ?13
+            )
+            AND ${ARTIFACT_COLUMNS_NULL}`,
+      )
+      .bind(
+        RESEARCH_ASSESSMENT_INTERRUPTED_STAGE,
+        RESEARCH_ASSESSMENT_INTERRUPTED_REASON_CODE,
+        INTERRUPTED_REASON_DETAIL,
+        nowIso,
+        record.run.id,
+        data.jobId,
+        record.run.definitionRevision,
+        RESEARCH_ASSESSMENT_INFLIGHT_STAGE,
+        data.leaseOwner,
+        data.attempt,
+        data.leaseExpiresAt,
+        dispatchJson,
+        data.customerId,
+      )
+      .run();
+  } catch {
+    return { state: "rejected", reason: "persist_failed" };
+  }
+  if ((updated.meta.changes ?? 0) !== 1) {
+    return { state: "rejected", reason: "fence_lost" };
+  }
+  let stored: ResearchAssessmentRunRecord | null;
+  try {
+    stored = await readResearchAssessmentRunForCustomer(
+      database,
+      data.customerId,
+      data.jobId,
+      data.runId,
+    );
+  } catch {
+    return { state: "rejected", reason: "persist_failed" };
+  }
+  if (
+    !stored ||
+    stored.result !== null ||
+    stored.dispatch === null ||
+    stored.run.stage !== RESEARCH_ASSESSMENT_INTERRUPTED_STAGE ||
+    stored.run.outcome !== "held" ||
+    stored.run.reasonCode !== RESEARCH_ASSESSMENT_INTERRUPTED_REASON_CODE ||
+    stored.run.finishedAt !== nowIso ||
+    stored.run.leaseOwner !== null ||
+    stored.run.leaseExpiresAt !== null ||
+    stored.run.attempt !== dispatch.attempt ||
+    stored.dispatch.leaseOwner !== dispatch.leaseOwner ||
+    stored.dispatch.attempt !== dispatch.attempt ||
+    stored.dispatch.leaseExpiresAt !== dispatch.leaseExpiresAt
+  ) {
+    return { state: "rejected", reason: "persist_failed" };
+  }
+  return { state: "interrupted", record: stored };
 }
 
 /**
@@ -1015,9 +1197,8 @@ export async function markResearchAssessmentDispatchUnavailable(
 export async function holdAmbiguousResearchAssessmentRun(
   database: D1Database,
   input: HoldAmbiguousResearchAssessmentInput,
-  nowMs: number = Date.now(),
+  now: () => number = Date.now,
 ): Promise<HoldAmbiguousResearchAssessmentOutcome> {
-  assertFiniteNow(nowMs);
   const parsed = parseHoldInput(input);
   const record = await readResearchAssessmentRunForCustomer(
     database,
@@ -1025,6 +1206,9 @@ export async function holdAmbiguousResearchAssessmentRun(
     parsed.jobId,
     parsed.runId,
   );
+  // Sample the trusted clock only after the awaited scoped read, immediately before synchronous
+  // validation and CAS, so time advancing during the read cannot authorize a stale mutation.
+  const nowMs = readTrustedNow(now);
   if (!record) return { state: "rejected", reason: "not_found" };
   if (record.result !== null || record.run.outcome !== "running") {
     return { state: "rejected", reason: "already_terminal" };

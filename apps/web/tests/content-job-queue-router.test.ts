@@ -167,7 +167,7 @@ async function beginOnly(
       attempt: record.run.attempt,
       leaseExpiresAt: record.run.leaseExpiresAt ?? "",
     },
-    NOW_MS,
+    () => (NOW_MS),
   );
   if (begun.state !== "started") throw new Error("fixture begin did not start");
   return begun.record;
@@ -192,7 +192,7 @@ async function recordOnly(
       leaseExpiresAt: record.run.leaseExpiresAt ?? "",
       result,
     },
-    NOW_MS,
+    () => (NOW_MS),
   );
   if (recorded.state !== "recorded") throw new Error("fixture result was not recorded");
   return recorded.record;

@@ -71,14 +71,17 @@ captured `content-job/1` queue message and these injected dependencies:
   lookup, coverage, profile, expected digest or secret);
 - `trustedReads.readAssignmentMapping(scope)` and `trustedReads.readProviderReadReceipt(scope)` —
   immutable assignment mapping and stored validated provider read receipt;
-- `now: () => number` — a fresh injected clock read immediately before begin, the post-GET fence
-  and result persistence.
+- `now: () => number` — a trusted clock function passed into the persistence begin, result,
+  failure self-interrupt and ambiguity-hold primitives; each samples it only after its own awaited
+  scoped read, immediately before expiry validation/CAS. The post-GET fence also samples it after
+  its awaited scoped read.
 
 For a fresh `research_assessment_claimed` delivery the executor:
 
 1. verifies the scoped durable intent, full expected assignment mapping and canonical digest;
-2. reads the fresh clock and runs `beginResearchAssessmentAttempt` (`claimed -> inflight`) before
-   any external call. The single CAS winner pins the actual dispatch
+2. passes the trusted clock function to `beginResearchAssessmentAttempt` (`claimed -> inflight`)
+   before any external call; the primitive samples it only after its awaited scoped read. The
+   single CAS winner pins the actual dispatch
    `{ leaseOwner, attempt, leaseExpiresAt }` in write-once dispatch metadata; an expired or changed
    lease rejects without provider/Editorial calls;
 3. performs the validated two-GET provider read;
@@ -100,13 +103,24 @@ For a fresh `research_assessment_claimed` delivery the executor:
    executor dependencies, executor client input or precomputed by the outer fetch;
 7. validates the returned assessment tenant/run against the durable provider assignment before
    persistence;
-8. reads the clock fresh again and calls `recordResearchAssessmentResult` under the pinned dispatch
-   and live-lease fence, writing only the dedicated bounded result JSON with held stage/reason,
-   finished timestamp and cleared lease;
+8. passes the trusted clock function to `recordResearchAssessmentResult` under the pinned dispatch
+   and live-lease fence; the primitive samples it only after its awaited scoped read and writes
+   only the dedicated bounded result JSON with held stage/reason, finished timestamp and cleared
+   lease;
 9. returns `{ state: "held", record }` where `record` is the scoped durable readback of run,
    intent, dispatch and result. It never calls generation, approval, artifact verification, draft
    projection, delivery or `runContentJob`, and never writes `assessment`, evidence, manifest,
    submission, locale outputs, artifact hash, approval or delivery columns.
+10. on any post-begin failure (provider transport/HTTP/missing response, malformed provider or
+    trusted receipt response, Editorial failure/malformed/unavailable response or returned scope
+    mismatch), best-effort calls `interruptResearchAssessmentRun` with the actual pinned dispatch
+    and the trusted clock function, which the primitive samples after its awaited scoped read. Only
+    a currently live, exact-pinned inflight row moves atomically
+    to the distinct terminal-held `research_assessment_interrupted` stage/reason with cleared
+    lease, null result, unchanged pinned dispatch/attempt/intent, fixed safe reason detail and
+    finished timestamp. No error text, provider/Editorial detail, token, retry or recommendation is
+    exposed or persisted. If the lease expired, was recovered/re-leased or the row became
+    terminal, the CAS loses without writing and ambiguity recovery semantics remain intact.
 
 ## Duplicates, recovery and failures
 
@@ -128,7 +142,9 @@ For a fresh `research_assessment_claimed` delivery the executor:
   `research_assessment_inflight` with its pinned original dispatch and no result. The bounded
   assessment recovery service rotates the expired lease with fresh `recover:` credentials and
   directly reconciles using `holdAmbiguousResearchAssessmentRun`, with no enqueue and no external
-  call; generic sweep does not re-lease or enqueue assessments. If a re-leased delivery reaches the
+  call; generic sweep does not re-lease or enqueue assessments. A row already self-interrupted at
+  `research_assessment_interrupted`/`held` is terminal and never selected by recovery. If a
+  re-leased delivery reaches the
   executor (for example after a crash after lease rotation), it must pass the explicit expected
   `recoveryLease` (`leaseOwner`, `attempt`, `leaseExpiresAt`); without it the executor rejects
   `recovery_lease_required` and makes no calls.
@@ -144,13 +160,23 @@ For a fresh `research_assessment_claimed` delivery the executor:
   (pinned dispatch remains the original begun dispatch). Either way the Editorial POST is never
   made and the row remains inflight/recovered with no result.
 - **Safe failures:** missing/invalid/swapped mapping rejects before begin/calls and leaves the run
-  `claimed`; receipt read failure returns `failed/provider_receipt_unavailable`, malformed/drifted
-  receipts reject `provider_receipt_invalid`, and companion status/digest mismatch rejects
-  `provider_receipt_mismatch` — all before any Editorial POST; provider or Editorial failure after
-  begin returns `failed/*` and leaves the run `inflight` with no result; a returned assessment with
-  wrong tenant/run returns `failed/editorial_scope_mismatch` and is not persisted; an expired clock
-  before begin, the post-GET fence or result rejects `lease_expired` without a write. The injected
-  clock is read fresh before begin, after the provider GETs and again before result persistence.
+  `claimed`. Once begun, provider transport/HTTP/missing/malformed responses return
+  `failed/provider_unavailable` or `failed/provider_not_validated`; receipt read failure returns
+  `failed/provider_receipt_unavailable`; malformed/drifted receipts reject
+  `provider_receipt_invalid`; companion status/digest mismatch rejects
+  `provider_receipt_mismatch`; Editorial transport/malformed/unavailable failure returns
+  `failed/editorial_unavailable`; and a returned assessment with wrong tenant/run returns
+  `failed/editorial_scope_mismatch` without persisting it. Every such post-begin failure attempts
+  the atomic live-pinned self-interrupt above, producing `research_assessment_interrupted`/`held`
+  with fixed safe detail, cleared lease and null result — never raw failure detail, a
+  recommendation, refresh or retry. If that write fence loses because the lease expired, a
+  recovery rotation/reconciliation won or a recommendation was recorded, the row is not
+  overwritten and remains truthful for recovery/terminal semantics. An expired clock before begin,
+  the post-GET fence or result rejects `lease_expired` without a write and never self-interrupts
+  after expiry. Executor and recovery pass trusted clock functions rather than pre-sampled
+  timestamps: begin, result, self-interrupt and hold sample the clock only after their own awaited
+  scoped reads, and the post-GET fence samples after its awaited read, so a delayed read crossing
+  exact expiry cannot authorize stale mutation or further calls.
 
 ## Proof
 
@@ -172,13 +198,17 @@ fixture SQL and proves:
    claimed row unchanged.
 3. **Trusted receipt mismatch:** companion digest mismatch, missing companion status, tenant
    drift, question drift, malformed extra fields and missing receipt are rejected after provider
-   GETs and before any Editorial POST, leaving the run inflight with pinned dispatch and no result.
-4. **Fresh clock, post-GET expiry and post-start recovery:** clock reads are
-   `[begin, post-GET fence, result]`; advancing past the lease after the Editorial call makes
+   GETs and before any Editorial POST, self-interrupting the live pinned dispatch into held
+   `research_assessment_interrupted` with cleared lease, null result, unchanged dispatch and fixed
+   safe detail.
+4. **Fresh clock, post-GET expiry and post-start recovery:** deterministic clock function reads
+   are `[begin, post-GET fence, result]`; advancing past the lease after the Editorial call makes
    result persistence reject `lease_expired`, leaves the run inflight with pinned dispatch and no
    result, then recovery + explicit recovery lease reconciles without repeating either provider
    GETs or the Editorial POST; missing/wrong explicit lease is rejected; terminal replay makes no
-   calls.
+   calls. The persistence proof additionally delays the final scoped read of begin, result,
+   self-interrupt and ambiguous hold to exact expiry and proves each rejects `lease_expired` with
+   zero mutation or further database/external calls.
 5. **Expiry during provider GETs:** advancing the clock during the two GETs makes the fresh
    post-GET fence reject `lease_expired` with zero Editorial POST; recovery + explicit recovery
    lease later terminalizes as reconciliation-required with no additional POST.
@@ -192,16 +222,21 @@ fixture SQL and proves:
    the executor rejects `lease_expired` with zero Editorial POST and leaves the run inflight with
    pinned dispatch and no result.
 8. **Returned response scope:** an Editorial assessment naming the wrong tenant or run is rejected
-   `editorial_scope_mismatch` before persistence, leaving the run inflight with no result.
+   `editorial_scope_mismatch` before persistence and self-interrupted into the fixed safe held
+   interruption with no result or exposed detail.
 9. **Pre-start recovery:** expired claimed run is re-leased and requeued by the bounded assessment
    recovery service, stale original message rejects `lease_mismatch`, replacement message begins
    with replacement dispatch and completes once with no duplicate POST or row.
 10. **Concurrent duplicate:** one delivery blocks inside the provider read after begin; the second
     delivery is rejected `delivery_in_progress` with zero additional provider/receipt/Editorial
     calls; after release the first persists and a later delivery is `terminal`.
-11. **Safe failures:** receipt read failure, provider failure and Editorial failure write no result;
-    provider/Editorial failures leave the run inflight with pinned dispatch for recovery; no
-    artifact/approval/delivery fields are written.
+11. **Safe failures:** receipt read failure, provider HTTP/transport/malformed failures and
+    Editorial failure write no result and self-interrupt the live pinned dispatch into fixed held
+    `research_assessment_interrupted` with safe summary/receipt `Interrupted`; failure details are
+    never persisted; duplicate replay is terminal with no calls; no artifact/approval/delivery
+    fields are written. Expiry, recovery-rotation and concurrent terminal-result races preserve
+    their original fences: expired or recovered rows remain inflight for ambiguity reconciliation
+    and a terminal result is not overwritten.
 12. **Configured cross-repo proof (`EDITORIAL_CHECKOUT`):** the same flow originated through the
     isolated manual admission service (authorized customer/job/request id only -> trusted scoped
     assignment resolution -> internally derived digest -> admitted and captured message with exact
@@ -224,10 +259,13 @@ fixture SQL and proves:
 13. **Denied callback:** a second configured test sends the synthetic denied bearer through the
     same real Editorial transport. The Node handler rejects it before producer reads and returns
     the exact `403 {"error":"forbidden"}` to Python; Editorial returns its generic `503`; the
-    executor returns `failed`/`editorial_unavailable` and persists no result/recommendation. The
-    run remains `running` at inflight with its pinned dispatch, and the scoped receipt/summary
-    truthfully reports `Assessing` with no recommendation. Exactly one independent callback, two
-    provider GETs and one Editorial POST occur.
+    executor returns `failed`/`editorial_unavailable` and atomically self-interrupts the live
+    pinned dispatch into `research_assessment_interrupted`/`held` with cleared lease, null result,
+    unchanged dispatch/attempt, fixed safe detail and finished timestamp, exposing no token,
+    handler/Editorial detail or recommendation. The scoped summary/receipt render fixed
+    `Interrupted` with no refresh, retry or recommendation. A duplicate delivery is terminal and
+    a later recovery sweep selects nothing; both make no new provider GET, callback or Editorial
+    POST. Exactly one independent callback, two provider GETs and one Editorial POST occur.
 
 Run from `apps/web`:
 

@@ -47,6 +47,8 @@ import {
   RESEARCH_ASSESSMENT_HELD_STAGE,
   RESEARCH_ASSESSMENT_INFLIGHT_STAGE,
   RESEARCH_ASSESSMENT_INTENT_SCHEMA,
+  RESEARCH_ASSESSMENT_INTERRUPTED_REASON_CODE,
+  RESEARCH_ASSESSMENT_INTERRUPTED_STAGE,
   RESEARCH_ASSESSMENT_LEASE_MS,
   RESEARCH_ASSESSMENT_RECONCILIATION_REASON_CODE,
   RESEARCH_ASSESSMENT_RECONCILIATION_STAGE,
@@ -55,6 +57,7 @@ import {
   admitResearchAssessmentRun,
   beginResearchAssessmentAttempt,
   readResearchAssessmentRunForCustomer,
+  recordResearchAssessmentResult,
   type AdmitResearchAssessmentRunInput,
   type ResearchAssessmentProviderAssignment,
   type ResearchAssessmentRunRecord,
@@ -390,7 +393,11 @@ function handoffFor(fixture: Fixture): MarketIntelligenceEditorialHandoff {
 function serveProviderFixture(
   fixture: Fixture,
   timeline: string[],
-  options: { failLegacyStatus?: number } = {},
+  options: {
+    failLegacyStatus?: number;
+    malformedLegacy?: boolean;
+    malformedCompanion?: boolean;
+  } = {},
 ): { fetchImpl: typeof fetch; requests: CapturedProviderRequest[] } {
   const requests: CapturedProviderRequest[] = [];
   const fetchImpl = (async (input: RequestInfo | URL, init?: RequestInit) => {
@@ -422,6 +429,12 @@ function serveProviderFixture(
         }),
         { status: 404, headers: { "content-type": "application/json" } },
       );
+    }
+    if ((!isCompanion && options.malformedLegacy) || (isCompanion && options.malformedCompanion)) {
+      return new Response("{not-json", {
+        status: 200,
+        headers: { "content-type": "application/json" },
+      });
     }
     const reply = isCompanion ? fixture.companion : fixture.legacy;
     return new Response(JSON.stringify(reply.body), {
@@ -1997,10 +2010,13 @@ describe("isolated unregistered research assessment executor", () => {
       );
       expect(stored, variant.label).toMatchObject({
         run: {
-          outcome: "running",
-          stage: RESEARCH_ASSESSMENT_INFLIGHT_STAGE,
+          outcome: "held",
+          stage: RESEARCH_ASSESSMENT_INTERRUPTED_STAGE,
+          reasonCode: RESEARCH_ASSESSMENT_INTERRUPTED_REASON_CODE,
+          finishedAt: isoInstant(NOW_MS),
           attempt: 1,
-          leaseOwner: "assessment-owner-1",
+          leaseOwner: null,
+          leaseExpiresAt: null,
         },
         dispatch: {
           schemaVersion: RESEARCH_ASSESSMENT_DISPATCH_SCHEMA,
@@ -2009,6 +2025,9 @@ describe("isolated unregistered research assessment executor", () => {
         },
         result: null,
       });
+      expect(stored!.run.reasonDetail, variant.label).toContain("No recommendation was recorded");
+      expect(stored!.run.reasonDetail, variant.label).not.toContain(FINDING_VALUE);
+      expect(stored!.run.reasonDetail, variant.label).not.toContain("provider_receipt");
       expect(rawAssessmentJson(sqlite, created.run.id).resultJson, variant.label).toBeNull();
       expectNoArtifactApprovalOrDelivery(stored!.run);
     }
@@ -2349,7 +2368,7 @@ describe("isolated unregistered research assessment executor", () => {
         state: "failed",
         reason: "editorial_scope_mismatch",
       });
-      expect(clockReads, variant.label).toEqual([NOW_MS, NOW_MS]);
+      expect(clockReads, variant.label).toEqual([NOW_MS, NOW_MS, NOW_MS]);
       expect(timeline, variant.label).toEqual([
         `provider:GET:${fixture.requests.legacy.path}`,
         `provider:GET:${fixture.requests.companion.path}`,
@@ -2370,20 +2389,32 @@ describe("isolated unregistered research assessment executor", () => {
       );
       expect(stored, variant.label).toMatchObject({
         run: {
-          outcome: "running",
-          stage: RESEARCH_ASSESSMENT_INFLIGHT_STAGE,
+          outcome: "held",
+          stage: RESEARCH_ASSESSMENT_INTERRUPTED_STAGE,
+          reasonCode: RESEARCH_ASSESSMENT_INTERRUPTED_REASON_CODE,
+          finishedAt: isoInstant(NOW_MS),
           attempt: 1,
-          leaseOwner: "assessment-owner-1",
+          leaseOwner: null,
+          leaseExpiresAt: null,
         },
-        dispatch: { attempt: 1 },
+        dispatch: {
+          schemaVersion: RESEARCH_ASSESSMENT_DISPATCH_SCHEMA,
+          leaseOwner: "assessment-owner-1",
+          attempt: 1,
+        },
         result: null,
       });
+      expect(stored!.run.reasonDetail, variant.label).toContain("No recommendation was recorded");
+      if (variant.responseTenantId) {
+        expect(stored!.run.reasonDetail, variant.label).not.toContain(variant.responseTenantId);
+      }
+      expect(stored!.run.reasonDetail, variant.label).not.toContain("run_other");
       expect(rawAssessmentJson(sqlite, created.run.id).resultJson, variant.label).toBeNull();
       expectNoArtifactApprovalOrDelivery(stored!.run);
     }
   });
 
-  it("keeps failures safe: receipt, provider or Editorial failure writes no result and leaves recovery without POST retry", async () => {
+  it("self-interrupts post-begin receipt, provider, malformed and Editorial failures safely without details or recommendation", async () => {
     const fixture = loadFixture();
 
     // Trusted receipt read failure happens after provider GETs and before any Editorial call.
@@ -2413,14 +2444,30 @@ describe("isolated unregistered research assessment executor", () => {
         created.admitted.run.id,
       );
       expect(stored).toMatchObject({
-        run: { outcome: "running", stage: RESEARCH_ASSESSMENT_INFLIGHT_STAGE, attempt: 1 },
+        run: {
+          outcome: "held",
+          stage: RESEARCH_ASSESSMENT_INTERRUPTED_STAGE,
+          reasonCode: RESEARCH_ASSESSMENT_INTERRUPTED_REASON_CODE,
+          finishedAt: isoInstant(NOW_MS),
+          attempt: 1,
+          leaseOwner: null,
+          leaseExpiresAt: null,
+        },
+        dispatch: {
+          schemaVersion: RESEARCH_ASSESSMENT_DISPATCH_SCHEMA,
+          leaseOwner: "assessment-owner-1",
+          attempt: 1,
+        },
         result: null,
       });
-      expect(stored!.dispatch).not.toBeNull();
+      expect(stored!.run.reasonDetail).toContain("No recommendation was recorded");
+      expect(stored!.run.reasonDetail).not.toContain("receipt read outage");
+      expect(stored!.run.reasonDetail).not.toContain("provider_receipt_unavailable");
+      expect(rawAssessmentJson(sqlite, created.admitted.run.id).resultJson).toBeNull();
       expectNoArtifactApprovalOrDelivery(stored!.run);
     }
 
-    // Provider failure happens after begin; no Editorial POST, no result, inflight for reconciliation.
+    // Provider HTTP failure happens after begin; no Editorial POST, no result, safe interruption.
     {
       const { database, sqlite } = assessmentDatabase();
       seedTwoTenants(sqlite);
@@ -2454,17 +2501,127 @@ describe("isolated unregistered research assessment executor", () => {
       );
       expect(stored).toMatchObject({
         run: {
-          outcome: "running",
-          stage: RESEARCH_ASSESSMENT_INFLIGHT_STAGE,
+          outcome: "held",
+          stage: RESEARCH_ASSESSMENT_INTERRUPTED_STAGE,
+          reasonCode: RESEARCH_ASSESSMENT_INTERRUPTED_REASON_CODE,
+          finishedAt: isoInstant(NOW_MS),
+          attempt: 1,
+          leaseOwner: null,
+          leaseExpiresAt: null,
+        },
+        dispatch: {
+          schemaVersion: RESEARCH_ASSESSMENT_DISPATCH_SCHEMA,
+          leaseOwner: "assessment-owner-6",
           attempt: 1,
         },
         result: null,
       });
-      expect(stored!.dispatch).not.toBeNull();
+      expect(stored!.run.reasonDetail).not.toContain("500");
+      expect(stored!.run.reasonDetail).not.toContain("PROVIDER_DOWN");
+      expect(rawAssessmentJson(sqlite, created.admitted.run.id).resultJson).toBeNull();
       expectNoArtifactApprovalOrDelivery(stored!.run);
     }
 
-    // Editorial failure after the provider GETs leaves the inflight run with no result.
+    // Provider transport throw is also safely interrupted without exposing the error text.
+    {
+      const { database, sqlite } = assessmentDatabase();
+      seedTwoTenants(sqlite);
+      const created = await admitDispatchedRun(database, {
+        requestId: "exec-provider-throw",
+        leaseOwner: "assessment-owner-6b",
+      });
+      const editorialCalls: EditorialCall[] = [];
+      const result = await executeResearchAssessmentRun(
+        { database, customerId: TENANT, message: created.message },
+        {
+          provider: {
+            async readCompletedRunForEditorial() {
+              throw new Error("fixture secret provider transport failure");
+            },
+          },
+          editorial: stubEditorial({ calls: editorialCalls }),
+          trustedReads: trustedReadsFor(created.admitted.run, fixture),
+          now: () => NOW_MS,
+        },
+      );
+      expect(result).toEqual({ state: "failed", reason: "provider_unavailable" });
+      expect(editorialCalls).toEqual([]);
+      const stored = await readResearchAssessmentRunForCustomer(
+        database,
+        TENANT,
+        created.job.id,
+        created.admitted.run.id,
+      );
+      expect(stored).toMatchObject({
+        run: {
+          outcome: "held",
+          stage: RESEARCH_ASSESSMENT_INTERRUPTED_STAGE,
+          reasonCode: RESEARCH_ASSESSMENT_INTERRUPTED_REASON_CODE,
+          attempt: 1,
+          leaseOwner: null,
+          leaseExpiresAt: null,
+        },
+        result: null,
+      });
+      expect(stored!.run.reasonDetail).not.toContain("secret provider transport failure");
+      expect(stored!.run.reasonDetail).not.toContain("provider_unavailable");
+      expect(rawAssessmentJson(sqlite, created.admitted.run.id).resultJson).toBeNull();
+      expectNoArtifactApprovalOrDelivery(stored!.run);
+    }
+
+    // Malformed provider companion response after both GETs is safely interrupted, no POST.
+    {
+      const { database, sqlite } = assessmentDatabase();
+      seedTwoTenants(sqlite);
+      const created = await admitDispatchedRun(database, {
+        requestId: "exec-provider-malformed",
+        leaseOwner: "assessment-owner-6c",
+      });
+      const timeline: string[] = [];
+      const { fetchImpl, requests } = serveProviderFixture(fixture, timeline, {
+        malformedCompanion: true,
+      });
+      const editorialCalls: EditorialCall[] = [];
+      const result = await executeResearchAssessmentRun(
+        { database, customerId: TENANT, message: created.message },
+        {
+          provider: providerClient(fetchImpl),
+          editorial: stubEditorial({ timeline, calls: editorialCalls }),
+          trustedReads: trustedReadsFor(created.admitted.run, fixture),
+          now: () => NOW_MS,
+        },
+      );
+      expect(result).toEqual({ state: "failed", reason: "provider_not_validated" });
+      expect(timeline).toEqual([
+        `provider:GET:${fixture.requests.legacy.path}`,
+        `provider:GET:${fixture.requests.companion.path}`,
+      ]);
+      expect(requests).toHaveLength(2);
+      expect(editorialCalls).toEqual([]);
+      const stored = await readResearchAssessmentRunForCustomer(
+        database,
+        TENANT,
+        created.job.id,
+        created.admitted.run.id,
+      );
+      expect(stored).toMatchObject({
+        run: {
+          outcome: "held",
+          stage: RESEARCH_ASSESSMENT_INTERRUPTED_STAGE,
+          reasonCode: RESEARCH_ASSESSMENT_INTERRUPTED_REASON_CODE,
+          attempt: 1,
+          leaseOwner: null,
+          leaseExpiresAt: null,
+        },
+        result: null,
+      });
+      expect(stored!.run.reasonDetail).not.toContain("not-json");
+      expect(rawAssessmentJson(sqlite, created.admitted.run.id).resultJson).toBeNull();
+      expectNoArtifactApprovalOrDelivery(stored!.run);
+    }
+
+    // Editorial failure after the provider GETs self-interrupts without result or details; the
+    // safe summary/receipt report fixed Interrupted, and a duplicate makes no further calls.
     {
       const { database, sqlite } = assessmentDatabase();
       seedTwoTenants(sqlite);
@@ -2475,18 +2632,19 @@ describe("isolated unregistered research assessment executor", () => {
       const timeline: string[] = [];
       const { fetchImpl, requests } = serveProviderFixture(fixture, timeline);
       const editorialCalls: EditorialCall[] = [];
+      const deps: ResearchAssessmentExecutorDeps = {
+        provider: providerClient(fetchImpl),
+        editorial: stubEditorial({
+          timeline,
+          calls: editorialCalls,
+          failure: "unavailable",
+        }),
+        trustedReads: trustedReadsFor(created.admitted.run, fixture),
+        now: () => NOW_MS,
+      };
       const result = await executeResearchAssessmentRun(
         { database, customerId: TENANT, message: created.message },
-        {
-          provider: providerClient(fetchImpl),
-          editorial: stubEditorial({
-            timeline,
-            calls: editorialCalls,
-            failure: "unavailable",
-          }),
-          trustedReads: trustedReadsFor(created.admitted.run, fixture),
-          now: () => NOW_MS,
-        },
+        deps,
       );
       expect(result).toEqual({ state: "failed", reason: "editorial_unavailable" });
       expect(requests).toHaveLength(2);
@@ -2499,15 +2657,389 @@ describe("isolated unregistered research assessment executor", () => {
       );
       expect(stored).toMatchObject({
         run: {
-          outcome: "running",
-          stage: RESEARCH_ASSESSMENT_INFLIGHT_STAGE,
+          outcome: "held",
+          stage: RESEARCH_ASSESSMENT_INTERRUPTED_STAGE,
+          reasonCode: RESEARCH_ASSESSMENT_INTERRUPTED_REASON_CODE,
+          reasonDetail: expect.stringContaining("No recommendation was recorded"),
+          finishedAt: isoInstant(NOW_MS),
           attempt: 1,
-          reasonCode: null,
-          finishedAt: null,
+          leaseOwner: null,
+          leaseExpiresAt: null,
+        },
+        dispatch: {
+          schemaVersion: RESEARCH_ASSESSMENT_DISPATCH_SCHEMA,
+          leaseOwner: "assessment-owner-7",
+          attempt: 1,
         },
         result: null,
       });
-      expect(stored!.dispatch).not.toBeNull();
+      expect(stored!.run.reasonDetail).not.toContain("fixture outage");
+      expect(stored!.run.reasonDetail).not.toContain("editorial_unavailable");
+      expect(stored!.run.reasonDetail).not.toContain(FINDING_VALUE);
+      expect(rawAssessmentJson(sqlite, created.admitted.run.id).resultJson).toBeNull();
+      expectNoArtifactApprovalOrDelivery(stored!.run);
+
+      const summary = await readResearchAssessmentJobSummary(
+        database,
+        TENANT,
+        created.job.id,
+        created.admitted.run.id,
+        () => NOW_MS,
+      );
+      const expected = {
+        state: "available",
+        summary: {
+          status: "interrupted",
+          title: "Interrupted",
+          detail:
+            "The Editorial research assessment was interrupted before a recommendation was recorded. No recommendation is available.",
+        },
+      } as const;
+      expect(summary).toEqual(expected);
+      const receipt = await loadResearchAssessmentReceipt(
+        database,
+        TENANT,
+        created.job.id,
+        created.admitted.run.id,
+        () => NOW_MS,
+      );
+      expect(receipt).toEqual(expected);
+      const html = renderToStaticMarkup(ResearchAssessmentReceipt({ receipt }));
+      expect(html).toContain("Interrupted");
+      expect(html).toContain(
+        "The Editorial research assessment was interrupted before a recommendation was recorded. No recommendation is available.",
+      );
+      expect(html).not.toContain("Assessing");
+      expect(html).not.toContain("Queued");
+      expect(html).not.toContain("fixture outage");
+      expect(html).not.toContain("provider-secret-token");
+      expect(html).not.toContain("<form");
+      expect(html).not.toContain("<button");
+      expect(html).not.toMatch(/\b(draft|verified|approved|published|publish)\b/i);
+
+      const duplicate = await executeResearchAssessmentRun(
+        { database, customerId: TENANT, message: created.message },
+        deps,
+      );
+      expect(duplicate).toEqual({ state: "rejected", reason: "terminal" });
+      expect(timeline).toEqual([
+        `provider:GET:${fixture.requests.legacy.path}`,
+        `provider:GET:${fixture.requests.companion.path}`,
+        "editorial:stub:assess",
+      ]);
+      expect(requests).toHaveLength(2);
+      expect(editorialCalls).toHaveLength(1);
+      const recoverySend = vi.fn(async () => undefined);
+      expect(
+        await recoverExpiredResearchAssessments(
+          { database },
+          { send: recoverySend, now: () => LEASE_EXPIRED_MS },
+        ),
+      ).toEqual([]);
+      expect(recoverySend).not.toHaveBeenCalled();
+      expect(
+        await readResearchAssessmentRunForCustomer(
+          database,
+          TENANT,
+          created.job.id,
+          created.admitted.run.id,
+        ),
+      ).toEqual(stored);
+    }
+  });
+
+  it("preserves expiry, recovered ambiguity and terminal result fences on post-begin failure", async () => {
+    const fixture = loadFixture();
+
+    // Expiry before the failure's self-interrupt leaves the inflight row ambiguous for recovery.
+    {
+      const { database, sqlite } = assessmentDatabase();
+      seedTwoTenants(sqlite);
+      const created = await admitDispatchedRun(database, {
+        requestId: "exec-fail-expiry",
+        leaseOwner: "assessment-owner-11",
+      });
+      const timeline: string[] = [];
+      const editorialCalls: EditorialCall[] = [];
+      const clockReads: number[] = [];
+      let currentNow = NOW_MS;
+      const result = await executeResearchAssessmentRun(
+        { database, customerId: TENANT, message: created.message },
+        {
+          provider: {
+            async readCompletedRunForEditorial() {
+              currentNow = LEASE_EXPIRED_MS;
+              throw new Error("provider failure after expiry");
+            },
+          },
+          editorial: stubEditorial({ timeline, calls: editorialCalls }),
+          trustedReads: trustedReadsFor(created.admitted.run, fixture),
+          now: () => {
+            clockReads.push(currentNow);
+            return currentNow;
+          },
+        },
+      );
+      expect(result).toEqual({ state: "failed", reason: "provider_unavailable" });
+      expect(clockReads).toEqual([NOW_MS, LEASE_EXPIRED_MS]);
+      expect(timeline).toEqual([]);
+      expect(editorialCalls).toEqual([]);
+      const inflight = await readResearchAssessmentRunForCustomer(
+        database,
+        TENANT,
+        created.job.id,
+        created.admitted.run.id,
+      );
+      expect(inflight).toMatchObject({
+        run: {
+          outcome: "running",
+          stage: RESEARCH_ASSESSMENT_INFLIGHT_STAGE,
+          attempt: 1,
+          leaseOwner: "assessment-owner-11",
+          leaseExpiresAt: isoInstant(NOW_MS + RESEARCH_ASSESSMENT_LEASE_MS),
+          reasonCode: null,
+          reasonDetail: null,
+          finishedAt: null,
+        },
+        dispatch: {
+          schemaVersion: RESEARCH_ASSESSMENT_DISPATCH_SCHEMA,
+          leaseOwner: "assessment-owner-11",
+          attempt: 1,
+          leaseExpiresAt: isoInstant(NOW_MS + RESEARCH_ASSESSMENT_LEASE_MS),
+        },
+        result: null,
+      });
+      expect(rawAssessmentJson(sqlite, created.admitted.run.id).resultJson).toBeNull();
+      expect(
+        await readResearchAssessmentJobSummary(
+          database,
+          TENANT,
+          created.job.id,
+          created.admitted.run.id,
+          () => LEASE_EXPIRED_MS,
+        ),
+      ).toMatchObject({
+        state: "available",
+        summary: { status: "reconciliation_required", title: "Interrupted" },
+      });
+
+      const recoverySend = vi.fn(async () => {
+        throw new Error("inflight recovery must not enqueue");
+      });
+      const outcomes = await recoverExpiredResearchAssessments(
+        { database },
+        { send: recoverySend, now: () => LEASE_EXPIRED_MS },
+      );
+      expect(recoverySend).not.toHaveBeenCalled();
+      expect(outcomes).toEqual([
+        expect.objectContaining({ runId: created.admitted.run.id, state: "reconciled" }),
+      ]);
+      const reconciled = outcomes[0]!;
+      if (reconciled.state !== "reconciled") return;
+      expect(reconciled.record.run).toMatchObject({
+        outcome: "held",
+        stage: RESEARCH_ASSESSMENT_RECONCILIATION_STAGE,
+        reasonCode: RESEARCH_ASSESSMENT_RECONCILIATION_REASON_CODE,
+        attempt: 2,
+        leaseOwner: null,
+        leaseExpiresAt: null,
+      });
+      expect(reconciled.record.result).toBeNull();
+      expect(timeline).toEqual([]);
+      expect(editorialCalls).toEqual([]);
+    }
+
+    // A recovery rotation racing the failure preserves the recovered inflight ambiguity; the
+    // stale self-interrupt loses and the explicit recovery lease reconciles later with no calls.
+    {
+      const { database, sqlite } = assessmentDatabase();
+      seedTwoTenants(sqlite);
+      const created = await admitDispatchedRun(database, {
+        requestId: "exec-fail-recovered",
+        leaseOwner: "assessment-owner-12",
+      });
+      const timeline: string[] = [];
+      const editorialCalls: EditorialCall[] = [];
+      const clockReads: number[] = [];
+      let currentNow = NOW_MS;
+      let rotated: ResearchAssessmentLeaseRotationDiagnostic | null = null;
+      const recoverySend = vi.fn(async () => undefined);
+      let providerCalls = 0;
+      const deps: ResearchAssessmentExecutorDeps = {
+        provider: {
+          async readCompletedRunForEditorial() {
+            providerCalls += 1;
+            await recoverExpiredResearchAssessments(
+              { database },
+              {
+                send: recoverySend,
+                now: () => LEASE_EXPIRED_MS,
+                afterLeaseRotation: (entry) => {
+                  rotated = entry;
+                  throw new Error("simulated crash after rotation");
+                },
+              },
+            );
+            currentNow = RECOVERY_NOW_MS;
+            throw new Error("provider failure after recovery rotation");
+          },
+        },
+        editorial: stubEditorial({ timeline, calls: editorialCalls }),
+        trustedReads: trustedReadsFor(created.admitted.run, fixture),
+        now: () => {
+          clockReads.push(currentNow);
+          return currentNow;
+        },
+      };
+      const result = await executeResearchAssessmentRun(
+        { database, customerId: TENANT, message: created.message },
+        deps,
+      );
+      expect(result).toEqual({ state: "failed", reason: "provider_unavailable" });
+      expect(providerCalls).toBe(1);
+      expect(clockReads).toEqual([NOW_MS, RECOVERY_NOW_MS]);
+      expect(recoverySend).not.toHaveBeenCalled();
+      expect(timeline).toEqual([]);
+      expect(editorialCalls).toEqual([]);
+      expect(rotated).not.toBeNull();
+      if (!rotated) return;
+      const recoveryLease = rotated as ResearchAssessmentLeaseRotationDiagnostic;
+      const recovered = await readResearchAssessmentRunForCustomer(
+        database,
+        TENANT,
+        created.job.id,
+        created.admitted.run.id,
+      );
+      expect(recovered).toMatchObject({
+        run: {
+          outcome: "running",
+          stage: RESEARCH_ASSESSMENT_INFLIGHT_STAGE,
+          attempt: 2,
+          leaseOwner: recoveryLease.leaseOwner,
+          leaseExpiresAt: recoveryLease.leaseExpiresAt,
+          reasonCode: null,
+          finishedAt: null,
+        },
+        dispatch: {
+          schemaVersion: RESEARCH_ASSESSMENT_DISPATCH_SCHEMA,
+          leaseOwner: "assessment-owner-12",
+          attempt: 1,
+        },
+        result: null,
+      });
+      expect(
+        await readResearchAssessmentJobSummary(
+          database,
+          TENANT,
+          created.job.id,
+          created.admitted.run.id,
+          () => RECOVERY_NOW_MS,
+        ),
+      ).toMatchObject({
+        state: "available",
+        summary: { status: "reconciliation_required", title: "Interrupted" },
+      });
+
+      const recoveredMessage = queueMessage(recovered!.run, recoveryLease.leaseOwner);
+      const reconciled = await executeResearchAssessmentRun(
+        {
+          database,
+          customerId: TENANT,
+          message: recoveredMessage,
+          recoveryLease: {
+            leaseOwner: recoveryLease.leaseOwner,
+            attempt: recoveryLease.attempt,
+            leaseExpiresAt: recoveryLease.leaseExpiresAt,
+          },
+        },
+        deps,
+      );
+      expect(reconciled.state).toBe("reconciliation_required");
+      if (reconciled.state !== "reconciliation_required") return;
+      expect(reconciled.record.result).toBeNull();
+      expect(reconciled.record.run).toMatchObject({
+        outcome: "held",
+        stage: RESEARCH_ASSESSMENT_RECONCILIATION_STAGE,
+        attempt: 2,
+        leaseOwner: null,
+        leaseExpiresAt: null,
+      });
+      expect(providerCalls).toBe(1);
+      expect(timeline).toEqual([]);
+      expect(editorialCalls).toEqual([]);
+    }
+
+    // A terminal recommendation recorded concurrently is never overwritten by the failure stop.
+    {
+      const { database, sqlite } = assessmentDatabase();
+      seedTwoTenants(sqlite);
+      const created = await admitDispatchedRun(database, {
+        requestId: "exec-fail-terminal-race",
+        leaseOwner: "assessment-owner-13",
+      });
+      const timeline: string[] = [];
+      const editorialCalls: EditorialCall[] = [];
+      const result = await executeResearchAssessmentRun(
+        { database, customerId: TENANT, message: created.message },
+        {
+          provider: {
+            async readCompletedRunForEditorial() {
+              const recorded = await recordResearchAssessmentResult(
+                database,
+                {
+                  customerId: TENANT,
+                  jobId: created.job.id,
+                  runId: created.admitted.run.id,
+                  leaseOwner: "assessment-owner-13",
+                  attempt: 1,
+                  leaseExpiresAt: created.admitted.run.leaseExpiresAt ?? "",
+                  result: {
+                    schemaVersion: RESEARCH_ASSESSMENT_RESULT_SCHEMA,
+                    decision: "skip",
+                    reason: "skip_coverage_current",
+                  },
+                },
+                () => (NOW_MS),
+              );
+              expect(recorded.state).toBe("recorded");
+              throw new Error("provider failure after terminal result");
+            },
+          },
+          editorial: stubEditorial({ timeline, calls: editorialCalls }),
+          trustedReads: trustedReadsFor(created.admitted.run, fixture),
+          now: () => NOW_MS,
+        },
+      );
+      expect(result).toEqual({ state: "failed", reason: "provider_unavailable" });
+      expect(timeline).toEqual([]);
+      expect(editorialCalls).toEqual([]);
+      const stored = await readResearchAssessmentRunForCustomer(
+        database,
+        TENANT,
+        created.job.id,
+        created.admitted.run.id,
+      );
+      expect(stored).toMatchObject({
+        run: {
+          outcome: "held",
+          stage: RESEARCH_ASSESSMENT_HELD_STAGE,
+          reasonCode: RESEARCH_ASSESSMENT_RESULT_REASON_CODE,
+          attempt: 1,
+          leaseOwner: null,
+          leaseExpiresAt: null,
+        },
+        dispatch: {
+          schemaVersion: RESEARCH_ASSESSMENT_DISPATCH_SCHEMA,
+          leaseOwner: "assessment-owner-13",
+          attempt: 1,
+        },
+        result: {
+          schemaVersion: RESEARCH_ASSESSMENT_RESULT_SCHEMA,
+          decision: "skip",
+          reason: "skip_coverage_current",
+        },
+      });
+      expect(rawAssessmentJson(sqlite, created.admitted.run.id).resultJson).not.toBeNull();
       expectNoArtifactApprovalOrDelivery(stored!.run);
     }
   });
@@ -3141,7 +3673,7 @@ describeCrossRepo(
           attempt: newerAdmitted.record.run.attempt,
           leaseExpiresAt: newerAdmitted.record.run.leaseExpiresAt ?? "",
         },
-        NOW_MS + 60_000,
+        () => (NOW_MS + 60_000),
       );
       expect(newerStarted.state).toBe("started");
       if (newerStarted.state !== "started") return;
@@ -3252,7 +3784,7 @@ describeCrossRepo(
       ).toEqual(held);
     }, 300_000);
 
-    it("returns safe unavailable with one denied callback and persists no recommendation", async () => {
+    it("self-interrupts a denied callback into the fixed Interrupted receipt with no recommendation, duplicate call or retry", async () => {
       const checkout = requireEditorialCheckout();
       const { database, sqlite } = assessmentDatabase();
       seedTwoTenants(sqlite);
@@ -3370,32 +3902,56 @@ describeCrossRepo(
         run: {
           id: created.admitted.run.id,
           jobId: created.job.id,
-          outcome: "running",
-          stage: RESEARCH_ASSESSMENT_INFLIGHT_STAGE,
+          outcome: "held",
+          stage: RESEARCH_ASSESSMENT_INTERRUPTED_STAGE,
+          reasonCode: RESEARCH_ASSESSMENT_INTERRUPTED_REASON_CODE,
           attempt: 1,
-          leaseOwner: admission.record.run.leaseOwner,
-          reasonCode: null,
-          reasonDetail: null,
-          finishedAt: null,
+          leaseOwner: null,
+          leaseExpiresAt: null,
+          finishedAt: isoInstant(NOW_MS),
         },
         dispatch: {
+          schemaVersion: RESEARCH_ASSESSMENT_DISPATCH_SCHEMA,
           leaseOwner: admission.record.run.leaseOwner,
           attempt: 1,
+          leaseExpiresAt: isoInstant(NOW_MS + RESEARCH_ASSESSMENT_LEASE_MS),
         },
         result: null,
       });
-      expect(stored!.dispatch).not.toBeNull();
+      expect(stored!.run.reasonDetail).toContain("No recommendation was recorded");
+      for (const forbidden of [
+        "forbidden",
+        "editorial_unavailable",
+        "lookup_unavailable",
+        "503",
+        FINDING_VALUE,
+        LOOKUP_SERVICE_DENIED_TOKEN,
+        LOOKUP_SERVICE_TOKEN,
+        EDITORIAL_WRITE_TOKEN,
+        PROVIDER_TOKEN,
+      ]) {
+        expect(stored!.run.reasonDetail).not.toContain(forbidden);
+      }
       expectNoArtifactApprovalOrDelivery(stored!.run);
       const raw = rawAssessmentJson(sqlite, created.admitted.run.id);
       expect(raw).toMatchObject({
-        stage: RESEARCH_ASSESSMENT_INFLIGHT_STAGE,
-        outcome: "running",
-        reasonCode: null,
+        stage: RESEARCH_ASSESSMENT_INTERRUPTED_STAGE,
+        outcome: "held",
+        reasonCode: RESEARCH_ASSESSMENT_INTERRUPTED_REASON_CODE,
         assessment: null,
         approvalHash: null,
         externalEntryId: null,
       });
       expect(raw.resultJson).toBeNull();
+      const interruptedSummary = {
+        state: "available",
+        summary: {
+          status: "interrupted",
+          title: "Interrupted",
+          detail:
+            "The Editorial research assessment was interrupted before a recommendation was recorded. No recommendation is available.",
+        },
+      } as const;
       expect(
         await readResearchAssessmentJobSummary(
           database,
@@ -3404,14 +3960,7 @@ describeCrossRepo(
           created.admitted.run.id,
           () => NOW_MS,
         ),
-      ).toEqual({
-        state: "available",
-        summary: {
-          status: "assessing",
-          title: "Assessing",
-          detail: "The Editorial research assessment is in progress.",
-        },
-      });
+      ).toEqual(interruptedSummary);
       const receiptHref = researchAssessmentReceiptHref(
         TENANT,
         created.job.id,
@@ -3428,21 +3977,68 @@ describeCrossRepo(
         executionId,
         () => NOW_MS + 1,
       );
-      expect(receipt).toEqual({
-        state: "available",
-        summary: {
-          status: "assessing",
-          title: "Assessing",
-          detail: "The Editorial research assessment is in progress.",
-        },
-      });
+      expect(receipt).toEqual(interruptedSummary);
       const receiptHtml = renderToStaticMarkup(ResearchAssessmentReceipt({ receipt }));
-      expect(receiptHtml).toContain("Assessing");
+      expect(receiptHtml).toContain("Interrupted");
+      expect(receiptHtml).toContain(
+        "The Editorial research assessment was interrupted before a recommendation was recorded. No recommendation is available.",
+      );
+      expect(receiptHtml).not.toContain("Assessing");
+      expect(receiptHtml).not.toContain("Queued");
       expect(receiptHtml).not.toContain("Editorial suggests");
       expect(receiptHtml).not.toContain("skip_coverage_current");
       expect(receiptHtml).not.toContain(FINDING_VALUE);
       expect(receiptHtml).not.toContain(LOOKUP_SERVICE_DENIED_TOKEN);
       expect(receiptHtml).not.toContain(LOOKUP_SERVICE_TOKEN);
+      expect(receiptHtml).not.toMatch(/\b(draft|verified|approved|published|publish)\b/i);
+      expect(receiptHtml).not.toContain("<form");
+      expect(receiptHtml).not.toContain("<button");
+
+      // Duplicate/replayed delivery and recovery sweeps make no new provider, callback or
+      // Editorial calls and leave the safe interrupted receipt intact.
+      const duplicateRouterDeps: ContentJobQueueRouterDeps = {
+        assessment: {
+          provider,
+          editorial: editorialClient,
+          trustedReads: trustedReadsFor(created.admitted.run, fixture),
+          now: () => NOW_MS,
+        },
+        genericExecutor,
+        now: () => NOW_MS,
+      };
+      const duplicate = await routeContentJobMessage(
+        { database, message: created.message },
+        duplicateRouterDeps,
+      );
+      expect(duplicate).toEqual({
+        route: "assessment",
+        outcome: { state: "rejected", reason: "terminal" },
+      });
+      expect(genericCalls).toBe(0);
+      const recoverySend = vi.fn(async () => undefined);
+      expect(
+        await recoverExpiredResearchAssessments(
+          { database },
+          { send: recoverySend, now: () => LEASE_EXPIRED_MS },
+        ),
+      ).toEqual([]);
+      expect(recoverySend).not.toHaveBeenCalled();
+      expect(timeline).toHaveLength(3);
+      expect(providerRequests).toHaveLength(2);
+      expect(editorialRequests).toHaveLength(1);
+      expect(bridgeResponses).toHaveLength(1);
+      expect(bridgeLookups).toHaveLength(0);
+      expect(lookupServiceRequests).toHaveLength(1);
+      expect(lookupServiceResponses).toHaveLength(1);
+      expect(lookupReads.calls).toHaveLength(0);
+      expect(
+        await readResearchAssessmentRunForCustomer(
+          database,
+          TENANT,
+          created.job.id,
+          created.admitted.run.id,
+        ),
+      ).toEqual(stored);
     }, 300_000);
   },
 );

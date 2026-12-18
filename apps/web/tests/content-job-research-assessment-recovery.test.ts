@@ -166,7 +166,7 @@ async function beginRun(
       attempt: 1,
       leaseExpiresAt,
     },
-    nowMs,
+    () => (nowMs),
   );
 }
 
@@ -261,7 +261,7 @@ describe("isolated bounded research-assessment recovery service", () => {
             reason: "skip_coverage_current",
           },
         },
-        RECOVERY_NOW_MS,
+        () => (RECOVERY_NOW_MS),
       ),
     ).toEqual({ state: "rejected", reason: "stage_mismatch" });
     expect(
@@ -416,7 +416,7 @@ describe("isolated bounded research-assessment recovery service", () => {
               attempt: 2,
               leaseExpiresAt: isoInstant(LEASE_EXPIRED_MS + RESEARCH_ASSESSMENT_LEASE_MS),
             },
-            LEASE_EXPIRED_MS,
+            () => (LEASE_EXPIRED_MS),
           );
           expect(begun.state).toBe("started");
           throw new Error("queue acknowledgement lost after begin");
@@ -468,7 +468,7 @@ describe("isolated bounded research-assessment recovery service", () => {
               attempt: 2,
               leaseExpiresAt: isoInstant(LEASE_EXPIRED_MS + RESEARCH_ASSESSMENT_LEASE_MS),
             },
-            LEASE_EXPIRED_MS,
+            () => (LEASE_EXPIRED_MS),
           );
           expect(begun.state).toBe("started");
           const recorded = await recordResearchAssessmentResult(
@@ -486,7 +486,7 @@ describe("isolated bounded research-assessment recovery service", () => {
                 reason: "skip_coverage_current",
               },
             },
-            LEASE_EXPIRED_MS,
+            () => (LEASE_EXPIRED_MS),
           );
           expect(recorded.state).toBe("recorded");
           throw new Error("queue acknowledgement lost after completion");
@@ -578,7 +578,7 @@ describe("isolated bounded research-assessment recovery service", () => {
             reason: "skip_coverage_current",
           },
         },
-        RECOVERY_NOW_MS,
+        () => (RECOVERY_NOW_MS),
       ),
     ).toEqual({ state: "rejected", reason: "already_terminal" });
     expect(

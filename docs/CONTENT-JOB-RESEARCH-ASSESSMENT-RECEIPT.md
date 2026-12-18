@@ -72,7 +72,8 @@ type ResearchAssessmentReceiptLoadResult =
 - **Pre-migration guard:** before calling the summary reader (which selects the proposed additive
   assessment columns), it requires the already-read execution's ordinary `stage` to be one of the
   assessment stages (`research_assessment_claimed`, `research_assessment_inflight`,
-  `research_assessment_held`, `research_assessment_reconciliation_required`). Ordinary runs on a
+  `research_assessment_held`, `research_assessment_interrupted`,
+  `research_assessment_reconciliation_required`). Ordinary runs on a
   database without the proposed columns therefore return `unavailable` without querying missing
   columns.
 - All database/summary read failures are caught and mapped to the same `unavailable` result; no
@@ -98,9 +99,10 @@ type ResearchAssessmentReceiptLoadResult =
   the summary title in the status badge), never the raw summary status code, persisted reason
   code, stage, intent, dispatch/lease data, assignment/profile IDs, digests, findings, tokens,
   execution id, job id, customer id, timestamps or internal JSON. This includes the safe
-  `dispatch_failed` / "Not started" summary for a durable failed dispatch and the
-  `recovery_exhausted` / "Not started" summary for bounded claimed recovery exhaustion (both tone
-  `failed`), which never claim queued/assessing or a recommendation.
+  `dispatch_failed` / "Not started" summary for a durable failed dispatch, the
+  `recovery_exhausted` / "Not started" summary for bounded claimed recovery exhaustion and the
+  fixed `interrupted` / "Interrupted" summary for a post-begin self-interrupted held run (all
+  tone `failed`), which never claim queued/assessing, refresh/retry or a recommendation.
 - Has no forms, buttons, links, inputs or generic generation/approval/delivery controls. It cannot
   start a run, resume generation, approve, verify or deliver.
 - For missing/foreign/unavailable ids it renders one identical neutral panel: “This assessment
@@ -122,12 +124,13 @@ In `apps/web/src/app/c/[customerId]/jobs/[jobId]/page.tsx`:
   null, calls `loadResearchAssessmentReceipt(database, customerId, jobId, executionId)`, and
   returns early before the generic job/runs loader. The exact receipt renders the fixed
   `recovery_exhausted` / "Not started" copy for an exhausted claimed run (failed,
-  `attempts_exhausted`, cleared lease, null dispatch/result, valid finished timestamp) with no raw
-  code and no refresh; malformed exhausted variants render the same unavailable panel as other
+  `attempts_exhausted`, cleared lease, null dispatch/result, valid finished timestamp) and the
+  fixed `interrupted` / "Interrupted" copy for a self-interrupted held run with no raw code and no
+  refresh; malformed exhausted/interrupted variants render the same unavailable panel as other
   inconsistent states. It renders only
   `ResearchAssessmentReceipt` inside `ops-workspace`; existing `RefreshWhile ms={10000}` is
   rendered only when the available status is `queued` or `assessing` (not for terminal
-  `dispatch_failed` or `recovery_exhausted`).
+  `dispatch_failed`, `recovery_exhausted` or `interrupted`).
 - No generic Run now/resume/pause/approval/delivery controls, job definition table, execution
   history or artifact panels are rendered in that branch.
 - Array, empty, `all`, missing and foreign ids all render the same unavailable receipt panel with
@@ -150,8 +153,8 @@ fixture SQL and proves:
   empty, non-assessment and inconsistent state all return the same `unavailable` result and the
   exact same neutral markup with no existence hint or identifier;
 - every allowlisted status renders its fixed copy with the expected existing Jobs tone and no
-  forms/buttons/links/raw reasons/internal data, including `dispatch_failed` and
-  `recovery_exhausted` / "Not started" with the `failed` tone.
+  forms/buttons/links/raw reasons/internal data, including `dispatch_failed`,
+  `recovery_exhausted` / "Not started" and `interrupted` / "Interrupted" with the `failed` tone.
 
 `apps/web/tests/content-job-research-assessment-page.test.tsx` imports and calls the actual Next
 page function with mocked auth/db and real disposable D1 (plus a plain pre-migration migrated
@@ -166,6 +169,8 @@ database) and proves:
 - an unauthorized `requireAccess` rejection happens before any `db()` read;
 - an exact exhausted claimed run renders fixed "Not started" through the actual page with no
   refresh/raw code, while malformed exhausted variants render the unavailable panel;
+- an exact self-interrupted held run renders fixed "Interrupted" through the actual page with no
+  refresh, retry, recommendation, generic controls or raw detail;
 - a pre-migration database with no proposed columns still renders ordinary job pages and fails
   closed on an assessment query without throwing.
 

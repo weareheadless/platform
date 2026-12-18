@@ -188,7 +188,7 @@ async function recordAssessment(
       attempt: record.run.attempt,
       leaseExpiresAt: record.run.leaseExpiresAt ?? "",
     },
-    nowMs,
+    () => (nowMs),
   );
   if (begun.state !== "started") throw new Error("assessment begin did not start");
   const recorded = await recordResearchAssessmentResult(
@@ -202,7 +202,7 @@ async function recordAssessment(
       leaseExpiresAt: record.run.leaseExpiresAt ?? "",
       result,
     },
-    nowMs,
+    () => (nowMs),
   );
   if (recorded.state !== "recorded") throw new Error("assessment result was not recorded");
   return recorded.record;

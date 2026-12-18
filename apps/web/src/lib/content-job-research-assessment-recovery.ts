@@ -620,7 +620,7 @@ async function recoverOne(
           recoveryAttempt,
           recoveryLeaseExpiresAt: leaseExpiresAt,
         },
-        readNow(deps),
+        () => readNow(deps),
       );
     } catch {
       return skip(candidate, "persist_failed", scope);

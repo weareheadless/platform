@@ -43,6 +43,7 @@ import {
   RESEARCH_ASSESSMENT_RESULT_SCHEMA,
   admitResearchAssessmentRun,
   beginResearchAssessmentAttempt,
+  interruptResearchAssessmentRun,
   recordResearchAssessmentResult,
   type AdmitResearchAssessmentRunInput,
   type ResearchAssessmentProviderAssignment,
@@ -169,7 +170,7 @@ async function beginOnly(
       attempt: record.run.attempt,
       leaseExpiresAt: record.run.leaseExpiresAt ?? "",
     },
-    NOW_MS,
+    () => (NOW_MS),
   );
   if (begun.state !== "started") throw new Error("fixture begin did not start");
   return begun.record;
@@ -194,7 +195,7 @@ async function recordOnly(
       leaseExpiresAt: record.run.leaseExpiresAt ?? "",
       result,
     },
-    NOW_MS,
+    () => (NOW_MS),
   );
   if (recorded.state !== "recorded") throw new Error("fixture result was not recorded");
   return recorded.record;
@@ -357,6 +358,51 @@ describe("Jobs job-detail assessment receipt query", () => {
     expect(newerHtml).toContain("Queued");
     expect(newerHtml).toContain('data-refresh-while="10000"');
     expect(newerHtml).not.toContain("Editorial suggests no action");
+  });
+
+  it("renders the exact self-interrupted held run as fixed Interrupted without refresh, retry or recommendation", async () => {
+    const { database, sqlite } = assessmentDatabase();
+    seedTwoTenants(sqlite);
+    const job = await createManualJob(database);
+    const begun = await beginOnly(database, job, "page-interrupted", "page-owner-interrupted");
+    const interrupted = await interruptResearchAssessmentRun(
+      database,
+      {
+        customerId: TENANT,
+        jobId: job.id,
+        runId: begun.run.id,
+        leaseOwner: "page-owner-interrupted",
+        attempt: begun.run.attempt,
+        leaseExpiresAt: begun.run.leaseExpiresAt ?? "",
+      },
+      () => (NOW_MS),
+    );
+    expect(interrupted.state).toBe("interrupted");
+    if (interrupted.state !== "interrupted") return;
+
+    const html = await renderJobPage(database, TENANT, job.id, {
+      assessment: interrupted.record.run.id,
+    });
+    expect(html).toContain("Interrupted");
+    expect(html).toContain(
+      "The Editorial research assessment was interrupted before a recommendation was recorded. No recommendation is available.",
+    );
+    expect(html).not.toContain("Assessing");
+    expect(html).not.toContain("Queued");
+    expect(html).not.toContain("Editorial suggests");
+    expect(html).not.toContain("data-refresh-while");
+    expect(html).not.toContain("Run now");
+    expect(html).not.toContain("Approve");
+    expectReceiptOnlyMarkup(html, [
+      TENANT,
+      SITE,
+      job.id,
+      interrupted.record.run.id,
+      "page-owner-interrupted",
+      interrupted.record.run.stage,
+      interrupted.record.run.reasonCode ?? "",
+      interrupted.record.run.reasonDetail ?? "",
+    ]);
   });
 
   it("renders the exact exhausted claimed run as fixed Not started without refresh and fails closed on malformed exhausted states", async () => {

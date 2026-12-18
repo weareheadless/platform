@@ -139,7 +139,7 @@ async function beginAssessmentRun(
       attempt: run.attempt,
       leaseExpiresAt: run.leaseExpiresAt ?? "",
     },
-    NOW_MS,
+    () => (NOW_MS),
   );
   expect(begun.state).toBe("started");
   if (begun.state !== "started") throw new Error("assessment begin did not start");

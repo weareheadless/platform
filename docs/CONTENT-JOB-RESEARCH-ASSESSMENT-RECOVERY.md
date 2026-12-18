@@ -126,8 +126,18 @@ expired lease.
   `result = null`, `attempt = recoveryAttempt`, and no artifact/approval/delivery fields.
 - This is direct local reconciliation: **no queue send, no enqueue, no provider GET, no Editorial
   POST and no external call** exists in the service's dependency surface for in-flight rows.
-- A late original delivery after direct reconciliation is rejected `terminal` and a stale
-  completion is rejected `already_terminal` without calls or writes.
+- A row already atomically self-interrupted by the executor after a post-begin failure is
+  `research_assessment_interrupted`/`held` with a cleared lease and is never selected by this
+  sweep because candidate selection requires `outcome = 'running'`. A recovery rotation racing
+  such a failure keeps its own expired-lease CAS fence; the stale failure self-interrupt cannot
+  overwrite the recovered row and its ambiguity remains for explicit reconciliation.
+- The recovery service passes a trusted clock function into `holdAmbiguousResearchAssessmentRun`
+  rather than a pre-sampled timestamp. The hold primitive samples it only after its own awaited
+  scoped read, immediately before expiry validation/CAS, so a delayed read crossing exact recovery
+  lease expiry rejects `lease_expired` with no mutation or follow-up read; the sweep maps that to
+  its bounded skip without sending or external calls.
+- A late original delivery after direct reconciliation or self-interruption is rejected `terminal`
+  and a stale completion is rejected `already_terminal` without calls or writes.
 
 ### Crash after lease rotation, concurrency and late originals
 
@@ -173,7 +183,10 @@ fixture SQL (and one disposable pre-migration fixture) and proves:
    returns `requeue_unconfirmed` without overwriting it;
 4. expired inflight direct reconciliation with one rotation CAS then explicit hold credentials,
    zero sends, no provider/Editorial calls, result null, dispatch/intent unchanged, late original
-   and stale completion rejected, summary returns `reconciliation_required`;
+   and stale completion rejected, summary returns `reconciliation_required`; an already
+   self-interrupted held row is not selected/requeued/reconciled by the sweep; the persistence
+   proof's delayed-read exact-expiry wrapper also proves ambiguous hold rejects at exact recovery
+   lease expiry with zero mutation or further calls;
 5. concurrent claimed/inflight sweeps have one CAS winner (`requeued`/`reconciled`) and one
    `fence_lost` loser, with one claimed send and zero inflight sends;
 6. crash after lease rotation for both claimed and inflight rows remains recoverable on the next
