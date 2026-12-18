@@ -11,6 +11,8 @@
  * `fronts/<version>/` is never rewritten with different content: a mismatch is corruption, not a
  * new release.
  */
+import { blake3 } from "@noble/hashes/blake3";
+import { bytesToHex } from "@noble/hashes/utils";
 import type { AssetEntry, DesignManifest, FrontManifest, FrontSource } from "./release.ts";
 import { frontFingerprint, gunzip } from "./release.ts";
 
@@ -125,9 +127,9 @@ function base64(bytes: Uint8Array): string {
  * Cloudflare client and synchronous fs at import, and this module must also run in a Worker.
  */
 async function assetDigest(bytes: Uint8Array, extension: string): Promise<string> {
-	const { createBLAKE3 } = await import("hash-wasm");
-	const blake3 = await createBLAKE3();
-	return blake3.init().update(base64(bytes)).update(extension).digest("hex").slice(0, 32);
+	// Pure-JS BLAKE3: Workers refuses hash-wasm with "Wasm code generation disallowed by embedder".
+	// The digest is the same BLAKE3 readAssets in scripts/build-store.mjs computes over base64+ext.
+	return bytesToHex(blake3(new TextEncoder().encode(base64(bytes) + extension))).slice(0, 32);
 }
 
 /**
