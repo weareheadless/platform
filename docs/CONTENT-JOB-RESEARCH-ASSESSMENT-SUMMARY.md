@@ -1,7 +1,8 @@
-# Isolated research-assessment Jobs summary read model (not wired)
+# Research-assessment Jobs summary read model (read-only query wired)
 
-**Status: isolated opt-in read model, tests and docs only. Not wired into any page, route,
-component, action or shared module, and no numbered migration or live/service call is added.**
+**Status: isolated read model plus read-only `?assessment=<executionId>` receipt query wired into
+the existing job-detail page. No jobs/scheduler/Worker/queue activation, numbered migration or
+live/service call is added.**
 
 This slice prepares a tenant-scoped Jobs assessment summary for the existing job-detail route to
 consume later:
@@ -13,14 +14,16 @@ consume later:
   proof.
 - `apps/web/tests/content-job-research-assessment-executor.test.ts` — configured real executor
   proof extended to read the safe summary after completion and prove zero new service calls.
-- `apps/web/src/lib/content-job-research-assessment-receipt.ts` and
-  `apps/web/src/components/content-job-research-assessment-receipt.tsx` — isolated scoped receipt
-  loader/URL helper and read-only server component documented in
-  `docs/CONTENT-JOB-RESEARCH-ASSESSMENT-RECEIPT.md`.
+- `apps/web/src/lib/content-job-research-assessment-receipt.ts`,
+  `apps/web/src/components/content-job-research-assessment-receipt.tsx` and
+  `apps/web/src/app/c/[customerId]/jobs/[jobId]/page.tsx` — read-only exact-execution receipt
+  loader/URL helper, server component and job-detail `?assessment=<executionId>` query branch
+  documented in `docs/CONTENT-JOB-RESEARCH-ASSESSMENT-RECEIPT.md`.
 - `docs/CONTENT-JOB-RESEARCH-ASSESSMENT-EXECUTOR.md` and
   `docs/CONTENT-JOB-RESEARCH-ASSESSMENT-PERSISTENCE.md` — related isolated contracts.
 
-No page, route, shared code, migration, Worker, queue consumer or live service is changed or used.
+No migration, Worker, queue consumer, scheduler/jobs activation or live service is changed or
+used; the job-detail page without `?assessment=` remains unchanged.
 
 ## API
 
@@ -151,34 +154,31 @@ npx eslint --max-warnings 0 \
 npx tsc --noEmit --incremental false
 ```
 
-## UI integration gap (deliberate, not changed here)
+## UI integration status
 
-The existing Jobs job-detail page (`app/c/[customerId]/jobs/[jobId]/page.tsx`) and list views are
-unchanged. Today they render the latest run's raw `stage`, generic outcome label and
-`plainJobReason(latest.reasonCode)`. Assessment stages/reason codes are not in the generic copy
-map, so the page currently falls back to underscore-replaced labels and does not render this
-dedicated summary or the isolated receipt component.
+The existing Jobs job-detail page (`app/c/[customerId]/jobs/[jobId]/page.tsx`) now handles one
+read-only query branch: after `requireAccess(customerId)`, if `?assessment=<executionId>` is
+present it loads that exact execution through `loadResearchAssessmentReceipt` and renders only
+`ResearchAssessmentReceipt` (plus existing `RefreshWhile` only for `queued`/`assessing`). It runs
+before the generic job/runs loader and has no generic Run now/resume/approval/delivery controls.
+Without the query parameter the page is unchanged, including on a pre-migration database without
+the proposed additive columns.
 
-The isolated receipt slice in `docs/CONTENT-JOB-RESEARCH-ASSESSMENT-RECEIPT.md` already provides
-the URL helper (`researchAssessmentReceiptHref`), explicit owner/job/exact-execution scoped loader
-(`loadResearchAssessmentReceipt`) and read-only server component (`ResearchAssessmentReceipt`),
-with disposable D1 and configured executor proof. It is not imported by the page yet.
+Ambiguous array values, empty values, `customerId === "all"`, missing and foreign ids all render
+one indistinguishable unavailable receipt. The loader checks the already-read execution's ordinary
+`stage` before accessing proposed assessment columns and catches read failures, so ordinary
+pre-migration databases never surface missing-column exceptions.
 
-Before wiring this read model into the UI:
+Remaining activation work (not part of this slice):
 
 1. Add/review the numbered migration containing the proposed additive assessment columns/triggers
    and complete the activation guards in the persistence and executor docs (dedicated dispatch,
    generic claim/recovery exclusion, approval/delivery/generation guards).
-2. In the job-detail route, after `requireAccess(customerId)`, derive the authorized owning
-   customer from `job.customerId` (never the `customerId === "all"` view), read only the exact
-   `?assessment=<executionId>` query through `loadResearchAssessmentReceipt`, and render
-   `ResearchAssessmentReceipt` for that run. Do not fall back to the latest run and do not show
-   raw rejection reasons or internal identifiers.
-3. Render only the allowlisted summary copy for assessment-intent runs, keeping it distinct from
-   artifact `assessment`, evidence, draft output, approval and delivery controls. Do not offer
-   approval/delivery or generic “Run now” resume for an assessment run without the dedicated
-   assessment workflow.
-4. Ensure the summary never appears as a draft/verified/approved/published state and that the
-   existing generic run list does not expose raw assessment reason codes or lease data.
+2. Do not register a jobs/scheduler/Worker/queue path for assessment writes until those guards and
+   migration are in place. The page query is read-only; it never starts a run, approves or
+   delivers.
+3. Keep the receipt distinct from artifact `assessment`, evidence, draft output, approval and
+   delivery UI, and ensure the generic run list does not expose raw assessment reason codes or
+   lease data once assessment runs can be created at runtime.
 
-No page/route/shared edits or numbered migrations are part of this slice.
+No numbered migration or Worker/scheduler/queue activation is part of this slice.

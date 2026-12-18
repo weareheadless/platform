@@ -3,7 +3,29 @@ import { existsSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { renderToStaticMarkup } from "react-dom/server";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+
+const pageMocks = vi.hoisted(() => ({
+  access: vi.fn(async () => ({ role: "operator", sub: "fixture-owner" })),
+  database: null as unknown as import("@/lib/d1").D1Database,
+}));
+vi.mock("@/lib/auth", () => ({ requireAccess: pageMocks.access }));
+vi.mock("@/lib/db", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/lib/db")>();
+  return { ...actual, db: async () => pageMocks.database };
+});
+vi.mock("../src/app/c/[customerId]/jobs/actions", () => ({
+  runContentJobNowAction: vi.fn(),
+  pauseContentJobAction: vi.fn(),
+  resumeContentJobAction: vi.fn(),
+  approveContentJobArtifactAction: vi.fn(),
+  reconcileContentJobDeliveryAction: vi.fn(),
+  toggleContentJobScheduleAction: vi.fn(),
+  rescheduleContentJobAction: vi.fn(),
+  createWeeklyArticleDraftAction: vi.fn(),
+  keepWaitingOnEditorialAction: vi.fn(),
+}));
+vi.mock("@/components/refresh-while", () => ({ RefreshWhile: () => null }));
 
 import {
   createContentJob,
@@ -52,6 +74,7 @@ import {
 } from "@/lib/content-job-research-assessment-receipt";
 import { readResearchAssessmentJobSummary } from "@/lib/content-job-research-assessment-summary";
 import { ResearchAssessmentReceipt } from "@/components/content-job-research-assessment-receipt";
+import JobDetailPage from "../src/app/c/[customerId]/jobs/[jobId]/page";
 import {
   HttpEditorialResearchAssessmentClient,
   RESEARCH_ASSESSMENT_RESULT_SCHEMA as EDITORIAL_RESULT_SCHEMA,
@@ -2341,6 +2364,21 @@ describeCrossRepo(
       ]) {
         expect(beforeReceiptHtml).not.toContain(forbidden);
       }
+      pageMocks.database = database;
+      const beforePageHtml = renderToStaticMarkup(
+        await JobDetailPage({
+          params: Promise.resolve({ customerId: TENANT, jobId: created.job.id }),
+          searchParams: Promise.resolve({ assessment: receiptExecutionId }),
+        }),
+      );
+      expect(beforePageHtml).toContain("Queued");
+      expect(beforePageHtml).not.toMatch(/\b(draft|verified|approved|published|publish)\b/i);
+      expect(beforePageHtml).not.toContain("<form");
+      expect(beforePageHtml).not.toContain("<button");
+      expect(beforePageHtml).not.toContain("Run now");
+      expect(beforePageHtml).not.toContain(created.job.instruction);
+      expect(beforePageHtml).not.toContain(created.job.id);
+      expect(beforePageHtml).not.toContain(created.admitted.run.id);
       expect(timeline).toEqual([]);
       expect(providerRequests).toHaveLength(0);
       expect(editorialRequests).toHaveLength(0);
@@ -2632,6 +2670,42 @@ describeCrossRepo(
         "skip_coverage_current",
       ]) {
         expect(afterReceiptHtml).not.toContain(forbidden);
+      }
+      const afterPageHtml = renderToStaticMarkup(
+        await JobDetailPage({
+          params: Promise.resolve({ customerId: TENANT, jobId: created.job.id }),
+          searchParams: Promise.resolve({ assessment: receiptExecutionId }),
+        }),
+      );
+      expect(afterPageHtml).toContain("Editorial suggests no action");
+      expect(afterPageHtml).toContain(
+        "Editorial&#x27;s research assessment recommends no editorial action for this topic.",
+      );
+      expect(afterPageHtml).not.toContain("Queued");
+      expect(afterPageHtml).not.toContain("data-refresh-while");
+      expect(afterPageHtml).not.toMatch(/\b(draft|verified|approved|published|publish)\b/i);
+      expect(afterPageHtml).not.toContain("<form");
+      expect(afterPageHtml).not.toContain("<button");
+      expect(afterPageHtml).not.toContain("Run now");
+      expect(afterPageHtml).not.toContain("Approve");
+      expect(afterPageHtml).not.toContain(created.job.instruction);
+      for (const forbidden of [
+        created.job.id,
+        created.admitted.run.id,
+        newerAdmitted.record.run.id,
+        TENANT,
+        SITE,
+        OWNER,
+        "newer-assessment-owner",
+        FINDING_VALUE,
+        PROVIDER_TOKEN,
+        EDITORIAL_WRITE_TOKEN,
+        ASSIGNMENT_ID,
+        PROFILE_ID,
+        "research_assessment",
+        "skip_coverage_current",
+      ]) {
+        expect(afterPageHtml).not.toContain(forbidden);
       }
       expect(
         await loadResearchAssessmentReceipt(

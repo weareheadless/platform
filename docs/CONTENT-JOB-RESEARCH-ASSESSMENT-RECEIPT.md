@@ -1,21 +1,28 @@
-# Isolated research-assessment Jobs receipt component and scoped loader (not wired)
+# Research-assessment Jobs receipt component, scoped loader and read-only page query
 
-**Status: isolated opt-in server-rendered read-only receipt, loader, URL helper, tests and docs
-only. Not wired into any page, route, action, Worker or shared entrypoint, and no numbered
+**Status: read-only exact-execution receipt wired into the existing job-detail page for
+`?assessment=<executionId>`. No numbered migration, jobs/scheduler/Worker/queue activation,
 migration or live/service call is added.**
 
-This slice prepares the UI artifact the existing job-detail route can render later for one exact
-execution at `/c/<customerId>/jobs/<jobId>?assessment=<executionId>`:
+This slice wires the UI artifact into the existing job-detail route and keeps everything
+read-only:
 
-- `apps/web/src/lib/content-job-research-assessment-receipt.ts` — URL helper and scoped loader.
-- `apps/web/src/components/content-job-research-assessment-receipt.tsx` — standalone
-  server-rendered read-only receipt using the existing Jobs `ops-*` styles.
+- `apps/web/src/lib/content-job-research-assessment-receipt.ts` — URL helper and scoped loader
+  with pre-migration stage guard.
+- `apps/web/src/components/content-job-research-assessment-receipt.tsx` — server-rendered
+  read-only receipt using the existing Jobs `ops-*` styles.
+- `apps/web/src/app/c/[customerId]/jobs/[jobId]/page.tsx` — only added `?assessment=<executionId>`
+  branch after `requireAccess(customerId)`, before the generic job/runs loader. Pages without the
+  parameter are unchanged.
 - `apps/web/tests/content-job-research-assessment-receipt.test.tsx` — always-on disposable D1 and
   React server-rendering proof.
+- `apps/web/tests/content-job-research-assessment-page.test.tsx` — actual Next job-detail page
+  proof with mocked auth/db and real disposable D1, including a pre-migration database.
 - `apps/web/tests/content-job-research-assessment-executor.test.ts` — configured real executor
-  proof extended to render the same receipt link before and after executor calls.
+  proof extended to render the actual page query before and after executor calls.
 
-No page, route, shared code, migration, Worker, queue consumer or live service is changed or used.
+No numbered migration, Worker, queue consumer, scheduler/jobs activation or live service is changed
+or used.
 
 ## URL helper
 
@@ -46,13 +53,23 @@ type ResearchAssessmentReceiptLoadResult =
   | { state: "unavailable" };
 ```
 
-- The caller must pass the already authorized owner id (after the future route's
-  `requireAccess(customerId)`). The loader explicitly rejects empty ids and `"all"`; the operator
-  `"all"` view is never treated as an owner.
+- The job-detail page calls the loader only after `requireAccess(customerId)`, passing the
+  authorized path customer id. The loader explicitly rejects empty ids, ambiguous array query
+  values (mapped to null by the page), and `"all"`; the operator `"all"` view is never treated as
+  an owner.
 - It explicitly checks that the job exists and belongs to that owner (`job.id === jobId` and
   `job.customerId === ownerId`), then that the **exact** execution id belongs to that job
-  (`readContentJobRunForCustomer`), then calls the isolated summary reader with that owner, job and
-  execution id and passes the injected trusted clock through.
+  (`readContentJobRunForCustomer`, which reads only existing migration columns).
+- **Pre-migration guard:** before calling the summary reader (which selects the proposed additive
+  assessment columns), it requires the already-read execution's ordinary `stage` to be one of the
+  assessment stages (`research_assessment_claimed`, `research_assessment_inflight`,
+  `research_assessment_held`, `research_assessment_reconciliation_required`). Ordinary runs on a
+  database without the proposed columns therefore return `unavailable` without querying missing
+  columns.
+- All database/summary read failures are caught and mapped to the same `unavailable` result; no
+  exception leaks to the page.
+- It then calls the isolated summary reader with that owner, job and execution id and passes the
+  injected trusted clock through.
 - It never reads a list or falls back to the latest run.
 - Missing customer/job/execution, foreign owner/job, foreign job's execution, non-assessment
   execution, inconsistent persisted state and any summary rejection all return the exact same
@@ -78,6 +95,23 @@ type ResearchAssessmentReceiptLoadResult =
   receipt is not available.” No id, existence hint or rejection reason is rendered.
 - No copy implies a draft was created, verified, approved or published.
 
+## Job-detail page query wiring
+
+In `apps/web/src/app/c/[customerId]/jobs/[jobId]/page.tsx`:
+
+- `await requireAccess(customerId)` remains first, before any database read.
+- If `searchParams.assessment` is absent, the existing generic job-detail render path is exactly
+  unchanged (same read of job/runs/artifacts/controls, and works on a pre-migration database).
+- If `searchParams.assessment` is present, the page opens the database, maps an ambiguous array to
+  null, calls `loadResearchAssessmentReceipt(database, customerId, jobId, executionId)`, and
+  returns early before the generic job/runs loader. It renders only
+  `ResearchAssessmentReceipt` inside `ops-workspace`; existing `RefreshWhile ms={10000}` is
+  rendered only when the available status is `queued` or `assessing`.
+- No generic Run now/resume/pause/approval/delivery controls, job definition table, execution
+  history or artifact panels are rendered in that branch.
+- Array, empty, `all`, missing and foreign ids all render the same unavailable receipt panel with
+  no ID, existence hint, raw reason or exception.
+
 ## Proof
 
 `apps/web/tests/content-job-research-assessment-receipt.test.tsx` applies only the proposed
@@ -97,14 +131,29 @@ fixture SQL and proves:
 - every allowlisted status renders its fixed copy with the expected existing Jobs tone and no
   forms/buttons/links/raw reasons/internal data.
 
+`apps/web/tests/content-job-research-assessment-page.test.tsx` imports and calls the actual Next
+page function with mocked auth/db and real disposable D1 (plus a plain pre-migration migrated
+database) and proves:
+
+- queued and assessing exact executions render the receipt through the page with `RefreshWhile`
+  only while waiting, and no generic job definition/controls/artifacts/execution list;
+- a completed `skip` run still renders its Editorial recommendation despite a newer run being the
+  job's latest execution, with no refresh and no generic controls; the newer link renders queued;
+- ambiguous array, empty, `all`, missing, foreign-tenant and other-job executions render the exact
+  same unavailable page with no generic controls or identifiers;
+- an unauthorized `requireAccess` rejection happens before any `db()` read;
+- a pre-migration database with no proposed columns still renders ordinary job pages unchanged and
+  fails closed on an assessment query without throwing.
+
 The configured real executor proof in
 `content-job-research-assessment-executor.test.ts` uses the real provider/Editorial clients and
-resolver bridge and additionally proves on the same link:
+resolver bridge and additionally proves on the same link and actual page query:
 
-- before executor calls, the receipt is `Queued` and provider/Editorial/lookup/bridge service
-  counts remain zero;
-- after completion, the same link renders “Editorial suggests no action” with safe Editorial copy,
-  even after a newer assessment run is admitted on the same job and is now the latest execution;
+- before executor calls, the receipt and actual job-detail page query render `Queued` and
+  provider/Editorial/lookup/bridge service counts remain zero;
+- after completion, the same link and actual page query render “Editorial suggests no action”
+  with safe Editorial copy, even after a newer assessment run is admitted on the same job and is
+  now the latest execution;
 - the newer execution's link renders queued, proving exact execution rather than latest;
 - cross-tenant and missing executions render one indistinguishable unavailable panel with no ids,
   controls, raw reasons or forbidden wording;
@@ -115,6 +164,7 @@ Run from `apps/web`:
 
 ```bash
 npx vitest run tests/content-job-research-assessment-receipt.test.tsx
+npx vitest run tests/content-job-research-assessment-page.test.tsx
 npx vitest run tests/content-job-research-assessment-summary.test.ts
 
 EDITORIAL_CHECKOUT=<path-to-editorial-checkout> \
@@ -123,24 +173,25 @@ EDITORIAL_CHECKOUT=<path-to-editorial-checkout> \
 npx eslint --max-warnings 0 \
   src/lib/content-job-research-assessment-receipt.ts \
   src/components/content-job-research-assessment-receipt.tsx \
+  "src/app/c/[customerId]/jobs/[jobId]/page.tsx" \
   tests/content-job-research-assessment-receipt.test.tsx \
+  tests/content-job-research-assessment-page.test.tsx \
   tests/content-job-research-assessment-executor.test.ts
 npx tsc --noEmit --incremental false
 ```
 
-## UI integration gap (deliberate, not changed here)
+## Remaining activation work (not changed here)
 
-The existing Jobs job-detail page remains unchanged. Future wiring must:
+The read-only job-detail query is wired; assessment execution itself remains inactive. Before any
+runtime assessment write/worker path:
 
 1. Keep the proposed additive columns/triggers behind a reviewed numbered migration and satisfy the
    persistence/executor activation guards before runtime use.
-2. After `requireAccess(customerId)`, derive the owner from the authorized page's
-   `job.customerId` (never `customerId === "all"`), read `searchParams.assessment`, call
-   `loadResearchAssessmentReceipt(database, job.customerId, job.id, executionId)` and render
-   `ResearchAssessmentReceipt`. Do not fall back to the latest run and do not expose raw rejection
-   reasons.
-3. Keep the receipt separate from artifact `assessment`, evidence, draft output, approval and
-   delivery UI, and do not offer generic “Run now” or approval/delivery controls for an assessment
-   execution without the dedicated assessment workflow.
+2. Do not register assessment runs in jobs, scheduler, Worker or queue/feed paths without the
+   dedicated assessment workflow; ordinary routes and generic job controls must remain unchanged
+   and never call `runContentJob` for assessment runs.
+3. Keep generic run lists/details from exposing raw assessment reason codes or lease data once
+   assessment runs can be created at runtime, and keep artifact `assessment`, evidence, draft,
+   approval and delivery UI separate from this read-only receipt.
 
-No page, route, shared-module or numbered-migration edits are part of this slice.
+No numbered migration, Worker/scheduler/queue activation or write path is part of this slice.

@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { RefreshWhile } from "@/components/refresh-while";
+import { ResearchAssessmentReceipt } from "@/components/content-job-research-assessment-receipt";
 import { notFound } from "next/navigation";
 
 import { requireAccess } from "@/lib/auth";
@@ -15,6 +16,7 @@ import { shortTime, timeAgo } from "@/lib/format";
 import { EVIDENCE_REASON_LABEL, KIND_LABEL, OUTCOME_LABEL, outcomeTone } from "@/lib/content-job-labels";
 import { parseEditorialEvidenceSummary, type EditorialEvidenceCounts } from "@/lib/editorial-evidence";
 import { describeSchedule } from "@/lib/content-job-schedule";
+import { loadResearchAssessmentReceipt } from "@/lib/content-job-research-assessment-receipt";
 import { approveContentJobArtifactAction, keepWaitingOnEditorialAction, pauseContentJobAction, reconcileContentJobDeliveryAction, resumeContentJobAction, runContentJobNowAction } from "../actions";
 import "@/components/operations-workspace.css";
 
@@ -42,11 +44,27 @@ export default async function JobDetailPage({
   searchParams,
 }: {
   params: Promise<{ customerId: string; jobId: string }>;
-  searchParams: Promise<{ page?: string; approval?: string }>;
+  searchParams: Promise<{ page?: string; approval?: string; assessment?: string | string[] }>;
 }) {
   const { customerId, jobId } = await params;
   await requireAccess(customerId);
   const query = await searchParams;
+  if (query.assessment !== undefined) {
+    // Read-only exact-execution receipt: reject array/empty/foreign/all uniformly and render no
+    // generic job controls. The loader checks owner/job/stage before touching proposed columns.
+    const database = await db();
+    const executionId = typeof query.assessment === "string" ? query.assessment : null;
+    const receipt = await loadResearchAssessmentReceipt(database, customerId, jobId, executionId);
+    const waiting =
+      receipt.state === "available" &&
+      (receipt.summary.status === "queued" || receipt.summary.status === "assessing");
+    return (
+      <div className="ops-workspace">
+        {waiting ? <RefreshWhile ms={10000} /> : null}
+        <ResearchAssessmentReceipt receipt={receipt} />
+      </div>
+    );
+  }
   const page = Math.max(1, Number(query.page ?? "1") || 1);
   const database = await db();
   const scope = customerId === "all" ? null : customerId;
