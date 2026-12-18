@@ -31,7 +31,8 @@ function cleanKey(value: unknown): string | null {
 
 function cleanUploadId(value: unknown): string | null {
 	const id = typeof value === "string" ? value.trim() : "";
-	return id && id.length <= 256 && /^[A-Za-z0-9._~+/=-]+$/.test(id) ? id : null;
+	// R2 multipart upload ids are opaque and long (measured 343 characters on the site bucket).
+	return id && id.length <= 2048 && /^[A-Za-z0-9._~+/=-]+$/.test(id) ? id : null;
 }
 
 export async function handlePlatformAssets(request: Request, bucket: R2BucketLike | undefined, pathname: string): Promise<Response> {

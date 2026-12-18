@@ -102,6 +102,45 @@ test("multipart platform route streams parts and completes only blob keys", asyn
 	assert.equal(bucket.uploads.get(abortId).aborted, true);
 });
 
+test("multipart platform route accepts the long opaque R2 upload id", async () => {
+	const { handlePlatformAssets } = await mod("platform-assets.ts");
+	const base = fakeBucket();
+	const longId = "u".repeat(343);
+	const bucket = {
+		...base,
+		async createMultipartUpload(key) {
+			const upload = await base.createMultipartUpload(key);
+			base.uploads.delete(upload.uploadId);
+			const long = { ...upload, uploadId: longId };
+			base.uploads.set(longId, long);
+			return long;
+		},
+	};
+	const create = await handlePlatformAssets(
+		new Request("https://site.test/wh-site-assets/multipart?action=create", { method: "POST", body: JSON.stringify({ key: KEY }) }),
+		bucket,
+		"/wh-site-assets/multipart",
+	);
+	const { uploadId } = await create.json();
+	assert.equal(uploadId, longId);
+	const part = await handlePlatformAssets(
+		new Request(`https://site.test/wh-site-assets/multipart?action=part&key=${KEY}&uploadId=${encodeURIComponent(uploadId)}&partNumber=1`, { method: "PUT", body: "hello" }),
+		bucket,
+		"/wh-site-assets/multipart",
+	);
+	assert.equal(part.status, 200);
+	const partBody = await part.json();
+	const complete = await handlePlatformAssets(
+		new Request("https://site.test/wh-site-assets/multipart?action=complete", {
+			method: "POST",
+			body: JSON.stringify({ key: KEY, uploadId, parts: [{ partNumber: 1, etag: partBody.etag }] }),
+		}),
+		bucket,
+		"/wh-site-assets/multipart",
+	);
+	assert.equal(complete.status, 200);
+});
+
 test("multipart platform route refuses media keys, bad upload ids and invalid parts", async () => {
 	const { handlePlatformAssets } = await mod("platform-assets.ts");
 	const bucket = fakeBucket();

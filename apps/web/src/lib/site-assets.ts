@@ -364,7 +364,8 @@ export async function uploadMultipartPart(
   if (!acceptsBlake3RawId(id)) fail(400, "invalid_id");
   const uploadId = (query.get("uploadId") ?? "").trim();
   const partNumber = Number(query.get("partNumber"));
-  if (!uploadId || uploadId.length > 256) fail(400, "invalid_upload_id");
+  // R2 multipart upload ids are opaque and long (measured 343 characters for the site bucket).
+  if (!uploadId || uploadId.length > 2048) fail(400, "invalid_upload_id");
   if (!Number.isInteger(partNumber) || partNumber < 1) fail(400, "invalid_part");
 
   const fetcher = fetchOf(deps);
@@ -457,7 +458,7 @@ export async function completeMultipartUpload(
   if (!acceptsBlake3RawId(id)) fail(400, "invalid_id");
   const body = rawBody && typeof rawBody === "object" && !Array.isArray(rawBody) ? (rawBody as Record<string, unknown>) : {};
   const uploadId = typeof body.uploadId === "string" ? body.uploadId.trim() : "";
-  if (!uploadId || uploadId.length > 256) fail(400, "invalid_upload_id");
+  if (!uploadId || uploadId.length > 2048) fail(400, "invalid_upload_id");
 
   const fetcher = fetchOf(deps);
   const bucket = bucketOf(deps);

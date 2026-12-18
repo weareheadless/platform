@@ -295,6 +295,33 @@ describe("multipart", () => {
     expect(await headStagedAsset(deps, id)).toEqual({ present: true, size: 24 });
   });
 
+  it("accepts the long opaque R2 multipart upload id returned by the site bucket", async () => {
+    const bytes = new TextEncoder().encode("long upload id blob");
+    const id = blake3RawId(bytes);
+    const started = await startMultipartUpload(deps, id, { size: bytes.byteLength });
+    const longId = `r2-${"x".repeat(340)}`;
+    expect(longId.length).toBe(343);
+    const session = JSON.parse(new TextDecoder().decode(world.objects.get(`assets-uploads/${id}.json`)));
+    world.objects.set(
+      `assets-uploads/${id}.json`,
+      new TextEncoder().encode(JSON.stringify({ ...session, uploadId: longId, partSize: bytes.byteLength, partCount: 1, parts: [] })),
+    );
+    const remote = world.remoteUploads.get(started.uploadId)!;
+    world.remoteUploads.delete(started.uploadId);
+    world.remoteUploads.set(longId, remote);
+
+    const part = await uploadMultipartPart(
+      deps,
+      id,
+      request("PUT", bytes, { "content-length": String(bytes.byteLength) }),
+      new URLSearchParams({ uploadId: longId, partNumber: "1" }),
+    );
+    expect(part.size).toBe(bytes.byteLength);
+    const completed = await completeMultipartUpload(deps, id, { uploadId: longId });
+    expect(completed).toEqual({ ok: true, id, size: bytes.byteLength });
+    expect(world.objects.get(`assets/${id}`)).toEqual(bytes);
+  });
+
   it("refuses an incomplete session and refused parts without completing", async () => {
     const bytes = new TextEncoder().encode("0123456789");
     const id = blake3RawId(bytes);
