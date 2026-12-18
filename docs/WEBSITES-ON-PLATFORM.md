@@ -86,3 +86,13 @@ article reaches it as a draft; no legacy Worker, service, pipeline or credential
   if test leftovers.
 - The Cloudflare token cannot read DNS or zone routes; the switch needs a token that can (issuer
   batch) or Workers Custom Domains only (sufficient for all sites found).
+
+## Status
+- 2026-12-18 5a live: dashboard 83d14bc4 (b961038), sandbox 4395dcfd, proof f5eb2be6, coordinator
+  32f45b9. weareheadless.com has repo `weareheadless/weareheadless-com-site` + workspace; preview
+  through the dashboard frame; real publish of a meta-tag change (HTML diff = that tag only),
+  dashboard rollback (byte-identical to before); gateway pushes main. Publish ~3–4 min, npm ci ~2/3.
+  Susi regression clean (preview, dry run, www unchanged). Follow-ups: npm cache for publish;
+  runner removes `/workspace/publish` after a run (1.4 GB left behind).
+- 5c done on `feat/legacy-import` (fcf2456): importer + `--plan` + parity `--gate switch`, generic
+  schema in site/seed/base.json, additive schema sync on engine update. Not yet released.
