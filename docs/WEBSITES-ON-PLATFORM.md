@@ -486,6 +486,43 @@ article reaches it as a draft; no legacy Worker, service, pipeline or credential
   `/collections/*` and `/blog/*` stay dynamic Payload routes or static, and how the
   HubSpot/Make/lead-engine forms are handled. Legacy mail, Worker, D1, R2, cron and domain are
   untouched.
+- 2026-12-18 casamigo build — **stopped before creating a site or importing; platform
+  mechanisms are missing.** User authorized the move with integrations external as-is
+  (`static.casamigo.net`, `cdn.casamigo.net`, HubSpot/Make/lead-engine unchanged); disk check
+  done: 30G free, legacy media 3,232 rows / 742,728,913 bytes (3,221 webp, 11 jpeg, max 3.0MB,
+  R2 `helloada-casamigo-media`; 708MB fits). No site created, no import run, nothing changed.
+  - **CMS reads cannot serve the bilingual, criteria-filtered pages with the deployed contract.**
+    Release `7d4e28049719` serves only `content-v1` (`wh-content-v1.ts`: `site`,
+    `entry(collection, slug)`, `entries(collection, limit, order)`; no locale, `where`, count or
+    cursor; `entries` returns full entries), and `site/astro.config.mjs` has no i18n config.
+    Casamigo content: 469 products (365 EN / 290 ES published, 289 ES with slug; 104 EN / 96 ES
+    draft) with 6,855 published facts rows (7,513,680 chars of text) and 2,754 published gallery
+    rels; 26 posts (19 EN / 18 ES published; ES shares the EN slug); 12 categories with 12 EN +
+    12 ES criteria rows (same slug both locales). A slug lookup cannot select the ES row, and
+    collection membership is criteria-derived (`readCategoryMembers`: city/region equality,
+    `price_min >=`, `price_max` exclusive, sort by slug, locale-specific availability), so it
+    needs server-side locale + filter + order. Fetching all products through v1 returns both
+    locale rows and ~7.5MB facts per request. Content-v2 (locale, `where`, `orderBy`, `count`,
+    cursor, i18n) exists only on stale unmerged branch `hp-data` (`616bbe8`, 2026-12-06; 331
+    commits behind; different seed without `collection_criteria`); it is not in the deployed
+    release. Even there `where`/`orderBy` accept only system columns and `indexed: true` fields,
+    and `products` declares no indexed field.
+  - **Static pages exceed the front artifact path.** 695 non-managed static HTML pages are
+    190.1MB raw (`public/` has 719 HTML / 194.8MB); the front artifact wire shape posts every
+    asset base64 in one JSON to `/api/internal/site-front` (~254MB base64 for those pages), past
+    the dashboard Worker's 128MB isolate budget (`acceptSiteFront` parses the whole body in one
+    Worker). Compression (35.55MB gzip; 14.96MB gzip + 104KB shared scripts after externalising
+    shared inline JS) might fit (~20MB base64) but needs a new compressed-asset storage +
+    decompression route and a test; it is not an existing mechanism.
+  - **Runtime external fetches with `revalidate` have no cache.** Sites run in the dispatch
+    namespace (no `caches.default`), front `Astro.cache` is not enabled and the engine exposes
+    no cached-fetch helper; only the dispatcher's 60s visitor-HTML cache exists, not per-fetch
+    revalidation. Legacy `next: { revalidate: 3600 }` fetches (`home-market-desk`,
+    `exchange_rates.json`) would need client-side fetches or a new cache mechanism.
+  - Decision needed before build: (1) locale-aware, filtered/counted/paginated CMS reads
+    (content-v2 or equivalent) and `products`/criteria indexes; (2) how the 695 static pages
+    are stored/served (compressed artifacts or another store/route); (3) client-side or cached
+    external fetches. Legacy Worker, D1, R2, cron, mail and domain untouched.
 
 ## Migration reservations
 - `0061` reserved 2026-12-18 for content-job evidence (editorial-quality integration branch,
