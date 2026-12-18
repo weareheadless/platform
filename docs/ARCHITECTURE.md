@@ -50,7 +50,7 @@ nothing else on it; legacy is retired completely, not left running beside the ne
    routes only under a grant (rule 5). GitHub is the code's remote and history: after a publish
    the container pushes the published commit to `main` through the gateway (write limited to the
    tenant's own repository), so rollback is publishing an earlier commit from the same container.
-8. **Content is live data; code is a release.** CMS content means **collections**: posts/articles,
+8. **Content is live data; code is a release.** Canonical: [`SITE-STANDARD.md`](SITE-STANDARD.md). CMS content means **collections**: posts/articles,
    products, listings, FAQs, forms, settings, and **all images** (the media library, page images
    included; only logo/favicon may stay front assets). Page copy (headings, sections, the text of
    home or about pages) is part of the front's code, not CMS fields. A site with no articles or

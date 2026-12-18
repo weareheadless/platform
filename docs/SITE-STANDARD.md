@@ -1,0 +1,54 @@
+# The site standard
+
+This is the canonical definition of what a weareheadless site is. Every template, migration, agent
+instruction and check follows it. If code or another document disagrees, this document wins and the
+other one is wrong.
+
+## In one picture: a website builder, made headless
+
+In a website builder you open a page and type text onto it, drop pictures on it, and arrange
+sections. Separately, a database holds the things the site lists (products, articles), and the
+pages display them.
+
+A weareheadless site is the same thing, made headless:
+
+| In a website builder | On weareheadless |
+| --- | --- |
+| Typing text on a page, arranging sections, styling | **The front's code** in the site repository (components with their own copy). The AI edits it. You see it in preview, and your press publishes it. |
+| Uploading a picture and placing it | **The CMS media library** (upload). The front references the image by its media id. The AI places it in code. |
+| The database of things the site lists | **The CMS collections**: articles/posts, products, listings (and places, signals, datasets), FAQs, testimonials. Edited live, with no release. |
+| Forms and their submissions | Platform plumbing: `contact_forms`, `submissions`, `/api/forms/<slug>`, `/booking/<id>` |
+| Site name, languages, owner email | `site_settings` |
+
+## Rules
+1. **Page copy is code.** Headings, sections, the text of the home, about and service pages, and
+   navigation labels live in the front's components. There is no CMS field, entry or collection
+   for page text.
+2. **Design is code.** Layout, styles, theme tokens, fonts, and head HTML/CSS are in the repository.
+   There is no CMS collection for design or code.
+3. **All images are in the media library.** That includes page images (hero, photos,
+   backgrounds), so the owner can upload an image and ask for it to be used. Only the logo and
+   favicon may stay as front assets.
+4. **The CMS is a database of collections**, the list above and nothing else. A site with no
+   collections is purely headless: code plus its media library.
+5. **Collections are live data** (ARCHITECTURE rule 8). Publishing an entry in the CMS puts it live.
+   Code goes live only through preview and the owner's press (rule 7). Agents never publish CMS
+   entries: their writes are drafts.
+6. **One schema for every site** (`site/seed/base.json`): collection types only, the same for every
+   tenant, empty where unused.
+
+## Enforcement (a deviation is refused, not discussed)
+- **Schema test:** `site/seed/base.json` may contain only collection types from the allowlist in
+  this document; a page-copy or design/code collection fails the test.
+- **Front check:** front packaging refuses a front that reads page copy from the CMS (for example
+  `getEmDashEntry("pages", …)`, or a `theme`/`code` entry).
+- **Agent tools:** the webmaster's CMS tools refuse to create page-text, design or code entries.
+  Page edits are code edits.
+- **Template:** the front that new sites get (`front/`) follows this standard, and first build writes
+  code, not CMS pages.
+- **Instructions:** every site repository's `AGENTS.md`, the template, and the webmaster prompt link
+  here.
+
+## Migrating an existing site
+A migration is done only when the site is on the standard front, following this document, **and**
+passes `parity.mjs --gate switch` against the old site.
