@@ -142,3 +142,65 @@ export async function disconnectDomain(cf: Cloudflare, siteId: string, id: strin
 		if (!(error instanceof CloudflareError && error.status === 404)) throw error;
 	});
 }
+
+/** The Worker that fronts every platform site's hostnames through the wh-sites namespace. */
+export const DISPATCH_WORKER = "wh-dispatch";
+
+/** One Workers Custom Domain record (`/accounts/{account_id}/workers/domains`). */
+export type WorkerDomain = {
+	id: string;
+	zone_id: string;
+	zone_name: string;
+	hostname: string;
+	service: string;
+	environment: string;
+	cert_id?: string;
+	previews_enabled: boolean;
+	enabled: boolean;
+};
+
+export async function listWorkerDomains(cf: Cloudflare): Promise<WorkerDomain[]> {
+	return cf.call<WorkerDomain[]>("GET", "/workers/domains");
+}
+
+/**
+ * Re-point an existing Workers Custom Domain to another Worker in one request.
+ *
+ * PUT /workers/domains/{id} updates the record in place: same id, same certificate, same DNS
+ * record, so the hostname keeps answering while the service changes. Delete-then-attach leaves
+ * a window where the hostname is detached; a zero-gap probe against this call saw every request
+ * answer 200 across both the move and rollback.
+ */
+export async function repointWorkerDomain(cf: Cloudflare, record: WorkerDomain, service: string): Promise<WorkerDomain> {
+	const updated = await cf.call<WorkerDomain>("PUT", `/workers/domains/${record.id}`, {
+		service,
+		environment: record.environment || "production",
+		enabled: record.enabled ?? true,
+		previews_enabled: record.previews_enabled ?? false,
+	});
+	if (!updated || updated.id !== record.id || updated.hostname !== record.hostname || updated.service !== service) {
+		throw new Error(`Cloudflare did not re-point ${record.hostname} (${record.id}) to ${service}`);
+	}
+	return updated;
+}
+
+/** Attach a Workers Custom Domain; only used on rollback when a recorded legacy record is gone. */
+export async function attachWorkerDomain(
+	cf: Cloudflare,
+	record: Pick<WorkerDomain, "zone_id" | "zone_name" | "hostname" | "service" | "environment" | "enabled" | "previews_enabled">,
+): Promise<WorkerDomain> {
+	return cf.call<WorkerDomain>("PUT", "/workers/domains", {
+		zone_id: record.zone_id,
+		zone_name: record.zone_name,
+		hostname: record.hostname,
+		service: record.service,
+		environment: record.environment || "production",
+		enabled: record.enabled ?? true,
+		previews_enabled: record.previews_enabled ?? false,
+	});
+}
+
+/** Read, write or delete one wh-hosts KV value (a host key, a canonical key or an ops record). */
+export const readHostKey = (cf: Cloudflare, key: string): Promise<string | null> => kvGet(cf, key);
+export const writeHostKey = (cf: Cloudflare, key: string, value: string): Promise<void> => kvPut(cf, key, value).then(() => undefined);
+export const deleteHostKey = (cf: Cloudflare, key: string): Promise<void> => kvDelete(cf, key).then(() => undefined);
