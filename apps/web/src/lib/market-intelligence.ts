@@ -19,6 +19,10 @@
 import { z } from "zod";
 
 import type { ProviderSettings } from "./evidence-client";
+import {
+  MARKET_INTELLIGENCE_EDITORIAL_HANDOFF_SCHEMA,
+  type MarketIntelligenceEditorialHandoff,
+} from "./market-intelligence-editorial-handoff";
 
 const DEFAULT_TIMEOUT_MS = 15_000;
 const EXCERPT_CHAR_LIMIT = 2000;
@@ -232,6 +236,17 @@ const readSourceSchema = z.strictObject({
   selection: readSourceSelectionSchema.optional(),
 });
 
+const missingCompanionErrorSchema = z.strictObject({
+  schemaVersion: z.literal("error/1"),
+  error: z.strictObject({
+    code: z.literal("NOT_FOUND"),
+    message: z.string().max(2000),
+    retryable: z.literal(false),
+  }),
+});
+
+const SAFE_MISSING_COMPANION_MESSAGE = "market intelligence companion is not available";
+
 const marketIntelligenceEnvelopeSchema = z.strictObject({
   schemaVersion: z.literal("market-intelligence/1"),
   kind: z.literal("market_intelligence"),
@@ -366,11 +381,61 @@ export type MarketIntelligenceReadResult =
     })
   | { state: "unavailable"; code: MarketIntelligenceUnavailableCode; detail: string };
 
+export type MarketIntelligenceAvailableResult = Exclude<MarketIntelligenceReadResult, { state: "unavailable" }>;
+export type MarketIntelligenceUnavailableResult = Extract<MarketIntelligenceReadResult, { state: "unavailable" }>;
+
+/**
+ * Opt-in Editorial read: the small public result plus the original validated GET response pair and
+ * Platform-computed companion digest. Only `missing_companion` exposes a handoff without an
+ * envelope digest; every other unavailable/tampered/malformed read has no handoff at all.
+ */
+export type MarketIntelligenceEditorialReadResult =
+  | {
+      state: "validated";
+      result: MarketIntelligenceAvailableResult;
+      handoff: MarketIntelligenceEditorialHandoff;
+    }
+  | {
+      state: "missing_companion";
+      result: MarketIntelligenceUnavailableResult;
+      handoff: MarketIntelligenceEditorialHandoff;
+    }
+  | {
+      state: "unavailable";
+      result: MarketIntelligenceUnavailableResult;
+      handoff: null;
+    };
+
 function unavailable(
   code: MarketIntelligenceUnavailableCode,
   detail: string,
-): { state: "unavailable"; code: MarketIntelligenceUnavailableCode; detail: string } {
+): MarketIntelligenceUnavailableResult {
   return { state: "unavailable", code, detail };
+}
+
+type InternalReadAttempt =
+  | {
+      state: "validated";
+      result: MarketIntelligenceAvailableResult;
+      legacyResponse: { status: 200; body: unknown };
+      companionResponse: { status: 200; body: unknown };
+    }
+  | {
+      state: "missing_companion";
+      result: MarketIntelligenceUnavailableResult;
+      legacyResponse: { status: 200; body: unknown };
+      companionResponse: { status: 404; body: unknown };
+    }
+  | {
+      state: "unavailable";
+      result: MarketIntelligenceUnavailableResult;
+    };
+
+function unavailableAttempt(
+  code: MarketIntelligenceUnavailableCode,
+  detail: string,
+): InternalReadAttempt {
+  return { state: "unavailable", result: unavailable(code, detail) };
 }
 
 class ValidationFailure extends Error {
@@ -907,14 +972,53 @@ export class HttpMarketIntelligenceClient {
     this.fetchImpl = options.fetch ?? fetch;
   }
 
+  /** Small public reader result for non-editorial consumers; no raw response bodies are exposed. */
   async readCompletedRun(expectedInput: unknown): Promise<MarketIntelligenceReadResult> {
+    return (await this.readCompletedRunAttempt(expectedInput)).result;
+  }
+
+  /**
+   * Opt-in in-memory handoff for Editorial's offline research commissioning adapter. Performs the
+   * same single validated two-GET read; it never re-fetches and produces a handoff only after
+   * Platform validation (or an explicit validated missing-companion 404).
+   */
+  async readCompletedRunForEditorial(expectedInput: unknown): Promise<MarketIntelligenceEditorialReadResult> {
+    const attempt = await this.readCompletedRunAttempt(expectedInput);
+    if (attempt.state === "validated") {
+      return {
+        state: "validated",
+        result: attempt.result,
+        handoff: {
+          schemaVersion: MARKET_INTELLIGENCE_EDITORIAL_HANDOFF_SCHEMA,
+          legacyResponse: attempt.legacyResponse,
+          companionResponse: attempt.companionResponse,
+          envelopeDigest: attempt.result.envelopeDigest,
+        },
+      };
+    }
+    if (attempt.state === "missing_companion") {
+      return {
+        state: "missing_companion",
+        result: attempt.result,
+        handoff: {
+          schemaVersion: MARKET_INTELLIGENCE_EDITORIAL_HANDOFF_SCHEMA,
+          legacyResponse: attempt.legacyResponse,
+          companionResponse: attempt.companionResponse,
+          envelopeDigest: null,
+        },
+      };
+    }
+    return { state: "unavailable", result: attempt.result, handoff: null };
+  }
+
+  private async readCompletedRunAttempt(expectedInput: unknown): Promise<InternalReadAttempt> {
     const parsedExpected = parseMarketIntelligenceExpectedAssignment(expectedInput);
-    if (!parsedExpected.ok) return unavailable("expected_invalid", parsedExpected.detail);
+    if (!parsedExpected.ok) return unavailableAttempt("expected_invalid", parsedExpected.detail);
     const expected = parsedExpected.expected;
 
     const settings = await this.options.settings();
     if (!settings || !settings.baseUrl || !settings.token) {
-      return unavailable(
+      return unavailableAttempt(
         "evidence_provider_not_configured",
         "The evidence provider URL or token is not configured.",
       );
@@ -925,66 +1029,98 @@ export class HttpMarketIntelligenceClient {
     const runPath = `/v1/research-runs/${encodeURIComponent(runId)}`;
     const legacyQuery = new URLSearchParams({ tenantId });
     const legacyAttempt = await this.get(settings, `${runPath}?${legacyQuery.toString()}`);
-    if (legacyAttempt.state !== "response") return this.transportFailure(legacyAttempt);
+    if (legacyAttempt.state !== "response") return this.transportFailureAttempt(legacyAttempt);
     const legacyResponse = legacyAttempt;
     if (legacyResponse.status === 401 || legacyResponse.status === 403) {
-      return unavailable("provider_auth", "The evidence provider refused the platform credential.");
+      return unavailableAttempt("provider_auth", "The evidence provider refused the platform credential.");
     }
     if (legacyResponse.status === 404) {
-      return unavailable("research_not_found", `The evidence provider has no research run ${runId} for this tenant.`);
+      return unavailableAttempt("research_not_found", `The evidence provider has no research run ${runId} for this tenant.`);
     }
     if (legacyResponse.status === 202) {
-      return unavailable("research_not_finished", `The evidence provider still reports research run ${runId} as unfinished.`);
+      return unavailableAttempt("research_not_finished", `The evidence provider still reports research run ${runId} as unfinished.`);
     }
     if (legacyResponse.status !== 200) {
-      return unavailable(
+      return unavailableAttempt(
         "evidence_provider_failed",
         `The evidence provider returned ${legacyResponse.status} reading research.`,
       );
     }
     if (!legacyResponse.parsed || !isPlainObject(legacyResponse.body)) {
-      return unavailable("evidence_bad_response", "The finished research answer was not a JSON research-run/1 document.");
+      return unavailableAttempt("evidence_bad_response", "The finished research answer was not a JSON research-run/1 document.");
     }
     const legacyCheck = checkLegacyDocument(legacyResponse.body, expected);
-    if (!legacyCheck.ok) return unavailable(legacyCheck.code, legacyCheck.detail);
+    if (!legacyCheck.ok) return unavailableAttempt(legacyCheck.code, legacyCheck.detail);
 
     const companionQuery = new URLSearchParams({ tenantId, view: "market-intelligence" });
     const companionAttempt = await this.get(settings, `${runPath}?${companionQuery.toString()}`);
-    if (companionAttempt.state !== "response") return this.transportFailure(companionAttempt);
+    if (companionAttempt.state !== "response") return this.transportFailureAttempt(companionAttempt);
     const companionResponse = companionAttempt;
     if (companionResponse.status === 401 || companionResponse.status === 403) {
-      return unavailable("provider_auth", "The evidence provider refused the platform credential.");
+      return unavailableAttempt("provider_auth", "The evidence provider refused the platform credential.");
     }
     if (companionResponse.status === 404) {
-      return unavailable(
+      const parsedError = companionResponse.parsed
+        ? missingCompanionErrorSchema.safeParse(companionResponse.body)
+        : null;
+      if (!parsedError?.success) {
+        return unavailableAttempt(
+          "market_intelligence_bad_response",
+          "The missing-companion answer was not a strict error/1 NOT_FOUND response.",
+        );
+      }
+      const missing = unavailable(
         "market_intelligence_missing",
         `The evidence provider has no market-intelligence companion for research run ${runId}; no legacy fallback was used.`,
       );
+      return {
+        state: "missing_companion",
+        result: missing,
+        legacyResponse: { status: 200, body: legacyResponse.body },
+        companionResponse: {
+          status: 404,
+          body: {
+            schemaVersion: "error/1",
+            error: {
+              code: "NOT_FOUND",
+              message: SAFE_MISSING_COMPANION_MESSAGE,
+              retryable: false,
+            },
+          },
+        },
+      };
     }
     if (companionResponse.status !== 200) {
-      return unavailable(
+      return unavailableAttempt(
         "evidence_provider_failed",
         `The evidence provider returned ${companionResponse.status} reading market intelligence.`,
       );
     }
     if (!companionResponse.parsed || !isPlainObject(companionResponse.body)) {
-      return unavailable("market_intelligence_bad_response", "The market-intelligence view was not a JSON document.");
+      return unavailableAttempt("market_intelligence_bad_response", "The market-intelligence view was not a JSON document.");
     }
 
-    return validateMarketIntelligencePair({
+    const validated = await validateMarketIntelligencePair({
       expected,
-      legacy: legacyCheck.document,
+      legacy: legacyResponse.body,
       companion: companionResponse.body,
     });
+    if (validated.state === "unavailable") return { state: "unavailable", result: validated };
+    return {
+      state: "validated",
+      result: validated,
+      legacyResponse: { status: 200, body: legacyResponse.body },
+      companionResponse: { status: 200, body: companionResponse.body },
+    };
   }
 
-  private transportFailure(
+  private transportFailureAttempt(
     attempt: { state: "timeout" } | { state: "unreachable" },
-  ): { state: "unavailable"; code: MarketIntelligenceUnavailableCode; detail: string } {
+  ): InternalReadAttempt {
     if (attempt.state === "timeout") {
-      return unavailable("evidence_timeout", "The evidence provider did not answer in time.");
+      return unavailableAttempt("evidence_timeout", "The evidence provider did not answer in time.");
     }
-    return unavailable("evidence_unreachable", "The evidence provider could not be reached.");
+    return unavailableAttempt("evidence_unreachable", "The evidence provider could not be reached.");
   }
 
   private async get(settings: ProviderSettings, path: string): Promise<Attempt> {
