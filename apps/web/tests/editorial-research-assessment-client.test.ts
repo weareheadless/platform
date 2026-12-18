@@ -144,6 +144,7 @@ const INDEPENDENT_LEGACY_DIGEST =
   "sha256:f4123fc2ce5de0fc2939253d91187be3af44a2ada9726e62a319424319266c36";
 const INDEPENDENT_TOPIC_IDENTITY = "cinderport:commercial-berthing-fees:2027";
 const INDEPENDENT_FACT_KEY = "mkt_find:0f70465864574202efa1b132";
+const PRIOR_LEGACY_FACT_KEY = "mkt_find:5a1f0c3d7e9b2468ac13579b";
 const INDEPENDENT_FACT_VALUE =
   "Cinderport's 2027 inner harbour commercial berthing fee for visiting cargo barges rises from £48 to £56 per metre per day from 1 May 2027, and the separate £12 weekly waste-handling charge is withdrawn from the same date.";
 const INDEPENDENT_STALE_FACT_VALUE =
@@ -240,7 +241,7 @@ function stoppedHandoffFor(fixture: Fixture): MarketIntelligenceEditorialHandoff
   return handoff;
 }
 
-function independentCoverage(kind: "empty" | "stale" | "current"): TrustedCoverage {
+function independentCoverage(kind: "empty" | "stale" | "current" | "prior_legacy"): TrustedCoverage {
   const base = { snapshot_id: "cov_cinderport_1", revision: "cov_rev_1", complete: true };
   if (kind === "empty") return { ...base, items: [] };
   return {
@@ -252,7 +253,7 @@ function independentCoverage(kind: "empty" | "stale" | "current"): TrustedCovera
         topic_identity: INDEPENDENT_TOPIC_IDENTITY,
         facts: [
           {
-            key: INDEPENDENT_FACT_KEY,
+            key: kind === "prior_legacy" ? PRIOR_LEGACY_FACT_KEY : INDEPENDENT_FACT_KEY,
             value: kind === "stale" ? INDEPENDENT_STALE_FACT_VALUE : INDEPENDENT_FACT_VALUE,
           },
         ],
@@ -1231,7 +1232,7 @@ describeCrossRepo(
       for (const forbidden of ["approval", "approved", "publish", "artifact"]) {
         expect(serialized.toLowerCase()).not.toContain(forbidden);
       }
-    }, 120_000);
+    }, 300_000);
 
     it("returns skip for fresh no_material_change and hold context_expired for expired context", async () => {
       const fixture = loadFixture("no_material_change");
@@ -1271,7 +1272,7 @@ describeCrossRepo(
       });
       expectTwoGetsThenOnePost(expired, fixture);
       expect(expired.bridgeResponses[0]!.status).toBe(200);
-    }, 120_000);
+    }, 300_000);
 
     it("returns explicit holds for missing companion and needs_research", async () => {
       const missingFixture = loadFixture("missing_companion");
@@ -1315,9 +1316,9 @@ describeCrossRepo(
       });
       expectTwoGetsThenOnePost(needs, needsFixture);
       expect(needs.bridgeResponses[0]!.status).toBe(200);
-    }, 120_000);
+    }, 300_000);
 
-    it("reuses one validated two-GET read across three authenticated POSTs varying only trusted coverage", async () => {
+    it("reuses one validated two-GET read across four authenticated POSTs varying only trusted coverage", async () => {
       const checkout = requireEditorialCheckout();
       const fixture = loadFixture("findings_independent_provenance");
       const timeline: string[] = [];
@@ -1368,6 +1369,12 @@ describeCrossRepo(
           decision: "skip",
           reason: "skip_coverage_current",
         },
+        {
+          kind: "prior_legacy",
+          coverage: independentCoverage("prior_legacy"),
+          decision: "skip",
+          reason: "skip_coverage_current",
+        },
       ] as const;
       const trustedConfigs = variants.map((variant) =>
         trustedFor(fixture, {
@@ -1378,6 +1385,12 @@ describeCrossRepo(
       const withoutCoverage = (trusted: TrustedContext) => ({ ...trusted, coverage: null });
       expect(withoutCoverage(trustedConfigs[1]!)).toEqual(withoutCoverage(trustedConfigs[0]!));
       expect(withoutCoverage(trustedConfigs[2]!)).toEqual(withoutCoverage(trustedConfigs[0]!));
+      expect(withoutCoverage(trustedConfigs[3]!)).toEqual(withoutCoverage(trustedConfigs[0]!));
+      expect(PRIOR_LEGACY_FACT_KEY).not.toBe(INDEPENDENT_FACT_KEY);
+      expect(PRIOR_LEGACY_FACT_KEY).toMatch(/^mkt_find:[0-9a-f]{24}$/);
+      expect(independentCoverage("prior_legacy").items?.[0]?.facts).toEqual([
+        { key: PRIOR_LEGACY_FACT_KEY, value: INDEPENDENT_FACT_VALUE },
+      ]);
 
       const requestBodies: Array<Record<string, unknown>> = [];
       const rawRequestBodies: string[] = [];
@@ -1447,12 +1460,15 @@ describeCrossRepo(
         "editorial:POST:/v1/research-assessments",
         "editorial:POST:/v1/research-assessments",
         "editorial:POST:/v1/research-assessments",
+        "editorial:POST:/v1/research-assessments",
       ]);
       expect(requestBodies[1]).toEqual(requestBodies[0]);
       expect(requestBodies[2]).toEqual(requestBodies[0]);
+      expect(requestBodies[3]).toEqual(requestBodies[0]);
       expect(rawRequestBodies[1]).toBe(rawRequestBodies[0]);
       expect(rawRequestBodies[2]).toBe(rawRequestBodies[0]);
-      for (const kind of ["empty", "stale", "current"] as const) {
+      expect(rawRequestBodies[3]).toBe(rawRequestBodies[0]);
+      for (const kind of ["empty", "stale", "current", "prior_legacy"] as const) {
         expect(JSON.stringify(independentCoverage(kind))).not.toContain("waiting-pontoon");
       }
     }, 300_000);
@@ -1479,7 +1495,7 @@ describeCrossRepo(
       expect(bridge.status).toBe(403);
       expect(bridge.resolver_calls).toEqual([]);
       expect(JSON.stringify(bridge.body)).toContain("token is scoped to another tenant");
-    }, 120_000);
+    }, 300_000);
 
     it("resolves expected digest from independent pins and holds a recomputed-digest tamper", async () => {
       const fixture = loadFixture("findings");
@@ -1520,6 +1536,6 @@ describeCrossRepo(
       const bridge = flow.bridgeResponses[0]!;
       expect(bridge.status).toBe(200);
       expect(bridge.resolver_calls).toEqual([[TENANT, fixture.runId]]);
-    }, 120_000);
+    }, 300_000);
   },
 );

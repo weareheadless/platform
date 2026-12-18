@@ -1,7 +1,8 @@
 # Platform → Editorial research assessment client (standalone, opt-in)
 
 This slice adds a narrow Platform client for Editorial's authenticated
-`POST /v1/research-assessments` contract at Editorial `8a974d4`
+`POST /v1/research-assessments` contract at Editorial `8a974d4` (with stable Editorial comparison
+keys at `763112d`)
 (`docs/RESEARCH-ASSESSMENT-WIRE.md`). It is a standalone module; it does not modify the shared
 Editorial client, content jobs, routes, queues, credentials or runtime wiring, and it has no
 generation, approval or delivery capability.
@@ -172,22 +173,33 @@ its companion digest (`sha256:6aede16e...f9490`) and legacy digest (`sha256:f412
 independently, along with the finding key and statement facts, in test constants — never from
 the request or handoff.
 
-One validated Platform two-GET read is performed once and its handoff is reused for **three**
+One validated Platform two-GET read is performed once and its handoff is reused for **four**
 authenticated Editorial POSTs. The requests are byte-for-byte identical (no coverage field);
 only the bridge's trusted synthetic coverage changes, and all other trusted context is asserted
-identical between the three configurations:
+identical between the four configurations:
 
 | Trusted synthetic coverage | Editorial decision / reason |
 |---|---|
 | verified empty snapshot (`complete=true`, no items) | `new` / `new_topic_uncovered` |
 | matching coverage item with stale £48 fact value | `update_existing` / `update_existing_fact_differs` |
 | matching coverage item with current finding statement | `skip` / `skip_coverage_current` |
+| prior coverage keyed by a distinct prior `mkt_find:<24hex>` legacy key carrying the exact current statement | `skip` / `skip_coverage_current` |
 
-The proof verifies exactly two provider GETs and three Editorial POSTs in timeline order (zero
+The proof verifies exactly two provider GETs and four Editorial POSTs in timeline order (zero
 extra research GETs), exact disposition/reason consistency, and that the unresolved outer
 waiting-pontoon question remains only in `uncertainty.unresolvedQuestions` — it is absent from
-the finding fact statement, the pinned coverage facts and the handoff request. It targets the
-existing Editorial runtime at `8a974d4`; no concurrent Editorial test changes are assumed.
+the finding fact statement, the pinned coverage facts and the handoff request. The prior-legacy
+row proves refreshed-metadata/prior-key coverage still skips over HTTP without another research
+GET. It targets the existing Editorial runtime (stable comparison-key change at `763112d`); no
+concurrent Editorial test changes are assumed.
+
+The stdio handoff proof independently derives Editorial's stable comparison key in TypeScript
+from the versioned canonical inputs (`editorial-fact/1`; tenant, site, topic identity and exact
+UTF-8 finding statement), then asserts `editorial_fact:v1:<sha256>` for
+`inputs.required_fact_keys` and `commission_decision.missing_refs`. Separately, it asserts the
+original provider `mkt_find` id and legacy finding id remain on `provenance.finding_ids`,
+`material.findings[].finding_id`, `material.findings[].legacy_finding_id` and `facts[]`; the
+stable key is only the commissioning comparison key.
 
 Run from `apps/web`:
 
@@ -239,3 +251,8 @@ gaps for a future integration decision:
 - **Two independent roots are URL-root based.** The independent-provenance fixture passes the
   existing policy because its two sources have distinct URLs/publishers; the policy itself does
   not independently authenticate publisher identity beyond the trusted pair.
+- **Prior legacy equivalence trusts coverage content.** Editorial may reuse a unique unqualified,
+  unscoped prior `mkt_find:<24hex>` assertion with the exact statement from the validated
+  coverage target, skipping even when provider metadata/finding id changed. The trusted resolver
+  must authenticate that stored coverage; revision/target binding still is not returned over the
+  minimal HTTP boundary.

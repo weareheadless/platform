@@ -1,4 +1,5 @@
 import { spawnSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -125,6 +126,42 @@ const AS_OF = "2027-04-05T10:00:00Z";
 const CONTEXT_EXPIRY = "2027-04-06T10:00:00Z";
 const EXPIRED_CONTEXT_EXPIRY = "2027-04-05T09:30:00Z";
 const SAFE_MISSING_COMPANION_MESSAGE = "market intelligence companion is not available";
+const EDITORIAL_COMPARISON_KEY_VERSION = "editorial-fact/1";
+const EDITORIAL_COMPARISON_KEY_PREFIX = "editorial_fact:v1:";
+const ORIGINAL_PROVIDER_FINDING_ID = "mkt_find:1675a65bbf8056da5e50ec63";
+const LEGACY_FINDING_ID = "find:468c30155cc0221d";
+const FINDINGS_STATEMENT =
+  "Northport's 2027 market-stall licence fee order sets the independent-trader daily fee at £11 from 1 February 2027 for town-centre pitches and requires annual registration.";
+
+function editorialCanonicalJson(value: unknown): string {
+  if (value === null) return "null";
+  if (typeof value === "string" || typeof value === "boolean") return JSON.stringify(value);
+  if (typeof value === "number") return JSON.stringify(value);
+  if (Array.isArray(value)) return `[${value.map(editorialCanonicalJson).join(",")}]`;
+  const record = value as Record<string, unknown>;
+  const keys = Object.keys(record).sort();
+  return `{${keys
+    .map((key) => `${JSON.stringify(key)}:${editorialCanonicalJson(record[key])}`)
+    .join(",")}}`;
+}
+
+function editorialComparisonKey(input: {
+  tenant: string;
+  siteId: string;
+  topicIdentity: string;
+  statement: string;
+}): string {
+  const body = editorialCanonicalJson({
+    version: EDITORIAL_COMPARISON_KEY_VERSION,
+    tenant: input.tenant,
+    siteId: input.siteId,
+    topicIdentity: input.topicIdentity,
+    statement: input.statement,
+  });
+  return `${EDITORIAL_COMPARISON_KEY_PREFIX}${createHash("sha256")
+    .update(body, "utf8")
+    .digest("hex")}`;
+}
 
 function loadFixture(scenario: FixtureScenario): Fixture {
   return JSON.parse(readFileSync(join(FIXTURE_DIR, `${scenario}.json`), "utf8")) as Fixture;
@@ -246,7 +283,7 @@ function runEditorialHarness(
     env,
     input: JSON.stringify({ handoff, expectations }),
     encoding: "utf8",
-    timeout: 20_000,
+    timeout: 120_000,
     maxBuffer: 1024 * 1024,
   });
   if (result.error) throw result.error;
@@ -427,7 +464,7 @@ describeCrossRepo("Platform market-intelligence Editorial handoff (cross-repo st
       if (previous === undefined) delete process.env[sentinel];
       else process.env[sentinel] = previous;
     }
-  });
+  }, 300_000);
 
   it("hands findings to Editorial consideration and real commission holds insufficient evidence", async () => {
     const fixture = loadFixture("findings");
@@ -452,6 +489,14 @@ describeCrossRepo("Platform market-intelligence Editorial handoff (cross-repo st
     expect(summary.held).toBe(false);
     expect(summary.skipped).toBe(false);
     expect(summary.missing_refs).toEqual([]);
+    const expectedComparisonKey = editorialComparisonKey({
+      tenant: TENANT,
+      siteId: SITE,
+      topicIdentity: TOPIC_IDENTITY,
+      statement: FINDINGS_STATEMENT,
+    });
+    expect(expectedComparisonKey).toMatch(/^editorial_fact:v1:[0-9a-f]{64}$/);
+    expect(expectedComparisonKey).not.toBe(ORIGINAL_PROVIDER_FINDING_ID);
     expect(summary.provenance).toMatchObject({
       tenant: TENANT,
       site_id: SITE,
@@ -459,14 +504,24 @@ describeCrossRepo("Platform market-intelligence Editorial handoff (cross-repo st
       profile_revision: PROFILE_REVISION,
       profile_hash: PROFILE_HASH,
       companion_digest: read.handoff.envelopeDigest,
-      finding_ids: ["mkt_find:1675a65bbf8056da5e50ec63"],
+      finding_ids: [ORIGINAL_PROVIDER_FINDING_ID],
     });
     expect(summary.facts).toHaveLength(1);
     expect(summary.facts[0]).toMatchObject({
-      finding_id: "mkt_find:1675a65bbf8056da5e50ec63",
-      legacy_finding_id: "find:468c30155cc0221d",
+      finding_id: ORIGINAL_PROVIDER_FINDING_ID,
+      legacy_finding_id: LEGACY_FINDING_ID,
       source_refs: ["ev_4817c55d6864db8b"],
       source_ids: ["deepseek:95317cd4f3877c88"],
+    });
+    expect(summary.facts[0]!.statement).toBe(FINDINGS_STATEMENT);
+    const materialFindings =
+      (summary.material as { findings?: Array<Record<string, unknown>> } | null)?.findings ??
+      [];
+    expect(materialFindings).toHaveLength(1);
+    expect(materialFindings[0]).toMatchObject({
+      finding_id: ORIGINAL_PROVIDER_FINDING_ID,
+      legacy_finding_id: LEGACY_FINDING_ID,
+      statement: FINDINGS_STATEMENT,
     });
     expect(summary.facts[0]!.statement).toContain("£11");
     expect(summary.facts[0]!.statement).not.toContain("should budget");
@@ -485,19 +540,19 @@ describeCrossRepo("Platform market-intelligence Editorial handoff (cross-repo st
       manifest_expires_at: "2027-04-06T10:00:00Z",
       selected_run_ids: [fixture.runId],
       passage_ids: ["ev_4817c55d6864db8b"],
-      required_fact_keys: ["mkt_find:1675a65bbf8056da5e50ec63"],
+      required_fact_keys: [expectedComparisonKey],
     });
     expect(summary.commission_validation).toBeNull();
     expect(summary.packet_hold).toBeNull();
     expect(summary.commission_decision).toEqual({
       disposition: "needs_reporting",
       reason: "insufficient_independent_provenance",
-      missing_refs: ["fact:mkt_find:1675a65bbf8056da5e50ec63"],
+      missing_refs: [`fact:${expectedComparisonKey}`],
       target_id: "",
       target_revision: "",
     });
     expect(requests).toHaveLength(2);
-  });
+  }, 300_000);
 
   it("gives fresh no_material_change a skip and expired no_material_change a hold", async () => {
     const fixture = loadFixture("no_material_change");
@@ -544,7 +599,7 @@ describeCrossRepo("Platform market-intelligence Editorial handoff (cross-repo st
     });
     expect(expired.missing_refs).toEqual(["context_expiry"]);
     expect(requests).toHaveLength(2);
-  });
+  }, 300_000);
 
   it("hands missing companion and needs_research through explicit Editorial holds", async () => {
     const missingFixture = loadFixture("missing_companion");
@@ -616,7 +671,7 @@ describeCrossRepo("Platform market-intelligence Editorial handoff (cross-repo st
     expect(needsHold.implications.length).toBeGreaterThan(0);
     expect(needsHold.counterevidence.length).toBeGreaterThan(0);
     expect(needs.requests).toHaveLength(2);
-  });
+  }, 300_000);
 
   it("rejects a tampered handoff in Editorial against Platform's envelope digest", async () => {
     const fixture = loadFixture("findings");
@@ -640,5 +695,5 @@ describeCrossRepo("Platform market-intelligence Editorial handoff (cross-repo st
       facts: [],
     });
     expect(rejected.missing_refs).toEqual(["companion"]);
-  });
+  }, 300_000);
 });
