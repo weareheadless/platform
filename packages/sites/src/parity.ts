@@ -134,14 +134,23 @@ export function pathAndSearch(value: string): string {
 	return normalizePath(url.pathname) + url.search;
 }
 
-export function normalizeUrlForCompare(value: string | null | undefined, baseUrl: string, origin: string): string | null {
+/**
+ * Compare a URL found on a page (canonical, hreflang, og:url, redirect, robots Sitemap).
+ *
+ * A migration compares the same site across two hosts: the legacy address (often a workers.dev
+ * host) and the new public address. A legacy page may name the canonical public host absolutely
+ * while the new front writes the same link as a path, so every origin of the pair is site-local
+ * and reduces to path+search; only a genuinely different origin stays absolute.
+ */
+export function normalizeUrlForCompare(value: string | null | undefined, baseUrl: string, origin: string | string[]): string | null {
 	if (value === null || value === undefined) return null;
 	const text = value.trim();
 	if (!text) return null;
+	const origins = Array.isArray(origin) ? origin : [origin];
 	try {
 		const url = new URL(text, baseUrl);
 		url.hash = "";
-		if (url.origin === origin) return normalizePath(url.pathname) + url.search;
+		if (origins.includes(url.origin)) return normalizePath(url.pathname) + url.search;
 		return `${url.origin}${normalizePath(url.pathname)}${url.search}`;
 	} catch {
 		return text;
@@ -364,8 +373,9 @@ export function compareFlow(
 		};
 	}
 	if (flow.oldStatus >= 300 && flow.oldStatus < 400) {
-		const oldTarget = normalizeUrlForCompare(flow.oldLocation, flow.oldRequestUrl ?? `${origins.oldOrigin}${flow.target}`, origins.oldOrigin);
-		const newTarget = normalizeUrlForCompare(flow.newLocation, flow.newRequestUrl ?? `${origins.newOrigin}${flow.target}`, origins.newOrigin);
+		const siteOrigins = [origins.oldOrigin, origins.newOrigin];
+		const oldTarget = normalizeUrlForCompare(flow.oldLocation, flow.oldRequestUrl ?? `${origins.oldOrigin}${flow.target}`, siteOrigins);
+		const newTarget = normalizeUrlForCompare(flow.newLocation, flow.newRequestUrl ?? `${origins.newOrigin}${flow.target}`, siteOrigins);
 		if (oldTarget !== newTarget) {
 			return {
 				field: "flow",
@@ -514,8 +524,9 @@ export function comparePageFacts(oldFacts: PageFacts, newFacts: PageFacts, optio
 		diffs.push({ field: "metaRobots", kind: "structural", old: oldFacts.metaRobots || null, new: newFacts.metaRobots || null });
 	}
 
-	const oldCanonical = normalizeUrlForCompare(oldFacts.canonical, oldFacts.url, options.oldOrigin);
-	const newCanonical = normalizeUrlForCompare(newFacts.canonical, newFacts.url, options.newOrigin);
+	const siteOrigins = [options.oldOrigin, options.newOrigin];
+	const oldCanonical = normalizeUrlForCompare(oldFacts.canonical, oldFacts.url, siteOrigins);
+	const newCanonical = normalizeUrlForCompare(newFacts.canonical, newFacts.url, siteOrigins);
 	if (oldCanonical !== newCanonical) {
 		diffs.push({ field: "canonical", kind: "structural", old: oldCanonical, new: newCanonical });
 	}
@@ -523,12 +534,12 @@ export function comparePageFacts(oldFacts: PageFacts, newFacts: PageFacts, optio
 	const oldHreflang = Object.fromEntries(
 		Object.entries(oldFacts.hreflang)
 			.sort(([a], [b]) => a.localeCompare(b))
-			.map(([lang, href]) => [lang, normalizeUrlForCompare(href, oldFacts.url, options.oldOrigin)]),
+			.map(([lang, href]) => [lang, normalizeUrlForCompare(href, oldFacts.url, siteOrigins)]),
 	);
 	const newHreflang = Object.fromEntries(
 		Object.entries(newFacts.hreflang)
 			.sort(([a], [b]) => a.localeCompare(b))
-			.map(([lang, href]) => [lang, normalizeUrlForCompare(href, newFacts.url, options.newOrigin)]),
+			.map(([lang, href]) => [lang, normalizeUrlForCompare(href, newFacts.url, siteOrigins)]),
 	);
 	if (JSON.stringify(oldHreflang) !== JSON.stringify(newHreflang)) {
 		diffs.push({ field: "hreflang", kind: "structural", old: oldHreflang, new: newHreflang });
@@ -545,8 +556,8 @@ export function comparePageFacts(oldFacts: PageFacts, newFacts: PageFacts, optio
 		let left = oldValue;
 		let right = newValue;
 		if (key === "og:url") {
-			left = normalizeUrlForCompare(oldValue, oldFacts.url, options.oldOrigin) ?? "";
-			right = normalizeUrlForCompare(newValue, newFacts.url, options.newOrigin) ?? "";
+			left = normalizeUrlForCompare(oldValue, oldFacts.url, siteOrigins) ?? "";
+			right = normalizeUrlForCompare(newValue, newFacts.url, siteOrigins) ?? "";
 		}
 		if (left === right) continue;
 		if (isOgImageKey(key) && options.sameOgImage?.(oldValue, newValue, key)) continue;
@@ -637,8 +648,9 @@ export function compareRobots(
 	if (oldRules !== newRules) {
 		diffs.push({ field: "robots", kind: "structural", old: oldParsed.rules, new: newParsed.rules, note: "robots.txt crawl rules differ" });
 	}
+	const siteOrigins = [options.oldOrigin, options.newOrigin];
 	const normalizeSitemaps = (list: string[], origin: string) =>
-		[...new Set(list.map((value) => normalizeUrlForCompare(value, `${origin}/`, origin) ?? value))].sort();
+		[...new Set(list.map((value) => normalizeUrlForCompare(value, `${origin}/`, siteOrigins) ?? value))].sort();
 	const oldMaps = normalizeSitemaps(oldParsed.sitemaps, options.oldOrigin);
 	const newMaps = normalizeSitemaps(newParsed.sitemaps, options.newOrigin);
 	if (JSON.stringify(oldMaps) !== JSON.stringify(newMaps)) {

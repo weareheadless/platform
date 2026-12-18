@@ -11,6 +11,7 @@ import {
 	extractInternalLinks,
 	extractPageFacts,
 	extractPageFlows,
+	normalizeUrlForCompare,
 	parseRobotsTxt,
 	parseSitemapXml,
 	parseUrlsFileContent,
@@ -125,6 +126,31 @@ test("comparePageFacts accepts same-origin canonical paths and equivalent OG ima
 	assert.deepEqual(same, []);
 	const strict = comparePageFacts(oldFacts, newFacts, { oldOrigin: OLD, newOrigin: NEW });
 	assert.deepEqual(strict.map((diff) => diff.field), ["og:image"]);
+});
+
+test("parity treats the old and new hosts as one site for absolute and relative URLs", () => {
+	const legacy = "https://helloada-site-example.weareheadless.workers.dev";
+	const live = "https://example.com";
+	const oldFacts = extractPageFacts(
+		pageHtml({
+			canonical: `${live}/`,
+			hreflang: { es: `${live}/`, en: `${live}/en/`, "x-default": `${live}/` },
+			og: { "og:url": `${live}/` },
+		}),
+		`${legacy}/`,
+	);
+	const newFacts = extractPageFacts(
+		pageHtml({
+			canonical: "/",
+			hreflang: { es: "/", en: "/en/", "x-default": "/" },
+			og: { "og:url": "/" },
+		}),
+		`${live}/`,
+	);
+	assert.deepEqual(comparePageFacts(oldFacts, newFacts, { oldOrigin: legacy, newOrigin: live }), []);
+	assert.equal(normalizeUrlForCompare("https://other.example/x", `${legacy}/`, [legacy, live]), "https://other.example/x");
+	const robots = (sitemap) => parseRobotsTxt(`User-agent: *\nAllow: /\nSitemap: ${sitemap}\n`);
+	assert.deepEqual(compareRobots(robots(`${live}/sitemap.xml`), robots(`${live}/sitemap.xml`), { oldOrigin: legacy, newOrigin: live }), []);
 });
 
 test("comparePageFacts detects a staging noindex robots meta tag", () => {

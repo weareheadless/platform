@@ -1,11 +1,13 @@
 /**
- * The generic contact-form intake: `POST /api/helloada/forms/<slug>`.
+ * The generic contact-form intake: `POST /api/forms/<slug>`.
  *
- * Legacy HelloAda pages post JSON `{ answers, requestId, turnstileToken, website }` where the
+ * A site's form page posts JSON `{ answers, requestId, turnstileToken, website }` where the
  * answers are keyed by the field id in that site's `contact_forms` definition. This endpoint
  * serves the same contract on the platform for every site: it finds the site's published
  * `contact_forms` entry by slug, validates its required fields and lengths, stores the message
  * in the site's own `submissions` collection, and tells the hub to deliver it to the owner.
+ * The earlier published form path answers 308 to this one in compose until 2027-01-01, so
+ * pages cached before the rename keep working.
  *
  * Turnstile is enforced by the form page when the site has a widget; the platform has no
  * Turnstile secret, so the token is accepted and not verified here. The honeypot and rate limit
@@ -25,7 +27,7 @@ import {
 	sourcePage,
 	storeSubmission,
 	validateAnswers,
-} from "../../../../lib/form-delivery";
+} from "../../../lib/form-delivery";
 
 export const prerender = false;
 
@@ -76,7 +78,7 @@ export const POST: APIRoute = async ({ request, params, locals }) => {
 		const repo = new ContentRepository(db as never);
 		entry = await repo.findByIdOrSlug("contact_forms", slug);
 	} catch (error) {
-		console.error("[helloada-form] definition read failed", error);
+		console.error("[forms] definition read failed", error);
 		return fail("This form is temporarily unavailable. Please try again later.", 503);
 	}
 	const item = entry as { status?: string; data?: Record<string, unknown> } | null;
@@ -102,7 +104,7 @@ export const POST: APIRoute = async ({ request, params, locals }) => {
 			fields: checked.fields,
 		});
 	} catch (error) {
-		console.error("[helloada-form] store failed", error);
+		console.error("[forms] store failed", error);
 		return fail("This form request could not be accepted right now. Please try again.", 500);
 	}
 	notifyHub(id);

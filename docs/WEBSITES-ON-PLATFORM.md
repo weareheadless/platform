@@ -242,6 +242,51 @@ article reaches it as a draft; no legacy Worker, service, pipeline or credential
   count 0 and mailbox test subjects count 0. Proof record saved outside the repo at
   `.cache/opencode-tmp/opencode/astrid/form-proof.json`.
 
+- 2026-12-18 astridrincon.com switched to the platform via `POST /api/ops/site-domain-switch`
+  (`{customerId:"astridrincon", siteId:"astrid-rincon-6b89", hostnames:["astridrincon.com",
+  "www.astridrincon.com"], canonical:"astridrincon.com"}`): 200 after 63.7 s, both Custom Domains
+  re-pointed in place from `helloada-site-astridrincon` to `wh-dispatch` (same ids
+  `0a7b88c4…`, `f184fadb…`), KV `wh-hosts` keys → `astrid-rincon-6b89`,
+  `canonical:astrid-rincon-6b89` → `astridrincon.com`, switch record under
+  `ops:domain-switch:astrid-rincon-6b89`, site row `domain=astridrincon.com`,
+  `domain_status=active`. Live poll during the move (140 ms interval per host):
+  apex **467/467 200, 0 non-2xx**; www **479 polls = 459 legacy 200 then 20 × 301 to
+  `https://astridrincon.com/` (expected canonical redirect), 0 errors / 4xx / 5xx and 0
+  non-2xx-or-3xx failures**. First platform response at 11:40:03.469Z. Verified live: www paths
+  and query 301 to the same apex path+query; all 8 legacy pages 200; all 10 flows 200↔200 (both
+  booking links); `/sitemap.xml` 200 links `sitemap-front.xml` (8 `<loc>`, 24 hreflang links) and
+  `sitemap-products.xml`; robots.txt 200; `/favicon.ico` 200 `image/x-icon` (2988 bytes, the
+  site's own `/_front/favicon.ico`); headers `x-wh-engine: 7d4e28049719`, `x-wh-front:
+  209b85075710`. Parity `--gate switch` old `https://helloada-site-astridrincon.weareheadless.workers.dev`
+  → new `https://astridrincon.com` **PASS** (8 pages, 10 flows, 0 unresolved, 2 explained
+  platform diffs). CrawlSEO step `crawlseo_site:astrid-rincon-6b89` done: legacy site
+  `cmwf8790t0044oy3rhdkd7zse` (created 2026-11-13; 20 crawls / 51 pages / 122 jobs) adopted with
+  `siteRef=astrid-rincon-6b89`, `retiredAt=null`; the platform-URL placeholder
+  `cmxslrdln0009oymtkcdk19ue` was retired (project `cmwf878vp0042oy3rn6vv6yl1`). Astrid's
+  first-build assistant was started concurrently at 11:39Z (owner chat message), publishing 5
+  `products` and 4 `faqs`; the 5 `/products/<slug>` URLs are in `sitemap-products.xml` and are
+  explained at `/sitemap.xml` (`platform`) in the parity report (`parity/report-after-switch.json`).
+  **Delete-after date for the legacy Worker `helloada-site-astridrincon`, its D1s (content
+  `e82b4627-071a-4906-8124-0d9a1c2b6519`, Mailflare `26459b22-0e0b-47bd-a785-de66d0f916b4`) and
+  R2 buckets (`helloada-site-ff8e9af06f56201f-{media,email,mail-files}`): 2027-01-01.**
+- 2026-12-18 generic form path `/api/forms/<slug>`; booking stays `/booking/<id>`. Engine release
+  `7d4e28049719` (previous `7d05c2e71e36`) moves the form intake to `site/src/pages/api/forms/`
+  (log tag `[forms]`), routes `/api/forms/` to the engine, and keeps the old form path only as a
+  308 compatibility redirect in `compose/main.mjs` (`COMPAT_FORM_PREFIX`, 14 days: **remove after
+  2027-01-01**, at which point no `helloada` name remains in `site/src` or `compose`). The 308
+  preserves method, body and query string; verified live POST through the old path followed to
+  `/api/forms/consulta-novia`, returned 202 and delivered to `hello@astridrincon.com` (test row
+  and Mailflare message deleted after check; `compat-form-proof.json`). New path GET 405
+  `Allow: POST`, POST `{}` 400. Canary `split-b` gate 24 pages byte-identical; fleet updated 9
+  sites 0 failures. Astrid front commit `ecbcca5` (posting `/api/forms/consulta-novia`, script
+  query bumped to `v=20261218-forms`) published as front `209b85075710`; live site.js and both
+  bridal pages verified. Superincompetence front has no legacy form path (its contact form posts
+  `/wh-events-v1`) and is unchanged (`159424419f40`); its switch parity gate still PASSES after
+  the engine update. Parity normalisation now treats both compared hosts as the same site for
+  canonical/hreflang/og:url, redirects and robots Sitemap URLs, and reduces cross-host sitemap
+  `<loc>` entries to paths, so a workers.dev legacy host naming its canonical domain compares
+  correctly against the new host.
+
 ## Migration reservations
 - `0061` reserved 2026-12-18 for content-job evidence (editorial-quality integration branch,
   renumbered from its `0059_content_job_editorial_evidence.sql`). Architecture work takes `0062`+

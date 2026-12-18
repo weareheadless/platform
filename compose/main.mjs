@@ -12,10 +12,14 @@ import front from "./front/entry.mjs";
 export * from "./engine/entry.mjs";
 
 const ENGINE = Symbol.for("weareheadless:engine");
-// The legacy-compatible public form and booking surfaces (`/api/helloada/forms/<slug>`,
-// `/booking/<id>`) are platform engine mechanisms: they read the site's own content and keep the
-// URLs legacy pages already link to working after a switch.
-const ENGINE_PATHS = ["/_emdash", "/_astro/", "/_image", "/_server-islands", "/wh-", "/sitemap", "/robots.txt", "/.well-known/", "/api/helloada/", "/booking/"];
+// The public form intake and booking-request surface (`/api/forms/<slug>`, `/booking/<id>`) are
+// platform engine mechanisms: they read the site's own content and keep the legacy URLs working
+// after a switch.
+const ENGINE_PATHS = ["/_emdash", "/_astro/", "/_image", "/_server-islands", "/wh-", "/sitemap", "/robots.txt", "/.well-known/", "/api/forms/", "/booking/"];
+// Compatibility until 2027-01-01 (14 days after the 2026-12-18 rename): a form page cached before
+// the generic path answers 308 to `/api/forms/<slug>`. A 308 keeps the method and body, so a
+// cached POST still reaches the new endpoint. Delete this block after that date.
+const COMPAT_FORM_PREFIX = "/api/helloada/forms/";
 const CONTRACT = "/wh-content-";
 
 // /favicon.ico is the site's own icon, taken from the front's static files (the owner's repo can
@@ -53,9 +57,14 @@ function stamp(response, env) {
 
 export default class SiteWorker extends Engine {
 	async fetch(request) {
-		const { pathname } = new URL(request.url);
+		const url = new URL(request.url);
+		const { pathname } = url;
 		// The contract is called in process only.
 		if (pathname.startsWith(CONTRACT)) return new Response("Not found", { status: 404 });
+		if (pathname.startsWith(COMPAT_FORM_PREFIX)) {
+			const target = `/api/forms/${pathname.slice(COMPAT_FORM_PREFIX.length)}${url.search}`;
+			return stamp(new Response(null, { status: 308, headers: { location: target, "cache-control": "no-store" } }), this.env);
+		}
 		if (pathname === "/favicon.ico" && (request.method === "GET" || request.method === "HEAD")) {
 			return stamp(await siteIcon(request, this.env), this.env);
 		}

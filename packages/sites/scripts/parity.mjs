@@ -270,11 +270,12 @@ async function fetchSitemap(fetchPath, origin, path = "/sitemap.xml", depth = 0,
 		} catch {
 			continue;
 		}
-		if (url.origin === origin) {
-			if (parsed.kind === "index") children.push(normalizePath(url.pathname) + url.search);
-			else paths.push(normalizePath(url.pathname) + url.search);
+		if (url.origin === origin && parsed.kind === "index") {
+			children.push(normalizePath(url.pathname) + url.search);
 		} else if (parsed.kind !== "index") {
-			paths.push(loc);
+			// A legacy sitemap names its public canonical host even when fetched from the legacy
+			// workers.dev address; parity compares paths, so the origin is reduced here.
+			paths.push(normalizePath(url.pathname) + url.search);
 		}
 	}
 	for (const child of children) {
@@ -320,10 +321,11 @@ function isHtml(result) {
 
 function redirectTarget(location, requestUrl, origin) {
 	if (!location) return null;
+	const origins = Array.isArray(origin) ? origin : [origin];
 	try {
 		const url = new URL(location, requestUrl);
 		url.hash = "";
-		if (url.origin === origin) return normalizePath(url.pathname) + url.search;
+		if (origins.includes(url.origin)) return normalizePath(url.pathname) + url.search;
 		return `${url.origin}${normalizePath(url.pathname)}${url.search}`;
 	} catch {
 		return location.trim();
@@ -438,8 +440,8 @@ async function main() {
 			rawDiffs.push({ field: "status", kind: "structural", old: oldResult.status, new: newResult.status });
 		}
 		if (REDIRECT_STATUSES.has(oldResult.status) || REDIRECT_STATUSES.has(newResult.status)) {
-			const oldTarget = redirectTarget(oldResult.location, oldRequestUrl, oldOrigin);
-			const newTarget = redirectTarget(newResult.location, newRequestUrl, newOrigin);
+			const oldTarget = redirectTarget(oldResult.location, oldRequestUrl, [oldOrigin, newOrigin]);
+			const newTarget = redirectTarget(newResult.location, newRequestUrl, [oldOrigin, newOrigin]);
 			if (REDIRECT_STATUSES.has(oldResult.status) && REDIRECT_STATUSES.has(newResult.status)) {
 				if (oldTarget !== newTarget) {
 					rawDiffs.push({ field: "redirectTarget", kind: "structural", old: oldTarget, new: newTarget });

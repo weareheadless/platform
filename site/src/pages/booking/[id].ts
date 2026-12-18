@@ -1,7 +1,7 @@
 /**
  * The generic booking-request surface: `GET/POST /booking/<id>`.
  *
- * Legacy HelloAda sites link to a booking type page on this path. The platform has no calendar
+ * Legacy sites link to a booking type page on this path. The platform has no calendar
  * with bookable slots, so the generic equivalent is a request form: a visitor asks for an
  * appointment, the request is stored in the site's `submissions` collection (form `booking`) and
  * the hub notifies the owner, who confirms by reply. The booking id is kept with the request so
