@@ -530,6 +530,57 @@ article reaches it as a draft; no legacy Worker, service, pipeline or credential
   Casamigo move (content-v2 queries, large front upload, cached fetch) was reverted rather than
   kept; nothing disposable was created. Revisit only if Casamigo is not replaced by Costa Atlas.
 
+- 2026-12-18 5f retire — non-rollback items only; archived first under
+  `/home/admin/.cache/opencode-tmp/opencode/archive/phase5f-2026-12-18` (0700 dirs, 0600 files,
+  sha256 manifests). **weareheadless.com orphans:** content D1 `4fa76e96-6c6f-4537-8544-aec08ef45dbf`
+  exported first to `weareheadless/helloada-weareheadless-content-d1-4fa76e96-2026-12-18.sql`
+  (sha256 `09458a64c13f…`, 192,104 bytes, 252 tables / 13 rows); Mailflare D1
+  `0a4e1fa9-2e93-4e93-a714-24bf2f5eae99` already archived under `archive/mailflare-2026-12-18`
+  (checked: D1 106 rows, 5 messages, 4 `.eml` in R2 `mail-files` 72,711 bytes; `email` bucket empty);
+  deleted both D1s (GET 404), the three R2 buckets `helloada-weareheadless-{email,mail-files,media}`
+  (media/email empty; 4 mail-files objects already archived, objects then bucket deleted; GET 404),
+  and the disabled Email Routing rule `c4f7a568…` `hello@weareheadless.com` → deleted Worker
+  `helloada-weareheadless` (only catch-all left). Set the site's mail forward to `ben@jamin.io`
+  through the live dashboard settings page (`/c/weareheadless/site/weareheadless-com/settings`):
+  `mail_forward:weareheadless-com` state `done`, Cloudflare rule `b1ef0b97…`
+  `Site mail hello@weareheadless.com` enabled literal → forward `ben@jamin.io`; catch-all
+  `9fe43f2b…` (priority 2147483647) unchanged. **Box legacy:** proved no live reader before
+  deleting (no listeners on 3014/3015/3020; units disabled/inactive; no references in enabled
+  nginx, live units, live app source, env files or pm2 cwds; evidence snapshot in
+  `box/evidence-before-delete-2026-12-18.json`); tarred `/srv/headless-platform/legacy`,
+  `/srv/headless-platform/apps/site-intel`, `/srv/headless-platform/apps/social-cycle` to
+  `box/box-legacy-2026-12-18.tar.zst` (4,984,945,376 bytes, sha256
+  `937214e774dd…`, zstd -10, 1,679,082 entries, verified by listing; unit files + templates +
+  stack.yaml copied alongside); deleted unit files `site-agent-api`, `site-intel`,
+  `social-cycle-api`, their three directories, and `/SOCIAL/site-agent-api` (also removed the
+  now-dangling `/SOCIAL/site-agent` and `/SOCIAL/social-cycle` symlinks); 24,697,143,296 bytes
+  (23.0 GiB) freed, net 19,727,519,744 bytes (18.4 GiB) after the 4.7 GiB archive. Kept untouched
+  as requested: `/SOCIAL/anticapitalist-bot/chat_server.py` and its nginx backup
+  `/etc/nginx/sites-available/api.helloada.app.conf.bak` (no `ada-chat/chat_server.py` existed
+  under the deleted paths). Left on the box (not in this deletion): `stack.yaml`/systemd `.in`
+  templates still naming the retired apps, their env files `env/{legacy-site-agent,site-intel,social-cycle-api}.env`,
+  and `social-cycle.service`. **Legacy GitHub repos archived** (reversible; live sites deploy from
+  the new `weareheadless/*-site` repos per dashboard `sites.code_repo`):
+  `helloada-site-be8225c72f3ba01a` (superincompetence), `astrid-rincon-website` (astridrincon),
+  `helloada-inmersion-freediving-bb2a4e404a7fcea4` (inmersion), `oceanicvibes` (oceanicvibes);
+  snapshot `github/legacy-repos-before-archive-2026-12-18.json`; each has
+  `.github/helloada-release.json` and its release workflows stop with the archive; archived=true
+  verified. **Stale dashboard `platform` bindings:** recorded in
+  `bindings/platform-bindings-before-2026-12-18.json` and deleted 4 rows
+  `platform=payload_helloada` for superincompetence, astridrincon, inmersion, oceanicvibes
+  (0 left for those customers; `platformOf` callers checked: opportunities prompt falls back to
+  `unknown`, website page redirects to the hosted site; alaguillotine `wordpress`, atelier/susi
+  `wix`, casamigo `webflow`, weareheadless `repo` left). **CrawlSEO disposable projects:** archived
+  to `crawleseo/project-research-smoke-disposable-cmxjh73ix0002oyzj2npqgq39-2026-12-18.json`
+  (730 rows / 22 tables, sha256 `bad6d2dd…`) and
+  `crawleseo/project-site-agent-evidence-disposable-cmxfcvmu70002oyz2sbmqtled-2026-12-18.json`
+  (3 rows, sha256 `dd7baa40…`), then deleted through Prisma `project.delete` cascade (both empty
+  workspaces removed; project/site/job/opportunity/evidence rows 0 verified). **KV `wh-hosts` key
+  `whpaidplhmcu.com`:** value `clerk-test-paid-e2e-plhmcu-9660e5`, no matching dashboard site row
+  or canonical key — test leftover, recorded and deleted (GET 404). Untouched: the four switched
+  sites' legacy Workers/D1s/R2/mail resources (rollback until 2027-01-01; Mailflare on hold),
+  casamigo, alaguillotine, `costa-atlas-*`, everything Susi.
+
 ## Migration reservations
 - `0061` reserved 2026-12-18 for content-job evidence (editorial-quality integration branch,
   renumbered from its `0059_content_job_editorial_evidence.sql`). Architecture work takes `0062`+
