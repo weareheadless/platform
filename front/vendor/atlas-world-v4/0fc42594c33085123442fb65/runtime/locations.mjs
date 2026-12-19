@@ -458,7 +458,7 @@ export function createOpeningController(opts = {}) {
 	const profile = opts.profile === "phone" ? "phone" : "desktop";
 	const state = {
 		active: false, phase: "idle", startedAt: 0, pausedAt: null, waitingAt: null,
-		path: null, baseShot: null, restPose: null, restView: opts.restView || "city",
+		path: null, pathOffsetS: 0, redirectKey: null, baseShot: null, restPose: null, restView: opts.restView || "city",
 		durationS: 0, gateS: OPENING_GATE_S, gatePose: null, gatePassed: false,
 		waiting: false, held: false, heldReason: null, interruptedBy: null, redirects: 0,
 		phaseEmitted: null, pinProgress: 0, progress: 0, reducedMotion: !!opts.reducedMotion,
@@ -469,9 +469,23 @@ export function createOpeningController(opts = {}) {
 		const base = state.waiting ? state.waitingAt : (state.pausedAt != null ? state.pausedAt : now);
 		return Math.max(0, (base - state.startedAt) / 1000);
 	}
-	function poseAtElapsed(elapsed) {
+	// The flight clock (startedAt -> durationS) is absolute and never reset by a redirect.
+	// A redirect path is anchored at the elapsed instant it replaced the shot, so path time
+	// is absolute elapsed minus that anchor: pose and velocity stay continuous in place.
+	function pathElapsed(elapsed) {
+		const local = elapsed - (state.pathOffsetS || 0);
+		return Math.max(0, Math.min(state.path ? state.path.durationS : 0, local));
+	}
+	function pathAt(elapsed) {
 		if (!state.path) return state.restPose ? { ...state.restPose } : null;
-		return state.path.at(Math.min(elapsed, state.path.durationS));
+		return state.path.at(pathElapsed(elapsed));
+	}
+	function pathVelocity(elapsed) {
+		if (!state.path) return [0, 0, 0, 0, 0];
+		return state.path.velocity(pathElapsed(elapsed));
+	}
+	function poseAtElapsed(elapsed) {
+		return pathAt(elapsed);
 	}
 	function snapshot(extra = {}) {
 		const now = extra.now != null ? extra.now : Date.now();
@@ -498,6 +512,8 @@ export function createOpeningController(opts = {}) {
 	function start({ shot, restView, now = 0 }) {
 		state.baseShot = shot;
 		state.path = shot;
+		state.pathOffsetS = 0;
+		state.redirectKey = null;
 		state.restPose = { ...shot.restPose };
 		state.restView = restView || shot.restView || opts.restView || "city";
 		state.durationS = shot.durationS;
@@ -621,7 +637,7 @@ export function createOpeningController(opts = {}) {
 			return { active: false, done: true, pose, events, opening: snapshot({ now }) };
 		}
 		const path = state.path;
-		const phase = path.kind === "opening" ? path.phaseAt(elapsed) : "redirect";
+		const phase = path.kind === "opening" ? path.phaseAt(pathElapsed(elapsed)) : "redirect";
 		if (phase !== state.phase && phase !== state.phaseEmitted) {
 			state.phase = phase;
 			state.phaseEmitted = phase;
@@ -629,7 +645,7 @@ export function createOpeningController(opts = {}) {
 		} else if (phase !== state.phase) {
 			state.phase = phase;
 		}
-		const pose = path.at(elapsed);
+		const pose = pathAt(elapsed);
 		state.progress = elapsed / state.durationS;
 		state.pinProgress = openingPinRise(pose.y, profile);
 		flush();
@@ -639,40 +655,51 @@ export function createOpeningController(opts = {}) {
 		if (!state.active) return { redirected: false, opening: snapshot({ now: input.now || 0 }) };
 		const now = input.now != null ? input.now : 0;
 		const elapsed = Math.min(state.durationS, elapsedAt(now));
-		const fromPose = state.waiting ? { ...state.gatePose } : state.path.at(elapsed);
-		const fromVel = state.waiting ? [0, 0, 0, 0, 0] : state.path.velocity(elapsed);
 		const targetPose = clampPose(input.targetPose);
+		const targetView = input.targetView || state.restView;
+		const redirectKey = `${targetView}|${Math.round(targetPose.x * 10)}|${Math.round(targetPose.y * 10)}|${Math.round(targetPose.z * 10)}`;
+		// A repeated request for the target already being flown is a no-op: re-anchoring
+		// the path would reset the flight clock and emit a second redirect for one selection.
+		if (state.phase === "redirect" && state.redirectKey === redirectKey) {
+			return { redirected: false, duplicate: true, pose: pathAt(elapsed), durationS: state.durationS, opening: snapshot({ now }) };
+		}
+		const fromPhase = state.phase;
+		const fromPose = state.waiting ? { ...state.gatePose } : pathAt(elapsed);
+		const fromVel = state.waiting ? [0, 0, 0, 0, 0] : pathVelocity(elapsed);
 		const remaining = state.baseShot ? Math.max(2.2, state.baseShot.durationS - elapsed) : 4;
 		const dist = Math.hypot(targetPose.x - fromPose.x, targetPose.y - fromPose.y, targetPose.z - fromPose.z);
 		const speed = Math.hypot(fromVel[0], fromVel[1], fromVel[2]);
 		const autoDur = speed > 1 ? Math.max(2.2, (2 * dist) / speed) : remaining;
 		const dur = Math.min(remaining, Math.max(Number(input.durationS) || 0, autoDur));
-		const path = makeRedirectPath(fromPose, fromVel, targetPose, dur, { targetView: input.targetView });
+		const path = makeRedirectPath(fromPose, fromVel, targetPose, dur, { targetView });
 		state.path = path;
+		state.pathOffsetS = elapsed;
+		state.redirectKey = redirectKey;
 		state.restPose = { ...path.restPose };
-		state.restView = input.targetView || state.restView;
-		state.startedAt = now;
-		state.durationS = path.durationS;
+		state.restView = targetView;
+		// Keep the absolute flight clock: the redirect resumes from the elapsed instant in
+		// place, so elapsedS never regresses and the camera has no pose/velocity jump.
+		state.durationS = elapsed + path.durationS;
 		state.phase = "redirect";
 		state.phaseEmitted = "redirect";
 		state.redirects++;
 		state.waiting = false;
 		state.waitingAt = null;
-		state.gateS = Math.min(path.durationS * 0.45, 2.0);
-		state.gatePose = path.at(state.gateS);
+		state.gateS = elapsed + Math.min(path.durationS * 0.45, 2.0);
+		state.gatePose = path.at(Math.min(path.durationS * 0.45, 2.0));
 		state.gatePassed = false;
 		state.held = false;
 		state.heldReason = null;
-		state.progress = 0;
+		state.progress = state.durationS ? elapsed / state.durationS : 0;
 		state.pinProgress = openingPinRise(fromPose.y, profile);
-		pushEvent("opening-redirect", { toView: state.restView, elapsedS: Math.round(elapsed * 1000) / 1000, durationS: path.durationS, fromPhase: state.phase });
+		pushEvent("opening-redirect", { toView: state.restView, elapsedS: Math.round(elapsed * 1000) / 1000, durationS: path.durationS, fromPhase });
 		return { redirected: true, pose: { ...fromPose }, durationS: path.durationS, opening: snapshot({ now }) };
 	}
 	function interrupt(input = {}) {
 		if (!state.active) return { interrupted: false, pose: null, opening: snapshot({ now: input.now || 0 }) };
 		const now = input.now != null ? input.now : 0;
 		const elapsed = Math.min(state.durationS, elapsedAt(now));
-		const fromPose = state.waiting ? { ...state.gatePose } : state.path.at(elapsed);
+		const fromPose = state.waiting ? { ...state.gatePose } : pathAt(elapsed);
 		const phase = state.phase;
 		state.active = false;
 		state.waiting = false;
@@ -700,7 +727,7 @@ export function createOpeningController(opts = {}) {
 		isHeld: () => state.held,
 		getState: (now = 0, hidden = false) => snapshot({ now, hidden }),
 		getPose: (now = 0) => poseAtElapsed(Math.min(state.durationS, elapsedAt(now))),
-		getVelocity: (now = 0) => state.path ? state.path.velocity(Math.min(state.durationS, elapsedAt(now))) : [0, 0, 0, 0, 0],
+		getVelocity: (now = 0) => pathVelocity(Math.min(state.durationS, elapsedAt(now))),
 	};
 }
 

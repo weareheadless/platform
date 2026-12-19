@@ -23,7 +23,8 @@
 			"2026-12-18 W2 renderer fix: worker.mjs records wireBytes (Content-Length/raw body when not content-encoded), bodyBytes and rawBytes separately so main.mjs bytesFetchedTiles counts actual tile transfer, not transparently decoded bundle bytes; tileBodies/decoded/requests/retries exposed in metrics.",
 			"2026-12-18 W2 renderer fix: runtime main.mjs resets and reports tile transfer/body/decoded metrics; world-v4/index.ts catches runtime module import failure into error/fallback + ready resolution and explicit in-place retry uses cache-busted module URL; initial autoStart loading event is deferred to a microtask for handle.on listeners.",
 			"2026-12-18 W3 renderer opening: runtime locations.mjs adds the finite 15.6s ground-led opening shot (high/shallow approach descending over the first five seconds, slow roof-height close-pass orbit, climb-out with >=25deg further heading change onto the resting frame), PCHIP continuity/velocity sampling, pose+velocity-preserving flight redirects, pin rise/projection helpers and the testable opening controller (hidden pause, scenery gate hold, reduced motion, input interrupt). build.mjs adds the native runtime opening lifecycle, real-coordinate opening pins, hidden-tab zero-frame guards, stale-response revision guard and skip/replay hooks.",
-			"2026-12-18 W3 opening-start single-emission fix: locations.mjs createOpeningController.start drains its returned events after pushing opening-start, so the first frame no longer re-emits the queued opening-start; each opening emits exactly one opening-start (deliberate replayOpening still emits one new event)."
+			"2026-12-18 W3 opening-start single-emission fix: locations.mjs createOpeningController.start drains its returned events after pushing opening-start, so the first frame no longer re-emits the queued opening-start; each opening emits exactly one opening-start (deliberate replayOpening still emits one new event).",
+			"2026-12-18 W3 opening redirect clock fix: locations.mjs createOpeningController.redirect now anchors a redirect path at the elapsed instant (pathOffsetS) and keeps the absolute flight clock (durationS = elapsed + path duration) instead of resetting startedAt, so elapsedS never regresses and pose/velocity stay continuous; a repeated redirect to the same target while already redirecting is a no-op (redirected:false) so one selection yields one opening-redirect, and fromPhase is captured before the phase changes."
 		]
 	},
 	"three": {
@@ -37,7 +38,7 @@
 	},
 	"totals": {
 		"files": 134,
-		"bytes": 35895205
+		"bytes": 35896700
 	},
 	"files": {
 		"assets/assets/sky/sky-cloud-density-1024x256.webp": {
@@ -541,8 +542,8 @@
 			"sha256": "be968087308323135cc9cf25c411406ed9d0f2f139c2c8e889b059e9b4611f82"
 		},
 		"runtime/locations.mjs": {
-			"bytes": 44272,
-			"sha256": "cff9d0252cd9d554543cbc41192639cefa2a67534d4a10fed758749673a5f3a6"
+			"bytes": 45767,
+			"sha256": "5f900c95f136c528b2d25e3e703d23fbe934ef8520ff29c6c8ff4a838119ee46"
 		},
 		"runtime/main.mjs": {
 			"bytes": 255991,

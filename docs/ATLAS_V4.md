@@ -33,8 +33,8 @@
     the published `datasets` collection (the dev-only projection publishes the
     upstream separate `fx` collection as a `datasets` row). Renderer component
     landed at `front/src/designs/atlas/client/world-v4/`; same-site content-
-    addressed package is `front/public/_front/atlas-world-v4/b199755fed0a/`
-    (137 files, 36,647,861 raw bytes / 35,507,798 gzip bytes), built by
+    addressed package is `front/public/_front/atlas-world-v4/6bb455d71901/`
+    (137 files, 36,649,356 raw bytes / 35,508,240 gzip bytes), built by
     `front/scripts/atlas-world-v4/build.mjs` and verified/copied into
     `dist/client/_front/`. Local package id is SHA-256 prefix (BLAKE3 not
     available locally); platform step 10b names blobs by full BLAKE3.
@@ -129,7 +129,7 @@
     because the dashboard Worker buffers the whole body within its isolate/memory
     (128 MB) and a grant lasts at most 10 minutes. Nothing was uploaded; local
     proof only. See W5 design for the regional asset architecture.
-  - **W3 landed locally (software proof in `docs/evidence/atlas-website-readiness/w3/`):** opening/interruption (finite 15.6 s shot on cold and warm visits, real-coordinate pins, live gesture interrupt, early/late redirects, reduced motion, hidden-tab pause/zero draws, stall gate/hold, failed-scenery Retry without replay), responsive (406/406, desktop 1280×800 / 390×844 / 320×568 / 568×320 / landscape; unobscured world controls, accessible phone sheet, keyboard/focus, reduced motion), history/detail return and no-send enquiry integration (40/40), recovery (27/27 live context loss/restore, bounded tile retry, runtime fallback+in-place Retry, JS-off SSR), SEO/404s/sitemap (HTTP 164/164), controlled no-send enquiry (109/109, 0 external), renderer Node checks (opening 189, recovery 62). Real-time WebM films + `PAGE_OWNER_PROOF.md` under `w3/opening/`; `w3/owner-regressions/` holds regression logs. Locale kit helpers `front/src/kit/locales.ts` + `resolve.ts` copied verbatim from platform commit `4ce634c` (`front/src/utils/locales.ts` removed; imports repointed; [w3/locales/KIT_SYNC.md](evidence/atlas-website-readiness/w3/locales/KIT_SYNC.md)); locale tests 55, HTTP 164/164, SSR 61/61 after sync. Local Chromium used SwiftShader **software WebGL only** — not W4 device acceptance. **Remaining W3 gaps:** real managed-site engine/D1/schema/step 11+10b pending; withdrawn rows no 410 until availability contract; launch/indexable state not HTTP-verified without restart; non-EN/ES prose falls back to English; W4 real-phone/iOS Safari + desktop acceptance still required.
+  - **W3 landed locally (software proof in `docs/evidence/atlas-website-readiness/w3/`):** opening/interruption (finite 15.6 s shot on cold and warm visits, real-coordinate pins, live gesture interrupt, early/late redirects, reduced motion, hidden-tab pause/zero draws, stall gate/hold, failed-scenery Retry without replay), responsive (406/406, desktop 1280×800 / 390×844 / 320×568 / 568×320 / landscape; unobscured world controls, accessible phone sheet, keyboard/focus, reduced motion), history/detail return and no-send enquiry integration (40/40), recovery (27/27 live context loss/restore, bounded tile retry, runtime fallback+in-place Retry, JS-off SSR), SEO/404s/sitemap (HTTP 164/164), controlled no-send enquiry (109/109, 0 external), renderer Node checks (opening 203, recovery 62). Real-time WebM films + `PAGE_OWNER_PROOF.md` under `w3/opening/`; `w3/owner-regressions/` holds regression logs. Locale kit helpers `front/src/kit/locales.ts` + `resolve.ts` copied verbatim from platform commit `4ce634c` (`front/src/utils/locales.ts` removed; imports repointed; [w3/locales/KIT_SYNC.md](evidence/atlas-website-readiness/w3/locales/KIT_SYNC.md)); locale tests 55, HTTP 164/164, SSR 61/61 after sync. Local Chromium used SwiftShader **software WebGL only** — not W4 device acceptance. **Remaining W3 gaps:** real managed-site engine/D1/schema/step 11+10b pending; withdrawn rows no 410 until availability contract; launch/indexable state not HTTP-verified without restart; non-EN/ES prose falls back to English; W4 real-phone/iOS Safari + desktop acceptance still required.
   - **W4:** integrated Tulum acceptance on a real full-screen phone (iOS Safari)
     and desktop.
   - **W5:** regional pipeline preparation only; generation/rollout separately
@@ -240,8 +240,8 @@
   front `front/src/designs/atlas/` (`lib/data.ts`, `lib/focus-metrics.ts`,
   `lib/focus-unfolded.ts`, `lib/model.ts`, `lib/copy.ts`, `lib/atlas-explore-model.ts`,
   `lib/explore-page.ts`, `lib/explore-client.ts`, `pages/`, `components/`,
-  `client/world-v4/`); combined world package `front/public/_front/atlas-world-v4/b199755fed0a/`
-  (137 files, 36,647,861 raw bytes; built by `front/scripts/atlas-world-v4/build.mjs`); combined runtime
+  `client/world-v4/`); combined world package `front/public/_front/atlas-world-v4/6bb455d71901/`
+  (137 files, 36,649,356 raw bytes; built by `front/scripts/atlas-world-v4/build.mjs`); combined runtime
   `experiments/miniature/v4/city/runtime/` and `dist/`; evidence
   [P2A REPORT.md](../experiments/miniature/v4/city/evidence/p2-living-world/p2a/REPORT.md),
   [combined REPORT.md](../experiments/miniature/v4/city/evidence/p2-living-world/combined/REPORT.md),
@@ -552,12 +552,24 @@ passes; W4 real-device acceptance next.** Evidence under
 [opening/PAGE_OWNER_PROOF.md](evidence/atlas-website-readiness/w3/opening/PAGE_OWNER_PROOF.md)),
 responsive 406/406, history 40/40, recovery 27/27 live (+ renderer Node 62), enquiry 109/109
 no-send, HTTP 164/164 (SEO/404s/sitemap/locales), W2 SSR 61/61, W2 journey 78/78 software,
-renderer opening Node 189, locale kit sync from platform `4ce634c`
+renderer opening Node 203, locale kit sync from platform `4ce634c`
 ([locales/KIT_SYNC.md](evidence/atlas-website-readiness/w3/locales/KIT_SYNC.md)) with locale
 tests 55. Remaining gaps are recorded in each strand README: SwiftShader is software only (not
 W4 phone/iOS/GPU); managed-site engine/D1/schema/step 11+10b still pending; withdrawn rows stay
 honest without 410 until the availability contract; launch/indexable state not HTTP-verified
 without a dev restart; Atlas prose only EN/ES.
+
+**Redirect-once correction (18 Dec 2026):** selecting a listing early in the opening fired a
+second `opening-redirect`, resetting the flight clock and jumping the camera (staging
+`desktop-early`/`phone-390-early`; `elapsedS 1.411 → 1.165`, ~2555-unit pose step). Two causes
+were fixed together: the client requested the framed selection twice (the queued click update
+plus `mountWorld`'s post-boot framed update), and the controller's `redirect()` was not
+idempotent and restarted the shot from zero. The client now issues one framed request per
+selection; the controller keeps `startedAt`, anchors the remaining path at the current elapsed
+instant (`pathOffsetS`), sets `durationS = elapsed + path.durationS`, and ignores a duplicate
+redirect to the same target/pose while already redirecting. The live W3 run now shows one
+`opening-redirect` and `elapsedRegressions: 0` on all four early/late cases; package
+`6bb455d71901`, Node opening 203 / recovery 62, SSR 61/61, HTTP 164/164.
 
 **Owner:** Atlas lead; platform lead for shared catch-all/404 status and SEO
 routes; owner for any real enquiry destination. **Depends on:** W2 usable

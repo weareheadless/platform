@@ -1,5 +1,5 @@
 {
-  "at": "2026-12-18T20:02:49.944Z",
+  "at": "2026-12-19T04:03:02.740Z",
   "base": "http://127.0.0.1:4348",
   "total": 74,
   "passed": 74,
@@ -8,65 +8,65 @@
     "recordings": {
       "desktop-opening-full": {
         "file": "recordings/desktop-opening-full.webm",
-        "bytes": 2553193
+        "bytes": 2760108
       },
       "phone-390-opening-full": {
         "file": "recordings/phone-390-opening-full.webm",
-        "bytes": 1688086
+        "bytes": 1832913
       },
       "phone-390-warm-opening": {
         "file": "recordings/phone-390-warm-opening.webm",
-        "bytes": 1719998
+        "bytes": 1838486
       },
       "desktop-opening-interrupt": {
         "file": "recordings/desktop-opening-interrupt.webm",
-        "bytes": 2406865
+        "bytes": 4012616
       },
       "phone-390-opening-interrupt": {
         "file": "recordings/phone-390-opening-interrupt.webm",
-        "bytes": 1595233
+        "bytes": 1357492
       },
       "desktop-opening-early-redirect": {
         "file": "recordings/desktop-opening-early-redirect.webm",
-        "bytes": 2449163
+        "bytes": 1881238
       },
       "desktop-opening-late-redirect": {
         "file": "recordings/desktop-opening-late-redirect.webm",
-        "bytes": 2496792
+        "bytes": 2436811
       },
       "phone-390-opening-early-redirect": {
         "file": "recordings/phone-390-opening-early-redirect.webm",
-        "bytes": 1120924
+        "bytes": 711935
       },
       "phone-390-opening-late-redirect": {
         "file": "recordings/phone-390-opening-late-redirect.webm",
-        "bytes": 1304205
+        "bytes": 1083198
       },
       "phone-390-reduced-motion": {
         "file": "recordings/phone-390-reduced-motion.webm",
-        "bytes": 535394
+        "bytes": 483439
       },
       "desktop-hidden-tab": {
         "file": "recordings/desktop-hidden-tab.webm",
-        "bytes": 1659455
+        "bytes": 1253900
       },
       "desktop-stall-hold": {
         "file": "recordings/desktop-stall-hold.webm",
-        "bytes": 2023711
+        "bytes": 2003625
       },
       "desktop-stall-failure-retry": {
         "file": "recordings/desktop-stall-failure-retry.webm",
-        "bytes": 1697134
+        "bytes": 2295585
       }
     },
     "desktopFull": {
       "sampleCount": 12,
       "activeSamples": 8,
-      "activeDurationS": 13.81,
-      "maxStep": 7634.355470496903,
-      "avgStep": 1520.24437320102,
+      "activeDurationS": 13.69,
+      "maxStep": 7818.752121793222,
+      "avgStep": 1509.6719057768255,
       "maxStationaryMs": 0,
-      "maxSpeed": 2311,
+      "maxSpeed": 2617,
       "maxElapsedFreezeMs": 0,
       "elapsedRegressions": 0,
       "phases": [
@@ -74,7 +74,7 @@
         "close-pass",
         "climb-out"
       ],
-      "driftAfterEnd": 547.7509519936957,
+      "driftAfterEnd": 597.6556502242742,
       "afterSamples": 3,
       "pinsSeen": true,
       "sawPausedDuringHidden": false,
@@ -82,8 +82,8 @@
       "waitingSamples": 0,
       "sawHeld": false,
       "maxRedirects": 0,
-      "firstActiveT": 1510,
-      "lastActiveT": 15322,
+      "firstActiveT": 1560,
+      "lastActiveT": 15254,
       "eventPhases": [
         "close-pass",
         "climb-out"
@@ -93,7 +93,6 @@
         "loading",
         "opening-start",
         "first-paint",
-        "opening-start",
         "ready",
         "viewchange",
         "opening-phase",
@@ -131,13 +130,6 @@
           "durationS": null
         },
         {
-          "type": "opening-start",
-          "phase": null,
-          "reason": null,
-          "toView": null,
-          "durationS": null
-        },
-        {
           "type": "ready",
           "phase": null,
           "reason": null,
@@ -187,19 +179,19 @@
       },
       "video": {
         "file": "recordings/desktop-opening-full.webm",
-        "bytes": 2553193
+        "bytes": 2760108
       },
       "url": "/explore?town=tulum&sort=name",
       "selected": ""
     },
     "phoneFull": {
       "sampleCount": 21,
-      "activeSamples": 14,
-      "activeDurationS": 14.83,
-      "maxStep": 6034.302188935769,
-      "avgStep": 953.8733528246357,
+      "activeSamples": 13,
+      "activeDurationS": 14.49,
+      "maxStep": 7756.269429232137,
+      "avgStep": 1012.7823713841071,
       "maxStationaryMs": 0,
-      "maxSpeed": 6250,
+      "maxSpeed": 7812,
       "maxElapsedFreezeMs": 0,
       "elapsedRegressions": 0,
       "phases": [
@@ -207,16 +199,16 @@
         "close-pass",
         "climb-out"
       ],
-      "driftAfterEnd": 250.75987156241723,
-      "afterSamples": 6,
+      "driftAfterEnd": 466.1807170143355,
+      "afterSamples": 7,
       "pinsSeen": true,
       "sawPausedDuringHidden": false,
       "sawWaiting": false,
       "waitingSamples": 0,
       "sawHeld": false,
       "maxRedirects": 0,
-      "firstActiveT": 1168,
-      "lastActiveT": 16001,
+      "firstActiveT": 1191,
+      "lastActiveT": 15684,
       "eventPhases": [
         "close-pass",
         "climb-out"
@@ -226,7 +218,6 @@
         "loading",
         "opening-start",
         "first-paint",
-        "opening-start",
         "ready",
         "viewchange",
         "opening-phase",
@@ -258,13 +249,6 @@
         },
         {
           "type": "first-paint",
-          "phase": null,
-          "reason": null,
-          "toView": null,
-          "durationS": null
-        },
-        {
-          "type": "opening-start",
           "phase": null,
           "reason": null,
           "toView": null,
@@ -320,22 +304,22 @@
       },
       "video": {
         "file": "recordings/phone-390-opening-full.webm",
-        "bytes": 1688086
+        "bytes": 1832913
       },
       "url": "/explore?town=tulum&sort=name"
     },
     "warm": {
       "opening": {
         "active": true,
-        "phase": "approach",
-        "elapsedS": 8.377,
+        "phase": "climb-out",
+        "elapsedS": 11.925,
         "durationS": 15.6,
-        "progress": 0.536974358974168,
+        "progress": 0.7644423076930719,
         "waitingForScenery": false,
         "held": false,
         "heldReason": null,
         "interruptedBy": null,
-        "pinProgress": 0.4467333333333334,
+        "pinProgress": 1,
         "pinsVisible": true,
         "restView": "city",
         "redirects": 0,
@@ -347,15 +331,15 @@
         "loading",
         "opening-start",
         "first-paint",
-        "opening-start",
         "ready",
-        "viewchange"
+        "viewchange",
+        "opening-phase"
       ],
       "phases": [],
       "cameraMoved": false,
       "video": {
         "file": "recordings/phone-390-warm-opening.webm",
-        "bytes": 1719998
+        "bytes": 1838486
       }
     },
     "interrupt_desktop": {
@@ -365,24 +349,24 @@
       },
       "before": {
         "pose": {
-          "x": -3307.932,
-          "y": 776.526,
-          "z": -1664.706,
-          "headingDeg": 115.2615,
-          "pitchDeg": -17.9178
+          "x": -226.694,
+          "y": 55.491,
+          "z": -284.583,
+          "headingDeg": 85.28,
+          "pitchDeg": -46.6044
         },
         "opening": {
           "active": true,
-          "phase": "approach",
-          "elapsedS": 6.522,
+          "phase": "close-pass",
+          "elapsedS": 10.815,
           "durationS": 15.6,
-          "progress": 0.4180833333329513,
+          "progress": 0.6932884615373153,
           "waitingForScenery": false,
           "held": false,
           "heldReason": null,
           "interruptedBy": null,
-          "pinProgress": 0,
-          "pinsVisible": false,
+          "pinProgress": 1,
+          "pinsVisible": true,
           "restView": "city",
           "redirects": 0,
           "paused": false,
@@ -391,11 +375,11 @@
       },
       "after": {
         "pose": {
-          "x": -222.769,
-          "y": 54.655,
-          "z": -299.394,
-          "headingDeg": 96.7442,
-          "pitchDeg": -46.3769
+          "x": -530.819,
+          "y": 127.72,
+          "z": -417.888,
+          "headingDeg": 85.0934,
+          "pitchDeg": -36.9101
         },
         "opening": {
           "active": false,
@@ -407,7 +391,7 @@
           "held": false,
           "heldReason": null,
           "interruptedBy": "pointer",
-          "pinProgress": 0.42638666666666664,
+          "pinProgress": 1,
           "pinsVisible": true,
           "restView": "city",
           "redirects": 0,
@@ -419,9 +403,10 @@
           "loading",
           "opening-start",
           "first-paint",
-          "opening-start",
           "ready",
           "viewchange",
+          "opening-phase",
+          "opening-phase",
           "opening-interrupted",
           "complete"
         ],
@@ -429,11 +414,11 @@
       },
       "settled": {
         "pose": {
-          "x": -222.769,
-          "y": 54.655,
-          "z": -299.394,
-          "headingDeg": 96.7442,
-          "pitchDeg": -46.3769
+          "x": -530.819,
+          "y": 127.72,
+          "z": -417.888,
+          "headingDeg": 85.0934,
+          "pitchDeg": -36.9101
         },
         "opening": {
           "active": false,
@@ -445,7 +430,7 @@
           "held": false,
           "heldReason": null,
           "interruptedBy": "pointer",
-          "pinProgress": 0.42638666666666664,
+          "pinProgress": 1,
           "pinsVisible": true,
           "restView": "city",
           "redirects": 0,
@@ -458,39 +443,41 @@
         "loading",
         "opening-start",
         "first-paint",
-        "opening-start",
         "ready",
         "viewchange",
+        "opening-phase",
+        "opening-phase",
         "opening-interrupted",
         "complete"
       ],
       "analysis": {
-        "sampleCount": 19,
-        "activeSamples": 5,
-        "activeDurationS": 5.74,
-        "maxStep": 4353.691681561522,
-        "avgStep": 1732.5898884372286,
-        "maxStationaryMs": 0,
-        "maxSpeed": 2361,
+        "sampleCount": 21,
+        "activeSamples": 7,
+        "activeDurationS": 9.98,
+        "maxStep": 7615.846068607347,
+        "avgStep": 1720.2610436578573,
+        "maxStationaryMs": 19,
+        "maxSpeed": 2537,
         "maxElapsedFreezeMs": 0,
         "elapsedRegressions": 0,
         "phases": [
-          "approach"
+          "approach",
+          "close-pass"
         ],
-        "driftAfterEnd": 3450.131205411469,
+        "driftAfterEnd": 339.82240522219837,
         "afterSamples": 13,
-        "pinsSeen": false,
+        "pinsSeen": true,
         "sawPausedDuringHidden": false,
         "sawWaiting": false,
         "waitingSamples": 0,
         "sawHeld": false,
         "maxRedirects": 0,
-        "firstActiveT": 1716,
-        "lastActiveT": 7456
+        "firstActiveT": 1398,
+        "lastActiveT": 11382
       },
       "video": {
         "file": "recordings/desktop-opening-interrupt.webm",
-        "bytes": 2406865
+        "bytes": 4012616
       }
     },
     "interrupt_phone-390": {
@@ -500,23 +487,23 @@
       },
       "before": {
         "pose": {
-          "x": -318.328,
-          "y": 117.504,
-          "z": -338.296,
-          "headingDeg": 103.9629,
-          "pitchDeg": -41.3198
+          "x": -373.646,
+          "y": 137.844,
+          "z": -357.836,
+          "headingDeg": 103.9294,
+          "pitchDeg": -38.6841
         },
         "opening": {
           "active": true,
           "phase": "approach",
-          "elapsedS": 8.405,
+          "elapsedS": 8.23,
           "durationS": 15.6,
-          "progress": 0.5388076923071192,
+          "progress": 0.5275769230780692,
           "waitingForScenery": false,
           "held": false,
           "heldReason": null,
           "interruptedBy": null,
-          "pinProgress": 0.863612121212121,
+          "pinProgress": 0.740339393939394,
           "pinsVisible": true,
           "restView": "city",
           "redirects": 0,
@@ -526,11 +513,11 @@
       },
       "after": {
         "pose": {
-          "x": -215.319,
-          "y": 67.53,
-          "z": -299.146,
-          "headingDeg": 86.6962,
-          "pitchDeg": -47.0797
+          "x": -212.858,
+          "y": 67.069,
+          "z": -307.907,
+          "headingDeg": 95.686,
+          "pitchDeg": -46.8843
         },
         "opening": {
           "active": false,
@@ -554,10 +541,8 @@
           "loading",
           "opening-start",
           "first-paint",
-          "opening-start",
           "ready",
           "viewchange",
-          "opening-phase",
           "opening-interrupted",
           "complete"
         ],
@@ -565,11 +550,11 @@
       },
       "settled": {
         "pose": {
-          "x": -215.319,
-          "y": 67.53,
-          "z": -299.146,
-          "headingDeg": 86.6962,
-          "pitchDeg": -47.0797
+          "x": -212.858,
+          "y": 67.069,
+          "z": -307.907,
+          "headingDeg": 95.686,
+          "pitchDeg": -46.8843
         },
         "opening": {
           "active": false,
@@ -594,40 +579,38 @@
         "loading",
         "opening-start",
         "first-paint",
-        "opening-start",
         "ready",
         "viewchange",
-        "opening-phase",
         "opening-interrupted",
         "complete"
       ],
       "analysis": {
-        "sampleCount": 26,
+        "sampleCount": 25,
         "activeSamples": 8,
-        "activeDurationS": 7.8,
-        "maxStep": 7112.45771758715,
-        "avgStep": 1647.1006666358414,
+        "activeDurationS": 7.57,
+        "maxStep": 6432.492462548403,
+        "avgStep": 1634.0055216769833,
         "maxStationaryMs": 0,
-        "maxSpeed": 5103,
+        "maxSpeed": 4933,
         "maxElapsedFreezeMs": 0,
         "elapsedRegressions": 0,
         "phases": [
           "approach"
         ],
-        "driftAfterEnd": 120.99990602062464,
-        "afterSamples": 17,
+        "driftAfterEnd": 182.63292860270298,
+        "afterSamples": 16,
         "pinsSeen": true,
         "sawPausedDuringHidden": false,
         "sawWaiting": false,
         "waitingSamples": 0,
         "sawHeld": false,
         "maxRedirects": 0,
-        "firstActiveT": 1174,
-        "lastActiveT": 8970
+        "firstActiveT": 1319,
+        "lastActiveT": 8892
       },
       "video": {
         "file": "recordings/phone-390-opening-interrupt.webm",
-        "bytes": 1595233
+        "bytes": 1357492
       }
     },
     "redirect_desktop-early": {
@@ -635,9 +618,9 @@
       "beforeClick": {
         "active": true,
         "phase": "approach",
-        "elapsedS": 4.209,
+        "elapsedS": 1.5,
         "durationS": 15.6,
-        "progress": 0.26982051282070385,
+        "progress": 0.09615384615384616,
         "waitingForScenery": false,
         "held": false,
         "heldReason": null,
@@ -653,15 +636,15 @@
         "opening": {
           "active": true,
           "phase": "redirect",
-          "elapsedS": 5.538,
-          "durationS": 8.044538573586893,
-          "progress": 0.6884422206870732,
+          "elapsedS": 6.252,
+          "durationS": 12.37867076307023,
+          "progress": 0.5050703843458033,
           "waitingForScenery": false,
           "held": false,
           "heldReason": null,
           "interruptedBy": null,
-          "pinProgress": 1,
-          "pinsVisible": true,
+          "pinProgress": 0,
+          "pinsVisible": false,
           "restView": "listing",
           "redirects": 1,
           "paused": false,
@@ -669,7 +652,6 @@
         },
         "selected": "404-tulum",
         "events": [
-          "opening-start",
           "opening-start",
           "opening-redirect"
         ]
@@ -705,14 +687,7 @@
           "durationS": null
         },
         {
-          "type": "opening-start",
-          "phase": null,
-          "reason": null,
-          "toView": null,
-          "durationS": null
-        },
-        {
-          "type": "ready",
+          "type": "selectionchange",
           "phase": null,
           "reason": null,
           "toView": null,
@@ -726,14 +701,14 @@
           "durationS": null
         },
         {
-          "type": "selectionchange",
+          "type": "opening-redirect",
           "phase": null,
           "reason": null,
           "toView": null,
           "durationS": null
         },
         {
-          "type": "opening-redirect",
+          "type": "ready",
           "phase": null,
           "reason": null,
           "toView": null,
@@ -752,43 +727,36 @@
           "reason": null,
           "toView": null,
           "durationS": null
-        },
-        {
-          "type": "complete",
-          "phase": null,
-          "reason": null,
-          "toView": null,
-          "durationS": null
         }
       ],
       "analysis": {
-        "sampleCount": 13,
-        "activeSamples": 9,
-        "activeDurationS": 14.44,
-        "maxStep": 8040.931896484324,
-        "avgStep": 1586.5319985344192,
+        "sampleCount": 10,
+        "activeSamples": 8,
+        "activeDurationS": 12.5,
+        "maxStep": 5432.354382381271,
+        "avgStep": 1642.8427735329228,
         "maxStationaryMs": 0,
-        "maxSpeed": 2548,
+        "maxSpeed": 2292,
         "maxElapsedFreezeMs": 0,
-        "elapsedRegressions": 1,
+        "elapsedRegressions": 0,
         "phases": [
           "approach",
           "redirect"
         ],
-        "driftAfterEnd": 8.497802186447851,
-        "afterSamples": 3,
+        "driftAfterEnd": 5.542847102347291,
+        "afterSamples": 1,
         "pinsSeen": true,
         "sawPausedDuringHidden": false,
         "sawWaiting": false,
         "waitingSamples": 0,
         "sawHeld": false,
         "maxRedirects": 1,
-        "firstActiveT": 1576,
-        "lastActiveT": 16020
+        "firstActiveT": 1413,
+        "lastActiveT": 13908
       },
       "video": {
         "file": "recordings/desktop-opening-early-redirect.webm",
-        "bytes": 2449163
+        "bytes": 1881238
       },
       "url": "/explore?town=tulum&sort=name&dev=404-tulum"
     },
@@ -796,194 +764,10 @@
       "slug": "404-tulum",
       "beforeClick": {
         "active": true,
-        "phase": "climb-out",
-        "elapsedS": 13.378,
-        "durationS": 15.6,
-        "progress": 0.8575448717950628,
-        "waitingForScenery": false,
-        "held": false,
-        "heldReason": null,
-        "interruptedBy": null,
-        "pinProgress": 1,
-        "pinsVisible": true,
-        "restView": "city",
-        "redirects": 0,
-        "paused": false,
-        "reducedMotion": false
-      },
-      "afterClick": {
-        "opening": {
-          "active": false,
-          "phase": "end",
-          "elapsedS": 2.2,
-          "durationS": 2.2,
-          "progress": 1,
-          "waitingForScenery": false,
-          "held": false,
-          "heldReason": null,
-          "interruptedBy": null,
-          "pinProgress": 0,
-          "pinsVisible": false,
-          "restView": "listing",
-          "redirects": 1,
-          "paused": false,
-          "reducedMotion": false
-        },
-        "selected": "404-tulum",
-        "events": [
-          "opening-start",
-          "opening-start",
-          "opening-phase",
-          "opening-phase",
-          "opening-redirect",
-          "opening-end"
-        ]
-      },
-      "eventPhases": [
-        "close-pass",
-        "climb-out"
-      ],
-      "eventLog": [
-        {
-          "type": "mount",
-          "phase": null,
-          "reason": null,
-          "toView": null,
-          "durationS": null
-        },
-        {
-          "type": "loading",
-          "phase": null,
-          "reason": null,
-          "toView": null,
-          "durationS": null
-        },
-        {
-          "type": "opening-start",
-          "phase": null,
-          "reason": null,
-          "toView": null,
-          "durationS": null
-        },
-        {
-          "type": "first-paint",
-          "phase": null,
-          "reason": null,
-          "toView": null,
-          "durationS": null
-        },
-        {
-          "type": "opening-start",
-          "phase": null,
-          "reason": null,
-          "toView": null,
-          "durationS": null
-        },
-        {
-          "type": "ready",
-          "phase": null,
-          "reason": null,
-          "toView": null,
-          "durationS": null
-        },
-        {
-          "type": "viewchange",
-          "phase": null,
-          "reason": null,
-          "toView": null,
-          "durationS": null
-        },
-        {
-          "type": "opening-phase",
-          "phase": "close-pass",
-          "reason": null,
-          "toView": null,
-          "durationS": null
-        },
-        {
-          "type": "opening-phase",
-          "phase": "climb-out",
-          "reason": null,
-          "toView": null,
-          "durationS": null
-        },
-        {
-          "type": "selectionchange",
-          "phase": null,
-          "reason": null,
-          "toView": null,
-          "durationS": null
-        },
-        {
-          "type": "opening-redirect",
-          "phase": null,
-          "reason": null,
-          "toView": null,
-          "durationS": null
-        },
-        {
-          "type": "complete",
-          "phase": null,
-          "reason": null,
-          "toView": null,
-          "durationS": null
-        },
-        {
-          "type": "opening-end",
-          "phase": null,
-          "reason": "complete",
-          "toView": null,
-          "durationS": null
-        },
-        {
-          "type": "viewchange",
-          "phase": null,
-          "reason": null,
-          "toView": null,
-          "durationS": null
-        }
-      ],
-      "analysis": {
-        "sampleCount": 14,
-        "activeSamples": 10,
-        "activeDurationS": 17.83,
-        "maxStep": 5443.976347929701,
-        "avgStep": 1552.6312236971773,
-        "maxStationaryMs": 0,
-        "maxSpeed": 3018,
-        "maxElapsedFreezeMs": 0,
-        "elapsedRegressions": 1,
-        "phases": [
-          "approach",
-          "close-pass",
-          "climb-out",
-          "redirect"
-        ],
-        "driftAfterEnd": 4.89552387390759,
-        "afterSamples": 3,
-        "pinsSeen": true,
-        "sawPausedDuringHidden": false,
-        "sawWaiting": false,
-        "waitingSamples": 0,
-        "sawHeld": false,
-        "maxRedirects": 1,
-        "firstActiveT": 1480,
-        "lastActiveT": 19306
-      },
-      "video": {
-        "file": "recordings/desktop-opening-late-redirect.webm",
-        "bytes": 2496792
-      },
-      "url": "/explore?town=tulum&sort=name&dev=404-tulum"
-    },
-    "redirect_phone-390-early": {
-      "slug": "404-tulum",
-      "beforeClick": {
-        "active": true,
         "phase": "close-pass",
-        "elapsedS": 9.275,
+        "elapsedS": 10.776,
         "durationS": 15.6,
-        "progress": 0.5945384615392256,
+        "progress": 0.6907499999992359,
         "waitingForScenery": false,
         "held": false,
         "heldReason": null,
@@ -999,9 +783,9 @@
         "opening": {
           "active": true,
           "phase": "redirect",
-          "elapsedS": 2.328,
-          "durationS": 5.529199999988078,
-          "progress": 0.4209831440340552,
+          "elapsedS": 15.6,
+          "durationS": 15.6,
+          "progress": 1,
           "waitingForScenery": false,
           "held": false,
           "heldReason": null,
@@ -1015,7 +799,6 @@
         },
         "selected": "404-tulum",
         "events": [
-          "opening-start",
           "opening-start",
           "opening-phase",
           "opening-redirect"
@@ -1054,13 +837,6 @@
           "durationS": null
         },
         {
-          "type": "opening-start",
-          "phase": null,
-          "reason": null,
-          "toView": null,
-          "durationS": null
-        },
-        {
           "type": "ready",
           "phase": null,
           "reason": null,
@@ -1096,7 +872,155 @@
           "durationS": null
         },
         {
+          "type": "opening-end",
+          "phase": null,
+          "reason": "complete",
+          "toView": null,
+          "durationS": null
+        },
+        {
+          "type": "viewchange",
+          "phase": null,
+          "reason": null,
+          "toView": null,
+          "durationS": null
+        },
+        {
           "type": "complete",
+          "phase": null,
+          "reason": null,
+          "toView": null,
+          "durationS": null
+        }
+      ],
+      "analysis": {
+        "sampleCount": 12,
+        "activeSamples": 9,
+        "activeDurationS": 15.79,
+        "maxStep": 7570.851513209925,
+        "avgStep": 1579.5895009800422,
+        "maxStationaryMs": 0,
+        "maxSpeed": 2318,
+        "maxElapsedFreezeMs": 0,
+        "elapsedRegressions": 0,
+        "phases": [
+          "approach",
+          "redirect"
+        ],
+        "driftAfterEnd": 50.8311415767932,
+        "afterSamples": 2,
+        "pinsSeen": true,
+        "sawPausedDuringHidden": false,
+        "sawWaiting": false,
+        "waitingSamples": 0,
+        "sawHeld": false,
+        "maxRedirects": 1,
+        "firstActiveT": 1612,
+        "lastActiveT": 17404
+      },
+      "video": {
+        "file": "recordings/desktop-opening-late-redirect.webm",
+        "bytes": 2436811
+      },
+      "url": "/explore?town=tulum&sort=name&dev=404-tulum"
+    },
+    "redirect_phone-390-early": {
+      "slug": "404-tulum",
+      "beforeClick": {
+        "active": true,
+        "phase": "approach",
+        "elapsedS": 3.058,
+        "durationS": 15.6,
+        "progress": 0.1960384615396078,
+        "waitingForScenery": false,
+        "held": false,
+        "heldReason": null,
+        "interruptedBy": null,
+        "pinProgress": 0,
+        "pinsVisible": false,
+        "restView": "city",
+        "redirects": 0,
+        "paused": false,
+        "reducedMotion": false
+      },
+      "afterClick": {
+        "opening": {
+          "active": false,
+          "phase": "end",
+          "elapsedS": 9.776280966590623,
+          "durationS": 9.776280966590623,
+          "progress": 1,
+          "waitingForScenery": false,
+          "held": false,
+          "heldReason": null,
+          "interruptedBy": null,
+          "pinProgress": 0,
+          "pinsVisible": false,
+          "restView": "listing",
+          "redirects": 1,
+          "paused": false,
+          "reducedMotion": false
+        },
+        "selected": "404-tulum",
+        "events": [
+          "opening-start",
+          "opening-redirect",
+          "opening-end"
+        ]
+      },
+      "eventPhases": [],
+      "eventLog": [
+        {
+          "type": "mount",
+          "phase": null,
+          "reason": null,
+          "toView": null,
+          "durationS": null
+        },
+        {
+          "type": "loading",
+          "phase": null,
+          "reason": null,
+          "toView": null,
+          "durationS": null
+        },
+        {
+          "type": "opening-start",
+          "phase": null,
+          "reason": null,
+          "toView": null,
+          "durationS": null
+        },
+        {
+          "type": "first-paint",
+          "phase": null,
+          "reason": null,
+          "toView": null,
+          "durationS": null
+        },
+        {
+          "type": "ready",
+          "phase": null,
+          "reason": null,
+          "toView": null,
+          "durationS": null
+        },
+        {
+          "type": "viewchange",
+          "phase": null,
+          "reason": null,
+          "toView": null,
+          "durationS": null
+        },
+        {
+          "type": "selectionchange",
+          "phase": null,
+          "reason": null,
+          "toView": null,
+          "durationS": null
+        },
+        {
+          "type": "opening-redirect",
           "phase": null,
           "reason": null,
           "toView": null,
@@ -1115,37 +1039,43 @@
           "reason": null,
           "toView": null,
           "durationS": null
+        },
+        {
+          "type": "complete",
+          "phase": null,
+          "reason": null,
+          "toView": null,
+          "durationS": null
         }
       ],
       "analysis": {
-        "sampleCount": 20,
-        "activeSamples": 16,
-        "activeDurationS": 14.79,
-        "maxStep": 5488.383729581779,
-        "avgStep": 922.173289822627,
+        "sampleCount": 15,
+        "activeSamples": 10,
+        "activeDurationS": 10.21,
+        "maxStep": 7045.02447639907,
+        "avgStep": 1419.457616391526,
         "maxStationaryMs": 0,
-        "maxSpeed": 6413,
+        "maxSpeed": 6201,
         "maxElapsedFreezeMs": 0,
-        "elapsedRegressions": 1,
+        "elapsedRegressions": 0,
         "phases": [
           "approach",
-          "close-pass",
           "redirect"
         ],
-        "driftAfterEnd": 181.59834446657266,
-        "afterSamples": 3,
+        "driftAfterEnd": 3.2871845095764707,
+        "afterSamples": 4,
         "pinsSeen": true,
         "sawPausedDuringHidden": false,
         "sawWaiting": false,
         "waitingSamples": 0,
         "sawHeld": false,
         "maxRedirects": 1,
-        "firstActiveT": 1215,
-        "lastActiveT": 16003
+        "firstActiveT": 1134,
+        "lastActiveT": 11343
       },
       "video": {
         "file": "recordings/phone-390-opening-early-redirect.webm",
-        "bytes": 1120924
+        "bytes": 711935
       },
       "url": "/explore?town=tulum&sort=name&dev=404-tulum"
     },
@@ -1153,10 +1083,10 @@
       "slug": "404-tulum",
       "beforeClick": {
         "active": true,
-        "phase": "climb-out",
-        "elapsedS": 12.13,
+        "phase": "close-pass",
+        "elapsedS": 9.77,
         "durationS": 15.6,
-        "progress": 0.7775641025641026,
+        "progress": 0.6262820512820513,
         "waitingForScenery": false,
         "held": false,
         "heldReason": null,
@@ -1172,9 +1102,9 @@
         "opening": {
           "active": true,
           "phase": "redirect",
-          "elapsedS": 2.526,
-          "durationS": 2.52629999999702,
-          "progress": 1,
+          "elapsedS": 12.326,
+          "durationS": 15.6,
+          "progress": 0.7901410256402615,
           "waitingForScenery": false,
           "held": false,
           "heldReason": null,
@@ -1189,15 +1119,12 @@
         "selected": "404-tulum",
         "events": [
           "opening-start",
-          "opening-start",
-          "opening-phase",
           "opening-phase",
           "opening-redirect"
         ]
       },
       "eventPhases": [
-        "close-pass",
-        "climb-out"
+        "close-pass"
       ],
       "eventLog": [
         {
@@ -1229,13 +1156,6 @@
           "durationS": null
         },
         {
-          "type": "opening-start",
-          "phase": null,
-          "reason": null,
-          "toView": null,
-          "durationS": null
-        },
-        {
           "type": "ready",
           "phase": null,
           "reason": null,
@@ -1252,13 +1172,6 @@
         {
           "type": "opening-phase",
           "phase": "close-pass",
-          "reason": null,
-          "toView": null,
-          "durationS": null
-        },
-        {
-          "type": "opening-phase",
-          "phase": "climb-out",
           "reason": null,
           "toView": null,
           "durationS": null
@@ -1301,34 +1214,33 @@
       ],
       "analysis": {
         "sampleCount": 19,
-        "activeSamples": 15,
-        "activeDurationS": 15.52,
-        "maxStep": 7026.66038129416,
-        "avgStep": 1039.8134961302142,
+        "activeSamples": 14,
+        "activeDurationS": 15,
+        "maxStep": 6344.648454163163,
+        "avgStep": 1071.4715603595957,
         "maxStationaryMs": 0,
-        "maxSpeed": 4559,
+        "maxSpeed": 5719,
         "maxElapsedFreezeMs": 0,
-        "elapsedRegressions": 1,
+        "elapsedRegressions": 0,
         "phases": [
           "approach",
           "close-pass",
-          "climb-out",
           "redirect"
         ],
-        "driftAfterEnd": 12.232597434723264,
-        "afterSamples": 3,
+        "driftAfterEnd": 82.44806276074635,
+        "afterSamples": 4,
         "pinsSeen": true,
         "sawPausedDuringHidden": false,
         "sawWaiting": false,
         "waitingSamples": 0,
         "sawHeld": false,
         "maxRedirects": 1,
-        "firstActiveT": 1170,
-        "lastActiveT": 16689
+        "firstActiveT": 1235,
+        "lastActiveT": 16238
       },
       "video": {
         "file": "recordings/phone-390-opening-late-redirect.webm",
-        "bytes": 1304205
+        "bytes": 1083198
       },
       "url": "/explore?town=tulum&sort=name&dev=404-tulum"
     },
@@ -1349,11 +1261,11 @@
         "pitchDeg": -26
       },
       "spread": 0,
-      "spanMs": 10545,
-      "samples": 11,
+      "spanMs": 10631,
+      "samples": 9,
       "video": {
         "file": "recordings/phone-390-reduced-motion.webm",
-        "bytes": 535394
+        "bytes": 483439
       }
     },
     "hiddenTab": {
@@ -1361,9 +1273,9 @@
         "opening": {
           "active": true,
           "phase": "approach",
-          "elapsedS": 6.202,
+          "elapsedS": 4.207,
           "durationS": 15.6,
-          "progress": 0.3975384615380795,
+          "progress": 0.2696474358974359,
           "waitingForScenery": false,
           "held": false,
           "heldReason": null,
@@ -1376,75 +1288,75 @@
           "reducedMotion": false
         },
         "pose": {
-          "x": -3234.275,
-          "y": 759.86,
-          "z": -1618.134,
-          "headingDeg": 114.9978,
-          "pitchDeg": -18.0007
+          "x": -6732.007,
+          "y": 1622.498,
+          "z": -4489.991,
+          "headingDeg": 126.0081,
+          "pitchDeg": -15.6769
         },
-        "draws": 152
+        "draws": 66
       },
       "hidden1": {
         "opening": {
           "active": true,
-          "phase": "close-pass",
-          "elapsedS": 10.841,
+          "phase": "approach",
+          "elapsedS": 6.742,
           "durationS": 15.6,
-          "progress": 0.6949358974358975,
+          "progress": 0.43218589743551533,
           "waitingForScenery": false,
           "held": false,
           "heldReason": null,
           "interruptedBy": null,
-          "pinProgress": 1,
-          "pinsVisible": true,
+          "pinProgress": 0,
+          "pinsVisible": false,
           "restView": "city",
           "redirects": 0,
           "paused": true,
           "reducedMotion": false
         },
-        "draws": 508,
+        "draws": 149,
         "drawsHidden": 0
       },
       "hidden2": {
         "opening": {
           "active": true,
-          "phase": "close-pass",
-          "elapsedS": 10.841,
+          "phase": "approach",
+          "elapsedS": 6.742,
           "durationS": 15.6,
-          "progress": 0.6949358974358975,
+          "progress": 0.43218589743551533,
           "waitingForScenery": false,
           "held": false,
           "heldReason": null,
           "interruptedBy": null,
-          "pinProgress": 1,
-          "pinsVisible": true,
+          "pinProgress": 0,
+          "pinsVisible": false,
           "restView": "city",
           "redirects": 0,
           "paused": true,
           "reducedMotion": false
         },
         "pose": {
-          "x": -226.694,
-          "y": 55.491,
-          "z": -284.58,
-          "headingDeg": 85.2772,
-          "pitchDeg": -46.6044
+          "x": -3222.697,
+          "y": 757.223,
+          "z": -1610.874,
+          "headingDeg": 114.9563,
+          "pitchDeg": -18.0138
         },
-        "draws": 508,
+        "draws": 149,
         "drawsHidden": 0
       },
       "resumed": {
         "opening": {
           "active": true,
-          "phase": "climb-out",
-          "elapsedS": 11.821,
+          "phase": "approach",
+          "elapsedS": 9.199,
           "durationS": 15.6,
-          "progress": 0.7577435897433987,
+          "progress": 0.5896794871775768,
           "waitingForScenery": false,
           "held": false,
           "heldReason": null,
           "interruptedBy": null,
-          "pinProgress": 1,
+          "pinProgress": 0.5034533333333333,
           "pinsVisible": true,
           "restView": "city",
           "redirects": 0,
@@ -1452,17 +1364,17 @@
           "reducedMotion": false
         },
         "pose": {
-          "x": -223.125,
-          "y": 55.125,
-          "z": -268.517,
-          "headingDeg": 72.0071,
-          "pitchDeg": -45.9648
+          "x": -499.959,
+          "y": 154.482,
+          "z": -399.983,
+          "headingDeg": 104.3064,
+          "pitchDeg": -34.0156
         },
-        "draws": 633
+        "draws": 309
       },
       "video": {
         "file": "recordings/desktop-hidden-tab.webm",
-        "bytes": 1659455
+        "bytes": 1253900
       }
     },
     "stallHold": {
@@ -1470,9 +1382,9 @@
         "opening": {
           "active": true,
           "phase": "approach",
-          "elapsedS": 6.078,
+          "elapsedS": 6.145,
           "durationS": 15.6,
-          "progress": 0.38960897435935643,
+          "progress": 0.3938910256402615,
           "waitingForScenery": true,
           "held": false,
           "heldReason": null,
@@ -1498,9 +1410,9 @@
         "opening": {
           "active": true,
           "phase": "approach",
-          "elapsedS": 6.078,
+          "elapsedS": 6.145,
           "durationS": 15.6,
-          "progress": 0.38960897435935643,
+          "progress": 0.3938910256402615,
           "waitingForScenery": true,
           "held": false,
           "heldReason": null,
@@ -1578,13 +1490,6 @@
           "durationS": null
         },
         {
-          "type": "opening-start",
-          "phase": null,
-          "reason": null,
-          "toView": null,
-          "durationS": null
-        },
-        {
           "type": "ready-degraded",
           "phase": null,
           "reason": null,
@@ -1615,14 +1520,14 @@
       ],
       "eventPhases": [],
       "analysis": {
-        "sampleCount": 246,
-        "activeSamples": 242,
-        "activeDurationS": 16.56,
-        "maxStep": 693.1615241348878,
-        "avgStep": 40.00852984686216,
-        "maxStationaryMs": 11157,
-        "maxSpeed": 3938,
-        "maxElapsedFreezeMs": 11157,
+        "sampleCount": 243,
+        "activeSamples": 239,
+        "activeDurationS": 16.48,
+        "maxStep": 666.3202398591833,
+        "avgStep": 40.608198410950536,
+        "maxStationaryMs": 10901,
+        "maxSpeed": 3034,
+        "maxElapsedFreezeMs": 11063,
         "elapsedRegressions": 0,
         "phases": [
           "approach"
@@ -1632,16 +1537,16 @@
         "pinsSeen": false,
         "sawPausedDuringHidden": false,
         "sawWaiting": true,
-        "waitingSamples": 222,
+        "waitingSamples": 217,
         "sawHeld": false,
         "maxRedirects": 0,
-        "firstActiveT": 1454,
-        "lastActiveT": 18009
+        "firstActiveT": 1353,
+        "lastActiveT": 17832
       },
-      "tileCount": 36,
+      "tileCount": 37,
       "video": {
         "file": "recordings/desktop-stall-hold.webm",
-        "bytes": 2023711
+        "bytes": 2003625
       }
     },
     "stallFailure": {
@@ -1649,9 +1554,9 @@
         "opening": {
           "active": false,
           "phase": "held",
-          "elapsedS": 7.742,
+          "elapsedS": 8.107,
           "durationS": 15.6,
-          "progress": 0.4962564102560282,
+          "progress": 0.5196666666674309,
           "waitingForScenery": false,
           "held": true,
           "heldReason": "failed-priority",
@@ -1692,15 +1597,7 @@
           "0_5",
           "2_6",
           "5_2",
-          "1_6",
-          "5_3",
-          "3_6",
-          "5_4",
-          "5_1",
-          "4_6",
-          "5_5",
-          "2_0",
-          "1_0"
+          "1_6"
         ],
         "loaded": 0,
         "retry": {
@@ -1709,15 +1606,15 @@
           "top": 440
         },
         "retryHit": true,
-        "loadText": "36 sectors failed to load — holding the broader view"
+        "loadText": "28 sectors failed to load — holding the broader view"
       },
       "after": {
         "opening": {
           "active": false,
           "phase": "held",
-          "elapsedS": 13.52,
+          "elapsedS": 15.6,
           "durationS": 15.6,
-          "progress": 0.8666730769226949,
+          "progress": 1,
           "waitingForScenery": false,
           "held": true,
           "heldReason": "failed-priority",
@@ -1732,7 +1629,7 @@
         "status": "complete",
         "live": true,
         "failed": [],
-        "loaded": 28,
+        "loaded": 56,
         "rows": 12,
         "selected": "",
         "events": [
@@ -1740,7 +1637,6 @@
           "loading",
           "opening-start",
           "first-paint",
-          "opening-start",
           "ready-degraded",
           "ready",
           "viewchange",
@@ -1749,10 +1645,10 @@
           "retry"
         ]
       },
-      "blockedRequests": 166,
+      "blockedRequests": 155,
       "video": {
         "file": "recordings/desktop-stall-failure-retry.webm",
-        "bytes": 1697134
+        "bytes": 2295585
       }
     }
   },
@@ -1765,17 +1661,17 @@
     {
       "label": "desktop: complete real-time WebM recorded from navigation",
       "pass": true,
-      "detail": "{\"file\":\"recordings/desktop-opening-full.webm\",\"bytes\":2553193}"
+      "detail": "{\"file\":\"recordings/desktop-opening-full.webm\",\"bytes\":2760108}"
     },
     {
       "label": "desktop: opening-start → approach/close-pass/climb-out → opening-end observed",
       "pass": true,
-      "detail": "{\"eventPhases\":[\"close-pass\",\"climb-out\"],\"events\":[\"opening-start\",\"opening-start\",\"viewchange\",\"opening-phase:close-pass\",\"opening-phase:climb-out\",\"opening-end:complete\"]}"
+      "detail": "{\"eventPhases\":[\"close-pass\",\"climb-out\"],\"events\":[\"opening-start\",\"viewchange\",\"opening-phase:close-pass\",\"opening-phase:climb-out\",\"opening-end:complete\"]}"
     },
     {
       "label": "desktop: opening is bounded (~15.6s) and finite",
       "pass": true,
-      "detail": "13.81s active over 8 frames"
+      "detail": "13.69s active over 8 frames"
     },
     {
       "label": "desktop: opening clock advances with no interior pause (software frame sampling)",
@@ -1800,22 +1696,22 @@
     {
       "label": "390px: complete real-time WebM recorded from navigation",
       "pass": true,
-      "detail": "{\"file\":\"recordings/phone-390-opening-full.webm\",\"bytes\":1688086}"
+      "detail": "{\"file\":\"recordings/phone-390-opening-full.webm\",\"bytes\":1832913}"
     },
     {
       "label": "390px: opening-start → approach/close-pass/climb-out → opening-end observed",
       "pass": true,
-      "detail": "{\"eventPhases\":[\"close-pass\",\"climb-out\"],\"events\":[\"opening-start\",\"opening-start\",\"viewchange\",\"opening-phase:close-pass\",\"opening-phase:climb-out\",\"opening-end:complete\"]}"
+      "detail": "{\"eventPhases\":[\"close-pass\",\"climb-out\"],\"events\":[\"opening-start\",\"viewchange\",\"opening-phase:close-pass\",\"opening-phase:climb-out\",\"opening-end:complete\"]}"
     },
     {
       "label": "390px: opening bounded and finite",
       "pass": true,
-      "detail": "14.83s"
+      "detail": "14.49s"
     },
     {
       "label": "390px: opening clock advances with no interior pause (software frame sampling)",
       "pass": true,
-      "detail": "{\"maxElapsedFreezeMs\":0,\"elapsedRegressions\":0,\"activeSamples\":14}"
+      "detail": "{\"maxElapsedFreezeMs\":0,\"elapsedRegressions\":0,\"activeSamples\":13}"
     },
     {
       "label": "390px: finite end, camera stays at rest with no idle loop",
@@ -1835,12 +1731,12 @@
     {
       "label": "warm revisit starts the bounded opening (no restore from stored session pose)",
       "pass": true,
-      "detail": "{\"elapsed\":8.377,\"duration\":15.6,\"phase\":\"approach\"}"
+      "detail": "{\"elapsed\":11.925,\"duration\":15.6,\"phase\":\"climb-out\"}"
     },
     {
       "label": "warm revisit clip recorded",
       "pass": true,
-      "detail": "{\"file\":\"recordings/phone-390-warm-opening.webm\",\"bytes\":1719998}"
+      "detail": "{\"file\":\"recordings/phone-390-warm-opening.webm\",\"bytes\":1838486}"
     },
     {
       "label": "warm revisit raises no page errors",
@@ -1850,17 +1746,17 @@
     {
       "label": "desktop: canvas gesture interrupts the opening (opening-interrupted, active false, live)",
       "pass": true,
-      "detail": "{\"before\":\"approach\",\"after\":{\"active\":false,\"phase\":\"interrupted\",\"elapsedS\":0,\"durationS\":15.6,\"progress\":0,\"waitingForScenery\":false,\"held\":false,\"heldReason\":null,\"interruptedBy\":\"pointer\",\"pinProgress\":0.42638666666666664,\"pinsVisible\":true,\"restView\":\"city\",\"redirects\":0,\"paused\":false,\"reducedMotion\":false},\"live\":true}"
+      "detail": "{\"before\":\"close-pass\",\"after\":{\"active\":false,\"phase\":\"interrupted\",\"elapsedS\":0,\"durationS\":15.6,\"progress\":0,\"waitingForScenery\":false,\"held\":false,\"heldReason\":null,\"interruptedBy\":\"pointer\",\"pinProgress\":1,\"pinsVisible\":true,\"restView\":\"city\",\"redirects\":0,\"paused\":false,\"reducedMotion\":false},\"live\":true}"
     },
     {
       "label": "desktop: interrupted pose settles where the gesture left it (no jump to rest/continuation)",
       "pass": true,
-      "detail": "{\"before\":{\"x\":-3307.932,\"y\":776.526,\"z\":-1664.706,\"headingDeg\":115.2615,\"pitchDeg\":-17.9178},\"after\":{\"x\":-222.769,\"y\":54.655,\"z\":-299.394,\"headingDeg\":96.7442,\"pitchDeg\":-46.3769},\"settled\":{\"x\":-222.769,\"y\":54.655,\"z\":-299.394,\"headingDeg\":96.7442,\"pitchDeg\":-46.3769}}"
+      "detail": "{\"before\":{\"x\":-226.694,\"y\":55.491,\"z\":-284.583,\"headingDeg\":85.28,\"pitchDeg\":-46.6044},\"after\":{\"x\":-530.819,\"y\":127.72,\"z\":-417.888,\"headingDeg\":85.0934,\"pitchDeg\":-36.9101},\"settled\":{\"x\":-530.819,\"y\":127.72,\"z\":-417.888,\"headingDeg\":85.0934,\"pitchDeg\":-36.9101}}"
     },
     {
       "label": "desktop: interruption clip recorded",
       "pass": true,
-      "detail": "{\"file\":\"recordings/desktop-opening-interrupt.webm\",\"bytes\":2406865}"
+      "detail": "{\"file\":\"recordings/desktop-opening-interrupt.webm\",\"bytes\":4012616}"
     },
     {
       "label": "desktop: interruption raises no page errors",
@@ -1875,12 +1771,12 @@
     {
       "label": "phone-390: interrupted pose settles where the gesture left it (no jump to rest/continuation)",
       "pass": true,
-      "detail": "{\"before\":{\"x\":-318.328,\"y\":117.504,\"z\":-338.296,\"headingDeg\":103.9629,\"pitchDeg\":-41.3198},\"after\":{\"x\":-215.319,\"y\":67.53,\"z\":-299.146,\"headingDeg\":86.6962,\"pitchDeg\":-47.0797},\"settled\":{\"x\":-215.319,\"y\":67.53,\"z\":-299.146,\"headingDeg\":86.6962,\"pitchDeg\":-47.0797}}"
+      "detail": "{\"before\":{\"x\":-373.646,\"y\":137.844,\"z\":-357.836,\"headingDeg\":103.9294,\"pitchDeg\":-38.6841},\"after\":{\"x\":-212.858,\"y\":67.069,\"z\":-307.907,\"headingDeg\":95.686,\"pitchDeg\":-46.8843},\"settled\":{\"x\":-212.858,\"y\":67.069,\"z\":-307.907,\"headingDeg\":95.686,\"pitchDeg\":-46.8843}}"
     },
     {
       "label": "phone-390: interruption clip recorded",
       "pass": true,
-      "detail": "{\"file\":\"recordings/phone-390-opening-interrupt.webm\",\"bytes\":1595233}"
+      "detail": "{\"file\":\"recordings/phone-390-opening-interrupt.webm\",\"bytes\":1357492}"
     },
     {
       "label": "phone-390: interruption raises no page errors",
@@ -1890,17 +1786,17 @@
     {
       "label": "desktop-early: selection during opening issues opening-redirect (not a skip/interrupt)",
       "pass": true,
-      "detail": "{\"before\":\"approach\",\"after\":{\"active\":true,\"phase\":\"redirect\",\"elapsedS\":5.538,\"durationS\":8.044538573586893,\"progress\":0.6884422206870732,\"waitingForScenery\":false,\"held\":false,\"heldReason\":null,\"interruptedBy\":null,\"pinProgress\":1,\"pinsVisible\":true,\"restView\":\"listing\",\"redirects\":1,\"paused\":false,\"reducedMotion\":false},\"events\":[\"opening-start\",\"opening-start\",\"opening-redirect\"]}"
+      "detail": "{\"before\":\"approach\",\"after\":{\"active\":true,\"phase\":\"redirect\",\"elapsedS\":6.252,\"durationS\":12.37867076307023,\"progress\":0.5050703843458033,\"waitingForScenery\":false,\"held\":false,\"heldReason\":null,\"interruptedBy\":null,\"pinProgress\":0,\"pinsVisible\":false,\"restView\":\"listing\",\"redirects\":1,\"paused\":false,\"reducedMotion\":false},\"events\":[\"opening-start\",\"opening-redirect\"]}"
     },
     {
       "label": "desktop-early: redirected opening continues and ends on its own with one redirect and no interruption",
       "pass": true,
-      "detail": "{\"afterActive\":true,\"final\":false,\"end\":true,\"redirects\":[{\"type\":\"opening-redirect\",\"phase\":null,\"reason\":null,\"toView\":null,\"durationS\":null}],\"interrupted\":false,\"events\":[\"opening-start\",\"opening-start\",\"viewchange\",\"opening-redirect\",\"opening-end:complete\",\"viewchange\"]}"
+      "detail": "{\"afterActive\":true,\"final\":false,\"end\":true,\"redirects\":[{\"type\":\"opening-redirect\",\"phase\":null,\"reason\":null,\"toView\":null,\"durationS\":null}],\"interrupted\":false,\"events\":[\"opening-start\",\"viewchange\",\"opening-redirect\",\"opening-end:complete\",\"viewchange\"]}"
     },
     {
       "label": "desktop-early: single continuous shot window before/through redirect (clock reset only by redirect path)",
       "pass": true,
-      "detail": "{\"activeDurationS\":14.44,\"activeSamples\":9,\"elapsedRegressions\":1,\"maxElapsedFreezeMs\":0}"
+      "detail": "{\"activeDurationS\":12.5,\"activeSamples\":8,\"elapsedRegressions\":0,\"maxElapsedFreezeMs\":0}"
     },
     {
       "label": "desktop-early: redirect lands on the chosen listing in page state/URL",
@@ -1910,7 +1806,7 @@
     {
       "label": "desktop-early: redirect clip recorded",
       "pass": true,
-      "detail": "{\"file\":\"recordings/desktop-opening-early-redirect.webm\",\"bytes\":2449163}"
+      "detail": "{\"file\":\"recordings/desktop-opening-early-redirect.webm\",\"bytes\":1881238}"
     },
     {
       "label": "desktop-early: redirect raises no page errors",
@@ -1920,17 +1816,17 @@
     {
       "label": "desktop-late: selection during opening issues opening-redirect (not a skip/interrupt)",
       "pass": true,
-      "detail": "{\"before\":\"climb-out\",\"after\":{\"active\":false,\"phase\":\"end\",\"elapsedS\":2.2,\"durationS\":2.2,\"progress\":1,\"waitingForScenery\":false,\"held\":false,\"heldReason\":null,\"interruptedBy\":null,\"pinProgress\":0,\"pinsVisible\":false,\"restView\":\"listing\",\"redirects\":1,\"paused\":false,\"reducedMotion\":false},\"events\":[\"opening-start\",\"opening-start\",\"opening-phase\",\"opening-phase\",\"opening-redirect\",\"opening-end\"]}"
+      "detail": "{\"before\":\"close-pass\",\"after\":{\"active\":true,\"phase\":\"redirect\",\"elapsedS\":15.6,\"durationS\":15.6,\"progress\":1,\"waitingForScenery\":false,\"held\":false,\"heldReason\":null,\"interruptedBy\":null,\"pinProgress\":1,\"pinsVisible\":true,\"restView\":\"listing\",\"redirects\":1,\"paused\":false,\"reducedMotion\":false},\"events\":[\"opening-start\",\"opening-phase\",\"opening-redirect\"]}"
     },
     {
       "label": "desktop-late: redirected opening continues and ends on its own with one redirect and no interruption",
       "pass": true,
-      "detail": "{\"afterActive\":false,\"final\":false,\"end\":true,\"redirects\":[{\"type\":\"opening-redirect\",\"phase\":null,\"reason\":null,\"toView\":null,\"durationS\":null}],\"interrupted\":false,\"events\":[\"opening-start\",\"opening-start\",\"viewchange\",\"opening-phase:close-pass\",\"opening-phase:climb-out\",\"opening-redirect\",\"opening-end:complete\",\"viewchange\"]}"
+      "detail": "{\"afterActive\":true,\"final\":false,\"end\":true,\"redirects\":[{\"type\":\"opening-redirect\",\"phase\":null,\"reason\":null,\"toView\":null,\"durationS\":null}],\"interrupted\":false,\"events\":[\"opening-start\",\"viewchange\",\"opening-phase:close-pass\",\"opening-redirect\",\"opening-end:complete\",\"viewchange\"]}"
     },
     {
       "label": "desktop-late: single continuous shot window before/through redirect (clock reset only by redirect path)",
       "pass": true,
-      "detail": "{\"activeDurationS\":17.83,\"activeSamples\":10,\"elapsedRegressions\":1,\"maxElapsedFreezeMs\":0}"
+      "detail": "{\"activeDurationS\":15.79,\"activeSamples\":9,\"elapsedRegressions\":0,\"maxElapsedFreezeMs\":0}"
     },
     {
       "label": "desktop-late: redirect lands on the chosen listing in page state/URL",
@@ -1940,7 +1836,7 @@
     {
       "label": "desktop-late: redirect clip recorded",
       "pass": true,
-      "detail": "{\"file\":\"recordings/desktop-opening-late-redirect.webm\",\"bytes\":2496792}"
+      "detail": "{\"file\":\"recordings/desktop-opening-late-redirect.webm\",\"bytes\":2436811}"
     },
     {
       "label": "desktop-late: redirect raises no page errors",
@@ -1950,17 +1846,17 @@
     {
       "label": "phone-390-early: selection during opening issues opening-redirect (not a skip/interrupt)",
       "pass": true,
-      "detail": "{\"before\":\"close-pass\",\"after\":{\"active\":true,\"phase\":\"redirect\",\"elapsedS\":2.328,\"durationS\":5.529199999988078,\"progress\":0.4209831440340552,\"waitingForScenery\":false,\"held\":false,\"heldReason\":null,\"interruptedBy\":null,\"pinProgress\":1,\"pinsVisible\":true,\"restView\":\"listing\",\"redirects\":1,\"paused\":false,\"reducedMotion\":false},\"events\":[\"opening-start\",\"opening-start\",\"opening-phase\",\"opening-redirect\"]}"
+      "detail": "{\"before\":\"approach\",\"after\":{\"active\":false,\"phase\":\"end\",\"elapsedS\":9.776280966590623,\"durationS\":9.776280966590623,\"progress\":1,\"waitingForScenery\":false,\"held\":false,\"heldReason\":null,\"interruptedBy\":null,\"pinProgress\":0,\"pinsVisible\":false,\"restView\":\"listing\",\"redirects\":1,\"paused\":false,\"reducedMotion\":false},\"events\":[\"opening-start\",\"opening-redirect\",\"opening-end\"]}"
     },
     {
       "label": "phone-390-early: redirected opening continues and ends on its own with one redirect and no interruption",
       "pass": true,
-      "detail": "{\"afterActive\":true,\"final\":false,\"end\":true,\"redirects\":[{\"type\":\"opening-redirect\",\"phase\":null,\"reason\":null,\"toView\":null,\"durationS\":null}],\"interrupted\":false,\"events\":[\"opening-start\",\"opening-start\",\"viewchange\",\"opening-phase:close-pass\",\"opening-redirect\",\"opening-end:complete\",\"viewchange\"]}"
+      "detail": "{\"afterActive\":false,\"final\":false,\"end\":true,\"redirects\":[{\"type\":\"opening-redirect\",\"phase\":null,\"reason\":null,\"toView\":null,\"durationS\":null}],\"interrupted\":false,\"events\":[\"opening-start\",\"viewchange\",\"opening-redirect\",\"opening-end:complete\",\"viewchange\"]}"
     },
     {
       "label": "phone-390-early: single continuous shot window before/through redirect (clock reset only by redirect path)",
       "pass": true,
-      "detail": "{\"activeDurationS\":14.79,\"activeSamples\":16,\"elapsedRegressions\":1,\"maxElapsedFreezeMs\":0}"
+      "detail": "{\"activeDurationS\":10.21,\"activeSamples\":10,\"elapsedRegressions\":0,\"maxElapsedFreezeMs\":0}"
     },
     {
       "label": "phone-390-early: redirect lands on the chosen listing in page state/URL",
@@ -1970,7 +1866,7 @@
     {
       "label": "phone-390-early: redirect clip recorded",
       "pass": true,
-      "detail": "{\"file\":\"recordings/phone-390-opening-early-redirect.webm\",\"bytes\":1120924}"
+      "detail": "{\"file\":\"recordings/phone-390-opening-early-redirect.webm\",\"bytes\":711935}"
     },
     {
       "label": "phone-390-early: redirect raises no page errors",
@@ -1980,17 +1876,17 @@
     {
       "label": "phone-390-late: selection during opening issues opening-redirect (not a skip/interrupt)",
       "pass": true,
-      "detail": "{\"before\":\"climb-out\",\"after\":{\"active\":true,\"phase\":\"redirect\",\"elapsedS\":2.526,\"durationS\":2.52629999999702,\"progress\":1,\"waitingForScenery\":false,\"held\":false,\"heldReason\":null,\"interruptedBy\":null,\"pinProgress\":1,\"pinsVisible\":true,\"restView\":\"listing\",\"redirects\":1,\"paused\":false,\"reducedMotion\":false},\"events\":[\"opening-start\",\"opening-start\",\"opening-phase\",\"opening-phase\",\"opening-redirect\"]}"
+      "detail": "{\"before\":\"close-pass\",\"after\":{\"active\":true,\"phase\":\"redirect\",\"elapsedS\":12.326,\"durationS\":15.6,\"progress\":0.7901410256402615,\"waitingForScenery\":false,\"held\":false,\"heldReason\":null,\"interruptedBy\":null,\"pinProgress\":1,\"pinsVisible\":true,\"restView\":\"listing\",\"redirects\":1,\"paused\":false,\"reducedMotion\":false},\"events\":[\"opening-start\",\"opening-phase\",\"opening-redirect\"]}"
     },
     {
       "label": "phone-390-late: redirected opening continues and ends on its own with one redirect and no interruption",
       "pass": true,
-      "detail": "{\"afterActive\":true,\"final\":false,\"end\":true,\"redirects\":[{\"type\":\"opening-redirect\",\"phase\":null,\"reason\":null,\"toView\":null,\"durationS\":null}],\"interrupted\":false,\"events\":[\"opening-start\",\"opening-start\",\"viewchange\",\"opening-phase:close-pass\",\"opening-phase:climb-out\",\"opening-redirect\",\"opening-end:complete\",\"viewchange\"]}"
+      "detail": "{\"afterActive\":true,\"final\":false,\"end\":true,\"redirects\":[{\"type\":\"opening-redirect\",\"phase\":null,\"reason\":null,\"toView\":null,\"durationS\":null}],\"interrupted\":false,\"events\":[\"opening-start\",\"viewchange\",\"opening-phase:close-pass\",\"opening-redirect\",\"opening-end:complete\",\"viewchange\"]}"
     },
     {
       "label": "phone-390-late: single continuous shot window before/through redirect (clock reset only by redirect path)",
       "pass": true,
-      "detail": "{\"activeDurationS\":15.52,\"activeSamples\":15,\"elapsedRegressions\":1,\"maxElapsedFreezeMs\":0}"
+      "detail": "{\"activeDurationS\":15,\"activeSamples\":14,\"elapsedRegressions\":0,\"maxElapsedFreezeMs\":0}"
     },
     {
       "label": "phone-390-late: redirect lands on the chosen listing in page state/URL",
@@ -2000,7 +1896,7 @@
     {
       "label": "phone-390-late: redirect clip recorded",
       "pass": true,
-      "detail": "{\"file\":\"recordings/phone-390-opening-late-redirect.webm\",\"bytes\":1304205}"
+      "detail": "{\"file\":\"recordings/phone-390-opening-late-redirect.webm\",\"bytes\":1083198}"
     },
     {
       "label": "phone-390-late: redirect raises no page errors",
@@ -2020,12 +1916,12 @@
     {
       "label": "reduced motion: camera stays still over >0.8s (no automatic travel/sway)",
       "pass": true,
-      "detail": "{\"samples\":11,\"spanMs\":10545,\"spread\":0}"
+      "detail": "{\"samples\":9,\"spanMs\":10631,\"spread\":0}"
     },
     {
       "label": "reduced-motion clip recorded",
       "pass": true,
-      "detail": "{\"file\":\"recordings/phone-390-reduced-motion.webm\",\"bytes\":535394}"
+      "detail": "{\"file\":\"recordings/phone-390-reduced-motion.webm\",\"bytes\":483439}"
     },
     {
       "label": "reduced motion raises no page errors",
@@ -2040,27 +1936,27 @@
     {
       "label": "hidden tab: opening clock pauses while hidden (no elapsed travel)",
       "pass": true,
-      "detail": "{\"elapsed1\":10.841,\"elapsed2\":10.841,\"paused\":true}"
+      "detail": "{\"elapsed1\":6.742,\"elapsed2\":6.742,\"paused\":true}"
     },
     {
       "label": "hidden tab: zero WebGL draw calls while hidden",
       "pass": true,
-      "detail": "{\"hidden1\":{\"draws\":508,\"drawsHidden\":0},\"hidden2\":{\"draws\":508,\"drawsHidden\":0}}"
+      "detail": "{\"hidden1\":{\"draws\":149,\"drawsHidden\":0},\"hidden2\":{\"draws\":149,\"drawsHidden\":0}}"
     },
     {
       "label": "hidden tab: pose held during hidden interval",
       "pass": true,
-      "detail": "{\"hidden1\":{\"x\":-226.694,\"y\":55.491,\"z\":-284.58,\"headingDeg\":85.2772,\"pitchDeg\":-46.6044},\"hidden2\":{\"x\":-226.694,\"y\":55.491,\"z\":-284.58,\"headingDeg\":85.2772,\"pitchDeg\":-46.6044}}"
+      "detail": "{\"hidden1\":{\"x\":-3222.697,\"y\":757.223,\"z\":-1610.874,\"headingDeg\":114.9563,\"pitchDeg\":-18.0138},\"hidden2\":{\"x\":-3222.697,\"y\":757.223,\"z\":-1610.874,\"headingDeg\":114.9563,\"pitchDeg\":-18.0138}}"
     },
     {
       "label": "visible again: opening resumes from paused time (no replay) and rendering continues",
       "pass": true,
-      "detail": "{\"elapsedHidden\":10.841,\"elapsedResumed\":11.821,\"drawsBefore\":508,\"drawsAfter\":633,\"active\":true}"
+      "detail": "{\"elapsedHidden\":6.742,\"elapsedResumed\":9.199,\"drawsBefore\":149,\"drawsAfter\":309,\"active\":true}"
     },
     {
       "label": "hidden-tab clip recorded",
       "pass": true,
-      "detail": "{\"file\":\"recordings/desktop-hidden-tab.webm\",\"bytes\":1659455}"
+      "detail": "{\"file\":\"recordings/desktop-hidden-tab.webm\",\"bytes\":1253900}"
     },
     {
       "label": "hidden tab raises no page errors",
@@ -2075,7 +1971,7 @@
     {
       "label": "network stall: gate pose held (opening clock frozen) while scenery loads",
       "pass": true,
-      "detail": "{\"e1\":6.078,\"e2\":6.078,\"active\":true,\"pose1\":{\"x\":-905.934,\"y\":243.212,\"z\":-536.727,\"headingDeg\":106.2751,\"pitchDeg\":-25.709},\"pose2\":{\"x\":-905.934,\"y\":243.212,\"z\":-536.727,\"headingDeg\":106.2751,\"pitchDeg\":-25.709}}"
+      "detail": "{\"e1\":6.145,\"e2\":6.145,\"active\":true,\"pose1\":{\"x\":-905.934,\"y\":243.212,\"z\":-536.727,\"headingDeg\":106.2751,\"pitchDeg\":-25.709},\"pose2\":{\"x\":-905.934,\"y\":243.212,\"z\":-536.727,\"headingDeg\":106.2751,\"pitchDeg\":-25.709}}"
     },
     {
       "label": "network stall: after loading, shot either resumes to a finite climb-out rest or holds the same coherent gate view (never flies into missing scenery)",
@@ -2090,12 +1986,12 @@
     {
       "label": "stall clip recorded",
       "pass": true,
-      "detail": "{\"file\":\"recordings/desktop-stall-hold.webm\",\"bytes\":2023711}"
+      "detail": "{\"file\":\"recordings/desktop-stall-hold.webm\",\"bytes\":2003625}"
     },
     {
       "label": "stall/failure: opening holds or stops at the coherent broader view (never flies into missing ground)",
       "pass": true,
-      "detail": "{\"opening\":{\"active\":false,\"held\":true,\"heldReason\":\"failed-priority\",\"phase\":\"held\",\"elapsedS\":7.742},\"failed\":36,\"degraded\":\"true\"}"
+      "detail": "{\"opening\":{\"active\":false,\"held\":true,\"heldReason\":\"failed-priority\",\"phase\":\"held\",\"elapsedS\":8.107},\"failed\":28,\"degraded\":\"true\"}"
     },
     {
       "label": "stall/failure: catalogue remains usable while held",
@@ -2105,17 +2001,17 @@
     {
       "label": "stall/failure: visible, unobscured Retry notice",
       "pass": true,
-      "detail": "{\"retry\":{\"visible\":true,\"left\":611,\"top\":440},\"hit\":true,\"text\":\"36 sectors failed to load — holding the broader view\"}"
+      "detail": "{\"retry\":{\"visible\":true,\"left\":611,\"top\":440},\"hit\":true,\"text\":\"28 sectors failed to load — holding the broader view\"}"
     },
     {
       "label": "stall/failure: Retry recovers coverage",
       "pass": true,
-      "detail": "{\"before\":0,\"after\":28,\"status\":\"complete\",\"failed\":[]}"
+      "detail": "{\"before\":0,\"after\":56,\"status\":\"complete\",\"failed\":[]}"
     },
     {
       "label": "stall/failure: Retry does not replay the opening/reveal",
       "pass": true,
-      "detail": "{\"active\":false,\"phase\":\"held\",\"elapsedS\":13.52,\"durationS\":15.6,\"progress\":0.8666730769226949,\"waitingForScenery\":false,\"held\":true,\"heldReason\":\"failed-priority\",\"interruptedBy\":null,\"pinProgress\":0,\"pinsVisible\":false,\"restView\":\"city\",\"redirects\":0,\"paused\":false,\"reducedMotion\":false}"
+      "detail": "{\"active\":false,\"phase\":\"held\",\"elapsedS\":15.6,\"durationS\":15.6,\"progress\":1,\"waitingForScenery\":false,\"held\":true,\"heldReason\":\"failed-priority\",\"interruptedBy\":null,\"pinProgress\":0,\"pinsVisible\":false,\"restView\":\"city\",\"redirects\":0,\"paused\":false,\"reducedMotion\":false}"
     },
     {
       "label": "stall/failure raises no page errors",
@@ -2125,7 +2021,7 @@
     {
       "label": "stall/failure clip recorded",
       "pass": true,
-      "detail": "{\"file\":\"recordings/desktop-stall-failure-retry.webm\",\"bytes\":1697134}"
+      "detail": "{\"file\":\"recordings/desktop-stall-failure-retry.webm\",\"bytes\":2295585}"
     }
   ]
 }

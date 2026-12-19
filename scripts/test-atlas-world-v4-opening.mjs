@@ -347,6 +347,65 @@ verifyRedirect("earlyRedirect", 1.5, "desktop", desktopRest, desktopShot);
 verifyRedirect("lateRedirect", 10.0, "desktop", desktopRest, desktopShot);
 verifyRedirect("phoneMidRedirect", 7.8, "phone", phoneRest, phoneShot);
 
+// 7b. Redirect idempotence and flight-clock continuity: one selection = one redirect,
+// and a redirect (or a re-target) resumes in place without resetting the clock.
+{
+	const ctl = createOpeningController({ profile: "desktop", restView: "city" });
+	ctl.start({ shot: desktopShot, restView: "city", now: 0 });
+	for (let t = 1 / 60; t <= 1.4; t += 1 / 60) ctl.frame({ now: t * 1000, priorityReady: true });
+	const atS = 1.4;
+	const poseBefore = ctl.getPose(atS * 1000);
+	const targetPose = poseForView("listing", "desktop");
+	const first = ctl.redirect({ now: atS * 1000, targetPose, targetView: "listing", durationS: 3.6 });
+	const afterFirst = ctl.getState(atS * 1000);
+	ok(first.redirected && afterFirst.redirects === 1, "one selection issues exactly one opening redirect");
+	ok(comparePose(ctl.getPose(atS * 1000), poseBefore, 1e-6), "redirect resumes at the pose it interrupted (no jump)");
+	ok(Math.abs(afterFirst.elapsedS - atS) < 0.002, `redirect keeps the flight clock (elapsedS ${afterFirst.elapsedS} at ${atS}s, no reset to zero)`);
+	ok(Math.abs(afterFirst.durationS - (atS + first.durationS)) < 1e-6, "redirect extends the absolute duration instead of restarting the shot");
+	// A second client update for the same target (queued during assembly) must be a no-op.
+	const dup = ctl.redirect({ now: (atS + 0.2) * 1000, targetPose, targetView: "listing", durationS: 3.6 });
+	const afterDup = ctl.getState((atS + 0.2) * 1000);
+	ok(dup.redirected === false && dup.duplicate === true, "repeated redirect to the target already flown is ignored");
+	ok(afterDup.redirects === 1 && Math.abs(afterDup.durationS - afterFirst.durationS) < 1e-6, "ignored duplicate keeps one redirect and one unchanged clock");
+	const dupEvents = ctl.getState((atS + 0.2) * 1000).events.filter((e) => e.type === "opening-redirect");
+	ok(dupEvents.length === 1, `one selection emits one opening-redirect event (got ${dupEvents.length})`);
+	let done = false, prev = poseBefore, maxStep = 0, regressions = 0, prevElapsed = -1;
+	for (let t = atS; t <= atS + first.durationS + 0.3 && !done; t += 1 / 60) {
+		const res = ctl.frame({ now: t * 1000, priorityReady: true });
+		const op = ctl.getState(t * 1000);
+		if (op.elapsedS + 1e-4 < prevElapsed) regressions++;
+		prevElapsed = op.elapsedS;
+		if (res.pose) {
+			maxStep = Math.max(maxStep, Math.hypot(res.pose.x - prev.x, res.pose.y - prev.y, res.pose.z - prev.z));
+			prev = res.pose;
+		}
+		if (res.done) done = true;
+	}
+	ok(done, "redirected opening still finishes on its own");
+	ok(regressions === 0, `flight clock never runs backwards through a redirect (${regressions} regressions)`);
+	ok(maxStep < 35, `redirected opening has no frame jump (max ${maxStep.toFixed(2)} m/frame)`);
+	report.checks.redirectClock = { atS, redirectDurationS: first.durationS, elapsedAfter: afterFirst.elapsedS, durationAfter: afterFirst.durationS, duplicateIgnored: dup.redirected === false, regressions, maxStepM: +maxStep.toFixed(2) };
+}
+{
+	// Re-target mid-redirect: the second target is a real change, so it re-anchors at the
+	// current pose/velocity but keeps the absolute clock (no elapsed regression, no jump).
+	const ctl = createOpeningController({ profile: "desktop", restView: "city" });
+	ctl.start({ shot: desktopShot, restView: "city", now: 0 });
+	for (let t = 1 / 60; t <= 3.0; t += 1 / 60) ctl.frame({ now: t * 1000, priorityReady: true });
+	ctl.redirect({ now: 3000, targetPose: poseForView("city", "desktop"), targetView: "city", durationS: 2.5 });
+	for (let t = 3.0; t <= 4.2; t += 1 / 60) ctl.frame({ now: t * 1000, priorityReady: true });
+	const poseBefore = ctl.getPose(4200);
+	const velBefore = ctl.getVelocity(4200);
+	const retarget = ctl.redirect({ now: 4200, targetPose: poseForView("neighbourhood", "desktop"), targetView: "neighbourhood", durationS: 3.0 });
+	const op = ctl.getState(4200);
+	ok(retarget.redirected && op.redirects === 2, "a different target during a redirect is a real second redirect");
+	ok(Math.abs(op.elapsedS - 4.2) < 0.002, `re-target keeps the absolute flight clock (elapsedS ${op.elapsedS} at 4.2s)`);
+	ok(comparePose(ctl.getPose(4200), poseBefore, 1e-6), "re-target resumes at the current pose (no jump)");
+	const velErr = Math.max(...ctl.getVelocity(4200).map((v, i) => Math.abs(v - velBefore[i])));
+	ok(velErr < 1e-6, `re-target keeps the current velocity (max component err ${velErr})`);
+	report.checks.retargetClock = { elapsedS: op.elapsedS, redirects: op.redirects, velErr };
+}
+
 // 8. Direct makeRedirectPath geometry: exact endpoint velocities and finite end.
 {
 	const a = desktopShot.at(9.0), v = desktopShot.velocity(9.0), target = poseForView("neighbourhood", "desktop");

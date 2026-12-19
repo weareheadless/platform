@@ -212,6 +212,9 @@ export function initExplore() {
 	let world: WorldHandle | null = null;
 	let worldModule: Record<string, unknown> | null = null;
 	let worldBusy = false;
+	// Slug whose listing frame was already requested while the world was still assembling.
+	// One selection must produce one opening redirect, so mountWorld must not re-frame it.
+	let framedDuringMount: string | null = null;
 	let pose: Pose | null = null;
 	let liveRestore: Pose | null = null;
 	let liveStatusTimer = 0;
@@ -273,7 +276,11 @@ export function initExplore() {
 				world.update?.({ camera: opts.restore, selection, view, frameSelection: false });
 				return;
 			}
-			world.update?.({ selection, view, frameSelection: Boolean(slug) && (opts.frame ?? true) });
+			const frameSelection = Boolean(slug) && (opts.frame ?? true);
+			world.update?.({ selection, view, frameSelection });
+			// Record that this slug was framed so a selection made mid-assembly is not
+			// framed a second time by mountWorld's post-boot branch.
+			if (frameSelection && typeof world.update === "function") framedDuringMount = slug;
 		} catch {
 			// world failure must not block selection
 		}
@@ -721,6 +728,7 @@ export function initExplore() {
 	async function mountWorld() {
 		if (worldBusy) return;
 		worldBusy = true;
+		framedDuringMount = null;
 		hideWorldError();
 		if (world?.destroy) {
 			try { world.destroy(); } catch { /* ignore stale teardown */ }
@@ -815,7 +823,7 @@ export function initExplore() {
 			// Restore an explicit return/Back camera, or redirect to a selection made while
 			// the world was still assembling. A normal opening keeps its own shot untouched.
 			if (restoreForMount) syncWorldSelection(currentSlug, { frame: false, restore: restoreForMount });
-			else if (currentSlug !== mountSlug) syncWorldSelection(currentSlug, { frame: true });
+			else if (currentSlug !== mountSlug && framedDuringMount !== currentSlug) syncWorldSelection(currentSlug, { frame: true });
 			liveRestore = null;
 			worldBusy = false;
 		} catch (error) {
