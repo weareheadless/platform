@@ -429,6 +429,23 @@ describe("batch presence", () => {
     expect(result.missing).toEqual([id]);
   });
 
+  it("surfaces a rate-limited listing as busy instead of reading it as nothing staged", async () => {
+    const bytes = new TextEncoder().encode("staged but throttled");
+    seedPresent(blake3RawId(bytes), bytes);
+    deps.fetcher = (async (input: string | URL | Request, init?: RequestInit) => {
+      const url = new URL(String(input instanceof Request ? input.url : input));
+      if (url.pathname.includes("/r2/buckets/") && url.pathname.endsWith("/objects") && (init?.method ?? "GET") === "GET") {
+        return new Response(null, { status: 429, headers: { "retry-after": "5" } });
+      }
+      return world.fetcher(input, init);
+    }) as typeof fetch;
+
+    const error = await errorOf(() => missingStagedAssets(deps, [{ id: blake3RawId(bytes), size: bytes.byteLength }]));
+    expect(error.status).toBe(429);
+    expect(error.code).toBe("busy");
+    expect(error.retryAfterSeconds).toBe(5);
+  });
+
   it("resets the staged-bytes counter to the listing it just made", async () => {
     const first = new TextEncoder().encode("one");
     const second = new TextEncoder().encode("two two");

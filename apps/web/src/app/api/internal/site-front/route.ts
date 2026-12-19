@@ -14,7 +14,7 @@
  * without uploading a Worker.
  */
 import { getCloudflareContext } from "@opennextjs/cloudflare";
-import { cloudflare } from "@platform/sites";
+import { cloudflare, stagedStorageFailure } from "@platform/sites";
 
 import { db } from "@/lib/db";
 import { requireSetting } from "@/lib/env";
@@ -26,8 +26,12 @@ export const revalidate = 0;
 
 const NO_STORE = { "cache-control": "no-store, max-age=0" } as const;
 
-function failure(status: number, error: string): Response {
-  return Response.json({ error }, { status, headers: NO_STORE });
+function failure(status: number, error: string, retryAfterSeconds?: number): Response {
+  const headers: Record<string, string> = { ...NO_STORE };
+  if (status === 429 && retryAfterSeconds !== undefined && Number.isFinite(retryAfterSeconds)) {
+    headers["retry-after"] = String(Math.max(1, Math.ceil(retryAfterSeconds)));
+  }
+  return Response.json({ error }, { status, headers });
 }
 
 type ReleasesBucket = Parameters<typeof import("@/lib/site-front").acceptSiteFront>[0]["releases"];
@@ -66,7 +70,10 @@ export async function POST(request: Request): Promise<Response> {
     );
     return Response.json(result, { headers: NO_STORE });
   } catch (error) {
-    if (error instanceof SiteFrontError) return failure(error.status, error.code);
+    if (error instanceof SiteFrontError) return failure(error.status, error.code, error.retryAfterSeconds);
+    // Storing the artifact touches R2 too: a rate-limited store is "come back later", not a bug.
+    const storage = stagedStorageFailure(error);
+    if (storage) return failure(storage.status, storage.code, storage.retryAfterSeconds);
     console.error("[site-front]", error instanceof Error ? error.message : "failed");
     return failure(500, "internal_error");
   }

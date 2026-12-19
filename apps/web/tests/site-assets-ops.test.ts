@@ -254,6 +254,7 @@ describe("front rollback", () => {
         }),
       ),
       [`assets-meta/${blobId}.json`]: enc(JSON.stringify({ id: blobId, size: blobBytes.byteLength, uploadedAt: "x" })),
+      [`assets/${blobId}`]: blobBytes,
     });
 
     const cfCalls: { method: string; path: string }[] = [];
@@ -295,7 +296,7 @@ describe("front rollback", () => {
     expect(JSON.parse(new TextDecoder().decode(world.objects.get("assets-state/current.json"))).front).toBe(target);
     // Blobs are still in R2 and were never read or written during rollback.
     expect(world.blobReads).toEqual([]);
-    expect([...world.objects.keys()].filter((key) => key.startsWith("assets/"))).toEqual([]);
+    expect([...world.objects.keys()].filter((key) => key.startsWith("assets/"))).toEqual([`assets/${blobId}`]);
 
     // A missing blob metadata entry refuses rollback before any Worker upload.
     const missingWorld = r2World(

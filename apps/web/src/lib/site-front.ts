@@ -18,6 +18,7 @@ import {
   isFrontContract,
   referencedBlobIds,
   siteNames,
+  stagedStorageFailure,
   storeFront,
   validateFrontArtifact,
   validateFrontReleaseManifest,
@@ -47,14 +48,15 @@ export class SiteFrontError extends Error {
   constructor(
     readonly status: number,
     readonly code: string,
+    readonly retryAfterSeconds?: number,
   ) {
     super(code);
     this.name = "SiteFrontError";
   }
 }
 
-const fail = (status: number, code: string): never => {
-  throw new SiteFrontError(status, code);
+const fail = (status: number, code: string, retryAfterSeconds?: number): never => {
+  throw new SiteFrontError(status, code, retryAfterSeconds);
 };
 
 const isRecord = (value: unknown): value is Record<string, unknown> => Boolean(value) && typeof value === "object" && !Array.isArray(value);
@@ -308,9 +310,17 @@ export async function acceptSiteFront(deps: SiteFrontDependencies, raw: unknown)
   const bucket = siteNames(site.id).bucket;
   const fetcher = deps.fetcher ?? fetch;
   if (staged) {
-    // Every referenced blob must exist with its declared size in the metadata index; any
-    // failure refuses the whole release and installs nothing.
-    const presence = await verifyStagedPresence(deps.account, bucket, staged, fetcher);
+    // Every referenced blob must be listed at its declared size *and* have its metadata entry; a
+    // refusal installs nothing. A store failure is not an absence — it answers "come back later"
+    // so a rate-limited listing can never be read as a front whose blobs went away.
+    let presence: Awaited<ReturnType<typeof verifyStagedPresence>>;
+    try {
+      presence = await verifyStagedPresence(deps.account, bucket, staged, fetcher);
+    } catch (error) {
+      const mapped = stagedStorageFailure(error);
+      if (!mapped) throw error;
+      return fail(mapped.status, mapped.code, mapped.retryAfterSeconds);
+    }
     if (!presence.ok) {
       return fail(409, presence.reason === "missing" ? "staged_asset_missing" : "staged_asset_size_mismatch");
     }

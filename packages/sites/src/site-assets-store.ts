@@ -70,6 +70,19 @@ function storageFailure(action: string, response: Response): SiteStorageError {
   );
 }
 
+/**
+ * The staging vocabulary for an object-store failure, shared by every route that stages blobs:
+ * the store's account-wide rate limit becomes a retryable `429 busy` with the store's own
+ * `Retry-After`; anything else is a `502`. Not a storage failure → `null`.
+ */
+export function stagedStorageFailure(
+  error: unknown,
+): { status: number; code: string; retryAfterSeconds?: number } | null {
+  if (!(error instanceof SiteStorageError)) return null;
+  if (error.status === 429) return { status: 429, code: "busy", retryAfterSeconds: error.retryAfterSeconds };
+  return { status: 502, code: "storage_unavailable" };
+}
+
 function objectUrl(account: CloudflareAccount, bucket: string, key: string): string {
   const encodedKey = key
     .split("/")
@@ -120,7 +133,9 @@ export async function putSiteJson(
   const bytes = new TextEncoder().encode(JSON.stringify(value));
   const response = await putSiteObject(account, bucket, key, { contentType: "application/json", contentLength: bytes.byteLength, body: bytes }, fetcher);
   await response.body?.cancel?.();
-  if (!response.ok) throw new Error(`R2 put ${key} → ${response.status}`);
+  // A refusal is the store's answer, not this site's fault: `SiteStorageError` carries the
+  // status and `Retry-After` so the caller can answer "come back later" instead of a 500.
+  if (!response.ok) throw storageFailure(`put ${key}`, response);
 }
 
 export async function getSiteObjectText(
@@ -136,7 +151,7 @@ export async function getSiteObjectText(
   }
   if (!response.ok) {
     await response.body?.cancel?.();
-    throw new Error(`R2 get ${key} → ${response.status}`);
+    throw storageFailure(`get ${key}`, response);
   }
   return response.text();
 }
@@ -195,7 +210,7 @@ export async function getSiteObjectStream(
   }
   if (!response.ok || !response.body) {
     await response.body?.cancel?.();
-    throw new Error(`R2 get ${key} → ${response.status}`);
+    throw storageFailure(`get ${key}`, response);
   }
   return response.body;
 }
@@ -209,7 +224,7 @@ export async function deleteSiteObject(
   const response = await fetcher(objectUrl(account, bucket, key), { method: "DELETE", headers: authHeaders(account) });
   await response.body?.cancel?.();
   if (response.status === 404) return false;
-  if (!response.ok) throw new Error(`R2 delete ${key} → ${response.status}`);
+  if (!response.ok) throw storageFailure(`delete ${key}`, response);
   return true;
 }
 
@@ -355,32 +370,76 @@ export function blobListForGc(objects: R2ListedObject[]): { id: string; lastModi
   return blobs;
 }
 
-/** Check a manifest's blob references against the metadata index in bounded batches. */
+/** One listing of each staged prefix: the whole front's presence, in two calls. */
+export type StagedIndex = {
+  /** Blob id → the object's stored size, from `assets/`. */
+  sizes: Map<string, number>;
+  /** Ids that have a metadata entry, from `assets-meta/`. */
+  indexed: Set<string>;
+  /** Sum of every staged blob's bytes: the quota counter's exact base. */
+  total: number;
+};
+
+/**
+ * Read the staged prefixes once and describe what is there.
+ *
+ * Presence used to be asked per blob — a metadata GET per id — which is thousands of calls for one
+ * large front against an account-wide store rate limit. A listing already carries the key and the
+ * size, so one call answers the same question for every blob in a publish.
+ *
+ * A failed listing throws: an empty or partial answer is not "nothing is staged", and a release
+ * that refuses blobs which are present (because the store said "slow down") is worse than one
+ * that asks the caller to come back later.
+ */
+export async function readStagedIndex(
+  account: CloudflareAccount,
+  bucket: string,
+  fetcher: typeof fetch = fetch,
+): Promise<StagedIndex> {
+  const [blobs, metas] = await Promise.all([
+    listSiteObjects(account, bucket, ASSET_BLOB_PREFIX, fetcher),
+    listSiteObjects(account, bucket, ASSET_META_PREFIX, fetcher),
+  ]);
+  const sizes = new Map<string, number>();
+  let total = 0;
+  for (const object of blobs) {
+    if (!object.key.startsWith(ASSET_BLOB_PREFIX)) continue;
+    sizes.set(object.key.slice(ASSET_BLOB_PREFIX.length), object.size);
+    total += object.size;
+  }
+  const indexed = new Set<string>();
+  for (const object of metas) {
+    if (!object.key.startsWith(ASSET_META_PREFIX) || !object.key.endsWith(".json")) continue;
+    indexed.add(object.key.slice(ASSET_META_PREFIX.length, -".json".length));
+  }
+  return { sizes, indexed, total };
+}
+
+/**
+ * Check a manifest's blob references against the staged index.
+ *
+ * A blob counts as present only when it is listed at its declared size *and* its metadata entry
+ * exists: a write interrupted between the blob and its metadata is a re-upload, not a release
+ * that fails presence at install time. `SiteStorageError` propagates — the caller decides between
+ * "come back later" and a refusal.
+ */
 export async function verifyStagedPresence(
   account: CloudflareAccount,
   bucket: string,
   manifest: FrontReleaseManifest,
   fetcher: typeof fetch = fetch,
-  batchSize = 16,
 ): Promise<{ ok: true } | { ok: false; reason: "missing" | "size_mismatch"; id: string }> {
   const wanted = new Map<string, number>();
   for (const entry of manifest.entries) {
     if (entry.scheme !== "blake3-raw") continue;
     wanted.set(entry.id, entry.size);
   }
-  const items = [...wanted.entries()];
-  for (let index = 0; index < items.length; index += batchSize) {
-    const batch = items.slice(index, index + batchSize);
-    const metas = await Promise.all(
-      batch.map(async ([id, size]) => {
-        const meta = await readAssetMeta(account, bucket, id, fetcher).catch(() => null);
-        return { id, size, meta };
-      }),
-    );
-    for (const { id, size, meta } of metas) {
-      if (!meta || meta.id !== id) return { ok: false, reason: "missing", id };
-      if (meta.size !== size) return { ok: false, reason: "size_mismatch", id };
-    }
+  if (wanted.size === 0) return { ok: true };
+  const index = await readStagedIndex(account, bucket, fetcher);
+  for (const [id, size] of wanted) {
+    const stored = index.sizes.get(id);
+    if (stored === undefined || !index.indexed.has(id)) return { ok: false, reason: "missing", id };
+    if (stored !== size) return { ok: false, reason: "size_mismatch", id };
   }
   return { ok: true };
 }

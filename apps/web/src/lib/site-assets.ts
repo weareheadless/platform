@@ -11,7 +11,6 @@
  */
 import {
   ASSET_BLOB_PREFIX,
-  ASSET_META_PREFIX,
   PLATFORM_IDENTITY,
   SITE_STAGING_MAX_ACCOUNT_CONCURRENT,
   SiteStorageError,
@@ -33,9 +32,11 @@ import {
   assetBlobKey,
   putSiteObject,
   readAssetMeta,
+  readStagedIndex,
   readUploadSession,
   siteNames,
   siteToken,
+  stagedStorageFailure,
   writeAssetMeta,
   writeUploadSession,
   type CloudflareAccount,
@@ -67,11 +68,12 @@ const fail = (status: number, code: string, message?: string, retryAfterSeconds?
  * becomes a retryable `429 busy` with the store's own `Retry-After`, everything else a `502`.
  */
 export function storageFailure(error: unknown): SiteAssetsError | null {
-  if (!(error instanceof SiteStorageError)) return null;
-  if (error.status === 429) {
-    return new SiteAssetsError(429, "busy", "the object store is rate limiting this account; retry later", error.retryAfterSeconds);
+  const mapped = stagedStorageFailure(error);
+  if (!mapped) return null;
+  if (mapped.status === 429) {
+    return new SiteAssetsError(429, "busy", "the object store is rate limiting this account; retry later", mapped.retryAfterSeconds);
   }
-  return new SiteAssetsError(502, "storage_unavailable", error.message);
+  return new SiteAssetsError(502, "storage_unavailable", (error as SiteStorageError).message);
 }
 
 export type SiteAssetsDeps = {
@@ -265,31 +267,17 @@ export async function missingStagedAssets(
   }
   const fetcher = fetchOf(deps);
   const bucket = bucketOf(deps);
-  const blobs = await listed(() => listSiteObjects(deps.account, bucket, ASSET_BLOB_PREFIX, fetcher));
-  const metas = await listed(() => listSiteObjects(deps.account, bucket, ASSET_META_PREFIX, fetcher));
-
-  const stagedSizes = new Map<string, number>();
-  let total = 0;
-  for (const object of blobs) {
-    if (!object.key.startsWith(ASSET_BLOB_PREFIX)) continue;
-    stagedSizes.set(object.key.slice(ASSET_BLOB_PREFIX.length), object.size);
-    total += object.size;
-  }
-  const indexed = new Set<string>();
-  for (const object of metas) {
-    if (!object.key.startsWith(ASSET_META_PREFIX) || !object.key.endsWith(".json")) continue;
-    indexed.add(object.key.slice(ASSET_META_PREFIX.length, -".json".length));
-  }
+  const index = await listed(() => readStagedIndex(deps.account, bucket, fetcher));
 
   const seen = new Set<string>();
   const missing: string[] = [];
   for (const entry of entries) {
     if (seen.has(entry.id)) continue;
     seen.add(entry.id);
-    if (stagedSizes.get(entry.id) !== entry.size || !indexed.has(entry.id)) missing.push(entry.id);
+    if (index.sizes.get(entry.id) !== entry.size || !index.indexed.has(entry.id)) missing.push(entry.id);
   }
   // This listing is exact, so the counter starts from it (the retention pass keeps it honest).
-  await writeStagedBytes(deps.database, deps.siteId, total);
+  await writeStagedBytes(deps.database, deps.siteId, index.total);
   return { missing };
 }
 

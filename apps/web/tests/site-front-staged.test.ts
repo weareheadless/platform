@@ -17,6 +17,8 @@ const state = vi.hoisted(() => ({
   releases: null as unknown as Bucket,
   r2: null as unknown as Map<string, Uint8Array>,
   r2Calls: [] as { method: string; key: string }[],
+  listFail: null as null | { prefix: string; status: number; retryAfter?: string },
+  putFail: null as null | { keyPrefix: string; status: number; retryAfter?: string },
 }));
 
 vi.mock("@/lib/env", () => ({
@@ -127,7 +129,10 @@ function metaOf(id: string, size: number): Uint8Array {
 async function upload(dryRun = false) {
   const built = await buildFront();
   const grant = await issuePublishGrant(database, { tenant: "cust-1", siteId: "site-1", commit: COMMIT, dryRun });
-  state.r2 = new Map([[`assets-meta/${built.blobId}.json`, metaOf(built.blobId, built.assetBytes.byteLength)]]);
+  state.r2 = new Map<string, Uint8Array>([
+    [`assets/${built.blobId}`, new Uint8Array(built.assetBytes)],
+    [`assets-meta/${built.blobId}.json`, metaOf(built.blobId, built.assetBytes.byteLength)],
+  ]);
   state.r2Calls = [];
   const body = {
     grantId: grant.id,
@@ -204,6 +209,21 @@ function cloudflareFetch(calls: Array<{ method: string; path: string; body: stri
         return Response.json({ success: true, result: { id: "wh-site-site-1" } });
       }
       const r2Base = `/accounts/${ACCOUNT}/r2/buckets/${BUCKET}/objects/`;
+      const r2List = r2Base.slice(0, -1);
+      if (method === "GET" && cfPath === r2List) {
+        const prefix = url.searchParams.get("prefix") ?? "";
+        state.r2Calls.push({ method, key: `list:${prefix}` });
+        if (state.listFail && prefix === state.listFail.prefix) {
+          return new Response(null, {
+            status: state.listFail.status,
+            headers: state.listFail.retryAfter ? { "retry-after": state.listFail.retryAfter } : {},
+          });
+        }
+        const result = [...state.r2.entries()]
+          .filter(([key]) => key.startsWith(prefix))
+          .map(([key, bytes]) => ({ key, size: bytes.byteLength, last_modified: "2026-12-18T00:00:00.000Z" }));
+        return Response.json({ success: true, result, result_info: { is_truncated: false } });
+      }
       if (cfPath.startsWith(r2Base)) {
         const key = cfPath
           .slice(r2Base.length)
@@ -216,6 +236,12 @@ function cloudflareFetch(calls: Array<{ method: string; path: string; body: stri
           return value ? new Response(new TextDecoder().decode(value), { status: 200 }) : new Response(null, { status: 404 });
         }
         if (method === "PUT") {
+          if (state.putFail && key.startsWith(state.putFail.keyPrefix)) {
+            return new Response(null, {
+              status: state.putFail.status,
+              headers: state.putFail.retryAfter ? { "retry-after": state.putFail.retryAfter } : {},
+            });
+          }
           const raw = rawBody;
           const bytes =
             raw instanceof Uint8Array
@@ -255,6 +281,8 @@ beforeEach(() => {
   state.releases = bucket();
   state.r2 = new Map();
   state.r2Calls = [];
+  state.listFail = null;
+  state.putFail = null;
   env.clear();
   env.set("SITE_TOKEN_KEY_STORE", KEY);
   env.set("GITHUB_CODE_TOKEN", "github-code-fixture");
@@ -286,9 +314,12 @@ describe("POST /api/internal/site-front with a staged manifest", () => {
       url: "https://site-1.weareheadless.site",
     });
 
-    // Presence was checked from metadata, never by reading the blob object itself.
-    expect(state.r2Calls).toContainEqual({ method: "GET", key: `assets-meta/${fixture.blobId}.json` });
-    expect(state.r2Calls.some((call) => call.key === `assets/${fixture.blobId}`)).toBe(false);
+    // Presence is one listing of each staged prefix: two calls for the whole front, no per-blob read.
+    expect(state.r2Calls.filter((call) => call.key.startsWith("list:"))).toEqual([
+      { method: "GET", key: "list:assets/" },
+      { method: "GET", key: "list:assets-meta/" },
+    ]);
+    expect(state.r2Calls.some((call) => call.key === `assets/${fixture.blobId}` || call.key === `assets-meta/${fixture.blobId}.json`)).toBe(false);
 
     const record = JSON.parse(new TextDecoder().decode(state.r2.get(`assets-releases/${fixture.version}.json`)));
     expect(record.version).toBe(fixture.version);
@@ -310,7 +341,7 @@ describe("POST /api/internal/site-front with a staged manifest", () => {
     const response = await post(fixture.body);
     expect(response.status).toBe(200);
     expect(await response.json()).toMatchObject({ ok: true, stored: true, installed: false, dryRun: true, url: null });
-    expect(state.r2Calls).toContainEqual({ method: "GET", key: `assets-meta/${fixture.blobId}.json` });
+    expect(state.r2Calls.filter((call) => call.key.startsWith("list:"))).toHaveLength(2);
     expect(state.r2Calls.filter((call) => call.method === "PUT")).toEqual([]);
     expect(state.r2.has(`assets-releases/${fixture.version}.json`)).toBe(false);
     expect(state.r2.has("assets-state/current.json")).toBe(false);
@@ -333,11 +364,65 @@ describe("POST /api/internal/site-front with a staged manifest", () => {
     expect(calls.some((call) => call.method === "PUT")).toBe(false);
 
     state.r2.set(`assets-meta/${fixture.blobId}.json`, metaOf(fixture.blobId, fixture.assetBytes.byteLength + 1));
+    state.r2.set(`assets/${fixture.blobId}`, new Uint8Array(fixture.assetBytes.byteLength + 1));
     const resized = await post(fixture.body);
     expect(resized.status).toBe(409);
     expect((await resized.json()).error).toBe("staged_asset_size_mismatch");
     expect(state.releases.puts).toEqual([]);
     expect(calls.some((call) => call.method === "PUT")).toBe(false);
+    expect((await readPublishGrant(database, fixture.grant.id))?.status).toBe("issued");
+  });
+
+  it("answers busy with the store's own Retry-After when the presence listing is rate limited", async () => {
+    seedSite();
+    seedEngine(state.releases);
+    const fixture = await upload(false);
+    const calls: Array<{ method: string; path: string; body: string | null }> = [];
+    vi.stubGlobal("fetch", cloudflareFetch(calls));
+
+    state.listFail = { prefix: "assets/", status: 429, retryAfter: "7" };
+    const response = await post(fixture.body);
+    expect(response.status).toBe(429);
+    expect(await response.json()).toEqual({ error: "busy" });
+    expect(response.headers.get("retry-after")).toBe("7");
+    // A rate-limited listing is not an absence: nothing was refused or written.
+    expect(state.r2.has(`assets-releases/${fixture.version}.json`)).toBe(false);
+    expect(state.r2.has("assets-state/current.json")).toBe(false);
+    expect(state.r2Calls.filter((call) => call.method === "PUT")).toEqual([]);
+    expect(calls.some((call) => call.method === "PUT")).toBe(false);
+    expect((await readPublishGrant(database, fixture.grant.id))?.status).toBe("issued");
+  });
+
+  it("answers storage_unavailable, never internal_error, when the presence listing fails", async () => {
+    seedSite();
+    seedEngine(state.releases);
+    const fixture = await upload(false);
+    const calls: Array<{ method: string; path: string; body: string | null }> = [];
+    vi.stubGlobal("fetch", cloudflareFetch(calls));
+
+    state.listFail = { prefix: "assets-meta/", status: 503 };
+    const response = await post(fixture.body);
+    expect(response.status).toBe(502);
+    expect(await response.json()).toEqual({ error: "storage_unavailable" });
+    expect(state.r2.has(`assets-releases/${fixture.version}.json`)).toBe(false);
+    expect(calls.some((call) => call.method === "PUT")).toBe(false);
+  });
+
+  it("maps a rate-limited release write to busy instead of internal_error", async () => {
+    seedSite();
+    seedEngine(state.releases);
+    const fixture = await upload(false);
+    const calls: Array<{ method: string; path: string; body: string | null }> = [];
+    vi.stubGlobal("fetch", cloudflareFetch(calls));
+
+    state.putFail = { keyPrefix: "assets-releases/", status: 429, retryAfter: "3" };
+    const response = await post(fixture.body);
+    expect(response.status).toBe(429);
+    expect(await response.json()).toEqual({ error: "busy" });
+    expect(response.headers.get("retry-after")).toBe("3");
+    expect(state.r2.has("assets-state/current.json")).toBe(false);
+    // No Worker upload and no install: the release record never landed.
+    expect(calls.some((call) => call.method === "PUT" && call.path.includes("/scripts/wh-site-site-1"))).toBe(false);
     expect((await readPublishGrant(database, fixture.grant.id))?.status).toBe("issued");
   });
 
