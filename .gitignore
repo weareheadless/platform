@@ -8,7 +8,7 @@ node_modules
 *.log
 dist
 coverage
-.tsbuildinfo
+*.tsbuildinfo
 .dev.vars
 .dump*
 *.sqlite
