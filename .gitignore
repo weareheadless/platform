@@ -15,3 +15,5 @@ coverage
 apps/web/public/studio-character.js
 apps/web/public/brand/brand-mark-frame.png
 apps/web/public/brand/brand-mark-figure.png
+__pycache__/
+*.pyc
