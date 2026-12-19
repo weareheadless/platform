@@ -4,10 +4,10 @@
  */
 import { notFound } from "next/navigation";
 
-import { Icon } from "@/components/icon";
 import { requireAccess } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { readSiteForCustomer } from "@/lib/sites";
+import "@/components/setup-workspace.css";
 
 export default async function SiteContentPage({ params }: { params: Promise<{ customerId: string; siteId: string }> }) {
   const { customerId, siteId } = await params;
@@ -17,27 +17,21 @@ export default async function SiteContentPage({ params }: { params: Promise<{ cu
   if (site.status !== "ready") {
     return (
       <div className="empty-state">
-        <span className="empty-icon"><Icon name="layers" size={22} /></span>
-        <p>Your pages, posts and photos appear here once this website is online.</p>
+        <p>This content manager is available when the site is ready. You can return to Website to check its status.</p>
+        <a className="btn btn-small" href={`/c/${customerId}/site/${site.id}/edit`}>Open Website</a>
       </div>
     );
   }
   return (
     <section className="cms">
-      <div className="toolbar">
-        <div className="toolbar-text">
-          <strong>Your pages &amp; photos</strong>
-          <span className="muted">The words and pictures on your site: products and services, blog posts, testimonials, questions and photos. Your site shows them; for design and layout, ask your AI webmaster in Website.</span>
-        </div>
+      <div className="toolbar cms-toolbar">
+        <strong>Pages &amp; photos <span className="muted">· {site.domain ?? "Site content"}</span></strong>
         <a className="chip" href={`/c/${customerId}/site/${site.id}/editor`} target="_blank" rel="noreferrer">
-          New tab <Icon name="external" size={14} />
+          Open in new tab ↗
         </a>
       </div>
-      <div className="bezel bezel-fill">
-        <div className="bezel-core">
-          <iframe src={`/c/${customerId}/site/${site.id}/editor`} title="Your pages and photos" className="cms-frame" />
-        </div>
-      </div>
+      <iframe src={`/c/${customerId}/site/${site.id}/editor`} title="Pages and photos content manager" className="cms-frame" />
+      <p className="muted small">Content is managed here; use Website to change design and layout. If the editor does not load, <a href={`/c/${customerId}/site/${site.id}/editor`} target="_blank" rel="noreferrer">open it in a new tab</a>.</p>
     </section>
   );
 }

@@ -47,7 +47,7 @@ import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { FRONT_CONTRACT, packageFront, storeFront, validateFrontArtifact } from "../src/front-artifact.ts";
+import { FRONT_CONTRACTS, isFrontContract, packageFront, storeFront, validateFrontArtifact } from "../src/front-artifact.ts";
 import { gunzip } from "../src/release.ts";
 import { account, bucket } from "./build-store.mjs";
 
@@ -93,7 +93,7 @@ function provenance(stored, supplied) {
 /** An artifact written by pack-front.mjs: its manifest, its modules and its asset bytes. */
 async function readArtifact(dir) {
 	const manifest = JSON.parse(await readFile(join(dir, "manifest.json"), "utf8"));
-	if (manifest.contract !== FRONT_CONTRACT) throw new Error(`the artifact in ${dir} reads contract ${manifest.contract}, not ${FRONT_CONTRACT}: this platform stores only ${FRONT_CONTRACT} fronts`);
+	if (!isFrontContract(manifest.contract)) throw new Error(`the artifact in ${dir} reads contract ${manifest.contract}, not a supported contract (${FRONT_CONTRACTS.join(", ")}): this platform stores only ${FRONT_CONTRACTS.join(" and ")} fronts`);
 	const modules = JSON.parse(await gunzip(new Uint8Array(await readFile(join(dir, "modules.json.gz")))));
 	const assets = {};
 	for (const [path, entry] of Object.entries(manifest.assets ?? {})) {

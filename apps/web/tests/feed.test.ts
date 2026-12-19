@@ -18,6 +18,7 @@ import {
 } from "@/lib/feed";
 import type { ResearchFinding } from "@/lib/research";
 import type { PublishEvent } from "@/lib/site-publish";
+import type { PendingChange } from "@/lib/site-pending";
 import type { FeedMessage } from "@/lib/submissions";
 
 /**
@@ -153,12 +154,40 @@ describe("assembling the feed", () => {
     }
     const researchEntry = entries.find((entry) => entry.source === "research")!;
     expect(researchEntry.rating).toMatchObject({ findingId: "find-1", rating: "relevant" });
+    // What was researched is checkable: the search behind it and the page it was read from.
+    expect(researchEntry.preview.query).toBe("delivery playa del carmen");
+    expect(researchEntry.preview.sources).toEqual([{ title: null, url: "https://reddit.example/1", provider: "reddit" }]);
+  });
+
+  it("never presents a mis-scaled confidence as a measured percentage", () => {
+    // One scheduled run stored `1` for findings it considered certain. "1% confidence" would be a
+    // fabricated metric; the sources are still shown because they were really read.
+    const certain = { ...research, id: "find-2", confidence: 1 };
+    const entry = assembleFeed({ ...input(), research: [certain] }).find((candidate) => candidate.source === "research")!;
+    expect(entry.why).not.toContain("1%");
+    expect(entry.proof?.some((proof) => proof.label === "confidence")).toBe(false);
+    expect(entry.proof?.some((proof) => proof.label === "source")).toBe(true);
   });
 
   it("gives an opportunity a why with the measured number when the brief has it", () => {
     const entry = assembleFeed(input()).find((e) => e.id === "opportunity:opp-1")!;
     expect(entry.why).toContain("1,000");
     expect(entry.why).toContain("#14");
+  });
+
+  it("keeps a decision measured when its brief was not read this render", () => {
+    // Today reads briefs for the three decisions it shows; the rows behind them come from the
+    // board with their strongest query already attached, so a trim must not blank the proof.
+    const measured: OpportunityRow = {
+      ...opportunity,
+      evidenceClass: "measured",
+      evidence: { query: "delivery playa del carmen", impressions: 390, clicks: 4, position: 29, windowDays: 28 },
+    };
+    const entries = assembleFeed({ ...input(), opportunities: [measured], briefs: [] });
+    const entry = entries.find((candidate) => candidate.id === "opportunity:opp-1")!;
+    expect(entry.why).toContain("390");
+    expect(entry.why).toContain("#29");
+    expect(entry.proof?.map((chip) => chip.value)).toEqual(["390", "4", "#29"]);
   });
 });
 
@@ -251,5 +280,49 @@ describe("the weekly story", () => {
 
     const empty = await weeklyStory(database, "acme-site", facts, async () => "   ");
     expect(empty.text).toBe(fallbackStory(facts));
+  });
+});
+
+
+describe("pending content drafts", () => {
+  it("puts an agent content draft in Needs you with preview and CMS links, separate from any code release", () => {
+    const pending = {
+      id: "pending-1",
+      site_id: "acme-site",
+      customer_id: "acme",
+      message: "Update the opening hours",
+      calls: [
+        {
+          tool: "publish_draft",
+          args: { collection: "pages", id: "home" },
+          swaps: [],
+          expect: { live_revision: "live-1", draft_revision: "draft-1" },
+        },
+      ],
+      status: "pending",
+      author: "webmaster",
+      created_at: "2026-12-06T09:00:00Z",
+      applied_at: null,
+    } as PendingChange;
+    const entries = assembleFeed({ ...input(), pending });
+    const entry = entries.find((candidate) => candidate.id === "pending:pending-1")!;
+    expect(entry).toMatchObject({ source: "pending", needsYou: true });
+    expect(entry.why).toContain("draft");
+    expect(entry.what).toContain("CMS only");
+    expect(entry.actions).toEqual([
+      expect.objectContaining({
+        label: "Review and publish",
+        href: "/c/acme/preview/pending-1",
+        variant: "primary",
+      }),
+      expect.objectContaining({
+        label: "Edit in CMS",
+        href: "/c/acme/site/acme-site/cms",
+        variant: "quiet",
+      }),
+    ]);
+    const ordered = viewFeed(entries, "all");
+    expect(ordered.pinned.some((candidate) => candidate.id === "pending:pending-1")).toBe(true);
+    expect(filterFeed(entries, "needs").some((candidate) => candidate.id === "pending:pending-1")).toBe(true);
   });
 });

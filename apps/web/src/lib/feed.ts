@@ -5,10 +5,11 @@ import type { OpportunityRow } from "./crawlseo";
 import type { D1Database } from "./d1";
 import { first } from "./db";
 import { llmSession } from "./llm";
-import { STATE_COPY, dayLabel, laneName, plainReason } from "./plain";
+import { STATE_COPY, dayLabel, ideaEvidence, ideaStatus, laneName, plainReason } from "./plain";
 import { RESEARCH_TYPE_LABEL, type ResearchFinding } from "./research";
 import type { Rating, RatingRow } from "./ratings";
 import type { PublishEvent } from "./site-publish";
+import type { PendingChange } from "./site-pending";
 import type { FeedMessage } from "./submissions";
 
 /**
@@ -55,13 +56,18 @@ export type FeedPreview = {
   clicks?: number;
   collection?: string;
   action?: string;
+  /** Research only: the pages the finding was built from, so the owner can check it. */
+  sources?: { title: string | null; url: string; provider: string | null }[];
 };
 
 export type FeedAction = { label: string; href: string; external?: boolean; variant?: "primary" | "quiet" };
 
+/** One fact a decision can show, with the source that recorded it. */
+export type FeedProof = { value: string; label: string; source?: string };
+
 export type FeedEntry = {
   id: string;
-  source: "item" | "research" | "message" | "publish" | "numbers";
+  source: "item" | "research" | "message" | "publish" | "pending" | "numbers";
   /** The moment the thing happened, ISO, for the one chronological order. */
   at: string;
   /** A decision: pinned on top of the feed and shown under "Needs you". */
@@ -71,8 +77,12 @@ export type FeedEntry = {
   /** Which filters show it. "all" is on everything. */
   filters: FeedFilter[];
   title: string;
+  /** Lane · state · day, or SEO · evidence · status: the one line above the title. */
+  eyebrow?: string;
   why: string | null;
   what: string | null;
+  /** Up to three measured facts. Never a fabricated metric. */
+  proof?: FeedProof[];
   preview: FeedPreview;
   actions: FeedAction[];
   advanced: { label: string; value: string }[];
@@ -92,6 +102,8 @@ export type FeedInput = {
   ratings: RatingRow[];
   messages: FeedMessage[];
   publishes: PublishEvent[];
+  /** The site's one pending content change prepared by the assistant, if any. */
+  pending?: PendingChange | null;
 };
 
 // --- Small shared helpers ---------------------------------------------------------------
@@ -194,6 +206,9 @@ function itemEntry(item: Item, customerId: string): FeedEntry {
     impact: needsYou ? itemImpact(item) : 0,
     filters: published ? ["published", "all"] : needsYou ? ["needs", "all"] : ["all"],
     title: itemTitle(item),
+    eyebrow: [laneName(item.laneId), state.label, item.happenedAt ? dayLabel(item.happenedAt) : null]
+      .filter(Boolean)
+      .join(" · "),
     why: reason.lines.join(" ") || (published ? `Went out ${dayLabel(item.happenedAt)}.` : null),
     what: needsYou ? WHAT_HAPPENS[item.kind] ?? null : null,
     preview: itemPreview(item),
@@ -215,6 +230,39 @@ function totalImpressions(brief: WorkBrief | undefined): number {
   return (brief?.pageQueries ?? []).reduce((sum, query) => sum + query.impressions, 0);
 }
 
+function totalClicks(brief: WorkBrief | undefined): number {
+  return (brief?.pageQueries ?? []).reduce((sum, query) => sum + query.clicks, 0);
+}
+
+/**
+ * The three facts a search decision stands on, in the order the owner reads them.
+ *
+ * A brief is read for the decisions that can be shown in full; the board row already carries
+ * its strongest measured query, so every decision behind those still stands on a measurement
+ * instead of going blank when its brief was not read this render.
+ */
+function searchProof(opportunity: OpportunityRow, brief: WorkBrief | undefined): FeedProof[] {
+  if (!brief) {
+    const evidence = opportunity.evidence;
+    if (!evidence) return [];
+    const source = `Google · last ${evidence.windowDays ?? 28} days`;
+    return [
+      ...(evidence.impressions > 0 ? [{ value: number(evidence.impressions), label: "impressions", source }] : []),
+      ...(evidence.clicks > 0 ? [{ value: number(evidence.clicks), label: "clicks", source }] : []),
+      ...(evidence.position != null ? [{ value: `#${Math.round(evidence.position)}`, label: "position", source }] : []),
+    ].slice(0, 3);
+  }
+  const impressions = totalImpressions(brief);
+  const clicks = totalClicks(brief);
+  const position = averagePosition(brief.pageQueries);
+  const window = brief.pageQueryWindowDays ? `Google · last ${brief.pageQueryWindowDays} days` : "Google Search Console";
+  return [
+    ...(impressions > 0 ? [{ value: number(impressions), label: "impressions", source: window }] : []),
+    ...(clicks > 0 ? [{ value: number(clicks), label: "clicks", source: window }] : []),
+    ...(position != null ? [{ value: `#${Math.round(position)}`, label: "position", source: window }] : []),
+  ].slice(0, 3);
+}
+
 function averagePosition(queries: PageQuery[]): number | null {
   const weighted = queries.filter((query) => query.position != null && query.impressions > 0);
   if (!weighted.length) return null;
@@ -224,11 +272,20 @@ function averagePosition(queries: PageQuery[]): number | null {
 }
 
 function opportunityWhy(opportunity: OpportunityRow, brief: WorkBrief | undefined): string {
-  const impressions = totalImpressions(brief);
-  const position = averagePosition(brief?.pageQueries ?? []);
   const action = brief?.action ?? opportunity.action ?? opportunity.title;
+  if (!brief) {
+    const evidence = opportunity.evidence;
+    if (!evidence) return action;
+    const rank = evidence.position != null ? ` and you're usually #${Math.round(evidence.position)}` : "";
+    return evidence.impressions > 0
+      ? `Seen ${number(evidence.impressions)} times in Google for “${evidence.query}”${rank}.`
+      : action;
+  }
+  const impressions = totalImpressions(brief);
+  const position = averagePosition(brief.pageQueries);
+  // With a measurement, the reason is the measurement; the action is what the CTA does.
   if (impressions > 0 && position != null) {
-    return `Seen ${number(impressions)} times in Google and you're usually #${Math.round(position)}. ${action}`;
+    return `Seen ${number(impressions)} times in Google and you're usually #${Math.round(position)}.`;
   }
   return action;
 }
@@ -244,12 +301,16 @@ function opportunityEntry(opportunity: OpportunityRow, brief: WorkBrief | undefi
     impact: 50 + Math.min(impressions / 100, 30),
     filters: ["needs", "all"],
     title: opportunity.title,
+    eyebrow: ["SEO", ideaEvidence(opportunity.evidenceClass)?.label, ideaStatus(opportunity.status).label]
+      .filter(Boolean)
+      .join(" · "),
     why: opportunityWhy(opportunity, brief),
+    proof: searchProof(opportunity, brief),
     what: "We make the change and measure what happens; you can undo it.",
     preview: { kind: "page-change", title: opportunity.title, after: brief?.action ?? opportunity.action ?? "", before: null },
     actions: [
       { label: "See the idea", href: `/c/${customerId}/opportunities/${opportunity.id}`, variant: "primary" },
-      { label: "All website ideas", href: `/c/${customerId}/opportunities`, variant: "quiet" },
+      { label: "All recommendations", href: `/c/${customerId}/seo`, variant: "quiet" },
     ],
     advanced: [
       { label: "Opportunity", value: opportunity.id },
@@ -283,7 +344,13 @@ function numbersEntries(briefs: OpportunityBrief[], customerId: string): FeedEnt
         impact: 0,
         filters: ["numbers", "all"],
         title: `“${query.query}” is at #${query.position != null ? Math.round(query.position) : "—"}`,
+        eyebrow: "Search · Google",
         why: null,
+        proof: [
+          ...(query.impressions > 0 ? [{ value: number(query.impressions), label: "impressions", source: "Google" }] : []),
+          ...(query.clicks > 0 ? [{ value: number(query.clicks), label: "clicks", source: "Google" }] : []),
+          ...(query.position != null ? [{ value: `#${Math.round(query.position)}`, label: "position", source: "Google" }] : []),
+        ],
         what: null,
         preview: { kind: "numbers", query: query.query, position: query.position, previousPosition: null, impressions: query.impressions, clicks: query.clicks },
         actions: [{ label: "See the idea", href: `/c/${customerId}/opportunities/${opportunity.id}`, variant: "quiet" }],
@@ -305,6 +372,10 @@ function numbersEntries(briefs: OpportunityBrief[], customerId: string): FeedEnt
 function researchEntry(finding: ResearchFinding, rating: RatingRow | undefined): FeedEntry {
   const typeLabel = RESEARCH_TYPE_LABEL[finding.type] ?? "A research finding";
   const sources = finding.sources.length;
+  /* The engine stores confidence as a whole percentage; a run that wrote `1` meant "certain", not
+     "1%", and presenting that as a measured number would be a fabricated metric. Below 5 it is
+     left out rather than shown at face value. */
+  const confidence = finding.confidence !== null && finding.confidence >= 5 ? finding.confidence : null;
   return {
     id: `research:${finding.id}`,
     source: "research",
@@ -313,15 +384,27 @@ function researchEntry(finding: ResearchFinding, rating: RatingRow | undefined):
     impact: 0,
     filters: ["research", "all"],
     title: finding.theme,
-    why: `${typeLabel} · ${finding.confidence}% confidence${sources ? ` · ${number(sources)} ${sources === 1 ? "source" : "sources"}` : ""}.`,
+    eyebrow: `Research · ${typeLabel}`,
+    proof: [
+      ...(confidence !== null ? [{ value: `${confidence}%`, label: "confidence", source: "Research" }] : []),
+      ...(sources ? [{ value: number(sources), label: sources === 1 ? "source" : "sources", source: "Research" }] : []),
+    ],
+    why: `${typeLabel}${confidence !== null ? ` · ${confidence}% confidence` : ""}${sources ? ` · ${number(sources)} ${sources === 1 ? "source" : "sources"}` : ""}.`,
     what: "Tell us if it's relevant, and we'll chase it; if not, we'll stop.",
-    preview: { kind: "research", title: finding.theme, lines: clamp(firstSentence(finding.summary), 260), query: finding.primaryQuery ?? undefined },
+    preview: {
+      kind: "research",
+      title: finding.theme,
+      lines: clamp(firstSentence(finding.summary), 260),
+      query: finding.primaryQuery ?? undefined,
+      // The evidence, not a repetition of the summary: what was read to reach this finding.
+      sources: finding.sources.slice(0, 3).map((source) => ({ title: source.title, url: source.url, provider: source.provider })),
+    },
     actions: [],
     advanced: [
       { label: "Finding", value: finding.id },
       ...(finding.runId ? [{ label: "Run", value: finding.runId }] : []),
       { label: "Type", value: finding.type },
-      { label: "Confidence", value: `${finding.confidence}%` },
+      { label: "Confidence", value: finding.confidence === null ? "Unknown" : `${finding.confidence}%` },
       ...(finding.sentiment ? [{ label: "Sentiment", value: finding.sentiment }] : []),
       ...(finding.urgency ? [{ label: "Urgency", value: finding.urgency }] : []),
       ...(finding.suggestedActionKind ? [{ label: "Suggested", value: finding.suggestedActionKind }] : []),
@@ -343,6 +426,7 @@ function messageEntry(message: FeedMessage): FeedEntry {
     impact: failed ? 65 : 0,
     filters: ["messages", "all"],
     title: "A message from your website",
+    eyebrow: ["Message", message.at ? dayLabel(message.at) : null].filter(Boolean).join(" · "),
     why: "A visitor wrote through your website's form.",
     what: failed ? "We couldn't deliver this one. Tell us and we'll resend it." : "It's in your inbox already — reply straight from your email.",
     preview: { kind: "message", from: message.from, lines: message.line },
@@ -371,6 +455,7 @@ function publishEntry(publish: PublishEvent, customerId: string, siteId: string 
     impact: 0,
     filters: ["published", "all"],
     title: `“${publish.title}” ${verb}`,
+    eyebrow: ["Website", publish.collection, dayLabel(publish.created_at)].filter(Boolean).join(" · "),
     why: "Visitors can see this on your site now.",
     what: "You can put the previous version back from your website's saved versions.",
     preview: { kind: "publish", title: publish.title, collection: publish.collection, action: publish.action },
@@ -388,6 +473,62 @@ function publishEntry(publish: PublishEvent, customerId: string, siteId: string 
   };
 }
 
+// --- Pending content drafts --------------------------------------------------------------
+
+/**
+ * An assistant content write stays a draft until the owner publishes it. It is a decision for the
+ * "Needs you" list, separate from any code release: publishing it updates CMS content only.
+ */
+function pendingEntry(pending: PendingChange, customerId: string, siteId: string | null): FeedEntry {
+  const edits = pending.calls
+    .map((call) => {
+      const collection = String(call.args.collection ?? "");
+      if (call.tool === "publish_draft") return `${collection} · ${String(call.args.id ?? "")}`;
+      if (call.tool === "menu_set_items" || call.tool === "menu_update") return `menu · ${String(call.args.name ?? "")}`;
+      return collection || call.tool;
+    })
+    .filter(Boolean);
+  const actions: FeedAction[] = [
+    {
+      label: "Review and publish",
+      href: `/c/${encodeURIComponent(customerId)}/preview/${encodeURIComponent(pending.id)}`,
+      variant: "primary",
+    },
+  ];
+  if (siteId) {
+    actions.push({
+      label: "Edit in CMS",
+      href: `/c/${encodeURIComponent(customerId)}/site/${encodeURIComponent(siteId)}/cms`,
+      variant: "quiet",
+    });
+  }
+  return {
+    id: `pending:${pending.id}`,
+    source: "pending",
+    at: atOf(pending.created_at),
+    needsYou: true,
+    impact: 78,
+    filters: ["needs", "all"],
+    title: pending.message || "A content draft is waiting for you",
+    eyebrow: ["Website", "Content draft", pending.created_at ? dayLabel(pending.created_at) : null].filter(Boolean).join(" · "),
+    why: "The assistant prepared a change to your site's content. It stays a draft until you publish it.",
+    what: "Publishing it updates your site's content in the CMS only; it is not a code release.",
+    preview: {
+      kind: "page-change",
+      title: pending.message || "Content draft",
+      before: null,
+      after: edits.length ? edits.join("\n") : pending.message || "A content change is ready to review.",
+    },
+    actions,
+    advanced: [
+      { label: "Change", value: pending.id },
+      ...(siteId ? [{ label: "Site", value: siteId }] : []),
+      { label: "Status", value: pending.status },
+      { label: "Calls", value: String(pending.calls.length) },
+    ],
+  };
+}
+
 // --- Assembly, order and filters ---------------------------------------------------------
 
 export function assembleFeed(input: FeedInput): FeedEntry[] {
@@ -401,6 +542,7 @@ export function assembleFeed(input: FeedInput): FeedEntry[] {
   for (const finding of input.research) entries.push(researchEntry(finding, ratings.get(finding.id)));
   for (const message of input.messages) entries.push(messageEntry(message));
   for (const publish of input.publishes) entries.push(publishEntry(publish, input.customerId, input.siteId));
+  if (input.pending) entries.push(pendingEntry(input.pending, input.customerId, input.siteId));
 
   return entries;
 }
@@ -506,8 +648,9 @@ export async function generateStoryWithModel(facts: FeedFacts): Promise<string |
       { role: "system", content: STORY_SYSTEM },
       { role: "user", content: `This week's facts, as JSON:\n${JSON.stringify(facts)}` },
     ],
-    max_tokens: 200,
-    thinking: "minimal",
+    // The model thinks at its own default, and the thinking comes out of this ceiling: 45 words
+    // of output can sit behind a few hundred tokens of reasoning.
+    max_tokens: 2000,
   });
   const text = (answer.message.content ?? "").trim();
   return text || null;
@@ -541,7 +684,8 @@ export async function weeklyStory(
   siteId: string,
   facts: FeedFacts,
   generate: StoryGenerator = generateStoryWithModel,
-  timeoutMs = 6_000,
+  // The story is generated while the page is being rendered, and the model now thinks first.
+  timeoutMs = 10_000,
 ): Promise<WeeklyStory> {
   const start = weekStart();
   const cached = await first<{ text: string }>(

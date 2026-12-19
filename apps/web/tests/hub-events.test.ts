@@ -126,6 +126,36 @@ describe("delivering a stored submission", () => {
     expect(delivered).toHaveLength(0);
   });
 
+  it("falls back to the site's forward-to owner address when the account has no Clerk organisation", async () => {
+    const { deps: d, delivered } = makeDeps({
+      ownerEmails: async () => [],
+      forwardToRecipient: async (siteId) => (siteId === "demo" ? "owner@studio.example" : null),
+    });
+    const result = await runHubEvent(db(), { v: 1, site: "demo", submission: "01HX" }, d);
+    expect(result).toMatchObject({ ok: true, status: "sent" });
+    expect(delivered).toHaveLength(1);
+    expect(delivered[0]!.to).toEqual(["owner@studio.example"]);
+  });
+
+  it("prefers verified organisation admins over the site's forward-to address", async () => {
+    const { deps: d, delivered } = makeDeps({ forwardToRecipient: async () => "owner@studio.example" });
+    const result = await runHubEvent(db(), { v: 1, site: "demo", submission: "01HX" }, d);
+    expect(result).toMatchObject({ ok: true, status: "sent" });
+    expect(delivered[0]!.to).toEqual(["owner@example.com"]);
+  });
+
+  it("drops a recipient that the safe-recipient guard refuses", async () => {
+    const { deps: d, delivered } = makeDeps({
+      ownerEmails: async () => [],
+      forwardToRecipient: async () => "hello@studio.example",
+      safeRecipients: async () => [],
+    });
+    const result = await runHubEvent(db(), { v: 1, site: "demo", submission: "01HX" }, d);
+    expect(result.ok).toBe(false);
+    expect(result.error).toMatch(/verified owner email/);
+    expect(delivered).toHaveLength(0);
+  });
+
   it("fails the run when the site does not have the submission", async () => {
     const { deps: d } = makeDeps({ readSubmission: async () => null });
     const result = await runHubEvent(db(), { v: 1, site: "demo", submission: "01HX" }, d);

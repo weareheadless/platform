@@ -20,7 +20,7 @@
  *   fronts/<front>/modules.json.gz       { "front/<module path>": "<source>" }
  *   assets/<hash>                        static files, shared across releases by content hash
  */
-export type AssetEntry = { hash: string; size: number; contentType: string };
+export type AssetEntry = { hash: string; size: number; contentType: string; contentEncoding?: string };
 
 /**
  * The repository revision a front build came from. A stored front is an immutable artifact, so the
@@ -51,6 +51,8 @@ export type ReleaseManifest = {
 	designs?: Record<string, DesignManifest>;
 	/** Set on a combined release: the front version it carries. */
 	front?: string;
+	/** The front release manifest when the front uses staged blobs. */
+	staged?: import("./staged-assets.ts").FrontReleaseManifest;
 };
 
 export type FrontManifest = {
@@ -58,12 +60,24 @@ export type FrontManifest = {
 	createdAt: string;
 	/** The content contract it reads, e.g. "content-v1". */
 	contract: string;
-	/** Its static files, all under /_front/. */
+	/** Its static files, all under /_front/, named by the front-asset-v1 scheme. */
 	assets: Record<string, AssetEntry>;
+	/** The staged front release manifest (docs/STAGED-ASSETS.md): explicit-scheme entries, where
+	 *  blake3-raw entries are blobs served from the site's own R2 by the engine. */
+	staged?: import("./staged-assets.ts").FrontReleaseManifest;
 	designs: Record<string, DesignManifest>;
 	/** The repository revision it was built from, when the build recorded one. */
 	source?: FrontSource;
 };
+
+/** The entries a front's version fingerprint covers: the staged manifest when present (every
+ *  entry, both schemes), otherwise the front-asset-v1 asset map. */
+export function frontManifestFingerprintAssets(manifest: Pick<FrontManifest, "assets" | "staged">): Record<string, { hash?: string; id?: string }> {
+	if (manifest.staged) {
+		return Object.fromEntries(manifest.staged.entries.map((entry) => [entry.path, { hash: entry.id }]));
+	}
+	return manifest.assets ?? {};
+}
 
 export type DesignManifest = {
 	name: string;
@@ -109,8 +123,10 @@ export function r2RestStore(account: { accountId: string; apiToken: string }, bu
 }
 
 export async function gunzip(bytes: Uint8Array): Promise<string> {
-	const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream("gzip"));
-	return new Response(stream).text();
+	// Workers rejects the native DecompressionStream with a WebAssembly compile refusal;
+	// node:zlib is natively supported with nodejs_compat and has no Wasm dependency.
+	const { gunzipSync } = await import("node:zlib");
+	return gunzipSync(bytes).toString("utf8");
 }
 
 const decoder = new TextDecoder();
@@ -119,10 +135,18 @@ const decoder = new TextDecoder();
  * A front's version is the fingerprint of its bytes: every module's source and every asset's
  * content hash. So a stored front can be checked against its name before it reaches a site.
  */
-export async function frontFingerprint(modules: Record<string, string>, assets: Record<string, AssetEntry>): Promise<string> {
+export async function frontFingerprint(
+	modules: Record<string, string>,
+	assets: Record<string, { hash?: string; id?: string }>,
+): Promise<string> {
 	let text = "";
 	for (const name of Object.keys(modules).sort()) text += `${name}\0${modules[name]}\0`;
-	for (const path of Object.keys(assets).sort()) text += `${path}\0${assets[path]!.hash}\0`;
+	for (const path of Object.keys(assets).sort()) {
+		const entry = assets[path]!;
+		const id = entry.hash ?? entry.id;
+		if (typeof id !== "string" || !id) throw new Error(`front fingerprint: asset ${path} has no content id`);
+		text += `${path}\0${id}\0`;
+	}
 	const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
 	return [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, "0")).join("").slice(0, 12);
 }
@@ -171,14 +195,20 @@ export async function openRelease(store: ObjectStore, version?: string, frontVer
 	if (!engine.contracts.includes(frontManifest.contract)) {
 		throw new Error(`front ${front} reads ${frontManifest.contract}; engine ${resolved} serves ${engine.contracts.join(", ")}`);
 	}
-	const manifest: ReleaseManifest = { ...engine, assets: { ...engine.assets, ...frontManifest.assets }, designs: frontManifest.designs, front };
+	const manifest: ReleaseManifest = {
+		...engine,
+		assets: { ...engine.assets, ...frontManifest.assets },
+		designs: frontManifest.designs,
+		front,
+		...(frontManifest.staged ? { staged: frontManifest.staged } : {}),
+	};
 	return {
 		manifest,
 		...base,
 		async modules() {
 			const [engineSource, frontSource] = await Promise.all([engineModules(), gunzip(await need(`fronts/${front}/modules.json.gz`))]);
 			const frontModules = JSON.parse(frontSource) as Record<string, string>;
-			const actual = await frontFingerprint(frontModules, frontManifest.assets);
+			const actual = await frontFingerprint(frontModules, frontManifestFingerprintAssets(frontManifest));
 			if (actual !== front) throw new Error(`front ${front} does not match its bytes (${actual}); refusing to upload it`);
 			return { ...engineSource, ...frontModules };
 		},

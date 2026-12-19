@@ -7,7 +7,7 @@ Product and rules: `docs/ROADMAP.md`. Repo `weareheadless/platform`, local
 
 ## Where we are (read this first)
 
-Today shipped three things on top of the earlier work: the five design packs, the engine/front
+Today shipped three things on top of the earlier work: the six designs, the engine/front
 split (every site), and a first-build pipeline that picks a design and a creative direction per
 business. The next step in the agreed order is **Workers for Platforms with custom domains**.
 
@@ -16,7 +16,7 @@ business. The next step in the agreed order is **Workers for Platforms with cust
 | A0 Proof (#22) | Done. Left: HTML caching (Workers Cache is disabled under WfP: plan another way), TTFB ~0.3-0.9 s. |
 | A1 The loop (#26 chat tools, #27 chat panel, #30 two-minute start) | Done and live. Changes go live per chat turn with a snapshot and Undo. Close the issues. |
 | A2 Accounts and billing (#4 Clerk, #5 Stripe) | Done in code and live (test mode). Left: the real price, Stripe live mode. Close the issues. |
-| Design packs (added) | **Live.** Five designs (atelier, volt, hearth, meridian, prism), picker with thumbnails, "Choose for me". Demos: see "Links". |
+| Designs (added) | **Live.** Six designs (atelier, volt, hearth, meridian, prism, studio), picker with thumbnails, "Choose for me". Each ships its starter (`src/designs/<id>/site/`), which the first build copies. Demos: see "Links". |
 | Engine/front split (added) | **Live on all sites since 2026-12-05.** Engine `f0da73d02f7a`; new sites get front `603f93380940`. Release gate proven both ways. See "Decided architecture". |
 | First-build pipeline (added) | **Live.** Design + creative direction picked in one model call; direction text and its photo set drive writers and look. Measured: physiotherapy 80 s (Meridian), cleaning 126 s (Hearth + cleaning direction); chat change 24-52 s. Target < 2 min. |
 | A3 #32 Custom domains + Workers for Platforms | **Live (2026-12-06).** Every site is a Worker in the `wh-sites` namespace (trusted), served by `wh-dispatch` at `https://<id>.weareheadless.site`; no account `wh-site-*` Workers remain. Sites zone `weareheadless.site` (c77da3a5…, sites only): wildcard + `*.weareheadless.site/*`, Cloudflare for SaaS with fallback origin `domains.weareheadless.site` and catch-all `*/*`; apex → weareheadless.com. Owners' domains: CNAME to `domains.weareheadless.site`, connected from the app's domain panel (paying customers); proven: active in 80 s, HTTPS, platform address 301s to it. Visitor page cache in the dispatcher (60 s; never the app frame, editors, engine paths). Site clock (DO) replaces the cron. Verified after the move: all 31 sites 200 at their new address (`migrate-to-namespace.mjs`), sign-up → site online 26 s → first build 123 s → chat change 28 s → Undo, release gate in the namespace (24 pages identical). **Never put a catch-all route on weareheadless.com** (zone routes beat Workers Custom Domains; it took the app down for ~1 min). |
@@ -30,7 +30,7 @@ business. The next step in the agreed order is **Workers for Platforms with cust
 
 - **Buy a domain** in the app's domain panel: Cloudflare Registrar API (beta), owner price = cost + $10 rounded to .99/year, yearly Stripe Checkout (collects registrant details, requires accepting Cloudflare's Domain Registration Agreement, stored as terms_accepted_at), registration only for an active subscription, exclusive claim, idempotent, then custom hostname (+ zone CNAME live). `REGISTRAR_MODE = "sandbox"` (packages/sites/src/registrar.ts); the token has Registrar Sandbox admin + Registrar read only. **Exactly one real registration test, only with the user's go**, on a domain worth keeping; grant Registrar write for that run only. User dashboard steps before it: default registrant contact, accept the agreement, payment method. Sandbox registrations send real-looking "You've successfully registered" emails: reuse one test name. Auto-renew is set at purchase; it can't be turned off via the API yet (a cancelled domain plan records a note to do it in the dashboard).
 - **Plan $19/month** (Stripe test price `price_1Ujf9iCSkp4EL8o9AenetndE`).
-- **No invented contacts by construction**: packs carry no contact facts or contact menu items; `front/src/kit/menu.ts` hides contact-less links/empty columns; apply-design sets the design's footer headings; the first build writes headings for the business (`menu_update`) and adds contact items only from the owner's facts. EmDash rejects empty-URL menu items.
+- **No invented contacts by construction**: design starters carry no contact facts or contact menu items; `front/src/kit/menu.ts` hides contact-less links/empty columns; footer headings come from the site's own `src/site/` code (the starter's, then the first build writes them) and it adds contact items only from the owner's facts. EmDash rejects empty-URL menu items.
 - **Volt CLS 0** (own display-font fallback); **sign-in loop** for new customers fixed (`homeFor`, /start waits).
 - **Ops**: `POST /api/ops/rebuild` (OPS_TOKEN in /SOCIAL/configs/headless-ops.env) rebuilds a site from its brief with today's pipeline; Fresh Start rebuilt with it (Hearth + cleaning-service, footer "Our cleans / Fresh Start / Practical", no contact links).
 - Verified: sign-up → online 23 s → first build 93 s → chat 30 s → Undo (yoga studio, deleted after).
@@ -43,7 +43,7 @@ business. The next step in the agreed order is **Workers for Platforms with cust
 - **Contact forms**: ContactForm in every design's contact section; Events v1 `POST /wh-events-v1` stores into `submissions` then pings the hub with ids; hub re-reads, claims once (`hub_runs`), `mail.deliver v1` via the `send_email` binding (EMAIL) to the account's verified admin emails, Reply-To the visitor. Proven live on Fresh Start.
 - **First build**: home page written by 2–3 parallel group writers merged by key; measured 67–95 s (bakery 78 s, dentist 67 s), chat 10–14 s. Chat edits merge by block key, short write confirmations.
 - **Photos**: shared Unsplash catalogue (photo_catalog/photo_queries, 30-day cache, strict relevance fallback), images hotlinked, one download ping per (site, photo) after the response, credits on every image + footer line. The demo key's 50/hour is the binding limit in testing; production access pending (describe the AI as suggesting photos the owner reviews). The cleaning set lacks download_location/profile links (data to fill).
-- **Ops**: schema sync/apply-design wait for the uploaded engine (x-wh-engine); tests delete their sites and Clerk org/user (`shot/clerk-cleanup.mjs`); `delete-sites.mjs --customer`.
+- **Ops**: schema sync waits for the uploaded engine (x-wh-engine); tests delete their sites and Clerk org/user (`shot/clerk-cleanup.mjs`); `delete-sites.mjs --customer`.
 - Another session works in this repo (it created `wh-test-adapter-emdash`): commit only your own files.
 - Remaining before domain purchase: Stripe live (user's keys), Unsplash production + Google OAuth (outside reviews). Domain purchase last, one real test with the user's go.
 
@@ -101,7 +101,7 @@ customers (seen in a log); close GitHub issues #4, #5, #22 (rest), #26, #27, #30
   The only thing a release updates on a site.
 - One Worker, several modules: `compose/main.mjs` sends `/_emdash`, `/_astro/`, `/wh-*`, sitemap,
   robots to the engine and everything else to the front; the front calls the engine in process
-  (`globalThis[Symbol.for("weareheadless:engine")]`). `/wh-content-v1` is refused from outside.
+  (`globalThis[Symbol.for("weareheadless:engine")]`). `/wh-content-*` is refused from outside.
 - **Front versions** are stored in R2 (`fronts/<fingerprint>/`), named by the SHA-256 of their
   modules and asset hashes, and checked against those bytes again before any upload. Each site's
   Worker carries `FRONT_VERSION` (and `ENGINE_VERSION`) as plain-text bindings; the fleet update
@@ -110,8 +110,9 @@ customers (seen in a log); close GitHub issues #4, #5, #22 (rest), #26, #27, #30
   an existing site's front unless `--set-front <v|current>` names the sites. Responses carry
   `x-wh-engine` / `x-wh-front` for verification only.
 - **Contracts**: an engine release lists the content contracts it serves (`contracts:
-  ["content-v1"]`); a front manifest names the one it reads; `openRelease` combines them only
-  when they match, so an old front is never paired with an engine that dropped its contract.
+  ["content-v1", "content-v2"]`); a front manifest names the one it reads; `openRelease` combines
+  them only when the engine's list includes it, so an old front is never paired with an engine
+  that dropped its contract.
 - **The release gate** (`release.mjs`, skippable with `--no-gate`): before promoting, the engine is
   installed on the canary site (default `split-b`, disposable) with the front it already has, and
   every public page reachable from the home page (two link levels, max 40) must be byte-identical;
@@ -128,6 +129,10 @@ customers (seen in a log); close GitHub issues #4, #5, #22 (rest), #26, #27, #30
 1. **Content v1** (engine → front): `site` (settings + named menus), `entry(collection, slug)`,
    `entries(collection, limit, order)`; published content only, plain JSON; media addresses under
    `/_emdash/api/media/file/`. `site/src/pages/wh-content-v1.ts`.
+   **Content v2** (added 2026-12-18): locale-aware entries/entry/translations, indexed-field
+   `where`, `orderBy`, cursor/offset pagination, per-site `site_settings.locales`/
+   `default_locale`, and multi-locale sitemap hreflang. Contract: `docs/CONTENT-V2.md`.
+   `site/src/pages/wh-content-v2.ts`; a front opts in with `"contentContract": "content-v2"`.
 2. **Events v1** (front → engine → hub): form submitted, booking requested, order paid… one
    endpoint; the engine stores the submission in the owner's content first, then passes it on.
 3. **Connector abilities** (rule → connector): each action/source declares a typed input, e.g.
@@ -138,7 +143,7 @@ Everything else (EmDash internals, providers' APIs, hub code, prompts) may chang
 ### Engine/front split: what was built and how it was verified
 
 - `front/` is the Astro project of the owner's public site: `designs/` (the only copy; the engine
-  reads `design.json`, `pack.json`, `blocks.json` for applying and seeding), `components/`,
+  reads `design.json` and its starter's `site/`), `components/`,
   `layouts/`, `pages/`, and `kit/` — the front's implementation of `emdash`, `emdash/ui`,
   `emdash/page` over the contract, including EmDash 1.7.0's Portable Text renderers (copied,
   markup and CSS byte-for-byte) and its SEO head (same order, escaping and JSON-LD). It pulls in
@@ -159,7 +164,7 @@ Everything else (EmDash internals, providers' APIs, hub code, prompts) may chang
 - **Found and fixed on the way**: EmDash's `EmDashImage` styles were missing from the front's copy
   (image fields rendered unstyled — caught by the pixel comparison); `Powered by EmDash` was
   hardcoded in the template footer (removed, so every site's footer changed once); a spike on
-  `split-b` had been made with a hand copy of the design packs, and its content had been
+  `split-b` had been made with a hand copy of the designs, and its content had been
   installed under a later engine version, which is why its menus differed — not a split defect.
 
 ### Connectors: the AI writes the wiring, code runs it
@@ -281,27 +286,29 @@ screenshots for before/after pixel comparisons).
 - The user's own site (Fresh Start Cleaning, don't delete):
   https://weareheadless-38cc74.weareheadless.site
 
-## Design packs (live)
+## Designs (live)
 
 A design is one folder `front/src/designs/<id>/` (contract in its `README.md`): `design.json`
-(name, tagline, bestFor, ecommerce, fonts, pages), `blocks.json` (section types `<id>_*`, read by
-the engine's seed), `blocks/*.astro`, `Shell.astro`, optional `Product.astro`/`Post.astro`,
-`design.css` (inlined only when active, scoped `html[data-design]`), `motion.ts` (after paint,
-GSAP + Lenis), `pack.json` (starter pages, menus, theme, entries; built by `make-pack.py`),
-`recipe.md`, optional `directions/<kind>.md` (+ `.photos.json`). Shared `_shared/motion-kit.ts`,
-`_shared/liquid.ts`.
+(name, tagline, bestFor, ecommerce, fonts, pages), `blocks.json` (its section types `<id>_*`),
+`blocks/*.astro`, `Shell.astro`, optional `Product.astro`/`Post.astro`, `design.css` (inlined only
+when active, scoped `html[data-design]`), `motion.ts` (after paint, GSAP + Lenis), `site/` (its
+starter: the design's page copy, theme and menus as code — exactly the `src/site/` tree a site
+built on it has, copied there by the first build), `recipe.md`, optional
+`directions/<kind>.md` (+ `.photos.json`). Shared `_shared/motion-kit.ts`, `_shared/liquid.ts`.
 - `atelier` editorial luxury shop (liquid WebGL reel, pinned lookbook, Payment Link button);
   `volt` streetwear shop (pinned rail, countdown, tickers); `hearth` local business (stacking deck,
   curved ribbon, menu card, Visit with directions, phone bar, open-now); `meridian` professional
   services (sticky services, counters, booking follower); `prism` studio/tech (raw-WebGL field,
-  scramble, pinned process).
-- Engine side: `site/scripts/compose-seed.mjs` builds `seed/seed.json` (gitignored) from
-  `seed/base.json` + every design's `blocks.json`; `site/src/designs.ts` reads `design.json` /
-  `pack.json` for `/wh-apply-design` (theme, menus, pack pages, starter entries).
+  scramble, pinned process); `studio` the weareheadless.com studio front.
+- No design is applied to a site: the starter is copied as the site's own `src/site/`, and pages,
+  theme and menus are that code (`docs/SITE-STANDARD.md`, rules 1 and 2). `site/scripts/compose-seed.mjs`
+  writes `seed/seed.json` (gitignored) from `seed/base.json`, collection types only; it composes no
+  design schema because there is no CMS page or block collection.
 - Release manifest `designs` (per front version) carries name, tagline, bestFor, ecommerce,
   pages, recipe, directions (text + photos). The app reads it for the picker and the prompts.
-- Preview a design change on its demo only: `site/scripts/preview-design.sh <id>` (builds front +
-  engine, stores both unpromoted, `update-sites --release <e> --set-front <f> --design <id>`).
+- Preview a design change on its demo only: the demo site (`demo-<id>-site`) is that design's own
+  front build, with the design's `src/site/` in its repository; change that copy and publish the
+  demo. Never run `update-sites.mjs` without `--release`.
 - PSI mobile after the split: hearth 98 (CLS 0), volt 98 (CLS 0.067), Fresh Start 99.
 
 ## What works today (app.weareheadless.com)
@@ -325,17 +332,18 @@ GSAP + Lenis), `pack.json` (starter pages, menus, theme, entries; built by `make
   `src/worker.ts` (EmDash Worker + setup guard + admin branding), `src/auth/*` (platform ES256
   token or the site's session cookie; `wh-sso`), `src/media/unsplash.ts` (provider "unsplash":
   base URL in `meta.raw`), `src/pages/wh-content-v1.ts` (the content contract),
-  `wh-schema-sync.ts` (schema-only additive sync), `wh-apply-design.ts`, `src/designs.ts`.
+  `wh-schema-sync.ts` (schema-only additive sync).
 - **Front** `front/` (the owner's public site): `src/pages`, `layouts/Base.astro`,
   `components/`, `designs/`, `kit/` (the front's `emdash`, `emdash/ui`, `emdash/page`: data over
   the contract via `engine.ts` / `siteOnce`, EmDash 1.7.0's Portable Text renderers in `kit/pt`,
   `Head.astro` = EmDash's SEO head, `Image.astro` + `media.ts` incl. the engine's `/_image` for the
-  site's own photos). `front/scripts/link-deps.sh` links `site/node_modules` (shared install).
+  site's own photos). `front/` installs its own dependencies: `npm ci` in `front/` from its
+  committed `package-lock.json`; it no longer borrows `site/node_modules`.
 - **Composition** `compose/main.mjs` (routes engine paths, stamps `x-wh-engine`/`x-wh-front`).
 - **Provisioning** `packages/sites/`: `src/release.ts` (`openRelease(store, engine?, front?)`,
   `frontFingerprint`, `currentVersions`), `src/provision.ts` (`uploadSiteScript` with
   `FRONT_VERSION`/`ENGINE_VERSION` bindings, `siteFront`, `createSite`, `syncSiteSchema`,
-  `applyDesign`, `siteApi`, `mintMcpToken`, `deleteSite`), scripts `release.mjs` (engine + gate),
+  `siteApi`, `mintMcpToken`, `deleteSite`), scripts `release.mjs` (engine + gate),
   `release-front.mjs`, `update-sites.mjs`, `create-site.mjs`, `build-store.mjs`.
 - **App** `apps/web/` (Next 16.3 on OpenNext / Workers): `lib/sites.ts` (creation, `pickDesign`,
   `readDesigns`), `lib/webmaster.ts` (`runLoop`, `webmasterTurn`, `firstBuildTurn`, photo
@@ -360,7 +368,7 @@ PLATFORM_SIGNING_KEY_FILE=/home/admin/.platform-site-signing-key.json node packa
 #   read every FAILED line; a site right after upload may answer with the old version for ~20 s
 
 # Front change (designs, layout, rendering): a new front version; no site changes by itself
-cd front && sh scripts/link-deps.sh && npx astro build && cd ..
+cd front && npm ci && npx astro build && npm run check:standalone && cd ..
 node packages/sites/scripts/release-front.mjs            # promotes it for NEW sites; --no-promote
 update-sites.mjs --set-front <front|current> <siteId ...>  # the owner's choice / disposable sites only
 

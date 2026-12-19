@@ -4,6 +4,10 @@
  * The site's customer is a Clerk organisation (a `clerk_org` binding). Its administrators are
  * the owners; each admin's verified email addresses are the recipients. Clerk's own API is the
  * only source, so an address the owner has not verified is never used.
+ *
+ * When the account has no Clerk organisation admins, the hub falls back to the site's forward-to
+ * owner address (`site-mail-forwarding.ts`), never to a public same-domain contact address that
+ * could route back into a legacy inbox Worker.
  */
 import { clerkClient } from "@clerk/nextjs/server";
 

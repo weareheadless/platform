@@ -18,6 +18,7 @@ cpSync(join(front, "server"), join(out, "server/front"), { recursive: true, filt
 cpSync(join(engine, "client"), join(out, "client"), { recursive: true });
 try { cpSync(join(front, "client/_front"), join(out, "client/_front"), { recursive: true }); } catch {}
 cpSync(fileURLToPath(new URL("./main.mjs", import.meta.url)), join(out, "server/main.mjs"));
+cpSync(fileURLToPath(new URL("./staged.mjs", import.meta.url)), join(out, "server/staged.mjs"));
 const wrangler = JSON.parse(readFileSync(join(engine, "server/wrangler.json"), "utf8"));
 wrangler.main = "main.mjs";
 writeFileSync(join(out, "server/wrangler.json"), JSON.stringify(wrangler));

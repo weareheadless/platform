@@ -12,7 +12,7 @@ export function CustomerSwitcher({ customers, operator }: { customers: { id: str
   const raw = pathname.match(/^\/c\/[^/]+\/([^/]+)/)?.[1] ?? "feed";
   // A section that exists per account is kept when the customer changes; anything site-scoped
   // (feed, website, pages) becomes the new customer's feed, which resolves its own site.
-  const keep = ["feed", "content", "settings", "runs", "overview"].includes(raw) ? raw : "feed";
+  const keep = ["feed", "website", "seo", "opportunities", "content", "jobs", "settings", "runs", "overview"].includes(raw) ? raw : "feed";
   const name = current === "all" ? "All customers" : customers.find((customer) => customer.id === current)?.name ?? "Choose a customer";
 
   useEffect(() => {

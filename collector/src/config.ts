@@ -10,7 +10,8 @@ export type Config = {
   ingestUrl: string;
   ingestToken: string;
   crawlseoUrl: string;
-  platformInternalToken: string;
+  /** Collector's own CrawlSEO token; falls back to PLATFORM_INTERNAL_TOKEN only while unset. */
+  crawlseoToken: string;
   newsletterHubspotPortal: string;
   articleReportCustomerKey: string;
   lookbackDays: number;
@@ -67,7 +68,8 @@ export function loadConfig(argv: string[] = process.argv.slice(2)): Config {
     ingestUrl: required("INGEST_URL"),
     ingestToken: required("INGEST_TOKEN"),
     crawlseoUrl: (process.env.CRAWLSEO_URL ?? "").replace(/\/$/, ""),
-    platformInternalToken: process.env.PLATFORM_INTERNAL_TOKEN ?? "",
+    crawlseoToken:
+      process.env.COLLECTOR_CRAWLSEO_TOKEN || process.env.PLATFORM_INTERNAL_TOKEN || "",
     newsletterHubspotPortal: process.env.NEWSLETTER_HUBSPOT_PORTAL ?? "",
     articleReportCustomerKey: process.env.ARTICLE_REPORT_CUSTOMER_KEY ?? "",
     lookbackDays: optionalNumber("LOOKBACK_DAYS", 14),

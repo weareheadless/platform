@@ -5,14 +5,39 @@ Owner: the lead session on /SEO. Any change to this document goes through that s
 
 ## 0. What this is
 
+### Owner workspace interface
+
+The dashboard uses horizontal primary navigation (Today, Website, SEO, Analytics, Posts,
+Settings); secondary records remain under More. Page headings are compact so the first
+viewport is reserved for useful widgets and decisions, not a marketing headline.
+Today separates owner decisions on a light, high-contrast surface from the website and search
+intelligence widgets, with activity below. Website edits and SEO recommendations remain
+separate destinations.
+
+The dashboard is a working product, not a brochure. Do not label a website preview "Your
+website" or introduce controls with promotional headings and explanatory filler. Show the
+action or the data directly. The shell inherits the front site's floating navigation, restrained
+cyan/violet material accents, and its actual animated stickman, built from the same source.
+Motion must respect reduced-motion preferences, leave controls usable without JavaScript,
+and never obscure a decision or action.
+
+Analytics is a separate advanced-user screen. The current platform read contract exposes
+recommendation briefs and their query evidence, not the complete Search Console dataset.
+Its initial screen shows paginated recommendation-level evidence, each finding's supplied
+reporting window and coverage, impressions, clicks, derived CTR and average position.
+Overlapping evidence must not be summed into site-wide totals; missing data and failed reads
+are explicit. Complete site-wide analytics, trends and date-range reports require a supported
+CrawlSEO app-to-app analytics endpoint; the interface must not fabricate those capabilities.
+
 One system, one root, several lines. The root holds a registry (who the customers are and
 how each one is known to every other system), a run ledger (what each line did for each
 customer), and one web interface over both. The lines (website updates, social, articles,
 newsletter) keep running where they run today.
 
-Phase 1 is **view-only**. Nothing in phase 1 starts, changes, retries or publishes
-anything in any lane. If a step you are implementing writes to CrawlSEO, editorial,
-Cicero, HubSpot, Wix or a customer site, it is out of scope: stop.
+The initial platform release was view-only. The current scope also includes owner-directed site
+creation and guarded site changes through the platform's own workflows. Such changes must use
+the approved queue and verification paths; they must not directly modify editorial, Cicero,
+HubSpot or other lane-owned systems.
 
 ### What moves in phase 1 and what stays
 
@@ -28,10 +53,11 @@ Stays on the VPS, unchanged:
   Cicero (`/CICERO`), the social cycle (`/SOCIAL/social-cycle`), the newsletter
   (`/MCP/mcp_server/hubspot_newsletter`), the article cron (`/REAIupdate`).
 
-### Non-goals in phase 1
+### Current non-goals
 
-No scheduler, no lane triggering, no editable settings, no customer login, no MCP tokens, no
-Stripe, no copying of business context, no changes to any lane's code.
+No changes to lane-owned code or databases, and no unguarded site publishing. CrawlSEO remains
+an app-to-app integration; tenant-specific settings must not duplicate integration endpoints,
+tokens or enable flags.
 
 ## 1. Locked decisions
 
@@ -44,7 +70,7 @@ Stripe, no copying of business context, no changes to any lane's code.
 | Interface | One interface for everyone. A user sees the customers they may see; the operator also has an "All customers" entry. There is no `/admin` vs `/app` split |
 | Auth, phase 1 | One operator password (§9). Clerk replaces it in phase 2 |
 | Auth, phase 2 | Clerk. One Clerk organization per customer, plus the weareheadless organization for operators |
-| Getting data | Pull. A VPS collector reads each lane's own records read-only and pushes normalized runs to the Worker. The Worker never calls editorial, Cicero or the VPS databases |
+| Getting data | Lane records are **pulled**: a VPS collector reads each lane's own records read-only and pushes normalized runs to the Worker. Two services are **called** app-to-app instead, never read through a filesystem or database: the evidence provider (research, crawl and the owner's context, composed into a pinned manifest — §7.8) and Editorial (writing and assessment — §7.8). Cicero and the VPS databases stay uncalled |
 | CrawlSEO access | New read-only internal endpoints on CrawlSEO `main` (§7), called by the Worker with one bearer token |
 | Agent prompt | A fixed template filled from CrawlSEO's `WorkBrief` (§8.4). No model call in phase 1 |
 
@@ -458,15 +484,20 @@ holds `JobKind` values (`BUNDLE`) that `main`'s client does not know.
 `{ items: [{ id, projectId, siteId, kind, status, lastErrorCode, attempts, createdAt, updatedAt }], nextCursor }`,
 ordered by `(updatedAt, id)`.
 
-### 7.3 `GET /api/internal/platform/projects/:projectId/opportunities?status=&cursor=&limit=<1..100>`
+### 7.3 `GET /api/internal/platform/projects/:projectId/opportunities?status=&type=&ready=1&cursor=&limit=<1..100>`
 This is a projection of `readOpportunityBoard` (`lib/opportunities/board.ts`) in its existing
-order. Response: `{ total, items: [...], nextCursor }`. Each item is
-`{ id, title, status, type, pageUrl, newPage, action, successMeasure, decisionReady }`.
+order — evidence class, then score, then oldest. Filters are applied to that order, never as a
+re-sort. `ready=1` keeps the rows a person can act on now; `type` keeps one detector's rows.
+Response: `{ total, counts, items: [...], nextCursor }`. `total` is what the filters match.
+`counts` is the whole project — `{ total, ready, byStatus, byClass, byType }` — so the
+interface can say "42 new, 827 set aside" beside a page of 25 without counting the page and
+calling it the project. Each item is
+`{ id, title, summary, status, type, evidenceClass, score, pageUrl, newPage, queries, action, successMeasure, decisionReady, firstDetectedAt, updatedAt }`,
+and carries its delivery history (`executions`, newest five) for the rows on the page.
 
 `decisionReady` is a contract check, not a judgment. It is true when **all** of these hold:
 status is `detected` or `accepted`; the row has `pageUrl` or `newPage`; `action` is
-non-empty; `successMeasure` is non-empty. `total` counts every row the filter matches, so the
-interface can say "showing N of M".
+non-empty; `successMeasure` is non-empty.
 
 ### 7.4 `GET /api/internal/platform/projects/:projectId/opportunities/:id/brief`
 Returns `readWorkBrief(db, projectId, id)` unchanged (`schemaVersion: "1.0"`). 404 when the
@@ -474,13 +505,92 @@ row is not in the project.
 
 ### 7.5 `GET /api/internal/platform/sites/:siteId/context`
 `{ siteId, domain, language, country, audience, topics, services, competitors, brandVoice, updatedAt }`
-comes from `SiteProfile`, read-only, with no knowledge revisions in phase 1. A site without a
-profile returns those fields as null.
+comes from `SiteProfile`; it is the backend projection of the business facts the platform's
+intake owns, and the knowledge revision it was published at, not a second editable copy. A site
+without a profile returns those fields as null.
 
 Tests: one route test per endpoint covering the 401 without a token, the 200 shape, and for
 §7.2 a job whose kind is unknown to the client (seed a raw row in the test DB, or mock the
 raw query). Release: `/SEO/deploy/README.md`. Verify the deployed SHA, then `curl` each
 endpoint with and without the token.
+
+### 7.6 Reading it: the platform remembers each answer for a minute
+One page view used to be several reads of CrawlSEO — the feed's board, a brief per decision,
+the SEO tab's board, the workspace's ready count — and every navigation paid for them again.
+`lib/cache.ts` stores each response body in D1 (`integration_cache`, migration 0025) under the
+request path and reuses it for the caller's TTL: 60 s for the board and a brief, 10 min for a
+site's profile. The TTL is declared by the read, never guessed by the cache, and a cache that
+cannot be read or written is a miss rather than an error. The table is a cache: deleting it
+loses nothing, and rows older than a day are pruned as it is written to.
+
+### 7.7 Writing the owner's record: the knowledge document
+The site context above is a flat projection, last write wins. The owner's declarations also have a
+revision, and it lives in CrawlSEO's `business-knowledge/1` document, written through its existing
+`POST /api/projects/knowledge` — not a new route. `lib/owner-knowledge.ts` publishes it on the same
+save as the site context:
+
+- `business_profiles.revision` (migration 0028) names the declarations, not the row. It moves only
+  when the declared words change, so "the revision this article was written from" is answerable and
+  a save that changed nothing opens no revision.
+- Each write carries `expectedRevision`, a stable `idempotencyKey` (`weareheadless:<profile>:<rev>:<hash>`)
+  and provenance `{kind: "owner_input", originSystem: "weareheadless", originRecordId: <profile>,
+  originRevision: <revision>}`. A 409 is rebased onto the revision the other end reported and
+  retried once; it is never resent with no precondition.
+- A field the owner cleared is named in `published_json.withdrawn`. The write merges submitted
+  fields and cannot remove one, so this list is the only place a removal is expressible.
+- The mapping is the account's single `crawlseo_project`/`crawlseo_site` binding. An account with
+  two is a failure, never "use the first".
+- Only exact correspondences are published: `name→businessName`, `services→services`, `market→market`,
+  `brand_voice→voice`, `goals→conversionGoals`, `language→audienceLanguages`. Nothing is renamed
+  into a field it does not mean; `audience`, `facts`, `topics` and `competitors` stay unpublished
+  until there is a field that means them.
+
+The route needs a `cseo_` service credential per project, with `document:write`. CrawlSEO stores
+only its hash, so it is recorded once, at issuance, through `POST /api/ops/project-credential`
+(operator, `OPS_TOKEN`) into `project_credentials`, which also carries the `workspace_id` the write
+names. A tenant with no row publishes nothing and says `not-credentialed` in Settings; nothing is
+guessed.
+
+### 7.8 The evidence provider and Editorial (called, not read)
+
+A content job is the platform's own workflow: the Worker asks the evidence provider for one pinned
+manifest, submits that evidence to Editorial as a brief, and stores Editorial's artifact against
+the job. Both are app-to-app calls with one credential each; the Worker never reads either
+service's filesystem, database or a local path it returns. The tenant is a parameter of the call,
+never a second endpoint or a per-tenant token.
+
+**The evidence provider** (`EVIDENCE_PROVIDER_URL`, `EVIDENCE_PROVIDER_TOKEN`) composes a
+`manifest/1` from the owner's context, the site's live crawl and research findings. The platform
+names the finished research runs it wants pinned (`researchRunIds`, at most 20 on the frozen
+request); a run that is not finished is a named `research_not_pinned` gap, never silently dropped.
+Starting a run is `/v1/research-runs` — its own contract (purpose, question, scope, profile
+revision and hash, budget, idempotency key) — and is not implicit in a compose call.
+Compose is a
+`POST` that answers with the manifest's id, then a `GET` returns the document the job pins — the
+compose answer carries no item count, so the Worker does not read one there. The id is a
+deterministic hash of what the manifest contains, so a job records the exact evidence its draft
+was written from, and two jobs over unchanged evidence name the same manifest. Composing spends
+money, so the budget is checked before every paid call. Gaps are named and travel in the manifest
+— `site_unmapped` for a tenant with no site, `research_unavailable` for a project with no research,
+`crawl_unavailable` for a crawl that could not be read — and a 5xx answer is a coded failure
+(`502`), never an empty evidence set.
+
+**Editorial** (`EDITORIAL_URL`, `EDITORIAL_TOKEN`) writes and assesses. Only its `/v1/` surface and
+`/healthz` are reachable; its operator console stays internal. The platform holds one app
+credential (`tenant: platform`, `tenants: ["*"]`, `read` + `write`) because it writes for whichever
+tenant it is orchestrating; it cannot publish or approve. A brief carries an `idempotency_key`:
+replaying it returns the same request id — a post id — with `200`, and a different payload under
+the same key is `409`, so a retried job cannot produce a second article. The artifact is read by
+post id through the artifact route; its assessment is Editorial's own artifact status plus the
+evidence counts it was judged against, not a claim the platform makes. Wire locales are lowercase
+BCP-47 (`es-419` travels whole). A `collection_entry` brief also carries the collection schema the
+destination resolved — id, revision, its writable slots — and a `schemaRevision` string that is
+stamped from the brief, never from the model.
+
+**Generation ends at an artifact.** Delivery — approval, a CMS write, a receipt — is a separate
+milestone with its own gates: approval names one exact artifact hash, a delivery attempt reuses one
+operation key so a retry cannot create a second entry, and an attempt whose outcome is unknown is
+reconciled before it is retried.
 
 ## 8. Interface
 
@@ -490,8 +600,9 @@ from `max(observed_at)`.
 
 ### 8.1 Layout
 The top bar holds the customer switcher (every customer the user may see; the operator also
-gets "All customers" first) and a sign-out link. The left nav has Overview, Runs,
-Opportunities and Settings. The current customer lives in the path: `/c/<customerId>/...`,
+gets "All customers" first) and a sign-out link. The rail has Today, Website, SEO, Posts and
+Settings; Autopilot, Pages and Activity sit under More. Pages open with a compact header
+(name and its numbers on one line), never a statement that pushes the work down. The current customer lives in the path: `/c/<customerId>/...`,
 and "All customers" is `/c/all/...`. `/` redirects to the last customer used (stored in a
 cookie), or to `/c/all` for the operator.
 
@@ -514,15 +625,90 @@ A row opens `/c/:id/runs/:runId` with every field, `error_detail`, `raw`, artifa
 their live status, and the source and source ref. An "Unmapped" view (`/c/all/runs?unmapped=1`)
 groups unmapped runs by `customer_key` with counts.
 
-### 8.4 Opportunities — `/c/:id/opportunities`
-This page is shown only when the customer has a `crawlseo_project` binding. Otherwise it says
-"not connected to CrawlSEO".
+### 8.4 SEO — `/c/:id/seo`
+The recommendations are their own tab, because they are their own job: the Website tab is the
+site and its editor, this is what to change about it. `/c/:id/opportunities` forwards here, so
+old links, feed links and the workspace's link keep working. An account with no
+`crawlseo_project` binding is told the site is not connected; nothing is invented.
 
-- The list comes from §7.3. It defaults to `decisionReady` rows with a toggle to show all,
-  says "showing N of M", and has cursor pagination.
-- The detail view (`/c/:id/opportunities/:oppId`) shows the brief from §7.4: page, queries with
-  impressions and position, action, success measure, earlier executions. It also shows the
+The page is a work table, not a statement: one header line (name, domain, open and ready
+counts), one filter line, then rows.
+
+- Filters: Open (default), Ready, Done, Everything, each with the project's own count from
+  §7.3's `counts`, and a Kind menu for the detectors. Old `tab=todo|done` and `view=everything`
+  links still land.
+- Columns: priority (the finding's score, with a bar), the recommendation in two lines, the
+  page, the kind in the owner's words, the evidence class (Measured, Estimated, Checked,
+  Unconfirmed) and the status. The board's order is kept — evidence first, then score — so a
+  measurement never sits below a projection; the Priority header says so.
+- 50 rows a page with "N of M"; the table uses the full page width and collapses to
+  priority, recommendation and status on a phone.
+- The detail view (`/c/:id/opportunities/:oppId`) shows the brief from §7.4: why it matters
+  (`rationale`), what to change, the success measure, the page, the queries the page is
+  actually seen for with impressions, clicks and average position ("the 8 heaviest of 37"),
+  the queries the finding itself names, and earlier executions. It also shows the
   **agent prompt** with a Copy button.
+- The detail view is a compact two-column work surface: the finding, evidence and proposed
+  change in the main column; the next action in a distinct decision panel. The page title,
+  affected URL, status and evidence class appear together. Search evidence is labeled with its
+  source and reporting window; missing values are not shown as zero. The primary action says
+  what it does before submission, and its helper text explains that the site is checked before
+  an instruction is sent. The manual prompt is secondary and explicitly does not change the
+  site. On narrow screens, the decision panel moves below the summary and above the evidence.
+- **Implement it.** Offered only when the account hosts the site the brief is about (the site
+  whose domain or platform address matches the brief's `pageUrl`, else the account's newest
+  site) and the brief carries both an `action` and a `successMeasure`. The button is not a
+  second prompt renderer: the autopilot reads the brief, the business context (§7.5) and the
+  site through its own read-only MCP tools, and answers one of four ways.
+  - **accept** — the message goes to the site's webmaster as the engine wrote it;
+  - **adapt** — the autopilot rewrites it into a change the business can back up, then sends that;
+  - **hold** — the idea needs a fact nobody has given: the owner is asked one question in the
+    site's conversation, the question is shown on the idea, and the lane takes the next idea.
+    The idea is looked at again once the owner writes in that conversation;
+  - **refuse** — nothing is sent, and the reason is shown on the idea.
+  **The second look.** After the turn, the autopilot reads the site again and checks two things:
+  the change is actually there, and it says only what the business facts and the page support. A
+  wrong result gets one correction message (itself grounded the same way); the result is then
+  checked again. The outcome is stored on the decision (`status`: `implemented`, `verified`,
+  `corrected`, `unresolved`) and every step is written to `autopilot_steps`. When a correction
+  cannot be backed up, or does not fix it, the owner is asked in the site's conversation instead
+  of a fact being invented. The button and the programmatic lane settle through the same code
+  (`lib/autopilot-settle.ts`), so they cannot drift apart.
+  An instruction is grounded before it is sent: it must list the words it rests on (quotes from
+  the business facts or from what the site returned), and a second, narrow reading checks that
+  those words support each sentence. A quote that does not exist, or a sentence the words do not
+  carry, gets one rewrite and then becomes a hold naming the claim. The model reasons at its own
+  default effort — no call asks for the maximum — and each call's `max_tokens` has to hold the
+  thinking and the answer together, so the ceilings are set in the thousands.
+  The decision is written to `idea_runs` before the turn, so a refusal, a failed check and a
+  turn that ran all leave a row (`verdict`, `reason`, `instruction`, `message_id`, `model`).
+  The turn is the same `webmasterTurn` the chat uses: it snapshots first, publishes as the owner
+  would, and can be undone from the conversation. An idea about a site we do not host gets no
+  button — the Copy prompt below is the whole of that path.
+  **Nothing inside a turn is unbounded.** The owner waits on the turn, so every call it makes has
+  its own ceiling: a model call 120 s, a call to the site's MCP server 30 s, a call to the site's
+  own API 60 s, a photo-library call 15 s, and a page's photo resolution 45 s together. A call that
+  hangs fails and the turn goes on without it. Before this, one unanswered photo search held a
+  first build until the platform killed the invocation: the site was left half-built, no answer was
+  stored, and the chat stayed on "working".
+  **The build runs on a queue, not in a request.** The page's action enqueues a job on
+  `wh-site-jobs` (`src/lib/site-jobs.ts`) and returns at once; the queue consumer in `worker.mjs`
+  makes the site and writes its first version, retrying a failed message. Measured: a request from
+  a page — a `fetch` from an effect, a Server Action, even a form posted into an iframe — is cut at
+  ~30 s, and the build takes 34–60 s, so it was killed mid-way, leaving a half-built site and a chat
+  waiting on an answer nobody would write. `ctx.waitUntil` is shorter still (~30 s after the
+  response). The page never waits on the result: it polls the site's row and conversation.
+  Two platform details: the queue handler must sit on the Worker's **default export** (a named
+  export leaves the consumer unattachable — "Queue handler is missing"), and the job runs inside
+  `runWithCloudflareRequestContext`, because the bindings are an AsyncLocalStorage getter rather
+  than a global that can be assigned.
+  **A chat turn runs on the queue too.** A turn is model rounds and publishes as it goes and may
+  take minutes; it used to run inside the composer's request, which is cut at ~30 s, so the send
+  button greyed out and the owner's message looked ignored while the turn went on to write its
+  answer, or did not. The request now stores the message and enqueues
+  `{kind: "chat-turn", siteId, author, messageId}`; the job answers exactly that message
+  (`runChatTurn`), and a retried delivery finds it already answered and does nothing. The chat
+  shows the words and "Working on it…" at once and polls until the answer lands.
 - The prompt renderer is `packages/prompt/src/render.ts`:
   `renderAgentPrompt(brief: WorkBrief, ctx: { domain: string; platform: Platform }): string`,
   where `Platform = 'wix' | 'payload_helloada' | 'wordpress' | 'repo' | 'unknown'` comes from the
@@ -545,13 +731,69 @@ This page is shown only when the customer has a `crawlseo_project` binding. Othe
   A field the brief does not have renders as "not recorded". The renderer never fills a
   gap.
 
-### 8.5 Settings — `/c/:id/settings` (read-only in phase 1)
+### 8.4a Autopilot — `/c/:id/autopilot`
+The autopilot's own record, in the rail for every account (an account without a
+`crawlseo_project` is told it is not connected).
+
+- Every action it took, newest first: the idea's title, its state (done / refused / waiting on
+  you / failed / sent-checking), when, and the model.
+- **Why**: the decision's own sentence — why it did it, why it refused, why it stopped. A hold
+  shows the question it asked; the instruction it sent is one click open.
+- **The process**: the steps from `autopilot_steps` in order — sent, checked, corrected,
+  settled — each with what was found. A wrong result and the correction are both shown, so a
+  reader can see it caught its own mistake, or that it could not.
+- Filters: all / done / refused / waiting on you / failed, with counts.
+- The page is a read of `idea_runs` and `autopilot_steps` only: no model writes it, so the
+  story cannot drift from the record. Each card links to the idea.
+- The idea page shows the same outcome in short form (verified, corrected, or unresolved) and
+  links here.
+
+### 8.5 Settings — `/c/:id/settings`
 - Lanes: enabled, schedule text, adapter.
-- Business context from §7.5 as plain fields, with "edited in CrawlSEO" and, for the
-  operator, a link to the CrawlSEO site's settings.
+- Business context from §7.5 as plain fields. The business facts are owned by the
+  platform's intake and Settings; CrawlSEO holds a projection. The operator also gets a link
+  to the CrawlSEO site's settings.
 - Bindings (operator only): every system and value, with the warnings from §8.2.
 - A disabled "Guidance prompt" box per lane, with the note "editable in the next release".
   This fixes where it will be.
+
+### 8.6 Jobs and schedules — `/c/:id/jobs`
+
+Jobs sits beside Posts in the rail. A job is a request, not a writer: its kind (article,
+collection_entry, social, newsletter), the instruction in the owner's words, an optional subject,
+its locales, one destination with the target it names (collection, entry id, the revision the
+owner saw), a schedule (manual, once, or a five-field cron with its timezone) and delivery
+(`draft` by default; `publish` still needs the approval in §7.8).
+
+- A tenant with no mapping for the destination is refused before anything is recorded, with the
+  missing piece named (`destination_not_mapped`, `editorial_tenant_unmapped`) — never a partial
+  job that fails later.
+- The list shows each job's kind, destination, next run and latest outcome. A row can be paused or
+  resumed, which stops future runs and does not cancel an execution already running.
+- The detail view is the record: the definition and its revision; what the last run needs from a
+  person; every execution with its trigger, stage, outcome and coded reason in plain words; then
+  the artifact — generation key, pinned evidence manifest, Editorial post id, artifact hash,
+  assessment, approval and delivery receipt, with each locale's output.
+- Controls appear only when a run actually needs a decision: approve this exact artifact, or check
+  whether an ambiguous write reached the site.
+- The schedule editor shows the next runs it would produce before it is saved, and the sweep is
+  due-slot based: a slot missed while nothing was running is reported as missed, never replayed.
+
+**One assistant, two operations.** The platform's assistant edits the website with the site tools
+— a hero, an About page, a service page, a paragraph — and makes no Editorial call for that. When
+the owner asks for an identifiable content item (a new article or a new edition, a collection
+entry, a social post, a newsletter), it calls `content_job_create`. An immediate request records
+the job and enqueues its first execution; a scheduled request records its schedule without
+running early. The chat returns a job link immediately, never waits for generation, and reports
+queue failure honestly. Draft-only requests need no destination; generation ends at the artifact,
+not a CMS write. No copy is generated in the chat tool and nothing is published by that tool.
+The boundary is pinned by a test table
+(`content-job-routing.ts`) and stated to the model, so it does not depend on which tool happens to
+be available in a turn.
+
+A confirmed Editorial `queued` state remains visible and does not consume the writer's polling
+window. Reads that fail or a writer that stops progressing still have the bounded polling
+window; expiry retains the post id for observation-only recovery, never a second draft.
 
 ## 9. Auth, phase 1
 

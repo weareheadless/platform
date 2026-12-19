@@ -6,6 +6,7 @@
 import { clerkClient } from "@clerk/nextjs/server";
 
 import { db, first, nowIso } from "./db";
+import { enqueueTenantProvisioning } from "./tenant-provisioning";
 
 function slug(name: string): string {
   const base = name
@@ -25,17 +26,40 @@ export async function customerForOrganization(orgId: string): Promise<string> {
   if (found) return found.customer_id;
   const organization = await (await clerkClient()).organizations.getOrganization({ organizationId: orgId });
   const id = slug(organization.name);
+  let created = false;
   try {
-    // One transaction: a customer never exists without its binding.
+    // One transaction: a customer never exists without its bindings and its provisioning record.
+    // Its canonical Editorial tenant is its customer id, established here once and never computed
+    // at read time; provisioning starts as `pending` and is queued below.
+    const now = nowIso();
     await database.batch([
-      database.prepare("INSERT INTO customers (id, name, status, created_at) VALUES (?1, ?2, 'active', ?3)").bind(id, organization.name, nowIso()),
+      database.prepare("INSERT INTO customers (id, name, status, created_at) VALUES (?1, ?2, 'active', ?3)").bind(id, organization.name, now),
       database.prepare("INSERT INTO bindings (customer_id, system, value, note) VALUES (?1, 'clerk_org', ?2, 'Clerk organisation')").bind(id, orgId),
+      database
+        .prepare(
+          "INSERT OR IGNORE INTO bindings (customer_id, system, value, note) VALUES (?1, 'editorial_tenant', ?1, 'Canonical Editorial tenant')",
+        )
+        .bind(id),
+      database
+        .prepare(
+          "INSERT OR IGNORE INTO tenant_provisioning (customer_id, step, state, attempts, last_error, next_attempt_at, updated_at) VALUES (?1, 'crawlseo_project', 'pending', 0, NULL, ?2, ?2)",
+        )
+        .bind(id, now),
     ]);
+    created = true;
   } catch (error) {
     // Two first requests raced and the other one won (unique binding); use its customer.
     console.warn("[accounts] customer creation", error instanceof Error ? error.message : error);
   }
-  return (await first<{ customer_id: string }>(database.prepare("SELECT customer_id FROM bindings WHERE system = 'clerk_org' AND value = ?1").bind(orgId)))!.customer_id;
+  const customerId = (await first<{ customer_id: string }>(database.prepare("SELECT customer_id FROM bindings WHERE system = 'clerk_org' AND value = ?1").bind(orgId)))!.customer_id;
+  if (created) {
+    // Sign-up is the only input: record and queue the CrawlSEO project step. Never fail the
+    // customer's first request because provisioning could not be queued; the sweep picks it up.
+    await enqueueTenantProvisioning(database, customerId).catch((error) => {
+      console.error("[accounts] tenant provisioning enqueue", error instanceof Error ? error.message : error);
+    });
+  }
+  return customerId;
 }
 
 /**
@@ -54,17 +78,27 @@ const profiles = new Map<string, { at: number; name: string; emails: UserEmail[]
 export async function userProfile(userId: string): Promise<{ name: string; emails: UserEmail[] }> {
   const cached = profiles.get(userId);
   if (cached && Date.now() - cached.at < PROFILE_TTL_MS) return cached;
-  const user = await (await clerkClient()).users.getUser(userId);
-  const emails = user.emailAddresses.map((address) => ({
-    email: address.emailAddress,
-    verified: address.verification?.status === "verified",
-    primary: address.id === user.primaryEmailAddressId,
-  }));
-  const profile = {
-    at: Date.now(),
-    name: user.fullName ?? user.username ?? user.primaryEmailAddress?.emailAddress ?? emails[0]?.email ?? userId,
-    emails,
-  };
+  let profile: { at: number; name: string; emails: UserEmail[] };
+  try {
+    const user = await (await clerkClient()).users.getUser(userId);
+    const emails = user.emailAddresses.map((address) => ({
+      email: address.emailAddress,
+      verified: address.verification?.status === "verified",
+      primary: address.id === user.primaryEmailAddressId,
+    }));
+    profile = {
+      at: Date.now(),
+      name: user.fullName ?? user.username ?? user.primaryEmailAddress?.emailAddress ?? emails[0]?.email ?? userId,
+      emails,
+    };
+  } catch (error) {
+    /* A stale profile is the better answer: the caller asks for a name and verified addresses,
+       which do not change between one Clerk call and the next, and an empty answer here reads as
+       "this person has no verified address" and can demote an administrator for a request. */
+    if (!cached) throw error;
+    console.error("[accounts] profile lookup, serving the remembered one", error instanceof Error ? error.message : error);
+    return cached;
+  }
   profiles.set(userId, profile);
   return profile;
 }

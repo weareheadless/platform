@@ -1,10 +1,16 @@
 import { requireAccess } from "@/lib/auth";
 import { db } from "@/lib/db";
-import { FREE_SITES_PER_ACCOUNT } from "@/lib/site-limits";
-import { readDesigns } from "@/lib/sites";
-import { YourSite } from "@/components/your-site";
+import { IntakeChat } from "@/components/intake-chat";
+import { FIRST_QUESTION } from "@/lib/intake";
+import { addIntakeMessage, createProfile, readDraft, readIntake } from "@/lib/profile";
 
-/** Making one more site for this account: the same brief and design form as the first one. */
+/**
+ * Making a site starts with a conversation about the business, not a form.
+ *
+ * Everything the owner says here becomes their record: the first build reads it as a brief, and
+ * the SEO lane and the webmaster work from the same description afterwards. A draft is made on
+ * the first visit and greeted once, so a reload continues where it was.
+ */
 export default async function NewSitePage({
   params,
   searchParams,
@@ -19,15 +25,20 @@ export default async function NewSitePage({
   }
   const query = await searchParams;
   const database = await db();
-  const customer = await database.prepare("SELECT name FROM customers WHERE id = ?1").bind(customerId).first<{ name: string }>();
+
+  let profile = await readDraft(database, customerId);
+  if (!profile) {
+    profile = await createProfile(database, customerId);
+    await addIntakeMessage(database, profile.id, "assistant", FIRST_QUESTION);
+  }
+  const messages = await readIntake(database, profile.id);
+
   return (
-    <>
-      {query.notice === "free-limit" ? (
-        <p className="heads-up">
-          You already have {FREE_SITES_PER_ACCOUNT} sites without a plan. To make another, add a plan to one of your existing sites, or delete one.
-        </p>
-      ) : null}
-      <YourSite customerId={customerId} customerName={customer?.name ?? ""} site={null} designs={await readDesigns().catch(() => ({}))} />
-    </>
+    <IntakeChat
+      customerId={customerId}
+      profile={profile}
+      messages={messages.length ? messages : [{ id: "first", role: "assistant", body: FIRST_QUESTION, created_at: profile.created_at }]}
+      notice={query.notice}
+    />
   );
 }

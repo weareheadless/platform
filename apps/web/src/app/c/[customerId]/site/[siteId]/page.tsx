@@ -2,12 +2,17 @@ import { cookies } from "next/headers";
 import { notFound, redirect } from "next/navigation";
 
 import { FeedView } from "@/components/feed";
+import { RecordCta } from "@/components/record-cta";
 import { YourSite } from "@/components/your-site";
 import { requireAccess } from "@/lib/auth";
 import { db } from "@/lib/db";
-import { feedCounts, feedFacts, isFeedFilter, viewFeed, weeklyStory } from "@/lib/feed";
-import { loadFeed } from "@/lib/feed-load";
+import { readAnalytics } from "@/lib/crawlseo";
+import { countItems, readItems } from "@/lib/content";
+import { feedCounts, isFeedFilter, viewFeed } from "@/lib/feed";
+import { MAX_BRIEFS, TODAY_BRIEFS, loadFeed } from "@/lib/feed-load";
+import { readProfile } from "@/lib/profile";
 import { mattersPanel } from "@/lib/ratings";
+import { recordGaps } from "@/lib/record";
 import { readDesigns, readSiteForCustomer } from "@/lib/sites";
 
 /** Query keys that belong to the site workspace (billing, domain, tabs); old links keep working. */
@@ -45,15 +50,57 @@ export default async function SiteFeedPage({
 
   const filter = isFeedFilter(query.filter) ? query.filter : "all";
   const advanced = (await cookies()).get("wh_advanced")?.value === "1";
+  /* A request to the writer that was refused says which, in words; the code stays in the URL so
+     a support question has the same record the job layer wrote. */
+  const writeFailure =
+    query.write === "unavailable"
+      ? query.code === "finding-missing"
+        ? "That piece of research is no longer here, so there is nothing to write from."
+        : "The writer could not start that draft just now. Nothing was created; try again in a minute."
+      : null;
+  // Today is the owner's home, so this is where the record that is still empty says so. The call
+  // to action opens the assistant, which is where the record is filled.
+  const gaps = recordGaps(await readProfile(database, customerId));
 
-  const loaded = await loadFeed(database, customerId, site);
+  const [loaded, publishedItems, comingItems, tallies] = await Promise.all([
+    loadFeed(database, customerId, site, { briefs: filter === "numbers" ? MAX_BRIEFS : TODAY_BRIEFS }),
+    readItems(database, { customerId, states: ["published"], limit: 8 }),
+    readItems(database, { customerId, states: ["ready", "in_progress"], limit: 6 }),
+    countItems(database, { customerId }),
+  ]);
   const counts = feedCounts(loaded.entries);
   const { pinned, stream } = viewFeed(loaded.entries, filter);
-  const story = await weeklyStory(database, site.id, feedFacts(loaded.entries));
   const matters = mattersPanel(loaded.ratings, loaded.research);
 
+  // The pulse is the same measurement the Analytics tab reads, over the last four weeks.
+  // A failed read is null, never a zero that looks like a quiet site. When the board could not
+  // be read, CrawlSEO is not answering, so the second read is left alone: one five-second
+  // failure is enough for one page.
+  let pulse: { clicks: number; impressions: number; sessions: number; observed: string | null } | null = null;
+  if (loaded.projectId && !loaded.crawlseoError) {
+    const end = new Date();
+    end.setUTCDate(end.getUTCDate() - 1);
+    const start = new Date(end);
+    start.setUTCDate(start.getUTCDate() - 27);
+    const iso = (date: Date) => date.toISOString().slice(0, 10);
+    try {
+      const analytics = await readAnalytics(loaded.projectId, { startDate: iso(start), endDate: iso(end) });
+      // The window's own total when the read carries one; a bounded ranking summed instead would
+      // show a fraction of the clicks as the four-week figure.
+      const rows = analytics.gsc.pages.length ? analytics.gsc.pages : analytics.gsc.queries;
+      const clicks = analytics.gsc.totals?.clicks ?? rows.reduce((total, row) => total + row.clicks, 0);
+      const impressions = analytics.gsc.totals?.impressions ?? rows.reduce((total, row) => total + row.impressions, 0);
+      const sessions = (analytics.ga4.history?.daily ?? []).reduce((total, day) => total + day.sessions, 0);
+      pulse = { clicks, impressions, sessions, observed: analytics.gsc.observedAt ?? analytics.ga4.observedAt };
+    } catch {
+      pulse = null;
+    }
+  }
+
   return (
-    <FeedView
+    <>
+      {gaps.length ? <RecordCta customerId={customerId} gaps={gaps} hasSite /> : null}
+      <FeedView
       customerId={customerId}
       siteId={site.id}
       basePath={`/c/${customerId}/site/${site.id}`}
@@ -61,12 +108,19 @@ export default async function SiteFeedPage({
       pinned={pinned}
       stream={stream}
       needsCount={counts.needs}
-      story={story}
+      counts={counts}
       matters={matters}
       advanced={advanced}
       researchNotConfigured={loaded.researchNotConfigured}
+      researchFailed={loaded.researchFailed}
+      writeFailure={writeFailure}
       crawlseoError={loaded.crawlseoError}
       briefsSkipped={loaded.briefsSkipped}
-    />
+      items={[...publishedItems, ...comingItems]}
+      publishedTotal={tallies.published ?? 0}
+      board={loaded.counts}
+      pulse={pulse}
+      />
+    </>
   );
 }

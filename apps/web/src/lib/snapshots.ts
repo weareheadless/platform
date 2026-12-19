@@ -5,12 +5,13 @@
  * current state is taken first, so a restore can itself be restored.
  */
 import { getCloudflareContext } from "@opennextjs/cloudflare";
-import { siteApi, type SigningJwk } from "@platform/sites";
+import { siteApi, SiteApiError, type SigningJwk } from "@platform/sites";
 
 import type { D1Database } from "./d1";
 import { all, first } from "./db";
 import { requireSetting } from "./env";
 import { siteMcpToken, type SiteRow } from "./sites";
+import { PublishVerificationError, contentApiPath, contentPathSegment } from "./site-publish";
 
 type Bucket = {
   put(key: string, value: string, options?: { httpMetadata?: { contentType?: string } }): Promise<unknown>;
@@ -20,8 +21,18 @@ type Bucket = {
 
 export type SnapshotRow = { id: string; object_key: string; reason: string; size: number; author: string; created_at: string };
 
-type SnapshotEntry = { collection: string; id: string; slug: string | null; status: string; data: Record<string, unknown> | null };
-type SnapshotFile = {
+export type SnapshotEntry = {
+  collection: string;
+  id: string;
+  slug: string | null;
+  /* The item's own publication time, stated at the top level by the API. The review's reader
+     orders an `entries` read by `data.published_at`, so `readLive` has to carry it beside the
+     entry for the review to put it where the front looks. A restore snapshot ignores it. */
+  publishedAt: string | null;
+  status: string;
+  data: Record<string, unknown> | null;
+};
+export type SnapshotFile = {
   version: 1;
   siteId: string;
   takenAt: string;
@@ -45,6 +56,11 @@ async function jwk(): Promise<SigningJwk> {
   return JSON.parse(await requireSetting("SITE_SIGNING_JWK")) as SigningJwk;
 }
 
+/** The key the site API reads are signed with, for the readers that reuse `readLive`. */
+export async function signingJwk(): Promise<SigningJwk> {
+  return jwk();
+}
+
 async function mcpCall(site: SiteRow, token: string, name: string, args: Record<string, unknown>): Promise<any> {
   const response = await fetch(`${site.url}/_emdash/api/mcp`, {
     method: "POST",
@@ -62,6 +78,7 @@ async function mcpCall(site: SiteRow, token: string, name: string, args: Record<
 type Item = {
   id: string;
   slug?: string | null;
+  published_at?: string | null;
   status: string;
   data?: Record<string, unknown>;
   liveData?: Record<string, unknown> | null;
@@ -75,18 +92,72 @@ function liveOf(item: Item): Record<string, unknown> | null {
   return item.liveData ?? (item.draftRevisionId ? null : (item.data ?? null));
 }
 
-/** Read the whole live site. Every read is independent, so they all run at once. */
-async function readLive(site: SiteRow, key: SigningJwk, token: string): Promise<SnapshotFile> {
+/**
+ * The site's menus, as its own menu tools state them: the name and label of each menu and its
+ * items exactly as the site stores them (a custom item's `customUrl`, a reference item's
+ * collection and id, the parent each hangs from).
+ *
+ * A restore snapshot wants that stored shape back; a review wants the shape the front draws, and
+ * the two are not the same (`lib/review-content.ts` resolves it). The read itself is here, once.
+ */
+export type LiveMenu = { name: string; label?: string; locale?: string; items: Record<string, unknown>[] };
+
+export async function readMenus(site: SiteRow, token: string): Promise<LiveMenu[]> {
+  const menuList = (await mcpCall(site, token, "menu_list", {})) as { name: string; label?: string; locale?: string }[];
+  return Promise.all(
+    menuList.map(async (menu) => {
+      const full = (await mcpCall(site, token, "menu_get", { name: menu.name, ...(menu.locale ? { locale: menu.locale } : {}) })) as {
+        items?: Record<string, unknown>[];
+      };
+      return { name: menu.name, label: menu.label, locale: menu.locale, items: full.items ?? [] };
+    }),
+  );
+}
+
+/**
+ * One page of a collection's entries.
+ *
+ * A collection this site does not have answers 404 (EmDash's own `COLLECTION_NOT_FOUND`), and that
+ * is the only answer treated as "absent": the review simply has nothing to list there, and an
+ * empty collection stays empty. Every other refusal or transport failure is propagated — turning a
+ * 500, a 403 or a dropped connection into `items: []` would freeze a review with the site's content
+ * missing and present it as published content.
+ */
+async function listCollection(
+  site: SiteRow,
+  key: SigningJwk,
+  collection: string,
+  cursor: string | undefined,
+): Promise<{ items: { id: string }[]; nextCursor?: string }> {
+  try {
+    return await siteApi<{ items: { id: string }[]; nextCursor?: string }>(
+      site.id,
+      key,
+      `/_emdash/api/content/${contentPathSegment(collection, "collection")}?limit=100${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ""}`,
+    );
+  } catch (error) {
+    if (error instanceof SiteApiError && error.status === 404) return { items: [], nextCursor: undefined };
+    throw error;
+  }
+}
+
+/** Read the whole live site. Every read is independent, so they all run at once.
+ *
+ *  `collections` is the set read; a restore snapshot wants the site's own structure, while a
+ *  review of a document also wants the collections its pages list, so the caller names them and
+ *  this stays the one reader. */
+export async function readLive(
+  site: SiteRow,
+  key: SigningJwk,
+  token: string,
+  collections: readonly string[] = COLLECTIONS,
+): Promise<SnapshotFile> {
   const listed = await Promise.all(
-    COLLECTIONS.map(async (collection) => {
+    collections.map(async (collection) => {
       const ids: string[] = [];
       let cursor: string | undefined;
       do {
-        const page = await siteApi<{ items: { id: string }[]; nextCursor?: string }>(
-          site.id,
-          key,
-          `/_emdash/api/content/${collection}?limit=100${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ""}`,
-        ).catch(() => ({ items: [] as { id: string }[], nextCursor: undefined }));
+        const page = await listCollection(site, key, collection, cursor);
         ids.push(...page.items.map((item) => item.id));
         cursor = page.nextCursor;
       } while (cursor);
@@ -96,21 +167,25 @@ async function readLive(site: SiteRow, key: SigningJwk, token: string): Promise<
   const [entries, menus, settings] = await Promise.all([
     Promise.all(
       listed.flat().map(async ({ collection, id }): Promise<SnapshotEntry> => {
-        const { item } = await siteApi<{ item: Item }>(site.id, key, `/_emdash/api/content/${collection}/${id}`);
+        const { item } = await siteApi<{ item: Item }>(site.id, key, contentApiPath(collection, id));
         const data = liveOf(item);
         if (item.status === "published" && !data) throw new Error(`Could not read the live version of ${collection}/${item.slug ?? item.id}`);
-        return { collection, id: item.id, slug: item.slug ?? null, status: item.status, data };
+        return {
+          collection,
+          id: item.id,
+          slug: item.slug ?? null,
+          publishedAt: typeof item.published_at === "string" ? item.published_at : null,
+          status: item.status,
+          data,
+        };
       }),
     ),
-    (async () => {
-      const menuList = (await mcpCall(site, token, "menu_list", {})) as { name: string; locale?: string }[];
-      return Promise.all(
-        menuList.map(async (menu) => {
-          const full = (await mcpCall(site, token, "menu_get", { name: menu.name, ...(menu.locale ? { locale: menu.locale } : {}) })) as { items?: Record<string, unknown>[] };
-          return { name: menu.name, locale: menu.locale, items: (full.items ?? []).map(cleanMenuItem) };
-        }),
-      );
-    })(),
+    (async () =>
+      (await readMenus(site, token)).map((menu) => ({
+        name: menu.name,
+        locale: menu.locale,
+        items: menu.items.map(cleanMenuItem),
+      })))(),
     mcpCall(site, token, "settings_get", {}) as Promise<Record<string, unknown>>,
   ]);
   return { version: 1, siteId: site.id, takenAt: new Date().toISOString(), entries, menus, settings };
@@ -202,20 +277,42 @@ export async function restoreSnapshot(database: D1Database, site: SiteRow, snaps
   // Entries, menus and settings are independent: each that differs is written, all at once.
   const entryWrites = now.entries.map(async (entry) => {
     const then = wanted.get(`${entry.collection}:${entry.id}`);
-    const path = `/_emdash/api/content/${entry.collection}/${entry.id}`;
+    const path = contentApiPath(entry.collection, entry.id);
     if (then?.status === "published") {
       if (!then.data) {
         // An old snapshot without this entry's content: leave it as it is, and say so.
-        skipped.push(then.slug ?? then.id);
+        skipped.push(then.slug ?? entry.id);
         return;
       }
       if (entry.status === "published" && JSON.stringify(then.data) === JSON.stringify(entry.data)) return;
       const current = await siteApi<{ _rev?: string }>(site.id, key, path);
-      await siteApi(site.id, key, path, { method: "PUT", body: JSON.stringify({ data: then.data, _rev: current._rev }) });
-      await siteApi(site.id, key, `${path}/publish`, { method: "POST", body: "{}" });
+      if (typeof current?._rev !== "string" || current._rev.trim().length === 0) {
+        throw new Error("The site did not return a revision token for this entry, so it was not restored.");
+      }
+      const updated = await siteApi<{ item?: Item; _rev?: string }>(site.id, key, path, {
+        method: "PUT",
+        body: JSON.stringify({ data: then.data, _rev: current._rev }),
+      });
+      if (typeof updated?._rev !== "string" || updated._rev.trim().length === 0) {
+        throw new Error("The site did not return a revision token after saving this entry, so it was not published.");
+      }
+      const published = await siteApi<{ item?: Item; _rev?: string }>(site.id, key, `${path}/publish`, {
+        method: "POST",
+        body: JSON.stringify({ _rev: updated._rev }),
+      });
+      const expectedDraft = updated.item?.draftRevisionId ?? null;
+      if (expectedDraft && published?.item && published.item.liveRevisionId !== expectedDraft) {
+        throw new PublishVerificationError(
+          `The restored entry was not published at the restored draft revision (live is ${published.item.liveRevisionId ?? "missing"}).`,
+        );
+      }
     } else if (entry.status === "published") {
       // Explicitly not live in the saved version, or created after it: take it offline.
-      await siteApi(site.id, key, `${path}/unpublish`, { method: "POST", body: "{}" });
+      const current = await siteApi<{ _rev?: string }>(site.id, key, path);
+      if (typeof current?._rev !== "string" || current._rev.trim().length === 0) {
+        throw new Error("The site did not return a revision token for this entry, so it was not taken offline.");
+      }
+      await siteApi(site.id, key, `${path}/unpublish`, { method: "POST", body: JSON.stringify({ _rev: current._rev }) });
     }
   });
   const nowMenus = new Map(now.menus.map((menu) => [`${menu.name}:${menu.locale ?? ""}`, JSON.stringify(menu.items)]));

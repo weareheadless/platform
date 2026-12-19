@@ -2,17 +2,42 @@ import type { WorkBrief } from "@platform/contracts/brief";
 
 /**
  * The CrawlSEO client. Read-only, over the internal platform endpoints, with one bearer
- * token. Nothing is cached across requests: a stale brief is exactly the failure the
- * platform is supposed to make visible, not reproduce.
+ * token. Answers are reused for a minute because several readers on one page ask for the
+ * same board, and a short outage serves the last measured answer rather than an error page.
  */
 
+import { cached } from "./cache";
 import { setting } from "./env";
 
-const TIMEOUT_MS = 10_000;
+// CrawlSEO answers a board in about a quarter of a second. Five seconds is generous enough for
+// a cold page and short enough that a stalled service fails while the owner is still reading,
+// instead of holding the page for thirty seconds behind a Worker that then gets killed.
+const TIMEOUT_MS = 5_000;
+
+/** A day of an answer that is only ever measured facts, not state that changes on a click. */
+const STALE_BOARD = 6 * 60 * 60;
+const STALE_BRIEF = 60 * 60;
+const STALE_PROFILE = 24 * 60 * 60;
+const STALE_ANALYTICS = 12 * 60 * 60;
+
+/**
+ * The strongest measured query behind a row, from CrawlSEO's stored Search Console rows.
+ * It is the fact the word "Measured" stands for: one query, its impressions, clicks and
+ * impression-weighted position over the board's window.
+ */
+export type OpportunityEvidence = {
+  query: string;
+  impressions: number;
+  clicks: number;
+  position: number | null;
+  windowDays: number;
+};
 
 export type OpportunityRow = {
   id: string;
   title: string;
+  /** The finding in two sentences: what the numbers say and what it means. */
+  summary?: string | null;
   status: string;
   type: string | null;
   pageUrl: string | null;
@@ -20,11 +45,79 @@ export type OpportunityRow = {
   action: string | null;
   successMeasure: string | null;
   decisionReady: boolean;
+  /** How the finding was reached: measured, estimated, technical or hypothesis. */
+  evidenceClass?: string | null;
+  /** The detector's own strength number; shown as context, never as a promise. */
+  score?: number | null;
+  /** Query strings the finding itself names, in its own words. */
+  queries?: string[];
+  /** The measured query behind the row, or null when nothing was measured. */
+  evidence?: OpportunityEvidence | null;
+  firstDetectedAt?: string | null;
+  updatedAt?: string | null;
 };
 
-export type OpportunityList = { total: number; items: OpportunityRow[]; nextCursor: string | null };
+/**
+ * The project's whole board in numbers, beside the page that was asked for: "42 new, 827 set
+ * aside" is the project, `total` is what this request matched. Older CrawlSEO builds do not
+ * send it, so everything that reads it has to say what it shows without it.
+ */
+export type OpportunityCounts = {
+  total: number;
+  ready: number;
+  byStatus: Record<string, number>;
+  byClass: Record<string, number>;
+  byType: Record<string, number>;
+};
+
+export type OpportunityList = {
+  total: number;
+  items: OpportunityRow[];
+  nextCursor: string | null;
+  counts?: OpportunityCounts;
+};
 
 export class CrawlSeoNotConfigured extends Error {}
+
+/**
+ * CrawlSEO answered, and said no.
+ *
+ * The difference matters to the owner: a 409 ("an active connector binding is required") or a
+ * 404 is a state of the connection, and reloading changes nothing; a 5xx or a timeout is the
+ * other end having a bad moment. Reporting both as "could not be read, try again" sent one
+ * owner back to a page that could never load.
+ */
+export class CrawlSeoHttpError extends Error {
+  constructor(readonly status: number, readonly path: string, readonly detail = "") {
+    super(`CrawlSEO ${path} returned ${status}${detail ? `: ${detail}` : ""}`);
+  }
+
+  /** The other end understood the request and refused it: a retry changes nothing. */
+  get refused(): boolean {
+    return this.status >= 400 && this.status < 500 && this.status !== 429;
+  }
+}
+
+/**
+ * A refusal, with what the other end said.
+ *
+ * `crawlseoPost` throws a plain Error whose message is enough for a sync notice. A document write
+ * needs more than that: a 409 carries the revision it saw, and rebasing onto it is the difference
+ * between publishing the owner's change and reporting a conflict the owner cannot act on.
+ */
+export class CrawlSeoRefusal extends Error {
+  readonly status: number;
+  readonly code: string | null;
+  readonly currentRevision: number | null;
+
+  constructor(status: number, path: string, detail: string, code: string | null, currentRevision: number | null) {
+    super(`CrawlSEO ${path} returned ${status}${detail ? `: ${detail}` : ""}`);
+    this.name = "CrawlSeoRefusal";
+    this.status = status;
+    this.code = code;
+    this.currentRevision = currentRevision;
+  }
+}
 
 async function config(): Promise<{ base: string; token: string }> {
   const base = (await setting("CRAWLSEO_URL"))?.replace(/\/$/, "");
@@ -45,41 +138,145 @@ export async function crawlseoGet<T>(path: string): Promise<T> {
     signal: AbortSignal.timeout(TIMEOUT_MS),
     cache: "no-store",
   });
-  if (!response.ok) throw new Error(`CrawlSEO ${path} returned ${response.status}`);
+  if (!response.ok) throw new CrawlSeoHttpError(response.status, path);
   return (await response.json()) as T;
 }
 
-/** One authenticated write to the platform API (the owner's ratings). Same token, same host. */
-export async function crawlseoPost<T>(path: string, body: unknown): Promise<T> {
+/**
+ * One authenticated write to the platform API (the owner's ratings and profile context). Same
+ * token, same host. The timeout defaults to the read timeout; a caller with a known slower write
+ * (profile context sync) can pass a longer one without changing every other write.
+ */
+export async function crawlseoPost<T>(path: string, body: unknown, timeoutMs: number = TIMEOUT_MS): Promise<T> {
   const { base, token } = await config();
   const response = await fetch(`${base}${path}`, {
     method: "POST",
     headers: { authorization: `Bearer ${token}`, "content-type": "application/json" },
     body: JSON.stringify(body),
+    signal: AbortSignal.timeout(timeoutMs),
+    cache: "no-store",
+  });
+  if (!response.ok) {
+    // The refusal's own words, so the owner's sync state can say what the other end objected
+    // to instead of only "returned 400".
+    const detail = await response
+      .json()
+      .then((body: unknown) => (body && typeof body === "object" && "error" in body ? String((body as { error: unknown }).error) : ""))
+      .catch(() => "");
+    throw new Error(`CrawlSEO ${path} returned ${response.status}${detail ? `: ${detail}` : ""}`);
+  }
+  return (await response.json()) as T;
+}
+
+/**
+ * One authenticated write with a credential the caller supplies.
+ *
+ * The document routes are not on the platform bearer: CrawlSEO issues a `cseo_` token per project,
+ * scoped to that project and workspace. Same host, different identity, so it is a separate
+ * function rather than a third parameter on `crawlseoPost`. The timeout defaults to the read
+ * timeout; owner knowledge writes pass a longer one because a document revision can take longer.
+ */
+export async function crawlseoServicePost<T>(
+  path: string,
+  body: unknown,
+  token: string,
+  timeoutMs: number = TIMEOUT_MS,
+): Promise<T> {
+  const { base } = await config();
+  const response = await fetch(`${base}${path}`, {
+    method: "POST",
+    headers: { authorization: `Bearer ${token}`, "content-type": "application/json" },
+    body: JSON.stringify(body),
+    signal: AbortSignal.timeout(timeoutMs),
+    cache: "no-store",
+  });
+  if (response.ok) return (await response.json()) as T;
+  // The refusal keeps its own code and, for a revision precondition, the revision it saw.
+  const refusal = (await response.json().catch(() => null)) as
+    | { error?: unknown; message?: unknown; code?: unknown; currentRevision?: unknown }
+    | null;
+  const detail =
+    refusal && typeof refusal.error === "string"
+      ? refusal.error.slice(0, 300)
+      : refusal && typeof refusal.message === "string"
+        ? refusal.message.slice(0, 300)
+        : "";
+  const code = refusal && typeof refusal.code === "string" ? refusal.code : null;
+  const currentRevision = refusal && typeof refusal.currentRevision === "number" ? refusal.currentRevision : null;
+  throw new CrawlSeoRefusal(response.status, path, detail, code, currentRevision);
+}
+
+/**
+ * One authenticated read with a credential the caller supplies.
+ *
+ * The counterpart of `crawlseoServicePost` for the document GET: the `cseo_` token is the project's
+ * own, so this read needs neither the platform bearer nor any other setting. A refusal is the same
+ * `CrawlSeoRefusal` a write throws, which is what lets a caller answer with one stable code instead
+ * of relaying the other end's body.
+ */
+export async function crawlseoServiceGet<T>(path: string, token: string): Promise<T> {
+  const base = (await setting("CRAWLSEO_URL"))?.replace(/\/$/, "");
+  if (!base) throw new CrawlSeoNotConfigured("CRAWLSEO_URL is not configured");
+
+  // A network failure is left to throw as it is: it is not a refusal, and the caller has to be able
+  // to tell "CrawlSEO said no" from "CrawlSEO did not answer". The token is in the header, never in
+  // the path or the error.
+  const response = await fetch(`${base}${path}`, {
+    method: "GET",
+    headers: { authorization: `Bearer ${token}`, accept: "application/json", "cache-control": "no-store" },
     signal: AbortSignal.timeout(TIMEOUT_MS),
     cache: "no-store",
   });
-  if (!response.ok) throw new Error(`CrawlSEO ${path} returned ${response.status}`);
-  return (await response.json()) as T;
+
+  const raw = await response.text();
+  if (!response.ok) {
+    const refusal = (() => {
+      try {
+        return JSON.parse(raw) as { error?: unknown; message?: unknown; code?: unknown; currentRevision?: unknown };
+      } catch {
+        return null;
+      }
+    })();
+    const detail =
+      refusal && typeof refusal.error === "string"
+        ? refusal.error.slice(0, 300)
+        : refusal && typeof refusal.message === "string"
+          ? refusal.message.slice(0, 300)
+          : "";
+    const code = refusal && typeof refusal.code === "string" ? refusal.code : null;
+    const currentRevision = refusal && typeof refusal.currentRevision === "number" ? refusal.currentRevision : null;
+    throw new CrawlSeoRefusal(response.status, path, detail, code, currentRevision);
+  }
+
+  try {
+    return JSON.parse(raw) as T;
+  } catch {
+    throw new CrawlSeoRefusal(502, path, "the response was not JSON", "BAD_RESPONSE", null);
+  }
 }
 
 export async function listOpportunities(
   projectId: string,
-  filter: { cursor?: string; limit?: number; status?: string } = {},
+  filter: { cursor?: string; limit?: number; status?: string; type?: string; ready?: boolean; open?: boolean } = {},
 ): Promise<OpportunityList> {
   const query = new URLSearchParams();
   if (filter.status) query.set("status", filter.status);
+  if (filter.type) query.set("type", filter.type);
+  if (filter.ready) query.set("ready", "1");
+  if (filter.open) query.set("open", "1");
   if (filter.cursor) query.set("cursor", filter.cursor);
   query.set("limit", String(filter.limit ?? 25));
-  return get<OpportunityList>(
-    `/api/internal/platform/projects/${encodeURIComponent(projectId)}/opportunities?${query.toString()}`,
-  );
+  const path = `/api/internal/platform/projects/${encodeURIComponent(projectId)}/opportunities?${query.toString()}`;
+  // The board is the same answer for every reader in a minute: the feed, the SEO tab and the
+  // site workspace all ask for it on the way to one screen.
+  return cached(`crawlseo:${path}`, 60, () => get<OpportunityList>(path), STALE_BOARD);
 }
 
 export async function readBrief(projectId: string, opportunityId: string): Promise<WorkBrief> {
-  return get<WorkBrief>(
-    `/api/internal/platform/projects/${encodeURIComponent(projectId)}/opportunities/${encodeURIComponent(opportunityId)}/brief`,
-  );
+  const path = `/api/internal/platform/projects/${encodeURIComponent(projectId)}/opportunities/${encodeURIComponent(opportunityId)}/brief`;
+  // A brief is read once per decision on the feed and again on its own page; it changes when
+  // the recommendation is rewritten, which is not within a minute.
+  return cached(`crawlseo:${path}`, 60, () => get<WorkBrief>(path), STALE_BRIEF);
 }
 
 export type SiteContext = {
@@ -96,7 +293,120 @@ export type SiteContext = {
 };
 
 export async function readSiteContext(siteId: string): Promise<SiteContext> {
-  return get<SiteContext>(`/api/internal/platform/sites/${encodeURIComponent(siteId)}/context`);
+  const path = `/api/internal/platform/sites/${encodeURIComponent(siteId)}/context`;
+  // A site's profile changes when the owner tells us something new, not between two renders.
+  return cached(`crawlseo:${path}`, 600, () => get<SiteContext>(path), STALE_PROFILE);
+}
+
+export type AnalyticsMetrics = {
+  activeUsers?: number;
+  newUsers?: number;
+  totalUsers?: number;
+  sessions?: number;
+  engagedSessions?: number;
+  engagementRate?: number;
+  screenPageViews?: number;
+  eventCount?: number;
+  averageSessionDuration?: number;
+};
+
+export type AnalyticsDay = {
+  date: string;
+  sessions: number;
+  activeUsers: number;
+  screenPageViews: number;
+  eventCount: number;
+  engagedSessions?: number | null;
+};
+
+export type SearchRow = {
+  query?: string;
+  url?: string;
+  /** Absent on a ranked row: that row is the whole window, not one day of it. */
+  date?: string;
+  clicks: number;
+  impressions: number;
+  ctr: number;
+  position: number | null;
+  page?: string | null;
+  device?: string | null;
+  country?: string | null;
+};
+
+export type SearchTerm = {
+  clicks: number;
+  impressions: number;
+  position: number | null;
+};
+
+export type AnalyticsConnection = {
+  status: string;
+  lastSuccessfulAt: string | null;
+  errorCode: string | null;
+};
+
+export type SearchAnalytics = {
+  schemaVersion: string;
+  projectId: string;
+  siteId: string;
+  requestedPeriod: { startDate: string; endDate: string };
+  ga4: {
+    status: "available" | "missing" | "invalid";
+    propertyId: string | null;
+    observedAt: string | null;
+    coverage: { startDate: string; endDate: string } | null;
+    data: {
+      current_week: AnalyticsMetrics;
+      previous_week?: AnalyticsMetrics;
+      delta_pct?: Partial<Record<keyof AnalyticsMetrics, number | null>>;
+      top_pages?: { path: string; views: number }[];
+      sources?: { source: string; sessions: number; users: number }[];
+      organic_queries?: { query: string; sessions: number; users: number; views: number }[];
+    } | null;
+    history: {
+      coverage: { startDate: string; endDate: string; days: number };
+      daily?: AnalyticsDay[];
+      pages?: { path: string; views: number; sessions: number }[];
+      channels?: { channel: string; sessions: number; users: number; engagementRate: number }[];
+      devices?: { device: string; sessions: number; users: number }[];
+      countries?: { country: string; sessions: number; users: number }[];
+      events?: { event: string; count: number }[];
+    } | null;
+    connection: AnalyticsConnection;
+    latestSync: { status: string; observedAt: string | null; errorCode: string | null };
+  };
+  gsc: {
+    status: "available" | "missing";
+    propertyId: string | null;
+    observedAt: string | null;
+    coverage: { startDate: string; endDate: string } | null;
+    /**
+     * The window's own sums, over every row it holds. A read older than the rollup carries only
+     * the bounded lists below, and a total must never be taken from those.
+     */
+    totals?: SearchTerm | null;
+    daily?: { date: string; clicks: number; impressions: number }[];
+    /** The ranking: one row per term over the whole window, bounded to the top of it. */
+    queries: SearchRow[];
+    pages: SearchRow[];
+    devices?: { device: string; clicks: number; impressions: number }[];
+    countries?: { country: string; clicks: number; impressions: number }[];
+    /** How many terms the window holds, beside how many the list shows. */
+    terms?: { queries: { shown: number; total: number }; pages: { shown: number; total: number } };
+    connection: AnalyticsConnection;
+    latestSync: { status: string; observedAt: string | null; errorCode: string | null };
+  };
+};
+
+/** Search and on-site measurements for one tenant's CrawlSEO project. */
+export async function readAnalytics(
+  projectId: string,
+  range: { startDate: string; endDate: string },
+): Promise<SearchAnalytics> {
+  const query = new URLSearchParams({ startDate: range.startDate, endDate: range.endDate });
+  const path = `/api/internal/platform/projects/${encodeURIComponent(projectId)}/analytics?${query.toString()}`;
+  // Measurements change when a sync finishes, not between two renders.
+  return cached(`crawlseo:${path}`, 300, () => get<SearchAnalytics>(path), STALE_ANALYTICS);
 }
 
 export function platformOf(bindings: { system: string; value: string }[]): "wix" | "payload_helloada" | "wordpress" | "webflow" | "repo" | "unknown" {
@@ -109,4 +419,125 @@ export function platformOf(bindings: { system: string; value: string }[]): "wix"
 
 export async function crawlseoConfigured(): Promise<boolean> {
   return Boolean((await setting("CRAWLSEO_URL")) && (await setting("PLATFORM_INTERNAL_TOKEN")));
+}
+
+// --- Platform provisioning routes (dashboard caller only) --------------------------------
+//
+// These call CrawlSEO's own -> platform API on the platform bearer (PLATFORM_INTERNAL_TOKEN,
+// resolved through env.ts's Secrets Store accessor), under the same base path as the reads.
+// The caller supplies the action.
+
+/** Provisioning writes can wait on workspace/project creation; the read timeout is too tight. */
+const PROVISION_TIMEOUT_MS = 15_000;
+
+async function platformRequest<T>(
+  method: "PUT" | "DELETE" | "POST",
+  path: string,
+  body?: unknown,
+  timeoutMs: number = PROVISION_TIMEOUT_MS,
+): Promise<T> {
+  const { base, token } = await config();
+  const response = await fetch(`${base}${path}`, {
+    method,
+    headers: {
+      authorization: `Bearer ${token}`,
+      ...(body === undefined ? {} : { "content-type": "application/json" }),
+    },
+    body: body === undefined ? undefined : JSON.stringify(body),
+    signal: AbortSignal.timeout(timeoutMs),
+    cache: "no-store",
+  });
+  const raw = await response.text();
+  if (!response.ok) {
+    let detail = "";
+    try {
+      const parsed = JSON.parse(raw) as { error?: unknown; message?: unknown };
+      detail =
+        parsed && typeof parsed.error === "string"
+          ? parsed.error.slice(0, 300)
+          : parsed && typeof parsed.message === "string"
+            ? parsed.message.slice(0, 300)
+            : "";
+    } catch {
+      // no structured refusal
+    }
+    throw new CrawlSeoHttpError(response.status, path, detail);
+  }
+  if (!raw) return undefined as T;
+  try {
+    return JSON.parse(raw) as T;
+  } catch {
+    throw new CrawlSeoHttpError(502, path, "the response was not JSON");
+  }
+}
+
+export type PlatformTenantResponse = {
+  projectId: string;
+  workspaceId: string;
+  created: boolean;
+  /** True when `adoptProjectId` relabelled an existing project to `platform:<customerId>`. */
+  adopted?: boolean;
+  credential?: { token: string; prefix?: string; scopes?: string[] };
+};
+
+export type PlatformTenantRetired = {
+  retired: { project: number; sites: number; credentials: number; grants: number };
+};
+
+export type PlatformSiteResponse = {
+  siteId: string;
+  created: boolean;
+  crawlQueued: boolean;
+  vitalsQueued: boolean;
+};
+
+export type PlatformSiteRetired = { siteId: string; retired: boolean };
+
+export type PlatformGoogleResult = {
+  gsc?: { status: "granted" | "refused"; reason?: string };
+  ga4?: { status: "granted" | "refused"; reason?: string };
+};
+
+export async function putCrawlseoTenant(
+  customerId: string,
+  body: { name: string; adoptProjectId?: string },
+  options: { reissue?: boolean } = {},
+): Promise<PlatformTenantResponse> {
+  const query = options.reissue ? "?reissue=1" : "";
+  return platformRequest<PlatformTenantResponse>("PUT", `/api/internal/platform/tenants/${encodeURIComponent(customerId)}${query}`, body);
+}
+
+export async function deleteCrawlseoTenant(customerId: string): Promise<PlatformTenantRetired> {
+  return platformRequest<PlatformTenantRetired>("DELETE", `/api/internal/platform/tenants/${encodeURIComponent(customerId)}`);
+}
+
+export async function putCrawlseoSite(
+  customerId: string,
+  siteRef: string,
+  body: { url: string; name?: string },
+): Promise<PlatformSiteResponse> {
+  return platformRequest<PlatformSiteResponse>(
+    "PUT",
+    `/api/internal/platform/tenants/${encodeURIComponent(customerId)}/sites/${encodeURIComponent(siteRef)}`,
+    body,
+  );
+}
+
+export async function deleteCrawlseoSite(customerId: string, siteRef: string): Promise<PlatformSiteRetired> {
+  return platformRequest<PlatformSiteRetired>(
+    "DELETE",
+    `/api/internal/platform/tenants/${encodeURIComponent(customerId)}/sites/${encodeURIComponent(siteRef)}`,
+  );
+}
+
+export async function connectCrawlseoGoogle(
+  customerId: string,
+  siteRef: string,
+  body: { gscProperty?: string; ga4Property?: string },
+): Promise<PlatformGoogleResult> {
+  return platformRequest<PlatformGoogleResult>(
+    "POST",
+    `/api/internal/platform/tenants/${encodeURIComponent(customerId)}/sites/${encodeURIComponent(siteRef)}/google`,
+    body,
+  );
 }

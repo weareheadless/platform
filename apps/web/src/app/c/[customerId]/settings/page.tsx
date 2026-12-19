@@ -1,9 +1,16 @@
+import { saveBusinessProfileAction } from "@/app/c/[customerId]/settings/actions";
 import { Icon } from "@/components/icon";
+import { RecordCta } from "@/components/record-cta";
 import { requireAccess } from "@/lib/auth";
 import { crawlseoConfigured, readSiteContext, type SiteContext } from "@/lib/crawlseo";
 import { db } from "@/lib/db";
 import { LANES, friendlySchedule } from "@/lib/plain";
+import { readProfile } from "@/lib/profile";
+import { recordGaps } from "@/lib/record";
 import { readBindings } from "@/lib/views";
+import { readTenantProvisioning } from "@/lib/tenant-provisioning";
+import "@/components/setup-workspace.css";
+import { ProfileForm } from "@/components/profile-form";
 
 function field(value: unknown): string | null {
   if (value == null || value === "") return null;
@@ -35,7 +42,19 @@ export default async function SettingsPage({ params }: { params: Promise<{ custo
       .all<{ lane: string; enabled: number; scheduleText: string | null }>()
   ).results;
 
+  // The owner's own record is the one we write and the one the tools are given; the SEO copy is
+  // only a fallback for an account that has not been through the intake.
+  const profile = await readProfile(database, customerId);
+  const gaps = recordGaps(profile);
+  // Whether the assistant can talk at all: it continues a site's conversation, so an account
+  // with no site is sent to the intake instead. One existence check, not a site read.
+  const siteRows = (
+    await database.prepare("SELECT id FROM sites WHERE customer_id = ?1 ORDER BY created_at DESC").bind(customerId).all<{ id: string }>()
+  ).results;
+  const hasSite = siteRows.length > 0;
+  const siteRowId = siteRows[0]?.id ?? null;
   const siteId = bindings.find((binding) => binding.system === "crawlseo_site")?.value;
+  const provisioning = await readTenantProvisioning(database, customerId);
   let context: SiteContext | null = null;
   let contextError: string | null = null;
   if (siteId && (await crawlseoConfigured())) {
@@ -55,18 +74,75 @@ export default async function SettingsPage({ params }: { params: Promise<{ custo
         { label: "Language", value: field(context.language) },
       ]
     : [];
+  const profileSyncMessage = profile?.sync_state === "synced" ? "Saved in platform. CrawlSEO reports this profile synced."
+    : profile?.sync_state === "failed" ? `Saved in platform. CrawlSEO sync failed (${profile.sync_detail ?? "reason not recorded"}).`
+      : profile?.sync_state === "not-connected" ? "Saved in platform. No CrawlSEO site is connected."
+        : "Saved in platform. CrawlSEO sync status is not confirmed.";
 
   return (
     <>
       <section className="hero hero-small">
         <h1 className="display-sm">Settings</h1>
-        <p className="lede">What we make for you, when, and what we know about your business.</p>
+        <p className="lede">Business profile and service information.</p>
       </section>
 
       <section className="block">
         <header className="block-head">
-          <h2>Your channels</h2>
-          <p>Soon you'll be able to give each one your own instructions — the tone, the topics, what to avoid.</p>
+          <h2>Business profile</h2>
+          <p>Saved here first. Downstream sync status is shown after saving.</p>
+        </header>
+        {gaps.length ? <RecordCta customerId={customerId} gaps={gaps} hasSite={hasSite} compact /> : null}
+        {profile ? (
+          <ProfileForm
+            action={saveBusinessProfileAction.bind(null, customerId)}
+            initialValues={{
+              name: profile.name ?? "",
+              services: profile.services.join("\n"),
+              audience: profile.audience ?? "",
+              market: profile.market ?? "",
+              brand_voice: profile.brand_voice ?? "",
+              goals: profile.goals.join("\n"),
+              facts: profile.facts.join("\n"),
+            }}
+            syncMessage={profileSyncMessage}
+          >
+            {profile.status === "draft" ? (
+              <section className="profile-group">
+                <h3>Editorial needs your confirmation</h3>
+                {profile.brief ? <p>{profile.brief}</p> : null}
+                {profile.topics.length ? <p>Topics: {profile.topics.join(", ")}</p> : null}
+                <label><input type="checkbox" name="confirmEditorial" value="yes" /> I confirm these business details for writing drafts.</label>
+              </section>
+            ) : null}
+            <section className="profile-group">
+              <h3>Business</h3>
+              <label><span>Business name</span><input name="name" defaultValue={profile.name ?? ""} maxLength={120} /></label>
+              <label><span>What you offer <small>(one per line)</small></span><textarea name="services" rows={3} defaultValue={profile.services.join("\n")} /></label>
+            </section>
+            <section className="profile-group">
+              <h3>Audience &amp; market</h3>
+              <label><span>Who it is for</span><textarea name="audience" rows={2} defaultValue={profile.audience ?? ""} maxLength={300} /></label>
+              <label><span>Where you work</span><input name="market" defaultValue={profile.market ?? ""} maxLength={120} /></label>
+            </section>
+            <section className="profile-group">
+              <h3>Voice &amp; goals</h3>
+              <label><span>How you should sound</span><textarea name="brand_voice" rows={2} defaultValue={profile.brand_voice ?? ""} maxLength={500} /></label>
+              <label><span>What the site should do <small>(one per line)</small></span><textarea name="goals" rows={3} defaultValue={profile.goals.join("\n")} /></label>
+            </section>
+            <section className="profile-group profile-group-wide">
+              <h3>Facts we can state</h3>
+              <label><span>Hours, delivery and other useful facts <small>(one per line)</small></span><textarea name="facts" rows={4} defaultValue={profile.facts.join("\n")} /></label>
+            </section>
+          </ProfileForm>
+        ) : (
+          <p className="empty">Nothing is saved yet. The conversation above is the fastest way to give it — you can edit every field here afterwards.</p>
+        )}
+      </section>
+
+      <section className="block">
+        <header className="block-head">
+          <h2>Service configuration</h2>
+          <p>Current channel state and recorded schedule. These settings are read-only here.</p>
         </header>
         <div className="settings-list">
           {Object.entries(LANES).map(([id, copy]) => {
@@ -90,13 +166,10 @@ export default async function SettingsPage({ params }: { params: Promise<{ custo
                     <p className="setting-when">
                       <Icon name="clock" size={14} /> {friendlySchedule(config.scheduleText) ?? "Schedule not recorded"}
                     </p>
-                    <label className="setting-guide">
-                      <span>Your instructions</span>
-                      <textarea disabled rows={2} placeholder={`For example: "Keep it warm and short. Never mention prices."  — coming soon`} />
-                    </label>
+                    <p className="setting-when muted">Instructions are managed by the service configuration.</p>
                   </>
                 ) : (
-                  <p className="setting-when muted">Want this? Ask us and we'll switch it on.</p>
+                  <p className="setting-when muted">No active configuration is recorded.</p>
                 )}
               </div>
             );
@@ -106,14 +179,53 @@ export default async function SettingsPage({ params }: { params: Promise<{ custo
 
       <section className="block">
         <header className="block-head">
-          <h2>About your business</h2>
-          <p>Everything we write starts from this. Something wrong? Tell us and we'll fix it.</p>
+          <h2>Setup</h2>
+          <p>What the platform has recorded while setting up this account. Failed steps are retried automatically.</p>
+        </header>
+        {siteRowId ? (
+          <p className="muted small">
+            <a href={`/c/${customerId}/site/${siteRowId}/settings`}>Site settings: connect Google Search Console and Analytics</a>
+          </p>
+        ) : null}
+        {provisioning.length ? (
+          <div className="settings-list">
+            {provisioning.map((step) => (
+              <div key={step.step} className="setting" data-off={step.state === "done" ? undefined : "true"}>
+                <div className="setting-head">
+                  <div>
+                    <h3>
+                      {step.step === "crawlseo_project"
+                        ? "SEO project"
+                        : step.step.startsWith("crawlseo_site:")
+                          ? "SEO site"
+                          : step.step.startsWith("google:")
+                            ? "Google connection"
+                            : step.step}
+                    </h3>
+                    {step.lastError ? <p>{step.lastError}</p> : null}
+                  </div>
+                  <span className="pill" data-tone={step.state === "done" ? "good" : step.state === "failed" || step.state === "blocked" ? "calm" : undefined}>
+                    {step.state === "pending" ? "Waiting" : step.state === "running" ? "Running" : step.state === "done" ? "Done" : step.state === "failed" ? "Failed" : "Blocked"}
+                  </span>
+                </div>
+              </div>
+            ))}
+          </div>
+        ) : (
+          <p className="empty">No setup steps are recorded yet.</p>
+        )}
+      </section>
+
+      <section className="block">
+        <header className="block-head">
+          <h2>SEO context fallback</h2>
+          <p>Read-only CrawlSEO profile data, used when available.</p>
         </header>
         {!siteId ? (
-          <p className="empty">We haven't written this down for you yet.</p>
+          <p className="empty">No CrawlSEO site is connected.</p>
         ) : contextError ? (
-          <p className="heads-up">We couldn't load this just now. Try again in a minute.</p>
-        ) : (
+          <p className="heads-up">We couldn&apos;t load this just now. Try again in a minute.</p>
+        ) : context ? (
           <dl className="about">
             {about.map((row) => (
               <div key={row.label}>
@@ -122,7 +234,7 @@ export default async function SettingsPage({ params }: { params: Promise<{ custo
               </div>
             ))}
           </dl>
-        )}
+        ) : <p className="empty">No SEO context is recorded.</p>}
       </section>
 
       {session.role === "operator" ? (
@@ -146,7 +258,7 @@ export default async function SettingsPage({ params }: { params: Promise<{ custo
               ))}
             </tbody>
           </table>
-          <p className="muted small">More than one value for a system means this customer's history arrives under more than one name.</p>
+          <p className="muted small">More than one value for a system means this customer&apos;s history arrives under more than one name.</p>
         </details>
       ) : null}
     </>

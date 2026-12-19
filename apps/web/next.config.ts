@@ -17,7 +17,12 @@ const nextConfig: NextConfig = {
         headers: [
           { key: "X-Robots-Tag", value: "noindex, nofollow" },
           { key: "Referrer-Policy", value: "no-referrer" },
-          { key: "X-Frame-Options", value: "DENY" },
+          // Same-origin, not DENY: the app frames its own pages (the content manager frames the
+          // editor, and the design window frames a preview document). DENY made Chrome replace
+          // those frames with "app.weareheadless.com refused to connect". Another site still
+          // cannot frame us.
+          { key: "X-Frame-Options", value: "SAMEORIGIN" },
+          { key: "Content-Security-Policy", value: "frame-ancestors 'self'" },
           { key: "X-Content-Type-Options", value: "nosniff" },
         ],
       },

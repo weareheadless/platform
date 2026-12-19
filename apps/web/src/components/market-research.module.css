@@ -1,0 +1,48 @@
+.market { max-width: 1150px; margin: 0 auto; padding-bottom: 6rem; overflow-wrap: anywhere; }
+.head, .meta, .manage, .actions, .filters { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem 1rem; }
+.head { justify-content: space-between; margin: .6rem 0 1.5rem; }
+.head h1 { font-size: clamp(1.45rem, 3vw, 2rem); }
+.head span, .market small, .meta { color: var(--muted); font-size: .8rem; }
+.brief { border-radius: 16px; padding: 1.3rem 1.6rem 1.6rem; background: var(--workspace-paper); color: var(--workspace-paper-ink); }
+.brief h2 { color: inherit; font-size: 1.16rem; font-weight: 650; }
+.brief h2 span { font-size: .78rem; font-weight: 450; letter-spacing: 0; margin-left: .5rem; }
+.brief > div { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(245px,100%), 1fr)); margin-top: .9rem; gap: 1.4rem; }
+.brief a { color: inherit; font-weight: 520; text-decoration: none; line-height: 1.4; border-left: 2px solid #7969ce; padding-left: 1rem; }
+.brief a:hover { text-decoration: underline; text-decoration-color: #7969ce; }
+.brief a:focus-visible { outline-color: #5746af; }
+.brief small, .meta strong { font: 550 .73rem/1.4 var(--mono); }
+.brief small { display: block; margin-bottom: .35rem; color: #51459a; }
+.filters { margin: 1.6rem 0 .75rem; gap: .35rem; }
+.filters button, .manage button, .actions button, .actions a {
+  appearance: none; background: none; border: 0; min-height: 36px; padding: 0; cursor: pointer;
+  color: var(--muted); font: 500 .85rem/1.3 var(--sans); text-decoration: none; box-shadow: none;
+}
+.filters button { padding: .55rem .9rem; border-radius: 100px; }
+.filters button[aria-pressed=true] { background: var(--surface-2); color: var(--ink); }
+.market button:hover, .manage button[aria-pressed=true], .actions a:hover, .meta strong { color: var(--cyan); }
+.market button:disabled { opacity: .65; cursor: wait; }
+.story { display: grid; grid-template-columns: 9rem minmax(0,1fr) 8rem; gap: 1.5rem; border-top: 1px solid var(--line-2); padding: 1.6rem 0; scroll-margin-top: 1rem; }
+.story:target { background: linear-gradient(90deg,#9386f414,transparent); }
+.meta { flex-direction: column; align-items: start; gap: .3rem; padding-top: .25rem; }
+.body h2 { font-size: 1.23rem; font-weight: 560; line-height: 1.32; }
+.body p { font-size: .95rem; margin: .65rem 0; }
+.why strong { color: var(--ink); font-weight: 550; margin-right: .3rem; }
+.warning, .market [role=alert] { color: var(--warn); }
+.sources { margin-top: .8rem; font-size: .84rem; }
+.sources summary { color: var(--muted); cursor: pointer; width: fit-content; }
+.sources > div { margin: .7rem 0; padding: .8rem 1rem; background: var(--surface); border-radius: 10px; }
+.sources small { display: block; margin-top: .2rem; }
+.sources p { font-size: .85rem; margin-bottom: 0; }
+.actions { margin-top: .5rem; gap: 0 1.2rem; }
+.actions button, .actions a { color: var(--ink); display: inline-flex; align-items: center; }
+.actions button:first-child:global(.ask-about) { color: var(--cyan); }
+.manage { align-self: start; justify-content: end; }
+@media (max-width: 900px) {
+  .story { grid-template-columns: minmax(0,1fr) auto; gap: .65rem; padding: 1rem 0; }
+  .meta { flex-direction: row; align-items: center; gap: .25rem .6rem; padding: 0; }
+  .manage { grid-area: 1 / 2; gap: .7rem; }
+  .body { grid-column: 1 / -1; }
+  .brief { padding: 1rem; }
+  .brief > div { gap: 1rem; }
+  .filters button { padding: .4rem .6rem; }
+}

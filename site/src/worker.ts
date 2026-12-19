@@ -11,6 +11,7 @@ import { DurableObject, exports } from "cloudflare:workers";
 
 import { platformAuth } from "./auth/config";
 import { HEADER, verifyPlatformToken } from "./auth/weareheadless";
+import { handlePlatformAssets } from "./lib/platform-assets";
 
 const SETUP = "/_emdash/api/setup";
 /**
@@ -89,6 +90,18 @@ export default class SiteWorker extends EmDashWorker {
 			);
 		}
 		const { pathname } = new URL(request.url);
+		// The dashboard's authenticated multipart storage calls for staged front assets: the
+		// site's own MEDIA binding writes them, and no other caller may reach this route.
+		if (pathname === "/wh-site-assets/multipart") {
+			if (!(await isPlatformAdmin(request))) {
+				return new Response(JSON.stringify({ error: "FORBIDDEN" }), {
+					status: 403,
+					headers: { "content-type": "application/json", "cache-control": "no-store" },
+				});
+			}
+			const bucket = (this.env as unknown as { MEDIA?: Parameters<typeof handlePlatformAssets>[1] }).MEDIA;
+			return handlePlatformAssets(request, bucket, pathname);
+		}
 		const setupWrite = (pathname === SETUP || pathname.startsWith(`${SETUP}/`)) && request.method !== "GET" && request.method !== "HEAD";
 		if (setupWrite && !(await isPlatformAdmin(request))) {
 			return new Response(JSON.stringify({ error: { code: "FORBIDDEN", message: "This site is set up by weareheadless only." } }), {

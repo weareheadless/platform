@@ -1,0 +1,324 @@
+{
+  "config": {
+    "portfolio": {
+      "enabled": true,
+      "cache_seconds": 300,
+      "source_url": "http://source",
+      "sites": [
+        {
+          "key": "alpha",
+          "name": "Alpha Studio",
+          "domain": "https://www.alpha.test/path",
+          "package": "growth_content",
+          "launched_at": "2026-09-01",
+          "visible": true
+        },
+        {
+          "key": "beta",
+          "name": "Beta Shop",
+          "domain": "beta.test",
+          "url": "https://beta.test",
+          "package": "new_site",
+          "visible": true
+        },
+        {
+          "key": "gamma",
+          "name": "Gamma",
+          "domain": "gamma.test",
+          "package": "growth_content",
+          "launched_at": "",
+          "visible": true
+        },
+        {
+          "key": "hidden",
+          "name": "Hidden",
+          "domain": "hidden.test",
+          "package": "growth",
+          "visible": false
+        },
+        {
+          "key": "badpkg",
+          "name": "Bad Package",
+          "domain": "bad.test",
+          "package": "mystery",
+          "visible": true
+        }
+      ]
+    }
+  },
+  "source": {
+    "schemaVersion": "1.0",
+    "generatedAt": "2026-12-02T20:00:00+00:00",
+    "sites": [
+      {
+        "domain": "alpha.test",
+        "state": "live",
+        "launchedAt": "2026-08-15",
+        "sessions": 123456,
+        "traffic": 999,
+        "health": {
+          "score": 87,
+          "previous": 80,
+          "series": [
+            {
+              "date": "2026-11-01",
+              "value": 82
+            },
+            {
+              "date": "2026-12-01",
+              "value": 87
+            }
+          ],
+          "measuredAt": "2026-12-02T10:00:00+00:00",
+          "visits": 4242
+        },
+        "speed": {
+          "score": 91,
+          "series": [
+            {
+              "date": "2026-12-01",
+              "value": 90
+            },
+            {
+              "date": "2026-12-02",
+              "value": 91
+            }
+          ],
+          "measuredAt": "2026-12-02T11:00:00+00:00",
+          "requests": 8000
+        },
+        "growth": {
+          "changePct": 12.345,
+          "index": [
+            {
+              "date": "2026-11-01",
+              "value": 100
+            },
+            {
+              "date": "2026-12-01",
+              "value": 112.3
+            }
+          ],
+          "windowDays": 28,
+          "measuredAt": "2026-12-02T09:00:00+00:00",
+          "sessions": 123456
+        },
+        "opportunities": {
+          "accepted": 8,
+          "delivered": 6,
+          "deliveredPct": 12,
+          "impressions": 55555
+        }
+      },
+      {
+        "domain": "beta.test",
+        "state": "live",
+        "health": {
+          "score": 70,
+          "previous": 65,
+          "series": [
+            {
+              "date": "2026-11-15",
+              "value": 65
+            },
+            {
+              "date": "2026-12-01",
+              "value": 70
+            }
+          ],
+          "measuredAt": "2026-12-02T10:00:00+00:00"
+        },
+        "speed": {
+          "score": 60,
+          "series": [
+            {
+              "date": "2026-12-01",
+              "value": 58
+            },
+            {
+              "date": "2026-12-02",
+              "value": 60
+            }
+          ],
+          "measuredAt": "2026-12-02T11:00:00+00:00"
+        },
+        "growth": {
+          "changePct": 40,
+          "index": [
+            {
+              "date": "2026-11-01",
+              "value": 10
+            }
+          ],
+          "windowDays": 28,
+          "measuredAt": "2026-12-02T09:00:00+00:00"
+        },
+        "opportunities": {
+          "accepted": 10,
+          "delivered": 9
+        }
+      },
+      {
+        "domain": "gamma.test",
+        "state": "new",
+        "launchedAt": "2026-12-01",
+        "health": null,
+        "speed": null,
+        "growth": null,
+        "opportunities": {
+          "accepted": 6,
+          "delivered": 5
+        }
+      }
+    ]
+  },
+  "requestedDomains": [
+    "alpha.test",
+    "beta.test",
+    "gamma.test"
+  ],
+  "expected": {
+    "schemaVersion": "1.0",
+    "generatedAt": "2026-12-02T20:00:00+00:00",
+    "cadence": {
+      "health": "weekly",
+      "speed": "daily",
+      "growth": "daily"
+    },
+    "totals": {
+      "sites": 3,
+      "health": 78,
+      "speed": 76,
+      "fixes": 79
+    },
+    "sites": [
+      {
+        "key": "alpha",
+        "name": "Alpha Studio",
+        "domain": "alpha.test",
+        "url": "https://alpha.test",
+        "package": "growth_content",
+        "features": [
+          "health",
+          "speed",
+          "growth",
+          "fixes"
+        ],
+        "state": "live",
+        "launchedAt": "2026-09-01",
+        "health": {
+          "score": 87,
+          "previous": 80,
+          "series": [
+            {
+              "date": "2026-11-01",
+              "value": 82
+            },
+            {
+              "date": "2026-12-01",
+              "value": 87
+            }
+          ],
+          "measuredAt": "2026-12-02T10:00:00+00:00"
+        },
+        "speed": {
+          "score": 91,
+          "series": [
+            {
+              "date": "2026-12-01",
+              "value": 90
+            },
+            {
+              "date": "2026-12-02",
+              "value": 91
+            }
+          ],
+          "measuredAt": "2026-12-02T11:00:00+00:00"
+        },
+        "growth": {
+          "changePct": 12.3,
+          "index": [
+            {
+              "date": "2026-11-01",
+              "value": 100
+            },
+            {
+              "date": "2026-12-01",
+              "value": 112.3
+            }
+          ],
+          "windowDays": 28,
+          "measuredAt": "2026-12-02T09:00:00+00:00"
+        },
+        "fixes": {
+          "deliveredPct": 75
+        }
+      },
+      {
+        "key": "beta",
+        "name": "Beta Shop",
+        "domain": "beta.test",
+        "url": "https://beta.test",
+        "package": "new_site",
+        "features": [
+          "health",
+          "speed"
+        ],
+        "state": "live",
+        "launchedAt": null,
+        "health": {
+          "score": 70,
+          "previous": 65,
+          "series": [
+            {
+              "date": "2026-11-15",
+              "value": 65
+            },
+            {
+              "date": "2026-12-01",
+              "value": 70
+            }
+          ],
+          "measuredAt": "2026-12-02T10:00:00+00:00"
+        },
+        "speed": {
+          "score": 60,
+          "series": [
+            {
+              "date": "2026-12-01",
+              "value": 58
+            },
+            {
+              "date": "2026-12-02",
+              "value": 60
+            }
+          ],
+          "measuredAt": "2026-12-02T11:00:00+00:00"
+        },
+        "growth": null,
+        "fixes": null
+      },
+      {
+        "key": "gamma",
+        "name": "Gamma",
+        "domain": "gamma.test",
+        "url": "https://gamma.test",
+        "package": "growth_content",
+        "features": [
+          "health",
+          "speed",
+          "growth",
+          "fixes"
+        ],
+        "state": "new",
+        "launchedAt": "2026-12-01",
+        "health": null,
+        "speed": null,
+        "growth": null,
+        "fixes": {
+          "deliveredPct": 83
+        }
+      }
+    ]
+  }
+}

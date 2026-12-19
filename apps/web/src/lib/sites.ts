@@ -1,13 +1,13 @@
 /**
  * Hosted sites from the app: create one, follow its creation, open its editor.
  *
- * Creation runs after the response (waitUntil) and records each finished step on the row,
- * so the page can show progress and a failure can be retried. Retrying deletes whatever
- * the failed attempt left and starts again under the same id.
+ * Creation is a request of its own (the Server Action the page that shows the site being made
+ * calls) and records each finished step on the row, so the page can show progress and a failure
+ * can be retried. Retrying deletes whatever the failed attempt left and starts again under the
+ * same id.
  */
 import { getCloudflareContext } from "@opennextjs/cloudflare";
 import {
-  applyDesign,
   cloudflare,
   createSite,
   deleteSite,
@@ -23,11 +23,13 @@ import {
 
 import { emailOf } from "./accounts";
 import { llmSession } from "./llm";
+import { openSecretValue, sealSecretValue } from "./sealed-secrets";
 import type { D1Database } from "./d1";
 import { all, db, first, nowIso } from "./db";
 import { requireSetting } from "./env";
 import type { Session } from "./session";
 import { freeSitesReached, siteIdFromName } from "./site-limits";
+import { requestPlatformSiteProvisioning, requestSiteProvisioning } from "./tenant-provisioning";
 
 export type SiteRow = {
   id: string;
@@ -48,14 +50,37 @@ export type SiteRow = {
   domain: string | null;
   domain_id: string | null;
   domain_status: "pending" | "active" | "failed" | null;
+  /**
+   * Which connector serves this site. 'emdash' is the CMS site this platform provisioned; 'wix'
+   * is a site that already exists on Wix Headless and is reached through Wix's own APIs; 'worker'
+   * is a site hosted on its own Cloudflare Worker (no CMS). Hosting (`hosting`) says where the
+   * site runs; provider says which connector, if any, serves it.
+   */
+  provider: "emdash" | "wix" | "worker";
+  /** Where this site is hosted (a site property, never a tenant flag). */
+  hosting?: "platform" | "wix" | "worker";
+  /** The provider's own site id (a Wix metaSiteId), when it is not ours. */
+  external_ref: string | null;
+  /**
+   * The repository that builds this site's pages (`owner/name`), when the platform has it. It is
+   * the tenant's identity, like its Worker or domain: the assistant reads the source through it
+   * (lib/site-code.ts) so a layout question is answered from the file, not from memory.
+   */
+  code_repo: string | null;
   updated_at: string;
 };
 
-/** A creation that has not moved for this long was cut off (waitUntil ends 30 s after the response). */
-const STALE_MS = 90_000;
+/**
+ * A creation that has not moved for this long was cut off. The longest single step waits on the
+ * site itself (a minute for its first request); the rest are seconds, so five minutes means the
+ * request died and the owner should be offered a retry.
+ */
+const STALE_MS = 5 * 60_000;
 
 export const STEP_WORDS: Record<string, string> = {
   start: "Getting started",
+  queued: "Getting started",
+  again: "Starting again",
   database: "Made your database",
   bucket: "Made your photo storage",
   assets: "Uploaded the design",
@@ -82,7 +107,7 @@ export async function readDesigns(): Promise<Record<string, DesignManifest>> {
   return designsCache.designs;
 }
 
-const SITE_COLUMNS = "id, customer_id, name, url, status, step, error, release, brief, brief_used_at, design, direction, domain, domain_id, domain_status, updated_at";
+const SITE_COLUMNS = "id, customer_id, name, url, status, step, error, release, brief, brief_used_at, design, direction, domain, domain_id, domain_status, provider, hosting, external_ref, code_repo, updated_at";
 
 /** A creation that stopped moving is shown as failed rather than left "creating" forever. */
 function stale(row: SiteRow | null): SiteRow | null {
@@ -99,6 +124,43 @@ export async function readSite(database: D1Database, customerId: string): Promis
       database.prepare(`SELECT ${SITE_COLUMNS} FROM sites WHERE customer_id = ?1 ORDER BY created_at DESC LIMIT 1`).bind(customerId),
     ),
   );
+}
+
+/**
+ * The site an idea is about: the account's site whose domain or platform address serves the
+ * brief's page.
+ *
+ * The match is on the host, never on a path, so an idea about `/pricing` still finds the site
+ * that owns the domain. It never guesses: a page URL whose host matches none of the account's
+ * sites returns null, and so do a missing or unparseable page URL. Callers that want the
+ * account's newest site for a screen (and are not acting on behalf of a named page) use
+ * `readSite` instead.
+ */
+export async function readSiteForPage(database: D1Database, customerId: string, pageUrl: string | null | undefined): Promise<SiteRow | null> {
+  if (!pageUrl) return null;
+  let host: string;
+  try {
+    host = new URL(pageUrl).host.toLowerCase();
+  } catch {
+    return null;
+  }
+  if (!host) return null;
+  const sites = await database
+    .prepare(`SELECT ${SITE_COLUMNS} FROM sites WHERE customer_id = ?1 ORDER BY created_at DESC`)
+    .bind(customerId)
+    .all<SiteRow>();
+  const found = (sites.results ?? []).find((site) => {
+    for (const candidate of [site.domain, site.url]) {
+      if (!candidate) continue;
+      try {
+        if (new URL(candidate.includes("://") ? candidate : `https://${candidate}`).host.toLowerCase() === host) return true;
+      } catch {
+        /* a malformed value is not a match */
+      }
+    }
+    return false;
+  });
+  return found ? stale(found) : null;
 }
 
 /** One site by its id. */
@@ -195,21 +257,15 @@ async function account() {
 
 // --- MCP token at rest -------------------------------------------------------------------
 
-async function tokenKey(): Promise<CryptoKey> {
-  const raw = Uint8Array.from(atob(await requireSetting("SITE_TOKEN_KEY")), (c) => c.charCodeAt(0));
-  return crypto.subtle.importKey("raw", raw, "AES-GCM", false, ["encrypt", "decrypt"]);
-}
-
-async function seal(value: string): Promise<string> {
-  const iv = crypto.getRandomValues(new Uint8Array(12));
-  const sealed = new Uint8Array(await crypto.subtle.encrypt({ name: "AES-GCM", iv }, await tokenKey(), new TextEncoder().encode(value)));
-  return `${btoa(String.fromCharCode(...iv))}.${btoa(String.fromCharCode(...sealed))}`;
-}
-
-async function decryptMcpToken(sealed: string): Promise<string> {
-  const [iv, payload] = sealed.split(".").map((part) => Uint8Array.from(atob(part), (c) => c.charCodeAt(0)));
-  return new TextDecoder().decode(await crypto.subtle.decrypt({ name: "AES-GCM", iv: iv! }, await tokenKey(), payload!));
-}
+/**
+ * The same seal for a connector credential (a Wix client secret). One key, one format, so a
+ * second provider adds no second way of keeping a secret at rest. The dual-key rotation
+ * (old classic `SITE_TOKEN_KEY` + new store binding) lives in `sealed-secrets.ts`.
+ */
+export const sealSecret = sealSecretValue;
+export const openSecret = openSecretValue;
+const seal = sealSecretValue;
+const decryptMcpToken = openSecretValue;
 
 /**
  * The site's MCP token, decrypted. A site whose row has no token (one created outside the app,
@@ -218,8 +274,11 @@ async function decryptMcpToken(sealed: string): Promise<string> {
  * winner's value.
  */
 export async function siteMcpToken(database: D1Database, siteId: string): Promise<string | null> {
-  const row = await first<{ mcp_token: string | null }>(database.prepare("SELECT mcp_token FROM sites WHERE id = ?1").bind(siteId));
+  const row = await first<{ mcp_token: string | null; provider: string }>(database.prepare("SELECT mcp_token, provider FROM sites WHERE id = ?1").bind(siteId));
   if (!row) return null;
+  // A site we did not provision has no MCP endpoint to mint a token for; its connector holds
+  // the credential instead (lib/site-connector.ts).
+  if (row.provider !== "emdash") return null;
   if (row.mcp_token) return decryptMcpToken(row.mcp_token);
   try {
     const token = await mintMcpToken(siteId, await signingJwk(), siteNames(siteId).url);
@@ -284,8 +343,9 @@ async function pickDesign(brief: string, designs: Record<string, DesignManifest>
       { role: "system", content: prompt.system },
       { role: "user", content: prompt.user(brief) },
     ],
-    max_tokens: 1200,
-    thinking: "minimal",
+    // Small answer, and a call made while a site is being made: the ceiling stays tight so a long
+    // think cannot hold the creation up (the pick is waited on for ten seconds at most).
+    max_tokens: 1500,
   });
   const text = (answer.message.content ?? "").trim();
   const json = text.match(/\{[\s\S]*\}/)?.[0];
@@ -305,10 +365,24 @@ async function pickDesign(brief: string, designs: Record<string, DesignManifest>
 }
 
 export async function startSiteCreation(customerId: string, siteId: string, title: string, brief: string | null, design: string | null = null): Promise<void> {
-  const work = await beginSiteCreation({ siteId, customerId, title, brief, design });
-  if (!work) return;
-  const { ctx } = await getCloudflareContext({ async: true });
-  ctx.waitUntil(work());
+  await queueSiteCreation({ siteId, customerId, title, brief, design });
+}
+
+/** A promise with a ceiling: the fallback wins when the work takes longer than `ms`. */
+function withFallback<T>(work: Promise<T>, ms: number, fallback: T): Promise<T> {
+  return new Promise<T>((resolve) => {
+    const timer = setTimeout(() => resolve(fallback), ms);
+    work.then(
+      (value) => {
+        clearTimeout(timer);
+        resolve(value);
+      },
+      () => {
+        clearTimeout(timer);
+        resolve(fallback);
+      },
+    );
+  });
 }
 
 /**
@@ -321,8 +395,8 @@ export async function rebuildSite(siteId: string, title: string): Promise<SiteRo
   const existing = await readSiteById(database, siteId);
   if (!existing?.brief) throw new Error("this site has no description to rebuild from");
   await database.prepare("UPDATE sites SET direction = NULL WHERE id = ?1").bind(siteId).run();
-  const work = await beginSiteCreation({ siteId, customerId: existing.customer_id, title, brief: existing.brief, design: "auto", rebuild: true });
-  await work!();
+  const queued = await queueSiteCreation({ siteId, customerId: existing.customer_id, title, brief: existing.brief, design: "auto", rebuild: true });
+  if (queued) await runSiteCreation(siteId);
   const site = await readSiteById(database, siteId);
   if (site?.status !== "ready") throw new Error(`rebuild failed: ${site?.error ?? "unknown"}`);
   // A rebuilt site is a finished site: indexable again (a rebuild may have re-created the row).
@@ -330,73 +404,122 @@ export async function rebuildSite(siteId: string, title: string): Promise<SiteRo
   return site;
 }
 
+type CreationInput = { siteId: string; customerId: string; title: string; brief: string | null; design: string | null; rebuild?: boolean };
+
 /**
- * The row and the work behind a creation. The id is chosen by the caller (a new site's generated
- * id, or the failed site being retried), so nothing here falls back to "the most recent site".
- * Returns null when the site already exists and is not failed (a reload must not start it twice).
+ * The row a creation works from. The id is chosen by the caller (a new site's generated id, or the
+ * failed site being retried), so nothing here falls back to "the most recent site".
+ *
+ * The row is written before anything is provisioned, so the page can show the site and follow the
+ * steps while the work happens. `step` says who still has to pick it up: "queued" for a first
+ * attempt, "again" for a retry or a rebuild, which clears whatever the last attempt left behind.
+ * Returns false when the site already exists and is not failed (a reload must not start it twice).
  */
-async function beginSiteCreation(input: { siteId: string; customerId: string; title: string; brief: string | null; design: string | null; rebuild?: boolean }): Promise<(() => Promise<void>) | null> {
+async function queueSiteCreation(input: CreationInput): Promise<boolean> {
   const { siteId, customerId, title, brief, design, rebuild = false } = input;
   const database = await db();
   const existing = await readSiteById(database, siteId);
-  if (existing && existing.status !== "failed" && !rebuild) return null;
+  if (existing && existing.status !== "failed" && !rebuild) return false;
+  const step = existing ? "again" : "queued";
   const { url } = siteNames(siteId);
   await database
     .prepare(
-      `INSERT INTO sites (id, customer_id, name, url, status, step, error, brief, brief_used_at, design, updated_at) VALUES (?1, ?2, ?3, ?4, 'creating', 'start', NULL, ?6, NULL, ?7, ?5)
-       ON CONFLICT(id) DO UPDATE SET name = COALESCE(excluded.name, sites.name), status = 'creating', step = 'start', error = NULL, brief = COALESCE(excluded.brief, sites.brief), brief_used_at = NULL, design = COALESCE(excluded.design, sites.design), updated_at = excluded.updated_at`,
+      `INSERT INTO sites (id, customer_id, name, url, status, step, error, brief, brief_used_at, design, updated_at) VALUES (?1, ?2, ?3, ?4, 'creating', ?8, NULL, ?6, NULL, ?7, ?5)
+       ON CONFLICT(id) DO UPDATE SET name = COALESCE(excluded.name, sites.name), status = 'creating', step = ?8, error = NULL, brief = COALESCE(excluded.brief, sites.brief), brief_used_at = NULL, design = COALESCE(excluded.design, sites.design), updated_at = excluded.updated_at`,
     )
-    .bind(siteId, customerId, title, url, nowIso(), brief, design)
+    .bind(siteId, customerId, title, url, nowIso(), brief, design, step)
     .run();
+  return true;
+}
 
-  const { env } = await getCloudflareContext({ async: true });
-  const releases = (env as unknown as { SITE_RELEASES?: Parameters<typeof r2BindingStore>[0] }).SITE_RELEASES;
-  return async () => {
-      const setStep = (step: string) =>
-        database.prepare("UPDATE sites SET step = ?2, updated_at = ?3 WHERE id = ?1").bind(siteId, step, nowIso()).run();
-      try {
-        if (!releases) throw new Error("The SITE_RELEASES binding is missing");
-        const cf = cloudflare(await account());
-        if (existing) await deleteSite(cf, siteId, { keepMedia: true });
-        const release = await openRelease(r2BindingStore(releases));
-        // "auto": the model picks while the site is being made, so it costs no time.
-        const picking =
-          design === "auto" && brief && release.manifest.designs
-            ? pickDesign(brief, release.manifest.designs).catch((error) => {
-                console.error("[sites] design pick", error);
-                return { design: null, direction: null };
-              })
-            : Promise.resolve({ design: design === "auto" ? null : design, direction: null });
-        const site = await createSite(cf, release, {
-          siteId,
-          title,
-          signingJwk: await signingJwk(),
-          log: ({ step, ms }) => {
-            if (ms && STEP_WORDS[step]) void setStep(step);
-          },
-        });
-        // The chosen design goes on before the owner sees the site: it looks finished at once.
-        const picked = await picking;
-        const chosen = picked.design ?? existing?.design ?? null;
-        const direction = picked.direction && release.manifest.designs?.[chosen ?? ""]?.directions?.[picked.direction] ? picked.direction : null;
-        if (direction) await database.prepare("UPDATE sites SET direction = ?2 WHERE id = ?1").bind(siteId, direction).run();
-        if (chosen && release.manifest.designs?.[chosen]) {
-          if (chosen !== design) await database.prepare("UPDATE sites SET design = ?2 WHERE id = ?1").bind(siteId, chosen).run();
-          await setStep("design");
-          await applyDesign(siteId, await signingJwk(), chosen);
-        }
-        await database
-          .prepare("UPDATE sites SET status = 'ready', step = 'mcp token', release = ?2, database_id = ?3, mcp_token = ?4, updated_at = ?5 WHERE id = ?1")
-          .bind(siteId, release.manifest.version, site.databaseId, site.mcpToken ? await seal(site.mcpToken) : null, nowIso())
-          .run();
-      } catch (error) {
-        console.error("[sites] creation failed", siteId, error);
-        await database
-          .prepare("UPDATE sites SET status = 'failed', error = ?2, updated_at = ?3 WHERE id = ?1")
-          .bind(siteId, String(error instanceof Error ? error.message : error).slice(0, 500), nowIso())
-          .run();
-      }
-  };
+/**
+ * Provision a queued site, here and now.
+ *
+ * The work is a request of its own — the Server Action the creating page calls — not something
+ * left running after the response: the platform ends that background window about 30 seconds in,
+ * and making a site (a database, a bucket, a Worker, its first request, setup, sign-in and the
+ * design) takes longer than that whenever anything is slow. A Server Action lives as long as the
+ * work does; a bare `fetch` from an effect does not (measured: cut at ~30 s, mid-creation).
+ *
+ * The claim is the row's `step`: only one request can move it out of "queued"/"again", so two tabs
+ * (or a reload) cannot provision one site at the same time. A run that dies leaves its step behind;
+ * the row then reads as failed after STALE_MS and the owner can try again.
+ */
+export async function runSiteCreation(siteId: string): Promise<boolean> {
+  const database = await db();
+  const site = await readSiteById(database, siteId);
+  if (!site || site.status !== "creating") return false;
+  const fresh = site.step === "queued";
+  const claim = await database
+    .prepare("UPDATE sites SET step = 'start', updated_at = ?2 WHERE id = ?1 AND status = 'creating' AND step IN ('queued', 'again')")
+    .bind(siteId, nowIso())
+    .run();
+  if ((claim.meta?.changes ?? 0) === 0) return false;
+  await provision(database, site, fresh);
+  return true;
+}
+
+/** The steps themselves, from the row the caller wrote. */
+async function provision(database: D1Database, site: SiteRow, fresh: boolean): Promise<void> {
+  const siteId = site.id;
+  const setStep = (step: string) =>
+    database.prepare("UPDATE sites SET step = ?2, updated_at = ?3 WHERE id = ?1").bind(siteId, step, nowIso()).run();
+  try {
+    const { env } = await getCloudflareContext({ async: true });
+    const releases = (env as unknown as { SITE_RELEASES?: Parameters<typeof r2BindingStore>[0] }).SITE_RELEASES;
+    if (!releases) throw new Error("The SITE_RELEASES binding is missing");
+    const cf = cloudflare(await account());
+    // A retry or a rebuild makes the site again around whatever the last attempt left (its photos
+    // are kept); a first attempt has nothing to delete.
+    if (!fresh) await deleteSite(cf, siteId, { keepMedia: true });
+    const release = await openRelease(r2BindingStore(releases));
+    const design = site.design ?? "auto";
+    // "auto": the model picks while the site is being made, so it costs no time.
+    const picking =
+      design === "auto" && site.brief && release.manifest.designs
+        ? pickDesign(site.brief, release.manifest.designs).catch((error) => {
+            console.error("[sites] design pick", error);
+            return { design: null, direction: null };
+          })
+        : Promise.resolve({ design: design === "auto" ? null : design, direction: null });
+    const created = await createSite(cf, release, {
+      siteId,
+      title: site.name ?? siteId,
+      signingJwk: await signingJwk(),
+      log: ({ step, ms }) => {
+        if (ms && STEP_WORDS[step]) void setStep(step);
+      },
+    });
+    // The chosen design is recorded on the site and written as code in its repository by the first
+    // build's workspace turn (SITE-STANDARD rule 2): it is not applied as CMS theme/pages here.
+    // A slow model still must not hold the site up: ten seconds, then the default look, and the
+    // owner can pick a design later.
+    const picked = await withFallback(picking, 10_000, { design: null, direction: null });
+    const chosen = picked.design ?? (site.design === "auto" ? null : site.design);
+    const direction = picked.direction && release.manifest.designs?.[chosen ?? ""]?.directions?.[picked.direction] ? picked.direction : null;
+    if (direction) await database.prepare("UPDATE sites SET direction = ?2 WHERE id = ?1").bind(siteId, direction).run();
+    if (chosen && release.manifest.designs?.[chosen] && chosen !== design) {
+      await database.prepare("UPDATE sites SET design = ?2 WHERE id = ?1").bind(siteId, chosen).run();
+    }
+    await database
+      .prepare("UPDATE sites SET status = 'ready', step = 'mcp token', release = ?2, database_id = ?3, mcp_token = ?4, updated_at = ?5 WHERE id = ?1")
+      .bind(siteId, release.manifest.version, created.databaseId, created.mcpToken ? await seal(created.mcpToken) : null, nowIso())
+      .run();
+    // A ready site has a public URL: queue its CrawlSEO site step (and the project if needed).
+    await requestSiteProvisioning(database, site.customer_id, siteId).catch((error) => {
+      console.error("[sites] tenant provisioning hook", error instanceof Error ? error.message : error);
+    });
+    // A new platform site has its own repository and workspace row: queue those steps too.
+    await requestPlatformSiteProvisioning(database, site.customer_id, siteId).catch((error) => {
+      console.error("[sites] platform provisioning hook", error instanceof Error ? error.message : error);
+    });
+  } catch (error) {
+    console.error("[sites] creation failed", siteId, error);
+    await database
+      .prepare("UPDATE sites SET status = 'failed', error = ?2, updated_at = ?3 WHERE id = ?1")
+      .bind(siteId, String(error instanceof Error ? error.message : error).slice(0, 500), nowIso())
+      .run();
+  }
 }
 
 // --- Open the editor -------------------------------------------------------------------
@@ -426,5 +549,127 @@ export async function editorLink(siteId: string, session: Session): Promise<stri
 /** Claim the brief for the first build. True for exactly one caller. */
 export async function claimBrief(database: D1Database, siteId: string): Promise<boolean> {
   const result = await database.prepare("UPDATE sites SET brief_used_at = ?2 WHERE id = ?1 AND brief IS NOT NULL AND brief_used_at IS NULL").bind(siteId, nowIso()).run();
+  return (result.meta?.changes ?? 0) > 0;
+}
+
+/**
+ * The collections the template installs and any import, owner or assistant turn would write.
+ * A site whose content is still exactly the installed template has no authored entry or
+ * revision here: template rows are seeded with `authorId = null`, and every write by a person,
+ * an import or an assistant records an author. A soft-deleted template row is still template
+ * (`authorId = null`); a row deleted after somebody wrote it keeps that author.
+ */
+const TEMPLATE_COLLECTIONS = [
+  "pages",
+  "posts",
+  "products",
+  "faqs",
+  "testimonials",
+  "contact_forms",
+  "collection_criteria",
+  "site_settings",
+  "theme",
+  "code",
+] as const;
+
+/** Whether an author field on an entry or revision names somebody (template seeds leave it empty). */
+function authored(value: unknown): boolean {
+  if (typeof value === "string") return value.trim().length > 0;
+  if (Array.isArray(value)) return value.some((item) => authored(item));
+  if (value && typeof value === "object") return true;
+  return false;
+}
+
+type ContentListResponse = { items?: { id?: unknown; authorId?: unknown }[]; nextCursor?: string; next_cursor?: string };
+type RevisionListResponse = { items?: { authorId?: unknown; author?: unknown; editedBy?: unknown; edited_by?: unknown }[] };
+
+/** Every page of one list endpoint, following the site's own cursor. */
+async function listAllPages<T extends ContentListResponse>(siteId: string, jwk: SigningJwk, base: string, query: URLSearchParams): Promise<T["items"]> {
+  const items: NonNullable<T["items"]> = [];
+  let cursor: string | undefined;
+  for (let page = 0; page < 50; page += 1) {
+    const params = new URLSearchParams(query);
+    if (cursor) params.set("cursor", cursor);
+    const listed = await siteApi<T>(siteId, jwk, `${base}?${params.toString()}`);
+    items.push(...(listed.items ?? []));
+    cursor = listed.nextCursor ?? listed.next_cursor;
+    if (!cursor) break;
+  }
+  return items;
+}
+
+/** True while a templated site has no authored entry or revision in any content collection. */
+async function freshTemplateContent(siteId: string, jwk: SigningJwk): Promise<boolean> {
+  for (const collection of TEMPLATE_COLLECTIONS) {
+    try {
+      const base = `/_emdash/api/content/${encodeURIComponent(collection)}`;
+      const active = await listAllPages<ContentListResponse>(siteId, jwk, base, new URLSearchParams({ limit: "100", status: "all" }));
+      const trashed = await listAllPages<ContentListResponse>(siteId, jwk, `${base}/trash`, new URLSearchParams({ limit: "100" }));
+      for (const item of [...(active ?? []), ...(trashed ?? [])]) {
+        if (authored(item.authorId)) return false;
+        if (typeof item.id !== "string" || !item.id) return false;
+        const revisions = await siteApi<RevisionListResponse>(
+          siteId,
+          jwk,
+          `${base}/${encodeURIComponent(item.id)}/revisions?limit=100`,
+        );
+        for (const revision of revisions.items ?? []) {
+          if (authored(revision.authorId) || authored(revision.author) || authored(revision.editedBy) || authored(revision.edited_by)) {
+            return false;
+          }
+        }
+      }
+    } catch (error) {
+      // The site standard removes pages/theme/code from the schema: a collection this site's
+      // schema does not have answers 404 and has no authored entries to find. Any other failure
+      // means the content could not be read, which is not proof of an untouched template.
+      if ((error as { status?: unknown })?.status === 404) continue;
+      console.error(`[sites] ${siteId} first-build eligibility could not read ${collection}`, error);
+      return false;
+    }
+  }
+  return true;
+}
+
+/**
+ * Whether the first build may run for this site.
+ *
+ * The brief alone is not enough: a site imported from another platform, or one whose owner has
+ * already edited it, keeps its intake brief with `brief_used_at` empty — that is how Astrid's
+ * imported catalogue was rewritten by a first build the moment her workspace opened. The first
+ * build rewrites every page, the look and the sample entries, so it is allowed only while the
+ * site still holds exactly the template it was provisioned with.
+ */
+export async function firstBuildEligible(site: SiteRow): Promise<boolean> {
+  if (site.provider !== "emdash" || site.status !== "ready") return false;
+  if (!site.brief || !site.brief.trim() || site.brief_used_at) return false;
+  try {
+    return await freshTemplateContent(site.id, await signingJwk());
+  } catch (error) {
+    console.error(`[sites] ${site.id} first-build eligibility`, error);
+    return false;
+  }
+}
+
+/**
+ * Claim the first build: eligibility checked first, then the one atomic claim. True for exactly
+ * one caller, and false for a site that is not an untouched template site (the content check
+ * fails after an import or any authored edit), or whose brief another caller already claimed.
+ */
+export async function claimFirstBuild(database: D1Database, site: SiteRow): Promise<boolean> {
+  if (!(await firstBuildEligible(site))) return false;
+  return claimBrief(database, site.id);
+}
+
+/**
+ * Close the first build for a site once something else has populated or is about to populate
+ * its content (an import). Sets the existing `brief_used_at` column, idempotently, so neither
+ * the workspace trigger nor a queued first-build job can run over content that is not template.
+ */
+export async function closeFirstBuild(database: D1Database, siteId: string): Promise<boolean> {
+  const result = await database
+    .prepare("UPDATE sites SET brief_used_at = ?2 WHERE id = ?1 AND brief_used_at IS NULL")
+    .bind(siteId, nowIso())
+    .run();
   return (result.meta?.changes ?? 0) > 0;
 }

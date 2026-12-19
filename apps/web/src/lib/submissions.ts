@@ -67,7 +67,8 @@ function parseSubmission(raw: unknown): { id: string; preview: SubmissionPreview
 /** The site's stored submissions, newest first. A read that fails is an empty map, never a throw. */
 async function readSubmissionPreviews(site: SiteRow): Promise<Map<string, SubmissionPreview>> {
   const found = new Map<string, SubmissionPreview>();
-  if (site.status !== "ready") return found;
+  // A connected site's forms are the provider's, not ours; there is no submissions API to read.
+  if (site.status !== "ready" || site.provider !== "emdash") return found;
   try {
     const key = JSON.parse(await requireSetting("SITE_SIGNING_JWK")) as SigningJwk;
     const page = await siteApi<{ items?: unknown[] }>(site.id, key, "/_emdash/api/content/submissions?limit=30");

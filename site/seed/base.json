@@ -10,1075 +10,10 @@
 		"title": "Halden",
 		"tagline": "Energy intelligence for commercial buildings",
 		"seo": {
-			"titleSeparator": "—"
+			"titleSeparator": "\u2014"
 		}
 	},
-	"blockTypes": [
-		{
-			"slug": "marketing_hero",
-			"label": "Hero",
-			"description": "A prominent page introduction with optional calls to action and media",
-			"icon": "sparkle",
-			"category": "Marketing",
-			"currentVersion": 1,
-			"versions": [
-				{
-					"version": 1,
-					"fields": [
-						{
-							"slug": "headline",
-							"label": "Headline",
-							"type": "string",
-							"required": true
-						},
-						{
-							"slug": "subheadline",
-							"label": "Subheadline",
-							"type": "text"
-						},
-						{
-							"slug": "primary_cta_label",
-							"label": "Primary button text",
-							"type": "string"
-						},
-						{
-							"slug": "primary_cta_url",
-							"label": "Primary button link (starts with /, https://, mailto:, tel: or #)",
-							"type": "string",
-							"validation": {
-								"pattern": "^(?:$|(?:https?://|mailto:|tel:|/(?!/)|#).+)$"
-							}
-						},
-						{
-							"slug": "secondary_cta_label",
-							"label": "Secondary button text",
-							"type": "string"
-						},
-						{
-							"slug": "secondary_cta_url",
-							"label": "Secondary button link (starts with /, https://, mailto:, tel: or #)",
-							"type": "string",
-							"validation": {
-								"pattern": "^(?:$|(?:https?://|mailto:|tel:|/(?!/)|#).+)$"
-							}
-						},
-						{
-							"slug": "image",
-							"label": "Image",
-							"type": "image"
-						},
-						{
-							"slug": "image_caption",
-							"label": "Image caption (shown on the photo)",
-							"type": "string"
-						},
-						{
-							"slug": "eyebrow",
-							"label": "Announcement (shown above the headline)",
-							"type": "string"
-						},
-						{
-							"slug": "eyebrow_url",
-							"label": "Announcement link (starts with /, https://, mailto:, tel: or #)",
-							"type": "string",
-							"validation": {
-								"pattern": "^(?:$|/(?!/|\\\\).*|(?:https?://|mailto:|tel:|#).+)$"
-							}
-						},
-						{
-							"slug": "centered",
-							"label": "Center the layout",
-							"type": "boolean",
-							"defaultValue": false
-						},
-						{
-							"slug": "anchor_id",
-							"label": "Section ID (lowercase, for links like /#pricing)",
-							"type": "string",
-							"validation": {
-								"pattern": "^(?:$|[a-z][a-z0-9_-]*)$"
-							}
-						}
-					]
-				}
-			]
-		},
-		{
-			"slug": "marketing_features",
-			"label": "Features",
-			"description": "A grid of product or service features",
-			"icon": "squares-four",
-			"category": "Marketing",
-			"currentVersion": 1,
-			"versions": [
-				{
-					"version": 1,
-					"fields": [
-						{
-							"slug": "headline",
-							"label": "Headline",
-							"type": "string",
-							"required": true
-						},
-						{
-							"slug": "subheadline",
-							"label": "Second sentence (shown muted after the headline)",
-							"type": "text"
-						},
-						{
-							"slug": "eyebrow",
-							"label": "Label above headline",
-							"type": "string"
-						},
-						{
-							"slug": "features",
-							"label": "Features",
-							"type": "repeater",
-							"required": true,
-							"validation": {
-								"minItems": 1,
-								"maxItems": 12,
-								"subFields": [
-									{
-										"slug": "icon",
-										"label": "Icon",
-										"type": "select",
-										"required": true,
-										"options": [
-											"zap",
-											"shield",
-											"users",
-											"chart",
-											"code",
-											"globe",
-											"heart",
-											"star",
-											"check",
-											"lock",
-											"clock",
-											"cloud",
-											"building",
-											"leaf",
-											"gauge",
-											"thermometer",
-											"plug",
-											"bell",
-											"file",
-											"sun",
-											"trend"
-										]
-									},
-									{
-										"slug": "title",
-										"label": "Title",
-										"type": "string",
-										"required": true
-									},
-									{
-										"slug": "description",
-										"label": "Description (leave a blank line between paragraphs)",
-										"type": "text",
-										"required": true
-									}
-								]
-							}
-						},
-						{
-							"slug": "anchor_id",
-							"label": "Section ID (lowercase, for links like /#pricing)",
-							"type": "string",
-							"validation": {
-								"pattern": "^(?:$|[a-z][a-z0-9_-]*)$"
-							}
-						}
-					]
-				}
-			]
-		},
-		{
-			"slug": "marketing_testimonials",
-			"label": "Testimonials",
-			"description": "Customer quotes and attribution. The first quote is shown large",
-			"icon": "quotes",
-			"category": "Marketing",
-			"currentVersion": 1,
-			"versions": [
-				{
-					"version": 1,
-					"fields": [
-						{
-							"slug": "headline",
-							"label": "Section label (small text above the quotes)",
-							"type": "string"
-						},
-						{
-							"slug": "testimonials",
-							"label": "Testimonials",
-							"type": "repeater",
-							"required": true,
-							"validation": {
-								"minItems": 1,
-								"maxItems": 12,
-								"subFields": [
-									{
-										"slug": "quote",
-										"label": "Quote (leave a blank line between paragraphs)",
-										"type": "text",
-										"required": true
-									},
-									{
-										"slug": "author",
-										"label": "Author name",
-										"type": "string",
-										"required": true
-									},
-									{
-										"slug": "role",
-										"label": "Role or title",
-										"type": "string"
-									},
-									{
-										"slug": "company",
-										"label": "Company",
-										"type": "string"
-									},
-									{
-										"slug": "avatar",
-										"label": "Avatar (initials show when empty)",
-										"type": "image"
-									}
-								]
-							}
-						},
-						{
-							"slug": "anchor_id",
-							"label": "Section ID (lowercase, for links like /#pricing)",
-							"type": "string",
-							"validation": {
-								"pattern": "^(?:$|[a-z][a-z0-9_-]*)$"
-							}
-						}
-					]
-				}
-			]
-		},
-		{
-			"slug": "marketing_pricing",
-			"label": "Pricing",
-			"description": "A comparison of up to three pricing plans",
-			"icon": "tag",
-			"category": "Marketing",
-			"currentVersion": 1,
-			"versions": [
-				{
-					"version": 1,
-					"fields": [
-						{
-							"slug": "headline",
-							"label": "Headline",
-							"type": "string"
-						},
-						{
-							"slug": "plans",
-							"label": "Plans",
-							"type": "repeater",
-							"required": true,
-							"validation": {
-								"minItems": 1,
-								"maxItems": 3,
-								"subFields": [
-									{
-										"slug": "name",
-										"label": "Plan name",
-										"type": "string",
-										"required": true
-									},
-									{
-										"slug": "price",
-										"label": "Price",
-										"type": "string",
-										"required": true
-									},
-									{
-										"slug": "period",
-										"label": "Period",
-										"type": "string"
-									},
-									{
-										"slug": "description",
-										"label": "Description (leave a blank line between paragraphs)",
-										"type": "text"
-									},
-									{
-										"slug": "features",
-										"label": "Features (one per line)",
-										"type": "text"
-									},
-									{
-										"slug": "cta_label",
-										"label": "Button text",
-										"type": "string",
-										"required": true
-									},
-									{
-										"slug": "cta_url",
-										"label": "Button link (starts with /, https://, mailto:, tel: or #)",
-										"type": "string",
-										"required": true
-									},
-									{
-										"slug": "highlighted",
-										"label": "Highlight this plan",
-										"type": "boolean"
-									},
-									{
-										"slug": "badge",
-										"label": "Badge text, for example Most popular",
-										"type": "string"
-									}
-								]
-							}
-						},
-						{
-							"slug": "anchor_id",
-							"label": "Section ID (lowercase, for links like /#pricing)",
-							"type": "string",
-							"validation": {
-								"pattern": "^(?:$|[a-z][a-z0-9_-]*)$"
-							}
-						}
-					]
-				}
-			]
-		},
-		{
-			"slug": "marketing_faq",
-			"label": "FAQ",
-			"description": "A list of frequently asked questions",
-			"icon": "question",
-			"category": "Marketing",
-			"currentVersion": 1,
-			"versions": [
-				{
-					"version": 1,
-					"fields": [
-						{
-							"slug": "headline",
-							"label": "Headline",
-							"type": "string"
-						},
-						{
-							"slug": "subheadline",
-							"label": "Subheadline",
-							"type": "text"
-						},
-						{
-							"slug": "items",
-							"label": "Questions",
-							"type": "repeater",
-							"required": true,
-							"validation": {
-								"minItems": 1,
-								"maxItems": 12,
-								"subFields": [
-									{
-										"slug": "question",
-										"label": "Question",
-										"type": "string",
-										"required": true
-									},
-									{
-										"slug": "answer",
-										"label": "Answer (leave a blank line between paragraphs)",
-										"type": "text",
-										"required": true
-									}
-								]
-							}
-						},
-						{
-							"slug": "anchor_id",
-							"label": "Section ID (lowercase, for links like /#pricing)",
-							"type": "string",
-							"validation": {
-								"pattern": "^(?:$|[a-z][a-z0-9_-]*)$"
-							}
-						}
-					]
-				}
-			]
-		},
-		{
-			"slug": "marketing_logos",
-			"label": "Logo wall",
-			"description": "A scrolling row of customer or partner logos. Names without a logo show as text",
-			"icon": "buildings",
-			"category": "Marketing",
-			"currentVersion": 1,
-			"versions": [
-				{
-					"version": 1,
-					"fields": [
-						{
-							"slug": "headline",
-							"label": "Section label (small text above the logos)",
-							"type": "string"
-						},
-						{
-							"slug": "logos",
-							"label": "Logos",
-							"type": "repeater",
-							"required": true,
-							"validation": {
-								"minItems": 1,
-								"maxItems": 24,
-								"subFields": [
-									{
-										"slug": "name",
-										"label": "Company name",
-										"type": "string",
-										"required": true
-									},
-									{
-										"slug": "logo",
-										"label": "Logo",
-										"type": "image"
-									}
-								]
-							}
-						},
-						{
-							"slug": "anchor_id",
-							"label": "Section ID (lowercase, for links like /#pricing)",
-							"type": "string",
-							"validation": {
-								"pattern": "^(?:$|[a-z][a-z0-9_-]*)$"
-							}
-						}
-					]
-				}
-			]
-		},
-		{
-			"slug": "marketing_split",
-			"label": "Text and image",
-			"description": "A headline, copy and checklist beside a photo",
-			"icon": "square-half",
-			"category": "Marketing",
-			"currentVersion": 1,
-			"versions": [
-				{
-					"version": 1,
-					"fields": [
-						{
-							"slug": "headline",
-							"label": "Headline",
-							"type": "string",
-							"required": true
-						},
-						{
-							"slug": "eyebrow",
-							"label": "Label above headline",
-							"type": "string"
-						},
-						{
-							"slug": "body",
-							"label": "Body (leave a blank line between paragraphs)",
-							"type": "text"
-						},
-						{
-							"slug": "points",
-							"label": "Checklist (one item per line)",
-							"type": "text"
-						},
-						{
-							"slug": "cta_label",
-							"label": "Link text",
-							"type": "string"
-						},
-						{
-							"slug": "cta_url",
-							"label": "Link (starts with /, https://, mailto:, tel: or #)",
-							"type": "string",
-							"validation": {
-								"pattern": "^(?:$|/(?!/|\\\\).*|(?:https?://|mailto:|tel:|#).+)$"
-							}
-						},
-						{
-							"slug": "image",
-							"label": "Image",
-							"type": "image"
-						},
-						{
-							"slug": "image_caption",
-							"label": "Image caption (shown on the photo)",
-							"type": "string"
-						},
-						{
-							"slug": "image_first",
-							"label": "Show the image first",
-							"type": "boolean",
-							"defaultValue": false
-						},
-						{
-							"slug": "anchor_id",
-							"label": "Section ID (lowercase, for links like /#pricing)",
-							"type": "string",
-							"validation": {
-								"pattern": "^(?:$|[a-z][a-z0-9_-]*)$"
-							}
-						}
-					]
-				}
-			]
-		},
-		{
-			"slug": "marketing_stats",
-			"label": "Stats",
-			"description": "Headline numbers on a dark panel",
-			"icon": "chart-bar",
-			"category": "Marketing",
-			"currentVersion": 1,
-			"versions": [
-				{
-					"version": 1,
-					"fields": [
-						{
-							"slug": "headline",
-							"label": "Headline",
-							"type": "string"
-						},
-						{
-							"slug": "subheadline",
-							"label": "Second sentence (shown muted after the headline)",
-							"type": "text"
-						},
-						{
-							"slug": "stats",
-							"label": "Stats",
-							"type": "repeater",
-							"required": true,
-							"validation": {
-								"minItems": 1,
-								"maxItems": 6,
-								"subFields": [
-									{
-										"slug": "value",
-										"label": "Value",
-										"type": "string",
-										"required": true
-									},
-									{
-										"slug": "label",
-										"label": "Label",
-										"type": "string",
-										"required": true
-									}
-								]
-							}
-						},
-						{
-							"slug": "anchor_id",
-							"label": "Section ID (lowercase, for links like /#pricing)",
-							"type": "string",
-							"validation": {
-								"pattern": "^(?:$|[a-z][a-z0-9_-]*)$"
-							}
-						}
-					]
-				}
-			]
-		},
-		{
-			"slug": "marketing_cta",
-			"label": "Call to action",
-			"description": "A closing call to action over a photo or dark panel",
-			"icon": "cursor-click",
-			"category": "Marketing",
-			"currentVersion": 1,
-			"versions": [
-				{
-					"version": 1,
-					"fields": [
-						{
-							"slug": "headline",
-							"label": "Headline",
-							"type": "string",
-							"required": true
-						},
-						{
-							"slug": "body",
-							"label": "Body (leave a blank line between paragraphs)",
-							"type": "text"
-						},
-						{
-							"slug": "primary_cta_label",
-							"label": "Primary button text",
-							"type": "string"
-						},
-						{
-							"slug": "primary_cta_url",
-							"label": "Primary button link (starts with /, https://, mailto:, tel: or #)",
-							"type": "string",
-							"validation": {
-								"pattern": "^(?:$|/(?!/|\\\\).*|(?:https?://|mailto:|tel:|#).+)$"
-							}
-						},
-						{
-							"slug": "secondary_cta_label",
-							"label": "Secondary button text",
-							"type": "string"
-						},
-						{
-							"slug": "secondary_cta_url",
-							"label": "Secondary button link (starts with /, https://, mailto:, tel: or #)",
-							"type": "string",
-							"validation": {
-								"pattern": "^(?:$|/(?!/|\\\\).*|(?:https?://|mailto:|tel:|#).+)$"
-							}
-						},
-						{
-							"slug": "image",
-							"label": "Background image",
-							"type": "image"
-						},
-						{
-							"slug": "anchor_id",
-							"label": "Section ID (lowercase, for links like /#pricing)",
-							"type": "string",
-							"validation": {
-								"pattern": "^(?:$|[a-z][a-z0-9_-]*)$"
-							}
-						}
-					]
-				}
-			]
-		},
-		{
-			"slug": "marketing_contact",
-			"label": "Contact options",
-			"description": "Cards that point readers to the right email address, phone number or page",
-			"icon": "address-book",
-			"category": "Marketing",
-			"currentVersion": 1,
-			"versions": [
-				{
-					"version": 1,
-					"fields": [
-						{
-							"slug": "headline",
-							"label": "Headline",
-							"type": "string"
-						},
-						{
-							"slug": "eyebrow",
-							"label": "Label above headline",
-							"type": "string"
-						},
-						{
-							"slug": "subheadline",
-							"label": "Subheadline",
-							"type": "text"
-						},
-						{
-							"slug": "options",
-							"label": "Contact options",
-							"type": "repeater",
-							"required": true,
-							"validation": {
-								"minItems": 1,
-								"maxItems": 6,
-								"subFields": [
-									{
-										"slug": "icon",
-										"label": "Icon",
-										"type": "select",
-										"required": true,
-										"options": [
-											"email",
-											"support",
-											"sales",
-											"phone",
-											"chat",
-											"location"
-										]
-									},
-									{
-										"slug": "title",
-										"label": "Title",
-										"type": "string",
-										"required": true
-									},
-									{
-										"slug": "description",
-										"label": "Description (leave a blank line between paragraphs)",
-										"type": "text"
-									},
-									{
-										"slug": "link_label",
-										"label": "Link text",
-										"type": "string",
-										"required": true
-									},
-									{
-										"slug": "link_url",
-										"label": "Link (starts with /, https://, mailto:, tel: or #)",
-										"type": "url",
-										"required": true
-									}
-								]
-							}
-						},
-						{
-							"slug": "anchor_id",
-							"label": "Section ID (lowercase, for links like /#pricing)",
-							"type": "string",
-							"validation": {
-								"pattern": "^(?:$|[a-z][a-z0-9_-]*)$"
-							}
-						}
-					]
-				}
-			]
-		},
-		{
-			"slug": "marketing_text",
-			"label": "Text",
-			"description": "Long-form text with headings, lists and links, for pages like About or Privacy",
-			"icon": "article",
-			"category": "Marketing",
-			"currentVersion": 1,
-			"versions": [
-				{
-					"version": 1,
-					"fields": [
-						{
-							"slug": "headline",
-							"label": "Headline",
-							"type": "string"
-						},
-						{
-							"slug": "body",
-							"label": "Body",
-							"type": "portableText",
-							"required": true
-						},
-						{
-							"slug": "anchor_id",
-							"label": "Section ID (lowercase, for links like /#pricing)",
-							"type": "string",
-							"validation": {
-								"pattern": "^(?:$|[a-z][a-z0-9_-]*)$"
-							}
-						}
-					]
-				}
-			]
-		},
-		{
-			"slug": "marketing_custom",
-			"label": "Custom section",
-			"description": "A section with its own HTML, CSS and JavaScript (module), written for this site",
-			"icon": "code",
-			"category": "Marketing",
-			"currentVersion": 1,
-			"versions": [
-				{
-					"version": 1,
-					"fields": [
-						{
-							"slug": "html",
-							"label": "HTML",
-							"type": "text",
-							"required": true
-						},
-						{
-							"slug": "css",
-							"label": "CSS",
-							"type": "text"
-						},
-						{
-							"slug": "js",
-							"label": "JavaScript (runs as a module)",
-							"type": "text"
-						},
-						{
-							"slug": "anchor_id",
-							"label": "Section ID (lowercase, for links like /#story)",
-							"type": "string",
-							"validation": {
-								"pattern": "^(?:$|[a-z][a-z0-9_-]*)$"
-							}
-						}
-					]
-				}
-			]
-		},
-		{
-			"slug": "marketing_collection",
-			"label": "From your content",
-			"description": "Shows items from one of your content collections: products and services, blog posts, testimonials or questions. The items are edited in Content; this section only arranges them.",
-			"icon": "stack",
-			"category": "Marketing",
-			"currentVersion": 1,
-			"versions": [
-				{
-					"version": 1,
-					"fields": [
-						{
-							"slug": "source",
-							"label": "Collection",
-							"type": "select",
-							"required": true,
-							"validation": {
-								"options": [
-									"products",
-									"posts",
-									"testimonials",
-									"faqs"
-								]
-							}
-						},
-						{
-							"slug": "headline",
-							"label": "Headline",
-							"type": "string"
-						},
-						{
-							"slug": "subheadline",
-							"label": "Second sentence",
-							"type": "text"
-						},
-						{
-							"slug": "eyebrow",
-							"label": "Label above headline",
-							"type": "string"
-						},
-						{
-							"slug": "limit",
-							"label": "How many to show (empty for all)",
-							"type": "integer"
-						},
-						{
-							"slug": "link_label",
-							"label": "Link to the full list (e.g. All posts; empty for none)",
-							"type": "string"
-						},
-						{
-							"slug": "anchor_id",
-							"label": "Section ID (lowercase, for links like /#pricing)",
-							"type": "string",
-							"validation": {
-								"pattern": "^(?:$|[a-z][a-z0-9_-]*)$"
-							}
-						}
-					]
-				}
-			]
-		}
-	],
 	"collections": [
-		{
-			"slug": "pages",
-			"label": "Pages",
-			"labelSingular": "Page",
-			"urlPattern": "/{slug}",
-			"supports": [
-				"drafts",
-				"revisions",
-				"preview",
-				"seo"
-			],
-			"fields": [
-				{
-					"slug": "title",
-					"label": "Title",
-					"type": "string",
-					"required": true
-				},
-				{
-					"slug": "content",
-					"label": "Content",
-					"type": "blocks",
-					"validation": {
-						"allowedTypes": [
-							"marketing_hero",
-							"marketing_features",
-							"marketing_testimonials",
-							"marketing_pricing",
-							"marketing_faq",
-							"marketing_logos",
-							"marketing_split",
-							"marketing_stats",
-							"marketing_cta",
-							"marketing_contact",
-							"marketing_text",
-							"marketing_custom",
-							"marketing_collection"
-						],
-						"maxItems": 20
-					}
-				}
-			],
-			"hidden": true
-		},
-		{
-			"slug": "theme",
-			"hidden": true,
-			"label": "Theme",
-			"labelSingular": "Theme",
-			"description": "The site's look: colours, fonts and corners. One entry, slug 'site'.",
-			"supports": [
-				"drafts",
-				"revisions",
-				"preview"
-			],
-			"fields": [
-				{
-					"slug": "title",
-					"label": "Name",
-					"type": "string",
-					"required": true
-				},
-				{
-					"slug": "wordmark",
-					"label": "Wordmark (the name in the header; the part in *asterisks* is bold; empty = the site name)",
-					"type": "string"
-				},
-				{
-					"slug": "design",
-					"label": "Design (set at creation; changing it changes every page's look)",
-					"type": "select",
-					"options": [
-						""
-					],
-					"defaultValue": ""
-				},
-				{
-					"slug": "brand_color",
-					"label": "Brand colour (buttons), #rrggbb",
-					"type": "string",
-					"validation": {
-						"pattern": "^(#[0-9a-fA-F]{6})?$"
-					}
-				},
-				{
-					"slug": "brand_text_color",
-					"label": "Text on brand colour, #rrggbb",
-					"type": "string",
-					"validation": {
-						"pattern": "^(#[0-9a-fA-F]{6})?$"
-					}
-				},
-				{
-					"slug": "accent_color",
-					"label": "Accent colour (small marks), #rrggbb",
-					"type": "string",
-					"validation": {
-						"pattern": "^(#[0-9a-fA-F]{6})?$"
-					}
-				},
-				{
-					"slug": "background_color",
-					"label": "Page background, #rrggbb",
-					"type": "string",
-					"validation": {
-						"pattern": "^(#[0-9a-fA-F]{6})?$"
-					}
-				},
-				{
-					"slug": "surface_color",
-					"label": "Cards and menus, #rrggbb",
-					"type": "string",
-					"validation": {
-						"pattern": "^(#[0-9a-fA-F]{6})?$"
-					}
-				},
-				{
-					"slug": "text_color",
-					"label": "Text colour, #rrggbb",
-					"type": "string",
-					"validation": {
-						"pattern": "^(#[0-9a-fA-F]{6})?$"
-					}
-				},
-				{
-					"slug": "font_pairing",
-					"label": "Fonts",
-					"type": "select",
-					"options": [
-						"editorial",
-						"modern",
-						"warm",
-						"classic"
-					],
-					"defaultValue": "editorial"
-				},
-				{
-					"slug": "corners",
-					"label": "Corners",
-					"type": "select",
-					"options": [
-						"sharp",
-						"soft",
-						"round"
-					],
-					"defaultValue": "soft"
-				},
-				{
-					"slug": "flat_panels",
-					"label": "Flat panels (no glow)",
-					"type": "boolean",
-					"defaultValue": false
-				},
-				{
-					"slug": "motion",
-					"label": "Motion: none, calm (gentle), lively (sections and photos move on scroll)",
-					"type": "select",
-					"options": [
-						"none",
-						"calm",
-						"lively"
-					],
-					"defaultValue": "calm"
-				}
-			]
-		},
-		{
-			"slug": "code",
-			"hidden": true,
-			"label": "Code",
-			"labelSingular": "Code",
-			"description": "Site-wide code: CSS, and HTML for the end of the head and of the body. One entry, slug 'site'.",
-			"supports": [
-				"drafts",
-				"revisions",
-				"preview"
-			],
-			"fields": [
-				{
-					"slug": "title",
-					"label": "Name",
-					"type": "string",
-					"required": true
-				},
-				{
-					"slug": "css",
-					"label": "CSS for the whole site",
-					"type": "text"
-				},
-				{
-					"slug": "head_html",
-					"label": "HTML at the end of <head>",
-					"type": "text"
-				},
-				{
-					"slug": "body_end_html",
-					"label": "HTML at the end of <body> (scripts)",
-					"type": "text"
-				}
-			]
-		},
 		{
 			"slug": "products",
 			"label": "Products & services",
@@ -1142,6 +77,179 @@
 					"slug": "body",
 					"label": "Full description",
 					"type": "portableText"
+				},
+				{
+					"slug": "price_minor",
+					"label": "Price in minor units (integer)",
+					"type": "integer",
+					"indexed": true
+				},
+				{
+					"slug": "currency",
+					"label": "Currency code (three letters)",
+					"type": "string",
+					"translatable": false,
+					"indexed": true
+				},
+				{
+					"slug": "availability",
+					"label": "Availability",
+					"type": "string",
+					"indexed": true
+				},
+				{
+					"slug": "location_address",
+					"label": "Street address",
+					"type": "text"
+				},
+				{
+					"slug": "location_city",
+					"label": "City",
+					"type": "string",
+					"indexed": true
+				},
+				{
+					"slug": "location_region",
+					"label": "Region or neighbourhood",
+					"type": "string",
+					"indexed": true
+				},
+				{
+					"slug": "location_neighbourhood",
+					"label": "Neighbourhood",
+					"type": "string"
+				},
+				{
+					"slug": "location_postal_code",
+					"label": "Postal code",
+					"type": "string",
+					"translatable": false
+				},
+				{
+					"slug": "location_country_code",
+					"label": "Country code",
+					"type": "string",
+					"translatable": false
+				},
+				{
+					"slug": "latitude",
+					"label": "Latitude",
+					"type": "number",
+					"translatable": false
+				},
+				{
+					"slug": "longitude",
+					"label": "Longitude",
+					"type": "number",
+					"translatable": false
+				},
+				{
+					"slug": "facts",
+					"label": "Facts",
+					"type": "repeater",
+					"validation": {
+						"subFields": [
+							{
+								"slug": "key",
+								"type": "string",
+								"label": "Key",
+								"required": true
+							},
+							{
+								"slug": "label",
+								"type": "string",
+								"label": "Label"
+							},
+							{
+								"slug": "value_type",
+								"type": "select",
+								"label": "Value type",
+								"options": [
+									"text",
+									"number",
+									"boolean"
+								]
+							},
+							{
+								"slug": "value_text",
+								"type": "text",
+								"label": "Text value"
+							},
+							{
+								"slug": "value_number",
+								"type": "number",
+								"label": "Numeric value"
+							},
+							{
+								"slug": "value_boolean",
+								"type": "boolean",
+								"label": "Boolean value"
+							},
+							{
+								"slug": "unit",
+								"type": "string",
+								"label": "Unit"
+							},
+							{
+								"slug": "group",
+								"type": "string",
+								"label": "Group"
+							},
+							{
+								"slug": "filterable",
+								"type": "boolean",
+								"label": "Filterable"
+							},
+							{
+								"slug": "published",
+								"type": "boolean",
+								"label": "Published"
+							},
+							{
+								"slug": "status",
+								"type": "select",
+								"label": "Status",
+								"options": [
+									"draft",
+									"published"
+								]
+							},
+							{
+								"slug": "source_id",
+								"type": "string",
+								"label": "Source ID"
+							}
+						]
+					}
+				},
+				{
+					"slug": "gallery",
+					"label": "Gallery",
+					"type": "repeater",
+					"validation": {
+						"subFields": [
+							{
+								"slug": "image",
+								"type": "image",
+								"label": "Image"
+							},
+							{
+								"slug": "sort_order",
+								"type": "integer",
+								"label": "Order"
+							},
+							{
+								"slug": "path",
+								"type": "string",
+								"label": "Legacy relation path"
+							},
+							{
+								"slug": "source_locale",
+								"type": "string",
+								"label": "Source locale"
+							}
+						]
+					}
 				}
 			]
 		},
@@ -1178,6 +286,17 @@
 					"slug": "body",
 					"label": "Article",
 					"type": "portableText"
+				},
+				{
+					"slug": "author",
+					"label": "Author",
+					"type": "string"
+				},
+				{
+					"slug": "modified_at",
+					"label": "Last modified",
+					"type": "datetime",
+					"translatable": false
 				}
 			]
 		},
@@ -1231,6 +350,465 @@
 					"label": "Answer (leave a blank line between paragraphs)",
 					"type": "text",
 					"required": true
+				}
+			]
+		},
+		{
+			"slug": "listings",
+			"label": "Listings",
+			"labelSingular": "Listing",
+			"description": "Structured properties, units or offers written by an external pipeline through the site API. Text is translatable; facts and identity are shared across locales.",
+			"supports": [
+				"drafts",
+				"revisions",
+				"search"
+			],
+			"hidden": true,
+			"routable": false,
+			"titleField": "title",
+			"dateField": "updated_from_source_at",
+			"fields": [
+				{
+					"slug": "title",
+					"label": "Title",
+					"type": "string",
+					"required": true,
+					"translatable": true
+				},
+				{
+					"slug": "summary",
+					"label": "Summary",
+					"type": "text",
+					"translatable": true
+				},
+				{
+					"slug": "source_id",
+					"label": "Source id",
+					"type": "string",
+					"unique": true,
+					"indexed": true,
+					"translatable": false
+				},
+				{
+					"slug": "town",
+					"label": "Town",
+					"type": "string",
+					"indexed": true,
+					"translatable": false
+				},
+				{
+					"slug": "town_slug",
+					"label": "Town slug",
+					"type": "string",
+					"indexed": true,
+					"translatable": false
+				},
+				{
+					"slug": "neighbourhood",
+					"label": "Neighbourhood",
+					"type": "string",
+					"translatable": false
+				},
+				{
+					"slug": "lat",
+					"label": "Latitude",
+					"type": "number",
+					"translatable": false
+				},
+				{
+					"slug": "lng",
+					"label": "Longitude",
+					"type": "number",
+					"translatable": false
+				},
+				{
+					"slug": "price_from",
+					"label": "Price from",
+					"type": "number",
+					"indexed": true,
+					"translatable": false
+				},
+				{
+					"slug": "price_to",
+					"label": "Price to",
+					"type": "number",
+					"translatable": false
+				},
+				{
+					"slug": "currency",
+					"label": "Currency",
+					"type": "select",
+					"indexed": true,
+					"translatable": false,
+					"validation": {
+						"options": [
+							"USD",
+							"MXN",
+							"CAD",
+							"EUR"
+						]
+					}
+				},
+				{
+					"slug": "price_sheet_date",
+					"label": "Price sheet date",
+					"type": "datetime",
+					"indexed": true,
+					"translatable": false
+				},
+				{
+					"slug": "size_m2_min",
+					"label": "Size, min m\u00b2",
+					"type": "number",
+					"indexed": true,
+					"translatable": false
+				},
+				{
+					"slug": "size_m2_max",
+					"label": "Size, max m\u00b2",
+					"type": "number",
+					"translatable": false
+				},
+				{
+					"slug": "bedrooms_min",
+					"label": "Bedrooms, min",
+					"type": "integer",
+					"indexed": true,
+					"translatable": false
+				},
+				{
+					"slug": "bedrooms_max",
+					"label": "Bedrooms, max",
+					"type": "integer",
+					"translatable": false
+				},
+				{
+					"slug": "property_types",
+					"label": "Property types",
+					"type": "json",
+					"translatable": false
+				},
+				{
+					"slug": "delivery_status",
+					"label": "Delivery status",
+					"type": "select",
+					"indexed": true,
+					"translatable": false,
+					"validation": {
+						"options": [
+							"ready",
+							"under_construction",
+							"presale",
+							"unknown"
+						]
+					}
+				},
+				{
+					"slug": "delivery_date",
+					"label": "Delivery date",
+					"type": "string",
+					"translatable": false
+				},
+				{
+					"slug": "sold_pct",
+					"label": "Sold, percent",
+					"type": "number",
+					"translatable": false
+				},
+				{
+					"slug": "total_units",
+					"label": "Total units",
+					"type": "integer",
+					"translatable": false
+				},
+				{
+					"slug": "developer",
+					"label": "Developer",
+					"type": "string",
+					"indexed": true,
+					"translatable": false
+				},
+				{
+					"slug": "freshness",
+					"label": "Freshness",
+					"type": "select",
+					"indexed": true,
+					"translatable": false,
+					"validation": {
+						"options": [
+							"fresh",
+							"stale",
+							"expired"
+						]
+					}
+				},
+				{
+					"slug": "freshness_as_of",
+					"label": "Freshness as of",
+					"type": "datetime",
+					"translatable": false
+				},
+				{
+					"slug": "price_per_sqm",
+					"label": "Price per m\u00b2 (by currency)",
+					"type": "json",
+					"translatable": false
+				},
+				{
+					"slug": "price_history",
+					"label": "Price history",
+					"type": "json",
+					"translatable": false
+				},
+				{
+					"slug": "construction",
+					"label": "Construction",
+					"type": "json",
+					"translatable": false
+				},
+				{
+					"slug": "amenities",
+					"label": "Amenities",
+					"type": "json",
+					"translatable": false
+				},
+				{
+					"slug": "pois",
+					"label": "Points of interest",
+					"type": "json",
+					"translatable": false
+				},
+				{
+					"slug": "brief",
+					"label": "Brief",
+					"type": "text",
+					"translatable": true
+				},
+				{
+					"slug": "memo",
+					"label": "Memo",
+					"type": "portableText",
+					"translatable": true
+				},
+				{
+					"slug": "verdict",
+					"label": "Verdict",
+					"type": "text",
+					"translatable": true
+				},
+				{
+					"slug": "rating",
+					"label": "Rating",
+					"type": "string",
+					"translatable": true
+				},
+				{
+					"slug": "gallery",
+					"label": "Gallery",
+					"type": "repeater",
+					"translatable": true,
+					"validation": {
+						"subFields": [
+							{
+								"slug": "image",
+								"label": "Image",
+								"type": "image"
+							},
+							{
+								"slug": "caption",
+								"label": "Caption",
+								"type": "string"
+							}
+						]
+					}
+				},
+				{
+					"slug": "cover",
+					"label": "Cover image",
+					"type": "image",
+					"translatable": false
+				},
+				{
+					"slug": "updated_from_source_at",
+					"label": "Updated from source at",
+					"type": "datetime",
+					"indexed": true,
+					"translatable": false
+				}
+			]
+		},
+		{
+			"slug": "places",
+			"label": "Places",
+			"labelSingular": "Place",
+			"description": "Towns, neighbourhoods and areas a site talks about. Facts are place data, not prose.",
+			"supports": [
+				"drafts",
+				"revisions",
+				"search"
+			],
+			"hidden": true,
+			"routable": false,
+			"titleField": "title",
+			"fields": [
+				{
+					"slug": "title",
+					"label": "Title",
+					"type": "string",
+					"required": true,
+					"translatable": true
+				},
+				{
+					"slug": "summary",
+					"label": "Summary",
+					"type": "text",
+					"translatable": true
+				},
+				{
+					"slug": "town_slug",
+					"label": "Town slug",
+					"type": "string",
+					"unique": true,
+					"indexed": true,
+					"translatable": false
+				},
+				{
+					"slug": "facts",
+					"label": "Facts",
+					"type": "json",
+					"translatable": false
+				},
+				{
+					"slug": "cover",
+					"label": "Cover image",
+					"type": "image",
+					"translatable": false
+				},
+				{
+					"slug": "bounds",
+					"label": "Bounds",
+					"type": "json",
+					"translatable": false
+				}
+			]
+		},
+		{
+			"slug": "signals",
+			"label": "Signals",
+			"labelSingular": "Signal",
+			"description": "Events worth showing: a price change, new stock, a promotion, a construction milestone. Headlines translate; facts do not.",
+			"supports": [
+				"drafts",
+				"revisions",
+				"search"
+			],
+			"hidden": true,
+			"routable": false,
+			"titleField": "headline",
+			"dateField": "at",
+			"fields": [
+				{
+					"slug": "source_id",
+					"label": "Source id",
+					"type": "string",
+					"required": true,
+					"unique": true,
+					"indexed": true,
+					"translatable": false
+				},
+				{
+					"slug": "headline",
+					"label": "Headline",
+					"type": "string",
+					"required": true,
+					"translatable": true
+				},
+				{
+					"slug": "category",
+					"label": "Category",
+					"type": "select",
+					"indexed": true,
+					"translatable": false,
+					"validation": {
+						"options": [
+							"price",
+							"inventory",
+							"promo",
+							"construction",
+							"financing",
+							"delivery",
+							"media"
+						]
+					}
+				},
+				{
+					"slug": "town_slug",
+					"label": "Town slug",
+					"type": "string",
+					"indexed": true,
+					"translatable": false
+				},
+				{
+					"slug": "listing_source_id",
+					"label": "Listing external id",
+					"type": "string",
+					"indexed": true,
+					"translatable": false
+				},
+				{
+					"slug": "at",
+					"label": "At",
+					"type": "datetime",
+					"indexed": true,
+					"translatable": false
+				},
+				{
+					"slug": "deltas",
+					"label": "Deltas",
+					"type": "json",
+					"translatable": false
+				},
+				{
+					"slug": "image",
+					"label": "Image",
+					"type": "image",
+					"translatable": false
+				}
+			]
+		},
+		{
+			"slug": "datasets",
+			"label": "Datasets",
+			"labelSingular": "Dataset",
+			"description": "Site-level JSON snapshots keyed by slug (an exchange-rate table, for example).",
+			"supports": [
+				"drafts",
+				"revisions"
+			],
+			"hidden": true,
+			"routable": false,
+			"titleField": "title",
+			"dateField": "as_of",
+			"fields": [
+				{
+					"slug": "title",
+					"label": "Title",
+					"type": "string",
+					"required": true,
+					"translatable": true
+				},
+				{
+					"slug": "data",
+					"label": "Data",
+					"type": "json",
+					"translatable": false
+				},
+				{
+					"slug": "as_of",
+					"label": "As of",
+					"type": "datetime",
+					"indexed": true,
+					"translatable": false
 				}
 			]
 		},
@@ -1290,520 +868,424 @@
 						]
 					},
 					"defaultValue": "new"
-				}
-			]
-		}
-	],
-	"menus": [
-		{
-			"name": "primary",
-			"label": "Primary Navigation",
-			"items": [
-				{
-					"type": "custom",
-					"label": "Platform",
-					"url": "/#platform"
 				},
 				{
-					"type": "custom",
-					"label": "Monitoring",
-					"url": "/#monitoring"
-				},
-				{
-					"type": "custom",
-					"label": "Customers",
-					"url": "/#customers"
-				},
-				{
-					"type": "custom",
-					"label": "Pricing",
-					"url": "/pricing"
-				},
-				{
-					"type": "custom",
-					"label": "Contact",
-					"url": "/contact"
-				},
-				{
-					"type": "custom",
-					"label": "Book a demo",
-					"url": "/contact",
-					"cssClasses": "button"
+					"slug": "request_id",
+					"label": "Request ID",
+					"type": "string",
+					"translatable": false,
+					"indexed": true
 				}
 			]
 		},
 		{
-			"name": "footer_product",
-			"label": "Product",
-			"items": [
+			"slug": "site_settings",
+			"label": "Site settings details",
+			"labelSingular": "Site settings details",
+			"description": "Site-wide text and contact settings imported from a legacy site; EmDash's fixed settings hold the theme title, tagline, logo and social links.",
+			"routable": false,
+			"titleField": "site_name",
+			"supports": [
+				"drafts",
+				"revisions",
+				"preview"
+			],
+			"fields": [
 				{
-					"type": "custom",
-					"label": "Platform",
-					"url": "/#platform"
+					"slug": "site_name",
+					"label": "Site name",
+					"type": "string"
 				},
 				{
-					"type": "custom",
-					"label": "Monitoring",
-					"url": "/#monitoring"
+					"slug": "description",
+					"label": "Site description",
+					"type": "text"
 				},
 				{
-					"type": "custom",
-					"label": "Planning",
-					"url": "/#planning"
+					"slug": "tagline",
+					"label": "Tagline",
+					"type": "text"
 				},
 				{
-					"type": "custom",
-					"label": "Pricing",
-					"url": "/pricing"
+					"slug": "promo_text",
+					"label": "Promo text",
+					"type": "text"
+				},
+				{
+					"slug": "promo_href",
+					"label": "Promo link",
+					"type": "string"
+				},
+				{
+					"slug": "promo_cta",
+					"label": "Promo button label",
+					"type": "string"
+				},
+				{
+					"slug": "footer_kicker",
+					"label": "Footer kicker",
+					"type": "string"
+				},
+				{
+					"slug": "footer_title",
+					"label": "Footer title",
+					"type": "string"
+				},
+				{
+					"slug": "footer_note",
+					"label": "Footer note",
+					"type": "text"
+				},
+				{
+					"slug": "default_seo_title",
+					"label": "Default SEO title",
+					"type": "string"
+				},
+				{
+					"slug": "default_seo_description",
+					"label": "Default SEO description",
+					"type": "text"
+				},
+				{
+					"slug": "journal_title",
+					"label": "Journal title",
+					"type": "string"
+				},
+				{
+					"slug": "journal_description",
+					"label": "Journal description",
+					"type": "text"
+				},
+				{
+					"slug": "address_street_address",
+					"label": "Street address",
+					"type": "string"
+				},
+				{
+					"slug": "address_address_locality",
+					"label": "Address locality",
+					"type": "string"
+				},
+				{
+					"slug": "address_address_region",
+					"label": "Address region",
+					"type": "string"
+				},
+				{
+					"slug": "address_address_country",
+					"label": "Address country",
+					"type": "string"
+				},
+				{
+					"slug": "contact_label",
+					"label": "Contact label",
+					"type": "string"
+				},
+				{
+					"slug": "email",
+					"label": "Email",
+					"type": "string",
+					"translatable": false
+				},
+				{
+					"slug": "telephone",
+					"label": "Telephone",
+					"type": "string",
+					"translatable": false
+				},
+				{
+					"slug": "facebook_url",
+					"label": "Facebook URL",
+					"type": "string",
+					"translatable": false
+				},
+				{
+					"slug": "instagram_url",
+					"label": "Instagram URL",
+					"type": "string",
+					"translatable": false
+				},
+				{
+					"slug": "tiktok_url",
+					"label": "TikTok URL",
+					"type": "string",
+					"translatable": false
+				},
+				{
+					"slug": "address_postal_code",
+					"label": "Postal code",
+					"type": "string",
+					"translatable": false
+				},
+				{
+					"slug": "logo",
+					"label": "Logo",
+					"type": "image",
+					"translatable": false
+				},
+				{
+					"slug": "default_social_image",
+					"label": "Default social image",
+					"type": "image",
+					"translatable": false
+				},
+				{
+					"slug": "locales",
+					"label": "Site locales (JSON list, for example [\"en\", \"es\"])",
+					"type": "json",
+					"translatable": false
+				},
+				{
+					"slug": "default_locale",
+					"label": "Default locale (for example en)",
+					"type": "string",
+					"translatable": false
 				}
 			]
 		},
 		{
-			"name": "footer_company",
-			"label": "Company",
-			"items": [
+			"slug": "collection_criteria",
+			"label": "Collection criteria",
+			"labelSingular": "Collection criteria",
+			"description": "Saved-search criteria and metadata for product or post collection pages imported from a legacy site.",
+			"routable": false,
+			"titleField": "title",
+			"supports": [
+				"drafts",
+				"revisions",
+				"preview"
+			],
+			"fields": [
 				{
-					"type": "custom",
-					"label": "Customers",
-					"url": "/#customers"
+					"slug": "title",
+					"label": "Title",
+					"type": "string",
+					"required": true
 				},
 				{
-					"type": "custom",
-					"label": "FAQ",
-					"url": "/#faq"
+					"slug": "description",
+					"label": "Description",
+					"type": "text"
 				},
 				{
-					"type": "custom",
-					"label": "Contact",
-					"url": "/contact"
+					"slug": "seo_title",
+					"label": "SEO title",
+					"type": "string"
+				},
+				{
+					"slug": "seo_description",
+					"label": "SEO description",
+					"type": "text"
+				},
+				{
+					"slug": "canonical_url",
+					"label": "Canonical URL",
+					"type": "string",
+					"translatable": false
+				},
+				{
+					"slug": "city",
+					"label": "City criterion",
+					"type": "string",
+					"indexed": true
+				},
+				{
+					"slug": "region",
+					"label": "Region criterion",
+					"type": "string",
+					"indexed": true
+				},
+				{
+					"slug": "availability",
+					"label": "Availability criterion",
+					"type": "string",
+					"indexed": true
+				},
+				{
+					"slug": "price_min_minor",
+					"label": "Minimum price in minor units",
+					"type": "integer",
+					"indexed": true
+				},
+				{
+					"slug": "price_max_minor",
+					"label": "Maximum price in minor units",
+					"type": "integer",
+					"indexed": true
+				},
+				{
+					"slug": "source_id",
+					"label": "Source ID",
+					"type": "string",
+					"translatable": false
+				},
+				{
+					"slug": "source_url",
+					"label": "Source URL",
+					"type": "string",
+					"translatable": false
+				},
+				{
+					"slug": "source_published",
+					"label": "Source published flag",
+					"type": "boolean",
+					"translatable": false
+				},
+				{
+					"slug": "featured_image",
+					"label": "Featured image",
+					"type": "image",
+					"translatable": false
 				}
 			]
 		},
 		{
-			"name": "footer_support",
-			"label": "Support",
-			"items": [
+			"slug": "contact_forms",
+			"label": "Contact forms",
+			"labelSingular": "Contact form",
+			"description": "Contact form definitions imported from a legacy site. Submissions arrive in the Messages (submissions) collection through the site contact endpoint.",
+			"routable": false,
+			"titleField": "title",
+			"supports": [
+				"drafts",
+				"revisions",
+				"preview"
+			],
+			"fields": [
 				{
-					"type": "custom",
-					"label": "Talk to sales",
-					"url": "mailto:sales@halden.example"
+					"slug": "title",
+					"label": "Title",
+					"type": "string",
+					"required": true
 				},
 				{
-					"type": "custom",
-					"label": "Support",
-					"url": "mailto:support@halden.example"
+					"slug": "intro",
+					"label": "Introduction",
+					"type": "text"
 				},
 				{
-					"type": "custom",
-					"label": "Email us",
-					"url": "mailto:hello@halden.example"
-				}
-			]
-		}
-	],
-	"content": {
-		"pages": [
-			{
-				"id": "home",
-				"slug": "home",
-				"status": "published",
-				"data": {
-					"title": "Home",
-					"content": [
-						{
-							"_type": "marketing_hero",
-							"_version": 1,
-							"_key": "hero",
-							"eyebrow": "New: automated CSRD and GRESB reporting",
-							"eyebrow_url": "/#planning",
-							"headline": "Every building, running at its best.",
-							"subheadline": "Halden connects to the meters and systems you already have, finds the waste, and fixes it automatically, across one building or ten thousand.",
-							"primary_cta_label": "Book a demo",
-							"primary_cta_url": "/contact",
-							"secondary_cta_label": "See how it works",
-							"secondary_cta_url": "/#platform",
-							"image": {
-								"$media": {
-									"url": "https://images.unsplash.com/photo-1476889833843-503f40e367a0?w=2400&h=1350&fit=crop&q=80&fm=jpg",
-									"alt": "Concrete atrium with round skylights, seen from below",
-									"filename": "halden-atrium.jpg"
-								}
+					"slug": "submit_label",
+					"label": "Submit button label",
+					"type": "string"
+				},
+				{
+					"slug": "success_message",
+					"label": "Success message",
+					"type": "text"
+				},
+				{
+					"slug": "enabled",
+					"label": "Enabled",
+					"type": "boolean",
+					"translatable": false
+				},
+				{
+					"slug": "source_id",
+					"label": "Source ID",
+					"type": "string",
+					"translatable": false
+				},
+				{
+					"slug": "fields",
+					"label": "Fields",
+					"type": "repeater",
+					"validation": {
+						"subFields": [
+							{
+								"slug": "key",
+								"type": "string",
+								"label": "Key",
+								"required": true
 							},
-							"image_caption": "Riverside Tower · 18% below its 2024 energy baseline"
-						},
-						{
-							"_type": "marketing_logos",
-							"_version": 1,
-							"_key": "logos",
-							"headline": "Trusted by property, hospitality and campus teams",
-							"logos": [
-								{
-									"name": "Oakline"
-								},
-								{
-									"name": "Arden Hotels"
-								},
-								{
-									"name": "Calder"
-								},
-								{
-									"name": "Westmere"
-								},
-								{
-									"name": "Kestrel"
-								},
-								{
-									"name": "Northfield"
-								}
-							]
-						},
-						{
-							"_type": "marketing_features",
-							"_version": 1,
-							"_key": "platform",
-							"anchor_id": "platform",
-							"eyebrow": "Platform",
-							"headline": "One platform for every building.",
-							"subheadline": "Meters, controls and reports, finally in one place.",
-							"features": [
-								{
-									"icon": "gauge",
-									"title": "Every meter, one view",
-									"description": "Electricity, gas, water and heat from every site, normalised and live."
-								},
-								{
-									"icon": "zap",
-									"title": "Fixes that run themselves",
-									"description": "When a building drifts, Halden adjusts schedules and setpoints, then shows what it saved."
-								},
-								{
-									"icon": "file",
-									"title": "Reports in minutes",
-									"description": "CSRD, GRESB and ENERGY STAR submissions from the same data, ready for your auditor."
-								},
-								{
-									"icon": "chart",
-									"title": "Benchmarks that mean something",
-									"description": "Compare buildings by type, climate and occupancy, not just floor area."
-								},
-								{
-									"icon": "plug",
-									"title": "Works with what you have",
-									"description": "Connects to your existing BMS, meters and utility accounts. No rip and replace."
-								},
-								{
-									"icon": "trend",
-									"title": "Budgets you can trust",
-									"description": "Forecast spend and carbon a year ahead, with weather and tariffs built in."
-								}
-							]
-						},
-						{
-							"_type": "marketing_split",
-							"_version": 1,
-							"_key": "monitoring",
-							"anchor_id": "monitoring",
-							"eyebrow": "Monitoring",
-							"headline": "See every kilowatt, room by room.",
-							"body": "Halden reads your meters every fifteen minutes and learns how each building should behave. When a chiller runs overnight or a floor heats an empty office, you know before the bill does.",
-							"points": "Live data from 400+ meter and BMS integrations\nAlerts ranked by cost, not by noise\nEvery fix logged with the saving it made",
-							"cta_label": "Book a walkthrough",
-							"cta_url": "/contact",
-							"image": {
-								"$media": {
-									"url": "https://images.unsplash.com/photo-1504297050568-910d24c426d3?w=1200&h=1500&fit=crop&q=80&fm=jpg",
-									"alt": "Office corridor with glass walls and concrete columns",
-									"filename": "halden-corridor.jpg"
-								}
+							{
+								"slug": "type",
+								"type": "string",
+								"label": "Type"
 							},
-							"image_caption": "Floor 3 · 21.4 °C · CO₂ 612 ppm"
-						},
-						{
-							"_type": "marketing_split",
-							"_version": 1,
-							"_key": "planning",
-							"anchor_id": "planning",
-							"eyebrow": "Planning",
-							"headline": "Plan the path to net zero.",
-							"body": "Model retrofits, solar and electrification against how your buildings really run, then track every project against the plan.",
-							"points": "Scenario plans for every building\nPayback and carbon side by side\nBoard-ready progress reports",
-							"cta_label": "See pricing",
-							"cta_url": "/pricing",
-							"image": {
-								"$media": {
-									"url": "https://images.unsplash.com/photo-1694327671725-e2a81cda3436?w=1200&h=1500&fit=crop&q=80&fm=jpg",
-									"alt": "Rows of solar panels on a roof in warm light",
-									"filename": "halden-solar.jpg"
-								}
+							{
+								"slug": "maps_to",
+								"type": "string",
+								"label": "Maps to"
 							},
-							"image_caption": "Rooftop solar · 312 MWh generated this year",
-							"image_first": true
-						},
-						{
-							"_type": "marketing_stats",
-							"_version": 1,
-							"_key": "results",
-							"headline": "What customers see in their first year.",
-							"subheadline": "Measured across 4,800 connected buildings.",
-							"stats": [
-								{
-									"value": "23%",
-									"label": "Lower energy spend, on average"
-								},
-								{
-									"value": "4,800",
-									"label": "Buildings connected across 14 countries"
-								},
-								{
-									"value": "9 mo",
-									"label": "Average payback period"
-								},
-								{
-									"value": "99.98%",
-									"label": "Data uptime over the last 12 months"
-								}
-							]
-						},
-						{
-							"_type": "marketing_testimonials",
-							"_version": 1,
-							"_key": "customers",
-							"anchor_id": "customers",
-							"headline": "Customers",
-							"testimonials": [
-								{
-									"quote": "We found more savings in the first month than in five years of energy audits. Halden paid for itself before the first invoice was due.",
-									"author": "Maya Okafor",
-									"role": "Director of Facilities",
-									"company": "Calder University"
-								},
-								{
-									"quote": "Our GRESB submission used to take a quarter. Now it is a week of review, and the numbers hold up.",
-									"author": "Daniel Reyes",
-									"role": "Head of Sustainability",
-									"company": "Oakline"
-								},
-								{
-									"quote": "Guests never notice, which is the point. Our hotels use 19% less energy and nobody had to change how they work.",
-									"author": "Priya Nair",
-									"role": "VP Operations",
-									"company": "Arden Hotels"
-								}
-							]
-						},
-						{
-							"_type": "marketing_faq",
-							"_version": 1,
-							"_key": "faq",
-							"anchor_id": "faq",
-							"headline": "Questions, answered.",
-							"subheadline": "Something else on your mind? Our building engineers reply within one working day.",
-							"items": [
-								{
-									"question": "Do we need new hardware?",
-									"answer": "Usually not. Halden connects to the meters, building management systems and utility accounts you already have. Where a site has no metering, we ship clip-on sensors that take an hour to fit."
-								},
-								{
-									"question": "How quickly will we see savings?",
-									"answer": "Most teams act on their first findings within two weeks of connecting a building. The early fixes are usually schedule and setpoint changes, such as plant that runs overnight or heating in empty rooms. The savings report at day 30 measures each change against the building's own baseline."
-								},
-								{
-									"question": "Which reporting frameworks do you support?",
-									"answer": "Halden prepares CSRD, GRESB, ENERGY STAR, SECR and NABERS reports from the same metered data, so the figures agree across every submission. Your auditor can have read-only access to the readings behind each number."
-								},
-								{
-									"question": "Is our data secure?",
-									"answer": "Halden is audited every year against SOC 2 Type II and certified to ISO 27001. You choose EU or US hosting, and your meter data is encrypted in transit and at rest."
-								},
-								{
-									"question": "Can Halden change settings on its own?",
-									"answer": "Only inside limits you set, such as comfort bands, occupancy hours and equipment you mark as off limits. Every change is logged with the reason it was made, and anyone on your team can roll it back."
-								}
-							]
-						},
-						{
-							"_type": "marketing_cta",
-							"_version": 1,
-							"_key": "cta",
-							"headline": "See what your buildings could save.",
-							"body": "Book a 30-minute walkthrough with a building engineer. Bring a utility bill and we will bring the numbers.",
-							"primary_cta_label": "Book a demo",
-							"primary_cta_url": "/contact",
-							"secondary_cta_label": "Talk to sales",
-							"secondary_cta_url": "mailto:sales@halden.example",
-							"image": {
-								"$media": {
-									"url": "https://images.unsplash.com/photo-1674763973434-75e1930d4959?w=2400&h=1350&fit=crop&q=80&fm=jpg",
-									"alt": "Timber-lined atrium opening to the sky",
-									"filename": "halden-timber-atrium.jpg"
-								}
+							{
+								"slug": "required",
+								"type": "boolean",
+								"label": "Required"
+							},
+							{
+								"slug": "max_length",
+								"type": "integer",
+								"label": "Maximum length"
+							},
+							{
+								"slug": "label",
+								"type": "string",
+								"label": "Label"
+							},
+							{
+								"slug": "placeholder",
+								"type": "string",
+								"label": "Placeholder"
 							}
-						}
+						]
+					}
+				}
+			]
+		},
+		{
+			"slug": "media_metadata",
+			"label": "Media metadata",
+			"labelSingular": "Media details",
+			"description": "Per-media attributes EmDash media rows cannot carry themselves (for example the derived image kind). One entry per media item, keyed by its EmDash media id.",
+			"hidden": true,
+			"routable": false,
+			"titleField": "title",
+			"supports": [
+				"drafts",
+				"revisions",
+				"preview"
+			],
+			"fields": [
+				{
+					"slug": "title",
+					"label": "File name",
+					"type": "string",
+					"required": true,
+					"translatable": false
+				},
+				{
+					"slug": "media_id",
+					"label": "EmDash media id",
+					"type": "string",
+					"required": true,
+					"translatable": false
+				},
+				{
+					"slug": "filename",
+					"label": "Original file name",
+					"type": "string",
+					"translatable": false
+				},
+				{
+					"slug": "source_id",
+					"label": "Source ID",
+					"type": "string",
+					"translatable": false
+				},
+				{
+					"slug": "image_kind",
+					"label": "Image kind (derived from image analysis)",
+					"type": "select",
+					"translatable": false,
+					"options": [
+						"photograph",
+						"render",
+						"showroom",
+						"construction",
+						"unknown"
 					]
 				}
-			},
-			{
-				"id": "pricing",
-				"slug": "pricing",
-				"status": "published",
-				"data": {
-					"title": "Pricing",
-					"content": [
-						{
-							"_type": "marketing_hero",
-							"_version": 1,
-							"_key": "pricing-hero",
-							"headline": "Pricing that pays for itself.",
-							"subheadline": "Start with one building for free. Every plan includes onboarding, live metering and support from energy engineers.",
-							"centered": true
-						},
-						{
-							"_type": "marketing_pricing",
-							"_version": 1,
-							"_key": "pricing-plans",
-							"plans": [
-								{
-									"name": "Pilot",
-									"price": "Free",
-									"period": "for 30 days",
-									"description": "Prove the savings on one building before you commit.",
-									"features": "1 building\nLive metering and fault detection\nSavings report at day 30\nEmail support",
-									"cta_label": "Start a pilot",
-									"cta_url": "/contact"
-								},
-								{
-									"name": "Portfolio",
-									"price": "$149",
-									"period": "/building/month",
-									"description": "For owners and operators running 5 to 500 buildings.",
-									"features": "Unlimited buildings and users\nAutomated BMS control\nCSRD, GRESB and ENERGY STAR reporting\nPortfolio benchmarking\nA dedicated energy engineer",
-									"cta_label": "Book a demo",
-									"cta_url": "/contact",
-									"highlighted": true,
-									"badge": "Most popular"
-								},
-								{
-									"name": "Enterprise",
-									"price": "Custom",
-									"description": "For global portfolios with custom integration and security needs.",
-									"features": "Everything in Portfolio\nSSO, SCIM and audit logs\nEU or US data residency\nCustom integrations and API access\n99.9% uptime SLA",
-									"cta_label": "Talk to sales",
-									"cta_url": "mailto:sales@halden.example"
-								}
-							]
-						},
-						{
-							"_type": "marketing_faq",
-							"_version": 1,
-							"_key": "pricing-faq",
-							"headline": "Pricing questions.",
-							"subheadline": "Still deciding? Talk to an energy engineer before you start a pilot.",
-							"items": [
-								{
-									"question": "What counts as a building?",
-									"answer": "Any site with its own utility meter or building management system, from a 40-storey office tower to a single retail unit. Several buildings on one shared meter count as one until you add sub-meters to measure them separately."
-								},
-								{
-									"question": "Are there setup fees?",
-									"answer": "No. Every plan, including the pilot, covers onboarding, connecting your meters and building systems, and training for your team. Clip-on sensors for unmetered sites are supplied at cost."
-								},
-								{
-									"question": "Is there a discount for annual billing?",
-									"answer": "Yes. Annual billing takes 15% off the Portfolio price and is invoiced on NET 30 terms. You can move from monthly to annual billing at any time."
-								},
-								{
-									"question": "What happens after the pilot?",
-									"answer": "On day 30 you receive a savings report for the pilot building. Move to the Portfolio plan to keep its data, alerts and automations running, or stop there and we delete the data within 30 days."
-								}
-							]
-						},
-						{
-							"_type": "marketing_cta",
-							"_version": 1,
-							"_key": "pricing-cta",
-							"headline": "Start with one building.",
-							"body": "Connect a site in an afternoon and see your first savings report in 30 days.",
-							"primary_cta_label": "Start a pilot",
-							"primary_cta_url": "/contact",
-							"secondary_cta_label": "Talk to sales",
-							"secondary_cta_url": "mailto:sales@halden.example"
-						}
-					]
-				}
-			},
-			{
-				"id": "contact",
-				"slug": "contact",
-				"status": "published",
-				"data": {
-					"title": "Contact",
-					"content": [
-						{
-							"_type": "marketing_hero",
-							"_version": 1,
-							"_key": "contact-hero",
-							"headline": "Talk to the Halden team",
-							"subheadline": "Questions, a demo, or a building you want us to look at? Email the team that can help and include any useful context. We reply within one working day.",
-							"centered": true
-						},
-						{
-							"_type": "marketing_contact",
-							"_version": 1,
-							"_key": "contact-options",
-							"options": [
-								{
-									"icon": "email",
-									"title": "General questions",
-									"description": "Ask about Halden, partnerships, press, or a building you’d like us to look at.",
-									"link_label": "hello@halden.example",
-									"link_url": "mailto:hello@halden.example"
-								},
-								{
-									"icon": "support",
-									"title": "Customer support",
-									"description": "Get help with your account, a meter integration, or a building that’s already connected.",
-									"link_label": "support@halden.example",
-									"link_url": "mailto:support@halden.example"
-								},
-								{
-									"icon": "sales",
-									"title": "Sales",
-									"description": "Talk through pricing, a pilot, procurement or a security review for your portfolio.",
-									"link_label": "sales@halden.example",
-									"link_url": "mailto:sales@halden.example"
-								}
-							]
-						}
-					]
-				}
-			}
-		],
-		"theme": [
-			{
-				"id": "site",
-				"slug": "site",
-				"status": "published",
-				"data": {
-					"title": "Site theme",
-					"font_pairing": "editorial",
-					"corners": "soft",
-					"flat_panels": false,
-					"motion": "calm"
-				}
-			}
-		],
-		"code": [
-			{
-				"id": "site",
-				"slug": "site",
-				"status": "published",
-				"data": {
-					"title": "Site code",
-					"css": "",
-					"head_html": "",
-					"body_end_html": ""
-				}
-			}
-		]
-	}
+			]
+		}
+	]
 }

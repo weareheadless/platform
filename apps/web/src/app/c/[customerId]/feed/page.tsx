@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 
 import { Icon } from "@/components/icon";
+import { CustomerDirectory } from "@/components/customer-directory";
 import { YourSite } from "@/components/your-site";
 import { requireAccess } from "@/lib/auth";
 import { db } from "@/lib/db";
@@ -23,10 +24,10 @@ export default async function FeedPage({ params }: { params: Promise<{ customerI
     const [attention, customers] = await Promise.all([readAttention(database, null), readCustomers(database)]);
     return (
       <>
-        <section className="hero hero-small">
-          <h1 className="display-sm">What needs us</h1>
-          <p className="lede">Everything the system flagged across every customer, most urgent first. For our team.</p>
-        </section>
+        <header className="head">
+          <h1>Needs us</h1>
+          <p className="meta">{attention.length} flagged · All customers</p>
+        </header>
 
         {attention.length ? (
           <ol className="attention">
@@ -42,7 +43,7 @@ export default async function FeedPage({ params }: { params: Promise<{ customerI
         ) : (
           <div className="calm">
             <Icon name="check" size={28} />
-            <p>Nothing is on fire. Every run is accounted for and every URL lands where it should.</p>
+            <p>No exceptions in the collected records.</p>
           </div>
         )}
 
@@ -50,18 +51,9 @@ export default async function FeedPage({ params }: { params: Promise<{ customerI
           <section className="block">
             <header className="block-head">
               <h2>Customers</h2>
-              <p>Runs in the last 30 days, and the ones that failed in the last 14.</p>
+              <p>Runs / 30 days · failed, stalled or unknown / 14 days</p>
             </header>
-            <div className="people">
-              {customers.map((row) => (
-                <Link key={row.id} href={`/c/${row.id}/feed`} className="person" data-busy={row.failed14d > 0 ? "true" : undefined}>
-                  <span className="person-name">{row.name}</span>
-                  <span className="person-line">
-                    {row.runs30d} runs{row.failed14d ? ` · ${row.failed14d} failed` : ""}
-                  </span>
-                </Link>
-              ))}
-            </div>
+            <CustomerDirectory customers={customers} />
           </section>
         ) : null}
       </>

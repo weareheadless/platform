@@ -47,6 +47,24 @@ export async function sitePlacement(cf: Cloudflare, siteId: string): Promise<Pla
 	}
 	return null;
 }
+
+/**
+ * Where a Worker script with this exact name lives, when it is not a platform `wh-site-*` Worker.
+ * A worker-hosted site (provider `worker`) runs its own Worker named by its script (for example
+ * `alaguillotine`), so a fleet engine update must recognise and skip it rather than treat the
+ * missing `wh-site-*` Worker as an error or deploy the platform engine over it.
+ */
+export async function ownWorkerPlacement(cf: Cloudflare, script: string): Promise<Placement | null> {
+	for (const placement of ["namespace", "account"] as const) {
+		try {
+			await cf.call("GET", `${scriptPath(script, placement)}/settings`);
+			return placement;
+		} catch (error) {
+			if (!(error instanceof CloudflareError && error.status === 404)) throw error;
+		}
+	}
+	return null;
+}
 export const PLATFORM_IDENTITY = { email: "platform@weareheadless.com", name: "weareheadless", role: 50 };
 
 /** What the webmaster's site token may do. Publishing is enforced by the tool allowlist. */
@@ -367,23 +385,6 @@ async function waitForEngine(url: string, engine: string, deadline: number): Pro
  * site/src/pages/wh-schema-sync.ts. Waits until the site serves the new version: until then
  * the route is missing (404).
  */
-/** Put a design (src/designs/<id> in the template) on a site: theme, menus, pages, starter entries. */
-export async function applyDesign(siteId: string, jwk: SigningJwk, design: string, attempt = 1, url = siteNames(siteId).url, expectedEngine?: string): Promise<unknown> {
-	// Straight after an upload the previous version can still answer; try again shortly.
-	if (attempt > 1) await sleep(3000);
-	// The old version carries the same route: wait for the release before asking for the design.
-	else if (expectedEngine) await waitForEngine(url, expectedEngine, Date.now() + 90_000);
-	const response = await fetch(`${url}/wh-apply-design`, {
-		method: "POST",
-		headers: { "x-weareheadless-auth": await siteToken(jwk, siteId, PLATFORM_IDENTITY), "content-type": "application/json", "cache-control": "no-store" },
-		body: JSON.stringify({ design }),
-	});
-	const text = await response.text();
-	if (!response.ok && attempt < 3 && response.status >= 500) return applyDesign(siteId, jwk, design, attempt + 1, url, expectedEngine);
-	if (!response.ok) throw new Error(`apply design → ${response.status}: ${text.slice(0, 300)}`);
-	return JSON.parse(text);
-}
-
 export async function syncSiteSchema(siteId: string, jwk: SigningJwk, timeoutMs = 90_000, url = siteNames(siteId).url, expectedEngine?: string): Promise<unknown> {
 	const deadline = Date.now() + timeoutMs;
 	// The previous version keeps answering for ~20 s after an upload and carries the same

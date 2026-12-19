@@ -12,10 +12,12 @@ import { db, first, nowIso } from "@/lib/db";
 import { domainCheckoutUrl, resumeDomainPurchase } from "@/lib/domain-purchase";
 import { connectSiteDomain, disconnectSiteDomain, refreshSiteDomain } from "@/lib/domain";
 import { deleteSiteForCustomer } from "@/lib/site-deletion";
-import { editorLink, mayCreateFreeSite, newSiteId, readSiteForCustomer, sitesCloudflare, startSiteCreation, type SiteRow } from "@/lib/sites";
-import { discardDraft, publishEntry, undoPublish } from "@/lib/site-publish";
+import { editorLink, firstBuildEligible, mayCreateFreeSite, newSiteId, readSiteForCustomer, sitesCloudflare, startSiteCreation, type SiteRow } from "@/lib/sites";
+import { enqueueSiteJob } from "@/lib/site-jobs";
+import { discardDraft, undoPublish } from "@/lib/site-publish";
 import { restoreSnapshot, takeSnapshot } from "@/lib/snapshots";
-import { answerIfUnanswered, webmasterTurn } from "@/lib/webmaster";
+import { readUndoPoint, revertWrites } from "@/lib/site-undo";
+import { answerIfUnanswered, saveOwnerMessage } from "@/lib/webmaster";
 
 const clean = (formData: FormData, name: string, max: number) => String(formData.get(name) ?? "").trim().slice(0, max);
 
@@ -86,23 +88,45 @@ export async function deleteSiteAction(customerId: string, siteId: string, formD
   redirect(nextSiteId ? sitePath(customerId, nextSiteId) : `/c/${customerId}/site/new`);
 }
 
-export async function publishAllAction(customerId: string, siteId: string, messageId: string): Promise<void> {
-  await siteAction(customerId, siteId, async (site, author) => {
-    const database = await db();
-    const row = await first<{ cards_json: string | null }>(database.prepare("SELECT cards_json FROM chat_messages WHERE id = ?1 AND site_id = ?2").bind(messageId, site.id));
-    const cards = (row?.cards_json ? (JSON.parse(row.cards_json) as { collection: string; id: string; title: string }[]) : []).sort(
-      (a, b) => Number(b.collection === "theme") - Number(a.collection === "theme"),
-    );
-    await takeSnapshot(database, site, cards.length > 1 ? `Before publishing ${cards.length} changes` : "Before publishing", author);
-    for (const card of cards) await publishEntry(database, site, card.collection, card.id, card.title, author);
-  });
-}
-
 export async function openEditorAction(customerId: string, siteId: string): Promise<void> {
   const session = await requireAccess(customerId);
   const site = await requireSite(customerId, siteId);
   if (site.status !== "ready") redirect(sitePath(customerId, siteId));
   redirect(await editorLink(site.id, session));
+}
+
+/**
+ * Provision the site the owner just asked for, started by the page that shows it being made.
+ *
+ * The work goes on the queue, not into this request: a request from a page is cut at about
+ * thirty seconds (measured), and making a site — a database, a bucket, a Worker, its first
+ * request, setup, sign-in, the design — is longer than that whenever anything is slow. The page
+ * polls the row and shows each step; the row's step is the claim, so a reload or a second tab
+ * does nothing.
+ */
+export async function startSiteCreationAction(customerId: string, siteId: string): Promise<void> {
+  await requireAccess(customerId);
+  const site = await requireSite(customerId, siteId);
+  if (site.status !== "creating") return;
+  await enqueueSiteJob({ kind: "site-create", siteId: site.id });
+}
+
+/**
+ * The first build, started by the page that shows the site being made.
+ *
+ * On the queue for the same reason, and because the owner may close the tab while it runs. The
+ * job claims the brief, so a reload or a second tab does nothing; the page keeps polling and the
+ * answer appears in the conversation when the build writes it.
+ */
+export async function startFirstBuildAction(customerId: string, siteId: string): Promise<void> {
+  const session = await requireAccess(customerId);
+  const site = await requireSite(customerId, siteId);
+  if (site.status !== "ready" || !site.brief || site.brief_used_at) return;
+  // The trigger is only that: the first build rewrites every page and the look, so it runs
+  // only on a site whose content is still exactly the installed template. The job checks the
+  // same rule again before its one atomic claim.
+  if (!(await firstBuildEligible(site))) return;
+  await enqueueSiteJob({ kind: "first-build", siteId: site.id, author: session.sub });
 }
 
 export async function sendMessageAction(customerId: string, siteId: string, formData: FormData): Promise<void> {
@@ -111,13 +135,17 @@ export async function sendMessageAction(customerId: string, siteId: string, form
   const database = await db();
   const site = await requireSite(customerId, siteId);
   if (text && site.status === "ready") {
+    // The message is stored here and answered by a queue job, not in this request. A chat turn
+    // may take minutes (it runs model rounds and publishes as it goes), and a page's request is
+    // cut at about thirty seconds — the owner saw an inert composer and an answer written later
+    // as if the message had been ignored. Now the words appear at once under "Working on it…",
+    // and the page keeps refreshing until the queue writes the reply.
+    const messageId = await saveOwnerMessage(database, site.id, text, session.sub);
     try {
-      // webmasterTurn answers every path itself (its reply, or that it stopped). This catch is
-      // the one case it cannot: the turn could not start at all.
-      await webmasterTurn(database, site, text, session.sub);
+      await enqueueSiteJob({ kind: "chat-turn", siteId: site.id, author: session.sub, messageId });
     } catch (error) {
-      console.error("[webmaster] turn failed", error);
-      await answerIfUnanswered(database, site.id, "Sorry, something went wrong on my side and I couldn't finish. Nothing was changed on your live site. Try again in a moment.");
+      console.error("[webmaster] could not queue the turn", error);
+      await answerIfUnanswered(database, site.id, "Sorry, something went wrong on my side and I couldn't start. Nothing was changed on your live site. Try again in a moment.");
     }
   }
   revalidatePath(sitePath(customerId, siteId));
@@ -246,14 +274,6 @@ async function siteAction(customerId: string, siteId: string, run: (site: SiteRo
   revalidatePath(sitePath(customerId, siteId));
 }
 
-export async function publishAction(customerId: string, siteId: string, collection: string, entryId: string, title: string): Promise<void> {
-  await siteAction(customerId, siteId, async (site, author) => {
-    const database = await db();
-    await takeSnapshot(database, site, `Before publishing ${title}`, author);
-    await publishEntry(database, site, collection, entryId, title, author);
-  });
-}
-
 export async function restoreAction(customerId: string, siteId: string, snapshotId: string): Promise<void> {
   await siteAction(customerId, siteId, async (site, author) => {
     const database = await db();
@@ -279,16 +299,32 @@ export async function undoAction(customerId: string, siteId: string, publishId: 
   });
 }
 
-/** Undo a chat turn: put back the whole site as it was just before that turn's changes. */
+/**
+ * Undo a chat turn: put back what it changed.
+ *
+ * A site we host keeps whole-site snapshots, so that is restored. A connected site has no such
+ * snapshot; its connector recorded each write with the value it replaced, and those writes are
+ * reversed here — the same button, one mechanism per provider. The undo point is cleared so the
+ * button cannot reverse the same change twice.
+ */
 export async function undoTurnAction(customerId: string, siteId: string, messageId: string): Promise<void> {
   await siteAction(customerId, siteId, async (site, author) => {
     const database = await db();
-    const row = await first<{ snapshot_id: string | null }>(database.prepare("SELECT snapshot_id FROM chat_messages WHERE id = ?1 AND site_id = ?2").bind(messageId, site.id));
-    if (!row?.snapshot_id) throw new Error("There is no saved version for that change");
-    await restoreSnapshot(database, site, row.snapshot_id, author);
+    if (site.provider === "emdash") {
+      await takeSnapshot(database, site, "Before an undo", author);
+      const row = await first<{ snapshot_id: string | null }>(database.prepare("SELECT snapshot_id FROM chat_messages WHERE id = ?1 AND site_id = ?2").bind(messageId, site.id));
+      if (!row?.snapshot_id) throw new Error("There is no saved version for that change");
+      await restoreSnapshot(database, site, row.snapshot_id, author);
+    } else {
+      const ids = await readUndoPoint(database, site.id, messageId);
+      if (!ids.length) throw new Error("There is no saved version for that change");
+      const reversed = await revertWrites(database, site, ids, author);
+      if (!reversed.count) throw new Error("That change cannot be undone from here");
+    }
     await database
       .prepare("INSERT INTO chat_messages (id, site_id, role, body, author, created_at) VALUES (?1, ?2, 'assistant', ?3, 'webmaster', ?4)")
       .bind(crypto.randomUUID(), site.id, "Undone: your site is back to how it was before that change.", new Date().toISOString())
       .run();
+    await database.prepare("UPDATE chat_messages SET undo_writes = NULL WHERE id = ?1 AND site_id = ?2").bind(messageId, site.id).run();
   });
 }
