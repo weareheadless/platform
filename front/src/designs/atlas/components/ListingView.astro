@@ -256,7 +256,7 @@ if (proseText) jsonLd.description = proseText;
 			<div class="ca-listing-gallery__strip" data-gallery-strip>
 				{photos.map((image, index) => (
 					<figure class="ca-listing-gallery__item ca-scan">
-						<Photo image={image} alt={image.alt ?? image.caption ?? `${item.title} · ${index + 1}`} width={1200} height={750} sizes="(min-width: 900px) 38vw, 84vw" />
+						<Photo image={image} alt={image.alt ?? image.caption ?? `${item.title} · ${index + 1}`} width={1200} sizes="(min-width: 900px) 38vw, 84vw" />
 					</figure>
 				))}
 			</div>

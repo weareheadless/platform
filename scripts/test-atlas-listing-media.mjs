@@ -27,11 +27,11 @@ export { normalizeListing } from ${JSON.stringify(join(front, "src/designs/atlas
 export { detailPhotos, buildListingDetail } from ${JSON.stringify(join(front, "src/designs/atlas/lib/listing-detail.ts"))};
 export { renderListingDetail } from ${JSON.stringify(join(front, "src/designs/atlas/lib/listing-detail-html.ts"))};
 export { copy } from ${JSON.stringify(join(front, "src/designs/atlas/lib/copy.ts"))};
-export { MEDIA_PREFIX } from ${JSON.stringify(join(front, "src/kit/media.ts"))};
+export { resolveMedia, MEDIA_PREFIX } from ${JSON.stringify(join(front, "src/kit/media.ts"))};
 `);
 const out = join(work, "bundle.mjs");
 await build({ entryPoints: [entry], bundle: true, platform: "node", format: "esm", outfile: out, logLevel: "error" });
-const { normalizeListing, detailPhotos, buildListingDetail, renderListingDetail, copy, MEDIA_PREFIX } = await import(pathToFileURL(out).href);
+const { normalizeListing, detailPhotos, buildListingDetail, renderListingDetail, copy, resolveMedia, MEDIA_PREFIX } = await import(pathToFileURL(out).href);
 
 let failed = 0;
 let total = 0;
@@ -177,6 +177,17 @@ for (const [key, entry] of Object.entries(FIXTURE)) {
 		const ct2 = r2.headers.get("content-type") ?? "";
 		check(r2.status === 200 && ct2.startsWith("image/"), `${key}: GET the resolver's own src (${resized.slice(0, 60)}...) -> 200 image (${ct2})`, `${r2.status} ${ct2}`);
 	}
+}
+
+// ============ /listings/<slug> gallery: Photo asks the kit for a width only, so a portrait keeps its ratio
+{
+	const portrait = { id: "p", provider: "local", meta: { storageKey: "portrait.webp" }, width: 900, height: 1600 };
+	const r = resolveMedia(portrait, 1200, undefined, undefined, SITE);
+	const u = new URL(decodeURIComponent(r.src), SITE);
+	check(u.searchParams.get("w") === "1200" && u.searchParams.get("h") === "2133", "listing page: a portrait cover asked for at width 1200 is resized to 1200x2133 (its own ratio), not the old 1200x750 frame", r.src);
+	check(r.width === 1200 && r.height === 2133, "listing page: the kit reports the portrait's native-ratio size (1200x2133)", `${r.width}x${r.height}`);
+	const landscape = resolveMedia({ ...portrait, width: 1600, height: 900 }, 1200, undefined, undefined, SITE);
+	check(landscape.height === 675, "listing page: a landscape photo keeps 16:9 (1200x675)", String(landscape.height));
 }
 
 // ======================================================== extra listing facts (shared schema c85789d)

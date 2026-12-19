@@ -730,6 +730,7 @@ html[data-design="atlas"] .ld-lb__next { right: 12px; top: 50%; transform: trans
 		height: var(--ce-hairline);
 		background: var(--leader-accent, var(--ce-warm));
 		pointer-events: none;
+		z-index: 31; /* above the crumbs bar (z 30), which covers the top of the sheet */
 	}
 	html[data-design="atlas"] .ld__bar { position: static; margin: 0; padding: 0 0 8px; background: transparent; border-bottom: 0; }
 	html[data-design="atlas"] .ld__title { font-size: 1.7rem; }

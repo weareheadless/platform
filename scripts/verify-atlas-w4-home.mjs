@@ -360,8 +360,20 @@ const lshot = async (page, name) => {
 };
 // A magnified crop of the junction where the line meets the card border (real pixels, enlarged 8x
 // with nearest-neighbour scaling, so the stroke and the CSS border can be compared pixel for pixel).
-const junctionCrop = async (page, name, reading) => {
-	const L = reading.line;
+const junctionCrop = async (page, name) => {
+	// Coordinates are read from the live DOM at the moment of the shot (a smooth scroll or a moving
+	// camera would make an earlier reading point somewhere else).
+	await page.evaluate(() => window.scrollTo({ top: 0, behavior: "instant" }));
+	await page.waitForTimeout(400);
+	const L = await page.evaluate(() => {
+		const ce = document.querySelector(".ce");
+		const g = ce.querySelector("g[data-leader-id]");
+		const pts = (g?.getAttribute("data-leader-points") || "").split(" ").filter(Boolean).map((t) => t.split(",").map(Number));
+		if (pts.length < 2) return null;
+		const r = ce.getBoundingClientRect();
+		const [x, y] = pts[pts.length - 1];
+		return { x2: r.left + x, y2: r.top + y };
+	});
 	if (!L) return null;
 	const clip = { x: Math.max(0, Math.round(L.x2) - 40), y: Math.max(0, Math.round(L.y2) - 28), width: 80, height: 56 };
 	const png = await page.screenshot({ clip, type: "png", timeout: 120000 });
@@ -495,6 +507,7 @@ const readPinRaw = (page, slug) =>
 			toggleRect: toggle && !toggle.hidden ? (({ left, top, right, width }) => ({ left, top, right, width }))(toggle.getBoundingClientRect()) : null,
 			band,
 			desktop,
+			viewportH: innerHeight,
 			activeView: world.getState().activeView,
 			status: ce.querySelector("#levelStatus")?.textContent ?? null,
 			label: ce.querySelector("#areaK")?.textContent ?? null,
@@ -525,6 +538,18 @@ const readPin = async (page, slug) => {
 	let r = null;
 	for (let attempt = 0; attempt < 4; attempt++) {
 		r = await readPinRaw(page, slug);
+		if (r.line && !r.desktop && r.cardEdge.subjectRect) {
+			const top = Math.round(r.cardEdge.subjectRect.top);
+			const x = Math.round(r.line.x2);
+			if (top < 0 || top >= r.viewportH) {
+				// The sheet's top edge is scrolled out of view: bring the page back to the top and read again.
+				await page.evaluate(() => window.scrollTo({ top: 0, behavior: "instant" }));
+				await page.waitForTimeout(500);
+				continue;
+			}
+			r.litPixels = { inHead: await samplePixel(page, x - 8, top), above: await samplePixel(page, x - 24, top), x };
+			return r;
+		}
 		if (!(r.line && r.desktop && r.cardEdge.headRect)) return r;
 		const x = Math.round(r.cardEdge.panelLeft);
 		const top = Math.round(r.cardEdge.headRect.top);
@@ -569,7 +594,8 @@ const checkPinStep = (label, r) => {
 					const sj = r.cardEdge.subject;
 					const litX = r.cardEdge.subjectRect.left + r.cardEdge.leaderX;
 					check(Math.abs(L.y2 - (r.cardEdge.subjectRect.top + 0.5)) <= 1 && Math.abs(L.x2 - litX) <= 1, `${label}: line drops into the sheet's top edge`, `end=(${L.x2},${L.y2}) sheetTop=${r.cardEdge.subjectRect.top} litX=${litX}`);
-					check(Boolean(sj) && sj.content !== "none" && sj.height === "1px" && sj.color === warm, `${label}: the sheet's top border lights up in the same stroke where the line arrives`, JSON.stringify(sj));
+					const nearW = (rgb) => rgb && Math.abs(rgb[0] - 242) <= 14 && Math.abs(rgb[1] - 163) <= 14 && Math.abs(rgb[2] - 119) <= 14;
+					check(Boolean(sj) && sj.content !== "none" && sj.height === "1px" && sj.color === warm && nearW(r.litPixels?.inHead) && !nearW(r.litPixels?.above), `${label}: the sheet's top border lights up in the same stroke where the line arrives (rendered pixels: lit beside the line, not 24px away)`, JSON.stringify({ sj, litPixels: r.litPixels }));
 				}
 			}
 		}
@@ -696,7 +722,7 @@ let desktopListing = null;
 	check(r.pin.compact === false && r.activeView === "listing", "at listing level the pin shows its full popup", `view=${r.activeView}`);
 	desktopListing = { slug, detailInfo };
 	const stillPanel = await lshot(page, "desktop-01-listing-from-panel");
-	await junctionCrop(page, "desktop-08-junction-zoom", r);
+	await junctionCrop(page, "desktop-08-junction-zoom");
 
 	// 2) pin -> panel: the popup's link opens the detail in the panel even when the panel is collapsed.
 	await page.click("[data-explore-side-toggle]");
@@ -840,6 +866,37 @@ if (mediaBase) {
 	}
 }
 
+// ===== /listings/<slug>: a portrait photo keeps its ratio (letterboxed in the frame), never cropped
+if (mediaBase) {
+	const { context, page, errors } = await newPage({ width: 390, height: 844 });
+	await page.addInitScript(() => {
+		Object.defineProperty(navigator, "connection", { configurable: true, value: { saveData: true, effectiveType: "4g" } });
+	});
+	await page.goto(`${mediaBase}/listings/uxul`, { waitUntil: "load" });
+	await page.waitForSelector(".ca-listing-gallery__item img");
+	await page.waitForFunction(() => [...document.querySelectorAll(".ca-listing-gallery__item img")].every((i) => i.complete), null, { timeout: 60000 });
+	const shots = await page.evaluate(() =>
+		[...document.querySelectorAll(".ca-listing-gallery__item")].map((figure) => {
+			const img = figure.querySelector("img");
+			const f = figure.getBoundingClientRect();
+			const r = img.getBoundingClientRect();
+			// With object-fit: contain the visible photo is the image fitted into its box.
+			const scale = Math.min(r.width / img.naturalWidth, r.height / img.naturalHeight);
+			const shown = { w: img.naturalWidth * scale, h: img.naturalHeight * scale };
+			return { fit: getComputedStyle(img).objectFit, natural: img.naturalWidth / img.naturalHeight, attr: Number(img.getAttribute("width")) / Number(img.getAttribute("height")), shownRatio: shown.w / shown.h, inside: r.left >= f.left - 0.5 && r.right <= f.right + 0.5 && r.top >= f.top - 0.5 && r.bottom <= f.bottom + 0.5, portrait: img.naturalHeight > img.naturalWidth, frame: { w: Math.round(f.width), h: Math.round(f.height) } };
+		}),
+	);
+	const portraits = shots.filter((s) => s.portrait);
+	check(shots.length >= 4 && portraits.length >= 1, "listing page: the gallery has portrait and landscape photos (fixture)", JSON.stringify(shots.map((s) => s.natural.toFixed(2))));
+	check(shots.every((s) => s.fit === "contain" && Math.abs(s.shownRatio - s.natural) < 0.01 && s.inside), "listing page: every gallery photo is shown whole at its native ratio (contain, inside its frame, never cropped)", JSON.stringify(shots.map((s) => [s.fit, s.natural.toFixed(2), s.shownRatio.toFixed(2)])));
+	check(portraits.every((s) => Math.abs(s.attr - s.natural) < 0.02), "listing page: the portrait's width/height attributes carry its native ratio (no forced 1200x750)", JSON.stringify(portraits.map((s) => [s.attr.toFixed(3), s.natural.toFixed(3)])));
+	await page.evaluate(() => { const strip = document.querySelector("[data-gallery-strip]"); strip.scrollIntoView({ block: "center" }); });
+	await page.waitForTimeout(500);
+	await lshot(page, "listing-page-portrait-letterbox");
+	check(errors.length === 0, "listing page portrait run has no page errors", errors.slice(0, 2).join(" | "));
+	await context.close();
+}
+
 // =========================================== gallery: real photos, many ratios, lightbox, swipe
 if (mediaBase) {
 	const { context, page, errors } = await newPage({ width: 1440, height: 900 });
@@ -920,7 +977,7 @@ if (mediaBase) {
 	check(sheet.detail && sheet.hiddenList && sheet.label === sheet.title && sheet.overflow <= 0, "390px: the detail view sits in the sheet and names the same listing as the pin", JSON.stringify(sheet));
 	checkPinStep("390px listing level", r);
 	await lshot(page, "phone-01-listing-from-panel");
-	await junctionCrop(page, "phone-07-junction-zoom", r);
+	await junctionCrop(page, "phone-07-junction-zoom");
 	await page.click("#view-neighbourhood");
 	await settle(page);
 	checkPinStep("390px Neighbourhood view", await readPin(page, slug));

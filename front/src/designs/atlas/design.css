@@ -976,6 +976,12 @@ html[data-design="atlas"] .ca-listing-state i {
 	background: var(--ca-sand-deep);
 	scroll-snap-align: start;
 }
+/* A gallery photo keeps its native ratio: the frame is the height cap, a portrait is letterboxed in it. */
+[data-design="atlas"] .ca-listing-gallery__item .ca-img {
+	width: 100%;
+	height: 100%;
+	object-fit: contain;
+}
 [data-design="atlas"] .ca-listing-body {
 	display: grid;
 	grid-template-columns: minmax(0, 1.45fr) minmax(300px, 0.55fr);
