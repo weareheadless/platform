@@ -182,6 +182,7 @@ async function writeArtifact(root, source = CLI_SOURCE) {
 	await writeFile(join(dist, "server", "entry.mjs"), "export default { fetch() { return new Response('ok'); } };\n");
 	await writeFile(join(dist, "client", "_front", "app.css"), ".a{color:red}\n");
 	await writeFile(join(dist, "content-contract.txt"), "content-v1\n");
+	await writeFile(join(dist, "site-standard.txt"), "1\n");
 	const packaged = await packageFront({ dist, source });
 	const artifact = join(root, "artifact");
 	await mkdir(join(artifact, "assets"), { recursive: true });

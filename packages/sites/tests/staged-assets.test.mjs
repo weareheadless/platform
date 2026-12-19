@@ -146,6 +146,7 @@ describe("staged front artifacts and the store", () => {
     await mkdir(join(dist, "client", "_front"), { recursive: true });
     await writeFile(join(dist, "server", "entry.mjs"), "export default { fetch() { return new Response('ok'); } };\n");
     await writeFile(join(dist, "content-contract.txt"), "content-v1\n");
+	await writeFile(join(dist, "site-standard.txt"), "1\n");
     const packaged = await packageFront({ dist, assets: {}, modules: { "front/entry.mjs": "export default { fetch() { return new Response('ok'); } };\n" }, contract: "content-v1", source: { repo: "weareheadless/site-fixture", sha: "a".repeat(40), tree: "b".repeat(40) } });
     const staged = validateFrontReleaseManifest({ version: 1, entries: [entry(), entry({ path: "/_front/world/run.mjs", id: blake3RawId(new TextEncoder().encode("export{}")), size: 8, contentType: "application/javascript" })] });
     const version = await frontFingerprint(packaged.modules, releaseFingerprintAssets(staged));

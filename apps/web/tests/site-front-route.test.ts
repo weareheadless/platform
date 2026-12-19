@@ -90,6 +90,7 @@ async function artifact(dryRun = false) {
   await writeFile(join(dist, "server", "entry.mjs"), "export default { fetch() { return new Response('ok'); } };\n");
   await writeFile(join(dist, "client", "_front", "app.css"), ".a{color:red}\n");
   await writeFile(join(dist, "content-contract.txt"), "content-v1\n");
+  await writeFile(join(dist, "site-standard.txt"), "1\n");
   const packaged = await packageFront({ dist, source: { repo: REPO, sha: COMMIT, tree: TREE } });
   const assets: Record<string, string> = {};
   for (const [path, entry] of Object.entries(packaged.assets)) {

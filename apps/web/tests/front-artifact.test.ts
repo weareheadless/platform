@@ -44,7 +44,7 @@ async function build(files: { modules?: Record<string, string>; assets?: Record<
   await mkdir(dist, { recursive: true });
   // What front/astro.config.mjs writes from package.json: the build's own contract and standard declarations.
   if (files.contract !== null) await writeFile(join(dist, "content-contract.txt"), `${files.contract ?? "content-v1"}\n`);
-  if (files.siteStandard !== null && files.siteStandard !== undefined) await writeFile(join(dist, "site-standard.txt"), `${files.siteStandard}\n`);
+  if (files.siteStandard !== null) await writeFile(join(dist, "site-standard.txt"), `${files.siteStandard ?? 1}\n`);
   return { dist, root };
 }
 
@@ -122,13 +122,14 @@ describe("a build is packaged only when it is a front", () => {
     await expect(packageFront({ dist })).rejects.toThrow(/development content reader/);
   });
 
-  it("still packages an unmigrated front with no site standard that reads CMS page copy", async () => {
-    // Sites not yet migrated keep reading pages/theme/code from the CMS: without the standard
-    // marker their owner's press must not be blocked.
+  it("refuses a build that does not declare the site standard", async () => {
+    // The schema no longer has CMS pages/theme/code collections: every stored front must be
+    // built by the code-pages template, whose package.json declares siteStandard 1.
     const { dist } = await build({
+      siteStandard: null,
       modules: { "entry.mjs": `const page = await getEmDashEntry("pages", "home");\n${FRONT_ENTRY}` },
     });
-    await expect(packageFront({ dist })).resolves.toMatchObject({ version: expect.any(String) });
+    await expect(packageFront({ dist })).rejects.toThrow(/does not declare a site standard/);
   });
 
   it("refuses a site-standard front that reads page copy, theme or code from the CMS", async () => {
