@@ -73,6 +73,39 @@ const readState = (page) =>
 		};
 	});
 
+// Layout contract (owner feedback 2026-12-19): the world fills the stage and the UI sits on its
+// edges. Measures the share of the stage that no panel covers, and where the old overlays went.
+const readLayout = (page) =>
+	page.evaluate(() => {
+		const rect = (selector) => {
+			const node = document.querySelector(selector);
+			if (!node || !node.offsetParent) return null;
+			const box = node.getBoundingClientRect();
+			return { x: box.x, y: box.y, w: box.width, h: box.height, r: box.right, b: box.bottom };
+		};
+		const stage = rect(".ce__stage");
+		const left = rect(".ce__subject");
+		const side = rect(".ce__side");
+		const compare = document.querySelector("[data-explore-compare]");
+		const geo = document.querySelector("[data-explore-geo]");
+		const sideNode = document.querySelector("[data-explore-side]");
+		const covered = (left ? left.w : 0) + (side ? side.w : 0);
+		const controls = rect(".aw4-root #controls");
+		const tools = rect(".aw4-root #mapTools");
+		const overlaps = (a, b) => Boolean(a && b && a.x < b.r && a.r > b.x && a.y < b.b && a.b > b.y);
+		return {
+			stageW: stage?.w ?? 0,
+			leftW: left?.w ?? 0,
+			sideW: side?.w ?? 0,
+			worldShare: stage ? (stage.w - covered) / stage.w : 0,
+			compareInSide: Boolean(compare && sideNode?.contains(compare)),
+			geoInSide: Boolean(geo && sideNode?.contains(geo)),
+			controlsOverlapPanel: overlaps(controls, left) || overlaps(controls, side) || overlaps(tools, left) || overlaps(tools, side),
+			controlsVisible: Boolean(controls && tools),
+			bottomBand: Boolean(geo && geo.getBoundingClientRect().width > stage?.w * 0.9 && getComputedStyle(geo).position !== "static"),
+		};
+	});
+
 const shot = async (page, name) => {
 	const file = `${outDir}/${name}.jpg`;
 	await page.screenshot({ path: file, type: "jpeg", quality: 88, timeout: 180000 });
@@ -122,6 +155,13 @@ const openHome = async (context) => {
 	check(openingOrder.includes("starting") && openingOrder.includes("running") && openingOrder.includes("done"), "desktop home plays the bounded opening on first visit", openingLog.map((row) => `${row.value}@${row.at}ms`).join(" → "));
 	const dashboardShot = await shot(page, "desktop-02-dashboard");
 	check(settled.opening === "done" || settled.opening === "held", "desktop opening settles", String(settled.opening));
+	const layout = await readLayout(page);
+	evidence.layout = layout;
+	check(layout.worldShare >= 0.55, "desktop 1440: at least 55% of the stage is unobstructed world", `share=${(layout.worldShare * 100).toFixed(1)}% left=${layout.leftW}px side=${layout.sideW}px`);
+	check(layout.leftW > 0 && layout.leftW <= 280, "desktop: the left rail is compact (<=280px)", `${layout.leftW}px`);
+	check(layout.sideW >= 340 && layout.sideW <= 420, "desktop: the right panel is 340-420px", `${layout.sideW}px`);
+	check(layout.compareInSide && layout.geoInSide && !layout.bottomBand, "desktop: asking-price comparison and coverage live in the side panel, no middle window or bottom band", JSON.stringify({ compare: layout.compareInSide, geo: layout.geoInSide, band: layout.bottomBand }));
+	check(layout.controlsVisible && !layout.controlsOverlapPanel, "desktop: world controls and compass are visible and clear of both panels", JSON.stringify({ visible: layout.controlsVisible, overlap: layout.controlsOverlapPanel }));
 	check(opening.h1.length === 1 && opening.h1[0] === "Tulum", "desktop home has one h1, the modelled town", JSON.stringify(opening.h1));
 	check(opening.picker.length === 4 && opening.picker[0].pick === "tulum" && opening.picker.slice(1).every((item) => item.tag === "A"), "picker: Tulum enters in place, other lead towns are catalogue links", JSON.stringify(opening.picker.map((item) => item.text)));
 	check(opening.rows > 0 && opening.compareRows > 0, "dashboard renders listings and the asking-price comparison", `rows=${opening.rows} compare=${opening.compareRows}`);
@@ -131,6 +171,13 @@ const openHome = async (context) => {
 	const afterPick = await readState(page);
 	const pickShot = await shot(page, "desktop-03-tulum");
 	check(afterPick.selected === "" && afterPick.city === "tulum" && afterPick.ce.includes("is-world-live"), "choosing Tulum keeps the city scope live in place", `${afterPick.ce} selected=${afterPick.selected}`);
+
+	await page.click("[data-explore-side-toggle]");
+	await page.waitForTimeout(400);
+	const collapsed = await readLayout(page);
+	check(collapsed.sideW === 0 && collapsed.worldShare >= 0.8, "desktop: the right panel collapses and gives the world the width", `side=${collapsed.sideW}px share=${(collapsed.worldShare * 100).toFixed(1)}%`);
+	await page.click("[data-explore-side-toggle]");
+	await page.waitForTimeout(400);
 
 	const row = await page.$("[data-explore-row] a[data-select-slug]");
 	let listingShot = null;

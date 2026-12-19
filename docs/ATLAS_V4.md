@@ -241,7 +241,11 @@
   site-standard migration landed locally on 18 Dec 2026 (code-owned theme, menus
   and pages; collections-only CMS; `siteStandard: 1`; collection route manifest
   in `front/front-routes.json`) — see the W4 resume bullet and section, evidence
-  in `w4/site-standard/README.md`. Next local sequence step is **W4**
+  in `w4/site-standard/README.md`. Home/Explore layout redesign landed locally on
+  19 Dec 2026: the world fills the stage; compact 248px left rail (towns + city line), one 380px
+  collapsible right panel holding the asking-price comparison, coverage and listings; no middle
+  chart window or bottom band; 56% of 1440 unobstructed (82% collapsed) — evidence in
+  `w4/home-layout/`. Next local sequence step is **W4**
   real-device acceptance on a named phone/desktop, only on owner go-ahead. Work stays
   local/preview-only: no deploy, upload, commit, spend or remote change. State
   the plain-text question and stop if an owner decision is needed.

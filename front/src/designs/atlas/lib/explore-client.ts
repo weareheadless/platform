@@ -129,6 +129,7 @@ const WORLD_VIEW = "city" | "neighbourhood" | "listing";
 const POSE_KEY = "atlas:explore:poses";
 const RETURN_KEY = "atlas:explore:return";
 const SHEET_KEY = "atlas:explore:sheet";
+const SIDE_KEY = "atlas:explore:side";
 
 const esc = (value: unknown): string =>
 	String(value ?? "")
@@ -326,6 +327,25 @@ export function initExplore() {
 		sheetToggle.addEventListener("click", () => setSheetCollapsed(!sheetCollapsed, { announce: true }));
 		setSheetCollapsed(readStorage<boolean>(SHEET_KEY, false) === true);
 	}
+	/* ---------- desktop side panel: collapse so the world can take the whole width ---------- */
+	const sideToggle = q<HTMLButtonElement>("[data-explore-side-toggle]");
+	const sideLabel = q("[data-side-toggle-label]");
+	function setSideCollapsed(collapsed: boolean, options: { announce?: boolean } = {}) {
+		if (!sideToggle) return;
+		root.dataset.side = collapsed ? "closed" : "open";
+		sideToggle.setAttribute("aria-expanded", collapsed ? "false" : "true");
+		if (sideLabel) sideLabel.textContent = collapsed ? sheetText.show : sheetText.hide;
+		writeStorage(SIDE_KEY, collapsed);
+		if (options.announce) announce(collapsed ? (es ? "Panel oculto" : "Panel hidden") : (es ? "Panel mostrado" : "Panel shown"));
+		// The world canvas follows its stage, which does not change size; nudge any layout listener.
+		window.dispatchEvent(new Event("resize"));
+	}
+	function initSide() {
+		if (!sideToggle) return;
+		sideToggle.hidden = false;
+		sideToggle.addEventListener("click", () => setSideCollapsed(root.dataset.side !== "closed", { announce: true }));
+		setSideCollapsed(readStorage<boolean>(SIDE_KEY, false) === true);
+	}
 	function updateSheetSummary(slug: string | null) {
 		if (!sheetSummary) return;
 		const home = slug ? payload.homes[slug] : null;
@@ -399,11 +419,12 @@ export function initExplore() {
 				<p class="ce__prompt" data-subject-prompt>${es ? "Elige un listado en el panel o en el mundo para ver su ficha y compararlo con su colonia." : "Choose a listing in the panel or in the world to see its detail and compare it with its neighbourhood."}</p>
 				<p class="ce__subject-meta ca-mono" data-subject-meta><span>${esc(activeBenchmark?.sample ?? "")}</span></p>
 			</header>
-			<div class="ce__subject-empty" data-subject-empty>
+			<details class="ce__subject-empty" data-subject-empty>
+				<summary class="ca-mono">${es ? "Qué muestran estos precios" : "What these prices show"}</summary>
 				<p class="ce__subject-note ca-mono">${esc(strings.statements ?? "")}</p>
 				<p class="ce__subject-note ce__warn ca-mono" data-location-precision="unknown">${esc(strings.precisionNote ?? "")}</p>
 				${filterNote}
-			</div>`;
+			</details>`;
 		}
 		const facts = home.facts.map((fact) => `<li><span class="ce__fact-label ca-mono">${esc(fact.label)}</span><span>${esc(fact.value)}</span></li>`).join("");
 		const photo = home.photo
@@ -998,6 +1019,7 @@ export function initExplore() {
 	liveRestore = explicitReturnPose();
 	pose = liveRestore;
 	initSheet();
+	initSide();
 	applySelection(currentSlug, { fromPop: true });
 	pushHistoryState(currentSlug);
 	root.dataset.tabHidden = document.hidden ? "true" : "false";

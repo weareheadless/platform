@@ -187,7 +187,10 @@ const unitsQuery = units === "mxn" ? "mxn" : "usd";
 							</li>
 						))}
 					</ul>
-					<p class="ca-townpick__note ca-mono">{picker.note}</p>
+					<details class="ca-townpick__more">
+						<summary class="ca-mono">{es ? "Cobertura del mundo 3D" : "3D world coverage"}</summary>
+						<p class="ca-townpick__note ca-mono">{picker.note}</p>
+					</details>
 					<a class="ca-townpick__all ca-mono" href={picker.allHref}>{picker.allLabel} ↗</a>
 				</nav>
 			)}
@@ -259,17 +262,26 @@ const unitsQuery = units === "mxn" ? "mxn" : "usd";
 					</div>
 				</>
 			) : (
-				<div class="ce__subject-empty" data-subject-empty>
+				<details class="ce__subject-empty" data-subject-empty>
+					<summary class="ca-mono">{es ? "Qué muestran estos precios" : "What these prices show"}</summary>
 					<p class="ce__subject-note ca-mono">{view.coverage?.labels.statements}</p>
 					<p class="ce__subject-note ce__warn ca-mono" data-location-precision="unknown">{view.coverage?.precisionNote}</p>
 					{filters.hood && (
 						<p class="ce__subject-note ca-mono">{es ? "Filtro de colonia exacto:" : "Exact neighbourhood filter:"} {hoodLabel}</p>
 					)}
-				</div>
+				</details>
 			)}
 			</div>
 		</article>
 
+		<button class="ce__side-toggle" type="button" data-explore-side-toggle aria-expanded="true" aria-controls="ce-side" hidden>
+			<span class="ce__side-toggle-label ca-mono" data-side-toggle-label>{es ? "Ocultar panel" : "Hide panel"}</span>
+			<span class="ce__side-toggle-chevron" aria-hidden="true"></span>
+		</button>
+
+		<div class="ce__side" id="ce-side" data-explore-side>
+		<details class="ce__prices" open data-explore-prices>
+		<summary class="ce__prices-head ca-mono">{es ? "Precios solicitados y cobertura" : "Asking prices & coverage"}</summary>
 		<section class="ce__compare" aria-labelledby="ce-asking-title" data-explore-compare>
 			<header class="ce__compare-head">
 				<h2 class="ce__asking-title" id="ce-asking-title">{labels.askingPrice}</h2>
@@ -304,6 +316,74 @@ const unitsQuery = units === "mxn" ? "mxn" : "usd";
 				{(dashboard?.notes ?? []).map((note) => <p>{note}</p>)}
 			</div>
 		</section>
+		<aside class="ce__geo" aria-label={es ? "Cobertura de precios por ámbito" : "Price coverage by scope"} data-explore-geo>
+			<div class="ce__geo-active" data-geo-active>
+				<p class="ce__geo-kicker ca-mono">{coverage?.labels.coverage} · {coverageActiveLabel}</p>
+				{selected ? (
+					<>
+						<p class="ce__geo-title">{selected.title}</p>
+						<p class="ce__geo-value ca-num">{selected.priceDisplay}</p>
+						<p class="ce__geo-meta ca-mono">
+							{selected.available ? `${labels.listing} · ${selected.isFrom ? labels.from : labels.startingAsk}` : selected.unavailableReason ?? labels.unavailable}
+							{selected.priceStateLabel ? ` · ${selected.priceStateLabel}` : ""}
+						</p>
+						<p class="ce__geo-meta ca-mono">
+							{selected.priceSheetDateDisplay ? `${labels.priceList} ${selected.priceSheetDateDisplay}` : labels.unavailable}
+							{selected.sourceAskDisplay ? ` · ${selected.sourceAskDisplay}` : ""}
+						</p>
+					</>
+				) : filters.hood && geoHood ? (
+					<>
+						<p class="ce__geo-title">{geoHood.label}</p>
+						<p class="ce__geo-value ca-num">{geoHood.medianDisplay ?? labels.unavailable}</p>
+						<p class="ce__geo-meta ca-mono">{geoHood.sample} · {geoHood.exclusionText}</p>
+						<p class="ce__geo-meta ca-mono">{geoHood.asOfDisplay ? `${labels.sourcePeriod} ${geoHood.asOfDisplay}` : labels.unavailable} · {labels.notMarketIndex}</p>
+					</>
+				) : geoCity ? (
+					<>
+						<p class="ce__geo-title">{geoCity.label}</p>
+						<p class="ce__geo-value ca-num">{geoCity.medianDisplay ?? labels.unavailable}</p>
+						<p class="ce__geo-meta ca-mono">{geoCity.sample} · {geoCity.exclusionText}</p>
+						<p class="ce__geo-meta ca-mono">{geoCity.asOfDisplay ? `${labels.sourcePeriod} ${geoCity.asOfDisplay}` : labels.unavailable} · {labels.notMarketIndex}</p>
+					</>
+				) : null}
+				<p class="ce__geo-meta ca-mono" data-geo-fx>{coverage?.fxLine}</p>
+			</div>
+			<details class="ce__geo-more">
+			<summary class="ca-mono">{es ? "Región · ciudad · colonia" : "Region · city · neighbourhood"}</summary>
+			<div class="ce__geo-cols">
+				<div class:list={["ce__geo-col", { "is-active": !selected && !filters.hood }]}>
+					<p class="ce__geo-label ca-mono">{labels.region}</p>
+					<p class="ce__geo-value ce__geo-value--small ca-num">{coverage?.region.medianDisplay ?? labels.unavailable}</p>
+					<p class="ce__geo-meta ca-mono">{coverage?.region.sample}</p>
+					<p class="ce__geo-meta ca-mono">{coverage?.region.exclusionText}</p>
+					<p class="ce__geo-meta ca-mono">{coverage?.region.asOfDisplay ? `${labels.sourcePeriod} ${coverage.region.asOfDisplay}` : labels.unavailable}</p>
+				</div>
+				<div class:list={["ce__geo-col", { "is-active": !selected && Boolean(filters.hood) }]}>
+					<p class="ce__geo-label ca-mono">{labels.city} · {cityName}</p>
+					<p class="ce__geo-value ce__geo-value--small ca-num">{geoCity?.medianDisplay ?? labels.unavailable}</p>
+					<p class="ce__geo-meta ca-mono">{geoCity?.sample}</p>
+					<p class="ce__geo-meta ca-mono">{geoCity?.exclusionText}</p>
+					<p class="ce__geo-meta ca-mono">{geoCity?.asOfDisplay ? `${labels.sourcePeriod} ${geoCity.asOfDisplay}` : labels.unavailable}</p>
+				</div>
+				{filters.hood || selected ? (
+					<div class:list={["ce__geo-col", { "is-active": Boolean(filters.hood) && !selected }]}>
+						<p class="ce__geo-label ca-mono">{labels.neighbourhood} · {geoHood?.label ?? hoodLabel ?? ""}</p>
+						<p class="ce__geo-value ce__geo-value--small ca-num">{geoHood?.medianDisplay ?? labels.unavailable}</p>
+						<p class="ce__geo-meta ca-mono">{geoHood?.sample}</p>
+						<p class="ce__geo-meta ca-mono">{geoHood?.exclusionText}</p>
+						<p class="ce__geo-meta ca-mono">{geoHood?.asOfDisplay ? `${labels.sourcePeriod} ${geoHood.asOfDisplay}` : labels.unavailable}</p>
+					</div>
+				) : (
+					<div class="ce__geo-col">
+						<p class="ce__geo-label ca-mono">{labels.neighbourhood}</p>
+						<p class="ce__geo-meta ca-mono">{es ? "Elige una colonia para ver su cobertura." : "Choose a neighbourhood to see its coverage."}</p>
+					</div>
+				)}
+			</div>
+			</details>
+		</aside>
+		</details>
 
 		<section class="ce__browser" aria-labelledby="ce-browse-title" data-explore-browser>
 			<header class="ce__browser-head">
@@ -417,71 +497,7 @@ const unitsQuery = units === "mxn" ? "mxn" : "usd";
 				</nav>
 			)}
 		</section>
-
-		<aside class="ce__geo" aria-label={es ? "Cobertura de precios por ámbito" : "Price coverage by scope"} data-explore-geo>
-			<div class="ce__geo-active" data-geo-active>
-				<p class="ce__geo-kicker ca-mono">{coverage?.labels.coverage} · {coverageActiveLabel}</p>
-				{selected ? (
-					<>
-						<p class="ce__geo-title">{selected.title}</p>
-						<p class="ce__geo-value ca-num">{selected.priceDisplay}</p>
-						<p class="ce__geo-meta ca-mono">
-							{selected.available ? `${labels.listing} · ${selected.isFrom ? labels.from : labels.startingAsk}` : selected.unavailableReason ?? labels.unavailable}
-							{selected.priceStateLabel ? ` · ${selected.priceStateLabel}` : ""}
-						</p>
-						<p class="ce__geo-meta ca-mono">
-							{selected.priceSheetDateDisplay ? `${labels.priceList} ${selected.priceSheetDateDisplay}` : labels.unavailable}
-							{selected.sourceAskDisplay ? ` · ${selected.sourceAskDisplay}` : ""}
-						</p>
-					</>
-				) : filters.hood && geoHood ? (
-					<>
-						<p class="ce__geo-title">{geoHood.label}</p>
-						<p class="ce__geo-value ca-num">{geoHood.medianDisplay ?? labels.unavailable}</p>
-						<p class="ce__geo-meta ca-mono">{geoHood.sample} · {geoHood.exclusionText}</p>
-						<p class="ce__geo-meta ca-mono">{geoHood.asOfDisplay ? `${labels.sourcePeriod} ${geoHood.asOfDisplay}` : labels.unavailable} · {labels.notMarketIndex}</p>
-					</>
-				) : geoCity ? (
-					<>
-						<p class="ce__geo-title">{geoCity.label}</p>
-						<p class="ce__geo-value ca-num">{geoCity.medianDisplay ?? labels.unavailable}</p>
-						<p class="ce__geo-meta ca-mono">{geoCity.sample} · {geoCity.exclusionText}</p>
-						<p class="ce__geo-meta ca-mono">{geoCity.asOfDisplay ? `${labels.sourcePeriod} ${geoCity.asOfDisplay}` : labels.unavailable} · {labels.notMarketIndex}</p>
-					</>
-				) : null}
-				<p class="ce__geo-meta ca-mono" data-geo-fx>{coverage?.fxLine}</p>
-			</div>
-			<div class="ce__geo-cols">
-				<div class:list={["ce__geo-col", { "is-active": !selected && !filters.hood }]}>
-					<p class="ce__geo-label ca-mono">{labels.region}</p>
-					<p class="ce__geo-value ce__geo-value--small ca-num">{coverage?.region.medianDisplay ?? labels.unavailable}</p>
-					<p class="ce__geo-meta ca-mono">{coverage?.region.sample}</p>
-					<p class="ce__geo-meta ca-mono">{coverage?.region.exclusionText}</p>
-					<p class="ce__geo-meta ca-mono">{coverage?.region.asOfDisplay ? `${labels.sourcePeriod} ${coverage.region.asOfDisplay}` : labels.unavailable}</p>
-				</div>
-				<div class:list={["ce__geo-col", { "is-active": !selected && Boolean(filters.hood) }]}>
-					<p class="ce__geo-label ca-mono">{labels.city} · {cityName}</p>
-					<p class="ce__geo-value ce__geo-value--small ca-num">{geoCity?.medianDisplay ?? labels.unavailable}</p>
-					<p class="ce__geo-meta ca-mono">{geoCity?.sample}</p>
-					<p class="ce__geo-meta ca-mono">{geoCity?.exclusionText}</p>
-					<p class="ce__geo-meta ca-mono">{geoCity?.asOfDisplay ? `${labels.sourcePeriod} ${geoCity.asOfDisplay}` : labels.unavailable}</p>
-				</div>
-				{filters.hood || selected ? (
-					<div class:list={["ce__geo-col", { "is-active": Boolean(filters.hood) && !selected }]}>
-						<p class="ce__geo-label ca-mono">{labels.neighbourhood} · {geoHood?.label ?? hoodLabel ?? ""}</p>
-						<p class="ce__geo-value ce__geo-value--small ca-num">{geoHood?.medianDisplay ?? labels.unavailable}</p>
-						<p class="ce__geo-meta ca-mono">{geoHood?.sample}</p>
-						<p class="ce__geo-meta ca-mono">{geoHood?.exclusionText}</p>
-						<p class="ce__geo-meta ca-mono">{geoHood?.asOfDisplay ? `${labels.sourcePeriod} ${geoHood.asOfDisplay}` : labels.unavailable}</p>
-					</div>
-				) : (
-					<div class="ce__geo-col">
-						<p class="ce__geo-label ca-mono">{labels.neighbourhood}</p>
-						<p class="ce__geo-meta ca-mono">{es ? "Elige una colonia para ver su cobertura." : "Choose a neighbourhood to see its coverage."}</p>
-					</div>
-				)}
-			</div>
-		</aside>
+		</div>
 		</div>
 	</div>
 
