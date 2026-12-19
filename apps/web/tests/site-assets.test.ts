@@ -14,12 +14,15 @@ import {
   completeMultipartUpload,
   enterStagingUpload,
   headStagedAsset,
+  missingStagedAssets,
   putStagedAssetSingle,
   resetStagingLimits,
   startMultipartUpload,
   uploadMultipartPart,
   type SiteAssetsDeps,
 } from "@/lib/site-assets";
+import { readStagedBytes } from "@/lib/site-staged-bytes";
+import { testDatabase } from "./fixtures/fake-d1";
 
 const ACCOUNT = "a56e5e6ad51b52baa84d4c88a26c2161";
 const BUCKET = "wh-site-site-1-media";
@@ -35,6 +38,7 @@ beforeAll(async () => {
 
 type World = {
   objects: Map<string, Uint8Array>;
+  listCalls: number;
   remoteUploads: Map<string, { key: string; parts: Map<number, Uint8Array>; aborted: boolean }>;
   partCalls: number;
   fetcher: typeof fetch;
@@ -51,7 +55,7 @@ async function readBody(init: RequestInit | undefined): Promise<Uint8Array> {
 function makeWorld(): World {
   const objects = new Map<string, Uint8Array>();
   const remoteUploads = new Map<string, { key: string; parts: Map<number, Uint8Array>; aborted: boolean }>();
-  const world: World = { objects, remoteUploads, partCalls: 0, fetcher: undefined as unknown as typeof fetch };
+  const world: World = { objects, listCalls: 0, remoteUploads, partCalls: 0, fetcher: undefined as unknown as typeof fetch };
   let uploadCounter = 0;
 
   world.fetcher = (async (input: string | URL | Request, init?: RequestInit) => {
@@ -61,6 +65,7 @@ function makeWorld(): World {
     if (url.hostname === "api.cloudflare.com") {
       const base = `/client/v4/accounts/${ACCOUNT}/r2/buckets/${BUCKET}/objects`;
       if (url.pathname === base && method === "GET") {
+        world.listCalls += 1;
         const prefix = url.searchParams.get("prefix") ?? "";
         const items = [...objects.entries()]
           .filter(([key]) => key.startsWith(prefix))
@@ -160,6 +165,7 @@ beforeEach(() => {
   world = makeWorld();
   deps = {
     account: { accountId: ACCOUNT, apiToken: "cf-token" },
+    database: testDatabase().database,
     siteId: "site-1",
     jwk,
     fetcher: world.fetcher,
@@ -389,6 +395,69 @@ describe("multipart", () => {
     expect(aborted).toEqual({ ok: true, aborted: true });
     expect(world.remoteUploads.get(started.uploadId)?.aborted).toBe(true);
     expect(world.objects.has(`assets-uploads/${id}.json`)).toBe(false);
+  });
+});
+
+describe("batch presence", () => {
+  it("answers a whole publish from two listings, without a call per blob", async () => {
+    const a = new TextEncoder().encode("already staged");
+    const c = new TextEncoder().encode("staged at another size");
+    seedPresent(blake3RawId(a), a);
+    seedPresent(blake3RawId(c), c);
+    world.objects.set(
+      `assets-meta/${blake3RawId(c)}.json`,
+      new TextEncoder().encode(JSON.stringify({ id: blake3RawId(c), size: 1, uploadedAt: "x" })),
+    );
+    const missingId = blake3RawId(new TextEncoder().encode("never staged"));
+
+    const result = await missingStagedAssets(deps, [
+      { id: blake3RawId(a), size: a.byteLength },
+      { id: missingId, size: 12 },
+      { id: blake3RawId(c), size: 999 },
+      { id: missingId, size: 12 },
+    ]);
+
+    expect(result.missing).toEqual([missingId, blake3RawId(c)]);
+    expect(world.listCalls).toBe(2);
+  });
+
+  it("re-uploads a blob whose metadata write never landed", async () => {
+    const bytes = new TextEncoder().encode("blob without meta");
+    const id = blake3RawId(bytes);
+    world.objects.set(`assets/${id}`, bytes);
+    const result = await missingStagedAssets(deps, [{ id, size: bytes.byteLength }]);
+    expect(result.missing).toEqual([id]);
+  });
+
+  it("resets the staged-bytes counter to the listing it just made", async () => {
+    const first = new TextEncoder().encode("one");
+    const second = new TextEncoder().encode("two two");
+    seedPresent(blake3RawId(first), first);
+    seedPresent(blake3RawId(second), second);
+    await missingStagedAssets(deps, []);
+    expect(await readStagedBytes(deps.database, "site-1")).toBe(first.byteLength + second.byteLength);
+  });
+});
+
+describe("quota from the counter", () => {
+  it("sizes the upload from the counter instead of listing the bucket again", async () => {
+    const first = new TextEncoder().encode("first blob");
+    await putStagedAssetSingle(deps, blake3RawId(first), request("PUT", first, { "content-length": String(first.byteLength) }));
+    const listed = world.listCalls;
+    const second = new TextEncoder().encode("second blob");
+    await putStagedAssetSingle(deps, blake3RawId(second), request("PUT", second, { "content-length": String(second.byteLength) }));
+    expect(world.listCalls).toBe(listed);
+    expect(await readStagedBytes(deps.database, "site-1")).toBe(first.byteLength + second.byteLength);
+  });
+
+  it("skips presence lookups when the batch call already answered them", async () => {
+    const bytes = new TextEncoder().encode("verified blob");
+    const id = blake3RawId(bytes);
+    seedPresent(id, bytes);
+    // `verified` means the caller already knows the blob is missing: the PUT is streamed, not
+    // answered with `alreadyPresent`, and the metadata index is the only other write.
+    const result = await putStagedAssetSingle(deps, id, request("PUT", bytes), { verified: true });
+    expect(result).toEqual({ ok: true, id, size: bytes.byteLength, alreadyPresent: false });
   });
 });
 

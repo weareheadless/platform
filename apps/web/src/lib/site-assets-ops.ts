@@ -7,6 +7,7 @@
  * next to their metadata index entry; release records are kept for rollback and audit.
  */
 import {
+  ASSET_BLOB_PREFIX,
   PLATFORM_IDENTITY,
   assetMetaKey,
   assetReleaseKey,
@@ -40,6 +41,7 @@ import type { D1Database } from "./d1";
 import { all } from "./db";
 import { sitesCloudflare } from "./sites";
 import { releasesStore } from "./site-front";
+import { writeStagedBytes } from "./site-staged-bytes";
 
 type Fetch = typeof fetch;
 
@@ -106,6 +108,7 @@ export async function gcSiteStagedAssets(deps: {
   account: CloudflareAccount;
   signingJwk: SigningJwk;
   siteId: string;
+  database?: D1Database;
   nowMs?: number;
   fetcher?: Fetch;
 }): Promise<SiteGcResult> {
@@ -170,6 +173,19 @@ export async function gcSiteStagedAssets(deps: {
     await deleteSiteObject(account, bucket, assetUploadKey(upload.id), fetcher).catch(() => undefined);
   }
 
+  // The staged-bytes counter follows what the site actually holds: reset it to this listing
+  // minus what was just deleted, so no upload has to list the bucket to answer the quota.
+  if (deps.database) {
+    const deleted = new Set(plan.deleteBlobIds);
+    let kept = 0;
+    for (const object of objectList) {
+      if (!object.key.startsWith(ASSET_BLOB_PREFIX)) continue;
+      if (deleted.has(object.key.slice(ASSET_BLOB_PREFIX.length))) continue;
+      kept += object.size;
+    }
+    await writeStagedBytes(deps.database, siteId, kept).catch(() => undefined);
+  }
+
   return {
     siteId,
     keepReleases: plan.keepReleases,
@@ -217,6 +233,7 @@ export async function sweepSiteStagedAssets(deps: {
         account,
         signingJwk,
         siteId,
+        database: deps.database,
         nowMs: deps.nowMs,
         fetcher: deps.fetcher,
       });

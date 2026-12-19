@@ -42,6 +42,34 @@ export type SiteAssetState = { front: string | null; installedAt?: string };
 
 export type R2ObjectHead = { size: number; etag: string | null; uploaded?: string };
 
+/**
+ * An R2 REST call that answered with a failure.
+ *
+ * The store's rate limit is account-wide (the token is shared by every tenant), so a 429 is not
+ * this site's fault and must reach the caller as "come back later" with the store's own
+ * `Retry-After`, never as an internal error the client cannot retry.
+ */
+export class SiteStorageError extends Error {
+  constructor(
+    readonly status: number,
+    message: string,
+    readonly retryAfterSeconds?: number,
+  ) {
+    super(message);
+    this.name = "SiteStorageError";
+  }
+}
+
+function storageFailure(action: string, response: Response): SiteStorageError {
+  const raw = (response.headers.get("retry-after") ?? "").trim();
+  const seconds = Number(raw);
+  return new SiteStorageError(
+    response.status,
+    `R2 ${action} → ${response.status}`,
+    raw !== "" && Number.isFinite(seconds) && seconds >= 0 ? seconds : undefined,
+  );
+}
+
 function objectUrl(account: CloudflareAccount, bucket: string, key: string): string {
   const encodedKey = key
     .split("/")
@@ -148,7 +176,7 @@ export async function headSiteObject(
     };
   }
   if (response.status === 404) return null;
-  if (!response.ok) throw new Error(`R2 head ${key} → ${response.status}`);
+  if (!response.ok) throw storageFailure(`head ${key}`, response);
   const length = Number(response.headers.get("content-length") ?? "0");
   return { size: Number.isFinite(length) && length >= 0 ? length : 0, etag: response.headers.get("etag") };
 }
@@ -203,7 +231,7 @@ export async function listSiteObjects(
     const response = await fetcher(url, { method: "GET", headers: authHeaders(account) });
     if (!response.ok) {
       await response.body?.cancel?.();
-      throw new Error(`R2 list ${prefix} → ${response.status}`);
+      throw storageFailure(`list ${prefix}`, response);
     }
     const body = (await response.json()) as {
       result?: { key?: unknown; size?: unknown; last_modified?: unknown }[];

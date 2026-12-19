@@ -10,7 +10,11 @@
  * (no D1 migration): assets-meta/<blake3>.json, assets-uploads/<blake3>.json.
  */
 import {
+  ASSET_BLOB_PREFIX,
+  ASSET_META_PREFIX,
   PLATFORM_IDENTITY,
+  SITE_STAGING_MAX_ACCOUNT_CONCURRENT,
+  SiteStorageError,
   createBlake3Raw,
   deleteSiteObject,
   deleteUploadSession,
@@ -19,6 +23,7 @@ import {
   listSiteObjects,
   MAX_BLOB_BYTES,
   MAX_SINGLE_UPLOAD_BYTES,
+  MAX_STAGED_ENTRIES,
   PART_SIZE_BYTES,
   SITE_STAGING_MAX_CONCURRENT,
   SITE_STAGING_QUOTA_BYTES,
@@ -38,23 +43,40 @@ import {
   type StoredUploadSession,
 } from "@platform/sites";
 
+import type { D1Database } from "./d1";
+import { addStagedBytes, readStagedBytes, writeStagedBytes } from "./site-staged-bytes";
+
 export class SiteAssetsError extends Error {
   constructor(
     readonly status: number,
     readonly code: string,
     message?: string,
+    readonly retryAfterSeconds?: number,
   ) {
     super(message ?? code);
     this.name = "SiteAssetsError";
   }
 }
 
-const fail = (status: number, code: string, message?: string): never => {
-  throw new SiteAssetsError(status, code, message);
+const fail = (status: number, code: string, message?: string, retryAfterSeconds?: number): never => {
+  throw new SiteAssetsError(status, code, message, retryAfterSeconds);
 };
+
+/**
+ * Map an object-store failure onto the staging vocabulary: the store's account-wide rate limit
+ * becomes a retryable `429 busy` with the store's own `Retry-After`, everything else a `502`.
+ */
+export function storageFailure(error: unknown): SiteAssetsError | null {
+  if (!(error instanceof SiteStorageError)) return null;
+  if (error.status === 429) {
+    return new SiteAssetsError(429, "busy", "the object store is rate limiting this account; retry later", error.retryAfterSeconds);
+  }
+  return new SiteAssetsError(502, "storage_unavailable", error.message);
+}
 
 export type SiteAssetsDeps = {
   account: CloudflareAccount;
+  database: D1Database;
   siteId: string;
   jwk: SigningJwk;
   fetcher?: typeof fetch;
@@ -71,11 +93,13 @@ const bucketOf = (deps: SiteAssetsDeps): string => siteNames(deps.siteId).bucket
 
 const rateEvents = new Map<string, number[]>();
 const activeUploads = new Map<string, number>();
+let activeAccountUploads = 0;
 
 /** Tests: forget in-memory limits. */
 export function resetStagingLimits(): void {
   rateEvents.clear();
   activeUploads.clear();
+  activeAccountUploads = 0;
 }
 
 /** Count one staging request; refuses once the site reaches its per-minute rate. */
@@ -90,34 +114,66 @@ export function checkStagingRate(siteId: string, nowMs = Date.now()): void {
   rateEvents.set(siteId, events);
 }
 
-/** Hold one upload slot for the site while a blob streams; the returned release is idempotent. */
+/**
+ * Hold one upload slot while a blob streams; the returned release is idempotent.
+ *
+ * Two limits apply: the site's own slots, and the account's — every site's staging shares one R2
+ * token and one rate limit, so a site already at its ceiling cannot also take the capacity
+ * another site's publish needs.
+ */
 export function enterStagingUpload(siteId: string): () => void {
   const current = activeUploads.get(siteId) ?? 0;
   if (current >= SITE_STAGING_MAX_CONCURRENT) {
     fail(429, "concurrency_limited", "this site already has the maximum number of staged uploads in flight");
   }
+  if (activeAccountUploads >= SITE_STAGING_MAX_ACCOUNT_CONCURRENT) {
+    fail(429, "busy", "the account's staged upload slots are all in use; retry shortly", 1);
+  }
   activeUploads.set(siteId, current + 1);
+  activeAccountUploads += 1;
   let released = false;
   return () => {
     if (released) return;
     released = true;
+    activeAccountUploads = Math.max(0, activeAccountUploads - 1);
     const next = (activeUploads.get(siteId) ?? 1) - 1;
     if (next <= 0) activeUploads.delete(siteId);
     else activeUploads.set(siteId, next);
   };
 }
 
-/** Bytes currently under `assets/` in the site's bucket (the staging quota base). */
+/** Bytes currently under `assets/` in the site's bucket, from a listing (the slow, exact answer). */
+export async function reconcileStagedBytes(deps: SiteAssetsDeps): Promise<number> {
+  const objects = await listed(() => listSiteObjects(deps.account, bucketOf(deps), ASSET_BLOB_PREFIX, fetchOf(deps)));
+  return writeStagedBytes(deps.database, deps.siteId, objects.reduce((sum, object) => sum + object.size, 0));
+}
+
+/**
+ * Bytes currently staged for this site, from the counter.
+ *
+ * The upload path never lists the bucket: the counter is authoritative between the batch
+ * presence call and the retention pass, both of which reset it to an exact listing.
+ */
 export async function stagedBytes(deps: SiteAssetsDeps): Promise<number> {
-  const objects = await listSiteObjects(deps.account, bucketOf(deps), "assets/", fetchOf(deps));
-  return objects.reduce((sum, object) => sum + object.size, 0);
+  const recorded = await readStagedBytes(deps.database, deps.siteId);
+  if (recorded !== null) return recorded;
+  return reconcileStagedBytes(deps);
 }
 
 async function checkQuota(deps: SiteAssetsDeps, incoming: number): Promise<void> {
-  const used = await stagedBytes(deps);
+  let used = await stagedBytes(deps);
   if (used + incoming > SITE_STAGING_QUOTA_BYTES) {
-    fail(413, "quota_exceeded", "this site's staged asset quota would be exceeded");
+    // The counter can lag the bucket after a failed publish; one listing decides.
+    used = await reconcileStagedBytes(deps);
+    if (used + incoming > SITE_STAGING_QUOTA_BYTES) {
+      fail(413, "quota_exceeded", "this site's staged asset quota would be exceeded");
+    }
   }
+}
+
+/** One staged blob is now in the bucket: count it and return the site's running total. */
+async function recordStaged(deps: SiteAssetsDeps, size: number): Promise<number> {
+  return addStagedBytes(deps.database, deps.siteId, size);
 }
 
 async function presentMeta(deps: SiteAssetsDeps, id: string): Promise<{ id: string; size: number } | null> {
@@ -173,19 +229,92 @@ export async function headStagedAsset(deps: SiteAssetsDeps, id: string): Promise
   return meta ? { present: true, size: meta.size } : { present: false };
 }
 
+// --- batch presence: which of a publish's blobs are missing? -----------------------------------
+
+export type MissingAssetEntry = { id: string; size: number };
+
+/** One object listing, with the store's own 429 surfaced as a retryable `busy` rather than a 500. */
+async function listed<T>(call: () => Promise<T>): Promise<T> {
+  try {
+    return await call();
+  } catch (error) {
+    const mapped = storageFailure(error);
+    if (mapped) throw mapped;
+    throw error;
+  }
+}
+
+/**
+ * Answer "which of these blobs are not staged yet?" for a whole publish in one pass.
+ *
+ * The upload path used to ask the store per blob — a paginated listing for the quota, a metadata
+ * GET and an object HEAD for presence — thousands of API calls for one large front, against an
+ * account-wide store rate limit. This call lists the site's `assets/` and `assets-meta/` prefixes
+ * once, answers presence for every id, and resets the staged-bytes counter to the exact listing.
+ *
+ * A blob counts as present only when the object exists at the declared size *and* its metadata
+ * entry does: a crash between the blob write and the metadata write is a re-upload, not a
+ * release that fails presence at install time.
+ */
+export async function missingStagedAssets(
+  deps: SiteAssetsDeps,
+  entries: MissingAssetEntry[],
+): Promise<{ missing: string[] }> {
+  if (entries.length > MAX_STAGED_ENTRIES) {
+    fail(413, "too_many_entries", "a batch presence request covers at most 20000 blobs");
+  }
+  const fetcher = fetchOf(deps);
+  const bucket = bucketOf(deps);
+  const blobs = await listed(() => listSiteObjects(deps.account, bucket, ASSET_BLOB_PREFIX, fetcher));
+  const metas = await listed(() => listSiteObjects(deps.account, bucket, ASSET_META_PREFIX, fetcher));
+
+  const stagedSizes = new Map<string, number>();
+  let total = 0;
+  for (const object of blobs) {
+    if (!object.key.startsWith(ASSET_BLOB_PREFIX)) continue;
+    stagedSizes.set(object.key.slice(ASSET_BLOB_PREFIX.length), object.size);
+    total += object.size;
+  }
+  const indexed = new Set<string>();
+  for (const object of metas) {
+    if (!object.key.startsWith(ASSET_META_PREFIX) || !object.key.endsWith(".json")) continue;
+    indexed.add(object.key.slice(ASSET_META_PREFIX.length, -".json".length));
+  }
+
+  const seen = new Set<string>();
+  const missing: string[] = [];
+  for (const entry of entries) {
+    if (seen.has(entry.id)) continue;
+    seen.add(entry.id);
+    if (stagedSizes.get(entry.id) !== entry.size || !indexed.has(entry.id)) missing.push(entry.id);
+  }
+  // This listing is exact, so the counter starts from it (the retention pass keeps it honest).
+  await writeStagedBytes(deps.database, deps.siteId, total);
+  return { missing };
+}
+
 // --- single streamed PUT (<= 16 MiB) ----------------------------------------------------------
 
 export type SinglePutResult = { ok: true; id: string; size: number; alreadyPresent: boolean };
 
-export async function putStagedAssetSingle(deps: SiteAssetsDeps, id: string, request: Request): Promise<SinglePutResult> {
+export async function putStagedAssetSingle(
+  deps: SiteAssetsDeps,
+  id: string,
+  request: Request,
+  options: { verified?: boolean } = {},
+): Promise<SinglePutResult> {
   if (!acceptsBlake3RawId(id)) fail(400, "invalid_id");
   const fetcher = fetchOf(deps);
   const bucket = bucketOf(deps);
 
-  const existing = await presentMeta(deps, id);
-  if (existing) {
-    await request.body?.cancel?.();
-    return { ok: true, id, size: existing.size, alreadyPresent: true };
+  // The batch presence call already answered "is this staged?" for the whole publish, so a
+  // caller that says `verified` skips the per-blob metadata GET and object HEAD entirely.
+  if (!options.verified) {
+    const existing = await presentMeta(deps, id);
+    if (existing) {
+      await request.body?.cancel?.();
+      return { ok: true, id, size: existing.size, alreadyPresent: true };
+    }
   }
 
   const declaredHeader = request.headers.get("content-length");
@@ -251,8 +380,11 @@ export async function putStagedAssetSingle(deps: SiteAssetsDeps, id: string, req
     await deleteSiteObject(deps.account, bucket, assetBlobKey(id), fetcher).catch(() => undefined);
     fail(400, "size_mismatch", "the streamed size does not match the declared content-length");
   }
-  const used = await stagedBytes(deps);
+  // The counter is the quota's base (no listing on the hot path): count this blob, and remove it
+  // again if the site would go over — metadata is only written once the blob is accepted.
+  const used = await recordStaged(deps, size);
   if (used > SITE_STAGING_QUOTA_BYTES) {
+    await addStagedBytes(deps.database, deps.siteId, -size).catch(() => undefined);
     await deleteSiteObject(deps.account, bucket, assetBlobKey(id), fetcher).catch(() => undefined);
     fail(413, "quota_exceeded", "this site's staged asset quota would be exceeded");
   }
@@ -491,6 +623,13 @@ export async function completeMultipartUpload(
     await deleteSiteObject(deps.account, bucket, assetBlobKey(id), fetcher).catch(() => undefined);
     await deleteUploadSession(deps.account, bucket, id, fetcher).catch(() => undefined);
     fail(422, "hash_mismatch", "the completed object does not hash to the requested blake3 id and size");
+  }
+  const used = await recordStaged(deps, session!.size);
+  if (used > SITE_STAGING_QUOTA_BYTES) {
+    await addStagedBytes(deps.database, deps.siteId, -session!.size).catch(() => undefined);
+    await deleteSiteObject(deps.account, bucket, assetBlobKey(id), fetcher).catch(() => undefined);
+    await deleteUploadSession(deps.account, bucket, id, fetcher).catch(() => undefined);
+    fail(413, "quota_exceeded", "this site's staged asset quota would be exceeded");
   }
   await writeAssetMeta(deps.account, bucket, { id, size: session!.size, uploadedAt: new Date(nowOf(deps)).toISOString() }, fetcher);
   await deleteUploadSession(deps.account, bucket, id, fetcher).catch(() => undefined);

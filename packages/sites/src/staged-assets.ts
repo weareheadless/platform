@@ -27,6 +27,13 @@ export const SITE_STAGING_QUOTA_BYTES = 1024 * 1024 * 1024;
 export const SITE_STAGING_RATE_LIMIT = 600;
 export const SITE_STAGING_RATE_WINDOW_MS = 60_000;
 export const SITE_STAGING_MAX_CONCURRENT = 8;
+/**
+ * Staging slots for the whole account, not one site.
+ *
+ * Every site's staging writes share one R2 API token and therefore one rate limit; a site that
+ * fills its own eight slots must not also take the capacity another site's publish needs.
+ */
+export const SITE_STAGING_MAX_ACCOUNT_CONCURRENT = 24;
 /** The container publishes inline up to this many asset bytes, staged above it. */
 export const INLINE_FRONT_LIMIT_BYTES = 8 * 1024 * 1024;
 /** Retention: current + the last 10 releases, blobs untouched for 14 days, uploads idle 24 h. */
