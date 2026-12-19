@@ -105,10 +105,6 @@ export async function getSiteSettings(): Promise<SiteSettings> {
 export async function getSiteSettingsWithCacheHint() {
 	return { data: await getSiteSettings(), cacheHint: NO_HINT };
 }
-export async function getMenuWithCacheHint(name: string) {
-	const { menus } = await siteOnce<{ menus: Record<string, Menu | null> }>();
-	return { data: menus[name] ?? null, cacheHint: NO_HINT };
-}
 
 export async function getEmDashEntry<T = Record<string, any>>(collection: string, slug: string, options: EntryOptions = {}) {
 	refuseForbiddenCollection("getEmDashEntry", collection);

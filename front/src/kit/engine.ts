@@ -45,13 +45,16 @@ export async function v1<T>(fn: string, args: Record<string, unknown> = {}): Pro
 }
 
 /**
- * The site's settings and all its menus, asked once per request: every component that needs a
- * setting or a menu shares one answer. Keyed by the request's engine handle, which the composed
- * Worker sets for each request.
+ * The site's settings, asked once per request: every component that needs one shares the answer.
+ * Keyed by the request's engine handle, which the composed Worker sets for each request.
+ *
+ * No menus are asked for (SITE-STANDARD rule 2): the header and footer links are the site's own
+ * code (`SITE_CONFIG.menus`), so a standard front has no reason to read a CMS menu. Asking for
+ * one would make the CMS the source of navigation again.
  */
 const siteAnswers = new WeakMap<EngineFetch, Promise<unknown>>();
 export async function siteOnce<T>(): Promise<T> {
 	const handle = await engineFor();
-	if (!siteAnswers.has(handle)) siteAnswers.set(handle, call<T>(handle, "site", { menus: "all" }));
+	if (!siteAnswers.has(handle)) siteAnswers.set(handle, call<T>(handle, "site", {}));
 	return siteAnswers.get(handle) as Promise<T>;
 }

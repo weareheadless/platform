@@ -60,12 +60,18 @@ const DEVELOPMENT_ONLY = ["WH_DEV_FIXTURE_MARKER", "virtual:wh-review-content"];
  * `entry`/`entries` call with `collection: "theme"`, and so on). The pattern names the call and
  * the collection, so incidental strings in page copy (a block field called "code") are not
  * mistaken for a read.
+ *
+ * Navigation is the site's code too (rule 2: menus live in `SITE_CONFIG.menus`), so a standard
+ * front must not ask the `site` call for menus either — `menus: "all"` is a CMS menu read.
  */
 export const FORBIDDEN_CMS_READS: readonly RegExp[] = [
 	/\bgetEmDashEntry\s*\(\s*["'`](pages|theme|code)["'`]/g,
 	/\bgetEmDashCollection\s*\(\s*["'`](pages|theme|code)["'`]/g,
 	/\bv1\s*\(\s*["'`](?:entry|entries)["'`]\s*,\s*\{[^}]{0,240}\bcollection\s*:\s*["'`](pages|theme|code)["'`]/g,
 	/\bcollection\s*:\s*["'`](pages|theme|code)["'`][^}]{0,240}\bfn\s*:\s*["'`](?:entry|entries)["'`]/g,
+	/\bgetMenu(?:WithCacheHint)?\s*\(/g,
+	/\bmenus\s*:\s*["'`]all["'`]/g,
+	/\bv1\s*\(\s*["'`]site["'`][^}]{0,240}\bmenus\s*:\s*\[/g,
 ];
 
 export function findForbiddenCmsReads(modules: Record<string, string>): { module: string; match: string }[] {
