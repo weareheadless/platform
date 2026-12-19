@@ -137,9 +137,9 @@ const SAFE_MISSING_COMPANION_MESSAGE = "market intelligence companion is not ava
 
 const INDEPENDENT_RUN_ID = "run_api_fixture_findings_independent_provenance";
 const INDEPENDENT_FIXTURE_SHA256 =
-  "0e5dcefc7e6edf4b2892128a4084904998a0f052b03b69db4d85f44efd4766ab";
+  "ed3a132e525c932df7de9147fe2dd1d074154d38ca88f087fc2ee9f62e393678";
 const INDEPENDENT_COMPANION_DIGEST =
-  "sha256:6aede16e4613bb855c99fc374460c0ff14bb9f65724dbbede7454024e35f9490";
+  "sha256:e9aa95c17b600100f8f0cde781b637cba524f961ba61861d509048d0793f157c";
 const INDEPENDENT_LEGACY_DIGEST =
   "sha256:f4123fc2ce5de0fc2939253d91187be3af44a2ada9726e62a319424319266c36";
 const INDEPENDENT_TOPIC_IDENTITY = "cinderport:commercial-berthing-fees:2027";
@@ -158,10 +158,10 @@ const INDEPENDENT_UNRESOLVED_EDGE =
  * the handoff or request.
  */
 const TRUSTED_COMPANION_DIGESTS: Record<FixtureScenario, string | null> = {
-  findings: "sha256:8fedc9869fcd2797b5fbbf504405cd663d5f6a14ceef9428140e64a97be380ef",
+  findings: "sha256:8be59406f47d607804c2968d0777695929354c1cb16aba2e719d08da0a3eee3d",
   findings_independent_provenance: INDEPENDENT_COMPANION_DIGEST,
-  needs_research: "sha256:fdcb41958503572043cbfb17695444b0dbfa488cad0ff00e40bff85ad6b67671",
-  no_material_change: "sha256:07e8a963c4f1877e6dd5a44ec5733a80b47fa0fc7d173d1859e22a0139cef16a",
+  needs_research: "sha256:c2994c425993f805ad43a82373227cd3d5afe648f9e552d1d58f82084bc90a90",
+  no_material_change: "sha256:15e3d170bbd069a1896fb91b9ec006d2a286702398b561091a49525b0d36e18f",
   missing_companion: null,
 };
 

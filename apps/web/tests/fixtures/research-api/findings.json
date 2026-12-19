@@ -167,6 +167,16 @@
           "ev_4817c55d6864db8b"
         ]
       },
+      "searchDemand": {
+        "status": "unavailable",
+        "source": "crawlseo",
+        "projectId": null,
+        "siteId": null,
+        "readAt": "2027-04-05T09:00:00.000Z",
+        "reason": "not_configured",
+        "truncated": false,
+        "opportunities": []
+      },
       "readSources": [
         {
           "ref": "ev_4817c55d6864db8b",

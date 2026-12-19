@@ -236,6 +236,87 @@ const readSourceSchema = z.strictObject({
   selection: readSourceSelectionSchema.optional(),
 });
 
+const searchDemandStatusSchema = z.enum(["available", "unavailable", "not_mapped"]);
+
+const searchDemandEvidenceSchema = z.strictObject({
+  query: z.string().min(1).max(2000),
+  impressions: z.number().int().min(0),
+  clicks: z.number().int().min(0),
+  position: z.number().finite().nullable(),
+  windowDays: z.number().int().min(1),
+});
+
+const searchDemandOpportunitySchema = z.strictObject({
+  id: identifierSchema,
+  title: z.string().max(2000),
+  summary: z.string().max(8000).nullable(),
+  type: z.string().max(200).nullable(),
+  status: z.string().min(1).max(60),
+  pageUrl: z.string().max(2000).nullable(),
+  newPage: z.boolean().nullable(),
+  action: z.string().max(4000).nullable(),
+  successMeasure: z.string().max(4000).nullable(),
+  decisionReady: z.boolean(),
+  evidenceClass: z.string().max(100).nullable().optional(),
+  score: z.number().finite().nullable().optional(),
+  queries: z.array(z.string().max(2000)).max(200).optional(),
+  evidence: searchDemandEvidenceSchema.nullable().optional(),
+  firstDetectedAt: timestampSchema.nullable().optional(),
+  updatedAt: timestampSchema.nullable().optional(),
+});
+
+const searchDemandSchema = z
+  .strictObject({
+    status: searchDemandStatusSchema,
+    source: z.literal("crawlseo"),
+    projectId: identifierSchema.nullable(),
+    siteId: identifierSchema.nullable(),
+    readAt: timestampSchema,
+    reason: z.string().min(1).max(500).nullable(),
+    truncated: z.boolean(),
+    opportunities: z.array(searchDemandOpportunitySchema).max(50),
+  })
+  .superRefine((demand, context) => {
+    if (demand.status === "available") {
+      if (demand.reason !== null) {
+        context.addIssue({
+          code: "custom",
+          path: ["reason"],
+          message: "available search demand must not carry an unavailable reason",
+        });
+      }
+      return;
+    }
+    if (demand.reason === null) {
+      context.addIssue({
+        code: "custom",
+        path: ["reason"],
+        message: "unavailable or not_mapped search demand must record its reason",
+      });
+    }
+    if (demand.opportunities.length > 0) {
+      context.addIssue({
+        code: "custom",
+        path: ["opportunities"],
+        message: "unavailable or not_mapped search demand cannot carry opportunities",
+      });
+    }
+    if (demand.truncated) {
+      context.addIssue({
+        code: "custom",
+        path: ["truncated"],
+        message: "unavailable or not_mapped search demand cannot be truncated",
+      });
+    }
+    if (demand.status === "not_mapped" && (demand.projectId !== null || demand.siteId !== null)) {
+      context.addIssue({
+        code: "custom",
+        path: ["projectId"],
+        message: "not_mapped search demand cannot name a project or site",
+      });
+    }
+  });
+
 const missingCompanionErrorSchema = z.strictObject({
   schemaVersion: z.literal("error/1"),
   error: z.strictObject({
@@ -254,6 +335,7 @@ const marketIntelligenceEnvelopeSchema = z.strictObject({
   assignment: assignmentSchema,
   investigation: investigationSchema,
   report: reportSchema.nullable(),
+  searchDemand: searchDemandSchema.optional(),
   readSources: z.array(readSourceSchema).max(100),
 });
 

@@ -14,7 +14,8 @@ import {
  * Offline consumer proof against the provider's synthetic API captures.
  *
  * The four JSON files under `tests/fixtures/research-api` are verbatim copies from
- * evidence-provider commit 0708936 (`fixtures/research-api`). They are served through an
+ * evidence-provider commit 0708936 (`fixtures/research-api`), with the optional
+ * `searchDemand` field from the current provider companion shape. They are served through an
  * in-process fetch double: no network, no research start, no POST and no retry. The provider
  * itself is not imported or started.
  */
@@ -128,9 +129,9 @@ const SCENARIOS: FixtureScenario[] = [
   "missing_companion",
 ];
 const FIXTURE_SHA256: Record<FixtureScenario, string> = {
-  findings: "935d2be029de57b857d125c8496fbd40cb110f3960aa72a46f7198d010adab70",
-  no_material_change: "9ea19eb0f8117daf5b3f8cb0514d5c9d9610d5fdf58368ecf219dab02190732f",
-  needs_research: "cb051c36b9c5e3e56952812b50e0aeac6a1c707b615fd31d99c4f69989f55ec5",
+  findings: "294105a3d3cc8c6fe8f99ae88f764d0b73b3386ca00cce5fc2236858d18012f3",
+  no_material_change: "bd65b67da0e191485c91f0b81b0485370d2ec76883e055775350c5759997711b",
+  needs_research: "e8a6a97f6d248bb4a6542c4887b2538bbd7770dcca44c3fbcd4bda130d52a16e",
   missing_companion: "4f8775a3691dd396db6b62d79de18535d69abfc84c6eb8f363d872b8fef1a850",
 };
 
@@ -567,6 +568,101 @@ describe("market-intelligence consumer against provider captures (evidence-provi
     );
     expect(unconfigured).toMatchObject({ state: "unavailable", code: "evidence_provider_not_configured" });
     expect(unconfiguredServe.requests).toHaveLength(0);
+  });
+
+  it("accepts optional provider searchDemand and rejects malformed demand", async () => {
+    const findings = loadFixture("findings");
+    const expected = expectedFor(findings);
+    const demand = {
+      status: "available",
+      source: "crawlseo",
+      projectId: "proj_northport",
+      siteId: "s_api_fixture",
+      readAt: "2027-04-05T09:00:00.000Z",
+      reason: null,
+      truncated: false,
+      opportunities: [
+        {
+          id: "opp_fee_gap",
+          title: "Measured demand for the town-centre stall fee",
+          summary: "Searchers ask the revised fee and the published page omits it.",
+          type: "content_gap",
+          status: "new",
+          pageUrl: "https://northport.example/guides/fees",
+          newPage: false,
+          action: "Publish the confirmed fee and effective date.",
+          successMeasure: "Impressions and clicks on the fee guide.",
+          decisionReady: true,
+          evidenceClass: "measured",
+          score: 82.5,
+          queries: ["northport market stall fee"],
+          evidence: {
+            query: "northport market stall fee",
+            impressions: 1200,
+            clicks: 14,
+            position: 6.5,
+            windowDays: 28,
+          },
+          firstDetectedAt: "2027-01-02T00:00:00.000Z",
+          updatedAt: "2027-01-14T00:00:00.000Z",
+        },
+      ],
+    };
+    const withDemand = structuredClone(findings);
+    (companionOf(withDemand) as unknown as Record<string, unknown>)["searchDemand"] = demand;
+    const valid = await validateMarketIntelligencePair({
+      expected,
+      legacy: withDemand.legacy.body,
+      companion: withDemand.companion.body,
+    });
+    expect(valid.state).toBe("findings");
+
+    const withoutDemand = structuredClone(findings);
+    delete (companionOf(withoutDemand) as unknown as Record<string, unknown>)["searchDemand"];
+    const optional = await validateMarketIntelligencePair({
+      expected,
+      legacy: withoutDemand.legacy.body,
+      companion: withoutDemand.companion.body,
+    });
+    expect(optional.state).toBe("findings");
+
+    const mutations: Array<(body: Record<string, unknown>) => void> = [
+      (body) => {
+        body["searchDemand"] = { ...demand, reason: "should-be-null" };
+      },
+      (body) => {
+        body["searchDemand"] = {
+          ...demand,
+          opportunities: [{ ...demand.opportunities[0], extra: true }],
+        };
+      },
+      (body) => {
+        body["searchDemand"] = {
+          ...demand,
+          status: "unavailable",
+          reason: "not_configured",
+        };
+      },
+      (body) => {
+        body["searchDemand"] = {
+          ...demand,
+          status: "not_mapped",
+          reason: "project_not_mapped",
+          projectId: "proj_x",
+          opportunities: [],
+        };
+      },
+    ];
+    for (const mutate of mutations) {
+      const invalid = structuredClone(findings);
+      mutate(companionOf(invalid) as unknown as Record<string, unknown>);
+      const result = await validateMarketIntelligencePair({
+        expected,
+        legacy: invalid.legacy.body,
+        companion: invalid.companion.body,
+      });
+      expect(result).toMatchObject({ state: "unavailable", code: "market_intelligence_invalid" });
+    }
   });
 
   it("rejects malformed responses, provider errors and transport failures with no retries", async () => {

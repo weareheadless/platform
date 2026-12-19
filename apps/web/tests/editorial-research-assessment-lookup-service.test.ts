@@ -29,7 +29,7 @@ const ASSIGNMENT_ID = "post_api_fixture_independent";
 const TOPIC_IDENTITY = "cinderport:inner-harbour-berthing-fees:2027";
 const QUESTION =
   "What changed in Cinderport inner harbour commercial berthing fees for independent cargo barge operators from May 2027, and what should they budget for?";
-const COMPANION_DIGEST = "sha256:6aede16e4613bb855c99fc374460c0ff14bb9f65724dbbede7454024e35f9490";
+const COMPANION_DIGEST = "sha256:e9aa95c17b600100f8f0cde781b637cba524f961ba61861d509048d0793f157c";
 const COVERAGE_SNAPSHOT_ID = "cov_cinderport_1";
 const COVERAGE_REVISION = "cov_rev_1";
 const COVERAGE_OBSERVED = "2027-04-05T09:30:00Z";

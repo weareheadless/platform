@@ -8,7 +8,8 @@ These five JSON files are verbatim copies of the synthetic response captures in
 - `findings_independent_provenance.json`: copied byte-identically from commit `37fc358`
   (`Add independent-provenance API fixture`).
 
-They are test data only. They are served by an in-process fetch double: no
+Each companion body also carries the optional `searchDemand` field matching the
+provider's strict shape. They are test data only. They are served by an in-process fetch double: no
 network request, research start, POST or provider code is used. The captured
 bodies are the provider's authenticated `GET /v1/research-runs/:id` legacy
 `research-run/1` response and the explicit `view=market-intelligence` companion

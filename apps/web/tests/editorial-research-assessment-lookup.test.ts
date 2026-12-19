@@ -60,7 +60,7 @@ const OTHER_TENANT = "other_tenant";
 const SITE = "s_api_fixture";
 const INDEPENDENT_RUN_ID = "run_api_fixture_findings_independent_provenance";
 const INDEPENDENT_FIXTURE_SHA256 =
-  "0e5dcefc7e6edf4b2892128a4084904998a0f052b03b69db4d85f44efd4766ab";
+  "ed3a132e525c932df7de9147fe2dd1d074154d38ca88f087fc2ee9f62e393678";
 const PROFILE_ID = "p_cinderport_desk";
 const PROFILE_REVISION = 4;
 const PROFILE_HASH = "sha256:a1c07953f5df8cab7a662e75146056db112353fd48c48898be85f3ef4ed427d9";
@@ -68,7 +68,7 @@ const ASSIGNMENT_ID = "post_api_fixture_independent";
 const TOPIC_IDENTITY = "cinderport:inner-harbour-berthing-fees:2027";
 const QUESTION =
   "What changed in Cinderport inner harbour commercial berthing fees for independent cargo barge operators from May 2027, and what should they budget for?";
-const COMPANION_DIGEST = "sha256:6aede16e4613bb855c99fc374460c0ff14bb9f65724dbbede7454024e35f9490";
+const COMPANION_DIGEST = "sha256:e9aa95c17b600100f8f0cde781b637cba524f961ba61861d509048d0793f157c";
 const LEGACY_DIGEST = "sha256:f4123fc2ce5de0fc2939253d91187be3af44a2ada9726e62a319424319266c36";
 const FINDING_KEY = "mkt_find:0f70465864574202efa1b132";
 const FINDING_VALUE =
