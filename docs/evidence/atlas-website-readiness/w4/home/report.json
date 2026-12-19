@@ -1,0 +1,778 @@
+{
+  "base": "http://127.0.0.1:4349",
+  "passed": 27,
+  "total": 27,
+  "results": [
+    {
+      "ok": true,
+      "label": "desktop home mounts the world without a press",
+      "detail": "ce is-sheet-ready is-opening is-world-live live@406ms"
+    },
+    {
+      "ok": true,
+      "label": "desktop home plays the bounded opening on first visit",
+      "detail": "starting@492ms → running@1501ms → running@7742ms → done@17902ms"
+    },
+    {
+      "ok": true,
+      "label": "desktop opening settles",
+      "detail": "done"
+    },
+    {
+      "ok": true,
+      "label": "desktop home has one h1, the modelled town",
+      "detail": "[\"Tulum\"]"
+    },
+    {
+      "ok": true,
+      "label": "picker: Tulum enters in place, other lead towns are catalogue links",
+      "detail": "[\"Tulum145 listings · miniature\",\"Playa del Carmen102 listings · catalogue only\",\"Cancun8 listings · catalogue only\",\"Puerto Morelos8 listings · catalogue only\"]"
+    },
+    {
+      "ok": true,
+      "label": "dashboard renders listings and the asking-price comparison",
+      "detail": "rows=12 compare=2"
+    },
+    {
+      "ok": true,
+      "label": "choosing Tulum keeps the city scope live in place",
+      "detail": "ce is-sheet-ready is-world-live selected="
+    },
+    {
+      "ok": true,
+      "label": "a listing opens in the panel with facts and a detail link",
+      "detail": "selected=xacte facts=2 href=/listings/xacte"
+    },
+    {
+      "ok": true,
+      "label": "detail page keeps one h1 and no world payload",
+      "detail": "{\"path\":\"/listings/xacte\",\"h1\":[\"Xacte\"],\"worldNodes\":0,\"returnHref\":\"/explore?city=tulum&dev=xacte\"}"
+    },
+    {
+      "ok": true,
+      "label": "desktop home has no page errors",
+      "detail": ""
+    },
+    {
+      "ok": true,
+      "label": "390px home mounts the world with no horizontal overflow",
+      "detail": "overflow=0"
+    },
+    {
+      "ok": true,
+      "label": "390px sheet shows the picker and city panel in the first sheet",
+      "detail": "subject=381px"
+    },
+    {
+      "ok": true,
+      "label": "390px: a listing opens in the sheet with facts",
+      "detail": "selected=xacte"
+    },
+    {
+      "ok": true,
+      "label": "390px listing state has no horizontal overflow",
+      "detail": "overflow=0"
+    },
+    {
+      "ok": true,
+      "label": "390px home has no page errors",
+      "detail": ""
+    },
+    {
+      "ok": true,
+      "label": "ES home: one h1 and html lang=es",
+      "detail": "{\"lang\":\"es\",\"h1\":[\"Tulum\"]}"
+    },
+    {
+      "ok": true,
+      "label": "ES picker localized",
+      "detail": "[\"Tulum145 listados · miniatura\",\"Playa del Carmen102 listados · solo catálogo\",\"Cancun8 listados · solo catálogo\",\"Puerto Morelos8 listados · solo catálogo\"]"
+    },
+    {
+      "ok": true,
+      "label": "ES catalogue links stay in /es/explore",
+      "detail": "[null,\"/es/explore?city=playa-del-carmen\",\"/es/explore?city=cancun\",\"/es/explore?city=puerto-morelos\"]"
+    },
+    {
+      "ok": true,
+      "label": "catalogue-only town never mounts the world, keeps the honest still",
+      "detail": "canvas=false fallback=true"
+    },
+    {
+      "ok": true,
+      "label": "catalogue-only copy names the coverage honestly",
+      "detail": "Playa del Carmen · catalogue onlyThe 3D miniature covers Tulum. Here the catalogue and comparison are the complete view.Open the Tulum miniatureOnly Tulum has geometryOpen detail ↗"
+    },
+    {
+      "ok": true,
+      "label": "catalogue-only town still ships listings and the comparison",
+      "detail": "rows=12 compare=2"
+    },
+    {
+      "ok": true,
+      "label": "/explore?city=tulum mounts the world without a click",
+      "detail": "ce is-sheet-ready is-opening is-world-live"
+    },
+    {
+      "ok": true,
+      "label": "reduced motion still mounts the world",
+      "detail": "ce is-sheet-ready is-world-live"
+    },
+    {
+      "ok": true,
+      "label": "reduced motion never plays the opening",
+      "detail": "started"
+    },
+    {
+      "ok": true,
+      "label": "save-data keeps the still and the explicit control",
+      "detail": "canvas=false activate=true"
+    },
+    {
+      "ok": true,
+      "label": "no WebGL keeps the still plate and the SSR catalogue",
+      "detail": "canvas=false fallback=true"
+    },
+    {
+      "ok": true,
+      "label": "no-WebGL note drops the automatic-open promise",
+      "detail": "The 3D world is not available in this browser. You can keep exploring the catalogue."
+    }
+  ],
+  "evidence": {
+    "detailPage": {
+      "path": "/listings/xacte",
+      "h1": [
+        "Xacte"
+      ],
+      "worldNodes": 0,
+      "returnHref": "/explore?city=tulum&dev=xacte"
+    },
+    "desktop": {
+      "openingShot": "/home/admin/.cache/opencode-tmp/atlas-shots/w4/desktop-01-home-opening.jpg",
+      "dashboardShot": "/home/admin/.cache/opencode-tmp/atlas-shots/w4/desktop-02-dashboard.jpg",
+      "pickShot": "/home/admin/.cache/opencode-tmp/atlas-shots/w4/desktop-03-tulum.jpg",
+      "listingShot": "/home/admin/.cache/opencode-tmp/atlas-shots/w4/desktop-04-listing.jpg",
+      "detailPage": "/home/admin/.cache/opencode-tmp/atlas-shots/w4/desktop-05-detail-page.jpg",
+      "opening": {
+        "path": "/",
+        "lang": "en",
+        "h1": [
+          "Tulum"
+        ],
+        "ce": "ce is-sheet-ready is-opening is-world-live",
+        "opening": "running",
+        "autoWorld": "started",
+        "worldStatus": null,
+        "canvas": true,
+        "mountChildren": 1,
+        "activateVisible": true,
+        "activateDisabled": true,
+        "fallbackVisible": false,
+        "fallbackText": "Tulum · published miniatureLoad 3D worldOpens automaticallyOpen detail ↗",
+        "city": "tulum",
+        "depth": "city",
+        "selected": "",
+        "picker": [
+          {
+            "text": "Tulum145 listings · miniature",
+            "tag": "BUTTON",
+            "href": null,
+            "pick": "tulum"
+          },
+          {
+            "text": "Playa del Carmen102 listings · catalogue only",
+            "tag": "A",
+            "href": "/explore?city=playa-del-carmen",
+            "pick": null
+          },
+          {
+            "text": "Cancun8 listings · catalogue only",
+            "tag": "A",
+            "href": "/explore?city=cancun",
+            "pick": null
+          },
+          {
+            "text": "Puerto Morelos8 listings · catalogue only",
+            "tag": "A",
+            "href": "/explore?city=puerto-morelos",
+            "pick": null
+          }
+        ],
+        "title": "Tulum",
+        "rows": 12,
+        "compareRows": 2,
+        "facts": [],
+        "detailLink": null,
+        "overflow": 0,
+        "subjectHeight": 637,
+        "still": "http://127.0.0.1:4349/_front/atlas-plates/f0a06e909cee/plates/town/tulum/plate-1600.avif"
+      },
+      "settled": {
+        "path": "/",
+        "lang": "en",
+        "h1": [
+          "Tulum"
+        ],
+        "ce": "ce is-sheet-ready is-world-live",
+        "opening": "done",
+        "autoWorld": "started",
+        "worldStatus": null,
+        "canvas": true,
+        "mountChildren": 1,
+        "activateVisible": true,
+        "activateDisabled": true,
+        "fallbackVisible": false,
+        "fallbackText": "Tulum · published miniatureLoad 3D worldOpens automaticallyOpen detail ↗",
+        "city": "tulum",
+        "depth": "city",
+        "selected": "",
+        "picker": [
+          {
+            "text": "Tulum145 listings · miniature",
+            "tag": "BUTTON",
+            "href": null,
+            "pick": "tulum"
+          },
+          {
+            "text": "Playa del Carmen102 listings · catalogue only",
+            "tag": "A",
+            "href": "/explore?city=playa-del-carmen",
+            "pick": null
+          },
+          {
+            "text": "Cancun8 listings · catalogue only",
+            "tag": "A",
+            "href": "/explore?city=cancun",
+            "pick": null
+          },
+          {
+            "text": "Puerto Morelos8 listings · catalogue only",
+            "tag": "A",
+            "href": "/explore?city=puerto-morelos",
+            "pick": null
+          }
+        ],
+        "title": "Tulum",
+        "rows": 12,
+        "compareRows": 2,
+        "facts": [],
+        "detailLink": null,
+        "overflow": 0,
+        "subjectHeight": 637,
+        "still": "http://127.0.0.1:4349/_front/atlas-plates/f0a06e909cee/plates/town/tulum/plate-1600.avif"
+      },
+      "afterPick": {
+        "path": "/",
+        "lang": "en",
+        "h1": [
+          "Tulum"
+        ],
+        "ce": "ce is-sheet-ready is-world-live",
+        "opening": "done",
+        "autoWorld": "started",
+        "worldStatus": null,
+        "canvas": true,
+        "mountChildren": 1,
+        "activateVisible": true,
+        "activateDisabled": true,
+        "fallbackVisible": false,
+        "fallbackText": "Tulum · published miniatureLoad 3D worldOpens automaticallyOpen detail ↗",
+        "city": "tulum",
+        "depth": "city",
+        "selected": "",
+        "picker": [
+          {
+            "text": "Tulum145 listings · miniature",
+            "tag": "BUTTON",
+            "href": null,
+            "pick": "tulum"
+          },
+          {
+            "text": "Playa del Carmen102 listings · catalogue only",
+            "tag": "A",
+            "href": "/explore?city=playa-del-carmen",
+            "pick": null
+          },
+          {
+            "text": "Cancun8 listings · catalogue only",
+            "tag": "A",
+            "href": "/explore?city=cancun",
+            "pick": null
+          },
+          {
+            "text": "Puerto Morelos8 listings · catalogue only",
+            "tag": "A",
+            "href": "/explore?city=puerto-morelos",
+            "pick": null
+          }
+        ],
+        "title": "Tulum",
+        "rows": 12,
+        "compareRows": 2,
+        "facts": [],
+        "detailLink": null,
+        "overflow": 0,
+        "subjectHeight": 637,
+        "still": "http://127.0.0.1:4349/_front/atlas-plates/f0a06e909cee/plates/town/tulum/plate-1600.avif"
+      },
+      "detail": {
+        "path": "/?dev=xacte",
+        "lang": "en",
+        "h1": [
+          "Xacte"
+        ],
+        "ce": "ce is-sheet-ready is-world-live",
+        "opening": "done",
+        "autoWorld": "started",
+        "worldStatus": null,
+        "canvas": true,
+        "mountChildren": 1,
+        "activateVisible": true,
+        "activateDisabled": true,
+        "fallbackVisible": false,
+        "fallbackText": "Tulum · published miniatureLoad 3D worldOpens automaticallyOpen detail ↗",
+        "city": "tulum",
+        "depth": "home",
+        "selected": "xacte",
+        "picker": [
+          {
+            "text": "Tulum145 listings · miniature",
+            "tag": "BUTTON",
+            "href": null,
+            "pick": "tulum"
+          },
+          {
+            "text": "Playa del Carmen102 listings · catalogue only",
+            "tag": "A",
+            "href": "/explore?city=playa-del-carmen",
+            "pick": null
+          },
+          {
+            "text": "Cancun8 listings · catalogue only",
+            "tag": "A",
+            "href": "/explore?city=cancun",
+            "pick": null
+          },
+          {
+            "text": "Puerto Morelos8 listings · catalogue only",
+            "tag": "A",
+            "href": "/explore?city=puerto-morelos",
+            "pick": null
+          }
+        ],
+        "title": "Xacte",
+        "rows": 12,
+        "compareRows": 4,
+        "facts": [
+          "TypeCondo",
+          "DeliveryReady · Dec 2026"
+        ],
+        "detailLink": "/listings/xacte",
+        "overflow": 0,
+        "subjectHeight": 637,
+        "still": "http://127.0.0.1:4349/_front/atlas-plates/f0a06e909cee/plates/town/tulum/plate-1600.avif"
+      },
+      "errors": []
+    },
+    "phone": {
+      "phoneOpening": "/home/admin/.cache/opencode-tmp/atlas-shots/w4/phone-01-home-opening.jpg",
+      "pickPhone": "/home/admin/.cache/opencode-tmp/atlas-shots/w4/phone-02-tulum.jpg",
+      "phoneListing": "/home/admin/.cache/opencode-tmp/atlas-shots/w4/phone-03-listing.jpg",
+      "phoneDetail": "/home/admin/.cache/opencode-tmp/atlas-shots/w4/phone-04-detail-page.jpg",
+      "home": {
+        "path": "/",
+        "lang": "en",
+        "h1": [
+          "Tulum"
+        ],
+        "ce": "ce is-sheet-ready is-world-live",
+        "opening": "done",
+        "autoWorld": "started",
+        "worldStatus": null,
+        "canvas": true,
+        "mountChildren": 1,
+        "activateVisible": true,
+        "activateDisabled": true,
+        "fallbackVisible": false,
+        "fallbackText": "Tulum · published miniatureLoad 3D worldOpens automaticallyOpen detail ↗",
+        "city": "tulum",
+        "depth": "city",
+        "selected": "",
+        "picker": [
+          {
+            "text": "Tulum145 listings · miniature",
+            "tag": "BUTTON",
+            "href": null,
+            "pick": "tulum"
+          },
+          {
+            "text": "Playa del Carmen102 listings · catalogue only",
+            "tag": "A",
+            "href": "/explore?city=playa-del-carmen",
+            "pick": null
+          },
+          {
+            "text": "Cancun8 listings · catalogue only",
+            "tag": "A",
+            "href": "/explore?city=cancun",
+            "pick": null
+          },
+          {
+            "text": "Puerto Morelos8 listings · catalogue only",
+            "tag": "A",
+            "href": "/explore?city=puerto-morelos",
+            "pick": null
+          }
+        ],
+        "title": "Tulum",
+        "rows": 12,
+        "compareRows": 2,
+        "facts": [],
+        "detailLink": null,
+        "overflow": 0,
+        "subjectHeight": 381,
+        "still": "http://127.0.0.1:4349/_front/atlas-plates/f0a06e909cee/plates/town/tulum/plate-640.avif"
+      },
+      "listing": {
+        "path": "/?dev=xacte",
+        "lang": "en",
+        "h1": [
+          "Xacte"
+        ],
+        "ce": "ce is-sheet-ready is-world-live",
+        "opening": "done",
+        "autoWorld": "started",
+        "worldStatus": null,
+        "canvas": true,
+        "mountChildren": 1,
+        "activateVisible": true,
+        "activateDisabled": true,
+        "fallbackVisible": false,
+        "fallbackText": "Tulum · published miniatureLoad 3D worldOpens automaticallyOpen detail ↗",
+        "city": "tulum",
+        "depth": "home",
+        "selected": "xacte",
+        "picker": [
+          {
+            "text": "Tulum145 listings · miniature",
+            "tag": "BUTTON",
+            "href": null,
+            "pick": "tulum"
+          },
+          {
+            "text": "Playa del Carmen102 listings · catalogue only",
+            "tag": "A",
+            "href": "/explore?city=playa-del-carmen",
+            "pick": null
+          },
+          {
+            "text": "Cancun8 listings · catalogue only",
+            "tag": "A",
+            "href": "/explore?city=cancun",
+            "pick": null
+          },
+          {
+            "text": "Puerto Morelos8 listings · catalogue only",
+            "tag": "A",
+            "href": "/explore?city=puerto-morelos",
+            "pick": null
+          }
+        ],
+        "title": "Xacte",
+        "rows": 12,
+        "compareRows": 4,
+        "facts": [
+          "TypeCondo",
+          "DeliveryReady · Dec 2026"
+        ],
+        "detailLink": "/listings/xacte",
+        "overflow": 0,
+        "subjectHeight": 705,
+        "still": "http://127.0.0.1:4349/_front/atlas-plates/f0a06e909cee/plates/town/tulum/plate-640.avif"
+      },
+      "errors": []
+    },
+    "es": {
+      "esShot": "/home/admin/.cache/opencode-tmp/atlas-shots/w4/es-01-home.jpg",
+      "esHome": {
+        "path": "/es/",
+        "lang": "es",
+        "h1": [
+          "Tulum"
+        ],
+        "ce": "ce is-sheet-ready is-opening is-world-live",
+        "opening": "running",
+        "autoWorld": "started",
+        "worldStatus": null,
+        "canvas": true,
+        "mountChildren": 1,
+        "activateVisible": true,
+        "activateDisabled": true,
+        "fallbackVisible": false,
+        "fallbackText": "Tulum · miniatura publicadaCargar mundo 3DSe abre automáticamenteAbrir ficha ↗",
+        "city": "tulum",
+        "depth": "city",
+        "selected": "",
+        "picker": [
+          {
+            "text": "Tulum145 listados · miniatura",
+            "tag": "BUTTON",
+            "href": null,
+            "pick": "tulum"
+          },
+          {
+            "text": "Playa del Carmen102 listados · solo catálogo",
+            "tag": "A",
+            "href": "/es/explore?city=playa-del-carmen",
+            "pick": null
+          },
+          {
+            "text": "Cancun8 listados · solo catálogo",
+            "tag": "A",
+            "href": "/es/explore?city=cancun",
+            "pick": null
+          },
+          {
+            "text": "Puerto Morelos8 listados · solo catálogo",
+            "tag": "A",
+            "href": "/es/explore?city=puerto-morelos",
+            "pick": null
+          }
+        ],
+        "title": "Tulum",
+        "rows": 12,
+        "compareRows": 2,
+        "facts": [],
+        "detailLink": null,
+        "overflow": 0,
+        "subjectHeight": 637,
+        "still": "http://127.0.0.1:4349/_front/atlas-plates/f0a06e909cee/plates/town/tulum/plate-1600.avif"
+      },
+      "errors": []
+    },
+    "catalogueOnly": {
+      "file": "/home/admin/.cache/opencode-tmp/atlas-shots/w4/desktop-06-catalogue-only.jpg",
+      "state": {
+        "path": "/explore?city=playa-del-carmen",
+        "lang": "en",
+        "h1": [
+          "Playa del Carmen"
+        ],
+        "ce": "ce is-sheet-ready",
+        "opening": null,
+        "autoWorld": null,
+        "worldStatus": null,
+        "canvas": false,
+        "mountChildren": 0,
+        "activateVisible": true,
+        "activateDisabled": false,
+        "fallbackVisible": true,
+        "fallbackText": "Playa del Carmen · catalogue onlyThe 3D miniature covers Tulum. Here the catalogue and comparison are the complete view.Open the Tulum miniatureOnly Tulum has geometryOpen detail ↗",
+        "city": "playa-del-carmen",
+        "depth": "city",
+        "selected": "",
+        "picker": [],
+        "title": "Playa del Carmen",
+        "rows": 12,
+        "compareRows": 2,
+        "facts": [],
+        "detailLink": null,
+        "overflow": 0,
+        "subjectHeight": 637,
+        "still": "http://127.0.0.1:4349/_front/atlas-plates/f0a06e909cee/plates/town/playa-del-carmen/plate-1600.avif"
+      }
+    },
+    "explore": {
+      "path": "/explore?city=tulum",
+      "lang": "en",
+      "h1": [
+        "Tulum"
+      ],
+      "ce": "ce is-sheet-ready is-opening is-world-live",
+      "opening": "running",
+      "autoWorld": "started",
+      "worldStatus": null,
+      "canvas": true,
+      "mountChildren": 1,
+      "activateVisible": true,
+      "activateDisabled": true,
+      "fallbackVisible": false,
+      "fallbackText": "Tulum · published miniatureLoading the world…Load 3D worldOpens automaticallyOpen detail ↗",
+      "city": "tulum",
+      "depth": "city",
+      "selected": "",
+      "picker": [],
+      "title": "Tulum",
+      "rows": 12,
+      "compareRows": 2,
+      "facts": [],
+      "detailLink": null,
+      "overflow": 0,
+      "subjectHeight": 637,
+      "still": "http://127.0.0.1:4349/_front/atlas-plates/f0a06e909cee/plates/town/tulum/plate-1600.avif"
+    },
+    "reducedMotion": {
+      "path": "/",
+      "lang": "en",
+      "h1": [
+        "Tulum"
+      ],
+      "ce": "ce is-sheet-ready is-world-live",
+      "opening": "started",
+      "autoWorld": "started",
+      "worldStatus": null,
+      "canvas": true,
+      "mountChildren": 1,
+      "activateVisible": true,
+      "activateDisabled": true,
+      "fallbackVisible": false,
+      "fallbackText": "Tulum · published miniatureLoad 3D worldOpens automaticallyOpen detail ↗",
+      "city": "tulum",
+      "depth": "city",
+      "selected": "",
+      "picker": [
+        {
+          "text": "Tulum145 listings · miniature",
+          "tag": "BUTTON",
+          "href": null,
+          "pick": "tulum"
+        },
+        {
+          "text": "Playa del Carmen102 listings · catalogue only",
+          "tag": "A",
+          "href": "/explore?city=playa-del-carmen",
+          "pick": null
+        },
+        {
+          "text": "Cancun8 listings · catalogue only",
+          "tag": "A",
+          "href": "/explore?city=cancun",
+          "pick": null
+        },
+        {
+          "text": "Puerto Morelos8 listings · catalogue only",
+          "tag": "A",
+          "href": "/explore?city=puerto-morelos",
+          "pick": null
+        }
+      ],
+      "title": "Tulum",
+      "rows": 12,
+      "compareRows": 2,
+      "facts": [],
+      "detailLink": null,
+      "overflow": 0,
+      "subjectHeight": 637,
+      "still": "http://127.0.0.1:4349/_front/atlas-plates/f0a06e909cee/plates/town/tulum/plate-1600.avif"
+    },
+    "saveData": {
+      "path": "/",
+      "lang": "en",
+      "h1": [
+        "Tulum"
+      ],
+      "ce": "ce is-sheet-ready",
+      "opening": null,
+      "autoWorld": null,
+      "worldStatus": null,
+      "canvas": false,
+      "mountChildren": 0,
+      "activateVisible": true,
+      "activateDisabled": false,
+      "fallbackVisible": true,
+      "fallbackText": "Tulum · published miniatureThe 3D world opens by itself. The catalogue and comparison are ready while it loads.Reload worldOpens automaticallyOpen detail ↗",
+      "city": "tulum",
+      "depth": "city",
+      "selected": "",
+      "picker": [
+        {
+          "text": "Tulum145 listings · miniature",
+          "tag": "BUTTON",
+          "href": null,
+          "pick": "tulum"
+        },
+        {
+          "text": "Playa del Carmen102 listings · catalogue only",
+          "tag": "A",
+          "href": "/explore?city=playa-del-carmen",
+          "pick": null
+        },
+        {
+          "text": "Cancun8 listings · catalogue only",
+          "tag": "A",
+          "href": "/explore?city=cancun",
+          "pick": null
+        },
+        {
+          "text": "Puerto Morelos8 listings · catalogue only",
+          "tag": "A",
+          "href": "/explore?city=puerto-morelos",
+          "pick": null
+        }
+      ],
+      "title": "Tulum",
+      "rows": 12,
+      "compareRows": 2,
+      "facts": [],
+      "detailLink": null,
+      "overflow": 0,
+      "subjectHeight": 637,
+      "still": "http://127.0.0.1:4349/_front/atlas-plates/f0a06e909cee/plates/town/tulum/plate-1600.avif"
+    },
+    "noWebGL": {
+      "path": "/",
+      "lang": "en",
+      "h1": [
+        "Tulum"
+      ],
+      "ce": "ce is-sheet-ready",
+      "opening": null,
+      "autoWorld": "unavailable",
+      "worldStatus": null,
+      "canvas": false,
+      "mountChildren": 0,
+      "activateVisible": true,
+      "activateDisabled": false,
+      "fallbackVisible": true,
+      "fallbackText": "Tulum · published miniatureThe 3D world is not available in this browser. You can keep exploring the catalogue.This browser has no active WebGL.Opens automaticallyOpen detail ↗",
+      "city": "tulum",
+      "depth": "city",
+      "selected": "",
+      "picker": [
+        {
+          "text": "Tulum145 listings · miniature",
+          "tag": "BUTTON",
+          "href": null,
+          "pick": "tulum"
+        },
+        {
+          "text": "Playa del Carmen102 listings · catalogue only",
+          "tag": "A",
+          "href": "/explore?city=playa-del-carmen",
+          "pick": null
+        },
+        {
+          "text": "Cancun8 listings · catalogue only",
+          "tag": "A",
+          "href": "/explore?city=cancun",
+          "pick": null
+        },
+        {
+          "text": "Puerto Morelos8 listings · catalogue only",
+          "tag": "A",
+          "href": "/explore?city=puerto-morelos",
+          "pick": null
+        }
+      ],
+      "title": "Tulum",
+      "rows": 12,
+      "compareRows": 2,
+      "facts": [],
+      "detailLink": null,
+      "overflow": 0,
+      "subjectHeight": 637,
+      "still": "http://127.0.0.1:4349/_front/atlas-plates/f0a06e909cee/plates/town/tulum/plate-1600.avif"
+    }
+  }
+}

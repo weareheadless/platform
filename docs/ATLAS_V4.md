@@ -300,6 +300,44 @@
 
 ## Current decision and next deliverable
 
+- **Owner decision (19 Dec 2026): build on the 3D map — the front door is the
+  world.** `/` and `/es` open on the published Tulum miniature, and the miniature
+  is the way in: pick a town, then read the dashboard, the listings and a
+  listing's data in the same panel. This supersedes the earlier "world on
+  engagement only" lane for the modelled town; the still plate, then MapLibre,
+  then the SSR catalogue remain the fallback order.
+  - **What ships:** `Home.astro` renders the existing Explore surface
+    (`ExploreDashboard` + the `explore-client` DOM contract) in place of the old
+    living-coast hero, with a town picker above the city dashboard; the
+    editorial market/pulse/towns/latest sections stay below the first screen.
+    The picker names all four lead towns. Tulum enters in place (the miniature
+    zooms to the city); the other three state **catalogue only** honestly and
+    hand off to `/explore?city=<slug>`, where the catalogue, asking-price
+    comparison and detail links are complete. `lib/world-coverage.ts` is the only
+    list of modelled towns — nothing per-tenant, no slug hardcoded in the client.
+  - **Mounting:** a modelled town auto-mounts on `/` and on `/explore`. The
+    module import waits for idle (1600 ms timeout) so the still plate stays the
+    LCP, then the bounded opening plays on every visit. Reduced motion still
+    mounts and the renderer drops the shot; save-data keeps the still until the
+    visitor asks; no WebGL keeps the plate, drops the automatic-open promise and
+    leaves the catalogue complete. `/explore?city=<unmodelled>` never mounts a
+    world it does not have.
+  - **Same data and history as `/explore`:** the home surface seeds
+    `buildExploreView` from `?city=`/`?neighbourhood=`/`?property=`, keeps one
+    `h1` (the dashboard subject), and its filters/pagination/detail links point
+    at `/explore`, so browse and Back/Forward keep working.
+  - **Proof (19 Dec 2026, software Chromium/SwiftShader against a local dev
+    server — not a device or GPU pass):** `scripts/verify-atlas-w4-home.mjs`
+    (27 checks: mount, opening, picker, dashboard → listing → detail, EN/ES,
+    1440×900 and 390×844, catalogue-only town, reduced motion, save-data,
+    no WebGL); `verify-atlas-w3-http` **164/164**; `verify-atlas-w2-ssr`
+    **61/61**; stills and report in
+    `docs/evidence/atlas-website-readiness/w4/home/`. The W2/W3
+    world suites (`verify-atlas-w2-journey`, `verify-atlas-w3-*`) still assert
+    the superseded click-to-engage step and are retained as the record of that
+    lane, not re-run as acceptance for this contract; their non-engagement
+    checks (SSR, HTTP, SEO, prices) stay covered by the two suites above.
+
 - **Owner decision (18 Dec 2026): W1 and W2 are next, documentation first.**
   W1/W2 produce the first working bilingual Tulum listing surface from the local
   reconstructed 286 data through the internal presentation adapter, with the
@@ -532,7 +570,9 @@ WebGL.
 
 - Bind the approved Unfolded dashboard to the W1 presentation model and the
   real Tulum catalogue (not the standalone P02 `snapshot.json`), with the
-  combined Three world loaded as progressive enhancement on engagement.
+  combined Three world auto-mounted on a modelled town by the world-first front
+  door (`/`, 19 Dec 2026), with the still plate → MapLibre → SSR catalogue as the
+  fallback order.
 - Keep/complete the bilingual Tulum routes and states: town, listings, listing
   detail, explore/map and the combined dashboard. Filters: town, exact
   neighbourhood, type, price state, bedrooms, sort; query/form GET links work
@@ -685,6 +725,31 @@ the P1 small-embedded test.
   authorise deployment or regional expansion.
 - Evidence under `docs/evidence/atlas-website-readiness/w4/` (planned) with raw
   metrics, film/stills, verdicts and explicitly UNVERIFIED items.
+
+#### W4 · World-first front door — landed locally 19 Dec 2026
+
+Runs on the local `/` and `/es` routes; like everything in this section it is
+software Chromium/SwiftShader proof and does not satisfy the device acceptance
+above.
+
+- **Contract:** `/` opens on the Tulum miniature inside the existing light home
+  shell — town picker, city dashboard, listings and a listing's detail in one
+  surface — with the editorial sections below it. Mounting rules, the fallback
+  order and the catalogue-only towns are under "Current decision and next
+  deliverable".
+- **Proof:** `scripts/verify-atlas-w4-home.mjs` — **27/27** at 1440×900 and
+  390×844 in EN and ES: mount without a press, `starting → running → done`
+  opening, the picker (Tulum in place, three catalogue-only links), dashboard →
+  listing → detail page, a catalogue-only town that never mounts, reduced
+  motion, save-data and no WebGL. `verify-atlas-w3-http` **164/164** and
+  `verify-atlas-w2-ssr` **61/61** are unchanged by the move.
+- **Stills and raw report:** `docs/evidence/atlas-website-readiness/w4/home/`.
+- **Superseded assertions:** `verify-atlas-w2-journey` and `verify-atlas-w3-*`
+  were written for the click-to-engage lane and assert "no world runtime before
+  engagement"; they fail at `[data-world-activate]`, which is hidden and
+  disabled once the world auto-mounts. They stay as the record of that lane and
+  are not re-run as acceptance for this contract; their non-engagement checks
+  (SSR, HTTP, SEO, prices) remain covered by the two suites above.
 
 #### W4 · WeAreHeadless site standard conformance — landed locally 18 Dec 2026
 

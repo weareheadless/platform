@@ -268,6 +268,40 @@ html[data-design="atlas"] .ce__delta-caption { font-size: 8px; }
 html[data-design="atlas"] .ce__delta-note { margin: 2px 0 0; font-size: 8px; line-height: 1.45; }
 html[data-design="atlas"] .ce__subject-empty { margin-top: 12px; display: grid; gap: 4px; }
 
+/* ---------- world-first town picker ---------- */
+html[data-design="atlas"] .ca-townpick { display: grid; gap: 7px; margin: 0 0 13px; padding: 0 0 11px; border-bottom: 1px solid var(--ce-rule-soft); }
+html[data-design="atlas"] .ca-townpick__label { margin: 0; font-size: 8px; letter-spacing: 0.14em; text-transform: uppercase; }
+html[data-design="atlas"] .ca-townpick__list { display: grid; gap: 1px; margin: 0; padding: 0; list-style: none; }
+html[data-design="atlas"] .ca-townpick__item {
+	display: flex;
+	align-items: baseline;
+	justify-content: space-between;
+	gap: 3px 10px;
+	width: 100%;
+	min-height: 32px;
+	margin: 0;
+	padding: 6px 8px 6px 9px;
+	border: 0;
+	border-left: 1px solid transparent;
+	background: transparent;
+	color: var(--ce-ivory);
+	font-family: var(--ca-sans);
+	font-size: 13px;
+	line-height: 1.15;
+	text-align: left;
+	text-decoration: none;
+	cursor: pointer;
+}
+html[data-design="atlas"] .ca-townpick__item:hover,
+html[data-design="atlas"] .ca-townpick__item:focus-visible { background: rgba(246, 241, 231, 0.06); border-left-color: rgba(246, 241, 231, 0.4); }
+html[data-design="atlas"] .ca-townpick__item.is-modelled { border-left-color: var(--ce-warm); }
+html[data-design="atlas"] .ca-townpick__name { font-weight: 500; letter-spacing: -0.01em; }
+html[data-design="atlas"] .ca-townpick__meta { font-size: 8px; line-height: 1.3; color: var(--ce-ivory-dim); text-align: right; }
+html[data-design="atlas"] .ca-townpick__tag { color: var(--ce-warm); }
+html[data-design="atlas"] .ca-townpick__note { margin: 0; font-size: 8px; line-height: 1.45; }
+html[data-design="atlas"] .ca-townpick__all { justify-self: start; font-size: 8px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--ce-ivory); text-decoration: underline; text-decoration-color: transparent; text-underline-offset: 3px; }
+html[data-design="atlas"] .ca-townpick__all:hover { text-decoration-color: var(--ce-ivory); }
+
 /* ---------- asking comparison ---------- */
 html[data-design="atlas"] .ce__compare {
 	grid-column: 2;
@@ -480,6 +514,9 @@ html[data-design="atlas"] .ce-missing .ca-mono { color: var(--ca-ink-soft); }
 	html[data-design="atlas"] .ce__sheet-toggle[aria-expanded="true"] .ce__sheet-chevron { transform: rotate(45deg) translate(-2px, -2px); }
 	html[data-design="atlas"] .ce__sheet-body { order: 3; display: flex; flex-direction: column; min-width: 0; background: #0b1517; }
 	html[data-design="atlas"] .ce__subject { order: 1; overflow: visible; padding: 12px max(1rem, env(safe-area-inset-right)) 14px max(1rem, env(safe-area-inset-left)); background: #0b1517; border-right: 0; border-bottom: 1px solid var(--ce-rule-soft); }
+	html[data-design="atlas"] .ca-townpick__list { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1px 10px; }
+	html[data-design="atlas"] .ca-townpick__item { min-height: 44px; flex-direction: column; align-items: flex-start; gap: 2px; }
+	html[data-design="atlas"] .ca-townpick__meta { text-align: left; }
 	html[data-design="atlas"] .ce__subject-head { gap: 3px; }
 	html[data-design="atlas"] .ce__title { font-size: 30px; }
 	html[data-design="atlas"] .ce__price { font-size: 22px; }

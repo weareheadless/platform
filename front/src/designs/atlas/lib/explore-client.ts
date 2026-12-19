@@ -1,8 +1,9 @@
 /**
  * W2 Explore client orchestration: in-place selection/history over the SSR model, detail
- * return state (camera/filters/selection) and lazy, optional combined Three world mount.
- * No world module is imported until the visitor presses the world control; no second renderer
- * is created and every failure keeps the SSR catalogue, links and selection usable.
+ * return state (camera/filters/selection) and the combined Three world mount.
+ * The world opens by itself on a town whose geometry ships (idle-time import, after the
+ * still plate has painted); the explicit control stays as the retry path. No second
+ * renderer is created and every failure keeps the SSR catalogue, links and selection usable.
  */
 
 type BenchmarkPayload = {
@@ -78,6 +79,7 @@ type Payload = {
 	fxRate: number | null;
 	fxBase: string;
 	worldListings: { slug: string; title: string; lat: number | null; lng: number | null; neighbourhood: string | null; hoodKey: string | null; state: string; priceLabel: string }[];
+	worldModelled: boolean;
 	markerPoints: Record<string, { x: number; y: number }>;
 	region: BenchmarkPayload;
 	city: BenchmarkPayload;
@@ -188,6 +190,9 @@ export function initExplore() {
 	const es = payload.locale === "es";
 	const strings = payload.strings;
 	const subjectEl = q("[data-explore-subject]");
+	// The world-first home keeps the destination picker above the part of the subject the
+	// controller rewrites on every selection.
+	const subjectBodyEl = q("[data-explore-subject-body]") ?? subjectEl;
 	const compareRowsEl = q("[data-explore-compare-rows]");
 	const notesEl = q("[data-explore-notes]");
 	const geoActiveEl = q("[data-geo-active]");
@@ -553,7 +558,7 @@ export function initExplore() {
 		const ctx = activeContext(valid);
 		root.dataset.selected = valid ?? "";
 		root.dataset.depth = ctx.depth;
-		if (subjectEl) subjectEl.innerHTML = subjectHtml(ctx);
+		if (subjectBodyEl) subjectBodyEl.innerHTML = subjectHtml(ctx);
 		const compare = compareRowsHtml(ctx);
 		if (compareRowsEl) compareRowsEl.innerHTML = compare.rows;
 		if (notesEl) notesEl.innerHTML = compare.notes.map((note) => `<p>${esc(note)}</p>`).join("");
@@ -909,6 +914,22 @@ export function initExplore() {
 			pushHistoryState(currentSlug);
 			return;
 		}
+		const pick = target.closest<HTMLElement>("[data-home-town-pick]");
+		if (pick) {
+			if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+			event.preventDefault();
+			// A modelled town is picked in place: the miniature keeps its camera and the
+			// panel returns to the town. Towns without shipped geometry stay ordinary links.
+			if (world) {
+				if (currentSlug) applySelection(null, { push: true });
+				else world.setView?.("city", { frameSelection: false });
+			} else if (!worldBusy) {
+				void mountWorld();
+			}
+			const name = pick.querySelector(".ca-townpick__name")?.textContent?.trim();
+			if (name) announce(`${name} · ${es ? "miniatura" : "miniature"}`);
+			return;
+		}
 		const select = target.closest<HTMLAnchorElement>("[data-select-slug]");
 		if (!select) return;
 		if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
@@ -999,4 +1020,32 @@ export function initExplore() {
 			}
 		}
 	});
+
+	// World-first: a modelled town opens on the miniature without a press. The still plate
+	// stays the LCP because the module import waits for idle; reduced motion still mounts and
+	// the renderer drops the opening. Save-data and towns without shipped geometry keep the
+	// still and the explicit control.
+	function scheduleWorldAutoMount() {
+		if (!worldMount || !payload.worldModelled) return;
+		if ((navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData) return;
+		if (!hasWebGL()) {
+			// The still plate promised an automatic open; this browser cannot do it, so say so
+			// at first paint instead of leaving the promise standing. The control stays usable:
+			// pressing it shows the same explanation in the stage error line.
+			root.dataset.autoWorld = "unavailable";
+			setWorldNote(strings.worldUnavailable ?? "");
+			setWorldButton(false, strings.worldWebgl ?? (es ? "Este navegador no tiene WebGL activo." : "This browser has no active WebGL."));
+			return;
+		}
+		root.dataset.autoWorld = "pending";
+		const start = () => {
+			if (world || worldBusy || root.dataset.autoWorld === "started") return;
+			root.dataset.autoWorld = "started";
+			void mountWorld();
+		};
+		const idle = (window as Window & { requestIdleCallback?: (cb: () => void, options?: { timeout?: number }) => number }).requestIdleCallback;
+		if (typeof idle === "function") idle(start, { timeout: 1600 });
+		else window.setTimeout(start, 900);
+	}
+	scheduleWorldAutoMount();
 }

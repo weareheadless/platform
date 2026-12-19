@@ -24,6 +24,7 @@ import {
 import { copy as copyFor, locationPrecisionNote, type Copy } from "./copy";
 import { hoodKey, hoodLabelFromKey } from "./hood-key";
 import { townsWithListings, type Bundle } from "./data";
+import { isWorldModelled } from "./world-coverage";
 import {
 	formatNumber,
 	fxOf,
@@ -247,6 +248,8 @@ export type ExploreView = {
 		fxRate: number | null;
 		fxBase: string;
 		worldListings: { slug: string; title: string; lat: number | null; lng: number | null; neighbourhood: string | null; hoodKey: string | null; state: string; priceLabel: string }[];
+		/** True only when this town's real geometry ships in the world package. */
+		worldModelled: boolean;
 		markerPoints: Record<string, { x: number; y: number }>;
 		region: ExploreBenchmark;
 		city: ExploreBenchmark;
@@ -793,6 +796,7 @@ export function buildExploreView(input: {
 		fxRate: fxFresh ? modelView.fx.mxnPerUsd : null,
 		fxBase: modelView.fx.base ?? "USD",
 		worldListings,
+		worldModelled: isWorldModelled(townSlug),
 		markerPoints: {} as Record<string, { x: number; y: number }>,
 		region: regionBenchmark,
 		city: cityBenchmark,

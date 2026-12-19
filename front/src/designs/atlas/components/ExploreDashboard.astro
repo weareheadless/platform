@@ -3,7 +3,11 @@
  * W2 Explore visitor surface: SSR listing browse/filter, price-coverage dashboard, real
  * detail links, selection and progressive combined Three world. Everything the visitor can
  * do without JavaScript is an ordinary link or GET form; the client controller enhances
- * selection/history and loads world-v4 only on engagement.
+ * selection/history and schedules world-v4 itself for towns whose geometry ships.
+ *
+ * The same surface is the world-first home. There it also carries the destination picker,
+ * inside `[data-explore-subject]` but outside `[data-explore-subject-body]`, because the
+ * client rewrites only the body on every selection and must not remove the picker.
  */
 import type { ExploreView } from "../lib/explore-page";
 import { copy as copyFor } from "../lib/copy";
@@ -11,12 +15,28 @@ import type { Plate } from "../lib/plate";
 import { platePercent, plateSrc, srcset, insidePlate } from "../lib/plate";
 import { formatNumber } from "../lib/model";
 
+type TownPick = {
+	slug: string;
+	name: string;
+	href: string;
+	listings: number;
+	modelled: boolean;
+};
+
 interface Props {
 	view: ExploreView;
 	plate: Plate | null;
 	origin: string;
+	/** World-first home only: the lead destinations offered above the dashboard subject. */
+	picker?: {
+		label: string;
+		note: string;
+		allLabel: string;
+		allHref: string;
+		towns: TownPick[];
+	};
 }
-const { view, plate } = Astro.props;
+const { view, plate, picker } = Astro.props;
 const { locale, units, t, coverage, selected, city, filters, rows, dashboard, payload } = view;
 const es = locale === "es";
 const labels = t.focus;
@@ -79,12 +99,28 @@ const unitsQuery = units === "mxn" ? "mxn" : "usd";
 		)}
 		<div class="ce__world" data-world-mount></div>
 		<div class="ce__stage-fallback" data-world-fallback>
-			<p class="ce__stage-kicker ca-mono">{es ? "Tulum · vista publicada" : "Tulum · published view"}</p>
-			<p class="ce__stage-note" data-world-note>{es ? "El catálogo y la comparación ya están disponibles. Carga el mundo 3D cuando quieras." : "The catalogue and comparison are ready. Load the 3D world whenever you want."}</p>
+			<p class="ce__stage-kicker ca-mono">
+				{payload.worldModelled
+					? es ? `${cityName} · miniatura publicada` : `${cityName} · published miniature`
+					: es ? `${cityName} · solo catálogo` : `${cityName} · catalogue only`}
+			</p>
+			<p class="ce__stage-note" data-world-note>
+				{payload.worldModelled
+					? es ? "El mundo 3D se abre solo. Mientras carga, el catálogo y la comparación ya están disponibles." : "The 3D world opens by itself. The catalogue and comparison are ready while it loads."
+					: es ? "La miniatura 3D cubre Tulum. Aquí el catálogo y la comparación son la vista completa." : "The 3D miniature covers Tulum. Here the catalogue and comparison are the complete view."}
+			</p>
 			<div class="ce__stage-actions">
 				<button class="ce__btn ce__btn--world" type="button" data-world-activate>
-					<span data-world-activate-label>{es ? "Cargar mundo 3D" : "Load 3D world"}</span>
-					<span class="ce__btn-note ca-mono" data-world-activate-note>{es ? "Solo cuando lo pides" : "Only when you ask"}</span>
+					<span data-world-activate-label>
+						{payload.worldModelled
+							? es ? "Cargar de nuevo" : "Reload world"
+							: es ? "Abrir la miniatura de Tulum" : "Open the Tulum miniature"}
+					</span>
+					<span class="ce__btn-note ca-mono" data-world-activate-note>
+						{payload.worldModelled
+							? es ? "Se abre automáticamente" : "Opens automatically"
+							: es ? "Solo Tulum tiene geometría" : "Only Tulum has geometry"}
+					</span>
 				</button>
 				<a class="ce__stage-link ca-mono" href={view.hrefs.detail(selected?.slug ?? rows[0]?.slug ?? "")}>{es ? "Abrir ficha" : "Open detail"} ↗</a>
 			</div>
@@ -127,6 +163,35 @@ const unitsQuery = units === "mxn" ? "mxn" : "usd";
 
 		<div class="ce__sheet-body" id="ce-sheet-body" data-explore-sheet-body>
 		<article class="ce__subject" data-explore-subject aria-labelledby="explore-title">
+			{picker && (
+				<nav class="ca-townpick" aria-label={picker.label} data-townpick>
+					<p class="ca-townpick__label ca-mono">{picker.label}</p>
+					<ul class="ca-townpick__list" role="list">
+						{picker.towns.map((town) => (
+							<li>
+								{town.modelled ? (
+									<button class="ca-townpick__item is-modelled" type="button" data-home-town-pick={town.slug}>
+										<span class="ca-townpick__name">{town.name}</span>
+										<span class="ca-townpick__meta ca-mono">
+											{formatNumber(town.listings, locale)} {t.common.listings} · <span class="ca-townpick__tag">{es ? "miniatura" : "miniature"}</span>
+										</span>
+									</button>
+								) : (
+									<a class="ca-townpick__item" href={town.href}>
+										<span class="ca-townpick__name">{town.name}</span>
+										<span class="ca-townpick__meta ca-mono">
+											{formatNumber(town.listings, locale)} {t.common.listings} · {es ? "solo catálogo" : "catalogue only"}
+										</span>
+									</a>
+								)}
+							</li>
+						))}
+					</ul>
+					<p class="ca-townpick__note ca-mono">{picker.note}</p>
+					<a class="ca-townpick__all ca-mono" href={picker.allHref}>{picker.allLabel} ↗</a>
+				</nav>
+			)}
+			<div class="ce__subject-body" data-explore-subject-body>
 			<header class="ce__subject-head">
 				<p class="ce__kicker ca-mono">{selected ? labels.home : filters.hood ? labels.neighbourhood : labels.city}</p>
 				<h1 class="ce__title" id="explore-title" data-explore-title>{scopeTitle}</h1>
@@ -202,6 +267,7 @@ const unitsQuery = units === "mxn" ? "mxn" : "usd";
 					)}
 				</div>
 			)}
+			</div>
 		</article>
 
 		<section class="ce__compare" aria-labelledby="ce-asking-title" data-explore-compare>
