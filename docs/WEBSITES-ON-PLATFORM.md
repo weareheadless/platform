@@ -654,6 +654,101 @@ article reaches it as a draft; no legacy Worker, service, pipeline or credential
     after evidence. All three proof sites (`proof-super-standard`, `proof-astrid-standard`,
     `proof-inmersion-standard`) are deleted and no `proof-*` site rows remain.
 
+- 2026-12-18 standard front migration for weareheadless-com, demo-atelier, demo-hearth,
+  demo-meridian, demo-prism, demo-volt and split-b (branches only; **live fronts unchanged until
+  the owner presses**). Each site repo now has `feat/site-standard` pushed to
+  `weareheadless/<site>-site` (commit + tree below), built from the platform content-v1 template
+  `weareheadless/platform@dfaf568`: page copy, navigation, design/theme and menus are code in
+  `src/site/pages/*.ts` + `src/site/config.ts`; page images reference the live site's CMS media
+  library by media id/storage key (`/_emdash/api/media/file/<storageKey>`); all page/product/post
+  images from the dumps were uploaded to each site's media library from Unsplash JPEGs (≤2000px)
+  before conversion; template CMS page/theme/code readers and the sample OG asset are gone. Live
+  `ec_products` rows for atelier/hearth/meridian/volt/split-b now store those media objects in
+  `image`/`image_2` (Unsplash `provider` + `meta.photographer*`/`photoUrl` kept so the existing
+  credit line renders; split-b has `provider:"local"` like its old site, which showed no credit);
+  demo-prism's four products have no image fields. Each branch was packaged, stored per site
+  (not promoted) and installed on a fresh disposable proof site cloned from the live site's
+  D1/R2 rows, running live engine `bbe86eae2ade`, and passed `parity.mjs --gate switch` against the
+  live domain: 0 unexplained diffs, 0 design diffs, 0 unresolved flows. The one platform-category
+  explanation across the demo proof runs is `/wh-events-v1` GET 404 on both old and new (the
+  platform events endpoint is POST-only; the contact form posts JSON to it). Every proof site was
+  deleted after evidence (D1/Worker cleanup checked; no `proof-*` site rows remain). Work artifacts
+  (helper scripts `media-lib.mjs`/`migrate-media.mjs`/`clone-site-data.mjs`/`make-repo.mjs`,
+  media maps, parity reports, screenshots, artifacts) are under
+  `/home/admin/.cache/opencode-tmp/opencode/luna-site-standard/`. Live fronts stay
+  `weareheadless-com` `86b63393e375`, demos `dc754653c8ac`, `split-b` `39e70e0e335c`; nothing was
+  installed or published on a live site and `current.json` is unchanged.
+  - **weareheadless-com** — repo `weareheadless/weareheadless-com-site` (existing `main`
+    `0a4e2d55a1e3a8c8fdbd1a0335019a752c2a9ee6` untouched, rollback history kept), branch
+    `feat/site-standard` commit `b1fa2b14e66e7e6e85604c75d5a4aa856977090b` tree
+    `b08203090c5a9f70dd37cbdb84a50ccc35332698`, front `02b91b8c01cc`. Pages `/` and `/engine` are
+    code; share image `public/_front/og.jpg` uploaded to live media (`og.jpg` id
+    `01MA5XDTDVTC5WY9NFC9MHKQ8A` key `01MA5XDT71S5YVHQXBY5JSMJHA.jpg`) and set as each page's
+    `image`; no Unsplash images. Proof vs `https://weareheadless.com`: 2 pages, 2 flows, 0 diffs,
+    switch gate PASS (`parity/weareheadless-com-v2.json`); old/new desktop 1440x900 + mobile
+    390x844 screenshots in `screenshots/weareheadless-com/` (8 files for `/`, `/engine`).
+  - **demo-prism** — repo `weareheadless/demo-prism-site`, branch `feat/site-standard` commit
+    `7a86994e0b35eec79f6bdf0ae97f87f8ebda7cc9` tree `4a17df5900e0a0be8943085d5531acf1acd094ac`,
+    front `3170552f1836`. Pages `/`, `/contact` are code; two Unsplash page photos uploaded to
+    live media (`unsplash-SS7y9ZtOYvc.jpg` id `01MA5WHFT87EQ53CPA6NW30E98` key
+    `01MA5WHFN5PTFAS7EBGMTAGGZF.jpg`, `unsplash-OVbeSXRk_9E.jpg` id `01MA5WHHHA18HWNK21GZW92S19`
+    key `01MA5WHHBRJ75DAWDVCQFDGSP1.jpg`), credit metadata kept with `provider:"unsplash"` and
+    explicit media `src`. Proof vs `https://demo-prism.weareheadless.site`: 6 pages, 7 flows, 1
+    explained platform diff (`/wh-events-v1`), 0 unexplained, switch gate PASS
+    (`parity/demo-prism-v2.json`); old/new desktop+mobile screenshots in `screenshots/demo-prism/`
+    (12 files for `/`, `/contact`, `/products/brand-identity`).
+  - **demo-atelier** — repo `weareheadless/demo-atelier-site`, branch `feat/site-standard` commit
+    `b317090010b941c302dee27eaffddd36b0216db8` tree
+    `edb0f3ad255e7289baca12118eb4240247ab8c87`, front `0485c09680ac`. Pages `/`, `/shop` are
+    code; 21 Unsplash images uploaded to live media (25 media rows total) and 6 live products'
+    `image`/`image_2` mapped to the media library with credit metadata kept. Proof vs
+    `https://demo-atelier.weareheadless.site`: 8 pages, 9 flows, 1 explained platform diff
+    (`/wh-events-v1`), 0 unexplained, switch gate PASS (`parity/demo-atelier.json`); old/new
+    desktop+mobile screenshots in `screenshots/demo-atelier/` (12 files for `/`, `/shop`,
+    `/products/dune-vase`).
+  - **demo-hearth** — repo `weareheadless/demo-hearth-site`, branch `feat/site-standard` commit
+    `52b23375cebfd0ee0e2a5629de0dcf16c7216e81` tree
+    `5ce2ff61900f6b960cfd2a5c4513646f26719926`, front `79b62a4eaa36`. Pages `/`, `/visit` are
+    code; 16 Unsplash images uploaded to live media (20 media rows), 7 live products' `image`
+    mapped with credit metadata kept. Proof vs `https://demo-hearth.weareheadless.site`: 10 pages,
+    11 flows, 1 explained platform diff (`/wh-events-v1`), 0 unexplained, switch gate PASS
+    (`parity/demo-hearth.json`); old/new desktop+mobile screenshots in
+    `screenshots/demo-hearth/` (12 files for `/`, `/visit`, `/products/country-sourdough`).
+  - **demo-meridian** — repo `weareheadless/demo-meridian-site`, branch `feat/site-standard`
+    commit `a670b9bce0e2b73061086244736220c5761648aa` tree
+    `f35c3d3ca55a65f590034ab26ce0839198a04bf9`, front `f86069438948`. Pages `/`, `/contact` are
+    code; 9 Unsplash images uploaded to live media (13 media rows), 6 live products' `image`
+    mapped with credit metadata kept. Proof vs `https://demo-meridian.weareheadless.site`: 8 pages,
+    9 flows, 1 explained platform diff (`/wh-events-v1`), 0 unexplained, switch gate PASS
+    (`parity/demo-meridian.json`); old/new desktop+mobile screenshots in
+    `screenshots/demo-meridian/` (12 files for `/`, `/contact`,
+    `/products/initial-assessment`).
+  - **demo-volt** — repo `weareheadless/demo-volt-site`, branch `feat/site-standard` commit
+    `2f644a423599454e112c5092c2592ff329960f3b` tree
+    `4fb0123dca4dbf216d899f5de31618375a6bfdc3`, front `85f98a401b09`. Pages `/`, `/shop` are
+    code; 14 Unsplash images uploaded to live media (18 media rows), 7 live products'
+    `image`/`image_2` mapped with credit metadata kept. Proof vs
+    `https://demo-volt.weareheadless.site`: 9 pages, 10 flows, 1 explained platform diff
+    (`/wh-events-v1`), 0 unexplained, switch gate PASS (`parity/demo-volt.json`); old/new
+    desktop+mobile screenshots in `screenshots/demo-volt/` (12 files for `/`, `/shop`,
+    `/products/ember-runner`).
+  - **split-b** — repo `weareheadless/split-b-site`, branch `feat/site-standard` commit
+    `7720d1094d620994b00a69c61313414ac2b1199d` tree
+    `d3f38453fe88c31b0e1904c0f2abe89d31cd1ba9`, front `d45a55c227f7`. Pages `/`, `/shop`,
+    collections and chrome are code; 21 Unsplash images uploaded to live media (25 media rows), 6
+    live products' `image`/`image_2` mapped as `provider:"local"` (this site showed no Unsplash
+    credit line), post `own-photos` already used media library cover/body. Post `every-block`
+    keeps its legacy image block referencing missing media `photo-1`, which 404s on old and new
+    alike (legacy demo content, explained as `legacy-defect` in `explanations/split-b.json`).
+    Proof vs `https://split-b.weareheadless.site`: 11 pages, 11 flows, 2 explained legacy-defect
+    diffs, 0 unexplained, switch gate PASS (`parity/split-b-v3.json`); old/new desktop+mobile
+    screenshots in `screenshots/split-b/` (16 files for `/`, `/shop`, `/products/dune-vase`,
+    `/blog/own-photos`). **Deferred until the owner presses the standard front:** live
+    `ec_pages`/`ec_theme`/`ec_code` rows (and any legacy remote image objects left inside
+    `ec_pages.content` for old fronts on all seven sites) stay readable for the current live
+    fronts; once the new fronts are installed, those collections can be dropped/cleaned under
+    the SITE-STANDARD schema work.
+
 ## Migration reservations
 - `0061` reserved 2026-12-18 for content-job evidence (editorial-quality integration branch,
   renumbered from its `0059_content_job_editorial_evidence.sql`). Architecture work takes `0062`+
