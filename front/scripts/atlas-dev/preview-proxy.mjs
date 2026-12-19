@@ -2,11 +2,12 @@
  * A local front for the built Atlas preview: the app comes from `astro preview` (the real
  * production build), and the two routes the engine owns in production — `/_image` and media
  * files — are proxied to the deployed site the shim reads. Map assets are served from the
- * local map directory, with Range support for PMTiles. The pre-rendered plate sets are served
- * from `WH_DEV_PLATES` (a directory holding `<set-hash>/`), because a plate set is deployed
- * beside the site and is never part of the front build.
+ * local map directory, with Range support for PMTiles. The plate sets are front assets
+ * (`/_front/atlas-plates/<set>/`), emitted from front/vendor/atlas-plates/ and served by the
+ * app itself; set `WH_DEV_PLATES` (a directory holding `<set-hash>/`, the raw render tree) to
+ * serve a set that has not been packaged yet.
  *
- *   WH_DEV_SITE=https://<site> WH_DEV_PLATES=<dir> \
+ *   WH_DEV_SITE=https://<site> [WH_DEV_PLATES=<dir>] \
  *     node scripts/atlas-dev/preview-proxy.mjs [--app http://127.0.0.1:4340] [--port 4341]
  *
  * Dev-only; never part of a build or a deploy.
@@ -25,7 +26,7 @@ const app = new URL(arg("app", "http://127.0.0.1:4340"));
 const port = Number(arg("port", "4341"));
 const site = process.env.WH_DEV_SITE;
 const assetsDir = process.env.WH_DEV_ASSETS ?? new URL("../../.map-assets", import.meta.url).pathname;
-const platesDir = process.env.WH_DEV_PLATES ?? new URL("../../public/atlas-plates", import.meta.url).pathname;
+const platesDir = process.env.WH_DEV_PLATES ?? null;
 const manifest = JSON.parse(readFileSync(new URL("../../src/designs/atlas/map-assets.json", import.meta.url), "utf8"));
 if (!site) throw new Error("WH_DEV_SITE is required");
 
@@ -51,7 +52,7 @@ const server = createServer(async (req, res) => {
 		if (url.pathname === "/_image") return await proxyImage(req, res, url);
 		if (url.pathname.startsWith("/_emdash/api/media/file/")) return await proxyMedia(req, res, url);
 		if (url.pathname.startsWith("/atlas-map/")) return await serveAsset(req, res, url);
-		if (url.pathname.startsWith("/atlas-plates/")) return await servePlate(req, res, url);
+		if (platesDir && url.pathname.startsWith("/_front/atlas-plates/")) return await servePlate(req, res, url);
 	} catch (error) {
 		res.statusCode = 502;
 		res.end(`preview proxy: ${error?.message ?? error}`);
@@ -121,9 +122,9 @@ async function proxyMedia(req, res, url) {
 	res.end(Buffer.from(await response.arrayBuffer()));
 }
 
-/** `/atlas-plates/<set>/...`: a content-addressed set, served as the deployed asset root does. */
+/** `/_front/atlas-plates/<set>/...`: a raw set, served as the packaged front assets are. */
 async function servePlate(req, res, url) {
-	const relative = decodeURIComponent(url.pathname.slice("/atlas-plates/".length));
+	const relative = decodeURIComponent(url.pathname.slice("/_front/atlas-plates/".length));
 	const file = normalize(join(platesDir, relative));
 	if (!relative || !file.startsWith(normalize(platesDir)) || !existsSync(file) || !statSync(file).isFile()) {
 		res.statusCode = 404;

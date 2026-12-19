@@ -1,5 +1,9 @@
 # Atlas plates — build report
 
+> Superseded: the shipped set is `f0a06e909cee`, delivered as front assets under
+> `/_front/atlas-plates/f0a06e909cee/` (see `front/vendor/atlas-plates/README.md`). This report
+> records the earlier `0cefaf2d6d7f` render and its numbers.
+
 Set `0cefaf2d6d7f`, base `/atlas-plates/0cefaf2d6d7f/`, from `design/atlas` (style commit
 `4b44a35317e201c16a883a2ccce242eb287d56e2`), map set `14fd2d0e0ff4`, sun fixed at
 `2026-12-07T12:30` (midday, azimuth 176.0–176.1°, altitude 47.1°), sea fixed at the calm

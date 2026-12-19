@@ -641,7 +641,7 @@ async function main() {
 	walk(join(staging, "plates"));
 	const setText = Object.keys(files).sort().map((name) => `${name}\0${files[name].size}\0${files[name].sha256}\n`).join("");
 	const hash = createHash("sha256").update(setText).digest("hex").slice(0, 12);
-	const manifest = { base: "/atlas-plates/", hash, files };
+	const manifest = { base: "/_front/atlas-plates/", hash, files };
 	writeFileSync(join(staging, "manifest.json"), `${JSON.stringify(manifest, null, "\t")}\n`);
 
 	const target = join(publicDir, hash);
@@ -677,7 +677,7 @@ async function main() {
 	const total = Object.values(files).reduce((sum, entry) => sum + entry.size, 0);
 	const report = {
 		hash,
-		base: `/atlas-plates/${hash}/`,
+		base: `/_front/atlas-plates/${hash}/`,
 		plates: plates.filter((plate) => plate.files).length,
 		fallbacks: plates.filter((plate) => plate.fallback).length,
 		listings: listings.length,

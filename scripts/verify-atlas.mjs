@@ -731,16 +731,16 @@ for (const page of pages) {
 			const mapAfterPaintOk =
 				!page.map ||
 				(metrics.fcp > 0 && mapRequests.length > 0 && mapRequests.every((r) => r.start >= metrics.fcp) && metrics.resources.filter((r) => /maplibre/i.test(r.name)).length > 0);
-			const plateRequests = metrics.resources.filter((r) => r.name.includes("/atlas-plates/") && r.transfer > 0);
+			const plateRequests = metrics.resources.filter((r) => r.name.includes("/_front/atlas-plates/") && r.transfer > 0);
 			const plateOk =
-				page.name === "home" ? firstView.livingStill && !metrics.brokenImages.some((src) => src.includes("/atlas-plates/")) :
+				page.name === "home" ? firstView.livingStill && !metrics.brokenImages.some((src) => src.includes("/_front/atlas-plates/")) :
 				!page.plate ||
 				(plateRequests.length > 0 &&
 					Boolean(metrics.pins.plate) &&
-					/\/atlas-plates\/[a-f0-9]+\/plates\//.test(metrics.pins.plateSrc ?? "") &&
+					/\/_front\/atlas-plates\/[a-f0-9]+\/plates\//.test(metrics.pins.plateSrc ?? "") &&
 					metrics.pins.count >= 1 &&
 					metrics.pins.inside &&
-					!metrics.brokenImages.some((src) => src.includes("/atlas-plates/")));
+					!metrics.brokenImages.some((src) => src.includes("/_front/atlas-plates/")));
 			const worstLong = metrics.long.reduce((worst, task) => (task.duration > worst.duration ? task : worst), { start: 0, duration: 0 });
 
 			const stateText = {

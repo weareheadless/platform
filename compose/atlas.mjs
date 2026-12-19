@@ -6,7 +6,9 @@
  * from `/atlas-map/poi/<town>.json`. Those bytes are the same for every page and every site
  * using the design, so they are not part of any site's build (a front is built once and
  * uploaded to every site, and 28 MB multiplied by every site is wrong): one copy lives in the
- * bucket bound as ATLAS_MAP. The plates are the same arrangement in ATLAS_PLATES.
+ * bucket bound as ATLAS_MAP. The plate sets are different: they ship as front assets
+ * (`/_front/atlas-plates/<set>/`, packaged from front/vendor/atlas-plates/), so this route
+ * carries only the map.
  *
  * This is the site's Worker, not the shared front door. A design's assets are the design's
  * business: the route ships in the engine release that a site is updated to, so a platform
@@ -20,7 +22,6 @@
  */
 
 const MAP = "/atlas-map/";
-const PLATES = "/atlas-plates/";
 /** A set hash is 12 hex characters (front/scripts/atlas-map/manifest.mjs); accept a range. */
 const SET = /^[0-9a-f]{8,64}$/;
 
@@ -166,21 +167,8 @@ async function map(request, env, url) {
 	return missing(key);
 }
 
-/** `/atlas-plates/*`, or null when the request is not for the shared plates. */
-async function plates(request, env, url) {
-	const key = keyOf(url, PLATES);
-	if (key === null) return null;
-	if (request.method === "OPTIONS") return preflight();
-	if (request.method !== "GET" && request.method !== "HEAD") return notAllowed();
-	if (!env.ATLAS_PLATES) return unbound(PLATES);
-	if (!key) return missing("", PLATES, "no such plate");
-	const [first, ...rest] = key.split("/");
-	if (!rest.length || !SET.test(first)) return missing(key, PLATES, "no such plate");
-	return (await object(request, env.ATLAS_PLATES, key, true)) ?? missing(key, PLATES, "no such plate");
-}
-
 /** The shared design assets for this request, or null when it is not one of them. */
 export async function atlasAssets(request, env) {
 	const url = new URL(request.url);
-	return (await map(request, env, url)) ?? (await plates(request, env, url));
+	return map(request, env, url);
 }

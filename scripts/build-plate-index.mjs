@@ -1,16 +1,17 @@
 /**
  * The plate index: what a page needs to place a pre-rendered map still and its pins.
  *
- * The plates are rendered by the plates branch (front/public/atlas-plates/<set>/); this reads
- * every plate.json once and writes the compact lookup the server imports. The page never reads
- * the filesystem at request time: the index is bundled with the SSR entry.
- *
- * The plate set itself is never committed: it is served from the deployed asset root (R2), and
- * front/public/atlas-plates/ is gitignored so a render cannot land in the front dist again.
- * Point the script at the deployed set's source of truth when it lives outside this checkout:
+ * The plate files are a front asset package: the avif/webp the index names are vendored under
+ * front/vendor/atlas-plates/<set>/ and emitted to front/public/_front/atlas-plates/<set>/ by
+ * front/scripts/atlas-plates/build.mjs at build time, so a page references
+ * `/_front/atlas-plates/<set>/...`. This script only rebuilds the index when a new render lands,
+ * because plate.json — the camera and projection the index carries — lives only in the render:
  *
  *   node scripts/build-plate-index.mjs --root /home/admin/hp-plates/front/public/atlas-plates
  *   node scripts/build-plate-index.mjs --root <dir> --set <hash>
+ *
+ * Then re-vendor front/vendor/atlas-plates from the same set (see its README). The build refuses
+ * to run if the vendored files and this index disagree.
  */
 import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
@@ -31,7 +32,7 @@ const set = wanted ?? (sets.length === 1 ? sets[0] : null);
 if (!set) throw new Error(`expected one plate set under ${root}, found: ${sets.join(", ") || "none"} (pass --set)`);
 if (!existsSync(join(root, set, "manifest.json"))) throw new Error(`no manifest.json under ${join(root, set)}`);
 
-const index = { set, base: `/atlas-plates/${set}/`, plates: {} };
+const index = { set, base: `/_front/atlas-plates/${set}/`, plates: {} };
 const kinds = ["coast", "town", "listing"];
 for (const kind of kinds) {
 	const dir = join(root, set, "plates", kind);

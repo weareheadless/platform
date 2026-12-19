@@ -3,3 +3,8 @@ dist
 .astro
 # Generated locally by front/scripts/atlas-world-v4/build.mjs (normal astro build regenerates it).
 public/_front/atlas-world-v4/
+# Generated locally by front/scripts/atlas-plates/build.mjs from front/vendor/atlas-plates/
+# (normal astro build regenerates it). The vendored source is tracked instead.
+public/_front/atlas-plates/
+# The plate render producer writes here; the shipped copy is the build from vendor/.
+public/atlas-plates/

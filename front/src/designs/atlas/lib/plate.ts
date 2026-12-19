@@ -1,9 +1,11 @@
 /**
  * A plate: the pre-rendered still of a place, and the projection that puts a pin on it.
  *
- * The plates are rendered once by the plates pipeline (front/public/atlas-plates/<set>/) and
- * indexed at build time by scripts/build-plate-index.mjs, so a page can look one up without a
- * filesystem, a tile or a map library. The projection is the plate's own homography: it maps
+ * The plates are rendered once by the plates pipeline, vendored under
+ * front/vendor/atlas-plates/<set>/, and indexed at build time by
+ * scripts/build-plate-index.mjs. `astro build` emits them as front assets under
+ * /_front/atlas-plates/<set>/, so a page can look one up without a filesystem, a
+ * tile or a map library. The projection is the plate's own homography: it maps
  * a lon/lat to a pixel in the plate image, which the page turns into a percentage.
  */
 import index from "./plate-index.json";

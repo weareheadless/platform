@@ -64,6 +64,14 @@ plates/listing/<slug>/plate.json   (a listing without coordinates: { fallback: "
 The set hash is the SHA-256 of every file's name, size and content hash, exactly like
 `atlas-map`; a changed plate is a new path and an old hash is a 404. Nothing is uploaded.
 
+This tree is the **render source** and is never shipped as-is. What the front serves is the
+subset `plate-index.json` references, vendored under `front/vendor/atlas-plates/<set>/` and
+packaged into `front/public/_front/atlas-plates/<set>/` by
+`front/scripts/atlas-plates/build.mjs` at build time, so a page asks for
+`/_front/atlas-plates/<set>/...`. Keep the render tree out of `front/public/` while building:
+the front build refuses to run if it finds one there, because it would ship a second,
+unverified copy at the old URL.
+
 ## Metadata
 
 Each `plate.json` carries: `slug`, `class`, the camera read back from MapLibre (`center`,

@@ -5,6 +5,7 @@ import { Features } from "lightningcss";
 import { cpSync, existsSync, readdirSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { atlasWorldV4Package } from "./scripts/atlas-world-v4/astro-integration.mjs";
+import { atlasPlatesPackage } from "./scripts/atlas-plates/astro-integration.mjs";
 
 const kit = (file) => fileURLToPath(new URL(`./src/kit/${file}`, import.meta.url));
 // P07a: repo-local Three.js pin for the default-off B preview adapter only. Resolved by alias
@@ -163,6 +164,7 @@ export default defineConfig({
 	},
 	integrations: [
 		atlasWorldV4Package(),
+		atlasPlatesPackage(),
 		contentContractFile(),
 		frontRoutes(),
 		{

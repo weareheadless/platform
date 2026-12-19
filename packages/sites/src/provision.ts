@@ -226,12 +226,12 @@ export async function uploadSiteScript(
 					class_name: binding.class_name,
 				})),
 				{ name: "MEDIA", type: "r2_bucket", bucket_name: bucket },
-				// The shared, content-addressed map and plate sets (`/atlas-map/`,
-				// `/atlas-plates/`): one bucket each, the same for every tenant. Shell
-				// configuration — no per-site path, flag or key. The site's own Worker serves
-				// them (compose/atlas.mjs), so the platform's dispatcher never carries them.
+				// The shared, content-addressed map set (`/atlas-map/`): one bucket, the same
+				// for every tenant. Shell configuration — no per-site path, flag or key. The
+				// site's own Worker serves it (compose/atlas.mjs), so the platform's dispatcher
+				// never carries it. Plate sets are front assets (`/_front/atlas-plates/`),
+				// packaged from front/vendor/atlas-plates/ and uploaded with the front.
 				{ name: "ATLAS_MAP", type: "r2_bucket", bucket_name: "wh-atlas-map" },
-				{ name: "ATLAS_PLATES", type: "r2_bucket", bucket_name: "wh-atlas-plates" },
 				{ name: "DB", type: "d1", id: site.databaseId },
 				{ name: "IMAGES", type: "images" },
 				{ name: "ASSETS", type: "assets" },
