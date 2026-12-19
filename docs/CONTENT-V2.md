@@ -244,7 +244,7 @@ these scalar fields indexed in `site/seed/base.json`:
 - `products`: `availability`, `currency`, `location_city`, `location_region`, `price_minor`
 - `collection_criteria`: `city`, `region`, `availability`, `price_min_minor`, `price_max_minor`
 - `listings`: `source_id`, `town`, `town_slug`, `price_from`, `currency`, `price_sheet_date`,
-  `size_m2_min`, `bedrooms_min`, `delivery_status`, `developer`, `freshness`,
+  `size_m2_min`, `lot_area_m2_min`, `bedrooms_min`, `delivery_status`, `developer`, `freshness`,
   `updated_from_source_at`
 - `places`: `town_slug`
 - `signals`: `source_id`, `category`, `town_slug`, `listing_source_id`, `at`
@@ -256,12 +256,26 @@ these scalar fields indexed in `site/seed/base.json`:
 definition on every site, hidden from the content manager and non-routable, empty where unused:
 
 - `listings` — a structured property, unit or offer. Text (`title`, `summary`, `brief`, `memo`,
-  `verdict`, `rating`, `gallery`) is translatable; identity, coordinates, numbers, dates, price
-  and fact payloads (`source_id`, `town`, `town_slug`, `neighbourhood`, `lat`, `lng`, `price_*`,
-  `currency`, `size_m2_*`, `bedrooms_*`, `property_types`, `delivery_*`, `freshness*`,
+  `verdict`, `rating`, `gallery`, `financing_plan`, `unit_types`) is translatable; identity,
+  coordinates, numbers, dates, price and fact payloads (`source_id`, `town`, `town_slug`,
+  `neighbourhood`, `lat`, `lng`, `price_*`, `currency`, `size_m2_*`, `lot_area_m2_*`,
+  `bedrooms_*`, `bathrooms`, `property_types`, `delivery_*`, `freshness*`,
   `price_per_sqm`, `price_history`, `construction`, `amenities`, `pois`, `cover`,
   `updated_from_source_at`) are shared across locales. `source_id` is indexed and `slug` is the
   external id in each locale.
+
+  Field shapes added for facts a source may state (all optional; an unknown value is `null`,
+  never `0` and never an empty string):
+
+  | field | type | meaning / example |
+  | --- | --- | --- |
+  | `bathrooms` | number, shared | bathrooms of the described unit, halves allowed: `2.5` |
+  | `lot_area_m2_min`, `lot_area_m2_max` | number, shared (`min` indexed, like `size_m2_*`) | the private lot / land / plot (terreno) area in m², kept apart from the built area `size_m2_*`; one property states the same value in both: `357.48`, `357.48` |
+  | `financing_plan` | text, translatable | the source's payment/financing terms as written, free text (the catalogue's values are not consistently structured): `"30% down, 20% on delivery, 50% over 12 months interest-free"` |
+  | `unit_types` | string, translatable | the source's own label for the unit configurations, as one string: `"Studio, 1, 2 & 3 Bedrooms"` |
+
+  `financing_plan` and `unit_types` are source text: a locale with no written text keeps the
+  field null and the front falls back; nothing is machine-translated.
 - `places` — a town or area; prose (`title`, `summary`) is translatable, `town_slug`, `facts`,
   `bounds` and `cover` are shared.
 - `signals` — a dated event (price change, inventory, promotion, construction milestone);

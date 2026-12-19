@@ -31,7 +31,7 @@ const INDEXED_FIELDS = [
 	"collection_criteria.city", "collection_criteria.region", "collection_criteria.availability", "collection_criteria.price_min_minor", "collection_criteria.price_max_minor",
 	"submissions.request_id",
 	"listings.source_id", "listings.town", "listings.town_slug", "listings.price_from", "listings.currency", "listings.price_sheet_date",
-	"listings.size_m2_min", "listings.bedrooms_min", "listings.delivery_status", "listings.developer", "listings.freshness",
+	"listings.size_m2_min", "listings.lot_area_m2_min", "listings.bedrooms_min", "listings.delivery_status", "listings.developer", "listings.freshness",
 	"listings.updated_from_source_at",
 	"places.town_slug",
 	"signals.source_id", "signals.category", "signals.town_slug", "signals.listing_source_id", "signals.at",
@@ -131,7 +131,7 @@ test("engine schema sync on a local D1 adds new template collections/fields, pre
 		// Generic real-estate content types: created on an existing site, hidden, not routable,
 		// with prose translatable and identity/facts shared across locales.
 		const listings = await registry.getCollectionWithFields("listings");
-		assert.equal(listings.fields.length, 36);
+		assert.equal(listings.fields.length, 41);
 		assert.equal((await registry.getCollection("listings"))?.routable, false);
 		assert.equal((await registry.getCollection("listings"))?.hidden, true);
 		assert.equal(listings.fields.find((field) => field.slug === "source_id")?.indexed, true);
@@ -141,6 +141,17 @@ test("engine schema sync on a local D1 adds new template collections/fields, pre
 		assert.equal(listings.fields.find((field) => field.slug === "bedrooms_min")?.type, "integer");
 		assert.equal(listings.fields.find((field) => field.slug === "memo")?.type, "portableText");
 		assert.equal(listings.fields.find((field) => field.slug === "gallery")?.type, "repeater");
+		// Facts a listing may state: shaped like the size range (shared numbers, min indexed), and the two prose-like ones.
+		for (const slug of ["bathrooms", "lot_area_m2_min", "lot_area_m2_max"]) {
+			assert.equal(listings.fields.find((field) => field.slug === slug)?.type, "number", `listings.${slug} is a number`);
+			assert.equal(listings.fields.find((field) => field.slug === slug)?.translatable, false, `listings.${slug} is shared across locales`);
+		}
+		assert.equal(listings.fields.find((field) => field.slug === "lot_area_m2_max")?.indexed, false);
+		assert.equal(listings.fields.find((field) => field.slug === "financing_plan")?.type, "text");
+		assert.equal(listings.fields.find((field) => field.slug === "unit_types")?.type, "string");
+		for (const slug of ["financing_plan", "unit_types"]) {
+			assert.equal(listings.fields.find((field) => field.slug === slug)?.translatable, true, `listings.${slug} is translatable`);
+		}
 		for (const slug of ["title", "summary", "brief", "memo", "verdict", "rating", "gallery"]) {
 			assert.equal(listings.fields.find((field) => field.slug === slug)?.translatable, true, `listings.${slug} is translatable`);
 		}

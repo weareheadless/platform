@@ -634,6 +634,37 @@
 					"type": "datetime",
 					"indexed": true,
 					"translatable": false
+				},
+				{
+					"slug": "bathrooms",
+					"label": "Bathrooms",
+					"type": "number",
+					"translatable": false
+				},
+				{
+					"slug": "lot_area_m2_min",
+					"label": "Lot area, min m²",
+					"type": "number",
+					"indexed": true,
+					"translatable": false
+				},
+				{
+					"slug": "lot_area_m2_max",
+					"label": "Lot area, max m²",
+					"type": "number",
+					"translatable": false
+				},
+				{
+					"slug": "financing_plan",
+					"label": "Financing plan",
+					"type": "text",
+					"translatable": true
+				},
+				{
+					"slug": "unit_types",
+					"label": "Unit types",
+					"type": "string",
+					"translatable": true
 				}
 			]
 		},
