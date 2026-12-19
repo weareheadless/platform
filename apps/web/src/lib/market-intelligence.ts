@@ -183,6 +183,30 @@ const assignmentSchema = z.strictObject({
   }),
 });
 
+/**
+ * A quoted, role-labelled span from one of the finding's read documents. The provider
+ * verifies the quote, digest and offsets before it serves a companion; this consumer
+ * accepts the shape so it keeps reading companions that carry support (and older ones
+ * that do not).
+ */
+const findingSupportSchema = z
+  .strictObject({
+    ref: identifierSchema,
+    sourceId: identifierSchema,
+    url: z.string().min(1).max(2000),
+    contentHash: sha256Schema,
+    quote: z.string().min(1).max(1200),
+    quoteDigest: sha256Schema,
+    start: z.number().int().min(0),
+    end: z.number().int().min(1),
+    origin: z.string().min(1).max(200),
+    role: z.enum(["issuer", "original_reporting", "republication"]),
+  })
+  .refine((support) => support.end > support.start, {
+    message: "finding support span offsets must be ordered",
+    path: ["end"],
+  });
+
 const findingSchema = z.strictObject({
   findingId: identifierSchema,
   statement: reportTextSchema,
@@ -190,6 +214,51 @@ const findingSchema = z.strictObject({
   affectedSegments: reportListSchema,
   confidence: confidenceSchema,
   sourceRefs: sourceRefListSchema,
+  /** Optional for pre-support companions; the provider emits it on every new finding. */
+  support: z.array(findingSupportSchema).max(20).optional(),
+});
+
+/**
+ * A claim in the standing market picture. Unlike a weekly finding, a carried-forward
+ * claim may keep an empty `whatChanged` and its original `asOf`, and its support is
+ * self-contained rather than bound to this run's read sources.
+ */
+const standingClaimSchema = z.strictObject({
+  findingId: identifierSchema,
+  statement: reportTextSchema,
+  whatChanged: z.string().max(4000),
+  affectedSegments: reportListSchema,
+  confidence: confidenceSchema,
+  sourceRefs: sourceRefListSchema,
+  support: z.array(findingSupportSchema).min(1).max(20),
+  asOf: z.string().min(1).max(500),
+});
+
+const standingClaimListSchema = z.array(standingClaimSchema).max(20);
+
+const standingMarketSchema = z.strictObject({
+  asOf: z.string().min(1).max(500),
+  sections: z.strictObject({
+    state: standingClaimListSchema,
+    thesis: standingClaimListSchema,
+    decisionPosition: standingClaimListSchema,
+    context: standingClaimListSchema,
+    regulation: standingClaimListSchema,
+    forces: z.strictObject({
+      tailwinds: standingClaimListSchema,
+      headwinds: standingClaimListSchema,
+    }),
+    segments: standingClaimListSchema,
+    catalog: standingClaimListSchema,
+  }),
+  narrative: z
+    .strictObject({
+      text: reportTextSchema,
+      derivedFromClaims: z.array(identifierSchema).max(20),
+    })
+    .optional(),
+  gaps: z.array(researchGapSchema).max(20),
+  confidence: confidenceSchema,
 });
 
 const reportSchema = z.strictObject({
@@ -335,6 +404,8 @@ const marketIntelligenceEnvelopeSchema = z.strictObject({
   assignment: assignmentSchema,
   investigation: investigationSchema,
   report: reportSchema.nullable(),
+  /** Optional for stored/earlier captures: present only when the run produced standing claims. */
+  standingMarket: standingMarketSchema.optional(),
   searchDemand: searchDemandSchema.optional(),
   readSources: z.array(readSourceSchema).max(100),
 });
@@ -674,6 +745,9 @@ function assertEnvelopeInternal(envelope: MarketIntelligenceEnvelope): void {
     }
     if (report !== null || readSources.length !== 0) {
       fail("market_intelligence_invalid", "A stopped investigation cannot carry a report or source bindings.");
+    }
+    if (envelope.standingMarket !== undefined) {
+      fail("market_intelligence_invalid", "A stopped investigation cannot carry a standing market picture.");
     }
     return;
   }

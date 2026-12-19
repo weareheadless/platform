@@ -665,6 +665,131 @@ describe("market-intelligence consumer against provider captures (evidence-provi
     }
   });
 
+  it("accepts optional provider standingMarket and quoted finding support, and rejects malformed pictures", async () => {
+    const findings = loadFixture("findings");
+    const expected = expectedFor(findings);
+    const legacy = legacyOf(findings);
+    const companion = companionOf(findings);
+    const source = legacy.sources[0]!;
+    const quote =
+      "the independent trader daily fee at £11 from 1 February 2027 for town-centre pitches";
+    const prefix = source.excerpt.slice(0, source.excerpt.indexOf(quote));
+    const start = [...prefix].length;
+    const support = {
+      ref: "ev_standing_only",
+      sourceId: source.sourceId,
+      url: source.url,
+      contentHash: source.contentHash,
+      quote,
+      quoteDigest: sha256Prefixed(quote),
+      start,
+      end: start + [...quote].length,
+      origin: "City of Northport",
+      role: "issuer",
+    };
+    const claim = {
+      findingId: "mkt_claim:0123456789abcdef01234567",
+      statement: "The published daily stall fee for town-centre pitches is £11 from 1 February 2027.",
+      whatChanged: "",
+      affectedSegments: ["Independent market-stall traders in Northport town centre"],
+      confidence: "medium",
+      sourceRefs: [support.ref],
+      support: [support],
+      asOf: "2026-11-02T00:00:00.000Z",
+    };
+    const standing = {
+      asOf: companion.assignment.time.asOf!,
+      sections: {
+        state: [claim],
+        thesis: [],
+        decisionPosition: [],
+        context: [],
+        regulation: [],
+        forces: { tailwinds: [], headwinds: [] },
+        segments: [],
+        catalog: [],
+      },
+      gaps: [],
+      confidence: "medium",
+    };
+
+    // Quoted support on a weekly finding parses (the provider emits it on every new finding).
+    const withFindingSupport = structuredClone(findings);
+    (
+      companionOf(withFindingSupport).report!.findings[0] as unknown as Record<string, unknown>
+    )["support"] = [{ ...support, ref: "ev_4817c55d6864db8b" }];
+    const supported = await validateMarketIntelligencePair({
+      expected,
+      legacy: withFindingSupport.legacy.body,
+      companion: withFindingSupport.companion.body,
+    });
+    expect(supported.state).toBe("findings");
+
+    // A standing picture whose claim refs are not this run's retained read sources parses.
+    const withStanding = structuredClone(findings);
+    (companionOf(withStanding) as unknown as Record<string, unknown>)["standingMarket"] = standing;
+    const valid = await validateMarketIntelligencePair({
+      expected,
+      legacy: withStanding.legacy.body,
+      companion: withStanding.companion.body,
+    });
+    expect(valid.state).toBe("findings");
+
+    const mutations: Array<(body: Record<string, unknown>) => void> = [
+      (body) => {
+        const picture = structuredClone(standing);
+        delete (picture.sections.state[0] as { support?: unknown }).support;
+        body["standingMarket"] = picture;
+      },
+      (body) => {
+        const picture = structuredClone(standing);
+        picture.sections.state[0]!.support = [];
+        body["standingMarket"] = picture;
+      },
+      (body) => {
+        const picture = structuredClone(standing);
+        delete (picture.sections as { catalog?: unknown }).catalog;
+        body["standingMarket"] = picture;
+      },
+      (body) => {
+        const picture = structuredClone(standing);
+        (picture.sections.state[0] as unknown as Record<string, unknown>)["narrative"] = "derived prose";
+        body["standingMarket"] = picture;
+      },
+    ];
+    for (const mutate of mutations) {
+      const invalid = structuredClone(findings);
+      mutate(companionOf(invalid) as unknown as Record<string, unknown>);
+      const result = await validateMarketIntelligencePair({
+        expected,
+        legacy: invalid.legacy.body,
+        companion: invalid.companion.body,
+      });
+      expect(result).toMatchObject({ state: "unavailable", code: "market_intelligence_invalid" });
+    }
+
+    const stopped = loadFixture("needs_research");
+    const withStoppedStanding = structuredClone(stopped);
+    const stoppedBody = companionOf(withStoppedStanding) as unknown as Record<string, unknown>;
+    stoppedBody["investigation"] = {
+      ...(stoppedBody["investigation"] as Record<string, unknown>),
+      status: "stopped",
+      stopReason: "budget_exhausted",
+    };
+    stoppedBody["report"] = null;
+    stoppedBody["readSources"] = [];
+    stoppedBody["standingMarket"] = standing;
+    const stoppedResult = await validateMarketIntelligencePair({
+      expected: expectedFor(stopped),
+      legacy: withStoppedStanding.legacy.body,
+      companion: withStoppedStanding.companion.body,
+    });
+    expect(stoppedResult).toMatchObject({
+      state: "unavailable",
+      code: "market_intelligence_invalid",
+    });
+  });
+
   it("rejects malformed responses, provider errors and transport failures with no retries", async () => {
     const findings = loadFixture("findings");
     const expected = expectedFor(findings);
