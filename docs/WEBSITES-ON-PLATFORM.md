@@ -749,6 +749,22 @@ article reaches it as a draft; no legacy Worker, service, pipeline or credential
     fronts; once the new fronts are installed, those collections can be dropped/cleaned under
     the SITE-STANDARD schema work.
 
+- 2026-12-18 SITE-STANDARD schema removal and engine release: `site/seed/base.json` now carries
+  only the 13 allowed collection types (no `pages`, `theme`, `code`, blockTypes, menus or seed
+  content); `site/scripts/compose-seed.mjs` refuses those, `/wh-apply-design` validates the design
+  id and writes no CMS rows, and `site/tests/schema-allowlist.test.cjs` holds the allowlist.
+  `SITE_STANDARD_REQUIRED = true` in `packages/sites/src/front-artifact.ts`: packaging refuses a
+  front that does not declare `siteStandard: 1` (the code-pages template and all seven migrated
+  site branches declare it), and front-artifact/install/staged fixtures now write
+  `site-standard.txt`. `packages/sites/scripts/release.mjs` stored engine `b4c229b749ce` and
+  promoted it: the split-b canary gate compared 24 public pages before/after (front
+  `39e70e0e335c`) byte-identical; the empty-DB snapshot site was deleted. Disposable
+  `proof-schema-1` created on engine `b4c229b749ce` + template front `877b6f865d82` served 200
+  with only the 13 `ec_*` collection tables (`pages`/`theme`/`code` API 404, `_emdash_menus`
+  empty) and was deleted; no `proof-*`/`rel-*` D1 or Worker rows remain. Existing live sites keep
+  their installed engine and front until updated or owner press; additive schema sync leaves
+  legacy site data intact.
+
 ## Migration reservations
 - `0061` reserved 2026-12-18 for content-job evidence (editorial-quality integration branch,
   renumbered from its `0059_content_job_editorial_evidence.sql`). Architecture work takes `0062`+
