@@ -4,7 +4,10 @@
  * could plausibly reintroduce; each is matched by the call it names, not by incidental copy.
  */
 import assert from "node:assert/strict";
+import { readFile, readdir } from "node:fs/promises";
+import { join, relative } from "node:path";
 import { describe, it } from "node:test";
+import { fileURLToPath } from "node:url";
 
 import { FORBIDDEN_CMS_READS, findForbiddenCmsReads } from "../src/front-artifact.ts";
 
@@ -46,5 +49,39 @@ describe("forbidden CMS reads", () => {
 
 	it("keeps every pattern global and independently resettable", () => {
 		for (const pattern of FORBIDDEN_CMS_READS) assert.equal(pattern.global, true);
+	});
+});
+
+/**
+ * Every design ships a starter (`src/designs/<id>/site/`) that the first build copies over the
+ * site's `src/site/`. Those files end up in a real site's front, and packaging refuses a front
+ * that reads page copy, theme or code from the CMS — so a starter that did would make every site
+ * built on that design unpublishable. The check runs on the starter source, before any build.
+ */
+const starters = fileURLToPath(new URL("../../../front/src/designs/", import.meta.url));
+
+async function sourceFiles(dir) {
+	const files = [];
+	for (const entry of await readdir(dir, { withFileTypes: true })) {
+		const path = join(dir, entry.name);
+		if (entry.isDirectory()) files.push(...(await sourceFiles(path)));
+		else if (/\.(ts|tsx|js|mjs|astro)$/.test(entry.name)) files.push(path);
+	}
+	return files;
+}
+
+describe("design starters", () => {
+	it("read no page copy, theme, code or menus from the CMS", async () => {
+		const designs = (await readdir(starters, { withFileTypes: true })).filter((entry) => entry.isDirectory() && !entry.name.startsWith("_"));
+		assert.ok(designs.length >= 6, `found ${designs.length} designs`);
+		for (const design of designs) {
+			const files = await sourceFiles(join(starters, design.name, "site"));
+			assert.ok(files.length > 0, `${design.name} ships no starter`);
+			for (const file of files) {
+				const name = relative(starters, file).split("\\").join("/");
+				const hits = findForbiddenCmsReads({ [name]: await readFile(file, "utf8") });
+				assert.deepEqual(hits, [], `${name} reads the CMS for its own source`);
+			}
+		}
 	});
 });

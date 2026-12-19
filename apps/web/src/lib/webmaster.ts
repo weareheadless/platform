@@ -2947,13 +2947,13 @@ async function askWorkspaceTurn(
 
 const FIRST_BUILD_CODE = `This is the first build of the owner's new site. Write its pages, theme and menus as code in this repository — not in any CMS. The CMS is a database of collections only; never write pages, theme or code to the CMS.
 
-Work efficiently: this turn has a limited tool budget. Read only what you need — AGENTS.md, src/site/config.ts, src/site/pages/home.ts and, when a design is named, its recipe.md and pack.json. Do not search the web, fetch URLs, run curl, upload media, inspect /workspace, start a dev server or look at the API. Write the files first, then run \`npm run build\` and fix any error it reports.
+Work efficiently: this turn has a limited tool budget. Read only what you need — AGENTS.md, src/site/config.ts, src/site/pages/home.ts and, when a design is named, that design's recipe.md and its starter under src/designs/<id>/site/. Do not search the web, fetch URLs, run curl, upload media, inspect /workspace, start a dev server or look at the API. Write the files first, then run \`npm run build\` and fix any error it reports.
 
 How this repository works:
 - The template's sample company ("Halden") lives in src/site/pages/home.ts, pricing.ts, contact.ts and src/site/config.ts; replace its copy.
 - src/site/pages/*.ts holds each page as a TypeScript module exporting a page object: title, description and content (an array of blocks with _type, _version: 1 and a unique _key). src/site/pages/index.ts maps each URL slug to its module and exports SITE_PAGES; add a module and its slug there for every page you create, and remove a page by taking it out of src/site/pages/index.ts.
 - src/site/config.ts holds the look and navigation: theme tokens, menus (primary, footer_product, footer_company, footer_support), the wordmark and site-wide code. Edit these values directly.
-- Each block's fields must match the fields in the design's pack.json and front/emdash-env.d.ts; never invent a block type or field.
+- Each block's fields must match the fields in the page module you started from (the design's starter under src/designs/<id>/site/pages/, or the template's own src/site/pages/) and emdash-env.d.ts; never invent a block type or field.
 - Images: do not search for or invent photographs and never write an external photo URL. Leave image fields out (the design's blocks render without them) unless the owner supplied a media-library image id.
 
 What to write:
@@ -2965,14 +2965,21 @@ What to write:
 
 When you are done, answer with a short message in the owner's language (at most 120 words) saying what pages the site now has, and that the change is ready for the owner to review and approve beside the chat — never that it is live or done.`;
 
-const FIRST_BUILD_DESIGN = `The owner chose the site design. Its code and starter content are already in this repository under src/designs:
-- Read src/designs/DESIGN_ID/recipe.md and src/designs/DESIGN_ID/pack.json (and src/designs/DESIGN_ID/directions/DIRECTION_ID.md when a direction is named below). Do not read every block component.
-- Set theme.design to "DESIGN_ID" in src/site/config.ts. Use that design's fonts/colours/motion rules from its recipe; keep its section types (the DESIGN_ID_… types shown in pack.json) and its page set (add their slugs to src/site/pages/index.ts and modules under src/site/pages/).
-- For each page in pack.json, copy its section list in the same order with the same _type, _version and _key, then fill every text slot for this business following the recipe's slot-by-slot instructions. Drop image fields rather than searching for photos. Use the design's menus from pack.json as the structure (footer columns keep the design's own labels, rewritten for this business in the owner's language) and line up the primary navigation with the pages that exist.
-- The starter copy in pack.json is for a sample business and is not the owner's: replace it. Never keep a sample name, sample address, sample price, sample review or sample work in the finished page.` ;
+const FIRST_BUILD_DESIGN = `The owner chose the site design. Its starter — the design's own page copy, theme and menus, as code — is in this repository under src/designs/DESIGN_ID/site/.
+- Start from that starter in one shell step, which copies it over the site's own files and fixes the one import the copy moves:
+  cp src/designs/DESIGN_ID/site/config.ts src/site/config.ts
+  rm -f src/site/pages/*.ts
+  cp src/designs/DESIGN_ID/site/pages/*.ts src/site/pages/
+  sed -i 's#"../../../../../emdash-env"#"../../../emdash-env"#' src/site/pages/*.ts
+  Then read what you copied. Do not edit anything under src/designs.
+- theme.design is already "DESIGN_ID" in src/site/config.ts: keep it. Use that design's fonts, colours and motion rules from its recipe.
+- The starter is a sample business and is not the owner's. Rewrite every title, description and text field in src/site/pages/*.ts, and every palette token, wordmark and menu label/link in src/site/config.ts, for this business — following src/designs/DESIGN_ID/recipe.md slot by slot (and src/designs/DESIGN_ID/directions/DIRECTION_ID.md when a direction is named below). Keep the design's section types, their order, their _version and their _key values; never invent a block type or field.
+- Drop every image field: the starter's images name media this site does not have, and the design's blocks render without them.
+- Never keep a sample name, sample address, sample price, sample review or sample work in the finished page, and never leave a link, app address or API endpoint that is not the owner's.`;
 const FIRST_BUILD_NO_DESIGN = `No design was chosen for this site. Leave theme.design unset in src/site/config.ts and use the template's generic marketing_ section types in src/site/pages/*.ts as the model: rewrite each kept section's fields for this business, drop sections that would need facts the owner did not give, and set a fitting palette/font pairing/motion in the theme.`;
 
-function firstBuildCodeInstructions(site: SiteRow, design: Awaited<ReturnType<typeof recipeOf>>): string {
+/** Exported for the every-design test (apps/web/tests/design-starters.test.ts). */
+export function firstBuildCodeInstructions(site: SiteRow, design: Awaited<ReturnType<typeof recipeOf>>): string {
   const designBlock = design
     ? FIRST_BUILD_DESIGN.replaceAll("DESIGN_ID", design.id).replaceAll("DIRECTION_ID", site.direction ?? "")
     : FIRST_BUILD_NO_DESIGN;

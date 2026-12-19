@@ -385,23 +385,6 @@ async function waitForEngine(url: string, engine: string, deadline: number): Pro
  * site/src/pages/wh-schema-sync.ts. Waits until the site serves the new version: until then
  * the route is missing (404).
  */
-/** Put a design (src/designs/<id> in the template) on a site: theme, menus, pages, starter entries. */
-export async function applyDesign(siteId: string, jwk: SigningJwk, design: string, attempt = 1, url = siteNames(siteId).url, expectedEngine?: string): Promise<unknown> {
-	// Straight after an upload the previous version can still answer; try again shortly.
-	if (attempt > 1) await sleep(3000);
-	// The old version carries the same route: wait for the release before asking for the design.
-	else if (expectedEngine) await waitForEngine(url, expectedEngine, Date.now() + 90_000);
-	const response = await fetch(`${url}/wh-apply-design`, {
-		method: "POST",
-		headers: { "x-weareheadless-auth": await siteToken(jwk, siteId, PLATFORM_IDENTITY), "content-type": "application/json", "cache-control": "no-store" },
-		body: JSON.stringify({ design }),
-	});
-	const text = await response.text();
-	if (!response.ok && attempt < 3 && response.status >= 500) return applyDesign(siteId, jwk, design, attempt + 1, url, expectedEngine);
-	if (!response.ok) throw new Error(`apply design → ${response.status}: ${text.slice(0, 300)}`);
-	return JSON.parse(text);
-}
-
 export async function syncSiteSchema(siteId: string, jwk: SigningJwk, timeoutMs = 90_000, url = siteNames(siteId).url, expectedEngine?: string): Promise<unknown> {
 	const deadline = Date.now() + timeoutMs;
 	// The previous version keeps answering for ~20 s after an upload and carries the same

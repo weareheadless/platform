@@ -237,9 +237,10 @@ describe("the SITE-STANDARD first build", () => {
     expect(state.askCalls).toHaveLength(1);
     const prompt = `${state.askCalls[0]!.context ?? ""}\n\n${state.askCalls[0]!.message}`;
     expect(prompt).toContain("src/designs/studio/recipe.md");
-    expect(prompt).toContain("src/designs/studio/pack.json");
-    expect(prompt).toContain('theme.design to "studio"');
-    expect(prompt).toContain("studio_");
+    expect(prompt).toContain("src/designs/studio/site/");
+    expect(prompt).toContain("cp src/designs/studio/site/config.ts src/site/config.ts");
+    expect(prompt).not.toContain("pack.json");
+    expect(prompt).toContain('theme.design is already "studio"');
     expect(state.mcpCalls).toEqual([]);
   });
 

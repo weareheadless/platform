@@ -1,4 +1,4 @@
-# Design packs
+# Designs
 
 A design is one folder, `src/designs/<id>/`, that a new site can be built with. Nothing outside
 the folder names a design: designs are added and changed independently, and every site runs the
@@ -31,7 +31,7 @@ every photo for their business, following the design's `recipe.md`. So a design 
 | `Post.astro` | (optional) the blog post page. Props `{ entry }`. |
 | `design.css` | All its CSS. Injected inline only on sites using this design. |
 | `motion.ts` | `export default async function () {}`: its effects, loaded after first paint, only on sites using it. |
-| `pack.json` | Its starter, written by `make-pack.py` (keep the script in the folder). |
+| `site/` | Its starter: the design's own page copy, theme and menus as code (`config.ts`, `pages/*.ts`), exactly the `src/site/` tree a site built on this design has. The first build copies it into `src/site/`. |
 | `recipe.md` | The creative brief the AI follows: voice, palettes, slot by slot, never. |
 
 ### Field types (blocks.json)
@@ -79,22 +79,24 @@ says "Ask about this" and links to the contact section. Images: `import { Image 
   add no other runtime library (write raw WebGL/canvas instead of three.js).
 - **Pinning**: pinned sections work (their parent is a plain block). Use `gsap.matchMedia` to pin
   on desktop only when it helps.
-- **The starter (pack.json)** has the design's pages (2 is enough: home and shop/contact), menus
-  (`primary` with one item `"cssClasses": "button"` for the header CTA, `footer_product`,
-  `footer_company`, `footer_support`), the theme (`{"motion": "none"}` plus palette fields if not
-  the default), a `tagline`, and `collections`: e-commerce designs ship 6 to 8 products (some
-  with `image_2`, a badge or two, one `compare_at`); every design ships 3 or 4 faqs; never
-  testimonials (they would be fake reviews on a real business). Example text is plausible but
-  generic (email `hello@example.com`); the AI replaces all of it.
-- **Photos** for the starter: `node scripts/photos.mjs search "<query>" 12` (saves results to
-  `.photo-cache.json`), then `python3 scripts/contact-sheet.py <out.jpg> <ids…>` and open the
-  sheet to choose by looking. In `make-pack.py`: `from pack_photo import photo; photo(id, alt)`.
-  The Unsplash key allows 50 requests an hour for everyone (live sites too): at most 6 searches
-  per design. Search results cost one request; contact sheets cost none.
+- **The starter (`site/`)** is the design's own site, as code: `config.ts` with its theme
+  (`design`, `wordmark`, `font_pairing`, `corners`, `flat_panels`, `motion`), `code` and `menus`
+  (`primary` with one item for the header CTA, `footer_product`, `footer_company`,
+  `footer_support`), and `pages/` with one module per page plus `pages/index.ts` naming each slug.
+  The slugs it maps must be exactly the `pages` in `design.json` (the every-design test enforces
+  this). Two pages are enough: home and shop/contact.
+- **Starter content is CMS-free.** The starter writes no collections, forms or settings: the CMS
+  starts empty and the owner fills it. Never ship sample products, posts or reviews as entries;
+  an e-commerce design's starter shows its product rail empty and a section with an empty
+  collection renders nothing.
+- **Starter images** are the demo site's own media ids, kept only so the design can be seen
+  filled. The first build drops every image field (`src/site` must name no media the new site
+  does not have), so a starter works with all of them removed.
 
 ## Try it
 
-    site/scripts/preview-design.sh <id>        # builds, releases WITHOUT promoting, updates demo-<id>, applies the pack
+    # The live demo is the site built from weareheadless/demo-<id>-site, whose src/site/ is this
+    # folder's site/ copied as-is: change the copy there and publish that demo site.
     node /home/admin/shot/design-shots.mjs <id> / /shop /products/<slug>   # screenshots, desktop and phone; prints errors and overflow
 
 Then open the screenshots and fix what you see. Never run `release.mjs` without `--no-promote`

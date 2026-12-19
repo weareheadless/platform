@@ -1,13 +1,14 @@
 /**
- * The design packs. A design is a folder src/designs/<id>/ holding everything it needs:
+ * The designs. A design is a folder src/designs/<id>/ holding everything it needs:
  *
  *   design.json   name, what it suits, fonts (loaded by astro.config.mjs), its pages
- *   blocks.json   its section types, each named <id>_<name> (composed into seed/seed.json)
+ *   blocks.json   its section types, each named <id>_<name> (the sections it draws)
  *   blocks/*.astro one component per section type: blocks/Hero.astro renders <id>_hero
  *   Shell.astro   its header, footer and page frame (props: ShellProps, plus a slot)
  *   design.css    all its CSS, scoped under html[data-design="<id>"]; injected only when active
  *   motion.ts     its effects (default export, run after first paint); loaded only when active
- *   pack.json     its starter: theme, settings, menus, pages and collection entries
+ *   site/         its starter: the design's page copy, theme and menus as code, copied into
+ *                 src/site/ by the first build of a site that chose it
  *   recipe.md     the creative brief the AI follows to fill it for a business
  *   Product.astro its product page, Post.astro its blog post page (optional; props { entry })
  *
@@ -43,7 +44,6 @@ export type ShellProps = {
 const infos = import.meta.glob<DesignInfo>("./*/design.json", { eager: true, import: "default" });
 const shells = import.meta.glob<AstroComponentFactory>("./*/Shell.astro", { eager: true, import: "default" });
 const styles = import.meta.glob<string>("./*/design.css", { eager: true, query: "?raw", import: "default" });
-const packs = import.meta.glob<Record<string, unknown>>("./*/pack.json", { eager: true, import: "default" });
 const products = import.meta.glob<AstroComponentFactory>("./*/Product.astro", { eager: true, import: "default" });
 const posts = import.meta.glob<AstroComponentFactory>("./*/Post.astro", { eager: true, import: "default" });
 const blocks = import.meta.glob<AstroComponentFactory>("./*/blocks/*.astro", { eager: true, import: "default" });
@@ -76,10 +76,6 @@ export function productPageOf(id: string | undefined): AstroComponentFactory | n
 }
 export function postPageOf(id: string | undefined): AstroComponentFactory | null {
 	return id ? (posts[`./${id}/Post.astro`] ?? null) : null;
-}
-
-export function packOf(id: string): Record<string, unknown> | null {
-	return packs[`./${id}/pack.json`] ?? null;
 }
 
 /** Section components of every design, by section type: <id>_<file name in snake case>. */

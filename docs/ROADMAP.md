@@ -70,7 +70,7 @@ customers and plugs into hosted sites through EmDash.
 - **EmDash, not Payload,** for new hosted sites. Existing Next.js + Payload sites stay.
 - **The model is called with our key from the app Worker** and metered per customer; the cost
   is in the plan. Developers using the MCP bring their own key.
-- **Shops:** design packs show products with Stripe payment links, moving to a Stripe connector
+- **Shops:** the designs show products with Stripe payment links, moving to a Stripe connector
   on the owner's own account (Stripe Connect); Shopify's headless storefront for real stores.
 - **A release never touches the owner's public site or data** (engine/front split, three frozen
   contracts); external apps are reached through connectors in the app, wired by the AI.

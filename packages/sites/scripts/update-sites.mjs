@@ -2,7 +2,7 @@
 /**
  * Upload the current engine release to every hosted site (or the ids given).
  *
- *   node packages/sites/scripts/update-sites.mjs [--release <v>] [--front-for-unsplit <v|current>] [--set-front <v|current>] [--design <id>] [siteId ...]
+ *   node packages/sites/scripts/update-sites.mjs [--release <v>] [--front-for-unsplit <v|current>] [--set-front <v|current>] [siteId ...]
  *
  * The fleet mechanism: an engine change reaches every platform site the same way. Sites are the
  * Workers named wh-site-*. A worker-hosted site (provider `worker`, its own Worker such as
@@ -21,13 +21,12 @@
 import { cloudflare } from "../src/cloudflare.ts";
 import { readFileSync } from "node:fs";
 
-import { applyDesign, findDatabase, listSites, ownWorkerPlacement, siteEngine, sitePlacement, siteFront, siteNames, siteUrl, syncSiteSchema, uploadSiteScript } from "../src/provision.ts";
+import { findDatabase, listSites, ownWorkerPlacement, siteEngine, sitePlacement, siteFront, siteNames, siteUrl, syncSiteSchema, uploadSiteScript } from "../src/provision.ts";
 import { currentVersions, openRelease, r2RestStore } from "../src/release.ts";
 
 const account = { accountId: process.env.CLOUDFLARE_ACCOUNT_ID, apiToken: process.env.CLOUDFLARE_SITES_TOKEN ?? process.env.CLOUDFLARE_API_TOKEN };
 const cf = cloudflare(account);
 // --release <version>: a release other than the current one (a preview, for a demo site).
-// --design <id>: then put that design on each site (theme, menus, pages, starter entries).
 const args = process.argv.slice(2);
 const flag = (name) => {
 	const at = args.indexOf(name);
@@ -36,7 +35,6 @@ const flag = (name) => {
 	return value;
 };
 const version = flag("--release");
-const design = flag("--design");
 const forUnsplit = flag("--front-for-unsplit");
 const setFront = flag("--set-front");
 const store = r2RestStore(account);
@@ -97,10 +95,6 @@ for (const { siteId, placement, ownWorker } of sites) {
 			...((sync?.indexedFields ?? []).map((field) => `indexed ${field}`)),
 			...(sync?.widened ?? []),
 		].filter(Boolean);
-		if (design) {
-			const applied = await applyDesign(siteId, signingJwk, design, 1, url, release.manifest.version);
-			added.push(`design ${design} (pages ${applied.applied?.created ?? "?"}+${applied.applied?.updated ?? "?"}, starter ${applied.starter.join(", ") || "none"}, trashed ${applied.trashed.join(", ") || "none"})`);
-		}
 		console.log(`  ${siteId}: updated${front ? ` (front ${front})` : ""} in ${((Date.now() - started) / 1000).toFixed(1)} s; added: ${added.join("; ") || "nothing"}`);
 	} catch (error) {
 		failed += 1;
