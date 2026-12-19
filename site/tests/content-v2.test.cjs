@@ -9,7 +9,9 @@
  *   - `entry` returns id/slug/locale/translationGroup and never another locale's row;
  *   - `translations` is published-only (drafts excluded);
  *   - the sitemap emits per-locale URLs and hreflang alternates with x-default = default locale,
- *     omits unconfigured/noindex/draft rows, and stays out of single-locale sites' path.
+ *     omits unconfigured/noindex/draft rows, and stays out of single-locale sites' path;
+ *   - a collection the front declares in `front-routes.json` is listed from that declaration even
+ *     when the CMS does not route it, and a collection with neither is omitted.
  *
  *   node --experimental-transform-types --test site/tests/content-v2.test.cjs
  */
@@ -47,7 +49,7 @@ function productRow({ id, slug, locale, group, title, status = "published", pric
 
 test("content v2, site locales and sitemap hreflang on a bilingual local D1", async (t) => {
 	const seed = JSON.parse(readFileSync(join(ROOT, "seed", "base.json"), "utf8"));
-	const collections = seed.collections.filter((collection) => ["products", "site_settings"].includes(collection.slug));
+	const collections = seed.collections.filter((collection) => ["products", "site_settings", "places"].includes(collection.slug));
 	const mf = new Miniflare(
 		convertV4MiniflareOptions({
 			script: "export default { fetch() { return new Response('ok') } }",
@@ -71,7 +73,7 @@ test("content v2, site locales and sitemap hreflang on a bilingual local D1", as
 
 		const { entries, entry, translations, ContentV2Error } = await import(pathToFileURL(join(ROOT, "src", "lib", "content-v2.ts")).href);
 		const { getSiteLocales, parseSiteLocalesRow } = await import(pathToFileURL(join(ROOT, "src", "lib", "site-locales.ts")).href);
-		const { generateMultilingualSitemap, parseCollectionSitemapName } = await import(
+		const { generateMultilingualSitemap, generateCollectionSitemap, collectionSitemapEntries, parseCollectionSitemapName } = await import(
 			pathToFileURL(join(ROOT, "src", "lib", "sitemap-i18n.ts")).href
 		);
 
@@ -131,6 +133,19 @@ test("content v2, site locales and sitemap hreflang on a bilingual local D1", as
 			d1
 				.prepare("INSERT INTO _emdash_seo (collection, content_id, seo_image, seo_no_index, created_at, updated_at) VALUES (?,?,?,?,?,?)")
 				.bind("products", fixture[1].enId, null, 1, LATER, LATER),
+		]);
+
+		// A collection the CMS keeps unrouted (`places` in the seed: routable false, no url_pattern)
+		// with EN/ES rows in one translation group, served by the front at /towns/<slug>.
+		const placeGroup = rowId("T", 0);
+		const placeEn = rowId("T", 1);
+		const placeEs = rowId("T", 2);
+		const placeColumns =
+			"id, slug, status, author_id, primary_byline_id, created_at, updated_at, published_at, scheduled_at, deleted_at, version, live_revision_id, draft_revision_id, locale, translation_group, title, town_slug";
+		const placeValues = (id, locale, title) => [id, "tulum-centro", "published", null, null, TIMESTAMP, TIMESTAMP, TIMESTAMP, null, null, 1, null, null, locale, placeGroup, title, "tulum"];
+		await d1.batch([
+			d1.prepare(`INSERT INTO ec_places (${placeColumns}) VALUES (${new Array(17).fill("?").join(",")})`).bind(...placeValues(placeEn, "en", "Tulum Centro")),
+			d1.prepare(`INSERT INTO ec_places (${placeColumns}) VALUES (${new Array(17).fill("?").join(",")})`).bind(...placeValues(placeEs, "es", "Tulum Centro ES")),
 		]);
 
 		await t.test("an existing site without locale settings defaults to English and stays out of the custom sitemap path", async () => {
@@ -309,8 +324,71 @@ test("content v2, site locales and sitemap hreflang on a bilingual local D1", as
 			assert.doesNotMatch(xml, /draft-only/);
 			// Page 2 is empty at this size.
 			assert.equal(await generateMultilingualSitemap(db, { collection: "products", page: 2, origin: "https://example.test" }, site), null);
+			// A declaration that repeats the CMS's own `url_pattern` changes no byte of the output:
+			// the manifest only supplies shapes the CMS cannot express.
+			assert.equal(
+				await generateMultilingualSitemap(db, { collection: "products", page: 1, origin: "https://example.test" }, site, {
+					products: { en: "/products/{slug}", es: "/products/{slug}" },
+				}),
+				xml,
+			);
 			// A single-locale site is left to the engine's own sitemap route.
 			assert.equal(await generateMultilingualSitemap(db, { collection: "products", page: 1, origin: "https://example.test" }, { locales: ["en"], defaultLocale: "en" }), null);
+		});
+
+		await t.test("a front-declared collection is listed when the CMS does not route it, and the declaration wins", async () => {
+			const site = await getSiteLocales(db);
+			assert.deepEqual(site, { locales: ["en", "es"], defaultLocale: "en" });
+			const declared = { places: { en: "/towns/{slug}", es: "/towns/{slug}" } };
+
+			// Without a declaration the CMS gate still hides the collection, exactly as before.
+			assert.equal(await generateMultilingualSitemap(db, { collection: "places", page: 1, origin: "https://example.test" }, site), null);
+
+			const places = await generateMultilingualSitemap(db, { collection: "places", page: 1, origin: "https://example.test" }, site, declared);
+			assert.ok(places);
+			assert.match(places, /<loc>https:\/\/example\.test\/towns\/tulum-centro<\/loc>/);
+			assert.match(places, /<loc>https:\/\/example\.test\/es\/towns\/tulum-centro<\/loc>/);
+			assert.match(places, /<xhtml:link rel="alternate" hreflang="es" href="https:\/\/example\.test\/es\/towns\/tulum-centro" \/>/);
+			assert.match(places, /<xhtml:link rel="alternate" hreflang="x-default" href="https:\/\/example\.test\/towns\/tulum-centro" \/>/);
+
+			// The declaration replaces the schema `url_pattern` when a collection has both.
+			const products = await generateMultilingualSitemap(
+				db,
+				{ collection: "products", page: 1, origin: "https://example.test" },
+				site,
+				{ products: { en: "/properties/{slug}", es: "/propiedades/{slug}" } },
+			);
+			assert.ok(products);
+			assert.match(products, /<loc>https:\/\/example\.test\/properties\/item-123<\/loc>/);
+			assert.match(products, /<loc>https:\/\/example\.test\/es\/propiedades\/item-123<\/loc>/);
+			assert.doesNotMatch(products, /\/products\/item-123/);
+
+			// The index lists a declared collection only once the front declared it and it has rows.
+			assert.equal(await collectionSitemapEntries(db, "places", site), null);
+			assert.equal(await collectionSitemapEntries(db, "ghost", site, { ghost: { en: "/ghost/{slug}" } }), null, "a declared collection the CMS does not have is never indexed");
+			assert.deepEqual(
+				(await collectionSitemapEntries(db, "places", site, declared))?.map(({ collection, page }) => [collection, page]),
+				[["places", 1]],
+			);
+		});
+
+		await t.test("single-locale declared collection keeps EmDash's shape, and only the declared one is rendered", async () => {
+			const single = { locales: ["en"], defaultLocale: "en" };
+			const declared = { places: { en: "/towns/{slug}" } };
+			// No declaration: the engine's own route owns the collection, so this renderer abstains.
+			assert.equal(await generateCollectionSitemap(db, { collection: "places", page: 1, origin: "https://example.test" }, single), null);
+			assert.equal(await generateCollectionSitemap(db, { collection: "products", page: 1, origin: "https://example.test" }, single), null);
+			const xml = await generateCollectionSitemap(db, { collection: "places", page: 1, origin: "https://example.test" }, single, declared);
+			assert.ok(xml);
+			assert.doesNotMatch(xml, /xhtml/, "single-locale shape carries no hreflang");
+			assert.match(xml, /<loc>https:\/\/example\.test\/towns\/tulum-centro<\/loc>/);
+			assert.doesNotMatch(xml, /\/es\//);
+			assert.match(xml, /<lastmod>2026-12-01T00:00:00\.000Z<\/lastmod>/);
+			// A declared pattern for a collection the CMS does not have is not listed.
+			assert.equal(
+				await generateCollectionSitemap(db, { collection: "ghost", page: 1, origin: "https://example.test" }, single, { ghost: { en: "/ghost/{slug}" } }),
+				null,
+			);
 		});
 	} finally {
 		await mf.dispose();

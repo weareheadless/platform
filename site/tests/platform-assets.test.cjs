@@ -203,3 +203,56 @@ test("engine reads front-routes.json from a staged release when the static asset
 	const parsed = await loadFrontRoutes(env, "https://site.test/sitemap.xml");
 	assert.equal(parsed.routes.length, 2);
 });
+
+test("front-routes.json collections: declared URL shapes, defaults and validation", async () => {
+	const { parseFrontRoutes, declaredCollection, declaredPattern, isCollectionPattern, addCollectionSitemapsToIndex } = await mod("front-routes.ts");
+
+	// A manifest without `collections` parses exactly as before.
+	assert.deepEqual(parseFrontRoutes({ version: 1, routes: [] }), { version: 1, routes: [] });
+
+	const manifest = parseFrontRoutes({
+		version: 1,
+		routes: [{ path: "/" }],
+		collections: { listings: { en: "/listings/{slug}", ES: "/propiedades/{slug}" }, places: { en: "/towns/{slug}" } },
+	});
+	assert.deepEqual(manifest.collections, {
+		listings: { en: "/listings/{slug}", es: "/propiedades/{slug}" },
+		places: { en: "/towns/{slug}" },
+	});
+	const listings = declaredCollection(manifest, "listings");
+	assert.equal(declaredPattern(listings, "es", "en"), "/propiedades/{slug}", "the row's own locale wins");
+	assert.equal(declaredPattern(listings, "fr", "en"), "/listings/{slug}", "an undeclared locale falls back to the default locale");
+	assert.equal(declaredCollection(manifest, "products"), null);
+	assert.equal(declaredPattern(declaredCollection(manifest, "products"), "en", "en"), null);
+
+	// Patterns the front kit also rejects: no {slug}, a stray token, a trailing slash, a query or hash.
+	for (const bad of ["/towns", "/towns/{name}", "/towns/{slug}/", "/towns/{slug}?x=1", "/towns/{slug}#top", "towns/{slug}", "//towns/{slug}", "/../towns/{slug}", "/towns/{slug"]) {
+		assert.equal(isCollectionPattern(bad), false, bad);
+	}
+	for (const good of ["/towns/{slug}", "/{slug}", "/es/{id}/{slug}", "/blog/{year}/{slug}"]) {
+		assert.equal(isCollectionPattern(good), true, good);
+	}
+	assert.equal(parseFrontRoutes({ version: 1, routes: [], collections: { listings: { en: "/listings" } } }), null);
+	assert.equal(parseFrontRoutes({ version: 1, routes: [], collections: { "Bad Name": { en: "/x/{slug}" } } }), null);
+	assert.equal(parseFrontRoutes({ version: 1, routes: [], collections: { listings: {} } }), null);
+
+	// The index stays byte-identical with nothing to add and never lists a URL twice.
+	const index = '<?xml version="1.0" encoding="UTF-8"?>\n<sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n  <sitemap>\n    <loc>https://site.test/sitemap-products.xml</loc>\n  </sitemap>\n</sitemapindex>\n';
+	assert.equal(addCollectionSitemapsToIndex(index, "https://site.test", []), index);
+	assert.equal(
+		addCollectionSitemapsToIndex(index, "https://site.test", [{ collection: "products", page: 1, lastmod: "2026-12-01T00:00:00.000Z" }]),
+		index,
+		"a collection EmDash already lists is left alone",
+	);
+	const added = addCollectionSitemapsToIndex(index, "https://site.test", [
+		{ collection: "places", page: 1, lastmod: "2026-12-01T00:00:00.000Z" },
+		{ collection: "listings", page: 2, lastmod: "2026-12-02T00:00:00.000Z" },
+	]);
+	assert.match(added, /<loc>https:\/\/site\.test\/sitemap-places\.xml<\/loc>/);
+	assert.match(added, /<loc>https:\/\/site\.test\/sitemap-listings-2\.xml<\/loc>/);
+	assert.match(added, /<lastmod>2026-12-02T00:00:00\.000Z<\/lastmod>/);
+	assert.ok(added.indexOf("sitemap-places.xml") > added.indexOf("sitemap-products.xml"), "declared entries follow EmDash's list");
+	// The output stays a single well-formed index.
+	assert.equal((added.match(/<sitemapindex\b/g) ?? []).length, 1);
+	assert.equal((added.match(/<\/sitemapindex>/g) ?? []).length, 1);
+});

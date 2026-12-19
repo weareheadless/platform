@@ -1,5 +1,6 @@
 /**
- * CMS sitemap hreflang for a multi-locale site.
+ * CMS sitemap for a site whose front declares its collection URL shapes, and hreflang for a
+ * multi-locale site.
  *
  * EmDash's sitemap route emits hreflang only when Astro's global i18n config is enabled, which
  * cannot be done per site or per request (the config is read at engine build time and is shared
@@ -7,18 +8,30 @@
  * this helper renders the per-collection sitemap from the same published, indexable rows when
  * the site configures more than one locale.
  *
- * Single-locale sites (including every site without locale fields yet) are not handled here at
- * all: the wrapper delegates to EmDash's own route untouched, so their output stays
- * byte-identical. The custom output mirrors EmDash's own rules:
+ * Single-locale sites without a declaration (including every site without locale fields yet) are
+ * not handled here at all: the wrapper delegates to EmDash's own route untouched, so their output
+ * stays byte-identical. The custom output mirrors EmDash's own rules:
  *   - published, non-deleted, non-noindex rows with a slug, ordered by id, 2,000 per page;
  *   - the collection's `url_pattern` with `{slug}`, `{id}` and date tokens;
  *   - the default locale unprefixed, every other configured locale under `/<locale>`;
  *   - rows in a locale the site did not configure are omitted, including from alternates;
  *   - alternates come from `translation_group` and include the entry itself; `x-default`
  *     points at the default-locale sibling when the group has one.
+ *
+ * A front may declare a collection's URL shape in `front-routes.json` (`collections`). That
+ * declaration wins over the CMS `url_pattern` — and, unlike the CMS fields, it is enough on its
+ * own: a collection the CMS keeps `routable: false` (its pages are front code, not CMS routes)
+ * is listed once the front declares where its pages live. See lib/front-routes.ts.
  */
 import { sql, type Kysely } from "kysely";
 
+import {
+	collectionPatterns,
+	declaredPattern,
+	type CollectionSitemapEntry,
+	type FrontCollectionPatterns,
+	type FrontRoutesManifest,
+} from "./front-routes.ts";
 import type { SiteLocales } from "./site-locales.ts";
 
 export const SITEMAP_PAGE_SIZE = 2000;
@@ -54,6 +67,15 @@ type LinedRow = {
 	publishedAt: string | null;
 	image: string | null;
 };
+
+type CollectionMeta = {
+	urlPattern: string | null;
+	routable: boolean;
+	hasSeo: boolean;
+};
+
+/** The declarations a request already loaded, if any. */
+export type FrontCollections = FrontRoutesManifest["collections"];
 
 // The same normalisation EmDash applies before a sitemap writes W3C Datetime.
 const TZ_SUFFIX_RE = /([zZ]|[+-]\d{2}(:?\d{2})?)$/;
@@ -134,15 +156,33 @@ function buildSeoImageUrl(imageRef: string, origin: string): string {
 	return `${base}/_emdash/api/media/file/${imageRef}`;
 }
 
-async function loadRows(db: Kysely<unknown>, collection: string): Promise<SitemapRow[] | null> {
+/**
+ * The collection's row in `_emdash_collections`: its schema pattern and whether the CMS routes
+ * and indexes it. Null when the collection does not exist (or the table is unavailable).
+ */
+async function loadCollectionMeta(db: Kysely<unknown>, collection: string): Promise<CollectionMeta | null> {
 	try {
-		const collectionRow = await sql<{ slug: string; url_pattern: string | null }>`
-			SELECT slug, url_pattern
+		const result = await sql<{ url_pattern: string | null; has_seo: number | string | null; routable: number | string | null }>`
+			SELECT url_pattern, has_seo, routable
 			FROM _emdash_collections
-			WHERE slug = ${collection} AND has_seo = 1 AND routable = 1
+			WHERE slug = ${collection}
 			LIMIT 1
 		`.execute(db);
-		if (collectionRow.rows.length === 0) return null;
+		const row = result.rows[0];
+		if (!row) return null;
+		return {
+			urlPattern: row.url_pattern ?? null,
+			routable: Number(row.routable) === 1,
+			hasSeo: Number(row.has_seo) === 1,
+		};
+	} catch {
+		return null;
+	}
+}
+
+/** Published, non-deleted, non-noindex rows with a slug, in id order (EmDash's sitemap rows). */
+async function loadIndexableRows(db: Kysely<unknown>, collection: string): Promise<SitemapRow[] | null> {
+	try {
 		const table = `ec_${collection}`;
 		const rows = await sql<SitemapRow>`
 			SELECT c.id, c.slug, c.updated_at, c.published_at, c.locale, c.translation_group,
@@ -165,32 +205,25 @@ async function loadRows(db: Kysely<unknown>, collection: string): Promise<Sitema
 }
 
 /**
- * Render one per-collection sitemap page for a multi-locale site. Null when the collection is
- * missing, not routable/SEO-enabled, has no rows on this page, or the page name is invalid.
+ * The rows a sitemap may list: indexable rows in a locale the site publishes, sorted by id so
+ * edits do not move rows between pages.
+ *
+ * `emptyLocaleIsDefault` mirrors EmDash's backfill for a single-locale site, where the sitemap
+ * ignores `locale` entirely and a pre-i18n row has none. The multilingual path leaves it off, so
+ * an unlabelled row stays omitted exactly as it was before this helper took the flag.
  */
-export async function generateMultilingualSitemap(
+async function loadSiteRows(
 	db: Kysely<unknown>,
-	options: { collection: string; page: number; origin: string },
+	collection: string,
 	site: SiteLocales,
-): Promise<string | null> {
-	if (site.locales.length <= 1) return null;
-	const { collection, page, origin } = options;
-	if (!/^[a-z][a-z0-9_]*$/.test(collection) || !Number.isInteger(page) || page < 1) return null;
-	const collectionRow = await sql<{ slug: string; url_pattern: string | null }>`
-		SELECT slug, url_pattern
-		FROM _emdash_collections
-		WHERE slug = ${collection} AND has_seo = 1 AND routable = 1
-		LIMIT 1
-	`.execute(db).catch(() => null);
-	if (!collectionRow || collectionRow.rows.length === 0) return null;
-	const pattern = collectionRow.rows[0]!.url_pattern;
-	const rawRows = await loadRows(db, collection);
+	emptyLocaleIsDefault: boolean,
+): Promise<LinedRow[] | null> {
+	const rawRows = await loadIndexableRows(db, collection);
 	if (!rawRows) return null;
-
 	const localeSet = new Set(site.locales);
 	const rows: LinedRow[] = [];
 	for (const row of rawRows) {
-		const locale = (row.locale ?? "").trim().toLowerCase();
+		const locale = (row.locale ?? "").trim().toLowerCase() || (emptyLocaleIsDefault ? site.defaultLocale : "");
 		if (!localeSet.has(locale)) continue; // locale not configured for this site: omit row and alternates
 		rows.push({
 			id: row.id,
@@ -203,8 +236,42 @@ export async function generateMultilingualSitemap(
 			image: row.seo_image ?? null,
 		});
 	}
-	// Same order as the engine's query: by row id, so edits do not move rows between pages.
 	rows.sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+	return rows;
+}
+
+/** The pattern for a row: the front's declaration, else the CMS `url_pattern`, else EmDash's default. */
+function patternOf(
+	declared: FrontCollectionPatterns | null,
+	meta: CollectionMeta,
+	locale: string,
+	defaultLocale: string,
+): string | null {
+	return declaredPattern(declared, locale, defaultLocale) ?? meta.urlPattern;
+}
+
+/**
+ * Render one per-collection sitemap page for a multi-locale site. Null when the collection is
+ * missing, not routable/SEO-enabled and not front-declared, has no rows on this page, or the page
+ * name is invalid.
+ */
+export async function generateMultilingualSitemap(
+	db: Kysely<unknown>,
+	options: { collection: string; page: number; origin: string },
+	site: SiteLocales,
+	collections?: FrontCollections,
+): Promise<string | null> {
+	if (site.locales.length <= 1) return null;
+	const { collection, page, origin } = options;
+	if (!/^[a-z][a-z0-9_]*$/.test(collection) || !Number.isInteger(page) || page < 1) return null;
+	const declared = collectionPatterns(collections, collection);
+	const meta = await loadCollectionMeta(db, collection);
+	if (!meta) return null;
+	// A collection the CMS does not route is listed only when the front says where its pages are.
+	if (!declared && !(meta.routable && meta.hasSeo)) return null;
+	const rows = await loadSiteRows(db, collection, site, false);
+	if (!rows) return null;
+
 	const pageRows = rows.slice((page - 1) * SITEMAP_PAGE_SIZE, page * SITEMAP_PAGE_SIZE);
 	if (pageRows.length === 0) return null;
 
@@ -219,7 +286,7 @@ export async function generateMultilingualSitemap(
 	// The front serves the home page entry at the site root, not /home (same rewrite as the
 	// single-locale wrapper).
 	const pathOf = (row: LinedRow) => {
-		const path = contentRoutePath(pattern, collection, row.slug, row.id, row.publishedAt);
+		const path = contentRoutePath(patternOf(declared, meta, row.locale, site.defaultLocale), collection, row.slug, row.id, row.publishedAt);
 		const rootPath = collection === "pages" && path === "/home" ? "/" : path;
 		return localizedPath(rootPath, row.locale, site.defaultLocale);
 	};
@@ -253,4 +320,81 @@ export async function generateMultilingualSitemap(
 	}
 	lines.push("</urlset>");
 	return lines.join("\n");
+}
+
+/**
+ * Render one per-collection sitemap page for a front-declared collection on a single-locale site.
+ *
+ * EmDash's own route owns every collection it knows, so this runs only when the front declared
+ * the collection's URL shape. The output keeps EmDash's single-locale shape exactly (no xhtml
+ * namespace, no alternates) so the declaration changes URLs, not the sitemap's form. Null when
+ * the collection is not declared, has no rows on this page, or the page name is invalid.
+ */
+export async function generateCollectionSitemap(
+	db: Kysely<unknown>,
+	options: { collection: string; page: number; origin: string },
+	site: SiteLocales,
+	collections?: FrontCollections,
+): Promise<string | null> {
+	const { collection, page, origin } = options;
+	if (!/^[a-z][a-z0-9_]*$/.test(collection) || !Number.isInteger(page) || page < 1) return null;
+	const declared = collectionPatterns(collections, collection);
+	if (!declared) return null;
+	const meta = await loadCollectionMeta(db, collection);
+	if (!meta) return null;
+	const rows = await loadSiteRows(db, collection, site, true);
+	if (!rows) return null;
+	const pageRows = rows.slice((page - 1) * SITEMAP_PAGE_SIZE, page * SITEMAP_PAGE_SIZE);
+	if (pageRows.length === 0) return null;
+
+	const siteOrigin = origin.replace(/\/+$/, "");
+	const lines: string[] = [
+		'<?xml version="1.0" encoding="UTF-8"?>',
+		'<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">',
+	];
+	for (const row of pageRows) {
+		const path = contentRoutePath(patternOf(declared, meta, row.locale, site.defaultLocale), collection, row.slug, row.id, row.publishedAt);
+		const rootPath = collection === "pages" && path === "/home" ? "/" : path;
+		const url = `${siteOrigin}${rootPath}`;
+		lines.push("  <url>");
+		lines.push(`    <loc>${escapeXml(url)}</loc>`);
+		lines.push(`    <lastmod>${escapeXml(row.lastmod)}</lastmod>`);
+		if (row.image) {
+			lines.push("    <image:image>");
+			lines.push(`      <image:loc>${escapeXml(buildSeoImageUrl(row.image, siteOrigin))}</image:loc>`);
+			lines.push("    </image:image>");
+		}
+		lines.push("  </url>");
+	}
+	lines.push("</urlset>");
+	return lines.join("\n");
+}
+
+/**
+ * The child sitemaps the index must list for one front-declared collection: one per page of
+ * indexable rows. Null when the front did not declare the collection or it has no rows, so the
+ * index stays byte-identical for every site that declares none.
+ */
+export async function collectionSitemapEntries(
+	db: Kysely<unknown>,
+	collection: string,
+	site: SiteLocales,
+	collections?: FrontCollections,
+): Promise<CollectionSitemapEntry[] | null> {
+	if (!collectionPatterns(collections, collection)) return null;
+	if (!/^[a-z][a-z0-9_]*$/.test(collection)) return null;
+	const meta = await loadCollectionMeta(db, collection);
+	if (!meta) return null;
+	const rows = await loadSiteRows(db, collection, site, site.locales.length <= 1);
+	if (!rows || rows.length === 0) return null;
+	const entries: CollectionSitemapEntry[] = [];
+	for (let index = 0; index < rows.length; index += SITEMAP_PAGE_SIZE) {
+		const pageRows = rows.slice(index, index + SITEMAP_PAGE_SIZE);
+		let lastmod = pageRows[0]!.lastmod;
+		for (const row of pageRows) {
+			if (Date.parse(row.lastmod) > Date.parse(lastmod)) lastmod = row.lastmod;
+		}
+		entries.push({ collection, page: index / SITEMAP_PAGE_SIZE + 1, lastmod });
+	}
+	return entries;
 }

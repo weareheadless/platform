@@ -57,10 +57,28 @@ function buildDeclarations() {
  * The file is copied to `/_front/front-routes.json` so the engine reads it from the site's own
  * assets at request time (env.ASSETS), never from this machine. No manifest file means no extra
  * output and an unchanged build.
+ *
+ * The same file may declare `collections`: the URL shape of CMS collections whose pages the front
+ * serves itself, e.g. `"collections": { "places": { "en": "/towns/{slug}" } }`. The engine's
+ * collection sitemaps use that declaration instead of the CMS `url_pattern`, which is the only way
+ * a collection the CMS keeps unrouted can be listed. A pattern is a site-relative, unprefixed path
+ * with a `{slug}` placeholder; the engine adds `/<locale>` for non-default locales.
  */
 function frontRoutes() {
 	const source = fileURLToPath(new URL("./front-routes.json", import.meta.url));
 	const routePath = (value) => typeof value === "string" && value.startsWith("/") && !value.startsWith("//") && !/[?#\s]/.test(value) && !value.split("/").includes("..");
+	const COLLECTION_NAME_RE = /^[a-z][a-z0-9_]*$/;
+	const LOCALE_RE = /^[a-z]{2,3}(?:-[a-z0-9]{2,8})*$/i;
+	const PATTERN_TOKENS = new Set(["slug", "id", "year", "month", "day", "hour", "minute", "second"]);
+	const collectionPattern = (value) => {
+		if (!routePath(value) || (value.length > 1 && value.endsWith("/"))) return false;
+		let slug = false;
+		for (const match of value.matchAll(/\{([^{}]*)\}/g)) {
+			if (!PATTERN_TOKENS.has(match[1])) return false;
+			if (match[1] === "slug") slug = true;
+		}
+		return slug && !/[{}]/.test(value.replace(/\{([^{}]*)\}/g, ""));
+	};
 	const load = () => {
 		if (!existsSync(source)) return null;
 		let parsed;
@@ -101,7 +119,36 @@ function frontRoutes() {
 				if (!seen.has(href)) throw new Error(`front-routes.json route ${route.path} alternate ${lang} points at ${href}, which is not listed in routes`);
 			}
 		}
-		return { version: 1, routes };
+		const manifest = { version: 1, routes };
+		if (parsed.collections !== undefined) {
+			if (!parsed.collections || typeof parsed.collections !== "object" || Array.isArray(parsed.collections)) {
+				throw new Error('front-routes.json "collections" must be an object of collection -> { locale: pattern }');
+			}
+			const collections = {};
+			for (const [collection, patterns] of Object.entries(parsed.collections)) {
+				if (!COLLECTION_NAME_RE.test(collection)) {
+					throw new Error(`front-routes.json collections has an invalid collection name ${JSON.stringify(collection)}`);
+				}
+				if (!patterns || typeof patterns !== "object" || Array.isArray(patterns)) {
+					throw new Error(`front-routes.json collections.${collection} must be an object of locale -> pattern`);
+				}
+				const declared = {};
+				for (const [locale, pattern] of Object.entries(patterns)) {
+					if (!LOCALE_RE.test(locale) || !collectionPattern(pattern)) {
+						throw new Error(
+							`front-routes.json collections.${collection} has an invalid pattern for ${JSON.stringify(locale)}: ${JSON.stringify(pattern)} (needs a site-relative path with {slug} and no locale prefix)`,
+						);
+					}
+					declared[locale.toLowerCase()] = pattern;
+				}
+				if (Object.keys(declared).length === 0) {
+					throw new Error(`front-routes.json collections.${collection} declares no locale`);
+				}
+				collections[collection] = declared;
+			}
+			if (Object.keys(collections).length) manifest.collections = collections;
+		}
+		return manifest;
 	};
 	const manifest = load();
 	if (!manifest) return { name: "wh-front-routes", hooks: {} };

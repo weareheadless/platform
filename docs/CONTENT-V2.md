@@ -305,8 +305,22 @@ it cannot express per-site locales. Instead the platform wrapper
   published configured-locale siblings (including itself, from `translation_group`), plus
   `hreflang="x-default"` pointing at the default-locale sibling when the group has one.
 
-The sitemap index and `robots.txt` are unchanged (they already point at the per-collection
-sitemap URLs).
+The sitemap index adds `/sitemap-front.xml` when the front declares hand-written pages, plus one
+`<sitemap>` per page of every collection the front declares in `front-routes.json` `collections`
+(see below); it skips a `<loc>` EmDash already wrote, so no URL is listed twice. `robots.txt` is
+unchanged.
+
+### Front-declared collection URLs
+
+A front may declare a collection's URL shape in its build manifest (`front-routes.json`
+`collections`, see SITE-STANDARD.md, "Collection URLs are front code"). The declaration is read
+before the CMS `url_pattern`, and it is enough on its own: a collection the CMS keeps `routable:
+false` (its pages are front code, not CMS routes) is listed — with hreflang on a multilingual
+site, in EmDash's single-locale shape otherwise — once the front says where its pages live.
+Priority per row is the front's pattern for the row's locale, then the pattern for the site's
+default locale, then the CMS `url_pattern`, then `/{collection}/{slug}`. A collection the
+manifest does not declare follows the CMS fields exactly as described above, and a manifest
+without `collections` changes no byte of any sitemap.
 
 ## What v1 keeps
 

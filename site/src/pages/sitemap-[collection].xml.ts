@@ -17,13 +17,20 @@
  * this wraps the same published/indexable rows with per-locale URLs and `xhtml:link` alternates
  * from translation groups (lib/sitemap-i18n.ts). Single-locale sites (including every existing
  * site) take the original delegation path unchanged, byte for byte.
+ *
+ * A front may declare a collection's URL shape in `front-routes.json` (`collections`), for pages
+ * the front serves itself rather than the CMS. A declared collection is rendered here even when
+ * the CMS keeps it `routable: false`; the declaration supplies the URL and EmDash's output shape
+ * is kept. A site with no declaration takes the delegation path exactly as before.
  */
 import type { APIRoute } from "astro";
+import { env } from "cloudflare:workers";
 import { GET as sitemap } from "emdash/internal/routes/sitemap-_collection_.xml";
 
+import { declaredCollection, loadFrontRoutes } from "../lib/front-routes";
 import { rewriteSitemapOrigin } from "../lib/public-origin";
 import { getSiteLocales, isMultilingual } from "../lib/site-locales";
-import { generateMultilingualSitemap, parseCollectionSitemapName } from "../lib/sitemap-i18n";
+import { generateCollectionSitemap, generateMultilingualSitemap, parseCollectionSitemapName } from "../lib/sitemap-i18n";
 
 export const prerender = false;
 
@@ -34,10 +41,31 @@ export const GET: APIRoute = async (context) => {
 	const db = (context.locals as { emdash?: { db?: unknown } } | undefined)?.emdash?.db as Parameters<typeof getSiteLocales>[0] | undefined;
 	if (db) {
 		const locales = await getSiteLocales(db);
+		const manifest = await loadFrontRoutes(env as unknown as Parameters<typeof loadFrontRoutes>[0], context.request.url);
+		const parsed = parseCollectionSitemapName(name);
 		if (isMultilingual(locales)) {
-			const parsed = parseCollectionSitemapName(name);
 			if (!parsed) return xmlNotFound("<!-- Sitemap not found -->");
-			const xml = await generateMultilingualSitemap(db, { ...parsed, origin: context.url.origin }, locales);
+			const xml = await generateMultilingualSitemap(
+				db,
+				{ ...parsed, origin: context.url.origin },
+				locales,
+				manifest?.collections,
+			);
+			if (xml === null) return xmlNotFound("<!-- Collection not found or empty -->");
+			return new Response(xml, {
+				status: 200,
+				headers: { "Content-Type": "application/xml; charset=utf-8", "Cache-Control": "public, max-age=3600" },
+			});
+		}
+		// Single-locale: only a front-declared collection changes anything; every other collection
+		// keeps EmDash's own output, byte for byte.
+		if (parsed && declaredCollection(manifest, parsed.collection)) {
+			const xml = await generateCollectionSitemap(
+				db,
+				{ ...parsed, origin: context.url.origin },
+				locales,
+				manifest?.collections,
+			);
 			if (xml === null) return xmlNotFound("<!-- Collection not found or empty -->");
 			return new Response(xml, {
 				status: 200,

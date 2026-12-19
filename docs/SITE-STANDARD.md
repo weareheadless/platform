@@ -56,6 +56,32 @@ A weareheadless site is the same thing, made headless:
 - **Instructions:** every site repository's `AGENTS.md`, the template, and the webmaster prompt link
   here.
 
+## Collection URLs are front code
+
+A collection's public URL shape belongs to the front that serves those pages, not to the CMS
+fields. The front declares it in `front-routes.json`, beside its hand-written pages:
+
+```json
+{
+  "version": 1,
+  "routes": [{ "path": "/" }],
+  "collections": {
+    "listings": { "en": "/listings/{slug}", "es": "/listings/{slug}" },
+    "places": { "en": "/towns/{slug}", "es": "/towns/{slug}" }
+  }
+}
+```
+
+A pattern is site-relative, has a `{slug}` placeholder, and never carries a locale prefix: the
+engine adds `/<locale>` for non-default locales, so a localized route path is written as the
+locale's own segment (`"es": "/propiedades/{slug}"`). The engine's `/sitemap.xml` lists a declared
+collection and builds its entry URLs from the declaration before the CMS `url_pattern`; a
+collection the CMS keeps `routable: false` is listed because of the declaration alone.
+
+The declaration is a statement, not a build check: keep it in sync with the routes the front
+actually serves (a design's catch-all route or an Astro page). A manifest without `collections`
+changes nothing, so a site that declares none keeps the CMS fields and byte-identical sitemaps.
+
 ## Migrating an existing site
 A migration is done only when the site is on the standard front, following this document, **and**
 passes `parity.mjs --gate switch` against the old site.

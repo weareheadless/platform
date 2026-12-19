@@ -260,6 +260,26 @@ test("front locale kit and engine sitemap URLs agree on a bilingual local D1", a
 			assert.deepEqual(locsOf(pageXml), expectedPageUrls);
 			assert.equal(expectedPageUrls.includes(`${origin}/`), true);
 			assert.equal(expectedPageUrls.includes(`${origin}/${defaultLocale === "en" ? "es" : "en"}`), true);
+
+			// A front-declared pattern (front-routes.json `collections`) is the URL the kit's own
+			// localizedPath() builds from that pattern, per row locale.
+			const declaredPatterns = { en: "/properties/{slug}", es: "/propiedades/{slug}" };
+			const declaredXml = await generateMultilingualSitemap(db, { collection: "products", page: 1, origin }, engineSite, { products: declaredPatterns });
+			const expectedDeclaredUrls = productRows
+				.slice()
+				.sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))
+				.map(
+					(row) =>
+						origin +
+						localizedPath(
+							contentRoutePath(declaredPatterns[row.locale] ?? declaredPatterns[engineSite.defaultLocale], "products", row.slug, row.id, TIMESTAMP),
+							row.locale,
+							engineSite,
+						),
+				);
+			assert.deepEqual(locsOf(declaredXml), expectedDeclaredUrls);
+			assert.ok(expectedDeclaredUrls.some((url) => url.includes("/properties/villa-uno")), "EN row uses the EN declared route");
+			assert.ok(expectedDeclaredUrls.some((url) => url.includes("/propiedades/villa-uno-es")), "ES row uses the ES declared route");
 		}
 	} finally {
 		await mf.dispose();
