@@ -15,8 +15,9 @@
  *      proof site may already exist. Refusals happen before any Cloudflare write.
  *   3. Creates the disposable site and a control disposable site with engine-a + front-a
  *      through `createSite` (the same path as create-site.mjs / proof-parity.mjs).
- *   4. Seeds data and media sentinels through each site's own authenticated API: a published
- *      page with a fixed text token and an uploaded fixed PNG. Records ids and SHA-256 digests.
+ *   4. Seeds standard CMS data and media sentinels through each site's own authenticated API: a
+ *      published product with a fixed text token and an uploaded fixed PNG. Records ids and
+ *      SHA-256 digests. Pages, theme and menus are code in the standard front template.
  *   5. Verifies baseline A live headers (x-wh-engine=engine-a, x-wh-front=front-a), live page
  *      and media output, sentinels, the control site and fleet defaults.
  *   6. Releases change B by installing front-b on the test site with the engine it already
@@ -521,14 +522,19 @@ async function uploadMedia({ base, siteId, jwk, siteToken, platformIdentity, alt
 async function seedSite({ base, siteId, jwk, siteToken, platformIdentity, variant }) {
 	const tokenText = `lifecycle-sentinel-${variant}`;
 	const slug = `proof-sentinel-${variant}`;
-	const data = {
-		title: `Lifecycle sentinel ${variant}`,
-		content: [
-			{
-				_type: "marketing_text",
-				_version: 1,
-				_key: `sentinel-${variant}`,
-				headline: `Lifecycle sentinel ${variant}`,
+	const bodies = await siteApiCall({
+		base,
+		siteId,
+		jwk,
+		siteToken,
+		platformIdentity,
+		path: "/_emdash/api/content/products",
+		method: "POST",
+		body: {
+			slug,
+			data: {
+				title: `Lifecycle sentinel ${variant}`,
+				summary: `${tokenText} for ${siteId}`,
 				body: [
 					{
 						_type: "block",
@@ -538,27 +544,17 @@ async function seedSite({ base, siteId, jwk, siteToken, platformIdentity, varian
 					},
 				],
 			},
-		],
-	};
-	const createdAnswer = await siteApiCall({
-		base,
-		siteId,
-		jwk,
-		siteToken,
-		platformIdentity,
-		path: "/_emdash/api/content/pages",
-		method: "POST",
-		body: { slug, data },
+		},
 	});
-	const created = createdAnswer.item ?? createdAnswer;
-	if (!created?.id) throw new Error(`creating sentinel page ${slug} returned no id`);
+	const created = bodies.item ?? bodies;
+	if (!created?.id) throw new Error(`creating sentinel product ${slug} returned no id`);
 	await siteApiCall({
 		base,
 		siteId,
 		jwk,
 		siteToken,
 		platformIdentity,
-		path: `/_emdash/api/content/pages/${encodeURIComponent(created.id)}/publish`,
+		path: `/_emdash/api/content/products/${encodeURIComponent(created.id)}/publish`,
 		method: "POST",
 		body: {},
 	});
@@ -568,11 +564,11 @@ async function seedSite({ base, siteId, jwk, siteToken, platformIdentity, varian
 		jwk,
 		siteToken,
 		platformIdentity,
-		path: `/_emdash/api/content/pages/${encodeURIComponent(created.id)}`,
+		path: `/_emdash/api/content/products/${encodeURIComponent(created.id)}`,
 	});
 	const readItem = readAnswer.item ?? readAnswer;
 	const liveData = readItem.liveData ?? readItem.data ?? null;
-	if (readItem.status !== "published" || !liveData) throw new Error(`sentinel page ${slug} did not publish (status ${readItem.status})`);
+	if (readItem.status !== "published" || !liveData) throw new Error(`sentinel product ${slug} did not publish (status ${readItem.status})`);
 	const png = variant === "a" ? PNG : Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAQAAAAECAIAAAAmkwkpAAAAEElEQVR4nGO4G6UBRwzEcQBGAhXxox6sKQAAAABJRU5ErkJggg==", "base64");
 	const mediaItem = await uploadMedia({
 		png,
@@ -588,7 +584,7 @@ async function seedSite({ base, siteId, jwk, siteToken, platformIdentity, varian
 		entry: {
 			id: created.id,
 			slug,
-			path: `/${slug}`,
+			path: `/products/${slug}`,
 			status: "published",
 			dataDigest: stableDigest(liveData),
 			expectedText: tokenText,
@@ -611,7 +607,7 @@ async function verifySentinelEntry({ base, siteId, jwk, siteToken, platformIdent
 		jwk,
 		siteToken,
 		platformIdentity,
-		path: `/_emdash/api/content/pages/${encodeURIComponent(sentinel.id)}`,
+		path: `/_emdash/api/content/products/${encodeURIComponent(sentinel.id)}`,
 	});
 	const item = answer.item ?? answer;
 	if (item.status !== "published") throw new Error(`sentinel ${sentinel.slug} is ${item.status ?? "missing"}, expected published`);
@@ -635,7 +631,9 @@ async function verifyMedia({ base, media }) {
 
 async function fetchLive(base, path) {
 	const response = await fetch(`${base}${path}`, {
-		headers: { "cache-control": "no-store" },
+		// The dispatcher caches visitor GETs for 60 s regardless of cache-control; this is the
+		// header its cacheable() treats as the owner's app view, so every proof read is fresh.
+		headers: { "cache-control": "no-store", "sec-fetch-dest": "iframe" },
 		redirect: "manual",
 		signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
 	});

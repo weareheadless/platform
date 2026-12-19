@@ -768,6 +768,62 @@ article reaches it as a draft; no legacy Worker, service, pipeline or credential
   their installed engine and front until updated or owner press; additive schema sync leaves
   legacy site data intact.
 
+- 2026-12-19 new-site end-to-end proof on the live dashboard + head deploy: dashboard at
+  `feat/collection-entry-delivery` head `331cfdf` deployed as version
+  `0213fe40-a416-4618-ae2a-71198efb05ae` (previous `909b963e-03ea-44fd-8b78-84f350c04cd2`
+  checked first; `SITE_STANDARD_REQUIRED` stays false). A real live intake chat + Build my site
+  (disposable "Copper Kettle Tea House" `copper-kettle-tea-house-cc2e`) created the draft,
+  auto-picked design `hearth` / direction `restaurant-cafe`, provisioned repo
+  `weareheadless/copper-kettle-tea-house-cc2e-site` (template commit `02bb7895…`) and workspace;
+  its D1 held exactly the 13 allowed `ec_*` collections, 0 `ec_pages`/`ec_theme`/`ec_code` and
+  `_emdash_menus` 0 rows. First build (~5m50s) produced one proposal `43fe53d1…` and one ready
+  review `8f04f6e5…` (`rev-b931da3eb649138a`); Stage `webmaster/build-your-new-site-from-your-
+  descriptio-b931da3e` + Publish through the container path succeeded (release `be66f34a…`,
+  commit `ca41163…` on `main`), live served engine `b4c229b749ce` + front `b21dc055dff1`, title
+  "Copper Kettle Tea House", Hearth/Sage design as code, no Halden sample, CMS diff `[]`.
+  Disposable site deleted after proof (Worker/D1/R2/rows, GitHub repo, draft profile and intake
+  messages, coordinator conversation/jobs/messages); empty leftover D1
+  `wh-site-proof-prism-standard` deleted; no `copper-*`/`proof-*` rows remain.
+
+- 2026-12-19 seven standard fronts published live and on engine `b4c229b749ce` (this is the
+  owner-press install for the branches recorded above; legacy `ec_pages`/`ec_theme`/`ec_code` rows
+  are left in place for the old fronts and `REVIEW_COLLECTIONS` still includes pages/theme/code):
+  - **weareheadless-com** — owner press in the dashboard preview of a held revision
+    (`ed49eb61…` proposal, `17dc41c8…` review, `rev-standard-ed49eb61`, branch
+    `feat/site-standard` at `b1fa2b1…` tree `b0820309…`); the container publish (release
+    `df3cf624…`, source `container`, sha `b1fa2b1…`) rebuilt the front as `1a6190786503` and
+    installed it; dashboard release `03:04:10Z`.
+  - **demo-prism** `3170552f1836`, **demo-atelier** `0485c09680ac`, **demo-hearth** `79b62a4eaa36`,
+    **demo-meridian** `f86069438948`, **demo-volt** `85f98a401b09`, **split-b** `d45a55c227f7` —
+    these six are platform sites without a dashboard `sites` row/workspace (design demos and the
+    canary), so their stored fronts (manifest provenance matching each `feat/site-standard`
+    commit/tree) were installed with the protected `install-front.mjs` per site; demo-prism's
+    installed front is exactly its proof front.
+  - Engine `b4c229b749ce` was then applied to all seven with `update-sites.mjs` (fleet mechanism,
+    7 sites updated, 0 failures, "added: nothing"; split-b was already on it).
+  - Verified live before and after the engine update against the pre-change live page-fact
+    baseline for every parity URL set: weareheadless-com 2 pages, demo-prism 6, demo-atelier 8,
+    demo-hearth 10, demo-meridian 8, demo-volt 9, split-b 11; all statuses 200, 0 unexplained
+    diffs; split-b `/blog/every-block` only has its 2 explained `legacy-defect` imageResolve diffs
+    (`photo-1`). Headers after: engine `b4c229b749ce` on all seven with the fronts above.
+    Evidence: `/home/admin/.cache/opencode-tmp/opencode/luna-site-standard/proof3/{baseline,live,
+    verify}-*.json`, `wh-publish.log`, `update-sites.log`.
+
+- 2026-12-19 proof scripts adapted to standard fixtures (no CMS pages/theme/code/menus):
+  `packages/sites/scripts/proof-parity.mjs` seeds 2 products, a published and a draft post,
+  settings and one media image, and reads `/`, `/contact`, `/products`, `/products/parity-alpha`,
+  `/blog`, `/blog/parity-published`, missing 404; live run `proof-parity-std` on engine
+  `b4c229b749ce` + front `877b6f865d82` captured a 1113-byte snapshot (digest `1c2b87df…`, 15
+  reads, draft excluded), served 200/404, deleted and verified gone.
+  `packages/sites/scripts/proof-lifecycle.mjs` seeds a published product sentinel at
+  `/products/<slug>` and makes proof reads bypass the dispatcher's 60 s visitor cache
+  (`sec-fetch-dest: iframe`) so baseline and post-update bytes are fresh; live run
+  `proof-lifecycle-std2` (engine a `bbe86eae2ade`/front a `877b6f865d82` → engine b
+  `b4c229b749ce`/front b `3170552f1836`) passed every stage including front/engine rollback,
+  preserved sentinels and fleet defaults, and deleted/verified fixture. Tests: packages/sites 68
+  pass; site 28 pass; apps/web 1393 pass / 1 skipped; front-artifact 41 pass; review-body 11
+  pass; proof-lifecycle safety 16 pass.
+
 ## Migration reservations
 - `0061` reserved 2026-12-18 for content-job evidence (editorial-quality integration branch,
   renumbered from its `0059_content_job_editorial_evidence.sql`). Architecture work takes `0062`+

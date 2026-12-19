@@ -7,10 +7,9 @@
  * What this does, in order, printing the plan first:
  *   1. Creates a real hosted site through the same path as create-site.mjs (its own Worker,
  *      D1 database, R2 bucket and platform domain), printing each creation step's time.
- *   2. Seeds fixed content through the site's own authenticated API (a platform-signed site
- *      token, the same credential the dashboard's `siteApi` sends): a home page with a hero,
- *      a nested page (`about/team`), two products, a published post and a draft post, a theme,
- *      a primary menu of three items and a footer menu of one, settings and one uploaded image.
+ *   2. Seeds fixed standard CMS content through the site's own authenticated API: two products,
+ *      one published post, one draft post, fixed site settings and one uploaded image. Pages,
+ *      theme, code and menus are code in the standard front template, not CMS collections.
  *   3. Captures the review snapshot exactly as `apps/web/src/lib/review-content.ts` builds it:
  *      published content only, settings + menus + entries, entries in the API's order, collections
  *      and menus by name, menu order preserved, no timestamps or request ids. The assembly and the
@@ -130,8 +129,8 @@ console.log(`    Worker  ${names.script} (Workers for Platforms namespace, the s
 console.log(`    D1      ${names.database}`);
 console.log(`    R2      ${names.bucket}`);
 console.log(`    URL     ${names.url}`);
-console.log(`  seed    home hero + nested page about/team + 2 products + published post + draft post,`);
-console.log(`          theme, primary menu (3) + footer menu (1), settings title/tagline/SEO, one image`);
+console.log(`  seed    2 products + published post + draft post, settings title/tagline/SEO, one image`);
+console.log(`          (standard fixture: pages, theme, code and menus are the front's code)`);
 console.log(`  capture review snapshot (published only) and live HTML`);
 console.log(`  out     ${outDir}`);
 console.log(`  delete  ${flags.keep ? "no (--keep)" : `yes, ${siteId} and its Worker, D1 and R2 when done`}`);
@@ -193,26 +192,8 @@ async function api(path, init = {}) {
 	return body.data ?? body;
 }
 
-const seeded = { pages: [], products: [], posts: [], menus: [], settings: null, image: null };
+const seeded = { products: [], posts: [], settings: null, image: null };
 const entryOf = (answer) => answer.item ?? answer;
-
-/** The setup already seeded pages home/pricing/contact, theme/site and code/site with fixed ids. */
-async function entries(collection) {
-	const list = await api(`/_emdash/api/content/${collection}?limit=100`);
-	return list.items ?? [];
-}
-
-async function readEntry(collection, id) {
-	return entryOf(await api(`/_emdash/api/content/${collection}/${encodeURIComponent(id)}`));
-}
-
-async function updateEntry(collection, item, data) {
-	await api(`/_emdash/api/content/${collection}/${encodeURIComponent(item.id)}`, {
-		method: "PUT",
-		body: JSON.stringify({ data, _rev: item._rev }),
-	});
-	await api(`/_emdash/api/content/${collection}/${encodeURIComponent(item.id)}/publish`, { method: "POST", body: "{}" });
-}
 
 async function createEntry(collection, slug, data, { publish = true } = {}) {
 	const item = entryOf(await api(`/_emdash/api/content/${collection}`, { method: "POST", body: JSON.stringify({ slug, data }) }));
@@ -260,47 +241,10 @@ try {
 const seedStarted = Date.now();
 const image = await uploadImage();
 seeded.image = { id: image.id, url: image.url, width: image.width ?? 4, height: image.height ?? 4, alt: "A solid blue square" };
+// Standard fixtures keep pages, theme, code and menus in the front's code, never in CMS
+// collections. Seed only the standard content collections the live front reads.
 console.log(`\nseed`);
 console.log(`  image   ${seeded.image.url} (${seeded.image.width}×${seeded.image.height}, id ${seeded.image.id})`);
-
-const hero = {
-	_type: "marketing_hero",
-	_version: 1,
-	_key: "hero",
-	eyebrow: "Parity fixture",
-	headline: "A page the composed Worker and the review can both draw",
-	subheadline: "Fixed text and fixed slugs, so two runs describe the same pages.",
-	primary_cta_label: "See the products",
-	primary_cta_url: "/products",
-	secondary_cta_label: "Read the blog",
-	secondary_cta_url: "/blog",
-	image: { id: seeded.image.id, src: seeded.image.url, width: seeded.image.width, height: seeded.image.height, alt: seeded.image.alt },
-};
-
-const home = { title: "Parity home", content: [hero] };
-const textBlock = (key, text) => ({
-	_type: "marketing_text",
-	_version: 1,
-	_key: key,
-	headline: "A nested page",
-	body: [{ _type: "block", _key: `b-${key}`, style: "normal", children: [{ _type: "span", _key: `s-${key}`, text }] }],
-});
-
-const pageList = await entries("pages");
-const homeListItem = pageList.find((item) => item.slug === "home");
-if (!homeListItem) throw new Error("the site has no seeded home page");
-const homeItem = await readEntry("pages", homeListItem.id);
-await updateEntry("pages", homeItem, home);
-seeded.pages.push({ slug: "home", id: homeItem.id, status: "published (updated)" });
-
-const teamItem = await createEntry("pages", "about/team", {
-	title: "Our team",
-	content: [textBlock("team", "The nested page lives at a multi-segment slug, about/team.")],
-});
-seeded.pages.push({ slug: "about/team", id: teamItem.id, status: "published" });
-for (const item of pageList) {
-	if (item.slug !== "home") seeded.pages.push({ slug: item.slug, id: item.id, status: `seeded (${item.status ?? "unknown"})` });
-}
 
 const productBody = (key) => [
 	{ _type: "block", _key: key, style: "normal", children: [{ _type: "span", _key: `${key}-s`, text: "Fixed body text for the parity fixture." }] },
@@ -319,48 +263,6 @@ const postBody = [
 seeded.posts.push({ slug: "parity-published", id: (await createEntry("posts", "parity-published", { title: "Parity published post", excerpt: "A fixed published post.", body: postBody })).id, status: "published" });
 seeded.posts.push({ slug: "parity-draft", id: (await createEntry("posts", "parity-draft", { title: "Parity draft post", excerpt: "This draft must never appear in the snapshot.", body: postBody }, { publish: false })).id, status: "draft" });
 
-const themeList = await entries("theme");
-const themeListItem = themeList.find((item) => item.slug === "site");
-const themeItem = themeListItem ? await readEntry("theme", themeListItem.id) : null;
-if (themeItem) {
-	await updateEntry("theme", themeItem, {
-		title: "Parity theme",
-		wordmark: "Parity",
-		design: "",
-		brand_color: "#1d4ed8",
-		brand_text_color: "#ffffff",
-		accent_color: "#0ea5e9",
-		font_pairing: "editorial",
-		corners: "soft",
-		flat_panels: false,
-		motion: "calm",
-	});
-}
-const codeList = await entries("code");
-seeded.theme = { slug: "site", id: themeItem?.id ?? null };
-
-// Menus: replace the seeded set with exactly one primary (3) and one footer (1).
-const menus = await api("/_emdash/api/menus");
-for (const menu of menus.items ?? menus) {
-	await api(`/_emdash/api/menus/${encodeURIComponent(menu.name)}`, { method: "DELETE" });
-}
-async function createMenu(name, label, items) {
-	await api("/_emdash/api/menus", { method: "POST", body: JSON.stringify({ name, label }) });
-	for (const [index, item] of items.entries()) {
-		await api(`/_emdash/api/menus/${encodeURIComponent(name)}/items`, {
-			method: "POST",
-			body: JSON.stringify({ ...item, sortOrder: index }),
-		});
-	}
-	seeded.menus.push({ name, label, items: items.length });
-}
-await createMenu("primary", "Primary", [
-	{ type: "custom", label: "Home", customUrl: "/" },
-	{ type: "page", label: "Our team", referenceCollection: "pages", referenceId: teamItem.id },
-	{ type: "custom", label: "Products", customUrl: "/products" },
-]);
-await createMenu("footer", "Footer", [{ type: "custom", label: "Blog", customUrl: "/blog" }]);
-
 const settings = await api("/_emdash/api/settings", {
 	method: "POST",
 	body: JSON.stringify({
@@ -372,11 +274,8 @@ const settings = await api("/_emdash/api/settings", {
 seeded.settings = { title: settings.title, tagline: settings.tagline, seo: settings.seo ?? null };
 seedMs = Date.now() - seedStarted;
 
-console.log(`  pages   ${seeded.pages.map((page) => `${page.slug} (${page.status})`).join(", ")}`);
 console.log(`  products ${seeded.products.map((product) => product.slug).join(", ")}`);
 console.log(`  posts   ${seeded.posts.map((post) => `${post.slug} (${post.status})`).join(", ")}`);
-console.log(`  theme   ${seeded.theme.slug}`);
-console.log(`  menus   ${seeded.menus.map((menu) => `${menu.name} (${menu.items} items)`).join(", ")}`);
 console.log(`  settings title="${seeded.settings.title}" tagline="${seeded.settings.tagline}" seo=${JSON.stringify(seeded.settings.seo)}`);
 console.log(`seeded in ${seedMs} ms`);
 
@@ -528,12 +427,11 @@ console.log(`  draft    Parity draft post excluded from the snapshot (status dra
 
 const urls = [
 	{ name: "home", path: "/" },
-	{ name: "nested", path: "/about/team" },
+	{ name: "code-page", path: "/contact" },
 	{ name: "list", path: "/products" },
 	{ name: "detail", path: "/products/parity-alpha" },
 	{ name: "posts", path: "/blog" },
 	{ name: "post", path: "/blog/parity-published" },
-	{ name: "nested-encoded", path: "/about%2Fteam" },
 	{ name: "missing", path: "/parity-does-not-exist" },
 ];
 for (const { name, path } of urls) {
@@ -611,7 +509,7 @@ try {
 			reads: summary.reads,
 			urls: summary.urls,
 			createdMs: summary.createdMs,
-			seeded: { pages: seeded.pages.length, products: seeded.products.length, posts: seeded.posts.length, menus: seeded.menus, settings: seeded.settings, image: seeded.image.url },
+			seeded: { products: seeded.products.length, posts: seeded.posts.length, settings: seeded.settings, image: seeded.image.url },
 			deletion: { done: summary.deletion.done, verified: summary.deletion.verified },
 			failure: failure ? String(failure.message ?? failure) : null,
 			out: summary.out,
