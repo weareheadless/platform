@@ -43,7 +43,19 @@
 	border: 2px dashed rgba(255, 243, 214, 0.95); background: rgba(240, 138, 92, 0.16);
 	box-shadow: 0 2px 10px rgba(0, 0, 0, 0.38);
 }
+/* Approximate-area halo: the pin sits at the data's lat/lng, and the halo says it is an area, not a rooftop. */
+.aw4-root .area-pin .ring::before {
+	content: ""; position: absolute; left: 50%; top: 50%; width: 64px; height: 64px; margin: -32px 0 0 -32px; border-radius: 50%;
+	background: radial-gradient(circle, rgba(240, 138, 92, 0.22) 0%, rgba(240, 138, 92, 0.12) 60%, rgba(240, 138, 92, 0) 100%);
+	border: 1px solid rgba(255, 243, 214, 0.38); pointer-events: none;
+}
 .aw4-root .area-pin .ring::after { display: none; }
+.aw4-root .area-card .apx { display: none; margin-top: 3px; font-family: var(--aw4-mono); font-size: 8.5px; letter-spacing: 0.1em; text-transform: uppercase; color: #f2a27e; }
+.aw4-root .area-pin.is-compact .area-card { min-width: 0; width: max-content; max-width: 220px; white-space: nowrap; padding: 5px 9px 5px; }
+.aw4-root .area-pin.is-compact .area-card .p,
+.aw4-root .area-pin.is-compact .area-card .s,
+.aw4-root .area-pin.is-compact .area-card .go { display: none; }
+.aw4-root .area-pin.is-compact .area-card .apx { display: block; }
 .aw4-root .area-card {
 	position: absolute; left: 26px; bottom: -4px; min-width: 212px; max-width: 280px;
 	background: rgba(9, 13, 12, 0.84); border: 1px solid rgba(239, 233, 220, 0.14); border-radius: 9px;
@@ -56,7 +68,16 @@
 	margin-top: 4px; font-family: var(--aw4-mono); font-size: 9.5px; letter-spacing: 0.02em;
 	line-height: 1.4; color: #f2a27e;
 }
-.aw4-root .area-card .go { margin-top: 3px; font-size: 9px; font-weight: 600; letter-spacing: 0.09em; text-transform: uppercase; color: #ffd0ac; }
+.aw4-root .area-card .p { margin-top: 4px; font-family: var(--aw4-mono); font-size: 12px; font-weight: 600; letter-spacing: 0.01em; color: #fff6e2; }
+.aw4-root .area-card .p[hidden], .aw4-root .area-card .go[hidden] { display: none; }
+.aw4-root .area-card .go {
+	display: inline-flex; align-items: center; margin-top: 6px; min-height: 28px; padding: 4px 10px;
+	border: 1px solid rgba(255, 208, 172, 0.55); border-radius: 999px; background: rgba(240, 138, 92, 0.18);
+	font: inherit; font-size: 9px; font-weight: 700; letter-spacing: 0.09em; text-transform: uppercase; color: #ffd0ac;
+	cursor: pointer; pointer-events: auto;
+}
+.aw4-root .area-card .go:hover { background: rgba(240, 138, 92, 0.34); color: #fff; }
+.aw4-root .area-card .go:focus-visible { outline: 2px solid var(--aw4-orange); outline-offset: 2px; }
 .aw4-root .area-pin:empty .go { display: none; }
 
 .aw4-root #openingPins {
@@ -70,6 +91,21 @@
 	background: #ffefd4; box-shadow: 0 0 0 3px rgba(240, 138, 92, 0.36), 0 2px 8px rgba(0, 0, 0, 0.45);
 	transform: translateY(calc((1 - var(--rise, 0)) * 12px)) scale(calc(0.55 + var(--rise, 0) * 0.45));
 	transform-origin: 50% 100%;
+}
+/* Resting pins: dashed rings at the published coordinates (approximate area, never a rooftop). */
+.aw4-root .aw4-pin-hit { position: absolute; left: -13px; top: -13px; width: 26px; height: 26px; padding: 0; border: 0; border-radius: 50%; background: transparent; cursor: pointer; pointer-events: none; }
+.aw4-root #openingPins.is-rest .aw4-pin-hit { pointer-events: auto; }
+.aw4-root #openingPins.is-rest .aw4-pin-stem { display: none; }
+.aw4-root #openingPins.is-rest .aw4-pin-dot {
+	left: -6px; top: -6px; width: 12px; height: 12px; transform: none;
+	background: rgba(255, 239, 212, 0.22); border: 2px dashed rgba(255, 243, 214, 0.95);
+	box-shadow: 0 1px 6px rgba(0, 0, 0, 0.5);
+}
+.aw4-root #openingPins.is-rest .aw4-pin:hover .aw4-pin-dot { background: rgba(240, 138, 92, 0.55); }
+.aw4-root #openingPins.is-rest .aw4-pin.is-selected { z-index: 2; }
+.aw4-root #openingPins.is-rest .aw4-pin.is-selected .aw4-pin-dot {
+	left: -11px; top: -11px; width: 22px; height: 22px; border: 2px solid #fff6e2;
+	background: var(--aw4-orange); box-shadow: 0 0 0 5px rgba(240, 138, 92, 0.34), 0 2px 10px rgba(0, 0, 0, 0.5);
 }
 .aw4-root .aw4-pin-stem {
 	position: absolute; left: -1px; top: 0; width: 2px; height: calc(var(--rise, 0) * 14px);

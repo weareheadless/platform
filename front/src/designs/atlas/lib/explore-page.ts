@@ -23,12 +23,15 @@ import {
 } from "./atlas-explore-model";
 import { copy as copyFor, locationPrecisionNote, type Copy } from "./copy";
 import { hoodKey, hoodLabelFromKey } from "./hood-key";
-import { townsWithListings, type Bundle } from "./data";
+import { placeOf, townsWithListings, type Bundle } from "./data";
+import { buildListingDetail, detailStrings, type ListingDetail } from "./listing-detail";
+import { renderListingDetail, type DetailStrings } from "./listing-detail-html";
 import { isWorldModelled } from "./world-coverage";
 import {
 	formatNumber,
 	fxOf,
 	formatDate,
+	perSqm,
 	type Listing,
 	type Locale,
 	type Media,
@@ -119,7 +122,6 @@ export type ExploreSubject = {
 	noVerifiedRooftop: boolean;
 	areaLabel: string;
 	coordinates: string | null;
-	summary: string | null;
 	exploreHrefWithPageLegacy?: string;
 	lat: number | null;
 	lng: number | null;
@@ -210,6 +212,9 @@ export type ExploreView = {
 	activeFilterCount: number;
 	selected: ExploreSubject | null;
 	selectedListing: Listing | null;
+	/** The level-3 detail view for the selected listing, rendered once for SSR and the client. */
+	selectedDetailHtml: string | null;
+	detailBackHref: string;
 	coverage: ExploreCoverage | null;
 	dashboard: {
 		rows: { kind: "benchmark" | "home"; key: string; scope: string; label: string; sample: string; valueDisplay: string; available: boolean; isFrom: boolean; isSelected: boolean; xPercent: number | null }[];
@@ -255,6 +260,9 @@ export type ExploreView = {
 		city: ExploreBenchmark;
 		hoods: Record<string, ExploreBenchmark>;
 		homes: Record<string, ExploreSubject & { hoodBenchmarkKey: string }>;
+		/** Level-3 detail per listing (same record the SSR panel renders). */
+		details: Record<string, ListingDetail>;
+		detailStrings: DetailStrings;
 		hoodLabels: Record<string, string>;
 		strings: Record<string, string>;
 	};
@@ -519,7 +527,6 @@ export function buildExploreView(input: {
 			coordinates: hasCoords && row.location.coordinates
 				? `${Math.abs(row.location.coordinates.lat).toFixed(4)}°${row.location.coordinates.lat >= 0 ? "N" : "S"} · ${Math.abs(row.location.coordinates.lng).toFixed(4)}°${row.location.coordinates.lng >= 0 ? "E" : "W"}`
 				: null,
-			summary: row.summary,
 			lat: row.location.coordinates?.lat ?? null,
 			lng: row.location.coordinates?.lng ?? null,
 			neighbourhood: row.neighbourhood,
@@ -532,6 +539,26 @@ export function buildExploreView(input: {
 		homeSubjects[row.slug] = { ...subject, hoodBenchmarkKey: row.neighbourhood ? `hood:${row.townSlug}:${row.neighbourhood}` : "" };
 	}
 	const selectedSubject = selectedRow ? homeSubjects[selectedRow.slug] ?? null : null;
+	// Level-3 detail: one record per listing in this view, built from the published fields.
+	const backHref = exploreHref({ basePath, filters: { ...modelView.filters, page: modelView.page }, units: explicitUnits });
+	const detailLabels = detailStrings(locale, t, locationPrecisionNote(t));
+	const details: Record<string, ListingDetail> = {};
+	for (const row of population) {
+		const original = populationListings.get(row.slug);
+		if (!original) continue;
+		details[row.slug] = buildListingDetail({
+			listing: original,
+			locale,
+			units,
+			fx,
+			t,
+			townMedianUsd: perSqm(placeOf(bundle, original.townSlug)),
+			signals: bundle.signals,
+			origin,
+			detailHref: hrefs.detail(row.slug),
+			backHref,
+		});
+	}
 	const selectedListing = selectedRow ? populationListings.get(selectedRow.slug) ?? null : null;
 
 	const rows: ExploreRowView[] = modelView.rows.map((row) => {
@@ -802,6 +829,8 @@ export function buildExploreView(input: {
 		city: cityBenchmark,
 		hoods: hoodCoverage,
 		homes: homeSubjects,
+		details,
+		detailStrings: detailLabels,
 		hoodLabels,
 		strings,
 	};
@@ -838,6 +867,8 @@ export function buildExploreView(input: {
 		activeFilterCount: modelView.activeFilters,
 		selected: selectedSubject,
 		selectedListing,
+		selectedDetailHtml: selectedRow && details[selectedRow.slug] ? renderListingDetail(details[selectedRow.slug], detailLabels) : null,
+		detailBackHref: backHref,
 		coverage,
 		dashboard,
 		hrefs,

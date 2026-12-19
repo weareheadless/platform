@@ -10,13 +10,18 @@ html[data-design="atlas"] .ce {
 	--ce-rule-soft: rgba(246, 241, 231, 0.14);
 	--ce-warm: #f2a377;
 	--ce-void: #07090a;
+	/* The leader line is the panel border extended: same hairline, the selected-state colour, lanes on the spacing unit. */
+	--ce-unit: 8px;
+	--ce-bus: 14px;
+	--ce-hairline: 1px;
 	/* Desktop: the world fills the whole stage; a slim left rail and a right panel sit over its edges. */
 	--ce-left: 248px;
 	--ce-right: 380px;
 	--ce-right-eff: var(--ce-right);
 	position: relative;
-	height: calc(100svh - var(--ca-head-h, 67px));
-	min-height: 620px;
+	/* The stage is the first screen: exactly the viewport under the header, no gap beneath. */
+	height: calc(100dvh - var(--ca-head-h, 67px));
+	min-height: 480px;
 	background: #0d1f25;
 	color: var(--ce-ivory);
 	font-family: var(--ca-sans);
@@ -90,6 +95,8 @@ html[data-design="atlas"] .ce__still-marker {
 	transform: translate(-50%, -50%);
 	pointer-events: none;
 }
+/* The still plate's marker is a fallback; once the world is live its anchored pin is the only one. */
+html[data-design="atlas"] .ce.is-world-live .ce__still-marker { display: none; }
 html[data-design="atlas"] .ce__still-marker-ring {
 	display: block;
 	width: 26px;
@@ -226,7 +233,7 @@ html[data-design="atlas"] .ce__subject {
 	align-self: stretch;
 	overflow-y: auto;
 	overscroll-behavior: contain;
-	padding: 2.6rem 0.85rem 1rem 1rem;
+	padding: 2.6rem 0.85rem 0.5rem 1rem;
 	pointer-events: auto;
 	background: linear-gradient(90deg, rgba(7, 9, 10, 0.88) 0%, rgba(7, 9, 10, 0.8) 100%);
 	scrollbar-width: thin;
@@ -408,7 +415,7 @@ html[data-design="atlas"] .ce__side {
 	min-height: 0;
 	overflow-y: auto;
 	overscroll-behavior: contain;
-	padding: 2.6rem 0.9rem 1rem;
+	padding: 0.7rem 0.9rem 0.5rem;
 	pointer-events: auto;
 	background: linear-gradient(90deg, rgba(7, 9, 10, 0.8) 0%, rgba(7, 9, 10, 0.86) 100%);
 	border-left: 1px solid var(--ce-rule-soft);
@@ -510,7 +517,7 @@ html[data-design="atlas"] .ce-missing .ca-mono { color: var(--ca-ink-soft); }
 @media (max-width: 1023px) {
 	html[data-design="atlas"] .ce {
 		height: auto;
-		min-height: 0;
+		min-height: calc(100dvh - var(--ca-head-h, 67px));
 		overflow: visible;
 		background: #0b1517;
 	}
@@ -561,6 +568,7 @@ html[data-design="atlas"] .ce-missing .ca-mono { color: var(--ca-ink-soft); }
 	html[data-design="atlas"] .ce__side, html[data-design="atlas"] .ce[data-side="closed"] .ce__side { order: 3; display: flex; flex-direction: column; grid-column: auto; overflow: visible; padding: 0; background: #0b1517; border-left: 0; }
 	html[data-design="atlas"] .ce__side-toggle { display: none !important; }
 	html[data-design="atlas"] .ce__prices { padding: 12px max(1rem, env(safe-area-inset-right)) 14px max(1rem, env(safe-area-inset-left)); border-bottom: 1px solid var(--ce-rule-soft); }
+	html[data-design="atlas"] .ce__detail { padding: 12px max(1rem, env(safe-area-inset-right)) 14px max(1rem, env(safe-area-inset-left)); border-bottom: 1px solid var(--ce-rule-soft); background: #0b1517; }
 	html[data-design="atlas"] .ce__compare { padding: 6px 0 0; }
 	html[data-design="atlas"] .ce__asking-title { font-family: var(--ca-mono); font-size: 9px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--ce-ivory-dim); }
 	html[data-design="atlas"] .ce__row { min-height: 40px; grid-template-columns: minmax(5.4rem, 38%) minmax(0, 1fr); }
@@ -592,6 +600,143 @@ html[data-design="atlas"] .ce-missing .ca-mono { color: var(--ca-ink-soft); }
 	html[data-design="atlas"] .ce__photo { max-height: 200px; }
 	html[data-design="atlas"] .ce__stage-fallback { max-height: 42%; overflow: hidden; }
 	html[data-design="atlas"] .ce__stage-note { display: none; }
+}
+
+
+/* ---------- level-3 listing detail (right panel / phone sheet) ---------- */
+html[data-design="atlas"] .ce__detail[hidden] { display: none; }
+html[data-design="atlas"] .ld { display: grid; gap: 0.6rem; }
+html[data-design="atlas"] .ld__bar {
+	position: sticky;
+	top: -0.7rem;
+	z-index: 3;
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 8px;
+	margin: -0.7rem -0.9rem 0;
+	padding: 0.55rem 0.9rem;
+	background: rgba(7, 9, 10, 0.94);
+	border-bottom: 1px solid var(--ce-rule-soft);
+}
+html[data-design="atlas"] .ce a.ld__back, html[data-design="atlas"] .ce a.ld__open {
+	display: inline-flex; align-items: center; gap: 6px; min-height: 30px; padding: 4px 11px;
+	border: 1px solid var(--ce-rule); border-radius: 999px; font-size: 9px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--ce-ivory);
+}
+html[data-design="atlas"] .ce a.ld__back { background: var(--ce-ivory); color: #0f1b1d; border-color: var(--ce-ivory); font-weight: 600; }
+html[data-design="atlas"] .ce a.ld__back:hover { background: #fff; }
+html[data-design="atlas"] .ce a.ld__open { background: transparent; color: var(--ce-ivory); }
+html[data-design="atlas"] .ce a.ld__open:hover { background: rgba(246, 241, 231, 0.1); }
+html[data-design="atlas"] .ld__kicker { margin: 0; font-size: 8px; letter-spacing: 0.14em; }
+html[data-design="atlas"] .ld__title { margin: 0; font-size: 1.45rem; font-weight: 500; line-height: 1.05; letter-spacing: -0.025em; color: #f2ecdf; outline: none; }
+html[data-design="atlas"] .ld__priceline { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; }
+html[data-design="atlas"] .ld__price { font-size: 1.3rem; font-weight: 400; line-height: 1.1; letter-spacing: -0.02em; color: #f5efe2; }
+html[data-design="atlas"] .ld__price--none { font-size: 1rem; color: var(--ce-ivory-dim); }
+html[data-design="atlas"] .ld__from { font-family: var(--ca-mono); font-size: 9px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--ce-ivory-dim); }
+html[data-design="atlas"] .ld__state { font-size: 8px; letter-spacing: 0.1em; }
+html[data-design="atlas"] .ld__note { margin: 0; font-size: 8.5px; line-height: 1.5; color: var(--ce-ivory-dim); }
+html[data-design="atlas"] .ld__precision { padding-top: 0.5rem; border-top: 1px solid var(--ce-rule-soft); color: var(--ce-warm); }
+html[data-design="atlas"] .ld__block { display: grid; gap: 0.3rem; padding-top: 0.6rem; border-top: 1px solid var(--ce-rule-soft); }
+html[data-design="atlas"] .ld__h { margin: 0; font-size: 8px; font-weight: 400; letter-spacing: 0.14em; text-transform: uppercase; color: var(--ce-ivory-soft); }
+html[data-design="atlas"] .ld__prose { margin: 0; font-size: 12px; line-height: 1.55; color: var(--ce-ivory-dim); }
+html[data-design="atlas"] .ld__dl { display: grid; gap: 0; margin: 0; }
+html[data-design="atlas"] .ld__dl > div { display: grid; grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.4fr); gap: 8px; align-items: baseline; padding: 4px 0; border-top: 1px solid rgba(246, 241, 231, 0.06); }
+html[data-design="atlas"] .ld__dl > div:first-child { border-top: 0; }
+html[data-design="atlas"] .ld__dl dt { font-size: 8px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--ce-ivory-soft); }
+html[data-design="atlas"] .ld__dl dd { margin: 0; font-size: 12px; line-height: 1.35; color: #f2ecdf; text-align: right; }
+/* Financing is free text: it reads as a sentence under its label, not as a right-aligned value. */
+html[data-design="atlas"] .ld__dl > div[data-fact="financing"] { grid-template-columns: 1fr; gap: 2px; }
+html[data-design="atlas"] .ld__dl > div[data-fact="financing"] dd { text-align: left; }
+html[data-design="atlas"] .ld__sub { display: block; font-size: 8px; color: var(--ce-ivory-soft); }
+html[data-design="atlas"] .ld__chips { display: flex; flex-wrap: wrap; gap: 5px; margin: 0; padding: 0; list-style: none; }
+html[data-design="atlas"] .ld__chips li { padding: 3px 9px; border: 1px solid var(--ce-rule); border-radius: 999px; font-size: 10.5px; color: var(--ce-ivory-dim); }
+html[data-design="atlas"] .ld__rows { display: grid; margin: 0; padding: 0; list-style: none; }
+html[data-design="atlas"] .ld__rows li { display: flex; justify-content: space-between; gap: 10px; padding: 4px 0; border-top: 1px solid rgba(246, 241, 231, 0.06); font-size: 11px; }
+html[data-design="atlas"] .ld__rows li:first-child { border-top: 0; }
+
+/* gallery: cover hero, then a swipeable strip that keeps each photo's own ratio */
+html[data-design="atlas"] .ld__gallery { display: grid; gap: 6px; }
+html[data-design="atlas"] .ld__hero { position: relative; margin: 0; }
+html[data-design="atlas"] .ld__photo-btn { display: block; width: 100%; padding: 0; border: 0; background: #0a1112; cursor: zoom-in; touch-action: manipulation; }
+/* The photo keeps its own ratio (never stretched or cropped); a tall photo is letterboxed at the cap. */
+html[data-design="atlas"] .ld__hero .ld__photo-btn img { display: block; width: 100%; height: auto; aspect-ratio: var(--ld-ratio, auto); max-height: min(44dvh, 340px); min-height: 120px; object-fit: contain; background: #0a1112; }
+html[data-design="atlas"] .ld__caption { margin: 3px 0 0; font-size: 8px; line-height: 1.4; color: var(--ce-ivory-soft); }
+html[data-design="atlas"] .ld__thumbs { display: flex; gap: 6px; overflow-x: auto; padding: 1px 0 5px; scroll-snap-type: x proximity; overscroll-behavior-x: contain; scrollbar-width: thin; scrollbar-color: rgba(246, 241, 231, 0.3) transparent; touch-action: pan-x; }
+html[data-design="atlas"] .ld__thumb { flex: none; height: 68px; aspect-ratio: var(--ld-ratio, 1.5); min-width: 48px; max-width: 190px; padding: 0; border: 1px solid var(--ce-rule); background: #0a1112; cursor: zoom-in; scroll-snap-align: start; touch-action: manipulation; }
+html[data-design="atlas"] .ld__thumb:hover { border-color: var(--ce-warm); }
+html[data-design="atlas"] .ld__thumb img { display: block; width: 100%; height: 100%; object-fit: cover; }
+html[data-design="atlas"] .ld__count { margin: 0; font-size: 8px; color: var(--ce-ivory-soft); }
+html[data-design="atlas"] .ld__gallery--empty { padding: 14px 12px; border: 1px dashed var(--ce-rule); border-radius: 4px; background: rgba(246, 241, 231, 0.03); }
+html[data-design="atlas"] .ld__empty-title { margin: 0; font-size: 13px; font-weight: 500; color: #f2ecdf; }
+html[data-design="atlas"] .ld__empty-note { margin: 4px 0 0; font-size: 8.5px; line-height: 1.5; color: var(--ce-ivory-dim); }
+
+/* leader line from the anchored pin to the selected listing's header; edge indicator when off-screen */
+html[data-design="atlas"] .ce__leader { position: absolute; inset: 0; z-index: 14; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
+html[data-design="atlas"] .ce__leader[data-leader="off"], html[data-design="atlas"] .ce__leader[data-leader="edge"] { display: none; }
+html[data-design="atlas"] .ce__leader g[data-leader-id] { --leader-stroke: var(--leader-accent, var(--ce-warm)); }
+html[data-design="atlas"] .ce__leader polyline { stroke: var(--leader-stroke); stroke-width: var(--ce-hairline); stroke-linejoin: miter; stroke-linecap: butt; fill: none; shape-rendering: crispEdges; }
+/* The selected card's edge lights up in the same stroke: desktop lights the panel border along the
+   listing's header, phone lights the sheet's top border where the line drops in. */
+html[data-design="atlas"] .ld__head { display: grid; gap: 0.6rem; }
+/* Desktop: the panel's own left border changes colour along the listing's header (the border box is
+   not clipped by the panel's scroll area, so this is the real border pixel, not an overlay). */
+html[data-design="atlas"] .ce[data-leader="on"] .ce__side {
+	border-image: linear-gradient(to bottom,
+		var(--ce-rule-soft) 0, var(--ce-rule-soft) var(--ld-lit-top, 0px),
+		var(--leader-accent, var(--ce-warm)) var(--ld-lit-top, 0px), var(--leader-accent, var(--ce-warm)) var(--ld-lit-bottom, 0px),
+		var(--ce-rule-soft) var(--ld-lit-bottom, 0px), var(--ce-rule-soft) 100%) 1;
+}
+html[data-design="atlas"] .ce__edge {
+	position: absolute; z-index: 15; display: inline-flex; align-items: center; gap: 8px; max-width: 260px; min-height: 34px; padding: 5px 11px 5px 9px;
+	transform: translate(-50%, -50%); border: 1px solid rgba(255, 243, 214, 0.7); border-radius: 999px; background: rgba(7, 9, 10, 0.88); color: #fff6e2; cursor: pointer;
+	box-shadow: 0 2px 12px rgba(0, 0, 0, 0.4); touch-action: manipulation; pointer-events: auto;
+}
+html[data-design="atlas"] .ce__edge[hidden] { display: none; }
+html[data-design="atlas"] .ce__edge:hover { background: rgba(30, 42, 40, 0.95); }
+html[data-design="atlas"] .ce__edge-arrow { flex: none; display: inline-block; color: #f08a5c; font-size: 14px; line-height: 1; }
+html[data-design="atlas"] .ce__edge-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 9px; letter-spacing: 0.06em; text-transform: uppercase; color: #fff6e2; }
+
+/* lightbox (appended to <body> by the controller) */
+html[data-design="atlas"] .ld-lb {
+	position: fixed; inset: 0; z-index: 2000; display: grid; grid-template-rows: minmax(0, 1fr) auto auto;
+	justify-items: center; align-items: center; gap: 6px; padding: 14px 14px 18px;
+	background: rgba(4, 6, 7, 0.95); color: #f6f1e7; touch-action: pan-y; font-family: var(--ca-sans);
+}
+html[data-design="atlas"] .ld-lb__stage { display: flex; align-items: center; justify-content: center; width: 100%; height: 100%; min-height: 0; }
+html[data-design="atlas"] .ld-lb__img { max-width: min(96vw, 1500px); max-height: 100%; object-fit: contain; user-select: none; -webkit-user-drag: none; }
+html[data-design="atlas"] .ld-lb__caption { margin: 0; max-width: 70ch; text-align: center; font-size: 10px; letter-spacing: 0.04em; color: rgba(246, 241, 231, 0.8); min-height: 1em; }
+html[data-design="atlas"] .ld-lb__count { margin: 0; font-size: 9px; letter-spacing: 0.12em; color: rgba(246, 241, 231, 0.6); }
+html[data-design="atlas"] .ld-lb__btn { position: absolute; display: inline-flex; align-items: center; justify-content: center; width: 46px; height: 46px; border: 1px solid rgba(246, 241, 231, 0.3); border-radius: 50%; background: rgba(7, 9, 10, 0.7); color: #f6f1e7; font-size: 26px; line-height: 1; cursor: pointer; touch-action: manipulation; }
+html[data-design="atlas"] .ld-lb__btn:hover { background: rgba(246, 241, 231, 0.18); }
+html[data-design="atlas"] .ld-lb__btn:focus-visible { outline: 2px solid #f2a377; outline-offset: 2px; }
+html[data-design="atlas"] .ld-lb__btn[hidden] { display: none; }
+html[data-design="atlas"] .ld-lb__close { top: 12px; right: 12px; }
+html[data-design="atlas"] .ld-lb__prev { left: 12px; top: 50%; transform: translateY(-50%); }
+html[data-design="atlas"] .ld-lb__next { right: 12px; top: 50%; transform: translateY(-50%); }
+
+/* phone: the detail lives in the sheet */
+@media (max-width: 1023px) {
+	/* A selected listing's photos are the first thing in the sheet, above the fold at 390px. */
+	html[data-design="atlas"] .ce[data-selected]:not([data-selected=""]) .ce__side { order: 0; }
+	html[data-design="atlas"] .ce[data-selected]:not([data-selected=""]) .ce__subject { order: 2; }
+	html[data-design="atlas"] .ld__hero .ld__photo-btn img { max-height: 230px; }
+	html[data-design="atlas"] .ce__ui { position: relative; }
+	html[data-design="atlas"] .ce[data-leader="on"] .ce__ui::before {
+		content: "";
+		position: absolute;
+		top: 0;
+		left: calc(var(--leader-x, 0px) - var(--ce-unit) * 2);
+		width: calc(var(--ce-unit) * 4);
+		height: var(--ce-hairline);
+		background: var(--leader-accent, var(--ce-warm));
+		pointer-events: none;
+	}
+	html[data-design="atlas"] .ld__bar { position: static; margin: 0; padding: 0 0 8px; background: transparent; border-bottom: 0; }
+	html[data-design="atlas"] .ld__title { font-size: 1.7rem; }
+	html[data-design="atlas"] .ld__price { font-size: 1.5rem; }
+	html[data-design="atlas"] .ld__prose { font-size: 13.5px; }
+	html[data-design="atlas"] .ld__thumb { height: 76px; }
+	html[data-design="atlas"] .ce a.ld__back, html[data-design="atlas"] .ce a.ld__open { min-height: 40px; }
 }
 
 @media (prefers-reduced-motion: reduce) {

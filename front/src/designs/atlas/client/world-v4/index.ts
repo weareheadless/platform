@@ -37,6 +37,8 @@ export interface WorldV4Selection {
 	anchor?: [number, number] | null;
 	precisionNote?: string;
 	href?: string;
+	/** Starting price as the page shows it; the popup prints it only when present. */
+	priceLabel?: string;
 }
 
 export interface WorldV4Pin {
@@ -179,6 +181,10 @@ export interface WorldV4Handle {
 	update(patch: WorldV4Patch): WorldV4State;
 	getState(): WorldV4State;
 	getCamera(): WorldV4Camera | null;
+	/** Screen position (canvas CSS px) of a ground point in V4 metres, through the live camera. */
+	projectGround(x: number, z: number, y?: number): { x: number; y: number; behind: boolean } | null;
+	/** The manifest's coordinate frame (origin lng/lat and metres per degree), once loaded. */
+	coordinateFrame(): { originLonLat: [number, number]; mPerDeg: { m_lon: number; m_lat: number } } | null;
 	restoreCamera(camera: WorldV4Camera): WorldV4State;
 	select(selection: WorldV4Selection | null, opts?: { frame?: boolean; immediate?: boolean }): WorldV4State;
 	setView(view: WorldV4View, opts?: { frameSelection?: boolean; immediate?: boolean }): WorldV4State;
@@ -227,7 +233,7 @@ const ROOT_TEMPLATE = `
 <div id="pins" aria-hidden="true">
 	<div class="area-pin" id="areaPin" role="note" aria-label="Approximate area" style="opacity:0">
 		<div class="ring" aria-hidden="true"></div>
-		<div class="area-card"><div class="k" id="areaK">Approximate area</div><div class="s" id="areaS">Location precision unknown — not a rooftop point</div><div class="go" id="areaGo"></div></div>
+		<div class="area-card"><div class="k" id="areaK">Approximate area</div><div class="apx" id="areaApx">Approximate area</div><div class="p" id="areaP" hidden></div><div class="s" id="areaS">Location precision unknown — not a rooftop point</div><button type="button" class="go" id="areaGo" hidden></button></div>
 	</div>
 </div>
 <div id="openingPins" aria-hidden="true"></div>
@@ -436,6 +442,7 @@ function normalizeSelection(selection: WorldV4Selection | null | undefined): Wor
 	}
 	if (typeof selection.precisionNote === "string" && selection.precisionNote) brief.precisionNote = selection.precisionNote;
 	if (typeof selection.href === "string" && selection.href) brief.href = selection.href;
+	if (typeof selection.priceLabel === "string" && selection.priceLabel) brief.priceLabel = selection.priceLabel;
 	return brief;
 }
 
@@ -638,7 +645,7 @@ export function mountWorldV4(container: HTMLElement, options: WorldV4Options = {
 				if (sel) {
 					normalizedSelection = {
 						id: sel.id, slug: sel.slug, name: sel.name, areaLabel: sel.areaLabel,
-						precisionNote: sel.precisionNote, href: sel.href, lng: sel.lng, lat: sel.lat,
+						precisionNote: sel.precisionNote, href: sel.href, priceLabel: sel.priceLabel || undefined, lng: sel.lng, lat: sel.lat,
 						anchor: sel.anchor,
 					};
 					anchor = Array.isArray(sel.anchor) ? [sel.anchor[0], sel.anchor[1]] : null;
@@ -737,6 +744,16 @@ export function mountWorldV4(container: HTMLElement, options: WorldV4Options = {
 			});
 			emitViewIfChanged("ready");
 			settleReady();
+		} else if (type === "pin-screen") {
+			// Screen position of the selected listing's anchored pin (also when off-screen), for the
+			// page's leader line and edge indicator.
+			emit("pinscreen", { visible: !!event.visible, x: event.x, y: event.y, w: event.w, h: event.h, behind: !!event.behind, inside: !!event.inside });
+		} else if (type === "pin-select") {
+			// A resting pin was clicked: the page selects that listing (panel + camera).
+			emit("pinselect", { slug: event.slug, name: event.name });
+		} else if (type === "pin-open") {
+			// The popup's "View data" link: the page opens the listing's detail in its panel.
+			emit("pinopen", { slug: event.slug, name: event.name });
 		} else if (type === "ready-degraded") {
 			degraded = true;
 			lastEmittedView = null;
@@ -1020,6 +1037,12 @@ export function mountWorldV4(container: HTMLElement, options: WorldV4Options = {
 		getState,
 		getCamera() {
 			return normalizeCameraFromRuntime() || restoredCamera;
+		},
+		projectGround(x: number, z: number, y?: number) {
+			try { return runtimeApi && runtimeApi.projectGround ? runtimeApi.projectGround(x, z, y) : null; } catch (_) { return null; }
+		},
+		coordinateFrame() {
+			try { return runtimeApi && runtimeApi.coordinateFrame ? runtimeApi.coordinateFrame() : null; } catch (_) { return null; }
 		},
 		restoreCamera(camera: WorldV4Camera) {
 			const cam = extractCamera(camera);

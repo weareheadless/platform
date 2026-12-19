@@ -220,34 +220,15 @@ const unitsQuery = units === "mxn" ? "mxn" : "usd";
 
 			{selected ? (
 				<>
-					<div class="ce__subject-media">
-						<figure class="ce__photo" data-subject-photo>
-							{selected.photo ? (
-								<img src={selected.photo} alt={selected.photoAlt ?? ""} width="760" height="480" loading="lazy" decoding="async" />
-							) : (
-								<span class="ce__photo-empty" role="img" aria-label={es ? "Sin fotografía publicada" : "No photo published"}></span>
-							)}
-						</figure>
-						<div class="ce__subject-side">
-							<ul class="ce__facts" role="list" data-subject-facts>
-								{selected.facts.map((fact) => (
-									<li><span class="ce__fact-label ca-mono">{fact.label}</span><span>{fact.value}</span></li>
-								))}
-							</ul>
-							<p class="ce__subject-note ca-mono" data-subject-price-note>
-								{selected.priceSheetDateDisplay ? `${labels.priceList} ${selected.priceSheetDateDisplay}` : ""}
-								{selected.sourceAskDisplay ? `${selected.priceSheetDateDisplay ? " · " : ""}${selected.sourceAskDisplay}` : ""}
-							</p>
-							{selected.priceSecondary && <p class="ce__subject-note ca-mono" data-subject-price-secondary>{selected.priceSecondary}</p>}
-							{selected.unavailableReason && <p class="ce__subject-note ce__warn ca-mono" data-subject-unavailable>{selected.unavailableReason}</p>}
-							{selected.noCoords && <p class="ce__subject-note ce__warn ca-mono" data-subject-nocoords>{selected.noCoordsLabel}</p>}
-							<p class="ce__subject-note ca-mono" data-location-precision="unknown" data-subject-precision>{view.coverage?.precisionNote}</p>
-							{selected.detailHref && (
-								<a class="ce__action" href={selected.detailHref} data-detail-link data-detail-slug={selected.slug}>
-									{es ? "Ver ficha completa" : "Open full details"} <span aria-hidden="true">↗</span>
-								</a>
-							)}
-						</div>
+					<div class="ce__subject-notes">
+						<p class="ce__subject-note ca-mono" data-subject-price-note>
+							{selected.priceSheetDateDisplay ? `${labels.priceList} ${selected.priceSheetDateDisplay}` : ""}
+							{selected.sourceAskDisplay ? `${selected.priceSheetDateDisplay ? " · " : ""}${selected.sourceAskDisplay}` : ""}
+						</p>
+						{selected.priceSecondary && <p class="ce__subject-note ca-mono" data-subject-price-secondary>{selected.priceSecondary}</p>}
+						{selected.unavailableReason && <p class="ce__subject-note ce__warn ca-mono" data-subject-unavailable>{selected.unavailableReason}</p>}
+						{selected.noCoords && <p class="ce__subject-note ce__warn ca-mono" data-subject-nocoords>{selected.noCoordsLabel}</p>}
+						<p class="ce__subject-note ca-mono" data-location-precision="unknown" data-subject-precision>{view.coverage?.precisionNote}</p>
 					</div>
 					<div class="ce__delta" data-subject-delta>
 						{selected.deltaText ? (
@@ -280,6 +261,8 @@ const unitsQuery = units === "mxn" ? "mxn" : "usd";
 		</button>
 
 		<div class="ce__side" id="ce-side" data-explore-side>
+		<div class="ce__detail" data-explore-detail hidden={!view.selectedDetailHtml} set:html={view.selectedDetailHtml ?? ""}></div>
+
 		<details class="ce__prices" open data-explore-prices>
 		<summary class="ce__prices-head ca-mono">{es ? "Precios solicitados y cobertura" : "Asking prices & coverage"}</summary>
 		<section class="ce__compare" aria-labelledby="ce-asking-title" data-explore-compare>
@@ -385,7 +368,7 @@ const unitsQuery = units === "mxn" ? "mxn" : "usd";
 		</aside>
 		</details>
 
-		<section class="ce__browser" aria-labelledby="ce-browse-title" data-explore-browser>
+		<section class="ce__browser" aria-labelledby="ce-browse-title" data-explore-browser hidden={Boolean(selected)}>
 			<header class="ce__browser-head">
 				<p class="ce__kicker ca-mono">{labels.orderedListings}</p>
 				<h2 class="ce__browser-title" id="ce-browse-title">{t.listings.title}</h2>

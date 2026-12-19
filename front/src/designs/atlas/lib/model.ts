@@ -45,6 +45,17 @@ export type ListingPois = {
 	categories?: Record<string, PoiCategoryMetrics>;
 };
 
+export type PriceHistoryPoint = { date: string | null; currency: string | null; priceMin: number | null; range: string | null };
+export type PriceHistory = {
+	points: number;
+	firstAt: string | null;
+	lastAt: string | null;
+	/** Percent change between the first and last trusted points, only when the pipeline calls it clear. */
+	changePct: number | null;
+	clear: boolean;
+	history: PriceHistoryPoint[];
+};
+
 export type Listing = {
 	slug: string;
 	sourceId: string;
@@ -63,6 +74,15 @@ export type Listing = {
 	sizeMax: number | null;
 	bedsMin: number | null;
 	bedsMax: number | null;
+	/** Shared across locales; halves allowed (2.5). */
+	bathrooms: number | null;
+	/** Land, a range like size; some values are whole-project land, so it is never a per-unit plot. */
+	lotMin: number | null;
+	lotMax: number | null;
+	/** Translatable free text, e.g. "Pagos 30-30-40"; null when unknown (never an English fallback). */
+	financingPlan: string | null;
+	/** One translatable label, e.g. "1, 2 & 3 Bedroom" (not a list); null when unknown. */
+	unitTypes: string | null;
 	types: string[];
 	delivery: string | null;
 	deliveryDate: string | null;
@@ -77,6 +97,12 @@ export type Listing = {
 	memo: unknown;
 	verdict: string | null;
 	rating: string | null;
+	/** The short written take (content-v2 field `brief`). */
+	brief: string | null;
+	/** Units in the development, when the source states it (content-v2 `total_units`). */
+	totalUnits: number | null;
+	/** Observed asking prices over time (content-v2 `price_history`), when the pipeline wrote it. */
+	priceHistory: PriceHistory | null;
 	updatedAt: string | null;
 	/** The per-listing POI metrics, when the pipeline has written them. */
 	pois: ListingPois | null;
@@ -206,16 +232,40 @@ export function list(value: unknown): string[] {
 }
 
 /**
- * A media object the front can address: a direct src, a storage key, or the media row's id
- * (the engine resolves the row). The design passes width/height, so a media value that
- * carries only {id, provider, alt, caption} still renders.
+ * A media object the front can address: a direct `src`, or the `meta.storageKey` the engine writes
+ * into every local image at write time (the media route is /_emdash/api/media/file/<storageKey>).
+ * A bare id is not an address (`/file/<id>` is a 404), so an image with neither is no image: a
+ * gallery entry without one is skipped and the listing falls back to the no-photos state.
  */
 export function usableImage(media: Media | null | undefined): media is Media {
-	return Boolean(media && (media.src || media.meta?.storageKey || media.id));
+	return Boolean(media && (media.src || media.meta?.storageKey));
 }
 
 export function freshnessOf(value: unknown): Freshness {
 	return value === "fresh" || value === "stale" || value === "expired" ? value : "unknown";
+}
+
+function normalizePriceHistory(value: unknown): PriceHistory | null {
+	if (!value || typeof value !== "object") return null;
+	const raw = value as Record<string, unknown>;
+	const rows = Array.isArray(raw.history) ? (raw.history as Record<string, unknown>[]) : [];
+	const history = rows
+		.map((row) => ({
+			date: text(row.date) ?? text(row.sheet_date),
+			currency: text(row.currency),
+			priceMin: number(row.price_min),
+			range: text(row.price_range),
+		}))
+		.filter((row) => row.date && (row.priceMin !== null || row.range));
+	if (!history.length) return null;
+	return {
+		points: number(raw.points) ?? history.length,
+		firstAt: text(raw.first_at),
+		lastAt: text(raw.last_at),
+		changePct: number(raw.change_pct),
+		clear: raw.clear_change === true,
+		history,
+	};
 }
 
 export function normalizeListing(raw: Record<string, unknown>, slug: string, translated: boolean): Listing {
@@ -240,6 +290,11 @@ export function normalizeListing(raw: Record<string, unknown>, slug: string, tra
 		sizeMax: number(raw.size_m2_max),
 		bedsMin: number(raw.bedrooms_min),
 		bedsMax: number(raw.bedrooms_max),
+		bathrooms: number(raw.bathrooms),
+		lotMin: number(raw.lot_area_m2_min),
+		lotMax: number(raw.lot_area_m2_max),
+		financingPlan: text(raw.financing_plan),
+		unitTypes: text(raw.unit_types),
 		types: list(raw.property_types),
 		delivery: text(raw.delivery_status),
 		deliveryDate: text(raw.delivery_date),
@@ -249,7 +304,10 @@ export function normalizeListing(raw: Record<string, unknown>, slug: string, tra
 		pricePerSqm: perSqm ? { indicative: perSqm.indicative !== false, currency: text(perSqm.currency), values: perSqm.values ?? {} } : null,
 		amenities: list(raw.amenities),
 		gallery: Array.isArray(raw.gallery)
-			? (raw.gallery as { image?: Media }[]).map((item) => item.image).filter((image): image is Media => usableImage(image))
+			? (raw.gallery as { image?: Media; caption?: string | null }[])
+					// content-v2 stores { image: { id, provider, alt, caption }, caption }: the row's caption backs up the image's.
+					.map((item) => (item?.image ? { ...item.image, caption: item.image.caption ?? item.caption ?? undefined } : null))
+					.filter((image): image is Media => usableImage(image))
 			: [],
 		construction: Array.isArray(raw.construction)
 			? (raw.construction as { date?: string; caption?: string; image?: Media }[])
@@ -261,6 +319,9 @@ export function normalizeListing(raw: Record<string, unknown>, slug: string, tra
 		memo: raw.memo ?? null,
 		verdict: text(raw.verdict),
 		rating: text(raw.rating),
+		brief: text(raw.brief),
+		totalUnits: number(raw.total_units),
+		priceHistory: normalizePriceHistory(raw.price_history),
 		updatedAt: text(raw.updated_from_source_at),
 		pois: (raw.pois as ListingPois | null | undefined) ?? null,
 		translated,

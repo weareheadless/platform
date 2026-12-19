@@ -245,7 +245,17 @@
   19 Dec 2026: the world fills the stage; compact 248px left rail (towns + city line), one 380px
   collapsible right panel holding the asking-price comparison, coverage and listings; no middle
   chart window or bottom band; 56% of 1440 unobstructed (82% collapsed) — evidence in
-  `w4/home-layout/`. Next local sequence step is **W4**
+  `w4/home-layout/`. Level-3 listing experience landed locally on 19 Dec 2026: pin and panel select
+  each other; the selected listing opens a detail view in the right panel / phone sheet (photos
+  first from `cover`/`gallery`, honest no-photos state, price, facts, history, full-details link);
+  its pin is anchored at its lat/lng and stays visible at City / Neighbourhood / Listing (views
+  re-centre on it), with an orthogonal 1px leader line (`lib/leader-router.ts`, N-pin router,
+  tested by `scripts/test-atlas-leader-router.mjs`) that runs into the lit panel border, and an
+  edge indicator when off-screen. Photos read `cover`/`gallery` only, built from `meta.storageKey` via the
+  kit's `resolveMedia` (an id-only image is skipped; none left = "No photos published yet"); the
+  platform loaded test media for 8 listings on staging; extra facts (bathrooms, land, financing, unit
+  types) show when non-null. Fixture binaries in `w4/test-media/` are not committed.
+  Evidence in `w4/listing-level/`; proof `scripts/verify-atlas-w4-home.mjs`. Next local sequence step is **W4**
   real-device acceptance on a named phone/desktop, only on owner go-ahead. Work stays
   local/preview-only: no deploy, upload, commit, spend or remote change. State
   the plain-text question and stop if an owner decision is needed.

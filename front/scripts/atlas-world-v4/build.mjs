@@ -274,6 +274,7 @@ const NATIVE_HELPERS = String.raw`
 			areaLabel: s.areaLabel != null ? String(s.areaLabel) : (s.name != null ? String(s.name) : ""),
 			precisionNote: typeof s.precisionNote === "string" && s.precisionNote ? s.precisionNote : null,
 			href: typeof s.href === "string" && s.href ? s.href : null,
+			priceLabel: typeof s.priceLabel === "string" && s.priceLabel ? s.priceLabel : null,
 			lng: Number.isFinite(Number(s.lng)) && s.lng !== null ? Number(s.lng) : null,
 			lat: Number.isFinite(Number(s.lat)) && s.lat !== null ? Number(s.lat) : null,
 			anchor,
@@ -289,13 +290,54 @@ const NATIVE_HELPERS = String.raw`
 		}
 		return null;
 	}
+	// Keep the selected listing inside a view preset's frame: re-centre the preset on it when its
+	// ground point is farther from the preset's centre than the preset can show.
+	function framePresetOnSelection(pose, id) {
+		const anchor = nativeSelection ? selectionAnchor(nativeSelection) : null;
+		if (!anchor) return pose;
+		const c = groundTargetFromPose(pose);
+		const reach = id === "city" ? 700 : id === "neighbourhood" ? 260 : 40;
+		if (Math.hypot(anchor[0] - c.x, anchor[1] - c.z) <= reach) return pose;
+		return clampPose(poseFromTarget(anchor, pose.y, pose.headingDeg, pose.pitchDeg));
+	}
+	// Ground-point projection through the real camera (the same one the canvas renders with).
+	function projectGroundPoint(x, y, z, w, h) {
+		_projVec.set(x, y, z);
+		const cam = state.view.camera;
+		const behind = _projVec.clone().applyMatrix4(cam.matrixWorldInverse).z > 0;
+		_projVec.project(cam);
+		return { x: (_projVec.x * 0.5 + 0.5) * w, y: (-_projVec.y * 0.5 + 0.5) * h, behind };
+	}
+	let lastPinReport = "";
+	// The page draws the leader line and the off-screen indicator from these screen coordinates, so
+	// they are pushed in the same frame as the pin itself (never a frame behind it).
+	function reportSelectedPin(info) {
+		if (typeof emitEvent !== "function") return;
+		const key = info ? [info.x.toFixed(1), info.y.toFixed(1), info.w, info.h, info.behind ? 1 : 0, info.inside ? 1 : 0].join("|") : "none";
+		if (key === lastPinReport) return;
+		lastPinReport = key;
+		try { emitEvent({ t: Math.round(now() * 10) / 10, type: "pin-screen", visible: !!info, x: info ? info.x : null, y: info ? info.y : null, w: info ? info.w : null, h: info ? info.h : null, behind: info ? info.behind : false, inside: info ? info.inside : false }); } catch (_) {}
+	}
+	// Level-3 status names the listing the page selected. The frozen copy table still says
+	// "Muwan in Aldea Zama", which stays true only for the P02 snapshot, never for the page.
+	function nativeLevelStatus(av, C) {
+		if (!av) return C.levelStatus.free;
+		if (av !== "listing") return C.levelStatus[av] || C.levelStatus.free;
+		const es = state.language === "es";
+		const sel = nativeSelection;
+		if (sel && sel.name) {
+			const area = sel.areaLabel && sel.areaLabel !== sel.name ? (es ? " en " : " in ") + sel.areaLabel : "";
+			return (es ? "Nivel 3 de 3 · Anuncio — " : "Level 3 of 3 · Listing — ") + sel.name + area + (es ? " · solo área aproximada" : " · approximate area only");
+		}
+		return es ? "Nivel 3 de 3 · Anuncio — elige un listado · solo área aproximada" : "Level 3 of 3 · Listing — choose a listing · approximate area only";
+	}
 	function selectionSummary() {
 		if (!nativeSelection) return null;
 		const anchor = selectionAnchor(nativeSelection);
 		return {
 			id: nativeSelection.id, slug: nativeSelection.slug, name: nativeSelection.name,
 			areaLabel: nativeSelection.areaLabel, precisionNote: nativeSelection.precisionNote,
-			href: nativeSelection.href, lng: nativeSelection.lng, lat: nativeSelection.lat,
+			href: nativeSelection.href, priceLabel: nativeSelection.priceLabel, lng: nativeSelection.lng, lat: nativeSelection.lat,
 			anchor: anchor ? anchor.slice() : null, approximate: true, pinned: !!anchor,
 		};
 	}
@@ -475,14 +517,48 @@ const OPENING_NATIVE = String.raw`
 		el.dataset.anchor = anchor[0].toFixed(2) + "," + anchor[1].toFixed(2);
 		el.style.opacity = "0";
 		el.style.visibility = "hidden";
-		el.innerHTML = '<span class="aw4-pin-stem"></span><span class="aw4-pin-dot"></span>';
-		if (spec.name || spec.slug) el.title = String(spec.name || spec.slug);
+		el.innerHTML = '<span class="aw4-pin-stem"></span><span class="aw4-pin-dot"></span><button type="button" class="aw4-pin-hit" tabindex="-1"></button>';
+		if (spec.name || spec.slug) {
+			el.title = String(spec.name || spec.slug);
+			const hit = el.querySelector(".aw4-pin-hit");
+			if (hit) hit.setAttribute("aria-label", String(spec.name || spec.slug));
+		}
 		layer.appendChild(el);
 		state.openingPinList.push({ anchor, el, key, spec });
 		state.openingPinEls.push({ el });
 	}
 	function initOpeningPins() {
 		ensureOpeningBuilt();
+		const pinLayer = $("#openingPins");
+		if (pinLayer && !pinLayer.dataset.wired) {
+			pinLayer.dataset.wired = "1";
+			// A resting pin selects its listing in the page (the page owns selection and panel).
+			const onPinClick = (event) => {
+				const hit = event.target && event.target.closest ? event.target.closest(".aw4-pin-hit") : null;
+				if (!hit || !pinLayer.classList.contains("is-rest")) return;
+				const el = hit.closest(".aw4-pin");
+				const slug = el && el.dataset.slug;
+				if (!slug) return;
+				event.preventDefault();
+				event.stopPropagation();
+				ev("pin-select", { slug, name: el.title || "" });
+			};
+			pinLayer.addEventListener("click", onPinClick);
+			nativeCleanups.push(() => { try { pinLayer.removeEventListener("click", onPinClick); } catch (_) {} });
+		}
+		const areaGo = $("#areaGo");
+		if (areaGo && !areaGo.dataset.wired) {
+			areaGo.dataset.wired = "1";
+			// The popup's link opens the listing's data in the page panel, not a page jump.
+			const onGo = (event) => {
+				if (!nativeSelection || !nativeSelection.slug) return;
+				event.preventDefault();
+				event.stopPropagation();
+				ev("pin-open", { slug: nativeSelection.slug, name: nativeSelection.name || "" });
+			};
+			areaGo.addEventListener("click", onGo);
+			nativeCleanups.push(() => { try { areaGo.removeEventListener("click", onGo); } catch (_) {} });
+		}
 		const seen = new Set();
 		const supplied = env && Array.isArray(env.pins) ? env.pins : [];
 		for (const spec of supplied) addOpeningPin(spec, "listing", seen);
@@ -503,21 +579,32 @@ const OPENING_NATIVE = String.raw`
 		const op = ctl ? ctl.getState(now(), state.hidden) : null;
 		const rise = active && op ? Math.max(0, Math.min(1, op.pinProgress)) : 0;
 		const layer = $("#openingPins");
-		if (layer) layer.classList.toggle("show", rise > 0.001);
 		const pinList = state.openingPinList || [];
+		// After the opening the same pins stay as small dashed rings (approximate areas, never a
+		// rooftop point). They are the page's real published coordinates and are clickable.
+		const rest = !active && !!state.view && state.pinsVisible !== false && pinList.length > 0;
+		if (layer) {
+			layer.classList.toggle("show", rise > 0.001 || rest);
+			layer.classList.toggle("is-rest", rest);
+		}
 		if (!pinList.length) return;
-		if (rise <= 0.001 || !state.view) {
+		if ((rise <= 0.001 && !rest) || !state.view) {
 			for (const p of pinList) { if (p.el) { p.el.style.opacity = "0"; p.el.style.visibility = "hidden"; } }
 			return;
 		}
 		const canvas = state.view.canvas;
 		const w = canvas.clientWidth || 1280, h = canvas.clientHeight || 800;
+		const selSlug = nativeSelection && nativeSelection.slug ? String(nativeSelection.slug) : null;
 		for (const p of pinList) {
 			const q = projectWorldToScreen(state.pose, p.anchor[0], 0.2, p.anchor[1], w, h, FOV_DEG);
 			if (!q.onScreen || q.behind) { p.el.style.opacity = "0"; p.el.style.visibility = "hidden"; continue; }
-			const r = Math.max(0, Math.min(1, rise));
-			p.el.style.visibility = "visible";
-			p.el.style.opacity = Math.min(1, r * 1.6).toFixed(3);
+			const r = rest ? 1 : Math.max(0, Math.min(1, rise));
+			const isSel = !!selSlug && p.el.dataset.slug === selSlug;
+			if (p.sel !== isSel) { p.sel = isSel; p.el.classList.toggle("is-selected", isSel); }
+			// The anchored selection pin (areaPin) takes the selected listing's place at every view.
+			const covered = rest && isSel;
+			p.el.style.visibility = covered ? "hidden" : "visible";
+			p.el.style.opacity = covered ? "0" : Math.min(1, r * 1.6).toFixed(3);
 			p.el.style.setProperty("--rise", r.toFixed(3));
 			p.el.style.transform = "translate3d(" + q.x.toFixed(1) + "px, " + q.y.toFixed(1) + "px, 0)";
 		}
@@ -711,13 +798,17 @@ function populateDashboard() {
 		`
 function updateAreaPinText() {
 	const C = COPY[state.language];
-	const k = $("#areaK"), s = $("#areaS"), go = $("#areaGo"), pin = $("#areaPin");
+	const k = $("#areaK"), s = $("#areaS"), go = $("#areaGo"), pin = $("#areaPin"), pr = $("#areaP");
 	if (!k || !s) return;
-	let title, sub;
+	const es = state.language === "es";
+	let title, sub, price = "";
 	if (nativeSelection) {
-		const nm = nativeSelection.areaLabel || nativeSelection.name || (state.language === "es" ? "Área aproximada" : "Approximate area");
-		title = state.language === "es" ? ("Área aproximada · " + nm) : ("Approximate area · " + nm);
-		sub = nativeSelection.precisionNote || C.areaS;
+		// The popup names the listing the page selected, its starting price when one exists, then
+		// the honest precision line: an approximate area, never a rooftop point.
+		const area = nativeSelection.areaLabel && nativeSelection.areaLabel !== nativeSelection.name ? nativeSelection.areaLabel : "";
+		title = nativeSelection.name || nativeSelection.areaLabel || (es ? "Área aproximada" : "Approximate area");
+		price = nativeSelection.priceLabel || "";
+		sub = (es ? "Área aproximada" : "Approximate area") + (area ? " · " + area : "") + " — " + (nativeSelection.precisionNote || C.areaS);
 	} else if (state.activeArea) {
 		const nm = state.activeArea.name[state.language] || state.activeArea.name.en;
 		title = C.areaK(nm);
@@ -725,12 +816,16 @@ function updateAreaPinText() {
 	} else return;
 	k.textContent = title;
 	s.textContent = sub;
-	if (go) go.textContent = nativeSelection && nativeSelection.href ? (state.language === "es" ? "Ver anuncio →" : "View listing →") : "";
+	if (pr) { pr.textContent = price; pr.hidden = !price; }
+	const apx = $("#areaApx");
+	if (apx) apx.textContent = es ? "Área aproximada" : "Approximate area";
+	const goLabel = nativeSelection && nativeSelection.slug ? (es ? "Ver datos →" : "View data →") : "";
+	if (go) { go.textContent = goLabel; go.hidden = !goLabel; }
 	if (pin) {
 		pin.classList.remove("is-action");
 		pin.removeAttribute("tabindex");
-		pin.setAttribute("role", "note");
-		pin.setAttribute("aria-label", title + " · " + sub);
+		pin.setAttribute("role", "group");
+		pin.setAttribute("aria-label", title + (price ? " · " + price : "") + " · " + sub);
 	}
 }
 `,
@@ -747,25 +842,31 @@ function updateAreaPin() {
 	if (state.openingCtl && state.openingCtl.isActive()) {
 		if (pin) pin.style.opacity = "0";
 		updateOpeningPins();
+		reportSelectedPin(null);
 		return;
 	}
 	updateOpeningPins();
 	if (!pin) return;
 	const anchor = selectionAnchor(nativeSelection);
-	// Native path: approximate-area ring only for an explicit listing selection that has
-	// coordinates and only at the listing level. No frozen Muwan/Aldea Zama fallback pin.
-	if (!state.pinsVisible || !nativeSelection || !anchor || !state.view || state.activeView !== "listing") { pin.style.opacity = "0"; return; }
+	// The selected listing's pin is anchored in world space at its published lat/lng (through the
+	// manifest's origin and metres-per-degree) and re-projected every frame. It never follows the
+	// camera or the screen centre, is never culled by distance (it is a DOM overlay with a fixed
+	// screen size, drawn above buildings and canopy), and stays at every view, zoom and tour.
+	// With no coordinates there is no pin: the world does not guess a location.
+	if (!state.pinsVisible || !nativeSelection || !anchor || !state.view) { pin.style.opacity = "0"; reportSelectedPin(null); return; }
 	const canvas = state.view.canvas;
 	const rect = canvas.getBoundingClientRect();
-	_projVec.set(anchor[0], 0.5, anchor[1]).project(state.view.camera);
-	if (_projVec.z > 1 || _projVec.z < -1) { pin.style.opacity = "0"; return; }
-	const sx = (_projVec.x * 0.5 + 0.5) * rect.width;
-	const sy = (-_projVec.y * 0.5 + 0.5) * rect.height;
 	const wa = canvas.clientWidth || rect.width, ha = canvas.clientHeight || rect.height;
-	if (sx < 10 || sx > wa - 10 || sy < 10 || sy > ha - 10) { pin.style.opacity = "0"; return; }
-	pin.style.transform = "translate3d(" + sx.toFixed(1) + "px, " + sy.toFixed(1) + "px, 0)";
+	const q = projectGroundPoint(anchor[0], 0.5, anchor[1], wa, ha);
+	const margin = 14;
+	const inside = !q.behind && q.x >= margin && q.x <= wa - margin && q.y >= margin && q.y <= ha - margin;
+	reportSelectedPin({ x: q.x, y: q.y, w: wa, h: ha, behind: q.behind, inside });
+	if (!inside) { pin.style.opacity = "0"; return; }
+	pin.style.transform = "translate3d(" + q.x.toFixed(1) + "px, " + q.y.toFixed(1) + "px, 0)";
 	pin.style.opacity = "1";
-	pin.classList.toggle("flip", sx > wa - (state.profile === "phone" ? 180 : 260));
+	// The full card belongs to the listing level; at wider views the pin keeps its ring, halo and name.
+	pin.classList.toggle("is-compact", state.activeView !== "listing");
+	pin.classList.toggle("flip", q.x > wa - (state.profile === "phone" ? 180 : 260));
 }
 `,
 		"updateAreaPin native selection",
@@ -813,6 +914,15 @@ function updateAreaPin() {
 		`function goToView(id, opts = {}) {\n\tid = resolveViewId(id) || "city";\n\tstate.metrics.viewRequests++;\n\tstate.activeArea = VIEW_DEFS[id].area;\n\tupdateAreaPinText();`,
 		`function goToView(id, opts = {}) {\n\tid = resolveViewId(id) || "city";\n\tstate.metrics.viewRequests++;\n\tstate.activeArea = VIEW_DEFS[id].area;\n\tupdateAreaPinText();\n\tif (state.openingCtl && state.openingCtl.isActive() && state.view) {\n\t\tconst opTarget = openingTargetPose(id);\n\t\tif (opts.immediate || REDUCED_MOTION || ASSEMBLY_DISABLED) {\n\t\t\tstopOpening("view-immediate", { free: false, applyPose: false });\n\t\t} else {\n\t\t\tsuppressAssembly("view-redirect");\n\t\t\tstate.heldView = null;\n\t\t\tconst opDist = poseDistance(state.pose, opTarget);\n\t\t\tconst opDur = Math.max(2.2, Math.min(4.0, 1.5 + opDist / 3200));\n\t\t\tredirectOpening(id, opTarget, opDur);\n\t\t\tev("view-change", { view: id, mode: "opening-redirect", plannedDurationS: Math.round(opDur * 100) / 100 });\n\t\t\tannounceMap();\n\t\t\treturn { view: id, mode: "opening-redirect", durationS: opDur };\n\t\t}\n\t}`,
 		"goToView opening redirect",
+	);
+	// A selected listing's pin must stay in view at every zoom: view presets are fixed poses, so when
+	// the selection's ground point would fall outside the preset's frame, the same preset (altitude,
+	// heading, pitch) is re-centred on the selection instead.
+	body = replaceOnce(
+		body,
+		`\tconst target = poseForView(id, state.profile);\n\tif (!state.view) {\n\t\tstate.pose = target; markActiveView(id);\n\t\tev("view-change", { view: id, mode: "fallback-no-webgl" });`,
+		`\tconst target = framePresetOnSelection(poseForView(id, state.profile), id);\n\tif (!state.view) {\n\t\tstate.pose = target; markActiveView(id);\n\t\tev("view-change", { view: id, mode: "fallback-no-webgl" });`,
+		"goToView frame on selection",
 	);
 	body = replaceOnce(
 		body,
@@ -936,6 +1046,12 @@ function updateAreaPin() {
 	);
 	body = replaceOnce(
 		body,
+		`\tif (status) status.textContent = av && C.levelStatus[av] ? C.levelStatus[av] : C.levelStatus.free;`,
+		`\tif (status) status.textContent = nativeLevelStatus(av, C);`,
+		"level status names the selected listing",
+	);
+	body = replaceOnce(
+		body,
 		`\tif (state.snapshot) populateDashboard(); else updateNavUI();`,
 		`\tupdateNavUI();`,
 		"markActiveView no snapshot branch",
@@ -957,7 +1073,7 @@ function updateAreaPin() {
 	body = replaceOnce(
 		body,
 		`\t\tdebug: { state,`,
-		`\t\tsetNativeSelection(sel, opts) { return applyNativeSelection(sel, opts || {}); },\n\t\tfocusNativeSelection(sel, opts) { return focusNativeSelection(sel, opts || {}); },\n\t\tnativeSelection() { return selectionSummary(); },\n\t\trestoreCamera(cam) { return applyNativeCamera(cam); },\n\t\tgetCamera() { return captureNativeCamera(); },\n\t\tresizeView() { handleResize("api"); return { width: state.view ? state.view.canvas.clientWidth : null, height: state.view ? state.view.canvas.clientHeight : null }; },\n\t\tskipOpening() { const c = state.openingCtl; if (c && c.isActive()) { suppressAssembly("skip-opening"); const r = c.snapToRest({ now: now(), reason: "skip" }); if (r.pose) state.pose = clampPose(r.pose); const rv = resolveViewId(r.opening && r.opening.restView) || state.restView; state.restView = rv; openingEventsEmit(r.events); markActiveView(rv); applyPose(); updateAreaPin(); requestRender(); } return api.getState(); },\n\t\treplayOpening(opts) { startOpeningFlight(Object.assign({ force: true, immediate: !!(opts && opts.immediate) }, opts || {})); return api.getState(); },\n\t\tgetOpening() { return openingStateNow(now()); },\n\t\tdebug: { state,`,
+		`\t\tprojectGround(x, z, y) { if (!state.view) return null; const c = state.view.canvas; return projectGroundPoint(Number(x), Number.isFinite(Number(y)) ? Number(y) : 0.5, Number(z), c.clientWidth, c.clientHeight); },\n\t\tcoordinateFrame() { const f = state.manifest && state.manifest.coordinateFrame; return f ? JSON.parse(JSON.stringify(f)) : null; },\n\t\tsetNativeSelection(sel, opts) { return applyNativeSelection(sel, opts || {}); },\n\t\tfocusNativeSelection(sel, opts) { return focusNativeSelection(sel, opts || {}); },\n\t\tnativeSelection() { return selectionSummary(); },\n\t\trestoreCamera(cam) { return applyNativeCamera(cam); },\n\t\tgetCamera() { return captureNativeCamera(); },\n\t\tresizeView() { handleResize("api"); return { width: state.view ? state.view.canvas.clientWidth : null, height: state.view ? state.view.canvas.clientHeight : null }; },\n\t\tskipOpening() { const c = state.openingCtl; if (c && c.isActive()) { suppressAssembly("skip-opening"); const r = c.snapToRest({ now: now(), reason: "skip" }); if (r.pose) state.pose = clampPose(r.pose); const rv = resolveViewId(r.opening && r.opening.restView) || state.restView; state.restView = rv; openingEventsEmit(r.events); markActiveView(rv); applyPose(); updateAreaPin(); requestRender(); } return api.getState(); },\n\t\treplayOpening(opts) { startOpeningFlight(Object.assign({ force: true, immediate: !!(opts && opts.immediate) }, opts || {})); return api.getState(); },\n\t\tgetOpening() { return openingStateNow(now()); },\n\t\tdebug: { state,`,
 		"api native methods",
 	);
 

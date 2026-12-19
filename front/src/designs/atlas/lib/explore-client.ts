@@ -6,6 +6,10 @@
  * renderer is created and every failure keeps the SSR catalogue, links and selection usable.
  */
 
+import { renderListingDetail, type DetailStrings } from "./listing-detail-html";
+import type { ListingDetail } from "./listing-detail";
+import { routeLeaders, type LeaderRoute } from "./leader-router";
+
 type BenchmarkPayload = {
 	scope: string;
 	key: string;
@@ -85,6 +89,8 @@ type Payload = {
 	city: BenchmarkPayload;
 	hoods: Record<string, BenchmarkPayload>;
 	homes: Record<string, HomePayload>;
+	details: Record<string, ListingDetail>;
+	detailStrings: DetailStrings;
 	hoodLabels: Record<string, string>;
 	strings: Record<string, string>;
 };
@@ -104,6 +110,7 @@ type WorldSelection = {
 	lat?: number | null;
 	precisionNote?: string;
 	href?: string;
+	priceLabel?: string;
 };
 type WorldState = { status?: string; fallbackReason?: string | null; opening?: unknown };
 type WorldEvent = { type: string; [key: string]: unknown };
@@ -115,6 +122,8 @@ type WorldHandle = {
 	select?: (selection: WorldSelection | null, opts?: { frame?: boolean; immediate?: boolean }) => unknown;
 	setView?: (view: string, opts?: { frameSelection?: boolean; immediate?: boolean }) => unknown;
 	getCamera?: () => WorldCamera | null;
+	projectGround?: (x: number, z: number, y?: number) => { x: number; y: number; behind: boolean } | null;
+	coordinateFrame?: () => { originLonLat: [number, number]; mPerDeg: { m_lon: number; m_lat: number } } | null;
 	getState?: () => WorldState;
 	retry?: () => Promise<unknown>;
 	interrupt?: () => void;
@@ -205,6 +214,9 @@ export function initExplore() {
 	const worldErrorText = q("[data-world-error-text]");
 	const worldRetry = q<HTMLButtonElement>("[data-world-retry]");
 	const fallbackEl = q("[data-world-fallback]");
+	const detailEl = q("[data-explore-detail]");
+	const browserEl = q("[data-explore-browser]");
+	const sideEl = q("[data-explore-side]");
 	const sheetToggle = q<HTMLButtonElement>("[data-explore-sheet-toggle]");
 	const sheetBody = q("[data-explore-sheet-body]");
 	const sheetLabel = q("[data-sheet-toggle-label]");
@@ -268,6 +280,8 @@ export function initExplore() {
 			lat: home.lat,
 			precisionNote: strings.precisionNote ?? undefined,
 			href: home.detailHref,
+			// The popup prints a price only when the listing has a starting ask.
+			priceLabel: home.available ? home.priceDisplay : undefined,
 		};
 	}
 	function worldViewFor(slug: string | null): (typeof WORLD_VIEW)[number] {
@@ -332,6 +346,7 @@ export function initExplore() {
 	const sideLabel = q("[data-side-toggle-label]");
 	function setSideCollapsed(collapsed: boolean, options: { announce?: boolean } = {}) {
 		if (!sideToggle) return;
+		scheduleLeader();
 		root.dataset.side = collapsed ? "closed" : "open";
 		sideToggle.setAttribute("aria-expanded", collapsed ? "false" : "true");
 		if (sideLabel) sideLabel.textContent = collapsed ? sheetText.show : sheetText.hide;
@@ -426,10 +441,6 @@ export function initExplore() {
 				${filterNote}
 			</details>`;
 		}
-		const facts = home.facts.map((fact) => `<li><span class="ce__fact-label ca-mono">${esc(fact.label)}</span><span>${esc(fact.value)}</span></li>`).join("");
-		const photo = home.photo
-			? `<img src="${esc(home.photo)}" alt="${esc(home.photoAlt ?? "")}" width="760" height="480" loading="lazy" decoding="async" />`
-			: `<span class="ce__photo-empty" role="img" aria-label="${es ? "Sin fotografía publicada" : "No photo published"}"></span>`;
 		const priceNote = `${home.priceSheetDateDisplay ? `${strings.priceListDate ?? ""} ${esc(home.priceSheetDateDisplay)}` : ""}${home.sourceAskDisplay ? `${home.priceSheetDateDisplay ? " · " : ""}${esc(home.sourceAskDisplay)}` : ""}`;
 		const delta = home.deltaText
 			? `<div class="ce__delta" data-subject-delta>
@@ -451,17 +462,12 @@ export function initExplore() {
 				${home.hoodLabel ? `<span>${esc(home.hoodLabel)}</span>` : ""}
 			</p>
 		</header>
-		<div class="ce__subject-media">
-			<figure class="ce__photo" data-subject-photo>${photo}</figure>
-			<div class="ce__subject-side">
-				<ul class="ce__facts" role="list" data-subject-facts>${facts}</ul>
-				<p class="ce__subject-note ca-mono" data-subject-price-note>${priceNote}</p>
-				${home.priceSecondary ? `<p class="ce__subject-note ca-mono" data-subject-price-secondary>${esc(home.priceSecondary)}</p>` : ""}
-				${home.unavailableReason ? `<p class="ce__subject-note ce__warn ca-mono" data-subject-unavailable>${esc(home.unavailableReason)}</p>` : ""}
-				${home.noCoords ? `<p class="ce__subject-note ce__warn ca-mono" data-subject-nocoords>${esc(home.noCoordsLabel)}</p>` : ""}
-				<p class="ce__subject-note ca-mono" data-location-precision="unknown" data-subject-precision>${esc(strings.precisionNote ?? "")}</p>
-				<a class="ce__action" href="${esc(home.detailHref)}" data-detail-link data-detail-slug="${esc(home.slug)}">${es ? "Ver ficha completa" : "Open full details"} <span aria-hidden="true">↗</span></a>
-			</div>
+		<div class="ce__subject-notes">
+			<p class="ce__subject-note ca-mono" data-subject-price-note>${priceNote}</p>
+			${home.priceSecondary ? `<p class="ce__subject-note ca-mono" data-subject-price-secondary>${esc(home.priceSecondary)}</p>` : ""}
+			${home.unavailableReason ? `<p class="ce__subject-note ce__warn ca-mono" data-subject-unavailable>${esc(home.unavailableReason)}</p>` : ""}
+			${home.noCoords ? `<p class="ce__subject-note ce__warn ca-mono" data-subject-nocoords>${esc(home.noCoordsLabel)}</p>` : ""}
+			<p class="ce__subject-note ca-mono" data-location-precision="unknown" data-subject-precision>${esc(strings.precisionNote ?? "")}</p>
 		</div>
 		${delta}`;
 	}
@@ -569,6 +575,339 @@ export function initExplore() {
 		if (label) label.textContent = home.title;
 	}
 
+	/* ---------- leader line and edge indicator for the selected listing's anchored pin ---------- */
+	type PinScreen = { visible: boolean; x: number | null; y: number | null; w: number | null; h: number | null; behind: boolean; inside: boolean };
+	let lastPin: PinScreen | null = null;
+	let leader: { svg: SVGSVGElement; edge: HTMLButtonElement; edgeArrow: HTMLElement; edgeLabel: HTMLElement } | null = null;
+	let leaderFrame = 0;
+	function ensureLeader() {
+		if (leader) return leader;
+		const ns = "http://www.w3.org/2000/svg";
+		const svg = document.createElementNS(ns, "svg");
+		svg.setAttribute("class", "ce__leader");
+		svg.setAttribute("aria-hidden", "true");
+		svg.setAttribute("data-leader", "off");
+		root.appendChild(svg);
+		const edge = document.createElement("button");
+		edge.type = "button";
+		edge.className = "ce__edge";
+		edge.hidden = true;
+		edge.setAttribute("data-pin-edge", "");
+		edge.innerHTML = `<span class="ce__edge-arrow" aria-hidden="true">➤</span><span class="ce__edge-label ca-mono"></span>`;
+		edge.addEventListener("click", () => {
+			if (!currentSlug) return;
+			try { world?.update?.({ selection: selectionFor(currentSlug), view: "listing", frameSelection: true }); } catch { /* world owns framing */ }
+		});
+		root.appendChild(edge);
+		leader = { svg, edge, edgeArrow: edge.querySelector<HTMLElement>(".ce__edge-arrow")!, edgeLabel: edge.querySelector<HTMLElement>(".ce__edge-label")! };
+		return leader;
+	}
+	/** The part of the world no panel covers, in viewport coordinates. */
+	function openBand() {
+		const stage = (worldMount ?? root).getBoundingClientRect();
+		let left = stage.left;
+		let right = stage.right;
+		if (window.matchMedia("(min-width: 1024px)").matches) {
+			const rail = q(".ce__subject")?.getBoundingClientRect();
+			if (rail && rail.width) left = Math.max(left, rail.right);
+			if (root.dataset.side !== "closed" && sideEl) {
+				const panel = sideEl.getBoundingClientRect();
+				if (panel.width) right = Math.min(right, panel.left);
+			}
+		}
+		return { left, right, top: stage.top, bottom: stage.bottom, stage };
+	}
+	function hideLeader(state: "off" | "edge" = "off") {
+		if (!leader) return;
+		leader.svg.setAttribute("data-leader", state);
+		root.dataset.leader = state;
+		if (state === "off") leader.edge.hidden = true;
+	}
+	function updateLeader() {
+		const info = lastPin;
+		if (!currentSlug || !info || !info.visible || info.x === null || info.y === null) {
+			hideLeader("off");
+			return;
+		}
+		const ui = ensureLeader();
+		const band = openBand();
+		const rootRect = root.getBoundingClientRect();
+		const px = band.stage.left + info.x;
+		const py = band.stage.top + info.y;
+		const pad = 10;
+		const inBand = !info.behind && px >= band.left + pad && px <= band.right - pad && py >= band.top + pad && py <= band.bottom - pad;
+		if (!inBand) {
+			// The ground point is off-screen (or under a panel): an indicator at the edge of the open
+			// world points to it, and the leader line steps aside.
+			const cx = (band.left + band.right) / 2;
+			const cy = (band.top + band.bottom) / 2;
+			let dx = px - cx;
+			let dy = py - cy;
+			if (info.behind) {
+				dx = -dx;
+				dy = -dy;
+			}
+			if (Math.abs(dx) < 1 && Math.abs(dy) < 1) dy = 1;
+			const halfW = (band.right - band.left) / 2 - 34;
+			const halfH = (band.bottom - band.top) / 2 - 30;
+			const k = Math.min(halfW / Math.max(Math.abs(dx), 0.001), halfH / Math.max(Math.abs(dy), 0.001));
+			const ex = cx + dx * k;
+			const ey = cy + dy * k;
+			const home = payload.homes[currentSlug];
+			ui.edgeLabel.textContent = `${home?.title ?? ""} · ${es ? "ver en el mapa" : "show on map"}`;
+			ui.edgeArrow.style.transform = `rotate(${Math.atan2(dy, dx)}rad)`;
+			ui.edge.style.left = `${ex - rootRect.left}px`;
+			ui.edge.style.top = `${ey - rootRect.top}px`;
+			ui.edge.hidden = false;
+			ui.edge.setAttribute("data-edge-x", ex.toFixed(1));
+			ui.edge.setAttribute("data-edge-y", ey.toFixed(1));
+			hideLeader("edge");
+			ui.svg.setAttribute("data-leader", "edge");
+			root.dataset.leader = "edge";
+			return;
+		}
+		ui.edge.hidden = true;
+		// The line is the panel's border extended: horizontal and vertical segments, the hairline width
+		// and selected-state colour of the UI, ending on the card's outer edge where that edge lights up.
+		// Every coordinate is snapped to a half pixel so the 1px stroke joins the CSS border exactly.
+		const desktop = window.matchMedia("(min-width: 1024px)").matches;
+		const cs = getComputedStyle(root);
+		const px1 = (name: string, fallback: number) => {
+			const v = parseFloat(cs.getPropertyValue(name));
+			return Number.isFinite(v) ? v : fallback;
+		};
+		const unit = px1("--ce-unit", 8);
+		const bus = px1("--ce-bus", 14);
+		const ringEl = root.querySelector<HTMLElement>("#areaPin .ring");
+		const ring = Math.round((ringEl?.getBoundingClientRect().width ?? 28) / 2);
+		const half = (n: number) => Math.round(n - 0.5) + 0.5;
+		let ax = 0;
+		let ay = 0;
+		let span: [number, number] | undefined;
+		if (desktop) {
+			const head = detailEl && !detailEl.hidden && root.dataset.side !== "closed" ? detailEl.querySelector<HTMLElement>(".ld__head") : null;
+			const title = head?.querySelector<HTMLElement>(".ld__title") ?? null;
+			if (!head || !title || !sideEl) {
+				hideLeader("off");
+				return;
+			}
+			const panel = sideEl.getBoundingClientRect();
+			const hr = head.getBoundingClientRect();
+			const tr = title.getBoundingClientRect();
+			// The header must be on screen inside the panel, or there is no card edge to join.
+			if (hr.bottom < panel.top + 2 || hr.top > panel.bottom - 2) {
+				hideLeader("off");
+				return;
+			}
+			sideEl.style.setProperty("--ld-lit-top", `${Math.max(0, Math.round(hr.top - panel.top))}px`);
+			sideEl.style.setProperty("--ld-lit-bottom", `${Math.max(0, Math.round(hr.bottom - panel.top))}px`);
+			ax = Math.round(panel.left) + 0.5 - rootRect.left;
+			ay = half(Math.max(hr.top + 1, Math.min(hr.bottom - 1, tr.top + tr.height / 2))) - rootRect.top;
+			span = [hr.top + 2 - rootRect.top, hr.bottom - 2 - rootRect.top];
+		} else {
+			const subject = q(".ce__ui");
+			const header = sheetToggle && !sheetToggle.hidden ? sheetToggle.getBoundingClientRect() : null;
+			if (sheetCollapsed || !subject || !header || !header.width) {
+				hideLeader("off");
+				return;
+			}
+			const sr = subject.getBoundingClientRect();
+			// Land a little towards the middle of the sheet so the trace always has a rise and a drop.
+			const mid = (sr.left + sr.right) / 2;
+			const lit = unit * 2;
+			const tx = Math.max(sr.left + lit + unit, Math.min(sr.right - lit - unit, px + (px < mid ? 8 : -8) * unit));
+			ax = half(tx) - rootRect.left;
+			ay = Math.round(sr.top) + 0.5 - rootRect.top;
+			span = [ax - lit, ax + lit];
+		}
+		const x1 = px - rootRect.left;
+		const y1 = py - rootRect.top;
+		const routes = routeLeaders([{ id: currentSlug, x: x1, y: y1 }], [{ id: currentSlug, x: ax, y: ay, span }], { axis: desktop ? "x" : "y", assign: "auto", unit, bus, startOffset: ring, snap: 0.5 });
+		drawLeaders(ui.svg, routes);
+		// Phone: the sheet's top border lights up where the line lands.
+		const end = routes[0]?.points[routes[0].points.length - 1];
+		if (!desktop && end) root.style.setProperty("--leader-x", `${Math.round(end.x + rootRect.left - (q(".ce__ui")?.getBoundingClientRect().left ?? 0))}px`);
+		ui.svg.setAttribute("data-leader", "on");
+		root.dataset.leader = "on";
+	}
+	/** Draw N routes: one hairline polyline each. No glow, joints or terminal: corners are just the turn. */
+	function drawLeaders(svg: SVGSVGElement, routes: LeaderRoute[]) {
+		const ns = "http://www.w3.org/2000/svg";
+		const seen = new Set<string>();
+		for (const route of routes) {
+			seen.add(route.id);
+			let g = svg.querySelector<SVGGElement>(`g[data-leader-id="${CSS.escape(route.id)}"]`);
+			if (!g) {
+				g = document.createElementNS(ns, "g");
+				g.setAttribute("data-leader-id", route.id);
+				g.innerHTML = `<polyline data-leader-line fill="none"></polyline>`;
+				svg.appendChild(g);
+			}
+			if (route.accent) {
+				g.style.setProperty("--leader-accent", route.accent);
+				root.style.setProperty("--leader-accent", route.accent);
+			} else {
+				g.style.removeProperty("--leader-accent");
+				root.style.removeProperty("--leader-accent");
+			}
+			const pts = route.points.map((pt) => `${pt.x},${pt.y}`).join(" ");
+			g.querySelector("[data-leader-line]")!.setAttribute("points", pts);
+			g.setAttribute("data-leader-points", pts);
+			g.setAttribute("data-leader-shape", route.shape);
+		}
+		for (const g of [...svg.querySelectorAll("g[data-leader-id]")]) if (!seen.has(g.getAttribute("data-leader-id") ?? "")) g.remove();
+	}
+	function scheduleLeader() {
+		if (leaderFrame) return;
+		leaderFrame = window.requestAnimationFrame(() => {
+			leaderFrame = 0;
+			updateLeader();
+		});
+	}
+
+	/** Open whichever panel holds the detail (desktop side panel or phone sheet) and show its top. */
+	function revealDetail(options: { focus?: boolean } = {}) {
+		if (root.dataset.side === "closed") setSideCollapsed(false);
+		if (sheetCollapsed) setSheetCollapsed(false);
+		if (sideEl) sideEl.scrollTop = 0;
+		if (!detailEl || detailEl.hidden) return;
+		if (options.focus !== false) detailEl.querySelector<HTMLElement>(".ld__title")?.focus({ preventScroll: true });
+	}
+
+	/** A photo whose size the engine did not hydrate is measured when it loads, so its box takes its real ratio. */
+	function fitPhotoRatios() {
+		if (!detailEl) return;
+		for (const img of detailEl.querySelectorAll<HTMLImageElement>("[data-detail-gallery] img")) {
+			const box = img.closest<HTMLElement>(".ld__thumb, .ld__hero");
+			if (!box || box.style.getPropertyValue("--ld-ratio")) continue;
+			const apply = () => {
+				if (img.naturalWidth > 0 && img.naturalHeight > 0) box.style.setProperty("--ld-ratio", (img.naturalWidth / img.naturalHeight).toFixed(4));
+			};
+			if (img.complete) apply();
+			else img.addEventListener("load", apply, { once: true });
+		}
+	}
+
+	/* ---------- gallery lightbox: arrows, keys and swipe over the listing's real photos ---------- */
+	let lightbox: HTMLElement | null = null;
+	let lightboxIndex = 0;
+	let lightboxOpener: HTMLElement | null = null;
+	function lightboxPhotos() {
+		const detail = currentSlug ? payload.details[currentSlug] : null;
+		return detail?.photos ?? [];
+	}
+	function paintLightbox() {
+		if (!lightbox) return;
+		const photos = lightboxPhotos();
+		const photo = photos[lightboxIndex];
+		if (!photo) return;
+		const img = lightbox.querySelector<HTMLImageElement>(".ld-lb__img");
+		if (img) {
+			img.src = photo.full || photo.src;
+			img.alt = photo.alt;
+		}
+		const caption = lightbox.querySelector<HTMLElement>(".ld-lb__caption");
+		if (caption) caption.textContent = photo.caption ?? "";
+		const count = lightbox.querySelector<HTMLElement>(".ld-lb__count");
+		if (count) count.textContent = `${lightboxIndex + 1} / ${photos.length}`;
+		for (const button of lightbox.querySelectorAll<HTMLButtonElement>("[data-lb-step]")) button.hidden = photos.length < 2;
+	}
+	function stepLightbox(delta: number) {
+		const photos = lightboxPhotos();
+		if (photos.length < 2) return;
+		lightboxIndex = (lightboxIndex + delta + photos.length) % photos.length;
+		paintLightbox();
+	}
+	function closeLightbox() {
+		if (!lightbox) return;
+		lightbox.remove();
+		lightbox = null;
+		document.removeEventListener("keydown", onLightboxKey, true);
+		(lightboxOpener ?? null)?.focus?.({ preventScroll: true });
+		lightboxOpener = null;
+	}
+	function onLightboxKey(event: KeyboardEvent) {
+		if (!lightbox) return;
+		if (event.key === "Escape") {
+			event.preventDefault();
+			event.stopPropagation();
+			closeLightbox();
+		} else if (event.key === "ArrowRight") {
+			event.preventDefault();
+			stepLightbox(1);
+		} else if (event.key === "ArrowLeft") {
+			event.preventDefault();
+			stepLightbox(-1);
+		} else if (event.key === "Tab") {
+			// Keep focus inside the dialog.
+			const focusable = [...lightbox.querySelectorAll<HTMLElement>("button:not([hidden])")];
+			if (!focusable.length) return;
+			const first = focusable[0];
+			const last = focusable[focusable.length - 1];
+			if (event.shiftKey && document.activeElement === first) {
+				event.preventDefault();
+				last.focus();
+			} else if (!event.shiftKey && document.activeElement === last) {
+				event.preventDefault();
+				first.focus();
+			}
+		}
+	}
+	function openLightbox(index: number, opener: HTMLElement | null) {
+		const photos = lightboxPhotos();
+		if (!photos.length) return;
+		closeLightbox();
+		lightboxIndex = Math.max(0, Math.min(photos.length - 1, index));
+		lightboxOpener = opener;
+		const box = document.createElement("div");
+		box.className = "ld-lb";
+		box.setAttribute("role", "dialog");
+		box.setAttribute("aria-modal", "true");
+		box.setAttribute("aria-label", payload.detailStrings.gallery);
+		box.innerHTML = `<div class="ld-lb__stage" data-lb-stage>
+			<img class="ld-lb__img" alt="" decoding="async" draggable="false" />
+		</div>
+		<p class="ld-lb__caption ca-mono"></p>
+		<p class="ld-lb__count ca-mono" aria-live="polite"></p>
+		<button class="ld-lb__btn ld-lb__close" type="button" data-lb-close aria-label="${es ? "Cerrar" : "Close"}">×</button>
+		<button class="ld-lb__btn ld-lb__prev" type="button" data-lb-step="-1" aria-label="${es ? "Foto anterior" : "Previous photo"}">‹</button>
+		<button class="ld-lb__btn ld-lb__next" type="button" data-lb-step="1" aria-label="${es ? "Foto siguiente" : "Next photo"}">›</button>`;
+		let swiped = false;
+		box.addEventListener("click", (event) => {
+			// A drag that ended as a swipe also fires a click on the stage; it must not close the box.
+			if (swiped) { swiped = false; return; }
+			const target = event.target as HTMLElement;
+			if (target.closest("[data-lb-close]") || target === box || target.hasAttribute("data-lb-stage")) closeLightbox();
+			else {
+				const step = target.closest<HTMLElement>("[data-lb-step]");
+				if (step) stepLightbox(Number(step.dataset.lbStep));
+			}
+		});
+		// Swipe: a horizontal drag of 48px or more steps one photo.
+		let startX = 0;
+		let startY = 0;
+		let tracking = false;
+		box.addEventListener("pointerdown", (event) => {
+			if ((event.target as HTMLElement).closest("button")) return;
+			tracking = true;
+			startX = event.clientX;
+			startY = event.clientY;
+		});
+		box.addEventListener("pointerup", (event) => {
+			if (!tracking) return;
+			tracking = false;
+			const dx = event.clientX - startX;
+			const dy = event.clientY - startY;
+			if (Math.abs(dx) >= 48 && Math.abs(dx) > Math.abs(dy) * 1.4) { swiped = true; stepLightbox(dx < 0 ? 1 : -1); setTimeout(() => { swiped = false; }, 0); }
+		});
+		box.addEventListener("pointercancel", () => { tracking = false; });
+		document.body.appendChild(box);
+		lightbox = box;
+		document.addEventListener("keydown", onLightboxKey, true);
+		paintLightbox();
+		box.querySelector<HTMLElement>("[data-lb-close]")?.focus({ preventScroll: true });
+	}
+
 	function applySelection(slug: string | null, options: { push?: boolean; fromPop?: boolean; restore?: Pose | null } = {}) {
 		const valid = slug && payload.homes[slug] ? slug : null;
 		const changed = valid !== currentSlug;
@@ -586,6 +925,16 @@ export function initExplore() {
 		if (geoActiveEl) geoActiveEl.innerHTML = geoActiveHtml(ctx);
 		if (crumbsEl) crumbsEl.innerHTML = crumbsHtml(ctx);
 		updateMarker(valid);
+		// Level 3: the listing's full detail replaces the listings list in the side panel.
+		const detail = valid ? payload.details[valid] ?? null : null;
+		if (detailEl) {
+			detailEl.innerHTML = detail ? renderListingDetail(detail, payload.detailStrings) : "";
+			fitPhotoRatios();
+			detailEl.hidden = !detail;
+		}
+		if (browserEl) browserEl.hidden = Boolean(detail);
+		if (!detail) hideLeader("off");
+		scheduleLeader();
 		for (const card of qa("[data-explore-row]")) {
 			const selected = card.dataset.slug === valid;
 			card.classList.toggle("is-selected", selected);
@@ -618,7 +967,8 @@ export function initExplore() {
 		}
 		updateSheetSummary(valid);
 		if (changed && !options.fromPop) {
-			// Reveal the selected subject's detail instead of leaving it behind a collapsed sheet.
+			// Reveal the selected subject's detail instead of leaving it behind a collapsed panel.
+			if (valid) revealDetail({ focus: false });
 			if (sheetCollapsed) setSheetCollapsed(false);
 			// Keep the selected subject visible on small screens without jumping the whole page.
 			if (window.matchMedia("(max-width: 1023px)").matches && subjectEl) subjectEl.scrollIntoView({ block: "start", behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
@@ -745,6 +1095,32 @@ export function initExplore() {
 				savePose();
 				pushHistoryState(currentSlug);
 			}
+		} else if (event.type === "pinscreen") {
+			lastPin = {
+				visible: Boolean(event.visible),
+				x: typeof event.x === "number" ? event.x : null,
+				y: typeof event.y === "number" ? event.y : null,
+				w: typeof event.w === "number" ? event.w : null,
+				h: typeof event.h === "number" ? event.h : null,
+				behind: Boolean(event.behind),
+				inside: Boolean(event.inside),
+			};
+			updateLeader();
+		} else if (event.type === "pinselect") {
+			// A pin in the world was clicked: select the same listing in the panel.
+			const slug = typeof event.slug === "string" ? event.slug : null;
+			if (slug && payload.homes[slug]) {
+				if (slug !== currentSlug) applySelection(slug, { push: true });
+				revealDetail({ focus: false });
+				announce(`${payload.homes[slug].title} · ${strings.selectedWord ?? (es ? "Seleccionado" : "Selected")}`);
+			}
+		} else if (event.type === "pinopen") {
+			// The popup's "View data" link: open that listing's data in the panel (no page jump).
+			const slug = typeof event.slug === "string" ? event.slug : currentSlug;
+			if (slug && payload.homes[slug]) {
+				if (slug !== currentSlug) applySelection(slug, { push: true });
+				revealDetail({ focus: true });
+			}
 		} else if (event.type === "selectionchange" && event.source !== "api") {
 			const next = (event.selection as WorldSelection | null)?.slug ?? (event.selection as WorldSelection | null)?.id ?? null;
 			if (next && payload.homes[next] && next !== currentSlug) applySelection(next, { push: true });
@@ -849,7 +1225,13 @@ export function initExplore() {
 			// Restore an explicit return/Back camera, or redirect to a selection made while
 			// the world was still assembling. A normal opening keeps its own shot untouched.
 			if (restoreForMount) syncWorldSelection(currentSlug, { frame: false, restore: restoreForMount });
-			else if (currentSlug !== mountSlug && framedDuringMount !== currentSlug) syncWorldSelection(currentSlug, { frame: true });
+			else if (currentSlug && framedDuringMount !== currentSlug) {
+				// A selection made while assembling is framed once. A selection present at mount is framed
+				// by the opening shot; with no shot (reduced motion) the immediate rest pose predates the
+				// coordinate frame, so frame it here instead of leaving the default listing pose.
+				const opening = world.getOpening?.() as { active?: boolean } | null | undefined;
+				if (currentSlug !== mountSlug || !opening?.active) syncWorldSelection(currentSlug, { frame: true });
+			}
 			liveRestore = null;
 			worldBusy = false;
 		} catch (error) {
@@ -921,6 +1303,24 @@ export function initExplore() {
 	root.addEventListener("click", (event) => {
 		const target = event.target as HTMLElement | null;
 		if (!target) return;
+		const lightboxOpen = target.closest<HTMLElement>("[data-lightbox-open]");
+		if (lightboxOpen) {
+			event.preventDefault();
+			openLightbox(Number(lightboxOpen.dataset.lightboxOpen), lightboxOpen);
+			return;
+		}
+		const back = target.closest<HTMLAnchorElement>("[data-detail-back]");
+		if (back) {
+			if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+			event.preventDefault();
+			const previous = currentSlug;
+			applySelection(null, { push: true });
+			announce(es ? "Listados" : "Listings");
+			// Put the visitor back on the row they came from.
+			const row = previous ? qa("[data-explore-row]").find((card) => card.dataset.slug === previous) : null;
+			row?.scrollIntoView({ block: "nearest" });
+			return;
+		}
 		const detail = target.closest<HTMLAnchorElement>("[data-detail-link]");
 		if (detail) {
 			captureCamera();
@@ -1001,6 +1401,7 @@ export function initExplore() {
 	// Keep the canvas-sized view in step with rotation/resize without replaying the opening.
 	let resizeFrame = 0;
 	window.addEventListener("resize", () => {
+		scheduleLeader();
 		if (resizeFrame) return;
 		resizeFrame = window.requestAnimationFrame(() => {
 			resizeFrame = 0;
@@ -1015,6 +1416,9 @@ export function initExplore() {
 		logEvent("page-visibility", { hidden: document.hidden });
 	});
 
+	fitPhotoRatios();
+	sideEl?.addEventListener("scroll", scheduleLeader, { passive: true });
+	window.addEventListener("scroll", scheduleLeader, { passive: true });
 	// Initial history state + marker/payload consistency.
 	liveRestore = explicitReturnPose();
 	pose = liveRestore;

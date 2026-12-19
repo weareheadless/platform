@@ -58,7 +58,8 @@ export function resolveMedia(image: MediaValue | string | null | undefined, widt
 	if (!image) return null;
 	const img: MediaValue = typeof image === "string" ? { src: image } : image;
 	const finalWidth = width ?? img.width;
-	const finalHeight = height ?? img.height;
+	// A requested width never pairs with the native height: derive it from the native ratio, or omit it.
+	const finalHeight = height ?? (width === undefined ? img.height : img.width && img.height ? Math.round((width * img.height) / img.width) : undefined);
 	const ratio = finalWidth && finalHeight ? finalWidth / finalHeight : undefined;
 	let src = "";
 	let srcset: string | undefined;
