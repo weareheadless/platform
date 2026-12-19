@@ -41,7 +41,11 @@ A weareheadless site is the same thing, made headless:
 - **Schema test:** `site/seed/base.json` may contain only collection types from the allowlist in
   this document; a page-copy or design/code collection fails the test.
 - **Front check:** front packaging refuses a front that reads page copy from the CMS (for example
-  `getEmDashEntry("pages", …)`, or a `theme`/`code` entry).
+  `getEmDashEntry("pages", …)`, or a `theme`/`code` entry). While any live platform site still
+  serves a non-standard front — including migrated sites whose branch waits for the owner's
+  press — this refusal applies only to builds that declare `siteStandard: 1`;
+  `SITE_STANDARD_REQUIRED` in `packages/sites/src/front-artifact.ts` is set to true only once no
+  live platform site runs a non-standard front.
 - **Agent tools:** the webmaster's CMS tools refuse to create page-text, design or code entries.
   Page edits are code edits.
 - **Template:** the front that new sites get (`front/`) follows this standard, and first build writes

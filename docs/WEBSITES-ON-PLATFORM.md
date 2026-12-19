@@ -753,10 +753,13 @@ article reaches it as a draft; no legacy Worker, service, pipeline or credential
   only the 13 allowed collection types (no `pages`, `theme`, `code`, blockTypes, menus or seed
   content); `site/scripts/compose-seed.mjs` refuses those, `/wh-apply-design` validates the design
   id and writes no CMS rows, and `site/tests/schema-allowlist.test.cjs` holds the allowlist.
-  `SITE_STANDARD_REQUIRED = true` in `packages/sites/src/front-artifact.ts`: packaging refuses a
-  front that does not declare `siteStandard: 1` (the code-pages template and all seven migrated
-  site branches declare it), and front-artifact/install/staged fixtures now write
-  `site-standard.txt`. `packages/sites/scripts/release.mjs` stored engine `b4c229b749ce` and
+  `SITE_STANDARD_REQUIRED` stays false in `packages/sites/src/front-artifact.ts` while
+  astridrincon, inmersion, superincompetence and oceanicvibes still serve legacy fronts until
+  their owners press: packaging refuses CMS pages/theme/code reads only for fronts declaring
+  `siteStandard: 1` (the code-pages template and all seven migrated site branches declare it;
+  front-artifact/install/staged fixtures now write `site-standard.txt`). Flip it to true only
+  when no live platform site runs a non-standard front (recorded in `docs/SITE-STANDARD.md`).
+  `packages/sites/scripts/release.mjs` stored engine `b4c229b749ce` and
   promoted it: the split-b canary gate compared 24 public pages before/after (front
   `39e70e0e335c`) byte-identical; the empty-DB snapshot site was deleted. Disposable
   `proof-schema-1` created on engine `b4c229b749ce` + template front `877b6f865d82` served 200

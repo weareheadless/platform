@@ -122,14 +122,15 @@ describe("a build is packaged only when it is a front", () => {
     await expect(packageFront({ dist })).rejects.toThrow(/development content reader/);
   });
 
-  it("refuses a build that does not declare the site standard", async () => {
-    // The schema no longer has CMS pages/theme/code collections: every stored front must be
-    // built by the code-pages template, whose package.json declares siteStandard 1.
+  it("still packages an unmigrated front with no site standard that reads CMS page copy", async () => {
+    // Sites not yet migrated keep reading pages/theme/code from the CMS until every owner has
+    // pressed the standard front: without the standard marker their owner's press must not be
+    // blocked (SITE_STANDARD_REQUIRED stays false until no live platform site runs one).
     const { dist } = await build({
       siteStandard: null,
       modules: { "entry.mjs": `const page = await getEmDashEntry("pages", "home");\n${FRONT_ENTRY}` },
     });
-    await expect(packageFront({ dist })).rejects.toThrow(/does not declare a site standard/);
+    await expect(packageFront({ dist })).resolves.toMatchObject({ version: expect.any(String) });
   });
 
   it("refuses a site-standard front that reads page copy, theme or code from the CMS", async () => {

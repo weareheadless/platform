@@ -37,11 +37,13 @@ const CONTRACT_DECLARATION = "content-contract.txt";
 
 /**
  * Where a build declares the site standard it follows (package.json `siteStandard`, set to 1 by
- * the code-pages template). Every stored front must now declare it: the schema no longer has
- * CMS pages/theme/code collections, so a pre-standard build that read them cannot be published.
+ * the code-pages template). Until every live platform site serves a standard front (including
+ * the sites whose migrated branch waits for the owner's press), only fronts declaring this
+ * standard are held to the rule refusing CMS pages/theme/code reads. Flip
+ * `SITE_STANDARD_REQUIRED` to true only when no live platform site runs a non-standard front.
  */
 const SITE_STANDARD_DECLARATION = "site-standard.txt";
-export const SITE_STANDARD_REQUIRED = true;
+export const SITE_STANDARD_REQUIRED = false;
 export const SITE_STANDARD_VERSION = 1;
 
 /**
