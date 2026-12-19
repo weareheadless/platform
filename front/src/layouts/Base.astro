@@ -1,6 +1,6 @@
 ---
 import { Icon } from "astro-iconset/components";
-import { getMenuWithCacheHint, getSiteSettingsWithCacheHint } from "emdash";
+import { getSiteSettingsWithCacheHint } from "emdash";
 import { EmDashBodyEnd, EmDashBodyStart, EmDashHead } from "emdash/ui";
 import { createPublicPageContext } from "emdash/page";
 import { Font } from "astro:assets";
@@ -8,6 +8,7 @@ import { resolveSiteIdentity } from "../utils/site";
 import { resolveTheme } from "../utils/theme";
 import { resolveCode } from "../utils/code";
 import { linkableColumns, linkableItems } from "../kit/menu";
+import { SITE_CONFIG } from "../site/config";
 import PhotoCreditsLine from "../kit/PhotoCreditsLine.astro";
 import { cssOf, shellOf } from "../designs";
 import baseCss from "../styles/base.css?raw";
@@ -36,26 +37,8 @@ interface Props {
 
 const { title, pageTitle, description, ogTitle, image, canonical, robots, lang = "en", alternates = [], content, photoCredits } = Astro.props;
 const pageLocale = (Astro.locals as { locale?: string } | undefined)?.locale ?? (Astro.url.pathname === "/es" || Astro.url.pathname.startsWith("/es/") ? "es" : "en");
-const [settingsResult, menuResult, footerProductResult, footerCompanyResult, footerSupportResult] =
-	await Promise.all([
-		getSiteSettingsWithCacheHint(),
-		getMenuWithCacheHint("primary"),
-		getMenuWithCacheHint("footer_product"),
-		getMenuWithCacheHint("footer_company"),
-		getMenuWithCacheHint("footer_support"),
-	]);
-
-if (Astro.cache?.enabled) {
-	for (const result of [
-		settingsResult,
-		menuResult,
-		footerProductResult,
-		footerCompanyResult,
-		footerSupportResult,
-	]) {
-		Astro.cache.set(result.cacheHint);
-	}
-}
+const settingsResult = await getSiteSettingsWithCacheHint();
+if (Astro.cache?.enabled) Astro.cache.set(settingsResult.cacheHint);
 
 const [theme, siteCode] = await Promise.all([resolveTheme(), resolveCode()]);
 const { siteTitle, siteTagline, siteLogo, titleSeparator } = resolveSiteIdentity(
@@ -66,18 +49,15 @@ const fullTitle = title
 		? title
 		: `${title} ${titleSeparator} ${siteTitle}`
 	: siteTitle;
-const WHITESPACE = /\s+/;
-const menuItems = linkableItems(menuResult.data?.items ?? []);
-const isButtonItem = (item: (typeof menuItems)[number]) =>
-	item.cssClasses?.split(WHITESPACE).includes("button") ?? false;
-const navLinks = menuItems.filter((item) => !isButtonItem(item));
-const navButtons = menuItems.filter(isButtonItem);
-const panelButtons = navButtons.slice(1);
-
+// Navigation, footer columns and code are part of the front's source (SITE-STANDARD rule 1).
+const menuItems = linkableItems(SITE_CONFIG.menus.primary.items ?? []);
+const navLinks = menuItems;
+const navButtons: typeof menuItems = [];
+const panelButtons: typeof menuItems = [];
 const footerColumns = linkableColumns(
-	[footerProductResult, footerCompanyResult, footerSupportResult].map((result) => ({
-		heading: result.data?.label,
-		items: result.data?.items ?? [],
+	[("footer_product" as const), ("footer_company" as const), ("footer_support" as const)].map((name) => ({
+		heading: SITE_CONFIG.menus[name]?.label,
+		items: SITE_CONFIG.menus[name]?.items ?? [],
 	})),
 );
 

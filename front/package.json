@@ -22,5 +22,6 @@
   "devDependencies": {
     "lightningcss": "1.33.0"
   },
-  "contentContract": "content-v2"
+  "contentContract": "content-v2",
+  "siteStandard": 1
 }

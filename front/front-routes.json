@@ -15,5 +15,9 @@
 		{ "path": "/es/pulse", "alternates": { "en": "/pulse", "es": "/es/pulse", "x-default": "/pulse" } },
 		{ "path": "/method", "alternates": { "en": "/method", "es": "/es/method", "x-default": "/method" } },
 		{ "path": "/es/method", "alternates": { "en": "/method", "es": "/es/method", "x-default": "/method" } }
-	]
+	],
+	"collections": {
+		"listings": { "en": "/listings/{slug}", "es": "/listings/{slug}" },
+		"places": { "en": "/towns/{slug}", "es": "/towns/{slug}" }
+	}
 }

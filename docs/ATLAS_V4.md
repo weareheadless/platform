@@ -1,6 +1,6 @@
 # Costa Atlas V4 — The Living Riviera
 
-**Sole active plan. Start here.** Status: **18 December 2026 (W1/W2 local implementation landed; W3 local integration + software proof landed; content-v2 read layer reconciled locally to published kit/envelopes/fixtures; kit locale/resolve helpers synced verbatim from platform `4ce634c`; renderer/opening/recovery rechecked; schema/step 11 and platform step 10b pending; W4 next)**. Active sequence: **W1–W7** below. Earlier Atlas plans are historical references, not parallel backlogs. This document replaces the earlier reset plan and the prior P1–P6 active sequence while retaining their engineering constraints, decision record and evidence (the prior P1–P6 contract is kept below as superseded reference).
+**Sole active plan. Start here.** Status: **18 December 2026 (W1/W2 local implementation landed; W3 local integration + software proof landed; W4 WeAreHeadless site-standard migration landed locally with the collection route manifest; content-v2 read layer reconciled locally to published kit/envelopes/fixtures; kit locale/resolve helpers synced verbatim from platform `4ce634c`; renderer/opening/recovery rechecked; schema/step 11 and platform step 10b pending; W4 real-device acceptance still to run)**. Active sequence: **W1–W7** below. Earlier Atlas plans are historical references, not parallel backlogs. This document replaces the earlier reset plan and the prior P1–P6 active sequence while retaining their engineering constraints, decision record and evidence (the prior P1–P6 contract is kept below as superseded reference).
 
 ## Resume block (read first; self-contained handoff)
 
@@ -130,6 +130,34 @@
     (128 MB) and a grant lasts at most 10 minutes. Nothing was uploaded; local
     proof only. See W5 design for the regional asset architecture.
   - **W3 landed locally (software proof in `docs/evidence/atlas-website-readiness/w3/`):** opening/interruption (finite 15.6 s shot on cold and warm visits, real-coordinate pins, live gesture interrupt, early/late redirects, reduced motion, hidden-tab pause/zero draws, stall gate/hold, failed-scenery Retry without replay), responsive (406/406, desktop 1280×800 / 390×844 / 320×568 / 568×320 / landscape; unobscured world controls, accessible phone sheet, keyboard/focus, reduced motion), history/detail return and no-send enquiry integration (40/40), recovery (27/27 live context loss/restore, bounded tile retry, runtime fallback+in-place Retry, JS-off SSR), SEO/404s/sitemap (HTTP 164/164), controlled no-send enquiry (109/109, 0 external), renderer Node checks (opening 203, recovery 62). Real-time WebM films + `PAGE_OWNER_PROOF.md` under `w3/opening/`; `w3/owner-regressions/` holds regression logs. Locale kit helpers `front/src/kit/locales.ts` + `resolve.ts` copied verbatim from platform commit `4ce634c` (`front/src/utils/locales.ts` removed; imports repointed; [w3/locales/KIT_SYNC.md](evidence/atlas-website-readiness/w3/locales/KIT_SYNC.md)); locale tests 55, HTTP 164/164, SSR 61/61 after sync. Local Chromium used SwiftShader **software WebGL only** — not W4 device acceptance. **Remaining W3 gaps:** real managed-site engine/D1/schema/step 11+10b pending; withdrawn rows no 410 until availability contract; launch/indexable state not HTTP-verified without restart; non-EN/ES prose falls back to English; W4 real-phone/iOS Safari + desktop acceptance still required.
+  - **W4 site standard landed locally (18 Dec 2026; real-device acceptance still pending).**
+    The front now follows `/home/admin/headless-platform/docs/SITE-STANDARD.md`:
+    theme, default design/motion, header/footer menus and the site's pages are
+    code in this repository (`front/src/site/config.ts`, `front/src/site/pages/`)
+    and the front no longer reads the CMS `pages`, `theme`, `code` or menu
+    entries anywhere; the CMS keeps only collections (`listings`, `places`,
+    `signals`, `datasets`). `front/package.json` declares **`siteStandard: 1`**
+    and the build writes `dist/site-standard.txt` (`contentContract` stays
+    `content-v2`). The platform's **collection route manifest** is declared in
+    `front/front-routes.json` and validated by `front/astro.config.mjs`:
+    `listings` → `/listings/{slug}`, `places` → `/towns/{slug}` for `en` and
+    `es`, written **unprefixed** because the engine adds `/es` from the site
+    locales and takes alternates from translation groups; a pattern whose first
+    segment is a locale is refused at config load. Atlas routes, visuals and
+    W1–W3 behaviour are unchanged (14 routes, home/contact/pricing stay code
+    pages — Atlas has no `/contact` or `/pricing` route and `SITE_PAGES` is
+    empty rather than fabricating new public routes). Proof: SSR **61/61**,
+    W3 HTTP **164/164**, W2 journey **78/78**, history/responsive/opening/
+    recovery/enquiry browser verifiers, Node tests **84/481/203/62**, grep
+    proving no page/theme/code/menu/pack read from the CMS, front-only scratch
+    build, platform `pack-front --no-source` gate (**`front 69b8eaaacde8`,
+    34 modules, 1769 assets**) and a whole-front JSON body estimate of
+    **112,717,488 B**. Evidence:
+    [w4/site-standard/README.md](evidence/atlas-website-readiness/w4/site-standard/README.md).
+    **Remaining W4 gaps:** real physical phone (iOS Safari) and desktop
+    acceptance, managed-site engine/D1, step 10b/11 and the platform checks
+    still to run (`SITE_STANDARD_REQUIRED` is still `false` upstream, so the
+    declaration is accepted but not yet enforced by the platform).
   - **W4:** integrated Tulum acceptance on a real full-screen phone (iOS Safari)
     and desktop.
   - **W5:** regional pipeline preparation only; generation/rollout separately
@@ -209,7 +237,11 @@
   Renderer metric/retry fixes were delivered as package `b199755fed0a` and
   rechecked 78/78 (no reload workaround); front owner: decide the EN precision
   phrase reconciliation and preserve established W1 tests. W3 local integration and software proof
-  landed (see the W3 resume bullet and section below); next local sequence step is **W4**
+  landed (see the W3 resume bullet and section below). The WeAreHeadless
+  site-standard migration landed locally on 18 Dec 2026 (code-owned theme, menus
+  and pages; collections-only CMS; `siteStandard: 1`; collection route manifest
+  in `front/front-routes.json`) — see the W4 resume bullet and section, evidence
+  in `w4/site-standard/README.md`. Next local sequence step is **W4**
   real-device acceptance on a named phone/desktop, only on owner go-ahead. Work stays
   local/preview-only: no deploy, upload, commit, spend or remote change. State
   the plain-text question and stop if an owner decision is needed.
@@ -236,6 +268,12 @@
   `scripts/test-atlas-explore-model.mjs`, `scripts/test-atlas-content-v2-reader.mjs`,
   `scripts/fixtures/atlas-content-v2-published.mjs`; W1 content-v2 reader evidence
   [w1/CONTENT-V2-READER-COMPATIBILITY.md](evidence/atlas-website-readiness/w1/CONTENT-V2-READER-COMPATIBILITY.md);
+  W4 site-standard evidence
+  [w4/site-standard/README.md](evidence/atlas-website-readiness/w4/site-standard/README.md)
+  (`ssr.json`, `journey.json`, browser verifier reports, grep/dev-CMS proof,
+  packaging log); site-owned configuration `front/src/site/config.ts` and
+  `front/src/site/pages/index.ts`; collection route manifest
+  `front/front-routes.json` (validated in `front/astro.config.mjs`);
   Atlas
   front `front/src/designs/atlas/` (`lib/data.ts`, `lib/focus-metrics.ts`,
   `lib/focus-unfolded.ts`, `lib/model.ts`, `lib/copy.ts`, `lib/atlas-explore-model.ts`,
@@ -647,6 +685,70 @@ the P1 small-embedded test.
   authorise deployment or regional expansion.
 - Evidence under `docs/evidence/atlas-website-readiness/w4/` (planned) with raw
   metrics, film/stills, verdicts and explicitly UNVERIFIED items.
+
+#### W4 · WeAreHeadless site standard conformance — landed locally 18 Dec 2026
+
+Runs ahead of the device acceptance above and does not replace it. Costa Atlas
+now follows `/home/admin/headless-platform/docs/SITE-STANDARD.md` (the standard
+the owner pointed at), using branch `feat/collection-entry-delivery` of the
+platform as the template for `front/src/site/`, the kit locale helpers, the
+layouts and the code-page machinery.
+
+- **What moved into code.** `front/src/site/config.ts` owns the theme
+  (`design: "atlas"`, `motion: "calm"`), the global CSS/head/body code (empty, as
+  shipped) and the four menus (primary Index plus the three footer columns) with
+  the labels and links Atlas already displayed. `front/src/site/pages/` owns the
+  site's generic code pages; it is empty because every public Atlas page is
+  already drawn by `front/src/designs/atlas/pages/` and adding `/contact` or
+  `/pricing` would create public routes that do not exist. Site settings
+  (site title, locales) stay in the CMS, as in the template.
+- **What the front stopped reading.** No `getEmDashEntry("pages" | "theme" |
+  "code")`, no menu read and no design-pack glob remain in `front/src` outside
+  the released kit; the remaining `getEmDashEntry` calls are the collection
+  detail routes (`listings`, `posts`, `products`). The catch-all route resolves
+  design route → code page → true 404, never a CMS lookup.
+- **Declarations.** `front/package.json` adds `siteStandard: 1`
+  (`contentContract: "content-v2"` unchanged). The build writes
+  `dist/content-contract.txt` and `dist/site-standard.txt` and deletes the
+  latter when the key is absent, matching the platform's `front-artifact`
+  reader.
+- **Collection route manifest (new platform contract, engine `c5de73358430`).**
+  `front/front-routes.json` declares the reserved `collections` object:
+  `listings` → `/listings/{slug}` and `places` → `/towns/{slug}` for `en` and
+  `es`; the 14 existing bilingual routes are untouched. Patterns are
+  **unprefixed** (`/listings/{slug}`, not `/es/listings/{slug}`): the engine
+  localizes from the site locales and derives alternates from translation
+  groups. `front/astro.config.mjs` validates the object (known-safe shape:
+  collection names, locale keys lowercased, site-relative `{slug}` pattern) and
+  **refuses a pattern whose first segment is a locale** with
+  `starts with a locale prefix: "..." (write it unprefixed, e.g.
+  /listings/{slug})`; the build log reports `(14 routes, 2 collections)`. The
+  engine's own parser (`site/src/lib/front-routes.ts` at platform `4ae2664`)
+  accepts the emitted manifest and resolves `en`/`es` for both collections.
+- **Unchanged:** Explore, listings, listing/town detail, map, method, pulse,
+  true 404s, SEO/hreflang/noindex, enquiry (still no-send) and the world/plate
+  packages (`6bb455d71901`, `f0a06e909cee`). `<base>`, `lang`, alternates, the
+  theme switcher and the content-driven blog/product routes keep working.
+
+**Proof.** SSR **61/61**, W3 HTTP **164/164**, W2 journey **78/78**, browser
+verifiers history **40/40**, responsive **406/406**, opening **74/74**, recovery
+**27/27** and enquiry **109/109** (0 external attempts), Node tests
+**84/481/203/62**, grep proving no CMS page/theme/code/menu/pack read, a
+front-only scratch-clone build (twice, exit 0; declarations and 2 collections
+emitted), the platform `pack-front.mjs --no-source` gate run against the built
+front in a platform scratch clone (**`front 69b8eaaacde8`, 34 modules, 1769
+assets**, contract `content-v2` read from the build), and a whole-front JSON
+body estimate of **112,717,488 B** (assets 83,842,584 B raw → 111,790,112 B
+base64; modules 693,995 B gz → 925,328 B; +2 KB envelope). Detail and raw logs:
+[w4/site-standard/README.md](evidence/atlas-website-readiness/w4/site-standard/README.md).
+
+**Gaps (explicitly not claimed).** Real full-screen phone (iOS Safari) and
+desktop acceptance is still the open W4 gate. No managed-site engine/D1 run:
+the proof is the dev shim over the local projection plus the published-shape
+fixture. Upstream `SITE_STANDARD_REQUIRED` is still `false`, so the platform
+records the declaration without enforcing it yet. Step 10b/11 remain pending.
+The release-size estimate is still dominated by the same-site world (36.6 MB)
+and plate (38.7 MB) packages, not by this migration, which is source-only.
 
 ### W5 · Regional pipeline preparation only — generation/rollout separately approved
 
@@ -1171,6 +1273,15 @@ freshness is recomputed with the 90-day rule.
    Atlas D1/R2 site bucket; current snapshots exclude structured rows and R2
    media; deletion is destructive. Launch, publish, domain switch and any
    regional generation need separate owner approval.
+10. **Site standard: declared and evidenced locally, not yet enforced or
+    managed.** The front follows `SITE-STANDARD.md` and declares
+    `siteStandard: 1` with the collection route manifest, but upstream
+    `SITE_STANDARD_REQUIRED` is still `false`, the managed engine/D1 has not run
+    the front, and the collection manifest has only been exercised through the
+    dev shim and the engine's parser, not a release. The whole-front release
+    body is estimated at 112.72 MB, dominated by the world (36.6 MB) and plate
+    (38.7 MB) packages; step 10b remains the place to fix that, not this
+    migration.
 
 ## Prior P1–P6 sequence — superseded by W1–W7 (retained contract detail and evidence)
 

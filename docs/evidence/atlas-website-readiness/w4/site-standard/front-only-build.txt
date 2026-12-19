@@ -1,0 +1,40 @@
+
+> build
+> astro build
+
+23:42:55 [@astrojs/cloudflare] Enabling sessions with Cloudflare KV with the "SESSION" KV binding.
+23:42:56 [atlas-world-v4-package] verified package 6bb455d71901 (137 files, 36649356 bytes) from front/vendor/atlas-world-v4/0fc42594c33085123442fb65 (pin 7eccc0a67145); base /_front/atlas-world-v4/6bb455d71901/
+23:42:58 [atlas-plates-package] verified plate package f0a06e909cee (1536 files, 38723422 bytes) at /_front/atlas-plates/f0a06e909cee/
+23:42:58 [types] Generated 211ms
+23:42:58 [build] output: "server"
+23:42:58 [build] mode: "server"
+23:42:58 [build] directory: /home/admin/.cache/opencode-tmp/atlas-w4-run/scratch-front/front/dist/
+23:42:58 [build] adapter: @astrojs/cloudflare
+23:42:58 [build] Collecting build info...
+23:42:58 [build] ✓ Completed in 3.32s.
+23:42:58 [build] Building server entrypoints...
+23:43:02 [astro-iconset] Loaded icons from ph, local (src/icons)
+23:43:02 [assets] Copying fonts (29 files)...
+23:43:03 [vite] ✓ built in 4.62s
+23:43:04 [astro-iconset] Loaded icons from ph, local (src/icons)
+23:43:05 [vite] ✓ built in 1.99s
+23:43:06 [WARN] [vite] [plugin builtin:vite-reporter] 
+(!) Some chunks are larger than 500 kB after minification. Consider:
+- Using dynamic import() to code-split the application
+- Use build.rolldownOptions.output.codeSplitting to improve chunking: https://rolldown.rs/reference/OutputOptions.codeSplitting
+- Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.
+23:43:06 [vite] ✓ built in 924ms
+23:43:06 [vite] ✓ 3 assets copied from "prerender" to "client" build output.
+dist/client/_front/brand-mark.C6VamXxJ.png
+dist/client/_front/region-overview-1600.C250zNtc.webp
+dist/client/_front/region-overview-960.DVcsag8c.webp
+23:43:06 [build] Rearranging server assets...
+23:43:06 [build] ✓ Completed in 7.76s.
+23:43:06 [@astrojs/cloudflare] Injected immutable Cache-Control for /_front/* into _headers.
+23:43:06 [atlas-world-v4-package] verified build output copy /_front/atlas-world-v4/6bb455d71901/ (137 files, 36649356 bytes)
+23:43:06 [atlas-plates-package] verified build output copy /_front/atlas-plates/f0a06e909cee/ (1536 files, 38723422 bytes)
+23:43:06 [wh-build-declarations] content contract content-v2 written to dist/content-contract.txt
+23:43:06 [wh-build-declarations] site standard 1 written to dist/site-standard.txt
+23:43:06 [wh-front-routes] front routes manifest written to dist/client/_front/front-routes.json (14 routes, 2 collections)
+23:43:06 [build] Server built in 11.41s
+23:43:06 [build] Complete!

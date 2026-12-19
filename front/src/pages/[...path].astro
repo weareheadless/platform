@@ -1,21 +1,24 @@
 ---
 /**
  * Everything the static routes do not claim: a design's own pages first, then the site's
- * `pages` collection (one path segment, as before). A design that ships no routes therefore
- * behaves exactly like the old `[slug].astro`.
+ * code-written pages (`src/site/pages`, one path segment — SITE-STANDARD rule 1). A design
+ * that ships no routes therefore behaves exactly like the old `[slug].astro`.
  *
  * Locale routing and dynamic entry resolution happen here, in the top-level page frontmatter,
  * before any output streams: the site's published locales decide the locale prefix (default
  * unprefixed, others `/ <locale>`), dynamic design routes are resolved by the design's
  * resolver, and a missing/unsupported path returns `Astro.rewrite("/404")` before rendering.
- * Read errors propagate; they are never disguised as a 404.
+ * Read errors propagate; they are never disguised as a 404. The CMS `pages` collection is
+ * never read: a path with no design route and no code page is a true 404.
  */
-import { decodeSlug, getEmDashEntry, getSeoMeta, getSite } from "emdash";
+import { decodeSlug, getSeoMeta, getSite } from "emdash";
 import Base from "../layouts/Base.astro";
 import { heroSeoDefaults } from "../utils/page";
 import { resolveTheme } from "../utils/theme";
-import { localeRoute } from "../kit/locales";
+import { localeRoute, localizedPath } from "../kit/locales";
 import { designPageFor, resolveDesignRoute } from "../designs/router";
+import { pageOf } from "../site/pages";
+import { collectPhotoCredits } from "../kit/credit";
 
 const siteConfig = await getSite();
 const siteLocales = { locales: siteConfig.locales, defaultLocale: siteConfig.defaultLocale };
@@ -37,28 +40,41 @@ if (match && design) {
 }
 
 const rest = route.path.replace(/\/+$/, "").replace(/^\//, "");
-let page = null;
-let seo = null;
-if (!DesignPage) {
-	const slug = rest && !rest.includes("/") ? decodeSlug(rest) : undefined;
-	if (slug) {
-		const result = await getEmDashEntry("pages", slug, { locale: route.locale });
-		if (result.error) throw result.error;
-		if (result.entry) {
-			page = result.entry;
-			seo = getSeoMeta(page, {
-				siteUrl: Astro.url.origin,
-				path: `/${page.id}`,
-				...heroSeoDefaults(page.data.content, Astro.url.origin),
-			});
-		}
-	}
-}
+// Code pages are one segment, as the CMS `pages` entries were; nested paths stay design-owned.
+const slug = !DesignPage && rest && !rest.includes("/") ? decodeSlug(rest) : undefined;
+const page = slug ? pageOf(slug) : null;
+if (!DesignPage && !page) return Astro.rewrite("/404");
 
-if (!DesignPage && !page && !seo) return Astro.rewrite("/404");
+// Code pages carry their SEO in code: the same synthetic entry the platform template builds.
+const seoEntry = page && slug
+	? {
+			id: slug,
+			data: {
+				id: slug,
+				title: page.title,
+				description: page.description,
+				seo: { title: page.title, description: page.description ?? undefined, ...(page.image ? { image: page.image } : {}) },
+			},
+		}
+	: null;
+const seo = seoEntry
+	? getSeoMeta(seoEntry as never, {
+			siteUrl: Astro.url.origin,
+			path: localizedPath(`/${slug}`, route.locale, siteLocales),
+			...heroSeoDefaults(page?.content, Astro.url.origin),
+		})
+	: null;
 // The template's page renderer (and the CSS of every marketing block) is only loaded when a
 // design does not own this route, so a design page never ships the blocks' styles.
 const PageView = !DesignPage && page && seo ? (await import("../components/PageView.astro")).default : null;
+// The same page in the site's other locales, emitted as hreflang alternates (x-default: the
+// default locale's URL).
+const alternates = slug
+	? [
+			...siteLocales.locales.map((locale) => ({ locale, href: `${Astro.url.origin}${localizedPath(`/${slug}`, locale, siteLocales)}` })),
+			{ locale: "x-default", href: `${Astro.url.origin}${localizedPath(`/${slug}`, siteLocales.defaultLocale, siteLocales)}` },
+		]
+	: [];
 ---
 
 {
@@ -67,14 +83,17 @@ const PageView = !DesignPage && page && seo ? (await import("../components/PageV
 	) : page && seo && PageView ? (
 		<Base
 			title={seo.title}
-			pageTitle={page.data.title}
-			description={seo.description}
+			pageTitle={page.title}
+			description={page.description ?? seo.description}
+			ogTitle={seo.ogTitle}
 			image={seo.ogImage}
 			canonical={seo.canonical}
 			robots={seo.robots}
-			content={{ collection: "pages", id: page.data.id, slug: page.id }}
+			lang={route.locale}
+			alternates={alternates}
+			photoCredits={collectPhotoCredits(page.content)}
 		>
-			<PageView page={page} />
+			<PageView title={page.title} content={page.content} />
 		</Base>
 	) : null
 }

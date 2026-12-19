@@ -41,27 +41,41 @@ const baseFonts = [
  *  - `contentContract` in package.json is written into dist/content-contract.txt and compiled
  *    into the kit as `__WH_CONTENT_CONTRACT__`, so the build calls the contract it declares.
  *    Atlas reads content-v2; the live engine serves content-v2 per platform docs/CONTENT-V2.md.
+ *  - `siteStandard` in package.json (SITE-STANDARD) is written into dist/site-standard.txt; the
+ *    first line is the positive integer the site declares. Atlas declares 1: pages, theme, menus
+ *    and code are the front's source, never CMS rows.
  *  - `front-routes.json` lists source-owned static public pages for the engine sitemap; it is
- *    copied to dist/client/_front/front-routes.json. Dynamic listing/town routes are served by
- *    the Atlas design pages and the engine's content sitemap, not this static manifest.
+ *    copied to dist/client/_front/front-routes.json. Its optional `collections` map declares the
+ *    URL shape of CMS collections the design serves itself (listing and town detail pages), so
+ *    the engine's collection sitemaps use that declaration rather than a CMS `url_pattern`.
  */
-const { contentContract } = JSON.parse(readFileSync(fileURLToPath(new URL("./package.json", import.meta.url)), "utf8"));
+const { contentContract, siteStandard } = JSON.parse(readFileSync(fileURLToPath(new URL("./package.json", import.meta.url)), "utf8"));
 if (typeof contentContract !== "string" || contentContract.trim() === "") {
 	throw new Error("front/package.json declares no contentContract: a build must say which content contract it reads");
 }
+if (siteStandard !== undefined && (!Number.isInteger(siteStandard) || siteStandard < 1)) {
+	throw new Error("front/package.json siteStandard must be a positive integer when declared");
+}
 
-function contentContractFile() {
+/** Writes the build's own declarations (content contract, site standard) into the build root. */
+function buildDeclarations() {
 	let outDir;
 	return {
-		name: "wh-content-contract",
+		name: "wh-build-declarations",
 		hooks: {
 			"astro:config:done": ({ config }) => {
 				outDir = config.outDir;
 			},
 			"astro:build:done": async ({ logger }) => {
-				const { writeFile } = await import("node:fs/promises");
+				const { rm, writeFile } = await import("node:fs/promises");
 				await writeFile(new URL("content-contract.txt", outDir), `${contentContract}\n`, "utf8");
 				logger.info(`content contract ${contentContract} written to dist/content-contract.txt`);
+				if (siteStandard !== undefined) {
+					await writeFile(new URL("site-standard.txt", outDir), `${siteStandard}\n`, "utf8");
+					logger.info(`site standard ${siteStandard} written to dist/site-standard.txt`);
+				} else {
+					await rm(new URL("site-standard.txt", outDir), { force: true });
+				}
 			},
 		},
 	};
@@ -70,6 +84,20 @@ function contentContractFile() {
 function frontRoutes() {
 	const source = fileURLToPath(new URL("./front-routes.json", import.meta.url));
 	const routePath = (value) => typeof value === "string" && value.startsWith("/") && !value.startsWith("//") && !/[?#\s]/.test(value) && !value.split("/").includes("..");
+	const COLLECTION_NAME_RE = /^[a-z][a-z0-9_]*$/;
+	const LOCALE_RE = /^[a-z]{2,3}(?:-[a-z0-9]{2,8})*$/i;
+	const PATTERN_TOKENS = new Set(["slug", "id", "year", "month", "day", "hour", "minute", "second"]);
+	// A collection pattern is a site-relative, unprefixed path with a `{slug}` token; the engine
+	// adds `/<locale>` for non-default locales when it builds that collection's sitemap.
+	const collectionPattern = (value) => {
+		if (!routePath(value) || (value.length > 1 && value.endsWith("/"))) return false;
+		let slug = false;
+		for (const match of value.matchAll(/\{([^{}]*)\}/g)) {
+			if (!PATTERN_TOKENS.has(match[1])) return false;
+			if (match[1] === "slug") slug = true;
+		}
+		return slug && !/[{}]/.test(value.replace(/\{([^{}]*)\}/g, ""));
+	};
 	if (!existsSync(source)) return { name: "wh-front-routes", hooks: {} };
 	const parsed = JSON.parse(readFileSync(source, "utf8"));
 	if (!parsed || typeof parsed !== "object" || parsed.version !== 1 || !Array.isArray(parsed.routes)) {
@@ -105,6 +133,42 @@ function frontRoutes() {
 		}
 	}
 	const manifest = { version: 1, routes };
+	if (parsed.collections !== undefined) {
+		if (!parsed.collections || typeof parsed.collections !== "object" || Array.isArray(parsed.collections)) {
+			throw new Error('front-routes.json "collections" must be an object of collection -> { locale: pattern }');
+		}
+		const collections = {};
+		for (const [collection, patterns] of Object.entries(parsed.collections)) {
+			if (!COLLECTION_NAME_RE.test(collection)) {
+				throw new Error(`front-routes.json collections has an invalid collection name ${JSON.stringify(collection)}`);
+			}
+			if (!patterns || typeof patterns !== "object" || Array.isArray(patterns)) {
+				throw new Error(`front-routes.json collections.${collection} must be an object of locale -> pattern`);
+			}
+			const declared = {};
+			for (const [locale, pattern] of Object.entries(patterns)) {
+				if (!LOCALE_RE.test(locale) || !collectionPattern(pattern)) {
+					throw new Error(
+						`front-routes.json collections.${collection} has an invalid pattern for ${JSON.stringify(locale)}: ${JSON.stringify(pattern)} (needs a site-relative path with {slug} and no locale prefix)`,
+					);
+				}
+				// The engine adds `/<locale>` for non-default locales when it builds the sitemap, so
+				// a pattern that already starts with one would produce `/es/es/...`. Enforced here
+				// because the engine's parser cannot tell a locale prefix from a translated segment.
+				if (LOCALE_RE.test(pattern.split("/")[1] ?? "")) {
+					throw new Error(
+						`front-routes.json collections.${collection} pattern for ${JSON.stringify(locale)} starts with a locale prefix: ${JSON.stringify(pattern)} (write it unprefixed, e.g. /listings/{slug})`,
+					);
+				}
+				declared[locale.toLowerCase()] = pattern;
+			}
+			if (Object.keys(declared).length === 0) {
+				throw new Error(`front-routes.json collections.${collection} declares no locale`);
+			}
+			collections[collection] = declared;
+		}
+		if (Object.keys(collections).length) manifest.collections = collections;
+	}
 	const text = `${JSON.stringify(manifest, null, "\t")}\n`;
 	let outDir;
 	return {
@@ -118,7 +182,7 @@ function frontRoutes() {
 				const dir = new URL("client/_front/", outDir);
 				await mkdir(dir, { recursive: true });
 				await writeFile(new URL("front-routes.json", dir), text, "utf8");
-				logger.info(`front routes manifest written to dist/client/_front/front-routes.json (${manifest.routes.length} routes)`);
+				logger.info(`front routes manifest written to dist/client/_front/front-routes.json (${manifest.routes.length} routes, ${Object.keys(manifest.collections ?? {}).length} collections)`);
 			},
 		},
 	};
@@ -165,7 +229,7 @@ export default defineConfig({
 	integrations: [
 		atlasWorldV4Package(),
 		atlasPlatesPackage(),
-		contentContractFile(),
+		buildDeclarations(),
 		frontRoutes(),
 		{
 			name: "atlas-world-release-assets",

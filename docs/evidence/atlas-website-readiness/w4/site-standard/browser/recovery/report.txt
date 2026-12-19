@@ -1,0 +1,29 @@
+ok   context loss shows honest message and keeps catalogue/selection usable ({"status":"contextlost","errorShown":true,"error":"Se perdió el contexto WebGL. El catálogo sigue disponible.","rows":12,"selected":"muwan","lang":"es","units":"mxn","url":"?town=tulum&sort=name&dev=muwan&units=mxn"})
+ok   context restore returns world to ready and clears message (ready)
+ok   context restore preserves camera pose from manifest/restore ({"x":200,"y":80,"z":280,"headingDeg":52,"pitchDeg":-12} -> {"x":200,"y":80,"z":280,"headingDeg":52,"pitchDeg":-12})
+ok   locale/units/selection/history survive context recovery ({"lang":"es","units":"mxn","selected":"muwan","url":"/es/explore?town=tulum&sort=name&dev=muwan&units=mxn"})
+ok   ES/MXN state and single renderer retained after recovery ({"lang":"es","units":"mxn","canvases":1,"roots":1})
+ok   context loss/restore raises no page errors
+ok   failed tile retries are bounded (no infinite request loop) (attempts=3 stable=true)
+ok   failed tile keeps coherent live world and SSR catalogue usable ({"status":"complete","live":true,"canvas":1,"loadStatusVisible":true})
+ok   failed asset is reported via failed sectors / retry notice / degraded state ({"failed":["1_1"],"loadStatusVisible":true,"text":"1 sector failed to load — provisional coverage shown","degraded":"false"})
+ok   explicit Retry reloads the failed tile and completes coverage ({"status":"complete","failed":[],"loaded":56,"rows":12,"url":"?town=tulum&sort=name&dev=muwan"})
+ok   failed tile/retry raises no page errors
+ok   missing optional sky asset does not break the world or catalogue ({"skyRequests":1,"status":"ready","live":true,"errorShown":false,"rows":12,"canvas":1,"failed":[]})
+ok   missing optional asset raises no page errors
+ok   failed runtime import resolves fallback + visible Retry, catalogue/selection usable ({"status":"fallback","reason":"runtime-load-failed","error":"The 3D world could not load. · runtime-load-failed"})
+ok   fallback keeps filters/selection/document identity (no navigation) (/explore?town=tulum&neighbourhood=Aldea%20Zama&sort=name&dev=muwan {"town":"tulum","hood":"Aldea Zama","sort":"name"})
+ok   explicit Retry mounts one world in place and keeps selection ({"status":"ready","selection":"muwan","canvases":1,"roots":1})
+ok   retry needed zero page navigation and preserved filters/URL/selection ({"url":"/explore?town=tulum&neighbourhood=Aldea%20Zama&sort=name&dev=muwan","filters":{"town":"tulum","hood":"Aldea Zama","sort":"name"}})
+ok   exactly one fresh cache-busted runtime retry request (requests=2 retries=1)
+ok   failed runtime import/retry raises no page errors
+ok   desktop JS-off: SSR Explore browse/detail links stay usable ({"rows":12,"selected":null,"title":"Muwan","detail":"/listings/muwan","overflow":0,"toggleVisible":false,"rowsVisible":12,"worldNodes":0})
+ok   desktop JS-off: detail + no-send enquiry remain SSR-usable ({"h1":"Muwan","enquiry":true,"mode":"no-send","submitDisabled":true,"worldNodes":0,"note":"Email delivery is not connected yet. Nothing is sent.","rows":0})
+ok   phone-390 JS-off: SSR Explore browse/detail links stay usable ({"rows":12,"selected":null,"title":"Muwan","detail":"/listings/muwan","overflow":0,"toggleVisible":false,"rowsVisible":12,"worldNodes":0})
+ok   phone-390 JS-off: detail + no-send enquiry remain SSR-usable ({"h1":"Muwan","enquiry":true,"mode":"no-send","submitDisabled":true,"worldNodes":0,"note":"Email delivery is not connected yet. Nothing is sent.","rows":0})
+ok   leaving Explore disposes the world; detail mounts no renderer ({"liveBefore":{"roots":1,"canvases":1,"status":"ready"},"detail":{"roots":0,"canvases":0,"worldResources":0}})
+ok   returning to Explore mounts exactly one renderer/canvas and keeps selection ({"roots":1,"canvases":1,"status":"ready","selected":"muwan"})
+ok   resize keeps one renderer and no overflow ({"roots":1,"canvases":1,"overflow":0})
+ok   leave/return raises no page errors
+
+W3 recovery: 27/27 passed, 0 failed

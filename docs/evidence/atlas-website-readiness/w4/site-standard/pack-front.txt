@@ -1,0 +1,5 @@
+packaged /home/admin/.cache/opencode-tmp/atlas-w4-run/pack-out
+front 69b8eaaacde8: 34 modules, 1769 assets
+contract content-v2 (read from /home/admin/.cache/opencode-tmp/atlas-w4-run/scratch-front/front/dist/content-contract.txt, not supplied by a caller)
+no source (--no-source): this artifact names no revision, so it can be tested but never stored for a site or promoted
+FRONT=69b8eaaacde8

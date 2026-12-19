@@ -47,7 +47,6 @@ export type ShellProps = {
 const infos = import.meta.glob<DesignInfo>("./*/design.json", { eager: true, import: "default" });
 const shells = import.meta.glob<AstroComponentFactory>("./*/Shell.astro", { eager: true, import: "default" });
 const styles = import.meta.glob<string>("./*/design.css", { eager: true, query: "?raw", import: "default" });
-const packs = import.meta.glob<Record<string, unknown>>("./*/pack.json", { eager: true, import: "default" });
 const products = import.meta.glob<AstroComponentFactory>("./*/Product.astro", { eager: true, import: "default" });
 const posts = import.meta.glob<AstroComponentFactory>("./*/Post.astro", { eager: true, import: "default" });
 const blocks = import.meta.glob<AstroComponentFactory>("./*/blocks/*.astro", { eager: true, import: "default" });
@@ -80,10 +79,6 @@ export function productPageOf(id: string | undefined): AstroComponentFactory | n
 }
 export function postPageOf(id: string | undefined): AstroComponentFactory | null {
 	return id ? (posts[`./${id}/Post.astro`] ?? null) : null;
-}
-
-export function packOf(id: string): Record<string, unknown> | null {
-	return packs[`./${id}/pack.json`] ?? null;
 }
 
 /** Section components of every design, by section type: <id>_<file name in snake case>. */

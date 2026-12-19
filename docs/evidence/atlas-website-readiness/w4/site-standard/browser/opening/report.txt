@@ -1,0 +1,76 @@
+ok   desktop: SSR catalogue usable before world engagement (no world nodes) ({"rows":12,"title":"Tulum","worldNodes":0})
+ok   desktop: complete real-time WebM recorded from navigation ({"file":"recordings/desktop-opening-full.webm","bytes":2776016})
+ok   desktop: opening-start → approach/close-pass/climb-out → opening-end observed ({"eventPhases":["close-pass","climb-out"],"events":["opening-start","viewchange","opening-phase:close-pass","opening-phase:climb-out","opening-end:complete"]})
+ok   desktop: opening is bounded (~15.6s) and finite (15.8s active over 11 frames)
+ok   desktop: opening clock advances with no interior pause (software frame sampling) ({"maxElapsedFreezeMs":0,"elapsedRegressions":0,"activeSamples":11})
+ok   desktop: finite end, camera stays at rest with no idle loop ({"settleDrift":0,"restA":{"x":-994.747,"y":430,"z":-623.085,"headingDeg":104,"pitchDeg":-25},"restB":{"x":-994.747,"y":430,"z":-623.085,"headingDeg":104,"pitchDeg":-25}})
+ok   desktop: real-coordinate opening pins only (count matches coordinate-bearing listings), rise during shot ({"dom":131,"real":131})
+ok   desktop full shot raises no page errors
+ok   390px: complete real-time WebM recorded from navigation ({"file":"recordings/phone-390-opening-full.webm","bytes":1716744})
+ok   390px: opening-start → approach/close-pass/climb-out → opening-end observed ({"eventPhases":["close-pass","climb-out"],"events":["opening-start","viewchange","opening-phase:close-pass","opening-phase:climb-out","opening-end:complete"]})
+ok   390px: opening bounded and finite (15.05s)
+ok   390px: opening clock advances with no interior pause (software frame sampling) ({"maxElapsedFreezeMs":0,"elapsedRegressions":0,"activeSamples":17})
+ok   390px: finite end, camera stays at rest with no idle loop ({"settleDrift":0,"restA":{"x":-954.701,"y":500,"z":-678.007,"headingDeg":104,"pitchDeg":-26},"restB":{"x":-954.701,"y":500,"z":-678.007,"headingDeg":104,"pitchDeg":-26}})
+ok   390px: opening pins match real-coordinate listings only ({"dom":131,"real":131})
+ok   390px full shot raises no page errors
+ok   warm revisit starts the bounded opening (no restore from stored session pose) ({"elapsed":3.655,"duration":15.6,"phase":"approach"})
+ok   warm revisit clip recorded ({"file":"recordings/phone-390-warm-opening.webm","bytes":1313191})
+ok   warm revisit raises no page errors
+ok   desktop: canvas gesture interrupts the opening (opening-interrupted, active false, live) ({"before":"approach","after":{"active":false,"phase":"interrupted","elapsedS":0,"durationS":15.6,"progress":0,"waitingForScenery":false,"held":false,"heldReason":null,"interruptedBy":"pointer","pinProgress":0,"pinsVisible":false,"restView":"city","redirects":0,"paused":false,"reducedMotion":false},"live":true})
+ok   desktop: interrupted pose settles where the gesture left it (no jump to rest/continuation) ({"before":{"x":-3814.976,"y":887.285,"z":-1997.969,"headingDeg":117.0807,"pitchDeg":-17.3974},"after":{"x":-263.492,"y":77.84,"z":-325.237,"headingDeg":104.3647,"pitchDeg":-44.3325},"settled":{"x":-263.492,"y":77.84,"z":-325.237,"headingDeg":104.3647,"pitchDeg":-44.3325}})
+ok   desktop: interruption clip recorded ({"file":"recordings/desktop-opening-interrupt.webm","bytes":2285564})
+ok   desktop: interruption raises no page errors
+ok   phone-390: canvas gesture interrupts the opening (opening-interrupted, active false, live) ({"before":"approach","after":{"active":false,"phase":"interrupted","elapsedS":0,"durationS":15.6,"progress":0,"waitingForScenery":false,"held":false,"heldReason":null,"interruptedBy":"pointer","pinProgress":1,"pinsVisible":true,"restView":"city","redirects":0,"paused":false,"reducedMotion":false},"live":true})
+ok   phone-390: interrupted pose settles where the gesture left it (no jump to rest/continuation) ({"before":{"x":-717.33,"y":225.323,"z":-474.899,"headingDeg":105.0981,"pitchDeg":-29.5869},"after":{"x":-208.918,"y":65.39,"z":-311.003,"headingDeg":99.9817,"pitchDeg":-46.8999},"settled":{"x":-208.918,"y":65.39,"z":-311.003,"headingDeg":99.9817,"pitchDeg":-46.8999}})
+ok   phone-390: interruption clip recorded ({"file":"recordings/phone-390-opening-interrupt.webm","bytes":1191681})
+ok   phone-390: interruption raises no page errors
+ok   desktop-early: selection during opening issues opening-redirect (not a skip/interrupt) ({"before":"approach","after":{"active":true,"phase":"redirect","elapsedS":9.935,"durationS":10.325051347501812,"progress":0.9621840769244946,"waitingForScenery":false,"held":false,"heldReason":null,"interruptedBy":null,"pinProgress":0.8578399999999999,"pinsVisible":true,"restView":"listing","redirects":1,"paused":false,"reducedMotion":false},"events":["opening-start","opening-redirect"]})
+ok   desktop-early: redirected opening continues and ends on its own with one redirect and no interruption ({"afterActive":true,"final":false,"end":true,"redirects":[{"type":"opening-redirect","phase":null,"reason":null,"toView":null,"durationS":null}],"interrupted":false,"events":["opening-start","viewchange","opening-redirect","opening-end:complete","viewchange"]})
+ok   desktop-early: single continuous shot window before/through redirect (clock reset only by redirect path) ({"activeDurationS":10.35,"activeSamples":6,"elapsedRegressions":0,"maxElapsedFreezeMs":0})
+ok   desktop-early: redirect lands on the chosen listing in page state/URL ({"selected":"404-tulum","url":"/explore?town=tulum&sort=name&dev=404-tulum"})
+ok   desktop-early: redirect clip recorded ({"file":"recordings/desktop-opening-early-redirect.webm","bytes":1787392})
+ok   desktop-early: redirect raises no page errors
+ok   desktop-late: selection during opening issues opening-redirect (not a skip/interrupt) ({"before":"close-pass","after":{"active":true,"phase":"redirect","elapsedS":13.578,"durationS":15.6,"progress":0.8703653846146204,"waitingForScenery":false,"held":false,"heldReason":null,"interruptedBy":null,"pinProgress":1,"pinsVisible":true,"restView":"listing","redirects":1,"paused":false,"reducedMotion":false},"events":["opening-start","opening-phase","opening-redirect"]})
+ok   desktop-late: redirected opening continues and ends on its own with one redirect and no interruption ({"afterActive":true,"final":false,"end":true,"redirects":[{"type":"opening-redirect","phase":null,"reason":null,"toView":null,"durationS":null}],"interrupted":false,"events":["opening-start","viewchange","opening-phase:close-pass","opening-redirect","opening-end:complete","viewchange"]})
+ok   desktop-late: single continuous shot window before/through redirect (clock reset only by redirect path) ({"activeDurationS":14.16,"activeSamples":11,"elapsedRegressions":0,"maxElapsedFreezeMs":0})
+ok   desktop-late: redirect lands on the chosen listing in page state/URL ({"selected":"404-tulum","url":"/explore?town=tulum&sort=name&dev=404-tulum"})
+ok   desktop-late: redirect clip recorded ({"file":"recordings/desktop-opening-late-redirect.webm","bytes":2235963})
+ok   desktop-late: redirect raises no page errors
+ok   phone-390-early: selection during opening issues opening-redirect (not a skip/interrupt) ({"before":"approach","after":{"active":true,"phase":"redirect","elapsedS":9.4,"durationS":9.571200056188085,"progress":0.9820607598649999,"waitingForScenery":false,"held":false,"heldReason":null,"interruptedBy":null,"pinProgress":1,"pinsVisible":true,"restView":"listing","redirects":1,"paused":false,"reducedMotion":false},"events":["opening-start","opening-redirect"]})
+ok   phone-390-early: redirected opening continues and ends on its own with one redirect and no interruption ({"afterActive":true,"final":false,"end":true,"redirects":[{"type":"opening-redirect","phase":null,"reason":null,"toView":null,"durationS":null}],"interrupted":false,"events":["opening-start","viewchange","opening-redirect","opening-end:complete","viewchange"]})
+ok   phone-390-early: single continuous shot window before/through redirect (clock reset only by redirect path) ({"activeDurationS":9.43,"activeSamples":8,"elapsedRegressions":0,"maxElapsedFreezeMs":0})
+ok   phone-390-early: redirect lands on the chosen listing in page state/URL ({"selected":"404-tulum","url":"/explore?town=tulum&sort=name&dev=404-tulum"})
+ok   phone-390-early: redirect clip recorded ({"file":"recordings/phone-390-opening-early-redirect.webm","bytes":576866})
+ok   phone-390-early: redirect raises no page errors
+ok   phone-390-late: selection during opening issues opening-redirect (not a skip/interrupt) ({"before":"close-pass","after":{"active":true,"phase":"redirect","elapsedS":12.266,"durationS":15.6,"progress":0.78625,"waitingForScenery":false,"held":false,"heldReason":null,"interruptedBy":null,"pinProgress":1,"pinsVisible":true,"restView":"listing","redirects":1,"paused":false,"reducedMotion":false},"events":["opening-start","opening-phase","opening-redirect"]})
+ok   phone-390-late: redirected opening continues and ends on its own with one redirect and no interruption ({"afterActive":true,"final":false,"end":true,"redirects":[{"type":"opening-redirect","phase":null,"reason":null,"toView":null,"durationS":null}],"interrupted":false,"events":["opening-start","viewchange","opening-phase:close-pass","opening-redirect","opening-end:complete","viewchange"]})
+ok   phone-390-late: single continuous shot window before/through redirect (clock reset only by redirect path) ({"activeDurationS":14.89,"activeSamples":15,"elapsedRegressions":0,"maxElapsedFreezeMs":0})
+ok   phone-390-late: redirect lands on the chosen listing in page state/URL ({"selected":"404-tulum","url":"/explore?town=tulum&sort=name&dev=404-tulum"})
+ok   phone-390-late: redirect clip recorded ({"file":"recordings/phone-390-opening-late-redirect.webm","bytes":1122244})
+ok   phone-390-late: redirect raises no page errors
+ok   reduced motion: settled composition immediately (no active opening) (null)
+ok   reduced motion: no opening phase observed in telemetry ([])
+ok   reduced motion: camera stays still over >0.8s (no automatic travel/sway) ({"samples":10,"spanMs":8150,"spread":0})
+ok   reduced-motion clip recorded ({"file":"recordings/phone-390-reduced-motion.webm","bytes":384960})
+ok   reduced motion raises no page errors
+ok   hidden tab: page visibility state driven and detected while opening ({"before":{"hidden":false,"active":true},"hidden":{"hidden":true,"vis":"hidden","tab":"true"}})
+ok   hidden tab: opening clock pauses while hidden (no elapsed travel) ({"elapsed1":5.282,"elapsed2":5.282,"paused":true})
+ok   hidden tab: zero WebGL draw calls while hidden ({"hidden1":{"draws":140,"drawsHidden":0},"hidden2":{"draws":140,"drawsHidden":0}})
+ok   hidden tab: pose held during hidden interval ({"hidden1":{"x":-3915.046,"y":908.693,"z":-2066.778,"headingDeg":117.4371,"pitchDeg":-17.305},"hidden2":{"x":-3915.046,"y":908.693,"z":-2066.778,"headingDeg":117.4371,"pitchDeg":-17.305}})
+ok   visible again: opening resumes from paused time (no replay) and rendering continues ({"elapsedHidden":5.282,"elapsedResumed":8.566,"drawsBefore":140,"drawsAfter":389,"active":true})
+ok   hidden-tab clip recorded ({"file":"recordings/desktop-hidden-tab.webm","bytes":1217497})
+ok   hidden tab raises no page errors
+ok   network stall: opening reaches the scenery gate and holds the broader view ({"live":true,"status":"loading","waiting":true,"phase":"approach"})
+ok   network stall: gate pose held (opening clock frozen) while scenery loads ({"e1":6.08,"e2":6.08,"active":true,"pose1":{"x":-905.934,"y":243.212,"z":-536.727,"headingDeg":106.2751,"pitchDeg":-25.709},"pose2":{"x":-905.934,"y":243.212,"z":-536.727,"headingDeg":106.2751,"pitchDeg":-25.709}})
+ok   network stall: after loading, shot either resumes to a finite climb-out rest or holds the same coherent gate view (never flies into missing scenery) ({"eventPhases":[],"endedNormally":false,"heldCoherently":true,"heldEvent":{"type":"opening-held","phase":"approach","reason":"failed-priority","toView":null,"durationS":null},"finalOpening":{"active":false,"phase":"held","elapsedS":15.6,"durationS":15.6,"progress":1,"waitingForScenery":false,"held":true,"heldReason":"failed-priority","interruptedBy":null,"pinProgress":0,"pinsVisible":false,"restView":"city","redirects":0,"paused":false,"reducedMotion":false},"status":"ready","poseDelta":0})
+ok   network stall: no clock jump, replay or page error during hold/resume ({"elapsedRegressions":0,"errors":[]})
+ok   stall clip recorded ({"file":"recordings/desktop-stall-hold.webm","bytes":1860593})
+ok   stall/failure: opening holds or stops at the coherent broader view (never flies into missing ground) ({"opening":{"active":false,"held":true,"heldReason":"failed-priority","phase":"held","elapsedS":7.538},"failed":28,"degraded":"true"})
+ok   stall/failure: catalogue remains usable while held (rows=12)
+ok   stall/failure: visible, unobscured Retry notice ({"retry":{"visible":true,"left":611,"top":440},"hit":true,"text":"28 sectors failed to load — holding the broader view"})
+ok   stall/failure: Retry recovers coverage ({"before":0,"after":56,"status":"complete","failed":[]})
+ok   stall/failure: Retry does not replay the opening/reveal ({"active":false,"phase":"held","elapsedS":15.6,"durationS":15.6,"progress":1,"waitingForScenery":false,"held":true,"heldReason":"failed-priority","interruptedBy":null,"pinProgress":0,"pinsVisible":false,"restView":"city","redirects":0,"paused":false,"reducedMotion":false})
+ok   stall/failure raises no page errors
+ok   stall/failure clip recorded ({"file":"recordings/desktop-stall-failure-retry.webm","bytes":2294771})
+
+W3 opening: 74/74 passed, 0 failed

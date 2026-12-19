@@ -1,5 +1,6 @@
 ---
-// The pages collection's "/{slug}" pattern gives the Home page this URL, but it
-// renders at "/". Keep the query string so signed preview links still work.
+// Historical URL: the old CMS `pages` collection served the home entry at `/home`, and that
+// redirect is kept so existing links and preview links still land on `/`. Pages are code now
+// (SITE-STANDARD rule 1); the home page itself is src/designs/atlas/pages/Home.astro.
 return Astro.redirect(`/${Astro.url.search}`, 301);
 ---

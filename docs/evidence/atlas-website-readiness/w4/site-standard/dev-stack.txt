@@ -1,0 +1,20 @@
+== dev stack 2026-12-19T04:46:54Z
+http://127.0.0.1:4349/ -> 200
+http://127.0.0.1:4349/map -> 200
+http://127.0.0.1:4348/ -> 200
+http://127.0.0.1:4348/es/map -> 200
+http://127.0.0.1:4348/listings/muwan -> 200
+http://127.0.0.1:4348/towns/tulum -> 200
+
+== shim collections (row counts)
+listings: entries 0 hasMore None cursor False
+places: entries 0 hasMore None cursor False
+signals: entries 0 hasMore None cursor False
+datasets: entries 0 hasMore None cursor False
+
+== shim non-collection entries (must be empty/no rows)
+pages: {"success":false,"error":"not found"}
+theme: {"success":false,"error":"not found"}
+code: {"success":false,"error":"not found"}
+menus: {"success":false,"error":"not found"}
+site_settings: {"success":false,"error":"not found"}

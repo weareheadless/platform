@@ -1,0 +1,3557 @@
+{
+  "at": "2026-12-19T04:51:17.918Z",
+  "base": "http://127.0.0.1:4348",
+  "total": 406,
+  "passed": 406,
+  "failed": 0,
+  "evidence": {
+    "layout": {
+      "desktop-1280x800 /explore?town=tulum&sort=name": {
+        "vw": 1280,
+        "ih": 800,
+        "scrollWidth": 1280,
+        "overflow": 0,
+        "h1": 1,
+        "lang": "en",
+        "rows": 12,
+        "total": "145",
+        "hasCe": true,
+        "interactiveCount": 37,
+        "clipped": [],
+        "smallButtons": [],
+        "stage": {
+          "top": 67,
+          "h": 733,
+          "bottom": 800
+        },
+        "toggle": {
+          "hidden": false,
+          "visible": false,
+          "expanded": "true",
+          "controls": "ce-sheet-body",
+          "rect": {
+            "y": 0,
+            "h": 0,
+            "w": 0
+          }
+        },
+        "body": {
+          "hidden": false,
+          "visible": false
+        },
+        "sheet": "open",
+        "readyClass": true
+      },
+      "desktop-1280x800 /es/explore?town=tulum&dev=muwan&sort=name": {
+        "vw": 1280,
+        "ih": 800,
+        "scrollWidth": 1280,
+        "overflow": 0,
+        "h1": 1,
+        "lang": "es",
+        "rows": 12,
+        "total": "145",
+        "hasCe": true,
+        "interactiveCount": 38,
+        "clipped": [],
+        "smallButtons": [],
+        "stage": {
+          "top": 67,
+          "h": 733,
+          "bottom": 800
+        },
+        "toggle": {
+          "hidden": false,
+          "visible": false,
+          "expanded": "true",
+          "controls": "ce-sheet-body",
+          "rect": {
+            "y": 0,
+            "h": 0,
+            "w": 0
+          }
+        },
+        "body": {
+          "hidden": false,
+          "visible": false
+        },
+        "sheet": "open",
+        "readyClass": true
+      },
+      "desktop-1280x800 /explore?city=tulum": {
+        "vw": 1280,
+        "ih": 800,
+        "scrollWidth": 1280,
+        "overflow": 0,
+        "h1": 1,
+        "lang": "en",
+        "rows": 12,
+        "total": "145",
+        "hasCe": true,
+        "interactiveCount": 37,
+        "clipped": [],
+        "smallButtons": [],
+        "stage": {
+          "top": 67,
+          "h": 733,
+          "bottom": 800
+        },
+        "toggle": {
+          "hidden": false,
+          "visible": false,
+          "expanded": "true",
+          "controls": "ce-sheet-body",
+          "rect": {
+            "y": 0,
+            "h": 0,
+            "w": 0
+          }
+        },
+        "body": {
+          "hidden": false,
+          "visible": false
+        },
+        "sheet": "open",
+        "readyClass": true
+      },
+      "desktop-1280x800 /explore": {
+        "vw": 1280,
+        "ih": 800,
+        "scrollWidth": 1280,
+        "overflow": 0,
+        "h1": 1,
+        "lang": "en",
+        "rows": 0,
+        "total": null,
+        "hasCe": false,
+        "interactiveCount": 0,
+        "clipped": [],
+        "smallButtons": [],
+        "stage": null,
+        "toggle": null,
+        "body": null,
+        "sheet": null,
+        "readyClass": false
+      },
+      "desktop-1280x800 /es/explore": {
+        "vw": 1280,
+        "ih": 800,
+        "scrollWidth": 1280,
+        "overflow": 0,
+        "h1": 1,
+        "lang": "es",
+        "rows": 0,
+        "total": null,
+        "hasCe": false,
+        "interactiveCount": 0,
+        "clipped": [],
+        "smallButtons": [],
+        "stage": null,
+        "toggle": null,
+        "body": null,
+        "sheet": null,
+        "readyClass": false
+      },
+      "desktop-1280x800 /explore?town=tulum&neighbourhood=Aldea%20Zama&sort=name&page=1": {
+        "vw": 1280,
+        "ih": 800,
+        "scrollWidth": 1280,
+        "overflow": 0,
+        "h1": 1,
+        "lang": "en",
+        "rows": 12,
+        "total": "20",
+        "hasCe": true,
+        "interactiveCount": 38,
+        "clipped": [],
+        "smallButtons": [],
+        "stage": {
+          "top": 67,
+          "h": 733,
+          "bottom": 800
+        },
+        "toggle": {
+          "hidden": false,
+          "visible": false,
+          "expanded": "true",
+          "controls": "ce-sheet-body",
+          "rect": {
+            "y": 0,
+            "h": 0,
+            "w": 0
+          }
+        },
+        "body": {
+          "hidden": false,
+          "visible": false
+        },
+        "sheet": "open",
+        "readyClass": true
+      },
+      "phone-390x844 /explore?town=tulum&sort=name": {
+        "vw": 390,
+        "ih": 844,
+        "scrollWidth": 390,
+        "overflow": 0,
+        "h1": 1,
+        "lang": "en",
+        "rows": 12,
+        "total": "145",
+        "hasCe": true,
+        "interactiveCount": 38,
+        "clipped": [],
+        "smallButtons": [],
+        "stage": {
+          "top": 59,
+          "h": 363,
+          "bottom": 422
+        },
+        "toggle": {
+          "hidden": false,
+          "visible": true,
+          "expanded": "true",
+          "controls": "ce-sheet-body",
+          "rect": {
+            "y": 463,
+            "h": 46,
+            "w": 390
+          }
+        },
+        "body": {
+          "hidden": false,
+          "visible": true
+        },
+        "sheet": "open",
+        "readyClass": true
+      },
+      "phone-390x844 /es/explore?town=tulum&dev=muwan&sort=name": {
+        "vw": 390,
+        "ih": 844,
+        "scrollWidth": 390,
+        "overflow": 0,
+        "h1": 1,
+        "lang": "es",
+        "rows": 12,
+        "total": "145",
+        "hasCe": true,
+        "interactiveCount": 39,
+        "clipped": [],
+        "smallButtons": [],
+        "stage": {
+          "top": 59,
+          "h": 363,
+          "bottom": 422
+        },
+        "toggle": {
+          "hidden": false,
+          "visible": true,
+          "expanded": "true",
+          "controls": "ce-sheet-body",
+          "rect": {
+            "y": 463,
+            "h": 46,
+            "w": 390
+          }
+        },
+        "body": {
+          "hidden": false,
+          "visible": true
+        },
+        "sheet": "open",
+        "readyClass": true
+      },
+      "phone-390x844 /explore?city=tulum": {
+        "vw": 390,
+        "ih": 844,
+        "scrollWidth": 390,
+        "overflow": 0,
+        "h1": 1,
+        "lang": "en",
+        "rows": 12,
+        "total": "145",
+        "hasCe": true,
+        "interactiveCount": 38,
+        "clipped": [],
+        "smallButtons": [],
+        "stage": {
+          "top": 59,
+          "h": 363,
+          "bottom": 422
+        },
+        "toggle": {
+          "hidden": false,
+          "visible": true,
+          "expanded": "true",
+          "controls": "ce-sheet-body",
+          "rect": {
+            "y": 463,
+            "h": 46,
+            "w": 390
+          }
+        },
+        "body": {
+          "hidden": false,
+          "visible": true
+        },
+        "sheet": "open",
+        "readyClass": true
+      },
+      "phone-390x844 /explore": {
+        "vw": 390,
+        "ih": 844,
+        "scrollWidth": 390,
+        "overflow": 0,
+        "h1": 1,
+        "lang": "en",
+        "rows": 0,
+        "total": null,
+        "hasCe": false,
+        "interactiveCount": 0,
+        "clipped": [],
+        "smallButtons": [],
+        "stage": null,
+        "toggle": null,
+        "body": null,
+        "sheet": null,
+        "readyClass": false
+      },
+      "phone-390x844 /es/explore": {
+        "vw": 390,
+        "ih": 844,
+        "scrollWidth": 390,
+        "overflow": 0,
+        "h1": 1,
+        "lang": "es",
+        "rows": 0,
+        "total": null,
+        "hasCe": false,
+        "interactiveCount": 0,
+        "clipped": [],
+        "smallButtons": [],
+        "stage": null,
+        "toggle": null,
+        "body": null,
+        "sheet": null,
+        "readyClass": false
+      },
+      "phone-390x844 /explore?town=tulum&neighbourhood=Aldea%20Zama&sort=name&page=1": {
+        "vw": 390,
+        "ih": 844,
+        "scrollWidth": 390,
+        "overflow": 0,
+        "h1": 1,
+        "lang": "en",
+        "rows": 12,
+        "total": "20",
+        "hasCe": true,
+        "interactiveCount": 39,
+        "clipped": [],
+        "smallButtons": [],
+        "stage": {
+          "top": 59,
+          "h": 363,
+          "bottom": 422
+        },
+        "toggle": {
+          "hidden": false,
+          "visible": true,
+          "expanded": "true",
+          "controls": "ce-sheet-body",
+          "rect": {
+            "y": 463,
+            "h": 46,
+            "w": 390
+          }
+        },
+        "body": {
+          "hidden": false,
+          "visible": true
+        },
+        "sheet": "open",
+        "readyClass": true
+      },
+      "narrow-320x568 /explore?town=tulum&sort=name": {
+        "vw": 320,
+        "ih": 568,
+        "scrollWidth": 320,
+        "overflow": 0,
+        "h1": 1,
+        "lang": "en",
+        "rows": 12,
+        "total": "145",
+        "hasCe": true,
+        "interactiveCount": 38,
+        "clipped": [],
+        "smallButtons": [],
+        "stage": {
+          "top": 59,
+          "h": 270,
+          "bottom": 329
+        },
+        "toggle": {
+          "hidden": false,
+          "visible": true,
+          "expanded": "true",
+          "controls": "ce-sheet-body",
+          "rect": {
+            "y": 370,
+            "h": 46,
+            "w": 320
+          }
+        },
+        "body": {
+          "hidden": false,
+          "visible": true
+        },
+        "sheet": "open",
+        "readyClass": true
+      },
+      "narrow-320x568 /es/explore?town=tulum&dev=muwan&sort=name": {
+        "vw": 320,
+        "ih": 568,
+        "scrollWidth": 320,
+        "overflow": 0,
+        "h1": 1,
+        "lang": "es",
+        "rows": 12,
+        "total": "145",
+        "hasCe": true,
+        "interactiveCount": 39,
+        "clipped": [],
+        "smallButtons": [],
+        "stage": {
+          "top": 59,
+          "h": 270,
+          "bottom": 329
+        },
+        "toggle": {
+          "hidden": false,
+          "visible": true,
+          "expanded": "true",
+          "controls": "ce-sheet-body",
+          "rect": {
+            "y": 370,
+            "h": 46,
+            "w": 320
+          }
+        },
+        "body": {
+          "hidden": false,
+          "visible": true
+        },
+        "sheet": "open",
+        "readyClass": true
+      },
+      "narrow-320x568 /explore?city=tulum": {
+        "vw": 320,
+        "ih": 568,
+        "scrollWidth": 320,
+        "overflow": 0,
+        "h1": 1,
+        "lang": "en",
+        "rows": 12,
+        "total": "145",
+        "hasCe": true,
+        "interactiveCount": 38,
+        "clipped": [],
+        "smallButtons": [],
+        "stage": {
+          "top": 59,
+          "h": 270,
+          "bottom": 329
+        },
+        "toggle": {
+          "hidden": false,
+          "visible": true,
+          "expanded": "true",
+          "controls": "ce-sheet-body",
+          "rect": {
+            "y": 370,
+            "h": 46,
+            "w": 320
+          }
+        },
+        "body": {
+          "hidden": false,
+          "visible": true
+        },
+        "sheet": "open",
+        "readyClass": true
+      },
+      "narrow-320x568 /explore": {
+        "vw": 320,
+        "ih": 568,
+        "scrollWidth": 320,
+        "overflow": 0,
+        "h1": 1,
+        "lang": "en",
+        "rows": 0,
+        "total": null,
+        "hasCe": false,
+        "interactiveCount": 0,
+        "clipped": [],
+        "smallButtons": [],
+        "stage": null,
+        "toggle": null,
+        "body": null,
+        "sheet": null,
+        "readyClass": false
+      },
+      "narrow-320x568 /es/explore": {
+        "vw": 320,
+        "ih": 568,
+        "scrollWidth": 320,
+        "overflow": 0,
+        "h1": 1,
+        "lang": "es",
+        "rows": 0,
+        "total": null,
+        "hasCe": false,
+        "interactiveCount": 0,
+        "clipped": [],
+        "smallButtons": [],
+        "stage": null,
+        "toggle": null,
+        "body": null,
+        "sheet": null,
+        "readyClass": false
+      },
+      "narrow-320x568 /explore?town=tulum&neighbourhood=Aldea%20Zama&sort=name&page=1": {
+        "vw": 320,
+        "ih": 568,
+        "scrollWidth": 320,
+        "overflow": 0,
+        "h1": 1,
+        "lang": "en",
+        "rows": 12,
+        "total": "20",
+        "hasCe": true,
+        "interactiveCount": 39,
+        "clipped": [],
+        "smallButtons": [],
+        "stage": {
+          "top": 59,
+          "h": 270,
+          "bottom": 329
+        },
+        "toggle": {
+          "hidden": false,
+          "visible": true,
+          "expanded": "true",
+          "controls": "ce-sheet-body",
+          "rect": {
+            "y": 370,
+            "h": 46,
+            "w": 320
+          }
+        },
+        "body": {
+          "hidden": false,
+          "visible": true
+        },
+        "sheet": "open",
+        "readyClass": true
+      },
+      "short-568x320 /explore?town=tulum&sort=name": {
+        "vw": 568,
+        "ih": 320,
+        "scrollWidth": 568,
+        "overflow": 0,
+        "h1": 1,
+        "lang": "en",
+        "rows": 12,
+        "total": "145",
+        "hasCe": true,
+        "interactiveCount": 38,
+        "clipped": [],
+        "smallButtons": [],
+        "stage": {
+          "top": 59,
+          "h": 170,
+          "bottom": 229
+        },
+        "toggle": {
+          "hidden": false,
+          "visible": true,
+          "expanded": "true",
+          "controls": "ce-sheet-body",
+          "rect": {
+            "y": 270,
+            "h": 46,
+            "w": 568
+          }
+        },
+        "body": {
+          "hidden": false,
+          "visible": true
+        },
+        "sheet": "open",
+        "readyClass": true
+      },
+      "short-568x320 /es/explore?town=tulum&dev=muwan&sort=name": {
+        "vw": 568,
+        "ih": 320,
+        "scrollWidth": 568,
+        "overflow": 0,
+        "h1": 1,
+        "lang": "es",
+        "rows": 12,
+        "total": "145",
+        "hasCe": true,
+        "interactiveCount": 39,
+        "clipped": [],
+        "smallButtons": [],
+        "stage": {
+          "top": 59,
+          "h": 170,
+          "bottom": 229
+        },
+        "toggle": {
+          "hidden": false,
+          "visible": true,
+          "expanded": "true",
+          "controls": "ce-sheet-body",
+          "rect": {
+            "y": 270,
+            "h": 46,
+            "w": 568
+          }
+        },
+        "body": {
+          "hidden": false,
+          "visible": true
+        },
+        "sheet": "open",
+        "readyClass": true
+      },
+      "short-568x320 /explore?city=tulum": {
+        "vw": 568,
+        "ih": 320,
+        "scrollWidth": 568,
+        "overflow": 0,
+        "h1": 1,
+        "lang": "en",
+        "rows": 12,
+        "total": "145",
+        "hasCe": true,
+        "interactiveCount": 38,
+        "clipped": [],
+        "smallButtons": [],
+        "stage": {
+          "top": 59,
+          "h": 170,
+          "bottom": 229
+        },
+        "toggle": {
+          "hidden": false,
+          "visible": true,
+          "expanded": "true",
+          "controls": "ce-sheet-body",
+          "rect": {
+            "y": 270,
+            "h": 46,
+            "w": 568
+          }
+        },
+        "body": {
+          "hidden": false,
+          "visible": true
+        },
+        "sheet": "open",
+        "readyClass": true
+      },
+      "short-568x320 /explore": {
+        "vw": 568,
+        "ih": 320,
+        "scrollWidth": 568,
+        "overflow": 0,
+        "h1": 1,
+        "lang": "en",
+        "rows": 0,
+        "total": null,
+        "hasCe": false,
+        "interactiveCount": 0,
+        "clipped": [],
+        "smallButtons": [],
+        "stage": null,
+        "toggle": null,
+        "body": null,
+        "sheet": null,
+        "readyClass": false
+      },
+      "short-568x320 /es/explore": {
+        "vw": 568,
+        "ih": 320,
+        "scrollWidth": 568,
+        "overflow": 0,
+        "h1": 1,
+        "lang": "es",
+        "rows": 0,
+        "total": null,
+        "hasCe": false,
+        "interactiveCount": 0,
+        "clipped": [],
+        "smallButtons": [],
+        "stage": null,
+        "toggle": null,
+        "body": null,
+        "sheet": null,
+        "readyClass": false
+      },
+      "short-568x320 /explore?town=tulum&neighbourhood=Aldea%20Zama&sort=name&page=1": {
+        "vw": 568,
+        "ih": 320,
+        "scrollWidth": 568,
+        "overflow": 0,
+        "h1": 1,
+        "lang": "en",
+        "rows": 12,
+        "total": "20",
+        "hasCe": true,
+        "interactiveCount": 39,
+        "clipped": [],
+        "smallButtons": [],
+        "stage": {
+          "top": 59,
+          "h": 170,
+          "bottom": 229
+        },
+        "toggle": {
+          "hidden": false,
+          "visible": true,
+          "expanded": "true",
+          "controls": "ce-sheet-body",
+          "rect": {
+            "y": 270,
+            "h": 46,
+            "w": 568
+          }
+        },
+        "body": {
+          "hidden": false,
+          "visible": true
+        },
+        "sheet": "open",
+        "readyClass": true
+      },
+      "landscape-844x390 /explore?town=tulum&sort=name": {
+        "vw": 844,
+        "ih": 390,
+        "scrollWidth": 844,
+        "overflow": 0,
+        "h1": 1,
+        "lang": "en",
+        "rows": 12,
+        "total": "145",
+        "hasCe": true,
+        "interactiveCount": 38,
+        "clipped": [],
+        "smallButtons": [],
+        "stage": {
+          "top": 59,
+          "h": 270,
+          "bottom": 329
+        },
+        "toggle": {
+          "hidden": false,
+          "visible": true,
+          "expanded": "true",
+          "controls": "ce-sheet-body",
+          "rect": {
+            "y": 370,
+            "h": 46,
+            "w": 844
+          }
+        },
+        "body": {
+          "hidden": false,
+          "visible": true
+        },
+        "sheet": "open",
+        "readyClass": true
+      },
+      "landscape-844x390 /es/explore?town=tulum&dev=muwan&sort=name": {
+        "vw": 844,
+        "ih": 390,
+        "scrollWidth": 844,
+        "overflow": 0,
+        "h1": 1,
+        "lang": "es",
+        "rows": 12,
+        "total": "145",
+        "hasCe": true,
+        "interactiveCount": 39,
+        "clipped": [],
+        "smallButtons": [],
+        "stage": {
+          "top": 59,
+          "h": 270,
+          "bottom": 329
+        },
+        "toggle": {
+          "hidden": false,
+          "visible": true,
+          "expanded": "true",
+          "controls": "ce-sheet-body",
+          "rect": {
+            "y": 370,
+            "h": 46,
+            "w": 844
+          }
+        },
+        "body": {
+          "hidden": false,
+          "visible": true
+        },
+        "sheet": "open",
+        "readyClass": true
+      },
+      "landscape-844x390 /explore?city=tulum": {
+        "vw": 844,
+        "ih": 390,
+        "scrollWidth": 844,
+        "overflow": 0,
+        "h1": 1,
+        "lang": "en",
+        "rows": 12,
+        "total": "145",
+        "hasCe": true,
+        "interactiveCount": 38,
+        "clipped": [],
+        "smallButtons": [],
+        "stage": {
+          "top": 59,
+          "h": 270,
+          "bottom": 329
+        },
+        "toggle": {
+          "hidden": false,
+          "visible": true,
+          "expanded": "true",
+          "controls": "ce-sheet-body",
+          "rect": {
+            "y": 370,
+            "h": 46,
+            "w": 844
+          }
+        },
+        "body": {
+          "hidden": false,
+          "visible": true
+        },
+        "sheet": "open",
+        "readyClass": true
+      },
+      "landscape-844x390 /explore": {
+        "vw": 844,
+        "ih": 390,
+        "scrollWidth": 844,
+        "overflow": 0,
+        "h1": 1,
+        "lang": "en",
+        "rows": 0,
+        "total": null,
+        "hasCe": false,
+        "interactiveCount": 0,
+        "clipped": [],
+        "smallButtons": [],
+        "stage": null,
+        "toggle": null,
+        "body": null,
+        "sheet": null,
+        "readyClass": false
+      },
+      "landscape-844x390 /es/explore": {
+        "vw": 844,
+        "ih": 390,
+        "scrollWidth": 844,
+        "overflow": 0,
+        "h1": 1,
+        "lang": "es",
+        "rows": 0,
+        "total": null,
+        "hasCe": false,
+        "interactiveCount": 0,
+        "clipped": [],
+        "smallButtons": [],
+        "stage": null,
+        "toggle": null,
+        "body": null,
+        "sheet": null,
+        "readyClass": false
+      },
+      "landscape-844x390 /explore?town=tulum&neighbourhood=Aldea%20Zama&sort=name&page=1": {
+        "vw": 844,
+        "ih": 390,
+        "scrollWidth": 844,
+        "overflow": 0,
+        "h1": 1,
+        "lang": "en",
+        "rows": 12,
+        "total": "20",
+        "hasCe": true,
+        "interactiveCount": 39,
+        "clipped": [],
+        "smallButtons": [],
+        "stage": {
+          "top": 59,
+          "h": 270,
+          "bottom": 329
+        },
+        "toggle": {
+          "hidden": false,
+          "visible": true,
+          "expanded": "true",
+          "controls": "ce-sheet-body",
+          "rect": {
+            "y": 370,
+            "h": 46,
+            "w": 844
+          }
+        },
+        "body": {
+          "hidden": false,
+          "visible": true
+        },
+        "sheet": "open",
+        "readyClass": true
+      },
+      "tablet-768x1024 /explore?town=tulum&sort=name": {
+        "vw": 768,
+        "ih": 1024,
+        "scrollWidth": 768,
+        "overflow": 0,
+        "h1": 1,
+        "lang": "en",
+        "rows": 12,
+        "total": "145",
+        "hasCe": true,
+        "interactiveCount": 38,
+        "clipped": [],
+        "smallButtons": [],
+        "stage": {
+          "top": 59,
+          "h": 440,
+          "bottom": 499
+        },
+        "toggle": {
+          "hidden": false,
+          "visible": true,
+          "expanded": "true",
+          "controls": "ce-sheet-body",
+          "rect": {
+            "y": 540,
+            "h": 46,
+            "w": 768
+          }
+        },
+        "body": {
+          "hidden": false,
+          "visible": true
+        },
+        "sheet": "open",
+        "readyClass": true
+      },
+      "tablet-768x1024 /es/explore?town=tulum&dev=muwan&sort=name": {
+        "vw": 768,
+        "ih": 1024,
+        "scrollWidth": 768,
+        "overflow": 0,
+        "h1": 1,
+        "lang": "es",
+        "rows": 12,
+        "total": "145",
+        "hasCe": true,
+        "interactiveCount": 39,
+        "clipped": [],
+        "smallButtons": [],
+        "stage": {
+          "top": 59,
+          "h": 440,
+          "bottom": 499
+        },
+        "toggle": {
+          "hidden": false,
+          "visible": true,
+          "expanded": "true",
+          "controls": "ce-sheet-body",
+          "rect": {
+            "y": 540,
+            "h": 46,
+            "w": 768
+          }
+        },
+        "body": {
+          "hidden": false,
+          "visible": true
+        },
+        "sheet": "open",
+        "readyClass": true
+      },
+      "tablet-768x1024 /explore?city=tulum": {
+        "vw": 768,
+        "ih": 1024,
+        "scrollWidth": 768,
+        "overflow": 0,
+        "h1": 1,
+        "lang": "en",
+        "rows": 12,
+        "total": "145",
+        "hasCe": true,
+        "interactiveCount": 38,
+        "clipped": [],
+        "smallButtons": [],
+        "stage": {
+          "top": 59,
+          "h": 440,
+          "bottom": 499
+        },
+        "toggle": {
+          "hidden": false,
+          "visible": true,
+          "expanded": "true",
+          "controls": "ce-sheet-body",
+          "rect": {
+            "y": 540,
+            "h": 46,
+            "w": 768
+          }
+        },
+        "body": {
+          "hidden": false,
+          "visible": true
+        },
+        "sheet": "open",
+        "readyClass": true
+      },
+      "tablet-768x1024 /explore": {
+        "vw": 768,
+        "ih": 1024,
+        "scrollWidth": 768,
+        "overflow": 0,
+        "h1": 1,
+        "lang": "en",
+        "rows": 0,
+        "total": null,
+        "hasCe": false,
+        "interactiveCount": 0,
+        "clipped": [],
+        "smallButtons": [],
+        "stage": null,
+        "toggle": null,
+        "body": null,
+        "sheet": null,
+        "readyClass": false
+      },
+      "tablet-768x1024 /es/explore": {
+        "vw": 768,
+        "ih": 1024,
+        "scrollWidth": 768,
+        "overflow": 0,
+        "h1": 1,
+        "lang": "es",
+        "rows": 0,
+        "total": null,
+        "hasCe": false,
+        "interactiveCount": 0,
+        "clipped": [],
+        "smallButtons": [],
+        "stage": null,
+        "toggle": null,
+        "body": null,
+        "sheet": null,
+        "readyClass": false
+      },
+      "tablet-768x1024 /explore?town=tulum&neighbourhood=Aldea%20Zama&sort=name&page=1": {
+        "vw": 768,
+        "ih": 1024,
+        "scrollWidth": 768,
+        "overflow": 0,
+        "h1": 1,
+        "lang": "en",
+        "rows": 12,
+        "total": "20",
+        "hasCe": true,
+        "interactiveCount": 39,
+        "clipped": [],
+        "smallButtons": [],
+        "stage": {
+          "top": 59,
+          "h": 440,
+          "bottom": 499
+        },
+        "toggle": {
+          "hidden": false,
+          "visible": true,
+          "expanded": "true",
+          "controls": "ce-sheet-body",
+          "rect": {
+            "y": 540,
+            "h": 46,
+            "w": 768
+          }
+        },
+        "body": {
+          "hidden": false,
+          "visible": true
+        },
+        "sheet": "open",
+        "readyClass": true
+      }
+    },
+    "reducedMotion": {
+      "match": true,
+      "ceTransition": "1e-05s",
+      "toggleTransition": "1e-05s",
+      "chevronTransition": "1e-05s",
+      "hasSafeAreaRules": true,
+      "hasReducedMotionRules": true,
+      "computed": {
+        "crumbs": {
+          "paddingLeft": "16px",
+          "paddingRight": "16px",
+          "paddingBottom": "8px",
+          "transitionDuration": "1e-05s",
+          "animationDuration": "1e-05s"
+        },
+        "subject": {
+          "paddingLeft": "16px",
+          "paddingRight": "16px",
+          "paddingBottom": "14px",
+          "transitionDuration": "1e-05s",
+          "animationDuration": "1e-05s"
+        },
+        "browser": {
+          "paddingLeft": "16px",
+          "paddingRight": "16px",
+          "paddingBottom": "16px",
+          "transitionDuration": "1e-05s",
+          "animationDuration": "1e-05s"
+        },
+        "geo": {
+          "paddingLeft": "16px",
+          "paddingRight": "16px",
+          "paddingBottom": "18px",
+          "transitionDuration": "1e-05s",
+          "animationDuration": "1e-05s"
+        }
+      }
+    },
+    "focusBefore": [
+      "A.ca-skip",
+      "A.ca-wordmark",
+      "A.ca-lang",
+      "SUMMARY.ca-drawer__toggle",
+      "BUTTON.ce__btn ce__btn--world",
+      "A.ce__stage-link ca-mono",
+      "A.",
+      "A.",
+      "BUTTON.ce__sheet-toggle",
+      "SELECT.ce__input",
+      "SELECT.ce__input",
+      "SELECT.ce__input",
+      "SELECT.ce__input",
+      "SELECT.ce__input",
+      "SELECT.ce__input",
+      "BUTTON.ce__btn ce__btn--solid",
+      "A.ce__btn ce__btn--ghost",
+      "A.ce__row-select",
+      "A.ce__card-detail ca-mono",
+      "A.ce__row-select",
+      "A.ce__card-detail ca-mono",
+      "A.ce__row-select",
+      "A.ce__card-detail ca-mono",
+      "A.ce__row-select",
+      "A.ce__card-detail ca-mono",
+      "A.ce__row-select",
+      "A.ce__card-detail ca-mono",
+      "A.ce__row-select",
+      "A.ce__card-detail ca-mono",
+      "A.ce__row-select",
+      "A.ce__card-detail ca-mono",
+      "A.ce__row-select"
+    ],
+    "focusLive": [
+      "A#.ca-lang",
+      "SUMMARY#.ca-drawer__toggle",
+      "CANVAS#c.",
+      "BUTTON#view-city.",
+      "BUTTON#view-neighbourhood.",
+      "BUTTON#view-listing.",
+      "BUTTON#btn-fly.primary",
+      "BUTTON#btn-reset.primary",
+      "BUTTON#compass.",
+      "BUTTON#btn-nav.",
+      "A#.",
+      "A#.",
+      "BUTTON#.ce__sheet-toggle",
+      "SELECT#.ce__input",
+      "SELECT#.ce__input",
+      "SELECT#.ce__input",
+      "SELECT#.ce__input",
+      "SELECT#.ce__input",
+      "SELECT#.ce__input",
+      "BUTTON#.ce__btn ce__btn--solid",
+      "A#.ce__btn ce__btn--ghost",
+      "A#.ce__row-select",
+      "A#.ce__card-detail ca-mono",
+      "A#.ce__row-select",
+      "A#.ce__card-detail ca-mono",
+      "A#.ce__row-select",
+      "A#.ce__card-detail ca-mono",
+      "A#.ce__row-select",
+      "A#.ce__card-detail ca-mono",
+      "A#.ce__row-select",
+      "A#.ce__card-detail ca-mono",
+      "A#.ce__row-select",
+      "A#.ce__card-detail ca-mono",
+      "A#.ce__row-select",
+      "A#.ce__card-detail ca-mono",
+      "A#.ce__row-select",
+      "A#.ce__card-detail ca-mono",
+      "A#.ce__row-select",
+      "A#.ce__card-detail ca-mono",
+      "A#.ce__row-select",
+      "A#.ce__card-detail ca-mono",
+      "A#.ce__row-select",
+      "A#.ce__card-detail ca-mono",
+      "A#.ce__row-select",
+      "A#.ce__card-detail ca-mono",
+      "A#.ce__btn ce__btn--ghost"
+    ],
+    "liveWorld": {
+      "desktop-1280x800": {
+        "vw": 1280,
+        "vh": 800,
+        "overflow": 0,
+        "stage": {
+          "l": 0,
+          "r": 1280,
+          "t": 67,
+          "b": 800,
+          "h": 733
+        },
+        "controls": {
+          "l": 304,
+          "r": 601,
+          "t": 495,
+          "b": 592,
+          "w": 296,
+          "h": 97
+        },
+        "mapTools": {
+          "l": 623,
+          "r": 679,
+          "t": 508,
+          "b": 592,
+          "w": 56,
+          "h": 84
+        },
+        "compass": {
+          "l": 623,
+          "r": 679,
+          "t": 508,
+          "b": 564,
+          "w": 56,
+          "h": 56
+        },
+        "btnNav": {
+          "l": 625,
+          "r": 677,
+          "t": 570,
+          "b": 592,
+          "w": 51,
+          "h": 22
+        },
+        "controlsInStage": true,
+        "mapToolsInStage": true,
+        "buttonsClipped": [],
+        "camera": {
+          "x": -994.747,
+          "y": 430,
+          "z": -623.085,
+          "headingDeg": 104,
+          "pitchDeg": -25
+        },
+        "canvas": {
+          "w": 1280,
+          "h": 733
+        },
+        "status": "ready",
+        "sheetToggleVisible": false
+      },
+      "phone-390x844": {
+        "vw": 390,
+        "vh": 844,
+        "overflow": 0,
+        "stage": {
+          "l": 0,
+          "r": 390,
+          "t": 59,
+          "b": 422,
+          "h": 363
+        },
+        "controls": {
+          "l": 0,
+          "r": 390,
+          "t": 359,
+          "b": 414,
+          "w": 390,
+          "h": 55
+        },
+        "mapTools": {
+          "l": 8,
+          "r": 56,
+          "t": 282,
+          "b": 354,
+          "w": 48,
+          "h": 72
+        },
+        "compass": {
+          "l": 8,
+          "r": 56,
+          "t": 282,
+          "b": 330,
+          "w": 48,
+          "h": 48
+        },
+        "btnNav": {
+          "l": 11,
+          "r": 53,
+          "t": 335,
+          "b": 354,
+          "w": 42,
+          "h": 19
+        },
+        "controlsInStage": true,
+        "mapToolsInStage": true,
+        "buttonsClipped": [],
+        "camera": {
+          "x": -954.701,
+          "y": 500,
+          "z": -678.007,
+          "headingDeg": 104,
+          "pitchDeg": -26
+        },
+        "canvas": {
+          "w": 390,
+          "h": 363
+        },
+        "status": "ready",
+        "sheetToggleVisible": true
+      },
+      "narrow-320x568": {
+        "vw": 320,
+        "vh": 568,
+        "overflow": 0,
+        "stage": {
+          "l": 0,
+          "r": 320,
+          "t": 59,
+          "b": 329,
+          "h": 270
+        },
+        "controls": {
+          "l": 0,
+          "r": 320,
+          "t": 266,
+          "b": 321,
+          "w": 320,
+          "h": 55
+        },
+        "mapTools": {
+          "l": 8,
+          "r": 56,
+          "t": 189,
+          "b": 261,
+          "w": 48,
+          "h": 72
+        },
+        "compass": {
+          "l": 8,
+          "r": 56,
+          "t": 189,
+          "b": 237,
+          "w": 48,
+          "h": 48
+        },
+        "btnNav": {
+          "l": 11,
+          "r": 53,
+          "t": 242,
+          "b": 261,
+          "w": 42,
+          "h": 19
+        },
+        "controlsInStage": true,
+        "mapToolsInStage": true,
+        "buttonsClipped": [],
+        "camera": {
+          "x": -954.701,
+          "y": 500,
+          "z": -678.007,
+          "headingDeg": 104,
+          "pitchDeg": -26
+        },
+        "canvas": {
+          "w": 320,
+          "h": 270
+        },
+        "status": "ready",
+        "sheetToggleVisible": true
+      },
+      "short-568x320": {
+        "vw": 568,
+        "vh": 320,
+        "overflow": 0,
+        "stage": {
+          "l": 0,
+          "r": 568,
+          "t": 59,
+          "b": 229,
+          "h": 170
+        },
+        "controls": {
+          "l": 0,
+          "r": 568,
+          "t": 166,
+          "b": 221,
+          "w": 568,
+          "h": 55
+        },
+        "mapTools": {
+          "l": 8,
+          "r": 56,
+          "t": 89,
+          "b": 161,
+          "w": 48,
+          "h": 72
+        },
+        "compass": {
+          "l": 8,
+          "r": 56,
+          "t": 89,
+          "b": 137,
+          "w": 48,
+          "h": 48
+        },
+        "btnNav": {
+          "l": 11,
+          "r": 53,
+          "t": 142,
+          "b": 161,
+          "w": 42,
+          "h": 19
+        },
+        "controlsInStage": true,
+        "mapToolsInStage": true,
+        "buttonsClipped": [],
+        "camera": {
+          "x": -954.701,
+          "y": 500,
+          "z": -678.007,
+          "headingDeg": 104,
+          "pitchDeg": -26
+        },
+        "canvas": {
+          "w": 568,
+          "h": 170
+        },
+        "status": "ready",
+        "sheetToggleVisible": true
+      },
+      "landscape-844x390": {
+        "vw": 844,
+        "vh": 390,
+        "overflow": 0,
+        "stage": {
+          "l": 0,
+          "r": 844,
+          "t": 59,
+          "b": 329,
+          "h": 270
+        },
+        "controls": {
+          "l": 526,
+          "r": 822,
+          "t": 214,
+          "b": 311,
+          "w": 296,
+          "h": 97
+        },
+        "mapTools": {
+          "l": 766,
+          "r": 822,
+          "t": 117,
+          "b": 201,
+          "w": 56,
+          "h": 84
+        },
+        "compass": {
+          "l": 766,
+          "r": 822,
+          "t": 117,
+          "b": 173,
+          "w": 56,
+          "h": 56
+        },
+        "btnNav": {
+          "l": 768,
+          "r": 820,
+          "t": 179,
+          "b": 201,
+          "w": 51,
+          "h": 22
+        },
+        "controlsInStage": true,
+        "mapToolsInStage": true,
+        "buttonsClipped": [],
+        "camera": {
+          "x": -994.747,
+          "y": 430,
+          "z": -623.085,
+          "headingDeg": 104,
+          "pitchDeg": -25
+        },
+        "canvas": {
+          "w": 844,
+          "h": 270
+        },
+        "status": "ready",
+        "sheetToggleVisible": true
+      }
+    }
+  },
+  "results": [
+    {
+      "label": "desktop-1280x800 /explore?town=tulum&sort=name: 200, one h1, lang en",
+      "pass": true,
+      "detail": "status=200 h1=1 lang=en"
+    },
+    {
+      "label": "desktop-1280x800 /explore?town=tulum&sort=name: no horizontal overflow",
+      "pass": true,
+      "detail": "overflow=0 scrollWidth=1280"
+    },
+    {
+      "label": "desktop-1280x800 /explore?town=tulum&sort=name: no clipped controls",
+      "pass": true,
+      "detail": "[]"
+    },
+    {
+      "label": "desktop-1280x800 /explore?town=tulum&sort=name: SSR rows present",
+      "pass": true,
+      "detail": "rows=12 total=145"
+    },
+    {
+      "label": "desktop-1280x800 /explore?town=tulum&sort=name: desktop hides the phone sheet toggle",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "label": "desktop-1280x800 /explore?town=tulum&sort=name: no page errors",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "label": "desktop-1280x800 /es/explore?town=tulum&dev=muwan&sort=name: 200, one h1, lang es",
+      "pass": true,
+      "detail": "status=200 h1=1 lang=es"
+    },
+    {
+      "label": "desktop-1280x800 /es/explore?town=tulum&dev=muwan&sort=name: no horizontal overflow",
+      "pass": true,
+      "detail": "overflow=0 scrollWidth=1280"
+    },
+    {
+      "label": "desktop-1280x800 /es/explore?town=tulum&dev=muwan&sort=name: no clipped controls",
+      "pass": true,
+      "detail": "[]"
+    },
+    {
+      "label": "desktop-1280x800 /es/explore?town=tulum&dev=muwan&sort=name: SSR rows present",
+      "pass": true,
+      "detail": "rows=12 total=145"
+    },
+    {
+      "label": "desktop-1280x800 /es/explore?town=tulum&dev=muwan&sort=name: desktop hides the phone sheet toggle",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "label": "desktop-1280x800 /es/explore?town=tulum&dev=muwan&sort=name: no page errors",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "label": "desktop-1280x800 /explore?city=tulum: 200, one h1, lang en",
+      "pass": true,
+      "detail": "status=200 h1=1 lang=en"
+    },
+    {
+      "label": "desktop-1280x800 /explore?city=tulum: no horizontal overflow",
+      "pass": true,
+      "detail": "overflow=0 scrollWidth=1280"
+    },
+    {
+      "label": "desktop-1280x800 /explore?city=tulum: no clipped controls",
+      "pass": true,
+      "detail": "[]"
+    },
+    {
+      "label": "desktop-1280x800 /explore?city=tulum: SSR rows present",
+      "pass": true,
+      "detail": "rows=12 total=145"
+    },
+    {
+      "label": "desktop-1280x800 /explore?city=tulum: desktop hides the phone sheet toggle",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "label": "desktop-1280x800 /explore?city=tulum: no page errors",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "label": "desktop-1280x800 /explore: 200, one h1, lang en",
+      "pass": true,
+      "detail": "status=200 h1=1 lang=en"
+    },
+    {
+      "label": "desktop-1280x800 /explore: no horizontal overflow",
+      "pass": true,
+      "detail": "overflow=0 scrollWidth=1280"
+    },
+    {
+      "label": "desktop-1280x800 /explore: no clipped controls",
+      "pass": true,
+      "detail": "[]"
+    },
+    {
+      "label": "desktop-1280x800 /explore: no page errors",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "label": "desktop-1280x800 /es/explore: 200, one h1, lang es",
+      "pass": true,
+      "detail": "status=200 h1=1 lang=es"
+    },
+    {
+      "label": "desktop-1280x800 /es/explore: no horizontal overflow",
+      "pass": true,
+      "detail": "overflow=0 scrollWidth=1280"
+    },
+    {
+      "label": "desktop-1280x800 /es/explore: no clipped controls",
+      "pass": true,
+      "detail": "[]"
+    },
+    {
+      "label": "desktop-1280x800 /es/explore: no page errors",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "label": "desktop-1280x800 /explore?town=tulum&neighbourhood=Aldea%20Zama&sort=name&page=1: 200, one h1, lang en",
+      "pass": true,
+      "detail": "status=200 h1=1 lang=en"
+    },
+    {
+      "label": "desktop-1280x800 /explore?town=tulum&neighbourhood=Aldea%20Zama&sort=name&page=1: no horizontal overflow",
+      "pass": true,
+      "detail": "overflow=0 scrollWidth=1280"
+    },
+    {
+      "label": "desktop-1280x800 /explore?town=tulum&neighbourhood=Aldea%20Zama&sort=name&page=1: no clipped controls",
+      "pass": true,
+      "detail": "[]"
+    },
+    {
+      "label": "desktop-1280x800 /explore?town=tulum&neighbourhood=Aldea%20Zama&sort=name&page=1: SSR rows present",
+      "pass": true,
+      "detail": "rows=12 total=20"
+    },
+    {
+      "label": "desktop-1280x800 /explore?town=tulum&neighbourhood=Aldea%20Zama&sort=name&page=1: desktop hides the phone sheet toggle",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "label": "desktop-1280x800 /explore?town=tulum&neighbourhood=Aldea%20Zama&sort=name&page=1: no page errors",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "label": "phone-390x844 /explore?town=tulum&sort=name: 200, one h1, lang en",
+      "pass": true,
+      "detail": "status=200 h1=1 lang=en"
+    },
+    {
+      "label": "phone-390x844 /explore?town=tulum&sort=name: no horizontal overflow",
+      "pass": true,
+      "detail": "overflow=0 scrollWidth=390"
+    },
+    {
+      "label": "phone-390x844 /explore?town=tulum&sort=name: no clipped controls",
+      "pass": true,
+      "detail": "[]"
+    },
+    {
+      "label": "phone-390x844 /explore?town=tulum&sort=name: SSR rows present",
+      "pass": true,
+      "detail": "rows=12 total=145"
+    },
+    {
+      "label": "phone-390x844 /explore?town=tulum&sort=name: phone/tablet sheet toggle exposed and expanded",
+      "pass": true,
+      "detail": "{\"hidden\":false,\"visible\":true,\"expanded\":\"true\",\"controls\":\"ce-sheet-body\",\"rect\":{\"y\":463,\"h\":46,\"w\":390}}"
+    },
+    {
+      "label": "phone-390x844 /explore?town=tulum&sort=name: sheet toggle touch target >= 40px",
+      "pass": true,
+      "detail": "h=46"
+    },
+    {
+      "label": "phone-390x844 /explore?town=tulum&sort=name: local buttons/selects >= 30px touch targets",
+      "pass": true,
+      "detail": "[]"
+    },
+    {
+      "label": "phone-390x844 /explore?town=tulum&sort=name: sheet collapses accessibly",
+      "pass": true,
+      "detail": "{\"hidden\":false,\"visible\":true,\"expanded\":\"false\",\"controls\":\"ce-sheet-body\",\"rect\":{\"y\":463,\"h\":46,\"w\":390}}"
+    },
+    {
+      "label": "phone-390x844 /explore?town=tulum&sort=name: focus stays on sheet toggle after collapse",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "label": "phone-390x844 /explore?town=tulum&sort=name: no overflow/clipping collapsed",
+      "pass": true,
+      "detail": "overflow=0"
+    },
+    {
+      "label": "phone-390x844 /explore?town=tulum&sort=name: sheet collapse leaves stage height unchanged (no camera resize)",
+      "pass": true,
+      "detail": "{\"top\":59,\"h\":363,\"bottom\":422} -> {\"top\":59,\"h\":363,\"bottom\":422}"
+    },
+    {
+      "label": "phone-390x844 /explore?town=tulum&sort=name: keyboard Space expands the sheet",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "label": "phone-390x844 /explore?town=tulum&sort=name: keyboard Enter collapses the sheet",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "label": "phone-390x844 /explore?town=tulum&sort=name: no page errors",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "label": "phone-390x844 /es/explore?town=tulum&dev=muwan&sort=name: 200, one h1, lang es",
+      "pass": true,
+      "detail": "status=200 h1=1 lang=es"
+    },
+    {
+      "label": "phone-390x844 /es/explore?town=tulum&dev=muwan&sort=name: no horizontal overflow",
+      "pass": true,
+      "detail": "overflow=0 scrollWidth=390"
+    },
+    {
+      "label": "phone-390x844 /es/explore?town=tulum&dev=muwan&sort=name: no clipped controls",
+      "pass": true,
+      "detail": "[]"
+    },
+    {
+      "label": "phone-390x844 /es/explore?town=tulum&dev=muwan&sort=name: SSR rows present",
+      "pass": true,
+      "detail": "rows=12 total=145"
+    },
+    {
+      "label": "phone-390x844 /es/explore?town=tulum&dev=muwan&sort=name: phone/tablet sheet toggle exposed and expanded",
+      "pass": true,
+      "detail": "{\"hidden\":false,\"visible\":true,\"expanded\":\"true\",\"controls\":\"ce-sheet-body\",\"rect\":{\"y\":463,\"h\":46,\"w\":390}}"
+    },
+    {
+      "label": "phone-390x844 /es/explore?town=tulum&dev=muwan&sort=name: sheet toggle touch target >= 40px",
+      "pass": true,
+      "detail": "h=46"
+    },
+    {
+      "label": "phone-390x844 /es/explore?town=tulum&dev=muwan&sort=name: local buttons/selects >= 30px touch targets",
+      "pass": true,
+      "detail": "[]"
+    },
+    {
+      "label": "phone-390x844 /es/explore?town=tulum&dev=muwan&sort=name: sheet collapses accessibly",
+      "pass": true,
+      "detail": "{\"hidden\":false,\"visible\":true,\"expanded\":\"false\",\"controls\":\"ce-sheet-body\",\"rect\":{\"y\":463,\"h\":46,\"w\":390}}"
+    },
+    {
+      "label": "phone-390x844 /es/explore?town=tulum&dev=muwan&sort=name: focus stays on sheet toggle after collapse",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "label": "phone-390x844 /es/explore?town=tulum&dev=muwan&sort=name: no overflow/clipping collapsed",
+      "pass": true,
+      "detail": "overflow=0"
+    },
+    {
+      "label": "phone-390x844 /es/explore?town=tulum&dev=muwan&sort=name: sheet collapse leaves stage height unchanged (no camera resize)",
+      "pass": true,
+      "detail": "{\"top\":59,\"h\":363,\"bottom\":422} -> {\"top\":59,\"h\":363,\"bottom\":422}"
+    },
+    {
+      "label": "phone-390x844 /es/explore?town=tulum&dev=muwan&sort=name: keyboard Space expands the sheet",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "label": "phone-390x844 /es/explore?town=tulum&dev=muwan&sort=name: keyboard Enter collapses the sheet",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "label": "phone-390x844 /es/explore?town=tulum&dev=muwan&sort=name: no page errors",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "label": "phone-390x844 /explore?city=tulum: 200, one h1, lang en",
+      "pass": true,
+      "detail": "status=200 h1=1 lang=en"
+    },
+    {
+      "label": "phone-390x844 /explore?city=tulum: no horizontal overflow",
+      "pass": true,
+      "detail": "overflow=0 scrollWidth=390"
+    },
+    {
+      "label": "phone-390x844 /explore?city=tulum: no clipped controls",
+      "pass": true,
+      "detail": "[]"
+    },
+    {
+      "label": "phone-390x844 /explore?city=tulum: SSR rows present",
+      "pass": true,
+      "detail": "rows=12 total=145"
+    },
+    {
+      "label": "phone-390x844 /explore?city=tulum: phone/tablet sheet toggle exposed and expanded",
+      "pass": true,
+      "detail": "{\"hidden\":false,\"visible\":true,\"expanded\":\"true\",\"controls\":\"ce-sheet-body\",\"rect\":{\"y\":463,\"h\":46,\"w\":390}}"
+    },
+    {
+      "label": "phone-390x844 /explore?city=tulum: sheet toggle touch target >= 40px",
+      "pass": true,
+      "detail": "h=46"
+    },
+    {
+      "label": "phone-390x844 /explore?city=tulum: local buttons/selects >= 30px touch targets",
+      "pass": true,
+      "detail": "[]"
+    },
+    {
+      "label": "phone-390x844 /explore?city=tulum: sheet collapses accessibly",
+      "pass": true,
+      "detail": "{\"hidden\":false,\"visible\":true,\"expanded\":\"false\",\"controls\":\"ce-sheet-body\",\"rect\":{\"y\":463,\"h\":46,\"w\":390}}"
+    },
+    {
+      "label": "phone-390x844 /explore?city=tulum: focus stays on sheet toggle after collapse",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "label": "phone-390x844 /explore?city=tulum: no overflow/clipping collapsed",
+      "pass": true,
+      "detail": "overflow=0"
+    },
+    {
+      "label": "phone-390x844 /explore?city=tulum: sheet collapse leaves stage height unchanged (no camera resize)",
+      "pass": true,
+      "detail": "{\"top\":59,\"h\":363,\"bottom\":422} -> {\"top\":59,\"h\":363,\"bottom\":422}"
+    },
+    {
+      "label": "phone-390x844 /explore?city=tulum: keyboard Space expands the sheet",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "label": "phone-390x844 /explore?city=tulum: keyboard Enter collapses the sheet",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "label": "phone-390x844 /explore?city=tulum: no page errors",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "label": "phone-390x844 /explore: 200, one h1, lang en",
+      "pass": true,
+      "detail": "status=200 h1=1 lang=en"
+    },
+    {
+      "label": "phone-390x844 /explore: no horizontal overflow",
+      "pass": true,
+      "detail": "overflow=0 scrollWidth=390"
+    },
+    {
+      "label": "phone-390x844 /explore: no clipped controls",
+      "pass": true,
+      "detail": "[]"
+    },
+    {
+      "label": "phone-390x844 /explore: no page errors",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "label": "phone-390x844 /es/explore: 200, one h1, lang es",
+      "pass": true,
+      "detail": "status=200 h1=1 lang=es"
+    },
+    {
+      "label": "phone-390x844 /es/explore: no horizontal overflow",
+      "pass": true,
+      "detail": "overflow=0 scrollWidth=390"
+    },
+    {
+      "label": "phone-390x844 /es/explore: no clipped controls",
+      "pass": true,
+      "detail": "[]"
+    },
+    {
+      "label": "phone-390x844 /es/explore: no page errors",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "label": "phone-390x844 /explore?town=tulum&neighbourhood=Aldea%20Zama&sort=name&page=1: 200, one h1, lang en",
+      "pass": true,
+      "detail": "status=200 h1=1 lang=en"
+    },
+    {
+      "label": "phone-390x844 /explore?town=tulum&neighbourhood=Aldea%20Zama&sort=name&page=1: no horizontal overflow",
+      "pass": true,
+      "detail": "overflow=0 scrollWidth=390"
+    },
+    {
+      "label": "phone-390x844 /explore?town=tulum&neighbourhood=Aldea%20Zama&sort=name&page=1: no clipped controls",
+      "pass": true,
+      "detail": "[]"
+    },
+    {
+      "label": "phone-390x844 /explore?town=tulum&neighbourhood=Aldea%20Zama&sort=name&page=1: SSR rows present",
+      "pass": true,
+      "detail": "rows=12 total=20"
+    },
+    {
+      "label": "phone-390x844 /explore?town=tulum&neighbourhood=Aldea%20Zama&sort=name&page=1: phone/tablet sheet toggle exposed and expanded",
+      "pass": true,
+      "detail": "{\"hidden\":false,\"visible\":true,\"expanded\":\"true\",\"controls\":\"ce-sheet-body\",\"rect\":{\"y\":463,\"h\":46,\"w\":390}}"
+    },
+    {
+      "label": "phone-390x844 /explore?town=tulum&neighbourhood=Aldea%20Zama&sort=name&page=1: sheet toggle touch target >= 40px",
+      "pass": true,
+      "detail": "h=46"
+    },
+    {
+      "label": "phone-390x844 /explore?town=tulum&neighbourhood=Aldea%20Zama&sort=name&page=1: local buttons/selects >= 30px touch targets",
+      "pass": true,
+      "detail": "[]"
+    },
+    {
+      "label": "phone-390x844 /explore?town=tulum&neighbourhood=Aldea%20Zama&sort=name&page=1: sheet collapses accessibly",
+      "pass": true,
+      "detail": "{\"hidden\":false,\"visible\":true,\"expanded\":\"false\",\"controls\":\"ce-sheet-body\",\"rect\":{\"y\":463,\"h\":46,\"w\":390}}"
+    },
+    {
+      "label": "phone-390x844 /explore?town=tulum&neighbourhood=Aldea%20Zama&sort=name&page=1: focus stays on sheet toggle after collapse",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "label": "phone-390x844 /explore?town=tulum&neighbourhood=Aldea%20Zama&sort=name&page=1: no overflow/clipping collapsed",
+      "pass": true,
+      "detail": "overflow=0"
+    },
+    {
+      "label": "phone-390x844 /explore?town=tulum&neighbourhood=Aldea%20Zama&sort=name&page=1: sheet collapse leaves stage height unchanged (no camera resize)",
+      "pass": true,
+      "detail": "{\"top\":59,\"h\":363,\"bottom\":422} -> {\"top\":59,\"h\":363,\"bottom\":422}"
+    },
+    {
+      "label": "phone-390x844 /explore?town=tulum&neighbourhood=Aldea%20Zama&sort=name&page=1: keyboard Space expands the sheet",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "label": "phone-390x844 /explore?town=tulum&neighbourhood=Aldea%20Zama&sort=name&page=1: keyboard Enter collapses the sheet",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "label": "phone-390x844 /explore?town=tulum&neighbourhood=Aldea%20Zama&sort=name&page=1: no page errors",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "label": "narrow-320x568 /explore?town=tulum&sort=name: 200, one h1, lang en",
+      "pass": true,
+      "detail": "status=200 h1=1 lang=en"
+    },
+    {
+      "label": "narrow-320x568 /explore?town=tulum&sort=name: no horizontal overflow",
+      "pass": true,
+      "detail": "overflow=0 scrollWidth=320"
+    },
+    {
+      "label": "narrow-320x568 /explore?town=tulum&sort=name: no clipped controls",
+      "pass": true,
+      "detail": "[]"
+    },
+    {
+      "label": "narrow-320x568 /explore?town=tulum&sort=name: SSR rows present",
+      "pass": true,
+      "detail": "rows=12 total=145"
+    },
+    {
+      "label": "narrow-320x568 /explore?town=tulum&sort=name: phone/tablet sheet toggle exposed and expanded",
+      "pass": true,
+      "detail": "{\"hidden\":false,\"visible\":true,\"expanded\":\"true\",\"controls\":\"ce-sheet-body\",\"rect\":{\"y\":370,\"h\":46,\"w\":320}}"
+    },
+    {
+      "label": "narrow-320x568 /explore?town=tulum&sort=name: sheet toggle touch target >= 40px",
+      "pass": true,
+      "detail": "h=46"
+    },
+    {
+      "label": "narrow-320x568 /explore?town=tulum&sort=name: local buttons/selects >= 30px touch targets",
+      "pass": true,
+      "detail": "[]"
+    },
+    {
+      "label": "narrow-320x568 /explore?town=tulum&sort=name: sheet collapses accessibly",
+      "pass": true,
+      "detail": "{\"hidden\":false,\"visible\":true,\"expanded\":\"false\",\"controls\":\"ce-sheet-body\",\"rect\":{\"y\":370,\"h\":46,\"w\":320}}"
+    },
+    {
+      "label": "narrow-320x568 /explore?town=tulum&sort=name: focus stays on sheet toggle after collapse",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "label": "narrow-320x568 /explore?town=tulum&sort=name: no overflow/clipping collapsed",
+      "pass": true,
+      "detail": "overflow=0"
+    },
+    {
+      "label": "narrow-320x568 /explore?town=tulum&sort=name: sheet collapse leaves stage height unchanged (no camera resize)",
+      "pass": true,
+      "detail": "{\"top\":59,\"h\":270,\"bottom\":329} -> {\"top\":59,\"h\":270,\"bottom\":329}"
+    },
+    {
+      "label": "narrow-320x568 /explore?town=tulum&sort=name: keyboard Space expands the sheet",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "label": "narrow-320x568 /explore?town=tulum&sort=name: keyboard Enter collapses the sheet",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "label": "narrow-320x568 /explore?town=tulum&sort=name: no page errors",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "label": "narrow-320x568 /es/explore?town=tulum&dev=muwan&sort=name: 200, one h1, lang es",
+      "pass": true,
+      "detail": "status=200 h1=1 lang=es"
+    },
+    {
+      "label": "narrow-320x568 /es/explore?town=tulum&dev=muwan&sort=name: no horizontal overflow",
+      "pass": true,
+      "detail": "overflow=0 scrollWidth=320"
+    },
+    {
+      "label": "narrow-320x568 /es/explore?town=tulum&dev=muwan&sort=name: no clipped controls",
+      "pass": true,
+      "detail": "[]"
+    },
+    {
+      "label": "narrow-320x568 /es/explore?town=tulum&dev=muwan&sort=name: SSR rows present",
+      "pass": true,
+      "detail": "rows=12 total=145"
+    },
+    {
+      "label": "narrow-320x568 /es/explore?town=tulum&dev=muwan&sort=name: phone/tablet sheet toggle exposed and expanded",
+      "pass": true,
+      "detail": "{\"hidden\":false,\"visible\":true,\"expanded\":\"true\",\"controls\":\"ce-sheet-body\",\"rect\":{\"y\":370,\"h\":46,\"w\":320}}"
+    },
+    {
+      "label": "narrow-320x568 /es/explore?town=tulum&dev=muwan&sort=name: sheet toggle touch target >= 40px",
+      "pass": true,
+      "detail": "h=46"
+    },
+    {
+      "label": "narrow-320x568 /es/explore?town=tulum&dev=muwan&sort=name: local buttons/selects >= 30px touch targets",
+      "pass": true,
+      "detail": "[]"
+    },
+    {
+      "label": "narrow-320x568 /es/explore?town=tulum&dev=muwan&sort=name: sheet collapses accessibly",
+      "pass": true,
+      "detail": "{\"hidden\":false,\"visible\":true,\"expanded\":\"false\",\"controls\":\"ce-sheet-body\",\"rect\":{\"y\":370,\"h\":46,\"w\":320}}"
+    },
+    {
+      "label": "narrow-320x568 /es/explore?town=tulum&dev=muwan&sort=name: focus stays on sheet toggle after collapse",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "label": "narrow-320x568 /es/explore?town=tulum&dev=muwan&sort=name: no overflow/clipping collapsed",
+      "pass": true,
+      "detail": "overflow=0"
+    },
+    {
+      "label": "narrow-320x568 /es/explore?town=tulum&dev=muwan&sort=name: sheet collapse leaves stage height unchanged (no camera resize)",
+      "pass": true,
+      "detail": "{\"top\":59,\"h\":270,\"bottom\":329} -> {\"top\":59,\"h\":270,\"bottom\":329}"
+    },
+    {
+      "label": "narrow-320x568 /es/explore?town=tulum&dev=muwan&sort=name: keyboard Space expands the sheet",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "label": "narrow-320x568 /es/explore?town=tulum&dev=muwan&sort=name: keyboard Enter collapses the sheet",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "label": "narrow-320x568 /es/explore?town=tulum&dev=muwan&sort=name: no page errors",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "label": "narrow-320x568 /explore?city=tulum: 200, one h1, lang en",
+      "pass": true,
+      "detail": "status=200 h1=1 lang=en"
+    },
+    {
+      "label": "narrow-320x568 /explore?city=tulum: no horizontal overflow",
+      "pass": true,
+      "detail": "overflow=0 scrollWidth=320"
+    },
+    {
+      "label": "narrow-320x568 /explore?city=tulum: no clipped controls",
+      "pass": true,
+      "detail": "[]"
+    },
+    {
+      "label": "narrow-320x568 /explore?city=tulum: SSR rows present",
+      "pass": true,
+      "detail": "rows=12 total=145"
+    },
+    {
+      "label": "narrow-320x568 /explore?city=tulum: phone/tablet sheet toggle exposed and expanded",
+      "pass": true,
+      "detail": "{\"hidden\":false,\"visible\":true,\"expanded\":\"true\",\"controls\":\"ce-sheet-body\",\"rect\":{\"y\":370,\"h\":46,\"w\":320}}"
+    },
+    {
+      "label": "narrow-320x568 /explore?city=tulum: sheet toggle touch target >= 40px",
+      "pass": true,
+      "detail": "h=46"
+    },
+    {
+      "label": "narrow-320x568 /explore?city=tulum: local buttons/selects >= 30px touch targets",
+      "pass": true,
+      "detail": "[]"
+    },
+    {
+      "label": "narrow-320x568 /explore?city=tulum: sheet collapses accessibly",
+      "pass": true,
+      "detail": "{\"hidden\":false,\"visible\":true,\"expanded\":\"false\",\"controls\":\"ce-sheet-body\",\"rect\":{\"y\":370,\"h\":46,\"w\":320}}"
+    },
+    {
+      "label": "narrow-320x568 /explore?city=tulum: focus stays on sheet toggle after collapse",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "label": "narrow-320x568 /explore?city=tulum: no overflow/clipping collapsed",
+      "pass": true,
+      "detail": "overflow=0"
+    },
+    {
+      "label": "narrow-320x568 /explore?city=tulum: sheet collapse leaves stage height unchanged (no camera resize)",
+      "pass": true,
+      "detail": "{\"top\":59,\"h\":270,\"bottom\":329} -> {\"top\":59,\"h\":270,\"bottom\":329}"
+    },
+    {
+      "label": "narrow-320x568 /explore?city=tulum: keyboard Space expands the sheet",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "label": "narrow-320x568 /explore?city=tulum: keyboard Enter collapses the sheet",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "label": "narrow-320x568 /explore?city=tulum: no page errors",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "label": "narrow-320x568 /explore: 200, one h1, lang en",
+      "pass": true,
+      "detail": "status=200 h1=1 lang=en"
+    },
+    {
+      "label": "narrow-320x568 /explore: no horizontal overflow",
+      "pass": true,
+      "detail": "overflow=0 scrollWidth=320"
+    },
+    {
+      "label": "narrow-320x568 /explore: no clipped controls",
+      "pass": true,
+      "detail": "[]"
+    },
+    {
+      "label": "narrow-320x568 /explore: no page errors",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "label": "narrow-320x568 /es/explore: 200, one h1, lang es",
+      "pass": true,
+      "detail": "status=200 h1=1 lang=es"
+    },
+    {
+      "label": "narrow-320x568 /es/explore: no horizontal overflow",
+      "pass": true,
+      "detail": "overflow=0 scrollWidth=320"
+    },
+    {
+      "label": "narrow-320x568 /es/explore: no clipped controls",
+      "pass": true,
+      "detail": "[]"
+    },
+    {
+      "label": "narrow-320x568 /es/explore: no page errors",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "label": "narrow-320x568 /explore?town=tulum&neighbourhood=Aldea%20Zama&sort=name&page=1: 200, one h1, lang en",
+      "pass": true,
+      "detail": "status=200 h1=1 lang=en"
+    },
+    {
+      "label": "narrow-320x568 /explore?town=tulum&neighbourhood=Aldea%20Zama&sort=name&page=1: no horizontal overflow",
+      "pass": true,
+      "detail": "overflow=0 scrollWidth=320"
+    },
+    {
+      "label": "narrow-320x568 /explore?town=tulum&neighbourhood=Aldea%20Zama&sort=name&page=1: no clipped controls",
+      "pass": true,
+      "detail": "[]"
+    },
+    {
+      "label": "narrow-320x568 /explore?town=tulum&neighbourhood=Aldea%20Zama&sort=name&page=1: SSR rows present",
+      "pass": true,
+      "detail": "rows=12 total=20"
+    },
+    {
+      "label": "narrow-320x568 /explore?town=tulum&neighbourhood=Aldea%20Zama&sort=name&page=1: phone/tablet sheet toggle exposed and expanded",
+      "pass": true,
+      "detail": "{\"hidden\":false,\"visible\":true,\"expanded\":\"true\",\"controls\":\"ce-sheet-body\",\"rect\":{\"y\":370,\"h\":46,\"w\":320}}"
+    },
+    {
+      "label": "narrow-320x568 /explore?town=tulum&neighbourhood=Aldea%20Zama&sort=name&page=1: sheet toggle touch target >= 40px",
+      "pass": true,
+      "detail": "h=46"
+    },
+    {
+      "label": "narrow-320x568 /explore?town=tulum&neighbourhood=Aldea%20Zama&sort=name&page=1: local buttons/selects >= 30px touch targets",
+      "pass": true,
+      "detail": "[]"
+    },
+    {
+      "label": "narrow-320x568 /explore?town=tulum&neighbourhood=Aldea%20Zama&sort=name&page=1: sheet collapses accessibly",
+      "pass": true,
+      "detail": "{\"hidden\":false,\"visible\":true,\"expanded\":\"false\",\"controls\":\"ce-sheet-body\",\"rect\":{\"y\":385,\"h\":46,\"w\":320}}"
+    },
+    {
+      "label": "narrow-320x568 /explore?town=tulum&neighbourhood=Aldea%20Zama&sort=name&page=1: focus stays on sheet toggle after collapse",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "label": "narrow-320x568 /explore?town=tulum&neighbourhood=Aldea%20Zama&sort=name&page=1: no overflow/clipping collapsed",
+      "pass": true,
+      "detail": "overflow=0"
+    },
+    {
+      "label": "narrow-320x568 /explore?town=tulum&neighbourhood=Aldea%20Zama&sort=name&page=1: sheet collapse leaves stage height unchanged (no camera resize)",
+      "pass": true,
+      "detail": "{\"top\":59,\"h\":270,\"bottom\":329} -> {\"top\":59,\"h\":270,\"bottom\":329}"
+    },
+    {
+      "label": "narrow-320x568 /explore?town=tulum&neighbourhood=Aldea%20Zama&sort=name&page=1: keyboard Space expands the sheet",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "label": "narrow-320x568 /explore?town=tulum&neighbourhood=Aldea%20Zama&sort=name&page=1: keyboard Enter collapses the sheet",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "label": "narrow-320x568 /explore?town=tulum&neighbourhood=Aldea%20Zama&sort=name&page=1: no page errors",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "label": "short-568x320 /explore?town=tulum&sort=name: 200, one h1, lang en",
+      "pass": true,
+      "detail": "status=200 h1=1 lang=en"
+    },
+    {
+      "label": "short-568x320 /explore?town=tulum&sort=name: no horizontal overflow",
+      "pass": true,
+      "detail": "overflow=0 scrollWidth=568"
+    },
+    {
+      "label": "short-568x320 /explore?town=tulum&sort=name: no clipped controls",
+      "pass": true,
+      "detail": "[]"
+    },
+    {
+      "label": "short-568x320 /explore?town=tulum&sort=name: SSR rows present",
+      "pass": true,
+      "detail": "rows=12 total=145"
+    },
+    {
+      "label": "short-568x320 /explore?town=tulum&sort=name: phone/tablet sheet toggle exposed and expanded",
+      "pass": true,
+      "detail": "{\"hidden\":false,\"visible\":true,\"expanded\":\"true\",\"controls\":\"ce-sheet-body\",\"rect\":{\"y\":270,\"h\":46,\"w\":568}}"
+    },
+    {
+      "label": "short-568x320 /explore?town=tulum&sort=name: sheet toggle touch target >= 40px",
+      "pass": true,
+      "detail": "h=46"
+    },
+    {
+      "label": "short-568x320 /explore?town=tulum&sort=name: local buttons/selects >= 30px touch targets",
+      "pass": true,
+      "detail": "[]"
+    },
+    {
+      "label": "short-568x320 /explore?town=tulum&sort=name: sheet collapses accessibly",
+      "pass": true,
+      "detail": "{\"hidden\":false,\"visible\":true,\"expanded\":\"false\",\"controls\":\"ce-sheet-body\",\"rect\":{\"y\":270,\"h\":46,\"w\":568}}"
+    },
+    {
+      "label": "short-568x320 /explore?town=tulum&sort=name: focus stays on sheet toggle after collapse",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "label": "short-568x320 /explore?town=tulum&sort=name: no overflow/clipping collapsed",
+      "pass": true,
+      "detail": "overflow=0"
+    },
+    {
+      "label": "short-568x320 /explore?town=tulum&sort=name: sheet collapse leaves stage height unchanged (no camera resize)",
+      "pass": true,
+      "detail": "{\"top\":59,\"h\":170,\"bottom\":229} -> {\"top\":59,\"h\":170,\"bottom\":229}"
+    },
+    {
+      "label": "short-568x320 /explore?town=tulum&sort=name: keyboard Space expands the sheet",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "label": "short-568x320 /explore?town=tulum&sort=name: keyboard Enter collapses the sheet",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "label": "short-568x320 /explore?town=tulum&sort=name: no page errors",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "label": "short-568x320 /es/explore?town=tulum&dev=muwan&sort=name: 200, one h1, lang es",
+      "pass": true,
+      "detail": "status=200 h1=1 lang=es"
+    },
+    {
+      "label": "short-568x320 /es/explore?town=tulum&dev=muwan&sort=name: no horizontal overflow",
+      "pass": true,
+      "detail": "overflow=0 scrollWidth=568"
+    },
+    {
+      "label": "short-568x320 /es/explore?town=tulum&dev=muwan&sort=name: no clipped controls",
+      "pass": true,
+      "detail": "[]"
+    },
+    {
+      "label": "short-568x320 /es/explore?town=tulum&dev=muwan&sort=name: SSR rows present",
+      "pass": true,
+      "detail": "rows=12 total=145"
+    },
+    {
+      "label": "short-568x320 /es/explore?town=tulum&dev=muwan&sort=name: phone/tablet sheet toggle exposed and expanded",
+      "pass": true,
+      "detail": "{\"hidden\":false,\"visible\":true,\"expanded\":\"true\",\"controls\":\"ce-sheet-body\",\"rect\":{\"y\":270,\"h\":46,\"w\":568}}"
+    },
+    {
+      "label": "short-568x320 /es/explore?town=tulum&dev=muwan&sort=name: sheet toggle touch target >= 40px",
+      "pass": true,
+      "detail": "h=46"
+    },
+    {
+      "label": "short-568x320 /es/explore?town=tulum&dev=muwan&sort=name: local buttons/selects >= 30px touch targets",
+      "pass": true,
+      "detail": "[]"
+    },
+    {
+      "label": "short-568x320 /es/explore?town=tulum&dev=muwan&sort=name: sheet collapses accessibly",
+      "pass": true,
+      "detail": "{\"hidden\":false,\"visible\":true,\"expanded\":\"false\",\"controls\":\"ce-sheet-body\",\"rect\":{\"y\":270,\"h\":46,\"w\":568}}"
+    },
+    {
+      "label": "short-568x320 /es/explore?town=tulum&dev=muwan&sort=name: focus stays on sheet toggle after collapse",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "label": "short-568x320 /es/explore?town=tulum&dev=muwan&sort=name: no overflow/clipping collapsed",
+      "pass": true,
+      "detail": "overflow=0"
+    },
+    {
+      "label": "short-568x320 /es/explore?town=tulum&dev=muwan&sort=name: sheet collapse leaves stage height unchanged (no camera resize)",
+      "pass": true,
+      "detail": "{\"top\":59,\"h\":170,\"bottom\":229} -> {\"top\":59,\"h\":170,\"bottom\":229}"
+    },
+    {
+      "label": "short-568x320 /es/explore?town=tulum&dev=muwan&sort=name: keyboard Space expands the sheet",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "label": "short-568x320 /es/explore?town=tulum&dev=muwan&sort=name: keyboard Enter collapses the sheet",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "label": "short-568x320 /es/explore?town=tulum&dev=muwan&sort=name: no page errors",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "label": "short-568x320 /explore?city=tulum: 200, one h1, lang en",
+      "pass": true,
+      "detail": "status=200 h1=1 lang=en"
+    },
+    {
+      "label": "short-568x320 /explore?city=tulum: no horizontal overflow",
+      "pass": true,
+      "detail": "overflow=0 scrollWidth=568"
+    },
+    {
+      "label": "short-568x320 /explore?city=tulum: no clipped controls",
+      "pass": true,
+      "detail": "[]"
+    },
+    {
+      "label": "short-568x320 /explore?city=tulum: SSR rows present",
+      "pass": true,
+      "detail": "rows=12 total=145"
+    },
+    {
+      "label": "short-568x320 /explore?city=tulum: phone/tablet sheet toggle exposed and expanded",
+      "pass": true,
+      "detail": "{\"hidden\":false,\"visible\":true,\"expanded\":\"true\",\"controls\":\"ce-sheet-body\",\"rect\":{\"y\":270,\"h\":46,\"w\":568}}"
+    },
+    {
+      "label": "short-568x320 /explore?city=tulum: sheet toggle touch target >= 40px",
+      "pass": true,
+      "detail": "h=46"
+    },
+    {
+      "label": "short-568x320 /explore?city=tulum: local buttons/selects >= 30px touch targets",
+      "pass": true,
+      "detail": "[]"
+    },
+    {
+      "label": "short-568x320 /explore?city=tulum: sheet collapses accessibly",
+      "pass": true,
+      "detail": "{\"hidden\":false,\"visible\":true,\"expanded\":\"false\",\"controls\":\"ce-sheet-body\",\"rect\":{\"y\":270,\"h\":46,\"w\":568}}"
+    },
+    {
+      "label": "short-568x320 /explore?city=tulum: focus stays on sheet toggle after collapse",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "label": "short-568x320 /explore?city=tulum: no overflow/clipping collapsed",
+      "pass": true,
+      "detail": "overflow=0"
+    },
+    {
+      "label": "short-568x320 /explore?city=tulum: sheet collapse leaves stage height unchanged (no camera resize)",
+      "pass": true,
+      "detail": "{\"top\":59,\"h\":170,\"bottom\":229} -> {\"top\":59,\"h\":170,\"bottom\":229}"
+    },
+    {
+      "label": "short-568x320 /explore?city=tulum: keyboard Space expands the sheet",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "label": "short-568x320 /explore?city=tulum: keyboard Enter collapses the sheet",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "label": "short-568x320 /explore?city=tulum: no page errors",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "label": "short-568x320 /explore: 200, one h1, lang en",
+      "pass": true,
+      "detail": "status=200 h1=1 lang=en"
+    },
+    {
+      "label": "short-568x320 /explore: no horizontal overflow",
+      "pass": true,
+      "detail": "overflow=0 scrollWidth=568"
+    },
+    {
+      "label": "short-568x320 /explore: no clipped controls",
+      "pass": true,
+      "detail": "[]"
+    },
+    {
+      "label": "short-568x320 /explore: no page errors",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "label": "short-568x320 /es/explore: 200, one h1, lang es",
+      "pass": true,
+      "detail": "status=200 h1=1 lang=es"
+    },
+    {
+      "label": "short-568x320 /es/explore: no horizontal overflow",
+      "pass": true,
+      "detail": "overflow=0 scrollWidth=568"
+    },
+    {
+      "label": "short-568x320 /es/explore: no clipped controls",
+      "pass": true,
+      "detail": "[]"
+    },
+    {
+      "label": "short-568x320 /es/explore: no page errors",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "label": "short-568x320 /explore?town=tulum&neighbourhood=Aldea%20Zama&sort=name&page=1: 200, one h1, lang en",
+      "pass": true,
+      "detail": "status=200 h1=1 lang=en"
+    },
+    {
+      "label": "short-568x320 /explore?town=tulum&neighbourhood=Aldea%20Zama&sort=name&page=1: no horizontal overflow",
+      "pass": true,
+      "detail": "overflow=0 scrollWidth=568"
+    },
+    {
+      "label": "short-568x320 /explore?town=tulum&neighbourhood=Aldea%20Zama&sort=name&page=1: no clipped controls",
+      "pass": true,
+      "detail": "[]"
+    },
+    {
+      "label": "short-568x320 /explore?town=tulum&neighbourhood=Aldea%20Zama&sort=name&page=1: SSR rows present",
+      "pass": true,
+      "detail": "rows=12 total=20"
+    },
+    {
+      "label": "short-568x320 /explore?town=tulum&neighbourhood=Aldea%20Zama&sort=name&page=1: phone/tablet sheet toggle exposed and expanded",
+      "pass": true,
+      "detail": "{\"hidden\":false,\"visible\":true,\"expanded\":\"true\",\"controls\":\"ce-sheet-body\",\"rect\":{\"y\":270,\"h\":46,\"w\":568}}"
+    },
+    {
+      "label": "short-568x320 /explore?town=tulum&neighbourhood=Aldea%20Zama&sort=name&page=1: sheet toggle touch target >= 40px",
+      "pass": true,
+      "detail": "h=46"
+    },
+    {
+      "label": "short-568x320 /explore?town=tulum&neighbourhood=Aldea%20Zama&sort=name&page=1: local buttons/selects >= 30px touch targets",
+      "pass": true,
+      "detail": "[]"
+    },
+    {
+      "label": "short-568x320 /explore?town=tulum&neighbourhood=Aldea%20Zama&sort=name&page=1: sheet collapses accessibly",
+      "pass": true,
+      "detail": "{\"hidden\":false,\"visible\":true,\"expanded\":\"false\",\"controls\":\"ce-sheet-body\",\"rect\":{\"y\":270,\"h\":46,\"w\":568}}"
+    },
+    {
+      "label": "short-568x320 /explore?town=tulum&neighbourhood=Aldea%20Zama&sort=name&page=1: focus stays on sheet toggle after collapse",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "label": "short-568x320 /explore?town=tulum&neighbourhood=Aldea%20Zama&sort=name&page=1: no overflow/clipping collapsed",
+      "pass": true,
+      "detail": "overflow=0"
+    },
+    {
+      "label": "short-568x320 /explore?town=tulum&neighbourhood=Aldea%20Zama&sort=name&page=1: sheet collapse leaves stage height unchanged (no camera resize)",
+      "pass": true,
+      "detail": "{\"top\":59,\"h\":170,\"bottom\":229} -> {\"top\":59,\"h\":170,\"bottom\":229}"
+    },
+    {
+      "label": "short-568x320 /explore?town=tulum&neighbourhood=Aldea%20Zama&sort=name&page=1: keyboard Space expands the sheet",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "label": "short-568x320 /explore?town=tulum&neighbourhood=Aldea%20Zama&sort=name&page=1: keyboard Enter collapses the sheet",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "label": "short-568x320 /explore?town=tulum&neighbourhood=Aldea%20Zama&sort=name&page=1: no page errors",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "label": "landscape-844x390 /explore?town=tulum&sort=name: 200, one h1, lang en",
+      "pass": true,
+      "detail": "status=200 h1=1 lang=en"
+    },
+    {
+      "label": "landscape-844x390 /explore?town=tulum&sort=name: no horizontal overflow",
+      "pass": true,
+      "detail": "overflow=0 scrollWidth=844"
+    },
+    {
+      "label": "landscape-844x390 /explore?town=tulum&sort=name: no clipped controls",
+      "pass": true,
+      "detail": "[]"
+    },
+    {
+      "label": "landscape-844x390 /explore?town=tulum&sort=name: SSR rows present",
+      "pass": true,
+      "detail": "rows=12 total=145"
+    },
+    {
+      "label": "landscape-844x390 /explore?town=tulum&sort=name: phone/tablet sheet toggle exposed and expanded",
+      "pass": true,
+      "detail": "{\"hidden\":false,\"visible\":true,\"expanded\":\"true\",\"controls\":\"ce-sheet-body\",\"rect\":{\"y\":370,\"h\":46,\"w\":844}}"
+    },
+    {
+      "label": "landscape-844x390 /explore?town=tulum&sort=name: sheet toggle touch target >= 40px",
+      "pass": true,
+      "detail": "h=46"
+    },
+    {
+      "label": "landscape-844x390 /explore?town=tulum&sort=name: local buttons/selects >= 30px touch targets",
+      "pass": true,
+      "detail": "[]"
+    },
+    {
+      "label": "landscape-844x390 /explore?town=tulum&sort=name: sheet collapses accessibly",
+      "pass": true,
+      "detail": "{\"hidden\":false,\"visible\":true,\"expanded\":\"false\",\"controls\":\"ce-sheet-body\",\"rect\":{\"y\":344,\"h\":46,\"w\":844}}"
+    },
+    {
+      "label": "landscape-844x390 /explore?town=tulum&sort=name: focus stays on sheet toggle after collapse",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "label": "landscape-844x390 /explore?town=tulum&sort=name: no overflow/clipping collapsed",
+      "pass": true,
+      "detail": "overflow=0"
+    },
+    {
+      "label": "landscape-844x390 /explore?town=tulum&sort=name: sheet collapse leaves stage height unchanged (no camera resize)",
+      "pass": true,
+      "detail": "{\"top\":59,\"h\":270,\"bottom\":329} -> {\"top\":33,\"h\":270,\"bottom\":303}"
+    },
+    {
+      "label": "landscape-844x390 /explore?town=tulum&sort=name: keyboard Space expands the sheet",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "label": "landscape-844x390 /explore?town=tulum&sort=name: keyboard Enter collapses the sheet",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "label": "landscape-844x390 /explore?town=tulum&sort=name: no page errors",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "label": "landscape-844x390 /es/explore?town=tulum&dev=muwan&sort=name: 200, one h1, lang es",
+      "pass": true,
+      "detail": "status=200 h1=1 lang=es"
+    },
+    {
+      "label": "landscape-844x390 /es/explore?town=tulum&dev=muwan&sort=name: no horizontal overflow",
+      "pass": true,
+      "detail": "overflow=0 scrollWidth=844"
+    },
+    {
+      "label": "landscape-844x390 /es/explore?town=tulum&dev=muwan&sort=name: no clipped controls",
+      "pass": true,
+      "detail": "[]"
+    },
+    {
+      "label": "landscape-844x390 /es/explore?town=tulum&dev=muwan&sort=name: SSR rows present",
+      "pass": true,
+      "detail": "rows=12 total=145"
+    },
+    {
+      "label": "landscape-844x390 /es/explore?town=tulum&dev=muwan&sort=name: phone/tablet sheet toggle exposed and expanded",
+      "pass": true,
+      "detail": "{\"hidden\":false,\"visible\":true,\"expanded\":\"true\",\"controls\":\"ce-sheet-body\",\"rect\":{\"y\":370,\"h\":46,\"w\":844}}"
+    },
+    {
+      "label": "landscape-844x390 /es/explore?town=tulum&dev=muwan&sort=name: sheet toggle touch target >= 40px",
+      "pass": true,
+      "detail": "h=46"
+    },
+    {
+      "label": "landscape-844x390 /es/explore?town=tulum&dev=muwan&sort=name: local buttons/selects >= 30px touch targets",
+      "pass": true,
+      "detail": "[]"
+    },
+    {
+      "label": "landscape-844x390 /es/explore?town=tulum&dev=muwan&sort=name: sheet collapses accessibly",
+      "pass": true,
+      "detail": "{\"hidden\":false,\"visible\":true,\"expanded\":\"false\",\"controls\":\"ce-sheet-body\",\"rect\":{\"y\":344,\"h\":46,\"w\":844}}"
+    },
+    {
+      "label": "landscape-844x390 /es/explore?town=tulum&dev=muwan&sort=name: focus stays on sheet toggle after collapse",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "label": "landscape-844x390 /es/explore?town=tulum&dev=muwan&sort=name: no overflow/clipping collapsed",
+      "pass": true,
+      "detail": "overflow=0"
+    },
+    {
+      "label": "landscape-844x390 /es/explore?town=tulum&dev=muwan&sort=name: sheet collapse leaves stage height unchanged (no camera resize)",
+      "pass": true,
+      "detail": "{\"top\":59,\"h\":270,\"bottom\":329} -> {\"top\":33,\"h\":270,\"bottom\":303}"
+    },
+    {
+      "label": "landscape-844x390 /es/explore?town=tulum&dev=muwan&sort=name: keyboard Space expands the sheet",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "label": "landscape-844x390 /es/explore?town=tulum&dev=muwan&sort=name: keyboard Enter collapses the sheet",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "label": "landscape-844x390 /es/explore?town=tulum&dev=muwan&sort=name: no page errors",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "label": "landscape-844x390 /explore?city=tulum: 200, one h1, lang en",
+      "pass": true,
+      "detail": "status=200 h1=1 lang=en"
+    },
+    {
+      "label": "landscape-844x390 /explore?city=tulum: no horizontal overflow",
+      "pass": true,
+      "detail": "overflow=0 scrollWidth=844"
+    },
+    {
+      "label": "landscape-844x390 /explore?city=tulum: no clipped controls",
+      "pass": true,
+      "detail": "[]"
+    },
+    {
+      "label": "landscape-844x390 /explore?city=tulum: SSR rows present",
+      "pass": true,
+      "detail": "rows=12 total=145"
+    },
+    {
+      "label": "landscape-844x390 /explore?city=tulum: phone/tablet sheet toggle exposed and expanded",
+      "pass": true,
+      "detail": "{\"hidden\":false,\"visible\":true,\"expanded\":\"true\",\"controls\":\"ce-sheet-body\",\"rect\":{\"y\":370,\"h\":46,\"w\":844}}"
+    },
+    {
+      "label": "landscape-844x390 /explore?city=tulum: sheet toggle touch target >= 40px",
+      "pass": true,
+      "detail": "h=46"
+    },
+    {
+      "label": "landscape-844x390 /explore?city=tulum: local buttons/selects >= 30px touch targets",
+      "pass": true,
+      "detail": "[]"
+    },
+    {
+      "label": "landscape-844x390 /explore?city=tulum: sheet collapses accessibly",
+      "pass": true,
+      "detail": "{\"hidden\":false,\"visible\":true,\"expanded\":\"false\",\"controls\":\"ce-sheet-body\",\"rect\":{\"y\":344,\"h\":46,\"w\":844}}"
+    },
+    {
+      "label": "landscape-844x390 /explore?city=tulum: focus stays on sheet toggle after collapse",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "label": "landscape-844x390 /explore?city=tulum: no overflow/clipping collapsed",
+      "pass": true,
+      "detail": "overflow=0"
+    },
+    {
+      "label": "landscape-844x390 /explore?city=tulum: sheet collapse leaves stage height unchanged (no camera resize)",
+      "pass": true,
+      "detail": "{\"top\":59,\"h\":270,\"bottom\":329} -> {\"top\":33,\"h\":270,\"bottom\":303}"
+    },
+    {
+      "label": "landscape-844x390 /explore?city=tulum: keyboard Space expands the sheet",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "label": "landscape-844x390 /explore?city=tulum: keyboard Enter collapses the sheet",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "label": "landscape-844x390 /explore?city=tulum: no page errors",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "label": "landscape-844x390 /explore: 200, one h1, lang en",
+      "pass": true,
+      "detail": "status=200 h1=1 lang=en"
+    },
+    {
+      "label": "landscape-844x390 /explore: no horizontal overflow",
+      "pass": true,
+      "detail": "overflow=0 scrollWidth=844"
+    },
+    {
+      "label": "landscape-844x390 /explore: no clipped controls",
+      "pass": true,
+      "detail": "[]"
+    },
+    {
+      "label": "landscape-844x390 /explore: no page errors",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "label": "landscape-844x390 /es/explore: 200, one h1, lang es",
+      "pass": true,
+      "detail": "status=200 h1=1 lang=es"
+    },
+    {
+      "label": "landscape-844x390 /es/explore: no horizontal overflow",
+      "pass": true,
+      "detail": "overflow=0 scrollWidth=844"
+    },
+    {
+      "label": "landscape-844x390 /es/explore: no clipped controls",
+      "pass": true,
+      "detail": "[]"
+    },
+    {
+      "label": "landscape-844x390 /es/explore: no page errors",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "label": "landscape-844x390 /explore?town=tulum&neighbourhood=Aldea%20Zama&sort=name&page=1: 200, one h1, lang en",
+      "pass": true,
+      "detail": "status=200 h1=1 lang=en"
+    },
+    {
+      "label": "landscape-844x390 /explore?town=tulum&neighbourhood=Aldea%20Zama&sort=name&page=1: no horizontal overflow",
+      "pass": true,
+      "detail": "overflow=0 scrollWidth=844"
+    },
+    {
+      "label": "landscape-844x390 /explore?town=tulum&neighbourhood=Aldea%20Zama&sort=name&page=1: no clipped controls",
+      "pass": true,
+      "detail": "[]"
+    },
+    {
+      "label": "landscape-844x390 /explore?town=tulum&neighbourhood=Aldea%20Zama&sort=name&page=1: SSR rows present",
+      "pass": true,
+      "detail": "rows=12 total=20"
+    },
+    {
+      "label": "landscape-844x390 /explore?town=tulum&neighbourhood=Aldea%20Zama&sort=name&page=1: phone/tablet sheet toggle exposed and expanded",
+      "pass": true,
+      "detail": "{\"hidden\":false,\"visible\":true,\"expanded\":\"true\",\"controls\":\"ce-sheet-body\",\"rect\":{\"y\":370,\"h\":46,\"w\":844}}"
+    },
+    {
+      "label": "landscape-844x390 /explore?town=tulum&neighbourhood=Aldea%20Zama&sort=name&page=1: sheet toggle touch target >= 40px",
+      "pass": true,
+      "detail": "h=46"
+    },
+    {
+      "label": "landscape-844x390 /explore?town=tulum&neighbourhood=Aldea%20Zama&sort=name&page=1: local buttons/selects >= 30px touch targets",
+      "pass": true,
+      "detail": "[]"
+    },
+    {
+      "label": "landscape-844x390 /explore?town=tulum&neighbourhood=Aldea%20Zama&sort=name&page=1: sheet collapses accessibly",
+      "pass": true,
+      "detail": "{\"hidden\":false,\"visible\":true,\"expanded\":\"false\",\"controls\":\"ce-sheet-body\",\"rect\":{\"y\":344,\"h\":46,\"w\":844}}"
+    },
+    {
+      "label": "landscape-844x390 /explore?town=tulum&neighbourhood=Aldea%20Zama&sort=name&page=1: focus stays on sheet toggle after collapse",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "label": "landscape-844x390 /explore?town=tulum&neighbourhood=Aldea%20Zama&sort=name&page=1: no overflow/clipping collapsed",
+      "pass": true,
+      "detail": "overflow=0"
+    },
+    {
+      "label": "landscape-844x390 /explore?town=tulum&neighbourhood=Aldea%20Zama&sort=name&page=1: sheet collapse leaves stage height unchanged (no camera resize)",
+      "pass": true,
+      "detail": "{\"top\":59,\"h\":270,\"bottom\":329} -> {\"top\":33,\"h\":270,\"bottom\":303}"
+    },
+    {
+      "label": "landscape-844x390 /explore?town=tulum&neighbourhood=Aldea%20Zama&sort=name&page=1: keyboard Space expands the sheet",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "label": "landscape-844x390 /explore?town=tulum&neighbourhood=Aldea%20Zama&sort=name&page=1: keyboard Enter collapses the sheet",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "label": "landscape-844x390 /explore?town=tulum&neighbourhood=Aldea%20Zama&sort=name&page=1: no page errors",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "label": "tablet-768x1024 /explore?town=tulum&sort=name: 200, one h1, lang en",
+      "pass": true,
+      "detail": "status=200 h1=1 lang=en"
+    },
+    {
+      "label": "tablet-768x1024 /explore?town=tulum&sort=name: no horizontal overflow",
+      "pass": true,
+      "detail": "overflow=0 scrollWidth=768"
+    },
+    {
+      "label": "tablet-768x1024 /explore?town=tulum&sort=name: no clipped controls",
+      "pass": true,
+      "detail": "[]"
+    },
+    {
+      "label": "tablet-768x1024 /explore?town=tulum&sort=name: SSR rows present",
+      "pass": true,
+      "detail": "rows=12 total=145"
+    },
+    {
+      "label": "tablet-768x1024 /explore?town=tulum&sort=name: phone/tablet sheet toggle exposed and expanded",
+      "pass": true,
+      "detail": "{\"hidden\":false,\"visible\":true,\"expanded\":\"true\",\"controls\":\"ce-sheet-body\",\"rect\":{\"y\":540,\"h\":46,\"w\":768}}"
+    },
+    {
+      "label": "tablet-768x1024 /explore?town=tulum&sort=name: sheet toggle touch target >= 40px",
+      "pass": true,
+      "detail": "h=46"
+    },
+    {
+      "label": "tablet-768x1024 /explore?town=tulum&sort=name: local buttons/selects >= 30px touch targets",
+      "pass": true,
+      "detail": "[]"
+    },
+    {
+      "label": "tablet-768x1024 /explore?town=tulum&sort=name: sheet collapses accessibly",
+      "pass": true,
+      "detail": "{\"hidden\":false,\"visible\":true,\"expanded\":\"false\",\"controls\":\"ce-sheet-body\",\"rect\":{\"y\":540,\"h\":46,\"w\":768}}"
+    },
+    {
+      "label": "tablet-768x1024 /explore?town=tulum&sort=name: focus stays on sheet toggle after collapse",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "label": "tablet-768x1024 /explore?town=tulum&sort=name: no overflow/clipping collapsed",
+      "pass": true,
+      "detail": "overflow=0"
+    },
+    {
+      "label": "tablet-768x1024 /explore?town=tulum&sort=name: sheet collapse leaves stage height unchanged (no camera resize)",
+      "pass": true,
+      "detail": "{\"top\":59,\"h\":440,\"bottom\":499} -> {\"top\":59,\"h\":440,\"bottom\":499}"
+    },
+    {
+      "label": "tablet-768x1024 /explore?town=tulum&sort=name: keyboard Space expands the sheet",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "label": "tablet-768x1024 /explore?town=tulum&sort=name: keyboard Enter collapses the sheet",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "label": "tablet-768x1024 /explore?town=tulum&sort=name: no page errors",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "label": "tablet-768x1024 /es/explore?town=tulum&dev=muwan&sort=name: 200, one h1, lang es",
+      "pass": true,
+      "detail": "status=200 h1=1 lang=es"
+    },
+    {
+      "label": "tablet-768x1024 /es/explore?town=tulum&dev=muwan&sort=name: no horizontal overflow",
+      "pass": true,
+      "detail": "overflow=0 scrollWidth=768"
+    },
+    {
+      "label": "tablet-768x1024 /es/explore?town=tulum&dev=muwan&sort=name: no clipped controls",
+      "pass": true,
+      "detail": "[]"
+    },
+    {
+      "label": "tablet-768x1024 /es/explore?town=tulum&dev=muwan&sort=name: SSR rows present",
+      "pass": true,
+      "detail": "rows=12 total=145"
+    },
+    {
+      "label": "tablet-768x1024 /es/explore?town=tulum&dev=muwan&sort=name: phone/tablet sheet toggle exposed and expanded",
+      "pass": true,
+      "detail": "{\"hidden\":false,\"visible\":true,\"expanded\":\"true\",\"controls\":\"ce-sheet-body\",\"rect\":{\"y\":540,\"h\":46,\"w\":768}}"
+    },
+    {
+      "label": "tablet-768x1024 /es/explore?town=tulum&dev=muwan&sort=name: sheet toggle touch target >= 40px",
+      "pass": true,
+      "detail": "h=46"
+    },
+    {
+      "label": "tablet-768x1024 /es/explore?town=tulum&dev=muwan&sort=name: local buttons/selects >= 30px touch targets",
+      "pass": true,
+      "detail": "[]"
+    },
+    {
+      "label": "tablet-768x1024 /es/explore?town=tulum&dev=muwan&sort=name: sheet collapses accessibly",
+      "pass": true,
+      "detail": "{\"hidden\":false,\"visible\":true,\"expanded\":\"false\",\"controls\":\"ce-sheet-body\",\"rect\":{\"y\":540,\"h\":46,\"w\":768}}"
+    },
+    {
+      "label": "tablet-768x1024 /es/explore?town=tulum&dev=muwan&sort=name: focus stays on sheet toggle after collapse",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "label": "tablet-768x1024 /es/explore?town=tulum&dev=muwan&sort=name: no overflow/clipping collapsed",
+      "pass": true,
+      "detail": "overflow=0"
+    },
+    {
+      "label": "tablet-768x1024 /es/explore?town=tulum&dev=muwan&sort=name: sheet collapse leaves stage height unchanged (no camera resize)",
+      "pass": true,
+      "detail": "{\"top\":59,\"h\":440,\"bottom\":499} -> {\"top\":59,\"h\":440,\"bottom\":499}"
+    },
+    {
+      "label": "tablet-768x1024 /es/explore?town=tulum&dev=muwan&sort=name: keyboard Space expands the sheet",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "label": "tablet-768x1024 /es/explore?town=tulum&dev=muwan&sort=name: keyboard Enter collapses the sheet",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "label": "tablet-768x1024 /es/explore?town=tulum&dev=muwan&sort=name: no page errors",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "label": "tablet-768x1024 /explore?city=tulum: 200, one h1, lang en",
+      "pass": true,
+      "detail": "status=200 h1=1 lang=en"
+    },
+    {
+      "label": "tablet-768x1024 /explore?city=tulum: no horizontal overflow",
+      "pass": true,
+      "detail": "overflow=0 scrollWidth=768"
+    },
+    {
+      "label": "tablet-768x1024 /explore?city=tulum: no clipped controls",
+      "pass": true,
+      "detail": "[]"
+    },
+    {
+      "label": "tablet-768x1024 /explore?city=tulum: SSR rows present",
+      "pass": true,
+      "detail": "rows=12 total=145"
+    },
+    {
+      "label": "tablet-768x1024 /explore?city=tulum: phone/tablet sheet toggle exposed and expanded",
+      "pass": true,
+      "detail": "{\"hidden\":false,\"visible\":true,\"expanded\":\"true\",\"controls\":\"ce-sheet-body\",\"rect\":{\"y\":540,\"h\":46,\"w\":768}}"
+    },
+    {
+      "label": "tablet-768x1024 /explore?city=tulum: sheet toggle touch target >= 40px",
+      "pass": true,
+      "detail": "h=46"
+    },
+    {
+      "label": "tablet-768x1024 /explore?city=tulum: local buttons/selects >= 30px touch targets",
+      "pass": true,
+      "detail": "[]"
+    },
+    {
+      "label": "tablet-768x1024 /explore?city=tulum: sheet collapses accessibly",
+      "pass": true,
+      "detail": "{\"hidden\":false,\"visible\":true,\"expanded\":\"false\",\"controls\":\"ce-sheet-body\",\"rect\":{\"y\":540,\"h\":46,\"w\":768}}"
+    },
+    {
+      "label": "tablet-768x1024 /explore?city=tulum: focus stays on sheet toggle after collapse",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "label": "tablet-768x1024 /explore?city=tulum: no overflow/clipping collapsed",
+      "pass": true,
+      "detail": "overflow=0"
+    },
+    {
+      "label": "tablet-768x1024 /explore?city=tulum: sheet collapse leaves stage height unchanged (no camera resize)",
+      "pass": true,
+      "detail": "{\"top\":59,\"h\":440,\"bottom\":499} -> {\"top\":59,\"h\":440,\"bottom\":499}"
+    },
+    {
+      "label": "tablet-768x1024 /explore?city=tulum: keyboard Space expands the sheet",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "label": "tablet-768x1024 /explore?city=tulum: keyboard Enter collapses the sheet",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "label": "tablet-768x1024 /explore?city=tulum: no page errors",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "label": "tablet-768x1024 /explore: 200, one h1, lang en",
+      "pass": true,
+      "detail": "status=200 h1=1 lang=en"
+    },
+    {
+      "label": "tablet-768x1024 /explore: no horizontal overflow",
+      "pass": true,
+      "detail": "overflow=0 scrollWidth=768"
+    },
+    {
+      "label": "tablet-768x1024 /explore: no clipped controls",
+      "pass": true,
+      "detail": "[]"
+    },
+    {
+      "label": "tablet-768x1024 /explore: no page errors",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "label": "tablet-768x1024 /es/explore: 200, one h1, lang es",
+      "pass": true,
+      "detail": "status=200 h1=1 lang=es"
+    },
+    {
+      "label": "tablet-768x1024 /es/explore: no horizontal overflow",
+      "pass": true,
+      "detail": "overflow=0 scrollWidth=768"
+    },
+    {
+      "label": "tablet-768x1024 /es/explore: no clipped controls",
+      "pass": true,
+      "detail": "[]"
+    },
+    {
+      "label": "tablet-768x1024 /es/explore: no page errors",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "label": "tablet-768x1024 /explore?town=tulum&neighbourhood=Aldea%20Zama&sort=name&page=1: 200, one h1, lang en",
+      "pass": true,
+      "detail": "status=200 h1=1 lang=en"
+    },
+    {
+      "label": "tablet-768x1024 /explore?town=tulum&neighbourhood=Aldea%20Zama&sort=name&page=1: no horizontal overflow",
+      "pass": true,
+      "detail": "overflow=0 scrollWidth=768"
+    },
+    {
+      "label": "tablet-768x1024 /explore?town=tulum&neighbourhood=Aldea%20Zama&sort=name&page=1: no clipped controls",
+      "pass": true,
+      "detail": "[]"
+    },
+    {
+      "label": "tablet-768x1024 /explore?town=tulum&neighbourhood=Aldea%20Zama&sort=name&page=1: SSR rows present",
+      "pass": true,
+      "detail": "rows=12 total=20"
+    },
+    {
+      "label": "tablet-768x1024 /explore?town=tulum&neighbourhood=Aldea%20Zama&sort=name&page=1: phone/tablet sheet toggle exposed and expanded",
+      "pass": true,
+      "detail": "{\"hidden\":false,\"visible\":true,\"expanded\":\"true\",\"controls\":\"ce-sheet-body\",\"rect\":{\"y\":540,\"h\":46,\"w\":768}}"
+    },
+    {
+      "label": "tablet-768x1024 /explore?town=tulum&neighbourhood=Aldea%20Zama&sort=name&page=1: sheet toggle touch target >= 40px",
+      "pass": true,
+      "detail": "h=46"
+    },
+    {
+      "label": "tablet-768x1024 /explore?town=tulum&neighbourhood=Aldea%20Zama&sort=name&page=1: local buttons/selects >= 30px touch targets",
+      "pass": true,
+      "detail": "[]"
+    },
+    {
+      "label": "tablet-768x1024 /explore?town=tulum&neighbourhood=Aldea%20Zama&sort=name&page=1: sheet collapses accessibly",
+      "pass": true,
+      "detail": "{\"hidden\":false,\"visible\":true,\"expanded\":\"false\",\"controls\":\"ce-sheet-body\",\"rect\":{\"y\":540,\"h\":46,\"w\":768}}"
+    },
+    {
+      "label": "tablet-768x1024 /explore?town=tulum&neighbourhood=Aldea%20Zama&sort=name&page=1: focus stays on sheet toggle after collapse",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "label": "tablet-768x1024 /explore?town=tulum&neighbourhood=Aldea%20Zama&sort=name&page=1: no overflow/clipping collapsed",
+      "pass": true,
+      "detail": "overflow=0"
+    },
+    {
+      "label": "tablet-768x1024 /explore?town=tulum&neighbourhood=Aldea%20Zama&sort=name&page=1: sheet collapse leaves stage height unchanged (no camera resize)",
+      "pass": true,
+      "detail": "{\"top\":59,\"h\":440,\"bottom\":499} -> {\"top\":59,\"h\":440,\"bottom\":499}"
+    },
+    {
+      "label": "tablet-768x1024 /explore?town=tulum&neighbourhood=Aldea%20Zama&sort=name&page=1: keyboard Space expands the sheet",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "label": "tablet-768x1024 /explore?town=tulum&neighbourhood=Aldea%20Zama&sort=name&page=1: keyboard Enter collapses the sheet",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "label": "tablet-768x1024 /explore?town=tulum&neighbourhood=Aldea%20Zama&sort=name&page=1: no page errors",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "label": "reduced-motion context reports prefers-reduced-motion: reduce",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "label": "Explore CSS carries reduced-motion and safe-area inset rules",
+      "pass": true,
+      "detail": "{\"reduced\":true,\"safeArea\":true}"
+    },
+    {
+      "label": "reduced motion: sheet toggle/chevron transition disabled",
+      "pass": true,
+      "detail": "1e-05s / 1e-05s"
+    },
+    {
+      "label": "phone sheet horizontal padding >= 16px",
+      "pass": true,
+      "detail": "{\"paddingLeft\":\"16px\",\"paddingRight\":\"16px\",\"paddingBottom\":\"14px\",\"transitionDuration\":\"1e-05s\",\"animationDuration\":\"1e-05s\"}"
+    },
+    {
+      "label": "reduced motion: sheet state switches without travel",
+      "pass": true,
+      "detail": "matrix(0.707107, 0.707107, -0.707107, 0.707107, 0, -2.82843) -> matrix(-0.707107, -0.707107, 0.707107, -0.707107, 0, 2.82843)"
+    },
+    {
+      "label": "keyboard focus never lands on hidden content (pre-world)",
+      "pass": true,
+      "detail": "[]"
+    },
+    {
+      "label": "focus order: world action → sheet toggle → filters → rows",
+      "pass": true,
+      "detail": "world@4 toggle@8 filter@9 row@17"
+    },
+    {
+      "label": "live world: keyboard never lands on the hidden fallback surface",
+      "pass": true,
+      "detail": "[]"
+    },
+    {
+      "label": "live world: canvas and world controls reachable by keyboard",
+      "pass": true,
+      "detail": "canvas=true buttons=7"
+    },
+    {
+      "label": "live world: fallback is aria-hidden + inert + visibility hidden",
+      "pass": true,
+      "detail": "{\"ariaHidden\":\"true\",\"inert\":true,\"visibility\":\"hidden\"}"
+    },
+    {
+      "label": "desktop-1280x800 live world: no horizontal overflow",
+      "pass": true,
+      "detail": "overflow=0"
+    },
+    {
+      "label": "desktop-1280x800 live world: controls, compass and move stay inside the stage and are unobscured by the dashboard",
+      "pass": true,
+      "detail": "{\"stage\":{\"l\":0,\"r\":1280,\"t\":67,\"b\":800,\"h\":733},\"controls\":{\"l\":304,\"r\":601,\"t\":495,\"b\":592,\"w\":296,\"h\":97},\"mapTools\":{\"l\":623,\"r\":679,\"t\":508,\"b\":592,\"w\":56,\"h\":84},\"compass\":{\"l\":623,\"r\":679,\"t\":508,\"b\":564,\"w\":56,\"h\":56},\"btnNav\":{\"l\":625,\"r\":677,\"t\":570,\"b\":592,\"w\":51,\"h\":22},\"clipped\":[]}"
+    },
+    {
+      "label": "desktop-1280x800 live world: wheel/drag over dashboard content leaves camera untouched",
+      "pass": true,
+      "detail": "{\"x\":-994.747,\"y\":430,\"z\":-623.085,\"headingDeg\":104,\"pitchDeg\":-25} -> {\"x\":-994.747,\"y\":430,\"z\":-623.085,\"headingDeg\":104,\"pitchDeg\":-25}"
+    },
+    {
+      "label": "desktop-1280x800 live world: no page errors",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "label": "phone-390x844 live world: no horizontal overflow",
+      "pass": true,
+      "detail": "overflow=0"
+    },
+    {
+      "label": "phone-390x844 live world: controls, compass and move stay inside the stage and are unobscured by the dashboard",
+      "pass": true,
+      "detail": "{\"stage\":{\"l\":0,\"r\":390,\"t\":59,\"b\":422,\"h\":363},\"controls\":{\"l\":0,\"r\":390,\"t\":359,\"b\":414,\"w\":390,\"h\":55},\"mapTools\":{\"l\":8,\"r\":56,\"t\":282,\"b\":354,\"w\":48,\"h\":72},\"compass\":{\"l\":8,\"r\":56,\"t\":282,\"b\":330,\"w\":48,\"h\":48},\"btnNav\":{\"l\":11,\"r\":53,\"t\":335,\"b\":354,\"w\":42,\"h\":19},\"clipped\":[]}"
+    },
+    {
+      "label": "phone-390x844 live world: wheel/drag over dashboard content leaves camera untouched",
+      "pass": true,
+      "detail": "{\"x\":-954.701,\"y\":500,\"z\":-678.007,\"headingDeg\":104,\"pitchDeg\":-26} -> {\"x\":-954.701,\"y\":500,\"z\":-678.007,\"headingDeg\":104,\"pitchDeg\":-26}"
+    },
+    {
+      "label": "phone-390x844 live world: collapsing the phone sheet causes no camera/canvas jump",
+      "pass": true,
+      "detail": "{\"before\":{\"x\":-954.701,\"y\":500,\"z\":-678.007,\"headingDeg\":104,\"pitchDeg\":-26},\"after\":{\"x\":-954.701,\"y\":500,\"z\":-678.007,\"headingDeg\":104,\"pitchDeg\":-26},\"canvasBefore\":{\"w\":390,\"h\":363},\"canvasAfter\":{\"w\":390,\"h\":363}}"
+    },
+    {
+      "label": "phone-390x844 live world: no overflow with sheet collapsed",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "label": "phone-390x844 live world: row selection updates URL/state without overflow",
+      "pass": true,
+      "detail": "{\"selected\":\"404-tulum\",\"url\":\"?town=tulum&sort=name&dev=404-tulum\",\"overflow\":0}"
+    },
+    {
+      "label": "phone-390x844 live world: selection expands collapsed sheet and updates its summary",
+      "pass": true,
+      "detail": "{\"sheet\":\"open\",\"expanded\":\"true\",\"summary\":\"404 Tulum · $429,000\"}"
+    },
+    {
+      "label": "phone-390x844 live world: selection leaves a finite framed listing camera",
+      "pass": true,
+      "detail": "{\"x\":-621.44,\"y\":68.275,\"z\":2034.366,\"headingDeg\":72.0203,\"pitchDeg\":-29.9975}"
+    },
+    {
+      "label": "phone-390x844 live world: no page errors",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "label": "narrow-320x568 live world: no horizontal overflow",
+      "pass": true,
+      "detail": "overflow=0"
+    },
+    {
+      "label": "narrow-320x568 live world: controls, compass and move stay inside the stage and are unobscured by the dashboard",
+      "pass": true,
+      "detail": "{\"stage\":{\"l\":0,\"r\":320,\"t\":59,\"b\":329,\"h\":270},\"controls\":{\"l\":0,\"r\":320,\"t\":266,\"b\":321,\"w\":320,\"h\":55},\"mapTools\":{\"l\":8,\"r\":56,\"t\":189,\"b\":261,\"w\":48,\"h\":72},\"compass\":{\"l\":8,\"r\":56,\"t\":189,\"b\":237,\"w\":48,\"h\":48},\"btnNav\":{\"l\":11,\"r\":53,\"t\":242,\"b\":261,\"w\":42,\"h\":19},\"clipped\":[]}"
+    },
+    {
+      "label": "narrow-320x568 live world: wheel/drag over dashboard content leaves camera untouched",
+      "pass": true,
+      "detail": "{\"x\":-954.701,\"y\":500,\"z\":-678.007,\"headingDeg\":104,\"pitchDeg\":-26} -> {\"x\":-954.701,\"y\":500,\"z\":-678.007,\"headingDeg\":104,\"pitchDeg\":-26}"
+    },
+    {
+      "label": "narrow-320x568 live world: collapsing the phone sheet causes no camera/canvas jump",
+      "pass": true,
+      "detail": "{\"before\":{\"x\":-954.701,\"y\":500,\"z\":-678.007,\"headingDeg\":104,\"pitchDeg\":-26},\"after\":{\"x\":-954.701,\"y\":500,\"z\":-678.007,\"headingDeg\":104,\"pitchDeg\":-26},\"canvasBefore\":{\"w\":320,\"h\":270},\"canvasAfter\":{\"w\":320,\"h\":270}}"
+    },
+    {
+      "label": "narrow-320x568 live world: no overflow with sheet collapsed",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "label": "narrow-320x568 live world: row selection updates URL/state without overflow",
+      "pass": true,
+      "detail": "{\"selected\":\"404-tulum\",\"url\":\"?town=tulum&sort=name&dev=404-tulum\",\"overflow\":0}"
+    },
+    {
+      "label": "narrow-320x568 live world: selection expands collapsed sheet and updates its summary",
+      "pass": true,
+      "detail": "{\"sheet\":\"open\",\"expanded\":\"true\",\"summary\":\"404 Tulum · $429,000\"}"
+    },
+    {
+      "label": "narrow-320x568 live world: selection leaves a finite framed listing camera",
+      "pass": true,
+      "detail": "{\"x\":-661.371,\"y\":120.004,\"z\":1709.369,\"headingDeg\":75.8522,\"pitchDeg\":-29.5185}"
+    },
+    {
+      "label": "narrow-320x568 live world: no page errors",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "label": "short-568x320 live world: no horizontal overflow",
+      "pass": true,
+      "detail": "overflow=0"
+    },
+    {
+      "label": "short-568x320 live world: controls, compass and move stay inside the stage and are unobscured by the dashboard",
+      "pass": true,
+      "detail": "{\"stage\":{\"l\":0,\"r\":568,\"t\":59,\"b\":229,\"h\":170},\"controls\":{\"l\":0,\"r\":568,\"t\":166,\"b\":221,\"w\":568,\"h\":55},\"mapTools\":{\"l\":8,\"r\":56,\"t\":89,\"b\":161,\"w\":48,\"h\":72},\"compass\":{\"l\":8,\"r\":56,\"t\":89,\"b\":137,\"w\":48,\"h\":48},\"btnNav\":{\"l\":11,\"r\":53,\"t\":142,\"b\":161,\"w\":42,\"h\":19},\"clipped\":[]}"
+    },
+    {
+      "label": "short-568x320 live world: wheel/drag over dashboard content leaves camera untouched",
+      "pass": true,
+      "detail": "{\"x\":-954.701,\"y\":500,\"z\":-678.007,\"headingDeg\":104,\"pitchDeg\":-26} -> {\"x\":-954.701,\"y\":500,\"z\":-678.007,\"headingDeg\":104,\"pitchDeg\":-26}"
+    },
+    {
+      "label": "short-568x320 live world: collapsing the phone sheet causes no camera/canvas jump",
+      "pass": true,
+      "detail": "{\"before\":{\"x\":-954.701,\"y\":500,\"z\":-678.007,\"headingDeg\":104,\"pitchDeg\":-26},\"after\":{\"x\":-954.701,\"y\":500,\"z\":-678.007,\"headingDeg\":104,\"pitchDeg\":-26},\"canvasBefore\":{\"w\":568,\"h\":170},\"canvasAfter\":{\"w\":568,\"h\":170}}"
+    },
+    {
+      "label": "short-568x320 live world: no overflow with sheet collapsed",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "label": "short-568x320 live world: row selection updates URL/state without overflow",
+      "pass": true,
+      "detail": "{\"selected\":\"404-tulum\",\"url\":\"?town=tulum&sort=name&dev=404-tulum\",\"overflow\":0}"
+    },
+    {
+      "label": "short-568x320 live world: selection expands collapsed sheet and updates its summary",
+      "pass": true,
+      "detail": "{\"sheet\":\"open\",\"expanded\":\"true\",\"summary\":\"404 Tulum · $429,000\"}"
+    },
+    {
+      "label": "short-568x320 live world: selection leaves a finite framed listing camera",
+      "pass": true,
+      "detail": "{\"x\":-621.228,\"y\":68,\"z\":2036.091,\"headingDeg\":72,\"pitchDeg\":-30}"
+    },
+    {
+      "label": "short-568x320 live world: no page errors",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "label": "landscape-844x390 live world: no horizontal overflow",
+      "pass": true,
+      "detail": "overflow=0"
+    },
+    {
+      "label": "landscape-844x390 live world: controls, compass and move stay inside the stage and are unobscured by the dashboard",
+      "pass": true,
+      "detail": "{\"stage\":{\"l\":0,\"r\":844,\"t\":59,\"b\":329,\"h\":270},\"controls\":{\"l\":526,\"r\":822,\"t\":214,\"b\":311,\"w\":296,\"h\":97},\"mapTools\":{\"l\":766,\"r\":822,\"t\":117,\"b\":201,\"w\":56,\"h\":84},\"compass\":{\"l\":766,\"r\":822,\"t\":117,\"b\":173,\"w\":56,\"h\":56},\"btnNav\":{\"l\":768,\"r\":820,\"t\":179,\"b\":201,\"w\":51,\"h\":22},\"clipped\":[]}"
+    },
+    {
+      "label": "landscape-844x390 live world: wheel/drag over dashboard content leaves camera untouched",
+      "pass": true,
+      "detail": "{\"x\":-994.747,\"y\":430,\"z\":-623.085,\"headingDeg\":104,\"pitchDeg\":-25} -> {\"x\":-994.747,\"y\":430,\"z\":-623.085,\"headingDeg\":104,\"pitchDeg\":-25}"
+    },
+    {
+      "label": "landscape-844x390 live world: collapsing the phone sheet causes no camera/canvas jump",
+      "pass": true,
+      "detail": "{\"before\":{\"x\":-994.747,\"y\":430,\"z\":-623.085,\"headingDeg\":104,\"pitchDeg\":-25},\"after\":{\"x\":-994.747,\"y\":430,\"z\":-623.085,\"headingDeg\":104,\"pitchDeg\":-25},\"canvasBefore\":{\"w\":844,\"h\":270},\"canvasAfter\":{\"w\":844,\"h\":270}}"
+    },
+    {
+      "label": "landscape-844x390 live world: no overflow with sheet collapsed",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "label": "landscape-844x390 live world: row selection updates URL/state without overflow",
+      "pass": true,
+      "detail": "{\"selected\":\"404-tulum\",\"url\":\"?town=tulum&sort=name&dev=404-tulum\",\"overflow\":0}"
+    },
+    {
+      "label": "landscape-844x390 live world: selection expands collapsed sheet and updates its summary",
+      "pass": true,
+      "detail": "{\"sheet\":\"open\",\"expanded\":\"true\",\"summary\":\"404 Tulum · $429,000\"}"
+    },
+    {
+      "label": "landscape-844x390 live world: selection leaves a finite framed listing camera",
+      "pass": true,
+      "detail": "{\"x\":-597.579,\"y\":50,\"z\":2031.858,\"headingDeg\":70,\"pitchDeg\":-28}"
+    },
+    {
+      "label": "landscape-844x390 live world: no page errors",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "label": "desktop-1280x800 no-JS: SSR rows and full sheet body visible, no overflow",
+      "pass": true,
+      "detail": "{\"toggleHiddenAttr\":true,\"toggleVisible\":false,\"bodyHidden\":false,\"bodyHeight\":0,\"rows\":12,\"visibleRows\":12,\"overflow\":0}"
+    },
+    {
+      "label": "desktop-1280x800 no-JS: inert sheet toggle stays hidden",
+      "pass": true,
+      "detail": "hidden=true"
+    },
+    {
+      "label": "phone-390x844 no-JS: SSR rows and full sheet body visible, no overflow",
+      "pass": true,
+      "detail": "{\"toggleHiddenAttr\":true,\"toggleVisible\":false,\"bodyHidden\":false,\"bodyHeight\":2666.890625,\"rows\":12,\"visibleRows\":12,\"overflow\":0}"
+    },
+    {
+      "label": "phone-390x844 no-JS: inert sheet toggle stays hidden",
+      "pass": true,
+      "detail": "hidden=true"
+    }
+  ]
+}

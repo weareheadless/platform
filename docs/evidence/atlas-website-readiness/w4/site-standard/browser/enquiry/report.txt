@@ -1,0 +1,111 @@
+ok   CSS parses with lightningcss
+ok   every CSS selector is scoped under html[data-design="atlas"] .ca-enquiry (28 selectors)
+ok   CSS contains no @import, url() or external reference
+ok   reduced-motion state removes submit transition
+ok   phone layout makes submit full-width
+ok   focus-visible, invalid and disabled states styled
+ok   touch targets ≥44px and 16px input font
+ok   CSS uses Atlas tokens only, no color hacks or remote URLs
+ok   SSR en: brochure hook present
+ok   SSR en: default is no-send with no endpoint or marker
+ok   SSR en: localized heading and honest no-send note (Request the brochure / Email delivery is not connected yet. Nothing is sent.)
+ok   SSR en: no endpoint, mailto, external URL or action in no-send markup
+ok   SSR en: email input has associated localized label and correct attributes
+ok   SSR en: input described by the no-send note
+ok   SSR en: submit starts disabled (no-JS sends nothing), localized label
+ok   SSR en: empty polite status live region
+ok   SSR en: honeypot is off-screen, aria-hidden, tabindex -1, platform field name website
+ok   SSR en: form has no action target; native no-JS submit cannot reach a form endpoint
+ok   SSR en: noscript explains JavaScript requirement
+ok   SSR en: component includes scoped Atlas enquiry CSS once
+ok   SSR en: element ids unique (ca-enquiry-title,ca-enquiry-note,ca-enquiry-email,ca-enquiry-status)
+ok   SSR es: brochure hook present
+ok   SSR es: default is no-send with no endpoint or marker
+ok   SSR es: localized heading and honest no-send note (Solicitar el folleto / El envío por correo aún no está conectado. No se envía nada.)
+ok   SSR es: no endpoint, mailto, external URL or action in no-send markup
+ok   SSR es: email input has associated localized label and correct attributes
+ok   SSR es: input described by the no-send note
+ok   SSR es: submit starts disabled (no-JS sends nothing), localized label
+ok   SSR es: empty polite status live region
+ok   SSR es: honeypot is off-screen, aria-hidden, tabindex -1, platform field name website
+ok   SSR es: form has no action target; native no-JS submit cannot reach a form endpoint
+ok   SSR es: noscript explains JavaScript requirement
+ok   SSR es: component includes scoped Atlas enquiry CSS once
+ok   SSR es: element ids unique (ca-enquiry-title,ca-enquiry-note,ca-enquiry-email,ca-enquiry-status)
+ok   custom id gives disjoint ids across two forms (4/4)
+ok   SSR en: test mode renders explicit loopback endpoint + marker
+ok   SSR en: visible test-mode note and localized title (Test mode · local test sink only. No real request is sent.)
+ok   SSR en: input enabled, submit awaits JS, status idle
+ok   SSR en: no legacy or external endpoint in test markup
+ok   SSR es: test mode renders explicit loopback endpoint + marker
+ok   SSR es: visible test-mode note and localized title (Modo de prueba · solo receptor local de prueba. No se envía ninguna solicitud real.)
+ok   SSR es: input enabled, submit awaits JS, status idle
+ok   SSR es: no legacy or external endpoint in test markup
+ok   SSR fail-closed: external endpoint omitted from markup
+ok   SSR fail-closed: controls disabled and localized config error shown
+ok   endpoint guard rejects "http://127.0.0.1:99999/api/forms/atlas-brochure-test"
+ok   endpoint guard rejects "https://127.0.0.1:1234/api/forms/atlas-brochure-test"
+ok   endpoint guard rejects "http://user@127.0.0.1:1234/api/forms/atlas-brochure-test"
+ok   endpoint guard rejects "http://127.0.0.1:1234/api/forms/atlas-brochure-test?x=1"
+ok   endpoint guard rejects "/api/forms/Bad_Slug"
+ok   endpoint guard rejects "javascript:alert(1)"
+ok   endpoint guard rejects ""
+ok   endpoint guard allows loopback relative/absolute only in test mode, refuses non-loopback page and no-send
+ok   controller en: wire enables no-send button, state no-send
+ok   controller en: submit event is always prevented
+ok   controller en: no-send makes 0 network requests and shows the honest note (Email delivery is not connected yet. Nothing is sent.)
+ok   controller es: wire enables no-send button, state no-send
+ok   controller es: submit event is always prevented
+ok   controller es: no-send makes 0 network requests and shows the honest note (El envío por correo aún no está conectado. No se envía nada.)
+ok   controller fail-closed: relative endpoint on non-loopback page never fetches
+ok   controller fail-closed: external endpoint never passed to fetch
+ok   validation en: empty email fails locally with localized error, focus and aria-invalid/describedby (Enter an email address.)
+ok   validation en: malformed email fails locally
+ok   validation en: over-254-char email fails locally
+ok   validation es: empty email fails locally with localized error, focus and aria-invalid/describedby (Escribe un correo electrónico.)
+ok   validation es: malformed email fails locally
+ok   validation es: over-254-char email fails locally
+ok   email validation mirrors trimmed/control-stripped platform rules
+ok   platform payload has only answers.email, requestId and empty website; no extra body fields
+ok   request id carries w3-test- test prefix and fits platform 100-char limit
+ok   success en: one marked POST to loopback sink with exact platform contract body (http://127.0.0.1:40351/api/forms/atlas-brochure-test)
+ok   success en: sink stored exactly one submission after marker/allowlist validation
+ok   success en: localized success, input cleared, button restored, aria-busy cleared
+ok   success en: state events include sending + success receipt
+ok   success es: one marked POST to loopback sink with exact platform contract body (http://127.0.0.1:40351/api/forms/atlas-brochure-test)
+ok   success es: sink stored exactly one submission after marker/allowlist validation
+ok   success es: localized success, input cleared, button restored, aria-busy cleared
+ok   success es: state events include sending + success receipt
+ok   success scenarios made 0 external request attempts
+ok   double submit: two submit events + direct submit while pending issue exactly one request; button disabled + aria-busy + sending status
+ok   double submit: one stored submission, controls restored after completion
+ok   retry: first 503 shows localized retry message, preserves email/button, stores nothing
+ok   retry: second attempt reuses same requestId and recovers to one stored submission
+ok   lost response: sink stores submission then returns 503; client shows retryable error
+ok   lost response: pending retry id matches stored requestId
+ok   lost response: same requestId retry returns same receipt as duplicate, still one stored submission, UI reports success-duplicate
+ok   duplicate conflict: 409 shows localized duplicate message, preserves input, clears pending id, no extra store
+ok   duplicate conflict recovery: next submit uses a fresh requestId and succeeds
+ok   rate limit: third attempt gets 429 + Retry-After 30, localized message includes 30 seconds, input preserved, no third store (Too many attempts. Please wait 30 seconds before trying again.)
+ok   honeypot: filled website yields server 400, localized rejected message, no store, input preserved
+ok   unavailable form: 404 maps to localized unavailable message, no store
+ok   persistent 500: stays error, reuses same requestId, stores nothing, never claims success
+ok   timeout: slow response aborts to retryable error, same requestId retry recovers duplicate 202 with one stored submission
+ok   sink probe: GET is 405 with Allow: POST (HTTP 405)
+ok   sink probe: unknown slug is 404 (HTTP 404)
+ok   sink probe: missing test marker is 403 (HTTP 403)
+ok   sink probe: wrong test marker is 403 (HTTP 403)
+ok   sink probe: non-allowlisted address is 422 (HTTP 422)
+ok   sink probe: requestId without w3-test prefix is 400 (HTTP 400)
+ok   sink probe: unknown body key is 400 (HTTP 400)
+ok   sink probe: unknown answer key is 400 (HTTP 400)
+ok   sink probe: honeypot answer is 400 (HTTP 400)
+ok   sink probe: invalid JSON is 400 (HTTP 400)
+ok   sink probe: malformed email is 400 (HTTP 400)
+ok   sink probes stored 0 submissions
+ok   sink probes made 0 external request attempts
+ok   platform form intake contract keys/honeypot are matched by the local sink (read-only source check)
+ok   component uses the current generic form contract, never legacy wh-events/helloada/mailto
+ok   every recorded request targeted the local 127.0.0.1 test sink; 0 external attempts (19 local requests)
+
+W3 enquiry: 109/109 passed, 0 failed; 19 local requests, 0 external attempts

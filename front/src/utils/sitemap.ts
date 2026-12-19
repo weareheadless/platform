@@ -11,7 +11,13 @@ import { localizedPath, type SiteLocales } from "../kit/locales.ts";
 export const SITEMAP_PAGE_SIZE = 2000;
 export const FRONT_SITEMAP_PATH = "/sitemap-front.xml";
 
-/** Collections the Atlas front routes publicly, with the path pattern each renders at. */
+/**
+ * Collections the Atlas front routes publicly, with the path pattern each renders at.
+ *
+ * This map is a statement of the same declaration `front/front-routes.json` carries under
+ * `collections` (the engine's sitemap reads that file); keep the two in sync. The patterns are
+ * site-relative and unprefixed — localized paths add `/<locale>`, as the standard requires.
+ */
 export const SITEMAP_COLLECTIONS: Record<string, string> = {
 	listings: "/listings/{slug}",
 	places: "/towns/{slug}",

@@ -1,0 +1,42 @@
+== front/src CMS reads (all getEmDashEntry calls outside kit) ==
+src/pages/products/[slug].astro:11:const { entry, error, cacheHint } = await getEmDashEntry("products" as never, slug);
+src/pages/blog/[slug].astro:11:const { entry, error, cacheHint } = await getEmDashEntry("posts" as never, slug);
+
+== forbidden entry collections pages/theme/code ==
+(none)
+
+== menu reads (getMenuWithCacheHint / getMenu() ==
+src/kit/emdash.ts:114:export async function getMenuWithCacheHint(name: string) {
+
+== design pack glob / packOf ==
+src/layouts/Base.astro:315:				const loaders = import.meta.glob("../designs/*/motion.ts");
+
+== site config consumers ==
+src/layouts/Base.astro -> SITE_CONFIG } from "../site/config";
+src/layouts/Base.astro -> SITE_CONFIG.menus.primary.items ?? []);
+src/layouts/Base.astro -> SITE_CONFIG.menus[name]?.label,
+src/layouts/Base.astro -> SITE_CONFIG.menus[name]?.items ?? [],
+src/site/config.ts -> SITE_CONFIG: SiteConfig = {
+src/utils/code.ts -> SITE_CONFIG } from "../site/config";
+src/utils/code.ts -> SITE_CONFIG.code ?? {};
+src/utils/theme.ts -> SITE_CONFIG, type SiteThemeConfig } from "../site/config";
+src/utils/theme.ts -> SITE_CONFIG.theme), isPreview: false };
+
+== remaining getSiteSettings readers (CMS, allowed) ==
+src/pages/index.astro:2:import { getSiteSettings } from "emdash";
+src/pages/index.astro:14:const site = await getSiteSettings();
+src/pages/robots.txt.ts:7:import { getSiteSettings } from "../kit/emdash";
+src/pages/robots.txt.ts:32:	const settings = await getSiteSettings();
+src/layouts/Base.astro:3:import { getSiteSettingsWithCacheHint } from "emdash";
+src/layouts/Base.astro:40:const settingsResult = await getSiteSettingsWithCacheHint();
+src/designs/atlas/pages/Explore.astro:19:import { getSiteSettings } from "emdash";
+src/designs/atlas/pages/Explore.astro:32:const settings = await getSiteSettings();
+src/designs/atlas/pages/Map.astro:19:import { getSiteSettings } from "emdash";
+src/designs/atlas/pages/Map.astro:29:const settings = await getSiteSettings();
+src/designs/atlas/pages/Home.astro:17:import { getSiteSettings } from "emdash";
+src/designs/atlas/pages/Home.astro:26:const settings = await getSiteSettings();
+src/kit/Head.astro:8:import { getSiteSettings } from "./emdash";
+src/kit/Head.astro:10:const settings = (await getSiteSettings()) ?? {};
+src/kit/emdash.ts:89:export async function getSiteSettings(): Promise<SiteSettings> {
+src/kit/emdash.ts:111:export async function getSiteSettingsWithCacheHint() {
+src/kit/emdash.ts:112:	return { data: await getSiteSettings(), cacheHint: NO_HINT };

@@ -1,0 +1,42 @@
+ok   initial Explore SSR view + rows ({"h1":"Tulum","rows":["404-tulum","aak-g01","adhonai"]})
+ok   initial history.state carries atlasExplore key/slug ({"slug":null,"pose":null,"key":"/explore?town=tulum&sort=name"})
+ok   no world runtime/Three requested before engagement
+ok   row click pushes history and selects listing A ({"url":"?town=tulum&sort=name&dev=404-tulum","title":"404 Tulum","selected":"404-tulum","stateSlug":"404-tulum","summary":"404 Tulum · $429,000","hasDev":true})
+ok   second selection updates URL/state without reload ({"url":"?town=tulum&sort=name&dev=aak-g01","title":"AAK G01","selected":"aak-g01","summary":"AAK G01 · MXN 2,600,000","stateSlug":"aak-g01"})
+ok   in-place selections did not navigate the document
+ok   Back restores selection A and keeps filters ({"url":"?town=tulum&sort=name&dev=404-tulum","title":"404 Tulum","selected":"404-tulum","filters":{"town":"tulum","sort":"name"}})
+ok   Back again restores unselected scope ({"url":"?town=tulum&sort=name","title":"Tulum","selected":"","summary":"12 of 145 listings"})
+ok   Forward twice restores selection B ({"selected":"aak-g01","title":"AAK G01","url":"?town=tulum&sort=name&dev=aak-g01"})
+ok   reload/share URL keeps selected listing and SSR view ({"selected":"aak-g01","title":"AAK G01","url":"?town=tulum&sort=name&dev=aak-g01","stateSlug":"aak-g01","rows":12})
+ok   invalid dev is dropped and reported honestly ({"selected":"","title":"Tulum","dropped":"Invalid values ignored: dev=not-a-real-listing","rows":12,"summary":"12 of 145 listings"})
+ok   keyboard Enter on a row link selects in place ({"selected":"404-tulum","url":"?town=tulum&sort=name&dev=404-tulum"})
+ok   no page errors or form requests during history checks
+ok   EN Explore detail/listing links are unprefixed default-locale paths ({"detail":"/listings/muwan","sample":["/listings/muwan","/listings/muwan"]})
+ok   EN→ES language switch preserves full query string (["/es/explore?town=tulum&sort=name&dev=muwan","/es/explore?town=tulum&sort=name&dev=muwan"])
+ok   ES Explore detail/listing links are under /es ({"lang":"es","detail":"/es/listings/muwan","sample":["/es/listings/muwan","/es/listings/muwan"]})
+ok   ES→EN language switch preserves full query string (["/explore?town=tulum&sort=name&dev=muwan","/explore?town=tulum&sort=name&dev=muwan"])
+ok   ES breadcrumb links stay in /es (["/es/explore","/es/explore?town=tulum&sort=name&city=tulum"])
+ok   Explore entry city links follow site locale paths ({"en":["/explore?city=tulum","/explore?city=playa-del-carmen"],"es":["/es/explore?city=tulum","/es/explore?city=playa-del-carmen"]})
+ok   unknown city query stays an honest not-published message without fake rows (rows=0)
+ok   world not requested before engagement, requested after activation
+ok   selected subject exposes real detail link (/listings/muwan)
+ok   detail is real SSR with no world mount/resources (h1=Muwan resources=0)
+ok   detail back link preserves filters + selection (/explore?town=tulum&sort=name&dev=muwan)
+ok   listing mounts EnquiryForm in default no-send mode with no endpoint ({"exists":true,"mode":"no-send","configured":"false","endpoint":null,"brochureHook":true,"wired":"no-send","note":"Email delivery is not connected yet. Nothing is sent.","title":"Request the brochure","inputId":"ca-enquiry-email","labelFor":"ca-enquiry-email","buttonText":"Request","statusRole":"status","statusLive":"polite","oldBrochureMarkup":0,"stylesheetCount":2})
+ok   enquiry wired no-send, label tied to input, polite status ({"wired":"no-send","inputId":"ca-enquiry-email","labelFor":"ca-enquiry-email","note":"Email delivery is not connected yet. Nothing is sent."})
+ok   old .ca-brochure markup removed from listing page (remaining=0)
+ok   no-send enquiry press makes zero requests (no real lead/spend) (form=0 nonGet=0 infra=0)
+ok   no-send enquiry shows honest note, keeps input and page ({"value":"w3-test-visitor@example.test","status":"Email delivery is not connected yet. Nothing is sent.","state":"no-send","buttonDisabled":false,"url":"/listings/muwan"})
+ok   detail return restores Explore query/selection/rows ({"url":"/explore?town=tulum&sort=name&dev=muwan","selected":"muwan","title":"Muwan","rows":12,"sheet":"open","summary":"Muwan · MXN 2,887,500"})
+ok   returned world restores saved camera pose ({"x":140,"y":72,"z":310,"headingDeg":37.5,"pitchDeg":-12} vs {"x":140,"y":72,"z":310,"headingDeg":37.5,"pitchDeg":-12})
+ok   returned world keeps selected listing (muwan)
+ok   returned world skips the opening shot (null)
+ok   warm revisit plays the bounded opening (restore not passed from session pose) ({"active":true,"phase":"approach","elapsedS":1.791,"durationS":15.6,"progress":0.11483333333371541,"waitingForScenery":false,"held":false,"heldReason":null,"interruptedBy":null,"pinProgress":0,"pinsVisible":false,"restView":"listing","redirects":0,"paused":false,"reducedMotion":false})
+ok   page receives opening-start/first-paint events (["mount","loading","opening-start","first-paint"])
+ok   skipOpening settles the opening ({"active":false,"phase":"end","elapsedS":15.6,"durationS":15.6,"progress":1,"waitingForScenery":false,"held":false,"heldReason":null,"interruptedBy":null,"pinProgress":0,"pinsVisible":false,"restView":"listing","redirects":0,"paused":false,"reducedMotion":false})
+ok   no page errors, form posts or non-GET requests in detail/return/warm flow
+ok   phone sheet collapses and persists in session storage ({"sheet":"closed","stored":"true","expanded":"false","overflow":0})
+ok   collapsed sheet state survives reload ({"sheet":"closed","expanded":"false","bodyHidden":true,"stageH":363})
+ok   phone selection while collapsed expands the sheet, updates summary, keeps stage size/overflow ({"sheet":"open","expanded":"true","bodyHidden":false,"summary":"404 Tulum · $429,000","selected":"404-tulum","overflow":0,"stageH":363})
+
+W3 history: 40/40 passed, 0 failed
