@@ -824,6 +824,53 @@ article reaches it as a draft; no legacy Worker, service, pipeline or credential
   pass; site 28 pass; apps/web 1393 pass / 1 skipped; front-artifact 41 pass; review-body 11
   pass; proof-lifecycle safety 16 pass.
 
+- 2026-12-19 open-design is the first AI provider for every site: sandbox commit `1c7b234`,
+  deployed as version `82f87a7d-929a-47ef-96f6-99cda8f0b1f4` at 12:51Z (previous `b96c20bb`
+  checked first, left in place if newer). `sandbox/src/outbound.ts` defines provider
+  `open-design` (OpenAI-compatible `https://amr-link.open-design.ai/v1`, model
+  `deepseek-v4.1-flash`, secrets `LLM_KEY_OPEN_DESIGN` / `LLM_OPEN_DESIGN_BASE_URL` /
+  `LLM_OPEN_DESIGN_MODEL`), maps it to gateway provider `custom-open-design` and model
+  `custom-open-design/deepseek-v4.1-flash`, and leads `DEFAULT_LLM_ORDER`: `open-design` →
+  `opencode` → `commandcode` → `openrouter` (gateway `/v1/models` lists it first; explicit
+  `LLM_CHAIN` still selects a fallback). `docs/TENANT-GATEWAY.md` carries the same order. This
+  is shell configuration, identical for every tenant: no site config, flag, env var or rollout
+  step was added. Provider probe through the gateway returned 200 (`chatcmpl-od-4c6898…`,
+  12:50Z); `npm --prefix sandbox test` 111 pass / 0 fail. `apps/platform-workspace` has no
+  provider chain (one `platform` provider at `http://llm.internal/v1`), so no coordinator change
+  or restart. Editorial (`apps/editorial/src/editorial/providers/llm.py`) keeps its own order
+  `opencode` → `commandcode` → `openrouter`; adding open-design there is a separate change and
+  was not made.
+- 2026-12-19 two end-to-end first-build proofs on that deployment, each through ordinary intake
+  and deleted after. Both had their design pinned in the `sites` row between creation and the
+  first build because the dashboard hard-codes "auto": the pin is the proof's, not the
+  auto-picker's. Both repos began from template commit `a0f0d912e7e5`.
+  - `copper-kettle-bakery-e2bc`, design `hearth` / `restaurant-cafe`: first build claimed
+    12:53:52Z, one proposal and one ready review `rev-02e1e0d8d808f252` by 12:55. Stage pushed
+    tree `f9083a2e…`, exactly the review's held tree; against base `4677816b…` the change is
+    `src/site/{config.ts,pages/home.ts,pages/index.ts,pages/visit.ts}` only — the starter
+    `src/designs/hearth/site` is unchanged, no design pack, no `src/content`/`src/data` writes.
+    Publish release `ba75d10a…` (container, commit `85d4caae…` on `main`) succeeded 13:03:46Z;
+    live 200, title "Copper Kettle Bakery", `he-` design classes, no generic marketing classes,
+    127,861 bytes; CMS diff `[]` and 0 page/theme/code/menu writes.
+  - `marlowe-clay-03be`, design `atelier` / `home-decor-crafts`: first build claimed 13:06:30Z,
+    ready review `rev-e31080a4ecb360c9` at 13:09; staged tree `28377d8f…` equals the review
+    tree, change is `src/site/{config.ts,pages/home.ts,pages/index.ts,pages/shop.ts}` only,
+    starter unchanged, no CMS writes. Publish release `a0fbe65c…` (commit `eb3582c9…` on
+    `main`) succeeded 13:11:45Z; live 200, title "Marlowe Clay", `at-` design classes, no
+    generic marketing classes, 104,508 bytes; CMS diff `[]`.
+  - Gateway proof for 12:53–13:13Z: `aiGatewayRequestsAdaptiveGroups` (gateway
+    `weareheadless`) shows 29 requests to `custom-open-design | deepseek-v4.1-flash | 200` and
+    no other provider serving a successful request; the Worker tail records 26 tenant `llm`
+    events, all `provider: open-design`, status 200, 12 for run A and 14 for run B. The three
+    non-200 rows at 13:05Z are one `opencode` 429 → `commandcode` 429 → `openrouter` 402
+    fallback walk; neither site build made those calls.
+  - Cleanup: both sites deleted through the dashboard — `sites` rows, bindings, connections,
+    proposals, reviews, releases and `site_staged_bytes` rows gone; both GitHub repositories
+    deleted (404); hosts returned the same deleted-host response as `copper-kettle-bakery-2b27`
+    (500, 17 bytes); no D1 database, Worker or R2 bucket named for either site.
+    Evidence: `luna-two-design/{gw-proof-runs.json,publish-a2.log,publish-b.log}` under
+    `/home/admin/.cache/opencode-tmp/opencode/`.
+
 ## Migration reservations
 - `0061` reserved 2026-12-18 for content-job evidence (editorial-quality integration branch,
   renumbered from its `0059_content_job_editorial_evidence.sql`). Architecture work takes `0062`+
