@@ -20,7 +20,7 @@ const description = page?.description ?? seo.defaultDescription;
 	title={seoTitle}
 	pageTitle={seoTitle}
 	description={description}
-	image={seo.defaultOgImage}
+	image={page?.image ? new URL(page.image, Astro.url.origin).href : seo.defaultOgImage}
 	canonical={`${Astro.url.origin}/`}
 	photoCredits={page ? collectPhotoCredits(page.content) : undefined}
 >

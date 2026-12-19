@@ -14,6 +14,8 @@ import { CONTACT_PAGE } from "./contact";
 export type CodePage = {
 	title: string;
 	description?: string;
+	/** A share image URL (root-relative or absolute), e.g. the SEO panel's image. */
+	image?: string;
 	content: PageContentBlock[];
 };
 

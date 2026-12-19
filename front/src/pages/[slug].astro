@@ -19,7 +19,7 @@ const seoEntry = {
 		id: slug,
 		title: page.title,
 		description: page.description,
-		seo: { title: page.title, description: page.description ?? undefined },
+		seo: { title: page.title, description: page.description ?? undefined, ...(page.image ? { image: page.image } : {}) },
 	},
 };
 const seo = getSeoMeta(seoEntry as never, {
