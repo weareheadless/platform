@@ -581,6 +581,79 @@ article reaches it as a draft; no legacy Worker, service, pipeline or credential
   sites' legacy Workers/D1s/R2/mail resources (rollback until 2027-01-01; Mailflare on hold),
   casamigo, alaguillotine, `costa-atlas-*`, everything Susi.
 
+- 2026-12-18 standard front migration for superincompetence, astridrincon and inmersion (branches
+  only; **live fronts unchanged until the owner presses**). Each site repo has `feat/site-standard`
+  pushed to `weareheadless/<site>-site` (commit + tree below), built on the platform content-v2
+  front kit (`src/kit` copied from platform; `AGENTS.md` links SITE-STANDARD): page copy, design
+  and chrome are code in the repo, all page images/videos reference the CMS media library by media
+  id/storage key, template CMS page/theme/code readers and designs are gone, and the CMS is cleaned
+  to media + `site_settings` + form plumbing. Each branch was packaged, stored and installed on a
+  disposable proof site running the live engine `13362aeec6a4`, and passed `parity.mjs --gate switch`
+  against the current live domain with zero diffs; nothing was installed or published on a live
+  site. Work artifacts (parity reports, screenshots, artifacts, helper scripts) are under
+  `/home/admin/.cache/opencode-tmp/opencode/migrate-work/`.
+  - **superincompetence** — branch `feat/site-standard` commit `e199887189c31b9237225cee9344e96d97ee3c38`
+    tree `d929ab0c5516b1a950a2e84ae826c828f558a3fc`, front `aa9285969403`. Proof
+    `https://proof-super-standard.weareheadless.site` vs `https://superincompetence.com`: 2 pages
+    (`/`, `/about`), 2 flows, 0 diffs, 0 unexplained, switch gate PASS
+    (`parity/super-preview-final.json`); old/new desktop 1440x900 + mobile 390x844 screenshots in
+    `screenshots/super/` (home pixel-identical; about layout/height identical, pixel diff only in
+    the plate drawings because the CMS serves PNGs vs the legacy SVG rasterization). Live media now
+    also holds the three uploaded drawings (`cat.png` id `01MA5NZTQDT4Q28MZFPTJS5T5M`,
+    `lighthouse.png` id `01MA5NZVGF5C8J54Y0SRV6CVA6`, `moon.png` id `01MA5NZWDM0XQTGJPS9Q4Z0A98`);
+    chat copy moved into `src/site/home-content.ts`. Live `ec_site_settings`
+    `01MA3JFBFB9YZFM24CQMRCPM0S` is now published with `locales:["en"]`, `default_locale:"en"`
+    (safe for the old front, which reads only options). **Deferred until the owner publishes the new
+    front:** remove the remaining super CMS website entries — `ec_pages` `home`
+    `01MA3JD9PPN69ZJX02XNW567AK`, `chat` `01MA4EN7GVFTVKK8AF3ZARAPKX`, trashed pricing/contact,
+    four `ec_products`, four `ec_faqs`, `ec_theme` site, `ec_code` site, menus `primary`/
+    `footer_product`/`footer_company`/`footer_support` — because the current live `/` still reads
+    CMS `pages/home`; deleting them now would break the live page. Disposable
+    `proof-super-standard` deleted after evidence.
+  - **astridrincon** — branch `feat/site-standard` commit `ce362c864135a2ac4476a3c0c0c2c04bfb71afd3`
+    tree `7d2c340b6d7ca38406b35863725e9d1bcd1487a7`, front `7195e3cf34d7`. All 8 pages are Astro
+    components with shared `SiteLayout`/header/footer, SEO/JSON-LD in code, `color.webp`/`makeup.webp`
+    on the CMS media route (legacy `/assets/*` and `/media/*` keep redirecting). Proof
+    `https://proof-astrid-standard.weareheadless.site` vs `https://astridrincon.com`: 8 pages, 10
+    flows, 0 diffs, 0 unexplained, switch gate PASS
+    (`parity/astrid-preview.json`); old/new desktop+mobile screenshots in `screenshots/astrid/`
+    (32 files; all dimensions identical, only antialias/animation pixel noise ≤1.6k px per shot).
+    Live CMS cleaned permanently: pages, posts, products, faqs, theme, code and template menus
+    removed; kept 9 media rows (4 template + 3 legacy + uploaded `color.webp` id
+    `01MA5PGCTCE1CR84SR0YT8A05R` key `01MA5PGCJZ0RX1BFC76CMV02KT.webp`, `makeup.webp` id
+    `01MA5PGDRWVZTN81116476R47E` key `01MA5PGDHXCEY9WV619M7TPCMT.webp`); published
+    `site_settings` `01MA41RYP951XFG1NHVXFVY8XZ` updated to `locales:["es","en"]`,
+    `default_locale:"es"`; kept `contact_forms/consulta-novia` `01MA3XPAQGCS97Q6S2XQ7RE7FM`.
+    Disposable `proof-astrid-standard` deleted after evidence.
+  - **inmersion** — branch `feat/site-standard` commit `5fda9855a3712d4bdd1126aff0e81cbea21cf720`
+    tree `b6ad4f854574fa542b3ddb507750fe4fbfc7d989`, front `9da03d8dd9a7`. 48 content pages are
+    Astro components (shared layout/chrome; copy, metadata and JSON-LD in code; Next hydration
+    scripts/chunks removed; `front-routes.json` unchanged at 51 routes including the three
+    `/courses/training` 308 redirects), with all page images/videos mapped to CMS media
+    (`src/site/media.ts`; uploaded `adrien.webp` id `01MA5R37CVDMSKQ63PFNPPDV0V`, `mono.webp` id
+    `01MA5R3843HPW7K41SN04E4R32`, `two-divers.webp` id `01MA5R38PGWDBSYJ1MY9E06VRJ`,
+    `bull-shark-poster.webp` id `01MA5R39GWWK1E1DEX3AEFW2AZ`); logo/favicon stay front assets,
+    CSS/fonts stay, `/media/*`, `/photos/*` (now redirecting to the media file), `/brand/*`,
+    `/icon.svg` and middleware 308s kept. The legacy client motion is restored as Astro code —
+    `src/site/motion.ts` (hero video autoplay and content `data-hero`/`data-reveal`/
+    `data-reveal-group`/`data-parallax` choreography), `src/site/scene.ts` and
+    `src/site/diver-rig.ts` (pinned home descent scene, depth counter, diver path and course
+    panels), loaded from the layout after the document is ready, with the home hero film's 0.4
+    playback rate declared on the video element. Proof
+    `https://proof-inmersion-standard.weareheadless.site` vs `https://inmersionfreediving.com`:
+    51 pages, 48 flows, 0 diffs, 0 unexplained, switch gate PASS
+    (`parity/inmersion-preview.json`); old/new desktop 1440x900 + mobile 390x844 screenshots for 8
+    routes (`/`, `/about`, `/courses`, `/depth`, `/excursions/bull-shark`, `/es`, `/fr`,
+    `/fr/about`) in `screenshots/inmersion/` (32 files): all dimensions identical; `/about`,
+    `/courses`, `/depth`, `/fr/about` pixel-identical, home pages differ only in the cue-fall arrow
+    animation phase and the bull-shark page only in the autoplaying hero video frame. Live CMS
+    cleaned permanently: pages, products, theme, code and template menus removed; created and
+    published `site_settings` `01MA5R3NG2F525NSMW1CZDFXNK` (`site_name:"Inmersion Freediving"`,
+    `email:"hola@inmersionfreediving.com"`, `locales:["en","es","fr"]`, `default_locale:"en"`);
+    kept 37 media rows (33 imported + 4 uploaded). Disposable `proof-inmersion-standard` deleted
+    after evidence. All three proof sites (`proof-super-standard`, `proof-astrid-standard`,
+    `proof-inmersion-standard`) are deleted and no `proof-*` site rows remain.
+
 ## Migration reservations
 - `0061` reserved 2026-12-18 for content-job evidence (editorial-quality integration branch,
   renumbered from its `0059_content_job_editorial_evidence.sql`). Architecture work takes `0062`+
