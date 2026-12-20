@@ -23,9 +23,37 @@ export function assetType(path: string): string | null {
   return null;
 }
 
+/**
+ * Whether a path holds a whole `..` (or `.`) segment, however many times it is percent-encoded.
+ *
+ * A path may contain dots without climbing out of anything: a legacy Next build writes its chunks
+ * under the route folder that named them — `app/(frontend)/[...slug]/page-<hash>.js` — so refusing
+ * every text that contains `..` refused the preview's own hydration and images. Only a segment that
+ * is exactly `..` leaves the root. The path parameter Next hands over is already decoded once; one
+ * more decode per layer catches a double-encoded climb, and a malformed escape is a literal file
+ * name rather than an escape.
+ */
+function climbs(path: string): boolean {
+  let text = path;
+  for (let layer = 0; layer < 4; layer += 1) {
+    /* A backslash is a segment separator on the runtimes' own filesystems, so it splits here too. */
+    if (text.split(/[\\/]/).some((segment) => segment === ".." || segment === ".")) return true;
+    let decoded: string;
+    try {
+      decoded = decodeURIComponent(text);
+    } catch {
+      return false;
+    }
+    if (decoded === text) return false;
+    text = decoded;
+  }
+  // Still decoding after several layers: refuse rather than guess what the runtime will do.
+  return true;
+}
+
 /** Whether a path is something a page is built from, and so may be proxied. */
 export function proxied(path: string): boolean {
-  return ALLOWED.test(path) && !path.includes("..");
+  return ALLOWED.test(path) && !climbs(path);
 }
 
 /**
@@ -39,7 +67,7 @@ export function proxied(path: string): boolean {
  */
 export function bounded(path: string): boolean {
   const text = path.replace(/^\/+/, "");
-  return Boolean(text) && text.length <= 400 && !text.includes("..") && !text.startsWith("//") && !/^https?:/i.test(text);
+  return Boolean(text) && text.length <= 400 && !climbs(text) && !text.startsWith("//") && !/^https?:/i.test(text);
 }
 
 /**

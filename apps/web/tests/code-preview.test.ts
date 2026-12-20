@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { drawable, patchPage, readPreview } from "@/lib/code-preview";
-import { assetType, proxied, rewriteStylesheet, rewriteUrls } from "@/lib/preview-assets";
+import { assetType, bounded, proxied, rewriteStylesheet, rewriteUrls } from "@/lib/preview-assets";
 
 /**
  * The sketch, without a build.
@@ -177,6 +177,40 @@ describe("the page's own files, through our origin", () => {
     expect(proxied("admin")).toBe(false);
     expect(assetType("_astro/Base.css")).toContain("text/css");
     expect(assetType("fonts/allura.woff2")).toBeNull();
+  });
+
+  it("proxies a chunk whose route folder has dots, brackets and parentheses", () => {
+    /* A legacy Next build names its chunks after the route that owns them. Those dots are part of
+       a page's name, not a climb: refusing the file 404'd the page's own hydration chunk. */
+    expect(proxied("_front/_next/static/chunks/app/(frontend)/[...slug]/page-d206d71d1f0ed3eb.js")).toBe(true);
+    expect(proxied("_next/static/chunks/app/(marketing)/[...slug]/page-abc.js")).toBe(true);
+  });
+
+  it("refuses a climb written in any layer of percent escapes", () => {
+    expect(proxied("%2e%2e/etc/passwd")).toBe(false);
+    expect(proxied("..%2fetc/passwd")).toBe(false);
+    expect(proxied("%252e%252e%252fetc/passwd")).toBe(false);
+    expect(proxied("about/%2e%2e/secret.json")).toBe(false);
+  });
+});
+
+describe("the prepared revision's own paths", () => {
+  it("keeps the revision's chunk paths, dots and all", () => {
+    const chunk = "_front/_next/static/chunks/app/(frontend)/[...slug]/page-d206d71d1f0ed3eb.js";
+    expect(bounded(chunk)).toBe(true);
+    expect(bounded("_astro/Base.css")).toBe(true);
+    expect(bounded("images/1..2.webp")).toBe(true);
+  });
+
+  it("still refuses every spelling of a climb out of the root", () => {
+    expect(bounded("../secret")).toBe(false);
+    expect(bounded("/../secret")).toBe(false);
+    expect(bounded("%2e%2e/secret")).toBe(false);
+    expect(bounded("%2E%2E%2Fsecret")).toBe(false);
+    expect(bounded("%252e%252e%252fsecret")).toBe(false);
+    expect(bounded("about/%2e%2e/%2e%2e/secret")).toBe(false);
+    expect(bounded("%2e%2e%5csecret")).toBe(false);
+    expect(bounded("")).toBe(false);
   });
 });
 
