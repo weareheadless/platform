@@ -1,0 +1,92 @@
+# Dashboard API
+
+Every `route.ts` under `apps/web/src/app` is listed below. The table is generated from the files
+themselves; `npm run docs:extract` rewrites it and `npm run docs:check` fails when it is stale.
+
+<!-- docs:routes dashboard -->
+| Method | Path | Handler |
+| --- | --- | --- |
+| `GET` | `/.well-known/tenant-assertions/jwks.json` | [`apps/web/src/app/.well-known/tenant-assertions/jwks.json/route.ts:16`](../../../apps/web/src/app/.well-known/tenant-assertions/jwks.json/route.ts#L16) |
+| `POST` | `/api/hub/events` | [`apps/web/src/app/api/hub/events/route.ts:12`](../../../apps/web/src/app/api/hub/events/route.ts#L12) |
+| `POST` | `/api/ingest/items` | [`apps/web/src/app/api/ingest/items/route.ts:15`](../../../apps/web/src/app/api/ingest/items/route.ts#L15) |
+| `POST` | `/api/ingest/runs` | [`apps/web/src/app/api/ingest/runs/route.ts:12`](../../../apps/web/src/app/api/ingest/runs/route.ts#L12) |
+| `GET` | `/api/internal/owner-context` | [`apps/web/src/app/api/internal/owner-context/route.ts:34`](../../../apps/web/src/app/api/internal/owner-context/route.ts#L34) |
+| `GET` | `/api/internal/platform/sites/:siteId/market-research` | [`apps/web/src/app/api/internal/platform/sites/[siteId]/market-research/route.ts:62`](../../../apps/web/src/app/api/internal/platform/sites/[siteId]/market-research/route.ts#L62) |
+| `POST` | `/api/internal/publish-result` | [`apps/web/src/app/api/internal/publish-result/route.ts:35`](../../../apps/web/src/app/api/internal/publish-result/route.ts#L35) |
+| `POST,PUT,HEAD` | `/api/internal/site-assets/:siteId/:blake3` | [`apps/web/src/app/api/internal/site-assets/[siteId]/[blake3]/route.ts:154`](../../../apps/web/src/app/api/internal/site-assets/[siteId]/[blake3]/route.ts#L154) |
+| `POST` | `/api/internal/site-assets/:siteId/missing` | [`apps/web/src/app/api/internal/site-assets/[siteId]/missing/route.ts:91`](../../../apps/web/src/app/api/internal/site-assets/[siteId]/missing/route.ts#L91) |
+| `POST` | `/api/internal/site-content` | [`apps/web/src/app/api/internal/site-content/route.ts:29`](../../../apps/web/src/app/api/internal/site-content/route.ts#L29) |
+| `POST` | `/api/internal/site-front` | [`apps/web/src/app/api/internal/site-front/route.ts:39`](../../../apps/web/src/app/api/internal/site-front/route.ts#L39) |
+| `POST` | `/api/internal/tenant-assertions` | [`apps/web/src/app/api/internal/tenant-assertions/route.ts:26`](../../../apps/web/src/app/api/internal/tenant-assertions/route.ts#L26) |
+| `POST` | `/api/internal/wix-cli-api-key` | [`apps/web/src/app/api/internal/wix-cli-api-key/route.ts:26`](../../../apps/web/src/app/api/internal/wix-cli-api-key/route.ts#L26) |
+| `POST` | `/api/internal/wix-token` | [`apps/web/src/app/api/internal/wix-token/route.ts:25`](../../../apps/web/src/app/api/internal/wix-token/route.ts#L25) |
+| `GET` | `/api/internal/workspace-tenants` | [`apps/web/src/app/api/internal/workspace-tenants/route.ts:21`](../../../apps/web/src/app/api/internal/workspace-tenants/route.ts#L21) |
+| `POST` | `/api/login` | [`apps/web/src/app/api/login/route.ts:17`](../../../apps/web/src/app/api/login/route.ts#L17) |
+| `POST` | `/api/logout` | [`apps/web/src/app/api/logout/route.ts:5`](../../../apps/web/src/app/api/logout/route.ts#L5) |
+| `POST` | `/api/ops/assistant` | [`apps/web/src/app/api/ops/assistant/route.ts:24`](../../../apps/web/src/app/api/ops/assistant/route.ts#L24) |
+| `POST` | `/api/ops/autopilot` | [`apps/web/src/app/api/ops/autopilot/route.ts:22`](../../../apps/web/src/app/api/ops/autopilot/route.ts#L22) |
+| `POST` | `/api/ops/close-first-build` | [`apps/web/src/app/api/ops/close-first-build/route.ts:22`](../../../apps/web/src/app/api/ops/close-first-build/route.ts#L22) |
+| `POST` | `/api/ops/content-job` | [`apps/web/src/app/api/ops/content-job/route.ts:37`](../../../apps/web/src/app/api/ops/content-job/route.ts#L37) |
+| `POST` | `/api/ops/profile-sync` | [`apps/web/src/app/api/ops/profile-sync/route.ts:18`](../../../apps/web/src/app/api/ops/profile-sync/route.ts#L18) |
+| `GET,POST` | `/api/ops/project-credential` | [`apps/web/src/app/api/ops/project-credential/route.ts:18`](../../../apps/web/src/app/api/ops/project-credential/route.ts#L18) |
+| `POST` | `/api/ops/publish-dry-run` | [`apps/web/src/app/api/ops/publish-dry-run/route.ts:33`](../../../apps/web/src/app/api/ops/publish-dry-run/route.ts#L33) |
+| `POST` | `/api/ops/rebuild` | [`apps/web/src/app/api/ops/rebuild/route.ts:24`](../../../apps/web/src/app/api/ops/rebuild/route.ts#L24) |
+| `POST` | `/api/ops/reseal-site-secrets` | [`apps/web/src/app/api/ops/reseal-site-secrets/route.ts:28`](../../../apps/web/src/app/api/ops/reseal-site-secrets/route.ts#L28) |
+| `GET,POST,DELETE` | `/api/ops/site-agent` | [`apps/web/src/app/api/ops/site-agent/route.ts:30`](../../../apps/web/src/app/api/ops/site-agent/route.ts#L30) |
+| `POST` | `/api/ops/site-assets-gc` | [`apps/web/src/app/api/ops/site-assets-gc/route.ts:19`](../../../apps/web/src/app/api/ops/site-assets-gc/route.ts#L19) |
+| `POST` | `/api/ops/site-connect` | [`apps/web/src/app/api/ops/site-connect/route.ts:17`](../../../apps/web/src/app/api/ops/site-connect/route.ts#L17) |
+| `POST` | `/api/ops/site-connection-config` | [`apps/web/src/app/api/ops/site-connection-config/route.ts:24`](../../../apps/web/src/app/api/ops/site-connection-config/route.ts#L24) |
+| `POST` | `/api/ops/site-domain-switch` | [`apps/web/src/app/api/ops/site-domain-switch/route.ts:34`](../../../apps/web/src/app/api/ops/site-domain-switch/route.ts#L34) |
+| `POST` | `/api/ops/site-front-rollback` | [`apps/web/src/app/api/ops/site-front-rollback/route.ts:21`](../../../apps/web/src/app/api/ops/site-front-rollback/route.ts#L21) |
+| `POST` | `/api/ops/site-register-worker` | [`apps/web/src/app/api/ops/site-register-worker/route.ts:116`](../../../apps/web/src/app/api/ops/site-register-worker/route.ts#L116) |
+| `POST` | `/api/ops/site-workspace` | [`apps/web/src/app/api/ops/site-workspace/route.ts:35`](../../../apps/web/src/app/api/ops/site-workspace/route.ts#L35) |
+| `GET,POST,DELETE` | `/api/ops/tenant-provision` | [`apps/web/src/app/api/ops/tenant-provision/route.ts:76`](../../../apps/web/src/app/api/ops/tenant-provision/route.ts#L76) |
+| `POST` | `/api/ops/wix-cli-api-key` | [`apps/web/src/app/api/ops/wix-cli-api-key/route.ts:23`](../../../apps/web/src/app/api/ops/wix-cli-api-key/route.ts#L23) |
+| `GET,OPTIONS` | `/api/public/portfolio` | [`apps/web/src/app/api/public/portfolio/route.ts:25`](../../../apps/web/src/app/api/public/portfolio/route.ts#L25) |
+| `POST` | `/api/stripe/webhook` | [`apps/web/src/app/api/stripe/webhook/route.ts:11`](../../../apps/web/src/app/api/stripe/webhook/route.ts#L11) |
+| `GET` | `/c/:customerId/editor` | [`apps/web/src/app/c/[customerId]/editor/route.ts:8`](../../../apps/web/src/app/c/[customerId]/editor/route.ts#L8) |
+| `GET` | `/c/:customerId/preview/:proposalId/asset/*` | [`apps/web/src/app/c/[customerId]/preview/[proposalId]/asset/[...path]/route.ts:58`](../../../apps/web/src/app/c/[customerId]/preview/[proposalId]/asset/[...path]/route.ts#L58) |
+| `GET` | `/c/:customerId/preview/:proposalId/frame` | [`apps/web/src/app/c/[customerId]/preview/[proposalId]/frame/route.ts:410`](../../../apps/web/src/app/c/[customerId]/preview/[proposalId]/frame/route.ts#L410) |
+| `GET` | `/c/:customerId/site/:siteId/editor` | [`apps/web/src/app/c/[customerId]/site/[siteId]/editor/route.ts:8`](../../../apps/web/src/app/c/[customerId]/site/[siteId]/editor/route.ts#L8) |
+| `GET` | `/c/:customerId/site/:siteId/snapshots/:snapshotId` | [`apps/web/src/app/c/[customerId]/site/[siteId]/snapshots/[snapshotId]/route.ts:9`](../../../apps/web/src/app/c/[customerId]/site/[siteId]/snapshots/[snapshotId]/route.ts#L9) |
+<!-- /docs:routes -->
+
+## How the list is grouped
+
+| Prefix | Who calls it | Auth |
+| --- | --- | --- |
+| `/api/ops/*` | Operator runbooks, the dashboard's own server actions | `OPS_TOKEN` |
+| `/api/internal/*` | Other platform components and site Workers | `PLATFORM_INTERNAL_TOKEN`; a site token or tenant assertion where the tenant is pinned |
+| `/api/ingest/*` | `collector/` | `INGEST_TOKEN` |
+| `/api/hub/events` | Hub lane push | `PLATFORM_INTERNAL_TOKEN` |
+| `/api/login`, `/api/logout` | Owner browser (legacy) | password check; session cookie |
+| `/api/public/portfolio` | Public marketing page | none, CORS GET |
+| `/api/stripe/webhook` | Stripe | signature |
+| `/.well-known/tenant-assertions/jwks.json` | Any verifier of tenant assertions | none |
+| `/c/:customerId/...` | Owner browser redirects and preview frames | Clerk session + `requireAccess` |
+
+## Routes worth reading first
+
+- **`POST /api/internal/site-front`** — receives a packed front artifact from a container
+  publisher's own site Worker; verifies the live publish grant, the site/repository and the commit
+  tree. Code: `apps/web/src/app/api/internal/site-front/route.ts`.
+- **`GET|POST /api/internal/site-content`** — the content read a platform site's dev server makes
+  against the tenant's published CMS; the dashboard holds the CMS token server-side. Code:
+  `apps/web/src/app/api/internal/site-content/route.ts`.
+- **`POST|PUT|HEAD /api/internal/site-assets/:siteId/:blake3`** — staged asset upload, presence
+  head and batch presence (`.../missing`). No publish grant is needed to stage; only the tenant
+  assertion. Code: `apps/web/src/app/api/internal/site-assets/[siteId]/[blake3]/route.ts`.
+- **`POST /api/internal/publish-result`** — the synchronous fallback report from a publisher; the
+  async report has its own path in `publish-grants.ts`. Code:
+  `apps/web/src/app/api/internal/publish-result/route.ts:35`.
+- **`GET /api/internal/platform/sites/:siteId/market-research`** — the CrawlSEO-facing read of a
+  site's market research. Code:
+  `apps/web/src/app/api/internal/platform/sites/[siteId]/market-research/route.ts:62`.
+- **`POST /api/ops/site-register-worker`** — registers a Worker-hosted site. Code:
+  `apps/web/src/app/api/ops/site-register-worker/route.ts:116`.
+
+## UI routes
+
+The owner UI is `apps/web/src/app/c/[customerId]/…/page.tsx`. These are server components; they
+are not part of the generated table because only `route.ts` handlers are an API. Access is
+enforced in the page or its layout with `requireAccess` / `requireSession`.

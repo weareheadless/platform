@@ -1,0 +1,81 @@
+# Workspace coordinator
+
+The workspace service is the FastAPI app in `apps/platform-workspace` (`/srv/headless-platform` on
+the box, read-only here). It is the tenant's checkout, preview browser and chat runner, and it is
+one app mounted in three roles (`platform_workspace/app.py:566`):
+
+| Role | Mounts | Where it runs |
+| --- | --- | --- |
+| `coordinator` | Chat, jobs, wake and publish; forwards preview work to the container when the sandbox provider is `cloudflare` | The platform host |
+| `site` | Working copy, revisions, preview rendering, `turn`, `live`, `look`; needs a checkout and a browser, no store | Inside the tenant container |
+| `all` | Every route, both halves in one process | The box today |
+
+`create_app` builds the same app for each role (`platform_workspace/app.py:566`); a route is
+mounted by `if coordinator:` (`:725`) or `if site:` (`:1118`). The box runs `role="all"`.
+
+## Connection
+
+- Base path: `prefix` from `workspace.yaml`, default `/v1/workspace` (`platform_workspace/config.py:222`).
+- Bind: `127.0.0.1:3025` by default (`platform_workspace/config.py:221`).
+- Health: `GET /healthz` returns the tenant list and the code state (`platform_workspace/app.py:721`).
+- Tenants: fetched from the dashboard, `GET /api/internal/workspace-tenants`, and cached with a
+  periodic refresh (`TenantDirectory`, `platform_workspace/config.py:397`). A YAML `tenants` block
+  is refused, so a stale local entry can never be read as a live tenant.
+
+### Authentication
+
+Every route except `/healthz` calls `require(request)` (`platform_workspace/app.py:665`). It reads
+`Authorization: Bearer …`, hashes the value with SHA-256, and compares it to each tenant's
+`bearer_sha256` (or its plaintext `token`) with `hmac.compare_digest`. No match is `401`. The
+matched tenant is the request's only identity; no header or body can choose another.
+
+`job_id_for` (`platform_workspace/app.py:687`) attributes a preview to a chat turn: the
+`x-platform-job` header wins, otherwise the tenant's newest job is used. It is best effort and
+never fails a preview.
+
+## Routes
+
+### Coordinator (chat and jobs)
+
+| Method | Path | Behaviour |
+| --- | --- | --- |
+| `POST` | `/wake` | Start the tenant workspace, or answer `starting` when a wake is already preparing. Never two `ensure` calls at once. `app.py:767` |
+| `POST` | `/publish` | Accept one granted publish in the container; verifies the grant names this tenant and commit before starting. `app.py:794` |
+| `POST` | `/chat` | Accept a message, create the job, run the turn in a background thread, answer `{conversation_id, job_id}`. `app.py:995` |
+| `GET` | `/chat/status` | The conversation's active job plus the sandbox state (`absent`, `starting`, `ready`, `working`, `failed`). Never starts anything. `app.py:2006` |
+| `GET` | `/chat/conversations` | List conversations, `limit` default 50. `app.py:2019` |
+| `GET` | `/chat/conversations/{id}` | One conversation with its messages and the last two jobs. `app.py:2030` |
+
+When the role is `coordinator` and the sandbox provider is `cloudflare`, the same paths forward
+the site role's routes into the tenant's container unchanged (`app.py:856`): `GET/HEAD /preview`,
+`GET /working-copy`, `POST /prepare`, `POST /render`, `GET/HEAD /preview/{identity}/{route}`,
+`GET/HEAD /live` and `/live/{route}`, `POST /d1/refresh`, `GET /revision/{identity}/files`, and
+`GET`/`POST /revision/{identity}/review-content`. A local host mounts the real site half instead,
+so forwarding and the local implementation never coexist.
+
+### Site (checkout, revisions, preview)
+
+| Method | Path | Behaviour |
+| --- | --- | --- |
+| `GET` | `/working-copy` | The checkout's diff, an approximating patch, and the current revision identity. `app.py:1119` |
+| `GET` | `/preview` | Preview state: what is prepared and what is being served. `app.py:1145` |
+| `POST` | `/prepare` | Build a revision from the working copy and serve it. `app.py:1155` |
+| `GET` | `/preview/{identity}/{route}` | One route of a prepared revision, from the revision's own server, with the dev chrome removed and root-relative references pointed at this prefix. `app.py:1431` |
+| `GET` | `/revision/{identity}/files` | The reviewed tree; a release stages exactly the files this returns. `app.py:1223` |
+| `GET` `POST` | `/revision/{identity}/review-content` | Read or write the frozen review beside the revision's snapshot. `app.py:1237`, `:1268` |
+| `POST` | `/d1/refresh` | Re-import the worker-hosted site's D1 snapshot into the container's preview; `409` when the site is not worker-hosted. `app.py:1408` |
+| `POST` | `/render` | Render a route to HTML for the chat's frame. `app.py:1552` |
+| `POST` | `/turn` | Run one chat turn against the checkout and return the reply. `app.py:1716` |
+| `GET/HEAD` | `/live` and `/live/{route}` | The tenant's running dev server as the owner sees it. `app.py:1336`, `:1340`; `POST /live` warms it without waiting (`:1837`) |
+| `POST` | `/look` | Take the screenshots the chat shows. `app.py:1862` |
+
+Two bounds apply on every preview route: a `_bookkeeping` path (a revision's own review file,
+`node_modules`, the service's internal trees) answers `404` rather than being forwarded
+(`platform_workspace/app.py:912`), and `%2F` in a route is preserved through the container hop
+(`_raw_route`).
+
+## What the coordinator does not do
+
+It has no checkout and no browser of its own. A preview, a revision file or a `look` is always the
+container's answer, reached through the tenant Worker; the dashboard learns no second address.
+The reverse is also true: the site role has no store, so a container keeps no chat history.
