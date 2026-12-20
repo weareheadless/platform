@@ -472,7 +472,8 @@ const readPinRaw = (page, slug) =>
 		const payload = JSON.parse(ce.querySelector("[data-explore-payload]").textContent);
 		const home = payload.homes[slug];
 		const frame = world.coordinateFrame();
-		const anchor = home && home.lat !== null && frame ? [(home.lng - frame.originLonLat[0]) * frame.mPerDeg.m_lon, (home.lat - frame.originLonLat[1]) * frame.mPerDeg.m_lat] : null;
+		// The frame's z axis is SOUTH (sectors.json coordinateFrame.axes), so northing is negative z.
+		const anchor = home && home.lat !== null && frame ? [(home.lng - frame.originLonLat[0]) * frame.mPerDeg.m_lon, -(home.lat - frame.originLonLat[1]) * frame.mPerDeg.m_lat] : null;
 		const q = anchor ? world.projectGround(anchor[0], anchor[1], 0.5) : null;
 		const canvas = ce.querySelector("canvas#c") ?? ce.querySelector("canvas");
 		const cr = canvas.getBoundingClientRect();
@@ -500,13 +501,14 @@ const readPinRaw = (page, slug) =>
 				const subject = ce.querySelector(".ce__ui");
 				const lit = (el) => { if (!el) return null; const c = getComputedStyle(el, "::before"); return { content: c.content, width: c.width, height: c.height, color: c.backgroundColor }; };
 				const sideRect = sideEl ? sideEl.getBoundingClientRect() : null;
-				return { head: lit(head), headRect: head ? (({ top, bottom, left }) => ({ top, bottom, left }))(head.getBoundingClientRect()) : null, subject: lit(subject), subjectRect: subject ? (({ top, left }) => ({ top, left }))(subject.getBoundingClientRect()) : null, leaderX: parseFloat(ce.style.getPropertyValue("--leader-x")), panelLeft: sideRect ? sideRect.left : null, border: sideEl ? getComputedStyle(sideEl).borderLeftWidth + " " + getComputedStyle(sideEl).borderLeftColor : null, ring: ce.querySelector("#areaPin .ring") ? ce.querySelector("#areaPin .ring").getBoundingClientRect().width / 2 : null };
+				return { head: lit(head), headRect: head ? (({ top, bottom, left }) => ({ top, bottom, left }))(head.getBoundingClientRect()) : null, subject: lit(subject), subjectRect: subject ? (({ top, left }) => ({ top, left }))(subject.getBoundingClientRect()) : null, leaderX: parseFloat(ce.style.getPropertyValue("--leader-x")), panelLeft: sideRect ? sideRect.left : null, border: sideEl ? getComputedStyle(sideEl).borderLeftWidth + " " + getComputedStyle(sideEl).borderLeftColor : null, ring: ce.querySelector("#areaPin .ring") ? ce.querySelector("#areaPin .ring").getBoundingClientRect().width / 2 : null, unit: parseFloat(getComputedStyle(ce).getPropertyValue("--ce-unit")) || 8 };
 			})(),
 			edge: edge && !edge.hidden ? { x: Number(edge.getAttribute("data-edge-x")), y: Number(edge.getAttribute("data-edge-y")), text: edge.textContent.trim() } : null,
 			titleRect: title ? (({ left, top, width, height }) => ({ left, top, width, height }))(title.getBoundingClientRect()) : null,
 			toggleRect: toggle && !toggle.hidden ? (({ left, top, right, width }) => ({ left, top, right, width }))(toggle.getBoundingClientRect()) : null,
 			band,
 			desktop,
+			viewportW: innerWidth,
 			viewportH: innerHeight,
 			activeView: world.getState().activeView,
 			status: ce.querySelector("#levelStatus")?.textContent ?? null,
@@ -515,28 +517,47 @@ const readPinRaw = (page, slug) =>
 			sideOpen: ce.dataset.side !== "closed",
 		};
 	}, slug);
-// The real colour of one rendered pixel (a 1x1 screenshot decoded on a canvas).
-const samplePixel = async (page, x, y) => {
-	const png = await page.screenshot({ clip: { x, y, width: 1, height: 1 }, type: "png", timeout: 60000 });
+// Rendered pixels of one small rectangle (a 1px row or column), decoded on a canvas. Both sample
+// points of a check come from one screenshot, so a camera step cannot land between them.
+const sampleRect = async (page, { x, y, width, height }) => {
+	const png = await page.screenshot({ clip: { x, y, width, height }, type: "png", timeout: 60000 });
 	const probe = await page.context().newPage();
-	await probe.setContent(`<canvas id="c" width="1" height="1"></canvas>`);
-	const rgb = await probe.evaluate(async (b64) => {
+	await probe.setContent(`<canvas id="c" width="${width}" height="${height}"></canvas>`);
+	const data = await probe.evaluate(async (b64) => {
 		const img = new Image();
 		img.src = `data:image/png;base64,${b64}`;
 		await img.decode();
 		const c = document.getElementById("c");
 		const g = c.getContext("2d");
 		g.drawImage(img, 0, 0);
-		return [...g.getImageData(0, 0, 1, 1).data].slice(0, 3);
+		return [...g.getImageData(0, 0, c.width, c.height).data];
 	}, png.toString("base64"));
 	await probe.close();
-	return rgb;
+	return data;
+};
+const pixels = {
+	at: (data, width, x, y) => {
+		if (!data || x < 0 || y < 0) return null;
+		const i = (y * width + x) * 4;
+		return i + 2 < data.length ? [data[i], data[i + 1], data[i + 2]] : null;
+	},
+	warm: (rgb) => Boolean(rgb) && Math.abs(rgb[0] - 242) <= 14 && Math.abs(rgb[1] - 163) <= 14 && Math.abs(rgb[2] - 119) <= 14,
+	// The contiguous warm run through (x, y) along the row, as offsets inside the sampled rect.
+	run: (data, width, height, x, y) => {
+		if (!pixels.warm(pixels.at(data, width, x, y))) return null;
+		let l = x;
+		let r = x;
+		while (l > 0 && pixels.warm(pixels.at(data, width, l - 1, y))) l--;
+		while (r < width - 1 && pixels.warm(pixels.at(data, width, r + 1, y))) r++;
+		return [l, r];
+	},
 };
 const readPin = async (page, slug) => {
-	// The border pixel is read from a screenshot, which lags a moving camera. Sample until the line
-	// is on both before and after the sample (a frame in which it stepped aside proves nothing).
+	// The border pixel is read from a screenshot, which lags a moving camera. Sample until the
+	// pixels agree with the geometry read from the DOM and that geometry held across the shot: a
+	// frame in which the line stepped aside proves nothing.
 	let r = null;
-	for (let attempt = 0; attempt < 4; attempt++) {
+	for (let attempt = 0; attempt < 8; attempt++) {
 		r = await readPinRaw(page, slug);
 		if (r.line && !r.desktop && r.cardEdge.subjectRect) {
 			const top = Math.round(r.cardEdge.subjectRect.top);
@@ -547,15 +568,38 @@ const readPin = async (page, slug) => {
 				await page.waitForTimeout(500);
 				continue;
 			}
-			r.litPixels = { inHead: await samplePixel(page, x - 8, top), above: await samplePixel(page, x - 24, top), x };
-			return r;
+			const left = Math.max(0, x - 48);
+			const width = Math.min(r.viewportW - left, 96);
+			const row = await sampleRect(page, { x: left, y: top, width, height: 1 });
+			const inIdx = x - 8 - left;
+			// 24px clear of the line's landing point, on whichever side the viewport allows.
+			const aboveX = x - 24 >= left ? x - 24 : x + 24;
+			const run = pixels.run(row, width, 1, inIdx, 0);
+			const litX = r.cardEdge.subjectRect.left + r.cardEdge.leaderX;
+			const drawn = run && Math.abs((run[0] + run[1] + 1) / 2 + left - litX) <= 1;
+			r.litPixels = {
+				x,
+				aboveX,
+				attempts: attempt + 1,
+				inHead: pixels.at(row, width, inIdx, 0),
+				above: aboveX >= left && aboveX < left + width ? pixels.at(row, width, aboveX - left, 0) : null,
+				run: run ? [run[0] + left, run[1] + left] : null,
+			};
+			const after = await readPinRaw(page, slug);
+			if (!(after.leaderState === "on" && Math.round(after.line?.x2 ?? -1) === x && Math.round(after.cardEdge.subjectRect?.top ?? -1) === top)) continue;
+			if (drawn) return r;
+			await page.waitForTimeout(250);
+			continue;
 		}
 		if (!(r.line && r.desktop && r.cardEdge.headRect)) return r;
 		const x = Math.round(r.cardEdge.panelLeft);
 		const top = Math.round(r.cardEdge.headRect.top);
-		r.litPixels = { inHead: await samplePixel(page, x, top + 4), above: await samplePixel(page, x, Math.max(0, top - 14)), x };
+		const bottom = top + 5;
+		const from = Math.max(0, top - 14);
+		const col = await sampleRect(page, { x, y: from, width: 1, height: Math.max(1, bottom - from) });
+		r.litPixels = { x, inHead: pixels.at(col, 1, 0, top + 4 - from), above: pixels.at(col, 1, 0, top - 14 - from) };
 		const after = await readPinRaw(page, slug);
-		if (after.leaderState === "on" && Math.round(after.cardEdge.headRect?.top ?? -1) === top) return r;
+		if (after.leaderState === "on" && Math.round(after.cardEdge.headRect?.top ?? -1) === top && Math.round(after.cardEdge.panelLeft ?? -1) === x) return r;
 	}
 	return r;
 };
@@ -595,7 +639,12 @@ const checkPinStep = (label, r) => {
 					const litX = r.cardEdge.subjectRect.left + r.cardEdge.leaderX;
 					check(Math.abs(L.y2 - (r.cardEdge.subjectRect.top + 0.5)) <= 1 && Math.abs(L.x2 - litX) <= 1, `${label}: line drops into the sheet's top edge`, `end=(${L.x2},${L.y2}) sheetTop=${r.cardEdge.subjectRect.top} litX=${litX}`);
 					const nearW = (rgb) => rgb && Math.abs(rgb[0] - 242) <= 14 && Math.abs(rgb[1] - 163) <= 14 && Math.abs(rgb[2] - 119) <= 14;
-					check(Boolean(sj) && sj.content !== "none" && sj.height === "1px" && sj.color === warm && nearW(r.litPixels?.inHead) && !nearW(r.litPixels?.above), `${label}: the sheet's top border lights up in the same stroke where the line arrives (rendered pixels: lit beside the line, not 24px away)`, JSON.stringify({ sj, litPixels: r.litPixels }));
+					// The strip is 4 units wide and centred where the line lands; the pixel run proves it
+					// is the strip, not a wide band, and that it is dark 24px clear of the landing point.
+					const u = r.cardEdge.unit;
+					const run = r.litPixels?.run;
+					const strip = Boolean(run) && run[1] - run[0] + 1 === 4 * u && Math.abs((run[0] + run[1] + 1) / 2 - litX) <= 1;
+					check(Boolean(sj) && sj.content !== "none" && sj.height === "1px" && sj.color === warm && nearW(r.litPixels?.inHead) && !nearW(r.litPixels?.above) && strip, `${label}: the sheet's top border lights up in the same ${4 * u}px stroke where the line arrives, and is dark 24px away (one rendered frame)`, JSON.stringify({ sj, litPixels: r.litPixels, litX }));
 				}
 			}
 		}

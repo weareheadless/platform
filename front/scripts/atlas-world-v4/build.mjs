@@ -286,7 +286,8 @@ const NATIVE_HELPERS = String.raw`
 		if (Array.isArray(sel.anchor) && sel.anchor.length >= 2 && Number.isFinite(sel.anchor[0]) && Number.isFinite(sel.anchor[1])) return sel.anchor;
 		if (sel.lng != null && sel.lat != null && Number.isFinite(sel.lng) && Number.isFinite(sel.lat) && state.manifest && state.manifest.coordinateFrame) {
 			const f = state.manifest.coordinateFrame;
-			if (f.originLonLat && f.mPerDeg) return [(sel.lng - f.originLonLat[0]) * f.mPerDeg.m_lon, (sel.lat - f.originLonLat[1]) * f.mPerDeg.m_lat];
+			// The frame's z axis is SOUTH (sectors.json coordinateFrame.axes), so northing is negative z.
+			if (f.originLonLat && f.mPerDeg) return [(sel.lng - f.originLonLat[0]) * f.mPerDeg.m_lon, -(sel.lat - f.originLonLat[1]) * f.mPerDeg.m_lat];
 		}
 		return null;
 	}
@@ -498,7 +499,8 @@ const OPENING_NATIVE = String.raw`
 		if (Array.isArray(p.anchor) && p.anchor.length >= 2 && Number.isFinite(Number(p.anchor[0])) && Number.isFinite(Number(p.anchor[1]))) return [Number(p.anchor[0]), Number(p.anchor[1])];
 		if (p.lng != null && p.lat != null && Number.isFinite(Number(p.lng)) && Number.isFinite(Number(p.lat)) && state.manifest && state.manifest.coordinateFrame) {
 			const f = state.manifest.coordinateFrame;
-			if (f.originLonLat && f.mPerDeg) return [(Number(p.lng) - f.originLonLat[0]) * f.mPerDeg.m_lon, (Number(p.lat) - f.originLonLat[1]) * f.mPerDeg.m_lat];
+			// The frame's z axis is SOUTH (sectors.json coordinateFrame.axes), so northing is negative z.
+			if (f.originLonLat && f.mPerDeg) return [(Number(p.lng) - f.originLonLat[0]) * f.mPerDeg.m_lon, -(Number(p.lat) - f.originLonLat[1]) * f.mPerDeg.m_lat];
 		}
 		return null;
 	}
@@ -1080,7 +1082,8 @@ function updateAreaPin() {
 	const moduleBody = `${imports}
 export function worldAnchorFromLngLat(lng, lat, frame) {
 	if (!Number.isFinite(lng) || !Number.isFinite(lat) || !frame || !frame.originLonLat || !frame.mPerDeg) return null;
-	return [(lng - frame.originLonLat[0]) * frame.mPerDeg.m_lon, (lat - frame.originLonLat[1]) * frame.mPerDeg.m_lat];
+	// The frame's z axis is SOUTH (sectors.json coordinateFrame.axes), so northing is negative z.
+	return [(lng - frame.originLonLat[0]) * frame.mPerDeg.m_lon, -(lat - frame.originLonLat[1]) * frame.mPerDeg.m_lat];
 }
 
 export function createWorldRuntime(env = {}) {

@@ -1,0 +1,3364 @@
+{
+ "worldDir": "front/public/_front/atlas-world-v4/c81339e75688",
+ "frame": {
+  "originLonLat": [
+   -87.458228,
+   20.193837
+  ],
+  "mPerDeg": {
+   "m_lon": 104518.385,
+   "m_lat": 110706.706
+  },
+  "cellM": 200,
+  "sectorM": 1600,
+  "sectorCells": 8,
+  "axes": {
+   "x": "east",
+   "y": "up",
+   "z": "south"
+  }
+ },
+ "region": [
+  -4800,
+  -6400,
+  6400,
+  6400
+ ],
+ "summary": {
+  "listings": 145,
+  "placed": 131,
+  "seaNow": 7,
+  "seaExpected": 0,
+  "meanErrorM": 2235.4,
+  "maxErrorM": 15718.3,
+  "over1km": 92
+ },
+ "rows": [
+  {
+   "slug": "404-tulum",
+   "title": "404 Tulum",
+   "lat": 20.2119,
+   "lng": -87.4631,
+   "latLngFinite": true,
+   "anchorNow": [
+    -509.2,
+    1999.7
+   ],
+   "anchorExpected": [
+    -509.2,
+    -1999.7
+   ],
+   "backLngLat": {
+    "lng": -87.4631,
+    "lat": 20.2119
+   },
+   "errorM": 3999.4,
+   "seaNow": false,
+   "seaExpected": false,
+   "insideRegionNow": true,
+   "insideRegionExpected": true
+  },
+  {
+   "slug": "aak-g01",
+   "title": "AAK G01",
+   "lat": 20.1896089,
+   "lng": -87.4746255,
+   "latLngFinite": true,
+   "anchorNow": [
+    -1713.8,
+    -468.1
+   ],
+   "anchorExpected": [
+    -1713.8,
+    468.1
+   ],
+   "backLngLat": {
+    "lng": -87.4746255,
+    "lat": 20.1896089
+   },
+   "errorM": 936.2,
+   "seaNow": false,
+   "seaExpected": false,
+   "insideRegionNow": true,
+   "insideRegionExpected": true
+  },
+  {
+   "slug": "adhonai",
+   "title": "Adhonai",
+   "lat": 20.1921802,
+   "lng": -87.477369,
+   "latLngFinite": true,
+   "anchorNow": [
+    -2000.6,
+    -183.4
+   ],
+   "anchorExpected": [
+    -2000.6,
+    183.4
+   ],
+   "backLngLat": {
+    "lng": -87.477369,
+    "lat": 20.1921802
+   },
+   "errorM": 366.8,
+   "seaNow": false,
+   "seaExpected": false,
+   "insideRegionNow": true,
+   "insideRegionExpected": true
+  },
+  {
+   "slug": "afrodita",
+   "title": "Afrodita",
+   "lat": 20.1807762,
+   "lng": -87.460982,
+   "latLngFinite": true,
+   "anchorNow": [
+    -287.8,
+    -1445.9
+   ],
+   "anchorExpected": [
+    -287.8,
+    1445.9
+   ],
+   "backLngLat": {
+    "lng": -87.460982,
+    "lat": 20.1807762
+   },
+   "errorM": 2891.8,
+   "seaNow": false,
+   "seaExpected": false,
+   "insideRegionNow": true,
+   "insideRegionExpected": true
+  },
+  {
+   "slug": "akasha",
+   "title": "Akasha",
+   "latLngFinite": false,
+   "anchorNow": null,
+   "anchorExpected": null,
+   "backLngLat": null,
+   "errorM": null,
+   "seaNow": null,
+   "seaExpected": null,
+   "insideRegionNow": null,
+   "insideRegionExpected": null
+  },
+  {
+   "slug": "akua",
+   "title": "Akua",
+   "lat": 20.1973631,
+   "lng": -87.4648565,
+   "latLngFinite": true,
+   "anchorNow": [
+    -692.8,
+    390.4
+   ],
+   "anchorExpected": [
+    -692.8,
+    -390.4
+   ],
+   "backLngLat": {
+    "lng": -87.4648565,
+    "lat": 20.1973631
+   },
+   "errorM": 780.7,
+   "seaNow": false,
+   "seaExpected": false,
+   "insideRegionNow": true,
+   "insideRegionExpected": true
+  },
+  {
+   "slug": "akua-reserve",
+   "title": "Akua Reserve",
+   "lat": 20.1959396,
+   "lng": -87.4634865,
+   "latLngFinite": true,
+   "anchorNow": [
+    -549.6,
+    232.8
+   ],
+   "anchorExpected": [
+    -549.6,
+    -232.8
+   ],
+   "backLngLat": {
+    "lng": -87.4634865,
+    "lat": 20.1959396
+   },
+   "errorM": 465.5,
+   "seaNow": false,
+   "seaExpected": false,
+   "insideRegionNow": true,
+   "insideRegionExpected": true
+  },
+  {
+   "slug": "aldea-om",
+   "title": "Aldea OM",
+   "lat": 20.2064144,
+   "lng": -87.4716532,
+   "latLngFinite": true,
+   "anchorNow": [
+    -1403.2,
+    1392.4
+   ],
+   "anchorExpected": [
+    -1403.2,
+    -1392.4
+   ],
+   "backLngLat": {
+    "lng": -87.4716532,
+    "lat": 20.2064144
+   },
+   "errorM": 2784.8,
+   "seaNow": false,
+   "seaExpected": false,
+   "insideRegionNow": true,
+   "insideRegionExpected": true
+  },
+  {
+   "slug": "amari-tulum",
+   "title": "Amari Tulum",
+   "lat": 20.2177727,
+   "lng": -87.4876819,
+   "latLngFinite": true,
+   "anchorNow": [
+    -3078.5,
+    2649.8
+   ],
+   "anchorExpected": [
+    -3078.5,
+    -2649.8
+   ],
+   "backLngLat": {
+    "lng": -87.4876819,
+    "lat": 20.2177727
+   },
+   "errorM": 5299.7,
+   "seaNow": false,
+   "seaExpected": false,
+   "insideRegionNow": true,
+   "insideRegionExpected": true
+  },
+  {
+   "slug": "amira-district",
+   "title": "Amira District",
+   "lat": 20.1861394,
+   "lng": -87.4469639,
+   "latLngFinite": true,
+   "anchorNow": [
+    1177.3,
+    -852.2
+   ],
+   "anchorExpected": [
+    1177.3,
+    852.2
+   ],
+   "backLngLat": {
+    "lng": -87.4469639,
+    "lat": 20.1861394
+   },
+   "errorM": 1704.4,
+   "seaNow": false,
+   "seaExpected": false,
+   "insideRegionNow": true,
+   "insideRegionExpected": true
+  },
+  {
+   "slug": "amour-by-giada",
+   "title": "Amour by Giada",
+   "lat": 20.2003202,
+   "lng": -87.4633098,
+   "latLngFinite": true,
+   "anchorNow": [
+    -531.1,
+    717.7
+   ],
+   "anchorExpected": [
+    -531.1,
+    -717.7
+   ],
+   "backLngLat": {
+    "lng": -87.4633098,
+    "lat": 20.2003202
+   },
+   "errorM": 1435.5,
+   "seaNow": false,
+   "seaExpected": false,
+   "insideRegionNow": true,
+   "insideRegionExpected": true
+  },
+  {
+   "slug": "angelique",
+   "title": "Angelique",
+   "lat": 20.1888098,
+   "lng": -87.4648342,
+   "latLngFinite": true,
+   "anchorNow": [
+    -690.5,
+    -556.5
+   ],
+   "anchorExpected": [
+    -690.5,
+    556.5
+   ],
+   "backLngLat": {
+    "lng": -87.4648342,
+    "lat": 20.1888098
+   },
+   "errorM": 1113.1,
+   "seaNow": false,
+   "seaExpected": false,
+   "insideRegionNow": true,
+   "insideRegionExpected": true
+  },
+  {
+   "slug": "ardeh",
+   "title": "Ardeh",
+   "lat": 20.2010537,
+   "lng": -87.4634688,
+   "latLngFinite": true,
+   "anchorNow": [
+    -547.8,
+    798.9
+   ],
+   "anchorExpected": [
+    -547.8,
+    -798.9
+   ],
+   "backLngLat": {
+    "lng": -87.4634688,
+    "lat": 20.2010537
+   },
+   "errorM": 1597.9,
+   "seaNow": false,
+   "seaExpected": false,
+   "insideRegionNow": true,
+   "insideRegionExpected": true
+  },
+  {
+   "slug": "aruna",
+   "title": "Aruna",
+   "lat": 20.1991671,
+   "lng": -87.4724077,
+   "latLngFinite": true,
+   "anchorNow": [
+    -1482,
+    590.1
+   ],
+   "anchorExpected": [
+    -1482,
+    -590.1
+   ],
+   "backLngLat": {
+    "lng": -87.4724077,
+    "lat": 20.1991671
+   },
+   "errorM": 1180.2,
+   "seaNow": false,
+   "seaExpected": false,
+   "insideRegionNow": true,
+   "insideRegionExpected": true
+  },
+  {
+   "slug": "athara",
+   "title": "Athara",
+   "lat": 20.1961724,
+   "lng": -87.4713133,
+   "latLngFinite": true,
+   "anchorNow": [
+    -1367.7,
+    258.5
+   ],
+   "anchorExpected": [
+    -1367.7,
+    -258.5
+   ],
+   "backLngLat": {
+    "lng": -87.4713133,
+    "lat": 20.1961724
+   },
+   "errorM": 517.1,
+   "seaNow": false,
+   "seaExpected": false,
+   "insideRegionNow": true,
+   "insideRegionExpected": true
+  },
+  {
+   "slug": "atia",
+   "title": "Atia",
+   "lat": 20.197843,
+   "lng": -87.4687399,
+   "latLngFinite": true,
+   "anchorNow": [
+    -1098.7,
+    443.5
+   ],
+   "anchorExpected": [
+    -1098.7,
+    -443.5
+   ],
+   "backLngLat": {
+    "lng": -87.4687399,
+    "lat": 20.197843
+   },
+   "errorM": 887,
+   "seaNow": false,
+   "seaExpected": false,
+   "insideRegionNow": true,
+   "insideRegionExpected": true
+  },
+  {
+   "slug": "atia-essence",
+   "title": "Atia Essence",
+   "lat": 20.1943056,
+   "lng": -87.4698611,
+   "latLngFinite": true,
+   "anchorNow": [
+    -1215.9,
+    51.9
+   ],
+   "anchorExpected": [
+    -1215.9,
+    -51.9
+   ],
+   "backLngLat": {
+    "lng": -87.4698611,
+    "lat": 20.1943056
+   },
+   "errorM": 103.8,
+   "seaNow": false,
+   "seaExpected": false,
+   "insideRegionNow": true,
+   "insideRegionExpected": true
+  },
+  {
+   "slug": "attha-holistika",
+   "title": "Attha Holistika",
+   "lat": 20.1993322,
+   "lng": -87.481378,
+   "latLngFinite": true,
+   "anchorNow": [
+    -2419.6,
+    608.4
+   ],
+   "anchorExpected": [
+    -2419.6,
+    -608.4
+   ],
+   "backLngLat": {
+    "lng": -87.481378,
+    "lat": 20.1993322
+   },
+   "errorM": 1216.7,
+   "seaNow": false,
+   "seaExpected": false,
+   "insideRegionNow": true,
+   "insideRegionExpected": true
+  },
+  {
+   "slug": "aurea",
+   "title": "Aurea",
+   "lat": 20.1977261,
+   "lng": -87.4717283,
+   "latLngFinite": true,
+   "anchorNow": [
+    -1411,
+    430.5
+   ],
+   "anchorExpected": [
+    -1411,
+    -430.5
+   ],
+   "backLngLat": {
+    "lng": -87.4717283,
+    "lat": 20.1977261
+   },
+   "errorM": 861.1,
+   "seaNow": false,
+   "seaExpected": false,
+   "insideRegionNow": true,
+   "insideRegionExpected": true
+  },
+  {
+   "slug": "babel",
+   "title": "Babel",
+   "lat": 20.209437,
+   "lng": -87.4798558,
+   "latLngFinite": true,
+   "anchorNow": [
+    -2260.5,
+    1727
+   ],
+   "anchorExpected": [
+    -2260.5,
+    -1727
+   ],
+   "backLngLat": {
+    "lng": -87.4798558,
+    "lat": 20.209437
+   },
+   "errorM": 3454,
+   "seaNow": false,
+   "seaExpected": false,
+   "insideRegionNow": true,
+   "insideRegionExpected": true
+  },
+  {
+   "slug": "bacab",
+   "title": "Bacab",
+   "lat": 20.2051222,
+   "lng": -87.4748458,
+   "latLngFinite": true,
+   "anchorNow": [
+    -1736.9,
+    1249.3
+   ],
+   "anchorExpected": [
+    -1736.9,
+    -1249.3
+   ],
+   "backLngLat": {
+    "lng": -87.4748458,
+    "lat": 20.2051222
+   },
+   "errorM": 2498.7,
+   "seaNow": false,
+   "seaExpected": false,
+   "insideRegionNow": true,
+   "insideRegionExpected": true
+  },
+  {
+   "slug": "baktun",
+   "title": "Baktun",
+   "lat": 20.2024504,
+   "lng": -87.4598217,
+   "latLngFinite": true,
+   "anchorNow": [
+    -166.6,
+    953.6
+   ],
+   "anchorExpected": [
+    -166.6,
+    -953.6
+   ],
+   "backLngLat": {
+    "lng": -87.4598217,
+    "lat": 20.2024504
+   },
+   "errorM": 1907.1,
+   "seaNow": false,
+   "seaExpected": false,
+   "insideRegionNow": true,
+   "insideRegionExpected": true
+  },
+  {
+   "slug": "beh-keech",
+   "title": "Beh Keech",
+   "lat": 20.1885681,
+   "lng": -87.4697373,
+   "latLngFinite": true,
+   "anchorNow": [
+    -1202.9,
+    -583.3
+   ],
+   "anchorExpected": [
+    -1202.9,
+    583.3
+   ],
+   "backLngLat": {
+    "lng": -87.4697373,
+    "lat": 20.1885681
+   },
+   "errorM": 1166.6,
+   "seaNow": false,
+   "seaExpected": false,
+   "insideRegionNow": true,
+   "insideRegionExpected": true
+  },
+  {
+   "slug": "bodhi",
+   "title": "Bodhi",
+   "lat": 20.1882961,
+   "lng": -87.4736212,
+   "latLngFinite": true,
+   "anchorNow": [
+    -1608.9,
+    -613.4
+   ],
+   "anchorExpected": [
+    -1608.9,
+    613.4
+   ],
+   "backLngLat": {
+    "lng": -87.4736212,
+    "lat": 20.1882961
+   },
+   "errorM": 1226.8,
+   "seaNow": false,
+   "seaExpected": false,
+   "insideRegionNow": true,
+   "insideRegionExpected": true
+  },
+  {
+   "slug": "boni-gardens",
+   "title": "Boni Gardens",
+   "lat": 20.2004677,
+   "lng": -87.477701,
+   "latLngFinite": true,
+   "anchorNow": [
+    -2035.3,
+    734.1
+   ],
+   "anchorExpected": [
+    -2035.3,
+    -734.1
+   ],
+   "backLngLat": {
+    "lng": -87.477701,
+    "lat": 20.2004677
+   },
+   "errorM": 1468.1,
+   "seaNow": false,
+   "seaExpected": false,
+   "insideRegionNow": true,
+   "insideRegionExpected": true
+  },
+  {
+   "slug": "brahma",
+   "title": "Brahma",
+   "lat": 20.1971645,
+   "lng": -87.4554285,
+   "latLngFinite": true,
+   "anchorNow": [
+    292.6,
+    368.4
+   ],
+   "anchorExpected": [
+    292.6,
+    -368.4
+   ],
+   "backLngLat": {
+    "lng": -87.4554285,
+    "lat": 20.1971645
+   },
+   "errorM": 736.8,
+   "seaNow": false,
+   "seaExpected": false,
+   "insideRegionNow": true,
+   "insideRegionExpected": true
+  },
+  {
+   "slug": "buongiorno",
+   "title": "BuonGiorno",
+   "lat": 20.199617,
+   "lng": -87.4597241,
+   "latLngFinite": true,
+   "anchorNow": [
+    -156.4,
+    639.9
+   ],
+   "anchorExpected": [
+    -156.4,
+    -639.9
+   ],
+   "backLngLat": {
+    "lng": -87.4597241,
+    "lat": 20.199617
+   },
+   "errorM": 1279.8,
+   "seaNow": false,
+   "seaExpected": false,
+   "insideRegionNow": true,
+   "insideRegionExpected": true
+  },
+  {
+   "slug": "calakmul",
+   "title": "Calakmul",
+   "lat": 20.1939375,
+   "lng": -87.4599375,
+   "latLngFinite": true,
+   "anchorNow": [
+    -178.7,
+    11.1
+   ],
+   "anchorExpected": [
+    -178.7,
+    -11.1
+   ],
+   "backLngLat": {
+    "lng": -87.4599375,
+    "lat": 20.1939375
+   },
+   "errorM": 22.3,
+   "seaNow": false,
+   "seaExpected": false,
+   "insideRegionNow": true,
+   "insideRegionExpected": true
+  },
+  {
+   "slug": "canopia-villa",
+   "title": "Canopia Villa",
+   "lat": 20.174641,
+   "lng": -87.4605213,
+   "latLngFinite": true,
+   "anchorNow": [
+    -239.7,
+    -2125.1
+   ],
+   "anchorExpected": [
+    -239.7,
+    2125.1
+   ],
+   "backLngLat": {
+    "lng": -87.4605213,
+    "lat": 20.174641
+   },
+   "errorM": 4250.3,
+   "seaNow": false,
+   "seaExpected": false,
+   "insideRegionNow": true,
+   "insideRegionExpected": true
+  },
+  {
+   "slug": "cardinal-tulum",
+   "title": "Cardinal Tulum",
+   "lat": 20.1941822,
+   "lng": -87.4611642,
+   "latLngFinite": true,
+   "anchorNow": [
+    -306.9,
+    38.2
+   ],
+   "anchorExpected": [
+    -306.9,
+    -38.2
+   ],
+   "backLngLat": {
+    "lng": -87.4611642,
+    "lat": 20.1941822
+   },
+   "errorM": 76.4,
+   "seaNow": false,
+   "seaExpected": false,
+   "insideRegionNow": true,
+   "insideRegionExpected": true
+  },
+  {
+   "slug": "casa-chichil",
+   "title": "Casa Chichil",
+   "lat": 20.1983293,
+   "lng": -87.4585252,
+   "latLngFinite": true,
+   "anchorNow": [
+    -31.1,
+    497.3
+   ],
+   "anchorExpected": [
+    -31.1,
+    -497.3
+   ],
+   "backLngLat": {
+    "lng": -87.4585252,
+    "lat": 20.1983293
+   },
+   "errorM": 994.7,
+   "seaNow": false,
+   "seaExpected": false,
+   "insideRegionNow": true,
+   "insideRegionExpected": true
+  },
+  {
+   "slug": "casa-kaa",
+   "title": "Casa Kaa",
+   "lat": 20.2222838,
+   "lng": -87.4752476,
+   "latLngFinite": true,
+   "anchorNow": [
+    -1778.9,
+    3149.3
+   ],
+   "anchorExpected": [
+    -1778.9,
+    -3149.3
+   ],
+   "backLngLat": {
+    "lng": -87.4752476,
+    "lat": 20.2222838
+   },
+   "errorM": 6298.5,
+   "seaNow": false,
+   "seaExpected": false,
+   "insideRegionNow": true,
+   "insideRegionExpected": true
+  },
+  {
+   "slug": "casa-libre-airena",
+   "title": "Casa Libre Airena",
+   "lat": 20.2036124,
+   "lng": -87.4575334,
+   "latLngFinite": true,
+   "anchorNow": [
+    72.6,
+    1082.2
+   ],
+   "anchorExpected": [
+    72.6,
+    -1082.2
+   ],
+   "backLngLat": {
+    "lng": -87.4575334,
+    "lat": 20.2036124
+   },
+   "errorM": 2164.4,
+   "seaNow": false,
+   "seaExpected": false,
+   "insideRegionNow": true,
+   "insideRegionExpected": true
+  },
+  {
+   "slug": "casa-makram",
+   "title": "Casa Makram",
+   "lat": 20.1942038,
+   "lng": -87.4700442,
+   "latLngFinite": true,
+   "anchorNow": [
+    -1235,
+    40.6
+   ],
+   "anchorExpected": [
+    -1235,
+    -40.6
+   ],
+   "backLngLat": {
+    "lng": -87.4700442,
+    "lat": 20.1942038
+   },
+   "errorM": 81.2,
+   "seaNow": false,
+   "seaExpected": false,
+   "insideRegionNow": true,
+   "insideRegionExpected": true
+  },
+  {
+   "slug": "casalba-alana",
+   "title": "Casalba - Alana",
+   "lat": 20.2198046,
+   "lng": -87.4693233,
+   "latLngFinite": true,
+   "anchorNow": [
+    -1159.7,
+    2874.8
+   ],
+   "anchorExpected": [
+    -1159.7,
+    -2874.8
+   ],
+   "backLngLat": {
+    "lng": -87.4693233,
+    "lat": 20.2198046
+   },
+   "errorM": 5749.6,
+   "seaNow": false,
+   "seaExpected": false,
+   "insideRegionNow": true,
+   "insideRegionExpected": true
+  },
+  {
+   "slug": "casalba-alba",
+   "title": "Casalba - Alba",
+   "lat": 20.2181003,
+   "lng": -87.4788908,
+   "latLngFinite": true,
+   "anchorNow": [
+    -2159.6,
+    2686.1
+   ],
+   "anchorExpected": [
+    -2159.6,
+    -2686.1
+   ],
+   "backLngLat": {
+    "lng": -87.4788908,
+    "lat": 20.2181003
+   },
+   "errorM": 5372.2,
+   "seaNow": false,
+   "seaExpected": false,
+   "insideRegionNow": true,
+   "insideRegionExpected": true
+  },
+  {
+   "slug": "casalba-veleta",
+   "title": "Casalba - Veleta",
+   "lat": 20.1957772,
+   "lng": -87.4744545,
+   "latLngFinite": true,
+   "anchorNow": [
+    -1696,
+    214.8
+   ],
+   "anchorExpected": [
+    -1696,
+    -214.8
+   ],
+   "backLngLat": {
+    "lng": -87.4744545,
+    "lat": 20.1957772
+   },
+   "errorM": 429.6,
+   "seaNow": false,
+   "seaExpected": false,
+   "insideRegionNow": true,
+   "insideRegionExpected": true
+  },
+  {
+   "slug": "chaanha-2",
+   "title": "ChaanHa 2",
+   "latLngFinite": false,
+   "anchorNow": null,
+   "anchorExpected": null,
+   "backLngLat": null,
+   "errorM": null,
+   "seaNow": null,
+   "seaExpected": null,
+   "insideRegionNow": null,
+   "insideRegionExpected": null
+  },
+  {
+   "slug": "cheen-luum",
+   "title": "Cheen Luum",
+   "lat": 20.2030476,
+   "lng": -87.4536225,
+   "latLngFinite": true,
+   "anchorNow": [
+    481.4,
+    1019.7
+   ],
+   "anchorExpected": [
+    481.4,
+    -1019.7
+   ],
+   "backLngLat": {
+    "lng": -87.4536225,
+    "lat": 20.2030476
+   },
+   "errorM": 2039.4,
+   "seaNow": false,
+   "seaExpected": false,
+   "insideRegionNow": true,
+   "insideRegionExpected": true
+  },
+  {
+   "slug": "cocay-oox",
+   "title": "Cocay Oox",
+   "lat": 20.1799241,
+   "lng": -87.4736863,
+   "latLngFinite": true,
+   "anchorNow": [
+    -1615.7,
+    -1540.3
+   ],
+   "anchorExpected": [
+    -1615.7,
+    1540.3
+   ],
+   "backLngLat": {
+    "lng": -87.4736863,
+    "lat": 20.1799241
+   },
+   "errorM": 3080.5,
+   "seaNow": false,
+   "seaExpected": false,
+   "insideRegionNow": true,
+   "insideRegionExpected": true
+  },
+  {
+   "slug": "cocay-pi",
+   "title": "Cocay Pi",
+   "lat": 20.1805856,
+   "lng": -87.4729099,
+   "latLngFinite": true,
+   "anchorNow": [
+    -1534.5,
+    -1467
+   ],
+   "anchorExpected": [
+    -1534.5,
+    1467
+   ],
+   "backLngLat": {
+    "lng": -87.4729099,
+    "lat": 20.1805856
+   },
+   "errorM": 2934,
+   "seaNow": false,
+   "seaExpected": false,
+   "insideRegionNow": true,
+   "insideRegionExpected": true
+  },
+  {
+   "slug": "condos-8",
+   "title": "Condos 8",
+   "lat": 20.2024802,
+   "lng": -87.4718039,
+   "latLngFinite": true,
+   "anchorNow": [
+    -1418.9,
+    956.9
+   ],
+   "anchorExpected": [
+    -1418.9,
+    -956.9
+   ],
+   "backLngLat": {
+    "lng": -87.4718039,
+    "lat": 20.2024802
+   },
+   "errorM": 1913.7,
+   "seaNow": false,
+   "seaExpected": false,
+   "insideRegionNow": true,
+   "insideRegionExpected": true
+  },
+  {
+   "slug": "cosmos-by-amari",
+   "title": "Cosmos by Amari",
+   "lat": 20.1988744,
+   "lng": -87.4810353,
+   "latLngFinite": true,
+   "anchorNow": [
+    -2383.8,
+    557.7
+   ],
+   "anchorExpected": [
+    -2383.8,
+    -557.7
+   ],
+   "backLngLat": {
+    "lng": -87.4810353,
+    "lat": 20.1988744
+   },
+   "errorM": 1115.3,
+   "seaNow": false,
+   "seaExpected": false,
+   "insideRegionNow": true,
+   "insideRegionExpected": true
+  },
+  {
+   "slug": "cotulum",
+   "title": "COTulum",
+   "lat": 20.208973,
+   "lng": -87.4875718,
+   "latLngFinite": true,
+   "anchorNow": [
+    -3067,
+    1675.7
+   ],
+   "anchorExpected": [
+    -3067,
+    -1675.7
+   ],
+   "backLngLat": {
+    "lng": -87.4875718,
+    "lat": 20.208973
+   },
+   "errorM": 3351.3,
+   "seaNow": false,
+   "seaExpected": false,
+   "insideRegionNow": true,
+   "insideRegionExpected": true
+  },
+  {
+   "slug": "dejavu",
+   "title": "DejaVu",
+   "lat": 20.1999609,
+   "lng": -87.4539724,
+   "latLngFinite": true,
+   "anchorNow": [
+    444.8,
+    678
+   ],
+   "anchorExpected": [
+    444.8,
+    -678
+   ],
+   "backLngLat": {
+    "lng": -87.4539724,
+    "lat": 20.1999609
+   },
+   "errorM": 1355.9,
+   "seaNow": false,
+   "seaExpected": false,
+   "insideRegionNow": true,
+   "insideRegionExpected": true
+  },
+  {
+   "slug": "distrito-arte",
+   "title": "Distrito Arte",
+   "lat": 20.203984,
+   "lng": -87.4603495,
+   "latLngFinite": true,
+   "anchorNow": [
+    -221.7,
+    1123.3
+   ],
+   "anchorExpected": [
+    -221.7,
+    -1123.3
+   ],
+   "backLngLat": {
+    "lng": -87.4603495,
+    "lat": 20.203984
+   },
+   "errorM": 2246.7,
+   "seaNow": false,
+   "seaExpected": false,
+   "insideRegionNow": true,
+   "insideRegionExpected": true
+  },
+  {
+   "slug": "ekabtulum",
+   "title": "EkabTulum",
+   "lat": 20.2176491,
+   "lng": -87.4416463,
+   "latLngFinite": true,
+   "anchorNow": [
+    1733.1,
+    2636.2
+   ],
+   "anchorExpected": [
+    1733.1,
+    -2636.2
+   ],
+   "backLngLat": {
+    "lng": -87.4416463,
+    "lat": 20.2176491
+   },
+   "errorM": 5272.3,
+   "seaNow": true,
+   "seaExpected": false,
+   "insideRegionNow": true,
+   "insideRegionExpected": true
+  },
+  {
+   "slug": "endemico-kukulcan",
+   "title": "Endemico Kukulcan",
+   "lat": 20.1763298,
+   "lng": -87.4557398,
+   "latLngFinite": true,
+   "anchorNow": [
+    260.1,
+    -1938.2
+   ],
+   "anchorExpected": [
+    260.1,
+    1938.2
+   ],
+   "backLngLat": {
+    "lng": -87.4557398,
+    "lat": 20.1763298
+   },
+   "errorM": 3876.3,
+   "seaNow": false,
+   "seaExpected": false,
+   "insideRegionNow": true,
+   "insideRegionExpected": true
+  },
+  {
+   "slug": "ensamble",
+   "title": "Ensamble",
+   "lat": 20.178139,
+   "lng": -87.462722,
+   "latLngFinite": true,
+   "anchorNow": [
+    -469.7,
+    -1737.9
+   ],
+   "anchorExpected": [
+    -469.7,
+    1737.9
+   ],
+   "backLngLat": {
+    "lng": -87.462722,
+    "lat": 20.178139
+   },
+   "errorM": 3475.7,
+   "seaNow": false,
+   "seaExpected": false,
+   "insideRegionNow": true,
+   "insideRegionExpected": true
+  },
+  {
+   "slug": "erena",
+   "title": "Erena",
+   "lat": 20.2022686,
+   "lng": -87.4759445,
+   "latLngFinite": true,
+   "anchorNow": [
+    -1851.7,
+    933.4
+   ],
+   "anchorExpected": [
+    -1851.7,
+    -933.4
+   ],
+   "backLngLat": {
+    "lng": -87.4759445,
+    "lat": 20.2022686
+   },
+   "errorM": 1866.9,
+   "seaNow": false,
+   "seaExpected": false,
+   "insideRegionNow": true,
+   "insideRegionExpected": true
+  },
+  {
+   "slug": "essence",
+   "title": "Essence",
+   "lat": 20.1911535,
+   "lng": -87.4650947,
+   "latLngFinite": true,
+   "anchorNow": [
+    -717.7,
+    -297.1
+   ],
+   "anchorExpected": [
+    -717.7,
+    297.1
+   ],
+   "backLngLat": {
+    "lng": -87.4650947,
+    "lat": 20.1911535
+   },
+   "errorM": 594.2,
+   "seaNow": false,
+   "seaExpected": false,
+   "insideRegionNow": true,
+   "insideRegionExpected": true
+  },
+  {
+   "slug": "fruits",
+   "title": "Fruits",
+   "lat": 20.1965606,
+   "lng": -87.456427,
+   "latLngFinite": true,
+   "anchorNow": [
+    188.2,
+    301.5
+   ],
+   "anchorExpected": [
+    188.2,
+    -301.5
+   ],
+   "backLngLat": {
+    "lng": -87.456427,
+    "lat": 20.1965606
+   },
+   "errorM": 603,
+   "seaNow": false,
+   "seaExpected": false,
+   "insideRegionNow": true,
+   "insideRegionExpected": true
+  },
+  {
+   "slug": "gardens-coba",
+   "title": "Gardens Coba",
+   "lat": 20.2208532,
+   "lng": -87.4554771,
+   "latLngFinite": true,
+   "anchorNow": [
+    287.5,
+    2990.9
+   ],
+   "anchorExpected": [
+    287.5,
+    -2990.9
+   ],
+   "backLngLat": {
+    "lng": -87.4554771,
+    "lat": 20.2208532
+   },
+   "errorM": 5981.7,
+   "seaNow": false,
+   "seaExpected": false,
+   "insideRegionNow": true,
+   "insideRegionExpected": true
+  },
+  {
+   "slug": "gautama",
+   "title": "Gautama",
+   "lat": 20.1962709,
+   "lng": -87.4774119,
+   "latLngFinite": true,
+   "anchorNow": [
+    -2005.1,
+    269.4
+   ],
+   "anchorExpected": [
+    -2005.1,
+    -269.4
+   ],
+   "backLngLat": {
+    "lng": -87.4774119,
+    "lat": 20.1962709
+   },
+   "errorM": 538.9,
+   "seaNow": false,
+   "seaExpected": false,
+   "insideRegionNow": true,
+   "insideRegionExpected": true
+  },
+  {
+   "slug": "grand-aston-alquimia",
+   "title": "Grand Aston Alquimia",
+   "lat": 20.2092445,
+   "lng": -87.4517482,
+   "latLngFinite": true,
+   "anchorNow": [
+    677.3,
+    1705.7
+   ],
+   "anchorExpected": [
+    677.3,
+    -1705.7
+   ],
+   "backLngLat": {
+    "lng": -87.4517482,
+    "lat": 20.2092445
+   },
+   "errorM": 3411.4,
+   "seaNow": false,
+   "seaExpected": false,
+   "insideRegionNow": true,
+   "insideRegionExpected": true
+  },
+  {
+   "slug": "hermitage-keej-tulum",
+   "title": "Hermitage Keej Tulum",
+   "lat": 20.1990748,
+   "lng": -87.4582046,
+   "latLngFinite": true,
+   "anchorNow": [
+    2.4,
+    579.9
+   ],
+   "anchorExpected": [
+    2.4,
+    -579.9
+   ],
+   "backLngLat": {
+    "lng": -87.4582046,
+    "lat": 20.1990748
+   },
+   "errorM": 1159.7,
+   "seaNow": false,
+   "seaExpected": false,
+   "insideRegionNow": true,
+   "insideRegionExpected": true
+  },
+  {
+   "slug": "hideaways",
+   "title": "Hideaways",
+   "lat": 20.1748175,
+   "lng": -87.4578362,
+   "latLngFinite": true,
+   "anchorNow": [
+    41,
+    -2105.6
+   ],
+   "anchorExpected": [
+    41,
+    2105.6
+   ],
+   "backLngLat": {
+    "lng": -87.4578362,
+    "lat": 20.1748175
+   },
+   "errorM": 4211.2,
+   "seaNow": false,
+   "seaExpected": false,
+   "insideRegionNow": true,
+   "insideRegionExpected": true
+  },
+  {
+   "slug": "hoja-santa",
+   "title": "Hoja Santa",
+   "lat": 20.1872537,
+   "lng": -87.4729038,
+   "latLngFinite": true,
+   "anchorNow": [
+    -1533.9,
+    -728.8
+   ],
+   "anchorExpected": [
+    -1533.9,
+    728.8
+   ],
+   "backLngLat": {
+    "lng": -87.4729038,
+    "lat": 20.1872537
+   },
+   "errorM": 1457.6,
+   "seaNow": false,
+   "seaExpected": false,
+   "insideRegionNow": true,
+   "insideRegionExpected": true
+  },
+  {
+   "slug": "hunab-ku-sanctuary",
+   "title": "Hunab Ku Sanctuary",
+   "lat": 20.1753306,
+   "lng": -87.4634859,
+   "latLngFinite": true,
+   "anchorNow": [
+    -549.5,
+    -2048.8
+   ],
+   "anchorExpected": [
+    -549.5,
+    2048.8
+   ],
+   "backLngLat": {
+    "lng": -87.4634859,
+    "lat": 20.1753306
+   },
+   "errorM": 4097.6,
+   "seaNow": false,
+   "seaExpected": false,
+   "insideRegionNow": true,
+   "insideRegionExpected": true
+  },
+  {
+   "slug": "hygge",
+   "title": "Hygge",
+   "lat": 20.1985602,
+   "lng": -87.47705979999999,
+   "latLngFinite": true,
+   "anchorNow": [
+    -1968.3,
+    522.9
+   ],
+   "anchorExpected": [
+    -1968.3,
+    -522.9
+   ],
+   "backLngLat": {
+    "lng": -87.4770598,
+    "lat": 20.1985602
+   },
+   "errorM": 1045.8,
+   "seaNow": false,
+   "seaExpected": false,
+   "insideRegionNow": true,
+   "insideRegionExpected": true
+  },
+  {
+   "slug": "icht",
+   "title": "Icht",
+   "lat": 20.2147304,
+   "lng": -87.4395568,
+   "latLngFinite": true,
+   "anchorNow": [
+    1951.5,
+    2313
+   ],
+   "anchorExpected": [
+    1951.5,
+    -2313
+   ],
+   "backLngLat": {
+    "lng": -87.4395568,
+    "lat": 20.2147304
+   },
+   "errorM": 4626.1,
+   "seaNow": true,
+   "seaExpected": false,
+   "insideRegionNow": true,
+   "insideRegionExpected": true
+  },
+  {
+   "slug": "iik-tulum",
+   "title": "IIK Tulum",
+   "lat": 20.2119385,
+   "lng": -87.4535727,
+   "latLngFinite": true,
+   "anchorNow": [
+    486.6,
+    2004
+   ],
+   "anchorExpected": [
+    486.6,
+    -2004
+   ],
+   "backLngLat": {
+    "lng": -87.4535727,
+    "lat": 20.2119385
+   },
+   "errorM": 4007.9,
+   "seaNow": false,
+   "seaExpected": false,
+   "insideRegionNow": true,
+   "insideRegionExpected": true
+  },
+  {
+   "slug": "itza-2",
+   "title": "Itza 2",
+   "lat": 20.2017811,
+   "lng": -87.465624,
+   "latLngFinite": true,
+   "anchorNow": [
+    -773,
+    879.5
+   ],
+   "anchorExpected": [
+    -773,
+    -879.5
+   ],
+   "backLngLat": {
+    "lng": -87.465624,
+    "lat": 20.2017811
+   },
+   "errorM": 1758.9,
+   "seaNow": false,
+   "seaExpected": false,
+   "insideRegionNow": true,
+   "insideRegionExpected": true
+  },
+  {
+   "slug": "itza-selva",
+   "title": "Itza Selva",
+   "lat": 20.1989981,
+   "lng": -87.4643129,
+   "latLngFinite": true,
+   "anchorNow": [
+    -636,
+    571.4
+   ],
+   "anchorExpected": [
+    -636,
+    -571.4
+   ],
+   "backLngLat": {
+    "lng": -87.4643129,
+    "lat": 20.1989981
+   },
+   "errorM": 1142.7,
+   "seaNow": false,
+   "seaExpected": false,
+   "insideRegionNow": true,
+   "insideRegionExpected": true
+  },
+  {
+   "slug": "itza-selva-2",
+   "title": "Itza Selva 2",
+   "lat": 20.1989981,
+   "lng": -87.4643129,
+   "latLngFinite": true,
+   "anchorNow": [
+    -636,
+    571.4
+   ],
+   "anchorExpected": [
+    -636,
+    -571.4
+   ],
+   "backLngLat": {
+    "lng": -87.4643129,
+    "lat": 20.1989981
+   },
+   "errorM": 1142.7,
+   "seaNow": false,
+   "seaExpected": false,
+   "insideRegionNow": true,
+   "insideRegionExpected": true
+  },
+  {
+   "slug": "jade",
+   "title": "Jade",
+   "lat": 20.1855573,
+   "lng": -87.4638793,
+   "latLngFinite": true,
+   "anchorNow": [
+    -590.7,
+    -916.6
+   ],
+   "anchorExpected": [
+    -590.7,
+    916.6
+   ],
+   "backLngLat": {
+    "lng": -87.4638793,
+    "lat": 20.1855573
+   },
+   "errorM": 1833.2,
+   "seaNow": false,
+   "seaExpected": false,
+   "insideRegionNow": true,
+   "insideRegionExpected": true
+  },
+  {
+   "slug": "jungle-paradise",
+   "title": "Jungle Paradise",
+   "lat": 20.1819544,
+   "lng": -87.4635786,
+   "latLngFinite": true,
+   "anchorNow": [
+    -559.2,
+    -1315.5
+   ],
+   "anchorExpected": [
+    -559.2,
+    1315.5
+   ],
+   "backLngLat": {
+    "lng": -87.4635786,
+    "lat": 20.1819544
+   },
+   "errorM": 2631,
+   "seaNow": false,
+   "seaExpected": false,
+   "insideRegionNow": true,
+   "insideRegionExpected": true
+  },
+  {
+   "slug": "kaatal-oox",
+   "title": "Kaatal Oox",
+   "lat": 20.2089232,
+   "lng": -87.4772731,
+   "latLngFinite": true,
+   "anchorNow": [
+    -1990.6,
+    1670.1
+   ],
+   "anchorExpected": [
+    -1990.6,
+    -1670.1
+   ],
+   "backLngLat": {
+    "lng": -87.4772731,
+    "lat": 20.2089232
+   },
+   "errorM": 3340.3,
+   "seaNow": false,
+   "seaExpected": false,
+   "insideRegionNow": true,
+   "insideRegionExpected": true
+  },
+  {
+   "slug": "kaax",
+   "title": "Kaax",
+   "lat": 20.2008879,
+   "lng": -87.4522747,
+   "latLngFinite": true,
+   "anchorNow": [
+    622.2,
+    780.6
+   ],
+   "anchorExpected": [
+    622.2,
+    -780.6
+   ],
+   "backLngLat": {
+    "lng": -87.4522747,
+    "lat": 20.2008879
+   },
+   "errorM": 1561.2,
+   "seaNow": false,
+   "seaExpected": false,
+   "insideRegionNow": true,
+   "insideRegionExpected": true
+  },
+  {
+   "slug": "kachava-jungla",
+   "title": "Kachava Jungla",
+   "lat": 20.2648277,
+   "lng": -87.3922119,
+   "latLngFinite": true,
+   "anchorNow": [
+    6899.9,
+    7859.1
+   ],
+   "anchorExpected": [
+    6899.9,
+    -7859.1
+   ],
+   "backLngLat": {
+    "lng": -87.3922119,
+    "lat": 20.2648277
+   },
+   "errorM": 15718.3,
+   "seaNow": true,
+   "seaExpected": false,
+   "insideRegionNow": false,
+   "insideRegionExpected": false
+  },
+  {
+   "slug": "kahya",
+   "title": "Kahya",
+   "lat": 20.1838851,
+   "lng": -87.4719375,
+   "latLngFinite": true,
+   "anchorNow": [
+    -1432.9,
+    -1101.7
+   ],
+   "anchorExpected": [
+    -1432.9,
+    1101.7
+   ],
+   "backLngLat": {
+    "lng": -87.4719375,
+    "lat": 20.1838851
+   },
+   "errorM": 2203.5,
+   "seaNow": false,
+   "seaExpected": false,
+   "insideRegionNow": true,
+   "insideRegionExpected": true
+  },
+  {
+   "slug": "kairos",
+   "title": "Kairos",
+   "lat": 20.13786,
+   "lng": -87.4629045,
+   "latLngFinite": true,
+   "anchorNow": [
+    -488.8,
+    -6197
+   ],
+   "anchorExpected": [
+    -488.8,
+    6197
+   ],
+   "backLngLat": {
+    "lng": -87.4629045,
+    "lat": 20.13786
+   },
+   "errorM": 12394.1,
+   "seaNow": false,
+   "seaExpected": false,
+   "insideRegionNow": true,
+   "insideRegionExpected": true
+  },
+  {
+   "slug": "kan-otoch",
+   "title": "Kan Otoch",
+   "lat": 20.1954727,
+   "lng": -87.4780201,
+   "latLngFinite": true,
+   "anchorNow": [
+    -2068.6,
+    181.1
+   ],
+   "anchorExpected": [
+    -2068.6,
+    -181.1
+   ],
+   "backLngLat": {
+    "lng": -87.4780201,
+    "lat": 20.1954727
+   },
+   "errorM": 362.2,
+   "seaNow": false,
+   "seaExpected": false,
+   "insideRegionNow": true,
+   "insideRegionExpected": true
+  },
+  {
+   "slug": "kan-tulum",
+   "title": "Kan Tulum",
+   "lat": 20.1938743,
+   "lng": -87.4656753,
+   "latLngFinite": true,
+   "anchorNow": [
+    -778.4,
+    4.1
+   ],
+   "anchorExpected": [
+    -778.4,
+    -4.1
+   ],
+   "backLngLat": {
+    "lng": -87.4656753,
+    "lat": 20.1938743
+   },
+   "errorM": 8.3,
+   "seaNow": false,
+   "seaExpected": false,
+   "insideRegionNow": true,
+   "insideRegionExpected": true
+  },
+  {
+   "slug": "karanda-tulum",
+   "title": "Karanda Tulum",
+   "lat": 20.1924751,
+   "lng": -87.4730203,
+   "latLngFinite": true,
+   "anchorNow": [
+    -1546.1,
+    -150.8
+   ],
+   "anchorExpected": [
+    -1546.1,
+    150.8
+   ],
+   "backLngLat": {
+    "lng": -87.4730203,
+    "lat": 20.1924751
+   },
+   "errorM": 301.5,
+   "seaNow": false,
+   "seaExpected": false,
+   "insideRegionNow": true,
+   "insideRegionExpected": true
+  },
+  {
+   "slug": "kataleya",
+   "title": "Kataleya",
+   "lat": 20.1997998,
+   "lng": -87.454707,
+   "latLngFinite": true,
+   "anchorNow": [
+    368,
+    660.1
+   ],
+   "anchorExpected": [
+    368,
+    -660.1
+   ],
+   "backLngLat": {
+    "lng": -87.454707,
+    "lat": 20.1997998
+   },
+   "errorM": 1320.2,
+   "seaNow": false,
+   "seaExpected": false,
+   "insideRegionNow": true,
+   "insideRegionExpected": true
+  },
+  {
+   "slug": "kateen",
+   "title": "Kateen",
+   "lat": 20.1808443,
+   "lng": -87.4696312,
+   "latLngFinite": true,
+   "anchorNow": [
+    -1191.8,
+    -1438.4
+   ],
+   "anchorExpected": [
+    -1191.8,
+    1438.4
+   ],
+   "backLngLat": {
+    "lng": -87.4696312,
+    "lat": 20.1808443
+   },
+   "errorM": 2876.8,
+   "seaNow": false,
+   "seaExpected": false,
+   "insideRegionNow": true,
+   "insideRegionExpected": true
+  },
+  {
+   "slug": "kauil",
+   "title": "Kauil",
+   "lat": 20.1877788,
+   "lng": -87.4731659,
+   "latLngFinite": true,
+   "anchorNow": [
+    -1561.3,
+    -670.7
+   ],
+   "anchorExpected": [
+    -1561.3,
+    670.7
+   ],
+   "backLngLat": {
+    "lng": -87.4731659,
+    "lat": 20.1877788
+   },
+   "errorM": 1341.4,
+   "seaNow": false,
+   "seaExpected": false,
+   "insideRegionNow": true,
+   "insideRegionExpected": true
+  },
+  {
+   "slug": "kiin-tulum",
+   "title": "Kiin Tulum",
+   "lat": 20.2005615,
+   "lng": -87.472786,
+   "latLngFinite": true,
+   "anchorNow": [
+    -1521.6,
+    744.4
+   ],
+   "anchorExpected": [
+    -1521.6,
+    -744.4
+   ],
+   "backLngLat": {
+    "lng": -87.472786,
+    "lat": 20.2005615
+   },
+   "errorM": 1488.9,
+   "seaNow": false,
+   "seaExpected": false,
+   "insideRegionNow": true,
+   "insideRegionExpected": true
+  },
+  {
+   "slug": "kikai",
+   "title": "Kikai",
+   "lat": 20.1950991,
+   "lng": -87.4740965,
+   "latLngFinite": true,
+   "anchorNow": [
+    -1658.5,
+    139.7
+   ],
+   "anchorExpected": [
+    -1658.5,
+    -139.7
+   ],
+   "backLngLat": {
+    "lng": -87.4740965,
+    "lat": 20.1950991
+   },
+   "errorM": 279.4,
+   "seaNow": false,
+   "seaExpected": false,
+   "insideRegionNow": true,
+   "insideRegionExpected": true
+  },
+  {
+   "slug": "kim-koba",
+   "title": "Kim-Koba",
+   "lat": 20.2211049,
+   "lng": -87.4724147,
+   "latLngFinite": true,
+   "anchorNow": [
+    -1482.8,
+    3018.7
+   ],
+   "anchorExpected": [
+    -1482.8,
+    -3018.7
+   ],
+   "backLngLat": {
+    "lng": -87.4724147,
+    "lat": 20.2211049
+   },
+   "errorM": 6037.5,
+   "seaNow": false,
+   "seaExpected": false,
+   "insideRegionNow": true,
+   "insideRegionExpected": true
+  },
+  {
+   "slug": "kinkax",
+   "title": "Kinkax",
+   "lat": 20.1950081,
+   "lng": -87.5136619,
+   "latLngFinite": true,
+   "anchorNow": [
+    -5793.9,
+    129.6
+   ],
+   "anchorExpected": [
+    -5793.9,
+    -129.6
+   ],
+   "backLngLat": {
+    "lng": -87.5136619,
+    "lat": 20.1950081
+   },
+   "errorM": 259.3,
+   "seaNow": false,
+   "seaExpected": false,
+   "insideRegionNow": false,
+   "insideRegionExpected": false
+  },
+  {
+   "slug": "kokoon-bohemio",
+   "title": "Kokoon Bohemio",
+   "lat": 20.1746853,
+   "lng": -87.4617882,
+   "latLngFinite": true,
+   "anchorNow": [
+    -372.1,
+    -2120.2
+   ],
+   "anchorExpected": [
+    -372.1,
+    2120.2
+   ],
+   "backLngLat": {
+    "lng": -87.4617882,
+    "lat": 20.1746853
+   },
+   "errorM": 4240.4,
+   "seaNow": false,
+   "seaExpected": false,
+   "insideRegionNow": true,
+   "insideRegionExpected": true
+  },
+  {
+   "slug": "kukul",
+   "title": "Kukul",
+   "lat": 20.1910714,
+   "lng": -87.4641931,
+   "latLngFinite": true,
+   "anchorNow": [
+    -623.5,
+    -306.2
+   ],
+   "anchorExpected": [
+    -623.5,
+    306.2
+   ],
+   "backLngLat": {
+    "lng": -87.4641931,
+    "lat": 20.1910714
+   },
+   "errorM": 612.3,
+   "seaNow": false,
+   "seaExpected": false,
+   "insideRegionNow": true,
+   "insideRegionExpected": true
+  },
+  {
+   "slug": "kusam",
+   "title": "Kusam",
+   "lat": 20.2199097,
+   "lng": -87.4646488,
+   "latLngFinite": true,
+   "anchorNow": [
+    -671.1,
+    2886.4
+   ],
+   "anchorExpected": [
+    -671.1,
+    -2886.4
+   ],
+   "backLngLat": {
+    "lng": -87.4646488,
+    "lat": 20.2199097
+   },
+   "errorM": 5772.8,
+   "seaNow": false,
+   "seaExpected": false,
+   "insideRegionNow": true,
+   "insideRegionExpected": true
+  },
+  {
+   "slug": "lik-xelba",
+   "title": "Lik Xelba",
+   "lat": 20.178634,
+   "lng": -87.4721675,
+   "latLngFinite": true,
+   "anchorNow": [
+    -1456.9,
+    -1683.1
+   ],
+   "anchorExpected": [
+    -1456.9,
+    1683.1
+   ],
+   "backLngLat": {
+    "lng": -87.4721675,
+    "lat": 20.178634
+   },
+   "errorM": 3366.1,
+   "seaNow": false,
+   "seaExpected": false,
+   "insideRegionNow": true,
+   "insideRegionExpected": true
+  },
+  {
+   "slug": "limas-tulum",
+   "title": "Limas Tulum",
+   "lat": 20.2000381,
+   "lng": -87.4921045,
+   "latLngFinite": true,
+   "anchorNow": [
+    -3540.7,
+    686.5
+   ],
+   "anchorExpected": [
+    -3540.7,
+    -686.5
+   ],
+   "backLngLat": {
+    "lng": -87.4921045,
+    "lat": 20.2000381
+   },
+   "errorM": 1373,
+   "seaNow": false,
+   "seaExpected": false,
+   "insideRegionNow": true,
+   "insideRegionExpected": true
+  },
+  {
+   "slug": "love-kamilha",
+   "title": "Love KamilHa",
+   "lat": 20.1966487,
+   "lng": -87.4778707,
+   "latLngFinite": true,
+   "anchorNow": [
+    -2053,
+    311.3
+   ],
+   "anchorExpected": [
+    -2053,
+    -311.3
+   ],
+   "backLngLat": {
+    "lng": -87.4778707,
+    "lat": 20.1966487
+   },
+   "errorM": 622.5,
+   "seaNow": false,
+   "seaExpected": false,
+   "insideRegionNow": true,
+   "insideRegionExpected": true
+  },
+  {
+   "slug": "magnolia",
+   "title": "Magnolia",
+   "lat": 20.1929216,
+   "lng": -87.4779226,
+   "latLngFinite": true,
+   "anchorNow": [
+    -2058.4,
+    -101.3
+   ],
+   "anchorExpected": [
+    -2058.4,
+    101.3
+   ],
+   "backLngLat": {
+    "lng": -87.4779226,
+    "lat": 20.1929216
+   },
+   "errorM": 202.7,
+   "seaNow": false,
+   "seaExpected": false,
+   "insideRegionNow": true,
+   "insideRegionExpected": true
+  },
+  {
+   "slug": "maha-art",
+   "title": "Maha Art",
+   "lat": 20.2010567,
+   "lng": -87.4717688,
+   "latLngFinite": true,
+   "anchorNow": [
+    -1415.3,
+    799.3
+   ],
+   "anchorExpected": [
+    -1415.3,
+    -799.3
+   ],
+   "backLngLat": {
+    "lng": -87.4717688,
+    "lat": 20.2010567
+   },
+   "errorM": 1598.5,
+   "seaNow": false,
+   "seaExpected": false,
+   "insideRegionNow": true,
+   "insideRegionExpected": true
+  },
+  {
+   "slug": "mane-luxury-residential",
+   "title": "Mane Luxury Residential",
+   "lat": 20.1952029,
+   "lng": -87.4813542,
+   "latLngFinite": true,
+   "anchorNow": [
+    -2417.1,
+    151.2
+   ],
+   "anchorExpected": [
+    -2417.1,
+    -151.2
+   ],
+   "backLngLat": {
+    "lng": -87.4813542,
+    "lat": 20.1952029
+   },
+   "errorM": 302.4,
+   "seaNow": false,
+   "seaExpected": false,
+   "insideRegionNow": true,
+   "insideRegionExpected": true
+  },
+  {
+   "slug": "manik",
+   "title": "Manik",
+   "lat": 20.1811812,
+   "lng": -87.4650982,
+   "latLngFinite": true,
+   "anchorNow": [
+    -718.1,
+    -1401.1
+   ],
+   "anchorExpected": [
+    -718.1,
+    1401.1
+   ],
+   "backLngLat": {
+    "lng": -87.4650982,
+    "lat": 20.1811812
+   },
+   "errorM": 2802.2,
+   "seaNow": false,
+   "seaExpected": false,
+   "insideRegionNow": true,
+   "insideRegionExpected": true
+  },
+  {
+   "slug": "mar-y-miel",
+   "title": "Mar y Miel",
+   "lat": 20.2002629,
+   "lng": -87.4526963,
+   "latLngFinite": true,
+   "anchorNow": [
+    578.2,
+    711.4
+   ],
+   "anchorExpected": [
+    578.2,
+    -711.4
+   ],
+   "backLngLat": {
+    "lng": -87.4526963,
+    "lat": 20.2002629
+   },
+   "errorM": 1422.8,
+   "seaNow": false,
+   "seaExpected": false,
+   "insideRegionNow": true,
+   "insideRegionExpected": true
+  },
+  {
+   "slug": "mareah",
+   "title": "Mareah",
+   "lat": 20.195415,
+   "lng": -87.464409,
+   "latLngFinite": true,
+   "anchorNow": [
+    -646,
+    174.7
+   ],
+   "anchorExpected": [
+    -646,
+    -174.7
+   ],
+   "backLngLat": {
+    "lng": -87.464409,
+    "lat": 20.195415
+   },
+   "errorM": 349.4,
+   "seaNow": false,
+   "seaExpected": false,
+   "insideRegionNow": true,
+   "insideRegionExpected": true
+  },
+  {
+   "slug": "mayan-view",
+   "title": "Mayan View",
+   "lat": 20.2124289,
+   "lng": -87.440956,
+   "latLngFinite": true,
+   "anchorNow": [
+    1805.2,
+    2058.2
+   ],
+   "anchorExpected": [
+    1805.2,
+    -2058.2
+   ],
+   "backLngLat": {
+    "lng": -87.440956,
+    "lat": 20.2124289
+   },
+   "errorM": 4116.5,
+   "seaNow": true,
+   "seaExpected": false,
+   "insideRegionNow": true,
+   "insideRegionExpected": true
+  },
+  {
+   "slug": "meek",
+   "title": "Meek",
+   "latLngFinite": false,
+   "anchorNow": null,
+   "anchorExpected": null,
+   "backLngLat": null,
+   "errorM": null,
+   "seaNow": null,
+   "seaExpected": null,
+   "insideRegionNow": null,
+   "insideRegionExpected": null
+  },
+  {
+   "slug": "mistiq-villas",
+   "title": "Mistiq Villas",
+   "lat": 20.1828572,
+   "lng": -87.47389629999999,
+   "latLngFinite": true,
+   "anchorNow": [
+    -1637.6,
+    -1215.5
+   ],
+   "anchorExpected": [
+    -1637.6,
+    1215.5
+   ],
+   "backLngLat": {
+    "lng": -87.4738963,
+    "lat": 20.1828572
+   },
+   "errorM": 2431.1,
+   "seaNow": false,
+   "seaExpected": false,
+   "insideRegionNow": true,
+   "insideRegionExpected": true
+  },
+  {
+   "slug": "mizu-by-areia",
+   "title": "Mizu by Areia",
+   "lat": 20.1852629,
+   "lng": -87.474096,
+   "latLngFinite": true,
+   "anchorNow": [
+    -1658.5,
+    -949.2
+   ],
+   "anchorExpected": [
+    -1658.5,
+    949.2
+   ],
+   "backLngLat": {
+    "lng": -87.474096,
+    "lat": 20.1852629
+   },
+   "errorM": 1898.4,
+   "seaNow": false,
+   "seaExpected": false,
+   "insideRegionNow": true,
+   "insideRegionExpected": true
+  },
+  {
+   "slug": "mocca-by-pura-selva",
+   "title": "Mocca by Pura Selva",
+   "lat": 20.1908869,
+   "lng": -87.47303529999999,
+   "latLngFinite": true,
+   "anchorNow": [
+    -1547.6,
+    -326.6
+   ],
+   "anchorExpected": [
+    -1547.6,
+    326.6
+   ],
+   "backLngLat": {
+    "lng": -87.4730353,
+    "lat": 20.1908869
+   },
+   "errorM": 653.2,
+   "seaNow": false,
+   "seaExpected": false,
+   "insideRegionNow": true,
+   "insideRegionExpected": true
+  },
+  {
+   "slug": "mona-vie",
+   "title": "Mona Vie",
+   "latLngFinite": false,
+   "anchorNow": null,
+   "anchorExpected": null,
+   "backLngLat": null,
+   "errorM": null,
+   "seaNow": null,
+   "seaExpected": null,
+   "insideRegionNow": null,
+   "insideRegionExpected": null
+  },
+  {
+   "slug": "muunek",
+   "title": "Muunek",
+   "lat": 20.2051912,
+   "lng": -87.4697912,
+   "latLngFinite": true,
+   "anchorNow": [
+    -1208.6,
+    1257
+   ],
+   "anchorExpected": [
+    -1208.6,
+    -1257
+   ],
+   "backLngLat": {
+    "lng": -87.4697912,
+    "lat": 20.2051912
+   },
+   "errorM": 2514,
+   "seaNow": false,
+   "seaExpected": false,
+   "insideRegionNow": true,
+   "insideRegionExpected": true
+  },
+  {
+   "slug": "muwan",
+   "title": "Muwan",
+   "lat": 20.1937468,
+   "lng": -87.4601411,
+   "latLngFinite": true,
+   "anchorNow": [
+    -200,
+    -10
+   ],
+   "anchorExpected": [
+    -200,
+    10
+   ],
+   "backLngLat": {
+    "lng": -87.4601411,
+    "lat": 20.1937468
+   },
+   "errorM": 20,
+   "seaNow": false,
+   "seaExpected": false,
+   "insideRegionNow": true,
+   "insideRegionExpected": true
+  },
+  {
+   "slug": "naia-naay",
+   "title": "Naia Naay",
+   "lat": 20.1934296,
+   "lng": -87.4675708,
+   "latLngFinite": true,
+   "anchorNow": [
+    -976.5,
+    -45.1
+   ],
+   "anchorExpected": [
+    -976.5,
+    45.1
+   ],
+   "backLngLat": {
+    "lng": -87.4675708,
+    "lat": 20.1934296
+   },
+   "errorM": 90.2,
+   "seaNow": false,
+   "seaExpected": false,
+   "insideRegionNow": true,
+   "insideRegionExpected": true
+  },
+  {
+   "slug": "naia-tulum",
+   "title": "Naia Tulum",
+   "lat": 20.1874104,
+   "lng": -87.4646071,
+   "latLngFinite": true,
+   "anchorNow": [
+    -666.7,
+    -711.5
+   ],
+   "anchorExpected": [
+    -666.7,
+    711.5
+   ],
+   "backLngLat": {
+    "lng": -87.4646071,
+    "lat": 20.1874104
+   },
+   "errorM": 1422.9,
+   "seaNow": false,
+   "seaExpected": false,
+   "insideRegionNow": true,
+   "insideRegionExpected": true
+  },
+  {
+   "slug": "namas-tulum",
+   "title": "Namas Tulum",
+   "latLngFinite": false,
+   "anchorNow": null,
+   "anchorExpected": null,
+   "backLngLat": null,
+   "errorM": null,
+   "seaNow": null,
+   "seaExpected": null,
+   "insideRegionNow": null,
+   "insideRegionExpected": null
+  },
+  {
+   "slug": "narai-tulum",
+   "title": "Narai Tulum",
+   "lat": 20.2001088,
+   "lng": -87.4651167,
+   "latLngFinite": true,
+   "anchorNow": [
+    -720,
+    694.3
+   ],
+   "anchorExpected": [
+    -720,
+    -694.3
+   ],
+   "backLngLat": {
+    "lng": -87.4651167,
+    "lat": 20.2001088
+   },
+   "errorM": 1388.7,
+   "seaNow": false,
+   "seaExpected": false,
+   "insideRegionNow": true,
+   "insideRegionExpected": true
+  },
+  {
+   "slug": "natal",
+   "title": "Natal",
+   "lat": 20.1921122,
+   "lng": -87.4662843,
+   "latLngFinite": true,
+   "anchorNow": [
+    -842,
+    -190.9
+   ],
+   "anchorExpected": [
+    -842,
+    190.9
+   ],
+   "backLngLat": {
+    "lng": -87.4662843,
+    "lat": 20.1921122
+   },
+   "errorM": 381.9,
+   "seaNow": false,
+   "seaExpected": false,
+   "insideRegionNow": true,
+   "insideRegionExpected": true
+  },
+  {
+   "slug": "nativa-tulum",
+   "title": "Nativa Tulum",
+   "lat": 20.2140279,
+   "lng": -87.4815851,
+   "latLngFinite": true,
+   "anchorNow": [
+    -2441.2,
+    2235.3
+   ],
+   "anchorExpected": [
+    -2441.2,
+    -2235.3
+   ],
+   "backLngLat": {
+    "lng": -87.4815851,
+    "lat": 20.2140279
+   },
+   "errorM": 4470.5,
+   "seaNow": false,
+   "seaExpected": false,
+   "insideRegionNow": true,
+   "insideRegionExpected": true
+  },
+  {
+   "slug": "nayal",
+   "title": "Nayal",
+   "latLngFinite": false,
+   "anchorNow": null,
+   "anchorExpected": null,
+   "backLngLat": null,
+   "errorM": null,
+   "seaNow": null,
+   "seaExpected": null,
+   "insideRegionNow": null,
+   "insideRegionExpected": null
+  },
+  {
+   "slug": "neo-plus-by-areia",
+   "title": "Neo Plus by Areia",
+   "latLngFinite": false,
+   "anchorNow": null,
+   "anchorExpected": null,
+   "backLngLat": null,
+   "errorM": null,
+   "seaNow": null,
+   "seaExpected": null,
+   "insideRegionNow": null,
+   "insideRegionExpected": null
+  },
+  {
+   "slug": "oniric-tulum",
+   "title": "Oniric Tulum",
+   "lat": 20.1767689,
+   "lng": -87.4613391,
+   "latLngFinite": true,
+   "anchorNow": [
+    -325.2,
+    -1889.6
+   ],
+   "anchorExpected": [
+    -325.2,
+    1889.6
+   ],
+   "backLngLat": {
+    "lng": -87.4613391,
+    "lat": 20.1767689
+   },
+   "errorM": 3779.1,
+   "seaNow": false,
+   "seaExpected": false,
+   "insideRegionNow": true,
+   "insideRegionExpected": true
+  },
+  {
+   "slug": "oriana",
+   "title": "Oriana",
+   "lat": 20.1954873,
+   "lng": -87.4756044,
+   "latLngFinite": true,
+   "anchorNow": [
+    -1816.2,
+    182.7
+   ],
+   "anchorExpected": [
+    -1816.2,
+    -182.7
+   ],
+   "backLngLat": {
+    "lng": -87.4756044,
+    "lat": 20.1954873
+   },
+   "errorM": 365.4,
+   "seaNow": false,
+   "seaExpected": false,
+   "insideRegionNow": true,
+   "insideRegionExpected": true
+  },
+  {
+   "slug": "palma-y-arco",
+   "title": "Palma y Arco",
+   "lat": 20.1914293,
+   "lng": -87.4679523,
+   "latLngFinite": true,
+   "anchorNow": [
+    -1016.4,
+    -266.5
+   ],
+   "anchorExpected": [
+    -1016.4,
+    266.5
+   ],
+   "backLngLat": {
+    "lng": -87.4679523,
+    "lat": 20.1914293
+   },
+   "errorM": 533.1,
+   "seaNow": false,
+   "seaExpected": false,
+   "insideRegionNow": true,
+   "insideRegionExpected": true
+  },
+  {
+   "slug": "park-101",
+   "title": "Park 101",
+   "lat": 20.195667,
+   "lng": -87.4512489,
+   "latLngFinite": true,
+   "anchorNow": [
+    729.4,
+    202.6
+   ],
+   "anchorExpected": [
+    729.4,
+    -202.6
+   ],
+   "backLngLat": {
+    "lng": -87.4512489,
+    "lat": 20.195667
+   },
+   "errorM": 405.2,
+   "seaNow": false,
+   "seaExpected": false,
+   "insideRegionNow": true,
+   "insideRegionExpected": true
+  },
+  {
+   "slug": "peregrina",
+   "title": "Peregrina",
+   "lat": 20.2252113,
+   "lng": -87.443635,
+   "latLngFinite": true,
+   "anchorNow": [
+    1525.2,
+    3473.3
+   ],
+   "anchorExpected": [
+    1525.2,
+    -3473.3
+   ],
+   "backLngLat": {
+    "lng": -87.443635,
+    "lat": 20.2252113
+   },
+   "errorM": 6946.7,
+   "seaNow": true,
+   "seaExpected": false,
+   "insideRegionNow": true,
+   "insideRegionExpected": true
+  },
+  {
+   "slug": "poc-ta-poc",
+   "title": "Poc Ta Poc",
+   "lat": 20.2090058,
+   "lng": -87.4770267,
+   "latLngFinite": true,
+   "anchorNow": [
+    -1964.8,
+    1679.3
+   ],
+   "anchorExpected": [
+    -1964.8,
+    -1679.3
+   ],
+   "backLngLat": {
+    "lng": -87.4770267,
+    "lat": 20.2090058
+   },
+   "errorM": 3358.6,
+   "seaNow": false,
+   "seaExpected": false,
+   "insideRegionNow": true,
+   "insideRegionExpected": true
+  },
+  {
+   "slug": "regina-tulum",
+   "title": "Regina Tulum",
+   "latLngFinite": false,
+   "anchorNow": null,
+   "anchorExpected": null,
+   "backLngLat": null,
+   "errorM": null,
+   "seaNow": null,
+   "seaExpected": null,
+   "insideRegionNow": null,
+   "insideRegionExpected": null
+  },
+  {
+   "slug": "sagrad-ha",
+   "title": "Sagrad Ha",
+   "lat": 20.225794,
+   "lng": -87.4431539,
+   "latLngFinite": true,
+   "anchorNow": [
+    1575.5,
+    3537.9
+   ],
+   "anchorExpected": [
+    1575.5,
+    -3537.9
+   ],
+   "backLngLat": {
+    "lng": -87.4431539,
+    "lat": 20.225794
+   },
+   "errorM": 7075.7,
+   "seaNow": true,
+   "seaExpected": false,
+   "insideRegionNow": true,
+   "insideRegionExpected": true
+  },
+  {
+   "slug": "sands-tulum",
+   "title": "Sands Tulum",
+   "lat": 20.1943304,
+   "lng": -87.474878,
+   "latLngFinite": true,
+   "anchorNow": [
+    -1740.2,
+    54.6
+   ],
+   "anchorExpected": [
+    -1740.2,
+    -54.6
+   ],
+   "backLngLat": {
+    "lng": -87.474878,
+    "lat": 20.1943304
+   },
+   "errorM": 109.2,
+   "seaNow": false,
+   "seaExpected": false,
+   "insideRegionNow": true,
+   "insideRegionExpected": true
+  },
+  {
+   "slug": "santos",
+   "title": "Santos",
+   "lat": 20.2043831,
+   "lng": -87.45637529999999,
+   "latLngFinite": true,
+   "anchorNow": [
+    193.6,
+    1167.5
+   ],
+   "anchorExpected": [
+    193.6,
+    -1167.5
+   ],
+   "backLngLat": {
+    "lng": -87.4563753,
+    "lat": 20.2043831
+   },
+   "errorM": 2335,
+   "seaNow": false,
+   "seaExpected": false,
+   "insideRegionNow": true,
+   "insideRegionExpected": true
+  },
+  {
+   "slug": "shanti-villas",
+   "title": "Shanti Villas",
+   "latLngFinite": false,
+   "anchorNow": null,
+   "anchorExpected": null,
+   "backLngLat": null,
+   "errorM": null,
+   "seaNow": null,
+   "seaExpected": null,
+   "insideRegionNow": null,
+   "insideRegionExpected": null
+  },
+  {
+   "slug": "siwa-elev",
+   "title": "Siwa Elevé",
+   "latLngFinite": false,
+   "anchorNow": null,
+   "anchorExpected": null,
+   "backLngLat": null,
+   "errorM": null,
+   "seaNow": null,
+   "seaExpected": null,
+   "insideRegionNow": null,
+   "insideRegionExpected": null
+  },
+  {
+   "slug": "sunrise-residences",
+   "title": "Sunrise Residences",
+   "lat": 20.1997223,
+   "lng": -87.4619768,
+   "latLngFinite": true,
+   "anchorNow": [
+    -391.8,
+    651.5
+   ],
+   "anchorExpected": [
+    -391.8,
+    -651.5
+   ],
+   "backLngLat": {
+    "lng": -87.4619768,
+    "lat": 20.1997223
+   },
+   "errorM": 1303.1,
+   "seaNow": false,
+   "seaExpected": false,
+   "insideRegionNow": true,
+   "insideRegionExpected": true
+  },
+  {
+   "slug": "talulah",
+   "title": "Talulah",
+   "lat": 20.1939597,
+   "lng": -87.46200259999999,
+   "latLngFinite": true,
+   "anchorNow": [
+    -394.5,
+    13.6
+   ],
+   "anchorExpected": [
+    -394.5,
+    -13.6
+   ],
+   "backLngLat": {
+    "lng": -87.4620026,
+    "lat": 20.1939597
+   },
+   "errorM": 27.2,
+   "seaNow": false,
+   "seaExpected": false,
+   "insideRegionNow": true,
+   "insideRegionExpected": true
+  },
+  {
+   "slug": "the-curve",
+   "title": "The Curve",
+   "lat": 20.1987242,
+   "lng": -87.4607556,
+   "latLngFinite": true,
+   "anchorNow": [
+    -264.2,
+    541
+   ],
+   "anchorExpected": [
+    -264.2,
+    -541
+   ],
+   "backLngLat": {
+    "lng": -87.4607556,
+    "lat": 20.1987242
+   },
+   "errorM": 1082.1,
+   "seaNow": false,
+   "seaExpected": false,
+   "insideRegionNow": true,
+   "insideRegionExpected": true
+  },
+  {
+   "slug": "tson",
+   "title": "TsOn",
+   "lat": 20.1995897,
+   "lng": -87.471437,
+   "latLngFinite": true,
+   "anchorNow": [
+    -1380.6,
+    636.9
+   ],
+   "anchorExpected": [
+    -1380.6,
+    -636.9
+   ],
+   "backLngLat": {
+    "lng": -87.471437,
+    "lat": 20.1995897
+   },
+   "errorM": 1273.7,
+   "seaNow": false,
+   "seaExpected": false,
+   "insideRegionNow": true,
+   "insideRegionExpected": true
+  },
+  {
+   "slug": "tsool",
+   "title": "Tsool",
+   "lat": 20.1864207,
+   "lng": -87.46606899999999,
+   "latLngFinite": true,
+   "anchorNow": [
+    -819.5,
+    -821
+   ],
+   "anchorExpected": [
+    -819.5,
+    821
+   ],
+   "backLngLat": {
+    "lng": -87.466069,
+    "lat": 20.1864207
+   },
+   "errorM": 1642.1,
+   "seaNow": false,
+   "seaExpected": false,
+   "insideRegionNow": true,
+   "insideRegionExpected": true
+  },
+  {
+   "slug": "tuk-hacienda",
+   "title": "Tuk Hacienda",
+   "lat": 20.2127816,
+   "lng": -87.4486913,
+   "latLngFinite": true,
+   "anchorNow": [
+    996.8,
+    2097.3
+   ],
+   "anchorExpected": [
+    996.8,
+    -2097.3
+   ],
+   "backLngLat": {
+    "lng": -87.4486913,
+    "lat": 20.2127816
+   },
+   "errorM": 4194.6,
+   "seaNow": false,
+   "seaExpected": false,
+   "insideRegionNow": true,
+   "insideRegionExpected": true
+  },
+  {
+   "slug": "twolum",
+   "title": "Twolum",
+   "latLngFinite": false,
+   "anchorNow": null,
+   "anchorExpected": null,
+   "backLngLat": null,
+   "errorM": null,
+   "seaNow": null,
+   "seaExpected": null,
+   "insideRegionNow": null,
+   "insideRegionExpected": null
+  },
+  {
+   "slug": "tzunun",
+   "title": "Tzunun",
+   "latLngFinite": false,
+   "anchorNow": null,
+   "anchorExpected": null,
+   "backLngLat": null,
+   "errorM": null,
+   "seaNow": null,
+   "seaExpected": null,
+   "insideRegionNow": null,
+   "insideRegionExpected": null
+  },
+  {
+   "slug": "uh-balam",
+   "title": "Uh Balam",
+   "lat": 20.1824375,
+   "lng": -87.4654375,
+   "latLngFinite": true,
+   "anchorNow": [
+    -753.5,
+    -1262
+   ],
+   "anchorExpected": [
+    -753.5,
+    1262
+   ],
+   "backLngLat": {
+    "lng": -87.4654375,
+    "lat": 20.1824375
+   },
+   "errorM": 2524,
+   "seaNow": false,
+   "seaExpected": false,
+   "insideRegionNow": true,
+   "insideRegionExpected": true
+  },
+  {
+   "slug": "urbano",
+   "title": "Urbano",
+   "lat": 20.2001861,
+   "lng": -87.46295119999999,
+   "latLngFinite": true,
+   "anchorNow": [
+    -493.7,
+    702.9
+   ],
+   "anchorExpected": [
+    -493.7,
+    -702.9
+   ],
+   "backLngLat": {
+    "lng": -87.4629512,
+    "lat": 20.2001861
+   },
+   "errorM": 1405.8,
+   "seaNow": false,
+   "seaExpected": false,
+   "insideRegionNow": true,
+   "insideRegionExpected": true
+  },
+  {
+   "slug": "uxmal",
+   "title": "Uxmal",
+   "lat": 20.2091325,
+   "lng": -87.4774136,
+   "latLngFinite": true,
+   "anchorNow": [
+    -2005.2,
+    1693.3
+   ],
+   "anchorExpected": [
+    -2005.2,
+    -1693.3
+   ],
+   "backLngLat": {
+    "lng": -87.4774136,
+    "lat": 20.2091325
+   },
+   "errorM": 3386.6,
+   "seaNow": false,
+   "seaExpected": false,
+   "insideRegionNow": true,
+   "insideRegionExpected": true
+  },
+  {
+   "slug": "uxul",
+   "title": "Uxul",
+   "lat": 20.2027568,
+   "lng": -87.4518125,
+   "latLngFinite": true,
+   "anchorNow": [
+    670.5,
+    987.5
+   ],
+   "anchorExpected": [
+    670.5,
+    -987.5
+   ],
+   "backLngLat": {
+    "lng": -87.4518125,
+    "lat": 20.2027568
+   },
+   "errorM": 1975,
+   "seaNow": false,
+   "seaExpected": false,
+   "insideRegionNow": true,
+   "insideRegionExpected": true
+  },
+  {
+   "slug": "vernal",
+   "title": "Vernal",
+   "lat": 20.2142236,
+   "lng": -87.4401686,
+   "latLngFinite": true,
+   "anchorNow": [
+    1887.5,
+    2256.9
+   ],
+   "anchorExpected": [
+    1887.5,
+    -2256.9
+   ],
+   "backLngLat": {
+    "lng": -87.4401686,
+    "lat": 20.2142236
+   },
+   "errorM": 4513.9,
+   "seaNow": true,
+   "seaExpected": false,
+   "insideRegionNow": true,
+   "insideRegionExpected": true
+  },
+  {
+   "slug": "villa-samana",
+   "title": "Villa Samana",
+   "latLngFinite": false,
+   "anchorNow": null,
+   "anchorExpected": null,
+   "backLngLat": null,
+   "errorM": null,
+   "seaNow": null,
+   "seaExpected": null,
+   "insideRegionNow": null,
+   "insideRegionExpected": null
+  },
+  {
+   "slug": "vista-kuxtal",
+   "title": "Vista Kuxtal",
+   "lat": 20.1966123,
+   "lng": -87.47957889999999,
+   "latLngFinite": true,
+   "anchorNow": [
+    -2231.6,
+    307.2
+   ],
+   "anchorExpected": [
+    -2231.6,
+    -307.2
+   ],
+   "backLngLat": {
+    "lng": -87.4795789,
+    "lat": 20.1966123
+   },
+   "errorM": 614.5,
+   "seaNow": false,
+   "seaExpected": false,
+   "insideRegionNow": true,
+   "insideRegionExpected": true
+  },
+  {
+   "slug": "wamai",
+   "title": "Wamai",
+   "lat": 20.1978973,
+   "lng": -87.4780792,
+   "latLngFinite": true,
+   "anchorNow": [
+    -2074.8,
+    449.5
+   ],
+   "anchorExpected": [
+    -2074.8,
+    -449.5
+   ],
+   "backLngLat": {
+    "lng": -87.4780792,
+    "lat": 20.1978973
+   },
+   "errorM": 899,
+   "seaNow": false,
+   "seaExpected": false,
+   "insideRegionNow": true,
+   "insideRegionExpected": true
+  },
+  {
+   "slug": "waye",
+   "title": "Waye",
+   "lat": 20.204687,
+   "lng": -87.4523663,
+   "latLngFinite": true,
+   "anchorNow": [
+    612.7,
+    1201.2
+   ],
+   "anchorExpected": [
+    612.7,
+    -1201.2
+   ],
+   "backLngLat": {
+    "lng": -87.4523663,
+    "lat": 20.204687
+   },
+   "errorM": 2402.3,
+   "seaNow": false,
+   "seaExpected": false,
+   "insideRegionNow": true,
+   "insideRegionExpected": true
+  },
+  {
+   "slug": "xacte",
+   "title": "Xacte",
+   "lat": 20.1924266,
+   "lng": -87.4777353,
+   "latLngFinite": true,
+   "anchorNow": [
+    -2038.9,
+    -156.1
+   ],
+   "anchorExpected": [
+    -2038.9,
+    156.1
+   ],
+   "backLngLat": {
+    "lng": -87.4777353,
+    "lat": 20.1924266
+   },
+   "errorM": 312.3,
+   "seaNow": false,
+   "seaExpected": false,
+   "insideRegionNow": true,
+   "insideRegionExpected": true
+  },
+  {
+   "slug": "xandria",
+   "title": "Xandria",
+   "latLngFinite": false,
+   "anchorNow": null,
+   "anchorExpected": null,
+   "backLngLat": null,
+   "errorM": null,
+   "seaNow": null,
+   "seaExpected": null,
+   "insideRegionNow": null,
+   "insideRegionExpected": null
+  },
+  {
+   "slug": "xexen-xakah",
+   "title": "Xexen & Xakah",
+   "lat": 20.201082,
+   "lng": -87.4779631,
+   "latLngFinite": true,
+   "anchorNow": [
+    -2062.7,
+    802.1
+   ],
+   "anchorExpected": [
+    -2062.7,
+    -802.1
+   ],
+   "backLngLat": {
+    "lng": -87.4779631,
+    "lat": 20.201082
+   },
+   "errorM": 1604.1,
+   "seaNow": false,
+   "seaExpected": false,
+   "insideRegionNow": true,
+   "insideRegionExpected": true
+  },
+  {
+   "slug": "xiimbal",
+   "title": "Xiimbal",
+   "lat": 20.2005225,
+   "lng": -87.4675465,
+   "latLngFinite": true,
+   "anchorNow": [
+    -974,
+    740.1
+   ],
+   "anchorExpected": [
+    -974,
+    -740.1
+   ],
+   "backLngLat": {
+    "lng": -87.4675465,
+    "lat": 20.2005225
+   },
+   "errorM": 1480.3,
+   "seaNow": false,
+   "seaExpected": false,
+   "insideRegionNow": true,
+   "insideRegionExpected": true
+  },
+  {
+   "slug": "xkaa-tulum",
+   "title": "Xkaa Tulum",
+   "lat": 20.2146632,
+   "lng": -87.4638996,
+   "latLngFinite": true,
+   "anchorNow": [
+    -592.8,
+    2305.6
+   ],
+   "anchorExpected": [
+    -592.8,
+    -2305.6
+   ],
+   "backLngLat": {
+    "lng": -87.4638996,
+    "lat": 20.2146632
+   },
+   "errorM": 4611.2,
+   "seaNow": false,
+   "seaExpected": false,
+   "insideRegionNow": true,
+   "insideRegionExpected": true
+  },
+  {
+   "slug": "yuum-lum",
+   "title": "Yuum Lum",
+   "lat": 20.1891145,
+   "lng": -87.4651646,
+   "latLngFinite": true,
+   "anchorNow": [
+    -725,
+    -522.8
+   ],
+   "anchorExpected": [
+    -725,
+    522.8
+   ],
+   "backLngLat": {
+    "lng": -87.4651646,
+    "lat": 20.1891145
+   },
+   "errorM": 1045.6,
+   "seaNow": false,
+   "seaExpected": false,
+   "insideRegionNow": true,
+   "insideRegionExpected": true
+  }
+ ]
+}

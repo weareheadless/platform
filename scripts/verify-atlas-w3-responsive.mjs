@@ -16,7 +16,8 @@ import { mkdirSync, writeFileSync } from "node:fs";
 const require = createRequire(process.env.PLAYWRIGHT_REQUIRE_FROM ?? "/home/admin/shot/");
 const { chromium } = require("playwright");
 const base = (process.argv.find((arg) => /^https?:\/\//.test(arg)) ?? "http://127.0.0.1:4348").replace(/\/$/, "");
-const outDir = new URL("../docs/evidence/atlas-website-readiness/w3/responsive/", import.meta.url).pathname;
+const evidenceRoot = (process.env.ATLAS_EVIDENCE_ROOT ?? new URL("../docs/evidence/atlas-website-readiness/w3/", import.meta.url).pathname).replace(/\/$/, "");
+const outDir = `${evidenceRoot}/responsive/`;
 const shotDir = `${outDir}screenshots/`;
 mkdirSync(shotDir, { recursive: true });
 const results = [];
@@ -120,11 +121,23 @@ const probe = () => {
 const browser = await chromium.launch({ args: ["--no-sandbox", "--use-gl=swiftshader", "--enable-unsafe-swiftshader"] });
 const failuresBefore = () => results.filter((r) => !r.pass).length;
 
+// HEAD auto-mounts the 3D world for a normal visitor. These lanes measure the dashboard and
+// drive the press-to-engage world, so every context opens as a save-data visitor: the world
+// then waits for the button, exactly as on a metered phone, and nothing mounts mid-measure.
+const WORLD_WAITS = () => {
+	Object.defineProperty(navigator, "connection", { configurable: true, value: { saveData: true, effectiveType: "4g" } });
+};
+const laneContext = async (options) => {
+	const context = await browser.newContext(options);
+	await context.addInitScript(WORLD_WAITS);
+	return context;
+};
+
 // --- 1. Layout / overflow / sheet across viewports and routes --------------------------------
 evidence.layout = {};
 for (const [vlabel, viewport, isNarrow] of VIEWPORTS) {
 	for (const path of ROUTES) {
-		const context = await browser.newContext({ viewport, hasTouch: isNarrow });
+		const context = await laneContext({ viewport, hasTouch: isNarrow });
 		const page = await context.newPage();
 		const errors = [];
 		page.on("pageerror", (error) => errors.push(String(error)));
@@ -174,7 +187,7 @@ for (const [vlabel, viewport, isNarrow] of VIEWPORTS) {
 
 // --- 2. Reduced motion CSS + safe area declarations ------------------------------------------
 {
-	const context = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, reducedMotion: "reduce" });
+	const context = await laneContext({ viewport: { width: 390, height: 844 }, hasTouch: true, reducedMotion: "reduce" });
 	const page = await context.newPage();
 	await page.goto(base + "/explore?town=tulum&sort=name", { waitUntil: "networkidle", timeout: 120000 });
 	const reduced = await page.evaluate(() => {
@@ -209,7 +222,7 @@ for (const [vlabel, viewport, isNarrow] of VIEWPORTS) {
 
 // --- 3. Keyboard / focus order, no focus in hidden or inert fallback -------------------------
 {
-	const context = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true });
+	const context = await laneContext({ viewport: { width: 390, height: 844 }, hasTouch: true });
 	const page = await context.newPage();
 	await page.goto(base + "/explore?town=tulum&sort=name", { waitUntil: "networkidle", timeout: 120000 });
 	const sequence = [];
@@ -274,7 +287,7 @@ for (const [vlabel, viewport, isNarrow] of VIEWPORTS) {
 // --- 4. Live world at key viewports: controls in stage, sheet toggle no camera jump, gestures --
 evidence.liveWorld = {};
 for (const [vlabel, viewport] of [["desktop-1280x800", { width: 1280, height: 800 }], ["phone-390x844", { width: 390, height: 844 }], ["narrow-320x568", { width: 320, height: 568 }], ["short-568x320", { width: 568, height: 320 }], ["landscape-844x390", { width: 844, height: 390 }]]) {
-	const context = await browser.newContext({ viewport, hasTouch: viewport.width <= 1023 });
+	const context = await laneContext({ viewport, hasTouch: viewport.width <= 1023 });
 	const page = await context.newPage();
 	const errors = [];
 	page.on("pageerror", (error) => errors.push(String(error)));
@@ -316,16 +329,40 @@ for (const [vlabel, viewport] of [["desktop-1280x800", { width: 1280, height: 80
 	check(before.controlsInStage && before.mapToolsInStage && before.buttonsClipped.length === 0, `${vlabel} live world: controls, compass and move stay inside the stage and are unobscured by the dashboard`, JSON.stringify({ stage: before.stage, controls: before.controls, mapTools: before.mapTools, compass: before.compass, btnNav: before.btnNav, clipped: before.buttonsClipped }));
 	await shot(page, `live-${vlabel}`);
 	// Dashboard gesture does not move the camera (wheel + drag over subject/compare).
+	// Where the dashboard sits depends on layout (bottom band in the sheet layout, side rails on a
+	// wide desktop), so take the point from a visible dashboard panel's own box instead of a fixed
+	// page coordinate; a point on the canvas is meant to pan and would not prove anything.
+	const gesture = await page.evaluate(() => {
+		const panels = [...document.querySelectorAll(".ce__sheet-body > *, .ce__ui > *")].map((el) => {
+			const r = el.getBoundingClientRect();
+			const cs = getComputedStyle(el);
+			return { el, r, cs };
+		}).filter(({ r, cs }) => r.width > 120 && r.height > 80 && r.right > 0 && r.left < innerWidth && r.top < innerHeight && r.bottom > 0 && cs.visibility !== "hidden" && cs.display !== "none");
+		const options = panels.map(({ el, r }) => {
+			const x = Math.round(r.left + r.width / 2);
+			const y = Math.round(r.top + r.height / 2);
+			const at = document.elementFromPoint(x, y);
+			return {
+				label: String(el.className || el.tagName).trim().split(/\s+/)[0],
+				area: Math.round(r.width * r.height),
+				x, y,
+				x2: Math.min(Math.floor(r.right) - 4, x + 40),
+				y2: Math.min(Math.floor(r.bottom) - 4, y + 40),
+				inside: !!at && (at === el || el.contains(at)) && !at.closest?.(".ce__world, canvas"),
+			};
+		}).filter((o) => o.inside && o.x2 > o.x && o.y2 > o.y).sort((a, b) => b.area - a.area);
+		return options[0] ?? { label: "fallback", x: Math.round(innerWidth / 2), y: Math.round(innerHeight - 20), x2: Math.round(innerWidth / 2) + 40, y2: Math.round(innerHeight - 20) };
+	});
 	const camA = await page.evaluate(() => document.querySelector(".ce").__atlasWorld?.getCamera?.());
-	await page.mouse.move(Math.round(viewport.width / 2), Math.min(viewport.height - 20, (before.stage.b + viewport.height) / 2 + 30));
+	await page.mouse.move(gesture.x, gesture.y);
 	await page.mouse.wheel(0, 240).catch(() => {});
 	await page.mouse.down();
-	await page.mouse.move(Math.round(viewport.width / 2) + 40, Math.min(viewport.height - 20, before.stage.b + 60), { steps: 4 });
+	await page.mouse.move(gesture.x2, gesture.y2, { steps: 4 });
 	await page.mouse.up();
 	await page.waitForTimeout(350);
 	const camB = await page.evaluate(() => document.querySelector(".ce").__atlasWorld?.getCamera?.());
 	const sameCam = (a, b) => a && b && JSON.stringify(a.pose) === JSON.stringify(b.pose);
-	check(sameCam(camA, camB), `${vlabel} live world: wheel/drag over dashboard content leaves camera untouched`, `${JSON.stringify(camA?.pose)} -> ${JSON.stringify(camB?.pose)}`);
+	check(sameCam(camA, camB), `${vlabel} live world: wheel/drag over dashboard content leaves camera untouched`, `over ${gesture.label} ${gesture.x},${gesture.y}->${gesture.x2},${gesture.y2}; ${JSON.stringify(camA?.pose)} -> ${JSON.stringify(camB?.pose)}`);
 	if (before.sheetToggleVisible) {
 		await page.click("[data-explore-sheet-toggle]");
 		await page.waitForTimeout(300);

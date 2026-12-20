@@ -10,7 +10,8 @@ import { mkdirSync, writeFileSync } from "node:fs";
 const require = createRequire(process.env.PLAYWRIGHT_REQUIRE_FROM ?? "/home/admin/shot/");
 const { chromium } = require("playwright");
 const base = (process.argv.find((arg) => /^https?:\/\//.test(arg)) ?? "http://127.0.0.1:4348").replace(/\/$/, "");
-const outDir = new URL("../docs/evidence/atlas-website-readiness/w3/history/", import.meta.url).pathname;
+const evidenceRoot = (process.env.ATLAS_EVIDENCE_ROOT ?? new URL("../docs/evidence/atlas-website-readiness/w3/", import.meta.url).pathname).replace(/\/$/, "");
+const outDir = `${evidenceRoot}/history/`;
 const shotDir = `${outDir}screenshots/`;
 mkdirSync(shotDir, { recursive: true });
 const results = [];
@@ -152,11 +153,16 @@ const WORLD_RE = /atlas-world-v4|runtime\.mjs|world-v4\/index|three(?:\.module)?
 	const worldRequests = [];
 	const formRequests = [];
 	const postRequests = [];
+	const infraRequests = [];
 	const errors = [];
 	page.on("request", (req) => {
 		if (WORLD_RE.test(req.url())) worldRequests.push(req.url());
 		if (/\/api\/forms\//.test(req.url())) formRequests.push(req.url());
-		if (req.method() !== "GET") postRequests.push(`${req.method()} ${req.url()}`);
+		// Cloudflare injects a first-party RUM beacon at the edge (POST /cdn-cgi/rum);
+		// it is infrastructure telemetry, not a form/lead submission, so it is
+		// recorded separately and never counted against the no-send form.
+		if (req.method() !== "GET" && /\/cdn-cgi\//.test(req.url())) infraRequests.push(`${req.method()} ${req.url()}`);
+		else if (req.method() !== "GET") postRequests.push(`${req.method()} ${req.url()}`);
 	});
 	page.on("pageerror", (error) => errors.push(String(error)));
 	const startPath = "/explore?town=tulum&sort=name&dev=muwan";
@@ -225,7 +231,7 @@ const WORLD_RE = /atlas-world-v4|runtime\.mjs|world-v4\/index|three(?:\.module)?
 		buttonDisabled: document.querySelector("[data-enquiry-submit]")?.disabled ?? null,
 		url: location.pathname,
 	}));
-	check(formRequests.length === formBefore && postRequests.length === 0, "no-send enquiry press makes zero requests (no real lead/spend)", `form=${formRequests.length} nonGet=${postRequests.length}`);
+	check(formRequests.length === formBefore && postRequests.length === 0, "no-send enquiry press makes zero requests (no real lead/spend)", `form=${formRequests.length} nonGet=${postRequests.length} infra=${infraRequests.length}${infraRequests.length ? ` [${infraRequests.join(", ")}]` : ""}`);
 	check(afterSubmit.value === "w3-test-visitor@example.test" && /not connected/i.test(afterSubmit.status) && afterSubmit.state === "no-send" && afterSubmit.buttonDisabled === false && afterSubmit.url === "/listings/muwan", "no-send enquiry shows honest note, keeps input and page", JSON.stringify(afterSubmit));
 
 	// Return restores filters/selection and the saved camera (and skips the opening).
@@ -272,7 +278,7 @@ const WORLD_RE = /atlas-world-v4|runtime\.mjs|world-v4\/index|three(?:\.module)?
 	await page.waitForTimeout(250);
 	const skipped = await page.evaluate(() => ({ opening: document.querySelector(".ce").__atlasWorld.getOpening?.() ?? null }));
 	check(!skipped.opening || skipped.opening.active === false, "skipOpening settles the opening", JSON.stringify(skipped.opening));
-	check(errors.length === 0 && formRequests.length === 0 && postRequests.length === 0, "no page errors, form posts or non-GET requests in detail/return/warm flow", errors.slice(0, 2).join("; "));
+	check(errors.length === 0 && formRequests.length === 0 && postRequests.length === 0, "no page errors, form posts or non-GET requests in detail/return/warm flow", `${errors.slice(0, 2).join("; ")}${infraRequests.length ? ` (edge RUM beacons excluded: ${infraRequests.length})` : ""}`);
 	evidence.detailEnquiry = detail.enquiry;
 	evidence.afterSubmit = afterSubmit;
 	evidence.warmOpening = warm.opening;

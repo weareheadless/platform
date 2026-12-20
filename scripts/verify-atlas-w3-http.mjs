@@ -10,6 +10,9 @@ import { join } from "node:path";
 
 const base = (process.argv[2] ?? "http://127.0.0.1:4348").replace(/\/$/, "");
 const outRoot = process.argv[3] ?? "docs/evidence/atlas-website-readiness/w3";
+// Canonical origin the served site declares for itself (staging overrides it; local
+// front preview answers on 4349 while the proxy base is 4348).
+const siteOrigin = (process.env.ATLAS_SITE_ORIGIN ?? new URL(base).origin).replace(/\/$/, "");
 const reports = { seo: [], locales: [], sitemap: [], "404s": [] };
 let passed = 0;
 let failed = 0;
@@ -209,19 +212,20 @@ check("seo", "ES listing meta description is published Spanish prose", /Muwan se
 	check("sitemap", "/sitemap.xml 200 XML index with front + listings + places", index.status === 200 && index.type.includes("xml") && indexLocs.join(",") === "/sitemap-front.xml,/sitemap-listings.xml,/sitemap-places.xml", indexLocs.join(","));
 	const front = await get("/sitemap-front.xml");
 	const frontUrls = [...front.body.matchAll(/<url>/g)].length;
-	check("sitemap", "/sitemap-front.xml lists all 14 declared front routes with xhtml alternates", front.status === 200 && frontUrls === 14 && front.body.includes('<loc>http://127.0.0.1:4349/</loc>') && front.body.includes('hreflang="es" href="http://127.0.0.1:4349/es"') && front.body.includes('hreflang="x-default"'), `${frontUrls} urls`);
+	check("sitemap", "/sitemap-front.xml lists all 14 declared front routes with xhtml alternates", front.status === 200 && frontUrls === 14 && front.body.includes(`<loc>${siteOrigin}/</loc>`) && front.body.includes(`hreflang="es" href="${siteOrigin}/es"`) && front.body.includes('hreflang="x-default"'), `${frontUrls} urls`);
 	const listings = await get("/sitemap-listings.xml");
 	const listingUrls = [...listings.body.matchAll(/<url>/g)].length;
 	check("sitemap", "/sitemap-listings.xml 200, 572 localized listing URLs (286 EN + 286 ES)", listings.status === 200 && listingUrls === 572, `${listings.status} ${listingUrls}`);
-	check("sitemap", "listing sitemap localized URLs + translation alternates + x-default", listings.body.includes("<loc>http://127.0.0.1:4349/listings/muwan</loc>") && listings.body.includes("<loc>http://127.0.0.1:4349/es/listings/muwan</loc>") && listings.body.includes('<xhtml:link rel="alternate" hreflang="es" href="http://127.0.0.1:4349/es/listings/muwan" />') && listings.body.includes('<xhtml:link rel="alternate" hreflang="x-default" href="http://127.0.0.1:4349/listings/muwan" />'), "muwan");
-	check("sitemap", "listing sitemap has no non-default locale unprefixed", !/<loc>http:\/\/127\.0\.0\.1:4349\/listings\/[^<]+<\/loc>[\s\S]{0,80}<xhtml:link rel="alternate" hreflang="es" href="http:\/\/127\.0\.0\.1:4349\/listings\//.test(listings.body), "none");
+	check("sitemap", "listing sitemap localized URLs + translation alternates + x-default", listings.body.includes(`<loc>${siteOrigin}/listings/muwan</loc>`) && listings.body.includes(`<loc>${siteOrigin}/es/listings/muwan</loc>`) && listings.body.includes(`<xhtml:link rel="alternate" hreflang="es" href="${siteOrigin}/es/listings/muwan" />`) && listings.body.includes(`<xhtml:link rel="alternate" hreflang="x-default" href="${siteOrigin}/listings/muwan" />`), "muwan");
+	const originRe = siteOrigin.replace(/\./g, "\\.");
+	check("sitemap", "listing sitemap has no non-default locale unprefixed", !new RegExp(`<loc>${originRe}/listings/[^<]+</loc>[\\s\\S]{0,80}<xhtml:link rel="alternate" hreflang="es" href="${originRe}/listings/`).test(listings.body), "none");
 	const places = await get("/sitemap-places.xml");
-	check("sitemap", "/sitemap-places.xml lists published EN place rows only (no fabricated ES rows)", places.status === 200 && places.body.includes("<loc>http://127.0.0.1:4349/towns/tulum</loc>") && !places.body.includes("<loc>http://127.0.0.1:4349/es/towns/tulum</loc>"), `${places.status}`);
+	check("sitemap", "/sitemap-places.xml lists published EN place rows only (no fabricated ES rows)", places.status === 200 && places.body.includes(`<loc>${siteOrigin}/towns/tulum</loc>`) && !places.body.includes(`<loc>${siteOrigin}/es/towns/tulum</loc>`), `${places.status}`);
 	const missing = await get("/sitemap-unknown.xml");
 	const missingPage = await get("/sitemap-listings-2.xml");
 	check("sitemap", "unknown/empty collection sitemap names return XML 404", missing.status === 404 && missing.type.includes("xml") && missingPage.status === 404, `${missing.status}/${missingPage.status}`);
 	const robots = await get("/robots.txt");
-	check("sitemap", "/robots.txt 200 text/plain with origin Sitemap line and admin disallow", robots.status === 200 && robots.type.includes("text/plain") && robots.body.includes("Sitemap: http://127.0.0.1:4349/sitemap.xml") && robots.body.includes("Disallow: /_emdash/"), robots.body.replace(/\n/g, " | ").slice(0, 140));
+	check("sitemap", "/robots.txt 200 text/plain with origin Sitemap line and admin disallow", robots.status === 200 && robots.type.includes("text/plain") && robots.body.includes(`Sitemap: ${siteOrigin}/sitemap.xml`) && robots.body.includes("Disallow: /_emdash/"), robots.body.replace(/\n/g, " | ").slice(0, 140));
 	const favicon = await get("/favicon.ico");
 	check("sitemap", "/favicon.ico 200 image", favicon.status === 200 && favicon.type.startsWith("image/") && favicon.body.includes("<svg"), `${favicon.status} ${favicon.type}`);
 	const faviconSvg = await get("/_front/favicon.svg");

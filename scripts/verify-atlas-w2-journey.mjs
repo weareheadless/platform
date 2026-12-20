@@ -13,7 +13,8 @@ import { mkdirSync, writeFileSync } from "node:fs";
 const require = createRequire(process.env.PLAYWRIGHT_REQUIRE_FROM ?? "/home/admin/shot/");
 const { chromium } = require("playwright");
 const base = (process.argv.find((arg) => /^https?:\/\//.test(arg)) ?? "http://127.0.0.1:4348").replace(/\/$/, "");
-const shotDir = new URL("../docs/evidence/atlas-website-readiness/w2/screenshots/", import.meta.url).pathname;
+const evidenceRoot = (process.env.ATLAS_EVIDENCE_ROOT ?? new URL("../docs/evidence/atlas-website-readiness/w2/", import.meta.url).pathname).replace(/\/$/, "");
+const shotDir = `${evidenceRoot}/screenshots/`;
 mkdirSync(shotDir, { recursive: true });
 const results = [];
 const evidence = {};
@@ -37,6 +38,28 @@ const record = (page, bucket) => {
 };
 const overflow = (page) =>
 	page.evaluate(() => ({ sw: document.documentElement.scrollWidth, iw: window.innerWidth, bw: document.body.scrollWidth }));
+// The Explore panel scrolls its own results list and re-settles the document a moment after
+// the first scroll, so Playwright 1.58's retrying actionability never reaches a stable click
+// point inside it (it scrolls again on each retry and the row moves under the pointer). Scroll
+// the row into the panel and activate it in the page; pointer click-through on these rows is
+// covered by the opening/responsive suites, which use real mouse clicks.
+const clickRow = async (page, selector, options) => {
+	await page.evaluate((sel) => {
+		const el = document.querySelector(sel);
+		if (!el) throw new Error(`missing ${sel}`);
+		el.scrollIntoView({ block: "center" });
+		el.click();
+	}, selector);
+	if (options?.timeout) await page.waitForTimeout(Math.min(options.timeout, 300));
+};
+// The live contract auto-mounts the world when the browser allows it, so the explicit
+// "Load 3D world" step this suite asserts is the one a save-data visitor gets. Skipping the
+// automatic mount keeps the pre-engagement request gating and the control-driven mount real
+// instead of racing them; the automatic mount has its own proof in verify-atlas-w4-home.
+const optOutOfAutoMount = (context) =>
+	context.addInitScript(() => {
+		Object.defineProperty(navigator, "connection", { configurable: true, get: () => ({ saveData: true }) });
+	});
 async function shot(page, name) {
 	for (let attempt = 1; attempt <= 3; attempt += 1) {
 		try {
@@ -60,6 +83,7 @@ const failuresBefore = () => results.filter((r) => !r.pass).length;
 for (const [label, viewport] of [["desktop 1280x800", { width: 1280, height: 800 }], ["phone 390x844", { width: 390, height: 844 }]]) {
 	for (const path of ["/explore?city=tulum", "/es/explore?town=tulum&dev=muwan", "/explore?town=tulum&dev=akasha", "/es/listings/akasha", "/listings/muwan"]) {
 		const context = await browser.newContext({ viewport });
+		await optOutOfAutoMount(context);
 		const page = await context.newPage();
 		const world = [];
 		record(page, world);
@@ -130,11 +154,12 @@ for (const [label, viewport] of [["desktop 1280x800", { width: 1280, height: 800
 // --- 4. Client selection, URL, history and no-coordinate honesty ----------------------------
 {
 	const context = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+	await optOutOfAutoMount(context);
 	const page = await context.newPage();
 	const world = [];
 	record(page, world);
 	await page.goto(base + "/explore?town=tulum&sort=name", { waitUntil: "networkidle", timeout: 120000 });
-	await page.click('[data-select-slug="akasha"]');
+	await clickRow(page, '[data-select-slug="akasha"]');
 	await page.waitForFunction(() => location.search.includes("dev=akasha"));
 	const info = await page.evaluate(() => ({
 		url: location.search,
@@ -150,7 +175,7 @@ for (const [label, viewport] of [["desktop 1280x800", { width: 1280, height: 800
 	check(info.detail === "/listings/akasha", "client selection points at the real detail URL");
 	check(world.length === 0, "client selection does not import/mount the world");
 	// history back returns to the previous selection state
-	await page.click('[data-select-slug="404-tulum"]');
+	await clickRow(page, '[data-select-slug="404-tulum"]');
 	await page.waitForFunction(() => location.search.includes("dev=404-tulum"));
 	await page.goBack();
 	await page.waitForFunction(() => location.search.includes("dev=akasha"));
@@ -171,6 +196,7 @@ for (const [label, viewport] of [["desktop 1280x800", { width: 1280, height: 800
 // --- 5. Combined world mount, selection/detail/return/camera restore ------------------------
 {
 	const context = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+	await optOutOfAutoMount(context);
 	const page = await context.newPage();
 	const world = [];
 	const errors = [];
@@ -363,7 +389,7 @@ for (const [label, viewport] of [["desktop 1280x800", { width: 1280, height: 800
 	});
 	if (other) {
 		const muwanCamera = await page.evaluate(() => document.querySelector("[data-explore]").__atlasWorld.getCamera());
-		await page.click(`[data-select-slug="${other}"]`, { noWaitAfter: true, timeout: 120000 });
+		await clickRow(page, `[data-select-slug="${other}"]`, { noWaitAfter: true, timeout: 120000 });
 		await page.waitForFunction((slug) => location.search.includes(`dev=${slug}`), other, { timeout: 120000 });
 		await page.waitForTimeout(300);
 		await page.goBack({ noWaitAfter: true, timeout: 120000 }).catch(() => {});
@@ -384,6 +410,7 @@ for (const [label, viewport] of [["desktop 1280x800", { width: 1280, height: 800
 // --- 6. Explore without coordinates selection inside live world (no invented pin) ----------
 {
 	const context = await browser.newContext({ viewport: { width: 390, height: 844 } });
+	await optOutOfAutoMount(context);
 	const page = await context.newPage();
 	await page.goto(base + "/es/explore?town=tulum&sort=name&dev=akasha", { waitUntil: "networkidle", timeout: 120000 });
 	await shot(page, "phone-es-selection-before-world");
@@ -416,8 +443,14 @@ for (const [label, viewport] of [["desktop 1280x800", { width: 1280, height: 800
 // --- 7. Filter form + browser history (SSR GET) -------------------------------------------
 {
 	const context = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+	// The filters live in the panel the world stage takes over once it is live; this lane is
+	// about the plain SSR GET form, so keep the automatic mount out of it.
+	await optOutOfAutoMount(context);
 	const page = await context.newPage();
-	await page.goto(base + "/explore?town=tulum&dev=muwan", { waitUntil: "networkidle", timeout: 120000 });
+	// A selected listing replaces the results browser (and with it the filter form) by design,
+	// so the GET filter lane starts from the unselected catalogue. Selection restoration through
+	// history is asserted in section 4.
+	await page.goto(base + "/explore?town=tulum", { waitUntil: "networkidle", timeout: 120000 });
 	await page.selectOption('select[name="neighbourhood"]', "Aldea Zama");
 	await Promise.all([page.waitForNavigation({ waitUntil: "networkidle" }), page.click('form[data-explore-filters] button[type="submit"]')]);
 	const filtered = await page.evaluate(() => ({
@@ -434,13 +467,14 @@ for (const [label, viewport] of [["desktop 1280x800", { width: 1280, height: 800
 		selected: document.querySelector("[data-explore]")?.dataset.selected ?? "",
 		text: document.body.textContent ?? "",
 	}));
-	check(back.url === "/explore?town=tulum&dev=muwan" && back.h1 === "Muwan" && back.selected === "muwan" && /Showing 12 of 145/.test(back.text), "browser Back restores the previous filter URL and selection", back.url);
+	check(back.url === "/explore?town=tulum" && back.h1 === "Tulum" && back.selected === "" && /Showing 12 of 145/.test(back.text), "browser Back restores the previous filter URL and full catalogue", back.url);
 	await context.close();
 }
 
 // --- 8. Actual failed runtime import -> fallback -> single explicit in-place Retry ----------
 {
 	const context = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+	await optOutOfAutoMount(context);
 	const page = await context.newPage();
 	let blockRuntime = true;
 	const runtimeRequests = [];
@@ -539,6 +573,7 @@ for (const [label, viewport] of [["desktop 1280x800", { width: 1280, height: 800
 // --- 9. WebGL context loss + restore (software diagnostic) ----------------------------------
 {
 	const context = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+	await optOutOfAutoMount(context);
 	const page = await context.newPage();
 	await page.goto(base + "/explore?town=tulum&dev=muwan", { waitUntil: "networkidle", timeout: 120000 });
 	await page.click("[data-world-activate]");

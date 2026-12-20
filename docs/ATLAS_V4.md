@@ -269,6 +269,19 @@
   real-device acceptance on a named phone/desktop, only on owner go-ahead. Work stays
   local/preview-only: no deploy, upload, commit, spend or remote change. State
   the plain-text question and stop if an owner decision is needed.
+- **Listing pins were mirrored across the world origin (fixed locally 20 Dec 2026).**
+  The generated world runtime wrote `z = +(lat − originLat) · m_lat`, but the package
+  frame is `coordinateFrame.axes = { x: east, y: up, z: south }`, so every pin was
+  drawn as far south as its true northing is north — an error of twice the northing,
+  up to 15.7 km, and 7 Tulum listings (ekabtulum, icht, kachava-jungla, mayan-view,
+  peregrina, sagrad-ha, vernal) sat in the sea. Fixed at the three sign sites
+  (`front/scripts/atlas-world-v4/build.mjs:290/503/1086`) and in the verifier's
+  expected-position math (`scripts/verify-atlas-w4-home.mjs:476`); package rebuilt to
+  `18dc66ff3e45`. Proof: 131/131 placed listings back-project to their source
+  coordinate (0.0 m mean/max), 0 in the sea, two listings outside the modelled region
+  left at their source coordinates, 14 without coordinates still unplaced; before/after
+  stills and the full table in `w4/pin-placement/`. Only a front publish is needed —
+  no re-seed.
 - **Combined Three world checkpoint facts (local software diagnostic only):**
   2,365 land vehicles on 547 closed lane circuits (1,612 cars / 147 colectivos /
   606 scooters; 0 continuity jumps over 354,750 0.1 s steps); 6 boats / 42 birds;
