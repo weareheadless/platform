@@ -25,7 +25,8 @@ import { readBriefing } from "./turn-briefing";
 import { selectorsOf, shootPreview, type PreviewShot } from "./preview-shot";
 import { LEDGER_TOOL, readLedger } from "./ledger";
 import { readDesigns, readSiteById, setIndexable, siteMcpToken, type SiteRow } from "./sites";
-import { buildMediaContext, readMediaAnalysis } from "./media-context";
+import { buildMediaContext, readMediaAnalysis, type MediaContextDeps } from "./media-context";
+import { runMediaLookup } from "./media-lookup";
 import { mcp } from "./site-mcp";
 import { createProposal, latestProposal, latestWorkspaceProposal, readProposal, setProposalRevision } from "./code-proposals";
 import { askSiteAgent, prepareWorkspaceRevision, readAgentTurn, readCurrentPreparedRevision, readRevisionSnapshot, readSiteAgent, saveSiteAgent, type SiteAgent, type WorkingCopy } from "./site-agent-api";
@@ -1818,6 +1819,17 @@ export async function runChatTurn(
       await answerIfUnanswered(database, site.id, step.answer);
       return null;
     }
+    if (step.classification === "media_lookup") {
+      // A standalone question about the library is answered from the library itself, before the
+      // workspace: no checkout, no draft, no review, and no vision wait. A read that fails says
+      // so in the chat instead of becoming a coding turn.
+      const lookup = await runMediaLookup(siteMediaDeps(database, site), body, {
+        recordUsage: (answer) => recordUsage(database, site, answer),
+      });
+      console.info(`[webmaster] ${site.id} media lookup: listed=${lookup.listed} read=${lookup.read} failed=${lookup.failed}`);
+      await answerIfUnanswered(database, site.id, lookup.answer);
+      return null;
+    }
     return agentTurn(database, site, body, author, messageId, agent, {
       ...options,
       recordNote: step.workspaceNote ?? undefined,
@@ -1838,6 +1850,34 @@ export async function runChatTurn(
  * conversation is not.
  */
 export type ChatFollowUp = { conversationId: number; jobId: number | null; shippedAt: number };
+
+/**
+ * The live media library adapter: one `media_list` read, the stored analysis for the newest items,
+ * and a lazy queue enqueue for anything not yet analysed. The workspace context and a standalone
+ * media lookup use the same adapter, so both answer from the same read of the same library.
+ */
+function siteMediaDeps(database: D1Database, site: SiteRow): MediaContextDeps {
+  return {
+    list: async () => {
+      const token = await siteMcpToken(database, site.id);
+      if (!token) throw new Error("site MCP token unavailable");
+      const result = await mcp(site.url, token, "tools/call", { name: "media_list", arguments: { limit: 20 } }) as {
+        content?: { text?: string }[];
+        isError?: boolean;
+      };
+      const text = (result.content ?? []).map((part) => part.text ?? "").join("\n");
+      if (result.isError) throw new Error(text || "media_list failed");
+      try { return JSON.parse(text); } catch { throw new Error("media_list returned unreadable data"); }
+    },
+    readAnalysis: (ids) => readMediaAnalysis(database, site.id, ids),
+    enqueue: async (mediaId) => {
+      const { env } = await getCloudflareContext({ async: true });
+      const queue = (env as unknown as { SITE_JOBS?: { send(body: unknown): Promise<unknown> } }).SITE_JOBS;
+      if (!queue) throw new Error("wh-site-jobs queue binding unavailable");
+      await queue.send({ kind: "media-analysis", siteId: site.id, mediaId });
+    },
+  };
+}
 
 /**
  * What the owner's dashboard knows, read for the workspace turn.
@@ -1865,28 +1905,7 @@ async function turnContext(database: D1Database, site: SiteRow): Promise<string>
       return "";
     }),
     readLastRelease(database, site.id).catch(() => null),
-    (async () => {
-      const token = await siteMcpToken(database, site.id);
-      if (!token) throw new Error("site MCP token unavailable");
-      return buildMediaContext({
-        list: async () => {
-          const result = await mcp(site.url, token, "tools/call", { name: "media_list", arguments: { limit: 20 } }) as {
-            content?: { text?: string }[];
-            isError?: boolean;
-          };
-          const text = (result.content ?? []).map((part) => part.text ?? "").join("\n");
-          if (result.isError) throw new Error(text || "media_list failed");
-          try { return JSON.parse(text); } catch { throw new Error("media_list returned unreadable data"); }
-        },
-        readAnalysis: (ids) => readMediaAnalysis(database, site.id, ids),
-        enqueue: async (mediaId) => {
-          const { env } = await getCloudflareContext({ async: true });
-          const queue = (env as unknown as { SITE_JOBS?: { send(body: unknown): Promise<unknown> } }).SITE_JOBS;
-          if (!queue) throw new Error("wh-site-jobs queue binding unavailable");
-          await queue.send({ kind: "media-analysis", siteId: site.id, mediaId });
-        },
-      });
-    })().catch((error) => `--- Site media library ---\nmedia list unavailable: ${error instanceof Error ? error.message : String(error)}`),
+    buildMediaContext(siteMediaDeps(database, site)).catch((error) => `--- Site media library ---\nmedia list unavailable: ${error instanceof Error ? error.message : String(error)}`),
   ]);
   const release = released
     ? [

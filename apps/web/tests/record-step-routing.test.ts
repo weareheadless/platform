@@ -64,4 +64,19 @@ describe("built-in-loop sites", () => {
       .all<{ role: string; body: string }>();
     expect(said.results.some((message) => message.role === "assistant")).toBe(true);
   });
+
+  it("do not run a media lookup either: the built-in turn answers from its own context", async () => {
+    const database = state.database as Awaited<ReturnType<typeof import("@/lib/db").db>>;
+    const site = (await database.prepare("SELECT * FROM sites WHERE id = 'site-a'").first<Record<string, unknown>>()) as never;
+    const id = await saveOwnerMessage(database, "site-a", "Can you check for photos I uploaded today?", "owner");
+    vi.stubGlobal("fetch", vi.fn());
+
+    await runChatTurn(database, site, id, "owner");
+
+    expect(state.recordStepCalls).toBe(0);
+    const said = await database
+      .prepare("SELECT role, body FROM chat_messages WHERE site_id = 'site-a' ORDER BY rowid")
+      .all<{ role: string; body: string }>();
+    expect(said.results.some((message) => message.role === "assistant")).toBe(true);
+  });
 });

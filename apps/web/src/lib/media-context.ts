@@ -61,13 +61,27 @@ export function parseSiteMedia(value: unknown): SiteMedia[] {
   });
 }
 
-export async function buildMediaContext(deps: MediaContextDeps): Promise<string> {
-  let listed: SiteMedia[];
-  try {
-    listed = parseSiteMedia(await deps.list());
-  } catch (error) {
-    return `--- Site media library ---\nmedia list unavailable: ${error instanceof Error ? error.message : String(error)}`;
-  }
+export type MediaInventory = {
+  /** Everything the live list reported this read. */
+  listed: SiteMedia[];
+  /** The newest items whose analysis was read and whose details fit the context. */
+  newest: SiteMedia[];
+  analysis: Map<string, MediaAnalysis>;
+  /** True when the stored analysis could not be read; absence then means unknown, not unanalysed. */
+  analysisUnavailable: boolean;
+  now: Date;
+};
+
+/**
+ * The live library, read once: the list, the stored analysis for its newest items, and a lazy
+ * enqueue for anything not yet analysed. The context block and a media lookup both start here, so
+ * they answer from the same inventory and the same `media_list` call.
+ *
+ * The list call is allowed to fail here; the caller decides whether that is a missing context
+ * block or a lookup that has to say it could not read the library.
+ */
+export async function readMediaInventory(deps: MediaContextDeps): Promise<MediaInventory> {
+  const listed = parseSiteMedia(await deps.list());
   const newest = listed.slice(0, MEDIA_CONTEXT_LIMIT);
   let analysis = new Map<string, MediaAnalysis>();
   let analysisUnavailable = false;
@@ -77,44 +91,65 @@ export async function buildMediaContext(deps: MediaContextDeps): Promise<string>
     analysisUnavailable = true;
     console.error("[media-context] analysis records unavailable", error);
   }
-  const now = (deps.now ?? new Date()).getTime();
-  const lines: string[] = [];
-  for (const item of newest) {
+  const now = deps.now ?? new Date();
+  const nowMs = now.getTime();
+  // The queue send is not the analysis: one send per item, all at once, so a library of twenty new
+  // photos costs one round of queue calls rather than twenty sequential waits in front of the turn.
+  const toEnqueue = analysisUnavailable ? [] : newest.filter((item) => {
     const analyzed = analysis.get(item.id);
-    const recent = item.uploadedAt && Number.isFinite(Date.parse(item.uploadedAt))
-      && now - Date.parse(item.uploadedAt) <= 60 * 60_000 && now >= Date.parse(item.uploadedAt);
-    const details = [
-      item.id,
-      item.storageKey ? `storageKey=${item.storageKey}` : null,
-      item.filename ? `file=${item.filename}` : null,
-      item.mimeType,
-      item.width && item.height ? `${item.width}x${item.height}` : null,
-      item.uploadedAt ? `uploaded=${item.uploadedAt}` : null,
-      item.alt ? `alt=${JSON.stringify(item.alt)}` : "alt=(none)",
-      recent ? "uploaded in the last hour" : null,
-      analyzed?.status === "done" ? `suggested=${analyzed.suggested_name ?? "(none)"}` : null,
-      analyzed?.status === "done" ? `description=${analyzed.description ?? "(none)"}` : null,
-      analyzed?.status === "done" && analyzed.alt_json ? `language alts=${analyzed.alt_json}` : null,
-      analysisUnavailable ? "analysis record unavailable" : analyzed?.status === "done" ? null : "not analysed yet",
-    ].filter(Boolean);
     const stalePending = analyzed?.status === "pending" && analyzed.updated_at
-      && now - Date.parse(analyzed.updated_at) >= MEDIA_ANALYSIS_LEASE_MS;
-    if (!analysisUnavailable && (!analyzed
+      && nowMs - Date.parse(analyzed.updated_at) >= MEDIA_ANALYSIS_LEASE_MS;
+    return !analyzed
       || (analyzed.status === "failed" && analyzed.attempts < MEDIA_ANALYSIS_MAX_ATTEMPTS)
-      || stalePending)) {
-      await deps.enqueue(item.id).catch((error) => console.error(`[media-context] could not enqueue ${item.id}`, error));
-    }
-    lines.push(`- ${details.join("; ")}`);
+      || Boolean(stalePending);
+  }).map((item) => item.id);
+  await Promise.all(toEnqueue.map((mediaId) =>
+    deps.enqueue(mediaId).catch((error) => console.error(`[media-context] could not enqueue ${mediaId}`, error))));
+  return { listed, newest, analysis, analysisUnavailable, now };
+}
+
+function mediaDetails(inventory: MediaInventory, item: SiteMedia): string[] {
+  const analyzed = inventory.analysis.get(item.id);
+  const now = inventory.now.getTime();
+  const recent = item.uploadedAt && Number.isFinite(Date.parse(item.uploadedAt))
+    && now - Date.parse(item.uploadedAt) <= 60 * 60_000 && now >= Date.parse(item.uploadedAt);
+  return [
+    item.id,
+    item.storageKey ? `storageKey=${item.storageKey}` : null,
+    item.filename ? `file=${item.filename}` : null,
+    item.mimeType,
+    item.width && item.height ? `${item.width}x${item.height}` : null,
+    item.uploadedAt ? `uploaded=${item.uploadedAt}` : null,
+    item.alt ? `alt=${JSON.stringify(item.alt)}` : "alt=(none)",
+    recent ? "uploaded in the last hour" : null,
+    analyzed?.status === "done" ? `suggested=${analyzed.suggested_name ?? "(none)"}` : null,
+    analyzed?.status === "done" ? `description=${analyzed.description ?? "(none)"}` : null,
+    analyzed?.status === "done" && analyzed.alt_json ? `language alts=${analyzed.alt_json}` : null,
+    inventory.analysisUnavailable ? "analysis record unavailable" : analyzed?.status === "done" ? null : "not analysed yet",
+  ].filter((entry): entry is string => Boolean(entry));
+}
+
+/** The context block's lines, from an inventory already read. */
+export function mediaContextLines(inventory: MediaInventory): string[] {
+  const header = `--- Site media library (newest ${inventory.newest.length}${inventory.listed.length > inventory.newest.length ? ` of ${inventory.listed.length}; list bounded at ${MEDIA_CONTEXT_LIMIT}` : ""}) ---`;
+  return [header, ...inventory.newest.map((item) => `- ${mediaDetails(inventory, item).join("; ")}`)];
+}
+
+export async function buildMediaContext(deps: MediaContextDeps): Promise<string> {
+  let inventory: MediaInventory;
+  try {
+    inventory = await readMediaInventory(deps);
+  } catch (error) {
+    return `--- Site media library ---\nmedia list unavailable: ${error instanceof Error ? error.message : String(error)}`;
   }
-  const header = `--- Site media library (newest ${newest.length}${listed.length > newest.length ? ` of ${listed.length}; list bounded at ${MEDIA_CONTEXT_LIMIT}` : ""}) ---`;
-  return [header, ...lines].join("\n");
+  return mediaContextLines(inventory).join("\n");
 }
 
 export async function readMediaAnalysis(database: D1Database, siteId: string, ids: string[]): Promise<Map<string, MediaAnalysis>> {
   if (!ids.length) return new Map();
   const rows = await database.prepare(
     `SELECT media_id, status, attempts, suggested_name, alt_json, description, updated_at
-       FROM media_analysis WHERE site_id = ?1 AND media_id IN (${ids.map(() => "?").join(",")})`,
+       FROM media_analysis WHERE site_id = ?1 AND media_id IN (${ids.map((_, index) => `?${index + 2}`).join(",")})`,
   ).bind(siteId, ...ids).all<MediaAnalysis & { media_id: string }>();
   return new Map(rows.results.map((row) => [row.media_id, row]));
 }

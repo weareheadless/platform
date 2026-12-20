@@ -18,7 +18,7 @@ import { createProfile, readProfile, saveProfile, type BusinessProfile } from ".
 import { gapSentence, recordGaps, type RecordGap } from "./record";
 import type { SiteRow } from "./sites";
 
-export type RecordClassification = "record_only" | "site_request";
+export type RecordClassification = "record_only" | "site_request" | "media_lookup";
 
 type ToolCall = { id: string; type: "function"; function: { name: string; arguments: string } };
 type ModelMessage =
@@ -117,7 +117,9 @@ Rules for this step:
 - When you update a list, send the complete list, keeping every existing entry the owner has not changed.
 - After saving (or when nothing is saved), classify the message and answer with only one JSON object on one line:
   {"classification":"record_only"} when the owner is only describing their business and is not asking to change the website;
-  {"classification":"site_request"} when the owner asks for anything about the website, or asks a question rather than describing the business.
+  {"classification":"site_request"} when the owner asks for anything about the website, or asks a question rather than describing the business;
+  {"classification":"media_lookup"} when the owner is only asking to see, check, find or list what is already in the site's media library (photos, pictures, images, files, whether uploaded today) and is not asking to change anything.
+- A message that asks to add, remove, replace or otherwise change an image is site_request, never media_lookup, even when it also asks what is there.
 - ${
     gaps.length
       ? `The owner's record still has gaps (${gapSentence(gaps)}); when the message is describing the business, classify it record_only unless it explicitly asks to change the website.`
@@ -128,9 +130,9 @@ Rules for this step:
 function parseClassification(content: string | null | undefined): RecordClassification | null {
   if (!content) return null;
   const text = content.toLowerCase();
-  const explicit = text.match(/["']?classification["']?\s*[:=]\s*["']?(record_only|site_request)/);
+  const explicit = text.match(/["']?classification["']?\s*[:=]\s*["']?(record_only|site_request|media_lookup)/);
   if (explicit?.[1]) return explicit[1] as RecordClassification;
-  const named = text.match(/\b(record_only|site_request)\b/);
+  const named = text.match(/\b(record_only|site_request|media_lookup)\b/);
   if (named?.[1]) return named[1] as RecordClassification;
   return null;
 }
@@ -143,6 +145,48 @@ const SITE_ACTIONS =
 /** An explicit request to change the website, not merely the owner describing the business. */
 export function asksForSiteChange(text: string): boolean {
   return SITE_TERMS.test(text) && SITE_ACTIONS.test(text);
+}
+
+/**
+ * The file words a library question is about. Bare "media" is deliberately absent: "what media
+ * coverage do we have today?" is not a question about the site's files.
+ */
+const MEDIA_LOOKUP_TERMS =
+  /\b(photos?|pictures?|images?|videos?|uploads?|uploaded|files?|assets?|screenshots?|illustrations?|media\s+(?:library|files?|uploads?))\b/i;
+/** The shapes of a question about what is already there, rather than a request to change it. */
+const MEDIA_LOOKUP_READS =
+  /\b(check|checking|see|show|list|find|look|browse|view|search|which|what|when|how many|anything|any|do i have|did i|have i|are there|is there|tell me|can you)\b|\?/i;
+/**
+ * The words that make the question about the files themselves rather than the page they sit on:
+ * "what images are on the homepage" is a question about the site, not the library.
+ */
+const MEDIA_LOOKUP_SCOPE =
+  /\b(uploaded?|uploads?|library|libraries|media\s+(?:library|files?)|today|yesterday|recent|recently|this (morning|week|month))\b/i;
+/**
+ * Verbs that ask the library, or the site, to change. One of them makes the message a request,
+ * not a lookup, even when it also asks what is there: "add those photos to the homepage" must
+ * reach the workspace.
+ */
+const MEDIA_LOOKUP_CHANGES =
+  /\b(add|append|insert|remove|delete|replace|update|change|edit|put|place|move|swap|upload|rename|publish|unpublish|hide|set|make|create|draft|reorder|rearrange|organi[sz]e)\b/i;
+/** "What did I upload today?" questions the library; the bare verb in it is not a request. */
+const MEDIA_LOOKUP_UPLOAD_QUESTION = /\b(?:did|do|have|has|had)\s+(?:i|we)\s+(?:just\s+)?upload(?:ed|s)?\b/i;
+
+/**
+ * A standalone read-only question about the site's media library: "can you check for photoshoot
+ * pictures that I uploaded today?". Answered from the live library before any workspace turn,
+ * because no repository, draft or review is needed to say what the library holds.
+ *
+ * Deliberately narrow: it needs a library term, a question shape, a library/upload context and no
+ * change verb. A mixed ask ("add these photos to the homepage") keeps `site_request`, a question
+ * about a page ("what images are on the homepage") is not a library read, and the model still
+ * classifies the phrasings this guard does not recognise, including in another language.
+ */
+export function asksForMediaLookup(text: string): boolean {
+  if (!MEDIA_LOOKUP_TERMS.test(text) || !MEDIA_LOOKUP_READS.test(text) || !MEDIA_LOOKUP_SCOPE.test(text)) {
+    return false;
+  }
+  return !MEDIA_LOOKUP_CHANGES.test(text.replace(MEDIA_LOOKUP_UPLOAD_QUESTION, " "));
 }
 
 function fieldValue(profile: BusinessProfile, field: RecordField): string | string[] | null {
@@ -198,6 +242,10 @@ function decideClassification(
   gapsBefore: RecordGap[],
   savedCount: number,
 ): RecordClassification {
+  // A read of the media library is answered without a workspace, so it is decided before the
+  // site-change guard: "show me the photos I uploaded today" names an action but asks nothing
+  // to be changed.
+  if (asksForMediaLookup(text)) return "media_lookup";
   if (asksForSiteChange(text)) return "site_request";
   // In the dock's record mode (gaps exist), a message that only stated business facts stays a
   // record turn unless the owner explicitly asked for a change to the site.

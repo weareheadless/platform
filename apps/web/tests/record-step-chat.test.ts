@@ -57,7 +57,7 @@ vi.mock("@/lib/context-sync", async (importOriginal) => ({
   },
 }));
 
-function model(args: Record<string, unknown> | null, classification: "record_only" | "site_request") {
+function model(args: Record<string, unknown> | null, classification: "record_only" | "site_request" | "media_lookup") {
   return async (body: LlmBody) => {
     const hasResult = (body.messages ?? []).some((message) => message.role === "tool");
     if (args && !hasResult) {
@@ -267,6 +267,57 @@ describe("the record step before a workspace turn", () => {
     expect(body).toContain("coffee");
     expect(body).toMatch(/confirm the details in Settings/i);
     expect(body).toContain("Nothing on your site has changed.");
+  });
+
+  it("answers a standalone media question honestly without shipping a workspace turn", async () => {
+    const { database } = world();
+    // The model says "site_request"; the read-only guard still decides this is a library lookup.
+    state.llm = model(null, "site_request");
+    const id = await saveOwnerMessage(
+      database,
+      "site-a",
+      "Can you check for photos I uploaded today?",
+      "owner",
+    );
+
+    await expect(runChatTurn(database, await site(database), id, "owner", { waitMs: 50, pollMs: 1 })).resolves.toBeNull();
+
+    // No checkout, no workspace turn, and no vision wait: the answer comes from the library read,
+    // which here cannot get a site token, so it says so rather than guessing.
+    expect(state.workspaceMessages).toEqual([]);
+    expect(state.calls).toEqual([]);
+    const body = (await answers(database)).at(-1)?.body ?? "";
+    expect(body).toContain("could not read your site's media library");
+    expect(body).toContain("Nothing on your site has changed.");
+  });
+
+  it("keeps a mixed image request on the workspace path", async () => {
+    const { database } = world();
+    state.llm = model(null, "site_request");
+    const id = await saveOwnerMessage(
+      database,
+      "site-a",
+      "Can you check the photos and add the best one to the homepage?",
+      "owner",
+    );
+
+    await expect(runChatTurn(database, await site(database), id, "owner", { waitMs: 50, pollMs: 1 })).resolves.toBeNull();
+
+    // "Add" is a change, so the message reaches the workspace like any other site request.
+    expect(state.workspaceMessages).toEqual(["Can you check the photos and add the best one to the homepage?"]);
+    expect((await answers(database)).at(-1)).toEqual({ role: "assistant", body: state.reply });
+  });
+
+  it("routes a media lookup the model classified in another language", async () => {
+    const { database } = world();
+    state.llm = model(null, "media_lookup");
+    const id = await saveOwnerMessage(database, "site-a", "¿Puedes revisar las fotos que subí hoy?", "owner");
+
+    await expect(runChatTurn(database, await site(database), id, "owner", { waitMs: 50, pollMs: 1 })).resolves.toBeNull();
+
+    expect(state.workspaceMessages).toEqual([]);
+    const body = (await answers(database)).at(-1)?.body ?? "";
+    expect(body).toContain("media library");
   });
 
   it("keeps an existing draft a draft and leaves the remaining record gaps in the answer", async () => {
