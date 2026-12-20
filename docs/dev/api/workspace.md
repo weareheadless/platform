@@ -33,6 +33,44 @@ matched tenant is the request's only identity; no header or body can choose anot
 `x-platform-job` header wins, otherwise the tenant's newest job is used. It is best effort and
 never fails a preview.
 
+## Preview delivery and browser checks
+
+**Failure analysis.** A review id in a URL identifies an authorization and lifecycle check.
+It does not prove what served the bytes. In the implementation examined, the dashboard frame
+and asset routes checked the review but requested `/live` from the workspace. A held branch
+could therefore be previewed through an unrelated checkout. Compare the frozen tree with
+the served identity, including assets; a successful document response alone proves neither.
+
+The workspace mounts paths under its API and the dashboard moves them again under the
+change's asset URL with `rewriteMounted`. In a sandboxed Chromium replay of legacy HTML,
+an escaped quote in an inline Next payload lost its escape: the review query went between
+the backslash and quote. The result was a syntax error and React #412 even though five JPEG
+requests succeeded. Repairing that escape alone in the replay let the runtime request chunks
+at the dashboard root; the browser then lost the rendered images. A sample root chunk
+returned HTML (500). With unchanged HTML on an isolated test origin, mapping native paths
+to the same review asset service, all five images decoded and were visible on scroll at
+1100 and 390 CSS pixels. This was a controlled replay, not a signed end-to-end review.
+
+**Recommended contract (not deployed by this note):**
+
+- Keep the mutable editor preview separate from an approval preview. Prepare the latter
+  once in the container from the selected source using the release build. Store the artifact
+  and manifest keyed by tenant and tree digest. Promote that exact artifact on approval;
+  if it is unavailable, show preparation or failure, never substitute `/live`.
+- Give each review an isolated origin with a short-lived, revocable, review-scoped access
+  grant. Resolve tenant and artifact on the server. No dashboard cookies, workspace secrets
+  or write APIs. Preserve native paths, redirects, queries, module imports and range requests.
+  Do not edit JavaScript, HTML or CSS to carry a review credential. Keep the iframe sandbox.
+- Use the production router's ownership rules. Source files come only from the artifact;
+  public media comes from the tenant's engine by storage key, resolved from the media id.
+  Live content remains live. A missing asset is an explicit error, not a fallback page.
+- Verify in a real frame on a disposable tenant, including after stopping the workspace:
+  change the checkout after staging, load a deep route on desktop and mobile, scroll through
+  lazy images, check `currentSrc`, successful decode, visibility, fonts, dynamic chunks,
+  hero video range responses and script errors. Require no dashboard-root asset requests.
+  Check revoked and crossed tenant grants fail closed. On supersession replace the entire
+  frame with a clear stale state; do not leave a document with half its assets unavailable.
+
 ## Routes
 
 ### Coordinator (chat and jobs)

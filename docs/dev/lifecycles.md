@@ -162,6 +162,29 @@ as the revision (`rev-<sha12>`). It then calls `createProposal`, `freezeReview` 
 the same rows and the same supersede as the product's own staging — so the frozen review is what a
 press would build and the next press is ordinary. Nothing is merged, dispatched or deployed.
 
+### What can replace a review
+
+`runChatTurn` routes owner messages. A workspace turn resumes a coding session. Both the
+inline answer and `collectChatTurn` can call `recordWorkingCopy`, which considers a dirty
+checkout, not whether the owner requested an edit. Freezing that proposal can supersede a
+review staged from a different branch. An old document can then receive 409 on its remaining
+asset requests. This is distinct from an asset missing in storage.
+
+In a measured library question the workspace received the inventory after about six seconds.
+It spent another 447 seconds on a 67-tool turn (100 seconds inside tools), produced derived
+images in the checkout, and displaced an unrelated held review. Vision ran as separate jobs.
+Diagnose this by comparing `chat_messages.created_at`, coordinator `jobs.timings_json`,
+`chat_messages.turn_timings`, and `site_reviews.created_at` and `status`. A progress phrase
+is not a timing or evidence that the corresponding action ran.
+
+Library reads should use current `media_list` results plus stored analysis. A read must
+not acquire an editable checkout or enter proposal creation. More generally, a write should
+name the review it started from and its source tree. Compare both at freeze time: if the head
+moved, preserve the work separately and show the conflict rather than replacing another draft.
+This is a design constraint, not a claim that all workspace turns enforce it today.
+
+See [preview delivery and browser checks](api/workspace.md#preview-delivery-and-browser-checks).
+
 ## Where a failure shows up
 
 Nothing here relies on a log line to be correct after a crash. The queue retry is best effort; the
