@@ -4,6 +4,16 @@
 
 ## Resume block (read first; self-contained handoff)
 
+- **Browse + compare design delivered (20 Dec 2026; design only, nothing implemented).**
+  `docs/design/browse-compare.html` (six states, self-contained, `#s1`–`#s6`) with its note
+  `docs/design/browse-compare.md` and screenshots in `docs/design/shots/` draw the rail
+  selection/compare tray, the desktop compare sheet and the phone Browse/Detail/Compare sheets
+  from the real 145-listing Tulum payload, using four real picks (Hygge, Mayan View, 404 Tulum,
+  Sands Tulum). No production file changed; no deploy, upload, spend, publish or push; committed
+  locally on `feat/first-light`. Four lead decisions could not be drawn literally and are reported
+  in note §9 instead of being faked: there is no current FX rate (USD and MXN picks cannot be
+  ranked together), there is no per-m² region aggregate, two of the four picks have no photo at
+  all, and the fourth pick sits below the ranked fold because its price is withheld.
 - **Active milestone (18 Dec 2026): W1/W2 local implementation landed (uncommitted); W3 local integration and software proof landed; W4 next.**
   The sole active sequence is **W1 → W2 → W3 → W4**, with **W5 after W4 plus a
   separate approval**, **W6 in parallel from W1 when the agreed step 11 ingestion
