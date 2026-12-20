@@ -18,6 +18,7 @@ type Provider = { name: string; baseUrl: string; model: string };
 
 /** Order of llm.env. Base URL and model id are properties of each gateway. */
 export const PROVIDERS: Provider[] = [
+  { name: "OPEN_DESIGN", baseUrl: "https://amr-link.open-design.ai/v1", model: "deepseek-v4.1-flash" },
   { name: "OPENCODE", baseUrl: "https://opencode.ai/inference/openai/v1", model: "deepseek-v4.1-flash" },
   { name: "COMMANDCODE", baseUrl: "https://api.commandcode.ai/provider/v1", model: "deepseek/deepseek-v4.1-flash" },
   { name: "OPENROUTER", baseUrl: "https://openrouter.ai/api/v1", model: "deepseek/deepseek-v4.1-flash" },
@@ -25,6 +26,7 @@ export const PROVIDERS: Provider[] = [
 
 /** Provider prefixes in AI Gateway model names. */
 export const GATEWAY_PREFIX: Record<string, string> = {
+  OPEN_DESIGN: "custom-open-design",
   OPENCODE: "custom-opencode-go",
   COMMANDCODE: "custom-commandcode",
   OPENROUTER: "openrouter",
@@ -177,7 +179,7 @@ export async function llmSession() {
       if (key) available.push({ ...provider, key });
     }
   }
-  if (!available.length) throw new LlmUnavailable("No model key is configured (AI_GATEWAY_TOKEN, OPENCODE, COMMANDCODE, OPENROUTER)");
+  if (!available.length) throw new LlmUnavailable("No model key is configured (AI_GATEWAY_TOKEN, OPEN_DESIGN, OPENCODE, COMMANDCODE, OPENROUTER)");
   let start = 0;
 
   return async function complete<M>(body: Record<string, unknown>): Promise<Completion<M>> {

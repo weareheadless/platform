@@ -111,7 +111,7 @@ describe("llmSession through the AI Gateway", () => {
     const complete = await llmSession();
     const result = await complete<{ content: string }>({ max_tokens: 100, messages: [{ role: "user", content: "hi" }] });
 
-    expect(result.provider).toBe("COMMANDCODE");
+    expect(result.provider).toBe("OPENCODE");
     expect(result.message.content).toBe("{\"ok\":true}");
     expect(result.finishReason).toBe("stop");
     expect(result.usage).toEqual({ prompt_tokens: 2, completion_tokens: 3 });
@@ -125,12 +125,13 @@ describe("llmSession through the AI Gateway", () => {
     expect(headers.get("cf-aig-collect-log")).toBe("false");
     expect(headers.get("cf-aig-request-timeout")).toBe("1800000");
     expect(headers.get("user-agent")?.startsWith("Mozilla/5.0")).toBe(true);
-    expect(headers.get("x-opencode-session")?.startsWith("dashboard-")).toBe(true);
+    expect(headers.get("x-opencode-session")).toBeNull();
+    expect(new Headers(calls[1]!.init.headers).get("x-opencode-session")?.startsWith("dashboard-")).toBe(true);
     const firstBody = JSON.parse(String(calls[0]!.init.body));
-    expect(firstBody.model).toBe("custom-opencode-go/deepseek-v4.1-flash");
+    expect(firstBody.model).toBe("custom-open-design/deepseek-v4.1-flash");
     expect(firstBody.stream).toBe(true);
     const secondBody = JSON.parse(String(calls[1]!.init.body));
-    expect(secondBody.model).toBe("custom-commandcode/deepseek/deepseek-v4.1-flash");
+    expect(secondBody.model).toBe("custom-opencode-go/deepseek-v4.1-flash");
   });
 
   it("keeps the direct provider-secret path when no gateway binding is present", async () => {
@@ -171,9 +172,9 @@ describe("llmSession through the AI Gateway", () => {
 
     const complete = await llmSession();
     const result = await complete<{ content: string }>({ messages: [] });
-    expect(result.provider).toBe("COMMANDCODE");
+    expect(result.provider).toBe("OPENCODE");
     expect(result.message.content).toBe("ok");
     expect(bodies).toHaveLength(2);
-    expect(JSON.parse(bodies[1]!).model).toBe("custom-commandcode/deepseek/deepseek-v4.1-flash");
+    expect(JSON.parse(bodies[1]!).model).toBe("custom-opencode-go/deepseek-v4.1-flash");
   });
 });
