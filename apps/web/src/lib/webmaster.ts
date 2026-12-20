@@ -25,6 +25,8 @@ import { readBriefing } from "./turn-briefing";
 import { selectorsOf, shootPreview, type PreviewShot } from "./preview-shot";
 import { LEDGER_TOOL, readLedger } from "./ledger";
 import { readDesigns, readSiteById, setIndexable, siteMcpToken, type SiteRow } from "./sites";
+import { buildMediaContext, readMediaAnalysis } from "./media-context";
+import { mcp } from "./site-mcp";
 import { createProposal, latestProposal, latestWorkspaceProposal, readProposal, setProposalRevision } from "./code-proposals";
 import { askSiteAgent, prepareWorkspaceRevision, readAgentTurn, readCurrentPreparedRevision, readRevisionSnapshot, readSiteAgent, saveSiteAgent, type SiteAgent, type WorkingCopy } from "./site-agent-api";
 import { jobElapsedMs, jobPhases, jobToolCount, turnTiming, type JobTimings, type TurnTiming } from "./workspace-timings";
@@ -1847,7 +1849,7 @@ export type ChatFollowUp = { conversationId: number; jobId: number | null; shipp
  * that fails says so rather than turning into a zero.
  */
 async function turnContext(database: D1Database, site: SiteRow): Promise<string> {
-  const [profile, dashboard, briefing, released] = await Promise.all([
+  const [profile, dashboard, briefing, released, media] = await Promise.all([
     readProfile(database, site.customer_id).catch((error) => {
       console.error(`[webmaster] ${site.id} could not read the business record for its workspace`, error);
       return null;
@@ -1863,6 +1865,28 @@ async function turnContext(database: D1Database, site: SiteRow): Promise<string>
       return "";
     }),
     readLastRelease(database, site.id).catch(() => null),
+    (async () => {
+      const token = await siteMcpToken(database, site.id);
+      if (!token) throw new Error("site MCP token unavailable");
+      return buildMediaContext({
+        list: async () => {
+          const result = await mcp(site.url, token, "tools/call", { name: "media_list", arguments: { limit: 20 } }) as {
+            content?: { text?: string }[];
+            isError?: boolean;
+          };
+          const text = (result.content ?? []).map((part) => part.text ?? "").join("\n");
+          if (result.isError) throw new Error(text || "media_list failed");
+          try { return JSON.parse(text); } catch { throw new Error("media_list returned unreadable data"); }
+        },
+        readAnalysis: (ids) => readMediaAnalysis(database, site.id, ids),
+        enqueue: async (mediaId) => {
+          const { env } = await getCloudflareContext({ async: true });
+          const queue = (env as unknown as { SITE_JOBS?: { send(body: unknown): Promise<unknown> } }).SITE_JOBS;
+          if (!queue) throw new Error("wh-site-jobs queue binding unavailable");
+          await queue.send({ kind: "media-analysis", siteId: site.id, mediaId });
+        },
+      });
+    })().catch((error) => `--- Site media library ---\nmedia list unavailable: ${error instanceof Error ? error.message : String(error)}`),
   ]);
   const release = released
     ? [
@@ -1875,7 +1899,7 @@ async function turnContext(database: D1Database, site: SiteRow): Promise<string>
             : "It is still building: the change is not live yet.",
       ].join("\n")
     : "";
-  return [businessBlock(profile), dashboard, briefing, release].filter((part) => part.trim()).join("\n\n");
+  return [businessBlock(profile), dashboard, briefing, release, media].filter((part) => part.trim()).join("\n\n");
 }
 
 /** The record in facts, without the dashboard turn's instructions to save or ask. */

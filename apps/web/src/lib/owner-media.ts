@@ -95,6 +95,14 @@ export async function uploadOwnerPhotos(database: D1Database, site: SiteRow, pho
     try {
       const media = await uploadOne(site, token, photo);
       if (!media?.id) continue;
+      try {
+        const { env } = await getCloudflareContext({ async: true });
+        const queue = (env as unknown as { SITE_JOBS?: { send(body: unknown): Promise<unknown> } }).SITE_JOBS;
+        if (queue) await queue.send({ kind: "media-analysis", siteId: site.id, mediaId: media.id });
+        else console.error(`[media] ${site.id}/${media.id} analysis enqueue unavailable: SITE_JOBS binding missing`);
+      } catch (error) {
+        console.error(`[media] ${site.id}/${media.id} analysis enqueue failed`, error);
+      }
       const value = {
         provider: "local",
         id: media.id,

@@ -23,6 +23,7 @@ import { readProposal } from "./code-proposals";
 import { runPublishOperation } from "./publish-operations";
 import { processDueTenantProvisioning } from "./tenant-provisioning";
 import { readRelease, refreshRelease } from "./site-release";
+import { runMediaAnalysisJob } from "./media-analysis";
 import { claimFirstBuild, readSiteById, runSiteCreation } from "./sites";
 import type { D1Database } from "./d1";
 import { collectChatTurn, firstBuildTurn, resumeProposalReviewFreeze, runChatTurn, setProgress, type ChatFollowUp } from "./webmaster";
@@ -49,7 +50,8 @@ export type SiteJob =
   /** A workspace revision was still preparing; freeze its review once it is prepared or the bound is spent. */
   | { kind: "review-freeze"; siteId: string; proposalId: string; identity: string; attempt: number }
   /** Run the due tenant provisioning steps for one customer (CrawlSEO project/site). */
-  | { kind: "tenant-provision"; customerId: string };
+  | { kind: "tenant-provision"; customerId: string }
+  | { kind: "media-analysis"; siteId: string; mediaId: string };
 
 /**
  * A queue message is only run when it is one of ours. The queue is shared with content jobs, and
@@ -61,6 +63,7 @@ export function isSiteJobMessage(body: unknown): body is SiteJob {
   if (value.kind === "tenant-provision") return typeof value.customerId === "string" && Boolean(value.customerId);
   if (typeof value.siteId !== "string" || !value.siteId) return false;
   if (value.kind === "site-create") return true;
+  if (value.kind === "media-analysis") return typeof value.mediaId === "string" && Boolean(value.mediaId);
   if (value.kind === "first-build") return typeof value.author === "string" && Boolean(value.author);
   if (value.kind === "chat-turn") {
     return typeof value.author === "string" && Boolean(value.author) && typeof value.messageId === "string" && Boolean(value.messageId);
@@ -269,6 +272,11 @@ export async function runSiteJob(job: SiteJob, options: { inline?: boolean; data
   }
   const site = await readSiteById(database, job.siteId);
   if (!site || site.status !== "ready") return;
+  if (job.kind === "media-analysis") {
+    const profile = await readProfileForSite(database, site.id);
+    await runMediaAnalysisJob(database, site, job.mediaId, { language: profile?.language ?? "en" });
+    return;
+  }
   if (job.kind === "release-watch") {
     await watchRelease(database, site.id, job.releaseId, job.proposalId, options.inline ? 0 : 10 * 60_000);
     return;
