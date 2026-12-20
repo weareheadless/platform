@@ -45,7 +45,12 @@ const EXHAUSTED_STATUS = new Set([401, 402, 403, 404, 429]);
 
 export function isExhausted(status: number, body: string): boolean {
   const text = body.toLowerCase();
-  return EXHAUSTED_HINTS.some((hint) => text.includes(hint)) || EXHAUSTED_STATUS.has(status) || status >= 500;
+  // Some accounts/models are text-only. Only treat a 400 as account-specific when the
+  // response explicitly says it cannot handle the image/multimodal payload.
+  const unsupportedImage = status === 400
+    && /\b(image|vision|multimodal|content[- ]type)\b/.test(text)
+    && /\b(unsupported|not supported|not enabled|does not support|cannot|can't|invalid|only accepts|must be)\b/.test(text);
+  return unsupportedImage || EXHAUSTED_HINTS.some((hint) => text.includes(hint)) || EXHAUSTED_STATUS.has(status) || status >= 500;
 }
 
 export function gatewayModel(provider: Provider): string {

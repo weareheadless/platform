@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import type { D1Database, D1PreparedStatement, D1Result } from "../src/lib/d1";
-import { runMediaAnalysisJob, type AnalysisDeps, type MediaAnalysisResult } from "../src/lib/media-analysis";
+import { mediaAnalysisPrompt, parseMediaAnalysisResponse, runMediaAnalysisJob, validateAnalysis, type AnalysisDeps, type MediaAnalysisResult } from "../src/lib/media-analysis";
 import type { SiteRow } from "../src/lib/sites";
 
 class AnalysisDb implements D1Database {
@@ -59,6 +59,24 @@ function deps(alt: string | null, update = vi.fn(async () => {}), analyze = vi.f
 }
 
 describe("media analysis queue job", () => {
+  it("accepts usable partial answers with safe fallbacks, but rejects an empty answer", () => {
+    expect(validateAnalysis({ alt: { en: "A diver swimming below the surface" } }, "upload.jpeg")).toEqual({
+      suggestedName: "upload.jpeg",
+      alt: { en: "A diver swimming below the surface" },
+      description: "A diver swimming below the surface",
+    });
+    expect(() => validateAnalysis({ alt: {} }, "upload.jpeg")).toThrow(/empty media analysis: no non-empty alt text/);
+    expect(() => parseMediaAnalysisResponse('{"alt":{}}', "upload.jpeg", "length"))
+      .toThrow(/no non-empty alt text \(finishReason=length\)/);
+  });
+
+  it("limits names and descriptions to visible evidence", () => {
+    const prompt = mediaAnalysisPrompt("en");
+    expect(prompt).toContain("only what is visibly present");
+    expect(prompt).toContain("Do not infer or mention places, people's names, brands, or events unless their text is legible");
+    expect(prompt).toContain('"alt":{"en":');
+  });
+
   it("skips completed media", async () => {
     const database = new AnalysisDb();
     database.row = { status: "done", attempts: 1 };

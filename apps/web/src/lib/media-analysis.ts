@@ -55,20 +55,50 @@ function slugName(suggestion: string, filename: string): string {
   return `${base}${extension}`;
 }
 
-function validateAnalysis(value: unknown, originalFilename: string): MediaAnalysisResult {
+export function validateAnalysis(value: unknown, originalFilename: string): MediaAnalysisResult {
   const obj = asRecord(value);
-  if (!obj || typeof obj.suggestedName !== "string" || typeof obj.description !== "string" || !obj.alt || typeof obj.alt !== "object") {
-    throw new Error("Vision model returned incomplete media analysis");
-  }
-  const alt = Object.fromEntries(Object.entries(obj.alt as Record<string, unknown>)
+  if (!obj) throw new Error("Vision model returned incomplete media analysis: response is not an object");
+  const altValue = asRecord(obj.alt);
+  const alt = Object.fromEntries(Object.entries(altValue ?? {})
     .filter((entry): entry is [string, string] => typeof entry[1] === "string" && Boolean(entry[1].trim()))
     .map(([locale, text]) => [locale, text.trim().slice(0, 300)]));
-  if (!Object.keys(alt).length || !obj.description.trim()) throw new Error("Vision model returned empty media analysis");
+  if (!Object.keys(alt).length) throw new Error("Vision model returned empty media analysis: no non-empty alt text");
+  // Filename and description are useful but optional; derive safe fallbacks from the
+  // visible-description field rather than retrying an otherwise usable answer.
+  const firstAlt = Object.values(alt)[0]!;
+  const suggestedName = typeof obj.suggestedName === "string" && obj.suggestedName.trim()
+    ? obj.suggestedName : originalFilename.replace(/\.[a-z0-9]{2,8}$/i, "") || "site-image";
+  const description = typeof obj.description === "string" && obj.description.trim()
+    ? obj.description.trim().slice(0, 700) : firstAlt;
   return {
-    suggestedName: slugName(obj.suggestedName, originalFilename),
+    suggestedName: slugName(suggestedName, originalFilename),
     alt,
-    description: obj.description.trim().slice(0, 700),
+    description,
   };
+}
+
+export function mediaAnalysisPrompt(language: string): string {
+  return `Analyze this site image. Return JSON only: {"suggestedName":"descriptive kebab-case filename without extension","alt":{"${language}":"concise accessible alt text"},"description":"1–2 sentences describing visible contents, orientation, useful placements (hero/gallery/portrait), and notable crop risks"}. Names, alt text, and descriptions must describe only what is visibly present. Do not infer or mention places, people's names, brands, or events unless their text is legible in the image. Do not guess identities or facts not visible.`;
+}
+
+function parseAnalysisJson(text: string, finishReason?: string | null): unknown {
+  const fenced = text.match(/```(?:json)?\s*([\s\S]*?)```/i)?.[1];
+  const candidate = fenced ?? text.match(/\{[\s\S]*\}/)?.[0];
+  if (!candidate) throw new Error(`Vision model returned no JSON (finishReason=${finishReason ?? "unknown"}; contentLength=${text.length})`);
+  try {
+    return JSON.parse(candidate);
+  } catch {
+    throw new Error(`Vision model returned malformed JSON (finishReason=${finishReason ?? "unknown"}; contentLength=${text.length})`);
+  }
+}
+
+export function parseMediaAnalysisResponse(text: string, filename: string, finishReason?: string | null): MediaAnalysisResult {
+  try {
+    return validateAnalysis(parseAnalysisJson(text, finishReason), filename);
+  } catch (error) {
+    const reason = error instanceof Error ? error.message : String(error);
+    throw new Error(`${reason} (finishReason=${finishReason ?? "unknown"})`);
+  }
 }
 
 function productionDeps(site: SiteRow, token: string, language: string): AnalysisDeps {
@@ -97,20 +127,18 @@ function productionDeps(site: SiteRow, token: string, language: string): Analysi
       const complete = await llmSession();
       const encoded = btoa(Array.from(input.bytes, (byte) => String.fromCharCode(byte)).join(""));
       const response = await complete<{ content?: string }>({
-        max_tokens: 1200,
+        max_tokens: 4000,
         messages: [{
           role: "user",
           content: [
-            { type: "text", text: `Analyze this site image. Return JSON only: {"suggestedName":"descriptive kebab-case filename without extension","alt":{"${language}":"concise accessible alt text"},"description":"1–2 sentences describing contents, orientation, useful placements (hero/gallery/portrait), and notable crop risks"}. Do not guess identities or facts not visible.` },
+            { type: "text", text: mediaAnalysisPrompt(language) },
             { type: "image_url", image_url: { url: `data:${input.mime};base64,${encoded}`, detail: "low" } },
           ],
         }],
       });
       const message = response.message;
       const text = typeof message.content === "string" ? message.content : "";
-      const json = text.match(/\{[\s\S]*\}/)?.[0];
-      if (!json) throw new Error("Vision model returned no JSON");
-      return { result: validateAnalysis(JSON.parse(json), input.filename), model: `${response.provider}/${response.model}` };
+      return { result: parseMediaAnalysisResponse(text, input.filename, response.finishReason), model: `${response.provider}/${response.model}` };
     },
     async update(id, alt) {
       const result = await mcp(site.url, token, "tools/call", { name: "media_update", arguments: { id, alt } });

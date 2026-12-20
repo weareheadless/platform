@@ -155,6 +155,24 @@ describe("llmSession through the AI Gateway", () => {
     expect(body.stream).toBeUndefined();
   });
 
+  it("falls through on an account-specific unsupported image 400, but not on an unrelated bad request", async () => {
+    envValues.set("AI_GATEWAY_URL", "https://gateway.test/v1/acct/weareheadless");
+    secrets.set("AI_GATEWAY_TOKEN", "gw-token-fake-0123456789");
+    const calls: string[] = [];
+    vi.stubGlobal("fetch", vi.fn(async (_url: string | URL | Request, init: RequestInit = {}) => {
+      calls.push(String(init.body));
+      if (calls.length === 1) return new Response('{"error":"vision image input is not supported"}', { status: 400 });
+      return new Response(sse([JSON.stringify({ choices: [{ delta: { content: "ok" } }] })]), { status: 200 });
+    }));
+    const complete = await llmSession();
+    await expect(complete({ messages: [] })).resolves.toMatchObject({ provider: "OPENCODE" });
+    expect(calls).toHaveLength(2);
+
+    vi.stubGlobal("fetch", vi.fn(async () => new Response('{"error":"invalid request schema"}', { status: 400 })));
+    const rejects = await llmSession();
+    await expect(rejects({ messages: [] })).rejects.toThrow(/refused the request: 400/);
+  });
+
   it("falls through to the next provider after a mid-stream error", async () => {
     envValues.set("AI_GATEWAY_URL", "https://gateway.test/v1/acct/weareheadless");
     secrets.set("AI_GATEWAY_TOKEN", "gw-token-fake-0123456789");
