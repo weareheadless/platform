@@ -593,6 +593,50 @@ export async function preflightRelease(
 }
 
 /**
+ * Prove that the commit a press will build carries the tree that was staged.
+ *
+ * A squash merge is a different commit with the same tree; a merge that had to resolve something
+ * is a different tree; a branch that could not be opened as a pull request has no merge commit at
+ * all. The tree is what a build actually deploys, so it is what is compared — on every path a
+ * press can take, before anything is merged, dispatched or handed to a container. A row with no
+ * stage of its current revision has no frozen tree to compare and is left to the branch it names
+ * (the older branch flow; see `releaseBranch`).
+ *
+ * Returns the sentence to refuse with, or null when the source is the one that was reviewed.
+ */
+async function verifyStagedTree(
+  repo: string,
+  reviewed: NonNullable<CodeProposal["staged"]>,
+  sha: string,
+  journal?: ReleaseJournal,
+): Promise<string | null> {
+  const priorTree = journal ? await journal.read("code:tree") : null;
+  if (priorTree?.status === "succeeded") return null;
+  await journal?.begin("code:tree");
+  try {
+    const built = await codeGithub(`/repos/${repo}/git/commits/${sha}`);
+    if (!built.ok) {
+      const error = `The commit this press would build could not be read (${built.status}).`;
+      await journal?.finish("code:tree", { status: "failed", detail: error, retryable: built.status >= 500 });
+      return error;
+    }
+    const tree = ((await built.json()) as { tree?: { sha?: string } }).tree?.sha ?? "";
+    if (tree !== reviewed.tree) {
+      const error =
+        "The site's code has moved since this revision was staged, so the source is not the one you were shown. Nothing was released.";
+      await journal?.finish("code:tree", { status: "failed", detail: error, retryable: false });
+      return error;
+    }
+    await journal?.finish("code:tree", { status: "succeeded", outcome: { tree } });
+    return null;
+  } catch (error) {
+    const detail = failureMessage(error);
+    await journal?.finish("code:tree", { status: "uncertain", detail });
+    return `The commit this press would build could not be read (${detail}).`;
+  }
+}
+
+/**
  * Put this change live: merge it, then ask the site's repository to build and publish it.
  *
  * Every refusal is one sentence the card can show. Nothing is written to the site by this
@@ -663,9 +707,14 @@ export async function startRelease(
     }
   }
 
+  /* The stage that belongs to this row: `releaseBranch` already chose its branch, and the same
+     comparison decides whether its commit and tree are the ones a press may build. A stage written
+     for an older revision is not a stage of this change. */
+  const reviewed = proposal.staged?.revision === proposal.revision?.identity ? proposal.staged : null;
+
   let sha: string | null = null;
-  /* A merge produces a commit; a branch that could not be opened as a pull request is a ref name.
-     Only the first can have its tree compared with what was reviewed. */
+  /* A merge produces a commit; a branch that could not be opened as a pull request has no merge
+     commit at all, so the staged commit is the one built. */
   let merged = false;
   if (proposal.pull_request) {
     const number = pullNumber(proposal.url);
@@ -735,42 +784,17 @@ export async function startRelease(
        owner was shown, so it is what the run builds. The row names the staged commit, not the ref:
        a dispatched run reports the commit its ref pointed at, and `refreshRelease` finds the run by
        that head. A branch name there would be a release that could never be confirmed. */
-    sha = proposal.staged?.sha ?? null;
+    sha = reviewed?.sha ?? null;
   }
 
-  /* A squash merge is a different commit with the same tree; a merge that had to resolve something
-     is a different tree. The tree is what a build deploys, so it is what is compared: the release
-     builds the source the owner looked at, or it does not happen. */
-  const reviewed = proposal.staged?.revision === proposal.revision?.identity ? proposal.staged : null;
-  if (reviewed && merged && sha) {
-    const priorTree = journal ? await journal.read("code:tree") : null;
-    if (priorTree?.status !== "succeeded") {
-      await journal?.begin("code:tree");
-      try {
-        const mergedCommit = await codeGithub(`/repos/${repo}/git/commits/${sha}`);
-        if (!mergedCommit.ok) {
-          const error = `The merged commit could not be read (${mergedCommit.status}).`;
-          await journal?.finish("code:tree", { status: "failed", detail: error, retryable: mergedCommit.status >= 500 });
-          return { release: null, error };
-        }
-        const tree = ((await mergedCommit.json()) as { tree?: { sha?: string } }).tree?.sha ?? "";
-        if (tree !== reviewed.tree) {
-          const error =
-            "The site's code has moved since this revision was staged, so the merged source is not the one you were shown. Nothing was released.";
-          await journal?.finish("code:tree", { status: "failed", detail: error, retryable: false });
-          return { release: null, error };
-        }
-        await journal?.finish("code:tree", { status: "succeeded", outcome: { tree } });
-      } catch (error) {
-        const detail = failureMessage(error);
-        await journal?.finish("code:tree", { status: "uncertain", detail });
-        return { release: null, error: `The merged commit could not be read (${detail}).` };
-      }
-    }
+  if (reviewed && sha) {
+    const treeError = await verifyStagedTree(repo, reviewed, sha, journal);
+    if (treeError) return { release: null, error: treeError };
   }
 
   if (containerPublish) {
-    const commit = sha ?? proposal.staged?.sha ?? null;
+    /* The commit proved above, which is the staged one when there was no pull request to merge. */
+    const commit = sha;
     if (!commit) {
       const detail = "The approved change has no commit for the container to publish, so it was not released.";
       await journal?.finish("code:dispatch", { status: "failed", detail, retryable: false });

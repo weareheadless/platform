@@ -115,6 +115,17 @@ async function sealToken(): Promise<string> {
   return sealSecretValue("tenant-workspace-bearer-token");
 }
 
+/**
+ * The commit read a press makes before it hands anything to a container: the staged commit's own
+ * tree is what the row says the owner looked at. A test that wants a different answer installs
+ * `fixture.route`; the default is the truth of the fixture above.
+ */
+function stagedCommitRead(call: Call): Response | undefined {
+  const match = /^https:\/\/api\.github\.com\/repos\/weareheadless\/fixture-site\/git\/commits\/([0-9a-f]{40})$/.exec(call.url);
+  if (!match || call.method !== "GET") return undefined;
+  return json({ sha: match[1], tree: { sha: "tree-1" } });
+}
+
 function stubFetch(fixture: Fixture, answer: (call: Call) => Response | undefined): void {
   calls = [];
   vi.stubGlobal(
@@ -127,11 +138,16 @@ function stubFetch(fixture: Fixture, answer: (call: Call) => Response | undefine
         body: init?.body ? (JSON.parse(String(init.body)) as Record<string, unknown>) : null,
       };
       calls.push(call);
-      const response = fixture.route?.(call) ?? answer(call);
+      const response = fixture.route?.(call) ?? answer(call) ?? stagedCommitRead(call);
       if (!response) throw new Error(`unexpected request: ${call.method} ${call.url}`);
       return response;
     }),
   );
+}
+
+/** The calls that reach the tenant container, which is where a press writes. */
+function workspaceCalls(): Call[] {
+  return calls.filter((call) => !call.url.startsWith("https://api.github.com"));
 }
 
 function json(body: unknown, status = 200): Response {
@@ -182,8 +198,8 @@ describe("publishing a Wix workspace change in the tenant container (async)", ()
     });
     expect(release?.finishedAt).toBeNull();
 
-    expect(calls).toHaveLength(1);
-    const call = calls[0]!;
+    expect(workspaceCalls()).toHaveLength(1);
+    const call = workspaceCalls()[0]!;
     expect(call.method).toBe("POST");
     expect(call.url).toBe("https://workspace.invalid/v1/workspace/publish");
     expect(call.authorization).toBe("Bearer tenant-workspace-bearer-token");
@@ -260,7 +276,7 @@ describe("publishing a Wix workspace change in the tenant container (async)", ()
     expect(error).toBeNull();
     expect(release?.state).toBe("running");
     expect(release?.publishedUrl).toBeNull();
-    const grantBody = calls[0]!.body as { grant: { id: string; dryRun: boolean } };
+    const grantBody = calls.find((call) => call.url.endsWith("/publish"))!.body as { grant: { id: string; dryRun: boolean } };
     expect(grantBody.grant.dryRun).toBe(true);
     expect((await readPublishGrant(fixture.database, grantBody.grant.id))?.dryRun).toBe(true);
 
@@ -312,6 +328,20 @@ describe("publishing a Wix workspace change in the tenant container (async)", ()
     expect(release?.state).toBe("failed");
     const grantRow = fixture.sqlite.prepare("SELECT id FROM publish_grants LIMIT 1").get() as { id: string };
     expect((await readPublishGrant(fixture.database, grantRow.id))?.status).toBe("failed");
+  });
+
+  it("refuses a container press whose commit is not the staged tree, and grants nothing", async () => {
+    const fixture = await world();
+    fixture.route = (call) =>
+      call.url.endsWith(`/git/commits/${COMMIT}`) ? json({ sha: COMMIT, tree: { sha: "tree-somebody-else" } }) : undefined;
+    stubFetch(fixture, () => undefined);
+    const proposal = (await readProposal(fixture.database, "proposal-1"))!;
+    const { release, error } = await startRelease(fixture.database, site, proposal, "owner");
+    expect(release).toBeNull();
+    expect(error).toContain("not the one you were shown");
+    expect(calls.some((call) => call.url.endsWith("/publish"))).toBe(false);
+    expect(fixture.sqlite.prepare("SELECT COUNT(*) AS n FROM publish_grants").get()).toEqual({ n: 0 });
+    expect(fixture.sqlite.prepare("SELECT COUNT(*) AS n FROM site_releases").get()).toEqual({ n: 0 });
   });
 
   it("refuses a container publish when the tenant's Wix app id is not configured", async () => {

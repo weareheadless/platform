@@ -135,6 +135,14 @@ is `dispatched`, `running`, `succeeded`, `failed`.
 A release never publishes content and a publish operation never carries both a release and a
 content change (`publish-operations.ts:292-297`).
 
+A press must build the commit the review was frozen from, not merely a branch of the same name.
+`verifyStagedTree` (`:607`) reads the commit a press would build from the site's repository and
+compares its tree with `staged_tree`, on every path a press can take: the merged commit, the
+opened pull request's head and the branch-only fallback. A tree that differs — a squash merge, a
+merge that resolved something, a branch that moved — refuses the press with "the source is not the
+one you were shown" before anything is merged or dispatched. A legacy `code_propose` row with no
+staged revision has no frozen tree and keeps releasing to the branch it names.
+
 ## Reviews
 
 A review freezes exactly what the owner is about to publish. `SiteReviewStatus` (`site-reviews.ts:19`)
@@ -146,6 +154,13 @@ is `preparing`, `ready`, `publishing`, `published`, `failed`, `superseded`.
 - `reopenReviewForRetry` (`:646`) is the explicit retry path; `reviewContent` (`:675`) reads the
   frozen body back, and `restoreReviewContent` (`:700`) restores it.
 - A review's `source` may not mix a proposal and a change (`mixedReviewProblem`, `:120`).
+
+A branch that already exists can be held as a review without the workspace preparing a revision:
+`POST /api/ops/stage-review` (operator token, `dryRun` allowed) reads the branch's ref, requires it
+to be at the named commit, reads that commit's tree and first parent, and records the commit itself
+as the revision (`rev-<sha12>`). It then calls `createProposal`, `freezeReview` and `markStaged` —
+the same rows and the same supersede as the product's own staging — so the frozen review is what a
+press would build and the next press is ordinary. Nothing is merged, dispatched or deployed.
 
 ## Where a failure shows up
 

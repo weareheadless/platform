@@ -252,9 +252,11 @@ describe("publishing exactly that revision", () => {
   it("builds its own branch when the credential could not open a pull request", async () => {
     /* A credential without `pull requests` write still made the branch. The press must dispatch
        that branch — not `main`, which does not hold the change — and the row must name the staged
-       commit, because that is the head the run reports and the only way to confirm it later. */
+       commit, because that is the head the run reports and the only way to confirm it later. The
+       branch-only press has no merge commit, so the staged commit's own tree is the one proved. */
     const { database, sqlite } = world([
       (call) => (call.url.endsWith("/workflows/build.yml") ? respond(200, { id: 1 }) : undefined),
+      (call) => (call.url.endsWith(`/git/commits/${COMMIT}`) ? respond(200, { sha: COMMIT, tree: { sha: STAGED_TREE } }) : undefined),
       (call) => (call.url.endsWith("/dispatches") ? respond(204) : undefined),
       (call) =>
         call.url.endsWith(`/runs?head_sha=${COMMIT}&per_page=5`)
@@ -270,12 +272,29 @@ describe("publishing exactly that revision", () => {
     expect(error).toBeNull();
     expect(release?.sha).toBe(COMMIT);
     expect(release?.branch).toBe(staged.branch);
+    expect(calls.some((call) => call.url.endsWith(`/git/commits/${COMMIT}`))).toBe(true);
     const dispatch = calls.find((call) => call.url.endsWith("/dispatches"));
     expect(dispatch?.body).toMatchObject({ ref: staged.branch, inputs: { branch: staged.branch } });
 
     const after = await refreshRelease(database, release!);
     expect(after.state).toBe("succeeded");
     expect(after.runUrl).toBe("https://github.com/run/9");
+  });
+
+  it("refuses a branch-only press whose commit is not the staged tree, and dispatches nothing", async () => {
+    const { database, sqlite } = world([
+      (call) => (call.url.endsWith("/workflows/build.yml") ? respond(200, { id: 1 }) : undefined),
+      (call) => (call.url.endsWith(`/git/commits/${COMMIT}`) ? respond(200, { sha: COMMIT, tree: { sha: "tree-somebody-else" } }) : undefined),
+    ]);
+    sqlite
+      .prepare("UPDATE code_proposals SET staged_branch = ?, staged_revision = ?, staged_sha = ?, staged_tree = ?, staged_at = 'now', url = ?, pull_request = 0 WHERE id = 'proposal-1'")
+      .run(staged.branch, REVISION, COMMIT, STAGED_TREE, `https://github.com/weareheadless/fixture-site/compare/main...${staged.branch}`);
+
+    const { release, error } = await startRelease(database, site, (await readProposal(database, "proposal-1"))!, "operator");
+
+    expect(release).toBeNull();
+    expect(error).toContain("not the one you were shown");
+    expect(calls.some((call) => call.url.endsWith("/dispatches"))).toBe(false);
   });
 
   it("refuses when the merged source is not the tree she was shown, and dispatches nothing", async () => {    const { database, sqlite } = world([

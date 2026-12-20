@@ -40,6 +40,7 @@ themselves; `npm run docs:extract` rewrites it and `npm run docs:check` fails wh
 | `POST` | `/api/ops/site-front-rollback` | [`apps/web/src/app/api/ops/site-front-rollback/route.ts:21`](../../../apps/web/src/app/api/ops/site-front-rollback/route.ts#L21) |
 | `POST` | `/api/ops/site-register-worker` | [`apps/web/src/app/api/ops/site-register-worker/route.ts:116`](../../../apps/web/src/app/api/ops/site-register-worker/route.ts#L116) |
 | `POST` | `/api/ops/site-workspace` | [`apps/web/src/app/api/ops/site-workspace/route.ts:35`](../../../apps/web/src/app/api/ops/site-workspace/route.ts#L35) |
+| `POST` | `/api/ops/stage-review` | [`apps/web/src/app/api/ops/stage-review/route.ts:88`](../../../apps/web/src/app/api/ops/stage-review/route.ts#L88) |
 | `GET,POST,DELETE` | `/api/ops/tenant-provision` | [`apps/web/src/app/api/ops/tenant-provision/route.ts:76`](../../../apps/web/src/app/api/ops/tenant-provision/route.ts#L76) |
 | `POST` | `/api/ops/wix-cli-api-key` | [`apps/web/src/app/api/ops/wix-cli-api-key/route.ts:23`](../../../apps/web/src/app/api/ops/wix-cli-api-key/route.ts#L23) |
 | `GET,OPTIONS` | `/api/public/portfolio` | [`apps/web/src/app/api/public/portfolio/route.ts:25`](../../../apps/web/src/app/api/public/portfolio/route.ts#L25) |
