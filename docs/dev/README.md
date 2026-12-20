@@ -19,6 +19,7 @@ Start here:
 | [operations](operations.md) | Deploy, migrate, configure, verify, and what each environment variable name means. |
 | [contributing](contributing.md) | How to change code and the reference together; the drift check. |
 | [QUESTIONS](QUESTIONS.md) | Twenty acceptance questions with answers, used to grade this reference. |
+| [preview-review-host](preview-review-host.md) | **Proposed, not shipped:** the origin a held review is served from, how it is authorized, and which rewrites it retires. |
 
 ## Source of truth
 
