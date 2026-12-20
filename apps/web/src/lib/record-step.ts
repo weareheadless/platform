@@ -6,7 +6,7 @@
  * used to get a website-copy proposal and no change to the business record. This step runs first,
  * identically for every site with a workspace: it reads the owner's message with only the record
  * tool, saves only the facts the owner actually stated via the same recordPatch/saveProfile path
- * the built-in loop uses, and classifies the message as record_only or site_request.
+ * the built-in loop uses. Clear library reads bypass the tool-enabled step entirely.
  */
 import { getCloudflareContext } from "@opennextjs/cloudflare";
 
@@ -186,6 +186,7 @@ export function asksForMediaLookup(text: string): boolean {
   if (!MEDIA_LOOKUP_TERMS.test(text) || !MEDIA_LOOKUP_READS.test(text) || !MEDIA_LOOKUP_SCOPE.test(text)) {
     return false;
   }
+  if (/\b(homepage|page|website|hero|banner|use|apply|design|build|crop|resize|save|remember|fix|redesign|write)\b/i.test(text)) return false;
   return !MEDIA_LOOKUP_CHANGES.test(text.replace(MEDIA_LOOKUP_UPLOAD_QUESTION, " "));
 }
 
@@ -263,6 +264,12 @@ function decideClassification(
  * shipped unchanged, so a model outage never drops the owner's turn.
  */
 export async function runRecordStep(database: D1Database, site: SiteRow, userText: string): Promise<RecordStepResult> {
+  if (asksForMediaLookup(userText)) {
+    return {
+      classification: "media_lookup", changes: [], saved: [], profile: null,
+      draftFilled: false, answer: null, workspaceNote: null,
+    };
+  }
   let profile = await readProfile(database, site.customer_id).catch((error) => {
     console.error(`[record-step] ${site.id} could not read the business record`, error);
     return null;

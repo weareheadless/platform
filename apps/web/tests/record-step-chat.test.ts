@@ -271,8 +271,8 @@ describe("the record step before a workspace turn", () => {
 
   it("answers a standalone media question honestly without shipping a workspace turn", async () => {
     const { database } = world();
-    // The model says "site_request"; the read-only guard still decides this is a library lookup.
-    state.llm = model(null, "site_request");
+    // Even a model eager to update the record must not run on a clear library read.
+    state.llm = model({ name: "Unrequested change" }, "site_request");
     const id = await saveOwnerMessage(
       database,
       "site-a",
@@ -284,6 +284,7 @@ describe("the record step before a workspace turn", () => {
 
     // No checkout, no workspace turn, and no vision wait: the answer comes from the library read,
     // which here cannot get a site token, so it says so rather than guessing.
+    expect(state.requests).toEqual([]);
     expect(state.workspaceMessages).toEqual([]);
     expect(state.calls).toEqual([]);
     const body = (await answers(database)).at(-1)?.body ?? "";

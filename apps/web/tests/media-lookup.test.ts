@@ -70,10 +70,8 @@ describe("the grounded media answer", () => {
       "Can you check for photos I uploaded today?",
     );
 
-    expect(answer).toContain("I read all 1 item in your site's media library.");
-    expect(answer).toContain("1 of the newest 1 was uploaded on 2026-12-20 (UTC).");
-    expect(answer).toContain("2026-12-20 09:14 UTC: A couple on a beach at sunset");
-    expect(answer).toContain("I answered from the library record");
+    expect(answer).toContain("1 was uploaded on 2026-12-20 (UTC).");
+    expect(answer).toContain("A couple on a beach at sunset");
     // No file name, id or storage key leaks into a chat answer.
     expect(answer).not.toContain("m1");
     expect(answer).not.toContain(".jpg");
@@ -86,10 +84,10 @@ describe("the grounded media answer", () => {
       "Any photos of a red car uploaded today?",
     );
 
-    expect(answer).toContain("None of the newest 1 was uploaded on 2026-12-20 (UTC).");
+    expect(answer).toContain("couldn't confirm any uploads for 2026-12-20 (UTC)");
     // The record says nothing about a red car, so the answer never pretends it does.
     expect(answer).not.toContain("red car");
-    expect(answer).toContain("A red bicycle against a wall");
+    expect(answer).not.toContain("bicycle");
   });
 
   it("bounds what it reads and says which items have not been analysed yet", () => {
@@ -104,11 +102,9 @@ describe("the grounded media answer", () => {
       "What photos are in the library?",
     );
 
-    expect(answer).toContain("I read the newest 20 of 25 items in your site's media library.");
-    expect(answer).toContain("2026-12-19 10:00 UTC: analysis is still running");
-    expect(answer).toContain("...and 12 more among the newest 20.");
-    expect(answer).toContain("not analysed yet");
-    expect(answer).toContain("can only say when they were uploaded, not what they show");
+    expect(answer).toContain("latest 20 uploads");
+    expect(answer).toContain("can't confirm what they show");
+    expect(answer.length).toBeLessThan(150);
   });
 
   it("says the library is empty rather than inventing something in it", () => {
@@ -134,6 +130,8 @@ describe("the read-only media guard", () => {
     "Can you check the photos and add the best one to the homepage?",
     "Can you upload the photos from today?",
     "What images are on the homepage?",
+    "Show the photos I uploaded today on the homepage",
+    "Find today's uploads and use them in the gallery",
     "What media coverage do we have today?",
     "What services do we offer?",
   ])("does not treat %s as a lookup", (text) => {
@@ -206,7 +204,7 @@ describe("runMediaLookup", () => {
     state.complete = () => new Promise(() => {});
 
     const pending = runMediaLookup(deps(source), "What did I upload today?");
-    await vi.advanceTimersByTimeAsync(12_001);
+    await vi.advanceTimersByTimeAsync(5_001);
     const result = await pending;
 
     expect(result.answer).toBe(inventoryAnswer(source, "What did I upload today?"));

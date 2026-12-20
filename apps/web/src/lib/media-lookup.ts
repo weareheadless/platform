@@ -21,10 +21,9 @@ import {
 } from "./media-context";
 
 /** How long the optional wording step may take; the inventory is already read. */
-const SUMMARY_MS = 12_000;
+const SUMMARY_MS = 5_000;
 const SUMMARY_TOKENS = 300;
-const SUMMARY_MAX_CHARS = 1_400;
-const MAX_ITEM_LINES = 8;
+const SUMMARY_MAX_CHARS = 420;
 
 export type MediaLookupUsage = {
   usage: { prompt_tokens: number; completion_tokens: number; cost?: number } | null;
@@ -82,12 +81,6 @@ function itemSummary(inventory: MediaInventory, item: SiteMedia): string {
   return "not analysed yet";
 }
 
-function notAnalyzed(inventory: MediaInventory, item: SiteMedia): boolean {
-  if (inventory.analysisUnavailable) return false;
-  const analyzed = inventory.analysis.get(item.id);
-  return !analyzed || analyzed.status !== "done";
-}
-
 /**
  * The grounded answer, from the inventory alone: how much was read, the date range, the items that
  * answer the question, and where the record stops. This is also the fallback whenever the optional
@@ -98,53 +91,16 @@ export function inventoryAnswer(inventory: MediaInventory, question: string): st
   if (!listed.length) {
     return "Your site's media library is empty: there are no photos or other files in it yet. Nothing on your site has changed.";
   }
-  const lines: string[] = [];
-  lines.push(
-    listed.length > newest.length
-      ? `I read the newest ${newest.length} of ${listed.length} items in your site's media library.`
-      : `I read all ${listed.length} item${listed.length === 1 ? "" : "s"} in your site's media library.`,
-  );
-
-  const dated = newest
-    .map((item) => ({ item, ms: item.uploadedAt ? Date.parse(item.uploadedAt) : Number.NaN }))
-    .filter((entry) => Number.isFinite(entry.ms));
-  if (dated.length) {
-    const newestMs = Math.max(...dated.map((entry) => entry.ms));
-    const oldestMs = Math.min(...dated.map((entry) => entry.ms));
-    lines.push(`Upload dates run from ${dayOf(oldestMs)} to ${dayOf(newestMs)} (UTC).`);
-  } else {
-    lines.push("No upload time was recorded for these items.");
-  }
-
-  // "Today" is the one date window the answer can settle without guessing: an English question
-  // that names the day is compared with UTC upload dates. Other languages are for the wording
-  // step; the inventory below still shows the dates when there is no model.
   const asksToday = /\btoday\b/i.test(question);
   const asksYesterday = /\byesterday\b/i.test(question);
-  if (asksToday || asksYesterday) {
-    const day = asksToday ? dayOf(inventory.now.getTime()) : dayOf(inventory.now.getTime() - 86_400_000);
-    const matching = newest.filter((item) => uploadedOn(item, day));
-    lines.push(
-      matching.length
-        ? `${matching.length} of the newest ${newest.length} ${matching.length === 1 ? "was" : "were"} uploaded on ${day} (UTC).`
-        : `None of the newest ${newest.length} was uploaded on ${day} (UTC).`,
-    );
-  }
-
-  const shown = newest.slice(0, MAX_ITEM_LINES);
-  for (const item of shown) {
-    lines.push(`- ${stamp(item.uploadedAt) ?? "upload time not recorded"}: ${itemSummary(inventory, item)}`);
-  }
-  if (newest.length > shown.length) lines.push(`...and ${newest.length - shown.length} more among the newest ${newest.length}.`);
-
-  const unanalysed = shown.filter((item) => notAnalyzed(inventory, item)).length;
-  if (unanalysed) {
-    lines.push(
-      `${unanalysed} of these ${unanalysed === 1 ? "has" : "have"} not been analysed yet, so I can only say when ${unanalysed === 1 ? "it was" : "they were"} uploaded, not what ${unanalysed === 1 ? "it shows" : "they show"}.`,
-    );
-  }
-  lines.push("I answered from the library record — upload times and the notes stored for each item — not by looking at the images themselves.");
-  return lines.join("\n");
+  const day = asksToday !== asksYesterday ? dayOf(inventory.now.getTime() - (asksYesterday ? 86_400_000 : 0)) : null;
+  const matching = day ? newest.filter((item) => uploadedOn(item, day)) : newest;
+  const scope = `I checked the latest ${newest.length} upload${newest.length === 1 ? "" : "s"}.`;
+  const count = day ? ` ${matching.length} ${matching.length === 1 ? "was" : "were"} uploaded on ${day} (UTC).` : "";
+  if (!matching.length) return `${scope} I couldn't confirm any uploads for ${day} (UTC).`;
+  const example = matching.find((item) => inventory.analysis.get(item.id)?.status === "done" || item.alt || item.description);
+  const detail = example && (inventory.analysis.get(example.id)?.description || example.alt || example.description);
+  return `${scope}${count} ${detail ? `From the library: ${detail.trim().slice(0, 180)}` : "I can't confirm what they show yet."}`;
 }
 
 const SUMMARY_PROMPT = `You word one short answer about the photos and files already in the owner's site media library.
@@ -153,7 +109,7 @@ Use only the library record in the next message. Never invent an item, an upload
 
 function evidence(inventory: MediaInventory): string {
   const lines = [
-    `The library reports ${inventory.listed.length} item${inventory.listed.length === 1 ? "" : "s"}; the newest ${inventory.newest.length} were read.`,
+    `Today is ${dayOf(inventory.now.getTime())} UTC. Only the latest ${inventory.newest.length} uploads were checked; there may be older files.`,
     "Newest first:",
   ];
   for (const item of inventory.newest) {
@@ -202,7 +158,7 @@ async function summarize(
     await recordUsage(completion).catch((error) => console.error("[media-lookup] could not record model usage", error));
   }
   const text = (completion.message.content ?? "").trim();
-  return text ? text.slice(0, SUMMARY_MAX_CHARS) : null;
+  return text && text.length <= SUMMARY_MAX_CHARS ? text : null;
 }
 
 export async function runMediaLookup(

@@ -133,7 +133,7 @@ describe("a media lookup on a site with a workspace", () => {
       )
       .bind("site-a", "m-today", "Studio portrait of a couple", "2026-12-20T09:20:00Z")
       .run();
-    const id = await saveOwnerMessage(database, "site-a", "Can you check for photos I uploaded today?", "owner");
+    const id = await saveOwnerMessage(database, "site-a", "Can you check my recent uploads?", "owner");
 
     await expect(runChatTurn(database, await site(database), id, "owner", { waitMs: 50, pollMs: 1 })).resolves.toBeNull();
 
@@ -145,10 +145,8 @@ describe("a media lookup on a site with a workspace", () => {
     const said = await answers(database);
     expect(said.at(-1)?.role).toBe("assistant");
     const body = said.at(-1)?.body ?? "";
-    expect(body).toContain("2026-12-20 09:14 UTC: Studio portrait of a couple");
-    expect(body).toContain("2026-12-18 10:00 UTC: not analysed yet");
-    expect(body).toContain("1 of these has not been analysed yet");
-    expect(body).toContain("I answered from the library record");
+    expect(body).toContain("Studio portrait of a couple");
+    expect(body).toContain("latest 2 uploads");
     expect(body).not.toContain("photoshoot-1.jpg");
     expect(body).not.toContain("uploads/m-today.jpg");
   });
