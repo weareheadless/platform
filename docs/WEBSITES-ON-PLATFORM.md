@@ -877,3 +877,8 @@ article reaches it as a draft; no legacy Worker, service, pipeline or credential
   and announces each number before use.
 - `0062` reserved 2026-12-18 for content-job assessment intent/result on `content_job_runs`
   (editorial-quality integration branch). Architecture work takes `0063`+.
+- `0063_site_staged_bytes.sql` was first written as `0061_site_staged_bytes.sql`, which collided with
+  the reservation above. It was renumbered on 2026-12-20; wrangler tracks migrations by file name, so
+  the remote `d1_migrations` row (id 62) was renamed in place and the file is not re-run. Editorial's
+  `0061`/`0062` still apply later, out of numeric order, which wrangler allows.
+- `0064_media_analysis.sql` (owner media vision analysis, `feat/owner-chat-media`). Next free: `0065`.
