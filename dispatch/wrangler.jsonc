@@ -7,6 +7,10 @@
 	"workers_dev": false,
 	"dispatch_namespaces": [{ "binding": "SITES", "namespace": "wh-sites" }],
 	"kv_namespaces": [{ "binding": "HOSTS", "id": "b1fc281f374d454fab86853a9da358ad" }],
+	"services": [{ "binding": "SANDBOX", "service": "headless-sandbox" }],
+	"secrets_store_secrets": [
+		{ "binding": "SANDBOX_TOKEN", "store_id": "ba88b39e3bf346f0b2c4ebd4155a195d", "secret_name": "sandbox-token" }
+	],
 	"vars": { "SITES_DOMAIN": "weareheadless.site" },
 	// Routes on the sites-only zone are set by setup-zone.mjs (wildcard and the SaaS catch-all).
 	"observability": { "enabled": true },

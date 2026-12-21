@@ -80,8 +80,15 @@ export const WEBMASTER_SCOPES = [
 	"settings:manage",
 ];
 
+/**
+ * A review host label is reserved in the sites zone: `r` plus 16 base32 characters. No site id
+ * may look like one (or share its prefix), because the dispatch Worker routes those labels to the
+ * review host map before it ever treats them as a site id.
+ */
+export const REVIEW_HOST_LABEL = /^r[a-z2-7]{16,}$/;
+
 export function siteNames(siteId: string) {
-	if (!SITE_ID.test(siteId)) throw new Error(`invalid site id: ${siteId}`);
+	if (!SITE_ID.test(siteId) || REVIEW_HOST_LABEL.test(siteId)) throw new Error(`invalid site id: ${siteId}`);
 	const script = `wh-site-${siteId}`;
 	const legacyUrl = `https://${script}.${WORKERS_SUBDOMAIN}.workers.dev`;
 	return { script, database: script, bucket: `${script}-media`, url: SITES_DOMAIN ? `https://${siteId}.${SITES_DOMAIN}` : legacyUrl, legacyUrl };
