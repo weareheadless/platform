@@ -525,9 +525,12 @@ function normalizeCover(raw: Record<string, unknown>, locale: Locale, gallery: M
 	if (coverMeta) {
 		if (coverMeta.category && !COVER_CATEGORIES.has(coverMeta.category)) return { cover: null, coverMeta };
 		if (coverMeta.isRealEstate === false) return { cover: null, coverMeta };
-		if (coverMeta.alt) image.alt = coverMeta.alt[locale] ?? undefined;
-		const match = coverMeta.contentHash ? gallery.find((media) => media.contentHash === coverMeta.contentHash && media.caption) : null;
-		if (match?.caption) image.caption = match.caption;
+		// The raw cover image carries one shared alt/caption (usually English) on both locale
+		// rows; contract copy comes only from cover_meta.alt and the localized gallery entry.
+		// A null Spanish value stays null and never falls back to the shared English string.
+		image.alt = coverMeta.alt ? coverMeta.alt[locale] ?? undefined : undefined;
+		const match = coverMeta.contentHash ? gallery.find((media) => media.contentHash === coverMeta.contentHash) : null;
+		image.caption = match?.caption ?? undefined;
 		if (coverMeta.width !== null && image.width === undefined) image.width = coverMeta.width;
 		if (coverMeta.height !== null && image.height === undefined) image.height = coverMeta.height;
 		image.category = coverMeta.category ?? image.category ?? null;

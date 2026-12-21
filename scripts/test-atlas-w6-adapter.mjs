@@ -165,6 +165,20 @@ const site = { locales: ["en", "es"], defaultLocale: "en" };
 	eq(listing.gallery.map((media) => media.meta?.storageKey), ["jade-facade-cover.webp", "jade-interior-es.webp"]);
 	eq(listing.gallery.map((media) => media.alt ?? null), [null, null]);
 	eq(listing.gallery.map((media) => media.caption ?? null), [null, "Sala"]);
+	// The platform writes one shared cover object whose alt/caption are English on both rows;
+	// ES copy must come from cover_meta/gallery, never the shared raw cover caption.
+	{
+		const rawEs = rawRow("jade", "es").data;
+		const sharedCover = { ...rawEs.cover, alt: "Shared English alt", caption: "Shared English caption" };
+		const listingEs = model.normalizeListing({ ...rawEs, cover: sharedCover }, "jade-es", true, "es", NOW);
+		eq([listingEs.cover?.alt, listingEs.cover?.caption], [undefined, undefined], "ES cover never inherits the shared English alt/caption");
+		const testTEs = copyModule.copy("es");
+		const html = detailHtml.renderListingDetail(
+			detail.buildListingDetail({ listing: listingEs, locale: "es", units: "mxn", fx: null, t: testTEs, townMedianUsd: null, signals: [], origin: "https://example.test", detailHref: "/es/listings/jade-es", backHref: "/es/explore" }),
+			detail.detailStrings("es", testTEs, copyModule.locationPrecisionNote(testTEs)),
+		);
+		ok(!html.includes("Shared English"), "ES rendered detail never shows the shared English cover copy");
+	}
 	// Shared facts stay identical across locales.
 	eq([listing.priceFrom, listing.priceTo, listing.availability, listing.bathrooms, listing.totalUnits], [250000, 420000, "available", 2, 42]);
 	eq(listing.unitInventory?.length, 2);
