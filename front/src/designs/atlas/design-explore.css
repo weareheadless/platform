@@ -211,6 +211,7 @@ html[data-design="atlas"] .ce__ui > *, html[data-design="atlas"] .ce__sheet-body
 html[data-design="atlas"] .ce__sheet-body { display: contents; }
 html[data-design="atlas"] .ce__sheet-toggle { display: none; }
 html[data-design="atlas"] .ce__sheet-toggle[hidden], html[data-design="atlas"] .ce__sheet-body[hidden] { display: none !important; }
+html[data-design="atlas"] .ce__phone-close { display: none; }
 html[data-design="atlas"] .ce__crumbs {
 	position: absolute;
 	z-index: 30;
@@ -1168,7 +1169,29 @@ html[data-design="atlas"] .ce .ce__enq-picks { margin: 0 0 12px; padding: 0 0 0 
 	html[data-design="atlas"] .ce .ce__sheet-chevron { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 	html[data-design="atlas"] .ce .p-grip { height: 16px; display: flex; align-items: center; justify-content: center; flex: none; padding-top: 6px; }
 	html[data-design="atlas"] .ce .p-grip i { width: 36px; height: 3px; border-radius: 2px; background: rgba(246, 241, 231, 0.3); }
-	html[data-design="atlas"] .ce .p-tabs { flex: none; height: 38px; display: grid; grid-template-columns: 1fr 1fr 1.25fr; gap: 4px; padding: 0 12px 8px; border-bottom: 1px solid var(--ce-rule-soft); margin-top: 0; }
+	/* The explicit phone close control: always visible over the sheet header, 44x44,
+	   with the panel's rule and lit top edge (same warm accent as the leader/card edge). */
+	html[data-design="atlas"] .ce.is-sheet-ready .ce__phone-close {
+		position: absolute; top: 5px; right: max(8px, env(safe-area-inset-right)); z-index: 4;
+		width: 44px; height: 44px; min-width: 44px; min-height: 44px; padding: 0;
+		display: inline-flex; align-items: center; justify-content: center;
+		border: 1px solid var(--ce-rule); border-radius: 12px;
+		background: #07090a; color: var(--ce-ivory);
+		cursor: pointer; touch-action: manipulation; pointer-events: auto;
+	}
+	html[data-design="atlas"] .ce .ce__phone-close::before {
+		content: ""; position: absolute; top: -1px; left: 10px; width: 16px; height: 2px;
+		background: var(--ce-warm); box-shadow: 0 0 10px rgba(242, 163, 119, 0.55);
+	}
+	html[data-design="atlas"] .ce .ce__phone-close:hover { background: rgba(30, 42, 40, 0.95); border-color: var(--ce-warm); }
+	html[data-design="atlas"] .ce .ce__phone-close:active { transform: translateY(1px); }
+	html[data-design="atlas"] .ce.is-sheet-ready[data-sheet="closed"] .ce__phone-close { display: none; }
+	html[data-design="atlas"] .ce .ce__phone-close-x, html[data-design="atlas"] .ce .ce__phone-close-x::before {
+		position: absolute; width: 15px; height: 1.5px; border-radius: 1px; background: var(--ce-ivory);
+	}
+	html[data-design="atlas"] .ce .ce__phone-close-x { transform: rotate(45deg); }
+	html[data-design="atlas"] .ce .ce__phone-close-x::before { content: ""; left: 0; top: 0; transform: rotate(90deg); }
+	html[data-design="atlas"] .ce .p-tabs { flex: none; height: 38px; display: grid; grid-template-columns: 1fr 1fr 1.25fr; gap: 4px; padding: 0 max(58px, calc(12px + env(safe-area-inset-right))) 8px max(12px, env(safe-area-inset-left)); border-bottom: 1px solid var(--ce-rule-soft); margin-top: 0; }
 	html[data-design="atlas"] .ce .p-tab { min-height: 30px; height: 30px; padding: 0; display: inline-flex; align-items: center; justify-content: center; gap: 5px; font-family: var(--mono); font-size: 10px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--ce-ivory-soft); border: 1px solid transparent; background: transparent; white-space: nowrap; position: relative; z-index: 2; }
 	html[data-design="atlas"] .ce .p-tab.on { color: var(--ce-ivory); border-color: var(--ce-rule); background: rgba(246, 241, 231, 0.08); }
 	html[data-design="atlas"] .ce .p-tab.is-off, html[data-design="atlas"] .ce .p-tab:disabled { opacity: 0.42; cursor: default; }
@@ -1278,6 +1301,8 @@ html[data-design="atlas"] .ce .ce__enq-picks { margin: 0 0 12px; padding: 0 0 0 
 @media (prefers-reduced-motion: reduce) {
 	html[data-design="atlas"] .ce .ce__phone-head,
 	html[data-design="atlas"] .ce .ce__sheet-body { transition: none !important; }
+	html[data-design="atlas"] .ce .ce__phone-close,
+	html[data-design="atlas"] .ce .ce__phone-close:active { transition: none !important; transform: none !important; }
 }
 
 /* Rail is the stage's left edge on desktop; crumbs stay in the DOM for shareable state but

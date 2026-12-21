@@ -195,6 +195,9 @@ const railPicked = picks.map((slug) => payload.compareHomes[slug]?.title ?? slug
 				<button class="p-tab" type="button" role="tab" data-phone-tab="detail" aria-selected={initialPhoneTab === "detail" ? "true" : "false"}>{railsStrings.tabDetail}</button>
 				<button class="p-tab" type="button" role="tab" data-phone-tab="compare" aria-selected={initialPhoneTab === "compare" ? "true" : "false"} data-phone-compare-tab>{railsStrings.compareN(picks.length)}</button>
 			</div>
+			<button class="ce__phone-close" type="button" data-explore-phone-close aria-label={es ? "Cerrar" : "Close"} title={es ? "Cerrar" : "Close"}>
+				<span class="ce__phone-close-x" aria-hidden="true"></span>
+			</button>
 		</div>
 
 		<div class="ce__sheet-body" id="ce-sheet-body" data-explore-sheet-body>

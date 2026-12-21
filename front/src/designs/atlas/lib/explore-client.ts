@@ -2249,6 +2249,12 @@ export function initExplore() {
 	root.addEventListener("click", (event) => {
 		const target = event.target as HTMLElement | null;
 		if (!target) return;
+		const phoneClose = target.closest<HTMLElement>("[data-explore-phone-close]");
+		if (phoneClose) {
+			event.preventDefault();
+			closeTopSurface();
+			return;
+		}
 		const phoneTabBtn = target.closest<HTMLElement>("button[data-phone-tab]");
 		if (phoneTabBtn) {
 			event.preventDefault();
@@ -2585,24 +2591,32 @@ export function initExplore() {
 			if (slug) applyPicks(picks.filter((entry) => entry !== slug), { push: true });
 		}
 	});
-	document.addEventListener("keydown", (event) => {
-		if (event.key !== "Escape") return;
+	/** Close the topmost phone/desktop surface. Esc and the visible phone close button share
+	 *  this one path: enquiry composer first, then compare, then selection, then the phone sheet. */
+	function closeTopSurface(): boolean {
 		const enq = q("[data-compare-enq]");
 		if (enq && !enq.hidden) {
-			event.preventDefault();
 			closeCompareEnquiry();
-			return;
+			return true;
 		}
 		if (compareOpen || (isPhone() && phoneTab === "compare")) {
-			event.preventDefault();
 			if (compareOpen) setCompareOpen(false);
 			else setPhoneTab(currentSlug ? "detail" : "browse");
-			return;
+			return true;
 		}
 		if (currentSlug) {
-			event.preventDefault();
 			applySelection(null, { push: true });
+			return true;
 		}
+		if (isPhone() && !sheetCollapsed) {
+			setSheetCollapsed(true, { announce: true });
+			return true;
+		}
+		return false;
+	}
+	document.addEventListener("keydown", (event) => {
+		if (event.key !== "Escape") return;
+		if (closeTopSurface()) event.preventDefault();
 	});
 
 	fitPhotoRatios();

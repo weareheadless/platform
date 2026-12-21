@@ -1,0 +1,886 @@
+{
+  "at": "2026-12-21T20:58:40.895Z",
+  "base": "http://127.0.0.1:4393",
+  "total": 45,
+  "passed": 45,
+  "failed": 0,
+  "evidence": {
+    "closeButton": {
+      "390-en": {
+        "info": {
+          "tag": "BUTTON",
+          "type": "button",
+          "label": "Close",
+          "tabIndex": 0,
+          "rect": {
+            "x": 338,
+            "y": 127.796875,
+            "width": 44,
+            "height": 44,
+            "right": 382,
+            "bottom": 171.796875
+          },
+          "display": "flex",
+          "visibility": "visible",
+          "opacity": "1",
+          "background": "rgb(7, 9, 10)",
+          "color": "rgb(246, 241, 231)",
+          "hitSelf": true,
+          "inViewport": true,
+          "headBottom": 176,
+          "tabs": [
+            {
+              "name": "browse",
+              "left": 12,
+              "right": 108,
+              "width": 96,
+              "height": 30
+            },
+            {
+              "name": "detail",
+              "left": 112,
+              "right": 208,
+              "width": 96,
+              "height": 30
+            },
+            {
+              "name": "compare",
+              "left": 212,
+              "right": 332,
+              "width": 120,
+              "height": 30
+            }
+          ],
+          "overflow": 0,
+          "tab": "detail",
+          "closeDisplayed": true
+        },
+        "motion": {
+          "match": true,
+          "head": "1e-05s",
+          "body": "1e-05s",
+          "close": "1e-05s",
+          "closeTransform": "none"
+        },
+        "rightGap": 8
+      },
+      "390-es": {
+        "info": {
+          "tag": "BUTTON",
+          "type": "button",
+          "label": "Cerrar",
+          "tabIndex": 0,
+          "rect": {
+            "x": 338,
+            "y": 127.796875,
+            "width": 44,
+            "height": 44,
+            "right": 382,
+            "bottom": 171.796875
+          },
+          "display": "flex",
+          "visibility": "visible",
+          "opacity": "1",
+          "background": "rgb(7, 9, 10)",
+          "color": "rgb(246, 241, 231)",
+          "hitSelf": true,
+          "inViewport": true,
+          "headBottom": 176,
+          "tabs": [
+            {
+              "name": "browse",
+              "left": 12,
+              "right": 108,
+              "width": 96,
+              "height": 30
+            },
+            {
+              "name": "detail",
+              "left": 112,
+              "right": 208,
+              "width": 96,
+              "height": 30
+            },
+            {
+              "name": "compare",
+              "left": 212,
+              "right": 332,
+              "width": 120,
+              "height": 30
+            }
+          ],
+          "overflow": 0,
+          "tab": "detail",
+          "closeDisplayed": true
+        },
+        "motion": {
+          "match": true,
+          "head": "1e-05s",
+          "body": "1e-05s",
+          "close": "1e-05s",
+          "closeTransform": "none"
+        },
+        "rightGap": 8
+      },
+      "430-en": {
+        "info": {
+          "tag": "BUTTON",
+          "type": "button",
+          "label": "Close",
+          "tabIndex": 0,
+          "rect": {
+            "x": 378,
+            "y": 134.828125,
+            "width": 44,
+            "height": 44,
+            "right": 422,
+            "bottom": 178.828125
+          },
+          "display": "flex",
+          "visibility": "visible",
+          "opacity": "1",
+          "background": "rgb(7, 9, 10)",
+          "color": "rgb(246, 241, 231)",
+          "hitSelf": true,
+          "inViewport": true,
+          "headBottom": 183,
+          "tabs": [
+            {
+              "name": "browse",
+              "left": 12,
+              "right": 120,
+              "width": 108,
+              "height": 30
+            },
+            {
+              "name": "detail",
+              "left": 124,
+              "right": 233,
+              "width": 108,
+              "height": 30
+            },
+            {
+              "name": "compare",
+              "left": 237,
+              "right": 372,
+              "width": 135,
+              "height": 30
+            }
+          ],
+          "overflow": 0,
+          "tab": "detail",
+          "closeDisplayed": true
+        },
+        "motion": {
+          "match": true,
+          "head": "1e-05s",
+          "body": "1e-05s",
+          "close": "1e-05s",
+          "closeTransform": "none"
+        },
+        "rightGap": 8
+      },
+      "430-es": {
+        "info": {
+          "tag": "BUTTON",
+          "type": "button",
+          "label": "Cerrar",
+          "tabIndex": 0,
+          "rect": {
+            "x": 378,
+            "y": 134.828125,
+            "width": 44,
+            "height": 44,
+            "right": 422,
+            "bottom": 178.828125
+          },
+          "display": "flex",
+          "visibility": "visible",
+          "opacity": "1",
+          "background": "rgb(7, 9, 10)",
+          "color": "rgb(246, 241, 231)",
+          "hitSelf": true,
+          "inViewport": true,
+          "headBottom": 183,
+          "tabs": [
+            {
+              "name": "browse",
+              "left": 12,
+              "right": 120,
+              "width": 108,
+              "height": 30
+            },
+            {
+              "name": "detail",
+              "left": 124,
+              "right": 233,
+              "width": 108,
+              "height": 30
+            },
+            {
+              "name": "compare",
+              "left": 237,
+              "right": 372,
+              "width": 135,
+              "height": 30
+            }
+          ],
+          "overflow": 0,
+          "tab": "detail",
+          "closeDisplayed": true
+        },
+        "motion": {
+          "match": true,
+          "head": "1e-05s",
+          "body": "1e-05s",
+          "close": "1e-05s",
+          "closeTransform": "none"
+        },
+        "rightGap": 8
+      }
+    },
+    "detailClose": {
+      "esc": {
+        "before": {
+          "url": "/explore?city=tulum&dev=hygge&compare=hygge,mayan-view",
+          "selected": "hygge",
+          "phoneTab": "detail",
+          "sheet": "open",
+          "compare": "closed",
+          "compareCount": "2",
+          "side": "open",
+          "worldSelection": "hygge",
+          "camera": {
+            "x": -2080.284,
+            "y": 68,
+            "z": -486.494,
+            "headingDeg": 72,
+            "pitchDeg": -30
+          },
+          "picks": [
+            "hygge",
+            "mayan-view"
+          ],
+          "sheetHidden": false,
+          "expanded": "true"
+        },
+        "after": {
+          "url": "/explore?city=tulum&compare=hygge,mayan-view",
+          "selected": "",
+          "phoneTab": "browse",
+          "sheet": "open",
+          "compare": "closed",
+          "compareCount": "2",
+          "side": "open",
+          "worldSelection": null,
+          "camera": {
+            "x": -954.701,
+            "y": 500,
+            "z": -678.007,
+            "headingDeg": 104,
+            "pitchDeg": -26
+          },
+          "picks": [
+            "hygge",
+            "mayan-view"
+          ],
+          "sheetHidden": false,
+          "expanded": "true"
+        },
+        "label": "Close",
+        "errors": []
+      },
+      "tap": {
+        "before": {
+          "url": "/explore?city=tulum&dev=hygge&compare=hygge,mayan-view",
+          "selected": "hygge",
+          "phoneTab": "detail",
+          "sheet": "open",
+          "compare": "closed",
+          "compareCount": "2",
+          "side": "open",
+          "worldSelection": "hygge",
+          "camera": {
+            "x": -2080.284,
+            "y": 68,
+            "z": -486.494,
+            "headingDeg": 72,
+            "pitchDeg": -30
+          },
+          "picks": [
+            "hygge",
+            "mayan-view"
+          ],
+          "sheetHidden": false,
+          "expanded": "true"
+        },
+        "after": {
+          "url": "/explore?city=tulum&compare=hygge,mayan-view",
+          "selected": "",
+          "phoneTab": "browse",
+          "sheet": "open",
+          "compare": "closed",
+          "compareCount": "2",
+          "side": "open",
+          "worldSelection": null,
+          "camera": {
+            "x": -954.701,
+            "y": 500,
+            "z": -678.007,
+            "headingDeg": 104,
+            "pitchDeg": -26
+          },
+          "picks": [
+            "hygge",
+            "mayan-view"
+          ],
+          "sheetHidden": false,
+          "expanded": "true"
+        },
+        "label": "Close",
+        "errors": []
+      }
+    },
+    "compareClose": {
+      "esc": {
+        "initial": {
+          "url": "/explore?city=tulum&dev=hygge&compare=mayan-view,404-tulum",
+          "selected": "hygge",
+          "phoneTab": "detail",
+          "sheet": "open",
+          "compare": "closed",
+          "compareCount": "2",
+          "side": "open",
+          "worldSelection": "hygge",
+          "camera": {
+            "x": -2080.284,
+            "y": 68,
+            "z": -486.494,
+            "headingDeg": 72,
+            "pitchDeg": -30
+          },
+          "picks": [
+            "mayan-view",
+            "404-tulum"
+          ],
+          "sheetHidden": false,
+          "expanded": "true"
+        },
+        "compare": {
+          "url": "/explore?city=tulum&dev=hygge&compare=mayan-view,404-tulum",
+          "selected": "hygge",
+          "phoneTab": "compare",
+          "sheet": "open",
+          "compare": "closed",
+          "compareCount": "2",
+          "side": "open",
+          "worldSelection": null,
+          "camera": {
+            "x": 648.014,
+            "y": 1991.769,
+            "z": 4306.764,
+            "headingDeg": 0,
+            "pitchDeg": -34
+          },
+          "picks": [
+            "mayan-view",
+            "404-tulum"
+          ],
+          "sheetHidden": false,
+          "expanded": "true"
+        },
+        "after": {
+          "url": "/explore?city=tulum&dev=hygge&compare=mayan-view,404-tulum",
+          "selected": "hygge",
+          "phoneTab": "detail",
+          "sheet": "open",
+          "compare": "closed",
+          "compareCount": "2",
+          "side": "open",
+          "worldSelection": "hygge",
+          "camera": {
+            "x": -2080.284,
+            "y": 68,
+            "z": -486.494,
+            "headingDeg": 72,
+            "pitchDeg": -30
+          },
+          "picks": [
+            "mayan-view",
+            "404-tulum"
+          ],
+          "sheetHidden": false,
+          "expanded": "true"
+        },
+        "pin": {
+          "ok": true,
+          "behind": false,
+          "opacity": "1",
+          "visibility": "visible",
+          "actual": {
+            "x": 195,
+            "y": 448.6000061035156
+          },
+          "expected": {
+            "x": 194.99910057634062,
+            "y": 448.5512110934444
+          },
+          "errorPx": 0.048803298769337346
+        },
+        "errors": []
+      },
+      "tap": {
+        "initial": {
+          "url": "/explore?city=tulum&dev=hygge&compare=mayan-view,404-tulum",
+          "selected": "hygge",
+          "phoneTab": "detail",
+          "sheet": "open",
+          "compare": "closed",
+          "compareCount": "2",
+          "side": "open",
+          "worldSelection": "hygge",
+          "camera": {
+            "x": -2080.284,
+            "y": 68,
+            "z": -486.494,
+            "headingDeg": 72,
+            "pitchDeg": -30
+          },
+          "picks": [
+            "mayan-view",
+            "404-tulum"
+          ],
+          "sheetHidden": false,
+          "expanded": "true"
+        },
+        "compare": {
+          "url": "/explore?city=tulum&dev=hygge&compare=mayan-view,404-tulum",
+          "selected": "hygge",
+          "phoneTab": "compare",
+          "sheet": "open",
+          "compare": "closed",
+          "compareCount": "2",
+          "side": "open",
+          "worldSelection": null,
+          "camera": {
+            "x": 648.014,
+            "y": 1991.769,
+            "z": 4306.764,
+            "headingDeg": 0,
+            "pitchDeg": -34
+          },
+          "picks": [
+            "mayan-view",
+            "404-tulum"
+          ],
+          "sheetHidden": false,
+          "expanded": "true"
+        },
+        "after": {
+          "url": "/explore?city=tulum&dev=hygge&compare=mayan-view,404-tulum",
+          "selected": "hygge",
+          "phoneTab": "detail",
+          "sheet": "open",
+          "compare": "closed",
+          "compareCount": "2",
+          "side": "open",
+          "worldSelection": "hygge",
+          "camera": {
+            "x": -2080.284,
+            "y": 68,
+            "z": -486.494,
+            "headingDeg": 72,
+            "pitchDeg": -30
+          },
+          "picks": [
+            "mayan-view",
+            "404-tulum"
+          ],
+          "sheetHidden": false,
+          "expanded": "true"
+        },
+        "pin": {
+          "ok": true,
+          "behind": false,
+          "opacity": "1",
+          "visibility": "visible",
+          "actual": {
+            "x": 195,
+            "y": 448.6000061035156
+          },
+          "expected": {
+            "x": 194.99910057634062,
+            "y": 448.5512110934444
+          },
+          "errorPx": 0.048803298769337346
+        },
+        "errors": []
+      }
+    },
+    "browseClose": {
+      "esc": {
+        "before": {
+          "url": "/es/explore?city=tulum",
+          "selected": "",
+          "phoneTab": "browse",
+          "sheet": "open",
+          "compare": "closed",
+          "compareCount": "0",
+          "side": "open",
+          "worldSelection": null,
+          "camera": {
+            "x": -954.701,
+            "y": 500,
+            "z": -678.007,
+            "headingDeg": 104,
+            "pitchDeg": -26
+          },
+          "picks": [],
+          "sheetHidden": false,
+          "expanded": "true"
+        },
+        "after": {
+          "url": "/es/explore?city=tulum",
+          "selected": "",
+          "phoneTab": "browse",
+          "sheet": "closed",
+          "compare": "closed",
+          "compareCount": "0",
+          "side": "open",
+          "worldSelection": null,
+          "camera": {
+            "x": -954.701,
+            "y": 500,
+            "z": -678.007,
+            "headingDeg": 104,
+            "pitchDeg": -26
+          },
+          "picks": [],
+          "sheetHidden": true,
+          "expanded": "false"
+        },
+        "closeVisible": false,
+        "errors": []
+      },
+      "tap": {
+        "before": {
+          "url": "/es/explore?city=tulum",
+          "selected": "",
+          "phoneTab": "browse",
+          "sheet": "open",
+          "compare": "closed",
+          "compareCount": "0",
+          "side": "open",
+          "worldSelection": null,
+          "camera": {
+            "x": -954.701,
+            "y": 500,
+            "z": -678.007,
+            "headingDeg": 104,
+            "pitchDeg": -26
+          },
+          "picks": [],
+          "sheetHidden": false,
+          "expanded": "true"
+        },
+        "after": {
+          "url": "/es/explore?city=tulum",
+          "selected": "",
+          "phoneTab": "browse",
+          "sheet": "closed",
+          "compare": "closed",
+          "compareCount": "0",
+          "side": "open",
+          "worldSelection": null,
+          "camera": {
+            "x": -954.701,
+            "y": 500,
+            "z": -678.007,
+            "headingDeg": 104,
+            "pitchDeg": -26
+          },
+          "picks": [],
+          "sheetHidden": true,
+          "expanded": "false"
+        },
+        "closeVisible": false,
+        "errors": []
+      }
+    },
+    "keyboard": {
+      "label": "Cerrar",
+      "focused": true,
+      "outline": {
+        "style": "solid",
+        "width": "2px"
+      },
+      "after": {
+        "url": "/es/explore?city=tulum&compare=hygge,mayan-view",
+        "selected": "",
+        "phoneTab": "browse",
+        "sheet": "open",
+        "compare": "closed",
+        "compareCount": "2",
+        "side": "open",
+        "worldSelection": null,
+        "camera": {
+          "x": -954.701,
+          "y": 500,
+          "z": -678.007,
+          "headingDeg": 104,
+          "pitchDeg": -26
+        },
+        "picks": [
+          "hygge",
+          "mayan-view"
+        ],
+        "sheetHidden": false,
+        "expanded": "true"
+      },
+      "errors": []
+    },
+    "desktop": {
+      "closeDisplay": "none",
+      "closeRect": {
+        "width": 0,
+        "height": 0
+      },
+      "sideToggle": {
+        "hidden": false,
+        "display": "flex",
+        "width": 80,
+        "height": 30
+      },
+      "tab": "detail",
+      "selected": "hygge",
+      "overflow": 0
+    }
+  },
+  "results": [
+    {
+      "ok": true,
+      "label": "phone 390 en: close is a button with localized aria-label \"Close\"",
+      "detail": "{\"label\":\"Close\",\"type\":\"button\"}"
+    },
+    {
+      "ok": true,
+      "label": "phone 390 en: close is visible with a 44x44 tap target",
+      "detail": "{\"rect\":{\"x\":338,\"y\":127.796875,\"width\":44,\"height\":44,\"right\":382,\"bottom\":171.796875},\"visibility\":\"visible\",\"opacity\":\"1\"}"
+    },
+    {
+      "ok": true,
+      "label": "phone 390 en: close is reachable/unobscured inside the viewport",
+      "detail": "{\"hitSelf\":true,\"rect\":{\"x\":338,\"y\":127.796875,\"width\":44,\"height\":44,\"right\":382,\"bottom\":171.796875}}"
+    },
+    {
+      "ok": true,
+      "label": "phone 390 en: listing sheet is open with no horizontal overflow",
+      "detail": "{\"tab\":\"detail\",\"overflow\":0}"
+    },
+    {
+      "ok": true,
+      "label": "phone 390 en: close does not cover the Browse/Detail/Compare tabs",
+      "detail": "{\"tabs\":[{\"name\":\"browse\",\"left\":12,\"right\":108,\"width\":96,\"height\":30},{\"name\":\"detail\",\"left\":112,\"right\":208,\"width\":96,\"height\":30},{\"name\":\"compare\",\"left\":212,\"right\":332,\"width\":120,\"height\":30}],\"closeLeft\":338}"
+    },
+    {
+      "ok": true,
+      "label": "phone 390 en: reduced motion disables sheet/close transitions",
+      "detail": "{\"match\":true,\"head\":\"1e-05s\",\"body\":\"1e-05s\",\"close\":\"1e-05s\",\"closeTransform\":\"none\"}"
+    },
+    {
+      "ok": true,
+      "label": "phone 390 en: no page errors",
+      "detail": "[]"
+    },
+    {
+      "ok": true,
+      "label": "phone 390 es: close is a button with localized aria-label \"Cerrar\"",
+      "detail": "{\"label\":\"Cerrar\",\"type\":\"button\"}"
+    },
+    {
+      "ok": true,
+      "label": "phone 390 es: close is visible with a 44x44 tap target",
+      "detail": "{\"rect\":{\"x\":338,\"y\":127.796875,\"width\":44,\"height\":44,\"right\":382,\"bottom\":171.796875},\"visibility\":\"visible\",\"opacity\":\"1\"}"
+    },
+    {
+      "ok": true,
+      "label": "phone 390 es: close is reachable/unobscured inside the viewport",
+      "detail": "{\"hitSelf\":true,\"rect\":{\"x\":338,\"y\":127.796875,\"width\":44,\"height\":44,\"right\":382,\"bottom\":171.796875}}"
+    },
+    {
+      "ok": true,
+      "label": "phone 390 es: listing sheet is open with no horizontal overflow",
+      "detail": "{\"tab\":\"detail\",\"overflow\":0}"
+    },
+    {
+      "ok": true,
+      "label": "phone 390 es: close does not cover the Browse/Detail/Compare tabs",
+      "detail": "{\"tabs\":[{\"name\":\"browse\",\"left\":12,\"right\":108,\"width\":96,\"height\":30},{\"name\":\"detail\",\"left\":112,\"right\":208,\"width\":96,\"height\":30},{\"name\":\"compare\",\"left\":212,\"right\":332,\"width\":120,\"height\":30}],\"closeLeft\":338}"
+    },
+    {
+      "ok": true,
+      "label": "phone 390 es: reduced motion disables sheet/close transitions",
+      "detail": "{\"match\":true,\"head\":\"1e-05s\",\"body\":\"1e-05s\",\"close\":\"1e-05s\",\"closeTransform\":\"none\"}"
+    },
+    {
+      "ok": true,
+      "label": "phone 390 es: no page errors",
+      "detail": "[]"
+    },
+    {
+      "ok": true,
+      "label": "phone 430 en: close is a button with localized aria-label \"Close\"",
+      "detail": "{\"label\":\"Close\",\"type\":\"button\"}"
+    },
+    {
+      "ok": true,
+      "label": "phone 430 en: close is visible with a 44x44 tap target",
+      "detail": "{\"rect\":{\"x\":378,\"y\":134.828125,\"width\":44,\"height\":44,\"right\":422,\"bottom\":178.828125},\"visibility\":\"visible\",\"opacity\":\"1\"}"
+    },
+    {
+      "ok": true,
+      "label": "phone 430 en: close is reachable/unobscured inside the viewport",
+      "detail": "{\"hitSelf\":true,\"rect\":{\"x\":378,\"y\":134.828125,\"width\":44,\"height\":44,\"right\":422,\"bottom\":178.828125}}"
+    },
+    {
+      "ok": true,
+      "label": "phone 430 en: listing sheet is open with no horizontal overflow",
+      "detail": "{\"tab\":\"detail\",\"overflow\":0}"
+    },
+    {
+      "ok": true,
+      "label": "phone 430 en: close does not cover the Browse/Detail/Compare tabs",
+      "detail": "{\"tabs\":[{\"name\":\"browse\",\"left\":12,\"right\":120,\"width\":108,\"height\":30},{\"name\":\"detail\",\"left\":124,\"right\":233,\"width\":108,\"height\":30},{\"name\":\"compare\",\"left\":237,\"right\":372,\"width\":135,\"height\":30}],\"closeLeft\":378}"
+    },
+    {
+      "ok": true,
+      "label": "phone 430 en: reduced motion disables sheet/close transitions",
+      "detail": "{\"match\":true,\"head\":\"1e-05s\",\"body\":\"1e-05s\",\"close\":\"1e-05s\",\"closeTransform\":\"none\"}"
+    },
+    {
+      "ok": true,
+      "label": "phone 430 en: no page errors",
+      "detail": "[]"
+    },
+    {
+      "ok": true,
+      "label": "phone 430 es: close is a button with localized aria-label \"Cerrar\"",
+      "detail": "{\"label\":\"Cerrar\",\"type\":\"button\"}"
+    },
+    {
+      "ok": true,
+      "label": "phone 430 es: close is visible with a 44x44 tap target",
+      "detail": "{\"rect\":{\"x\":378,\"y\":134.828125,\"width\":44,\"height\":44,\"right\":422,\"bottom\":178.828125},\"visibility\":\"visible\",\"opacity\":\"1\"}"
+    },
+    {
+      "ok": true,
+      "label": "phone 430 es: close is reachable/unobscured inside the viewport",
+      "detail": "{\"hitSelf\":true,\"rect\":{\"x\":378,\"y\":134.828125,\"width\":44,\"height\":44,\"right\":422,\"bottom\":178.828125}}"
+    },
+    {
+      "ok": true,
+      "label": "phone 430 es: listing sheet is open with no horizontal overflow",
+      "detail": "{\"tab\":\"detail\",\"overflow\":0}"
+    },
+    {
+      "ok": true,
+      "label": "phone 430 es: close does not cover the Browse/Detail/Compare tabs",
+      "detail": "{\"tabs\":[{\"name\":\"browse\",\"left\":12,\"right\":120,\"width\":108,\"height\":30},{\"name\":\"detail\",\"left\":124,\"right\":233,\"width\":108,\"height\":30},{\"name\":\"compare\",\"left\":237,\"right\":372,\"width\":135,\"height\":30}],\"closeLeft\":378}"
+    },
+    {
+      "ok": true,
+      "label": "phone 430 es: reduced motion disables sheet/close transitions",
+      "detail": "{\"match\":true,\"head\":\"1e-05s\",\"body\":\"1e-05s\",\"close\":\"1e-05s\",\"closeTransform\":\"none\"}"
+    },
+    {
+      "ok": true,
+      "label": "phone 430 es: no page errors",
+      "detail": "[]"
+    },
+    {
+      "ok": true,
+      "label": "detail close: tap path raises no page errors and keeps the EN label",
+      "detail": "{\"label\":\"Close\",\"errors\":[]}"
+    },
+    {
+      "ok": true,
+      "label": "tapping Close in the detail sheet returns to the exact same world state as Escape",
+      "detail": "{\"esc\":{\"url\":\"/explore?city=tulum&compare=hygge,mayan-view\",\"selected\":\"\",\"phoneTab\":\"browse\",\"sheet\":\"open\",\"compare\":\"closed\",\"compareCount\":\"2\",\"side\":\"open\",\"worldSelection\":null,\"camera\":{\"x\":-954.701,\"y\":500,\"z\":-678.007,\"headingDeg\":104,\"pitchDeg\":-26},\"picks\":[\"hygge\",\"mayan-view\"],\"sheetHidden\":false,\"expanded\":\"true\"},\"tap\":{\"url\":\"/explore?city=tulum&compare=hygge,mayan-view\",\"selected\":\"\",\"phoneTab\":\"browse\",\"sheet\":\"open\",\"compare\":\"closed\",\"compareCount\":\"2\",\"side\":\"open\",\"worldSelection\":null,\"camera\":{\"x\":-954.701,\"y\":500,\"z\":-678.007,\"headingDeg\":104,\"pitchDeg\":-26},\"picks\":[\"hygge\",\"mayan-view\"],\"sheetHidden\":false,\"expanded\":\"true\"}}"
+    },
+    {
+      "ok": true,
+      "label": "detail Close clears the selection and returns to Browse with the same URL as Escape",
+      "detail": "{\"url\":\"/explore?city=tulum&compare=hygge,mayan-view\",\"selected\":\"\",\"phoneTab\":\"browse\",\"sheet\":\"open\",\"compare\":\"closed\",\"compareCount\":\"2\",\"side\":\"open\",\"worldSelection\":null,\"camera\":{\"x\":-954.701,\"y\":500,\"z\":-678.007,\"headingDeg\":104,\"pitchDeg\":-26},\"picks\":[\"hygge\",\"mayan-view\"],\"sheetHidden\":false,\"expanded\":\"true\"}"
+    },
+    {
+      "ok": true,
+      "label": "compare close: both paths raise no page errors",
+      "detail": "[]"
+    },
+    {
+      "ok": true,
+      "label": "tapping Close on the Compare sheet returns to the exact same world state as Escape",
+      "detail": "{\"esc\":{\"url\":\"/explore?city=tulum&dev=hygge&compare=mayan-view,404-tulum\",\"selected\":\"hygge\",\"phoneTab\":\"detail\",\"sheet\":\"open\",\"compare\":\"closed\",\"compareCount\":\"2\",\"side\":\"open\",\"worldSelection\":\"hygge\",\"camera\":{\"x\":-2080.284,\"y\":68,\"z\":-486.494,\"headingDeg\":72,\"pitchDeg\":-30},\"picks\":[\"mayan-view\",\"404-tulum\"],\"sheetHidden\":false,\"expanded\":\"true\"},\"tap\":{\"url\":\"/explore?city=tulum&dev=hygge&compare=mayan-view,404-tulum\",\"selected\":\"hygge\",\"phoneTab\":\"detail\",\"sheet\":\"open\",\"compare\":\"closed\",\"compareCount\":\"2\",\"side\":\"open\",\"worldSelection\":\"hygge\",\"camera\":{\"x\":-2080.284,\"y\":68,\"z\":-486.494,\"headingDeg\":72,\"pitchDeg\":-30},\"picks\":[\"mayan-view\",\"404-tulum\"],\"sheetHidden\":false,\"expanded\":\"true\"}}"
+    },
+    {
+      "ok": true,
+      "label": "compare Close restores Detail, selection and the pre-compare camera exactly",
+      "detail": "{\"initial\":{\"x\":-2080.284,\"y\":68,\"z\":-486.494,\"headingDeg\":72,\"pitchDeg\":-30},\"after\":{\"x\":-2080.284,\"y\":68,\"z\":-486.494,\"headingDeg\":72,\"pitchDeg\":-30}}"
+    },
+    {
+      "ok": true,
+      "label": "the selected listing pin stays on its runtime GPS projection after closing Compare (<=1.5px)",
+      "detail": "{\"ok\":true,\"behind\":false,\"opacity\":\"1\",\"visibility\":\"visible\",\"actual\":{\"x\":195,\"y\":448.6000061035156},\"expected\":{\"x\":194.99910057634062,\"y\":448.5512110934444},\"errorPx\":0.048803298769337346}"
+    },
+    {
+      "ok": true,
+      "label": "Escape leaves the selected pin on the same GPS projection",
+      "detail": "{\"ok\":true,\"behind\":false,\"opacity\":\"1\",\"visibility\":\"visible\",\"actual\":{\"x\":195,\"y\":448.6000061035156},\"expected\":{\"x\":194.99910057634062,\"y\":448.5512110934444},\"errorPx\":0.048803298769337346}"
+    },
+    {
+      "ok": true,
+      "label": "browse close: both paths raise no page errors",
+      "detail": "[]"
+    },
+    {
+      "ok": true,
+      "label": "tapping Close on the Browse sheet returns the same state as Escape",
+      "detail": "{\"esc\":{\"url\":\"/es/explore?city=tulum\",\"selected\":\"\",\"phoneTab\":\"browse\",\"sheet\":\"closed\",\"compare\":\"closed\",\"compareCount\":\"0\",\"side\":\"open\",\"worldSelection\":null,\"camera\":{\"x\":-954.701,\"y\":500,\"z\":-678.007,\"headingDeg\":104,\"pitchDeg\":-26},\"picks\":[],\"sheetHidden\":true,\"expanded\":\"false\"},\"tap\":{\"url\":\"/es/explore?city=tulum\",\"selected\":\"\",\"phoneTab\":\"browse\",\"sheet\":\"closed\",\"compare\":\"closed\",\"compareCount\":\"0\",\"side\":\"open\",\"worldSelection\":null,\"camera\":{\"x\":-954.701,\"y\":500,\"z\":-678.007,\"headingDeg\":104,\"pitchDeg\":-26},\"picks\":[],\"sheetHidden\":true,\"expanded\":\"false\"}}"
+    },
+    {
+      "ok": true,
+      "label": "browse Close collapses the sheet and reveals the 3D world",
+      "detail": "{\"url\":\"/es/explore?city=tulum\",\"selected\":\"\",\"phoneTab\":\"browse\",\"sheet\":\"closed\",\"compare\":\"closed\",\"compareCount\":\"0\",\"side\":\"open\",\"worldSelection\":null,\"camera\":{\"x\":-954.701,\"y\":500,\"z\":-678.007,\"headingDeg\":104,\"pitchDeg\":-26},\"picks\":[],\"sheetHidden\":true,\"expanded\":\"false\"}"
+    },
+    {
+      "ok": true,
+      "label": "close control hides once the sheet is collapsed (world is already unobstructed)",
+      "detail": "false"
+    },
+    {
+      "ok": true,
+      "label": "ES close control is keyboard focusable with aria-label Cerrar",
+      "detail": "{\"label\":\"Cerrar\",\"focused\":true}"
+    },
+    {
+      "ok": true,
+      "label": "Enter on the focused close control activates the same close path",
+      "detail": "{\"url\":\"/es/explore?city=tulum&compare=hygge,mayan-view\",\"selected\":\"\",\"phoneTab\":\"browse\",\"sheet\":\"open\",\"compare\":\"closed\",\"compareCount\":\"2\",\"side\":\"open\",\"worldSelection\":null,\"camera\":{\"x\":-954.701,\"y\":500,\"z\":-678.007,\"headingDeg\":104,\"pitchDeg\":-26},\"picks\":[\"hygge\",\"mayan-view\"],\"sheetHidden\":false,\"expanded\":\"true\"}"
+    },
+    {
+      "ok": true,
+      "label": "keyboard close raises no page errors",
+      "detail": "[]"
+    },
+    {
+      "ok": true,
+      "label": "desktop layout is unchanged (phone close hidden, no overflow, selection kept)",
+      "detail": "{\"closeDisplay\":\"none\",\"closeRect\":{\"width\":0,\"height\":0},\"sideToggle\":{\"hidden\":false,\"display\":\"flex\",\"width\":80,\"height\":30},\"tab\":\"detail\",\"selected\":\"hygge\",\"overflow\":0}"
+    },
+    {
+      "ok": true,
+      "label": "desktop keeps its existing panel control",
+      "detail": "{\"hidden\":false,\"display\":\"flex\",\"width\":80,\"height\":30}"
+    }
+  ]
+}
