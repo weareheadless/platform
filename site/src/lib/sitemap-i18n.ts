@@ -27,7 +27,9 @@ import { sql, type Kysely } from "kysely";
 
 import {
 	collectionPatterns,
+	collectionRequirements,
 	declaredPattern,
+	FIELD_SLUG_RE,
 	type CollectionSitemapEntry,
 	type FrontCollectionPatterns,
 	type FrontRoutesManifest,
@@ -192,13 +194,26 @@ async function hasWithdrawnColumn(db: Kysely<unknown>, collection: string): Prom
 	}
 }
 
-/** Published, non-deleted, non-noindex rows with a slug, in id order (EmDash's sitemap rows). */
-async function loadIndexableRows(db: Kysely<unknown>, collection: string): Promise<SitemapRow[] | null> {
+/**
+ * Published, non-deleted, non-noindex rows with a slug, in id order (EmDash's sitemap rows).
+ * A front's publish requirement (`require`) keeps only rows whose listed fields are all
+ * non-null; a required field that is not a valid column/does not exist makes the query fail and
+ * this returns null, so nothing is listed rather than a URL the front would not serve.
+ */
+async function loadIndexableRows(db: Kysely<unknown>, collection: string, required: string[] = []): Promise<SitemapRow[] | null> {
+	if (required.some((field) => !FIELD_SLUG_RE.test(field))) return null;
+	const fields = [...new Set(required)];
 	try {
 		const table = `ec_${collection}`;
 		// Withdrawn tombstones leave every sitemap; a NULL `withdrawn` (a row that predates the
 		// additive column) is not withdrawn and stays listed.
 		const withdrawnFilter = (await hasWithdrawnColumn(db, collection)) ? sql`AND (c.withdrawn IS NULL OR c.withdrawn = 0)` : sql``;
+		const requireFilter = fields.length
+			? sql.join(
+					fields.map((field) => sql`AND ${sql.ref(`c.${field}`)} IS NOT NULL`),
+					sql` `,
+				)
+			: sql``;
 		const rows = await sql<SitemapRow>`
 			SELECT c.id, c.slug, c.updated_at, c.published_at, c.locale, c.translation_group,
 				s.seo_image, s.updated_at AS seo_updated_at
@@ -212,6 +227,7 @@ async function loadIndexableRows(db: Kysely<unknown>, collection: string): Promi
 				AND TRIM(c.slug) <> ''
 				AND (s.seo_no_index IS NULL OR s.seo_no_index = 0)
 				${withdrawnFilter}
+				${requireFilter}
 			ORDER BY c.id ASC
 		`.execute(db);
 		return rows.rows;
@@ -233,8 +249,9 @@ async function loadSiteRows(
 	collection: string,
 	site: SiteLocales,
 	emptyLocaleIsDefault: boolean,
+	required: string[] = [],
 ): Promise<LinedRow[] | null> {
-	const rawRows = await loadIndexableRows(db, collection);
+	const rawRows = await loadIndexableRows(db, collection, required);
 	if (!rawRows) return null;
 	const localeSet = new Set(site.locales);
 	const rows: LinedRow[] = [];
@@ -285,7 +302,8 @@ export async function generateMultilingualSitemap(
 	if (!meta) return null;
 	// A collection the CMS does not route is listed only when the front says where its pages are.
 	if (!declared && !(meta.routable && meta.hasSeo)) return null;
-	const rows = await loadSiteRows(db, collection, site, false);
+	const required = collectionRequirements(declared);
+	const rows = await loadSiteRows(db, collection, site, false, required);
 	if (!rows) return null;
 
 	const pageRows = rows.slice((page - 1) * SITEMAP_PAGE_SIZE, page * SITEMAP_PAGE_SIZE);
@@ -358,7 +376,8 @@ export async function generateCollectionSitemap(
 	if (!declared) return null;
 	const meta = await loadCollectionMeta(db, collection);
 	if (!meta) return null;
-	const rows = await loadSiteRows(db, collection, site, true);
+	const required = collectionRequirements(declared);
+	const rows = await loadSiteRows(db, collection, site, true, required);
 	if (!rows) return null;
 	const pageRows = rows.slice((page - 1) * SITEMAP_PAGE_SIZE, page * SITEMAP_PAGE_SIZE);
 	if (pageRows.length === 0) return null;
@@ -397,11 +416,13 @@ export async function collectionSitemapEntries(
 	site: SiteLocales,
 	collections?: FrontCollections,
 ): Promise<CollectionSitemapEntry[] | null> {
-	if (!collectionPatterns(collections, collection)) return null;
+	const declared = collectionPatterns(collections, collection);
+	if (!declared) return null;
 	if (!/^[a-z][a-z0-9_]*$/.test(collection)) return null;
 	const meta = await loadCollectionMeta(db, collection);
 	if (!meta) return null;
-	const rows = await loadSiteRows(db, collection, site, site.locales.length <= 1);
+	const required = collectionRequirements(declared);
+	const rows = await loadSiteRows(db, collection, site, site.locales.length <= 1, required);
 	if (!rows || rows.length === 0) return null;
 	const entries: CollectionSitemapEntry[] = [];
 	for (let index = 0; index < rows.length; index += SITEMAP_PAGE_SIZE) {

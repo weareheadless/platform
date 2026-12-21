@@ -76,7 +76,8 @@ test("withdrawn listings answer a localized 410 page with a town link; other rou
 			version: 1,
 			routes: [{ path: "/" }],
 			collections: {
-				listings: { en: "/listings/{slug}", es: "/listings/{slug}" },
+				// `require` is a publish requirement, not a locale: the gate must keep matching the routes.
+				listings: { en: "/listings/{slug}", es: "/listings/{slug}", require: ["cover"] },
 				places: { en: "/towns/{slug}", es: "/towns/{slug}" },
 			},
 		};

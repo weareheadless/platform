@@ -45,8 +45,9 @@ not a CMS menu, per `docs/SITE-STANDARD.md` rule 2.
 
 The collection pages are the default template's own choice, not a contract of the platform: an
 owner's front may serve `places`, `towns` or any other collection from its own code, and declare
-the URL shape in `front-routes.json` so the engine's sitemaps can list it
-(`front/astro.config.mjs:52`).
+the URL shape in `front-routes.json` so the engine's sitemaps can list it; a collection may also
+declare `require` field slugs that must be non-null before its URL exists, which the engine
+applies to the collection sitemap and sitemap index (`front/astro.config.mjs`, `front/scripts/front-routes-manifest.mjs`).
 
 ## Build declarations
 
@@ -58,6 +59,9 @@ the URL shape in `front-routes.json` so the engine's sitemaps can list it
   template declares `contentContract: "content-v1"`, `siteStandard: 1`.
 
 `front-routes.json` at the front root, when present, is copied to `/_front/front-routes.json` so
-the engine's sitemap can read the front's own pages at request time. The template checkout has no
-such file; the route table above is discovered from `front/src/pages/**` either way. What the
-standard asks of a site is in [../site-standard.md](../site-standard.md).
+the engine's sitemap can read the front's own pages and collection declarations at request time.
+Its validator lives in `front/scripts/front-routes-manifest.mjs`: a collection's `require` list is
+checked against the collection's fields in `site/seed/base.json` at build time (an unknown field
+or non-list fails the build), and the list is emitted alongside the locale patterns. The template
+checkout has no such file; the route table above is discovered from `front/src/pages/**` either
+way. What the standard asks of a site is in [../site-standard.md](../site-standard.md).

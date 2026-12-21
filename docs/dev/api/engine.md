@@ -72,3 +72,13 @@ from lists, translations and sitemaps; `entry` still resolves a tombstone for th
 the front build from the front repository's own `front-routes.json`. The engine never keeps a
 list of front pages. When that manifest is absent the index and `/sitemap-front.xml` behave as
 they did before the front existed: the front sitemap answers 404 and the index is EmDash's own.
+
+A front collection declaration may include `require`: field slugs that must be non-null for a
+row's URL to exist (for example `"listings": { "en": "/listings/{slug}", "require": ["cover"] }`).
+The collection sitemap (`site/src/lib/sitemap-i18n.ts`) filters rows with `IS NOT NULL` for every
+required column (per locale row, so alternates only include qualifying siblings), and the sitemap
+index (`collectionSitemapEntries`) counts only qualifying rows, omitting an all-filtered
+collection. Content-v2 reads are never filtered by it: held rows remain data for other consumers.
+The front must apply the same rule to its own collection routes; the build validator in
+`front/scripts/front-routes-manifest.mjs` checks each required slug against the collection's
+fields in `site/seed/base.json`. Sites without `require` keep byte-identical sitemaps.

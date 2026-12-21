@@ -5,6 +5,7 @@ import { Features } from "lightningcss";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import devContent from "./src/kit/dev-content.ts";
+import { parseFrontRoutesManifest } from "./scripts/front-routes-manifest.mjs";
 
 const kit = (file) => fileURLToPath(new URL(`./src/kit/${file}`, import.meta.url));
 
@@ -62,22 +63,24 @@ function buildDeclarations() {
  * serves itself, e.g. `"collections": { "places": { "en": "/towns/{slug}" } }`. The engine's
  * collection sitemaps use that declaration instead of the CMS `url_pattern`, which is the only way
  * a collection the CMS keeps unrouted can be listed. A pattern is a site-relative, unprefixed path
- * with a `{slug}` placeholder; the engine adds `/<locale>` for non-default locales.
+ * with a `{slug}` placeholder; the engine adds `/<locale>` for non-default locales. A collection
+ * may also declare `require`: field slugs that must be non-null for a row URL to exist, e.g.
+ * `"listings": { "en": "/listings/{slug}", "require": ["cover"] }`. The validator checks each
+ * required field against the shared collection schema (`site/seed/base.json`); the engine applies
+ * the requirement to the collection sitemap and its index entries, and the front must apply the
+ * same rule to its own routes.
  */
 function frontRoutes() {
 	const source = fileURLToPath(new URL("./front-routes.json", import.meta.url));
-	const routePath = (value) => typeof value === "string" && value.startsWith("/") && !value.startsWith("//") && !/[?#\s]/.test(value) && !value.split("/").includes("..");
-	const COLLECTION_NAME_RE = /^[a-z][a-z0-9_]*$/;
-	const LOCALE_RE = /^[a-z]{2,3}(?:-[a-z0-9]{2,8})*$/i;
-	const PATTERN_TOKENS = new Set(["slug", "id", "year", "month", "day", "hour", "minute", "second"]);
-	const collectionPattern = (value) => {
-		if (!routePath(value) || (value.length > 1 && value.endsWith("/"))) return false;
-		let slug = false;
-		for (const match of value.matchAll(/\{([^{}]*)\}/g)) {
-			if (!PATTERN_TOKENS.has(match[1])) return false;
-			if (match[1] === "slug") slug = true;
+	const schemaPath = fileURLToPath(new URL("../site/seed/base.json", import.meta.url));
+	const schema = () => {
+		try {
+			return JSON.parse(readFileSync(schemaPath, "utf8"));
+		} catch (error) {
+			throw new Error(
+				`front-routes.json declares "require" but the collection schema could not be read from ${schemaPath}: ${error instanceof Error ? error.message : String(error)}`,
+			);
 		}
-		return slug && !/[{}]/.test(value.replace(/\{([^{}]*)\}/g, ""));
 	};
 	const load = () => {
 		if (!existsSync(source)) return null;
@@ -87,68 +90,7 @@ function frontRoutes() {
 		} catch (error) {
 			throw new Error(`front-routes.json is not valid JSON: ${error instanceof Error ? error.message : String(error)}`);
 		}
-		if (!parsed || typeof parsed !== "object" || parsed.version !== 1 || !Array.isArray(parsed.routes)) {
-			throw new Error('front-routes.json must be an object with "version": 1 and a "routes" array');
-		}
-		const routes = [];
-		const seen = new Set();
-		for (const [index, entry] of parsed.routes.entries()) {
-			if (!entry || typeof entry !== "object" || !routePath(entry.path)) {
-				throw new Error(`front-routes.json route ${index} needs a site-relative "path" (no query, hash or whitespace)`);
-			}
-			if (seen.has(entry.path)) throw new Error(`front-routes.json lists ${entry.path} twice`);
-			seen.add(entry.path);
-			const route = { path: entry.path };
-			if (entry.alternates !== undefined) {
-				if (!entry.alternates || typeof entry.alternates !== "object" || Array.isArray(entry.alternates)) {
-					throw new Error(`front-routes.json route ${entry.path} has "alternates" that is not an object`);
-				}
-				const alternates = {};
-				for (const [lang, href] of Object.entries(entry.alternates)) {
-					if (!/^(?:x-default|[a-z]{2,3}(?:-[a-z0-9]{2,8})*)$/i.test(lang) || !routePath(href)) {
-						throw new Error(`front-routes.json route ${entry.path} has an invalid alternate ${JSON.stringify(lang)}: ${JSON.stringify(href)}`);
-					}
-					alternates[lang] = href;
-				}
-				if (Object.keys(alternates).length) route.alternates = alternates;
-			}
-			routes.push(route);
-		}
-		for (const route of routes) {
-			for (const [lang, href] of Object.entries(route.alternates ?? {})) {
-				if (!seen.has(href)) throw new Error(`front-routes.json route ${route.path} alternate ${lang} points at ${href}, which is not listed in routes`);
-			}
-		}
-		const manifest = { version: 1, routes };
-		if (parsed.collections !== undefined) {
-			if (!parsed.collections || typeof parsed.collections !== "object" || Array.isArray(parsed.collections)) {
-				throw new Error('front-routes.json "collections" must be an object of collection -> { locale: pattern }');
-			}
-			const collections = {};
-			for (const [collection, patterns] of Object.entries(parsed.collections)) {
-				if (!COLLECTION_NAME_RE.test(collection)) {
-					throw new Error(`front-routes.json collections has an invalid collection name ${JSON.stringify(collection)}`);
-				}
-				if (!patterns || typeof patterns !== "object" || Array.isArray(patterns)) {
-					throw new Error(`front-routes.json collections.${collection} must be an object of locale -> pattern`);
-				}
-				const declared = {};
-				for (const [locale, pattern] of Object.entries(patterns)) {
-					if (!LOCALE_RE.test(locale) || !collectionPattern(pattern)) {
-						throw new Error(
-							`front-routes.json collections.${collection} has an invalid pattern for ${JSON.stringify(locale)}: ${JSON.stringify(pattern)} (needs a site-relative path with {slug} and no locale prefix)`,
-						);
-					}
-					declared[locale.toLowerCase()] = pattern;
-				}
-				if (Object.keys(declared).length === 0) {
-					throw new Error(`front-routes.json collections.${collection} declares no locale`);
-				}
-				collections[collection] = declared;
-			}
-			if (Object.keys(collections).length) manifest.collections = collections;
-		}
-		return manifest;
+		return parseFrontRoutesManifest(parsed, { schema });
 	};
 	const manifest = load();
 	if (!manifest) return { name: "wh-front-routes", hooks: {} };

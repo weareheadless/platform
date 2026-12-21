@@ -17,8 +17,14 @@
  */
 
 export type FrontRoute = { path: string; alternates?: Record<string, string> };
-/** One collection's unprefixed URL pattern per locale, e.g. `{ "en": "/towns/{slug}" }`. */
-export type FrontCollectionPatterns = Record<string, string>;
+/**
+ * One collection's unprefixed URL pattern per locale, e.g. `{ "en": "/towns/{slug}" }`, plus an
+ * optional publish requirement: field slugs that must be non-null for a row's URL to exist.
+ */
+export type FrontCollectionPatterns = {
+	[locale: string]: string | string[] | undefined;
+	require?: string[];
+};
 export type FrontRoutesManifest = {
 	version: 1;
 	routes: FrontRoute[];
@@ -32,6 +38,8 @@ export const FRONT_SITEMAP_PATH = "/sitemap-front.xml";
 
 /** Collection slugs the CMS can serve (same rule as the engine's table names). */
 export const COLLECTION_NAME_RE = /^[a-z][a-z0-9_]*$/;
+/** Field slugs a publish requirement may name (same rule as the collection's columns). */
+export const FIELD_SLUG_RE = /^[a-z][a-z0-9_]*$/;
 /** Locale codes a declaration may key on (`en`, `es`, `pt-br`). */
 export const DECLARED_LOCALE_RE = /^[a-z]{2,3}(?:-[a-z0-9]{2,8})*$/i;
 /** Placeholders `contentRoutePath` fills (lib/sitemap-i18n.ts). */
@@ -68,11 +76,18 @@ function parseCollections(input: unknown): Record<string, FrontCollectionPattern
 		if (!COLLECTION_NAME_RE.test(collection)) return null;
 		if (!rawPatterns || typeof rawPatterns !== "object" || Array.isArray(rawPatterns)) return null;
 		const patterns: FrontCollectionPatterns = {};
+		let localeCount = 0;
 		for (const [locale, pattern] of Object.entries(rawPatterns as Record<string, unknown>)) {
+			if (locale === "require") {
+				if (!Array.isArray(pattern) || !pattern.every((field) => typeof field === "string" && FIELD_SLUG_RE.test(field))) return null;
+				patterns.require = [...pattern];
+				continue;
+			}
 			if (!DECLARED_LOCALE_RE.test(locale) || !isCollectionPattern(pattern)) return null;
 			patterns[locale.toLowerCase()] = pattern;
+			localeCount += 1;
 		}
-		if (Object.keys(patterns).length === 0) return null;
+		if (localeCount === 0) return null;
 		collections[collection] = patterns;
 	}
 	return Object.keys(collections).length ? collections : undefined;
@@ -164,7 +179,17 @@ export function declaredPattern(
 	defaultLocale: string,
 ): string | null {
 	if (!patterns) return null;
-	return patterns[locale] ?? patterns[defaultLocale] ?? null;
+	const own = patterns[locale];
+	if (typeof own === "string") return own;
+	const fallback = patterns[defaultLocale];
+	return typeof fallback === "string" ? fallback : null;
+}
+
+/** Field slugs a collection declaration requires to be non-null before its URLs are listed. */
+export function collectionRequirements(patterns: FrontCollectionPatterns | null | undefined): string[] {
+	const required = patterns?.require;
+	if (!Array.isArray(required)) return [];
+	return required.filter((field): field is string => typeof field === "string");
 }
 
 /** One child sitemap the index must list for a front-declared collection. */

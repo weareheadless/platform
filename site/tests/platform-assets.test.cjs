@@ -205,7 +205,7 @@ test("engine reads front-routes.json from a staged release when the static asset
 });
 
 test("front-routes.json collections: declared URL shapes, defaults and validation", async () => {
-	const { parseFrontRoutes, declaredCollection, declaredPattern, isCollectionPattern, addCollectionSitemapsToIndex } = await mod("front-routes.ts");
+	const { parseFrontRoutes, declaredCollection, declaredPattern, collectionRequirements, isCollectionPattern, addCollectionSitemapsToIndex } = await mod("front-routes.ts");
 
 	// A manifest without `collections` parses exactly as before.
 	assert.deepEqual(parseFrontRoutes({ version: 1, routes: [] }), { version: 1, routes: [] });
@@ -235,6 +235,29 @@ test("front-routes.json collections: declared URL shapes, defaults and validatio
 	assert.equal(parseFrontRoutes({ version: 1, routes: [], collections: { listings: { en: "/listings" } } }), null);
 	assert.equal(parseFrontRoutes({ version: 1, routes: [], collections: { "Bad Name": { en: "/x/{slug}" } } }), null);
 	assert.equal(parseFrontRoutes({ version: 1, routes: [], collections: { listings: {} } }), null);
+
+	// A collection may declare a publish requirement alongside its locale patterns.
+	const required = parseFrontRoutes({
+		version: 1,
+		routes: [],
+		collections: { listings: { en: "/listings/{slug}", require: ["cover", "price_from"] }, places: { en: "/towns/{slug}" } },
+	});
+	assert.deepEqual(required.collections.listings, { en: "/listings/{slug}", require: ["cover", "price_from"] });
+	assert.equal(declaredPattern(declaredCollection(required, "listings"), "en", "en"), "/listings/{slug}");
+	assert.deepEqual(collectionRequirements(required.collections.listings), ["cover", "price_from"]);
+	assert.deepEqual(collectionRequirements(required.collections.places), []);
+	assert.deepEqual(collectionRequirements(null), []);
+	// An empty requirement is a valid list and filters nothing.
+	assert.deepEqual(parseFrontRoutes({ version: 1, routes: [], collections: { listings: { en: "/listings/{slug}", require: [] } } }).collections.listings.require, []);
+	// Malformed requirements make the manifest invalid (null), like the rest of the manifest.
+	for (const bad of ["cover", [123], [""], ["Bad-Field"], [{ field: "cover" }], { field: "cover" }]) {
+		assert.equal(
+			parseFrontRoutes({ version: 1, routes: [], collections: { listings: { en: "/listings/{slug}", require: bad } } }),
+			null,
+			JSON.stringify(bad),
+		);
+	}
+	assert.equal(parseFrontRoutes({ version: 1, routes: [], collections: { listings: { require: ["cover"] } } }), null, "require alone declares no locale");
 
 	// The index stays byte-identical with nothing to add and never lists a URL twice.
 	const index = '<?xml version="1.0" encoding="UTF-8"?>\n<sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n  <sitemap>\n    <loc>https://site.test/sitemap-products.xml</loc>\n  </sitemap>\n</sitemapindex>\n';

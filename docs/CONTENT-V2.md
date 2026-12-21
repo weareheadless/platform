@@ -394,6 +394,33 @@ default locale, then the CMS `url_pattern`, then `/{collection}/{slug}`. A colle
 manifest does not declare follows the CMS fields exactly as described above, and a manifest
 without `collections` changes no byte of any sitemap.
 
+A declaration may also carry a publish requirement: `require` is a list of field slugs that
+must be non-null for a row's URL to exist. For example:
+
+```json
+{
+  "collections": {
+    "listings": { "en": "/listings/{slug}", "es": "/listings/{slug}", "require": ["cover"] }
+  }
+}
+```
+
+The engine applies `require` per row to the collection's sitemap: a row is listed only when
+every required field is non-null (`IS NOT NULL`) on that row (so coverage is per locale row,
+and an uncovered sibling is absent from the URL list and from hreflang alternates). The sitemap
+index reflects the filtered rows: it counts only qualifying rows for `<sitemap>` page entries,
+omits the collection's `<sitemap>` when no rows qualify, and `/sitemap-<collection>.xml`
+answers 404 for an all-filtered collection. A required field that does not exist as a column
+makes the collection unlistable rather than emitting a URL the front would not serve.
+
+The requirement filters only the crawler surface; it never filters content-v2 reads. `entries`,
+`entry` and `translations` are data and still return held rows, because other consumers may
+want them. The front must apply the same rule to its own collection routes (only serve the
+detail page when the required fields are non-null), and `front/astro.config.mjs` validates
+every `require` slug against that collection's fields in `site/seed/base.json` when it builds
+`front-routes.json`. A collection without `require` (and every manifest without `require`)
+produces byte-identical sitemap output.
+
 ## What v1 keeps
 
 `site/src/pages/wh-content-v1.ts` and its call shapes (`site`, `entry(collection, slug)`,

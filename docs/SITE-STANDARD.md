@@ -66,7 +66,7 @@ fields. The front declares it in `front-routes.json`, beside its hand-written pa
   "version": 1,
   "routes": [{ "path": "/" }],
   "collections": {
-    "listings": { "en": "/listings/{slug}", "es": "/listings/{slug}" },
+    "listings": { "en": "/listings/{slug}", "es": "/listings/{slug}", "require": ["cover"] },
     "places": { "en": "/towns/{slug}", "es": "/towns/{slug}" }
   }
 }
@@ -78,9 +78,16 @@ locale's own segment (`"es": "/propiedades/{slug}"`). The engine's `/sitemap.xml
 collection and builds its entry URLs from the declaration before the CMS `url_pattern`; a
 collection the CMS keeps `routable: false` is listed because of the declaration alone.
 
-The declaration is a statement, not a build check: keep it in sync with the routes the front
-actually serves (a design's catch-all route or an Astro page). A manifest without `collections`
-changes nothing, so a site that declares none keeps the CMS fields and byte-identical sitemaps.
+A collection may also declare `require`, a list of field slugs that must be non-null for a row's
+URL to exist (for example a listing without a `cover` has no page). The engine applies it to the
+collection sitemap and sitemap index, never to content-v2 reads; the front must apply the same
+rule to its own collection routes. `front/astro.config.mjs` validates `require` against that
+collection's fields in `site/seed/base.json` at build time.
+
+The declaration is a statement, not a build check of the front's routes: keep it in sync with the
+routes the front actually serves (a design's catch-all route or an Astro page). A manifest without
+`collections`, or a collection without `require`, changes nothing and keeps byte-identical
+sitemaps.
 
 ## Migrating an existing site
 A migration is done only when the site is on the standard front, following this document, **and**

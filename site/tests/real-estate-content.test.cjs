@@ -21,7 +21,7 @@ function rowId(prefix, index) {
 	return (prefix + index.toString(36).toUpperCase().padStart(25, "0")).slice(0, 26);
 }
 
-function listingRow({ id, slug, locale, group, title, summary, townSlug, priceFrom, currency, deliveryStatus, bedroomsMin, status = "published", withdrawn = 0 }) {
+function listingRow({ id, slug, locale, group, title, summary, townSlug, priceFrom, currency, deliveryStatus, bedroomsMin, status = "published", withdrawn = 0, cover = null }) {
 	return {
 		columns: [
 			"id", "slug", "status", "created_at", "updated_at", "published_at", "version", "locale", "translation_group",
@@ -31,7 +31,7 @@ function listingRow({ id, slug, locale, group, title, summary, townSlug, priceFr
 		values: [
 			id, slug, status, TIMESTAMP, TIMESTAMP, status === "published" ? TIMESTAMP : null, 1, locale, group,
 			title, summary, slug, townSlug, townSlug, priceFrom, currency, deliveryStatus, bedroomsMin,
-			null, null, withdrawn,
+			null, cover, withdrawn,
 		],
 	};
 }
@@ -61,7 +61,9 @@ test("real-estate collections read through content v2 on a bilingual local D1", 
 		);
 
 		const { entries, entry, translations, ContentV2Error } = await import(pathToFileURL(join(ROOT, "src", "lib", "content-v2.ts")).href);
-		const { generateMultilingualSitemap, collectionSitemapEntries } = await import(pathToFileURL(join(ROOT, "src", "lib", "sitemap-i18n.ts")).href);
+		const { generateMultilingualSitemap, generateCollectionSitemap, collectionSitemapEntries } = await import(
+			pathToFileURL(join(ROOT, "src", "lib", "sitemap-i18n.ts")).href
+		);
 
 		const settingsId = rowId("S", 0);
 		await d1
@@ -100,6 +102,14 @@ test("real-estate collections read through content v2 on a bilingual local D1", 
 		const halfGroup = rowId("W", 3);
 		listingRows.push(listingRow({ id: rowId("W", 4), slug: "half-gone", locale: "en", group: halfGroup, title: "Half gone", summary: "Withdrawn EN", townSlug: "tulum", priceFrom: 100000, currency: "MXN", deliveryStatus: "ready", bedroomsMin: 1, withdrawn: 1 }));
 		listingRows.push(listingRow({ id: rowId("W", 5), slug: "half-gone", locale: "es", group: halfGroup, title: "Half gone", summary: "Activo ES", townSlug: "tulum", priceFrom: 100000, currency: "MXN", deliveryStatus: "ready", bedroomsMin: 1 }));
+		// Cover rows for the front publish requirement: both locales covered, and only EN covered.
+		const cover = JSON.stringify({ id: "cover-media", provider: "local", filename: "cover.webp", mimeType: "image/webp", width: 1600, height: 900, alt: "Cover", caption: "Cover" });
+		const coveredGroup = rowId("C", 0);
+		listingRows.push(listingRow({ id: rowId("C", 1), slug: "with-cover", locale: "en", group: coveredGroup, title: "With cover", summary: "Cover EN", townSlug: "akumal", priceFrom: 200000, currency: "MXN", deliveryStatus: "ready", bedroomsMin: 2, cover }));
+		listingRows.push(listingRow({ id: rowId("C", 2), slug: "with-cover", locale: "es", group: coveredGroup, title: "With cover", summary: "Portada ES", townSlug: "akumal", priceFrom: 200000, currency: "MXN", deliveryStatus: "ready", bedroomsMin: 2, cover }));
+		const halfCoverGroup = rowId("C", 3);
+		listingRows.push(listingRow({ id: rowId("C", 4), slug: "half-cover", locale: "en", group: halfCoverGroup, title: "Half cover", summary: "Cover EN only", townSlug: "akumal", priceFrom: 210000, currency: "MXN", deliveryStatus: "ready", bedroomsMin: 2, cover }));
+		listingRows.push(listingRow({ id: rowId("C", 5), slug: "half-cover", locale: "es", group: halfCoverGroup, title: "Half cover", summary: "Sin portada", townSlug: "akumal", priceFrom: 210000, currency: "MXN", deliveryStatus: "ready", bedroomsMin: 2, cover: null }));
 		for (let index = 0; index < listingRows.length; index += 25) {
 			const chunk = listingRows.slice(index, index + 25);
 			await d1.batch(
@@ -208,6 +218,55 @@ test("real-estate collections read through content v2 on a bilingual local D1", 
 			assert.ok(xml.includes("example.test/es/listings/half-gone"), "the active sibling stays listed in its own locale");
 			const sitemapPages = await collectionSitemapEntries(db, "listings", { locales: ["en", "es"], defaultLocale: "en" }, collections);
 			assert.equal(sitemapPages?.length, 1);
+
+			// A front publish requirement (`require`) filters sitemap rows per row, and the index
+			// reflects only qualifying rows. It does not filter content-v2 reads: held rows stay data.
+			const requiredCollections = {
+				listings: { en: "/listings/{slug}", es: "/listings/{slug}", require: ["cover"] },
+			};
+			const requiredXml = await generateMultilingualSitemap(
+				db,
+				{ collection: "listings", page: 1, origin: "https://example.test" },
+				{ locales: ["en", "es"], defaultLocale: "en" },
+				requiredCollections,
+			);
+			assert.ok(requiredXml);
+			assert.match(requiredXml, /<loc>https:\/\/example\.test\/listings\/with-cover<\/loc>/);
+			assert.match(requiredXml, /<loc>https:\/\/example\.test\/es\/listings\/with-cover<\/loc>/);
+			// Coverage is per locale row: the covered EN row is listed, the uncovered ES sibling is
+			// absent from both the URL list and the alternates.
+			const halfCover = requiredXml.slice(requiredXml.indexOf("<loc>https://example.test/listings/half-cover</loc>"));
+			const halfCoverEnd = halfCover.indexOf("</url>");
+			assert.match(halfCover.slice(0, halfCoverEnd), /hreflang="en"/);
+			assert.doesNotMatch(halfCover.slice(0, halfCoverEnd), /hreflang="es"/);
+			assert.doesNotMatch(requiredXml, /\/es\/listings\/half-cover/);
+			for (const slug of ["tulum-1", "noprice", "draft-sibling", "gone", "half-gone"]) {
+				assert.doesNotMatch(requiredXml, new RegExp(`example\\.test(?:/es)?/listings/${slug}`), `${slug} has no cover`);
+			}
+			// Content v2 still lists coverless rows and returns their entry: sitemap is filtered, data is not.
+			const coverless = await entries(db, { collection: "listings", locale: "en", where: { town_slug: "tulum" } });
+			assert.ok(coverless.entries.some((item) => item.slug === "tulum-1" && (item.data.cover ?? null) === null));
+			assert.ok((await entry(db, { collection: "listings", slug: "tulum-1", locale: "en" })).entry);
+			// The single-locale renderer applies the same requirement.
+			const singleRequired = await generateCollectionSitemap(
+				db,
+				{ collection: "listings", page: 1, origin: "https://example.test" },
+				{ locales: ["en"], defaultLocale: "en" },
+				requiredCollections,
+			);
+			assert.ok(singleRequired);
+			assert.match(singleRequired, /<loc>https:\/\/example\.test\/listings\/with-cover<\/loc>/);
+			assert.match(singleRequired, /<loc>https:\/\/example\.test\/listings\/half-cover<\/loc>/);
+			assert.doesNotMatch(singleRequired, /tulum-1|noprice|draft-sibling|gone/);
+			// The index only counts qualifying rows, and omits the collection when none qualify.
+			assert.deepEqual(
+				(await collectionSitemapEntries(db, "listings", { locales: ["en", "es"], defaultLocale: "en" }, requiredCollections))?.map(({ collection, page }) => [collection, page]),
+				[["listings", 1]],
+			);
+			const noCoverCollection = { places: { en: "/towns/{slug}", es: "/towns/{slug}", require: ["cover"] } };
+			const siteLocales = { locales: ["en", "es"], defaultLocale: "en" };
+			assert.equal(await generateMultilingualSitemap(db, { collection: "places", page: 1, origin: "https://example.test" }, siteLocales, noCoverCollection), null);
+			assert.equal(await collectionSitemapEntries(db, "places", siteLocales, noCoverCollection), null);
 
 			// Unindexed custom fields stay rejected as filters and sort keys.
 			await assert.rejects(entries(db, { collection: "listings", locale: "en", where: { title: "Listing tulum-1" } }), ContentV2Error);

@@ -34,6 +34,11 @@ function parseCollections(input) {
 		if (!COLLECTION_NAME_RE.test(collection) || !raw || typeof raw !== "object" || Array.isArray(raw)) return null;
 		const patterns = {};
 		for (const [locale, pattern] of Object.entries(raw)) {
+			// `require` is the collection's publish requirement (sitemap filtering), not a locale.
+			if (locale === "require") {
+				if (!Array.isArray(pattern)) return null;
+				continue;
+			}
 			if (typeof locale !== "string" || !/^[a-z]{2,3}(?:-[a-z0-9]{2,8})*$/i.test(locale)) return null;
 			if (!routePath(pattern) || !pattern.includes("{slug}")) return null;
 			patterns[locale.toLowerCase()] = pattern;
