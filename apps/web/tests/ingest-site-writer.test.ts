@@ -1,0 +1,135 @@
+import { afterEach, describe, expect, it } from "vitest";
+
+import { buildReplaceState, parseItem } from "@/lib/ingest/schema";
+import { SiteWriteError, siteCaller, uploadMediaToSite, writeListingToSite } from "@/lib/ingest/site-writer";
+import { baseItem, mediaEntry } from "./fixtures/ingest-fixtures";
+import { startStub, type Stub, type StubReply } from "./fixtures/http-stub";
+
+const open: Stub[] = [];
+afterEach(async () => {
+  await Promise.all(open.splice(0).map((stub) => stub.close()));
+});
+
+function sse(result: unknown): StubReply {
+  return {
+    status: 200,
+    headers: { "content-type": "text/event-stream" },
+    text: `event: message\ndata: ${JSON.stringify({ jsonrpc: "2.0", id: 1, result })}\n\n`,
+  };
+}
+
+function data(payload: unknown): StubReply {
+  return sse({ content: [{ type: "text", text: JSON.stringify(payload) }] });
+}
+
+function error(code: string, message: string): StubReply {
+  return sse({ isError: true, _meta: { code }, content: [{ type: "text", text: `[${code}] ${message}` }] });
+}
+
+type Item = { id: string; slug: string; locale: string; data: Record<string, unknown>; _rev: string; translationOf?: string };
+
+describe("site MCP transport and write path", () => {
+  it("writes both locales through the site's MCP endpoint with a sealed bearer and translationOf", async () => {
+    const items = new Map<string, Item>();
+    const calls: { name: string; args: Record<string, unknown>; authorization: string | undefined }[] = [];
+    let seq = 0;
+    const stub = await startStub((request) => {
+      if (request.pathname !== "/_emdash/api/mcp") return { status: 404, json: { error: "not found" } };
+      const body = request.body as { params?: { name?: string; arguments?: Record<string, unknown> } };
+      const name = body.params?.name ?? "";
+      const args = body.params?.arguments ?? {};
+      const authorization = Array.isArray(request.headers.authorization)
+        ? request.headers.authorization[0]
+        : request.headers.authorization;
+      calls.push({ name, args, authorization });
+      if (name === "content_get") {
+        const id = String(args.id);
+        const locale = args.locale ? String(args.locale) : undefined;
+        const found = [...items.values()].find((item) => item.id === id || (item.slug === id && (!locale || item.locale === locale)));
+        if (!found) return error("NOT_FOUND", `Content item not found: ${id}`);
+        return data({ item: found, _rev: found._rev });
+      }
+      if (name === "content_create") {
+        seq += 1;
+        const id = `entry-${seq}`;
+        if (args.translationOf && !items.has(String(args.translationOf))) return error("NOT_FOUND", "translation source missing");
+        const item: Item = {
+          id,
+          slug: String(args.slug ?? ""),
+          locale: String(args.locale ?? "en"),
+          data: { ...((args.data as Record<string, unknown>) ?? {}) },
+          _rev: `rev-${seq}`,
+          ...(typeof args.translationOf === "string" ? { translationOf: args.translationOf } : {}),
+        };
+        items.set(id, item);
+        return data({ item, _rev: item._rev });
+      }
+      if (name === "content_update") {
+        const found = [...items.values()].find((item) => item.id === String(args.id));
+        if (!found) return error("NOT_FOUND", "Content item not found");
+        if (args._rev !== found._rev) return error("CONFLICT", "revision changed");
+        found.data = { ...found.data, ...((args.data as Record<string, unknown>) ?? {}) };
+        seq += 1;
+        found._rev = `rev-${seq}`;
+        return data({ item: found, _rev: found._rev });
+      }
+      if (name === "media_upload") {
+        seq += 1;
+        const id = `media-${seq}`;
+        return data({
+          item: {
+            id,
+            storageKey: `${id}.webp`,
+            filename: String(args.filename ?? "media.webp"),
+            mimeType: String(args.contentType ?? "image/webp"),
+            width: 1800,
+            height: 1200,
+          },
+          deduplicated: false,
+        });
+      }
+      return error("UNKNOWN_TOOL", name);
+    });
+    open.push(stub);
+
+    const caller = siteCaller({ url: stub.url }, "mcp-token-fixture");
+    const state = buildReplaceState(parseItem(baseItem(), "replace"));
+    const created = await writeListingToSite(caller, state, { source: { source: "srv-content-platform", mediaAllowHosts: ["static.casamigo.net"] }, mediaRows: {}, previousRows: null });
+    expect(created.rows).toEqual({ en: "entry-1", es: "entry-2" });
+    expect(items.get("entry-1")!.data).toMatchObject({ title: "Jade", summary: "Condos in Aldea Zama", source_id: "jade", source: "srv-content-platform" });
+    expect(items.get("entry-2")!.data).toMatchObject({ title: "Jade", summary: "Condos en Aldea Zama" });
+    expect(items.get("entry-2")!.translationOf).toBe("entry-1");
+    expect(calls.every((call) => call.authorization === "Bearer mcp-token-fixture")).toBe(true);
+
+    // Update through the stored row ids and fresh _rev tokens.
+    const updated = await writeListingToSite(
+      caller,
+      { ...state, revision: 2, copy: { ...state.copy, en: { ...state.copy.en!, summary: "Updated" } } },
+      { source: { source: "srv-content-platform", mediaAllowHosts: ["static.casamigo.net"] }, mediaRows: {}, previousRows: created.rows },
+    );
+    expect(updated.rows).toEqual({ en: "entry-1", es: "entry-2" });
+    expect(items.get("entry-1")!.data.summary).toBe("Updated");
+    const updates = calls.filter((call) => call.name === "content_update");
+    expect(updates).toHaveLength(2);
+    expect(updates[0]!.args).toMatchObject({ id: "entry-1", locale: "en", status: "published", _rev: "rev-1" });
+
+    // Media upload posts base64 bytes with filename/contentType; returns the site media item.
+    const bytes = new TextEncoder().encode("image-bytes");
+    const uploaded = await uploadMediaToSite(caller, bytes, {
+      sha256: "a".repeat(64),
+      url: "https://static.casamigo.net/property-images/jade/fachada-jade.webp",
+      mime: "image/webp",
+      alt: "Jade facade",
+      caption: "Fachada",
+    });
+    expect(uploaded).toMatchObject({ mediaId: expect.stringMatching(/^media-/), storageKey: expect.stringMatching(/\.webp$/), filename: "fachada-jade.webp", mime: "image/webp" });
+    const uploadCall = calls.find((call) => call.name === "media_upload")!;
+    expect(uploadCall.args).toMatchObject({ filename: "fachada-jade.webp", contentType: "image/webp", alt: "Jade facade", caption: "Fachada" });
+    expect(new TextDecoder().decode(new Uint8Array(Buffer.from(String(uploadCall.args.base64), "base64")))).toBe("image-bytes");
+
+    // MCP errors carry the stable EmDash code.
+    await expect(caller("content_get", { collection: "listings", id: "missing" })).rejects.toMatchObject({ name: "SiteWriteError", code: "NOT_FOUND" });
+    const notFound = caller("content_get", { collection: "listings", id: "missing" });
+    await expect(notFound).rejects.toBeInstanceOf(SiteWriteError);
+  });
+});

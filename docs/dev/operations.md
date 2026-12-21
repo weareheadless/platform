@@ -81,6 +81,7 @@ Store binding, a classic Worker secret or a var of the same name.
 | `SITE_JOBS` | Queue | `wh-site-jobs`; producer and consumer, batch size 1, 2 retries, 30 s delay (`:75-76`) |
 | `SITE_RELEASES` | R2 | release artifacts and installed staged-asset manifests (`:70`) |
 | `SITE_SNAPSHOTS` | R2 | review-window frames and assets (`:72`) |
+| `INGEST_EVIDENCE` | R2 | ingestion evidence JSON only (isolated by `sites/<siteId>/`; never media or intake bytes) |
 | `ASSETS` | Assets | the OpenNext build output (`:12`) |
 | `BROWSER` | Browser Rendering | the assistant's own preview shot (`:68`) |
 | `EMAIL` | Send Email | platform mail (`:80`) |

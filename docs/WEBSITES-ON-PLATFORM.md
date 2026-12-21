@@ -881,4 +881,6 @@ article reaches it as a draft; no legacy Worker, service, pipeline or credential
   the reservation above. It was renumbered on 2026-12-20; wrangler tracks migrations by file name, so
   the remote `d1_migrations` row (id 62) was renamed in place and the file is not re-run. Editorial's
   `0061`/`0062` still apply later, out of numeric order, which wrangler allows.
-- `0064_media_analysis.sql` (owner media vision analysis, `feat/owner-chat-media`). Next free: `0065`.
+- `0064_media_analysis.sql` (owner media vision analysis, `feat/owner-chat-media`).
+- `0065_ingest_api.sql` (step 11 ingestion API: `ingest_sources`, `ingest_batches`,
+  `ingest_batch_items`, `ingest_records`, `ingest_events`, `ingest_media`). Next free: `0066`.

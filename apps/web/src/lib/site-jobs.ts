@@ -26,6 +26,7 @@ import { readRelease, refreshRelease } from "./site-release";
 import { runMediaAnalysisJob } from "./media-analysis";
 import { claimFirstBuild, readSiteById, runSiteCreation } from "./sites";
 import type { D1Database } from "./d1";
+import { runIngestBatchJob, runIngestMediaJob, type IngestJob } from "./ingest/runner";
 import { collectChatTurn, firstBuildTurn, resumeProposalReviewFreeze, runChatTurn, setProgress, type ChatFollowUp } from "./webmaster";
 
 export type SiteJob =
@@ -51,7 +52,18 @@ export type SiteJob =
   | { kind: "review-freeze"; siteId: string; proposalId: string; identity: string; attempt: number }
   /** Run the due tenant provisioning steps for one customer (CrawlSEO project/site). */
   | { kind: "tenant-provision"; customerId: string }
-  | { kind: "media-analysis"; siteId: string; mediaId: string };
+  | { kind: "media-analysis"; siteId: string; mediaId: string }
+  /** One accepted ingestion batch: write its accepted items through the site's MCP. */
+  | { kind: "ingest-batch"; siteId: string; batchId: string }
+  /** One accepted item's media: fetch or intake bytes, verify, dedupe and attach. */
+  | {
+      kind: "ingest-media";
+      siteId: string;
+      batchId: string;
+      itemIndex: number;
+      externalId: string;
+      revision: number;
+    };
 
 /**
  * A queue message is only run when it is one of ours. The queue is shared with content jobs, and
@@ -64,6 +76,21 @@ export function isSiteJobMessage(body: unknown): body is SiteJob {
   if (typeof value.siteId !== "string" || !value.siteId) return false;
   if (value.kind === "site-create") return true;
   if (value.kind === "media-analysis") return typeof value.mediaId === "string" && Boolean(value.mediaId);
+  if (value.kind === "ingest-batch") return typeof value.batchId === "string" && Boolean(value.batchId);
+  if (value.kind === "ingest-media") {
+    return (
+      typeof value.batchId === "string" &&
+      Boolean(value.batchId) &&
+      typeof value.itemIndex === "number" &&
+      Number.isInteger(value.itemIndex) &&
+      value.itemIndex >= 0 &&
+      typeof value.externalId === "string" &&
+      Boolean(value.externalId) &&
+      typeof value.revision === "number" &&
+      Number.isInteger(value.revision) &&
+      value.revision > 0
+    );
+  }
   if (value.kind === "first-build") return typeof value.author === "string" && Boolean(value.author);
   if (value.kind === "chat-turn") {
     return typeof value.author === "string" && Boolean(value.author) && typeof value.messageId === "string" && Boolean(value.messageId);
@@ -234,6 +261,37 @@ export async function enqueueSiteJob(
 }
 
 /**
+ * Hand ingestion follow-up work (`ingest-batch` / `ingest-media`) to the shared queue, or run
+ * it in-process when no queue is configured and no delayed retry was requested. Delayed retries
+ * without a queue are left to the caller's next explicit run/sweep so they never become a hot loop.
+ */
+export async function enqueueIngestJob(
+  job: IngestJob,
+  options: { database?: D1Database; delaySeconds?: number } = {},
+): Promise<"queued" | "done"> {
+  let queue: QueueBinding | undefined;
+  try {
+    const { env } = await getCloudflareContext({ async: true });
+    queue = (env as unknown as { SITE_JOBS?: QueueBinding }).SITE_JOBS;
+  } catch {
+    queue = undefined;
+  }
+  if (queue) {
+    if (options.delaySeconds !== undefined) await queue.send(job as SiteJob, { delaySeconds: options.delaySeconds });
+    else await queue.send(job as SiteJob);
+    return "queued";
+  }
+  if (options.delaySeconds !== undefined) return "done";
+  if (!options.database) return "done";
+  const database = options.database;
+  const enqueue = (next: IngestJob, opts?: { delaySeconds?: number }) =>
+    enqueueIngestJob(next, { database, delaySeconds: opts?.delaySeconds });
+  if (job.kind === "ingest-batch") await runIngestBatchJob(database, job.batchId, { enqueue });
+  else await runIngestMediaJob(database, job, { enqueue });
+  return "done";
+}
+
+/**
  * Run one job. Every kind claims its own row (the brief for a build, the row's step for a
  * creation, the message and its answer for a turn), so a retried message — or a second one —
  * finds the work already taken and does nothing.
@@ -246,6 +304,13 @@ export async function runSiteJob(job: SiteJob, options: { inline?: boolean; data
   }
   if (job.kind === "site-create") {
     await runSiteCreation(job.siteId);
+    return;
+  }
+  if (job.kind === "ingest-batch" || job.kind === "ingest-media") {
+    const enqueue = (next: IngestJob, options?: { delaySeconds?: number }) =>
+      enqueueIngestJob(next, { database, delaySeconds: options?.delaySeconds });
+    if (job.kind === "ingest-batch") await runIngestBatchJob(database, job.batchId, { enqueue });
+    else await runIngestMediaJob(database, job, { enqueue });
     return;
   }
   if (job.kind === "publish-review") {

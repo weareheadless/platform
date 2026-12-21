@@ -10,6 +10,12 @@ themselves; `npm run docs:extract` rewrites it and `npm run docs:check` fails wh
 | `POST` | `/api/hub/events` | [`apps/web/src/app/api/hub/events/route.ts:12`](../../../apps/web/src/app/api/hub/events/route.ts#L12) |
 | `POST` | `/api/ingest/items` | [`apps/web/src/app/api/ingest/items/route.ts:15`](../../../apps/web/src/app/api/ingest/items/route.ts#L15) |
 | `POST` | `/api/ingest/runs` | [`apps/web/src/app/api/ingest/runs/route.ts:12`](../../../apps/web/src/app/api/ingest/runs/route.ts#L12) |
+| `PUT,HEAD` | `/api/ingest/v1/media/:sha256` | [`apps/web/src/app/api/ingest/v1/media/[sha256]/route.ts:25`](../../../apps/web/src/app/api/ingest/v1/media/[sha256]/route.ts#L25) |
+| `POST` | `/api/ingest/v1/sites/:siteId/batches` | [`apps/web/src/app/api/ingest/v1/sites/[siteId]/batches/route.ts:22`](../../../apps/web/src/app/api/ingest/v1/sites/[siteId]/batches/route.ts#L22) |
+| `GET` | `/api/ingest/v1/sites/:siteId/batches/:batchId` | [`apps/web/src/app/api/ingest/v1/sites/[siteId]/batches/[batchId]/route.ts:11`](../../../apps/web/src/app/api/ingest/v1/sites/[siteId]/batches/[batchId]/route.ts#L11) |
+| `GET` | `/api/ingest/v1/sites/:siteId/batches/:batchId/items` | [`apps/web/src/app/api/ingest/v1/sites/[siteId]/batches/[batchId]/items/route.ts:14`](../../../apps/web/src/app/api/ingest/v1/sites/[siteId]/batches/[batchId]/items/route.ts#L14) |
+| `POST` | `/api/ingest/v1/sites/:siteId/batches/:batchId/retry` | [`apps/web/src/app/api/ingest/v1/sites/[siteId]/batches/[batchId]/retry/route.ts:11`](../../../apps/web/src/app/api/ingest/v1/sites/[siteId]/batches/[batchId]/retry/route.ts#L11) |
+| `GET` | `/api/ingest/v1/sites/:siteId/items/:externalId` | [`apps/web/src/app/api/ingest/v1/sites/[siteId]/items/[externalId]/route.ts:10`](../../../apps/web/src/app/api/ingest/v1/sites/[siteId]/items/[externalId]/route.ts#L10) |
 | `GET` | `/api/internal/owner-context` | [`apps/web/src/app/api/internal/owner-context/route.ts:34`](../../../apps/web/src/app/api/internal/owner-context/route.ts#L34) |
 | `GET` | `/api/internal/platform/sites/:siteId/market-research` | [`apps/web/src/app/api/internal/platform/sites/[siteId]/market-research/route.ts:62`](../../../apps/web/src/app/api/internal/platform/sites/[siteId]/market-research/route.ts#L62) |
 | `POST` | `/api/internal/publish-result` | [`apps/web/src/app/api/internal/publish-result/route.ts:35`](../../../apps/web/src/app/api/internal/publish-result/route.ts#L35) |

@@ -1,0 +1,577 @@
+/**
+ * Writes accepted listing revisions and media into each receiving site's own EmDash through
+ * that site's MCP endpoint and sealed site token. No per-site config or direct site D1/R2
+ * binding is used: the dashboard resolves the site row and calls its derived address.
+ */
+import type { D1Database } from "../d1";
+import { siteMcpToken, type SiteRow } from "../sites";
+import { isRecord } from "./canonical";
+import {
+  evaluateMediaEntry,
+  isCoverEligible,
+  type MediaDecision,
+} from "./schema";
+import type {
+  IngestSource,
+  ListingState,
+  MediaEntry,
+  UsageProvenance,
+} from "./types";
+
+export class SiteWriteError extends Error {
+  constructor(
+    readonly code: string,
+    message: string,
+  ) {
+    super(message);
+    this.name = "SiteWriteError";
+  }
+}
+
+export type SiteMediaRow = {
+  mediaId: string;
+  storageKey: string;
+  mime: string;
+  filename: string;
+  width: number | null;
+  height: number | null;
+};
+
+export type MediaRowMap = Record<string, SiteMediaRow>;
+
+const SITE_CALL_TIMEOUT_MS = 30_000;
+const LISTINGS = "listings";
+
+function parseMcpAnswer(raw: string): unknown {
+  const dataLine = raw
+    .split("\n")
+    .map((line) => line.trim())
+    .find((line) => line.startsWith("data:"));
+  const payload = dataLine ? dataLine.slice(5).trim() : raw.trim();
+  if (!payload) throw new SiteWriteError("MCP_EMPTY", "the site answered with an empty MCP body");
+  let message: unknown;
+  try {
+    message = JSON.parse(payload);
+  } catch {
+    throw new SiteWriteError("MCP_BAD_JSON", "the site's MCP answer was not JSON");
+  }
+  if (!isRecord(message)) throw new SiteWriteError("MCP_BAD_JSON", "the site's MCP answer was not an object");
+  if (isRecord(message.error)) {
+    const detail = (message.error as { message?: unknown }).message;
+    throw new SiteWriteError("MCP_ERROR", typeof detail === "string" ? detail : "MCP request failed");
+  }
+  const result = isRecord(message.result) ? message.result : {};
+  const content = Array.isArray(result.content) ? result.content : [];
+  const text = content
+    .filter((part): part is Record<string, unknown> => isRecord(part) && part.type === "text")
+    .map((part) => (typeof part.text === "string" ? part.text : ""))
+    .join("\n")
+    .trim();
+  if (result.isError) {
+    const meta = isRecord(result._meta) ? result._meta : {};
+    const codeFromMeta = typeof meta.code === "string" ? meta.code : "";
+    const codeFromText = /^\[([A-Z0-9_]+)\]/.exec(text)?.[1] ?? "";
+    throw new SiteWriteError(codeFromMeta || codeFromText || "TOOL_ERROR", text.replace(/^\[[^\]]+\]\s*/, "").slice(0, 500));
+  }
+  if (!text) return result.structuredContent ?? null;
+  try {
+    return JSON.parse(text);
+  } catch {
+    return text;
+  }
+}
+
+export async function callSiteMcp(
+  site: Pick<SiteRow, "url">,
+  token: string,
+  name: string,
+  args: Record<string, unknown>,
+): Promise<unknown> {
+  let response: Response;
+  try {
+    response = await fetch(`${site.url.replace(/\/$/, "")}/_emdash/api/mcp`, {
+      method: "POST",
+      headers: {
+        authorization: `Bearer ${token}`,
+        "content-type": "application/json",
+        accept: "application/json, text/event-stream",
+      },
+      body: JSON.stringify({
+        jsonrpc: "2.0",
+        id: crypto.randomUUID(),
+        method: "tools/call",
+        params: { name, arguments: args },
+      }),
+      signal: AbortSignal.timeout(SITE_CALL_TIMEOUT_MS),
+      cache: "no-store",
+    });
+  } catch (error) {
+    throw new SiteWriteError("SITE_UNREACHABLE", error instanceof Error ? error.message : "the site could not be reached");
+  }
+  const raw = await response.text().catch(() => "");
+  if (response.status === 401 || response.status === 403) {
+    throw new SiteWriteError("UNAUTHORIZED", `the site refused the MCP credential (HTTP ${response.status})`);
+  }
+  if (!response.ok) throw new SiteWriteError("SITE_HTTP_ERROR", `the site returned HTTP ${response.status}`);
+  return parseMcpAnswer(raw);
+}
+
+export type CallTool = (name: string, args: Record<string, unknown>) => Promise<unknown>;
+
+export function siteCaller(site: Pick<SiteRow, "url">, token: string): CallTool {
+  return (name, args) => callSiteMcp(site, token, name, args);
+}
+
+function itemOf(result: unknown): Record<string, unknown> | null {
+  if (!isRecord(result)) return null;
+  if (isRecord(result.item)) return result.item;
+  if (isRecord(result.data) && isRecord(result.data.item)) return result.data.item;
+  return null;
+}
+
+function revOf(result: unknown, item: Record<string, unknown> | null): string | null {
+  if (isRecord(result)) {
+    const direct = result._rev ?? result.rev;
+    if (typeof direct === "string" && direct) return direct;
+    const data = isRecord(result.data) ? result.data : null;
+    const nested = data?._rev ?? data?.rev;
+    if (typeof nested === "string" && nested) return nested;
+  }
+  if (item) {
+    for (const key of ["_rev", "rev", "updatedAt", "updated_at"]) {
+      const value = item[key];
+      if (typeof value === "string" && value) return value;
+    }
+  }
+  return null;
+}
+
+function maxActivity(state: ListingState): string | null {
+  type Candidate = { raw: string; ms: number };
+  const candidates: Candidate[] = [];
+  const priceDate = state.facts.price.sheetDateMax;
+  if (priceDate) {
+    const ms = Date.parse(`${priceDate}T00:00:00Z`);
+    if (Number.isFinite(ms)) candidates.push({ raw: priceDate, ms });
+  }
+  for (const update of state.constructionUpdates) {
+    if (update.captured_at_basis !== "camera" && update.captured_at_basis !== "source_modified") continue;
+    if (!update.captured_at) continue;
+    const ms = Date.parse(update.captured_at);
+    if (Number.isFinite(ms)) candidates.push({ raw: update.captured_at, ms });
+  }
+  if (!candidates.length) return null;
+  candidates.sort((a, b) => a.ms - b.ms);
+  return candidates[candidates.length - 1]!.raw;
+}
+
+function mediaValueOf(row: SiteMediaRow, alt: string | null): Record<string, unknown> {
+  return {
+    provider: "local",
+    id: row.mediaId,
+    alt: alt ?? row.filename,
+    mimeType: row.mime,
+    filename: row.filename,
+    ...(row.width ? { width: row.width } : {}),
+    ...(row.height ? { height: row.height } : {}),
+    meta: { storageKey: row.storageKey },
+  };
+}
+
+export type BuiltMediaFields = {
+  gallery: Record<string, unknown>[];
+  cover: Record<string, unknown> | null;
+  coverMeta: Record<string, unknown> | null;
+  constructionUpdates: Record<string, unknown>[] | null;
+};
+
+export function buildMediaFields(
+  state: ListingState,
+  source: Pick<IngestSource, "mediaAllowHosts">,
+  mediaRows: MediaRowMap,
+  locale: string,
+): BuiltMediaFields {
+  const decisions = new Map<MediaEntry, MediaDecision>();
+  const decide = (entry: MediaEntry, section: "media" | "construction"): MediaDecision => {
+    const cached = decisions.get(entry);
+    if (cached) return cached;
+    const decision = evaluateMediaEntry(entry, section, source);
+    decisions.set(entry, decision);
+    return decision;
+  };
+
+  const gallery = state.media
+    .map((entry, index) => ({ entry, index, decision: decide(entry, "media") }))
+    .flatMap(({ index, decision }) => {
+      if (!decision.ok) return [];
+      const entry = decision.entry;
+      if (!["showroom", "render", "interior", "exterior", "amenity"].includes(entry.category)) return [];
+      const row = mediaRows[entry.sha256];
+      if (!row) return [];
+      return [{ index, entry, provenance: decision.provenance, row }];
+    })
+    .sort((a, b) => a.entry.order - b.entry.order || a.index - b.index)
+    .map(({ entry, provenance, row }) => {
+    return {
+      image: mediaValueOf(row, entry.alt[locale] ?? null),
+      caption: entry.caption[locale] ?? null,
+      alt: entry.alt[locale] ?? null,
+      source_page: entry.source_page,
+      captured_at: entry.captured_at,
+      captured_at_basis: entry.captured_at_basis,
+      content_hash: entry.sha256,
+      width: row.width ?? entry.width,
+      height: row.height ?? entry.height,
+      category: entry.category,
+      is_real_estate: entry.is_real_estate,
+      score: entry.score,
+      rank: entry.rank,
+      // EmDash repeaters allow scalar subfields; the structured record is JSON-encoded here and
+      // kept structured in cover_meta / construction_updates (docs/CONTENT-V2.md).
+      usage_provenance: JSON.stringify(provenance),
+    };
+  });
+
+  let cover: Record<string, unknown> | null = null;
+  let coverMeta: Record<string, unknown> | null = null;
+  const coverIndex = state.coverIndex;
+  if (coverIndex !== null && Number.isInteger(coverIndex) && coverIndex >= 0 && coverIndex < state.media.length) {
+    const rawEntry = state.media[coverIndex]!;
+    const decision = decide(rawEntry, "media");
+    const entry = decision.ok ? decision.entry : rawEntry;
+    const row = mediaRows[entry.sha256];
+    if (decision.ok && isCoverEligible(entry) && row) {
+      cover = mediaValueOf(row, entry.alt.en ?? entry.alt.es ?? entry.alt[locale] ?? null);
+      coverMeta = {
+        source_page: entry.source_page,
+        captured_at: entry.captured_at,
+        captured_at_basis: entry.captured_at_basis,
+        usage_provenance: decision.provenance,
+        content_hash: entry.sha256,
+        width: row.width ?? entry.width,
+        height: row.height ?? entry.height,
+        alt: { en: entry.alt.en ?? null, es: entry.alt.es ?? null },
+        category: entry.category,
+        is_real_estate: entry.is_real_estate,
+        score: entry.score,
+        rank: entry.rank,
+      };
+    }
+  }
+
+  const updates = state.constructionUpdates
+    .map((entry, index) => ({ entry, index, decision: decide(entry, "construction") }))
+    .flatMap(({ index, decision }) => {
+      if (!decision.ok) return [];
+      const entry = decision.entry;
+      const row = mediaRows[entry.sha256];
+      if (!row) return [];
+      return [{ index, entry, provenance: decision.provenance, row }];
+    })
+    .sort((a, b) => a.entry.order - b.entry.order || a.index - b.index)
+    .map(({ entry, provenance, row }) => ({
+      sha256: entry.sha256,
+      mediaId: row.mediaId,
+      storageKey: row.storageKey,
+      category: "construction",
+      captured_at: entry.captured_at,
+      captured_at_basis: entry.captured_at_basis,
+      order: entry.order,
+      source_page: entry.source_page,
+      usage_provenance: provenance,
+    }));
+
+  return {
+    gallery,
+    cover,
+    coverMeta,
+    constructionUpdates: updates.length ? updates : null,
+  };
+}
+
+export type WriteListingOptions = {
+  source: Pick<IngestSource, "source" | "mediaAllowHosts">;
+  mediaRows: MediaRowMap;
+  previousRows?: Record<string, string> | null;
+  tombstone?: boolean;
+  withdrawnAt?: string | null;
+};
+
+export type WriteListingResult = {
+  listingId: string;
+  rows: Record<string, string>;
+};
+
+function sharedFields(state: ListingState, source: WriteListingOptions["source"], built: BuiltMediaFields, options: WriteListingOptions): Record<string, unknown> {
+  const facts = state.facts;
+  return {
+    source: source.source,
+    source_id: state.externalId,
+    town_slug: facts.townSlug,
+    neighbourhood_slug: facts.neighbourhoodSlug,
+    location_precision: facts.locationPrecision,
+    lat: facts.lat,
+    lng: facts.lng,
+    price_from: facts.price.from,
+    price_to: facts.price.to,
+    currency: facts.price.currency,
+    price_sheet_date_min: facts.price.sheetDateMin,
+    price_sheet_date_max: facts.price.sheetDateMax,
+    // Deprecated field, kept equal to max for existing readers (docs/INGESTION-API.md §10).
+    price_sheet_date: facts.price.sheetDateMax,
+    price_date_basis: facts.price.sheetDateBasis,
+    unit_inventory: facts.price.unitInventory,
+    availability: facts.availability,
+    delivery_status: facts.deliveryStatus,
+    delivery_date: facts.deliveryDate,
+    bedrooms_min: facts.bedroomsMin,
+    bedrooms_max: facts.bedroomsMax,
+    size_m2_min: facts.sizeM2Min,
+    size_m2_max: facts.sizeM2Max,
+    bathrooms: facts.bathrooms,
+    lot_area_m2_min: facts.lotAreaM2Min,
+    lot_area_m2_max: facts.lotAreaM2Max,
+    total_units: facts.totalUnits,
+    developer: facts.developer,
+    property_types: facts.propertyTypes,
+    updated_from_source_at: facts.updatedFromSourceAt,
+    withdrawn: state.withdrawn,
+    withdrawn_at: state.withdrawn ? (options.withdrawnAt ?? null) : null,
+    replacement_source_id: state.replacementSourceId,
+    last_activity_at: maxActivity(state),
+    construction_updates: built.constructionUpdates,
+    cover: built.cover,
+    cover_meta: built.coverMeta,
+  };
+}
+
+function localeFields(state: ListingState, locale: string, built: BuiltMediaFields): Record<string, unknown> {
+  const copy = state.copy[locale];
+  const fields: Record<string, unknown> = {
+    unit_types: state.facts.unitTypes,
+    financing_plan: state.facts.financingPlan,
+    gallery: built.gallery,
+  };
+  if (copy) {
+    fields.title = copy.title;
+    fields.summary = copy.summary;
+    fields.brief = copy.brief;
+    fields.notices = copy.notices;
+  }
+  return fields;
+}
+
+async function findRow(
+  call: CallTool,
+  externalId: string,
+  locale: string,
+  knownId?: string,
+): Promise<{ id: string; rev: string | null } | null> {
+  const candidates = [...new Set([knownId, externalId].filter((value): value is string => Boolean(value)))];
+  for (const candidate of candidates) {
+    try {
+      const found = await call("content_get", { collection: LISTINGS, id: candidate, locale });
+      const item = itemOf(found);
+      const id = item && typeof item.id === "string" ? item.id : "";
+      if (item && id) return { id, rev: revOf(found, item) };
+    } catch (error) {
+      if (error instanceof SiteWriteError && ["NOT_FOUND", "COLLECTION_NOT_FOUND"].includes(error.code.toUpperCase())) continue;
+      throw error;
+    }
+  }
+  return null;
+}
+
+export async function writeListingToSite(
+  call: CallTool,
+  state: ListingState,
+  options: WriteListingOptions,
+): Promise<WriteListingResult> {
+  const previousRows = { ...(options.previousRows ?? {}) };
+  const order = (locale: string): number => (locale === "en" ? 0 : locale === "es" ? 1 : 2);
+  const locales = [...new Set([...Object.keys(previousRows), ...Object.keys(state.copy)])].sort((a, b) => order(a) - order(b) || a.localeCompare(b));
+  if (!locales.length) throw new SiteWriteError("TITLE_REQUIRED", "a listing needs at least one locale with a non-empty title");
+  const rows: Record<string, string> = {};
+  let primaryId: string | null = null;
+  let primaryLocale: string | null = null;
+  const tombstone = options.tombstone === true || (state.withdrawn && options.tombstone !== false && Object.keys(state.copy).length === 0);
+
+  for (const locale of locales) {
+    const existing = await findRow(call, state.externalId, locale, previousRows[locale]);
+    const built = tombstone
+      ? { gallery: [], cover: null, coverMeta: null, constructionUpdates: null }
+      : buildMediaFields(state, options.source, options.mediaRows, locale);
+    const data = tombstone
+      ? {
+          withdrawn: true,
+          withdrawn_at: options.withdrawnAt ?? null,
+          replacement_source_id: state.replacementSourceId,
+        }
+      : {
+          ...sharedFields(state, options.source, built, options),
+          ...localeFields(state, locale, built),
+        };
+
+    if (existing) {
+      if (!existing.rev) {
+        // Read again to get the revision token when the first read omitted it.
+        const retry = await call("content_get", { collection: LISTINGS, id: existing.id, locale });
+        const rev = revOf(retry, itemOf(retry));
+        if (!rev) throw new SiteWriteError("REV_MISSING", `content_get returned no revision for ${state.externalId} (${locale})`);
+        existing.rev = rev;
+      }
+      await call("content_update", {
+        collection: LISTINGS,
+        id: existing.id,
+        locale,
+        _rev: existing.rev,
+        status: "published",
+        data,
+      });
+      rows[locale] = existing.id;
+      if (!primaryId) {
+        primaryId = existing.id;
+        primaryLocale = locale;
+      }
+      continue;
+    }
+
+    if (tombstone) throw new SiteWriteError("ITEM_NOT_FOUND", `tombstone for unknown listing ${state.externalId}`);
+    const title = state.copy[locale]?.title;
+    if (!title) {
+      if (Object.keys(previousRows).length || Object.keys(state.copy).length === 0) {
+        throw new SiteWriteError("TITLE_REQUIRED", `listing ${state.externalId} has no title for locale ${locale}`);
+      }
+      continue;
+    }
+    const createArgs: Record<string, unknown> = {
+      collection: LISTINGS,
+      data,
+      slug: state.externalId,
+      locale,
+      status: "published",
+    };
+    if (primaryId && primaryLocale !== locale) createArgs.translationOf = primaryId;
+    let created: unknown;
+    try {
+      created = await call("content_create", createArgs);
+    } catch (error) {
+      if (error instanceof SiteWriteError && ["SLUG_CONFLICT", "CONFLICT"].includes(error.code.toUpperCase())) {
+        const raced = await findRow(call, state.externalId, locale, undefined);
+        if (raced?.rev) {
+          await call("content_update", {
+            collection: LISTINGS,
+            id: raced.id,
+            locale,
+            _rev: raced.rev,
+            status: "published",
+            data,
+          });
+          rows[locale] = raced.id;
+          if (!primaryId) {
+            primaryId = raced.id;
+            primaryLocale = locale;
+          }
+          continue;
+        }
+      }
+      throw error;
+    }
+    const item = itemOf(created);
+    const id = item && typeof item.id === "string" ? item.id : "";
+    if (!id) throw new SiteWriteError("CREATE_NO_ID", "the site returned no listing id");
+    rows[locale] = id;
+    if (!primaryId) {
+      primaryId = id;
+      primaryLocale = locale;
+    }
+  }
+  if (!primaryId) throw new SiteWriteError("NO_ROWS", `no listing rows were written for ${state.externalId}`);
+  return { listingId: primaryId, rows };
+}
+
+export type UploadedMedia = {
+  mediaId: string;
+  storageKey: string;
+  mime: string;
+  filename: string;
+  width: number | null;
+  height: number | null;
+  deduplicated: boolean;
+};
+
+const EXT_BY_MIME: Record<string, string> = {
+  "image/jpeg": ".jpg",
+  "image/png": ".png",
+  "image/webp": ".webp",
+  "image/avif": ".avif",
+};
+
+function filenameFor(url: string | null, sha256: string, mime: string): string {
+  if (url) {
+    try {
+      const parsed = new URL(url);
+      const base = decodeURIComponent(parsed.pathname.split("/").filter(Boolean).pop() ?? "");
+      const clean = base.replace(/[^A-Za-z0-9._-]+/g, "-").slice(0, 100);
+      if (clean && /\.[a-z0-9]{2,5}$/i.test(clean)) return clean;
+      if (clean) return `${clean}${EXT_BY_MIME[mime] ?? ""}`;
+    } catch {
+      /* fall through to hash name */
+    }
+  }
+  return `${sha256.slice(0, 16)}${EXT_BY_MIME[mime] ?? ""}`;
+}
+
+function base64Of(bytes: Uint8Array): string {
+  let binary = "";
+  for (let offset = 0; offset < bytes.byteLength; offset += 0x8000) {
+    binary += String.fromCharCode(...bytes.subarray(offset, offset + 0x8000));
+  }
+  return btoa(binary);
+}
+
+export async function uploadMediaToSite(
+  call: CallTool,
+  bytes: Uint8Array,
+  input: { sha256: string; url: string | null; mime: string; alt: string | null; caption: string | null },
+): Promise<UploadedMedia> {
+  const filename = filenameFor(input.url, input.sha256, input.mime);
+  const args: Record<string, unknown> = {
+    filename,
+    base64: base64Of(bytes),
+    contentType: input.mime,
+  };
+  if (input.alt) args.alt = input.alt.slice(0, 300);
+  if (input.caption) args.caption = input.caption.slice(0, 500);
+  const result = await call("media_upload", args);
+  const item = itemOf(result);
+  if (!item) throw new SiteWriteError("MEDIA_UPLOAD_NO_ITEM", "media_upload returned no media item");
+  const mediaId = typeof item.id === "string" ? item.id : "";
+  const storageKey = typeof item.storageKey === "string" ? item.storageKey : "";
+  if (!mediaId || !storageKey) throw new SiteWriteError("MEDIA_UPLOAD_INCOMPLETE", "media_upload returned no id/storageKey");
+  return {
+    mediaId,
+    storageKey,
+    mime: typeof item.mimeType === "string" && item.mimeType ? item.mimeType : input.mime,
+    filename: typeof item.filename === "string" && item.filename ? item.filename : filename,
+    width: typeof item.width === "number" && Number.isFinite(item.width) ? item.width : null,
+    height: typeof item.height === "number" && Number.isFinite(item.height) ? item.height : null,
+    deduplicated: isRecord(result) && result.deduplicated === true,
+  };
+}
+
+/** Load the site's MCP caller from the sealed per-site token in D1. */
+export async function callerForSite(database: D1Database, site: SiteRow): Promise<CallTool> {
+  const token = await siteMcpToken(database, site.id);
+  if (!token) throw new SiteWriteError("NO_SITE_TOKEN", "this site has no MCP token");
+  return siteCaller(site, token);
+}
+
+export async function fetchPreviousCmsRows(database: D1Database, site: SiteRow): Promise<Record<string, string> | null> {
+  // Caller supplies rows from the record; kept for symmetry and test seams.
+  void database;
+  void site;
+  return null;
+}
+
+export type { UsageProvenance };

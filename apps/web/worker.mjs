@@ -81,6 +81,7 @@ const worker = {
         { sweepMailForwarding },
         { sweepStalePublishGrants },
         { sweepSiteStagedAssets },
+        { sweepIngestBatches, sweepIngestIntake, sweepIngestMediaGc },
         { productionEvidenceProviderClient },
         { setting, requireSetting },
       ] = await Promise.all([
@@ -92,6 +93,7 @@ const worker = {
         import("./src/lib/site-mail-forwarding.ts"),
         import("./src/lib/publish-grants.ts"),
         import("./src/lib/site-assets-ops.ts"),
+        import("./src/lib/ingest/runner.ts"),
         import("./src/lib/evidence-client.ts"),
         import("./src/lib/env.ts"),
       ]);
@@ -100,6 +102,14 @@ const worker = {
       const queue = env.SITE_JOBS;
       if (!queue) throw new Error("Missing content job queue");
       const send = (message) => queue.send(message);
+      // Ingestion batches recover a crashed/expired lease by re-enqueueing the same batch id;
+      // the job's own claim prevents a second runner from processing it twice.
+      try {
+        const ingest = await sweepIngestBatches(database, { enqueue: (job) => send(job) });
+        if (ingest.requeued > 0) console.log("[ingest-batches] recovered", { ...ingest, tick: controller.scheduledTime });
+      } catch (error) {
+        console.error("[ingest-batches] sweep failed", error);
+      }
       const expired = await recoverExpiredExecutions(database, now, 10, true);
       for (const entry of expired) await dispatchContentJob(database, entry.run, entry.leaseOwner, send, now);
       const result = await sweepScheduledDrafts(database, send, now);
@@ -158,6 +168,18 @@ const worker = {
         }
       } catch (error) {
         console.error("[site-assets] gc sweep failed", error);
+      }
+      // Ingestion retention: unreferenced site-bucket intake bytes after 14 days, and
+      // unreferenced media-library items after 14 days (docs/INGESTION-API.md §7, §9). Both
+      // run hourly and never block the rest of the tick.
+      try {
+        if (new Date(controller.scheduledTime).getUTCMinutes() === 23) {
+          const intake = await sweepIngestIntake(database, {});
+          const media = await sweepIngestMediaGc(database, {});
+          console.log("[ingest-gc]", { intake, media, tick: controller.scheduledTime });
+        }
+      } catch (error) {
+        console.error("[ingest-gc] sweep failed", error);
       }
     });
   },

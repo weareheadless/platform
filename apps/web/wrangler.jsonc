@@ -69,7 +69,10 @@
   "r2_buckets": [
     { "binding": "SITE_RELEASES", "bucket_name": "wh-site-releases" },
     // Whole-site snapshots, one JSON file each (src/lib/snapshots.ts).
-    { "binding": "SITE_SNAPSHOTS", "bucket_name": "wh-site-snapshots" }
+    { "binding": "SITE_SNAPSHOTS", "bucket_name": "wh-site-snapshots" },
+    // Ingestion evidence JSON only (docs/INGESTION-API.md §9): isolated by sites/<siteId>/
+    // prefix; no media bytes and no intake/staging bytes ever live here.
+    { "binding": "INGEST_EVIDENCE", "bucket_name": "wh-ingest-evidence" }
   ],
   "queues": {
     "producers": [{ "binding": "SITE_JOBS", "queue": "wh-site-jobs" }],
