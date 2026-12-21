@@ -20,6 +20,7 @@ Start here:
 | [contributing](contributing.md) | How to change code and the reference together; the drift check. |
 | [QUESTIONS](QUESTIONS.md) | Twenty acceptance questions with answers, used to grade this reference. |
 | [preview-review-host](preview-review-host.md) | **Proposed, not shipped:** the origin a held review is served from, how it is authorized, and which rewrites it retires. |
+| [ingestion-api](../INGESTION-API.md) | **Proposed, not shipped (step 11):** the shared external ingestion contract, schema additions and test plan. |
 
 ## Source of truth
 
