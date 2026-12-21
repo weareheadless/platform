@@ -67,7 +67,7 @@ const precisionNote =
 				: item.locationPrecision === "none"
 					? t.focus.precision.none
 					: locationPrecisionNote(t);
-const place = placeOf(data, item.townSlug);
+const place = placeOf(data, item.placeId ?? item.townSlug, item.townSlug);
 const townMedian = perSqm(place);
 const view = priceView(item, { units, fx, locale });
 const stateLabel = { fresh: t.common.fresh, stale: t.common.stale, expired: t.common.expired, unknown: t.common.unknown }[view.state];
@@ -384,8 +384,8 @@ if (proseText) jsonLd.description = proseText;
 							<div class="ca-construction__row" data-construction-basis={entry.basis ?? undefined}>
 								<span class="ca-mono">{formatDate(entry.capturedAt ?? entry.date, locale)}</span>
 								{entry.basis && <span class="ca-mono">{basisLabel(entry.basis, locale)}</span>}
-								{entry.caption && <span>{entry.caption}</span>}
-								{usableImage(entry.image) && <Photo image={entry.image} alt={entry.caption || item.title} width={640} sizes="(min-width: 900px) 30vw, 84vw" />}
+								{own && entry.caption && <span data-construction-caption>{entry.caption}</span>}
+								{usableImage(entry.image) && <Photo image={entry.image} alt={(own ? entry.alt ?? entry.caption : null) ?? item.title} width={640} sizes="(min-width: 900px) 30vw, 84vw" />}
 							</div>
 						))}
 					</div>

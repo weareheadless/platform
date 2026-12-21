@@ -268,8 +268,9 @@ export async function listing(slug: string, locale: Locale) {
 	};
 }
 
-export function placeOf(bundle: Bundle, townSlug: string): Place | null {
-	return bundle.places.find((place) => place.townSlug === townSlug) ?? null;
+export function placeOf(bundle: Bundle, key: string, fallbackSlug?: string | null): Place | null {
+	const match = (value: string | null | undefined) => bundle.places.find((place) => place.placeId === value || place.slug === value || place.townSlug === value) ?? null;
+	return match(key) ?? (fallbackSlug && fallbackSlug !== key ? match(fallbackSlug) : null);
 }
 
 export function townsWithListings(bundle: Bundle): { slug: string; routeSlug: string; name: string; place: Place | null; listings: Listing[] }[] {

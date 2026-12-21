@@ -11,7 +11,9 @@ import { execFileSync } from "node:child_process";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 
+const repo = fileURLToPath(new URL("..", import.meta.url));
 const dir = mkdtempSync(join(tmpdir(), "atlas-model-"));
 const out = join(dir, "model.mjs");
 const seaOut = join(dir, "sea.mjs");
@@ -19,17 +21,17 @@ const instrumentOut = join(dir, "instrument.mjs");
 execFileSync(
 	"/home/admin/costa-atlas-spikes/map3d/node_modules/esbuild/bin/esbuild",
 	["front/src/designs/atlas/lib/model.ts", "--bundle", "--format=esm", "--platform=node", `--outfile=${out}`, "--log-level=error"],
-	{ cwd: "/home/admin/hp-atlas", stdio: "inherit" },
+	{ cwd: repo, stdio: "inherit" },
 );
 execFileSync(
 	"/home/admin/costa-atlas-spikes/map3d/node_modules/esbuild/bin/esbuild",
 	["front/src/designs/atlas/lib/sea.ts", "--bundle", "--format=esm", "--platform=node", `--outfile=${seaOut}`, "--log-level=error"],
-	{ cwd: "/home/admin/hp-atlas", stdio: "inherit" },
+	{ cwd: repo, stdio: "inherit" },
 );
 execFileSync(
 	"/home/admin/costa-atlas-spikes/map3d/node_modules/esbuild/bin/esbuild",
 	["front/src/designs/atlas/lib/instrument.ts", "--bundle", "--format=esm", "--platform=node", `--outfile=${instrumentOut}`, "--log-level=error"],
-	{ cwd: "/home/admin/hp-atlas", stdio: "inherit" },
+	{ cwd: repo, stdio: "inherit" },
 );
 const model = await import(out);
 const sea = await import(seaOut);

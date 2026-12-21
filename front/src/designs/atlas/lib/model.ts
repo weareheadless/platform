@@ -67,7 +67,8 @@ export type CoverMeta = {
 
 export type ConstructionEntry = {
 	date: string;
-	caption: string;
+	caption: string | null;
+	alt: string | null;
 	image: Media;
 	capturedAt: string | null;
 	basis: string | null;
@@ -117,6 +118,8 @@ export type Listing = {
 	summary: string | null;
 	town: string;
 	townSlug: string;
+	/** Additive step-11 listing field `place_id`; preferred place key when present, slug is fallback. */
+	placeId: string | null;
 	neighbourhood: string | null;
 	neighbourhoodSlug: string | null;
 	lat: number | null;
@@ -228,6 +231,7 @@ export type Place = {
 	title: string;
 	summary: string | null;
 	townSlug: string;
+	placeId: string | null;
 	facts: PlaceFacts | null;
 	cover: Media | null;
 	translated: boolean;
@@ -343,6 +347,7 @@ const MARKETING_CATEGORIES = new Set(["showroom", "render", "interior", "exterio
 const COVER_CATEGORIES = new Set(["showroom", "render", "exterior"]);
 const CONTRACT_MARKER_KEYS = [
 	"source",
+	"place_id",
 	"neighbourhood_slug",
 	"location_precision",
 	"availability",
@@ -380,6 +385,24 @@ function parsedJson(value: unknown): unknown {
 	} catch {
 		return null;
 	}
+}
+
+/** A calendar date (YYYY-MM-DD) for activity fields: full instants are reduced to their UTC date. */
+export function datePart(value: string | null | undefined): string | null {
+	const raw = text(value);
+	if (!raw) return null;
+	if (/^\d{4}-\d{2}-\d{2}$/.test(raw)) return raw;
+	const stamp = instant(raw);
+	return stamp === null ? null : new Date(stamp).toISOString().slice(0, 10);
+}
+
+/** A field stored per locale as a scalar, or as an {en, es} pair: pick only the requested locale. */
+function localizedText(value: unknown, locale: Locale, ownRow = true): string | null {
+	if (typeof value === "string") return ownRow ? text(value) : null;
+	if (value && typeof value === "object" && !Array.isArray(value)) {
+		return text((value as Record<string, unknown>)[locale]);
+	}
+	return null;
 }
 
 /** Step-11 freshness thresholds (evidence age), matching the source freshness rule. */
@@ -532,7 +555,7 @@ function constructionImage(entry: Record<string, unknown>): Media {
 	return image;
 }
 
-function normalizeConstruction(raw: Record<string, unknown>): ConstructionEntry[] {
+function normalizeConstruction(raw: Record<string, unknown>, locale: Locale, ownRow: boolean): ConstructionEntry[] {
 	if (Array.isArray(raw.construction_updates)) {
 		return (raw.construction_updates as Record<string, unknown>[])
 			.filter((entry) => entry && typeof entry === "object")
@@ -541,7 +564,8 @@ function normalizeConstruction(raw: Record<string, unknown>): ConstructionEntry[
 				const image = constructionImage(entry);
 				return {
 					date: text(entry.captured_at) ?? text(entry.date) ?? "",
-					caption: text(entry.caption) ?? "",
+					caption: localizedText(entry.caption, locale, ownRow),
+					alt: localizedText(entry.alt, locale, ownRow),
 					image,
 					capturedAt: text(entry.captured_at) ?? text(entry.date),
 					basis: text(entry.captured_at_basis),
@@ -550,7 +574,7 @@ function normalizeConstruction(raw: Record<string, unknown>): ConstructionEntry[
 					usageProvenance: parsedJson(entry.usage_provenance),
 				};
 			})
-			.filter((entry) => entry.capturedAt || entry.caption || usableImage(entry.image) || entry.date)
+			.filter((entry) => entry.capturedAt || entry.caption || entry.alt || usableImage(entry.image) || entry.date)
 			.sort((a, b) => (a.order ?? Number.MAX_SAFE_INTEGER) - (b.order ?? Number.MAX_SAFE_INTEGER))
 			.slice(0, 24);
 	}
@@ -560,7 +584,8 @@ function normalizeConstruction(raw: Record<string, unknown>): ConstructionEntry[
 				.slice(0, 24)
 				.map((item) => ({
 					date: text(item.date) ?? "",
-					caption: text(item.caption) ?? "",
+					caption: text(item.caption) ?? null,
+					alt: null,
 					image: (item.image ?? {}) as Media,
 					capturedAt: text(item.date),
 					basis: null,
@@ -572,11 +597,13 @@ function normalizeConstruction(raw: Record<string, unknown>): ConstructionEntry[
 }
 
 function contractLastActivity(raw: Record<string, unknown>, priceSheetDateMax: string | null, construction: ConstructionEntry[]): string | null {
-	const candidates: { raw: string; ms: number }[] = [];
+	const candidates: { date: string; ms: number }[] = [];
 	const push = (value: string | null | undefined) => {
-		if (!value) return;
-		const ms = instant(value);
-		if (ms !== null) candidates.push({ raw: value, ms });
+		// Activity is a calendar date: date-only and full timestamp inputs both reduce to YYYY-MM-DD.
+		const date = datePart(value);
+		if (!date) return;
+		const ms = Date.parse(`${date}T00:00:00Z`);
+		if (Number.isFinite(ms)) candidates.push({ date, ms });
 	};
 	if (Object.prototype.hasOwnProperty.call(raw, "last_activity_at")) push(text(raw.last_activity_at));
 	push(priceSheetDateMax);
@@ -588,14 +615,14 @@ function contractLastActivity(raw: Record<string, unknown>, priceSheetDateMax: s
 	}
 	if (!candidates.length) return null;
 	candidates.sort((a, b) => a.ms - b.ms);
-	return candidates[candidates.length - 1]!.raw;
+	return candidates[candidates.length - 1]!.date;
 }
 
 export function normalizeListing(raw: Record<string, unknown>, slug: string, translated: boolean, locale: Locale = "en", now = Date.now()): Listing {
 	const contract = isContractListingRow(raw);
 	const price = number(raw.price_from);
 	const gallery = normalizeGallery(raw.gallery);
-	const construction = normalizeConstruction(raw);
+	const construction = normalizeConstruction(raw, locale, translated);
 	const { cover, coverMeta } = normalizeCover(raw, locale, gallery, contract);
 	const legacySheetDate = text(raw.price_sheet_date);
 	// Step-11 rows read price_sheet_date_min/max (+ basis); the deprecated price_sheet_date is
@@ -626,6 +653,7 @@ export function normalizeListing(raw: Record<string, unknown>, slug: string, tra
 		summary: text(raw.summary),
 		town: text(raw.town) ?? text(raw.town_slug) ?? "",
 		townSlug: text(raw.town_slug) ?? "",
+		placeId: text(raw.place_id) ?? text(raw.placeId),
 		neighbourhood: text(raw.neighbourhood) ?? text(raw.neighbourhood_slug),
 		neighbourhoodSlug: text(raw.neighbourhood_slug),
 		lat,
@@ -685,6 +713,7 @@ export function normalizePlace(raw: Record<string, unknown>, slug: string, trans
 		title: text(raw.title) ?? slug,
 		summary: text(raw.summary),
 		townSlug: text(raw.town_slug) ?? slug,
+		placeId: text(raw.place_id) ?? text(raw.placeId),
 		facts: (raw.facts as PlaceFacts | null | undefined) ?? null,
 		cover: (raw.cover as Media | null | undefined) ?? null,
 		translated,

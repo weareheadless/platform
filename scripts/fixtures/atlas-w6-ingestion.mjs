@@ -7,7 +7,10 @@
  *  - `cover_meta`, `unit_inventory` and `construction_updates` are structured JSON, while the
  *    gallery repeater's `usage_provenance` is JSON-encoded (the platform's documented repeater
  *    limitation);
- *  - tombstones keep the withdrawal flag/date/replacement (+ town_slug when retained);
+ *  - construction updates keep localized caption/alt text on each locale row (null stays null);
+ *  - tombstones merge, so retained town_slug and the withdrawal flag/date/replacement coexist;
+ *  - `place_id` is the additive listings place key when present, with town_slug fallback;
+ *  - price sheet dates and last_activity_at accept both date-only (YYYY-MM-DD) and timestamps;
  *  - media bytes are referenced by `meta.storageKey` only (no source hotlinks).
  *
  * The engine handle exposes the published content-v2 surface only (`site`, `entries`, `entry`,
@@ -100,7 +103,7 @@ export function coverMeta({ storageKey, hash, alt, category = "exterior", source
 	};
 }
 
-export function constructionEntry({ storageKey, order = 0, capturedAt, basis, sourcePage = EVIDENCE.constructionPage }) {
+export function constructionEntry({ storageKey, order = 0, capturedAt, basis, sourcePage = EVIDENCE.constructionPage, caption = null, alt = null }) {
 	return {
 		sha256: `sha-${storageKey}`,
 		mediaId: `media-${storageKey.replace(/\.[a-z0-9]+$/i, "")}`,
@@ -109,6 +112,8 @@ export function constructionEntry({ storageKey, order = 0, capturedAt, basis, so
 		captured_at: capturedAt,
 		captured_at_basis: basis,
 		order,
+		caption,
+		alt,
 		source_page: sourcePage,
 		usage_provenance: USAGE.developer_public,
 	};
@@ -120,6 +125,7 @@ export function sharedFacts(overrides = {}) {
 		source: "srv-content-platform",
 		source_id: "jade",
 		town_slug: "tulum",
+		place_id: null,
 		neighbourhood_slug: "aldea-zama",
 		location_precision: "place",
 		lat: 20.2114,
@@ -182,11 +188,8 @@ function daysAgoDate(days) {
 }
 
 const JADE_SHARED = sharedFacts({
-	construction_updates: [
-		// first_seen is newer but must never advance freshness/last_activity_at.
-		constructionEntry({ storageKey: "jade-obra-received.jpg", order: 1, capturedAt: "2026-12-21T00:00:00Z", basis: "first_seen" }),
-		constructionEntry({ storageKey: "jade-obra-2026-12.webp", order: 0, capturedAt: "2026-12-10T16:00:00Z", basis: "source_modified" }),
-	],
+	source_id: "jade",
+	place_id: "place-tulum-001",
 	cover: coverMedia("jade-facade-cover.webp", "Jade front facade"),
 	cover_meta: coverMeta({
 		storageKey: "jade-facade-cover.webp",
@@ -212,6 +215,17 @@ const JADE_GALLERY_ES = [
 	galleryEntry({ storageKey: "jade-interior-es.webp", hash: "hash-interior-jade-es", alt: null, caption: "Sala", category: "interior", order: 1 }),
 ];
 
+// Construction updates are stored per locale with their localized caption/alt scalar; ES null stays null.
+const JADE_CONSTRUCTION_EN = [
+	// first_seen is newer but must never advance freshness/last_activity_at.
+	constructionEntry({ storageKey: "jade-obra-received.jpg", order: 1, capturedAt: "2026-12-21T00:00:00Z", basis: "first_seen", caption: "Construction, received", alt: "Jade site received" }),
+	constructionEntry({ storageKey: "jade-obra-2026-12.webp", order: 0, capturedAt: "2026-12-10T16:00:00Z", basis: "source_modified", caption: "Construction, December 2026", alt: "Jade under construction" }),
+];
+const JADE_CONSTRUCTION_ES = [
+	constructionEntry({ storageKey: "jade-obra-received.jpg", order: 1, capturedAt: "2026-12-21T00:00:00Z", basis: "first_seen", caption: null, alt: null }),
+	constructionEntry({ storageKey: "jade-obra-2026-12.webp", order: 0, capturedAt: "2026-12-10T16:00:00Z", basis: "source_modified", caption: "Obra, diciembre de 2026", alt: null }),
+];
+
 export function createW6IngestionFixture() {
 	const collections = { listings: [], places: [], signals: [], datasets: [] };
 	const idOf = (tag) => `01W6${tag.toUpperCase().replace(/[^A-Z0-9]/g, "").padEnd(22, "0").slice(0, 22)}`;
@@ -225,10 +239,12 @@ export function createW6IngestionFixture() {
 	// 1. Contract example: bilingual EN/ES pair, shared facts + per-locale copy/media.
 	pushListing("jade-en", "jade", "en", "grp-jade", {
 		...JADE_SHARED,
+		construction_updates: JADE_CONSTRUCTION_EN,
 		...localeFields({ gallery: JADE_GALLERY_EN, title: "Jade", summary: "English summary", brief: "English brief", notices: ["Price list updated"] }),
 	});
 	pushListing("jade-es", "jade-es", "es", "grp-jade", {
 		...JADE_SHARED,
+		construction_updates: JADE_CONSTRUCTION_ES,
 		...localeFields({
 			gallery: JADE_GALLERY_ES,
 			title: "Jade",
@@ -296,6 +312,23 @@ export function createW6IngestionFixture() {
 		});
 		pushListing("firstseen-en", "first-seen-only", "en", "grp-first-seen-only", { ...data, ...localeFields({ title: "First seen only", summary: "Received only", brief: null, notices: [], unit_types: null, financing_plan: null }) });
 	}
+	// 3b. Full timestamp price/activity values remain accepted alongside date-only fields.
+	{
+		const cover = coverMedia("full-ts.webp", "Full timestamp");
+		const data = sharedFacts({
+			source_id: "full-timestamps",
+			price_sheet_date_min: "2026-11-30T12:00:00Z",
+			price_sheet_date_max: "2026-12-15T16:30:00Z",
+			price_sheet_date: "2026-12-15T16:30:00Z",
+			price_date_basis: "drive_modified",
+			last_activity_at: "2026-12-15T16:30:00Z",
+			updated_from_source_at: "2026-12-20T18:00:00Z",
+			construction_updates: null,
+			cover,
+			cover_meta: coverMeta({ storageKey: "full-ts.webp", hash: "hash-full-ts", alt: { en: "Full timestamp", es: null }, capturedAt: "2026-12-10T10:00:00Z" }),
+		});
+		pushListing("fullts-en", "full-timestamps", "en", "grp-full-timestamps", { ...data, ...localeFields({ title: "Full timestamp", summary: "Full timestamp row", brief: null, notices: [], unit_types: null, financing_plan: null }) });
+	}
 
 	// 4. Held: no eligible marketing cover (null cover; then an ineligible cover category).
 	{
@@ -354,6 +387,15 @@ export function createW6IngestionFixture() {
 		withdrawn: true,
 		withdrawn_at: "2026-12-19T10:00:00Z",
 		replacement_source_id: "jade",
+	});
+	// A merged tombstone keeps its own town_slug even when it names a replacement in another town.
+	pushListing("withdrawn4-en", "withdrawn-retained", "en", "grp-withdrawn-retained", {
+		withdrawn: true,
+		withdrawn_at: "2026-12-19T10:00:00Z",
+		replacement_source_id: "jade",
+		town_slug: "playa-del-carmen",
+		availability: "available",
+		title: "Withdrawn retained",
 	});
 
 	// 6. Location precision: place pin, exact pin, none (no pin even if coords leaked), out-of-extent (no pin).
@@ -459,8 +501,8 @@ export function createW6IngestionFixture() {
 
 	// Places + one frozen FX dataset so bundle/town views read like a published site.
 	collections.places.push(
-		{ id: idOf("place-en"), slug: "tulum", locale: "en", translationGroup: "grp-place-tulum", data: { title: "Tulum", summary: "Tulum fixture", town_slug: "tulum", facts: { town: "Tulum", town_slug: "tulum", listings: 10, priced: 8 } } },
-		{ id: idOf("place-es"), slug: "tulum-es", locale: "es", translationGroup: "grp-place-tulum", data: { title: "Tulum", summary: "Tulum fixture ES", town_slug: "tulum", facts: { town: "Tulum", town_slug: "tulum", listings: 10, priced: 8 } } },
+		{ id: idOf("place-en"), slug: "tulum", locale: "en", translationGroup: "grp-place-tulum", data: { title: "Tulum", summary: "Tulum fixture", town_slug: "tulum", place_id: "place-tulum-001", facts: { town: "Tulum", town_slug: "tulum", listings: 10, priced: 8 } } },
+		{ id: idOf("place-es"), slug: "tulum-es", locale: "es", translationGroup: "grp-place-tulum", data: { title: "Tulum", summary: "Tulum fixture ES", town_slug: "tulum", place_id: "place-tulum-001", facts: { town: "Tulum", town_slug: "tulum", listings: 10, priced: 8 } } },
 	);
 	collections.datasets.push({
 		id: idOf("dataset-fx"),

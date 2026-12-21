@@ -59,7 +59,12 @@ const site = { locales: ["en", "es"], defaultLocale: "en" };
 	eq(listing.brief, "English brief");
 	eq(listing.notices, ["Price list updated"]);
 	eq(listing.townSlug, "tulum");
+	eq(listing.placeId, "place-tulum-001");
 	eq(listing.neighbourhood, "aldea-zama");
+	eq(model.formatDate("2026-12-15", "en"), "15 Dec 2026", "date-only renders in UTC, never a day earlier in Americas timezones");
+	eq(model.formatDate("2026-12-15", "es"), "15 dic 2026", "date-only ES renders in UTC");
+	eq(model.datePart("2026-12-15"), "2026-12-15");
+	eq(model.datePart("2026-12-15T00:30:00Z"), "2026-12-15", "full timestamp reduces to its UTC calendar date");
 	eq(listing.neighbourhoodSlug, "aldea-zama");
 	eq(listing.locationPrecision, "place");
 	eq([listing.lat, listing.lng], [20.2114, -87.4298]);
@@ -95,6 +100,10 @@ const site = { locales: ["en", "es"], defaultLocale: "en" };
 	eq(listing.construction[0].image.meta?.storageKey, "jade-obra-2026-12.webp");
 	eq(listing.construction[1].basis, "first_seen");
 	eq(listing.construction[1].image.meta?.storageKey, "jade-obra-received.jpg");
+	eq(listing.construction[0].caption, "Construction, December 2026");
+	eq(listing.construction[0].alt, "Jade under construction");
+	eq(listing.construction[1].caption, "Construction, received");
+	eq(listing.construction[1].alt, "Jade site received");
 	eq(listing.construction[0].sourcePage, EVIDENCE.constructionPage);
 	ok(listing.construction[0].usageProvenance && typeof listing.construction[0].usageProvenance === "object", "construction usage_provenance is structured, not a string");
 
@@ -142,6 +151,17 @@ const site = { locales: ["en", "es"], defaultLocale: "en" };
 	eq(listing.cover?.alt, undefined, "null ES cover alt stays null, never English");
 	eq(listing.cover?.caption, undefined, "null ES cover caption stays null, never English");
 	eq(listing.coverMeta?.alt, { en: "Jade facade", es: null });
+	eq(listing.construction.map((entry) => entry.caption), ["Obra, diciembre de 2026", null], "ES construction captions stay localized and null stays null");
+	eq(listing.construction.map((entry) => entry.alt), [null, null], "ES construction alt null never falls back to English");
+	// A structured {en, es} construction caption/alt pair picks only the requested locale too.
+	{
+		const pairs = rawRow("jade", "en").data.construction_updates.map((entry) => ({ ...entry, caption: { en: "Object caption", es: null }, alt: { en: "Object alt", es: null } }));
+		const objEn = model.normalizeListing({ ...rawRow("jade", "en").data, construction_updates: pairs }, "obj-en", true, "en", NOW);
+		const objEs = model.normalizeListing({ ...rawRow("jade", "es").data, construction_updates: pairs }, "obj-es", true, "es", NOW);
+		eq(objEn.construction[0].caption, "Object caption");
+		eq(objEn.construction[0].alt, "Object alt");
+		eq([objEs.construction[0].caption, objEs.construction[0].alt], [null, null], "structured ES null caption/alt never falls back to EN");
+	}
 	eq(listing.gallery.map((media) => media.meta?.storageKey), ["jade-facade-cover.webp", "jade-interior-es.webp"]);
 	eq(listing.gallery.map((media) => media.alt ?? null), [null, null]);
 	eq(listing.gallery.map((media) => media.caption ?? null), [null, "Sala"]);
@@ -160,13 +180,27 @@ const site = { locales: ["en", "es"], defaultLocale: "en" };
 	const cameraRaw = rawRow("camera-only", "en");
 	const camera = model.normalizeListing(cameraRaw.data, cameraRaw.slug, true, "en");
 	const cameraAt = cameraRaw.data.construction_updates.find((entry) => entry.captured_at_basis === "camera").captured_at;
-	eq(camera.lastActivityAt, cameraAt, "camera construction advances last activity over old price date");
+	eq(camera.lastActivityAt, model.datePart(cameraAt), "camera construction advances last activity over old price date as a date-only value");
 	eq(camera.freshness, "fresh", "camera evidence yields fresh listing");
 
 	const firstSeenRaw = rawRow("first-seen-only", "en");
 	const firstSeen = model.normalizeListing(firstSeenRaw.data, firstSeenRaw.slug, true, "en");
 	eq(firstSeen.lastActivityAt, firstSeenRaw.data.price_sheet_date_max, "first_seen construction never advances activity");
 	eq(firstSeen.freshness, "expired", "old price + first_seen only stays expired despite recent source update");
+
+	// Full timestamp inputs are accepted alongside date-only fields; activity reduces to its date.
+	const fullRaw = rawRow("full-timestamps", "en");
+	const full = model.normalizeListing(fullRaw.data, fullRaw.slug, true, "en", NOW);
+	eq(full.priceSheetDateMin, "2026-11-30T12:00:00Z");
+	eq(full.priceSheetDateMax, "2026-12-15T16:30:00Z");
+	eq(full.lastActivityAt, "2026-12-15", "full timestamp last_activity_at reduces to a date-only value");
+	eq(full.freshness, "fresh", "full timestamp evidence derives freshness");
+	eq(full.priceDateBasis, "drive_modified");
+	eq(model.formatDate(full.priceSheetDateMax, "en"), "15 Dec 2026");
+	// Date-only jade values render the exact calendar day in this server timezone (EST/Cancun).
+	const jadeEn = model.normalizeListing(rawRow("jade", "en").data, "jade", true, "en", NOW);
+	eq(model.formatDate(jadeEn.priceSheetDateMax, "en"), "15 Dec 2026", "date-only price sheet max never shifts a day earlier");
+	eq(model.formatDate(jadeEn.priceSheetDateMin, "es"), "30 nov 2026", "date-only price sheet min renders the exact day in ES");
 }
 
 // 4. Unknowns stay null; deprecated price_sheet_date is never preferred on contract rows; invalid availabilities dropped.
@@ -244,7 +278,7 @@ const site = { locales: ["en", "es"], defaultLocale: "en" };
 	eq(rowOf("precision-none")?.location.noPinNote, "No coordinates: listed without a pin");
 	eq(rowOf("out-of-extent")?.location.precision, "area");
 	eq(rowOf("out-of-extent")?.location.noVerifiedRooftop, true);
-	ok(!view.population.some((row) => ["held-nophoto", "held-badcover", "withdrawn-listing", "withdrawn-notown", "withdrawn-replacement"].includes(row.slug)), "explore population excludes held and withdrawn rows from counts/pins");
+	ok(!view.population.some((row) => ["held-nophoto", "held-badcover", "withdrawn-listing", "withdrawn-notown", "withdrawn-replacement", "withdrawn-retained"].includes(row.slug)), "explore population excludes held and withdrawn rows from counts/pins");
 	ok(view.population.some((row) => row.slug === "legacy-row"), "explore population keeps the legacy row");
 }
 
@@ -252,16 +286,20 @@ const site = { locales: ["en", "es"], defaultLocale: "en" };
 {
 	const en = await data.bundle("en");
 	const slugs = new Set(en.listings.map((row) => row.slug));
-	for (const present of ["jade", "legacy-row", "stale-stored", "camera-only", "first-seen-only", "precision-place", "precision-exact", "precision-none", "out-of-extent", "sold-out", "delivered", "nulls"]) {
+	for (const present of ["jade", "legacy-row", "stale-stored", "camera-only", "first-seen-only", "full-timestamps", "precision-place", "precision-exact", "precision-none", "out-of-extent", "sold-out", "delivered", "nulls"]) {
 		ok(slugs.has(present), `EN bundle includes ${present}`);
 	}
-	for (const absent of ["held-nophoto", "held-badcover", "withdrawn-listing", "withdrawn-notown", "withdrawn-replacement"]) {
+	for (const absent of ["held-nophoto", "held-badcover", "withdrawn-listing", "withdrawn-notown", "withdrawn-replacement", "withdrawn-retained"]) {
 		ok(!slugs.has(absent), `EN bundle excludes held/withdrawn ${absent}`);
 	}
 	const legacy = en.listings.find((row) => row.slug === "legacy-row");
 	ok(legacy && legacy.freshness === "fresh" && legacy.cover === null && !legacy.held && !legacy.withdrawn, "legacy W2/W4 row without contract markers stays listed with legacy freshness");
 	eq([legacy?.locationPrecision, legacy?.lat, legacy?.lng], [null, 20.19, -87.46], "legacy row without location_precision keeps existing coordinate/pin behaviour");
 	ok(en.datasets.has("fx") && model.fxOf(en.datasets.get("fx"))?.rates.MXN === 19.8474, "the single FX dataset snapshot is read unchanged");
+	eq(en.listings.find((row) => row.slug === "jade")?.placeId, "place-tulum-001");
+	eq(data.placeOf(en, "place-tulum-001")?.slug, "tulum", "place_id resolves the published place");
+	eq(data.placeOf(en, "unknown-place-id", "tulum")?.slug, "tulum", "place lookup falls back to the town slug");
+	eq(legacy?.placeId, null, "legacy row without place_id keeps slug fallback");
 	eq(en.listings.find((row) => row.slug === "sold-out")?.availability, "sold_out");
 	eq(en.listings.find((row) => row.slug === "delivered")?.availability, "delivered");
 	eq(en.listings.find((row) => row.slug === "delivered")?.delivery, "delivered");
@@ -270,7 +308,7 @@ const site = { locales: ["en", "es"], defaultLocale: "en" };
 	const es = await data.bundle("es");
 	const esSlugs = new Set(es.listings.map((row) => row.slug));
 	ok(esSlugs.has("jade-es"), "ES bundle has jade-es");
-	ok(!esSlugs.has("held-nophoto") && !esSlugs.has("held-badcover") && !esSlugs.has("withdrawn-listing-es") && !esSlugs.has("withdrawn-notown") && !esSlugs.has("withdrawn-replacement"), "ES bundle excludes held/withdrawn rows");
+	ok(!esSlugs.has("held-nophoto") && !esSlugs.has("held-badcover") && !esSlugs.has("withdrawn-listing-es") && !esSlugs.has("withdrawn-notown") && !esSlugs.has("withdrawn-replacement") && !esSlugs.has("withdrawn-retained"), "ES bundle excludes held/withdrawn rows");
 	const jadeEs = es.listings.find((row) => row.slug === "jade-es");
 	eq([jadeEs?.brief, jadeEs?.unitTypes, jadeEs?.financingPlan, jadeEs?.notices, jadeEs?.cover?.alt], [null, null, null, [], undefined]);
 	eq(es.translatedListings, es.listings.filter((row) => row.translated).length, "ES translated count excludes held/withdrawn visible rows");
@@ -281,11 +319,11 @@ const site = { locales: ["en", "es"], defaultLocale: "en" };
 	const rows = await sitemap.collectionSitemapData("listings", site);
 	const slugs = new Set(rows.rows.map((row) => row.slug));
 	ok(slugs.has("jade") && slugs.has("jade-es") && slugs.has("legacy-row") && slugs.has("sold-out") && slugs.has("delivered"), "sitemap keeps published, legacy and non-withdrawn availability rows");
-	for (const absent of ["held-nophoto", "held-badcover", "withdrawn-listing", "withdrawn-listing-es", "withdrawn-notown", "withdrawn-replacement"]) {
+	for (const absent of ["held-nophoto", "held-badcover", "withdrawn-listing", "withdrawn-listing-es", "withdrawn-notown", "withdrawn-replacement", "withdrawn-retained"]) {
 		ok(!slugs.has(absent), `sitemap excludes ${absent}`);
 	}
 	const xml = sitemap.renderCollectionSitemapPage("listings", rows.rows, rows.rows, "https://example.test", site);
-	ok(xml.includes("/listings/jade") && !/held-nophoto|held-badcover|withdrawn-listing|withdrawn-notown|withdrawn-replacement/.test(xml), "rendered sitemap has jade and no held/withdrawn slugs");
+	ok(xml.includes("/listings/jade") && !/held-nophoto|held-badcover|withdrawn-listing|withdrawn-notown|withdrawn-replacement|withdrawn-retained/.test(xml), "rendered sitemap has jade and no held/withdrawn slugs");
 }
 
 // 8. Direct detail: held -> 404/null, withdrawn -> 410 marker with town; sold_out/delivered stay normal.
@@ -304,6 +342,8 @@ const site = { locales: ["en", "es"], defaultLocale: "en" };
 	ok(noTown && "withdrawn" in noTown && noTown.townSlug === null, "tombstone without retained town slug or replacement still answers withdrawn page");
 	const replacementTown = await data.listing("withdrawn-replacement", "en");
 	ok(replacementTown && "withdrawn" in replacementTown && replacementTown.townSlug === "tulum" && replacementTown.replacementSourceId === "jade", "tombstone without retained town slug links to replacement's town");
+	const retainedTown = await data.listing("withdrawn-retained", "en");
+	ok(retainedTown && "withdrawn" in retainedTown && retainedTown.townSlug === "playa-del-carmen" && retainedTown.replacementSourceId === "jade", "merged tombstone keeps its own town_slug, not the replacement's town");
 
 	for (const slug of ["sold-out", "delivered"]) {
 		const own = await data.listing(slug, "en");
