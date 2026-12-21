@@ -55,9 +55,9 @@ tenants (§3). An optional `X-Headless-Tenant` must match when present.
   path, records per-item results, and enqueues media work. A crash is recovered by the existing
   every-minute cron sweep (`apps/web/worker.mjs:73`) re-enqueueing expired batch leases.
 - **Media worker (`ingest-media`):** fetches allowed HTTPS originals or reads directly uploaded
-  staging bytes, verifies SHA-256, dedupes per site, uploads into the site's media library, and
-  attaches references. Retries are scheduled by re-enqueueing with a delay (the queue's own
-  delivery delay), capped at 24 hours (§7).
+  intake bytes from the receiving site's own R2 bucket, verifies SHA-256, dedupes per site,
+  uploads into the site's media library, and attaches references. Retries are scheduled by
+  re-enqueueing with a delay (the queue's own delivery delay), capped at 24 hours (§7).
 - **Per-site write path:** the dashboard already has the generic site-to-CMS path used by
   content delivery: it resolves `sites` by `siteId`, takes the site's sealed `mcp_token` from the
   site row (`siteMcpToken`, `apps/web/src/lib/sites.ts:276`) and calls that one site's own
@@ -280,19 +280,24 @@ Field rules:
   `locationPrecision`; if `lat`/`lng` are present without one, the item is invalid rather than
   inferred. `none` requires null coordinates. An exact location is only what the source
   explicitly states; the platform never infers one.
-- `availability` is `available | reserved | sold | sold_out | delivered`, or `null` when not
-  evidenced. Unit-level values (`available`, `reserved`, `sold`) and project-level values
-  (`available`, `sold_out`, `delivered`) stay in their scope; `null` is never presented as
-  available. `sold_out` and `delivered` are **not** withdrawals: they stay `200` and carry their
-  status. Withdrawal is only the lifecycle flag (§6).
+- `availability` at listing level is **only** `available | sold_out | delivered | null`.
+  `reserved` and `sold` exist **only** inside `unit_inventory`; a listing-level `reserved` or
+  `sold` is invalid (`invalid_listing_availability`). Meanings: `available` when at least one
+  unit is evidenced available in the current sheet, or the source states it at project level;
+  `sold_out` when every unit is evidenced sold, or the source states it; `delivered` only when
+  the source states delivery; otherwise `null`. `null` is never presented as available.
+  `sold_out` and `delivered` are **not** withdrawals: they stay `200` and carry their status.
+  Withdrawal is only the lifecycle flag (§6).
 - `media` is the ordered marketing/typed media list. Every entry carries:
   `kind` (`property | unit | floor_plan | document | video`; day one accepts `property` and
   `floor_plan` only; `unit` and `video` come later; `document` is never accepted),
   `category` (`construction | showroom | interior | exterior | amenity | floor_plan | render`),
   `is_real_estate` (boolean), `score` (number), `rank` (positive integer), `captured_at`
   (UTC RFC 3339), edge dimensions, `mime`, `order`, `sha256`, `source_page`,
-  `usage_provenance`, and `caption`/`alt` objects with `en` and `es` values (values may be
-  null, keys present). `category` is one of `showroom | render | interior | exterior | amenity`
+  `usage_provenance`, and `caption`/`alt` objects with `en` and `es` keys (values may be null,
+  keys present; **Spanish `alt` and `caption` may arrive null** because source vision is
+  English-only today and that is valid; the platform never translates or infers either).
+  `category` is one of `showroom | render | interior | exterior | amenity`
   for marketing `property` media, or `floor_plan` for `kind: "floor_plan"`. The source never
   sends `document`, `other`, or `is_real_estate: false`; the platform rejects those media
   entries (`media_category_not_allowed`, `media_not_real_estate`). `construction` belongs only
@@ -310,7 +315,7 @@ Field rules:
   `sha256`. A media entry with no public original (URL or direct upload) and no provenance does
   not ship at all; there are no placeholder images. EN/ES alt and caption come only from the
   source's vision step (or the source's reviewed metadata); the platform never infers or
-  machine-translates a missing one.
+  machine-translates a missing one, and a null Spanish value stays null.
 - `constructionUpdates` is a separate ordered array per listing of `category: "construction"`,
   `is_real_estate: true` media entries with the same identity/media/provenance fields and a
   **required** `captured_at`. They are never part of `media[]`/gallery/cover; they are stored
@@ -533,11 +538,11 @@ and dimensions. Captions and alt text come only from the source's vision step; m
 translations stay null and are never inferred.
 
 **Freshness field `last_activity_at`:** the platform stores an indexed listing field
-`last_activity_at` = max of the listing's price observation date(s) (the latest of
-`price_sheet_date_min`/`price_sheet_date_max`, using the max bound), the newest
-`constructionUpdates[].captured_at`, and `updated_from_source_at`. A newer construction update
-or a new price observation advances it; it is recomputed on every accepted replace/patch from
-the merged listing facts (null when none of the inputs is dated).
+`last_activity_at` = **max of `price_sheet_date_max` and the newest
+`constructionUpdates[].captured_at`** only. `updated_from_source_at` stays its own field and
+does **not** count as activity. A newer construction update or a new price observation advances
+it; it is recomputed on every accepted replace/patch from the merged listing facts (null when
+neither input is dated).
 
 **Coverage and display holds:** the platform stores and publishes the data; it does not hide
 or hold a listing for missing photos. A consumer may hide a listing with no eligible marketing
@@ -576,11 +581,14 @@ no-photo state.
   `image/jpeg|png|webp|avif`, 20 s connect/read timeout. SSRF checks run before connect.
 - **Direct upload (equivalent path, kept):** `PUT /api/ingest/v1/media/{sha256}` with
   `X-Headless-Site`, `Authorization`, `Content-Type` image/* and raw bytes streams to a
-  content-addressed staging key in the platform evidence bucket scoped to the site
-  (`sites/<siteId>/ingest-media/<sha256>`); the worker hashes while streaming, rejects a
-  mismatch (`422 media_hash_mismatch`), accepts at most 16 MiB, and makes `HEAD` answer presence.
-  Replaying the same PUT is idempotent. A later accepted item references the `sha256` with the
-  same provenance/order/metadata requirements as a URL entry. No fetch is needed for these.
+  content-addressed intake key in the **receiving site's own R2 bucket** (its media-library
+  bucket, site-scoped `ingest-intake/<sha256>` prefix, reached through that site's own Worker);
+  never a shared platform bucket. The worker hashes while streaming, rejects a mismatch
+  (`422 media_hash_mismatch`), accepts at most 16 MiB, and makes `HEAD` answer presence.
+  Replaying the same PUT is idempotent. Unreferenced intake bytes are GC'd after 14 days; a
+  later accepted item references the `sha256` with the same provenance/order/metadata
+  requirements as a URL entry and the bytes join that site's media library. No fetch is needed
+  for these.
 - **Async after acceptance:** content acceptance never waits on media. Media jobs are queued per
   accepted item/hash; retries use exponential backoff with jitter (roughly 1 m, 5 m, 15 m, 1 h,
   4 h, 12 h; honour `Retry-After`; per-origin host concurrency cap 4 and rate ~4 requests/s
@@ -637,8 +645,10 @@ Dated records are first-class evidence, not just the current CMS state:
   for every tenant; objects isolated by `sites/<siteId>/` prefix, never cross-site keys):
   immutable canonical JSON of each accepted revision/event at
   `sites/<siteId>/<source>/<yyyy>/<mm>/<semanticHash>.json`, raw accepted batch envelopes under
-  `sites/<siteId>/<source>/batches/<batchId>.json`, failed/rejected batch bodies under the same
-  isolated prefix, and direct-upload staging bytes at `sites/<siteId>/ingest-media/<sha256>`.
+  `sites/<siteId>/<source>/batches/<batchId>.json`, and failed/rejected batch bodies under the
+  same isolated prefix. This bucket holds **JSON evidence only**; no media bytes and no media
+  staging/intake bytes are ever placed in a shared platform bucket. Media bytes and any
+  intake/staging live in the receiving site's own R2 bucket (`<siteId>-media`), never here.
   Nothing in the bucket is public; no route serves it directly.
 - **What evidence means:** every accepted revision (content, media-only or tombstone) keeps its
   own dated, immutable record with source, external id, revision, semantic/content hash,
@@ -657,8 +667,9 @@ Dated records are first-class evidence, not just the current CMS state:
   - Raw batch envelopes and per-item result rows: 13 months for idempotency/audit, then purged
     (canonical accepted evidence remains under the point above). Failed/rejected raw bodies:
     90 days.
-  - Site media-library bytes: life of the site until unreferenced-GC (§7) or site deletion.
-  - Staging direct-upload bytes never referenced: 14 days, then GC.
+  - Site media-library bytes, intake and unreferenced staging: life of the site in the site's
+    own R2 bucket until unreferenced-GC (§7) or site deletion. Never referenced intake bytes:
+    14 days in that same site bucket, then GC.
   - All retention values are shell constants, identical for every tenant; no per-tenant flag.
 
 ## 10. Exact additive schema changes (generic, same for every site)
@@ -681,16 +692,21 @@ when unknown — never `0`/empty):
 | `source` | string, indexed | source key (e.g. `srv-content-platform`); identity is `(source, source_id)` per locale, with `slug` = source_id per locale. Existing `source_id` stays. |
 | `neighbourhood_slug` | string, indexed | normalised neighbourhood within `town_slug`; nullable |
 | `location_precision` | select `place \| exact \| none`, indexed | precision of any coordinates; null only when no precision was supplied (then coordinates null/invalid) |
-| `availability` | select `available \| reserved \| sold \| sold_out \| delivered`, indexed | evidenced availability only; null unknown; never `withdrawn` (see lifecycle) |
+| `availability` | select `available \| sold_out \| delivered`, indexed | listing-level evidenced availability only; `reserved`/`sold` exist only in `unit_inventory` and are invalid here; null unknown; never `withdrawn` (see lifecycle) |
 | `withdrawn` | boolean, indexed (default `false` for existing rows) | withdrawal tombstone lifecycle; true answers 410 |
 | `withdrawn_at` | datetime | when withdrawal was accepted; null otherwise |
 | `replacement_source_id` | string | optional unique verified replacement external id; null otherwise (no redirect) |
-| `price_sheet_date_min`, `price_sheet_date_max` | datetime (YYYY-MM-DD), indexed | listing-level observed price date bound; kept alongside per-unit dates |
+| `price_sheet_date_min`, `price_sheet_date_max` | datetime (YYYY-MM-DD), indexed | listing-level observed price date bounds; front reads min/max; kept alongside per-unit dates |
 | `price_date_basis` | string | `printed \| drive_modified \| first_seen` for the listing-level bound(s); per-unit basis in `unit_inventory` |
-| `unit_inventory` | json | per-unit/type inventory with unit type, bedrooms, bathrooms, size, price, currency, per-unit `sheetDate`/`sheetDateBasis`, availability; null when unstated |
+| `unit_inventory` | json | per-unit/type inventory with unit type, bedrooms, bathrooms, size, price, currency, per-unit `sheetDate`/`sheetDateBasis`, availability (`available \| reserved \| sold` or null); null when unstated |
 | `notices` | json, translatable | source-stated notices per locale (list of strings); null when none |
 | `construction_updates` | json, shared | ordered construction update references with date and media identity: `{sha256, mediaId?, storageKey?, category:"construction", captured_at, order, source_page, usage_provenance}`; null when none; outside gallery/cover |
-| `last_activity_at` | datetime, indexed | max of price observation date (`price_sheet_date_max`), newest `construction_updates[].captured_at` and `updated_from_source_at`; recomputed on every accepted write; null when none is dated |
+| `last_activity_at` | datetime, indexed | max of `price_sheet_date_max` and newest `construction_updates[].captured_at` only; `updated_from_source_at` does **not** count; recomputed on every accepted write; null when neither is dated |
+
+**Superseded field:** the old `price_sheet_date` is deprecated. It is still written equal to
+`price_sheet_date_max` when that is known (and null otherwise) so existing readers do not break,
+and it is marked deprecated in the seed schema/docs; new consumers (including the front) read
+`price_sheet_date_min` / `price_sheet_date_max` (or `price_sheet_date_max` and `price_date_basis`).
 
 **Existing field extensions:**
 
@@ -728,17 +744,17 @@ gets the added indexed fields in the same build.
   withdrawn rows. A generic withdrawn gate (engine/site Worker) answers 410 for a declared
   collection detail route whose resolved row is withdrawn, with a localized page and link to
   the town/place page; no redirects. `sold_out` and `delivered` rows remain normal 200 responses.
-- `places`, `signals`, `datasets`: the API's `collection` scope is `listings` first; `places`
-  can be enabled with its existing `town_slug` key without a tenant flag; `signals`/`datasets`
-  are later and use the same envelope/identity rules. No Atlas/REAI-specific field or branch.
+- `places`, `signals`, `datasets`: the first build covers **`listings` only**; `places` come
+  later with the same envelope keyed by its existing `town_slug`, then `signals`/`datasets`.
+  No tenant flag; no Atlas/REAI-specific field or branch.
 
 ## 11. Dry-run and source-side, consumer-side split
 
 | Owner | Work |
 | --- | --- |
-| **Platform (A)** | `/api/ingest/v1/*` routes on the dashboard Worker; source credentials/registry rows and allow-list enforcement; D1 migrations and evidence tables; R2 evidence bucket and staging; `wh-site-jobs` `ingest-batch` / `ingest-media` kinds with lease recovery, retries, throttles, backfill resume; site MCP content adapter writing live published listings and media via site media library; hash verification/dedupe/SSRF/limits; additive seed schema/indexes and schema-sync; content-v2/engine withdrawal behaviour; internal evidence read/citation; docs and tests; no per-tenant config. |
-| **Source / pipeline lead (B)** | Emit batches from `/srv/content-platform/mcp`: `dev_slug` + unified positive integer revision per slug (content, media-only, tombstone), paired EN/ES full replacement (or field patches where needed); day-one fields; `price_sheet_date_min/max` + basis and per-unit dates; static.casamigo.net `/property-images/` URLs + sha256/dimensions/mime/order/cover_index/EN-ES captions+alt/source_page/captured_at/usage_provenance; source vision classification per media (`category`, `is_real_estate`, `score`, `rank`, `captured_at`), never sending document/other/false real-estate; `constructionUpdates[]` with required date; explicit withdrawal tombstones (with optional verified replacement); weekly reconcile digest; drip client default dry-run, refusing live writes from test processes, with named `siteId`; ensure source-side review/provenance/public-path delivery for new listings (existing scanner/selector gaps recorded in open questions); use direct upload where a public original is unavailable. |
-| **Consumer / Atlas lead (C)** | Read the generic `listings` / `places` collections through `content-v2` (no special API or per-site config); map day-one fields; render `availability` (`sold_out`, `delivered` stay 200); answer withdrawn listings with the localized 410 page (engine gate where supplied); render local media via `/_image` responsive srcset, never hotlink; show no-photo state honestly; derive display holds / "awaiting photos" in the front from the absence of a cover (the platform does not hide listings); show construction updates from `construction_updates` outside the gallery; cite dated evidence where used; W6 adapter cutover after disposable-site proof. |
+| **Platform (A)** | `/api/ingest/v1/*` routes on the dashboard Worker; source credentials/registry rows and allow-list enforcement; D1 migrations and evidence tables; platform evidence JSON bucket; `wh-site-jobs` `ingest-batch` / `ingest-media` kinds with lease recovery, retries, throttles, backfill resume; site MCP content adapter writing live published listings and media via site media library/R2 (site-scoped intake, never shared bucket); hash verification/dedupe/SSRF/limits; additive seed schema/indexes and schema-sync (incl. deprecated `price_sheet_date` = max); content-v2/engine withdrawal behaviour; internal evidence read/citation; docs and tests; no per-tenant config. |
+| **Source / pipeline lead (B)** | Emit batches from `/srv/content-platform/mcp`: `dev_slug` + unified positive integer revision per slug (content, media-only, tombstone), paired EN/ES full replacement (or field patches where needed); day-one fields; `price_sheet_date_min/max` + basis and per-unit dates; static.casamigo.net `/property-images/` URLs + hashes **of the bytes actually served**/dimensions/mime/order/cover_index/EN-ES captions+alt (Spanish may be null)/source_page/captured_at/usage_provenance; source vision classification per media (`category`, `is_real_estate`, `score`, `rank`, `captured_at`), never sending document/other/false real-estate; `constructionUpdates[]` with required date; explicit withdrawal tombstones (with optional verified replacement); weekly reconcile digest; drip client default dry-run, refusing live writes from test processes, with named `siteId`; source-side dependencies for new listings recorded in §13/Q2; use direct upload into the site's intake only where a public original is unavailable. |
+| **Consumer / Atlas lead (C)** | Read the generic `listings` collection through `content-v2` (no special API or per-site config; `places` later); map day-one fields; listing-level `availability` (`sold_out`, `delivered` stay 200; reserved/sold only in `unit_inventory`); read `price_sheet_date_min/max` (not the deprecated `price_sheet_date`); answer withdrawn listings with the localized 410 page (engine gate where supplied); render local media via `/_image` responsive srcset, never hotlink; show no-photo state honestly; derive display holds / "awaiting photos" in the front from the absence of a cover (the platform does not hide listings); show construction updates from `construction_updates` outside the gallery; handle null Spanish alt/caption; cite dated evidence where used; W6 adapter proven against the disposable site before the first live drip. |
 
 ## 12. Test plan on a disposable tenant
 
@@ -762,10 +778,15 @@ tenant, and a second credential **not** allowed for it. Delete the throwaway sit
 5. **Locale pairing:** EN/ES rows share `translation_group` and `source_id` under `source`;
    shared facts identical; copy differs per locale; null copy stays null; public reads per
    locale; sitemap hreflang pairs; no machine translation invented.
-6. **Day-one fields and prices/dates/location:** all fields round-trip; `price_sheet_date_min/
-   max` + basis and per-unit dates retained; unknown null not 0; `place` precision with a place
-   pin accepted, coordinates without precision invalid, no coordinates → `none`, no inferred
-   exact location; `sold_out` and `delivered` remain 200 with status.
+6. **Day-one fields and prices/dates/location/freshness:** all fields round-trip;
+   `price_sheet_date_min/max` + basis and per-unit dates retained; `price_sheet_date` kept equal
+   to `price_sheet_date_max` and marked deprecated; unknown null not 0; `place` precision with a
+   place pin accepted, coordinates without precision invalid, no coordinates → `none`, no
+   inferred exact location; listing-level `availability` accepts only `available|sold_out|
+   delivered|null`, rejecting listing-level `reserved`/`sold`; `sold_out` and `delivered` remain
+   200 with status; `last_activity_at` = max(`price_sheet_date_max`, newest construction
+   `captured_at`) only, ignoring `updated_from_source_at`; a later revision overwrites
+   source-owned fields and the overwrite is recorded in evidence.
 7. **Withdrawal:** higher-revision `withdrawn:true` → 410 in both locales with localized page
    and town/place link; no redirect; removed from sitemaps and `entries`; replay no-op; stale
    withdraw no-op; newer un-withdraw restores 200 and sitemap; replacement id only links when
@@ -782,8 +803,9 @@ tenant, and a second credential **not** allowed for it. Delete the throwaway sit
    from showroom/render/exterior; `floor_plan` accepted as typed media and unused in gallery;
    `constructionUpdates[]` stored outside gallery with required captured_at/category and
    references in `construction_updates`; `last_activity_at` advances on a new price date or
-   newer construction date; EN/ES captions/alt only from source (no inference); batch coverage
-   counts `withCover`/`awaitingPhotos`.
+   newer construction date only; EN/ES captions/alt only from source (Spanish may be null, no
+   inference/translation); batch coverage counts `withCover`/`awaitingPhotos`; direct upload
+   intake bytes live in the receiving site's R2, not a shared platform bucket.
 9. **Drip/backfill/limits/dry run:** > 50 items or > 1,000 media or > 4 MiB rejected; second
    batch within rolling hour `429` with `Retry-After`; replay not counted; backfill allows 200
    items/8k media under throttle and one active batch; per-host concurrency/backoff on
@@ -796,11 +818,13 @@ tenant, and a second credential **not** allowed for it. Delete the throwaway sit
 11. **Evidence and citation:** accepted revisions/tombstones are immutable dated rows/objects;
     internal evidence read returns the dated record for the right tenant and refuses another;
     content job can cite the evidence id/hash/as-of; retention jobs purge only expired batch
-    bodies/failed/staging and preserve site-life evidence; site deletion purges site data and
-    evidence after the stated window.
-12. **End-to-end:** a small named live batch writes a generic bilingual listing with local
-    media through the site's normal EmDash content path; second run is no-op; the site's public
-    content-v2 reads and sitemap reflect it; no customer site touched.
+    bodies/failed media staging in the site's own bucket and preserve site-life evidence; site
+    deletion purges site data and evidence after the stated window.
+12. **End-to-end gate:** disposable-tenant proof plus the Atlas W6 adapter proven against that
+    disposable site (staging is owner-approved; production is a separate approval); a small
+    named live batch writes a generic bilingual listing with local media through the site's
+    normal EmDash content path; second run is no-op; the site's public content-v2 reads and
+    sitemap reflect it; no customer site touched.
 
 ## 13. Source readiness audit (pipeline lead, 2026-12-21)
 
@@ -846,18 +870,25 @@ The pipeline lead confirmed the owner's decisions and reported the following aud
    (all folder images, reviewed marketing selection, construction updates, bilingual vision
    metadata) depends on the owner lifting that hold. The platform does not lift it and does not
    infer or fill missing classifications.
+4. **Source-side dependencies block covers for NEW listings only; the Tulum backfill can go
+   ahead.** The four recorded gaps — automatic public delivery for newly processed images, the
+   selector still allowing floor plans, English-only vision captions (Spanish alt/caption may
+   arrive null), and the scanner spend hold — are source-side dependencies for new-listing
+   covers. Listings without a verified cover still ingest and are counted as awaiting photos, so
+   the indexed Tulum backfill (with strict hash verification and the source sending hashes of
+   the bytes actually served) is not blocked by those gaps.
 
 ## 14. Cost sizing (order of magnitude)
 
 Assumptions: a backfill of ~790 listings × 2 locales ≈ 1,580 listing rows, 15–30k images at
 ~200–500 KB or ~0.2–1 MB each, a handful of revisions and one weekly reconcile.
 
-- **Site R2 media:** 15–30k images × 200–500 KB ≈ 3–15 GB at $0.015/GB-month ≈ **$0.05–0.25/month**
-  (plus staging copy during backfill if direct uploads are used, up to ~2× temporarily). R2
+- **Site R2 media and short-lived intake:** 15–30k images × 200–500 KB ≈ 3–15 GB in each
+  receiving site's own R2 at $0.015/GB-month ≈ **$0.05–0.25/month** (plus a temporary copy for
+  direct uploads under the same site bucket, up to ~2× during backfill and 14-day GC). R2
   Class A uploads 15–30k/month and reads from `/_image` are small; no egress charge from R2.
-- **Platform staging/evidence R2:** raw batch JSON + canonical revision JSON is small (tens of
-  MB); direct-upload staging only while unreferenced (14-day GC). Under **$0.05/month** for
-  evidence; staging temporary.
+- **Platform evidence R2:** raw batch JSON + canonical revision JSON is small (tens of MB)
+  under **$0.05/month**. JSON evidence only; no media/staging bytes in the platform bucket.
 - **D1:** 1,580 listing rows + ~30k media/evidence metadata rows + batch results ≈ tens of MB
   to ~100 MB; within a D1 paid-plan included storage allowance (beyond inclusion $0.75/GB-month);
   requests mostly on the existing Worker plan. Estimate **well under $1/month** unless retained
@@ -870,7 +901,7 @@ Assumptions: a backfill of ~790 listings × 2 locales ≈ 1,580 listing rows, 15
 
 ## 15. Open questions
 
-1. **Source coverage and readiness (pipeline lead):** audit 2026-12-21: 144/145 Tulum and
+1. **Source coverage and full readiness (pipeline lead):** audit 2026-12-21: 144/145 Tulum and
    431/791 overall eligible stored cover candidates; exact byte match on public wire path
    130/145 Tulum and 349/791 overall, not full bilingual readiness. Under strict verification
    ~15 Tulum covers would fail until the source sends the hash of the served bytes (source-side
@@ -878,32 +909,19 @@ Assumptions: a backfill of ~790 listings × 2 locales ≈ 1,580 listing rows, 15
    classification and EN/ES metadata under the full rule, and by when? How many new images did
    the scanner classify in the last 30 days? Full-folder classification depends on the owner
    lifting the scanner spend hold (current sampling: five images per folder; scanner stopped).
-2. **Source-side media automation:** when will new/recovered listings automatically get public
-   delivery, reviewed property-only cover/gallery selection, typed floor plans/construction
-   updates and EN/ES captions/alt (the scanner currently samples five images per folder and is
-   stopped under a spend hold; it does not publish new WebP automatically; selector still
-   permits floor plans; captions are EN)? Full-folder classification waits on the owner lifting
-   the spend hold. This is the source-side work item before drip has covers for new listings.
-3. **Spend hold:** full-folder photo classification depends on the owner lifting the scanner's
-   spend hold; record owner approval as a dependency, not a platform setting or tenant flag.
-4. **Remote approval/authorization:** the pipeline lead's source-side proposal is accepted;
-   platform build is step 11; Atlas W6 production cutover waits on the owner's approval per
-   `WEAREHEADLESS.md` W6/W7. Confirm whether the disposable-tenant proof plus source-side media
-   work is the only gate before first live Atlas staging.
-5. **Strict availability semantics for mixed units/projects:** proposed `availability` enum covers
-   unit and project values in one field; confirm that a project with mixed unit states (some
-   `sold`, some `available`) should publish `available` at project level while per-unit states
-   live in `unit_inventory`, or stay `null` when not stated per scope.
-6. **Direct-upload staging placement:** bytes are staged in the platform evidence bucket scoped
-   by site prefix before moving into the site's media library; confirm that platform staging
-   bucket (not the site's own R2 bucket, since the dashboard has no direct per-site R2 binding)
-   is acceptable under tenant isolation for the brief staging window.
-7. **Additional collection enablement:** `places`/`signals`/`datasets` accept the same envelope
-   later; confirm whether `places` is part of the first build or only `listings`.
-8. **Evidence citation API shape:** internal read route is described; confirm its exact path
-   and whether content jobs need a materialized manifest row now or can cite by
-   `(siteId, source, externalId, revision, semanticHash)` directly.
-9. **Owner edits vs source-owned fields:** source is authoritative and a later revision replaces
-   source-owned fields; confirm whether owner edits to those fields in EmDash are allowed and
-   overwritten (proposal: yes for source-owned fields; non-source editorial fields if added
-   later are separate).
+2. **Source-side dependencies for new-listing covers:** automatic public delivery, selector
+   allowing floor plans, English-only captions and the spend hold are recorded dependencies in
+   §13; they block covers for new listings only, not the Tulum backfill. Confirm the schedule
+   once the owner decides on the spend hold.
+3. **Evidence citation API shape (non-blocking):** no consumer need now; leave open. The
+   internal read route is described; confirm its exact path when a consumer needs it.
+
+Resolved by the Atlas lead's review: the first live drip gate is the disposable-tenant proof
+plus the Atlas W6 adapter proven against that disposable site (staging is already
+owner-approved; production stays a separate approval); media and staging/intake bytes live in
+the receiving site's own R2, never a shared platform bucket; first build is `listings` only
+(`places` later with the same envelope); listing-level availability is
+`available|sold_out|delivered|null`; `price_sheet_date` is deprecated and kept equal to
+`price_sheet_date_max`; `last_activity_at` excludes `updated_from_source_at`; later revisions
+overwrite source-owned fields and each overwrite is recorded in evidence; Spanish alt/caption
+may be null.
