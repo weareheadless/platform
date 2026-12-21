@@ -82,6 +82,7 @@ const worker = {
         { sweepStalePublishGrants },
         { sweepSiteStagedAssets },
         { sweepIngestBatches, sweepIngestIntake, sweepIngestMediaGc },
+        { sweepIngestRetention },
         { productionEvidenceProviderClient },
         { setting, requireSetting },
       ] = await Promise.all([
@@ -94,6 +95,7 @@ const worker = {
         import("./src/lib/publish-grants.ts"),
         import("./src/lib/site-assets-ops.ts"),
         import("./src/lib/ingest/runner.ts"),
+        import("./src/lib/ingest/retention.ts"),
         import("./src/lib/evidence-client.ts"),
         import("./src/lib/env.ts"),
       ]);
@@ -169,14 +171,16 @@ const worker = {
       } catch (error) {
         console.error("[site-assets] gc sweep failed", error);
       }
-      // Ingestion retention: unreferenced site-bucket intake bytes after 14 days, and
-      // unreferenced media-library items after 14 days (docs/INGESTION-API.md §7, §9). Both
-      // run hourly and never block the rest of the tick.
+      // Ingestion retention (docs/INGESTION-API.md §7, §9): unreferenced site-bucket intake
+      // bytes and media-library items after 14 days; accepted evidence/media provenance 90 days
+      // after site deletion; failed batch bodies 90 days; other batch envelopes/items 13 months.
+      // Runs hourly and never blocks the rest of the tick.
       try {
         if (new Date(controller.scheduledTime).getUTCMinutes() === 23) {
           const intake = await sweepIngestIntake(database, {});
           const media = await sweepIngestMediaGc(database, {});
-          console.log("[ingest-gc]", { intake, media, tick: controller.scheduledTime });
+          const retention = await sweepIngestRetention(database, {});
+          console.log("[ingest-gc]", { intake, media, retention, tick: controller.scheduledTime });
         }
       } catch (error) {
         console.error("[ingest-gc] sweep failed", error);

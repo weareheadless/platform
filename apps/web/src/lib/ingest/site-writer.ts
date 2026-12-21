@@ -146,23 +146,31 @@ function revOf(result: unknown, item: Record<string, unknown> | null): string | 
   return null;
 }
 
+/**
+ * `last_activity_at` is a calendar date (`YYYY-MM-DD`), never an instant: the newest price
+ * date bound or the date of the newest construction update captured with a camera/source
+ * timestamp. `updated_from_source_at` and `first_seen` updates never count.
+ */
 function maxActivity(state: ListingState): string | null {
-  type Candidate = { raw: string; ms: number };
+  type Candidate = { date: string; ms: number };
   const candidates: Candidate[] = [];
   const priceDate = state.facts.price.sheetDateMax;
   if (priceDate) {
     const ms = Date.parse(`${priceDate}T00:00:00Z`);
-    if (Number.isFinite(ms)) candidates.push({ raw: priceDate, ms });
+    if (Number.isFinite(ms)) candidates.push({ date: priceDate, ms });
   }
   for (const update of state.constructionUpdates) {
     if (update.captured_at_basis !== "camera" && update.captured_at_basis !== "source_modified") continue;
     if (!update.captured_at) continue;
     const ms = Date.parse(update.captured_at);
-    if (Number.isFinite(ms)) candidates.push({ raw: update.captured_at, ms });
+    if (!Number.isFinite(ms)) continue;
+    const date = update.captured_at.slice(0, 10);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) continue;
+    candidates.push({ date, ms });
   }
   if (!candidates.length) return null;
   candidates.sort((a, b) => a.ms - b.ms);
-  return candidates[candidates.length - 1]!.raw;
+  return candidates[candidates.length - 1]!.date;
 }
 
 function mediaValueOf(row: SiteMediaRow, alt: string | null): Record<string, unknown> {

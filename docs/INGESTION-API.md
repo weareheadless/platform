@@ -588,7 +588,14 @@ translations stay null and are never inferred.
 as activity, and a construction update with `first_seen` (or any re-sync time) never counts as
 freshness. A newer qualifying construction update or a new price observation advances it; it
 is recomputed on every accepted replace/patch from the merged listing facts (null when neither
-input is dated).
+input is dated). The value is always a calendar date (`YYYY-MM-DD`): a qualifying
+`captured_at` instant is reduced to its date part before it can advance the field. The three
+price/activity date fields (`price_sheet_date_min`, `price_sheet_date_max`,
+`last_activity_at`) are EmDash **string** fields constrained by the validation pattern
+`^[0-9]{4}-[0-9]{2}-[0-9]{2}$` (EmDash has no native date type); the writer always sends
+`YYYY-MM-DD`. The deprecated `price_sheet_date` is a plain string with **no** pattern so
+legacy rows on existing sites that hold ISO timestamps stay valid; new writes still send the
+date part.
 
 **Coverage and display holds:** the platform stores and publishes the data; it does not hide
 or hold a listing for missing photos. A consumer may hide a listing with no eligible marketing
@@ -690,7 +697,9 @@ Dated records are first-class evidence, not just the current CMS state:
   `ingest_media` (site_id, source, sha256, mime, bytes, width, height, source_page, captured_at,
   captured_at_basis, usage_provenance, media_id, storage_key, first_seen_at,
   last_referenced_at, status),
-  `ingest_reconcile_reports` (optional, small reports).
+  `ingest_reconcile_reports` (optional, small reports),
+  `ingest_site_deletions` (site_id, customer_id, deleted_at — the deletion tombstone used by
+  the retention sweep and the post-deletion citation window).
 - **Platform R2 evidence bucket** (`wh-ingest-evidence`, one account bucket, shell config same
   for every tenant; objects isolated by `sites/<siteId>/` prefix, never cross-site keys):
   immutable canonical JSON of each accepted revision/event at
@@ -710,6 +719,18 @@ Dated records are first-class evidence, not just the current CMS state:
   `(siteId, source, externalId, revision, semanticHash)`; a content job's pinned manifest
   records that evidence id/hash/as-of date, so a generated piece can cite the dated record it
   read. Evidence reads are read-only and never expose another tenant.
+
+  `GET /api/internal/platform/sites/:siteId/ingest/evidence?tenantId=<customerId>&source=<source>&externalId=<id>&revision=<n>&semanticHash=<64 hex>`
+  with `Authorization: Bearer <PLATFORM_INTERNAL_TOKEN>` (app bearer only, constant-time
+  digest comparison, no user session/cookie read). Returns
+  `{ evidence: { evidenceId, siteId, tenantId, source, externalId, revision, semanticHash,
+  contentHash, observedAt, acceptedAt, asOf, availability, withdrawn, withdrawnAt,
+  replacementSourceId, evidenceKey }, citation: { evidenceId, siteId, source, externalId,
+  revision, semanticHash, asOf }, payload }` with `cache-control: no-store`. Any other
+  tenant, unknown tuple or absent record gets the same `404 { error: "evidence_not_found" }`;
+  a missing/unreadable evidence payload is `502 { error: "evidence_payload_unavailable" }`.
+  During the 90-day post-deletion retention window the tenant is resolved from
+  `ingest_site_deletions`; after the sweep purges the evidence the tuple is 404.
 - **Retention:**
   - Accepted listing evidence records and withdrawal events: kept for the life of the site and
     90 days after site deletion/tenant deprovisioning, then purged (including R2 objects).
@@ -721,6 +742,15 @@ Dated records are first-class evidence, not just the current CMS state:
     own R2 bucket until unreferenced-GC (§7) or site deletion. Never referenced intake bytes:
     14 days in that same site bucket, then GC.
   - All retention values are shell constants, identical for every tenant; no per-tenant flag.
+  - **Sweep and dry-run:** the Worker's hourly scheduled tick (`minute 23`) runs
+    `sweepIngestRetention` beside the existing intake/media GC: accepted evidence, withdrawal
+    events, media provenance and their R2 payload objects for sites deleted more than 90 days
+    ago (recorded by `ingest_site_deletions`), failed batch rows/bodies older than 90 days, and
+    all other batch rows/items/bodies older than 13 calendar months; a site's evidence is never
+    purged while the site exists. `GET /api/internal/platform/ingest/retention` (same internal
+    bearer, `no-store`) returns the same selection counts without deleting anything:
+    `{ dryRun: true, at, retention: { cutoffs, selected, removed (all zero), failures }, intake:
+    { sites, candidates, failures } }`. The route never triggers the purge itself.
 
 ## 10. Exact additive schema changes (generic, same for every site)
 
@@ -746,17 +776,22 @@ when unknown — never `0`/empty):
 | `withdrawn` | boolean, indexed (default `false` for existing rows) | withdrawal tombstone lifecycle; true answers 410 |
 | `withdrawn_at` | datetime | when withdrawal was accepted; null otherwise |
 | `replacement_source_id` | string | optional unique verified replacement external id; null otherwise (no redirect) |
-| `price_sheet_date_min`, `price_sheet_date_max` | datetime (YYYY-MM-DD), indexed | listing-level observed price date bounds; front reads min/max; kept alongside per-unit dates |
+| `price_sheet_date_min`, `price_sheet_date_max` | string, pattern `^[0-9]{4}-[0-9]{2}-[0-9]{2}$` (YYYY-MM-DD), indexed | listing-level observed price date bounds; front reads min/max; kept alongside per-unit dates |
 | `price_date_basis` | string | `printed \| drive_modified \| first_seen` for the listing-level bound(s); per-unit basis in `unit_inventory` |
 | `unit_inventory` | json | per-unit/type inventory with unit type, bedrooms, bathrooms, size, price, currency, per-unit `sheetDate`/`sheetDateBasis`, availability (`available \| reserved \| sold` or null); null when unstated |
 | `notices` | json, translatable | source-stated notices per locale (list of strings); null when none |
 | `construction_updates` | json, shared | ordered construction update references with date, basis and media identity: `{sha256, mediaId?, storageKey?, category:"construction", captured_at, captured_at_basis, order, source_page, usage_provenance}`; null when none; outside gallery/cover |
-| `last_activity_at` | datetime, indexed | max of `price_sheet_date_max` and newest `construction_updates[].captured_at` with `captured_at_basis` `camera` or `source_modified` only; `updated_from_source_at` and `first_seen` do **not** count; recomputed on every accepted write; null when neither is dated |
+| `last_activity_at` | string, pattern `^[0-9]{4}-[0-9]{2}-[0-9]{2}$` (YYYY-MM-DD), indexed | max of `price_sheet_date_max` and the date part of newest `construction_updates[].captured_at` with `captured_at_basis` `camera` or `source_modified` only; `updated_from_source_at` and `first_seen` do **not** count; recomputed on every accepted write; null when neither is dated |
 
-**Superseded field:** the old `price_sheet_date` is deprecated. It is still written equal to
-`price_sheet_date_max` when that is known (and null otherwise) so existing readers do not break,
-and it is marked deprecated in the seed schema/docs; new consumers (including the front) read
-`price_sheet_date_min` / `price_sheet_date_max` (or `price_sheet_date_max` and `price_date_basis`).
+**Superseded field:** the old `price_sheet_date` is deprecated. It is a plain **string with no
+validation pattern** (legacy rows on existing sites hold ISO timestamps, and a pattern would
+make them unreadable/unwritable; no data migration is done). It is still written equal to the
+`price_sheet_date_max` date part when that is known (and null otherwise) so existing readers do
+not break, and it is marked deprecated in the seed schema/docs; new consumers (including the
+front) read `price_sheet_date_min` / `price_sheet_date_max` (or `price_sheet_date_max` and
+`price_date_basis`). The schema sync retypes it in place from `datetime` to `string` and sets
+the pattern on the three date-only fields (including sites that carried a temporary workaround
+with plain string fields).
 
 **Existing field extensions:**
 

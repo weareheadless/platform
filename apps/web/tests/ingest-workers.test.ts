@@ -173,8 +173,9 @@ describe("ingestion batch worker", () => {
     expect(es.data).toMatchObject({ title: "Jade", summary: "Condos en Aldea Zama" });
     expect(en.data.unit_types).toBe("1, 2 & 3 Bedrooms");
     expect(es.data.unit_types).toBe("1, 2 & 3 Bedrooms");
-    // price_sheet_date_max (Dec 15) beats the camera/source_modified construction date (Dec 16 is later -> advances).
-    expect(en.data.last_activity_at).toBe("2026-12-16T16:00:00Z");
+    // price_sheet_date_max (Dec 15) beats the source_modified construction date (Dec 16 is later -> advances).
+    // Both are calendar dates: last_activity_at carries the date only.
+    expect(en.data.last_activity_at).toBe("2026-12-16");
 
     let batch = (await readBatch(world.database, String(posted.body.batchId)))!;
     expect(batch.status).toBe("completed");

@@ -452,7 +452,7 @@
 				{
 					"slug": "price_sheet_date",
 					"label": "Price sheet date (deprecated; kept equal to max)",
-					"type": "datetime",
+					"type": "string",
 					"indexed": true,
 					"translatable": false
 				},
@@ -804,16 +804,22 @@
 				{
 					"slug": "price_sheet_date_min",
 					"label": "Price sheet date, min",
-					"type": "datetime",
+					"type": "string",
 					"indexed": true,
-					"translatable": false
+					"translatable": false,
+					"validation": {
+						"pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+					}
 				},
 				{
 					"slug": "price_sheet_date_max",
 					"label": "Price sheet date, max",
-					"type": "datetime",
+					"type": "string",
 					"indexed": true,
-					"translatable": false
+					"translatable": false,
+					"validation": {
+						"pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+					}
 				},
 				{
 					"slug": "price_date_basis",
@@ -842,9 +848,12 @@
 				{
 					"slug": "last_activity_at",
 					"label": "Last activity at",
-					"type": "datetime",
+					"type": "string",
 					"indexed": true,
-					"translatable": false
+					"translatable": false,
+					"validation": {
+						"pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+					}
 				},
 				{
 					"slug": "cover_meta",

@@ -281,6 +281,9 @@ test("engine schema sync upgrades an existing listings collection additively, de
 	const oldDelivery = oldListings.fields.find((field) => field.slug === "delivery_status");
 	oldDelivery.validation.options = ["ready", "under_construction", "presale", "unknown"];
 	oldListings.fields.find((field) => field.slug === "price_sheet_date").label = "Price sheet date";
+	// Before step 11's date-only change that field was a datetime; the sync retypes it in place.
+	oldListings.fields.find((field) => field.slug === "price_sheet_date").type = "datetime";
+	delete oldListings.fields.find((field) => field.slug === "price_sheet_date").validation;
 	const mf = new Miniflare(
 		convertV4MiniflareOptions({
 			script: "export default { fetch() { return new Response('ok') } }",
@@ -311,12 +314,23 @@ test("engine schema sync upgrades an existing listings collection additively, de
 
 		const first = await syncSchema(db, seed);
 		for (const slug of NEW_LISTING_FIELDS) assert.equal(first.addedFields.includes(`listings.${slug}`), true, `listings.${slug} should be added`);
-		assert.equal([...first.widened].some((entry) => entry.startsWith("listings.delivery_status: +delivered")), true, "delivery_status gains delivered");
+		assert.deepEqual(first.retypedFields, ["listings.price_sheet_date"], "existing price_sheet_date datetime becomes a date string in place");
+		assert.deepEqual(first.widened.filter((entry) => entry.startsWith("listings.delivery_status: +delivered")), ["listings.delivery_status: +delivered"]);
 		assert.equal([...first.widened].some((entry) => entry.startsWith("listings.gallery: +") && entry.includes("captured_at_basis")), true, "gallery gains the media metadata subfields");
 		const after = await registry.getCollectionWithFields("listings");
 		assert.equal(after.fields.length, 56);
 		for (const slug of ["source", "neighbourhood_slug", "location_precision", "availability", "withdrawn", "price_sheet_date_min", "price_sheet_date_max", "last_activity_at"]) {
 			assert.equal(after.fields.find((field) => field.slug === slug)?.indexed, true, `listings.${slug} should be indexed`);
+		}
+		// The four date fields are date-only strings: the three new ones enforce YYYY-MM-DD;
+		// deprecated price_sheet_date is a plain string because legacy sites hold ISO instants.
+		const datePattern = "^[0-9]{4}-[0-9]{2}-[0-9]{2}$";
+		for (const slug of ["price_sheet_date", "price_sheet_date_min", "price_sheet_date_max", "last_activity_at"]) {
+			assert.equal(after.fields.find((field) => field.slug === slug)?.type, "string", `listings.${slug} is a string date field`);
+		}
+		assert.equal(after.fields.find((field) => field.slug === "price_sheet_date")?.validation?.pattern, undefined, "deprecated price_sheet_date keeps no pattern for legacy timestamps");
+		for (const slug of ["price_sheet_date_min", "price_sheet_date_max", "last_activity_at"]) {
+			assert.equal(after.fields.find((field) => field.slug === slug)?.validation?.pattern, datePattern, `listings.${slug} enforces YYYY-MM-DD`);
 		}
 		assert.deepEqual(after.fields.find((field) => field.slug === "delivery_status")?.validation?.options, ["ready", "under_construction", "presale", "unknown", "delivered"]);
 		assert.equal((after.fields.find((field) => field.slug === "gallery")?.validation?.subFields ?? []).some((sub) => sub.slug === "captured_at_basis"), true);
@@ -332,7 +346,31 @@ test("engine schema sync upgrades an existing listings collection additively, de
 		assert.deepEqual(second.addedFields, []);
 		assert.deepEqual(second.indexedFields, []);
 		assert.deepEqual(second.widened, []);
+		assert.deepEqual(second.retypedFields, []);
+		assert.deepEqual(second.constrainedFields, []);
 		assert.equal((await d1.prepare("SELECT COUNT(*) AS n FROM ec_listings").first()).n, 1);
+
+		// A site on the temporary throwaway workaround (fields were plain strings with no
+		// validation) gets the real date type through the same sync: the pattern is applied to
+		// the three date-only fields and the deprecated field stays an unconstrained string.
+		await d1
+			.prepare("UPDATE _emdash_fields SET validation = NULL WHERE collection_id = (SELECT id FROM _emdash_collections WHERE slug = 'listings') AND slug IN ('price_sheet_date', 'price_sheet_date_min', 'price_sheet_date_max', 'last_activity_at')")
+			.run();
+		const restored = await syncSchema(db, seed);
+		assert.deepEqual(restored.retypedFields, []);
+		assert.deepEqual([...restored.constrainedFields].sort(), [
+			"listings.last_activity_at",
+			"listings.price_sheet_date_max",
+			"listings.price_sheet_date_min",
+		]);
+		const revalidated = await registry.getCollectionWithFields("listings");
+		for (const slug of ["price_sheet_date_min", "price_sheet_date_max", "last_activity_at"]) {
+			assert.equal(revalidated.fields.find((field) => field.slug === slug)?.validation?.pattern, datePattern, `listings.${slug} pattern restored through sync`);
+		}
+		assert.equal(revalidated.fields.find((field) => field.slug === "price_sheet_date")?.validation?.pattern, undefined);
+		const fourth = await syncSchema(db, seed);
+		assert.deepEqual(fourth.constrainedFields, []);
+		assert.deepEqual(fourth.retypedFields, []);
 	} finally {
 		await mf.dispose();
 	}

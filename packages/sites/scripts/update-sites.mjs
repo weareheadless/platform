@@ -93,6 +93,8 @@ for (const { siteId, placement, ownWorker } of sites) {
 			...((sync?.updatedBlockTypes ?? []).length ? [`${sync.updatedBlockTypes.length} section types updated`] : []),
 			...((sync?.incompatibleBlockTypes ?? []).length ? [`INCOMPATIBLE section types: ${sync.incompatibleBlockTypes.join("; ")}`] : []),
 			...((sync?.indexedFields ?? []).map((field) => `indexed ${field}`)),
+			...((sync?.retypedFields ?? []).map((field) => `retyped ${field}`)),
+			...((sync?.constrainedFields ?? []).map((field) => `constrained ${field}`)),
 			...(sync?.widened ?? []),
 		].filter(Boolean);
 		console.log(`  ${siteId}: updated${front ? ` (front ${front})` : ""} in ${((Date.now() - started) / 1000).toFixed(1)} s; added: ${added.join("; ") || "nothing"}`);

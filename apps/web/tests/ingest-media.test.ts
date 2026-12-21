@@ -357,8 +357,11 @@ describe("media retry and retention sweeps", () => {
     vi.stubGlobal("fetch", r2.fetch);
 
     const gcNow = nowMs + 15 * 24 * 60 * 60 * 1000;
+    const intakeDry = await sweepIngestIntake(world.database, { now: () => gcNow, dryRun: true });
+    expect(intakeDry).toMatchObject({ candidates: 1, deleted: 0, failures: 0 });
+    expect(r2.keys("wh-site-costa-demo-media")).toHaveLength(2);
     const intake = await sweepIngestIntake(world.database, { now: () => gcNow });
-    expect(intake.deleted).toBe(1);
+    expect(intake).toMatchObject({ candidates: 1, deleted: 1, failures: 0 });
     expect(r2.keys("wh-site-costa-demo-media")).toEqual(["ingest-intake/" + "b".repeat(64)]);
 
     const mediaGc = await sweepIngestMediaGc(world.database, {

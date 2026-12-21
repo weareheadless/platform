@@ -61,6 +61,13 @@ async function removeSite(siteId) {
 	for (const { object_key: key } of rows?.results ?? []) {
 		await cf.call("DELETE", `/r2/buckets/${SNAPSHOTS}/objects/${key.split("/").map(encodeURIComponent).join("/")}`).catch(() => {});
 	}
+	// The site's ingestion evidence/provenance is retained for 90 days after deletion and then
+	// purged (docs/INGESTION-API.md §9); record the deletion time before the row goes.
+	const [owners] = await query("SELECT customer_id FROM sites WHERE id = ?1", [siteId]);
+	const customerId = owners?.results?.[0]?.customer_id;
+	if (customerId) {
+		await query("INSERT OR REPLACE INTO ingest_site_deletions (site_id, customer_id, deleted_at) VALUES (?1, ?2, ?3)", [siteId, customerId, new Date().toISOString()]);
+	}
 	for (const table of ["chat_messages", "site_publishes", "site_snapshots", "site_domains_bought"]) await query(`DELETE FROM ${table} WHERE site_id = ?1`, [siteId]);
 	await query("DELETE FROM sites WHERE id = ?1", [siteId]);
 }

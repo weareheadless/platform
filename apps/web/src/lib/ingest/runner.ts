@@ -96,6 +96,8 @@ export type RunnerDeps = {
   enqueue?: (job: IngestJob, options?: { delaySeconds?: number }) => Promise<unknown>;
   caller?: (database: D1Database, site: SiteRow) => Promise<CallTool>;
   fetch?: typeof fetch;
+  /** Report retention candidates without deleting (used by the internal dry-run route). */
+  dryRun?: boolean;
 };
 
 function nowOf(deps: RunnerDeps): number {
@@ -1541,13 +1543,15 @@ export async function sweepIngestBatches(
 export async function sweepIngestIntake(
   database: D1Database,
   deps: RunnerDeps = {},
-): Promise<{ sites: number; deleted: number; failures: number }> {
+): Promise<{ sites: number; candidates: number; deleted: number; failures: number }> {
   const nowMs = nowOf(deps);
   const cutoff = nowMs - 14 * 24 * 60 * 60 * 1000;
+  const dryRun = deps.dryRun === true;
   const sites = await database
     .prepare("SELECT id FROM sites WHERE status != 'failed'")
     .all<{ id: string }>();
   const siteRows = sites.results ?? [];
+  let candidates = 0;
   let deleted = 0;
   let failures = 0;
   for (const row of siteRows) {
@@ -1555,6 +1559,8 @@ export async function sweepIngestIntake(
       const objects = await listIntake(row.id);
       for (const object of objects) {
         if (object.uploadedMs > 0 && object.uploadedMs < cutoff) {
+          candidates += 1;
+          if (dryRun) continue;
           const removed = await deleteIntake(row.id, object.sha256);
           if (removed) deleted += 1;
         }
@@ -1564,7 +1570,7 @@ export async function sweepIngestIntake(
       console.error("[ingest-gc] intake", row.id, error instanceof Error ? error.message : error);
     }
   }
-  return { sites: siteRows.length, deleted, failures };
+  return { sites: siteRows.length, candidates, deleted, failures };
 }
 
 function referencedHashes(state: ListingState): Set<string> {

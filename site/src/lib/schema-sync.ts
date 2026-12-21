@@ -30,6 +30,10 @@ export type SyncSchemaResult = {
 	indexedFields: string[];
 	updatedBlockTypes: string[];
 	incompatibleBlockTypes: string[];
+	/** Existing fields whose template type changed in a storage-compatible way (for example a date-only field moved from `datetime` to `string`). */
+	retypedFields: string[];
+	/** Existing string fields whose template validation pattern was missing or different. */
+	constrainedFields: string[];
 };
 
 export async function syncSchema(db: Parameters<typeof applySeed>[0], seed: SeedFile): Promise<SyncSchemaResult> {
@@ -161,6 +165,44 @@ export async function syncSchema(db: Parameters<typeof applySeed>[0], seed: Seed
 		}
 	}
 
+	// Existing fields whose template type changed or whose string pattern was added.
+	//
+	// EmDash's updateField only allows retypes among string/text/slug, while both `datetime`
+	// and `string` are stored in the same TEXT column. A template field may therefore move
+	// from `datetime` to `string` (calendar dates such as the listings price dates and
+	// last_activity_at are not instants); the column and its values stay untouched, and the
+	// field's validation (for example a YYYY-MM-DD pattern) is then applied through the
+	// registry so caches and media-usage bookkeeping follow the normal path. Other type
+	// changes are left alone: they still require an explicit migration.
+	const retypedFields: string[] = [];
+	const constrainedFields: string[] = [];
+	const SAFE_TEXT_RETYPES = new Set(["datetime->string"]);
+	for (const collection of seed.collections ?? []) {
+		if (!before.has(collection.slug)) continue;
+		const current = await registry.getCollectionWithFields(collection.slug).catch(() => null);
+		if (!current) continue;
+		const fields = new Map((current.fields ?? []).map((field) => [field.slug, field]));
+		for (const field of collection.fields ?? []) {
+			const existing = fields.get(field.slug);
+			if (!existing) continue;
+			const wanted = field as typeof field & { validation?: Record<string, unknown> | null };
+			const validation = wanted.validation ?? null;
+			if (existing.type !== field.type) {
+				if (!SAFE_TEXT_RETYPES.has(`${existing.type}->${field.type}`)) continue;
+				await sql`UPDATE _emdash_fields SET type = ${field.type} WHERE id = ${existing.id}`.execute(db as never);
+				await registry.updateField(collection.slug, field.slug, { validation: validation as never });
+				retypedFields.push(`${collection.slug}.${field.slug}`);
+				continue;
+			}
+			if (field.type === "string" && validation && typeof validation.pattern === "string" && existing.validation?.pattern !== validation.pattern) {
+				await registry.updateField(collection.slug, field.slug, {
+					validation: { ...(existing.validation ?? {}), ...validation } as never,
+				});
+				constrainedFields.push(`${collection.slug}.${field.slug}`);
+			}
+		}
+	}
+
 	// Section types the template already had: a design may have added fields to one (an optional
 	// field is a compatible change). Applied one by one, so one incompatible type names itself.
 	const updatedBlockTypes: string[] = [];
@@ -187,5 +229,5 @@ export async function syncSchema(db: Parameters<typeof applySeed>[0], seed: Seed
 		}
 	}
 
-	return { schema, createdCollections: created, addedFields, content, widened, hidden, indexedFields, updatedBlockTypes, incompatibleBlockTypes };
+	return { schema, createdCollections: created, addedFields, content, widened, hidden, indexedFields, updatedBlockTypes, incompatibleBlockTypes, retypedFields, constrainedFields };
 }

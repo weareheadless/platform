@@ -440,6 +440,7 @@ describe("site deletion hook", () => {
     expect(calls.some((call) => call.method === "DELETE" && call.url.endsWith("/tenants/cust-a/sites/site-a"))).toBe(true);
     expect(sqlite.prepare("SELECT COUNT(*) AS n FROM bindings WHERE customer_id = 'cust-a' AND system = 'crawlseo_site'").get()).toEqual({ n: 0 });
     expect(sqlite.prepare("SELECT COUNT(*) AS n FROM tenant_provisioning WHERE customer_id = 'cust-a'").get()).toEqual({ n: 0 });
+    expect(sqlite.prepare("SELECT customer_id FROM ingest_site_deletions WHERE site_id = 'site-a'").get()).toEqual({ customer_id: "cust-a" });
   });
 });
 
@@ -476,6 +477,7 @@ describe("worker-hosted site provisioning and deletion", () => {
     const database = state.database as Parameters<typeof deleteSiteForCustomer>[0];
     await deleteSiteForCustomer(database, "cust-w", "site-w");
     expect(sqlite.prepare("SELECT COUNT(*) AS n FROM sites WHERE id = 'site-w'").get()).toEqual({ n: 0 });
+    expect(sqlite.prepare("SELECT customer_id FROM ingest_site_deletions WHERE site_id = 'site-w'").get()).toEqual({ customer_id: "cust-w" });
     expect(calls.some((call) => call.url.includes("api.cloudflare.com") && call.method === "DELETE")).toBe(false);
   });
 });

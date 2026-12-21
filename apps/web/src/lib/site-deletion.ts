@@ -44,6 +44,14 @@ export async function deleteSiteForCustomer(database: D1Database, customerId: st
     database.prepare("DELETE FROM hub_runs WHERE site_id = ?1").bind(siteId),
     database.prepare("DELETE FROM research_ratings WHERE site_id = ?1").bind(siteId),
     database.prepare("DELETE FROM site_domains_bought WHERE site_id = ?1").bind(siteId),
+    // The site's ingestion evidence and media provenance remain readable/citable for 90 days
+    // after deletion and are then purged (docs/INGESTION-API.md §9).
+    database
+      .prepare(
+        "INSERT INTO ingest_site_deletions (site_id, customer_id, deleted_at) VALUES (?1, ?2, ?3) " +
+          "ON CONFLICT(site_id) DO UPDATE SET customer_id = excluded.customer_id, deleted_at = excluded.deleted_at",
+      )
+      .bind(siteId, customerId, new Date().toISOString()),
     database.prepare("DELETE FROM sites WHERE id = ?1").bind(siteId),
   ]);
   // Remove its CrawlSEO site, binding and provisioning rows (best effort on the external call).

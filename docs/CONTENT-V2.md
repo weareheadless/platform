@@ -296,16 +296,19 @@ definition on every site, hidden from the content manager and non-routable, empt
   | `withdrawn` | boolean, shared, indexed, default `false` | withdrawal tombstone; true answers 410; excluded from `entries`, `translations` and sitemaps |
   | `withdrawn_at` | datetime, shared | when the withdrawal was accepted |
   | `replacement_source_id` | string, shared | optional verified replacement external id (a link, never a redirect) |
-  | `price_sheet_date_min`, `price_sheet_date_max` | datetime (`YYYY-MM-DD`), shared, indexed | listing-level observed price date bounds, kept alongside per-unit dates |
+  | `price_sheet_date_min`, `price_sheet_date_max` | string with validation pattern `^[0-9]{4}-[0-9]{2}-[0-9]{2}$` (`YYYY-MM-DD`), shared, indexed | listing-level observed price date bounds, kept alongside per-unit dates |
   | `price_date_basis` | string, shared | `printed \| drive_modified \| first_seen` for the listing-level bound(s) |
   | `unit_inventory` | json, shared | per-unit/type inventory incl. per-unit date, basis and `available \| reserved \| sold` availability |
   | `notices` | json, translatable | source-stated notices per locale |
   | `construction_updates` | json, shared | ordered construction update references with `captured_at`, `captured_at_basis`, category `construction` and media identity; outside gallery/cover |
-  | `last_activity_at` | datetime, shared, indexed | max of `price_sheet_date_max` and the newest construction update `captured_at` whose `captured_at_basis` is `camera` or `source_modified`; `updated_from_source_at` and `first_seen` do not count |
+  | `last_activity_at` | string with validation pattern `^[0-9]{4}-[0-9]{2}-[0-9]{2}$` (`YYYY-MM-DD`), shared, indexed | max of `price_sheet_date_max` and the date part of the newest construction update `captured_at` whose `captured_at_basis` is `camera` or `source_modified`; `updated_from_source_at` and `first_seen` do not count |
   | `cover_meta` | json, shared | cover provenance/classification/alt metadata (incl. `captured_at_basis` and structured `usage_provenance`) |
 
   `price_sheet_date` is **deprecated** and kept equal to `price_sheet_date_max` for existing
-  readers; new consumers read `price_sheet_date_min` / `price_sheet_date_max`. `delivery_status`
+  readers; it is a plain string with **no** pattern so legacy ISO timestamp values on existing
+  sites stay valid. New consumers read `price_sheet_date_min` / `price_sheet_date_max`. EmDash
+  has no native date type, so the three date fields are strings with the `YYYY-MM-DD` pattern
+  above and schema-sync applies that type/pattern in place to existing sites. `delivery_status`
   adds `delivered` beside `ready`, `under_construction`, `presale`, `unknown` (still 200).
   `gallery` subfields add `alt`, `source_page`, `captured_at`, `captured_at_basis`
   (`camera | source_modified | first_seen`), `content_hash`, `width`, `height`, `category`
