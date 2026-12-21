@@ -183,6 +183,14 @@ export interface WorldV4Handle {
 	getCamera(): WorldV4Camera | null;
 	/** Screen position (canvas CSS px) of a ground point in V4 metres, through the live camera. */
 	projectGround(x: number, z: number, y?: number): { x: number; y: number; behind: boolean } | null;
+	/** Screen position of one real listing pin, through the live camera at its displayed anchor height. */
+	pinScreen(slug: string): { x: number; y: number; behind: boolean; onScreen: boolean; height: number } | null;
+	/** Live camera projection metrics (fov/aspect/canvas CSS size), for page camera fitting. */
+	projection(): { fovDeg: number; aspect: number; width: number; height: number } | null;
+	/** Mark the numbered compare picks on the runtime's own scene pins. */
+	setPickedPins(entries: Array<{ slug: string; order?: number }>): number;
+	/** Run a callback after every runtime pose/camera application (same frame as the pins). */
+	setFrameHook(fn: (() => void) | null): boolean;
 	/** The manifest's coordinate frame (origin lng/lat and metres per degree), once loaded. */
 	coordinateFrame(): { originLonLat: [number, number]; mPerDeg: { m_lon: number; m_lat: number } } | null;
 	restoreCamera(camera: WorldV4Camera): WorldV4State;
@@ -508,6 +516,8 @@ export function mountWorldV4(container: HTMLElement, options: WorldV4Options = {
 
 	const listeners = new Map<string, Set<(event: WorldV4Event) => void>>();
 	const pendingOps: Array<(api: any) => void> = [];
+	let frameHookFn: (() => void) | null = null;
+	let desiredPickedPins: Array<{ slug: string; order: number }> = [];
 	let lastEmittedView: string | null = null;
 	let lastEmittedSelection: string | null = selectionKey(desiredSelection);
 	let lastSelectedByApi = false;
@@ -864,6 +874,7 @@ export function mountWorldV4(container: HTMLElement, options: WorldV4Options = {
 				opening: desiredOpening,
 				pins: desiredPins,
 				onEvent: handleRuntimeEvent,
+				onFrame: () => { if (frameHookFn) frameHookFn(); },
 			};
 			let rt: any;
 			try {
@@ -885,6 +896,7 @@ export function mountWorldV4(container: HTMLElement, options: WorldV4Options = {
 				if (runtimeApi) {
 					// Synchronous part of boot has already exposed the API; apply queued page changes.
 					flushPending(runtimeApi);
+					try { runtimeApi.setPickedPins(desiredPickedPins); } catch (_) {}
 				}
 				await p;
 			} catch (error: any) {
@@ -1040,6 +1052,24 @@ export function mountWorldV4(container: HTMLElement, options: WorldV4Options = {
 		},
 		projectGround(x: number, z: number, y?: number) {
 			try { return runtimeApi && runtimeApi.projectGround ? runtimeApi.projectGround(x, z, y) : null; } catch (_) { return null; }
+		},
+		pinScreen(slug: string) {
+			try { return runtimeApi && runtimeApi.pinScreen ? runtimeApi.pinScreen(String(slug)) : null; } catch (_) { return null; }
+		},
+		projection() {
+			try { return runtimeApi && runtimeApi.projection ? runtimeApi.projection() : null; } catch (_) { return null; }
+		},
+		setPickedPins(entries: Array<{ slug: string; order?: number }>) {
+			desiredPickedPins = Array.isArray(entries)
+				? entries.map((entry, index) => ({ slug: String(entry?.slug ?? ""), order: Number.isFinite(Number(entry?.order)) ? Number(entry?.order) : index + 1 })).filter((entry) => entry.slug)
+				: [];
+			if (runtimeApi) { try { runtimeApi.setPickedPins(desiredPickedPins); } catch (_) {} }
+			else pendingOps.push((api) => { try { api.setPickedPins(desiredPickedPins); } catch (_) {} });
+			return desiredPickedPins.length;
+		},
+		setFrameHook(fn: (() => void) | null) {
+			frameHookFn = typeof fn === "function" ? fn : null;
+			return !!frameHookFn;
 		},
 		coordinateFrame() {
 			try { return runtimeApi && runtimeApi.coordinateFrame ? runtimeApi.coordinateFrame() : null; } catch (_) { return null; }

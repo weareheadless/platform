@@ -89,16 +89,399 @@ const worldProjection = (page, slugs) => page.evaluate((slugs) => {
 	const canvas = ce.querySelector("canvas#c") ?? ce.querySelector("canvas");
 	const cr = canvas.getBoundingClientRect();
 	const out = {};
+	const selected = world.getState?.().selection?.slug ?? null;
 	for (const slug of slugs) {
 		const home = payload.homes[slug] ?? payload.compareHomes[slug];
 		if (!home || home.lat === null || home.lng === null) { out[slug] = null; continue; }
 		const x = (home.lng - frame.originLonLat[0]) * frame.mPerDeg.m_lon;
 		const z = -(home.lat - frame.originLonLat[1]) * frame.mPerDeg.m_lat;
-		const pt = world.projectGround(x, z, 0);
-		out[slug] = pt ? { x: cr.left + pt.x, y: cr.top + pt.y, behind: pt.behind } : null;
+		// Visible pins sit at the runtime's anchor height: scene pins 0.2 m, the selected pin 0.5 m.
+		const height = selected === slug ? 0.5 : 0.2;
+		const pt = world.projectGround(x, z, height);
+		out[slug] = pt ? { x: cr.left + pt.x, y: cr.top + pt.y, behind: pt.behind, height } : null;
 	}
 	return { canvas: { left: cr.left, top: cr.top, width: cr.width, height: cr.height }, points: out };
 }, slugs);
+// ---------------------------------------------------------------- pin projection probe
+// Installed in every page of the pin sweeps: reads the centre of every visible pin surface
+// (runtime scene pins including numbered picks, the anchored selection pin, the leader rim
+// and the compare bus lines) and compares it with the runtime's own projection of the same
+// listing anchor, on the current rendered camera. Any duplicate page overlay pin is recorded.
+function pinProbeInit() {
+	window.__pinProbe = function () {
+		const ce = document.querySelector("[data-explore]");
+		if (!ce || !ce.classList.contains("is-world-live")) return { ok: false, reason: "no live world" };
+		const world = ce.__atlasWorld;
+		const frame = world && world.coordinateFrame ? world.coordinateFrame() : null;
+		const payloadNode = ce.querySelector("[data-explore-payload]");
+		const canvas = ce.querySelector("canvas#c") ?? ce.querySelector("canvas");
+		if (!world || !frame || !payloadNode || !canvas) return { ok: false, reason: "no world handle" };
+		const payload = JSON.parse(payloadNode.textContent);
+		const cr = canvas.getBoundingClientRect();
+		const ceRect = ce.getBoundingClientRect();
+		const state = world.getState?.() ?? null;
+		const sel = state?.selection?.slug ?? null;
+		const anchorOf = (slug) => {
+			const h = payload.homes[slug] ?? payload.compareHomes[slug];
+			if (!h || h.lat === null || h.lng === null) return null;
+			return { x: (h.lng - frame.originLonLat[0]) * frame.mPerDeg.m_lon, z: -(h.lat - frame.originLonLat[1]) * frame.mPerDeg.m_lat };
+		};
+		const expOf = (slug, height) => {
+			const a = anchorOf(slug);
+			if (!a) return null;
+			const q = world.projectGround(a.x, a.z, height);
+			return q ? { x: cr.left + q.x, y: cr.top + q.y, behind: !!q.behind } : null;
+		};
+		const score = (cx, cy, slug, height) => {
+			const e = expOf(slug, height);
+			const err = !e ? 9999 : e.behind ? 9999 : Math.hypot(cx - e.x, cy - e.y);
+			return { expected: e || null, err };
+		};
+		const pins = [];
+		const recordPin = (kind, slug, cx, cy, height, extra = {}) => {
+			const { expected, err } = score(cx, cy, slug, height);
+			pins.push({ kind, slug, height, x: cx, y: cy, expected, err, ...extra });
+		};
+		const layer = document.querySelector("#openingPins");
+		if (layer && layer.classList.contains("show")) {
+			const rest = layer.classList.contains("is-rest");
+			for (const el of layer.querySelectorAll(".aw4-pin[data-slug]")) {
+				const cs = getComputedStyle(el);
+				if (el.style.visibility === "hidden" || cs.visibility === "hidden" || Number(el.style.opacity || "0") <= 0.05) continue;
+				const slug = el.dataset.slug;
+				const isSel = el.classList.contains("is-selected");
+				// Runtime anchor height: a resting selected pin sits at 0.5 m (selected anchor);
+				// every scene pin, including numbered compare picks, sits at 0.2 m.
+				const height = rest && isSel ? 0.5 : 0.2;
+				let box = null;
+				if (el.classList.contains("is-pick")) {
+					const num = el.querySelector(".aw4-pin-num");
+					if (num) { const r = num.getBoundingClientRect(); if (r.width > 0) box = r; }
+				}
+				if (!box) {
+					const dot = el.querySelector(".aw4-pin-dot");
+					if (dot) { const r = dot.getBoundingClientRect(); if (r.width > 0) box = r; }
+				}
+				if (!box) box = el.getBoundingClientRect();
+				recordPin("native", slug, box.left + box.width / 2, box.top + box.height / 2, height, {
+					pick: el.dataset.pick ?? null,
+					selected: isSel,
+					hot: el.classList.contains("is-hot"),
+				});
+			}
+		}
+		const area = document.querySelector("#areaPin");
+		const areaSlug = sel ?? ce.dataset.selected ?? null;
+		if (area && areaSlug) {
+			const acs = getComputedStyle(area);
+			const ring = area.querySelector(".ring");
+			const r = ring ? ring.getBoundingClientRect() : null;
+			if (acs.visibility !== "hidden" && Number(acs.opacity) > 0.05 && r && r.width > 2) {
+				recordPin("selected", areaSlug, r.left + r.width / 2, r.top + r.height / 2, 0.5);
+			}
+		}
+		// A duplicate page-drawn pin layer over a live world is against the one-pin-system rule.
+		const domOverlay = [];
+		for (const el of ce.querySelectorAll("[data-compare-pins] .pin")) {
+			const cs = getComputedStyle(el);
+			const b = el.getBoundingClientRect();
+			if (cs.display === "none" || cs.visibility === "hidden" || Number(cs.opacity) <= 0.05 || b.width < 2) continue;
+			const slug = el.dataset.slug;
+			const height = sel === slug ? 0.5 : 0.2;
+			const { expected, err } = score(b.left + b.width / 2, b.top + b.height / 2, slug, height);
+			domOverlay.push({ kind: "overlay", slug, height, x: b.left + b.width / 2, y: b.top + b.height / 2, expected, err });
+		}
+		let leader = null;
+		const svg = document.querySelector(".ce__leader");
+		if (svg && sel) {
+			const lstate = svg.getAttribute("data-leader") || "none";
+			if (lstate === "on") {
+				const g = svg.querySelector("g[data-leader-id]");
+				const raw = (g?.getAttribute("data-leader-points") || "").trim().split(/\s+/).filter(Boolean).map((t) => t.split(",").map(Number));
+				const ringEl = document.querySelector("#areaPin .ring");
+				const radius = ringEl ? Math.round(ringEl.getBoundingClientRect().width / 2) : 14;
+				const e = expOf(sel, 0.5);
+				if (raw.length >= 2 && e && !e.behind) {
+					const sx = ceRect.left + raw[0][0], sy = ceRect.top + raw[0][1];
+					const dist = Math.hypot(sx - e.x, sy - e.y);
+					leader = { state: lstate, slug: sel, dist, radius, rimErr: Math.abs(dist - radius), x: sx, y: sy, expected: e };
+				} else leader = { state: lstate, slug: sel, rimErr: 9999 };
+			} else leader = { state: lstate, slug: sel };
+		}
+		const bus = [];
+		const stage = ce.querySelector(".ce__stage")?.getBoundingClientRect();
+		if (stage) for (const line of ce.querySelectorAll("[data-compare-bus] polyline")) {
+			const slug = line.dataset.compareBusLine;
+			const raw = (line.getAttribute("points") || "").trim().split(/\s+/).filter(Boolean).map((t) => t.split(",").map(Number));
+			if (raw.length >= 2) {
+				const sx = stage.left + raw[0][0], sy = stage.top + raw[0][1];
+				const { expected, err } = score(sx, sy, slug, 0.2);
+				bus.push({ kind: "bus", slug, x: sx, y: sy, expected, err, orth: Math.abs(raw[1][0] - raw[0][0]) <= 0.6 });
+			}
+		}
+		const allErrs = [...pins, ...domOverlay, ...bus].map((p) => p.err).filter((v) => typeof v === "number");
+		return {
+			ok: true, pose: world.getCamera().pose, sel, pins, domOverlay, leader, bus,
+			maxErr: allErrs.length ? Math.max(...allErrs) : 0, count: pins.length,
+			domComparePins: ce.querySelectorAll("[data-compare-pins] .pin").length,
+			pickMarks: layer ? layer.querySelectorAll(".aw4-pin.is-pick[data-slug]").length : 0,
+			rest: layer ? layer.classList.contains("is-rest") : false,
+			compare: ce.dataset.compare, tab: ce.dataset.phoneTab,
+		};
+	};
+}
+const MAX_PIN_ERR = 1.5;
+const pinProbe = (page) => page.evaluate(() => window.__pinProbe ? window.__pinProbe() : { ok: false, reason: "no probe" });
+const frameTick = (page) => page.evaluate(() => {
+	if (window.__sweepRaf) {
+		// Input handlers already updated the runtime pose; re-apply the same pose synchronously
+		// through the runtime's own applyPose path so pins/bus/leader update for this frame
+		// without spending a software-GL render on the unchanged scene.
+		const world = document.querySelector("[data-explore]")?.__atlasWorld;
+		const cam = world && world.getCamera ? world.getCamera() : null;
+		if (world && cam && world.restoreCamera) world.restoreCamera(cam);
+		return 0;
+	}
+	return new Promise((r) => requestAnimationFrame(() => r()));
+});
+// Controlled animation clock for the pin sweeps: runs the runtime's own scheduled frame callback
+// synchronously (the same technique as the motion test) so software-GL frame pacing cannot make
+// the 32–3600 m gesture sweep take minutes. Input events still drive the runtime camera.
+const pauseRaf = (page) => page.evaluate(async () => {
+	if (window.__sweepRaf) return;
+	const real = window.requestAnimationFrame.bind(window);
+	window.__sweepRaf = { real, q: [], id: 0 };
+	window.requestAnimationFrame = (cb) => { window.__sweepRaf.q.push(cb); return ++window.__sweepRaf.id; };
+	await new Promise((resolve) => real(() => resolve()));
+});
+const settleSweep = async (page) => {
+	await frameTick(page);
+	await frameTick(page);
+};
+const visiblePinSlug = (page) => page.evaluate(() => {
+	const el = [...document.querySelectorAll("#openingPins.is-rest .aw4-pin[data-slug]")].find((e) => e.style.visibility !== "hidden" && Number(e.style.opacity || "0") > 0.05);
+	return el ? el.dataset.slug : null;
+});
+const worldPose = (page) => page.evaluate(() => document.querySelector("[data-explore]").__atlasWorld.getCamera().pose);
+const newSweepBucket = (label) => ({
+	label, frames: 0, missing: 0, visible: 0, minPins: Infinity, maxPins: 0, maxErr: 0, domOverlay: 0,
+	picksMax: 0, busSamples: 0, busMaxErr: 0, busMaxCount: 0, busBadOrth: false,
+	leaderSamples: 0, leaderMaxRimErr: 0, leaderStates: {},
+	minY: Infinity, maxY: -Infinity, worst: null, fails: [],
+});
+const addSweepProbe = (b, step, d) => {
+	if (!d || !d.ok) { b.missing += 1; if (b.fails.length < 3) b.fails.push({ step, reason: d?.reason ?? "probe failed" }); return; }
+	b.frames += 1;
+	b.visible += d.count;
+	b.minPins = Math.min(b.minPins, d.count);
+	b.maxPins = Math.max(b.maxPins, d.count);
+	b.maxErr = Math.max(b.maxErr, d.maxErr || 0);
+	b.domOverlay = Math.max(b.domOverlay, d.domOverlay.length);
+	b.picksMax = Math.max(b.picksMax, d.pickMarks ?? d.pins.filter((p) => p.pick !== null && p.pick !== undefined && p.pick !== "").length);
+	const y = d.pose?.y;
+	if (Number.isFinite(y)) { b.minY = Math.min(b.minY, y); b.maxY = Math.max(b.maxY, y); }
+	if (d.leader) {
+		const st = d.leader.state || "none";
+		b.leaderStates[st] = (b.leaderStates[st] || 0) + 1;
+		if (st === "on") {
+			b.leaderSamples += 1;
+			b.leaderMaxRimErr = Math.max(b.leaderMaxRimErr, d.leader.rimErr ?? 9999);
+		}
+	}
+	for (const line of d.bus) {
+		b.busSamples += 1;
+		b.busMaxErr = Math.max(b.busMaxErr, line.err ?? 9999);
+		b.busBadOrth = b.busBadOrth || !line.orth;
+	}
+	b.busMaxCount = Math.max(b.busMaxCount, d.bus.length);
+	const all = [
+		...d.pins.map((p) => ({ kind: p.kind, slug: p.slug, err: p.err, height: p.height })),
+		...d.domOverlay.map((p) => ({ kind: "overlay", slug: p.slug, err: p.err })),
+		...d.bus.map((p) => ({ kind: "bus", slug: p.slug, err: p.err })),
+	];
+	for (const p of all) if (Number.isFinite(p.err) && p.err > (b.worst?.err ?? -1)) b.worst = { step, ...p };
+	if (b.maxErr > MAX_PIN_ERR && b.fails.length < 3) b.fails.push({ step, maxErr: Math.round(b.maxErr * 100) / 100, worst: b.worst });
+};
+const finishSweepBucket = (b) => {
+	const out = { ...b };
+	out.maxErr = Math.round(b.maxErr * 100) / 100;
+	out.busMaxErr = Math.round(b.busMaxErr * 100) / 100;
+	out.leaderMaxRimErr = Math.round(b.leaderMaxRimErr * 100) / 100;
+	out.visible = b.visible;
+	out.minPins = Number.isFinite(b.minPins) ? b.minPins : null;
+	out.minY = Number.isFinite(b.minY) ? Math.round(b.minY * 10) / 10 : null;
+	out.maxY = Number.isFinite(b.maxY) ? Math.round(b.maxY * 10) / 10 : null;
+	if (out.worst) out.worst = { step: out.worst.step, kind: out.worst.kind, slug: out.worst.slug, height: out.worst.height ?? null, err: Math.round((out.worst.err ?? 0) * 100) / 100 };
+	out.fails = out.fails.slice(0, 3).map((f) => ({ step: f.step, maxErr: f.maxErr ?? null, reason: f.reason ?? null, worst: f.worst ? { kind: f.worst.kind, slug: f.worst.slug, err: Math.round((f.worst.err ?? 0) * 100) / 100 } : null }));
+	return out;
+};
+const assertSweep = (label, rawBucket, opts = {}) => {
+	const b = finishSweepBucket(rawBucket);
+	let ok = b.missing === 0 && b.frames > 0 && b.visible > 0 && b.maxErr <= MAX_PIN_ERR && b.domOverlay === 0;
+	if (opts.picks !== undefined) ok = ok && b.picksMax >= opts.picks;
+	if (opts.leader) ok = ok && b.leaderSamples > 0 && b.leaderMaxRimErr <= MAX_PIN_ERR;
+	if (opts.bus) ok = ok && b.busSamples > 0 && b.busMaxErr <= MAX_PIN_ERR && !b.busBadOrth && (opts.busCount === undefined || b.busMaxCount >= opts.busCount);
+	if (opts.range) ok = ok && b.minY !== null && b.maxY !== null && b.minY <= 33 && b.maxY >= 3599;
+	check(ok, label, JSON.stringify({ frames: b.frames, missing: b.missing, visible: b.visible, maxErr: b.maxErr, domOverlay: b.domOverlay, picksMax: b.picksMax, leaderSamples: b.leaderSamples, leaderMaxRimErr: b.leaderMaxRimErr, busSamples: b.busSamples, busMaxErr: b.busMaxErr, busMaxCount: b.busMaxCount, minY: b.minY, maxY: b.maxY, worst: b.worst, fails: b.fails }));
+	return b;
+};
+// Screen point over an anchor's ground point (or a safe open-world/strip point) so zooming keeps
+// at least one real listing in view through the whole 32–3600 m range.
+const sweepPoint = (page, preferSlug, requireCanvas = false, slot = 0) => page.evaluate(({ preferSlug, requireCanvas, slot }) => {
+	const ce = document.querySelector("[data-explore]");
+	const world = ce.__atlasWorld;
+	const payload = JSON.parse(ce.querySelector("[data-explore-payload]").textContent);
+	const frame = world.coordinateFrame();
+	const canvas = ce.querySelector("canvas#c") ?? ce.querySelector("canvas");
+	const cr = canvas.getBoundingClientRect();
+	const stage = ce.querySelector(".ce__stage").getBoundingClientRect();
+	const subject = ce.querySelector(".ce__subject");
+	const side = ce.querySelector("[data-explore-side]");
+	const sheet = ce.querySelector("[data-compare-sheet]");
+	const head = ce.querySelector(".ce__phone-head");
+	const vis = (el) => Boolean(el && getComputedStyle(el).display !== "none" && getComputedStyle(el).visibility !== "hidden");
+	let left = stage.left, right = stage.right, top = stage.top, bottom = stage.bottom;
+	if (innerWidth >= 1024) {
+		if (vis(subject)) left = Math.max(left, subject.getBoundingClientRect().right);
+		if (vis(side)) right = Math.min(right, side.getBoundingClientRect().left);
+		if (ce.dataset.compare === "open" && vis(sheet)) bottom = Math.min(bottom, sheet.getBoundingClientRect().top);
+	} else {
+		if (vis(head) && head.getBoundingClientRect().height) bottom = Math.min(bottom, head.getBoundingClientRect().top);
+	}
+	const clamp = (x, y) => ({ x: Math.max(left + 16, Math.min(right - 16, x)), y: Math.max(top + 16, Math.min(bottom - 16, y)) });
+	const isCanvas = (x, y) => {
+		if (!requireCanvas) return true;
+		const hit = document.elementFromPoint(x, y);
+		return hit === canvas;
+	};
+	const candidates = [];
+	if (preferSlug) {
+		const h = payload.homes[preferSlug] ?? payload.compareHomes?.[preferSlug];
+		if (h && h.lat !== null && h.lng !== null) {
+			const ax = (h.lng - frame.originLonLat[0]) * frame.mPerDeg.m_lon;
+			const az = -(h.lat - frame.originLonLat[1]) * frame.mPerDeg.m_lat;
+			const q = world.projectGround(ax, az, 0);
+			if (q && !q.behind) {
+				const x = cr.left + q.x, y = cr.top + q.y;
+				if (x >= left + 20 && x <= right - 20 && y >= top + 20 && y <= bottom - 20) {
+					// Offset clear of the 26px pin hit target when a real mouse event must reach the canvas.
+					for (const [ox, oy] of [[0, 0], [22, 0], [-22, 0], [0, 22], [0, -22], [30, 20], [-30, 20], [30, -20], [-30, -20]]) {
+						const px = Math.max(left + 16, Math.min(right - 16, x + ox));
+						const py = Math.max(top + 16, Math.min(bottom - 16, y + oy));
+						if (isCanvas(px, py)) candidates.push({ x: px, y: py, anchor: preferSlug });
+					}
+					if (isCanvas(x, y)) candidates.unshift({ x, y, anchor: preferSlug });
+				}
+			}
+		}
+	}
+	for (const el of ce.querySelectorAll("#openingPins .aw4-pin[data-slug]")) {
+		if (el.style.visibility === "hidden" || Number(el.style.opacity || "0") <= 0.05) continue;
+		const m = /translate3d\(([-\d.]+)px,\s*([-\d.]+)px/.exec(el.style.transform || "");
+		if (!m) continue;
+		const x = cr.left + Number(m[1]), y = cr.top + Number(m[2]);
+		if (x >= left + 24 && x <= right - 24 && y >= top + 24 && y <= bottom - 24 && isCanvas(x, y)) { candidates.push({ x, y, anchor: el.dataset.slug }); break; }
+	}
+	const c = clamp((left + right) / 2, top + Math.min(140, Math.max(40, (bottom - top) * 0.45)));
+	const fallbacks = [];
+	for (const [ox, oy] of [[0, 0], [24, 0], [-24, 0], [0, 24], [0, -24], [48, 0], [-48, 0], [0, 48], [0, -48], [72, 40], [-72, 40], [72, -40], [-72, -40]]) {
+		const x = Math.max(left + 16, Math.min(right - 16, c.x + ox));
+		const y = Math.max(top + 16, Math.min(bottom - 16, c.y + oy));
+		if (isCanvas(x, y)) fallbacks.push({ x, y, anchor: null });
+	}
+	const pool = candidates.length ? candidates : fallbacks;
+	const pick = pool.length ? pool[slot % pool.length] : { ...c, anchor: null };
+	return { ...pick, box: { left, right, top, bottom } };
+}, { preferSlug, requireCanvas, slot });
+const runWheelSweep = async (page, bucket, prefix, preferSlug) => {
+	const pt = await sweepPoint(page, preferSlug, true);
+	const before = await worldPose(page);
+	await page.mouse.move(pt.x, pt.y);
+	let y = before.y, stepsIn = 0, stepsOut = 0;
+	const wheelAtCanvas = async (deltaY) => {
+		let last = null;
+		for (let attempt = 0; attempt < 5; attempt += 1) {
+			const p = await sweepPoint(page, null, true, attempt);
+			await page.mouse.move(p.x, p.y);
+			await page.mouse.wheel(0, deltaY);
+			await frameTick(page);
+			const d = await pinProbe(page);
+			if (!last || d.pose?.y !== last.pose?.y) return d;
+			last = d;
+		}
+		return last;
+	};
+	while (y > 34 && stepsIn < 22) {
+		const d = await wheelAtCanvas(-260);
+		addSweepProbe(bucket, `${prefix}:in${stepsIn + 1}`, d);
+		y = d.pose?.y ?? y;
+		stepsIn += 1;
+	}
+	while (y < 3500 && stepsOut < 24) {
+		const d = await wheelAtCanvas(260);
+		addSweepProbe(bucket, `${prefix}:out${stepsOut + 1}`, d);
+		y = d.pose?.y ?? y;
+		stepsOut += 1;
+	}
+	const after = await worldPose(page);
+	return { before, after, point: pt, stepsIn, stepsOut };
+};
+const runOrbitDrag = async (page, bucket, prefix, preferSlug) => {
+	const pt = await sweepPoint(page, preferSlug, true);
+	const before = await worldPose(page);
+	await page.mouse.move(pt.x, pt.y);
+	await page.mouse.down({ button: "right" });
+	for (let i = 1; i <= 5; i += 1) {
+		await page.mouse.move(pt.x + i * 18, pt.y + (i % 2 ? -5 : 5));
+		await frameTick(page);
+		addSweepProbe(bucket, `${prefix}:orbit${i}`, await pinProbe(page));
+	}
+	await page.mouse.up({ button: "right" });
+	const after = await worldPose(page);
+	const dh = Math.abs(((after.headingDeg - before.headingDeg + 540) % 360) - 180);
+	return { before, after, headingDelta: Math.round(dh * 10) / 10 };
+};
+const touchFire = (page, events) => page.evaluate((events) => {
+	const canvas = document.querySelector("canvas#c") ?? document.querySelector("canvas");
+	for (const [type, id, x, y] of events) {
+		canvas.dispatchEvent(new PointerEvent(type, {
+			pointerType: "touch", pointerId: id, isPrimary: id === 101,
+			clientX: x, clientY: y, button: 0, buttons: type === "pointerup" ? 0 : 1,
+			bubbles: true, cancelable: true,
+		}));
+	}
+}, events);
+const runPinchSweep = async (page, bucket, prefix, preferSlug) => {
+	const pt = await sweepPoint(page, preferSlug);
+	const before = await worldPose(page);
+	const gesture = async (startR, endR, twistDeg, steps, label) => {
+		await touchFire(page, [["pointerdown", 101, pt.x - startR, pt.y], ["pointerdown", 102, pt.x + startR, pt.y]]);
+		await frameTick(page);
+		addSweepProbe(bucket, `${label}:down`, await pinProbe(page));
+		let lx1 = pt.x - startR, ly1 = pt.y, lx2 = pt.x + startR, ly2 = pt.y;
+		for (let i = 1; i <= steps; i += 1) {
+			const t = i / steps;
+			const r = startR + (endR - startR) * t;
+			const a = (twistDeg * t * Math.PI) / 180;
+			const dx = Math.cos(a) * r, dy = Math.sin(a) * r;
+			lx1 = pt.x - dx; ly1 = pt.y - dy; lx2 = pt.x + dx; ly2 = pt.y + dy;
+			await touchFire(page, [["pointermove", 101, lx1, ly1], ["pointermove", 102, lx2, ly2]]);
+			await frameTick(page);
+			addSweepProbe(bucket, `${label}:move${i}`, await pinProbe(page));
+		}
+		await touchFire(page, [["pointerup", 101, lx1, ly1], ["pointerup", 102, lx2, ly2]]);
+		await frameTick(page);
+	};
+	let gIn = 0;
+	while ((await worldPose(page)).y > 34 && gIn < 8) { await gesture(50, 165, 0, 4, `${prefix}:in${gIn + 1}`); gIn += 1; }
+	let gOut = 0;
+	while ((await worldPose(page)).y < 3500 && gOut < 8) { await gesture(165, 50, 0, 4, `${prefix}:out${gOut + 1}`); gOut += 1; }
+	const headingBefore = (await worldPose(page)).headingDeg;
+	await gesture(80, 80, 55, 5, `${prefix}:twist`);
+	const after = await worldPose(page);
+	const dh = Math.abs(((after.headingDeg - headingBefore + 540) % 360) - 180);
+	return { before, after, headingBefore, headingAfter: after.headingDeg, headingDelta: Math.round(dh * 10) / 10 };
+};
 // Opaque-surface probe: the topmost element at the point must belong to the scope and the
 // nearest painted background behind it must be fully opaque (alpha 1, no see-through).
 const surfaceProbe = (page, selector, fx = 0.5, fy = 0.5) => page.evaluate(({ selector, fx, fy }) => {
@@ -278,8 +661,8 @@ const surfaceProbe = (page, selector, fx = 0.5, fy = 0.5) => page.evaluate(({ se
 	await settleCamera(page);
 	await page.waitForTimeout(350);
 	const four = await page.evaluate(() => {
-		const pins = [...document.querySelectorAll("[data-compare-pins] .pin")].map((e) => {
-			const b = e.getBoundingClientRect();
+		const pins = [...document.querySelectorAll("#openingPins .aw4-pin.is-pick[data-slug]")].map((e) => {
+			const b = e.querySelector(".aw4-pin-num").getBoundingClientRect();
 			return { slug: e.dataset.slug, pick: Number(e.dataset.pick), cx: b.left + b.width / 2, cy: b.top + b.height / 2 };
 		});
 		const rail = document.querySelector(".ce__subject").getBoundingClientRect();
@@ -302,6 +685,7 @@ const surfaceProbe = (page, selector, fx = 0.5, fy = 0.5) => page.evaluate(({ se
 	});
 	evidence.desktopFourPicks = { four, expectedFour, pinErrors };
 	check(four.url.includes("compare=hygge,mayan-view,404-tulum,sands-tulum") && four.chips.join(",") === "1,2,3,4" && four.checked.join(",") === PICK_SLUGS.join(","), "desktop four picks: URL, chips, checkboxes keep pick order 1-4", JSON.stringify({ url: four.url, chips: four.chips, checked: four.checked }));
+	four.pins.sort((a, b) => a.pick - b.pick);
 	check(four.pins.length === 4 && four.pins.map((p) => `${p.pick}:${p.slug}`).join(",") === "1:hygge,2:mayan-view,3:404-tulum,4:sands-tulum", "desktop four numbered pins 1-4 label the picks", JSON.stringify(four.pins.map((p) => `${p.pick}:${p.slug}`)));
 	check(pinErrors.every((p) => p.dx <= 2 && p.dy <= 2), "desktop picked pins sit at their real projected GPS (<=2px)", JSON.stringify(pinErrors));
 	check(pinErrors.every((p) => p.inBand), "desktop picked pins are eased into the open world band between rail and panel (not clamped)", JSON.stringify(pinErrors.map((p) => ({ s: p.slug, inBand: p.inBand }))));
@@ -329,7 +713,7 @@ const surfaceProbe = (page, selector, fx = 0.5, fy = 0.5) => page.evaluate(({ se
 		const sheet = document.querySelector("[data-compare-sheet]");
 		const cs = getComputedStyle(sheet);
 		const cols = [...document.querySelectorAll(".cmp-head[data-compare-col]")];
-		const pins = [...document.querySelectorAll("[data-compare-pins] .pin")].map((e) => { const b = e.getBoundingClientRect(); return { slug: e.dataset.slug, pick: Number(e.dataset.pick), cx: b.left + b.width / 2, cy: b.top + b.height / 2 }; });
+		const pins = [...document.querySelectorAll("#openingPins .aw4-pin.is-pick[data-slug]")].map((e) => { const b = e.querySelector(".aw4-pin-num").getBoundingClientRect(); return { slug: e.dataset.slug, pick: Number(e.dataset.pick), cx: b.left + b.width / 2, cy: b.top + b.height / 2 }; });
 		const bus = [...document.querySelectorAll("[data-compare-bus] polyline")].map((e) => ({ slug: e.dataset.compareBusLine, pts: e.getAttribute("points").trim().split(/\s+/).map((pair) => pair.split(",").map(Number)) }));
 		const lights = [...document.querySelectorAll("[data-compare-lit]")].map((e) => { const b = e.getBoundingClientRect(); return { x: b.x, w: b.width, display: getComputedStyle(e).display }; });
 		return {
@@ -494,7 +878,7 @@ const surfaceProbe = (page, selector, fx = 0.5, fy = 0.5) => page.evaluate(({ se
 		url: location.search,
 		open: document.querySelector("[data-explore]").dataset.compare,
 		cols: [...document.querySelectorAll(".cmp-head[data-compare-col]")].map((h) => ({ slug: h.dataset.compareCol, pick: h.dataset.pick, title: h.querySelector("b")?.textContent })),
-		pins: [...document.querySelectorAll("[data-compare-pins] .pin")].map((e) => ({ slug: e.dataset.slug, pick: e.dataset.pick, text: e.textContent.trim() })),
+		pins: [...document.querySelectorAll("#openingPins .aw4-pin.is-pick[data-slug]")].map((e) => ({ slug: e.dataset.slug, pick: e.dataset.pick, text: e.querySelector(".aw4-pin-num")?.textContent.trim() ?? "" })),
 		chips: [...document.querySelectorAll("[data-chip]")].map((e) => e.textContent.trim()),
 		marks: [...document.querySelectorAll(".cmp-cell .mark")].map((e) => e.textContent.trim()),
 		subtitle: document.querySelector("[data-compare-subtitle]")?.textContent,
@@ -502,6 +886,7 @@ const surfaceProbe = (page, selector, fx = 0.5, fy = 0.5) => page.evaluate(({ se
 	}));
 	evidence.renumber = renumbered;
 	check(renumbered.url.includes("compare=hygge,404-tulum,sands-tulum") && renumbered.open === "open" && renumbered.cols.map((c) => `${c.pick}:${c.slug}`).join(",") === "1:hygge,2:404-tulum,3:sands-tulum", "removing pick 2 renumbers remaining columns/pins in stable order while compare stays open", JSON.stringify(renumbered.cols));
+	renumbered.pins.sort((a, b) => Number(a.pick) - Number(b.pick));
 	check(renumbered.pins.map((p) => `${p.pick}:${p.text}`).join(",") === "1:1,2:2,3:3" && renumbered.chips.join(",") === "1×,2×,3×" && renumbered.colsCount === "3", "after removal pins, chips and grid count renumber 1-3", JSON.stringify({ pins: renumbered.pins, chips: renumbered.chips, cols: renumbered.colsCount }));
 	check(/^3 picks/.test(renumbered.subtitle ?? "") && renumbered.marks.includes("Lowest / m² · USD"), "after removal subtitle and marks recount honestly (3 picks)", String(renumbered.subtitle));
 	await page.keyboard.press("Escape");
@@ -530,7 +915,7 @@ const surfaceProbe = (page, selector, fx = 0.5, fy = 0.5) => page.evaluate(({ se
 		worldSelection: document.querySelector("[data-explore]").__atlasWorld.getState().selection,
 		detailOutside: document.querySelector("[data-detail-outside]")?.textContent.trim() ?? null,
 		navPinOpacity: getComputedStyle(document.querySelector("#areaPin")).opacity,
-		nativePins: [...document.querySelectorAll("[data-compare-pins] .pin")].length,
+		nativePins: [...document.querySelectorAll("#openingPins .aw4-pin.is-pick[data-slug]")].length,
 	}));
 	check(outsideSelect.url.includes("dev=kinkax") && outsideSelect.selected === "kinkax" && outsideSelect.detailOutside === "Outside the 3D area", "outside-world listing is fully browsable and its detail states Outside the 3D area", JSON.stringify({ url: outsideSelect.url, selected: outsideSelect.selected, detail: outsideSelect.detailOutside }));
 	check(JSON.stringify(outsideSelect.cam.pose) === JSON.stringify(camBeforeOutside.pose) && outsideSelect.worldSelection === null, "selecting kinkax never moves or clamps the camera and sets no world pin", JSON.stringify({ before: camBeforeOutside.pose, after: outsideSelect.cam.pose, selection: outsideSelect.worldSelection }));
@@ -545,7 +930,7 @@ const surfaceProbe = (page, selector, fx = 0.5, fy = 0.5) => page.evaluate(({ se
 	await settleCamera(outsidePage);
 	const outsideCompare = await outsidePage.evaluate(() => ({
 		heads: [...document.querySelectorAll(".cmp-head[data-compare-col]")].map((h) => ({ slug: h.dataset.compareCol, outside: h.querySelector("[data-compare-outside]")?.textContent.trim() ?? null, overflow: (() => { const e = h.querySelector("[data-compare-outside]"); return e ? e.scrollWidth - e.clientWidth : null; })() })),
-		pins: [...document.querySelectorAll("[data-compare-pins] .pin")].map((p) => p.dataset.slug),
+		pins: [...document.querySelectorAll("#openingPins .aw4-pin.is-pick[data-slug]")].map((p) => p.dataset.slug),
 		bus: [...document.querySelectorAll("[data-compare-bus] polyline")].map((p) => p.dataset.compareBusLine),
 		headerText: document.querySelector('.cmp-head[data-compare-col="kinkax"]')?.textContent.replace(/\s+/g, " ").trim() ?? "",
 	}));
@@ -681,7 +1066,7 @@ const surfaceProbe = (page, selector, fx = 0.5, fy = 0.5) => page.evaluate(({ se
 		open: document.querySelector("[data-explore]").dataset.compare,
 		sheetTransition: getComputedStyle(document.querySelector("[data-compare-sheet]")).transitionDuration,
 		cam: document.querySelector("[data-explore]").__atlasWorld.getCamera().pose,
-		pins: [...document.querySelectorAll("[data-compare-pins] .pin")].length,
+		pins: [...document.querySelectorAll("#openingPins .aw4-pin.is-pick[data-slug]")].length,
 	}));
 	await page.keyboard.press("Escape");
 	await page.waitForTimeout(120);
@@ -697,6 +1082,7 @@ const surfaceProbe = (page, selector, fx = 0.5, fy = 0.5) => page.evaluate(({ se
 	// Drive the page's rAF queue with a controlled clock so the proof does not depend on
 	// software-GL frame pacing (a delayed first frame could otherwise skip every intermediate pose).
 	const motionCtx = await browser.newContext({ viewport: { width: 1440, height: 900 }, locale: "en-US" });
+	await motionCtx.addInitScript(pinProbeInit);
 	const motionPage = await motionCtx.newPage();
 	motionPage.setDefaultTimeout(120000);
 	await motionPage.goto(`${base}/explore?city=tulum&compare=hygge,mayan-view,404-tulum,sands-tulum`, { waitUntil: "domcontentloaded", timeout: 60000 });
@@ -705,26 +1091,46 @@ const surfaceProbe = (page, selector, fx = 0.5, fy = 0.5) => page.evaluate(({ se
 	await motionPage.waitForFunction(() => ["done", "held", "interrupted", "started"].includes(document.querySelector("[data-explore]")?.dataset.opening ?? ""), null, { timeout: 120000 }).catch(() => {});
 	await settleCamera(motionPage);
 	const beforeMotion = await motionPage.evaluate(() => document.querySelector("[data-explore]").__atlasWorld.getCamera().pose);
-	const frames = await motionPage.evaluate(() => {
+	const motionFrames = await motionPage.evaluate(() => {
 		window.__realRAF = window.requestAnimationFrame.bind(window);
 		window.__rafQ = [];
 		window.requestAnimationFrame = (cb) => { window.__rafQ.push(cb); return window.__rafQ.length; };
 		const pose = () => ({ ...document.querySelector("[data-explore]").__atlasWorld.getCamera().pose });
 		const out = [];
+		const probes = [];
+		const sampleProbe = (label) => {
+			try {
+				const p = window.__pinProbe();
+				const all = [...p.pins, ...p.domOverlay, ...p.bus];
+				const errs = all.map((x) => x.err).filter((v) => typeof v === "number");
+				probes.push({
+					label, ok: p.ok, count: p.pins.length, maxErr: Math.max(0, ...errs),
+					domOverlay: p.domOverlay.length, picks: p.pins.filter((x) => x.pick !== null && x.pick !== undefined && x.pick !== "").length,
+					bus: p.bus.length, busMaxErr: Math.max(0, ...p.bus.map((x) => x.err ?? 9999)),
+					pose: pose(), sel: p.sel,
+				});
+			} catch (error) { probes.push({ label, ok: false, error: String(error) }); }
+		};
 		const t0 = performance.now();
 		// Click in the same task that captures t0 so the controlled clock can never lag the
 		// animation's own start time while software GL stalls between protocol calls.
 		document.querySelector("[data-compare-open]").click();
-		out.push(pose());
+		out.push(pose()); sampleProbe("click");
 		const flush = (ts) => { const q = window.__rafQ.splice(0); for (const cb of q) cb(ts); };
-		for (const delta of [80, 160, 230, 320, 460, 600]) { flush(t0 + delta); out.push(pose()); }
-		return out;
+		for (const delta of [80, 160, 230, 320, 460, 600]) { flush(t0 + delta); out.push(pose()); sampleProbe("t+" + delta); }
+		return { poses: out, probes };
 	});
+	const frames = motionFrames.poses;
+	const frameProbes = motionFrames.probes;
 	const finalMotion = await motionPage.evaluate(() => document.querySelector("[data-explore]").__atlasWorld.getCamera().pose);
 	const changed = (a, b) => ["x", "y", "z", "headingDeg", "pitchDeg"].some((k) => Math.abs(a[k] - b[k]) > 0.5);
 	const intermediate = frames.some((f) => changed(f, beforeMotion) && changed(f, finalMotion));
-	evidence.motion = { before: beforeMotion, frames, final: finalMotion };
+	const probePoseDistinct = new Set(frameProbes.map((p) => JSON.stringify(Object.values(p.pose ?? {}).map((v) => Math.round(v * 10) / 10)))).size;
+	const easedMaxErr = Math.max(0, ...frameProbes.map((p) => p.maxErr ?? 0));
+	const easedPicks = Math.max(0, ...frameProbes.map((p) => p.picks ?? 0));
+	evidence.motion = { before: beforeMotion, frames, final: finalMotion, probes: frameProbes.map((p) => ({ label: p.label, count: p.count, maxErr: Math.round((p.maxErr ?? 0) * 100) / 100, picks: p.picks, bus: p.bus, busMaxErr: Math.round((p.busMaxErr ?? 0) * 100) / 100, domOverlay: p.domOverlay, sel: p.sel, y: Math.round((p.pose?.y ?? 0) * 10) / 10 })) };
 	check(intermediate && changed(beforeMotion, finalMotion), "normal motion eases the compare camera through an intermediate pose to the picked-set framing", `frames=${frames.length} changed=${changed(beforeMotion, finalMotion)} intermediate=${intermediate}`);
+	check(frameProbes.length >= 6 && probePoseDistinct >= 4 && easedMaxErr <= MAX_PIN_ERR && easedPicks >= 4 && frameProbes.every((p) => p.ok && p.domOverlay === 0), "eased compare camera move: every sampled frame keeps visible pins and compare bus on the runtime projection (<=1.5px)", JSON.stringify({ frames: frameProbes.length, distinctPoses: probePoseDistinct, maxErr: Math.round(easedMaxErr * 100) / 100, picksMax: easedPicks, worst: frameProbes.slice().sort((a, b) => (b.maxErr ?? 0) - (a.maxErr ?? 0))[0] }));
 	await motionCtx.close();
 }
 
@@ -746,8 +1152,8 @@ const surfaceProbe = (page, selector, fx = 0.5, fy = 0.5) => page.evaluate(({ se
 	await settleCamera(page);
 	const browse = await page.evaluate(() => {
 		const r = (s) => { const e = document.querySelector(s); if (!e) return null; const b = e.getBoundingClientRect(); return { x: b.x, y: b.y, w: b.width, h: b.height, b: b.bottom }; };
-		const pinEl = document.querySelector('[data-compare-pins] .pin[data-slug="hygge"]');
-		const pb = pinEl?.getBoundingClientRect();
+		const pinEl = document.querySelector('#openingPins .aw4-pin.is-pick[data-slug="hygge"]');
+		const pb = pinEl?.querySelector(".aw4-pin-num")?.getBoundingClientRect();
 		const stage = document.querySelector(".ce__stage").getBoundingClientRect();
 		const head = document.querySelector(".ce__phone-head").getBoundingClientRect();
 		const tabs = [...document.querySelectorAll("button[data-phone-tab]")].map((b) => ({ name: b.dataset.phoneTab, on: b.classList.contains("on"), selected: b.getAttribute("aria-selected"), disabled: b.disabled, text: b.textContent.replace(/\s+/g, " ").trim() }));
@@ -760,7 +1166,7 @@ const surfaceProbe = (page, selector, fx = 0.5, fy = 0.5) => page.evaluate(({ se
 			selectedRow: document.querySelector('[data-rail-row][data-slug="hygge"]')?.className,
 			summary: [...document.querySelectorAll(".rail .sum__s")].map((e) => e.textContent.replace(/\s+/g, " ").trim()),
 			selectedCheck: document.querySelector('[data-compare-toggle="hygge"]')?.getAttribute("aria-pressed"),
-			pin: pinEl && pb ? { slug: pinEl.dataset.slug, text: pinEl.textContent.trim(), cx: pb.left + pb.width / 2, cy: pb.top + pb.height / 2, insideStrip: pb.top >= stage.top && pb.bottom <= head.top } : null,
+			pin: pinEl && pb ? { slug: pinEl.dataset.slug, text: pinEl.querySelector(".aw4-pin-num")?.textContent.trim() ?? "", cx: pb.left + pb.width / 2, cy: pb.top + pb.height / 2, insideStrip: pb.top >= stage.top && pb.bottom <= head.top } : null,
 			nativeOpacity: getComputedStyle(document.querySelector("#areaPin")).opacity,
 			leader: document.querySelector(".ce__leader")?.getAttribute("data-leader"),
 			leaderTargetY: document.querySelector("[data-leader-id]")?.dataset.leaderPoints?.trim().split(/\s+/).pop()?.split(",").map(Number)[1] ?? null,
@@ -801,7 +1207,7 @@ const surfaceProbe = (page, selector, fx = 0.5, fy = 0.5) => page.evaluate(({ se
 		const r = (s) => { const e = document.querySelector(s); if (!e) return null; const b = e.getBoundingClientRect(); return { x: b.x, y: b.y, w: b.width, h: b.height, b: b.bottom }; };
 		const stage = document.querySelector(".ce__stage").getBoundingClientRect();
 		const head = document.querySelector(".ce__phone-head").getBoundingClientRect();
-		const pins = [...document.querySelectorAll("[data-compare-pins] .pin")].map((e) => { const b = e.getBoundingClientRect(); return { slug: e.dataset.slug, top: b.top, bottom: b.bottom, left: Math.round(b.left) }; });
+		const pins = [...document.querySelectorAll("#openingPins .aw4-pin.is-pick[data-slug]")].map((e) => { const b = e.querySelector(".aw4-pin-num").getBoundingClientRect(); return { slug: e.dataset.slug, top: b.top, bottom: b.bottom, left: Math.round(b.left) }; });
 		const img = document.querySelector("[data-listing-detail] [data-detail-hero] img");
 		return {
 			tab: document.querySelector("[data-explore]").dataset.phoneTab,
@@ -881,7 +1287,7 @@ const surfaceProbe = (page, selector, fx = 0.5, fy = 0.5) => page.evaluate(({ se
 		const r = (s) => { const e = document.querySelector(s); if (!e) return null; const b = e.getBoundingClientRect(); return { x: b.x, y: b.y, w: b.width, h: b.height, b: b.bottom }; };
 		const stage = document.querySelector(".ce__stage").getBoundingClientRect();
 		const head = document.querySelector(".ce__phone-head").getBoundingClientRect();
-		const pins = [...document.querySelectorAll("[data-compare-pins] .pin")].map((e) => { const b = e.getBoundingClientRect(); return { slug: e.dataset.slug, pick: Number(e.dataset.pick), text: e.textContent.trim(), cx: b.left + b.width / 2, cy: b.top + b.height / 2, insideStrip: b.top >= stage.top && b.bottom <= head.top }; });
+		const pins = [...document.querySelectorAll("#openingPins .aw4-pin.is-pick[data-slug]")].map((e) => { const b = e.querySelector(".aw4-pin-num").getBoundingClientRect(); return { slug: e.dataset.slug, pick: Number(e.dataset.pick), text: e.querySelector(".aw4-pin-num")?.textContent.trim() ?? "", cx: b.left + b.width / 2, cy: b.top + b.height / 2, insideStrip: b.top >= stage.top && b.bottom <= head.top }; });
 		const pair = document.querySelector(".p-pair");
 		const isVisible = (el) => {
 			if (!el) return false;
@@ -895,8 +1301,8 @@ const surfaceProbe = (page, selector, fx = 0.5, fy = 0.5) => page.evaluate(({ se
 			const b = el.getBoundingClientRect();
 			return { id: el.id || el.dataset.view || el.textContent.trim(), x: b.x, y: b.y, right: b.right, bottom: b.bottom, w: b.width, h: b.height };
 		});
-		const pinBoxes = [...document.querySelectorAll("[data-compare-pins] .pin")].map((el) => {
-			const b = el.getBoundingClientRect();
+		const pinBoxes = [...document.querySelectorAll("#openingPins .aw4-pin.is-pick[data-slug]")].map((el) => {
+			const b = el.querySelector(".aw4-pin-num").getBoundingClientRect();
 			return { slug: el.dataset.slug, left: b.left, right: b.right, top: b.top, bottom: b.bottom, w: b.width, h: b.height };
 		});
 		const overlaps = [];
@@ -1006,11 +1412,249 @@ const surfaceProbe = (page, selector, fx = 0.5, fy = 0.5) => page.evaluate(({ se
 	const phoneOutside = await p2.evaluate(() => ({
 		pairs: [...document.querySelectorAll("[data-phone-pair-name]")].map((e) => e.textContent.trim()),
 		outside: [...document.querySelectorAll("[data-compare-outside]")].map((e) => e.textContent.trim()),
-		pins: [...document.querySelectorAll("[data-compare-pins] .pin")].map((e) => e.dataset.slug),
+		pins: [...document.querySelectorAll("#openingPins .aw4-pin.is-pick[data-slug]")].map((e) => e.dataset.slug),
 	}));
 	check(phoneOutside.pairs.join("|") === "1 Kinkax|2 Hygge" && phoneOutside.outside.includes("Outside the 3D area") && phoneOutside.pins.join(",") === "hygge", "phone Compare names the outside-world pick Outside the 3D area and draws no pin for it", JSON.stringify(phoneOutside));
 	check(errors.length === 0 && errors2.length === 0, "phone browse/detail/compare runs raise no page errors", JSON.stringify([...errors, ...errors2].slice(0, 3)));
 	await c2.close();
+}
+
+// ======================================== PIN PROJECTION ZOOM SWEEP (one live pin system)
+// Lead contract: over a live world there is ONE pin system tied to the runtime every frame.
+// Every visible pin (all runtime scene pins, numbered compare picks, selection pin, leader rim
+// and compare bus) must sit on the runtime's own projection of its listing anchor within 1.5 px
+// while wheel, pinch (touch at 390), right-drag orbit and the eased camera move the view.
+evidence.pinSweep = { maxAllowedPx: MAX_PIN_ERR };
+{
+	// ---------------------------------------------------- desktop 1440 /explore
+	const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, locale: "en-US", reducedMotion: "reduce" });
+	await ctx.addInitScript(pinProbeInit);
+	const page = await ctx.newPage();
+	page.setDefaultTimeout(180000);
+	const errs = [];
+	page.on("pageerror", (error) => errs.push(String(error)));
+	await page.goto(`${base}/explore?city=tulum&compare=hygge,mayan-view,404-tulum`, { waitUntil: "domcontentloaded", timeout: 60000 });
+	await waitWorld(page);
+	await settleCamera(page);
+	await pauseRaf(page);
+
+	// Default world pins: all visible native pins on the runtime projection.
+	const defaultBucket = newSweepBucket("desktop:/explore/default");
+	addSweepProbe(defaultBucket, "default", await pinProbe(page));
+	assertSweep("desktop /explore: default world pins sit on the runtime projection (<=1.5px) with no page overlay", defaultBucket, { picks: 3 });
+
+	// Rail-row hover highlights that listing's runtime pin (and it stays on its projection).
+	const exploreHoverSlug = (await visiblePinSlug(page)) ?? "mayan-view";
+	await page.locator(`[data-rail-row][data-slug="${exploreHoverSlug}"]`).first().scrollIntoViewIfNeeded();
+	await page.hover(`[data-rail-row][data-slug="${exploreHoverSlug}"]`);
+	await frameTick(page);
+	const hoverProbe = await pinProbe(page);
+	const hoverEl = await page.evaluate((slug) => {
+		const el = document.querySelector(`#openingPins .aw4-pin[data-slug="${CSS.escape(slug)}"]`);
+		if (!el) return null;
+		return { slug, hot: el.classList.contains("is-hot"), visible: el.style.visibility !== "hidden" && Number(el.style.opacity || 0) > 0.05 };
+	}, exploreHoverSlug);
+	const hoverPin = hoverProbe.pins.find((p) => p.kind === "native" && p.slug === exploreHoverSlug);
+	check(Boolean(hoverEl && hoverEl.hot && hoverEl.visible && hoverPin && hoverPin.err <= MAX_PIN_ERR), "desktop /explore: rail-row hover highlights the runtime pin on its projection (<=1.5px)", JSON.stringify({ hot: hoverEl?.hot, visible: hoverEl?.visible, pin: hoverPin ? { err: Math.round(hoverPin.err * 100) / 100, height: hoverPin.height } : null }));
+	await page.mouse.move(8, 8);
+
+	// Three listings (including compare picks), camera steps City -> Neighbourhood -> Listing,
+	// free wheel zoom across the full 32-3600 m range and right-drag rotation.
+	const browseBucket = newSweepBucket("desktop:/explore/three-listings");
+	const rotationChecks = [];
+	for (const slug of ["hygge", "mayan-view", "404-tulum"]) {
+		await page.evaluate((s) => document.querySelector(`[data-rail-row][data-slug="${CSS.escape(s)}"] [data-rail-select]`)?.click(), slug);
+		await settleSweep(page);
+		for (const view of ["city", "neighbourhood", "listing"]) {
+			await page.evaluate((v) => document.querySelector(`#view-${v}`)?.click(), view);
+			await settleSweep(page);
+			addSweepProbe(browseBucket, `${slug}:${view}:base`, await pinProbe(page));
+			const wheel = await runWheelSweep(page, browseBucket, `${slug}:${view}`, slug);
+			const orbit = await runOrbitDrag(page, browseBucket, `${slug}:${view}`, slug);
+			rotationChecks.push({ slug, view, headingDelta: orbit.headingDelta, yFrom: Math.round(wheel.before.y * 10) / 10, yIn: Math.round(wheel.after.y * 10) / 10, stepsIn: wheel.stepsIn, stepsOut: wheel.stepsOut });
+		}
+	}
+	const browseResult = assertSweep("desktop /explore: 3 listings × City→Neighbourhood→Listing, wheel zoom 32–3600 m and drag-rotation keep every visible pin, selection pin and leader rim on the runtime projection (<=1.5px)", browseBucket, { range: true, leader: true, picks: 3 });
+	check(rotationChecks.length === 9 && rotationChecks.every((r) => r.headingDelta >= 5), "desktop /explore: right-drag rotation changes heading at every listing and view step", JSON.stringify(rotationChecks));
+
+	// Compare strip: picks are the runtime's numbered scene pins; bus H/V lines start on them.
+	await page.evaluate(() => document.querySelector("[data-compare-open]")?.click());
+	await settleSweep(page);
+	const comparePickInfo = await page.evaluate(() => ({
+		picks: [...document.querySelectorAll("#openingPins .aw4-pin.is-pick[data-slug]")].map((el) => ({ pick: Number(el.dataset.pick), slug: el.dataset.slug, text: el.querySelector(".aw4-pin-num")?.textContent.trim() ?? "" })).sort((a, b) => a.pick - b.pick),
+		legacyDomPins: document.querySelectorAll("[data-compare-pins] .pin").length,
+		busLines: document.querySelectorAll("[data-compare-bus] polyline").length,
+	}));
+	check(comparePickInfo.picks.map((p) => `${p.pick}:${p.slug}:${p.text}`).join(",") === "1:hygge:1,2:mayan-view:2,3:404-tulum:3" && comparePickInfo.legacyDomPins === 0, "desktop /explore compare strip: picks are numbered on the runtime's own scene pins (no duplicate DOM pin overlay)", JSON.stringify(comparePickInfo));
+	const compareBucket = newSweepBucket("desktop:/explore/compare");
+	addSweepProbe(compareBucket, "compare:fit", await pinProbe(page));
+	const compareWheel = await runWheelSweep(page, compareBucket, "compare", "hygge");
+	const compareOrbit = await runOrbitDrag(page, compareBucket, "compare", "hygge");
+	assertSweep("desktop /explore compare strip: numbered pins and H/V bus lines follow the runtime projection through wheel zoom 32–3600 m and rotation (<=1.5px)", compareBucket, { range: true, bus: true, busCount: 3, picks: 3 });
+	check(compareOrbit.headingDelta >= 5, "desktop /explore compare strip: drag-rotation changes heading while the sheet stays open", JSON.stringify({ headingDelta: compareOrbit.headingDelta, stepsIn: compareWheel.stepsIn, stepsOut: compareWheel.stepsOut }));
+	evidence.pinSweep.desktopExplore = {
+		default: finishSweepBucket(defaultBucket),
+		hover: { hot: hoverEl?.hot, pinErr: hoverPin ? Math.round(hoverPin.err * 100) / 100 : null },
+		threeListings: browseResult,
+		rotations: rotationChecks,
+		compare: finishSweepBucket(compareBucket),
+		comparePickInfo,
+	};
+	check(errs.length === 0, "desktop /explore pin sweep raises no page errors", JSON.stringify(errs.slice(0, 3)));
+	await ctx.close();
+}
+{
+	// ---------------------------------------------------- desktop 1440 /
+	const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, locale: "en-US", reducedMotion: "reduce" });
+	await ctx.addInitScript(pinProbeInit);
+	const page = await ctx.newPage();
+	page.setDefaultTimeout(180000);
+	const errs = [];
+	page.on("pageerror", (error) => errs.push(String(error)));
+	await page.goto(`${base}/`, { waitUntil: "domcontentloaded", timeout: 60000 });
+	await waitWorld(page);
+	await settleCamera(page);
+	await pauseRaf(page);
+
+	const homeDefault = newSweepBucket("desktop:/:default");
+	addSweepProbe(homeDefault, "default", await pinProbe(page));
+	assertSweep("desktop /: default world pins sit on the runtime projection (<=1.5px) with no page overlay", homeDefault, {});
+
+	const homeHoverSlug = (await visiblePinSlug(page)) ?? "hygge";
+	await page.locator(`[data-rail-row][data-slug="${homeHoverSlug}"]`).first().scrollIntoViewIfNeeded();
+	await page.hover(`[data-rail-row][data-slug="${homeHoverSlug}"]`);
+	await frameTick(page);
+	const homeHoverProbe = await pinProbe(page);
+	const homeHoverEl = await page.evaluate((slug) => {
+		const el = document.querySelector(`#openingPins .aw4-pin[data-slug="${CSS.escape(slug)}"]`);
+		return el ? { slug, hot: el.classList.contains("is-hot"), visible: el.style.visibility !== "hidden" && Number(el.style.opacity || 0) > 0.05 } : null;
+	}, homeHoverSlug);
+	const homeHoverPin = homeHoverProbe.pins.find((p) => p.kind === "native" && p.slug === homeHoverSlug);
+	check(Boolean(homeHoverEl && homeHoverEl.hot && homeHoverEl.visible && homeHoverPin && homeHoverPin.err <= MAX_PIN_ERR), "desktop /: rail-row hover highlights the runtime pin on its projection (<=1.5px)", JSON.stringify({ hot: homeHoverEl?.hot, visible: homeHoverEl?.visible, err: homeHoverPin ? Math.round(homeHoverPin.err * 100) / 100 : null }));
+	await page.mouse.move(8, 8);
+
+	await page.evaluate(() => document.querySelector('[data-rail-row][data-slug="hygge"] [data-rail-select]')?.click());
+	await settleSweep(page);
+	const homeSelected = newSweepBucket("desktop:/:selected");
+	const homeRotations = [];
+	for (const view of ["city", "neighbourhood", "listing"]) {
+		await page.evaluate((v) => document.querySelector(`#view-${v}`)?.click(), view);
+		await settleSweep(page);
+		addSweepProbe(homeSelected, `selected:${view}:base`, await pinProbe(page));
+		if (view === "listing" || view === "city") {
+			await runWheelSweep(page, homeSelected, `selected:${view}`, "hygge");
+			const orbit = await runOrbitDrag(page, homeSelected, `selected:${view}`, "hygge");
+			homeRotations.push({ view, headingDelta: orbit.headingDelta });
+		}
+	}
+	const homeSelectedResult = assertSweep("desktop /: selected pin and leader rim follow the runtime projection across City→Neighbourhood→Listing and wheel zoom 32–3600 m (<=1.5px)", homeSelected, { range: true, leader: true });
+	check(homeRotations.length === 2 && homeRotations.every((r) => r.headingDelta >= 5), "desktop /: drag-rotation changes heading while a listing is selected", JSON.stringify(homeRotations));
+
+	// Compare strip on home: add the three picks and open Compare.
+	for (const slug of ["hygge", "mayan-view", "404-tulum"]) {
+		await page.evaluate((s) => document.querySelector(`[data-compare-toggle="${CSS.escape(s)}"]`)?.click(), slug);
+		await settleSweep(page);
+	}
+	await page.evaluate(() => document.querySelector("[data-compare-open]")?.click());
+	await settleSweep(page);
+	const homeCompareBucket = newSweepBucket("desktop:/:compare");
+	addSweepProbe(homeCompareBucket, "compare:fit", await pinProbe(page));
+	await runWheelSweep(page, homeCompareBucket, "compare", "hygge");
+	await runOrbitDrag(page, homeCompareBucket, "compare", "hygge");
+	assertSweep("desktop / compare strip: numbered runtime pins and bus lines follow the runtime projection through wheel zoom 32–3600 m and rotation (<=1.5px)", homeCompareBucket, { range: true, bus: true, busCount: 3, picks: 3 });
+	evidence.pinSweep.desktopHome = {
+		default: finishSweepBucket(homeDefault),
+		hover: { hot: homeHoverEl?.hot, pinErr: homeHoverPin ? Math.round(homeHoverPin.err * 100) / 100 : null },
+		selected: homeSelectedResult,
+		rotations: homeRotations,
+		compare: finishSweepBucket(homeCompareBucket),
+	};
+	check(errs.length === 0, "desktop / pin sweep raises no page errors", JSON.stringify(errs.slice(0, 3)));
+	await ctx.close();
+}
+{
+	// ---------------------------------------------------- phone 390 /explore: Browse, Detail, Compare
+	const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, locale: "en-US", reducedMotion: "reduce", isMobile: true, hasTouch: true });
+	await ctx.addInitScript(pinProbeInit);
+	const page = await ctx.newPage();
+	page.setDefaultTimeout(180000);
+	const errs = [];
+	page.on("pageerror", (error) => errs.push(String(error)));
+	await page.goto(`${base}/explore?city=tulum&dev=hygge&compare=hygge`, { waitUntil: "domcontentloaded", timeout: 60000 });
+	await waitWorld(page);
+	await page.evaluate(() => document.querySelector('button[data-phone-tab="browse"]')?.click());
+	await page.waitForTimeout(500);
+	await settleCamera(page);
+	await pauseRaf(page);
+
+	const phoneBrowseBucket = newSweepBucket("phone:/explore/browse");
+	addSweepProbe(phoneBrowseBucket, "browse:base", await pinProbe(page));
+	const pinchBrowse = await runPinchSweep(page, phoneBrowseBucket, "browse", "hygge");
+	const phoneBrowseResult = assertSweep("phone /explore Browse: selected numbered pin and leader rim follow the runtime projection through touch pinch zoom 32–3600 m (<=1.5px)", phoneBrowseBucket, { range: true, leader: true, picks: 1 });
+	check(pinchBrowse.headingDelta >= 5, "phone /explore Browse: two-finger twist at 390 changes heading", JSON.stringify({ headingDelta: pinchBrowse.headingDelta }));
+
+	// Detail tab: 92% sheet, selected pin stays projected (behind the sheet), pinch range still exact.
+	await page.evaluate(() => document.querySelector('button[data-phone-tab="detail"]')?.click());
+	await settleSweep(page);
+	const phoneDetailBucket = newSweepBucket("phone:/explore/detail");
+	addSweepProbe(phoneDetailBucket, "detail:base", await pinProbe(page));
+	await runPinchSweep(page, phoneDetailBucket, "detail", "hygge");
+	const phoneDetailResult = assertSweep("phone /explore Detail: selected pinned listing keeps its runtime projection through touch pinch zoom 32–3600 m (<=1.5px)", phoneDetailBucket, { range: true, picks: 1 });
+
+	// Compare tab: numbered picks in the strip, pinch zoom and twist.
+	await page.goto(`${base}/explore?city=tulum&compare=hygge,mayan-view,404-tulum`, { waitUntil: "domcontentloaded", timeout: 60000 });
+	await waitWorld(page);
+	await page.evaluate(() => document.querySelector('button[data-phone-tab="compare"]')?.click());
+	await page.waitForTimeout(500);
+	await settleCamera(page);
+	await pauseRaf(page);
+	const phoneCompareInfo = await page.evaluate(() => ({
+		picks: [...document.querySelectorAll("#openingPins .aw4-pin.is-pick[data-slug]")].map((el) => `${el.dataset.pick}:${el.dataset.slug}`).sort(),
+		legacyDomPins: document.querySelectorAll("[data-compare-pins] .pin").length,
+	}));
+	check(phoneCompareInfo.picks.sort().join(",") === "1:hygge,2:mayan-view,3:404-tulum" && phoneCompareInfo.legacyDomPins === 0, "phone /explore Compare: picks are numbered on the runtime's own pins with no duplicate DOM overlay", JSON.stringify(phoneCompareInfo));
+	const phoneCompareBucket = newSweepBucket("phone:/explore/compare");
+	addSweepProbe(phoneCompareBucket, "compare:base", await pinProbe(page));
+	const pinchCompare = await runPinchSweep(page, phoneCompareBucket, "compare", "hygge");
+	const phoneCompareResult = assertSweep("phone /explore Compare: numbered pins in the strip follow the runtime projection through touch pinch zoom 32–3600 m (<=1.5px)", phoneCompareBucket, { range: true, picks: 3 });
+	check(pinchCompare.headingDelta >= 5, "phone /explore Compare: two-finger twist at 390 changes heading while the compare tab stays open", JSON.stringify({ headingDelta: pinchCompare.headingDelta }));
+	evidence.pinSweep.phoneExplore = {
+		browse: { bucket: phoneBrowseResult, headingDelta: pinchBrowse.headingDelta },
+		detail: { bucket: phoneDetailResult },
+		compare: { bucket: phoneCompareResult, info: phoneCompareInfo, headingDelta: pinchCompare.headingDelta },
+	};
+	check(errs.length === 0, "phone /explore pin sweep raises no page errors", JSON.stringify(errs.slice(0, 3)));
+	await ctx.close();
+}
+{
+	// ---------------------------------------------------- phone 390 /
+	const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, locale: "en-US", reducedMotion: "reduce", isMobile: true, hasTouch: true });
+	await ctx.addInitScript(pinProbeInit);
+	const page = await ctx.newPage();
+	page.setDefaultTimeout(180000);
+	const errs = [];
+	page.on("pageerror", (error) => errs.push(String(error)));
+	await page.goto(`${base}/`, { waitUntil: "domcontentloaded", timeout: 60000 });
+	await waitWorld(page);
+	await settleCamera(page);
+	await pauseRaf(page);
+	const homePhoneDefault = newSweepBucket("phone:/:default");
+	addSweepProbe(homePhoneDefault, "default", await pinProbe(page));
+	assertSweep("phone /: default world pins sit on the runtime projection (<=1.5px) with no page overlay", homePhoneDefault, {});
+	await page.evaluate(() => document.querySelector('[data-rail-row][data-slug="hygge"] [data-rail-select]')?.click());
+	await settleSweep(page);
+	const homePhoneSelected = newSweepBucket("phone:/:selected");
+	addSweepProbe(homePhoneSelected, "selected:base", await pinProbe(page));
+	const pinchHome = await runPinchSweep(page, homePhoneSelected, "selected", "hygge");
+	const homePhoneResult = assertSweep("phone /: selected pin and leader rim follow the runtime projection through touch pinch zoom 32–3600 m (<=1.5px)", homePhoneSelected, { range: true });
+	check(pinchHome.headingDelta >= 5, "phone /: two-finger twist at 390 changes heading", JSON.stringify({ headingDelta: pinchHome.headingDelta }));
+	evidence.pinSweep.phoneHome = {
+		default: finishSweepBucket(homePhoneDefault),
+		selected: homePhoneResult,
+		headingDelta: pinchHome.headingDelta,
+	};
+	check(errs.length === 0, "phone / pin sweep raises no page errors", JSON.stringify(errs.slice(0, 3)));
+	await ctx.close();
 }
 
 await browser.close();

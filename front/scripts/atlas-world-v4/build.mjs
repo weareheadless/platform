@@ -123,6 +123,8 @@ const PRELUDE = String.raw`
 	let destroyed = false;
 	let exposedApi = null;
 	let nativeSelection = null;
+	let pickedPinOrders = new Map();
+	const frameHook = env && typeof env.onFrame === "function" ? () => { try { env.onFrame(); } catch (_) {} } : null;
 	const nativeCleanups = [];
 	const tracked = {
 		timers: new Set(), rafs: new Set(), fetches: new Set(), workers: new Set(), observers: new Set(), listeners: [], intervals: new Set(),
@@ -308,6 +310,70 @@ const NATIVE_HELPERS = String.raw`
 		const behind = _projVec.clone().applyMatrix4(cam.matrixWorldInverse).z > 0;
 		_projVec.project(cam);
 		return { x: (_projVec.x * 0.5 + 0.5) * w, y: (-_projVec.y * 0.5 + 0.5) * h, behind };
+	}
+	function pickedOrderFor(slug) {
+		const key = String(slug == null ? "" : slug);
+		const order = pickedPinOrders.get(key);
+		return order && order > 0 ? order : 0;
+	}
+	function setPickedPinOrders(entries) {
+		const next = new Map();
+		if (Array.isArray(entries)) {
+			for (let i = 0; i < entries.length; i += 1) {
+				const entry = entries[i];
+				if (!entry) continue;
+				const slug = typeof entry === "string" ? entry : (entry.slug != null ? String(entry.slug) : entry.id != null ? String(entry.id) : "");
+				if (!slug) continue;
+				const order = typeof entry === "object" && Number.isFinite(Number(entry.order)) ? Number(entry.order) : i + 1;
+				if (order > 0) next.set(slug, order);
+			}
+		}
+		pickedPinOrders = next;
+		if (state.view) updateAreaPin();
+		return pickedPinOrders.size;
+	}
+	function pinAnchorForSlug(slug) {
+		const key = String(slug == null ? "" : slug);
+		const selSlug = nativeSelection && nativeSelection.slug ? String(nativeSelection.slug) : null;
+		if (selSlug && selSlug === key) {
+			const selAnchor = selectionAnchor(nativeSelection);
+			if (selAnchor) return selAnchor;
+		}
+		const list = state.openingPinList || [];
+		for (const p of list) {
+			if (!p || !p.spec) continue;
+			if (String(p.spec.slug || p.spec.id || "") === key) return p.anchor;
+		}
+		const supplied = env && Array.isArray(env.pins) ? env.pins : [];
+		for (const spec of supplied) {
+			if (!spec || String(spec.slug || spec.id || "") !== key) continue;
+			const anchor = pinAnchorFromSpec(spec);
+			if (anchor) return anchor;
+		}
+		return null;
+	}
+	function pinAnchorHeight(slug) {
+		const key = String(slug == null ? "" : slug);
+		const selSlug = nativeSelection && nativeSelection.slug ? String(nativeSelection.slug) : null;
+		// Scene pins sit at 0.2 m; the selected listing's pin and leader sit at its anchored
+		// 0.5 m point. Every projection uses the runtime camera.
+		return selSlug && selSlug === key ? 0.5 : 0.2;
+	}
+	function pinScreenFor(slug) {
+		if (!state.view) return null;
+		const anchor = pinAnchorForSlug(slug);
+		if (!anchor) return null;
+		const c = state.view.canvas;
+		const w = c.clientWidth || 1, h = c.clientHeight || 1;
+		const height = pinAnchorHeight(slug);
+		const q = projectGroundPoint(anchor[0], height, anchor[1], w, h);
+		return { x: q.x, y: q.y, behind: !!q.behind, onScreen: !q.behind && q.x >= 0 && q.x <= w && q.y >= 0 && q.y <= h, height, width: w, heightPx: h };
+	}
+	function projectionFor() {
+		if (!state.view) return null;
+		const c = state.view.canvas;
+		const cam = state.view.camera;
+		return { fovDeg: cam.fov, aspect: cam.aspect, width: c.clientWidth || 0, height: c.clientHeight || 0 };
 	}
 	let lastPinReport = "";
 	// The page draws the leader line and the off-screen indicator from these screen coordinates, so
@@ -519,14 +585,14 @@ const OPENING_NATIVE = String.raw`
 		el.dataset.anchor = anchor[0].toFixed(2) + "," + anchor[1].toFixed(2);
 		el.style.opacity = "0";
 		el.style.visibility = "hidden";
-		el.innerHTML = '<span class="aw4-pin-stem"></span><span class="aw4-pin-dot"></span><button type="button" class="aw4-pin-hit" tabindex="-1"></button>';
+		el.innerHTML = '<span class="aw4-pin-stem"></span><span class="aw4-pin-dot"></span><span class="aw4-pin-num"></span><button type="button" class="aw4-pin-hit" tabindex="-1"></button>';
 		if (spec.name || spec.slug) {
 			el.title = String(spec.name || spec.slug);
 			const hit = el.querySelector(".aw4-pin-hit");
 			if (hit) hit.setAttribute("aria-label", String(spec.name || spec.slug));
 		}
 		layer.appendChild(el);
-		state.openingPinList.push({ anchor, el, key, spec });
+		state.openingPinList.push({ anchor, el, key, spec, numEl: el.querySelector(".aw4-pin-num") });
 		state.openingPinEls.push({ el });
 	}
 	function initOpeningPins() {
@@ -598,13 +664,24 @@ const OPENING_NATIVE = String.raw`
 		const w = canvas.clientWidth || 1280, h = canvas.clientHeight || 800;
 		const selSlug = nativeSelection && nativeSelection.slug ? String(nativeSelection.slug) : null;
 		for (const p of pinList) {
-			const q = projectWorldToScreen(state.pose, p.anchor[0], 0.2, p.anchor[1], w, h, FOV_DEG);
-			if (!q.onScreen || q.behind) { p.el.style.opacity = "0"; p.el.style.visibility = "hidden"; continue; }
-			const r = rest ? 1 : Math.max(0, Math.min(1, rise));
 			const isSel = !!selSlug && p.el.dataset.slug === selSlug;
 			if (p.sel !== isSel) { p.sel = isSel; p.el.classList.toggle("is-selected", isSel); }
-			// The anchored selection pin (areaPin) takes the selected listing's place at every view.
-			const covered = rest && isSel;
+			const pick = pickedOrderFor(p.el.dataset.slug);
+			if (p.pick !== pick) {
+				p.pick = pick;
+				p.el.classList.toggle("is-pick", pick > 0);
+				if (pick > 0) p.el.dataset.pick = String(pick);
+				else delete p.el.dataset.pick;
+				if (p.numEl) p.numEl.textContent = pick > 0 ? String(pick) : "";
+			}
+			const height = rest && isSel ? 0.5 : 0.2;
+			const q = projectGroundPoint(p.anchor[0], height, p.anchor[1], w, h);
+			const onScreen = !q.behind && q.x >= 0 && q.x <= w && q.y >= 0 && q.y <= h;
+			if (!onScreen) { p.el.style.opacity = "0"; p.el.style.visibility = "hidden"; continue; }
+			const r = rest ? 1 : Math.max(0, Math.min(1, rise));
+			// A picked selection is represented by its numbered scene pin; the anchored selection
+			// pin (areaPin) takes the selected listing's place at every other view.
+			const covered = rest && isSel && pick <= 0;
 			p.el.style.visibility = covered ? "hidden" : "visible";
 			p.el.style.opacity = covered ? "0" : Math.min(1, r * 1.6).toFixed(3);
 			p.el.style.setProperty("--rise", r.toFixed(3));
@@ -859,7 +936,7 @@ function updateAreaPin() {
 	const canvas = state.view.canvas;
 	const rect = canvas.getBoundingClientRect();
 	const wa = canvas.clientWidth || rect.width, ha = canvas.clientHeight || rect.height;
-	const q = projectGroundPoint(anchor[0], 0.5, anchor[1], wa, ha);
+	const q = projectGroundPoint(anchor[0], pinAnchorHeight(nativeSelection && nativeSelection.slug ? nativeSelection.slug : ""), anchor[1], wa, ha);
 	const margin = 14;
 	const inside = !q.behind && q.x >= margin && q.x <= wa - margin && q.y >= margin && q.y <= ha - margin;
 	reportSelectedPin({ x: q.x, y: q.y, w: wa, h: ha, behind: q.behind, inside });
@@ -892,6 +969,12 @@ function updateAreaPin() {
 	body = replaceOnceAll(body, `state.roofKit.setManifest(manifest, "./")`, `state.roofKit.setManifest(manifest, ASSET_BASE)`, "roof manifest asset base", 2);
 
 
+	body = replaceOnce(
+		body,
+		`\tupdateAreaPin();\n\tupdateCompass();\n}`,
+		`\tupdateAreaPin();\n\tupdateCompass();\n\tif (frameHook) frameHook();\n}`,
+		"applyPose frame hook",
+	);
 	// W3 opening flight runtime patches (source main.mjs).
 	body = replaceOnce(
 		body,
@@ -1075,7 +1158,7 @@ function updateAreaPin() {
 	body = replaceOnce(
 		body,
 		`\t\tdebug: { state,`,
-		`\t\tprojectGround(x, z, y) { if (!state.view) return null; const c = state.view.canvas; return projectGroundPoint(Number(x), Number.isFinite(Number(y)) ? Number(y) : 0.5, Number(z), c.clientWidth, c.clientHeight); },\n\t\tcoordinateFrame() { const f = state.manifest && state.manifest.coordinateFrame; return f ? JSON.parse(JSON.stringify(f)) : null; },\n\t\tsetNativeSelection(sel, opts) { return applyNativeSelection(sel, opts || {}); },\n\t\tfocusNativeSelection(sel, opts) { return focusNativeSelection(sel, opts || {}); },\n\t\tnativeSelection() { return selectionSummary(); },\n\t\trestoreCamera(cam) { return applyNativeCamera(cam); },\n\t\tgetCamera() { return captureNativeCamera(); },\n\t\tresizeView() { handleResize("api"); return { width: state.view ? state.view.canvas.clientWidth : null, height: state.view ? state.view.canvas.clientHeight : null }; },\n\t\tskipOpening() { const c = state.openingCtl; if (c && c.isActive()) { suppressAssembly("skip-opening"); const r = c.snapToRest({ now: now(), reason: "skip" }); if (r.pose) state.pose = clampPose(r.pose); const rv = resolveViewId(r.opening && r.opening.restView) || state.restView; state.restView = rv; openingEventsEmit(r.events); markActiveView(rv); applyPose(); updateAreaPin(); requestRender(); } return api.getState(); },\n\t\treplayOpening(opts) { startOpeningFlight(Object.assign({ force: true, immediate: !!(opts && opts.immediate) }, opts || {})); return api.getState(); },\n\t\tgetOpening() { return openingStateNow(now()); },\n\t\tdebug: { state,`,
+		`\t\tprojectGround(x, z, y) { if (!state.view) return null; const c = state.view.canvas; return projectGroundPoint(Number(x), Number.isFinite(Number(y)) ? Number(y) : 0.5, Number(z), c.clientWidth, c.clientHeight); },\n\t\tcoordinateFrame() { const f = state.manifest && state.manifest.coordinateFrame; return f ? JSON.parse(JSON.stringify(f)) : null; },\n\t\tpinScreen(slug) { return pinScreenFor(slug); },\n\t\tprojection() { return projectionFor(); },\n\t\tsetPickedPins(entries) { return setPickedPinOrders(entries); },\n\t\tsetNativeSelection(sel, opts) { return applyNativeSelection(sel, opts || {}); },\n\t\tfocusNativeSelection(sel, opts) { return focusNativeSelection(sel, opts || {}); },\n\t\tnativeSelection() { return selectionSummary(); },\n\t\trestoreCamera(cam) { return applyNativeCamera(cam); },\n\t\tgetCamera() { return captureNativeCamera(); },\n\t\tresizeView() { handleResize("api"); return { width: state.view ? state.view.canvas.clientWidth : null, height: state.view ? state.view.canvas.clientHeight : null }; },\n\t\tskipOpening() { const c = state.openingCtl; if (c && c.isActive()) { suppressAssembly("skip-opening"); const r = c.snapToRest({ now: now(), reason: "skip" }); if (r.pose) state.pose = clampPose(r.pose); const rv = resolveViewId(r.opening && r.opening.restView) || state.restView; state.restView = rv; openingEventsEmit(r.events); markActiveView(rv); applyPose(); updateAreaPin(); requestRender(); } return api.getState(); },\n\t\treplayOpening(opts) { startOpeningFlight(Object.assign({ force: true, immediate: !!(opts && opts.immediate) }, opts || {})); return api.getState(); },\n\t\tgetOpening() { return openingStateNow(now()); },\n\t\tdebug: { state,`,
 		"api native methods",
 	);
 

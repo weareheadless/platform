@@ -1401,6 +1401,23 @@ html[data-design="atlas"] .ce .ce__state { font-size: 10px !important; }
 /* Explore is a full-viewport surface; the global footer belongs to catalogue pages. */
 html[data-design="atlas"] body:has(.ce) .ca-foot { display: none; }
 
+/* Compare picks are numbered on the runtime's own scene pins (one pin system). */
+html[data-design="atlas"] .ce .aw4-root #openingPins .aw4-pin-num { display: none; }
+html[data-design="atlas"] .ce .aw4-root #openingPins.is-rest .aw4-pin.is-pick .aw4-pin-dot,
+html[data-design="atlas"] .ce .aw4-root #openingPins.is-rest .aw4-pin.is-pick .aw4-pin-stem { display: none; }
+html[data-design="atlas"] .ce .aw4-root #openingPins.is-rest .aw4-pin.is-pick .aw4-pin-num {
+	position: absolute; left: -11px; top: -11px; width: 22px; height: 22px; z-index: 3;
+	display: flex; align-items: center; justify-content: center;
+	border-radius: 50%; background: var(--ce-warm); color: var(--ca-ink);
+	font-family: var(--mono); font-size: 11px; line-height: 1;
+	box-shadow: 0 0 0 1.5px rgba(7, 9, 10, 0.55), 0 4px 12px rgba(0, 0, 0, 0.35);
+	transition: transform .16s ease, box-shadow .16s ease;
+}
+html[data-design="atlas"] .ce .aw4-root #openingPins.is-rest .aw4-pin.is-pick.is-hot .aw4-pin-num {
+	transform: scale(1.22);
+	box-shadow: 0 0 0 1.5px rgba(7, 9, 10, 0.55), 0 0 0 5px rgba(242, 163, 119, 0.32), 0 4px 12px rgba(0, 0, 0, 0.35);
+}
+
 /* World pins react to the rail hover and stay visible when highlighted. */
 html[data-design="atlas"] .ce .aw4-root #openingPins .aw4-pin.is-hot { opacity: 1 !important; visibility: visible !important; z-index: 5; }
 html[data-design="atlas"] .ce .aw4-root #openingPins .aw4-pin.is-hot .aw4-pin-dot {

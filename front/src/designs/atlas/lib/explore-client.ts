@@ -142,6 +142,10 @@ type WorldHandle = {
 	getCamera?: () => WorldCamera | null;
 	restoreCamera?: (camera: WorldCamera) => unknown;
 	projectGround?: (x: number, z: number, y?: number) => { x: number; y: number; behind: boolean } | null;
+	pinScreen?: (slug: string) => { x: number; y: number; behind: boolean; onScreen?: boolean; height?: number } | null;
+	projection?: () => { fovDeg: number; aspect: number; width: number; height: number } | null;
+	setPickedPins?: (entries: Array<{ slug: string; order?: number }>) => number;
+	setFrameHook?: (fn: (() => void) | null) => boolean;
 	coordinateFrame?: () => { originLonLat: [number, number]; mPerDeg: { m_lon: number; m_lat: number } } | null;
 	getState?: () => WorldState;
 	retry?: () => Promise<unknown>;
@@ -460,9 +464,20 @@ export function initExplore() {
 		if (home.lng === null || home.lat === null) return null;
 		return worldPoint(home.lng, home.lat);
 	}
-	/** Project a ground point through the same camera convention the runtime uses (46° vfov). */
-	function projectPosePoint(pose: { x: number; y: number; z: number; headingDeg: number; pitchDeg: number }, px: number, pz: number, w: number, h: number) {
-		const FOV_TAN = Math.tan((46 * Math.PI) / 360);
+	/** The runtime camera's real fov/aspect (null until the live world exposes it). */
+	function runtimeProjection() {
+		if (!world?.projection) return null;
+		try {
+			const p = world.projection();
+			if (p && Number.isFinite(p.fovDeg) && p.fovDeg > 0 && Number.isFinite(p.aspect) && p.aspect > 0) return p;
+		} catch {
+			// runtime not ready
+		}
+		return null;
+	}
+	/** Project a candidate pose for camera fitting with the runtime's real fov and aspect. */
+	function projectPosePoint(pose: { x: number; y: number; z: number; headingDeg: number; pitchDeg: number }, px: number, pz: number, w: number, h: number, projection = runtimeProjection()) {
+		const FOV_TAN = Math.tan((((projection?.fovDeg ?? 46)) * Math.PI) / 360);
 		const hd = (pose.headingDeg * Math.PI) / 180;
 		const pd = (pose.pitchDeg * Math.PI) / 180;
 		// Camera basis from the runtime's applyPose(): dir = (sin h cos p, sin p, -cos h cos p).
@@ -480,7 +495,7 @@ export function initExplore() {
 		const yc = vx * ux + vy * uy + vz * uz;
 		const depth = vx * fx + vy * fy + vz * fz;
 		if (!(depth > 0.001)) return { x: 0, y: 0, behind: true };
-		const aspect = w / Math.max(1, h);
+		const aspect = projection?.aspect ?? w / Math.max(1, h);
 		const ndcX = xc / (FOV_TAN * aspect * depth);
 		const ndcY = yc / (FOV_TAN * depth);
 		return { x: (ndcX * 0.5 + 0.5) * w, y: (-ndcY * 0.5 + 0.5) * h, behind: false };
@@ -489,7 +504,8 @@ export function initExplore() {
 		if (!Number.isFinite(point.x) || !Number.isFinite(point.z)) return null;
 		const pitchDeg = -34;
 		const cyScreen = (rect.y0 + rect.y1) / 2;
-		const FOV_TAN = Math.tan((46 * Math.PI) / 360);
+		const projection = runtimeProjection();
+		const FOV_TAN = Math.tan((((projection?.fovDeg ?? 46)) * Math.PI) / 360);
 		const frac = cyScreen / Math.max(1, stageH);
 		const m = 2 * FOV_TAN * (frac - 0.5);
 		const pd = (pitchDeg * Math.PI) / 180;
@@ -498,7 +514,7 @@ export function initExplore() {
 		const denom = S - m * C;
 		const dz = Math.abs(denom) < 1e-6 ? -altitude : (altitude * num) / denom;
 		const pose = { x: point.x, y: altitude, z: point.z - dz, headingDeg: 0, pitchDeg };
-		const check = projectPosePoint(pose, point.x, point.z, stageW, stageH);
+		const check = projectPosePoint(pose, point.x, point.z, stageW, stageH, projection);
 		if (check.behind || !Number.isFinite(check.x) || !Number.isFinite(check.y)) return null;
 		return {
 			pose,
@@ -510,8 +526,12 @@ export function initExplore() {
 	function fitCameraForPoints(points: { x: number; z: number }[], stageW: number, stageH: number, rect: { x0: number; y0: number; x1: number; y1: number }, prev: WorldCamera | null): WorldCamera | null {
 		if (!points.length) return null;
 		if (points.length === 1) {
-			// A lone point still needs no wide fit: keep the current camera and let the pin project.
-			return prev ? cloneCamera(prev) : null;
+			// A lone point needs no wide fit when it already projects inside the strip; otherwise
+			// frame it there (never draw a pin at a guessed point).
+			const pad = 14;
+			const check = prev ? projectPosePoint(prev.pose, points[0].x, points[0].z, stageW, stageH) : null;
+			if (check && !check.behind && check.x >= rect.x0 + pad && check.x <= rect.x1 - pad && check.y >= rect.y0 + pad && check.y <= rect.y1 - pad) return cloneCamera(prev!);
+			return fitCameraForSinglePoint(points[0], stageW, stageH, rect, prev);
 		}
 		const minX = Math.min(...points.map((p) => p.x)), maxX = Math.max(...points.map((p) => p.x));
 		const minZ = Math.min(...points.map((p) => p.z)), maxZ = Math.max(...points.map((p) => p.z));
@@ -523,7 +543,8 @@ export function initExplore() {
 		const targetY0 = rect.y0 + pad, targetY1 = rect.y1 - pad;
 		const cyScreen = (rect.y0 + rect.y1) / 2;
 		const headingDeg = 0;
-		const FOV_TAN = Math.tan((46 * Math.PI) / 360);
+		const projection = runtimeProjection();
+		const FOV_TAN = Math.tan((((projection?.fovDeg ?? 46)) * Math.PI) / 360);
 		const frac = cyScreen / Math.max(1, stageH);
 		const m = 2 * FOV_TAN * (frac - 0.5);
 		let best: { alt: number; pose: WorldCamera["pose"] } | null = null;
@@ -538,7 +559,7 @@ export function initExplore() {
 			const fits = (alt: number) => {
 				const pose = { x: cx, y: alt, z: cz - dzFor(alt), headingDeg, pitchDeg };
 				return points.every((p) => {
-					const q = projectPosePoint(pose, p.x, p.z, stageW, stageH);
+					const q = projectPosePoint(pose, p.x, p.z, stageW, stageH, projection);
 					return !q.behind && q.x >= targetX0 && q.x <= targetX1 && q.y >= targetY0 && q.y <= targetY1;
 				});
 			};
@@ -828,104 +849,146 @@ export function initExplore() {
 		const tx = (rect.x0 + rect.x1) / 2, ty = (rect.y0 + rect.y1) / 2;
 		return points.map((p) => ({ x: tx + (p.x - cx) * scale, y: ty + (p.y - cy) * scale }));
 	}
+	function compareWorldEntries() {
+		return picks
+			.map((slug, index) => ({ slug, order: index + 1, home: payload.compareHomes[slug] }))
+			.filter((entry): entry is { slug: string; order: number; home: CompareHome } => Boolean(entry.home && !entry.home.outsideWorld));
+	}
+	function liveComparePoints(entries: { slug: string; order: number; home: CompareHome }[]) {
+		const points: { slug: string; order: number; home: CompareHome; x: number; y: number }[] = [];
+		if (!world) return points;
+		for (const entry of entries) {
+			const wp = worldPointFor(entry.home);
+			if (!wp) continue;
+			let pt: { x: number; y: number; behind?: boolean; onScreen?: boolean } | null = null;
+			if (world.pinScreen) {
+				try { pt = world.pinScreen(entry.slug); } catch { pt = null; }
+			} else if (world.projectGround) {
+				// Older handle: compare picks are scene pins at the runtime's 0.2 m anchor height.
+				try { pt = world.projectGround(wp.x, wp.z, 0.2); } catch { pt = null; }
+			}
+			if (!pt || pt.behind || !Number.isFinite(pt.x) || !Number.isFinite(pt.y) || pt.onScreen === false) continue;
+			points.push({ ...entry, x: pt.x, y: pt.y });
+		}
+		return points;
+	}
+	function hideCompareLits(sheet: HTMLElement | null) {
+		if (!sheet) return;
+		for (const lit of [...sheet.querySelectorAll<HTMLElement>("[data-compare-lit]")]) lit.style.display = "none";
+	}
+	function paintCompareBus(busEl: SVGSVGElement, sheet: HTMLElement | null, stage: ReturnType<typeof stageBox>, points: { slug: string; order: number; x: number; y: number }[]) {
+		if (!compareOpen || isPhone() || !sheet) {
+			if (busEl.childElementCount) busEl.innerHTML = "";
+			hideCompareLits(q("[data-compare-sheet]"));
+			return;
+		}
+		const sheetRect = sheet.getBoundingClientRect();
+		const stripH = Math.max(120, sheetRect.top - stage.top);
+		const cols = new Map<string, number>();
+		for (const head of [...sheet.querySelectorAll<HTMLElement>(".cmp-head[data-compare-col]")]) {
+			const slug = head.dataset.compareCol ?? "";
+			const r = head.getBoundingClientRect();
+			cols.set(slug, r.left + r.width / 2 - stage.left);
+		}
+		const bounded = points.filter((p) => cols.has(p.slug));
+		const sorted = [...bounded].sort((a, b) => a.y - b.y || a.order - b.order);
+		let prevLane = 0;
+		const lanes = new Map<string, number>();
+		for (const p of sorted) {
+			const wanted = Math.max(prevLane + 8, Math.round(p.y + 5));
+			const lane = Math.min(Math.max(8, stripH - 4), wanted);
+			lanes.set(p.slug, lane);
+			prevLane = lane;
+		}
+		busEl.setAttribute("viewBox", `0 0 ${stage.width.toFixed(1)} ${stripH.toFixed(1)}`);
+		busEl.style.width = `${stage.width}px`;
+		busEl.style.height = `${stripH}px`;
+		const ns = "http://www.w3.org/2000/svg";
+		const existing = new Map<string, SVGPolylineElement>();
+		for (const line of [...busEl.querySelectorAll<SVGPolylineElement>("polyline[data-compare-bus-line]")]) existing.set(line.dataset.compareBusLine ?? "", line);
+		const keep = new Set<string>();
+		for (const p of bounded) {
+			const colX = cols.get(p.slug)!;
+			const lane = lanes.get(p.slug) ?? Math.min(stripH - 4, p.y + 6);
+			const pts = `${p.x.toFixed(1)},${p.y.toFixed(1)} ${p.x.toFixed(1)},${lane.toFixed(1)} ${colX.toFixed(1)},${lane.toFixed(1)} ${colX.toFixed(1)},${stripH.toFixed(1)}`;
+			let line = existing.get(p.slug) ?? null;
+			if (!line) {
+				line = document.createElementNS(ns, "polyline") as SVGPolylineElement;
+				line.setAttribute("data-compare-bus-line", p.slug);
+				busEl.appendChild(line);
+			}
+			line.setAttribute("points", pts);
+			keep.add(p.slug);
+		}
+		for (const [slug, line] of existing) if (!keep.has(slug)) line.remove();
+		const lits = [...sheet.querySelectorAll<HTMLElement>("[data-compare-lit]")];
+		const visible = new Set(bounded.map((p) => p.slug));
+		lits.forEach((lit, i) => {
+			const slug = picks[i];
+			const x = slug ? cols.get(slug) : undefined;
+			if (!slug || x === undefined || !visible.has(slug)) { lit.style.display = "none"; return; }
+			lit.style.display = "block";
+			lit.style.left = `${x - stage.left - 14}px`;
+		});
+	}
 	function updateCompareOverlay() {
 		const pinsEl = q("[data-compare-pins]");
 		const busEl = root.querySelector<SVGSVGElement>("[data-compare-bus]");
 		if (!pinsEl) return;
 		if (compareOpen) hideLeader("off");
 		const stage = stageBox();
-		const live = root.classList.contains("is-world-live") && Boolean(world?.projectGround);
-		const entries = picks
-			.map((slug, i) => ({ slug, order: i + 1, home: payload.compareHomes[slug] }))
-			.filter((entry): entry is { slug: string; order: number; home: CompareHome } => Boolean(entry.home && !entry.home.outsideWorld));
+		const live = root.classList.contains("is-world-live") && Boolean(world?.projectGround || world?.pinScreen);
+		const entries = compareWorldEntries();
 		if (!entries.length) {
-			pinsEl.innerHTML = "";
+			if (pinsEl.childElementCount) pinsEl.innerHTML = "";
 			pinsEl.hidden = true;
-			if (busEl) busEl.innerHTML = "";
+			if (busEl && busEl.childElementCount) busEl.innerHTML = "";
+			hideCompareLits(q("[data-compare-sheet]"));
 			return;
 		}
-		let points: { slug: string; order: number; home: CompareHome; x: number; y: number }[] = [];
-		if (live && world?.projectGround) {
-			for (const entry of entries) {
-				const wp = worldPointFor(entry.home);
-				if (!wp) continue;
-				let pt: { x: number; y: number; behind?: boolean } | null = null;
-				try { pt = world.projectGround(wp.x, wp.z, 0); } catch { pt = null; }
-				if (pt && !pt.behind && Number.isFinite(pt.x) && Number.isFinite(pt.y)) {
-					points.push({ ...entry, x: pt.x, y: pt.y });
+		if (live) {
+			// One pin system over the live world: the runtime's own scene pins carry the pick
+			// numbers/highlights, so the page never draws a second set of pins or a plate fallback.
+			if (pinsEl.childElementCount) pinsEl.innerHTML = "";
+			pinsEl.hidden = true;
+			const sheet = q("[data-compare-sheet]");
+			const busSheet = compareOpen && !isPhone() ? sheet : null;
+			if (busEl) {
+				if (!busSheet) {
+					if (busEl.childElementCount) busEl.innerHTML = "";
+					hideCompareLits(sheet);
 				} else {
-					const mp = payload.markerPoints[entry.slug];
-					if (mp) points.push({ ...entry, x: (mp.x / 100) * stage.width, y: (mp.y / 100) * stage.height });
+					paintCompareBus(busEl, busSheet, stage, liveComparePoints(entries));
 				}
 			}
-		} else {
-			const raw = entries
-				.map((entry) => {
-					const mp = payload.markerPoints[entry.slug];
-					return mp ? { ...entry, x: (mp.x / 100) * stage.width, y: (mp.y / 100) * stage.height } : null;
-				})
-				.filter((entry): entry is { slug: string; order: number; home: CompareHome; x: number; y: number } => Boolean(entry));
-			const rect = compareOpen || (isPhone() && picks.length >= 2) ? compareStripRect() : null;
-			let fitted = raw;
-			if (rect && raw.length > 1) {
-				const fp = fit2d(raw.map((p) => ({ x: p.x, y: p.y })), rect);
-				fitted = raw.map((p, i) => ({ ...p, x: fp[i]!.x, y: fp[i]!.y }));
-			}
-			points = fitted;
+			return;
 		}
-		if (!points.length) {
-			pinsEl.innerHTML = "";
+		// Catalogue-only / pre-world plate overlay (never used while a world is live).
+		const raw = entries
+			.map((entry) => {
+				const mp = payload.markerPoints[entry.slug];
+				return mp ? { ...entry, x: (mp.x / 100) * stage.width, y: (mp.y / 100) * stage.height } : null;
+			})
+			.filter((entry): entry is { slug: string; order: number; home: CompareHome; x: number; y: number } => Boolean(entry));
+		const rect = compareOpen || (isPhone() && picks.length >= 2) ? compareStripRect() : null;
+		let fitted = raw;
+		if (rect && raw.length > 1) {
+			const fp = fit2d(raw.map((p) => ({ x: p.x, y: p.y })), rect);
+			fitted = raw.map((p, i) => ({ ...p, x: fp[i]!.x, y: fp[i]!.y }));
+		}
+		if (!fitted.length) {
+			if (pinsEl.childElementCount) pinsEl.innerHTML = "";
 			pinsEl.hidden = true;
-			if (busEl) busEl.innerHTML = "";
+			if (busEl && busEl.childElementCount) busEl.innerHTML = "";
 			return;
 		}
 		pinsEl.hidden = false;
-		pinsEl.innerHTML = points
+		pinsEl.innerHTML = fitted
 			.map((p) => `<button class="pin" type="button" data-compare-pin="${esc(p.slug)}" data-slug="${esc(p.slug)}" data-pick="${p.order}" style="left:${p.x.toFixed(1)}px;top:${p.y.toFixed(1)}px" title="${esc(p.home.title)} — ${p.order}">${p.order}</button>`)
 			.join("");
-		const sheet = q("[data-compare-sheet]");
-		const lits = sheet ? [...sheet.querySelectorAll<HTMLElement>("[data-compare-lit]")] : [];
-		for (const lit of lits) lit.style.display = "none";
 		if (busEl) {
-			busEl.innerHTML = "";
-			if (compareOpen && !isPhone() && sheet) {
-				const sheetRect = sheet.getBoundingClientRect();
-				const stripH = Math.max(120, sheetRect.top - stage.top);
-				const cols = new Map<string, number>();
-				for (const head of [...sheet.querySelectorAll<HTMLElement>(".cmp-head[data-compare-col]")]) {
-					const slug = head.dataset.compareCol ?? "";
-					const r = head.getBoundingClientRect();
-					cols.set(slug, r.left + r.width / 2 - stage.left);
-				}
-				const bounded = points.filter((p) => cols.has(p.slug));
-				const sorted = [...bounded].sort((a, b) => a.y - b.y || a.order - b.order);
-				let prevLane = 0;
-				const lanes = new Map<string, number>();
-				for (const p of sorted) {
-					const wanted = Math.max(prevLane + 8, Math.round(p.y + 5));
-					const lane = Math.min(Math.max(8, stripH - 4), wanted);
-					lanes.set(p.slug, lane);
-					prevLane = lane;
-				}
-				busEl.setAttribute("viewBox", `0 0 ${stage.width.toFixed(1)} ${stripH.toFixed(1)}`);
-				busEl.style.width = `${stage.width}px`;
-				busEl.style.height = `${stripH}px`;
-				busEl.innerHTML = bounded
-					.map((p) => {
-						const colX = cols.get(p.slug)!;
-						const lane = lanes.get(p.slug) ?? Math.min(stripH - 4, p.y + 6);
-						const pts = `${p.x.toFixed(1)},${p.y.toFixed(1)} ${p.x.toFixed(1)},${lane.toFixed(1)} ${colX.toFixed(1)},${lane.toFixed(1)} ${colX.toFixed(1)},${stripH.toFixed(1)}`;
-						return `<polyline points="${pts}" data-compare-bus-line="${esc(p.slug)}"></polyline>`;
-					})
-					.join("");
-				lits.forEach((lit, i) => {
-					const slug = picks[i];
-					const x = slug ? cols.get(slug) : undefined;
-					if (x === undefined) { lit.style.display = "none"; return; }
-					lit.style.display = "block";
-					lit.style.left = `${x - stage.left - 14}px`;
-				});
-			}
+			const sheet = q("[data-compare-sheet]");
+			paintCompareBus(busEl, compareOpen && !isPhone() ? sheet : null, stage, fitted);
 		}
 	}
 	let overlayFrame = 0;
@@ -939,6 +1002,21 @@ export function initExplore() {
 	function syncPickedSelected() {
 		root.dataset.pickedSelected = currentSlug && pickOrder(currentSlug) !== null ? "true" : "false";
 	}
+	function syncWorldPickedPins() {
+		if (!world?.setPickedPins) return;
+		try {
+			world.setPickedPins(
+				picks
+					.map((slug, index) => ({ slug, order: index + 1 }))
+					.filter((entry) => {
+						const home = payload.compareHomes[entry.slug];
+						return Boolean(home && !home.outsideWorld);
+					}),
+			);
+		} catch {
+			// runtime owns the pin layer
+		}
+	}
 	function syncCompareUI() {
 		root.dataset.compareCount = String(picks.length);
 		syncPickedSelected();
@@ -948,6 +1026,7 @@ export function initExplore() {
 		slotPhoneTabs();
 		renderCompareSheet();
 		renderPhoneCompare();
+		syncWorldPickedPins();
 		scheduleCompareOverlay();
 	}
 	function compareUrlPatch(): string {
@@ -2057,6 +2136,9 @@ export function initExplore() {
 			const handle = mountFn(container, mountOptions);
 			world = handle;
 			(root as unknown as { __atlasWorld?: WorldHandle }).__atlasWorld = handle;
+			// ever the same frame as the runtime pins; the page only keeps the compare bus in step.
+			try { handle.setFrameHook?.(() => { if (compareOpen && picks.length > 0) updateCompareOverlay(); }); } catch { /* hook optional */ }
+			syncWorldPickedPins();
 			// `ready` settles on first usable frame or fallback; a rejected runtime-module load
 			// rejects `start()` instead, so race both to keep failure/retry reachable.
 			const outcome = await Promise.race([
