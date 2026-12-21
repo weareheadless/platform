@@ -55,6 +55,10 @@ async function kvGet(cf: Cloudflare, key: string): Promise<string | null> {
 	}
 }
 const kvPut = (cf: Cloudflare, key: string, value: string) => cf.call("PUT", `/storage/kv/namespaces/${HOSTS_KV}/values/${keyPath(key)}`, value, { "content-type": "text/plain" });
+const kvPutTtl = (cf: Cloudflare, key: string, value: string, ttlSeconds: number) => {
+	if (!Number.isFinite(ttlSeconds) || ttlSeconds < 60) throw new Error(`invalid KV ttl: ${ttlSeconds}`);
+	return cf.call("PUT", `/storage/kv/namespaces/${HOSTS_KV}/values/${keyPath(key)}?expiration_ttl=${Math.floor(ttlSeconds)}`, value, { "content-type": "text/plain" });
+};
 const kvDelete = (cf: Cloudflare, key: string) =>
 	cf.call("DELETE", `/storage/kv/namespaces/${HOSTS_KV}/values/${keyPath(key)}`).catch((error) => {
 		if (!(error instanceof CloudflareError && error.status === 404)) throw error;
@@ -203,4 +207,6 @@ export async function attachWorkerDomain(
 /** Read, write or delete one wh-hosts KV value (a host key, a canonical key or an ops record). */
 export const readHostKey = (cf: Cloudflare, key: string): Promise<string | null> => kvGet(cf, key);
 export const writeHostKey = (cf: Cloudflare, key: string, value: string): Promise<void> => kvPut(cf, key, value).then(() => undefined);
+/** Write a host key with an expiry in seconds (minimum KV TTL is 60). */
+export const writeHostKeyTtl = (cf: Cloudflare, key: string, value: string, ttlSeconds: number): Promise<void> => kvPutTtl(cf, key, value, ttlSeconds).then(() => undefined);
 export const deleteHostKey = (cf: Cloudflare, key: string): Promise<void> => kvDelete(cf, key).then(() => undefined);

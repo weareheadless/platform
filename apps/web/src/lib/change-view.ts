@@ -49,6 +49,9 @@ export type ShownChange = {
   staged: boolean;
   /** code: the revision identity that was staged, so a press can name exactly what it publishes. */
   stagedRevision: string | null;
+  /** code: the exact staged commit and tree, when this change was committed to a branch. */
+  stagedSha: string | null;
+  stagedTree: string | null;
   /** pending: one row per field the change would set, with what it holds now. */
   edits: { label: string; before: string; after: string }[];
   /** Why approval must be refused as shown, or null when approval can be offered. */
@@ -141,6 +144,8 @@ export async function readChange(
       pullRequest: proposal.pull_request,
       staged: Boolean(releaseBranch(proposal)),
       stagedRevision: proposal.staged?.revision ?? null,
+      stagedSha: proposal.staged?.sha ?? null,
+      stagedTree: proposal.staged?.tree ?? null,
       edits: [],
       approvalProblem: storedReview && mixedReviewProblem(storedReview) ? mixedReviewProblem(storedReview) : waitingForRevision ? PREPARING_PREVIEW_NOTICE : null,
       previewProblem: storedReview && mixedReviewProblem(storedReview) ? mixedReviewProblem(storedReview) : waitingForRevision ? PREPARING_PREVIEW_NOTICE : null,
@@ -206,6 +211,8 @@ export async function readChange(
     pullRequest: false,
     staged: true,
     stagedRevision: null,
+    stagedSha: null,
+    stagedTree: null,
     edits,
     approvalProblem,
     previewProblem,

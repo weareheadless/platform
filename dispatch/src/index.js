@@ -18,6 +18,9 @@
  * Holds no site state and no credentials; the same code for every site.
  */
 const SITE_ID = /^[a-z0-9][a-z0-9-]{1,40}[a-z0-9]$/;
+/** A review host label: `r` plus 80 bits in lowercase base32. Reserved, never a site id. */
+const REVIEW_LABEL = /^r[a-z2-7]{16}$/;
+const REVIEW_VALUE = /^review:([A-Za-z0-9_-]{1,64}):(rev-(?:[0-9a-f]{12}|[0-9a-f]{16}))$/;
 const LOOKUP_TTL = 300;
 const PAGE_TTL = 60;
 /**
@@ -44,6 +47,73 @@ function notFound() {
 	);
 }
 
+/** The service token for the sandbox Worker, from a plain secret or a Secrets Store binding. */
+async function sandboxToken(env) {
+	const value = env.SANDBOX_TOKEN;
+	if (typeof value === "string") return value.trim();
+	if (value && typeof value.get === "function") {
+		try {
+			const resolved = await value.get();
+			return typeof resolved === "string" ? resolved.trim() : "";
+		} catch {
+			return "";
+		}
+	}
+	return "";
+}
+
+/** Every answer from a review host is private and uncacheable. */
+function privateAnswer(response) {
+	const wrapped = new Response(response.body, response);
+	wrapped.headers.set("x-robots-tag", "noindex");
+	wrapped.headers.set("cache-control", "no-store");
+	wrapped.headers.set("referrer-policy", "no-referrer");
+	return wrapped;
+}
+
+/**
+ * A held review's own host. Its label is a random capability, not a site id: the HOSTS entry
+ * names the review's tenant and revision, and the request goes to the sandbox Worker over the
+ * service binding with the platform's service credential. Dispatch never probes a site Worker
+ * for a label it cannot find, and never caches a review answer.
+ */
+async function reviewHost(request, url, env) {
+	const method = request.method.toUpperCase();
+	if (method !== "GET" && method !== "HEAD") {
+		return privateAnswer(
+			new Response("A review host is read-only.", {
+				status: 405,
+				headers: { allow: "GET, HEAD", "content-type": "text/plain; charset=utf-8" },
+			}),
+		);
+	}
+	const mapped = (await env.HOSTS.get(url.hostname))?.trim() ?? "";
+	const matched = REVIEW_VALUE.exec(mapped);
+	if (!matched) return privateAnswer(notFound());
+	const [, tenant, identity] = matched;
+	const token = await sandboxToken(env);
+	if (!token) {
+		return privateAnswer(Response.json({ error: "review routing is not configured" }, { status: 503 }));
+	}
+	const headers = new Headers();
+	for (const name of ["accept", "accept-language", "range", "if-none-match", "if-modified-since", "user-agent"]) {
+		const value = request.headers.get(name);
+		if (value) headers.set(name, value);
+	}
+	headers.set("x-sandbox-token", token);
+	headers.set("x-tenant", tenant);
+	const target = `https://${url.hostname}/review-root/${identity}${url.pathname}${url.search}`;
+	try {
+		const answer = await env.SANDBOX.fetch(
+			new Request(target, { method, headers, redirect: "manual" }),
+		);
+		return privateAnswer(answer);
+	} catch (error) {
+		console.error("[dispatch] review host request failed", error);
+		return privateAnswer(Response.json({ error: "the review host could not be reached" }, { status: 502 }));
+	}
+}
+
 async function siteFor(hostname, env) {
 	const suffix = `.${env.SITES_DOMAIN}`;
 	if (hostname.endsWith(suffix)) {
@@ -60,6 +130,12 @@ export default {
 		const url = new URL(request.url);
 		// The sites domain itself is no site: it points at the product.
 		if (url.hostname === env.SITES_DOMAIN || url.hostname === `www.${env.SITES_DOMAIN}`) return Response.redirect("https://weareheadless.com/", 301);
+		// A review host is dispatched from its own label before any site lookup and before the page
+		// cache, canonical redirects and engine-path rules: a review is never a site and is never cached.
+		const suffix = `.${env.SITES_DOMAIN}`;
+		if (url.hostname.endsWith(suffix) && REVIEW_LABEL.test(url.hostname.slice(0, -suffix.length))) {
+			return reviewHost(request, url, env);
+		}
 		const site = await siteFor(url.hostname, env);
 		if (!site || !SITE_ID.test(site.id)) return notFound();
 

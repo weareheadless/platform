@@ -11,6 +11,7 @@ import type { D1Database } from "./d1";
 import { nowIso } from "./db";
 import { buildReviewContent, canonicalJson, type ReviewContent, type ReviewContentBody } from "./review-content";
 import { expectedBases, reviewMatchesChange } from "./review-match";
+import { forgetReviewHost, forgetReviewHosts } from "./review-host";
 import { readReviewContent, readSiteAgent, workspaceCall } from "./site-agent-api";
 import type { PendingChange } from "./site-pending";
 import type { SiteRow } from "./sites";
@@ -264,6 +265,12 @@ export async function freezeReview(database: D1Database, site: SiteRow, input: F
   const calls = JSON.stringify(callsList);
   const bases = JSON.stringify(expectedBases(callsList));
 
+  const superseded = await database
+    .prepare(
+      "SELECT id FROM site_reviews WHERE site_id = ?1 AND id != ?2 AND status IN ('ready', 'preparing')",
+    )
+    .bind(site.id, id)
+    .all<{ id: string }>();
   await database.batch([
     database
       .prepare(
@@ -298,6 +305,7 @@ export async function freezeReview(database: D1Database, site: SiteRow, input: F
       .bind(id, now, site.id),
   ]);
 
+  await forgetReviewHosts((superseded.results ?? []).map((row) => row.id));
   const saved = await readReview(database, id);
   if (!saved) throw new Error(`The review record ${id} could not be read back after freezing.`);
   return saved;
@@ -424,6 +432,12 @@ export async function recordFailedReview(
   const sourceJson = Object.keys(source).length ? JSON.stringify(source) : null;
   const callsList = Array.isArray(input.calls) ? input.calls : [];
   const reason = input.error.trim().slice(0, 400) || "The preview could not be prepared.";
+  const superseded = await database
+    .prepare(
+      "SELECT id FROM site_reviews WHERE site_id = ?1 AND id != ?2 AND status IN ('ready', 'preparing')",
+    )
+    .bind(site.id, id)
+    .all<{ id: string }>();
   await database.batch([
     database
       .prepare(
@@ -455,6 +469,7 @@ export async function recordFailedReview(
       )
       .bind(id, now, site.id),
   ]);
+  await forgetReviewHosts((superseded.results ?? []).map((row) => row.id));
   const saved = await readReview(database, id);
   if (!saved) throw new Error(`The failed review record ${id} could not be read back.`);
   return saved;
@@ -618,6 +633,7 @@ export async function settleReview(
     .prepare("UPDATE site_reviews SET status = ?2, finished_at = COALESCE(finished_at, ?3), error = ?4 WHERE id = ?1")
     .bind(reviewId, outcome, nowIso(), outcome === "failed" ? (error ?? null) : null)
     .run();
+  await forgetReviewHost(reviewId);
 }
 
 /**
@@ -636,7 +652,9 @@ export async function settleClaimedReview(
     )
     .bind(reviewId, outcome, nowIso(), outcome === "failed" ? (error ?? null) : null)
     .run();
-  return (result.meta?.changes ?? 0) === 1;
+  const moved = (result.meta?.changes ?? 0) === 1;
+  if (moved) await forgetReviewHost(reviewId);
+  return moved;
 }
 
 /**
