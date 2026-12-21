@@ -11,7 +11,8 @@ standard (SITE-STANDARD.md in the platform repository at
 - The CMS holds collections (`products`, `posts`, `faqs`, `testimonials`, `listings`, `places`,
   `signals`, `datasets`), `site_settings` and form plumbing only — never `pages`, `theme` or
   `code` entries.
-- Use the front kit (`src/kit`: `emdash`, `media`, `collections`, `locales`, `resolve`); never
-  read page copy, theme or code from the CMS. Packaging refuses a front that does, and the webmaster
-  CMS tools refuse to write them.
+- Use the front kit (`src/kit`: `emdash`, `media`, `collections`, `locales`, `resolve`,
+  `collection-fields.json`); never read page copy, theme or code from the CMS. Packaging refuses a
+  front that does, and the webmaster CMS tools refuse to write them. `src/kit/collection-fields.json`
+  is generated from the platform seed; sync it with the kit rather than hand-editing it.
 - Publishing is preview, then the owner's press; an agent never publishes CMS entries.

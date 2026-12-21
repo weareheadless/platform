@@ -21,9 +21,9 @@ declares it.
   engine's `/sitemap.xml` uses the declaration before the CMS `url_pattern`; a collection's
   optional `require` list of field slugs filters its sitemap rows and sitemap index (never the
   content-v2 reads), and the front applies the same rule to its own routes. `require` slugs are
-  validated against the collection's fields in `site/seed/base.json` at build time
-  (`site/src/lib/sitemap-i18n.ts`, `site/src/lib/front-routes.ts`,
-  `front/scripts/front-routes-manifest.mjs`).
+  validated at build time against the front kit's `src/kit/collection-fields.json`, generated from
+  `site/seed/base.json` (`site/src/lib/sitemap-i18n.ts`, `site/src/lib/front-routes.ts`,
+  `front/scripts/front-routes-manifest.mjs`, `site/scripts/build-collection-fields.mjs`).
 
 ## Where it is enforced
 
@@ -35,7 +35,8 @@ declares it.
 | Schema contains only allowlisted collection types | `site/seed/base.json` and its test |
 | Agent CMS tools refuse page-text, design or code entries | `apps/web/src/lib/agent.ts` tool set |
 | Template follows the standard | `front/` |
-| `front-routes.json` `require` fields exist in the collection schema | `front/scripts/front-routes-manifest.mjs`, `front/astro.config.mjs` |
+| `front-routes.json` `require` fields exist in the collection schema | `front/scripts/front-routes-manifest.mjs`, `front/astro.config.mjs`, `front/src/kit/collection-fields.json` |
+| Kit collection fields match `site/seed/base.json` | `site/tests/collection-fields.test.cjs` (`npm run kit:fields` regenerates) |
 
 The refusal is staged: `SITE_STANDARD_REQUIRED` is `false`
 (`packages/sites/src/front-artifact.ts:46`) so a live site whose owner has not pressed yet can still

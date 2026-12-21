@@ -61,7 +61,11 @@ applies to the collection sitemap and sitemap index (`front/astro.config.mjs`, `
 `front-routes.json` at the front root, when present, is copied to `/_front/front-routes.json` so
 the engine's sitemap can read the front's own pages and collection declarations at request time.
 Its validator lives in `front/scripts/front-routes-manifest.mjs`: a collection's `require` list is
-checked against the collection's fields in `site/seed/base.json` at build time (an unknown field
-or non-list fails the build), and the list is emitted alongside the locale patterns. The template
-checkout has no such file; the route table above is discovered from `front/src/pages/**` either
-way. What the standard asks of a site is in [../site-standard.md](../site-standard.md).
+checked at build time against the front kit's `src/kit/collection-fields.json` (an unknown field
+or non-list fails the build), and the list is emitted alongside the locale patterns.
+`front/src/kit/collection-fields.json` is generated from the platform's `site/seed/base.json` by
+`site/scripts/build-collection-fields.mjs` (`npm run kit:fields`), so a tenant front repository
+builds without a sibling `site/seed/`. A tenant repository receives the file with the rest of
+`src/kit/` when its kit is resynced from the platform; it is not generated in place there. The
+template checkout has no such file; the route table above is discovered from `front/src/pages/**`
+either way. What the standard asks of a site is in [../site-standard.md](../site-standard.md).

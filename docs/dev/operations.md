@@ -48,6 +48,7 @@ instead — a proxied CNAME answers 522.
 | Command | Effect |
 | --- | --- |
 | `npm run dev` | `next dev --webpack` in `apps/web`, after `predev` builds the studio island |
+| `npm run kit:fields` | regenerates `front/src/kit/collection-fields.json` from `site/seed/base.json` |
 | `npm run db:local` | applies `migrations/*.sql` to the local D1 (`apps/web/.wrangler/state`) |
 | `npm test` | runs the docs drift guard, then every workspace's tests |
 | `npm run typecheck` | `tsc --noEmit` per workspace |

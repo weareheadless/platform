@@ -80,5 +80,7 @@ required column (per locale row, so alternates only include qualifying siblings)
 index (`collectionSitemapEntries`) counts only qualifying rows, omitting an all-filtered
 collection. Content-v2 reads are never filtered by it: held rows remain data for other consumers.
 The front must apply the same rule to its own collection routes; the build validator in
-`front/scripts/front-routes-manifest.mjs` checks each required slug against the collection's
-fields in `site/seed/base.json`. Sites without `require` keep byte-identical sitemaps.
+`front/scripts/front-routes-manifest.mjs` checks each required slug against the front kit's
+`src/kit/collection-fields.json`, generated from `site/seed/base.json` by
+`site/scripts/build-collection-fields.mjs` (guarded by `site/tests/collection-fields.test.cjs`).
+Sites without `require` keep byte-identical sitemaps.

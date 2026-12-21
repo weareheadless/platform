@@ -421,9 +421,12 @@ The requirement filters only the crawler surface; it never filters content-v2 re
 `entry` and `translations` are data and still return held rows, because other consumers may
 want them. The front must apply the same rule to its own collection routes (only serve the
 detail page when the required fields are non-null), and `front/astro.config.mjs` validates
-every `require` slug against that collection's fields in `site/seed/base.json` when it builds
-`front-routes.json`. A collection without `require` (and every manifest without `require`)
-produces byte-identical sitemap output.
+every `require` slug against the front kit's `src/kit/collection-fields.json` when it builds
+`front-routes.json`. That file is generated from `site/seed/base.json` by
+`site/scripts/build-collection-fields.mjs` (run `npm run kit:fields`), and a guard test in
+`site/tests/collection-fields.test.cjs` fails on drift, so a tenant front repository can build
+without a sibling `site/seed/`. A collection without `require` (and every manifest without
+`require`) produces byte-identical sitemap output.
 
 ## What v1 keeps
 

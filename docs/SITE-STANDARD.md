@@ -81,8 +81,9 @@ collection the CMS keeps `routable: false` is listed because of the declaration 
 A collection may also declare `require`, a list of field slugs that must be non-null for a row's
 URL to exist (for example a listing without a `cover` has no page). The engine applies it to the
 collection sitemap and sitemap index, never to content-v2 reads; the front must apply the same
-rule to its own collection routes. `front/astro.config.mjs` validates `require` against that
-collection's fields in `site/seed/base.json` at build time.
+rule to its own collection routes. The front build validates `require` against the front kit's
+`src/kit/collection-fields.json` at build time; the file is generated from `site/seed/base.json`
+by `npm run kit:fields` and guarded against drift by `site/tests/collection-fields.test.cjs`.
 
 The declaration is a statement, not a build check of the front's routes: keep it in sync with the
 routes the front actually serves (a design's catch-all route or an Astro page). A manifest without
