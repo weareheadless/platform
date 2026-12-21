@@ -13,11 +13,12 @@
  * module reads those through `listingPhotos()` + `resolveMedia()`.
  */
 import type { DetailStrings } from "./listing-detail-html";
-import { resolveMedia } from "../../../kit/media";
-import type { Copy } from "./copy";
+import { resolveMedia } from "../../../kit/media.ts";
+import type { Copy } from "./copy.ts";
 import {
 	M2_TO_FT2,
 	amenityLabel,
+	availabilityLabel,
 	deliveryText,
 	formatDate,
 	formatMoney,
@@ -34,7 +35,7 @@ import {
 	type Locale,
 	type Signal,
 	type Units,
-} from "./model";
+} from "./model.ts";
 
 export type DetailPhoto = { src: string; srcset: string | null; sizes: string | null; full: string; alt: string; caption: string | null; width: number | null; height: number | null };
 export type DetailFact = { key: string; label: string; value: string; note: string | null };
@@ -61,12 +62,17 @@ export type ListingDetail = {
 		perArea: { label: string; value: string; note: string | null } | null;
 	};
 	facts: DetailFact[];
+	notices?: string[];
 	amenities: string[];
 	history: { points: { date: string; value: string }[]; note: string | null; deltas: string[] } | null;
 	photos: DetailPhoto[];
 	hrefs: { detail: string; back: string };
 	/** True only when published coordinates fall outside the packaged 3D region. */
 	outsideWorld?: boolean;
+	/** Localized location precision line for this row (contract place/exact/none or legacy unknown). */
+	precision?: string;
+	/** Machine precision value for data attributes (`place`, `exact`, `none`, `area`, `unknown`). */
+	locationPrecision?: string;
 };
 
 type Labels = Pick<Copy, "common" | "listing">;
@@ -191,6 +197,7 @@ export function buildListingDetail(input: {
 	add("units", es ? "Unidades" : "Units", listing.totalUnits !== null ? formatNumber(listing.totalUnits, locale) : null);
 	add("financing", es ? "Financiamiento" : "Financing", own ? listing.financingPlan : null);
 	add("delivery", t.common.delivery, delivery);
+	add("availability", es ? "Disponibilidad" : "Availability", availabilityLabel(listing.availability, locale));
 	add("developer", es ? "Desarrollador" : "Developer", listing.developer);
 	add("hood", es ? "Colonia" : "Neighbourhood", listing.neighbourhood);
 
@@ -231,6 +238,15 @@ export function buildListingDetail(input: {
 			: null;
 
 	const photos = detailPhotos(listing, origin);
+	const precisionKey = listing.locationPrecision ?? "unknown";
+	const precision =
+		precisionKey === "exact"
+			? es ? "Ubicación exacta" : "Exact location"
+			: precisionKey === "place"
+				? es ? "Lugar aproximado · sin techo verificado" : "Approximate place · no verified rooftop point"
+				: precisionKey === "none"
+					? es ? "Sin ubicación publicada" : "No location published"
+					: es ? "Precisión de ubicación desconocida · sin techo verificado" : "Location precision unknown · no verified rooftop point";
 
 	return {
 		slug: listing.slug,
@@ -253,10 +269,13 @@ export function buildListingDetail(input: {
 			perArea,
 		},
 		facts,
+		notices: showProse ? listing.notices : [],
 		amenities: listing.amenities.filter(Boolean).map((amenity) => amenityLabel(amenity, locale)),
 		history,
 		photos,
 		hrefs: { detail: input.detailHref, back: input.backHref },
+		precision,
+		locationPrecision: precisionKey,
 	};
 }
 
@@ -284,6 +303,7 @@ export function detailStrings(locale: Locale, t: Labels, precision: string): Det
 		history: t.listing.priceHistory,
 		full: es ? "Ver ficha completa" : "Open full details",
 		precision,
+		notices: es ? "Avisos" : "Notices",
 		photoWord: es ? "fotos" : "photos",
 		compareAdd: es ? "Añadir a comparar" : "Add to compare",
 		compareIn: es ? "En comparación" : "In compare",

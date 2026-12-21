@@ -21,6 +21,60 @@ export type Media = {
 	height?: number;
 	filename?: string;
 	meta?: { storageKey?: string; dominantColor?: string; raw?: string } | null;
+	/** Step-11 ingested media metadata: classification, provenance and capture evidence. */
+	category?: string | null;
+	capturedAt?: string | null;
+	capturedAtBasis?: string | null;
+	contentHash?: string | null;
+	isRealEstate?: boolean | null;
+	score?: number | null;
+	rank?: number | null;
+	/** Evidence only: stored on the model, never rendered to visitors. */
+	sourcePage?: string | null;
+	usageProvenance?: unknown;
+};
+
+export type LocationPrecision = "place" | "exact" | "none";
+export type ListingAvailability = "available" | "sold_out" | "delivered";
+export type UnitAvailability = "available" | "reserved" | "sold";
+
+export type UnitInventoryEntry = {
+	unitType: string | null;
+	bedrooms: number | null;
+	bathrooms: number | null;
+	sizeM2: number | null;
+	price: number | null;
+	currency: string | null;
+	sheetDate: string | null;
+	sheetDateBasis: string | null;
+	availability: UnitAvailability | null;
+};
+
+export type CoverMeta = {
+	sourcePage: string | null;
+	capturedAt: string | null;
+	capturedAtBasis: string | null;
+	usageProvenance: unknown;
+	contentHash: string | null;
+	width: number | null;
+	height: number | null;
+	alt: { en: string | null; es: string | null } | null;
+	category: string | null;
+	isRealEstate: boolean | null;
+	score: number | null;
+	rank: number | null;
+};
+
+export type ConstructionEntry = {
+	date: string;
+	caption: string;
+	image: Media;
+	capturedAt: string | null;
+	basis: string | null;
+	order: number | null;
+	/** Evidence only: never rendered. */
+	sourcePage: string | null;
+	usageProvenance: unknown;
 };
 
 export type Freshness = "fresh" | "stale" | "expired" | "unknown";
@@ -64,12 +118,19 @@ export type Listing = {
 	town: string;
 	townSlug: string;
 	neighbourhood: string | null;
+	neighbourhoodSlug: string | null;
 	lat: number | null;
 	lng: number | null;
+	/** Contract precision of the supplied coordinates; null on legacy rows. */
+	locationPrecision: LocationPrecision | null;
 	priceFrom: number | null;
 	priceTo: number | null;
 	currency: string | null;
 	priceSheetDate: string | null;
+	priceSheetDateMin: string | null;
+	priceSheetDateMax: string | null;
+	priceDateBasis: string | null;
+	unitInventory: UnitInventoryEntry[] | null;
 	sizeMin: number | null;
 	sizeMax: number | null;
 	bedsMin: number | null;
@@ -87,13 +148,23 @@ export type Listing = {
 	delivery: string | null;
 	deliveryDate: string | null;
 	developer: string | null;
+	source: string | null;
+	availability: ListingAvailability | null;
+	withdrawn: boolean;
+	withdrawnAt: string | null;
+	replacementSourceId: string | null;
+	notices: string[];
 	freshness: Freshness;
 	freshnessAsOf: string | null;
+	lastActivityAt: string | null;
 	pricePerSqm: { indicative: boolean; currency: string | null; values: Record<string, number> } | null;
 	amenities: string[];
 	gallery: Media[];
-	construction: { date: string; caption: string; image: Media }[];
+	construction: ConstructionEntry[];
 	cover: Media | null;
+	coverMeta: CoverMeta | null;
+	/** A step-11 row with no eligible marketing cover: held from every public list. */
+	held: boolean;
 	memo: unknown;
 	verdict: string | null;
 	rating: string | null;
@@ -268,24 +339,306 @@ function normalizePriceHistory(value: unknown): PriceHistory | null {
 	};
 }
 
-export function normalizeListing(raw: Record<string, unknown>, slug: string, translated: boolean): Listing {
+const MARKETING_CATEGORIES = new Set(["showroom", "render", "interior", "exterior", "amenity"]);
+const COVER_CATEGORIES = new Set(["showroom", "render", "exterior"]);
+const CONTRACT_MARKER_KEYS = [
+	"source",
+	"neighbourhood_slug",
+	"location_precision",
+	"availability",
+	"withdrawn",
+	"withdrawn_at",
+	"replacement_source_id",
+	"price_sheet_date_min",
+	"price_sheet_date_max",
+	"price_date_basis",
+	"unit_inventory",
+	"notices",
+	"construction_updates",
+	"last_activity_at",
+	"cover_meta",
+];
+
+/** True for a row written through the step-11 shared schema (legacy projection rows lack these). */
+export function isContractListingRow(raw: Record<string, unknown>): boolean {
+	return CONTRACT_MARKER_KEYS.some((key) => Object.prototype.hasOwnProperty.call(raw, key));
+}
+
+function flag(value: unknown): boolean {
+	return value === true || value === 1 || value === "1" || value === "true";
+}
+
+/** True when a published row is a withdrawal tombstone (D1 booleans may arrive as 0/1). */
+export function isWithdrawnRow(raw: Record<string, unknown>): boolean {
+	return flag(raw.withdrawn);
+}
+
+function parsedJson(value: unknown): unknown {
+	if (typeof value !== "string") return value;
+	try {
+		return JSON.parse(value);
+	} catch {
+		return null;
+	}
+}
+
+/** Step-11 freshness thresholds (evidence age), matching the source freshness rule. */
+export const FRESH_DAYS = 90;
+export const STALE_DAYS = 365;
+
+export function freshnessFromActivity(value: string | null, now = Date.now()): Freshness {
+	const stamp = instant(value);
+	if (stamp === null) return "expired";
+	const ageDays = (now - stamp) / 86_400_000;
+	if (ageDays <= FRESH_DAYS) return "fresh";
+	if (ageDays <= STALE_DAYS) return "stale";
+	return "expired";
+}
+
+function normalizeLocationPrecision(value: unknown): LocationPrecision | null {
+	return value === "place" || value === "exact" || value === "none" ? value : null;
+}
+
+function normalizeAvailability(value: unknown): ListingAvailability | null {
+	return value === "available" || value === "sold_out" || value === "delivered" ? value : null;
+}
+
+function normalizeUnitAvailability(value: unknown): UnitAvailability | null {
+	return value === "available" || value === "reserved" || value === "sold" ? value : null;
+}
+
+function normalizeUnitInventory(value: unknown): UnitInventoryEntry[] | null {
+	const raw = parsedJson(value);
+	if (!Array.isArray(raw)) return null;
+	const rows = raw
+		.filter((entry): entry is Record<string, unknown> => Boolean(entry) && typeof entry === "object" && !Array.isArray(entry))
+		.map((entry) => ({
+			unitType: text(entry.unitType ?? entry.unit_type),
+			bedrooms: number(entry.bedrooms),
+			bathrooms: number(entry.bathrooms),
+			sizeM2: number(entry.sizeM2 ?? entry.size_m2),
+			price: number(entry.price),
+			currency: text(entry.currency),
+			sheetDate: text(entry.sheetDate ?? entry.sheet_date),
+			sheetDateBasis: text(entry.sheetDateBasis ?? entry.sheet_date_basis),
+			availability: normalizeUnitAvailability(entry.availability),
+		}))
+		.filter((entry) => Object.values(entry).some((v) => v !== null));
+	return rows.length ? rows : null;
+}
+
+function normalizeGallery(raw: unknown): Media[] {
+	if (!Array.isArray(raw)) return [];
+	const out: Media[] = [];
+	for (const item of raw) {
+		if (!item || typeof item !== "object") continue;
+		const entry = item as Record<string, unknown>;
+		const imageRaw = entry.image;
+		if (!imageRaw || typeof imageRaw !== "object") continue;
+		const structured = Object.prototype.hasOwnProperty.call(entry, "category") || Object.prototype.hasOwnProperty.call(entry, "content_hash") || Object.prototype.hasOwnProperty.call(entry, "alt");
+		const category = text(entry.category)?.toLowerCase() ?? null;
+		// Step-11 gallery only lists marketing media; floor plans and construction never enter it.
+		if (category && !MARKETING_CATEGORIES.has(category)) continue;
+		if (entry.is_real_estate === false || entry.is_real_estate === 0) continue;
+		const image = { ...(imageRaw as Media) };
+		if (structured) {
+			// Stored step-11 media is the site's own R2 copy (meta.storageKey); never keep a source
+			// URL that would make resolveMedia hotlink the origin instead of using /_emdash or /_image.
+			if (image.meta?.storageKey) delete image.src;
+			else if (!(typeof image.src === "string" && image.src.startsWith("/"))) continue;
+			image.alt = text(entry.alt) ?? undefined;
+			image.caption = text(entry.caption) ?? undefined;
+		} else {
+			image.alt = text(entry.alt) ?? text(image.alt) ?? undefined;
+			image.caption = text(entry.caption) ?? text(image.caption) ?? undefined;
+		}
+		image.width = number(entry.width) ?? image.width;
+		image.height = number(entry.height) ?? image.height;
+		if (category) image.category = category;
+		image.capturedAt = text(entry.captured_at);
+		image.capturedAtBasis = text(entry.captured_at_basis);
+		image.contentHash = text(entry.content_hash);
+		image.isRealEstate = typeof entry.is_real_estate === "boolean" ? entry.is_real_estate : entry.is_real_estate === 1 ? true : entry.is_real_estate === 0 ? false : null;
+		image.score = number(entry.score);
+		image.rank = number(entry.rank);
+		image.sourcePage = text(entry.source_page);
+		image.usageProvenance = parsedJson(entry.usage_provenance);
+		if (!usableImage(image)) continue;
+		out.push(image);
+	}
+	return out;
+}
+
+function normalizeCoverMeta(raw: unknown): CoverMeta | null {
+	if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
+	const meta = raw as Record<string, unknown>;
+	const altRaw = meta.alt && typeof meta.alt === "object" && !Array.isArray(meta.alt) ? (meta.alt as Record<string, unknown>) : null;
+	return {
+		sourcePage: text(meta.source_page),
+		capturedAt: text(meta.captured_at),
+		capturedAtBasis: text(meta.captured_at_basis),
+		usageProvenance: parsedJson(meta.usage_provenance),
+		contentHash: text(meta.content_hash),
+		width: number(meta.width),
+		height: number(meta.height),
+		alt: altRaw ? { en: text(altRaw.en), es: text(altRaw.es) } : null,
+		category: text(meta.category)?.toLowerCase() ?? null,
+		isRealEstate: typeof meta.is_real_estate === "boolean" ? meta.is_real_estate : meta.is_real_estate === 1 ? true : meta.is_real_estate === 0 ? false : null,
+		score: number(meta.score),
+		rank: number(meta.rank),
+	};
+}
+
+function normalizeCover(raw: Record<string, unknown>, locale: Locale, gallery: Media[], strict = false): { cover: Media | null; coverMeta: CoverMeta | null } {
+	const rawCover = raw.cover;
+	if (!rawCover || typeof rawCover !== "object") return { cover: null, coverMeta: normalizeCoverMeta(raw.cover_meta) };
+	const image: Media = { ...(rawCover as Media) };
+	const coverMeta = normalizeCoverMeta(raw.cover_meta);
+	// Step-11 covers are the site's own R2 media (storageKey or a local path), never a source hotlink.
+	if (strict || coverMeta) {
+		if (image.meta?.storageKey) delete image.src;
+		else if (!(typeof image.src === "string" && image.src.startsWith("/"))) return { cover: null, coverMeta };
+	}
+	if (coverMeta) {
+		if (coverMeta.category && !COVER_CATEGORIES.has(coverMeta.category)) return { cover: null, coverMeta };
+		if (coverMeta.isRealEstate === false) return { cover: null, coverMeta };
+		if (coverMeta.alt) image.alt = coverMeta.alt[locale] ?? undefined;
+		const match = coverMeta.contentHash ? gallery.find((media) => media.contentHash === coverMeta.contentHash && media.caption) : null;
+		if (match?.caption) image.caption = match.caption;
+		if (coverMeta.width !== null && image.width === undefined) image.width = coverMeta.width;
+		if (coverMeta.height !== null && image.height === undefined) image.height = coverMeta.height;
+		image.category = coverMeta.category ?? image.category ?? null;
+		image.capturedAt = coverMeta.capturedAt;
+		image.capturedAtBasis = coverMeta.capturedAtBasis;
+		image.contentHash = coverMeta.contentHash;
+		image.isRealEstate = coverMeta.isRealEstate;
+		image.sourcePage = coverMeta.sourcePage;
+		image.usageProvenance = coverMeta.usageProvenance;
+	}
+	return { cover: usableImage(image) ? image : null, coverMeta };
+}
+
+function constructionImage(entry: Record<string, unknown>): Media {
+	const storageKey = text(entry.storageKey ?? entry.storage_key) ?? text((entry.image as Record<string, unknown> | undefined)?.meta && ((entry.image as Record<string, unknown>).meta as Record<string, unknown>).storageKey);
+	const image = entry.image && typeof entry.image === "object" ? { ...(entry.image as Media) } : ({} as Media);
+	if (storageKey) {
+		image.meta = { ...(image.meta ?? {}), storageKey };
+		delete image.src;
+	}
+	if (!image.id) image.id = text(entry.mediaId ?? entry.media_id) ?? undefined;
+	if (!image.provider) image.provider = storageKey ? "local" : undefined;
+	if (image.width === undefined) image.width = number(entry.width) ?? undefined;
+	if (image.height === undefined) image.height = number(entry.height) ?? undefined;
+	return image;
+}
+
+function normalizeConstruction(raw: Record<string, unknown>): ConstructionEntry[] {
+	if (Array.isArray(raw.construction_updates)) {
+		return (raw.construction_updates as Record<string, unknown>[])
+			.filter((entry) => entry && typeof entry === "object")
+			.filter((entry) => !text(entry.category) || text(entry.category)!.toLowerCase() === "construction")
+			.map((entry, index) => {
+				const image = constructionImage(entry);
+				return {
+					date: text(entry.captured_at) ?? text(entry.date) ?? "",
+					caption: text(entry.caption) ?? "",
+					image,
+					capturedAt: text(entry.captured_at) ?? text(entry.date),
+					basis: text(entry.captured_at_basis),
+					order: number(entry.order) ?? index,
+					sourcePage: text(entry.source_page),
+					usageProvenance: parsedJson(entry.usage_provenance),
+				};
+			})
+			.filter((entry) => entry.capturedAt || entry.caption || usableImage(entry.image) || entry.date)
+			.sort((a, b) => (a.order ?? Number.MAX_SAFE_INTEGER) - (b.order ?? Number.MAX_SAFE_INTEGER))
+			.slice(0, 24);
+	}
+	return Array.isArray(raw.construction)
+		? (raw.construction as { date?: string; caption?: string; image?: Media }[])
+				.filter((item) => text(item.caption) || text(item.date))
+				.slice(0, 24)
+				.map((item) => ({
+					date: text(item.date) ?? "",
+					caption: text(item.caption) ?? "",
+					image: (item.image ?? {}) as Media,
+					capturedAt: text(item.date),
+					basis: null,
+					order: null,
+					sourcePage: null,
+					usageProvenance: null,
+				}))
+		: [];
+}
+
+function contractLastActivity(raw: Record<string, unknown>, priceSheetDateMax: string | null, construction: ConstructionEntry[]): string | null {
+	const candidates: { raw: string; ms: number }[] = [];
+	const push = (value: string | null | undefined) => {
+		if (!value) return;
+		const ms = instant(value);
+		if (ms !== null) candidates.push({ raw: value, ms });
+	};
+	if (Object.prototype.hasOwnProperty.call(raw, "last_activity_at")) push(text(raw.last_activity_at));
+	push(priceSheetDateMax);
+	for (const entry of construction) {
+		// Only camera / source_modified evidence advances freshness; first_seen is "received"
+		// and updated_from_source_at is never activity.
+		if (entry.basis !== "camera" && entry.basis !== "source_modified") continue;
+		push(entry.capturedAt ?? entry.date);
+	}
+	if (!candidates.length) return null;
+	candidates.sort((a, b) => a.ms - b.ms);
+	return candidates[candidates.length - 1]!.raw;
+}
+
+export function normalizeListing(raw: Record<string, unknown>, slug: string, translated: boolean, locale: Locale = "en", now = Date.now()): Listing {
+	const contract = isContractListingRow(raw);
 	const price = number(raw.price_from);
-	const state: Freshness = price === null ? "unknown" : freshnessOf(raw.freshness);
+	const gallery = normalizeGallery(raw.gallery);
+	const construction = normalizeConstruction(raw);
+	const { cover, coverMeta } = normalizeCover(raw, locale, gallery, contract);
+	const legacySheetDate = text(raw.price_sheet_date);
+	// Step-11 rows read price_sheet_date_min/max (+ basis); the deprecated price_sheet_date is
+	// only a legacy reader fallback, never preferred on a contract row.
+	const priceSheetDateMax = text(raw.price_sheet_date_max) ?? (contract ? null : legacySheetDate);
+	const priceSheetDateMin = text(raw.price_sheet_date_min) ?? (contract ? null : priceSheetDateMax);
+	const priceSheetDate = priceSheetDateMax ?? text(raw.price_sheet_date_min) ?? (contract ? null : legacySheetDate);
+	const lastActivityAt = contract ? contractLastActivity(raw, priceSheetDateMax, construction) : text(raw.last_activity_at);
+	const derivedFreshness: Freshness = contract && !text(raw.freshness)
+		? freshnessFromActivity(lastActivityAt ?? priceSheetDateMax, now)
+		: freshnessOf(raw.freshness);
+	const state: Freshness = price === null ? "unknown" : derivedFreshness;
 	const perSqm = raw.price_per_sqm as { indicative?: boolean; currency?: string; values?: Record<string, number> } | null | undefined;
+	const locationPrecision = normalizeLocationPrecision(raw.location_precision);
+	let lat = number(raw.lat);
+	let lng = number(raw.lng);
+	if (contract && (locationPrecision === null || locationPrecision === "none" || lat === null || lng === null)) {
+		lat = null;
+		lng = null;
+	}
+	const withdrawn = flag(raw.withdrawn);
+	const held = contract && !withdrawn && !usableImage(cover);
 	return {
 		slug,
 		sourceId: text(raw.source_id) ?? slug,
+			source: text(raw.source),
 		title: text(raw.title) ?? slug,
 		summary: text(raw.summary),
-		town: text(raw.town) ?? "",
+		town: text(raw.town) ?? text(raw.town_slug) ?? "",
 		townSlug: text(raw.town_slug) ?? "",
-		neighbourhood: text(raw.neighbourhood),
-		lat: number(raw.lat),
-		lng: number(raw.lng),
+		neighbourhood: text(raw.neighbourhood) ?? text(raw.neighbourhood_slug),
+		neighbourhoodSlug: text(raw.neighbourhood_slug),
+		lat,
+		lng,
+		locationPrecision,
 		priceFrom: price,
 		priceTo: number(raw.price_to),
 		currency: text(raw.currency),
-		priceSheetDate: text(raw.price_sheet_date),
+		priceSheetDate,
+		priceSheetDateMin,
+		priceSheetDateMax,
+		priceDateBasis: text(raw.price_date_basis),
+		unitInventory: normalizeUnitInventory(raw.unit_inventory),
 		sizeMin: number(raw.size_m2_min),
 		sizeMax: number(raw.size_m2_max),
 		bedsMin: number(raw.bedrooms_min),
@@ -299,23 +652,21 @@ export function normalizeListing(raw: Record<string, unknown>, slug: string, tra
 		delivery: text(raw.delivery_status),
 		deliveryDate: text(raw.delivery_date),
 		developer: text(raw.developer),
+		availability: normalizeAvailability(raw.availability),
+		withdrawn,
+		withdrawnAt: text(raw.withdrawn_at),
+		replacementSourceId: text(raw.replacement_source_id),
+		notices: list(parsedJson(raw.notices)),
 		freshness: state,
-		freshnessAsOf: text(raw.freshness_as_of),
+		freshnessAsOf: text(raw.freshness_as_of) ?? lastActivityAt ?? priceSheetDateMax,
+		lastActivityAt,
 		pricePerSqm: perSqm ? { indicative: perSqm.indicative !== false, currency: text(perSqm.currency), values: perSqm.values ?? {} } : null,
 		amenities: list(raw.amenities),
-		gallery: Array.isArray(raw.gallery)
-			? (raw.gallery as { image?: Media; caption?: string | null }[])
-					// content-v2 stores { image: { id, provider, alt, caption }, caption }: the row's caption backs up the image's.
-					.map((item) => (item?.image ? { ...item.image, caption: item.image.caption ?? item.caption ?? undefined } : null))
-					.filter((image): image is Media => usableImage(image))
-			: [],
-		construction: Array.isArray(raw.construction)
-			? (raw.construction as { date?: string; caption?: string; image?: Media }[])
-					.filter((item) => text(item.caption) || text(item.date))
-					.slice(0, 24)
-					.map((item) => ({ date: text(item.date) ?? "", caption: text(item.caption) ?? "", image: (item.image ?? {}) as Media }))
-			: [],
-		cover: usableImage(raw.cover as Media | null | undefined) ? (raw.cover as Media) : null,
+		gallery,
+		construction,
+		cover,
+		coverMeta,
+		held,
 		memo: raw.memo ?? null,
 		verdict: text(raw.verdict),
 		rating: text(raw.rating),
@@ -449,7 +800,15 @@ export function formatNumber(amount: number, locale: Locale, digits = 0): string
 export function formatDate(value: string | null | undefined, locale: Locale): string {
 	const stamp = instant(value);
 	if (stamp === null) return "";
-	return new Intl.DateTimeFormat(locale === "es" ? "es-MX" : "en-GB", { day: "numeric", month: "short", year: "numeric" }).format(new Date(stamp));
+	// Contract calendar dates (YYYY-MM-DD) are dates, not instants: never shift them by the
+	// server's local timezone (UTC-midnight in the Americas would otherwise show the day before).
+	const dateOnly = typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value.trim());
+	return new Intl.DateTimeFormat(locale === "es" ? "es-MX" : "en-GB", {
+		day: "numeric",
+		month: "short",
+		year: "numeric",
+		...(dateOnly ? { timeZone: "UTC" } : {}),
+	}).format(new Date(stamp));
 }
 
 /** A USD-per-m² figure in the reader's unit: USD/ft², MXN/m² or MXN/ft². */
@@ -992,6 +1351,7 @@ export function deliveryDateText(raw: string | null | undefined, locale: Locale)
 		if (index >= 0 && index < 12) return `${MONTH_NAMES[locale][index]} ${monthYearNumber[2]}`;
 	}
 	if (/^\d{4}$/.test(value)) return value;
+	if (/^\d{4}-\d{2}-\d{2}$/.test(value)) return formatDate(value, locale) || null;
 	return null;
 }
 
@@ -1010,7 +1370,40 @@ export function deliveryLabel(status: string | null, locale: Locale): string | n
 		ready: ["Ready", "Terminado"],
 		under_construction: ["Under construction", "En construcción"],
 		presale: ["Presale", "Preventa"],
+		delivered: ["Delivered", "Entregado"],
 		unknown: ["Status unknown", "Estado desconocido"],
 	};
 	return status ? (labels[status]?.[locale === "es" ? 1 : 0] ?? status) : null;
+}
+
+/** Listing-level evidenced availability (sold_out/delivered stay published, never withdrawal). */
+export function availabilityLabel(value: string | null, locale: Locale): string | null {
+	const labels: Record<string, [string, string]> = {
+		available: ["Available", "Disponible"],
+		sold_out: ["Sold out", "Vendido"],
+		delivered: ["Delivered", "Entregado"],
+	};
+	return value ? (labels[value]?.[locale === "es" ? 1 : 0] ?? value) : null;
+}
+
+/** Per-unit inventory availability (`reserved`/`sold` exist only inside unit_inventory). */
+export function unitAvailabilityLabel(value: string | null, locale: Locale): string | null {
+	const labels: Record<string, [string, string]> = {
+		available: ["Available", "Disponible"],
+		reserved: ["Reserved", "Reservado"],
+		sold: ["Sold", "Vendido"],
+	};
+	return value ? (labels[value]?.[locale === "es" ? 1 : 0] ?? value) : null;
+}
+
+/** Evidence basis label; first_seen is shown as "received", never as a measurement. */
+export function basisLabel(value: string | null, locale: Locale): string | null {
+	const labels: Record<string, [string, string]> = {
+		printed: ["Printed", "Impreso"],
+		drive_modified: ["Drive modified", "Modificado en Drive"],
+		first_seen: ["Received", "Recibido"],
+		camera: ["Camera", "Cámara"],
+		source_modified: ["Source modified", "Modificado en la fuente"],
+	};
+	return value ? (labels[value]?.[locale === "es" ? 1 : 0] ?? value) : null;
 }

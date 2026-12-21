@@ -1,7 +1,10 @@
 ---
+import Base from "../../../layouts/Base.astro";
 import { bundle } from "../lib/data";
 import { localeFor, unitsFor } from "../lib/request";
 import { fxOf, type Locale } from "../lib/model";
+import { copy as copyFor } from "../lib/copy";
+import { localeHrefFor } from "../../router";
 import ListingView from "../components/ListingView.astro";
 
 const locale = localeFor(Astro);
@@ -10,14 +13,38 @@ const units = unitsFor(Astro, locale);
 // rewrote to the 404 route. This page renders exactly the resolved published entry.
 const resolved = Astro.props.resolved as
 	| { listing: import("../lib/model").Listing; translations: { id: string; locale: string; slug: string | null }[]; fallbackLocale: string | null }
+	| { withdrawn: true; slug: string; townSlug: string | null; replacementSourceId: string | null; locale: string; fallbackLocale: string | null; translations: { id: string; locale: string; slug: string | null }[]; translationGroup: string | null }
 	| undefined;
 const answer = resolved ?? null;
-const data = answer ? await bundle(locale) : null;
+const withdrawnAnswer = answer && "withdrawn" in answer && answer.withdrawn === true ? answer : null;
+if (withdrawnAnswer) Astro.response.status = 410;
+const data = answer && !withdrawnAnswer ? await bundle(locale) : null;
 const fx = data ? fxOf(data.datasets.get("fx")) : null;
+const t = copyFor(locale);
+const withdrawnTown = withdrawnAnswer?.townSlug ?? null;
+const withdrawnHref = withdrawnTown ? localeHrefFor(Astro, `/towns/${withdrawnTown}`, locale) : localeHrefFor(Astro, "/towns", locale);
 ---
 
 {
-	answer && data ? (
+	withdrawnAnswer ? (
+		<Base
+			title={t.listing.withdrawnTitle}
+			pageTitle={t.listing.withdrawnTitle}
+			description={t.listing.withdrawnBody}
+			lang={locale}
+			robots="noindex"
+		>
+			<section class="ca-wrap ca-404" data-withdrawn data-withdrawn-slug={withdrawnAnswer.slug}>
+				<h1 class="ca-h1 ca-page-head__title">{t.listing.withdrawnTitle}</h1>
+				<p class="ca-lead">{t.listing.withdrawnBody}</p>
+				<div class="ca-404__actions">
+					<a class="ca-btn ca-btn--solid" href={withdrawnHref} data-withdrawn-town>
+						{withdrawnTown ? `${t.listing.viewTown} ${withdrawnTown.replace(/-/g, " ")}` : t.listing.allTowns}
+					</a>
+				</div>
+			</section>
+		</Base>
+	) : answer && data && "listing" in answer ? (
 		<ListingView item={answer.listing} data={data} fx={fx} units={units} locale={locale} translations={answer.translations} />
 	) : null
 }

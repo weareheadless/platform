@@ -1,0 +1,397 @@
+#!/usr/bin/env node
+/**
+ * W6 production data adapter tests against the step-11 ingestion contract example fixture.
+ *
+ * Covers: EN/ES per-locale copy + null Spanish values, shared facts, unit inventory vs project
+ * price, price sheet date min/max + basis, availability/delivery including sold_out/delivered,
+ * location precision (place/exact/none), out-of-extent no pin, gallery category filtering and
+ * local media resolution, held no-cover rows, withdrawn tombstones (public exclusion + direct
+ * 410 marker), freshness from last_activity_at (camera/source_modified only), construction
+ * updates outside the gallery, evidence-only fields never rendered, legacy projection rows kept.
+ *
+ *   node scripts/test-atlas-w6-adapter.mjs
+ */
+import assert from "node:assert/strict";
+
+globalThis.__WH_CONTENT_CONTRACT__ = "content-v2";
+
+const { createW6IngestionFixture, EVIDENCE } = await import("./fixtures/atlas-w6-ingestion.mjs");
+const data = await import("../front/src/designs/atlas/lib/data.ts");
+const model = await import("../front/src/designs/atlas/lib/model.ts");
+const copyModule = await import("../front/src/designs/atlas/lib/copy.ts");
+const detail = await import("../front/src/designs/atlas/lib/listing-detail.ts");
+const detailHtml = await import("../front/src/designs/atlas/lib/listing-detail-html.ts");
+const sitemap = await import("../front/src/utils/sitemap.ts");
+const resolve = await import("../front/src/designs/atlas/resolve.ts");
+const worldExtent = await import("../front/src/designs/atlas/lib/world-extent.ts");
+const explore = await import("../front/src/designs/atlas/lib/atlas-explore-model.ts");
+
+const ENGINE = Symbol.for("weareheadless:engine");
+let assertions = 0;
+const ok = (value, message) => {
+	assert.ok(value, message);
+	assertions += 1;
+};
+const eq = (actual, expected, message) => {
+	assert.deepEqual(actual, expected, message);
+	assertions += 1;
+};
+
+const fixture = createW6IngestionFixture();
+globalThis[ENGINE] = fixture.handle;
+const rawRow = (sourceId, locale = "en") => {
+	const row = fixture.collections.listings.find((entry) => entry.locale === locale && entry.data.source_id === sourceId);
+	assert.ok(row, `fixture row ${sourceId}/${locale}`);
+	return row;
+};
+const NOW = Date.parse("2026-12-21T12:00:00Z");
+const site = { locales: ["en", "es"], defaultLocale: "en" };
+
+// 1. Contract example mapped field by field (EN) and stale-NOW-independent facts.
+{
+	const raw = rawRow("jade", "en");
+	const listing = model.normalizeListing(raw.data, raw.slug, true, "en", NOW);
+	ok(model.isContractListingRow(raw.data), "jade row is identified as a step-11 contract row");
+	eq(listing.source, "srv-content-platform");
+	eq(listing.sourceId, "jade");
+	eq(listing.title, "Jade");
+	eq(listing.summary, "English summary");
+	eq(listing.brief, "English brief");
+	eq(listing.notices, ["Price list updated"]);
+	eq(listing.townSlug, "tulum");
+	eq(listing.neighbourhood, "aldea-zama");
+	eq(listing.neighbourhoodSlug, "aldea-zama");
+	eq(listing.locationPrecision, "place");
+	eq([listing.lat, listing.lng], [20.2114, -87.4298]);
+	// Project price stays the project range; unit prices stay in unitInventory only.
+	eq([listing.priceFrom, listing.priceTo, listing.currency], [250000, 420000, "USD"]);
+	eq([listing.priceSheetDateMin, listing.priceSheetDateMax, listing.priceSheetDate, listing.priceDateBasis], ["2026-11-30", "2026-12-15", "2026-12-15", "printed"]);
+	eq(listing.unitInventory?.length, 2);
+	eq(listing.unitInventory?.[0], { unitType: "Jade 1BR", bedrooms: 1, bathrooms: 1, sizeM2: 62, price: 250000, currency: "USD", sheetDate: "2026-11-30", sheetDateBasis: "printed", availability: "available" });
+	eq(listing.unitInventory?.[1], { unitType: "Jade 3BR", bedrooms: 3, bathrooms: 2.5, sizeM2: 138, price: 420000, currency: "USD", sheetDate: "2026-12-15", sheetDateBasis: "printed", availability: "sold" });
+	const jadePrice = model.priceView(listing, { units: "usd", fx: null, locale: "en" });
+	eq([jadePrice.state, jadePrice.from, jadePrice.amount, jadePrice.currency], ["fresh", true, 250000, "USD"], "hero price is the project From price, never a unit-inventory price");
+	{
+		const unitOnly = model.normalizeListing({ ...rawRow("jade", "en").data, price_from: 111000, price_to: 333000 }, "unit-distinct", true, "en", NOW);
+		eq([unitOnly.priceFrom, unitOnly.priceTo, unitOnly.unitInventory?.[0].price, unitOnly.unitInventory?.[1].price], [111000, 333000, 250000, 420000], "project range and unit prices remain distinct");
+	}
+	eq([listing.availability, listing.delivery, listing.deliveryDate], ["available", "under_construction", "2027-06-30"]);
+	eq([listing.bedsMin, listing.bedsMax, listing.sizeMin, listing.sizeMax, listing.bathrooms], [1, 3, 62, 138, 2]);
+	eq([listing.lotMin, listing.lotMax], [null, null]);
+	eq([listing.financingPlan, listing.unitTypes, listing.totalUnits, listing.developer], ["Pagos 30-30-40", "1, 2 & 3 Bedrooms", 42, "Fixture Developer"]);
+	eq(listing.types, ["condo"]);
+	eq(listing.updatedAt, "2026-12-20T18:00:00Z");
+	// Freshness: max(price_sheet_date_max, qualifying construction) only. first_seen (newer) and
+	// updated_from_source_at (newer) never advance activity.
+	eq(listing.lastActivityAt, "2026-12-15");
+	eq(listing.freshnessAsOf, "2026-12-15");
+	eq(listing.freshness, "fresh", "jade is fresh on 2026-12-21 from 2026-12-15");
+	ok(!listing.held, "jade has an eligible cover so is listed");
+
+	// Construction updates remain outside the gallery, ordered, dated, and evidence kept on model.
+	eq(listing.construction.length, 2);
+	eq(listing.construction[0].basis, "source_modified");
+	eq(listing.construction[0].capturedAt, "2026-12-10T16:00:00Z");
+	eq(listing.construction[0].image.meta?.storageKey, "jade-obra-2026-12.webp");
+	eq(listing.construction[1].basis, "first_seen");
+	eq(listing.construction[1].image.meta?.storageKey, "jade-obra-received.jpg");
+	eq(listing.construction[0].sourcePage, EVIDENCE.constructionPage);
+	ok(listing.construction[0].usageProvenance && typeof listing.construction[0].usageProvenance === "object", "construction usage_provenance is structured, not a string");
+
+	// Stored local media wins over any hotlinked source URL supplied alongside it.
+	{
+		const rawHot = rawRow("jade", "en").data;
+		const hot = model.normalizeListing({
+			...rawHot,
+			cover: { ...rawHot.cover, src: "https://static.casamigo.net/property-images/jade/hotlink.webp" },
+			gallery: rawHot.gallery.map((entry, index) => index === 0 ? { ...entry, image: { ...entry.image, src: "https://static.casamigo.net/property-images/jade/hotlink.webp" } } : entry),
+		}, "jade", true, "en", NOW);
+		eq(hot.cover?.src, undefined, "cover drops a source URL when local storageKey is present");
+		eq(hot.gallery[0].src, undefined, "gallery drops a source URL when local storageKey is present");
+		eq(hot.cover?.meta?.storageKey, "jade-facade-cover.webp");
+		const hotPhotos = detail.detailPhotos(hot, "https://example.test");
+		ok(hotPhotos.length === 2 && hotPhotos.every((photo) => decodeURIComponent(photo.src).includes("_emdash/api/media/file/") && !photo.src.includes("static.casamigo.net")), "photos resolve from the site's media route, never the source host");
+	}
+
+	// Gallery: only marketing categories, real-estate true, addressable storage keys.
+	eq(listing.gallery.map((media) => media.meta?.storageKey), ["jade-facade-cover.webp", "jade-interior-en.webp"]);
+	eq(listing.gallery.map((media) => media.alt), ["Jade facade", "Jade living room"]);
+	eq(listing.gallery.map((media) => media.caption), ["Facade", "Living room"]);
+	ok(listing.gallery.every((media) => !/floor|obra|not-real|unkeyed/i.test(`${media.meta?.storageKey ?? ""}`)), "floor_plan/construction/false real-estate/unkeyed gallery entries are rejected");
+	eq(listing.cover?.meta?.storageKey, "jade-facade-cover.webp");
+	eq(listing.cover?.alt, "Jade facade");
+	eq(listing.cover?.caption, "Facade");
+	eq(listing.coverMeta?.category, "exterior");
+	eq(listing.coverMeta?.alt, { en: "Jade facade", es: null });
+	eq(listing.coverMeta?.sourcePage, EVIDENCE.coverPage);
+	eq(listing.coverMeta?.usageProvenance?.basis, "developer_shared");
+	eq(listing.cover?.sourcePage, EVIDENCE.coverPage);
+	eq(listing.cover?.usageProvenance?.basis, "developer_shared");
+}
+
+// 2. Spanish row: null values stay null, never fallback to English.
+{
+	const raw = rawRow("jade", "es");
+	const listing = model.normalizeListing(raw.data, raw.slug, true, "es", NOW);
+	eq(listing.title, "Jade");
+	eq(listing.summary, "Resumen en español");
+	eq(listing.brief, null);
+	eq(listing.notices, []);
+	eq(listing.unitTypes, null);
+	eq(listing.financingPlan, null);
+	eq(listing.cover?.alt, undefined, "null ES cover alt stays null, never English");
+	eq(listing.cover?.caption, undefined, "null ES cover caption stays null, never English");
+	eq(listing.coverMeta?.alt, { en: "Jade facade", es: null });
+	eq(listing.gallery.map((media) => media.meta?.storageKey), ["jade-facade-cover.webp", "jade-interior-es.webp"]);
+	eq(listing.gallery.map((media) => media.alt ?? null), [null, null]);
+	eq(listing.gallery.map((media) => media.caption ?? null), [null, "Sala"]);
+	// Shared facts stay identical across locales.
+	eq([listing.priceFrom, listing.priceTo, listing.availability, listing.bathrooms, listing.totalUnits], [250000, 420000, "available", 2, 42]);
+	eq(listing.unitInventory?.length, 2);
+}
+
+// 3. Freshness cases: stored last_activity_at wins; camera advances; first_seen/updated never do.
+{
+	const staleRaw = rawRow("stale-stored", "en");
+	const stale = model.normalizeListing(staleRaw.data, staleRaw.slug, true, "en");
+	eq(stale.lastActivityAt, staleRaw.data.last_activity_at);
+	eq(stale.freshness, "stale", "120-day-old stored activity is stale even with newer source update/first_seen");
+
+	const cameraRaw = rawRow("camera-only", "en");
+	const camera = model.normalizeListing(cameraRaw.data, cameraRaw.slug, true, "en");
+	const cameraAt = cameraRaw.data.construction_updates.find((entry) => entry.captured_at_basis === "camera").captured_at;
+	eq(camera.lastActivityAt, cameraAt, "camera construction advances last activity over old price date");
+	eq(camera.freshness, "fresh", "camera evidence yields fresh listing");
+
+	const firstSeenRaw = rawRow("first-seen-only", "en");
+	const firstSeen = model.normalizeListing(firstSeenRaw.data, firstSeenRaw.slug, true, "en");
+	eq(firstSeen.lastActivityAt, firstSeenRaw.data.price_sheet_date_max, "first_seen construction never advances activity");
+	eq(firstSeen.freshness, "expired", "old price + first_seen only stays expired despite recent source update");
+}
+
+// 4. Unknowns stay null; deprecated price_sheet_date is never preferred on contract rows; invalid availabilities dropped.
+{
+	const nulls = model.normalizeListing(rawRow("nulls", "en").data, "nulls", true, "en", NOW);
+	for (const [key, value] of Object.entries({
+		neighbourhood: null,
+		priceFrom: null,
+		priceTo: null,
+		currency: null,
+		priceSheetDate: null,
+		priceSheetDateMin: null,
+		priceSheetDateMax: null,
+		priceDateBasis: null,
+		unitInventory: null,
+		availability: null,
+		delivery: null,
+		deliveryDate: null,
+		bedsMin: null,
+		bedsMax: null,
+		sizeMin: null,
+		sizeMax: null,
+		bathrooms: null,
+		lotMin: null,
+		lotMax: null,
+		totalUnits: null,
+		developer: null,
+		unitTypes: null,
+		financingPlan: null,
+	})) eq(nulls[key], value, `unknown ${key} stays null`);
+	eq(nulls.types, []);
+	eq(nulls.notices, []);
+	eq(nulls.freshness, "unknown");
+	ok(!nulls.held && !nulls.withdrawn, "nulls row has a valid cover and stays listed");
+
+	const deprecated = model.normalizeListing({
+		...rawRow("nulls", "en").data,
+		price_sheet_date: "2026-12-20",
+		price_sheet_date_min: "2026-11-01",
+		price_sheet_date_max: null,
+	}, "deprecated", true, "en", NOW);
+	eq(deprecated.priceSheetDateMax, null, "contract row without max does not invent max");
+	eq(deprecated.priceSheetDate, "2026-11-01", "min is used before the deprecated price_sheet_date");
+	ok(deprecated.priceSheetDate !== "2026-12-20", "deprecated price_sheet_date is not preferred");
+
+	const invalidAvailability = model.normalizeListing({ ...rawRow("nulls", "en").data, availability: "reserved" }, "invalid-avail", true, "en", NOW);
+	eq(invalidAvailability.availability, null, "listing-level reserved/sold are invalid and stay unknown/null");
+
+	const noPrecision = model.normalizeListing({ ...rawRow("nulls", "en").data, location_precision: null, lat: 20.2, lng: -87.4 }, "no-precision", true, "en", NOW);
+	eq([noPrecision.locationPrecision, noPrecision.lat, noPrecision.lng], [null, null, null], "contract coordinates without explicit precision are never pinned/inferred");
+}
+
+// 5. Location precision: exact/place/none; out-of-extent has no world pin; explore maps place->area.
+{
+	const exact = model.normalizeListing(rawRow("precision-exact", "en").data, "precision-exact", true, "en", NOW);
+	eq([exact.locationPrecision, exact.lat, exact.lng], ["exact", 20.2114, -87.4298]);
+	const none = model.normalizeListing(rawRow("precision-none", "en").data, "precision-none", true, "en", NOW);
+	eq([none.locationPrecision, none.lat, none.lng], ["none", null, null], "location_precision none removes coordinates/pin");
+	const outsideRaw = rawRow("out-of-extent", "en");
+	const outside = model.normalizeListing(outsideRaw.data, "out-of-extent", true, "en", NOW);
+	eq([outside.locationPrecision, outside.lat, outside.lng], ["place", 40.4168, -3.7038]);
+	eq(worldExtent.inWorldExtent(outside.lng, outside.lat), false, "out-of-extent contract coords are outside the packaged world");
+	eq(worldExtent.inWorldExtent(exact.lng, exact.lat), true, "Tulum place coords are inside the packaged world");
+
+	const en = await data.bundle("en");
+	const fx = model.fxOf(en.datasets.get("fx"));
+	const view = explore.buildAtlasExploreView({ listings: en.listings, places: en.places }, { locale: "en", fx });
+	const rowOf = (slug) => view.population.find((row) => row.slug === slug);
+	eq(rowOf("precision-place")?.location.precision, "area", "place maps to an approximate area pin");
+	eq(rowOf("precision-place")?.location.precisionLabel, "Approximate area");
+	eq(rowOf("precision-exact")?.location.precision, "exact");
+	eq(rowOf("precision-exact")?.location.noVerifiedRooftop, false);
+	eq(rowOf("precision-none")?.location.hasPin, false, "none has no pin in explore");
+	eq(rowOf("precision-none")?.location.precision, "unknown");
+	eq(rowOf("precision-none")?.location.noPinNote, "No coordinates: listed without a pin");
+	eq(rowOf("out-of-extent")?.location.precision, "area");
+	eq(rowOf("out-of-extent")?.location.noVerifiedRooftop, true);
+	ok(!view.population.some((row) => ["held-nophoto", "held-badcover", "withdrawn-listing", "withdrawn-notown", "withdrawn-replacement"].includes(row.slug)), "explore population excludes held and withdrawn rows from counts/pins");
+	ok(view.population.some((row) => row.slug === "legacy-row"), "explore population keeps the legacy row");
+}
+
+// 6. Bundle: held + withdrawn excluded; legacy rows preserved; availability sold_out/delivered stay 200.
+{
+	const en = await data.bundle("en");
+	const slugs = new Set(en.listings.map((row) => row.slug));
+	for (const present of ["jade", "legacy-row", "stale-stored", "camera-only", "first-seen-only", "precision-place", "precision-exact", "precision-none", "out-of-extent", "sold-out", "delivered", "nulls"]) {
+		ok(slugs.has(present), `EN bundle includes ${present}`);
+	}
+	for (const absent of ["held-nophoto", "held-badcover", "withdrawn-listing", "withdrawn-notown", "withdrawn-replacement"]) {
+		ok(!slugs.has(absent), `EN bundle excludes held/withdrawn ${absent}`);
+	}
+	const legacy = en.listings.find((row) => row.slug === "legacy-row");
+	ok(legacy && legacy.freshness === "fresh" && legacy.cover === null && !legacy.held && !legacy.withdrawn, "legacy W2/W4 row without contract markers stays listed with legacy freshness");
+	eq([legacy?.locationPrecision, legacy?.lat, legacy?.lng], [null, 20.19, -87.46], "legacy row without location_precision keeps existing coordinate/pin behaviour");
+	ok(en.datasets.has("fx") && model.fxOf(en.datasets.get("fx"))?.rates.MXN === 19.8474, "the single FX dataset snapshot is read unchanged");
+	eq(en.listings.find((row) => row.slug === "sold-out")?.availability, "sold_out");
+	eq(en.listings.find((row) => row.slug === "delivered")?.availability, "delivered");
+	eq(en.listings.find((row) => row.slug === "delivered")?.delivery, "delivered");
+	eq(en.translatedListings, en.listings.filter((row) => row.translated).length, "translated count reflects the visible bundle");
+
+	const es = await data.bundle("es");
+	const esSlugs = new Set(es.listings.map((row) => row.slug));
+	ok(esSlugs.has("jade-es"), "ES bundle has jade-es");
+	ok(!esSlugs.has("held-nophoto") && !esSlugs.has("held-badcover") && !esSlugs.has("withdrawn-listing-es") && !esSlugs.has("withdrawn-notown") && !esSlugs.has("withdrawn-replacement"), "ES bundle excludes held/withdrawn rows");
+	const jadeEs = es.listings.find((row) => row.slug === "jade-es");
+	eq([jadeEs?.brief, jadeEs?.unitTypes, jadeEs?.financingPlan, jadeEs?.notices, jadeEs?.cover?.alt], [null, null, null, [], undefined]);
+	eq(es.translatedListings, es.listings.filter((row) => row.translated).length, "ES translated count excludes held/withdrawn visible rows");
+}
+
+// 7. Sitemap excludes held + withdrawn rows, keeps legacy and published states.
+{
+	const rows = await sitemap.collectionSitemapData("listings", site);
+	const slugs = new Set(rows.rows.map((row) => row.slug));
+	ok(slugs.has("jade") && slugs.has("jade-es") && slugs.has("legacy-row") && slugs.has("sold-out") && slugs.has("delivered"), "sitemap keeps published, legacy and non-withdrawn availability rows");
+	for (const absent of ["held-nophoto", "held-badcover", "withdrawn-listing", "withdrawn-listing-es", "withdrawn-notown", "withdrawn-replacement"]) {
+		ok(!slugs.has(absent), `sitemap excludes ${absent}`);
+	}
+	const xml = sitemap.renderCollectionSitemapPage("listings", rows.rows, rows.rows, "https://example.test", site);
+	ok(xml.includes("/listings/jade") && !/held-nophoto|held-badcover|withdrawn-listing|withdrawn-notown|withdrawn-replacement/.test(xml), "rendered sitemap has jade and no held/withdrawn slugs");
+}
+
+// 8. Direct detail: held -> 404/null, withdrawn -> 410 marker with town; sold_out/delivered stay normal.
+{
+	const held = await data.listing("held-nophoto", "en");
+	eq(held, null, "held no-photo listing has no detail page");
+	eq(await resolve.resolveRoute({ page: "Listing", params: { slug: "held-nophoto" }, path: "/listings/held-nophoto", locale: "en", url: new URL("https://example.test/listings/held-nophoto"), site }), null);
+
+	const withdrawn = await data.listing("withdrawn-listing", "en");
+	ok(withdrawn && "withdrawn" in withdrawn && withdrawn.withdrawn === true && withdrawn.townSlug === "tulum", "withdrawn direct lookup returns tombstone marker with town");
+	const resolvedWithdrawn = await resolve.resolveRoute({ page: "Listing", params: { slug: "withdrawn-listing" }, path: "/listings/withdrawn-listing", locale: "en", url: new URL("https://example.test/listings/withdrawn-listing"), site });
+	ok(resolvedWithdrawn && "withdrawn" in resolvedWithdrawn && resolvedWithdrawn.townSlug === "tulum");
+	const withdrawnEs = await resolve.resolveRoute({ page: "Listing", params: { slug: "withdrawn-listing-es" }, path: "/es/listings/withdrawn-listing-es", locale: "es", url: new URL("https://example.test/es/listings/withdrawn-listing-es"), site });
+	ok(withdrawnEs && withdrawnEs.withdrawn === true && withdrawnEs.townSlug === "tulum", "ES withdrawn detail keeps town link");
+	const noTown = await data.listing("withdrawn-notown", "en");
+	ok(noTown && "withdrawn" in noTown && noTown.townSlug === null, "tombstone without retained town slug or replacement still answers withdrawn page");
+	const replacementTown = await data.listing("withdrawn-replacement", "en");
+	ok(replacementTown && "withdrawn" in replacementTown && replacementTown.townSlug === "tulum" && replacementTown.replacementSourceId === "jade", "tombstone without retained town slug links to replacement's town");
+
+	for (const slug of ["sold-out", "delivered"]) {
+		const own = await data.listing(slug, "en");
+		ok(own && "listing" in own && own.listing.slug === slug && !own.listing.withdrawn, `${slug} remains a 200 published detail`);
+	}
+	const legacy = await data.listing("legacy-row", "en");
+	ok(legacy && "listing" in legacy && legacy.listing.freshness === "fresh", "legacy listing direct detail remains unchanged");
+}
+
+// 9. Detail panel + rendered HTML (EN and ES): mapped facts, hidden nulls, no evidence leakage.
+{
+	const tEn = copyModule.copy("en");
+	const tEs = copyModule.copy("es");
+	const jadeEn = model.normalizeListing(rawRow("jade", "en").data, "jade", true, "en", NOW);
+	const enDetail = detail.buildListingDetail({ listing: jadeEn, locale: "en", units: "usd", fx: null, t: tEn, townMedianUsd: null, signals: [], origin: "https://example.test", detailHref: "/listings/jade", backHref: "/explore" });
+	const factOf = (built, key) => built.facts.find((fact) => fact.key === key) ?? null;
+	eq(factOf(enDetail, "availability")?.value, "Available");
+	eq(factOf(enDetail, "unit-types")?.value, "1, 2 & 3 Bedrooms");
+	eq(factOf(enDetail, "baths")?.value, "2");
+	eq(factOf(enDetail, "units")?.value, "42");
+	eq(factOf(enDetail, "financing")?.value, "Pagos 30-30-40");
+	eq(factOf(enDetail, "land"), null);
+	eq(enDetail.notices, ["Price list updated"]);
+	eq(enDetail.brief, "English brief");
+	eq([enDetail.precision, enDetail.locationPrecision], ["Approximate place · no verified rooftop point", "place"]);
+	// Detail photos resolve from the site's own media route; floor plan/construction never show.
+	ok(enDetail.photos.length === 2, "detail gallery has only the cover + marketing gallery photo");
+	ok(enDetail.photos.every((photo) => decodeURIComponent(photo.src + (photo.srcset ?? "")).includes("_emdash/api/media/file/")), "photos resolve through the site's own media route");
+	ok(enDetail.photos.every((photo) => !/floorplan|obra|not-real|unkeyed/.test(decodeURIComponent(photo.src))), "floor plan/construction/unkeyed media never enter photos");
+	eq(enDetail.photos[0].alt, "Jade facade");
+	eq(enDetail.photos[0].caption, "Facade");
+	const htmlEn = detailHtml.renderListingDetail(enDetail, detail.detailStrings("en", tEn, copyModule.locationPrecisionNote(tEn)));
+	ok(htmlEn.includes('data-detail-notices') && htmlEn.includes("Price list updated"), "notices rendered in detail");
+	ok(htmlEn.includes("Availability") && htmlEn.includes("Available") && htmlEn.includes("Financing") && htmlEn.includes("Pagos 30-30-40") && htmlEn.includes("Unit types"), "contract facts rendered");
+	ok(htmlEn.includes('data-location-precision="place"') && htmlEn.includes("Approximate place"), "place precision rendered from contract");
+	for (const forbidden of [EVIDENCE.coverPage, EVIDENCE.galleryPage, EVIDENCE.constructionPage, EVIDENCE.usageRef, "reviewed_mapping_ref", "developer_shared", "usage_provenance", "source_page"]) {
+		ok(!htmlEn.includes(forbidden), `EN detail HTML never renders evidence-only value ${forbidden}`);
+	}
+	ok(!/Floor plan|Construction record|jade-floorplan|jade-obra/i.test(htmlEn), "floor plan/construction never rendered as gallery or leaked");
+
+	const jadeEs = model.normalizeListing(rawRow("jade", "es").data, "jade-es", true, "es", NOW);
+	const esDetail = detail.buildListingDetail({ listing: jadeEs, locale: "es", units: "mxn", fx: null, t: tEs, townMedianUsd: null, signals: [], origin: "https://example.test", detailHref: "/es/listings/jade-es", backHref: "/es/explore" });
+	eq(factOf(esDetail, "availability")?.value, "Disponible");
+	eq(factOf(esDetail, "unit-types"), null, "ES null unit_types hidden, never English");
+	eq(factOf(esDetail, "financing"), null, "ES null financing_plan hidden, never English");
+	eq(esDetail.brief, null);
+	eq(esDetail.notices, []);
+	eq(esDetail.precision, "Lugar aproximado · sin techo verificado");
+	eq(esDetail.locationPrecision, "place");
+	eq(esDetail.photos[0].alt, "Jade · 1");
+	eq(esDetail.photos[0].caption, null);
+	eq(esDetail.photos[1].alt, "Sala");
+	eq(esDetail.photos[1].caption, "Sala");
+	const htmlEs = detailHtml.renderListingDetail(esDetail, detail.detailStrings("es", tEs, copyModule.locationPrecisionNote(tEs)));
+	ok(!/Jade facade|Facade|English summary|English brief|Price list updated|Pagos 30-30-40|Bedrooms/.test(htmlEs), "ES detail never shows English alt/caption/copy/financing/unit-types");
+	ok(htmlEs.includes("data-location-precision=\"place\"") && htmlEs.includes("Lugar aproximado"), "ES precision rendered");
+}
+
+// 10. Availability/delivery states + basis labels + unit labels, sold_out/delivered stay published.
+{
+	const tEn = copyModule.copy("en");
+	const tEs = copyModule.copy("es");
+	const sold = model.normalizeListing(rawRow("sold-out", "en").data, "sold-out", true, "en", NOW);
+	const delivered = model.normalizeListing(rawRow("delivered", "en").data, "delivered", true, "en", NOW);
+	const soldDetail = detail.buildListingDetail({ listing: sold, locale: "en", units: "usd", fx: null, t: tEn, townMedianUsd: null, signals: [], origin: "https://example.test", detailHref: "/listings/sold-out", backHref: "/explore" });
+	const deliveredDetail = detail.buildListingDetail({ listing: delivered, locale: "en", units: "usd", fx: null, t: tEn, townMedianUsd: null, signals: [], origin: "https://example.test", detailHref: "/listings/delivered", backHref: "/explore" });
+	eq(soldDetail.facts.find((fact) => fact.key === "availability")?.value, "Sold out");
+	eq(deliveredDetail.facts.find((fact) => fact.key === "availability")?.value, "Delivered");
+	ok(/Delivered/.test(deliveredDetail.facts.find((fact) => fact.key === "delivery")?.value ?? ""), "delivered delivery_status + date shown");
+	ok(deliveredDetail.facts.find((fact) => fact.key === "delivery")?.value?.includes("15 Jan 2027"), "delivery date formatted");
+	eq([model.basisLabel("first_seen", "en"), model.basisLabel("first_seen", "es"), model.basisLabel("camera", "en"), model.basisLabel("printed", "es"), model.basisLabel(null, "en")], ["Received", "Recibido", "Camera", "Impreso", null]);
+	eq([model.availabilityLabel("available", "en"), model.availabilityLabel("sold_out", "es"), model.availabilityLabel("delivered", "en"), model.availabilityLabel(null, "en")], ["Available", "Vendido", "Delivered", null]);
+	eq([model.unitAvailabilityLabel("available", "en"), model.unitAvailabilityLabel("reserved", "en"), model.unitAvailabilityLabel("sold", "es"), model.unitAvailabilityLabel(null, "en")], ["Available", "Reserved", "Vendido", null]);
+	eq(model.deliveryLabel("delivered", "en"), "Delivered");
+	eq(model.deliveryLabel("delivered", "es"), "Entregado");
+}
+
+// 11. Unknowns detail: no invented facts / rows in the explore detail.
+{
+	const tEn = copyModule.copy("en");
+	const nulls = model.normalizeListing(rawRow("nulls", "en").data, "nulls", true, "en", NOW);
+	const built = detail.buildListingDetail({ listing: nulls, locale: "en", units: "usd", fx: null, t: tEn, townMedianUsd: null, signals: [], origin: "https://example.test", detailHref: "/listings/nulls", backHref: "/explore" });
+	for (const key of ["availability", "unit-types", "baths", "land", "units", "financing", "delivery"]) {
+		eq(built.facts.find((fact) => fact.key === key) ?? null, null, `unknown ${key} fact hidden`);
+	}
+	eq(built.summary, []);
+	eq(built.brief, null);
+	eq(built.notices, []);
+}
+
+console.log(`test-atlas-w6-adapter: ${assertions} assertions passed`);

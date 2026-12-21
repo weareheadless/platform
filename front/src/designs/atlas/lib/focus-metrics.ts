@@ -97,7 +97,7 @@ export type FocusListing = {
 	cover?: FocusMedia | null;
 	gallery?: FocusMedia[];
 	translated?: boolean;
-	locationPrecision?: FocusPrecision;
+	locationPrecision?: string | null;
 };
 
 export type FocusScopeRef =
@@ -484,7 +484,9 @@ function firstPhotoKey(listing: FocusListing): string | null {
 }
 
 function precisionOf(value: unknown): FocusPrecision {
-	return value === "exact" || value === "area" ? value : "unknown";
+	if (value === "exact") return "exact";
+	if (value === "area" || value === "place") return "area";
+	return "unknown";
 }
 
 export function focusSubject(

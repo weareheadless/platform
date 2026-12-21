@@ -34,6 +34,7 @@ export type DetailStrings = {
 	history: string;
 	full: string;
 	precision: string;
+	notices?: string;
 	photoWord: string;
 	compareAdd: string;
 	compareIn: string;
@@ -151,7 +152,8 @@ export function renderListingDetail(detail: ListingDetail, s: DetailStrings, com
 	${prose(s.brief, detail.brief, "brief")}
 	${detail.verdict ? `<section class="ld__block" data-detail-verdict><h3 class="ld__h ca-mono">${esc(s.verdict)}${detail.rating ? ` · ${esc(detail.rating)}` : ""}</h3><p class="ld__prose">${esc(detail.verdict)}</p></section>` : detail.rating ? prose(s.rating, detail.rating, "rating") : ""}
 	${detail.amenities.length ? `<section class="ld__block" data-detail-amenities><h3 class="ld__h ca-mono">${esc(s.amenities)}</h3><ul class="ld__chips" role="list">${detail.amenities.map((amenity) => `<li>${esc(amenity)}</li>`).join("")}</ul></section>` : ""}
+	${(detail.notices ?? []).length ? `<section class="ld__block" data-detail-notices><h3 class="ld__h ca-mono">${esc(s.notices ?? (s.facts === "Facts" ? "Notices" : "Avisos"))}</h3><ul class="ld__rows" role="list">${(detail.notices ?? []).map((notice) => `<li>${esc(notice)}</li>`).join("")}</ul></section>` : ""}
 	${history}
-	<p class="ld__note ld__precision ca-mono" data-location-precision="unknown">${esc(s.precision)}</p>
+	<p class="ld__note ld__precision ca-mono" data-location-precision="${esc(detail.locationPrecision ?? "unknown")}">${esc(detail.precision ?? s.precision)}</p>
 </article>`;
 }

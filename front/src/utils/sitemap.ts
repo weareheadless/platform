@@ -6,6 +6,7 @@
  * static routes served as `/sitemap-front.xml`.
  */
 import { getEmDashCollection } from "../kit/emdash.ts";
+import { normalizeListing } from "../designs/atlas/lib/model.ts";
 import { localizedPath, type SiteLocales } from "../kit/locales.ts";
 
 export const SITEMAP_PAGE_SIZE = 2000;
@@ -182,6 +183,11 @@ export async function collectionSitemapData(collection: string, site: SiteLocale
 	for (const row of raw) {
 		const locale = row.locale.trim().toLowerCase();
 		if (!localeSet.has(locale) || !row.slug.trim()) continue;
+		if (collection === "listings") {
+			// Withdrawn tombstones and held no-cover step-11 rows never belong in a public sitemap.
+			const normalized = normalizeListing(row.data, row.slug, true, locale as "en" | "es");
+			if (normalized.withdrawn || normalized.held) continue;
+		}
 		const group = row.translationGroup || `id:${row.id}`;
 		const lastmod = toW3CDate(row.data.updated_from_source_at ?? row.data.updatedAt ?? row.data.updated_at ?? row.data.at ?? null);
 		rows.push({ id: row.id, slug: row.slug, locale, group, lastmod, data: row.data });

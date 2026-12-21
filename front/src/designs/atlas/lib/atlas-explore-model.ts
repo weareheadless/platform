@@ -455,7 +455,10 @@ function finiteNumber(value: unknown): number | null {
 }
 
 function normalizePrecision(value: unknown): FocusPrecision {
-	return value === "exact" || value === "area" ? value : "unknown";
+	// Step-11 contract values: exact -> exact, place -> approximate area pin, none -> unknown/no pin.
+	if (value === "exact") return "exact";
+	if (value === "area" || value === "place") return "area";
+	return "unknown";
 }
 
 function validCoordinate(value: unknown, limit: number): number | null {

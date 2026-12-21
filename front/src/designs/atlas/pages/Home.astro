@@ -50,9 +50,9 @@ const freshnessRows = (["fresh", "stale", "expired"] as const).map((state) => ({
 	n: data.listings.filter((listing) => listing.freshness === state).length,
 }));
 const unknownPrice = data.listings.filter((listing) => listing.freshness === "unknown").length;
-const deliveryRows = (["ready", "under_construction", "presale"] as const).map((state) => ({
+const deliveryRows = (["ready", "under_construction", "presale", "delivered"] as const).map((state) => ({
 	state,
-	label: { ready: locale === "es" ? "Terminado" : "Ready", under_construction: locale === "es" ? "En construcción" : "Under construction", presale: locale === "es" ? "Preventa" : "Presale" }[state],
+	label: { ready: locale === "es" ? "Terminado" : "Ready", under_construction: locale === "es" ? "En construcción" : "Under construction", presale: locale === "es" ? "Preventa" : "Presale", delivered: locale === "es" ? "Entregado" : "Delivered" }[state],
 	n: data.listings.filter((listing) => listing.delivery === state).length,
 }));
 

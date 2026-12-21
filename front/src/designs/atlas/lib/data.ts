@@ -17,6 +17,7 @@
 import { getEmDashCollection, getEmDashEntry, getSite, getTranslations } from "../../../kit/emdash.ts";
 import type { Locale } from "./model.ts";
 import {
+	isWithdrawnRow,
 	normalizeListing,
 	normalizePlace,
 	normalizeSignal,
@@ -142,9 +143,16 @@ async function read(locale: Locale): Promise<Bundle> {
 		all("datasets", fallbackLocale),
 	]);
 
-	const listings = merge(fallbackListings, locale === fallbackLocale ? fallbackListings : requestedListings, "listings", (row, translated) =>
-		normalizeListing(row.data, slugOf(row, "listings"), translated),
+	const mergedListings = merge(fallbackListings, locale === fallbackLocale ? fallbackListings : requestedListings, "listings", (row, translated) =>
+		normalizeListing(row.data, slugOf(row, "listings"), translated, locale),
 	);
+	// Withdrawn tombstones never enter a public bundle; step-11 rows without an eligible marketing
+	// cover are held from every public list. Legacy projection rows (no contract markers) keep
+	// their established behaviour.
+	const listings = {
+		items: mergedListings.items.filter((listing) => !listing.withdrawn && !listing.held),
+		translated: mergedListings.items.filter((listing) => !listing.withdrawn && !listing.held && listing.translated).length,
+	};
 	const places = merge(fallbackPlaces, locale === fallbackLocale ? fallbackPlaces : requestedPlaces, "places", (row, translated) =>
 		normalizePlace(row.data, slugOf(row, "places"), translated),
 	);
@@ -187,6 +195,38 @@ export function bundle(locale: Locale): Promise<Bundle> {
 	return promise;
 }
 
+/** Withdrawn tombstone marker for the localized 410 page. Town comes from the row when kept;
+ * a tombstone that dropped it still links to the town of its replacement listing. */
+async function withdrawnMarker(
+	raw: Record<string, unknown>,
+	slug: string,
+	locale: Locale,
+	fallbackLocale: string | null,
+	translations: PublishedTranslation[],
+	translationGroup: string | null,
+) {
+	let townSlug = text(raw.town_slug);
+	const replacementSourceId = text(raw.replacement_source_id);
+	if (!townSlug && replacementSourceId) {
+		try {
+			const data = await bundle(locale);
+			townSlug = data.listings.find((item) => item.sourceId === replacementSourceId || item.slug === replacementSourceId)?.townSlug || null;
+		} catch {
+			townSlug = null;
+		}
+	}
+	return {
+		withdrawn: true as const,
+		slug,
+		townSlug,
+		replacementSourceId,
+		locale,
+		fallbackLocale,
+		translations,
+		translationGroup,
+	};
+}
+
 /**
  * One listing, read in the requested locale only, then resolved to the published English
  * fallback variant through `translations` when the requested slug/locale is missing.
@@ -195,9 +235,13 @@ export async function listing(slug: string, locale: Locale) {
 	const ownAnswer = await getEmDashEntry<Record<string, unknown>>("listings", slug, { locale });
 	if (ownAnswer.entry) {
 		const entry = ownAnswer.entry as unknown as Row;
-		const group = await translationsOf("listings", entry.rowId ?? slugOf(entry, "listings"));
+		const entrySlug = slugOf(entry, "listings");
+		if (isWithdrawnRow(entry.data)) return withdrawnMarker(entry.data, entrySlug, locale, null, [], null);
+		const group = await translationsOf("listings", entry.rowId ?? entrySlug);
+		const listing = normalizeListing(entry.data, entrySlug, true, locale);
+		if (listing.held) return null;
 		return {
-			listing: normalizeListing(entry.data, slugOf(entry, "listings"), true),
+			listing,
 			fallbackLocale: null as string | null,
 			translations: group.translations,
 			translationGroup: group.translationGroup,
@@ -213,8 +257,11 @@ export async function listing(slug: string, locale: Locale) {
 	const fallbackAnswer = await getEmDashEntry<Record<string, unknown>>("listings", fallback.slug, { locale: fallbackLocale });
 	if (!fallbackAnswer.entry) return null;
 	const entry = fallbackAnswer.entry as unknown as Row;
+	if (isWithdrawnRow(entry.data)) return withdrawnMarker(entry.data, slugOf(entry, "listings"), locale, fallbackLocale as string | null, [], group.translationGroup);
+	const fallbackListing = normalizeListing(entry.data, slugOf(entry, "listings"), false, locale);
+	if (fallbackListing.held) return null;
 	return {
-		listing: normalizeListing(entry.data, slugOf(entry, "listings"), false),
+		listing: fallbackListing,
 		fallbackLocale: fallbackLocale as string | null,
 		translations: group.translations,
 		translationGroup: group.translationGroup,

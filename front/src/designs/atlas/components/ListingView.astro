@@ -7,8 +7,11 @@ import { copy as copyFor, locationPrecisionNote } from "../lib/copy";
 import {
 	M2_TO_FT2,
 	amenityLabel,
+	availabilityLabel,
+	basisLabel,
 	deliveryText,
 	distanceMeters,
+	formatArea,
 	formatDate,
 	formatDistance,
 	formatMoney,
@@ -23,7 +26,10 @@ import {
 	poiCategorySingular,
 	priceView,
 	propertyTypeLabel,
+	unitAvailabilityLabel,
+	usableImage,
 } from "../lib/model";
+import { inWorldExtent } from "../lib/world-extent";
 import { nearestPoi } from "../lib/tour";
 import { nearbyPois } from "../lib/explorer";
 import { proseParagraphs } from "../lib/prose";
@@ -50,13 +56,24 @@ const site = siteLocalesFor(Astro);
 const slugForLocale = (code: string): string => localeSlugFor(translations, code, site, item.slug);
 const currentSlug = slugForLocale(locale);
 const t = copyFor(locale);
-const precisionNote = locationPrecisionNote(t);
+const precisionKey = item.locationPrecision ?? "unknown";
+const precisionNote =
+	item.locationPrecision === null || item.locationPrecision === undefined
+		? locationPrecisionNote(t)
+		: item.locationPrecision === "exact"
+			? t.focus.precision.exact
+			: item.locationPrecision === "place"
+				? `${t.focus.precision.place} · ${t.focus.noVerifiedRooftop}`
+				: item.locationPrecision === "none"
+					? t.focus.precision.none
+					: locationPrecisionNote(t);
 const place = placeOf(data, item.townSlug);
 const townMedian = perSqm(place);
 const view = priceView(item, { units, fx, locale });
 const stateLabel = { fresh: t.common.fresh, stale: t.common.stale, expired: t.common.expired, unknown: t.common.unknown }[view.state];
 const stateChip = view.state === "unknown" ? t.common.noPrice : stateLabel;
 const showProse = locale === "en" || item.translated;
+const own = showProse;
 
 // A price per area is a claim about a current asking price: no price, no figure.
 const priced = view.state === "fresh" || view.state === "stale";
@@ -95,7 +112,21 @@ const sourceSize = item.sizeMin !== null
 	? `${formatNumber(item.sizeMin, locale, 1)}${item.sizeMax !== null && item.sizeMax !== item.sizeMin ? ` – ${formatNumber(item.sizeMax, locale, 1)}` : ""} m²`
 	: null;
 const beds = item.bedsMin !== null ? `${item.bedsMin}${item.bedsMax && item.bedsMax !== item.bedsMin ? `–${item.bedsMax}` : ""}` : null;
+const baths = item.bathrooms !== null ? formatNumber(item.bathrooms, locale, Number.isInteger(item.bathrooms) ? 0 : 1) : null;
+const landRange = item.lotMin !== null ? `${sizeNumber(item.lotMin)}${item.lotMax !== null && item.lotMax !== item.lotMin ? ` – ${sizeNumber(item.lotMax)}` : ""} ${units === "usd" ? "ft²" : "m²"}` : null;
+const landSource = item.lotMin !== null && units === "usd" ? `${formatNumber(item.lotMin, locale, 1)}${item.lotMax !== null && item.lotMax !== item.lotMin ? ` – ${formatNumber(item.lotMax, locale, 1)}` : ""} m²` : null;
 const delivery = deliveryText(item.delivery, item.deliveryDate, locale);
+const availability = availabilityLabel(item.availability, locale);
+const priceSheetMin = item.priceSheetDateMin ?? item.priceSheetDate;
+const priceSheetMax = item.priceSheetDateMax ?? item.priceSheetDate;
+const priceSheetDisplay =
+	priceSheetMin && priceSheetMax && priceSheetMin !== priceSheetMax
+		? `${formatDate(priceSheetMin, locale)} – ${formatDate(priceSheetMax, locale)}`
+		: priceSheetMax
+			? formatDate(priceSheetMax, locale)
+			: null;
+const priceBasisDisplay = basisLabel(item.priceDateBasis, locale);
+const unitInventory = item.unitInventory ?? [];
 const imageCopy = new Set([item.cover, ...item.gallery].map((media) => (media?.alt ?? media?.caption ?? '').trim().toLowerCase()).filter(Boolean));
 const description = showProse && item.summary && !imageCopy.has(item.summary.trim().toLowerCase()) && !/appreciat|\bbest\b/i.test(item.summary) ? item.summary : null;
 // The Overview is prose: paragraphs from plain text, tags removed, fixtures and markup-only
@@ -134,7 +165,20 @@ if (areaShown) {
 	});
 }
 
-const hasCoords = item.lat !== null && item.lng !== null;
+const detailFacts: { key: string; label: string; value: string; note: string | null }[] = [];
+const addFact = (key: string, label: string, value: string | null, note: string | null = null) => {
+	if (value) detailFacts.push({ key, label, value, note });
+};
+addFact("availability", t.listing.availability, availability);
+addFact("unit-types", t.listing.unitTypes, own ? item.unitTypes : null);
+addFact("baths", t.common.baths, baths);
+addFact("land", t.listing.land, landRange, landSource);
+addFact("units", t.listing.units, item.totalUnits !== null ? formatNumber(item.totalUnits, locale) : null);
+addFact("financing", t.listing.financing, own ? item.financingPlan : null);
+
+const coordValues = item.lat !== null && item.lng !== null;
+const contractCoords = coordValues && (item.locationPrecision === null || item.locationPrecision === undefined || (item.locationPrecision !== "none" && inWorldExtent(item.lng, item.lat)));
+const hasCoords = item.locationPrecision === null || item.locationPrecision === undefined ? coordValues : contractCoords;
 const nearby = hasCoords ? nearbyPois(data, { lat: item.lat!, lng: item.lng!, townSlug: item.townSlug }, locale) : [];
 // The building, as a still: its own plate (or its town's when it has no coordinates), the
 // development's marker, and the nearest published places with their names and distances.
@@ -203,7 +247,7 @@ if (proseText) jsonLd.description = proseText;
 				</p>
 				<h1 class="ca-listing-title">{item.title}</h1>
 				{item.developer && <p class="ca-mono ca-listing-dev" data-listing-developer>{item.developer}</p>}
-				<p class="ca-mono ca-listing-location" data-location-precision="unknown">
+				<p class="ca-mono ca-listing-location" data-location-precision={precisionKey}>
 					{precisionNote}{!hasCoords ? ` · ${t.explorer.noPin}` : ""}
 				</p>
 				<div class="ca-listing-price" data-listing-price>
@@ -286,13 +330,62 @@ if (proseText) jsonLd.description = proseText;
 					{poiAttribution && <p class="ca-mono ca-around__note">{poiAttribution} · {locale === "es" ? "distancia en línea recta" : "straight-line distance"}</p>}
 				</article>
 			)}
+			{own && item.brief && (
+				<article class="ca-listing-block" data-brief>
+					<h2 class="ca-h3">{t.listing.brief}</h2>
+					<p class="ca-prose">{item.brief}</p>
+				</article>
+			)}
+			{own && item.notices.length > 0 && (
+				<article class="ca-listing-block" data-notices>
+					<h2 class="ca-h3">{t.listing.notices}</h2>
+					<ul class="ca-prose">
+						{item.notices.map((notice) => <li>{notice}</li>)}
+					</ul>
+				</article>
+			)}
+			{detailFacts.length > 0 && (
+				<article class="ca-listing-block" data-listing-facts data-facts>
+					<h2 class="ca-h3">{t.listing.facts}</h2>
+					<dl class="ca-state-rows">
+						{detailFacts.map((fact) => (
+							<div data-fact={fact.key}>
+								<dt class="ca-mono">{fact.label}</dt>
+								<dd>{fact.value}{fact.note ? ` · ${fact.note}` : ""}</dd>
+							</div>
+						))}
+					</dl>
+				</article>
+			)}
+			{unitInventory.length > 0 && (
+				<article class="ca-listing-block" data-unit-inventory data-unit-count={unitInventory.length}>
+					<h2 class="ca-h3">{t.listing.unitInventory}</h2>
+					<div class="ca-construction">
+						{unitInventory.map((unit) => (
+							<div class="ca-construction__row" data-unit-availability={unit.availability ?? undefined}>
+								{unit.unitType && <span>{unit.unitType}</span>}
+								{unit.bedrooms !== null && <span class="ca-mono">{formatNumber(unit.bedrooms, locale)} {t.common.beds}</span>}
+								{unit.bathrooms !== null && <span class="ca-mono">{formatNumber(unit.bathrooms, locale, Number.isInteger(unit.bathrooms) ? 0 : 1)} {t.common.baths}</span>}
+								{unit.sizeM2 !== null && <span class="ca-mono">{formatArea(unit.sizeM2, units, locale)}</span>}
+								{unit.price !== null && unit.currency && <span class="ca-num">{unit.currency} {formatNumber(unit.price, locale)}</span>}
+								{unit.sheetDate && <span class="ca-mono">{formatDate(unit.sheetDate, locale)}</span>}
+								{unit.sheetDateBasis && <span class="ca-mono">{basisLabel(unit.sheetDateBasis, locale)}</span>}
+								{unit.availability && <span class="ca-mono">{unitAvailabilityLabel(unit.availability, locale)}</span>}
+							</div>
+						))}
+					</div>
+				</article>
+			)}
 			{construction.length > 0 && (
 				<article class="ca-listing-block" data-construction>
 					<h2 class="ca-h3">{t.listing.construction}</h2>
 					<div class="ca-construction">
 						{construction.map((entry) => (
-							<div class="ca-construction__row">
-								<span class="ca-mono">{formatDate(entry.date, locale)}</span>
+							<div class="ca-construction__row" data-construction-basis={entry.basis ?? undefined}>
+								<span class="ca-mono">{formatDate(entry.capturedAt ?? entry.date, locale)}</span>
+								{entry.basis && <span class="ca-mono">{basisLabel(entry.basis, locale)}</span>}
+								{entry.caption && <span>{entry.caption}</span>}
+								{usableImage(entry.image) && <Photo image={entry.image} alt={entry.caption || item.title} width={640} sizes="(min-width: 900px) 30vw, 84vw" />}
 							</div>
 						))}
 					</div>
@@ -323,7 +416,7 @@ if (proseText) jsonLd.description = proseText;
 				<h2 class="ca-h3">{t.common.price}</h2>
 				<dl class="ca-state-rows">
 					<div><dt class="ca-mono">{t.common.freshness}</dt><dd data-state-value={view.state}>{stateLabel}</dd></div>
-					{item.priceSheetDate && <div><dt class="ca-mono">{t.common.priceList}</dt><dd>{formatDate(item.priceSheetDate, locale)}</dd></div>}
+					{priceSheetDisplay && <div><dt class="ca-mono">{t.common.priceList}</dt><dd>{priceSheetDisplay}{priceBasisDisplay ? ` · ${priceBasisDisplay}` : ""}</dd></div>}
 					{view.state === "expired" && item.priceFrom !== null && item.currency && (
 						<div><dt class="ca-mono">{t.listing.lastSeen}</dt><dd>{item.currency} {formatNumber(item.priceFrom, locale)}</dd></div>
 					)}
