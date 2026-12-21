@@ -52,6 +52,12 @@ export function renderAgentPrompt(brief: WorkBrief, ctx: PromptContext): string 
   else lines.push(NOT_RECORDED);
   lines.push("");
 
+  if (brief.outcome?.trim() || brief.initiativeId) {
+    lines.push("## Outcome");
+    lines.push(brief.outcome?.trim() || NOT_RECORDED);
+    lines.push("");
+  }
+
   lines.push("## Page");
   if (brief.newPage === true) {
     const hint = typeof (brief as { pageUrl?: string | null }).pageUrl === "string" ? " (target: the URL the brief names)" : "";
@@ -60,6 +66,11 @@ export function renderAgentPrompt(brief: WorkBrief, ctx: PromptContext): string 
     lines.push(brief.pageUrl.trim());
   } else {
     lines.push(`Page ${NOT_RECORDED}.`);
+  }
+  if (Array.isArray(brief.pages) && brief.pages.length > 0) {
+    lines.push("");
+    lines.push("Pages in this initiative:");
+    for (const page of brief.pages) lines.push(`- ${page.trim()}`);
   }
   lines.push("");
 
@@ -86,20 +97,60 @@ export function renderAgentPrompt(brief: WorkBrief, ctx: PromptContext): string 
   lines.push(brief.action?.trim() || NOT_RECORDED);
   lines.push("");
 
+  if (brief.doneWhen !== undefined && brief.doneWhen !== null) {
+    lines.push("## Done when");
+    lines.push(brief.doneWhen.trim() || NOT_RECORDED);
+    lines.push("");
+  }
+
+  if (brief.reviewDate !== undefined && brief.reviewDate !== null) {
+    lines.push("## Review date");
+    lines.push(brief.reviewDate.trim() || NOT_RECORDED);
+    lines.push("");
+  }
+
+  if (Array.isArray(brief.editorialRules)) {
+    lines.push("## Editorial rules");
+    if (brief.editorialRules.length === 0) lines.push(NOT_RECORDED);
+    else for (const rule of brief.editorialRules) lines.push(`- ${rule}`);
+    lines.push("");
+  }
+
   lines.push("## Do not");
-  for (const rule of DO_NOT) lines.push(`- ${rule}`);
+  const manyPages = Boolean(brief.initiativeId) || (Array.isArray(brief.pages) && brief.pages.length > 1);
+  const doNot = manyPages
+    ? [
+        "Change only the pages named above. Leave every other page as it is.",
+        "Keep each page's URL. Moving one breaks the measurement this task is judged on.",
+        ...DO_NOT.slice(2),
+      ]
+    : DO_NOT;
+  for (const rule of doNot) lines.push(`- ${rule}`);
   lines.push("");
 
   lines.push("## How you'll know it worked");
   lines.push(brief.successMeasure?.trim() || NOT_RECORDED);
   lines.push("");
 
+  if (Array.isArray(brief.attachedCards) && brief.attachedCards.length > 0) {
+    lines.push("## Attached cards");
+    for (const card of brief.attachedCards) {
+      const title = typeof card.title === "string" ? card.title.trim() : "";
+      lines.push(`- ${card.id}${title ? `: ${title}` : ""}`);
+    }
+    lines.push("");
+  }
+
   lines.push("## Platform notes");
   lines.push(PLATFORM_NOTES[ctx.platform]);
   lines.push("");
 
   lines.push("## When you're done");
-  lines.push("Report back with: the page URL, what you changed, and when it went live. Send this summary to your weareheadless contact.");
+  lines.push(
+    manyPages
+      ? "Report back with: each page's URL, what you changed, and when it went live. Send this summary to your weareheadless contact."
+      : "Report back with: the page URL, what you changed, and when it went live. Send this summary to your weareheadless contact.",
+  );
   lines.push("");
 
   return lines.join("\n");

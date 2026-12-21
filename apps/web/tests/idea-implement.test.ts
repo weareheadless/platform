@@ -181,6 +181,26 @@ describe("the autopilot's check", () => {
     expect(proposalLines({ ...brief, newPage: true }).join("\n")).toContain("It asks for a new page.");
   });
 
+  it("carries an accepted monthly initiative's outcome, pages, rules and attached cards", () => {
+    const lines = proposalLines({
+      ...brief,
+      initiativeId: "init-1",
+      status: "accepted",
+      outcome: "Every buyer page says where the property is and what it costs.",
+      pages: ["/guides/playa", "/buy/"],
+      doneWhen: "Each page answers its own question first.",
+      reviewDate: "2027-01-15T00:00:00.000Z",
+      editorialRules: ["Write in the owner's voice.", "Give answers, not homework."],
+      attachedCards: [{ id: "card-1", title: "Explain the deposit" }],
+    }).join("\n");
+    expect(lines).toContain("Outcome: Every buyer page says where the property is and what it costs.");
+    expect(lines).toContain("Pages in this initiative: /guides/playa, /buy/");
+    expect(lines).toContain("Done when: Each page answers its own question first.");
+    expect(lines).toContain("Review date: 2027-01-15T00:00:00.000Z");
+    expect(lines).toContain("Editorial rules: Write in the owner's voice. | Give answers, not homework.");
+    expect(lines).toContain("Attached cards: card-1: Explain the deposit");
+  });
+
   it("reads the second look: done carries no correction", () => {
     expect(parseVerification('{"verdict":"done","reason":"The line is under the plans.","correction":""}')).toEqual({
       verdict: "done",

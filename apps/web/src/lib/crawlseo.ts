@@ -55,6 +55,16 @@ export type OpportunityRow = {
   evidence?: OpportunityEvidence | null;
   firstDetectedAt?: string | null;
   updatedAt?: string | null;
+  /** An accepted monthly initiative is one item with one outcome across its pages. */
+  initiativeId?: string | null;
+  outcome?: string | null;
+  pages?: string[] | null;
+  doneWhen?: string | null;
+  reviewDate?: string | null;
+  editorialRules?: string[] | null;
+  attachedCards?: Array<{ id: string; title?: string | null; status?: string | null; type?: string | null }> | null;
+  size?: string | null;
+  priority?: string | null;
 };
 
 /**

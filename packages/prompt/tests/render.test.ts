@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { decisionReady, type WorkBrief } from "@platform/contracts/brief";
+import { WorkBrief, decisionReady } from "@platform/contracts/brief";
 import { renderAgentPrompt } from "@platform/prompt";
 
 const brief: WorkBrief = {
@@ -63,6 +63,34 @@ describe("agent prompt", () => {
     const text = renderAgentPrompt({ ...brief, newPage: true, pageUrl: null }, { domain: "www.example.com", platform: "repo" });
     expect(text).toContain("Create a new page");
     expect(text).toContain("repository");
+  });
+
+  it("renders an accepted monthly initiative with its outcome, pages, rules and cards", () => {
+    const initiative: WorkBrief = {
+      ...brief,
+      initiativeId: "init-1",
+      status: "accepted",
+      outcome: "Every buyer page says where the property is and what it costs.",
+      pages: ["/guides/playa", "/buy/"],
+      doneWhen: "Each page answers its own question in the first two paragraphs.",
+      reviewDate: "2027-01-15T00:00:00.000Z",
+      editorialRules: ["Write in the owner's voice.", "Give answers, not homework."],
+      attachedCards: [{ id: "card-1", title: "Explain the deposit", status: "accepted", type: "O3_content_gap" }],
+    };
+    const parsed = WorkBrief.parse(initiative);
+    expect(parsed.pages).toEqual(["/guides/playa", "/buy/"]);
+    const text = renderAgentPrompt(parsed, { domain: "www.example.com", platform: "wix" });
+    expect(text).toContain("## Outcome");
+    expect(text).toContain(initiative.outcome!);
+    expect(text).toContain("/guides/playa");
+    expect(text).toContain("/buy/");
+    expect(text).toContain("## Done when");
+    expect(text).toContain(initiative.doneWhen!);
+    expect(text).toContain("## Review date");
+    expect(text).toContain("2027-01-15");
+    expect(text).toContain("## Editorial rules");
+    expect(text).toContain("Give answers, not homework.");
+    expect(text).toContain("card-1: Explain the deposit");
   });
 });
 

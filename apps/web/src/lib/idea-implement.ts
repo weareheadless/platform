@@ -88,10 +88,18 @@ export function proposalLines(brief: WorkBrief): string[] {
     `- Title: ${brief.title}`,
     brief.summary ? `- Summary: ${brief.summary}` : null,
     brief.action ? `- What to change: ${brief.action}` : null,
+    brief.outcome ? `- Outcome: ${brief.outcome}` : null,
+    brief.pages?.length ? `- Pages in this initiative: ${brief.pages.join(", ")}` : null,
+    brief.doneWhen ? `- Done when: ${brief.doneWhen}` : null,
     brief.successMeasure ? `- How it will be judged: ${brief.successMeasure}` : null,
+    brief.reviewDate ? `- Review date: ${brief.reviewDate}` : null,
     brief.pageUrl ? `- The page: ${brief.pageUrl}` : null,
     brief.newPage ? "- It asks for a new page." : null,
     brief.rationale ? `- Why now: ${brief.rationale}` : null,
+    brief.editorialRules?.length ? `- Editorial rules: ${brief.editorialRules.join(" | ")}` : null,
+    brief.attachedCards?.length
+      ? `- Attached cards: ${brief.attachedCards.map((card) => (card.title ? `${card.id}: ${card.title}` : card.id)).join(", ")}`
+      : null,
     brief.pageQueries.length
       ? `- What that page is seen for: ${brief.pageQueries.slice(0, 8).map((row) => `"${row.query}" (${row.impressions} impressions)`).join(", ")}`
       : null,

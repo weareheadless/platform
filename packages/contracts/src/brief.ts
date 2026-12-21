@@ -41,6 +41,16 @@ export const ExecutionRecord = z
   .passthrough();
 export type ExecutionRecord = z.infer<typeof ExecutionRecord>;
 
+export const AttachedCard = z
+  .object({
+    id: z.string(),
+    title: z.string().nullish(),
+    status: z.string().nullish(),
+    type: z.string().nullish(),
+  })
+  .passthrough();
+export type AttachedCard = z.infer<typeof AttachedCard>;
+
 export const WorkBrief = z.object({
   schemaVersion: z.literal("1.0"),
   opportunityId: z.string(),
@@ -60,6 +70,23 @@ export const WorkBrief = z.object({
   pageQueryCount: z.number(),
   pageQueryWindowDays: z.number(),
   executions: z.array(ExecutionRecord),
+  /**
+   * A monthly initiative is one accepted outcome across several pages, not one
+   * recommendation per card. These optional fields carry what the owner
+   * accepted: the outcome, every page named, what done looks like, when the
+   * next review measures it, the editorial rules the work obeys, and references
+   * to the cards attached to it. They are absent on an ordinary single-card
+   * brief.
+   */
+  initiativeId: z.string().nullish(),
+  outcome: z.string().nullish(),
+  pages: z.array(z.string()).nullish(),
+  doneWhen: z.string().nullish(),
+  reviewDate: z.string().nullish(),
+  editorialRules: z.array(z.string()).nullish(),
+  attachedCards: z.array(AttachedCard).nullish(),
+  size: z.string().nullish(),
+  priority: z.string().nullish(),
 });
 export type WorkBrief = z.infer<typeof WorkBrief>;
 
