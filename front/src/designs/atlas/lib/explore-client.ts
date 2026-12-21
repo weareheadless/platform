@@ -994,6 +994,7 @@ export function initExplore() {
 		if (tab === "compare" && picks.length < 2) return;
 		const wasCompare = phoneTab === "compare";
 		const wasActive = compareViewActive();
+		const restoredFromCompare = wasCompare && opts.restoreCamera !== false;
 		phoneTab = tab;
 		root.dataset.phoneTab = tab;
 		syncPhoneChrome();
@@ -1003,10 +1004,12 @@ export function initExplore() {
 		if (tab === "compare") {
 			phonePairIndex = Math.max(0, Math.min(phonePairIndex, Math.max(0, Math.ceil(picks.length / 2) - 1)));
 			if (!wasActive && !opts.skipCameraEnter) enterCompareCamera();
-		} else if (wasCompare && opts.restoreCamera !== false) {
+		} else if (restoredFromCompare) {
 			leaveCompareCamera();
 		}
-		if (tab === "browse" && isPhone() && !opts.skipCameraEnter && !compareViewActive()) fitPhoneBrowseCamera();
+		// Leaving compare restores the pre-compare pose; refitting to the browse framing here
+		// would overwrite that restored pose.
+		if (tab === "browse" && isPhone() && !opts.skipCameraEnter && !compareViewActive() && !restoredFromCompare) fitPhoneBrowseCamera();
 		scheduleCompareOverlay();
 		scheduleLeader();
 	}

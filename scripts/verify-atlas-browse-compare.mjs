@@ -825,6 +825,45 @@ const surfaceProbe = (page, selector, fx = 0.5, fy = 0.5) => page.evaluate(({ se
 	check(detail.overflow <= 0, "phone Detail: no horizontal overflow", String(detail.overflow));
 	check((await belowFloor(page)).length === 0, "phone Detail: no visible text below the 10px floor", JSON.stringify(await belowFloor(page)));
 	await shot(page, "phone-s5-detail");
+
+	// Phone Browse: overview -> tick picks -> Compare tab -> Esc restores the pre-compare pose.
+	await page.goto(`${base}/explore?city=tulum`, { waitUntil: "domcontentloaded", timeout: 60000 });
+	await waitWorld(page);
+	await page.evaluate(() => document.querySelector('button[data-phone-tab="browse"]')?.click());
+	await page.waitForTimeout(400);
+	await settleCamera(page);
+	for (const slug of ["hygge", "mayan-view"]) {
+		const toggle = page.locator(`[data-compare-toggle="${slug}"]`);
+		await toggle.scrollIntoViewIfNeeded();
+		await toggle.click();
+		await page.waitForTimeout(250);
+	}
+	await settleCamera(page);
+	const phonePreCompare = await page.evaluate(() => ({
+		pose: document.querySelector("[data-explore]").__atlasWorld.getCamera().pose,
+		tab: document.querySelector("[data-explore]").dataset.phoneTab,
+	}));
+	await page.evaluate(() => document.querySelector('button[data-phone-tab="compare"]').click());
+	await page.waitForTimeout(700);
+	await settleCamera(page);
+	const phoneCompareOpen = await page.evaluate(() => ({
+		pose: document.querySelector("[data-explore]").__atlasWorld.getCamera().pose,
+		tab: document.querySelector("[data-explore]").dataset.phoneTab,
+	}));
+	await page.keyboard.press("Escape");
+	await page.waitForTimeout(350);
+	await settleCamera(page);
+	const phonePostEsc = await page.evaluate(() => ({
+		pose: document.querySelector("[data-explore]").__atlasWorld.getCamera().pose,
+		tab: document.querySelector("[data-explore]").dataset.phoneTab,
+	}));
+	const phonePoseDelta = (a, b) => ({
+		world: Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z),
+		angle: Math.max(Math.abs(((a.headingDeg - b.headingDeg + 540) % 360) - 180), Math.abs(a.pitchDeg - b.pitchDeg)),
+	});
+	const phoneRestoreDelta = phonePoseDelta(phonePreCompare.pose, phonePostEsc.pose);
+	evidence.phoneCompareRestore = { phonePreCompare, phoneCompareOpen, phonePostEsc, phoneRestoreDelta };
+	check(phoneCompareOpen.tab === "compare" && phonePreCompare.tab === "browse" && phonePostEsc.tab === "browse" && phoneRestoreDelta.world <= 0.01 && phoneRestoreDelta.angle <= 0.1, "phone Browse: Esc from Compare restores the pre-compare pose within 0.01 world units and 0.1°", JSON.stringify({ before: phonePreCompare.pose, compare: phoneCompareOpen.pose, after: phonePostEsc.pose, delta: phoneRestoreDelta }));
 	await context.close();
 
 	// S6 Compare: 30% sheet, 4 picks, 2 columns, pager/swipe, sticky Ask.
