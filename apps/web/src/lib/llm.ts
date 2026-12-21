@@ -18,8 +18,8 @@ type Provider = { name: string; baseUrl: string; model: string };
 
 /** Order of llm.env. Base URL and model id are properties of each gateway. */
 export const PROVIDERS: Provider[] = [
-  { name: "OPEN_DESIGN", baseUrl: "https://amr-link.open-design.ai/v1", model: "deepseek-v4.1-flash" },
   { name: "OPENCODE", baseUrl: "https://opencode.ai/inference/openai/v1", model: "deepseek-v4.1-flash" },
+  { name: "OPEN_DESIGN", baseUrl: "https://amr-link.open-design.ai/v1", model: "deepseek-v4.1-flash" },
   { name: "COMMANDCODE", baseUrl: "https://api.commandcode.ai/provider/v1", model: "deepseek/deepseek-v4.1-flash" },
   { name: "OPENROUTER", baseUrl: "https://openrouter.ai/api/v1", model: "deepseek/deepseek-v4.1-flash" },
 ];
