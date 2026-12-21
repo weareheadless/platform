@@ -662,6 +662,10 @@ export async function createPending(
 ): Promise<PendingChange> {
   const id = crypto.randomUUID();
   const created_at = nowIso();
+  const older = await database
+    .prepare("SELECT id FROM pending_changes WHERE site_id = ?1 AND status = 'pending'")
+    .bind(site.id)
+    .all<{ id: string }>();
   await database
     .prepare("UPDATE pending_changes SET status = 'superseded' WHERE site_id = ?1 AND status = 'pending'")
     .bind(site.id)
@@ -672,6 +676,12 @@ export async function createPending(
     )
     .bind(id, site.id, site.customer_id, message, JSON.stringify(calls), author, created_at)
     .run();
+  const closed = (older.results ?? []).map((row) => row.id);
+  if (closed.length) {
+    await import("./site-reviews")
+      .then(({ forgetReviewHostsForChanges }) => forgetReviewHostsForChanges(database, closed))
+      .catch((error) => console.warn("[pending] could not close the superseded changes' review hosts", error));
+  }
   return { id, site_id: site.id, customer_id: site.customer_id, message, calls, status: "pending", author, created_at, applied_at: null };
 }
 
@@ -906,6 +916,9 @@ export async function applyPending(
       }
     }
     await setStatus(database, id, "applied", true);
+    await import("./site-reviews")
+      .then(({ forgetReviewHostsForChanges }) => forgetReviewHostsForChanges(database, [id]))
+      .catch((error) => console.warn("[pending] could not close the applied change's review host", error));
     return { writes };
   } catch (error) {
     if (error instanceof PendingApplyError) throw error;
@@ -928,6 +941,9 @@ export async function withdrawPending(
   if (change.status !== "pending") return;
   if (siteHosting(site) === "platform") await discardDrafts(database, site, change, change.author ?? "webmaster", drafts);
   await setStatus(database, id, "withdrawn");
+  await import("./site-reviews")
+    .then(({ forgetReviewHostsForChanges }) => forgetReviewHostsForChanges(database, [id]))
+    .catch((error) => console.warn("[pending] could not close the withdrawn change's review host", error));
 }
 
 /** Every prepared change for a site, newest first: the start of the saves history. */

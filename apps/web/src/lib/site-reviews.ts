@@ -311,6 +311,28 @@ export async function freezeReview(database: D1Database, site: SiteRow, input: F
   return saved;
 }
 
+/**
+ * Delete the review hosts of changes that were closed, superseded or applied.
+ *
+ * A pending change can be withdrawn or replaced without its own settle call; its review host
+ * must still stop answering immediately instead of waiting out its 30-minute expiry. Failures
+ * are logged by the host helper and never block the change itself.
+ */
+export async function forgetReviewHostsForChanges(database: D1Database, changeIds: string[]): Promise<void> {
+  const ids = [...new Set(changeIds.filter((id): id is string => typeof id === "string" && Boolean(id.trim())))];
+  if (!ids.length) return;
+  try {
+    const placeholders = ids.map((_, index) => `?${index + 1}`).join(", ");
+    const rows = await database
+      .prepare(`SELECT id FROM site_reviews WHERE change_id IN (${placeholders}) OR proposal_id IN (${placeholders})`)
+      .bind(...ids, ...ids)
+      .all<{ id: string }>();
+    await forgetReviewHosts((rows.results ?? []).map((row) => row.id));
+  } catch (error) {
+    console.warn("[review-host] could not find the reviews of closed changes", error);
+  }
+}
+
 export async function readReview(database: D1Database, id: string): Promise<SiteReview | null> {
   const row = await database.prepare("SELECT * FROM site_reviews WHERE id = ?1").bind(id).first<ReviewRow>();
   return row ? show(row) : null;
