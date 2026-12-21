@@ -134,7 +134,7 @@ test("real EmDash withdrawal write merges and the 410 still links to the town", 
 
 		// The withdrawal write kept every other stored field (town_slug above all).
 		const row = await d1
-			.prepare("SELECT town_slug, title, summary, place_id, availability, withdrawn, withdrawn_at, replacement_source_id FROM ec_listings WHERE id = ?")
+			.prepare("SELECT town_slug, title, summary, place_id, availability, withdrawn, withdrawn_at, replacement_source_id, source, source_id FROM ec_listings WHERE id = ?")
 			.bind(enId)
 			.first();
 		assert.equal(row.town_slug, "tulum");
@@ -145,6 +145,9 @@ test("real EmDash withdrawal write merges and the 410 still links to the town", 
 		assert.equal(Number(row.withdrawn), 1);
 		assert.equal(row.withdrawn_at, ACCEPTED_AT);
 		assert.equal(row.replacement_source_id, null);
+		// The ingested-row marker survives a tombstone merge (source has no schema default).
+		assert.equal(row.source, "srv-content-platform");
+		assert.equal(row.source_id, "withdraw-write");
 
 		const manifest = {
 			version: 1,

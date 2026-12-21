@@ -338,9 +338,14 @@ definition on every site, hidden from the content manager and non-routable, empt
 
 **Step-11 listing ingestion targets `listings`, keyed by `source_id` per locale — not
 `products`.** One listing is one `translation_group` with a row per locale (EN and ES share
-`slug`/`source_id` and the group; `source_id` stays the same across the locale variants). The
-content-v2 filters the Atlas front relies on (`town_slug`, `price_from`, `currency`,
-`delivery_status`, `bedrooms_min`) are indexed on `listings`. `products` remains the commerce /
+`slug`/`source_id` and the group; `source_id` stays the same across the locale variants). **The
+ingested-row marker is `source` non-null and non-empty with `source_id` non-null** (identity
+`(source, source_id)`): the ingestion writer sets both on every row it writes (including
+withdrawal merges), `source` has no schema default, and legacy/owner rows carry `source: null`
+(they may still have `source_id`, and their `withdrawn: false` default is harmless and does not
+make them ingestion rows). The site row does not store the ingest revision. See
+`docs/INGESTION-API.md` §10. The content-v2 filters the Atlas front relies on (`town_slug`,
+`price_from`, `currency`, `delivery_status`, `bedrooms_min`) are indexed on `listings`. `products` remains the commerce /
 service catalogue and is never the destination for the listings pipeline. Unknown values stay
 null/missing; `gallery` and `cover` stay empty unless the source provides real listing media.
 `datasets` rows carry their own `as_of` and a stale snapshot is labelled stale wherever shown.

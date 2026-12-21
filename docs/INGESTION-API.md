@@ -857,6 +857,23 @@ with plain string fields).
   `source_page` stays evidence-only and is never rendered). Only a `showroom | render |
   exterior` media entry can be the cover.
 
+**Ingested-row marker (consumer contract):** schema sync adds the new optional fields to an
+existing site's `listings` collection, and EmDash fills schema defaults on existing rows (for
+example `withdrawn = false`). A default is therefore **not** an ingestion signal. Treat a row as
+an ingestion/contract row **iff `source` is non-null and non-empty** (the ingest source key, e.g.
+`srv-content-platform`) **and `source_id` is non-null** (the external id, equal to `slug`); its
+identity is `(source, source_id)`. The ingestion writer sets both on every row it creates or
+updates (replace and patch, both locales); a withdrawal tombstone merges the stored row and
+preserves them. `source` is a plain optional string with no schema default and is never written
+by legacy imports or owner content. The site row stores no ingest revision: the revision
+remains on the platform (`ingest_records`, `ingest_batch_items`, item result
+`writtenRevision`); EmDash row `version`/`updatedAt` is not the ingest revision. Every row
+without that marker is legacy/owner content: ignore its contract lifecycle fields (`withdrawn =
+0` is only the schema default and harmless; do not treat it as a tombstone or as ingestion
+coverage) and do not expect step-11 fields (`place_id`, price dates, `availability`,
+`cover_meta`, etc.) to be populated. Never infer ingested rows from `withdrawn`, `source_id`
+alone, `availability`, or any other pre-existing/defaulted field.
+
 **Indexes to add** (through `schema-sync` / new seed): `source`, `neighbourhood_slug`,
 `location_precision`, `availability`, `withdrawn`, `price_sheet_date_min`,
 `price_sheet_date_max`, `last_activity_at`, and composite lookup support `(source, source_id)`
@@ -885,7 +902,7 @@ gets the added indexed fields in the same build.
 | --- | --- |
 | **Platform (A)** | `/api/ingest/v1/*` routes on the dashboard Worker; source credentials/registry rows and allow-list enforcement; D1 migrations and evidence tables; platform evidence JSON bucket; `wh-site-jobs` `ingest-batch` / `ingest-media` kinds with lease recovery, retries, throttles, backfill resume; site MCP content adapter writing live published listings and media via site media library/R2 (site-scoped intake, never shared bucket); hash verification/dedupe/SSRF/limits; additive seed schema/indexes and schema-sync (incl. deprecated `price_sheet_date` = max); content-v2/engine withdrawal behaviour; internal evidence read/citation; docs and tests; no per-tenant config. |
 | **Source / pipeline lead (B)** | Emit batches from `/srv/content-platform/mcp`: `dev_slug` + unified positive integer revision per slug (content, media-only, tombstone), paired EN/ES full replacement (or field patches where needed); day-one fields; `price_sheet_date_min/max` + basis and per-unit dates; static.casamigo.net `/property-images/` URLs + hashes **of the bytes actually served**/dimensions/mime/order/cover_index/EN-ES captions+alt (Spanish may be null)/evidence-only `source_page` (stable non-public permalink, never Drive/Docs or credential query)/`captured_at` with required `captured_at_basis` (`camera | source_modified | first_seen`, never a re-sync time)/structured `usage_provenance` (`basis`, `reviewed_mapping_ref`, `shareability`, `reviewed_at`); source vision classification per media (`category`, `is_real_estate`, `score`, `rank`, `captured_at`), never sending document/other/false real-estate; `constructionUpdates[]` with required date; explicit withdrawal tombstones (with optional verified replacement); weekly reconcile digest; drip client default dry-run, refusing live writes from test processes, with named `siteId`; source-side dependencies for new listings recorded in §13/Q2; use direct upload into the site's intake only where a public original is unavailable. |
-| **Consumer / Atlas lead (C)** | Read the generic `listings` collection through `content-v2` (no special API or per-site config; `places` later); map day-one fields; listing-level `availability` (`sold_out`, `delivered` stay 200; reserved/sold only in `unit_inventory`); read `price_sheet_date_min/max` (not the deprecated `price_sheet_date`); answer withdrawn listings with the localized 410 page (engine gate where supplied); render local media via `/_image` responsive srcset, never hotlink; show no-photo state honestly; derive display holds / "awaiting photos" in the front from the absence of a cover (the platform does not hide listings); show construction updates from `construction_updates` outside the gallery (first_seen shown as "received", never as freshness); handle null Spanish alt/caption; never render `source_page`; cite dated evidence where used; W6 adapter proven against the disposable site before the first live drip. Production rights for `developer_shared`/`developer_public` accepted by the owner 2026-12-21 (production gate met, §13); staging accepts the recorded basis as-is. |
+| **Consumer / Atlas lead (C)** | Read the generic `listings` collection through `content-v2` (no special API or per-site config; `places` later); select ingestion rows by the marker in §10 (`source` non-null and non-empty with `source_id` non-null; legacy rows with `source: null` are not contract rows and their defaulted `withdrawn: false` is harmless); map day-one fields; listing-level `availability` (`sold_out`, `delivered` stay 200; reserved/sold only in `unit_inventory`); read `price_sheet_date_min/max` (not the deprecated `price_sheet_date`); answer withdrawn listings with the localized 410 page (engine gate where supplied); render local media via `/_image` responsive srcset, never hotlink; show no-photo state honestly; derive display holds / "awaiting photos" in the front from the absence of a cover (the platform does not hide listings); show construction updates from `construction_updates` outside the gallery (first_seen shown as "received", never as freshness); handle null Spanish alt/caption; never render `source_page`; cite dated evidence where used; W6 adapter proven against the disposable site before the first live drip. Production rights for `developer_shared`/`developer_public` accepted by the owner 2026-12-21 (production gate met, §13); staging accepts the recorded basis as-is. |
 
 ## 12. Test plan on a disposable tenant
 

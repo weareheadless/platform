@@ -97,7 +97,7 @@ describe("site MCP transport and write path", () => {
     const created = await writeListingToSite(caller, state, { source: { source: "srv-content-platform", mediaAllowHosts: ["static.casamigo.net"] }, mediaRows: {}, previousRows: null });
     expect(created.rows).toEqual({ en: "entry-1", es: "entry-2" });
     expect(items.get("entry-1")!.data).toMatchObject({ title: "Jade", summary: "Condos in Aldea Zama", source_id: "jade", source: "srv-content-platform" });
-    expect(items.get("entry-2")!.data).toMatchObject({ title: "Jade", summary: "Condos en Aldea Zama" });
+    expect(items.get("entry-2")!.data).toMatchObject({ title: "Jade", summary: "Condos en Aldea Zama", source_id: "jade", source: "srv-content-platform" });
     expect(items.get("entry-2")!.translationOf).toBe("entry-1");
     expect(calls.every((call) => call.authorization === "Bearer mcp-token-fixture")).toBe(true);
 
@@ -112,6 +112,9 @@ describe("site MCP transport and write path", () => {
     const updates = calls.filter((call) => call.name === "content_update");
     expect(updates).toHaveLength(2);
     expect(updates[0]!.args).toMatchObject({ id: "entry-1", locale: "en", status: "published", _rev: "rev-1" });
+    // The ingested-row marker is set on every update too, both locales.
+    expect(updates[0]!.args.data).toMatchObject({ source: "srv-content-platform", source_id: "jade" });
+    expect(updates[1]!.args.data).toMatchObject({ source: "srv-content-platform", source_id: "jade" });
 
     // Media upload posts base64 bytes with filename/contentType; returns the site media item.
     const bytes = new TextEncoder().encode("image-bytes");
