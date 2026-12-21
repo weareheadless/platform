@@ -176,6 +176,12 @@ function plainData<T = Record<string, unknown>>(data: unknown): T {
 	return JSON.parse(JSON.stringify(data ?? {})) as T;
 }
 
+/** A withdrawn tombstone row (booleans arrive as 0/1 from D1, or true in fixtures). */
+function isWithdrawnRow(row: { data?: Record<string, unknown> }): boolean {
+	const value = row.data?.withdrawn;
+	return value === true || value === 1 || value === "1";
+}
+
 function entryOf(row: { id: string; slug: string | null; locale: string | null; translationGroup: string | null; data: Record<string, unknown> }, fallbackLocale: string): V2Entry {
 	return {
 		id: row.id,
@@ -210,6 +216,12 @@ export async function entries(
 		checkCollectionName(args.collection);
 		const info = await collectionSchema(db, args.collection);
 		const filters = fieldFilters(args.where, info);
+		// Withdrawn listings are tombstones: `entry` still resolves one so the site can answer
+		// 410, but public lists and translations never include it. Collections without the
+		// additive `withdrawn` field (every site before schema sync, and every other collection)
+		// are unaffected, so their reads stay byte-identical.
+		const hasWithdrawn = (info.fields ?? []).some((field) => field.slug === "withdrawn");
+		if (hasWithdrawn) filters.withdrawn = false;
 		const order = orderSpec(args.orderBy, info);
 		if (args.limit !== undefined) {
 			if (!Number.isInteger(args.limit) || args.limit < 1 || args.limit > MAX_LIMIT) {
@@ -274,11 +286,11 @@ export async function translations(
 		await collectionSchema(db, args.collection);
 		const repo = new ContentRepository(db as never);
 		let source = await repo.findById(args.collection, args.id).catch(() => null);
-		if (source && source.status !== "published") source = null;
+		if (source && (source.status !== "published" || isWithdrawnRow(source))) source = null;
 		if (!source) {
 			for (const locale of [locales.defaultLocale, ...locales.locales]) {
 				const found = await repo.findBySlug(args.collection, args.id, locale).catch(() => null);
-				if (found?.status === "published") {
+				if (found?.status === "published" && !isWithdrawnRow(found)) {
 					source = found;
 					break;
 				}
@@ -288,7 +300,7 @@ export async function translations(
 		const group = source.translationGroup || source.id;
 		const translationRows = await repo.findTranslations(args.collection, group).catch(() => []);
 		const translations = translationRows
-			.filter((row) => row.status === "published")
+			.filter((row) => row.status === "published" && !isWithdrawnRow(row))
 			.map((row) => ({ id: row.id, locale: row.locale ?? locales.defaultLocale, slug: row.slug }))
 			.sort((a, b) => (a.locale < b.locale ? -1 : a.locale > b.locale ? 1 : a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
 		return { translationGroup: group, translations };

@@ -180,10 +180,25 @@ async function loadCollectionMeta(db: Kysely<unknown>, collection: string): Prom
 	}
 }
 
+/** Whether a content table already has the additive `withdrawn` column (sites before schema sync do not). */
+async function hasWithdrawnColumn(db: Kysely<unknown>, collection: string): Promise<boolean> {
+	try {
+		const result = await sql<{ name: string }>`
+			SELECT name FROM pragma_table_info(${`ec_${collection}`}) WHERE name = 'withdrawn' LIMIT 1
+		`.execute(db);
+		return result.rows.length > 0;
+	} catch {
+		return false;
+	}
+}
+
 /** Published, non-deleted, non-noindex rows with a slug, in id order (EmDash's sitemap rows). */
 async function loadIndexableRows(db: Kysely<unknown>, collection: string): Promise<SitemapRow[] | null> {
 	try {
 		const table = `ec_${collection}`;
+		// Withdrawn tombstones leave every sitemap; a NULL `withdrawn` (a row that predates the
+		// additive column) is not withdrawn and stays listed.
+		const withdrawnFilter = (await hasWithdrawnColumn(db, collection)) ? sql`AND (c.withdrawn IS NULL OR c.withdrawn = 0)` : sql``;
 		const rows = await sql<SitemapRow>`
 			SELECT c.id, c.slug, c.updated_at, c.published_at, c.locale, c.translation_group,
 				s.seo_image, s.updated_at AS seo_updated_at
@@ -196,6 +211,7 @@ async function loadIndexableRows(db: Kysely<unknown>, collection: string): Promi
 				AND c.slug IS NOT NULL
 				AND TRIM(c.slug) <> ''
 				AND (s.seo_no_index IS NULL OR s.seo_no_index = 0)
+				${withdrawnFilter}
 			ORDER BY c.id ASC
 		`.execute(db);
 		return rows.rows;

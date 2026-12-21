@@ -18,6 +18,7 @@
  *   (additive: an index that already exists is left alone and none is ever removed).
  */
 import { applySeed, BlockTypeRegistry, SchemaRegistry, type SeedFile } from "emdash";
+import { sql } from "kysely";
 
 export type SyncSchemaResult = {
 	schema: Awaited<ReturnType<typeof applySeed>>;
@@ -80,6 +81,17 @@ export async function syncSchema(db: Parameters<typeof applySeed>[0], seed: Seed
 			});
 			addedFields.push(`${collection.slug}.${field.slug}`);
 		}
+	}
+
+	// An existing row predates the additive `withdrawn` column, so adding it left the row NULL.
+	// The template's default for every existing row is false (not withdrawn); normalise any
+	// NULLs (a no-op when there are none) so reads that filter on `withdrawn = false` keep them.
+	for (const collection of seed.collections ?? []) {
+		if (!(collection.fields ?? []).some((field) => field.slug === "withdrawn")) continue;
+		if (!/^[a-z][a-z0-9_]*$/.test(collection.slug)) continue;
+		const current = await registry.getCollectionWithFields(collection.slug).catch(() => null);
+		if (!current || !(current.fields ?? []).some((field) => field.slug === "withdrawn")) continue;
+		await sql`UPDATE ${sql.ref(`ec_${collection.slug}`)} SET ${sql.ref("withdrawn")} = 0 WHERE ${sql.ref("withdrawn")} IS NULL`.execute(db as never);
 	}
 
 	// Query indexes the template added to fields that already exist on the site. Turning an

@@ -30,12 +30,19 @@ const INDEXED_FIELDS = [
 	"products.availability", "products.currency", "products.location_city", "products.location_region", "products.price_minor",
 	"collection_criteria.city", "collection_criteria.region", "collection_criteria.availability", "collection_criteria.price_min_minor", "collection_criteria.price_max_minor",
 	"submissions.request_id",
-	"listings.source_id", "listings.town", "listings.town_slug", "listings.price_from", "listings.currency", "listings.price_sheet_date",
+	"listings.source_id", "listings.source", "listings.town", "listings.town_slug", "listings.neighbourhood_slug",
+	"listings.price_from", "listings.currency", "listings.price_sheet_date", "listings.price_sheet_date_min", "listings.price_sheet_date_max",
 	"listings.size_m2_min", "listings.lot_area_m2_min", "listings.bedrooms_min", "listings.delivery_status", "listings.developer", "listings.freshness",
-	"listings.updated_from_source_at",
+	"listings.updated_from_source_at", "listings.location_precision", "listings.availability", "listings.withdrawn", "listings.last_activity_at",
 	"places.town_slug",
 	"signals.source_id", "signals.category", "signals.town_slug", "signals.listing_source_id", "signals.at",
 	"datasets.as_of",
+];
+
+const NEW_LISTING_FIELDS = [
+	"source", "neighbourhood_slug", "location_precision", "availability", "withdrawn", "withdrawn_at",
+	"replacement_source_id", "price_sheet_date_min", "price_sheet_date_max", "price_date_basis",
+	"unit_inventory", "notices", "construction_updates", "last_activity_at", "cover_meta",
 ];
 
 function previousTemplateSeed(seed) {
@@ -131,16 +138,39 @@ test("engine schema sync on a local D1 adds new template collections/fields, pre
 		// Generic real-estate content types: created on an existing site, hidden, not routable,
 		// with prose translatable and identity/facts shared across locales.
 		const listings = await registry.getCollectionWithFields("listings");
-		assert.equal(listings.fields.length, 41);
+		assert.equal(listings.fields.length, 56);
 		assert.equal((await registry.getCollection("listings"))?.routable, false);
 		assert.equal((await registry.getCollection("listings"))?.hidden, true);
 		assert.equal(listings.fields.find((field) => field.slug === "source_id")?.indexed, true);
 		assert.equal(listings.fields.find((field) => field.slug === "price_from")?.type, "number");
 		assert.equal(listings.fields.find((field) => field.slug === "currency")?.type, "select");
 		assert.equal(listings.fields.find((field) => field.slug === "delivery_status")?.type, "select");
+		assert.deepEqual(listings.fields.find((field) => field.slug === "delivery_status")?.validation?.options, ["ready", "under_construction", "presale", "delivered", "unknown"]);
 		assert.equal(listings.fields.find((field) => field.slug === "bedrooms_min")?.type, "integer");
 		assert.equal(listings.fields.find((field) => field.slug === "memo")?.type, "portableText");
-		assert.equal(listings.fields.find((field) => field.slug === "gallery")?.type, "repeater");
+		const galleryField = listings.fields.find((field) => field.slug === "gallery");
+		assert.equal(galleryField?.type, "repeater");
+		const gallerySubFields = galleryField?.validation?.subFields ?? [];
+		assert.deepEqual(gallerySubFields.map((sub) => sub.slug), [
+			"image", "caption", "alt", "source_page", "captured_at", "captured_at_basis", "content_hash",
+			"width", "height", "category", "is_real_estate", "score", "rank", "usage_provenance",
+		]);
+		assert.equal(gallerySubFields.find((sub) => sub.slug === "captured_at_basis")?.type, "select");
+		assert.deepEqual(gallerySubFields.find((sub) => sub.slug === "captured_at_basis")?.options, ["camera", "source_modified", "first_seen"]);
+		assert.equal(gallerySubFields.find((sub) => sub.slug === "usage_provenance")?.type, "text");
+		assert.equal(listings.fields.find((field) => field.slug === "cover_meta")?.type, "json");
+		assert.equal(listings.fields.find((field) => field.slug === "construction_updates")?.type, "json");
+		assert.equal(listings.fields.find((field) => field.slug === "notices")?.type, "json");
+		assert.equal(listings.fields.find((field) => field.slug === "notices")?.translatable, true);
+		assert.equal(listings.fields.find((field) => field.slug === "unit_inventory")?.type, "json");
+		assert.equal(listings.fields.find((field) => field.slug === "source")?.indexed, true);
+		assert.equal(listings.fields.find((field) => field.slug === "withdrawn")?.type, "boolean");
+		assert.equal(listings.fields.find((field) => field.slug === "withdrawn")?.indexed, true);
+		assert.equal(listings.fields.find((field) => field.slug === "availability")?.type, "select");
+		assert.deepEqual(listings.fields.find((field) => field.slug === "availability")?.validation?.options, ["available", "sold_out", "delivered"]);
+		assert.equal(listings.fields.find((field) => field.slug === "location_precision")?.type, "select");
+		assert.deepEqual(listings.fields.find((field) => field.slug === "location_precision")?.validation?.options, ["place", "exact", "none"]);
+		assert.match(listings.fields.find((field) => field.slug === "price_sheet_date")?.label ?? "", /deprecated/i);
 		// Facts a listing may state: shaped like the size range (shared numbers, min indexed), and the two prose-like ones.
 		for (const slug of ["bathrooms", "lot_area_m2_min", "lot_area_m2_max"]) {
 			assert.equal(listings.fields.find((field) => field.slug === slug)?.type, "number", `listings.${slug} is a number`);
@@ -233,6 +263,71 @@ test("engine schema sync on a local D1 adds new template collections/fields, pre
 		assert.equal((await content.findBySlug("products", "owner-villa", "en")).data.summary, "Owner-written summary");
 		const fourth = await syncSchema(db, seed);
 		assert.deepEqual(fourth.indexedFields, []);
+	} finally {
+		await mf.dispose();
+	}
+});
+
+test("engine schema sync upgrades an existing listings collection additively, defaults withdrawn to false and keeps rows", async () => {
+	const seed = JSON.parse(readFileSync(join(__dirname, "..", "seed", "base.json"), "utf8"));
+	const oldSeed = JSON.parse(JSON.stringify(seed));
+	const oldListings = oldSeed.collections.find((collection) => collection.slug === "listings");
+	oldListings.fields = oldListings.fields.filter((field) => !NEW_LISTING_FIELDS.includes(field.slug));
+	const oldGallery = oldListings.fields.find((field) => field.slug === "gallery");
+	oldGallery.validation.subFields = [
+		{ slug: "image", label: "Image", type: "image" },
+		{ slug: "caption", label: "Caption", type: "string" },
+	];
+	const oldDelivery = oldListings.fields.find((field) => field.slug === "delivery_status");
+	oldDelivery.validation.options = ["ready", "under_construction", "presale", "unknown"];
+	oldListings.fields.find((field) => field.slug === "price_sheet_date").label = "Price sheet date";
+	const mf = new Miniflare(
+		convertV4MiniflareOptions({
+			script: "export default { fetch() { return new Response('ok') } }",
+			modules: true,
+			d1Databases: { DB: "schema-sync-listings-test" },
+		}),
+	);
+	try {
+		const d1 = await mf.getD1Database("DB");
+		const { Kysely } = await import("kysely");
+		const { D1Dialect } = await import("kysely-d1");
+		const emdash = await import("emdash");
+		const { runMigrations } = await import("emdash/db");
+		const { syncSchema } = await import(pathToFileURL(join(__dirname, "..", "src", "lib", "schema-sync.ts")).href);
+		const db = new Kysely({ dialect: new D1Dialect({ database: d1 }) });
+		await runMigrations(db);
+		await emdash.applySeed(db, { $schema: oldSeed.$schema, version: oldSeed.version, collections: oldSeed.collections, blockTypes: oldSeed.blockTypes }, { onConflict: "skip", skipMediaDownload: true });
+		const registry = new emdash.SchemaRegistry(db);
+		const before = await registry.getCollectionWithFields("listings");
+		assert.equal(before.fields.length, 41);
+		assert.equal(before.fields.some((field) => field.slug === "withdrawn"), false);
+
+		const ts = "2026-12-01T00:00:00.000Z";
+		await d1
+			.prepare("INSERT INTO ec_listings (id, slug, status, created_at, updated_at, published_at, version, locale, translation_group, title, source_id, town_slug, price_sheet_date) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)")
+			.bind("L1", "owner-listing", "published", ts, ts, ts, 1, "en", "L1", "Owner listing", "owner-listing", "tulum", "2026-11-30")
+			.run();
+
+		const first = await syncSchema(db, seed);
+		for (const slug of NEW_LISTING_FIELDS) assert.equal(first.addedFields.includes(`listings.${slug}`), true, `listings.${slug} should be added`);
+		const after = await registry.getCollectionWithFields("listings");
+		assert.equal(after.fields.length, 56);
+		for (const slug of ["source", "neighbourhood_slug", "location_precision", "availability", "withdrawn", "price_sheet_date_min", "price_sheet_date_max", "last_activity_at"]) {
+			assert.equal(after.fields.find((field) => field.slug === slug)?.indexed, true, `listings.${slug} should be indexed`);
+		}
+		const row = await d1.prepare("SELECT id, slug, title, withdrawn FROM ec_listings WHERE id = ?").bind("L1").first();
+		assert.equal(row.id, "L1");
+		assert.equal(row.title, "Owner listing");
+		assert.equal(Number(row.withdrawn), 0, "existing rows default withdrawn false");
+		const content = new emdash.ContentRepository(db);
+		const found = await content.findBySlug("listings", "owner-listing", "en");
+		assert.equal(found?.data.title, "Owner listing");
+
+		const second = await syncSchema(db, seed);
+		assert.deepEqual(second.addedFields, []);
+		assert.deepEqual(second.indexedFields, []);
+		assert.equal((await d1.prepare("SELECT COUNT(*) AS n FROM ec_listings").first()).n, 1);
 	} finally {
 		await mf.dispose();
 	}

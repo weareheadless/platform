@@ -21,17 +21,17 @@ function rowId(prefix, index) {
 	return (prefix + index.toString(36).toUpperCase().padStart(25, "0")).slice(0, 26);
 }
 
-function listingRow({ id, slug, locale, group, title, summary, townSlug, priceFrom, currency, deliveryStatus, bedroomsMin, status = "published" }) {
+function listingRow({ id, slug, locale, group, title, summary, townSlug, priceFrom, currency, deliveryStatus, bedroomsMin, status = "published", withdrawn = 0 }) {
 	return {
 		columns: [
 			"id", "slug", "status", "created_at", "updated_at", "published_at", "version", "locale", "translation_group",
 			"title", "summary", "source_id", "town", "town_slug", "price_from", "currency", "delivery_status", "bedrooms_min",
-			"gallery", "cover",
+			"gallery", "cover", "withdrawn",
 		],
 		values: [
 			id, slug, status, TIMESTAMP, TIMESTAMP, status === "published" ? TIMESTAMP : null, 1, locale, group,
 			title, summary, slug, townSlug, townSlug, priceFrom, currency, deliveryStatus, bedroomsMin,
-			null, null,
+			null, null, withdrawn,
 		],
 	};
 }
@@ -61,6 +61,7 @@ test("real-estate collections read through content v2 on a bilingual local D1", 
 		);
 
 		const { entries, entry, translations, ContentV2Error } = await import(pathToFileURL(join(ROOT, "src", "lib", "content-v2.ts")).href);
+		const { generateMultilingualSitemap, collectionSitemapEntries } = await import(pathToFileURL(join(ROOT, "src", "lib", "sitemap-i18n.ts")).href);
 
 		const settingsId = rowId("S", 0);
 		await d1
@@ -92,6 +93,13 @@ test("real-estate collections read through content v2 on a bilingual local D1", 
 		const draftEs = rowId("E", 0);
 		listingRows.push(listingRow({ id: draftEn, slug: "draft-sibling", locale: "en", group: draftEn, title: "Draft sibling", summary: "EN only", townSlug: "tulum", priceFrom: 100000, currency: "MXN", deliveryStatus: "ready", bedroomsMin: 1 }));
 		listingRows.push(listingRow({ id: draftEs, slug: "draft-sibling", locale: "es", group: draftEn, title: "Draft sibling ES", summary: "Borrador", townSlug: "tulum", priceFrom: 100000, currency: "MXN", deliveryStatus: "ready", bedroomsMin: 1, status: "draft" }));
+		// Withdrawn tombstones (both locales) and a group with one withdrawn sibling.
+		const goneGroup = rowId("W", 0);
+		listingRows.push(listingRow({ id: rowId("W", 1), slug: "gone", locale: "en", group: goneGroup, title: "Gone", summary: "Withdrawn", townSlug: "tulum", priceFrom: 100000, currency: "MXN", deliveryStatus: "ready", bedroomsMin: 1, withdrawn: 1 }));
+		listingRows.push(listingRow({ id: rowId("W", 2), slug: "gone", locale: "es", group: goneGroup, title: "Gone", summary: "Retirado", townSlug: "tulum", priceFrom: 100000, currency: "MXN", deliveryStatus: "ready", bedroomsMin: 1, withdrawn: 1 }));
+		const halfGroup = rowId("W", 3);
+		listingRows.push(listingRow({ id: rowId("W", 4), slug: "half-gone", locale: "en", group: halfGroup, title: "Half gone", summary: "Withdrawn EN", townSlug: "tulum", priceFrom: 100000, currency: "MXN", deliveryStatus: "ready", bedroomsMin: 1, withdrawn: 1 }));
+		listingRows.push(listingRow({ id: rowId("W", 5), slug: "half-gone", locale: "es", group: halfGroup, title: "Half gone", summary: "Activo ES", townSlug: "tulum", priceFrom: 100000, currency: "MXN", deliveryStatus: "ready", bedroomsMin: 1 }));
 		for (let index = 0; index < listingRows.length; index += 25) {
 			const chunk = listingRows.slice(index, index + 25);
 			await d1.batch(
@@ -176,6 +184,30 @@ test("real-estate collections read through content v2 on a bilingual local D1", 
 			]);
 			const draftGroup = await translations(db, { collection: "listings", id: draftEn });
 			assert.deepEqual(draftGroup.translations, [{ id: draftEn, locale: "en", slug: "draft-sibling" }]);
+
+			// Withdrawn tombstones leave public lists and translations; `entry` still resolves one
+			// so the site can answer 410. A group's active sibling is listed alone.
+			const allEn = await entries(db, { collection: "listings", locale: "en", limit: 100 });
+			assert.equal(allEn.entries.some((item) => item.slug === "gone" || item.slug === "half-gone"), false, "withdrawn rows are not listed");
+			assert.equal(allEn.entries.some((item) => item.slug === "tulum-1"), true);
+			const tombstone = await entry(db, { collection: "listings", slug: "gone", locale: "en" });
+			assert.equal(tombstone.entry?.slug, "gone");
+			assert.equal(Number(tombstone.entry?.data.withdrawn), 1);
+			assert.equal((await entry(db, { collection: "listings", slug: "gone", locale: "es" })).entry?.data.summary, "Retirado");
+			const goneTranslations = await translations(db, { collection: "listings", id: "gone" });
+			assert.deepEqual(goneTranslations, { translationGroup: null, translations: [] });
+			const halfTranslations = await translations(db, { collection: "listings", id: rowId("W", 5) });
+			assert.deepEqual(halfTranslations.translations, [{ id: rowId("W", 5), locale: "es", slug: "half-gone" }]);
+
+			// Sitemaps drop withdrawn rows too.
+			const collections = { listings: { en: "/listings/{slug}", es: "/listings/{slug}" } };
+			const xml = await generateMultilingualSitemap(db, { collection: "listings", page: 1, origin: "https://example.test" }, { locales: ["en", "es"], defaultLocale: "en" }, collections);
+			assert.ok(xml.includes("/listings/tulum-1"));
+			assert.ok(!xml.includes("example.test/listings/gone"));
+			assert.ok(!xml.includes("example.test/listings/half-gone"));
+			assert.ok(xml.includes("example.test/es/listings/half-gone"), "the active sibling stays listed in its own locale");
+			const sitemapPages = await collectionSitemapEntries(db, "listings", { locales: ["en", "es"], defaultLocale: "en" }, collections);
+			assert.equal(sitemapPages?.length, 1);
 
 			// Unindexed custom fields stay rejected as filters and sort keys.
 			await assert.rejects(entries(db, { collection: "listings", locale: "en", where: { title: "Listing tulum-1" } }), ContentV2Error);

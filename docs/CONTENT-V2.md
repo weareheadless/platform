@@ -10,7 +10,7 @@ translations. This file is the contract to build a front against.
 - Front kit: `front/src/kit/engine.ts`, `front/src/kit/emdash.ts`.
 - Sitemap hreflang: `site/src/pages/sitemap-[collection].xml.ts`, `site/src/lib/sitemap-i18n.ts`.
 - Tests: `site/tests/schema-sync.test.cjs`, `site/tests/content-v2.test.cjs`,
-  `site/tests/real-estate-content.test.cjs`.
+  `site/tests/real-estate-content.test.cjs`, `site/tests/withdrawn-gate.test.cjs`.
 
 ## Transport
 
@@ -31,6 +31,13 @@ error is `400` with `{ "error": "<message>" }`; an unexpected engine failure is 
 
 Every read is **published-only** and excludes trashed (`deleted_at` set) rows. Drafts and
 scheduled rows are never returned by `entries`, `entry` or `translations`.
+
+Withdrawn listing tombstones (`withdrawn = true`, step 11) are excluded from `entries` and
+`translations` (and from every sitemap); `entry` still resolves a withdrawn row so the site can
+answer its 410. The composed Worker's generic withdrawn gate (`compose/withdrawn-gate.mjs`) answers
+HTTP 410 for a declared collection detail route whose published row is withdrawn, with a localized
+page ("No longer listed" / "Ya no está publicado") linking to its town/place page and no redirect.
+`sold_out` and `delivered` availability rows stay normal 200 entries.
 
 ## Opting a front into content-v2
 
@@ -243,9 +250,10 @@ these scalar fields indexed in `site/seed/base.json`:
 
 - `products`: `availability`, `currency`, `location_city`, `location_region`, `price_minor`
 - `collection_criteria`: `city`, `region`, `availability`, `price_min_minor`, `price_max_minor`
-- `listings`: `source_id`, `town`, `town_slug`, `price_from`, `currency`, `price_sheet_date`,
+- `listings`: `source_id`, `source`, `town`, `town_slug`, `neighbourhood_slug`, `price_from`,
+  `currency`, `price_sheet_date`, `price_sheet_date_min`, `price_sheet_date_max`,
   `size_m2_min`, `lot_area_m2_min`, `bedrooms_min`, `delivery_status`, `developer`, `freshness`,
-  `updated_from_source_at`
+  `updated_from_source_at`, `location_precision`, `availability`, `withdrawn`, `last_activity_at`
 - `places`: `town_slug`
 - `signals`: `source_id`, `category`, `town_slug`, `listing_source_id`, `at`
 - `datasets`: `as_of`
@@ -276,6 +284,35 @@ definition on every site, hidden from the content manager and non-routable, empt
 
   `financing_plan` and `unit_types` are source text: a locale with no written text keeps the
   field null and the front falls back; nothing is machine-translated.
+
+  Fields and extensions added for step-11 listing ingestion (all optional; unknown is `null`):
+
+  | field | type | meaning |
+  | --- | --- | --- |
+  | `source` | string, shared, indexed | source key; identity is `(source, source_id)` with `slug` = external id per locale |
+  | `neighbourhood_slug` | string, shared, indexed | normalised neighbourhood within `town_slug` |
+  | `location_precision` | select, shared, indexed: `place \| exact \| none` | precision of any supplied coordinates |
+  | `availability` | select, shared, indexed: `available \| sold_out \| delivered` | listing-level evidenced availability; `reserved`/`sold` exist only in `unit_inventory`; never `withdrawn` |
+  | `withdrawn` | boolean, shared, indexed, default `false` | withdrawal tombstone; true answers 410; excluded from `entries`, `translations` and sitemaps |
+  | `withdrawn_at` | datetime, shared | when the withdrawal was accepted |
+  | `replacement_source_id` | string, shared | optional verified replacement external id (a link, never a redirect) |
+  | `price_sheet_date_min`, `price_sheet_date_max` | datetime (`YYYY-MM-DD`), shared, indexed | listing-level observed price date bounds, kept alongside per-unit dates |
+  | `price_date_basis` | string, shared | `printed \| drive_modified \| first_seen` for the listing-level bound(s) |
+  | `unit_inventory` | json, shared | per-unit/type inventory incl. per-unit date, basis and `available \| reserved \| sold` availability |
+  | `notices` | json, translatable | source-stated notices per locale |
+  | `construction_updates` | json, shared | ordered construction update references with `captured_at`, `captured_at_basis`, category `construction` and media identity; outside gallery/cover |
+  | `last_activity_at` | datetime, shared, indexed | max of `price_sheet_date_max` and the newest construction update `captured_at` whose `captured_at_basis` is `camera` or `source_modified`; `updated_from_source_at` and `first_seen` do not count |
+  | `cover_meta` | json, shared | cover provenance/classification/alt metadata (incl. `captured_at_basis` and structured `usage_provenance`) |
+
+  `price_sheet_date` is **deprecated** and kept equal to `price_sheet_date_max` for existing
+  readers; new consumers read `price_sheet_date_min` / `price_sheet_date_max`. `delivery_status`
+  adds `delivered` beside `ready`, `under_construction`, `presale`, `unknown` (still 200).
+  `gallery` subfields add `alt`, `source_page`, `captured_at`, `captured_at_basis`
+  (`camera | source_modified | first_seen`), `content_hash`, `width`, `height`, `category`
+  (`showroom | render | interior | exterior | amenity`), `is_real_estate`, `score`, `rank` and
+  `usage_provenance`. EmDash repeaters allow scalar subfields only, so the structured
+  `usage_provenance` record is stored in the gallery subfield as a JSON-encoded text value; the
+  top-level JSON fields (`cover_meta`, `construction_updates`) hold the same record structured.
 - `places` — a town or area; prose (`title`, `summary`) is translatable, `town_slug`, `facts`,
   `bounds` and `cover` are shared.
 - `signals` — a dated event (price change, inventory, promotion, construction milestone);

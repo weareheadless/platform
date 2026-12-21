@@ -57,6 +57,15 @@ The site Worker (`site/src/worker.ts:1`) adds two behaviours before EmDash's own
   (`SiteClock`, `site/src/worker.ts:60`), because a Worker in a Workers for Platforms namespace
   has no Cron Trigger of its own.
 
+The composed Worker (`compose/main.mjs`) adds one gate ahead of the front: a request for a
+collection detail route the front declares in `/_front/front-routes.json` whose published row is
+a withdrawn tombstone (`withdrawn = 1`) answers HTTP 410 with a small localized page ("No longer
+listed" / "Ya no está publicado") and a link to the row's town/place page, with no redirect
+(`compose/withdrawn-gate.mjs`). Every other request falls through to the front unchanged, so
+sites without a collection declaration (and all sites before the additive `withdrawn` column)
+keep byte-identical public pages. The content-v2 reads and sitemap helpers exclude withdrawn rows
+from lists, translations and sitemaps; `entry` still resolves a tombstone for the 410.
+
 ## Sitemaps and the front manifest
 
 `/sitemap-front.xml` and the extra collection entries read `/_front/front-routes.json`, written by

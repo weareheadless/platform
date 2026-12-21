@@ -50,6 +50,7 @@ const modules = {
 	...readModules(join(dist, "server"), "engine/"),
 	"main.mjs": readFileSync(fileURLToPath(new URL("../../../compose/main.mjs", import.meta.url)), "utf8"),
 	"staged.mjs": readFileSync(fileURLToPath(new URL("../../../compose/staged.mjs", import.meta.url)), "utf8"),
+	"withdrawn-gate.mjs": readFileSync(fileURLToPath(new URL("../../../compose/withdrawn-gate.mjs", import.meta.url)), "utf8"),
 };
 const assets = await readAssets(join(dist, "client"));
 let headers = null;

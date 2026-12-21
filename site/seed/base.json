@@ -451,7 +451,7 @@
 				},
 				{
 					"slug": "price_sheet_date",
-					"label": "Price sheet date",
+					"label": "Price sheet date (deprecated; kept equal to max)",
 					"type": "datetime",
 					"indexed": true,
 					"translatable": false
@@ -499,6 +499,7 @@
 							"ready",
 							"under_construction",
 							"presale",
+							"delivered",
 							"unknown"
 						]
 					}
@@ -618,6 +619,78 @@
 								"slug": "caption",
 								"label": "Caption",
 								"type": "string"
+							},
+							{
+								"slug": "alt",
+								"label": "Alt text",
+								"type": "string"
+							},
+							{
+								"slug": "source_page",
+								"label": "Source page",
+								"type": "string"
+							},
+							{
+								"slug": "captured_at",
+								"label": "Captured at",
+								"type": "datetime"
+							},
+							{
+								"slug": "captured_at_basis",
+								"label": "Captured at basis",
+								"type": "select",
+								"options": [
+									"camera",
+									"source_modified",
+									"first_seen"
+								]
+							},
+							{
+								"slug": "content_hash",
+								"label": "Content hash (sha256)",
+								"type": "string"
+							},
+							{
+								"slug": "width",
+								"label": "Width",
+								"type": "number"
+							},
+							{
+								"slug": "height",
+								"label": "Height",
+								"type": "number"
+							},
+							{
+								"slug": "category",
+								"label": "Category",
+								"type": "select",
+								"options": [
+									"showroom",
+									"render",
+									"interior",
+									"exterior",
+									"amenity"
+								]
+							},
+							{
+								"slug": "is_real_estate",
+								"label": "Real estate media",
+								"type": "boolean"
+							},
+							{
+								"slug": "score",
+								"label": "Score",
+								"type": "number"
+							},
+							{
+								"slug": "rank",
+								"label": "Rank",
+								"type": "integer"
+							},
+							{
+								"slug": "usage_provenance",
+								"label": "Usage provenance (structured JSON record)",
+								"type": "text"
 							}
 						]
 					}
@@ -643,14 +716,14 @@
 				},
 				{
 					"slug": "lot_area_m2_min",
-					"label": "Lot area, min m²",
+					"label": "Lot area, min m\u00b2",
 					"type": "number",
 					"indexed": true,
 					"translatable": false
 				},
 				{
 					"slug": "lot_area_m2_max",
-					"label": "Lot area, max m²",
+					"label": "Lot area, max m\u00b2",
 					"type": "number",
 					"translatable": false
 				},
@@ -665,6 +738,119 @@
 					"label": "Unit types",
 					"type": "string",
 					"translatable": true
+				},
+				{
+					"slug": "source",
+					"label": "Source",
+					"type": "string",
+					"indexed": true,
+					"translatable": false
+				},
+				{
+					"slug": "neighbourhood_slug",
+					"label": "Neighbourhood slug",
+					"type": "string",
+					"indexed": true,
+					"translatable": false
+				},
+				{
+					"slug": "location_precision",
+					"label": "Location precision",
+					"type": "select",
+					"indexed": true,
+					"translatable": false,
+					"validation": {
+						"options": [
+							"place",
+							"exact",
+							"none"
+						]
+					}
+				},
+				{
+					"slug": "availability",
+					"label": "Availability",
+					"type": "select",
+					"indexed": true,
+					"translatable": false,
+					"validation": {
+						"options": [
+							"available",
+							"sold_out",
+							"delivered"
+						]
+					}
+				},
+				{
+					"slug": "withdrawn",
+					"label": "Withdrawn",
+					"type": "boolean",
+					"indexed": true,
+					"defaultValue": false,
+					"translatable": false
+				},
+				{
+					"slug": "withdrawn_at",
+					"label": "Withdrawn at",
+					"type": "datetime",
+					"translatable": false
+				},
+				{
+					"slug": "replacement_source_id",
+					"label": "Replacement source id",
+					"type": "string",
+					"translatable": false
+				},
+				{
+					"slug": "price_sheet_date_min",
+					"label": "Price sheet date, min",
+					"type": "datetime",
+					"indexed": true,
+					"translatable": false
+				},
+				{
+					"slug": "price_sheet_date_max",
+					"label": "Price sheet date, max",
+					"type": "datetime",
+					"indexed": true,
+					"translatable": false
+				},
+				{
+					"slug": "price_date_basis",
+					"label": "Price date basis",
+					"type": "string",
+					"translatable": false
+				},
+				{
+					"slug": "unit_inventory",
+					"label": "Unit inventory",
+					"type": "json",
+					"translatable": false
+				},
+				{
+					"slug": "notices",
+					"label": "Notices",
+					"type": "json",
+					"translatable": true
+				},
+				{
+					"slug": "construction_updates",
+					"label": "Construction updates",
+					"type": "json",
+					"translatable": false
+				},
+				{
+					"slug": "last_activity_at",
+					"label": "Last activity at",
+					"type": "datetime",
+					"indexed": true,
+					"translatable": false
+				},
+				{
+					"slug": "cover_meta",
+					"label": "Cover metadata",
+					"type": "json",
+					"translatable": false
 				}
 			]
 		},

@@ -8,6 +8,7 @@
 import Engine from "./engine/entry.mjs";
 import front from "./front/entry.mjs";
 import { handleStagedServing, loadStagedManifest, serveStagedBlob } from "./staged.mjs";
+import { handleWithdrawnGate } from "./withdrawn-gate.mjs";
 
 // Durable Object classes and anything else the engine exports.
 export * from "./engine/entry.mjs";
@@ -88,6 +89,10 @@ export default class SiteWorker extends Engine {
 			return stamp(await siteIcon(request, this.env), this.env);
 		}
 		if (ENGINE_PATHS.some((prefix) => pathname.startsWith(prefix))) return stamp(await super.fetch(request), this.env);
+		// A withdrawn listing's declared detail route answers 410 before the front's 404; every
+		// other path (and every site without a collection declaration) falls through untouched.
+		const withdrawn = await handleWithdrawnGate(request, this.env);
+		if (withdrawn) return stamp(withdrawn, this.env);
 		globalThis[ENGINE] = (inner) => super.fetch(inner);
 		const response = await front.fetch(request, this.env, this.ctx);
 		// A redirect the site configured (EmDash's redirects table) must reach front paths too,

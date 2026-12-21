@@ -105,6 +105,23 @@ token prefix or a key. If a page needs to explain a flow, it names the token var
 (`OPS_TOKEN`, `PLATFORM_INTERNAL_TOKEN`, `INGEST_TOKEN`, `GATEWAY_ASSERTION_TOKEN`, …), not the
 secret.
 
+## Site content schema (EmDash)
+
+The tables above are the platform dashboard's D1. Each site has its own D1 whose content
+collections (EmDash `ec_*` tables) come from the shared seed `site/seed/base.json`, not from
+`migrations/`. The seed and `site/src/lib/schema-sync.ts` are the additive path for every site:
+`syncSchema` creates missing collections/fields/indexes and never removes or rewrites owner
+data. The step-11 listings additions (`source`, `neighbourhood_slug`, `location_precision`,
+`availability`, `withdrawn`, `withdrawn_at`, `replacement_source_id`, `price_sheet_date_min/max`,
+`price_date_basis`, `unit_inventory`, `notices`, `construction_updates`, `last_activity_at`,
+`cover_meta`; `gallery` metadata subfields; `delivery_status: delivered`; deprecated
+`price_sheet_date` kept equal to `price_sheet_date_max`) ship there. When `withdrawn` is added to
+an existing `listings` table, the sync sets existing rows to false (`0`); fresh sites and inserts
+carry the boolean explicitly. The platform's own ingestion tables (`ingest_sources`,
+`ingest_batches`, `ingest_batch_items`, `ingest_records`, `ingest_events`, `ingest_media`,
+`ingest_reconcile_reports`) are a separate step-11 platform migration, not part of this engine
+schema.
+
 ## Changing the schema
 
 1. Add `migrations/00NN_name.sql`; never edit an applied migration.
