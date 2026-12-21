@@ -561,6 +561,35 @@ export async function upsertMediaPending(
   return stored;
 }
 
+/**
+ * Claim a pending media row for one upload attempt. `next_attempt_at` doubles as a short lease:
+ * a second worker job for the same sha (two listings referencing the same image) sees the future
+ * lease and re-enqueues instead of calling EmDash `media_upload` concurrently, which could create
+ * two library rows because EmDash's content-hash dedupe is a read-then-create.
+ */
+export async function claimMediaUpload(
+  database: D1Database,
+  siteId: string,
+  source: string,
+  sha256: string,
+  nowMs: number,
+  leaseMs: number,
+): Promise<boolean> {
+  const now = iso(nowMs);
+  const leaseUntil = iso(nowMs + leaseMs);
+  const result = await database
+    .prepare(
+      `UPDATE ingest_media
+          SET next_attempt_at = ?4, updated_at = ?5
+        WHERE site_id = ?1 AND source = ?2 AND sha256 = ?3
+          AND status = 'pending'
+          AND (next_attempt_at IS NULL OR next_attempt_at <= ?5)`,
+    )
+    .bind(siteId, source, sha256, leaseUntil, now)
+    .run();
+  return (result.meta?.changes ?? 0) === 1;
+}
+
 export async function markMediaUploaded(
   database: D1Database,
   siteId: string,

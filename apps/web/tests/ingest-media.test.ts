@@ -378,6 +378,36 @@ describe("media retry and retention sweeps", () => {
   });
 });
 
+describe("concurrent media uploads for one sha", () => {
+  it("serializes two listings referencing the same image so the site media library gets one row", async () => {
+    const entry = await add("shared-race", { category: "exterior" });
+    const posted = await submit("replace", [
+      baseItem({ externalId: "race-one", media: [entry], coverIndex: 0 }),
+      baseItem({ externalId: "race-two", media: [entry], coverIndex: 0 }),
+    ]);
+    const jobs = await runBatch(String(posted.body.batchId));
+    const mediaJobs = jobs.filter((job): job is Extract<IngestJob, { kind: "ingest-media" }> => job.kind === "ingest-media");
+    expect(mediaJobs).toHaveLength(2);
+
+    // Both jobs start together; the D1 lease lets one upload while the other defers.
+    const deferred = (await Promise.all(mediaJobs.map((job) => runMedia(job)))).flat();
+    expect(world.siteMcp.media.size).toBe(1);
+    for (const job of deferred) {
+      expect(job.kind).toBe("ingest-media");
+      await runMedia(job as Extract<IngestJob, { kind: "ingest-media" }>, { advanceMs: 25_000 });
+    }
+    expect(world.siteMcp.media.size).toBe(1);
+
+    const items = await readBatchItems(world.database, String(posted.body.batchId));
+    const mediaIds = items.map((item) => JSON.parse(item.media_json!).results[0].mediaId);
+    expect(mediaIds[0]).toBeTruthy();
+    expect(new Set(mediaIds).size).toBe(1);
+    expect(items.every((item) => item.outcome === "accepted" && JSON.parse(item.media_json!).status === "complete")).toBe(true);
+    expect(world.siteMcp.listing("race-one")?.data.cover).toMatchObject({ id: mediaIds[0] });
+    expect(world.siteMcp.listing("race-two")?.data.cover).toMatchObject({ id: mediaIds[0] });
+  });
+});
+
 describe("site job message validation for ingestion", () => {
   it("accepts only well-formed ingest-batch and ingest-media messages", () => {
     expect(isSiteJobMessage({ kind: "ingest-batch", siteId: "site-1", batchId: "ing_1" })).toBe(true);

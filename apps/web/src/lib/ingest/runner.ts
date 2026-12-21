@@ -44,6 +44,7 @@ import {
   insertRecord,
   iso,
   latestItemOutcome,
+  claimMediaUpload,
   markMediaAttempt,
   markMediaDeleted,
   markMediaRejected,
@@ -106,6 +107,8 @@ function nowOf(deps: RunnerDeps): number {
 
 /** 24-hour media retry window and exponential backoff (seconds). */
 export const MEDIA_RETRY_WINDOW_MS = 24 * 60 * 60 * 1000;
+/** D1 lease held by one upload worker for a sha; concurrent jobs for the same image defer. */
+export const MEDIA_UPLOAD_LEASE_MS = 20 * 1000;
 const MEDIA_BACKOFF_SECONDS = [60, 300, 900, 3600, 14400, 43200];
 
 const dryRunHits = new Map<string, number[]>();
@@ -1256,6 +1259,36 @@ export async function runIngestMediaJob(
       await markMediaRejected(database, job.siteId, source.source, entry.sha256, "retry_window_exhausted", nowMs, "failed");
       failedCount += 1;
       results.set(key, { order: entry.order, sha256: entry.sha256, outcome: "failed", reason: "retry_window_exhausted" });
+      continue;
+    }
+    if (!(await claimMediaUpload(database, job.siteId, source.source, entry.sha256, nowMs, MEDIA_UPLOAD_LEASE_MS))) {
+      // Another worker is uploading this sha (or it just finished/failed): inspect the fresh row.
+      const current = await readMediaRow(database, job.siteId, source.source, entry.sha256);
+      if (current?.status === "uploaded" && current.media_id && current.storage_key) {
+        results.set(key, {
+          order: entry.order,
+          sha256: entry.sha256,
+          outcome: "already_present",
+          reason: null,
+          mediaId: current.media_id,
+          storageKey: current.storage_key,
+        });
+        continue;
+      }
+      if (current?.status === "rejected") {
+        results.set(key, { order: entry.order, sha256: entry.sha256, outcome: "rejected", reason: current.last_error ?? "media_rejected" });
+        continue;
+      }
+      if (current?.status === "failed") {
+        failedCount += 1;
+        results.set(key, { order: entry.order, sha256: entry.sha256, outcome: "failed", reason: current.last_error ?? "media_failed" });
+        continue;
+      }
+      const leaseAt = current?.next_attempt_at ? Date.parse(current.next_attempt_at) : Number.NaN;
+      const waitMs = Number.isFinite(leaseAt) ? Math.max(1000, leaseAt - nowMs) : 1000;
+      pendingCount += 1;
+      nextDelayMs = nextDelayMs === null ? waitMs : Math.min(nextDelayMs, waitMs);
+      results.set(key, { order: entry.order, sha256: entry.sha256, outcome: "pending", reason: current?.last_error ?? null });
       continue;
     }
 
