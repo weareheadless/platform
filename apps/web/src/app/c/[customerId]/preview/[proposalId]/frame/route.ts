@@ -247,6 +247,22 @@ async function fromHeldReview(input: {
     console.error(`[preview] ${site.id} could not reach its workspace to prepare ${identity}`, error);
     return heldUnavailable("The workspace could not be reached to prepare the staged commit for this review.", 503, identity);
   }
+  if (prepared.status === 503) {
+    /* The tenant container sleeps after five idle minutes. Wake it behind this answer and let the
+       frame look again by itself, exactly as the working-copy lane does, instead of saying the
+       held review cannot be shown while the workspace is merely coming up. */
+    await fetch(`${agent.baseUrl}/wake`, {
+      method: "POST",
+      headers: { authorization: `Bearer ${agent.token}`, "user-agent": "WeAreHeadless/preview" },
+      signal: AbortSignal.timeout(2_000),
+    }).catch(() => undefined);
+    return new Response(startingDocument(), {
+      status: 200,
+      headers: heldHeaders(identity, {
+        "x-preview-state": "starting",
+      }),
+    });
+  }
   if (!prepared.ok) {
     const said = (await prepared.json().catch(() => null)) as { error?: unknown } | null;
     const message =

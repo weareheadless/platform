@@ -17,6 +17,8 @@ const state = vi.hoisted(() => ({
   prepareBodies: [] as unknown[],
   postedContent: [] as { digest?: string; content_text?: string }[],
   heldDigest: null as string | null,
+  prepareStatus: 200,
+  wakeCalls: 0,
 }));
 
 vi.mock("@/lib/db", async (importOriginal) => ({
@@ -72,6 +74,8 @@ beforeEach(() => {
   state.prepareBodies = [];
   state.postedContent = [];
   state.heldDigest = null;
+  state.prepareStatus = 200;
+  state.wakeCalls = 0;
   const made = testDatabase();
   sqlite = made.sqlite;
   seedTenant(sqlite, "tenant-a");
@@ -91,8 +95,18 @@ beforeEach(() => {
     if (url.hostname === "api.cloudflare.com") return cloudflareResponse(url, init);
     state.calls.push(`${method} ${url.origin}${url.pathname}`);
     if (url.hostname !== "workspace.test") return new Response("unexpected fetch", { status: 500 });
+    if (url.pathname.endsWith("/wake") && method === "POST") {
+      state.wakeCalls += 1;
+      return new Response(JSON.stringify({ state: "starting" }), { status: 200, headers: { "content-type": "application/json" } });
+    }
     if (url.pathname.endsWith("/prepare") && method === "POST") {
       state.prepareBodies.push(JSON.parse(String(init?.body ?? "{}")));
+      if (state.prepareStatus === 503) {
+        return new Response(JSON.stringify({ error: "the sandbox is not running; call ensure and bootstrap" }), {
+          status: 503,
+          headers: { "content-type": "application/json" },
+        });
+      }
       return new Response(
         JSON.stringify({ identity: IDENTITY, state: "prepared", base_commit: BASE, tree: TREE, server_started: false }),
         { status: 200, headers: { "content-type": "application/json" } },
@@ -218,6 +232,18 @@ describe("a held review's frame", () => {
       [location.replace(/^https:\/\//, "").replace(/\/$/, ""), `review-host:${review.id}`].sort(),
     );
     expect(state.kvPuts.every((put) => put.ttl === 1800)).toBe(true);
+  });
+
+  it("wakes a sleeping workspace and shows the starting document instead of failing the review", async () => {
+    const { proposal, review } = await heldReview({ staged: { sha: SHA, tree: TREE } });
+    state.prepareStatus = 503;
+    const answer = await frame(proposal.id, review.id, review.content_digest!);
+    expect(answer.status).toBe(200);
+    expect(answer.headers.get("x-preview-state")).toBe("starting");
+    expect(answer.headers.get("x-preview-revision")).toBe(IDENTITY);
+    expect(await answer.text()).toContain("Your preview is starting");
+    expect(state.wakeCalls).toBe(1);
+    expect(state.kv.size).toBe(0);
   });
 
   it("says a held review has no staged tree rather than drawing the live site", async () => {
