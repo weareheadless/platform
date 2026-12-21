@@ -247,28 +247,36 @@ async function fromHeldReview(input: {
     console.error(`[preview] ${site.id} could not reach its workspace to prepare ${identity}`, error);
     return heldUnavailable("The workspace could not be reached to prepare the staged commit for this review.", 503, identity);
   }
-  if (prepared.status === 503) {
-    /* The tenant container sleeps after five idle minutes. Wake it behind this answer and let the
-       frame look again by itself, exactly as the working-copy lane does, instead of saying the
-       held review cannot be shown while the workspace is merely coming up. */
-    await fetch(`${agent.baseUrl}/wake`, {
-      method: "POST",
-      headers: { authorization: `Bearer ${agent.token}`, "user-agent": "WeAreHeadless/preview" },
-      signal: AbortSignal.timeout(2_000),
-    }).catch(() => undefined);
-    return new Response(startingDocument(), {
-      status: 200,
-      headers: heldHeaders(identity, {
-        "x-preview-state": "starting",
-      }),
-    });
-  }
   if (!prepared.ok) {
-    const said = (await prepared.json().catch(() => null)) as { error?: unknown } | null;
-    const message =
-      typeof said?.error === "string" && said.error.trim()
-        ? said.error.trim().slice(0, 300)
-        : `The workspace refused to prepare the staged commit for this review (${prepared.status}).`;
+    const raw = await prepared.text().catch(() => "");
+    let parsed: { error?: unknown } | null = null;
+    try {
+      parsed = JSON.parse(raw) as { error?: unknown } | null;
+    } catch {
+      // A non-JSON refusal is still a refusal; its status is what classifies it.
+    }
+    const detail = typeof parsed?.error === "string" ? parsed.error.trim() : "";
+    /* The tenant container sleeps after five idle minutes. Between the wake and the site role
+       listening on its port the Worker answers 503 (not running yet) or 500 ("the container is not
+       listening"): both are the workspace coming up, not a refused review. Wake it behind this
+       answer and let the frame look again by itself, as the working-copy lane does. */
+    const comingUp =
+      prepared.status === 503 ||
+      (prepared.status === 500 && /container is not listening|sandbox is not running/i.test(detail));
+    if (comingUp) {
+      await fetch(`${agent.baseUrl}/wake`, {
+        method: "POST",
+        headers: { authorization: `Bearer ${agent.token}`, "user-agent": "WeAreHeadless/preview" },
+        signal: AbortSignal.timeout(2_000),
+      }).catch(() => undefined);
+      return new Response(startingDocument(), {
+        status: 200,
+        headers: heldHeaders(identity, { "x-preview-state": "starting" }),
+      });
+    }
+    const message = detail
+      ? detail.slice(0, 300)
+      : `The workspace refused to prepare the staged commit for this review (${prepared.status}).`;
     return heldUnavailable(message, 409, identity);
   }
   const preparedBody = (await prepared.json().catch(() => null)) as { identity?: unknown; tree?: unknown } | null;

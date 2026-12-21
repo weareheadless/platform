@@ -18,6 +18,7 @@ const state = vi.hoisted(() => ({
   postedContent: [] as { digest?: string; content_text?: string }[],
   heldDigest: null as string | null,
   prepareStatus: 200,
+  prepareBody: null as string | null,
   wakeCalls: 0,
 }));
 
@@ -75,6 +76,7 @@ beforeEach(() => {
   state.postedContent = [];
   state.heldDigest = null;
   state.prepareStatus = 200;
+  state.prepareBody = null;
   state.wakeCalls = 0;
   const made = testDatabase();
   sqlite = made.sqlite;
@@ -101,11 +103,11 @@ beforeEach(() => {
     }
     if (url.pathname.endsWith("/prepare") && method === "POST") {
       state.prepareBodies.push(JSON.parse(String(init?.body ?? "{}")));
-      if (state.prepareStatus === 503) {
-        return new Response(JSON.stringify({ error: "the sandbox is not running; call ensure and bootstrap" }), {
-          status: 503,
-          headers: { "content-type": "application/json" },
-        });
+      if (state.prepareStatus !== 200) {
+        return new Response(
+          state.prepareBody ?? JSON.stringify({ error: "the sandbox is not running; call ensure and bootstrap" }),
+          { status: state.prepareStatus, headers: { "content-type": "application/json" } },
+        );
       }
       return new Response(
         JSON.stringify({ identity: IDENTITY, state: "prepared", base_commit: BASE, tree: TREE, server_started: false }),
@@ -244,6 +246,28 @@ describe("a held review's frame", () => {
     expect(await answer.text()).toContain("Your preview is starting");
     expect(state.wakeCalls).toBe(1);
     expect(state.kv.size).toBe(0);
+  });
+
+  it("treats a container that is not listening yet as starting, not as a refused review", async () => {
+    const { proposal, review } = await heldReview({ staged: { sha: SHA, tree: TREE } });
+    state.prepareStatus = 500;
+    state.prepareBody = JSON.stringify({ error: "Error: The container is not listening in the TCP address 10.0.0.1:8788" });
+    const answer = await frame(proposal.id, review.id, review.content_digest!);
+    expect(answer.status).toBe(200);
+    expect(answer.headers.get("x-preview-state")).toBe("starting");
+    expect(await answer.text()).toContain("Your preview is starting");
+    expect(state.wakeCalls).toBe(1);
+    expect(state.kv.size).toBe(0);
+  });
+
+  it("reports a real workspace refusal instead of looping the starting page", async () => {
+    const { proposal, review } = await heldReview({ staged: { sha: SHA, tree: TREE } });
+    state.prepareStatus = 422;
+    state.prepareBody = JSON.stringify({ error: "commit must be a commit id" });
+    const answer = await frame(proposal.id, review.id, review.content_digest!);
+    expect(answer.status).toBe(409);
+    expect(await answer.text()).toContain("commit must be a commit id");
+    expect(state.wakeCalls).toBe(0);
   });
 
   it("says a held review has no staged tree rather than drawing the live site", async () => {
