@@ -1058,8 +1058,9 @@ describe("code and content are separate operations; legacy mixed input is refuse
     const codeOp = await createPublishOperation(database, site, { proposalId: proposal.id, requestedBy: "owner" });
     expect(codeOp.error).toBeNull();
     state.answers = [
-      { status: 200, body: { sha: MERGED_SHA } },
       { status: 200, body: { tree: { sha: TREE } } },
+      { status: 200, body: { head: { sha: STAGED_SHA } } },
+      { status: 200, body: { sha: MERGED_SHA } },
     ];
     await runPublishOperation(database, codeOp.operation!.id, { drafts: drafts.gateway, enqueue: async () => undefined });
     expect(drafts.published.length).toBe(before);
