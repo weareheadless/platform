@@ -35,7 +35,36 @@ export type DetailStrings = {
 	full: string;
 	precision: string;
 	photoWord: string;
+	compareAdd: string;
+	compareIn: string;
+	outsideWorld: string;
 };
+
+/**
+ * One compare picker, two shapes: a 34 px row under the desktop detail bar and a 40 px
+ * control under the phone price line. Both carry the same hook, so the client syncs one
+ * state and CSS shows the control that belongs to the current lane. `order` is the pick's
+ * position in the compare set (1–4), not a count; null means "not picked".
+ */
+export function renderCompareAdd(detail: { slug: string }, s: DetailStrings, order: number | null): string {
+	const on = order != null;
+	const label = on ? `${s.compareIn} ✓ ${order}` : s.compareAdd;
+	const state = on ? ` class="pd__add on"` : ` class="pd__add"`;
+	const pressed = on ? "true" : "false";
+	const mark = on ? "✓" : "";
+	return `<div class="pd__addrow" data-compare-addrow>
+		<button${state} type="button" data-compare-add="${esc(detail.slug)}" aria-pressed="${pressed}"><b aria-hidden="true">${mark}</b><em data-compare-add-label>${esc(label)}</em></button>
+	</div>`;
+}
+
+export function renderCompareAddPhone(detail: { slug: string }, s: DetailStrings, order: number | null): string {
+	const on = order != null;
+	const label = on ? `${s.compareIn} ✓ ${order}` : s.compareAdd;
+	const state = on ? ` class="p-add on"` : ` class="p-add"`;
+	const pressed = on ? "true" : "false";
+	const mark = on ? "✓" : "";
+	return `<button${state} type="button" data-compare-add="${esc(detail.slug)}" aria-pressed="${pressed}"><b aria-hidden="true">${mark}</b><span data-compare-add-label>${esc(label)}</span><em data-compare-pick>${on ? `Pick ${order}` : ""}</em></button>`;
+}
 
 /**
  * The gallery: real images only. `cover` is the hero; the rest of `gallery` is a swipeable
@@ -71,7 +100,7 @@ function galleryHtml(detail: ListingDetail, s: DetailStrings): string {
 	</section>`;
 }
 
-export function renderListingDetail(detail: ListingDetail, s: DetailStrings): string {
+export function renderListingDetail(detail: ListingDetail, s: DetailStrings, compareOrder: number | null = null): string {
 	const p = detail.price;
 	const priceLine = p.display
 		? `<strong class="ld__price ca-num" data-detail-price>${p.isFrom ? `<span class="ld__from">${esc(s.from)}</span> ` : ""}${esc(p.display)}</strong>`
@@ -98,12 +127,15 @@ export function renderListingDetail(detail: ListingDetail, s: DetailStrings): st
 		<a class="ld__back ca-mono" href="${esc(detail.hrefs.back)}" data-detail-back><span aria-hidden="true">←</span> ${esc(s.back)}</a>
 		<a class="ld__open ca-mono" href="${esc(detail.hrefs.detail)}" data-detail-link data-detail-slug="${esc(detail.slug)}">${esc(s.full)} <span aria-hidden="true">↗</span></a>
 	</div>
+	${renderCompareAdd(detail, s, compareOrder)}
 	${detail.photos.length ? galleryHtml(detail, s) : ""}
 	<header class="ld__head" data-detail-head>
 		<p class="ld__kicker ca-mono">${esc(s.kicker)}</p>
 		<h2 class="ld__title" id="ld-title" tabindex="-1">${esc(detail.title)}</h2>
 		<div class="ld__priceline">${priceLine}<span class="ld__state ca-mono" data-detail-state="${esc(p.state)}">${esc(p.stateLabel)}</span></div>
 	</header>
+	${renderCompareAddPhone(detail, s, compareOrder)}
+	${detail.outsideWorld ? `<p class="ld__note ld__outside ce__warn ca-mono" data-detail-outside>${esc(s.outsideWorld)}</p>` : ""}
 	${p.source ? `<p class="ld__note ca-mono">${esc(p.source)}</p>` : ""}
 	${p.secondary ? `<p class="ld__note ca-mono">${esc(p.secondary)}</p>` : ""}
 	${detail.photos.length ? "" : galleryHtml(detail, s)}

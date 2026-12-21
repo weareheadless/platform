@@ -84,7 +84,7 @@ const meta = view?.city
 void siteTagline;
 ---
 
-<Base title={meta.title} pageTitle={view?.city?.name ?? siteTitle} description={meta.description} lang={locale} alternates={alternatesFor(Astro, locale)}>
+<Base title={meta.title} pageTitle={view?.city?.name ?? siteTitle} description={meta.description} lang={locale} alternates={alternatesFor(Astro, locale)} robots={params.has("compare") || params.has("dev") || params.has("property") || params.has("selected") ? "noindex" : undefined}>
 	<style is:inline set:html={exploreCss} />
 	{view ? (
 		view.missingCity ? (

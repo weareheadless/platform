@@ -93,7 +93,7 @@ async function readTelemetry(page, extra = {}) {
 		const pins = document.getElementById("openingPins");
 		let payload = null;
 		try { payload = JSON.parse(document.querySelector("[data-explore-payload]")?.textContent ?? "null"); } catch { /* ignore */ }
-		const realPins = payload?.worldListings ? payload.worldListings.filter((l) => typeof l.lat === "number" && Number.isFinite(l.lat) && typeof l.lng === "number" && Number.isFinite(l.lng)).length : null;
+		const realPins = payload?.worldListings ? payload.worldListings.filter((l) => !l.outsideWorld && typeof l.lat === "number" && Number.isFinite(l.lat) && typeof l.lng === "number" && Number.isFinite(l.lng)).length : null;
 		return {
 			samples: tel?.samples ?? [],
 			events: (ce?.__atlasExploreLog ?? []).map((e) => e.type),
@@ -252,7 +252,7 @@ async function finishContext(context, page, name) {
 	check(a.activeDurationS > 12 && a.activeDurationS < 20, "desktop: opening is bounded (~15.6s) and finite", `${a.activeDurationS}s active over ${a.activeSamples} frames`);
 	check(a.maxElapsedFreezeMs < 2500 && a.elapsedRegressions === 0, "desktop: opening clock advances with no interior pause (software frame sampling)", JSON.stringify({ maxElapsedFreezeMs: a.maxElapsedFreezeMs, elapsedRegressions: a.elapsedRegressions, activeSamples: a.activeSamples }));
 	check(settleDrift !== null && settleDrift < 0.01 && tel.finalOpening?.active === false, "desktop: finite end, camera stays at rest with no idle loop", JSON.stringify({ settleDrift, restA: settledA, restB: settledB }));
-	check(tel.pinsDom === tel.pinsReal && tel.pinsDom > 0 && a.pinsSeen, "desktop: real-coordinate opening pins only (count matches coordinate-bearing listings), rise during shot", JSON.stringify({ ...pins, pinsBySampler: a.pinsBySampler, pinLayerSeen: a.pinLayerSeen, pinLayerShown: a.pinLayerShown, pinLayerRecords: a.pinLayerRecords }));
+	check(tel.pinsDom === tel.pinsReal && tel.pinsDom > 0 && a.pinsSeen, "desktop: real-coordinate opening pins only (count matches in-extent coordinate-bearing listings), rise during shot", JSON.stringify({ ...pins, pinsBySampler: a.pinsBySampler, pinLayerSeen: a.pinLayerSeen, pinLayerShown: a.pinLayerShown, pinLayerRecords: a.pinLayerRecords }));
 	check(errors.length === 0, "desktop full shot raises no page errors", errors.slice(0, 2).join("; "));
 	await shot(page, "desktop-opening-end");
 	evidence.desktopFull = { ...a, eventPhases: ep, events: tel.events, eventLog: tel.eventLog, settleDrift, pins, video, url: tel.url, selected: tel.selected };

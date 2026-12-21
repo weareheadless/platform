@@ -9,6 +9,17 @@
 import { renderListingDetail, type DetailStrings } from "./listing-detail-html";
 import type { ListingDetail } from "./listing-detail";
 import { routeLeaders, type LeaderRoute } from "./leader-router";
+import {
+	compareStrings,
+	computeCompareMarks,
+	renderComparePhoneBody,
+	renderCompareSheetBody,
+	type CompareHome,
+	type CompareMarks,
+	type CompareStrings,
+} from "./explore-compare";
+import { railLabels, railRowsHtml, type ExploreRail } from "./explore-rail";
+import { worldPoint } from "./world-extent";
 
 type BenchmarkPayload = {
 	scope: string;
@@ -65,6 +76,7 @@ type HomePayload = {
 	lat: number | null;
 	lng: number | null;
 	neighbourhood: string | null;
+	outsideWorld: boolean;
 };
 type Payload = {
 	locale: "en" | "es";
@@ -82,7 +94,13 @@ type Payload = {
 	fxLine: string;
 	fxRate: number | null;
 	fxBase: string;
-	worldListings: { slug: string; title: string; lat: number | null; lng: number | null; neighbourhood: string | null; hoodKey: string | null; state: string; priceLabel: string }[];
+	worldListings: { slug: string; title: string; lat: number | null; lng: number | null; neighbourhood: string | null; hoodKey: string | null; state: string; priceLabel: string; outsideWorld: boolean }[];
+	rail: ExploreRail;
+	comparePicks: string[];
+	compareHomes: Record<string, CompareHome>;
+	compareStrings: CompareStrings;
+	compareMarks: CompareMarks;
+	compareSnapshotTotal: number;
 	worldModelled: boolean;
 	markerPoints: Record<string, { x: number; y: number }>;
 	region: BenchmarkPayload;
@@ -122,6 +140,7 @@ type WorldHandle = {
 	select?: (selection: WorldSelection | null, opts?: { frame?: boolean; immediate?: boolean }) => unknown;
 	setView?: (view: string, opts?: { frameSelection?: boolean; immediate?: boolean }) => unknown;
 	getCamera?: () => WorldCamera | null;
+	restoreCamera?: (camera: WorldCamera) => unknown;
 	projectGround?: (x: number, z: number, y?: number) => { x: number; y: number; behind: boolean } | null;
 	coordinateFrame?: () => { originLonLat: [number, number]; mPerDeg: { m_lon: number; m_lat: number } } | null;
 	getState?: () => WorldState;
@@ -236,6 +255,18 @@ export function initExplore() {
 	let pose: Pose | null = null;
 	let liveRestore: Pose | null = null;
 	let liveStatusTimer = 0;
+	// Compare state (docs/design/browse-compare.md §7): stable pick order, URL-owned.
+	const compareLabels = compareStrings(payload.locale);
+	let picks: string[] = (payload.comparePicks ?? []).filter((slug) => Boolean(payload.compareHomes?.[slug])).slice(0, 4);
+	if (payload.rail) payload.rail.labels = railLabels(payload.locale);
+	let compareOpen = root.dataset.compare === "open" && picks.length >= 2;
+	let compareDiff = false;
+	let phoneTab: "browse" | "detail" | "compare" = (root.dataset.phoneTab as "browse" | "detail" | "compare") || "browse";
+	let phonePairIndex = 0;
+	let compareOpener: HTMLElement | null = null;
+	let preSheetCamera: WorldCamera | null = null;
+	let pickEaseBaseCamera: WorldCamera | null = null;
+	let cameraAnim = 0;
 
 	function urlKey(): string {
 		return `${location.pathname}${location.search}`;
@@ -271,6 +302,9 @@ export function initExplore() {
 	function selectionFor(slug: string | null): WorldSelection | null {
 		const home = slug ? payload.homes[slug] ?? null : null;
 		if (!home) return null;
+		// Outside the packaged region there is no pin to select and no place to fly to; the
+		// rail row says so instead of pointing the camera at a clamped coordinate.
+		if (home.outsideWorld) return null;
 		return {
 			id: home.slug,
 			slug: home.slug,
@@ -307,7 +341,7 @@ export function initExplore() {
 	}
 	function pushHistoryState(slug: string | null) {
 		try {
-			history.replaceState({ ...(history.state ?? {}), atlasExplore: { slug, pose, key: urlKey() } }, "", location.href);
+			history.replaceState({ ...(history.state ?? {}), atlasExplore: { slug, pose, picks: [...picks], compareOpen, key: urlKey() } }, "", location.href);
 		} catch {
 			// ignore history state restrictions
 		}
@@ -320,6 +354,766 @@ export function initExplore() {
 		liveStatusTimer = window.setTimeout(() => {
 			if (statusEl) statusEl.textContent = "";
 		}, 3200);
+	}
+
+	/* ---------- browse + compare (docs/design/browse-compare.md) ---------- */
+	const isPhone = () => window.matchMedia("(max-width: 1023px)").matches;
+	const isReduced = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+	const pickOrder = (slug: string | null | undefined): number | null => {
+		if (!slug) return null;
+		const index = picks.indexOf(slug);
+		return index >= 0 ? index + 1 : null;
+	};
+	function cloneCamera(camera: WorldCamera): WorldCamera {
+		return {
+			pose: { ...camera.pose },
+			restView: camera.restView,
+			activeView: camera.activeView,
+			free: camera.free,
+		};
+	}
+	function currentCamera(): WorldCamera | null {
+		if (!world?.getCamera) return null;
+		try {
+			const cam = world.getCamera();
+			return isCamera(cam) ? cloneCamera(cam) : null;
+		} catch {
+			return null;
+		}
+	}
+	function cancelCameraAnim() {
+		if (cameraAnim) {
+			window.cancelAnimationFrame(cameraAnim);
+			cameraAnim = 0;
+		}
+	}
+	function applyCameraNow(camera: WorldCamera) {
+		if (!world) return;
+		try {
+			if (world.restoreCamera) world.restoreCamera(camera);
+			else world.update?.({ camera });
+		} catch {
+			try { world.update?.({ camera }); } catch { /* renderer owns camera */ }
+		}
+		pose = cloneCamera(camera);
+	}
+	function easeCameraTo(target: WorldCamera | null, duration = 460) {
+		if (!target || !world || !root.classList.contains("is-world-live")) return;
+		cancelCameraAnim();
+		const from = currentCamera();
+		if (!from || isReduced()) {
+			applyCameraNow(target);
+			updateCompareOverlay();
+			return;
+		}
+		const started = performance.now();
+		const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
+		let dh = ((target.pose.headingDeg - from.pose.headingDeg + 540) % 360) - 180;
+		const step = (now: number) => {
+			const t = Math.max(0, Math.min(1, (now - started) / duration));
+			const k = t * t * (3 - 2 * t);
+			const cam: WorldCamera = {
+				pose: {
+					x: lerp(from.pose.x, target.pose.x, k),
+					y: lerp(from.pose.y, target.pose.y, k),
+					z: lerp(from.pose.z, target.pose.z, k),
+					headingDeg: from.pose.headingDeg + dh * k,
+					pitchDeg: lerp(from.pose.pitchDeg, target.pose.pitchDeg, k),
+				},
+				restView: target.restView,
+				activeView: target.activeView,
+				free: true,
+			};
+			try { world?.update?.({ camera: cam }); } catch { /* ignore */ }
+			updateCompareOverlay();
+			if (t < 1) cameraAnim = window.requestAnimationFrame(step);
+			else {
+				cameraAnim = 0;
+				applyCameraNow(target);
+				updateCompareOverlay();
+			}
+		};
+		cameraAnim = window.requestAnimationFrame(step);
+	}
+	function stageBox() {
+		const stage = q(".ce__stage") ?? root;
+		const rect = stage.getBoundingClientRect();
+		return { left: rect.left, top: rect.top, width: rect.width, height: rect.height, rect };
+	}
+	function worldPointFor(home: CompareHome) {
+		if (home.lng === null || home.lat === null) return null;
+		return worldPoint(home.lng, home.lat);
+	}
+	/** Project a ground point through the same camera convention the runtime uses (46° vfov). */
+	function projectPosePoint(pose: { x: number; y: number; z: number; headingDeg: number; pitchDeg: number }, px: number, pz: number, w: number, h: number) {
+		const FOV_TAN = Math.tan((46 * Math.PI) / 360);
+		const hd = (pose.headingDeg * Math.PI) / 180;
+		const pd = (pose.pitchDeg * Math.PI) / 180;
+		// Camera basis from the runtime's applyPose(): dir = (sin h cos p, sin p, -cos h cos p).
+		const fx = Math.sin(hd) * Math.cos(pd), fy = Math.sin(pd), fz = -Math.cos(hd) * Math.cos(pd);
+		// right = normalize(cross(forward, up)) with up=(0,1,0)
+		let rx = -fz, ry = 0, rz = fx;
+		const rl = Math.hypot(rx, rz) || 1;
+		rx /= rl; rz /= rl;
+		// up = cross(right, forward)
+		const ux = ry * fz - rz * fy;
+		const uy = rz * fx - rx * fz;
+		const uz = rx * fy - ry * fx;
+		const vx = px - pose.x, vy = 0 - pose.y, vz = pz - pose.z;
+		const xc = vx * rx + vy * ry + vz * rz;
+		const yc = vx * ux + vy * uy + vz * uz;
+		const depth = vx * fx + vy * fy + vz * fz;
+		if (!(depth > 0.001)) return { x: 0, y: 0, behind: true };
+		const aspect = w / Math.max(1, h);
+		const ndcX = xc / (FOV_TAN * aspect * depth);
+		const ndcY = yc / (FOV_TAN * depth);
+		return { x: (ndcX * 0.5 + 0.5) * w, y: (-ndcY * 0.5 + 0.5) * h, behind: false };
+	}
+	function fitCameraForSinglePoint(point: { x: number; z: number }, stageW: number, stageH: number, rect: { x0: number; y0: number; x1: number; y1: number }, prev: WorldCamera | null, altitude = 900): WorldCamera | null {
+		if (!Number.isFinite(point.x) || !Number.isFinite(point.z)) return null;
+		const pitchDeg = -34;
+		const cyScreen = (rect.y0 + rect.y1) / 2;
+		const FOV_TAN = Math.tan((46 * Math.PI) / 360);
+		const frac = cyScreen / Math.max(1, stageH);
+		const m = 2 * FOV_TAN * (frac - 0.5);
+		const pd = (pitchDeg * Math.PI) / 180;
+		const S = Math.sin(pd), C = Math.cos(pd);
+		const num = C + m * S;
+		const denom = S - m * C;
+		const dz = Math.abs(denom) < 1e-6 ? -altitude : (altitude * num) / denom;
+		const pose = { x: point.x, y: altitude, z: point.z - dz, headingDeg: 0, pitchDeg };
+		const check = projectPosePoint(pose, point.x, point.z, stageW, stageH);
+		if (check.behind || !Number.isFinite(check.x) || !Number.isFinite(check.y)) return null;
+		return {
+			pose,
+			restView: prev?.restView ?? "city",
+			activeView: prev?.activeView ?? "city",
+			free: true,
+		};
+	}
+	function fitCameraForPoints(points: { x: number; z: number }[], stageW: number, stageH: number, rect: { x0: number; y0: number; x1: number; y1: number }, prev: WorldCamera | null): WorldCamera | null {
+		if (!points.length) return null;
+		if (points.length === 1) {
+			// A lone point still needs no wide fit: keep the current camera and let the pin project.
+			return prev ? cloneCamera(prev) : null;
+		}
+		const minX = Math.min(...points.map((p) => p.x)), maxX = Math.max(...points.map((p) => p.x));
+		const minZ = Math.min(...points.map((p) => p.z)), maxZ = Math.max(...points.map((p) => p.z));
+		const cx = (minX + maxX) / 2;
+		const cz = (minZ + maxZ) / 2;
+		const rw = Math.max(60, rect.x1 - rect.x0), rh = Math.max(40, rect.y1 - rect.y0);
+		const pad = Math.min(22, Math.max(10, Math.min(rw, rh) * 0.09));
+		const targetX0 = rect.x0 + pad, targetX1 = rect.x1 - pad;
+		const targetY0 = rect.y0 + pad, targetY1 = rect.y1 - pad;
+		const cyScreen = (rect.y0 + rect.y1) / 2;
+		const headingDeg = 0;
+		const FOV_TAN = Math.tan((46 * Math.PI) / 360);
+		const frac = cyScreen / Math.max(1, stageH);
+		const m = 2 * FOV_TAN * (frac - 0.5);
+		let best: { alt: number; pose: WorldCamera["pose"] } | null = null;
+		// Try a shallow range of downward pitches; the narrow phone strip needs the flatter
+		// top-down-ish pitch to fit the coast's east-west spread under the 3600 m clamp.
+		for (const pitchDeg of [-34, -38, -42, -46, -48, -52, -56, -60]) {
+			const pd = (pitchDeg * Math.PI) / 180;
+			const S = Math.sin(pd), C = Math.cos(pd);
+			const num = C + m * S;
+			const denom = S - m * C;
+			const dzFor = (alt: number) => (Math.abs(denom) < 1e-6 ? -alt : (alt * num) / denom);
+			const fits = (alt: number) => {
+				const pose = { x: cx, y: alt, z: cz - dzFor(alt), headingDeg, pitchDeg };
+				return points.every((p) => {
+					const q = projectPosePoint(pose, p.x, p.z, stageW, stageH);
+					return !q.behind && q.x >= targetX0 && q.x <= targetX1 && q.y >= targetY0 && q.y <= targetY1;
+				});
+			};
+			if (!fits(3600)) continue;
+			let lo = 32, hi = 3600;
+			for (let i = 0; i < 32; i += 1) {
+				const mid = (lo + hi) / 2;
+				if (fits(mid)) hi = mid; else lo = mid;
+			}
+			const alt = Math.min(3600, hi * 1.03);
+			if (!best || alt < best.alt) best = { alt, pose: { x: cx, y: alt, z: cz - dzFor(alt), headingDeg, pitchDeg } };
+		}
+		if (!best) return null;
+		return {
+			pose: best.pose,
+			restView: prev?.restView ?? "city",
+			activeView: prev?.activeView ?? "city",
+			free: true,
+		};
+	}
+	const compareViewActive = () => compareOpen || (isPhone() && phoneTab === "compare");
+	function compareStripRect() {
+		const stage = stageBox();
+		if (isPhone()) {
+			const head = q(".ce__phone-head");
+			const top = head ? head.getBoundingClientRect().top - stage.top : stage.height * 0.3;
+			const strip = Math.max(120, Math.min(stage.height - 80, top));
+			return { x0: 0, y0: 0, x1: stage.width, y1: strip };
+		}
+		const sheet = q("[data-compare-sheet]");
+		const sheetTop = sheet && compareOpen ? sheet.getBoundingClientRect().top - stage.top : 220;
+		const strip = Math.max(120, Math.min(stage.height - 120, sheetTop > 80 ? sheetTop : 220));
+		return { x0: 0, y0: 0, x1: stage.width, y1: strip };
+	}
+	function browseBandRect() {
+		const stage = stageBox();
+		const desktop = window.matchMedia("(min-width: 1024px)").matches;
+		if (desktop) {
+			const subjectRect = q(".ce__subject")?.getBoundingClientRect();
+			const sideRect = root.dataset.side !== "closed" ? sideEl?.getBoundingClientRect() : null;
+			const left = subjectRect ? Math.max(0, subjectRect.right - stage.left) + 14 : 0;
+			const right = sideRect ? Math.min(stage.width, sideRect.left - stage.left) - 14 : stage.width - 14;
+			return { x0: left, y0: 14, x1: Math.max(left + 80, right), y1: stage.height - 14 };
+		}
+		const head = q(".ce__phone-head");
+		const top = head ? head.getBoundingClientRect().top - stage.top : stage.height * 0.4;
+		return { x0: 8, y0: 8, x1: stage.width - 8, y1: Math.max(40, Math.min(stage.height - 40, top - 8)) };
+	}
+	function fitCameraToPicks(rect: { x0: number; y0: number; x1: number; y1: number }, prev: WorldCamera | null): WorldCamera | null {
+		const stage = stageBox();
+		const points: { x: number; z: number }[] = [];
+		for (const slug of picks) {
+			const home = payload.compareHomes[slug];
+			if (!home || home.outsideWorld) continue;
+			const wp = worldPointFor(home);
+			if (wp) points.push(wp);
+		}
+		return fitCameraForPoints(points, stage.width, stage.height, rect, prev);
+	}
+	function enterCompareCamera() {
+		if (!world || !root.classList.contains("is-world-live")) return;
+		// The strip belongs to the picks; the selected listing's popup would sit over it.
+		try { world.update?.({ selection: null }); } catch { /* world owns selection */ }
+		if (!preSheetCamera) preSheetCamera = currentCamera();
+		const prev = currentCamera();
+		const target = fitCameraToPicks(compareStripRect(), prev);
+		if (target) easeCameraTo(target);
+		else updateCompareOverlay();
+	}
+	function leaveCompareCamera() {
+		cancelCameraAnim();
+		if (preSheetCamera) {
+			applyCameraNow(preSheetCamera);
+			preSheetCamera = null;
+		}
+		// Put the selected listing's pin/popup back exactly where it was before compare.
+		if (world && currentSlug && !payload.homes[currentSlug]?.outsideWorld) {
+			// Selection only: `update({view})` would re-frame the listing and overwrite the restored pose.
+			try {
+				if (world.select) world.select(selectionFor(currentSlug), { frame: false });
+				else world.update?.({ selection: selectionFor(currentSlug) });
+			} catch { /* ignore */ }
+		}
+		updateCompareOverlay();
+	}
+	function fitPhoneBrowseCamera() {
+		if (!world || !root.classList.contains("is-world-live") || !isPhone() || phoneTab !== "browse") return null;
+		const rect = browseBandRect();
+		const home = currentSlug ? payload.compareHomes[currentSlug] ?? null : null;
+		const wp = home && !home.outsideWorld ? worldPointFor(home) : null;
+		if (wp) {
+			const stage = stageBox();
+			const target = fitCameraForSinglePoint(wp, stage.width, stage.height, rect, currentCamera());
+			if (target) {
+				easeCameraTo(target);
+				return target;
+			}
+		}
+		if (picks.length >= 2) {
+			const target = fitCameraToPicks(rect, currentCamera());
+			if (target) {
+				easeCameraTo(target);
+				return target;
+			}
+		}
+		return null;
+	}
+	function easeBrowsePicks() {
+		if (!world || !root.classList.contains("is-world-live")) return;
+		if (compareViewActive()) return;
+		if (isPhone()) {
+			fitPhoneBrowseCamera();
+			updateCompareOverlay();
+			return;
+		}
+		if (picks.length >= 2) {
+			if (!pickEaseBaseCamera) pickEaseBaseCamera = currentCamera();
+			const target = fitCameraToPicks(browseBandRect(), currentCamera());
+			if (target) easeCameraTo(target);
+		} else if (pickEaseBaseCamera) {
+			const base = pickEaseBaseCamera;
+			pickEaseBaseCamera = null;
+			easeCameraTo(base);
+		} else {
+			updateCompareOverlay();
+		}
+	}
+	function slotPicked() {
+		for (const el of qa("[data-rail-row]")) {
+			const slug = el.dataset.slug ?? "";
+			const order = pickOrder(slug);
+			el.classList.toggle("is-picked", order !== null);
+			const chk = el.querySelector<HTMLElement>("[data-compare-toggle]");
+			if (chk) {
+				chk.classList.toggle("on", order !== null);
+				chk.setAttribute("aria-pressed", order !== null ? "true" : "false");
+				const title = payload.homes[slug]?.title ?? slug;
+				chk.setAttribute("title", order !== null ? `${es ? "En comparación" : "In compare"} ${order}` : `${es ? "Comparar" : "Compare"} ${title}`);
+				chk.setAttribute("aria-label", order !== null ? `${es ? "En comparación" : "In compare"} ${order}` : `${es ? "Comparar" : "Compare"} ${title}`);
+				const b = chk.querySelector("b");
+				if (b) b.textContent = order !== null ? "✓" : "";
+			}
+		}
+	}
+	function slotTray() {
+		const tray = q("[data-compare-tray]");
+		const railEl = q(".rail");
+		if (!tray) return;
+		const n = picks.length;
+		if (railEl) railEl.classList.toggle("rail--tray", n > 0);
+		tray.hidden = n === 0;
+		const chips = tray.querySelector<HTMLElement>("[data-compare-chips]");
+		if (chips) {
+			chips.innerHTML = picks
+				.map((slug, i) => {
+					const title = payload.compareHomes[slug]?.title ?? slug;
+					return `<span class="chip" title="${esc(title)} — pick ${i + 1}" data-chip="${esc(slug)}"><b>${i + 1}</b><u role="button" tabindex="0" data-compare-chip-remove="${esc(slug)}" aria-label="${esc(compareLabels.removeChip(title))}">×</u></span>`;
+				})
+				.join("");
+		}
+		const hint = tray.querySelector<HTMLElement>("[data-compare-hint]");
+		if (hint) hint.textContent = n < 2 ? compareLabels.pickHint : "";
+		const go = tray.querySelector<HTMLButtonElement>("[data-compare-open]");
+		if (go) {
+			go.disabled = n < 2;
+			go.innerHTML = `${esc(compareLabels.compare)} <span>(${n})</span>`;
+		}
+	}
+	function slotAddControls() {
+		for (const button of qa("[data-compare-add]")) {
+			const slug = button.dataset.compareAdd ?? null;
+			const order = pickOrder(slug);
+			const on = order !== null;
+			button.classList.toggle("on", on);
+			button.setAttribute("aria-pressed", on ? "true" : "false");
+			const b = button.querySelector("b");
+			if (b) b.textContent = on ? "✓" : "";
+			const label = button.querySelector<HTMLElement>("[data-compare-add-label]");
+			if (label) label.textContent = on ? `${payload.detailStrings.compareIn} ✓ ${order}` : payload.detailStrings.compareAdd;
+			const pick = button.querySelector<HTMLElement>("[data-compare-pick]");
+			if (pick) pick.textContent = on ? `${es ? "Elegido" : "Pick"} ${order}` : "";
+		}
+	}
+	function slotPhoneTabs() {
+		const tab = q("[data-phone-compare-tab]");
+		if (tab) {
+			tab.innerHTML = esc(compareLabels.compareN(picks.length)).replace(/\((\d+)\)/, (_, n) => `(<b>${n}</b>)`);
+			tab.classList.toggle("is-off", picks.length < 2);
+			(tab as unknown as HTMLButtonElement).disabled = picks.length < 2;
+			tab.setAttribute("title", picks.length < 2 ? compareLabels.pickHint : "");
+		}
+		for (const btn of qa("[data-phone-tab]")) {
+			const name = btn.dataset.phoneTab;
+			btn.classList.toggle("on", name === phoneTab);
+			btn.setAttribute("aria-selected", name === phoneTab ? "true" : "false");
+		}
+		const comparePanel = q("[data-phone-panel='compare']");
+		if (comparePanel) comparePanel.hidden = !(isPhone() && phoneTab === "compare");
+		const form = q<HTMLFormElement>("[data-explore-filters]");
+		if (form) {
+			let input = form.querySelector<HTMLInputElement>('input[name="compare"]');
+			if (picks.length && !input) {
+				input = document.createElement("input");
+				input.type = "hidden";
+				input.name = "compare";
+				form.appendChild(input);
+			}
+			if (input) {
+				if (picks.length) input.value = picks.join(",");
+				else input.remove();
+			}
+		}
+	}
+	function compareMarksNow(): CompareMarks {
+		return computeCompareMarks({
+			picks,
+			homes: payload.compareHomes,
+			strings: compareLabels,
+			fxSubtitle: payload.compareMarks.fxSubtitle,
+			snapshotTotal: payload.compareSnapshotTotal,
+		});
+	}
+	function applyCompareDiff() {
+		const sheet = q("[data-compare-sheet]");
+		if (!sheet) return;
+		sheet.classList.toggle("is-diff", compareDiff);
+		const diff = sheet.querySelector<HTMLElement>("[data-compare-diff]");
+		if (diff) diff.setAttribute("aria-pressed", compareDiff ? "true" : "false");
+		for (const label of [...sheet.querySelectorAll<HTMLElement>("[data-compare-label]")]) {
+			const key = label.dataset.compareLabel;
+			const same = compareDiff && label.dataset.same === "1";
+			label.hidden = same;
+			for (const cell of [...sheet.querySelectorAll<HTMLElement>(`[data-compare-cell="${CSS.escape(key ?? "")}"]`)]) cell.hidden = same;
+		}
+	}
+	function renderCompareSheet() {
+		const sheet = q("[data-compare-sheet]");
+		if (!sheet) return;
+		const marks = compareMarksNow();
+		sheet.innerHTML = renderCompareSheetBody({
+			picks,
+			homes: payload.compareHomes,
+			strings: compareLabels,
+			marks,
+			fxSubtitle: marks.fxSubtitle,
+			snapshotTotal: payload.compareSnapshotTotal,
+		});
+		applyCompareDiff();
+		const enq = q("[data-compare-enq]");
+		if (enq && !enq.hidden) sheet.classList.add("is-sent");
+		const toast = sheet.querySelector<HTMLElement>("[data-compare-toast]");
+		if (toast && enq && !enq.hidden) toast.textContent = compareLabels.toast(picks.length);
+	}
+	function renderPhoneCompare() {
+		const host = q("[data-phone-compare-body]");
+		if (!host) return;
+		const marks = compareMarksNow();
+		host.innerHTML = renderComparePhoneBody({
+			picks,
+			homes: payload.compareHomes,
+			strings: compareLabels,
+			marks,
+			fxSubtitle: marks.fxSubtitle,
+			snapshotTotal: payload.compareSnapshotTotal,
+			pairIndex: phonePairIndex,
+		});
+		const panel = q("[data-phone-panel='compare']");
+		const enq = q("[data-compare-enq]");
+		if (panel && enq && !enq.hidden) {
+			panel.classList.add("is-sent");
+			const toast = panel.querySelector<HTMLElement>("[data-phone-toast]");
+			if (toast) toast.textContent = compareLabels.toast(picks.length);
+		}
+	}
+	function fit2d(points: { x: number; y: number }[], rect: { x0: number; y0: number; x1: number; y1: number }) {
+		if (!points.length) return points;
+		const minX = Math.min(...points.map((p) => p.x)), maxX = Math.max(...points.map((p) => p.x));
+		const minY = Math.min(...points.map((p) => p.y)), maxY = Math.max(...points.map((p) => p.y));
+		const bw = Math.max(1, maxX - minX), bh = Math.max(1, maxY - minY);
+		const rw = Math.max(40, rect.x1 - rect.x0), rh = Math.max(40, rect.y1 - rect.y0);
+		const pad = 26;
+		const scale = Math.min((rw - pad * 2) / bw, (rh - pad * 2) / bh);
+		const cx = (minX + maxX) / 2, cy = (minY + maxY) / 2;
+		const tx = (rect.x0 + rect.x1) / 2, ty = (rect.y0 + rect.y1) / 2;
+		return points.map((p) => ({ x: tx + (p.x - cx) * scale, y: ty + (p.y - cy) * scale }));
+	}
+	function updateCompareOverlay() {
+		const pinsEl = q("[data-compare-pins]");
+		const busEl = root.querySelector<SVGSVGElement>("[data-compare-bus]");
+		if (!pinsEl) return;
+		if (compareOpen) hideLeader("off");
+		const stage = stageBox();
+		const live = root.classList.contains("is-world-live") && Boolean(world?.projectGround);
+		const entries = picks
+			.map((slug, i) => ({ slug, order: i + 1, home: payload.compareHomes[slug] }))
+			.filter((entry): entry is { slug: string; order: number; home: CompareHome } => Boolean(entry.home && !entry.home.outsideWorld));
+		if (!entries.length) {
+			pinsEl.innerHTML = "";
+			pinsEl.hidden = true;
+			if (busEl) busEl.innerHTML = "";
+			return;
+		}
+		let points: { slug: string; order: number; home: CompareHome; x: number; y: number }[] = [];
+		if (live && world?.projectGround) {
+			for (const entry of entries) {
+				const wp = worldPointFor(entry.home);
+				if (!wp) continue;
+				let pt: { x: number; y: number; behind?: boolean } | null = null;
+				try { pt = world.projectGround(wp.x, wp.z, 0); } catch { pt = null; }
+				if (pt && !pt.behind && Number.isFinite(pt.x) && Number.isFinite(pt.y)) {
+					points.push({ ...entry, x: pt.x, y: pt.y });
+				} else {
+					const mp = payload.markerPoints[entry.slug];
+					if (mp) points.push({ ...entry, x: (mp.x / 100) * stage.width, y: (mp.y / 100) * stage.height });
+				}
+			}
+		} else {
+			const raw = entries
+				.map((entry) => {
+					const mp = payload.markerPoints[entry.slug];
+					return mp ? { ...entry, x: (mp.x / 100) * stage.width, y: (mp.y / 100) * stage.height } : null;
+				})
+				.filter((entry): entry is { slug: string; order: number; home: CompareHome; x: number; y: number } => Boolean(entry));
+			const rect = compareOpen || (isPhone() && picks.length >= 2) ? compareStripRect() : null;
+			let fitted = raw;
+			if (rect && raw.length > 1) {
+				const fp = fit2d(raw.map((p) => ({ x: p.x, y: p.y })), rect);
+				fitted = raw.map((p, i) => ({ ...p, x: fp[i]!.x, y: fp[i]!.y }));
+			}
+			points = fitted;
+		}
+		if (!points.length) {
+			pinsEl.innerHTML = "";
+			pinsEl.hidden = true;
+			if (busEl) busEl.innerHTML = "";
+			return;
+		}
+		pinsEl.hidden = false;
+		pinsEl.innerHTML = points
+			.map((p) => `<button class="pin" type="button" data-compare-pin="${esc(p.slug)}" data-slug="${esc(p.slug)}" data-pick="${p.order}" style="left:${p.x.toFixed(1)}px;top:${p.y.toFixed(1)}px" title="${esc(p.home.title)} — ${p.order}">${p.order}</button>`)
+			.join("");
+		const sheet = q("[data-compare-sheet]");
+		const lits = sheet ? [...sheet.querySelectorAll<HTMLElement>("[data-compare-lit]")] : [];
+		for (const lit of lits) lit.style.display = "none";
+		if (busEl) {
+			busEl.innerHTML = "";
+			if (compareOpen && !isPhone() && sheet) {
+				const sheetRect = sheet.getBoundingClientRect();
+				const stripH = Math.max(120, sheetRect.top - stage.top);
+				const cols = new Map<string, number>();
+				for (const head of [...sheet.querySelectorAll<HTMLElement>(".cmp-head[data-compare-col]")]) {
+					const slug = head.dataset.compareCol ?? "";
+					const r = head.getBoundingClientRect();
+					cols.set(slug, r.left + r.width / 2 - stage.left);
+				}
+				const bounded = points.filter((p) => cols.has(p.slug));
+				const sorted = [...bounded].sort((a, b) => a.y - b.y || a.order - b.order);
+				let prevLane = 0;
+				const lanes = new Map<string, number>();
+				for (const p of sorted) {
+					const wanted = Math.max(prevLane + 8, Math.round(p.y + 5));
+					const lane = Math.min(Math.max(8, stripH - 4), wanted);
+					lanes.set(p.slug, lane);
+					prevLane = lane;
+				}
+				busEl.setAttribute("viewBox", `0 0 ${stage.width.toFixed(1)} ${stripH.toFixed(1)}`);
+				busEl.style.width = `${stage.width}px`;
+				busEl.style.height = `${stripH}px`;
+				busEl.innerHTML = bounded
+					.map((p) => {
+						const colX = cols.get(p.slug)!;
+						const lane = lanes.get(p.slug) ?? Math.min(stripH - 4, p.y + 6);
+						const pts = `${p.x.toFixed(1)},${p.y.toFixed(1)} ${p.x.toFixed(1)},${lane.toFixed(1)} ${colX.toFixed(1)},${lane.toFixed(1)} ${colX.toFixed(1)},${stripH.toFixed(1)}`;
+						return `<polyline points="${pts}" data-compare-bus-line="${esc(p.slug)}"></polyline>`;
+					})
+					.join("");
+				lits.forEach((lit, i) => {
+					const slug = picks[i];
+					const x = slug ? cols.get(slug) : undefined;
+					if (x === undefined) { lit.style.display = "none"; return; }
+					lit.style.display = "block";
+					lit.style.left = `${x - stage.left - 14}px`;
+				});
+			}
+		}
+	}
+	let overlayFrame = 0;
+	function scheduleCompareOverlay() {
+		if (overlayFrame) return;
+		overlayFrame = window.requestAnimationFrame(() => {
+			overlayFrame = 0;
+			updateCompareOverlay();
+		});
+	}
+	function syncPickedSelected() {
+		root.dataset.pickedSelected = currentSlug && pickOrder(currentSlug) !== null ? "true" : "false";
+	}
+	function syncCompareUI() {
+		root.dataset.compareCount = String(picks.length);
+		syncPickedSelected();
+		slotPicked();
+		slotTray();
+		slotAddControls();
+		slotPhoneTabs();
+		renderCompareSheet();
+		renderPhoneCompare();
+		scheduleCompareOverlay();
+	}
+	function compareUrlPatch(): string {
+		return makeHref({ compare: picks.length ? picks.join(",") : null });
+	}
+	function pushHistoryWithCompare(push: boolean) {
+		const desired = compareUrlPatch();
+		const current = `${location.pathname}${location.search}`.replace(/%2C/gi, ",");
+		if (desired !== current) {
+			savePose();
+			if (push) history.pushState({ atlasExplore: { slug: currentSlug, pose, picks: [...picks], compareOpen, key: desired } }, "", desired);
+			else history.replaceState({ ...(history.state ?? {}), atlasExplore: { slug: currentSlug, pose, picks: [...picks], compareOpen, key: desired } }, "", desired);
+		} else {
+			pushHistoryState(currentSlug);
+		}
+	}
+	function applyPicks(next: string[], opts: { push?: boolean; fromPop?: boolean; keepCamera?: boolean } = {}) {
+		const clean: string[] = [];
+		for (const slug of next) {
+			if (!payload.compareHomes[slug]) continue;
+			if (!clean.includes(slug) && clean.length < 4) clean.push(slug);
+		}
+		const changed = clean.join(",") !== picks.join(",");
+		picks = clean;
+		phonePairIndex = Math.max(0, Math.min(phonePairIndex, Math.max(0, Math.ceil(picks.length / 2) - 1)));
+		if (picks.length < 2) {
+			if (compareOpen) setCompareOpen(false, { restoreFocus: false });
+			if (isPhone() && phoneTab === "compare") setPhoneTab(currentSlug ? "detail" : "browse", { restoreCamera: false, skipCameraEnter: true });
+		}
+		syncCompareUI();
+		if (!opts.fromPop) pushHistoryWithCompare(opts.push !== false);
+		if (changed && !opts.fromPop && !opts.keepCamera) {
+			if (compareViewActive()) enterCompareCamera();
+			else easeBrowsePicks();
+		}
+	}
+	function togglePick(slug: string) {
+		if (!payload.compareHomes[slug]) return;
+		if (picks.includes(slug)) applyPicks(picks.filter((entry) => entry !== slug), { push: true });
+		else if (picks.length >= 4) announce(es ? "Máximo 4 para comparar" : "Up to 4 to compare");
+		else applyPicks([...picks, slug], { push: true });
+	}
+	function setPhoneTab(tab: "browse" | "detail" | "compare", opts: { restoreCamera?: boolean; skipCameraEnter?: boolean } = {}) {
+		if (tab === "compare" && picks.length < 2) return;
+		const wasCompare = phoneTab === "compare";
+		const wasActive = compareViewActive();
+		phoneTab = tab;
+		root.dataset.phoneTab = tab;
+		if (isPhone()) pushHistoryState(currentSlug);
+		slotPhoneTabs();
+		renderPhoneCompare();
+		if (tab === "compare") {
+			phonePairIndex = Math.max(0, Math.min(phonePairIndex, Math.max(0, Math.ceil(picks.length / 2) - 1)));
+			if (!wasActive && !opts.skipCameraEnter) enterCompareCamera();
+		} else if (wasCompare && opts.restoreCamera !== false) {
+			leaveCompareCamera();
+		}
+		if (tab === "browse" && isPhone() && !opts.skipCameraEnter && !compareViewActive()) fitPhoneBrowseCamera();
+		scheduleCompareOverlay();
+		scheduleLeader();
+	}
+	function setCompareOpen(open: boolean, opts: { opener?: HTMLElement | null; restoreFocus?: boolean } = {}) {
+		if (open) {
+			if (picks.length < 2) return;
+			if (isPhone()) {
+				setPhoneTab("compare");
+				return;
+			}
+			if (compareOpen) return;
+			compareOpener = opts.opener ?? (document.activeElement as HTMLElement | null);
+			compareOpen = true;
+			root.dataset.compare = "open";
+			pushHistoryState(currentSlug);
+			renderCompareSheet();
+			enterCompareCamera();
+			scheduleCompareOverlay();
+			const closeBtn = q<HTMLElement>("[data-compare-close]");
+			closeBtn?.focus({ preventScroll: true });
+			updateCompareOverlay();
+			return;
+		}
+		if (!compareOpen) {
+			if (isPhone() && phoneTab === "compare") setPhoneTab(currentSlug ? "detail" : "browse");
+			return;
+		}
+		compareOpen = false;
+		root.dataset.compare = "closed";
+		pushHistoryState(currentSlug);
+		leaveCompareCamera();
+		scheduleCompareOverlay();
+		if (opts.restoreFocus !== false) {
+			const target = compareOpener && document.contains(compareOpener) ? compareOpener : q<HTMLElement>("[data-compare-open]");
+			// The rail/panel visibility is restored by the data-compare switch above; flush style
+			// before focusing so the opener is focusable in the same task.
+			root.getBoundingClientRect();
+			target?.focus?.({ preventScroll: true });
+		}
+		compareOpener = null;
+		scheduleLeader();
+	}
+	function openCompareEnquiry() {
+		const enq = q("[data-compare-enq]");
+		if (!enq) return;
+		enq.hidden = false;
+		root.classList.add("is-enq-open");
+		const title = enq.querySelector<HTMLElement>("[data-compare-enq-title]");
+		if (title) title.textContent = compareLabels.askTitle(picks.length);
+		const list = enq.querySelector<HTMLElement>("[data-compare-enq-picks]");
+		if (list) {
+			list.innerHTML = picks.map((slug, i) => `<li data-enq-pick="${esc(slug)}">${i + 1} ${esc(payload.compareHomes[slug]?.title ?? slug)}</li>`).join("");
+		}
+		const message = compareLabels.toast(picks.length);
+		const sheet = q("[data-compare-sheet]");
+		if (sheet) {
+			sheet.classList.add("is-sent");
+			const toast = sheet.querySelector<HTMLElement>("[data-compare-toast]");
+			if (toast) toast.textContent = message;
+		}
+		const panel = q("[data-phone-panel='compare']");
+		if (panel) {
+			panel.classList.add("is-sent");
+			const toast = panel.querySelector<HTMLElement>("[data-phone-toast]");
+			if (toast) toast.textContent = message;
+		}
+		const form = enq.querySelector<HTMLFormElement>("[data-enquiry-form]");
+		if (form) {
+			let pickInput = form.querySelector<HTMLInputElement>('input[name="picks"]');
+			if (!pickInput) {
+				pickInput = document.createElement("input");
+				pickInput.type = "hidden";
+				pickInput.name = "picks";
+				form.appendChild(pickInput);
+			}
+			pickInput.value = picks.join(",");
+		}
+		const input = enq.querySelector<HTMLInputElement>('input[name="email"]');
+		input?.focus({ preventScroll: true });
+	}
+	function closeCompareEnquiry() {
+		const enq = q("[data-compare-enq]");
+		if (!enq) return;
+		enq.hidden = true;
+		root.classList.remove("is-enq-open");
+		q("[data-compare-sheet]")?.classList.remove("is-sent");
+		q("[data-phone-panel='compare']")?.classList.remove("is-sent");
+		if (compareOpen) q<HTMLElement>("[data-compare-ask]")?.focus?.({ preventScroll: true });
+		else if (isPhone() && phoneTab === "compare") q<HTMLElement>("[data-phone-ask]")?.focus?.({ preventScroll: true });
+	}
+	function sortRail(sort: string) {
+		if (!payload.rail) return;
+		const rail = payload.rail;
+		const ranked = [...rail.ranked];
+		const num = (value: number | null | undefined) => (typeof value === "number" && Number.isFinite(value) ? value : Number.POSITIVE_INFINITY);
+		if (sort === "area") ranked.sort((a, b) => num(payload.compareHomes[a.slug]?.perAreaNumber) - num(payload.compareHomes[b.slug]?.perAreaNumber));
+		else if (sort === "price") ranked.sort((a, b) => num(payload.homes[a.slug]?.askUsd) - num(payload.homes[b.slug]?.askUsd));
+		else if (sort === "delivery") {
+			ranked.sort((a, b) => {
+				const da = payload.compareHomes[a.slug], db = payload.compareHomes[b.slug];
+				const daDel = da?.delivered ? 0 : 1, dbDel = db?.delivered ? 0 : 1;
+				if (daDel !== dbDel) return daDel - dbDel;
+				const ta = da?.deliveryDate ? Date.parse(da.deliveryDate) : NaN;
+				const tb = db?.deliveryDate ? Date.parse(db.deliveryDate) : NaN;
+				return (Number.isFinite(ta) ? ta : Number.POSITIVE_INFINITY) - (Number.isFinite(tb) ? tb : Number.POSITIVE_INFINITY);
+			});
+		} else if (sort === "beds") {
+			const minBeds = (slug: string) => {
+				const label = payload.compareHomes[slug]?.bedsLabel ?? "";
+				const m = /(\d+)/.exec(label);
+				return m ? Number(m[1]) : Number.POSITIVE_INFINITY;
+			};
+			ranked.sort((a, b) => minBeds(a.slug) - minBeds(b.slug));
+		}
+		const rowsEl = q("[data-rail-rows]");
+		if (rowsEl) rowsEl.innerHTML = railRowsHtml({ ...rail, ranked }, payload.locale, currentSlug);
+		slotPicked();
+		const sortLabel = q("[data-rail-sort-label]");
+		if (sortLabel) {
+			const arrows: Record<string, [string, string]> = {
+				price: ["Price ↑", "Precio ↑"],
+				area: ["Price / m² ↑", "Precio / m² ↑"],
+				delivery: ["Delivery ↑", "Entrega ↑"],
+				beds: ["Bedrooms ↑", "Recámaras ↑"],
+			};
+			sortLabel.textContent = arrows[sort]?.[es ? 1 : 0] ?? arrows.price[es ? 1 : 0]!;
+		}
 	}
 
 	/* ---------- responsive phone sheet (progressive disclosure) ---------- */
@@ -418,7 +1212,7 @@ export function initExplore() {
 			if (value === null) url.searchParams.delete(key);
 			else url.searchParams.set(key, value);
 		}
-		return `${url.pathname}${url.search}`;
+		return `${url.pathname}${url.search}`.replace(/%2C/gi, ",");
 	}
 
 	function subjectHtml(ctx: ReturnType<typeof activeContext>): string {
@@ -466,6 +1260,7 @@ export function initExplore() {
 			<p class="ce__subject-note ca-mono" data-subject-price-note>${priceNote}</p>
 			${home.priceSecondary ? `<p class="ce__subject-note ca-mono" data-subject-price-secondary>${esc(home.priceSecondary)}</p>` : ""}
 			${home.unavailableReason ? `<p class="ce__subject-note ce__warn ca-mono" data-subject-unavailable>${esc(home.unavailableReason)}</p>` : ""}
+			${home.outsideWorld ? `<p class="ce__subject-note ce__warn ca-mono" data-subject-outside>${esc(compareLabels.outside)}</p>` : ""}
 			${home.noCoords ? `<p class="ce__subject-note ce__warn ca-mono" data-subject-nocoords>${esc(home.noCoordsLabel)}</p>` : ""}
 			<p class="ce__subject-note ca-mono" data-location-precision="unknown" data-subject-precision>${esc(strings.precisionNote ?? "")}</p>
 		</div>
@@ -624,6 +1419,7 @@ export function initExplore() {
 		if (state === "off") leader.edge.hidden = true;
 	}
 	function updateLeader() {
+		if (compareViewActive()) { hideLeader("off"); return; }
 		const info = lastPin;
 		if (!currentSlug || !info || !info.visible || info.x === null || info.y === null) {
 			hideLeader("off");
@@ -639,8 +1435,12 @@ export function initExplore() {
 		if (!inBand) {
 			// The ground point is off-screen (or under a panel): an indicator at the edge of the open
 			// world points to it, and the leader line steps aside.
+			const isWide = window.matchMedia("(min-width: 1024px)").matches;
+			const phoneHead = !isWide ? q(".ce__phone-head")?.getBoundingClientRect() ?? null : null;
+			const edgeTop = band.top;
+			const edgeBottom = phoneHead && phoneHead.top > band.top + 40 ? phoneHead.top : band.bottom;
 			const cx = (band.left + band.right) / 2;
-			const cy = (band.top + band.bottom) / 2;
+			const cy = (edgeTop + edgeBottom) / 2;
 			let dx = px - cx;
 			let dy = py - cy;
 			if (info.behind) {
@@ -649,8 +1449,8 @@ export function initExplore() {
 			}
 			if (Math.abs(dx) < 1 && Math.abs(dy) < 1) dy = 1;
 			const halfW = (band.right - band.left) / 2 - 34;
-			const halfH = (band.bottom - band.top) / 2 - 30;
-			const k = Math.min(halfW / Math.max(Math.abs(dx), 0.001), halfH / Math.max(Math.abs(dy), 0.001));
+			const halfH = (edgeBottom - edgeTop) / 2 - 18;
+			const k = Math.min(halfW / Math.max(Math.abs(dx), 0.001), Math.max(4, halfH) / Math.max(Math.abs(dy), 0.001));
 			const ex = cx + dx * k;
 			const ey = cy + dy * k;
 			const home = payload.homes[currentSlug];
@@ -707,18 +1507,21 @@ export function initExplore() {
 		} else {
 			const subject = q(".ce__ui");
 			const header = sheetToggle && !sheetToggle.hidden ? sheetToggle.getBoundingClientRect() : null;
+			const phoneHead = q(".ce__phone-head")?.getBoundingClientRect() ?? null;
 			if (sheetCollapsed || !subject || !header || !header.width) {
 				hideLeader("off");
 				return;
 			}
 			const sr = subject.getBoundingClientRect();
+			const sheetTop = phoneHead && phoneHead.height ? phoneHead.top : sr.top;
 			// Land a little towards the middle of the sheet so the trace always has a rise and a drop.
 			const mid = (sr.left + sr.right) / 2;
 			const lit = unit * 2;
 			const tx = Math.max(sr.left + lit + unit, Math.min(sr.right - lit - unit, px + (px < mid ? 8 : -8) * unit));
 			ax = half(tx) - rootRect.left;
-			ay = Math.round(sr.top) + 0.5 - rootRect.top;
+			ay = Math.round(sheetTop) + 0.5 - rootRect.top;
 			span = [ax - lit, ax + lit];
+			root.style.setProperty("--leader-y", `${Math.round(sheetTop - rootRect.top)}px`);
 		}
 		const x1 = px - rootRect.left;
 		const y1 = py - rootRect.top;
@@ -908,7 +1711,7 @@ export function initExplore() {
 		box.querySelector<HTMLElement>("[data-lb-close]")?.focus({ preventScroll: true });
 	}
 
-	function applySelection(slug: string | null, options: { push?: boolean; fromPop?: boolean; restore?: Pose | null } = {}) {
+	function applySelection(slug: string | null, options: { push?: boolean; fromPop?: boolean; restore?: Pose | null; revealRow?: boolean; revealDetail?: boolean } = {}) {
 		const valid = slug && payload.homes[slug] ? slug : null;
 		const changed = valid !== currentSlug;
 		if (changed && !options.fromPop && !options.push) {
@@ -918,6 +1721,7 @@ export function initExplore() {
 		const ctx = activeContext(valid);
 		root.dataset.selected = valid ?? "";
 		root.dataset.depth = ctx.depth;
+		syncPickedSelected();
 		if (subjectBodyEl) subjectBodyEl.innerHTML = subjectHtml(ctx);
 		const compare = compareRowsHtml(ctx);
 		if (compareRowsEl) compareRowsEl.innerHTML = compare.rows;
@@ -928,10 +1732,11 @@ export function initExplore() {
 		// Level 3: the listing's full detail replaces the listings list in the side panel.
 		const detail = valid ? payload.details[valid] ?? null : null;
 		if (detailEl) {
-			detailEl.innerHTML = detail ? renderListingDetail(detail, payload.detailStrings) : "";
+			detailEl.innerHTML = detail ? renderListingDetail(detail, payload.detailStrings, pickOrder(valid)) : "";
 			fitPhotoRatios();
 			detailEl.hidden = !detail;
 		}
+		slotAddControls();
 		if (browserEl) browserEl.hidden = Boolean(detail);
 		if (!detail) hideLeader("off");
 		scheduleLeader();
@@ -940,6 +1745,19 @@ export function initExplore() {
 			card.classList.toggle("is-selected", selected);
 			if (selected) card.setAttribute("aria-current", "true");
 			else card.removeAttribute("aria-current");
+		}
+		for (const railRow of qa("[data-rail-row]")) {
+			const selected = railRow.dataset.slug === valid;
+			railRow.classList.toggle("is-sel", selected);
+			if (selected && options.revealRow) {
+				const scroller = q("[data-rail-rows]");
+				if (scroller) {
+					const top = railRow.offsetTop;
+					const bottom = top + railRow.offsetHeight;
+					if (top < scroller.scrollTop + 4) scroller.scrollTop = Math.max(0, top - 4);
+					else if (bottom > scroller.scrollTop + scroller.clientHeight - 4) scroller.scrollTop = bottom - scroller.clientHeight + 4;
+				}
+			}
 		}
 		const geo = q("[data-explore-geo]");
 		if (geo) {
@@ -952,12 +1770,18 @@ export function initExplore() {
 		const desired = makeHref({ dev: valid, property: null, selected: null });
 		if (options.push && `${location.pathname}${location.search}` !== desired) {
 			savePose();
-			history.pushState({ atlasExplore: { slug: valid, pose, key: desired } }, "", desired);
+			history.pushState({ atlasExplore: { slug: valid, pose, picks: [...picks], compareOpen, key: desired } }, "", desired);
 		} else if (!options.fromPop) {
 			pushHistoryState(valid);
 		}
 		if (world && (changed || options.restore)) {
-			syncWorldSelection(valid, { frame: changed && !options.fromPop, restore: options.restore ?? null });
+			const home = valid ? payload.homes[valid] ?? null : null;
+			if (home?.outsideWorld) {
+				// Outside the packaged region: no pin and no camera move (never clamp to a corner).
+				try { world.update?.({ selection: null }); } catch { /* world owns selection */ }
+			} else {
+				syncWorldSelection(valid, { frame: changed && !options.fromPop, restore: options.restore ?? null });
+			}
 		}
 		if (options.restore) {
 			pose = options.restore;
@@ -966,9 +1790,13 @@ export function initExplore() {
 			pushHistoryState(valid);
 		}
 		updateSheetSummary(valid);
+		if (valid) updateMarker(valid);
+		scheduleCompareOverlay();
 		if (changed && !options.fromPop) {
 			// Reveal the selected subject's detail instead of leaving it behind a collapsed panel.
 			if (valid) revealDetail({ focus: false });
+			if (isPhone() && valid) setPhoneTab("detail", { skipCameraEnter: true });
+			else if (isPhone() && !valid && phoneTab === "detail") setPhoneTab("browse", { restoreCamera: false });
 			if (sheetCollapsed) setSheetCollapsed(false);
 			// Keep the selected subject visible on small screens without jumping the whole page.
 			if (window.matchMedia("(max-width: 1023px)").matches && subjectEl) subjectEl.scrollIntoView({ block: "start", behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
@@ -1045,6 +1873,11 @@ export function initExplore() {
 			hideWorldError();
 			setWorldButton(true, openWorldText());
 			setFallbackHidden(true);
+			// The first usable frame is enough to frame the compare strip. Do not wait for all
+			// scenery sectors to finish; the opening redirects into the strip now.
+			if (compareViewActive()) enterCompareCamera();
+			else if (picks.length >= 2 && !isPhone()) easeBrowsePicks();
+			scheduleCompareOverlay();
 		} else if (event.type === "opening-start") {
 			root.dataset.opening = "running";
 			root.classList.add("is-opening");
@@ -1094,6 +1927,7 @@ export function initExplore() {
 				pose = event.camera;
 				savePose();
 				pushHistoryState(currentSlug);
+				if (compareViewActive() || picks.length >= 2) scheduleCompareOverlay();
 			}
 		} else if (event.type === "pinscreen") {
 			lastPin = {
@@ -1110,7 +1944,8 @@ export function initExplore() {
 			// A pin in the world was clicked: select the same listing in the panel.
 			const slug = typeof event.slug === "string" ? event.slug : null;
 			if (slug && payload.homes[slug]) {
-				if (slug !== currentSlug) applySelection(slug, { push: true });
+				if (slug !== currentSlug) applySelection(slug, { push: true, revealRow: true });
+				else { for (const railRow of qa("[data-rail-row]")) { const sel = railRow.dataset.slug === slug; railRow.classList.toggle("is-sel", sel); } }
 				revealDetail({ focus: false });
 				announce(`${payload.homes[slug].title} · ${strings.selectedWord ?? (es ? "Seleccionado" : "Selected")}`);
 			}
@@ -1118,12 +1953,12 @@ export function initExplore() {
 			// The popup's "View data" link: open that listing's data in the panel (no page jump).
 			const slug = typeof event.slug === "string" ? event.slug : currentSlug;
 			if (slug && payload.homes[slug]) {
-				if (slug !== currentSlug) applySelection(slug, { push: true });
+				if (slug !== currentSlug) applySelection(slug, { push: true, revealRow: true });
 				revealDetail({ focus: true });
 			}
 		} else if (event.type === "selectionchange" && event.source !== "api") {
 			const next = (event.selection as WorldSelection | null)?.slug ?? (event.selection as WorldSelection | null)?.id ?? null;
-			if (next && payload.homes[next] && next !== currentSlug) applySelection(next, { push: true });
+			if (next && payload.homes[next] && next !== currentSlug) applySelection(next, { push: true, revealRow: true });
 		}
 	}
 
@@ -1179,6 +2014,7 @@ export function initExplore() {
 			const restoreForMount = liveRestore;
 			const mountSlug = currentSlug;
 			const realPins: WorldPin[] = payload.worldListings
+				.filter((listing) => !listing.outsideWorld)
 				.filter((listing): listing is typeof listing & { lat: number; lng: number } => typeof listing.lat === "number" && Number.isFinite(listing.lat) && typeof listing.lng === "number" && Number.isFinite(listing.lng))
 				.map((listing) => ({ id: listing.slug, slug: listing.slug, name: listing.title, lng: listing.lng, lat: listing.lat }));
 			const mountOptions: Record<string, unknown> = {
@@ -1234,6 +2070,10 @@ export function initExplore() {
 			}
 			liveRestore = null;
 			worldBusy = false;
+			if (compareViewActive()) enterCompareCamera();
+			else if (picks.length >= 2) easeBrowsePicks();
+			scheduleCompareOverlay();
+			scheduleLeader();
 		} catch (error) {
 			worldBusy = false;
 			root.classList.remove("is-world-live");
@@ -1303,6 +2143,130 @@ export function initExplore() {
 	root.addEventListener("click", (event) => {
 		const target = event.target as HTMLElement | null;
 		if (!target) return;
+		const phoneTabBtn = target.closest<HTMLElement>("button[data-phone-tab]");
+		if (phoneTabBtn) {
+			event.preventDefault();
+			const name = phoneTabBtn.dataset.phoneTab as "browse" | "detail" | "compare" | undefined;
+			if (name) setPhoneTab(name);
+			return;
+		}
+		const compareAdd = target.closest<HTMLElement>("[data-compare-add]");
+		if (compareAdd) {
+			event.preventDefault();
+			event.stopPropagation();
+			const slug = compareAdd.dataset.compareAdd;
+			if (slug) togglePick(slug);
+			return;
+		}
+		const compareToggle = target.closest<HTMLElement>("[data-compare-toggle]");
+		if (compareToggle) {
+			event.preventDefault();
+			event.stopPropagation();
+			const slug = compareToggle.dataset.compareToggle;
+			if (slug) togglePick(slug);
+			return;
+		}
+		const chipRemove = target.closest<HTMLElement>("[data-compare-chip-remove]");
+		if (chipRemove) {
+			event.preventDefault();
+			event.stopPropagation();
+			const slug = chipRemove.dataset.compareChipRemove;
+			if (slug) applyPicks(picks.filter((entry) => entry !== slug), { push: true });
+			return;
+		}
+		const compareOpenBtn = target.closest<HTMLElement>("[data-compare-open]");
+		if (compareOpenBtn) {
+			event.preventDefault();
+			if (picks.length >= 2) setCompareOpen(true, { opener: compareOpenBtn });
+			return;
+		}
+		const compareCloseBtn = target.closest<HTMLElement>("[data-compare-close]");
+		if (compareCloseBtn) {
+			event.preventDefault();
+			setCompareOpen(false);
+			return;
+		}
+		const compareDiffBtn = target.closest<HTMLElement>("[data-compare-diff]");
+		if (compareDiffBtn) {
+			event.preventDefault();
+			compareDiff = !compareDiff;
+			applyCompareDiff();
+			return;
+		}
+		const compareRemoveBtn = target.closest<HTMLElement>("[data-compare-remove]");
+		if (compareRemoveBtn) {
+			event.preventDefault();
+			const slug = compareRemoveBtn.dataset.compareRemove;
+			if (slug) applyPicks(picks.filter((entry) => entry !== slug), { push: true });
+			return;
+		}
+		const compareListing = target.closest<HTMLAnchorElement>("[data-compare-open-listing]");
+		if (compareListing) {
+			event.preventDefault();
+			const col = compareListing.closest<HTMLElement>("[data-compare-col]");
+			const slug = col?.dataset.compareCol ?? null;
+			if (compareOpen) setCompareOpen(false, { restoreFocus: false });
+			else if (isPhone() && phoneTab === "compare") setPhoneTab("browse", { restoreCamera: false, skipCameraEnter: true });
+			if (slug && payload.homes[slug]) {
+				applySelection(slug, { push: true, revealRow: true });
+				revealDetail({ focus: false });
+			}
+			return;
+		}
+		const comparePin = target.closest<HTMLElement>("[data-compare-pin]");
+		if (comparePin) {
+			event.preventDefault();
+			const slug = comparePin.dataset.comparePin;
+			if (compareOpen) setCompareOpen(false, { restoreFocus: false });
+			else if (isPhone() && phoneTab === "compare") setPhoneTab("browse", { restoreCamera: false, skipCameraEnter: true });
+			if (slug && payload.homes[slug]) {
+				applySelection(slug, { push: true, revealRow: true });
+				revealDetail({ focus: false });
+			}
+			return;
+		}
+		const askBtn = target.closest<HTMLElement>("[data-compare-ask], [data-phone-ask]");
+		if (askBtn) {
+			event.preventDefault();
+			openCompareEnquiry();
+			return;
+		}
+		const enqClose = target.closest<HTMLElement>("[data-compare-enq-close]");
+		if (enqClose) {
+			event.preventDefault();
+			closeCompareEnquiry();
+			return;
+		}
+		if (target.closest("[data-compare-enq]") && target.classList.contains("ce__enq")) {
+			closeCompareEnquiry();
+			return;
+		}
+		const phonePrev = target.closest<HTMLElement>("[data-phone-prev]");
+		if (phonePrev) {
+			event.preventDefault();
+			phonePairIndex = Math.max(0, phonePairIndex - 1);
+			renderPhoneCompare();
+			return;
+		}
+		const phoneNext = target.closest<HTMLElement>("[data-phone-next]");
+		if (phoneNext) {
+			event.preventDefault();
+			const pages = Math.max(1, Math.ceil(picks.length / 2));
+			phonePairIndex = Math.min(pages - 1, phonePairIndex + 1);
+			renderPhoneCompare();
+			return;
+		}
+		const railSelect = target.closest<HTMLAnchorElement>("[data-rail-select]");
+		if (railSelect) {
+			if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+			const slug = railSelect.dataset.railSelect;
+			if (!slug || !payload.homes[slug]) return;
+			event.preventDefault();
+			applySelection(slug, { push: true });
+			if (isPhone()) setPhoneTab("detail", { skipCameraEnter: true });
+			announce(`${payload.homes[slug].title} · ${strings.selectedWord ?? (es ? "Seleccionado" : "Selected")}`);
+			return;
+		}
 		const lightboxOpen = target.closest<HTMLElement>("[data-lightbox-open]");
 		if (lightboxOpen) {
 			event.preventDefault();
@@ -1378,7 +2342,8 @@ export function initExplore() {
 	}
 	window.addEventListener("popstate", () => {
 		const url = new URL(location.href);
-		if (!url.pathname.replace(/\/+$/, "").match(/\/explore$/)) return;
+		const popPath = url.pathname.replace(/\/+$/, "") || "/";
+		if (!/^\/(es\/)?explore$/.test(popPath) && popPath !== "/" && popPath !== "/es") return;
 		if (!historyFiltersMatch(url)) {
 			// A history entry with different filters needs its own SSR view; re-render honestly.
 			location.reload();
@@ -1387,7 +2352,7 @@ export function initExplore() {
 		const params = url.searchParams;
 		const slug = params.get("dev") ?? params.get("property");
 		const valid = slug && payload.homes[slug] ? slug : null;
-		const state = history.state as { atlasExplore?: { pose?: unknown; key?: string } } | null;
+		const state = history.state as { atlasExplore?: { pose?: unknown; key?: string; picks?: string[]; compareOpen?: boolean } } | null;
 		const stored = readStorage<Record<string, Pose>>(POSE_KEY, {})[urlKey()] ?? null;
 		const restored = isCamera(state?.atlasExplore?.pose) && state?.atlasExplore?.key === urlKey()
 			? state.atlasExplore.pose
@@ -1396,6 +2361,16 @@ export function initExplore() {
 				: null;
 		liveRestore = restored;
 		applySelection(valid, { fromPop: true, restore: restored });
+		const requested = (params.get("compare") ?? "").split(",").map((entry) => entry.trim()).filter(Boolean);
+		const nextPicks: string[] = [];
+		for (const entry of requested) if (payload.compareHomes[entry] && !nextPicks.includes(entry) && nextPicks.length < 4) nextPicks.push(entry);
+		const openState = typeof state?.atlasExplore?.compareOpen === "boolean" ? state.atlasExplore.compareOpen : compareOpen;
+		applyPicks(nextPicks, { fromPop: true, keepCamera: true });
+		if (isPhone()) {
+			if (openState && nextPicks.length >= 2) setPhoneTab("compare");
+			else if (phoneTab === "compare") setPhoneTab(valid ? "detail" : "browse", { restoreCamera: false, skipCameraEnter: true });
+		} else if (openState && nextPicks.length >= 2 && !compareOpen) setCompareOpen(true, { restoreFocus: false });
+		else if (!openState && compareOpen) setCompareOpen(false, { restoreFocus: false });
 	});
 
 	// Keep the canvas-sized view in step with rotation/resize without replaying the opening.
@@ -1406,6 +2381,7 @@ export function initExplore() {
 		resizeFrame = window.requestAnimationFrame(() => {
 			resizeFrame = 0;
 			try { world?.resize?.(); } catch { /* renderer owns resize */ }
+			scheduleCompareOverlay();
 		});
 	});
 	window.addEventListener("orientationchange", () => {
@@ -1416,6 +2392,112 @@ export function initExplore() {
 		logEvent("page-visibility", { hidden: document.hidden });
 	});
 
+	// Rail controls, hover highlight, phone swipe, keyboard and Escape.
+	root.addEventListener("change", (event) => {
+		const target = event.target as HTMLElement | null;
+		if (!target) return;
+		if (target.matches("[data-rail-sort]")) {
+			sortRail((target as HTMLSelectElement).value);
+			return;
+		}
+		if (target.matches("[data-rail-town]")) {
+			const citySlug = (target as HTMLSelectElement).value;
+			const url = new URL(location.href);
+			url.searchParams.delete("town");
+			url.searchParams.delete("neighbourhood");
+			url.searchParams.delete("hood");
+			url.searchParams.delete("dev");
+			url.searchParams.delete("property");
+			url.searchParams.delete("selected");
+			url.searchParams.delete("page");
+			url.searchParams.set("city", citySlug);
+			if (picks.length) url.searchParams.set("compare", picks.join(","));
+			else url.searchParams.delete("compare");
+			let path = url.pathname.replace(/\/+$/, "");
+			if (!/\/explore$/.test(path)) path = `${path === "/es" ? "/es" : ""}/explore`;
+			location.href = `${path}?${url.searchParams.toString()}`;
+		}
+	});
+	root.addEventListener("click", (event) => {
+		const target = event.target as HTMLElement | null;
+		const inview = target?.closest<HTMLElement>("[data-rail-inview]");
+		if (!inview) return;
+		event.preventDefault();
+		const next = inview.getAttribute("aria-pressed") !== "true";
+		inview.setAttribute("aria-pressed", next ? "true" : "false");
+		inview.classList.toggle("is-off", !next);
+	});
+	root.addEventListener("pointerover", (event) => {
+		const target = event.target as HTMLElement | null;
+		if (!target) return;
+		const row = target.closest<HTMLElement>("[data-rail-row]");
+		const slug = row?.dataset.slug ?? target.closest<HTMLElement>("[data-compare-pin], .aw4-pin[data-slug]")?.dataset.slug ?? null;
+		if (!slug) return;
+		for (const pin of [...qa("[data-compare-pins] .pin"), ...root.querySelectorAll<HTMLElement>(".aw4-pin[data-slug]")]) {
+			if (pin.dataset.slug !== slug) continue;
+			const native = pin.classList.contains("aw4-pin");
+			if (native && (pin.style.visibility === "hidden" || Number(pin.style.opacity || "1") <= 0.01)) continue;
+			pin.classList.add("is-hot");
+		}
+		const railRow = q(`[data-rail-row][data-slug="${CSS.escape(slug)}"]`);
+		if (railRow) railRow.classList.add("is-hover-pin");
+	});
+	root.addEventListener("pointerout", (event) => {
+		const target = event.target as HTMLElement | null;
+		if (!target) return;
+		const related = (event as PointerEvent).relatedTarget as HTMLElement | null;
+		if (related && target.closest?.("[data-rail-row], [data-compare-pin], .aw4-pin[data-slug]")?.contains(related)) return;
+		for (const pin of [...qa("[data-compare-pins] .pin"), ...root.querySelectorAll<HTMLElement>(".aw4-pin[data-slug]")]) pin.classList.remove("is-hot");
+		for (const row of qa("[data-rail-row].is-hover-pin")) row.classList.remove("is-hover-pin");
+	});
+	// Phone pair pager swipe.
+	let swipeStart: { x: number; y: number } | null = null;
+	root.addEventListener("pointerdown", (event) => {
+		const target = event.target as HTMLElement | null;
+		if (!target || target.closest("button")) return;
+		if (!target.closest("[data-phone-cmp]")) return;
+		swipeStart = { x: event.clientX, y: event.clientY };
+	});
+	root.addEventListener("pointerup", (event) => {
+		if (!swipeStart) return;
+		const dx = event.clientX - swipeStart.x;
+		const dy = event.clientY - swipeStart.y;
+		swipeStart = null;
+		if (Math.abs(dx) < 40 || Math.abs(dx) < Math.abs(dy) * 1.3) return;
+		const pages = Math.max(1, Math.ceil(picks.length / 2));
+		phonePairIndex = Math.max(0, Math.min(pages - 1, phonePairIndex + (dx < 0 ? 1 : -1)));
+		renderPhoneCompare();
+	});
+	root.addEventListener("pointercancel", () => { swipeStart = null; });
+	root.addEventListener("keydown", (event) => {
+		const target = event.target as HTMLElement | null;
+		if (!target) return;
+		if ((event.key === "Enter" || event.key === " ") && target.matches("[data-compare-chip-remove]")) {
+			event.preventDefault();
+			const slug = target.dataset.compareChipRemove;
+			if (slug) applyPicks(picks.filter((entry) => entry !== slug), { push: true });
+		}
+	});
+	document.addEventListener("keydown", (event) => {
+		if (event.key !== "Escape") return;
+		const enq = q("[data-compare-enq]");
+		if (enq && !enq.hidden) {
+			event.preventDefault();
+			closeCompareEnquiry();
+			return;
+		}
+		if (compareOpen || (isPhone() && phoneTab === "compare")) {
+			event.preventDefault();
+			if (compareOpen) setCompareOpen(false);
+			else setPhoneTab(currentSlug ? "detail" : "browse");
+			return;
+		}
+		if (currentSlug) {
+			event.preventDefault();
+			applySelection(null, { push: true });
+		}
+	});
+
 	fitPhotoRatios();
 	sideEl?.addEventListener("scroll", scheduleLeader, { passive: true });
 	window.addEventListener("scroll", scheduleLeader, { passive: true });
@@ -1424,7 +2506,9 @@ export function initExplore() {
 	pose = liveRestore;
 	initSheet();
 	initSide();
+	syncCompareUI();
 	applySelection(currentSlug, { fromPop: true });
+	syncCompareUI();
 	pushHistoryState(currentSlug);
 	root.dataset.tabHidden = document.hidden ? "true" : "false";
 	// Reduced-motion preference can change while the page is open: settle any running shot.

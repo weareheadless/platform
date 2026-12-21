@@ -65,6 +65,8 @@ export type ListingDetail = {
 	history: { points: { date: string; value: string }[]; note: string | null; deltas: string[] } | null;
 	photos: DetailPhoto[];
 	hrefs: { detail: string; back: string };
+	/** True only when published coordinates fall outside the packaged 3D region. */
+	outsideWorld?: boolean;
 };
 
 type Labels = Pick<Copy, "common" | "listing">;
@@ -283,6 +285,9 @@ export function detailStrings(locale: Locale, t: Labels, precision: string): Det
 		full: es ? "Ver ficha completa" : "Open full details",
 		precision,
 		photoWord: es ? "fotos" : "photos",
+		compareAdd: es ? "Añadir a comparar" : "Add to compare",
+		compareIn: es ? "En comparación" : "In compare",
+		outsideWorld: es ? "Fuera del área 3D" : "Outside the 3D area",
 	};
 }
 

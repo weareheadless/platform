@@ -118,6 +118,7 @@ const jsonLd = {
 	description={t.home.lead}
 	lang={locale}
 	alternates={alternatesFor(Astro, locale)}
+	robots={params.has("compare") || params.has("dev") || params.has("property") || params.has("selected") ? "noindex" : undefined}
 >
 	<Fragment slot="head">
 		<script type="application/ld+json" set:html={JSON.stringify(jsonLd)} />

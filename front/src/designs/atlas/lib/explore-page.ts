@@ -27,6 +27,17 @@ import { placeOf, townsWithListings, type Bundle } from "./data";
 import { buildListingDetail, detailStrings, type ListingDetail } from "./listing-detail";
 import { renderListingDetail, type DetailStrings } from "./listing-detail-html";
 import { isWorldModelled } from "./world-coverage";
+import { inWorldExtent } from "./world-extent";
+import { buildExploreRail, type ExploreRail } from "./explore-rail";
+import {
+	buildCompareHome,
+	compareStrings,
+	computeCompareMarks,
+	proseHood,
+	type CompareHome,
+	type CompareMarks,
+	type CompareStrings,
+} from "./explore-compare";
 import {
 	formatNumber,
 	fxOf,
@@ -126,6 +137,8 @@ export type ExploreSubject = {
 	lat: number | null;
 	lng: number | null;
 	neighbourhood: string | null;
+	/** Coordinates exist but fall outside the packaged 3D region: no pin, no camera move. */
+	outsideWorld: boolean;
 };
 
 export type ExploreRowView = {
@@ -215,9 +228,11 @@ export type ExploreView = {
 	/** The level-3 detail view for the selected listing, rendered once for SSR and the client. */
 	selectedDetailHtml: string | null;
 	detailBackHref: string;
+	/** Compare picks from the URL, in stable pick order (max 4). */
+	compare: string[];
 	coverage: ExploreCoverage | null;
 	dashboard: {
-		rows: { kind: "benchmark" | "home"; key: string; scope: string; label: string; sample: string; valueDisplay: string; available: boolean; isFrom: boolean; isSelected: boolean; xPercent: number | null }[];
+		rows: { kind: "benchmark" | "home"; key: string; scope: string; label: string; sample: string; sublabel?: string; valueDisplay: string; available: boolean; isFrom: boolean; isSelected: boolean; xPercent: number | null }[];
 		domainDisplay: string | null;
 		domainUsd: number | null;
 		notes: string[];
@@ -252,7 +267,13 @@ export type ExploreView = {
 		fxLine: string;
 		fxRate: number | null;
 		fxBase: string;
-		worldListings: { slug: string; title: string; lat: number | null; lng: number | null; neighbourhood: string | null; hoodKey: string | null; state: string; priceLabel: string }[];
+		worldListings: { slug: string; title: string; lat: number | null; lng: number | null; neighbourhood: string | null; hoodKey: string | null; state: string; priceLabel: string; outsideWorld: boolean }[];
+		rail: ExploreRail;
+		comparePicks: string[];
+		compareHomes: Record<string, CompareHome>;
+		compareStrings: CompareStrings;
+		compareMarks: CompareMarks;
+		compareSnapshotTotal: number;
 		/** True only when this town's real geometry ships in the world package. */
 		worldModelled: boolean;
 		markerPoints: Record<string, { x: number; y: number }>;
@@ -417,6 +438,22 @@ export function buildExploreView(input: {
 		if (!extraDropped.includes(`${key}=${params.get(key) ?? ""}`)) extraDropped.push(`${key}=${params.get(key) ?? ""}`);
 	}
 
+	// Compare picks live in the URL as a comma-separated, ordered set (max 4). One source of
+	// truth for shareable links, Back/Forward and picks carried across towns.
+	const allListings = new Map<string, Listing>();
+	for (const listing of bundle.listings) if (!allListings.has(listing.slug)) allListings.set(listing.slug, listing);
+	const requestedCompare = (params.get("compare") ?? "")
+		.split(",")
+		.map((slug) => slug.trim())
+		.filter(Boolean);
+	const comparePicks: string[] = [];
+	for (const slug of requestedCompare) {
+		if (!allListings.has(slug)) {
+			if (!extraDropped.includes(`compare=${slug}`)) extraDropped.push(`compare=${slug}`);
+			continue;
+		}
+		if (!comparePicks.includes(slug) && comparePicks.length < 4) comparePicks.push(slug);
+	}
 	const townSlug = modelView.filters.town && catalogue.values.towns.includes(modelView.filters.town) ? modelView.filters.town : null;
 	const townName = townSlug ? catalogue.townLabels[townSlug] ?? townsWithListings(bundle).find((row) => row.slug === townSlug)?.name ?? townSlug : "";
 	const population = modelView.population;
@@ -530,6 +567,7 @@ export function buildExploreView(input: {
 			lat: row.location.coordinates?.lat ?? null,
 			lng: row.location.coordinates?.lng ?? null,
 			neighbourhood: row.neighbourhood,
+			outsideWorld: hasCoords && !inWorldExtent(row.location.coordinates?.lng, row.location.coordinates?.lat),
 		};
 	};
 
@@ -610,6 +648,110 @@ export function buildExploreView(input: {
 	const fxDeclaredDisplay = modelView.fx.declaredAsOfDisplay ?? (modelView.fx.declaredAsOf ? formatDate(modelView.fx.declaredAsOf, locale) : null);
 	const baseFxLine = modelView.fx.line || `${labels.fxSnapshot}: ${labels.missing.no_fx}`;
 	const fxLine = !modelView.fx.fresh && modelView.fx.present && fxDeclaredDisplay ? `${baseFxLine} · ${es ? "Lote" : "Snapshot"} ${fxDeclaredDisplay}` : baseFxLine;
+
+	// Compare homes: every listing in this town plus any pick carried in the URL from another
+	// town (picks persist across towns; the compare sheet is city-agnostic).
+	const compareLabels = compareStrings(locale);
+	const fxSnapshotDate = modelView.fx.declaredAsOf ? formatDate(modelView.fx.declaredAsOf, locale) : fxDeclaredDisplay;
+	const fxSubtitle = fxFresh && fxRateLabel
+		? `FX ${fxRateLabel}`
+		: `${compareLabels.fxNone}${fxSnapshotDate ? ` · ${compareLabels.snapshot} ${fxSnapshotDate}` : ""}`;
+	const ensureDetail = (listing: Listing): ListingDetail => {
+		if (details[listing.slug]) return details[listing.slug]!;
+		const built = buildListingDetail({
+			listing,
+			locale,
+			units,
+			fx,
+			t,
+			townMedianUsd: perSqm(placeOf(bundle, listing.townSlug)),
+			signals: bundle.signals,
+			origin,
+			detailHref: hrefs.detail(listing.slug),
+			backHref,
+		});
+		built.outsideWorld = typeof listing.lng === "number" && typeof listing.lat === "number" && !inWorldExtent(listing.lng, listing.lat);
+		details[listing.slug] = built;
+		return built;
+	};
+	for (const [slug, detail] of Object.entries(details)) {
+		const home = homeSubjects[slug];
+		if (home) detail.outsideWorld = home.outsideWorld;
+	}
+	const benchmarkFor = (listing: Listing, detail: ListingDetail): CompareHome["benchmark"] => {
+		const structured = detail.facts.find((fact) => fact.key === "hood")?.value ?? null;
+		const hood = structured ?? proseHood(listing.summary);
+		if (!hood) return { listed: null, priced: null, signal: null, signalNote: null };
+		const cov = hoodCoverage[hood];
+		if (cov) {
+			const signal = cov.priced === 1 ? compareLabels.onePublishedPrice : cov.status === "single" ? compareLabels.onePublishedPrice : null;
+			return {
+				listed: cov.total,
+				priced: cov.priced,
+				signal,
+				signalNote: cov.medianDisplay && cov.asOfDisplay ? `${cov.medianDisplay} · ${cov.asOfDisplay}` : null,
+			};
+		}
+		const peers = bundle.listings.filter((row) => row.townSlug === listing.townSlug && (row.neighbourhood === hood || proseHood(row.summary) === hood));
+		const pricedRows = peers.filter((row) => row.priceFrom !== null && row.freshness !== "expired" && row.freshness !== "unknown");
+		const single = pricedRows.length === 1 ? pricedRows[0]! : null;
+		return {
+			listed: peers.length,
+			priced: pricedRows.length,
+			signal: pricedRows.length === 1 ? compareLabels.onePublishedPrice : null,
+			signalNote: single
+				? `${single.currency && single.currency !== "USD" ? `${single.currency} ` : "$"}${single.priceFrom !== null ? formatNumber(single.priceFrom, locale) : ""}${single.priceSheetDate ? ` · ${formatDate(single.priceSheetDate, locale)}` : ""}`
+				: null,
+		};
+	};
+	const compareHomes: Record<string, CompareHome> = {};
+	const compareSlugs = new Set<string>([...population.map((row) => row.slug), ...comparePicks]);
+	for (const slug of compareSlugs) {
+		const listing = allListings.get(slug);
+		if (!listing) continue;
+		const detail = ensureDetail(listing);
+		const home = homeSubjects[slug];
+		const outside = home?.outsideWorld ?? (typeof listing.lng === "number" && typeof listing.lat === "number" && !inWorldExtent(listing.lng, listing.lat));
+		const firstPhoto = detail.photos[0] ?? null;
+		const photo = firstPhoto?.src ?? home?.photo ?? mediaSrc(listing.cover ?? listing.gallery?.[0] ?? null, origin);
+		const photoAlt = firstPhoto?.alt ?? listing.cover?.alt ?? listing.gallery?.[0]?.alt ?? null;
+		compareHomes[slug] = buildCompareHome({
+			listing,
+			detail,
+			detailHref: hrefs.detail(slug),
+			photo,
+			photoAlt,
+			outsideWorld: outside,
+			benchmark: benchmarkFor(listing, detail),
+			locale,
+			strings: compareLabels,
+		});
+	}
+	const rail = buildExploreRail(
+		{
+			locale,
+			cityName: townName,
+			region: {
+				medianDisplay: regionBenchmark.medianDisplay,
+				total: regionBenchmark.total,
+				priced: regionBenchmark.priced,
+				asOfDisplay: regionBenchmark.asOfDisplay,
+				status: regionBenchmark.status,
+			},
+			homes: homeSubjects as never,
+			details: details as never,
+			worldListings: population.map((row) => ({ slug: row.slug })),
+		},
+		comparePicks,
+	);
+	const compareMarks = computeCompareMarks({
+		picks: comparePicks,
+		homes: compareHomes,
+		strings: compareLabels,
+		fxSubtitle,
+		snapshotTotal: regionBenchmark.total,
+	});
+
 
 	const depth: "city" | "neighbourhood" | "home" = selectedSubject ? "home" : modelView.filters.neighbourhood ? "neighbourhood" : "city";
 	const activeKey = selectedSubject
@@ -699,6 +841,7 @@ export function buildExploreView(input: {
 				key: `home:${selectedSubject.slug}`,
 				scope: "home",
 				label: selectedSubject.title,
+				sample: "",
 				sublabel,
 				valueDisplay: selectedSubject.available ? `${selectedSubject.isFrom ? `${labels.from} ` : ""}${selectedSubject.askDisplay}` : selectedSubject.askDisplay,
 				available: selectedSubject.available,
@@ -725,15 +868,21 @@ export function buildExploreView(input: {
 	const worldListings = population.map((row) => {
 		const original = populationListings.get(row.slug);
 		const coords = row.location.coordinates;
+		const worldLng = coords?.lng ?? original?.lng ?? null;
+		const worldLat = coords?.lat ?? original?.lat ?? null;
+		const hasWorldCoords = typeof worldLng === "number" && typeof worldLat === "number" && Number.isFinite(worldLng) && Number.isFinite(worldLat);
+		// A listing outside the modelled region still lists, but it has no pin and is never a
+		// camera destination; the rail row and detail say "Outside the 3D area".
 		return {
 			slug: row.slug,
 			title: row.title,
-			lat: coords?.lat ?? original?.lat ?? null,
-			lng: coords?.lng ?? original?.lng ?? null,
+			lat: worldLat,
+			lng: worldLng,
 			neighbourhood: row.neighbourhood,
 			hoodKey: row.neighbourhood,
 			state: row.price.state,
 			priceLabel: row.price.display ? (row.price.isFrom ? `${labels.from} ${row.price.display}` : row.price.display) : stateLabelFor(row.price.state, t),
+			outsideWorld: hasWorldCoords && !inWorldExtent(worldLng, worldLat),
 		};
 	});
 
@@ -778,7 +927,6 @@ export function buildExploreView(input: {
 		priceListDate: es ? "Lista de precios" : "Price list",
 		notMarketIndex: labels.notMarketIndex,
 		listing: labels.listing,
-		neighbourhood: labels.neighbourhood,
 		sourceCurrencyNote: es ? "Moneda de origen" : "Source currency",
 		coverage: es ? "Cobertura de precios" : "Price coverage",
 		excludePrefix: labels.excludes,
@@ -823,6 +971,12 @@ export function buildExploreView(input: {
 		fxRate: fxFresh ? modelView.fx.mxnPerUsd : null,
 		fxBase: modelView.fx.base ?? "USD",
 		worldListings,
+		rail,
+		comparePicks,
+		compareHomes,
+		compareStrings: compareLabels,
+		compareMarks,
+		compareSnapshotTotal: regionBenchmark.total,
 		worldModelled: isWorldModelled(townSlug),
 		markerPoints: {} as Record<string, { x: number; y: number }>,
 		region: regionBenchmark,
@@ -867,8 +1021,9 @@ export function buildExploreView(input: {
 		activeFilterCount: modelView.activeFilters,
 		selected: selectedSubject,
 		selectedListing,
-		selectedDetailHtml: selectedRow && details[selectedRow.slug] ? renderListingDetail(details[selectedRow.slug], detailLabels) : null,
+		selectedDetailHtml: selectedRow && details[selectedRow.slug] ? renderListingDetail(details[selectedRow.slug], detailLabels, comparePicks.indexOf(selectedRow.slug) >= 0 ? comparePicks.indexOf(selectedRow.slug) + 1 : null) : null,
 		detailBackHref: backHref,
+		compare: comparePicks,
 		coverage,
 		dashboard,
 		hrefs,

@@ -1,19 +1,19 @@
 ---
 /**
- * W2 Explore visitor surface: SSR listing browse/filter, price-coverage dashboard, real
- * detail links, selection and progressive combined Three world. Everything the visitor can
- * do without JavaScript is an ordinary link or GET form; the client controller enhances
- * selection/history and schedules world-v4 itself for towns whose geometry ships.
- *
- * The same surface is the world-first home. There it also carries the destination picker,
- * inside `[data-explore-subject]` but outside `[data-explore-subject-body]`, because the
- * client rewrites only the body on every selection and must not remove the picker.
+ * W2/W4 Explore visitor surface: SSR browse/filter, rail browse + compare (docs/design/
+ * browse-compare.md), price coverage, real detail links, selection and progressive combined
+ * Three world. Everything the visitor can do without JavaScript is an ordinary link or GET
+ * form; the client controller enhances selection/history/compare and schedules world-v4 itself
+ * for towns whose geometry ships.
  */
 import type { ExploreView } from "../lib/explore-page";
 import { copy as copyFor } from "../lib/copy";
 import type { Plate } from "../lib/plate";
 import { platePercent, plateSrc, srcset, insidePlate } from "../lib/plate";
 import { formatNumber } from "../lib/model";
+import { railRowsHtml } from "../lib/explore-rail";
+import { renderComparePhoneBody, renderCompareSheetBody } from "../lib/explore-compare";
+import EnquiryForm from "./EnquiryForm.astro";
 
 type TownPick = {
 	slug: string;
@@ -51,8 +51,6 @@ const activeBenchmark = selected?.hoodKey && coverage?.hood && coverage.hood.key
 const subject = selected;
 const detailHref = subject?.detailHref ?? null;
 const stagePlate = plate;
-const marker = subject && subject.areaLabel && subject.exploreHref ? null : null;
-// Only a listing whose published row has coordinates gets a marker on the still.
 const selectedListing = view.selectedListing;
 const markerPoint = stagePlate && selectedListing && selectedListing.lat !== null && selectedListing.lng !== null && insidePlate(stagePlate, selectedListing.lng, selectedListing.lat, 0)
 	? platePercent(stagePlate, selectedListing.lng, selectedListing.lat)
@@ -66,6 +64,31 @@ const coverageActiveLabel = subject
 const geoCity = coverage?.city ?? null;
 const geoHood = coverage?.hood ?? null;
 const unitsQuery = units === "mxn" ? "mxn" : "usd";
+
+const picks = view.compare;
+const compareOpenInitially = false;
+const rail = payload.rail;
+const railHtml = railRowsHtml(rail, locale, selected?.slug ?? null);
+const railsStrings = payload.compareStrings;
+const compareSheetHtml = renderCompareSheetBody({
+	picks,
+	homes: payload.compareHomes,
+	strings: railsStrings,
+	marks: payload.compareMarks,
+	fxSubtitle: payload.compareMarks.fxSubtitle,
+	snapshotTotal: payload.compareSnapshotTotal,
+});
+const phoneCompareHtml = renderComparePhoneBody({
+	picks,
+	homes: payload.compareHomes,
+	strings: railsStrings,
+	marks: payload.compareMarks,
+	fxSubtitle: payload.compareMarks.fxSubtitle,
+	snapshotTotal: payload.compareSnapshotTotal,
+	pairIndex: 0,
+});
+const initialPhoneTab = selected ? "detail" : "browse";
+const railPicked = picks.map((slug) => payload.compareHomes[slug]?.title ?? slug);
 ---
 
 <section
@@ -77,6 +100,9 @@ const unitsQuery = units === "mxn" ? "mxn" : "usd";
 	data-units={units}
 	data-depth={dashboard?.depth ?? "city"}
 	data-sheet="open"
+	data-compare={compareOpenInitially ? "open" : "closed"}
+	data-phone-tab={initialPhoneTab}
+	data-compare-count={picks.length}
 	aria-label={es ? `Explorar ${cityName}` : `Explore ${cityName}`}
 >
 	<style is:inline set:html={``}></style>
@@ -98,6 +124,8 @@ const unitsQuery = units === "mxn" ? "mxn" : "usd";
 			</span>
 		)}
 		<div class="ce__world" data-world-mount></div>
+		<svg class="leaders leaders--cmp" data-compare-bus aria-hidden="true" viewBox="0 0 1440 220" preserveAspectRatio="none"></svg>
+		<div class="pins pins--cmp" data-compare-pins aria-hidden="true"></div>
 		<div class="ce__stage-fallback" data-world-fallback>
 			<p class="ce__stage-kicker ca-mono">
 				{payload.worldModelled
@@ -155,14 +183,22 @@ const unitsQuery = units === "mxn" ? "mxn" : "usd";
 			<span class="ce__crumb-status ca-mono" data-explore-status aria-live="polite"></span>
 		</nav>
 
-		<button class="ce__sheet-toggle" type="button" data-explore-sheet-toggle aria-expanded="true" aria-controls="ce-sheet-body" hidden>
-			<span class="ce__sheet-toggle-label" data-sheet-toggle-label>{es ? "Ocultar panel" : "Hide panel"}</span>
-			<span class="ce__sheet-summary ca-mono" data-sheet-summary>{selected ? `${selected.title} · ${selected.priceDisplay}` : es ? `${rows.length} de ${view.total} listados` : `${rows.length} of ${view.total} listings`}</span>
-			<span class="ce__sheet-chevron" aria-hidden="true"></span>
-		</button>
+		<div class="ce__phone-head" data-phone-head>
+			<span class="p-grip" aria-hidden="true"><i></i></span>
+			<button class="ce__sheet-toggle" type="button" data-explore-sheet-toggle aria-expanded="true" aria-controls="ce-sheet-body" hidden>
+				<span class="ce__sheet-toggle-label" data-sheet-toggle-label>{es ? "Ocultar panel" : "Hide panel"}</span>
+				<span class="ce__sheet-summary ca-mono" data-sheet-summary>{selected ? `${selected.title} · ${selected.priceDisplay}` : es ? `${rows.length} de ${view.total} listados` : `${rows.length} of ${view.total} listings`}</span>
+				<span class="ce__sheet-chevron" aria-hidden="true"></span>
+			</button>
+			<div class="p-tabs" role="tablist" aria-label={es ? "Panel" : "Sheet"}>
+				<button class="p-tab" type="button" role="tab" data-phone-tab="browse" aria-selected={initialPhoneTab === "browse" ? "true" : "false"}>{railsStrings.tabBrowse}</button>
+				<button class="p-tab" type="button" role="tab" data-phone-tab="detail" aria-selected={initialPhoneTab === "detail" ? "true" : "false"}>{railsStrings.tabDetail}</button>
+				<button class="p-tab" type="button" role="tab" data-phone-tab="compare" aria-selected={initialPhoneTab === "compare" ? "true" : "false"} data-phone-compare-tab>{railsStrings.compareN(picks.length)}</button>
+			</div>
+		</div>
 
 		<div class="ce__sheet-body" id="ce-sheet-body" data-explore-sheet-body>
-		<article class="ce__subject" data-explore-subject aria-labelledby="explore-title">
+		<article class="ce__subject" data-explore-subject data-phone-panel="browse" aria-labelledby="explore-title">
 			{picker && (
 				<nav class="ca-townpick" aria-label={picker.label} data-townpick>
 					<p class="ca-townpick__label ca-mono">{picker.label}</p>
@@ -227,6 +263,7 @@ const unitsQuery = units === "mxn" ? "mxn" : "usd";
 						</p>
 						{selected.priceSecondary && <p class="ce__subject-note ca-mono" data-subject-price-secondary>{selected.priceSecondary}</p>}
 						{selected.unavailableReason && <p class="ce__subject-note ce__warn ca-mono" data-subject-unavailable>{selected.unavailableReason}</p>}
+						{selected.outsideWorld && <p class="ce__subject-note ce__warn ca-mono" data-subject-outside>{railsStrings.outside}</p>}
 						{selected.noCoords && <p class="ce__subject-note ce__warn ca-mono" data-subject-nocoords>{selected.noCoordsLabel}</p>}
 						<p class="ce__subject-note ca-mono" data-location-precision="unknown" data-subject-precision>{view.coverage?.precisionNote}</p>
 					</div>
@@ -253,6 +290,55 @@ const unitsQuery = units === "mxn" ? "mxn" : "usd";
 				</details>
 			)}
 			</div>
+			<aside class:list={["rail", { "rail--tray": picks.length > 0 }]} data-explore-rail aria-label={es ? "Listados" : "Listings"}>
+				<div class="sum">
+					<div class="sum__s">
+						<div class="sum__k">{rail.labels.median}</div>
+						<div class="sum__v num" data-rail-median>{rail.summary.median}</div>
+					</div>
+					<div class="sum__s">
+						<div class="sum__k">{rail.labels.developments}</div>
+						<div class="sum__v num" data-rail-total>{rail.summary.total}</div>
+						<div class="sum__n">{rail.summary.priced}</div>
+					</div>
+					<div class="sum__s">
+						<div class="sum__k">{rail.labels.checked}</div>
+						<div class:list={["sum__v num", { "is-stale": rail.summary.checkedStale }]}>{rail.summary.checked}</div>
+					</div>
+				</div>
+				<div class="ctl">
+					<label class="pill pill--town" title={t.listings.town}>
+						<select data-rail-town aria-label={t.listings.town}>
+							{view.cities.map((option) => (
+								<option value={option.value} selected={option.value === filters.city}>{option.label}</option>
+							))}
+						</select>
+						<i aria-hidden="true">▾</i>
+					</label>
+					<button class="sw" type="button" data-rail-inview aria-pressed="true" title={rail.labels.inViewTitle(rail.rankedCount)}>
+						<span class="sw__tr" aria-hidden="true"></span><span data-rail-inview-label>{rail.labels.inView(rail.rankedCount)}</span>
+					</button>
+					<label class="pill pill--sort" title={t.listings.sort}>
+						<select data-rail-sort aria-label={t.listings.sort}>
+							{railsStrings.locale === "es"
+								? ["Precio", "Precio / m²", "Entrega", "Recámaras"].map((label, i) => <option value={["price", "area", "delivery", "beds"][i]}>{label}</option>)
+								: ["Price", "Price / m²", "Delivery", "Bedrooms"].map((label, i) => <option value={["price", "area", "delivery", "beds"][i]}>{label}</option>)}
+						</select>
+						<i aria-hidden="true">▾</i>
+					</label>
+				</div>
+				<div class="listhead"><span data-rail-ranked-label>{rail.labels.ranked(rail.rankedCount)}</span><span data-rail-sort-label>{rail.labels.sortAscending}</span></div>
+				<div class="rows" data-rail-rows set:html={railHtml}></div>
+				<div class="tray" data-compare-tray hidden={picks.length === 0}>
+					<div class="tray__chips" data-compare-chips>
+						{picks.map((slug, i) => (
+							<span class="chip" title={`${payload.compareHomes[slug]?.title ?? slug} — pick ${i + 1}`} data-chip={slug}><b>{i + 1}</b><u role="button" tabindex="0" data-compare-chip-remove={slug} aria-label={railsStrings.removeChip(payload.compareHomes[slug]?.title ?? slug)}>×</u></span>
+						))}
+					</div>
+					<span class="tray__hint" data-compare-hint>{picks.length < 2 ? rail.labels.pickHint : ""}</span>
+					<button class="tray__go" type="button" data-compare-open disabled={picks.length < 2}>{railsStrings.compare} <span>({picks.length})</span></button>
+				</div>
+			</aside>
 		</article>
 
 		<button class="ce__side-toggle" type="button" data-explore-side-toggle aria-expanded="true" aria-controls="ce-side" hidden>
@@ -260,7 +346,8 @@ const unitsQuery = units === "mxn" ? "mxn" : "usd";
 			<span class="ce__side-toggle-chevron" aria-hidden="true"></span>
 		</button>
 
-		<div class="ce__side" id="ce-side" data-explore-side>
+		<div class="ce__side" id="ce-side" data-explore-side data-phone-panel="detail">
+		<div class="ce__sidebody" data-explore-sidebody>
 		<div class="ce__detail" data-explore-detail hidden={!view.selectedDetailHtml} set:html={view.selectedDetailHtml ?? ""}></div>
 
 		<details class="ce__prices" open data-explore-prices>
@@ -426,12 +513,14 @@ const unitsQuery = units === "mxn" ? "mxn" : "usd";
 				<label class="ce__field">
 					<span class="ca-mono">{t.listings.sort}</span>
 					<select class="ce__input" name="sort">
+						<option value="">{t.common.all}</option>
 						{view.sortOptions.map((option) => (
 							<option value={option.value} selected={option.value === filters.sort}>{option.label}</option>
 						))}
 					</select>
 				</label>
 				<input type="hidden" name="units" value={unitsQuery} />
+				{picks.length > 0 && <input type="hidden" name="compare" value={picks.join(",")} />}
 				<div class="ce__filters-actions">
 					<button class="ce__btn ce__btn--solid" type="submit">{t.common.apply}</button>
 					{view.activeFilterCount > 0 && <a class="ce__btn ce__btn--ghost" href={view.hrefs.resetFilters}>{t.common.clear}</a>}
@@ -481,6 +570,25 @@ const unitsQuery = units === "mxn" ? "mxn" : "usd";
 			)}
 		</section>
 		</div>
+		</div>
+
+		<div class="p-panel p-panel--compare" data-phone-panel="compare" data-phone-compare hidden>
+			<div class="p-phone-compare-inner" data-phone-compare-body set:html={phoneCompareHtml}></div>
+		</div>
+		</div>
+
+		<section class="sheet" data-compare-sheet aria-label={railsStrings.compare} set:html={compareSheetHtml}></section>
+
+		<div class="ce__enq" data-compare-enq hidden role="dialog" aria-modal="true" aria-labelledby="compare-enq-title">
+			<div class="ce__enq-card">
+				<button class="ce__enq-close" type="button" data-compare-enq-close aria-label={es ? "Cerrar" : "Close"}>×</button>
+				<h2 class="ce__enq-title" id="compare-enq-title" data-compare-enq-title>{railsStrings.askTitle(picks.length)}</h2>
+				<p class="ce__enq-label ca-mono">{railsStrings.askPicksLabel}</p>
+				<ul class="ce__enq-picks" role="list" data-compare-enq-picks>
+					{picks.map((slug, i) => <li data-enq-pick={slug}>{i + 1} {payload.compareHomes[slug]?.title ?? slug}</li>)}
+				</ul>
+				<EnquiryForm locale={locale} id="ca-compare-enquiry" />
+			</div>
 		</div>
 	</div>
 

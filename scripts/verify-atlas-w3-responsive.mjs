@@ -242,7 +242,7 @@ for (const [vlabel, viewport, isNarrow] of VIEWPORTS) {
 				hiddenAncestor,
 				fallback: !!el.closest("[data-world-fallback]"),
 				outline: `${cs.outlineStyle} ${cs.outlineWidth}`,
-				reveal: el.closest(".atlas-entry__cities") ? "entry-city" : el.hasAttribute("data-world-activate") ? "world-activate" : el.hasAttribute("data-explore-sheet-toggle") ? "sheet-toggle" : el.closest("[data-explore-row]") ? "row" : el.closest("[data-explore-filters]") ? "filter" : null,
+				reveal: el.closest(".atlas-entry__cities") ? "entry-city" : el.hasAttribute("data-world-activate") ? "world-activate" : el.hasAttribute("data-explore-sheet-toggle") ? "sheet-toggle" : el.closest("[data-rail-row]") ? "row" : el.closest(".rail .ctl") ? "filter" : el.closest("[data-explore-row]") ? "row" : el.closest("[data-explore-filters]") ? "filter" : null,
 			};
 		}));
 	}
@@ -252,7 +252,7 @@ for (const [vlabel, viewport, isNarrow] of VIEWPORTS) {
 	const toggleIdx = sequence.findIndex((s) => s?.reveal === "sheet-toggle");
 	const filterIdx = sequence.findIndex((s) => s?.reveal === "filter");
 	const rowIdx = sequence.findIndex((s) => s?.reveal === "row");
-	check(worldIdx >= 0 && toggleIdx > worldIdx && filterIdx > toggleIdx && rowIdx > 0, "focus order: world action → sheet toggle → filters → rows", `world@${worldIdx} toggle@${toggleIdx} filter@${filterIdx} row@${rowIdx}`);
+	check(worldIdx >= 0 && toggleIdx > worldIdx && filterIdx > toggleIdx && rowIdx > 0, "focus order: world action → sheet toggle → controls → rows", `world@${worldIdx} toggle@${toggleIdx} filter@${filterIdx} row@${rowIdx}`);
 	evidence.focusBefore = sequence.map((s) => (s ? `${s.tag}.${s.cls}` : null));
 
 	// Activate world from keyboard, then confirm the fallback is skipped/inert and world canvas is reachable.

@@ -4,6 +4,34 @@
 
 ## Resume block (read first; self-contained handoff)
 
+- **Browse + Compare implemented locally (21 Dec 2026; owner-approved design built, uncommitted).**
+  The design in `docs/design/browse-compare.md` / `browse-compare.html` is now wired into the
+  Explore surfaces on `/` (world-first home) and `/explore` at desktop 1440 and phone 390: 320 px rail with summary strip, town/In-view/sort controls, 64 px virtualised rows,
+  compare checkboxes and pinned tray (disabled below 2), row hover ↔ pin highlight, right-panel
+  `Add to compare` / `In compare ✓ n` synced with checkbox/tray/URL pick order, desktop compare
+  sheet (live 3D world strip with real projected GPS pins, H/V bus lines, sticky 100 px headers
+  and 168 px label column, honest marks/scopes, `Only differences`, Esc restore, `Ask about
+  these (n)` into the existing no-send EnquiryForm), phone Browse/Detail/Compare tabbed sheet
+  with 30/60/92 % snaps and pair pager/swipe/sticky CTA, URL history/share, extent-derived
+  outside-world handling (`kinkax`, `kachava-jungla`: no pin/camera move, labelled `Outside the
+  3D area`), noindex query URLs excluded from sitemaps, reduced motion, ES strings and ≥10 px
+  type floor. Files: `explore-compare.ts`, `explore-rail.ts`, `world-extent.ts`,
+  `explore-page.ts`, `explore-client.ts`, `listing-detail*.ts`, `ExploreDashboard.astro`,
+  `design-explore.css`, `Explore.astro`, `Home.astro`, and the generated world manifest extent
+  (`build.mjs` + `manifest.generated.ts`). Proof: new `scripts/verify-atlas-browse-compare.mjs`
+  **120/120** at 1440×900 and 390×844; existing suites green: `verify-atlas-w2-ssr` **61/61**,
+  `verify-atlas-w2-journey` **78/78**, `verify-atlas-w4-home` **213/213**,
+  `verify-atlas-w3-opening` **74/74**, `verify-atlas-w3-responsive` **406/406**,
+  `verify-atlas-w3-enquiry` **109/109**. Evidence and mockup pairing:
+  `docs/evidence/atlas-website-readiness/w4/browse-compare/` (`live/`, `mockup/`, `report.json`,
+  `README.md`). Known mismatches vs mockup (all in `README.md`): live 3D strip replaces the still
+  plate; local data lacks structured `bathrooms`/`lot`/`financing_plan`/`unit_types` so those
+  all-null rows are hidden and remaining blank cells say `Not published by the developer` (404
+  Tulum hood is prose-derived `Region 10`, qualified `Label in prose only`); the existing
+  `.ld__*` detail panel keeps its product styling with the compare control added; phone S4 pin
+  is centred by the single-point fit; world controls sit in the phone strip; catalogue-only
+  towns/cross-town picks have no pins/bus because no world is mounted; local staging is noindex
+  globally. No push, deploy, publish, upload or spend was performed.
 - **Browse + compare design delivered (20 Dec 2026; design only, nothing implemented).**
   `docs/design/browse-compare.html` (six states, self-contained, `#s1`–`#s6`) with its note
   `docs/design/browse-compare.md` and screenshots in `docs/design/shots/` draw the rail

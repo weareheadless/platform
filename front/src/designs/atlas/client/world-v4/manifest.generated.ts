@@ -10,5 +10,21 @@ export const WORLD_V4_MANIFEST = {
 		"files": 137,
 		"rawBytes": 36658894,
 		"gzipBytes": 35511089
-	}
+	},
+	"coordinateFrame": {
+		"originLonLat": [
+			-87.458228,
+			20.193837
+		],
+		"mPerDeg": {
+			"m_lon": 104518.385,
+			"m_lat": 110706.706
+		}
+	},
+	"region": [
+		-4800,
+		-6400,
+		6400,
+		6400
+	]
 } as const;
