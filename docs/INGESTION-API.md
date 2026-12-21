@@ -218,9 +218,15 @@ A replay returns `200` with the existing batch summary. A `reconcile` batch retu
       "order": 0,
       "caption": { "en": "Facade", "es": "Fachada" },
       "alt": { "en": "Jade facade", "es": "Fachada de Jade" },
-      "source_page": "https://developer.example/jade",
+      "source_page": "https://evidence.example/permalink/jade/facade-2025-08",
       "captured_at": "2025-08-11T14:36:53Z",
-      "usage_provenance": "developer-brochure:jade-2025-08"
+      "captured_at_basis": "camera",
+      "usage_provenance": {
+        "basis": "developer_shared",
+        "reviewed_mapping_ref": "developer-drive:jade:publicly_shareable:reviewed-2025-08-12",
+        "shareability": "publicly_shareable_after_review",
+        "reviewed_at": "2025-08-12T10:00:00Z"
+      }
     }
   ],
   "coverIndex": 0,
@@ -239,9 +245,15 @@ A replay returns `200` with the existing batch summary. A `reconcile` batch retu
       "order": 0,
       "caption": { "en": "Construction, December 2026", "es": "Obra, diciembre de 2026" },
       "alt": { "en": "Jade under construction", "es": "Jade en construcción" },
-      "source_page": "https://developer.example/jade/updates",
+      "source_page": "https://evidence.example/permalink/jade/obra-2026-12",
       "captured_at": "2026-12-10T16:00:00Z",
-      "usage_provenance": "developer-update:jade-2026-12-10"
+      "captured_at_basis": "source_modified",
+      "usage_provenance": {
+        "basis": "developer_public",
+        "reviewed_mapping_ref": "developer-public:jade:obra-2026-12",
+        "shareability": "public",
+        "reviewed_at": "2026-12-10T18:00:00Z"
+      }
     }
   ]
 }
@@ -293,10 +305,33 @@ Field rules:
   `floor_plan` only; `unit` and `video` come later; `document` is never accepted),
   `category` (`construction | showroom | interior | exterior | amenity | floor_plan | render`),
   `is_real_estate` (boolean), `score` (number), `rank` (positive integer), `captured_at`
-  (UTC RFC 3339), edge dimensions, `mime`, `order`, `sha256`, `source_page`,
-  `usage_provenance`, and `caption`/`alt` objects with `en` and `es` keys (values may be null,
+  (UTC RFC 3339), **required `captured_at_basis`**, edge dimensions, `mime`, `order`, `sha256`,
+  evidence-only `source_page`, structured `usage_provenance`, and `caption`/`alt` objects with
+  `en` and `es` keys (values may be null,
   keys present; **Spanish `alt` and `caption` may arrive null** because source vision is
   English-only today and that is valid; the platform never translates or infers either).
+  - **`captured_at_basis`** is generic and not tied to the source: `camera` (EXIF, only with
+    real camera data and a resolvable timezone), `source_modified` (the source's own
+    modification time, e.g. the Drive modified time), or `first_seen` (when the source first
+    observed it). The source picks the best available, in that order. A re-sync time is never
+    valid. `captured_at` is UTC. The same enum and rule apply to `constructionUpdates[]`.
+    Marketing media may use any of the three bases (including `first_seen`).
+  - **`source_page`** is a stable evidence permalink controlled by the source (for example an
+    MCP evidence URL), optionally non-public, durable and resolvable by operators. It is stored
+    for evidence and **never rendered** to visitors. It must not expose Drive IDs, signed links
+    or secrets: Drive and Google Docs hosts (`drive.google.com`, `docs.google.com`) and any URL
+    with credential-looking query parameters are rejected (`media_source_page_not_allowed`).
+  - **`usage_provenance`** is a structured record, not a string:
+    `{ "basis": "developer_public" | "developer_shared" | "licensed" | "own",
+    "reviewed_mapping_ref": string|null, "shareability": string|null,
+    "reviewed_at": RFC 3339|null }`. All four keys are present; `reviewed_mapping_ref` holds
+    strings such as `developer-drive:<dev_slug>:publicly_shareable:reviewed-<date>`, and for
+    that case `basis` is `developer_shared`. Under that rule those items count as full-rule
+    covers for staging. The owner's production rights acceptance stays a production gate
+    (staging accepts the recorded basis as-is); the platform records the structured record and
+    never invents a basis. An invalid shape rejects that media entry
+    (`media_provenance_invalid`); a missing `captured_at_basis` or unknown value rejects it
+    (`media_captured_at_basis_invalid`).
   `category` is one of `showroom | render | interior | exterior | amenity`
   for marketing `property` media, or `floor_plan` for `kind: "floor_plan"`. The source never
   sends `document`, `other`, or `is_real_estate: false`; the platform rejects those media
@@ -317,11 +352,14 @@ Field rules:
   source's vision step (or the source's reviewed metadata); the platform never infers or
   machine-translates a missing one, and a null Spanish value stays null.
 - `constructionUpdates` is a separate ordered array per listing of `category: "construction"`,
-  `is_real_estate: true` media entries with the same identity/media/provenance fields and a
-  **required** `captured_at`. They are never part of `media[]`/gallery/cover; they are stored
-  in the site's media library with their `category` kept and referenced by the additive
-  `construction_updates` listing field (ordered entries with date, media id/storageKey and
-  hashes). Dropping a construction update unrefs it; nothing is deleted immediately.
+  `is_real_estate: true` media entries with the same identity/media/provenance fields, a
+  **required** `captured_at`, and the required `captured_at_basis`. They may carry any of the
+  three bases, but only `camera` or `source_modified` advance `last_activity_at`; `first_seen`
+  is stored and may be displayed as "received", but never advances freshness. They are never
+  part of `media[]`/gallery/cover; they are stored in the site's media library with their
+  `category` kept and referenced by the additive `construction_updates` listing field (ordered
+  entries with date, basis, media id/storageKey and hashes). Dropping a construction update
+  unrefs it; nothing is deleted immediately.
 - `updatedFromSourceAt` is UTC RFC 3339.
 
 ### 4.3 Item: patch
@@ -361,12 +399,15 @@ against its current stored revision/hash per item and answers `200`:
 Batch status: `queued | processing | completed | partial | failed`. Counts cover `received`,
 `accepted`, `noop`, `stale`, `conflict`, `invalid`, `withdrawn`, `media_pending`,
 `media_failed`, plus a `coverage` block for accepted listings in the batch:
-`{ "listings": n, "withCover": n, "awaitingPhotos": n }`. `withCover` counts accepted listings
+`{ "listings": n, "withCover": n, "awaitingPhotos": n, "withCoverByBasis": { "usage": {
+"developer_public": n, "developer_shared": n, "licensed": n, "own": n }, "capturedAt": {
+"camera": n, "source_modified": n, "first_seen": n } } }`. `withCover` counts accepted listings
 whose cover media is attached; `awaitingPhotos` counts accepted listings with no eligible
 cover (including cover-index rejection, media pending/failed or no media); during processing
-`media_pending` is tracked separately. Display holds remain the front's decision: the platform
-stores and publishes the data; a consumer may hide a listing with no eligible cover and derive
-"awaiting photos" from the absence of a cover.
+`media_pending` is tracked separately. Coverage counts covers by both bases (usage/rights basis
+and captured-at basis) so blocked and full-rule covers can be told apart. Display holds remain
+the front's decision: the platform stores and publishes the data; a consumer may hide a
+listing with no eligible cover and derive "awaiting photos" from the absence of a cover.
 
 Per-item result (cursor-paged, ordered by input index):
 
@@ -396,9 +437,10 @@ reply carries current revision in `currentRevision`), `conflict` (same revision,
 `invalid`, `withdrawn`, `media_failed`. `invalid` and `conflict` are per-item and do not reject
 the rest of the batch. Media outcomes: `uploaded`, `already_present`, `pending`, `rejected`
 (e.g. `media_hash_mismatch`, `media_kind_not_enabled`, `media_provenance_missing`,
-`media_host_not_allowed`, `media_category_not_allowed`, `media_not_real_estate`,
-`construction_belongs_in_construction_updates`), `failed` (retry window exhausted → item
-`media_failed`).
+`media_provenance_invalid`, `media_captured_at_basis_invalid`,
+`media_source_page_not_allowed`, `media_host_not_allowed`, `media_category_not_allowed`,
+`media_not_real_estate`, `construction_belongs_in_construction_updates`), `failed` (retry
+window exhausted → item `media_failed`).
 
 `GET …/batches/{batchId}/items?cursor=<opaque>&limit=<1..100>` returns
 `{ items, nextCursor, hasMore }`; page order is input index; cursor is stable for the batch.
@@ -522,10 +564,11 @@ the front shows its honest no-photo state.
 
 **Manifest and photo classification:** ordered `media[]` as in §4.2 with `kind`, `category`
 (`construction | showroom | interior | exterior | amenity | floor_plan | render`),
-`is_real_estate`, `score`, `rank`, `captured_at`, `sha256` identity, URL locator, dimensions,
-mime, order, EN/ES caption and alt, `source_page`, `usage_provenance`, and `cover_index`;
-plus the separate ordered `constructionUpdates[]` (category `construction`, required
-`captured_at`, outside the gallery). The source never sends `document`, `other`, or
+`is_real_estate`, `score`, `rank`, `captured_at`, `captured_at_basis`, `sha256` identity, URL
+locator, dimensions, mime, order, EN/ES caption and alt, evidence-only `source_page`,
+structured `usage_provenance`, and `cover_index`; plus the separate ordered
+`constructionUpdates[]` (category `construction`, required `captured_at` and
+`captured_at_basis`, outside the gallery). The source never sends `document`, `other`, or
 `is_real_estate: false`; those media entries are rejected. The marketing gallery is `showroom`,
 `render`, `interior`, `exterior` and `amenity` ordered by score/order, and the cover points at
 the best `showroom`, `render` or `exterior` image. `floor_plan` travels as typed media
@@ -539,15 +582,18 @@ translations stay null and are never inferred.
 
 **Freshness field `last_activity_at`:** the platform stores an indexed listing field
 `last_activity_at` = **max of `price_sheet_date_max` and the newest
-`constructionUpdates[].captured_at`** only. `updated_from_source_at` stays its own field and
-does **not** count as activity. A newer construction update or a new price observation advances
-it; it is recomputed on every accepted replace/patch from the merged listing facts (null when
-neither input is dated).
+`constructionUpdates[].captured_at` whose `captured_at_basis` is `camera` or
+`source_modified`** only. `updated_from_source_at` stays its own field and does **not** count
+as activity, and a construction update with `first_seen` (or any re-sync time) never counts as
+freshness. A newer qualifying construction update or a new price observation advances it; it
+is recomputed on every accepted replace/patch from the merged listing facts (null when neither
+input is dated).
 
 **Coverage and display holds:** the platform stores and publishes the data; it does not hide
 or hold a listing for missing photos. A consumer may hide a listing with no eligible marketing
 cover; "awaiting photos" is derived from the absence of a cover. Batch/run status reports
-`coverage.withCover` and `coverage.awaitingPhotos` counts (§4.5). **No placeholders:** a listing
+`coverage.withCover`, `coverage.awaitingPhotos` and the per-basis cover counts (§4.5), so
+blocked and full-rule covers can be told apart. **No placeholders:** a listing
 with no qualifying media keeps `cover: null`/empty gallery and the front shows its honest
 no-photo state.
 
@@ -563,9 +609,11 @@ no-photo state.
 - Every fetch/download is verified against the declared `sha256` after download. A mismatch
   rejects **that media entry** (`media_hash_mismatch`); the rest of the item (other media and
   the listing content) is still accepted. A rejected cover leaves cover null; nothing is
-  substituted or inferred. Missing provenance (`source_page`, `captured_at`,
-  `usage_provenance`) or no public original and no direct-upload bytes rejects that media entry;
-  media with no qualifying original never ships.
+  substituted or inferred. Missing or invalid provenance (`source_page`, `captured_at`,
+  `captured_at_basis`, structured `usage_provenance`), a Drive/Google Docs host or
+  credential-looking query in `source_page`, or no public original and no direct-upload bytes
+  rejects that media entry; media with no qualifying original never ships. `source_page` is
+  evidence only and is never rendered to visitors.
 - Media dropped from a listing is **unreferenced, not deleted immediately**. It is collected
   later following the step-10b retention pattern: unreferenced bytes/rows are retained for a
   14-day grace period and removed by GC only when no live listing/release references them (and
@@ -639,7 +687,8 @@ Dated records are first-class evidence, not just the current CMS state:
   replacement_source_id, payload_r2_key; unique per site/source/external/revision+hash),
   `ingest_events` (withdrawals and accepted changes with revision/hash/date/source),
   `ingest_media` (site_id, source, sha256, mime, bytes, width, height, source_page, captured_at,
-  usage_provenance, media_id, storage_key, first_seen_at, last_referenced_at, status),
+  captured_at_basis, usage_provenance, media_id, storage_key, first_seen_at,
+  last_referenced_at, status),
   `ingest_reconcile_reports` (optional, small reports).
 - **Platform R2 evidence bucket** (`wh-ingest-evidence`, one account bucket, shell config same
   for every tenant; objects isolated by `sites/<siteId>/` prefix, never cross-site keys):
@@ -700,8 +749,8 @@ when unknown — never `0`/empty):
 | `price_date_basis` | string | `printed \| drive_modified \| first_seen` for the listing-level bound(s); per-unit basis in `unit_inventory` |
 | `unit_inventory` | json | per-unit/type inventory with unit type, bedrooms, bathrooms, size, price, currency, per-unit `sheetDate`/`sheetDateBasis`, availability (`available \| reserved \| sold` or null); null when unstated |
 | `notices` | json, translatable | source-stated notices per locale (list of strings); null when none |
-| `construction_updates` | json, shared | ordered construction update references with date and media identity: `{sha256, mediaId?, storageKey?, category:"construction", captured_at, order, source_page, usage_provenance}`; null when none; outside gallery/cover |
-| `last_activity_at` | datetime, indexed | max of `price_sheet_date_max` and newest `construction_updates[].captured_at` only; `updated_from_source_at` does **not** count; recomputed on every accepted write; null when neither is dated |
+| `construction_updates` | json, shared | ordered construction update references with date, basis and media identity: `{sha256, mediaId?, storageKey?, category:"construction", captured_at, captured_at_basis, order, source_page, usage_provenance}`; null when none; outside gallery/cover |
+| `last_activity_at` | datetime, indexed | max of `price_sheet_date_max` and newest `construction_updates[].captured_at` with `captured_at_basis` `camera` or `source_modified` only; `updated_from_source_at` and `first_seen` do **not** count; recomputed on every accepted write; null when neither is dated |
 
 **Superseded field:** the old `price_sheet_date` is deprecated. It is still written equal to
 `price_sheet_date_max` when that is known (and null otherwise) so existing readers do not break,
@@ -713,20 +762,22 @@ and it is marked deprecated in the seed schema/docs; new consumers (including th
 - `delivery_status` option list adds `delivered` beside existing values (`ready`,
   `under_construction`, `presale`, `unknown`); null/unknown remain null/`unknown` only when the
   source states it; `delivered` remains a 200 state.
-- `gallery` repeater subfields add: `alt` (string), `source_page` (string), `captured_at`
-  (datetime), `content_hash` (string), `width` (number), `height` (number), `category`
+- `gallery` repeater subfields add: `alt` (string), evidence-only `source_page` (string, never
+  rendered), `captured_at` (datetime), `captured_at_basis` (select: `camera | source_modified |
+  first_seen`), `content_hash` (string), `width` (number), `height` (number), `category`
   (select: `showroom | render | interior | exterior | amenity`), `is_real_estate` (boolean),
-  `score` (number), `rank` (integer), `usage_provenance` (string). Existing `image` (media
-  value/id) and `caption` remain; order is array order. Only marketing categories and
-  `is_real_estate: true` are stored in the gallery; construction and floor plans are not in
-  the gallery.
+  `score` (number), `rank` (integer), `usage_provenance` (json structured record). Existing
+  `image` (media value/id) and `caption` remain; order is array order. Only marketing
+  categories and `is_real_estate: true` are stored in the gallery; construction and floor plans
+  are not in the gallery.
 - `cover` remains an `image` field holding the local media value (`provider`, `id`, `alt`,
   `mimeType`, `filename`, `width`, `height`, `meta.storageKey`); its provenance/hash/alt in EN
   and ES live in media metadata/evidence and gallery-equivalent fields (add a small
-  `cover_meta` JSON shared field: `{source_page, captured_at, content_hash, width, height,
-  alt:{en,es}, category, is_real_estate, score, rank}` if the front must read cover
-  provenance from the collection). Only a `showroom | render | exterior` media entry can be
-  the cover.
+  `cover_meta` JSON shared field: `{source_page, captured_at, captured_at_basis,
+  usage_provenance, content_hash, width, height, alt:{en,es}, category, is_real_estate, score,
+  rank}` if the front must read cover provenance from the collection; `source_page` stays
+  evidence-only and is never rendered). Only a `showroom | render | exterior` media entry can
+  be the cover.
 
 **Indexes to add** (through `schema-sync` / new seed): `source`, `neighbourhood_slug`,
 `location_precision`, `availability`, `withdrawn`, `price_sheet_date_min`,
@@ -753,8 +804,8 @@ gets the added indexed fields in the same build.
 | Owner | Work |
 | --- | --- |
 | **Platform (A)** | `/api/ingest/v1/*` routes on the dashboard Worker; source credentials/registry rows and allow-list enforcement; D1 migrations and evidence tables; platform evidence JSON bucket; `wh-site-jobs` `ingest-batch` / `ingest-media` kinds with lease recovery, retries, throttles, backfill resume; site MCP content adapter writing live published listings and media via site media library/R2 (site-scoped intake, never shared bucket); hash verification/dedupe/SSRF/limits; additive seed schema/indexes and schema-sync (incl. deprecated `price_sheet_date` = max); content-v2/engine withdrawal behaviour; internal evidence read/citation; docs and tests; no per-tenant config. |
-| **Source / pipeline lead (B)** | Emit batches from `/srv/content-platform/mcp`: `dev_slug` + unified positive integer revision per slug (content, media-only, tombstone), paired EN/ES full replacement (or field patches where needed); day-one fields; `price_sheet_date_min/max` + basis and per-unit dates; static.casamigo.net `/property-images/` URLs + hashes **of the bytes actually served**/dimensions/mime/order/cover_index/EN-ES captions+alt (Spanish may be null)/source_page/captured_at/usage_provenance; source vision classification per media (`category`, `is_real_estate`, `score`, `rank`, `captured_at`), never sending document/other/false real-estate; `constructionUpdates[]` with required date; explicit withdrawal tombstones (with optional verified replacement); weekly reconcile digest; drip client default dry-run, refusing live writes from test processes, with named `siteId`; source-side dependencies for new listings recorded in §13/Q2; use direct upload into the site's intake only where a public original is unavailable. |
-| **Consumer / Atlas lead (C)** | Read the generic `listings` collection through `content-v2` (no special API or per-site config; `places` later); map day-one fields; listing-level `availability` (`sold_out`, `delivered` stay 200; reserved/sold only in `unit_inventory`); read `price_sheet_date_min/max` (not the deprecated `price_sheet_date`); answer withdrawn listings with the localized 410 page (engine gate where supplied); render local media via `/_image` responsive srcset, never hotlink; show no-photo state honestly; derive display holds / "awaiting photos" in the front from the absence of a cover (the platform does not hide listings); show construction updates from `construction_updates` outside the gallery; handle null Spanish alt/caption; cite dated evidence where used; W6 adapter proven against the disposable site before the first live drip. |
+| **Source / pipeline lead (B)** | Emit batches from `/srv/content-platform/mcp`: `dev_slug` + unified positive integer revision per slug (content, media-only, tombstone), paired EN/ES full replacement (or field patches where needed); day-one fields; `price_sheet_date_min/max` + basis and per-unit dates; static.casamigo.net `/property-images/` URLs + hashes **of the bytes actually served**/dimensions/mime/order/cover_index/EN-ES captions+alt (Spanish may be null)/evidence-only `source_page` (stable non-public permalink, never Drive/Docs or credential query)/`captured_at` with required `captured_at_basis` (`camera | source_modified | first_seen`, never a re-sync time)/structured `usage_provenance` (`basis`, `reviewed_mapping_ref`, `shareability`, `reviewed_at`); source vision classification per media (`category`, `is_real_estate`, `score`, `rank`, `captured_at`), never sending document/other/false real-estate; `constructionUpdates[]` with required date; explicit withdrawal tombstones (with optional verified replacement); weekly reconcile digest; drip client default dry-run, refusing live writes from test processes, with named `siteId`; source-side dependencies for new listings recorded in §13/Q2; use direct upload into the site's intake only where a public original is unavailable. |
+| **Consumer / Atlas lead (C)** | Read the generic `listings` collection through `content-v2` (no special API or per-site config; `places` later); map day-one fields; listing-level `availability` (`sold_out`, `delivered` stay 200; reserved/sold only in `unit_inventory`); read `price_sheet_date_min/max` (not the deprecated `price_sheet_date`); answer withdrawn listings with the localized 410 page (engine gate where supplied); render local media via `/_image` responsive srcset, never hotlink; show no-photo state honestly; derive display holds / "awaiting photos" in the front from the absence of a cover (the platform does not hide listings); show construction updates from `construction_updates` outside the gallery (first_seen shown as "received", never as freshness); handle null Spanish alt/caption; never render `source_page`; cite dated evidence where used; W6 adapter proven against the disposable site before the first live drip. Production accepts the owner's rights basis (production gate); staging accepts it as-is. |
 
 ## 12. Test plan on a disposable tenant
 
@@ -785,8 +836,9 @@ tenant, and a second credential **not** allowed for it. Delete the throwaway sit
    inferred exact location; listing-level `availability` accepts only `available|sold_out|
    delivered|null`, rejecting listing-level `reserved`/`sold`; `sold_out` and `delivered` remain
    200 with status; `last_activity_at` = max(`price_sheet_date_max`, newest construction
-   `captured_at`) only, ignoring `updated_from_source_at`; a later revision overwrites
-   source-owned fields and the overwrite is recorded in evidence.
+   `captured_at` whose basis is `camera` or `source_modified`) only, ignoring
+   `updated_from_source_at` and `first_seen`; a later revision overwrites source-owned fields
+   and the overwrite is recorded in evidence.
 7. **Withdrawal:** higher-revision `withdrawn:true` → 410 in both locales with localized page
    and town/place link; no redirect; removed from sitemaps and `entries`; replay no-op; stale
    withdraw no-op; newer un-withdraw restores 200 and sitemap; replacement id only links when
@@ -798,14 +850,21 @@ tenant, and a second credential **not** allowed for it. Delete the throwaway sit
    disallowed host/SSRF/oversize/wrong-type rejected; direct `PUT /media/<sha256>` verified,
    deduped, HEAD presence; dropped media unreferenced then GC after grace; `/_image` responsive
    widths, no hotlink; no placeholders when media absent; source vision fields round-trip
-   (`category`, `is_real_estate`, `score`, `rank`, `captured_at`); `document`/`other`/
-   `is_real_estate:false` rejected; gallery only marketing categories ordered; cover only
-   from showroom/render/exterior; `floor_plan` accepted as typed media and unused in gallery;
-   `constructionUpdates[]` stored outside gallery with required captured_at/category and
-   references in `construction_updates`; `last_activity_at` advances on a new price date or
-   newer construction date only; EN/ES captions/alt only from source (Spanish may be null, no
-   inference/translation); batch coverage counts `withCover`/`awaitingPhotos`; direct upload
-   intake bytes live in the receiving site's R2, not a shared platform bucket.
+   (`category`, `is_real_estate`, `score`, `rank`, `captured_at`, `captured_at_basis`);
+   Drive/Docs `source_page` hosts and credential-looking query params rejected, stable
+   evidence permalinks stored and never rendered; structured `usage_provenance` round-trips
+   (invalid shape rejects that media; `developer_shared` mapping recorded, production rights
+   acceptance remains a gate); missing/unknown `captured_at_basis` rejected; `document`/
+   `other`/`is_real_estate:false` rejected; gallery only marketing categories ordered; cover
+   only from showroom/render/exterior; `floor_plan` accepted as typed media and unused in
+   gallery; `constructionUpdates[]` stored outside gallery with required captured_at,
+   captured_at_basis and category and references in `construction_updates`;
+   `last_activity_at` advances on a new price date or newer construction date with
+   `camera`/`source_modified` basis only, never `first_seen`; EN/ES captions/alt only from
+   source (Spanish may be null, no inference/translation); batch coverage counts
+   `withCover`/`awaitingPhotos` and per-basis cover counts so blocked and full-rule covers are
+   told apart; direct upload intake bytes live in the receiving site's R2, not a shared
+   platform bucket.
 9. **Drip/backfill/limits/dry run:** > 50 items or > 1,000 media or > 4 MiB rejected; second
    batch within rolling hour `429` with `Retry-After`; replay not counted; backfill allows 200
    items/8k media under throttle and one active batch; per-host concurrency/backoff on
@@ -922,6 +981,13 @@ owner-approved; production stays a separate approval); media and staging/intake 
 the receiving site's own R2, never a shared platform bucket; first build is `listings` only
 (`places` later with the same envelope); listing-level availability is
 `available|sold_out|delivered|null`; `price_sheet_date` is deprecated and kept equal to
-`price_sheet_date_max`; `last_activity_at` excludes `updated_from_source_at`; later revisions
-overwrite source-owned fields and each overwrite is recorded in evidence; Spanish alt/caption
-may be null.
+`price_sheet_date_max`; `last_activity_at` excludes `updated_from_source_at` and consumes only
+construction `captured_at_basis` `camera` or `source_modified` (never `first_seen`); later
+revisions overwrite source-owned fields and each overwrite is recorded in evidence; Spanish
+alt/caption may be null; `source_page` is an evidence-only stable permalink (Drive/Docs hosts
+and credential-looking query params rejected, never rendered); `usage_provenance` is the
+structured record (`basis`, `reviewed_mapping_ref`, `shareability`, `reviewed_at`), with
+`developer_shared` mapping refs counted as full-rule covers for staging and the owner's
+production rights acceptance remaining a production gate; coverage counts covers by both
+usage and captured-at basis; `captured_at_basis` is required on all media and construction
+updates (`camera | source_modified | first_seen`).
