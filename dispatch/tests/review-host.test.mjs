@@ -63,7 +63,7 @@ test("a review label reads the host map without a cache TTL and forwards to the 
   );
   assert.equal(answer.status, 200);
   assert.equal(await answer.text(), "review answer");
-  assert.equal(answer.headers.get("cache-control"), "no-store");
+  assert.equal(answer.headers.get("cache-control"), "no-store, no-transform");
   assert.equal(answer.headers.get("x-robots-tag"), "noindex");
   assert.equal(answer.headers.get("referrer-policy"), "no-referrer");
   assert.equal(answer.headers.get("x-preview-revision"), IDENTITY);
@@ -86,7 +86,7 @@ test("an unknown or malformed review label is 404 without probing a site Worker,
     const h = envWith({ mapped });
     const answer = await worker.fetch(new Request(`https://${HOST}/`), h.env, {});
     assert.equal(answer.status, 404, String(mapped));
-    assert.equal(answer.headers.get("cache-control"), "no-store");
+    assert.equal(answer.headers.get("cache-control"), "no-store, no-transform");
     assert.deepEqual(h.dispatches, []);
     assert.equal(h.sandboxCalls.length, 0);
   }
@@ -96,7 +96,7 @@ test("an unknown or malformed review label is 404 without probing a site Worker,
     const answer = await worker.fetch(new Request(`https://${HOST}/`, { method }), h.env, {});
     assert.equal(answer.status, 405, method);
     assert.equal(answer.headers.get("allow"), "GET, HEAD");
-    assert.equal(answer.headers.get("cache-control"), "no-store");
+    assert.equal(answer.headers.get("cache-control"), "no-store, no-transform");
   }
   assert.deepEqual(h.reads, []);
   assert.equal(h.sandboxCalls.length, 0);

@@ -62,11 +62,17 @@ async function sandboxToken(env) {
 	return "";
 }
 
-/** Every answer from a review host is private and uncacheable. */
+/**
+ * Every answer from a review host is private, uncacheable and untransformed.
+ *
+ * `no-transform` keeps Cloudflare itself from rewriting the review's document — the same bytes
+ * the staged build produced — and from injecting the zone's analytics beacon into a capability
+ * host that operates inside an opaque-origin frame.
+ */
 function privateAnswer(response) {
 	const wrapped = new Response(response.body, response);
 	wrapped.headers.set("x-robots-tag", "noindex");
-	wrapped.headers.set("cache-control", "no-store");
+	wrapped.headers.set("cache-control", "no-store, no-transform");
 	wrapped.headers.set("referrer-policy", "no-referrer");
 	return wrapped;
 }
