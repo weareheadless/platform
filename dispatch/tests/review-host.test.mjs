@@ -1,0 +1,128 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+
+import worker from "../src/index.js";
+
+// Workers has the Cache API; unit tests only need the default cache to exist.
+globalThis.caches ??= { default: { match: async () => undefined, put: async () => undefined } };
+
+const LABEL = "r7xk2m4qavb3htd5n";
+const HOST = `${LABEL}.weareheadless.site`;
+const IDENTITY = "rev-24556d3374a8";
+
+function envWith({ mapped, serviceToken = "service-token" } = {}) {
+  const reads = [];
+  const dispatches = [];
+  const sandboxCalls = [];
+  return {
+    reads,
+    dispatches,
+    sandboxCalls,
+    env: {
+      SITES_DOMAIN: "weareheadless.site",
+      HOSTS: {
+        get: async (key, options) => {
+          reads.push({ key, options });
+          return key === HOST ? mapped : null;
+        },
+      },
+      SANDBOX_TOKEN: { get: async () => serviceToken },
+      SANDBOX: {
+        fetch: async (request) => {
+          sandboxCalls.push(request);
+          return new Response("review answer", {
+            status: 200,
+            headers: { "content-type": "text/html; charset=utf-8", "x-preview-revision": IDENTITY, "set-cookie": "must-not-pass=1" },
+          });
+        },
+      },
+      SITES: {
+        get: (name) => {
+          dispatches.push(name);
+          return { fetch: async () => new Response("site answer") };
+        },
+      },
+    },
+  };
+}
+
+test("a review label reads the host map without a cache TTL and forwards to the sandbox service binding", async () => {
+  const h = envWith({ mapped: `review:workspace-astrid:${IDENTITY}` });
+  const answer = await worker.fetch(
+    new Request(`https://${HOST}/contacto?x=1`, {
+      headers: {
+        accept: "text/html",
+        cookie: "session=caller-secret",
+        authorization: "Bearer caller-secret",
+        "x-sandbox-token": "forged",
+        "x-tenant": "forged",
+      },
+    }),
+    h.env,
+    {},
+  );
+  assert.equal(answer.status, 200);
+  assert.equal(await answer.text(), "review answer");
+  assert.equal(answer.headers.get("cache-control"), "no-store");
+  assert.equal(answer.headers.get("x-robots-tag"), "noindex");
+  assert.equal(answer.headers.get("referrer-policy"), "no-referrer");
+  assert.equal(answer.headers.get("x-preview-revision"), IDENTITY);
+  assert.equal(answer.headers.get("set-cookie"), "must-not-pass=1");
+  assert.deepEqual(h.reads, [{ key: HOST, options: undefined }]);
+  assert.deepEqual(h.dispatches, []);
+  assert.equal(h.sandboxCalls.length, 1);
+  const sent = h.sandboxCalls[0];
+  assert.equal(sent.url, `https://${HOST}/review-root/${IDENTITY}/contacto?x=1`);
+  assert.equal(sent.method, "GET");
+  assert.equal(sent.headers.get("x-sandbox-token"), "service-token");
+  assert.equal(sent.headers.get("x-tenant"), "workspace-astrid");
+  assert.equal(sent.headers.get("cookie"), null);
+  assert.equal(sent.headers.get("authorization"), null);
+  assert.equal(sent.headers.get("accept"), "text/html");
+});
+
+test("an unknown or malformed review label is 404 without probing a site Worker, and reviews are read-only", async () => {
+  for (const mapped of [undefined, "", "review:only-tenant", "review:tenant:rev-bad", `site:${IDENTITY}`]) {
+    const h = envWith({ mapped });
+    const answer = await worker.fetch(new Request(`https://${HOST}/`), h.env, {});
+    assert.equal(answer.status, 404, String(mapped));
+    assert.equal(answer.headers.get("cache-control"), "no-store");
+    assert.deepEqual(h.dispatches, []);
+    assert.equal(h.sandboxCalls.length, 0);
+  }
+
+  const h = envWith({ mapped: `review:workspace-astrid:${IDENTITY}` });
+  for (const method of ["POST", "PUT", "DELETE", "PATCH"]) {
+    const answer = await worker.fetch(new Request(`https://${HOST}/`, { method }), h.env, {});
+    assert.equal(answer.status, 405, method);
+    assert.equal(answer.headers.get("allow"), "GET, HEAD");
+    assert.equal(answer.headers.get("cache-control"), "no-store");
+  }
+  assert.deepEqual(h.reads, []);
+  assert.equal(h.sandboxCalls.length, 0);
+});
+
+test("an ordinary site host still dispatches to its site Worker through the cached host map", async () => {
+  const calls = [];
+  const env = {
+    SITES_DOMAIN: "weareheadless.site",
+    HOSTS: {
+      get: async (key, options) => {
+        calls.push({ key, options });
+        return key === "canonical:site-a" ? null : null;
+      },
+    },
+    SITES: {
+      get: (name) => {
+        calls.push(name);
+        return { fetch: async () => new Response("site answer", { status: 200, headers: { "content-type": "text/plain" } }) };
+      },
+    },
+    SANDBOX_TOKEN: { get: async () => "service-token" },
+    SANDBOX: { fetch: async () => new Response("unexpected") },
+  };
+  const answer = await worker.fetch(new Request("https://site-a.weareheadless.site/"), env, { ctxWaitUntil: () => {} });
+  assert.equal(answer.status, 200);
+  assert.equal(await answer.text(), "site answer");
+  assert.ok(calls.includes("wh-site-site-a"));
+});

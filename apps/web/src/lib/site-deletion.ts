@@ -27,6 +27,18 @@ export async function deleteSiteForCustomer(database: D1Database, customerId: st
   if (siteHosting(site) === "platform") await deleteSite(await sitesCloudflare(), siteId);
   // The snapshot files, read while the rows are still there (the rows go next).
   await deleteSnapshotObjects(database, siteId);
+  // A deleted site's review hosts stop answering immediately, not after their 30-minute expiry.
+  const reviews = await database
+    .prepare("SELECT id FROM site_reviews WHERE site_id = ?1")
+    .bind(siteId)
+    .all<{ id: string }>()
+    .then((answer) => answer.results ?? [])
+    .catch(() => []);
+  if (reviews.length) {
+    await import("./review-host")
+      .then(({ forgetReviewHosts }) => forgetReviewHosts(reviews.map((row) => row.id)))
+      .catch((error) => console.warn("[review-host] could not delete a deleted site's review hosts", error));
+  }
   await database.batch([
     database.prepare("DELETE FROM chat_messages WHERE site_id = ?1").bind(siteId),
     database.prepare("DELETE FROM site_publishes WHERE site_id = ?1").bind(siteId),
