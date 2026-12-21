@@ -24,11 +24,15 @@ import {
 } from "./schema";
 import {
   callerForSite,
+  listingIdentityConflict,
   loadSitePlaceIdentifiers,
   UNKNOWN_PLACE_ID_WARNING,
   uploadMediaToSite,
   writeListingToSite,
+  type AdoptedLegacyRows,
   type CallTool,
+  type ListingIdentityCache,
+  type ListingWriteMode,
   type MediaRowMap,
   SiteWriteError,
 } from "./site-writer";
@@ -413,7 +417,13 @@ export async function dryRunBatch(
 ): Promise<Record<string, unknown>> {
   const mode = envelope.mode as Exclude<BatchMode, "reconcile">;
   const receipts: DryRunReceipt[] = [];
-  const placeIndex = cachedPlaceIndex(() => callerFor(database, site, deps as RunnerDeps));
+  let callPromise: Promise<CallTool> | null = null;
+  const getCall = (): Promise<CallTool> => {
+    if (!callPromise) callPromise = callerFor(database, site, deps as RunnerDeps);
+    return callPromise;
+  };
+  const placeIndex = cachedPlaceIndex(getCall);
+  const identityCache: ListingIdentityCache = new Map();
   for (const [index, raw] of envelope.items.entries()) {
     const meta = metadataOfRaw(raw);
     try {
@@ -450,6 +460,39 @@ export async function dryRunBatch(
         continue;
       }
       const comparison = compareRevision(parsed.revision, semanticHash, current);
+      if (comparison.outcome === "accepted") {
+        const previousRows = current ? cmsRowsOfRecord(current) : null;
+        const locales = [...new Set([...Object.keys(previousRows ?? {}), ...Object.keys(state.copy)])].sort((a, b) =>
+          a === "en" ? -1 : b === "en" ? 1 : a === "es" ? -1 : b === "es" ? 1 : a.localeCompare(b),
+        );
+        let conflict: SiteWriteError | null = null;
+        try {
+          conflict = await listingIdentityConflict(
+            await getCall(),
+            parsed.externalId,
+            source.source,
+            locales,
+            previousRows,
+            identityCache,
+          );
+        } catch {
+          // Dry run stays advisory if the site's listing read is unavailable.
+          conflict = null;
+        }
+        if (conflict) {
+          receipts.push({
+            index,
+            externalId: parsed.externalId,
+            outcome: "conflict",
+            wouldWriteRevision: null,
+            semanticHash,
+            reason: mapSiteWriteError(conflict),
+            warnings: [],
+            media: mediaReceipts(state, source),
+          });
+          continue;
+        }
+      }
       const warnings = comparison.outcome === "accepted" ? await placeIdWarnings(state, placeIndex) : [];
       receipts.push({
         index,
@@ -737,8 +780,17 @@ async function callerFor(database: D1Database, site: SiteRow, deps: RunnerDeps):
   return callerForSite(database, site);
 }
 
+const SITE_WRITE_CONFLICT_CODES = new Set(["OTHER_SOURCE_CONFLICT", "LEGACY_ROW_AMBIGUOUS", "IDENTITY_CONFLICT"]);
+
+function isSiteWriteConflict(error: SiteWriteError): boolean {
+  return SITE_WRITE_CONFLICT_CODES.has(error.code.toUpperCase());
+}
+
 function mapSiteWriteError(error: SiteWriteError): string {
   const code = error.code.toUpperCase();
+  if (code === "OTHER_SOURCE_CONFLICT") return "other_source_conflict";
+  if (code === "LEGACY_ROW_AMBIGUOUS") return "legacy_row_ambiguous";
+  if (code === "IDENTITY_CONFLICT") return "identity_conflict";
   if (code === "ITEM_NOT_FOUND") return "item_not_found";
   if (code === "TITLE_REQUIRED") return "title_required";
   if (code === "NO_SITE_TOKEN") return "site_token_missing";
@@ -759,6 +811,7 @@ async function evidenceForAccepted(
     availability: string | null;
     withdrawnAt: string | null;
     replacementSourceId: string | null;
+    adoptedLegacyRow?: AdoptedLegacyRows;
   },
 ): Promise<string> {
   const keys = evidenceKeys(siteId, source);
@@ -779,6 +832,9 @@ async function evidenceForAccepted(
     withdrawn: state.withdrawn,
     withdrawnAt: meta.withdrawnAt,
     replacementSourceId: meta.replacementSourceId,
+    ...(meta.adoptedLegacyRow && Object.keys(meta.adoptedLegacyRow).length
+      ? { adopted_legacy_row: meta.adoptedLegacyRow }
+      : {}),
     state,
     declared: parsedDeclared,
   });
@@ -826,6 +882,8 @@ export async function runIngestBatchJob(
       return call;
     };
     const placeIndex = cachedPlaceIndex(getCall);
+    const identityCache: ListingIdentityCache = new Map();
+    const writeMode: ListingWriteMode = mode === "patch" ? "patch" : mode === "backfill" ? "backfill" : "replace";
 
     for (const [index, raw] of envelope.items.entries()) {
       if (existing.has(index)) continue;
@@ -895,7 +953,7 @@ export async function runIngestBatchJob(
         );
         const acceptedAt = iso(itemNowMs);
         const contentHash = await contentHashOf(state);
-        let cms: { listingId: string; rows: Record<string, string> };
+        let cms: { listingId: string; rows: Record<string, string>; adoptions?: AdoptedLegacyRows };
         try {
           cms = await writeListingToSite(await getCall(), state, {
             source,
@@ -903,6 +961,7 @@ export async function runIngestBatchJob(
             previousRows: current ? cmsRowsOfRecord(current) : null,
             tombstone: true,
             withdrawnAt: acceptedAt,
+            mode: writeMode,
           });
         } catch (error) {
           if (error instanceof SiteWriteError) {
@@ -1062,7 +1121,7 @@ export async function runIngestBatchJob(
 
       const prepared = await prepareItemMedia(database, batch.site_id, source, state, itemNowMs);
       const mediaResult = mediaResultOf(prepared, prepared.needsJob);
-      let cms: { listingId: string; rows: Record<string, string> };
+      let cms: { listingId: string; rows: Record<string, string>; adoptions?: AdoptedLegacyRows };
       try {
         cms = await writeListingToSite(await getCall(), state, {
           source,
@@ -1070,6 +1129,8 @@ export async function runIngestBatchJob(
           previousRows: current ? cmsRowsOfRecord(current) : null,
           tombstone: false,
           withdrawnAt: null,
+          mode: writeMode,
+          identityCache,
         });
       } catch (error) {
         if (error instanceof SiteWriteError) {
@@ -1079,7 +1140,7 @@ export async function runIngestBatchJob(
             externalId: parsed.externalId,
             revision: parsed.revision,
             semanticHash,
-            outcome: "invalid",
+            outcome: isSiteWriteConflict(error) ? "conflict" : "invalid",
             reason: mapSiteWriteError(error),
             error: error.message,
             nowMs: itemNowMs,
@@ -1104,6 +1165,7 @@ export async function runIngestBatchJob(
           availability: state.facts.availability,
           withdrawnAt: null,
           replacementSourceId: state.replacementSourceId,
+          adoptedLegacyRow: cms.adoptions,
         },
       );
       await insertRecord(database, {
@@ -1124,6 +1186,7 @@ export async function runIngestBatchJob(
         payload_r2_key: payloadKey,
       });
       const eventType = current ? (current.withdrawn ? "restored" : "overwritten") : "accepted";
+      const adoptedLegacyRow = cms.adoptions && Object.keys(cms.adoptions).length ? cms.adoptions : undefined;
       await insertEvent(database, {
         siteId: batch.site_id,
         source: source.source,
@@ -1142,8 +1205,12 @@ export async function runIngestBatchJob(
               previousSemanticHash: current.semantic_hash,
               overwrittenFields: overwritePaths(currentState, state),
               replacementSourceId: state.replacementSourceId,
+              ...(adoptedLegacyRow ? { adopted_legacy_row: adoptedLegacyRow } : {}),
             }
-          : { replacementSourceId: state.replacementSourceId },
+          : {
+              replacementSourceId: state.replacementSourceId,
+              ...(adoptedLegacyRow ? { adopted_legacy_row: adoptedLegacyRow } : {}),
+            },
       });
       const warnings = await placeIdWarnings(state, placeIndex);
       await upsertBatchItem(database, {
@@ -1444,6 +1511,7 @@ export async function runIngestMediaJob(
         previousRows: cmsRowsOfRecord(latest) ?? cmsRowsOfRecord(record),
         tombstone: false,
         withdrawnAt: null,
+        mode: batch.mode === "patch" ? "patch" : batch.mode === "backfill" ? "backfill" : "replace",
       });
       await updateRecordCmsJson(database, job.siteId, source.source, job.externalId, job.revision, cms);
     } catch (error) {

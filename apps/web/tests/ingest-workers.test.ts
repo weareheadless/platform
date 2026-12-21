@@ -495,6 +495,101 @@ describe("ingestion batch worker", () => {
     // Any place_id is still written verbatim when accepted; no published places row is required.
     expect(world.siteMcp.listing("unknown-place", "en")!.data.place_id).toBe("place-missing-01");
   });
+
+  it("adopts legacy rows in place, records adopted_legacy_row evidence/event, and reports another source as a per-item conflict", async () => {
+    const legacyEn = (await world.siteMcp.call("content_create", {
+      collection: "listings",
+      slug: "legacy-one",
+      locale: "en",
+      status: "published",
+      data: { title: "Old One", source_id: "legacy-one", town_slug: "tulum", town: "Old Town", memo: "old memo", amenities: ["pool"], withdrawn: false },
+    })) as { item: { id: string; translationGroup: string } };
+    const legacyEs = (await world.siteMcp.call("content_create", {
+      collection: "listings",
+      slug: "legacy-one",
+      locale: "es",
+      status: "published",
+      translationOf: legacyEn.item.id,
+      data: { title: "Old One ES", source_id: "legacy-one", town_slug: "tulum", memo: "old memo es", withdrawn: false },
+    })) as { item: { id: string; translationGroup: string } };
+    const owned = (await world.siteMcp.call("content_create", {
+      collection: "listings",
+      slug: "owned-elsewhere",
+      locale: "en",
+      status: "published",
+      data: { title: "Owned Elsewhere", source: "other-source", source_id: "owned-elsewhere", town_slug: "tulum", withdrawn: false },
+    })) as { item: { id: string } };
+    const group = legacyEn.item.translationGroup;
+    expect(legacyEs.item.translationGroup).toBe(group);
+
+    const adoptedItem = baseItem({
+      externalId: "legacy-one",
+      copy: {
+        en: { title: "Legacy One", summary: "EN summary", brief: null, notices: null },
+        es: { title: "Legacy One ES", summary: "ES summary", brief: null, notices: null },
+      },
+    });
+    const conflictItem = baseItem({ externalId: "owned-elsewhere" });
+    const site = (await readSiteById(world.database, world.siteId))!;
+    const dryBody = envelope("replace", [adoptedItem, conflictItem]);
+    const dryReceipts = (await dryRunBatch(world.database, world.source, site, { mode: "replace", items: dryBody.items as unknown[], sentAt: String(dryBody.sentAt) }, await sha256Hex(canonicalJson(dryBody)), { caller: async () => world.siteMcp.call })).items as Record<string, unknown>[];
+    expect(dryReceipts[0]).toMatchObject({ externalId: "legacy-one", outcome: "accepted" });
+    expect(dryReceipts[1]).toMatchObject({ externalId: "owned-elsewhere", outcome: "conflict", reason: "other_source_conflict" });
+
+    const posted = await submit("replace", [adoptedItem, conflictItem]);
+    await runBatch(String(posted.body.batchId));
+    const rows = await readBatchItems(world.database, String(posted.body.batchId));
+    expect(batchItemResult(rows[0]!)).toMatchObject({ externalId: "legacy-one", outcome: "accepted" });
+    expect(batchItemResult(rows[1]!)).toMatchObject({ externalId: "owned-elsewhere", outcome: "conflict", reason: "other_source_conflict" });
+
+    // Same ids, slugs, translation_group and row count; legacy fields cleared by replace.
+    const legacyRows = world.siteMcp.listingsFor("legacy-one");
+    expect(legacyRows).toHaveLength(2);
+    const enRow = world.siteMcp.items.get(legacyEn.item.id)!;
+    const esRow = world.siteMcp.items.get(legacyEs.item.id)!;
+    expect(enRow).toMatchObject({ id: legacyEn.item.id, slug: "legacy-one", translationGroup: group });
+    expect(esRow).toMatchObject({ id: legacyEs.item.id, slug: "legacy-one", translationGroup: group });
+    expect(enRow.data).toMatchObject({ source: "srv-content-platform", source_id: "legacy-one", title: "Legacy One", town: null, memo: null, amenities: null });
+    expect(esRow.data).toMatchObject({ source: "srv-content-platform", source_id: "legacy-one", title: "Legacy One ES", town: null, memo: null });
+
+    // The other source's row is untouched and no duplicate was created.
+    expect(world.siteMcp.listingsFor("owned-elsewhere")).toHaveLength(1);
+    expect(world.siteMcp.items.get(owned.item.id)!.data).toMatchObject({ source: "other-source", source_id: "owned-elsewhere", title: "Owned Elsewhere" });
+
+    // Evidence object and event detail record adopted_legacy_row with the before-snapshot.
+    const record = await world.database
+      .prepare("SELECT cms_json, payload_r2_key FROM ingest_records WHERE site_id='costa-demo' AND external_id='legacy-one' AND revision=1")
+      .first<{ cms_json: string; payload_r2_key: string }>();
+    expect(record).toBeTruthy();
+    expect(JSON.parse(record!.cms_json)).toMatchObject({ listingId: legacyEn.item.id, rows: { en: legacyEn.item.id, es: legacyEs.item.id } });
+    const evidence = world.bucket.json(record!.payload_r2_key) as { adopted_legacy_row: Record<string, Record<string, unknown>> };
+    expect(evidence.adopted_legacy_row.en).toMatchObject({
+      mode: "replace",
+      cleared_fields: expect.arrayContaining(["memo", "amenities", "town"]),
+      before: {
+        id: legacyEn.item.id,
+        slug: "legacy-one",
+        locale: "en",
+        translation_group: group,
+        source: null,
+        source_id: "legacy-one",
+        data: expect.objectContaining({ memo: "old memo", amenities: ["pool"], town: "Old Town", source_id: "legacy-one", withdrawn: false }),
+      },
+    });
+    expect(evidence.adopted_legacy_row.es).toMatchObject({
+      before: { id: legacyEs.item.id, slug: "legacy-one", locale: "es", translation_group: group, source: null },
+    });
+    const eventRow = await world.database
+      .prepare("SELECT event, detail_json FROM ingest_events WHERE site_id='costa-demo' AND external_id='legacy-one' AND revision=1")
+      .first<{ event: string; detail_json: string }>();
+    expect(eventRow?.event).toBe("accepted");
+    const detail = JSON.parse(eventRow!.detail_json) as { adopted_legacy_row: { en: { before: { id: string } } } };
+    expect(detail.adopted_legacy_row.en.before).toMatchObject({ id: legacyEn.item.id, slug: "legacy-one", translation_group: group, source: null });
+
+    // The batch counts the conflict per item.
+    const batch = (await readBatch(world.database, String(posted.body.batchId)))!;
+    expect(JSON.parse(batch.counts_json)).toMatchObject({ accepted: 1, conflict: 1 });
+  });
 });
 
 describe("ingestion dry run and reconcile", () => {

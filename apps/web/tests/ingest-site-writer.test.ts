@@ -2,8 +2,22 @@ import { afterEach, describe, expect, it } from "vitest";
 
 import { buildReplaceState, parseItem } from "@/lib/ingest/schema";
 import { SiteWriteError, buildMediaFields, siteCaller, uploadMediaToSite, writeListingToSite } from "@/lib/ingest/site-writer";
-import { baseFacts, baseItem, constructionEntry, mediaEntry } from "./fixtures/ingest-fixtures";
+import { FakeSiteMcp, baseFacts, baseItem, constructionEntry, mediaEntry } from "./fixtures/ingest-fixtures";
 import { startStub, type Stub, type StubReply } from "./fixtures/http-stub";
+
+const SOURCE = { source: "srv-content-platform", mediaAllowHosts: ["static.casamigo.net"] };
+
+async function createLegacyRow(mcp: FakeSiteMcp, slug: string, locale: string, data: Record<string, unknown>, translationOf?: string) {
+  const result = (await mcp.call("content_create", {
+    collection: "listings",
+    slug,
+    locale,
+    status: "published",
+    ...(translationOf ? { translationOf } : {}),
+    data: { title: `Legacy ${slug} ${locale}`, source_id: slug, town_slug: "tulum", withdrawn: false, ...data },
+  })) as { item: { id: string } };
+  return result.item.id;
+}
 
 const open: Stub[] = [];
 afterEach(async () => {
@@ -238,5 +252,167 @@ describe("site MCP transport and write path", () => {
       alt: { en: "Jade facade", es: null },
       caption: { en: "Facade", es: null },
     });
+  });
+
+  it("adopts matching legacy EN/ES rows in place on replace, keeping id/slug/translation_group and clearing legacy fields", async () => {
+    const mcp = new FakeSiteMcp();
+    const enId = await createLegacyRow(mcp, "legacy-jade", "en", { memo: "legacy memo", amenities: ["pool"], town: "Legacy Town" });
+    const esId = await createLegacyRow(
+      mcp,
+      "legacy-jade",
+      "es",
+      { memo: "memo legado", town: "Legacy Town", town_slug: "tulum" },
+      enId,
+    );
+    const enBefore = mcp.items.get(enId)!;
+    const group = enBefore.translationGroup;
+    const createsBefore = mcp.calls.filter((call) => call.name === "content_create").length;
+    const state = buildReplaceState(
+      parseItem(
+        baseItem({
+          externalId: "legacy-jade",
+          copy: {
+            en: { title: "New Jade", summary: "New EN", brief: null, notices: null },
+            es: { title: "New Jade ES", summary: "New ES", brief: null, notices: null },
+          },
+        }),
+        "replace",
+      ),
+    );
+    const result = await writeListingToSite(mcp.call, state, { source: SOURCE, mediaRows: {}, previousRows: null });
+    expect(result.rows).toEqual({ en: enId, es: esId });
+    expect(result.listingId).toBe(enId);
+    expect(mcp.listingsFor("legacy-jade")).toHaveLength(2);
+    expect(mcp.calls.filter((call) => call.name === "content_create")).toHaveLength(createsBefore);
+    const updates = mcp.calls.filter((call) => call.name === "content_update");
+    expect(updates.map((call) => call.args.id)).toEqual([enId, esId]);
+    expect(updates[0]!.args).toMatchObject({ id: enId, locale: "en", status: "published" });
+    expect(updates[0]!.args).not.toHaveProperty("slug");
+    expect(updates[0]!.args).not.toHaveProperty("translationOf");
+    expect(updates[0]!.args.data).toMatchObject({ source: "srv-content-platform", source_id: "legacy-jade", memo: null, amenities: null, town: null });
+
+    const en = mcp.items.get(enId)!;
+    const es = mcp.items.get(esId)!;
+    expect(en.slug).toBe("legacy-jade");
+    expect(en.translationGroup).toBe(group);
+    expect(es.id).toBe(esId);
+    expect(es.slug).toBe("legacy-jade");
+    expect(es.translationGroup).toBe(group);
+    expect(en.data).toMatchObject({ source: "srv-content-platform", source_id: "legacy-jade", title: "New Jade", memo: null, amenities: null, town: null });
+    expect(es.data).toMatchObject({ source: "srv-content-platform", source_id: "legacy-jade", title: "New Jade ES", memo: null, town: null });
+
+    expect(result.adoptions).toBeDefined();
+    expect(result.adoptions!.en).toMatchObject({
+      mode: "replace",
+      cleared_fields: expect.arrayContaining(["memo", "amenities", "town"]),
+      before: {
+        id: enId,
+        slug: "legacy-jade",
+        locale: "en",
+        translation_group: group,
+        source: null,
+        source_id: "legacy-jade",
+        data: expect.objectContaining({ memo: "legacy memo", amenities: ["pool"], town: "Legacy Town", source_id: "legacy-jade" }),
+      },
+    });
+    expect(result.adoptions?.es?.before).toMatchObject({ id: esId, slug: "legacy-jade", locale: "es", translation_group: group, source: null });
+    expect(result.adoptions?.es?.cleared_fields).toEqual(expect.arrayContaining(["memo", "town"]));
+  });
+
+  it("keeps legacy fields untouched when a legacy row is adopted on patch", async () => {
+    const mcp = new FakeSiteMcp();
+    const enId = await createLegacyRow(mcp, "legacy-patch", "en", { memo: "legacy memo", amenities: ["pool"], town: "Legacy Town" });
+    const esId = await createLegacyRow(mcp, "legacy-patch", "es", { memo: "memo legado", town: "Legacy Town" }, enId);
+    const group = mcp.items.get(enId)!.translationGroup;
+    const state = buildReplaceState(
+      parseItem(
+        baseItem({
+          externalId: "legacy-patch",
+          copy: {
+            en: { title: "Patched", summary: "EN", brief: null, notices: null },
+            es: { title: "Patched ES", summary: "ES", brief: null, notices: null },
+          },
+        }),
+        "patch",
+      ),
+    );
+    const result = await writeListingToSite(mcp.call, state, { source: SOURCE, mediaRows: {}, previousRows: null, mode: "patch" });
+    expect(result.rows).toEqual({ en: enId, es: esId });
+    expect(result.adoptions!.en).toMatchObject({ mode: "patch", cleared_fields: [], before: { id: enId, translation_group: group } });
+    expect(mcp.items.get(enId)!.data).toMatchObject({ source: "srv-content-platform", source_id: "legacy-patch", memo: "legacy memo", amenities: ["pool"], town: "Legacy Town" });
+    expect(mcp.items.get(enId)!.translationGroup).toBe(group);
+    expect(mcp.items.get(esId)!.translationGroup).toBe(group);
+  });
+
+  it("adopts a single legacy row and creates the missing locale in the same translation_group", async () => {
+    for (const existingLocale of ["en", "es"] as const) {
+      const mcp = new FakeSiteMcp();
+      const slug = `solo-${existingLocale}`;
+      const existingId = await createLegacyRow(mcp, slug, existingLocale, {});
+      const legacy = mcp.items.get(existingId)!;
+      const legacyGroup = legacy.translationGroup;
+      const state = buildReplaceState(
+        parseItem(
+          baseItem({
+            externalId: slug,
+            copy: {
+              en: { title: "Solo", summary: "EN", brief: null, notices: null },
+              es: { title: "Solo ES", summary: "ES", brief: null, notices: null },
+            },
+          }),
+          "replace",
+        ),
+      );
+      const callsBeforeWrite = mcp.calls.length;
+      const result = await writeListingToSite(mcp.call, state, { source: SOURCE, mediaRows: {}, previousRows: null });
+      const otherLocale = existingLocale === "en" ? "es" : "en";
+      expect(result.rows[existingLocale]).toBe(existingId);
+      expect(result.rows[otherLocale]).toMatch(/^entry-/);
+      // Existing row is adopted/updated before the missing locale is created, so EmDash's
+      // translationOf inheritance picks up the ingested shared fields from the adopted row.
+      const writeOps = mcp.calls
+        .slice(callsBeforeWrite)
+        .filter((call) => call.name === "content_update" || call.name === "content_create");
+      expect(writeOps[0]!.name).toBe("content_update");
+      expect(writeOps[0]!.args.id).toBe(existingId);
+      expect(writeOps[1]!.name).toBe("content_create");
+      expect(writeOps[1]!.args.translationOf).toBe(existingId);
+      expect(mcp.listingsFor(slug)).toHaveLength(2);
+      expect(mcp.items.get(result.rows[otherLocale]!)!.translationGroup).toBe(legacyGroup);
+      expect(mcp.items.get(existingId)!.translationGroup).toBe(legacyGroup);
+      expect(result.adoptions && Object.keys(result.adoptions)).toEqual([existingLocale]);
+      expect(mcp.items.get(result.rows[otherLocale]!)!.data).toMatchObject({ source: "srv-content-platform", source_id: slug });
+      expect(mcp.items.get(existingId)!.data).toMatchObject({ source: "srv-content-platform", source_id: slug });
+    }
+  });
+
+  it("never takes over another source's row and reports ambiguous legacy candidates as conflicts", async () => {
+    const other = new FakeSiteMcp();
+    const ownedId = await createLegacyRow(other, "owned-elsewhere", "en", { source: "other-source" });
+    const beforeOwned = JSON.parse(JSON.stringify(other.items.get(ownedId)!));
+    const stateOwned = buildReplaceState(parseItem(baseItem({ externalId: "owned-elsewhere" }), "replace"));
+    const updateCallsBefore = other.calls.filter((call) => call.name === "content_update").length;
+    await expect(writeListingToSite(other.call, stateOwned, { source: SOURCE, mediaRows: {}, previousRows: null })).rejects.toMatchObject({
+      name: "SiteWriteError",
+      code: "OTHER_SOURCE_CONFLICT",
+    });
+    expect(other.calls.filter((call) => call.name === "content_update")).toHaveLength(updateCallsBefore);
+    expect(other.items.get(ownedId)).toEqual(beforeOwned);
+    expect(other.listingsFor("owned-elsewhere")).toHaveLength(1);
+
+    const ambiguous = new FakeSiteMcp();
+    // One candidate matches slug, a second legacy row matches legacy source_id -> two candidates.
+    const a = await createLegacyRow(ambiguous, "ambig", "en", { source_id: "legacy-slug-other" });
+    const b = await createLegacyRow(ambiguous, "ambig-other", "en", { source_id: "ambig" });
+    const stateAmbig = buildReplaceState(parseItem(baseItem({ externalId: "ambig" }), "replace"));
+    const updatesBefore = ambiguous.calls.filter((call) => call.name === "content_update").length;
+    await expect(writeListingToSite(ambiguous.call, stateAmbig, { source: SOURCE, mediaRows: {}, previousRows: null })).rejects.toMatchObject({
+      name: "SiteWriteError",
+      code: "LEGACY_ROW_AMBIGUOUS",
+    });
+    expect(ambiguous.calls.filter((call) => call.name === "content_update")).toHaveLength(updatesBefore);
+    expect(ambiguous.calls.filter((call) => call.name === "content_create").length).toBe(2);
+    expect(ambiguous.items.get(a)!.data.source).toBeUndefined();
+    expect(ambiguous.items.get(b)!.data.source).toBeUndefined();
   });
 });

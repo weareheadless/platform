@@ -343,8 +343,12 @@ ingested-row marker is `source` non-null and non-empty with `source_id` non-null
 `(source, source_id)`): the ingestion writer sets both on every row it writes (including
 withdrawal merges), `source` has no schema default, and legacy/owner rows carry `source: null`
 (they may still have `source_id`, and their `withdrawn: false` default is harmless and does not
-make them ingestion rows). The site row does not store the ingest revision. See
-`docs/INGESTION-API.md` §10. The content-v2 filters the Atlas front relies on (`town_slug`,
+make them ingestion rows). When an ingested item arrives for a slug with a matching legacy row
+(`source: null` and `slug == source_id` or legacy `source_id`), the writer adopts that row in
+place (sets `source`/`source_id`, keeps id/slug/`translation_group`, no duplicate; conflicts
+are never guessed); adopted rows then carry the marker and are read like any other ingestion
+row. The site row does not store the ingest revision. See `docs/INGESTION-API.md` §10. The
+content-v2 filters the Atlas front relies on (`town_slug`,
 `price_from`, `currency`, `delivery_status`, `bedrooms_min`) are indexed on `listings`. `products` remains the commerce /
 service catalogue and is never the destination for the listings pipeline. Unknown values stay
 null/missing; `gallery` and `cover` stay empty unless the source provides real listing media.

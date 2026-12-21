@@ -450,8 +450,10 @@ Per-item result (cursor-paged, ordered by input index):
 warning for an accepted item whose non-null `place_id` matched no published `places` row.
 
 Item outcomes: `accepted`, `noop` (same revision, same semantic hash), `stale` (older revision;
-reply carries current revision in `currentRevision`), `conflict` (same revision, different hash),
-`invalid`, `withdrawn`, `media_failed`. `invalid` and `conflict` are per-item and do not reject
+reply carries current revision in `currentRevision`), `conflict` (same revision, different hash,
+or a site row identity conflict: `reason` is `other_source_conflict`, `legacy_row_ambiguous` or
+`identity_conflict`; nothing is written for that item), `invalid`, `withdrawn`, `media_failed`.
+`invalid` and `conflict` are per-item and do not reject
 the rest of the batch. Media outcomes: `uploaded`, `already_present`, `pending`, `rejected`
 (e.g. `media_hash_mismatch`, `media_kind_not_enabled`, `media_provenance_missing`,
 `media_provenance_invalid`, `media_captured_at_basis_invalid`,
@@ -493,8 +495,12 @@ Receipts are:
 Outcomes are `accepted | noop | stale | conflict | invalid` (plus `withdrawn` for a tombstone
 that would be accepted), each with a reason and a `warnings` array (`unknown_place_id` on an
 otherwise accepted item whose non-null `place_id` matched no published `places` row; the item
-still validates and would be accepted). Dry run checks schema/field syntax, revision
-comparison against current stored state, semantic hash equality, and for media only syntax,
+still validates and would be accepted). A dry run checks the site rows for the same
+identity/adoption plan a live write uses: an item that would adopt legacy rows reports
+`accepted`, and one that would hit `other_source_conflict`, `legacy_row_ambiguous` or
+`identity_conflict` reports `conflict` with that reason and writes nothing. Dry run checks
+schema/field syntax, revision comparison against current stored state, semantic hash equality,
+and for media only syntax,
 category/is_real_estate/kind allow rules, and whether the host is on the source's allow-list
 (and whether a direct-upload hash is referenced syntactically). It does **not** fetch media,
 does not check media byte hashes or dimensions against downloaded bytes, and does not
@@ -873,6 +879,39 @@ without that marker is legacy/owner content: ignore its contract lifecycle field
 coverage) and do not expect step-11 fields (`place_id`, price dates, `availability`,
 `cover_meta`, etc.) to be populated. Never infer ingested rows from `withdrawn`, `source_id`
 alone, `availability`, or any other pre-existing/defaulted field.
+
+**Adopting legacy rows in place:** an accepted item `(source S, source_id X)` for a locale with
+no row marked `(S, X)` is matched against legacy rows (`source` null or empty) in that locale.
+A legacy row matches when its `slug == X` or its legacy `source_id == X`. If one row matches,
+the writer updates that row in place instead of creating a row: it sets `source = S`,
+`source_id = X` and the contract fields, and keeps the row `id`, `slug`, `translation_group`
+and URL unchanged. Adoption happens once; the row then carries the ingested-row marker and
+later writes update it normally. Rules:
+
+- **Pair:** when legacy EN and ES rows both exist they are adopted as the pair (each keeps its
+  own id/slug/group). When only one locale's legacy row exists, that row is updated first and
+  the missing locale is created with `translationOf` the adopted row, joining its
+  `translation_group`. When no legacy row matches, the row is created normally (with paired
+  locales sharing one `translation_group`).
+- **Never take over another source:** a row whose `source` is non-null and differs from `S` is
+  never updated or adopted; the item is not written, with per-item outcome `conflict` and reason
+  `other_source_conflict` (dry run reports the same).
+- **Ambiguity is never guessed:** more than one legacy candidate row in a locale gives
+  `conflict` / `legacy_row_ambiguous`; a same-source row whose `source_id` differs from `X`
+  gives `conflict` / `identity_conflict`. Nothing is written for a conflicted item.
+- **Replace clears legacy fields:** replace and backfill write the whole contract row, so
+  legacy fields that are not part of the ingestion contract are explicitly cleared (`null`) on
+  an adopted or replaced row: `amenities`, `construction`, `freshness`, `freshness_as_of`,
+  `memo`, `neighbourhood`, `pois`, `price_history`, `price_per_sqm`, `rating`, `sold_pct`,
+  `town`, `verdict`. Patch leaves fields the item does not carry untouched. Withdrawals are
+  merges and never clear fields.
+- **Evidence:** the accepted/overwritten event detail and the dated revision evidence JSON
+  record `adopted_legacy_row` keyed by locale:
+  `{ "<locale>": { before: { id, slug, locale, status, translation_group, source: null,
+  source_id, created_at, updated_at, published_at, data }, mode, cleared_fields } }`. `before`
+  is the row snapshot taken before the in-place update; `mode` is `replace`, `backfill` or
+  `patch`; `cleared_fields` lists the legacy non-contract fields that held a value before and
+  were cleared by the write (empty for patch).
 
 **Indexes to add** (through `schema-sync` / new seed): `source`, `neighbourhood_slug`,
 `location_precision`, `availability`, `withdrawn`, `price_sheet_date_min`,

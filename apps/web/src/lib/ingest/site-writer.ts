@@ -302,18 +302,132 @@ export function buildMediaFields(
   };
 }
 
+/**
+ * Dry-run/inspection seam: returns the first identity conflict (other source, ambiguous legacy
+ * candidates, or non-matching row) that writing this item for these locales would hit, or null
+ * when the write would create/update/adopt normally. Lookup errors are not conflicts.
+ */
+export async function listingIdentityConflict(
+  call: CallTool,
+  externalId: string,
+  sourceKey: string,
+  locales: string[],
+  previousRows?: Record<string, string> | null,
+  cache?: ListingIdentityCache,
+): Promise<SiteWriteError | null> {
+  for (const locale of locales) {
+    try {
+      await planListingLocale(call, externalId, locale, sourceKey, previousRows?.[locale], cache);
+    } catch (error) {
+      if (
+        error instanceof SiteWriteError &&
+        ["OTHER_SOURCE_CONFLICT", "LEGACY_ROW_AMBIGUOUS", "IDENTITY_CONFLICT"].includes(error.code.toUpperCase())
+      ) {
+        return error;
+      }
+      throw error;
+    }
+  }
+  return null;
+}
+
 export type WriteListingOptions = {
   source: Pick<IngestSource, "source" | "mediaAllowHosts">;
   mediaRows: MediaRowMap;
   previousRows?: Record<string, string> | null;
   tombstone?: boolean;
   withdrawnAt?: string | null;
+  /** replace/backfill clears fields the item does not carry; patch leaves untouched fields alone. */
+  mode?: ListingWriteMode;
+  /** Optional per-batch cache of listing rows enumerated per locale for identity planning. */
+  identityCache?: ListingIdentityCache;
 };
 
 export type WriteListingResult = {
   listingId: string;
   rows: Record<string, string>;
+  adoptions?: AdoptedLegacyRows;
 };
+
+export type ListingWriteMode = "replace" | "patch" | "backfill";
+
+export type AdoptedLegacyRowSnapshot = {
+  id: string;
+  slug: string | null;
+  locale: string | null;
+  status: string | null;
+  translation_group: string | null;
+  source: null;
+  source_id: string | null;
+  created_at: string | null;
+  updated_at: string | null;
+  published_at: string | null;
+  data: Record<string, unknown>;
+};
+
+export type AdoptedLegacyRowRecord = {
+  before: AdoptedLegacyRowSnapshot;
+  mode: ListingWriteMode;
+  /** Legacy non-contract fields that held a value before and are cleared by a replace write. */
+  cleared_fields: string[];
+};
+
+export type AdoptedLegacyRows = Record<string, AdoptedLegacyRowRecord>;
+
+type ListingCandidate = {
+  id: string;
+  slug: string | null;
+  locale: string | null;
+  source: string | null;
+  sourceId: string | null;
+  translationGroup: string | null;
+};
+
+export type ListingIdentityCache = Map<string, Promise<ListingCandidate[] | null>>;
+
+/**
+ * Legacy listing fields that the ingestion contract does not carry. A replace (or backfill)
+ * write sends them as explicit nulls so a legacy value is cleared when a row is adopted or
+ * replaced; a patch leaves them untouched. Existing ingested rows are unaffected (null).
+ */
+export const LEGACY_NON_CONTRACT_FIELDS = [
+  "amenities",
+  "construction",
+  "freshness",
+  "freshness_as_of",
+  "memo",
+  "neighbourhood",
+  "pois",
+  "price_history",
+  "price_per_sqm",
+  "rating",
+  "sold_pct",
+  "town",
+  "verdict",
+] as const;
+
+function legacyFieldsWithValues(data: Record<string, unknown> | null): string[] {
+  if (!data) return [];
+  return LEGACY_NON_CONTRACT_FIELDS.filter((field) => data[field] !== undefined && data[field] !== null);
+}
+
+function snapshotOfRow(item: Record<string, unknown> | null, data: Record<string, unknown>): AdoptedLegacyRowSnapshot {
+  const text = (value: unknown): string | null => (typeof value === "string" ? value : null);
+  const group = item ? (text(item.translationGroup) ?? text(item.translation_group)) : null;
+  return {
+    id: text(item?.id) ?? "",
+    slug: text(item?.slug),
+    locale: text(item?.locale),
+    status: text(item?.status),
+    translation_group: group,
+    source: null,
+    source_id: text(data.source_id),
+    created_at: text(item?.createdAt) ?? text(item?.created_at),
+    updated_at: text(item?.updatedAt) ?? text(item?.updated_at),
+    published_at: text(item?.publishedAt) ?? text(item?.published_at),
+    data: { ...data },
+  };
+}
 
 function sharedFields(state: ListingState, source: WriteListingOptions["source"], built: BuiltMediaFields, options: WriteListingOptions): Record<string, unknown> {
   const facts = state.facts;
@@ -375,7 +489,7 @@ function localeFields(state: ListingState, locale: string, built: BuiltMediaFiel
   return fields;
 }
 
-type FoundRow = { id: string; rev: string | null; data: Record<string, unknown> | null };
+type FoundRow = { id: string; rev: string | null; data: Record<string, unknown> | null; item: Record<string, unknown> | null };
 
 async function findRow(
   call: CallTool,
@@ -390,7 +504,7 @@ async function findRow(
       const item = itemOf(found);
       const id = item && typeof item.id === "string" ? item.id : "";
       if (item && id) {
-        return { id, rev: revOf(found, item), data: isRecord(item.data) ? item.data : null };
+        return { id, rev: revOf(found, item), data: isRecord(item.data) ? item.data : null, item };
       }
     } catch (error) {
       if (error instanceof SiteWriteError && ["NOT_FOUND", "COLLECTION_NOT_FOUND"].includes(error.code.toUpperCase())) continue;
@@ -398,6 +512,164 @@ async function findRow(
     }
   }
   return null;
+}
+
+async function fetchRowById(call: CallTool, id: string, locale: string): Promise<FoundRow | null> {
+  return findRow(call, id, locale, undefined);
+}
+
+function rowSourceOf(data: Record<string, unknown> | null | undefined): string | null {
+  const value = data?.source;
+  return typeof value === "string" && value.trim() ? value.trim() : null;
+}
+
+function rowSourceIdOf(data: Record<string, unknown> | null | undefined): string | null {
+  const value = data?.source_id;
+  return typeof value === "string" && value.trim() ? value.trim() : null;
+}
+
+function candidateOfItem(item: Record<string, unknown>): ListingCandidate | null {
+  const id = typeof item.id === "string" ? item.id : "";
+  if (!id) return null;
+  const data = isRecord(item.data) ? item.data : isRecord(item.liveData) ? item.liveData : {};
+  const slug = typeof item.slug === "string" ? item.slug : typeof data.slug === "string" ? data.slug : null;
+  const group =
+    typeof item.translationGroup === "string"
+      ? item.translationGroup
+      : typeof item.translation_group === "string"
+        ? item.translation_group
+        : null;
+  return {
+    id,
+    slug,
+    locale: typeof item.locale === "string" ? item.locale : null,
+    source: rowSourceOf(data),
+    sourceId: rowSourceIdOf(data),
+    translationGroup: group,
+  };
+}
+
+async function listListingCandidates(
+  call: CallTool,
+  locale: string,
+  cache?: ListingIdentityCache,
+): Promise<ListingCandidate[] | null> {
+  const cached = cache?.get(locale);
+  if (cached) return cached;
+  const pending = (async (): Promise<ListingCandidate[] | null> => {
+    const out: ListingCandidate[] = [];
+    let cursor: string | undefined;
+    try {
+      for (let page = 0; page < 500; page += 1) {
+        const args: Record<string, unknown> = { collection: LISTINGS, locale, limit: 100 };
+        if (cursor) args.cursor = cursor;
+        const listed = await call("content_list", args);
+        if (!isRecord(listed)) break;
+        const data = isRecord(listed.data) ? listed.data : listed;
+        const items = Array.isArray(data.items) ? data.items : Array.isArray(listed.items) ? listed.items : [];
+        for (const item of items) {
+          if (!isRecord(item)) continue;
+          const candidate = candidateOfItem(item);
+          if (candidate) out.push(candidate);
+        }
+        const next =
+          typeof data.nextCursor === "string"
+            ? data.nextCursor
+            : typeof listed.nextCursor === "string"
+              ? listed.nextCursor
+              : null;
+        if (!next || next === cursor) break;
+        cursor = next;
+      }
+      return out;
+    } catch (error) {
+      if (error instanceof SiteWriteError && ["COLLECTION_NOT_FOUND", "NOT_FOUND", "UNKNOWN_TOOL"].includes(error.code.toUpperCase())) {
+        return null;
+      }
+      throw error;
+    }
+  })();
+  if (cache) cache.set(locale, pending);
+  return pending;
+}
+
+type PlannedLocaleRow =
+  | { kind: "create" }
+  | { kind: "update"; candidate: ListingCandidate }
+  | { kind: "adopt"; candidate: ListingCandidate };
+
+async function planListingLocale(
+  call: CallTool,
+  externalId: string,
+  locale: string,
+  sourceKey: string,
+  previousId: string | undefined,
+  cache?: ListingIdentityCache,
+): Promise<PlannedLocaleRow> {
+  const listed = await listListingCandidates(call, locale, cache);
+  let candidates: ListingCandidate[];
+  if (listed === null) {
+    // Older site MCP without content_list: fall back to the mapped row or slug lookup only.
+    const found = await findRow(call, externalId, locale, previousId);
+    candidates = found
+      ? [
+          {
+            id: found.id,
+            slug: typeof found.item?.slug === "string" ? found.item.slug : null,
+            locale: typeof found.item?.locale === "string" ? found.item.locale : null,
+            source: rowSourceOf(found.data),
+            sourceId: rowSourceIdOf(found.data),
+            translationGroup:
+              typeof found.item?.translationGroup === "string"
+                ? found.item.translationGroup
+                : typeof found.item?.translation_group === "string"
+                  ? found.item.translation_group
+                  : null,
+          },
+        ]
+      : [];
+  } else {
+    const byId = new Map<string, ListingCandidate>();
+    for (const candidate of listed) {
+      if (candidate.id === previousId || candidate.slug === externalId || candidate.sourceId === externalId) {
+        byId.set(candidate.id, candidate);
+      }
+    }
+    candidates = [...byId.values()];
+  }
+  if (!candidates.length) return { kind: "create" };
+  const foreign = candidates.filter((candidate) => candidate.source !== null && candidate.source !== sourceKey);
+  if (foreign.length) {
+    throw new SiteWriteError(
+      "OTHER_SOURCE_CONFLICT",
+      `listing row ${foreign[0]!.id} (${foreign[0]!.slug ?? "?"}) in ${locale} belongs to source ${foreign[0]!.source}`,
+    );
+  }
+  if (candidates.length > 1) {
+    throw new SiteWriteError(
+      "LEGACY_ROW_AMBIGUOUS",
+      `multiple listing rows match ${externalId} in ${locale}: ${candidates.map((candidate) => candidate.id).join(", ")}`,
+    );
+  }
+  const candidate = candidates[0]!;
+  const matchesIdentity = candidate.slug === externalId || candidate.sourceId === externalId;
+  if (candidate.source === null) {
+    if (!matchesIdentity) {
+      throw new SiteWriteError("IDENTITY_CONFLICT", `listing row ${candidate.id} in ${locale} does not match identity ${externalId}`);
+    }
+    return { kind: "adopt", candidate };
+  }
+  if (candidate.source === sourceKey) {
+    if (candidate.sourceId === externalId) return { kind: "update", candidate };
+    throw new SiteWriteError(
+      "IDENTITY_CONFLICT",
+      `listing row ${candidate.id} in ${locale} belongs to ${sourceKey}/${candidate.sourceId ?? "(no source_id)"} not ${externalId}`,
+    );
+  }
+  throw new SiteWriteError(
+    "OTHER_SOURCE_CONFLICT",
+    `listing row ${candidate.id} (${candidate.slug ?? "?"}) in ${locale} belongs to source ${candidate.source}`,
+  );
 }
 
 export async function writeListingToSite(
@@ -410,15 +682,23 @@ export async function writeListingToSite(
   const locales = [...new Set([...Object.keys(previousRows), ...Object.keys(state.copy)])].sort((a, b) => order(a) - order(b) || a.localeCompare(b));
   if (!locales.length) throw new SiteWriteError("TITLE_REQUIRED", "a listing needs at least one locale with a non-empty title");
   const rows: Record<string, string> = {};
+  const adoptions: AdoptedLegacyRows = {};
+  const mode: ListingWriteMode = options.mode ?? "replace";
   let primaryId: string | null = null;
   let primaryLocale: string | null = null;
   const tombstone = options.tombstone === true || (state.withdrawn && options.tombstone !== false && Object.keys(state.copy).length === 0);
   const fullData = (locale: string): Record<string, unknown> => {
     const built = buildMediaFields(state, options.source, options.mediaRows, locale);
-    return {
+    const data: Record<string, unknown> = {
       ...sharedFields(state, options.source, built, options),
       ...localeFields(state, locale, built),
     };
+    if (mode !== "patch") {
+      // Replace/backfill owns the whole contract row: legacy fields the item does not carry are
+      // cleared (null), never kept from an adopted row. Patch leaves untouched fields alone.
+      for (const field of LEGACY_NON_CONTRACT_FIELDS) data[field] = null;
+    }
+    return data;
   };
   // A withdrawal tombstone is a merge, never a replacement: it sets only the lifecycle fields
   // and keeps every other stored field (town_slug above all, so the 410 keeps its town link).
@@ -430,12 +710,12 @@ export async function writeListingToSite(
     replacement_source_id: state.replacementSourceId,
   });
 
-  for (const locale of locales) {
-    const existing = await findRow(call, state.externalId, locale, previousRows[locale]);
-    let data = tombstone ? tombstoneData(existing?.data ?? null, locale) : fullData(locale);
-
-    if (existing) {
-      if (!existing.rev || (tombstone && !existing.data)) {
+  if (tombstone) {
+    for (const locale of locales) {
+      const existing = await findRow(call, state.externalId, locale, previousRows[locale]);
+      if (!existing) throw new SiteWriteError("ITEM_NOT_FOUND", `tombstone for unknown listing ${state.externalId}`);
+      let data = tombstoneData(existing.data, locale);
+      if (!existing.rev || !existing.data) {
         // Read again for a missing revision token or (for a tombstone merge) the stored row data.
         const retry = await call("content_get", { collection: LISTINGS, id: existing.id, locale });
         const retryItem = itemOf(retry);
@@ -444,7 +724,7 @@ export async function writeListingToSite(
         existing.rev = rev;
         if (!existing.data && isRecord(retryItem?.data)) {
           existing.data = retryItem.data;
-          if (tombstone) data = tombstoneData(existing.data, locale);
+          data = tombstoneData(existing.data, locale);
         }
       }
       await call("content_update", {
@@ -460,10 +740,88 @@ export async function writeListingToSite(
         primaryId = existing.id;
         primaryLocale = locale;
       }
+    }
+    if (!primaryId) throw new SiteWriteError("NO_ROWS", `no listing rows were written for ${state.externalId}`);
+    return { listingId: primaryId, rows };
+  }
+
+  // Plan every locale before writing anything: an ownership/ambiguity conflict fails the item
+  // without leaving a partially written pair behind.
+  const plans = new Map<string, PlannedLocaleRow>();
+  for (const locale of locales) {
+    plans.set(
+      locale,
+      await planListingLocale(call, state.externalId, locale, options.source.source, previousRows[locale], options.identityCache),
+    );
+  }
+  // When one locale's legacy row exists and the other locale must be created, the new row joins
+  // the existing legacy row's translation_group.
+  let anchorId: string | null = null;
+  for (const locale of locales) {
+    const plan = plans.get(locale)!;
+    if (plan.kind !== "create") {
+      anchorId = plan.candidate.id;
+      break;
+    }
+  }
+
+  const writeExisting = async (
+    locale: string,
+    plan: { kind: "update" | "adopt"; candidate: ListingCandidate },
+  ): Promise<void> => {
+    const found = await fetchRowById(call, plan.candidate.id, locale);
+    if (!found) throw new SiteWriteError("ITEM_NOT_FOUND", `listing row ${plan.candidate.id} disappeared for ${state.externalId} (${locale})`);
+    let rev = found.rev;
+    let data = found.data;
+    let item = found.item;
+    if (!rev || !data) {
+      const retry = await call("content_get", { collection: LISTINGS, id: found.id, locale });
+      const retryItem = itemOf(retry);
+      rev = rev ?? revOf(retry, retryItem);
+      if (!data && isRecord(retryItem?.data)) data = retryItem.data;
+      if (!item && retryItem) item = retryItem;
+    }
+    if (!rev) throw new SiteWriteError("REV_MISSING", `content_get returned no revision for ${state.externalId} (${locale})`);
+    if (plan.kind === "adopt") {
+      const beforeData = data ?? {};
+      adoptions[locale] = {
+        before: snapshotOfRow(item, beforeData),
+        mode,
+        cleared_fields: mode === "patch" ? [] : legacyFieldsWithValues(beforeData),
+      };
+    }
+    // Update in place: id, slug and translation_group are never sent and never change.
+    await call("content_update", {
+      collection: LISTINGS,
+      id: found.id,
+      locale,
+      _rev: rev,
+      status: "published",
+      data: fullData(locale),
+    });
+    rows[locale] = found.id;
+    if (!primaryId) {
+      primaryId = found.id;
+      primaryLocale = locale;
+    }
+    if (!anchorId) anchorId = found.id;
+  };
+
+  // Existing rows (adopt or update) are written before creating a missing sibling locale:
+  // EmDash's content_create with translationOf inherits non-translatable fields from the
+  // translation source, so the legacy row must already carry the ingested shared fields before
+  // the new locale is created in its translation_group.
+  const orderedLocales = [
+    ...locales.filter((locale) => plans.get(locale)!.kind !== "create"),
+    ...locales.filter((locale) => plans.get(locale)!.kind === "create"),
+  ];
+
+  for (const locale of orderedLocales) {
+    const plan = plans.get(locale)!;
+    if (plan.kind !== "create") {
+      await writeExisting(locale, plan);
       continue;
     }
-
-    if (tombstone) throw new SiteWriteError("ITEM_NOT_FOUND", `tombstone for unknown listing ${state.externalId}`);
     const title = state.copy[locale]?.title;
     if (!title) {
       if (Object.keys(previousRows).length || Object.keys(state.copy).length === 0) {
@@ -473,32 +831,20 @@ export async function writeListingToSite(
     }
     const createArgs: Record<string, unknown> = {
       collection: LISTINGS,
-      data,
+      data: fullData(locale),
       slug: state.externalId,
       locale,
       status: "published",
     };
-    if (primaryId && primaryLocale !== locale) createArgs.translationOf = primaryId;
+    if (anchorId) createArgs.translationOf = anchorId;
     let created: unknown;
     try {
       created = await call("content_create", createArgs);
     } catch (error) {
       if (error instanceof SiteWriteError && ["SLUG_CONFLICT", "CONFLICT"].includes(error.code.toUpperCase())) {
-        const raced = await findRow(call, state.externalId, locale, undefined);
-        if (raced?.rev) {
-          await call("content_update", {
-            collection: LISTINGS,
-            id: raced.id,
-            locale,
-            _rev: raced.rev,
-            status: "published",
-            data,
-          });
-          rows[locale] = raced.id;
-          if (!primaryId) {
-            primaryId = raced.id;
-            primaryLocale = locale;
-          }
+        const raced = await planListingLocale(call, state.externalId, locale, options.source.source, previousRows[locale], undefined);
+        if (raced.kind !== "create") {
+          await writeExisting(locale, raced);
           continue;
         }
       }
@@ -508,13 +854,14 @@ export async function writeListingToSite(
     const id = item && typeof item.id === "string" ? item.id : "";
     if (!id) throw new SiteWriteError("CREATE_NO_ID", "the site returned no listing id");
     rows[locale] = id;
+    if (!anchorId) anchorId = id;
     if (!primaryId) {
       primaryId = id;
       primaryLocale = locale;
     }
   }
   if (!primaryId) throw new SiteWriteError("NO_ROWS", `no listing rows were written for ${state.externalId}`);
-  return { listingId: primaryId, rows };
+  return { listingId: rows.en ?? primaryId, rows, ...(Object.keys(adoptions).length ? { adoptions } : {}) };
 }
 
 export const UNKNOWN_PLACE_ID_WARNING = "unknown_place_id";
