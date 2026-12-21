@@ -115,9 +115,11 @@ data. The step-11 listings additions (`source`, `neighbourhood_slug`, `location_
 `availability`, `withdrawn`, `withdrawn_at`, `replacement_source_id`, `price_sheet_date_min/max`,
 `price_date_basis`, `unit_inventory`, `notices`, `construction_updates`, `last_activity_at`,
 `cover_meta`; `gallery` metadata subfields; `delivery_status: delivered`; deprecated
-`price_sheet_date` kept equal to `price_sheet_date_max`) ship there. When `withdrawn` is added to
-an existing `listings` table, the sync sets existing rows to false (`0`); fresh sites and inserts
-carry the boolean explicitly. The platform's own ingestion tables (`ingest_sources`,
+`price_sheet_date` kept equal to `price_sheet_date_max`) ship there. `syncSchema` also widens an
+existing select's options (e.g. `delivery_status: delivered`) and an existing repeater's
+subfields (the gallery metadata) additively, keeping existing choices/subfields. When `withdrawn`
+is added to an existing `listings` table, the sync sets existing rows to false (`0`); fresh sites
+and inserts carry the boolean explicitly. The platform's own ingestion tables (`ingest_sources`,
 `ingest_batches`, `ingest_batch_items`, `ingest_records`, `ingest_events`, `ingest_media`,
 `ingest_reconcile_reports`) are a separate step-11 platform migration, not part of this engine
 schema.

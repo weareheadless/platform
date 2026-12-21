@@ -313,6 +313,8 @@ definition on every site, hidden from the content manager and non-routable, empt
   `usage_provenance`. EmDash repeaters allow scalar subfields only, so the structured
   `usage_provenance` record is stored in the gallery subfield as a JSON-encoded text value; the
   top-level JSON fields (`cover_meta`, `construction_updates`) hold the same record structured.
+  `syncSiteSchema` widens the existing `delivery_status` options and `gallery` subfields on
+  existing sites additively, keeping anything already there.
 - `places` — a town or area; prose (`title`, `summary`) is translatable, `town_slug`, `facts`,
   `bounds` and `cover` are shared.
 - `signals` — a dated event (price change, inventory, promotion, construction milestone);

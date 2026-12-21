@@ -311,11 +311,15 @@ test("engine schema sync upgrades an existing listings collection additively, de
 
 		const first = await syncSchema(db, seed);
 		for (const slug of NEW_LISTING_FIELDS) assert.equal(first.addedFields.includes(`listings.${slug}`), true, `listings.${slug} should be added`);
+		assert.equal([...first.widened].some((entry) => entry.startsWith("listings.delivery_status: +delivered")), true, "delivery_status gains delivered");
+		assert.equal([...first.widened].some((entry) => entry.startsWith("listings.gallery: +") && entry.includes("captured_at_basis")), true, "gallery gains the media metadata subfields");
 		const after = await registry.getCollectionWithFields("listings");
 		assert.equal(after.fields.length, 56);
 		for (const slug of ["source", "neighbourhood_slug", "location_precision", "availability", "withdrawn", "price_sheet_date_min", "price_sheet_date_max", "last_activity_at"]) {
 			assert.equal(after.fields.find((field) => field.slug === slug)?.indexed, true, `listings.${slug} should be indexed`);
 		}
+		assert.deepEqual(after.fields.find((field) => field.slug === "delivery_status")?.validation?.options, ["ready", "under_construction", "presale", "unknown", "delivered"]);
+		assert.equal((after.fields.find((field) => field.slug === "gallery")?.validation?.subFields ?? []).some((sub) => sub.slug === "captured_at_basis"), true);
 		const row = await d1.prepare("SELECT id, slug, title, withdrawn FROM ec_listings WHERE id = ?").bind("L1").first();
 		assert.equal(row.id, "L1");
 		assert.equal(row.title, "Owner listing");
@@ -327,6 +331,7 @@ test("engine schema sync upgrades an existing listings collection additively, de
 		const second = await syncSchema(db, seed);
 		assert.deepEqual(second.addedFields, []);
 		assert.deepEqual(second.indexedFields, []);
+		assert.deepEqual(second.widened, []);
 		assert.equal((await d1.prepare("SELECT COUNT(*) AS n FROM ec_listings").first()).n, 1);
 	} finally {
 		await mf.dispose();

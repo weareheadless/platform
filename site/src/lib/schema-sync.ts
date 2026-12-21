@@ -127,6 +127,40 @@ export async function syncSchema(db: Parameters<typeof applySeed>[0], seed: Seed
 		}
 	}
 
+	// Existing fields whose additive choices or repeater subfields grew in the template: a
+	// select gains the new options (for example `delivery_status: delivered`) and a repeater
+	// gains the new subfields (the gallery's media metadata), keeping every existing choice or
+	// subfield and never changing a type. A second sync is a no-op.
+	for (const collection of seed.collections ?? []) {
+		if (!before.has(collection.slug)) continue;
+		const currentCollection = await registry.getCollectionWithFields(collection.slug).catch(() => null);
+		if (!currentCollection) continue;
+		const bySlug = new Map((currentCollection.fields ?? []).map((field) => [field.slug, field]));
+		for (const field of collection.fields ?? []) {
+			const existingField = bySlug.get(field.slug);
+			if (!existingField) continue;
+			const wantedValidation = (field as { validation?: Record<string, unknown> }).validation;
+			if (field.type === "select" && Array.isArray(wantedValidation?.options)) {
+				const have = Array.isArray(existingField.validation?.options) ? (existingField.validation.options as string[]) : [];
+				const missing = (wantedValidation.options as string[]).filter((option) => !have.includes(option));
+				if (!missing.length) continue;
+				await registry.updateField(collection.slug, field.slug, {
+					validation: { ...existingField.validation, options: [...have, ...missing] },
+				});
+				widened.push(`${collection.slug}.${field.slug}: +${missing.join(", +")}`);
+			} else if (field.type === "repeater" && Array.isArray(wantedValidation?.subFields)) {
+				const have = Array.isArray(existingField.validation?.subFields) ? (existingField.validation.subFields as { slug: string; type: string }[]) : [];
+				const haveSlugs = new Set(have.map((sub) => sub.slug));
+				const missing = (wantedValidation.subFields as { slug: string; type: string }[]).filter((sub) => !haveSlugs.has(sub.slug));
+				if (!missing.length) continue;
+				await registry.updateField(collection.slug, field.slug, {
+					validation: { ...existingField.validation, subFields: [...have, ...missing] },
+				});
+				widened.push(`${collection.slug}.${field.slug}: +${missing.map((sub) => sub.slug).join(", +")}`);
+			}
+		}
+	}
+
 	// Section types the template already had: a design may have added fields to one (an optional
 	// field is a compatible change). Applied one by one, so one incompatible type names itself.
 	const updatedBlockTypes: string[] = [];
