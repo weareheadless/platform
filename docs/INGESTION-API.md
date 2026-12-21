@@ -802,29 +802,50 @@ tenant, and a second credential **not** allowed for it. Delete the throwaway sit
     media through the site's normal EmDash content path; second run is no-op; the site's public
     content-v2 reads and sitemap reflect it; no customer site touched.
 
-## 13. Source-side coverage and photo-classification answer (2026-12-21, pipeline lead)
+## 13. Source readiness audit (pipeline lead, 2026-12-21)
 
-Under the rule that media ships only with a public original and provenance, the pipeline lead
-reported (2026-12-21): of **145 Tulum listings**, **144 (99.3%)** have a public WebP candidate
-and **134 (92.4%)** are byte-matched to shareable MCP property images; across the entire
-**791-listing catalog**, **597 (75.5%)** have a public WebP candidate and **373 (47.2%)** are
-byte-matched. The 134/145 (Tulum) and 373/791 (catalog) figures are **candidates pending final
-photo review and complete provenance**; only `santos` lacks an exact-slug public WebP match.
-Existing paths are stable naming conventions, **not content-addressed** (wire filenames hash the
-local path, not the bytes). The same report records the source-side gap for new listings:
-automatic public delivery and the automated cover/gallery review with EN/ES captions and alt
-are still incomplete (scanner processed a December image locally; public copy dated 15 October;
-`classifier.select_gallery_images()` exists but still permits floor plans; vision captions are
-English only). The strict post-review shippable cover count under the full classification rule
-(category, score/rank, EN/ES, construction updates) remains open until that source work and
-provenance review complete.
+The pipeline lead confirmed the owner's decisions and reported the following audit (2026-12-21):
 
-Also checked read-only: `HEAD https://static.casamigo.net/property-images/jade/fachada-jade.webp`
-(for listing `jade`, Tulum) answered **200**, `content-type: image/webp`,
-`content-length: 1048954`, `cache-control: public, max-age=31536000, immutable`,
-`expires: Tue, 21 Dec 2027 12:29:33 GMT`, `last-modified: Mon, 11 Aug 2025 14:36:53 GMT`,
-Cloudflare edge caching (`cf-cache-status: HIT`). The path is readable/stable, **not
-content-addressed** (no sha256 in it).
+| Metric (2026-12-21) | Tulum | All |
+| --- | ---: | ---: |
+| Listings | 145 | 791 |
+| Eligible stored cover candidates | 144 | 431 |
+| Exact byte match on the public wire path (`static.casamigo.net/property-images/`) | 130 | 349 |
+
+- The 130/145 Tulum and 349/791 overall byte matches are **not full bilingual readiness**:
+  public WebP candidates exist more widely (earlier report: 144/145 Tulum and 597/791 public
+  candidates; 134/145 and 373/791 byte-matched to shareable MCP property images), but the
+  audited exact-byte-on-public-wire figure is 130/145 and 349/791, and the classification /
+  EN-ES metadata and provenance review are still incomplete.
+- Today the scanner **samples five images per folder**, not the full folder, and **is stopped
+  under a spend hold**. Full-folder classification is therefore a dependency on the owner
+  lifting that spend hold, not a platform build item.
+- Existing image paths are stable naming conventions, **not content-addressed** (wire
+  filenames hash the local path, not the bytes). A changed image is a new `sha256` in a higher
+  revision.
+- Read-only check: `HEAD https://static.casamigo.net/property-images/jade/fachada-jade.webp`
+  (listing `jade`, Tulum) answered **200**, `content-type: image/webp`,
+  `content-length: 1048954`, `cache-control: public, max-age=31536000, immutable`,
+  `expires: Tue, 21 Dec 2027 12:29:33 GMT`, `last-modified: Mon, 11 Aug 2025 14:36:53 GMT`,
+  Cloudflare edge caching (`cf-cache-status: HIT`). The path is readable/stable, not
+  content-addressed.
+
+**Consequences for the contract:**
+
+1. **Hash verification stays strict.** When fetched bytes do not match the declared `sha256`,
+   that media entry is rejected (`media_hash_mismatch`), as in §7. Under the current audit this
+   would fail roughly **15 Tulum covers** on the public wire path until the source sends the
+   hash of the bytes it actually serves. That is a **source-side fix** — hash the served
+   public bytes — never a reason to relax verification or to accept a locator without a matching
+   hash.
+2. **Listings without a verified cover still ingest.** A listing whose media is rejected,
+   pending or absent is accepted as listing content; its cover stays null, and batch/run status
+   counts it in `coverage.awaitingPhotos`. Display holds remain the consumer/front's decision.
+3. **Full-folder classification waits on the owner's spend decision.** The scanner currently
+   samples five images per folder and is stopped under the spend hold; complete classification
+   (all folder images, reviewed marketing selection, construction updates, bilingual vision
+   metadata) depends on the owner lifting that hold. The platform does not lift it and does not
+   infer or fill missing classifications.
 
 ## 14. Cost sizing (order of magnitude)
 
@@ -849,35 +870,40 @@ Assumptions: a backfill of ~790 listings × 2 locales ≈ 1,580 listing rows, 15
 
 ## 15. Open questions
 
-1. **Source coverage under the full rule (pipeline lead):** 134/145 Tulum and 373/791 catalog
-   are byte-matched public candidates as of 2026-12-21; how many of the 145 Tulum and of all
-   ~790 have a cover under the full photo-classification rule (vision `category`, `is_real_estate`,
-   `score`/`rank`, EN/ES caption/alt, provenance)? Also: how many new images did the scanner
-   classify in the last 30 days, and confirm the image paths are stable (answer already: stable
-   readable names, not content-addressed). The earlier answer gave candidates pending review.
+1. **Source coverage and readiness (pipeline lead):** audit 2026-12-21: 144/145 Tulum and
+   431/791 overall eligible stored cover candidates; exact byte match on public wire path
+   130/145 Tulum and 349/791 overall, not full bilingual readiness. Under strict verification
+   ~15 Tulum covers would fail until the source sends the hash of the served bytes (source-side
+   fix). How many of the 145 Tulum and ~790 overall will have a verified cover with complete
+   classification and EN/ES metadata under the full rule, and by when? How many new images did
+   the scanner classify in the last 30 days? Full-folder classification depends on the owner
+   lifting the scanner spend hold (current sampling: five images per folder; scanner stopped).
 2. **Source-side media automation:** when will new/recovered listings automatically get public
    delivery, reviewed property-only cover/gallery selection, typed floor plans/construction
-   updates and EN/ES captions/alt (the scanner currently does not publish new WebP automatically;
-   selector still permits floor plans; captions are EN)? This is the source-side work item before
-   drip has covers for new listings.
-3. **Remote approval/authorization:** the pipeline lead's source-side proposal is accepted;
+   updates and EN/ES captions/alt (the scanner currently samples five images per folder and is
+   stopped under a spend hold; it does not publish new WebP automatically; selector still
+   permits floor plans; captions are EN)? Full-folder classification waits on the owner lifting
+   the spend hold. This is the source-side work item before drip has covers for new listings.
+3. **Spend hold:** full-folder photo classification depends on the owner lifting the scanner's
+   spend hold; record owner approval as a dependency, not a platform setting or tenant flag.
+4. **Remote approval/authorization:** the pipeline lead's source-side proposal is accepted;
    platform build is step 11; Atlas W6 production cutover waits on the owner's approval per
    `WEAREHEADLESS.md` W6/W7. Confirm whether the disposable-tenant proof plus source-side media
    work is the only gate before first live Atlas staging.
-4. **Strict availability semantics for mixed units/projects:** proposed `availability` enum covers
+5. **Strict availability semantics for mixed units/projects:** proposed `availability` enum covers
    unit and project values in one field; confirm that a project with mixed unit states (some
    `sold`, some `available`) should publish `available` at project level while per-unit states
    live in `unit_inventory`, or stay `null` when not stated per scope.
-5. **Direct-upload staging placement:** bytes are staged in the platform evidence bucket scoped
+6. **Direct-upload staging placement:** bytes are staged in the platform evidence bucket scoped
    by site prefix before moving into the site's media library; confirm that platform staging
    bucket (not the site's own R2 bucket, since the dashboard has no direct per-site R2 binding)
    is acceptable under tenant isolation for the brief staging window.
-6. **Additional collection enablement:** `places`/`signals`/`datasets` accept the same envelope
+7. **Additional collection enablement:** `places`/`signals`/`datasets` accept the same envelope
    later; confirm whether `places` is part of the first build or only `listings`.
-7. **Evidence citation API shape:** internal read route is described; confirm its exact path
+8. **Evidence citation API shape:** internal read route is described; confirm its exact path
    and whether content jobs need a materialized manifest row now or can cite by
    `(siteId, source, externalId, revision, semanticHash)` directly.
-8. **Owner edits vs source-owned fields:** source is authoritative and a later revision replaces
+9. **Owner edits vs source-owned fields:** source is authoritative and a later revision replaces
    source-owned fields; confirm whether owner edits to those fields in EmDash are allowed and
    overwritten (proposal: yes for source-owned fields; non-source editorial fields if added
    later are separate).
