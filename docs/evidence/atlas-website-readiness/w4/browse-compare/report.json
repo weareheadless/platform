@@ -1,8 +1,8 @@
 {
-  "at": "2026-12-21T08:52:57.531Z",
+  "at": "2026-12-21T09:34:41.746Z",
   "base": "http://127.0.0.1:4393",
-  "total": 120,
-  "passed": 120,
+  "total": 127,
+  "passed": 127,
   "failed": 0,
   "results": [
     {
@@ -64,6 +64,16 @@
       "ok": true,
       "label": "/explore selection/compare URL exposes a noindex robots directive",
       "detail": "noindex, nofollow"
+    },
+    {
+      "ok": true,
+      "label": "desktop rail surface is fully opaque (alpha 1) with no world UI visible through it",
+      "detail": "{\"found\":true,\"x\":143.6,\"y\":441.9,\"belongs\":true,\"opaque\":{\"node\":\"ASIDE.rail\",\"alpha\":1,\"color\":\"rgba(0, 0, 0, 0)\",\"image\":\"linear-gradient(90deg, rgb(7, 9, 10) 0%, rgb(8, 11, 12) 100%)\"},\"top\":\"DIV.tx__2\"}"
+    },
+    {
+      "ok": true,
+      "label": "desktop right panel surface is fully opaque (alpha 1) with no world UI visible through it",
+      "detail": "{\"found\":true,\"x\":1250,\"y\":483.5,\"belongs\":true,\"opaque\":{\"node\":\"DIV.ce__side\",\"alpha\":1,\"color\":\"rgba(0, 0, 0, 0)\",\"image\":\"linear-gradient(90deg, rgb(7, 9, 10) 0%, rgb(8, 11, 12) 100%)\"},\"top\":\"P.ce__geo-meta ca-mono\"}"
     },
     {
       "ok": true,
@@ -167,13 +177,18 @@
     },
     {
       "ok": true,
-      "label": "desktop compare sheet is flat material with no backdrop blur",
-      "detail": "{\"backdrop\":\"none\",\"bg\":\"linear-gradient(rgba(7, 9, 10, 0.976), rgba(7, 9, 10, 0.945))\"}"
+      "label": "desktop compare sheet is flat opaque material with no backdrop blur or alpha background",
+      "detail": "{\"backdrop\":\"none\",\"bg\":\"linear-gradient(rgb(7, 9, 10) 0%, rgb(8, 11, 12) 100%)\"}"
     },
     {
       "ok": true,
       "label": "desktop compare hides rail and right panel while the world stays mounted",
       "detail": "{\"rail\":\"hidden\",\"side\":\"hidden\"}"
+    },
+    {
+      "ok": true,
+      "label": "desktop compare sheet is fully opaque (alpha 1) at sampled Units/grid points with no world overlay visible through it",
+      "detail": "{\"a\":{\"found\":true,\"x\":720,\"y\":624.2,\"belongs\":true,\"opaque\":{\"node\":\"SECTION.sheet\",\"alpha\":1,\"color\":\"rgba(0, 0, 0, 0)\",\"image\":\"linear-gradient(rgb(7, 9, 10) 0%, rgb(8, 11, 12) 100%)\"},\"top\":\"DIV.cmp-v\"},\"b\":{\"found\":true,\"x\":288,\"y\":685.5,\"belongs\":true,\"opaque\":{\"node\":\"SECTION.sheet\",\"alpha\":1,\"color\":\"rgba(0, 0, 0, 0)\",\"image\":\"linear-gradient(rgb(7, 9, 10) 0%, rgb(8, 11, 12) 100%)\"},\"top\":\"DIV.cmp-cell\"}}"
     },
     {
       "ok": true,
@@ -482,6 +497,11 @@
     },
     {
       "ok": true,
+      "label": "phone Browse sheet body and header are fully opaque (alpha 1) with no map lines or world UI visible through them",
+      "detail": "{\"body\":{\"found\":true,\"x\":195,\"y\":718.9,\"belongs\":true,\"opaque\":{\"node\":\"ASIDE.rail rail--tray\",\"alpha\":1,\"color\":\"rgb(7, 9, 10)\",\"image\":\"none\"},\"top\":\"DIV.tx__3\"},\"head\":{\"found\":true,\"x\":7.8,\"y\":397.3,\"belongs\":true,\"opaque\":{\"node\":\"DIV.ce__phone-head\",\"alpha\":1,\"color\":\"rgba(0, 0, 0, 0)\",\"image\":\"linear-gradient(rgb(7, 9, 10) 0%, rgb(8, 11, 12) 100%)\"},\"top\":\"DIV.p-tabs\"}}"
+    },
+    {
+      "ok": true,
       "label": "phone sheet toggle is a >=40px target; collapse/expand works with Space and leaves stage height unchanged",
       "detail": "{\"toggle\":{\"x\":0,\"y\":350,\"width\":390,\"height\":40},\"collapsed\":{\"sheet\":\"closed\",\"expanded\":\"false\",\"bodyHidden\":true,\"stageH\":785},\"expanded\":{\"sheet\":\"open\",\"expanded\":\"true\"}}"
     },
@@ -564,6 +584,21 @@
       "ok": true,
       "label": "phone Compare: no visible text below the 10px floor",
       "detail": "[]"
+    },
+    {
+      "ok": true,
+      "label": "phone Compare hides level chips, Aerial tour and Reset while keeping the compass visible",
+      "detail": "{\"display\":\"none\",\"state\":{\"view-city\":false,\"view-neighbourhood\":false,\"view-listing\":false,\"btn-fly\":false,\"btn-reset\":false,\"compass\":true,\"btn-nav\":true}}"
+    },
+    {
+      "ok": true,
+      "label": "phone Compare fits every in-extent pick inside the visible strip with no pin intersecting any visible world control",
+      "detail": "{\"overlaps\":[],\"visible\":[{\"id\":\"compass\",\"x\":279.3125,\"y\":238.5,\"right\":327.3125,\"bottom\":286.5,\"w\":48,\"h\":48},{\"id\":\"btn-nav\",\"x\":333.3125,\"y\":251.75,\"right\":382,\"bottom\":273.25,\"w\":48.6875,\"h\":21.5}],\"pins\":[{\"slug\":\"hygge\",\"left\":15.5,\"right\":37.5,\"top\":180.6875,\"bottom\":202.6875,\"w\":22,\"h\":22},{\"slug\":\"mayan-view\",\"left\":334.09375,\"right\":356.09375,\"top\":140.796875,\"bottom\":162.796875,\"w\":22,\"h\":22},{\"slug\":\"404-tulum\",\"left\":149.796875,\"right\":171.796875,\"top\":142.1875,\"bottom\":164.1875,\"w\":22,\"h\":22},{\"slug\":\"sands-tulum\",\"left\":30.09375,\"right\":52.09375,\"top\":194.796875,\"bottom\":216.796875,\"w\":22,\"h\":22}],\"checks\":[{\"slug\":\"hygge\",\"pick\":1,\"dx\":0.026399692145059106,\"dy\":0.02767195771272668,\"inside\":true},{\"slug\":\"mayan-view\",\"pick\":2,\"dx\":0.01977493881514647,\"dy\":0.022979563994539376,\"inside\":true},{\"slug\":\"404-tulum\",\"pick\":3,\"dx\":0.040925606486979405,\"dy\":0.008983205453432674,\"inside\":true},{\"slug\":\"sands-tulum\",\"pick\":4,\"dx\":0.024008040982351986,\"dy\":0.03932310750860779,\"inside\":true}]}"
+    },
+    {
+      "ok": true,
+      "label": "phone Compare sheet body and header are fully opaque (alpha 1) with no map lines or world UI visible through them",
+      "detail": "{\"body\":{\"found\":true,\"x\":195,\"y\":621,\"belongs\":true,\"opaque\":{\"node\":\"DIV.p-panel p-panel--compare\",\"alpha\":1,\"color\":\"rgb(7, 9, 10)\",\"image\":\"none\"},\"top\":\"B.\"},\"head\":{\"found\":true,\"x\":7.8,\"y\":318.8,\"belongs\":true,\"opaque\":{\"node\":\"DIV.ce__phone-head\",\"alpha\":1,\"color\":\"rgba(0, 0, 0, 0)\",\"image\":\"linear-gradient(rgb(7, 9, 10) 0%, rgb(8, 11, 12) 100%)\"},\"top\":\"DIV.p-tabs\"}}"
     },
     {
       "ok": true,
@@ -652,6 +687,34 @@
       ],
       "inView": "true",
       "robots": "noindex, nofollow"
+    },
+    "desktopSurfaces": {
+      "railSurface": {
+        "found": true,
+        "x": 143.6,
+        "y": 441.9,
+        "belongs": true,
+        "opaque": {
+          "node": "ASIDE.rail",
+          "alpha": 1,
+          "color": "rgba(0, 0, 0, 0)",
+          "image": "linear-gradient(90deg, rgb(7, 9, 10) 0%, rgb(8, 11, 12) 100%)"
+        },
+        "top": "DIV.tx__2"
+      },
+      "sideSurface": {
+        "found": true,
+        "x": 1250,
+        "y": 483.5,
+        "belongs": true,
+        "opaque": {
+          "node": "DIV.ce__side",
+          "alpha": 1,
+          "color": "rgba(0, 0, 0, 0)",
+          "image": "linear-gradient(90deg, rgb(7, 9, 10) 0%, rgb(8, 11, 12) 100%)"
+        },
+        "top": "P.ce__geo-meta ca-mono"
+      }
     },
     "hover": {
       "row": "the-curve",
@@ -896,7 +959,7 @@
         }
       ],
       "backdrop": "none",
-      "bg": "linear-gradient(rgba(7, 9, 10, 0.976), rgba(7, 9, 10, 0.945))",
+      "bg": "linear-gradient(rgb(7, 9, 10) 0%, rgb(8, 11, 12) 100%)",
       "pins": [
         {
           "slug": "hygge",
@@ -1075,6 +1138,34 @@
       "overflow": 0,
       "railHidden": "hidden",
       "sideHidden": "hidden"
+    },
+    "desktopSheetSurfaces": {
+      "sheetSurfaceA": {
+        "found": true,
+        "x": 720,
+        "y": 624.2,
+        "belongs": true,
+        "opaque": {
+          "node": "SECTION.sheet",
+          "alpha": 1,
+          "color": "rgba(0, 0, 0, 0)",
+          "image": "linear-gradient(rgb(7, 9, 10) 0%, rgb(8, 11, 12) 100%)"
+        },
+        "top": "DIV.cmp-v"
+      },
+      "sheetSurfaceB": {
+        "found": true,
+        "x": 288,
+        "y": 685.5,
+        "belongs": true,
+        "opaque": {
+          "node": "SECTION.sheet",
+          "alpha": 1,
+          "color": "rgba(0, 0, 0, 0)",
+          "image": "linear-gradient(rgb(7, 9, 10) 0%, rgb(8, 11, 12) 100%)"
+        },
+        "top": "DIV.cmp-cell"
+      }
     },
     "sticky": {
       "scrollTop": 559,
@@ -1312,36 +1403,36 @@
         },
         {
           "x": -81.514,
-          "y": 3174.617,
-          "z": 3661.876,
+          "y": 3131.412,
+          "z": 3651.06,
           "headingDeg": 0,
           "pitchDeg": -34
         },
         {
           "x": -81.514,
-          "y": 2956.165,
-          "z": 3607.188,
+          "y": 2833.709,
+          "z": 3576.531,
           "headingDeg": 0,
           "pitchDeg": -34
         },
         {
           "x": -81.514,
-          "y": 2598.47,
-          "z": 3517.64,
+          "y": 2439.648,
+          "z": 3477.88,
           "headingDeg": 0,
           "pitchDeg": -34
         },
         {
           "x": -81.514,
-          "y": 2046.191,
-          "z": 3379.38,
+          "y": 1885.843,
+          "z": 3339.237,
           "headingDeg": 0,
           "pitchDeg": -34
         },
         {
           "x": -81.514,
-          "y": 1360.722,
-          "z": 3207.775,
+          "y": 1299.136,
+          "z": 3192.358,
           "headingDeg": 0,
           "pitchDeg": -34
         },
@@ -1454,6 +1545,34 @@
       "browsePinCheck": {
         "dx": 0.00011537368089875599,
         "dy": 0.00004866348172072321
+      }
+    },
+    "phoneBrowseSurfaces": {
+      "browseBodySurface": {
+        "found": true,
+        "x": 195,
+        "y": 718.9,
+        "belongs": true,
+        "opaque": {
+          "node": "ASIDE.rail rail--tray",
+          "alpha": 1,
+          "color": "rgb(7, 9, 10)",
+          "image": "none"
+        },
+        "top": "DIV.tx__3"
+      },
+      "browseHeadSurface": {
+        "found": true,
+        "x": 7.8,
+        "y": 397.3,
+        "belongs": true,
+        "opaque": {
+          "node": "DIV.ce__phone-head",
+          "alpha": 1,
+          "color": "rgba(0, 0, 0, 0)",
+          "image": "linear-gradient(rgb(7, 9, 10) 0%, rgb(8, 11, 12) 100%)"
+        },
+        "top": "DIV.p-tabs"
       }
     },
     "phoneDetail": {
@@ -1640,6 +1759,78 @@
           }
         ],
         "stripBottom": 294.5,
+        "worldChrome": {
+          "controlsDisplay": "none",
+          "state": {
+            "view-city": false,
+            "view-neighbourhood": false,
+            "view-listing": false,
+            "btn-fly": false,
+            "btn-reset": false,
+            "compass": true,
+            "btn-nav": true
+          },
+          "visibleButtons": [
+            {
+              "id": "compass",
+              "x": 279.3125,
+              "y": 238.5,
+              "right": 327.3125,
+              "bottom": 286.5,
+              "w": 48,
+              "h": 48
+            },
+            {
+              "id": "btn-nav",
+              "x": 333.3125,
+              "y": 251.75,
+              "right": 382,
+              "bottom": 273.25,
+              "w": 48.6875,
+              "h": 21.5
+            }
+          ],
+          "overlaps": [],
+          "pinBoxes": [
+            {
+              "slug": "hygge",
+              "left": 15.5,
+              "right": 37.5,
+              "top": 180.6875,
+              "bottom": 202.6875,
+              "w": 22,
+              "h": 22
+            },
+            {
+              "slug": "mayan-view",
+              "left": 334.09375,
+              "right": 356.09375,
+              "top": 140.796875,
+              "bottom": 162.796875,
+              "w": 22,
+              "h": 22
+            },
+            {
+              "slug": "404-tulum",
+              "left": 149.796875,
+              "right": 171.796875,
+              "top": 142.1875,
+              "bottom": 164.1875,
+              "w": 22,
+              "h": 22
+            },
+            {
+              "slug": "sands-tulum",
+              "left": 30.09375,
+              "right": 52.09375,
+              "top": 194.796875,
+              "bottom": 216.796875,
+              "w": 22,
+              "h": 22
+            }
+          ],
+          "pinsInStrip": true
+        },
         "overflow": 0
       },
       "projCompare": {
@@ -1702,6 +1893,34 @@
           "inside": true
         }
       ]
+    },
+    "phoneCompareSurfaces": {
+      "compareBodySurface": {
+        "found": true,
+        "x": 195,
+        "y": 621,
+        "belongs": true,
+        "opaque": {
+          "node": "DIV.p-panel p-panel--compare",
+          "alpha": 1,
+          "color": "rgb(7, 9, 10)",
+          "image": "none"
+        },
+        "top": "B."
+      },
+      "compareHeadSurface": {
+        "found": true,
+        "x": 7.8,
+        "y": 318.8,
+        "belongs": true,
+        "opaque": {
+          "node": "DIV.ce__phone-head",
+          "alpha": 1,
+          "color": "rgba(0, 0, 0, 0)",
+          "image": "linear-gradient(rgb(7, 9, 10) 0%, rgb(8, 11, 12) 100%)"
+        },
+        "top": "DIV.p-tabs"
+      }
     }
   }
 }

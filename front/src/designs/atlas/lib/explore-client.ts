@@ -359,6 +359,22 @@ export function initExplore() {
 	/* ---------- browse + compare (docs/design/browse-compare.md) ---------- */
 	const isPhone = () => window.matchMedia("(max-width: 1023px)").matches;
 	const isReduced = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+	// World chrome yields to a tall phone sheet (top at/below the 30% line) and to the Compare
+	// tab, leaving only the compass. Camera fitting uses the visible strip above the sheet.
+	function phoneChromeCompact(): boolean {
+		if (!isPhone()) return false;
+		if (phoneTab === "compare") return true;
+		if (root.dataset.sheet === "closed") return false;
+		const pct = parseFloat(getComputedStyle(root).getPropertyValue("--p-top").trim());
+		return Number.isFinite(pct) && pct / 100 <= 0.3;
+	}
+	function syncPhoneChrome(): void {
+		if (!isPhone()) {
+			delete root.dataset.phoneChrome;
+			return;
+		}
+		root.dataset.phoneChrome = phoneChromeCompact() ? "compact" : "full";
+	}
 	const pickOrder = (slug: string | null | undefined): number | null => {
 		if (!slug) return null;
 		const index = picks.indexOf(slug);
@@ -548,8 +564,11 @@ export function initExplore() {
 		const stage = stageBox();
 		if (isPhone()) {
 			const head = q(".ce__phone-head");
-			const top = head ? head.getBoundingClientRect().top - stage.top : stage.height * 0.3;
-			const strip = Math.max(120, Math.min(stage.height - 80, top));
+			const pct = parseFloat(getComputedStyle(root).getPropertyValue("--p-top").trim());
+			const targetTop = Number.isFinite(pct) && pct > 0 && pct <= 100 && root.dataset.sheet !== "closed"
+				? (stage.height * pct) / 100
+				: head ? head.getBoundingClientRect().top - stage.top : stage.height * 0.3;
+			const strip = Math.max(120, Math.min(stage.height - 80, targetTop));
 			return { x0: 0, y0: 0, x1: stage.width, y1: strip };
 		}
 		const sheet = q("[data-compare-sheet]");
@@ -977,6 +996,7 @@ export function initExplore() {
 		const wasActive = compareViewActive();
 		phoneTab = tab;
 		root.dataset.phoneTab = tab;
+		syncPhoneChrome();
 		if (isPhone()) pushHistoryState(currentSlug);
 		slotPhoneTabs();
 		renderPhoneCompare();
@@ -1124,6 +1144,7 @@ export function initExplore() {
 		sheetBody.hidden = collapsed;
 		sheetToggle.setAttribute("aria-expanded", collapsed ? "false" : "true");
 		root.dataset.sheet = collapsed ? "closed" : "open";
+		syncPhoneChrome();
 		if (sheetLabel) sheetLabel.textContent = collapsed ? sheetText.show : sheetText.hide;
 		writeStorage(SHEET_KEY, collapsed);
 		if (options.announce) announce(collapsed ? (es ? "Panel oculto" : "Panel hidden") : (es ? "Panel mostrado" : "Panel shown"));
@@ -2380,6 +2401,7 @@ export function initExplore() {
 		if (resizeFrame) return;
 		resizeFrame = window.requestAnimationFrame(() => {
 			resizeFrame = 0;
+			syncPhoneChrome();
 			try { world?.resize?.(); } catch { /* renderer owns resize */ }
 			scheduleCompareOverlay();
 		});
@@ -2506,6 +2528,7 @@ export function initExplore() {
 	pose = liveRestore;
 	initSheet();
 	initSide();
+	syncPhoneChrome();
 	syncCompareUI();
 	applySelection(currentSlug, { fromPop: true });
 	syncCompareUI();

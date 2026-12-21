@@ -240,7 +240,7 @@ html[data-design="atlas"] .ce__subject {
 	overscroll-behavior: contain;
 	padding: 2.6rem 0.85rem 0.5rem 1rem;
 	pointer-events: auto;
-	background: linear-gradient(90deg, rgba(7, 9, 10, 0.88) 0%, rgba(7, 9, 10, 0.8) 100%);
+	background: linear-gradient(90deg, #07090a 0%, #080b0c 100%);
 	scrollbar-width: thin;
 	scrollbar-color: rgba(246, 241, 231, 0.3) transparent;
 	border-right: 1px solid var(--ce-rule-soft);
@@ -422,7 +422,7 @@ html[data-design="atlas"] .ce__side {
 	overscroll-behavior: contain;
 	padding: 0.7rem 0.9rem 0.5rem;
 	pointer-events: auto;
-	background: linear-gradient(90deg, rgba(7, 9, 10, 0.8) 0%, rgba(7, 9, 10, 0.86) 100%);
+	background: linear-gradient(90deg, #07090a 0%, #080b0c 100%);
 	border-left: 1px solid var(--ce-rule-soft);
 	scrollbar-width: thin;
 	scrollbar-color: rgba(246, 241, 231, 0.3) transparent;
@@ -527,7 +527,7 @@ html[data-design="atlas"] .ce .leaders .lit { stroke: var(--ce-warm); }
    colour instead of a hairline ivory that disappears against the cream. */
 html[data-design="atlas"] .ce .leaders--cmp polyline { stroke: rgba(242, 163, 119, 0.72); stroke-width: 1.25; }
 /* ---------- rail ---------- */
-html[data-design="atlas"] .ce .rail { position: absolute; left: 0; top: 0; width: 320px; height: 833px; z-index: 6; background: linear-gradient(90deg, rgba(7, 9, 10, 0.9), rgba(7, 9, 10, 0.82)); border-right: 1px solid var(--ce-rule-soft); }
+html[data-design="atlas"] .ce .rail { position: absolute; left: 0; top: 0; width: 320px; height: 833px; z-index: 6; background: linear-gradient(90deg, #07090a 0%, #080b0c 100%); border-right: 1px solid var(--ce-rule-soft); }
 html[data-design="atlas"] .ce .sum { height: 72px; display: grid; grid-template-columns: 104px 101px 1fr; }
 html[data-design="atlas"] .ce .sum__s { min-width: 0; padding: 0 6px; display: flex; flex-direction: column; justify-content: center; gap: 3px; border-left: 1px solid var(--ce-rule-soft); }
 html[data-design="atlas"] .ce .sum__s:first-child { border-left: 0; padding-left: 12px; }
@@ -573,7 +573,7 @@ html[data-design="atlas"] .ce .tray__go:disabled { opacity: 0.42; }
 html[data-design="atlas"] .ce .tray__go { margin-left: auto; height: 32px; padding: 0 12px; background: var(--ca-coral); color: var(--ca-ink); font-size: 12px; font-weight: 600; display: inline-flex; align-items: center; gap: 6px; }
 html[data-design="atlas"] .ce .tray__go span { font-family: var(--mono); font-size: 11px; font-weight: 400; }
 /* ---------- right panel (mirrors listing-detail-html.ts .ld__*) ---------- */
-html[data-design="atlas"] .ce .panel { position: absolute; right: 0; top: 0; width: 380px; height: 833px; z-index: 7; color: var(--ce-ivory); background: linear-gradient(90deg, rgba(7, 9, 10, 0.9), rgba(7, 9, 10, 0.82)); border-left: 1px solid var(--ce-rule-soft); overflow: hidden; }
+html[data-design="atlas"] .ce .panel { position: absolute; right: 0; top: 0; width: 380px; height: 833px; z-index: 7; color: var(--ce-ivory); background: linear-gradient(90deg, #07090a 0%, #080b0c 100%); border-left: 1px solid var(--ce-rule-soft); overflow: hidden; }
 html[data-design="atlas"] .ce .pd__bar { height: 44px; display: flex; align-items: center; gap: 6px; padding: 0 12px; border-bottom: 1px solid var(--ce-rule-soft); }
 html[data-design="atlas"] .ce .pd__pill { font-family: var(--mono); font-size: 10px; letter-spacing: 0.08em; text-transform: uppercase; height: 24px; display: inline-flex; align-items: center; padding: 0 8px; white-space: nowrap; border: 1px solid var(--ce-rule); color: var(--ce-ivory-dim); }
 html[data-design="atlas"] .ce .pd__pill--solid { background: var(--ce-ivory); color: var(--ca-ink); border-color: var(--ce-ivory); }
@@ -612,7 +612,7 @@ html[data-design="atlas"] .ce .pd__prec { margin-top: 14px; padding: 8px 0 0; bo
 /* ---------- compare sheet (desktop) ---------- */
 /* Opaque, and deliberately without backdrop-filter: the old iPhone power budget
    made a full-width blur a cost, so the fallback here is a flat scrim. */
-html[data-design="atlas"] .ce .sheet { position: absolute; left: 0; top: 220px; width: 1440px; height: 613px; z-index: 8; color: var(--ce-ivory); background: linear-gradient(180deg, rgba(7, 9, 10, 0.975), rgba(7, 9, 10, 0.945)); border-top: 1px solid var(--ce-rule); }
+html[data-design="atlas"] .ce .sheet { position: absolute; left: 0; top: 220px; width: 1440px; height: 613px; z-index: 8; color: var(--ce-ivory); background: linear-gradient(180deg, #07090a 0%, #080b0c 100%); border-top: 1px solid var(--ce-rule); }
 html[data-design="atlas"] .ce .sheet__lit { position: absolute; top: -1px; height: 2px; width: 28px; background: var(--ce-warm); box-shadow: 0 0 18px rgba(217, 119, 87, 0.55); z-index: 9; }
 html[data-design="atlas"] .ce .sheet__bar { height: 40px; display: flex; align-items: center; gap: 12px; padding: 0 20px; border-bottom: 1px solid var(--ce-rule-soft); }
 html[data-design="atlas"] .ce .sheet__t { font-size: 13px; letter-spacing: -0.01em; }
@@ -666,7 +666,7 @@ html[data-design="atlas"] .ce .cmp-state--stale i { background: var(--ce-warm); 
 html[data-design="atlas"] .ce .cmp-fx { font-family: var(--mono); font-size: 10px; color: var(--ce-warm); }
 /* One 56 px bar: legend left, Close and Ask right. Picks persisting is a
    property of the set, not something the sheet needs to explain every time. */
-html[data-design="atlas"] .ce .cmp-foot { position: absolute; left: 0; right: 0; bottom: 0; height: 56px; display: flex; align-items: center; gap: 10px; padding: 0 16px; border-top: 1px solid var(--ce-rule); background: rgba(9, 12, 13, 0.97); }
+html[data-design="atlas"] .ce .cmp-foot { position: absolute; left: 0; right: 0; bottom: 0; height: 56px; display: flex; align-items: center; gap: 10px; padding: 0 16px; border-top: 1px solid var(--ce-rule); background: #090c0d; }
 html[data-design="atlas"] .ce .cmp-foot__lg { flex: 1; min-width: 0; display: flex; align-items: baseline; gap: 8px; font-family: var(--mono); font-size: 10px; line-height: 1; color: var(--ce-ivory-faint); white-space: nowrap; overflow: hidden; }
 html[data-design="atlas"] .ce .cmp-foot__lg b { color: var(--ce-ivory-soft); font-weight: 400; }
 html[data-design="atlas"] .ce .cmp-foot__lg span::before { content: "·"; margin-right: 6px; color: var(--ce-rule); }
@@ -685,7 +685,7 @@ html[data-design="atlas"] .ce .p-sheet {
 	display: flex;
 	flex-direction: column;
 	color: var(--ce-ivory);
-	background: linear-gradient(180deg, rgba(7, 9, 10, 0.965), rgba(7, 9, 10, 0.93));
+	background: linear-gradient(180deg, #07090a 0%, #080b0c 100%);
 	border-top: 1px solid var(--ce-rule);
 	border-radius: 14px 14px 0 0;
 	box-shadow: 0 -22px 44px rgba(0, 0, 0, 0.42);
@@ -745,7 +745,7 @@ html[data-design="atlas"] .ce .p-cell.big { font-size: 13px; color: var(--ce-ivo
 html[data-design="atlas"] .ce .p-cell .mark { display: block; width: max-content; max-width: 100%; margin: 3px 0 0; font-size: 10px; }
 html[data-design="atlas"] .ce .p-cell .cmp-note { display: block; margin-top: 2px; font-family: var(--mono); font-size: 10px; line-height: 1.4; color: var(--ce-ivory-faint); }
 html[data-design="atlas"] .ce .p-cell .cmp-miss { color: var(--ce-ivory-soft); font-style: italic; }
-html[data-design="atlas"] .ce .p-cta { flex: none; height: 56px; display: flex; align-items: center; padding: 0 12px; border-top: 1px solid var(--ce-rule); background: rgba(9, 12, 13, 0.97); }
+html[data-design="atlas"] .ce .p-cta { flex: none; height: 56px; display: flex; align-items: center; padding: 0 12px; border-top: 1px solid var(--ce-rule); background: #090c0d; }
 html[data-design="atlas"] .ce .p-cta .btn--p { margin: 0; flex: 1; height: 38px; justify-content: center; }
 /* phone compare toast */
 html[data-design="atlas"] .ce .p-toast { position: absolute; left: 12px; right: 12px; bottom: 66px; z-index: 12; padding: 9px 12px; background: var(--ce-ivory); color: var(--ca-ink); font-size: 12px; opacity: 0; transform: translateY(6px); transition: opacity 0.2s ease, transform 0.2s ease; pointer-events: none; }
@@ -1086,7 +1086,7 @@ html[data-design="atlas"] .ce .cmp-head__open { background: transparent; }
 html[data-design="atlas"] .ce .cmp-head__open:hover { border-bottom-color: var(--ce-warm); }
 
 /* Desktop compare sheet: opaque plane, hidden rail/panel, full-width strip. */
-html[data-design="atlas"] .ce .sheet { background: linear-gradient(180deg, rgba(7, 9, 10, 0.975), rgba(7, 9, 10, 0.945)); backdrop-filter: none; -webkit-backdrop-filter: none; }
+html[data-design="atlas"] .ce .sheet { background: linear-gradient(180deg, #07090a 0%, #080b0c 100%); backdrop-filter: none; -webkit-backdrop-filter: none; }
 html[data-design="atlas"] .ce[data-compare="open"] .ce__subject,
 html[data-design="atlas"] .ce[data-compare="open"] .ce__side,
 html[data-design="atlas"] .ce[data-compare="open"] .ce__side-toggle,
@@ -1151,7 +1151,7 @@ html[data-design="atlas"] .ce .ce__enq-picks { margin: 0 0 12px; padding: 0 0 0 
 		position: absolute; left: 0; right: 0; top: var(--p-top); bottom: auto;
 		z-index: 22; display: flex; flex-direction: column;
 		height: 54px; padding: 0;
-		background: linear-gradient(180deg, rgba(7, 9, 10, 0.965), rgba(7, 9, 10, 0.93));
+		background: linear-gradient(180deg, #07090a 0%, #080b0c 100%);
 		border-top: 1px solid var(--ce-rule); border-radius: 14px 14px 0 0;
 		box-shadow: 0 -18px 36px rgba(0, 0, 0, 0.34);
 		pointer-events: auto;
@@ -1178,7 +1178,7 @@ html[data-design="atlas"] .ce .ce__enq-picks { margin: 0 0 12px; padding: 0 0 0 
 	html[data-design="atlas"] .ce .ce__sheet-body {
 		position: absolute; left: 0; right: 0; top: calc(var(--p-top) + 54px); bottom: 0;
 		z-index: 21; display: block; min-width: 0; overflow: hidden;
-		background: linear-gradient(180deg, rgba(7, 9, 10, 0.965), rgba(7, 9, 10, 0.93));
+		background: linear-gradient(180deg, #07090a 0%, #080b0c 100%);
 		pointer-events: auto;
 		transition: top 0.24s ease;
 	}
@@ -1189,9 +1189,9 @@ html[data-design="atlas"] .ce .ce__enq-picks { margin: 0 0 12px; padding: 0 0 0 
 	html[data-design="atlas"] .ce[data-phone-tab="detail"] .ce .p-panel--compare,
 	html[data-design="atlas"] .ce[data-phone-tab="compare"] .ce__sheet-body > .ce__subject,
 	html[data-design="atlas"] .ce[data-phone-tab="compare"] .ce__sheet-body > .ce__side { display: none !important; }
-	html[data-design="atlas"] .ce[data-phone-tab="browse"] .ce__sheet-body > .ce__subject { display: flex; position: absolute; inset: 0; width: auto; height: auto; max-height: none; padding: 0; overflow: hidden; background: transparent; border: 0; }
+	html[data-design="atlas"] .ce[data-phone-tab="browse"] .ce__sheet-body > .ce__subject { display: flex; position: absolute; inset: 0; width: auto; height: auto; max-height: none; padding: 0; overflow: hidden; background: #07090a; border: 0; }
 	html[data-design="atlas"] .ce__subject > .ca-townpick { flex: none; margin: 0; padding: 8px 16px 10px; border-bottom: 1px solid var(--ce-rule-soft); }
-	html[data-design="atlas"] .ce__subject > .rail { position: relative; inset: auto; flex: 1 1 auto; min-height: 0; width: 100%; height: auto; display: flex; flex-direction: column; background: transparent; border-right: 0; }
+	html[data-design="atlas"] .ce__subject > .rail { position: relative; inset: auto; flex: 1 1 auto; min-height: 0; width: 100%; height: auto; display: flex; flex-direction: column; background: #07090a; border-right: 0; }
 	html[data-design="atlas"] .ce .rail .sum { display: grid; grid-template-columns: 1.1fr 0.9fr 1.1fr; height: 54px; flex: none; border-bottom: 1px solid var(--ce-rule-soft); }
 	html[data-design="atlas"] .ce .rail .sum__s { border-left: 1px solid var(--ce-rule-soft); padding: 0 10px; gap: 2px; }
 	html[data-design="atlas"] .ce .rail .sum__s:first-child { border-left: 0; padding-left: 14px; }
@@ -1211,7 +1211,7 @@ html[data-design="atlas"] .ce .ce__enq-picks { margin: 0 0 12px; padding: 0 0 0 
 	html[data-design="atlas"] .ce .rail--tray .rows { bottom: auto; }
 
 	/* Detail tab */
-	html[data-design="atlas"] .ce[data-phone-tab="detail"] .ce__sheet-body > .ce__side { display: flex; flex-direction: column; position: absolute; inset: 0; width: auto; height: auto; max-height: none; padding: 0; overflow-y: auto; background: transparent; border: 0; }
+	html[data-design="atlas"] .ce[data-phone-tab="detail"] .ce__sheet-body > .ce__side { display: flex; flex-direction: column; position: absolute; inset: 0; width: auto; height: auto; max-height: none; padding: 0; overflow-y: auto; background: #07090a; border: 0; }
 	html[data-design="atlas"] .ce[data-phone-tab="detail"] .ce__sidebody { display: block; padding: 0; overflow: visible; }
 	html[data-design="atlas"] .ce[data-phone-tab="detail"] .ce__detail { padding: 10px 16px 16px; border: 0; background: transparent; }
 	html[data-design="atlas"] .ce[data-phone-tab="detail"] .ce__prices,
@@ -1232,7 +1232,7 @@ html[data-design="atlas"] .ce .ce__enq-picks { margin: 0 0 12px; padding: 0 0 0 
 	html[data-design="atlas"] .ce .p-add.on em { color: var(--ce-ivory-soft); }
 
 	/* Compare tab */
-	html[data-design="atlas"] .ce .p-panel--compare { position: absolute; inset: 0; z-index: 22; display: flex; flex-direction: column; background: transparent; pointer-events: auto; overflow: hidden; }
+	html[data-design="atlas"] .ce .p-panel--compare { position: absolute; inset: 0; z-index: 22; display: flex; flex-direction: column; background: #07090a; pointer-events: auto; overflow: hidden; }
 	html[data-design="atlas"] .ce .p-phone-compare-inner { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
 	html[data-design="atlas"] .ce .p-compbar { flex: none; height: 38px; display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 0 12px; border-bottom: 1px solid var(--ce-rule-soft); }
 	html[data-design="atlas"] .ce .p-pairnames { display: flex; gap: 8px; flex: 1 1 auto; min-width: 0; }
@@ -1254,7 +1254,7 @@ html[data-design="atlas"] .ce .ce__enq-picks { margin: 0 0 12px; padding: 0 0 0 
 	html[data-design="atlas"] .ce .p-cell .cmp-miss { color: var(--ce-ivory-soft); font-style: italic; }
 	html[data-design="atlas"] .ce .p-wide { padding: 7px 12px 8px; margin-top: 5px; border-top: 1px solid var(--ce-rule-soft); font-family: var(--mono); font-size: 10px; line-height: 1.5; color: var(--ce-ivory-soft); }
 	html[data-design="atlas"] .ce .p-wide b { color: var(--ce-ivory); font-weight: 400; }
-	html[data-design="atlas"] .ce .p-cta { flex: none; height: auto; min-height: 56px; padding: 8px 12px calc(8px + env(safe-area-inset-bottom, 0px)); border-top: 1px solid var(--ce-rule); background: rgba(9, 12, 13, 0.97); }
+	html[data-design="atlas"] .ce .p-cta { flex: none; height: auto; min-height: 56px; padding: 8px 12px calc(8px + env(safe-area-inset-bottom, 0px)); border-top: 1px solid var(--ce-rule); background: #090c0d; }
 	html[data-design="atlas"] .ce .p-cta .btn--p { margin: 0; flex: 1; height: 40px; justify-content: center; font-size: 13px; }
 	html[data-design="atlas"] .ce .p-toast { position: absolute; left: 12px; right: 12px; bottom: 64px; z-index: 12; padding: 9px 12px; background: var(--ce-ivory); color: var(--ca-ink); font-size: 12px; opacity: 0; transform: translateY(6px); transition: opacity 0.2s ease, transform 0.2s ease; pointer-events: none; }
 	html[data-design="atlas"] .ce .p-panel--compare.is-sent .p-toast { opacity: 1; transform: none; }
@@ -1471,6 +1471,13 @@ html[data-design="atlas"] .ce[data-picked-selected="true"] .aw4-root #areaPin {
 		left: auto; right: 8px; width: 154px;
 		bottom: calc(100% - var(--p-top) + 106px);
 		padding: 7px 8px; font-size: 7.5px;
+	}
+	html[data-design="atlas"] .ce[data-phone-chrome="compact"] .aw4-root #controls { display: none !important; }
+	html[data-design="atlas"] .ce[data-phone-chrome="compact"] .aw4-root #mapTools {
+		bottom: calc(100% - var(--p-top) + 8px);
+		flex-direction: row;
+		align-items: center;
+		gap: 6px;
 	}
 	html[data-design="atlas"] .ce .aw4-root #navPad .np-long { display: none; }
 	html[data-design="atlas"] .ce .aw4-root #navPad .np-short { display: inline; }

@@ -99,6 +99,47 @@ const worldProjection = (page, slugs) => page.evaluate((slugs) => {
 	}
 	return { canvas: { left: cr.left, top: cr.top, width: cr.width, height: cr.height }, points: out };
 }, slugs);
+// Opaque-surface probe: the topmost element at the point must belong to the scope and the
+// nearest painted background behind it must be fully opaque (alpha 1, no see-through).
+const surfaceProbe = (page, selector, fx = 0.5, fy = 0.5) => page.evaluate(({ selector, fx, fy }) => {
+	const scope = document.querySelector(selector);
+	if (!scope) return { found: false };
+	const rect = scope.getBoundingClientRect();
+	const x = rect.left + rect.width * fx;
+	const y = rect.top + rect.height * fy;
+	const top = document.elementFromPoint(x, y);
+	const belongs = Boolean(top && (top === scope || scope.contains(top)));
+	const alphaOfColor = (value) => {
+		if (!value || value === "transparent") return 0;
+		const m = value.match(/rgba?\(([^)]+)\)/);
+		if (!m) return 0;
+		const parts = m[1].split(/[,\/\s]+/).filter(Boolean).map(Number);
+		return parts.length > 3 ? parts[3] : 1;
+	};
+	const alphaOfImage = (value) => {
+		if (!value || value === "none") return null;
+		const matches = [...value.matchAll(/rgba?\(([^)]+)\)/g)];
+		if (!matches.length) return 0;
+		return Math.min(...matches.map((m) => {
+			const parts = m[1].split(/[,\/\s]+/).filter(Boolean).map(Number);
+			return parts.length > 3 ? parts[3] : 1;
+		}));
+	};
+	let node = top;
+	let opaque = null;
+	while (node && node !== document.documentElement) {
+		const cs = getComputedStyle(node);
+		const colorA = alphaOfColor(cs.backgroundColor);
+		const imageA = alphaOfImage(cs.backgroundImage);
+		const alpha = colorA > 0 && imageA !== null ? Math.min(colorA, imageA) : colorA > 0 ? colorA : imageA !== null ? imageA : 0;
+		if (alpha > 0) {
+			opaque = { node: `${node.tagName}.${String(node.className).slice(0, 60)}`, alpha, color: cs.backgroundColor, image: cs.backgroundImage };
+			break;
+		}
+		node = node.parentElement;
+	}
+	return { found: true, x: Math.round(x * 10) / 10, y: Math.round(y * 10) / 10, belongs, opaque, top: top ? `${top.tagName}.${String(top.className).slice(0, 60)}` : null };
+}, { selector, fx, fy });
 
 // ======================================================================= DESKTOP 1440×900
 {
@@ -148,6 +189,11 @@ const worldProjection = (page, slugs) => page.evaluate((slugs) => {
 	check(baseState.overflow <= 0, "desktop 1440: no horizontal overflow", `overflow=${baseState.overflow}`);
 	check((await belowFloor(page)).length === 0, "desktop browse: no visible text below the 10px floor", JSON.stringify(await belowFloor(page)));
 	check(Boolean(baseState.robots), "/explore selection/compare URL exposes a noindex robots directive", String(baseState.robots));
+	const railSurface = await surfaceProbe(page, ".rail", 0.45, 0.45);
+	const sideSurface = await surfaceProbe(page, ".ce__side", 0.5, 0.5);
+	evidence.desktopSurfaces = { railSurface, sideSurface };
+	check(railSurface.found && railSurface.belongs && railSurface.opaque && railSurface.opaque.alpha >= 0.999, "desktop rail surface is fully opaque (alpha 1) with no world UI visible through it", JSON.stringify(railSurface));
+	check(sideSurface.found && sideSurface.belongs && sideSurface.opaque && sideSurface.opaque.alpha >= 0.999, "desktop right panel surface is fully opaque (alpha 1) with no world UI visible through it", JSON.stringify(sideSurface));
 
 	// Row hover <-> pin highlight: use a pin that is visible and unobscured in the open world band.
 	const hoverPin = await page.evaluate(() => {
@@ -316,8 +362,12 @@ const worldProjection = (page, slugs) => page.evaluate((slugs) => {
 	check(Math.round(sheetInfo.sheet.y) === 287 && Math.round(sheetInfo.sheet.h) === 613 && Math.round(sheetInfo.bar.h) === 40 && Math.round(sheetInfo.head.h) === 100 && Math.round(sheetInfo.foot.h) === 56, "desktop sheet geometry: 220px strip, 613px sheet, 40px bar, 100px header, 56px footer", JSON.stringify({ sheet: sheetInfo.sheet, bar: sheetInfo.bar, head: sheetInfo.head, foot: sheetInfo.foot }));
 	check(Math.round(sheetInfo.lgrid.w) === 168 && sheetInfo.cols.length === 4 && sheetInfo.cols.every((c) => Math.round(c.rect.width) === 318), "desktop compare grid: 168px label column + four 318px pick columns", JSON.stringify({ label: sheetInfo.lgrid.w, cols: sheetInfo.cols.map((c) => c.rect.width) }));
 	check(sheetInfo.cols[0].photo && Math.round(sheetInfo.cols[0].photo.width) === 128 && Math.round(sheetInfo.cols[0].photo.height) === 80, "desktop compare header photo is 128×80 (16:10)", JSON.stringify(sheetInfo.cols[0].photo));
-	check(sheetInfo.backdrop === "none" && /rgba\(7, 9, 10, 0\.97/.test(sheetInfo.bg), "desktop compare sheet is flat material with no backdrop blur", JSON.stringify({ backdrop: sheetInfo.backdrop, bg: sheetInfo.bg }));
+	check(sheetInfo.backdrop === "none" && /rgb\(/.test(sheetInfo.bg) && !/rgba\(/.test(sheetInfo.bg), "desktop compare sheet is flat opaque material with no backdrop blur or alpha background", JSON.stringify({ backdrop: sheetInfo.backdrop, bg: sheetInfo.bg }));
 	check(sheetInfo.railHidden === "hidden" && sheetInfo.sideHidden === "hidden", "desktop compare hides rail and right panel while the world stays mounted", JSON.stringify({ rail: sheetInfo.railHidden, side: sheetInfo.sideHidden }));
+	const sheetSurfaceA = await surfaceProbe(page, "[data-compare-sheet]", 0.5, 0.55);
+	const sheetSurfaceB = await surfaceProbe(page, "[data-compare-sheet]", 0.2, 0.65);
+	evidence.desktopSheetSurfaces = { sheetSurfaceA, sheetSurfaceB };
+	check(sheetSurfaceA.found && sheetSurfaceA.belongs && sheetSurfaceA.opaque?.alpha >= 0.999 && sheetSurfaceB.found && sheetSurfaceB.belongs && sheetSurfaceB.opaque?.alpha >= 0.999, "desktop compare sheet is fully opaque (alpha 1) at sampled Units/grid points with no world overlay visible through it", JSON.stringify({ a: sheetSurfaceA, b: sheetSurfaceB }));
 
 	const stripProjection = await worldProjection(page, PICK_SLUGS);
 	const stripTop = stageInfo.top;
@@ -728,6 +778,10 @@ const worldProjection = (page, slugs) => page.evaluate((slugs) => {
 	check(browse.nativeOpacity === "0" && browse.leader === "on" && browse.leaderTargetY !== null && Math.abs(browse.leaderTargetY - (browse.head.y - browse.stage.top)) <= 1, "phone Browse leader lands on the sheet top edge and the duplicate native pin stays hidden", JSON.stringify({ native: browse.nativeOpacity, leader: browse.leader, targetY: browse.leaderTargetY, sheetLocal: browse.head.y - browse.stage.top }));
 	check(browse.overflow <= 0, "phone Browse: no horizontal overflow", String(browse.overflow));
 	check((await belowFloor(page)).length === 0, "phone Browse: no visible text below the 10px floor", JSON.stringify(await belowFloor(page)));
+	const browseBodySurface = await surfaceProbe(page, ".ce__sheet-body", 0.5, 0.7);
+	const browseHeadSurface = await surfaceProbe(page, ".ce__phone-head", 0.02, 0.45);
+	evidence.phoneBrowseSurfaces = { browseBodySurface, browseHeadSurface };
+	check(browseBodySurface.found && browseBodySurface.belongs && browseBodySurface.opaque?.alpha >= 0.999 && browseHeadSurface.found && browseHeadSurface.belongs && browseHeadSurface.opaque?.alpha >= 0.999, "phone Browse sheet body and header are fully opaque (alpha 1) with no map lines or world UI visible through them", JSON.stringify({ body: browseBodySurface, head: browseHeadSurface }));
 	await shot(page, "phone-s4-browse");
 
 	// Sheet toggle collapse/expand preserves sheet geometry stage.
@@ -790,6 +844,32 @@ const worldProjection = (page, slugs) => page.evaluate((slugs) => {
 		const head = document.querySelector(".ce__phone-head").getBoundingClientRect();
 		const pins = [...document.querySelectorAll("[data-compare-pins] .pin")].map((e) => { const b = e.getBoundingClientRect(); return { slug: e.dataset.slug, pick: Number(e.dataset.pick), text: e.textContent.trim(), cx: b.left + b.width / 2, cy: b.top + b.height / 2, insideStrip: b.top >= stage.top && b.bottom <= head.top }; });
 		const pair = document.querySelector(".p-pair");
+		const isVisible = (el) => {
+			if (!el) return false;
+			const b = el.getBoundingClientRect();
+			const cs = getComputedStyle(el);
+			return b.width > 0 && b.height > 0 && cs.display !== "none" && cs.visibility !== "hidden" && Number(cs.opacity) > 0;
+		};
+		const chromeState = Object.fromEntries(["view-city", "view-neighbourhood", "view-listing", "btn-fly", "btn-reset", "compass", "btn-nav"].map((id) => [id, isVisible(document.getElementById(id))]));
+		const controlsEl = document.querySelector(".aw4-root #controls");
+		const visibleButtons = [...document.querySelectorAll(".aw4-root #controls button, .aw4-root #mapTools button")].filter(isVisible).map((el) => {
+			const b = el.getBoundingClientRect();
+			return { id: el.id || el.dataset.view || el.textContent.trim(), x: b.x, y: b.y, right: b.right, bottom: b.bottom, w: b.width, h: b.height };
+		});
+		const pinBoxes = [...document.querySelectorAll("[data-compare-pins] .pin")].map((el) => {
+			const b = el.getBoundingClientRect();
+			return { slug: el.dataset.slug, left: b.left, right: b.right, top: b.top, bottom: b.bottom, w: b.width, h: b.height };
+		});
+		const overlaps = [];
+		for (const p of pinBoxes) for (const c of visibleButtons) if (p.left < c.right && p.right > c.x && p.top < c.bottom && p.bottom > c.y) overlaps.push({ pin: p.slug, control: c.id });
+		const worldChrome = {
+			controlsDisplay: controlsEl ? getComputedStyle(controlsEl).display : null,
+			state: chromeState,
+			visibleButtons,
+			overlaps,
+			pinBoxes,
+			pinsInStrip: pinBoxes.every((b) => b.top >= stage.top && b.bottom <= head.top),
+		};
 		return {
 			tab: document.querySelector("[data-explore]").dataset.phoneTab,
 			stage: { top: stage.top, height: stage.height }, head: r(".ce__phone-head"), body: r(".ce__sheet-body"),
@@ -807,6 +887,7 @@ const worldProjection = (page, slugs) => page.evaluate((slugs) => {
 			ctaText: document.querySelector("[data-phone-ask]")?.textContent.replace(/\s+/g, " ").trim(),
 			tabs: [...document.querySelectorAll("button[data-phone-tab]")].map((b) => ({ name: b.dataset.phoneTab, on: b.classList.contains("on"), text: b.textContent.replace(/\s+/g, " ").trim() })),
 			pins, stripBottom: head.top,
+			worldChrome,
 			overflow: document.documentElement.scrollWidth - innerWidth,
 		};
 	});
@@ -826,6 +907,13 @@ const worldProjection = (page, slugs) => page.evaluate((slugs) => {
 	check(compare.ctaText === "Ask about these (4)" && Math.abs(compare.cta.b - 844) <= 1 && Math.round(compare.cta.h) === 57 && Math.abs(compare.cta.y - compare.cmp.b) <= 1, "phone Ask about these (4) CTA is pinned to the bottom of the compare sheet", JSON.stringify({ cta: compare.cta, cmp: compare.cmp, text: compare.ctaText }));
 	check(compare.overflow <= 0, "phone Compare: no horizontal overflow", String(compare.overflow));
 	check((await belowFloor(p2)).length === 0, "phone Compare: no visible text below the 10px floor", JSON.stringify(await belowFloor(p2)));
+	const comparedChrome = compare.worldChrome;
+	check(comparedChrome.controlsDisplay === "none" && !comparedChrome.state["view-city"] && !comparedChrome.state["view-neighbourhood"] && !comparedChrome.state["view-listing"] && !comparedChrome.state["btn-fly"] && !comparedChrome.state["btn-reset"] && comparedChrome.state.compass === true, "phone Compare hides level chips, Aerial tour and Reset while keeping the compass visible", JSON.stringify({ display: comparedChrome.controlsDisplay, state: comparedChrome.state }));
+	check(comparedChrome.overlaps.length === 0 && comparedChrome.pinsInStrip && phonePinChecks.filter((p) => projCompare.points[p.slug]).every((p) => p.inside), "phone Compare fits every in-extent pick inside the visible strip with no pin intersecting any visible world control", JSON.stringify({ overlaps: comparedChrome.overlaps, visible: comparedChrome.visibleButtons, pins: comparedChrome.pinBoxes, checks: phonePinChecks }));
+	const compareBodySurface = await surfaceProbe(p2, ".ce__sheet-body", 0.5, 0.55);
+	const compareHeadSurface = await surfaceProbe(p2, ".ce__phone-head", 0.02, 0.45);
+	evidence.phoneCompareSurfaces = { compareBodySurface, compareHeadSurface };
+	check(compareBodySurface.found && compareBodySurface.belongs && compareBodySurface.opaque?.alpha >= 0.999 && compareHeadSurface.found && compareHeadSurface.belongs && compareHeadSurface.opaque?.alpha >= 0.999, "phone Compare sheet body and header are fully opaque (alpha 1) with no map lines or world UI visible through them", JSON.stringify({ body: compareBodySurface, head: compareHeadSurface }));
 	await shot(p2, "phone-s6-compare");
 
 	// Pager + swipe.

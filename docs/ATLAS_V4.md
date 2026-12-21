@@ -4,7 +4,7 @@
 
 ## Resume block (read first; self-contained handoff)
 
-- **Browse + Compare implemented locally (21 Dec 2026; owner-approved design built, uncommitted).**
+- **Browse + Compare implemented locally (21 Dec 2026; owner-approved design built, lead-review fixes applied, committed locally).**
   The design in `docs/design/browse-compare.md` / `browse-compare.html` is now wired into the
   Explore surfaces on `/` (world-first home) and `/explore` at desktop 1440 and phone 390: 320 px rail with summary strip, town/In-view/sort controls, 64 px virtualised rows,
   compare checkboxes and pinned tray (disabled below 2), row hover ↔ pin highlight, right-panel
@@ -15,11 +15,14 @@
   with 30/60/92 % snaps and pair pager/swipe/sticky CTA, URL history/share, extent-derived
   outside-world handling (`kinkax`, `kachava-jungla`: no pin/camera move, labelled `Outside the
   3D area`), noindex query URLs excluded from sitemaps, reduced motion, ES strings and ≥10 px
-  type floor. Files: `explore-compare.ts`, `explore-rail.ts`, `world-extent.ts`,
+  type floor. Lead review fixes: every sheet, rail and panel surface is fully opaque (alpha 1,
+  no world UI visible through it); phone Compare (and tall sheets above the 30% line) hides the
+  level chips, Aerial tour and Reset while keeping the compass, fits every in-extent pick inside
+  the visible strip and draws no pin over a visible world control. Files: `explore-compare.ts`, `explore-rail.ts`, `world-extent.ts`,
   `explore-page.ts`, `explore-client.ts`, `listing-detail*.ts`, `ExploreDashboard.astro`,
   `design-explore.css`, `Explore.astro`, `Home.astro`, and the generated world manifest extent
   (`build.mjs` + `manifest.generated.ts`). Proof: new `scripts/verify-atlas-browse-compare.mjs`
-  **120/120** at 1440×900 and 390×844; existing suites green: `verify-atlas-w2-ssr` **61/61**,
+  **127/127** at 1440×900 and 390×844; existing suites green: `verify-atlas-w2-ssr` **61/61**,
   `verify-atlas-w2-journey` **78/78**, `verify-atlas-w4-home` **213/213**,
   `verify-atlas-w3-opening` **74/74**, `verify-atlas-w3-responsive` **406/406**,
   `verify-atlas-w3-enquiry` **109/109**. Evidence and mockup pairing:

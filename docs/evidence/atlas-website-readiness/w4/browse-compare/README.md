@@ -19,11 +19,14 @@ owner-approved mockup shot of the same state in `mockup/`.
 
 `node scripts/verify-atlas-browse-compare.mjs http://127.0.0.1:4393 --shots=docs/evidence/atlas-website-readiness/w4/browse-compare/live --report=docs/evidence/atlas-website-readiness/w4/browse-compare/report.json`
 
-**Browse + Compare: 120/120 passed, 0 failed.** Raw results and measured geometry:
+**Browse + Compare: 127/127 passed, 0 failed.** Raw results and measured geometry:
 `report.json`. Chromium headless + SwiftShader software WebGL; not a real phone/GPU pass.
 
 The suite covers: 320 px rail, summary strip, controls, 145 virtualised 64 px rows (14 ranked,
-131 not ranked, none clipped), hover ↔ pin highlight, Add to compare / In compare toggle sync,
+131 not ranked, none clipped), opaque (alpha 1) rail, right panel, desktop compare sheet and phone
+sheet/header surfaces with no world UI showing through, phone Compare hiding the level chips,
+Aerial tour and Reset (compass kept) with every in-extent pick inside the visible strip and no
+pin box intersecting a visible world control, hover ↔ pin highlight, Add to compare / In compare toggle sync,
 pick order in URL/chips/pins/columns, compare sheet geometry (220 px strip, 613 px sheet, 40 px
 bar, 100 px header, 168 px label column, 4 × 318 px columns, 56 px footer), real projected GPS
 pins, H/V bus lanes, sticky header/label, honest marks (USD-scoped Lowest and Lowest / m², no
