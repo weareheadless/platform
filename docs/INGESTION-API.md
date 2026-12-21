@@ -298,7 +298,11 @@ Field rules:
   A place-level pin is allowed with `place`; any coordinates require an explicit
   `locationPrecision`; if `lat`/`lng` are present without one, the item is invalid rather than
   inferred. `none` requires null coordinates. An exact location is only what the source
-  explicitly states; the platform never infers one.
+  explicitly states; the platform never infers one. A replace/backfill (including legacy
+  adoption) that clears existing coordinates or lowers the existing row's precision is still
+  applied, but records the non-fatal per-item warning `location_downgrade`; other non-null
+  fields that become null on a legacy adoption are listed by `field_cleared_on_adopt`
+  (§4.5, §5).
 - `availability` at listing level is **only** `available | sold_out | delivered | null`.
   `reserved` and `sold` exist **only** inside `unit_inventory`; a listing-level `reserved` or
   `sold` is invalid (`invalid_listing_availability`). Meanings: `available` when at least one
@@ -410,13 +414,16 @@ Batch status: `queued | processing | completed | partial | failed`. Counts cover
 `accepted`, `noop`, `stale`, `conflict`, `invalid`, `withdrawn`, `media_pending`,
 `media_failed`, plus a `coverage` block for accepted listings in the batch:
 `{ "listings": n, "withCover": n, "awaitingPhotos": n, "unknownPlaceId": n,
+"locationDowngrade": n, "fieldClearedOnAdopt": n,
 "withCoverByBasis": { "usage": {
 "developer_public": n, "developer_shared": n, "licensed": n, "own": n }, "capturedAt": {
 "camera": n, "source_modified": n, "first_seen": n } } }`. `withCover` counts accepted listings
 whose cover media is attached; `awaitingPhotos` counts accepted listings with no eligible
 cover (including cover-index rejection, media pending/failed or no media); `unknownPlaceId`
 counts accepted listings whose non-null `place_id` matched no published `places` row (the
-per-item `unknown_place_id` warning); during processing
+per-item `unknown_place_id` warning); `locationDowngrade` counts accepted listings whose
+`location_downgrade` warning was recorded; `fieldClearedOnAdopt` counts accepted listings whose
+`field_cleared_on_adopt` warning was recorded; during processing
 `media_pending` is tracked separately. Coverage counts covers by both bases (usage/rights basis
 and captured-at basis) so blocked and full-rule covers can be told apart. Display holds remain
 the front's decision: the platform stores and publishes the data; a consumer may hide a
@@ -446,8 +453,16 @@ Per-item result (cursor-paged, ordered by input index):
 }
 ```
 
-`warnings` is a per-item string array (`[]` when none); `unknown_place_id` is the non-fatal
-warning for an accepted item whose non-null `place_id` matched no published `places` row.
+`warnings` is a per-item string array (`[]` when none). Warnings are non-fatal and never block
+a write: the item stays `accepted` and replace semantics still apply. Warning values:
+- `unknown_place_id`: an accepted item whose non-null `place_id` matched no published `places`
+  row.
+- `location_downgrade`: a replace or backfill (including a legacy adoption) cleared `lat`/`lng`,
+  or lowered the `location_precision` (`exact` > `place` > `none`), that the existing row had.
+- `field_cleared_on_adopt:<field>[,<field>…]`: on an adopted legacy row, the sorted field names
+  of non-null contract-relevant fields that became null in the write (identity/lifecycle keys
+  `source`, `source_id`, `title`, `withdrawn`, `withdrawn_at`, `replacement_source_id` are
+  excluded). Emitted once per item with a comma-separated list.
 
 Item outcomes: `accepted`, `noop` (same revision, same semantic hash), `stale` (older revision;
 reply carries current revision in `currentRevision`), `conflict` (same revision, different hash,
@@ -493,9 +508,13 @@ Receipts are:
 ```
 
 Outcomes are `accepted | noop | stale | conflict | invalid` (plus `withdrawn` for a tombstone
-that would be accepted), each with a reason and a `warnings` array (`unknown_place_id` on an
-otherwise accepted item whose non-null `place_id` matched no published `places` row; the item
-still validates and would be accepted). A dry run checks the site rows for the same
+that would be accepted), each with a reason and a `warnings` array. Dry-run receipts carry the
+same non-fatal per-item warnings as live results: `unknown_place_id` when a non-null `place_id`
+matches no published `places` row, `location_downgrade` when the replace/adoption would clear
+existing `lat`/`lng` or lower the existing row's `location_precision`, and
+`field_cleared_on_adopt:<fields>` listing the non-null legacy-row fields that would become null
+on adoption (§4.5). The item still validates and would be accepted; warnings never block a
+write. A dry run checks the site rows for the same
 identity/adoption plan a live write uses: an item that would adopt legacy rows reports
 `accepted`, and one that would hit `other_source_conflict`, `legacy_row_ambiguous` or
 `identity_conflict` reports `conflict` with that reason and writes nothing. Dry run checks
@@ -904,7 +923,9 @@ later writes update it normally. Rules:
   an adopted or replaced row: `amenities`, `construction`, `freshness`, `freshness_as_of`,
   `memo`, `neighbourhood`, `pois`, `price_history`, `price_per_sqm`, `rating`, `sold_pct`,
   `town`, `verdict`. Patch leaves fields the item does not carry untouched. Withdrawals are
-  merges and never clear fields.
+  merges and never clear fields. Adoption emits non-fatal per-item receipt warnings for data
+  dropped by the write: `location_downgrade` and `field_cleared_on_adopt:<fields>` listing the
+  non-null fields that became null (§4.5, §5); both are counted in run status coverage.
 - **Evidence:** the accepted/overwritten event detail and the dated revision evidence JSON
   record `adopted_legacy_row` keyed by locale:
   `{ "<locale>": { before: { id, slug, locale, status, translation_group, source: null,

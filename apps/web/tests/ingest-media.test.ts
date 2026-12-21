@@ -261,6 +261,8 @@ describe("media classification, provenance and coverage", () => {
       withCover: 1,
       awaitingPhotos: 0,
       unknownPlaceId: 0,
+      locationDowngrade: 0,
+      fieldClearedOnAdopt: 0,
       withCoverByBasis: {
         usage: { developer_public: 1, developer_shared: 0, licensed: 0, own: 0 },
         capturedAt: { camera: 0, source_modified: 0, first_seen: 1 },

@@ -245,6 +245,8 @@ describe("ingestion batch worker", () => {
       withCover: 1,
       awaitingPhotos: 0,
       unknownPlaceId: 0,
+      locationDowngrade: 0,
+      fieldClearedOnAdopt: 0,
       withCoverByBasis: {
         usage: { developer_public: 0, developer_shared: 1, licensed: 0, own: 0 },
         capturedAt: { camera: 1, source_modified: 0, first_seen: 0 },
@@ -533,13 +535,21 @@ describe("ingestion batch worker", () => {
     const site = (await readSiteById(world.database, world.siteId))!;
     const dryBody = envelope("replace", [adoptedItem, conflictItem]);
     const dryReceipts = (await dryRunBatch(world.database, world.source, site, { mode: "replace", items: dryBody.items as unknown[], sentAt: String(dryBody.sentAt) }, await sha256Hex(canonicalJson(dryBody)), { caller: async () => world.siteMcp.call })).items as Record<string, unknown>[];
-    expect(dryReceipts[0]).toMatchObject({ externalId: "legacy-one", outcome: "accepted" });
+    expect(dryReceipts[0]).toMatchObject({
+      externalId: "legacy-one",
+      outcome: "accepted",
+      warnings: ["field_cleared_on_adopt:amenities,memo,town"],
+    });
     expect(dryReceipts[1]).toMatchObject({ externalId: "owned-elsewhere", outcome: "conflict", reason: "other_source_conflict" });
 
     const posted = await submit("replace", [adoptedItem, conflictItem]);
     await runBatch(String(posted.body.batchId));
     const rows = await readBatchItems(world.database, String(posted.body.batchId));
-    expect(batchItemResult(rows[0]!)).toMatchObject({ externalId: "legacy-one", outcome: "accepted" });
+    expect(batchItemResult(rows[0]!)).toMatchObject({
+      externalId: "legacy-one",
+      outcome: "accepted",
+      warnings: ["field_cleared_on_adopt:amenities,memo,town"],
+    });
     expect(batchItemResult(rows[1]!)).toMatchObject({ externalId: "owned-elsewhere", outcome: "conflict", reason: "other_source_conflict" });
 
     // Same ids, slugs, translation_group and row count; legacy fields cleared by replace.
@@ -586,9 +596,129 @@ describe("ingestion batch worker", () => {
     const detail = JSON.parse(eventRow!.detail_json) as { adopted_legacy_row: { en: { before: { id: string } } } };
     expect(detail.adopted_legacy_row.en.before).toMatchObject({ id: legacyEn.item.id, slug: "legacy-one", translation_group: group, source: null });
 
-    // The batch counts the conflict per item.
+    // The batch counts the conflict per item and the adoption warning in run status.
     const batch = (await readBatch(world.database, String(posted.body.batchId)))!;
-    expect(JSON.parse(batch.counts_json)).toMatchObject({ accepted: 1, conflict: 1 });
+    expect(JSON.parse(batch.counts_json)).toMatchObject({
+      accepted: 1,
+      conflict: 1,
+      coverage: { fieldClearedOnAdopt: 1, locationDowngrade: 0 },
+    });
+  });
+
+  it("warns location_downgrade and field_cleared_on_adopt on adoption in dry run and live, and counts both in run status", async () => {
+    const legacyData = {
+      source_id: "downgrade-demo",
+      town_slug: "tulum",
+      town: "Legacy Town",
+      neighbourhood: "Old Barrio",
+      lat: 20.178634,
+      lng: -87.4721675,
+      location_precision: "exact",
+      memo: "old memo",
+      rating: "A",
+      amenities: ["pool"],
+      withdrawn: false,
+    };
+    const legacyEn = (await world.siteMcp.call("content_create", {
+      collection: "listings",
+      slug: "downgrade-demo",
+      locale: "en",
+      status: "published",
+      data: { title: "Old Downgrade EN", summary: "Old summary EN", ...legacyData },
+    })) as { item: { id: string } };
+    const legacyEs = (await world.siteMcp.call("content_create", {
+      collection: "listings",
+      slug: "downgrade-demo",
+      locale: "es",
+      status: "published",
+      translationOf: legacyEn.item.id,
+      data: { title: "Old Downgrade ES", summary: "Old summary ES", ...legacyData },
+    })) as { item: { id: string } };
+
+    const downgradeFacts = baseFacts({ locationPrecision: "none", lat: null, lng: null });
+    const copy = {
+      en: { title: "New Downgrade EN", summary: "Old summary EN", brief: null, notices: null },
+      es: { title: "New Downgrade ES", summary: "Old summary ES", brief: null, notices: null },
+    };
+    const expected = ["location_downgrade", "field_cleared_on_adopt:amenities,lat,lng,memo,neighbourhood,rating,town"];
+    const item = baseItem({ externalId: "downgrade-demo", facts: downgradeFacts, copy });
+
+    const site = (await readSiteById(world.database, world.siteId))!;
+    const dryBody = envelope("replace", [item]);
+    const dryReceipts = (await dryRunBatch(
+      world.database,
+      world.source,
+      site,
+      { mode: "replace", items: dryBody.items as unknown[], sentAt: String(dryBody.sentAt) },
+      await sha256Hex(canonicalJson(dryBody)),
+      { caller: async () => world.siteMcp.call },
+    )).items as Record<string, unknown>[];
+    expect(dryReceipts[0]).toMatchObject({ externalId: "downgrade-demo", outcome: "accepted", warnings: expected });
+    // Dry run is advisory only and leaves the legacy rows untouched.
+    expect(world.siteMcp.items.get(legacyEn.item.id)!.data.lat).toBe(20.178634);
+    expect(world.siteMcp.items.get(legacyEn.item.id)!.data.source).toBeUndefined();
+
+    const posted = await submit("replace", [item]);
+    await runBatch(String(posted.body.batchId));
+    const rows = await readBatchItems(world.database, String(posted.body.batchId));
+    expect(batchItemResult(rows[0]!)).toMatchObject({ externalId: "downgrade-demo", outcome: "accepted", warnings: expected });
+    expect(rows[0]!.warnings_json).toBe(JSON.stringify(expected));
+
+    // Warnings are non-blocking: replace semantics still applied.
+    const after = world.siteMcp.items.get(legacyEn.item.id)!;
+    expect(after.data).toMatchObject({
+      source: "srv-content-platform",
+      source_id: "downgrade-demo",
+      location_precision: "none",
+      lat: null,
+      lng: null,
+      town: null,
+      neighbourhood: null,
+      memo: null,
+      rating: null,
+      amenities: null,
+    });
+    expect(world.siteMcp.items.get(legacyEs.item.id)!.data).toMatchObject({ lat: null, lng: null, location_precision: "none" });
+    const batch = (await readBatch(world.database, String(posted.body.batchId)))!;
+    expect(JSON.parse(batch.counts_json)).toMatchObject({
+      accepted: 1,
+      coverage: { listings: 1, locationDowngrade: 1, fieldClearedOnAdopt: 1, unknownPlaceId: 0 },
+    });
+  });
+
+  it("warns location_downgrade (not field_cleared_on_adopt) when replacing an ingested row clears its coordinates", async () => {
+    const first = await submit("replace", [baseItem({ externalId: "replace-downgrade", facts: baseFacts({ placeId: null }) })]);
+    await runBatch(String(first.body.batchId));
+    expect(world.siteMcp.listing("replace-downgrade", "en")!.data.lat).toBe(20.2114);
+
+    const downgrade = baseItem({
+      externalId: "replace-downgrade",
+      revision: 2,
+      facts: baseFacts({ placeId: null, locationPrecision: "none", lat: null, lng: null }),
+    });
+    const site = (await readSiteById(world.database, world.siteId))!;
+    const dryBody = envelope("replace", [downgrade]);
+    const dryReceipts = (await dryRunBatch(
+      world.database,
+      world.source,
+      site,
+      { mode: "replace", items: dryBody.items as unknown[], sentAt: String(dryBody.sentAt) },
+      await sha256Hex(canonicalJson(dryBody)),
+      { caller: async () => world.siteMcp.call },
+    )).items as Record<string, unknown>[];
+    expect(dryReceipts[0]).toMatchObject({ externalId: "replace-downgrade", outcome: "accepted", warnings: ["location_downgrade"] });
+
+    const posted = await submit("replace", [downgrade], { advanceMs: 2 * 60 * 60 * 1000 });
+    await runBatch(String(posted.body.batchId));
+    const rows = await readBatchItems(world.database, String(posted.body.batchId));
+    expect(batchItemResult(rows[0]!)).toMatchObject({ outcome: "accepted", warnings: ["location_downgrade"] });
+    const after = world.siteMcp.listing("replace-downgrade", "en")!;
+    expect(after.data).toMatchObject({ location_precision: "none", lat: null, lng: null });
+    const batch = (await readBatch(world.database, String(posted.body.batchId)))!;
+    expect(JSON.parse(batch.counts_json)).toMatchObject({
+      accepted: 1,
+      coverage: { locationDowngrade: 1, fieldClearedOnAdopt: 0 },
+    });
   });
 });
 

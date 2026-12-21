@@ -115,12 +115,19 @@ export function parseJson<T>(text: string | null | undefined, fallback: T): T {
 export function parseBatchCounts(row: Pick<BatchRow, "counts_json">): BatchCountsJson {
   const raw = parseJson<Partial<BatchCountsJson>>(row.counts_json, {});
   const coverage = raw.coverage
-    ? { ...raw.coverage, unknownPlaceId: raw.coverage.unknownPlaceId ?? 0 }
+    ? {
+        ...raw.coverage,
+        unknownPlaceId: raw.coverage.unknownPlaceId ?? 0,
+        locationDowngrade: raw.coverage.locationDowngrade ?? 0,
+        fieldClearedOnAdopt: raw.coverage.fieldClearedOnAdopt ?? 0,
+      }
     : {
         listings: 0,
         withCover: 0,
         awaitingPhotos: 0,
         unknownPlaceId: 0,
+        locationDowngrade: 0,
+        fieldClearedOnAdopt: 0,
         withCoverByBasis: { usage: emptyCoverageCounts(), capturedAt: emptyCaptureCounts() },
       };
   return {
@@ -729,6 +736,8 @@ export async function refreshBatchCounts(
       withCover: 0,
       awaitingPhotos: 0,
       unknownPlaceId: 0,
+      locationDowngrade: 0,
+      fieldClearedOnAdopt: 0,
       withCoverByBasis: { usage: emptyCoverageCounts(), capturedAt: emptyCaptureCounts() },
     },
   };
@@ -752,6 +761,10 @@ export async function refreshBatchCounts(
       counts.coverage.listings += 1;
       const warnings = parseJson<string[]>(item.warnings_json, []);
       if (warnings.includes("unknown_place_id")) counts.coverage.unknownPlaceId += 1;
+      if (warnings.includes("location_downgrade")) counts.coverage.locationDowngrade += 1;
+      if (warnings.some((warning) => warning === "field_cleared_on_adopt" || warning.startsWith("field_cleared_on_adopt:"))) {
+        counts.coverage.fieldClearedOnAdopt += 1;
+      }
       const cov = parseJson<{
         withCover?: boolean;
         usageBasis?: keyof typeof counts.coverage.withCoverByBasis.usage;

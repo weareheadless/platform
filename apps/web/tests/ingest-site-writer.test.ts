@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from "vitest";
 
 import { buildReplaceState, parseItem } from "@/lib/ingest/schema";
-import { SiteWriteError, buildMediaFields, siteCaller, uploadMediaToSite, writeListingToSite } from "@/lib/ingest/site-writer";
+import { SiteWriteError, buildMediaFields, listingWriteWarnings, siteCaller, uploadMediaToSite, writeListingToSite } from "@/lib/ingest/site-writer";
 import { FakeSiteMcp, baseFacts, baseItem, constructionEntry, mediaEntry } from "./fixtures/ingest-fixtures";
 import { startStub, type Stub, type StubReply } from "./fixtures/http-stub";
 
@@ -414,5 +414,60 @@ describe("site MCP transport and write path", () => {
     expect(ambiguous.calls.filter((call) => call.name === "content_create").length).toBe(2);
     expect(ambiguous.items.get(a)!.data.source).toBeUndefined();
     expect(ambiguous.items.get(b)!.data.source).toBeUndefined();
+  });
+
+  it("computes location_downgrade and field_cleared_on_adopt warnings without blocking", () => {
+    // Precision lowered with coordinates kept (exact -> place).
+    expect(
+      listingWriteWarnings(
+        [{ kind: "update", before: { lat: 20.2, lng: -87.4, location_precision: "exact" }, after: { lat: 20.2, lng: -87.4, location_precision: "place" } }],
+        "replace",
+      ),
+    ).toEqual(["location_downgrade"]);
+    // Adoption clearing coordinates and legacy/contract values lists the non-null fields that became null.
+    expect(
+      listingWriteWarnings(
+        [
+          {
+            kind: "adopt",
+            before: {
+              source_id: "legacy",
+              title: "Old",
+              lat: 20.2,
+              lng: -87.4,
+              location_precision: "place",
+              rating: "A",
+              summary: "Old summary",
+              town: "Old Town",
+            },
+            after: {
+              source_id: "legacy",
+              title: "New",
+              lat: null,
+              lng: null,
+              location_precision: "none",
+              rating: null,
+              summary: "New summary",
+              town: null,
+              amenities: null,
+            },
+          },
+        ],
+        "replace",
+      ),
+    ).toEqual(["location_downgrade", "field_cleared_on_adopt:lat,lng,rating,town"]);
+    // Patch never clears fields and emits no warning; a write that keeps the row emits none.
+    expect(
+      listingWriteWarnings(
+        [{ kind: "adopt", before: { lat: 20.2, lng: -87.4, town: "Old" }, after: { lat: null, lng: null, town: null } }],
+        "patch",
+      ),
+    ).toEqual([]);
+    expect(
+      listingWriteWarnings(
+        [{ kind: "update", before: { lat: 20.2, lng: -87.4, location_precision: "place" }, after: { lat: 20.2, lng: -87.4, location_precision: "place" } }],
+        "replace",
+      ),
+    ).toEqual([]);
   });
 });

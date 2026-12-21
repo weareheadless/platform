@@ -347,6 +347,8 @@ export type WriteListingResult = {
   listingId: string;
   rows: Record<string, string>;
   adoptions?: AdoptedLegacyRows;
+  /** Receipt warnings for data the write dropped or downgraded on an existing row. */
+  warnings?: string[];
 };
 
 export type ListingWriteMode = "replace" | "patch" | "backfill";
@@ -411,6 +413,101 @@ function legacyFieldsWithValues(data: Record<string, unknown> | null): string[] 
   return LEGACY_NON_CONTRACT_FIELDS.filter((field) => data[field] !== undefined && data[field] !== null);
 }
 
+export const LOCATION_DOWNGRADE_WARNING = "location_downgrade";
+export const FIELD_CLEARED_ON_ADOPT_WARNING = "field_cleared_on_adopt";
+
+/** Identity/lifecycle keys that are not content data and so never a "field cleared" warning. */
+const WARNING_EXCLUDED_FIELDS = new Set([
+  "source",
+  "source_id",
+  "title",
+  "withdrawn",
+  "withdrawn_at",
+  "replacement_source_id",
+]);
+
+const PRECISION_RANK: Record<string, number> = { none: 0, place: 1, exact: 2 };
+
+function hasStoredValue(value: unknown): boolean {
+  return value !== null && value !== undefined;
+}
+
+function precisionRank(value: unknown): number {
+  return typeof value === "string" ? (PRECISION_RANK[value] ?? 0) : 0;
+}
+
+export type ListingWriteWarningRow = {
+  kind: "update" | "adopt";
+  before: Record<string, unknown>;
+  after: Record<string, unknown>;
+};
+
+/**
+ * Per-item warnings for a non-tombstone write to existing rows:
+ * - `location_downgrade`: a replace/backfill (including adoption) clears lat/lng or lowers the
+ *   `location_precision` the existing row had;
+ * - `field_cleared_on_adopt:<field>[,<field>...]`: on a legacy-row adoption, the non-null
+ *   contract-relevant fields that become null (sorted field names in one warning string).
+ * Warnings never block the write; the replace semantics stay.
+ */
+export function listingWriteWarnings(
+  rows: ListingWriteWarningRow[],
+  mode: ListingWriteMode = "replace",
+): string[] {
+  if (mode === "patch" || rows.length === 0) return [];
+  let locationDowngrade = false;
+  const clearedFields = new Set<string>();
+  for (const row of rows) {
+    if (
+      (hasStoredValue(row.before.lat) && !hasStoredValue(row.after.lat)) ||
+      (hasStoredValue(row.before.lng) && !hasStoredValue(row.after.lng))
+    ) {
+      locationDowngrade = true;
+    }
+    if (precisionRank(row.after.location_precision) < precisionRank(row.before.location_precision)) {
+      locationDowngrade = true;
+    }
+    if (row.kind === "adopt") {
+      for (const field of Object.keys(row.after)) {
+        if (WARNING_EXCLUDED_FIELDS.has(field)) continue;
+        if (hasStoredValue(row.before[field]) && !hasStoredValue(row.after[field])) clearedFields.add(field);
+      }
+    }
+  }
+  const warnings: string[] = [];
+  if (locationDowngrade) warnings.push(LOCATION_DOWNGRADE_WARNING);
+  if (clearedFields.size) {
+    warnings.push(`${FIELD_CLEARED_ON_ADOPT_WARNING}:${[...clearedFields].sort().join(",")}`);
+  }
+  return warnings;
+}
+
+/**
+ * Before media bytes are uploaded a pending cover/gallery is not yet in `afterData`; treat a
+ * syntactically valid intended cover or construction update as present so the warning only
+ * fires when the item itself drops the field, not while media is still pending.
+ */
+function warningAfterData(
+  state: ListingState,
+  source: WriteListingOptions["source"],
+  after: Record<string, unknown>,
+): Record<string, unknown> {
+  const out = { ...after };
+  const coverIndex = state.coverIndex;
+  const coverEntry =
+    typeof coverIndex === "number" && Number.isInteger(coverIndex) && coverIndex >= 0 && coverIndex < state.media.length
+      ? state.media[coverIndex]!
+      : null;
+  if (coverEntry && isCoverEligible(coverEntry) && evaluateMediaEntry(coverEntry, "media", source).ok) {
+    if (!hasStoredValue(out.cover)) out.cover = {};
+    if (!hasStoredValue(out.cover_meta)) out.cover_meta = {};
+  }
+  if (state.constructionUpdates.some((entry) => evaluateMediaEntry(entry, "construction", source).ok)) {
+    if (!hasStoredValue(out.construction_updates)) out.construction_updates = [];
+  }
+  return out;
+}
+
 function snapshotOfRow(item: Record<string, unknown> | null, data: Record<string, unknown>): AdoptedLegacyRowSnapshot {
   const text = (value: unknown): string | null => (typeof value === "string" ? value : null);
   const group = item ? (text(item.translationGroup) ?? text(item.translation_group)) : null;
@@ -429,7 +526,12 @@ function snapshotOfRow(item: Record<string, unknown> | null, data: Record<string
   };
 }
 
-function sharedFields(state: ListingState, source: WriteListingOptions["source"], built: BuiltMediaFields, options: WriteListingOptions): Record<string, unknown> {
+function sharedFields(
+  state: ListingState,
+  source: WriteListingOptions["source"],
+  built: BuiltMediaFields,
+  options: Pick<WriteListingOptions, "withdrawnAt">,
+): Record<string, unknown> {
   const facts = state.facts;
   return {
     source: source.source,
@@ -487,6 +589,34 @@ function localeFields(state: ListingState, locale: string, built: BuiltMediaFiel
     fields.notices = copy.notices;
   }
   return fields;
+}
+
+function listingLocales(state: ListingState, previousRows: Record<string, string>): string[] {
+  const order = (locale: string): number => (locale === "en" ? 0 : locale === "es" ? 1 : 2);
+  return [...new Set([...Object.keys(previousRows), ...Object.keys(state.copy)])].sort(
+    (a, b) => order(a) - order(b) || a.localeCompare(b),
+  );
+}
+
+function fullListingData(
+  state: ListingState,
+  source: WriteListingOptions["source"],
+  mediaRows: MediaRowMap,
+  withdrawnAt: string | null,
+  locale: string,
+  mode: ListingWriteMode,
+): Record<string, unknown> {
+  const built = buildMediaFields(state, source, mediaRows, locale);
+  const data: Record<string, unknown> = {
+    ...sharedFields(state, source, built, { withdrawnAt }),
+    ...localeFields(state, locale, built),
+  };
+  if (mode !== "patch") {
+    // Replace/backfill owns the whole contract row: legacy fields the item does not carry are
+    // cleared (null), never kept from an adopted row. Patch leaves untouched fields alone.
+    for (const field of LEGACY_NON_CONTRACT_FIELDS) data[field] = null;
+  }
+  return data;
 }
 
 type FoundRow = { id: string; rev: string | null; data: Record<string, unknown> | null; item: Record<string, unknown> | null };
@@ -672,34 +802,58 @@ async function planListingLocale(
   );
 }
 
+/**
+ * Dry-run seam: computes the same `location_downgrade` / `field_cleared_on_adopt` warnings a
+ * live write would record, reading the existing site rows without writing anything.
+ */
+export async function listingWriteWarningsForItem(
+  call: CallTool,
+  state: ListingState,
+  options: Pick<WriteListingOptions, "source" | "previousRows" | "mode" | "identityCache">,
+): Promise<string[]> {
+  const mode = options.mode ?? "replace";
+  if (mode === "patch") return [];
+  const previousRows = { ...(options.previousRows ?? {}) };
+  const rows: ListingWriteWarningRow[] = [];
+  for (const locale of listingLocales(state, previousRows)) {
+    const plan = await planListingLocale(
+      call,
+      state.externalId,
+      locale,
+      options.source.source,
+      previousRows[locale],
+      options.identityCache,
+    );
+    if (plan.kind === "create") continue;
+    const found = await fetchRowById(call, plan.candidate.id, locale);
+    if (!found?.data) continue;
+    const after = warningAfterData(
+      state,
+      options.source,
+      fullListingData(state, options.source, {}, null, locale, mode),
+    );
+    rows.push({ kind: plan.kind, before: found.data, after });
+  }
+  return listingWriteWarnings(rows, mode);
+}
+
 export async function writeListingToSite(
   call: CallTool,
   state: ListingState,
   options: WriteListingOptions,
 ): Promise<WriteListingResult> {
   const previousRows = { ...(options.previousRows ?? {}) };
-  const order = (locale: string): number => (locale === "en" ? 0 : locale === "es" ? 1 : 2);
-  const locales = [...new Set([...Object.keys(previousRows), ...Object.keys(state.copy)])].sort((a, b) => order(a) - order(b) || a.localeCompare(b));
+  const locales = listingLocales(state, previousRows);
   if (!locales.length) throw new SiteWriteError("TITLE_REQUIRED", "a listing needs at least one locale with a non-empty title");
   const rows: Record<string, string> = {};
   const adoptions: AdoptedLegacyRows = {};
+  const warningRows: ListingWriteWarningRow[] = [];
   const mode: ListingWriteMode = options.mode ?? "replace";
   let primaryId: string | null = null;
   let primaryLocale: string | null = null;
   const tombstone = options.tombstone === true || (state.withdrawn && options.tombstone !== false && Object.keys(state.copy).length === 0);
-  const fullData = (locale: string): Record<string, unknown> => {
-    const built = buildMediaFields(state, options.source, options.mediaRows, locale);
-    const data: Record<string, unknown> = {
-      ...sharedFields(state, options.source, built, options),
-      ...localeFields(state, locale, built),
-    };
-    if (mode !== "patch") {
-      // Replace/backfill owns the whole contract row: legacy fields the item does not carry are
-      // cleared (null), never kept from an adopted row. Patch leaves untouched fields alone.
-      for (const field of LEGACY_NON_CONTRACT_FIELDS) data[field] = null;
-    }
-    return data;
-  };
+  const fullData = (locale: string): Record<string, unknown> =>
+    fullListingData(state, options.source, options.mediaRows, options.withdrawnAt ?? null, locale, mode);
   // A withdrawal tombstone is a merge, never a replacement: it sets only the lifecycle fields
   // and keeps every other stored field (town_slug above all, so the 410 keeps its town link).
   const tombstoneData = (existingData: Record<string, unknown> | null, locale: string): Record<string, unknown> => ({
@@ -782,6 +936,7 @@ export async function writeListingToSite(
       if (!item && retryItem) item = retryItem;
     }
     if (!rev) throw new SiteWriteError("REV_MISSING", `content_get returned no revision for ${state.externalId} (${locale})`);
+    const afterData = fullData(locale);
     if (plan.kind === "adopt") {
       const beforeData = data ?? {};
       adoptions[locale] = {
@@ -790,6 +945,9 @@ export async function writeListingToSite(
         cleared_fields: mode === "patch" ? [] : legacyFieldsWithValues(beforeData),
       };
     }
+    if (data) {
+      warningRows.push({ kind: plan.kind, before: data, after: warningAfterData(state, options.source, afterData) });
+    }
     // Update in place: id, slug and translation_group are never sent and never change.
     await call("content_update", {
       collection: LISTINGS,
@@ -797,7 +955,7 @@ export async function writeListingToSite(
       locale,
       _rev: rev,
       status: "published",
-      data: fullData(locale),
+      data: afterData,
     });
     rows[locale] = found.id;
     if (!primaryId) {
@@ -861,7 +1019,13 @@ export async function writeListingToSite(
     }
   }
   if (!primaryId) throw new SiteWriteError("NO_ROWS", `no listing rows were written for ${state.externalId}`);
-  return { listingId: rows.en ?? primaryId, rows, ...(Object.keys(adoptions).length ? { adoptions } : {}) };
+  const warnings = listingWriteWarnings(warningRows, mode);
+  return {
+    listingId: rows.en ?? primaryId,
+    rows,
+    ...(Object.keys(adoptions).length ? { adoptions } : {}),
+    ...(warnings.length ? { warnings } : {}),
+  };
 }
 
 export const UNKNOWN_PLACE_ID_WARNING = "unknown_place_id";

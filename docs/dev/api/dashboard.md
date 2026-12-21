@@ -55,7 +55,7 @@ themselves; `npm run docs:extract` rewrites it and `npm run docs:check` fails wh
 | `POST` | `/api/stripe/webhook` | [`apps/web/src/app/api/stripe/webhook/route.ts:11`](../../../apps/web/src/app/api/stripe/webhook/route.ts#L11) |
 | `GET` | `/c/:customerId/editor` | [`apps/web/src/app/c/[customerId]/editor/route.ts:8`](../../../apps/web/src/app/c/[customerId]/editor/route.ts#L8) |
 | `GET` | `/c/:customerId/preview/:proposalId/asset/*` | [`apps/web/src/app/c/[customerId]/preview/[proposalId]/asset/[...path]/route.ts:58`](../../../apps/web/src/app/c/[customerId]/preview/[proposalId]/asset/[...path]/route.ts#L58) |
-| `GET` | `/c/:customerId/preview/:proposalId/frame` | [`apps/web/src/app/c/[customerId]/preview/[proposalId]/frame/route.ts:410`](../../../apps/web/src/app/c/[customerId]/preview/[proposalId]/frame/route.ts#L410) |
+| `GET` | `/c/:customerId/preview/:proposalId/frame` | [`apps/web/src/app/c/[customerId]/preview/[proposalId]/frame/route.ts:586`](../../../apps/web/src/app/c/[customerId]/preview/[proposalId]/frame/route.ts#L586) |
 | `GET` | `/c/:customerId/site/:siteId/editor` | [`apps/web/src/app/c/[customerId]/site/[siteId]/editor/route.ts:8`](../../../apps/web/src/app/c/[customerId]/site/[siteId]/editor/route.ts#L8) |
 | `GET` | `/c/:customerId/site/:siteId/snapshots/:snapshotId` | [`apps/web/src/app/c/[customerId]/site/[siteId]/snapshots/[snapshotId]/route.ts:9`](../../../apps/web/src/app/c/[customerId]/site/[siteId]/snapshots/[snapshotId]/route.ts#L9) |
 <!-- /docs:routes -->

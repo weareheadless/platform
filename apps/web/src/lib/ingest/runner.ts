@@ -25,6 +25,7 @@ import {
 import {
   callerForSite,
   listingIdentityConflict,
+  listingWriteWarningsForItem,
   loadSitePlaceIdentifiers,
   UNKNOWN_PLACE_ID_WARNING,
   uploadMediaToSite,
@@ -460,6 +461,7 @@ export async function dryRunBatch(
         continue;
       }
       const comparison = compareRevision(parsed.revision, semanticHash, current);
+      let rowWarnings: string[] = [];
       if (comparison.outcome === "accepted") {
         const previousRows = current ? cmsRowsOfRecord(current) : null;
         const locales = [...new Set([...Object.keys(previousRows ?? {}), ...Object.keys(state.copy)])].sort((a, b) =>
@@ -492,8 +494,19 @@ export async function dryRunBatch(
           });
           continue;
         }
+        try {
+          rowWarnings = await listingWriteWarningsForItem(await getCall(), state, {
+            source,
+            previousRows,
+            mode: mode === "patch" ? "patch" : mode === "backfill" ? "backfill" : "replace",
+            identityCache,
+          });
+        } catch {
+          // Warnings are advisory; an unreadable site row never fails a dry run.
+          rowWarnings = [];
+        }
       }
-      const warnings = comparison.outcome === "accepted" ? await placeIdWarnings(state, placeIndex) : [];
+      const warnings = comparison.outcome === "accepted" ? [...rowWarnings, ...(await placeIdWarnings(state, placeIndex))] : [];
       receipts.push({
         index,
         externalId: parsed.externalId,
@@ -731,6 +744,8 @@ export async function submitBatch(context: SubmitContext): Promise<{ status: num
         withCover: 0,
         awaitingPhotos: 0,
         unknownPlaceId: 0,
+        locationDowngrade: 0,
+        fieldClearedOnAdopt: 0,
         withCoverByBasis: { usage: emptyCoverageCounts(), capturedAt: emptyCaptureCounts() },
       },
     }),
@@ -1121,7 +1136,7 @@ export async function runIngestBatchJob(
 
       const prepared = await prepareItemMedia(database, batch.site_id, source, state, itemNowMs);
       const mediaResult = mediaResultOf(prepared, prepared.needsJob);
-      let cms: { listingId: string; rows: Record<string, string>; adoptions?: AdoptedLegacyRows };
+      let cms: { listingId: string; rows: Record<string, string>; adoptions?: AdoptedLegacyRows; warnings?: string[] };
       try {
         cms = await writeListingToSite(await getCall(), state, {
           source,
@@ -1212,7 +1227,7 @@ export async function runIngestBatchJob(
               ...(adoptedLegacyRow ? { adopted_legacy_row: adoptedLegacyRow } : {}),
             },
       });
-      const warnings = await placeIdWarnings(state, placeIndex);
+      const warnings = [...(cms.warnings ?? []), ...(await placeIdWarnings(state, placeIndex))];
       await upsertBatchItem(database, {
         batchId,
         index,

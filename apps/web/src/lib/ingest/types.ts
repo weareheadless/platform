@@ -151,6 +151,8 @@ export type Coverage = {
   withCover: number;
   awaitingPhotos: number;
   unknownPlaceId: number;
+  locationDowngrade: number;
+  fieldClearedOnAdopt: number;
   withCoverByBasis: CoverageBasis;
 };
 
