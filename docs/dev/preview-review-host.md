@@ -99,11 +99,13 @@ Live proof used astridrincon's held review `3e02cded-94e3-4d29-b5cb-d1ae9084ebd6
 was pressed or published; proposal stayed `proposed` and review stayed `ready`. Inmersion was not
 touched.
 
-- **Frozen replay** `/home/admin/.cache/opencode-tmp/opencode/preview-replay-76dQoV` (unmodified)
-  at 1100 px and 390 px: legacy-Next `photos.html` hydrates with 0 console errors, 5/5 images
-  decoded and visible. The only outside URL attempted by the page is its own GTM script declared
-  in the captured HTML; the replay handler blocks it locally. No request reaches
-  `app.weareheadless.com` or any other origin.
+- **Frozen replay** `/home/admin/.cache/opencode-tmp/opencode/preview-replay-76dQoV` at 1100 px
+  and 390 px: the captured `photos.html`, `native.css` and media are unchanged; the harness
+  (`replay.py`) dropped the imports of the retired rewrite helpers and serves the captured page
+  as-is. Legacy-Next `photos.html` hydrates with 0 console errors, 5/5 images decoded and visible.
+  The only outside URL attempted by the page is its own GTM script declared in the captured HTML;
+  the replay handler blocks it locally. No request reaches `app.weareheadless.com` or any other
+  origin.
 - **Live astrid review** at 1100 px and 390 px across `/`, `/color-y-corte/`,
   `/maquillaje-y-peinado/`, `/novias/`, `/en/`, `/en/color-and-cuts/`, `/en/makeup-and-hair/`,
   `/en/bridal/`: every page returns 200 with the review headers, hydrates (GSAP object and hero
@@ -121,4 +123,11 @@ touched.
   same traversal spellings (404/409) with or without the exact review id and never leaks bytes.
 - **Review build provenance**: the staged commit tree, the staged tree and the review source tree
   match; the review root's live response names `x-preview-revision: rev-872f93170ebc` and
-  `x-preview-state: review`.
+  `x-preview-state: review`. The live built front is `content-v2`, hash
+  `c1742598b40af884df387142ba0afea2d53e4f205ca4351d025e323cf2bb4318`, 26 server modules,
+  19 client assets, 45 files, 2,109,579 bytes. The snapshot's `revision.json`, `.review/front.json`
+  and the tree's `review-build.json` agree; recomputing the manifest from the build's `dist/`
+  files matched every digest, size and the overall hash (0 mismatches).
+- **After retirement**: the gate was rerun on the deployed `main` commits (`42c2997` workspace
+  runtime, `d97c0f07` dashboard) and passed overall. The proposal stayed `proposed`, the review
+  stayed `ready`, and no content or release was written.
