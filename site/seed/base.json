@@ -410,6 +410,12 @@
 					"translatable": false
 				},
 				{
+					"slug": "place_id",
+					"label": "Place id",
+					"type": "string",
+					"translatable": false
+				},
+				{
 					"slug": "lat",
 					"label": "Latitude",
 					"type": "number",

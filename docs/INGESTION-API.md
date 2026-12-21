@@ -287,7 +287,9 @@ Field rules:
   sheetDate, sheetDateBasis, availability}`), null where unknown. An aggregate is never nulled
   merely because units have different dates.
 - `townSlug` is the place key; `neighbourhoodSlug` is nullable and scoped to that town.
-  `locationPrecision` is `place | exact | none` (null only when the source states nothing).
+  `placeId` is the source's optional stable place identifier (written to the listing's shared
+  `place_id` field; null when the source has none), independent of `townSlug` and the site's
+  `places` rows. `locationPrecision` is `place | exact | none` (null only when the source states nothing).
   A place-level pin is allowed with `place`; any coordinates require an explicit
   `locationPrecision`; if `lat`/`lng` are present without one, the item is invalid rather than
   inferred. `none` requires null coordinates. An exact location is only what the source
@@ -359,8 +361,10 @@ Field rules:
   is stored and may be displayed as "received", but never advances freshness. They are never
   part of `media[]`/gallery/cover; they are stored in the site's media library with their
   `category` kept and referenced by the additive `construction_updates` listing field (ordered
-  entries with date, basis, media id/storageKey and hashes). Dropping a construction update
-  unrefs it; nothing is deleted immediately.
+  entries with date, basis, media id/storageKey and hashes). Each stored entry keeps its
+  per-locale caption and alt objects (`caption: { en, es }`, `alt: { en, es }`, values may be
+  null) beside `usage_provenance`; they are never dropped or merged into a single-language
+  string. Dropping a construction update unrefs it; nothing is deleted immediately.
 - `updatedFromSourceAt` is UTC RFC 3339.
 
 ### 4.3 Item: patch
@@ -534,10 +538,15 @@ unknown.
   exist and be active to be referenced (unique verified replacement); otherwise the field is
   null. Absence from a batch or reconcile never withdraws a listing.
 - On acceptance the listing rows stay in the site's D1 as evidence with `withdrawn = true`,
-  `withdrawn_at = acceptedAt`, and any `replacement_source_id`; the public path answers **HTTP
-  410 Gone** for both locales with a small localized human page ("No longer listed" / "Ya no
-  está publicado") and a link to its town/place page (`town_slug`). **No redirect**: a 410 is
-  the answer even when a replacement is named; the page may link to the replacement listing.
+  `withdrawn_at = acceptedAt`, `availability` kept at its stored value, and any
+  `replacement_source_id`; the public path answers **HTTP 410 Gone** for both locales with a
+  small localized human page ("No longer listed" / "Ya no está publicado") and a link to its
+  town/place page (`town_slug`). **No redirect**: a 410 is the answer even when a replacement is
+  named; the page may link to the replacement listing. The tombstone write **merges** into the
+  stored row: it sets only `withdrawn`, `withdrawn_at`, `availability` and
+  `replacement_source_id` and keeps every other stored field (`town_slug` above all, plus copy,
+  price/place facts, `place_id`, gallery/cover and metadata), so the 410 keeps its town link and
+  the tombstone remains inspectable evidence.
 - Withdrawn rows leave every public listing read (`content-v2` `entries` excludes them by
   default; `translations` excludes them), every sitemap (`/sitemap-*.xml`), and any listing
   feed. Public detail rendering sees the withdrawn tombstone only to produce the 410 page and
@@ -578,8 +587,11 @@ front on day one. Construction images are stored in the site's media library wit
 category kept and referenced by `construction_updates`; they never enter the gallery/cover.
 All of these are kept on the site's media metadata / listing fields and in the platform's
 media evidence table (`ingest_media`), including order, EN/ES alt/caption, provenance, hash
-and dimensions. Captions and alt text come only from the source's vision step; missing
-translations stay null and are never inferred.
+and dimensions. On the listing itself, gallery `usage_provenance` is stored as a **JSON string**
+in the gallery repeater subfield because EmDash repeaters reject `json` subfields; consumers
+must `JSON.parse` that string (treat null/empty as absent) and read the structured copy from
+`cover_meta` or `construction_updates` when present. Captions and alt text come only from the
+source's vision step; missing translations stay null and are never inferred.
 
 **Freshness field `last_activity_at`:** the platform stores an indexed listing field
 `last_activity_at` = **max of `price_sheet_date_max` and the newest
@@ -597,13 +609,18 @@ price/activity date fields (`price_sheet_date_min`, `price_sheet_date_max`,
 legacy rows on existing sites that hold ISO timestamps stay valid; new writes still send the
 date part.
 
-**Coverage and display holds:** the platform stores and publishes the data; it does not hide
-or hold a listing for missing photos. A consumer may hide a listing with no eligible marketing
-cover; "awaiting photos" is derived from the absence of a cover. Batch/run status reports
-`coverage.withCover`, `coverage.awaitingPhotos` and the per-basis cover counts (§4.5), so
-blocked and full-rule covers can be told apart. **No placeholders:** a listing
-with no qualifying media keeps `cover: null`/empty gallery and the front shows its honest
-no-photo state.
+**Coverage and display holds — policy split (same for every tenant):**
+
+- **Platform owns withdrawal and its public consequences.** The platform (ingestion + engine)
+  stores and publishes the data, excludes `withdrawn = true` listings from `content-v2` lists
+  and every sitemap, and serves the localized 410 tombstone page. It also reports
+  `coverage.withCover` / `coverage.awaitingPhotos` and the per-basis cover counts (§4.5).
+- **Front owns display holds.** The platform never hides or holds a listing for missing photos
+  or any other presentation rule. The front decides display holds such as hiding a listing
+  without an eligible marketing cover and deriving "awaiting photos" from the absence of a
+  cover; it shows the honest no-photo state when it displays the listing.
+- **No placeholders:** a listing with no qualifying media keeps `cover: null`/empty gallery and
+  the front shows its honest no-photo state.
 
 **Identity, locator and refresh:**
 
@@ -770,6 +787,7 @@ when unknown — never `0`/empty):
 | Field | Type / validation | Purpose |
 | --- | --- | --- |
 | `source` | string, indexed | source key (e.g. `srv-content-platform`); identity is `(source, source_id)` per locale, with `slug` = source_id per locale. Existing `source_id` stays. |
+| `place_id` | string, shared | optional source place identifier from `facts.placeId` (null when none); not a foreign key to `places` |
 | `neighbourhood_slug` | string, indexed | normalised neighbourhood within `town_slug`; nullable |
 | `location_precision` | select `place \| exact \| none`, indexed | precision of any coordinates; null only when no precision was supplied (then coordinates null/invalid) |
 | `availability` | select `available \| sold_out \| delivered`, indexed | listing-level evidenced availability only; `reserved`/`sold` exist only in `unit_inventory` and are invalid here; null unknown; never `withdrawn` (see lifecycle) |
@@ -780,7 +798,7 @@ when unknown — never `0`/empty):
 | `price_date_basis` | string | `printed \| drive_modified \| first_seen` for the listing-level bound(s); per-unit basis in `unit_inventory` |
 | `unit_inventory` | json | per-unit/type inventory with unit type, bedrooms, bathrooms, size, price, currency, per-unit `sheetDate`/`sheetDateBasis`, availability (`available \| reserved \| sold` or null); null when unstated |
 | `notices` | json, translatable | source-stated notices per locale (list of strings); null when none |
-| `construction_updates` | json, shared | ordered construction update references with date, basis and media identity: `{sha256, mediaId?, storageKey?, category:"construction", captured_at, captured_at_basis, order, source_page, usage_provenance}`; null when none; outside gallery/cover |
+| `construction_updates` | json, shared | ordered construction update references with date, basis and media identity: `{sha256, mediaId?, storageKey?, category:"construction", captured_at, captured_at_basis, order, source_page, caption:{en,es}, alt:{en,es}, usage_provenance}`; null when none; outside gallery/cover |
 | `last_activity_at` | string, pattern `^[0-9]{4}-[0-9]{2}-[0-9]{2}$` (YYYY-MM-DD), indexed | max of `price_sheet_date_max` and the date part of newest `construction_updates[].captured_at` with `captured_at_basis` `camera` or `source_modified` only; `updated_from_source_at` and `first_seen` do **not** count; recomputed on every accepted write; null when neither is dated |
 
 **Superseded field:** the old `price_sheet_date` is deprecated. It is a plain **string with no
@@ -802,10 +820,12 @@ with plain string fields).
   rendered), `captured_at` (datetime), `captured_at_basis` (select: `camera | source_modified |
   first_seen`), `content_hash` (string), `width` (number), `height` (number), `category`
   (select: `showroom | render | interior | exterior | amenity`), `is_real_estate` (boolean),
-  `score` (number), `rank` (integer), `usage_provenance` (json structured record). Existing
-  `image` (media value/id) and `caption` remain; order is array order. Only marketing
+  `score` (number), `rank` (integer), `usage_provenance` (text: a JSON-encoded structured
+  record because EmDash repeater subfields reject `json`; consumers must `JSON.parse` it).
+  Existing `image` (media value/id) and `caption` remain; order is array order. Only marketing
   categories and `is_real_estate: true` are stored in the gallery; construction and floor plans
-  are not in the gallery.
+  are not in the gallery. `construction_updates` entries keep per-locale `caption: { en, es }`
+  and `alt: { en, es }` (null where untranslated) beside the structured `usage_provenance`.
 - `cover` remains an `image` field holding the local media value (`provider`, `id`, `alt`,
   `mimeType`, `filename`, `width`, `height`, `meta.storageKey`); its provenance/hash/alt in EN
   and ES live in media metadata/evidence and gallery-equivalent fields (add a small
@@ -831,6 +851,8 @@ gets the added indexed fields in the same build.
   withdrawn rows. A generic withdrawn gate (engine/site Worker) answers 410 for a declared
   collection detail route whose resolved row is withdrawn, with a localized page and link to
   the town/place page; no redirects. `sold_out` and `delivered` rows remain normal 200 responses.
+  Withdrawal and its 410/exclusion are the platform's responsibility; display holds such as
+  hiding a listing without an eligible cover are the front's decision and never a platform hide.
 - `places`, `signals`, `datasets`: the first build covers **`listings` only**; `places` come
   later with the same envelope keyed by its existing `town_slug`, then `signals`/`datasets`.
   No tenant flag; no Atlas/REAI-specific field or branch.

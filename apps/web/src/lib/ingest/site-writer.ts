@@ -286,6 +286,8 @@ export function buildMediaFields(
       captured_at_basis: entry.captured_at_basis,
       order: entry.order,
       source_page: entry.source_page,
+      caption: { en: entry.caption.en ?? null, es: entry.caption.es ?? null },
+      alt: { en: entry.alt.en ?? null, es: entry.alt.es ?? null },
       usage_provenance: provenance,
     }));
 
@@ -317,6 +319,7 @@ function sharedFields(state: ListingState, source: WriteListingOptions["source"]
     source_id: state.externalId,
     town_slug: facts.townSlug,
     neighbourhood_slug: facts.neighbourhoodSlug,
+    place_id: facts.placeId,
     location_precision: facts.locationPrecision,
     lat: facts.lat,
     lng: facts.lng,
@@ -369,19 +372,23 @@ function localeFields(state: ListingState, locale: string, built: BuiltMediaFiel
   return fields;
 }
 
+type FoundRow = { id: string; rev: string | null; data: Record<string, unknown> | null };
+
 async function findRow(
   call: CallTool,
   externalId: string,
   locale: string,
   knownId?: string,
-): Promise<{ id: string; rev: string | null } | null> {
+): Promise<FoundRow | null> {
   const candidates = [...new Set([knownId, externalId].filter((value): value is string => Boolean(value)))];
   for (const candidate of candidates) {
     try {
       const found = await call("content_get", { collection: LISTINGS, id: candidate, locale });
       const item = itemOf(found);
       const id = item && typeof item.id === "string" ? item.id : "";
-      if (item && id) return { id, rev: revOf(found, item) };
+      if (item && id) {
+        return { id, rev: revOf(found, item), data: isRecord(item.data) ? item.data : null };
+      }
     } catch (error) {
       if (error instanceof SiteWriteError && ["NOT_FOUND", "COLLECTION_NOT_FOUND"].includes(error.code.toUpperCase())) continue;
       throw error;
@@ -403,30 +410,39 @@ export async function writeListingToSite(
   let primaryId: string | null = null;
   let primaryLocale: string | null = null;
   const tombstone = options.tombstone === true || (state.withdrawn && options.tombstone !== false && Object.keys(state.copy).length === 0);
+  const fullData = (locale: string): Record<string, unknown> => {
+    const built = buildMediaFields(state, options.source, options.mediaRows, locale);
+    return {
+      ...sharedFields(state, options.source, built, options),
+      ...localeFields(state, locale, built),
+    };
+  };
+  // A withdrawal tombstone is a merge, never a replacement: it sets only the lifecycle fields
+  // and keeps every other stored field (town_slug above all, so the 410 keeps its town link).
+  const tombstoneData = (existingData: Record<string, unknown> | null, locale: string): Record<string, unknown> => ({
+    ...(existingData ?? fullData(locale)),
+    withdrawn: true,
+    withdrawn_at: options.withdrawnAt ?? null,
+    availability: state.facts.availability,
+    replacement_source_id: state.replacementSourceId,
+  });
 
   for (const locale of locales) {
     const existing = await findRow(call, state.externalId, locale, previousRows[locale]);
-    const built = tombstone
-      ? { gallery: [], cover: null, coverMeta: null, constructionUpdates: null }
-      : buildMediaFields(state, options.source, options.mediaRows, locale);
-    const data = tombstone
-      ? {
-          withdrawn: true,
-          withdrawn_at: options.withdrawnAt ?? null,
-          replacement_source_id: state.replacementSourceId,
-        }
-      : {
-          ...sharedFields(state, options.source, built, options),
-          ...localeFields(state, locale, built),
-        };
+    let data = tombstone ? tombstoneData(existing?.data ?? null, locale) : fullData(locale);
 
     if (existing) {
-      if (!existing.rev) {
-        // Read again to get the revision token when the first read omitted it.
+      if (!existing.rev || (tombstone && !existing.data)) {
+        // Read again for a missing revision token or (for a tombstone merge) the stored row data.
         const retry = await call("content_get", { collection: LISTINGS, id: existing.id, locale });
-        const rev = revOf(retry, itemOf(retry));
+        const retryItem = itemOf(retry);
+        const rev = existing.rev ?? revOf(retry, retryItem);
         if (!rev) throw new SiteWriteError("REV_MISSING", `content_get returned no revision for ${state.externalId} (${locale})`);
         existing.rev = rev;
+        if (!existing.data && isRecord(retryItem?.data)) {
+          existing.data = retryItem.data;
+          if (tombstone) data = tombstoneData(existing.data, locale);
+        }
       }
       await call("content_update", {
         collection: LISTINGS,

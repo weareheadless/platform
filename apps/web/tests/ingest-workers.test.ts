@@ -128,7 +128,15 @@ afterEach(() => {
 describe("ingestion batch worker", () => {
   it("writes a bilingual listing through the site MCP, stores dated evidence and attaches media", async () => {
     const photo = await addMedia("jade-showroom", { category: "showroom", order: 0 });
-    const work = await addMedia("jade-obra", { category: "construction", mime: "image/jpeg", captured_at: "2026-12-16T16:00:00Z", captured_at_basis: "source_modified", usage_provenance: PROVENANCE_PUBLIC });
+    const work = await addMedia("jade-obra", {
+      category: "construction",
+      mime: "image/jpeg",
+      captured_at: "2026-12-16T16:00:00Z",
+      captured_at_basis: "source_modified",
+      caption: { en: "Construction, December 2026", es: "Obra, diciembre de 2026" },
+      alt: { en: "Jade under construction", es: "Jade en construcción" },
+      usage_provenance: PROVENANCE_PUBLIC,
+    });
     const item = baseItem({
       media: [photo],
       coverIndex: 0,
@@ -154,6 +162,7 @@ describe("ingestion batch worker", () => {
       source_id: "jade",
       town_slug: "tulum",
       neighbourhood_slug: "aldea-zama",
+      place_id: null,
       location_precision: "place",
       price_from: 250000,
       price_to: 420000,
@@ -221,6 +230,8 @@ describe("ingestion batch worker", () => {
       category: "construction",
       captured_at: "2026-12-16T16:00:00Z",
       captured_at_basis: "source_modified",
+      caption: { en: "Construction, December 2026", es: "Obra, diciembre de 2026" },
+      alt: { en: "Jade under construction", es: "Jade en construcción" },
       usage_provenance: expect.objectContaining({ basis: "developer_public" }),
     });
     expect((attachedEn.data.gallery as Record<string, unknown>[]).some((entry) => entry.category === "construction")).toBe(false);
@@ -363,7 +374,10 @@ describe("ingestion batch worker", () => {
   });
 
   it("handles tombstone withdrawal, verified replacement, replay, stale and restore", async () => {
-    const posted = await submit("replace", [baseItem(), baseItem({ externalId: "replacement" })]);
+    const posted = await submit("replace", [
+      baseItem({ facts: baseFacts({ placeId: "place-tulum-01" }) }),
+      baseItem({ externalId: "replacement" }),
+    ]);
     await runBatch(String(posted.body.batchId));
 
     nowMs += 2 * 60 * 60 * 1000;
@@ -373,7 +387,35 @@ describe("ingestion batch worker", () => {
     expect(row.data.withdrawn).toBe(true);
     expect(row.data.replacement_source_id).toBeNull();
     expect(typeof row.data.withdrawn_at).toBe("string");
-    expect(world.siteMcp.listing("jade", "es")!.data.withdrawn).toBe(true);
+    // Withdrawal is a merge: every stored field survives, town_slug above all, so the 410
+    // keeps its town link (and the metadata keeps place_id/availability).
+    expect(row.data).toMatchObject({
+      town_slug: "tulum",
+      neighbourhood_slug: "aldea-zama",
+      place_id: "place-tulum-01",
+      availability: "available",
+      title: "Jade",
+      summary: "Condos in Aldea Zama",
+      price_sheet_date_max: "2026-12-15",
+    });
+    const tombstoneWrite = world.siteMcp.calls.filter((call) => call.name === "content_update").at(-2);
+    expect(tombstoneWrite?.args.data).toMatchObject({
+      withdrawn: true,
+      withdrawn_at: expect.any(String),
+      availability: "available",
+      replacement_source_id: null,
+      town_slug: "tulum",
+      place_id: "place-tulum-01",
+      title: "Jade",
+      summary: "Condos in Aldea Zama",
+    });
+    expect(world.siteMcp.listing("jade", "es")!.data).toMatchObject({
+      withdrawn: true,
+      town_slug: "tulum",
+      title: "Jade",
+      summary: "Condos en Aldea Zama",
+    });
+    expect(world.siteMcp.listing("jade", "es")!.data.withdrawn_at).toEqual(expect.any(String));
     expect((await readBatchItems(world.database, String(withdraw.body.batchId)))[0]!.outcome).toBe("withdrawn");
     const record = await world.database.prepare("SELECT withdrawn, withdrawn_at, replacement_source_id FROM ingest_records WHERE site_id='costa-demo' AND source='srv-content-platform' AND external_id='jade' AND revision=5").first<Record<string, unknown>>();
     expect(record).toMatchObject({ withdrawn: 1, replacement_source_id: null });

@@ -1,8 +1,8 @@
 import { afterEach, describe, expect, it } from "vitest";
 
 import { buildReplaceState, parseItem } from "@/lib/ingest/schema";
-import { SiteWriteError, siteCaller, uploadMediaToSite, writeListingToSite } from "@/lib/ingest/site-writer";
-import { baseItem, mediaEntry } from "./fixtures/ingest-fixtures";
+import { SiteWriteError, buildMediaFields, siteCaller, uploadMediaToSite, writeListingToSite } from "@/lib/ingest/site-writer";
+import { baseFacts, baseItem, constructionEntry, mediaEntry } from "./fixtures/ingest-fixtures";
 import { startStub, type Stub, type StubReply } from "./fixtures/http-stub";
 
 const open: Stub[] = [];
@@ -131,5 +131,74 @@ describe("site MCP transport and write path", () => {
     await expect(caller("content_get", { collection: "listings", id: "missing" })).rejects.toMatchObject({ name: "SiteWriteError", code: "NOT_FOUND" });
     const notFound = caller("content_get", { collection: "listings", id: "missing" });
     await expect(notFound).rejects.toBeInstanceOf(SiteWriteError);
+  });
+
+  it("writes place_id from facts.placeId and keeps per-locale construction update caption and alt", async () => {
+    const sha = "a".repeat(64);
+    const update = constructionEntry(sha, {
+      caption: { en: "Construction, December 2026", es: null },
+      alt: { en: "Jade under construction", es: "Jade en construcción" },
+    });
+    const state = buildReplaceState(
+      parseItem(
+        baseItem({ facts: baseFacts({ placeId: "place-tulum-01" }), constructionUpdates: [update] }),
+        "replace",
+      ),
+    );
+    const built = buildMediaFields(
+      state,
+      { mediaAllowHosts: ["static.casamigo.net"] },
+      { [sha]: { mediaId: "media-1", storageKey: "media-1.jpg", mime: "image/jpeg", filename: "obra.jpg", width: 1600, height: 1200 } },
+      "en",
+    );
+    expect(built.constructionUpdates).toEqual([
+      expect.objectContaining({
+        sha256: sha,
+        mediaId: "media-1",
+        storageKey: "media-1.jpg",
+        caption: { en: "Construction, December 2026", es: null },
+        alt: { en: "Jade under construction", es: "Jade en construcción" },
+      }),
+    ]);
+
+    const items = new Map<string, { id: string; slug: string; locale: string; data: Record<string, unknown>; _rev: string }>();
+    let seq = 0;
+    const stub = await startStub((request) => {
+      if (request.pathname !== "/_emdash/api/mcp") return { status: 404, json: { error: "not found" } };
+      const body = request.body as { params?: { name?: string; arguments?: Record<string, unknown> } };
+      const name = body.params?.name ?? "";
+      const args = body.params?.arguments ?? {};
+      if (name === "content_get") return error("NOT_FOUND", "missing");
+      if (name === "content_create") {
+        seq += 1;
+        const id = `entry-${seq}`;
+        const item = {
+          id,
+          slug: String(args.slug ?? ""),
+          locale: String(args.locale ?? "en"),
+          data: { ...((args.data as Record<string, unknown>) ?? {}) },
+          _rev: `rev-${seq}`,
+        };
+        items.set(id, item);
+        return data({ item, _rev: item._rev });
+      }
+      return error("UNKNOWN_TOOL", name);
+    });
+    open.push(stub);
+    const caller = siteCaller({ url: stub.url }, "mcp-token-fixture");
+    await writeListingToSite(caller, state, {
+      source: { source: "srv-content-platform", mediaAllowHosts: ["static.casamigo.net"] },
+      mediaRows: { [sha]: { mediaId: "media-1", storageKey: "media-1.jpg", mime: "image/jpeg", filename: "obra.jpg", width: 1600, height: 1200 } },
+      previousRows: null,
+    });
+    expect(items.get("entry-1")!.data).toMatchObject({
+      place_id: "place-tulum-01",
+      construction_updates: [
+        expect.objectContaining({
+          caption: { en: "Construction, December 2026", es: null },
+          alt: { en: "Jade under construction", es: "Jade en construcción" },
+        }),
+      ],
+    });
   });
 });

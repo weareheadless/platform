@@ -40,7 +40,7 @@ const INDEXED_FIELDS = [
 ];
 
 const NEW_LISTING_FIELDS = [
-	"source", "neighbourhood_slug", "location_precision", "availability", "withdrawn", "withdrawn_at",
+	"source", "neighbourhood_slug", "place_id", "location_precision", "availability", "withdrawn", "withdrawn_at",
 	"replacement_source_id", "price_sheet_date_min", "price_sheet_date_max", "price_date_basis",
 	"unit_inventory", "notices", "construction_updates", "last_activity_at", "cover_meta",
 ];
@@ -138,10 +138,11 @@ test("engine schema sync on a local D1 adds new template collections/fields, pre
 		// Generic real-estate content types: created on an existing site, hidden, not routable,
 		// with prose translatable and identity/facts shared across locales.
 		const listings = await registry.getCollectionWithFields("listings");
-		assert.equal(listings.fields.length, 56);
+		assert.equal(listings.fields.length, 57);
 		assert.equal((await registry.getCollection("listings"))?.routable, false);
 		assert.equal((await registry.getCollection("listings"))?.hidden, true);
 		assert.equal(listings.fields.find((field) => field.slug === "source_id")?.indexed, true);
+		assert.equal(listings.fields.find((field) => field.slug === "place_id")?.type, "string");
 		assert.equal(listings.fields.find((field) => field.slug === "price_from")?.type, "number");
 		assert.equal(listings.fields.find((field) => field.slug === "currency")?.type, "select");
 		assert.equal(listings.fields.find((field) => field.slug === "delivery_status")?.type, "select");
@@ -185,7 +186,7 @@ test("engine schema sync on a local D1 adds new template collections/fields, pre
 		for (const slug of ["title", "summary", "brief", "memo", "verdict", "rating", "gallery"]) {
 			assert.equal(listings.fields.find((field) => field.slug === slug)?.translatable, true, `listings.${slug} is translatable`);
 		}
-		for (const slug of ["source_id", "town_slug", "lat", "lng", "price_from", "price_to", "currency", "price_sheet_date", "bedrooms_min", "delivery_status", "freshness_as_of", "updated_from_source_at", "cover"]) {
+		for (const slug of ["source_id", "town_slug", "neighbourhood", "place_id", "lat", "lng", "price_from", "price_to", "currency", "price_sheet_date", "bedrooms_min", "delivery_status", "freshness_as_of", "updated_from_source_at", "cover"]) {
 			assert.equal(listings.fields.find((field) => field.slug === slug)?.translatable, false, `listings.${slug} is not translatable`);
 		}
 		const places = await registry.getCollectionWithFields("places");
@@ -318,7 +319,7 @@ test("engine schema sync upgrades an existing listings collection additively, de
 		assert.deepEqual(first.widened.filter((entry) => entry.startsWith("listings.delivery_status: +delivered")), ["listings.delivery_status: +delivered"]);
 		assert.equal([...first.widened].some((entry) => entry.startsWith("listings.gallery: +") && entry.includes("captured_at_basis")), true, "gallery gains the media metadata subfields");
 		const after = await registry.getCollectionWithFields("listings");
-		assert.equal(after.fields.length, 56);
+		assert.equal(after.fields.length, 57);
 		for (const slug of ["source", "neighbourhood_slug", "location_precision", "availability", "withdrawn", "price_sheet_date_min", "price_sheet_date_max", "last_activity_at"]) {
 			assert.equal(after.fields.find((field) => field.slug === slug)?.indexed, true, `listings.${slug} should be indexed`);
 		}
