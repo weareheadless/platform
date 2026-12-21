@@ -327,9 +327,10 @@ Field rules:
     "reviewed_at": RFC 3339|null }`. All four keys are present; `reviewed_mapping_ref` holds
     strings such as `developer-drive:<dev_slug>:publicly_shareable:reviewed-<date>`, and for
     that case `basis` is `developer_shared`. Under that rule those items count as full-rule
-    covers for staging. The owner's production rights acceptance stays a production gate
-    (staging accepts the recorded basis as-is); the platform records the structured record and
-    never invents a basis. An invalid shape rejects that media entry
+    covers for staging. The owner accepted these rights for production on 2026-12-21 for
+    `developer_shared` and `developer_public` (production gate met; see §13 "Production
+    gates"); staging accepts the recorded basis as-is, and the platform records the structured
+    record and never invents a basis. An invalid shape rejects that media entry
     (`media_provenance_invalid`); a missing `captured_at_basis` or unknown value rejects it
     (`media_captured_at_basis_invalid`).
   `category` is one of `showroom | render | interior | exterior | amenity`
@@ -805,7 +806,7 @@ gets the added indexed fields in the same build.
 | --- | --- |
 | **Platform (A)** | `/api/ingest/v1/*` routes on the dashboard Worker; source credentials/registry rows and allow-list enforcement; D1 migrations and evidence tables; platform evidence JSON bucket; `wh-site-jobs` `ingest-batch` / `ingest-media` kinds with lease recovery, retries, throttles, backfill resume; site MCP content adapter writing live published listings and media via site media library/R2 (site-scoped intake, never shared bucket); hash verification/dedupe/SSRF/limits; additive seed schema/indexes and schema-sync (incl. deprecated `price_sheet_date` = max); content-v2/engine withdrawal behaviour; internal evidence read/citation; docs and tests; no per-tenant config. |
 | **Source / pipeline lead (B)** | Emit batches from `/srv/content-platform/mcp`: `dev_slug` + unified positive integer revision per slug (content, media-only, tombstone), paired EN/ES full replacement (or field patches where needed); day-one fields; `price_sheet_date_min/max` + basis and per-unit dates; static.casamigo.net `/property-images/` URLs + hashes **of the bytes actually served**/dimensions/mime/order/cover_index/EN-ES captions+alt (Spanish may be null)/evidence-only `source_page` (stable non-public permalink, never Drive/Docs or credential query)/`captured_at` with required `captured_at_basis` (`camera | source_modified | first_seen`, never a re-sync time)/structured `usage_provenance` (`basis`, `reviewed_mapping_ref`, `shareability`, `reviewed_at`); source vision classification per media (`category`, `is_real_estate`, `score`, `rank`, `captured_at`), never sending document/other/false real-estate; `constructionUpdates[]` with required date; explicit withdrawal tombstones (with optional verified replacement); weekly reconcile digest; drip client default dry-run, refusing live writes from test processes, with named `siteId`; source-side dependencies for new listings recorded in §13/Q2; use direct upload into the site's intake only where a public original is unavailable. |
-| **Consumer / Atlas lead (C)** | Read the generic `listings` collection through `content-v2` (no special API or per-site config; `places` later); map day-one fields; listing-level `availability` (`sold_out`, `delivered` stay 200; reserved/sold only in `unit_inventory`); read `price_sheet_date_min/max` (not the deprecated `price_sheet_date`); answer withdrawn listings with the localized 410 page (engine gate where supplied); render local media via `/_image` responsive srcset, never hotlink; show no-photo state honestly; derive display holds / "awaiting photos" in the front from the absence of a cover (the platform does not hide listings); show construction updates from `construction_updates` outside the gallery (first_seen shown as "received", never as freshness); handle null Spanish alt/caption; never render `source_page`; cite dated evidence where used; W6 adapter proven against the disposable site before the first live drip. Production accepts the owner's rights basis (production gate); staging accepts it as-is. |
+| **Consumer / Atlas lead (C)** | Read the generic `listings` collection through `content-v2` (no special API or per-site config; `places` later); map day-one fields; listing-level `availability` (`sold_out`, `delivered` stay 200; reserved/sold only in `unit_inventory`); read `price_sheet_date_min/max` (not the deprecated `price_sheet_date`); answer withdrawn listings with the localized 410 page (engine gate where supplied); render local media via `/_image` responsive srcset, never hotlink; show no-photo state honestly; derive display holds / "awaiting photos" in the front from the absence of a cover (the platform does not hide listings); show construction updates from `construction_updates` outside the gallery (first_seen shown as "received", never as freshness); handle null Spanish alt/caption; never render `source_page`; cite dated evidence where used; W6 adapter proven against the disposable site before the first live drip. Production rights for `developer_shared`/`developer_public` accepted by the owner 2026-12-21 (production gate met, §13); staging accepts the recorded basis as-is. |
 
 ## 12. Test plan on a disposable tenant
 
@@ -937,6 +938,21 @@ The pipeline lead confirmed the owner's decisions and reported the following aud
    the indexed Tulum backfill (with strict hash verification and the source sending hashes of
    the bytes actually served) is not blocked by those gaps.
 
+## 13.1 Production gates
+
+The gates below are recorded per the Atlas lead's review; the owner's decision of 2026-12-21
+is quoted through the Atlas lead.
+
+| Gate | Status | Evidence / scope |
+| --- | --- | --- |
+| Owner accepts the rights to use developer-supplied photos for production (`usage_provenance.basis` `developer_shared` and `developer_public`) | **Met — 2026-12-21** | Owner, relayed by the Atlas lead: "we have the rights to use them no problem." Applies to `developer_shared` and `developer_public`; the structured record and `reviewed_mapping_ref` are still required. |
+| Disposable-tenant proof plus the Atlas W6 adapter proven against the disposable site before the first live staging drip | Open (phase 4) | Staging drip into `costa-atlas-824e` is otherwise owner-approved; no customer site touched. |
+| Owner's production cutover approval (separate from staging) | Open | Production stays a separate approval; staging is already owner-approved. |
+| Source-side dependencies for new-listing covers (automatic public delivery, selector allowing floor plans, English-only captions, scanner spend hold) | Open (source-side) | Blocks covers for NEW listings only; Tulum backfill can proceed (§13, Q2). |
+
+All other production gates are unchanged. The disposable proof and staging drip do not by
+themselves approve production.
+
 ## 14. Cost sizing (order of magnitude)
 
 Assumptions: a backfill of ~790 listings × 2 locales ≈ 1,580 listing rows, 15–30k images at
@@ -988,6 +1004,8 @@ alt/caption may be null; `source_page` is an evidence-only stable permalink (Dri
 and credential-looking query params rejected, never rendered); `usage_provenance` is the
 structured record (`basis`, `reviewed_mapping_ref`, `shareability`, `reviewed_at`), with
 `developer_shared` mapping refs counted as full-rule covers for staging and the owner's
-production rights acceptance remaining a production gate; coverage counts covers by both
+production rights acceptance for `developer_shared`/`developer_public` met on 2026-12-21 (the
+owner's words via the Atlas lead: "we have the rights to use them no problem"; all other
+production gates remain open, §13.1); coverage counts covers by both
 usage and captured-at basis; `captured_at_basis` is required on all media and construction
 updates (`camera | source_modified | first_seen`).
