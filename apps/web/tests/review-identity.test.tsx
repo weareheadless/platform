@@ -183,12 +183,13 @@ describe("two stored reviews sharing one proposal and identity", () => {
     expect(await oldAnswer.text()).toContain("This review has been replaced by a newer change.");
     expect(state.calls.filter((call) => call.includes("workspace.test") || call.includes("www.example.com"))).toEqual([]);
 
+    state.calls = [];
     const newAnswer = await frame("tenant-a", proposal.id, newer.id);
-    expect(newAnswer.status).toBe(200);
-    expect(newAnswer.headers.get("x-preview-content")).toBe(newer.content_digest);
-    expect(await newAnswer.text()).toContain("revision document");
-    // The proxied asset URL in the document carries the exact review id too.
-    expect(state.calls.some((call) => call.includes("/live/"))).toBe(true);
+    // The prepared-revision lane is retired: a stored review with no staged build fails closed
+    // and never asks the workspace's live server or the live site.
+    expect(newAnswer.status).toBe(409);
+    expect(await newAnswer.text()).toContain("no staged build");
+    expect(state.calls.filter((call) => call.includes("workspace.test") || call.includes("www.example.com"))).toEqual([]);
   });
 
   it("does not let a token minted for review A fetch review B", async () => {
@@ -242,11 +243,9 @@ describe("two stored reviews sharing one proposal and identity", () => {
 
     state.calls = [];
     const newAnswer = await asset(newer.id);
-    expect(newAnswer.status).toBe(200);
-    const rewritten = await newAnswer.text();
-    // The module's own imports name the proxy with the exact review id; `r` is not forwarded upstream.
-    expect(rewritten).toContain(`/asset/dep.js?r=${newer.id}`);
-    expect(state.calls.find((call) => call.includes("/live/"))).not.toContain("?r=");
+    expect(newAnswer.status).toBe(409);
+    expect(await newAnswer.text()).toContain("served from its own host");
+    expect(state.calls.filter((call) => call.includes("workspace.test") || call.includes("www.example.com"))).toEqual([]);
   });
 
   it("refuses a frame request with no review id for a reviewed revision, without workspace or live fetch", async () => {
@@ -257,7 +256,7 @@ describe("two stored reviews sharing one proposal and identity", () => {
     expect(state.calls.filter((call) => call.includes("workspace.test") || call.includes("www.example.com"))).toEqual([]);
   });
 
-  it("keeps legacy code proposals without a stored review readable on the revision lane", async () => {
+  it("refuses legacy code proposals' assets instead of proxying the workspace's live server", async () => {
     const { createProposal } = await import("@/lib/code-proposals");
     const proposal = await createProposal(state.database, {
       site_id: "site-a",
@@ -284,7 +283,8 @@ describe("two stored reviews sharing one proposal and identity", () => {
       new Request(`https://app.test/c/tenant-a/preview/${proposal.id}/asset/src/main.js`),
       { params: Promise.resolve({ customerId: "tenant-a", proposalId: proposal.id, path: ["src", "main.js"] }) },
     );
-    expect(answer.status).toBe(200);
-    expect(state.calls.some((call) => call.includes("/live/src/main.js"))).toBe(true);
+    expect(answer.status).toBe(409);
+    expect(await answer.text()).toContain("served from its own host");
+    expect(state.calls.filter((call) => call.includes("/live/"))).toEqual([]);
   });
 });

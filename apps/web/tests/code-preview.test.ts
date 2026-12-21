@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { drawable, patchPage, readPreview } from "@/lib/code-preview";
-import { assetType, bounded, proxied, rewriteStylesheet, rewriteUrls } from "@/lib/preview-assets";
+import { assetType, bounded, proxied, rewriteUrls } from "@/lib/preview-assets";
 
 /**
  * The sketch, without a build.
@@ -124,48 +124,6 @@ describe("the page's own files, through our origin", () => {
     expect(html).toContain(`srcset="${PREFIX}/brand/lotus-128.webp 2x, ${PREFIX}/brand/lotus-192.webp 3x"`);
     // A candidate that is already absolute keeps its own address.
     expect(html).toContain('srcset="https://cdn.example.com/a.webp 1x, https://cdn.example.com/b.webp 2x"');
-  });
-
-  it("rewrites a stylesheet's own url() on the way through, since it resolves against its path", () => {
-    const css = '@font-face{src:url(/fonts/allura.woff2) format("woff2")} .x{background:url("../img/a.png")} .y{background:url(https://cdn/x.png)}';
-    const out = rewriteStylesheet(css, PREFIX);
-    expect(out).toContain(`url(${PREFIX}/fonts/allura.woff2)`);
-    // A relative path already lands on the proxy's copy of the same directory.
-    expect(out).toContain('url("../img/a.png")');
-    expect(out).toContain("url(https://cdn/x.png)");
-  });
-
-  it("rewrites mounted and raw CSS urls onto the proxy once, never the proxy in front of the mount", () => {
-    const MOUNT = "/v1/workspace/preview/rev-3bb2f8d5";
-    const REVIEW = "review-1";
-    const css = [
-      `@font-face{src:url(${MOUNT}/fonts/allura.woff2)}`,
-      `.raw{background:url(/img/icon.png)}`,
-      `.query{background:url(${MOUNT}/img/photo.webp?v=2&r=${REVIEW})}`,
-      `.sibling{background:url(/v1/workspace/preview/rev-other/x.png)}`,
-      `.relative{background:url(../img/a.png)}`,
-      `.remote{background:url(https://cdn.example/x.png)}`,
-    ].join("");
-    const out = rewriteStylesheet(css, PREFIX, REVIEW, MOUNT);
-    expect(out).toContain(`url(${PREFIX}/fonts/allura.woff2?r=${REVIEW})`);
-    expect(out).toContain(`url(${PREFIX}/img/icon.png?r=${REVIEW})`);
-    expect(out).toContain(`url(${PREFIX}/img/photo.webp?v=2&r=${REVIEW})`);
-    expect(out).not.toContain(`${PREFIX}${MOUNT}`);
-    expect(out).not.toContain(`${MOUNT}/fonts`);
-    expect(out).not.toContain(`r=${REVIEW}&r=${REVIEW}`);
-    expect(out.match(new RegExp(`r=${REVIEW}`, "g"))).toHaveLength(4);
-    // A path that only shares the mount's text is not under it.
-    expect(out).toContain(`url(${PREFIX}/v1/workspace/preview/rev-other/x.png?r=${REVIEW})`);
-    expect(out).toContain("url(../img/a.png)");
-    expect(out).toContain("url(https://cdn.example/x.png)");
-  });
-
-  it("replaces an earlier review id instead of appending a second one", () => {
-    const MOUNT = "/v1/workspace/preview/rev-3bb2f8d5/";
-    const css = `a{background:url(${MOUNT}img/a.png?r=older&x=1#frag)}`;
-    const out = rewriteStylesheet(css, PREFIX, "review-1", MOUNT);
-    expect(out).toContain(`url(${PREFIX}/img/a.png?x=1&r=review-1#frag)`);
-    expect(out).not.toContain("older");
   });
 
   it("proxies only what a page is built from", () => {

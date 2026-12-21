@@ -1,6 +1,6 @@
 import { readChange } from "@/lib/change-view";
 import { db } from "@/lib/db";
-import { assetPrefix, assetType, bounded, proxied, rewriteModule, rewriteStylesheet } from "@/lib/preview-assets";
+import { assetType, proxied } from "@/lib/preview-assets";
 import { readSiteAgent } from "@/lib/site-agent-api";
 import { linkedReview, reviewRefForChange, type SiteReview } from "@/lib/site-reviews";
 import { readSiteById } from "@/lib/sites";
@@ -106,41 +106,16 @@ export async function GET(request: Request, { params }: { params: Promise<{ cust
   /* Assets are revision files, independent of the content digest. Preserve query parameters only
      so existing asset URLs keep working; `c` never selects or rewrites an asset. */
   const asked = withoutReviewQuery(requestUrl.search);
-  const prefix = assetPrefix(requestUrl.origin, customerId, proposalId);
   const revisionIdentity = storedReview?.source?.identity ?? (change.kind === "code" ? (change.revision?.identity ?? null) : null);
-  const reviewId = storedReview?.id ?? null;
 
   if (storedReview && !revisionIdentity) {
     return new Response("This preview could not be prepared.", { status: 409 });
   }
 
+  /* A review's own files are served natively from its review host, never proxied from the
+     workspace's live dev server through this origin. */
   if (revisionIdentity) {
-    if (!bounded(rest)) return new Response("Not found", { status: 404 });
-    const agent = await readSiteAgent(database, site.id).catch(() => null);
-    if (agent) {
-      const target = `${agent.baseUrl}/live/${rest}${asked}`;
-      let upstream: Response;
-      try {
-        upstream = await fetch(target, {
-          headers: { authorization: `Bearer ${agent.token}`, "user-agent": "WeAreHeadless/preview" },
-          signal: AbortSignal.timeout(20_000),
-          cache: "no-store",
-        });
-      } catch {
-        return new Response("The prepared revision could not be reached", { status: 502 });
-      }
-      if (upstream.ok) {
-        /* The workspace names the mount its module graph is written against; the files are read
-           back through our own asset proxy, so a module's own imports have to name that too. */
-        const mount = upstream.headers.get("x-preview-mount");
-        return passThrough(upstream, prefix, rest, true, mount, reviewId);
-      }
-      if (upstream.status >= 500) return new Response("The prepared revision could not be reached", { status: 502 });
-      // A path the revision does not have is the revision's own answer; nothing falls back to the
-      // live site, which would put a file from production inside a preview of the source.
-      return new Response("Not found", { status: 404 });
-    }
-    return new Response("Not found", { status: 404 });
+    return new Response("This review is served from its own host.", { status: 409 });
   }
 
   if (!proxied(rest)) return new Response("Not found", { status: 404 });
@@ -156,40 +131,23 @@ export async function GET(request: Request, { params }: { params: Promise<{ cust
     return new Response("The site could not be reached", { status: 502 });
   }
   if (!upstream.ok) return new Response("Not found", { status: 404 });
-  return passThrough(upstream, prefix, rest);
+  return passThrough(upstream, rest);
 }
 
 /**
  * The file, bounded, CORS-open, never sniffed into something else.
  *
- * `ownRuntime` says the file came from the site's own runtime serving this revision, which is the
- * authority on what its own bytes are: in dev a component's styles are a *JavaScript* module whose
- * URL happens to end in `.css`, and rewriting that to `text/css` would make the browser refuse it.
- * The live lane keeps the extension heuristic, where a host is what answers.
+ * The live approximation keeps the extension heuristic, where a host is what answers, and its
+ * bytes are passed through untouched: a review's own build is served natively from its own host.
  */
-async function passThrough(
-  upstream: Response,
-  prefix: string,
-  rest: string,
-  ownRuntime = false,
-  mount: string | null = null,
-  reviewId: string | null = null,
-): Promise<Response> {
+async function passThrough(upstream: Response, rest: string): Promise<Response> {
   const length = Number(upstream.headers.get("content-length") ?? "0");
   if (length > CAP) return new Response("That file is too large to preview", { status: 413 });
 
   const upstreamType = upstream.headers.get("content-type");
-  const type = (ownRuntime && upstreamType) || assetType(rest) || upstreamType || "application/octet-stream";
-  /* A module graph is written in root-absolute specifiers that the workspace pointed at its own
-     preview mount (`/v1/workspace/preview/<identity>/…`). That path is not ours; pointing it at
-     this proxy is the same file through the origin the rest of the page is read from. */
-  const modules = mount !== null && /(?:java|ecma)script|typescript/i.test(type);
-  const body = type.startsWith("text/css")
-    ? rewriteStylesheet(await upstream.text(), prefix, reviewId, mount)
-    : modules
-      ? rewriteModule(await upstream.text(), mount ?? "", prefix, reviewId)
-      : await upstream.arrayBuffer();
-  if (body instanceof ArrayBuffer && body.byteLength > CAP) return new Response("That file is too large to preview", { status: 413 });
+  const type = assetType(rest) || upstreamType || "application/octet-stream";
+  const body = await upstream.arrayBuffer();
+  if (body.byteLength > CAP) return new Response("That file is too large to preview", { status: 413 });
 
   return new Response(body, {
     headers: {

@@ -202,257 +202,51 @@ describe("a revision as the dashboard reads it", () => {
   });
 });
 
-describe("the frame draws the prepared revision", () => {
-  it("serves the revision's own document, not the live page, and names the revision", async () => {
+describe("the prepared-revision lane is retired", () => {
+  it("fails closed for a stored prepared revision that has no staged build, asking neither the workspace nor the live site", async () => {
     const proposal = await change({ revision: revision as unknown as undefined });
+    state.calls = [];
+
+    const answer = await frame(proposal.id);
+    const html = await answer.text();
+
+    expect(answer.status).toBe(409);
+    expect(html).toContain("no staged build");
+    expect(html).not.toContain("This is an approximation");
+    expect(state.calls.filter((url) => url.startsWith("https://workspace.test/") || url.startsWith("https://www.example.com"))).toEqual([]);
+  });
+
+  it("keeps the labelled sketch for a legacy change with no stored review, without asking the workspace's live server", async () => {
+    const proposal = await change({
+      revision: revision as unknown as undefined,
+      preview: { css: ".brand__name { letter-spacing: 2px !important; }" },
+    });
+    await state.database.prepare("DELETE FROM site_reviews WHERE proposal_id = ?1").bind(proposal.id).run();
+    delete state.reviewIds[proposal.id];
+    state.calls = [];
+
     const answer = await frame(proposal.id);
     const html = await answer.text();
 
     expect(answer.status).toBe(200);
-    expect(answer.headers.get("x-preview-revision")).toBe(IDENTITY);
-    expect(answer.headers.get("x-preview-source")).toBe("live");
-    // The document is the revision's own: the workspace wrote the identity into it.
-    expect(html).toContain(`content="${IDENTITY}"`);
-    expect(html).toContain("the revision");
-    expect(html).not.toContain("the live page");
-    // The revision's files come through this change's asset proxy, on our own origin, carrying
-    // the exact stored review id so the asset proxy binds the same review.
-    const reviewId = state.reviewIds[proposal.id]!;
-    expect(reviewId).toBeTruthy();
-    expect(html).toContain(`src="https://app.test/c/tenant-a/preview/${proposal.id}/asset/src/scripts/city-walk.js?r=${reviewId}"`);
-    expect(html).toContain(
-      `href="https://app.test/c/tenant-a/preview/${proposal.id}/asset/src/Header.astro?astro&type=style&lang.css&r=${reviewId}"`,
+    expect(answer.headers.get("x-preview-source")).toBe("approximation");
+    expect(html).toContain("This is an approximation");
+    expect(state.calls.filter((url) => url.startsWith("https://workspace.test/"))).toEqual([]);
+  });
+
+  it("refuses a stored review's asset request instead of proxying the workspace or live site", async () => {
+    const proposal = await change({ revision: revision as unknown as undefined });
+    state.calls = [];
+    const { GET } = await import("@/app/c/[customerId]/preview/[proposalId]/asset/[...path]/route");
+
+    const answer = await GET(
+      new Request(`https://app.test/c/tenant-a/preview/${proposal.id}/asset/src/main.js?r=${state.reviewIds[proposal.id]}`),
+      { params: Promise.resolve({ customerId: "tenant-a", proposalId: proposal.id, path: ["src", "main.js"] }) },
     );
-    /* Both candidates, not just src: a browser given a srcset never asks for src, so a candidate
-       left on the site's mount would be fetched from the dashboard's own root and 404. */
-    expect(html).toContain(
-      `srcset="https://app.test/c/tenant-a/preview/${proposal.id}/asset/brand/lotus-128.webp?r=${reviewId} 2x, https://app.test/c/tenant-a/preview/${proposal.id}/asset/brand/lotus-192.webp?r=${reviewId} 3x"`,
-    );
-    // The live site was never asked for anything.
-    expect(state.calls.filter((url) => url.startsWith("https://www.example.com"))).toEqual([]);
-    // The workspace was asked what content this revision has, and then for the revision itself,
-    // with the tenant's own credential — the content question first, because it is the cheap one.
-    expect(state.calls.filter((url) => url.startsWith("https://workspace.test/"))).toEqual([
-      `https://workspace.test/v1/workspace/revision/${IDENTITY}/review-content`,
-      `https://workspace.test/v1/workspace/live/`,
-    ]);
-  });
 
-  it("keeps assets on the proxy but sends internal links back through the frame route", async () => {
-    const mount = `/v1/workspace/live`;
-    state.workspace = () =>
-      new Response(
-        `<!doctype html><html><head><meta name="preview-revision" content="${IDENTITY}"></head><body>` +
-          `<a href="${mount}/products">Products</a>` +
-          `<a href="${mount}/about%2Fteam">Team</a>` +
-          `<a href="https://example.org/outside">Outside</a>` +
-          `<a href="#main">Top</a>` +
-          `<img src="${mount}/brand/lotus-128.webp"></body></html>`,
-        {
-          status: 200,
-          headers: {
-            "content-type": "text/html; charset=utf-8",
-            "x-preview-revision": IDENTITY,
-            "x-preview-state": "live",
-            "x-preview-mount": mount,
-          },
-        },
-      );
-    const proposal = await change({ revision: revision as unknown as undefined });
-    const answer = await frame(proposal.id);
-    const html = await answer.text();
-    const reviewId = state.reviewIds[proposal.id]!;
-    expect(html).toContain(`href="/c/tenant-a/preview/${proposal.id}/frame?k=`);
-    expect(html).toContain("&amp;path=%2Fproducts");
-    expect(html).toContain("&amp;path=%2Fabout%252Fteam");
-    expect(html).toContain('href="https://example.org/outside"');
-    expect(html).toContain('href="#main"');
-    expect(html).not.toContain(`/asset/products`);
-    expect(html).toContain(`src="https://app.test/c/tenant-a/preview/${proposal.id}/asset/brand/lotus-128.webp?r=${reviewId}"`);
-  });
-
-  it("passes through a workspace still preparing, instead of the live page", async () => {
-    state.workspace = () =>
-      new Response(
-        '<!doctype html><html><head><meta name="preview-revision" content="' + IDENTITY + '"><meta http-equiv="refresh" content="3"></head><body><b>Preparing your change</b></body></html>',
-        {
-          status: 200,
-          headers: {
-            "content-type": "text/html; charset=utf-8",
-            "x-preview-revision": IDENTITY,
-            "x-preview-state": "preparing",
-            "x-preview-mount": `/v1/workspace/live`,
-          },
-        },
-      );
-    const proposal = await change({ revision: revision as unknown as undefined });
-    const answer = await frame(proposal.id);
-    const html = await answer.text();
-    expect(answer.headers.get("x-preview-source")).toBe("state");
-    expect(answer.headers.get("x-preview-state")).toBe("preparing");
-    expect(html).toContain("Preparing your change");
-    expect(html).not.toContain("the live page");
-    expect(state.calls.filter((url) => url.startsWith("https://www.example.com"))).toEqual([]);
-  });
-
-  it("shows a refresh-needed document, not the starting loop, when a worker snapshot is missing", async () => {
-    state.workspace = () =>
-      new Response(
-        JSON.stringify({
-          error: "The preview's D1 snapshot has not been refreshed yet. Refresh the preview data, then open /live again.",
-          identity: "live",
-          route: "/",
-          state: "unavailable",
-          code: "snapshot_missing",
-          refresh: "/v1/workspace/d1/refresh",
-        }),
-        { status: 503, headers: { "content-type": "application/json" } },
-      );
-    const proposal = await change({ revision: revision as unknown as undefined });
-    const answer = await frame(proposal.id);
-    const html = await answer.text();
-    expect(answer.status).toBe(200);
-    expect(answer.headers.get("x-preview-source")).toBe("snapshot-missing");
-    expect(html).toContain("Refresh the preview data");
-    expect(html).toContain("has not been refreshed yet");
-    expect(html).not.toContain('http-equiv="refresh"');
-    expect(state.calls.some((url) => url.includes("/wake"))).toBe(false);
-  });
-
-  it("says a failed preparation in the workspace's own words when a note comes with it", async () => {
-    state.workspace = () =>
-      new Response(`<!doctype html><html><head><meta name="preview-revision" content="${IDENTITY}"></head><body>the last good revision</body></html>`, {
-        status: 200,
-        headers: {
-          "content-type": "text/html; charset=utf-8",
-          "x-preview-revision": IDENTITY,
-          "x-preview-state": "live",
-          "x-preview-mount": `/v1/workspace/live`,
-          "x-preview-note": "The newest change is not ready, so this is the last good preview.",
-        },
-      });
-    const proposal = await change({ revision: revision as unknown as undefined });
-    const answer = await frame(proposal.id);
-    expect(answer.headers.get("x-preview-note")).toContain("last good preview");
-    expect(await answer.text()).toContain("the last good revision");
-  });
-
-  it("keeps the window still for one revision: the same URL and route are asked for again", async () => {
-    const proposal = await change({ revision: revision as unknown as undefined });
-    await frame(proposal.id, "&path=/homes");
-    await frame(proposal.id, "&path=/homes");
-    expect(state.calls.filter((url) => url.includes("/v1/workspace/live"))).toEqual([
-      `https://workspace.test/v1/workspace/live/homes`,
-      `https://workspace.test/v1/workspace/live/homes`,
-    ]);
-  });
-});
-
-/**
- * The route the frame hands the runtime.
- *
- * The site serves one page at `/about%2Fteam`: a slug with a slash in it, which is one segment of
- * the path. The `path` query value carries an encoded path — see lib/preview-route.ts — so the
- * frame must put `%2F` into the runtime's URL as it stands. Decoding it first is what turned that
- * page into `/about/team` and made a real page 404 in a review.
- */
-describe("the route the frame hands the runtime", () => {
-  const asked = () => state.calls.filter((url) => url.includes("/v1/workspace/live"));
-
-  it("forwards an encoded route as one encoded segment, not as two the runtime has to guess", async () => {
-    const proposal = await change({ revision: revision as unknown as undefined });
-
-    await frame(proposal.id, "&path=/about%2Fteam");
-
-    expect(asked()).toEqual([`https://workspace.test/v1/workspace/live/about%2Fteam`]);
-    // Not the decoded path: the runtime would be asked for a page the site does not serve.
-    expect(asked()).not.toContain(`https://workspace.test/v1/workspace/live/about/team`);
-  });
-
-  it("reads the query-escaped route value the frame URL transports", async () => {
-    const proposal = await change({ revision: revision as unknown as undefined });
-
-    await frame(proposal.id, "&path=%2Fabout%252Fteam");
-
-    expect(asked()).toEqual([`https://workspace.test/v1/workspace/live/about%2Fteam`]);
-  });
-
-  it("carries a query route through the outer encoding without losing its separators", async () => {
-    const proposal = await change({ revision: revision as unknown as undefined });
-
-    await frame(proposal.id, "&path=%2Fproducts%3Fsort%3Dprice%2526x%253D1");
-
-    expect(asked()).toEqual([`https://workspace.test/v1/workspace/live/products?sort=price&x=1`]);
-  });
-
-  it("still forwards a plain route as the path it is", async () => {
-    const proposal = await change({ revision: revision as unknown as undefined });
-
-    await frame(proposal.id, "&path=/about/team");
-
-    expect(asked()).toEqual([`https://workspace.test/v1/workspace/live/about/team`]);
-  });
-
-  it("never lets a route climb out of the revision's own prefix", async () => {
-    const proposal = await change({ revision: revision as unknown as undefined });
-
-    await frame(proposal.id, "&path=/../../elsewhere");
-
-    expect(asked()).toEqual([`https://workspace.test/v1/workspace/live/%2E%2E/%2E%2E/elsewhere`]);
-  });
-
-  it("reads the route back through the query transport Next normalized", async () => {
-    const proposal = await change({ revision: revision as unknown as undefined });
-
-    // encodeRouteQuery sent the path through the outer query layer; a server that serializes the
-    // query re-encodes the leading slash, and the frame decodes exactly that layer once.
-    await frame(proposal.id, "&path=%2Fabout%252Fteam");
-
-    expect(asked()).toEqual([`https://workspace.test/v1/workspace/live/about%2Fteam`]);
-  });
-
-  it("answers an internal link with the frame's own URL, while assets stay on the proxy", async () => {
-    state.workspace = () =>
-      new Response(
-        `<!doctype html><html><head><meta name="preview-revision" content="${IDENTITY}"></head><body>
-          <a href="/v1/workspace/live/about%2Fteam?x=1&amp;y=2">Our team</a>
-          <a href="https://example.org/elsewhere">Elsewhere</a>
-          <a href="#main">Top</a>
-          <img src="/v1/workspace/live/og.jpg" alt="">
-        </body></html>`,
-        {
-          status: 200,
-          headers: {
-            "content-type": "text/html; charset=utf-8",
-            "x-preview-revision": IDENTITY,
-            "x-preview-state": "live",
-            "x-preview-mount": `/v1/workspace/live`,
-          },
-        },
-      );
-    const proposal = await change({ revision: revision as unknown as undefined });
-    const answer = await frame(proposal.id);
-    const html = await answer.text();
-    const reviewId = state.reviewIds[proposal.id];
-
-    const link = html.match(/<a href="([^"]+)">Our team<\/a>/)?.[1]?.replace(/&amp;/g, "&") ?? "";
-    expect(link).toContain(`/c/tenant-a/preview/${proposal.id}/frame?`);
-    expect(link).toContain("r=");
-    expect(link).toContain("path=%2Fabout%252Fteam%3Fx%253D1%2526y%253D2");
-    expect(link).not.toContain("/asset/");
-    expect(html).toContain('<a href="https://example.org/elsewhere">Elsewhere</a>');
-    expect(html).toContain('<a href="#main">Top</a>');
-    expect(html).toContain(`src="https://app.test/c/tenant-a/preview/${proposal.id}/asset/og.jpg?r=${reviewId}"`);
-  });
-
-  it("asks the live site for the encoded route too", async () => {
-    const proposal = await change({ preview: { css: ".brand__name { letter-spacing: 2px !important; }" } });
-
-    await frame(proposal.id, "&path=/about%2Fteam");
-
-    expect(state.calls.filter((url) => url.startsWith("https://www.example.com")).map((url) => new URL(url).pathname)).toEqual([
-      "/about%2Fteam",
-    ]);
+    expect(answer.status).toBe(409);
+    expect(await answer.text()).toContain("served from its own host");
+    expect(state.calls.filter((url) => url.startsWith("https://workspace.test/") || url.startsWith("https://www.example.com"))).toEqual([]);
   });
 });
 
@@ -469,41 +263,7 @@ describe("the route the frame hands the runtime", () => {
  * what is served.
  */
 describe("the content of the revision the frame draws", () => {
-  it("restores a prepared revision's stored content before drawing it, and only when the workspace has none", async () => {
-    state.reviewContent = "missing";
-    const proposal = await change({ revision: revision as unknown as undefined });
-    const digest = state.contentDigest!;
-    const answer = await frame(proposal.id, `&c=${digest}`);
-    expect(answer.status).toBe(200);
-    expect(answer.headers.get("x-preview-source")).toBe("live");
-    expect(state.writes).toEqual([
-      {
-        method: "POST",
-        url: `https://workspace.test/v1/workspace/revision/${IDENTITY}/review-content`,
-        body: expect.any(String),
-      },
-    ]);
-    const posted = JSON.parse(state.writes[0]!.body!) as { digest: string; content_text: string };
-    expect(posted.digest).toBe(digest);
-    expect(JSON.parse(posted.content_text)).toEqual({ settings: { title: "Fixture Site" }, menus: {}, entries: {} });
-    expect(answer.headers.get("x-preview-content")).toBe(digest);
-
-    // Drawn again with the content now present: the question is asked, and nothing is written.
-    await frame(proposal.id, `&c=${digest}`);
-    expect(state.writes).toHaveLength(1);
-  });
-
-  it("never asks about content for a change that has no revision", async () => {
-    const proposal = await change({ preview: { css: ".brand__name { letter-spacing: 2px !important; }" } });
-
-    const answer = await frame(proposal.id);
-
-    expect(answer.headers.get("x-preview-source")).toBe("approximation");
-    expect(state.calls.filter((url) => url.includes("/review-content"))).toEqual([]);
-  });
-
-  it("fails closed without falling back to the sketch when the reviewed content cannot be restored", async () => {
-    const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+  it("fails closed for reviewed content whose restore is refused, without writing the workspace or drawing live", async () => {
     state.reviewContent = "refused";
     const proposal = await change({
       revision: revision as unknown as undefined,
@@ -516,25 +276,19 @@ describe("the content of the revision the frame draws", () => {
 
     expect(answer.status).toBe(409);
     expect(answer.headers.get("x-preview-source")).toBeNull();
-    expect(html).toContain("could not be prepared");
+    expect(html).toContain("no staged build");
     expect(html).not.toContain("This is an approximation");
+    expect(state.writes).toEqual([]);
     expect(state.calls.filter((url) => url.startsWith("https://www.example.com"))).toEqual([]);
-    const line = logged.mock.calls.map((call) => call.map(String).join(" ")).find((text) => text.includes("before drawing it"));
-    expect(line).toContain(`could not restore revision ${IDENTITY}'s content before drawing it`);
-    logged.mockRestore();
   });
 
-  it("fails closed when the workspace accepts a restore but does not confirm the reviewed digest", async () => {
-    const logged = vi.spyOn(console, "error").mockImplementation(() => {});
-    state.reviewContent = "unconfirmed";
-    const proposal = await change({ revision: revision as unknown as undefined });
+  it("never asks about content for a change that has no revision", async () => {
+    const proposal = await change({ preview: { css: ".brand__name { letter-spacing: 2px !important; }" } });
 
     const answer = await frame(proposal.id);
 
-    expect(answer.status).toBe(409);
-    expect(await answer.text()).toContain("did not confirm");
-    expect(state.writes).toHaveLength(1);
-    logged.mockRestore();
+    expect(answer.headers.get("x-preview-source")).toBe("approximation");
+    expect(state.calls.filter((url) => url.includes("/review-content"))).toEqual([]);
   });
 
   it("rejects a stale browser digest before any workspace or live read", async () => {
@@ -589,7 +343,7 @@ describe("the content of the revision the frame draws", () => {
 });
 
 describe("a held content change with a durable review", () => {
-  it("draws through the stored review's revision and restores its exact bytes; without one it keeps the sketch path", async () => {
+  it("keeps the sketch path without a review, and fails closed without falling back to live once a review is frozen", async () => {
     const { createPending } = await import("@/lib/site-pending");
     const { freezeReview } = await import("@/lib/site-reviews");
     const { readChange } = await import("@/lib/change-view");
@@ -627,25 +381,18 @@ describe("a held content change with a durable review", () => {
     });
     state.reviewIds[held.id] = review.id;
     const shown = await readChange(state.database, held.id, review);
-    expect(shown?.revision).toEqual({
-      identity: IDENTITY,
-      state: "prepared",
-      baseCommit: "abc123",
-      manifest: [],
-      manifestTotal: 0,
-      error: null,
-      preparedAt: review.frozen_at,
-    });
+    expect(shown?.revision?.identity).toBe(IDENTITY);
 
     state.reviewContent = "missing";
+    state.writes = [];
+    state.calls = [];
     const answer = await frame(held.id);
-    expect(answer.status).toBe(200);
-    expect(answer.headers.get("x-preview-source")).toBe("live");
-    expect(answer.headers.get("x-preview-content")).toBe(review.content_digest);
-    expect(await answer.text()).toContain("the revision");
-    expect(state.writes).toHaveLength(1);
-    const posted = JSON.parse(state.writes[0]!.body!) as { digest: string; content_text: string };
-    expect(posted).toEqual({ digest: review.content_digest, content_text: review.content_text });
+    const html = await answer.text();
+    expect(answer.status).toBe(409);
+    expect(html).toContain("no staged build");
+    expect(html).not.toContain("This is an approximation");
+    expect(state.writes).toEqual([]);
+    expect(state.calls.filter((url) => url.startsWith("https://workspace.test/") && !url.endsWith("/review-content"))).toEqual([]);
   });
 });
 
@@ -667,20 +414,12 @@ describe("a superseded review", () => {
     expect(state.calls.filter((url) => url.startsWith("https://workspace.test/"))).toEqual([]);
     expect(state.calls.filter((url) => url.startsWith("https://www.example.com"))).toEqual([]);
 
-    // The newer review is served exactly as before.
+    // The newer review is still a prepared revision with no staged build: it fails closed too.
+    state.calls = [];
     const newer = await frame(second.id);
-    expect(newer.status).toBe(200);
-    expect(newer.headers.get("x-preview-source")).toBe("live");
-  });
-
-  it("still serves a change whose stored review is ready", async () => {
-    const proposal = await change({ revision: revision as unknown as undefined });
-
-    const answer = await frame(proposal.id);
-
-    expect(answer.status).toBe(200);
-    expect(answer.headers.get("x-preview-source")).toBe("live");
-    expect(await answer.text()).toContain("the revision");
+    expect(newer.status).toBe(409);
+    expect(await newer.text()).toContain("no staged build");
+    expect(state.calls.filter((url) => url.startsWith("https://workspace.test/") || url.startsWith("https://www.example.com"))).toEqual([]);
   });
 
   it("leaves a legacy change with no stored review row on the sketch path", async () => {
@@ -711,119 +450,6 @@ describe("a superseded review", () => {
   });
 });
 
-describe("the query the asset proxy forwards to the workspace", () => {
-  async function getAsset(proposalId: string, query: string) {
-    const { GET } = await import("@/app/c/[customerId]/preview/[proposalId]/asset/[...path]/route");
-    return GET(
-      new Request(`https://app.test/c/tenant-a/preview/${proposalId}/asset/@fs/tmp/src/Shell.astro?${query}`),
-      {
-        params: Promise.resolve({
-          customerId: "tenant-a",
-          proposalId,
-          path: ["@fs", "tmp", "src", "Shell.astro"],
-        }),
-      },
-    );
-  }
-
-  function preparedModule() {
-    state.workspace = () =>
-      new Response("export const shell = 1;", {
-        status: 200,
-        headers: {
-          "content-type": "text/javascript",
-          "x-preview-revision": IDENTITY,
-          "x-preview-mount": `/v1/workspace/live`,
-        },
-      });
-  }
-
-  it("restores bare flags Next serialized with a trailing = and drops the exact review id", async () => {
-    preparedModule();
-    const proposal = await change({ revision: revision as unknown as undefined });
-    const reviewId = state.reviewIds[proposal.id]!;
-
-    const answer = await getAsset(proposal.id, `astro=&type=script&index=0&lang.ts=&r=${reviewId}`);
-
-    expect(answer.status).toBe(200);
-    const forwarded = state.calls.find((url) => url.includes("/v1/workspace/live/"));
-    expect(forwarded).toBe(
-      `https://workspace.test/v1/workspace/live/@fs/tmp/src/Shell.astro?astro&type=script&index=0&lang.ts`,
-    );
-    expect(forwarded).not.toContain("lang.ts=");
-    expect(forwarded).not.toContain(`r=${reviewId}`);
-  });
-
-  it("keeps a query value that legitimately ends with = while dropping the review id", async () => {
-    preparedModule();
-    const proposal = await change({ revision: revision as unknown as undefined });
-    const reviewId = state.reviewIds[proposal.id]!;
-
-    const answer = await getAsset(proposal.id, `token=abc=&r=${reviewId}`);
-
-    expect(answer.status).toBe(200);
-    expect(state.calls.find((url) => url.includes("/v1/workspace/live/"))).toBe(
-      `https://workspace.test/v1/workspace/live/@fs/tmp/src/Shell.astro?token=abc=`,
-    );
-  });
-
-  it("drops a percent-encoded spelling of the review parameter", async () => {
-    preparedModule();
-    const proposal = await change({ revision: revision as unknown as undefined });
-    const reviewId = state.reviewIds[proposal.id]!;
-
-    const answer = await getAsset(proposal.id, `x=1&%72=${reviewId}`);
-
-    expect(answer.status).toBe(200);
-    expect(state.calls.find((url) => url.includes("/v1/workspace/live/"))).toBe(
-      `https://workspace.test/v1/workspace/live/@fs/tmp/src/Shell.astro?x=1`,
-    );
-  });
-});
-
-describe("the CSS the asset proxy returns for a prepared revision", () => {
-  it("moves mounted and raw urls onto the proxy once, without nesting the mount", async () => {
-    const mount = `/v1/workspace/live`;
-    const css = [
-      `@font-face{src:url(${mount}/fonts/allura.woff2) format("woff2")}`,
-      `.raw{background:url(/img/icon.png)}`,
-      `.query{background:url(${mount}/img/photo.webp?v=2)}`,
-    ].join("");
-    state.workspace = () =>
-      new Response(css, {
-        status: 200,
-        headers: {
-          "content-type": "text/css",
-          "x-preview-revision": IDENTITY,
-          "x-preview-state": "live",
-          "x-preview-mount": mount,
-        },
-      });
-    const proposal = await change({ revision: revision as unknown as undefined });
-    const reviewId = state.reviewIds[proposal.id]!;
-    const { GET } = await import("@/app/c/[customerId]/preview/[proposalId]/asset/[...path]/route");
-
-    const answer = await GET(
-      new Request(`https://app.test/c/tenant-a/preview/${proposal.id}/asset/src/Header.astro?type=style&lang.css&r=${reviewId}`),
-      { params: Promise.resolve({ customerId: "tenant-a", proposalId: proposal.id, path: ["src", "Header.astro"] }) },
-    );
-    const out = await answer.text();
-    const prefix = `https://app.test/c/tenant-a/preview/${proposal.id}/asset`;
-
-    expect(answer.status).toBe(200);
-    expect(answer.headers.get("content-type")).toContain("text/css");
-    expect(out).toContain(`url(${prefix}/fonts/allura.woff2?r=${reviewId})`);
-    expect(out).toContain(`url(${prefix}/img/icon.png?r=${reviewId})`);
-    expect(out).toContain(`url(${prefix}/img/photo.webp?v=2&r=${reviewId})`);
-    expect(out).not.toContain(`${prefix}${mount}`);
-    expect(out).not.toContain(`${mount}/fonts`);
-    expect(out.match(new RegExp(`r=${reviewId}`, "g"))).toHaveLength(3);
-    expect(state.calls.find((url) => url.includes("/v1/workspace/live/"))).toBe(
-      `https://workspace.test/v1/workspace/live/src/Header.astro?type=style&lang.css`,
-    );
-  });
-});
-
 describe("the labelled approximation", () => {
   it("is drawn for a legacy change with no stored review when the workspace cannot answer, and says it is not verified", async () => {
     state.workspace = () => {
@@ -851,7 +477,7 @@ describe("the labelled approximation", () => {
     expect(html).toContain("the live page");
   });
 
-  it("never stands in for a reviewed revision whose workspace is not configured", async () => {
+  it("never stands in for a reviewed revision with no staged build, even when the workspace is unconfigured", async () => {
     await state.database.prepare("DELETE FROM site_agents").run();
     const proposal = await change({
       revision: revision as unknown as undefined,
@@ -862,29 +488,9 @@ describe("the labelled approximation", () => {
     const html = await answer.text();
     expect(answer.status).toBe(409);
     expect(answer.headers.get("x-preview-source")).toBeNull();
-    expect(html).toContain("could not be prepared");
+    expect(html).toContain("no staged build");
     expect(html).not.toContain("letter-spacing: 2px !important");
+    expect(html).not.toContain("This is an approximation");
     expect(state.calls.filter((url) => url.startsWith("https://www.example.com"))).toEqual([]);
-  });
-
-  it("draws the running working copy and reports its identity after an edit moved it past the proposal", async () => {
-    const moved = "rev-9999888877776666";
-    state.workspace = () =>
-      new Response(`<!doctype html><html><head><meta name="preview-revision" content="${moved}"></head><body>the newer working copy</body></html>`, {
-        status: 200,
-        headers: {
-          "content-type": "text/html; charset=utf-8",
-          "x-preview-revision": moved,
-          "x-preview-state": "live",
-          "x-preview-mount": "/v1/workspace/live",
-        },
-      });
-    const proposal = await change({ revision: revision as unknown as undefined });
-    const answer = await frame(proposal.id);
-    const html = await answer.text();
-    expect(answer.status).toBe(200);
-    expect(answer.headers.get("x-preview-revision")).toBe(moved);
-    expect(answer.headers.get("x-preview-source")).toBe("live");
-    expect(html).toContain("the newer working copy");
   });
 });

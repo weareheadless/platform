@@ -1,7 +1,7 @@
 import { readChange, type ShownChange } from "@/lib/change-view";
 import { drawable, patchPage } from "@/lib/code-preview";
 import type { D1Database } from "@/lib/d1";
-import { assetPrefix, rewriteMounted } from "@/lib/preview-assets";
+import { assetPrefix } from "@/lib/preview-assets";
 import { db } from "@/lib/db";
 import { frameAllowed } from "@/lib/preview-frame-token";
 import { prepareReviewHost } from "@/lib/review-host";
@@ -79,19 +79,6 @@ function failedDocument(message: string): string {
   </style></head><body><div class="n"><b>This preview could not be prepared.</b>
   <p>${safe}</p>
   <p>Ask for the change again and it will be drawn from what is there now.</p>
-  </div></body></html>`;
-}
-
-/** What the frame shows when a worker site's preview D1 snapshot has never been refreshed. */
-function refreshNeededDocument(message: string): string {
-  const safe = message.replace(/[<>&]/g, (char) => ({ "<": "&lt;", ">": "&gt;", "&": "&amp;" })[char] ?? char).slice(0, 300);
-  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="robots" content="noindex"><style>
-  body{margin:0;min-height:100vh;display:grid;place-items:center;background:#0b0f13;color:#d5dde5;font:15px/1.6 ui-sans-serif,system-ui,sans-serif}
-  .n{max-width:46ch;padding:2rem;display:grid;gap:.6rem}
-  b{font-weight:600;color:#fff} p{margin:0;color:#93a1ad;font-size:.9rem}
-  </style></head><body><div class="n"><b>Refresh the preview data to see this change.</b>
-  <p>${safe}</p>
-  <p>Use <strong>Refresh preview data</strong> on this page. The preview reads a local copy of your site&apos;s database; nothing on your live site changes.</p>
   </div></body></html>`;
 }
 
@@ -317,116 +304,6 @@ async function fromHeldReview(input: {
 }
 
 /**
- * The prepared revision's own document, re-served here.
- *
- * `null` means the workspace could not answer for this revision at all — and then the approximation
- * is what is left, labelled. A workspace that answers with a state (preparing, or failed) is passed
- * through as it answered: it says what is happening, and it is never the live page.
- */
-async function fromRevision(input: {
-  database: D1Database;
-  site: { id: string };
-  customerId: string;
-  proposalId: string;
-  identity: string;
-  /** Already an encoded path: `/about%2Fteam` is one segment, `/about/team` is two. */
-  route: string;
-  query: string;
-  origin: string;
-  /** The digest of the content the document was rendered from, when the review holds content. */
-  content: string | null;
-  /** The exact stored review this document belongs to, carried on proxied asset URLs. */
-  reviewId: string | null;
-  /** This frame's own URL path and query (without `path`), for internal link navigation. */
-  framePath: string;
-  frameQuery: string;
-}): Promise<Response | null> {
-  const agent = await readSiteAgent(input.database, input.site.id).catch(() => null);
-  if (!agent) return null;
-  /* `route` is an encoded path already, so it goes into this URL's path exactly as it stands.
-     Parsing it as a decoded path first — or encoding it again — is what asks the runtime for a page
-     the site does not serve. Rule 7: the preview is the tenant's running dev server on its working
-     copy, so an edit in the workspace is the next reload rather than a new snapshot and build. */
-  const target = `${agent.baseUrl}/live${input.route}${input.query ? `?${input.query}` : ""}`;
-  let answer: Response;
-  try {
-    answer = await fetch(target, {
-      headers: { authorization: `Bearer ${agent.token}`, "user-agent": "WeAreHeadless/preview" },
-      signal: AbortSignal.timeout(30_000),
-      cache: "no-store",
-    });
-  } catch (error) {
-    console.error(`[preview] ${input.proposalId} could not reach the prepared revision`, error);
-    return null;
-  }
-  if (!answer.ok) {
-    /* 503 is the one answer that means "not yet" rather than "no": the container is asleep. Ask it
-       to come up (the wake answers when it does, so this request is given two seconds and left to
-       finish behind us) and show the starting document, which looks again in two.
-       A worker site with no D1 snapshot is the one 503 a wake cannot fix: the snapshot refreshes
-       only on an explicit request, so say so and point to the refresh button instead of looping. */
-    if (answer.status === 503) {
-      const said = (await answer.json().catch(() => null)) as { code?: unknown; error?: unknown } | null;
-      if (said?.code === "snapshot_missing") {
-        const message =
-          typeof said.error === "string" && said.error.trim()
-            ? said.error.trim()
-            : "The preview's D1 snapshot has not been refreshed yet.";
-        return new Response(refreshNeededDocument(message), {
-          headers: {
-            "content-type": "text/html; charset=utf-8",
-            "cache-control": "no-store",
-            "x-frame-options": "SAMEORIGIN",
-            "x-preview-source": "snapshot-missing",
-          },
-        });
-      }
-      await fetch(`${agent.baseUrl}/wake`, {
-        method: "POST",
-        headers: { authorization: `Bearer ${agent.token}`, "user-agent": "WeAreHeadless/preview" },
-        signal: AbortSignal.timeout(2_000),
-      }).catch(() => undefined);
-      return new Response(startingDocument(), {
-        headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "x-frame-options": "SAMEORIGIN", "x-preview-source": "starting" },
-      });
-    }
-    return null;
-  }
-
-  /* The running site is the site's own working copy; the workspace names the identity it answered
-     from. Never synthesize the identity from the request: wait for the workspace's own answer. */
-  const served = answer.headers.get("x-preview-revision")?.trim() || null;
-  if (!served) {
-    console.error(`[preview] ${input.proposalId} workspace answered without naming its live revision`);
-    return null;
-  }
-  const state = answer.headers.get("x-preview-state") || "";
-  const mount = answer.headers.get("x-preview-mount");
-  const note = answer.headers.get("x-preview-note");
-  let html = await answer.text();
-  /* The document's own references name the workspace's preview prefix — the one URL that serves
-     this revision. Pointed at this change's asset proxy, they reach the same revision through our
-     own origin, without the workspace's own credential ever entering the browser. */
-  if (mount) {
-    html = rewritePreviewLinks(html, mount, input.framePath, input.frameQuery);
-    html = rewriteMounted(html, mount, assetPrefix(input.origin, input.customerId, input.proposalId), input.reviewId);
-  }
-
-  return new Response(html, {
-    headers: {
-      "content-type": "text/html; charset=utf-8",
-      "cache-control": "no-store",
-      "x-frame-options": "SAMEORIGIN",
-      "x-preview-revision": served,
-      "x-preview-source": state === "live" ? "live" : "state",
-      ...(input.content ? { "x-preview-content": input.content } : {}),
-      ...(state ? { "x-preview-state": state } : {}),
-      ...(note ? { "x-preview-note": note.slice(0, 300) } : {}),
-    },
-  });
-}
-
-/**
  * Restore the content the stored review for this change was frozen with, verify the workspace
  * actually holds that exact digest, and return it.
  *
@@ -535,62 +412,6 @@ function rawQueryValue(search: string, name: string): string | null {
   return null;
 }
 
-/** One query string without the frame's own `path` parameter, every other pair kept verbatim. */
-function queryWithoutPath(search: string): string {
-  return search
-    .replace(/^\?/, "")
-    .split("&")
-    .filter((pair) => {
-      if (!pair) return false;
-      const at = pair.indexOf("=");
-      return (at < 0 ? pair : pair.slice(0, at)) !== "path";
-    })
-    .join("&");
-}
-
-function decodeAttribute(value: string): string {
-  return value
-    .replace(/&quot;/g, '"')
-    .replace(/&#39;/g, "'")
-    .replace(/&lt;/g, "<")
-    .replace(/&gt;/g, ">")
-    .replace(/&amp;/g, "&");
-}
-
-function escapeAttribute(value: string, quote: string): string {
-  const escaped = value.replace(/&/g, "&amp;");
-  return quote === '"' ? escaped.replace(/"/g, "&quot;") : escaped.replace(/'/g, "&#39;");
-}
-
-/**
- * Point the site's internal links back at this frame, so a click stays in the preview.
- *
- * The workspace rewrites every root-relative URL in the document — links included — to its own
- * mount. Assets must go through the asset proxy, but an `<a href>` is navigation: left on the
- * asset proxy it would ask the proxy for a page instead of drawing that route in the frame. Each
- * internal link is moved to the frame's own URL with its route in `path`; external links and
- * fragments stay exactly as the site wrote them.
- */
-function rewritePreviewLinks(html: string, mount: string, framePath: string, frameQuery: string): string {
-  if (!mount) return html;
-  const prefix = frameQuery ? `${frameQuery}&` : "";
-  return html.replace(/<a\b[^>]*>/gi, (tag) =>
-    tag.replace(/(\shref\s*=\s*)(["'])([^"']*)\2/i, (whole, start: string, quote: string, raw: string) => {
-      const href = decodeAttribute(raw);
-      let route: string | null = null;
-      if (href === mount) route = "/";
-      else if (href.startsWith(`${mount}/`)) route = href.slice(mount.length) || "/";
-      else if (href.startsWith("/") && !href.startsWith("//")) route = href;
-      if (route === null) return whole;
-      const hashAt = route.indexOf("#");
-      const fragment = hashAt >= 0 ? route.slice(hashAt) : "";
-      const path = hashAt >= 0 ? route.slice(0, hashAt) : route;
-      const target = `${framePath}?${prefix}path=${encodeURIComponent(encodeRoute(path))}${fragment}`;
-      return `${start}${quote}${escapeAttribute(target, quote)}${quote}`;
-    }),
-  );
-}
-
 export async function GET(request: Request, { params }: { params: Promise<{ customerId: string; proposalId: string }> }) {
   const { customerId, proposalId } = await params;
   const requestUrl = new URL(request.url);
@@ -695,44 +516,11 @@ export async function GET(request: Request, { params }: { params: Promise<{ cust
     });
   }
 
-  if (change.revision?.identity) {
-    /* The content first, in the one branch every draw of this review goes through (the live-site
-       lane below never asks the workspace for anything). A change with no revision identity has no
-       content to freeze and is never asked about. */
-    const restoration = await ensureContentForDraw(database, site, change.revision, storedReview);
-    if (!restoration.ok) {
-      return new Response(failedDocument(restoration.message), {
-        status: 409,
-        headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "x-frame-options": "SAMEORIGIN" },
-      });
-    }
-    const served = await fromRevision({
-      database,
-      site,
-      customerId,
-      proposalId,
-      identity: change.revision.identity,
-      route,
-      query,
-      origin: requestUrl.origin,
-      content: restoration.digest,
-      reviewId: storedReview?.id ?? null,
-      framePath: requestUrl.pathname,
-      frameQuery: queryWithoutPath(requestUrl.search),
-    });
-    if (served) return served;
-    if (storedReview) {
-      return new Response(failedDocument("The workspace could not serve this review's prepared revision."), {
-        status: 409,
-        headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "x-frame-options": "SAMEORIGIN" },
-      });
-    }
-  }
-
-  /* A frozen review is never drawn as the legacy sketch: if it has no prepared revision left to
-     serve, fail closed rather than showing the live page under a preview flag. */
+  /* A review is served only by its own host. The prepared-revision lane that fetched the
+     workspace's dev server is retired: a revision with no staged commit has no native build to
+     show, and a frozen review never falls through to the live sketch or live page. */
   if (storedReview) {
-    return new Response(failedDocument("This review has no prepared revision that can be drawn."), {
+    return new Response(failedDocument("This review has no staged build that can be drawn here."), {
       status: 409,
       headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "x-frame-options": "SAMEORIGIN" },
     });

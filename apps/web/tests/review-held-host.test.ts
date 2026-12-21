@@ -234,6 +234,10 @@ describe("a held review's frame", () => {
       [location.replace(/^https:\/\//, "").replace(/\/$/, ""), `review-host:${review.id}`].sort(),
     );
     expect(state.kvPuts.every((put) => put.ttl === 1800)).toBe(true);
+    // The content the review was frozen with is already in the workspace: the second draw writes
+    // nothing and reads no live builder.
+    expect(state.postedContent).toHaveLength(1);
+    expect(state.prepareBodies).toHaveLength(2);
   });
 
   it("wakes a sleeping workspace and shows the starting document instead of failing the review", async () => {

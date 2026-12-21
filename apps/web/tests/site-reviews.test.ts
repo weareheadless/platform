@@ -317,64 +317,6 @@ describe("restoring stored content", () => {
   });
 });
 
-describe("preview reads never recapture live content", () => {
-  it("a frame GET restores and uses digest A after the live CMS would build content B", async () => {
-    const { createProposal } = await import("@/lib/code-proposals");
-    const { freezeReview } = await import("@/lib/site-reviews");
-    const proposal = await createProposal(database, {
-      site_id: "site-a",
-      customer_id: "tenant-a",
-      message: "Edit the header",
-      branch: "",
-      url: "",
-      pull_request: false,
-      files: [{ path: "src/Header.astro", find: "", replace: "- gap: 14px" }],
-      preview: null,
-      author: "owner",
-      revision: { identity: "rev-a", state: "prepared", base_commit: "abc123", manifest: [], manifest_total: 0 } as never,
-    });
-    const review = await freezeReview(database, site, {
-      message: proposal.message,
-      proposalId: proposal.id,
-      identity: "rev-a",
-      author: "owner",
-    });
-    const digestA = review.content_digest!;
-    expect(state.builder.calls).toBe(1);
-
-    // The live CMS data changes so a fresh build would produce content B.
-    state.builder.title = "Content B";
-    state.requests = [];
-
-    const { frameToken } = await import("@/lib/preview-frame-token");
-    const { GET } = await import("@/app/c/[customerId]/preview/[proposalId]/frame/route");
-    const token = await frameToken("tenant-a", proposal.id, review.id);
-    const request = new Request(`https://app.test/c/tenant-a/preview/${proposal.id}/frame?k=${token}&r=${review.id}`);
-    const answer = await GET(request, { params: Promise.resolve({ customerId: "tenant-a", proposalId: proposal.id }) });
-
-    expect(answer.status).toBe(200);
-    expect(answer.headers.get("x-preview-source")).toBe("live");
-    expect(answer.headers.get("x-preview-content")).toBe(digestA);
-    expect(state.builder.calls).toBe(1);
-    const posted = state.requests.find((call) => call.method === "POST");
-    expect(posted?.path).toBe("/v1/workspace/revision/rev-a/review-content");
-    const body = JSON.parse(posted!.body!) as { digest: string; content_text: string };
-    expect(body.digest).toBe(digestA);
-    expect(JSON.parse(body.content_text).settings.title).toBe("Content A");
-    expect(sha(body.content_text)).toBe(digestA);
-
-    // The workspace now holds digest A: the next draw makes no write and still builds nothing.
-    state.requests = [];
-    const again = await GET(
-      new Request(`https://app.test/c/tenant-a/preview/${proposal.id}/frame?k=${token}&r=${review.id}`),
-      { params: Promise.resolve({ customerId: "tenant-a", proposalId: proposal.id }) },
-    );
-    expect(again.headers.get("x-preview-content")).toBe(digestA);
-    expect(state.requests.filter((call) => call.method === "POST")).toEqual([]);
-    expect(state.builder.calls).toBe(1);
-  });
-});
-
 describe("claiming and settling a review", () => {
   it("claims a ready review exactly once and refuses every other status", async () => {
     const { freezeReview, claimReview, readReview } = await import("@/lib/site-reviews");
