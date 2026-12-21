@@ -6,7 +6,7 @@ vi.mock("@opennextjs/cloudflare", () => ({
 }));
 
 import { canonicalJson, semanticItemHash, sha256Hex } from "@/lib/ingest/canonical";
-import { IngestRateLimitError, dryRunBatch, reconcileBatch, runIngestBatchJob, runIngestMediaJob, submitBatch, type IngestJob } from "@/lib/ingest/runner";
+import { IngestRateLimitError, batchItemResult, dryRunBatch, reconcileBatch, runIngestBatchJob, runIngestMediaJob, submitBatch, type IngestJob } from "@/lib/ingest/runner";
 import { parseBatchEnvelope } from "@/lib/ingest/schema";
 import type { BatchMode } from "@/lib/ingest/types";
 import { readBatch, readBatchItems, readMediaRow } from "@/lib/ingest/store";
@@ -244,6 +244,7 @@ describe("ingestion batch worker", () => {
       listings: 1,
       withCover: 1,
       awaitingPhotos: 0,
+      unknownPlaceId: 0,
       withCoverByBasis: {
         usage: { developer_public: 0, developer_shared: 1, licensed: 0, own: 0 },
         capturedAt: { camera: 1, source_modified: 0, first_seen: 0 },
@@ -458,6 +459,41 @@ describe("ingestion batch worker", () => {
     await runBatch(String(posted.body.batchId));
     const row = world.siteMcp.listing("jade", "en")!;
     expect(row.data.last_activity_at).toBe("2026-12-15");
+  });
+
+  it("accepts unknown place_id with an unknown_place_id warning in receipts/run results and counts it in coverage", async () => {
+    await world.siteMcp.call("content_create", {
+      collection: "places",
+      slug: "tulum",
+      locale: "en",
+      status: "published",
+      data: { title: "Tulum", town_slug: "tulum", facts: { placeId: "place-tulum-01" } },
+    });
+    const known = baseItem({ externalId: "known-place", facts: baseFacts({ placeId: "place-tulum-01" }) });
+    const unknown = baseItem({ externalId: "unknown-place", facts: baseFacts({ placeId: "place-missing-01" }) });
+    const site = (await readSiteById(world.database, world.siteId))!;
+    const body = envelope("replace", [known, unknown]);
+    const receipts = await dryRunBatch(
+      world.database,
+      world.source,
+      site,
+      { mode: "replace", items: body.items as unknown[], sentAt: String(body.sentAt) },
+      await sha256Hex(canonicalJson(body)),
+      { caller: async () => world.siteMcp.call },
+    );
+    const receiptItems = receipts.items as Record<string, unknown>[];
+    expect(receiptItems[0]).toMatchObject({ externalId: "known-place", outcome: "accepted", warnings: [] });
+    expect(receiptItems[1]).toMatchObject({ externalId: "unknown-place", outcome: "accepted", warnings: ["unknown_place_id"] });
+
+    const posted = await submit("replace", [known, unknown]);
+    await runBatch(String(posted.body.batchId));
+    const rows = await readBatchItems(world.database, String(posted.body.batchId));
+    expect(batchItemResult(rows[0]!)).toMatchObject({ externalId: "known-place", outcome: "accepted", warnings: [] });
+    expect(batchItemResult(rows[1]!)).toMatchObject({ externalId: "unknown-place", outcome: "accepted", warnings: ["unknown_place_id"] });
+    const batch = (await readBatch(world.database, String(posted.body.batchId)))!;
+    expect(JSON.parse(batch.counts_json)).toMatchObject({ accepted: 2, coverage: { listings: 2, unknownPlaceId: 1 } });
+    // Any place_id is still written verbatim when accepted; no published places row is required.
+    expect(world.siteMcp.listing("unknown-place", "en")!.data.place_id).toBe("place-missing-01");
   });
 });
 

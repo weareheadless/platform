@@ -287,9 +287,14 @@ Field rules:
   sheetDate, sheetDateBasis, availability}`), null where unknown. An aggregate is never nulled
   merely because units have different dates.
 - `townSlug` is the place key; `neighbourhoodSlug` is nullable and scoped to that town.
-  `placeId` is the source's optional stable place identifier (written to the listing's shared
-  `place_id` field; null when the source has none), independent of `townSlug` and the site's
-  `places` rows. `locationPrecision` is `place | exact | none` (null only when the source states nothing).
+  `placeId` is the source's optional stable place identifier (written verbatim to the listing's
+  shared `place_id` field; null when the source has none), independent of `townSlug` and not a
+  required foreign key to the site's `places` rows. When non-null and no published `places` row
+  on the receiving site matches it (a row's `place_id`/`placeId`, `facts.placeId`/`facts.place_id`,
+  slug or `town_slug`), the item is still **accepted** with the per-item warning
+  `unknown_place_id` on its dry-run receipt and run item result, and counted in
+  `coverage.unknownPlaceId` (§4.5, §5); it is never rejected for that reason.
+  `locationPrecision` is `place | exact | none` (null only when the source states nothing).
   A place-level pin is allowed with `place`; any coordinates require an explicit
   `locationPrecision`; if `lat`/`lng` are present without one, the item is invalid rather than
   inferred. `none` requires null coordinates. An exact location is only what the source
@@ -404,11 +409,14 @@ against its current stored revision/hash per item and answers `200`:
 Batch status: `queued | processing | completed | partial | failed`. Counts cover `received`,
 `accepted`, `noop`, `stale`, `conflict`, `invalid`, `withdrawn`, `media_pending`,
 `media_failed`, plus a `coverage` block for accepted listings in the batch:
-`{ "listings": n, "withCover": n, "awaitingPhotos": n, "withCoverByBasis": { "usage": {
+`{ "listings": n, "withCover": n, "awaitingPhotos": n, "unknownPlaceId": n,
+"withCoverByBasis": { "usage": {
 "developer_public": n, "developer_shared": n, "licensed": n, "own": n }, "capturedAt": {
 "camera": n, "source_modified": n, "first_seen": n } } }`. `withCover` counts accepted listings
 whose cover media is attached; `awaitingPhotos` counts accepted listings with no eligible
-cover (including cover-index rejection, media pending/failed or no media); during processing
+cover (including cover-index rejection, media pending/failed or no media); `unknownPlaceId`
+counts accepted listings whose non-null `place_id` matched no published `places` row (the
+per-item `unknown_place_id` warning); during processing
 `media_pending` is tracked separately. Coverage counts covers by both bases (usage/rights basis
 and captured-at basis) so blocked and full-rule covers can be told apart. Display holds remain
 the front's decision: the platform stores and publishes the data; a consumer may hide a
@@ -425,6 +433,7 @@ Per-item result (cursor-paged, ordered by input index):
   "reason": null,
   "semanticHash": "…64 hex…",
   "writtenRevision": 12,
+  "warnings": [],
   "cms": { "listingId": "…", "rows": { "en": "…", "es": "…" } },
   "media": {
     "status": "complete",
@@ -436,6 +445,9 @@ Per-item result (cursor-paged, ordered by input index):
   "error": null
 }
 ```
+
+`warnings` is a per-item string array (`[]` when none); `unknown_place_id` is the non-fatal
+warning for an accepted item whose non-null `place_id` matched no published `places` row.
 
 Item outcomes: `accepted`, `noop` (same revision, same semantic hash), `stale` (older revision;
 reply carries current revision in `currentRevision`), `conflict` (same revision, different hash),
@@ -469,17 +481,19 @@ Receipts are:
   "siteId": "…", "source": "…", "mode": "replace", "bodyHash": "…",
   "items": [
     { "index": 0, "externalId": "jade", "outcome": "accepted", "wouldWriteRevision": 12,
-      "semanticHash": "…", "reason": null,
+      "semanticHash": "…", "reason": null, "warnings": [],
       "media": [ { "order": 0, "sha256": "…", "outcome": "accepted", "reason": null } ] },
     { "index": 1, "externalId": "old", "outcome": "stale", "wouldWriteRevision": null,
-      "reason": "current_revision:15" },
-    { "index": 2, "externalId": "bad", "outcome": "invalid", "reason": "lat_without_location_precision" }
+      "reason": "current_revision:15", "warnings": [] },
+    { "index": 2, "externalId": "bad", "outcome": "invalid", "reason": "lat_without_location_precision", "warnings": [] }
   ]
 }
 ```
 
 Outcomes are `accepted | noop | stale | conflict | invalid` (plus `withdrawn` for a tombstone
-that would be accepted), each with a reason. Dry run checks schema/field syntax, revision
+that would be accepted), each with a reason and a `warnings` array (`unknown_place_id` on an
+otherwise accepted item whose non-null `place_id` matched no published `places` row; the item
+still validates and would be accepted). Dry run checks schema/field syntax, revision
 comparison against current stored state, semantic hash equality, and for media only syntax,
 category/is_real_estate/kind allow rules, and whether the host is on the source's allow-list
 (and whether a direct-upload hash is referenced syntactically). It does **not** fetch media,
@@ -592,6 +606,12 @@ in the gallery repeater subfield because EmDash repeaters reject `json` subfield
 must `JSON.parse` that string (treat null/empty as absent) and read the structured copy from
 `cover_meta` or `construction_updates` when present. Captions and alt text come only from the
 source's vision step; missing translations stay null and are never inferred.
+**Per-locale cover localization:** each locale row's `cover` image value carries that row's
+locale `alt` and `caption` (from the same locale's source entry; `null`/absent when the source
+sent none, never a fallback to EN or to the media filename). `cover_meta` keeps both locales
+side by side as `alt: { en, es }` and `caption: { en, es }` (null for an untranslated locale).
+The shared EmDash media library record carries no alt/caption (ingestion `media_upload` omits
+them), so EmDash's provider normalization never fills a missing locale from another locale.
 
 **Freshness field `last_activity_at`:** the platform stores an indexed listing field
 `last_activity_at` = **max of `price_sheet_date_max` and the newest
@@ -787,7 +807,7 @@ when unknown — never `0`/empty):
 | Field | Type / validation | Purpose |
 | --- | --- | --- |
 | `source` | string, indexed | source key (e.g. `srv-content-platform`); identity is `(source, source_id)` per locale, with `slug` = source_id per locale. Existing `source_id` stays. |
-| `place_id` | string, shared | optional source place identifier from `facts.placeId` (null when none); not a foreign key to `places` |
+| `place_id` | string, shared | optional source place identifier from `facts.placeId` (null when none); written verbatim, not a required foreign key to `places`; a non-null value matching no published `places` row is accepted with warning `unknown_place_id` and counted in `coverage.unknownPlaceId` |
 | `neighbourhood_slug` | string, indexed | normalised neighbourhood within `town_slug`; nullable |
 | `location_precision` | select `place \| exact \| none`, indexed | precision of any coordinates; null only when no precision was supplied (then coordinates null/invalid) |
 | `availability` | select `available \| sold_out \| delivered`, indexed | listing-level evidenced availability only; `reserved`/`sold` exist only in `unit_inventory` and are invalid here; null unknown; never `withdrawn` (see lifecycle) |
@@ -826,14 +846,16 @@ with plain string fields).
   categories and `is_real_estate: true` are stored in the gallery; construction and floor plans
   are not in the gallery. `construction_updates` entries keep per-locale `caption: { en, es }`
   and `alt: { en, es }` (null where untranslated) beside the structured `usage_provenance`.
-- `cover` remains an `image` field holding the local media value (`provider`, `id`, `alt`,
-  `mimeType`, `filename`, `width`, `height`, `meta.storageKey`); its provenance/hash/alt in EN
-  and ES live in media metadata/evidence and gallery-equivalent fields (add a small
-  `cover_meta` JSON shared field: `{source_page, captured_at, captured_at_basis,
-  usage_provenance, content_hash, width, height, alt:{en,es}, category, is_real_estate, score,
-  rank}` if the front must read cover provenance from the collection; `source_page` stays
-  evidence-only and is never rendered). Only a `showroom | render | exterior` media entry can
-  be the cover.
+- `cover` is an `image` field, **translatable on `listings`** (schema sync flips an existing
+  shared field in place) so each locale row holds its own media value (`provider`, `id`, `alt`,
+  `caption`, `mimeType`, `filename`, `width`, `height`, `meta.storageKey`); `alt` and `caption`
+  are the current locale's values only (null/absent when the source sent none; no EN or
+  filename fallback). Its provenance/hash/alt/caption in EN and ES live in `cover_meta` JSON
+  shared field: `{source_page, captured_at, captured_at_basis,
+  usage_provenance, content_hash, width, height, alt:{en,es}, caption:{en,es}, category,
+  is_real_estate, score, rank}` (the front reads cover provenance from the collection;
+  `source_page` stays evidence-only and is never rendered). Only a `showroom | render |
+  exterior` media entry can be the cover.
 
 **Indexes to add** (through `schema-sync` / new seed): `source`, `neighbourhood_slug`,
 `location_precision`, `availability`, `withdrawn`, `price_sheet_date_min`,
@@ -919,7 +941,10 @@ tenant, and a second credential **not** allowed for it. Delete the throwaway sit
    captured_at_basis and category and references in `construction_updates`;
    `last_activity_at` advances on a new price date or newer construction date with
    `camera`/`source_modified` basis only, never `first_seen`; EN/ES captions/alt only from
-   source (Spanish may be null, no inference/translation); batch coverage counts
+   source (Spanish may be null, no inference/translation, never EN/filename fallback on the
+   cover; `cover_meta` holds bilingual alt and caption); a place_id matching no published
+   `places` row still accepts with per-item warning `unknown_place_id` and counts in
+   `coverage.unknownPlaceId`; batch coverage counts
    `withCover`/`awaitingPhotos` and per-basis cover counts so blocked and full-rule covers are
    told apart; direct upload intake bytes live in the receiving site's R2, not a shared
    platform bucket.

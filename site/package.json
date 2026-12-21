@@ -8,7 +8,7 @@
     "seed": "seed/seed.json"
   },
   "scripts": {
-    "test": "node --experimental-transform-types --test --test-concurrency=1 tests/schema-allowlist.test.cjs tests/schema-sync.test.cjs tests/content-v2.test.cjs tests/real-estate-content.test.cjs tests/date-field-validation.test.cjs tests/form-idempotency.test.cjs tests/locale-kit.test.cjs tests/platform-assets.test.cjs tests/withdrawn-gate.test.cjs tests/withdrawal-merge.test.cjs",
+    "test": "node --experimental-transform-types --test --test-concurrency=1 tests/schema-allowlist.test.cjs tests/schema-sync.test.cjs tests/content-v2.test.cjs tests/real-estate-content.test.cjs tests/date-field-validation.test.cjs tests/form-idempotency.test.cjs tests/locale-kit.test.cjs tests/platform-assets.test.cjs tests/withdrawn-gate.test.cjs tests/withdrawal-merge.test.cjs tests/cover-localization.test.cjs",
     "dev": "astro dev",
     "build": "node scripts/compose-seed.mjs && astro build",
     "preview": "astro preview",

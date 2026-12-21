@@ -31,11 +31,12 @@ that touches it. Do not edit it by hand: `npm run docs:extract` rewrites it and
 | `feed_stories` | 5 | [`0020_feed.sql`](../../migrations/0020_feed.sql) |
 | `hub_runs` | 10 | [`0018_hub_runs.sql`](../../migrations/0018_hub_runs.sql) |
 | `idea_runs` | 15 | [`0021_idea_runs.sql`](../../migrations/0021_idea_runs.sql), [`0022_idea_runs_question.sql`](../../migrations/0022_idea_runs_question.sql), [`0023_autopilot_verify.sql`](../../migrations/0023_autopilot_verify.sql) |
-| `ingest_batch_items` | 18 | [`0065_ingest_api.sql`](../../migrations/0065_ingest_api.sql) |
+| `ingest_batch_items` | 19 | [`0065_ingest_api.sql`](../../migrations/0065_ingest_api.sql), [`0067_ingest_warnings.sql`](../../migrations/0067_ingest_warnings.sql) |
 | `ingest_batches` | 16 | [`0065_ingest_api.sql`](../../migrations/0065_ingest_api.sql) |
 | `ingest_events` | 13 | [`0065_ingest_api.sql`](../../migrations/0065_ingest_api.sql) |
 | `ingest_media` | 25 | [`0065_ingest_api.sql`](../../migrations/0065_ingest_api.sql) |
 | `ingest_records` | 15 | [`0065_ingest_api.sql`](../../migrations/0065_ingest_api.sql) |
+| `ingest_site_deletions` | 3 | [`0066_ingest_retention.sql`](../../migrations/0066_ingest_retention.sql) |
 | `ingest_sources` | 8 | [`0065_ingest_api.sql`](../../migrations/0065_ingest_api.sql) |
 | `instruction_revisions` | 6 | [`0001_init.sql`](../../migrations/0001_init.sql) |
 | `intake_messages` | 5 | [`0026_business_profiles.sql`](../../migrations/0026_business_profiles.sql) |
@@ -120,10 +121,13 @@ collections (EmDash `ec_*` tables) come from the shared seed `site/seed/base.jso
 data. The step-11 listings additions (`source`, `neighbourhood_slug`, `location_precision`,
 `availability`, `withdrawn`, `withdrawn_at`, `replacement_source_id`, `price_sheet_date_min/max`,
 `price_date_basis`, `unit_inventory`, `notices`, `construction_updates`, `last_activity_at`,
-`cover_meta`; `gallery` metadata subfields; `delivery_status: delivered`; deprecated
+`cover_meta`; `cover` translatable so each locale row's image value has its own alt/caption;
+`gallery` metadata subfields; `delivery_status: delivered`; deprecated
 `price_sheet_date` kept equal to `price_sheet_date_max`) ship there. `syncSchema` also widens an
 existing select's options (e.g. `delivery_status: delivered`) and an existing repeater's
-subfields (the gallery metadata) additively, keeping existing choices/subfields. When `withdrawn`
+subfields (the gallery metadata) additively, keeping existing choices/subfields, and flips an
+existing shared `listings.cover` field to translatable in place. `ingest_batch_items` carries
+per-item `warnings_json` (for example the non-fatal `unknown_place_id` warning). When `withdrawn`
 is added to an existing `listings` table, the sync sets existing rows to false (`0`); fresh sites
 and inserts carry the boolean explicitly. The platform's own ingestion tables (`ingest_sources`,
 `ingest_batches`, `ingest_batch_items`, `ingest_records`, `ingest_events`, `ingest_media`,

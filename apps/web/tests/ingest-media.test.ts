@@ -221,11 +221,16 @@ describe("media classification, provenance and coverage", () => {
     expect((en.data.construction_updates as Record<string, unknown>[]).map((entry) => entry.category)).toEqual(["construction"]);
     // Floor plan and construction bytes still joined the media library.
     expect(world.siteMcp.media.size).toBe(4);
-    // Spanish null alt/caption stays null (no inference/translation).
+    // Spanish null alt/caption stays null (no inference/translation, no filename/EN fallback).
     const es = world.siteMcp.listing("jade", "es")!;
     const esGallery = es.data.gallery as Record<string, unknown>[];
     expect(esGallery[0]).toMatchObject({ alt: null, caption: null });
-    expect(es.data.cover_meta).toMatchObject({ alt: { en: "Showroom", es: null } });
+    expect(esGallery[0]!.image).toMatchObject({ alt: null, caption: null });
+    expect(es.data.cover).toMatchObject({ alt: null, caption: null });
+    expect(es.data.cover_meta).toMatchObject({
+      alt: { en: "Showroom", es: null },
+      caption: { en: "Showroom caption", es: null },
+    });
   });
 
   it("records cover-index rejection, awaiting-photo coverage and per-basis cover counts", async () => {
@@ -255,6 +260,7 @@ describe("media classification, provenance and coverage", () => {
       listings: 1,
       withCover: 1,
       awaitingPhotos: 0,
+      unknownPlaceId: 0,
       withCoverByBasis: {
         usage: { developer_public: 1, developer_shared: 0, licensed: 0, own: 0 },
         capturedAt: { camera: 0, source_modified: 0, first_seen: 1 },

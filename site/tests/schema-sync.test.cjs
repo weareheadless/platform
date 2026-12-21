@@ -183,10 +183,10 @@ test("engine schema sync on a local D1 adds new template collections/fields, pre
 		for (const slug of ["financing_plan", "unit_types"]) {
 			assert.equal(listings.fields.find((field) => field.slug === slug)?.translatable, true, `listings.${slug} is translatable`);
 		}
-		for (const slug of ["title", "summary", "brief", "memo", "verdict", "rating", "gallery"]) {
+		for (const slug of ["title", "summary", "brief", "memo", "verdict", "rating", "gallery", "cover"]) {
 			assert.equal(listings.fields.find((field) => field.slug === slug)?.translatable, true, `listings.${slug} is translatable`);
 		}
-		for (const slug of ["source_id", "town_slug", "neighbourhood", "place_id", "lat", "lng", "price_from", "price_to", "currency", "price_sheet_date", "bedrooms_min", "delivery_status", "freshness_as_of", "updated_from_source_at", "cover"]) {
+		for (const slug of ["source_id", "town_slug", "neighbourhood", "place_id", "lat", "lng", "price_from", "price_to", "currency", "price_sheet_date", "bedrooms_min", "delivery_status", "freshness_as_of", "updated_from_source_at"]) {
 			assert.equal(listings.fields.find((field) => field.slug === slug)?.translatable, false, `listings.${slug} is not translatable`);
 		}
 		const places = await registry.getCollectionWithFields("places");
@@ -281,6 +281,8 @@ test("engine schema sync upgrades an existing listings collection additively, de
 	];
 	const oldDelivery = oldListings.fields.find((field) => field.slug === "delivery_status");
 	oldDelivery.validation.options = ["ready", "under_construction", "presale", "unknown"];
+	// Before this follow-up the listing cover was a shared (non-translatable) field.
+	oldListings.fields.find((field) => field.slug === "cover").translatable = false;
 	oldListings.fields.find((field) => field.slug === "price_sheet_date").label = "Price sheet date";
 	// Before step 11's date-only change that field was a datetime; the sync retypes it in place.
 	oldListings.fields.find((field) => field.slug === "price_sheet_date").type = "datetime";
@@ -316,10 +318,12 @@ test("engine schema sync upgrades an existing listings collection additively, de
 		const first = await syncSchema(db, seed);
 		for (const slug of NEW_LISTING_FIELDS) assert.equal(first.addedFields.includes(`listings.${slug}`), true, `listings.${slug} should be added`);
 		assert.deepEqual(first.retypedFields, ["listings.price_sheet_date"], "existing price_sheet_date datetime becomes a date string in place");
+		assert.deepEqual(first.translatableFields, ["listings.cover"], "existing shared listings.cover becomes translatable in place");
 		assert.deepEqual(first.widened.filter((entry) => entry.startsWith("listings.delivery_status: +delivered")), ["listings.delivery_status: +delivered"]);
 		assert.equal([...first.widened].some((entry) => entry.startsWith("listings.gallery: +") && entry.includes("captured_at_basis")), true, "gallery gains the media metadata subfields");
 		const after = await registry.getCollectionWithFields("listings");
 		assert.equal(after.fields.length, 57);
+		assert.equal(after.fields.find((field) => field.slug === "cover")?.translatable, true, "listings.cover becomes translatable");
 		for (const slug of ["source", "neighbourhood_slug", "location_precision", "availability", "withdrawn", "price_sheet_date_min", "price_sheet_date_max", "last_activity_at"]) {
 			assert.equal(after.fields.find((field) => field.slug === slug)?.indexed, true, `listings.${slug} should be indexed`);
 		}
@@ -349,6 +353,7 @@ test("engine schema sync upgrades an existing listings collection additively, de
 		assert.deepEqual(second.widened, []);
 		assert.deepEqual(second.retypedFields, []);
 		assert.deepEqual(second.constrainedFields, []);
+		assert.deepEqual(second.translatableFields, []);
 		assert.equal((await d1.prepare("SELECT COUNT(*) AS n FROM ec_listings").first()).n, 1);
 
 		// A site on the temporary throwaway workaround (fields were plain strings with no
@@ -372,6 +377,7 @@ test("engine schema sync upgrades an existing listings collection additively, de
 		const fourth = await syncSchema(db, seed);
 		assert.deepEqual(fourth.constrainedFields, []);
 		assert.deepEqual(fourth.retypedFields, []);
+		assert.deepEqual(fourth.translatableFields, []);
 	} finally {
 		await mf.dispose();
 	}

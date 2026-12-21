@@ -46,6 +46,7 @@ export type BatchItemRow = {
   cms_json: string | null;
   media_json: string | null;
   coverage_json: string | null;
+  warnings_json: string | null;
   error: string | null;
   retry_count: number;
   created_at: string;
@@ -113,6 +114,15 @@ export function parseJson<T>(text: string | null | undefined, fallback: T): T {
 
 export function parseBatchCounts(row: Pick<BatchRow, "counts_json">): BatchCountsJson {
   const raw = parseJson<Partial<BatchCountsJson>>(row.counts_json, {});
+  const coverage = raw.coverage
+    ? { ...raw.coverage, unknownPlaceId: raw.coverage.unknownPlaceId ?? 0 }
+    : {
+        listings: 0,
+        withCover: 0,
+        awaitingPhotos: 0,
+        unknownPlaceId: 0,
+        withCoverByBasis: { usage: emptyCoverageCounts(), capturedAt: emptyCaptureCounts() },
+      };
   return {
     received: raw.received ?? 0,
     accepted: raw.accepted ?? 0,
@@ -123,12 +133,7 @@ export function parseBatchCounts(row: Pick<BatchRow, "counts_json">): BatchCount
     withdrawn: raw.withdrawn ?? 0,
     media_pending: raw.media_pending ?? 0,
     media_failed: raw.media_failed ?? 0,
-    coverage: raw.coverage ?? {
-      listings: 0,
-      withCover: 0,
-      awaitingPhotos: 0,
-      withCoverByBasis: { usage: emptyCoverageCounts(), capturedAt: emptyCaptureCounts() },
-    },
+    coverage,
   };
 }
 
@@ -257,6 +262,7 @@ export type BatchItemWrite = {
   cms?: unknown;
   media?: ItemMediaResult | null;
   coverage?: unknown;
+  warnings?: string[] | null;
   error?: string | null;
   nowMs?: number;
 };
@@ -268,8 +274,8 @@ export async function upsertBatchItem(database: D1Database, item: BatchItemWrite
       `INSERT INTO ingest_batch_items
          (batch_id, item_index, external_id, revision, semantic_hash, content_hash, outcome, reason,
           written_revision, current_revision, current_semantic_hash, cms_json, media_json,
-          coverage_json, error, retry_count, created_at, updated_at)
-       VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, 0, ?16, ?16)
+          coverage_json, warnings_json, error, retry_count, created_at, updated_at)
+       VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, 0, ?17, ?17)
        ON CONFLICT(batch_id, item_index) DO UPDATE SET
          external_id = excluded.external_id,
          revision = excluded.revision,
@@ -283,6 +289,7 @@ export async function upsertBatchItem(database: D1Database, item: BatchItemWrite
          cms_json = excluded.cms_json,
          media_json = excluded.media_json,
          coverage_json = excluded.coverage_json,
+         warnings_json = excluded.warnings_json,
          error = excluded.error,
          updated_at = excluded.updated_at`,
     )
@@ -301,6 +308,7 @@ export async function upsertBatchItem(database: D1Database, item: BatchItemWrite
       item.cms === undefined ? null : JSON.stringify(item.cms),
       item.media === undefined || item.media === null ? null : JSON.stringify(item.media),
       item.coverage === undefined ? null : JSON.stringify(item.coverage),
+      item.warnings === undefined || item.warnings === null ? null : JSON.stringify(item.warnings),
       item.error ?? null,
       now,
     )
@@ -720,6 +728,7 @@ export async function refreshBatchCounts(
       listings: 0,
       withCover: 0,
       awaitingPhotos: 0,
+      unknownPlaceId: 0,
       withCoverByBasis: { usage: emptyCoverageCounts(), capturedAt: emptyCaptureCounts() },
     },
   };
@@ -741,6 +750,8 @@ export async function refreshBatchCounts(
       if (media?.status === "pending" || media?.status === "partial") counts.media_pending += 1;
       if (media?.status === "failed") counts.media_failed += 1;
       counts.coverage.listings += 1;
+      const warnings = parseJson<string[]>(item.warnings_json, []);
+      if (warnings.includes("unknown_place_id")) counts.coverage.unknownPlaceId += 1;
       const cov = parseJson<{
         withCover?: boolean;
         usageBasis?: keyof typeof counts.coverage.withCoverByBasis.usage;

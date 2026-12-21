@@ -119,12 +119,13 @@ describe("site MCP transport and write path", () => {
       sha256: "a".repeat(64),
       url: "https://static.casamigo.net/property-images/jade/fachada-jade.webp",
       mime: "image/webp",
-      alt: "Jade facade",
-      caption: "Fachada",
     });
     expect(uploaded).toMatchObject({ mediaId: expect.stringMatching(/^media-/), storageKey: expect.stringMatching(/\.webp$/), filename: "fachada-jade.webp", mime: "image/webp" });
     const uploadCall = calls.find((call) => call.name === "media_upload")!;
-    expect(uploadCall.args).toMatchObject({ filename: "fachada-jade.webp", contentType: "image/webp", alt: "Jade facade", caption: "Fachada" });
+    expect(uploadCall.args).toMatchObject({ filename: "fachada-jade.webp", contentType: "image/webp" });
+    // Localized alt/caption belong on each listing row, never the shared media library record.
+    expect(uploadCall.args).not.toHaveProperty("alt");
+    expect(uploadCall.args).not.toHaveProperty("caption");
     expect(new TextDecoder().decode(new Uint8Array(Buffer.from(String(uploadCall.args.base64), "base64")))).toBe("image-bytes");
 
     // MCP errors carry the stable EmDash code.
@@ -199,6 +200,40 @@ describe("site MCP transport and write path", () => {
           alt: { en: "Jade under construction", es: "Jade en construcción" },
         }),
       ],
+    });
+  });
+
+  it("localizes cover alt/caption per locale and keeps both values in cover_meta", () => {
+    const sha = "b".repeat(64);
+    const row = { mediaId: "media-1", storageKey: "media-1.webp", mime: "image/webp", filename: "fachada.webp", width: 1800, height: 1200 };
+    const state = buildReplaceState(parseItem(baseItem({ media: [mediaEntry(sha)], coverIndex: 0 }), "replace"));
+    const en = buildMediaFields(state, { mediaAllowHosts: ["static.casamigo.net"] }, { [sha]: row }, "en");
+    const es = buildMediaFields(state, { mediaAllowHosts: ["static.casamigo.net"] }, { [sha]: row }, "es");
+    expect(en.cover).toMatchObject({ alt: "Jade facade", caption: "Facade" });
+    expect(es.cover).toMatchObject({ alt: "Fachada de Jade", caption: "Fachada" });
+    expect(en.coverMeta).toMatchObject({
+      alt: { en: "Jade facade", es: "Fachada de Jade" },
+      caption: { en: "Facade", es: "Fachada" },
+    });
+    expect(es.coverMeta).toMatchObject({
+      alt: { en: "Jade facade", es: "Fachada de Jade" },
+      caption: { en: "Facade", es: "Fachada" },
+    });
+
+    const nullEs = buildReplaceState(
+      parseItem(
+        baseItem({
+          media: [mediaEntry(sha, { alt: { en: "Jade facade", es: null }, caption: { en: "Facade", es: null } })],
+          coverIndex: 0,
+        }),
+        "replace",
+      ),
+    );
+    const esNull = buildMediaFields(nullEs, { mediaAllowHosts: ["static.casamigo.net"] }, { [sha]: row }, "es");
+    expect(esNull.cover).toMatchObject({ alt: null, caption: null });
+    expect(esNull.coverMeta).toMatchObject({
+      alt: { en: "Jade facade", es: null },
+      caption: { en: "Facade", es: null },
     });
   });
 });

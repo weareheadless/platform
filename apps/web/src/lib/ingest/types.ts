@@ -150,6 +150,7 @@ export type Coverage = {
   listings: number;
   withCover: number;
   awaitingPhotos: number;
+  unknownPlaceId: number;
   withCoverByBasis: CoverageBasis;
 };
 

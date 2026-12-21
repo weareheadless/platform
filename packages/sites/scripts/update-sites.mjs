@@ -95,6 +95,7 @@ for (const { siteId, placement, ownWorker } of sites) {
 			...((sync?.indexedFields ?? []).map((field) => `indexed ${field}`)),
 			...((sync?.retypedFields ?? []).map((field) => `retyped ${field}`)),
 			...((sync?.constrainedFields ?? []).map((field) => `constrained ${field}`)),
+			...((sync?.translatableFields ?? []).map((field) => `translatable ${field}`)),
 			...(sync?.widened ?? []),
 		].filter(Boolean);
 		console.log(`  ${siteId}: updated${front ? ` (front ${front})` : ""} in ${((Date.now() - started) / 1000).toFixed(1)} s; added: ${added.join("; ") || "nothing"}`);

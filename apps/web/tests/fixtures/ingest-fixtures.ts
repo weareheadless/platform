@@ -106,6 +106,7 @@ export class FakeSiteMcp {
   call: CallTool = async (name, args) => {
     this.calls.push({ name, args: JSON.parse(JSON.stringify(args)) });
     if (name === "content_get") return this.contentGet(args);
+    if (name === "content_list") return this.contentList(args);
     if (name === "content_create") return this.contentCreate(args);
     if (name === "content_update") return this.contentUpdate(args);
     if (name === "media_upload") return this.mediaUpload(args);
@@ -130,6 +131,18 @@ export class FakeSiteMcp {
     const item = this.item(String(args.collection), String(args.id), typeof args.locale === "string" ? args.locale : undefined);
     if (!item) return this.error("NOT_FOUND", `Content item not found: ${String(args.id)}`);
     return { item: { ...item, data: { ...item.data } }, _rev: item._rev };
+  }
+
+  private contentList(args: Record<string, unknown>): unknown {
+    const collection = String(args.collection);
+    const status = typeof args.status === "string" ? args.status : null;
+    const locale = typeof args.locale === "string" ? args.locale : null;
+    const limit = typeof args.limit === "number" ? args.limit : 50;
+    const items = [...this.items.values()]
+      .filter((item) => item.collection === collection && (!status || item.status === status) && (!locale || item.locale === locale))
+      .slice(0, limit)
+      .map((item) => ({ id: item.id, slug: item.slug, locale: item.locale, status: item.status, data: { ...item.data } }));
+    return { items, total: items.length };
   }
 
   private contentCreate(args: Record<string, unknown>): unknown {

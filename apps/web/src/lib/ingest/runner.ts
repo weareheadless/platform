@@ -24,6 +24,8 @@ import {
 } from "./schema";
 import {
   callerForSite,
+  loadSitePlaceIdentifiers,
+  UNKNOWN_PLACE_ID_WARNING,
   uploadMediaToSite,
   writeListingToSite,
   type CallTool,
@@ -172,6 +174,7 @@ export function batchItemResult(row: BatchItemRow): Record<string, unknown> {
     ...(row.current_semantic_hash !== null ? { currentSemanticHash: row.current_semantic_hash } : {}),
     cms: parseJson<unknown>(row.cms_json, null),
     media: parseJson<unknown>(row.media_json, null),
+    warnings: parseJson<string[]>(row.warnings_json, []),
     error: row.error,
   };
 }
@@ -347,8 +350,32 @@ export type DryRunReceipt = {
   wouldWriteRevision: number | null;
   semanticHash: string | null;
   reason: string | null;
+  warnings: string[];
   media: { order: number; sha256: string; outcome: "accepted" | "rejected"; reason: string | null }[];
 };
+
+function cachedPlaceIndex(getCall: () => Promise<CallTool>): () => Promise<Set<string> | null> {
+  let pending: Promise<Set<string> | null> | null = null;
+  return () => {
+    if (!pending) {
+      pending = getCall()
+        .then((call) => loadSitePlaceIdentifiers(call))
+        .catch(() => null);
+    }
+    return pending;
+  };
+}
+
+async function placeIdWarnings(
+  state: ListingState,
+  placeIndex: () => Promise<Set<string> | null>,
+): Promise<string[]> {
+  const placeId = state.facts.placeId;
+  if (typeof placeId !== "string" || !placeId.trim()) return [];
+  const identifiers = await placeIndex();
+  if (identifiers === null) return [];
+  return identifiers.has(placeId.trim()) ? [] : [UNKNOWN_PLACE_ID_WARNING];
+}
 
 function metadataOfRaw(raw: unknown): { externalId: string; revision: number } {
   if (!isRecord(raw)) return { externalId: "", revision: 0 };
@@ -382,9 +409,11 @@ export async function dryRunBatch(
   site: SiteRow,
   envelope: { mode: BatchMode; items: unknown[]; sentAt: string },
   bodyHash: string,
+  deps: Pick<RunnerDeps, "caller"> = {},
 ): Promise<Record<string, unknown>> {
   const mode = envelope.mode as Exclude<BatchMode, "reconcile">;
   const receipts: DryRunReceipt[] = [];
+  const placeIndex = cachedPlaceIndex(() => callerFor(database, site, deps as RunnerDeps));
   for (const [index, raw] of envelope.items.entries()) {
     const meta = metadataOfRaw(raw);
     try {
@@ -393,7 +422,7 @@ export async function dryRunBatch(
       const current = await getCurrentRecord(database, site.id, source.source, parsed.externalId);
       if (parsed.tombstone) {
         if (!current) {
-          receipts.push({ index, externalId: parsed.externalId, outcome: "invalid", wouldWriteRevision: null, semanticHash, reason: "item_not_found", media: [] });
+          receipts.push({ index, externalId: parsed.externalId, outcome: "invalid", wouldWriteRevision: null, semanticHash, reason: "item_not_found", warnings: [], media: [] });
           continue;
         }
         const receipt = compareRevision(parsed.revision, semanticHash, current, "withdrawn");
@@ -404,6 +433,7 @@ export async function dryRunBatch(
           wouldWriteRevision: receipt.outcome === "accepted" ? parsed.revision : null,
           semanticHash,
           reason: receipt.reason,
+          warnings: [],
           media: [],
         });
         continue;
@@ -411,15 +441,16 @@ export async function dryRunBatch(
       const currentState = current ? stateOfRecord(current) : null;
       const state = mode === "patch" ? mergePatchState(currentState, parsed) : buildReplaceState(parsed);
       if (mode === "patch" && !current) {
-        receipts.push({ index, externalId: parsed.externalId, outcome: "invalid", wouldWriteRevision: null, semanticHash, reason: "item_not_found", media: [] });
+        receipts.push({ index, externalId: parsed.externalId, outcome: "invalid", wouldWriteRevision: null, semanticHash, reason: "item_not_found", warnings: [], media: [] });
         continue;
       }
       const titleError = titleProblem(state, current ? cmsRowsOfRecord(current) : null);
       if (titleError) {
-        receipts.push({ index, externalId: parsed.externalId, outcome: "invalid", wouldWriteRevision: null, semanticHash, reason: titleError, media: [] });
+        receipts.push({ index, externalId: parsed.externalId, outcome: "invalid", wouldWriteRevision: null, semanticHash, reason: titleError, warnings: [], media: [] });
         continue;
       }
       const comparison = compareRevision(parsed.revision, semanticHash, current);
+      const warnings = comparison.outcome === "accepted" ? await placeIdWarnings(state, placeIndex) : [];
       receipts.push({
         index,
         externalId: parsed.externalId,
@@ -427,6 +458,7 @@ export async function dryRunBatch(
         wouldWriteRevision: comparison.outcome === "accepted" ? parsed.revision : null,
         semanticHash,
         reason: comparison.reason,
+        warnings,
         media: mediaReceipts(state, source),
       });
     } catch (error) {
@@ -438,6 +470,7 @@ export async function dryRunBatch(
         wouldWriteRevision: null,
         semanticHash: null,
         reason,
+        warnings: [],
         media: [],
       });
     }
@@ -617,7 +650,7 @@ export async function submitBatch(context: SubmitContext): Promise<{ status: num
     if (!checkDryRunRate(source.source, nowMs)) {
       return { status: 429, body: { error: "dry_run_rate_limited", retryAfter: 60 } };
     }
-    const receipts = await dryRunBatch(database, source, site, envelope, bodyHash);
+    const receipts = await dryRunBatch(database, source, site, envelope, bodyHash, deps);
     return { status: 200, body: receipts };
   }
   const existing = await findBatchByKey(database, site.id, source.source, envelope.mode, bodyHash);
@@ -654,6 +687,7 @@ export async function submitBatch(context: SubmitContext): Promise<{ status: num
         listings: 0,
         withCover: 0,
         awaitingPhotos: 0,
+        unknownPlaceId: 0,
         withCoverByBasis: { usage: emptyCoverageCounts(), capturedAt: emptyCaptureCounts() },
       },
     }),
@@ -791,6 +825,7 @@ export async function runIngestBatchJob(
       if (!call) call = await callerFor(database, site, deps);
       return call;
     };
+    const placeIndex = cachedPlaceIndex(getCall);
 
     for (const [index, raw] of envelope.items.entries()) {
       if (existing.has(index)) continue;
@@ -1110,6 +1145,7 @@ export async function runIngestBatchJob(
             }
           : { replacementSourceId: state.replacementSourceId },
       });
+      const warnings = await placeIdWarnings(state, placeIndex);
       await upsertBatchItem(database, {
         batchId,
         index,
@@ -1119,6 +1155,7 @@ export async function runIngestBatchJob(
         contentHash,
         outcome: "accepted",
         reason: prepared.cover.coverReason,
+        warnings,
         writtenRevision: parsed.revision,
         currentRevision: current?.revision ?? null,
         currentSemanticHash: current?.semantic_hash ?? null,
@@ -1343,8 +1380,6 @@ export async function runIngestMediaJob(
           sha256: entry.sha256,
           url: entry.url,
           mime: actualMime,
-          alt: entry.alt.en ?? entry.alt.es ?? null,
-          caption: entry.caption.en ?? entry.caption.es ?? null,
         });
         await markMediaUploaded(database, job.siteId, source.source, entry.sha256, {
           mediaId: uploaded.mediaId,

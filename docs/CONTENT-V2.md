@@ -269,14 +269,15 @@ these scalar fields indexed in `site/seed/base.json`:
 `site/seed/base.json` carries four generic real-estate collections next to `products`: the same
 definition on every site, hidden from the content manager and non-routable, empty where unused:
 
-- `listings` — a structured property, unit or offer. Text (`title`, `summary`, `brief`, `memo`,
-  `verdict`, `rating`, `gallery`, `financing_plan`, `unit_types`) is translatable; identity,
-  coordinates, numbers, dates, price and fact payloads (`source_id`, `town`, `town_slug`,
-  `neighbourhood`, `place_id`, `lat`, `lng`, `price_*`, `currency`, `size_m2_*`, `lot_area_m2_*`,
-  `bedrooms_*`, `bathrooms`, `property_types`, `delivery_*`, `freshness*`,
-  `price_per_sqm`, `price_history`, `construction`, `amenities`, `pois`, `cover`,
-  `updated_from_source_at`) are shared across locales. `source_id` is indexed and `slug` is the
-  external id in each locale.
+- `listings` — a structured property, unit or offer. Text and per-locale values (`title`,
+  `summary`, `brief`, `memo`, `verdict`, `rating`, `gallery`, `cover`, `financing_plan`,
+  `unit_types`) are translatable — `cover` is translatable because its image value carries the
+  locale's `alt`/`caption`; identity, coordinates, numbers, dates, price and fact payloads
+  (`source_id`, `town`, `town_slug`, `neighbourhood`, `place_id`, `lat`, `lng`, `price_*`,
+  `currency`, `size_m2_*`, `lot_area_m2_*`, `bedrooms_*`, `bathrooms`, `property_types`,
+  `delivery_*`, `freshness*`, `price_per_sqm`, `price_history`, `construction`, `amenities`,
+  `pois`, `updated_from_source_at`) are shared across locales. `source_id` is indexed and `slug`
+  is the external id in each locale.
 
   Field shapes added for facts a source may state (all optional; an unknown value is `null`,
   never `0` and never an empty string):
@@ -296,7 +297,7 @@ definition on every site, hidden from the content manager and non-routable, empt
   | field | type | meaning |
   | --- | --- | --- |
   | `source` | string, shared, indexed | source key; identity is `(source, source_id)` with `slug` = external id per locale |
-  | `place_id` | string, shared | optional source place identifier (`facts.placeId`); null when none; not a foreign key to `places` |
+  | `place_id` | string, shared | optional source place identifier (`facts.placeId`); null when none; written verbatim, not a required foreign key to `places`; a non-null value matching no published `places` row still accepts with warning `unknown_place_id` (counted in `coverage.unknownPlaceId` on the ingest batch) |
   | `neighbourhood_slug` | string, shared, indexed | normalised neighbourhood within `town_slug` |
   | `location_precision` | select, shared, indexed: `place \| exact \| none` | precision of any supplied coordinates |
   | `availability` | select, shared, indexed: `available \| sold_out \| delivered` | listing-level evidenced availability; `reserved`/`sold` exist only in `unit_inventory`; never `withdrawn` |
@@ -309,7 +310,7 @@ definition on every site, hidden from the content manager and non-routable, empt
   | `notices` | json, translatable | source-stated notices per locale |
   | `construction_updates` | json, shared | ordered construction update references with `captured_at`, `captured_at_basis`, category `construction`, per-locale `caption: { en, es }` and `alt: { en, es }`, media identity and structured `usage_provenance`; outside gallery/cover |
   | `last_activity_at` | string with validation pattern `^[0-9]{4}-[0-9]{2}-[0-9]{2}$` (`YYYY-MM-DD`), shared, indexed | max of `price_sheet_date_max` and the date part of the newest construction update `captured_at` whose `captured_at_basis` is `camera` or `source_modified`; `updated_from_source_at` and `first_seen` do not count |
-  | `cover_meta` | json, shared | cover provenance/classification/alt metadata (incl. `captured_at_basis` and structured `usage_provenance`) |
+  | `cover_meta` | json, shared | cover provenance/classification metadata: `alt: { en, es }`, `caption: { en, es }`, `captured_at_basis` and structured `usage_provenance`; each locale row's `cover` image `alt`/`caption` are that locale's values (null when the source sent none, never EN/filename fallback) |
 
   `price_sheet_date` is **deprecated** and kept equal to `price_sheet_date_max` for existing
   readers; it is a plain string with **no** pattern so legacy ISO timestamp values on existing
@@ -325,7 +326,9 @@ definition on every site, hidden from the content manager and non-routable, empt
   consumers **must `JSON.parse`** that string (treat null/empty as absent). The top-level JSON
   fields (`cover_meta`, `construction_updates`) hold the same record structured.
   `syncSiteSchema` widens the existing `delivery_status` options and `gallery` subfields on
-  existing sites additively, keeping anything already there.
+  existing sites additively, keeping anything already there. It also flips an existing shared
+  `listings.cover` field to translatable (existing stored values stay; EmDash then keeps each
+  locale's cover value instead of copying/syncing it across translations).
 - `places` — a town or area; prose (`title`, `summary`) is translatable, `town_slug`, `facts`,
   `bounds` and `cover` are shared.
 - `signals` — a dated event (price change, inventory, promotion, construction milestone);

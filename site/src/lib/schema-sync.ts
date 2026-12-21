@@ -34,6 +34,8 @@ export type SyncSchemaResult = {
 	retypedFields: string[];
 	/** Existing string fields whose template validation pattern was missing or different. */
 	constrainedFields: string[];
+	/** Existing shared fields the template now marks translatable (for example a listing cover whose alt/caption are per locale). */
+	translatableFields: string[];
 };
 
 export async function syncSchema(db: Parameters<typeof applySeed>[0], seed: SeedFile): Promise<SyncSchemaResult> {
@@ -165,6 +167,25 @@ export async function syncSchema(db: Parameters<typeof applySeed>[0], seed: Seed
 		}
 	}
 
+	// Existing fields the template now marks translatable (for example `listings.cover`: its
+	// image value carries per-locale alt/caption, so EmDash must not inherit/sync it across
+	// translations). Marking a shared field translatable is additive: existing column values
+	// stay as they are and future writes can differ per locale; never the reverse.
+	const translatableFields: string[] = [];
+	for (const collection of seed.collections ?? []) {
+		if (!before.has(collection.slug)) continue;
+		const current = await registry.getCollectionWithFields(collection.slug).catch(() => null);
+		if (!current) continue;
+		const fields = new Map((current.fields ?? []).map((field) => [field.slug, field]));
+		for (const field of collection.fields ?? []) {
+			if ((field as { translatable?: boolean }).translatable !== true) continue;
+			const existing = fields.get(field.slug);
+			if (!existing || existing.translatable) continue;
+			await registry.updateField(collection.slug, field.slug, { translatable: true });
+			translatableFields.push(`${collection.slug}.${field.slug}`);
+		}
+	}
+
 	// Existing fields whose template type changed or whose string pattern was added.
 	//
 	// EmDash's updateField only allows retypes among string/text/slug, while both `datetime`
@@ -229,5 +250,5 @@ export async function syncSchema(db: Parameters<typeof applySeed>[0], seed: Seed
 		}
 	}
 
-	return { schema, createdCollections: created, addedFields, content, widened, hidden, indexedFields, updatedBlockTypes, incompatibleBlockTypes, retypedFields, constrainedFields };
+	return { schema, createdCollections: created, addedFields, content, widened, hidden, indexedFields, updatedBlockTypes, incompatibleBlockTypes, retypedFields, constrainedFields, translatableFields };
 }

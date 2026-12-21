@@ -705,7 +705,7 @@
 					"slug": "cover",
 					"label": "Cover image",
 					"type": "image",
-					"translatable": false
+					"translatable": true
 				},
 				{
 					"slug": "updated_from_source_at",

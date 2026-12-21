@@ -173,11 +173,13 @@ function maxActivity(state: ListingState): string | null {
   return candidates[candidates.length - 1]!.date;
 }
 
-function mediaValueOf(row: SiteMediaRow, alt: string | null): Record<string, unknown> {
+function mediaValueOf(row: SiteMediaRow, alt: string | null, caption: string | null): Record<string, unknown> {
   return {
     provider: "local",
     id: row.mediaId,
-    alt: alt ?? row.filename,
+    // Per-locale only: no filename/another-locale fallback; null when the source sent none.
+    alt,
+    caption,
     mimeType: row.mime,
     filename: row.filename,
     ...(row.width ? { width: row.width } : {}),
@@ -221,7 +223,7 @@ export function buildMediaFields(
     .sort((a, b) => a.entry.order - b.entry.order || a.index - b.index)
     .map(({ entry, provenance, row }) => {
     return {
-      image: mediaValueOf(row, entry.alt[locale] ?? null),
+      image: mediaValueOf(row, entry.alt[locale] ?? null, entry.caption[locale] ?? null),
       caption: entry.caption[locale] ?? null,
       alt: entry.alt[locale] ?? null,
       source_page: entry.source_page,
@@ -249,7 +251,7 @@ export function buildMediaFields(
     const entry = decision.ok ? decision.entry : rawEntry;
     const row = mediaRows[entry.sha256];
     if (decision.ok && isCoverEligible(entry) && row) {
-      cover = mediaValueOf(row, entry.alt.en ?? entry.alt.es ?? entry.alt[locale] ?? null);
+      cover = mediaValueOf(row, entry.alt[locale] ?? null, entry.caption[locale] ?? null);
       coverMeta = {
         source_page: entry.source_page,
         captured_at: entry.captured_at,
@@ -259,6 +261,7 @@ export function buildMediaFields(
         width: row.width ?? entry.width,
         height: row.height ?? entry.height,
         alt: { en: entry.alt.en ?? null, es: entry.alt.es ?? null },
+        caption: { en: entry.caption.en ?? null, es: entry.caption.es ?? null },
         category: entry.category,
         is_real_estate: entry.is_real_estate,
         score: entry.score,
@@ -514,6 +517,71 @@ export async function writeListingToSite(
   return { listingId: primaryId, rows };
 }
 
+export const UNKNOWN_PLACE_ID_WARNING = "unknown_place_id";
+
+function addPlaceIdentifier(out: Set<string>, value: unknown): void {
+  if (typeof value !== "string") return;
+  const trimmed = value.trim();
+  if (trimmed) out.add(trimmed);
+}
+
+function placeIdentifiersOf(item: Record<string, unknown>, out: Set<string>): void {
+  const status = typeof item.status === "string" ? item.status : null;
+  if (status && status !== "published") return;
+  const data = isRecord(item.data) ? item.data : item;
+  addPlaceIdentifier(out, item.slug);
+  addPlaceIdentifier(out, data.slug);
+  addPlaceIdentifier(out, data.place_id);
+  addPlaceIdentifier(out, data.placeId);
+  addPlaceIdentifier(out, data.town_slug);
+  addPlaceIdentifier(out, data.townSlug);
+  let facts: unknown = data.facts ?? item.facts;
+  if (typeof facts === "string") {
+    try {
+      facts = JSON.parse(facts);
+    } catch {
+      facts = null;
+    }
+  }
+  if (isRecord(facts)) {
+    addPlaceIdentifier(out, facts.placeId);
+    addPlaceIdentifier(out, facts.place_id);
+    addPlaceIdentifier(out, facts.townSlug);
+    addPlaceIdentifier(out, facts.town_slug);
+  }
+}
+
+/**
+ * Published `places` rows on the receiving site as an identifier set. A listing's `place_id`
+ * matches when it equals any of a row's `place_id`/`placeId`, `facts.placeId`,
+ * `facts.place_id`, slug or town slug. Returns null when the lookup itself failed (no warning is
+ * invented from an unreadable site); an absent collection is an empty set (no matching row).
+ */
+export async function loadSitePlaceIdentifiers(call: CallTool): Promise<Set<string> | null> {
+  const identifiers = new Set<string>();
+  let cursor: string | undefined;
+  try {
+    for (let page = 0; page < 100; page += 1) {
+      const args: Record<string, unknown> = { collection: "places", status: "published", limit: 100 };
+      if (cursor) args.cursor = cursor;
+      const listed = await call("content_list", args);
+      if (!isRecord(listed)) break;
+      const data = isRecord(listed.data) ? listed.data : listed;
+      const items = Array.isArray(data.items) ? data.items : Array.isArray(listed.items) ? listed.items : [];
+      for (const item of items) if (isRecord(item)) placeIdentifiersOf(item, identifiers);
+      const next = typeof data.nextCursor === "string" ? data.nextCursor : typeof listed.nextCursor === "string" ? listed.nextCursor : null;
+      if (!next || next === cursor) break;
+      cursor = next;
+    }
+    return identifiers;
+  } catch (error) {
+    if (error instanceof SiteWriteError && ["COLLECTION_NOT_FOUND", "NOT_FOUND", "UNKNOWN_TOOL"].includes(error.code.toUpperCase())) {
+      return identifiers;
+    }
+    return null;
+  }
+}
+
 export type UploadedMedia = {
   mediaId: string;
   storageKey: string;
@@ -557,16 +625,17 @@ function base64Of(bytes: Uint8Array): string {
 export async function uploadMediaToSite(
   call: CallTool,
   bytes: Uint8Array,
-  input: { sha256: string; url: string | null; mime: string; alt: string | null; caption: string | null },
+  input: { sha256: string; url: string | null; mime: string },
 ): Promise<UploadedMedia> {
   const filename = filenameFor(input.url, input.sha256, input.mime);
+  // alt/caption are per-locale listing data (cover/gallery/construction_updates), never on the
+  // shared media library record: EmDash fills missing image alt/caption from the media record,
+  // which would leak the English text into rows whose source locale value is null.
   const args: Record<string, unknown> = {
     filename,
     base64: base64Of(bytes),
     contentType: input.mime,
   };
-  if (input.alt) args.alt = input.alt.slice(0, 300);
-  if (input.caption) args.caption = input.caption.slice(0, 500);
   const result = await call("media_upload", args);
   const item = itemOf(result);
   if (!item) throw new SiteWriteError("MEDIA_UPLOAD_NO_ITEM", "media_upload returned no media item");
