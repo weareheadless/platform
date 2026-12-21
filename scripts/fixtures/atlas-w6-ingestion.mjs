@@ -86,7 +86,7 @@ export function galleryEntry({ storageKey, hash, alt, caption, category = "exter
 	};
 }
 
-export function coverMeta({ storageKey, hash, alt, category = "exterior", sourcePage = EVIDENCE.coverPage, capturedAt = "2025-08-11T14:36:53Z", basis = "camera" }) {
+export function coverMeta({ storageKey, hash, alt, caption = null, category = "exterior", sourcePage = EVIDENCE.coverPage, capturedAt = "2025-08-11T14:36:53Z", basis = "camera" }) {
 	return {
 		source_page: sourcePage,
 		captured_at: capturedAt,
@@ -96,6 +96,7 @@ export function coverMeta({ storageKey, hash, alt, category = "exterior", source
 		width: 1800,
 		height: 1200,
 		alt,
+		caption,
 		category,
 		is_real_estate: true,
 		score: 0.94,
@@ -195,6 +196,7 @@ const JADE_SHARED = sharedFacts({
 		storageKey: "jade-facade-cover.webp",
 		hash: "hash-cover-jade",
 		alt: { en: "Jade facade", es: null },
+		caption: { en: "Facade", es: null },
 	}),
 });
 
@@ -497,6 +499,78 @@ export function createW6IngestionFixture() {
 		freshness_as_of: "2026-12-14T11:15:06Z",
 		source_id: "legacy-row",
 		updated_from_source_at: "2026-12-14T11:15:06Z",
+	});
+
+	// 10. Phase-0 schema defaults on a legacy projection row: source/revision stay null while
+	// source_id, withdrawn 0 and every additive null/default field is present. It is still legacy.
+	pushListing("legacy-defaults-en", "legacy-defaults", "en", "grp-legacy-defaults", {
+		title: "Legacy defaults row",
+		summary: "Legacy row carrying every phase-0 additive default",
+		town: "Tulum",
+		town_slug: "tulum",
+		neighbourhood: "Aldea Zama",
+		neighbourhood_slug: null,
+		lat: 20.19,
+		lng: -87.46,
+		location_precision: null,
+		place_id: null,
+		price_from: 200000,
+		price_to: 200000,
+		currency: "USD",
+		price_sheet_date: "2026-12-01T00:00:00.000Z",
+		price_sheet_date_min: null,
+		price_sheet_date_max: null,
+		price_date_basis: null,
+		unit_inventory: null,
+		notices: null,
+		construction_updates: null,
+		last_activity_at: null,
+		cover: null,
+		cover_meta: null,
+		gallery: null,
+		availability: null,
+		size_m2_min: 80,
+		size_m2_max: 100,
+		bedrooms_min: 2,
+		bedrooms_max: 2,
+		bathrooms: null,
+		lot_area_m2_min: null,
+		lot_area_m2_max: null,
+		financing_plan: null,
+		unit_types: null,
+		property_types: ["Condo"],
+		delivery_status: "ready",
+		developer: "Legacy Dev",
+		freshness: "fresh",
+		freshness_as_of: "2026-12-14T11:15:06Z",
+		source: null,
+		source_id: "legacy-defaults",
+		updated_from_source_at: "2026-12-14T11:15:06Z",
+		withdrawn: 0,
+		withdrawn_at: null,
+		replacement_source_id: null,
+	});
+
+	// 11. Legacy projection row marked withdrawn (schema-1 tombstone flag, no W6 marker):
+	// still withdrawn and excluded from lists/sitemaps even though it is not a contract row.
+	pushListing("legacy-withdrawn-en", "legacy-withdrawn", "en", "grp-legacy-withdrawn", {
+		title: "Legacy withdrawn row",
+		summary: "Legacy row withdrawn before W6",
+		town: "Tulum",
+		town_slug: "tulum",
+		lat: 20.19,
+		lng: -87.46,
+		price_from: 200000,
+		price_to: 200000,
+		currency: "USD",
+		freshness: "fresh",
+		freshness_as_of: "2026-12-14T11:15:06Z",
+		source: null,
+		source_id: "legacy-withdrawn",
+		updated_from_source_at: "2026-12-14T11:15:06Z",
+		withdrawn: true,
+		withdrawn_at: "2026-12-19T10:00:00Z",
+		replacement_source_id: null,
 	});
 
 	// Places + one frozen FX dataset so bundle/town views read like a published site.

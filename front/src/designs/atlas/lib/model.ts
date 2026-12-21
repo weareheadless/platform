@@ -59,6 +59,7 @@ export type CoverMeta = {
 	width: number | null;
 	height: number | null;
 	alt: { en: string | null; es: string | null } | null;
+	caption: { en: string | null; es: string | null } | null;
 	category: string | null;
 	isRealEstate: boolean | null;
 	score: number | null;
@@ -345,28 +346,14 @@ function normalizePriceHistory(value: unknown): PriceHistory | null {
 
 const MARKETING_CATEGORIES = new Set(["showroom", "render", "interior", "exterior", "amenity"]);
 const COVER_CATEGORIES = new Set(["showroom", "render", "exterior"]);
-const CONTRACT_MARKER_KEYS = [
-	"source",
-	"place_id",
-	"neighbourhood_slug",
-	"location_precision",
-	"availability",
-	"withdrawn",
-	"withdrawn_at",
-	"replacement_source_id",
-	"price_sheet_date_min",
-	"price_sheet_date_max",
-	"price_date_basis",
-	"unit_inventory",
-	"notices",
-	"construction_updates",
-	"last_activity_at",
-	"cover_meta",
-];
+/** Fields of the ingested-row marker: source non-empty after trim plus non-null source_id. */
+export const CONTRACT_MARKER_FIELDS = ["source", "source_id"] as const;
 
-/** True for a row written through the step-11 shared schema (legacy projection rows lack these). */
+/** True for a row written through the step-11 ingest writer (legacy rows have source null). */
 export function isContractListingRow(raw: Record<string, unknown>): boolean {
-	return CONTRACT_MARKER_KEYS.some((key) => Object.prototype.hasOwnProperty.call(raw, key));
+	const source = raw[CONTRACT_MARKER_FIELDS[0]];
+	const sourceId = raw[CONTRACT_MARKER_FIELDS[1]];
+	return typeof source === "string" && source.trim().length > 0 && sourceId !== null && sourceId !== undefined;
 }
 
 function flag(value: unknown): boolean {
@@ -496,6 +483,7 @@ function normalizeCoverMeta(raw: unknown): CoverMeta | null {
 	if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
 	const meta = raw as Record<string, unknown>;
 	const altRaw = meta.alt && typeof meta.alt === "object" && !Array.isArray(meta.alt) ? (meta.alt as Record<string, unknown>) : null;
+	const captionRaw = meta.caption && typeof meta.caption === "object" && !Array.isArray(meta.caption) ? (meta.caption as Record<string, unknown>) : null;
 	return {
 		sourcePage: text(meta.source_page),
 		capturedAt: text(meta.captured_at),
@@ -505,6 +493,7 @@ function normalizeCoverMeta(raw: unknown): CoverMeta | null {
 		width: number(meta.width),
 		height: number(meta.height),
 		alt: altRaw ? { en: text(altRaw.en), es: text(altRaw.es) } : null,
+		caption: captionRaw ? { en: text(captionRaw.en), es: text(captionRaw.es) } : null,
 		category: text(meta.category)?.toLowerCase() ?? null,
 		isRealEstate: typeof meta.is_real_estate === "boolean" ? meta.is_real_estate : meta.is_real_estate === 1 ? true : meta.is_real_estate === 0 ? false : null,
 		score: number(meta.score),
@@ -530,7 +519,9 @@ function normalizeCover(raw: Record<string, unknown>, locale: Locale, gallery: M
 		// A null Spanish value stays null and never falls back to the shared English string.
 		image.alt = coverMeta.alt ? coverMeta.alt[locale] ?? undefined : undefined;
 		const match = coverMeta.contentHash ? gallery.find((media) => media.contentHash === coverMeta.contentHash) : null;
-		image.caption = match?.caption ?? undefined;
+		// Per-locale caption comes from cover_meta.caption when present (null stays null);
+		// older contract rows without it use the matching localized gallery entry.
+		image.caption = coverMeta.caption ? coverMeta.caption[locale] ?? undefined : match?.caption ?? undefined;
 		if (coverMeta.width !== null && image.width === undefined) image.width = coverMeta.width;
 		if (coverMeta.height !== null && image.height === undefined) image.height = coverMeta.height;
 		image.category = coverMeta.category ?? image.category ?? null;

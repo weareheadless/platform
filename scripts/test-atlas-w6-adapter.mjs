@@ -52,6 +52,11 @@ const site = { locales: ["en", "es"], defaultLocale: "en" };
 	const raw = rawRow("jade", "en");
 	const listing = model.normalizeListing(raw.data, raw.slug, true, "en", NOW);
 	ok(model.isContractListingRow(raw.data), "jade row is identified as a step-11 contract row");
+	ok(model.CONTRACT_MARKER_FIELDS.join(",") === "source,source_id" && raw.data.source !== null && raw.data.source_id !== null, "contract marker uses the confirmed source + source_id predicate");
+	ok(model.isContractListingRow({ source: "srv-content-platform", source_id: "jade" }), "contract marker does not require a site revision field");
+	ok(!model.isContractListingRow({ source: null, source_id: "jade" }), "null source is not a contract row even with source_id");
+	ok(!model.isContractListingRow({ source: "   ", source_id: "jade" }), "empty/whitespace source is not a contract row");
+	ok(!model.isContractListingRow({ source_id: "jade" }), "source_id alone is never a contract marker");
 	eq(listing.source, "srv-content-platform");
 	eq(listing.sourceId, "jade");
 	eq(listing.title, "Jade");
@@ -132,6 +137,7 @@ const site = { locales: ["en", "es"], defaultLocale: "en" };
 	eq(listing.cover?.caption, "Facade");
 	eq(listing.coverMeta?.category, "exterior");
 	eq(listing.coverMeta?.alt, { en: "Jade facade", es: null });
+	eq(listing.coverMeta?.caption, { en: "Facade", es: null });
 	eq(listing.coverMeta?.sourcePage, EVIDENCE.coverPage);
 	eq(listing.coverMeta?.usageProvenance?.basis, "developer_shared");
 	eq(listing.cover?.sourcePage, EVIDENCE.coverPage);
@@ -151,6 +157,8 @@ const site = { locales: ["en", "es"], defaultLocale: "en" };
 	eq(listing.cover?.alt, undefined, "null ES cover alt stays null, never English");
 	eq(listing.cover?.caption, undefined, "null ES cover caption stays null, never English");
 	eq(listing.coverMeta?.alt, { en: "Jade facade", es: null });
+	eq(listing.coverMeta?.caption, { en: "Facade", es: null });
+	eq(listing.cover?.caption, undefined, "null ES cover_meta.caption stays null, never English or the gallery fallback");
 	eq(listing.construction.map((entry) => entry.caption), ["Obra, diciembre de 2026", null], "ES construction captions stay localized and null stays null");
 	eq(listing.construction.map((entry) => entry.alt), [null, null], "ES construction alt null never falls back to English");
 	// A structured {en, es} construction caption/alt pair picks only the requested locale too.
@@ -292,23 +300,40 @@ const site = { locales: ["en", "es"], defaultLocale: "en" };
 	eq(rowOf("precision-none")?.location.noPinNote, "No coordinates: listed without a pin");
 	eq(rowOf("out-of-extent")?.location.precision, "area");
 	eq(rowOf("out-of-extent")?.location.noVerifiedRooftop, true);
-	ok(!view.population.some((row) => ["held-nophoto", "held-badcover", "withdrawn-listing", "withdrawn-notown", "withdrawn-replacement", "withdrawn-retained"].includes(row.slug)), "explore population excludes held and withdrawn rows from counts/pins");
+	ok(!view.population.some((row) => ["held-nophoto", "held-badcover", "withdrawn-listing", "withdrawn-notown", "withdrawn-replacement", "withdrawn-retained", "legacy-withdrawn"].includes(row.slug)), "explore population excludes held and withdrawn rows from counts/pins");
 	ok(view.population.some((row) => row.slug === "legacy-row"), "explore population keeps the legacy row");
+	ok(view.population.some((row) => row.slug === "legacy-defaults"), "explore population keeps the legacy row with all phase-0 defaults");
 }
 
 // 6. Bundle: held + withdrawn excluded; legacy rows preserved; availability sold_out/delivered stay 200.
 {
 	const en = await data.bundle("en");
 	const slugs = new Set(en.listings.map((row) => row.slug));
-	for (const present of ["jade", "legacy-row", "stale-stored", "camera-only", "first-seen-only", "full-timestamps", "precision-place", "precision-exact", "precision-none", "out-of-extent", "sold-out", "delivered", "nulls"]) {
+	for (const present of ["jade", "legacy-row", "legacy-defaults", "stale-stored", "camera-only", "first-seen-only", "full-timestamps", "precision-place", "precision-exact", "precision-none", "out-of-extent", "sold-out", "delivered", "nulls"]) {
 		ok(slugs.has(present), `EN bundle includes ${present}`);
 	}
-	for (const absent of ["held-nophoto", "held-badcover", "withdrawn-listing", "withdrawn-notown", "withdrawn-replacement", "withdrawn-retained"]) {
+	for (const absent of ["held-nophoto", "held-badcover", "withdrawn-listing", "withdrawn-notown", "withdrawn-replacement", "withdrawn-retained", "legacy-withdrawn"]) {
 		ok(!slugs.has(absent), `EN bundle excludes held/withdrawn ${absent}`);
 	}
 	const legacy = en.listings.find((row) => row.slug === "legacy-row");
 	ok(legacy && legacy.freshness === "fresh" && legacy.cover === null && !legacy.held && !legacy.withdrawn, "legacy W2/W4 row without contract markers stays listed with legacy freshness");
 	eq([legacy?.locationPrecision, legacy?.lat, legacy?.lng], [null, 20.19, -87.46], "legacy row without location_precision keeps existing coordinate/pin behaviour");
+	// Regression: phase-0 schema defaults never promote a legacy row to a contract row.
+	const legacyDefaultsRaw = rawRow("legacy-defaults", "en").data;
+	ok(legacyDefaultsRaw.source === null && legacyDefaultsRaw.source_id === "legacy-defaults", "legacy fixture has source null and source_id equal to the slug");
+	ok(!model.isContractListingRow(legacyDefaultsRaw), "legacy row with all phase-0 defaults (withdrawn 0, nulls) is not a contract row");
+	const legacyDefaults = en.listings.find((row) => row.slug === "legacy-defaults");
+	ok(legacyDefaults && !legacyDefaults.held && !legacyDefaults.withdrawn && legacyDefaults.freshness === "fresh", "legacy row with phase-0 defaults stays visible with legacy freshness and no hold");
+	eq([legacyDefaults?.locationPrecision, legacyDefaults?.lat, legacyDefaults?.lng], [null, 20.19, -87.46], "legacy row with phase-0 defaults keeps its existing coordinates/pin");
+	eq([legacyDefaults?.cover, legacyDefaults?.gallery], [null, []], "legacy row with empty media defaults stays visible without a cover hold");
+	const legacyWithdrawnRaw = rawRow("legacy-withdrawn", "en").data;
+	ok(!model.isContractListingRow(legacyWithdrawnRaw), "legacy withdrawn row is still a legacy row");
+	ok(model.isWithdrawnRow(legacyWithdrawnRaw), "legacy withdrawn true is still treated as withdrawn");
+	// Contract row without a cover is held; contract marker is what enables the hold policy.
+	const contractNoCoverRaw = rawRow("held-nophoto", "en").data;
+	ok(model.isContractListingRow(contractNoCoverRaw), "held no-cover row is a contract row");
+	const contractNoCover = model.normalizeListing(contractNoCoverRaw, "held-nophoto", true, "en", NOW);
+	ok(contractNoCover.held && !contractNoCover.withdrawn, "contract row without a cover is held");
 	ok(en.datasets.has("fx") && model.fxOf(en.datasets.get("fx"))?.rates.MXN === 19.8474, "the single FX dataset snapshot is read unchanged");
 	eq(en.listings.find((row) => row.slug === "jade")?.placeId, "place-tulum-001");
 	eq(data.placeOf(en, "place-tulum-001")?.slug, "tulum", "place_id resolves the published place");
@@ -332,12 +357,12 @@ const site = { locales: ["en", "es"], defaultLocale: "en" };
 {
 	const rows = await sitemap.collectionSitemapData("listings", site);
 	const slugs = new Set(rows.rows.map((row) => row.slug));
-	ok(slugs.has("jade") && slugs.has("jade-es") && slugs.has("legacy-row") && slugs.has("sold-out") && slugs.has("delivered"), "sitemap keeps published, legacy and non-withdrawn availability rows");
-	for (const absent of ["held-nophoto", "held-badcover", "withdrawn-listing", "withdrawn-listing-es", "withdrawn-notown", "withdrawn-replacement", "withdrawn-retained"]) {
+	ok(slugs.has("jade") && slugs.has("jade-es") && slugs.has("legacy-row") && slugs.has("legacy-defaults") && slugs.has("sold-out") && slugs.has("delivered"), "sitemap keeps published, legacy and non-withdrawn availability rows");
+	for (const absent of ["held-nophoto", "held-badcover", "withdrawn-listing", "withdrawn-listing-es", "withdrawn-notown", "withdrawn-replacement", "withdrawn-retained", "legacy-withdrawn"]) {
 		ok(!slugs.has(absent), `sitemap excludes ${absent}`);
 	}
 	const xml = sitemap.renderCollectionSitemapPage("listings", rows.rows, rows.rows, "https://example.test", site);
-	ok(xml.includes("/listings/jade") && !/held-nophoto|held-badcover|withdrawn-listing|withdrawn-notown|withdrawn-replacement|withdrawn-retained/.test(xml), "rendered sitemap has jade and no held/withdrawn slugs");
+	ok(xml.includes("/listings/jade") && xml.includes("/listings/legacy-defaults") && !/held-nophoto|held-badcover|withdrawn-listing|withdrawn-notown|withdrawn-replacement|withdrawn-retained|legacy-withdrawn/.test(xml), "rendered sitemap has jade/legacy-defaults and no held/withdrawn slugs");
 }
 
 // 8. Direct detail: held -> 404/null, withdrawn -> 410 marker with town; sold_out/delivered stay normal.
@@ -365,6 +390,10 @@ const site = { locales: ["en", "es"], defaultLocale: "en" };
 	}
 	const legacy = await data.listing("legacy-row", "en");
 	ok(legacy && "listing" in legacy && legacy.listing.freshness === "fresh", "legacy listing direct detail remains unchanged");
+	const legacyDefaults = await data.listing("legacy-defaults", "en");
+	ok(legacyDefaults && "listing" in legacyDefaults && legacyDefaults.listing.slug === "legacy-defaults" && !legacyDefaults.listing.held, "legacy defaults listing direct detail stays visible (200), not held");
+	const legacyWithdrawn = await data.listing("legacy-withdrawn", "en");
+	ok(legacyWithdrawn && "withdrawn" in legacyWithdrawn && legacyWithdrawn.withdrawn === true, "legacy withdrawn true direct lookup returns withdrawn tombstone");
 }
 
 // 9. Detail panel + rendered HTML (EN and ES): mapped facts, hidden nulls, no evidence leakage.

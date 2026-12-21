@@ -6,6 +6,7 @@ import { cpSync, existsSync, readdirSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { atlasWorldV4Package } from "./scripts/atlas-world-v4/astro-integration.mjs";
 import { atlasPlatesPackage } from "./scripts/atlas-plates/astro-integration.mjs";
+import { parseFrontRoutesManifest } from "./scripts/front-routes-manifest.mjs";
 
 const kit = (file) => fileURLToPath(new URL(`./src/kit/${file}`, import.meta.url));
 // P07a: repo-local Three.js pin for the default-off B preview adapter only. Resolved by alias
@@ -47,7 +48,10 @@ const baseFonts = [
  *  - `front-routes.json` lists source-owned static public pages for the engine sitemap; it is
  *    copied to dist/client/_front/front-routes.json. Its optional `collections` map declares the
  *    URL shape of CMS collections the design serves itself (listing and town detail pages), so
- *    the engine's collection sitemaps use that declaration rather than a CMS `url_pattern`.
+ *    the engine's collection sitemaps use that declaration rather than a CMS `url_pattern`. A
+ *    collection may also declare `require`: field slugs that must be non-null for a row URL to
+ *    exist, validated against `site/seed/base.json`; the engine applies it to collection
+ *    sitemaps and the front applies the same rule to its own routes.
  */
 const { contentContract, siteStandard } = JSON.parse(readFileSync(fileURLToPath(new URL("./package.json", import.meta.url)), "utf8"));
 if (typeof contentContract !== "string" || contentContract.trim() === "") {
@@ -83,92 +87,28 @@ function buildDeclarations() {
 
 function frontRoutes() {
 	const source = fileURLToPath(new URL("./front-routes.json", import.meta.url));
-	const routePath = (value) => typeof value === "string" && value.startsWith("/") && !value.startsWith("//") && !/[?#\s]/.test(value) && !value.split("/").includes("..");
-	const COLLECTION_NAME_RE = /^[a-z][a-z0-9_]*$/;
-	const LOCALE_RE = /^[a-z]{2,3}(?:-[a-z0-9]{2,8})*$/i;
-	const PATTERN_TOKENS = new Set(["slug", "id", "year", "month", "day", "hour", "minute", "second"]);
-	// A collection pattern is a site-relative, unprefixed path with a `{slug}` token; the engine
-	// adds `/<locale>` for non-default locales when it builds that collection's sitemap.
-	const collectionPattern = (value) => {
-		if (!routePath(value) || (value.length > 1 && value.endsWith("/"))) return false;
-		let slug = false;
-		for (const match of value.matchAll(/\{([^{}]*)\}/g)) {
-			if (!PATTERN_TOKENS.has(match[1])) return false;
-			if (match[1] === "slug") slug = true;
+	const schemaPath = fileURLToPath(new URL("../site/seed/base.json", import.meta.url));
+	const schema = () => {
+		try {
+			return JSON.parse(readFileSync(schemaPath, "utf8"));
+		} catch (error) {
+			throw new Error(
+				`front-routes.json declares "require" but the collection schema could not be read from ${schemaPath}: ${error instanceof Error ? error.message : String(error)}`,
+			);
 		}
-		return slug && !/[{}]/.test(value.replace(/\{([^{}]*)\}/g, ""));
 	};
-	if (!existsSync(source)) return { name: "wh-front-routes", hooks: {} };
-	const parsed = JSON.parse(readFileSync(source, "utf8"));
-	if (!parsed || typeof parsed !== "object" || parsed.version !== 1 || !Array.isArray(parsed.routes)) {
-		throw new Error('front-routes.json must be an object with "version": 1 and a "routes" array');
-	}
-	const seen = new Set();
-	const routes = [];
-	for (const [index, entry] of parsed.routes.entries()) {
-		if (!entry || typeof entry !== "object" || !routePath(entry.path)) {
-			throw new Error(`front-routes.json route ${index} needs a site-relative "path" (no query, hash or whitespace)`);
+	const load = () => {
+		if (!existsSync(source)) return null;
+		let parsed;
+		try {
+			parsed = JSON.parse(readFileSync(source, "utf8"));
+		} catch (error) {
+			throw new Error(`front-routes.json is not valid JSON: ${error instanceof Error ? error.message : String(error)}`);
 		}
-		if (seen.has(entry.path)) throw new Error(`front-routes.json lists ${entry.path} twice`);
-		seen.add(entry.path);
-		const route = { path: entry.path };
-		if (entry.alternates !== undefined) {
-			if (!entry.alternates || typeof entry.alternates !== "object" || Array.isArray(entry.alternates)) {
-				throw new Error(`front-routes.json route ${entry.path} has "alternates" that is not an object`);
-			}
-			const alternates = {};
-			for (const [lang, href] of Object.entries(entry.alternates)) {
-				if (!/^(?:x-default|[a-z]{2,3}(?:-[a-z0-9]{2,8})*)$/i.test(lang) || !routePath(href)) {
-					throw new Error(`front-routes.json route ${entry.path} has an invalid alternate ${JSON.stringify(lang)}: ${JSON.stringify(href)}`);
-				}
-				alternates[lang] = href;
-			}
-			if (Object.keys(alternates).length) route.alternates = alternates;
-		}
-		routes.push(route);
-	}
-	for (const route of routes) {
-		for (const [lang, href] of Object.entries(route.alternates ?? {})) {
-			if (!seen.has(href)) throw new Error(`front-routes.json route ${route.path} alternate ${lang} points at ${href}, which is not listed in routes`);
-		}
-	}
-	const manifest = { version: 1, routes };
-	if (parsed.collections !== undefined) {
-		if (!parsed.collections || typeof parsed.collections !== "object" || Array.isArray(parsed.collections)) {
-			throw new Error('front-routes.json "collections" must be an object of collection -> { locale: pattern }');
-		}
-		const collections = {};
-		for (const [collection, patterns] of Object.entries(parsed.collections)) {
-			if (!COLLECTION_NAME_RE.test(collection)) {
-				throw new Error(`front-routes.json collections has an invalid collection name ${JSON.stringify(collection)}`);
-			}
-			if (!patterns || typeof patterns !== "object" || Array.isArray(patterns)) {
-				throw new Error(`front-routes.json collections.${collection} must be an object of locale -> pattern`);
-			}
-			const declared = {};
-			for (const [locale, pattern] of Object.entries(patterns)) {
-				if (!LOCALE_RE.test(locale) || !collectionPattern(pattern)) {
-					throw new Error(
-						`front-routes.json collections.${collection} has an invalid pattern for ${JSON.stringify(locale)}: ${JSON.stringify(pattern)} (needs a site-relative path with {slug} and no locale prefix)`,
-					);
-				}
-				// The engine adds `/<locale>` for non-default locales when it builds the sitemap, so
-				// a pattern that already starts with one would produce `/es/es/...`. Enforced here
-				// because the engine's parser cannot tell a locale prefix from a translated segment.
-				if (LOCALE_RE.test(pattern.split("/")[1] ?? "")) {
-					throw new Error(
-						`front-routes.json collections.${collection} pattern for ${JSON.stringify(locale)} starts with a locale prefix: ${JSON.stringify(pattern)} (write it unprefixed, e.g. /listings/{slug})`,
-					);
-				}
-				declared[locale.toLowerCase()] = pattern;
-			}
-			if (Object.keys(declared).length === 0) {
-				throw new Error(`front-routes.json collections.${collection} declares no locale`);
-			}
-			collections[collection] = declared;
-		}
-		if (Object.keys(collections).length) manifest.collections = collections;
-	}
+		return parseFrontRoutesManifest(parsed, { schema });
+	};
+	const manifest = load();
+	if (!manifest) return { name: "wh-front-routes", hooks: {} };
 	const text = `${JSON.stringify(manifest, null, "\t")}\n`;
 	let outDir;
 	return {
