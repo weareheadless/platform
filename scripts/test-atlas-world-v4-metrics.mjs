@@ -15,7 +15,7 @@ import assert from "node:assert/strict";
 import { gzipSync } from "node:zlib";
 import { pathToFileURL } from "node:url";
 
-const workerPath = new URL("../front/vendor/atlas-world-v4/0fc42594c33085123442fb65/runtime/worker.mjs", import.meta.url).pathname;
+const workerPath = new URL("../front/vendor/atlas-world-v4/607ab081556fd380c82916ea/runtime/worker.mjs", import.meta.url).pathname;
 const version = "vtest";
 const key = "0_0";
 

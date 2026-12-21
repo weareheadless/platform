@@ -1,0 +1,683 @@
+{
+  "label": "after",
+  "base": "http://127.0.0.1:4349",
+  "profiles": {
+    "desktop": {
+      "viewport": {
+        "name": "desktop",
+        "width": 1440,
+        "height": 900
+      },
+      "assetBase": "/_front/atlas-world-v4/d3e367077074/",
+      "packageHash": "d3e367077074",
+      "baseVersion": "1b5e30d4a519ee2ccfd88d26",
+      "roofs": {
+        "schema": "atlas-v4-roof-kit/1",
+        "version": "roof-kit-1.2.0",
+        "buildId": "f7411e5cf5587d7e",
+        "claim": "Generic artistic urban decoration generated deterministically from building ids. Not verified property features, not listing data, not attached to any listing.",
+        "counts": {
+          "totalInstances": 87486,
+          "roofInstances": 87317,
+          "beachPalapas": 169,
+          "buildingsTotal": 24288,
+          "buildingsDecorated": 21404,
+          "buildingsWithPool": 4412,
+          "byPrototype": {
+            "planter:long": 13689,
+            "malla3:ivory": 4566,
+            "lounger:deck": 18624,
+            "service:box": 15823,
+            "tinaco:roof:beige": 13376,
+            "ac:roof:unit": 2636,
+            "tinaco:roof:dark": 8273,
+            "malla4:clay": 738,
+            "malla3:sand": 1153,
+            "malla4:ivory": 865,
+            "pool:plunge": 619,
+            "pergola": 504,
+            "pool:round": 2653,
+            "pool:lap": 1140,
+            "palapa": 1675,
+            "malla4:sand": 732,
+            "palapa:roof:deep": 32,
+            "palapa:roof": 104,
+            "palapa:roof:square": 115,
+            "palapa:umbrella": 169
+          },
+          "byKind": {
+            "garden": 13689,
+            "shade": 10233,
+            "deck": 18624,
+            "utility": 40108,
+            "pool": 4412,
+            "thatch": 251,
+            "beach": 169
+          },
+          "archetypes": {
+            "house-terrace": {
+              "total": 6167,
+              "variants": {
+                "terrace": 6167
+              }
+            },
+            "house-plain": {
+              "total": 13385,
+              "variants": {
+                "service-corner": 10294,
+                "plain": 3091
+              }
+            },
+            "condo": {
+              "total": 4381,
+              "variants": {
+                "pool-deck": 4381
+              }
+            },
+            "commercial-service": {
+              "total": 73,
+              "variants": {
+                "service": 73
+              }
+            },
+            "hotel-beach": {
+              "total": 282,
+              "variants": {
+                "palapa-roof": 251,
+                "beach-pool": 31
+              }
+            }
+          },
+          "macroParcelsSkipped": 9,
+          "stepCapsRecomputed": 940,
+          "stepCapsCityManifest": 940,
+          "stepCapMismatch": 0
+        }
+      },
+      "rows": 145,
+      "errors": [],
+      "selectedSlug": "hygge"
+    },
+    "phone": {
+      "viewport": {
+        "name": "phone",
+        "width": 390,
+        "height": 844
+      },
+      "assetBase": "/_front/atlas-world-v4/d3e367077074/",
+      "packageHash": "d3e367077074",
+      "baseVersion": "1b5e30d4a519ee2ccfd88d26",
+      "roofs": {
+        "schema": "atlas-v4-roof-kit/1",
+        "version": "roof-kit-1.2.0",
+        "buildId": "f7411e5cf5587d7e",
+        "claim": "Generic artistic urban decoration generated deterministically from building ids. Not verified property features, not listing data, not attached to any listing.",
+        "counts": {
+          "totalInstances": 87486,
+          "roofInstances": 87317,
+          "beachPalapas": 169,
+          "buildingsTotal": 24288,
+          "buildingsDecorated": 21404,
+          "buildingsWithPool": 4412,
+          "byPrototype": {
+            "planter:long": 13689,
+            "malla3:ivory": 4566,
+            "lounger:deck": 18624,
+            "service:box": 15823,
+            "tinaco:roof:beige": 13376,
+            "ac:roof:unit": 2636,
+            "tinaco:roof:dark": 8273,
+            "malla4:clay": 738,
+            "malla3:sand": 1153,
+            "malla4:ivory": 865,
+            "pool:plunge": 619,
+            "pergola": 504,
+            "pool:round": 2653,
+            "pool:lap": 1140,
+            "palapa": 1675,
+            "malla4:sand": 732,
+            "palapa:roof:deep": 32,
+            "palapa:roof": 104,
+            "palapa:roof:square": 115,
+            "palapa:umbrella": 169
+          },
+          "byKind": {
+            "garden": 13689,
+            "shade": 10233,
+            "deck": 18624,
+            "utility": 40108,
+            "pool": 4412,
+            "thatch": 251,
+            "beach": 169
+          },
+          "archetypes": {
+            "house-terrace": {
+              "total": 6167,
+              "variants": {
+                "terrace": 6167
+              }
+            },
+            "house-plain": {
+              "total": 13385,
+              "variants": {
+                "service-corner": 10294,
+                "plain": 3091
+              }
+            },
+            "condo": {
+              "total": 4381,
+              "variants": {
+                "pool-deck": 4381
+              }
+            },
+            "commercial-service": {
+              "total": 73,
+              "variants": {
+                "service": 73
+              }
+            },
+            "hotel-beach": {
+              "total": 282,
+              "variants": {
+                "palapa-roof": 251,
+                "beach-pool": 31
+              }
+            }
+          },
+          "macroParcelsSkipped": 9,
+          "stepCapsRecomputed": 940,
+          "stepCapsCityManifest": 940,
+          "stepCapMismatch": 0
+        }
+      },
+      "rows": 145,
+      "errors": [],
+      "selectedSlug": "hygge"
+    }
+  },
+  "closePose": {
+    "x": -229.581,
+    "y": 32,
+    "z": -273.774,
+    "headingDeg": 70,
+    "pitchDeg": -34
+  },
+  "widePose": {
+    "x": -5690.072,
+    "y": 3600,
+    "z": -1793.761,
+    "headingDeg": 104,
+    "pitchDeg": -32
+  },
+  "amenityPose": {
+    "x": -180.8,
+    "y": 32,
+    "z": -325.237,
+    "headingDeg": 180,
+    "pitchDeg": -24
+  },
+  "beachPose": {
+    "x": 2880,
+    "y": 50,
+    "z": -1150,
+    "headingDeg": 355,
+    "pitchDeg": -30
+  },
+  "palapaRoofsPose": {
+    "x": 2870,
+    "y": 60,
+    "z": -1130,
+    "headingDeg": 340,
+    "pitchDeg": -28
+  },
+  "poses": {
+    "desktop-city": {
+      "note": "city view",
+      "pose": {
+        "x": -994.747,
+        "y": 430,
+        "z": -623.085,
+        "headingDeg": 104,
+        "pitchDeg": -25
+      },
+      "activeView": "city",
+      "free": false,
+      "selected": "",
+      "pin": {
+        "x": 0,
+        "y": 67,
+        "w": 0,
+        "h": 0
+      },
+      "ring": {
+        "x": -14,
+        "y": 53,
+        "w": 28,
+        "h": 28
+      },
+      "loadedSectors": 56,
+      "failedSectors": [],
+      "status": "complete"
+    },
+    "desktop-neighbourhood": {
+      "note": "neighbourhood view",
+      "pose": {
+        "x": -481.135,
+        "y": 220,
+        "z": -216.273,
+        "headingDeg": 82,
+        "pitchDeg": -35
+      },
+      "activeView": "neighbourhood",
+      "free": false,
+      "selected": "",
+      "pin": {
+        "x": 0,
+        "y": 67,
+        "w": 0,
+        "h": 0
+      },
+      "ring": {
+        "x": -14,
+        "y": 53,
+        "w": 28,
+        "h": 28
+      },
+      "loadedSectors": 56,
+      "failedSectors": [],
+      "status": "complete"
+    },
+    "desktop-listing": {
+      "note": "listing view (selected hygge)",
+      "pose": {
+        "x": -2056.635,
+        "y": 50,
+        "z": -490.728,
+        "headingDeg": 70,
+        "pitchDeg": -28
+      },
+      "activeView": "listing",
+      "free": false,
+      "selected": "hygge",
+      "pin": {
+        "x": 720,
+        "y": 479,
+        "w": 0,
+        "h": 0
+      },
+      "ring": {
+        "x": 706,
+        "y": 465,
+        "w": 28,
+        "h": 28
+      },
+      "loadedSectors": 56,
+      "failedSectors": [],
+      "status": "complete"
+    },
+    "desktop-close-32m": {
+      "note": "free pose at 32 m AGL (clamp minimum)",
+      "pose": {
+        "x": -229.581,
+        "y": 32,
+        "z": -273.774,
+        "headingDeg": 70,
+        "pitchDeg": -34
+      },
+      "activeView": null,
+      "free": true,
+      "selected": "hygge",
+      "pin": {
+        "x": 720,
+        "y": 479,
+        "w": 0,
+        "h": 0
+      },
+      "ring": {
+        "x": 706,
+        "y": 465,
+        "w": 28,
+        "h": 28
+      },
+      "loadedSectors": 56,
+      "failedSectors": [],
+      "status": "complete"
+    },
+    "desktop-wide-3600m": {
+      "note": "free pose at 3600 m AGL (clamp maximum)",
+      "pose": {
+        "x": -5690.072,
+        "y": 3600,
+        "z": -1793.761,
+        "headingDeg": 104,
+        "pitchDeg": -32
+      },
+      "activeView": null,
+      "free": true,
+      "selected": "hygge",
+      "pin": {
+        "x": 720,
+        "y": 479,
+        "w": 0,
+        "h": 0
+      },
+      "ring": {
+        "x": 706,
+        "y": 465,
+        "w": 28,
+        "h": 28
+      },
+      "loadedSectors": 56,
+      "failedSectors": [],
+      "status": "complete"
+    },
+    "desktop-amenity-close": {
+      "note": "free pose framing a composed condo pool-deck roof at 32 m AGL",
+      "pose": {
+        "x": -180.8,
+        "y": 32,
+        "z": -325.237,
+        "headingDeg": 180,
+        "pitchDeg": -24
+      },
+      "activeView": null,
+      "free": true,
+      "selected": "hygge",
+      "pin": {
+        "x": 720,
+        "y": 479,
+        "w": 0,
+        "h": 0
+      },
+      "ring": {
+        "x": 706,
+        "y": 465,
+        "w": 28,
+        "h": 28
+      },
+      "loadedSectors": 56,
+      "failedSectors": [],
+      "status": "complete"
+    },
+    "desktop-beach-palapas": {
+      "note": "free pose framing beach palapa umbrellas on the rendered sand strip at 50 m AGL",
+      "pose": {
+        "x": 2880,
+        "y": 50,
+        "z": -1150,
+        "headingDeg": -5,
+        "pitchDeg": -30
+      },
+      "activeView": null,
+      "free": true,
+      "selected": "hygge",
+      "pin": {
+        "x": 720,
+        "y": 479,
+        "w": 0,
+        "h": 0
+      },
+      "ring": {
+        "x": 706,
+        "y": 465,
+        "w": 28,
+        "h": 28
+      },
+      "loadedSectors": 56,
+      "failedSectors": [],
+      "status": "complete"
+    },
+    "desktop-palapa-roofs": {
+      "note": "free pose framing thatched palapa roofs on low hotel-strip buildings at 60 m AGL",
+      "pose": {
+        "x": 2870,
+        "y": 60,
+        "z": -1130,
+        "headingDeg": -20,
+        "pitchDeg": -28
+      },
+      "activeView": null,
+      "free": true,
+      "selected": "hygge",
+      "pin": {
+        "x": 720,
+        "y": 479,
+        "w": 0,
+        "h": 0
+      },
+      "ring": {
+        "x": 706,
+        "y": 465,
+        "w": 28,
+        "h": 28
+      },
+      "loadedSectors": 56,
+      "failedSectors": [],
+      "status": "complete"
+    },
+    "phone-city": {
+      "note": "city view",
+      "pose": {
+        "x": -954.701,
+        "y": 500,
+        "z": -678.007,
+        "headingDeg": 104,
+        "pitchDeg": -26
+      },
+      "activeView": "city",
+      "free": false,
+      "selected": "",
+      "pin": {
+        "x": 0,
+        "y": 59,
+        "w": 0,
+        "h": 0
+      },
+      "ring": {
+        "x": -14,
+        "y": 45,
+        "w": 28,
+        "h": 28
+      },
+      "loadedSectors": 56,
+      "failedSectors": [],
+      "status": "complete"
+    },
+    "phone-neighbourhood": {
+      "note": "neighbourhood view",
+      "pose": {
+        "x": -513.142,
+        "y": 260,
+        "z": -223.934,
+        "headingDeg": 84,
+        "pitchDeg": -37
+      },
+      "activeView": "neighbourhood",
+      "free": false,
+      "selected": "",
+      "pin": {
+        "x": 0,
+        "y": 59,
+        "w": 0,
+        "h": 0
+      },
+      "ring": {
+        "x": -14,
+        "y": 45,
+        "w": 28,
+        "h": 28
+      },
+      "loadedSectors": 56,
+      "failedSectors": [],
+      "status": "complete"
+    },
+    "phone-listing": {
+      "note": "listing view (selected hygge)",
+      "pose": {
+        "x": -2080.284,
+        "y": 68,
+        "z": -486.494,
+        "headingDeg": 72,
+        "pitchDeg": -30
+      },
+      "activeView": "listing",
+      "free": false,
+      "selected": "hygge",
+      "pin": {
+        "x": 195,
+        "y": 449,
+        "w": 0,
+        "h": 0
+      },
+      "ring": {
+        "x": 181,
+        "y": 435,
+        "w": 28,
+        "h": 28
+      },
+      "loadedSectors": 56,
+      "failedSectors": [],
+      "status": "complete"
+    },
+    "phone-close-32m": {
+      "note": "free pose at 32 m AGL (clamp minimum)",
+      "pose": {
+        "x": -229.581,
+        "y": 32,
+        "z": -273.774,
+        "headingDeg": 70,
+        "pitchDeg": -34
+      },
+      "activeView": null,
+      "free": true,
+      "selected": "hygge",
+      "pin": {
+        "x": 195,
+        "y": 449,
+        "w": 0,
+        "h": 0
+      },
+      "ring": {
+        "x": 181,
+        "y": 435,
+        "w": 28,
+        "h": 28
+      },
+      "loadedSectors": 56,
+      "failedSectors": [],
+      "status": "complete"
+    },
+    "phone-wide-3600m": {
+      "note": "free pose at 3600 m AGL (clamp maximum)",
+      "pose": {
+        "x": -5690.072,
+        "y": 3600,
+        "z": -1793.761,
+        "headingDeg": 104,
+        "pitchDeg": -32
+      },
+      "activeView": null,
+      "free": true,
+      "selected": "hygge",
+      "pin": {
+        "x": 195,
+        "y": 449,
+        "w": 0,
+        "h": 0
+      },
+      "ring": {
+        "x": 181,
+        "y": 435,
+        "w": 28,
+        "h": 28
+      },
+      "loadedSectors": 56,
+      "failedSectors": [],
+      "status": "complete"
+    },
+    "phone-amenity-close": {
+      "note": "free pose framing a composed condo pool-deck roof at 32 m AGL",
+      "pose": {
+        "x": -180.8,
+        "y": 32,
+        "z": -325.237,
+        "headingDeg": 180,
+        "pitchDeg": -24
+      },
+      "activeView": null,
+      "free": true,
+      "selected": "hygge",
+      "pin": {
+        "x": 195,
+        "y": 449,
+        "w": 0,
+        "h": 0
+      },
+      "ring": {
+        "x": 181,
+        "y": 435,
+        "w": 28,
+        "h": 28
+      },
+      "loadedSectors": 56,
+      "failedSectors": [],
+      "status": "complete"
+    },
+    "phone-beach-palapas": {
+      "note": "free pose framing beach palapa umbrellas on the rendered sand strip at 50 m AGL",
+      "pose": {
+        "x": 2880,
+        "y": 50,
+        "z": -1150,
+        "headingDeg": -5,
+        "pitchDeg": -30
+      },
+      "activeView": null,
+      "free": true,
+      "selected": "hygge",
+      "pin": {
+        "x": 195,
+        "y": 449,
+        "w": 0,
+        "h": 0
+      },
+      "ring": {
+        "x": 181,
+        "y": 435,
+        "w": 28,
+        "h": 28
+      },
+      "loadedSectors": 56,
+      "failedSectors": [],
+      "status": "complete"
+    },
+    "phone-palapa-roofs": {
+      "note": "free pose framing thatched palapa roofs on low hotel-strip buildings at 60 m AGL",
+      "pose": {
+        "x": 2870,
+        "y": 60,
+        "z": -1130,
+        "headingDeg": -20,
+        "pitchDeg": -28
+      },
+      "activeView": null,
+      "free": true,
+      "selected": "hygge",
+      "pin": {
+        "x": 195,
+        "y": 449,
+        "w": 0,
+        "h": 0
+      },
+      "ring": {
+        "x": 181,
+        "y": 435,
+        "w": 28,
+        "h": 28
+      },
+      "loadedSectors": 56,
+      "failedSectors": [],
+      "status": "complete"
+    }
+  }
+}

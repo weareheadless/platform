@@ -1,12 +1,12 @@
 {
 	"schema": "atlas-world-v4-source/1",
 	"name": "atlas-world-v4",
-	"version": "0fc42594c33085123442fb65",
+	"version": "607ab081556fd380c82916ea",
 	"purpose": "Durable git-eligible source for the native Atlas V4 world component package. Required front release input; build.mjs reads only this tree and the existing repo-local Three.js pin.",
 	"provenance": {
 		"kind": "local-experiment-tree-subset",
 		"from": "experiments/miniature/v4/city (runtime/ source + dist/ built assets)",
-		"copied": "2026-12-18, local only; no remote fetch",
+		"copied": "2026-12-18, local only; no remote fetch; refreshed 2026-12-21 for rooftop realism revision",
 		"excludedFromUpstream": [
 			"dist/three.module.min.js and dist/three.core.min.js use front/vendor/three-0.180.0 pin",
 			"snapshot.json",
@@ -24,7 +24,10 @@
 			"2026-12-18 W2 renderer fix: runtime main.mjs resets and reports tile transfer/body/decoded metrics; world-v4/index.ts catches runtime module import failure into error/fallback + ready resolution and explicit in-place retry uses cache-busted module URL; initial autoStart loading event is deferred to a microtask for handle.on listeners.",
 			"2026-12-18 W3 renderer opening: runtime locations.mjs adds the finite 15.6s ground-led opening shot (high/shallow approach descending over the first five seconds, slow roof-height close-pass orbit, climb-out with >=25deg further heading change onto the resting frame), PCHIP continuity/velocity sampling, pose+velocity-preserving flight redirects, pin rise/projection helpers and the testable opening controller (hidden pause, scenery gate hold, reduced motion, input interrupt). build.mjs adds the native runtime opening lifecycle, real-coordinate opening pins, hidden-tab zero-frame guards, stale-response revision guard and skip/replay hooks.",
 			"2026-12-18 W3 opening-start single-emission fix: locations.mjs createOpeningController.start drains its returned events after pushing opening-start, so the first frame no longer re-emits the queued opening-start; each opening emits exactly one opening-start (deliberate replayOpening still emits one new event).",
-			"2026-12-18 W3 opening redirect clock fix: locations.mjs createOpeningController.redirect now anchors a redirect path at the elapsed instant (pathOffsetS) and keeps the absolute flight clock (durationS = elapsed + path duration) instead of resetting startedAt, so elapsedS never regresses and pose/velocity stay continuous; a repeated redirect to the same target while already redirecting is a no-op (redirected:false) so one selection yields one opening-redirect, and fromPhase is captured before the phase changes."
+			"2026-12-18 W3 opening redirect clock fix: locations.mjs createOpeningController.redirect now anchors a redirect path at the elapsed instant (pathOffsetS) and keeps the absolute flight clock (durationS = elapsed + path duration) instead of resetting startedAt, so elapsedS never regresses and pose/velocity stay continuous; a repeated redirect to the same target while already redirecting is a no-op (redirected:false) so one selection yields one opening-redirect, and fromPhase is captured before the phase changes.",
+			"2026-12-21 Riviera Maya rooftop realism: roof kit 1.1.0 (roof-kit build 0d8a178287705399) replaces generic clusters with one deterministic archetype per building (plain/service-corner, terrace, condo pool-deck, hotel-beach amenity or thatched palapa roof, commercial/service) using offline coast/road site context; adds service:box, palapa:roof/deep/square and beach palapa:umbrella prototypes, sparse regenerated beach umbrellas and embedded roof batches in sector tiles. Claim text preserved verbatim; unchanged non-roof world bake and runtime W2/W3 patches.",
+			"2026-12-21 Riviera Maya rooftop realism revision (lead review): raised parapet lip with roof-derived darker top band on every flat roof (24,288 building perimeters + 940 stepped upper volumes; neutral base roof paint unchanged, shared outer/inset band vertices and inset roof cap keep geometry compact); roof kit 1.2.0 (roof-kit build f7411e5cf5587d7e) adds grouped corner service box + 1-2 tinacos, composed condo pool-deck roofs (4412 decorative pools), house terraces, thatched palapa roofs (251) and beach palapa umbrellas on rendered sand (169); 87486 instances, 1,286,318 roof-kit triangles. Claim preserved verbatim; non-roof geometry/palettes unchanged.",
+			"2026-12-21 Riviera Maya rooftop realism lead-review coast correction: beach palapa umbrellas and hotel/beach classification now use the rendered vector coastline in city/work/ocean.json (the same ring that builds the sea mesh) instead of the coarser coast-field raster; beach umbrellas sit on the rendered sand strip, roof-kit build f7411e5cf5587d7e (87486 instances = 87317 roof + 169 beach; 251 thatched palapa roofs, 4412 pools, 4381 condo pool-deck roofs, 6167 house terraces), city build 1b5e30d4a519ee2ccfd88d26; parapet lip geometry unchanged (24,288 roofs + 940 stepped volumes). Claim preserved verbatim."
 		]
 	},
 	"three": {
@@ -38,7 +41,7 @@
 	},
 	"totals": {
 		"files": 134,
-		"bytes": 35896700
+		"bytes": 39429133
 	},
 	"files": {
 		"assets/assets/sky/sky-cloud-density-1024x256.webp": {
@@ -278,16 +281,16 @@
 			"sha256": "734cd9fb7081d03031154f81e275c3d80721e5299a7f64156521bbe55a17ed9a"
 		},
 		"assets/roof/roofs.json": {
-			"bytes": 17421,
-			"sha256": "669bfc3698d3f7c09f93bf0494375db11a68b5b76cff53edb09670f2a5d3ec34"
+			"bytes": 20855,
+			"sha256": "f513ad99e198c2d6300076b0d259e28fbef8669e9beba6f58044ce514659f3d7"
 		},
 		"assets/sea.json": {
 			"bytes": 11293,
-			"sha256": "b9938b61bb71a6e620bb130736413acba473691a7fd70473e1c8a1f091dfb641"
+			"sha256": "8f7986a700b2f830a24b1e1cf7ff2874bc861f769a138daca59e32950944af75"
 		},
 		"assets/sectors.json": {
-			"bytes": 69923,
-			"sha256": "5cb7690b60a7e3ed29c229377d2b9ad18be4316c891cb59886a3df1c5c0ac385"
+			"bytes": 77041,
+			"sha256": "e97e5e0697fa13464d48191a18eadc1e093976c33d1e74332f2a1b35227cbc78"
 		},
 		"assets/shared/coast-field.webp": {
 			"bytes": 2254560,
@@ -302,228 +305,228 @@
 			"sha256": "9f22b0dc7056a6aec33da7d4d86bb82038214c57992c462a9ed2710a1fce676a"
 		},
 		"assets/tiles/sector_0_0.bin.gz": {
-			"bytes": 438411,
-			"sha256": "8d423b52f395d638d86e43dabff5f298367c99248111740b68f5bcda35b35fc2"
+			"bytes": 455802,
+			"sha256": "6efa149798892b89fb31901bf383bc429ab04bcdd1850b5660f7bd561c543de2"
 		},
 		"assets/tiles/sector_0_1.bin.gz": {
-			"bytes": 454639,
-			"sha256": "39eab5dea8b958389b455a0e832f107668e4a9f5895bdea8ca929e1ec7adf216"
+			"bytes": 471973,
+			"sha256": "9495f4f67e1d0d048c3d2fcef4fae0bfbd1d7e748c575d1ed9e7094899875691"
 		},
 		"assets/tiles/sector_0_2.bin.gz": {
-			"bytes": 614578,
-			"sha256": "3657ec00366f31736e79b5a0193bbf8c1151ba2f7730431736104ba8cfb79631"
+			"bytes": 668401,
+			"sha256": "a11d73ce051cc2247adcefe533f91a5fdfabdfdc4fe4bf38206fec1595630fdc"
 		},
 		"assets/tiles/sector_0_3.bin.gz": {
-			"bytes": 710774,
-			"sha256": "43ea4bcb9a45af21f4e77e331f3b1397482e7c109f393c0f8477bb9c3a9474ff"
+			"bytes": 785220,
+			"sha256": "6245993a99520c9575c9aca22828bb553b31185bf49b35f52a17c682623be5a9"
 		},
 		"assets/tiles/sector_0_4.bin.gz": {
-			"bytes": 412503,
-			"sha256": "d2e8f555f7194014c5cb26d39693ca25e1f37b82798988e2bcf8fddd33b9c81c"
+			"bytes": 417672,
+			"sha256": "c7d9dbf48c9eb7a4e6b907248b6c986750dfdd0302b4a4d090e2c4600965db6e"
 		},
 		"assets/tiles/sector_0_5.bin.gz": {
-			"bytes": 377243,
-			"sha256": "76a0b4e4306753fd03c495ff37051ffe3c222cbe05e7a6aff01b7103245e0cfc"
+			"bytes": 377576,
+			"sha256": "fe44e1c85a3f5d8ad4d567447cd7f826ec445a0c79f7617b0b0c859a7123f4b3"
 		},
 		"assets/tiles/sector_0_6.bin.gz": {
-			"bytes": 343676,
-			"sha256": "fc10f7b6c0c264dd200c6b064bf7a91bf80fbce3fcbacaf50e75f2b3d22f45c0"
+			"bytes": 343705,
+			"sha256": "f4697f4662e75a488cf0761b8e610337aeaadee5d2fa16c42994337ab2ae930d"
 		},
 		"assets/tiles/sector_0_7.bin.gz": {
-			"bytes": 314941,
-			"sha256": "1f2f922b0725805fddd5818d54e5f68812fcc82c814dd89cecd1f646bf62b0c4"
+			"bytes": 315196,
+			"sha256": "edd685f1eba2aa2aac944e4ab6cdbf941a76798dcace3cfcde153096566cb603"
 		},
 		"assets/tiles/sector_1_0.bin.gz": {
-			"bytes": 430937,
-			"sha256": "ccbb052355e728400f73733db46ed99a136c42c3f7196de1fd815c3172ca75cf"
+			"bytes": 440134,
+			"sha256": "92a3dfa99430206f8c5c062b68496017dfc03e2dde3ee21a76793f4c042a60b7"
 		},
 		"assets/tiles/sector_1_1.bin.gz": {
-			"bytes": 384707,
-			"sha256": "005cc840efe96cd29ec86f0be73475e86ae4e63133269f9502917ae2da2d3e5b"
+			"bytes": 387649,
+			"sha256": "161d8561cf0dc7fd2ab4920553cd3885c1bee58de718b0bc1de4ab167b2a804c"
 		},
 		"assets/tiles/sector_1_2.bin.gz": {
-			"bytes": 1809404,
-			"sha256": "6f00b80016b68a62f7abeee7a10129f3c7016bc4f8ab125e1330ac750a0c955b"
+			"bytes": 2095332,
+			"sha256": "afddc167693045ccfe220dfb0263be3e2333e271df497f872b3be19e0e7e3b72"
 		},
 		"assets/tiles/sector_1_3.bin.gz": {
-			"bytes": 1676929,
-			"sha256": "ee8eaeb78027809f1b533544d446ca405b050922f895a4e5cb7bd73091565d33"
+			"bytes": 1941043,
+			"sha256": "837d42afc44b9262d65e4c91525f0f14ddb0044bf5e045998f65cdc587ece8fe"
 		},
 		"assets/tiles/sector_1_4.bin.gz": {
-			"bytes": 641734,
-			"sha256": "a0e640623db10c744521b40a794d360ff39e4ab97631635258142a0e06a24be8"
+			"bytes": 681655,
+			"sha256": "153a7076f6d0cd54ce98302e019ae10250dd795b0fbf61c56c699320066ec72f"
 		},
 		"assets/tiles/sector_1_5.bin.gz": {
-			"bytes": 380207,
-			"sha256": "2d3d6d95af102ef201f3aa88e7cf41fac39cf2dec80b9682585caec1faa4fa20"
+			"bytes": 382439,
+			"sha256": "4d17d912b81fb3def089b82a432f6cac83720621e5313c4c3f2ef63f3108f087"
 		},
 		"assets/tiles/sector_1_6.bin.gz": {
-			"bytes": 330399,
-			"sha256": "84c1792a156594674a3a06bf870f0bb5e9139abdf49599602dd1337c4837a732"
+			"bytes": 332476,
+			"sha256": "d6049f565a551484944016f5fd28f78aa4fc2174ca7bff860a723a437bbedafd"
 		},
 		"assets/tiles/sector_1_7.bin.gz": {
-			"bytes": 298813,
-			"sha256": "d6f77cfca3a25d3bd6bcc1f56607e843c5187f1ce6ebcee5466b011267995df0"
+			"bytes": 299166,
+			"sha256": "b1f9ad551fb1c810f65b63b48e7f7a931944f4b4317a9002e5b9cf834bc337f6"
 		},
 		"assets/tiles/sector_2_0.bin.gz": {
-			"bytes": 432487,
-			"sha256": "5beb2712ccf7b36f070bfd2fa3b58e3f54d976b9fd06bab2f47f5f7644ce6e29"
+			"bytes": 441644,
+			"sha256": "6a2bf676cebea860e07f167bc794e7679bd5fb70a76208a49a1e76c2a79c1384"
 		},
 		"assets/tiles/sector_2_1.bin.gz": {
-			"bytes": 633127,
-			"sha256": "88a85c6025bad511cdc1daf2c8b3422defa213f7328a2cc0bb37be8bbf3159b6"
+			"bytes": 684001,
+			"sha256": "c9affb2d4f7c889e6785a6b9d04d6516fc3e6a6297fe01d6d578fd71b982b290"
 		},
 		"assets/tiles/sector_2_2.bin.gz": {
-			"bytes": 4618923,
-			"sha256": "296d5ab5bf7622c2513302c68387d5125945263cbe9cd5bd21e8aff9b95dfd01"
+			"bytes": 5530809,
+			"sha256": "65c77cdcfe5168a5119735fa91f90caba14a73823c7a9b436d8f835e395428b6"
 		},
 		"assets/tiles/sector_2_3.bin.gz": {
-			"bytes": 3751389,
-			"sha256": "6b7b71b7dc3aca720d02711e28b20c999b238e1cb63aa9e22a71ce6c1c5963db"
+			"bytes": 4384775,
+			"sha256": "838a340c880025d07f6a18c0784e4732a61e980474cdea97f511f29739e4b9fd"
 		},
 		"assets/tiles/sector_2_4.bin.gz": {
-			"bytes": 1126126,
-			"sha256": "7b4ac57977f2b36738b3da88ace85e0fb5e819f765ea2f760736da78f88942e5"
+			"bytes": 1249684,
+			"sha256": "ab2c60ea4387c02fe89141181c8e3fa2c1d62f6f03d36d8d4d821b3a694b1f7d"
 		},
 		"assets/tiles/sector_2_5.bin.gz": {
-			"bytes": 475262,
-			"sha256": "b6db183c32f8899c86dd0c7a6eb4d0e5e55bbe5615950ca9d5c46bf01cde65f4"
+			"bytes": 490930,
+			"sha256": "eae927992655f640afc067aeb8c955f7014ce7e7579f7c5c2dd6d85f6a5f0161"
 		},
 		"assets/tiles/sector_2_6.bin.gz": {
-			"bytes": 341496,
-			"sha256": "7e3d78be078cd083bba1b17852d36bdb2146f65000563c7da569d3cab4dc7279"
+			"bytes": 358176,
+			"sha256": "64618a653b860b97654ced94a5f7bb469e983251896bb574f920501c2cb0c014"
 		},
 		"assets/tiles/sector_2_7.bin.gz": {
-			"bytes": 488436,
-			"sha256": "2259cf233ec5eb45c8a5df922b4420f84a1ebe72a58c4f1de5da2c1e859d06d8"
+			"bytes": 571830,
+			"sha256": "f6c1715bc57cbd062423e92c1b41c64f32c366240b3c5c46b37b44e6973d7b7c"
 		},
 		"assets/tiles/sector_3_0.bin.gz": {
-			"bytes": 422118,
-			"sha256": "312c9e381f5d9a80591fc6ef039295f490d7e5ac4145cd9983e992acc507e322"
+			"bytes": 430064,
+			"sha256": "d8754c579355504f3fb736bfab64305d197d4c6b08fd2bbeb461a0cf6c2a0692"
 		},
 		"assets/tiles/sector_3_1.bin.gz": {
-			"bytes": 507140,
-			"sha256": "542d0de3bac0d89b86ad91b97b4b09544c2746f68803b763750e26bfd06488af"
+			"bytes": 521996,
+			"sha256": "ebad0d30895d74123bd390d049b0419d02c6dcc4f0073469031d69abce29f2e3"
 		},
 		"assets/tiles/sector_3_2.bin.gz": {
-			"bytes": 2119721,
-			"sha256": "757e2faea4106e84fa431f502fb7dc5daaad6b1fc11a175e5d41c12600ef2f3c"
+			"bytes": 2462920,
+			"sha256": "4f21588fed22761df3dace5db15ea76da5ccc64b408a531d726ce08012dcbc86"
 		},
 		"assets/tiles/sector_3_3.bin.gz": {
-			"bytes": 1948783,
-			"sha256": "36b8825cb767cbd73b36d37dc2ea3552fd9d0eaf91e261ecac175fbb0402fecb"
+			"bytes": 2218374,
+			"sha256": "62f5e36d4de03f3800dd0e1eddefa350a1888de41724be294777ab72d8d018e1"
 		},
 		"assets/tiles/sector_3_4.bin.gz": {
-			"bytes": 572411,
-			"sha256": "6680a35ec6b4f1ef4aee1102a59d2d5b82d91245b43fd4652a268843b04c4741"
+			"bytes": 588864,
+			"sha256": "f4ff70cd83e0bde78fb125c7840dfaafb0fd1765615056c1e36b69e387610709"
 		},
 		"assets/tiles/sector_3_5.bin.gz": {
-			"bytes": 526340,
-			"sha256": "9b5af2ac1ff32e1de5b8fe7d67f4a16b64e6c734a1c5eba0890a0a2d57657db4"
+			"bytes": 584666,
+			"sha256": "56c123fc8ba07887d96f7f4fdd0a71a44f0d44d7574548ef4a9e5ef04741d40c"
 		},
 		"assets/tiles/sector_3_6.bin.gz": {
-			"bytes": 423949,
-			"sha256": "5803d22843655c56a76f7d4761a39f860886e7919a5e6424ca409357f545db7f"
+			"bytes": 490673,
+			"sha256": "5c68a2672486dfe33c1d8964d2cd198b8cde42023295b69ef10b6ba9d366d35d"
 		},
 		"assets/tiles/sector_3_7.bin.gz": {
-			"bytes": 4945,
-			"sha256": "9b21ad1233a197a4c56ee424b1d5523578de22bb3b245fa4d360818ae8b4e1b7"
+			"bytes": 5312,
+			"sha256": "76a41bc53d0d920c43b659505ef9b6943511328af01bb6e9100f99c23e006d45"
 		},
 		"assets/tiles/sector_4_0.bin.gz": {
-			"bytes": 357102,
-			"sha256": "12b8357384bc4bcf108c2748ffdba39dceafc3d6c26ec5866fb87311a311990b"
+			"bytes": 358178,
+			"sha256": "3d6c90e48f1aa1a27c80baf155eacd9f81f8e25882afa2f8bafd25a3d508afb5"
 		},
 		"assets/tiles/sector_4_1.bin.gz": {
-			"bytes": 444744,
-			"sha256": "d32a742a38046d259a68e46bd13fe7491bba737bb7ebcd66bf7c1c8a97e7cc5f"
+			"bytes": 446202,
+			"sha256": "0fa5839539edbe5673c604f073b844b706553e761a1bd0891aaab58694f4eff1"
 		},
 		"assets/tiles/sector_4_2.bin.gz": {
-			"bytes": 497844,
-			"sha256": "d258148865ac28de113e90b4cd6a8afa40f13e3bca5c2976497b3209fa2e4169"
+			"bytes": 529343,
+			"sha256": "a8338f5e5241e470ec15578d8f324cf46f2fa2926f55c6aee29a3e9d3cf7bf90"
 		},
 		"assets/tiles/sector_4_3.bin.gz": {
-			"bytes": 313367,
-			"sha256": "3f74537e67a18308948bbe9d4dc679be436a49a8d1f8c5be66d371e5a956931f"
+			"bytes": 354012,
+			"sha256": "a6c05d8e87d61b851ec16a88e098ae5f5a7a118eb1927fa9127f0bccf771a51c"
 		},
 		"assets/tiles/sector_4_4.bin.gz": {
-			"bytes": 68120,
-			"sha256": "0e4669ec14d8ee124c07319bf250fd726d0e4056beaf03f33ab3994b5576cba3"
+			"bytes": 76499,
+			"sha256": "e0e6cd6645e5b2a66a1dec510e25f2474f923e1c57527cb852174b88508bc733"
 		},
 		"assets/tiles/sector_4_5.bin.gz": {
-			"bytes": 2188,
-			"sha256": "63e09a93151b2ab9a598062402702eed059337bf9c4d4884111b1a550ee04a7f"
+			"bytes": 2229,
+			"sha256": "44cc9a139b4a020ed3fe760941d2dc370c242cb0a75be1c73c566a770f2fef20"
 		},
 		"assets/tiles/sector_4_6.bin.gz": {
-			"bytes": 2171,
-			"sha256": "8a5ff6475da87f813a624d2f764a8de606eaf4c7e3bd104595b3ec07b0c93962"
+			"bytes": 2212,
+			"sha256": "48132cf4fe42c6febc3c83a92734b83b5051abba30651b07eb4861187800ebc0"
 		},
 		"assets/tiles/sector_4_7.bin.gz": {
-			"bytes": 2150,
-			"sha256": "486ba83436d74f8317590ca16961db20df3b0b1de4c5689b0ecc7bc2e98c57e6"
+			"bytes": 2190,
+			"sha256": "faa4618e580247271f96c92fac0c0d84098f75274a8d26731278f02f42e9a60f"
 		},
 		"assets/tiles/sector_5_0.bin.gz": {
-			"bytes": 350286,
-			"sha256": "9ab78e06f62785a7087087d843ed84d7ede4480ceb57df70524f993db28ce81c"
+			"bytes": 351100,
+			"sha256": "e799f35e2e7de5a0edb4b8383d0a2f1399fe3bd61617ee8f094848638d92ba06"
 		},
 		"assets/tiles/sector_5_1.bin.gz": {
-			"bytes": 251377,
-			"sha256": "947691883bf5cc84bc29c90f9f7371f29ae6a77c419f2914227f4e4c12b2d1e5"
+			"bytes": 258454,
+			"sha256": "40035ebc27e136cc15dc5c2ca2977d2ec16428daeecbb2d62a42fb9adbd0a217"
 		},
 		"assets/tiles/sector_5_2.bin.gz": {
-			"bytes": 18034,
-			"sha256": "d1caf0785007a95273245fcfc193db7bf84c3336d2414dae8eaadf941e97cc1c"
+			"bytes": 18502,
+			"sha256": "3af3da614dd2b89f8b8f032eeac9661759cf597160b1100a7cd3b088f31a2f43"
 		},
 		"assets/tiles/sector_5_3.bin.gz": {
-			"bytes": 2178,
-			"sha256": "e0a0c14f57495718259ab3df896872e47444c5ba30fba1d7b4c046f463d12c47"
+			"bytes": 2217,
+			"sha256": "0ba520620ef5187d9140a9e6da3ffce476e691fb5ad8c3594c4c1dfa7dfd5a3f"
 		},
 		"assets/tiles/sector_5_4.bin.gz": {
-			"bytes": 2206,
-			"sha256": "366e341b3216783891aa3e3e00957dd944f5eff1a3047a3960c9c66f8a862809"
+			"bytes": 2243,
+			"sha256": "bba6c4b01e4fb889786d026dfabb80bc9c7a791230c8cb8109947feb0e66d42f"
 		},
 		"assets/tiles/sector_5_5.bin.gz": {
-			"bytes": 2148,
-			"sha256": "1a573d7ce18e61339ed104f3655fb8bc4af6538b5239591ecf21310c66542bf0"
+			"bytes": 2189,
+			"sha256": "e8e391626f06269d0bfbc109c8de266470e07e44b07a16667a39c725d5e962b3"
 		},
 		"assets/tiles/sector_5_6.bin.gz": {
-			"bytes": 2188,
-			"sha256": "fce85413dab8fad393d03015cbd26183513fb1d086f683b26187193b68477cd6"
+			"bytes": 2229,
+			"sha256": "a40e384bfdedb4af2235732544f5c3861851c16417496f67f8784de8ac120fd3"
 		},
 		"assets/tiles/sector_5_7.bin.gz": {
-			"bytes": 2177,
-			"sha256": "4e89bd67997ddd77bf4e31b80cb77129054027a76c5b3d6ff58d145bf04f625f"
+			"bytes": 2220,
+			"sha256": "b5b1a70b4de071d5803ce997aa921740bba85c446d11ef6c9d9623b5bc9dec3f"
 		},
 		"assets/tiles/sector_6_0.bin.gz": {
-			"bytes": 99348,
-			"sha256": "b25eb1413b9b2b4cf3622782a94883f62f8d15d5ca3cdf39c6a53c5b0fc6af8e"
+			"bytes": 100501,
+			"sha256": "9b2a456683c730c7bdaea00796e9e1959d9b5cf701401c1157eb2ad77e512ba1"
 		},
 		"assets/tiles/sector_6_1.bin.gz": {
-			"bytes": 2176,
-			"sha256": "1959553dcd15260accca3633d70be5b9a385426c86472ffb31bc3a2a62ed87da"
+			"bytes": 2214,
+			"sha256": "bb2ed05db2f167d60133816db737c2a3ddcb43705b22e62910670d39b442254d"
 		},
 		"assets/tiles/sector_6_2.bin.gz": {
-			"bytes": 2201,
-			"sha256": "5b37344b8ced4e0fd731b6e1c987ba4dcde6d02f22f6f91c0b5a3496ab9ea8fb"
+			"bytes": 2242,
+			"sha256": "f6b9c2caeb13efb0a350576debb113e9e9b7eb8f0522f8e2d826accd701b29c5"
 		},
 		"assets/tiles/sector_6_3.bin.gz": {
-			"bytes": 2191,
-			"sha256": "5b81c97826d1fa5fede4d7bdcb6acedd0092722bfa4ab6267074b8d16bb9450f"
+			"bytes": 2229,
+			"sha256": "76c43443a3799aee18e1208adf6de00b8f7ea5f497706b7b3d2a9f0067e2c95d"
 		},
 		"assets/tiles/sector_6_4.bin.gz": {
-			"bytes": 2183,
-			"sha256": "984458be0c907045cb4a0564a6c65d9bc31682ea424d978ff9387bdd445f7320"
+			"bytes": 2221,
+			"sha256": "26c6e3f773e501609520e9d45d7749f0fe5263c97a27ced9be56ef6715ae4135"
 		},
 		"assets/tiles/sector_6_5.bin.gz": {
-			"bytes": 2207,
-			"sha256": "132ae37448df5309c9a5c314b369a635d4b935d334c8cffacf58d96959d98c0f"
+			"bytes": 2247,
+			"sha256": "60a9a3932a5ae13d59a499a6c6751752a504fa892a7db30e88b5af6337b4cf62"
 		},
 		"assets/tiles/sector_6_6.bin.gz": {
-			"bytes": 2186,
-			"sha256": "2a4aca31e1d53ef6d63955f643bc2b1fc517b3d33902b07d56411c887812bcdc"
+			"bytes": 2229,
+			"sha256": "e5886ccf81e81857a24f2a1453c90a4d9a9580db09723e22b3547024a34a83d5"
 		},
 		"assets/tiles/sector_6_7.bin.gz": {
-			"bytes": 2186,
-			"sha256": "446bcf2d9578f8e38e1eb4baaf52d6124cc1e7f3d2c900159c31f1f69a4ebfd5"
+			"bytes": 2226,
+			"sha256": "38cb5a1f7bd641e43a7aeb5da2f1d902e75e84c898139c9f9ab90ba42cc0fa78"
 		},
 		"runtime/city-lights-network.mjs": {
 			"bytes": 68555,
@@ -558,16 +561,16 @@
 			"sha256": "82efbed40b716308180e524464036e693af4d073efccd41540d1770382e8f2e2"
 		},
 		"runtime/roof/roof-catalog.mjs": {
-			"bytes": 7123,
-			"sha256": "af831127e66cbdb2a24f1535122e41ad2d2623e70ba640de08f7fc668455662e"
+			"bytes": 11299,
+			"sha256": "77c76393db3c16fedfb1eeb8781db1624002898397772473a714c6b93d68c4b7"
 		},
 		"runtime/roof/roof-layout.mjs": {
-			"bytes": 38445,
-			"sha256": "684445f64dbeaf4f411da88197cb3a10463f8ef7ef5a4fe5c5cb36e8d4d91e89"
+			"bytes": 59681,
+			"sha256": "de1ee85ffe09b677b88f18835e9902810efc64df09b808654c7ea0eba8f9bc60"
 		},
 		"runtime/roof/roof-prototypes.mjs": {
-			"bytes": 25841,
-			"sha256": "572a7d801ed9d6734234c90d8529ef24d81d46c55c303b6d6218a50e25d7a213"
+			"bytes": 31531,
+			"sha256": "341453fd157431a0861584d4c146e67fa8e700a3b21f36cd85d9786df57791c9"
 		},
 		"runtime/roof/roof-runtime.mjs": {
 			"bytes": 15986,

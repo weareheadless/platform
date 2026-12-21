@@ -1,6 +1,6 @@
 # Listing pin placement — proof table
 
-World package: `front/public/_front/atlas-world-v4/ff70d4549e70`
+World package: `front/public/_front/atlas-world-v4/d3e367077074`
 Coordinate frame: origin `[-87.458228, 20.193837]`, m/deg `{ m_lon: 104518.385, m_lat: 110706.706 }`, axes `x east / y up / z south`
 Region: x ∈ [-4800, 6400], z ∈ [-6400, 6400]
 

@@ -1,13 +1,13 @@
 {
 	"schema": "atlas-world-v4-build-report/1",
 	"generatedBy": "front/scripts/atlas-world-v4/build.mjs",
-	"hash": "ff70d4549e70",
-	"base": "/_front/atlas-world-v4/ff70d4549e70/",
-	"baseVersion": "0fc42594c33085123442fb65",
+	"hash": "d3e367077074",
+	"base": "/_front/atlas-world-v4/d3e367077074/",
+	"baseVersion": "1b5e30d4a519ee2ccfd88d26",
 	"totals": {
 		"files": 137,
-		"rawBytes": 36662509,
-		"gzipBytes": 35511900
+		"rawBytes": 40194942,
+		"gzipBytes": 39012241
 	},
 	"excluded": [
 		"snapshot.json",
@@ -16,21 +16,21 @@
 		"assets/fonts/"
 	],
 	"sourceTree": {
-		"root": "front/vendor/atlas-world-v4/0fc42594c33085123442fb65",
-		"runtime": "front/vendor/atlas-world-v4/0fc42594c33085123442fb65/runtime",
-		"assets": "front/vendor/atlas-world-v4/0fc42594c33085123442fb65/assets",
+		"root": "front/vendor/atlas-world-v4/607ab081556fd380c82916ea",
+		"runtime": "front/vendor/atlas-world-v4/607ab081556fd380c82916ea/runtime",
+		"assets": "front/vendor/atlas-world-v4/607ab081556fd380c82916ea/assets",
 		"three": "front/vendor/three-0.180.0/build",
 		"pin": "front/vendor/atlas-world-v4/PIN.json",
-		"pinSha256": "7eccc0a671454cffdda2dfe2211872aabea4a96b6931a1fcb62b71be697f444a",
-		"version": "0fc42594c33085123442fb65"
+		"pinSha256": "754d22a84dd91d9b4c73e25d2a430cbea10d18092e92f2515ac77666e9c44365",
+		"version": "607ab081556fd380c82916ea"
 	},
 	"sourceHashes": {
 		"runtime.mjs": {
-			"from": "front/vendor/atlas-world-v4/0fc42594c33085123442fb65/runtime/main.mjs",
+			"from": "front/vendor/atlas-world-v4/607ab081556fd380c82916ea/runtime/main.mjs",
 			"sha256": "31c4ea076eaf403168b85f7bf30fbf9188242f06a5c4257f5081647504459a8b"
 		},
 		"locations.mjs": {
-			"from": "front/vendor/atlas-world-v4/0fc42594c33085123442fb65/runtime/locations.mjs",
+			"from": "front/vendor/atlas-world-v4/607ab081556fd380c82916ea/runtime/locations.mjs",
 			"sha256": "5f900c95f136c528b2d25e3e703d23fbe934ef8520ff29c6c8ff4a838119ee46"
 		}
 	},
@@ -42,8 +42,8 @@
 		},
 		"code+data": {
 			"files": 19,
-			"rawBytes": 1627877,
-			"gzipBytes": 489522
+			"rawBytes": 1669531,
+			"gzipBytes": 499084
 		},
 		"fallback": {
 			"files": 57,
@@ -57,8 +57,8 @@
 		},
 		"tiles": {
 			"files": 56,
-			"rawBytes": 30445506,
-			"gzipBytes": 30445506
+			"rawBytes": 33936285,
+			"gzipBytes": 33936285
 		}
 	}
 }
