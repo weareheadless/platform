@@ -324,6 +324,7 @@ export async function runFor(customerId: string, opportunityId: string | undefin
       businessName: customer?.name ?? site.name ?? site.id,
       context,
       owner,
+      pageUrl: brief.pageUrl,
     });
 
     const done: Outcome = {

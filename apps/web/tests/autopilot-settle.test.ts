@@ -15,11 +15,13 @@ const mocks = vi.hoisted(() => ({
   askOwner: vi.fn(),
   recordStep: vi.fn(),
   setStatus: vi.fn(),
+  reportSettledWork: vi.fn(),
 }));
 
 vi.mock("@/lib/idea-implement", () => ({ verifyChange: mocks.verifyChange }));
 vi.mock("@/lib/webmaster", () => ({ webmasterTurn: mocks.webmasterTurn, askOwner: mocks.askOwner }));
 vi.mock("@/lib/autopilot-log", () => ({ recordStep: mocks.recordStep, setStatus: mocks.setStatus }));
+vi.mock("@/lib/autopilot-report", () => ({ reportSettledWork: mocks.reportSettledWork }));
 
 import { settleChange } from "../src/lib/autopilot-settle";
 
@@ -41,6 +43,7 @@ describe("settling a change that went live", () => {
     mocks.setStatus.mockResolvedValue(undefined);
     mocks.askOwner.mockResolvedValue(undefined);
     mocks.webmasterTurn.mockResolvedValue(undefined);
+    mocks.reportSettledWork.mockResolvedValue({ reported: true, result: { status: "delivered" } });
   });
 
   it("records the failure when the second look cannot be made, instead of reporting success", async () => {
@@ -56,6 +59,11 @@ describe("settling a change that went live", () => {
     // Nothing was corrected or asked on the strength of a check that never happened.
     expect(mocks.webmasterTurn).not.toHaveBeenCalled();
     expect(mocks.askOwner).not.toHaveBeenCalled();
+    expect(mocks.reportSettledWork).toHaveBeenCalledWith(expect.objectContaining({
+      runId: "run-1",
+      state: "implemented",
+      pageUrl: null,
+    }));
   });
 
   it("retries the look once, so a transient read failure does not cost the verdict", async () => {
@@ -68,5 +76,24 @@ describe("settling a change that went live", () => {
     expect(settled.state).toBe("verified");
     expect(mocks.setStatus).toHaveBeenCalledWith(expect.anything(), "run-1", "verified", "The passage is there.", 0);
     expect(mocks.recordStep.mock.calls.some((call) => call[1]?.verdict === "unchecked")).toBe(false);
+    expect(mocks.reportSettledWork).toHaveBeenCalledWith(expect.objectContaining({
+      runId: "run-1",
+      state: "verified",
+      reason: "The passage is there.",
+    }));
+  });
+
+  it("reports nothing when the change is unresolved", async () => {
+    mocks.verifyChange.mockResolvedValue({
+      verdict: "wrong",
+      reason: "The page says something else.",
+      correction: null,
+      sources: [],
+      model: "m",
+      read: [],
+    });
+    const settled = await settleChange(input);
+    expect(settled.state).toBe("unresolved");
+    expect(mocks.reportSettledWork).not.toHaveBeenCalled();
   });
 });

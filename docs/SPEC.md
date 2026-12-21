@@ -674,6 +674,16 @@ counts), one filter line, then rows.
   cannot be backed up, or does not fix it, the owner is asked in the site's conversation instead
   of a fact being invented. The button and the programmatic lane settle through the same code
   (`lib/autopilot-settle.ts`), so they cannot drift apart.
+  **Reporting the work to CrawlSEO.** When the turn settles as `verified` or `corrected`, the
+  platform reports the delivery to CrawlSEO's platform work route
+  (`/api/internal/platform/projects/:projectId/opportunities/:opportunityId/work`) as
+  `delivered`; an `implemented` turn whose second look could not be made is reported
+  `in_progress`; `unresolved` reports nothing. The id may be an opportunity or a monthly
+  initiative. The report names the platform as executor (`weareheadless`), `workKind` `content`
+  for its own hosted site and `external` for a connector site, the page as `deployedUrl`, the
+  turn's own summary as `note`, and is idempotent per `idea_run`, so a retry never creates a
+  second execution. The platform only reports what it did; CrawlSEO owns the opportunity,
+  the status and the later outcome measurement.
   An instruction is grounded before it is sent: it must list the words it rests on (quotes from
   the business facts or from what the site returned), and a second, narrow reading checks that
   those words support each sentence. A quote that does not exist, or a sentence the words do not
@@ -724,9 +734,10 @@ counts), one filter line, then rows.
   6. **How you'll know it worked**: `successMeasure`, verbatim.
   7. **Platform notes**: a fixed text per `Platform` (Appendix B). This is shell
      configuration, not per customer.
-  8. **When you're done**: report the change (URL, what changed, when). Phase 1 wording:
-     "send this summary to your weareheadless contact". Phase 2 replaces it with the
-     `seo_report_work` MCP call once customers hold tokens.
+  8. **When you're done**: report the change (URL, what changed, when). The manual prompt
+     still says "send this summary to your weareheadless contact"; an Implement-it turn on a
+     hosted site is reported to CrawlSEO automatically by the platform (above) instead of
+     waiting for customer MCP tokens.
 
   A field the brief does not have renders as "not recorded". The renderer never fills a
   gap.

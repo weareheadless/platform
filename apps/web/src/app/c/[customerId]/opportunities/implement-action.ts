@@ -274,6 +274,7 @@ export async function implementIdeaAction(customerId: string, opportunityId: str
     businessName: customer?.name ?? site.name ?? site.id,
     context,
     owner,
+    pageUrl: brief.pageUrl,
   });
 
   revalidatePath(ideaPath(customerId, opportunityId));

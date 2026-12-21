@@ -13,6 +13,7 @@ import type { SiteContext } from "./crawlseo";
 import type { D1Database } from "./d1";
 import type { SiteRow } from "./sites";
 import { recordStep, setStatus } from "./autopilot-log";
+import { reportSettledWork } from "./autopilot-report";
 import { verifyChange, type OwnerRecord, type Verification } from "./idea-implement";
 import { askOwner, webmasterTurn } from "./webmaster";
 
@@ -36,8 +37,27 @@ export async function settleChange(input: {
   context: SiteContext | null;
   /** The owner's own record, so the correction may only say what they allowed to be said. */
   owner?: OwnerRecord | null;
+  /** The page the idea names, reported back to CrawlSEO as the work's locator. */
+  pageUrl?: string | null;
 }): Promise<Settled> {
   const { database, site, customerId, runId } = input;
+  /* Tell CrawlSEO what the platform did once the turn has settled on a result. A report is
+     never allowed to change the settled outcome: a CrawlSEO failure is logged by the reporter
+     and the owner still sees what happened on the site. An unresolved turn reports nothing. */
+  const report = async (state: Settled["state"], reason: string | null): Promise<void> => {
+    if (state === "unresolved") return;
+    await reportSettledWork({
+      database,
+      customerId,
+      runId,
+      site,
+      state,
+      reason,
+      instruction: input.instruction,
+      title: input.title,
+      pageUrl: input.pageUrl ?? null,
+    });
+  };
   /* The look itself can fail — the site's read tools time out under load, and that is nothing to
      do with what the webmaster wrote. It is retried once, and when it still cannot be made the
      caller records that instead of returning a run that looks checked. */
@@ -87,6 +107,7 @@ export async function settleChange(input: {
     const detail = `The second look could not be made, so the change is not confirmed: ${first.error ?? "the check failed"}`.slice(0, 300);
     await setStatus(database, runId, "implemented", null, 0);
     await recordStep(database, { runId, customerId, siteId: site.id, kind: "checked", verdict: "unchecked", detail });
+    await report("implemented", detail);
     return { state: "implemented", reason: detail, corrections: 0, instruction: input.instruction };
   }
   if (seen.verdict === "done") {
@@ -99,6 +120,7 @@ export async function settleChange(input: {
       verdict: "verified",
       detail: "Checked after it went live: the change is right.",
     });
+    await report("verified", seen.reason);
     return { state: "verified", reason: seen.reason, corrections: 0, instruction: input.instruction };
   }
 
@@ -156,6 +178,7 @@ export async function settleChange(input: {
       verdict: "corrected",
       detail: "Checked, corrected, and checked again: the change is right.",
     });
+    await report("corrected", reason);
     return { state: "corrected", reason, corrections: 1, instruction: correction };
   }
 

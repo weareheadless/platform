@@ -431,6 +431,50 @@ export async function crawlseoConfigured(): Promise<boolean> {
   return Boolean((await setting("CRAWLSEO_URL")) && (await setting("PLATFORM_INTERNAL_TOKEN")));
 }
 
+/**
+ * Report settled Implement-it work back to CrawlSEO.
+ *
+ * The platform calls CrawlSEO's thin internal work route with the same platform bearer it
+ * uses for reads. The id is either an opportunity id or a monthly initiative id; CrawlSEO
+ * resolves which and records the delivery, status and idempotency key.
+ */
+export type ReportedWork = {
+  schemaVersion: "1.0";
+  projectId: string;
+  siteId: string;
+  opportunityId: string;
+  executionId: string;
+  initiativeId?: string;
+  executionIds?: string[];
+  cardsReported?: number;
+  status: string;
+  recorded?: Record<string, unknown>;
+};
+
+export type ReportWorkBody = {
+  siteId?: string;
+  executorId: string;
+  workKind: "code_change" | "content" | "configuration" | "external";
+  status?: "delivered" | "in_progress";
+  note: string;
+  deployedUrl?: string;
+  commitSha?: string;
+  pullRequestUrl?: string;
+  idempotencyKey?: string;
+};
+
+/** A delivery write can wait on task/baseline creation, so it gets more than the read timeout. */
+const REPORT_WORK_TIMEOUT_MS = 15_000;
+
+export async function reportOpportunityWork(
+  projectId: string,
+  opportunityId: string,
+  body: ReportWorkBody,
+): Promise<ReportedWork> {
+  const path = `/api/internal/platform/projects/${encodeURIComponent(projectId)}/opportunities/${encodeURIComponent(opportunityId)}/work`;
+  return crawlseoPost<ReportedWork>(path, body, REPORT_WORK_TIMEOUT_MS);
+}
+
 // --- Platform provisioning routes (dashboard caller only) --------------------------------
 //
 // These call CrawlSEO's own -> platform API on the platform bearer (PLATFORM_INTERNAL_TOKEN,
