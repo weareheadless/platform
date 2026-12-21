@@ -6,8 +6,9 @@
  * manifest is copied to `/dist/client/_front/front-routes.json`; the engine reads it at request
  * time. A collection may also declare `require`: field slugs that must be non-null for a row's
  * URL to exist (the engine applies the same rule to its collection sitemaps; the front must apply
- * it to its own routes). A `require` declaration is checked against the shared collection schema
- * (`site/seed/base.json`) at build time.
+ * it to its own routes). A `require` declaration is checked at build time against the front kit's
+ * collection-field lookup (`src/kit/collection-fields.json`), so a tenant front repository needs
+ * no sibling platform `site/seed/` checkout.
  */
 const COLLECTION_NAME_RE = /^[a-z][a-z0-9_]*$/;
 const LOCALE_RE = /^[a-z]{2,3}(?:-[a-z0-9]{2,8})*$/i;
@@ -28,15 +29,27 @@ const collectionPattern = (value) => {
 };
 
 function schemaFields(schema, collection) {
-	if (!schema || typeof schema !== "object" || !Array.isArray(schema.collections)) return null;
-	const entry = schema.collections.find((item) => item && typeof item === "object" && item.slug === collection);
-	if (!entry || !Array.isArray(entry.fields)) return null;
-	return new Set(entry.fields.map((field) => field?.slug).filter((slug) => typeof slug === "string"));
+	if (!schema || typeof schema !== "object") return null;
+	// The front kit's collection-fields.json: `collections` maps each collection to its field slugs.
+	const declared = schema.collections;
+	if (declared && typeof declared === "object" && !Array.isArray(declared)) {
+		const fields = declared[collection];
+		if (!Array.isArray(fields)) return null;
+		return new Set(fields.filter((slug) => typeof slug === "string"));
+	}
+	// Also accept the platform seed shape directly in unit tests and older callers.
+	if (Array.isArray(declared)) {
+		const entry = declared.find((item) => item && typeof item === "object" && item.slug === collection);
+		if (!entry || !Array.isArray(entry.fields)) return null;
+		return new Set(entry.fields.map((field) => field?.slug).filter((slug) => typeof slug === "string"));
+	}
+	return null;
 }
 
 /**
- * Parse and validate the manifest object. `schema` may be a schema object or a getter returning
- * one; the getter is called only when a collection declares `require`.
+ * Parse and validate the manifest object. `schema` is the front kit's `collection-fields.json`
+ * document (or a getter returning it); the getter is called only when a collection declares
+ * `require`.
  */
 export function parseFrontRoutesManifest(parsed, { schema } = {}) {
 	if (!parsed || typeof parsed !== "object" || parsed.version !== 1 || !Array.isArray(parsed.routes)) {
@@ -98,13 +111,13 @@ export function parseFrontRoutesManifest(parsed, { schema } = {}) {
 			const fields = schemaFields(schemaDocument, collection);
 			if (!fields) {
 				throw new Error(
-					`front-routes.json collections.${collection}.require needs the ${JSON.stringify(collection)} collection in site/seed/base.json, which is not declared`,
+					`front-routes.json collections.${collection}.require needs the ${JSON.stringify(collection)} collection in src/kit/collection-fields.json, which is not declared`,
 				);
 			}
 			for (const field of raw) {
 				if (!fields.has(field)) {
 					throw new Error(
-						`front-routes.json collections.${collection}.require names ${JSON.stringify(field)}, which is not a field of the ${collection} collection in site/seed/base.json`,
+						`front-routes.json collections.${collection}.require names ${JSON.stringify(field)}, which is not a field of the ${collection} collection in src/kit/collection-fields.json`,
 					);
 				}
 			}

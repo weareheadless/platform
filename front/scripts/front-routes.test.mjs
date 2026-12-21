@@ -10,7 +10,7 @@ import { describe, it } from "node:test";
 
 import { parseFrontRoutesManifest } from "./front-routes-manifest.mjs";
 
-const schema = JSON.parse(readFileSync(new URL("../../site/seed/base.json", import.meta.url), "utf8"));
+const schema = JSON.parse(readFileSync(new URL("../src/kit/collection-fields.json", import.meta.url), "utf8"));
 
 describe("front-routes.json collection publish requirements", () => {
 	it("emits a collection's require list alongside its locale patterns", () => {

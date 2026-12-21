@@ -50,8 +50,9 @@ const baseFonts = [
  *    URL shape of CMS collections the design serves itself (listing and town detail pages), so
  *    the engine's collection sitemaps use that declaration rather than a CMS `url_pattern`. A
  *    collection may also declare `require`: field slugs that must be non-null for a row URL to
- *    exist, validated against `site/seed/base.json`; the engine applies it to collection
- *    sitemaps and the front applies the same rule to its own routes.
+ *    exist, checked against the front kit's `src/kit/collection-fields.json` (generated from the
+ *    platform seed); the engine applies it to collection sitemaps and the front applies the same
+ *    rule to its own routes.
  */
 const { contentContract, siteStandard } = JSON.parse(readFileSync(fileURLToPath(new URL("./package.json", import.meta.url)), "utf8"));
 if (typeof contentContract !== "string" || contentContract.trim() === "") {
@@ -87,13 +88,13 @@ function buildDeclarations() {
 
 function frontRoutes() {
 	const source = fileURLToPath(new URL("./front-routes.json", import.meta.url));
-	const schemaPath = fileURLToPath(new URL("../site/seed/base.json", import.meta.url));
+	const schemaPath = fileURLToPath(new URL("./src/kit/collection-fields.json", import.meta.url));
 	const schema = () => {
 		try {
 			return JSON.parse(readFileSync(schemaPath, "utf8"));
 		} catch (error) {
 			throw new Error(
-				`front-routes.json declares "require" but the collection schema could not be read from ${schemaPath}: ${error instanceof Error ? error.message : String(error)}`,
+				`front-routes.json declares "require" but the front kit's collection fields could not be read from src/kit/collection-fields.json: ${error instanceof Error ? error.message : String(error)}`,
 			);
 		}
 	};
