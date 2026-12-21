@@ -230,11 +230,12 @@ describe("publishing exactly that revision", () => {
     tree: STAGED_TREE,
   };
 
-  it("merges the staged branch and builds it, after proving the merged tree is the staged tree", async () => {
+  it("merges the staged branch and builds it, after proving the staged commit and pull request head", async () => {
     const { database, sqlite } = world([
       (call) => (call.url.endsWith("/workflows/build.yml") ? respond(200, { id: 1 }) : undefined),
+      (call) => (call.url.endsWith(`/git/commits/${COMMIT}`) ? respond(200, { sha: COMMIT, tree: { sha: STAGED_TREE } }) : undefined),
+      (call) => (call.method === "GET" && call.url.endsWith("/pulls/12") ? respond(200, { head: { sha: COMMIT }, merged: false }) : undefined),
       (call) => (call.method === "PUT" && call.url.endsWith("/pulls/12/merge") ? respond(200, { sha: "merge-sha" }) : undefined),
-      (call) => (call.url.endsWith("/git/commits/merge-sha") ? respond(200, { sha: "merge-sha", tree: { sha: STAGED_TREE } }) : undefined),
       (call) => (call.url.endsWith("/dispatches") ? respond(204) : undefined),
     ]);
     sqlite
@@ -245,6 +246,10 @@ describe("publishing exactly that revision", () => {
 
     expect(error).toBeNull();
     expect(release?.sha).toBe("merge-sha");
+    const mergeAt = calls.findIndex((call) => call.method === "PUT" && call.url.endsWith("/pulls/12/merge"));
+    expect(mergeAt).toBeGreaterThan(-1);
+    expect(calls.findIndex((call) => call.url.endsWith(`/git/commits/${COMMIT}`))).toBeLessThan(mergeAt);
+    expect(calls.findIndex((call) => call.method === "GET" && call.url.endsWith("/pulls/12"))).toBeLessThan(mergeAt);
     const dispatch = calls.find((call) => call.url.endsWith("/dispatches"));
     expect(dispatch?.body).toMatchObject({ ref: "main", inputs: { branch: "merge-sha" } });
   });
@@ -257,6 +262,7 @@ describe("publishing exactly that revision", () => {
     const { database, sqlite } = world([
       (call) => (call.url.endsWith("/workflows/build.yml") ? respond(200, { id: 1 }) : undefined),
       (call) => (call.url.endsWith(`/git/commits/${COMMIT}`) ? respond(200, { sha: COMMIT, tree: { sha: STAGED_TREE } }) : undefined),
+      (call) => (call.url.endsWith(`/git/ref/heads/${encodeURIComponent(staged.branch)}`) ? respond(200, { object: { sha: COMMIT } }) : undefined),
       (call) => (call.url.endsWith("/dispatches") ? respond(204) : undefined),
       (call) =>
         call.url.endsWith(`/runs?head_sha=${COMMIT}&per_page=5`)
@@ -297,10 +303,11 @@ describe("publishing exactly that revision", () => {
     expect(calls.some((call) => call.url.endsWith("/dispatches"))).toBe(false);
   });
 
-  it("refuses when the merged source is not the tree she was shown, and dispatches nothing", async () => {    const { database, sqlite } = world([
+  it("refuses a stale pull request press before merging, and changes nothing", async () => {
+    const { database, sqlite } = world([
       (call) => (call.url.endsWith("/workflows/build.yml") ? respond(200, { id: 1 }) : undefined),
-      (call) => (call.method === "PUT" && call.url.endsWith("/pulls/12/merge") ? respond(200, { sha: "merge-sha" }) : undefined),
-      (call) => (call.url.endsWith("/git/commits/merge-sha") ? respond(200, { sha: "merge-sha", tree: { sha: "tree-somebody-else" } }) : undefined),
+      (call) => (call.url.endsWith(`/git/commits/${COMMIT}`) ? respond(200, { sha: COMMIT, tree: { sha: STAGED_TREE } }) : undefined),
+      (call) => (call.method === "GET" && call.url.endsWith("/pulls/12") ? respond(200, { head: { sha: "newer-head" }, merged: false }) : undefined),
     ]);
     sqlite
       .prepare("UPDATE code_proposals SET staged_branch = ?, staged_revision = ?, staged_sha = ?, staged_tree = ?, staged_at = 'now', url = ?, pull_request = 1 WHERE id = 'proposal-1'")
@@ -310,7 +317,51 @@ describe("publishing exactly that revision", () => {
 
     expect(release).toBeNull();
     expect(error).toContain("not the one you were shown");
+    expect(calls.some((call) => call.method === "PUT" && call.url.endsWith("/pulls/12/merge"))).toBe(false);
     expect(calls.some((call) => call.url.endsWith("/dispatches"))).toBe(false);
+    expect(sqlite.prepare("SELECT COUNT(*) AS n FROM site_releases").get()).toEqual({ n: 0 });
+    expect(sqlite.prepare("SELECT status FROM code_proposals WHERE id = 'proposal-1'").get()).toEqual({ status: "proposed" });
+  });
+
+  it("refuses a pull request press whose staged commit tree changed, before merging", async () => {
+    const { database, sqlite } = world([
+      (call) => (call.url.endsWith("/workflows/build.yml") ? respond(200, { id: 1 }) : undefined),
+      (call) => (call.url.endsWith(`/git/commits/${COMMIT}`) ? respond(200, { sha: COMMIT, tree: { sha: "tree-somebody-else" } }) : undefined),
+    ]);
+    sqlite
+      .prepare("UPDATE code_proposals SET staged_branch = ?, staged_revision = ?, staged_sha = ?, staged_tree = ?, staged_at = 'now', url = ?, pull_request = 1 WHERE id = 'proposal-1'")
+      .run(staged.branch, REVISION, COMMIT, STAGED_TREE, "https://github.com/weareheadless/fixture-site/pull/12");
+
+    const { release, error } = await startRelease(database, site, (await readProposal(database, "proposal-1"))!, "operator");
+
+    expect(release).toBeNull();
+    expect(error).toContain("not the one you were shown");
+    expect(calls.some((call) => call.method === "PUT")).toBe(false);
+    expect(calls.some((call) => call.url.endsWith("/dispatches"))).toBe(false);
+    expect(sqlite.prepare("SELECT COUNT(*) AS n FROM site_releases").get()).toEqual({ n: 0 });
+  });
+
+  it("refuses a stale branch-only press when its branch moved, and dispatches nothing", async () => {
+    const { database, sqlite } = world([
+      (call) => (call.url.endsWith("/workflows/build.yml") ? respond(200, { id: 1 }) : undefined),
+      (call) => (call.url.endsWith(`/git/commits/${COMMIT}`) ? respond(200, { sha: COMMIT, tree: { sha: STAGED_TREE } }) : undefined),
+      (call) =>
+        call.url.endsWith(`/git/ref/heads/${encodeURIComponent(staged.branch)}`)
+          ? respond(200, { object: { sha: "moved-branch-head" } })
+          : undefined,
+    ]);
+    sqlite
+      .prepare("UPDATE code_proposals SET staged_branch = ?, staged_revision = ?, staged_sha = ?, staged_tree = ?, staged_at = 'now', url = ?, pull_request = 0 WHERE id = 'proposal-1'")
+      .run(staged.branch, REVISION, COMMIT, STAGED_TREE, `https://github.com/weareheadless/fixture-site/compare/main...${staged.branch}`);
+
+    const { release, error } = await startRelease(database, site, (await readProposal(database, "proposal-1"))!, "operator");
+
+    expect(release).toBeNull();
+    expect(error).toContain("not the one you were shown");
+    expect(calls.some((call) => call.method !== "GET")).toBe(false);
+    expect(calls.some((call) => call.url.endsWith("/dispatches"))).toBe(false);
+    expect(sqlite.prepare("SELECT COUNT(*) AS n FROM site_releases").get()).toEqual({ n: 0 });
+    expect(sqlite.prepare("SELECT status FROM code_proposals WHERE id = 'proposal-1'").get()).toEqual({ status: "proposed" });
   });
 
   it("never claims success for a run that builds a different commit", async () => {

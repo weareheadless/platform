@@ -121,8 +121,12 @@ async function sealToken(): Promise<string> {
  * `fixture.route`; the default is the truth of the fixture above.
  */
 function stagedCommitRead(call: Call): Response | undefined {
+  if (call.method !== "GET") return undefined;
+  if (call.url === `https://api.github.com/repos/weareheadless/fixture-site/git/ref/heads/${encodeURIComponent("webmaster/wider")}`) {
+    return json({ object: { sha: COMMIT } });
+  }
   const match = /^https:\/\/api\.github\.com\/repos\/weareheadless\/fixture-site\/git\/commits\/([0-9a-f]{40})$/.exec(call.url);
-  if (!match || call.method !== "GET") return undefined;
+  if (!match) return undefined;
   return json({ sha: match[1], tree: { sha: "tree-1" } });
 }
 

@@ -593,28 +593,32 @@ export async function preflightRelease(
 }
 
 /**
- * Prove that the commit a press will build carries the tree that was staged.
+ * Prove that the commit a press will build is still the source that was staged.
  *
- * A squash merge is a different commit with the same tree; a merge that had to resolve something
- * is a different tree; a branch that could not be opened as a pull request has no merge commit at
- * all. The tree is what a build actually deploys, so it is what is compared — on every path a
- * press can take, before anything is merged, dispatched or handed to a container. A row with no
- * stage of its current revision has no frozen tree to compare and is left to the branch it names
- * (the older branch flow; see `releaseBranch`).
+ * A squash merge is a different commit with the same tree; a branch that moved after staging is a
+ * different commit, and a merge that had to resolve something is a different tree. The tree is
+ * what a build actually deploys, so it is what is compared, together with the ref the build will
+ * read: the opened pull request's head must still be the staged commit, and the branch-only
+ * fallback's branch must still point at it. This runs before anything is merged, dispatched or
+ * handed to a container, so a refused press changes nothing. A row with no stage of its current
+ * revision has no frozen tree to compare and is left to the branch it names (the older branch
+ * flow; see `releaseBranch`).
  *
  * Returns the sentence to refuse with, or null when the source is the one that was reviewed.
  */
-async function verifyStagedTree(
+async function verifyStagedSource(
   repo: string,
   reviewed: NonNullable<CodeProposal["staged"]>,
-  sha: string,
+  source: { pullNumber: number | null; branch: string },
   journal?: ReleaseJournal,
 ): Promise<string | null> {
   const priorTree = journal ? await journal.read("code:tree") : null;
   if (priorTree?.status === "succeeded") return null;
   await journal?.begin("code:tree");
+  const moved =
+    "The site's code has moved since this revision was staged, so the source is not the one you were shown. Nothing was released.";
   try {
-    const built = await codeGithub(`/repos/${repo}/git/commits/${sha}`);
+    const built = await codeGithub(`/repos/${repo}/git/commits/${reviewed.sha}`);
     if (!built.ok) {
       const error = `The commit this press would build could not be read (${built.status}).`;
       await journal?.finish("code:tree", { status: "failed", detail: error, retryable: built.status >= 500 });
@@ -622,10 +626,33 @@ async function verifyStagedTree(
     }
     const tree = ((await built.json()) as { tree?: { sha?: string } }).tree?.sha ?? "";
     if (tree !== reviewed.tree) {
-      const error =
-        "The site's code has moved since this revision was staged, so the source is not the one you were shown. Nothing was released.";
-      await journal?.finish("code:tree", { status: "failed", detail: error, retryable: false });
-      return error;
+      await journal?.finish("code:tree", { status: "failed", detail: moved, retryable: false });
+      return moved;
+    }
+    if (source.pullNumber !== null) {
+      const read = await codeGithub(`/repos/${repo}/pulls/${source.pullNumber}`);
+      if (!read.ok) {
+        const error = `The pull request this press would merge could not be read (${read.status}).`;
+        await journal?.finish("code:tree", { status: "failed", detail: error, retryable: read.status >= 500 });
+        return error;
+      }
+      const pull = (await read.json()) as { head?: { sha?: string } };
+      if ((pull.head?.sha ?? "") !== reviewed.sha) {
+        await journal?.finish("code:tree", { status: "failed", detail: moved, retryable: false });
+        return moved;
+      }
+    } else {
+      const read = await codeGithub(`/repos/${repo}/git/ref/heads/${encodeURIComponent(source.branch)}`);
+      if (!read.ok) {
+        const error = `The branch this press would build could not be read (${read.status}).`;
+        await journal?.finish("code:tree", { status: "failed", detail: error, retryable: read.status >= 500 });
+        return error;
+      }
+      const head = ((await read.json()) as { object?: { sha?: string } }).object?.sha ?? "";
+      if (head !== reviewed.sha) {
+        await journal?.finish("code:tree", { status: "failed", detail: moved, retryable: false });
+        return moved;
+      }
     }
     await journal?.finish("code:tree", { status: "succeeded", outcome: { tree } });
     return null;
@@ -711,14 +738,23 @@ export async function startRelease(
      comparison decides whether its commit and tree are the ones a press may build. A stage written
      for an older revision is not a stage of this change. */
   const reviewed = proposal.staged?.revision === proposal.revision?.identity ? proposal.staged : null;
+  const pullRequestNumber = proposal.pull_request ? pullNumber(proposal.url) : null;
+  if (proposal.pull_request && !pullRequestNumber) {
+    return { release: null, error: "The proposal's pull request link could not be read." };
+  }
+  /* Prove the staged source and its ref before any merge or dispatch: a refused press must not
+     change the repository or leave a release row behind. */
+  if (reviewed) {
+    const sourceError = await verifyStagedSource(repo, reviewed, { pullNumber: pullRequestNumber, branch }, journal);
+    if (sourceError) return { release: null, error: sourceError };
+  }
 
   let sha: string | null = null;
   /* A merge produces a commit; a branch that could not be opened as a pull request has no merge
      commit at all, so the staged commit is the one built. */
   let merged = false;
   if (proposal.pull_request) {
-    const number = pullNumber(proposal.url);
-    if (!number) return { release: null, error: "The proposal's pull request link could not be read." };
+    const number = pullRequestNumber!;
     const priorMerge = journal ? await journal.read("code:merge") : null;
     let mergeKnown = false;
     if (priorMerge?.status === "succeeded") {
@@ -785,11 +821,6 @@ export async function startRelease(
        a dispatched run reports the commit its ref pointed at, and `refreshRelease` finds the run by
        that head. A branch name there would be a release that could never be confirmed. */
     sha = reviewed?.sha ?? null;
-  }
-
-  if (reviewed && sha) {
-    const treeError = await verifyStagedTree(repo, reviewed, sha, journal);
-    if (treeError) return { release: null, error: treeError };
   }
 
   if (containerPublish) {

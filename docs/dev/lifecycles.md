@@ -136,12 +136,13 @@ A release never publishes content and a publish operation never carries both a r
 content change (`publish-operations.ts:292-297`).
 
 A press must build the commit the review was frozen from, not merely a branch of the same name.
-`verifyStagedTree` (`:607`) reads the commit a press would build from the site's repository and
-compares its tree with `staged_tree`, on every path a press can take: the merged commit, the
-opened pull request's head and the branch-only fallback. A tree that differs — a squash merge, a
-merge that resolved something, a branch that moved — refuses the press with "the source is not the
-one you were shown" before anything is merged or dispatched. A legacy `code_propose` row with no
-staged revision has no frozen tree and keeps releasing to the branch it names.
+`verifyStagedSource` (`:609`) reads the staged commit from the site's repository, compares its
+tree with `staged_tree`, and proves the ref a press would read still names that commit: the opened
+pull request's head, or the branch-only fallback's branch. It runs before any merge or dispatch,
+so a difference — a moved pull request head, a branch that moved, a different tree — refuses the
+press with "the source is not the one you were shown" and changes nothing on GitHub or in the
+release rows. A legacy `code_propose` row with no staged revision has no frozen tree and keeps
+releasing to the branch it names.
 
 ## Reviews
 
