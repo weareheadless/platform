@@ -200,8 +200,9 @@ async function triggerReviewStage(
   }
 }
 
-/** A held review is staged from a commit: its identity is the commit's first twelve hex. */
-const HELD_REVIEW_IDENTITY = /^rev-[0-9a-f]{12}$/;
+/** A code revision's identity is a commit's first twelve hex or a workspace revision's sixteen-hex content hash. */
+const HELD_REVIEW_IDENTITY = /^rev-(?:[0-9a-f]{12}|[0-9a-f]{16})$/;
+const COMMIT_REVIEW_IDENTITY = /^rev-[0-9a-f]{12}$/;
 const COMMIT_OR_TREE = /^[0-9a-f]{40}$/i;
 
 /** What a held review's frame shows when it has no staged tree or cannot be shown yet. */
@@ -294,10 +295,13 @@ async function fromHeldReview(input: {
   }
   const sha = (change.stagedSha ?? "").trim().toLowerCase();
   const tree = (change.stagedTree ?? "").trim().toLowerCase();
+  /* The change's revision identity is its own (a workspace content hash, sixteen hex); the held
+     review's production build is named after the staged commit, twelve hex. Both name the same
+     staged tree, and each is checked for what it is. */
+  const heldIdentity = `rev-${sha.slice(0, 12)}`;
   if (
     !COMMIT_OR_TREE.test(sha) ||
     !COMMIT_OR_TREE.test(tree) ||
-    identity !== `rev-${sha.slice(0, 12)}` ||
     (revision.tree && revision.tree.toLowerCase() !== tree)
   ) {
     return heldUnavailable(
@@ -364,7 +368,7 @@ async function fromHeldReview(input: {
     host = await prepareReviewHost(
       storedReview.id,
       agent.workspaceId ?? site.id,
-      identity,
+      heldIdentity,
     );
   } catch (error) {
     console.error(
@@ -527,7 +531,15 @@ export async function GET(
   if (
     change.kind === "code" &&
     change.revision?.identity &&
-    HELD_REVIEW_IDENTITY.test(change.revision.identity)
+    HELD_REVIEW_IDENTITY.test(change.revision.identity) &&
+    /* A workspace revision's content-hash identity enters the held-review lane only once a
+       commit and tree are staged for it; an unstaged one keeps the fail-closed answer below. */
+    (COMMIT_REVIEW_IDENTITY.test(change.revision.identity) ||
+      Boolean(
+        change.stagedRevision === change.revision.identity &&
+          change.stagedSha &&
+          change.stagedTree,
+      ))
   ) {
     return fromHeldReview({
       database,

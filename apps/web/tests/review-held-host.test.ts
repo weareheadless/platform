@@ -361,4 +361,66 @@ describe("a held review's frame", () => {
     expect(state.calls).toEqual([]);
     expect(state.kv.size).toBe(0);
   });
+
+  it("draws a workspace revision by its content hash from the staged commit's review host", async () => {
+    const contentIdentity = "rev-1b94c75ac088f843";
+    const { createProposal, markStaged } = await import("@/lib/code-proposals");
+    const { freezeReview } = await import("@/lib/site-reviews");
+    const proposal = await createProposal(state.database, {
+      site_id: "site-a",
+      customer_id: "tenant-a",
+      message: "Standard site front",
+      branch: "",
+      url: "",
+      pull_request: false,
+      files: [],
+      preview: null,
+      author: "owner",
+      revision: {
+        identity: contentIdentity,
+        state: "prepared",
+        baseCommit: BASE,
+        tree: TREE,
+        manifest: [],
+        manifestTotal: 0,
+        error: null,
+        preparedAt: "2026-12-22T19:22:52Z",
+      },
+    });
+    await markStaged(state.database, proposal.id, {
+      branch: "webmaster/a-staged-change",
+      revision: contentIdentity,
+      sha: SHA,
+      tree: TREE,
+    });
+    state.calls = [];
+    state.stageBodies = [];
+    const review = await freezeReview(
+      state.database,
+      { id: "site-a", customer_id: "tenant-a", provider: "emdash", hosting: "platform", code_repo: "owner/site" } as never,
+      {
+        message: proposal.message,
+        proposalId: proposal.id,
+        identity: contentIdentity,
+        baseCommit: BASE,
+        tree: TREE,
+        author: "owner",
+        content: {
+          contract: "content-v1",
+          digest: "",
+          body: { settings: { title: "Astrid Rincón" }, menus: {}, entries: {} },
+        },
+      },
+    );
+    const answer = await frame(proposal.id, review.id);
+    expect(answer.status).toBe(307);
+    const location = answer.headers.get("location") ?? "";
+    expect(location).toMatch(/^https:\/\/r[a-z2-7]{16}\.weareheadless\.site\/$/);
+    const label = location.split(".")[0]!.replace(/^https:\/\//, "");
+    expect(state.kv.get(`${label}.weareheadless.site`)).toBe(`review:${WORKSPACE_ID}:${IDENTITY}`);
+    expect(state.kv.get(`review-host:${review.id}`)).toBe(label);
+    expect(answer.headers.get("x-preview-revision")).toBe(contentIdentity);
+    expect(state.stageBodies).toEqual([{ commit: SHA, tree: TREE, retry: false }]);
+    expect(state.calls.filter((call) => call.includes("/review-content") || call.includes("/live"))).toEqual([]);
+  });
 });
