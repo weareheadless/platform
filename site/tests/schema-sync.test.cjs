@@ -139,7 +139,7 @@ test("engine schema sync on a local D1 adds new template collections/fields, pre
 		// Generic real-estate content types: created on an existing site, hidden, not routable,
 		// with prose translatable and identity/facts shared across locales.
 		const listings = await registry.getCollectionWithFields("listings");
-		assert.equal(listings.fields.length, 57);
+		assert.equal(listings.fields.length, 60);
 		assert.equal((await registry.getCollection("listings"))?.routable, false);
 		assert.equal((await registry.getCollection("listings"))?.hidden, true);
 		assert.equal(listings.fields.find((field) => field.slug === "source_id")?.indexed, true);
