@@ -2,7 +2,7 @@
 
 This is the map a coding agent needs before changing the platform: what runs where, which file
 owns a behaviour, and which surface is generated so it cannot drift from the code. It describes
-the code as it is on `feat/collection-entry-delivery`. It is not a plan and not a spec; where a
+the code as it is on `main`. It is not a plan and not a spec; where a
 decision has a history, the page links to `docs/ARCHITECTURE.md`, `docs/SPEC.md` or the relevant
 `docs/*.md` instead of restating it.
 

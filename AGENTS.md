@@ -1,7 +1,15 @@
 # Agent rules — weareheadless platform
 
-Read `docs/SPEC.md` first. It is the requirement. If code and spec disagree, the spec wins;
-if the spec is wrong, stop and say so instead of working around it.
+Which document decides, in order:
+
+1. `docs/ARCHITECTURE.md` holds the rules.
+2. `docs/SITE-STANDARD.md` details rule 8 for sites.
+3. `docs/INGESTION-API.md` is the ingestion contract (step 11).
+4. `docs/dev/` describes the code as it is.
+
+`docs/SPEC.md` holds product requirements and the CrawlSEO/Editorial contracts; it does not
+override the rules. If code and a rule disagree, the code is wrong; if a rule is wrong, stop and
+say so instead of working around it.
 
 - **One website, one CMS.** The owner manages content in the CMS (EmDash/Wix); the AI writes code,
   and only code is reviewed. A preview is the full website running the unvalidated code against
@@ -26,4 +34,4 @@ if the spec is wrong, stop and say so instead of working around it.
   `runWithCloudflareRequestContext` — the bindings are an AsyncLocalStorage getter, not a global
   you can assign.
 - Build under `/home/admin` (`/tmp` is noexec). Never print or commit secrets.
-- One PR per slice in SPEC §11, stating the acceptance checks you ran and what they showed.
+- One commit per slice, stating the acceptance checks you ran and what they showed.

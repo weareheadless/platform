@@ -1,8 +1,9 @@
 # The site standard
 
-This is the canonical definition of what a weareheadless site is. Every template, migration, agent
-instruction and check follows it. If code or another document disagrees, this document wins and the
-other one is wrong.
+This is the canonical definition of what a weareheadless site is: the detail of rule 8 in
+[`ARCHITECTURE.md`](ARCHITECTURE.md), which holds the rules. Every template, migration, agent
+instruction and check follows it. If code or any document other than ARCHITECTURE disagrees, this
+document wins and the other one is wrong.
 
 ## In one picture: a website builder, made headless
 

@@ -42,6 +42,8 @@ nothing else on it; legacy is retired completely, not left running beside the ne
 5. **Nothing is published without the owner's approval.** Drafts are free. The owner's press in the
    dashboard issues a one-time publish grant for that tenant and that revision; without a live
    grant no publish credential is attached anywhere.
+6. **Loopback by default.** A host service binds `127.0.0.1`. Public ingress is an explicit nginx
+   server over HTTPS for a Cloudflare caller, and nothing else.
 7. **The tenant's container is the tenant's machine.** One container per website does the whole
    loop: edit, preview (the site's own dev server, shown privately in the dashboard), build and
    publish (`wix publish`, `wrangler deploy`, whatever the site's hosting uses). No second build
@@ -71,8 +73,6 @@ nothing else on it; legacy is retired completely, not left running beside the ne
    preview or review; a content-only review or preview; platform rules that create, discard or
    delete CMS items (that is the CMS's job); a second content source for preview. If a design
    needs one of them, the design is wrong.
-6. **Loopback by default.** A host service binds `127.0.0.1`. Public ingress is an explicit nginx
-   server over HTTPS for a Cloudflare caller, and nothing else.
 
 ## Components
 
