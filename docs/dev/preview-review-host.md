@@ -147,6 +147,20 @@ touched.
   19 client assets, 45 files, 2,109,579 bytes. The snapshot's `revision.json`, `.review/front.json`
   and the tree's `review-build.json` agree; recomputing the manifest from the build's `dist/`
   files matched every digest, size and the overall hash (0 mismatches).
+- **Content-only review over the stored live front** (2026-12-22): on `weareheadless-com`,
+  held change `7ee63370-6c9a-4438-a658-201e4946ff1a` / review
+  `f3c1e411-4c11-442a-9cb5-059df9a8e924` (identity `rev-0fe11fdeaec6932d`, tree
+  `f89cac2078b5d527ab858a3f4a30c4dae1ea1fb7`, content digest
+  `733341db0d1c2187f786556690b29f94815ebe92bf0ac14f37254f15b96df25e`) drew the installed
+  live front with the frozen held content and no rebuild. The review host served `/`,
+  `/engine` and `/products` at 1100 px and 390 px with `x-preview-state: review`,
+  `x-preview-revision: rev-0fe11fdeaec6932d`, no horizontal overflow, loaded fonts, and zero
+  console errors, page errors, failed requests or requests outside the host. `/products`
+  carried both the held title and the held summary; live `/products` stayed 404 before and
+  after, and live `/` and `/engine` stayed 200 unchanged. The dashboard preview frame opened
+  on that host with zero console errors. Clicking Discard withdrew the change, superseded the
+  review and removed its host KV entries (both reads 404); the unpublished draft product was
+  deleted, and nothing was published.
 - **After retirement**: the gate was rerun on the deployed `main` commits (`42c2997` workspace
   runtime, `d97c0f07` dashboard) and passed overall. The proposal stayed `proposed`, the review
   stayed `ready`, and no content or release was written.
