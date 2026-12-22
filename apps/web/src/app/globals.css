@@ -583,28 +583,21 @@ summary.btn::-webkit-details-marker { display: none; }
 .viewer-stage iframe { width: 100%; height: 100%; border: 0; background: #fff; transition: width 0.7s var(--ease), border-radius 0.7s var(--ease); }
 .viewer[data-phone] .viewer-stage { background: radial-gradient(60% 50% at 50% 40%, rgba(34,230,240,0.06), transparent), #07090f; padding: 1.25rem 0; }
 .viewer[data-phone] .viewer-stage iframe { width: 390px; max-width: 100%; border-radius: 30px; box-shadow: 0 0 0 7px #111, 0 0 0 8px var(--hair-2), 0 40px 80px -20px rgba(0,0,0,0.9); }
-/* Real publish progress: the steps the release process reported, never a timer's guess. */
-.viewerProgress { flex: none; border-bottom: 1px solid var(--hair); background: rgba(9, 11, 18, 0.82); }
-.publishProgress { display: grid; gap: 0.42rem; padding: 0.55rem 0.9rem 0.65rem; font-size: 0.78rem; color: var(--muted); }
+/* Real publish progress: a slim bottom-centre overlay inside the site stage. */
+.publishProgress { position: absolute; left: 50%; bottom: 1rem; transform: translateX(-50%); z-index: 30; display: grid; gap: 0.35rem; width: min(22rem, calc(100% - 1.5rem)); padding: 0.5rem 0.75rem; border-radius: 12px; background: rgba(9, 11, 18, 0.9); box-shadow: inset 0 0 0 1px var(--hair-2), 0 8px 24px rgba(0, 0, 0, 0.28); font-size: 0.78rem; color: var(--muted); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); pointer-events: none; }
+.publishProgress[data-phase="failed"] { pointer-events: auto; }
 .publishProgressHead { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; }
-.publishProgressHead strong { color: var(--ink); font-weight: 600; font-size: 0.86rem; }
-.publishProgressElapsed { font: 0.72rem var(--mono); color: var(--muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
-.publishProgressTrack { height: 6px; border-radius: 999px; background: rgba(255, 255, 255, 0.08); overflow: hidden; }
+.publishProgressHead strong { color: var(--ink); font-weight: 600; font-size: 0.82rem; }
+.publishProgressElapsed { font: 0.7rem var(--mono); color: var(--muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.publishProgressTrack { height: 3px; border-radius: 999px; background: rgba(255, 255, 255, 0.1); overflow: hidden; }
 .publishProgressTrack > span { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, var(--cyan), var(--violet)); transition: width 0.35s var(--ease); }
-.publishProgress[data-phase="failed"] .publishProgressTrack > span { background: var(--bad); }
-.publishProgress[data-phase="succeeded"] .publishProgressTrack > span { background: #63e6a8; }
-.publishProgressSteps { display: flex; flex-wrap: wrap; gap: 0.3rem 0.85rem; list-style: none; margin: 0; padding: 0; font: 0.66rem var(--mono); letter-spacing: 0.04em; text-transform: uppercase; }
-.publishProgressSteps li { color: rgba(255, 255, 255, 0.36); }
-.publishProgressSteps li[data-status="done"] { color: var(--muted); }
-.publishProgressSteps li[data-status="current"] { color: var(--cyan); font-weight: 600; }
-.publishProgressSteps li[data-status="failed"] { color: var(--bad); font-weight: 600; }
-.publishProgressDetail { margin: 0; font-size: 0.75rem; color: var(--muted); }
-.publishProgressDetail a { color: var(--cyan); }
+.publishProgressLive { color: #63e6a8; font-weight: 600; font-size: 0.84rem; text-align: center; }
+.publishProgressDetail { margin: 0; font-size: 0.74rem; color: var(--muted); }
 .publishProgressError { color: var(--bad); }
-.pv > .publishProgress { padding: 0.9rem 1rem; border-radius: 14px; background: rgba(0, 0, 0, 0.24); box-shadow: inset 0 0 0 1px var(--hair-2); font-size: 0.84rem; }
+.publishProgressDismiss { border: 0; border-radius: 999px; padding: 0.15rem 0.55rem; background: rgba(255, 255, 255, 0.08); color: var(--ink); font: inherit; font-size: 0.72rem; cursor: pointer; }
+.publishProgressDismiss:hover { background: rgba(255, 255, 255, 0.14); }
 @media (max-width: 720px) {
-  .publishProgress { padding: 0.5rem 0.6rem 0.55rem; }
-  .publishProgressSteps { gap: 0.25rem 0.55rem; }
+  .publishProgress { bottom: 0.6rem; padding: 0.45rem 0.65rem; }
 }
 .scan { position: absolute; inset: 0; pointer-events: none; background: linear-gradient(180deg, transparent 0%, rgba(157, 140, 255, 0.12) 50%, transparent 100%); background-size: 100% 40%; background-repeat: no-repeat; animation: scan 2.6s var(--ease) infinite; mix-blend-mode: multiply; }
 @keyframes scan { from { background-position: 0 -40%; } to { background-position: 0 140%; } }

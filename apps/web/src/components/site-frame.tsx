@@ -28,6 +28,7 @@ export type PreviewFrame = {
   preparedRevision?: string | null;
   /** What the frame is: a held change awaiting release, or the site's live working copy. */
   kind?: "change" | "working";
+  /** A working-copy host is its own origin, so its route is a path on that host. */
   label: string;
 };
 
@@ -103,12 +104,15 @@ export function SiteFrame({
   const host = url.replace(/^https:\/\//, "").replace(/^http:\/\//, "");
 
   /* The change keeps the page the owner was last looking at, so opening it does not throw them
-     back to the home page. The route the frame reported crosses as an encoded path, the same form
+     back to the home page. A working-copy host is its own origin and route: the path goes straight
+     onto the host. A legacy frame route carries the route as an encoded path query, the same form
      the page and the frame route use, so a slash inside one segment stays `%2F` and is never
      double-encoded by a second pass. See lib/preview-route.ts. */
   const srcFor = (show: boolean, at: string) =>
     show && preview
-      ? `${preview.src}${preview.src.includes("?") ? "&" : "?"}path=${encodeRouteQuery(at)}`
+      ? workingCopy
+        ? `${preview.src.replace(/\/+$/, "")}${at.startsWith("/") ? at : `/${at}`}`
+        : `${preview.src}${preview.src.includes("?") ? "&" : "?"}path=${encodeRouteQuery(at)}`
       : `${origin}${at}${at.includes("?") ? "&" : "?"}v=${encodeURIComponent(version)}`;
 
   /* The URL is held against the document's identity, and React sets the iframe's src from it. A
@@ -124,11 +128,28 @@ export function SiteFrame({
     identity,
     src: srcFor(showing, "/"),
   }));
+  /* A finished publish asks the frame to reload once after its status settles. */
+  const [reloadKey, setReloadKey] = useState(0);
+  useEffect(() => {
+    const reload = () => setReloadKey((count) => count + 1);
+    window.addEventListener("wh:frame-reload", reload);
+    return () => window.removeEventListener("wh:frame-reload", reload);
+  }, []);
 
+  /* A working-copy or review host is its own origin, so its own path announcements arrive with
+     that origin; the live site's origin still speaks for a legacy relative frame. */
+  const submittedOrigin = (() => {
+    try {
+      const parsed = new URL(held.src);
+      return /(^|\.)weareheadless\.site$/i.test(parsed.hostname) ? parsed.origin : "";
+    } catch {
+      return "";
+    }
+  })();
   useEffect(() => {
     const onMessage = (event: MessageEvent) => {
       if (
-        event.origin === origin &&
+        (event.origin === origin || (submittedOrigin !== "" && event.origin === submittedOrigin)) &&
         event.data?.wh === "path" &&
         typeof event.data.path === "string"
       )
@@ -136,7 +157,7 @@ export function SiteFrame({
     };
     window.addEventListener("message", onMessage);
     return () => window.removeEventListener("message", onMessage);
-  }, [origin]);
+  }, [origin, submittedOrigin]);
 
   useEffect(() => {
     const moved = holdFrame(held, { identity, src: srcFor(showing, path) });
@@ -176,6 +197,14 @@ export function SiteFrame({
         : flash
           ? "fresh"
           : "live";
+  /* The working copy and a review host are our own sites zone: a normal cross-origin frame
+     keeps its scripts, storage and menu usable, while a legacy relative frame stays sandboxed. */
+  let ownPreviewOrigin = false;
+  try {
+    ownPreviewOrigin = /(^|\.)weareheadless\.site$/i.test(new URL(held.src).hostname);
+  } catch {
+    ownPreviewOrigin = false;
+  }
 
   return (
     <div
@@ -256,15 +285,14 @@ export function SiteFrame({
         </button>
         {actions}
       </div>
-      {progress ? <div className="viewerProgress">{progress}</div> : null}
       <div className="bezel bezel-fill" data-flash={flash ? "true" : undefined}>
         <div className="bezel-core viewer-stage">
-          {/* A change is drawn by our own document, so the frame sandboxes it: the page's scripts
-              run (the hero is a custom element) in an opaque origin that cannot reach the app. The
-              live site is its own origin and needs none of that. */}
+          {/* The working copy and a held review are on our own sites zone, cross-origin to the
+              app like any site: no sandbox, so their own scripts, storage and menus work. A legacy
+              relative frame is our own document and stays sandboxed in an opaque origin. */}
           {placeholder ?? (
             <iframe
-              key={held.identity}
+              key={`${held.identity}:${reloadKey}`}
               onLoad={() => setLoaded(held.identity)}
               src={held.src}
               title={
@@ -276,7 +304,7 @@ export function SiteFrame({
                     ? "Your live site"
                     : "Preview of your site"
               }
-              sandbox={showing ? "allow-scripts" : undefined}
+              sandbox={showing && !ownPreviewOrigin ? "allow-scripts" : undefined}
             />
           )}
           {(placeholder || loaded !== held.identity) && loadingAllowed ? (
@@ -295,6 +323,7 @@ export function SiteFrame({
           {working && !placeholder ? (
             <div className="scan" aria-hidden="true" />
           ) : null}
+          {progress}
         </div>
       </div>
     </div>

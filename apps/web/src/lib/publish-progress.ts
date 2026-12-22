@@ -311,3 +311,8 @@ export function buildPublishProgress(input: {
     error: null,
   };
 }
+
+/** The server render's clock for the progress overlay; kept here so the view reads one time. */
+export function progressNow(): number {
+  return Date.now();
+}

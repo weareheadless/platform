@@ -5,12 +5,12 @@ import { useEffect, useState } from "react";
 import type { PublishProgressView } from "@/lib/publish-progress";
 
 /**
- * The publish progress panel inside the website window.
+ * The slim publish-progress overlay at the bottom centre of the site stage.
  *
- * Everything except the ticking clock comes from the stored release/operation rows the server
- * read: the real step transitions, the step the release is on, and the terminal outcome. The
- * bar fills by completed steps (never by a timer guess), the current step is named, and elapsed
- * time is the release's own start (to its recorded finish once terminal).
+ * Running shows the real current step, the completed/total bar and elapsed time from the stored
+ * release row. A successful publish says "Live ✓" for 3 seconds, then unmounts itself and asks
+ * the site frame to reload once. A failed publish keeps its error and a dismiss button, which
+ * hides it for this page view only.
  */
 function formatElapsed(ms: number): string {
   const seconds = Math.max(0, Math.floor(ms / 1000));
@@ -34,98 +34,78 @@ export function PublishProgress({
 }) {
   const running = view.phase === "running";
   const [current, setCurrent] = useState(now);
+  const failedKey = `${view.kind}:${view.finishedAt ?? ""}:${view.error ?? ""}`;
+  const [dismissedFor, setDismissedFor] = useState<string | null>(null);
+  const successKey = `${view.kind}:${view.finishedAt ?? view.url ?? ""}`;
+  const [goneFor, setGoneFor] = useState<string | null>(null);
+  const gone = view.phase === "succeeded" && goneFor === successKey;
+  const dismissed = view.phase === "failed" && dismissedFor === failedKey;
   useEffect(() => {
     if (!running) return;
-    setCurrent(Date.now());
+    const first = setTimeout(() => setCurrent(Date.now()), 0);
     const timer = setInterval(() => setCurrent(Date.now()), 1000);
-    return () => clearInterval(timer);
+    return () => {
+      clearTimeout(first);
+      clearInterval(timer);
+    };
   }, [running]);
+  useEffect(() => {
+    if (view.phase !== "succeeded" || gone) return;
+    const timer = setTimeout(() => {
+      setGoneFor(successKey);
+      window.dispatchEvent(new Event("wh:frame-reload"));
+    }, 3000);
+    return () => clearTimeout(timer);
+  }, [view.phase, gone, successKey]);
+
+  if (gone || dismissed) return null;
+  if (view.phase === "succeeded") {
+    return (
+      <div className="publishProgress" data-phase="succeeded" data-kind={view.kind} role="status" aria-live="polite">
+        <strong className="publishProgressLive">Live ✓</strong>
+      </div>
+    );
+  }
+  if (view.phase === "failed") {
+    return (
+      <div className="publishProgress" data-phase="failed" data-kind={view.kind} role="status" aria-live="polite">
+        <div className="publishProgressHead">
+          <strong>{view.kind === "rollback" ? "Rollback failed" : "Publish failed"}</strong>
+          <button type="button" className="publishProgressDismiss" onClick={() => setDismissedFor(failedKey)}>
+            Dismiss
+          </button>
+        </div>
+        <p className="publishProgressDetail publishProgressError" role="alert">
+          {view.error ?? "The publish failed."}
+        </p>
+      </div>
+    );
+  }
 
   const started = Date.parse(view.startedAt);
-  const ended = !running && view.finishedAt ? Date.parse(view.finishedAt) : current;
-  const elapsed =
-    Number.isFinite(started) && Number.isFinite(ended)
-      ? Math.max(0, ended - started)
-      : 0;
-  const rollback = view.kind === "rollback";
-  const title = running
-    ? `${rollback ? "Rolling back" : "Publishing"} · ${view.currentLabel}`
-    : view.phase === "succeeded"
-      ? rollback
-        ? "Rolled back"
-        : "Live"
-      : rollback
-        ? "Rollback failed"
-        : "Publish failed";
-  const currentNumber = Math.min(view.completed + 1, view.total);
+  const elapsed = Number.isFinite(started) ? Math.max(0, current - started) : 0;
   const width =
     view.total > 0
       ? Math.max(0, Math.min(100, (view.completed / view.total) * 100))
       : 0;
-
   return (
-    <div
-      className="publishProgress"
-      data-phase={view.phase}
-      data-kind={view.kind}
-      role="status"
-      aria-live="polite"
-    >
+    <div className="publishProgress" data-phase="running" data-kind={view.kind} role="status" aria-live="polite">
       <div className="publishProgressHead">
-        <strong>{title}</strong>
-        <span className="publishProgressElapsed">
-          {running ? "Elapsed " : ""}
-          {formatElapsed(elapsed)}
-        </span>
+        <strong>
+          {view.kind === "rollback" ? "Rolling back" : "Publishing"} · {view.currentLabel}
+        </strong>
+        <span className="publishProgressElapsed">{formatElapsed(elapsed)}</span>
       </div>
       <div
         className="publishProgressTrack"
         role="progressbar"
-        aria-label={
-          rollback ? "Rollback progress" : "Publishing progress"
-        }
+        aria-label={view.kind === "rollback" ? "Rollback progress" : "Publishing progress"}
         aria-valuemin={0}
         aria-valuemax={view.total}
         aria-valuenow={view.completed}
       >
         <span style={{ width: `${width}%` }} />
       </div>
-      <ol className="publishProgressSteps" aria-label="Publish steps">
-        {view.steps.map((step) => (
-          <li
-            key={step.key}
-            data-status={step.status}
-            aria-current={step.status === "current" ? "step" : undefined}
-          >
-            {step.label}
-          </li>
-        ))}
-      </ol>
-      {running ? (
-        <p className="publishProgressDetail">
-          Step {currentNumber} of {view.total} · {view.currentLabel} · elapsed{" "}
-          {formatElapsed(elapsed)}
-        </p>
-      ) : null}
-      {view.phase === "succeeded" ? (
-        <p className="publishProgressDetail publishProgressLive">
-          Live
-          {view.url ? (
-            <>
-              {" · "}
-              <a href={view.url} target="_blank" rel="noreferrer">
-                {view.url}
-              </a>
-            </>
-          ) : null}
-          {view.error ? ` · ${view.error}` : ""}
-        </p>
-      ) : null}
-      {view.phase === "failed" ? (
-        <p className="publishProgressDetail publishProgressError" role="alert">
-          {view.error ?? "The publish failed."}
-        </p>
-      ) : null}
     </div>
   );
 }

@@ -58,7 +58,6 @@ themselves; `npm run docs:extract` rewrites it and `npm run docs:check` fails wh
 | `GET` | `/c/:customerId/preview/:proposalId/asset/*` | [`apps/web/src/app/c/[customerId]/preview/[proposalId]/asset/[...path]/route.ts:58`](../../../apps/web/src/app/c/[customerId]/preview/[proposalId]/asset/[...path]/route.ts#L58) |
 | `GET` | `/c/:customerId/preview/:proposalId/frame` | [`apps/web/src/app/c/[customerId]/preview/[proposalId]/frame/route.ts:428`](../../../apps/web/src/app/c/[customerId]/preview/[proposalId]/frame/route.ts#L428) |
 | `GET` | `/c/:customerId/site/:siteId/editor` | [`apps/web/src/app/c/[customerId]/site/[siteId]/editor/route.ts:8`](../../../apps/web/src/app/c/[customerId]/site/[siteId]/editor/route.ts#L8) |
-| `HEAD` | `/c/:customerId/site/:siteId/live/:token/*` | [`apps/web/src/app/c/[customerId]/site/[siteId]/live/[token]/[[...rest]]/route.ts:1`](../../../apps/web/src/app/c/[customerId]/site/[siteId]/live/[token]/[[...rest]]/route.ts#L1) |
 | `GET` | `/c/:customerId/site/:siteId/snapshots/:snapshotId` | [`apps/web/src/app/c/[customerId]/site/[siteId]/snapshots/[snapshotId]/route.ts:9`](../../../apps/web/src/app/c/[customerId]/site/[siteId]/snapshots/[snapshotId]/route.ts#L9) |
 <!-- /docs:routes -->
 

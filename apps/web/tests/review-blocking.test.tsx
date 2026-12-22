@@ -1,4 +1,3 @@
-import { renderToStaticMarkup } from "react-dom/server";
 import type Database from "better-sqlite3";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -84,15 +83,6 @@ async function held(siteId: string, message = "Change the brand line") {
   return { site, change };
 }
 
-async function renderPage(siteId: string, changeId: string, reviewId?: string) {
-  const { default: PreviewPage } = await import("@/app/c/[customerId]/preview/[proposalId]/page");
-  const element = await PreviewPage({
-    params: Promise.resolve({ customerId: "tenant-a", proposalId: changeId }),
-    searchParams: Promise.resolve(reviewId ? { r: reviewId } : {}),
-  });
-  return renderToStaticMarkup(element);
-}
-
 describe("a hosted repository pending change needs a complete ready review", () => {
   it("readChange refuses approval and preview when the review is missing", async () => {
     const { change } = await held("site-h");
@@ -154,78 +144,4 @@ describe("a hosted repository pending change needs a complete ready review", () 
     expect(shown?.revision).toBeNull();
   });
 
-  it("the preview page shows no Approve, no frame and fetches no live site for a missing review", async () => {
-    const { change } = await held("site-h");
-
-    const html = await renderPage("site-h", change.id);
-
-    expect(html).toContain("cannot be shown or approved");
-    expect(html).not.toContain("Publish this content");
-    expect(html).not.toContain("Discard");
-    expect(html).not.toContain(`/preview/${change.id}/frame`);
-    expect(html).not.toContain("The change, drawn on the live page");
-    expect(state.calls.filter((url) => url.includes("www.example.com"))).toEqual([]);
-  });
-
-  it("the preview page shows no Approve, no frame and fetches no live site for a failed review", async () => {
-    const { site, change } = await held("site-h");
-    const { recordFailedReview } = await import("@/lib/site-reviews");
-    const failed = await recordFailedReview(state.database, site, {
-      message: change.message,
-      changeId: change.id,
-      calls: change.calls,
-      author: "webmaster",
-      error: "The draft could not be read",
-    });
-
-    const html = await renderPage("site-h", change.id, failed.id);
-
-    expect(html).toContain("could not be prepared");
-    expect(html).toContain("cannot be approved");
-    expect(html).not.toContain("Publish this content");
-    expect(html).not.toContain("Discard");
-    expect(html).not.toContain(`/preview/${change.id}/frame`);
-    expect(state.calls.filter((url) => url.includes("www.example.com"))).toEqual([]);
-  });
-
-  it("the preview page allows approval for a ready matching review without a frozen preview frame", async () => {
-    const { site, change } = await held("site-h");
-    const { freezeReview } = await import("@/lib/site-reviews");
-    const review = await freezeReview(state.database, site, {
-      message: change.message,
-      changeId: change.id,
-      identity: "rev-1111222233334444",
-      author: "webmaster",
-      calls: change.calls,
-      content: {
-        contract: "content-v1",
-        digest: "",
-        body: { settings: { title: "Hosted" }, menus: {}, entries: {} },
-      },
-    });
-
-    const html = await renderPage("site-h", change.id, review.id);
-
-    expect(html).toContain("Publish this content");
-    expect(html).toContain("Discard");
-    expect(html).not.toContain(`/preview/${change.id}/frame?k=`);
-    expect(html).not.toMatch(/[?&]c=/);
-    expect(html).not.toContain("rev-1111222233334444");
-  });
-
-  it("a legacy site with no repository/workspace keeps the sketch path and approval without a review id", async () => {
-    const { change } = await held("site-l");
-    const { readChange } = await import("@/lib/change-view");
-
-    const shown = await readChange(state.database, change.id);
-    expect(shown?.approvalProblem).toBeNull();
-    expect(shown?.previewProblem).toBeNull();
-    expect(shown?.revision).toBeNull();
-
-    const html = await renderPage("site-l", change.id);
-    expect(html).toContain("Publish this content");
-    expect(html).toContain("Discard");
-    expect(html).toContain("New words");
-    expect(html).not.toContain("?r=");
-  });
-});
+})

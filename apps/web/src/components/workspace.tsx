@@ -47,8 +47,8 @@ import {
   previousRelease,
   rollbackTargetProblem,
 } from "@/lib/site-release";
-import { liveToken } from "@/lib/preview-frame-token";
-import { buildPublishProgress } from "@/lib/publish-progress";
+import { buildPublishProgress, progressNow } from "@/lib/publish-progress";
+import { prepareReviewHost, prepareWorkingHost } from "@/lib/review-host";
 import { isContainerPublishSite } from "@/lib/publish-grants";
 import { stateNote } from "@/lib/preview-revision";
 import { readSandbox, readSiteAgent } from "@/lib/site-agent-api";
@@ -242,9 +242,8 @@ export async function Workspace({
     activeOperation,
     siteUrl: site.url ?? "",
   });
-  const progressNow = Date.now();
   const progress = progressView ? (
-    <PublishProgress view={progressView} now={progressNow} />
+    <PublishProgress view={progressView} now={progressNow()} />
   ) : null;
   const frameReviewId =
     review &&
@@ -255,11 +254,18 @@ export async function Workspace({
       : null;
   const revision = review?.kind === "code" ? review.proposal.revision : null;
   const previewNote = stateNote(revision);
-  /* The design window is the site's own dev server on its working copy, never a review build:
-     an edit is the next reload and a held review is shown on its own page. The frame is sandboxed
-     and sends no cookies, so its URL carries a short-lived capability for this site's working
-     copy; the rewrite route keeps every asset under the same prefix. */
-  const preview = agent
+  /* The design window is the site's own dev server on its working copy, served from the site's
+     own working host so root-relative assets resolve on that host with no rewriting. A held review
+     is shown on its own host, one click away. */
+  const tenantId = agent?.workspaceId ?? site.id;
+  let workingHost: string | null = null;
+  if (agent) {
+    workingHost = await prepareWorkingHost(site.id, tenantId).catch((error) => {
+      console.error(`[workspace] could not prepare a working host for ${site.id}`, error);
+      return null;
+    });
+  }
+  const preview = workingHost
     ? {
         kind: "working" as const,
         /* A new change or a publish is a new document; a re-minted token or a chat step is not. */
@@ -267,19 +273,44 @@ export async function Workspace({
           ? `working:${review.id}:${review.created_at}`
           : `working:${site.id}:${version}`,
         preparedRevision: null,
-        src: `/c/${encodeURIComponent(customerId)}/site/${encodeURIComponent(site.id)}/live/${encodeURIComponent(
-          await liveToken(customerId, site.id),
-        )}`,
+        src: `https://${workingHost}`,
         label: `${site.url.replace(/^https?:\/\//, "")}`,
       }
     : null;
-  /* A review opens on its own page, when the owner chooses to look at it. */
+  /* A ready held review with a staged build opens directly on its own host. Without one, the old
+     preview URL still exists and says the build is not ready in plain status text. */
+  let reviewHost: string | null = null;
+  if (review?.kind === "code" && storedReview?.status === "ready" && agent) {
+    const staged = review.proposal.staged;
+    const identity = review.proposal.revision?.identity ?? null;
+    const stagedSha = (staged?.sha ?? "").trim().toLowerCase();
+    const stagedTree = (staged?.tree ?? "").trim().toLowerCase();
+    const revisionTree = (review.proposal.revision?.tree ?? "").trim().toLowerCase();
+    if (
+      staged &&
+      identity &&
+      staged.revision === identity &&
+      storedReview.source?.identity === identity &&
+      storedReview.source?.tree?.trim().toLowerCase() === stagedTree &&
+      /^[0-9a-f]{40}$/.test(stagedSha) &&
+      /^[0-9a-f]{40}$/.test(stagedTree) &&
+      (!revisionTree || revisionTree === stagedTree)
+    ) {
+      const heldIdentity = `rev-${stagedSha.slice(0, 12)}`;
+      reviewHost = await prepareReviewHost(storedReview.id, tenantId, heldIdentity).catch((error) => {
+        console.error(`[workspace] could not prepare a review host for ${storedReview.id}`, error);
+        return null;
+      });
+    }
+  }
   const reviewPath = review
-    ? `/c/${encodeURIComponent(customerId)}/preview/${encodeURIComponent(review.id)}${
-        storedReview && storedReview.status === "ready"
-          ? `?r=${encodeURIComponent(storedReview.id)}`
-          : ""
-      }`
+    ? reviewHost
+      ? `https://${reviewHost}/`
+      : `/c/${encodeURIComponent(customerId)}/preview/${encodeURIComponent(review.id)}${
+          storedReview && storedReview.status === "ready"
+            ? `?r=${encodeURIComponent(storedReview.id)}`
+            : ""
+        }`
     : null;
   /* The press, beside the window it belongs to: the same review the frame and the "Open preview"
      link were built from, bound to the exact stored review, so what is offered is exactly what is

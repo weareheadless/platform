@@ -126,3 +126,73 @@ test("an ordinary site host still dispatches to its site Worker through the cach
   assert.equal(await answer.text(), "site answer");
   assert.ok(calls.includes("wh-site-site-a"));
 });
+
+const WORKING_LABEL = "w7xk2m4qavb3htd5n";
+const WORKING_HOST = `${WORKING_LABEL}.weareheadless.site`;
+
+test("a working host reads the host map and forwards natively to the sandbox working-root route", async () => {
+  const reads = [];
+  const calls = [];
+  const env = {
+    SITES_DOMAIN: "weareheadless.site",
+    HOSTS: {
+      get: async (key, options) => {
+        reads.push({ key, options });
+        return key === WORKING_HOST ? "working:workspace-astrid:site-a" : null;
+      },
+    },
+    SANDBOX_TOKEN: { get: async () => "service-token" },
+    SANDBOX: {
+      fetch: async (request) => {
+        calls.push(request);
+        return new Response("live page", { status: 200, headers: { "content-type": "text/html; charset=utf-8", "x-preview-state": "live" } });
+      },
+    },
+    SITES: {
+      get: () => {
+        throw new Error("a working host must not probe a site Worker");
+      },
+    },
+  };
+  const answer = await worker.fetch(
+    new Request(`https://${WORKING_HOST}/contacto?x=1`, {
+      headers: {
+        accept: "text/html",
+        authorization: "Bearer caller-secret",
+        cookie: "session=caller-secret",
+        "x-sandbox-token": "forged",
+        "x-tenant": "forged",
+      },
+    }),
+    env,
+    {},
+  );
+  assert.equal(answer.status, 200);
+  assert.equal(await answer.text(), "live page");
+  assert.equal(answer.headers.get("cache-control"), "no-store, no-transform");
+  assert.equal(answer.headers.get("x-robots-tag"), "noindex");
+  assert.deepEqual(reads, [{ key: WORKING_HOST, options: undefined }]);
+  assert.equal(calls.length, 1);
+  const sent = calls[0];
+  assert.equal(sent.url, `https://${WORKING_HOST}/working-root/site-a/contacto?x=1`);
+  assert.equal(sent.method, "GET");
+  assert.equal(sent.headers.get("x-sandbox-token"), "service-token");
+  assert.equal(sent.headers.get("x-tenant"), "workspace-astrid");
+  assert.equal(sent.headers.get("authorization"), null);
+  assert.equal(sent.headers.get("cookie"), null);
+});
+
+test("an unknown or malformed working host is 404 without probing a site Worker, and writes are refused", async () => {
+  for (const mapped of [undefined, "", "working:only-tenant", "working:tenant:../x", "review:tenant:rev-24556d3374a8"]) {
+    const h = envWith({ mapped });
+    const answer = await worker.fetch(new Request(`https://${WORKING_HOST}/`), h.env, {});
+    assert.equal(answer.status, 404, String(mapped));
+    assert.deepEqual(h.dispatches, []);
+    assert.equal(h.sandboxCalls.length, 0);
+  }
+  const h = envWith({ mapped: "working:workspace-astrid:site-a" });
+  const write = await worker.fetch(new Request(`https://${WORKING_HOST}/`, { method: "POST" }), h.env, {});
+  assert.equal(write.status, 405);
+  assert.equal(write.headers.get("allow"), "GET, HEAD");
+  assert.equal(h.sandboxCalls.length, 0);
+});

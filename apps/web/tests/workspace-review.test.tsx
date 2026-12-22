@@ -58,6 +58,13 @@ vi.mock("@/app/c/[customerId]/opportunities/site-actions", () => ({
 }));
 vi.mock("@/app/c/[customerId]/site/[siteId]/history/actions", () => ({ undoHistoryAction: async () => undefined }));
 vi.mock("@/lib/sandbox-actions", () => ({ preparePreviewAction: async () => undefined }));
+vi.mock("@/lib/review-host", () => ({
+  prepareWorkingHost: async (siteId: string) => `w${(siteId === "site-h" ? "b" : "a").repeat(16)}.weareheadless.site`,
+  prepareReviewHost: async () => `r${"c".repeat(16)}.weareheadless.site`,
+  forgetReviewHost: async () => undefined,
+  forgetReviewHosts: async () => undefined,
+  forgetWorkingHost: async () => undefined,
+}));
 
 const { seedTenant, testDatabase } = await import("./fixtures/fake-d1");
 
@@ -264,7 +271,7 @@ describe("the workspace's one review", () => {
 
     // The window draws the live working copy; the review is one click away on its page. Neither
     // URL carries a content digest and no frozen content is read.
-    expect(frame).toContain("/c/tenant-a/site/site-a/live/");
+    expect(frame).toMatch(/^https:\/\/w[a-z2-7]{16}\.weareheadless\.site\/$/);
     expect(frame).not.toContain("/frame");
     expect(open).toBe(`/c/tenant-a/preview/${source.id}?r=review-1`);
     expect(frame).not.toContain("c=");
@@ -398,7 +405,7 @@ describe("the workspace's one review", () => {
 
     const { frame, open } = previewUrls(await render("site-a"));
 
-    expect(frame).toContain("/c/tenant-a/site/site-a/live/");
+    expect(frame).toMatch(/^https:\/\/w[a-z2-7]{16}\.weareheadless\.site\/$/);
     expect(frame).not.toContain("/frame");
     expect(open).toBe(`/c/tenant-a/preview/${held.id}?r=review-held`);
     expect(frame).not.toContain("c=");
@@ -438,8 +445,8 @@ describe("the workspace's one review", () => {
     await markStaged(database, source.id, {
       branch: `change/${identity}`,
       revision: identity,
-      sha: "sha-1",
-      tree: "tree-1",
+      sha: "a".repeat(40),
+      tree: "b".repeat(40),
     });
     const { freezeReview } = await import("@/lib/site-reviews");
     const review = await freezeReview(database, { id: "site-h", customer_id: "tenant-a", provider: "emdash", code_repo: "owner/site" } as never, {
@@ -447,6 +454,7 @@ describe("the workspace's one review", () => {
       proposalId: source.id,
       identity,
       baseCommit: "db6e951",
+      tree: "b".repeat(40),
       author: "owner",
       calls: [],
       content: { contract: "content-v1", digest: "", body: { settings: {}, menus: {}, entries: {} } },
@@ -460,6 +468,10 @@ describe("the workspace's one review", () => {
 
     expect(html).toContain("Publish aaaabbbb");
     expect(state.pressed).toContainEqual({ name: "publish", args: ["tenant-a", "site-h", source.id, review.id] });
+    // The review opens directly on its own host in a new tab, not through the old wrapper page.
+    expect(html).toContain('href="https://rcccccccccccccccc.weareheadless.site/"');
+    expect(html).not.toContain(`/preview/${source.id}`);
+    expect(html).toMatch(/href="https:\/\/rcccccccccccccccc\.weareheadless\.site\/"[^>]*target="_blank"/);
   });
 
   it("binds the toolbar approve press to the pending change's ready review", async () => {
@@ -582,12 +594,8 @@ describe("the workspace's one review", () => {
     const { frame, open } = previewUrls(html);
 
     expect(framed(html)).toEqual([]);
-    expect(frame).toMatch(/^\/c\/tenant-a\/site\/site-a\/live\/[^?]+\?path=%2F$/);
-    const token = decodeURIComponent(frame.match(/\/live\/([^?]+)/)![1]!);
-    const { liveAllowed } = await import("@/lib/preview-frame-token");
-    await expect(liveAllowed("tenant-a", "site-a", token)).resolves.toBe(true);
-    await expect(liveAllowed("tenant-a", "site-a2", token)).resolves.toBe(false);
-    await expect(liveAllowed("tenant-b", "site-a", token)).resolves.toBe(false);
+    expect(frame).toBe("https://waaaaaaaaaaaaaaaa.weareheadless.site/");
+    expect(html).not.toContain("sandbox=");
     expect(html).toContain("Working copy");
     expect(open).toBe(`/c/tenant-a/preview/${source.id}?r=${review.id}`);
   });
@@ -611,14 +619,10 @@ describe("the workspace's one review", () => {
     vi.stubGlobal("fetch", async () => new Response("Not found", { status: 404 }));
 
     const running = await render("site-a");
-    expect(previewUrls(running).frame).toMatch(
-      /^\/c\/tenant-a\/site\/site-a\/live\/[^?]+\?path=%2F$/,
-    );
+    expect(previewUrls(running).frame).toBe("https://waaaaaaaaaaaaaaaa.weareheadless.site/");
     expect(running).toContain("publishProgress");
     expect(running).toContain("Publishing · Build");
-    expect(running).toContain("Step 2 of 5");
     expect(running).toContain('aria-valuenow="1"');
-    expect(running).toContain("Verify live");
     expect(running).toContain("5m 00s");
     expect(running).not.toContain('src="https://a.example.com');
 
@@ -629,11 +633,8 @@ describe("the workspace's one review", () => {
       .prepare("UPDATE publish_operations SET status = 'succeeded', finished_at = '2026-12-14T12:01:00Z' WHERE id = 'op-pub'")
       .run();
     const done = await render("site-a");
-    expect(previewUrls(done).frame).toMatch(
-      /^\/c\/tenant-a\/site\/site-a\/live\/[^?]+\?path=%2F$/,
-    );
-    expect(done).toContain("publishProgressLive");
-    expect(done).toContain('href="https://a.example.com"');
+    expect(previewUrls(done).frame).toBe("https://waaaaaaaaaaaaaaaa.weareheadless.site/");
+    expect(done).toContain("Live ✓");
     expect(done).toContain("Live now. Released by your site");
 
     sqlite
@@ -643,11 +644,9 @@ describe("the workspace's one review", () => {
       .prepare("UPDATE publish_operations SET status = 'failed', error = 'the front upload was refused', finished_at = '2026-12-14T12:02:00Z' WHERE id = 'op-pub'")
       .run();
     const failed = await render("site-a");
-    expect(previewUrls(failed).frame).toMatch(
-      /^\/c\/tenant-a\/site\/site-a\/live\/[^?]+\?path=%2F$/,
-    );
+    expect(previewUrls(failed).frame).toBe("https://waaaaaaaaaaaaaaaa.weareheadless.site/");
     expect(failed).toContain("Publish failed");
     expect(failed).toContain("the front upload was refused");
-    expect(failed).toContain('data-status="failed"');
+    expect(failed).toContain("Dismiss");
   });
 })

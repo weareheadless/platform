@@ -114,4 +114,31 @@ describe("the site frame", () => {
     // The vertical sweep is switched off for anyone who asked for less motion.
     expect(css).toMatch(/\.scan[^{]*\{[^}]*animation:\s*none/);
   });
+
+  it("opens the working copy on its own host with its route in the path and no sandbox", () => {
+    const working = {
+      src: "https://wabcdefghijklmnop.weareheadless.site",
+      revision: "working:p1:t1",
+      label: "www.example.com",
+      kind: "working" as const,
+    };
+    const html = renderToStaticMarkup(
+      <SiteFrame {...live} preview={working} progress={<span className="progress-marker">1m</span>} />,
+    );
+    expect(html).toContain('src="https://wabcdefghijklmnop.weareheadless.site/"');
+    expect(html).toContain("Working copy · not live");
+    expect(html).not.toContain("sandbox=");
+    const stage = html.slice(html.indexOf("viewer-stage"));
+    expect(stage).toContain("progress-marker");
+    expect(html).not.toContain("viewerProgress");
+  });
+
+  it("keeps a sandbox only for a legacy relative frame, never for a site-zone host", () => {
+    const relative = renderToStaticMarkup(<SiteFrame {...live} preview={change} />);
+    expect(relative).toContain('sandbox="allow-scripts"');
+    const host = renderToStaticMarkup(
+      <SiteFrame {...live} preview={{ ...change, src: "https://r3lpimzuyo32by43k.weareheadless.site" }} />,
+    );
+    expect(host).not.toContain("sandbox=");
+  });
 });

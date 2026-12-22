@@ -134,6 +134,50 @@ describe("review host labels and the host map", () => {
   });
 });
 
+
+describe("working host labels and the host map", () => {
+  it("mints a 17-character working label and writes tenant/site mapping with a 30-minute expiry", async () => {
+    const { mintWorkingLabel, prepareWorkingHost, WORKING_HOST_LABEL, REVIEW_HOST_TTL_SECONDS } = await import("@/lib/review-host");
+    const minted = mintWorkingLabel();
+    expect(minted).toMatch(WORKING_HOST_LABEL);
+    expect(minted).not.toMatch(/^r/);
+    expect(new Set(Array.from({ length: 20 }, () => mintWorkingLabel())).size).toBe(20);
+    const host = await prepareWorkingHost("site-a", "workspace-astrid");
+    const label = host.split(".")[0]!;
+    expect(host).toBe(`${label}.weareheadless.site`);
+    expect(label).toMatch(WORKING_HOST_LABEL);
+    expect(state.kv.get(host)).toBe("working:workspace-astrid:site-a");
+    expect(state.kv.get("working-host:site-a")).toBe(label);
+    expect(state.puts).toHaveLength(2);
+    for (const put of state.puts) expect(put.ttl).toBe(REVIEW_HOST_TTL_SECONDS);
+  });
+
+  it("reuses a site's working label, replaces a collision, and deletes both keys", async () => {
+    const { forgetWorkingHost, prepareWorkingHost } = await import("@/lib/review-host");
+    const first = await prepareWorkingHost("site-a", "workspace-astrid");
+    state.puts = [];
+    const second = await prepareWorkingHost("site-a", "workspace-astrid");
+    expect(second).toBe(first);
+    expect(state.puts.map((put) => put.key).sort()).toEqual([first, "working-host:site-a"].sort());
+
+    state.kv.set("working-host:site-a", "waaaaaaaaaaaaaaaa");
+    state.kv.set("waaaaaaaaaaaaaaaa.weareheadless.site", "working:other-tenant:other-site");
+    const fresh = await prepareWorkingHost("site-a", "workspace-astrid");
+    expect(fresh).not.toBe("waaaaaaaaaaaaaaaa.weareheadless.site");
+    expect(state.kv.get(fresh)).toBe("working:workspace-astrid:site-a");
+    await forgetWorkingHost("site-a");
+    expect(state.kv.has(fresh)).toBe(false);
+    expect(state.kv.has("working-host:site-a")).toBe(false);
+    await expect(forgetWorkingHost("")).resolves.toBeUndefined();
+  });
+
+  it("reserves a working-shaped label from every site", async () => {
+    const { siteNames } = await import("@platform/sites");
+    expect(() => siteNames(`w${"a".repeat(16)}`)).toThrow(/invalid site id/);
+    expect(siteNames("wa-site").url).toBe("https://wa-site.weareheadless.site");
+  });
+});
+
 describe("host cleanup on review lifecycle", () => {
   let sqlite: Database.Database;
 

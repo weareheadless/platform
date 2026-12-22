@@ -87,21 +87,26 @@ beacon into a capability host.
   only an explicit new stage (`retry: true`) clears it. Runtime start is serialised per review
   revision, so concurrent polls reuse one production runtime instead of starting or killing a
   second.
-- **The workspace's live dev preview** keeps its own `/live` route and its own label, and the
-  workspace now opens on that live working copy (`/live`) by default: a held review is shown only
-  when the owner opens that review. It is never presented as a review. Its document is passed
-  through without root-relative or module rewriting; root-relative HTML/CSS/JS references under the
-  signed live capability are rewritten under that capability path, and a platform site's dev
-  server reads live content through the same gateway content route.
+- **The workspace's working copy has its own host.** A site with a workspace gets a random
+  `w`-label under the same sites zone (`working:<tenant>:<site>` in `HOSTS`, 30-minute TTL); dispatch
+  sends it through the sandbox Worker, whose Durable Object forwards it with the per-container
+  ingress credential to the container site role's `/live` dev server with no path rewriting. The
+  workspace iframe uses that host directly (no `/c/.../live/<token>` rewrite route), and the
+  container site role reads a platform site's live content through the same gateway content route.
+  A held review is shown only when the owner opens it: the workspace "Open preview" link goes
+  straight to `https://<review-label>.weareheadless.site/`, and the old
+  `/c/<customer>/preview/<id>` page redirects there when a staged build exists or answers plain
+  status text while there is no build. Iframes on `*.weareheadless.site` are ordinary frames (no
+  `sandbox`), so their own scripts, storage and menus work as they do on production.
 - **Publish progress in the window.** A container publish reports its real phases (`verify`,
   `build`, `upload`, `swap`, `verify-live`) to `POST /api/internal/publish-progress`; the dashboard
   writes them monotonically on the release row (`migrations/0068_release_progress.sql`, columns
-  `progress_step`, `progress_status`, `progress_detail`, `progress_at`). The workspace and preview
-  window render a progress bar, current step and elapsed time from those rows (never from a timer
-  guess), end Live with the published link on success or show the real error at the failed step,
-  and redraw identically after a reload. The preview keeps the working-copy view during a publish
-  instead of falling back to the pre-change live site; a successful publish syncs the working copy
-  to the pushed release tree (keeping genuinely newer uncommitted edits).
+  `progress_step`, `progress_status`, `progress_detail`, `progress_at`). The workspace renders a
+  slim bottom-centre overlay inside the site stage with the current step, completed/total bar and
+  elapsed time. Success shows `Live ✓` for 3 seconds, then unmounts and reloads the iframe once; a
+  failure shows its real error with a Dismiss button (client state only). The working-copy view
+  stays during a publish, and a successful publish syncs the working copy to the pushed release
+  tree (keeping genuinely newer uncommitted edits).
 
 ## 3. What was retired (done)
 
@@ -109,6 +114,7 @@ Removed after the gates below passed, with their tests updated:
 
 | Item | Where |
 | --- | --- |
+| `apps/web/src/app/c/[customerId]/site/[siteId]/live/[token]/[[...rest]]/route.ts` and `apps/web/src/lib/live-preview.ts` | dashboard (working copy now served on its own host) |
 | `rewriteMounted`, `rewriteModule`, `rewriteStylesheet` | `apps/web/src/lib/preview-assets.ts` |
 | The frame's rewrite branch | `apps/web/src/app/c/[customerId]/preview/[proposalId]/frame/route.ts` |
 | `passThrough`'s rewrite branch | `apps/web/src/app/c/[customerId]/preview/[proposalId]/asset/[...path]/route.ts` |

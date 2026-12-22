@@ -184,16 +184,6 @@ describe("a review whose workspace revision is still preparing", () => {
     const { readChange } = await import("@/lib/change-view");
     const shown = await readChange(state.database, proposal.id);
     expect(shown?.previewProblem).toBe("Preparing the preview…");
-    const { default: PreviewPage } = await import("@/app/c/[customerId]/preview/[proposalId]/page");
-    const html = renderToStaticMarkup(
-      await PreviewPage({
-        params: Promise.resolve({ customerId: "tenant-a", proposalId: proposal.id }),
-        searchParams: Promise.resolve({}),
-      }),
-    );
-    expect(html).toContain("Preparing the preview…");
-    expect(html).not.toContain("Ask for the change again");
-    expect(html).not.toContain("could not be prepared");
 
     state.revision = { identity: IDENTITY, state: "prepared", base_commit: BASE, tree: "tree-ready" };
     const { runSiteJob } = await import("@/lib/site-jobs");

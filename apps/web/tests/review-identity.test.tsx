@@ -158,20 +158,21 @@ async function renderPage(customerId: string, proposalId: string, reviewId: stri
 }
 
 describe("two stored reviews sharing one proposal and identity", () => {
-  it("binds the page to the exact review id: the superseded id shows replaced and no actions, the current id draws", async () => {
+  it("binds the old preview page to the exact review id and answers plain status without actions", async () => {
     const { proposal, older, newer } = await twoReviews();
 
     const oldHtml = await renderPage("tenant-a", proposal.id, older.id);
     expect(oldHtml).toContain("This review has been replaced by a newer change.");
     expect(oldHtml).not.toContain("Stage this revision");
     expect(oldHtml).not.toContain("/frame?");
+    expect(oldHtml).not.toContain("<iframe");
     expect(state.calls.filter((call) => call.includes("workspace.test") || call.includes("www.example.com"))).toEqual([]);
 
     const newHtml = await renderPage("tenant-a", proposal.id, newer.id);
-    expect(newHtml).toContain(IDENTITY);
-    expect(newHtml).toContain(`r=${newer.id}`);
-    expect(newHtml).toContain("k=");
-    expect(newHtml).toContain("Stage this revision");
+    expect(newHtml).toContain("still being prepared");
+    expect(newHtml).not.toContain("Stage this revision");
+    expect(newHtml).not.toContain("<iframe");
+    expect(newHtml).not.toContain("Publish");
     expect(newHtml).not.toContain(`r=${older.id}`);
   });
 

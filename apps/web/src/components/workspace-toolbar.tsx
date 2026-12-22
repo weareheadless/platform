@@ -12,7 +12,7 @@ import type { ReviewPress } from "@/lib/site-review";
  * The toolbar beside the design window, shared by every layout.
  *
  * The window draws the site's live working copy; the one press is bound to the site's current
- * review, and "Open preview" opens that review on its own page, where the staged build is shown.
+ * review, and "Open preview" opens that review on its own host, where the staged build is shown.
  * A connected site and a site we host used to own a copy of this toolbar each, so the two could
  * drift; this is the single copy, and each layout only adds the controls its own provider needs
  * (`before` and `after`).
@@ -99,7 +99,7 @@ export function WorkspaceToolbar({
           href={previewSrc}
           target="_blank"
           rel="noreferrer"
-          title="Open this review on its own page"
+          title="Open this review on its own host"
         >
           Open preview ↗
         </a>

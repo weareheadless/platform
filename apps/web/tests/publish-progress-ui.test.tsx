@@ -33,7 +33,7 @@ function view(overrides: Partial<PublishProgressView> = {}): PublishProgressView
 }
 
 describe("PublishProgress", () => {
-  it("draws the real current step, completed-step bar and elapsed time while running", () => {
+  it("draws a slim current step, completed/total bar and elapsed time while running", () => {
     const html = renderToStaticMarkup(
       <PublishProgress
         view={view()}
@@ -41,19 +41,16 @@ describe("PublishProgress", () => {
       />,
     );
     expect(html).toContain("Publishing · Build");
-    expect(html).toContain("Elapsed 1m 05s");
+    expect(html).toContain("1m 05s");
     expect(html).toContain('role="progressbar"');
     expect(html).toContain('aria-valuenow="1"');
     expect(html).toContain('aria-valuemax="5"');
     expect(html).toContain('style="width:20%"');
-    expect(html).toContain("Step 2 of 5 · Build · elapsed 1m 05s");
-    for (const step of PUBLISH_PROGRESS_STEPS) expect(html).toContain(PUBLISH_PROGRESS_LABELS[step]);
-    expect(html).toContain('data-status="done"');
-    expect(html).toContain('data-status="current"');
-    expect(html).not.toMatch(/>[^<]*\d+%/);
+    expect(html).not.toContain("publishProgressSteps");
+    expect(html).not.toContain('data-phase="succeeded"');
   });
 
-  it("ends Live with the published link and no ticking elapsed label after success", () => {
+  it("shows Live ✓ only after success", () => {
     const html = renderToStaticMarkup(
       <PublishProgress
         view={view({
@@ -72,16 +69,13 @@ describe("PublishProgress", () => {
         now={Date.parse("2026-12-22T10:10:00.000Z")}
       />,
     );
-    expect(html).toContain(">Live<");
-    expect(html).toContain("5m 00s");
-    expect(html).toContain('href="https://weareheadless.com/"');
-    expect(html).toContain('aria-valuenow="5"');
-    expect(html).toContain('style="width:100%"');
-    expect(html).not.toContain("Elapsed ");
-    expect(html).not.toContain("Step 5 of 5");
+    expect(html).toContain("Live ✓");
+    expect(html).toContain('data-phase="succeeded"');
+    expect(html).not.toContain("progressbar");
+    expect(html).not.toContain("Publish failed");
   });
 
-  it("shows the failure at its real step and stops the bar there", () => {
+  it("shows the failure error with a dismiss button and no running bar", () => {
     const html = renderToStaticMarkup(
       <PublishProgress
         view={view({
@@ -99,9 +93,8 @@ describe("PublishProgress", () => {
     expect(html).toContain("Publish failed");
     expect(html).toContain('role="alert"');
     expect(html).toContain("npm run build failed");
-    expect(html).toContain("2m 10s");
-    expect(html).toContain('aria-valuenow="1"');
-    expect(html).toContain('style="width:20%"');
+    expect(html).toContain("Dismiss");
+    expect(html).not.toContain("progressbar");
   });
 
   it("names a rollback as a rollback, not a publish", () => {
@@ -113,6 +106,6 @@ describe("PublishProgress", () => {
     );
     expect(html).toContain("Rolling back · Build");
     expect(html).toContain('aria-label="Rollback progress"');
-    expect(html).toContain("Elapsed 30s");
+    expect(html).toContain("30s");
   });
 });

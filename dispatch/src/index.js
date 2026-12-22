@@ -21,6 +21,10 @@ const SITE_ID = /^[a-z0-9][a-z0-9-]{1,40}[a-z0-9]$/;
 /** A review host label: `r` plus 80 bits in lowercase base32. Reserved, never a site id. */
 const REVIEW_LABEL = /^r[a-z2-7]{16}$/;
 const REVIEW_VALUE = /^review:([A-Za-z0-9_-]{1,64}):(rev-(?:[0-9a-f]{12}|[0-9a-f]{16}))$/;
+/** A working-copy host label: `w` plus 80 bits in lowercase base32. Reserved, never a site id. */
+const WORKING_LABEL = /^w[a-z2-7]{16}$/;
+const WORKING_VALUE = /^working:([A-Za-z0-9_-]{1,64}):([a-z0-9][a-z0-9-]{1,40}[a-z0-9])$/;
+const FORWARD_HEADERS = ["accept", "accept-language", "range", "if-none-match", "if-modified-since", "user-agent"];
 const LOOKUP_TTL = 300;
 const PAGE_TTL = 60;
 /**
@@ -120,6 +124,49 @@ async function reviewHost(request, url, env) {
 	}
 }
 
+/**
+ * A site's working-copy host: the capability label points at one tenant and site in HOSTS, and
+ * the request goes to the sandbox Worker which forwards it natively to the container's `/live`
+ * dev server. Read-only, never cached, no path rewriting: root-relative references resolve on
+ * the host that served the document.
+ */
+async function workingHost(request, url, env) {
+	const method = request.method.toUpperCase();
+	if (method !== "GET" && method !== "HEAD") {
+		return privateAnswer(
+			new Response("A working-copy host is read-only.", {
+				status: 405,
+				headers: { allow: "GET, HEAD", "content-type": "text/plain; charset=utf-8" },
+			}),
+		);
+	}
+	const mapped = (await env.HOSTS.get(url.hostname))?.trim() ?? "";
+	const matched = WORKING_VALUE.exec(mapped);
+	if (!matched) return privateAnswer(notFound());
+	const [, tenant, siteId] = matched;
+	const token = await sandboxToken(env);
+	if (!token) {
+		return privateAnswer(Response.json({ error: "working-copy routing is not configured" }, { status: 503 }));
+	}
+	const headers = new Headers();
+	for (const name of FORWARD_HEADERS) {
+		const value = request.headers.get(name);
+		if (value) headers.set(name, value);
+	}
+	headers.set("x-sandbox-token", token);
+	headers.set("x-tenant", tenant);
+	const target = `https://${url.hostname}/working-root/${siteId}${url.pathname}${url.search}`;
+	try {
+		const answer = await env.SANDBOX.fetch(
+			new Request(target, { method, headers, redirect: "manual" }),
+		);
+		return privateAnswer(answer);
+	} catch (error) {
+		console.error("[dispatch] working host request failed", error);
+		return privateAnswer(Response.json({ error: "the working copy could not be reached" }, { status: 502 }));
+	}
+}
+
 async function siteFor(hostname, env) {
 	const suffix = `.${env.SITES_DOMAIN}`;
 	if (hostname.endsWith(suffix)) {
@@ -139,8 +186,10 @@ export default {
 		// A review host is dispatched from its own label before any site lookup and before the page
 		// cache, canonical redirects and engine-path rules: a review is never a site and is never cached.
 		const suffix = `.${env.SITES_DOMAIN}`;
-		if (url.hostname.endsWith(suffix) && REVIEW_LABEL.test(url.hostname.slice(0, -suffix.length))) {
-			return reviewHost(request, url, env);
+		if (url.hostname.endsWith(suffix)) {
+			const label = url.hostname.slice(0, -suffix.length);
+			if (REVIEW_LABEL.test(label)) return reviewHost(request, url, env);
+			if (WORKING_LABEL.test(label)) return workingHost(request, url, env);
 		}
 		const site = await siteFor(url.hostname, env);
 		if (!site || !SITE_ID.test(site.id)) return notFound();
