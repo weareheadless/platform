@@ -197,6 +197,15 @@ A replay returns `200` with the existing batch summary. A `reconcile` batch retu
     "availability": "available",
     "unitTypes": "1, 2 & 3 Bedrooms",
     "financingPlan": "…",
+    "amenities": ["pool", "gym"],
+    "priceHistory": [
+      { "date": "2026-04-24", "price": 240000, "priceMax": null, "currency": "USD" }
+    ],
+    "pricePerSqm": {
+      "currency": "USD",
+      "indicative": true,
+      "values": { "price_1_bed": 2400 }
+    },
     "updatedFromSourceAt": "2026-12-20T18:00:00Z"
   },
   "copy": {
@@ -269,14 +278,17 @@ Field rules:
 - **`replace` is atomic per pair:** every value the source states for the listing's EN/ES pair
   is replaced. Omitted optional fields and explicit `null` both mean "not stated / not
   published". In `replace`, a omitted field clears a previously stored value; nothing is
-  inferred or carried forward from another locale or older revision.
+  inferred or carried forward from another locale or older revision. For the sourced facts
+  below, a value writes it and omission or explicit `null` clears the stored value to `null`.
 - **`patch`:** only fields present in `facts`, `copy.<locale>`, or `media` are changed.
   Absent means unchanged; present with `null` means not published (cleared). A present `media`
   array replaces the item's referenced media set; `media: []` clears all references; absent
   leaves media unchanged. A present `coverIndex: null` clears the cover; absent leaves it.
   Patch never fills an omitted field from a locale fallback. Either locale's `copy` object may
   be omitted in a patch (that locale's copy stays unchanged); fields inside it follow the same
-  absent-vs-null rule.
+  absent-vs-null rule. The sourced facts `amenities`, `priceHistory` and `pricePerSqm` follow
+  the same rule inside `facts`: omitted keeps the stored value, present `null` clears it, and
+  a present array/object replaces the whole value (no element-level merge).
 - Shared facts are written to both locale rows (no translation). `copy.en` and `copy.es` are
   written to their own rows only. `title` is required per locale row that exists; a locale with
   only null copy may exist as a row with null values only if the site's configured locale list
@@ -311,6 +323,28 @@ Field rules:
   the source states delivery; otherwise `null`. `null` is never presented as available.
   `sold_out` and `delivered` are **not** withdrawals: they stay `200` and carry their status.
   Withdrawal is only the lifecycle flag (§6).
+- **Sourced listing facts** (`facts.amenities`, `facts.priceHistory`, `facts.pricePerSqm`):
+  shared facts written to both locale rows. All three come from the source only and are
+  `null` when unknown; the platform never derives, estimates or guesses them and never
+  computes conversions, change percentages or other derived fields. Each maps to an existing
+  shared `json` field on `listings` (§10). Invalid shape rejects the item (`invalid_facts`);
+  an array/object is the full value (no element-level merge):
+  - `amenities`: array of at most 50 trimmed non-empty strings, each ≤ 100 characters. Sources
+    **SHOULD** use stable lowercase snake_case keys where one exists (for example `pool`,
+    `gym`, `rooftop`, `coworking`); this is not enforced — any trimmed non-empty string is
+    accepted.
+  - `priceHistory`: array of at most 200 dated asking-price points, oldest first, at most one
+    point per `(date, currency)`, each `{ date, price, priceMax, currency }`: `date` is
+    date-only `YYYY-MM-DD` (no time); `price` is the lowest "From" price, a finite number ≥ 0;
+    `priceMax` is a finite number ≥ `price` only when the source states a range, otherwise
+    `null` (or omitted); `currency` is one of `USD | MXN | CAD | EUR`. No derived fields (no
+    computed change, USD conversion, point count, etc.).
+  - `pricePerSqm`: one-currency object `{ currency, indicative, values }`: `currency` one of
+    `USD | MXN | CAD | EUR`; `indicative` boolean or `null`; `values` object of 1–20 non-empty
+    source unit-type labels mapped to finite positive numbers in that currency.
+  Empty arrays are valid only when the source explicitly states none; otherwise send `null`.
+  No POI fact exists on the wire (`pois`/`nearbyPois` are rejected as unknown facts);
+  `listings.pois` remains a legacy non-contract field cleared on replace/adoption (§10).
 - `media` is the ordered marketing/typed media list. Every entry carries:
   `kind` (`property | unit | floor_plan | document | video`; day one accepts `property` and
   `floor_plan` only; `unit` and `video` come later; `document` is never accepted),
@@ -462,7 +496,12 @@ a write: the item stays `accepted` and replace semantics still apply. Warning va
 - `field_cleared_on_adopt:<field>[,<field>…]`: on an adopted legacy row, the sorted field names
   of non-null contract-relevant fields that became null in the write (identity/lifecycle keys
   `source`, `source_id`, `title`, `withdrawn`, `withdrawn_at`, `replacement_source_id` are
-  excluded). Emitted once per item with a comma-separated list.
+  excluded). Emitted once per item with a comma-separated list. `amenities`, `price_history`
+  and `price_per_sqm` are contract fields now: on a replace/backfill adoption, when the item
+  supplies a value they are written and not listed; they appear only when the item omits or
+  `null`s them and a non-null legacy value becomes null (patch never emits this warning and
+  keeps omitted fields). `pois` remains a non-contract field and still appears when its legacy
+  value is cleared.
 
 Item outcomes: `accepted`, `noop` (same revision, same semantic hash), `stale` (older revision;
 reply carries current revision in `currentRevision`), `conflict` (same revision, different hash,
@@ -534,8 +573,11 @@ unnecessary because reconcile already writes nothing.
 - `semanticItemHash` = SHA-256 over RFC 8785 canonical JSON of the declared item with **transport
   URLs excluded** (every `media[].url` and `constructionUpdates[].url`; direct-upload references
   use `sha256` and remain in the hash). Provenance, category, is_real_estate, score/rank,
-  captions/alt, order, kind, dimensions, mime, revision, facts and copy are included. A changed
-  media locator URL with the same `sha256` is not a semantic change.
+  captions/alt, order, kind, dimensions, mime, revision, facts and copy are included,
+  including `facts.amenities`, `facts.priceHistory` and `facts.pricePerSqm` (values, array
+  order, dates, priceMax and currencies). Changing any of them requires a higher `revision`;
+  different content at the same revision is `conflict`. A changed media locator URL with the
+  same `sha256` is not a semantic change.
 - Incoming `revision > stored`: accept; write the item (and evidence).
 - Incoming `revision == stored` and same `semanticItemHash`: `noop`; no content or the media is
   touched (a replay of the same batch is a no-op end-to-end).
@@ -563,6 +605,7 @@ For both `patch` and replace-bearing field maps:
 | media present as a list in a `patch` | replaces the ordered media reference set for the item |
 | media present as a list in a `replace` | replaces the set; omitted media clears it |
 | `constructionUpdates` follow the same absent/null/list rules as `media` |
+| sourced facts (`amenities`, `priceHistory`, `pricePerSqm`) | absent in a `patch` keeps the stored value; `null` clears; a present array/object replaces the whole value; absent or `null` in a `replace` clears |
 | `coverIndex` absent in a `patch` | unchanged; `null` clears; a number re-points within the list |
 
 A cleared value never falls back to a previous revision or another locale; the front may apply
@@ -846,6 +889,25 @@ when unknown — never `0`/empty):
 | `construction_updates` | json, shared | ordered construction update references with date, basis and media identity: `{sha256, mediaId?, storageKey?, category:"construction", captured_at, captured_at_basis, order, source_page, caption:{en,es}, alt:{en,es}, usage_provenance}`; null when none; outside gallery/cover |
 | `last_activity_at` | string, pattern `^[0-9]{4}-[0-9]{2}-[0-9]{2}$` (YYYY-MM-DD), indexed | max of `price_sheet_date_max` and the date part of newest `construction_updates[].captured_at` with `captured_at_basis` `camera` or `source_modified` only; `updated_from_source_at` and `first_seen` do **not** count; recomputed on every accepted write; null when neither is dated |
 
+**Existing fields brought into the ingestion contract (no schema change):** three existing
+shared `json` fields on `listings` in `site/seed/base.json` are written from source facts and
+are no longer treated as legacy-only fields:
+
+| Listing field (`site/seed/base.json`) | Schema type | Wire fact | Contract shape |
+| --- | --- | --- | --- |
+| `amenities` | json (shared) | `facts.amenities` | `string[]` |
+| `price_history` | json (shared) | `facts.priceHistory` | `{date, price, priceMax, currency}[]` |
+| `price_per_sqm` | json (shared) | `facts.pricePerSqm` | `{currency, indicative, values}` |
+
+All three fields already exist (no seed/schema change or migration); the new part is the wire
+facts, their shapes and validation in §4.2. Values are written as sent by the source and never
+derived; null when unknown. Legacy rows may hold other/legacy JSON shapes in these fields; a
+contract write replaces the value with the contract shape. On a replace/backfill adoption an
+item that omits or nulls the fact clears the legacy value (reported by
+`field_cleared_on_adopt`); a patch adoption keeps an omitted legacy value and only an explicit
+`null` clears it. `pois` is not part of the contract (no wire fact) and remains a legacy
+non-contract field cleared on replace/adoption (kept on patch).
+
 **Superseded field:** the old `price_sheet_date` is deprecated. It is a plain **string with no
 validation pattern** (legacy rows on existing sites hold ISO timestamps, and a pattern would
 make them unreadable/unwritable; no data migration is done). It is still written equal to the
@@ -920,19 +982,26 @@ later writes update it normally. Rules:
   gives `conflict` / `identity_conflict`. Nothing is written for a conflicted item.
 - **Replace clears legacy fields:** replace and backfill write the whole contract row, so
   legacy fields that are not part of the ingestion contract are explicitly cleared (`null`) on
-  an adopted or replaced row: `amenities`, `construction`, `freshness`, `freshness_as_of`,
-  `memo`, `neighbourhood`, `pois`, `price_history`, `price_per_sqm`, `rating`, `sold_pct`,
-  `town`, `verdict`. Patch leaves fields the item does not carry untouched. Withdrawals are
-  merges and never clear fields. Adoption emits non-fatal per-item receipt warnings for data
-  dropped by the write: `location_downgrade` and `field_cleared_on_adopt:<fields>` listing the
-  non-null fields that became null (§4.5, §5); both are counted in run status coverage.
+  an adopted or replaced row: `construction`, `freshness`, `freshness_as_of`, `memo`,
+  `neighbourhood`, `pois`, `rating`, `sold_pct`, `town`, `verdict`. The sourced contract facts
+  `amenities`, `price_history` and `price_per_sqm` follow the mode's semantics above: on a
+  replace/backfill adoption they are kept only when the item supplies non-null values and are
+  cleared (still reported) when the item omits or sends `null`; on a patch adoption an omitted
+  fact keeps the stored legacy value and only an explicit `null` clears it. `pois` is always
+  cleared on replace/backfill as a non-contract field. Patch leaves fields the item does not
+  carry untouched. Withdrawals are merges and never clear fields. Adoption emits non-fatal
+  per-item receipt warnings for data dropped by the write: `location_downgrade` and
+  `field_cleared_on_adopt:<fields>` listing the non-null fields that became null (§4.5, §5);
+  both are counted in run status coverage.
 - **Evidence:** the accepted/overwritten event detail and the dated revision evidence JSON
   record `adopted_legacy_row` keyed by locale:
   `{ "<locale>": { before: { id, slug, locale, status, translation_group, source: null,
   source_id, created_at, updated_at, published_at, data }, mode, cleared_fields } }`. `before`
   is the row snapshot taken before the in-place update; `mode` is `replace`, `backfill` or
-  `patch`; `cleared_fields` lists the legacy non-contract fields that held a value before and
-  were cleared by the write (empty for patch).
+  `patch`; `cleared_fields` lists the legacy fields that held a non-null value before and
+  were cleared by the write (the remaining non-contract fields above, plus `amenities`,
+  `price_history` and `price_per_sqm` only when a replace/backfill item does not supply them;
+  empty for patch).
 
 **Indexes to add** (through `schema-sync` / new seed): `source`, `neighbourhood_slug`,
 `location_precision`, `availability`, `withdrawn`, `price_sheet_date_min`,

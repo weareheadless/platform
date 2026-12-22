@@ -58,6 +58,37 @@ describe("ingest canonical JSON and hashes", () => {
     const same = { facts: { from: 1 }, media: [{ url: "https://x.test/other", sha256: HASH_A }] };
     expect(await contentHashOf(state)).toBe(await contentHashOf(same));
   });
+
+  it("includes sourced facts in the semantic hash by value, order and currency", async () => {
+    const base = {
+      externalId: "x",
+      revision: 1,
+      facts: {
+        amenities: ["pool", "gym"],
+        priceHistory: [{ date: "2026-04-24", price: 240000, priceMax: null, currency: "USD" }],
+        pricePerSqm: { currency: "USD", indicative: true, values: { "1 bedroom": 2400 } },
+      },
+    };
+    const hash = await semanticItemHash(base);
+    expect(await semanticItemHash({ ...base, facts: { ...base.facts, amenities: ["gym", "pool"] } })).not.toBe(hash);
+    expect(
+      await semanticItemHash({
+        ...base,
+        facts: { ...base.facts, priceHistory: [{ ...base.facts.priceHistory[0], priceMax: 260000 }] },
+      }),
+    ).not.toBe(hash);
+    expect(
+      await semanticItemHash({
+        ...base,
+        facts: { ...base.facts, priceHistory: [{ ...base.facts.priceHistory[0], currency: "MXN" }] },
+      }),
+    ).not.toBe(hash);
+    expect(await semanticItemHash({ ...base, facts: { ...base.facts, pricePerSqm: null } })).not.toBe(hash);
+    const { priceHistory: _omitted, ...withoutPriceHistory } = base.facts;
+    expect(await semanticItemHash({ ...base, facts: withoutPriceHistory })).not.toBe(
+      await semanticItemHash({ ...base, facts: { ...base.facts, priceHistory: null } }),
+    );
+  });
 });
 
 describe("ingest wire validation", () => {
@@ -106,6 +137,75 @@ describe("ingest wire validation", () => {
     expect(merged.copy.es?.summary).toBeNull();
     const clearFacts = mergePatchState(merged, parseItem({ externalId: "jade", revision: 3, facts: null }, "patch"));
     expect(clearFacts.facts.developer).toBeNull();
+  });
+
+  it("validates sourced listing facts and their patch semantics", () => {
+    const validFacts = baseFacts({
+      amenities: [" pool ", "gym"],
+      priceHistory: [
+        { date: "2026-04-24", price: 240000, priceMax: null, currency: "USD" },
+        { date: "2026-04-24", price: 4200000, priceMax: 4600000, currency: "MXN" },
+        { date: "2026-05-01", price: 250000, priceMax: 280000, currency: "USD" },
+      ],
+      pricePerSqm: { currency: "USD", indicative: true, values: { "1 bedroom": 2400 } },
+    });
+    const state = buildReplaceState(parseItem(baseItem({ facts: validFacts }), "replace"));
+    expect(state.facts.amenities).toEqual(["pool", "gym"]);
+    expect(state.facts.priceHistory).toEqual(validFacts.priceHistory);
+    expect(state.facts.pricePerSqm).toEqual(validFacts.pricePerSqm);
+
+    // Amenities accept any trimmed non-empty string (snake_case is only a SHOULD).
+    expect(buildReplaceState(parseItem(baseItem({ facts: baseFacts({ amenities: ["Rooftop Terrace"] }) }), "replace")).facts.amenities).toEqual([
+      "Rooftop Terrace",
+    ]);
+    expect(buildReplaceState(parseItem(baseItem({ facts: baseFacts({ pricePerSqm: null }) }), "replace")).facts.pricePerSqm).toBeNull();
+
+    for (const bad of [
+      { amenities: Array.from({ length: 51 }, (_, i) => `a${i}`) },
+      { amenities: ["  "] },
+      { amenities: ["x".repeat(101)] },
+      { amenities: [1] },
+      { amenities: "pool" },
+      { pois: [] },
+      { nearbyPois: [] },
+      { priceHistory: [{ date: "2026-05-01", price: 1, priceMax: null, currency: "USD" }, { date: "2026-04-24", price: 1, priceMax: null, currency: "USD" }] },
+      {
+        priceHistory: [
+          { date: "2026-04-24", price: 1, priceMax: null, currency: "USD" },
+          { date: "2026-04-24", price: 2, priceMax: null, currency: "USD" },
+        ],
+      },
+      { priceHistory: [{ date: "2026-04-24", price: 10, priceMax: 9, currency: "USD" }] },
+      { priceHistory: [{ date: "2026-04-24T00:00:00Z", price: 10, priceMax: null, currency: "USD" }] },
+      { priceHistory: [{ date: "2026-04-24", price: -1, priceMax: null, currency: "USD" }] },
+      { priceHistory: [{ date: "2026-04-24", price: 10, priceMax: null, currency: "GBP" }] },
+      { priceHistory: Array.from({ length: 201 }, () => ({ date: "2026-04-24", price: 1, priceMax: null, currency: "USD" })) },
+      { pricePerSqm: { currency: "GBP", indicative: null, values: { a: 1 } } },
+      { pricePerSqm: { currency: "USD", indicative: "yes", values: { a: 1 } } },
+      { pricePerSqm: { currency: "USD", indicative: null, values: {} } },
+      { pricePerSqm: { currency: "USD", indicative: null, values: Object.fromEntries(Array.from({ length: 21 }, (_, i) => [`u${i}`, 1])) } },
+      { pricePerSqm: { currency: "USD", indicative: null, values: { a: 0 } } },
+    ]) {
+      expect(() => parseItem(baseItem({ facts: baseFacts(bad) }), "replace"), JSON.stringify(bad)).toThrow(/invalid_facts/);
+    }
+
+    const patched = mergePatchState(
+      state,
+      parseItem(
+        {
+          externalId: "jade",
+          revision: 2,
+          facts: { amenities: ["gym"], pricePerSqm: null },
+        },
+        "patch",
+      ),
+    );
+    expect(patched.facts.amenities).toEqual(["gym"]);
+    expect(patched.facts.priceHistory).toEqual(validFacts.priceHistory);
+    expect(patched.facts.pricePerSqm).toBeNull();
+    const omitted = mergePatchState(patched, parseItem({ externalId: "jade", revision: 3, facts: { developer: "Other" } }, "patch"));
+    expect(omitted.facts.amenities).toEqual(["gym"]);
+    expect(omitted.facts.pricePerSqm).toBeNull();
   });
 
   it("requires facts on replace/backfill and allows payload-free tombstones", () => {

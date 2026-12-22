@@ -27,6 +27,8 @@ import {
   type ListingState,
   type MediaEntry,
   type PriceFacts,
+  type PriceHistoryPoint,
+  type PricePerSqm,
   type UnitInventoryEntry,
   type UsageBasis,
   type UsageProvenance,
@@ -91,8 +93,13 @@ const FACT_KEYS = new Set([
   "availability",
   "unitTypes",
   "financingPlan",
+  "amenities",
+  "priceHistory",
+  "pricePerSqm",
   "updatedFromSourceAt",
 ]);
+const PRICE_HISTORY_KEYS = new Set(["date", "price", "priceMax", "currency"]);
+const PRICE_PER_SQM_KEYS = new Set(["currency", "indicative", "values"]);
 const PRICE_KEYS = new Set([
   "from",
   "to",
@@ -141,6 +148,10 @@ const SHA256 = /^[0-9a-f]{64}$/;
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 const TIMESTAMP = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,9})?Z$/;
 const CURRENCIES = new Set(["USD", "MXN", "CAD", "EUR"]);
+const MAX_AMENITIES = 50;
+const MAX_AMENITY_LENGTH = 100;
+const MAX_PRICE_HISTORY = 200;
+const MAX_PRICE_PER_SQM_VALUES = 20;
 
 export function isDateString(value: unknown): value is string {
   if (typeof value !== "string" || !DATE.test(value)) return false;
@@ -228,8 +239,97 @@ function emptyFacts(): Facts {
     availability: null,
     unitTypes: null,
     financingPlan: null,
+    amenities: null,
+    priceHistory: null,
+    pricePerSqm: null,
     updatedFromSourceAt: null,
   };
+}
+
+function parseAmenities(raw: unknown): string[] | null {
+  if (raw === null || raw === undefined) return null;
+  if (!Array.isArray(raw)) fail("invalid_facts", "amenities must be an array of strings or null");
+  if (raw.length > MAX_AMENITIES) fail("invalid_facts", `amenities must have at most ${MAX_AMENITIES} items`);
+  const out: string[] = [];
+  for (const entry of raw) {
+    if (typeof entry !== "string") fail("invalid_facts", "amenities entries must be strings");
+    const trimmed = entry.trim();
+    if (!trimmed) fail("invalid_facts", "amenities entries must be non-empty strings");
+    if (trimmed.length > MAX_AMENITY_LENGTH) fail("invalid_facts", `amenities entries must be at most ${MAX_AMENITY_LENGTH} characters`);
+    out.push(trimmed);
+  }
+  return out;
+}
+
+function parsePriceHistoryPoint(raw: unknown, index: number): PriceHistoryPoint {
+  if (!isRecord(raw)) fail("invalid_facts", `priceHistory[${index}] must be an object`);
+  checkKeys(raw, PRICE_HISTORY_KEYS, "invalid_facts");
+  const date = raw.date;
+  if (typeof date !== "string" || !isDateString(date)) fail("invalid_facts", `priceHistory[${index}].date must be YYYY-MM-DD`);
+  const price = raw.price;
+  if (typeof price !== "number" || !Number.isFinite(price) || price < 0) {
+    fail("invalid_facts", `priceHistory[${index}].price must be a finite number >= 0`);
+  }
+  const currency = raw.currency;
+  if (typeof currency !== "string" || !CURRENCIES.has(currency)) {
+    fail("invalid_facts", `priceHistory[${index}].currency must be USD, MXN, CAD or EUR`);
+  }
+  let priceMax: number | null = null;
+  if (raw.priceMax !== undefined && raw.priceMax !== null) {
+    if (typeof raw.priceMax !== "number" || !Number.isFinite(raw.priceMax) || raw.priceMax < price) {
+      fail("invalid_facts", `priceHistory[${index}].priceMax must be a finite number >= price or null`);
+    }
+    priceMax = raw.priceMax;
+  }
+  return { date, price, priceMax, currency };
+}
+
+function parsePriceHistory(raw: unknown): PriceHistoryPoint[] | null {
+  if (raw === null || raw === undefined) return null;
+  if (!Array.isArray(raw)) fail("invalid_facts", "priceHistory must be an array or null");
+  if (raw.length > MAX_PRICE_HISTORY) fail("invalid_facts", `priceHistory must have at most ${MAX_PRICE_HISTORY} points`);
+  const out: PriceHistoryPoint[] = [];
+  const seen = new Set<string>();
+  let previousDate: string | null = null;
+  for (let index = 0; index < raw.length; index += 1) {
+    const point = parsePriceHistoryPoint(raw[index], index);
+    if (previousDate !== null && point.date < previousDate) fail("invalid_facts", "priceHistory must be ordered oldest first");
+    const key = `${point.date}|${point.currency}`;
+    if (seen.has(key)) fail("invalid_facts", `priceHistory has more than one point for ${point.date} ${point.currency}`);
+    seen.add(key);
+    previousDate = point.date;
+    out.push(point);
+  }
+  return out;
+}
+
+function parsePricePerSqm(raw: unknown): PricePerSqm | null {
+  if (raw === null || raw === undefined) return null;
+  if (!isRecord(raw)) fail("invalid_facts", "pricePerSqm must be an object or null");
+  checkKeys(raw, PRICE_PER_SQM_KEYS, "invalid_facts");
+  const currency = raw.currency;
+  if (typeof currency !== "string" || !CURRENCIES.has(currency)) {
+    fail("invalid_facts", "pricePerSqm.currency must be USD, MXN, CAD or EUR");
+  }
+  let indicative: boolean | null = null;
+  if (raw.indicative !== undefined && raw.indicative !== null) {
+    if (typeof raw.indicative !== "boolean") fail("invalid_facts", "pricePerSqm.indicative must be a boolean or null");
+    indicative = raw.indicative;
+  }
+  if (!isRecord(raw.values)) fail("invalid_facts", "pricePerSqm.values must be an object");
+  const entries = Object.entries(raw.values);
+  if (entries.length < 1 || entries.length > MAX_PRICE_PER_SQM_VALUES) {
+    fail("invalid_facts", `pricePerSqm.values must have 1-${MAX_PRICE_PER_SQM_VALUES} entries`);
+  }
+  const values: Record<string, number> = {};
+  for (const [key, value] of entries) {
+    if (!key.trim()) fail("invalid_facts", "pricePerSqm.values keys must be non-empty");
+    if (typeof value !== "number" || !Number.isFinite(value) || value <= 0) {
+      fail("invalid_facts", `pricePerSqm.values.${key} must be a finite number > 0`);
+    }
+    values[key] = value;
+  }
+  return { currency, indicative, values };
 }
 
 function parseUnitInventoryEntry(raw: unknown, index: number): UnitInventoryEntry {
@@ -411,6 +511,9 @@ function parseFacts(raw: unknown, partial: boolean): PartialFacts | null {
   if (unitTypes !== undefined) out.unitTypes = unitTypes;
   const financingPlan = optionalString(raw, "financingPlan", "invalid_facts");
   if (financingPlan !== undefined) out.financingPlan = financingPlan;
+  if ("amenities" in raw) out.amenities = parseAmenities(raw.amenities);
+  if ("priceHistory" in raw) out.priceHistory = parsePriceHistory(raw.priceHistory);
+  if ("pricePerSqm" in raw) out.pricePerSqm = parsePricePerSqm(raw.pricePerSqm);
   if ("updatedFromSourceAt" in raw) {
     const updated = raw.updatedFromSourceAt;
     if (updated === null) out.updatedFromSourceAt = null;
@@ -713,6 +816,9 @@ export function mergePatchState(current: ListingState | null, parsed: ParsedItem
         coverIndex: null,
         constructionUpdates: [],
       };
+  // Stored records written before a new fact existed lack its key; normalize to null so patch
+  // completion and content hashing always see the full current fact shape.
+  base.facts = { ...emptyFacts(), ...base.facts, price: { ...emptyPrice(), ...(base.facts.price ?? {}) } };
   base.externalId = parsed.externalId;
   base.revision = parsed.revision;
 

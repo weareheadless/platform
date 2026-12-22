@@ -72,6 +72,19 @@ export type PriceFacts = {
   unitInventory: UnitInventoryEntry[] | null;
 };
 
+export type PriceHistoryPoint = {
+  date: string;
+  price: number;
+  priceMax: number | null;
+  currency: string;
+};
+
+export type PricePerSqm = {
+  currency: string;
+  indicative: boolean | null;
+  values: Record<string, number>;
+};
+
 export type Facts = {
   developer: string | null;
   propertyTypes: string[] | null;
@@ -95,6 +108,9 @@ export type Facts = {
   availability: string | null;
   unitTypes: string | null;
   financingPlan: string | null;
+  amenities: string[] | null;
+  priceHistory: PriceHistoryPoint[] | null;
+  pricePerSqm: PricePerSqm | null;
   updatedFromSourceAt: string | null;
 };
 

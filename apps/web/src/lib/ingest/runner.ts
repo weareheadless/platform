@@ -1145,6 +1145,7 @@ export async function runIngestBatchJob(
           tombstone: false,
           withdrawnAt: null,
           mode: writeMode,
+          presentFacts: mode === "patch" ? (parsed.facts ? parsed.facts.value : undefined) : undefined,
           identityCache,
         });
       } catch (error) {

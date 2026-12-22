@@ -344,6 +344,113 @@ describe("site MCP transport and write path", () => {
     expect(mcp.items.get(esId)!.translationGroup).toBe(group);
   });
 
+  it("writes sourced shared facts to both locales and adopts them only when supplied", async () => {
+    const mcp = new FakeSiteMcp();
+    const legacyFields = {
+      amenities: ["legacy amenity"],
+      price_history: { history: [{ date: "2025-01-01", price_min: 1 }] },
+      price_per_sqm: { indicative: true, currency: "USD", values: { old: 1 } },
+      pois: [{ name: "Old POI" }],
+    };
+    const enId = await createLegacyRow(mcp, "facts-jade", "en", legacyFields);
+    const esId = await createLegacyRow(mcp, "facts-jade", "es", legacyFields, enId);
+    const facts = baseFacts({
+      amenities: ["pool", "gym"],
+      priceHistory: [
+        { date: "2026-04-24", price: 240000, priceMax: null, currency: "USD" },
+        { date: "2026-05-01", price: 250000, priceMax: 280000, currency: "USD" },
+      ],
+      pricePerSqm: { currency: "USD", indicative: true, values: { "1 bedroom": 2400 } },
+    });
+    const state = buildReplaceState(parseItem(baseItem({ externalId: "facts-jade", facts }), "replace"));
+    const result = await writeListingToSite(mcp.call, state, { source: SOURCE, mediaRows: {}, previousRows: null });
+    expect(result.rows).toEqual({ en: enId, es: esId });
+    expect(result.adoptions!.en!.cleared_fields).toEqual(["pois"]);
+    expect(result.adoptions!.es!.cleared_fields).toEqual(["pois"]);
+    expect(result.warnings).toEqual(["field_cleared_on_adopt:pois"]);
+    for (const id of [enId, esId]) {
+      expect(mcp.items.get(id)!.data).toMatchObject({
+        amenities: ["pool", "gym"],
+        price_history: facts.priceHistory,
+        price_per_sqm: facts.pricePerSqm,
+        pois: null,
+      });
+    }
+
+    const omitted = new FakeSiteMcp();
+    const omittedEn = await createLegacyRow(omitted, "facts-cleared", "en", legacyFields);
+    const omittedEs = await createLegacyRow(omitted, "facts-cleared", "es", legacyFields, omittedEn);
+    const omittedState = buildReplaceState(parseItem(baseItem({ externalId: "facts-cleared" }), "replace"));
+    const omittedResult = await writeListingToSite(omitted.call, omittedState, { source: SOURCE, mediaRows: {}, previousRows: null });
+    expect(omittedResult.rows).toEqual({ en: omittedEn, es: omittedEs });
+    expect(omittedResult.adoptions!.en!.cleared_fields).toEqual(["pois", "amenities", "price_history", "price_per_sqm"]);
+    expect(omittedResult.warnings).toEqual(["field_cleared_on_adopt:amenities,pois,price_history,price_per_sqm"]);
+    for (const id of [omittedEn, omittedEs]) {
+      expect(omitted.items.get(id)!.data).toMatchObject({ amenities: null, price_history: null, price_per_sqm: null, pois: null });
+    }
+  });
+
+  it("keeps omitted sourced facts on patch adoption and clears explicit nulls", async () => {
+    const legacyFields = {
+      amenities: ["legacy amenity"],
+      price_history: [{ date: "2025-01-01", price: 1, priceMax: null, currency: "USD" }],
+      price_per_sqm: { indicative: true, currency: "USD", values: { old: 1 } },
+    };
+    const mcp = new FakeSiteMcp();
+    const enId = await createLegacyRow(mcp, "facts-patch", "en", legacyFields);
+    const esId = await createLegacyRow(mcp, "facts-patch", "es", legacyFields, enId);
+    const parsed = parseItem(
+      baseItem({
+        externalId: "facts-patch",
+        facts: baseFacts(),
+        copy: {
+          en: { title: "Patched", summary: "EN", brief: null, notices: null },
+          es: { title: "Patched ES", summary: "ES", brief: null, notices: null },
+        },
+      }),
+      "patch",
+    );
+    const state = buildReplaceState(parsed);
+    const kept = await writeListingToSite(mcp.call, state, {
+      source: SOURCE,
+      mediaRows: {},
+      previousRows: null,
+      mode: "patch",
+      presentFacts: parsed.facts?.value,
+    });
+    expect(kept.adoptions!.en!.cleared_fields).toEqual([]);
+    expect(kept.warnings).toBeUndefined();
+    for (const id of [enId, esId]) {
+      expect(mcp.items.get(id)!.data).toMatchObject(legacyFields);
+    }
+
+    const clearedMcp = new FakeSiteMcp();
+    const clearedEn = await createLegacyRow(clearedMcp, "facts-null", "en", legacyFields);
+    const clearedEs = await createLegacyRow(clearedMcp, "facts-null", "es", legacyFields, clearedEn);
+    const clearedParsed = parseItem(
+      baseItem({
+        externalId: "facts-null",
+        facts: { amenities: null, priceHistory: null, pricePerSqm: null },
+        copy: {
+          en: { title: "Patched", summary: "EN", brief: null, notices: null },
+          es: { title: "Patched ES", summary: "ES", brief: null, notices: null },
+        },
+      }),
+      "patch",
+    );
+    const cleared = await writeListingToSite(clearedMcp.call, buildReplaceState(clearedParsed), {
+      source: SOURCE,
+      mediaRows: {},
+      previousRows: null,
+      mode: "patch",
+      presentFacts: clearedParsed.facts?.value,
+    });
+    expect(cleared.adoptions!.en!.cleared_fields).toEqual([]);
+    for (const id of [clearedEn, clearedEs]) {
+      expect(clearedMcp.items.get(id)!.data).toMatchObject({ amenities: null, price_history: null, price_per_sqm: null });
+    }
+  });
+
   it("adopts a single legacy row and creates the missing locale in the same translation_group", async () => {
     for (const existingLocale of ["en", "es"] as const) {
       const mcp = new FakeSiteMcp();

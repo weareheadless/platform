@@ -65,7 +65,8 @@ export function cloneJson<T>(value: T): T {
 
 /**
  * Copy of an item/list state with every transport URL removed from media entries and
- * construction updates. Everything else (provenance, hashes, order, captions, facts, copy) stays.
+ * construction updates. Everything else (provenance, hashes, order, captions, all facts —
+ * including amenities, priceHistory and pricePerSqm — and copy) stays and is hashed.
  */
 export function withoutTransportUrls<T>(value: T): T {
   const cloned = cloneJson(value);

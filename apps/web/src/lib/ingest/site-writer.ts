@@ -339,9 +339,23 @@ export type WriteListingOptions = {
   withdrawnAt?: string | null;
   /** replace/backfill clears fields the item does not carry; patch leaves untouched fields alone. */
   mode?: ListingWriteMode;
+  /**
+   * For patch writes on an adopted legacy row: the incoming item's partial `facts` object
+   * (`undefined` when `facts` is omitted, `null` when explicitly null). Lets the writer keep a
+   * legacy `amenities`/`price_history`/`price_per_sqm` value the patch omitted, while an
+   * explicit null or supplied value still wins.
+   */
+  presentFacts?: Record<string, unknown> | null;
   /** Optional per-batch cache of listing rows enumerated per locale for identity planning. */
   identityCache?: ListingIdentityCache;
 };
+
+/** Wire fact key -> listings column for the sourced shared facts. */
+const SOURCED_FACT_COLUMNS: ReadonlyArray<[wire: string, column: "amenities" | "price_history" | "price_per_sqm"]> = [
+  ["amenities", "amenities"],
+  ["priceHistory", "price_history"],
+  ["pricePerSqm", "price_per_sqm"],
+];
 
 export type WriteListingResult = {
   listingId: string;
@@ -393,24 +407,37 @@ export type ListingIdentityCache = Map<string, Promise<ListingCandidate[] | null
  * replaced; a patch leaves them untouched. Existing ingested rows are unaffected (null).
  */
 export const LEGACY_NON_CONTRACT_FIELDS = [
-  "amenities",
   "construction",
   "freshness",
   "freshness_as_of",
   "memo",
   "neighbourhood",
   "pois",
-  "price_history",
-  "price_per_sqm",
   "rating",
   "sold_pct",
   "town",
   "verdict",
 ] as const;
 
-function legacyFieldsWithValues(data: Record<string, unknown> | null): string[] {
+/** Legacy fields recorded in adoption evidence when a non-null value is cleared on replace. */
+const LEGACY_ADOPT_EVIDENCE_FIELDS = [
+  ...LEGACY_NON_CONTRACT_FIELDS,
+  "amenities",
+  "price_history",
+  "price_per_sqm",
+] as const;
+
+function legacyFieldsWithValues(
+  data: Record<string, unknown> | null,
+  afterData?: Record<string, unknown>,
+): string[] {
   if (!data) return [];
-  return LEGACY_NON_CONTRACT_FIELDS.filter((field) => data[field] !== undefined && data[field] !== null);
+  return LEGACY_ADOPT_EVIDENCE_FIELDS.filter((field) => {
+    if (data[field] === undefined || data[field] === null) return false;
+    if ((LEGACY_NON_CONTRACT_FIELDS as readonly string[]).includes(field)) return true;
+    // The three sourced contract fields are only cleared when the item does not supply them.
+    return !afterData || afterData[field] === undefined || afterData[field] === null;
+  });
 }
 
 export const LOCATION_DOWNGRADE_WARNING = "location_downgrade";
@@ -564,6 +591,9 @@ function sharedFields(
     total_units: facts.totalUnits,
     developer: facts.developer,
     property_types: facts.propertyTypes,
+    amenities: facts.amenities ?? null,
+    price_history: facts.priceHistory ?? null,
+    price_per_sqm: facts.pricePerSqm ?? null,
     updated_from_source_at: facts.updatedFromSourceAt,
     withdrawn: state.withdrawn,
     withdrawn_at: state.withdrawn ? (options.withdrawnAt ?? null) : null,
@@ -937,12 +967,23 @@ export async function writeListingToSite(
     }
     if (!rev) throw new SiteWriteError("REV_MISSING", `content_get returned no revision for ${state.externalId} (${locale})`);
     const afterData = fullData(locale);
+    if (mode === "patch" && plan.kind === "adopt" && data && options.presentFacts !== null) {
+      // Patch keeps fields the item omits. On an adopted legacy row the stored value lives in
+      // the legacy row, not in the patch state, so carry it forward for omitted sourced facts.
+      const present = options.presentFacts;
+      for (const [wire, column] of SOURCED_FACT_COLUMNS) {
+        const supplied = present !== undefined && Object.prototype.hasOwnProperty.call(present, wire);
+        if (!supplied && data[column] !== undefined && data[column] !== null && afterData[column] === null) {
+          afterData[column] = data[column];
+        }
+      }
+    }
     if (plan.kind === "adopt") {
       const beforeData = data ?? {};
       adoptions[locale] = {
         before: snapshotOfRow(item, beforeData),
         mode,
-        cleared_fields: mode === "patch" ? [] : legacyFieldsWithValues(beforeData),
+        cleared_fields: mode === "patch" ? [] : legacyFieldsWithValues(beforeData, afterData),
       };
     }
     if (data) {
