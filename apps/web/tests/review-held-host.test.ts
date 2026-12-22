@@ -234,7 +234,7 @@ describe("staging a held review", () => {
       tree: TREE,
     });
     expect(state.calls).toContain("POST https://workspace.test/v1/workspace/review-stage");
-    expect(state.stageBodies).toEqual([{ commit: SHA, tree: TREE }]);
+    expect(state.stageBodies).toEqual([{ commit: SHA, tree: TREE, retry: true }]);
   });
 
   it("does not ask for a build when the stage has no commit or tree", async () => {
