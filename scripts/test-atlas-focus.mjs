@@ -219,7 +219,7 @@ const assertInvariant = (benchmark) => {
 	assert.equal(snapNoFx.fxAsOf, null);
 	assert.equal(snapNoFx.currency, "USD", "a failed conversion cannot put MXN on the axis");
 	assert.equal(formatFocusMoney(100, { units: "mxn", fx: noFx, locale: "es" }), "USD 100");
-	assert.equal(formatFocusMoney(100, { units: "usd", fx: noFx, locale: "en" }), "$100");
+	assert.equal(formatFocusMoney(100, { units: "usd", fx: noFx, locale: "en" }), "USD 100");
 
 	const snapFx = buildFocusSnapshot(rows, { locale: "es", fx, units: "mxn", scopes: [{ scope: "region" }] });
 	assert.equal(snapFx.fxAsOf, fx.asOf);

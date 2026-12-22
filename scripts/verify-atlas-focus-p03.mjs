@@ -62,23 +62,23 @@ const workspacePayload = (html) => {
 const routeExpectations = {
 	region: {
 		depth: "region",
-		must: ["The coast", "The coast", "$176,601", "170 of 286 listings priced", "Excludes 13 No price published · 103 Price withdrawn", "Price lists through 4 Dec 2026", "FX snapshot 14 Dec 2026 11:15 UTC", "1 USD = 19.8474 MXN", "not a market index", "no trends", "City entry points", "Tulum", "$167,551"],
+		must: ["The coast", "The coast", "USD 176,601", "170 of 286 listings priced", "Excludes 13 No price published · 103 Price withdrawn", "Price lists through 4 Dec 2026", "FX snapshot 14 Dec 2026 11:15 UTC", "1 USD = 19.8474 MXN", "not a market index", "no trends", "City entry points", "Tulum", "USD 167,551"],
 		mustNot: ["units", "discount", "appreciation", "trend up"],
 	},
 	city: {
 		depth: "city",
-		must: ["Tulum", "$167,551", "66 of 145 listings priced", "Excludes 7 No price published · 72 Price withdrawn", "Price lists through 25 Nov 2026", "Neighbourhoods", "Aldea Zama", "$230,607", "10/22 priced", "Holistika", "not a market index", "no trends"],
+		must: ["Tulum", "USD 167,551", "66 of 145 listings priced", "Excludes 7 No price published · 72 Price withdrawn", "Price lists through 25 Nov 2026", "Neighbourhoods", "Aldea Zama", "USD 230,607", "10/22 priced", "Holistika", "not a market index", "no trends"],
 		mustNot: ["units", "discount", "appreciation"],
 	},
 	hood: {
 		depth: "neighbourhood",
-		must: ["Aldea Zama", "$230,607", "10 of 22 listings priced", "Excludes 12 Price withdrawn", "Price lists through 19 Nov 2026", "First listing · ordered", "Urbano", "Ordered listings", "22", "Approximate area", "Location precision unknown", "no verified rooftop point", "not a market index"],
+		must: ["Aldea Zama", "USD 230,607", "10 of 22 listings priced", "Excludes 12 Price withdrawn", "Price lists through 19 Nov 2026", "First listing · ordered", "Urbano", "Ordered listings", "22", "Approximate area", "Location precision unknown", "no verified rooftop point", "not a market index"],
 		mustNot: ["units", "discount", "appreciation", "selected"],
 	},
 	home: {
 		depth: "home",
-		must: ["Muwan", "$145,485", "1 listing · starting ask", "-36.9%", "below neighbourhood median", "10/22 priced", "n = 10 (22 total)", "Median of 10 priced listings among 22 published listings", "Price list 17 Sept 2026 · MXN 2,887,500", "Approximate area: Aldea Zama", "Location precision unknown", "no verified rooftop point", "Ordered listings", "not a market index", "one-observation flag not applicable", "Type Condo", "1–2", "312 ft²", "Ready now"],
-		mustNot: ["From $145,485", "units", "discount", "appreciation"],
+		must: ["Muwan", "USD 145,485", "1 listing · starting ask", "-36.9%", "below neighbourhood median", "10/22 priced", "n = 10 (22 total)", "Median of 10 priced listings among 22 published listings", "Price list 17 Sept 2026 · MXN 2,887,500", "Approximate area: Aldea Zama", "Location precision unknown", "no verified rooftop point", "Ordered listings", "not a market index", "one-observation flag not applicable", "Type Condo", "1–2", "312 ft²", "Ready now"],
+		mustNot: ["From USD 145,485", "units", "discount", "appreciation"],
 	},
 	homeEs: {
 		depth: "home",
@@ -87,22 +87,22 @@ const routeExpectations = {
 	},
 	rangeEs: {
 		depth: "home",
-		must: ["Itza Selva 2", "Desde $5,259,561", "por encima de la mediana de la colonia", "Precio solicitado", "Lista de precios 14 abr 2026 · USD 265,000–395,000", "no es un índice de mercado"],
+		must: ["Itza Selva 2", "Desde MXN 5,259,561", "por encima de la mediana de la colonia", "Precio solicitado", "Lista de precios 14 abr 2026 · USD 265,000–395,000", "no es un índice de mercado"],
 		mustNot: ["From"],
 	},
 	rangeEn: {
 		depth: "home",
-		must: ["Itza Selva 2", "From $265,000", "above neighbourhood median", "Price list 14 Apr 2026 · USD 265,000–395,000", "not a market index"],
+		must: ["Itza Selva 2", "From USD 265,000", "above neighbourhood median", "Price list 14 Apr 2026 · USD 265,000–395,000", "not a market index"],
 		mustNot: ["Desde"],
 	},
 	homeMxn: {
 		depth: "home",
-		must: ["Muwan", "MXN · published starting asks", "$2,887,500", "$9,923,700", "-36.9%", "below neighbourhood median"],
+		must: ["Muwan", "MXN · published starting asks", "MXN 2,887,500", "MXN 9,923,700", "-36.9%", "below neighbourhood median"],
 		mustNot: ["USD · published starting asks", "units"],
 	},
 	homeNight: {
 		depth: "home",
-		must: ["Muwan", "$145,485", "-36.9%"],
+		must: ["Muwan", "USD 145,485", "-36.9%"],
 		mustNot: [],
 	},
 };
@@ -391,7 +391,7 @@ try {
 			return { title: panel?.querySelector("h1")?.textContent?.trim(), price: panel?.querySelector(".cf__price")?.textContent?.trim().replace(/\s+/g, " "), photo: photo ? { w: Math.round(photo.width), h: Math.round(photo.height), top: Math.round(photo.top) } : null, imgComplete: img?.complete ?? false, naturalWidth: img?.naturalWidth ?? 0, imgSrc: img?.getAttribute("src") ?? null };
 		});
 		const stable = before.photo && after.photo && before.photo.w === after.photo.w && before.photo.h === after.photo.h && before.photo.top === after.photo.top;
-		record("browser.photo-delay.reserved-and-stable", "Muwan photo box reserved and unchanged before/after a 2.6 s delayed image", { before, after, stable }, before.title === "Muwan" && before.price?.includes("$145,485") && after.title === "Muwan" && stable && after.imgComplete && after.naturalWidth > 0, routes.home);
+		record("browser.photo-delay.reserved-and-stable", "Muwan photo box reserved and unchanged before/after a 2.6 s delayed image", { before, after, stable }, before.title === "Muwan" && before.price?.includes("USD 145,485") && after.title === "Muwan" && stable && after.imgComplete && after.naturalWidth > 0, routes.home);
 		// Fresh navigation to another home while images are delayed: new price, new reserved photo, no previous photo in DOM.
 		await page.goto(`${base}${routes.rangeEn}`, { waitUntil: "domcontentloaded" });
 		const nextBefore = await page.evaluate(() => {
@@ -405,7 +405,7 @@ try {
 			const img = panel?.querySelector(".cf__photo--home img");
 			return { title: panel?.querySelector("h1")?.textContent?.trim(), price: panel?.querySelector(".cf__price")?.textContent?.trim().replace(/\s+/g, " "), imgComplete: img?.complete ?? false, naturalWidth: img?.naturalWidth ?? 0, imgCount: panel?.querySelectorAll(".cf__photo--home img").length ?? 0 };
 		});
-		record("browser.photo-delay.next-home", "direct URL to another home shows its own price/placeholder; no previous photo under new price", { nextBefore: { title: nextBefore.title, photo: nextBefore.photo, imgCount: nextBefore.imgCount }, nextAfter }, nextBefore.title === "Itza Selva 2" && /desde|from/i.test(nextBefore.text) && !nextBefore.text.includes("Muwan $145,485") && nextBefore.photo && nextBefore.photo.w > 0 && nextAfter.title === "Itza Selva 2" && /From \$265,000/.test(nextAfter.price ?? "") && nextAfter.imgCount <= 1, routes.rangeEn);
+		record("browser.photo-delay.next-home", "direct URL to another home shows its own price/placeholder; no previous photo under new price", { nextBefore: { title: nextBefore.title, photo: nextBefore.photo, imgCount: nextBefore.imgCount }, nextAfter }, nextBefore.title === "Itza Selva 2" && /desde|from/i.test(nextBefore.text) && !nextBefore.text.includes("Muwan USD 145,485") && nextBefore.photo && nextBefore.photo.w > 0 && nextAfter.title === "Itza Selva 2" && /From USD 265,000/.test(nextAfter.price ?? "") && nextAfter.imgCount <= 1, routes.rangeEn);
 		await context.close();
 	}
 

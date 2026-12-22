@@ -149,12 +149,10 @@ const benchmarkNotes = [
 										<span class="cf__unavailable">{labels.unavailable}</span>
 									)}
 								</strong>
-								<span class="cf__unit">{view.currency}</span>
 							</>
 						) : (
 							<>
 								<strong class="cf__price cf__num">{scopeBenchmark.medianDisplay ?? labels.unavailable}</strong>
-								<span class="cf__unit">{scopeBenchmark.medianDisplay ? view.currency : ""}</span>
 							</>
 						)}
 					</div>
@@ -232,7 +230,7 @@ const benchmarkNotes = [
 									<div class="cf__first-text">
 										<a class="cf__home-name" href={firstHome.href}>{firstHome.title}</a>
 										<p class="cf__price cf__price--small cf__num">
-											{firstHome.askUsd !== null && firstHome.isFrom ? `${labels.from} ` : ""}{firstHome.askDisplay} <span class="cf__unit">{firstHome.available ? view.currency : ""}</span>
+											{firstHome.askUsd !== null && firstHome.isFrom ? `${labels.from} ` : ""}{firstHome.askDisplay}
 										</p>
 										{firstHome.delta.text ? (
 											<p class="cf__delta-inline"><strong>{firstHome.delta.formatted}</strong> {firstHome.delta.caption}</p>

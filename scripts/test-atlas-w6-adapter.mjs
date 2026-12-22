@@ -134,7 +134,7 @@ const site = { locales: ["en", "es"], defaultLocale: "en" };
 	});
 	eq(listing.pricePosition, {
 		types: {
-			"1_bed": { value: 2400, currency: "USD", statedValue: 2400, statedCurrency: "USD", rateAsOf: "2026-12-15", townMedian: 2100, ratio: 1.143, cohortSize: 18, indicative: true },
+			"1_bed": { value: 2400, currency: "USD", statedValue: 2400, statedCurrency: "USD", rateAsOf: "2026-12-15", townMedian: 2610, ratio: 0.91954, cohortSize: 18, indicative: true },
 			"3_bed": { value: 3100, currency: "USD", statedValue: null, statedCurrency: null, rateAsOf: null, townMedian: 2900, ratio: 1.069, cohortSize: 9, indicative: false },
 		},
 	});
@@ -699,7 +699,7 @@ const site = { locales: ["en", "es"], defaultLocale: "en" };
 	}, "salesProgress fact normalizes totals, date and non-null change");
 	eq(listing.pricePosition, {
 		types: {
-			"1_bed": { value: 2400, currency: "USD", statedValue: 2400, statedCurrency: "USD", rateAsOf: "2026-12-15", townMedian: 2100, ratio: 1.143, cohortSize: 18, indicative: true },
+			"1_bed": { value: 2400, currency: "USD", statedValue: 2400, statedCurrency: "USD", rateAsOf: "2026-12-15", townMedian: 2610, ratio: 0.91954, cohortSize: 18, indicative: true },
 			"3_bed": { value: 3100, currency: "USD", statedValue: null, statedCurrency: null, rateAsOf: null, townMedian: 2900, ratio: 1.069, cohortSize: 9, indicative: false },
 		},
 	}, "pricePosition fact normalizes every unit type, optional stated fields and indicative flags");
@@ -746,13 +746,14 @@ const site = { locales: ["en", "es"], defaultLocale: "en" };
 	eq(en.built.salesProgress, { line: "50% sold (21/42) · as of 15 Dec 2026", change: en.built.salesProgress?.change ?? null, stale: false, asOf: "2026-12-15" }, "EN sales progress line has the exact sold/units/date wording");
 	ok((en.built.salesProgress?.change ?? "").includes("+14.3") && (en.built.salesProgress?.change ?? "").includes("+6") && (en.built.salesProgress?.change ?? "").includes("35.7") && (en.built.salesProgress?.change ?? "").includes("Over 3 months"), "EN change line formats all four change fields");
 	eq(en.built.pricePosition?.rows.map((row) => [row.unitType, row.label, row.value, row.line, row.indicative]), [
-		["1_bed", "1 bed", "USD 2,400/m²", "price/m² vs Tulum median, n=18", true],
-		["3_bed", "3 bed", "USD 3,100/m²", "price/m² vs Tulum median, n=9", false],
-	], "EN price position rows show unit type, value, exact median/cohort line and indicative flag");
+		["1_bed", "1 bed", "USD 2,400/m²", "8% below Tulum median USD 2,610, n=18", true],
+		["3_bed", "3 bed", "USD 3,100/m²", "6.9% above Tulum median USD 2,900, n=9", false],
+	], "EN price position rows show unit type, value, ratio-derived median/cohort line and indicative flag");
+	ok(model.pricePositionLine({ ...listing.pricePosition.types["1_bed"], ratio: 1.015 }, "Tulum", "en") === "at Tulum median USD 2,610, n=18" && model.pricePositionLine({ ...listing.pricePosition.types["1_bed"], ratio: 0.985 }, "Tulum", "es") === "en la mediana de Tulum USD 2,610, n=18", "price position says at median within ±2% in both locales");
 	ok(en.html.includes('data-detail-confidence') && en.html.includes('data-confidence-badge') && en.html.includes("High confidence") && en.html.includes("two developer price sheets agree") && en.html.includes("15 Dec 2026"), "EN detail HTML renders confidence badge, reasons and date");
 	ok(!en.html.includes("dos hojas de precios"), "EN detail never shows the Spanish reasons");
 	ok(en.html.includes('data-detail-sales-progress') && en.html.includes('data-sales-progress-line') && en.html.includes("50% sold (21/42) · as of 15 Dec 2026") && en.html.includes('data-sales-progress-change'), "EN detail HTML renders sales progress and its change line");
-	ok(en.html.includes('data-detail-price-position') && en.html.includes("price/m² vs Tulum median, n=18") && en.html.includes("price/m² vs Tulum median, n=9"), "EN detail HTML renders price position lines");
+	ok(en.html.includes('data-detail-price-position') && en.html.includes("8% below Tulum median USD 2,610, n=18") && en.html.includes("6.9% above Tulum median USD 2,900, n=9"), "EN detail HTML renders price position lines with ratio and median");
 	ok(en.html.includes('data-price-position-type="1_bed" data-indicative="true"') && en.html.includes('data-price-position-type="3_bed" data-indicative="false"'), "price position marks per-type indicative state");
 	ok((en.html.match(/data-price-position-indicative/g) ?? []).length === 1, "only the indicative price-position row carries the visible indicative marker");
 	ok(!/data-price-position-type="3_bed"[\s\S]*?Indicative/.test(en.html.split('data-price-position-type="3_bed"')[1]?.split("</div>")[0] ?? ""), "non-indicative price-position row has no Indicative text");
@@ -763,9 +764,9 @@ const site = { locales: ["en", "es"], defaultLocale: "en" };
 	const es = display(esListing, "es");
 	eq(es.built.confidence, { level: "high", label: "Confianza alta", reasons: ["dos hojas de precios del desarrollador coinciden", "inventario de unidades fechado 2026-12-15"], sourcesNewest: "15 dic 2026" }, "ES detail confidence uses reasonsEs and ES date, never an English fallback");
 	eq(es.built.salesProgress?.line, "50% vendido (21/42) · al 15 dic 2026");
-	eq(es.built.pricePosition?.rows.map((row) => row.line), ["precio/m² vs mediana de Tulum, n=18", "precio/m² vs mediana de Tulum, n=9"]);
+	eq(es.built.pricePosition?.rows.map((row) => row.line), ["8 % por debajo de la mediana de Tulum USD 2,610, n=18", "6.9 % por encima de la mediana de Tulum USD 2,900, n=9"]);
 	ok(es.html.includes("Confianza alta") && es.html.includes("dos hojas de precios del desarrollador coinciden") && es.html.includes("15 dic 2026"), "ES detail HTML renders Spanish confidence reasons and date");
-	ok(!/two developer price sheets agree|High confidence|price\/m² vs Tulum median|sold \(/.test(es.html), "ES detail never falls back to English confidence, sales-progress or price-position wording");
+	ok(!/two developer price sheets agree|High confidence|above Tulum median|below Tulum median|at Tulum median|sold \(/.test(es.html), "ES detail never falls back to English confidence, sales-progress or price-position wording");
 	ok(es.html.includes("Indicativo") && (es.html.match(/data-price-position-indicative/g) ?? []).length === 1, "ES indicative marker appears only on the indicative row");
 
 	const mediumDisplay = display(medium, "en");
@@ -773,7 +774,7 @@ const site = { locales: ["en", "es"], defaultLocale: "en" };
 	eq(mediumDisplay.built.salesProgress?.line, "25% sold (3/12) · as of 1 Dec 2026");
 	eq(mediumDisplay.built.salesProgress?.change, null, "null change produces no change line");
 	ok(mediumDisplay.html.includes('data-detail-sales-progress') && !mediumDisplay.html.includes('data-sales-progress-change') && !mediumDisplay.html.includes("no earlier count"), "null change renders only the progress line and never the changeNullReason");
-	ok(mediumDisplay.html.includes("price/m² vs Tulum median, n=6") && !mediumDisplay.html.includes("data-price-position-indicative") && !/\bIndicative\b/.test(mediumDisplay.html), "indicative false renders no indicative marker");
+	ok(mediumDisplay.html.includes("5% below Tulum median USD 2,000, n=6") && !mediumDisplay.html.includes("data-price-position-indicative") && !/\bIndicative\b/.test(mediumDisplay.html), "indicative false renders no indicative marker");
 	const lowDisplay = display(low, "en");
 	eq(lowDisplay.built.confidence?.label, "Low confidence");
 	ok(lowDisplay.html.includes('data-detail-confidence') && lowDisplay.html.includes("Low confidence") && !lowDisplay.html.includes('data-detail-sales-progress') && !lowDisplay.html.includes('data-detail-price-position'), "low row renders its badge and omits null sales/price-position facts");
@@ -821,7 +822,7 @@ const site = { locales: ["en", "es"], defaultLocale: "en" };
 	ok(railJadeHtml.includes('data-confidence-badge') && railJadeHtml.includes("High confidence") && !railNullsHtml.includes('data-confidence-badge'), "rail rows show the confidence badge only when present");
 	const sideJadeHtml = detailHtml.renderListingDetail(view.payload.details.jade, view.payload.detailStrings);
 	const sideNullsHtml = detailHtml.renderListingDetail(view.payload.details.nulls, view.payload.detailStrings);
-	ok(sideJadeHtml.includes('data-detail-confidence') && sideJadeHtml.includes("price/m² vs Tulum median, n=18") && sideJadeHtml.includes("50% sold (21/42) · as of 15 Dec 2026"), "Explore side-panel detail renders the three facts");
+	ok(sideJadeHtml.includes('data-detail-confidence') && sideJadeHtml.includes("8% below Tulum median USD 2,610, n=18") && sideJadeHtml.includes("50% sold (21/42) · as of 15 Dec 2026"), "Explore side-panel detail renders the three facts");
 	ok(!/data-detail-confidence|data-detail-sales-progress|data-detail-price-position|price\/m²|% sold/.test(sideNullsHtml), "Explore side-panel detail renders all-null facts cleanly");
 	const clean = JSON.stringify({
 		worldListings: view.payload.worldListings,

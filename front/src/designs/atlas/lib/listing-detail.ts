@@ -67,7 +67,7 @@ export type DetailPricePositionRow = {
 	unitType: string;
 	label: string;
 	value: string;
-	/** "price/m² vs <town> median, n=<cohortSize>" (localized). */
+	/** "8% below <town> median USD 2,610, n=18" (localized). */
 	line: string;
 	indicative: boolean;
 };

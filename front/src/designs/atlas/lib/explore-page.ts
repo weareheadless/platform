@@ -740,7 +740,7 @@ export function buildExploreView(input: {
 			priced: pricedRows.length,
 			signal: pricedRows.length === 1 ? compareLabels.onePublishedPrice : null,
 			signalNote: single
-				? `${single.currency && single.currency !== "USD" ? `${single.currency} ` : "$"}${single.priceFrom !== null ? formatNumber(single.priceFrom, locale) : ""}${single.priceSheetDate ? ` · ${formatDate(single.priceSheetDate, locale)}` : ""}`
+				? `${String(single.currency || "USD").toUpperCase()} ${single.priceFrom !== null ? formatNumber(single.priceFrom, locale) : ""}${single.priceSheetDate ? ` · ${formatDate(single.priceSheetDate, locale)}` : ""}`
 				: null,
 		};
 	};

@@ -1,0 +1,11 @@
+{
+  "check": "ok",
+  "hash": "9ce165db6776",
+  "base": "/_front/atlas-world-v4/9ce165db6776/",
+  "baseVersion": "1b5e30d4a519ee2ccfd88d26",
+  "files": 137,
+  "rawBytes": 40223506,
+  "gzipBytes": 39018606,
+  "sourceRoot": "front/vendor/atlas-world-v4/607ab081556fd380c82916ea",
+  "sourcePinSha256": "5c1cd3704c715081da110480009230578ebca4eef260dbd2735bcfffb4f776f7"
+}

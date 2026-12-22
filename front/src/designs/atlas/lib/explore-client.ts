@@ -1595,7 +1595,7 @@ export function initExplore() {
 		const target = payload.units === "mxn" && payload.fxFresh && payload.fxRate ? "MXN" : "USD";
 		const amount = target === "MXN" && payload.fxRate ? usd * payload.fxRate : usd;
 		try {
-			return new Intl.NumberFormat(es ? "es-MX" : "en-US", { style: "currency", currency: target, currencyDisplay: "narrowSymbol", maximumFractionDigits: 0 }).format(amount);
+			return `${target} ${new Intl.NumberFormat(es ? "es-MX" : "en-US", { maximumFractionDigits: 0 }).format(amount)}`;
 		} catch {
 			return `${target} ${Math.round(amount).toLocaleString()}`;
 		}

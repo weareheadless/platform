@@ -1,0 +1,314 @@
+{
+  "at": "2026-12-22T19:11:47.163Z",
+  "base": "http://127.0.0.1:4395",
+  "total": 61,
+  "passed": 54,
+  "failed": 7,
+  "results": [
+    {
+      "label": "EN /explore regional landing SSR with one h1",
+      "pass": true,
+      "detail": "200 h1=1"
+    },
+    {
+      "label": "regional landing links to published towns and renders no world dashboard",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "label": "ES /es/explore landing localized",
+      "pass": true,
+      "detail": "Del mar\na la selva."
+    },
+    {
+      "label": "unpublished city renders honest message, no fake dashboard",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "label": "EN /explore?city=tulum SSR Tulum, one h1, lang=en",
+      "pass": true,
+      "detail": "200 Tulum"
+    },
+    {
+      "label": "Explore payload embedded for client hydration",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "label": "canonical legacy city query maps to town filter",
+      "pass": true,
+      "detail": "{\"city\":\"tulum\",\"hood\":null,\"type\":null,\"state\":null,\"beds\":null,\"sort\":\"newest\",\"page\":1}"
+    },
+    {
+      "label": "full published population present (145), not only the 12 paginated rows",
+      "pass": false,
+      "detail": "144/144"
+    },
+    {
+      "label": "dashboard coverage states 14/145 USD-comparable (stale FX)",
+      "pass": false,
+      "detail": "14/144"
+    },
+    {
+      "label": "exclusion reasons 9 no price + 75 withdrawn + 47 no FX = 131",
+      "pass": false,
+      "detail": "{\"no_price\":9,\"expired\":75,\"no_fx\":46}"
+    },
+    {
+      "label": "stale FX is withheld as unconvertible with dated snapshot, never faked fresh",
+      "pass": true,
+      "detail": "FX snapshot: No current exchange rate · Snapshot 14 Dec 2026 11:15 UTC"
+    },
+    {
+      "label": "no fresh FX conversion line rendered",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "label": "native source-currency MXN price preserved and only From range wording",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "label": "no price ranges rendered",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "label": "coverage median USD 337,124 from priced population only",
+      "pass": false,
+      "detail": "USD 337,124"
+    },
+    {
+      "label": "SSR paginates 12 rows while population stays 145",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "label": "visible count shows 12 of 145",
+      "pass": false,
+      "detail": ""
+    },
+    {
+      "label": "asking comparison includes city median row",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "label": "precision wording + data-location-precision present",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "label": "SSR HTML does not preload world runtime or Three",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "label": "exact neighbourhood selector includes Aldea Zama (20)",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "label": "ES /es/explore?town=tulum lang=es, one h1",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "label": "Spanish labels and Desde-native price rendered",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "label": "Spanish precision wording present",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "label": "Spanish stale-FX wording",
+      "pass": true,
+      "detail": "Tipo de cambio: Sin tipo de cambio vigente · Lote 14 dic 2026 11:15 UTC"
+    },
+    {
+      "label": "ES coverage shows same 14/145, not zero",
+      "pass": false,
+      "detail": ""
+    },
+    {
+      "label": "exact neighbourhood filter Aldea Zama returns its 20 listings",
+      "pass": true,
+      "detail": "20"
+    },
+    {
+      "label": "legacy hood key alias resolves to exact Aldea Zama and selects Muwan with native price + facts",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "label": "selection replaces depth title with listing title",
+      "pass": true,
+      "detail": "Muwan"
+    },
+    {
+      "label": "type+beds+state+sort+page accepted",
+      "pass": true,
+      "detail": "{\"city\":\"tulum\",\"hood\":null,\"type\":\"Condo\",\"state\":\"expired\",\"beds\":2,\"sort\":\"low\",\"page\":2}"
+    },
+    {
+      "label": "sort high/low changes SSR row order",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "label": "invalid filter values are dropped to defaults",
+      "pass": true,
+      "detail": "{\"city\":\"tulum\",\"hood\":null,\"type\":null,\"state\":null,\"beds\":null,\"sort\":\"newest\",\"page\":1}"
+    },
+    {
+      "label": "dropped invalid values reported honestly, not echoed as selected",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "label": "ES invalid values dropped and reported in Spanish",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "label": "page beyond range clamps to last page (13 of 145/12)",
+      "pass": false,
+      "detail": "12"
+    },
+    {
+      "label": "selected listing without coordinates exposes no lat/lng",
+      "pass": true,
+      "detail": "{\"lat\":null,\"lng\":null}"
+    },
+    {
+      "label": "no-coordinate wording shown on selection",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "label": "real detail link for selected listing",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "label": "ES no-coordinate wording and ES detail link",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "label": "with-coordinate listing still labelled unknown precision",
+      "pass": true,
+      "detail": "Location precision unknown"
+    },
+    {
+      "label": "selection outside filtered population is not falsely shown as selected",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "label": "14 published Tulum listings honestly have no coordinates (31 across the coast)",
+      "pass": true,
+      "detail": "14"
+    },
+    {
+      "label": "/listings/akasha en detail SSR, one h1",
+      "pass": true,
+      "detail": "Akasha"
+    },
+    {
+      "label": "/listings/akasha has return-to-explore link (Back to explore)",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "label": "/listings/akasha precision wording + data attribute",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "label": "/listings/akasha no-coordinate wording",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "label": "/listings/akasha does not load Three or world-v4",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "label": "/es/listings/akasha es detail SSR, one h1",
+      "pass": true,
+      "detail": "Akasha"
+    },
+    {
+      "label": "/es/listings/akasha has return-to-explore link (Volver a explorar)",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "label": "/es/listings/akasha precision wording + data attribute",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "label": "/es/listings/akasha no-coordinate wording",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "label": "/es/listings/akasha does not load Three or world-v4",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "label": "/listings/muwan en detail SSR, one h1",
+      "pass": true,
+      "detail": "Muwan"
+    },
+    {
+      "label": "/listings/muwan has return-to-explore link (Back to explore)",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "label": "/listings/muwan precision wording + data attribute",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "label": "/listings/muwan does not load Three or world-v4",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "label": "front-routes.json served with 14 bilingual routes and alternates",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "label": "same-site world package manifest served under /_front",
+      "pass": true,
+      "detail": "9ce165db6776"
+    },
+    {
+      "label": "compose reserves engine paths (/api/forms, /booking, /_emdash, robots/sitemap)",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "label": "compose keeps /api/helloada/forms/* -> /api/forms/* 308 compatibility",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "label": "compose serves favicon from /_front",
+      "pass": true,
+      "detail": ""
+    }
+  ]
+}

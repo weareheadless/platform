@@ -1033,21 +1033,17 @@ export function defaultUnits(locale: Locale): Units {
 }
 
 /**
- * A figure in the reader's currency can carry its symbol; a figure left in its source currency
- * must carry its code, or a bare "$1,766,000" reads as dollars under a USD toggle.
+ * Historical name kept for callers: every displayed price now carries its ISO code, so a
+ * source-currency figure or a converted figure can never read as the wrong currency.
  */
 export function formatMoneyHonest(amount: number, currency: string, target: string, locale: Locale): string {
-	if (currency !== target) return `${currency} ${formatNumber(amount, locale)}`;
 	return formatMoney(amount, currency, locale);
 }
 
 export function formatMoney(amount: number, currency: string, locale: Locale): string {
-	return new Intl.NumberFormat(locale === "es" ? "es-MX" : "en-US", {
-		style: "currency",
-		currency,
-		currencyDisplay: "narrowSymbol",
-		maximumFractionDigits: 0,
-	}).format(amount);
+	// Every displayed price carries its ISO code (USD / MXN) in both locales: a bare "$"
+	// is ambiguous in a bilingual market with USD and MXN listings side by side.
+	return `${String(currency || "USD").toUpperCase()} ${formatNumber(amount, locale)}`;
 }
 
 // Constructing an Intl formatter is expensive (ICU): a page that formats a few thousand
@@ -1118,11 +1114,23 @@ export function salesProgressChangeLine(progress: ListingSalesProgress, locale: 
 		: `Over ${months} ${change.months === 1 ? "month" : "months"}: ${signed(change.shareDeltaPts)} pts sold (${signed(change.soldDelta, 0)} units) from ${from}% sold`;
 }
 
-/** "price/m² vs <town> median, n=<cohortSize>" (localized, exact cohort label). */
+/** "8% below <town> median USD 2,610, n=18" (localized; ratio-driven, exact cohort label). */
 export function pricePositionLine(entry: PricePositionType, town: string, locale: Locale): string {
-	return locale === "es"
-		? `precio/m² vs mediana de ${town}, n=${entry.cohortSize}`
-		: `price/m² vs ${town} median, n=${entry.cohortSize}`;
+	const es = locale === "es";
+	const pct = (entry.ratio - 1) * 100;
+	const median = formatMoney(entry.townMedian, entry.currency, locale);
+	let position: string;
+	if (Math.abs(pct) <= 2) {
+		position = es ? `en la mediana de ${town} ${median}` : `at ${town} median ${median}`;
+	} else {
+		const amount = formatNumber(Math.abs(pct), locale, 1);
+		if (pct > 0) {
+			position = es ? `${amount} % por encima de la mediana de ${town} ${median}` : `${amount}% above ${town} median ${median}`;
+		} else {
+			position = es ? `${amount} % por debajo de la mediana de ${town} ${median}` : `${amount}% below ${town} median ${median}`;
+		}
+	}
+	return `${position}, n=${entry.cohortSize}`;
 }
 
 /** Human label for a source unit-type key ("1_bed" -> "1 bed"); unknown keys stay readable. */

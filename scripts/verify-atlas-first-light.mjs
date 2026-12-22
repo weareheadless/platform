@@ -489,6 +489,25 @@ const readPinLayer = (page) => page.evaluate(() => {
 		const lbl = el.querySelector(".aw4-poi-label");
 		return { text: lbl?.textContent?.trim() ?? "", category: el.dataset.category ?? "", hasIcon: Boolean(el.querySelector(".aw4-poi-icon svg")), rect: box(el), insideCanvas: r.x >= cr.left - 2 && r.right <= cr.right + 2 && r.y >= cr.top - 2 && r.bottom <= cr.bottom + 2 };
 	});
+	const poiOverlaps = [];
+	for (let i = 0; i < pois.length; i += 1) {
+		for (let j = i + 1; j < pois.length; j += 1) {
+			const a = pois[i].rect, b = pois[j].rect;
+			if (a.x < b.right - 0.5 && a.right > b.x + 0.5 && a.y < b.bottom - 0.5 && a.bottom > b.y + 0.5) poiOverlaps.push([pois[i].text, pois[j].text]);
+		}
+		for (const label of labels) {
+			const a = pois[i].rect, b = label.rect;
+			if (a.x < b.right - 0.5 && a.right > b.x + 0.5 && a.y < b.bottom - 0.5 && a.bottom > b.y + 0.5) poiOverlaps.push([pois[i].text, "pin label " + label.text]);
+		}
+	}
+	const poiClipped = pois.filter((p) => {
+		const r = p.rect;
+		if (r.x < cr.left - 0.5 || r.right > cr.right + 0.5 || r.y < cr.top - 0.5 || r.bottom > cr.bottom + 0.5) return true;
+		return overlays.some((o) => {
+			const b = o.rect;
+			return r.x < b.right - 0.5 && r.right > b.x + 0.5 && r.y < b.bottom - 0.5 && r.bottom > b.y + 0.5;
+		});
+	}).map((p) => ({ text: p.text, rect: p.rect }));
 	const selSlug = ce.dataset.selected || null;
 	const home = selSlug ? payload.homes[selSlug] : null;
 	const frame = world.coordinateFrame();
@@ -519,7 +538,7 @@ const readPinLayer = (page) => page.evaluate(() => {
 		labelCount: labels.length,
 		overlays,
 		poiLayerFound: Boolean(poiLayer), poiDisplay, poiAriaHidden: poiLayer?.getAttribute("aria-hidden") ?? null,
-		poiNodes: poiNodes.length, pois,
+		poiNodes: poiNodes.length, pois, poiOverlaps, poiClipped,
 		poiZ, pinZ, areaZ, poiFont,
 		worldPoiData: selSlug ? (payload.nearbyPois?.[selSlug] ?? []) : [],
 		worldPrices: new Set((payload.worldListings ?? []).map((l) => l.priceLabel)),
@@ -624,6 +643,7 @@ for (const vp of PIN_VIEWPORTS) {
 		const expectedLabels = new Set(expectedPois.map((p) => p.label));
 		check(listing.poiLayerFound && listing.poiDisplay !== "none" && listing.poiAriaHidden === "false" && listing.pois.length > 0 && listing.pois.length <= 12 && listing.pois.length <= expectedPois.length && [...poiLabels].every((t) => expectedLabels.has(t)), `${tag}: selected listing shows real nearby POIs (≤12, ≤1.5 km) from the listing data`, JSON.stringify({ visible: listing.pois.length, expected: expectedPois.length, labels: listing.pois.map((p) => p.text), maxMeters: Math.max(0, ...expectedPois.map((p) => p.meters)) }));
 		check(listing.pois.some((p) => p.insideCanvas) && listing.pois.every((p) => p.hasIcon && p.text.length > 0), `${tag}: POIs render as muted category-icon + name + distance points on the 3D world`, JSON.stringify(listing.pois.slice(0, 4)));
+		check(listing.poiOverlaps.length === 0 && listing.poiClipped.length === 0, `${tag}: visible POI labels never overlap each other or pin labels and stay inside the visible map bounds`, JSON.stringify({ overlaps: listing.poiOverlaps, clipped: listing.poiClipped, count: listing.pois.length }));
 		check(listing.poiZ != null && listing.poiZ < listing.pinZ && (listing.poiFont == null || listing.poiFont <= 11), `${tag}: POIs sit beneath the listing pins and read as secondary`, JSON.stringify({ poiZ: listing.poiZ, pinZ: listing.pinZ, font: listing.poiFont }));
 		check(listing.pinDrift != null && listing.pinDrift <= 1.5, `${tag}: selected listing pin stays on its runtime GPS projection (≤1.5 px)`, JSON.stringify({ driftPx: listing.pinDrift, pin: listing.pinPos, expected: listing.expPos }));
 		// No POI data = show none and say nothing: select Ensamble (in-extent, no nearby POIs).
@@ -644,7 +664,7 @@ for (const vp of PIN_VIEWPORTS) {
 			neighbourhood: { view: hood.activeView, labels: hood.labels.map((l) => l.text), labelDetails: hood.labels.map((l) => ({ slug: l.slug, text: l.text, level: l.level })), overlaps: hood.overlaps, clipped: hood.clippedLabels, pins: hood.pinsVisible },
 			neighbourhoodPriced: { view: pricedHood.activeView, target: pricedTarget, labels: pricedHood.labels.map((l) => ({ slug: l.slug, text: l.text, level: l.level })), overlaps: pricedHood.overlaps, clipped: pricedHood.clippedLabels },
 			listingLevel: { view: listingLevel.activeView, selected: listingLevel.selected, labels: listingLevel.labels.map((l) => l.text), overlaps: listingLevel.overlaps, clipped: listingLevel.clippedLabels, count: listingLevel.labelCount },
-			listing: { view: listing.activeView, selected: listing.selected, labels: listing.labels.map((l) => l.text), overlaps: listing.overlaps, clipped: listing.clippedLabels, pinDrift: listing.pinDrift, pois: listing.pois.map((p) => p.text), expectedPois: expectedPois.length, maxMeters: Math.max(0, ...expectedPois.map((p) => p.meters)) },
+			listing: { view: listing.activeView, selected: listing.selected, labels: listing.labels.map((l) => l.text), overlaps: listing.overlaps, clipped: listing.clippedLabels, pinDrift: listing.pinDrift, pois: listing.pois.map((p) => p.text), poiOverlaps: listing.poiOverlaps, poiClipped: listing.poiClipped, expectedPois: expectedPois.length, maxMeters: Math.max(0, ...expectedPois.map((p) => p.meters)) },
 			noPoiSelection: { selected: none.selected, display: none.poiDisplay, visible: none.pois.length },
 		};
 		await context.close();

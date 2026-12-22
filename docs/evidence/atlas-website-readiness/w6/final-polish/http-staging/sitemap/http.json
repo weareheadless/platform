@@ -1,0 +1,58 @@
+{
+  "base": "http://127.0.0.1:4395",
+  "generatedAt": "2026-12-22T18:35:18.448Z",
+  "passed": 9,
+  "failed": 1,
+  "checks": [
+    {
+      "label": "/sitemap.xml 200 XML index with front + listings + places",
+      "pass": true,
+      "detail": "/sitemap-front.xml,/sitemap-listings.xml,/sitemap-places.xml"
+    },
+    {
+      "label": "/sitemap-front.xml lists all 14 declared front routes with xhtml alternates",
+      "pass": true,
+      "detail": "14 urls"
+    },
+    {
+      "label": "/sitemap-listings.xml 200, 572 localized listing URLs (286 EN + 286 ES)",
+      "pass": false,
+      "detail": "200 564"
+    },
+    {
+      "label": "listing sitemap localized URLs + translation alternates + x-default",
+      "pass": true,
+      "detail": "muwan"
+    },
+    {
+      "label": "listing sitemap has no non-default locale unprefixed",
+      "pass": true,
+      "detail": "none"
+    },
+    {
+      "label": "/sitemap-places.xml lists published EN place rows only (no fabricated ES rows)",
+      "pass": true,
+      "detail": "200"
+    },
+    {
+      "label": "unknown/empty collection sitemap names return XML 404",
+      "pass": true,
+      "detail": "404/404"
+    },
+    {
+      "label": "/robots.txt 200 text/plain with origin Sitemap line and admin disallow",
+      "pass": true,
+      "detail": "User-agent: * | Allow: / |  | # Disallow admin and API routes | Disallow: /_emdash/ |  | Sitemap: http://127.0.0.1:4395/sitemap.xml | "
+    },
+    {
+      "label": "/favicon.ico 200 image",
+      "pass": true,
+      "detail": "200 image/svg+xml; charset=utf-8"
+    },
+    {
+      "label": "/_front/favicon.svg 200 image/svg+xml",
+      "pass": true,
+      "detail": "200 image/svg+xml"
+    }
+  ]
+}

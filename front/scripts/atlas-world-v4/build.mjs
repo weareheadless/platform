@@ -625,7 +625,13 @@ const OPENING_NATIVE = String.raw`
 		if (!layer) return;
 		const sel = nativeSelection;
 		const list = sel && Array.isArray(sel.nearbyPois) ? sel.nearbyPois.slice(0, 12) : [];
-		const show = !!state.view && state.activeView === "listing" && !!sel && list.length > 0 && state.pinsVisible !== false;
+		const openingActive = !!(state.openingCtl && state.openingCtl.isActive());
+		// POI labels belong to the settled listing view only (level 3), never during the
+		// opening/flight (whose camera may still be at city altitude) or a transition. Phone
+		// listing framing fits the selected pin above the half sheet at a higher altitude, so
+		// altitude is not the gate: activeView/level plus settled state is.
+		const atListingZoom = !!state.view && state.activeView === "listing" && state.level === 3 && !openingActive && !state.transition && !state.flight && !state.inertia;
+		const show = atListingZoom && !!sel && list.length > 0 && state.pinsVisible !== false;
 		if (!show) {
 			layer.style.display = "none";
 			layer.setAttribute("aria-hidden", "true");
@@ -652,19 +658,108 @@ const OPENING_NATIVE = String.raw`
 				el.appendChild(icon);
 				el.appendChild(label);
 				layer.appendChild(el);
-				state.nearbyPoiEls.push({ el, anchor });
+				state.nearbyPoiEls.push({ el, anchor, meters: Number.isFinite(Number(poi.meters)) ? Number(poi.meters) : 0 });
 			}
 		}
 		layer.style.display = "block";
 		layer.setAttribute("aria-hidden", "false");
 		const canvas = state.view.canvas;
 		const w = canvas.clientWidth || 1280, h = canvas.clientHeight || 800;
+		const canvasRect = canvas.getBoundingClientRect();
+		const overlays = [];
+		const host = root && root.closest ? root.closest("[data-explore]") : null;
+		const view = realDoc && realDoc.defaultView;
+		if (host && host.querySelectorAll && canvasRect && view && view.getComputedStyle) {
+			const nodes = host.querySelectorAll("[data-explore-subject],[data-explore-side],[data-phone-head],[data-explore-sheet-body],[data-phone-panel],.p-panel--compare,.sheet");
+			for (const el of nodes) {
+				const cs = view.getComputedStyle(el);
+				if (!cs || cs.display === "none" || cs.visibility === "hidden" || Number(cs.opacity) === 0) continue;
+				const rr = el.getBoundingClientRect();
+				if (!rr || rr.width <= 0 || rr.height <= 0) continue;
+				const ox = rr.left - canvasRect.left, oy = rr.top - canvasRect.top;
+				if (ox >= w || oy >= h || ox + rr.width <= 0 || oy + rr.height <= 0) continue;
+				overlays.push({ x: ox, y: oy, right: ox + rr.width, bottom: oy + rr.height });
+			}
+		}
+		const boxes = [];
+		const visibleAt = (el, cs) => {
+			if (!el || el.hidden) return false;
+			const inline = el.style || {};
+			const inlineOpacity = inline.opacity;
+			if (inline.visibility === "hidden" || inline.display === "none" || (inlineOpacity !== "" && inlineOpacity != null && Number(inlineOpacity) === 0)) return false;
+			return !cs || (cs.display !== "none" && cs.visibility !== "hidden" && Number(cs.opacity) > 0.05);
+		};
+		const addRect = (el, computedStyle, pad) => {
+			if (!canvasRect || !visibleAt(el, computedStyle)) return;
+			const rr = el.getBoundingClientRect();
+			if (!rr || rr.width <= 0 || rr.height <= 0) return;
+			const x = rr.left - canvasRect.left, y = rr.top - canvasRect.top;
+			if (x >= w || y >= h || x + rr.width <= 0 || y + rr.height <= 0) return;
+			boxes.push({ x: x - pad, y: y - pad, right: x + rr.width + pad, bottom: y + rr.height + pad });
+		};
+		// Pins (dot + any visible label) and the selected area popup are obstacles: a POI
+		// label never sits on top of a listing label or the selected listing marker.
+		if (view && view.getComputedStyle && host && host.querySelectorAll) {
+			for (const el of host.querySelectorAll("#openingPins .aw4-pin-dot")) addRect(el, view.getComputedStyle(el), 2);
+			for (const el of host.querySelectorAll("#openingPins .aw4-pin-label")) addRect(el, view.getComputedStyle(el), 2);
+			const areaPin = host.querySelector("#areaPin");
+			if (areaPin) {
+				const apcs = view.getComputedStyle(areaPin);
+				// The pin's opacity CSS-transitions over 180ms; use the inline intended value when
+				// present so a newly shown pin is an obstacle on the same frame the POIs are placed.
+				const apOpacity = areaPin.style.opacity !== "" ? Number(areaPin.style.opacity) : Number(apcs && apcs.opacity);
+				if (apcs && apcs.display !== "none" && apcs.visibility !== "hidden" && apOpacity > 0.05) {
+					for (const el of areaPin.querySelectorAll(".area-card")) addRect(el, view.getComputedStyle(el), 2);
+					for (const el of areaPin.querySelectorAll(".ring")) addRect(el, view.getComputedStyle(el), 2);
+				}
+			}
+		}
+		const boxVisible = (box, pad) => {
+			if (box.x < 4 + pad || box.y < 4 + pad || box.x + box.w > w - 4 - pad || box.y + box.h > h - 4 - pad) return false;
+			for (const o of overlays) {
+				if (box.x < o.right + 4 + pad && box.x + box.w + 4 + pad > o.x && box.y < o.bottom + 4 + pad && box.y + box.h + 4 + pad > o.y) return false;
+			}
+			for (const b of boxes) {
+				if (box.x < b.right + pad && box.x + box.w + pad > b.x && box.y < b.bottom + pad && box.y + box.h + pad > b.y) return false;
+			}
+			return true;
+		};
+		// Read sizes while all POIs are laid out, then place nearest-first into free space.
+		const items = [];
 		for (const p of state.nearbyPoiEls || []) {
+			p.el.style.visibility = "hidden";
+			p.el.style.opacity = "0";
+		}
+		for (const p of state.nearbyPoiEls || []) {
+			items.push({ p, iw: Math.ceil(p.el.offsetWidth || 0), ih: Math.ceil(p.el.offsetHeight || 0), meters: p.meters });
+		}
+		items.sort((a, b) => (a.meters - b.meters) || (a.iw - b.iw));
+		const placed = [];
+		for (const item of items) {
+			const p = item.p;
 			const q = projectGroundPoint(p.anchor[0], 0.35, p.anchor[1], w, h);
-			const on = !q.behind && q.x >= -24 && q.x <= w + 24 && q.y >= -24 && q.y <= h + 24;
-			p.el.style.visibility = on ? "visible" : "hidden";
-			p.el.style.opacity = on ? "1" : "0";
-			p.el.style.transform = "translate3d(" + q.x.toFixed(1) + "px, " + q.y.toFixed(1) + "px, 0) translate(-50%, -50%)";
+			if (q.behind || q.x < -24 || q.x > w + 24 || q.y < -24 || q.y > h + 24) continue;
+			const iw = item.iw || 96, ih = item.ih || 18;
+			const offsets = [
+				[0, 0], [0, -24], [0, 24], [-iw / 2 - 10, 0], [iw / 2 + 10, 0],
+				[-iw / 2 - 10, -20], [iw / 2 + 10, -20], [0, -46], [0, 46],
+				[-iw / 2 - 10, 20], [iw / 2 + 10, 20],
+			];
+			let chosen = null;
+			for (const off of offsets) {
+				const box = { x: q.x - iw / 2 + off[0], y: q.y - ih / 2 + off[1], w: iw, h: ih };
+				if (!boxVisible(box, 2)) continue;
+				if (placed.some((b) => box.x < b.x + b.w + 6 && box.x + box.w + 6 > b.x && box.y < b.y + b.h + 6 && box.y + box.h + 6 > b.y)) continue;
+				chosen = box;
+				break;
+			}
+			if (!chosen) continue;
+			placed.push(chosen);
+			p.el.dataset.screenX = q.x.toFixed(1);
+			p.el.dataset.screenY = q.y.toFixed(1);
+			p.el.style.transform = "translate3d(" + chosen.x.toFixed(1) + "px, " + chosen.y.toFixed(1) + "px, 0)";
+			p.el.style.visibility = "visible";
+			p.el.style.opacity = "1";
 		}
 	}
 	function hideOpeningCard() {
@@ -1256,15 +1351,14 @@ function updateAreaPin() {
 		return;
 	}
 	updateOpeningPins();
-	updateNearbyPois();
-	if (!pin) return;
+	if (!pin) { updateNearbyPois(); return; }
 	const anchor = selectionAnchor(nativeSelection);
 	// The selected listing's pin is anchored in world space at its published lat/lng (through the
 	// manifest's origin and metres-per-degree) and re-projected every frame. It never follows the
 	// camera or the screen centre, is never culled by distance (it is a DOM overlay with a fixed
 	// screen size, drawn above buildings and canopy), and stays at every view, zoom and tour.
 	// With no coordinates there is no pin: the world does not guess a location.
-	if (!state.pinsVisible || !nativeSelection || !anchor || !state.view) { pin.style.opacity = "0"; reportSelectedPin(null); return; }
+	if (!state.pinsVisible || !nativeSelection || !anchor || !state.view) { pin.style.opacity = "0"; reportSelectedPin(null); updateNearbyPois(); return; }
 	const canvas = state.view.canvas;
 	const rect = canvas.getBoundingClientRect();
 	const wa = canvas.clientWidth || rect.width, ha = canvas.clientHeight || rect.height;
@@ -1272,12 +1366,15 @@ function updateAreaPin() {
 	const margin = 14;
 	const inside = !q.behind && q.x >= margin && q.x <= wa - margin && q.y >= margin && q.y <= ha - margin;
 	reportSelectedPin({ x: q.x, y: q.y, w: wa, h: ha, behind: q.behind, inside });
-	if (!inside) { pin.style.opacity = "0"; return; }
+	if (!inside) { pin.style.opacity = "0"; updateNearbyPois(); return; }
 	pin.style.transform = "translate3d(" + q.x.toFixed(1) + "px, " + q.y.toFixed(1) + "px, 0)";
 	pin.style.opacity = "1";
 	// The full card belongs to the listing level; at wider views the pin keeps its ring, halo and name.
 	pin.classList.toggle("is-compact", state.activeView !== "listing");
 	pin.classList.toggle("flip", q.x > wa - (state.profile === "phone" ? 180 : 260));
+	// POIs are placed after the pin transform/opacity update, so the selected marker/ring is a
+	// current-frame obstacle rather than last-frame geometry.
+	updateNearbyPois();
 }
 `,
 		"updateAreaPin native selection",

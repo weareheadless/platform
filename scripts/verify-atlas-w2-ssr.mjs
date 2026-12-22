@@ -64,10 +64,10 @@ const txt = (html) => html.replace(/<script[\s\S]*?<\/script>/g, " ").replace(/<
 	check(!/1 USD = /.test(body), "no fresh FX conversion line rendered");
 	check(body.includes("From MXN 2,392,345"), "native source-currency MXN price preserved and only From range wording");
 	check(!/MXN\s+[\d,.]+\s*[–-]\s*(MXN\s+)?[\d,.]+/.test(body), "no price ranges rendered");
-	check(payload.region.total === 145 && payload.region.priced === 14 && payload.region.medianUsd === 337123.5 && payload.region.medianDisplay === "$337,124", "coverage median $337,124 from priced population only", `${payload.region.medianDisplay}`);
+	check(payload.region.total === 145 && payload.region.priced === 14 && payload.region.medianUsd === 337123.5 && payload.region.medianDisplay === "USD 337,124", "coverage median USD 337,124 from priced population only", `${payload.region.medianDisplay}`);
 	check([...r.html.matchAll(/data-explore-row /g)].length === 12 && payload.rows?.length === undefined, "SSR paginates 12 rows while population stays 145");
 	check(body.includes("Showing 12 of 145"), "visible count shows 12 of 145");
-	check(/data-explore-row[\s\S]*?\$337,124/.test(r.html) || r.html.includes("$337,124"), "asking comparison includes city median row");
+	check(/data-explore-row[\s\S]*?USD 337,124/.test(r.html) || r.html.includes("USD 337,124"), "asking comparison includes city median row");
 	check(r.html.includes('data-location-precision="unknown"') && body.includes("Location precision unknown · no verified rooftop point"), "precision wording + data-location-precision present");
 	check(!/runtime\.mjs|world-v4\.|three(\.module)?\.js/i.test(r.html.replace(/<script[^>]*data-explore-payload[^>]*>[\s\S]*?<\/script>/g, "")), "SSR HTML does not preload world runtime or Three");
 	// Dropdown options reflect exact neighbourhoods, not paginated rows
@@ -80,7 +80,7 @@ const txt = (html) => html.replace(/<script[\s\S]*?<\/script>/g, " ").replace(/<
 	const p = parse(r.html);
 	const body = txt(r.html);
 	check(r.status === 200 && p.lang === "es" && p.h1s.length === 1 && p.payload.locale === "es", "ES /es/explore?town=tulum lang=es, one h1");
-	check(body.includes("Desde $2,392,345") && body.includes("Precio solicitado") && body.includes("Cobertura de precios") && body.includes("Solo precios solicitados publicados") && body.includes("Tipo de cambio"), "Spanish labels and Desde-native price rendered");
+	check(body.includes("Desde MXN 2,392,345") && body.includes("Precio solicitado") && body.includes("Cobertura de precios") && body.includes("Solo precios solicitados publicados") && body.includes("Tipo de cambio"), "Spanish labels and Desde-native price rendered");
 	check(body.includes("Precisión de ubicación desconocida · sin techo verificado"), "Spanish precision wording present");
 	check(p.payload.fxLine.includes("Sin tipo de cambio vigente"), "Spanish stale-FX wording", p.payload.fxLine);
 	check(p.payload.city.priced === 14 && p.payload.city.total === 145, "ES coverage shows same 14/145, not zero");

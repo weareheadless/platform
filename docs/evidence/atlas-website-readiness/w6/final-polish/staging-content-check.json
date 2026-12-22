@@ -1,0 +1,96 @@
+{
+  "at": "2026-12-22T18:33:26.502608Z",
+  "apiBase": "http://127.0.0.1:4394",
+  "webBase": "http://127.0.0.1:4395",
+  "note": "Live staging content snapshot; staging data changed externally during this session (Tulum count 144, playa ES rows include W6 facts). Local fixture proof is in local/report.json.",
+  "pages": {
+    "/listings/404-tulum": {
+      "status": 200,
+      "bytes": 138891,
+      "pricePositionHooks": 0,
+      "salesProgressHooks": 0,
+      "confidenceBadges": 0,
+      "bareDollarPriceSnippets": 0
+    },
+    "/es/listings/404-tulum": {
+      "status": 200,
+      "bytes": 137136,
+      "pricePositionHooks": 0,
+      "salesProgressHooks": 0,
+      "confidenceBadges": 0,
+      "bareDollarPriceSnippets": 0
+    },
+    "/explore?city=tulum": {
+      "status": 200,
+      "bytes": 1497820,
+      "pricePositionHooks": 0,
+      "salesProgressHooks": 0,
+      "confidenceBadges": 5,
+      "bareDollarPriceSnippets": 0
+    },
+    "/es/explore?city=tulum": {
+      "status": 200,
+      "bytes": 1556029,
+      "pricePositionHooks": 0,
+      "salesProgressHooks": 0,
+      "confidenceBadges": 7,
+      "bareDollarPriceSnippets": 0
+    },
+    "/listings?town=tulum&sort=name": {
+      "status": 200,
+      "bytes": 154398,
+      "pricePositionHooks": 0,
+      "salesProgressHooks": 0,
+      "confidenceBadges": 0,
+      "bareDollarPriceSnippets": 0
+    }
+  },
+  "rows": {
+    "en": {
+      "status": 200,
+      "total": 286,
+      "fetched": 286,
+      "confidenceNonNull": 12,
+      "salesProgressNonNull": 3,
+      "pricePositionNonNull": 7,
+      "presentKeyCount": 22,
+      "slugsWithFacts": [
+        "studio34",
+        "kolmena",
+        "ensamble",
+        "distrito-puerto",
+        "costera",
+        "costa-celeste",
+        "corazon-de-playa",
+        "casa-makram",
+        "casa-de-piedra",
+        "canopia-villa",
+        "akasha-pdc",
+        "adhonai"
+      ]
+    },
+    "es": {
+      "status": 200,
+      "total": 286,
+      "fetched": 286,
+      "confidenceNonNull": 12,
+      "salesProgressNonNull": 3,
+      "pricePositionNonNull": 7,
+      "presentKeyCount": 22,
+      "slugsWithFacts": [
+        "studio34",
+        "kolmena",
+        "ensamble",
+        "distrito-puerto",
+        "costera",
+        "costa-celeste",
+        "corazon-de-playa",
+        "casa-makram",
+        "casa-de-piedra",
+        "canopia-villa",
+        "akasha-pdc",
+        "adhonai"
+      ]
+    }
+  }
+}

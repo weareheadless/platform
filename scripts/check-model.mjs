@@ -65,7 +65,7 @@ check("convert: same currency needs no rate", model.convert(2_000_000, "MXN", "M
 
 // Price states
 const fresh = model.priceView(listing({}), { units: "usd", fx: freshFx, locale: "en" });
-check("fresh: amount shown in USD", fresh.state === "fresh" && fresh.display.startsWith("$") && fresh.converted, fresh.display);
+check("fresh: amount shown in USD", fresh.state === "fresh" && fresh.display.startsWith("USD ") && fresh.converted, fresh.display);
 const stale = model.priceView(listing({ freshness: "stale" }), { units: "usd", fx: freshFx, locale: "en" });
 check("stale: price plus its date", stale.state === "stale" && /Price list/.test(stale.secondary ?? ""), stale.secondary);
 const expired = model.priceView(listing({ freshness: "expired" }), { units: "usd", fx: freshFx, locale: "en" });
@@ -96,7 +96,7 @@ const maia = perArea(
 const maiaPerFt2 = model.formatMoney(model.perAreaValue(maia.usdPerM2, "usd", marketFx), "USD", "en");
 check(
 	"per area (Maia): median of the published typologies, not the first key",
-	maia.basis === "typology" && Math.abs(maia.sourcePerM2 - 72_500) < 0.01 && maiaPerFt2 === "$341" && Math.abs(maia.comparisonPct + 4.76) < 0.05,
+	maia.basis === "typology" && Math.abs(maia.sourcePerM2 - 72_500) < 0.01 && maiaPerFt2 === "USD 341" && Math.abs(maia.comparisonPct + 4.76) < 0.05,
 	`${maia.basis} MXN ${maia.sourcePerM2}/m² = ${maiaPerFt2} (${maia.comparisonPct.toFixed(1)}%)`,
 );
 check("per area (Maia): the old first-key $141 is not the figure", Math.abs(model.perAreaValue(maia.usdPerM2, "usd", marketFx) - 140.9) > 50, `$${model.perAreaValue(maia.usdPerM2, "usd", marketFx).toFixed(1)}/ft²`);
@@ -112,8 +112,8 @@ const kolmena = perArea(
 );
 check(
 	"per area (Kolmena): thousands are put in full units before the median",
-	kolmena.basis === "typology" && kolmena.sourcePerM2 === 44_000 && model.formatMoney(model.perAreaValue(kolmena.usdPerM2, "usd", marketFx), "USD", "en") === "$207",
-	`MXN ${kolmena.sourcePerM2}/m² = $${model.perAreaValue(kolmena.usdPerM2, "usd", marketFx).toFixed(0)}/ft²`,
+	kolmena.basis === "typology" && kolmena.sourcePerM2 === 44_000 && model.formatMoney(model.perAreaValue(kolmena.usdPerM2, "usd", marketFx), "USD", "en") === "USD 207",
+	`MXN ${kolmena.sourcePerM2}/m² = USD ${model.perAreaValue(kolmena.usdPerM2, "usd", marketFx).toFixed(0)}/ft²`,
 );
 
 const soulam = perArea(

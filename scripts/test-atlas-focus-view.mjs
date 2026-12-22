@@ -104,7 +104,7 @@ const baseOptions = {
 	assert.equal(view.rows.length, 1);
 	assert.equal(view.rows[0].kind, "benchmark");
 	assert.equal(view.rows[0].isSelected, false);
-	assert.ok(view.rows[0].valueDisplay.startsWith("$"));
+	assert.ok(view.rows[0].valueDisplay.startsWith("USD "));
 	assert.equal(view.entriesKind, "city");
 	assert.equal(view.entries.length, 1);
 	assert.equal(view.entries[0].key, "city:tulum");
@@ -165,12 +165,12 @@ const baseOptions = {
 	assert.deepEqual(view.rows.map((row) => row.scope), ["region", "city", "neighbourhood"]);
 	assert.ok(view.rows.every((row) => !row.isSelected), "a neighbourhood page does not select a home");
 	assert.equal(view.firstHome?.slug, "tul-a", "first ordered home preview, not a selection");
-	assert.equal(view.firstHome?.askDisplay, "$300,000");
+	assert.equal(view.firstHome?.askDisplay, "USD 300,000");
 	assert.equal(view.firstHome?.isFrom, false, "a single published ask does not show From");
 	assert.equal(view.subject, null);
 	assert.deepEqual(view.homes.map((home) => home.slug), ["tul-a", "tul-b", "tul-expired"]);
 	assert.equal(view.homes[2].available, false);
-	assert.notEqual(view.homes[2].askDisplay, "$0");
+	assert.notEqual(view.homes[2].askDisplay, "USD 0");
 	assert.ok(view.payload.firstHome && view.payload.subject === null);
 	// Domain includes visible hood sibling asks: 400k is largest eligible hood ask.
 	assert.equal(view.domainUsd?.[1], 500000);
@@ -195,12 +195,12 @@ const baseOptions = {
 	assert.equal(view.depth, "home");
 	assert.equal(view.subject?.slug, "tul-b");
 	assert.equal(view.subject?.isFrom, true);
-	assert.equal(view.subject?.askDisplay, "$150,000");
+	assert.equal(view.subject?.askDisplay, "USD 150,000");
 	assert.equal(view.rows.length, 4);
 	const homeRow = view.rows.find((row) => row.kind === "home");
 	assert.equal(homeRow?.isSelected, true);
 	assert.equal(homeRow?.isFrom, true);
-	assert.match(homeRow?.valueDisplay ?? "", /^From \$150,000$/);
+	assert.match(homeRow?.valueDisplay ?? "", /^From USD 150,000$/);
 	// Hood values: 300k,150k,400k,100k(2m MXN/20) => median 225k; delta = 150/225-1 = -33.3%
 	const hood = view.neighbourhood;
 	const expected = focusDelta(150000, hood.medianUsd);
@@ -316,7 +316,7 @@ const baseOptions = {
 	assert.match(cozumel.fxLine, /No current exchange rate/);
 	assert.equal(cozumel.city?.medianDisplay, null);
 	assert.equal(cozumel.rows.filter((row) => row.scope === "city" || row.scope === "neighbourhood").every((row) => row.available === false), true);
-	assert.ok(cozumel.rows.every((row) => row.valueDisplay !== "$0"), "unavailable never renders as zero");
+	assert.ok(cozumel.rows.every((row) => row.valueDisplay !== "USD 0" && row.valueDisplay !== "MXN 0"), "unavailable never renders as zero");
 }
 
 // ---- geometry ----------------------------------------------------------------------------

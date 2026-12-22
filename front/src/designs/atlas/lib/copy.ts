@@ -78,7 +78,7 @@ export function copy(locale: Locale) {
 			latest: t("Latest listings", "Últimos listados"),
 			pulseAll: t("All updates", "Todos los cambios"),
 			townsTitle: t("Towns", "Destinos"),
-			buyTitle: t("What $100k buys", "Qué compra US$100k"),
+			buyTitle: t("What USD 100k buys", "Qué compra USD 100k"),
 			buyNote: t("Square metres at the town's median price per m².", "Metros cuadrados al precio medio por m² del destino."),
 			fxTitle: t("USD / MXN", "USD / MXN"),
 			fxNote: t("Rate used for conversion, with its date.", "Tipo de cambio usado para convertir, con su fecha."),
