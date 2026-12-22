@@ -43,6 +43,7 @@ const NEW_LISTING_FIELDS = [
 	"source", "neighbourhood_slug", "place_id", "location_precision", "availability", "withdrawn", "withdrawn_at",
 	"replacement_source_id", "price_sheet_date_min", "price_sheet_date_max", "price_date_basis",
 	"unit_inventory", "notices", "construction_updates", "last_activity_at", "cover_meta",
+	"confidence", "sales_progress", "price_position",
 ];
 
 function previousTemplateSeed(seed) {
@@ -322,7 +323,12 @@ test("engine schema sync upgrades an existing listings collection additively, de
 		assert.deepEqual(first.widened.filter((entry) => entry.startsWith("listings.delivery_status: +delivered")), ["listings.delivery_status: +delivered"]);
 		assert.equal([...first.widened].some((entry) => entry.startsWith("listings.gallery: +") && entry.includes("captured_at_basis")), true, "gallery gains the media metadata subfields");
 		const after = await registry.getCollectionWithFields("listings");
-		assert.equal(after.fields.length, 57);
+		assert.equal(after.fields.length, 60);
+		for (const slug of ["confidence", "sales_progress", "price_position"]) {
+			const field = after.fields.find((entry) => entry.slug === slug);
+			assert.equal(field?.type, "json", `listings.${slug} is a shared json fact field`);
+			assert.equal(field?.translatable, false, `listings.${slug} is shared`);
+		}
 		assert.equal(after.fields.find((field) => field.slug === "cover")?.translatable, true, "listings.cover becomes translatable");
 		for (const slug of ["source", "neighbourhood_slug", "location_precision", "availability", "withdrawn", "price_sheet_date_min", "price_sheet_date_max", "last_activity_at"]) {
 			assert.equal(after.fields.find((field) => field.slug === slug)?.indexed, true, `listings.${slug} should be indexed`);

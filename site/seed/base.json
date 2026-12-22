@@ -580,6 +580,24 @@
 					"translatable": false
 				},
 				{
+					"slug": "confidence",
+					"label": "Confidence",
+					"type": "json",
+					"translatable": false
+				},
+				{
+					"slug": "sales_progress",
+					"label": "Sales progress",
+					"type": "json",
+					"translatable": false
+				},
+				{
+					"slug": "price_position",
+					"label": "Price position",
+					"type": "json",
+					"translatable": false
+				},
+				{
 					"slug": "pois",
 					"label": "Points of interest",
 					"type": "json",

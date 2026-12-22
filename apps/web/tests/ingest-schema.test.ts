@@ -89,6 +89,59 @@ describe("ingest canonical JSON and hashes", () => {
       await semanticItemHash({ ...base, facts: { ...base.facts, priceHistory: null } }),
     );
   });
+
+  it("includes source confidence, sales progress and price position in the semantic hash", async () => {
+    const base = {
+      externalId: "x",
+      revision: 1,
+      facts: {
+        confidence: {
+          level: "high",
+          reasons: ["two sheets agree", "dated sheet"],
+          reasonsEs: ["dos hojas coinciden", "hoja fechada"],
+          sourcesNewest: "2026-12-15T18:00:00Z",
+        },
+        salesProgress: {
+          soldShare: 0.5,
+          unitsPrinted: 42,
+          sold: 21,
+          asOf: "2026-12-15",
+          stale: false,
+          change: { fromShare: 0.357, soldDelta: 6, shareDeltaPts: 14.3, months: 3 },
+          changeNullReason: null,
+        },
+        pricePosition: {
+          types: {
+            "1_bed": {
+              value: 2400,
+              currency: "USD",
+              statedValue: 2400,
+              statedCurrency: "USD",
+              rateAsOf: "2026-12-15",
+              townMedian: 2100,
+              ratio: 1.143,
+              cohortSize: 18,
+              indicative: true,
+            },
+          },
+        },
+      },
+    };
+    const hash = await semanticItemHash(base);
+    expect(
+      await semanticItemHash({ ...base, facts: { ...base.facts, confidence: { ...base.facts.confidence, reasons: ["dated sheet", "two sheets agree"] } } }),
+    ).not.toBe(hash);
+    expect(
+      await semanticItemHash({ ...base, facts: { ...base.facts, salesProgress: { ...base.facts.salesProgress, sold: 20 } } }),
+    ).not.toBe(hash);
+    expect(
+      await semanticItemHash({ ...base, facts: { ...base.facts, salesProgress: { ...base.facts.salesProgress, change: null } } }),
+    ).not.toBe(hash);
+    expect(
+      await semanticItemHash({ ...base, facts: { ...base.facts, pricePosition: { types: { ...base.facts.pricePosition.types, "1_bed": { ...base.facts.pricePosition.types["1_bed"], ratio: 1.2 } } } } }),
+    ).not.toBe(hash);
+    expect(await semanticItemHash({ ...base, facts: { ...base.facts, pricePosition: null } })).not.toBe(hash);
+  });
 });
 
 describe("ingest wire validation", () => {
@@ -206,6 +259,170 @@ describe("ingest wire validation", () => {
     const omitted = mergePatchState(patched, parseItem({ externalId: "jade", revision: 3, facts: { developer: "Other" } }, "patch"));
     expect(omitted.facts.amenities).toEqual(["gym"]);
     expect(omitted.facts.pricePerSqm).toBeNull();
+  });
+
+  it("validates source confidence, sales progress and price position facts and their patch semantics", () => {
+    const confidence = {
+      level: "high",
+      reasons: ["two sheets agree", "dated sheet"],
+      reasonsEs: ["dos hojas coinciden", "hoja fechada"],
+      sourcesNewest: "2026-12-15T18:00:00Z",
+    };
+    const salesProgress = {
+      soldShare: 0.5,
+      unitsPrinted: 42,
+      sold: 21,
+      asOf: "2026-12-15",
+      stale: true,
+      change: { fromShare: 0.357, soldDelta: 6, shareDeltaPts: 14.3, months: 3 },
+      changeNullReason: null,
+    };
+    const pricePosition = {
+      types: {
+        "1_bed": {
+          value: 2400,
+          currency: "USD",
+          statedValue: 2400,
+          statedCurrency: "USD",
+          rateAsOf: "2026-12-15",
+          townMedian: 2100,
+          ratio: 1.143,
+          cohortSize: 18,
+          indicative: true,
+        },
+        studio: {
+          value: 2000,
+          currency: "MXN",
+          statedValue: null,
+          statedCurrency: null,
+          rateAsOf: null,
+          townMedian: 1800,
+          ratio: 1.1,
+          cohortSize: 5,
+          indicative: false,
+        },
+      },
+    };
+    const validFacts = baseFacts({ confidence, salesProgress, pricePosition });
+    const state = buildReplaceState(parseItem(baseItem({ facts: validFacts }), "replace"));
+    expect(state.facts.confidence).toEqual(confidence);
+    expect(state.facts.salesProgress).toEqual(salesProgress);
+    expect(state.facts.pricePosition).toEqual(pricePosition);
+    // Omitted optional fields normalize to defaults/null; null facts clear.
+    const minimal = buildReplaceState(
+      parseItem(
+        baseItem({
+          facts: baseFacts({
+            confidence: { level: "low", reasons: [], reasonsEs: [], sourcesNewest: "2026-12-15T18:00:00Z" },
+            salesProgress: {
+              soldShare: 0,
+              unitsPrinted: 0,
+              sold: 0,
+              asOf: "2026-12-15",
+              change: null,
+              changeNullReason: "no prior sheet",
+            },
+            pricePosition: { types: { studio: { value: 1, currency: "CAD", townMedian: 2, ratio: 0.5, cohortSize: 5, indicative: false } } },
+          }),
+        }),
+        "replace",
+      ),
+    );
+    expect(minimal.facts.salesProgress).toMatchObject({ stale: false, change: null, changeNullReason: "no prior sheet" });
+    expect(minimal.facts.pricePosition?.types.studio).toEqual({
+      value: 1,
+      currency: "CAD",
+      statedValue: null,
+      statedCurrency: null,
+      rateAsOf: null,
+      townMedian: 2,
+      ratio: 0.5,
+      cohortSize: 5,
+      indicative: false,
+    });
+    const nulled = buildReplaceState(
+      parseItem(baseItem({ facts: baseFacts({ confidence: null, salesProgress: null, pricePosition: null }) }), "replace"),
+    );
+    expect(nulled.facts.confidence).toBeNull();
+    expect(nulled.facts.salesProgress).toBeNull();
+    expect(nulled.facts.pricePosition).toBeNull();
+
+    for (const bad of [
+      { confidence: { level: "very", reasons: [], reasonsEs: [], sourcesNewest: "2026-12-15T18:00:00Z" } },
+      { confidence: { level: "high", reasons: "none", reasonsEs: [], sourcesNewest: "2026-12-15T18:00:00Z" } },
+      { confidence: { level: "high", reasons: Array.from({ length: 11 }, () => "r"), reasonsEs: [], sourcesNewest: "2026-12-15T18:00:00Z" } },
+      { confidence: { level: "high", reasons: ["  "], reasonsEs: [], sourcesNewest: "2026-12-15T18:00:00Z" } },
+      { confidence: { level: "high", reasons: ["x".repeat(301)], reasonsEs: [], sourcesNewest: "2026-12-15T18:00:00Z" } },
+      { confidence: { level: "high", reasons: [], reasonsEs: [1], sourcesNewest: "2026-12-15T18:00:00Z" } },
+      { confidence: { level: "high", reasons: [], reasonsEs: [], sourcesNewest: "2026-12-15" } },
+      { confidence: { level: "high", reasons: [], reasonsEs: [], sourcesNewest: "2026-12-15T18:00:00+02:00" } },
+      { confidence: { ...confidence, extra: 1 } },
+      { salesProgress: { ...salesProgress, soldShare: 1.1 } },
+      { salesProgress: { ...salesProgress, soldShare: -0.1 } },
+      { salesProgress: { ...salesProgress, unitsPrinted: 1.5 } },
+      { salesProgress: { ...salesProgress, unitsPrinted: -1 } },
+      { salesProgress: { ...salesProgress, sold: 43 } },
+      { salesProgress: { ...salesProgress, sold: -1 } },
+      { salesProgress: { ...salesProgress, sold: 1.5 } },
+      { salesProgress: { ...salesProgress, asOf: "2026-12-15T00:00:00Z" } },
+      { salesProgress: { ...salesProgress, stale: "no" } },
+      { salesProgress: { soldShare: 0.5, unitsPrinted: 42, sold: 21, asOf: "2026-12-15" } },
+      { salesProgress: { ...salesProgress, change: { ...salesProgress.change, fromShare: 2 } } },
+      { salesProgress: { ...salesProgress, change: { ...salesProgress.change, soldDelta: 1.5 } } },
+      { salesProgress: { ...salesProgress, change: { ...salesProgress.change, shareDeltaPts: "1" } } },
+      { salesProgress: { ...salesProgress, change: { ...salesProgress.change, months: 0 } } },
+      { salesProgress: { ...salesProgress, change: { ...salesProgress.change, months: -1 } } },
+      { salesProgress: { ...salesProgress, changeNullReason: "  " } },
+      { salesProgress: { ...salesProgress, changeNullReason: "x".repeat(301) } },
+      { salesProgress: { ...salesProgress, changeNullReason: "reason with change" } },
+      { salesProgress: { ...salesProgress, extra: 1 } },
+      { pricePosition: { types: [] } },
+      { pricePosition: { types: Object.fromEntries(Array.from({ length: 21 }, (_, i) => [`u${i}`, pricePosition.types.studio])) } },
+      { pricePosition: { types: { "": pricePosition.types.studio } } },
+      { pricePosition: { types: { ["x".repeat(101)]: pricePosition.types.studio } } },
+      { pricePosition: { types: { studio: { ...pricePosition.types.studio, value: 0 } } } },
+      { pricePosition: { types: { studio: { ...pricePosition.types.studio, currency: "GBP" } } } },
+      { pricePosition: { types: { studio: { ...pricePosition.types.studio, statedValue: "10" } } } },
+      { pricePosition: { types: { studio: { ...pricePosition.types.studio, statedCurrency: "GBP" } } } },
+      { pricePosition: { types: { studio: { ...pricePosition.types.studio, rateAsOf: "2026-12-15T00:00:00Z" } } } },
+      { pricePosition: { types: { studio: { ...pricePosition.types.studio, townMedian: 0 } } } },
+      { pricePosition: { types: { studio: { ...pricePosition.types.studio, ratio: "1" } } } },
+      { pricePosition: { types: { studio: { ...pricePosition.types.studio, cohortSize: 4 } } } },
+      { pricePosition: { types: { studio: { ...pricePosition.types.studio, cohortSize: 5.5 } } } },
+      { pricePosition: { types: { studio: { ...pricePosition.types.studio, indicative: "yes" } } } },
+      { pricePosition: { types: { studio: { ...pricePosition.types.studio, extra: 1 } } } },
+      { pricePosition: { types: { studio: { ...pricePosition.types.studio, missing: undefined } } } },
+    ]) {
+      expect(() => parseItem(baseItem({ facts: baseFacts(bad) }), "replace"), JSON.stringify(bad)).toThrow(/invalid_facts/);
+    }
+
+    const patched = mergePatchState(
+      state,
+      parseItem(
+        {
+          externalId: "jade",
+          revision: 2,
+          facts: {
+            confidence: null,
+            salesProgress: { ...salesProgress, sold: 20, soldShare: 0.476, change: null, changeNullReason: "revised" },
+          },
+        },
+        "patch",
+      ),
+    );
+    expect(patched.facts.confidence).toBeNull();
+    expect(patched.facts.salesProgress).toMatchObject({ sold: 20, soldShare: 0.476, change: null, changeNullReason: "revised" });
+    expect(patched.facts.pricePosition).toEqual(pricePosition);
+    const omitted = mergePatchState(patched, parseItem({ externalId: "jade", revision: 3, facts: { developer: "Other" } }, "patch"));
+    expect(omitted.facts.confidence).toBeNull();
+    expect(omitted.facts.salesProgress).toEqual(patched.facts.salesProgress);
+    expect(omitted.facts.pricePosition).toEqual(pricePosition);
+    const cleared = mergePatchState(
+      omitted,
+      parseItem({ externalId: "jade", revision: 4, facts: { confidence: null, salesProgress: null, pricePosition: null } }, "patch"),
+    );
+    expect(cleared.facts.salesProgress).toBeNull();
+    expect(cleared.facts.pricePosition).toBeNull();
   });
 
   it("requires facts on replace/backfill and allows payload-free tombstones", () => {

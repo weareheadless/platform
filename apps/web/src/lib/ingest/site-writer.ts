@@ -351,10 +351,24 @@ export type WriteListingOptions = {
 };
 
 /** Wire fact key -> listings column for the sourced shared facts. */
-const SOURCED_FACT_COLUMNS: ReadonlyArray<[wire: string, column: "amenities" | "price_history" | "price_per_sqm"]> = [
+const SOURCED_FACT_COLUMNS: ReadonlyArray<
+  [
+    wire: string,
+    column:
+      | "amenities"
+      | "price_history"
+      | "price_per_sqm"
+      | "confidence"
+      | "sales_progress"
+      | "price_position",
+  ]
+> = [
   ["amenities", "amenities"],
   ["priceHistory", "price_history"],
   ["pricePerSqm", "price_per_sqm"],
+  ["confidence", "confidence"],
+  ["salesProgress", "sales_progress"],
+  ["pricePosition", "price_position"],
 ];
 
 export type WriteListingResult = {
@@ -425,6 +439,9 @@ const LEGACY_ADOPT_EVIDENCE_FIELDS = [
   "amenities",
   "price_history",
   "price_per_sqm",
+  "confidence",
+  "sales_progress",
+  "price_position",
 ] as const;
 
 function legacyFieldsWithValues(
@@ -594,6 +611,9 @@ function sharedFields(
     amenities: facts.amenities ?? null,
     price_history: facts.priceHistory ?? null,
     price_per_sqm: facts.pricePerSqm ?? null,
+    confidence: facts.confidence ?? null,
+    sales_progress: facts.salesProgress ?? null,
+    price_position: facts.pricePosition ?? null,
     updated_from_source_at: facts.updatedFromSourceAt,
     withdrawn: state.withdrawn,
     withdrawn_at: state.withdrawn ? (options.withdrawnAt ?? null) : null,

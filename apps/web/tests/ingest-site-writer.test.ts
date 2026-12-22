@@ -350,6 +350,9 @@ describe("site MCP transport and write path", () => {
       amenities: ["legacy amenity"],
       price_history: { history: [{ date: "2025-01-01", price_min: 1 }] },
       price_per_sqm: { indicative: true, currency: "USD", values: { old: 1 } },
+      confidence: { level: "low", reasons: ["legacy"], reasonsEs: [], sourcesNewest: "2025-01-01T00:00:00Z" },
+      sales_progress: { soldShare: 0.1, unitsPrinted: 10, sold: 1, asOf: "2025-01-01", stale: true, change: null, changeNullReason: "legacy" },
+      price_position: { types: { old: { value: 1 } } },
       pois: [{ name: "Old POI" }],
     };
     const enId = await createLegacyRow(mcp, "facts-jade", "en", legacyFields);
@@ -361,6 +364,31 @@ describe("site MCP transport and write path", () => {
         { date: "2026-05-01", price: 250000, priceMax: 280000, currency: "USD" },
       ],
       pricePerSqm: { currency: "USD", indicative: true, values: { "1 bedroom": 2400 } },
+      confidence: { level: "high", reasons: ["two sheets"], reasonsEs: ["dos hojas"], sourcesNewest: "2026-12-15T18:00:00Z" },
+      salesProgress: {
+        soldShare: 0.5,
+        unitsPrinted: 42,
+        sold: 21,
+        asOf: "2026-12-15",
+        stale: false,
+        change: { fromShare: 0.357, soldDelta: 6, shareDeltaPts: 14.3, months: 3 },
+        changeNullReason: null,
+      },
+      pricePosition: {
+        types: {
+          "1_bed": {
+            value: 2400,
+            currency: "USD",
+            statedValue: 2400,
+            statedCurrency: "USD",
+            rateAsOf: "2026-12-15",
+            townMedian: 2100,
+            ratio: 1.143,
+            cohortSize: 18,
+            indicative: true,
+          },
+        },
+      },
     });
     const state = buildReplaceState(parseItem(baseItem({ externalId: "facts-jade", facts }), "replace"));
     const result = await writeListingToSite(mcp.call, state, { source: SOURCE, mediaRows: {}, previousRows: null });
@@ -373,6 +401,9 @@ describe("site MCP transport and write path", () => {
         amenities: ["pool", "gym"],
         price_history: facts.priceHistory,
         price_per_sqm: facts.pricePerSqm,
+        confidence: facts.confidence,
+        sales_progress: facts.salesProgress,
+        price_position: facts.pricePosition,
         pois: null,
       });
     }
@@ -383,10 +414,28 @@ describe("site MCP transport and write path", () => {
     const omittedState = buildReplaceState(parseItem(baseItem({ externalId: "facts-cleared" }), "replace"));
     const omittedResult = await writeListingToSite(omitted.call, omittedState, { source: SOURCE, mediaRows: {}, previousRows: null });
     expect(omittedResult.rows).toEqual({ en: omittedEn, es: omittedEs });
-    expect(omittedResult.adoptions!.en!.cleared_fields).toEqual(["pois", "amenities", "price_history", "price_per_sqm"]);
-    expect(omittedResult.warnings).toEqual(["field_cleared_on_adopt:amenities,pois,price_history,price_per_sqm"]);
+    expect(omittedResult.adoptions!.en!.cleared_fields).toEqual([
+      "pois",
+      "amenities",
+      "price_history",
+      "price_per_sqm",
+      "confidence",
+      "sales_progress",
+      "price_position",
+    ]);
+    expect(omittedResult.warnings).toEqual([
+      "field_cleared_on_adopt:amenities,confidence,pois,price_history,price_per_sqm,price_position,sales_progress",
+    ]);
     for (const id of [omittedEn, omittedEs]) {
-      expect(omitted.items.get(id)!.data).toMatchObject({ amenities: null, price_history: null, price_per_sqm: null, pois: null });
+      expect(omitted.items.get(id)!.data).toMatchObject({
+        amenities: null,
+        price_history: null,
+        price_per_sqm: null,
+        confidence: null,
+        sales_progress: null,
+        price_position: null,
+        pois: null,
+      });
     }
   });
 
@@ -395,6 +444,9 @@ describe("site MCP transport and write path", () => {
       amenities: ["legacy amenity"],
       price_history: [{ date: "2025-01-01", price: 1, priceMax: null, currency: "USD" }],
       price_per_sqm: { indicative: true, currency: "USD", values: { old: 1 } },
+      confidence: { level: "low", reasons: ["legacy"], reasonsEs: [], sourcesNewest: "2025-01-01T00:00:00Z" },
+      sales_progress: { soldShare: 0.1, unitsPrinted: 10, sold: 1, asOf: "2025-01-01", stale: true, change: null, changeNullReason: "legacy" },
+      price_position: { types: { old: { value: 1 } } },
     };
     const mcp = new FakeSiteMcp();
     const enId = await createLegacyRow(mcp, "facts-patch", "en", legacyFields);
@@ -430,7 +482,7 @@ describe("site MCP transport and write path", () => {
     const clearedParsed = parseItem(
       baseItem({
         externalId: "facts-null",
-        facts: { amenities: null, priceHistory: null, pricePerSqm: null },
+        facts: { amenities: null, priceHistory: null, pricePerSqm: null, confidence: null, salesProgress: null, pricePosition: null },
         copy: {
           en: { title: "Patched", summary: "EN", brief: null, notices: null },
           es: { title: "Patched ES", summary: "ES", brief: null, notices: null },
@@ -447,7 +499,14 @@ describe("site MCP transport and write path", () => {
     });
     expect(cleared.adoptions!.en!.cleared_fields).toEqual([]);
     for (const id of [clearedEn, clearedEs]) {
-      expect(clearedMcp.items.get(id)!.data).toMatchObject({ amenities: null, price_history: null, price_per_sqm: null });
+      expect(clearedMcp.items.get(id)!.data).toMatchObject({
+        amenities: null,
+        price_history: null,
+        price_per_sqm: null,
+        confidence: null,
+        sales_progress: null,
+        price_position: null,
+      });
     }
   });
 

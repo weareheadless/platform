@@ -12,6 +12,8 @@ export type UnitAvailability = (typeof UNIT_AVAILABILITIES)[number];
 export const DELIVERY_STATUSES = ["ready", "under_construction", "presale", "delivered", "unknown"] as const;
 export const LOCATION_PRECISIONS = ["place", "exact", "none"] as const;
 export const PRICE_DATE_BASES = ["printed", "drive_modified", "first_seen"] as const;
+export const CONFIDENCE_LEVELS = ["high", "medium", "low"] as const;
+export type ConfidenceLevel = (typeof CONFIDENCE_LEVELS)[number];
 export const CAPTURE_BASES = ["camera", "source_modified", "first_seen"] as const;
 export type CaptureBasis = (typeof CAPTURE_BASES)[number];
 export const USAGE_BASES = ["developer_public", "developer_shared", "licensed", "own"] as const;
@@ -85,6 +87,46 @@ export type PricePerSqm = {
   values: Record<string, number>;
 };
 
+export type ConfidenceFact = {
+  level: ConfidenceLevel;
+  reasons: string[];
+  reasonsEs: string[];
+  sourcesNewest: string;
+};
+
+export type SalesProgressChange = {
+  fromShare: number;
+  soldDelta: number;
+  shareDeltaPts: number;
+  months: number;
+};
+
+export type SalesProgressFact = {
+  soldShare: number;
+  unitsPrinted: number;
+  sold: number;
+  asOf: string;
+  stale: boolean;
+  change: SalesProgressChange | null;
+  changeNullReason: string | null;
+};
+
+export type PricePositionEntry = {
+  value: number;
+  currency: string;
+  statedValue: number | null;
+  statedCurrency: string | null;
+  rateAsOf: string | null;
+  townMedian: number;
+  ratio: number;
+  cohortSize: number;
+  indicative: boolean;
+};
+
+export type PricePositionFact = {
+  types: Record<string, PricePositionEntry>;
+};
+
 export type Facts = {
   developer: string | null;
   propertyTypes: string[] | null;
@@ -111,6 +153,9 @@ export type Facts = {
   amenities: string[] | null;
   priceHistory: PriceHistoryPoint[] | null;
   pricePerSqm: PricePerSqm | null;
+  confidence: ConfidenceFact | null;
+  salesProgress: SalesProgressFact | null;
+  pricePosition: PricePositionFact | null;
   updatedFromSourceAt: string | null;
 };
 

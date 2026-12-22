@@ -71,8 +71,10 @@ tenants (§3). An optional `X-Headless-Tenant` must match when present.
   the site id, and the token is stored once per site in the platform D1 row.
 - **Schema:** additive fields and indexes ship in the shared seed (`site/seed/base.json`) and
   reach existing sites through the existing `syncSiteSchema` path
-  (`packages/sites/src/provision.ts:395`, `site/src/lib/schema-sync.ts`). No per-site migration
-  or flag.
+  (`packages/sites/src/provision.ts:395`, `site/src/lib/schema-sync.ts`), run by the fleet
+  engine release upload (`packages/sites/scripts/update-sites.mjs`), never by an ordinary
+  ingestion write. No per-site migration or flag. New sourced fact fields `confidence`,
+  `sales_progress` and `price_position` follow this path (§10).
 
 ## 3. Sources, credentials and tenant authorization
 
@@ -206,6 +208,36 @@ A replay returns `200` with the existing batch summary. A `reconcile` batch retu
       "indicative": true,
       "values": { "price_1_bed": 2400 }
     },
+    "confidence": {
+      "level": "high",
+      "reasons": ["two developer price sheets agree", "unit inventory dated 2026-12-15"],
+      "reasonsEs": ["dos hojas de precios del desarrollador coinciden", "inventario de unidades fechado 2026-12-15"],
+      "sourcesNewest": "2026-12-15T18:00:00Z"
+    },
+    "salesProgress": {
+      "soldShare": 0.5,
+      "unitsPrinted": 42,
+      "sold": 21,
+      "asOf": "2026-12-15",
+      "stale": false,
+      "change": { "fromShare": 0.357, "soldDelta": 6, "shareDeltaPts": 14.3, "months": 3 },
+      "changeNullReason": null
+    },
+    "pricePosition": {
+      "types": {
+        "1_bed": {
+          "value": 2400,
+          "currency": "USD",
+          "statedValue": 2400,
+          "statedCurrency": "USD",
+          "rateAsOf": "2026-12-15",
+          "townMedian": 2100,
+          "ratio": 1.143,
+          "cohortSize": 18,
+          "indicative": true
+        }
+      }
+    },
     "updatedFromSourceAt": "2026-12-20T18:00:00Z"
   },
   "copy": {
@@ -286,7 +318,8 @@ Field rules:
   leaves media unchanged. A present `coverIndex: null` clears the cover; absent leaves it.
   Patch never fills an omitted field from a locale fallback. Either locale's `copy` object may
   be omitted in a patch (that locale's copy stays unchanged); fields inside it follow the same
-  absent-vs-null rule. The sourced facts `amenities`, `priceHistory` and `pricePerSqm` follow
+  absent-vs-null rule. The sourced facts `amenities`, `priceHistory`, `pricePerSqm`,
+  `confidence`, `salesProgress` and `pricePosition` follow
   the same rule inside `facts`: omitted keeps the stored value, present `null` clears it, and
   a present array/object replaces the whole value (no element-level merge).
 - Shared facts are written to both locale rows (no translation). `copy.en` and `copy.es` are
@@ -323,12 +356,13 @@ Field rules:
   the source states delivery; otherwise `null`. `null` is never presented as available.
   `sold_out` and `delivered` are **not** withdrawals: they stay `200` and carry their status.
   Withdrawal is only the lifecycle flag (§6).
-- **Sourced listing facts** (`facts.amenities`, `facts.priceHistory`, `facts.pricePerSqm`):
-  shared facts written to both locale rows. All three come from the source only and are
+- **Sourced listing facts** (`facts.amenities`, `facts.priceHistory`, `facts.pricePerSqm`,
+  `facts.confidence`, `facts.salesProgress`, `facts.pricePosition`):
+  shared facts written to both locale rows. All come from the source only and are
   `null` when unknown; the platform never derives, estimates or guesses them and never
-  computes conversions, change percentages or other derived fields. Each maps to an existing
-  shared `json` field on `listings` (§10). Invalid shape rejects the item (`invalid_facts`);
-  an array/object is the full value (no element-level merge):
+  computes conversions, ratios, change percentages or other derived fields. Each maps to an
+  existing shared `json` field on `listings` (§10). Invalid shape rejects the item
+  (`invalid_facts`); an array/object is the full value (no element-level merge):
   - `amenities`: array of at most 50 trimmed non-empty strings, each ≤ 100 characters. Sources
     **SHOULD** use stable lowercase snake_case keys where one exists (for example `pool`,
     `gym`, `rooftop`, `coworking`); this is not enforced — any trimmed non-empty string is
@@ -342,6 +376,25 @@ Field rules:
   - `pricePerSqm`: one-currency object `{ currency, indicative, values }`: `currency` one of
     `USD | MXN | CAD | EUR`; `indicative` boolean or `null`; `values` object of 1–20 non-empty
     source unit-type labels mapped to finite positive numbers in that currency.
+  - `confidence`: `{ level, reasons, reasonsEs, sourcesNewest }`, all required: `level` one of
+    `high | medium | low`; `reasons` and `reasonsEs` arrays of at most 10 non-empty strings,
+    each ≤ 300 characters (empty arrays valid when the source states no reasons);
+    `sourcesNewest` a UTC RFC 3339 timestamp (`YYYY-MM-DDTHH:mm:ss[.fraction]Z`).
+  - `salesProgress`: `{ soldShare, unitsPrinted, sold, asOf, stale, change, changeNullReason }`:
+    required `soldShare` number 0–1; `unitsPrinted` integer ≥ 0; `sold` integer ≥ 0 and
+    ≤ `unitsPrinted`; `asOf` date-only `YYYY-MM-DD`; `stale` optional boolean (defaults to
+    `false`); `change` required and either `null` or `{ fromShare, soldDelta, shareDeltaPts,
+    months }` with `fromShare` number 0–1, `soldDelta` integer, `shareDeltaPts` finite number
+    (percentage points), `months` finite number > 0; `changeNullReason` optional non-empty
+    string ≤ 300 characters or `null`, only allowed when `change` is `null`.
+  - `pricePosition`: `{ types }` where `types` is an object of at most 20 unit-type keys
+    (non-empty, ≤ 100 characters) mapped to `{ value, currency, statedValue?, statedCurrency?,
+    rateAsOf?, townMedian, ratio, cohortSize, indicative }`: required `value` finite > 0;
+    `currency` one of `USD | MXN | CAD | EUR`; `townMedian` finite > 0; `ratio` finite number;
+    `cohortSize` integer ≥ 5; `indicative` boolean. Optional nullable fields:
+    `statedValue` finite number or `null`; `statedCurrency` one of the supported currencies or
+    `null`; `rateAsOf` date-only `YYYY-MM-DD` or `null`. Omitted optional fields normalize to
+    `null`.
   Empty arrays are valid only when the source explicitly states none; otherwise send `null`.
   No POI fact exists on the wire (`pois`/`nearbyPois` are rejected as unknown facts);
   `listings.pois` remains a legacy non-contract field cleared on replace/adoption (§10).
@@ -496,8 +549,9 @@ a write: the item stays `accepted` and replace semantics still apply. Warning va
 - `field_cleared_on_adopt:<field>[,<field>…]`: on an adopted legacy row, the sorted field names
   of non-null contract-relevant fields that became null in the write (identity/lifecycle keys
   `source`, `source_id`, `title`, `withdrawn`, `withdrawn_at`, `replacement_source_id` are
-  excluded). Emitted once per item with a comma-separated list. `amenities`, `price_history`
-  and `price_per_sqm` are contract fields now: on a replace/backfill adoption, when the item
+  excluded). Emitted once per item with a comma-separated list. `amenities`, `price_history`,
+  `price_per_sqm`, `confidence`, `sales_progress` and `price_position` are contract fields
+  now: on a replace/backfill adoption, when the item
   supplies a value they are written and not listed; they appear only when the item omits or
   `null`s them and a non-null legacy value becomes null (patch never emits this warning and
   keeps omitted fields). `pois` remains a non-contract field and still appears when its legacy
@@ -574,10 +628,11 @@ unnecessary because reconcile already writes nothing.
   URLs excluded** (every `media[].url` and `constructionUpdates[].url`; direct-upload references
   use `sha256` and remain in the hash). Provenance, category, is_real_estate, score/rank,
   captions/alt, order, kind, dimensions, mime, revision, facts and copy are included,
-  including `facts.amenities`, `facts.priceHistory` and `facts.pricePerSqm` (values, array
-  order, dates, priceMax and currencies). Changing any of them requires a higher `revision`;
-  different content at the same revision is `conflict`. A changed media locator URL with the
-  same `sha256` is not a semantic change.
+  including `facts.amenities`, `facts.priceHistory`, `facts.pricePerSqm`, `facts.confidence`,
+  `facts.salesProgress` and `facts.pricePosition` (values, array
+  order, dates, priceMax, currencies and reasons). Changing any of them requires a higher
+  `revision`; different content at the same revision is `conflict`. A changed media locator URL
+  with the same `sha256` is not a semantic change.
 - Incoming `revision > stored`: accept; write the item (and evidence).
 - Incoming `revision == stored` and same `semanticItemHash`: `noop`; no content or the media is
   touched (a replay of the same batch is a no-op end-to-end).
@@ -605,7 +660,7 @@ For both `patch` and replace-bearing field maps:
 | media present as a list in a `patch` | replaces the ordered media reference set for the item |
 | media present as a list in a `replace` | replaces the set; omitted media clears it |
 | `constructionUpdates` follow the same absent/null/list rules as `media` |
-| sourced facts (`amenities`, `priceHistory`, `pricePerSqm`) | absent in a `patch` keeps the stored value; `null` clears; a present array/object replaces the whole value; absent or `null` in a `replace` clears |
+| sourced facts (`amenities`, `priceHistory`, `pricePerSqm`, `confidence`, `salesProgress`, `pricePosition`) | absent in a `patch` keeps the stored value; `null` clears; a present array/object replaces the whole value; absent or `null` in a `replace` clears |
 | `coverIndex` absent in a `patch` | unchanged; `null` clears; a number re-points within the list |
 
 A cleared value never falls back to a previous revision or another locale; the front may apply
@@ -888,6 +943,18 @@ when unknown — never `0`/empty):
 | `notices` | json, translatable | source-stated notices per locale (list of strings); null when none |
 | `construction_updates` | json, shared | ordered construction update references with date, basis and media identity: `{sha256, mediaId?, storageKey?, category:"construction", captured_at, captured_at_basis, order, source_page, caption:{en,es}, alt:{en,es}, usage_provenance}`; null when none; outside gallery/cover |
 | `last_activity_at` | string, pattern `^[0-9]{4}-[0-9]{2}-[0-9]{2}$` (YYYY-MM-DD), indexed | max of `price_sheet_date_max` and the date part of newest `construction_updates[].captured_at` with `captured_at_basis` `camera` or `source_modified` only; `updated_from_source_at` and `first_seen` do **not** count; recomputed on every accepted write; null when neither is dated |
+| `confidence` | json, shared | source-computed `facts.confidence`: `{level, reasons, reasonsEs, sourcesNewest}`; null when unknown (§4.2) |
+| `sales_progress` | json, shared | source-computed `facts.salesProgress`: `{soldShare, unitsPrinted, sold, asOf, stale, change, changeNullReason}`; null when unknown (§4.2) |
+| `price_position` | json, shared | source-computed `facts.pricePosition`: `{types: {<unitType>: {value, currency, statedValue, statedCurrency, rateAsOf, townMedian, ratio, cohortSize, indicative}}}`; null when unknown (§4.2) |
+
+**Sourced JSON fields (`confidence`, `sales_progress`, `price_position`):** these three
+optional `json` fields are declared on `listings` in `site/seed/base.json`; values are
+written by the source only (`facts.confidence`, `facts.salesProgress`,
+`facts.pricePosition`) and never derived by the platform. Adding them is additive: an existing
+site receives them through `syncSiteSchema` (`/wh-schema-sync`) when the engine release is
+uploaded with `packages/sites/scripts/update-sites.mjs`, or on a fresh site from the seed.
+They are **not** added by an ordinary ingestion write to an existing site, so the engine/fleet
+update must run before sources send values for them.
 
 **Existing fields brought into the ingestion contract (no schema change):** three existing
 shared `json` fields on `listings` in `site/seed/base.json` are written from source facts and
@@ -984,7 +1051,8 @@ later writes update it normally. Rules:
   legacy fields that are not part of the ingestion contract are explicitly cleared (`null`) on
   an adopted or replaced row: `construction`, `freshness`, `freshness_as_of`, `memo`,
   `neighbourhood`, `pois`, `rating`, `sold_pct`, `town`, `verdict`. The sourced contract facts
-  `amenities`, `price_history` and `price_per_sqm` follow the mode's semantics above: on a
+  `amenities`, `price_history`, `price_per_sqm`, `confidence`, `sales_progress` and
+  `price_position` follow the mode's semantics above: on a
   replace/backfill adoption they are kept only when the item supplies non-null values and are
   cleared (still reported) when the item omits or sends `null`; on a patch adoption an omitted
   fact keeps the stored legacy value and only an explicit `null` clears it. `pois` is always
@@ -1000,7 +1068,8 @@ later writes update it normally. Rules:
   is the row snapshot taken before the in-place update; `mode` is `replace`, `backfill` or
   `patch`; `cleared_fields` lists the legacy fields that held a non-null value before and
   were cleared by the write (the remaining non-contract fields above, plus `amenities`,
-  `price_history` and `price_per_sqm` only when a replace/backfill item does not supply them;
+  `price_history`, `price_per_sqm`, `confidence`, `sales_progress` and `price_position` only
+  when a replace/backfill item does not supply them;
   empty for patch).
 
 **Indexes to add** (through `schema-sync` / new seed): `source`, `neighbourhood_slug`,

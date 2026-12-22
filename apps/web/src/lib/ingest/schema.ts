@@ -9,6 +9,7 @@
 import {
   BATCH_MODES,
   CAPTURE_BASES,
+  CONFIDENCE_LEVELS,
   COVER_CATEGORIES,
   DELIVERY_STATUSES,
   LISTING_AVAILABILITIES,
@@ -21,6 +22,8 @@ import {
   UNIT_AVAILABILITIES,
   USAGE_BASES,
   type BatchMode,
+  type ConfidenceFact,
+  type ConfidenceLevel,
   type CopyLocale,
   type Facts,
   type IngestSource,
@@ -29,6 +32,10 @@ import {
   type PriceFacts,
   type PriceHistoryPoint,
   type PricePerSqm,
+  type PricePositionEntry,
+  type PricePositionFact,
+  type SalesProgressChange,
+  type SalesProgressFact,
   type UnitInventoryEntry,
   type UsageBasis,
   type UsageProvenance,
@@ -96,10 +103,28 @@ const FACT_KEYS = new Set([
   "amenities",
   "priceHistory",
   "pricePerSqm",
+  "confidence",
+  "salesProgress",
+  "pricePosition",
   "updatedFromSourceAt",
 ]);
 const PRICE_HISTORY_KEYS = new Set(["date", "price", "priceMax", "currency"]);
 const PRICE_PER_SQM_KEYS = new Set(["currency", "indicative", "values"]);
+const CONFIDENCE_KEYS = new Set(["level", "reasons", "reasonsEs", "sourcesNewest"]);
+const SALES_PROGRESS_KEYS = new Set(["soldShare", "unitsPrinted", "sold", "asOf", "stale", "change", "changeNullReason"]);
+const SALES_PROGRESS_CHANGE_KEYS = new Set(["fromShare", "soldDelta", "shareDeltaPts", "months"]);
+const PRICE_POSITION_KEYS = new Set(["types"]);
+const PRICE_POSITION_TYPE_KEYS = new Set([
+  "value",
+  "currency",
+  "statedValue",
+  "statedCurrency",
+  "rateAsOf",
+  "townMedian",
+  "ratio",
+  "cohortSize",
+  "indicative",
+]);
 const PRICE_KEYS = new Set([
   "from",
   "to",
@@ -152,6 +177,11 @@ const MAX_AMENITIES = 50;
 const MAX_AMENITY_LENGTH = 100;
 const MAX_PRICE_HISTORY = 200;
 const MAX_PRICE_PER_SQM_VALUES = 20;
+const MAX_CONFIDENCE_REASONS = 10;
+const MAX_CONFIDENCE_REASON_LENGTH = 300;
+const MAX_CHANGE_NULL_REASON_LENGTH = 300;
+const MAX_PRICE_POSITION_TYPES = 20;
+const MAX_PRICE_POSITION_TYPE_LENGTH = 100;
 
 export function isDateString(value: unknown): value is string {
   if (typeof value !== "string" || !DATE.test(value)) return false;
@@ -242,6 +272,9 @@ function emptyFacts(): Facts {
     amenities: null,
     priceHistory: null,
     pricePerSqm: null,
+    confidence: null,
+    salesProgress: null,
+    pricePosition: null,
     updatedFromSourceAt: null,
   };
 }
@@ -330,6 +363,180 @@ function parsePricePerSqm(raw: unknown): PricePerSqm | null {
     values[key] = value;
   }
   return { currency, indicative, values };
+}
+
+function parseConfidenceReasons(raw: unknown, field: string): string[] {
+  if (!Array.isArray(raw)) fail("invalid_facts", `confidence.${field} must be an array of strings`);
+  if (raw.length > MAX_CONFIDENCE_REASONS) {
+    fail("invalid_facts", `confidence.${field} must have at most ${MAX_CONFIDENCE_REASONS} items`);
+  }
+  const out: string[] = [];
+  for (const entry of raw) {
+    if (typeof entry !== "string") fail("invalid_facts", `confidence.${field} entries must be strings`);
+    if (!entry.trim()) fail("invalid_facts", `confidence.${field} entries must be non-empty strings`);
+    if (entry.length > MAX_CONFIDENCE_REASON_LENGTH) {
+      fail("invalid_facts", `confidence.${field} entries must be at most ${MAX_CONFIDENCE_REASON_LENGTH} characters`);
+    }
+    out.push(entry);
+  }
+  return out;
+}
+
+function parseConfidence(raw: unknown): ConfidenceFact | null {
+  if (raw === null || raw === undefined) return null;
+  if (!isRecord(raw)) fail("invalid_facts", "confidence must be an object or null");
+  checkKeys(raw, CONFIDENCE_KEYS, "invalid_facts");
+  const level = raw.level;
+  if (typeof level !== "string" || !(CONFIDENCE_LEVELS as readonly string[]).includes(level)) {
+    fail("invalid_facts", "confidence.level must be high, medium or low");
+  }
+  const reasons = parseConfidenceReasons(raw.reasons, "reasons");
+  const reasonsEs = parseConfidenceReasons(raw.reasonsEs, "reasonsEs");
+  const sourcesNewest = raw.sourcesNewest;
+  if (!isTimestampString(sourcesNewest)) fail("invalid_facts", "confidence.sourcesNewest must be a UTC RFC 3339 timestamp");
+  return { level: level as ConfidenceLevel, reasons, reasonsEs, sourcesNewest };
+}
+
+function parseSalesProgressChange(raw: unknown): SalesProgressChange {
+  if (!isRecord(raw)) fail("invalid_facts", "salesProgress.change must be an object or null");
+  checkKeys(raw, SALES_PROGRESS_CHANGE_KEYS, "invalid_facts");
+  const fromShare = raw.fromShare;
+  if (typeof fromShare !== "number" || !Number.isFinite(fromShare) || fromShare < 0 || fromShare > 1) {
+    fail("invalid_facts", "salesProgress.change.fromShare must be a number between 0 and 1");
+  }
+  const soldDelta = raw.soldDelta;
+  if (typeof soldDelta !== "number" || !Number.isInteger(soldDelta)) {
+    fail("invalid_facts", "salesProgress.change.soldDelta must be an integer");
+  }
+  const shareDeltaPts = raw.shareDeltaPts;
+  if (typeof shareDeltaPts !== "number" || !Number.isFinite(shareDeltaPts)) {
+    fail("invalid_facts", "salesProgress.change.shareDeltaPts must be a finite number");
+  }
+  const months = raw.months;
+  if (typeof months !== "number" || !Number.isFinite(months) || months <= 0) {
+    fail("invalid_facts", "salesProgress.change.months must be a finite number > 0");
+  }
+  return { fromShare, soldDelta, shareDeltaPts, months };
+}
+
+function parseSalesProgress(raw: unknown): SalesProgressFact | null {
+  if (raw === null || raw === undefined) return null;
+  if (!isRecord(raw)) fail("invalid_facts", "salesProgress must be an object or null");
+  checkKeys(raw, SALES_PROGRESS_KEYS, "invalid_facts");
+  const soldShare = raw.soldShare;
+  if (typeof soldShare !== "number" || !Number.isFinite(soldShare) || soldShare < 0 || soldShare > 1) {
+    fail("invalid_facts", "salesProgress.soldShare must be a number between 0 and 1");
+  }
+  const unitsPrinted = raw.unitsPrinted;
+  if (typeof unitsPrinted !== "number" || !Number.isInteger(unitsPrinted) || unitsPrinted < 0) {
+    fail("invalid_facts", "salesProgress.unitsPrinted must be an integer >= 0");
+  }
+  const sold = raw.sold;
+  if (typeof sold !== "number" || !Number.isInteger(sold) || sold < 0) {
+    fail("invalid_facts", "salesProgress.sold must be an integer >= 0");
+  }
+  if (sold > unitsPrinted) fail("invalid_facts", "salesProgress.sold must be <= salesProgress.unitsPrinted");
+  const asOf = raw.asOf;
+  if (typeof asOf !== "string" || !isDateString(asOf)) fail("invalid_facts", "salesProgress.asOf must be YYYY-MM-DD");
+  let stale = false;
+  if (raw.stale !== undefined && raw.stale !== null) {
+    if (typeof raw.stale !== "boolean") fail("invalid_facts", "salesProgress.stale must be a boolean");
+    stale = raw.stale;
+  }
+  if (!("change" in raw)) fail("invalid_facts", "salesProgress.change is required (an object or null)");
+  const change = raw.change === null || raw.change === undefined ? null : parseSalesProgressChange(raw.change);
+  let changeNullReason: string | null = null;
+  if (raw.changeNullReason !== undefined && raw.changeNullReason !== null) {
+    if (typeof raw.changeNullReason !== "string" || !raw.changeNullReason.trim()) {
+      fail("invalid_facts", "salesProgress.changeNullReason must be a non-empty string or null");
+    }
+    if (raw.changeNullReason.length > MAX_CHANGE_NULL_REASON_LENGTH) {
+      fail("invalid_facts", `salesProgress.changeNullReason must be at most ${MAX_CHANGE_NULL_REASON_LENGTH} characters`);
+    }
+    changeNullReason = raw.changeNullReason;
+  }
+  if (change !== null && changeNullReason !== null) {
+    fail("invalid_facts", "salesProgress.changeNullReason is only valid when change is null");
+  }
+  return { soldShare, unitsPrinted, sold, asOf, stale, change, changeNullReason };
+}
+
+function parsePricePositionEntry(raw: unknown, key: string): PricePositionEntry {
+  if (!isRecord(raw)) fail("invalid_facts", `pricePosition.types[${JSON.stringify(key)}] must be an object`);
+  checkKeys(raw, PRICE_POSITION_TYPE_KEYS, "invalid_facts");
+  const value = raw.value;
+  if (typeof value !== "number" || !Number.isFinite(value) || value <= 0) {
+    fail("invalid_facts", `pricePosition.types[${JSON.stringify(key)}].value must be a finite number > 0`);
+  }
+  const currency = raw.currency;
+  if (typeof currency !== "string" || !CURRENCIES.has(currency)) {
+    fail("invalid_facts", `pricePosition.types[${JSON.stringify(key)}].currency must be USD, MXN, CAD or EUR`);
+  }
+  const statedValue = optionalNumber(raw, "statedValue", "invalid_facts");
+  if (statedValue !== undefined && statedValue !== null && !Number.isFinite(statedValue)) {
+    fail("invalid_facts", `pricePosition.types[${JSON.stringify(key)}].statedValue must be a finite number or null`);
+  }
+  let statedCurrency: string | null = null;
+  if (raw.statedCurrency !== undefined && raw.statedCurrency !== null) {
+    if (typeof raw.statedCurrency !== "string" || !CURRENCIES.has(raw.statedCurrency)) {
+      fail("invalid_facts", `pricePosition.types[${JSON.stringify(key)}].statedCurrency must be USD, MXN, CAD, EUR or null`);
+    }
+    statedCurrency = raw.statedCurrency;
+  }
+  let rateAsOf: string | null = null;
+  if (raw.rateAsOf !== undefined && raw.rateAsOf !== null) {
+    if (typeof raw.rateAsOf !== "string" || !isDateString(raw.rateAsOf)) {
+      fail("invalid_facts", `pricePosition.types[${JSON.stringify(key)}].rateAsOf must be YYYY-MM-DD or null`);
+    }
+    rateAsOf = raw.rateAsOf;
+  }
+  const townMedian = raw.townMedian;
+  if (typeof townMedian !== "number" || !Number.isFinite(townMedian) || townMedian <= 0) {
+    fail("invalid_facts", `pricePosition.types[${JSON.stringify(key)}].townMedian must be a finite number > 0`);
+  }
+  const ratio = raw.ratio;
+  if (typeof ratio !== "number" || !Number.isFinite(ratio)) {
+    fail("invalid_facts", `pricePosition.types[${JSON.stringify(key)}].ratio must be a finite number`);
+  }
+  const cohortSize = raw.cohortSize;
+  if (typeof cohortSize !== "number" || !Number.isInteger(cohortSize) || cohortSize < 5) {
+    fail("invalid_facts", `pricePosition.types[${JSON.stringify(key)}].cohortSize must be an integer >= 5`);
+  }
+  const indicative = raw.indicative;
+  if (typeof indicative !== "boolean") {
+    fail("invalid_facts", `pricePosition.types[${JSON.stringify(key)}].indicative must be a boolean`);
+  }
+  return {
+    value,
+    currency,
+    statedValue: statedValue ?? null,
+    statedCurrency,
+    rateAsOf,
+    townMedian,
+    ratio,
+    cohortSize,
+    indicative,
+  };
+}
+
+function parsePricePosition(raw: unknown): PricePositionFact | null {
+  if (raw === null || raw === undefined) return null;
+  if (!isRecord(raw)) fail("invalid_facts", "pricePosition must be an object or null");
+  checkKeys(raw, PRICE_POSITION_KEYS, "invalid_facts");
+  if (!isRecord(raw.types)) fail("invalid_facts", "pricePosition.types must be an object");
+  const entries = Object.entries(raw.types);
+  if (entries.length > MAX_PRICE_POSITION_TYPES) {
+    fail("invalid_facts", `pricePosition.types must have at most ${MAX_PRICE_POSITION_TYPES} entries`);
+  }
+  const types: Record<string, PricePositionEntry> = {};
+  for (const [key, entry] of entries) {
+    if (!key.trim()) fail("invalid_facts", "pricePosition.types keys must be non-empty");
+    if (key.length > MAX_PRICE_POSITION_TYPE_LENGTH) {
+      fail("invalid_facts", `pricePosition.types keys must be at most ${MAX_PRICE_POSITION_TYPE_LENGTH} characters`);
+    }
+    types[key] = parsePricePositionEntry(entry, key);
+  }
+  return { types };
 }
 
 function parseUnitInventoryEntry(raw: unknown, index: number): UnitInventoryEntry {
@@ -514,6 +721,9 @@ function parseFacts(raw: unknown, partial: boolean): PartialFacts | null {
   if ("amenities" in raw) out.amenities = parseAmenities(raw.amenities);
   if ("priceHistory" in raw) out.priceHistory = parsePriceHistory(raw.priceHistory);
   if ("pricePerSqm" in raw) out.pricePerSqm = parsePricePerSqm(raw.pricePerSqm);
+  if ("confidence" in raw) out.confidence = parseConfidence(raw.confidence);
+  if ("salesProgress" in raw) out.salesProgress = parseSalesProgress(raw.salesProgress);
+  if ("pricePosition" in raw) out.pricePosition = parsePricePosition(raw.pricePosition);
   if ("updatedFromSourceAt" in raw) {
     const updated = raw.updatedFromSourceAt;
     if (updated === null) out.updatedFromSourceAt = null;
