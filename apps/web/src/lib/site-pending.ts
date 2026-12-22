@@ -20,7 +20,6 @@ import {
   MISSING_REVISION_MESSAGE,
   PublishConflictError,
   SITE_CHANGED_MESSAGE,
-  deleteDraft,
   discardDraft,
   isPublishConflict,
   publishEntry,
@@ -211,8 +210,6 @@ export type DraftGateway = {
     author: string,
     expected: { rev: string },
   ): Promise<unknown>;
-  /** Delete an item that was created as a draft and has never been published. */
-  delete(database: D1Database, site: SiteRow, collection: string, id: string, title: string, author: string): Promise<unknown>;
 };
 
 export const defaultDraftGateway: DraftGateway = {
@@ -221,8 +218,6 @@ export const defaultDraftGateway: DraftGateway = {
     publishEntry(database, site, collection, id, title, author, expected),
   discard: (database, site, collection, id, title, author, expected) =>
     discardDraft(database, site, collection, id, title, author, expected),
-  delete: (database, site, collection, id, title, author) =>
-    deleteDraft(database, site, collection, id, title, author),
 };
 
 // --- Menus ---------------------------------------------------------------------------------
@@ -639,27 +634,7 @@ export async function discardDrafts(
       console.warn(`[pending] ${site.id} could not discard the draft of ${collection}/${id}`, error);
       continue;
     }
-    if (!expect) continue;
-    const created = (expect.live_revision ?? null) === null && (expect.draft_revision ?? null) === null;
-    if (created) {
-      /* The change created the item and it has never been published: discard-draft would only
-         clear a staged revision (there is none), leaving the row in the CMS, so delete it. Once
-         it has a live or staged revision something has happened since; keep today's behaviour. */
-      if (view.liveRevision !== null || view.draftRevision !== null || view.live !== null) continue;
-      if (!view.rev) {
-        throw new Error(
-          "This change cannot be checked against the site because it did not return the revision token needed to discard the draft. The draft was kept; ask for the change again.",
-        );
-      }
-      try {
-        await gateway.delete(database, site, collection, id, title, author);
-      } catch (error) {
-        if (isPublishConflict(error)) throw new PublishConflictError(DISCARD_CONFLICT_MESSAGE);
-        console.warn(`[pending] ${site.id} could not delete the created draft of ${collection}/${id}`, error);
-      }
-      continue;
-    }
-    if (view.draftRevision !== expect.draft_revision || view.draftRevision === view.liveRevision) continue;
+    if (!expect || view.draftRevision !== expect.draft_revision || view.draftRevision === view.liveRevision) continue;
     if (!view.rev) {
       throw new Error(
         "This change cannot be checked against the site because it did not return the revision token needed to discard the draft. The draft was kept; ask for the change again.",

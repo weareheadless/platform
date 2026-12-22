@@ -56,12 +56,11 @@ const { seedTenant, testDatabase } = await import("./fixtures/fake-d1");
 const {
   PublishConflictError,
   PublishVerificationError,
-  deleteDraft,
   discardDraft,
   publishEntry,
   undoPublish,
 } = await import("@/lib/site-publish");
-const { createPending, readPending, applyPending, withdrawPending } = await import("@/lib/site-pending");
+const { createPending, readPending, applyPending } = await import("@/lib/site-pending");
 const { restoreSnapshot } = await import("@/lib/snapshots");
 
 const site = {
@@ -449,111 +448,6 @@ describe("conditional discard", () => {
     expect(server.discards).toBe(0);
     expect(publishEventCount()).toBe(0);
     expect(state.calls.find((call) => call.method === "POST")?.rawBody).toBe(JSON.stringify({ _rev: "rev-2" }));
-  });
-});
-
-describe("deleting a created draft that was never published", () => {
-  it("deletes the item through the content API when its held change is discarded, and records a discard", async () => {
-    const { database, sqlite } = world();
-    state.api = async (path, method) => {
-      if (method === "GET" && path === "/_emdash/api/content/pages/new-page") {
-        return {
-          item: {
-            id: "new-page",
-            status: "draft",
-            data: { title: "New page" },
-            liveRevisionId: null,
-            draftRevisionId: null,
-          },
-          _rev: "rev-new",
-        };
-      }
-      if (method === "DELETE" && path === "/_emdash/api/content/pages/new-page") {
-        return { deleted: true, id: "new-page" };
-      }
-      throw new Error(`unexpected ${method} ${path}`);
-    };
-    const pending = await createPending(
-      database,
-      site,
-      "A new page.",
-      [
-        {
-          tool: "publish_draft",
-          args: { collection: "pages", id: "new-page", title: "New page" },
-          swaps: [],
-          expect: { live_revision: null, draft_revision: null },
-        },
-      ],
-      "webmaster",
-    );
-
-    await withdrawPending(database, site, pending.id);
-
-    expect(state.calls.map((call) => `${call.method} ${call.path}`)).toEqual([
-      "GET /_emdash/api/content/pages/new-page",
-      "DELETE /_emdash/api/content/pages/new-page",
-    ]);
-    expect((await readPending(database, pending.id))?.status).toBe("withdrawn");
-    expect(sqlite.prepare("SELECT action, entry_id, live_before, live_after FROM site_publishes").all()).toEqual([
-      { action: "discard", entry_id: "new-page", live_before: null, live_after: null },
-    ]);
-  });
-
-  it("clears a published item's pending revision instead of deleting the item", async () => {
-    const { database } = world();
-    state.api = async (path, method, body) => {
-      if (method === "GET" && path === "/_emdash/api/content/pages/home") {
-        return {
-          item: {
-            id: "home",
-            status: "published",
-            data: { title: "Home, newer" },
-            liveData: { title: "Home" },
-            liveRevisionId: "live-1",
-            draftRevisionId: "draft-2",
-          },
-          _rev: "rev-home",
-        };
-      }
-      if (method === "POST" && path === "/_emdash/api/content/pages/home/discard-draft") {
-        expect(body).toEqual({ _rev: "rev-home" });
-        return { item: { id: "home", status: "published", liveRevisionId: "live-1", draftRevisionId: null }, _rev: "rev-after" };
-      }
-      throw new Error(`unexpected ${method} ${path}`);
-    };
-    const pending = await createPending(
-      database,
-      site,
-      "A change to the home page.",
-      [
-        {
-          tool: "publish_draft",
-          args: { collection: "pages", id: "home", title: "Home" },
-          swaps: [],
-          expect: { live_revision: "live-1", draft_revision: "draft-2" },
-        },
-      ],
-      "webmaster",
-    );
-
-    await withdrawPending(database, site, pending.id);
-
-    expect(state.calls.map((call) => `${call.method} ${call.path}`)).toEqual([
-      "GET /_emdash/api/content/pages/home",
-      "POST /_emdash/api/content/pages/home/discard-draft",
-    ]);
-    expect((await readPending(database, pending.id))?.status).toBe("withdrawn");
-  });
-
-  it("rejects malformed collection or entry path segments before any delete request", async () => {
-    const { database } = world();
-    state.api = async () => {
-      throw new Error("no request should be sent");
-    };
-    await expect(deleteDraft(database, site, "", "new-page", "New page", "owner")).rejects.toThrow(/collection/);
-    await expect(deleteDraft(database, site, "pages", "new/../page", "New page", "owner")).rejects.toThrow(/entry id/);
-    expect(state.calls).toEqual([]);
   });
 });
 

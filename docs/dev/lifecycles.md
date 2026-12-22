@@ -97,17 +97,6 @@ anything), and `delivery_unknown` — the write may or may not have landed.
 `retryContentJobDelivery` (`:1080`) reconciles that last one by operation key instead of writing
 twice. A generation handoff goes through the queue, not an inline poll.
 
-## Held content changes
-
-A turn on a site we host writes drafts and holds them in one `pending_changes` row
-(`holdDrafts`, `apps/web/src/lib/site-pending.ts:369`); approving (`applyPending`) publishes the
-exact revisions the owner was shown. Discarding (`withdrawPending`, `:958`) is not only a status
-change: for an item with a live revision it clears that item's pending draft revision through
-the content API (`discardDraft`, `site-publish.ts:624`), while an item the change created and
-that has never been published has no staged revision to clear, so `discardDrafts` deletes the
-row through the same content API (`deleteDraft`, `site-publish.ts:663`). A draft built on by a
-later change, or a created item that has since been published or staged, is kept.
-
 ## Publish operations
 
 One `publish_operations` row is one press. `createPublishOperation` (`publish-operations.ts:280`)

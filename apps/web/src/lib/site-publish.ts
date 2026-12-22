@@ -655,31 +655,6 @@ export async function discardDraft(
   await record(database, site, { collection, entry_id: entryId, title, action: "discard", live_before: null, live_after: null, reverses: null, author });
 }
 
-/**
- * Delete an entry that was created as a draft and has never been published. `discardDraft` only
- * clears a staged revision, which does nothing for a created row whose draft revision is null, so
- * the content API's delete is what removes it from the site's CMS.
- */
-export async function deleteDraft(
-  database: D1Database,
-  site: SiteRow,
-  collection: string,
-  entryId: string,
-  title: string,
-  author: string,
-) {
-  contentPathSegment(collection, "collection");
-  contentPathSegment(entryId, "entry id");
-  const key = await jwk();
-  try {
-    await siteApi(site.id, key, contentApiPath(collection, entryId), { method: "DELETE" });
-  } catch (error) {
-    if (isPublishConflict(error)) throw new PublishConflictError(DISCARD_CONFLICT_MESSAGE);
-    throw error;
-  }
-  await record(database, site, { collection, entry_id: entryId, title, action: "discard", live_before: null, live_after: null, reverses: null, author });
-}
-
 export async function readPublishes(database: D1Database, siteId: string): Promise<PublishEvent[]> {
   return all<PublishEvent>(
     database

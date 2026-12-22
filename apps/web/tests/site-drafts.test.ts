@@ -26,7 +26,6 @@ const site = { id: "site-a", customer_id: "tenant-a", url: "https://fixture.inva
 function gateway(views: Record<string, DraftView>) {
   const published: string[] = [];
   const discarded: string[] = [];
-  const deleted: string[] = [];
   const fake: DraftGateway = {
     view: async (_database, _site, collection, id) => {
       const view = views[`${collection}/${id}`];
@@ -39,11 +38,8 @@ function gateway(views: Record<string, DraftView>) {
     discard: async (_database, _site, collection, id) => {
       discarded.push(`${collection}/${id}`);
     },
-    delete: async (_database, _site, collection, id) => {
-      deleted.push(`${collection}/${id}`);
-    },
   };
-  return { fake, published, discarded, deleted };
+  return { fake, published, discarded };
 }
 
 const page: DraftView = {
@@ -153,74 +149,14 @@ describe("a held change on a site we host", () => {
     expect((await readPending(database, held!.id))?.status).toBe("stale");
   });
 
-  it("throws the pending revision away when she discards a published item's change", async () => {
+  it("throws the draft away when she discards it", async () => {
     const { database } = world();
-    const { fake, discarded, deleted } = gateway({ "pages/home": page });
+    const { fake, discarded } = gateway({ "pages/home": page });
     const held = await holdDrafts(database, site, [{ collection: "pages", id: "home" }], "webmaster", "A change.", fake);
 
     await withdrawPending(database, site, held!.id, fake);
     expect(discarded).toEqual(["pages/home"]);
-    expect(deleted).toEqual([]);
     expect((await readPending(database, held!.id))?.status).toBe("withdrawn");
-  });
-
-  it("deletes a created draft that was never published when she discards it", async () => {
-    const { database } = world();
-    const created: DraftView = {
-      live: null,
-      draft: { title: "Agent hold proof", content: [{ heading: "Agent hold proof" }] },
-      liveRevision: null,
-      draftRevision: null,
-      rev: "rev-token-new",
-      title: "Agent hold proof",
-    };
-    const { fake, discarded, deleted } = gateway({ "pages/new-page": created });
-    const held = await holdDrafts(database, site, [{ collection: "pages", id: "new-page" }], "webmaster", "A new page.", fake);
-
-    await withdrawPending(database, site, held!.id, fake);
-    expect(deleted).toEqual(["pages/new-page"]);
-    expect(discarded).toEqual([]);
-    expect((await readPending(database, held!.id))?.status).toBe("withdrawn");
-  });
-
-  it("keeps a created draft that has since been published when the older change is discarded", async () => {
-    const { database } = world();
-    const created: DraftView = {
-      live: null,
-      draft: { title: "Agent hold proof" },
-      liveRevision: null,
-      draftRevision: null,
-      rev: "rev-token-new",
-      title: "Agent hold proof",
-    };
-    const { fake } = gateway({ "pages/new-page": created });
-    const held = await holdDrafts(database, site, [{ collection: "pages", id: "new-page" }], "webmaster", "A new page.", fake);
-
-    const nowLive = gateway({
-      "pages/new-page": { ...created, live: created.draft, liveRevision: "rev-live", draftRevision: null },
-    });
-    await withdrawPending(database, site, held!.id, nowLive.fake);
-    expect(nowLive.deleted).toEqual([]);
-    expect(nowLive.discarded).toEqual([]);
-  });
-
-  it("keeps a created draft that has since gained a staged revision when the older change is discarded", async () => {
-    const { database } = world();
-    const created: DraftView = {
-      live: null,
-      draft: { title: "Agent hold proof" },
-      liveRevision: null,
-      draftRevision: null,
-      rev: "rev-token-new",
-      title: "Agent hold proof",
-    };
-    const { fake } = gateway({ "pages/new-page": created });
-    const held = await holdDrafts(database, site, [{ collection: "pages", id: "new-page" }], "webmaster", "A new page.", fake);
-
-    const staged = gateway({ "pages/new-page": { ...created, draftRevision: "rev-staged" } });
-    await withdrawPending(database, site, held!.id, staged.fake);
-    expect(staged.deleted).toEqual([]);
-    expect(staged.discarded).toEqual([]);
   });
 
   it("keeps a draft a later turn has built on, even when the older change is discarded", async () => {

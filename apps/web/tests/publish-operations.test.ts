@@ -181,7 +181,6 @@ function fakeDrafts(
       entry.draftRevision = null;
     },
     discard: async () => undefined,
-    delete: async () => undefined,
   };
   return {
     gateway,
