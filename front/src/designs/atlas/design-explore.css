@@ -1531,3 +1531,215 @@ html[data-design="atlas"] .ce .aw4-root #btn-nav,
 html[data-design="atlas"] .ce .aw4-root #compass .compass-deg { font-size: 10px; }
 html[data-design="atlas"] .ce .aw4-root #compass text { font-size: 10px; }
 html[data-design="atlas"] .ce .aw4-root #compass .compass-deg { bottom: 4px; padding: 0 3px; }
+
+/* ---------- narrow phone (<=760px): world-first full stage with a three-snap sheet ----------
+   Below 760px only: tablet 761-1023 keeps its existing layout. The stage fills the viewport
+   under a slim 44px site header (plus safe-area top); the sheet is the only browsing surface
+   and snaps to peek (~86px + safe bottom), half (half the stage) or full (all but the site
+   header). The page itself never scrolls; lists, detail and compare scroll inside the sheet. */
+@media (max-width: 760px) {
+	html[data-design="atlas"]:has(.ce) { --ca-head-h: calc(44px + env(safe-area-inset-top, 0px)); }
+	html[data-design="atlas"]:has(.ce) .ca-head { height: var(--ca-head-h); padding-top: env(safe-area-inset-top, 0px); }
+	html[data-design="atlas"]:has(.ce) .ca-head__bar {
+		width: 100%; height: 100%; gap: 10px;
+		padding-left: max(12px, env(safe-area-inset-left));
+		padding-right: max(12px, env(safe-area-inset-right));
+	}
+	html[data-design="atlas"]:has(.ce) .ca-wordmark { font-size: 15px; gap: 7px; }
+	html[data-design="atlas"]:has(.ce) .ca-wordmark__logo { height: 20px; }
+	html[data-design="atlas"]:has(.ce) .ca-tools { gap: 8px; }
+	html[data-design="atlas"]:has(.ce) .ca-lang { padding: 4px 8px; font-size: 10px; }
+	html[data-design="atlas"]:has(.ce) .ca-drawer__toggle { padding: 5px 9px; gap: 6px; }
+
+	/* Only once the controller is ready: before that the SSR fallback stays readable/scrollable. */
+	html[data-design="atlas"]:has(.ce.is-sheet-ready) { height: 100dvh; overflow: hidden; overscroll-behavior: none; }
+	html[data-design="atlas"] body:has(.ce.is-sheet-ready) { height: 100dvh; min-height: 0; overflow: hidden; overscroll-behavior: none; }
+	html[data-design="atlas"] .ca-main:has(.ce.is-sheet-ready) { height: calc(100dvh - var(--ca-head-h)); overflow: hidden; }
+	html[data-design="atlas"] main.ca-main:has(.ce.is-sheet-ready) > :not(.ca-home-world):not(.ce) { display: none !important; }
+	html[data-design="atlas"] .ca-main .ca-home-world:has(.ce.is-sheet-ready) { height: 100%; overflow: hidden; }
+	html[data-design="atlas"] .ce.is-sheet-ready {
+		--phone-head-h: 86px;
+		--peek-safe: env(safe-area-inset-bottom, 0px);
+		height: 100%; min-height: 0; overflow: hidden;
+	}
+	html[data-design="atlas"] .ce.is-sheet-ready .ce__stage { position: absolute; inset: 0; height: auto; min-height: 0; max-height: none; z-index: 1; }
+	html[data-design="atlas"] .ce.is-sheet-ready .ce__ui { position: absolute; inset: 0; display: block; background: transparent; pointer-events: none; }
+	html[data-design="atlas"] .ce.is-sheet-ready .ce__phone-head {
+		position: absolute; left: 0; right: 0; top: var(--p-top); bottom: auto;
+		z-index: 22; display: block; height: var(--phone-head-h);
+		background: linear-gradient(180deg, #07090a 0%, #080b0c 100%);
+		border-top: 1px solid var(--ce-rule); border-radius: 14px 14px 0 0;
+		box-shadow: 0 -18px 36px rgba(0, 0, 0, 0.34); pointer-events: auto;
+		transition: top 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+	}
+	html[data-design="atlas"] .ce.is-sheet-ready[data-snap="peek"] { --p-top: calc(100% - var(--phone-head-h) - var(--peek-safe)); }
+	html[data-design="atlas"] .ce.is-sheet-ready[data-snap="half"] { --p-top: 50%; }
+	html[data-design="atlas"] .ce.is-sheet-ready[data-snap="full"] { --p-top: 0px; }
+	html[data-design="atlas"] .ce.is-sheet-ready[data-snap="peek"] .ce__phone-head {
+		height: calc(var(--phone-head-h) + var(--peek-safe));
+		padding-bottom: var(--peek-safe);
+	}
+	html[data-design="atlas"] .ce.is-sheet-ready .p-grip {
+		position: absolute; top: 0; left: 0; right: 0; height: 14px; padding-top: 5px;
+		display: flex; align-items: center; justify-content: center; z-index: 1; pointer-events: none;
+	}
+	html[data-design="atlas"] .ce.is-sheet-ready .p-grip i { width: 36px; height: 3px; border-radius: 2px; background: rgba(246, 241, 231, 0.32); }
+	html[data-design="atlas"] .ce.is-sheet-ready .ce__sheet-toggle {
+		position: absolute; top: 0; left: 0; right: 0; height: 50px; min-height: 0; z-index: 2;
+		display: flex; align-items: center; gap: 8px; margin: 0;
+		padding: 14px max(56px, calc(52px + env(safe-area-inset-right))) 0 max(12px, env(safe-area-inset-left));
+		border: 0; background: transparent; color: var(--ce-ivory); text-align: left;
+		cursor: pointer; touch-action: none;
+	}
+	html[data-design="atlas"] .ce.is-sheet-ready .ce__sheet-toggle-label {
+		position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap;
+	}
+	html[data-design="atlas"] .ce.is-sheet-ready .ce__sheet-summary {
+		position: static; flex: 1 1 auto; width: auto; height: auto; min-width: 0;
+		clip-path: none; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+		text-align: left; font-family: var(--mono); font-size: 10px; letter-spacing: 0.04em;
+		text-transform: uppercase; color: var(--ce-ivory-soft);
+	}
+	html[data-design="atlas"] .ce.is-sheet-ready .ce__sheet-chevron {
+		position: static; flex: none; width: 8px; height: 8px; margin-right: 4px;
+		clip-path: none; overflow: visible;
+		border-right: 1.5px solid var(--ce-ivory-soft); border-bottom: 1.5px solid var(--ce-ivory-soft);
+		transform: rotate(-135deg) translate(-1px, -1px); transition: transform 0.16s ease;
+	}
+	html[data-design="atlas"] .ce.is-sheet-ready .ce__sheet-toggle[aria-expanded="true"] .ce__sheet-chevron { transform: rotate(45deg) translate(-1px, -1px); }
+	html[data-design="atlas"] .ce.is-sheet-ready .p-tabs {
+		position: absolute; left: 0; right: 0; bottom: 0; height: 36px; z-index: 3;
+		display: grid; grid-template-columns: 1fr 1fr 1.25fr; gap: 4px; margin: 0;
+		padding: 0 max(56px, calc(52px + env(safe-area-inset-right))) 4px max(12px, env(safe-area-inset-left));
+		border-bottom: 1px solid var(--ce-rule-soft); flex: none;
+	}
+	html[data-design="atlas"] .ce.is-sheet-ready .p-tab {
+		min-height: 30px; height: 30px; padding: 0; display: inline-flex; align-items: center; justify-content: center;
+		gap: 5px; font-family: var(--mono); font-size: 10px; letter-spacing: 0.06em; text-transform: uppercase;
+		color: var(--ce-ivory-soft); border: 1px solid transparent; background: transparent; white-space: nowrap; position: relative; z-index: 2;
+	}
+	html[data-design="atlas"] .ce.is-sheet-ready .p-tab.on { color: var(--ce-ivory); border-color: var(--ce-rule); background: rgba(246, 241, 231, 0.08); }
+	html[data-design="atlas"] .ce.is-sheet-ready .p-tab.is-off,
+	html[data-design="atlas"] .ce.is-sheet-ready .p-tab:disabled { opacity: 0.42; cursor: default; }
+	html[data-design="atlas"] .ce.is-sheet-ready .ce__phone-close {
+		top: 5px; right: max(8px, env(safe-area-inset-right)); z-index: 4;
+	}
+	html[data-design="atlas"] .ce.is-sheet-ready .ce__sheet-body {
+		position: absolute; left: 0; right: 0; top: calc(var(--p-top) + var(--phone-head-h)); bottom: 0;
+		z-index: 21; display: block; min-width: 0; overflow: hidden;
+		background: linear-gradient(180deg, #07090a 0%, #080b0c 100%); pointer-events: auto;
+		transition: top 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+	}
+	html[data-design="atlas"] .ce.is-sheet-ready[data-sheet="closed"] .ce__sheet-body { display: none !important; }
+	html[data-design="atlas"] .ce.is-sheet-ready[data-sheet-dragging="true"] .ce__phone-head,
+	html[data-design="atlas"] .ce.is-sheet-ready[data-sheet-dragging="true"] .ce__sheet-body { transition: none !important; }
+	html[data-design="atlas"] .ce.is-sheet-ready[data-sheet-dragging="true"] .ce__sheet-body { display: block !important; }
+
+	/* World controls: map tools top-right below the site header, secondary chrome top-left;
+	   full snap hides everything under the sheet; crowded peek (small/short) keeps only the map. */
+	html[data-design="atlas"] .ce.is-sheet-ready .aw4-root #mapTools,
+	html[data-design="atlas"] .ce.is-sheet-ready[data-phone-chrome="compact"] .aw4-root #mapTools {
+		top: 8px; bottom: auto; left: auto; right: max(8px, env(safe-area-inset-right));
+		flex-direction: row; align-items: center; gap: 6px;
+	}
+	html[data-design="atlas"] .ce.is-sheet-ready .aw4-root #compass { width: 44px; height: 44px; }
+	html[data-design="atlas"] .ce.is-sheet-ready .aw4-root #compass svg { width: 39px; height: 39px; }
+	html[data-design="atlas"] .ce.is-sheet-ready .aw4-root #btn-nav { height: 44px; min-width: 44px; padding: 0 12px; font-size: 10px; }
+	html[data-design="atlas"] .ce.is-sheet-ready .aw4-root #navPad {
+		top: 56px; bottom: auto; left: auto; right: max(8px, env(safe-area-inset-right));
+		width: min(236px, calc(100vw - 16px)); padding: 7px 8px; font-size: 10px; border-radius: 10px;
+	}
+	html[data-design="atlas"] .ce.is-sheet-ready .aw4-root #navPad .np-title { font-size: 10px; }
+	html[data-design="atlas"] .ce.is-sheet-ready .aw4-root #navPad .np-head { margin-bottom: 4px; }
+	html[data-design="atlas"] .ce.is-sheet-ready .aw4-root #navPad #navPadClose { width: 24px; height: 24px; }
+	html[data-design="atlas"] .ce.is-sheet-ready .aw4-root #navPad .np-grid { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 4px; }
+	html[data-design="atlas"] .ce.is-sheet-ready .aw4-root #navPad button {
+		min-height: 30px; padding: 6px 2px; display: flex; align-items: center; justify-content: center; font-size: 10px;
+	}
+	html[data-design="atlas"] .ce.is-sheet-ready .aw4-root #controls {
+		top: 8px; bottom: auto; left: max(8px, env(safe-area-inset-left)); right: auto;
+		width: calc(100% - 140px); max-width: calc(100% - 140px);
+		align-items: flex-start; gap: 4px;
+	}
+	html[data-design="atlas"] .ce.is-sheet-ready .aw4-root #controls .row {
+		flex-wrap: wrap; overflow-x: visible; padding: 0 0 1px; gap: 4px;
+	}
+	html[data-design="atlas"] .ce.is-sheet-ready .aw4-root #loadStatus {
+		top: 58px; bottom: auto; left: 8px; right: 8px; transform: none; max-width: none;
+	}
+	html[data-design="atlas"] .ce.is-sheet-ready .ce__world-error { top: 58px; bottom: auto; left: 8px; right: 8px; max-width: none; }
+	html[data-design="atlas"] .ce.is-sheet-ready[data-snap="full"] .aw4-root #controls,
+	html[data-design="atlas"] .ce.is-sheet-ready[data-snap="full"] .aw4-root #mapTools,
+	html[data-design="atlas"] .ce.is-sheet-ready[data-snap="full"] .aw4-root #navPad { display: none !important; }
+
+	/* Selected pin detail on narrow phone: the runtime popup card names the same listing the
+	   sheet already shows; at half height it would cover the map controls and world strip,
+	   so the anchored ring + halo stay and the redundant card steps aside. */
+	html[data-design="atlas"] .ce.is-sheet-ready[data-phone-tab="detail"] .aw4-root .area-pin .area-card { display: none; }
+
+	/* Detail at half height: the sheet body owns the dark surface. Leaving the inner scroll
+	   container transparent avoids Chromium's opaque-scroller compositing path, which clipped
+	   the top of the WebGL terrain canvas when the detail pane overlapped it on narrow phones. */
+	html[data-design="atlas"] .ce.is-sheet-ready[data-phone-tab="detail"] .ce__sheet-body > .ce__side { background: transparent; }
+	html[data-design="atlas"] .ce.is-sheet-ready[data-phone-tab="detail"] .ce__detail { padding: 8px 14px 16px; }
+	html[data-design="atlas"] .ce.is-sheet-ready[data-phone-tab="detail"] .ld { gap: 6px; }
+	html[data-design="atlas"] .ce.is-sheet-ready[data-phone-tab="detail"] .ld__bar { margin-bottom: 0; padding-bottom: 2px; }
+}
+
+/* Crowded peek: keep the world clear while the sheet is only the handle/summary/tabs. */
+@media (max-width: 760px) and (max-width: 480px),
+       (max-width: 760px) and (max-height: 480px) {
+	html[data-design="atlas"] .ce.is-sheet-ready[data-snap="peek"] .aw4-root #controls { display: none !important; }
+}
+
+/* Short/landscape phones: slimmer sheet header and a compact score of map controls so they
+   stay above the half sheet (never under it). */
+@media (max-width: 760px) and (max-height: 480px) {
+	html[data-design="atlas"] .ce.is-sheet-ready { --phone-head-h: 76px; }
+	html[data-design="atlas"] .ce.is-sheet-ready .ce__sheet-toggle { height: 44px; padding-top: 10px; }
+	html[data-design="atlas"] .ce.is-sheet-ready .p-grip { height: 12px; padding-top: 4px; }
+	html[data-design="atlas"] .ce.is-sheet-ready .p-tabs { height: 32px; padding-bottom: 2px; }
+	html[data-design="atlas"] .ce.is-sheet-ready .ce__phone-close { top: 0; }
+	html[data-design="atlas"] .ce.is-sheet-ready .aw4-root #mapTools,
+	html[data-design="atlas"] .ce.is-sheet-ready[data-phone-chrome="compact"] .aw4-root #mapTools { top: 4px; }
+	html[data-design="atlas"] .ce.is-sheet-ready .aw4-root #btn-nav { height: 38px; min-width: 40px; padding: 0 10px; }
+	html[data-design="atlas"] .ce.is-sheet-ready .aw4-root #navPad {
+		top: 50px; padding: 5px 6px; width: min(228px, calc(100vw - 16px)); font-size: 10px;
+	}
+	html[data-design="atlas"] .ce.is-sheet-ready .aw4-root #navPad .np-head { margin-bottom: 3px; }
+	html[data-design="atlas"] .ce.is-sheet-ready .aw4-root #navPad #navPadClose { width: 20px; height: 20px; }
+	html[data-design="atlas"] .ce.is-sheet-ready .aw4-root #navPad .np-grid { gap: 3px; }
+	html[data-design="atlas"] .ce.is-sheet-ready .aw4-root #navPad button { min-height: 24px; padding: 3px 2px; font-size: 10px; }
+	html[data-design="atlas"] .ce.is-sheet-ready .aw4-root #navPad .np-hint { display: none; }
+	html[data-design="atlas"] .ce.is-sheet-ready[data-phone-tab="detail"] .ld { display: flex; flex-direction: column; gap: 6px; }
+	html[data-design="atlas"] .ce.is-sheet-ready[data-phone-tab="detail"] .ld > * { order: 3; }
+	html[data-design="atlas"] .ce.is-sheet-ready[data-phone-tab="detail"] .ld > .ld__bar { order: 0; }
+	html[data-design="atlas"] .ce.is-sheet-ready[data-phone-tab="detail"] .ld > .ld__head { order: 1; }
+	html[data-design="atlas"] .ce.is-sheet-ready[data-phone-tab="detail"] .ld > .ld__gallery { order: 2; }
+	html[data-design="atlas"] .ce.is-sheet-ready[data-phone-tab="detail"] .ld__hero .ld__photo-btn img { max-height: 112px; }
+	html[data-design="atlas"] .ce.is-sheet-ready[data-phone-tab="detail"] .ce__detail { padding: 6px 12px 12px; }
+	html[data-design="atlas"] .ce.is-sheet-ready[data-phone-tab="detail"] .ld { gap: 4px; }
+	html[data-design="atlas"] .ce.is-sheet-ready[data-phone-tab="detail"] .ld__bar { gap: 6px; padding-bottom: 0; }
+	html[data-design="atlas"] .ce.is-sheet-ready[data-phone-tab="detail"] .ld__bar a { min-height: 26px; padding: 2px 8px; font-size: 9px; }
+	html[data-design="atlas"] .ce.is-sheet-ready[data-phone-tab="detail"] .ld__kicker { display: none; }
+	html[data-design="atlas"] .ce.is-sheet-ready[data-phone-tab="detail"] .ld__title { font-size: 1.35rem; }
+	html[data-design="atlas"] .ce.is-sheet-ready[data-phone-tab="detail"] .ld__price { font-size: 1.2rem; }
+	/* Short landscape half sheet body is ~90px: keep the compare pager bar and the bottom
+	   Ask CTA inside it so the button is never clipped below the viewport; values scroll. */
+	html[data-design="atlas"] .ce.is-sheet-ready .p-compbar { height: 28px; padding: 0 10px; gap: 6px; }
+	html[data-design="atlas"] .ce.is-sheet-ready .p-pager { gap: 4px; }
+	html[data-design="atlas"] .ce.is-sheet-ready .p-pager button { width: 22px; height: 22px; }
+	html[data-design="atlas"] .ce.is-sheet-ready .p-cta { min-height: 36px; padding: 2px 8px calc(2px + env(safe-area-inset-bottom, 0px)); }
+	html[data-design="atlas"] .ce.is-sheet-ready .p-cta .btn--p { height: 32px; font-size: 11px; }
+}
+
+/* Medium-short portrait (375x667, 320x568): title/price before the gallery so the half sheet
+   opens on the listing card, while 390x844 keeps the photo-first detail above the fold. */
+@media (max-width: 760px) and (min-height: 481px) and (max-height: 720px) {
+	html[data-design="atlas"] .ce.is-sheet-ready[data-phone-tab="detail"] .ld { display: flex; flex-direction: column; gap: 6px; }
+	html[data-design="atlas"] .ce.is-sheet-ready[data-phone-tab="detail"] .ld > * { order: 3; }
+	html[data-design="atlas"] .ce.is-sheet-ready[data-phone-tab="detail"] .ld > .ld__bar { order: 0; }
+	html[data-design="atlas"] .ce.is-sheet-ready[data-phone-tab="detail"] .ld > .ld__head { order: 1; }
+	html[data-design="atlas"] .ce.is-sheet-ready[data-phone-tab="detail"] .ld > .ld__gallery { order: 2; }
+	html[data-design="atlas"] .ce.is-sheet-ready[data-phone-tab="detail"] .ld__hero .ld__photo-btn img { max-height: 110px; }
+}

@@ -510,14 +510,20 @@ const surfaceProbe = (page, selector, fx = 0.5, fy = 0.5) => page.evaluate(({ se
 	};
 	let node = top;
 	let opaque = null;
+	let combined = 0;
+	let layers = [];
 	while (node && node !== document.documentElement) {
 		const cs = getComputedStyle(node);
 		const colorA = alphaOfColor(cs.backgroundColor);
 		const imageA = alphaOfImage(cs.backgroundImage);
 		const alpha = colorA > 0 && imageA !== null ? Math.min(colorA, imageA) : colorA > 0 ? colorA : imageA !== null ? imageA : 0;
 		if (alpha > 0) {
-			opaque = { node: `${node.tagName}.${String(node.className).slice(0, 60)}`, alpha, color: cs.backgroundColor, image: cs.backgroundImage };
-			break;
+			combined = combined + alpha * (1 - combined);
+			layers.push({ node: `${node.tagName}.${String(node.className).slice(0, 60)}`, alpha });
+			if (alpha >= 0.999 || combined >= 0.999) {
+				opaque = { node: `${node.tagName}.${String(node.className).slice(0, 60)}`, alpha: combined, layerAlpha: alpha, color: cs.backgroundColor, image: cs.backgroundImage, layers };
+				break;
+			}
 		}
 		node = node.parentElement;
 	}
@@ -1144,7 +1150,7 @@ const surfaceProbe = (page, selector, fx = 0.5, fy = 0.5) => page.evaluate(({ se
 	const requests = [];
 	page.on("request", (req) => { if (/\/api\/forms/i.test(req.url())) requests.push(req.url()); });
 
-	// S4 Browse: one pick, Hygge selected, 60% sheet, numbered pin above sheet.
+	// S4 Browse: one pick, Hygge selected, half sheet, numbered pin above sheet.
 	await page.goto(`${base}/explore?city=tulum&dev=hygge&compare=hygge`, { waitUntil: "domcontentloaded", timeout: 60000 });
 	await waitWorld(page);
 	await page.evaluate(() => document.querySelector('button[data-phone-tab="browse"]').click());
@@ -1176,7 +1182,7 @@ const surfaceProbe = (page, selector, fx = 0.5, fy = 0.5) => page.evaluate(({ se
 	const projBrowse = await worldProjection(page, ["hygge"]);
 	const browsePinCheck = browse.pin && projBrowse.points.hygge ? { dx: Math.abs(browse.pin.cx - projBrowse.points.hygge.x), dy: Math.abs(browse.pin.cy - projBrowse.points.hygge.y) } : null;
 	evidence.phoneBrowse = { browse, projBrowse, browsePinCheck };
-	check(browse.tab === "browse" && browse.sheet === "open" && Math.abs(browse.head.y - (browse.stage.top + 0.4 * browse.stage.height)) <= 1, "phone Browse: 60% sheet snaps at 40% from stage top (y≈373)", JSON.stringify({ head: browse.head, stage: browse.stage }));
+	check(browse.tab === "browse" && browse.sheet === "open" && Math.abs(browse.head.y - (browse.stage.top + 0.5 * browse.stage.height)) <= 1, "phone Browse: half sheet snaps at 50% of the stage (y≈444)", JSON.stringify({ head: browse.head, stage: browse.stage }));
 	check(browse.tabs.find((t) => t.name === "browse")?.on && browse.tabs.find((t) => t.name === "compare")?.disabled && browse.tabs.find((t) => t.name === "compare")?.text.includes("(1)"), "phone Browse tab is active and Compare (1) is disabled below two picks", JSON.stringify(browse.tabs));
 	check(browse.rows === 145 && browse.rowHeights.join(",") === "64" && browse.selectedRow.includes("is-sel") && browse.selectedCheck === "true", "phone Browse shows 145 rows at 64px with Hygge selected and checked", JSON.stringify({ rows: browse.rows, heights: browse.rowHeights, selected: browse.selectedRow }));
 	check(browse.summary.some((s) => s.includes("$337,124")) && browse.summary.some((s) => s.includes("145")) && browse.summary.some((s) => s.includes("11 Dec 2026")), "phone Browse summary strip carries the same real median/total/checked values", JSON.stringify(browse.summary));
@@ -1190,17 +1196,30 @@ const surfaceProbe = (page, selector, fx = 0.5, fy = 0.5) => page.evaluate(({ se
 	check(browseBodySurface.found && browseBodySurface.belongs && browseBodySurface.opaque?.alpha >= 0.999 && browseHeadSurface.found && browseHeadSurface.belongs && browseHeadSurface.opaque?.alpha >= 0.999, "phone Browse sheet body and header are fully opaque (alpha 1) with no map lines or world UI visible through them", JSON.stringify({ body: browseBodySurface, head: browseHeadSurface }));
 	await shot(page, "phone-s4-browse");
 
-	// Sheet toggle collapse/expand preserves sheet geometry stage.
+	// Narrow phone sheet handle cycles half -> full -> peek and Space activates the same control;
+	// the world stage stays full height through every snap.
 	const toggle = await page.locator("[data-explore-sheet-toggle]").boundingBox();
+	const snapProbe = () => page.evaluate(() => ({
+		snap: document.querySelector("[data-explore]").dataset.snap,
+		sheet: document.querySelector("[data-explore]").dataset.sheet,
+		expanded: document.querySelector("[data-explore-sheet-toggle]").getAttribute("aria-expanded"),
+		bodyHidden: document.querySelector("[data-explore-sheet-body]").hidden ?? null,
+		bodyDisplay: getComputedStyle(document.querySelector("[data-explore-sheet-body]")).display,
+		headY: Math.round(document.querySelector(".ce__phone-head").getBoundingClientRect().top),
+		stageH: Math.round(document.querySelector(".ce__stage").getBoundingClientRect().height),
+	}));
 	await page.click("[data-explore-sheet-toggle]");
 	await page.waitForTimeout(180);
-	const collapsed = await page.evaluate(() => ({ sheet: document.querySelector("[data-explore]").dataset.sheet, expanded: document.querySelector("[data-explore-sheet-toggle]").getAttribute("aria-expanded"), bodyHidden: document.querySelector("[data-explore-sheet-body]").hidden ?? null, stageH: Math.round(document.querySelector(".ce__stage").getBoundingClientRect().height) }));
+	const fullSnap = await snapProbe();
 	await page.keyboard.press("Space");
 	await page.waitForTimeout(180);
-	const expanded = await page.evaluate(() => ({ sheet: document.querySelector("[data-explore]").dataset.sheet, expanded: document.querySelector("[data-explore-sheet-toggle]").getAttribute("aria-expanded") }));
-	check(toggle && Math.round(toggle.height) >= 40 && collapsed.sheet === "closed" && collapsed.expanded === "false" && Math.round(collapsed.stageH) === Math.round(browse.stage.height) && expanded.sheet === "open" && expanded.expanded === "true", "phone sheet toggle is a >=40px target; collapse/expand works with Space and leaves stage height unchanged", JSON.stringify({ toggle, collapsed, expanded }));
+	const peekSnap = await snapProbe();
+	await page.keyboard.press("Space");
+	await page.waitForTimeout(180);
+	const halfAgain = await snapProbe();
+	check(toggle && Math.round(toggle.height) >= 40 && fullSnap.snap === "full" && fullSnap.sheet === "open" && fullSnap.expanded === "true" && fullSnap.headY === Math.round(browse.stage.top) && peekSnap.snap === "peek" && peekSnap.sheet === "closed" && peekSnap.expanded === "false" && peekSnap.bodyHidden === true && peekSnap.bodyDisplay === "none" && halfAgain.snap === "half" && halfAgain.sheet === "open" && halfAgain.expanded === "true" && [fullSnap, peekSnap, halfAgain].every((state) => state.stageH === Math.round(browse.stage.height)), "phone sheet handle is a >=40px target; click/Space cycles half→full→peek→half and leaves the world stage full height", JSON.stringify({ toggle, fullSnap, peekSnap, halfAgain }));
 
-	// S5 Detail: 92% sheet, photo, In compare ✓ 1/Pick 1, no pin in strip.
+	// S5 Detail: half sheet with the selected pin in the world above, photo, In compare ✓ 1/Pick 1.
 	await page.evaluate(() => document.querySelector('button[data-phone-tab="detail"]').click());
 	await page.waitForTimeout(500);
 	const detail = await page.evaluate(() => {
@@ -1224,10 +1243,10 @@ const surfaceProbe = (page, selector, fx = 0.5, fy = 0.5) => page.evaluate(({ se
 		};
 	});
 	evidence.phoneDetail = detail;
-	check(detail.tab === "detail" && Math.abs(detail.head.y - (browse.stage.top + 0.08 * browse.stage.height)) <= 1 && Math.abs(detail.head.h + detail.body.h - 722) <= 1, "phone Detail: 92% sheet (722px) snaps near the top (y≈122)", JSON.stringify({ head: detail.head, body: detail.body }));
+	check(detail.tab === "detail" && Math.abs(detail.head.y - (browse.stage.top + 0.5 * browse.stage.height)) <= 1 && Math.abs(detail.head.h + detail.body.h - browse.stage.height * 0.5) <= 1, "phone Detail: half-height sheet (400px) opens at 50% (y≈444) with the world above", JSON.stringify({ head: detail.head, body: detail.body }));
 	check(detail.title === "Hygge" && detail.addLabel === "In compare ✓ 1" && detail.pick === "Pick 1" && detail.addPressed === "true", "phone Detail shows listing detail and In compare ✓ 1 / Pick 1 synced", JSON.stringify({ title: detail.title, addLabel: detail.addLabel, pick: detail.pick }));
 	check(detail.hero && detail.hero.loaded && detail.hero.rect.width > 100, "phone Detail shows the real listing photo (media fixture) when published", JSON.stringify(detail.hero));
-	check(detail.pins.every((p) => p.top >= detail.stripBottom || p.bottom <= browse.stage.top), "phone Detail: selected pin is behind the 92% sheet (no pin in the 63px strip)", JSON.stringify({ pins: detail.pins, stripBottom: detail.stripBottom }));
+	check(detail.pins.length === 1 && detail.pins[0].slug === "hygge" && detail.pins[0].top >= browse.stage.top && detail.pins[0].bottom <= detail.stripBottom, "phone Detail: selected Hygge pin stays anchored in the visible world above the half sheet", JSON.stringify({ pins: detail.pins, stripTop: browse.stage.top, stripBottom: detail.stripBottom }));
 	check(detail.overflow <= 0, "phone Detail: no horizontal overflow", String(detail.overflow));
 	check((await belowFloor(page)).length === 0, "phone Detail: no visible text below the 10px floor", JSON.stringify(await belowFloor(page)));
 	await shot(page, "phone-s5-detail");
@@ -1272,7 +1291,7 @@ const surfaceProbe = (page, selector, fx = 0.5, fy = 0.5) => page.evaluate(({ se
 	check(phoneCompareOpen.tab === "compare" && phonePreCompare.tab === "browse" && phonePostEsc.tab === "browse" && phoneRestoreDelta.world <= 0.01 && phoneRestoreDelta.angle <= 0.1, "phone Browse: Esc from Compare restores the pre-compare pose within 0.01 world units and 0.1°", JSON.stringify({ before: phonePreCompare.pose, compare: phoneCompareOpen.pose, after: phonePostEsc.pose, delta: phoneRestoreDelta }));
 	await context.close();
 
-	// S6 Compare: 30% sheet, 4 picks, 2 columns, pager/swipe, sticky Ask.
+	// S6 Compare: half sheet, 4 picks, 2 columns, pager/swipe, sticky Ask.
 	const c2 = await browser.newContext({ viewport: { width: 390, height: 844 }, locale: "en-US", reducedMotion: "reduce", isMobile: true, hasTouch: true });
 	const p2 = await c2.newPage();
 	p2.setDefaultTimeout(120000);
@@ -1342,9 +1361,9 @@ const surfaceProbe = (page, selector, fx = 0.5, fy = 0.5) => page.evaluate(({ se
 		return { slug: pin.slug, pick: pin.pick, dx: p ? Math.abs(pin.cx - p.x) : 999, dy: p ? Math.abs(pin.cy - p.y) : 999, inside: pin.insideStrip };
 	});
 	evidence.phoneCompare = { compare, projCompare, phonePinChecks };
-	check(compare.tab === "compare" && Math.abs(compare.head.y - (compare.stage.top + 0.3 * compare.stage.height)) <= 1, "phone Compare: 30% strip / 70% sheet snaps at y≈295", JSON.stringify({ head: compare.head, stage: compare.stage }));
+	check(compare.tab === "compare" && Math.abs(compare.head.y - (compare.stage.top + 0.5 * compare.stage.height)) <= 1, "phone Compare: half-height sheet with a 50% world strip snaps at y≈444", JSON.stringify({ head: compare.head, stage: compare.stage }));
 	check(compare.tabs.find((t) => t.name === "compare")?.on && compare.tabs.find((t) => t.name === "compare")?.text.includes("(4)"), "phone Compare tab is active and carries Compare (4)", JSON.stringify(compare.tabs));
-	check(compare.pins.length === 4 && phonePinChecks.every((p) => p.dx <= 2 && p.dy <= 2) && phonePinChecks.every((p) => p.inside), "phone Compare strip shows all four numbered pins at real projected GPS inside the 235px strip", JSON.stringify(phonePinChecks));
+	check(compare.pins.length === 4 && phonePinChecks.every((p) => p.dx <= 2 && p.dy <= 2) && phonePinChecks.every((p) => p.inside), `phone Compare strip shows all four numbered pins at real projected GPS inside the visible ${Math.round(compare.stripH)}px strip`, JSON.stringify(phonePinChecks));
 	check(compare.cols && compare.cols.split(" ").length === 2 && compare.cols.split(" ").every((c) => Math.abs(parseFloat(c) - 178) <= 1), "phone Compare uses two equal 178px value columns", String(compare.cols));
 	check(compare.pairNames.join("|") === "1 Hygge|2 Mayan View" && compare.pager === "1–2 of 4" && compare.prevDisabled === true && compare.nextDisabled === false, "phone Compare starts at pair 1–2 of 4 with working pager bounds", JSON.stringify({ names: compare.pairNames, pager: compare.pager, prev: compare.prevDisabled, next: compare.nextDisabled }));
 	check(compare.marks.length === 1 && compare.marks[0] === "Lowest · USD" && !compare.earliest && compare.missing.every((m) => m === "Not published by the developer") && compare.missing.length > 0, "phone Compare marks: Lowest · USD only, no Earliest, honest missing cells", JSON.stringify({ marks: compare.marks, earliest: compare.earliest, missing: compare.missing.length }));

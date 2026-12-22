@@ -114,6 +114,7 @@ const probe = () => {
 		} : null,
 		body: body ? { hidden: body.hidden, visible: visible(body) } : null,
 		sheet: ce?.dataset.sheet ?? null,
+		snap: ce?.dataset.snap ?? null,
 		readyClass: ce?.classList.contains("is-sheet-ready") ?? false,
 	};
 };
@@ -154,23 +155,43 @@ for (const [vlabel, viewport, isNarrow] of VIEWPORTS) {
 				check(info.toggle?.visible === true && info.toggle.expanded === "true" && info.toggle.controls === "ce-sheet-body" && info.body?.hidden === false, `${label}: phone/tablet sheet toggle exposed and expanded`, JSON.stringify(info.toggle));
 				check(info.toggle?.rect.h >= 40, `${label}: sheet toggle touch target >= 40px`, `h=${info.toggle?.rect.h}`);
 				check(info.smallButtons.length === 0, `${label}: local buttons/selects >= 30px touch targets`, JSON.stringify(info.smallButtons));
-				// Collapse + expand, keep focus, no overflow, no camera surface movement.
+				// Sheet cycle, focus, overflow and no camera-surface movement. Narrow phones (<=760px)
+				// use the three-snap sheet half -> full -> peek -> half; wider phone/tablet layouts
+				// (landscape-844x390, tablet-768x1024) keep the original collapse/expand pair.
 				const stageBefore = info.stage;
-				await page.click("[data-explore-sheet-toggle]");
-				const collapsed = await page.evaluate(probe);
-				const focusAfter = await page.evaluate(() => document.activeElement?.hasAttribute?.("data-explore-sheet-toggle") ?? false);
-				check(collapsed.toggle.expanded === "false" && collapsed.body.hidden === true && collapsed.body.visible === false && collapsed.sheet === "closed", `${label}: sheet collapses accessibly`, JSON.stringify(collapsed.toggle));
-				check(focusAfter, `${label}: focus stays on sheet toggle after collapse`);
-				check(collapsed.overflow <= 1 && collapsed.clipped.length === 0, `${label}: no overflow/clipping collapsed`, `overflow=${collapsed.overflow}`);
-				check(collapsed.stage && stageBefore && collapsed.stage.h === stageBefore.h, `${label}: sheet collapse leaves stage height unchanged (no camera resize)`, `${JSON.stringify(stageBefore)} -> ${JSON.stringify(collapsed.stage)}`);
-				// Keyboard activation (Space) expands again.
-				await page.keyboard.press("Space");
-				const expanded = await page.evaluate(probe);
-				check(expanded.toggle.expanded === "true" && expanded.body.hidden === false && expanded.body.visible === true, `${label}: keyboard Space expands the sheet`);
-				await page.keyboard.press("Enter");
-				const collapsed2 = await page.evaluate(probe);
-				check(collapsed2.toggle.expanded === "false", `${label}: keyboard Enter collapses the sheet`);
-				await page.click("[data-explore-sheet-toggle]");
+				if (viewport.width <= 760) {
+					await page.click("[data-explore-sheet-toggle]");
+					const full = await page.evaluate(probe);
+					const focusAfter = await page.evaluate(() => document.activeElement?.hasAttribute?.("data-explore-sheet-toggle") ?? false);
+					check(full.snap === "full" && full.sheet === "open" && full.toggle.expanded === "true" && full.body.hidden === false && full.body.visible === true, `${label}: handle click opens the full sheet`, JSON.stringify({ snap: full.snap, toggle: full.toggle }));
+					check(focusAfter, `${label}: focus stays on sheet toggle after full snap`);
+					check(full.overflow <= 1 && full.clipped.length === 0, `${label}: no overflow/clipping at full`, `overflow=${full.overflow}`);
+					check(full.stage && stageBefore && full.stage.h === stageBefore.h, `${label}: full snap leaves stage height unchanged (no camera resize)`, `${JSON.stringify(stageBefore)} -> ${JSON.stringify(full.stage)}`);
+					await page.keyboard.press("Space");
+					const peek = await page.evaluate(probe);
+					check(peek.snap === "peek" && peek.toggle.expanded === "false" && peek.body.hidden === true && peek.body.visible === false && peek.sheet === "closed", `${label}: keyboard Space cycles full → peek (sheet hidden)`, JSON.stringify({ snap: peek.snap, toggle: peek.toggle, body: peek.body }));
+					check(peek.overflow <= 1 && peek.clipped.length === 0, `${label}: no overflow/clipping at peek`, `overflow=${peek.overflow}`);
+					check(peek.stage && stageBefore && peek.stage.h === stageBefore.h, `${label}: peek leaves stage height unchanged (no camera resize)`, `${JSON.stringify(stageBefore)} -> ${JSON.stringify(peek.stage)}`);
+					await page.keyboard.press("Enter");
+					const halfAgain = await page.evaluate(probe);
+					check(halfAgain.snap === "half" && halfAgain.toggle.expanded === "true" && halfAgain.body.hidden === false && halfAgain.body.visible === true && halfAgain.sheet === "open", `${label}: keyboard Enter cycles peek → half`, JSON.stringify({ snap: halfAgain.snap, toggle: halfAgain.toggle, body: halfAgain.body }));
+				} else {
+					await page.click("[data-explore-sheet-toggle]");
+					const collapsed = await page.evaluate(probe);
+					const focusAfter = await page.evaluate(() => document.activeElement?.hasAttribute?.("data-explore-sheet-toggle") ?? false);
+					check(collapsed.toggle.expanded === "false" && collapsed.body.hidden === true && collapsed.body.visible === false && collapsed.sheet === "closed", `${label}: sheet collapses accessibly`, JSON.stringify(collapsed.toggle));
+					check(focusAfter, `${label}: focus stays on sheet toggle after collapse`);
+					check(collapsed.overflow <= 1 && collapsed.clipped.length === 0, `${label}: no overflow/clipping collapsed`, `overflow=${collapsed.overflow}`);
+					check(collapsed.stage && stageBefore && collapsed.stage.h === stageBefore.h, `${label}: sheet collapse leaves stage height unchanged (no camera resize)`, `${JSON.stringify(stageBefore)} -> ${JSON.stringify(collapsed.stage)}`);
+					// Keyboard activation (Space) expands again.
+					await page.keyboard.press("Space");
+					const expanded = await page.evaluate(probe);
+					check(expanded.toggle.expanded === "true" && expanded.body.hidden === false && expanded.body.visible === true, `${label}: keyboard Space expands the sheet`);
+					await page.keyboard.press("Enter");
+					const collapsed2 = await page.evaluate(probe);
+					check(collapsed2.toggle.expanded === "false", `${label}: keyboard Enter collapses the sheet`);
+					await page.click("[data-explore-sheet-toggle]");
+				}
 			} else {
 				check(info.toggle?.visible === false, `${label}: desktop hides the phone sheet toggle`);
 			}
@@ -364,15 +385,28 @@ for (const [vlabel, viewport] of [["desktop-1280x800", { width: 1280, height: 80
 	const sameCam = (a, b) => a && b && JSON.stringify(a.pose) === JSON.stringify(b.pose);
 	check(sameCam(camA, camB), `${vlabel} live world: wheel/drag over dashboard content leaves camera untouched`, `over ${gesture.label} ${gesture.x},${gesture.y}->${gesture.x2},${gesture.y2}; ${JSON.stringify(camA?.pose)} -> ${JSON.stringify(camB?.pose)}`);
 	if (before.sheetToggleVisible) {
-		await page.click("[data-explore-sheet-toggle]");
-		await page.waitForTimeout(300);
-		const closed = await page.evaluate(() => {
+		const narrowPhone = viewport.width <= 760;
+		const liveProbe = () => page.evaluate(() => {
 			const ce = document.querySelector(".ce");
 			const stage = document.querySelector(".ce__stage").getBoundingClientRect();
 			const canvas = document.querySelector(".aw4-root canvas")?.getBoundingClientRect();
-			return { overflow: document.documentElement.scrollWidth - innerWidth, camera: ce.__atlasWorld?.getCamera?.()?.pose ?? null, stage: { h: Math.round(stage.height), w: Math.round(stage.width) }, canvas: canvas ? { w: Math.round(canvas.width), h: Math.round(canvas.height) } : null, sheet: ce.dataset.sheet };
+			return { overflow: document.documentElement.scrollWidth - innerWidth, camera: ce.__atlasWorld?.getCamera?.()?.pose ?? null, stage: { h: Math.round(stage.height), w: Math.round(stage.width) }, canvas: canvas ? { w: Math.round(canvas.width), h: Math.round(canvas.height) } : null, sheet: ce.dataset.sheet, snap: ce.dataset.snap };
 		});
-		check(closed.sheet === "closed" && sameCam({ pose: closed.camera }, { pose: before.camera }) && closed.canvas?.w === before.canvas?.w && closed.canvas?.h === before.canvas?.h, `${vlabel} live world: collapsing the phone sheet causes no camera/canvas jump`, JSON.stringify({ before: before.camera, after: closed.camera, canvasBefore: before.canvas, canvasAfter: closed.canvas }));
+		if (narrowPhone) {
+			// half -> full keeps the full-world stage and frames the same camera.
+			await page.click("[data-explore-sheet-toggle]");
+			await page.waitForTimeout(260);
+			const full = await liveProbe();
+			check(full.snap === "full" && sameCam({ pose: full.camera }, { pose: before.camera }) && full.canvas?.w === before.canvas?.w && full.canvas?.h === before.canvas?.h, `${vlabel} live world: opening the full sheet causes no camera/canvas jump`, JSON.stringify({ before: before.camera, after: full.camera, canvasBefore: before.canvas, canvasAfter: full.canvas }));
+			// full -> peek collapses to the handle/summary strip.
+			await page.click("[data-explore-sheet-toggle]");
+			await page.waitForTimeout(300);
+		} else {
+			await page.click("[data-explore-sheet-toggle]");
+			await page.waitForTimeout(300);
+		}
+		const closed = await liveProbe();
+		check(closed.sheet === "closed" && (narrowPhone ? closed.snap === "peek" : true) && sameCam({ pose: closed.camera }, { pose: before.camera }) && closed.canvas?.w === before.canvas?.w && closed.canvas?.h === before.canvas?.h, `${vlabel} live world: collapsing the phone sheet causes no camera/canvas jump`, JSON.stringify({ before: before.camera, after: closed.camera, canvasBefore: before.canvas, canvasAfter: closed.canvas }));
 		check(closed.overflow <= 1, `${vlabel} live world: no overflow with sheet collapsed`);
 		await shot(page, `live-collapsed-${vlabel}`);
 		// A selection made while the sheet is collapsed (e.g. from the world) expands it and updates the summary.

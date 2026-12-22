@@ -269,6 +269,7 @@ export function initExplore() {
 	let phonePairIndex = 0;
 	let compareOpener: HTMLElement | null = null;
 	let preSheetCamera: WorldCamera | null = null;
+	let preDetailCamera: WorldCamera | null = null;
 	let pickEaseBaseCamera: WorldCamera | null = null;
 	let cameraAnim = 0;
 
@@ -362,11 +363,15 @@ export function initExplore() {
 
 	/* ---------- browse + compare (docs/design/browse-compare.md) ---------- */
 	const isPhone = () => window.matchMedia("(max-width: 1023px)").matches;
+	const isNarrowPhone = () => window.matchMedia("(max-width: 760px)").matches;
 	const isReduced = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-	// World chrome yields to a tall phone sheet (top at/below the 30% line) and to the Compare
-	// tab, leaving only the compass. Camera fitting uses the visible strip above the sheet.
+	type SheetSnap = "peek" | "half" | "full";
+	// World chrome yields to the Compare tab and to the full-sheet state on narrow phones;
+	// on the older tablet layout it keeps its original 30% rule. Crowded peek secondary chrome
+	// is hidden in CSS (data-snap="peek") so the world stays clear.
 	function phoneChromeCompact(): boolean {
 		if (!isPhone()) return false;
+		if (isNarrowPhone()) return phoneTab === "compare" || phoneTab === "detail" || root.dataset.snap === "full";
 		if (phoneTab === "compare") return true;
 		if (root.dataset.sheet === "closed") return false;
 		const pct = parseFloat(getComputedStyle(root).getPropertyValue("--p-top").trim());
@@ -500,9 +505,8 @@ export function initExplore() {
 		const ndcY = yc / (FOV_TAN * depth);
 		return { x: (ndcX * 0.5 + 0.5) * w, y: (-ndcY * 0.5 + 0.5) * h, behind: false };
 	}
-	function fitCameraForSinglePoint(point: { x: number; z: number }, stageW: number, stageH: number, rect: { x0: number; y0: number; x1: number; y1: number }, prev: WorldCamera | null, altitude = 900): WorldCamera | null {
+	function fitCameraForSinglePoint(point: { x: number; z: number }, stageW: number, stageH: number, rect: { x0: number; y0: number; x1: number; y1: number }, prev: WorldCamera | null, altitude = 900, pitchDeg = -34): WorldCamera | null {
 		if (!Number.isFinite(point.x) || !Number.isFinite(point.z)) return null;
-		const pitchDeg = -34;
 		const cyScreen = (rect.y0 + rect.y1) / 2;
 		const projection = runtimeProjection();
 		const FOV_TAN = Math.tan((((projection?.fovDeg ?? 46)) * Math.PI) / 360);
@@ -550,7 +554,7 @@ export function initExplore() {
 		let best: { alt: number; pose: WorldCamera["pose"] } | null = null;
 		// Try a shallow range of downward pitches; the narrow phone strip needs the flatter
 		// top-down-ish pitch to fit the coast's east-west spread under the 3600 m clamp.
-		for (const pitchDeg of [-34, -38, -42, -46, -48, -52, -56, -60]) {
+		const tryPitch = (pitchDeg: number) => {
 			const pd = (pitchDeg * Math.PI) / 180;
 			const S = Math.sin(pd), C = Math.cos(pd);
 			const num = C + m * S;
@@ -563,7 +567,7 @@ export function initExplore() {
 					return !q.behind && q.x >= targetX0 && q.x <= targetX1 && q.y >= targetY0 && q.y <= targetY1;
 				});
 			};
-			if (!fits(3600)) continue;
+			if (!fits(3600)) return;
 			let lo = 32, hi = 3600;
 			for (let i = 0; i < 32; i += 1) {
 				const mid = (lo + hi) / 2;
@@ -571,7 +575,12 @@ export function initExplore() {
 			}
 			const alt = Math.min(3600, hi * 1.03);
 			if (!best || alt < best.alt) best = { alt, pose: { x: cx, y: alt, z: cz - dzFor(alt), headingDeg, pitchDeg } };
-		}
+		};
+		for (const pitchDeg of [-34, -38, -42, -46, -48, -52, -56, -60]) tryPitch(pitchDeg);
+		// A wide pick spread on a narrow portrait strip needs the camera further back than the
+		// steeper pitches allow under the 3600 m ceiling; only try the shallower pitches if
+		// none of the standard ones could frame the set (keeps every other layout unchanged).
+		if (!best) for (const pitchDeg of [-30, -28, -26, -24, -22, -20]) tryPitch(pitchDeg);
 		if (!best) return null;
 		return {
 			pose: best.pose,
@@ -585,10 +594,10 @@ export function initExplore() {
 		const stage = stageBox();
 		if (isPhone()) {
 			const head = q(".ce__phone-head");
-			const pct = parseFloat(getComputedStyle(root).getPropertyValue("--p-top").trim());
-			const targetTop = Number.isFinite(pct) && pct > 0 && pct <= 100 && root.dataset.sheet !== "closed"
-				? (stage.height * pct) / 100
-				: head ? head.getBoundingClientRect().top - stage.top : stage.height * 0.3;
+			const headTop = head ? head.getBoundingClientRect().top - stage.top : NaN;
+			const targetTop = root.dataset.sheet !== "closed" && Number.isFinite(headTop) && headTop >= 0
+				? headTop
+				: stage.height * 0.3;
 			const strip = Math.max(120, Math.min(stage.height - 80, targetTop));
 			return { x0: 0, y0: 0, x1: stage.width, y1: strip };
 		}
@@ -608,8 +617,18 @@ export function initExplore() {
 			return { x0: left, y0: 14, x1: Math.max(left + 80, right), y1: stage.height - 14 };
 		}
 		const head = q(".ce__phone-head");
-		const top = head ? head.getBoundingClientRect().top - stage.top : stage.height * 0.4;
+		let top = head ? head.getBoundingClientRect().top - stage.top : stage.height * 0.4;
+		// On the narrow phone sheet the world band used for framing is the half-sheet band;
+		// a peek or full sheet must not reframe the browse camera to a collapsed/zero strip.
+		if (isNarrowPhone() && (root.dataset.snap === "full" || root.dataset.snap === "peek")) top = stage.height * 0.5;
 		return { x0: 8, y0: 8, x1: stage.width - 8, y1: Math.max(40, Math.min(stage.height - 40, top - 8)) };
+	}
+	function phoneDetailBandRect() {
+		const stage = stageBox();
+		// Upper half of the stage above the half sheet, slightly below its midpoint so the pin's
+		// halo and the leader drop both clear the slim site header and the top-right controls.
+		const cy = Math.max(70, Math.min(stage.height * 0.5 - 18, stage.height * 0.33));
+		return { x0: 8, y0: cy - 24, x1: stage.width - 8, y1: cy + 24 };
 	}
 	function fitCameraToPicks(rect: { x0: number; y0: number; x1: number; y1: number }, prev: WorldCamera | null): WorldCamera | null {
 		const stage = stageBox();
@@ -669,6 +688,65 @@ export function initExplore() {
 			}
 		}
 		return null;
+	}
+	/**
+	 * Narrow phone detail opens at half height, so frame the selected pin in the visible world
+	 * band above the half sheet. The pin itself stays the runtime's per-frame GPS anchor; this
+	 * only chooses the camera pose before the sheet covers the lower half.
+	 */
+	function focusPhoneSelection(slug: string, options: { animate?: boolean } = {}): boolean {
+		if (!world || !root.classList.contains("is-world-live") || !isNarrowPhone()) return false;
+		const home = payload.homes[slug] ?? null;
+		const wp = home && !home.outsideWorld ? worldPointFor(home) : null;
+		const selection = selectionFor(slug);
+		if (!wp) {
+			try { world.update?.({ selection, view: "listing", frameSelection: false }); } catch { /* world owns selection */ }
+			return false;
+		}
+		const stage = stageBox();
+		const prev = currentCamera();
+		const fitted = fitCameraForSinglePoint(
+			wp,
+			stage.width,
+			stage.height,
+			phoneDetailBandRect(),
+			prev ? { ...prev, restView: "listing", activeView: "listing", free: false } : null,
+			// Steeper, lower framing keeps the camera over the town so the terrain around the
+			// selected pin renders; the generic 900 m / -34 strip fit sits 2 km south of it.
+			420,
+			-58,
+		);
+		if (!fitted) {
+			syncWorldSelection(slug, { frame: true });
+			return false;
+		}
+		const next: WorldCamera = { pose: fitted.pose, restView: "listing", activeView: "listing", free: false };
+		cancelCameraAnim();
+		try {
+			if (prev) {
+				// Put the selection/view in place first without asking the runtime to frame it
+				// to the full-stage centre (which the half sheet covers).
+				const start: WorldCamera = { ...cloneCamera(prev), restView: "listing", activeView: "listing", free: false };
+				world.update?.({ selection, view: "listing", camera: start, frameSelection: false });
+				if (options.animate !== false && !isReduced()) easeCameraTo(next, 360);
+				else applyCameraNow(next);
+			} else {
+				applyCameraNow(next);
+				world.update?.({ selection, view: "listing", frameSelection: false });
+			}
+		} catch {
+			syncWorldSelection(slug, { frame: true });
+			return false;
+		}
+		scheduleLeader();
+		return true;
+	}
+	function fitNarrowSelectedInHalf() {
+		if (!isNarrowPhone() || !currentSlug || compareViewActive()) return;
+		if (root.dataset.sheet === "closed" || root.dataset.snap === "full") return;
+		if (phoneTab !== "detail" || !world || !root.classList.contains("is-world-live")) return;
+		if (!preDetailCamera) preDetailCamera = currentCamera();
+		focusPhoneSelection(currentSlug, { animate: !isReduced() });
 	}
 	function easeBrowsePicks() {
 		if (!world || !root.classList.contains("is-world-live")) return;
@@ -1076,6 +1154,7 @@ export function initExplore() {
 		const restoredFromCompare = wasCompare && opts.restoreCamera !== false;
 		phoneTab = tab;
 		root.dataset.phoneTab = tab;
+		if (isNarrowPhone() && (tab === "compare" || (tab === "detail" && sheetSnap === "full"))) applySheetSnap("half");
 		syncPhoneChrome();
 		if (isPhone()) pushHistoryState(currentSlug);
 		slotPhoneTabs();
@@ -1220,8 +1299,61 @@ export function initExplore() {
 
 	/* ---------- responsive phone sheet (progressive disclosure) ---------- */
 	let sheetCollapsed = false;
+	let sheetSnap: SheetSnap = (() => {
+		const value = root.dataset.snap;
+		return value === "peek" || value === "full" ? value : "half";
+	})();
+	let dragSuppressClick = false;
+	let dragResetTimer = 0;
+	let sheetDrag: { pointerId: number; startY: number; startTop: number; moved: boolean; startSnap: SheetSnap } | null = null;
+	const phoneHead = q("[data-phone-head]");
+	function peekTopPx(): number {
+		const stageH = root.clientHeight;
+		const css = getComputedStyle(root);
+		const base = parseFloat(css.getPropertyValue("--phone-head-h"));
+		const safe = parseFloat(css.getPropertyValue("--peek-safe"));
+		return Math.max(0, stageH - (Number.isFinite(base) ? base : 86) - (Number.isFinite(safe) ? safe : 0));
+	}
+	function snapForTop(top: number): SheetSnap {
+		const stageH = root.clientHeight;
+		const candidates: [SheetSnap, number][] = [["full", 0], ["half", stageH * 0.5], ["peek", peekTopPx()]];
+		return candidates.reduce((best, entry) => (Math.abs(entry[1] - top) < Math.abs(best[1] - top) ? entry : best), candidates[0]!)[0];
+	}
+	function applySheetSnap(snap: SheetSnap, options: { announce?: boolean; persist?: boolean } = {}) {
+		if (!sheetToggle || !sheetBody) return;
+		sheetSnap = snap;
+		const collapsed = snap === "peek";
+		sheetCollapsed = collapsed;
+		sheetBody.hidden = collapsed;
+		sheetToggle.setAttribute("aria-expanded", collapsed ? "false" : "true");
+		root.dataset.snap = snap;
+		root.dataset.sheet = collapsed ? "closed" : "open";
+		root.style.removeProperty("--p-top");
+		delete root.dataset.sheetDragging;
+		syncPhoneChrome();
+		if (sheetLabel) sheetLabel.textContent = collapsed ? sheetText.show : sheetText.hide;
+		if (options.persist !== false) writeStorage(SHEET_KEY, collapsed);
+		if (options.announce) {
+			const messages: Record<SheetSnap, string> = {
+				peek: es ? "Panel oculto" : "Panel hidden",
+				half: es ? "Panel a media altura" : "Panel at half height",
+				full: es ? "Panel completo" : "Panel full height",
+			};
+			announce(messages[snap]);
+		}
+		scheduleLeader();
+		scheduleCompareOverlay();
+	}
+	function nextSheetSnap(): SheetSnap {
+		const order: SheetSnap[] = ["peek", "half", "full"];
+		return order[(order.indexOf(sheetSnap) + 1) % order.length]!;
+	}
 	function setSheetCollapsed(collapsed: boolean, options: { announce?: boolean } = {}) {
 		if (!sheetToggle || !sheetBody) return;
+		if (isNarrowPhone()) {
+			applySheetSnap(collapsed ? "peek" : "half", options);
+			return;
+		}
 		sheetCollapsed = collapsed;
 		sheetBody.hidden = collapsed;
 		sheetToggle.setAttribute("aria-expanded", collapsed ? "false" : "true");
@@ -1235,8 +1367,90 @@ export function initExplore() {
 		if (!sheetToggle || !sheetBody) return;
 		sheetToggle.hidden = false;
 		root.classList.add("is-sheet-ready");
-		sheetToggle.addEventListener("click", () => setSheetCollapsed(!sheetCollapsed, { announce: true }));
-		setSheetCollapsed(readStorage<boolean>(SHEET_KEY, false) === true);
+		sheetToggle.addEventListener("click", () => {
+			if (isNarrowPhone()) {
+				if (dragSuppressClick) {
+					dragSuppressClick = false;
+					window.clearTimeout(dragResetTimer);
+					return;
+				}
+				applySheetSnap(nextSheetSnap(), { announce: true });
+				return;
+			}
+			setSheetCollapsed(!sheetCollapsed, { announce: true });
+		});
+		phoneHead?.addEventListener("keydown", (event) => {
+			if (!isNarrowPhone()) return;
+			const target = event.target as HTMLElement | null;
+			if (!target?.closest("[data-explore-sheet-toggle]")) return;
+			const order: SheetSnap[] = ["peek", "half", "full"];
+			const index = order.indexOf(sheetSnap);
+			let next: SheetSnap | null = null;
+			if (event.key === "ArrowUp" || event.key === "ArrowRight") next = order[Math.min(order.length - 1, index + 1)] ?? null;
+			else if (event.key === "ArrowDown" || event.key === "ArrowLeft") next = order[Math.max(0, index - 1)] ?? null;
+			else if (event.key === "Home") next = "peek";
+			else if (event.key === "End") next = "full";
+			if (!next) return;
+			event.preventDefault();
+			applySheetSnap(next, { announce: true });
+		});
+		phoneHead?.addEventListener("pointerdown", (event) => {
+			if (!isNarrowPhone()) return;
+			if ((event.pointerType === "mouse" && event.button !== 0) || sheetDrag) return;
+			const target = event.target as HTMLElement | null;
+			if (!target) return;
+			if (target.closest("[data-explore-phone-close], button[data-phone-tab], a, select, input")) return;
+			if (!target.closest("[data-explore-sheet-toggle], .p-grip")) return;
+			const headRect = phoneHead!.getBoundingClientRect();
+			const rootRect = root.getBoundingClientRect();
+			sheetDrag = {
+				pointerId: event.pointerId,
+				startY: event.clientY,
+				startTop: headRect.top - rootRect.top,
+				moved: false,
+				startSnap: sheetSnap,
+			};
+		});
+		window.addEventListener("pointermove", (event) => {
+			if (!sheetDrag || event.pointerId !== sheetDrag.pointerId) return;
+			const dy = event.clientY - sheetDrag.startY;
+			if (!sheetDrag.moved && Math.abs(dy) < 6) return;
+			if (!sheetDrag.moved) {
+				sheetDrag.moved = true;
+				root.dataset.sheetDragging = "true";
+				try { phoneHead?.setPointerCapture(event.pointerId); } catch { /* pointer capture optional */ }
+			}
+			const top = Math.max(0, Math.min(peekTopPx(), sheetDrag.startTop + dy));
+			root.style.setProperty("--p-top", `${top.toFixed(1)}px`);
+			event.preventDefault();
+		});
+		const endDrag = (event?: PointerEvent) => {
+			if (!sheetDrag || (event && event.pointerId !== sheetDrag.pointerId)) return;
+			const drag = sheetDrag;
+			sheetDrag = null;
+			try { phoneHead?.releasePointerCapture(drag.pointerId); } catch { /* pointer capture optional */ }
+			if (!drag.moved) {
+				root.style.removeProperty("--p-top");
+				return;
+			}
+			const top = parseFloat(root.style.getPropertyValue("--p-top"));
+			delete root.dataset.sheetDragging;
+			root.style.removeProperty("--p-top");
+			applySheetSnap(Number.isFinite(top) ? snapForTop(top) : drag.startSnap, { announce: true });
+			dragSuppressClick = true;
+			window.clearTimeout(dragResetTimer);
+			dragResetTimer = window.setTimeout(() => { dragSuppressClick = false; }, 350);
+		};
+		window.addEventListener("pointerup", endDrag);
+		window.addEventListener("pointercancel", endDrag);
+		const storedCollapsed = readStorage<boolean>(SHEET_KEY, false) === true;
+		if (isNarrowPhone()) {
+			const attr = root.dataset.snap;
+			const initial: SheetSnap = storedCollapsed ? "peek" : attr === "peek" || attr === "full" || attr === "half" ? attr : "half";
+			applySheetSnap(initial, { persist: false });
+		} else {
+			setSheetCollapsed(storedCollapsed);
+		}
 	}
 	/* ---------- desktop side panel: collapse so the world can take the whole width ---------- */
 	const sideToggle = q<HTMLButtonElement>("[data-explore-side-toggle]");
@@ -1261,9 +1475,13 @@ export function initExplore() {
 	function updateSheetSummary(slug: string | null) {
 		if (!sheetSummary) return;
 		const home = slug ? payload.homes[slug] : null;
-		sheetSummary.textContent = home
-			? `${home.title} · ${home.priceDisplay}`
-			: es ? `${rowsCount()} de ${viewTotal()} listados` : `${rowsCount()} of ${viewTotal()} listings`;
+		if (home) {
+			sheetSummary.textContent = `${home.title} · ${home.priceDisplay}`;
+			return;
+		}
+		const total = viewTotal();
+		const count = new Intl.NumberFormat(es ? "es-MX" : "en-US").format(total);
+		sheetSummary.textContent = `${count} ${es ? "casas" : "homes"} · ${payload.cityName}`;
 	}
 	function rowsCount(): number {
 		return qa("[data-explore-row]").length;
@@ -1523,6 +1741,7 @@ export function initExplore() {
 	}
 	function updateLeader() {
 		if (compareViewActive()) { hideLeader("off"); return; }
+		if (isNarrowPhone() && (sheetSnap === "peek" || sheetSnap === "full")) { hideLeader("off"); return; }
 		const info = lastPin;
 		if (!currentSlug || !info || !info.visible || info.x === null || info.y === null) {
 			hideLeader("off");
@@ -1816,6 +2035,7 @@ export function initExplore() {
 
 	function applySelection(slug: string | null, options: { push?: boolean; fromPop?: boolean; restore?: Pose | null; revealRow?: boolean; revealDetail?: boolean } = {}) {
 		const valid = slug && payload.homes[slug] ? slug : null;
+		const previousSlug = currentSlug;
 		const changed = valid !== currentSlug;
 		if (changed && !options.fromPop && !options.push) {
 			// no-op
@@ -1877,15 +2097,27 @@ export function initExplore() {
 		} else if (!options.fromPop) {
 			pushHistoryState(valid);
 		}
+		let restorePreDetail: WorldCamera | null = null;
+		const narrowPhone = isNarrowPhone();
 		if (world && (changed || options.restore)) {
 			const home = valid ? payload.homes[valid] ?? null : null;
 			if (home?.outsideWorld) {
 				// Outside the packaged region: no pin and no camera move (never clamp to a corner).
 				try { world.update?.({ selection: null }); } catch { /* world owns selection */ }
+			} else if (narrowPhone && valid && !options.restore && changed && !options.fromPop) {
+				// Opening a home from the phone world/sheet: remember the peek pose so closing
+				// the detail returns to it, then frame the pin in the visible half above the sheet.
+				if (!previousSlug && !preDetailCamera) preDetailCamera = currentCamera();
+				if (!focusPhoneSelection(valid, { animate: !isReduced() })) syncWorldSelection(valid, { frame: true });
 			} else {
 				syncWorldSelection(valid, { frame: changed && !options.fromPop, restore: options.restore ?? null });
+				if (narrowPhone && !valid && !options.restore && changed && preDetailCamera) {
+					restorePreDetail = preDetailCamera;
+					preDetailCamera = null;
+				}
 			}
 		}
+		if (restorePreDetail && world) applyCameraNow(restorePreDetail);
 		if (options.restore) {
 			pose = options.restore;
 			liveRestore = options.restore;
@@ -1899,10 +2131,14 @@ export function initExplore() {
 			// Reveal the selected subject's detail instead of leaving it behind a collapsed panel.
 			if (valid) revealDetail({ focus: false });
 			if (isPhone() && valid) setPhoneTab("detail", { skipCameraEnter: true });
-			else if (isPhone() && !valid && phoneTab === "detail") setPhoneTab("browse", { restoreCamera: false });
-			if (sheetCollapsed) setSheetCollapsed(false);
-			// Keep the selected subject visible on small screens without jumping the whole page.
-			if (window.matchMedia("(max-width: 1023px)").matches && subjectEl) subjectEl.scrollIntoView({ block: "start", behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+			else if (isPhone() && !valid && phoneTab === "detail") setPhoneTab("browse", { restoreCamera: false, skipCameraEnter: true });
+			if (isNarrowPhone()) {
+				applySheetSnap("half");
+			} else {
+				if (sheetCollapsed) setSheetCollapsed(false);
+				// Keep the selected subject visible on small screens without jumping the whole page.
+				if (window.matchMedia("(max-width: 1023px)").matches && subjectEl) subjectEl.scrollIntoView({ block: "start", behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+			}
 		}
 		return changed;
 	}
@@ -1980,6 +2216,9 @@ export function initExplore() {
 			// scenery sectors to finish; the opening redirects into the strip now.
 			if (compareViewActive()) enterCompareCamera();
 			else if (picks.length >= 2 && !isPhone()) easeBrowsePicks();
+			if (isNarrowPhone() && currentSlug && phoneTab === "detail" && !compareViewActive()) {
+				window.setTimeout(() => { if (!root.classList.contains("is-opening")) fitNarrowSelectedInHalf(); }, 0);
+			}
 			scheduleCompareOverlay();
 		} else if (event.type === "opening-start") {
 			root.dataset.opening = "running";
@@ -1987,6 +2226,7 @@ export function initExplore() {
 		} else if (event.type === "opening-end") {
 			root.dataset.opening = "done";
 			root.classList.remove("is-opening");
+			fitNarrowSelectedInHalf();
 		} else if (event.type === "opening-phase") {
 			if (typeof event.phase === "string") root.dataset.openingPhase = event.phase;
 		} else if (event.type === "opening-redirect") {
@@ -2135,6 +2375,21 @@ export function initExplore() {
 			if (restoreForMount) mountOptions.restore = restoreForMount;
 			const handle = mountFn(container, mountOptions);
 			world = handle;
+			// Test/proof helpers and reduced-motion paths can call skipOpening, which snaps the
+			// runtime to its own rest pose after the narrow-phone detail framing was applied.
+			// Re-frame the selected listing above the half sheet right after that snap.
+			if (typeof handle.skipOpening === "function") {
+				const rawSkipOpening = handle.skipOpening.bind(handle);
+				handle.skipOpening = () => {
+					const result = rawSkipOpening();
+					if (isNarrowPhone() && currentSlug && phoneTab === "detail" && !compareViewActive()) {
+						window.setTimeout(() => {
+							if (currentSlug && phoneTab === "detail" && !compareViewActive()) fitNarrowSelectedInHalf();
+						}, 0);
+					}
+					return result;
+				};
+			}
 			(root as unknown as { __atlasWorld?: WorldHandle }).__atlasWorld = handle;
 			// ever the same frame as the runtime pins; the page only keeps the compare bus in step.
 			try { handle.setFrameHook?.(() => { if (compareOpen && picks.length > 0) updateCompareOverlay(); }); } catch { /* hook optional */ }
@@ -2259,7 +2514,10 @@ export function initExplore() {
 		if (phoneTabBtn) {
 			event.preventDefault();
 			const name = phoneTabBtn.dataset.phoneTab as "browse" | "detail" | "compare" | undefined;
-			if (name) setPhoneTab(name);
+			if (name) {
+				if (isNarrowPhone() && sheetSnap === "peek") applySheetSnap("half");
+				setPhoneTab(name);
+			}
 			return;
 		}
 		const compareAdd = target.closest<HTMLElement>("[data-compare-add]");
@@ -2606,10 +2864,12 @@ export function initExplore() {
 		}
 		if (currentSlug) {
 			applySelection(null, { push: true });
+			if (isNarrowPhone()) applySheetSnap("peek", { announce: true });
 			return true;
 		}
 		if (isPhone() && !sheetCollapsed) {
-			setSheetCollapsed(true, { announce: true });
+			if (isNarrowPhone()) applySheetSnap("peek", { announce: true });
+			else setSheetCollapsed(true, { announce: true });
 			return true;
 		}
 		return false;

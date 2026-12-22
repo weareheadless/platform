@@ -100,6 +100,7 @@ const railPicked = picks.map((slug) => payload.compareHomes[slug]?.title ?? slug
 	data-units={units}
 	data-depth={dashboard?.depth ?? "city"}
 	data-sheet="open"
+	data-snap="half"
 	data-compare={compareOpenInitially ? "open" : "closed"}
 	data-phone-tab={initialPhoneTab}
 	data-compare-count={picks.length}
@@ -187,7 +188,7 @@ const railPicked = picks.map((slug) => payload.compareHomes[slug]?.title ?? slug
 			<span class="p-grip" aria-hidden="true"><i></i></span>
 			<button class="ce__sheet-toggle" type="button" data-explore-sheet-toggle aria-expanded="true" aria-controls="ce-sheet-body" hidden>
 				<span class="ce__sheet-toggle-label" data-sheet-toggle-label>{es ? "Ocultar panel" : "Hide panel"}</span>
-				<span class="ce__sheet-summary ca-mono" data-sheet-summary>{selected ? `${selected.title} · ${selected.priceDisplay}` : es ? `${rows.length} de ${view.total} listados` : `${rows.length} of ${view.total} listings`}</span>
+				<span class="ce__sheet-summary ca-mono" data-sheet-summary>{selected ? `${selected.title} · ${selected.priceDisplay}` : es ? `${formatNumber(view.total, locale)} casas · ${cityName}` : `${formatNumber(view.total, locale)} homes · ${cityName}`}</span>
 				<span class="ce__sheet-chevron" aria-hidden="true"></span>
 			</button>
 			<div class="p-tabs" role="tablist" aria-label={es ? "Panel" : "Sheet"}>
