@@ -54,6 +54,22 @@ Exactly three HTTPS hosts are reachable: `www.wixapis.com`, `edge.wixapis.com` a
 refused by the catch-all, with one exception: Wix media hosts stay readable through public egress
 (`isWixHost`, `outbound.ts:965`; `isWixMediaHost`, `:974`).
 
+Wix API facts the connector relies on (from Wix's documentation, checked 2026-12):
+
+- **Auth.** A headless project is its own Wix app. Admin calls use its OAuth client
+  (`client_credentials`): the token lives 4 h (`expires_in: 14400`) and is minted again with the
+  same call; there is no refresh token. A client belongs to exactly one project, so the credential
+  is per site, never platform-wide. A site-restricted API key is the alternative. A deleted
+  client, a regenerated secret or a deleted project shows as 401/403 on the next call.
+- **CMS.** Query `POST /wix-data/v2/items/query`; create `POST /wix-data/v2/items`; update
+  `PATCH /wix-data/v2/items/{id}`; publish and unpublish `POST /wix-data/v2/items/publish` and
+  `/unpublish`, only where the collection has the Draft Items plugin. Blog posts go through the
+  Blog API (`/blog/v3/posts`), with an author `memberId`. Media: `POST /site-media/v1/files/import`
+  or `generate-upload-url` + `PUT`. Item SEO: `PATCH /promote/seo/v1/item-seo-tags/{itemType}/{itemId}`
+  with the full tag set.
+- **No API.** Wix has no site-revision API and no publish API for a headless front: page copy,
+  static page titles and routes are code, released from the container (`wix publish`).
+
 ## Cloudflare
 
 Worker-hosted sites publish with `wrangler deploy` and read D1 through the API. Only the wrangler

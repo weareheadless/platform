@@ -19,8 +19,7 @@ import { seedTenant, testDatabase } from "./fixtures/fake-d1";
  * can be right by the fixture agreeing with the stub.
  *
  * Nothing is pushed anywhere, nothing is dispatched, and no customer repository is touched: the
- * repository is a scratch directory, which is what `docs/WORKSPACE-EDITING-IMPLEMENTATION-PLAN.md`
- * asks this slice be proved on.
+ * repository is a scratch directory.
  */
 
 const REVISION = "rev-0123456789abcdef";

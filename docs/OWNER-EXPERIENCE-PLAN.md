@@ -24,7 +24,7 @@ Use the same business, same records and same permissions throughout these journe
 
 ## 2. Attention rules — implement before styling
 
-**Phase 0 dependency gate:** use [Work, handoffs and clocks](WORK-HANDOFFS.md) before connecting actions or counting tasks. Prove who claimed each request, which clock is active, which record confirms delivery and what happens when a source is stale. A saved schedule is not evidence that work will run.
+**Phase 0 dependency gate:** before connecting actions or counting tasks, prove who claimed each request, which clock is active, which record confirms delivery and what happens when a source is stale. A saved schedule is not evidence that work will run.
 
 The pipeline is **observation → interpretation → proposal → review → release → measured result**. These are linked records, not a mandatory sequence. A news story can stop at observation. A proposal can exist without a draft. A published change can have no measurable result yet.
 

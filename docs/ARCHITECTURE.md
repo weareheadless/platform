@@ -3,8 +3,7 @@
 Revised 2026-12-16. This is the current, authoritative map: every component, every path between
 components, how credentials work, and how a tenant's workspace container reaches the platform.
 Evidence (file:line) for the "today" state was gathered read-only on 2026-12-16; the target is what
-the work below must make true. `TARGET-ARCHITECTURE.md` (shapes and cadence) still holds;
-`INVENTORY-2026-12-10.md` is superseded where it disagrees with this file.
+the work below must make true.
 
 ## What this is for
 

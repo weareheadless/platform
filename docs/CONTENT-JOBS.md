@@ -233,7 +233,8 @@ adapter is a double.
 
 ## Before anything may be scheduled, deployed, spent or published
 
-1. Agree the SPEC amendment (`docs/spec-amendment-content-jobs.md`) with the SPEC owner.
+1. Keep the orchestration as `docs/SPEC.md` specifies it (§7.8, §8.6); a change goes through the
+   SPEC owner.
 2. Ship Editorial's `collection_entry` deliverable and its `platform` approval value, and the
    provider's `collection_entry` purpose (one branch each), before claiming either lane works.
 3. Implement and verify one real draft destination (CMS create/update/read-back) on a disposable
