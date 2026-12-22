@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { DraftGateway, DraftView } from "@/lib/site-pending";
-import { applyPending, holdDrafts, readPending } from "@/lib/site-pending";
+import { applyPending, createPending, readPending } from "@/lib/site-pending";
 import { seedTenant, testDatabase } from "./fixtures/fake-d1";
 
 /**
@@ -50,40 +50,41 @@ const newPage: DraftView = {
   title: "Spring offers",
 };
 
+/** A recorded publish of one draft, in the shape turns used to hold before drafts stopped being held. */
+function held(database: Parameters<typeof createPending>[0], id: string, expectRevisions?: Record<string, string | null>) {
+  return createPending(database, site, "A change.", [{ tool: "publish_draft", args: { collection: "pages", id }, swaps: [], ...(expectRevisions ? { expect: expectRevisions } : {}) }], "webmaster");
+}
+
 describe("approving a held change on a site we host", () => {
   it("refuses a change held without knowing what is live", async () => {
     const { database } = world();
     const { fake, published } = gateway({});
-    const held = await holdDrafts(database, site, [{ collection: "pages", id: "home" }], "webmaster", "A change.", fake);
-    // Still recorded, so the drafts are never published without the owner.
-    expect(held?.calls[0]?.expect).toBeUndefined();
+    const row = await held(database, "home");
 
-    await expect(applyPending(database, site, held!.id, "owner", fake)).rejects.toThrow(/could not be read/);
+    await expect(applyPending(database, site, row.id, "owner", fake)).rejects.toThrow(/could not be read/);
     expect(published).toEqual([]);
     // Left pending, so she can still discard it rather than being shown an applied change.
-    expect((await readPending(database, held!.id))?.status).toBe("pending");
+    expect((await readPending(database, row.id))?.status).toBe("pending");
   });
 
   it("approves a new entry, whose live revision is known to be nothing", async () => {
     const { database } = world();
     const { fake, published } = gateway({ "pages/spring": newPage });
-    const held = await holdDrafts(database, site, [{ collection: "pages", id: "spring" }], "webmaster", "A new page.", fake);
-    expect(held?.calls[0]?.expect).toEqual({ live_revision: null, draft_revision: "rev-1" });
+    const row = await held(database, "spring", { live_revision: null, draft_revision: "rev-1" });
 
-    await applyPending(database, site, held!.id, "owner", fake);
+    await applyPending(database, site, row.id, "owner", fake);
     expect(published).toEqual(["pages/spring"]);
-    expect((await readPending(database, held!.id))?.status).toBe("applied");
+    expect((await readPending(database, row.id))?.status).toBe("applied");
   });
 
   it("refuses the same new entry once it is live and has moved", async () => {
     const { database } = world();
-    const { fake } = gateway({ "pages/spring": newPage });
-    const held = await holdDrafts(database, site, [{ collection: "pages", id: "spring" }], "webmaster", "A new page.", fake);
+    const row = await held(database, "spring", { live_revision: null, draft_revision: "rev-1" });
 
     // Published by somebody else since it was prepared: null is no longer what is live.
     const moved = gateway({ "pages/spring": { ...newPage, live: newPage.draft, liveRevision: "rev-9", draftRevision: "rev-2" } });
-    await expect(applyPending(database, site, held!.id, "owner", moved.fake)).rejects.toThrow(/changed since this was prepared/);
+    await expect(applyPending(database, site, row.id, "owner", moved.fake)).rejects.toThrow(/changed since this was prepared/);
     expect(moved.published).toEqual([]);
-    expect((await readPending(database, held!.id))?.status).toBe("stale");
+    expect((await readPending(database, row.id))?.status).toBe("stale");
   });
 });

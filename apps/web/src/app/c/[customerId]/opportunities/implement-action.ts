@@ -29,12 +29,12 @@ function noSiteReason(pageUrl: string | null | undefined): string {
   }
 }
 
-/** Whether the turn attached a held change card (a pending change waiting for approval). */
+/** Whether the turn left a change waiting for the owner: a draft to publish, or a held change. */
 function hasPendingCard(cardsJson: string | null | undefined): boolean {
   if (!cardsJson) return false;
   try {
     const cards = JSON.parse(cardsJson) as unknown;
-    return Array.isArray(cards) && cards.some((card) => Boolean(card) && typeof card === "object" && (card as { kind?: unknown }).kind === "pending");
+    return Array.isArray(cards) && cards.some((card) => Boolean(card) && typeof card === "object" && ["pending", "draft"].includes(String((card as { kind?: unknown }).kind)));
   } catch {
     return false;
   }
@@ -216,9 +216,9 @@ export async function implementIdeaAction(customerId: string, opportunityId: str
   if (asked?.id) await database.prepare("UPDATE idea_runs SET message_id = ?1 WHERE id = ?2").bind(asked.id, runId).run();
 
   // A turn that changed nothing saved nothing: whatever it replied, the site was not touched.
-  // A held change is not a failure: it is recorded as a pending change and its message carries a
-  // pending card, with no snapshot because nothing went live. Only when there is neither a
-  // snapshot (a publish) nor a held pending change did the turn really change nothing.
+  // A draft or a held change is not a failure: its message carries a draft or pending card, with no
+  // snapshot because nothing went live. Only when there is neither a snapshot (a publish) nor such
+  // a card did the turn really change nothing.
   const reply = await first<{ body: string; snapshot_id: string | null; cards_json: string | null }>(
     database
       .prepare("SELECT body, snapshot_id, cards_json FROM chat_messages WHERE site_id = ?1 AND role = 'assistant' AND created_at >= ?2 ORDER BY rowid DESC LIMIT 1")
@@ -241,7 +241,7 @@ export async function implementIdeaAction(customerId: string, opportunityId: str
         siteId: site.id,
         kind: "sent",
         verdict: "awaiting approval",
-        detail: `Prepared for your approval: ${said}`,
+        detail: `Ready for you to publish: ${said}`,
         instruction: check.instruction,
         messageId: asked?.id ?? null,
         model: check.model,
@@ -250,7 +250,7 @@ export async function implementIdeaAction(customerId: string, opportunityId: str
         database,
         runId,
         "awaiting-approval",
-        "The change is ready and waits for your approval. Nothing is live until you approve it.",
+        "The change is ready as a draft. Nothing is live until you publish it in Content.",
         0,
       );
       revalidatePath(ideaPath(customerId, opportunityId));

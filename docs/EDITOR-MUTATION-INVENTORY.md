@@ -24,6 +24,14 @@ the publish control. This closes entry 17's incomplete checks, entry 19 and G1.3
 G2.2 for the removed actions, G2.5 for the idea path, and G3; the rest of this file
 describes the baseline.
 
+S9 status (22 December 2026; supersedes entries 1–2 and the menu-hold entries): a chat
+turn no longer holds anything. Its CMS writes stay drafts that the owner publishes in
+Content (`turn-drafts.test.ts`). Menu writes are refused because menus are code
+(`menu-is-code.test.ts`). `holdDrafts`, `holdMenuWrite` and `freezeHeldReview` are gone.
+The approval path for `pending_changes` rows recorded earlier (`applyPending`,
+`withdrawPending`) stays until S10. Turns made on a connected Wix site still hold through
+the connector's `onHold`.
+
 ## How to read an entry
 
 Each entry states the **trigger** (who or what starts it), the **write** (file:line),

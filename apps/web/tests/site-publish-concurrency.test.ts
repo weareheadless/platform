@@ -1027,7 +1027,7 @@ describe("conditional snapshot restore", () => {
 });
 
 describe("a webmaster turn never publishes directly", () => {
-  it("holds the touched entry as a pending change and sends no publish, even when called with an explicit first build", async () => {
+  it("leaves the touched entry as a draft: no publish and no pending change", async () => {
     const { database, sqlite } = world();
     sqlite
       .prepare("INSERT INTO chat_messages (id, site_id, role, body, author, created_at) VALUES ('asked', 'site-a', 'user', 'Update the page.', 'owner', '2026-12-14T00:00:00Z')")
@@ -1077,21 +1077,9 @@ describe("a webmaster turn never publishes directly", () => {
 
     await finishTurn(database, siteRow, {} as never, turn, "Updated the page.", "owner", Promise.resolve(null), "asked");
 
-    // No direct publish: the turn records the owner's approval instead.
+    // No direct publish and nothing held: the draft is the owner's to publish in Content.
     expect(state.calls.filter((call) => call.path.endsWith("/publish"))).toEqual([]);
     expect(sqlite.prepare("SELECT action, live_after FROM site_publishes").all()).toEqual([]);
-    const pending = sqlite.prepare("SELECT id, status, calls_json FROM pending_changes").get() as {
-      id: string;
-      status: string;
-      calls_json: string;
-    };
-    expect(pending.status).toBe("pending");
-    expect(JSON.parse(pending.calls_json)).toMatchObject([
-      {
-        tool: "publish_draft",
-        args: { collection: "pages", id: "home", title: "New" },
-        expect: { live_revision: "live-1", draft_revision: "draft-1" },
-      },
-    ]);
+    expect(sqlite.prepare("SELECT COUNT(*) AS n FROM pending_changes").get()).toEqual({ n: 0 });
   });
 });

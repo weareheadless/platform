@@ -363,7 +363,7 @@ describe("implementing an idea on the site that serves it", () => {
     expect(sqlite.prepare("SELECT status FROM sites WHERE id = 'site-own'").get()).toEqual({ status: "ready" });
   });
 
-  it("reports a held pending change as awaiting approval instead of failed", async () => {
+  it("reports a draft left for the owner as awaiting approval instead of failed", async () => {
     const { database, sqlite } = siteWorld([
       { id: "site-own", url: "https://ideas.example.test", createdAt: "2026-01-01T00:00:00Z" },
     ]);
@@ -374,25 +374,20 @@ describe("implementing an idea on the site that serves it", () => {
       sqlite
         .prepare("INSERT INTO chat_messages (id, site_id, role, body, cards_json, author, created_at, snapshot_id) VALUES ('asked-1', 'site-own', 'user', ?, NULL, 'owner', ?, NULL)")
         .run(acceptedCheck.instruction, now);
-      sqlite
-        .prepare(
-          "INSERT INTO pending_changes (id, site_id, customer_id, message, calls_json, status, author, created_at) VALUES ('pending-1', 'site-own', 'tenant-a', 'Add a short block about hosting.', '[]', 'pending', 'owner', ?)",
-        )
-        .run(now);
       const cards = JSON.stringify([
         {
-          collection: "content",
-          id: "pending-1",
-          title: "Add a short block about hosting.",
-          previewUrl: "/c/tenant-a/preview/pending-1",
-          status: "awaiting approval",
-          href: "/c/tenant-a/preview/pending-1",
-          kind: "pending",
+          collection: "pages",
+          id: "home",
+          title: "Home",
+          previewUrl: null,
+          status: "draft",
+          href: "/c/tenant-a/site/site-own/cms",
+          kind: "draft",
         },
       ]);
       sqlite
         .prepare(
-          "INSERT INTO chat_messages (id, site_id, role, body, cards_json, author, created_at, snapshot_id) VALUES ('answer-1', 'site-own', 'assistant', 'Your change is ready for approval.', ?, 'owner', ?, NULL)",
+          "INSERT INTO chat_messages (id, site_id, role, body, cards_json, author, created_at, snapshot_id) VALUES ('answer-1', 'site-own', 'assistant', 'Your draft is ready to publish in Content.', ?, 'owner', ?, NULL)",
         )
         .run(cards, now);
     });
@@ -410,7 +405,7 @@ describe("implementing an idea on the site that serves it", () => {
     expect(run.verdict).not.toBe("failed");
     expect(run.status).toBe("awaiting-approval");
     expect(run.message_id).toBe("asked-1");
-    expect(sqlite.prepare("SELECT status FROM pending_changes WHERE id = 'pending-1'").get()).toEqual({ status: "pending" });
+    expect(sqlite.prepare("SELECT COUNT(*) AS n FROM pending_changes").get()).toEqual({ n: 0 });
     const step = sqlite.prepare("SELECT kind, verdict, detail FROM autopilot_steps").get() as {
       kind: string;
       verdict: string;
@@ -418,7 +413,7 @@ describe("implementing an idea on the site that serves it", () => {
     };
     expect(step.kind).toBe("sent");
     expect(step.verdict).toBe("awaiting approval");
-    expect(step.detail).toMatch(/prepared for your approval/i);
+    expect(step.detail).toMatch(/ready for you to publish/i);
   });
 
   it("still reports a failure when the turn saved neither a snapshot nor a held change", async () => {

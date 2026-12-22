@@ -4,11 +4,9 @@ import type { EntryView } from "@/lib/site-publish";
 import { seedTenant, testDatabase } from "./fixtures/fake-d1";
 
 /**
- * An ordinary chat turn that changes a menu is a held change, not a live write.
- *
- * The turn used to reach the site's connector directly for `menu_set_items`/`menu_update`:
- * both were in `WEBMASTER_TOOLS` but neither was held, so a chat turn changed the owner's
- * navigation before she had seen it while the equivalent page edit waited for approval.
+ * Menus are the site's code (SITE-STANDARD rules 1 and 2): a chat turn's menu write is refused,
+ * never sent to the site and never held for an approval press. A menu change already held before
+ * that can still be refused at approval once the menu moved.
  *
  * These tests drive `webmasterTurn`, the entry point the chat uses, with a recording connector,
  * so the write path itself is what fails — not a hand-called connector or a hand-built turn.
@@ -201,62 +199,10 @@ beforeEach(() => {
 });
 
 describe("a menu write from an ordinary chat turn", () => {
-  it("is held, and the owner's approval is what performs it", async () => {
-    const { database } = world();
-    const { webmasterTurn } = await import("@/lib/webmaster");
-    const { applyPending, describeCalls, readPending } = await import("@/lib/site-pending");
-    const { latestPending } = await import("@/lib/site-pending");
-    const { readChange } = await import("@/lib/change-view");
-
-    await webmasterTurn(database, site, "Add a Shop link to the top menu.", "owner");
-
-    // The site's own connector never received the write; only the read that prepared it.
-    expect(state.calls.filter((call) => call.name === "menu_set_items" || call.name === "menu_update")).toEqual([]);
-    expect(state.calls.some((call) => call.name === "menu_get")).toBe(true);
-
-    const pending = await latestPending(database, "site-a");
-    expect(pending).not.toBeNull();
-    expect(pending?.status).toBe("pending");
-    expect(pending?.calls).toMatchObject([
-      {
-        tool: "menu_set_items",
-        args: { name: "primary" },
-        expect: {
-          items: [
-            { label: "Home", type: "custom", customUrl: "/", parentIndex: null },
-            { label: "About", type: "custom", customUrl: "/about", parentIndex: null },
-          ],
-        },
-      },
-    ]);
-
-    // The result names the menu and the item it would add, before anything is live.
-    expect(describeCalls(pending!.calls)).toContain("primary");
-    expect(describeCalls(pending!.calls)).toContain("Shop");
-    const shown = await readChange(database, pending!.id);
-    expect(shown?.edits).toContainEqual(expect.objectContaining({ after: "Shop" }));
-
-    // The owner approves it: the menu call is replayed, in order, against a menu that still
-    // matches what she was shown.
-    const applied: { tool: string; args: Record<string, unknown> }[] = [];
-    const menus = {
-      read: async () => currentMenu,
-      apply: async (_database: unknown, _site: unknown, tool: string, args: Record<string, unknown>) => {
-        applied.push({ tool, args });
-      },
-    };
-    await applyPending(database, site, pending!.id, "owner", undefined, menus as never);
-
-    expect(state.calls.filter((call) => call.name === "menu_set_items")).toEqual([]);
-    expect(applied).toMatchObject([{ tool: "menu_set_items", args: { name: "primary" } }]);
-    expect((await readPending(database, pending!.id))?.status).toBe("applied");
-  });
-
-  it("refuses before the site is written when the menu cannot be read", async () => {
+  it("is refused: nothing reaches the site and nothing is held", async () => {
     const { database } = world();
     const { webmasterTurn } = await import("@/lib/webmaster");
     const { latestPending } = await import("@/lib/site-pending");
-    state.unreadableMenu = true;
 
     await webmasterTurn(database, site, "Add a Shop link to the top menu.", "owner");
 
@@ -301,112 +247,17 @@ describe("a menu write from an ordinary chat turn", () => {
 });
 
 describe("one turn with both a draft edit and a menu write", () => {
-  it("records both in one pending change and writes nothing live", async () => {
-    const { database, sqlite } = world();
-    state.mixed = true;
+  it("keeps the draft edit as a draft, refuses the menu write, and holds nothing", async () => {
+    const { database } = world();
     const { webmasterTurn } = await import("@/lib/webmaster");
     const { latestPending } = await import("@/lib/site-pending");
+    state.mixed = true;
 
-    await webmasterTurn(database, site, "Shorten the headline and add a Shop link to the menu.", "owner");
+    await webmasterTurn(database, site, "Shorten the headline and add a Shop link.", "owner");
 
-    // Neither the menu write nor any live publish reached the site.
+    expect(state.calls.some((call) => call.name === "content_update")).toBe(true);
     expect(state.calls.filter((call) => call.name === "menu_set_items" || call.name === "menu_update")).toEqual([]);
     expect(state.published).toEqual([]);
-    expect(state.calls.some((call) => call.name === "menu_get")).toBe(true);
-
-    // Exactly one change is waiting, holding both the draft publish and the menu write.
-    expect(sqlite.prepare("SELECT COUNT(*) AS n FROM pending_changes").get()).toMatchObject({ n: 1 });
-    const pending = await latestPending(database, "site-a");
-    expect(pending?.status).toBe("pending");
-    expect(pending?.calls).toHaveLength(2);
-    expect(pending?.calls).toMatchObject([
-      {
-        tool: "publish_draft",
-        args: { collection: "pages", id: "home", title: "Home" },
-        expect: { live_revision: "rev-1", draft_revision: "rev-2" },
-      },
-      {
-        tool: "menu_set_items",
-        args: { name: "primary" },
-        expect: {
-          items: [
-            { label: "Home", type: "custom", customUrl: "/", parentIndex: null },
-            { label: "About", type: "custom", customUrl: "/about", parentIndex: null },
-          ],
-        },
-      },
-    ]);
-  });
-
-  it("publishes the draft and applies the menu under one approval", async () => {
-    const { database } = world();
-    state.mixed = true;
-    const { webmasterTurn } = await import("@/lib/webmaster");
-    const { applyPending, latestPending, readPending } = await import("@/lib/site-pending");
-
-    await webmasterTurn(database, site, "Shorten the headline and add a Shop link to the menu.", "owner");
-    const pending = await latestPending(database, "site-a");
-    expect(pending).not.toBeNull();
-
-    const published: string[] = [];
-    const drafts = {
-      view: async () => pageView,
-      publish: async (_database: unknown, _site: unknown, collection: string, id: string) => {
-        published.push(`${collection}/${id}`);
-      },
-      discard: async () => undefined,
-    };
-    const applied: { tool: string; args: Record<string, unknown> }[] = [];
-    const menus = {
-      read: async () => currentMenu,
-      apply: async (_database: unknown, _site: unknown, tool: string, args: Record<string, unknown>) => {
-        applied.push({ tool, args });
-      },
-    };
-
-    await applyPending(database, site, pending!.id, "owner", drafts as never, menus as never);
-
-    expect(published).toEqual(["pages/home"]);
-    expect(applied).toMatchObject([{ tool: "menu_set_items", args: { name: "primary" } }]);
-    expect(state.published).toEqual([]);
-    expect((await readPending(database, pending!.id))?.status).toBe("applied");
-  });
-
-  it("refuses the whole mixed change once the menu moved, before any publish happens", async () => {
-    const { database } = world();
-    state.mixed = true;
-    const { webmasterTurn } = await import("@/lib/webmaster");
-    const { applyPending, latestPending, readPending } = await import("@/lib/site-pending");
-
-    await webmasterTurn(database, site, "Shorten the headline and add a Shop link to the menu.", "owner");
-    const pending = await latestPending(database, "site-a");
-    expect(pending).not.toBeNull();
-
-    const published: string[] = [];
-    const drafts = {
-      view: async () => pageView,
-      publish: async (_database: unknown, _site: unknown, collection: string, id: string) => {
-        published.push(`${collection}/${id}`);
-      },
-      discard: async () => undefined,
-    };
-    const applied: { tool: string; args: Record<string, unknown> }[] = [];
-    const menus = {
-      read: async () => ({
-        ...currentMenu,
-        items: [{ ...currentMenu.items[0], label: "Start" }, currentMenu.items[1]],
-      }),
-      apply: async (_database: unknown, _site: unknown, tool: string, args: Record<string, unknown>) => {
-        applied.push({ tool, args });
-      },
-    };
-
-    await expect(applyPending(database, site, pending!.id, "owner", drafts as never, menus as never)).rejects.toThrow(
-      /changed since this was prepared/,
-    );
-    expect(published).toEqual([]);
-    expect(applied).toEqual([]);
-    expect(state.published).toEqual([]);
-    expect((await readPending(database, pending!.id))?.status).toBe("stale");
+    expect(await latestPending(database, "site-a")).toBeNull();
   });
 });

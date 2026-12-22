@@ -44,22 +44,6 @@ export class PendingApplyError extends Error {
   }
 }
 
-/**
- * A touched entry was already live when the turn ended. The assistant made it live before the
- * owner saw it (for example a create sent with status "published"), so there is no draft to
- * hold and approving nothing would hide it. The hold fails loudly instead.
- */
-export class AlreadyLiveError extends Error {
-  readonly collection: string;
-  readonly id: string;
-  constructor(collection: string, id: string) {
-    super(`${collection}/${id} is already live before the owner approved it, so it cannot be held for approval. Nothing was published by this hold.`);
-    this.name = "AlreadyLiveError";
-    this.collection = collection;
-    this.id = id;
-  }
-}
-
 const errorMessage = (error: unknown): string =>
   error instanceof Error ? error.message : typeof error === "string" ? error : "unknown error";
 
@@ -281,140 +265,6 @@ export const defaultMenuGateway: MenuGateway = {
   },
 };
 
-/** Keys that say where an entry is, never what it says. */
-const NOT_WORDS = /^_|^(id|slug|status|createdAt|updatedAt|publishedAt|publishedBy|author|revision)$/;
-
-/** Every string in an entry, by the path that reaches it. */
-function words(value: unknown, at = "", out = new Map<string, string>()): Map<string, string> {
-  if (typeof value === "string") {
-    out.set(at, value);
-    return out;
-  }
-  if (Array.isArray(value)) {
-    value.forEach((child, index) => words(child, `${at}[${index}]`, out));
-    return out;
-  }
-  if (value && typeof value === "object") {
-    for (const [key, child] of Object.entries(value as Record<string, unknown>)) {
-      if (NOT_WORDS.test(key)) continue;
-      words(child, at ? `${at}.${key}` : key, out);
-    }
-  }
-  return out;
-}
-
-const leaf = (at: string): string => {
-  const last = at.split(".").at(-1) ?? at;
-  return last.replace(/\[\d+\]$/, "").replace(/_\d+$/, "");
-};
-
-const short = (text: string, cap = 140): string => (text.length > cap ? `${text.slice(0, cap - 1)}…` : text);
-
-/** Whether a string is worth substituting in a page: words a visitor reads, not a URL or a date. */
-function substitutable(text: string): boolean {
-  return text.trim().length >= 6 && !/^(https?:|\/|#|data:|mailto:)/i.test(text) && !/^\d{4}-\d{2}-\d{2}/.test(text);
-}
-
-/**
- * What the owner would see: the words the live page shows now and what the draft says instead.
- * The sketch is a substitution on the page the site serves today, so only words that are both on
- * that page and changed are drawn; everything else is listed underneath.
- */
-export function draftEdits(view: DraftView): {
-  swaps: HeldCall["swaps"];
-  edits: NonNullable<HeldCall["edits"]>;
-} {
-  const now = words(view.live);
-  const next = words(view.draft);
-  const edits: NonNullable<HeldCall["edits"]> = [];
-  /* The same words going to two different values would draw a guess: substituting one of them
-     everywhere would put the wrong words in the other place too. So a find is only drawn when
-     every place it occurs goes to the same replacement. */
-  const targets = new Map<string, Set<string>>();
-  for (const [at, before] of now) {
-    const after = next.get(at);
-    if (typeof after !== "string" || after === before) continue;
-    edits.push({ label: leaf(at), before: short(before), after: short(after) });
-    if (!substitutable(before)) continue;
-    const seen = targets.get(before) ?? new Set<string>();
-    seen.add(after);
-    targets.set(before, seen);
-  }
-  const swaps: HeldCall["swaps"] = [...targets]
-    .filter(([, replacements]) => replacements.size === 1)
-    .slice(0, 12)
-    .map(([find, replacements]) => ({ find, replace: [...replacements][0]!, all: true }));
-  if (!edits.length) {
-    edits.push({
-      label: String(view.title ?? "the page"),
-      before: view.live ? "the page as it is now" : "not on the site",
-      after: view.draft ? "the page with your change" : "removed",
-    });
-  }
-  return { swaps, edits: edits.slice(0, 8) };
-}
-
-/**
- * Hold this turn's drafts as one change for the owner.
- *
- * Every entry the turn touched is a draft waiting to be published. Nothing is sent to the live
- * site: the record names the entry, what it would change, and the two revisions it was prepared
- * from, so approving it publishes exactly that version and refuses if either has moved.
- */
-export async function holdDrafts(
-  database: D1Database,
-  site: SiteRow,
-  entries: { collection: string; id: string }[],
-  author: string | null,
-  message: string | null = null,
-  gateway: DraftGateway = defaultDraftGateway,
-  /** Other held calls from the same turn (menu writes), approved together with the drafts. */
-  extraCalls: HeldCall[] = [],
-): Promise<PendingChange | null> {
-  const calls: HeldCall[] = [];
-  for (const entry of entries) {
-    let view: DraftView;
-    try {
-      view = await gateway.view(database, site, entry.collection, entry.id);
-    } catch (error) {
-      /* The draft exists whether or not it can be read right now. Record the publish without a
-         check rather than publish it to the live site without the owner: that is the rule. The
-         absent `expect` is what says its revisions are unknown, and applyDrafts refuses it — an
-         approval that cannot be checked against the site is not an approval. */
-      console.warn(`[pending] ${site.id} could not read ${entry.collection}/${entry.id}`, error);
-      calls.push({
-        tool: "publish_draft",
-        args: { collection: entry.collection, id: entry.id, title: entry.id },
-        swaps: [],
-      });
-      continue;
-    }
-    // A touched entry that is already live with no separate draft waiting was put there before
-    // approval (the status bypass that leaked superincompetence's /chat): failing loudly stops
-    // the turn from pretending it only has to be approved. A never-published entry created
-    // without a staged revision (liveRevision and draftRevision both null) is still a holdable
-    // draft: approving it publishes the row's content as its starting revision.
-    if (view.liveRevision && (!view.draftRevision || view.draftRevision === view.liveRevision)) {
-      throw new AlreadyLiveError(entry.collection, entry.id);
-    }
-    if (!view.liveRevision && !view.draftRevision && !view.draft) {
-      throw new Error(`${entry.collection}/${entry.id} has no draft waiting to approve, so there is nothing to hold.`);
-    }
-    const title = view.title ?? entry.id;
-    const { swaps, edits } = draftEdits(view);
-    calls.push({
-      tool: "publish_draft",
-      args: { collection: entry.collection, id: entry.id, title },
-      swaps,
-      edits,
-      expect: { live_revision: view.liveRevision, draft_revision: view.draftRevision },
-    });
-  }
-  calls.push(...extraCalls);
-  if (!calls.length) return null;
-  return createPending(database, site, message ?? describeCalls(calls), calls, author);
-}
-
 /**
  * Reconcile one call whose earlier attempt had an unknown outcome, using the draft/menu view.
  *
@@ -487,7 +337,7 @@ export async function applyDrafts(
     /* Check the whole batch before any write: one call that cannot be checked is not an approval
        for the others. The absence of an `expect` block is the mark of a hold taken while the value
        could not be read — a new entry is not this case, because its empty block records that
-       nothing existed to check (see holdDrafts and the Wix hold in site-connector). */
+       nothing existed to check (see the Wix hold in site-connector). */
     for (let index = 0; index < change.calls.length; index += 1) {
       const call = change.calls[index]!;
       if (completed.has(index)) continue;

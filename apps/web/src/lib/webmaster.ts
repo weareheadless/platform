@@ -39,7 +39,7 @@ import { readRevision, shortIdentity, type PreviewRevision } from "./preview-rev
 import { currentReviewForChange, freezeReview, recordFailedReview, restoreReviewContent, settleReview, type SiteReview } from "./site-reviews";
 import { buildReviewContent } from "./review-content";
 import { workingLine } from "./working-lines";
-import { AlreadyLiveError, createPending, describeCalls, holdDrafts, menuStateForWrite } from "./site-pending";
+import { createPending, describeCalls } from "./site-pending";
 import { firstSentence } from "./site-history";
 import { connectorFor, type Connector, type HeldCall } from "./site-connector";
 import { ensurePlatformWorkspace } from "./site-repo";
@@ -63,8 +63,6 @@ export const WEBMASTER_TOOLS = new Set([
   "search",
   "menu_list",
   "menu_get",
-  "menu_set_items",
-  "menu_update",
   "settings_get",
   "revision_list",
   "taxonomy_list",
@@ -166,10 +164,10 @@ Rules:
 - After changing something, say in one or two sentences what you changed; the owner sees it on their site next to the chat.`;
 
 /**
- * Said where a first build's change is held for the owner's approval, like every other turn.
- * It used to say the site went live as it was written; every agent turn now holds.
+ * Said on a first build that writes the CMS: what it writes are drafts, and the owner publishes
+ * them in Content (ARCHITECTURE rule 8). Nothing is held for an approval press.
  */
-const FIRST_BUILD_HOLD_NOTE = " Don't tell them to preview or publish: there is nothing to press. Your changes do not go live when you finish: they are saved as one change the owner looks at and approves. Say what you wrote and that it is ready for her to look at and approve; never say it is live or done.";
+const FIRST_BUILD_HOLD_NOTE = " Your changes do not go live when you finish: they are saved as drafts, and the owner publishes them in Content when she is happy with them. Say what you wrote and that the drafts are ready for her to publish in Content; never say it is live or done.";
 
 /** The base prompt for a site that is not ours: its pages are code in its own repository. */
 const SYSTEM_CONNECTED = `You are the webmaster of a small business website, and you talk with its owner, who is not technical.
@@ -205,7 +203,7 @@ export type Card = {
   status: string | null;
   /** Where the owner can look at it. A proposal opens its sketch; a change opens its page. */
   href?: string | null;
-  kind?: "content" | "proposal" | "pending";
+  kind?: "content" | "proposal" | "pending" | "draft";
 };
 /** snapshot_id: the whole site saved just before this turn's changes went live (Undo restores it). */
 export type StoredMessage = {
@@ -818,81 +816,13 @@ function checkDeadline(turn: Turn, what: string) {
   if (Date.now() >= turn.deadline) throw new TurnTimeout(`${what} was stopped at the end of this turn's time`);
 }
 
-/** The two writes that change the owner's live menus directly; both are held on an ordinary turn. */
-const MENU_WRITES = new Set(["menu_set_items", "menu_update"]);
-
 /**
- * Hold a menu write for the owner, the way a draft is held.
- *
- * The engine's `menu_set_items`/`menu_update` have no draft revision: they replace the live menu
- * in place, so a chat turn used to change the owner's navigation before she had seen it while the
- * equivalent page edit waited for approval. Here the menu is read once (the values the call would
- * replace), the call is recorded with those values, and nothing is sent.
- *
- * The read is also the refusal: a menu that cannot be read now cannot be shown or checked, so the
- * call fails before the site is touched. The model reads the refusal as the tool result.
+ * The engine's menu writes. Menus are the site's code (SITE-STANDARD rules 1 and 2), so a menu
+ * change is a code edit, never a CMS write: the call is refused before the site is touched.
  */
-async function holdMenuWrite(turn: Turn, name: "menu_set_items" | "menu_update", args: Record<string, unknown>): Promise<string> {
-  const menuName = typeof args.name === "string" ? args.name.trim() : "";
-  if (!menuName) throw new Error("A menu change needs the menu's name, so nothing was changed.");
-  const locale = args.locale;
-  let current: { label?: unknown; items?: unknown };
-  try {
-    current = JSON.parse(
-      await turn.connector.call("menu_get", { name: menuName, ...(locale ? { locale } : {}) }),
-    ) as { label?: unknown; items?: unknown };
-  } catch (error) {
-    console.error(`[webmaster] ${turn.site.id} could not read menu ${menuName} to hold its change`, error);
-    throw new Error("I couldn't read that menu just now, so I haven't changed it. Ask me again in a moment.");
-  }
-
-  const held: HeldCall = {
-    tool: name,
-    args: name === "menu_update" ? { name: menuName, ...(locale ? { locale } : {}), label: args.label } : { name: menuName, ...(locale ? { locale } : {}), items: args.items },
-    swaps: [],
-  };
-  if (name === "menu_update") {
-    if (typeof args.label !== "string") throw new Error("A menu heading must be text, so nothing was changed.");
-    const after = args.label;
-    const before = typeof current.label === "string" ? current.label : "";
-    if (after === before) {
-      return JSON.stringify({ prepared: false, menu: menuName, note: "The menu's heading already says that, so nothing was changed." });
-    }
-    held.expect = menuStateForWrite(name, current);
-    held.edits = [{ label: "Menu heading", before: before || "empty", after: after || "empty" }];
-    if (before && after) held.swaps = [{ find: before, replace: after, all: true }];
-  } else {
-    if (!Array.isArray(args.items)) throw new Error("A menu's items must be a list, so nothing was changed.");
-    const items = args.items as Record<string, unknown>[];
-    if (!items.every((item) => Boolean(item) && typeof item === "object")) {
-      throw new Error("Every menu item must be an object, so nothing was changed.");
-    }
-    held.expect = menuStateForWrite(name, current);
-    const before = (Array.isArray(current.items) ? current.items : []) as { label?: unknown }[];
-    const edits: NonNullable<HeldCall["edits"]> = [];
-    const swaps: HeldCall["swaps"] = [];
-    items.forEach((item, index) => {
-      const was = typeof before[index]?.label === "string" ? (before[index]!.label as string) : "";
-      const now = typeof item.label === "string" ? item.label : "";
-      if (was === now) return;
-      edits.push({ label: `Menu item ${index + 1}`, before: was || "new", after: now || "removed" });
-      if (was && now) swaps.push({ find: was, replace: now, all: true });
-    });
-    // An item after the new list's end was removed; its label is what the owner loses.
-    before.slice(items.length).forEach((item, offset) => {
-      const was = typeof item.label === "string" ? item.label : "";
-      if (was) edits.push({ label: `Menu item ${items.length + offset + 1}`, before: was, after: "removed" });
-    });
-    held.edits = edits.slice(0, 8);
-    held.swaps = swaps.slice(0, 12);
-  }
-  turn.holds.push(held);
-  return JSON.stringify({
-    prepared: true,
-    menu: menuName,
-    note: "Saved for the owner to approve. Nothing on the live site has changed yet. Do not say it is live or done: say it is ready, and that she can see it and approve it.",
-  });
-}
+const MENU_WRITES = new Set(["menu_set_items", "menu_update"]);
+const MENU_IS_CODE =
+  "Menus are part of the site's code, not its content, so they can't be changed here. Nothing was changed: say that the menu change needs a code change to the site.";
 
 /** Look at the page when the turn decides to, not only after it proposes. */
 const LOOK_TOOL = {
@@ -1111,10 +1041,7 @@ async function runLoop(turn: Turn, loop: Loop): Promise<string> {
             seenImages.push(...looked.shots.map((shot) => ({ ...shot, kind: "shot" as const })));
             text = looked.note;
           } else if (MENU_WRITES.has(call.function.name)) {
-            // A menu write is never sent: it becomes the held change the owner approves, with
-            // the menu it read recorded as what the write replaces. Every turn holds.
-            if (!loop.allowed.has(call.function.name)) throw new Error(`${call.function.name} is not available to the webmaster`);
-            text = await holdMenuWrite(turn, call.function.name as "menu_set_items" | "menu_update", args);
+            throw new Error(MENU_IS_CODE);
           } else {
             if (!loop.allowed.has(call.function.name)) throw new Error(`${call.function.name} is not available to the webmaster`);
             const emdash = turn.connector.provider === "emdash";
@@ -1394,52 +1321,6 @@ async function afterResponse(work: Promise<unknown>): Promise<void> {
   }
 }
 
-/**
- * Said on an ordinary turn whose change could not be prepared for the owner's approval. The
- * drafts are still in the CMS and nothing went live, so asking again is the whole retry: there is
- * no publish here, and the owner has approved nothing.
- */
-const HOLD_FAILED_NOTE =
-  "Your new version is saved, but I couldn't get it ready for you to approve, so it is not on your site yet. Ask me again in a moment and I'll get it ready.";
-
-/**
- * The same when a menu write was also held: the whole turn is refused together rather than
- * recording the menu alone, so neither the draft nor the menu change is prepared for approval.
- */
-const HOLD_FAILED_WITH_MENU_NOTE =
-  "Your new version is saved, but I couldn't get it ready for you to approve, so the menu change wasn't prepared either. Nothing was prepared: nothing is waiting for your approval, and neither change is on your site yet. Ask me again in a moment and I'll get both ready.";
-
-/**
- * Said when a turn touched an entry that was already live before the owner saw it. This should
- * be unreachable (the tool guard keeps every assistant write a draft); the hold still refuses
- * to hide it behind an approval, and the owner is told plainly.
- */
-const HOLD_ALREADY_LIVE_NOTE =
-  "One of the changes was already on your site before you approved it, so it could not be held for you to approve. Look at it on your site and undo it if you don't want it.";
-
-/** Add that sentence to the answer just stored: the reply is kept, the retry is stated after it. */
-async function noteHoldFailed(
-  database: D1Database,
-  siteId: string,
-  messageId: string | null,
-  reply: string,
-  withMenu = false,
-  reason: "hold" | "already-live" = "hold",
-): Promise<void> {
-  if (!messageId) return;
-  const note =
-    reason === "already-live"
-      ? HOLD_ALREADY_LIVE_NOTE
-      : withMenu
-        ? HOLD_FAILED_WITH_MENU_NOTE
-        : HOLD_FAILED_NOTE;
-  await database
-    .prepare("UPDATE chat_messages SET body = ?2 WHERE id = ?1")
-    .bind(messageId, `${reply}\n\n${note}`)
-    .run()
-    .catch((error) => console.error(`[webmaster] ${siteId} could not note a failed hold`, error));
-}
-
 export async function finishTurn(
   database: D1Database,
   site: SiteRow,
@@ -1468,47 +1349,31 @@ export async function finishTurn(
       return null;
     });
     const entries = [...turn.touched.values()].sort((a, b) => Number(b.collection === "theme" || b.collection === "code") - Number(a.collection === "theme" || a.collection === "code"));
-    /* A site we host serves its published revision, and a turn writes drafts. Publishing them
-       here is what put the owner's change live before she had seen it: every turn — a first
-       build included — holds what it touched as one change for the owner's approval. There is
-       no opt-out and nothing is published by a turn itself. */
-    const review = site.provider === "emdash";
-    let held: Awaited<ReturnType<typeof holdDrafts>> = null;
-    let holdFailed: "hold" | "already-live" | null = null;
-    if (review && entries.length) {
-      try {
-        // Menu writes held in the same turn are recorded in the same change: the owner approves
-        // the drafts and the menu together, and neither disappears behind the other.
-        held = await holdDrafts(database, site, entries, author, firstSentence(reply) || null, undefined, turn.holds);
-      } catch (error) {
-        /* The drafts are in the CMS and nothing was published by this turn. A hold that failed
-           never falls back to publishing: the owner has not approved anything. Saying so is the
-           retry. An entry already live when it was touched is its own failure, said plainly. */
-        holdFailed = error instanceof AlreadyLiveError ? "already-live" : "hold";
-        console.error(`[webmaster] ${site.id} could not hold this turn's change`, error);
-      }
-    }
-    if (holdFailed) await noteHoldFailed(database, site.id, messageId, reply, turn.holds.length > 0, holdFailed);
     // Unsplash asks that a chosen photo's download be pinged: send what this turn queued after the
     // response, so a slow or rate-limited library never holds the turn open.
     await afterResponse(flushPhotoDownloads(database));
-    const changed = !review && entries.length
-      ? await withTimeout(
-          Promise.all(entries.map((entry) => cardFor(site.id, jwk, entry.collection, entry.id))),
-          SITE_CALL_MS,
-          "reading this turn's changes",
+    /* A site we host: what the turn wrote are drafts in its CMS (rule 8). They are the change; the
+       owner publishes them in Content, and nothing is held for an approval press here. The card
+       names each draft and opens Content. Nothing went live, so no Undo point is attached. */
+    const drafts = site.provider === "emdash";
+    const changed = entries.length
+      ? (
+          await withTimeout(
+            Promise.all(entries.map((entry) => cardFor(site.id, jwk, entry.collection, entry.id))),
+            SITE_CALL_MS,
+            "reading this turn's changes",
+          )
+        ).map((card): Card =>
+          drafts ? { ...card, kind: "draft", href: `/c/${site.customer_id}/site/${site.id}/cms` } : card,
         )
       : [];
-    // A change is held, not made live: the row is what the preview page reads, and the card is
-    // how the owner finds it. Nothing about it is live, so no Undo is offered yet.
-    const pending =
-      held ??
-      (!holdFailed && turn.holds.length
-        ? await createPending(database, site, firstSentence(reply) || describeCalls(turn.holds), turn.holds, author).catch((error) => {
-            console.error(`[webmaster] ${site.id} pending`, error);
-            return null;
-          })
-        : null);
+    // A connected site's writes are still held for the owner (see the connector's onHold).
+    const pending = turn.holds.length
+      ? await createPending(database, site, firstSentence(reply) || describeCalls(turn.holds), turn.holds, author).catch((error) => {
+          console.error(`[webmaster] ${site.id} pending`, error);
+          return null;
+        })
+      : null;
     /* Code and content are separate approvals: content is live data published in the CMS, and code
        is a release of its own. A turn that made both creates one pending content change and its own
        code proposal review(s), never a combined review. */
@@ -1539,16 +1404,7 @@ export async function finishTurn(
     ).flatMap((card) => (card ? [card] : []));
     const cards = [...changed, ...proposed];
     if (pending) {
-      /* A hosted site with a workspace and a repository can render the held change as its own
-         revision, so freeze its proposed content once, tied to this pending change. A site without
-         either keeps the existing sketch path. A failed freeze records a failed review linked to
-         the change and never changes the turn's reply or loses the pending row. */
-      let reviewId: string | null = null;
-      if (site.provider === "emdash" && site.code_repo) {
-        const frozen = await freezeHeldReview(database, site, pending, author);
-        reviewId = frozen?.id ?? null;
-      }
-      const url = `/c/${site.customer_id}/preview/${pending.id}${reviewId ? `?r=${encodeURIComponent(reviewId)}` : ""}`;
+      const url = `/c/${site.customer_id}/preview/${pending.id}`;
       cards.push({
         collection: "content",
         id: pending.id,
@@ -1567,7 +1423,7 @@ export async function finishTurn(
     // the message just stored. Undo restores the snapshot (or reverses the recorded writes).
     await database
       .prepare("UPDATE chat_messages SET cards_json = ?2, snapshot_id = ?3, undo_writes = ?4 WHERE id = ?1")
-      .bind(messageId, cards.length ? JSON.stringify(cards) : null, changed.length ? snapshotId : null, undoWrites)
+      .bind(messageId, cards.length ? JSON.stringify(cards) : null, changed.length && !drafts ? snapshotId : null, undoWrites)
       .run();
   } catch (error) {
     console.error(`[webmaster] ${site.id} finish`, error);
@@ -1678,14 +1534,14 @@ Changing one thing on a page:
 - To remove a block, send the page's remaining blocks in order, each without a "_key", and set "replaceBlocks": true: that list is then the page's new content.
 
 A page the owner cannot find is not done:
-- When you make a page, put it where a visitor reaches it: the menu at the top of the site (menu_list shows the menus; menu_get one, then menu_set_items with its whole list back plus one item for the new page, labelled with the page's title) or a link from a page that leads there. Send every existing item back exactly as it is, in the same order: you are adding one item, not rewriting the menu.
+- When you make a page, put it where a visitor reaches it: a link from a page that leads there. The menus are the site's code and can't be changed here; if the page belongs in a menu, say that adding it needs a code change.
 
 - Say in your answer where you linked it.`;
 
-/** Said on an ordinary turn of a site we host: its changes wait for the owner's approval. */
+/** Said on an ordinary turn of a site we host: what it writes are drafts the owner publishes (rule 8). */
 const HOLD_NOTE = `
 
-What you change now does not go on the live site when you finish. It is saved as a new version and held for the owner: the page next to this chat already shows it with her words changed, and it goes live when she approves it. So in one or two sentences say what you changed and that it is ready for her to look at. Never say it is done or live, and never tell her to publish: the approval is one button on the change beside the chat.`;
+What you change now does not go on the live site when you finish. It is saved as a draft in the site's content, and the owner publishes it in Content when she is happy with it. So in one or two sentences say what you changed and that the draft is ready for her to publish in Content. Never say it is done or live.`;
 
 /**
  * The site as it is, read in code before the model's first round.
@@ -2028,81 +1884,6 @@ function stagedTreeFor(
   return cleanSourceValue(staged.tree);
 }
 
-async function freezeHeldReview(
-  database: D1Database,
-  site: SiteRow,
-  pending: { id: string; message: string; calls: HeldCall[] },
-  author: string,
-): Promise<{ id: string; status: string } | null> {
-  let review: Awaited<ReturnType<typeof freezeReview>> | null = null;
-  let identity: string | null = null;
-  let baseCommit: string | null = null;
-  let tree: string | null = null;
-  try {
-    const agent = await readSiteAgent(database, site.id);
-    if (!agent) throw new Error("The site's workspace is not available, so the preview could not be prepared.");
-    const prepared = await prepareWorkspaceRevision(agent);
-    identity = prepared?.identity ?? null;
-    if (!identity) throw new Error("The workspace could not prepare a preview of this change.");
-    if (prepared?.state && prepared.state !== "prepared") {
-      throw reviewProvenanceError(`The workspace revision is ${prepared.state}, not prepared, so its exact source cannot be established yet.`);
-    }
-    baseCommit = cleanSourceValue(prepared?.baseCommit);
-    let snapshotTree = cleanSourceValue(prepared?.tree);
-    /* The prepare response may carry only the identity on an older workspace. The revision's own
-       immutable state record still names its base commit — and, when the runtime exposes it, its
-       exact source tree. Read it only when something is missing, and never fill a missing field
-       from another. */
-    if (!baseCommit || !snapshotTree) {
-      const snapshot = await readRevisionSnapshot(agent, identity).catch(() => null);
-      if (snapshot) {
-        if (snapshot.state && snapshot.state !== "prepared") {
-          throw reviewProvenanceError(`The workspace revision is ${snapshot.state}, not prepared, so its exact source cannot be established yet.`);
-        }
-        baseCommit = baseCommit ?? cleanSourceValue(snapshot.baseCommit);
-        snapshotTree = snapshotTree ?? cleanSourceValue(snapshot.tree);
-      }
-    }
-    tree = exactSourceTree(baseCommit, snapshotTree);
-
-    const content = await buildReviewContent(database, site, { calls: pending.calls });
-    review = await freezeReview(database, site, {
-      message: pending.message,
-      changeId: pending.id,
-      identity,
-      baseCommit,
-      tree,
-      calls: pending.calls,
-      author,
-      content,
-    });
-    await restoreReviewContent(database, site, review);
-    return { id: review.id, status: review.status };
-  } catch (error) {
-    const said = error instanceof Error ? error.message.trim() : String(error).trim();
-    console.error(`[webmaster] ${site.id} could not freeze the held change's review`, error);
-    try {
-      if (review) {
-        await settleReview(database, review.id, "failed", said.slice(0, 300) || "The preview could not be restored.");
-        return { id: review.id, status: "failed" };
-      }
-      const failed = await recordFailedReview(database, site, {
-        message: pending.message,
-        changeId: pending.id,
-        identity,
-        baseCommit,
-        tree,
-        calls: pending.calls,
-        author,
-        error: said || "The preview could not be prepared.",
-      });
-      return { id: failed.id, status: failed.status };
-    } catch (recordError) {
-      console.error(`[webmaster] ${site.id} could not record the failed review of its held change`, recordError);
-      return null;
-    }
-  }
-}
 
 /**
  * Freeze one prepared revision's durable review and push its stored content to the workspace.
@@ -2776,14 +2557,12 @@ export async function webmasterTurn(database: D1Database, site: SiteRow, userTex
 
 const FIRST_BUILD_CONTEXT = `
 
-This is the first build of a brand-new site. It still shows the template's sample company (an energy-software company called "Halden"). The owner has just described their business. Everything about the site is in the owner's message below (pages with their sections, theme, code, menus, settings), so you don't need to read anything. One of you plans the pages; then one writer per page rewrites it while another sets the look and the menus, and another fills the content collections (products and services, questions), all at the same time.`;
+This is the first build of a brand-new site. It still shows the template's sample company (an energy-software company called "Halden"). The owner has just described their business. Everything about the site is in the owner's message below (pages with their sections, theme, code, menus, settings), so you don't need to read anything. One of you plans the pages; then one writer per page rewrites it while another sets the look, and another fills the content collections (products and services, questions), all at the same time.`;
 
 const LOOK = `${FIRST_BUILD_CONTEXT}
 
-Your part is the look and the menus. Do it in one step, calling the tools together:
+Your part is the look. Do it in one step:
 - content_update on the theme ("theme", id "site"): colours, font pairing, corners and motion that fit the business and the feel they asked for (lively for bold or playful, calm otherwise). Keep text readable. You may also set site-wide CSS in the code entry ("code", id "site") if the feel calls for it.
-- menu_update for each footer menu: its label is the heading that column shows above its links, and the template's labels ("Product", "Company", "Support", or a design's own) are starter text. Write each in the owner's language, short, saying what the column collects ("Shop", "Our bakery", "Practical", "Help"). Never invent a fact.
-- menu_set_items for every menu, pointing only to pages that exist, with short labels in the owner's language that say what each page is for. When the description names products or services, also point one item to /products (the list of what they offer, filled by another helper now). A contact link (tel:, mailto:, sms:, https://wa.me/) is only for a phone number, email address or number the owner gave you: add one only with a fact they gave, and with none add no contact item at all (never an item with an empty URL). A column left without it simply has one link fewer.
 Then answer with one short sentence.`;
 
 const PLANNER = `${FIRST_BUILD_CONTEXT}
@@ -2877,7 +2656,7 @@ In as few steps as possible:
 Never create testimonials or posts, and never invent a fact. Then answer with one short sentence saying what you created.`;
 
 const CATALOGUE_TOOLS = new Set(["content_create"]);
-const LOOK_TOOLS = new Set(["content_update", "menu_update", "menu_set_items"]);
+const LOOK_TOOLS = new Set(["content_update"]);
 const WRITER_TOOLS = new Set(["content_update", "schema_get_block_type"]);
 
 /** The fields of each section type's current version, without the version history. */

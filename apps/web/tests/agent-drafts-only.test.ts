@@ -5,15 +5,15 @@ import type { EntryView } from "@/lib/site-publish";
 import { seedTenant, testDatabase } from "./fixtures/fake-d1";
 
 /**
- * The assistant writes drafts only, and every turn holds them.
+ * The assistant writes drafts only, and the owner publishes them in Content.
  *
  * The superincompetence `/chat` leak: the model called `content_create` with `status:
  * "published"`, which EmDash applied immediately, so the page was live at 11:30:07Z before the
  * owner saw it; the turn's hold then found the new entry already live and silently skipped it,
  * recording only the unrelated home-page edit as pending. The connector now refuses a non-draft
  * status and a publication time, and publish/unpublish; `content_create` always carries
- * `status: "draft"` (EmDash stages no draft revision without it); the hold fails loudly on an
- * already-live touched entry; and the kept draft is published only when the owner approves it.
+ * `status: "draft"` (EmDash stages no draft revision without it); and the turn leaves the draft
+ * as a draft: nothing is published and nothing is held for an approval press.
  */
 
 const TOOL_NAMES = [
@@ -224,7 +224,7 @@ describe("the assistant's EmDash tool guard", () => {
 });
 
 describe("the superincompetence /chat scenario", () => {
-  it("refuses the published status, holds the draft as one pending change, and publishes only on approval", async () => {
+  it("refuses the published status and leaves the page as a draft, with nothing held or published", async () => {
     const { database, sqlite } = world();
     state.views.set("products/page-chat", {
       live: null,
@@ -252,30 +252,12 @@ describe("the superincompetence /chat scenario", () => {
     expect(state.published).toEqual([]);
     expect(sqlite.prepare("SELECT COUNT(*) AS n FROM site_publishes").get()).toMatchObject({ n: 0 });
 
-    const pending = sqlite.prepare("SELECT id, status, calls_json FROM pending_changes").get() as {
-      id: string;
-      status: string;
-      calls_json: string;
-    };
-    expect(pending.status).toBe("pending");
-    expect(JSON.parse(pending.calls_json)).toMatchObject([
-      {
-        tool: "publish_draft",
-        args: { collection: "products", id: "page-chat" },
-        expect: { live_revision: null, draft_revision: null },
-      },
-    ]);
+    expect(sqlite.prepare("SELECT COUNT(*) AS n FROM pending_changes").get()).toMatchObject({ n: 0 });
 
     const answer = sqlite
       .prepare("SELECT body, cards_json FROM chat_messages WHERE role = 'assistant' ORDER BY rowid DESC LIMIT 1")
       .get() as { body: string; cards_json: string | null };
     expect(answer.body).toContain("The new page is at /chat");
-    expect(JSON.parse(answer.cards_json ?? "[]")).toMatchObject([{ kind: "pending", id: pending.id }]);
-
-    // The owner's approval is what publishes the exact draft she was shown.
-    const { applyPending, readPending } = await import("@/lib/site-pending");
-    await applyPending(database, site, pending.id, "owner");
-    expect(state.published).toEqual(["products/page-chat"]);
-    expect((await readPending(database, pending.id))?.status).toBe("applied");
+    expect(JSON.parse(answer.cards_json ?? "[]")).toMatchObject([{ kind: "draft", collection: "products", href: "/c/tenant-a/site/site-a/cms" }]);
   });
 });

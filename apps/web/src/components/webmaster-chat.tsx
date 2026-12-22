@@ -32,9 +32,9 @@ export function ChangeReceipt({ cards }: { cards: StoredMessage["cards"] }) {
   return (
     <div className="chat-changes">
       {cards.slice(0, 4).map((card) =>
-        card.kind === "proposal" || card.kind === "pending" ? (
+        card.kind === "proposal" || card.kind === "pending" || card.kind === "draft" ? (
           <a key={`${card.collection}:${card.id}`} className="chat-change" data-kind={card.kind} href={card.href ?? card.previewUrl ?? "#"}>
-            {card.kind === "pending" ? "Approve" : "Look at it"} · {card.title}
+            {card.kind === "pending" ? "Approve" : card.kind === "draft" ? "Publish in Content" : "Look at it"} · {card.title}
           </a>
         ) : (
           <span key={`${card.collection}:${card.id}`} className="chat-change">✓ {card.title}</span>
