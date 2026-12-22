@@ -390,11 +390,13 @@ describe("the content a review is frozen with", () => {
       },
       publish: async () => undefined,
       discard: async () => undefined,
+      delete: async () => undefined,
     };
     const emptyGateway = {
       view: async () => ({ live: null, draft: null, liveRevision: null, draftRevision: null, rev: null, title: null }),
       publish: async () => undefined,
       discard: async () => undefined,
+      delete: async () => undefined,
     };
     // The draft cannot be read.
     await expect(

@@ -283,13 +283,23 @@ A chat turn on a site that has a workspace does not go through this section at a
 ### 18. Discard a held change
 - **Trigger** — the Discard form (`preview/[proposalId]/page.tsx:229`) →
   `discardPendingAction` (`preview/actions.ts:148`).
-- **Write** — `withdrawPending` → `discardDrafts` → `gateway.discard` =
-  `discardDraft` (`site-pending.ts:534-545`, `378-399`, `site-publish.ts:112`).
+- **Write** — `withdrawPending` → `discardDrafts`. For an item with a live revision,
+  `gateway.discard` = `discardDraft` (`POST /_emdash/api/content/:collection/:id/discard-draft`,
+  fenced by `_rev`) clears only its pending revision. For a change that created an item which
+  has never been published (`expect.live_revision` and `expect.draft_revision` both null,
+  current live and draft revisions still null), `gateway.delete` = `deleteDraft` issues
+  `DELETE /_emdash/api/content/:collection/:id` through the same content API, because
+  discard-draft leaves a created row with no staged revision in the CMS. Both record a
+  `discard` event (`site-pending.ts:622-678`, `site-publish.ts:624-688`).
 - **Lands on** — draft (removal). The live site is unchanged.
-- **Gate** — status must be `pending`; a newer turn's draft is never thrown away
-  (`site-pending.ts:387-393`).
-- **Test** — `site-drafts.test.ts`: "throws the draft away when she discards it", "keeps
-  a draft a later turn has built on, even when the older change is discarded".
+- **Gate** — status must be `pending`; a newer turn's draft or a since-published/since-staged
+  created item is never deleted (`site-pending.ts:637-655`).
+- **Test** — `site-drafts.test.ts`: "throws the pending revision away when she discards a
+  published item's change", "deletes a created draft that was never published when she discards
+  it", "keeps a draft a later turn has built on, even when the older change is discarded" and
+  the created-draft guard tests; `site-publish-concurrency.test.ts`: "deletes the item through
+  the content API when its held change is discarded, and records a discard", "clears a published
+  item's pending revision instead of deleting the item".
 
 ### 19. Publish an entry from the workspace (removed in step 1, `ec58b64`)
 - **Trigger** — baseline: `publishAction` / `publishAllAction` from the chat dock.

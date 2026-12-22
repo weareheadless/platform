@@ -134,6 +134,7 @@ function fakeDrafts(entries: Record<string, { liveRevision: string | null; draft
       entry.draftRevision = null;
     },
     discard: async () => undefined,
+    delete: async () => undefined,
   };
   return gateway;
 }
@@ -287,6 +288,7 @@ describe("runner lease fencing", () => {
         await base.publish(db, s, collection, id, title, author, expected);
       },
       discard: async () => undefined,
+    delete: async () => undefined,
     };
 
     await runPublishOperation(database, opId, { drafts: gateway });

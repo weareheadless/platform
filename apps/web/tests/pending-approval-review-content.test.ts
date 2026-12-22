@@ -76,6 +76,7 @@ vi.mock("@/lib/site-pending", async (importOriginal) => {
       state.page = state.nextPage;
     },
     discard: async () => undefined,
+    delete: async () => undefined,
   };
   return {
     ...actual,

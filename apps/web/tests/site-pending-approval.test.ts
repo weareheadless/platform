@@ -37,6 +37,7 @@ function gateway(views: Record<string, DraftView | Error>) {
       published.push(`${collection}/${id}`);
     },
     discard: async () => undefined,
+    delete: async () => undefined,
   };
   return { fake, published };
 }
