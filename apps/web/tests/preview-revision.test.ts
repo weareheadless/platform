@@ -18,16 +18,8 @@ const state = vi.hoisted(() => ({
   database: null as unknown as import("@/lib/d1").D1Database,
   calls: [] as string[],
   workspace: null as null | (() => Response | Promise<Response>),
-  /** What the workspace says about the revision's content, until it is restored. */
-  reviewContent: "present" as "present" | "missing" | "refused" | "unconfirmed",
-  /** The digest of the stored review content the test froze for its proposal. */
-  contentDigest: null as string | null,
-  /** Every content POST, in order, so a second draw can be shown to make none. */
-  writes: [] as { method: string; url: string; body: string | null }[],
   /** The exact stored review id frozen for each proposal/change, keyed by that id. */
   reviewIds: {} as Record<string, string>,
-  /** The review host KV map written through the Cloudflare API by `prepareReviewHost`. */
-  kv: new Map<string, string>(),
 }));
 
 vi.mock("@/lib/db", async (importOriginal) => ({
@@ -47,75 +39,13 @@ const REVISION_DOCUMENT = `<!doctype html><html lang="en"><head><meta charset="u
 
 beforeEach(async () => {
   process.env.SESSION_SECRET = "test-secret";
-  process.env.CLOUDFLARE_ACCOUNT_ID = "a".repeat(32);
-  process.env.CLOUDFLARE_SITES_TOKEN = "sites-token";
   state.calls = [];
   state.workspace = null;
-  state.reviewContent = "present";
-  state.contentDigest = null;
-  state.writes = [];
   state.reviewIds = {};
-  state.kv.clear();
   vi.stubGlobal("fetch", async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = String(input);
     state.calls.push(url);
-    if (url.startsWith("https://api.cloudflare.com/")) {
-      const parsed = new URL(url);
-      const method = (init?.method ?? "GET").toUpperCase();
-      const key = decodeURIComponent((parsed.pathname.split("/values/")[1] ?? "").replace(/^.*?\/values\//, ""));
-      if (method === "GET") {
-        const value = state.kv.get(key);
-        return value === undefined
-          ? new Response("not found", { status: 404 })
-          : new Response(value, { status: 200, headers: { "content-type": "text/plain" } });
-      }
-      if (method === "PUT") {
-        state.kv.set(key, typeof init?.body === "string" ? init.body : "");
-        return new Response(JSON.stringify({ success: true, result: null }), { status: 200 });
-      }
-      if (method === "DELETE") {
-        state.kv.delete(key);
-        return new Response(JSON.stringify({ success: true, result: null }), { status: 200 });
-      }
-      return new Response("not found", { status: 404 });
-    }
     if (url.startsWith("https://workspace.test/")) {
-      const parsed = new URL(url);
-      if (parsed.pathname.endsWith("/prepare") && (init?.method ?? "GET") === "POST") {
-        return new Response(
-          JSON.stringify({ identity: IDENTITY, state: "prepared", base_commit: "db6e9511475f4061130c57ca453a1ae959652e14", server_started: false }),
-          { status: 200, headers: { "content-type": "application/json" } },
-        );
-      }
-      /* A preview read only restores stored content: GET reports what the workspace holds, POST
-         receives the stored bytes when it holds nothing (or another digest). */
-      if (parsed.pathname.endsWith("/review-content")) {
-        const method = init?.method ?? "GET";
-        const headers = { "content-type": "application/json" };
-        if (method === "POST") {
-          state.writes.push({ method, url, body: typeof init?.body === "string" ? init.body : null });
-          if (state.reviewContent === "refused") {
-            return new Response(JSON.stringify({ error: "the content store is unavailable" }), { status: 500, headers });
-          }
-          if (state.reviewContent === "unconfirmed") {
-            return new Response(JSON.stringify({ ok: true }), { status: 200, headers });
-          }
-          state.reviewContent = "present";
-          const saved = typeof init?.body === "string" ? (JSON.parse(init.body) as { digest?: string }).digest : null;
-          if (typeof saved === "string") state.contentDigest = saved;
-          return new Response(JSON.stringify({ ok: true }), { status: 200, headers });
-        }
-        if (state.reviewContent === "missing" || state.reviewContent === "unconfirmed") {
-          return new Response(JSON.stringify({ error: "this revision has no review content yet" }), { status: 404, headers });
-        }
-        if (state.reviewContent === "refused") {
-          return new Response(JSON.stringify({ error: "the content store is unavailable" }), { status: 500, headers });
-        }
-        return new Response(
-          JSON.stringify({ identity: IDENTITY, digest: state.contentDigest, bytes: 2_048, prepared_at: "2026-12-13T00:00:00Z" }),
-          { status: 200, headers },
-        );
-      }
       if (state.workspace) return await state.workspace();
       return new Response(REVISION_DOCUMENT, {
         status: 200,
@@ -143,11 +73,7 @@ beforeEach(async () => {
   state.database = database;
 });
 
-afterEach(() => {
-  vi.unstubAllGlobals();
-  delete process.env.CLOUDFLARE_ACCOUNT_ID;
-  delete process.env.CLOUDFLARE_SITES_TOKEN;
-});
+afterEach(() => vi.unstubAllGlobals());
 
 const revision = {
   identity: IDENTITY,
@@ -189,7 +115,6 @@ async function change(input: Record<string, unknown>) {
           body: { settings: { title: "Fixture Site" }, menus: {}, entries: {} },
         },
       });
-      state.contentDigest = review.content_digest;
       state.reviewIds[created.id] = review.id;
     }
   }
@@ -287,20 +212,12 @@ describe("the prepared-revision lane is retired", () => {
 });
 
 /**
- * The backstop: a preview read restores stored review content and never recaptures live data.
- *
- * The frame is the one place every draw passes through — the window, a reload, a route click, the
- * assistant's own picture. It restores the content stored with the proposal's durable review when
- * the workspace lacks that digest; a change with no revision is never asked about; and a failure
- * here is a log line, never an error page in place of the frame.
- *
- * The frame URL carries a content digest (`c`), but it was put there by a page and arrives from a
- * browser, so it is a cache key: a stale or invented one may not write, rewrite, clear or change
- * what is served.
+ * The preview reads live content from the review host's content route; the frame never restores
+ * or freezes content. A reviewed revision with no staged build still fails closed, and a legacy
+ * challenge with no stored review keeps its labelled sketch path.
  */
-describe("the content of the revision the frame draws", () => {
-  it("fails closed for reviewed content whose restore is refused, without writing the workspace or drawing live", async () => {
-    state.reviewContent = "refused";
+describe("preview content is never restored or frozen", () => {
+  it("fails closed for a reviewed revision with no staged build, asking neither workspace nor live", async () => {
     const proposal = await change({
       revision: revision as unknown as undefined,
       preview: { css: ".brand__name { letter-spacing: 2px !important; }" },
@@ -314,7 +231,7 @@ describe("the content of the revision the frame draws", () => {
     expect(answer.headers.get("x-preview-source")).toBeNull();
     expect(html).toContain("no staged build");
     expect(html).not.toContain("This is an approximation");
-    expect(state.writes).toEqual([]);
+    expect(state.calls.filter((url) => url.includes("/review-content"))).toEqual([]);
     expect(state.calls.filter((url) => url.startsWith("https://www.example.com"))).toEqual([]);
   });
 
@@ -327,38 +244,16 @@ describe("the content of the revision the frame draws", () => {
     expect(state.calls.filter((url) => url.includes("/review-content"))).toEqual([]);
   });
 
-  it("rejects a stale browser digest before any workspace or live read", async () => {
+  it("ignores a legacy content digest query and never restores content or draws live", async () => {
     const proposal = await change({ revision: revision as unknown as undefined });
     state.calls = [];
-    const warned = vi.spyOn(console, "warn").mockImplementation(() => {});
-    /* `c` came from the browser: an old but well-formed digest from another review of this same
-       source is stale and is refused rather than ignored or allowed to decide what is drawn. */
-    const stale = "d".repeat(64);
-    const answer = await frame(proposal.id, `&c=${stale}`);
+    const answer = await frame(proposal.id, `&c=${"d".repeat(64)}`);
     const html = await answer.text();
 
     expect(answer.status).toBe(409);
-    expect(html).toContain("This preview is out of date.");
+    expect(html).toContain("no staged build");
     expect(answer.headers.get("x-preview-content")).toBeNull();
-    expect(state.writes).toEqual([]);
     expect(state.calls).toEqual([]);
-    expect(warned.mock.calls.map((call) => call.map(String).join(" ")).some((text) => text.includes("stale digest"))).toBe(true);
-    warned.mockRestore();
-  });
-
-  it("rejects a malformed browser digest before any write or upstream fetch", async () => {
-    const proposal = await change({ revision: revision as unknown as undefined });
-    state.calls = [];
-    const warned = vi.spyOn(console, "warn").mockImplementation(() => {});
-
-    const answer = await frame(proposal.id, "&c=junk");
-
-    expect(answer.status).toBe(409);
-    expect(state.writes).toEqual([]);
-    expect(state.calls).toEqual([]);
-    const line = warned.mock.calls.map((call) => call.map(String).join(" ")).find((text) => text.includes("not a digest"));
-    expect(line).toContain(proposal.id);
-    warned.mockRestore();
   });
 
   it("refuses to draw a change whose site is not this customer's", async () => {
@@ -369,6 +264,7 @@ describe("the content of the revision the frame draws", () => {
       .bind("site-b", "tenant-b", "https://b.example.com", "ready")
       .run();
     const proposal = await change({ site_id: "site-b" });
+    state.calls = [];
 
     const answer = await frame(proposal.id);
 
@@ -379,7 +275,7 @@ describe("the content of the revision the frame draws", () => {
 });
 
 describe("a held content change with a durable review", () => {
-  it("keeps the sketch path without a review, and draws a content review over the stored live front with its held content", async () => {
+  it("keeps the sketch path without a review, and fails closed without falling back to live once a review is frozen", async () => {
     const { createPending } = await import("@/lib/site-pending");
     const { freezeReview } = await import("@/lib/site-reviews");
     const { readChange } = await import("@/lib/change-view");
@@ -417,24 +313,16 @@ describe("a held content change with a durable review", () => {
     });
     state.reviewIds[held.id] = review.id;
     const shown = await readChange(state.database, held.id, review);
-    expect(shown?.revision?.identity).toBe(IDENTITY);
+    // A content change is not a source revision: no frozen preview content is drawn for it.
+    expect(shown?.revision).toBeNull();
 
-    /* A content-only review draws the site's current stored live front with its own held
-       content: the workspace prepares the working-copy snapshot, restores the content selected
-       by this review id, and the frame redirects to the review host. The live site is never
-       fetched and the workspace builds no code. */
-    state.reviewContent = "missing";
-    state.writes = [];
     state.calls = [];
     const answer = await frame(held.id);
-    expect(answer.status).toBe(307);
-    const location = answer.headers.get("location") ?? "";
-    expect(location).toMatch(/^https:\/\/r[a-z2-7]{16}\.weareheadless\.site\//);
-    expect(state.writes).toHaveLength(1);
-    expect(state.writes[0]!.url).toContain(`/revision/${IDENTITY}/review-content?review=${review.id}`);
-    expect(state.calls.filter((url) => url.startsWith("https://www.example.com"))).toEqual([]);
-    const label = location.split(".")[0]!.replace(/^https:\/\//, "");
-    expect(state.kv.get(`${label}.weareheadless.site`)).toBe(`review:site-a:${IDENTITY}:${review.id}`);
+    const html = await answer.text();
+    expect(answer.status).toBe(409);
+    expect(html).toContain("no staged build");
+    expect(html).not.toContain("This is an approximation");
+    expect(state.calls.filter((url) => url.includes("/review-content") || url.startsWith("https://workspace.test/"))).toEqual([]);
   });
 });
 

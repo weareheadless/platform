@@ -200,6 +200,7 @@ describe("the platform development content reader", () => {
 			url: "http://platform.internal/api/internal/site-content",
 			siteId: "site-1",
 			repository: "weareheadless/site-1-site",
+			contract: "content-v2",
 		});
 		assert.match(source, /WH_DEV_PLATFORM_MARKER/);
 		assert.doesNotMatch(source, /token|secret|authorization/i);
@@ -220,7 +221,7 @@ describe("the platform development content reader", () => {
 			{
 				url: "http://platform.internal/api/internal/site-content",
 				method: "POST",
-				body: { siteId: "site-1", repository: "weareheadless/site-1-site", fn: "site", args: { menus: ["primary"] } },
+				body: { siteId: "site-1", repository: "weareheadless/site-1-site", contract: "content-v2", fn: "site", args: { menus: ["primary"] } },
 				headers: { "content-type": "application/json", accept: "application/json" },
 			},
 		]);

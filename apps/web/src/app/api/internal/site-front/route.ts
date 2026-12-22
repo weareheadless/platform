@@ -18,15 +18,7 @@ import { cloudflare, stagedStorageFailure } from "@platform/sites";
 
 import { db } from "@/lib/db";
 import { requireSetting } from "@/lib/env";
-import { siteHosting } from "@/lib/publish-grants";
-import { readSiteById } from "@/lib/sites";
-import {
-  acceptSiteFront,
-  readLiveSiteFront,
-  readLiveSiteFrontBlob,
-  readLiveSiteFrontMeta,
-  SiteFrontError,
-} from "@/lib/site-front";
+import { acceptSiteFront, SiteFrontError } from "@/lib/site-front";
 import { verifyGatewayRequest } from "@/lib/tenant-gateway-auth";
 
 export const dynamic = "force-dynamic";
@@ -43,89 +35,6 @@ function failure(status: number, error: string, retryAfterSeconds?: number): Res
 }
 
 type ReleasesBucket = Parameters<typeof import("@/lib/site-front").acceptSiteFront>[0]["releases"];
-
-function base64(bytes: Uint8Array): string {
-  let binary = "";
-  for (let index = 0; index < bytes.length; index += 0x8000) {
-    binary += String.fromCharCode(...bytes.subarray(index, index + 0x8000));
-  }
-  return btoa(binary);
-}
-
-/**
- * Read one platform site's installed live front for its own workspace (no rebuild).
- *
- *   GET /api/internal/site-front?siteId=…&repository=…
- *   GET /api/internal/site-front?siteId=…&repository=…&meta=1
- *   GET /api/internal/site-front?siteId=…&repository=…&blob=<blake3-raw id>
- *
- * The gateway assertion proves the caller is the tenant gateway and the tenant assertion names
- * the tenant; the site, hosting and repository are pinned to that tenant's own platform site.
- * The response carries the stored artifact exactly as installed: manifest, gzipped modules,
- * inline asset bytes (base64) or one staged blob, with nothing written.
- */
-export async function GET(request: Request): Promise<Response> {
-  const auth = await verifyGatewayRequest(request, "read");
-  if (!auth.ok) return new Response(auth.message, { status: auth.status, headers: NO_STORE });
-  const url = new URL(request.url);
-  const siteId = (url.searchParams.get("siteId") ?? "").trim();
-  const repository = (url.searchParams.get("repository") ?? "").trim();
-  if (!siteId || siteId.length > 128 || !repository || repository.length > 200) {
-    return failure(400, "invalid_request");
-  }
-  try {
-    const database = await db();
-    const site = await readSiteById(database, siteId);
-    if (
-      !site ||
-      site.customer_id !== auth.claims.sub ||
-      siteHosting(site) !== "platform" ||
-      (site.code_repo ?? "").trim() !== repository
-    ) {
-      return failure(404, "unknown_site");
-    }
-    const { env } = await getCloudflareContext({ async: true });
-    const releases = (env as unknown as { SITE_RELEASES?: ReleasesBucket }).SITE_RELEASES;
-    if (!releases) return failure(500, "releases_not_configured");
-    const account = {
-      accountId: await requireSetting("CLOUDFLARE_ACCOUNT_ID"),
-      apiToken: await requireSetting("CLOUDFLARE_SITES_TOKEN"),
-    };
-    const cf = cloudflare(account);
-    if (url.searchParams.get("meta") === "1") {
-      const meta = await readLiveSiteFrontMeta({ releases, cf, siteId });
-      if (!meta) return failure(404, "no_live_front");
-      return Response.json({ siteId, ...meta }, { headers: NO_STORE });
-    }
-    const blob = url.searchParams.get("blob");
-    if (blob !== null) {
-      const found = await readLiveSiteFrontBlob({ releases, cf, siteId, account }, blob);
-      if (!found) return failure(404, "no_live_front");
-      return Response.json({ id: blob, bytes: base64(found.bytes) }, { headers: NO_STORE });
-    }
-    const front = await readLiveSiteFront({ releases, cf, siteId });
-    if (!front) return failure(404, "no_live_front");
-    const assets: Record<string, string> = {};
-    for (const [path, bytes] of Object.entries(front.assets)) assets[path] = base64(bytes);
-    return Response.json(
-      {
-        siteId,
-        version: front.version,
-        contract: front.contract,
-        manifest: front.manifest,
-        modules: base64(front.modulesGzip),
-        assets,
-      },
-      { headers: NO_STORE },
-    );
-  } catch (error) {
-    if (error instanceof SiteFrontError) return failure(error.status, error.code, error.retryAfterSeconds);
-    const storage = stagedStorageFailure(error);
-    if (storage) return failure(storage.status, storage.code, storage.retryAfterSeconds);
-    console.error("[site-front] live front read failed", error instanceof Error ? error.message : "failed");
-    return failure(500, "internal_error");
-  }
-}
 
 export async function POST(request: Request): Promise<Response> {
   // Storing a front and uploading a Worker are writes; the gateway assertion must carry write scope.

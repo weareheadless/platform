@@ -225,7 +225,7 @@ describe("the workspace's one review", () => {
     expect(html).not.toContain(">Approve<");
   });
 
-  it("carries the review's frozen content digest in the iframe URL", async () => {
+  it("never carries a content digest in the iframe URL and never restores content", async () => {
     const { database, sqlite } = world();
     const identity = "rev-abc1234567890a";
     const source = await proposal(database, "site-a", "2026-12-01T11:00:00Z", identity);
@@ -248,10 +248,9 @@ describe("the workspace's one review", () => {
 
     const { frame, open } = previewUrls(await render("site-a"));
 
-    // The same source with different content is a different URL, so a browser cannot answer it
-    // with the previous review's bytes. The digest is the dashboard's stored review, not a workspace read.
-    expect(frame).toContain(`c=${digest}`);
-    expect(open).toContain(`c=${digest}`);
+    // Preview content is live, so the URL carries no content digest and nothing is restored.
+    expect(frame).not.toContain("c=");
+    expect(open).not.toContain("c=");
     expect(frame).toContain("k=");
     expect(calls.filter((url) => url.includes("/review-content"))).toEqual([]);
   });
@@ -363,7 +362,7 @@ describe("the workspace's one review", () => {
     );
   });
 
-  it("carries the frozen content digest for a held content change too", async () => {
+  it("carries no content digest for a held content change either", async () => {
     const { database, sqlite } = world();
     const held = await pending(database, "site-a", "2026-12-01T10:00:00Z");
     const identity = "rev-held1234567890";
@@ -379,8 +378,8 @@ describe("the workspace's one review", () => {
 
     const { frame, open } = previewUrls(await render("site-a"));
 
-    expect(frame).toContain(`c=${digest}`);
-    expect(open).toContain(`c=${digest}`);
+    expect(frame).not.toContain("c=");
+    expect(open).not.toContain("c=");
     expect(frame).toContain("k=");
   });
 

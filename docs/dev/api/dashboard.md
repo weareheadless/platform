@@ -23,8 +23,8 @@ themselves; `npm run docs:extract` rewrites it and `npm run docs:check` fails wh
 | `POST` | `/api/internal/publish-result` | [`apps/web/src/app/api/internal/publish-result/route.ts:35`](../../../apps/web/src/app/api/internal/publish-result/route.ts#L35) |
 | `POST,PUT,HEAD` | `/api/internal/site-assets/:siteId/:blake3` | [`apps/web/src/app/api/internal/site-assets/[siteId]/[blake3]/route.ts:154`](../../../apps/web/src/app/api/internal/site-assets/[siteId]/[blake3]/route.ts#L154) |
 | `POST` | `/api/internal/site-assets/:siteId/missing` | [`apps/web/src/app/api/internal/site-assets/[siteId]/missing/route.ts:91`](../../../apps/web/src/app/api/internal/site-assets/[siteId]/missing/route.ts#L91) |
-| `POST` | `/api/internal/site-content` | [`apps/web/src/app/api/internal/site-content/route.ts:29`](../../../apps/web/src/app/api/internal/site-content/route.ts#L29) |
-| `GET,POST` | `/api/internal/site-front` | [`apps/web/src/app/api/internal/site-front/route.ts:67`](../../../apps/web/src/app/api/internal/site-front/route.ts#L67) |
+| `POST` | `/api/internal/site-content` | [`apps/web/src/app/api/internal/site-content/route.ts:32`](../../../apps/web/src/app/api/internal/site-content/route.ts#L32) |
+| `POST` | `/api/internal/site-front` | [`apps/web/src/app/api/internal/site-front/route.ts:39`](../../../apps/web/src/app/api/internal/site-front/route.ts#L39) |
 | `POST` | `/api/internal/tenant-assertions` | [`apps/web/src/app/api/internal/tenant-assertions/route.ts:26`](../../../apps/web/src/app/api/internal/tenant-assertions/route.ts#L26) |
 | `POST` | `/api/internal/wix-cli-api-key` | [`apps/web/src/app/api/internal/wix-cli-api-key/route.ts:26`](../../../apps/web/src/app/api/internal/wix-cli-api-key/route.ts#L26) |
 | `POST` | `/api/internal/wix-token` | [`apps/web/src/app/api/internal/wix-token/route.ts:25`](../../../apps/web/src/app/api/internal/wix-token/route.ts#L25) |
@@ -55,7 +55,7 @@ themselves; `npm run docs:extract` rewrites it and `npm run docs:check` fails wh
 | `POST` | `/api/stripe/webhook` | [`apps/web/src/app/api/stripe/webhook/route.ts:11`](../../../apps/web/src/app/api/stripe/webhook/route.ts#L11) |
 | `GET` | `/c/:customerId/editor` | [`apps/web/src/app/c/[customerId]/editor/route.ts:8`](../../../apps/web/src/app/c/[customerId]/editor/route.ts#L8) |
 | `GET` | `/c/:customerId/preview/:proposalId/asset/*` | [`apps/web/src/app/c/[customerId]/preview/[proposalId]/asset/[...path]/route.ts:58`](../../../apps/web/src/app/c/[customerId]/preview/[proposalId]/asset/[...path]/route.ts#L58) |
-| `GET` | `/c/:customerId/preview/:proposalId/frame` | [`apps/web/src/app/c/[customerId]/preview/[proposalId]/frame/route.ts:434`](../../../apps/web/src/app/c/[customerId]/preview/[proposalId]/frame/route.ts#L434) |
+| `GET` | `/c/:customerId/preview/:proposalId/frame` | [`apps/web/src/app/c/[customerId]/preview/[proposalId]/frame/route.ts:318`](../../../apps/web/src/app/c/[customerId]/preview/[proposalId]/frame/route.ts#L318) |
 | `GET` | `/c/:customerId/site/:siteId/editor` | [`apps/web/src/app/c/[customerId]/site/[siteId]/editor/route.ts:8`](../../../apps/web/src/app/c/[customerId]/site/[siteId]/editor/route.ts#L8) |
 | `GET` | `/c/:customerId/site/:siteId/snapshots/:snapshotId` | [`apps/web/src/app/c/[customerId]/site/[siteId]/snapshots/[snapshotId]/route.ts:9`](../../../apps/web/src/app/c/[customerId]/site/[siteId]/snapshots/[snapshotId]/route.ts#L9) |
 <!-- /docs:routes -->
@@ -79,8 +79,10 @@ themselves; `npm run docs:extract` rewrites it and `npm run docs:check` fails wh
 - **`POST /api/internal/site-front`** — receives a packed front artifact from a container
   publisher's own site Worker; verifies the live publish grant, the site/repository and the commit
   tree. Code: `apps/web/src/app/api/internal/site-front/route.ts`.
-- **`GET|POST /api/internal/site-content`** — the content read a platform site's dev server makes
-  against the tenant's published CMS; the dashboard holds the CMS token server-side. Code:
+- **`GET|POST /api/internal/site-content`** — the live content read a platform site's dev server
+  and review host make against the tenant's published CMS; the dashboard holds the CMS token
+  server-side. The body carries the front's declared `contract` (`content-v1` default or
+  `content-v2`) plus `siteId`, `repository`, `fn` and `args`; nothing frozen is read. Code:
   `apps/web/src/app/api/internal/site-content/route.ts`.
 - **`POST|PUT|HEAD /api/internal/site-assets/:siteId/:blake3`** — staged asset upload, presence
   head and batch presence (`.../missing`). No publish grant is needed to stage; only the tenant

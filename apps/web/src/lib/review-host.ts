@@ -24,7 +24,6 @@ export const REVIEW_HOST_PREFIX = "review-host:";
 const BASE32 = "abcdefghijklmnopqrstuvwxyz234567";
 const IDENTITY = /^rev-(?:[0-9a-f]{12}|[0-9a-f]{16})$/;
 const TENANT = /^[A-Za-z0-9_-]{1,64}$/;
-const REVIEW_ID = /^[A-Za-z0-9_-]{1,64}$/;
 
 /** One random review label: `r` followed by 80 random bits as 16 lowercase base32 characters. */
 export function mintReviewLabel(): string {
@@ -45,8 +44,7 @@ export function mintReviewLabel(): string {
 
 export const reviewHostKey = (label: string): string => `${label}.${REVIEW_HOST_DOMAIN}`;
 export const reviewHostReverseKey = (reviewId: string): string => `${REVIEW_HOST_PREFIX}${reviewId}`;
-export const reviewHostValue = (tenantId: string, identity: string, reviewId?: string): string =>
-  reviewId ? `review:${tenantId}:${identity}:${reviewId}` : `review:${tenantId}:${identity}`;
+export const reviewHostValue = (tenantId: string, identity: string): string => `review:${tenantId}:${identity}`;
 
 async function hostsCloudflare(): Promise<Cloudflare | null> {
   const [accountId, apiToken] = await Promise.all([
@@ -63,12 +61,12 @@ async function hostsCloudflare(): Promise<Cloudflare | null> {
  * at this review; a missing or colliding label is replaced with a fresh random one.
  */
 export async function prepareReviewHost(reviewId: string, tenantId: string, identity: string): Promise<string> {
-  if (!reviewId || !REVIEW_ID.test(reviewId)) throw new Error("a review id is required for a review host");
+  if (!reviewId || !reviewId.trim()) throw new Error("a review id is required for a review host");
   if (!TENANT.test(tenantId)) throw new Error(`invalid tenant id for a review host: ${tenantId}`);
   if (!IDENTITY.test(identity)) throw new Error(`invalid revision identity for a review host: ${identity}`);
   const cf = await hostsCloudflare();
   if (!cf) throw new Error("the host map is not configured, so this review cannot be given a host");
-  const value = reviewHostValue(tenantId, identity, reviewId);
+  const value = reviewHostValue(tenantId, identity);
   const reverseKey = reviewHostReverseKey(reviewId);
   const stored = (await readHostKey(cf, reverseKey))?.trim() ?? "";
   let label = REVIEW_HOST_LABEL.test(stored) ? stored : "";

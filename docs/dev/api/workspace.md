@@ -35,15 +35,20 @@ never fails a preview.
 
 ## Preview delivery and browser checks
 
-**Failure analysis.** A review id in a URL identifies an authorization and lifecycle check.
-It does not prove what served the bytes. In the implementation examined, the dashboard frame
-and asset routes checked the review but requested `/live` from the workspace. A held branch
-could therefore be previewed through an unrelated checkout. Compare the frozen tree with
-the served identity, including assets; a successful document response alone proves neither.
+**Review host.** A held review is served from its own short-lived origin (the `<label>` host
+described in [preview-review-host](../preview-review-host.md)) by the production build of its
+staged commit. The review host has one input, the staged build: the workspace fetches the commit,
+verifies its tree, builds it once per tree and serves the built Worker natively. Content is never
+frozen, restored or selected by review id for a preview; the generated engine reads the site's
+live published EmDash content through the gateway content route (`POST
+/api/internal/site-content`, `WH_PLATFORM_CONTENT_URL`, with the front's declared `content-v1` or
+`content-v2` contract), the same database the live site reads. Engine-owned media falls back to
+the site's live origin by original path. Do not edit JavaScript, HTML or CSS to carry a review
+credential, and do not substitute `/live` for a held review.
 
-The workspace mounts paths under its API and the dashboard moves them again under the
-change's asset URL with `rewriteMounted`. In a sandboxed Chromium replay of legacy HTML,
-an escaped quote in an inline Next payload lost its escape: the review query went between
+In an earlier implementation the workspace mounted paths under its API and the dashboard moved
+them again under the change's asset URL. In a sandboxed Chromium replay of legacy HTML, an
+escaped quote in an inline Next payload lost its escape: the review query went between
 the backslash and quote. The result was a syntax error and React #412 even though five JPEG
 requests succeeded. Repairing that escape alone in the replay let the runtime request chunks
 at the dashboard root; the browser then lost the rendered images. A sample root chunk
@@ -51,7 +56,7 @@ returned HTML (500). With unchanged HTML on an isolated test origin, mapping nat
 to the same review asset service, all five images decoded and were visible on scroll at
 1100 and 390 CSS pixels. This was a controlled replay, not a signed end-to-end review.
 
-**Recommended contract (not deployed by this note):**
+**Review-host contract:**
 
 - Keep the mutable editor preview separate from an approval preview. Prepare the latter
   once in the container from the selected source using the release build. Store the artifact
@@ -63,7 +68,8 @@ to the same review asset service, all five images decoded and were visible on sc
   Do not edit JavaScript, HTML or CSS to carry a review credential. Keep the iframe sandbox.
 - Use the production router's ownership rules. Source files come only from the artifact;
   public media comes from the tenant's engine by storage key, resolved from the media id.
-  Live content remains live. A missing asset is an explicit error, not a fallback page.
+  Live content remains live through the gateway content route. A missing asset is an explicit
+  error, not a fallback page.
 - Verify in a real frame on a disposable tenant, including after stopping the workspace:
   change the checkout after staging, load a deep route on desktop and mobile, scroll through
   lazy images, check `currentSrc`, successful decode, visibility, fonts, dynamic chunks,
@@ -98,9 +104,9 @@ so forwarding and the local implementation never coexist.
 | `GET` | `/working-copy` | The checkout's diff, an approximating patch, and the current revision identity. `app.py:1119` |
 | `GET` | `/preview` | Preview state: what is prepared and what is being served. `app.py:1145` |
 | `POST` | `/prepare` | Build a revision from the working copy and serve it. `app.py:1155` |
-| `GET` | `/preview/{identity}/{route}` | One route of a prepared revision, from the revision's own server, with the dev chrome removed and root-relative references pointed at this prefix. `app.py:1431` |
+| `GET` | `/preview/{identity}/{route}` | One route of a prepared revision, from the revision's own server, with the dev chrome removed and the preview marker injected. Live content is read through the gateway content route, never a frozen snapshot. `app.py:1431` |
 | `GET` | `/revision/{identity}/files` | The reviewed tree; a release stages exactly the files this returns. `app.py:1223` |
-| `GET` `POST` | `/revision/{identity}/review-content` | Read or write the frozen review beside the revision's snapshot. `app.py:1237`, `:1268` |
+| `GET` `POST` | `/revision/{identity}/review-content` | Read or write the held-review content record beside the revision's snapshot (approval/restore machinery; previews never read or restore it). `app.py:1281`, `:1313` |
 | `POST` | `/d1/refresh` | Re-import the worker-hosted site's D1 snapshot into the container's preview; `409` when the site is not worker-hosted. `app.py:1408` |
 | `POST` | `/render` | Render a route to HTML for the chat's frame. `app.py:1552` |
 | `POST` | `/turn` | Run one chat turn against the checkout and return the reply. `app.py:1716` |

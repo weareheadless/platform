@@ -29,9 +29,8 @@ export type ShownChange = {
   preview: PreviewPatch | null;
   /**
    * The prepared revision of the site's own source, when there is one: what the frame draws.
-   * A held content change gets one when its proposed content was frozen into a durable review;
-   * otherwise `null` (a content change with only a sketch, and a source change whose revision could
-   * not be prepared), in which case the sketch is the labelled approximation and nothing claims more.
+   * `null` for a content change, and for a source change whose revision could not be prepared —
+   * in which case the sketch is the labelled approximation and nothing claims more.
    */
   revision: PreviewRevision | null;
   status: string;
@@ -167,25 +166,12 @@ export async function readChange(
           .catch(() => null)
       : null;
   const publishFailed = Boolean(operation && (operation.status === "failed" || operation.status === "partial"));
-  /* A held change whose proposed content was frozen into a durable review has a source revision
-     the workspace already rendered; draw that revision rather than the old HTML sketch. Only the
-     exact review the caller named is used; anything without one (a legacy site with no workspace)
-     keeps revision null and the sketch path. A superseded review, or a preview that could not be
-     prepared, is not drawn; a frozen preview whose publish failed is still drawn with the error. */
-  const identity = stored?.source?.identity ?? null;
+  /* A content change is content, never a prepared source revision or a frozen preview. Its review
+     row records the held change for approval; the preview is the old labelled sketch over the live
+     page, and there is no revision for the review host to draw. A superseded review, or a preview
+     that could not be prepared, is not drawn; a review whose publish failed is still shown with the
+     error. */
   const drawableReview = Boolean(stored && stored.status !== "superseded" && (stored.status !== "failed" || publishFailed));
-  const revision: PreviewRevision | null =
-    drawableReview && stored && identity && stored.content_text !== null && stored.content_digest
-      ? {
-          identity,
-          state: "prepared",
-          baseCommit: stored.source?.base_commit ?? null,
-          manifest: [],
-          manifestTotal: 0,
-          error: null,
-          preparedAt: stored.frozen_at,
-        }
-      : null;
   /* A change that was applied is live: its page shows the result, never a preview refusal,
      even if its review has since been pruned. Other states keep their existing gate. */
   const applied = pending.status === "applied";
@@ -204,7 +190,7 @@ export async function readChange(
     siteId: pending.site_id,
     title: pending.message,
     preview: pendingSketch(pending),
-    revision,
+    revision: null,
     status: pending.status,
     files: [],
     url: null,

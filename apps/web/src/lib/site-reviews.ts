@@ -749,15 +749,13 @@ export async function restoreReviewContent(
   if (!identity) return null;
   const agent = await readSiteAgent(database, site.id);
   if (!agent) return null;
-  const held = await readReviewContent(agent, identity, review.id);
+  const held = await readReviewContent(agent, identity);
   if (held?.digest === digest) return { digest };
   /* Verify the stored bytes against their digest, then send those exact bytes — never a re-parsed
-     and re-encoded object — so what the workspace verifies is byte for byte what was frozen. The
-     review id travels with the write so the workspace records which review the content belongs
-     to, never only the revision's current snapshot. */
+     and re-encoded object — so what the workspace verifies is byte for byte what was frozen. */
   const verified = await reviewContent(review);
   const answered = await workspaceCall(
-    `${agent.baseUrl}/revision/${encodeURIComponent(identity)}/review-content?review=${encodeURIComponent(review.id)}`,
+    `${agent.baseUrl}/revision/${encodeURIComponent(identity)}/review-content`,
     agent.token,
     {
       method: "POST",

@@ -149,11 +149,14 @@ releasing to the branch it names.
 A review freezes exactly what the owner is about to publish. `SiteReviewStatus` (`site-reviews.ts:19`)
 is `preparing`, `ready`, `publishing`, `published`, `failed`, `superseded`.
 
-- `freezeReview` (`:236`) snapshots the source, proposal, change and content digest.
+- `freezeReview` (`:237`) snapshots the source, proposal, change and content digest for held
+  content approval. A preview never restores this frozen content: a preview is the staged code
+  build reading the site's live EmDash content through `POST /api/internal/site-content`.
 - `claimReview` (`:592`) takes it for publishing; `settleReview` (`:604`) /
   `settleClaimedReview` (`:627`) record the outcome.
-- `reopenReviewForRetry` (`:646`) is the explicit retry path; `reviewContent` (`:675`) reads the
-  frozen body back, and `restoreReviewContent` (`:700`) restores it.
+- `reopenReviewForRetry` is the explicit retry path; `reviewContent` (`:715`) reads the held
+  body back, and `restoreReviewContent` (`:740`) restores it during an approval. Neither is on a
+  preview path.
 - A review's `source` may not mix a proposal and a change (`mixedReviewProblem`, `:120`).
 
 A branch that already exists can be held as a review without the workspace preparing a revision:

@@ -4,30 +4,31 @@
  * The front reads content through the one contract it declares in package.json
  * (`contentContract`, copied into every build) and nothing else (src/kit/engine.ts).
  * In the composed Worker the engine is attached in process. In a workspace's development
- * sandbox there is no engine and no database, so the review's content arrives instead as a
- * read-only JSON snapshot supplied by the workspace, outside Git, and this integration turns it
- * into the server-only virtual module `virtual:wh-review-content` that `engineFor()` falls back
- * to in development.
+ * sandbox there is no engine and no database, so the dev runtime gets a transport supplied by
+ * the workspace, outside Git, and this integration turns it into the server-only virtual module
+ * `virtual:wh-review-content` that `engineFor()` falls back to in development.
  *
  * Two transports, both development-only:
  *
- *  - WH_REVIEW_SNAPSHOT, the absolute path of the review's JSON snapshot (the Wix workspace
+ *  - WH_PLATFORM_CONTENT_URL, the platform content route to ask (with WH_PLATFORM_SITE_ID and
+ *    WH_PLATFORM_SITE_REPO). The platform company's dev server and a held review's production
+ *    build render against the site's own EmDash content through the tenant gateway, which
+ *    asserts the tenant and site; the container holds no CMS token. Each content call is
+ *    forwarded over HTTP with the front's declared `contract` (`content-v1` or `content-v2`),
+ *    so edits in the CMS show on the next reload. Nothing is frozen or restored for a preview.
+ *  - WH_REVIEW_SNAPSHOT, the absolute path of a JSON content snapshot (the Wix workspace
  *    preview). It is read in Node each time the module is loaded and inlined into the dev module
  *    graph, so the dev runtime (workerd or Node, depending on the adapter) never touches the
  *    filesystem and nothing is reachable over HTTP. The module is served to the browser by Vite's
  *    module URL, so the dev server refuses that URL; without that, the whole snapshot would be
  *    one request away.
- *  - WH_PLATFORM_CONTENT_URL, the platform content route to ask (with WH_PLATFORM_SITE_ID and
- *    WH_PLATFORM_SITE_REPO). The platform company's dev server renders against the site's own
- *    EmDash content through the tenant gateway, which asserts the tenant and site; the container
- *    holds no CMS token. Each content call is forwarded over HTTP, so edits in the CMS show on
- *    the next reload.
  *
  * A platform URL wins when both are set: its server renders the live site's own published content.
  *
- * The workspace starts this server and freezes the review's content afterwards, so the snapshot
- * usually arrives late: the path is watched, and a snapshot that appears or changes is read on
- * the next request instead of only at start-up.
+ * For the snapshot lane the workspace starts this server and freezes the review's content
+ * afterwards, so the snapshot usually arrives late: the path is watched, and a snapshot that
+ * appears or changes is read on the next request instead of only at start-up. A platform
+ * preview never receives a snapshot file.
  *
  * A production build never imports this file: astro.config.mjs registers it, it no-ops unless
  * `astro dev` is the command, and no snapshot means no fixture, no reader and no fallback.
@@ -459,28 +460,31 @@ export default async function engine() {
 `;
 
 /**
- * The development reader that asks the platform content route for each content-v1 call.
+ * The development reader that asks the platform content route for each call of the front's
+ * declared contract.
  *
  * The route is reached through the tenant gateway, which asserts this tenant and the site; the
- * module carries only the non-secret site id and repository the request is pinned to. Nothing is
- * cached here: the route reads the site's published EmDash content, so a CMS edit or a fresh
- * reload is answered on the next call.
+ * module carries only the non-secret site id, repository and contract the request is pinned to.
+ * Nothing is cached here: the route reads the site's live published EmDash content, so a CMS edit
+ * or a fresh reload is answered on the next call.
  */
-export function platformSource(input: { url: string; siteId: string; repository: string }): string {
+export function platformSource(input: { url: string; siteId: string; repository: string; contract?: string }): string {
+	const contract = input.contract ?? "content-v1";
 	return `/* WH_DEV_PLATFORM_MARKER */
 const url = ${JSON.stringify(input.url)};
 const siteId = ${JSON.stringify(input.siteId)};
 const repository = ${JSON.stringify(input.repository)};
+const contract = ${JSON.stringify(contract)};
 export default async function engine(request) {
 	const call = await request.json();
 	const response = await fetch(url, {
 		method: "POST",
 		headers: { "content-type": "application/json", accept: "application/json" },
-		body: JSON.stringify({ siteId, repository, fn: call?.fn, args: call?.args ?? {} }),
+		body: JSON.stringify({ siteId, repository, contract, fn: call?.fn, args: call?.args ?? {} }),
 	});
 	if (!response.ok) {
 		const detail = (await response.text().catch(() => "")).slice(0, 300);
-		throw new Error(\`content v1 \${call?.fn ?? "?"}: \${response.status} \${detail}\`);
+		throw new Error(\`\${contract} \${call?.fn ?? "?"}: \${response.status} \${detail}\`);
 	}
 	return response;
 }
@@ -772,7 +776,7 @@ export default function devContent(contract: string): AstroIntegration {
 												"The platform development content reader has no site id or repository: WH_PLATFORM_SITE_ID and WH_PLATFORM_SITE_REPO must be set.",
 											);
 										}
-										return platformSource({ url: platformUrl, siteId: platformSiteId, repository: platformRepository });
+										return platformSource({ url: platformUrl, siteId: platformSiteId, repository: platformRepository, contract });
 									}
 									if (!snapshot) return UNCONFIGURED;
 									try {

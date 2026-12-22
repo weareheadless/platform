@@ -154,7 +154,6 @@ export async function Workspace({
       ? operation.error
       : null;
   const displayProblem = previewProblem ?? approvalProblem ?? operationNotice;
-  const contentDigest = review ? (storedReview?.content_digest ?? null) : null;
   const frameReviewId =
     review && storedReview && storedReview.status !== "superseded" && (storedReview.status !== "failed" || publishFailed)
       ? storedReview.id
@@ -180,12 +179,9 @@ export async function Workspace({
           /* The workspace's own revision identity, which the frame's document carries too: the window
              and a picture the assistant took of the same URL name one revision between them. */
           preparedRevision,
-          digest: contentDigest,
           src: `/c/${customerId}/preview/${review.id}/frame?k=${encodeURIComponent(
             await frameToken(customerId, review.id, frameReviewId),
-          )}${frameReviewId ? `&r=${encodeURIComponent(frameReviewId)}` : ""}${
-            contentDigest ? `&c=${encodeURIComponent(contentDigest)}` : ""
-          }`,
+          )}${frameReviewId ? `&r=${encodeURIComponent(frameReviewId)}` : ""}`,
           label: `${site.url.replace(/^https?:\/\//, "")}`,
         }
       : null;
@@ -228,14 +224,7 @@ export async function Workspace({
     <WorkspaceStarting
       phase={startPhase}
       cold={!sandbox?.warm}
-      prepare={preparePreviewAction.bind(
-        null,
-        customerId,
-        site.id,
-        frameReviewId,
-        chosen?.kind ?? null,
-        chosen?.id ?? null,
-      )}
+      prepare={preparePreviewAction.bind(null, customerId, site.id)}
       preview={review?.message ?? null}
     />
   ) : null;

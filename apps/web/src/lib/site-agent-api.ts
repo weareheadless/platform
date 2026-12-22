@@ -243,14 +243,10 @@ export async function readRevisionFiles(agent: SiteAgent, identity: string): Pro
 export async function readReviewContent(
   agent: SiteAgent,
   identity: string,
-  reviewId?: string | null,
 ): Promise<{ digest: string | null; bytes: number } | null> {
-  const asked = reviewId ? `?review=${encodeURIComponent(reviewId)}` : "";
-  const answered = await call(
-    `${agent.baseUrl}/revision/${encodeURIComponent(identity)}/review-content${asked}`,
-    agent.token,
-    { timeout: 20_000 },
-  );
+  const answered = await call(`${agent.baseUrl}/revision/${encodeURIComponent(identity)}/review-content`, agent.token, {
+    timeout: 20_000,
+  });
   if (answered.status === 404) return null;
   if (!answered.ok) {
     throw new SiteAgentError(`the workspace could not say what content revision ${identity} has (${answered.status})`);

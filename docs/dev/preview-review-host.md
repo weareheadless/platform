@@ -1,11 +1,10 @@
-# Review host: a held review served from its own origin
+# Review host: a staged build served over live content
 
-**Shipped 2026-12-21.** Every held review is served from its own short-lived host, natively and
-read-only. The host draws two inputs through one path: a front build (the production build of a
-staged commit when there is one, otherwise the site's current stored live front, materialized
-without a rebuild) and a content source (the review's frozen bytes, selected by its review id).
-One mechanism applies to every tenant; there is no per-tenant host, flag, secret or rollout list in
-it.
+**Shipped 2026-12-21.** Every held source review is served from its own short-lived host, from the
+production build of its staged commit, natively and read-only. The review host has one input — the
+staged build — and reads the site's live EmDash content through the tenant gateway's content route.
+Content is never staged, held, frozen or selected by review id for a preview. One mechanism
+applies to every tenant; there is no per-tenant host, flag, secret or rollout list in it.
 
 ## The three reports, and what each one was
 
@@ -26,9 +25,8 @@ no `www`, nothing per tenant. The zone's wildcard record and `*.<domain>/*` rout
 `wh-dispatch`, so a review host needs no new DNS record or certificate.
 
 **Authorization.** The dashboard writes `HOSTS` — the KV map dispatch already reads for owner
-domains — as `<label>.weareheadless.site` → `review:<workspaceId>:<identity>:<reviewId>` with a
-1800-second TTL, refreshed by a frame load (the trailing review id is optional for an older entry;
-dispatch forwards it as `x-review-id`). It is removed when the review is superseded, promoted, closed,
+domains — as `<label>.weareheadless.site` → `review:<workspaceId>:<identity>` with a 1800-second
+TTL, refreshed by a frame load. It is removed when the review is superseded, promoted, closed,
 withdrawn, applied or deleted. The host itself is the capability: unguessable, short-lived, and
 not found once its entry lapses.
 
@@ -55,35 +53,31 @@ beacon into a capability host.
   the site's build script) and serves the built Worker natively under `wrangler dev --local`, with
   no HTML, module, CSS or Flight rewriting. Unsupported hosting is reported in a sentence; no
   development runtime is substituted.
-- **The site's current live front for a content-only review.** A held content change has no
-  staged commit. Its front is the site's installed live front artifact, read whole from the
-  releases bucket through the dashboard's internal `GET /api/internal/site-front` (pinned to the
-  tenant's own platform site and repository), materialized into the same per-front cache the
-  runtime reads (`dist/server`, `dist/client`, `dist/content-contract.txt`) with no rebuild, and
-  served through the same `wrangler dev --local` review runtime. No new Worker, service, KV
-  namespace or second preview lane is involved.
-- **Frozen review content.** The stored review's frozen content digest and bytes are restored to
-  the prepared snapshot before the frame redirects, exactly as the review recorded them. The
-  restore names the review id (`?review=<id>`), the workspace maps that id to its held digest in
-  `.review/review-ids/<id>` beside the existing `.review/reviews/<digest>.json` store, and the
-  runtime injects those exact bytes for this review. A staged code review with held content (both
-  inputs) uses the staged build with its held content; a content-only review uses the live stored
-  front with its held content; a code review with no staged build still refuses to draw.
+- **Live site content.** The prepared snapshot carries no review content file. The workspace
+  generates the front's development content engine in the staged build: each content call POSTs
+  `{siteId, repository, contract, fn, args}` to `WH_PLATFORM_CONTENT_URL`
+  (`http://platform.internal/api/internal/site-content`), the tenant gateway's gateway content
+  route. The dashboard proves the gateway caller and tenant assertion, pins the site and
+  repository to the tenant, holds the CMS token server-side and reads the same live published
+  EmDash content the live site reads. `contract` is the value the front declares in its build
+  (`content-v1` or `content-v2`) and selects the contract semantics; a v2 front gets the same
+  locale, filter, ordering, cursor and translation behaviour on the review host as on live.
+  Content edits in EmDash appear on the next reload. No review id, content digest or frozen bytes
+  are sent to or read by the preview.
 - **Engine-owned media.** `/_emdash/api/media/file/…`, `/media/…`, `/_assets/…` and image
   endpoints that the production build does not answer are read from the site's live origin by
   their original paths, as live does.
 - **The frame.** A held review's frame verifies the stored review's source identity and tree
-  against the staged commit/tree, calls `/prepare`, restores content, mints or refreshes the host
-  label and redirects (`307`) to `https://<label>.weareheadless.site<encoded route><query>`. If
-  the container is asleep or still starting (503, or 500 "container is not listening"), it wakes the
-  workspace and shows the starting document, which reloads itself every two seconds. No live page
-  is ever drawn in place of a held review. A content-only held review prepares the working-copy
-  snapshot (`POST /prepare { serve: false }`), restores its held content by review id, mints or
-  refreshes the host label and redirects to `https://<label>.weareheadless.site<route>`; its front
-  is the stored live front. A code review with no staged commit and tree still says so.
+  against the staged commit/tree, calls `/prepare`, mints or refreshes the host label and
+  redirects (`307`) to `https://<label>.weareheadless.site<encoded route><query>`. No content is
+  restored or selected by review id. If the container is asleep or still starting (503, or 500
+  "container is not listening"), it wakes the workspace and shows the starting document, which
+  reloads itself every two seconds. No live page is ever drawn in place of a held review; a review
+  with no staged build says so.
 - **The workspace's live dev preview** keeps its own `/live` route and its own label. It is never
   presented as a review. Its document is now passed through without root-relative or module
-  rewriting.
+  rewriting, and a platform site's dev server reads live content through the same gateway content
+  route.
 
 ## 3. What was retired (done)
 
@@ -96,6 +90,13 @@ Removed after the gates below passed, with their tests updated:
 | `passThrough`'s rewrite branch | `apps/web/src/app/c/[customerId]/preview/[proposalId]/asset/[...path]/route.ts` |
 | `_root_relative`, `_module_absolute` and the mount rewrite helpers | `apps/platform-workspace/platform_workspace/revisions.py` |
 | The prepared lane's `/live/${rest}` fetch | frame and asset routes (they fail closed for a stored review and never proxy the live server) |
+| Content-only held-review live-front preview (`GET .../live-front`, `readLiveSiteFront*`) | dashboard review routes and lib |
+| Review-id held-content selection on the review host (`x-review-id`, review-id KV values, review-id restore) | dashboard frame/host routes and workspace preview routes |
+| Frozen content restore before preview (`x-preview-content`, content digest header, `?c=` digest selection, `content`/`review` preview state) | dashboard frame/actions/page and workspace `app.py`/`revisions.py` |
+
+The held-review content write/read endpoints (`GET`/`POST /revision/{identity}/review-content`),
+`freezeReview`, `restoreReviewContent` and pending held-content creation remain for content
+approval and are audited separately; a preview never reads or restores them.
 
 ## 4. Deploy order
 
@@ -147,20 +148,13 @@ touched.
   19 client assets, 45 files, 2,109,579 bytes. The snapshot's `revision.json`, `.review/front.json`
   and the tree's `review-build.json` agree; recomputing the manifest from the build's `dist/`
   files matched every digest, size and the overall hash (0 mismatches).
-- **Content-only review over the stored live front** (2026-12-22): on `weareheadless-com`,
-  held change `7ee63370-6c9a-4438-a658-201e4946ff1a` / review
-  `f3c1e411-4c11-442a-9cb5-059df9a8e924` (identity `rev-0fe11fdeaec6932d`, tree
-  `f89cac2078b5d527ab858a3f4a30c4dae1ea1fb7`, content digest
-  `733341db0d1c2187f786556690b29f94815ebe92bf0ac14f37254f15b96df25e`) drew the installed
-  live front with the frozen held content and no rebuild. The review host served `/`,
-  `/engine` and `/products` at 1100 px and 390 px with `x-preview-state: review`,
-  `x-preview-revision: rev-0fe11fdeaec6932d`, no horizontal overflow, loaded fonts, and zero
-  console errors, page errors, failed requests or requests outside the host. `/products`
-  carried both the held title and the held summary; live `/products` stayed 404 before and
-  after, and live `/` and `/engine` stayed 200 unchanged. The dashboard preview frame opened
-  on that host with zero console errors. Clicking Discard withdrew the change, superseded the
-  review and removed its host KV entries (both reads 404); the unpublished draft product was
-  deleted, and nothing was published.
+- **Live content, not frozen content**: the prepared snapshot carries only the staged build; the
+  generated content engine answers every call through `POST /api/internal/site-content` with the
+  front's declared contract, and the dashboard answers both `content-v1` and `content-v2` from
+  the site's live published EmDash reads. A content-only change has no stored revision and no
+  frozen content to restore; preview state carries no content digest and `?c=` is passed through
+  as the site's own query parameter. The dashboard tests include a guard that fails if frozen or
+  held review content returns to the preview paths.
 - **After retirement**: the gate was rerun on the deployed `main` commits (`42c2997` workspace
   runtime, `d97c0f07` dashboard) and passed overall. The proposal stayed `proposed`, the review
   stayed `ready`, and no content or release was written.

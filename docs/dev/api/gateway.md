@@ -77,6 +77,12 @@ container.
 The platform calls also carry a tenant assertion, because the dashboard needs to know which
 tenant the request acts for. The other services receive the tenant as a request parameter.
 
+`POST /api/internal/site-content` is the live content route: with the tenant assertion and
+`{siteId, repository, contract, fn, args}` it reads the site's published EmDash content (with
+`content-v1` or `content-v2` semantics as declared) and returns the answer. A platform site's dev
+server and a held review's production build both reach it through their generated content engine;
+no frozen review snapshot is sent or read.
+
 ## Public egress
 
 `handleEgress` allows only `GET` and `HEAD`, only `http`/`https`, and no URL credentials

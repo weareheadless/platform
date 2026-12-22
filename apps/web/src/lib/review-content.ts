@@ -248,7 +248,7 @@ function connectedBody(site: SiteRow): ReviewContentBody {
 export async function buildReviewContent(
   database: D1Database,
   site: SiteRow,
-  options: { calls?: readonly HeldCall[]; gateway?: DraftGateway } = {},
+  options: { calls?: readonly HeldCall[]; gateway?: DraftGateway; menusLocale?: string } = {},
 ): Promise<ReviewContent> {
   if (!site.code_repo) throw new Error("This site has no repository, so its content cannot be frozen for a review.");
   const calls = options.calls ?? [];
@@ -278,7 +278,7 @@ export async function buildReviewContent(
   const key = await signingJwk();
   const [live, menus, patterns] = await Promise.all([
     readLive(site, key, token, REVIEW_COLLECTIONS),
-    readMenus(site, token),
+    readMenus(site, token, options.menusLocale),
     patternsOf(site.id, key),
   ]);
   const entries = calls.length

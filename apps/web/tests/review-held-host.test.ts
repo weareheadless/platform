@@ -4,9 +4,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 /**
  * A held review's frame is served from its own host, not from the workspace's live dev server.
  *
- * The frame asks the workspace to prepare exactly the staged commit and tree, restores the
- * review's frozen content to that snapshot, puts a random label in the host map, and redirects the
- * iframe there. A review with no staged tree says so and never falls through to the live site.
+ * The frame asks the workspace to prepare exactly the staged commit and tree, puts a random label
+ * in the host map, and redirects the iframe there. The review host reads the site's live EmDash
+ * content route; no content is frozen or restored for the preview. A review with no staged tree
+ * says so and never falls through to the live site.
  */
 
 const state = vi.hoisted(() => ({
@@ -15,8 +16,6 @@ const state = vi.hoisted(() => ({
   kvPuts: [] as { key: string; value: string; ttl: number | null }[],
   calls: [] as string[],
   prepareBodies: [] as unknown[],
-  postedContent: [] as { digest?: string; content_text?: string }[],
-  heldDigest: null as string | null,
   prepareStatus: 200,
   prepareBody: null as string | null,
   wakeCalls: 0,
@@ -73,8 +72,6 @@ beforeEach(() => {
   state.kvPuts = [];
   state.calls = [];
   state.prepareBodies = [];
-  state.postedContent = [];
-  state.heldDigest = null;
   state.prepareStatus = 200;
   state.prepareBody = null;
   state.wakeCalls = 0;
@@ -113,21 +110,6 @@ beforeEach(() => {
         JSON.stringify({ identity: IDENTITY, state: "prepared", base_commit: BASE, tree: TREE, server_started: false }),
         { status: 200, headers: { "content-type": "application/json" } },
       );
-    }
-    if (url.pathname.endsWith("/review-content")) {
-      if (method === "POST") {
-        const body = JSON.parse(String(init?.body ?? "{}")) as { digest?: string; content_text?: string };
-        state.heldDigest = body.digest ?? null;
-        state.postedContent.push(body);
-        return new Response(JSON.stringify({ ok: true }), { status: 200, headers: { "content-type": "application/json" } });
-      }
-      if (state.heldDigest) {
-        return new Response(JSON.stringify({ identity: IDENTITY, digest: state.heldDigest, bytes: 1 }), {
-          status: 200,
-          headers: { "content-type": "application/json" },
-        });
-      }
-      return new Response(JSON.stringify({ error: "no content yet" }), { status: 404, headers: { "content-type": "application/json" } });
     }
     if (url.pathname.includes("/live")) {
       return new Response("<!doctype html><html><body>live page must not be drawn</body></html>", { status: 200 });
@@ -191,106 +173,55 @@ async function heldReview(options: { staged?: { sha: string; tree: string; revis
   return { proposal, review };
 }
 
-async function frame(proposalId: string, reviewId: string, digest: string, path = "/") {
+async function frame(proposalId: string, reviewId: string, path = "/") {
   const { frameToken } = await import("@/lib/preview-frame-token");
   const token = await frameToken("tenant-a", proposalId, reviewId);
   const { GET } = await import("@/app/c/[customerId]/preview/[proposalId]/frame/route");
-  const target = `https://app.test/c/tenant-a/preview/${proposalId}/frame?k=${encodeURIComponent(token)}&r=${encodeURIComponent(reviewId)}&c=${encodeURIComponent(digest)}&path=${encodeURIComponent(path)}`;
+  const target = `https://app.test/c/tenant-a/preview/${proposalId}/frame?k=${encodeURIComponent(token)}&r=${encodeURIComponent(reviewId)}&path=${encodeURIComponent(path)}`;
   return GET(new Request(target), { params: Promise.resolve({ customerId: "tenant-a", proposalId }) });
 }
 
 describe("a held review's frame", () => {
-  it("prepares the staged commit, restores frozen content, mints its host and redirects there", async () => {
+  it("prepares the staged commit, mints its host and redirects there over live content", async () => {
     const { proposal, review } = await heldReview({ staged: { sha: SHA, tree: TREE } });
-    const answer = await frame(proposal.id, review.id, review.content_digest!, "/contacto?x=1");
+    const answer = await frame(proposal.id, review.id, "/contacto?x=1");
 
     expect(answer.status).toBe(307);
     const location = answer.headers.get("location") ?? "";
     expect(location).toMatch(/^https:\/\/r[a-z2-7]{16}\.weareheadless\.site\/contacto\?x=1$/);
     const label = location.split(".")[0]!.replace(/^https:\/\//, "");
-    expect(state.kv.get(`${label}.weareheadless.site`)).toBe(`review:${WORKSPACE_ID}:${IDENTITY}:${review.id}`);
+    expect(state.kv.get(`${label}.weareheadless.site`)).toBe(`review:${WORKSPACE_ID}:${IDENTITY}`);
     expect(state.kv.get(`review-host:${review.id}`)).toBe(label);
     expect(state.kvPuts).toHaveLength(2);
     expect(state.kvPuts.every((put) => put.ttl === 1800)).toBe(true);
     expect(answer.headers.get("x-preview-revision")).toBe(IDENTITY);
-    expect(answer.headers.get("x-preview-content")).toBe(review.content_digest);
+    expect(answer.headers.get("x-preview-content")).toBeNull();
 
     expect(state.prepareBodies).toEqual([{ commit: SHA, tree: TREE, serve: false }]);
-    expect(state.postedContent).toHaveLength(1);
-    expect(state.postedContent[0]!.digest).toBe(review.content_digest);
-    expect(state.postedContent[0]!.content_text).toBe(review.content_text);
-    expect(state.calls.filter((call) => call.includes("/live"))).toEqual([]);
-  });
-
-  it("draws a content-only held review over the site's current live front on its own host", async () => {
-    const { createPending } = await import("@/lib/site-pending");
-    const { freezeReview } = await import("@/lib/site-reviews");
-    const { readSiteById } = await import("@/lib/sites");
-    const site = (await readSiteById(state.database, "site-a"))!;
-    const pending = await createPending(
-      state.database,
-      site,
-      "Update the spring offer",
-      [
-        {
-          tool: "publish_draft",
-          args: { collection: "pages", id: "pg_home", title: "Home" },
-          swaps: [],
-          expect: { live_revision: "live-1", draft_revision: "draft-1" },
-        },
-      ],
-      "owner",
-    );
-    const review = await freezeReview(state.database, site, {
-      message: pending.message,
-      changeId: pending.id,
-      identity: "rev-1a2b3c4d5e6f7a8b",
-      baseCommit: BASE,
-      author: "owner",
-      calls: pending.calls,
-      content: {
-        contract: "content-v1",
-        digest: "",
-        body: { settings: { title: "Astrid Rincón" }, menus: {}, entries: {} },
-      },
-    });
-    // The pending change's snapshot identity is the content review's own working-copy identity.
-    const answer = await frame(pending.id, review.id, review.content_digest!, "/contacto?x=1");
-    expect(answer.status).toBe(307);
-    const location = answer.headers.get("location") ?? "";
-    expect(location).toMatch(/^https:\/\/r[a-z2-7]{16}\.weareheadless\.site\/contacto\?x=1$/);
-    const label = location.split(".")[0]!.replace(/^https:\/\//, "");
-    expect(state.kv.get(`${label}.weareheadless.site`)).toBe(`review:${WORKSPACE_ID}:rev-1a2b3c4d5e6f7a8b:${review.id}`);
-    expect(state.kv.get(`review-host:${review.id}`)).toBe(label);
-    // No staged commit is sent: the workspace uses the stored live front and the review's held content.
-    expect(state.prepareBodies).toEqual([{ serve: false }]);
-    expect(state.postedContent).toHaveLength(1);
-    expect(state.postedContent[0]!.content_text).toBe(review.content_text);
-    expect(state.calls.filter((call) => call.includes("/live"))).toEqual([]);
+    expect(state.calls.filter((call) => call.includes("/review-content") || call.includes("/live"))).toEqual([]);
   });
 
   it("refreshes and reuses the same label on the next frame load", async () => {
     const { proposal, review } = await heldReview({ staged: { sha: SHA, tree: TREE } });
-    const first = await frame(proposal.id, review.id, review.content_digest!);
+    const first = await frame(proposal.id, review.id);
     const location = first.headers.get("location")!;
     state.kvPuts = [];
-    const second = await frame(proposal.id, review.id, review.content_digest!, "/contact");
+    const second = await frame(proposal.id, review.id, "/contact");
     expect(second.status).toBe(307);
     expect(second.headers.get("location")).toBe(location.replace(/\/$/, "/contact"));
     expect(state.kvPuts.map((put) => put.key).sort()).toEqual(
       [location.replace(/^https:\/\//, "").replace(/\/$/, ""), `review-host:${review.id}`].sort(),
     );
     expect(state.kvPuts.every((put) => put.ttl === 1800)).toBe(true);
-    // The content the review was frozen with is already in the workspace: the second draw writes
-    // nothing and reads no live builder.
-    expect(state.postedContent).toHaveLength(1);
+    // The second draw only asks for the staged build again: content is read live by the host.
     expect(state.prepareBodies).toHaveLength(2);
+    expect(state.calls.filter((call) => call.includes("/review-content"))).toEqual([]);
   });
 
   it("wakes a sleeping workspace and shows the starting document instead of failing the review", async () => {
     const { proposal, review } = await heldReview({ staged: { sha: SHA, tree: TREE } });
     state.prepareStatus = 503;
-    const answer = await frame(proposal.id, review.id, review.content_digest!);
+    const answer = await frame(proposal.id, review.id);
     expect(answer.status).toBe(200);
     expect(answer.headers.get("x-preview-state")).toBe("starting");
     expect(answer.headers.get("x-preview-revision")).toBe(IDENTITY);
@@ -303,7 +234,7 @@ describe("a held review's frame", () => {
     const { proposal, review } = await heldReview({ staged: { sha: SHA, tree: TREE } });
     state.prepareStatus = 500;
     state.prepareBody = JSON.stringify({ error: "Error: The container is not listening in the TCP address 10.0.0.1:8788" });
-    const answer = await frame(proposal.id, review.id, review.content_digest!);
+    const answer = await frame(proposal.id, review.id);
     expect(answer.status).toBe(200);
     expect(answer.headers.get("x-preview-state")).toBe("starting");
     expect(await answer.text()).toContain("Your preview is starting");
@@ -315,7 +246,7 @@ describe("a held review's frame", () => {
     const { proposal, review } = await heldReview({ staged: { sha: SHA, tree: TREE } });
     state.prepareStatus = 422;
     state.prepareBody = JSON.stringify({ error: "commit must be a commit id" });
-    const answer = await frame(proposal.id, review.id, review.content_digest!);
+    const answer = await frame(proposal.id, review.id);
     expect(answer.status).toBe(409);
     expect(await answer.text()).toContain("commit must be a commit id");
     expect(state.wakeCalls).toBe(0);
@@ -323,7 +254,7 @@ describe("a held review's frame", () => {
 
   it("says a held review has no staged tree rather than drawing the live site", async () => {
     const { proposal, review } = await heldReview();
-    const answer = await frame(proposal.id, review.id, review.content_digest!);
+    const answer = await frame(proposal.id, review.id);
     expect(answer.status).toBe(200);
     expect(await answer.text()).toContain("no staged commit and tree");
     expect(state.calls).toEqual([]);
@@ -335,7 +266,7 @@ describe("a held review's frame", () => {
       staged: { sha: SHA, tree: TREE },
       reviewTree: "0".repeat(40),
     });
-    const answer = await frame(proposal.id, review.id, review.content_digest!);
+    const answer = await frame(proposal.id, review.id);
     expect(answer.status).toBe(409);
     expect(await answer.text()).toContain("recorded source does not match the staged commit and tree");
     expect(state.calls).toEqual([]);

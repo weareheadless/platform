@@ -4,12 +4,15 @@
  *   POST /api/internal/site-content
  *   Authorization: Bearer <GATEWAY_ASSERTION_TOKEN>
  *   X-Tenant-Assertion: <ES256 assertion, aud platform, scope read>
- *   Body { siteId, repository, fn, args }
+ *   Body { siteId, repository, contract?, fn, args }
  *
- * The tenant container's dev server renders the site's own front against the site's own EmDash
- * content, but holds no CMS token. This route proves the gateway caller and the tenant assertion,
- * pins the request to that tenant's own platform site and repository, reads published content
- * with the dashboard's stored site token, and answers the content-v1 call. Nothing is written.
+ * `contract` is `content-v1` when omitted or `content-v2`; it selects the call shapes and
+ * semantics the front's build declares. The tenant container's dev server — and a held review's
+ * production build — renders the site's own front against the site's own EmDash content, but
+ * holds no CMS token. This route proves the gateway caller and the tenant assertion, pins the
+ * request to that tenant's own platform site and repository, reads live published content with
+ * the dashboard's stored site token, and answers the call. Nothing is written and nothing frozen
+ * is read.
  */
 import { db } from "@/lib/db";
 import { answerSiteContent, SiteContentError } from "@/lib/site-content";
@@ -57,7 +60,7 @@ export async function POST(request: Request): Promise<Response> {
     ) {
       return failure(404, "unknown_site");
     }
-    const answer = await answerSiteContent(database, site, { fn: body.fn, args: body.args });
+    const answer = await answerSiteContent(database, site, { contract: body.contract, fn: body.fn, args: body.args });
     return Response.json(answer, { headers: NO_STORE });
   } catch (error) {
     if (error instanceof SiteContentError) return failure(error.status, error.code);

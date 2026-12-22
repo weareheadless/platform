@@ -170,19 +170,12 @@ export default async function PreviewPage({
   /* A change the workspace prepared a revision of is shown as that revision: the frame's own
      document — the site's source, served by its own runtime — under this change's capability. */
   const revision = change.revision;
-  /* The content digest this review's frame is drawn from, taken from the stored review record. It
-     is carried in the frame's URL so the same source rendering different content is a different
-     URL — a content-only change must not be answered from a cache with the previous review's bytes.
-     No stored review means no digest, never a workspace capture. */
-  const contentDigest = revision?.identity && !superseded && !previewProblem ? (storedReview?.content_digest ?? null) : null;
   const frameReviewId = storedReview && storedReview.status !== "superseded" && (storedReview.status !== "failed" || publishFailed) ? storedReview.id : null;
   const revisionUrl =
     revision?.identity && !superseded && !previewProblem
       ? `${origin}/c/${encodeURIComponent(customerId)}/preview/${encodeURIComponent(change.id)}/frame?k=${encodeURIComponent(
           await frameToken(customerId, change.id, frameReviewId),
-        )}${frameReviewId ? `&r=${encodeURIComponent(frameReviewId)}` : ""}${
-          contentDigest ? `&c=${encodeURIComponent(contentDigest)}` : ""
-        }&path=${encodeRouteQuery(path)}`
+        )}${frameReviewId ? `&r=${encodeURIComponent(frameReviewId)}` : ""}&path=${encodeRouteQuery(path)}`
       : null;
   const selfPath = storedReview && !superseded && (storedReview.status !== "failed" || publishFailed)
     ? `/c/${customerId}/preview/${change.id}?r=${encodeURIComponent(storedReview.id)}`

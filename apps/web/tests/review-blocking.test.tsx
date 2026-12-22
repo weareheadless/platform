@@ -151,7 +151,7 @@ describe("a hosted repository pending change needs a complete ready review", () 
 
     const shown = await readChange(state.database, change.id, review);
     expect(shown?.approvalProblem).toContain("no longer matches the preview");
-    expect(shown?.revision?.identity).toBe("rev-1111222233334444");
+    expect(shown?.revision).toBeNull();
   });
 
   it("the preview page shows no Approve, no frame and fetches no live site for a missing review", async () => {
@@ -188,7 +188,7 @@ describe("a hosted repository pending change needs a complete ready review", () 
     expect(state.calls.filter((url) => url.includes("www.example.com"))).toEqual([]);
   });
 
-  it("the preview page draws a ready matching review and binds its exact id into the frame and actions", async () => {
+  it("the preview page allows approval for a ready matching review without a frozen preview frame", async () => {
     const { site, change } = await held("site-h");
     const { freezeReview } = await import("@/lib/site-reviews");
     const review = await freezeReview(state.database, site, {
@@ -208,10 +208,9 @@ describe("a hosted repository pending change needs a complete ready review", () 
 
     expect(html).toContain("Publish this content");
     expect(html).toContain("Discard");
-    expect(html).toContain(`r=${review.id}`);
-    expect(html).toContain(`c=${review.content_digest}`);
-    expect(html).toContain(`/preview/${change.id}/frame?k=`);
-    expect(html).toContain("rev-1111222233334444");
+    expect(html).not.toContain(`/preview/${change.id}/frame?k=`);
+    expect(html).not.toMatch(/[?&]c=/);
+    expect(html).not.toContain("rev-1111222233334444");
   });
 
   it("a legacy site with no repository/workspace keeps the sketch path and approval without a review id", async () => {

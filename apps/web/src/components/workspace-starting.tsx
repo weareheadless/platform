@@ -31,15 +31,14 @@ export function WorkspaceStarting({
   phase: StartPhase;
   /** No snapshot to wake from: this container is being built for the first time. */
   cold: boolean;
-  /** Builds the preview; an `error` means it exists but its content could not be frozen. */
+  /** Builds the preview; an `error` means the revision could not be prepared. */
   prepare: () => Promise<void | { error?: string | null }>;
   /** What is being prepared, in the owner's words: the change's own first line. */
   preview?: string | null;
 }) {
   const router = useRouter();
   const asked = useRef(false);
-  /* A preview whose content could not be frozen is not drawn as the change: saying so here keeps
-     the previous review from standing in for this one while nothing moved. */
+  /* A prompt said here when preparing the preview was refused. */
   const [failure, setFailure] = useState<string | null>(null);
   useEffect(() => {
     /* The workspace's own preparation, asked once: the container may hold this change without

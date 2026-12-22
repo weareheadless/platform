@@ -82,7 +82,7 @@ describe("review host labels and the host map", () => {
     const label = host.split(".")[0]!;
     expect(host).toBe(`${label}.weareheadless.site`);
     expect(label).toMatch(REVIEW_HOST_LABEL);
-    expect(state.kv.get(host)).toBe(`review:workspace-astrid:${identity}:review-1`);
+    expect(state.kv.get(host)).toBe(`review:workspace-astrid:${identity}`);
     expect(state.kv.get("review-host:review-1")).toBe(label);
     expect(state.puts).toHaveLength(2);
     for (const put of state.puts) expect(put.ttl).toBe(REVIEW_HOST_TTL_SECONDS);
@@ -110,7 +110,7 @@ describe("review host labels and the host map", () => {
     state.kv.set(`${oldLabel}.weareheadless.site`, "review:other:rev-000000000000");
     const host = await prepareReviewHost("review-collision", "workspace-astrid", identity);
     expect(host).not.toBe(`${oldLabel}.weareheadless.site`);
-    expect(state.kv.get(host)).toBe(`review:workspace-astrid:${identity}:review-collision`);
+    expect(state.kv.get(host)).toBe(`review:workspace-astrid:${identity}`);
     expect(state.kv.get("review-host:review-collision")).toBe(host.split(".")[0]);
   });
 

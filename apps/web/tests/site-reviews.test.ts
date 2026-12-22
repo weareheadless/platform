@@ -80,7 +80,7 @@ beforeEach(async () => {
   vi.stubGlobal("fetch", async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = new URL(String(input));
     const method = init?.method ?? "GET";
-    state.requests.push({ method, path: `${url.pathname}${url.search}`, body: typeof init?.body === "string" ? init.body : null });
+    state.requests.push({ method, path: url.pathname, body: typeof init?.body === "string" ? init.body : null });
     if (url.hostname !== "workspace.test") return new Response("Not found", { status: 404 });
     const headers = { "content-type": "application/json" };
     if (url.pathname.endsWith("/review-content")) {
@@ -270,8 +270,8 @@ describe("restoring stored content", () => {
 
     await expect(restoreReviewContent(database, site, review)).resolves.toEqual({ digest });
     expect(state.requests.map((call) => `${call.method} ${call.path}`)).toEqual([
-      `GET /v1/workspace/revision/rev-7777aaaa8888bbbb/review-content?review=${review.id}`,
-      `POST /v1/workspace/revision/rev-7777aaaa8888bbbb/review-content?review=${review.id}`,
+      "GET /v1/workspace/revision/rev-7777aaaa8888bbbb/review-content",
+      "POST /v1/workspace/revision/rev-7777aaaa8888bbbb/review-content",
     ]);
     const posted = JSON.parse(state.requests[1]!.body!) as { digest: string; content_text: string; content?: unknown };
     // The exact stored bytes travel beside the digest; nothing is re-parsed and re-encoded.
@@ -284,7 +284,7 @@ describe("restoring stored content", () => {
     state.requests = [];
     await expect(restoreReviewContent(database, site, review)).resolves.toEqual({ digest });
     expect(state.requests).toEqual([
-      { method: "GET", path: `/v1/workspace/revision/rev-7777aaaa8888bbbb/review-content?review=${review.id}`, body: null },
+      { method: "GET", path: "/v1/workspace/revision/rev-7777aaaa8888bbbb/review-content", body: null },
     ]);
   });
 

@@ -100,8 +100,12 @@ carry `slug`, `locale`, `translation_group`/`translationGroup` and `status` at t
 in `data`), and entries without them use the default locale, their own id as the translation
 group and published status. A content-v2 front's `entries` (`locale`, `where`, `orderBy`, `cursor`,
 `offset`), `entry`, `translations` and `site` calls are answered from that snapshot with the
-shapes above, published-only. The platform content-route transport
-(`WH_PLATFORM_CONTENT_URL`) remains content-v1.
+shapes above, published-only. The platform content-route transport (`WH_PLATFORM_CONTENT_URL`)
+carries the front's declared contract: the workspace's generated engine sends
+`{siteId, repository, contract, fn, args}` to `POST /api/internal/site-content`, and the dashboard
+answers `content-v1` or `content-v2` from the site's live published EmDash content. A
+`content-v2` front therefore gets v2 semantics on a review or dev preview exactly as it does on
+live, with no frozen snapshot.
 
 ## Site locales: `site_settings`
 

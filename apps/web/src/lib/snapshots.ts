@@ -61,7 +61,7 @@ export async function signingJwk(): Promise<SigningJwk> {
   return jwk();
 }
 
-async function mcpCall(site: SiteRow, token: string, name: string, args: Record<string, unknown>): Promise<any> {
+export async function mcpCall(site: SiteRow, token: string, name: string, args: Record<string, unknown>): Promise<any> {
   const response = await fetch(`${site.url}/_emdash/api/mcp`, {
     method: "POST",
     headers: { authorization: `Bearer ${token}`, "content-type": "application/json", accept: "application/json, text/event-stream" },
@@ -102,13 +102,19 @@ function liveOf(item: Item): Record<string, unknown> | null {
  */
 export type LiveMenu = { name: string; label?: string; locale?: string; items: Record<string, unknown>[] };
 
-export async function readMenus(site: SiteRow, token: string): Promise<LiveMenu[]> {
-  const menuList = (await mcpCall(site, token, "menu_list", {})) as { name: string; label?: string; locale?: string }[];
+export async function readMenus(site: SiteRow, token: string, locale?: string): Promise<LiveMenu[]> {
+  const wanted = typeof locale === "string" && locale.trim() ? locale.trim() : undefined;
+  const menuList = (await mcpCall(site, token, "menu_list", wanted ? { locale: wanted } : {})) as {
+    name: string;
+    label?: string;
+    locale?: string;
+  }[];
   return Promise.all(
     menuList.map(async (menu) => {
-      const full = (await mcpCall(site, token, "menu_get", { name: menu.name, ...(menu.locale ? { locale: menu.locale } : {}) })) as {
-        items?: Record<string, unknown>[];
-      };
+      const full = (await mcpCall(site, token, "menu_get", {
+        name: menu.name,
+        ...(wanted ? { locale: wanted } : menu.locale ? { locale: menu.locale } : {}),
+      })) as { items?: Record<string, unknown>[] };
       return { name: menu.name, label: menu.label, locale: menu.locale, items: full.items ?? [] };
     }),
   );
