@@ -11,12 +11,15 @@
 import {
   MAX_MANIFEST_BYTES,
   StagedAssetError,
+  assetBlobKey,
   frontFingerprint,
   frontManifestFingerprintAssets,
+  getSiteObjectStream,
   gunzip,
   installFront,
   isFrontContract,
   referencedBlobIds,
+  siteFront,
   siteNames,
   stagedStorageFailure,
   storeFront,
@@ -27,6 +30,7 @@ import {
   writeState,
   type CloudflareAccount,
   type FrontManifest,
+  type FrontReleaseEntry,
   type FrontReleaseManifest,
   type FrontSource,
   type ObjectStore,
@@ -266,6 +270,143 @@ export type SiteFrontResult = {
   dryRun: boolean;
   url: string | null;
 };
+
+export type LiveSiteFrontMeta = { version: string; contract: string };
+
+export type LiveSiteFront = LiveSiteFrontMeta & {
+  manifest: FrontManifest;
+  /** The stored `fronts/<version>/modules.json.gz` bytes, unchanged. */
+  modulesGzip: Uint8Array;
+  /** Inline asset bytes keyed by their URL path (`manifest.assets`). */
+  assets: Record<string, Uint8Array>;
+};
+
+type ReleasesRead = Parameters<typeof releasesStore>[0];
+
+async function readInstalledFrontManifest(
+  releases: ReleasesRead,
+  cf: Cloudflare,
+  siteId: string,
+): Promise<{ version: string; manifest: FrontManifest } | null> {
+  const version = await siteFront(cf, siteId);
+  if (!version) return null;
+  if (!FRONT_VERSION.test(version)) throw new SiteFrontError(502, "front_version_invalid");
+  const store = releasesStore(releases);
+  const manifestBytes = await store.get(`fronts/${version}/manifest.json`);
+  if (!manifestBytes) throw new SiteFrontError(404, "front_not_stored");
+  let manifest: unknown;
+  try {
+    manifest = JSON.parse(new TextDecoder().decode(manifestBytes));
+  } catch {
+    throw new SiteFrontError(502, "front_manifest_unreadable");
+  }
+  if (!isRecord(manifest)) throw new SiteFrontError(502, "front_manifest_unreadable");
+  if (manifest.version !== version) throw new SiteFrontError(409, "front_version_mismatch");
+  if (typeof manifest.contract !== "string" || !isFrontContract(manifest.contract)) {
+    throw new SiteFrontError(502, "front_contract_unsupported");
+  }
+  if (!isRecord(manifest.assets)) throw new SiteFrontError(502, "front_manifest_unreadable");
+  const typed = manifest as unknown as FrontManifest;
+  if (typed.staged !== undefined) {
+    try {
+      typed.staged = validateFrontReleaseManifest(typed.staged);
+    } catch {
+      throw new SiteFrontError(502, "front_manifest_unreadable");
+    }
+    for (const entry of typed.staged.entries) {
+      if (entry.path in typed.assets) throw new SiteFrontError(502, "front_manifest_unreadable");
+    }
+  }
+  return { version, manifest: typed };
+}
+
+/** The installed live front's version and contract, without reading its modules or assets. */
+export async function readLiveSiteFrontMeta(deps: {
+  releases: ReleasesRead;
+  cf: Cloudflare;
+  siteId: string;
+}): Promise<LiveSiteFrontMeta | null> {
+  const installed = await readInstalledFrontManifest(deps.releases, deps.cf, deps.siteId);
+  if (!installed) return null;
+  return { version: installed.version, contract: installed.manifest.contract };
+}
+
+/**
+ * The site's installed live front artifact, read whole from the releases bucket without rebuilding.
+ * Its stored bytes are verified against the version that names them before anything is returned.
+ */
+export async function readLiveSiteFront(deps: {
+  releases: ReleasesRead;
+  cf: Cloudflare;
+  siteId: string;
+}): Promise<LiveSiteFront | null> {
+  const installed = await readInstalledFrontManifest(deps.releases, deps.cf, deps.siteId);
+  if (!installed) return null;
+  const store = releasesStore(deps.releases);
+  const modulesGzip = await store.get(`fronts/${installed.version}/modules.json.gz`);
+  if (!modulesGzip) throw new SiteFrontError(409, "front_not_stored");
+  let modules: unknown;
+  try {
+    modules = JSON.parse(await gunzip(modulesGzip));
+  } catch {
+    throw new SiteFrontError(502, "front_modules_unreadable");
+  }
+  if (!isRecord(modules) || Object.values(modules).some((source) => typeof source !== "string")) {
+    throw new SiteFrontError(502, "front_modules_unreadable");
+  }
+  try {
+    const actual = await frontFingerprint(
+      modules as Record<string, string>,
+      frontManifestFingerprintAssets(installed.manifest),
+    );
+    if (actual !== installed.version) throw new SiteFrontError(409, "front_fingerprint_mismatch");
+  } catch (error) {
+    if (error instanceof SiteFrontError) throw error;
+    throw new SiteFrontError(502, "front_manifest_unreadable");
+  }
+  const assets: Record<string, Uint8Array> = {};
+  for (const [path, entry] of Object.entries(installed.manifest.assets)) {
+    if (
+      !isRecord(entry) ||
+      typeof entry.hash !== "string" ||
+      !/^[0-9a-f]{32}$/.test(entry.hash) ||
+      typeof entry.size !== "number" ||
+      !Number.isFinite(entry.size)
+    ) {
+      throw new SiteFrontError(502, "front_manifest_unreadable");
+    }
+    const bytes = await store.get(`assets/${entry.hash}`);
+    if (!bytes) throw new SiteFrontError(409, "front_asset_missing");
+    if (bytes.length !== entry.size) throw new SiteFrontError(409, "front_asset_size_mismatch");
+    assets[path] = bytes;
+  }
+  return {
+    version: installed.version,
+    contract: installed.manifest.contract,
+    manifest: installed.manifest,
+    modulesGzip,
+    assets,
+  };
+}
+
+/** One referenced staged blob from the site's own bucket, still encoded as stored. */
+export async function readLiveSiteFrontBlob(
+  deps: { releases: ReleasesRead; cf: Cloudflare; siteId: string; account: CloudflareAccount },
+  blobId: string,
+): Promise<{ bytes: Uint8Array; entry: FrontReleaseEntry } | null> {
+  if (!/^[0-9a-f]{64}$/.test(blobId)) throw new SiteFrontError(400, "invalid_blob");
+  const installed = await readInstalledFrontManifest(deps.releases, deps.cf, deps.siteId);
+  if (!installed) return null;
+  const staged = installed.manifest.staged;
+  if (!staged) throw new SiteFrontError(404, "blob_not_referenced");
+  const entry = staged.entries.find((item) => item.scheme === "blake3-raw" && item.id === blobId);
+  if (!entry) throw new SiteFrontError(404, "blob_not_referenced");
+  const stream = await getSiteObjectStream(deps.account, siteNames(deps.siteId).bucket, assetBlobKey(blobId));
+  if (!stream) throw new SiteFrontError(404, "blob_missing");
+  const bytes = new Uint8Array(await new Response(stream).arrayBuffer());
+  if (bytes.length !== entry.size) throw new SiteFrontError(409, "blob_size_mismatch");
+  return { bytes, entry };
+}
 
 async function openGrant(database: D1Database, tenant: string, grantId: string): Promise<PublishGrant> {
   const grant = await readPublishGrant(database, grantId);

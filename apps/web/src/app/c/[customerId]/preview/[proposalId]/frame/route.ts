@@ -120,8 +120,9 @@ function startingDocument(): string {
   </div></body></html>`;
 }
 
-/** A held review is staged from a commit: its identity is the commit's first twelve hex. */
-const HELD_REVIEW_IDENTITY = /^rev-[0-9a-f]{12}$/;
+/** A review's source identity: 12 hex for a staged commit, 16 hex for a working-copy snapshot. */
+const REVIEW_IDENTITY = /^rev-(?:[0-9a-f]{12}|[0-9a-f]{16})$/;
+const HELD_CODE_IDENTITY = /^rev-[0-9a-f]{12}$/;
 const COMMIT_OR_TREE = /^[0-9a-f]{40}$/i;
 
 /** What a held review's frame shows when it has no staged tree or cannot be shown yet. */
@@ -133,7 +134,7 @@ function heldReviewDocument(message: string): string {
   b{font-weight:600;color:#fff} p{margin:0;color:#93a1ad;font-size:.9rem}
   </style></head><body><div class="n"><b>This held review cannot be shown here.</b>
   <p>${safe}</p>
-  <p>This preview only shows the held review's own staged build; the live site is never drawn in its place.</p>
+  <p>This preview only shows the review's own build; the live site is never drawn in its place.</p>
   </div></body></html>`;
 }
 
@@ -158,13 +159,17 @@ function heldUnavailable(message: string, status: number, identity: string): Res
 /**
  * One held review, served from its own origin.
  *
- * A held review is a commit that already lives on a branch the workspace never checked out. Its
- * preview is the production build of that commit's tree, built once and served natively from a
- * random-label host. The frame first asks the workspace to prepare exactly the staged commit and
- * tree (which verifies the commit names that tree and snapshots it), restores the review's frozen
- * content to that snapshot, mints or refreshes the label in the dispatch host map, and redirects
- * the iframe to the review host. No development server, no live-page fallback, and no rewrite of
- * the document: root-relative references resolve on the host that served it.
+ * The review host draws two inputs through this one path: a front build and a content source.
+ * A staged code review's front is the production build of its commit's tree; a content-only
+ * review's front is the site's current live front artifact, already stored (no rebuild). The
+ * content source is the review's frozen bytes selected by review id. A review that has both uses
+ * the staged build with its held content.
+ *
+ * The frame first makes the workspace ready for this source (staging the commit and tree when
+ * one is named, or preparing the working copy), restores the review's frozen content by review
+ * id, mints or refreshes the label in the dispatch host map, and redirects the iframe to the
+ * review host. No development server, no live-page fallback, and no rewrite of the document:
+ * root-relative references resolve on the host that served it.
  */
 async function fromHeldReview(input: {
   database: D1Database;
@@ -178,11 +183,14 @@ async function fromHeldReview(input: {
   const { change, storedReview, identity, site, database } = input;
   const revision = change.revision;
   if (!revision || revision.identity !== identity) {
-    return heldUnavailable("This review's source revision could not be read, so its staged build cannot be shown.", 409, identity);
+    return heldUnavailable("This review's source revision could not be read, so its build cannot be shown.", 409, identity);
   }
-  const hasStaged =
+  const stagedCandidate =
     Boolean(change.stagedRevision) && change.stagedRevision === identity && Boolean(change.stagedSha) && Boolean(change.stagedTree);
-  if (!hasStaged) {
+  /* A code review is always staged from a commit. A content review uses the site's current live
+     stored front unless its own review also names a staged commit and tree. */
+  const liveFront = change.kind === "pending" && !stagedCandidate;
+  if (!liveFront && !stagedCandidate) {
     return heldUnavailable(
       "This held review has no staged commit and tree yet, so there is no build of it to show. Stage the review and look again.",
       200,
@@ -192,10 +200,11 @@ async function fromHeldReview(input: {
   const sha = (change.stagedSha ?? "").trim().toLowerCase();
   const tree = (change.stagedTree ?? "").trim().toLowerCase();
   if (
-    !COMMIT_OR_TREE.test(sha) ||
-    !COMMIT_OR_TREE.test(tree) ||
-    identity !== `rev-${sha.slice(0, 12)}` ||
-    (revision.tree && revision.tree.toLowerCase() !== tree)
+    !liveFront &&
+    (!COMMIT_OR_TREE.test(sha) ||
+      !COMMIT_OR_TREE.test(tree) ||
+      identity !== `rev-${sha.slice(0, 12)}` ||
+      (revision.tree && revision.tree.toLowerCase() !== tree))
   ) {
     return heldUnavailable(
       "This held review's staged commit and tree do not match the revision it names, so nothing is shown.",
@@ -208,9 +217,11 @@ async function fromHeldReview(input: {
   }
   const reviewIdentity = storedReview.source?.identity ?? null;
   const reviewTree = storedReview.source?.tree ?? null;
-  if (reviewIdentity !== identity || !reviewTree || reviewTree.toLowerCase() !== tree) {
+  if (reviewIdentity !== identity || (!liveFront && (!reviewTree || reviewTree.toLowerCase() !== tree))) {
     return heldUnavailable(
-      "The review's recorded source does not match the staged commit and tree, so nothing is shown.",
+      liveFront
+        ? "The review's recorded source does not match the revision it names, so nothing is shown."
+        : "The review's recorded source does not match the staged commit and tree, so nothing is shown.",
       409,
       identity,
     );
@@ -227,12 +238,18 @@ async function fromHeldReview(input: {
   try {
     prepared = await workspaceCall(`${agent.baseUrl}/prepare`, agent.token, {
       method: "POST",
-      body: { commit: sha, tree, serve: false },
+      body: liveFront ? { serve: false } : { commit: sha, tree, serve: false },
       timeout: 300_000,
     });
   } catch (error) {
     console.error(`[preview] ${site.id} could not reach its workspace to prepare ${identity}`, error);
-    return heldUnavailable("The workspace could not be reached to prepare the staged commit for this review.", 503, identity);
+    return heldUnavailable(
+      liveFront
+        ? "The workspace could not be reached to prepare this review."
+        : "The workspace could not be reached to prepare the staged commit for this review.",
+      503,
+      identity,
+    );
   }
   if (!prepared.ok) {
     const raw = await prepared.text().catch(() => "");
@@ -263,15 +280,17 @@ async function fromHeldReview(input: {
     }
     const message = detail
       ? detail.slice(0, 300)
-      : `The workspace refused to prepare the staged commit for this review (${prepared.status}).`;
+      : `The workspace refused to prepare ${liveFront ? "this review" : "the staged commit for this review"} (${prepared.status}).`;
     return heldUnavailable(message, 409, identity);
   }
   const preparedBody = (await prepared.json().catch(() => null)) as { identity?: unknown; tree?: unknown } | null;
-  if (!preparedBody || preparedBody.identity !== identity) {
-    return heldUnavailable("The workspace prepared a different revision than this held review names.", 409, identity);
-  }
-  if (typeof preparedBody.tree === "string" && preparedBody.tree && preparedBody.tree.toLowerCase() !== tree) {
-    return heldUnavailable("The workspace's prepared tree does not match the staged tree for this review.", 409, identity);
+  if (!liveFront) {
+    if (!preparedBody || preparedBody.identity !== identity) {
+      return heldUnavailable("The workspace prepared a different revision than this held review names.", 409, identity);
+    }
+    if (typeof preparedBody.tree === "string" && preparedBody.tree && preparedBody.tree.toLowerCase() !== tree) {
+      return heldUnavailable("The workspace's prepared tree does not match the staged tree for this review.", 409, identity);
+    }
   }
 
   const restoration = await ensureContentForDraw(database, site, { ...revision, state: "prepared" }, storedReview);
@@ -284,7 +303,7 @@ async function fromHeldReview(input: {
     host = await prepareReviewHost(storedReview.id, agent.workspaceId ?? site.id, identity);
   } catch (error) {
     console.error(`[preview] ${site.id} could not mint the review host for ${storedReview.id}`, error);
-    return heldUnavailable("The review's own host could not be created, so its staged build cannot be shown yet.", 503, identity);
+    return heldUnavailable("The review's own host could not be created, so its build cannot be shown yet.", 503, identity);
   }
   const location = `https://${host}${input.route}${input.query ? `?${input.query}` : ""}`;
   return new Response(null, {
@@ -353,14 +372,14 @@ async function ensureContentForDraw(
   try {
     const agent = await readSiteAgent(database, site.id);
     if (!agent) return { ok: false, message: "The workspace for this review is not configured." };
-    const held = await readReviewContent(agent, revision.identity);
+    const held = await readReviewContent(agent, revision.identity, review.id);
     if (held?.digest === digest) return { ok: true, digest };
     /* Verify the stored bytes against their digest, then send those exact bytes — never a re-parsed
        and re-encoded object — so what the workspace receives is byte for byte what was frozen. */
     const verified = await reviewContent(review);
     if (verified.digest !== digest) throw new Error("The stored review content does not match its digest.");
     const answered = await workspaceCall(
-      `${agent.baseUrl}/revision/${encodeURIComponent(revision.identity)}/review-content`,
+      `${agent.baseUrl}/revision/${encodeURIComponent(revision.identity)}/review-content?review=${encodeURIComponent(review.id)}`,
       agent.token,
       {
         method: "POST",
@@ -374,7 +393,7 @@ async function ensureContentForDraw(
         `The workspace would not take this review's content (${answered.status})${said ? `: ${said.slice(0, 200)}` : ""}`,
       );
     }
-    const confirmed = await readReviewContent(agent, revision.identity);
+    const confirmed = await readReviewContent(agent, revision.identity, review.id);
     if (confirmed?.digest !== digest) {
       throw new Error("The workspace did not confirm this review's content digest after restoring it.");
     }
@@ -504,13 +523,18 @@ export async function GET(request: Request, { params }: { params: Promise<{ cust
      two segments it is. See lib/preview-route.ts for the form and why it is canonical. */
   const { route, query } = splitRoute(rawQueryValue(requestUrl.search, "path"));
 
-  if (change.kind === "code" && change.revision?.identity && HELD_REVIEW_IDENTITY.test(change.revision.identity)) {
+  const heldIdentity = storedReview?.source?.identity ?? change.revision?.identity ?? null;
+  const heldLane =
+    change.kind === "code"
+      ? Boolean(change.revision?.identity && HELD_CODE_IDENTITY.test(change.revision.identity))
+      : Boolean(storedReview && heldIdentity && REVIEW_IDENTITY.test(heldIdentity));
+  if (heldLane && heldIdentity) {
     return fromHeldReview({
       database,
       site,
       change,
       storedReview,
-      identity: change.revision.identity,
+      identity: heldIdentity,
       route,
       query,
     });

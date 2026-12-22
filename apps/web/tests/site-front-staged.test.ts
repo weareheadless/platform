@@ -1,7 +1,7 @@
 import { mkdtemp, mkdir, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { gzipSync } from "node:zlib";
+import { gunzipSync, gzipSync } from "node:zlib";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const env = vi.hoisted(() => new Map<string, string>());
@@ -19,6 +19,7 @@ const state = vi.hoisted(() => ({
   r2Calls: [] as { method: string; key: string }[],
   listFail: null as null | { prefix: string; status: number; retryAfter?: string },
   putFail: null as null | { keyPrefix: string; status: number; retryAfter?: string },
+  frontVersion: "000000000000",
 }));
 
 vi.mock("@/lib/env", () => ({
@@ -40,7 +41,7 @@ vi.mock("@opennextjs/cloudflare", () => ({
   getCloudflareContext: async () => ({ env: { SITE_RELEASES: state.releases } }),
 }));
 
-import { POST as frontPost } from "@/app/api/internal/site-front/route";
+import { GET as frontGet, POST as frontPost } from "@/app/api/internal/site-front/route";
 import {
   blake3RawId,
   frontAssetV1Id,
@@ -194,7 +195,7 @@ function cloudflareFetch(calls: Array<{ method: string; path: string; body: stri
           result: {
             bindings: [
               { name: "ENGINE_VERSION", type: "plain_text", text: ENGINE },
-              { name: "FRONT_VERSION", type: "plain_text", text: "000000000000" },
+              { name: "FRONT_VERSION", type: "plain_text", text: state.frontVersion },
             ],
           },
         });
@@ -283,6 +284,7 @@ beforeEach(() => {
   state.r2Calls = [];
   state.listFail = null;
   state.putFail = null;
+  state.frontVersion = "000000000000";
   env.clear();
   env.set("SITE_TOKEN_KEY_STORE", KEY);
   env.set("GITHUB_CODE_TOKEN", "github-code-fixture");
@@ -454,5 +456,72 @@ describe("POST /api/internal/site-front with a staged manifest", () => {
     expect(state.releases.puts).toEqual([]);
     expect(state.r2Calls).toEqual([]);
     expect(calls.some((call) => call.method === "PUT")).toBe(false);
+  });
+});
+
+
+describe("GET /api/internal/site-front reads the installed live front without rebuilding", () => {
+  function get(query: Record<string, string>): Promise<Response> {
+    const params = new URLSearchParams(query);
+    return frontGet(new Request(`https://platform.test/api/internal/site-front?${params.toString()}`));
+  }
+
+  it("serves the installed inline front's manifest, modules and assets and refuses another site or repository", async () => {
+    seedSite();
+    const built = await buildFront();
+    const inlineManifest = built.packaged.manifest;
+    const version = inlineManifest.version;
+    const assetPath = "/_front/app.css";
+    const entry = inlineManifest.assets[assetPath]!;
+    state.frontVersion = version;
+    state.releases.objects.set(`fronts/${version}/manifest.json`, new TextEncoder().encode(JSON.stringify(inlineManifest)));
+    state.releases.objects.set(
+      `fronts/${version}/modules.json.gz`,
+      new Uint8Array(gzipSync(Buffer.from(JSON.stringify(built.packaged.modules), "utf8"))),
+    );
+    state.releases.objects.set(`assets/${entry.hash}`, new Uint8Array(built.assetBytes));
+    const calls: Array<{ method: string; path: string; body: string | null }> = [];
+    vi.stubGlobal("fetch", cloudflareFetch(calls));
+
+    const meta = await get({ siteId: "site-1", repository: REPO, meta: "1" });
+    expect(meta.status).toBe(200);
+    expect(await meta.json()).toEqual({ siteId: "site-1", version, contract: inlineManifest.contract });
+    expect(calls.some((call) => call.method === "GET" && call.path.includes(`/r2/buckets/wh-site-releases/objects/fronts/${version}/modules.json.gz`))).toBe(false);
+
+    const live = await get({ siteId: "site-1", repository: REPO });
+    expect(live.status).toBe(200);
+    const body = (await live.json()) as { version: string; manifest: FrontManifest; modules: string; assets: Record<string, string> };
+    expect(body.version).toBe(version);
+    expect(body.manifest.contract).toBe(inlineManifest.contract);
+    expect(Buffer.from(body.assets[assetPath]!, "base64").equals(Buffer.from(built.assetBytes))).toBe(true);
+    const modules = JSON.parse(gunzipSync(Buffer.from(body.modules, "base64")).toString("utf8")) as Record<string, string>;
+    expect(modules).toEqual(built.packaged.modules);
+
+    expect((await get({ siteId: "site-1", repository: "owner/other" })).status).toBe(404);
+    expect((await get({ siteId: "site-missing", repository: REPO })).status).toBe(404);
+  });
+
+  it("serves one referenced staged blob by its blake3-raw id and refuses an unreferenced or malformed id", async () => {
+    seedSite();
+    const built = await buildFront();
+    const manifest = { ...built.packaged.manifest, version: built.version, assets: {}, staged: { version: 1, entries: built.entries } };
+    state.frontVersion = built.version;
+    state.releases.objects.set(`fronts/${built.version}/manifest.json`, new TextEncoder().encode(JSON.stringify(manifest)));
+    state.releases.objects.set(
+      `fronts/${built.version}/modules.json.gz`,
+      new Uint8Array(gzipSync(Buffer.from(JSON.stringify(built.packaged.modules), "utf8"))),
+    );
+    state.r2 = new Map([[`assets/${built.blobId}`, new Uint8Array(built.assetBytes)]]);
+    const calls: Array<{ method: string; path: string; body: string | null }> = [];
+    vi.stubGlobal("fetch", cloudflareFetch(calls));
+
+    const blob = await get({ siteId: "site-1", repository: REPO, blob: built.blobId });
+    expect(blob.status).toBe(200);
+    expect((await blob.json()) as { id: string; bytes: string }).toEqual({
+      id: built.blobId,
+      bytes: Buffer.from(built.assetBytes).toString("base64"),
+    });
+    expect((await get({ siteId: "site-1", repository: REPO, blob: "a".repeat(64) })).status).toBe(404);
+    expect((await get({ siteId: "site-1", repository: REPO, blob: "short" })).status).toBe(400);
   });
 });

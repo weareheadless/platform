@@ -26,6 +26,8 @@ const state = vi.hoisted(() => ({
   writes: [] as { method: string; url: string; body: string | null }[],
   /** The exact stored review id frozen for each proposal/change, keyed by that id. */
   reviewIds: {} as Record<string, string>,
+  /** The review host KV map written through the Cloudflare API by `prepareReviewHost`. */
+  kv: new Map<string, string>(),
 }));
 
 vi.mock("@/lib/db", async (importOriginal) => ({
@@ -45,19 +47,49 @@ const REVISION_DOCUMENT = `<!doctype html><html lang="en"><head><meta charset="u
 
 beforeEach(async () => {
   process.env.SESSION_SECRET = "test-secret";
+  process.env.CLOUDFLARE_ACCOUNT_ID = "a".repeat(32);
+  process.env.CLOUDFLARE_SITES_TOKEN = "sites-token";
   state.calls = [];
   state.workspace = null;
   state.reviewContent = "present";
   state.contentDigest = null;
   state.writes = [];
   state.reviewIds = {};
+  state.kv.clear();
   vi.stubGlobal("fetch", async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = String(input);
     state.calls.push(url);
+    if (url.startsWith("https://api.cloudflare.com/")) {
+      const parsed = new URL(url);
+      const method = (init?.method ?? "GET").toUpperCase();
+      const key = decodeURIComponent((parsed.pathname.split("/values/")[1] ?? "").replace(/^.*?\/values\//, ""));
+      if (method === "GET") {
+        const value = state.kv.get(key);
+        return value === undefined
+          ? new Response("not found", { status: 404 })
+          : new Response(value, { status: 200, headers: { "content-type": "text/plain" } });
+      }
+      if (method === "PUT") {
+        state.kv.set(key, typeof init?.body === "string" ? init.body : "");
+        return new Response(JSON.stringify({ success: true, result: null }), { status: 200 });
+      }
+      if (method === "DELETE") {
+        state.kv.delete(key);
+        return new Response(JSON.stringify({ success: true, result: null }), { status: 200 });
+      }
+      return new Response("not found", { status: 404 });
+    }
     if (url.startsWith("https://workspace.test/")) {
+      const parsed = new URL(url);
+      if (parsed.pathname.endsWith("/prepare") && (init?.method ?? "GET") === "POST") {
+        return new Response(
+          JSON.stringify({ identity: IDENTITY, state: "prepared", base_commit: "db6e9511475f4061130c57ca453a1ae959652e14", server_started: false }),
+          { status: 200, headers: { "content-type": "application/json" } },
+        );
+      }
       /* A preview read only restores stored content: GET reports what the workspace holds, POST
          receives the stored bytes when it holds nothing (or another digest). */
-      if (url.endsWith("/review-content")) {
+      if (parsed.pathname.endsWith("/review-content")) {
         const method = init?.method ?? "GET";
         const headers = { "content-type": "application/json" };
         if (method === "POST") {
@@ -111,7 +143,11 @@ beforeEach(async () => {
   state.database = database;
 });
 
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+  vi.unstubAllGlobals();
+  delete process.env.CLOUDFLARE_ACCOUNT_ID;
+  delete process.env.CLOUDFLARE_SITES_TOKEN;
+});
 
 const revision = {
   identity: IDENTITY,
@@ -343,7 +379,7 @@ describe("the content of the revision the frame draws", () => {
 });
 
 describe("a held content change with a durable review", () => {
-  it("keeps the sketch path without a review, and fails closed without falling back to live once a review is frozen", async () => {
+  it("keeps the sketch path without a review, and draws a content review over the stored live front with its held content", async () => {
     const { createPending } = await import("@/lib/site-pending");
     const { freezeReview } = await import("@/lib/site-reviews");
     const { readChange } = await import("@/lib/change-view");
@@ -383,16 +419,22 @@ describe("a held content change with a durable review", () => {
     const shown = await readChange(state.database, held.id, review);
     expect(shown?.revision?.identity).toBe(IDENTITY);
 
+    /* A content-only review draws the site's current stored live front with its own held
+       content: the workspace prepares the working-copy snapshot, restores the content selected
+       by this review id, and the frame redirects to the review host. The live site is never
+       fetched and the workspace builds no code. */
     state.reviewContent = "missing";
     state.writes = [];
     state.calls = [];
     const answer = await frame(held.id);
-    const html = await answer.text();
-    expect(answer.status).toBe(409);
-    expect(html).toContain("no staged build");
-    expect(html).not.toContain("This is an approximation");
-    expect(state.writes).toEqual([]);
-    expect(state.calls.filter((url) => url.startsWith("https://workspace.test/") && !url.endsWith("/review-content"))).toEqual([]);
+    expect(answer.status).toBe(307);
+    const location = answer.headers.get("location") ?? "";
+    expect(location).toMatch(/^https:\/\/r[a-z2-7]{16}\.weareheadless\.site\//);
+    expect(state.writes).toHaveLength(1);
+    expect(state.writes[0]!.url).toContain(`/revision/${IDENTITY}/review-content?review=${review.id}`);
+    expect(state.calls.filter((url) => url.startsWith("https://www.example.com"))).toEqual([]);
+    const label = location.split(".")[0]!.replace(/^https:\/\//, "");
+    expect(state.kv.get(`${label}.weareheadless.site`)).toBe(`review:site-a:${IDENTITY}:${review.id}`);
   });
 });
 

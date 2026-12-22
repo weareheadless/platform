@@ -208,7 +208,7 @@ describe("a held review's frame", () => {
     const location = answer.headers.get("location") ?? "";
     expect(location).toMatch(/^https:\/\/r[a-z2-7]{16}\.weareheadless\.site\/contacto\?x=1$/);
     const label = location.split(".")[0]!.replace(/^https:\/\//, "");
-    expect(state.kv.get(`${label}.weareheadless.site`)).toBe(`review:${WORKSPACE_ID}:${IDENTITY}`);
+    expect(state.kv.get(`${label}.weareheadless.site`)).toBe(`review:${WORKSPACE_ID}:${IDENTITY}:${review.id}`);
     expect(state.kv.get(`review-host:${review.id}`)).toBe(label);
     expect(state.kvPuts).toHaveLength(2);
     expect(state.kvPuts.every((put) => put.ttl === 1800)).toBe(true);
@@ -218,6 +218,53 @@ describe("a held review's frame", () => {
     expect(state.prepareBodies).toEqual([{ commit: SHA, tree: TREE, serve: false }]);
     expect(state.postedContent).toHaveLength(1);
     expect(state.postedContent[0]!.digest).toBe(review.content_digest);
+    expect(state.postedContent[0]!.content_text).toBe(review.content_text);
+    expect(state.calls.filter((call) => call.includes("/live"))).toEqual([]);
+  });
+
+  it("draws a content-only held review over the site's current live front on its own host", async () => {
+    const { createPending } = await import("@/lib/site-pending");
+    const { freezeReview } = await import("@/lib/site-reviews");
+    const { readSiteById } = await import("@/lib/sites");
+    const site = (await readSiteById(state.database, "site-a"))!;
+    const pending = await createPending(
+      state.database,
+      site,
+      "Update the spring offer",
+      [
+        {
+          tool: "publish_draft",
+          args: { collection: "pages", id: "pg_home", title: "Home" },
+          swaps: [],
+          expect: { live_revision: "live-1", draft_revision: "draft-1" },
+        },
+      ],
+      "owner",
+    );
+    const review = await freezeReview(state.database, site, {
+      message: pending.message,
+      changeId: pending.id,
+      identity: "rev-1a2b3c4d5e6f7a8b",
+      baseCommit: BASE,
+      author: "owner",
+      calls: pending.calls,
+      content: {
+        contract: "content-v1",
+        digest: "",
+        body: { settings: { title: "Astrid Rincón" }, menus: {}, entries: {} },
+      },
+    });
+    // The pending change's snapshot identity is the content review's own working-copy identity.
+    const answer = await frame(pending.id, review.id, review.content_digest!, "/contacto?x=1");
+    expect(answer.status).toBe(307);
+    const location = answer.headers.get("location") ?? "";
+    expect(location).toMatch(/^https:\/\/r[a-z2-7]{16}\.weareheadless\.site\/contacto\?x=1$/);
+    const label = location.split(".")[0]!.replace(/^https:\/\//, "");
+    expect(state.kv.get(`${label}.weareheadless.site`)).toBe(`review:${WORKSPACE_ID}:rev-1a2b3c4d5e6f7a8b:${review.id}`);
+    expect(state.kv.get(`review-host:${review.id}`)).toBe(label);
+    // No staged commit is sent: the workspace uses the stored live front and the review's held content.
+    expect(state.prepareBodies).toEqual([{ serve: false }]);
+    expect(state.postedContent).toHaveLength(1);
     expect(state.postedContent[0]!.content_text).toBe(review.content_text);
     expect(state.calls.filter((call) => call.includes("/live"))).toEqual([]);
   });

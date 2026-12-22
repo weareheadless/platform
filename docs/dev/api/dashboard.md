@@ -24,7 +24,7 @@ themselves; `npm run docs:extract` rewrites it and `npm run docs:check` fails wh
 | `POST,PUT,HEAD` | `/api/internal/site-assets/:siteId/:blake3` | [`apps/web/src/app/api/internal/site-assets/[siteId]/[blake3]/route.ts:154`](../../../apps/web/src/app/api/internal/site-assets/[siteId]/[blake3]/route.ts#L154) |
 | `POST` | `/api/internal/site-assets/:siteId/missing` | [`apps/web/src/app/api/internal/site-assets/[siteId]/missing/route.ts:91`](../../../apps/web/src/app/api/internal/site-assets/[siteId]/missing/route.ts#L91) |
 | `POST` | `/api/internal/site-content` | [`apps/web/src/app/api/internal/site-content/route.ts:29`](../../../apps/web/src/app/api/internal/site-content/route.ts#L29) |
-| `POST` | `/api/internal/site-front` | [`apps/web/src/app/api/internal/site-front/route.ts:39`](../../../apps/web/src/app/api/internal/site-front/route.ts#L39) |
+| `GET,POST` | `/api/internal/site-front` | [`apps/web/src/app/api/internal/site-front/route.ts:67`](../../../apps/web/src/app/api/internal/site-front/route.ts#L67) |
 | `POST` | `/api/internal/tenant-assertions` | [`apps/web/src/app/api/internal/tenant-assertions/route.ts:26`](../../../apps/web/src/app/api/internal/tenant-assertions/route.ts#L26) |
 | `POST` | `/api/internal/wix-cli-api-key` | [`apps/web/src/app/api/internal/wix-cli-api-key/route.ts:26`](../../../apps/web/src/app/api/internal/wix-cli-api-key/route.ts#L26) |
 | `POST` | `/api/internal/wix-token` | [`apps/web/src/app/api/internal/wix-token/route.ts:25`](../../../apps/web/src/app/api/internal/wix-token/route.ts#L25) |
@@ -55,7 +55,7 @@ themselves; `npm run docs:extract` rewrites it and `npm run docs:check` fails wh
 | `POST` | `/api/stripe/webhook` | [`apps/web/src/app/api/stripe/webhook/route.ts:11`](../../../apps/web/src/app/api/stripe/webhook/route.ts#L11) |
 | `GET` | `/c/:customerId/editor` | [`apps/web/src/app/c/[customerId]/editor/route.ts:8`](../../../apps/web/src/app/c/[customerId]/editor/route.ts#L8) |
 | `GET` | `/c/:customerId/preview/:proposalId/asset/*` | [`apps/web/src/app/c/[customerId]/preview/[proposalId]/asset/[...path]/route.ts:58`](../../../apps/web/src/app/c/[customerId]/preview/[proposalId]/asset/[...path]/route.ts#L58) |
-| `GET` | `/c/:customerId/preview/:proposalId/frame` | [`apps/web/src/app/c/[customerId]/preview/[proposalId]/frame/route.ts:415`](../../../apps/web/src/app/c/[customerId]/preview/[proposalId]/frame/route.ts#L415) |
+| `GET` | `/c/:customerId/preview/:proposalId/frame` | [`apps/web/src/app/c/[customerId]/preview/[proposalId]/frame/route.ts:434`](../../../apps/web/src/app/c/[customerId]/preview/[proposalId]/frame/route.ts#L434) |
 | `GET` | `/c/:customerId/site/:siteId/editor` | [`apps/web/src/app/c/[customerId]/site/[siteId]/editor/route.ts:8`](../../../apps/web/src/app/c/[customerId]/site/[siteId]/editor/route.ts#L8) |
 | `GET` | `/c/:customerId/site/:siteId/snapshots/:snapshotId` | [`apps/web/src/app/c/[customerId]/site/[siteId]/snapshots/[snapshotId]/route.ts:9`](../../../apps/web/src/app/c/[customerId]/site/[siteId]/snapshots/[snapshotId]/route.ts#L9) |
 <!-- /docs:routes -->

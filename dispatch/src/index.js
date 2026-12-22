@@ -20,7 +20,7 @@
 const SITE_ID = /^[a-z0-9][a-z0-9-]{1,40}[a-z0-9]$/;
 /** A review host label: `r` plus 80 bits in lowercase base32. Reserved, never a site id. */
 const REVIEW_LABEL = /^r[a-z2-7]{16}$/;
-const REVIEW_VALUE = /^review:([A-Za-z0-9_-]{1,64}):(rev-(?:[0-9a-f]{12}|[0-9a-f]{16}))$/;
+const REVIEW_VALUE = /^review:([A-Za-z0-9_-]{1,64}):(rev-(?:[0-9a-f]{12}|[0-9a-f]{16}))(?::([A-Za-z0-9_-]{1,64}))?$/;
 const LOOKUP_TTL = 300;
 const PAGE_TTL = 60;
 /**
@@ -96,7 +96,7 @@ async function reviewHost(request, url, env) {
 	const mapped = (await env.HOSTS.get(url.hostname))?.trim() ?? "";
 	const matched = REVIEW_VALUE.exec(mapped);
 	if (!matched) return privateAnswer(notFound());
-	const [, tenant, identity] = matched;
+	const [, tenant, identity, reviewId] = matched;
 	const token = await sandboxToken(env);
 	if (!token) {
 		return privateAnswer(Response.json({ error: "review routing is not configured" }, { status: 503 }));
@@ -108,6 +108,7 @@ async function reviewHost(request, url, env) {
 	}
 	headers.set("x-sandbox-token", token);
 	headers.set("x-tenant", tenant);
+	if (reviewId) headers.set("x-review-id", reviewId);
 	const target = `https://${url.hostname}/review-root/${identity}${url.pathname}${url.search}`;
 	try {
 		const answer = await env.SANDBOX.fetch(

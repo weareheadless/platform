@@ -1,8 +1,11 @@
 # Review host: a held review served from its own origin
 
-**Shipped 2026-12-21.** Every held source review is served from its own short-lived host, from the
-production build of its staged commit, natively and read-only. One mechanism applies to every
-tenant; there is no per-tenant host, flag, secret or rollout list in it.
+**Shipped 2026-12-21.** Every held review is served from its own short-lived host, natively and
+read-only. The host draws two inputs through one path: a front build (the production build of a
+staged commit when there is one, otherwise the site's current stored live front, materialized
+without a rebuild) and a content source (the review's frozen bytes, selected by its review id).
+One mechanism applies to every tenant; there is no per-tenant host, flag, secret or rollout list in
+it.
 
 ## The three reports, and what each one was
 
@@ -23,8 +26,9 @@ no `www`, nothing per tenant. The zone's wildcard record and `*.<domain>/*` rout
 `wh-dispatch`, so a review host needs no new DNS record or certificate.
 
 **Authorization.** The dashboard writes `HOSTS` — the KV map dispatch already reads for owner
-domains — as `<label>.weareheadless.site` → `review:<workspaceId>:<identity>` with a 1800-second
-TTL, refreshed by a frame load. It is removed when the review is superseded, promoted, closed,
+domains — as `<label>.weareheadless.site` → `review:<workspaceId>:<identity>:<reviewId>` with a
+1800-second TTL, refreshed by a frame load (the trailing review id is optional for an older entry;
+dispatch forwards it as `x-review-id`). It is removed when the review is superseded, promoted, closed,
 withdrawn, applied or deleted. The host itself is the capability: unguessable, short-lived, and
 not found once its entry lapses.
 
@@ -51,8 +55,20 @@ beacon into a capability host.
   the site's build script) and serves the built Worker natively under `wrangler dev --local`, with
   no HTML, module, CSS or Flight rewriting. Unsupported hosting is reported in a sentence; no
   development runtime is substituted.
+- **The site's current live front for a content-only review.** A held content change has no
+  staged commit. Its front is the site's installed live front artifact, read whole from the
+  releases bucket through the dashboard's internal `GET /api/internal/site-front` (pinned to the
+  tenant's own platform site and repository), materialized into the same per-front cache the
+  runtime reads (`dist/server`, `dist/client`, `dist/content-contract.txt`) with no rebuild, and
+  served through the same `wrangler dev --local` review runtime. No new Worker, service, KV
+  namespace or second preview lane is involved.
 - **Frozen review content.** The stored review's frozen content digest and bytes are restored to
-  the prepared snapshot before the frame redirects, exactly as the review recorded them.
+  the prepared snapshot before the frame redirects, exactly as the review recorded them. The
+  restore names the review id (`?review=<id>`), the workspace maps that id to its held digest in
+  `.review/review-ids/<id>` beside the existing `.review/reviews/<digest>.json` store, and the
+  runtime injects those exact bytes for this review. A staged code review with held content (both
+  inputs) uses the staged build with its held content; a content-only review uses the live stored
+  front with its held content; a code review with no staged build still refuses to draw.
 - **Engine-owned media.** `/_emdash/api/media/file/…`, `/media/…`, `/_assets/…` and image
   endpoints that the production build does not answer are read from the site's live origin by
   their original paths, as live does.
@@ -61,7 +77,10 @@ beacon into a capability host.
   label and redirects (`307`) to `https://<label>.weareheadless.site<encoded route><query>`. If
   the container is asleep or still starting (503, or 500 "container is not listening"), it wakes the
   workspace and shows the starting document, which reloads itself every two seconds. No live page
-  is ever drawn in place of a held review; a review with no staged build says so.
+  is ever drawn in place of a held review. A content-only held review prepares the working-copy
+  snapshot (`POST /prepare { serve: false }`), restores its held content by review id, mints or
+  refreshes the host label and redirects to `https://<label>.weareheadless.site<route>`; its front
+  is the stored live front. A code review with no staged commit and tree still says so.
 - **The workspace's live dev preview** keeps its own `/live` route and its own label. It is never
   presented as a review. Its document is now passed through without root-relative or module
   rewriting.

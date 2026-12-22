@@ -81,8 +81,22 @@ test("a review label reads the host map without a cache TTL and forwards to the 
   assert.equal(sent.headers.get("accept"), "text/html");
 });
 
+test("a review value carrying a review id forwards it as x-review-id", async () => {
+  const h = envWith({ mapped: `review:workspace-astrid:${IDENTITY}:e6ea94e7-7df4-4ca4-904a-653a4735cb57` });
+  const answer = await worker.fetch(
+    new Request(`https://${HOST}/contacto`, { headers: { "x-review-id": "forged" } }),
+    h.env,
+    {},
+  );
+  assert.equal(answer.status, 200);
+  assert.equal(h.sandboxCalls.length, 1);
+  const sent = h.sandboxCalls[0];
+  assert.equal(sent.url, `https://${HOST}/review-root/${IDENTITY}/contacto`);
+  assert.equal(sent.headers.get("x-review-id"), "e6ea94e7-7df4-4ca4-904a-653a4735cb57");
+});
+
 test("an unknown or malformed review label is 404 without probing a site Worker, and reviews are read-only", async () => {
-  for (const mapped of [undefined, "", "review:only-tenant", "review:tenant:rev-bad", `site:${IDENTITY}`]) {
+  for (const mapped of [undefined, "", "review:only-tenant", "review:tenant:rev-bad", `review:tenant:${IDENTITY}:bad id`, `site:${IDENTITY}`]) {
     const h = envWith({ mapped });
     const answer = await worker.fetch(new Request(`https://${HOST}/`), h.env, {});
     assert.equal(answer.status, 404, String(mapped));
