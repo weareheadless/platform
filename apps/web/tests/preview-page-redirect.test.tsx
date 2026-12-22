@@ -9,6 +9,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 const state = vi.hoisted(() => ({
   database: null as unknown as import("@/lib/d1").D1Database,
   sqlite: null as unknown as import("better-sqlite3").Database,
+  fetched: [] as string[],
+  bodies: [] as unknown[],
 }));
 
 vi.mock("@/lib/db", async (importOriginal) => ({
@@ -51,10 +53,18 @@ beforeEach(() => {
   sqlite
     .prepare("INSERT INTO site_agents (site_id, base_url, token, conversation_id, created_at, updated_at) VALUES ('site-a', 'https://workspace.test/v1/workspace', 'ws-token', NULL, '2026-12-10T00:00:00Z', '2026-12-10T00:00:00Z')")
     .run();
-  vi.stubGlobal("fetch", async () => new Response("not found", { status: 404 }));
+  vi.stubGlobal("fetch", async (input: RequestInfo | URL, init?: RequestInit) => {
+    state.fetched.push(String(input));
+    state.bodies.push(typeof init?.body === "string" ? JSON.parse(init.body) : null);
+    return new Response("not found", { status: 404 });
+  });
 });
 
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+  state.fetched.length = 0;
+  state.bodies.length = 0;
+  vi.unstubAllGlobals();
+});
 
 async function staged(input: { sha?: string; tree?: string; staged?: boolean } = {}) {
   const { createProposal, markStaged } = await import("@/lib/code-proposals");
@@ -106,9 +116,13 @@ async function page(proposalId: string, reviewId?: string, path = "/") {
 describe("the old preview link", () => {
   it("redirects a ready staged review to its own host", async () => {
     const { proposal, review } = await staged();
+    state.fetched.length = 0;
+    state.bodies.length = 0;
     await expect(page(proposal.id, review.id, "/contacto")).rejects.toThrow(
       "NEXT_REDIRECT:https://rcccccccccccccccc.weareheadless.site/contacto",
     );
+    expect(state.fetched).toEqual(["https://workspace.test/v1/workspace/review-stage"]);
+    expect(state.bodies).toEqual([{ commit: SHA, tree: TREE, retry: false }]);
   });
 
   it("answers plain building status when no staged build exists", async () => {

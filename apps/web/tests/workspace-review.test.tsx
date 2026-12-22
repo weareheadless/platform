@@ -17,6 +17,7 @@ const state = vi.hoisted(() => ({
   database: null as unknown as import("@/lib/d1").D1Database,
   sqlite: null as unknown as Database.Database,
   pressed: [] as { name: string; args: unknown[] }[],
+  builds: [] as { siteId: string; staged: { sha?: string | null; tree?: string | null }; retry: boolean }[],
 }));
 
 vi.mock("@/lib/db", async (importOriginal) => ({
@@ -58,6 +59,17 @@ vi.mock("@/app/c/[customerId]/opportunities/site-actions", () => ({
 }));
 vi.mock("@/app/c/[customerId]/site/[siteId]/history/actions", () => ({ undoHistoryAction: async () => undefined }));
 vi.mock("@/lib/sandbox-actions", () => ({ preparePreviewAction: async () => undefined }));
+vi.mock("@/lib/site-agent-api", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/site-agent-api")>()),
+  startReviewBuild: async (
+    _database: unknown,
+    siteId: string,
+    staged: { sha?: string | null; tree?: string | null },
+    options: { retry?: boolean } = {},
+  ) => {
+    state.builds.push({ siteId, staged, retry: options.retry ?? true });
+  },
+}));
 vi.mock("@/lib/review-host", () => ({
   prepareWorkingHost: async (siteId: string) => `w${(siteId === "site-h" ? "b" : "a").repeat(16)}.weareheadless.site`,
   prepareReviewHost: async () => `r${"c".repeat(16)}.weareheadless.site`,
@@ -187,6 +199,7 @@ beforeEach(() => {
   vi.spyOn(Date, "now").mockReturnValue(Date.parse("2026-12-14T12:00:00Z"));
   process.env.SESSION_SECRET = "test-secret";
   state.pressed.length = 0;
+  state.builds.length = 0;
 });
 
 afterEach(() => {
@@ -464,6 +477,7 @@ describe("the workspace's one review", () => {
       .run();
     vi.stubGlobal("fetch", async () => new Response("Not found", { status: 404 }));
 
+    state.builds.length = 0;
     const html = await render("site-h");
 
     expect(html).toContain("Publish aaaabbbb");
@@ -472,6 +486,9 @@ describe("the workspace's one review", () => {
     expect(html).toContain('href="https://rcccccccccccccccc.weareheadless.site/"');
     expect(html).not.toContain(`/preview/${source.id}`);
     expect(html).toMatch(/href="https:\/\/rcccccccccccccccc\.weareheadless\.site\/"[^>]*target="_blank"/);
+    expect(state.builds).toEqual([
+      { siteId: "site-h", staged: { sha: "a".repeat(40), tree: "b".repeat(40) }, retry: false },
+    ]);
   });
 
   it("binds the toolbar approve press to the pending change's ready review", async () => {

@@ -5,7 +5,7 @@ import { readChange } from "@/lib/change-view";
 import { db } from "@/lib/db";
 import { encodeRoute } from "@/lib/preview-route";
 import { prepareReviewHost } from "@/lib/review-host";
-import { readSiteAgent } from "@/lib/site-agent-api";
+import { readSiteAgent, startReviewBuild } from "@/lib/site-agent-api";
 import {
   currentReviewForChange,
   linkedReview,
@@ -102,6 +102,7 @@ export default async function PreviewPage({
 
   const agent = await readSiteAgent(database, site.id).catch(() => null);
   if (!agent) return status("The site's workspace is not configured, so this preview cannot be shown yet.");
+  await startReviewBuild(database, site.id, { sha, tree }, { retry: false });
   const heldIdentity = `rev-${sha.slice(0, 12)}`;
   let host: string;
   try {

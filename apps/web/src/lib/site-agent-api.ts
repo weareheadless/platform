@@ -270,7 +270,11 @@ export async function workspaceCall(
 }
 
 /**
- * Ask the tenant's workspace to build one staged review commit once, at stage time.
+ * Ask the tenant's workspace to build one staged review commit once.
+ *
+ * Staging asks with the default `retry: true`. A view that finds the staged build missing (for
+ * example after the workspace container started from a fresh disk) asks with `retry: false`, so a
+ * page load recovers the build but never retries one that already failed.
  *
  * Best effort and bounded: the workspace accepts (202) and builds in the background, so staging
  * never waits for a build. A failed request is logged and the review view reports its own state;
@@ -280,6 +284,7 @@ export async function startReviewBuild(
   database: D1Database,
   siteId: string,
   staged: { sha?: string | null; tree?: string | null },
+  options: { retry?: boolean } = {},
 ): Promise<void> {
   const sha = (staged.sha ?? "").trim().toLowerCase();
   const tree = (staged.tree ?? "").trim().toLowerCase();
@@ -290,7 +295,7 @@ export async function startReviewBuild(
   if (!agent) return;
   await call(`${agent.baseUrl}/review-stage`, agent.token, {
     method: "POST",
-    body: { commit: sha, tree },
+    body: { commit: sha, tree, retry: options.retry ?? true },
     timeout: 5_000,
   }).catch((error) => {
     console.error(`[review] ${siteId} could not ask the workspace to build ${sha.slice(0, 12)}`, error);

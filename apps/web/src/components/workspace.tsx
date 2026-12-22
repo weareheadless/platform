@@ -51,7 +51,7 @@ import { buildPublishProgress, progressNow } from "@/lib/publish-progress";
 import { prepareReviewHost, prepareWorkingHost } from "@/lib/review-host";
 import { isContainerPublishSite } from "@/lib/publish-grants";
 import { stateNote } from "@/lib/preview-revision";
-import { readSandbox, readSiteAgent } from "@/lib/site-agent-api";
+import { readSandbox, readSiteAgent, startReviewBuild } from "@/lib/site-agent-api";
 import { lastChange } from "@/lib/site-history";
 import { latestReview, reviewPress } from "@/lib/site-review";
 import { undoHistoryAction } from "@/app/c/[customerId]/site/[siteId]/history/actions";
@@ -297,6 +297,7 @@ export async function Workspace({
       (!revisionTree || revisionTree === stagedTree)
     ) {
       const heldIdentity = `rev-${stagedSha.slice(0, 12)}`;
+      await startReviewBuild(database, site.id, { sha: staged.sha, tree: staged.tree }, { retry: false });
       reviewHost = await prepareReviewHost(storedReview.id, tenantId, heldIdentity).catch((error) => {
         console.error(`[workspace] could not prepare a review host for ${storedReview.id}`, error);
         return null;
