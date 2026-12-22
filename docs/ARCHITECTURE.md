@@ -63,6 +63,14 @@ nothing else on it; legacy is retired completely, not left running beside the ne
    additive and ships with that release (`syncSiteSchema`). Agents never publish content: their
    CMS writes are drafts, which the owner publishes with the CMS's own publish. There is no
    approval that bundles code and content.
+
+   **One website, one CMS.** Content is managed by the owner in EmDash (or the Wix CMS); code is
+   written by the AI and is what gets reviewed. A **preview is the full website running the
+   unvalidated code against the same live CMS the live site reads**: nothing else. Do not build
+   any of these, and remove them where found: held, frozen, snapshotted or staged content for a
+   preview or review; a content-only review or preview; platform rules that create, discard or
+   delete CMS items (that is the CMS's job); a second content source for preview. If a design
+   needs one of them, the design is wrong.
 6. **Loopback by default.** A host service binds `127.0.0.1`. Public ingress is an explicit nginx
    server over HTTPS for a Cloudflare caller, and nothing else.
 

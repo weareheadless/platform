@@ -3,6 +3,11 @@
 Read `docs/SPEC.md` first. It is the requirement. If code and spec disagree, the spec wins;
 if the spec is wrong, stop and say so instead of working around it.
 
+- **One website, one CMS.** The owner manages content in the CMS (EmDash/Wix); the AI writes code,
+  and only code is reviewed. A preview is the full website running the unvalidated code against
+  the same live CMS. Never hold, freeze or snapshot content for a preview or review, never add a
+  content-only review, and never add platform rules that create or delete CMS items. See
+  `docs/ARCHITECTURE.md` rule 8.
 - Site creation and changes are permitted only through the platform's guarded workflows, with
   the owner's confirmation where required. Do not deploy without the user's word.
 - Never edit `/CICERO`, `/SOCIAL/social-cycle`, `/SOCIAL/editorial`, `/home/admin/editorial`,
