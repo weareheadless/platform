@@ -118,7 +118,7 @@ export function revisionOf(data: Record<string, unknown>): string | null {
   return null;
 }
 
-function pluginOf(collection: WixCollection): "draft-items" | "legacy-publish" | null {
+export function pluginOf(collection: WixCollection): "draft-items" | "legacy-publish" | null {
   for (const plugin of collection.plugins) {
     const type = String(plugin.type ?? "").toUpperCase();
     if (type === "DRAFT_ITEMS") return "draft-items";

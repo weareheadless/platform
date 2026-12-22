@@ -20,13 +20,15 @@ describe("what the prompt says about a Wix site", () => {
     expect(WIX_NOTE).toMatch(/page-text or header change needs the site's code/i);
   });
 
-  it("says a content change is held for the owner, not live as it is written", () => {
+  it("says a content change is a draft the owner publishes in Wix, never live as it is written", () => {
     /* The owner's request changed a row and the site showed it before she could look at it. The
-       note is where the model learns the order: prepared, drawn, approved — never "done". */
-    expect(WIX_NOTE).toMatch(/nothing you write there is live/i);
-    expect(WIX_NOTE).toMatch(/approve/i);
+       note is where the model learns the order: a draft, published by the owner — never "done". */
+    expect(WIX_NOTE).toMatch(/as drafts/i);
+    expect(WIX_NOTE).toMatch(/publishes it in Wix/i);
+    expect(WIX_NOTE).toMatch(/keeps no drafts refuses the write/i);
     expect(WIX_NOTE).toMatch(/never that it is done or live/i);
   });
+
 
   it("still says the menu and the footer are code", () => {
     expect(WIX_NOTE).toContain("menu");

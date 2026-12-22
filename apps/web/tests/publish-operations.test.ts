@@ -266,26 +266,33 @@ async function publishCode(customerId: string, siteId: string, proposalId: strin
 
 describe("content-only publishing through the operation", () => {
   it("runs one operation once even when two queue deliveries arrive at the same time", async () => {
-    const { database } = makeWorld("wix", "owner/site");
+    const { database } = makeWorld("emdash");
     const site = (await readSiteById(database, "site-a"))!;
-    const pending = await createPending(database, site, "Change the words", [contentCall()], "owner");
+    const pending = await createPending(
+      database,
+      site,
+      "Change the words",
+      [{ tool: "publish_draft", args: { collection: "pages", id: "pg_home", title: "Home" }, swaps: [], expect: { live_revision: "live-1", draft_revision: "draft-1" } }],
+      "owner",
+    );
     // A legacy content operation with no review claim, so only the operation's own run lease
     // protects the external write from a duplicate queue message.
     const operation = await createPublishOperation(database, site, {
       changeId: pending.id,
       requestedBy: "owner",
     });
+    const drafts = fakeDrafts({ "pages/pg_home": { liveRevision: "live-1", draftRevision: "draft-1", live: { title: "Home" } } });
 
     await Promise.all([
-      runPublishOperation(database, operation.operation!.id),
-      runPublishOperation(database, operation.operation!.id),
+      runPublishOperation(database, operation.operation!.id, { drafts: drafts.gateway }),
+      runPublishOperation(database, operation.operation!.id, { drafts: drafts.gateway }),
     ]);
 
-    expect(state.connectorCalls).toHaveLength(1);
-    expect(state.wixItem.en).toBe("Alpha changed");
+    expect(drafts.published).toEqual(["pages/pg_home"]);
     expect((await readPublishOperation(database, operation.operation!.id))!.status).toBe("succeeded");
     expect((await readPending(database, pending.id))!.status).toBe("applied");
   });
+
 
 });
 

@@ -65,58 +65,14 @@ describe("a prepared change", () => {
     expect((await latestPending(database, "site-a"))?.id).toBe(second.id);
   });
 
-  it("replays the calls in order when the owner approves, and keeps every write", async () => {
+  it("is refused on a connected site: its writes are drafts now, so a held call is not replayed", async () => {
     const { applyPending, createPending, readPending } = await import("@/lib/site-pending");
-    const { database, sqlite } = world();
-    const site = { id: "site-a", customer_id: "tenant-a", provider: "wix" } as never;
-    calls.made.length = 0;
-    const change = await createPending(
-      database,
-      site,
-      "two changes",
-      [
-        // A creation has no before: the empty block is that known state, not an unknown one.
-        { tool: "content_create", args: { collection: "Testimonials", data: { name: "Ann" } }, swaps: [], expect: {} },
-        { tool: "content_publish", args: { collection: "Testimonials", id: "t-1" }, swaps: [], expect: { en: "As changed later" } },
-      ],
-      "owner",
-    );
-    const applied = await applyPending(database, site, change.id, "owner");
-    expect(calls.made.map((entry) => entry.name)).toEqual(["content_create", "content_publish"]);
-    expect(applied.writes).toHaveLength(0); // the mocked connector writes no ledger rows itself
-    expect((await readPending(database, change.id))?.status).toBe("applied");
-    expect(sqlite.prepare("SELECT status, applied_at FROM pending_changes WHERE id = ?").get(change.id)).toMatchObject({
-      status: "applied",
-      applied_at: expect.any(String),
-    });
-  });
-
-  it("refuses to apply over words that changed since it was prepared", async () => {
-    const { applyPending, createPending } = await import("@/lib/site-pending");
     const { database } = world();
     const site = { id: "site-a", customer_id: "tenant-a", provider: "wix" } as never;
     calls.made.length = 0;
-    const change = await createPending(database, site, "stale", [posted], "owner");
-    await expect(applyPending(database, site, change.id, "owner")).rejects.toThrow(/changed since/i);
-    // Nothing was sent: the site is exactly as it was.
+    const change = await createPending(database, site, "held before drafts", [{ ...posted, expect: { en: "As changed later" } }], "owner");
+    await expect(applyPending(database, site, change.id, "owner")).rejects.toThrow(/withdraw it and ask for the change again/);
     expect(calls.made).toHaveLength(0);
-    expect((await import("@/lib/site-pending")).readPending(database, change.id)).resolves.toMatchObject({ status: "stale" });
-  });
-
-  it("cannot be applied twice", async () => {
-    const { applyPending, createPending } = await import("@/lib/site-pending");
-    const { database } = world();
-    const site = { id: "site-a", customer_id: "tenant-a", provider: "wix" } as never;
-    calls.made.length = 0;
-    // Prepared from the value the site holds now, so the first approval goes through.
-    const change = await createPending(
-      database,
-      site,
-      "once",
-      [{ ...posted, expect: { en: "As changed later" } }],
-      "owner",
-    );
-    await applyPending(database, site, change.id, "owner");
-    await expect(applyPending(database, site, change.id, "owner")).rejects.toThrow(/nothing to approve/i);
+    expect((await readPending(database, change.id))?.status).toBe("pending");
   });
 });

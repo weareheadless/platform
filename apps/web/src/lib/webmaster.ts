@@ -39,9 +39,8 @@ import { readRevision, shortIdentity, type PreviewRevision } from "./preview-rev
 import { currentReviewForChange, freezeReview, recordFailedReview, restoreReviewContent, settleReview, type SiteReview } from "./site-reviews";
 import { buildReviewContent } from "./review-content";
 import { workingLine } from "./working-lines";
-import { createPending, describeCalls } from "./site-pending";
 import { firstSentence } from "./site-history";
-import { connectorFor, type Connector, type HeldCall } from "./site-connector";
+import { connectorFor, type Connector } from "./site-connector";
 import { ensurePlatformWorkspace } from "./site-repo";
 import { takeSnapshot } from "./snapshots";
 
@@ -657,7 +656,6 @@ type Turn = {
   /** Every write this turn made on a connected site, by id: the undo point of the turn. */
   writes: Set<string>;
   /** Writes held for the owner's approval instead of being made: what the preview shows. */
-  holds: HeldCall[];
 };
 
 type Loop = {
@@ -1109,7 +1107,8 @@ async function runLoop(turn: Turn, loop: Loop): Promise<string> {
                 });
                 seenImages.push(...shots.map((shot) => ({ ...shot, kind: "shot" as const })));
               }
-              const entry = emdash ? touchedEntry(call.function.name, args, saved) : null;
+              // A draft written on either kind of site: the card the owner publishes it from.
+              const entry = touchedEntry(call.function.name, args, saved);
               if (entry) touched.set(`${entry.collection}:${entry.id}`, entry);
               // A draft write answers with a short confirmation, never the entry it saved; a
               // read answers with everything it read. See confirmation().
@@ -1251,13 +1250,10 @@ async function startTurn(database: D1Database, site: SiteRow, deadline: number) 
      offered — never a neighbour's that happened to land in the same second. */
   const proposals = new Set<string>();
   const writes = new Set<string>();
-  const holds: HeldCall[] = [];
   const connector = await withTimeout(
     connectorFor(database, site, {
       onProposal: (id) => proposals.add(id),
       onWrite: (id) => writes.add(id),
-      // Every agent turn holds its writes for the owner's approval; there is no live mode.
-      onHold: (call: HeldCall) => holds.push(call),
     }),
     Math.min(PREPARE_MS, Math.max(0, deadline - Date.now())),
     "connecting to this site",
@@ -1284,7 +1280,7 @@ async function startTurn(database: D1Database, site: SiteRow, deadline: number) 
     ...extra,
   ];
   const direction = (await recipeOf(site).catch(() => null));
-  const turn: Turn = { database, site, token, complete, runPhoto, touched: new Map(), photoSet: direction?.photos, usedPhotos: new Set<string>(), deadline, connector, proposals, writes, holds };
+  const turn: Turn = { database, site, token, complete, runPhoto, touched: new Map(), photoSet: direction?.photos, usedPhotos: new Set<string>(), deadline, connector, proposals, writes };
   return { turn, jwk, callTool, toolsFor };
 }
 
@@ -1352,11 +1348,13 @@ export async function finishTurn(
     // Unsplash asks that a chosen photo's download be pinged: send what this turn queued after the
     // response, so a slow or rate-limited library never holds the turn open.
     await afterResponse(flushPhotoDownloads(database));
-    /* A site we host: what the turn wrote are drafts in its CMS (rule 8). They are the change; the
-       owner publishes them in Content, and nothing is held for an approval press here. The card
-       names each draft and opens Content. Nothing went live, so no Undo point is attached. */
-    const drafts = site.provider === "emdash";
-    const changed = entries.length
+    /* What the turn wrote are drafts in the site's CMS (rule 8). They are the change; the owner
+       publishes them in Content (a site we host) or in Wix, and nothing is held for an approval
+       press here. Nothing went live, so no Undo point is attached. */
+    const drafts = site.provider === "emdash" || site.provider === "wix";
+    const changed = site.provider === "wix"
+      ? entries.map((entry): Card => ({ collection: entry.collection, id: entry.id, title: `${entry.collection} · ${entry.id}`, previewUrl: null, status: "draft", href: null, kind: "draft" }))
+      : entries.length
       ? (
           await withTimeout(
             Promise.all(entries.map((entry) => cardFor(site.id, jwk, entry.collection, entry.id))),
@@ -1367,16 +1365,8 @@ export async function finishTurn(
           drafts ? { ...card, kind: "draft", href: `/c/${site.customer_id}/site/${site.id}/cms` } : card,
         )
       : [];
-    // A connected site's writes are still held for the owner (see the connector's onHold).
-    const pending = turn.holds.length
-      ? await createPending(database, site, firstSentence(reply) || describeCalls(turn.holds), turn.holds, author).catch((error) => {
-          console.error(`[webmaster] ${site.id} pending`, error);
-          return null;
-        })
-      : null;
-    /* Code and content are separate approvals: content is live data published in the CMS, and code
-       is a release of its own. A turn that made both creates one pending content change and its own
-       code proposal review(s), never a combined review. */
+    /* Code and content are separate: content is CMS drafts the owner publishes, and code is a
+       release of its own with its own proposal review(s), never a combined review. */
     const proposalIds = [...turn.proposals];
     // A proposal has no published entry to read: its own row is the card, and it links to the
     // exact stored review when one exists. Nothing about it is live, so no Undo is offered.
@@ -1403,18 +1393,6 @@ export async function finishTurn(
       )
     ).flatMap((card) => (card ? [card] : []));
     const cards = [...changed, ...proposed];
-    if (pending) {
-      const url = `/c/${site.customer_id}/preview/${pending.id}`;
-      cards.push({
-        collection: "content",
-        id: pending.id,
-        title: pending.message,
-        previewUrl: url,
-        status: "awaiting approval",
-        href: url,
-        kind: "pending" as const,
-      });
-    }
     // What this turn wrote on a connected site, in order: Undo puts exactly these back. It is
     // kept even when the turn produced no card, because a publish is a change too.
     const undoWrites = turn.writes.size ? JSON.stringify([...turn.writes]) : null;

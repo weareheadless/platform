@@ -14,7 +14,6 @@ import type { D1Database } from "./d1";
 
 import { all, first, nowIso } from "./db";
 import { connectorFor, type HeldCall } from "./site-connector";
-import { wixConnection, wixGet } from "./connectors/wix-headless";
 import {
   DISCARD_CONFLICT_MESSAGE,
   MISSING_REVISION_MESSAGE,
@@ -562,75 +561,8 @@ async function setStatus(database: D1Database, id: string, status: PendingStatus
     .run();
 }
 
-/** A plain key/value record, not null, an array or another kind of object. */
-function plainRecord(value: unknown): value is Record<string, unknown> {
-  if (!value || typeof value !== "object" || Array.isArray(value)) return false;
-  const prototype = Object.getPrototypeOf(value);
-  return prototype === Object.prototype || prototype === null;
-}
-
 function nonBlank(value: unknown): value is string {
   return typeof value === "string" && value.trim().length > 0;
-}
-
-/**
- * The structural checks for an approved change on a connected site: every call must have
- * identifiers its preflight can use and expectations that actually pin something. This runs
- * over the whole batch before any read or write, so a malformed last call refuses the batch
- * without touching the site.
- */
-function checkWixCall(call: HeldCall): void {
-  const expect: unknown = call.expect;
-  if (!plainRecord(expect)) {
-    throw new Error(
-      "This change was prepared without readable values to check against the site, so it cannot be approved. Nothing was applied; ask for the change again.",
-    );
-  }
-  const isCreate = call.tool === "content_create";
-  if (!isCreate && Object.keys(expect).length === 0) {
-    throw new Error(
-      "This change has no values to compare against the site, so it cannot be checked. Nothing was applied; ask for the change again.",
-    );
-  }
-  if (
-    call.tool === "content_create" ||
-    call.tool === "content_update" ||
-    call.tool === "content_publish" ||
-    call.tool === "content_unpublish"
-  ) {
-    if (!nonBlank(call.args.collection)) {
-      throw new Error(
-        "This change does not say which collection it would change, so it cannot be checked against the site. Nothing was applied; ask for the change again.",
-      );
-    }
-    if (call.tool !== "content_create" && !nonBlank(call.args.id)) {
-      throw new Error(
-        "This change does not say which item it would change, so it cannot be checked against the site. Nothing was applied; ask for the change again.",
-      );
-    }
-    if (call.tool === "content_update" && plainRecord(call.args.data)) {
-      const fields = Object.keys(call.args.data);
-      if (fields.some((field) => !Object.prototype.hasOwnProperty.call(expect, field))) {
-        throw new Error(
-          "This change does not record what the site holds for everything it would change, so it cannot be checked. Nothing was applied; ask for the change again.",
-        );
-      }
-    }
-    return;
-  }
-  if (call.tool === "menu_set_items" || call.tool === "menu_update") {
-    if (!nonBlank(call.args.name)) {
-      throw new Error(
-        "This change does not say which menu it would change, so it cannot be checked against the site. Nothing was applied; ask for the change again.",
-      );
-    }
-    throw new Error(
-      "This kind of change cannot be applied to a connected site, so nothing was applied. Ask for the change again.",
-    );
-  }
-  throw new Error(
-    "This kind of change has no check we can make against the site, so nothing was applied. Ask for the change again.",
-  );
 }
 
 /**
@@ -676,100 +608,13 @@ export async function applyPending(
     }
     if (hosting === "platform") return await applyDrafts(database, site, change, author, drafts, menus, hooks);
 
-    const completed = new Set<number>(hooks?.completed ?? []);
-    const uncertain = new Set<number>(hooks?.uncertain ?? []);
-    /* Nothing is written until the whole batch has been checked. A missing connection, a call held
-       without expectations, and a value that cannot be read now are all "not unchanged": approving
-       on the strength of the calls that happened to have a check is how an unchecked write went
-       live. A known null is not unknown: it is compared like any other value. */
-    const connection = await wixConnection(database, site.id);
-    if (!connection) {
-      throw new Error(
-        "This site's Wix connection is missing or was disconnected, so this change cannot be checked against the site. Reconnect it in Settings and ask for the change again.",
-      );
-    }
-    for (let index = 0; index < change.calls.length; index += 1) {
-      const call = change.calls[index]!;
-      if (completed.has(index)) continue;
-      if (uncertain.has(index)) {
-        if (call.tool === "content_update" && call.expect) {
-          const current = await wixGet(connection.credential, String(call.args.collection), String(call.args.id));
-          const data = (call.args.data ?? {}) as Record<string, unknown>;
-          const desired = Object.keys(data).every((field) => JSON.stringify(current.data?.[field]) === JSON.stringify(data[field]));
-          const unchanged = Object.entries(call.expect).every(([field, value]) => JSON.stringify(current.data?.[field]) === JSON.stringify(value));
-          if (desired) {
-            completed.add(index);
-            await hooks?.reconciled?.(index, call, "succeeded", "already applied; not repeated");
-            continue;
-          }
-          if (unchanged) {
-            await hooks?.reconciled?.(index, call, "retry", "confirmed not applied; retrying");
-          } else {
-            const detail =
-              "The site changed while this change was being published, so the unfinished write could not be confirmed and is not repeated automatically. Ask for the change again.";
-            await setStatus(database, change.id, "stale");
-            await hooks?.reconciled?.(index, call, "conflict", detail);
-            throw new PendingApplyError(detail, { uncertainWrites: true });
-          }
-        } else {
-          const detail =
-            "An earlier attempt of this write has an unknown outcome that cannot be confirmed against the site, so it is not repeated automatically. Check the site before asking for the change again.";
-          await hooks?.reconciled?.(index, call, "conflict", detail);
-          throw new PendingApplyError(detail, { uncertainWrites: true });
-        }
-      }
-      if (!call.expect) {
-        throw new Error(
-          "This change was prepared while the site could not be read, so it cannot be checked against what is on the site now. Ask for the change again and it will be drawn from what is there now.",
-        );
-      }
-      checkWixCall(call);
-    }
-    for (let index = 0; index < change.calls.length; index += 1) {
-      const call = change.calls[index]!;
-      if (completed.has(index)) continue;
-      // A creation has no current item to read: its hold recorded the empty block, which is known.
-      if (call.tool === "content_create") continue;
-      const itemId = String(call.args.id);
-      let current: Awaited<ReturnType<typeof wixGet>>;
-      try {
-        current = await wixGet(connection.credential, String(call.args.collection), itemId);
-      } catch (error) {
-        console.warn(`[pending] ${site.id} could not read ${String(call.args.collection)}/${itemId} to approve it`, error);
-        throw new Error(
-          "The site could not be read just now, so this change cannot be checked against what is there. Nothing was applied; ask for the change again in a moment.",
-        );
-      }
-      const expect = call.expect as Record<string, unknown>;
-      for (const [field, value] of Object.entries(expect)) {
-        if (JSON.stringify(current.data?.[field]) !== JSON.stringify(value)) {
-          await setStatus(database, change.id, "stale");
-          throw new Error("The site changed since this was prepared. Ask for the change again and it will be drawn from what is there now.");
-        }
-      }
-    }
-
-    const writes: string[] = [];
-    const connector = await connectorFor(database, site, { onWrite: (writeId) => writes.push(writeId) });
-    for (let index = 0; index < change.calls.length; index += 1) {
-      if (completed.has(index)) continue;
-      const call = change.calls[index]!;
-      await hooks?.intent?.(index, call);
-      mayHaveWritten = true;
-      try {
-        await connector.call(call.tool, call.args);
-        await hooks?.result?.(index, call, "succeeded");
-      } catch (error) {
-        await setStatus(database, id, "pending");
-        await hooks?.result?.(index, call, "uncertain", errorMessage(error));
-        throw new PendingApplyError(errorMessage(error), { uncertainWrites: true });
-      }
-    }
-    await setStatus(database, id, "applied", true);
-    await import("./site-reviews")
-      .then(({ forgetReviewHostsForChanges }) => forgetReviewHostsForChanges(database, [id]))
-      .catch((error) => console.warn("[pending] could not close the applied change's review host", error));
-    return { writes };
+    /* A connected (Wix) site's turn no longer holds its writes: they are drafts the owner
+       publishes in Wix, and replaying a held call through the connector would only write a draft
+       again. Nothing is applied, so the owner withdraws it and asks again. */
+    throw new PendingApplyError(
+      "Changes on this site are now saved as drafts you publish in Wix, so this older held change cannot be applied here. Nothing was changed: withdraw it and ask for the change again.",
+      { uncertainWrites: false },
+    );
   } catch (error) {
     if (error instanceof PendingApplyError) throw error;
     throw new PendingApplyError(errorMessage(error), { uncertainWrites: mayHaveWritten });

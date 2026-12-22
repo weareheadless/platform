@@ -17,20 +17,18 @@ import { siteMcpToken, type SiteRow } from "./sites";
 import { codeConfigured, codePropose, codeRead, codeTree } from "./site-code";
 import { createProposal } from "./code-proposals";
 import { readPreview } from "./code-preview";
+import { pluginOf, wixContentDestination } from "./wix-content-destination";
+import { wixDataClient } from "./wix-data-client";
 import {
   WIX_CAPABILITIES,
   wixConnection,
-  wixCreate,
   wixGet,
   wixMedia,
   wixPages,
   wixPosts,
-  wixPublishItem,
   wixQuery,
   wixReadPage,
   wixCollections,
-  wixUnpublishItem,
-  wixUpdate,
   markBlocked,
   WixError,
   type WixCredential,
@@ -178,27 +176,17 @@ const WIX_TOOLS: ToolSpec[] = [
   },
   {
     name: "content_create",
-    description: "Create a CMS item. It is held for the owner to approve; nothing is live until she approves it.",
+    description: "Create a CMS item as a draft, in a collection that keeps drafts. Nothing is live: the owner publishes it in Wix.",
     inputSchema: { type: "object", properties: { collection: { type: "string" }, data: { type: "object" } }, required: ["collection", "data"] },
   },
   {
     name: "content_update",
-    description: "Update fields on a CMS item. Only the fields you send change. Held for the owner to approve.",
+    description: "Update fields on a CMS item as a draft, in a collection that keeps drafts. Only the fields you send change; nothing is live until the owner publishes it in Wix.",
     inputSchema: {
       type: "object",
       properties: { collection: { type: "string" }, id: { type: "string" }, data: { type: "object" } },
       required: ["collection", "id", "data"],
     },
-  },
-  {
-    name: "content_publish",
-    description: "Publish a CMS item, where the collection keeps drafts. Held for the owner to approve.",
-    inputSchema: { type: "object", properties: { collection: { type: "string" }, id: { type: "string" } }, required: ["collection", "id"] },
-  },
-  {
-    name: "content_unpublish",
-    description: "Unpublish a CMS item, where the collection keeps drafts. Held for the owner to approve.",
-    inputSchema: { type: "object", properties: { collection: { type: "string" }, id: { type: "string" } }, required: ["collection", "id"] },
   },
   {
     name: "blog_list",
@@ -281,7 +269,7 @@ const CODE_TOOLS: ToolSpec[] = [
 const WIX_READ = new Set(["page_list", "page_read", "schema_list_collections", "content_list", "content_get", "blog_list", "media_list", "search", "code_tree", "code_read"]);
 
 /** The one paragraph the model is given about this provider. Exported so a test can pin it. */
-export const WIX_NOTE = `This site is on Wix Headless. Its pages and its header are built from code, so their text, layout and routes are a release, not an edit: say plainly that a page-text or header change needs the site's code. What you can change here is the site's CMS collections, and nothing you write there is live yet: every change is held for the owner, drawn on the page she already looks at, and applied only when she approves it. So say it is ready for her to look at and approve — never that it is done or live: items can be created, updated and published.
+export const WIX_NOTE = `This site is on Wix Headless. Its pages and its header are built from code, so their text, layout and routes are a release, not an edit: say plainly that a page-text or header change needs the site's code. What you can change here is the site's CMS collections, as drafts: a collection that keeps drafts takes your change as a draft, and the owner publishes it in Wix. A collection that keeps no drafts refuses the write: say so plainly, and that the change needs drafts turned on for that collection or the owner to make it in Wix. So say the draft is ready for her to publish in Wix — never that it is done or live. You cannot publish or unpublish.
 The code that draws the pages is in this site's repository, and it is readable here: code_tree lists its files and code_read opens one with line numbers. Read it before you say how anything is built or why it looks the way it does — the header, the menu, a breakpoint, a section. Name the file and the lines, then write the change itself with code_propose: one exact replacement per file, as a pull request. Include its preview: the words the page shows now and what they become, so the owner can look at the change at once — a proposal without one shows her only the code. That is a proposal and you must say so — the site changes only when the change is released, and you must never say it is live.
 A design ask — "space the letters out", "the line under the name should fill the width", "the menu is too small on an iPad" — is one CSS rule in the file that draws it. Read that file, change the rule itself with code_propose (one exact replacement: the rule, never the whole file or the whole component), and put the new rule in \`css\` with a sentence on what looks different. The page you changed is rendered back to you, cropped to that rule, with its measurements — the same picture she sees. You are the one who can look at it, so look before you answer.
 What is NOT in the CMS: the header and the footer (the words, the menu, the phone numbers, a new page) and every page's own copy. Those are code, and changing them needs a release. Never stop at "it can't be done here": say precisely what the code does now and what it should do instead. If the site has no repository mapped, say you cannot see the code rather than guessing.
@@ -292,72 +280,53 @@ export const CODE_UNAVAILABLE_NOTE = `
 
 This site's code is not available to you: the platform has no GitHub credential, or no repository is mapped. You cannot read the files or propose a change. Say so plainly when it matters, and say what you would need to see — do not guess what the code says.`;
 
-function wixConnector(database: D1Database, site: SiteRow, credential: WixCredential, codeRepo: string | null, hooks: ConnectorHooks = {}): Connector {
+function wixConnector(database: D1Database, site: SiteRow, credential: WixCredential, siteRef: string, codeRepo: string | null, hooks: ConnectorHooks = {}): Connector {
   /* The source is readable only when this site's repository is known AND the platform holds a
      GitHub credential. The repository is the tenant's mapping; the credential is optional, so a
      site without one keeps every other tool and is told plainly that its code cannot be read. */
   const codeTools = codeRepo ? CODE_TOOLS : [];
-  const write = async (kind: string, target: string, before: unknown, after: unknown, published = 0): Promise<string> => {
-    const id = crypto.randomUUID();
-    await database
-      .prepare("INSERT INTO site_writes (id, site_id, connector, kind, target, before_json, after_json, published, author, created_at) VALUES (?1, ?2, 'wix', ?3, ?4, ?5, ?6, ?7, 'webmaster', ?8)")
-      .bind(id, site.id, kind, target, before === undefined ? null : JSON.stringify(before), JSON.stringify(after), published, new Date().toISOString())
-      .run();
-    hooks.onWrite?.(id);
-    return id;
-  };
-  /* A write the owner has not approved yet: the call and the strings it would change, kept so the
-     page can be drawn and the call can be replayed. The item is read (never written) to know the
-     values it holds now, which is both the sketch and the check that nothing moved since. */
-  const hold = async (name: HeldCall["tool"], args: Record<string, unknown>): Promise<string> => {
-    const collection = String(args.collection);
-    const held: HeldCall = { tool: name, args: { collection }, swaps: [] };
-    if (name === "content_create") {
-      held.args.data = (args.data ?? {}) as Record<string, unknown>;
-      /* A creation has no item to check against: the empty block says that was known, rather
-         than leaving its state unknown (approved without it is refused at apply). */
-      held.expect = {};
-    } else if (name === "content_update") {
-      const id = String(args.id);
-      const data = (args.data ?? {}) as Record<string, unknown>;
-      const current = await wixGet(credential, collection, id).catch(() => null);
-      if (!current) throw new Error(`There is no ${collection} item with that id, so nothing could be prepared.`);
-      const before = current.data;
-      held.args = { collection, id, data };
-      held.expect = Object.fromEntries(Object.keys(data).map((field) => [field, before[field]]));
-      held.swaps = Object.entries(data)
-        .flatMap(([field, value]) => {
-          const now = before[field];
-          // A content value is in the page many times over — header, title, footer, structured
-          // data — so the sketch changes every one of them, as a rebuild would.
-          return typeof now === "string" && typeof value === "string" && now && now !== value ? [{ find: now, replace: value, all: true }] : [];
-        })
-        .slice(0, 12);
-    } else if (name === "content_publish" || name === "content_unpublish") {
-      /* The item's own fields are what the call would put live, so they are read here and
-         checked at approval: a publish is not "whatever the item holds then". */
-      const id = String(args.id);
-      const current = await wixGet(credential, collection, id).catch(() => null);
-      if (!current) throw new Error(`There is no ${collection} item with that id, so nothing could be prepared.`);
-      held.args = { collection, id };
-      held.expect = current.data;
-    } else {
-      held.args = { collection, id: String(args.id) };
+
+  /* A CMS write is a draft the owner publishes in Wix (ARCHITECTURE rule 8), through the content
+     destination's own Draft Items lane. A collection without Draft Items has no draft surface for
+     an edit to a live item, so the write is refused rather than made live. */
+  const draft = async (name: "content_create" | "content_update", args: Record<string, unknown>): Promise<string> => {
+    const collectionId = String(args.collection ?? "");
+    const data = (args.data ?? {}) as Record<string, unknown>;
+    if (!collectionId) throw new Error("Name the collection to write a draft in.");
+    const collection = await wixDataClient(credential).getCollection(collectionId);
+    if (pluginOf(collection) !== "draft-items") {
+      throw new Error(
+        `The ${collectionId} collection keeps no drafts in Wix, so a change there would be live at once. Nothing was written: say that this change needs drafts turned on for that collection, or the owner to make it in Wix.`,
+      );
     }
-    hooks.onHold?.(held);
+    const fields = Object.entries(data).map(([slot, value]) => {
+      if (value !== null && typeof value === "object") throw new Error(`"${slot}" is not a text, number, date or yes/no value, so it cannot be written here. Nothing was written.`);
+      return { slot, value: value === null || value === undefined ? "" : String(value) };
+    });
+    const written = await wixContentDestination({
+      mapping: { siteId: site.id, siteRef, collectionId, draftsCollectionId: null, visibilitySlot: null, domain: site.url },
+      credential,
+    }).write({
+      target: { reference: site.id, collection: collectionId, entryId: name === "content_update" ? String(args.id ?? "") || null : null, baseRevision: null },
+      artifact: { title: "", body: "", locale: "", locales: [], hash: "", fields },
+      kind: "collection_entry",
+      operationKey: crypto.randomUUID(),
+      expectedBaseRevision: null,
+      action: "draft",
+    });
+    if (written.state !== "written") throw new Error(`Wix did not take the draft (${written.code})${written.detail ? `: ${written.detail}` : ""}. Nothing was written.`);
+    if (written.live) throw new Error(`Wix made ${collectionId}/${written.entryId} live instead of a draft.`);
     return wixText({
-      prepared: true,
-      collection,
-      id: held.args.id ?? null,
-      fields: held.args.data ? Object.keys(held.args.data as Record<string, unknown>) : undefined,
-      note: "Saved for the owner to approve. Nothing on the live site has changed yet. Do not say it is live or done: say it is ready, and that she can see it and approve it.",
+      draft: true,
+      collection: collectionId,
+      id: written.entryId,
+      fields: Object.keys(data),
+      note: "Saved as a draft. Nothing on the live site has changed: say the draft is ready for the owner to publish in Wix, never that it is live or done.",
     });
   };
-  const HOLDABLE = new Set<HeldCall["tool"]>(["content_create", "content_update", "content_publish", "content_unpublish"]);
   const call = async (name: string, args: Record<string, unknown>): Promise<string> => {
     try {
       refuseNonCollectionWrite(name, args);
-      if (hooks.onHold && HOLDABLE.has(name as HeldCall["tool"])) return await hold(name as HeldCall["tool"], args);
       switch (name) {
         case "page_list": {
           const pages = await wixPages(site.url);
@@ -377,38 +346,12 @@ function wixConnector(database: D1Database, site: SiteRow, credential: WixCreden
         case "content_get": {
           return wixText({ item: await wixGet(credential, String(args.collection), String(args.id)) });
         }
-        case "content_create": {
-          const created = await wixCreate(credential, String(args.collection), (args.data ?? {}) as Record<string, unknown>);
-          /* A creation has nothing to put back, so it is recorded as its own kind: undoing it
-             takes the item off the site (an unpublish), which is the safe reversal — deleting a
-             row the owner may have meant to keep is not. */
-          await write("cms-create", `${args.collection}:${created.id}`, undefined, created.data);
-          return wixText({ item: created, note: "Written. It is live on the site as soon as the site next reads the collection." });
-        }
-        case "content_update": {
-          const collection = String(args.collection);
-          const itemId = String(args.id);
-          const data = (args.data ?? {}) as Record<string, unknown>;
-          const before = await wixGet(credential, collection, itemId).catch(() => null);
-          const updated = await wixUpdate(credential, collection, itemId, data);
-          /* Only the fields this call sent are recorded as the undo: the provider owns the rest
-             of the item, and sending it back would be a refusal, not a reversal. */
-          const previous = before?.data
-            ? Object.fromEntries(Object.entries(data).map(([key]) => [key, (before.data as Record<string, unknown>)[key]]))
-            : undefined;
-          await write("cms-item", `${collection}:${updated.id}`, previous, data);
-          return wixText({ item: updated, note: "Updated. Only the fields sent were changed." });
-        }
-        case "content_publish": {
-          await wixPublishItem(credential, String(args.collection), String(args.id));
-          await write("cms-item", `${args.collection}:${args.id}`, undefined, { published: true }, 1);
-          return wixText({ published: true });
-        }
-        case "content_unpublish": {
-          await wixUnpublishItem(credential, String(args.collection), String(args.id));
-          await write("cms-item", `${args.collection}:${args.id}`, undefined, { published: false }, 0);
-          return wixText({ published: false });
-        }
+        case "content_create":
+        case "content_update":
+          return await draft(name, args);
+        case "content_publish":
+        case "content_unpublish":
+          throw new Error("Publishing is the owner's, in Wix: you cannot publish or unpublish. Nothing was changed.");
         case "blog_list": {
           return wixText({ posts: await wixPosts(credential, { limit: Number(args.limit ?? 20) }) });
         }
@@ -609,8 +552,6 @@ export type ConnectorHooks = {
   onProposal?: (id: string) => void;
   /** Called with the id of every write the turn made: the undo point of that turn. */
   onWrite?: (id: string) => void;
-  /** Set to hold writes for the owner's approval instead of making them now. */
-  onHold?: (call: HeldCall) => void;
 };
 
 export async function connectorFor(database: D1Database, site: SiteRow, hooks: ConnectorHooks = {}): Promise<Connector> {
@@ -621,7 +562,7 @@ export async function connectorFor(database: D1Database, site: SiteRow, hooks: C
     /* The code is an option, never a requirement: no mapping or no credential simply means the
        assistant is told it cannot read the source, and everything else still works. */
     const codeRepo = site.code_repo && (await codeConfigured()) ? site.code_repo : null;
-    return wixConnector(database, site, connection.credential, codeRepo, hooks);
+    return wixConnector(database, site, connection.credential, connection.siteRef, codeRepo, hooks);
   }
   if (site.provider === "worker") {
     throw new Error("This site is hosted on its own Worker and has no CMS connector here.");

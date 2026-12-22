@@ -173,7 +173,7 @@ export function AssistantDock({ customerId, needsRecord }: { customerId: string;
                   {message.cards.slice(0, 4).map((card) => (
                     card.href ? (
                       <a key={`${card.collection}:${card.id}`} className="chat-change" data-kind={card.kind} href={card.href}>
-                        {card.kind === "proposal" ? "Look at it" : card.kind === "pending" ? "Approve" : card.kind === "draft" ? "Publish in Content ·" : "✓"} {card.title}
+                        {card.kind === "proposal" ? "Look at it" : card.kind === "pending" ? "Approve" : card.kind === "draft" ? (card.href ? "Publish in Content ·" : "Draft · publish in Wix ·") : "✓"} {card.title}
                       </a>
                     ) : (
                       <span key={`${card.collection}:${card.id}`} className="chat-change">✓ {card.title}</span>

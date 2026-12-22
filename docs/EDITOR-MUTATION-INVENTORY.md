@@ -29,8 +29,12 @@ turn no longer holds anything. Its CMS writes stay drafts that the owner publish
 Content (`turn-drafts.test.ts`). Menu writes are refused because menus are code
 (`menu-is-code.test.ts`). `holdDrafts`, `holdMenuWrite` and `freezeHeldReview` are gone.
 The approval path for `pending_changes` rows recorded earlier (`applyPending`,
-`withdrawPending`) stays until S10. Turns made on a connected Wix site still hold through
-the connector's `onHold`.
+`withdrawPending`) stays until S10. On a connected Wix site the connector's hold is gone
+too: `content_create`/`content_update` write a Draft Items draft through the
+`wix-content-destination` lane, a collection without drafts refuses the write, and
+`content_publish`/`content_unpublish` are refused because the owner publishes in Wix
+(`wix-drafts-only.test.ts`). An older held Wix row is refused on approval rather than
+replayed; none existed when this landed.
 
 ## How to read an entry
 

@@ -412,9 +412,11 @@ describe("queue redelivery within a lease", () => {
     await runSiteJob(job);
 
     expect(send).not.toHaveBeenCalled();
-    expect(state.connectorCalls.map((call) => call.name)).toEqual(["content_update"]);
-    expect((await readPublishOperation(database, opId))!.status).toBe("succeeded");
-    expect((await readPending(database, pending.id))!.status).toBe("applied");
+    // The resumed run reaches the change itself: a held Wix change is refused there (Wix writes
+    // are drafts now), so nothing is written and the change stays for the owner to withdraw.
+    expect(state.connectorCalls).toEqual([]);
+    expect((await readPublishOperation(database, opId))!.status).toBe("failed");
+    expect((await readPending(database, pending.id))!.status).toBe("pending");
   });
 });
 
