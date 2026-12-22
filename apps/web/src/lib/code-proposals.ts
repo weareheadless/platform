@@ -180,7 +180,6 @@ export async function markStaged(
     await startReviewBuild(database, row.site_id, {
       sha: staged.sha,
       tree: staged.tree,
-      revision: staged.revision,
     });
   }
 }

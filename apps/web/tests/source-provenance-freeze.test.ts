@@ -144,6 +144,8 @@ describe("a hosted code review's source provenance", () => {
       sha: "staged-sha",
       tree: "tree-verified-stage",
     });
+    // Staging asks the workspace to build; the freeze below must not make a repository write.
+    state.calls = [];
 
     await recordWorkingCopy(
       state.database,

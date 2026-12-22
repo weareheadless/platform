@@ -199,6 +199,70 @@ async function frame(proposalId: string, reviewId: string, path = "/") {
   return GET(new Request(target), { params: Promise.resolve({ customerId: "tenant-a", proposalId }) });
 }
 
+describe("staging a held review", () => {
+  const stagedRevision = {
+    identity: "rev-1b94c75ac088f843",
+    state: "prepared" as const,
+    baseCommit: BASE,
+    tree: TREE,
+    manifest: [],
+    manifestTotal: 0,
+    error: null,
+    preparedAt: "2026-12-22T18:58:29Z",
+  };
+
+  it("asks the workspace to build the staged commit and tree at stage time, not the revision's content hash", async () => {
+    const { createProposal, markStaged } = await import("@/lib/code-proposals");
+    const proposal = await createProposal(state.database, {
+      site_id: "site-a",
+      customer_id: "tenant-a",
+      message: "A staged change",
+      branch: "",
+      url: "",
+      pull_request: false,
+      files: [],
+      preview: null,
+      author: "owner",
+      revision: stagedRevision,
+    });
+    state.calls = [];
+    state.stageBodies = [];
+    await markStaged(state.database, proposal.id, {
+      branch: "webmaster/a-staged-change",
+      revision: stagedRevision.identity,
+      sha: SHA,
+      tree: TREE,
+    });
+    expect(state.calls).toContain("POST https://workspace.test/v1/workspace/review-stage");
+    expect(state.stageBodies).toEqual([{ commit: SHA, tree: TREE }]);
+  });
+
+  it("does not ask for a build when the stage has no commit or tree", async () => {
+    const { createProposal, markStaged } = await import("@/lib/code-proposals");
+    const proposal = await createProposal(state.database, {
+      site_id: "site-a",
+      customer_id: "tenant-a",
+      message: "An incomplete stage",
+      branch: "",
+      url: "",
+      pull_request: false,
+      files: [],
+      preview: null,
+      author: "owner",
+      revision: stagedRevision,
+    });
+    state.calls = [];
+    state.stageBodies = [];
+    await markStaged(state.database, proposal.id, {
+      branch: "webmaster/incomplete",
+      revision: stagedRevision.identity,
+      sha: "",
+      tree: TREE,
+    });
+    expect(state.stageBodies).toEqual([]);
+  });
+});
+
 describe("a held review's frame", () => {
   it("asks the workspace to build the staged commit, mints its host and redirects there over live content", async () => {
     const { proposal, review } = await heldReview({ staged: { sha: SHA, tree: TREE } });

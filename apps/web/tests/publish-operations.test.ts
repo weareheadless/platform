@@ -946,6 +946,9 @@ describe("code and content are separate operations; legacy mixed input is refuse
       sha: STAGED_SHA,
       tree: TREE,
     });
+    // Staging asks the workspace to build the held review; these assertions are about the
+    // publish operation that follows.
+    state.fetchCalls = [];
     const review = await freezeReview(database, site, {
       message: "Update the words and the spacing.",
       changeId: pending.id,

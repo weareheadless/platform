@@ -279,11 +279,13 @@ export async function workspaceCall(
 export async function startReviewBuild(
   database: D1Database,
   siteId: string,
-  staged: { sha?: string | null; tree?: string | null; revision?: string | null },
+  staged: { sha?: string | null; tree?: string | null },
 ): Promise<void> {
   const sha = (staged.sha ?? "").trim().toLowerCase();
   const tree = (staged.tree ?? "").trim().toLowerCase();
-  if (!sha || !tree || staged.revision !== `rev-${sha.slice(0, 12)}`) return;
+  /* A workspace revision's identity is its content hash, not its commit id, so the commit and
+     tree are the only things that name the build. Without both there is nothing to build. */
+  if (!sha || !tree) return;
   const agent = await readSiteAgent(database, siteId).catch(() => null);
   if (!agent) return;
   await call(`${agent.baseUrl}/review-stage`, agent.token, {
