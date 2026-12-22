@@ -1,0 +1,1036 @@
+{
+  "at": "2026-12-22T16:46:26.595Z",
+  "base": "http://127.0.0.1:4395",
+  "browser": "Chromium headless + SwiftShader software WebGL (diagnostic, not device timings)",
+  "total": 76,
+  "passed": 76,
+  "failed": 0,
+  "evidence": {
+    "pins_desktop-1440x900-en": {
+      "files": {
+        "city": "screenshots/pins-city-desktop-1440x900-en.png",
+        "neighbourhood": "screenshots/pins-neighbourhood-desktop-1440x900-en.png",
+        "neighbourhoodPriced": "screenshots/pins-neighbourhood-priced-desktop-1440x900-en.png",
+        "listing": "screenshots/pins-listing-desktop-1440x900-en.png",
+        "listingPois": "screenshots/pins-listing-pois-desktop-1440x900-en.png"
+      },
+      "city": {
+        "view": "city",
+        "pins": 27,
+        "labels": 0,
+        "pinData": [
+          {
+            "slug": "cardinal-tulum",
+            "dotW": 20,
+            "dotH": 20,
+            "hitW": 44,
+            "hitH": 44,
+            "bg": "rgb(240, 138, 92)",
+            "border": "rgb(255, 248, 236)"
+          },
+          {
+            "slug": "muwan",
+            "dotW": 20,
+            "dotH": 20,
+            "hitW": 44,
+            "hitH": 44,
+            "bg": "rgb(240, 138, 92)",
+            "border": "rgb(255, 248, 236)"
+          },
+          {
+            "slug": "the-curve",
+            "dotW": 20,
+            "dotH": 20,
+            "hitW": 44,
+            "hitH": 44,
+            "bg": "rgb(240, 138, 92)",
+            "border": "rgb(255, 248, 236)"
+          },
+          {
+            "slug": "akua-reserve",
+            "dotW": 20,
+            "dotH": 20,
+            "hitW": 44,
+            "hitH": 44,
+            "bg": "rgb(240, 138, 92)",
+            "border": "rgb(255, 248, 236)"
+          }
+        ]
+      },
+      "neighbourhood": {
+        "view": "neighbourhood",
+        "labels": [
+          "Brahma",
+          "Fruits",
+          "Casa Chichil",
+          "Kataleya"
+        ],
+        "labelDetails": [
+          {
+            "slug": "brahma",
+            "text": "Brahma",
+            "level": "price"
+          },
+          {
+            "slug": "fruits",
+            "text": "Fruits",
+            "level": "price"
+          },
+          {
+            "slug": "casa-chichil",
+            "text": "Casa Chichil",
+            "level": "price"
+          },
+          {
+            "slug": "kataleya",
+            "text": "Kataleya",
+            "level": "price"
+          }
+        ],
+        "overlaps": [],
+        "clipped": [],
+        "pins": 7
+      },
+      "neighbourhoodPriced": {
+        "view": "neighbourhood",
+        "target": {
+          "slug": "sands-tulum",
+          "title": "Sands Tulum",
+          "priceLabel": "MXN 3,100,000"
+        },
+        "labels": [
+          {
+            "slug": "sands-tulum",
+            "text": "Sands Tulum · MXN 3,100,000",
+            "level": "price"
+          },
+          {
+            "slug": "atia-essence",
+            "text": "Atia Essence · From MXN 9,499,000",
+            "level": "price"
+          },
+          {
+            "slug": "oriana",
+            "text": "Oriana",
+            "level": "price"
+          },
+          {
+            "slug": "casa-makram",
+            "text": "Casa Makram",
+            "level": "price"
+          },
+          {
+            "slug": "kikai",
+            "text": "Kikai",
+            "level": "price"
+          },
+          {
+            "slug": "atia",
+            "text": "Atia",
+            "level": "price"
+          },
+          {
+            "slug": "casalba-veleta",
+            "text": "Casalba - Veleta",
+            "level": "price"
+          },
+          {
+            "slug": "athara",
+            "text": "Athara",
+            "level": "price"
+          }
+        ],
+        "overlaps": [],
+        "clipped": []
+      },
+      "listingLevel": {
+        "view": "listing",
+        "selected": null,
+        "labels": [
+          "Fruits · Price on request"
+        ],
+        "overlaps": [],
+        "clipped": [],
+        "count": 1
+      },
+      "listing": {
+        "view": "listing",
+        "selected": "404-tulum",
+        "labels": [],
+        "overlaps": [],
+        "clipped": [],
+        "pinDrift": 0.023106938755321195,
+        "pois": [
+          "Pepe's · 30 m",
+          "Co.ConAmor · 50 m",
+          "Cara Feliz · 120 m",
+          "Papitos · 120 m",
+          "Waldo's · 130 m",
+          "La Trattoria da Mauri · 150 m",
+          "La Hoja Verde · 160 m",
+          "Bonita Burger Bar · 170 m"
+        ],
+        "expectedPois": 12,
+        "maxMeters": 170.82925228427007
+      },
+      "noPoiSelection": {
+        "selected": "ensamble",
+        "display": "none",
+        "visible": 0
+      }
+    },
+    "pins_desktop-1440x900-es": {
+      "files": {
+        "city": "screenshots/pins-city-desktop-1440x900-es.png",
+        "neighbourhood": "screenshots/pins-neighbourhood-desktop-1440x900-es.png",
+        "neighbourhoodPriced": "screenshots/pins-neighbourhood-priced-desktop-1440x900-es.png",
+        "listing": "screenshots/pins-listing-desktop-1440x900-es.png",
+        "listingPois": "screenshots/pins-listing-pois-desktop-1440x900-es.png"
+      },
+      "city": {
+        "view": "city",
+        "pins": 27,
+        "labels": 0,
+        "pinData": [
+          {
+            "slug": "cardinal-tulum",
+            "dotW": 20,
+            "dotH": 20,
+            "hitW": 44,
+            "hitH": 44,
+            "bg": "rgb(240, 138, 92)",
+            "border": "rgb(255, 248, 236)"
+          },
+          {
+            "slug": "muwan",
+            "dotW": 20,
+            "dotH": 20,
+            "hitW": 44,
+            "hitH": 44,
+            "bg": "rgb(240, 138, 92)",
+            "border": "rgb(255, 248, 236)"
+          },
+          {
+            "slug": "the-curve",
+            "dotW": 20,
+            "dotH": 20,
+            "hitW": 44,
+            "hitH": 44,
+            "bg": "rgb(240, 138, 92)",
+            "border": "rgb(255, 248, 236)"
+          },
+          {
+            "slug": "akua-reserve",
+            "dotW": 20,
+            "dotH": 20,
+            "hitW": 44,
+            "hitH": 44,
+            "bg": "rgb(240, 138, 92)",
+            "border": "rgb(255, 248, 236)"
+          }
+        ]
+      },
+      "neighbourhood": {
+        "view": "neighbourhood",
+        "labels": [
+          "Brahma",
+          "Fruits",
+          "Casa Chichil",
+          "Kataleya"
+        ],
+        "labelDetails": [
+          {
+            "slug": "brahma",
+            "text": "Brahma",
+            "level": "price"
+          },
+          {
+            "slug": "fruits",
+            "text": "Fruits",
+            "level": "price"
+          },
+          {
+            "slug": "casa-chichil",
+            "text": "Casa Chichil",
+            "level": "price"
+          },
+          {
+            "slug": "kataleya",
+            "text": "Kataleya",
+            "level": "price"
+          }
+        ],
+        "overlaps": [],
+        "clipped": [],
+        "pins": 7
+      },
+      "neighbourhoodPriced": {
+        "view": "neighbourhood",
+        "target": {
+          "slug": "sands-tulum",
+          "title": "Sands Tulum",
+          "priceLabel": "$3,100,000"
+        },
+        "labels": [
+          {
+            "slug": "sands-tulum",
+            "text": "Sands Tulum · $3,100,000",
+            "level": "price"
+          },
+          {
+            "slug": "atia-essence",
+            "text": "Atia Essence · Desde $9,499,000",
+            "level": "price"
+          },
+          {
+            "slug": "oriana",
+            "text": "Oriana",
+            "level": "price"
+          },
+          {
+            "slug": "casa-makram",
+            "text": "Casa Makram",
+            "level": "price"
+          },
+          {
+            "slug": "kikai",
+            "text": "Kikai",
+            "level": "price"
+          },
+          {
+            "slug": "atia",
+            "text": "Atia",
+            "level": "price"
+          },
+          {
+            "slug": "casalba-veleta",
+            "text": "Casalba - Veleta",
+            "level": "price"
+          },
+          {
+            "slug": "athara",
+            "text": "Athara",
+            "level": "price"
+          }
+        ],
+        "overlaps": [],
+        "clipped": []
+      },
+      "listingLevel": {
+        "view": "listing",
+        "selected": null,
+        "labels": [
+          "Fruits · Precio bajo consulta"
+        ],
+        "overlaps": [],
+        "clipped": [],
+        "count": 1
+      },
+      "listing": {
+        "view": "listing",
+        "selected": "404-tulum",
+        "labels": [],
+        "overlaps": [],
+        "clipped": [],
+        "pinDrift": 0.023106938755321195,
+        "pois": [
+          "Pepe's · 30 m",
+          "Co.ConAmor · 50 m",
+          "Cara Feliz · 120 m",
+          "Papitos · 120 m",
+          "Waldo's · 130 m",
+          "La Trattoria da Mauri · 150 m",
+          "La Hoja Verde · 160 m",
+          "Bonita Burger Bar · 170 m"
+        ],
+        "expectedPois": 12,
+        "maxMeters": 170.82925228427007
+      },
+      "noPoiSelection": {
+        "selected": "ensamble",
+        "display": "none",
+        "visible": 0
+      }
+    },
+    "pins_phone-375x667-en": {
+      "files": {
+        "city": "screenshots/pins-city-phone-375x667-en.png",
+        "neighbourhood": "screenshots/pins-neighbourhood-phone-375x667-en.png",
+        "neighbourhoodPriced": "screenshots/pins-neighbourhood-priced-phone-375x667-en.png",
+        "listing": "screenshots/pins-listing-phone-375x667-en.png",
+        "listingPois": "screenshots/pins-listing-pois-phone-375x667-en.png"
+      },
+      "city": {
+        "view": "city",
+        "pins": 11,
+        "labels": 0,
+        "pinData": [
+          {
+            "slug": "the-curve",
+            "dotW": 20,
+            "dotH": 20,
+            "hitW": 44,
+            "hitH": 44,
+            "bg": "rgb(240, 138, 92)",
+            "border": "rgb(255, 248, 236)"
+          },
+          {
+            "slug": "brahma",
+            "dotW": 20,
+            "dotH": 20,
+            "hitW": 44,
+            "hitH": 44,
+            "bg": "rgb(240, 138, 92)",
+            "border": "rgb(255, 248, 236)"
+          },
+          {
+            "slug": "urbano",
+            "dotW": 20,
+            "dotH": 20,
+            "hitW": 44,
+            "hitH": 44,
+            "bg": "rgb(240, 138, 92)",
+            "border": "rgb(255, 248, 236)"
+          },
+          {
+            "slug": "dejavu",
+            "dotW": 20,
+            "dotH": 20,
+            "hitW": 44,
+            "hitH": 44,
+            "bg": "rgb(240, 138, 92)",
+            "border": "rgb(255, 248, 236)"
+          }
+        ]
+      },
+      "neighbourhood": {
+        "view": "neighbourhood",
+        "labels": [
+          "Brahma",
+          "Fruits"
+        ],
+        "labelDetails": [
+          {
+            "slug": "brahma",
+            "text": "Brahma",
+            "level": "price"
+          },
+          {
+            "slug": "fruits",
+            "text": "Fruits",
+            "level": "price"
+          }
+        ],
+        "overlaps": [],
+        "clipped": [],
+        "pins": 2
+      },
+      "neighbourhoodPriced": {
+        "view": "neighbourhood",
+        "target": {
+          "slug": "sands-tulum",
+          "title": "Sands Tulum",
+          "priceLabel": "MXN 3,100,000"
+        },
+        "labels": [
+          {
+            "slug": "sands-tulum",
+            "text": "Sands Tulum · MXN 3,100,000",
+            "level": "price"
+          },
+          {
+            "slug": "atia-essence",
+            "text": "Atia Essence · From MXN 9,499,000",
+            "level": "price"
+          },
+          {
+            "slug": "casa-makram",
+            "text": "Casa Makram",
+            "level": "price"
+          },
+          {
+            "slug": "kikai",
+            "text": "Kikai",
+            "level": "price"
+          },
+          {
+            "slug": "athara",
+            "text": "Athara",
+            "level": "price"
+          }
+        ],
+        "overlaps": [],
+        "clipped": []
+      },
+      "listingLevel": {
+        "view": "listing",
+        "selected": null,
+        "labels": [
+          "Fruits · Price on request"
+        ],
+        "overlaps": [],
+        "clipped": [],
+        "count": 1
+      },
+      "listing": {
+        "view": "listing",
+        "selected": "404-tulum",
+        "labels": [],
+        "overlaps": [],
+        "clipped": [],
+        "pinDrift": 0.049894433896416526,
+        "pois": [
+          "Pepe's · 30 m",
+          "Co.ConAmor · 50 m",
+          "CI Banco · 90 m",
+          "Cara Feliz · 120 m",
+          "Papitos · 120 m",
+          "Waldo's · 130 m",
+          "Taqueria la riviera costena · 140 m",
+          "La Trattoria da Mauri · 150 m",
+          "BBVA · 150 m",
+          "La Hoja Verde · 160 m",
+          "El Capitan · 170 m"
+        ],
+        "expectedPois": 12,
+        "maxMeters": 170.82925228427007
+      },
+      "noPoiSelection": {
+        "selected": "ensamble",
+        "display": "none",
+        "visible": 0
+      }
+    },
+    "pins_phone-375x667-es": {
+      "files": {
+        "city": "screenshots/pins-city-phone-375x667-es.png",
+        "neighbourhood": "screenshots/pins-neighbourhood-phone-375x667-es.png",
+        "neighbourhoodPriced": "screenshots/pins-neighbourhood-priced-phone-375x667-es.png",
+        "listing": "screenshots/pins-listing-phone-375x667-es.png",
+        "listingPois": "screenshots/pins-listing-pois-phone-375x667-es.png"
+      },
+      "city": {
+        "view": "city",
+        "pins": 11,
+        "labels": 0,
+        "pinData": [
+          {
+            "slug": "the-curve",
+            "dotW": 20,
+            "dotH": 20,
+            "hitW": 44,
+            "hitH": 44,
+            "bg": "rgb(240, 138, 92)",
+            "border": "rgb(255, 248, 236)"
+          },
+          {
+            "slug": "brahma",
+            "dotW": 20,
+            "dotH": 20,
+            "hitW": 44,
+            "hitH": 44,
+            "bg": "rgb(240, 138, 92)",
+            "border": "rgb(255, 248, 236)"
+          },
+          {
+            "slug": "urbano",
+            "dotW": 20,
+            "dotH": 20,
+            "hitW": 44,
+            "hitH": 44,
+            "bg": "rgb(240, 138, 92)",
+            "border": "rgb(255, 248, 236)"
+          },
+          {
+            "slug": "dejavu",
+            "dotW": 20,
+            "dotH": 20,
+            "hitW": 44,
+            "hitH": 44,
+            "bg": "rgb(240, 138, 92)",
+            "border": "rgb(255, 248, 236)"
+          }
+        ]
+      },
+      "neighbourhood": {
+        "view": "neighbourhood",
+        "labels": [
+          "Brahma",
+          "Fruits"
+        ],
+        "labelDetails": [
+          {
+            "slug": "brahma",
+            "text": "Brahma",
+            "level": "price"
+          },
+          {
+            "slug": "fruits",
+            "text": "Fruits",
+            "level": "price"
+          }
+        ],
+        "overlaps": [],
+        "clipped": [],
+        "pins": 2
+      },
+      "neighbourhoodPriced": {
+        "view": "neighbourhood",
+        "target": {
+          "slug": "sands-tulum",
+          "title": "Sands Tulum",
+          "priceLabel": "$3,100,000"
+        },
+        "labels": [
+          {
+            "slug": "sands-tulum",
+            "text": "Sands Tulum · $3,100,000",
+            "level": "price"
+          },
+          {
+            "slug": "atia-essence",
+            "text": "Atia Essence · Desde $9,499,000",
+            "level": "price"
+          },
+          {
+            "slug": "casa-makram",
+            "text": "Casa Makram",
+            "level": "price"
+          },
+          {
+            "slug": "kikai",
+            "text": "Kikai",
+            "level": "price"
+          },
+          {
+            "slug": "athara",
+            "text": "Athara",
+            "level": "price"
+          }
+        ],
+        "overlaps": [],
+        "clipped": []
+      },
+      "listingLevel": {
+        "view": "listing",
+        "selected": null,
+        "labels": [
+          "Fruits · Precio bajo consulta"
+        ],
+        "overlaps": [],
+        "clipped": [],
+        "count": 1
+      },
+      "listing": {
+        "view": "listing",
+        "selected": "404-tulum",
+        "labels": [],
+        "overlaps": [],
+        "clipped": [],
+        "pinDrift": 0.049894433896416526,
+        "pois": [
+          "Pepe's · 30 m",
+          "Co.ConAmor · 50 m",
+          "CI Banco · 90 m",
+          "Cara Feliz · 120 m",
+          "Papitos · 120 m",
+          "Waldo's · 130 m",
+          "Taqueria la riviera costena · 140 m",
+          "La Trattoria da Mauri · 150 m",
+          "BBVA · 150 m",
+          "La Hoja Verde · 160 m",
+          "El Capitan · 170 m"
+        ],
+        "expectedPois": 12,
+        "maxMeters": 170.82925228427007
+      },
+      "noPoiSelection": {
+        "selected": "ensamble",
+        "display": "none",
+        "visible": 0
+      }
+    }
+  },
+  "results": [
+    {
+      "ok": true,
+      "label": "desktop-1440x900-en: city level shows pin dots only, no labels",
+      "detail": "{\"activeView\":\"city\",\"pins\":27,\"labels\":[]}"
+    },
+    {
+      "ok": true,
+      "label": "desktop-1440x900-en: city pins are solid coral with a white ring, larger dot and a 44 px tap target",
+      "detail": "[{\"slug\":\"cardinal-tulum\",\"dotW\":20,\"dotH\":20,\"hitW\":44,\"hitH\":44,\"bg\":\"rgb(240, 138, 92)\",\"border\":\"rgb(255, 248, 236)\"},{\"slug\":\"muwan\",\"dotW\":20,\"dotH\":20,\"hitW\":44,\"hitH\":44,\"bg\":\"rgb(240, 138, 92)\",\"border\":\"rgb(255, 248, 236)\"},{\"slug\":\"the-curve\",\"dotW\":20,\"dotH\":20,\"hitW\":44,\"hitH\":44,\"bg\":\"rgb(240, 138, 92)\",\"border\":\"rgb(255, 248, 236)\"},{\"slug\":\"akua-reserve\",\"dotW\":20,\"dotH\":20,\"hitW\":44,\"hitH\":44,\"bg\":\"rgb(240, 138, 92)\",\"border\":\"rgb(255, 248, 236)\"}]"
+    },
+    {
+      "ok": true,
+      "label": "desktop-1440x900-en: city level hides nearby POIs",
+      "detail": "{\"display\":\"none\",\"visible\":0}"
+    },
+    {
+      "ok": true,
+      "label": "desktop-1440x900-en: neighbourhood shows ≤8 collision-free listing labels",
+      "detail": "{\"count\":4,\"overlaps\":[],\"labels\":[\"Brahma\",\"Fruits\",\"Casa Chichil\",\"Kataleya\"]}"
+    },
+    {
+      "ok": true,
+      "label": "desktop-1440x900-en: neighbourhood labels show name only when unpriced and \"Name · price\" when priced",
+      "detail": "[{\"slug\":\"brahma\",\"text\":\"Brahma\",\"level\":\"price\"},{\"slug\":\"fruits\",\"text\":\"Fruits\",\"level\":\"price\"},{\"slug\":\"casa-chichil\",\"text\":\"Casa Chichil\",\"level\":\"price\"},{\"slug\":\"kataleya\",\"text\":\"Kataleya\",\"level\":\"price\"}]"
+    },
+    {
+      "ok": true,
+      "label": "desktop-1440x900-en: neighbourhood labels stay inside the visible map area (panels/sheet excluded)",
+      "detail": "{\"clipped\":[]}"
+    },
+    {
+      "ok": true,
+      "label": "desktop-1440x900-en: priced neighbourhood labels keep \"Name · price\" and stay inside the visible map",
+      "detail": "{\"target\":{\"slug\":\"sands-tulum\",\"title\":\"Sands Tulum\",\"priceLabel\":\"MXN 3,100,000\"},\"label\":{\"slug\":\"sands-tulum\",\"text\":\"Sands Tulum · MXN 3,100,000\",\"level\":\"price\"},\"labels\":[\"Sands Tulum · MXN 3,100,000\",\"Atia Essence · From MXN 9,499,000\",\"Oriana\",\"Casa Makram\",\"Kikai\",\"Atia\",\"Casalba - Veleta\",\"Athara\"],\"clipped\":[]}"
+    },
+    {
+      "ok": true,
+      "label": "desktop-1440x900-en: neighbourhood level hides nearby POIs",
+      "detail": "{\"display\":\"none\",\"visible\":0}"
+    },
+    {
+      "ok": true,
+      "label": "desktop-1440x900-en: listing level shows ≤8 collision-free \"Name · price\" labels",
+      "detail": "{\"count\":1,\"overlaps\":[],\"labels\":[{\"text\":\"Fruits · Price on request\",\"level\":\"name-price\"}]}"
+    },
+    {
+      "ok": true,
+      "label": "desktop-1440x900-en: listing labels stay inside the visible map area (panels/sheet excluded)",
+      "detail": "{\"clipped\":[]}"
+    },
+    {
+      "ok": true,
+      "label": "desktop-1440x900-en: selected listing view keeps ≤8 collision-free \"Name · price\" labels",
+      "detail": "{\"count\":0,\"overlaps\":[],\"labels\":[]}"
+    },
+    {
+      "ok": true,
+      "label": "desktop-1440x900-en: selected listing labels stay inside the visible map area (no clipped boxes)",
+      "detail": "[]"
+    },
+    {
+      "ok": true,
+      "label": "desktop-1440x900-en: selected listing shows real nearby POIs (≤12, ≤1.5 km) from the listing data",
+      "detail": "{\"visible\":8,\"expected\":12,\"labels\":[\"Pepe's · 30 m\",\"Co.ConAmor · 50 m\",\"Cara Feliz · 120 m\",\"Papitos · 120 m\",\"Waldo's · 130 m\",\"La Trattoria da Mauri · 150 m\",\"La Hoja Verde · 160 m\",\"Bonita Burger Bar · 170 m\"],\"maxMeters\":170.82925228427007}"
+    },
+    {
+      "ok": true,
+      "label": "desktop-1440x900-en: POIs render as muted category-icon + name + distance points on the 3D world",
+      "detail": "[{\"text\":\"Pepe's · 30 m\",\"category\":\"restaurant\",\"hasIcon\":true,\"rect\":{\"x\":576.1593627929688,\"y\":362.29998779296875,\"w\":107.28125,\"h\":19,\"right\":683.4406127929688,\"bottom\":381.29998779296875},\"insideCanvas\":true},{\"text\":\"Co.ConAmor · 50 m\",\"category\":\"restaurant\",\"hasIcon\":true,\"rect\":{\"x\":847.8203125,\"y\":825.0999755859375,\"w\":131.359375,\"h\":19,\"right\":979.1796875,\"bottom\":844.0999755859375},\"insideCanvas\":true},{\"text\":\"Cara Feliz · 120 m\",\"category\":\"cafe\",\"hasIcon\":true,\"rect\":{\"x\":776.3125,\"y\":217.39999389648438,\"w\":137.375,\"h\":19,\"right\":913.6875,\"bottom\":236.39999389648438},\"insideCanvas\":true},{\"text\":\"Papitos · 120 m\",\"category\":\"restaurant\",\"hasIcon\":true,\"rect\":{\"x\":237.04376220703125,\"y\":250.8000030517578,\"w\":119.3125,\"h\":18.999984741210938,\"right\":356.35626220703125,\"bottom\":269.79998779296875},\"insideCanvas\":true}]"
+    },
+    {
+      "ok": true,
+      "label": "desktop-1440x900-en: POIs sit beneath the listing pins and read as secondary",
+      "detail": "{\"poiZ\":2,\"pinZ\":3,\"font\":10}"
+    },
+    {
+      "ok": true,
+      "label": "desktop-1440x900-en: selected listing pin stays on its runtime GPS projection (≤1.5 px)",
+      "detail": "{\"driftPx\":0.023106938755321195,\"pin\":{\"x\":720,\"y\":479.4},\"expected\":{\"x\":720.0013461999042,\"y\":479.4230676909217}}"
+    },
+    {
+      "ok": true,
+      "label": "desktop-1440x900-en: listing without POI data shows no POIs (and says nothing)",
+      "detail": "{\"display\":\"none\",\"visible\":0,\"ariaHidden\":\"true\",\"activeView\":\"listing\"}"
+    },
+    {
+      "ok": true,
+      "label": "desktop-1440x900-en: POIs disappear when returning to city level",
+      "detail": "{\"display\":\"none\",\"visible\":0}"
+    },
+    {
+      "ok": true,
+      "label": "desktop-1440x900-en: pin/POI proof raises no page errors",
+      "detail": ""
+    },
+    {
+      "ok": true,
+      "label": "desktop-1440x900-es: city level shows pin dots only, no labels",
+      "detail": "{\"activeView\":\"city\",\"pins\":27,\"labels\":[]}"
+    },
+    {
+      "ok": true,
+      "label": "desktop-1440x900-es: city pins are solid coral with a white ring, larger dot and a 44 px tap target",
+      "detail": "[{\"slug\":\"cardinal-tulum\",\"dotW\":20,\"dotH\":20,\"hitW\":44,\"hitH\":44,\"bg\":\"rgb(240, 138, 92)\",\"border\":\"rgb(255, 248, 236)\"},{\"slug\":\"muwan\",\"dotW\":20,\"dotH\":20,\"hitW\":44,\"hitH\":44,\"bg\":\"rgb(240, 138, 92)\",\"border\":\"rgb(255, 248, 236)\"},{\"slug\":\"the-curve\",\"dotW\":20,\"dotH\":20,\"hitW\":44,\"hitH\":44,\"bg\":\"rgb(240, 138, 92)\",\"border\":\"rgb(255, 248, 236)\"},{\"slug\":\"akua-reserve\",\"dotW\":20,\"dotH\":20,\"hitW\":44,\"hitH\":44,\"bg\":\"rgb(240, 138, 92)\",\"border\":\"rgb(255, 248, 236)\"}]"
+    },
+    {
+      "ok": true,
+      "label": "desktop-1440x900-es: city level hides nearby POIs",
+      "detail": "{\"display\":\"none\",\"visible\":0}"
+    },
+    {
+      "ok": true,
+      "label": "desktop-1440x900-es: neighbourhood shows ≤8 collision-free listing labels",
+      "detail": "{\"count\":4,\"overlaps\":[],\"labels\":[\"Brahma\",\"Fruits\",\"Casa Chichil\",\"Kataleya\"]}"
+    },
+    {
+      "ok": true,
+      "label": "desktop-1440x900-es: neighbourhood labels show name only when unpriced and \"Name · price\" when priced",
+      "detail": "[{\"slug\":\"brahma\",\"text\":\"Brahma\",\"level\":\"price\"},{\"slug\":\"fruits\",\"text\":\"Fruits\",\"level\":\"price\"},{\"slug\":\"casa-chichil\",\"text\":\"Casa Chichil\",\"level\":\"price\"},{\"slug\":\"kataleya\",\"text\":\"Kataleya\",\"level\":\"price\"}]"
+    },
+    {
+      "ok": true,
+      "label": "desktop-1440x900-es: neighbourhood labels stay inside the visible map area (panels/sheet excluded)",
+      "detail": "{\"clipped\":[]}"
+    },
+    {
+      "ok": true,
+      "label": "desktop-1440x900-es: priced neighbourhood labels keep \"Name · price\" and stay inside the visible map",
+      "detail": "{\"target\":{\"slug\":\"sands-tulum\",\"title\":\"Sands Tulum\",\"priceLabel\":\"$3,100,000\"},\"label\":{\"slug\":\"sands-tulum\",\"text\":\"Sands Tulum · $3,100,000\",\"level\":\"price\"},\"labels\":[\"Sands Tulum · $3,100,000\",\"Atia Essence · Desde $9,499,000\",\"Oriana\",\"Casa Makram\",\"Kikai\",\"Atia\",\"Casalba - Veleta\",\"Athara\"],\"clipped\":[]}"
+    },
+    {
+      "ok": true,
+      "label": "desktop-1440x900-es: neighbourhood level hides nearby POIs",
+      "detail": "{\"display\":\"none\",\"visible\":0}"
+    },
+    {
+      "ok": true,
+      "label": "desktop-1440x900-es: listing level shows ≤8 collision-free \"Name · price\" labels",
+      "detail": "{\"count\":1,\"overlaps\":[],\"labels\":[{\"text\":\"Fruits · Precio bajo consulta\",\"level\":\"name-price\"}]}"
+    },
+    {
+      "ok": true,
+      "label": "desktop-1440x900-es: listing labels stay inside the visible map area (panels/sheet excluded)",
+      "detail": "{\"clipped\":[]}"
+    },
+    {
+      "ok": true,
+      "label": "desktop-1440x900-es: selected listing view keeps ≤8 collision-free \"Name · price\" labels",
+      "detail": "{\"count\":0,\"overlaps\":[],\"labels\":[]}"
+    },
+    {
+      "ok": true,
+      "label": "desktop-1440x900-es: selected listing labels stay inside the visible map area (no clipped boxes)",
+      "detail": "[]"
+    },
+    {
+      "ok": true,
+      "label": "desktop-1440x900-es: selected listing shows real nearby POIs (≤12, ≤1.5 km) from the listing data",
+      "detail": "{\"visible\":8,\"expected\":12,\"labels\":[\"Pepe's · 30 m\",\"Co.ConAmor · 50 m\",\"Cara Feliz · 120 m\",\"Papitos · 120 m\",\"Waldo's · 130 m\",\"La Trattoria da Mauri · 150 m\",\"La Hoja Verde · 160 m\",\"Bonita Burger Bar · 170 m\"],\"maxMeters\":170.82925228427007}"
+    },
+    {
+      "ok": true,
+      "label": "desktop-1440x900-es: POIs render as muted category-icon + name + distance points on the 3D world",
+      "detail": "[{\"text\":\"Pepe's · 30 m\",\"category\":\"restaurant\",\"hasIcon\":true,\"rect\":{\"x\":576.1593627929688,\"y\":362.29998779296875,\"w\":107.28125,\"h\":19,\"right\":683.4406127929688,\"bottom\":381.29998779296875},\"insideCanvas\":true},{\"text\":\"Co.ConAmor · 50 m\",\"category\":\"restaurant\",\"hasIcon\":true,\"rect\":{\"x\":847.8203125,\"y\":825.0999755859375,\"w\":131.359375,\"h\":19,\"right\":979.1796875,\"bottom\":844.0999755859375},\"insideCanvas\":true},{\"text\":\"Cara Feliz · 120 m\",\"category\":\"cafe\",\"hasIcon\":true,\"rect\":{\"x\":776.3125,\"y\":217.39999389648438,\"w\":137.375,\"h\":19,\"right\":913.6875,\"bottom\":236.39999389648438},\"insideCanvas\":true},{\"text\":\"Papitos · 120 m\",\"category\":\"restaurant\",\"hasIcon\":true,\"rect\":{\"x\":237.04376220703125,\"y\":250.8000030517578,\"w\":119.3125,\"h\":18.999984741210938,\"right\":356.35626220703125,\"bottom\":269.79998779296875},\"insideCanvas\":true}]"
+    },
+    {
+      "ok": true,
+      "label": "desktop-1440x900-es: POIs sit beneath the listing pins and read as secondary",
+      "detail": "{\"poiZ\":2,\"pinZ\":3,\"font\":10}"
+    },
+    {
+      "ok": true,
+      "label": "desktop-1440x900-es: selected listing pin stays on its runtime GPS projection (≤1.5 px)",
+      "detail": "{\"driftPx\":0.023106938755321195,\"pin\":{\"x\":720,\"y\":479.4},\"expected\":{\"x\":720.0013461999042,\"y\":479.4230676909217}}"
+    },
+    {
+      "ok": true,
+      "label": "desktop-1440x900-es: listing without POI data shows no POIs (and says nothing)",
+      "detail": "{\"display\":\"none\",\"visible\":0,\"ariaHidden\":\"true\",\"activeView\":\"listing\"}"
+    },
+    {
+      "ok": true,
+      "label": "desktop-1440x900-es: POIs disappear when returning to city level",
+      "detail": "{\"display\":\"none\",\"visible\":0}"
+    },
+    {
+      "ok": true,
+      "label": "desktop-1440x900-es: pin/POI proof raises no page errors",
+      "detail": ""
+    },
+    {
+      "ok": true,
+      "label": "phone-375x667-en: city level shows pin dots only, no labels",
+      "detail": "{\"activeView\":\"city\",\"pins\":11,\"labels\":[]}"
+    },
+    {
+      "ok": true,
+      "label": "phone-375x667-en: city pins are solid coral with a white ring, larger dot and a 44 px tap target",
+      "detail": "[{\"slug\":\"the-curve\",\"dotW\":20,\"dotH\":20,\"hitW\":44,\"hitH\":44,\"bg\":\"rgb(240, 138, 92)\",\"border\":\"rgb(255, 248, 236)\"},{\"slug\":\"brahma\",\"dotW\":20,\"dotH\":20,\"hitW\":44,\"hitH\":44,\"bg\":\"rgb(240, 138, 92)\",\"border\":\"rgb(255, 248, 236)\"},{\"slug\":\"urbano\",\"dotW\":20,\"dotH\":20,\"hitW\":44,\"hitH\":44,\"bg\":\"rgb(240, 138, 92)\",\"border\":\"rgb(255, 248, 236)\"},{\"slug\":\"dejavu\",\"dotW\":20,\"dotH\":20,\"hitW\":44,\"hitH\":44,\"bg\":\"rgb(240, 138, 92)\",\"border\":\"rgb(255, 248, 236)\"}]"
+    },
+    {
+      "ok": true,
+      "label": "phone-375x667-en: city level hides nearby POIs",
+      "detail": "{\"display\":\"none\",\"visible\":0}"
+    },
+    {
+      "ok": true,
+      "label": "phone-375x667-en: neighbourhood shows ≤8 collision-free listing labels",
+      "detail": "{\"count\":2,\"overlaps\":[],\"labels\":[\"Brahma\",\"Fruits\"]}"
+    },
+    {
+      "ok": true,
+      "label": "phone-375x667-en: neighbourhood labels show name only when unpriced and \"Name · price\" when priced",
+      "detail": "[{\"slug\":\"brahma\",\"text\":\"Brahma\",\"level\":\"price\"},{\"slug\":\"fruits\",\"text\":\"Fruits\",\"level\":\"price\"}]"
+    },
+    {
+      "ok": true,
+      "label": "phone-375x667-en: neighbourhood labels stay inside the visible map area (panels/sheet excluded)",
+      "detail": "{\"clipped\":[]}"
+    },
+    {
+      "ok": true,
+      "label": "phone-375x667-en: priced neighbourhood labels keep \"Name · price\" and stay inside the visible map",
+      "detail": "{\"target\":{\"slug\":\"sands-tulum\",\"title\":\"Sands Tulum\",\"priceLabel\":\"MXN 3,100,000\"},\"label\":{\"slug\":\"sands-tulum\",\"text\":\"Sands Tulum · MXN 3,100,000\",\"level\":\"price\"},\"labels\":[\"Sands Tulum · MXN 3,100,000\",\"Atia Essence · From MXN 9,499,000\",\"Casa Makram\",\"Kikai\",\"Athara\"],\"clipped\":[]}"
+    },
+    {
+      "ok": true,
+      "label": "phone-375x667-en: neighbourhood level hides nearby POIs",
+      "detail": "{\"display\":\"none\",\"visible\":0}"
+    },
+    {
+      "ok": true,
+      "label": "phone-375x667-en: listing level shows ≤8 collision-free \"Name · price\" labels",
+      "detail": "{\"count\":1,\"overlaps\":[],\"labels\":[{\"text\":\"Fruits · Price on request\",\"level\":\"name-price\"}]}"
+    },
+    {
+      "ok": true,
+      "label": "phone-375x667-en: listing labels stay inside the visible map area (panels/sheet excluded)",
+      "detail": "{\"clipped\":[]}"
+    },
+    {
+      "ok": true,
+      "label": "phone-375x667-en: selected listing view keeps ≤8 collision-free \"Name · price\" labels",
+      "detail": "{\"count\":0,\"overlaps\":[],\"labels\":[]}"
+    },
+    {
+      "ok": true,
+      "label": "phone-375x667-en: selected listing labels stay inside the visible map area (no clipped boxes)",
+      "detail": "[]"
+    },
+    {
+      "ok": true,
+      "label": "phone-375x667-en: selected listing shows real nearby POIs (≤12, ≤1.5 km) from the listing data",
+      "detail": "{\"visible\":11,\"expected\":12,\"labels\":[\"Pepe's · 30 m\",\"Co.ConAmor · 50 m\",\"CI Banco · 90 m\",\"Cara Feliz · 120 m\",\"Papitos · 120 m\",\"Waldo's · 130 m\",\"Taqueria la riviera costena · 140 m\",\"La Trattoria da Mauri · 150 m\",\"BBVA · 150 m\",\"La Hoja Verde · 160 m\",\"El Capitan · 170 m\"],\"maxMeters\":170.82925228427007}"
+    },
+    {
+      "ok": true,
+      "label": "phone-375x667-en: POIs render as muted category-icon + name + distance points on the 3D world",
+      "detail": "[{\"text\":\"Pepe's · 30 m\",\"category\":\"restaurant\",\"hasIcon\":true,\"rect\":{\"x\":168.45938110351562,\"y\":216.8000030517578,\"w\":106.28125,\"h\":19,\"right\":274.7406311035156,\"bottom\":235.8000030517578},\"insideCanvas\":true},{\"text\":\"Co.ConAmor · 50 m\",\"category\":\"restaurant\",\"hasIcon\":true,\"rect\":{\"x\":64.52030944824219,\"y\":270.20001220703125,\"w\":130.359375,\"h\":19,\"right\":194.8796844482422,\"bottom\":289.20001220703125},\"insideCanvas\":true},{\"text\":\"CI Banco · 90 m\",\"category\":\"bank\",\"hasIcon\":true,\"rect\":{\"x\":75.54374694824219,\"y\":336.6000061035156,\"w\":118.3125,\"h\":19,\"right\":193.8562469482422,\"bottom\":355.6000061035156},\"insideCanvas\":true},{\"text\":\"Cara Feliz · 120 m\",\"category\":\"cafe\",\"hasIcon\":true,\"rect\":{\"x\":275.51251220703125,\"y\":224.89999389648438,\"w\":136.375,\"h\":19,\"right\":411.88751220703125,\"bottom\":243.89999389648438},\"insideCanvas\":false}]"
+    },
+    {
+      "ok": true,
+      "label": "phone-375x667-en: POIs sit beneath the listing pins and read as secondary",
+      "detail": "{\"poiZ\":2,\"pinZ\":3,\"font\":10}"
+    },
+    {
+      "ok": true,
+      "label": "phone-375x667-en: selected listing pin stays on its runtime GPS projection (≤1.5 px)",
+      "detail": "{\"driftPx\":0.049894433896416526,\"pin\":{\"x\":187.5,\"y\":249.1},\"expected\":{\"x\":187.5005778284077,\"y\":249.1498910878632}}"
+    },
+    {
+      "ok": true,
+      "label": "phone-375x667-en: listing without POI data shows no POIs (and says nothing)",
+      "detail": "{\"display\":\"none\",\"visible\":0,\"ariaHidden\":\"true\",\"activeView\":\"listing\"}"
+    },
+    {
+      "ok": true,
+      "label": "phone-375x667-en: POIs disappear when returning to city level",
+      "detail": "{\"display\":\"none\",\"visible\":0}"
+    },
+    {
+      "ok": true,
+      "label": "phone-375x667-en: pin/POI proof raises no page errors",
+      "detail": ""
+    },
+    {
+      "ok": true,
+      "label": "phone-375x667-es: city level shows pin dots only, no labels",
+      "detail": "{\"activeView\":\"city\",\"pins\":11,\"labels\":[]}"
+    },
+    {
+      "ok": true,
+      "label": "phone-375x667-es: city pins are solid coral with a white ring, larger dot and a 44 px tap target",
+      "detail": "[{\"slug\":\"the-curve\",\"dotW\":20,\"dotH\":20,\"hitW\":44,\"hitH\":44,\"bg\":\"rgb(240, 138, 92)\",\"border\":\"rgb(255, 248, 236)\"},{\"slug\":\"brahma\",\"dotW\":20,\"dotH\":20,\"hitW\":44,\"hitH\":44,\"bg\":\"rgb(240, 138, 92)\",\"border\":\"rgb(255, 248, 236)\"},{\"slug\":\"urbano\",\"dotW\":20,\"dotH\":20,\"hitW\":44,\"hitH\":44,\"bg\":\"rgb(240, 138, 92)\",\"border\":\"rgb(255, 248, 236)\"},{\"slug\":\"dejavu\",\"dotW\":20,\"dotH\":20,\"hitW\":44,\"hitH\":44,\"bg\":\"rgb(240, 138, 92)\",\"border\":\"rgb(255, 248, 236)\"}]"
+    },
+    {
+      "ok": true,
+      "label": "phone-375x667-es: city level hides nearby POIs",
+      "detail": "{\"display\":\"none\",\"visible\":0}"
+    },
+    {
+      "ok": true,
+      "label": "phone-375x667-es: neighbourhood shows ≤8 collision-free listing labels",
+      "detail": "{\"count\":2,\"overlaps\":[],\"labels\":[\"Brahma\",\"Fruits\"]}"
+    },
+    {
+      "ok": true,
+      "label": "phone-375x667-es: neighbourhood labels show name only when unpriced and \"Name · price\" when priced",
+      "detail": "[{\"slug\":\"brahma\",\"text\":\"Brahma\",\"level\":\"price\"},{\"slug\":\"fruits\",\"text\":\"Fruits\",\"level\":\"price\"}]"
+    },
+    {
+      "ok": true,
+      "label": "phone-375x667-es: neighbourhood labels stay inside the visible map area (panels/sheet excluded)",
+      "detail": "{\"clipped\":[]}"
+    },
+    {
+      "ok": true,
+      "label": "phone-375x667-es: priced neighbourhood labels keep \"Name · price\" and stay inside the visible map",
+      "detail": "{\"target\":{\"slug\":\"sands-tulum\",\"title\":\"Sands Tulum\",\"priceLabel\":\"$3,100,000\"},\"label\":{\"slug\":\"sands-tulum\",\"text\":\"Sands Tulum · $3,100,000\",\"level\":\"price\"},\"labels\":[\"Sands Tulum · $3,100,000\",\"Atia Essence · Desde $9,499,000\",\"Casa Makram\",\"Kikai\",\"Athara\"],\"clipped\":[]}"
+    },
+    {
+      "ok": true,
+      "label": "phone-375x667-es: neighbourhood level hides nearby POIs",
+      "detail": "{\"display\":\"none\",\"visible\":0}"
+    },
+    {
+      "ok": true,
+      "label": "phone-375x667-es: listing level shows ≤8 collision-free \"Name · price\" labels",
+      "detail": "{\"count\":1,\"overlaps\":[],\"labels\":[{\"text\":\"Fruits · Precio bajo consulta\",\"level\":\"name-price\"}]}"
+    },
+    {
+      "ok": true,
+      "label": "phone-375x667-es: listing labels stay inside the visible map area (panels/sheet excluded)",
+      "detail": "{\"clipped\":[]}"
+    },
+    {
+      "ok": true,
+      "label": "phone-375x667-es: selected listing view keeps ≤8 collision-free \"Name · price\" labels",
+      "detail": "{\"count\":0,\"overlaps\":[],\"labels\":[]}"
+    },
+    {
+      "ok": true,
+      "label": "phone-375x667-es: selected listing labels stay inside the visible map area (no clipped boxes)",
+      "detail": "[]"
+    },
+    {
+      "ok": true,
+      "label": "phone-375x667-es: selected listing shows real nearby POIs (≤12, ≤1.5 km) from the listing data",
+      "detail": "{\"visible\":11,\"expected\":12,\"labels\":[\"Pepe's · 30 m\",\"Co.ConAmor · 50 m\",\"CI Banco · 90 m\",\"Cara Feliz · 120 m\",\"Papitos · 120 m\",\"Waldo's · 130 m\",\"Taqueria la riviera costena · 140 m\",\"La Trattoria da Mauri · 150 m\",\"BBVA · 150 m\",\"La Hoja Verde · 160 m\",\"El Capitan · 170 m\"],\"maxMeters\":170.82925228427007}"
+    },
+    {
+      "ok": true,
+      "label": "phone-375x667-es: POIs render as muted category-icon + name + distance points on the 3D world",
+      "detail": "[{\"text\":\"Pepe's · 30 m\",\"category\":\"restaurant\",\"hasIcon\":true,\"rect\":{\"x\":168.45938110351562,\"y\":216.8000030517578,\"w\":106.28125,\"h\":19,\"right\":274.7406311035156,\"bottom\":235.8000030517578},\"insideCanvas\":true},{\"text\":\"Co.ConAmor · 50 m\",\"category\":\"restaurant\",\"hasIcon\":true,\"rect\":{\"x\":64.52030944824219,\"y\":270.20001220703125,\"w\":130.359375,\"h\":19,\"right\":194.8796844482422,\"bottom\":289.20001220703125},\"insideCanvas\":true},{\"text\":\"CI Banco · 90 m\",\"category\":\"bank\",\"hasIcon\":true,\"rect\":{\"x\":75.54374694824219,\"y\":336.6000061035156,\"w\":118.3125,\"h\":19,\"right\":193.8562469482422,\"bottom\":355.6000061035156},\"insideCanvas\":true},{\"text\":\"Cara Feliz · 120 m\",\"category\":\"cafe\",\"hasIcon\":true,\"rect\":{\"x\":275.51251220703125,\"y\":224.89999389648438,\"w\":136.375,\"h\":19,\"right\":411.88751220703125,\"bottom\":243.89999389648438},\"insideCanvas\":false}]"
+    },
+    {
+      "ok": true,
+      "label": "phone-375x667-es: POIs sit beneath the listing pins and read as secondary",
+      "detail": "{\"poiZ\":2,\"pinZ\":3,\"font\":10}"
+    },
+    {
+      "ok": true,
+      "label": "phone-375x667-es: selected listing pin stays on its runtime GPS projection (≤1.5 px)",
+      "detail": "{\"driftPx\":0.049894433896416526,\"pin\":{\"x\":187.5,\"y\":249.1},\"expected\":{\"x\":187.5005778284077,\"y\":249.1498910878632}}"
+    },
+    {
+      "ok": true,
+      "label": "phone-375x667-es: listing without POI data shows no POIs (and says nothing)",
+      "detail": "{\"display\":\"none\",\"visible\":0,\"ariaHidden\":\"true\",\"activeView\":\"listing\"}"
+    },
+    {
+      "ok": true,
+      "label": "phone-375x667-es: POIs disappear when returning to city level",
+      "detail": "{\"display\":\"none\",\"visible\":0}"
+    },
+    {
+      "ok": true,
+      "label": "phone-375x667-es: pin/POI proof raises no page errors",
+      "detail": ""
+    }
+  ]
+}

@@ -94,7 +94,7 @@ type Payload = {
 	fxLine: string;
 	fxRate: number | null;
 	fxBase: string;
-	worldListings: { slug: string; title: string; lat: number | null; lng: number | null; neighbourhood: string | null; hoodKey: string | null; state: string; priceLabel: string; outsideWorld: boolean; updatedAt: string | null }[];
+	worldListings: { slug: string; title: string; lat: number | null; lng: number | null; neighbourhood: string | null; hoodKey: string | null; state: string; priceLabel: string; priceOnRequest: boolean; outsideWorld: boolean; updatedAt: string | null }[];
 	latestHomes: LatestHomePayload[];
 	latestLabels: { heading: string; updatedPrefix: string; priceOnRequest: string };
 	nearbyPois: Record<string, NearbyPoiPayload[]>;
@@ -160,7 +160,7 @@ type NearbyPoiPayload = {
 	distance: string;
 	label: string;
 };
-type WorldPin = { id: string; slug: string; name: string; lng: number; lat: number; priceLabel?: string; updatedAt?: string | null };
+type WorldPin = { id: string; slug: string; name: string; lng: number; lat: number; priceLabel?: string; priceOnRequest?: boolean; updatedAt?: string | null };
 type OpeningHome = {
 	slug: string;
 	title: string;
@@ -2483,6 +2483,7 @@ export function initExplore() {
 					lng: listing.lng,
 					lat: listing.lat,
 					priceLabel: listing.priceLabel,
+					priceOnRequest: listing.priceOnRequest,
 					updatedAt: listing.updatedAt,
 				}));
 			const openingHomes: OpeningHome[] = (payload.latestHomes ?? []).slice(0, 3).map((home) => ({

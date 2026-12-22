@@ -1,0 +1,235 @@
+{
+  "base": "http://127.0.0.1:4393",
+  "generatedAt": "2026-12-22T15:41:04.517Z",
+  "passed": 29,
+  "failed": 0,
+  "checks": [
+    {
+      "label": "/listings/not-a-real-listing → HTTP 404, localized NotFound en, noindex",
+      "pass": true,
+      "detail": "404 lang=en h1=\"This page is not part of the index.\""
+    },
+    {
+      "label": "/listings/not-a-real-listing NotFound links stay in en",
+      "pass": true,
+      "detail": "/ /listings"
+    },
+    {
+      "label": "/es/listings/not-a-real-listing → HTTP 404, localized NotFound es, noindex",
+      "pass": true,
+      "detail": "404 lang=es h1=\"Esta página no forma parte del índice.\""
+    },
+    {
+      "label": "/es/listings/not-a-real-listing NotFound links stay in es",
+      "pass": true,
+      "detail": "/es /es/listings"
+    },
+    {
+      "label": "/towns/not-a-real-town → HTTP 404, localized NotFound en, noindex",
+      "pass": true,
+      "detail": "404 lang=en h1=\"This page is not part of the index.\""
+    },
+    {
+      "label": "/towns/not-a-real-town NotFound links stay in en",
+      "pass": true,
+      "detail": "/ /listings"
+    },
+    {
+      "label": "/es/towns/not-a-real-town → HTTP 404, localized NotFound es, noindex",
+      "pass": true,
+      "detail": "404 lang=es h1=\"Esta página no forma parte del índice.\""
+    },
+    {
+      "label": "/es/towns/not-a-real-town NotFound links stay in es",
+      "pass": true,
+      "detail": "/es /es/listings"
+    },
+    {
+      "label": "/404 → HTTP 404, localized NotFound en, noindex",
+      "pass": true,
+      "detail": "404 lang=en h1=\"This page is not part of the index.\""
+    },
+    {
+      "label": "/404 NotFound links stay in en",
+      "pass": true,
+      "detail": "/ /listings"
+    },
+    {
+      "label": "/es/404 → HTTP 404, localized NotFound es, noindex",
+      "pass": true,
+      "detail": "404 lang=es h1=\"Esta página no forma parte del índice.\""
+    },
+    {
+      "label": "/es/404 NotFound links stay in es",
+      "pass": true,
+      "detail": "/es /es/listings"
+    },
+    {
+      "label": "/not-a-real-path → HTTP 404, localized NotFound en, noindex",
+      "pass": true,
+      "detail": "404 lang=en h1=\"This page is not part of the index.\""
+    },
+    {
+      "label": "/not-a-real-path NotFound links stay in en",
+      "pass": true,
+      "detail": "/ /listings"
+    },
+    {
+      "label": "/es/not-a-real-path → HTTP 404, localized NotFound es, noindex",
+      "pass": true,
+      "detail": "404 lang=es h1=\"Esta página no forma parte del índice.\""
+    },
+    {
+      "label": "/es/not-a-real-path NotFound links stay in es",
+      "pass": true,
+      "detail": "/es /es/listings"
+    },
+    {
+      "label": "/en → HTTP 404, localized NotFound en, noindex",
+      "pass": true,
+      "detail": "404 lang=en h1=\"This page is not part of the index.\""
+    },
+    {
+      "label": "/en NotFound links stay in en",
+      "pass": true,
+      "detail": "/ /listings"
+    },
+    {
+      "label": "/en/listings → HTTP 404, localized NotFound en, noindex",
+      "pass": true,
+      "detail": "404 lang=en h1=\"This page is not part of the index.\""
+    },
+    {
+      "label": "/en/listings NotFound links stay in en",
+      "pass": true,
+      "detail": "/ /listings"
+    },
+    {
+      "label": "/fr → HTTP 404, localized NotFound en, noindex",
+      "pass": true,
+      "detail": "404 lang=en h1=\"This page is not part of the index.\""
+    },
+    {
+      "label": "/fr NotFound links stay in en",
+      "pass": true,
+      "detail": "/ /listings"
+    },
+    {
+      "label": "/fr/listings → HTTP 404, localized NotFound en, noindex",
+      "pass": true,
+      "detail": "404 lang=en h1=\"This page is not part of the index.\""
+    },
+    {
+      "label": "/fr/listings NotFound links stay in en",
+      "pass": true,
+      "detail": "/ /listings"
+    },
+    {
+      "label": "/fr/towns/tulum → HTTP 404, localized NotFound en, noindex",
+      "pass": true,
+      "detail": "404 lang=en h1=\"This page is not part of the index.\""
+    },
+    {
+      "label": "/fr/towns/tulum NotFound links stay in en",
+      "pass": true,
+      "detail": "/ /listings"
+    },
+    {
+      "label": "/de/explore → HTTP 404, localized NotFound en, noindex",
+      "pass": true,
+      "detail": "404 lang=en h1=\"This page is not part of the index.\""
+    },
+    {
+      "label": "/de/explore NotFound links stay in en",
+      "pass": true,
+      "detail": "/ /listings"
+    },
+    {
+      "label": "known pages 200 while /404 and /es/404 stay 404",
+      "pass": true,
+      "detail": "[[\"/listings/muwan\",200],[\"/es/listings/muwan\",200],[\"/towns/tulum\",200],[\"/es/towns/tulum\",200],[\"/listings\",200],[\"/es/listings\",200],[\"/404\",404],[\"/es/404\",404]]"
+    }
+  ],
+  "table": [
+    {
+      "path": "/listings/muwan",
+      "status": 200,
+      "expected": 200,
+      "lang": "en",
+      "h1": "Muwan",
+      "robots": [
+        "noindex, nofollow"
+      ]
+    },
+    {
+      "path": "/es/listings/muwan",
+      "status": 200,
+      "expected": 200,
+      "lang": "es",
+      "h1": "Muwan",
+      "robots": [
+        "noindex, nofollow"
+      ]
+    },
+    {
+      "path": "/towns/tulum",
+      "status": 200,
+      "expected": 200,
+      "lang": "en",
+      "h1": "Tulum",
+      "robots": [
+        "noindex, nofollow"
+      ]
+    },
+    {
+      "path": "/es/towns/tulum",
+      "status": 200,
+      "expected": 200,
+      "lang": "es",
+      "h1": "Tulum",
+      "robots": [
+        "noindex, nofollow"
+      ]
+    },
+    {
+      "path": "/listings",
+      "status": 200,
+      "expected": 200,
+      "lang": "en",
+      "h1": "Listings",
+      "robots": [
+        "noindex, nofollow"
+      ]
+    },
+    {
+      "path": "/es/listings",
+      "status": 200,
+      "expected": 200,
+      "lang": "es",
+      "h1": "Listados",
+      "robots": [
+        "noindex, nofollow"
+      ]
+    },
+    {
+      "path": "/404",
+      "status": 404,
+      "expected": 404,
+      "lang": "en",
+      "h1": "This page is not part of the index.",
+      "robots": [
+        "noindex, nofollow"
+      ]
+    },
+    {
+      "path": "/es/404",
+      "status": 404,
+      "expected": 404,
+      "lang": "es",
+      "h1": "Esta página no forma parte del índice.",
+      "robots": [
+        "noindex, nofollow"
+      ]
+    }
+  ]
+}

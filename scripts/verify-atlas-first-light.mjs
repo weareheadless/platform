@@ -181,7 +181,10 @@ function makeFrameStrip(profileName, filmFile) {
 }
 
 const openingEvidence = {};
-for (const profile of OPENING_PROFILES) {
+// Focused pins/labels scope (used for staging-content proof on shared hosts);
+// the default run keeps the full opening contract.
+const pinsOnly = process.env.ATLAS_FIRST_LIGHT_PINS_ONLY === "1";
+if (!pinsOnly) for (const profile of OPENING_PROFILES) {
 	const { data, errors, filmFile, filmBytes } = await recordOpening(profile);
 	const tag = profile.name;
 	const expectedHomes = data.payload.latestHomes;
@@ -259,7 +262,7 @@ for (const profile of OPENING_PROFILES) {
 }
 
 // Reduced motion keeps the settled half sheet; its Latest row uses the same real listings.
-{
+if (!pinsOnly) {
 	const profile = OPENING_PROFILES[1];
 	const context = await browser.newContext({ viewport: profile.viewport, locale: "en-US", reducedMotion: "reduce", isMobile: true, hasTouch: true, deviceScaleFactor: 1 });
 	const page = await context.newPage();
@@ -436,7 +439,7 @@ async function inputCancelProbe(profile) {
 	if (body) await shot(page, `opening-card-open-${profile.name}`).catch(() => {});
 	await context.close();
 }
-for (const profile of OPENING_PROFILES) await inputCancelProbe(profile);
+if (!pinsOnly) for (const profile of OPENING_PROFILES) await inputCancelProbe(profile);
 
 // ---------------------------------------------------------------------------------------------
 // 3) Pins at city / neighbourhood / listing + nearby POIs: desktop + 375, EN + ES
@@ -449,7 +452,7 @@ const readPinLayer = (page) => page.evaluate(() => {
 	const cr = canvas.getBoundingClientRect();
 	const box = (el) => { const r = el.getBoundingClientRect(); return { x: r.x, y: r.y, w: r.width, h: r.height, right: r.right, bottom: r.bottom }; };
 	const labelEls = [...document.querySelectorAll("#openingPins .aw4-pin-label")].filter((el) => !el.hidden && el.getBoundingClientRect().width > 0 && getComputedStyle(el).display !== "none" && getComputedStyle(el).visibility !== "hidden");
-	const labels = labelEls.map((el) => ({ text: el.textContent.trim(), rect: box(el), level: el.dataset.level ?? null }));
+	const labels = labelEls.map((el) => ({ slug: el.closest(".aw4-pin")?.dataset.slug ?? null, text: el.textContent.trim(), rect: box(el), level: el.dataset.level ?? null }));
 	const overlaps = [];
 	for (let i = 0; i < labels.length; i += 1) {
 		for (let j = i + 1; j < labels.length; j += 1) {
@@ -457,6 +460,20 @@ const readPinLayer = (page) => page.evaluate(() => {
 			if (a.x < b.right - 1 && a.right > b.x + 1 && a.y < b.bottom - 1 && a.bottom > b.y + 1) overlaps.push([labels[i].text, labels[j].text]);
 		}
 	}
+	// Visible map bounds exclude the page panels/sheet that overlay the canvas.
+	const overlays = [...ce.querySelectorAll("[data-explore-subject],[data-explore-side],[data-phone-head],[data-explore-sheet-body],[data-phone-panel],.p-panel--compare,.sheet")].filter((el) => {
+		const cs = getComputedStyle(el);
+		const r = el.getBoundingClientRect();
+		return cs.display !== "none" && cs.visibility !== "hidden" && Number(cs.opacity) !== 0 && r.width > 0 && r.height > 0;
+	}).map((el) => ({ rect: box(el) }));
+	const clippedLabels = labels.filter((l) => {
+		const r = l.rect;
+		if (r.x < cr.left - 0.5 || r.right > cr.right + 0.5 || r.y < cr.top - 0.5 || r.bottom > cr.bottom + 0.5) return true;
+		return overlays.some((o) => {
+			const b = o.rect;
+			return r.x < b.right - 0.5 && r.right > b.x + 0.5 && r.y < b.bottom - 0.5 && r.bottom > b.y + 0.5;
+		});
+	}).map((l) => ({ slug: l.slug, text: l.text, rect: l.rect }));
 	const pinEls = [...document.querySelectorAll("#openingPins .aw4-pin")].filter((el) => {
 		const cs = getComputedStyle(el);
 		const dot = el.querySelector(".aw4-pin-dot");
@@ -498,14 +515,15 @@ const readPinLayer = (page) => page.evaluate(() => {
 			const dcs = dot ? getComputedStyle(dot) : null;
 			return { slug: el.dataset.slug || "", dotW: dr ? Math.round(dr.width) : 0, dotH: dr ? Math.round(dr.height) : 0, hitW: hr ? Math.round(hr.width) : 0, hitH: hr ? Math.round(hr.height) : 0, bg: dcs?.backgroundColor ?? null, border: dcs?.borderTopColor ?? null };
 		}),
-		labels, overlaps,
+		labels, overlaps, clippedLabels,
 		labelCount: labels.length,
+		overlays,
 		poiLayerFound: Boolean(poiLayer), poiDisplay, poiAriaHidden: poiLayer?.getAttribute("aria-hidden") ?? null,
 		poiNodes: poiNodes.length, pois,
 		poiZ, pinZ, areaZ, poiFont,
 		worldPoiData: selSlug ? (payload.nearbyPois?.[selSlug] ?? []) : [],
 		worldPrices: new Set((payload.worldListings ?? []).map((l) => l.priceLabel)),
-		worldListings: (payload.worldListings ?? []).map((l) => ({ slug: l.slug, title: l.title, priceLabel: l.priceLabel })),
+		worldListings: (payload.worldListings ?? []).map((l) => ({ slug: l.slug, title: l.title, priceLabel: l.priceLabel, priceOnRequest: l.priceOnRequest === true })),
 		pinDrift: driftPx, pinPos, expPos,
 		snap: ce.dataset.snap ?? null,
 		canvasRect: box(canvas),
@@ -532,7 +550,8 @@ for (const vp of PIN_VIEWPORTS) {
 		await page.goto(`${base}${locale === "es" ? "/es" : ""}/explore?city=tulum`, { waitUntil: "domcontentloaded", timeout: 120000 });
 		await waitWorld(page);
 		const payload = await readPayload(page);
-		const priceSet = new Set((payload.worldListings ?? []).map((l) => l.priceLabel));
+		const onRequestLabels = new Set(["Price on request", "Precio bajo consulta"]);
+		const hoodBySlug = new Map((payload.worldListings ?? []).map((w) => [w.slug, w]));
 		// City: dots only, no labels, no POIs.
 		await page.evaluate(() => document.querySelector("[data-explore]").__atlasWorld.setView?.("city", { immediate: true }));
 		await page.waitForTimeout(900);
@@ -541,13 +560,46 @@ for (const vp of PIN_VIEWPORTS) {
 		check(city.activeView === "city" && city.pinsVisible > 0 && city.labelCount === 0, `${tag}: city level shows pin dots only, no labels`, JSON.stringify({ activeView: city.activeView, pins: city.pinsVisible, labels: city.labels.map((l) => l.text) }));
 		check(city.pinData.length > 0 && city.pinData.every((p) => p.dotW >= 16 && p.dotH >= 16 && p.hitW >= 44 && p.hitH >= 44 && p.bg === "rgb(240, 138, 92)" && p.border === "rgb(255, 248, 236)"), `${tag}: city pins are solid coral with a white ring, larger dot and a 44 px tap target`, JSON.stringify(city.pinData));
 		check(city.poiDisplay === "none" && city.pois.length === 0, `${tag}: city level hides nearby POIs`, JSON.stringify({ display: city.poiDisplay, visible: city.pois.length }));
-		// Neighbourhood: price chips, collision-free, capped 8; no POIs.
+		// Neighbourhood: name only for unpriced listings, "Name · price" when priced; collision-free, capped 8; no POIs.
 		await page.evaluate(() => document.querySelector("[data-explore]").__atlasWorld.setView?.("neighbourhood", { immediate: true }));
 		await page.waitForTimeout(1000);
 		const hood = await readPinLayer(page);
 		const hoodFile = await shot(page, `pins-neighbourhood-${vp.name}-${locale}`).catch(() => null);
-		check(hood.activeView === "neighbourhood" && hood.labelCount > 0 && hood.labelCount <= 8 && hood.overlaps.length === 0, `${tag}: neighbourhood shows ≤8 collision-free price chips`, JSON.stringify({ count: hood.labelCount, overlaps: hood.overlaps, labels: hood.labels.map((l) => l.text) }));
-		check(hood.labels.every((l) => l.level === "price" && priceSet.has(l.text)), `${tag}: neighbourhood labels are real price chips from the listing payload`, JSON.stringify(hood.labels.map((l) => l.text)));
+		check(hood.activeView === "neighbourhood" && hood.labelCount > 0 && hood.labelCount <= 8 && hood.overlaps.length === 0, `${tag}: neighbourhood shows ≤8 collision-free listing labels`, JSON.stringify({ count: hood.labelCount, overlaps: hood.overlaps, labels: hood.labels.map((l) => l.text) }));
+		const hoodLabelOk = (labels) => labels.every((l) => {
+			const w = hoodBySlug.get(l.slug);
+			if (!w || l.level !== "price") return false;
+			if (w.priceOnRequest || onRequestLabels.has(w.priceLabel)) return l.text === w.title && !onRequestLabels.has(l.text);
+			return l.text === `${w.title} · ${w.priceLabel}`;
+		});
+		const noOnRequestText = (labels) => !labels.some((l) => onRequestLabels.has(l.text) || l.text.includes("Price on request") || l.text.includes("Precio bajo consulta"));
+		check(hoodLabelOk(hood.labels) && noOnRequestText(hood.labels), `${tag}: neighbourhood labels show name only when unpriced and "Name · price" when priced`, JSON.stringify(hood.labels.map((l) => ({ slug: l.slug, text: l.text, level: l.level }))));
+		check(hood.clippedLabels.length === 0, `${tag}: neighbourhood labels stay inside the visible map area (panels/sheet excluded)`, JSON.stringify({ clipped: hood.clippedLabels }));
+		// Centering the neighbourhood camera on a priced listing proves priced labels keep "Name · price".
+		const pricedTarget = await page.evaluate(async () => {
+			const ce = document.querySelector("[data-explore]");
+			const w = ce.__atlasWorld;
+			const payload = JSON.parse(ce.querySelector("[data-explore-payload]").textContent);
+			const cam = w.getCamera();
+			const frame = w.coordinateFrame();
+			if (!cam || !frame) return null;
+			const priced = (payload.worldListings ?? []).filter((l) => !l.outsideWorld && !l.priceOnRequest && typeof l.lat === "number" && typeof l.lng === "number" && Number.isFinite(l.lat) && Number.isFinite(l.lng));
+			const chosen = priced.find((l) => l.slug === "sands-tulum") || priced[0];
+			if (!chosen) return null;
+			const pose = cam.pose;
+			const rad = Math.PI / 180, h = pose.headingDeg * rad, pitch = pose.pitchDeg * rad;
+			const D = pose.y / Math.tan(-pitch);
+			const tx = pose.x + Math.sin(h) * D, tz = pose.z - Math.cos(h) * D;
+			const ax = (chosen.lng - frame.originLonLat[0]) * frame.mPerDeg.m_lon;
+			const az = -(chosen.lat - frame.originLonLat[1]) * frame.mPerDeg.m_lat;
+			w.restoreCamera({ pose: { ...pose, x: pose.x + (ax - tx), z: pose.z + (az - tz) }, restView: "neighbourhood", activeView: "neighbourhood", free: false });
+			return { slug: chosen.slug, title: chosen.title, priceLabel: chosen.priceLabel };
+		});
+		await page.waitForTimeout(700);
+		const pricedHood = await readPinLayer(page);
+		const pricedFile = await shot(page, `pins-neighbourhood-priced-${vp.name}-${locale}`).catch(() => null);
+		const pricedLabel = pricedHood.labels.find((l) => l.slug === pricedTarget?.slug);
+		check(Boolean(pricedTarget) && pricedHood.activeView === "neighbourhood" && pricedLabel?.text === `${pricedTarget?.title} · ${pricedTarget?.priceLabel}` && hoodLabelOk(pricedHood.labels) && noOnRequestText(pricedHood.labels) && pricedHood.labelCount > 0 && pricedHood.labelCount <= 8 && pricedHood.overlaps.length === 0 && pricedHood.clippedLabels.length === 0, `${tag}: priced neighbourhood labels keep "Name · price" and stay inside the visible map`, JSON.stringify({ target: pricedTarget, label: pricedLabel ? { slug: pricedLabel.slug, text: pricedLabel.text, level: pricedLabel.level } : null, labels: pricedHood.labels.map((l) => l.text), clipped: pricedHood.clippedLabels }));
 		check(hood.poiDisplay === "none" && hood.pois.length === 0, `${tag}: neighbourhood level hides nearby POIs`, JSON.stringify({ display: hood.poiDisplay, visible: hood.pois.length }));
 		// Listing level without a selection: nearby "Name · price" labels (no selected pin covering its own).
 		await page.evaluate(() => document.querySelector("[data-explore]").__atlasWorld.setView?.("listing", { immediate: true }));
@@ -557,6 +609,7 @@ for (const vp of PIN_VIEWPORTS) {
 		const listingLevelFile = await shot(page, `pins-listing-${vp.name}-${locale}`).catch(() => null);
 		const listingLabelOk = listingLevel.labels.length > 0 && listingLevel.labels.every((l) => { const lvl = l.level === "name-price" && l.text.includes(" · "); return lvl && (payload.worldListings ?? []).some((w) => l.text === `${w.title} · ${w.priceLabel}`); });
 		check(listingLevel.activeView === "listing" && listingLevel.labelCount > 0 && listingLevel.labelCount <= 8 && listingLevel.overlaps.length === 0 && listingLabelOk, `${tag}: listing level shows ≤8 collision-free "Name · price" labels`, JSON.stringify({ count: listingLevel.labelCount, overlaps: listingLevel.overlaps, labels: listingLevel.labels.map((l) => ({ text: l.text, level: l.level })) }));
+		check(listingLevel.clippedLabels.length === 0, `${tag}: listing labels stay inside the visible map area (panels/sheet excluded)`, JSON.stringify({ clipped: listingLevel.clippedLabels }));
 		// Selected listing at listing level: its real nearby POIs (404 Tulum, dense centre).
 		await page.evaluate(() => document.querySelector('[data-rail-row][data-slug="404-tulum"] [data-rail-select]')?.click());
 		await page.waitForFunction(() => document.querySelector("[data-explore]")?.dataset.selected === "404-tulum" && document.querySelector("[data-explore]")?.__atlasWorld?.getState?.()?.activeView === "listing", null, { timeout: 60000, polling: 100 });
@@ -565,6 +618,7 @@ for (const vp of PIN_VIEWPORTS) {
 		const listing = await readPinLayer(page);
 		const listingFile = await shot(page, `pins-listing-pois-${vp.name}-${locale}`).catch(() => null);
 		check(listing.activeView === "listing" && listing.labelCount <= 8 && listing.overlaps.length === 0 && listing.labels.every((l) => l.level === "name-price" && l.text.includes(" · ") && (payload.worldListings ?? []).some((w) => l.text === `${w.title} · ${w.priceLabel}`)), `${tag}: selected listing view keeps ≤8 collision-free "Name · price" labels`, JSON.stringify({ count: listing.labelCount, overlaps: listing.overlaps, labels: listing.labels.map((l) => ({ text: l.text, level: l.level })) }));
+		check(listing.clippedLabels.length === 0, `${tag}: selected listing labels stay inside the visible map area (no clipped boxes)`, JSON.stringify(listing.clippedLabels));
 		const expectedPois = payload.nearbyPois?.["404-tulum"] ?? [];
 		const poiLabels = new Set(listing.pois.map((p) => p.text));
 		const expectedLabels = new Set(expectedPois.map((p) => p.label));
@@ -585,11 +639,12 @@ for (const vp of PIN_VIEWPORTS) {
 		check(cityAgain.poiDisplay === "none" && cityAgain.pois.length === 0, `${tag}: POIs disappear when returning to city level`, JSON.stringify({ display: cityAgain.poiDisplay, visible: cityAgain.pois.length }));
 		check(errors.length === 0, `${tag}: pin/POI proof raises no page errors`, errors.slice(0, 3).join("; "));
 		evidence[`pins_${tag}`] = {
-			files: { city: cityFile ? `screenshots/${cityFile.split("/").pop()}` : null, neighbourhood: hoodFile ? `screenshots/${hoodFile.split("/").pop()}` : null, listing: listingLevelFile ? `screenshots/${listingLevelFile.split("/").pop()}` : null, listingPois: listingFile ? `screenshots/${listingFile.split("/").pop()}` : null },
+			files: { city: cityFile ? `screenshots/${cityFile.split("/").pop()}` : null, neighbourhood: hoodFile ? `screenshots/${hoodFile.split("/").pop()}` : null, neighbourhoodPriced: pricedFile ? `screenshots/${pricedFile.split("/").pop()}` : null, listing: listingLevelFile ? `screenshots/${listingLevelFile.split("/").pop()}` : null, listingPois: listingFile ? `screenshots/${listingFile.split("/").pop()}` : null },
 			city: { view: city.activeView, pins: city.pinsVisible, labels: city.labels.length, pinData: city.pinData },
-			neighbourhood: { view: hood.activeView, labels: hood.labels.map((l) => l.text), overlaps: hood.overlaps },
-			listingLevel: { view: listingLevel.activeView, selected: listingLevel.selected, labels: listingLevel.labels.map((l) => l.text), overlaps: listingLevel.overlaps, count: listingLevel.labelCount },
-			listing: { view: listing.activeView, selected: listing.selected, labels: listing.labels.map((l) => l.text), overlaps: listing.overlaps, pinDrift: listing.pinDrift, pois: listing.pois.map((p) => p.text), expectedPois: expectedPois.length, maxMeters: Math.max(0, ...expectedPois.map((p) => p.meters)) },
+			neighbourhood: { view: hood.activeView, labels: hood.labels.map((l) => l.text), labelDetails: hood.labels.map((l) => ({ slug: l.slug, text: l.text, level: l.level })), overlaps: hood.overlaps, clipped: hood.clippedLabels, pins: hood.pinsVisible },
+			neighbourhoodPriced: { view: pricedHood.activeView, target: pricedTarget, labels: pricedHood.labels.map((l) => ({ slug: l.slug, text: l.text, level: l.level })), overlaps: pricedHood.overlaps, clipped: pricedHood.clippedLabels },
+			listingLevel: { view: listingLevel.activeView, selected: listingLevel.selected, labels: listingLevel.labels.map((l) => l.text), overlaps: listingLevel.overlaps, clipped: listingLevel.clippedLabels, count: listingLevel.labelCount },
+			listing: { view: listing.activeView, selected: listing.selected, labels: listing.labels.map((l) => l.text), overlaps: listing.overlaps, clipped: listing.clippedLabels, pinDrift: listing.pinDrift, pois: listing.pois.map((p) => p.text), expectedPois: expectedPois.length, maxMeters: Math.max(0, ...expectedPois.map((p) => p.meters)) },
 			noPoiSelection: { selected: none.selected, display: none.poiDisplay, visible: none.pois.length },
 		};
 		await context.close();

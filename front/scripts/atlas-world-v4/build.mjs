@@ -869,6 +869,31 @@ const OPENING_NATIVE = String.raw`
 		const labelMode = viewLevel === "neighbourhood" ? "price" : viewLevel === "listing" ? "name-price" : "none";
 		const maxLabels = 8;
 		const maxLabelW = state.profile === "phone" ? 176 : 224;
+		// Visible map bounds: labels must stay inside the page's visible map area, not just
+		// the full canvas rect (desktop side panels and the phone sheet overlay the canvas).
+		const canvasRect = canvas.getBoundingClientRect();
+		const overlays = [];
+		const host = root && root.closest ? root.closest("[data-explore]") : null;
+		const view = realDoc && realDoc.defaultView;
+		if (host && host.querySelectorAll && canvasRect && view && view.getComputedStyle) {
+			const nodes = host.querySelectorAll("[data-explore-subject],[data-explore-side],[data-phone-head],[data-explore-sheet-body],[data-phone-panel],.p-panel--compare,.sheet");
+			for (const el of nodes) {
+				const cs = view.getComputedStyle(el);
+				if (!cs || cs.display === "none" || cs.visibility === "hidden" || Number(cs.opacity) === 0) continue;
+				const rr = el.getBoundingClientRect();
+				if (!rr || rr.width <= 0 || rr.height <= 0) continue;
+				const ox = rr.left - canvasRect.left, oy = rr.top - canvasRect.top;
+				if (ox >= w || oy >= h || ox + rr.width <= 0 || oy + rr.height <= 0) continue;
+				overlays.push({ x: ox, y: oy, right: ox + rr.width, bottom: oy + rr.height });
+			}
+		}
+		const boxVisible = (box) => {
+			if (box.x < 4 || box.y < 4 || box.x + box.w > w - 4 || box.y + box.h > h - 4) return false;
+			for (const o of overlays) {
+				if (box.x < o.right + 4 && box.x + box.w + 4 > o.x && box.y < o.bottom + 4 && box.y + box.h + 4 > o.y) return false;
+			}
+			return true;
+		};
 		const candidates = [];
 		for (const p of pinList) {
 			const isSel = !!selSlug && p.el.dataset.slug === selSlug;
@@ -902,7 +927,12 @@ const OPENING_NATIVE = String.raw`
 			if (rest && !covered && pick <= 0 && labelMode !== "none") {
 				const name = String(p.spec.name || p.spec.slug || "");
 				const price = String(p.spec.priceLabel || "");
-				const text = labelMode === "price" ? price : (name + (price ? " · " + price : ""));
+				const onRequest = p.spec.priceOnRequest === true || price === "Price on request" || price === "Precio bajo consulta";
+				// Neighbourhood: name only for unpriced listings, "Name · price" when priced.
+				// Listing: keep the "Name · price" format (including honest price-on-request).
+				const text = labelMode === "price"
+					? (name + (price && !onRequest ? (name ? " · " : "") + price : ""))
+					: (name + (price ? (name ? " · " : "") + price : ""));
 				if (text) {
 					const stamp = p.spec.updatedAt ? Date.parse(String(p.spec.updatedAt)) : NaN;
 					candidates.push({ p, x: q.x, y: q.y, text, dist: Math.hypot(q.x - w / 2, q.y - h / 2), freshness: Number.isFinite(stamp) ? stamp : 0 });
@@ -918,8 +948,22 @@ const OPENING_NATIVE = String.raw`
 			const label = c.p.labelEl;
 			if (!label) continue;
 			if (placedCount >= maxLabels) { label.hidden = true; continue; }
-			const width = Math.min(maxLabelW, Math.max(42, Math.round(c.text.length * 5.8 + 20)));
-			const height = 20;
+			label.dataset.level = labelMode;
+			label.style.maxWidth = maxLabelW + "px";
+			let size = c.p.labelSize;
+			if (!size || c.p.labelText !== c.text || c.p.labelMaxW !== maxLabelW || c.p.labelLevel !== labelMode) {
+				if (c.p.labelText !== c.text) { c.p.labelText = c.text; label.textContent = c.text; }
+				label.hidden = false;
+				const measuredW = Math.ceil(label.offsetWidth || 0);
+				const measuredH = Math.ceil(label.offsetHeight || 0);
+				const fallbackW = Math.max(42, Math.round(c.text.length * 5.8 + 20));
+				size = { w: Math.min(maxLabelW, measuredW || fallbackW), h: measuredH || 20 };
+				c.p.labelSize = size;
+				c.p.labelMaxW = maxLabelW;
+				c.p.labelLevel = labelMode;
+				label.hidden = true;
+			}
+			const width = size.w, height = size.h;
 			const offsets = [
 				[12, -30], [-width - 12, -30], [12, 10], [-width - 12, 10],
 				[-width / 2, -34], [-width / 2, 12], [12, -10], [-width - 12, -10],
@@ -928,17 +972,16 @@ const OPENING_NATIVE = String.raw`
 			for (const off of offsets) {
 				const dx = off[0], dy = off[1];
 				const box = { x: c.x + dx, y: c.y + dy, w: width, h: height };
-				if (box.x < 4 || box.y < 4 || box.x + box.w > w - 4 || box.y + box.h > h - 4) continue;
+				if (!boxVisible(box)) continue;
 				if (placedBoxes.some((b) => intersects(box, b))) continue;
 				chosen = { dx, dy, box };
 				break;
 			}
 			if (!chosen) { label.hidden = true; continue; }
 			if (c.p.labelText !== c.text) { c.p.labelText = c.text; label.textContent = c.text; }
-			label.hidden = false;
 			label.style.left = Math.round(chosen.dx) + "px";
 			label.style.top = Math.round(chosen.dy) + "px";
-			label.dataset.level = labelMode;
+			label.hidden = false;
 			placedBoxes.push(chosen.box);
 			placedCount++;
 		}

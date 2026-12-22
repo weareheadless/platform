@@ -1,0 +1,583 @@
+{
+  "base": "http://127.0.0.1:4393",
+  "generatedAt": "2026-12-22T15:41:04.515Z",
+  "passed": 115,
+  "failed": 0,
+  "checks": [
+    {
+      "label": "home EN 200 html lang/title/description",
+      "pass": true,
+      "detail": "200 Costa Atlas"
+    },
+    {
+      "label": "home ES 200 html lang/title/description",
+      "pass": true,
+      "detail": "200 Costa Atlas"
+    },
+    {
+      "label": "home ES title/description localized (differs from EN)",
+      "pass": true,
+      "detail": "Costa Atlas / Costa Atlas"
+    },
+    {
+      "label": "home preview noindex,nofollow on EN+ES",
+      "pass": true,
+      "detail": "noindex, nofollow / noindex, nofollow"
+    },
+    {
+      "label": "home canonical self on EN+ES",
+      "pass": true,
+      "detail": "http://127.0.0.1:4393/ / http://127.0.0.1:4393/es"
+    },
+    {
+      "label": "home en → / hreflang en/es/x-default",
+      "pass": true,
+      "detail": "{\"en\":\"/\",\"es\":\"/es\",\"x-default\":\"/\"}"
+    },
+    {
+      "label": "home en → / favicon",
+      "pass": true,
+      "detail": "[{\"rel\":\"icon\",\"href\":\"/_front/favicon.svg\",\"type\":\"image/svg+xml\"}]"
+    },
+    {
+      "label": "home en → / JSON-LD valid",
+      "pass": true,
+      "detail": "2 blocks"
+    },
+    {
+      "label": "home es → /es hreflang en/es/x-default",
+      "pass": true,
+      "detail": "{\"en\":\"/\",\"es\":\"/es\",\"x-default\":\"/\"}"
+    },
+    {
+      "label": "home es → /es favicon",
+      "pass": true,
+      "detail": "[{\"rel\":\"icon\",\"href\":\"/_front/favicon.svg\",\"type\":\"image/svg+xml\"}]"
+    },
+    {
+      "label": "home es → /es JSON-LD valid",
+      "pass": true,
+      "detail": "2 blocks"
+    },
+    {
+      "label": "home exactly one h1 EN+ES",
+      "pass": true,
+      "detail": "1/1"
+    },
+    {
+      "label": "listings EN 200 html lang/title/description",
+      "pass": true,
+      "detail": "200 Listings — Costa Atlas"
+    },
+    {
+      "label": "listings ES 200 html lang/title/description",
+      "pass": true,
+      "detail": "200 Listados — Costa Atlas"
+    },
+    {
+      "label": "listings ES title/description localized (differs from EN)",
+      "pass": true,
+      "detail": "Listings — Costa Atlas / Listados — Costa Atlas"
+    },
+    {
+      "label": "listings preview noindex,nofollow on EN+ES",
+      "pass": true,
+      "detail": "noindex, nofollow / noindex, nofollow"
+    },
+    {
+      "label": "listings canonical self on EN+ES",
+      "pass": true,
+      "detail": "http://127.0.0.1:4393/listings / http://127.0.0.1:4393/es/listings"
+    },
+    {
+      "label": "listings en → /listings hreflang en/es/x-default",
+      "pass": true,
+      "detail": "{\"en\":\"/listings\",\"es\":\"/es/listings\",\"x-default\":\"/listings\"}"
+    },
+    {
+      "label": "listings en → /listings favicon",
+      "pass": true,
+      "detail": "[{\"rel\":\"icon\",\"href\":\"/_front/favicon.svg\",\"type\":\"image/svg+xml\"}]"
+    },
+    {
+      "label": "listings en → /listings JSON-LD valid",
+      "pass": true,
+      "detail": "1 blocks"
+    },
+    {
+      "label": "listings es → /es/listings hreflang en/es/x-default",
+      "pass": true,
+      "detail": "{\"en\":\"/listings\",\"es\":\"/es/listings\",\"x-default\":\"/listings\"}"
+    },
+    {
+      "label": "listings es → /es/listings favicon",
+      "pass": true,
+      "detail": "[{\"rel\":\"icon\",\"href\":\"/_front/favicon.svg\",\"type\":\"image/svg+xml\"}]"
+    },
+    {
+      "label": "listings es → /es/listings JSON-LD valid",
+      "pass": true,
+      "detail": "1 blocks"
+    },
+    {
+      "label": "listings exactly one h1 EN+ES",
+      "pass": true,
+      "detail": "1/1"
+    },
+    {
+      "label": "towns EN 200 html lang/title/description",
+      "pass": true,
+      "detail": "200 Towns — Costa Atlas"
+    },
+    {
+      "label": "towns ES 200 html lang/title/description",
+      "pass": true,
+      "detail": "200 Destinos — Costa Atlas"
+    },
+    {
+      "label": "towns ES title/description localized (differs from EN)",
+      "pass": true,
+      "detail": "Towns — Costa Atlas / Destinos — Costa Atlas"
+    },
+    {
+      "label": "towns preview noindex,nofollow on EN+ES",
+      "pass": true,
+      "detail": "noindex, nofollow / noindex, nofollow"
+    },
+    {
+      "label": "towns canonical self on EN+ES",
+      "pass": true,
+      "detail": "http://127.0.0.1:4393/towns / http://127.0.0.1:4393/es/towns"
+    },
+    {
+      "label": "towns en → /towns hreflang en/es/x-default",
+      "pass": true,
+      "detail": "{\"en\":\"/towns\",\"es\":\"/es/towns\",\"x-default\":\"/towns\"}"
+    },
+    {
+      "label": "towns en → /towns favicon",
+      "pass": true,
+      "detail": "[{\"rel\":\"icon\",\"href\":\"/_front/favicon.svg\",\"type\":\"image/svg+xml\"}]"
+    },
+    {
+      "label": "towns en → /towns JSON-LD valid",
+      "pass": true,
+      "detail": "1 blocks"
+    },
+    {
+      "label": "towns es → /es/towns hreflang en/es/x-default",
+      "pass": true,
+      "detail": "{\"en\":\"/towns\",\"es\":\"/es/towns\",\"x-default\":\"/towns\"}"
+    },
+    {
+      "label": "towns es → /es/towns favicon",
+      "pass": true,
+      "detail": "[{\"rel\":\"icon\",\"href\":\"/_front/favicon.svg\",\"type\":\"image/svg+xml\"}]"
+    },
+    {
+      "label": "towns es → /es/towns JSON-LD valid",
+      "pass": true,
+      "detail": "1 blocks"
+    },
+    {
+      "label": "towns exactly one h1 EN+ES",
+      "pass": true,
+      "detail": "1/1"
+    },
+    {
+      "label": "pulse EN 200 html lang/title/description",
+      "pass": true,
+      "detail": "200 Pulse — Costa Atlas"
+    },
+    {
+      "label": "pulse ES 200 html lang/title/description",
+      "pass": true,
+      "detail": "200 Pulso — Costa Atlas"
+    },
+    {
+      "label": "pulse ES title/description localized (differs from EN)",
+      "pass": true,
+      "detail": "Pulse — Costa Atlas / Pulso — Costa Atlas"
+    },
+    {
+      "label": "pulse preview noindex,nofollow on EN+ES",
+      "pass": true,
+      "detail": "noindex, nofollow / noindex, nofollow"
+    },
+    {
+      "label": "pulse canonical self on EN+ES",
+      "pass": true,
+      "detail": "http://127.0.0.1:4393/pulse / http://127.0.0.1:4393/es/pulse"
+    },
+    {
+      "label": "pulse en → /pulse hreflang en/es/x-default",
+      "pass": true,
+      "detail": "{\"en\":\"/pulse\",\"es\":\"/es/pulse\",\"x-default\":\"/pulse\"}"
+    },
+    {
+      "label": "pulse en → /pulse favicon",
+      "pass": true,
+      "detail": "[{\"rel\":\"icon\",\"href\":\"/_front/favicon.svg\",\"type\":\"image/svg+xml\"}]"
+    },
+    {
+      "label": "pulse en → /pulse JSON-LD valid",
+      "pass": true,
+      "detail": "1 blocks"
+    },
+    {
+      "label": "pulse es → /es/pulse hreflang en/es/x-default",
+      "pass": true,
+      "detail": "{\"en\":\"/pulse\",\"es\":\"/es/pulse\",\"x-default\":\"/pulse\"}"
+    },
+    {
+      "label": "pulse es → /es/pulse favicon",
+      "pass": true,
+      "detail": "[{\"rel\":\"icon\",\"href\":\"/_front/favicon.svg\",\"type\":\"image/svg+xml\"}]"
+    },
+    {
+      "label": "pulse es → /es/pulse JSON-LD valid",
+      "pass": true,
+      "detail": "1 blocks"
+    },
+    {
+      "label": "pulse exactly one h1 EN+ES",
+      "pass": true,
+      "detail": "1/1"
+    },
+    {
+      "label": "method EN 200 html lang/title/description",
+      "pass": true,
+      "detail": "200 Method — Costa Atlas"
+    },
+    {
+      "label": "method ES 200 html lang/title/description",
+      "pass": true,
+      "detail": "200 Método — Costa Atlas"
+    },
+    {
+      "label": "method ES title/description localized (differs from EN)",
+      "pass": true,
+      "detail": "Method — Costa Atlas / Método — Costa Atlas"
+    },
+    {
+      "label": "method preview noindex,nofollow on EN+ES",
+      "pass": true,
+      "detail": "noindex, nofollow / noindex, nofollow"
+    },
+    {
+      "label": "method canonical self on EN+ES",
+      "pass": true,
+      "detail": "http://127.0.0.1:4393/method / http://127.0.0.1:4393/es/method"
+    },
+    {
+      "label": "method en → /method hreflang en/es/x-default",
+      "pass": true,
+      "detail": "{\"en\":\"/method\",\"es\":\"/es/method\",\"x-default\":\"/method\"}"
+    },
+    {
+      "label": "method en → /method favicon",
+      "pass": true,
+      "detail": "[{\"rel\":\"icon\",\"href\":\"/_front/favicon.svg\",\"type\":\"image/svg+xml\"}]"
+    },
+    {
+      "label": "method en → /method JSON-LD valid",
+      "pass": true,
+      "detail": "1 blocks"
+    },
+    {
+      "label": "method es → /es/method hreflang en/es/x-default",
+      "pass": true,
+      "detail": "{\"en\":\"/method\",\"es\":\"/es/method\",\"x-default\":\"/method\"}"
+    },
+    {
+      "label": "method es → /es/method favicon",
+      "pass": true,
+      "detail": "[{\"rel\":\"icon\",\"href\":\"/_front/favicon.svg\",\"type\":\"image/svg+xml\"}]"
+    },
+    {
+      "label": "method es → /es/method JSON-LD valid",
+      "pass": true,
+      "detail": "1 blocks"
+    },
+    {
+      "label": "method exactly one h1 EN+ES",
+      "pass": true,
+      "detail": "1/1"
+    },
+    {
+      "label": "explore landing EN 200 html lang/title/description",
+      "pass": true,
+      "detail": "200 Choose a place — Costa Atlas"
+    },
+    {
+      "label": "explore landing ES 200 html lang/title/description",
+      "pass": true,
+      "detail": "200 Elige un lugar — Costa Atlas"
+    },
+    {
+      "label": "explore landing ES title/description localized (differs from EN)",
+      "pass": true,
+      "detail": "Choose a place — Costa Atlas / Elige un lugar — Costa Atlas"
+    },
+    {
+      "label": "explore landing preview noindex,nofollow on EN+ES",
+      "pass": true,
+      "detail": "noindex, nofollow / noindex, nofollow"
+    },
+    {
+      "label": "explore landing canonical self on EN+ES",
+      "pass": true,
+      "detail": "http://127.0.0.1:4393/explore / http://127.0.0.1:4393/es/explore"
+    },
+    {
+      "label": "explore landing en → /explore hreflang en/es/x-default",
+      "pass": true,
+      "detail": "{\"en\":\"/explore\",\"es\":\"/es/explore\",\"x-default\":\"/explore\"}"
+    },
+    {
+      "label": "explore landing en → /explore favicon",
+      "pass": true,
+      "detail": "[{\"rel\":\"icon\",\"href\":\"/_front/favicon.svg\",\"type\":\"image/svg+xml\"}]"
+    },
+    {
+      "label": "explore landing en → /explore JSON-LD valid",
+      "pass": true,
+      "detail": "1 blocks"
+    },
+    {
+      "label": "explore landing es → /es/explore hreflang en/es/x-default",
+      "pass": true,
+      "detail": "{\"en\":\"/explore\",\"es\":\"/es/explore\",\"x-default\":\"/explore\"}"
+    },
+    {
+      "label": "explore landing es → /es/explore favicon",
+      "pass": true,
+      "detail": "[{\"rel\":\"icon\",\"href\":\"/_front/favicon.svg\",\"type\":\"image/svg+xml\"}]"
+    },
+    {
+      "label": "explore landing es → /es/explore JSON-LD valid",
+      "pass": true,
+      "detail": "1 blocks"
+    },
+    {
+      "label": "explore landing exactly one h1 EN+ES",
+      "pass": true,
+      "detail": "1/1"
+    },
+    {
+      "label": "map EN 200 html lang/title/description",
+      "pass": true,
+      "detail": "200 Map — Costa Atlas"
+    },
+    {
+      "label": "map ES 200 html lang/title/description",
+      "pass": true,
+      "detail": "200 Mapa — Costa Atlas"
+    },
+    {
+      "label": "map ES title/description localized (differs from EN)",
+      "pass": true,
+      "detail": "Map — Costa Atlas / Mapa — Costa Atlas"
+    },
+    {
+      "label": "map preview noindex,nofollow on EN+ES",
+      "pass": true,
+      "detail": "noindex, nofollow / noindex, nofollow"
+    },
+    {
+      "label": "map canonical self on EN+ES",
+      "pass": true,
+      "detail": "http://127.0.0.1:4393/map / http://127.0.0.1:4393/es/map"
+    },
+    {
+      "label": "map en → /map hreflang en/es/x-default",
+      "pass": true,
+      "detail": "{\"en\":\"/map\",\"es\":\"/es/map\",\"x-default\":\"/map\"}"
+    },
+    {
+      "label": "map en → /map favicon",
+      "pass": true,
+      "detail": "[{\"rel\":\"icon\",\"href\":\"/_front/favicon.svg\",\"type\":\"image/svg+xml\"}]"
+    },
+    {
+      "label": "map en → /map JSON-LD valid",
+      "pass": true,
+      "detail": "1 blocks"
+    },
+    {
+      "label": "map es → /es/map hreflang en/es/x-default",
+      "pass": true,
+      "detail": "{\"en\":\"/map\",\"es\":\"/es/map\",\"x-default\":\"/map\"}"
+    },
+    {
+      "label": "map es → /es/map favicon",
+      "pass": true,
+      "detail": "[{\"rel\":\"icon\",\"href\":\"/_front/favicon.svg\",\"type\":\"image/svg+xml\"}]"
+    },
+    {
+      "label": "map es → /es/map JSON-LD valid",
+      "pass": true,
+      "detail": "1 blocks"
+    },
+    {
+      "label": "map exactly one h1 EN+ES",
+      "pass": true,
+      "detail": "1/1"
+    },
+    {
+      "label": "listing detail EN 200 html lang/title/description",
+      "pass": true,
+      "detail": "200 Muwan — Costa Atlas"
+    },
+    {
+      "label": "listing detail ES 200 html lang/title/description",
+      "pass": true,
+      "detail": "200 Muwan — Costa Atlas"
+    },
+    {
+      "label": "listing detail ES title/description localized (differs from EN)",
+      "pass": true,
+      "detail": "Muwan — Costa Atlas / Muwan — Costa Atlas"
+    },
+    {
+      "label": "listing detail preview noindex,nofollow on EN+ES",
+      "pass": true,
+      "detail": "noindex, nofollow / noindex, nofollow"
+    },
+    {
+      "label": "listing detail canonical self on EN+ES",
+      "pass": true,
+      "detail": "http://127.0.0.1:4393/listings/muwan / http://127.0.0.1:4393/es/listings/muwan"
+    },
+    {
+      "label": "listing detail en → /listings/muwan hreflang en/es/x-default",
+      "pass": true,
+      "detail": "{\"en\":\"/listings/muwan\",\"es\":\"/es/listings/muwan\",\"x-default\":\"/listings/muwan\"}"
+    },
+    {
+      "label": "listing detail en → /listings/muwan favicon",
+      "pass": true,
+      "detail": "[{\"rel\":\"icon\",\"href\":\"/_front/favicon.svg\",\"type\":\"image/svg+xml\"}]"
+    },
+    {
+      "label": "listing detail en → /listings/muwan JSON-LD valid",
+      "pass": true,
+      "detail": "2 blocks"
+    },
+    {
+      "label": "listing detail es → /es/listings/muwan hreflang en/es/x-default",
+      "pass": true,
+      "detail": "{\"en\":\"/listings/muwan\",\"es\":\"/es/listings/muwan\",\"x-default\":\"/listings/muwan\"}"
+    },
+    {
+      "label": "listing detail es → /es/listings/muwan favicon",
+      "pass": true,
+      "detail": "[{\"rel\":\"icon\",\"href\":\"/_front/favicon.svg\",\"type\":\"image/svg+xml\"}]"
+    },
+    {
+      "label": "listing detail es → /es/listings/muwan JSON-LD valid",
+      "pass": true,
+      "detail": "2 blocks"
+    },
+    {
+      "label": "listing detail exactly one h1 EN+ES",
+      "pass": true,
+      "detail": "1/1"
+    },
+    {
+      "label": "town detail EN 200 html lang/title/description",
+      "pass": true,
+      "detail": "200 Tulum — Costa Atlas"
+    },
+    {
+      "label": "town detail ES 200 html lang/title/description",
+      "pass": true,
+      "detail": "200 Tulum — Costa Atlas"
+    },
+    {
+      "label": "town detail ES title/description localized (differs from EN)",
+      "pass": true,
+      "detail": "Tulum — Costa Atlas / Tulum — Costa Atlas"
+    },
+    {
+      "label": "town detail preview noindex,nofollow on EN+ES",
+      "pass": true,
+      "detail": "noindex, nofollow / noindex, nofollow"
+    },
+    {
+      "label": "town detail canonical self on EN+ES",
+      "pass": true,
+      "detail": "http://127.0.0.1:4393/towns/tulum / http://127.0.0.1:4393/es/towns/tulum"
+    },
+    {
+      "label": "town detail en → /towns/tulum hreflang en/es/x-default",
+      "pass": true,
+      "detail": "{\"en\":\"/towns/tulum\",\"es\":\"/es/towns/tulum\",\"x-default\":\"/towns/tulum\"}"
+    },
+    {
+      "label": "town detail en → /towns/tulum favicon",
+      "pass": true,
+      "detail": "[{\"rel\":\"icon\",\"href\":\"/_front/favicon.svg\",\"type\":\"image/svg+xml\"}]"
+    },
+    {
+      "label": "town detail en → /towns/tulum JSON-LD valid",
+      "pass": true,
+      "detail": "1 blocks"
+    },
+    {
+      "label": "town detail es → /es/towns/tulum hreflang en/es/x-default",
+      "pass": true,
+      "detail": "{\"en\":\"/towns/tulum\",\"es\":\"/es/towns/tulum\",\"x-default\":\"/towns/tulum\"}"
+    },
+    {
+      "label": "town detail es → /es/towns/tulum favicon",
+      "pass": true,
+      "detail": "[{\"rel\":\"icon\",\"href\":\"/_front/favicon.svg\",\"type\":\"image/svg+xml\"}]"
+    },
+    {
+      "label": "town detail es → /es/towns/tulum JSON-LD valid",
+      "pass": true,
+      "detail": "1 blocks"
+    },
+    {
+      "label": "town detail exactly one h1 EN+ES",
+      "pass": true,
+      "detail": "1/1"
+    },
+    {
+      "label": "/listings/muwan Product JSON-LD with no fabricated offers/availability",
+      "pass": true,
+      "detail": "{\"@context\":\"https://schema.org\",\"@type\":\"Product\",\"name\":\"Muwan\",\"url\":\"http://127.0.0.1:4393/listings/muwan\",\"inLanguage\":\"en\",\"address\":{\"@type\":\"PostalAddre"
+    },
+    {
+      "label": "/es/listings/muwan Product JSON-LD with no fabricated offers/availability",
+      "pass": true,
+      "detail": "{\"@context\":\"https://schema.org\",\"@type\":\"Product\",\"name\":\"Muwan\",\"url\":\"http://127.0.0.1:4393/es/listings/muwan\",\"inLanguage\":\"es\",\"address\":{\"@type\":\"PostalAd"
+    },
+    {
+      "label": "/listings/abund Product JSON-LD with no fabricated offers/availability",
+      "pass": true,
+      "detail": "{\"@context\":\"https://schema.org\",\"@type\":\"Product\",\"name\":\"Abund\",\"url\":\"http://127.0.0.1:4393/listings/abund\",\"inLanguage\":\"en\",\"address\":{\"@type\":\"PostalAddre"
+    },
+    {
+      "label": "/es/listings/abund Product JSON-LD with no fabricated offers/availability",
+      "pass": true,
+      "detail": "{\"@context\":\"https://schema.org\",\"@type\":\"Product\",\"name\":\"Abund\",\"url\":\"http://127.0.0.1:4393/es/listings/abund\",\"inLanguage\":\"es\",\"address\":{\"@type\":\"PostalAd"
+    },
+    {
+      "label": "/es/listings/muwan Product inLanguage es and localized description",
+      "pass": true,
+      "detail": "es"
+    },
+    {
+      "label": "home WebSite JSON-LD inLanguage en",
+      "pass": true,
+      "detail": "{\"@context\":\"https://schema.org\",\"@type\":\"WebSite\",\"url\":\"http://127.0.0.1:4393/\",\"inLanguage\":\"en\"}"
+    },
+    {
+      "label": "ES listing meta description is published Spanish prose",
+      "pass": true,
+      "detail": "localized description"
+    }
+  ]
+}

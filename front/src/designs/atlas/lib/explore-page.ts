@@ -287,7 +287,7 @@ export type ExploreView = {
 		fxLine: string;
 		fxRate: number | null;
 		fxBase: string;
-		worldListings: { slug: string; title: string; lat: number | null; lng: number | null; neighbourhood: string | null; hoodKey: string | null; state: string; priceLabel: string; outsideWorld: boolean; updatedAt: string | null }[];
+		worldListings: { slug: string; title: string; lat: number | null; lng: number | null; neighbourhood: string | null; hoodKey: string | null; state: string; priceLabel: string; priceOnRequest: boolean; outsideWorld: boolean; updatedAt: string | null }[];
 		/** Up to 3 most recently updated real listings with a cover photo and an in-world pin. */
 		latestHomes: LatestHome[];
 		latestLabels: { heading: string; updatedPrefix: string; priceOnRequest: string };
@@ -908,6 +908,7 @@ export function buildExploreView(input: {
 			hoodKey: row.neighbourhood,
 			state: row.price.state,
 			priceLabel: row.price.display ? (row.price.isFrom ? `${labels.from} ${row.price.display}` : row.price.display) : priceOnRequestLabel,
+			priceOnRequest: !row.price.display,
 			outsideWorld: hasWorldCoords && !inWorldExtent(worldLng, worldLat),
 			updatedAt: original?.updatedAt ?? original?.lastActivityAt ?? original?.freshnessAsOf ?? original?.priceSheetDateMax ?? original?.priceSheetDate ?? null,
 		};

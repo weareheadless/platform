@@ -73,6 +73,8 @@ export interface WorldV4Pin {
 	anchor?: [number, number] | null;
 	/** Shown in neighbourhood/listing labels ("Name · price"); absent = name only. */
 	priceLabel?: string;
+	/** True when the listing has no published ask (labels keep the name only in neighbourhood). */
+	priceOnRequest?: boolean;
 	/** Observed/updated ISO date, used only to rank label collisions. */
 	updatedAt?: string | null;
 }
@@ -526,6 +528,7 @@ function normalizePins(pins: WorldV4Pin[] | undefined): WorldV4Pin[] {
 			brief.anchor = [Number(pin.anchor[0]), Number(pin.anchor[1])];
 		}
 		if (typeof pin.priceLabel === "string" && pin.priceLabel) brief.priceLabel = pin.priceLabel;
+		if (typeof pin.priceOnRequest === "boolean") brief.priceOnRequest = pin.priceOnRequest;
 		if (typeof pin.updatedAt === "string" && pin.updatedAt) brief.updatedAt = pin.updatedAt;
 		if (brief.anchor || (brief.lng != null && brief.lat != null)) out.push(brief);
 	}

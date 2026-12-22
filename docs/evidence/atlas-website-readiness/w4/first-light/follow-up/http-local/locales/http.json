@@ -1,0 +1,58 @@
+{
+  "base": "http://127.0.0.1:4393",
+  "generatedAt": "2026-12-22T15:41:04.516Z",
+  "passed": 10,
+  "failed": 0,
+  "checks": [
+    {
+      "label": "EN page nav uses unprefixed default-locale links",
+      "pass": true,
+      "detail": "/,/map,/listings,/towns,/pulse,/method,/listings?town=tulum&sort=name&units=usd,/listings?town=tulum&sort=name&units=mxn,/es/listings?town=tulum&sort=name,/map,/listings,/towns"
+    },
+    {
+      "label": "ES page nav uses /es-prefixed links",
+      "pass": true,
+      "detail": "/es,/es/map,/es/listings,/es/towns,/es/pulse,/es/method,/es/listings?town=tulum&sort=name&units=usd,/es/listings?town=tulum&sort=name&units=mxn,/listings?town=tulum&sort=name,/es/map,/es/listings,/es/towns"
+    },
+    {
+      "label": "ES Shell language switch returns to EN and preserves the query",
+      "pass": true,
+      "detail": "query preserved"
+    },
+    {
+      "label": "EN Shell language switch goes to /es and preserves the query",
+      "pass": true,
+      "detail": "query preserved"
+    },
+    {
+      "label": "ES home wordmark points /es and EN switch points /",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "label": "EN home wordmark points / and ES switch points /es",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "label": "ES listing detail alternates translated slugs (same-slug projection) and canonical self",
+      "pass": true,
+      "detail": "akasha"
+    },
+    {
+      "label": "ES town head meta description localized",
+      "pass": true,
+      "detail": "145 listados en Tulum"
+    },
+    {
+      "label": "ES detail back-to-explore link stays in /es",
+      "pass": true,
+      "detail": "back link"
+    },
+    {
+      "label": "/explore?city=not-real remains honest 200 message (W2 contract, no fake place)",
+      "pass": true,
+      "detail": "200"
+    }
+  ]
+}

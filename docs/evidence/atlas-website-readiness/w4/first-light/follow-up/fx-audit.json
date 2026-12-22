@@ -1,0 +1,56 @@
+{
+  "question": "Why are 47 Tulum listings shown as no current exchange rate / price on request? Is a listing field missing or is Atlas buggy?",
+  "answer": "Not an Atlas code bug and no listing field is missing. All 47 no_fx Tulum rows have currency=MXN and a valid price_from (plus price_to); their source asks are in MXN. The staging FX dataset has a snapshot with base USD and rates.MXN, but data.as_of is 2026-12-14T11:15:06.990192+00:00 (~196 h old vs now 2026-12-22), older than Atlas FX_MAX_AGE_MS=48h, so fxOf marks it fresh=false and Atlas withholds USD conversion as designed.",
+  "staging": {
+    "content_proxy": "http://127.0.0.1:4394 (read-only GETs to staging content)",
+    "ssr_base": "http://127.0.0.1:4395 (local working tree serving staging content)",
+    "tulum_homes": 145,
+    "world_listings": 145,
+    "no_fx_rows": 47,
+    "matched_raw_rows": 47,
+    "no_fx_currency_counts": {
+      "MXN": 47
+    },
+    "no_fx_price_from_missing": 0,
+    "no_fx_currency_missing": 0,
+    "no_fx_price_to_missing": 0,
+    "no_fx_freshness_counts": {
+      "fresh": 16,
+      "None": 3,
+      "stale": 28
+    },
+    "no_fx_source_ask_currency_MXN_all": true,
+    "tulum_unavailableReasons": {
+      "No current exchange rate": 47,
+      "Price withdrawn": 75,
+      "null": 14,
+      "No price published": 9
+    },
+    "fx_present": true,
+    "fx_fresh": false,
+    "fx_as_of": "2026-12-14T11:15:06.990192+00:00",
+    "fx_line": "FX snapshot: No current exchange rate \u00b7 Snapshot 14 Dec 2026 11:15 UTC",
+    "fx_dataset_rows": 1,
+    "fx_dataset": {
+      "base": "USD",
+      "rates": {
+        "MXN": 19.8474,
+        "CAD": 1.4374,
+        "EUR": 0.9269
+      },
+      "as_of": "2026-12-14T11:15:06.990192+00:00",
+      "source": "v6.exchangerate-api.com"
+    },
+    "fx_age_hours": 196.42,
+    "fx_max_age_hours": 48
+  },
+  "local_fixture": {
+    "fx_dataset_stale_flag": true,
+    "note": "scripts/fixtures/atlas-w6-ingestion.mjs fixture FX dataset carries stale:true and as_of 2026-12-14T11:15:06Z; model sees fxFresh=false."
+  },
+  "code_reference": {
+    "fx_freshness": "front/src/designs/atlas/lib/model.ts: FX_MAX_AGE_MS = 48*60*60*1000; fxOf requires age <= 48h and !stale",
+    "missing_reason": "front/src/designs/atlas/lib/focus-metrics.ts: no_currency checked before no_fx; currency exists -> no_fx because !fx.fresh",
+    "fx_display": "front/src/designs/atlas/lib/explore-page.ts: fxLine No current exchange rate \u00b7 Snapshot 14 Dec 2026 11:15 UTC"
+  }
+}
