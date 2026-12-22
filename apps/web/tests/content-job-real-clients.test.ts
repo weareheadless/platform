@@ -334,8 +334,9 @@ describe("the executor with the real clients", () => {
       if (request.method === "POST" && request.pathname === "/v1/generations") {
         generationPosts += 1;
         // The first submit never reaches the caller: the stub answers too late. The second is
-        // the service's idempotent replay of the same key.
-        return generationPosts === 1 ? { status: 202, json: queued, delayMs: 300 } : { status: 200, json: queued };
+        // the service's idempotent replay of the same key. The delay is well past the client's
+        // timeout, and that timeout leaves the other calls room on a loaded machine.
+        return generationPosts === 1 ? { status: 202, json: queued, delayMs: 3000 } : { status: 200, json: queued };
       }
       if (request.method === "GET" && request.pathname === "/v1/generations/post_1") {
         return {
@@ -358,7 +359,7 @@ describe("the executor with the real clients", () => {
       return { status: 501, json: { error: "not implemented" } };
     });
     other.push(stub);
-    const deps = realDeps(stub, database, 40);
+    const deps = realDeps(stub, database, 1000);
 
     const job = await createContentJob(
       database,
