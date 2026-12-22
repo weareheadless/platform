@@ -1,0 +1,45 @@
+PASS  ensamble/en: the model has no media field (data.media is ignored)
+PASS  ensamble/en: photos come from cover + gallery only (the decoy data.media is not used)
+PASS  ensamble/en: an entry with meta.storageKey resolves to /_emdash/api/media/file/<storageKey>
+PASS  ensamble/en: gallery order is the manifest order and alt text is used
+PASS  ensamble/en: captions are used
+PASS  ensamble/en: cover (= gallery[0].image) is the lead photo and is not shown twice
+PASS  ensamble/en: resized in the photo's own ratio (never cropped or stretched to a fixed shape)
+PASS  ensamble/en: stored sizes keep each photo's real ratio
+PASS  ensamble/en: rendered with eager loading, high-priority lead photo and alt text
+PASS  ensamble/en: an entry with only an id is skipped, keyed entries keep their order
+PASS  ensamble/en: no URL is ever built from a bare id
+PASS  ensamble/en: a listing whose images all lack storageKey shows the no-photos state (no image, no broken URL)
+PASS  ensamble/en: GET media route URL -> 200 image (image/webp, 291356 bytes)
+PASS  ensamble/en: GET the resolver's own src (https://costa-atlas-824e.weareheadless.site/_image?href=http...) -> 200 image (image/webp)
+PASS  uxul/es: the model has no media field (data.media is ignored)
+PASS  uxul/es: photos come from cover + gallery only (the decoy data.media is not used)
+PASS  uxul/es: an entry with meta.storageKey resolves to /_emdash/api/media/file/<storageKey>
+PASS  uxul/es: gallery order is the manifest order and alt text is used
+PASS  uxul/es: captions are used
+PASS  uxul/es: cover (= gallery[0].image) is the lead photo and is not shown twice
+PASS  uxul/es: resized in the photo's own ratio (never cropped or stretched to a fixed shape)
+PASS  uxul/es: stored sizes keep each photo's real ratio
+PASS  uxul/es: rendered with eager loading, high-priority lead photo and alt text
+PASS  uxul/es: an entry with only an id is skipped, keyed entries keep their order
+PASS  uxul/es: no URL is ever built from a bare id
+PASS  uxul/es: a listing whose images all lack storageKey shows the no-photos state (no image, no broken URL)
+PASS  listing page: a portrait cover asked for at width 1200 is resized to 1200x2133 (its own ratio), not the old 1200x750 frame
+PASS  listing page: the kit reports the portrait's native-ratio size (1200x2133)
+PASS  listing page: a landscape photo keeps 16:9 (1200x675)
+PASS  facts: every new field is hidden when null (no empty rows)
+PASS  facts: fields missing from the row are hidden too
+PASS  facts: bathrooms 2.5 shows as 2.5 (EN)
+PASS  facts: a whole bathroom count has no decimal (baikal 3)
+PASS  facts: bathrooms in ES keep the half (2.5, the site's number format) under the label Baños
+PASS  facts: lot size is a range labelled Land (EN), like size
+PASS  facts: lot size label is Terreno in ES
+PASS  facts: a single lot value shows once and follows the size unit (ft², with the m² source)
+PASS  facts: land is never labelled as a per-unit plot
+PASS  facts: financing plan is plain text and unit types is one label, not a list
+PASS  facts: rendered in the existing facts list, text escaped
+PASS  facts: ES with null financing_plan / unit_types shows nothing for them (bathrooms still shows)
+PASS  facts: ES never falls back to the English financing text or unit label
+PASS  facts: genuine Spanish text is shown (label Financiamiento / Tipos de unidad)
+
+43/43 passed

@@ -65,7 +65,7 @@ const site = { locales: ["en", "es"], defaultLocale: "en" };
 	eq(listing.notices, ["Price list updated"]);
 	eq(listing.townSlug, "tulum");
 	eq(listing.placeId, "place-tulum-001");
-	eq(listing.neighbourhood, "aldea-zama");
+	eq(listing.neighbourhood, "Aldea Zama", "contract neighbourhood resolves from neighbourhood_slug against canonical names");
 	eq(model.formatDate("2026-12-15", "en"), "15 Dec 2026", "date-only renders in UTC, never a day earlier in Americas timezones");
 	eq(model.formatDate("2026-12-15", "es"), "15 dic 2026", "date-only ES renders in UTC");
 	eq(model.datePart("2026-12-15"), "2026-12-15");
@@ -142,6 +142,127 @@ const site = { locales: ["en", "es"], defaultLocale: "en" };
 	eq(listing.coverMeta?.usageProvenance?.basis, "developer_shared");
 	eq(listing.cover?.sourcePage, EVIDENCE.coverPage);
 	eq(listing.cover?.usageProvenance?.basis, "developer_shared");
+}
+
+// 1b. Contract facts: neighbourhood slug resolution, dual price_history shapes, snake_case
+// amenities and price_per_sqm.
+{
+	const raw = rawRow("jade", "en");
+	const listing = model.normalizeListing(raw.data, raw.slug, true, "en", NOW);
+	eq([listing.neighbourhood, listing.neighbourhoodSlug], ["Aldea Zama", "aldea-zama"], "slug resolves to the canonical display name, never displayed raw");
+
+	// Contract price_history array: dates derived from points, range preserved, change only
+	// between the first and last point in one currency with at least two points.
+	const ph = listing.priceHistory;
+	ok(ph && ph.points === 2, "contract price_history points count comes from its dated points");
+	eq([ph.firstAt, ph.lastAt], ["2026-04-24", "2026-12-15"], "first/last dates come from the price points");
+	eq(ph.history.map((point) => [point.date, point.currency, point.priceMin, point.priceMax]), [
+		["2026-04-24", "USD", 240000, null],
+		["2026-12-15", "USD", 250000, 420000],
+	], "price and priceMax stay raw numbers on each point");
+	ok(ph.clear === true && typeof ph.changePct === "number" && Math.abs(ph.changePct - ((250000 - 240000) / 240000) * 100) < 1e-9, "same-currency first/last points produce the change percentage");
+	const withHistory = (price_history) => model.normalizeListing({ ...raw.data, price_history }, "history-case", true, "en", NOW).priceHistory;
+	const single = withHistory([{ date: "2026-04-24", price: 240000, priceMax: null, currency: "USD" }]);
+	eq([single?.points, single?.firstAt, single?.lastAt], [1, "2026-04-24", "2026-04-24"]);
+	eq([single?.changePct, single?.clear], [null, false], "one point has no measurable change");
+	const crossCurrency = withHistory([
+		{ date: "2026-01-01", price: 200000, priceMax: null, currency: "USD" },
+		{ date: "2026-06-01", price: 4000000, priceMax: null, currency: "MXN" },
+	]);
+	eq([crossCurrency?.points, crossCurrency?.changePct, crossCurrency?.clear], [2, null, false], "different first/last currencies never produce a change percentage");
+	const deduped = withHistory([
+		{ date: "2026-02-01", price: 110000, priceMax: null, currency: "USD" },
+		{ date: "2026-01-01", price: 100000, priceMax: null, currency: "USD" },
+		{ date: "2026-01-01", price: 105000, priceMax: null, currency: "USD" },
+	]);
+	eq([deduped?.points, deduped?.firstAt, deduped?.lastAt, deduped?.history[0].priceMin], [2, "2026-01-01", "2026-02-01", 105000], "array is sorted oldest first and deduped per (date, currency)");
+	eq(withHistory([]), null, "an empty contract array is no price history");
+	eq(withHistory([{ date: "not-a-date", price: 1, currency: "USD" }]), null, "invalid contract points are dropped, never invented");
+
+	// Legacy wrapper stays as today (same fields, raw change_pct/clear_change, no added shape).
+	const legacy = model.normalizeListing(rawRow("legacy-row", "en").data, "legacy-row", true, "en", NOW);
+	eq(legacy.priceHistory, {
+		points: 2,
+		firstAt: "2026-01-10",
+		lastAt: "2026-12-01",
+		changePct: 12.5,
+		clear: true,
+		history: [
+			{ date: "2026-01-10", currency: "USD", priceMin: 177777.78, range: "USD 177,778" },
+			{ date: "2026-12-01", currency: "USD", priceMin: 200000, range: "USD 200,000" },
+		],
+	}, "legacy price_history wrapper output is unchanged");
+	eq(legacy.neighbourhood, "Aldea Zama", "legacy row keeps its display neighbourhood");
+
+	// Canonical neighbourhood resolution for both row kinds; unknown slugs show no neighbourhood.
+	const unknownSlug = model.normalizeListing({ ...raw.data, neighbourhood: null, neighbourhood_slug: "not-a-known-area" }, "unknown-hood", true, "en", NOW);
+	eq([unknownSlug.neighbourhood, unknownSlug.neighbourhoodSlug], [null, "not-a-known-area"], "unknown contract slug shows no neighbourhood");
+	const unknownLegacySlug = model.normalizeListing({ ...rawRow("legacy-row", "en").data, source: null, source_id: "legacy-unknown-slug", neighbourhood: null, neighbourhood_slug: "mystery-place" }, "legacy-unknown", true, "en", NOW);
+	eq(unknownLegacySlug.neighbourhood, null, "unknown slug on a legacy row shows no neighbourhood");
+	const rawSlugInName = model.normalizeListing({ ...rawRow("legacy-row", "en").data, source: null, source_id: "legacy-raw-slug", neighbourhood: "aldea-zama", neighbourhood_slug: null }, "legacy-raw", true, "en", NOW);
+	eq(rawSlugInName.neighbourhood, "Aldea Zama", "a raw slug supplied as the legacy name resolves to the canonical name");
+	const rawSlugInNameUnknown = model.normalizeListing({ ...rawRow("legacy-row", "en").data, source: null, source_id: "legacy-raw-unknown", neighbourhood: "mystery-place", neighbourhood_slug: null }, "legacy-raw-unknown", true, "en", NOW);
+	eq(rawSlugInNameUnknown.neighbourhood, null, "an unknown raw slug-like name is never shown");
+	const canonicalRegion = model.normalizeListing({ ...raw.data, neighbourhood: null, neighbourhood_slug: "region-15" }, "region-case", true, "en", NOW);
+	eq(canonicalRegion.neighbourhood, "Región 15", "another canonical slug resolves its accented display name");
+
+	// Filter/selector membership follows the resolved canonical name.
+	const catalogue = explore.createExploreCatalogue({ listings: [listing, rawSlugInNameUnknown], places: [] }, { locale: "en", fx: null });
+	eq(catalogue.values.neighbourhoods, ["Aldea Zama"], "selector lists only resolved canonical neighbourhoods (no raw slug)");
+	eq(catalogue.options.neighbourhoods.find((hood) => hood.value === "Aldea Zama")?.count, 1, "selector count includes the contract row under its canonical name");
+	const filtered = explore.buildExploreView(catalogue, { filters: { town: "tulum", neighbourhood: "Aldea Zama" } });
+	eq(filtered.total, 1, "contract row joins the exact Aldea Zama filter");
+	eq(filtered.rows[0]?.slug, "jade");
+
+	// snake_case amenity keys translate to EN/ES; unknown keys show with underscores as spaces.
+	eq(listing.amenities, ["pool", "gym", "roof_garden", "pet_friendly", "rooftop_bar"]);
+	eq(model.amenityLabel("pool", "en"), "Pool");
+	eq(model.amenityLabel("pool", "es"), "Alberca");
+	eq(model.amenityLabel("roof_garden", "en"), "Roof garden");
+	eq(model.amenityLabel("roof_garden", "es"), "Jardín en azotea");
+	eq(model.amenityLabel("pet_friendly", "en"), "Pet friendly");
+	eq(model.amenityLabel("pet_friendly", "es"), "Apto para mascotas");
+	eq(model.amenityLabel("rooftop_bar", "en"), "rooftop bar", "unknown snake_case amenity shows with underscores turned into spaces");
+	eq(model.amenityLabel("rooftop_bar", "es"), "rooftop bar");
+	eq(model.amenityLabel("Some_Custom_Key", "en"), "Some Custom Key", "case of an unknown key is preserved");
+
+	// price_per_sqm contract object matches the existing normalized shape.
+	eq(listing.pricePerSqm, { indicative: true, currency: "USD", values: { price_1_bed: 2400 } });
+
+	// Detail rendering: range, change note, no cross-currency change, localized amenities.
+	const tEn = copyModule.copy("en");
+	const tEs = copyModule.copy("es");
+	const buildDetail = (item, locale) => {
+		const t = locale === "es" ? tEs : tEn;
+		return detail.buildListingDetail({
+			listing: item, locale, units: locale === "es" ? "mxn" : "usd", fx: null, t, townMedianUsd: null,
+			signals: [], origin: "https://example.test", detailHref: locale === "es" ? `/es/listings/${item.slug}` : `/listings/${item.slug}`,
+			backHref: locale === "es" ? "/es/explore" : "/explore",
+		});
+	};
+	const jadeDisplays = (item, locale) => {
+		const built = buildDetail(item, locale);
+		const t = locale === "es" ? tEs : tEn;
+		return { built, html: detailHtml.renderListingDetail(built, detail.detailStrings(locale, t, copyModule.locationPrecisionNote(t))) };
+	};
+	const en = jadeDisplays(listing, "en");
+	eq(en.built.history?.points.map((point) => point.value), ["USD 240,000", "USD 250,000 – 420,000"], "priceMax renders as a range and plain price stays plain");
+	ok((en.built.history?.note ?? "").includes("Change between the first and last published price: +4.2%"), "same-currency change percentage is shown");
+	ok(en.html.includes("data-detail-amenities") && en.html.includes("Roof garden") && en.html.includes("Pet friendly") && en.html.includes("rooftop bar"), "detail renders translated + fallback amenities");
+	eq(en.built.amenities, ["Pool", "Gym", "Roof garden", "Pet friendly", "rooftop bar"]);
+	const es = jadeDisplays(listing, "es");
+	eq(es.built.amenities, ["Alberca", "Gimnasio", "Jardín en azotea", "Apto para mascotas", "rooftop bar"], "ES detail translates common snake_case amenities and keeps unknown key as sent with spaces");
+	ok((es.built.history?.note ?? "").includes("Cambio entre el primer y el último precio publicado"), "ES change note localized");
+	ok(es.html.includes("Jardín en azotea") && es.html.includes("rooftop bar"), "ES detail HTML uses localized amenity labels");
+	const cross = model.normalizeListing({ ...raw.data, price_history: [
+		{ date: "2026-01-01", price: 200000, priceMax: null, currency: "USD" },
+		{ date: "2026-06-01", price: 4000000, priceMax: null, currency: "MXN" },
+	] }, "cross-history", true, "en", NOW);
+	const crossDisplays = jadeDisplays(cross, "en");
+	ok(!(crossDisplays.built.history?.note ?? "").includes("Change between"), "cross-currency first/last points show no change percentage");
+	eq(crossDisplays.built.history?.points.map((point) => point.value), ["USD 200,000", "MXN 4,000,000"]);
+	const singleDisplays = jadeDisplays(model.normalizeListing({ ...raw.data, price_history: [{ date: "2026-04-24", price: 240000, priceMax: null, currency: "USD" }] }, "single-history", true, "en", NOW), "en");
+	ok((singleDisplays.built.history?.note ?? "").includes("One published price so far"), "single point shows the one-price note, no change percentage");
 }
 
 // 2. Spanish row: null values stay null, never fallback to English.

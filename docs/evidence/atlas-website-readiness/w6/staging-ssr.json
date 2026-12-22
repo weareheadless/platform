@@ -1,0 +1,38 @@
+{
+  "at": "2026-12-22T14:31:54.466Z",
+  "proof": "Read-only staging-content SSR GET of the local working tree",
+  "ssrBase": "http://127.0.0.1:4395",
+  "contentUpstream": "https://costa-atlas-824e.weareheadless.site (read-only GET proxy 127.0.0.1:4394; GETs only)",
+  "route": "/explore?city=tulum",
+  "status": 200,
+  "magnolia": {
+    "slug": "magnolia",
+    "title": "Magnolia",
+    "neighbourhood": "Aldea Zama",
+    "hoodKey": "Aldea Zama",
+    "detailHref": "/listings/magnolia"
+  },
+  "aldeaZamaOptions": [
+    {
+      "value": "Aldea Zama",
+      "label": "Aldea Zama (20)"
+    },
+    {
+      "value": "Aldea Zama, Tulum",
+      "label": "Aldea Zama, Tulum (1)"
+    }
+  ],
+  "hasAldeaZama20": true,
+  "detail": {
+    "route": "/listings/magnolia",
+    "status": 200,
+    "hasTitleMagnolia": true,
+    "showsAldeaZama": true,
+    "showsRawAldeaZamaSlug": false
+  },
+  "checks": {
+    "magnoliaNeighbourhood": true,
+    "selectorAldeaZama20": true,
+    "detailNoRawSlug": true
+  }
+}

@@ -224,14 +224,18 @@ export function buildListingDetail(input: {
 			? {
 					points: (ph?.history ?? []).slice(-8).map((point) => ({
 						date: formatDate(point.date, locale),
-						value: point.range ?? (point.priceMin !== null && point.currency ? `${point.currency} ${formatNumber(point.priceMin, locale)}` : ""),
+						value: point.range ?? (point.priceMin !== null && point.currency
+							? `${point.currency} ${formatNumber(point.priceMin, locale)}${point.priceMax !== null && point.priceMax !== undefined && point.priceMax !== point.priceMin ? ` – ${formatNumber(point.priceMax, locale)}` : ""}`
+							: ""),
 					})),
 					note: ph
 						? ph.clear && ph.changePct !== null
 							? es ? `Cambio entre el primer y el último precio publicado: ${ph.changePct > 0 ? "+" : ""}${formatNumber(ph.changePct, locale, 1)}%` : `Change between the first and last published price: ${ph.changePct > 0 ? "+" : ""}${formatNumber(ph.changePct, locale, 1)}%`
 							: ph.points <= 1
 								? es ? "Un solo precio publicado hasta ahora; todavía no hay cambio que medir." : "One published price so far; no change to measure yet."
-								: es ? "El cambio entre precios publicados no es claro (tipologías distintas)." : "The change between published prices is not clear (different typologies)."
+								: ph.history.length >= 2 && ph.history[0]?.currency && ph.history[ph.history.length - 1]?.currency && ph.history[0].currency.toUpperCase() !== ph.history[ph.history.length - 1].currency.toUpperCase()
+									? es ? "El primer y el último precio publicado están en monedas distintas; no se muestra un cambio." : "The first and last published prices are in different currencies; no change is shown."
+									: es ? "El cambio entre precios publicados no es claro (tipologías distintas)." : "The change between published prices is not clear (different typologies)."
 						: null,
 					deltas,
 				}

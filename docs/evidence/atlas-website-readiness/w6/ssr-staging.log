@@ -1,0 +1,64 @@
+ok   EN /explore regional landing SSR with one h1 (200 h1=1)
+ok   regional landing links to published towns and renders no world dashboard
+ok   ES /es/explore landing localized (Del mar
+a la selva.)
+ok   unpublished city renders honest message, no fake dashboard
+ok   EN /explore?city=tulum SSR Tulum, one h1, lang=en (200 Tulum)
+ok   Explore payload embedded for client hydration
+ok   canonical legacy city query maps to town filter ({"city":"tulum","hood":null,"type":null,"state":null,"beds":null,"sort":"newest","page":1})
+ok   full published population present (145), not only the 12 paginated rows (145/145)
+ok   dashboard coverage states 14/145 USD-comparable (stale FX) (14/145)
+ok   exclusion reasons 9 no price + 75 withdrawn + 47 no FX = 131 ({"no_price":9,"expired":75,"no_fx":47})
+ok   stale FX is withheld as unconvertible with dated snapshot, never faked fresh (FX snapshot: No current exchange rate · Snapshot 14 Dec 2026 11:15 UTC)
+ok   no fresh FX conversion line rendered
+ok   native source-currency MXN price preserved and only From range wording
+ok   no price ranges rendered
+ok   coverage median $337,124 from priced population only ($337,124)
+ok   SSR paginates 12 rows while population stays 145
+ok   visible count shows 12 of 145
+ok   asking comparison includes city median row
+ok   precision wording + data-location-precision present
+ok   SSR HTML does not preload world runtime or Three
+ok   exact neighbourhood selector includes Aldea Zama (20)
+ok   ES /es/explore?town=tulum lang=es, one h1
+ok   Spanish labels and Desde-native price rendered
+ok   Spanish precision wording present
+ok   Spanish stale-FX wording (Tipo de cambio: Sin tipo de cambio vigente · Lote 14 dic 2026 11:15 UTC)
+ok   ES coverage shows same 14/145, not zero
+ok   exact neighbourhood filter Aldea Zama returns its 20 listings (20)
+ok   legacy hood key alias resolves to exact Aldea Zama and selects Muwan with native price + facts
+ok   selection replaces depth title with listing title (Muwan)
+ok   type+beds+state+sort+page accepted ({"city":"tulum","hood":null,"type":"Condo","state":"expired","beds":2,"sort":"low","page":2})
+ok   sort high/low changes SSR row order
+ok   invalid filter values are dropped to defaults ({"city":"tulum","hood":null,"type":null,"state":null,"beds":null,"sort":"newest","page":1})
+ok   dropped invalid values reported honestly, not echoed as selected
+ok   ES invalid values dropped and reported in Spanish
+ok   page beyond range clamps to last page (13 of 145/12) (13)
+ok   selected listing without coordinates exposes no lat/lng ({"lat":null,"lng":null})
+ok   no-coordinate wording shown on selection
+ok   real detail link for selected listing
+ok   ES no-coordinate wording and ES detail link
+ok   with-coordinate listing still labelled unknown precision (Location precision unknown)
+ok   selection outside filtered population is not falsely shown as selected
+ok   14 published Tulum listings honestly have no coordinates (31 across the coast) (14)
+ok   /listings/akasha en detail SSR, one h1 (Akasha)
+ok   /listings/akasha has return-to-explore link (Back to explore)
+ok   /listings/akasha precision wording + data attribute
+ok   /listings/akasha no-coordinate wording
+ok   /listings/akasha does not load Three or world-v4
+ok   /es/listings/akasha es detail SSR, one h1 (Akasha)
+ok   /es/listings/akasha has return-to-explore link (Volver a explorar)
+ok   /es/listings/akasha precision wording + data attribute
+ok   /es/listings/akasha no-coordinate wording
+ok   /es/listings/akasha does not load Three or world-v4
+ok   /listings/muwan en detail SSR, one h1 (Muwan)
+ok   /listings/muwan has return-to-explore link (Back to explore)
+ok   /listings/muwan precision wording + data attribute
+ok   /listings/muwan does not load Three or world-v4
+ok   front-routes.json served with 14 bilingual routes and alternates
+ok   same-site world package manifest served under /_front (c6d3f09f6c17)
+ok   compose reserves engine paths (/api/forms, /booking, /_emdash, robots/sitemap)
+ok   compose keeps /api/helloada/forms/* -> /api/forms/* 308 compatibility
+ok   compose serves favicon from /_front
+
+W2 SSR: 61/61 passed, 0 failed

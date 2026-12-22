@@ -127,7 +127,7 @@ const hydrated = (slug, entry) => {
 	return { ...baseRow(slug), gallery, cover: gallery[0].image };
 };
 
-const strings = { back: "Back", kicker: "Listing", gallery: "Gallery", noPhotos: "No photos published yet", noPhotosNote: "", overview: "Overview", brief: "Brief", verdict: "Verdict", rating: "Rating", price: "Price", range: "Range", from: "From", priceList: "Price list", freshness: "Freshness", asOf: "As of", updated: "Updated", facts: "Facts", amenities: "Amenities", history: "History", full: "Full", precision: "Precision", photoWord: "Photo" };
+const strings = { back: "Back", kicker: "Listing", gallery: "Gallery", noPhotos: "No photos published yet", noPhotosNote: "", overview: "Overview", brief: "Brief", verdict: "Verdict", rating: "Rating", price: "Price", range: "Range", from: "From", priceList: "Price list", freshness: "Freshness", asOf: "As of", updated: "Updated", facts: "Facts", amenities: "Amenities", history: "History", full: "Full", precision: "Precision", photoWord: "Photo", compareAdd: "Add to compare", compareIn: "In compare" };
 const detailOf = (slug, photos) => ({ slug, title: slug, summary: [], brief: null, verdict: null, rating: null, price: { display: null, isFrom: false, range: null, source: null, state: "unknown", stateLabel: "Unknown", sheetDate: null, freshnessAsOf: null, updatedAt: null, secondary: null, perArea: null }, facts: [], amenities: [], history: null, photos, hrefs: { back: "/", detail: `/listings/${slug}` } });
 
 for (const [key, entry] of Object.entries(FIXTURE)) {

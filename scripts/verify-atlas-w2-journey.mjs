@@ -344,7 +344,9 @@ for (const [label, viewport] of [["desktop 1280x800", { width: 1280, height: 800
 	const detail = await page.evaluate(() => ({
 		h1: document.querySelector("h1")?.textContent ?? "",
 		back: document.querySelector("[data-explore-return]")?.getAttribute("href") ?? "",
-		noWorld: document.querySelectorAll(".aw4-root, [data-atlas-world-v4], canvas").length,
+		// The listing plate paints non-world leader lines on its own canvas (.ca-plate__leaders);
+		// count only world markers and the world stage canvas here.
+		noWorld: document.querySelectorAll(".aw4-root, [data-atlas-world-v4], .ce__world canvas").length,
 		worldResources: performance.getEntriesByType("resource").map((entry) => entry.name).filter((name) => /atlas-world-v4|runtime\.mjs|world-v4|three/i.test(name)),
 	}));
 	await shot(page, "desktop-en-detail-return-link");
@@ -415,12 +417,18 @@ for (const [label, viewport] of [["desktop 1280x800", { width: 1280, height: 800
 	await page.goto(base + "/es/explore?town=tulum&sort=name&dev=akasha", { waitUntil: "networkidle", timeout: 120000 });
 	await shot(page, "phone-es-selection-before-world");
 	const before = await page.evaluate(() => document.body.textContent ?? "");
+	// The selected listing opens the Detail half-sheet, which covers the stage fallback action
+	// on a narrow phone. Switch to Browse (where the fallback sits above the sheet), engage the
+	// world, then return to Detail with the same selection.
+	await page.click('button[data-phone-tab="browse"]');
+	await page.waitForTimeout(250);
 	await page.click("[data-world-activate]");
 	await page.waitForFunction(() => document.querySelector("[data-explore]")?.classList.contains("is-world-live"), null, { timeout: 180000 });
 	await page.waitForFunction(() => {
 		const st = document.querySelector("[data-explore]")?.__atlasWorld?.getState?.();
-		return st?.status === "ready";
+		return st?.status === "ready" || st?.status === "complete";
 	}, null, { timeout: 180000 });
+	await page.click('button[data-phone-tab="detail"]');
 	const info = await page.evaluate(() => {
 		const w = document.querySelector("[data-explore]").__atlasWorld;
 		const st = w.getState();

@@ -101,7 +101,7 @@ export type ListingPois = {
 	categories?: Record<string, PoiCategoryMetrics>;
 };
 
-export type PriceHistoryPoint = { date: string | null; currency: string | null; priceMin: number | null; range: string | null };
+export type PriceHistoryPoint = { date: string | null; currency: string | null; priceMin: number | null; priceMax?: number | null; range: string | null };
 export type PriceHistory = {
 	points: number;
 	firstAt: string | null;
@@ -323,6 +323,44 @@ export function freshnessOf(value: unknown): Freshness {
 
 function normalizePriceHistory(value: unknown): PriceHistory | null {
 	if (!value || typeof value !== "object") return null;
+	// Contract shape: an oldest-first array of `{ date, price, priceMax|null, currency }`.
+	// Legacy rows keep the wrapper object shape below byte-for-byte.
+	if (Array.isArray(value)) {
+		const deduped = new Map<string, { date: string; ms: number; currency: string; priceMin: number; priceMax: number | null }>();
+		for (const row of value as Record<string, unknown>[]) {
+			if (!row || typeof row !== "object") continue;
+			const date = text(row.date);
+			const ms = date ? instant(date) : null;
+			const currency = text(row.currency);
+			const priceMin = number(row.price);
+			if (!date || ms === null || !currency || priceMin === null) continue;
+			const priceMax = number(row.priceMax);
+			// Dedupe per (date, currency), keeping the last row supplied.
+			deduped.set(`${date}\u0000${currency.toUpperCase()}`, { date, ms, currency, priceMin, priceMax });
+		}
+		const sorted = [...deduped.values()].sort((a, b) => a.ms - b.ms);
+		if (!sorted.length) return null;
+		const history: PriceHistoryPoint[] = sorted.map((row) => ({
+			date: row.date,
+			currency: row.currency,
+			priceMin: row.priceMin,
+			priceMax: row.priceMax,
+			range: null,
+		}));
+		const first = history[0]!;
+		const last = history[history.length - 1]!;
+		const sameCurrency = first.currency!.toUpperCase() === last.currency!.toUpperCase();
+		const canMeasure = history.length >= 2 && sameCurrency && first.priceMin !== null && last.priceMin !== null && first.priceMin !== 0;
+		const changePct = canMeasure ? ((last.priceMin! - first.priceMin!) / first.priceMin!) * 100 : null;
+		return {
+			points: history.length,
+			firstAt: first.date,
+			lastAt: last.date,
+			changePct,
+			clear: changePct !== null,
+			history,
+		};
+	}
 	const raw = value as Record<string, unknown>;
 	const rows = Array.isArray(raw.history) ? (raw.history as Record<string, unknown>[]) : [];
 	const history = rows
@@ -342,6 +380,66 @@ function normalizePriceHistory(value: unknown): PriceHistory | null {
 		clear: raw.clear_change === true,
 		history,
 	};
+}
+
+/**
+ * Canonical neighbourhood display names keyed by the normalised `neighbourhood_slug` the
+ * ingestion contract writes. A slug that is not in this map is unknown: the row keeps its
+ * `neighbourhoodSlug` but shows no neighbourhood rather than printing the raw slug.
+ */
+const NEIGHBOURHOOD_SLUGS: Record<string, string> = {
+	"aldea-zama": "Aldea Zama",
+	"region-15": "Región 15",
+	"region-10": "Región 10",
+	"region-8": "Región 8",
+	"region-7": "Región 7",
+	"region-11": "Región 11",
+	"region-12": "Región 12",
+	"la-veleta": "La Veleta",
+	"holistika": "Holistika",
+	"el-mirador": "El Mirador",
+	"mirador": "Mirador",
+	"selva-zama": "Selva Zamá",
+	"tankah-bay": "Tankah Bay",
+	"tankah": "Tankah",
+	"downtown-tulum": "Downtown Tulum",
+	"riviera-tulum-residential": "Riviera Tulum Residential",
+	"tulum-district": "Tulum District",
+	"centro": "Centro",
+	"corasol": "Corasol",
+	"playacar": "Playacar",
+	"puerto-morelos-downtown": "Puerto Morelos Downtown",
+	"punta-esmeralda": "Punta Esmeralda",
+	"zona-diamante": "Zona Diamante",
+	"zona-esmeralda": "Zona Esmeralda",
+	"la-isla-district": "La Isla District",
+	"centro-holbox": "Centro Holbox",
+	"centro-urbano": "Centro Urbano",
+	"bahia-soliman": "Bahía Soliman",
+	"puerto-cancun": "Puerto Cancún",
+	"gonzalo-guerrero": "Gonzalo Guerrero",
+	"col-gonzalo-guerrero": "Col. Gonzalo Guerrero",
+	"col-zalzi-ha": "Col. Zalzi-ha",
+	"zazil-ha": "Zazil-ha",
+	"colonia-ejidal": "Colonia Ejidal",
+	"flamingos": "Flamingos",
+	"tohoku": "Tohoku",
+	"5a-avenida": "5a Avenida",
+	"5ta-avenida": "5ta Avenida",
+	"5th-avenue": "5th Avenue",
+};
+
+const SLUG_LIKE_NAME = /^[a-z0-9]+(?:[-_][a-z0-9]+)+$/;
+
+function normalizeNeighbourhood(raw: Record<string, unknown>): string | null {
+	const slug = text(raw.neighbourhood_slug);
+	if (slug) return NEIGHBOURHOOD_SLUGS[slug.toLowerCase()] ?? null;
+	const name = text(raw.neighbourhood);
+	if (!name) return null;
+	const alias = NEIGHBOURHOOD_SLUGS[name.toLowerCase()];
+	if (alias) return alias;
+	// A raw slug-like name that is not canonical is never shown; human display names stay.
+	return SLUG_LIKE_NAME.test(name) ? null : name;
 }
 
 const MARKETING_CATEGORIES = new Set(["showroom", "render", "interior", "exterior", "amenity"]);
@@ -648,7 +746,7 @@ export function normalizeListing(raw: Record<string, unknown>, slug: string, tra
 		town: text(raw.town) ?? text(raw.town_slug) ?? "",
 		townSlug: text(raw.town_slug) ?? "",
 		placeId: text(raw.place_id) ?? text(raw.placeId),
-		neighbourhood: text(raw.neighbourhood) ?? text(raw.neighbourhood_slug),
+		neighbourhood: normalizeNeighbourhood(raw),
 		neighbourhoodSlug: text(raw.neighbourhood_slug),
 		lat,
 		lng,
@@ -1292,8 +1390,10 @@ const AMENITIES: Record<string, [string, string]> = {
 };
 
 export function amenityLabel(amenity: string, locale: Locale): string {
-	const row = AMENITIES[amenity.trim().toLowerCase()];
-	return row ? row[locale === "es" ? 1 : 0] : amenity;
+	const value = amenity.trim();
+	const lower = value.toLowerCase();
+	const row = AMENITIES[lower] ?? AMENITIES[lower.replace(/_/g, " ")];
+	return row ? row[locale === "es" ? 1 : 0] : value.replace(/_/g, " ");
 }
 
 const POI_CATEGORIES: Record<string, [string, string]> = {

@@ -1,0 +1,2 @@
+actual local projection (127.0.0.1:4390): rows=286, Tulum=145 (priced stale FX=14, priced fresh FX=61), no-coords=31, no-size=86, FX stale=true
+test-atlas-explore-model: 481 assertions passed

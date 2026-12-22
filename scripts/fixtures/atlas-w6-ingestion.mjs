@@ -191,6 +191,14 @@ function daysAgoDate(days) {
 const JADE_SHARED = sharedFacts({
 	source_id: "jade",
 	place_id: "place-tulum-001",
+	// Contract sourced facts: snake_case amenities (including an unknown preset), the
+	// date-ordered price_history array with one range point, and price_per_sqm.
+	amenities: ["pool", "gym", "roof_garden", "pet_friendly", "rooftop_bar"],
+	price_history: [
+		{ date: "2026-04-24", price: 240000, priceMax: null, currency: "USD" },
+		{ date: "2026-12-15", price: 250000, priceMax: 420000, currency: "USD" },
+	],
+	price_per_sqm: { currency: "USD", indicative: true, values: { price_1_bed: 2400 } },
 	cover: coverMedia("jade-facade-cover.webp", "Jade front facade"),
 	cover_meta: coverMeta({
 		storageKey: "jade-facade-cover.webp",
@@ -499,6 +507,18 @@ export function createW6IngestionFixture() {
 		freshness_as_of: "2026-12-14T11:15:06Z",
 		source_id: "legacy-row",
 		updated_from_source_at: "2026-12-14T11:15:06Z",
+		// Legacy wrapper shape kept byte-for-byte by the adapter.
+		price_history: {
+			points: 2,
+			first_at: "2026-01-10",
+			last_at: "2026-12-01",
+			change_pct: 12.5,
+			clear_change: true,
+			history: [
+				{ date: "2026-01-10", currency: "USD", price_min: 177777.78, price_range: "USD 177,778" },
+				{ date: "2026-12-01", currency: "USD", price_min: 200000, price_range: "USD 200,000" },
+			],
+		},
 	});
 
 	// 10. Phase-0 schema defaults on a legacy projection row: source/revision stay null while
