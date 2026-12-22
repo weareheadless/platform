@@ -12,6 +12,10 @@
  *   node scripts/test-atlas-w6-adapter.mjs
  */
 import assert from "node:assert/strict";
+import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
+import { createRequire } from "node:module";
 
 globalThis.__WH_CONTENT_CONTRACT__ = "content-v2";
 
@@ -25,6 +29,25 @@ const sitemap = await import("../front/src/utils/sitemap.ts");
 const resolve = await import("../front/src/designs/atlas/resolve.ts");
 const worldExtent = await import("../front/src/designs/atlas/lib/world-extent.ts");
 const explore = await import("../front/src/designs/atlas/lib/atlas-explore-model.ts");
+// explore-page.ts uses bundler-style extensionless imports, so bundle it (and explore-rail)
+// with the front's own esbuild for this Node test, exactly like test-atlas-listing-media.
+const here = dirname(fileURLToPath(import.meta.url));
+const front = join(here, "..", "front");
+const require = createRequire(join(front, "package.json"));
+const { build } = require("esbuild");
+const cacheDir = join(here, "..", ".cache");
+mkdirSync(cacheDir, { recursive: true });
+const work = mkdtempSync(join(cacheDir, "atlas-w6-adapter-"));
+const bundleEntry = join(work, "entry.ts");
+writeFileSync(bundleEntry, `
+export { buildExploreView } from ${JSON.stringify(join(front, "src/designs/atlas/lib/explore-page.ts"))};
+export { railRowHtml } from ${JSON.stringify(join(front, "src/designs/atlas/lib/explore-rail.ts"))};
+`);
+const bundleOut = join(work, "explore.mjs");
+await build({ entryPoints: [bundleEntry], bundle: true, platform: "node", format: "esm", outfile: bundleOut, logLevel: "error" });
+const { buildExploreView, railRowHtml: railRowHtmlBundle } = await import(pathToFileURL(bundleOut).href);
+const explorePage = { buildExploreView };
+const exploreRail = { railRowHtml: railRowHtmlBundle };
 
 const ENGINE = Symbol.for("weareheadless:engine");
 let assertions = 0;
@@ -91,6 +114,46 @@ const site = { locales: ["en", "es"], defaultLocale: "en" };
 	eq([listing.financingPlan, listing.unitTypes, listing.totalUnits, listing.developer], ["Pagos 30-30-40", "1, 2 & 3 Bedrooms", 42, "Fixture Developer"]);
 	eq(listing.types, ["condo"]);
 	eq(listing.updatedAt, "2026-12-20T18:00:00Z");
+
+	// Three-facts contract: confidence, sales progress and price position parse under their
+	// stored camelCase keys; null stays null until the source sends them.
+	eq(listing.confidence, {
+		level: "high",
+		reasons: ["two developer price sheets agree", "unit inventory dated 2026-12-15"],
+		reasonsEs: ["dos hojas de precios del desarrollador coinciden", "inventario de unidades fechado 2026-12-15"],
+		sourcesNewest: "2026-12-15T18:00:00Z",
+	});
+	eq(listing.salesProgress, {
+		soldShare: 0.5,
+		unitsPrinted: 42,
+		sold: 21,
+		asOf: "2026-12-15",
+		stale: false,
+		change: { fromShare: 0.357, soldDelta: 6, shareDeltaPts: 14.3, months: 3 },
+		changeNullReason: null,
+	});
+	eq(listing.pricePosition, {
+		types: {
+			"1_bed": { value: 2400, currency: "USD", statedValue: 2400, statedCurrency: "USD", rateAsOf: "2026-12-15", townMedian: 2100, ratio: 1.143, cohortSize: 18, indicative: true },
+			"3_bed": { value: 3100, currency: "USD", statedValue: null, statedCurrency: null, rateAsOf: null, townMedian: 2900, ratio: 1.069, cohortSize: 9, indicative: false },
+		},
+	});
+	// Stored JSON columns may arrive encoded as strings; the adapter tolerates both.
+	{
+		const encoded = model.normalizeListing({
+			...raw.data,
+			confidence: JSON.stringify(raw.data.confidence),
+			sales_progress: JSON.stringify(raw.data.sales_progress),
+			price_position: JSON.stringify(raw.data.price_position),
+		}, "jade-json-strings", true, "en", NOW);
+		eq(encoded.confidence, listing.confidence, "stringified confidence JSON parses to the same fact");
+		eq(encoded.salesProgress, listing.salesProgress, "stringified sales_progress JSON parses to the same fact");
+		eq(encoded.pricePosition, listing.pricePosition, "stringified price_position JSON parses to the same fact");
+	}
+	// Invalid/missing required pieces never invent a fact; they normalize to null.
+	eq(model.normalizeListing({ ...raw.data, confidence: { level: "certain", reasons: [], reasonsEs: [], sourcesNewest: "2026-12-15T18:00:00Z" } }, "bad-confidence", true, "en", NOW).confidence, null, "unknown confidence level is ignored");
+	eq(model.normalizeListing({ ...raw.data, sales_progress: { ...raw.data.sales_progress, sold: 99 } }, "bad-sales", true, "en", NOW).salesProgress, null, "sold greater than unitsPrinted is ignored");
+	eq(model.normalizeListing({ ...raw.data, price_position: { types: { bad: { value: 0, currency: "USD", townMedian: 2000, ratio: 1, cohortSize: 8, indicative: true } } } }, "bad-position", true, "en", NOW).pricePosition, null, "invalid price-position entries normalize to null");
 	// Freshness: max(price_sheet_date_max, qualifying construction) only. first_seen (newer) and
 	// updated_from_source_at (newer) never advance activity.
 	eq(listing.lastActivityAt, "2026-12-15");
@@ -378,6 +441,7 @@ const site = { locales: ["en", "es"], defaultLocale: "en" };
 	eq(nulls.notices, []);
 	eq(nulls.freshness, "unknown");
 	ok(!nulls.held && !nulls.withdrawn, "nulls row has a valid cover and stays listed");
+	eq([nulls.confidence, nulls.salesProgress, nulls.pricePosition], [null, null, null], "all three new facts stay null when the source sent none");
 
 	const deprecated = model.normalizeListing({
 		...rawRow("nulls", "en").data,
@@ -430,9 +494,16 @@ const site = { locales: ["en", "es"], defaultLocale: "en" };
 {
 	const en = await data.bundle("en");
 	const slugs = new Set(en.listings.map((row) => row.slug));
-	for (const present of ["jade", "legacy-row", "legacy-defaults", "stale-stored", "camera-only", "first-seen-only", "full-timestamps", "precision-place", "precision-exact", "precision-none", "out-of-extent", "sold-out", "delivered", "nulls"]) {
+	for (const present of ["jade", "legacy-row", "legacy-defaults", "stale-stored", "camera-only", "first-seen-only", "full-timestamps", "precision-place", "precision-exact", "precision-none", "out-of-extent", "sold-out", "delivered", "nulls", "facts-medium", "facts-low"]) {
 		ok(slugs.has(present), `EN bundle includes ${present}`);
 	}
+	const nullsBundleRow = en.listings.find((row) => row.slug === "nulls");
+	eq([nullsBundleRow?.confidence, nullsBundleRow?.salesProgress, nullsBundleRow?.pricePosition], [null, null, null], "bundle publishes the all-null-facts row with no invented facts");
+	eq(en.listings.find((row) => row.slug === "facts-medium")?.confidence?.level, "medium");
+	eq(en.listings.find((row) => row.slug === "facts-low")?.confidence?.level, "low");
+	// No front-side hold depends on the three facts: only a missing eligible cover withholds a contract row.
+	eq(model.normalizeListing({ ...rawRow("facts-medium", "en").data, cover: null, cover_meta: null, gallery: [] }, "facts-no-cover", true, "en", NOW).held, true, "contract row without a cover is still held regardless of facts");
+	eq(model.normalizeListing({ ...rawRow("nulls", "en").data, confidence: null, sales_progress: null, price_position: null }, "facts-all-null", true, "en", NOW).held, false, "contract row with a cover and all facts null is not held");
 	for (const absent of ["held-nophoto", "held-badcover", "withdrawn-listing", "withdrawn-notown", "withdrawn-replacement", "withdrawn-retained", "legacy-withdrawn"]) {
 		ok(!slugs.has(absent), `EN bundle excludes held/withdrawn ${absent}`);
 	}
@@ -479,6 +550,7 @@ const site = { locales: ["en", "es"], defaultLocale: "en" };
 	const rows = await sitemap.collectionSitemapData("listings", site);
 	const slugs = new Set(rows.rows.map((row) => row.slug));
 	ok(slugs.has("jade") && slugs.has("jade-es") && slugs.has("legacy-row") && slugs.has("legacy-defaults") && slugs.has("sold-out") && slugs.has("delivered"), "sitemap keeps published, legacy and non-withdrawn availability rows");
+	for (const present of ["facts-medium", "facts-low", "nulls"]) ok(slugs.has(present), `sitemap keeps missing/partial-facts row ${present}`);
 	for (const absent of ["held-nophoto", "held-badcover", "withdrawn-listing", "withdrawn-listing-es", "withdrawn-notown", "withdrawn-replacement", "withdrawn-retained", "legacy-withdrawn"]) {
 		ok(!slugs.has(absent), `sitemap excludes ${absent}`);
 	}
@@ -515,6 +587,12 @@ const site = { locales: ["en", "es"], defaultLocale: "en" };
 	ok(legacyDefaults && "listing" in legacyDefaults && legacyDefaults.listing.slug === "legacy-defaults" && !legacyDefaults.listing.held, "legacy defaults listing direct detail stays visible (200), not held");
 	const legacyWithdrawn = await data.listing("legacy-withdrawn", "en");
 	ok(legacyWithdrawn && "withdrawn" in legacyWithdrawn && legacyWithdrawn.withdrawn === true, "legacy withdrawn true direct lookup returns withdrawn tombstone");
+	for (const slug of ["facts-medium", "facts-low", "nulls"]) {
+		const own = await data.listing(slug, "en");
+		ok(own && "listing" in own && own.listing.slug === slug && !own.listing.held, `${slug} direct detail stays published with its facts or nulls`);
+		const route = await resolve.resolveRoute({ page: "Listing", params: { slug }, path: `/listings/${slug}`, locale: "en", url: new URL(`https://example.test/listings/${slug}`), site });
+		ok(route && "listing" in route && route.listing.slug === slug, `${slug} resolves through the listing route`);
+	}
 }
 
 // 9. Detail panel + rendered HTML (EN and ES): mapped facts, hidden nulls, no evidence leakage.
@@ -598,4 +676,179 @@ const site = { locales: ["en", "es"], defaultLocale: "en" };
 	eq(built.notices, []);
 }
 
+// 12. Three-facts contract: confidence, salesProgress and pricePosition normalize, render on
+// detail in page locale, omit nulls cleanly, never hold a listing for missing facts, and stay
+// out of world/dashboard/compare.
+{
+	const raw = rawRow("jade", "en");
+	const listing = model.normalizeListing(raw.data, "jade", true, "en", NOW);
+	eq(listing.confidence, {
+		level: "high",
+		reasons: ["two developer price sheets agree", "unit inventory dated 2026-12-15"],
+		reasonsEs: ["dos hojas de precios del desarrollador coinciden", "inventario de unidades fechado 2026-12-15"],
+		sourcesNewest: "2026-12-15T18:00:00Z",
+	}, "confidence fact normalizes all four wire fields");
+	eq(listing.salesProgress, {
+		soldShare: 0.5,
+		unitsPrinted: 42,
+		sold: 21,
+		asOf: "2026-12-15",
+		stale: false,
+		change: { fromShare: 0.357, soldDelta: 6, shareDeltaPts: 14.3, months: 3 },
+		changeNullReason: null,
+	}, "salesProgress fact normalizes totals, date and non-null change");
+	eq(listing.pricePosition, {
+		types: {
+			"1_bed": { value: 2400, currency: "USD", statedValue: 2400, statedCurrency: "USD", rateAsOf: "2026-12-15", townMedian: 2100, ratio: 1.143, cohortSize: 18, indicative: true },
+			"3_bed": { value: 3100, currency: "USD", statedValue: null, statedCurrency: null, rateAsOf: null, townMedian: 2900, ratio: 1.069, cohortSize: 9, indicative: false },
+		},
+	}, "pricePosition fact normalizes every unit type, optional stated fields and indicative flags");
+	// JSON-column string tolerance (D1 can hand back a JSON string) and absent/null all stay null.
+	const asStrings = model.normalizeListing({
+		...raw.data,
+		confidence: JSON.stringify(raw.data.confidence),
+		sales_progress: JSON.stringify(raw.data.sales_progress),
+		price_position: JSON.stringify(raw.data.price_position),
+	}, "jade-strings", true, "en", NOW);
+	eq([asStrings.confidence?.level, asStrings.salesProgress?.sold, asStrings.pricePosition?.types["1_bed"].cohortSize], ["high", 21, 18], "JSON-encoded fact columns normalize identically");
+	const mediumRaw = rawRow("facts-medium", "en");
+	const medium = model.normalizeListing(mediumRaw.data, mediumRaw.slug, true, "en", NOW);
+	eq([medium.confidence?.level, medium.salesProgress?.change, medium.salesProgress?.changeNullReason], ["medium", null, "no earlier count"], "medium row normalizes null change and its reason");
+	eq([medium.pricePosition?.types.studio?.indicative, medium.pricePosition?.types.studio?.cohortSize], [false, 6]);
+	const lowRaw = rawRow("facts-low", "en");
+	const low = model.normalizeListing(lowRaw.data, lowRaw.slug, true, "en", NOW);
+	eq([low.confidence?.level, low.salesProgress, low.pricePosition], ["low", null, null], "low row normalizes its single fact and omits absent sales/pricePosition");
+	const nulls = model.normalizeListing(rawRow("nulls", "en").data, "nulls", true, "en", NOW);
+	eq([nulls.confidence, nulls.salesProgress, nulls.pricePosition], [null, null, null], "all-null facts row normalizes every fact to null");
+	// Invalid shapes never invent facts.
+	const invalid = model.normalizeListing({
+		...rawRow("nulls", "en").data,
+		confidence: { level: "certain", reasons: ["x"], reasonsEs: ["x"], sourcesNewest: "2026-12-15T00:00:00Z" },
+		sales_progress: { soldShare: 1.5, unitsPrinted: 10, sold: 2, asOf: "2026-12-15", change: null },
+		price_position: { types: { studio: { value: -1, currency: "USD", townMedian: 2000, ratio: 1, cohortSize: 6, indicative: true } } },
+	}, "invalid-facts", true, "en", NOW);
+	eq([invalid.confidence, invalid.salesProgress, invalid.pricePosition], [null, null, null], "invalid fact shapes normalize to null (nothing rendered)");
+
+	const tEn = copyModule.copy("en");
+	const tEs = copyModule.copy("es");
+	const display = (item, locale) => {
+		const t = locale === "es" ? tEs : tEn;
+		const built = detail.buildListingDetail({
+			listing: item, locale, units: locale === "es" ? "mxn" : "usd", fx: null, t, townMedianUsd: null, signals: [],
+			origin: "https://example.test", detailHref: locale === "es" ? `/es/listings/${item.slug}` : `/listings/${item.slug}`,
+			backHref: locale === "es" ? "/es/explore" : "/explore",
+		});
+		return { built, html: detailHtml.renderListingDetail(built, detail.detailStrings(locale, t, copyModule.locationPrecisionNote(t))) };
+	};
+
+	const en = display(listing, "en");
+	eq(en.built.confidence, { level: "high", label: "High confidence", reasons: ["two developer price sheets agree", "unit inventory dated 2026-12-15"], sourcesNewest: "15 Dec 2026" }, "EN detail confidence uses EN reasons and formats sourcesNewest as a date");
+	eq(en.built.salesProgress, { line: "50% sold (21/42) · as of 15 Dec 2026", change: en.built.salesProgress?.change ?? null, stale: false, asOf: "2026-12-15" }, "EN sales progress line has the exact sold/units/date wording");
+	ok((en.built.salesProgress?.change ?? "").includes("+14.3") && (en.built.salesProgress?.change ?? "").includes("+6") && (en.built.salesProgress?.change ?? "").includes("35.7") && (en.built.salesProgress?.change ?? "").includes("Over 3 months"), "EN change line formats all four change fields");
+	eq(en.built.pricePosition?.rows.map((row) => [row.unitType, row.label, row.value, row.line, row.indicative]), [
+		["1_bed", "1 bed", "USD 2,400/m²", "price/m² vs Tulum median, n=18", true],
+		["3_bed", "3 bed", "USD 3,100/m²", "price/m² vs Tulum median, n=9", false],
+	], "EN price position rows show unit type, value, exact median/cohort line and indicative flag");
+	ok(en.html.includes('data-detail-confidence') && en.html.includes('data-confidence-badge') && en.html.includes("High confidence") && en.html.includes("two developer price sheets agree") && en.html.includes("15 Dec 2026"), "EN detail HTML renders confidence badge, reasons and date");
+	ok(!en.html.includes("dos hojas de precios"), "EN detail never shows the Spanish reasons");
+	ok(en.html.includes('data-detail-sales-progress') && en.html.includes('data-sales-progress-line') && en.html.includes("50% sold (21/42) · as of 15 Dec 2026") && en.html.includes('data-sales-progress-change'), "EN detail HTML renders sales progress and its change line");
+	ok(en.html.includes('data-detail-price-position') && en.html.includes("price/m² vs Tulum median, n=18") && en.html.includes("price/m² vs Tulum median, n=9"), "EN detail HTML renders price position lines");
+	ok(en.html.includes('data-price-position-type="1_bed" data-indicative="true"') && en.html.includes('data-price-position-type="3_bed" data-indicative="false"'), "price position marks per-type indicative state");
+	ok((en.html.match(/data-price-position-indicative/g) ?? []).length === 1, "only the indicative price-position row carries the visible indicative marker");
+	ok(!/data-price-position-type="3_bed"[\s\S]*?Indicative/.test(en.html.split('data-price-position-type="3_bed"')[1]?.split("</div>")[0] ?? ""), "non-indicative price-position row has no Indicative text");
+	ok(!en.built.facts.some((fact) => /confidence|sales-progress|price-position/i.test(fact.key)), "three facts stay outside the shared facts list (compare/world/dashboard cannot leak them)");
+
+	const esRaw = rawRow("jade", "es");
+	const esListing = model.normalizeListing(esRaw.data, esRaw.slug, true, "es", NOW);
+	const es = display(esListing, "es");
+	eq(es.built.confidence, { level: "high", label: "Confianza alta", reasons: ["dos hojas de precios del desarrollador coinciden", "inventario de unidades fechado 2026-12-15"], sourcesNewest: "15 dic 2026" }, "ES detail confidence uses reasonsEs and ES date, never an English fallback");
+	eq(es.built.salesProgress?.line, "50% vendido (21/42) · al 15 dic 2026");
+	eq(es.built.pricePosition?.rows.map((row) => row.line), ["precio/m² vs mediana de Tulum, n=18", "precio/m² vs mediana de Tulum, n=9"]);
+	ok(es.html.includes("Confianza alta") && es.html.includes("dos hojas de precios del desarrollador coinciden") && es.html.includes("15 dic 2026"), "ES detail HTML renders Spanish confidence reasons and date");
+	ok(!/two developer price sheets agree|High confidence|price\/m² vs Tulum median|sold \(/.test(es.html), "ES detail never falls back to English confidence, sales-progress or price-position wording");
+	ok(es.html.includes("Indicativo") && (es.html.match(/data-price-position-indicative/g) ?? []).length === 1, "ES indicative marker appears only on the indicative row");
+
+	const mediumDisplay = display(medium, "en");
+	eq(mediumDisplay.built.confidence?.label, "Medium confidence");
+	eq(mediumDisplay.built.salesProgress?.line, "25% sold (3/12) · as of 1 Dec 2026");
+	eq(mediumDisplay.built.salesProgress?.change, null, "null change produces no change line");
+	ok(mediumDisplay.html.includes('data-detail-sales-progress') && !mediumDisplay.html.includes('data-sales-progress-change') && !mediumDisplay.html.includes("no earlier count"), "null change renders only the progress line and never the changeNullReason");
+	ok(mediumDisplay.html.includes("price/m² vs Tulum median, n=6") && !mediumDisplay.html.includes("data-price-position-indicative") && !/\bIndicative\b/.test(mediumDisplay.html), "indicative false renders no indicative marker");
+	const lowDisplay = display(low, "en");
+	eq(lowDisplay.built.confidence?.label, "Low confidence");
+	ok(lowDisplay.html.includes('data-detail-confidence') && lowDisplay.html.includes("Low confidence") && !lowDisplay.html.includes('data-detail-sales-progress') && !lowDisplay.html.includes('data-detail-price-position'), "low row renders its badge and omits null sales/price-position facts");
+	const nullsDisplay = display(nulls, "en");
+	eq([nullsDisplay.built.confidence, nullsDisplay.built.salesProgress, nullsDisplay.built.pricePosition], [null, null, null]);
+	ok(!nullsDisplay.html.includes("data-detail-confidence") && !nullsDisplay.html.includes("data-detail-sales-progress") && !nullsDisplay.html.includes("data-detail-price-position") && !nullsDisplay.html.includes("data-confidence-badge") && !/Data confidence|Sales progress|Price position|price\/m²|% sold/.test(nullsDisplay.html), "all-null row renders nothing for the three facts");
+
+	// Photo-only hold: missing facts never withhold; missing cover still does.
+	ok(!nulls.held && !medium.held && !low.held, "listings with null or present facts publish (held is photo-only)");
+	const noCoverFacts = model.normalizeListing({ ...mediumRaw.data, cover: null, cover_meta: null }, "facts-no-cover", true, "en", NOW);
+	ok(noCoverFacts.held, "a contract row with facts but no eligible marketing cover is still held");
+	const enBundle = await data.bundle("en");
+	const bundleSlugs = new Set(enBundle.listings.map((row) => row.slug));
+	ok(bundleSlugs.has("nulls") && bundleSlugs.has("facts-medium") && bundleSlugs.has("facts-low") && bundleSlugs.has("jade"), "bundle publishes rows with high/medium/low and all-null facts");
+	const sitemapRows = await sitemap.collectionSitemapData("listings", site);
+	const sitemapSlugs = new Set(sitemapRows.rows.map((row) => row.slug));
+	ok(sitemapSlugs.has("nulls") && sitemapSlugs.has("facts-medium") && sitemapSlugs.has("facts-low"), "sitemap includes rows with all-null facts and every confidence level");
+	const nullsDetail = await data.listing("nulls", "en");
+	ok(nullsDetail && "listing" in nullsDetail && nullsDetail.listing.slug === "nulls" && nullsDetail.listing.confidence === null, "all-null facts row has a normal 200 detail entry");
+	const nullsRoute = await resolve.resolveRoute({ page: "Listing", params: { slug: "nulls" }, path: "/listings/nulls", locale: "en", url: new URL("https://example.test/listings/nulls"), site });
+	ok(nullsRoute && !("withdrawn" in nullsRoute), "all-null facts row resolves as a normal listing route");
+
+	// Explore: browse rows/rail/subject carry confidence; world/dashboard/compare stay clean.
+	const view = explorePage.buildExploreView({
+		bundle: enBundle,
+		locale: "en",
+		units: "usd",
+		params: new URLSearchParams("city=tulum&sort=newest"),
+		pathname: "/explore",
+		origin: "https://example.test",
+		pageSize: 48,
+	});
+	const rowOf = (slug) => view.rows.find((row) => row.slug === slug);
+	eq(rowOf("jade")?.confidence, { level: "high", label: "High confidence" });
+	eq(rowOf("facts-medium")?.confidence, { level: "medium", label: "Medium confidence" });
+	eq(rowOf("facts-low")?.confidence, { level: "low", label: "Low confidence" });
+	eq(rowOf("nulls")?.confidence, null, "all-null row has no browse badge");
+	eq(view.payload.homes.jade?.confidence, { level: "high", label: "High confidence" });
+	const railJade = [...view.payload.rail.ranked, ...view.payload.rail.unranked].find((row) => row.slug === "jade");
+	const railNulls = [...view.payload.rail.ranked, ...view.payload.rail.unranked].find((row) => row.slug === "nulls");
+	eq(railJade?.confidence, { level: "high", label: "High confidence" });
+	eq(railNulls?.confidence, null);
+	const railJadeHtml = exploreRail.railRowHtml(railJade, "en", null);
+	const railNullsHtml = exploreRail.railRowHtml(railNulls, "en", null);
+	ok(railJadeHtml.includes('data-confidence-badge') && railJadeHtml.includes("High confidence") && !railNullsHtml.includes('data-confidence-badge'), "rail rows show the confidence badge only when present");
+	const sideJadeHtml = detailHtml.renderListingDetail(view.payload.details.jade, view.payload.detailStrings);
+	const sideNullsHtml = detailHtml.renderListingDetail(view.payload.details.nulls, view.payload.detailStrings);
+	ok(sideJadeHtml.includes('data-detail-confidence') && sideJadeHtml.includes("price/m² vs Tulum median, n=18") && sideJadeHtml.includes("50% sold (21/42) · as of 15 Dec 2026"), "Explore side-panel detail renders the three facts");
+	ok(!/data-detail-confidence|data-detail-sales-progress|data-detail-price-position|price\/m²|% sold/.test(sideNullsHtml), "Explore side-panel detail renders all-null facts cleanly");
+	const clean = JSON.stringify({
+		worldListings: view.payload.worldListings,
+		dashboard: view.dashboard.rows,
+		latestHomes: view.payload.latestHomes,
+		compareHomes: view.payload.compareHomes,
+	});
+	for (const forbidden of ["pricePosition", "salesProgress", "price/m²", "Sales progress", "Price position"]) {
+		ok(!clean.includes(forbidden), `world/dashboard/compare payload never includes ${forbidden}`);
+	}
+	ok(!JSON.stringify(view.payload.worldListings).includes("confidence"), "world listings carry no confidence fact");
+	// ES Explore: localized badge label and reasons for the ES row.
+	const esBundle = await data.bundle("es");
+	const esView = explorePage.buildExploreView({
+		bundle: esBundle,
+		locale: "es",
+		units: "mxn",
+		params: new URLSearchParams("city=tulum&sort=newest&dev=jade-es"),
+		pathname: "/es/explore",
+		origin: "https://example.test",
+		pageSize: 48,
+	});
+	eq(esView.rows.find((row) => row.slug === "jade-es")?.confidence, { level: "high", label: "Confianza alta" });
+	eq(esView.payload.homes["jade-es"]?.confidence, { level: "high", label: "Confianza alta" });
+	eq(esView.payload.details["jade-es"]?.confidence?.reasons, ["dos hojas de precios del desarrollador coinciden", "inventario de unidades fechado 2026-12-15"]);
+	ok(esView.selectedDetailHtml?.includes("Confianza alta") && esView.selectedDetailHtml?.includes("50% vendido (21/42) · al 15 dic 2026") && !/two developer price sheets/.test(esView.selectedDetailHtml ?? ""), "ES Explore side-panel detail uses localized ES facts and no English reasons");
+}
+
+rmSync(work, { recursive: true, force: true });
 console.log(`test-atlas-w6-adapter: ${assertions} assertions passed`);

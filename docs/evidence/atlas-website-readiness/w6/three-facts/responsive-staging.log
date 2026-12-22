@@ -1,0 +1,435 @@
+ok   desktop-1280x800 /explore?town=tulum&sort=name: 200, one h1, lang en (status=200 h1=1 lang=en)
+ok   desktop-1280x800 /explore?town=tulum&sort=name: no horizontal overflow (overflow=0 scrollWidth=1280)
+ok   desktop-1280x800 /explore?town=tulum&sort=name: no clipped controls ([])
+ok   desktop-1280x800 /explore?town=tulum&sort=name: SSR rows present (rows=12 total=145)
+ok   desktop-1280x800 /explore?town=tulum&sort=name: desktop hides the phone sheet toggle
+ok   desktop-1280x800 /explore?town=tulum&sort=name: no page errors
+ok   desktop-1280x800 /es/explore?town=tulum&dev=muwan&sort=name: 200, one h1, lang es (status=200 h1=1 lang=es)
+ok   desktop-1280x800 /es/explore?town=tulum&dev=muwan&sort=name: no horizontal overflow (overflow=0 scrollWidth=1280)
+ok   desktop-1280x800 /es/explore?town=tulum&dev=muwan&sort=name: no clipped controls ([])
+ok   desktop-1280x800 /es/explore?town=tulum&dev=muwan&sort=name: SSR rows present (rows=12 total=145)
+ok   desktop-1280x800 /es/explore?town=tulum&dev=muwan&sort=name: desktop hides the phone sheet toggle
+ok   desktop-1280x800 /es/explore?town=tulum&dev=muwan&sort=name: no page errors
+ok   desktop-1280x800 /explore?city=tulum: 200, one h1, lang en (status=200 h1=1 lang=en)
+ok   desktop-1280x800 /explore?city=tulum: no horizontal overflow (overflow=0 scrollWidth=1280)
+ok   desktop-1280x800 /explore?city=tulum: no clipped controls ([])
+ok   desktop-1280x800 /explore?city=tulum: SSR rows present (rows=12 total=145)
+ok   desktop-1280x800 /explore?city=tulum: desktop hides the phone sheet toggle
+ok   desktop-1280x800 /explore?city=tulum: no page errors
+ok   desktop-1280x800 /explore: 200, one h1, lang en (status=200 h1=1 lang=en)
+ok   desktop-1280x800 /explore: no horizontal overflow (overflow=0 scrollWidth=1280)
+ok   desktop-1280x800 /explore: no clipped controls ([])
+ok   desktop-1280x800 /explore: no page errors
+ok   desktop-1280x800 /es/explore: 200, one h1, lang es (status=200 h1=1 lang=es)
+ok   desktop-1280x800 /es/explore: no horizontal overflow (overflow=0 scrollWidth=1280)
+ok   desktop-1280x800 /es/explore: no clipped controls ([])
+ok   desktop-1280x800 /es/explore: no page errors
+ok   desktop-1280x800 /explore?town=tulum&neighbourhood=Aldea%20Zama&sort=name&page=1: 200, one h1, lang en (status=200 h1=1 lang=en)
+ok   desktop-1280x800 /explore?town=tulum&neighbourhood=Aldea%20Zama&sort=name&page=1: no horizontal overflow (overflow=0 scrollWidth=1280)
+ok   desktop-1280x800 /explore?town=tulum&neighbourhood=Aldea%20Zama&sort=name&page=1: no clipped controls ([])
+ok   desktop-1280x800 /explore?town=tulum&neighbourhood=Aldea%20Zama&sort=name&page=1: SSR rows present (rows=12 total=20)
+ok   desktop-1280x800 /explore?town=tulum&neighbourhood=Aldea%20Zama&sort=name&page=1: desktop hides the phone sheet toggle
+ok   desktop-1280x800 /explore?town=tulum&neighbourhood=Aldea%20Zama&sort=name&page=1: no page errors
+ok   phone-390x844 /explore?town=tulum&sort=name: 200, one h1, lang en (status=200 h1=1 lang=en)
+ok   phone-390x844 /explore?town=tulum&sort=name: no horizontal overflow (overflow=0 scrollWidth=390)
+ok   phone-390x844 /explore?town=tulum&sort=name: no clipped controls ([])
+ok   phone-390x844 /explore?town=tulum&sort=name: SSR rows present (rows=12 total=145)
+ok   phone-390x844 /explore?town=tulum&sort=name: phone/tablet sheet toggle exposed and expanded ({"hidden":false,"visible":true,"expanded":"true","controls":"ce-sheet-body","rect":{"y":445,"h":50,"w":390}})
+ok   phone-390x844 /explore?town=tulum&sort=name: sheet toggle touch target >= 40px (h=50)
+ok   phone-390x844 /explore?town=tulum&sort=name: local buttons/selects >= 30px touch targets ([])
+ok   phone-390x844 /explore?town=tulum&sort=name: handle click opens the full sheet ({"snap":"full","toggle":{"hidden":false,"visible":true,"expanded":"true","controls":"ce-sheet-body","rect":{"y":236,"h":50,"w":390}}})
+ok   phone-390x844 /explore?town=tulum&sort=name: focus stays on sheet toggle after full snap
+ok   phone-390x844 /explore?town=tulum&sort=name: no overflow/clipping at full (overflow=0)
+ok   phone-390x844 /explore?town=tulum&sort=name: full snap leaves stage height unchanged (no camera resize) ({"top":44,"h":800,"bottom":844} -> {"top":44,"h":800,"bottom":844})
+ok   phone-390x844 /explore?town=tulum&sort=name: keyboard Space cycles full → peek (sheet hidden) ({"snap":"peek","toggle":{"hidden":false,"visible":true,"expanded":"false","controls":"ce-sheet-body","rect":{"y":93,"h":50,"w":390}},"body":{"hidden":true,"visible":false}})
+ok   phone-390x844 /explore?town=tulum&sort=name: no overflow/clipping at peek (overflow=0)
+ok   phone-390x844 /explore?town=tulum&sort=name: peek leaves stage height unchanged (no camera resize) ({"top":44,"h":800,"bottom":844} -> {"top":44,"h":800,"bottom":844})
+ok   phone-390x844 /explore?town=tulum&sort=name: keyboard Enter cycles peek → half ({"snap":"half","toggle":{"hidden":false,"visible":true,"expanded":"true","controls":"ce-sheet-body","rect":{"y":196,"h":50,"w":390}},"body":{"hidden":false,"visible":true}})
+ok   phone-390x844 /explore?town=tulum&sort=name: no page errors
+ok   phone-390x844 /es/explore?town=tulum&dev=muwan&sort=name: 200, one h1, lang es (status=200 h1=1 lang=es)
+ok   phone-390x844 /es/explore?town=tulum&dev=muwan&sort=name: no horizontal overflow (overflow=0 scrollWidth=390)
+ok   phone-390x844 /es/explore?town=tulum&dev=muwan&sort=name: no clipped controls ([])
+ok   phone-390x844 /es/explore?town=tulum&dev=muwan&sort=name: SSR rows present (rows=12 total=145)
+ok   phone-390x844 /es/explore?town=tulum&dev=muwan&sort=name: phone/tablet sheet toggle exposed and expanded ({"hidden":false,"visible":true,"expanded":"true","controls":"ce-sheet-body","rect":{"y":445,"h":50,"w":390}})
+ok   phone-390x844 /es/explore?town=tulum&dev=muwan&sort=name: sheet toggle touch target >= 40px (h=50)
+ok   phone-390x844 /es/explore?town=tulum&dev=muwan&sort=name: local buttons/selects >= 30px touch targets ([])
+ok   phone-390x844 /es/explore?town=tulum&dev=muwan&sort=name: handle click opens the full sheet ({"snap":"full","toggle":{"hidden":false,"visible":true,"expanded":"true","controls":"ce-sheet-body","rect":{"y":445,"h":50,"w":390}}})
+ok   phone-390x844 /es/explore?town=tulum&dev=muwan&sort=name: focus stays on sheet toggle after full snap
+ok   phone-390x844 /es/explore?town=tulum&dev=muwan&sort=name: no overflow/clipping at full (overflow=0)
+ok   phone-390x844 /es/explore?town=tulum&dev=muwan&sort=name: full snap leaves stage height unchanged (no camera resize) ({"top":44,"h":800,"bottom":844} -> {"top":44,"h":800,"bottom":844})
+ok   phone-390x844 /es/explore?town=tulum&dev=muwan&sort=name: keyboard Space cycles full → peek (sheet hidden) ({"snap":"peek","toggle":{"hidden":false,"visible":true,"expanded":"false","controls":"ce-sheet-body","rect":{"y":445,"h":50,"w":390}},"body":{"hidden":true,"visible":false}})
+ok   phone-390x844 /es/explore?town=tulum&dev=muwan&sort=name: no overflow/clipping at peek (overflow=0)
+ok   phone-390x844 /es/explore?town=tulum&dev=muwan&sort=name: peek leaves stage height unchanged (no camera resize) ({"top":44,"h":800,"bottom":844} -> {"top":44,"h":800,"bottom":844})
+ok   phone-390x844 /es/explore?town=tulum&dev=muwan&sort=name: keyboard Enter cycles peek → half ({"snap":"half","toggle":{"hidden":false,"visible":true,"expanded":"true","controls":"ce-sheet-body","rect":{"y":445,"h":50,"w":390}},"body":{"hidden":false,"visible":true}})
+ok   phone-390x844 /es/explore?town=tulum&dev=muwan&sort=name: no page errors
+ok   phone-390x844 /explore?city=tulum: 200, one h1, lang en (status=200 h1=1 lang=en)
+ok   phone-390x844 /explore?city=tulum: no horizontal overflow (overflow=0 scrollWidth=390)
+ok   phone-390x844 /explore?city=tulum: no clipped controls ([])
+ok   phone-390x844 /explore?city=tulum: SSR rows present (rows=12 total=145)
+ok   phone-390x844 /explore?city=tulum: phone/tablet sheet toggle exposed and expanded ({"hidden":false,"visible":true,"expanded":"true","controls":"ce-sheet-body","rect":{"y":445,"h":50,"w":390}})
+ok   phone-390x844 /explore?city=tulum: sheet toggle touch target >= 40px (h=50)
+ok   phone-390x844 /explore?city=tulum: local buttons/selects >= 30px touch targets ([])
+ok   phone-390x844 /explore?city=tulum: handle click opens the full sheet ({"snap":"full","toggle":{"hidden":false,"visible":true,"expanded":"true","controls":"ce-sheet-body","rect":{"y":55,"h":50,"w":390}}})
+ok   phone-390x844 /explore?city=tulum: focus stays on sheet toggle after full snap
+ok   phone-390x844 /explore?city=tulum: no overflow/clipping at full (overflow=0)
+ok   phone-390x844 /explore?city=tulum: full snap leaves stage height unchanged (no camera resize) ({"top":44,"h":800,"bottom":844} -> {"top":44,"h":800,"bottom":844})
+ok   phone-390x844 /explore?city=tulum: keyboard Space cycles full → peek (sheet hidden) ({"snap":"peek","toggle":{"hidden":false,"visible":true,"expanded":"false","controls":"ce-sheet-body","rect":{"y":47,"h":50,"w":390}},"body":{"hidden":true,"visible":false}})
+ok   phone-390x844 /explore?city=tulum: no overflow/clipping at peek (overflow=0)
+ok   phone-390x844 /explore?city=tulum: peek leaves stage height unchanged (no camera resize) ({"top":44,"h":800,"bottom":844} -> {"top":44,"h":800,"bottom":844})
+ok   phone-390x844 /explore?city=tulum: keyboard Enter cycles peek → half ({"snap":"half","toggle":{"hidden":false,"visible":true,"expanded":"true","controls":"ce-sheet-body","rect":{"y":163,"h":50,"w":390}},"body":{"hidden":false,"visible":true}})
+ok   phone-390x844 /explore?city=tulum: no page errors
+ok   phone-390x844 /explore: 200, one h1, lang en (status=200 h1=1 lang=en)
+ok   phone-390x844 /explore: no horizontal overflow (overflow=0 scrollWidth=390)
+ok   phone-390x844 /explore: no clipped controls ([])
+ok   phone-390x844 /explore: no page errors
+ok   phone-390x844 /es/explore: 200, one h1, lang es (status=200 h1=1 lang=es)
+ok   phone-390x844 /es/explore: no horizontal overflow (overflow=0 scrollWidth=390)
+ok   phone-390x844 /es/explore: no clipped controls ([])
+ok   phone-390x844 /es/explore: no page errors
+ok   phone-390x844 /explore?town=tulum&neighbourhood=Aldea%20Zama&sort=name&page=1: 200, one h1, lang en (status=200 h1=1 lang=en)
+ok   phone-390x844 /explore?town=tulum&neighbourhood=Aldea%20Zama&sort=name&page=1: no horizontal overflow (overflow=0 scrollWidth=390)
+ok   phone-390x844 /explore?town=tulum&neighbourhood=Aldea%20Zama&sort=name&page=1: no clipped controls ([])
+ok   phone-390x844 /explore?town=tulum&neighbourhood=Aldea%20Zama&sort=name&page=1: SSR rows present (rows=12 total=20)
+ok   phone-390x844 /explore?town=tulum&neighbourhood=Aldea%20Zama&sort=name&page=1: phone/tablet sheet toggle exposed and expanded ({"hidden":false,"visible":true,"expanded":"true","controls":"ce-sheet-body","rect":{"y":445,"h":50,"w":390}})
+ok   phone-390x844 /explore?town=tulum&neighbourhood=Aldea%20Zama&sort=name&page=1: sheet toggle touch target >= 40px (h=50)
+ok   phone-390x844 /explore?town=tulum&neighbourhood=Aldea%20Zama&sort=name&page=1: local buttons/selects >= 30px touch targets ([])
+ok   phone-390x844 /explore?town=tulum&neighbourhood=Aldea%20Zama&sort=name&page=1: handle click opens the full sheet ({"snap":"full","toggle":{"hidden":false,"visible":true,"expanded":"true","controls":"ce-sheet-body","rect":{"y":329,"h":50,"w":390}}})
+ok   phone-390x844 /explore?town=tulum&neighbourhood=Aldea%20Zama&sort=name&page=1: focus stays on sheet toggle after full snap
+ok   phone-390x844 /explore?town=tulum&neighbourhood=Aldea%20Zama&sort=name&page=1: no overflow/clipping at full (overflow=0)
+ok   phone-390x844 /explore?town=tulum&neighbourhood=Aldea%20Zama&sort=name&page=1: full snap leaves stage height unchanged (no camera resize) ({"top":44,"h":800,"bottom":844} -> {"top":44,"h":800,"bottom":844})
+ok   phone-390x844 /explore?town=tulum&neighbourhood=Aldea%20Zama&sort=name&page=1: keyboard Space cycles full → peek (sheet hidden) ({"snap":"peek","toggle":{"hidden":false,"visible":true,"expanded":"false","controls":"ce-sheet-body","rect":{"y":329,"h":50,"w":390}},"body":{"hidden":true,"visible":false}})
+ok   phone-390x844 /explore?town=tulum&neighbourhood=Aldea%20Zama&sort=name&page=1: no overflow/clipping at peek (overflow=0)
+ok   phone-390x844 /explore?town=tulum&neighbourhood=Aldea%20Zama&sort=name&page=1: peek leaves stage height unchanged (no camera resize) ({"top":44,"h":800,"bottom":844} -> {"top":44,"h":800,"bottom":844})
+ok   phone-390x844 /explore?town=tulum&neighbourhood=Aldea%20Zama&sort=name&page=1: keyboard Enter cycles peek → half ({"snap":"half","toggle":{"hidden":false,"visible":true,"expanded":"true","controls":"ce-sheet-body","rect":{"y":363,"h":50,"w":390}},"body":{"hidden":false,"visible":true}})
+ok   phone-390x844 /explore?town=tulum&neighbourhood=Aldea%20Zama&sort=name&page=1: no page errors
+ok   narrow-320x568 /explore?town=tulum&sort=name: 200, one h1, lang en (status=200 h1=1 lang=en)
+ok   narrow-320x568 /explore?town=tulum&sort=name: no horizontal overflow (overflow=0 scrollWidth=320)
+ok   narrow-320x568 /explore?town=tulum&sort=name: no clipped controls ([])
+ok   narrow-320x568 /explore?town=tulum&sort=name: SSR rows present (rows=12 total=145)
+ok   narrow-320x568 /explore?town=tulum&sort=name: phone/tablet sheet toggle exposed and expanded ({"hidden":false,"visible":true,"expanded":"true","controls":"ce-sheet-body","rect":{"y":307,"h":50,"w":320}})
+ok   narrow-320x568 /explore?town=tulum&sort=name: sheet toggle touch target >= 40px (h=50)
+ok   narrow-320x568 /explore?town=tulum&sort=name: local buttons/selects >= 30px touch targets ([])
+ok   narrow-320x568 /explore?town=tulum&sort=name: handle click opens the full sheet ({"snap":"full","toggle":{"hidden":false,"visible":true,"expanded":"true","controls":"ce-sheet-body","rect":{"y":170,"h":50,"w":320}}})
+ok   narrow-320x568 /explore?town=tulum&sort=name: focus stays on sheet toggle after full snap
+ok   narrow-320x568 /explore?town=tulum&sort=name: no overflow/clipping at full (overflow=0)
+ok   narrow-320x568 /explore?town=tulum&sort=name: full snap leaves stage height unchanged (no camera resize) ({"top":44,"h":524,"bottom":568} -> {"top":44,"h":524,"bottom":568})
+ok   narrow-320x568 /explore?town=tulum&sort=name: keyboard Space cycles full → peek (sheet hidden) ({"snap":"peek","toggle":{"hidden":false,"visible":true,"expanded":"false","controls":"ce-sheet-body","rect":{"y":64,"h":50,"w":320}},"body":{"hidden":true,"visible":false}})
+ok   narrow-320x568 /explore?town=tulum&sort=name: no overflow/clipping at peek (overflow=0)
+ok   narrow-320x568 /explore?town=tulum&sort=name: peek leaves stage height unchanged (no camera resize) ({"top":44,"h":524,"bottom":568} -> {"top":44,"h":524,"bottom":568})
+ok   narrow-320x568 /explore?town=tulum&sort=name: keyboard Enter cycles peek → half ({"snap":"half","toggle":{"hidden":false,"visible":true,"expanded":"true","controls":"ce-sheet-body","rect":{"y":191,"h":50,"w":320}},"body":{"hidden":false,"visible":true}})
+ok   narrow-320x568 /explore?town=tulum&sort=name: no page errors
+ok   narrow-320x568 /es/explore?town=tulum&dev=muwan&sort=name: 200, one h1, lang es (status=200 h1=1 lang=es)
+ok   narrow-320x568 /es/explore?town=tulum&dev=muwan&sort=name: no horizontal overflow (overflow=0 scrollWidth=320)
+ok   narrow-320x568 /es/explore?town=tulum&dev=muwan&sort=name: no clipped controls ([])
+ok   narrow-320x568 /es/explore?town=tulum&dev=muwan&sort=name: SSR rows present (rows=12 total=145)
+ok   narrow-320x568 /es/explore?town=tulum&dev=muwan&sort=name: phone/tablet sheet toggle exposed and expanded ({"hidden":false,"visible":true,"expanded":"true","controls":"ce-sheet-body","rect":{"y":307,"h":50,"w":320}})
+ok   narrow-320x568 /es/explore?town=tulum&dev=muwan&sort=name: sheet toggle touch target >= 40px (h=50)
+ok   narrow-320x568 /es/explore?town=tulum&dev=muwan&sort=name: local buttons/selects >= 30px touch targets ([])
+ok   narrow-320x568 /es/explore?town=tulum&dev=muwan&sort=name: handle click opens the full sheet ({"snap":"full","toggle":{"hidden":false,"visible":true,"expanded":"true","controls":"ce-sheet-body","rect":{"y":307,"h":50,"w":320}}})
+ok   narrow-320x568 /es/explore?town=tulum&dev=muwan&sort=name: focus stays on sheet toggle after full snap
+ok   narrow-320x568 /es/explore?town=tulum&dev=muwan&sort=name: no overflow/clipping at full (overflow=0)
+ok   narrow-320x568 /es/explore?town=tulum&dev=muwan&sort=name: full snap leaves stage height unchanged (no camera resize) ({"top":44,"h":524,"bottom":568} -> {"top":44,"h":524,"bottom":568})
+ok   narrow-320x568 /es/explore?town=tulum&dev=muwan&sort=name: keyboard Space cycles full → peek (sheet hidden) ({"snap":"peek","toggle":{"hidden":false,"visible":true,"expanded":"false","controls":"ce-sheet-body","rect":{"y":307,"h":50,"w":320}},"body":{"hidden":true,"visible":false}})
+ok   narrow-320x568 /es/explore?town=tulum&dev=muwan&sort=name: no overflow/clipping at peek (overflow=0)
+ok   narrow-320x568 /es/explore?town=tulum&dev=muwan&sort=name: peek leaves stage height unchanged (no camera resize) ({"top":44,"h":524,"bottom":568} -> {"top":44,"h":524,"bottom":568})
+ok   narrow-320x568 /es/explore?town=tulum&dev=muwan&sort=name: keyboard Enter cycles peek → half ({"snap":"half","toggle":{"hidden":false,"visible":true,"expanded":"true","controls":"ce-sheet-body","rect":{"y":307,"h":50,"w":320}},"body":{"hidden":false,"visible":true}})
+ok   narrow-320x568 /es/explore?town=tulum&dev=muwan&sort=name: no page errors
+ok   narrow-320x568 /explore?city=tulum: 200, one h1, lang en (status=200 h1=1 lang=en)
+ok   narrow-320x568 /explore?city=tulum: no horizontal overflow (overflow=0 scrollWidth=320)
+ok   narrow-320x568 /explore?city=tulum: no clipped controls ([])
+ok   narrow-320x568 /explore?city=tulum: SSR rows present (rows=12 total=145)
+ok   narrow-320x568 /explore?city=tulum: phone/tablet sheet toggle exposed and expanded ({"hidden":false,"visible":true,"expanded":"true","controls":"ce-sheet-body","rect":{"y":307,"h":50,"w":320}})
+ok   narrow-320x568 /explore?city=tulum: sheet toggle touch target >= 40px (h=50)
+ok   narrow-320x568 /explore?city=tulum: local buttons/selects >= 30px touch targets ([])
+ok   narrow-320x568 /explore?city=tulum: handle click opens the full sheet ({"snap":"full","toggle":{"hidden":false,"visible":true,"expanded":"true","controls":"ce-sheet-body","rect":{"y":231,"h":50,"w":320}}})
+ok   narrow-320x568 /explore?city=tulum: focus stays on sheet toggle after full snap
+ok   narrow-320x568 /explore?city=tulum: no overflow/clipping at full (overflow=0)
+ok   narrow-320x568 /explore?city=tulum: full snap leaves stage height unchanged (no camera resize) ({"top":44,"h":524,"bottom":568} -> {"top":44,"h":524,"bottom":568})
+ok   narrow-320x568 /explore?city=tulum: keyboard Space cycles full → peek (sheet hidden) ({"snap":"peek","toggle":{"hidden":false,"visible":true,"expanded":"false","controls":"ce-sheet-body","rect":{"y":96,"h":50,"w":320}},"body":{"hidden":true,"visible":false}})
+ok   narrow-320x568 /explore?city=tulum: no overflow/clipping at peek (overflow=0)
+ok   narrow-320x568 /explore?city=tulum: peek leaves stage height unchanged (no camera resize) ({"top":44,"h":524,"bottom":568} -> {"top":44,"h":524,"bottom":568})
+ok   narrow-320x568 /explore?city=tulum: keyboard Enter cycles peek → half ({"snap":"half","toggle":{"hidden":false,"visible":true,"expanded":"true","controls":"ce-sheet-body","rect":{"y":206,"h":50,"w":320}},"body":{"hidden":false,"visible":true}})
+ok   narrow-320x568 /explore?city=tulum: no page errors
+ok   narrow-320x568 /explore: 200, one h1, lang en (status=200 h1=1 lang=en)
+ok   narrow-320x568 /explore: no horizontal overflow (overflow=0 scrollWidth=320)
+ok   narrow-320x568 /explore: no clipped controls ([])
+ok   narrow-320x568 /explore: no page errors
+ok   narrow-320x568 /es/explore: 200, one h1, lang es (status=200 h1=1 lang=es)
+ok   narrow-320x568 /es/explore: no horizontal overflow (overflow=0 scrollWidth=320)
+ok   narrow-320x568 /es/explore: no clipped controls ([])
+ok   narrow-320x568 /es/explore: no page errors
+ok   narrow-320x568 /explore?town=tulum&neighbourhood=Aldea%20Zama&sort=name&page=1: 200, one h1, lang en (status=200 h1=1 lang=en)
+ok   narrow-320x568 /explore?town=tulum&neighbourhood=Aldea%20Zama&sort=name&page=1: no horizontal overflow (overflow=0 scrollWidth=320)
+ok   narrow-320x568 /explore?town=tulum&neighbourhood=Aldea%20Zama&sort=name&page=1: no clipped controls ([])
+ok   narrow-320x568 /explore?town=tulum&neighbourhood=Aldea%20Zama&sort=name&page=1: SSR rows present (rows=12 total=20)
+ok   narrow-320x568 /explore?town=tulum&neighbourhood=Aldea%20Zama&sort=name&page=1: phone/tablet sheet toggle exposed and expanded ({"hidden":false,"visible":true,"expanded":"true","controls":"ce-sheet-body","rect":{"y":307,"h":50,"w":320}})
+ok   narrow-320x568 /explore?town=tulum&neighbourhood=Aldea%20Zama&sort=name&page=1: sheet toggle touch target >= 40px (h=50)
+ok   narrow-320x568 /explore?town=tulum&neighbourhood=Aldea%20Zama&sort=name&page=1: local buttons/selects >= 30px touch targets ([])
+ok   narrow-320x568 /explore?town=tulum&neighbourhood=Aldea%20Zama&sort=name&page=1: handle click opens the full sheet ({"snap":"full","toggle":{"hidden":false,"visible":true,"expanded":"true","controls":"ce-sheet-body","rect":{"y":307,"h":50,"w":320}}})
+ok   narrow-320x568 /explore?town=tulum&neighbourhood=Aldea%20Zama&sort=name&page=1: focus stays on sheet toggle after full snap
+ok   narrow-320x568 /explore?town=tulum&neighbourhood=Aldea%20Zama&sort=name&page=1: no overflow/clipping at full (overflow=0)
+ok   narrow-320x568 /explore?town=tulum&neighbourhood=Aldea%20Zama&sort=name&page=1: full snap leaves stage height unchanged (no camera resize) ({"top":44,"h":524,"bottom":568} -> {"top":44,"h":524,"bottom":568})
+ok   narrow-320x568 /explore?town=tulum&neighbourhood=Aldea%20Zama&sort=name&page=1: keyboard Space cycles full → peek (sheet hidden) ({"snap":"peek","toggle":{"hidden":false,"visible":true,"expanded":"false","controls":"ce-sheet-body","rect":{"y":170,"h":50,"w":320}},"body":{"hidden":true,"visible":false}})
+ok   narrow-320x568 /explore?town=tulum&neighbourhood=Aldea%20Zama&sort=name&page=1: no overflow/clipping at peek (overflow=0)
+ok   narrow-320x568 /explore?town=tulum&neighbourhood=Aldea%20Zama&sort=name&page=1: peek leaves stage height unchanged (no camera resize) ({"top":44,"h":524,"bottom":568} -> {"top":44,"h":524,"bottom":568})
+ok   narrow-320x568 /explore?town=tulum&neighbourhood=Aldea%20Zama&sort=name&page=1: keyboard Enter cycles peek → half ({"snap":"half","toggle":{"hidden":false,"visible":true,"expanded":"true","controls":"ce-sheet-body","rect":{"y":275,"h":50,"w":320}},"body":{"hidden":false,"visible":true}})
+ok   narrow-320x568 /explore?town=tulum&neighbourhood=Aldea%20Zama&sort=name&page=1: no page errors
+ok   short-568x320 /explore?town=tulum&sort=name: 200, one h1, lang en (status=200 h1=1 lang=en)
+ok   short-568x320 /explore?town=tulum&sort=name: no horizontal overflow (overflow=0 scrollWidth=568)
+ok   short-568x320 /explore?town=tulum&sort=name: no clipped controls ([])
+ok   short-568x320 /explore?town=tulum&sort=name: SSR rows present (rows=12 total=145)
+ok   short-568x320 /explore?town=tulum&sort=name: phone/tablet sheet toggle exposed and expanded ({"hidden":false,"visible":true,"expanded":"true","controls":"ce-sheet-body","rect":{"y":183,"h":44,"w":568}})
+ok   short-568x320 /explore?town=tulum&sort=name: sheet toggle touch target >= 40px (h=44)
+ok   short-568x320 /explore?town=tulum&sort=name: local buttons/selects >= 30px touch targets ([])
+ok   short-568x320 /explore?town=tulum&sort=name: handle click opens the full sheet ({"snap":"full","toggle":{"hidden":false,"visible":true,"expanded":"true","controls":"ce-sheet-body","rect":{"y":143,"h":44,"w":568}}})
+ok   short-568x320 /explore?town=tulum&sort=name: focus stays on sheet toggle after full snap
+ok   short-568x320 /explore?town=tulum&sort=name: no overflow/clipping at full (overflow=0)
+ok   short-568x320 /explore?town=tulum&sort=name: full snap leaves stage height unchanged (no camera resize) ({"top":44,"h":276,"bottom":320} -> {"top":44,"h":276,"bottom":320})
+ok   short-568x320 /explore?town=tulum&sort=name: keyboard Space cycles full → peek (sheet hidden) ({"snap":"peek","toggle":{"hidden":false,"visible":true,"expanded":"false","controls":"ce-sheet-body","rect":{"y":51,"h":44,"w":568}},"body":{"hidden":true,"visible":false}})
+ok   short-568x320 /explore?town=tulum&sort=name: no overflow/clipping at peek (overflow=0)
+ok   short-568x320 /explore?town=tulum&sort=name: peek leaves stage height unchanged (no camera resize) ({"top":44,"h":276,"bottom":320} -> {"top":44,"h":276,"bottom":320})
+ok   short-568x320 /explore?town=tulum&sort=name: keyboard Enter cycles peek → half ({"snap":"half","toggle":{"hidden":false,"visible":true,"expanded":"true","controls":"ce-sheet-body","rect":{"y":157,"h":44,"w":568}},"body":{"hidden":false,"visible":true}})
+ok   short-568x320 /explore?town=tulum&sort=name: no page errors
+ok   short-568x320 /es/explore?town=tulum&dev=muwan&sort=name: 200, one h1, lang es (status=200 h1=1 lang=es)
+ok   short-568x320 /es/explore?town=tulum&dev=muwan&sort=name: no horizontal overflow (overflow=0 scrollWidth=568)
+ok   short-568x320 /es/explore?town=tulum&dev=muwan&sort=name: no clipped controls ([])
+ok   short-568x320 /es/explore?town=tulum&dev=muwan&sort=name: SSR rows present (rows=12 total=145)
+ok   short-568x320 /es/explore?town=tulum&dev=muwan&sort=name: phone/tablet sheet toggle exposed and expanded ({"hidden":false,"visible":true,"expanded":"true","controls":"ce-sheet-body","rect":{"y":183,"h":44,"w":568}})
+ok   short-568x320 /es/explore?town=tulum&dev=muwan&sort=name: sheet toggle touch target >= 40px (h=44)
+ok   short-568x320 /es/explore?town=tulum&dev=muwan&sort=name: local buttons/selects >= 30px touch targets ([])
+ok   short-568x320 /es/explore?town=tulum&dev=muwan&sort=name: handle click opens the full sheet ({"snap":"full","toggle":{"hidden":false,"visible":true,"expanded":"true","controls":"ce-sheet-body","rect":{"y":183,"h":44,"w":568}}})
+ok   short-568x320 /es/explore?town=tulum&dev=muwan&sort=name: focus stays on sheet toggle after full snap
+ok   short-568x320 /es/explore?town=tulum&dev=muwan&sort=name: no overflow/clipping at full (overflow=0)
+ok   short-568x320 /es/explore?town=tulum&dev=muwan&sort=name: full snap leaves stage height unchanged (no camera resize) ({"top":44,"h":276,"bottom":320} -> {"top":44,"h":276,"bottom":320})
+ok   short-568x320 /es/explore?town=tulum&dev=muwan&sort=name: keyboard Space cycles full → peek (sheet hidden) ({"snap":"peek","toggle":{"hidden":false,"visible":true,"expanded":"false","controls":"ce-sheet-body","rect":{"y":170,"h":44,"w":568}},"body":{"hidden":true,"visible":false}})
+ok   short-568x320 /es/explore?town=tulum&dev=muwan&sort=name: no overflow/clipping at peek (overflow=0)
+ok   short-568x320 /es/explore?town=tulum&dev=muwan&sort=name: peek leaves stage height unchanged (no camera resize) ({"top":44,"h":276,"bottom":320} -> {"top":44,"h":276,"bottom":320})
+ok   short-568x320 /es/explore?town=tulum&dev=muwan&sort=name: keyboard Enter cycles peek → half ({"snap":"half","toggle":{"hidden":false,"visible":true,"expanded":"true","controls":"ce-sheet-body","rect":{"y":189,"h":44,"w":568}},"body":{"hidden":false,"visible":true}})
+ok   short-568x320 /es/explore?town=tulum&dev=muwan&sort=name: no page errors
+ok   short-568x320 /explore?city=tulum: 200, one h1, lang en (status=200 h1=1 lang=en)
+ok   short-568x320 /explore?city=tulum: no horizontal overflow (overflow=0 scrollWidth=568)
+ok   short-568x320 /explore?city=tulum: no clipped controls ([])
+ok   short-568x320 /explore?city=tulum: SSR rows present (rows=12 total=145)
+ok   short-568x320 /explore?city=tulum: phone/tablet sheet toggle exposed and expanded ({"hidden":false,"visible":true,"expanded":"true","controls":"ce-sheet-body","rect":{"y":183,"h":44,"w":568}})
+ok   short-568x320 /explore?city=tulum: sheet toggle touch target >= 40px (h=44)
+ok   short-568x320 /explore?city=tulum: local buttons/selects >= 30px touch targets ([])
+ok   short-568x320 /explore?city=tulum: handle click opens the full sheet ({"snap":"full","toggle":{"hidden":false,"visible":true,"expanded":"true","controls":"ce-sheet-body","rect":{"y":72,"h":44,"w":568}}})
+ok   short-568x320 /explore?city=tulum: focus stays on sheet toggle after full snap
+ok   short-568x320 /explore?city=tulum: no overflow/clipping at full (overflow=0)
+ok   short-568x320 /explore?city=tulum: full snap leaves stage height unchanged (no camera resize) ({"top":44,"h":276,"bottom":320} -> {"top":44,"h":276,"bottom":320})
+ok   short-568x320 /explore?city=tulum: keyboard Space cycles full → peek (sheet hidden) ({"snap":"peek","toggle":{"hidden":false,"visible":true,"expanded":"false","controls":"ce-sheet-body","rect":{"y":47,"h":44,"w":568}},"body":{"hidden":true,"visible":false}})
+ok   short-568x320 /explore?city=tulum: no overflow/clipping at peek (overflow=0)
+ok   short-568x320 /explore?city=tulum: peek leaves stage height unchanged (no camera resize) ({"top":44,"h":276,"bottom":320} -> {"top":44,"h":276,"bottom":320})
+ok   short-568x320 /explore?city=tulum: keyboard Enter cycles peek → half ({"snap":"half","toggle":{"hidden":false,"visible":true,"expanded":"true","controls":"ce-sheet-body","rect":{"y":167,"h":44,"w":568}},"body":{"hidden":false,"visible":true}})
+ok   short-568x320 /explore?city=tulum: no page errors
+ok   short-568x320 /explore: 200, one h1, lang en (status=200 h1=1 lang=en)
+ok   short-568x320 /explore: no horizontal overflow (overflow=0 scrollWidth=568)
+ok   short-568x320 /explore: no clipped controls ([])
+ok   short-568x320 /explore: no page errors
+ok   short-568x320 /es/explore: 200, one h1, lang es (status=200 h1=1 lang=es)
+ok   short-568x320 /es/explore: no horizontal overflow (overflow=0 scrollWidth=568)
+ok   short-568x320 /es/explore: no clipped controls ([])
+ok   short-568x320 /es/explore: no page errors
+ok   short-568x320 /explore?town=tulum&neighbourhood=Aldea%20Zama&sort=name&page=1: 200, one h1, lang en (status=200 h1=1 lang=en)
+ok   short-568x320 /explore?town=tulum&neighbourhood=Aldea%20Zama&sort=name&page=1: no horizontal overflow (overflow=0 scrollWidth=568)
+ok   short-568x320 /explore?town=tulum&neighbourhood=Aldea%20Zama&sort=name&page=1: no clipped controls ([])
+ok   short-568x320 /explore?town=tulum&neighbourhood=Aldea%20Zama&sort=name&page=1: SSR rows present (rows=12 total=20)
+ok   short-568x320 /explore?town=tulum&neighbourhood=Aldea%20Zama&sort=name&page=1: phone/tablet sheet toggle exposed and expanded ({"hidden":false,"visible":true,"expanded":"true","controls":"ce-sheet-body","rect":{"y":183,"h":44,"w":568}})
+ok   short-568x320 /explore?town=tulum&neighbourhood=Aldea%20Zama&sort=name&page=1: sheet toggle touch target >= 40px (h=44)
+ok   short-568x320 /explore?town=tulum&neighbourhood=Aldea%20Zama&sort=name&page=1: local buttons/selects >= 30px touch targets ([])
+ok   short-568x320 /explore?town=tulum&neighbourhood=Aldea%20Zama&sort=name&page=1: handle click opens the full sheet ({"snap":"full","toggle":{"hidden":false,"visible":true,"expanded":"true","controls":"ce-sheet-body","rect":{"y":183,"h":44,"w":568}}})
+ok   short-568x320 /explore?town=tulum&neighbourhood=Aldea%20Zama&sort=name&page=1: focus stays on sheet toggle after full snap
+ok   short-568x320 /explore?town=tulum&neighbourhood=Aldea%20Zama&sort=name&page=1: no overflow/clipping at full (overflow=0)
+ok   short-568x320 /explore?town=tulum&neighbourhood=Aldea%20Zama&sort=name&page=1: full snap leaves stage height unchanged (no camera resize) ({"top":44,"h":276,"bottom":320} -> {"top":44,"h":276,"bottom":320})
+ok   short-568x320 /explore?town=tulum&neighbourhood=Aldea%20Zama&sort=name&page=1: keyboard Space cycles full → peek (sheet hidden) ({"snap":"peek","toggle":{"hidden":false,"visible":true,"expanded":"false","controls":"ce-sheet-body","rect":{"y":88,"h":44,"w":568}},"body":{"hidden":true,"visible":false}})
+ok   short-568x320 /explore?town=tulum&neighbourhood=Aldea%20Zama&sort=name&page=1: no overflow/clipping at peek (overflow=0)
+ok   short-568x320 /explore?town=tulum&neighbourhood=Aldea%20Zama&sort=name&page=1: peek leaves stage height unchanged (no camera resize) ({"top":44,"h":276,"bottom":320} -> {"top":44,"h":276,"bottom":320})
+ok   short-568x320 /explore?town=tulum&neighbourhood=Aldea%20Zama&sort=name&page=1: keyboard Enter cycles peek → half ({"snap":"half","toggle":{"hidden":false,"visible":true,"expanded":"true","controls":"ce-sheet-body","rect":{"y":137,"h":44,"w":568}},"body":{"hidden":false,"visible":true}})
+ok   short-568x320 /explore?town=tulum&neighbourhood=Aldea%20Zama&sort=name&page=1: no page errors
+ok   landscape-844x390 /explore?town=tulum&sort=name: 200, one h1, lang en (status=200 h1=1 lang=en)
+ok   landscape-844x390 /explore?town=tulum&sort=name: no horizontal overflow (overflow=0 scrollWidth=844)
+ok   landscape-844x390 /explore?town=tulum&sort=name: no clipped controls ([])
+ok   landscape-844x390 /explore?town=tulum&sort=name: SSR rows present (rows=12 total=145)
+ok   landscape-844x390 /explore?town=tulum&sort=name: phone/tablet sheet toggle exposed and expanded ({"hidden":false,"visible":true,"expanded":"true","controls":"ce-sheet-body","rect":{"y":228,"h":40,"w":844}})
+ok   landscape-844x390 /explore?town=tulum&sort=name: sheet toggle touch target >= 40px (h=40)
+ok   landscape-844x390 /explore?town=tulum&sort=name: local buttons/selects >= 30px touch targets ([])
+ok   landscape-844x390 /explore?town=tulum&sort=name: sheet collapses accessibly ({"hidden":false,"visible":true,"expanded":"false","controls":"ce-sheet-body","rect":{"y":228,"h":40,"w":844}})
+ok   landscape-844x390 /explore?town=tulum&sort=name: focus stays on sheet toggle after collapse
+ok   landscape-844x390 /explore?town=tulum&sort=name: no overflow/clipping collapsed (overflow=0)
+ok   landscape-844x390 /explore?town=tulum&sort=name: sheet collapse leaves stage height unchanged (no camera resize) ({"top":59,"h":480,"bottom":539} -> {"top":59,"h":480,"bottom":539})
+ok   landscape-844x390 /explore?town=tulum&sort=name: keyboard Space expands the sheet
+ok   landscape-844x390 /explore?town=tulum&sort=name: keyboard Enter collapses the sheet
+ok   landscape-844x390 /explore?town=tulum&sort=name: no page errors
+ok   landscape-844x390 /es/explore?town=tulum&dev=muwan&sort=name: 200, one h1, lang es (status=200 h1=1 lang=es)
+ok   landscape-844x390 /es/explore?town=tulum&dev=muwan&sort=name: no horizontal overflow (overflow=0 scrollWidth=844)
+ok   landscape-844x390 /es/explore?town=tulum&dev=muwan&sort=name: no clipped controls ([])
+ok   landscape-844x390 /es/explore?town=tulum&dev=muwan&sort=name: SSR rows present (rows=12 total=145)
+ok   landscape-844x390 /es/explore?town=tulum&dev=muwan&sort=name: phone/tablet sheet toggle exposed and expanded ({"hidden":false,"visible":true,"expanded":"true","controls":"ce-sheet-body","rect":{"y":74,"h":40,"w":844}})
+ok   landscape-844x390 /es/explore?town=tulum&dev=muwan&sort=name: sheet toggle touch target >= 40px (h=40)
+ok   landscape-844x390 /es/explore?town=tulum&dev=muwan&sort=name: local buttons/selects >= 30px touch targets ([])
+ok   landscape-844x390 /es/explore?town=tulum&dev=muwan&sort=name: sheet collapses accessibly ({"hidden":false,"visible":true,"expanded":"false","controls":"ce-sheet-body","rect":{"y":74,"h":40,"w":844}})
+ok   landscape-844x390 /es/explore?town=tulum&dev=muwan&sort=name: focus stays on sheet toggle after collapse
+ok   landscape-844x390 /es/explore?town=tulum&dev=muwan&sort=name: no overflow/clipping collapsed (overflow=0)
+ok   landscape-844x390 /es/explore?town=tulum&dev=muwan&sort=name: sheet collapse leaves stage height unchanged (no camera resize) ({"top":59,"h":480,"bottom":539} -> {"top":59,"h":480,"bottom":539})
+ok   landscape-844x390 /es/explore?town=tulum&dev=muwan&sort=name: keyboard Space expands the sheet
+ok   landscape-844x390 /es/explore?town=tulum&dev=muwan&sort=name: keyboard Enter collapses the sheet
+ok   landscape-844x390 /es/explore?town=tulum&dev=muwan&sort=name: no page errors
+ok   landscape-844x390 /explore?city=tulum: 200, one h1, lang en (status=200 h1=1 lang=en)
+ok   landscape-844x390 /explore?city=tulum: no horizontal overflow (overflow=0 scrollWidth=844)
+ok   landscape-844x390 /explore?city=tulum: no clipped controls ([])
+ok   landscape-844x390 /explore?city=tulum: SSR rows present (rows=12 total=145)
+ok   landscape-844x390 /explore?city=tulum: phone/tablet sheet toggle exposed and expanded ({"hidden":false,"visible":true,"expanded":"true","controls":"ce-sheet-body","rect":{"y":228,"h":40,"w":844}})
+ok   landscape-844x390 /explore?city=tulum: sheet toggle touch target >= 40px (h=40)
+ok   landscape-844x390 /explore?city=tulum: local buttons/selects >= 30px touch targets ([])
+ok   landscape-844x390 /explore?city=tulum: sheet collapses accessibly ({"hidden":false,"visible":true,"expanded":"false","controls":"ce-sheet-body","rect":{"y":228,"h":40,"w":844}})
+ok   landscape-844x390 /explore?city=tulum: focus stays on sheet toggle after collapse
+ok   landscape-844x390 /explore?city=tulum: no overflow/clipping collapsed (overflow=0)
+ok   landscape-844x390 /explore?city=tulum: sheet collapse leaves stage height unchanged (no camera resize) ({"top":59,"h":480,"bottom":539} -> {"top":59,"h":480,"bottom":539})
+ok   landscape-844x390 /explore?city=tulum: keyboard Space expands the sheet
+ok   landscape-844x390 /explore?city=tulum: keyboard Enter collapses the sheet
+ok   landscape-844x390 /explore?city=tulum: no page errors
+ok   landscape-844x390 /explore: 200, one h1, lang en (status=200 h1=1 lang=en)
+ok   landscape-844x390 /explore: no horizontal overflow (overflow=0 scrollWidth=844)
+ok   landscape-844x390 /explore: no clipped controls ([])
+ok   landscape-844x390 /explore: no page errors
+ok   landscape-844x390 /es/explore: 200, one h1, lang es (status=200 h1=1 lang=es)
+ok   landscape-844x390 /es/explore: no horizontal overflow (overflow=0 scrollWidth=844)
+ok   landscape-844x390 /es/explore: no clipped controls ([])
+ok   landscape-844x390 /es/explore: no page errors
+ok   landscape-844x390 /explore?town=tulum&neighbourhood=Aldea%20Zama&sort=name&page=1: 200, one h1, lang en (status=200 h1=1 lang=en)
+ok   landscape-844x390 /explore?town=tulum&neighbourhood=Aldea%20Zama&sort=name&page=1: no horizontal overflow (overflow=0 scrollWidth=844)
+ok   landscape-844x390 /explore?town=tulum&neighbourhood=Aldea%20Zama&sort=name&page=1: no clipped controls ([])
+ok   landscape-844x390 /explore?town=tulum&neighbourhood=Aldea%20Zama&sort=name&page=1: SSR rows present (rows=12 total=20)
+ok   landscape-844x390 /explore?town=tulum&neighbourhood=Aldea%20Zama&sort=name&page=1: phone/tablet sheet toggle exposed and expanded ({"hidden":false,"visible":true,"expanded":"true","controls":"ce-sheet-body","rect":{"y":228,"h":40,"w":844}})
+ok   landscape-844x390 /explore?town=tulum&neighbourhood=Aldea%20Zama&sort=name&page=1: sheet toggle touch target >= 40px (h=40)
+ok   landscape-844x390 /explore?town=tulum&neighbourhood=Aldea%20Zama&sort=name&page=1: local buttons/selects >= 30px touch targets ([])
+ok   landscape-844x390 /explore?town=tulum&neighbourhood=Aldea%20Zama&sort=name&page=1: sheet collapses accessibly ({"hidden":false,"visible":true,"expanded":"false","controls":"ce-sheet-body","rect":{"y":228,"h":40,"w":844}})
+ok   landscape-844x390 /explore?town=tulum&neighbourhood=Aldea%20Zama&sort=name&page=1: focus stays on sheet toggle after collapse
+ok   landscape-844x390 /explore?town=tulum&neighbourhood=Aldea%20Zama&sort=name&page=1: no overflow/clipping collapsed (overflow=0)
+ok   landscape-844x390 /explore?town=tulum&neighbourhood=Aldea%20Zama&sort=name&page=1: sheet collapse leaves stage height unchanged (no camera resize) ({"top":59,"h":480,"bottom":539} -> {"top":59,"h":480,"bottom":539})
+ok   landscape-844x390 /explore?town=tulum&neighbourhood=Aldea%20Zama&sort=name&page=1: keyboard Space expands the sheet
+ok   landscape-844x390 /explore?town=tulum&neighbourhood=Aldea%20Zama&sort=name&page=1: keyboard Enter collapses the sheet
+ok   landscape-844x390 /explore?town=tulum&neighbourhood=Aldea%20Zama&sort=name&page=1: no page errors
+ok   tablet-768x1024 /explore?town=tulum&sort=name: 200, one h1, lang en (status=200 h1=1 lang=en)
+ok   tablet-768x1024 /explore?town=tulum&sort=name: no horizontal overflow (overflow=0 scrollWidth=768)
+ok   tablet-768x1024 /explore?town=tulum&sort=name: no clipped controls ([])
+ok   tablet-768x1024 /explore?town=tulum&sort=name: SSR rows present (rows=12 total=145)
+ok   tablet-768x1024 /explore?town=tulum&sort=name: phone/tablet sheet toggle exposed and expanded ({"hidden":false,"visible":true,"expanded":"true","controls":"ce-sheet-body","rect":{"y":422,"h":40,"w":768}})
+ok   tablet-768x1024 /explore?town=tulum&sort=name: sheet toggle touch target >= 40px (h=40)
+ok   tablet-768x1024 /explore?town=tulum&sort=name: local buttons/selects >= 30px touch targets ([])
+ok   tablet-768x1024 /explore?town=tulum&sort=name: sheet collapses accessibly ({"hidden":false,"visible":true,"expanded":"false","controls":"ce-sheet-body","rect":{"y":587,"h":40,"w":768}})
+ok   tablet-768x1024 /explore?town=tulum&sort=name: focus stays on sheet toggle after collapse
+ok   tablet-768x1024 /explore?town=tulum&sort=name: no overflow/clipping collapsed (overflow=0)
+ok   tablet-768x1024 /explore?town=tulum&sort=name: sheet collapse leaves stage height unchanged (no camera resize) ({"top":59,"h":965,"bottom":1024} -> {"top":59,"h":965,"bottom":1024})
+ok   tablet-768x1024 /explore?town=tulum&sort=name: keyboard Space expands the sheet
+ok   tablet-768x1024 /explore?town=tulum&sort=name: keyboard Enter collapses the sheet
+ok   tablet-768x1024 /explore?town=tulum&sort=name: no page errors
+ok   tablet-768x1024 /es/explore?town=tulum&dev=muwan&sort=name: 200, one h1, lang es (status=200 h1=1 lang=es)
+ok   tablet-768x1024 /es/explore?town=tulum&dev=muwan&sort=name: no horizontal overflow (overflow=0 scrollWidth=768)
+ok   tablet-768x1024 /es/explore?town=tulum&dev=muwan&sort=name: no clipped controls ([])
+ok   tablet-768x1024 /es/explore?town=tulum&dev=muwan&sort=name: SSR rows present (rows=12 total=145)
+ok   tablet-768x1024 /es/explore?town=tulum&dev=muwan&sort=name: phone/tablet sheet toggle exposed and expanded ({"hidden":false,"visible":true,"expanded":"true","controls":"ce-sheet-body","rect":{"y":113,"h":40,"w":768}})
+ok   tablet-768x1024 /es/explore?town=tulum&dev=muwan&sort=name: sheet toggle touch target >= 40px (h=40)
+ok   tablet-768x1024 /es/explore?town=tulum&dev=muwan&sort=name: local buttons/selects >= 30px touch targets ([])
+ok   tablet-768x1024 /es/explore?town=tulum&dev=muwan&sort=name: sheet collapses accessibly ({"hidden":false,"visible":true,"expanded":"false","controls":"ce-sheet-body","rect":{"y":376,"h":40,"w":768}})
+ok   tablet-768x1024 /es/explore?town=tulum&dev=muwan&sort=name: focus stays on sheet toggle after collapse
+ok   tablet-768x1024 /es/explore?town=tulum&dev=muwan&sort=name: no overflow/clipping collapsed (overflow=0)
+ok   tablet-768x1024 /es/explore?town=tulum&dev=muwan&sort=name: sheet collapse leaves stage height unchanged (no camera resize) ({"top":59,"h":965,"bottom":1024} -> {"top":59,"h":965,"bottom":1024})
+ok   tablet-768x1024 /es/explore?town=tulum&dev=muwan&sort=name: keyboard Space expands the sheet
+ok   tablet-768x1024 /es/explore?town=tulum&dev=muwan&sort=name: keyboard Enter collapses the sheet
+ok   tablet-768x1024 /es/explore?town=tulum&dev=muwan&sort=name: no page errors
+ok   tablet-768x1024 /explore?city=tulum: 200, one h1, lang en (status=200 h1=1 lang=en)
+ok   tablet-768x1024 /explore?city=tulum: no horizontal overflow (overflow=0 scrollWidth=768)
+ok   tablet-768x1024 /explore?city=tulum: no clipped controls ([])
+ok   tablet-768x1024 /explore?city=tulum: SSR rows present (rows=12 total=145)
+ok   tablet-768x1024 /explore?city=tulum: phone/tablet sheet toggle exposed and expanded ({"hidden":false,"visible":true,"expanded":"true","controls":"ce-sheet-body","rect":{"y":422,"h":40,"w":768}})
+ok   tablet-768x1024 /explore?city=tulum: sheet toggle touch target >= 40px (h=40)
+ok   tablet-768x1024 /explore?city=tulum: local buttons/selects >= 30px touch targets ([])
+ok   tablet-768x1024 /explore?city=tulum: sheet collapses accessibly ({"hidden":false,"visible":true,"expanded":"false","controls":"ce-sheet-body","rect":{"y":422,"h":40,"w":768}})
+ok   tablet-768x1024 /explore?city=tulum: focus stays on sheet toggle after collapse
+ok   tablet-768x1024 /explore?city=tulum: no overflow/clipping collapsed (overflow=0)
+ok   tablet-768x1024 /explore?city=tulum: sheet collapse leaves stage height unchanged (no camera resize) ({"top":59,"h":965,"bottom":1024} -> {"top":59,"h":965,"bottom":1024})
+ok   tablet-768x1024 /explore?city=tulum: keyboard Space expands the sheet
+ok   tablet-768x1024 /explore?city=tulum: keyboard Enter collapses the sheet
+ok   tablet-768x1024 /explore?city=tulum: no page errors
+ok   tablet-768x1024 /explore: 200, one h1, lang en (status=200 h1=1 lang=en)
+ok   tablet-768x1024 /explore: no horizontal overflow (overflow=0 scrollWidth=768)
+ok   tablet-768x1024 /explore: no clipped controls ([])
+ok   tablet-768x1024 /explore: no page errors
+ok   tablet-768x1024 /es/explore: 200, one h1, lang es (status=200 h1=1 lang=es)
+ok   tablet-768x1024 /es/explore: no horizontal overflow (overflow=0 scrollWidth=768)
+ok   tablet-768x1024 /es/explore: no clipped controls ([])
+ok   tablet-768x1024 /es/explore: no page errors
+ok   tablet-768x1024 /explore?town=tulum&neighbourhood=Aldea%20Zama&sort=name&page=1: 200, one h1, lang en (status=200 h1=1 lang=en)
+ok   tablet-768x1024 /explore?town=tulum&neighbourhood=Aldea%20Zama&sort=name&page=1: no horizontal overflow (overflow=0 scrollWidth=768)
+ok   tablet-768x1024 /explore?town=tulum&neighbourhood=Aldea%20Zama&sort=name&page=1: no clipped controls ([])
+ok   tablet-768x1024 /explore?town=tulum&neighbourhood=Aldea%20Zama&sort=name&page=1: SSR rows present (rows=12 total=20)
+ok   tablet-768x1024 /explore?town=tulum&neighbourhood=Aldea%20Zama&sort=name&page=1: phone/tablet sheet toggle exposed and expanded ({"hidden":false,"visible":true,"expanded":"true","controls":"ce-sheet-body","rect":{"y":422,"h":40,"w":768}})
+ok   tablet-768x1024 /explore?town=tulum&neighbourhood=Aldea%20Zama&sort=name&page=1: sheet toggle touch target >= 40px (h=40)
+ok   tablet-768x1024 /explore?town=tulum&neighbourhood=Aldea%20Zama&sort=name&page=1: local buttons/selects >= 30px touch targets ([])
+ok   tablet-768x1024 /explore?town=tulum&neighbourhood=Aldea%20Zama&sort=name&page=1: sheet collapses accessibly ({"hidden":false,"visible":true,"expanded":"false","controls":"ce-sheet-body","rect":{"y":422,"h":40,"w":768}})
+ok   tablet-768x1024 /explore?town=tulum&neighbourhood=Aldea%20Zama&sort=name&page=1: focus stays on sheet toggle after collapse
+ok   tablet-768x1024 /explore?town=tulum&neighbourhood=Aldea%20Zama&sort=name&page=1: no overflow/clipping collapsed (overflow=0)
+ok   tablet-768x1024 /explore?town=tulum&neighbourhood=Aldea%20Zama&sort=name&page=1: sheet collapse leaves stage height unchanged (no camera resize) ({"top":59,"h":965,"bottom":1024} -> {"top":59,"h":965,"bottom":1024})
+ok   tablet-768x1024 /explore?town=tulum&neighbourhood=Aldea%20Zama&sort=name&page=1: keyboard Space expands the sheet
+ok   tablet-768x1024 /explore?town=tulum&neighbourhood=Aldea%20Zama&sort=name&page=1: keyboard Enter collapses the sheet
+ok   tablet-768x1024 /explore?town=tulum&neighbourhood=Aldea%20Zama&sort=name&page=1: no page errors
+ok   reduced-motion context reports prefers-reduced-motion: reduce
+ok   Explore CSS carries reduced-motion and safe-area inset rules ({"reduced":true,"safeArea":true})
+ok   reduced motion: sheet toggle/chevron transition disabled (1e-05s / 1e-05s)
+ok   phone sheet horizontal padding >= 16px ({"paddingLeft":"16px","paddingRight":"16px","paddingBottom":"0px","transitionDuration":"1e-05s","animationDuration":"1e-05s"})
+ok   reduced motion: sheet state switches without travel (matrix(0.707107, 0.707107, -0.707107, 0.707107, 0, -1.41421) -> matrix(0.707107, 0.707107, -0.707107, 0.707107, 0, -1.41421))
+ok   keyboard focus never lands on hidden content (pre-world) ([])
+ok   focus order: world action → sheet toggle → controls → rows (world@4 toggle@6 filter@14 row@17)
+ok   live world: keyboard never lands on the hidden fallback surface ([])
+ok   live world: canvas and world controls reachable by keyboard (canvas=true buttons=9)
+ok   live world: fallback is aria-hidden + inert + visibility hidden ({"ariaHidden":"true","inert":true,"visibility":"hidden"})
+ok   desktop-1280x800 live world: no horizontal overflow (overflow=0)
+ok   desktop-1280x800 live world: world chrome is stripped for listings while compass and Move stay inside the stage and unobscured by the dashboard ({"stage":{"l":0,"r":1280,"t":67,"b":800,"h":733},"controlsHidden":true,"mapTools":{"l":828,"r":884,"t":701,"b":786,"w":56,"h":86},"compass":{"l":828,"r":884,"t":701,"b":757,"w":56,"h":56},"btnNav":{"l":829,"r":883,"t":763,"b":786,"w":55,"h":24},"clipped":[]})
+ok   desktop-1280x800 live world: wheel/drag over dashboard content leaves camera untouched (over ce__side 1090,434->1130,474; {"x":-994.747,"y":430,"z":-623.085,"headingDeg":104,"pitchDeg":-25} -> {"x":-994.747,"y":430,"z":-623.085,"headingDeg":104,"pitchDeg":-25})
+ok   desktop-1280x800 live world: no page errors
+ok   phone-390x844 live world: no horizontal overflow (overflow=0)
+ok   phone-390x844 live world: world chrome is stripped for listings while compass and Move stay inside the stage and unobscured by the dashboard ({"stage":{"l":0,"r":390,"t":44,"b":844,"h":800},"controlsHidden":true,"mapTools":{"l":273,"r":382,"t":52,"b":96,"w":109,"h":44},"compass":{"l":273,"r":317,"t":52,"b":96,"w":44,"h":44},"btnNav":{"l":323,"r":382,"t":52,"b":96,"w":59,"h":44},"clipped":[]})
+ok   phone-390x844 live world: wheel/drag over dashboard content leaves camera untouched (over ce__phone-head 195,801->235,840; {"x":-954.701,"y":500,"z":-678.007,"headingDeg":104,"pitchDeg":-26} -> {"x":-954.701,"y":500,"z":-678.007,"headingDeg":104,"pitchDeg":-26})
+ok   phone-390x844 live world: opening the full sheet causes no camera/canvas jump ({"snap":"full","before":{"x":-954.701,"y":500,"z":-678.007,"headingDeg":104,"pitchDeg":-26},"after":{"x":-954.701,"y":500,"z":-678.007,"headingDeg":104,"pitchDeg":-26},"canvasBefore":{"w":390,"h":800},"canvasAfter":{"w":390,"h":800}})
+ok   phone-390x844 live world: collapsing the phone sheet causes no camera/canvas jump ({"snap":"peek","before":{"x":-954.701,"y":500,"z":-678.007,"headingDeg":104,"pitchDeg":-26},"after":{"x":-954.701,"y":500,"z":-678.007,"headingDeg":104,"pitchDeg":-26},"canvasBefore":{"w":390,"h":800},"canvasAfter":{"w":390,"h":800}})
+ok   phone-390x844 live world: no overflow with sheet collapsed
+ok   phone-390x844 live world: row selection updates URL/state without overflow ({"selected":"sands-tulum","url":"?town=tulum&sort=name&dev=sands-tulum","overflow":0})
+ok   phone-390x844 live world: selection expands collapsed sheet and updates its summary ({"sheet":"open","expanded":"true","summary":"Sands Tulum · MXN 3,100,000"})
+ok   phone-390x844 live world: selection leaves a finite framed listing camera ({"x":-1740.231,"y":420,"z":300.459,"headingDeg":0,"pitchDeg":-58})
+ok   phone-390x844 live world: no page errors
+ok   narrow-320x568 live world: no horizontal overflow (overflow=0)
+ok   narrow-320x568 live world: world chrome is stripped for listings while compass and Move stay inside the stage and unobscured by the dashboard ({"stage":{"l":0,"r":320,"t":44,"b":568,"h":524},"controlsHidden":true,"mapTools":{"l":203,"r":312,"t":52,"b":96,"w":109,"h":44},"compass":{"l":203,"r":247,"t":52,"b":96,"w":44,"h":44},"btnNav":{"l":253,"r":312,"t":52,"b":96,"w":59,"h":44},"clipped":[]})
+ok   narrow-320x568 live world: wheel/drag over dashboard content leaves camera untouched (over ce__phone-head 160,525->200,564; {"x":-954.701,"y":500,"z":-678.007,"headingDeg":104,"pitchDeg":-26} -> {"x":-954.701,"y":500,"z":-678.007,"headingDeg":104,"pitchDeg":-26})
+ok   narrow-320x568 live world: opening the full sheet causes no camera/canvas jump ({"snap":"full","before":{"x":-954.701,"y":500,"z":-678.007,"headingDeg":104,"pitchDeg":-26},"after":{"x":-954.701,"y":500,"z":-678.007,"headingDeg":104,"pitchDeg":-26},"canvasBefore":{"w":320,"h":524},"canvasAfter":{"w":320,"h":524}})
+ok   narrow-320x568 live world: collapsing the phone sheet causes no camera/canvas jump ({"snap":"peek","before":{"x":-954.701,"y":500,"z":-678.007,"headingDeg":104,"pitchDeg":-26},"after":{"x":-954.701,"y":500,"z":-678.007,"headingDeg":104,"pitchDeg":-26},"canvasBefore":{"w":320,"h":524},"canvasAfter":{"w":320,"h":524}})
+ok   narrow-320x568 live world: no overflow with sheet collapsed
+ok   narrow-320x568 live world: row selection updates URL/state without overflow ({"selected":"sands-tulum","url":"?town=tulum&sort=name&dev=sands-tulum","overflow":0})
+ok   narrow-320x568 live world: selection expands collapsed sheet and updates its summary ({"sheet":"open","expanded":"true","summary":"Sands Tulum · MXN 3,100,000"})
+ok   narrow-320x568 live world: selection leaves a finite framed listing camera ({"x":-1740.231,"y":420,"z":300.459,"headingDeg":0,"pitchDeg":-58})
+ok   narrow-320x568 live world: no page errors
+ok   short-568x320 live world: no horizontal overflow (overflow=0)
+ok   short-568x320 live world: world chrome is stripped for listings while compass and Move stay inside the stage and unobscured by the dashboard ({"stage":{"l":0,"r":568,"t":44,"b":320,"h":276},"controlsHidden":true,"mapTools":{"l":455,"r":560,"t":48,"b":92,"w":105,"h":44},"compass":{"l":455,"r":499,"t":48,"b":92,"w":44,"h":44},"btnNav":{"l":505,"r":560,"t":51,"b":89,"w":55,"h":38},"clipped":[]})
+ok   short-568x320 live world: wheel/drag over dashboard content leaves camera untouched (over fallback 284,300->324,300; {"x":-954.701,"y":500,"z":-678.007,"headingDeg":104,"pitchDeg":-26} -> {"x":-954.701,"y":500,"z":-678.007,"headingDeg":104,"pitchDeg":-26})
+ok   short-568x320 live world: opening the full sheet causes no camera/canvas jump ({"snap":"full","before":{"x":-954.701,"y":500,"z":-678.007,"headingDeg":104,"pitchDeg":-26},"after":{"x":-954.701,"y":500,"z":-678.007,"headingDeg":104,"pitchDeg":-26},"canvasBefore":{"w":568,"h":276},"canvasAfter":{"w":568,"h":276}})
+ok   short-568x320 live world: collapsing the phone sheet causes no camera/canvas jump ({"snap":"peek","before":{"x":-954.701,"y":500,"z":-678.007,"headingDeg":104,"pitchDeg":-26},"after":{"x":-954.701,"y":500,"z":-678.007,"headingDeg":104,"pitchDeg":-26},"canvasBefore":{"w":568,"h":276},"canvasAfter":{"w":568,"h":276}})
+ok   short-568x320 live world: no overflow with sheet collapsed
+ok   short-568x320 live world: row selection updates URL/state without overflow ({"selected":"sands-tulum","url":"?town=tulum&sort=name&dev=sands-tulum","overflow":0})
+ok   short-568x320 live world: selection expands collapsed sheet and updates its summary ({"sheet":"open","expanded":"true","summary":"Sands Tulum · MXN 3,100,000"})
+ok   short-568x320 live world: selection leaves a finite framed listing camera ({"x":-1740.231,"y":420,"z":300.459,"headingDeg":0,"pitchDeg":-58})
+ok   short-568x320 live world: no page errors
+ok   landscape-844x390 live world: no horizontal overflow (overflow=0)
+ok   landscape-844x390 live world: world chrome is stripped for listings while compass and Move stay inside the stage and unobscured by the dashboard ({"stage":{"l":0,"r":844,"t":59,"b":539,"h":480},"controlsHidden":true,"mapTools":{"l":787,"r":836,"t":147,"b":221,"w":49,"h":75},"compass":{"l":788,"r":836,"t":147,"b":195,"w":48,"h":48},"btnNav":{"l":787,"r":836,"t":200,"b":221,"w":49,"h":22},"clipped":[]})
+ok   landscape-844x390 live world: wheel/drag over dashboard content leaves camera untouched (over fallback 422,370->462,370; {"x":-994.747,"y":430,"z":-623.085,"headingDeg":104,"pitchDeg":-25} -> {"x":-994.747,"y":430,"z":-623.085,"headingDeg":104,"pitchDeg":-25})
+ok   landscape-844x390 live world: collapsing the phone sheet causes no camera/canvas jump ({"snap":"half","before":{"x":-994.747,"y":430,"z":-623.085,"headingDeg":104,"pitchDeg":-25},"after":{"x":-994.747,"y":430,"z":-623.085,"headingDeg":104,"pitchDeg":-25},"canvasBefore":{"w":844,"h":480},"canvasAfter":{"w":844,"h":480}})
+ok   landscape-844x390 live world: no overflow with sheet collapsed
+ok   landscape-844x390 live world: row selection updates URL/state without overflow ({"selected":"sands-tulum","url":"?town=tulum&sort=name&dev=sands-tulum","overflow":0})
+ok   landscape-844x390 live world: selection expands collapsed sheet and updates its summary ({"sheet":"open","expanded":"true","summary":"Sands Tulum · MXN 3,100,000"})
+ok   landscape-844x390 live world: selection leaves a finite framed listing camera ({"x":-1828.596,"y":50,"z":-22.46,"headingDeg":70,"pitchDeg":-28})
+ok   landscape-844x390 live world: no page errors
+ok   desktop-1280x800 no-JS: SSR rows and full sheet body visible, no overflow ({"toggleHiddenAttr":true,"toggleVisible":false,"bodyHidden":false,"bodyHeight":0,"rows":12,"visibleRows":12,"overflow":0})
+ok   desktop-1280x800 no-JS: inert sheet toggle stays hidden (hidden=true)
+ok   phone-390x844 no-JS: SSR rows and full sheet body visible, no overflow ({"toggleHiddenAttr":true,"toggleVisible":false,"bodyHidden":false,"bodyHeight":12047.265625,"rows":12,"visibleRows":12,"overflow":0})
+ok   phone-390x844 no-JS: inert sheet toggle stays hidden (hidden=true)
+
+W3 responsive: 433/433 passed, 0 failed

@@ -90,6 +90,9 @@ const listing = (over = {}) => {
 		rating: null,
 		updatedAt: "2026-11-10T00:00:00.000Z",
 		pois: null,
+		confidence: null,
+		salesProgress: null,
+		pricePosition: null,
 		translated: false,
 		...over,
 	};

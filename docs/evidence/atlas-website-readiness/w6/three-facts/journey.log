@@ -1,0 +1,80 @@
+ok   desktop 1280x800 /explore?city=tulum: one h1, lang en (h1=1 lang=en)
+ok   desktop 1280x800 /explore?city=tulum: no horizontal overflow (delta=0)
+ok   desktop 1280x800 /explore?city=tulum: no world runtime/Three requested before engagement
+ok   desktop 1280x800 /es/explore?town=tulum&dev=muwan: one h1, lang es (h1=1 lang=es)
+ok   desktop 1280x800 /es/explore?town=tulum&dev=muwan: no horizontal overflow (delta=0)
+ok   desktop 1280x800 /es/explore?town=tulum&dev=muwan: no world runtime/Three requested before engagement
+ok   desktop 1280x800 /explore?town=tulum&dev=akasha: one h1, lang en (h1=1 lang=en)
+ok   desktop 1280x800 /explore?town=tulum&dev=akasha: no horizontal overflow (delta=0)
+ok   desktop 1280x800 /explore?town=tulum&dev=akasha: no world runtime/Three requested before engagement
+ok   desktop 1280x800 /es/listings/akasha: one h1, lang es (h1=1 lang=es)
+ok   desktop 1280x800 /es/listings/akasha: no horizontal overflow (delta=0)
+ok   desktop 1280x800 /es/listings/akasha: no world runtime/Three requested before engagement
+ok   desktop 1280x800 /listings/muwan: one h1, lang en (h1=1 lang=en)
+ok   desktop 1280x800 /listings/muwan: no horizontal overflow (delta=0)
+ok   desktop 1280x800 /listings/muwan: no world runtime/Three requested before engagement
+ok   phone 390x844 /explore?city=tulum: one h1, lang en (h1=1 lang=en)
+ok   phone 390x844 /explore?city=tulum: no horizontal overflow (delta=0)
+ok   phone 390x844 /explore?city=tulum: no world runtime/Three requested before engagement
+ok   phone 390x844 /es/explore?town=tulum&dev=muwan: one h1, lang es (h1=1 lang=es)
+ok   phone 390x844 /es/explore?town=tulum&dev=muwan: no horizontal overflow (delta=0)
+ok   phone 390x844 /es/explore?town=tulum&dev=muwan: no world runtime/Three requested before engagement
+ok   phone 390x844 /explore?town=tulum&dev=akasha: one h1, lang en (h1=1 lang=en)
+ok   phone 390x844 /explore?town=tulum&dev=akasha: no horizontal overflow (delta=0)
+ok   phone 390x844 /explore?town=tulum&dev=akasha: no world runtime/Three requested before engagement
+ok   phone 390x844 /es/listings/akasha: one h1, lang es (h1=1 lang=es)
+ok   phone 390x844 /es/listings/akasha: no horizontal overflow (delta=0)
+ok   phone 390x844 /es/listings/akasha: no world runtime/Three requested before engagement
+ok   phone 390x844 /listings/muwan: one h1, lang en (h1=1 lang=en)
+ok   phone 390x844 /listings/muwan: no horizontal overflow (delta=0)
+ok   phone 390x844 /listings/muwan: no world runtime/Three requested before engagement
+ok   no-JS: SSR row list and one h1 available without JavaScript (rows=12)
+ok   no-JS: coverage and stale-FX honesty visible
+ok   no-JS: GET filter form and pagination/count visible
+ok   no-JS: detail link opens a real SSR listing page (/listings/xacte)
+ok   WebGL off: clicking world makes no runtime request
+ok   WebGL off: honest WebGL message, catalogue remains usable (This browser has no active WebGL.)
+ok   selection updates URL and subject without reload, keeping filters (?town=tulum&sort=name&dev=akasha)
+ok   client selection shows no-coordinate and unknown-precision wording
+ok   client selection points at the real detail URL
+ok   client selection does not import/mount the world
+ok   browser Back restores the previous in-place selection (Akasha)
+ok   legacy hood/city link renders selected Muwan in the Aldea Zama filter ({"h1":"Muwan","selected":"muwan","price":"MXN 2,887,500","rows":12})
+ok   combined journey: no world request before the visitor asks
+ok   world mounts once on engagement with a canvas (complete canvas=1 hash=7fa3f0e542bb)
+ok   world requests are same-site content-addressed package (plus dev source module) only (110 package / 111 total)
+ok   native package paths served under /_front/atlas-world-v4/<hash>/ including runtime, Three and tiles
+ok   world never requests frozen P02 snapshot, standalone HTML or old assets
+ok   world receives the selected listing slug (muwan)
+ok   rendered boot emits first-paint/ready and streaming progress (first-paint,progress,progress,progress,progress,progress,progress,ready,progress,progress,progress,progress,progress,progress,progress,progress,progress,progress,progress,progress,progress,progress,progress,progress,progress,progress,progress,progress,progress,progress,complete)
+ok   streaming sectors actually loaded from package tiles (56/56, 39625682 package response bytes across 110 URLs, state bytesFetchedTiles=33936285)
+ok   all sectors settled with exactly one gzip tile response each (no retries/failures) ({"status":"complete","loadedSectors":56,"totalSectors":56,"allLoaded":true,"tileRequestsStarted":56,"tileRequestsCompleted":56,"tileRequestsFailed":0,"tileRetries":0,"uniqueTileResponses":56,"bytesFetchedTiles":33936285,"encodedTileBodies":33936285,"packageResponseBytes":39625682,"bytesFetchedTileBodies":115363100,"bytesDecodedTiles":115363100,"missingHeaders":0,"badStatus":0,"nonGzip":0,"estimateFallbackUsed":false})
+ok   bytesFetchedTiles equals encoded tile bodies only (Content-Length wire bytes; not total package, headers or cached bytes; no estimate fallback) (bytesFetchedTiles=33936285 encodedTileBodies=33936285 packageResponseBytes=39625682 bytesFetchedTileBodies=115363100 bytesDecodedTiles=115363100)
+ok   decoded tile counters are reported separately from wire bytes (bytesFetchedTileBodies=115363100 bytesDecodedTiles=115363100 > encodedTileBodies=33936285)
+ok   rendered world boot markup and canvas exist in the stage
+ok   no page errors during world mount
+ok   selected subject exposes real detail link (/listings/muwan)
+ok   detail page is real SSR and does not mount the world (h1=Muwan canvases=0)
+ok   detail page loads no world runtime/Three resources
+ok   detail back link preserves filters and selection (/explore?town=tulum&neighbourhood=Aldea%20Zama&sort=name&dev=muwan)
+ok   return link restores Explore filters + selection in the same view (/explore?town=tulum&neighbourhood=Aldea%20Zama&sort=name&dev=muwan rows=12)
+ok   camera pose saved in session storage before detail navigation ({"x":0,"y":64,"z":420,"headingDeg":41.5,"pitchDeg":-12})
+ok   returned world restores the saved camera pose ({"x":0,"y":64,"z":420,"headingDeg":41.5,"pitchDeg":-12} vs {"x":0,"y":64,"z":420,"headingDeg":41.5,"pitchDeg":-12})
+ok   returned world restores the selected listing (muwan)
+ok   browser Back with live world restores Muwan selection and camera pose (magnolia -> {"x":0,"y":64,"z":420,"headingDeg":41.5,"pitchDeg":-12})
+ok   ES no-coordinates selection visible on phone
+ok   world draws no marker anchor for a listing without coordinates (null)
+ok   phone world engagement has no horizontal overflow (0)
+ok   ES precision wording remains visible with world live
+ok   GET filter form navigates to canonical URL and exact neighbourhood population (?town=tulum&neighbourhood=Aldea+Zama&type=&state=&beds=&sort=newest&units=usd)
+ok   browser Back restores the previous filter URL and full catalogue (/explore?town=tulum)
+ok   failed runtime import resolves fallback + visible Retry, catalogue/selection usable (fallback/runtime-load-failed: The 3D world could not load. · runtime-load-failed)
+ok   fallback keeps filters/selection and document identity (no navigation) (/explore?town=tulum&neighbourhood=Aldea%20Zama&sort=name&dev=muwan filters={"town":"tulum","neighbourhood":"Aldea Zama","sort":"name"})
+ok   single explicit Retry loads the live scene in place and clears fallback ({"live":true,"status":"ready","selection":"muwan","errorHidden":true,"h1":"Muwan","selected":"muwan","url":"/explore?town=tulum&neighbourhood=Aldea%20Zama&sort=name&dev=muwan","rows":12,"canvas":1,"probeSeeded":true,"navEntries":1,"sessionRetryKey":null,"filters":{"town":"tulum","neighbourhood":"Aldea Zama","sort":"name"}})
+ok   retry did not navigate/reload and preserved selection + filters (navigations=0 entries=1 url=/explore?town=tulum&neighbourhood=Aldea%20Zama&sort=name&dev=muwan filters={"town":"tulum","neighbourhood":"Aldea Zama","sort":"name"})
+ok   exactly one automatic-boot attempt + one explicit cache-busted retry runtime request (http://127.0.0.1:4395/_front/atlas-world-v4/7fa3f0e542bb/runtime.mjs | http://127.0.0.1:4395/_front/atlas-world-v4/7fa3f0e542bb/runtime.mjs?retry=2)
+ok   failed runtime import/retry raises no page errors
+ok   context loss shows honest message and keeps catalogue usable ({"status":"contextlost","error":"The WebGL context was lost. The catalogue stays available.","errorShown":true,"rows":12})
+ok   context restore returns the world to ready and clears the message ({"live":true,"status":"ready","errorHidden":true})
+
+W2 journey: 78/78 passed, 0 failed

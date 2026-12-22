@@ -1,0 +1,53 @@
+ok   EN 404 detail shows High confidence badge ({"badge":"High confidence","level":"high"})
+ok   detail confidence badge is visible
+ok   EN detail lists EN confidence reasons
+ok   EN detail formats sourcesNewest as a date and hides ES reasons
+ok   EN detail shows exact sales line and non-null change line
+ok   EN detail does not mark fresh sales progress stale
+ok   EN detail shows both price-position rows with exact median/cohort lines
+ok   indicative marker appears only on indicative true row ([{"type":"1_bed","indicative":"true","text":"1 bedUSD 2,400/m² · price/m² vs Tulum median, n=18 · Indicative"},{"type":"3_bed","indicative":"false","text":"3 bedUSD 3,100/m² · price/m² vs Tulum median, n=9"}])
+ok   desktop detail EN: no horizontal overflow ({"vw":1440,"sw":1440,"delta":0})
+ok   desktop detail EN: new fact text at or above 10px ([])
+ok   ES detail shows Spanish badge, reasonsEs and localized date
+ok   ES detail shows localized sales and change lines
+ok   ES detail shows localized price position and Indicativo
+ok   ES detail has no English fact fallback
+ok   desktop detail ES: no horizontal overflow ({"vw":1440,"sw":1440,"delta":0})
+ok   desktop detail ES: new fact text at or above 10px
+ok   medium detail shows Medium confidence, reason and date
+ok   null change renders progress line only without changeNullReason
+ok   stale sales progress is marked on detail
+ok   indicative false row renders without Indicative marker
+ok   low detail shows badge/reason/date and omits null sales/price-position
+ok   EN all-null detail renders no fact markup ({"conf":false,"sales":false,"price":false,"h1":1})
+ok   EN all-null detail: no horizontal overflow ({"vw":1440,"sw":1440,"delta":0})
+ok   ES all-null detail renders no fact markup ({"conf":false,"sales":false,"price":false,"h1":1})
+ok   ES all-null detail: no horizontal overflow ({"vw":1440,"sw":1440,"delta":0})
+ok   Explore side-panel detail renders the three facts
+ok   Explore selected subject shows High confidence badge
+ok   Explore browser cards show high/medium/low badges and omit the all-null row
+ok   Explore rail rows show high/medium/low badges and omit the all-null row
+ok   Explore rail rows stay 64px tall with confidence badges ([64])
+ok   rail confidence badges fit inside their 64px rows without clipped text ([])
+ok   desktop Explore EN: no horizontal overflow ({"vw":1440,"sw":1440,"delta":0})
+ok   desktop Explore EN: new fact text at or above 10px ([])
+ok   ES Explore cards, rail and subject show Confianza alta
+ok   ES Explore side detail shows localized facts
+ok   ES Explore side detail has no English fact fallback
+ok   all-null Explore selection renders no fact markup anywhere ({"subject":false,"detailConf":false,"detailSales":false,"detailPrice":false,"rowBadge":false,"railBadge":false})
+ok   /listings index rows show confidence badges and omit the all-null row ({"404-tulum":"High confidence","aak-g01":"Medium confidence","adhonai":"Low confidence","afrodita":null})
+ok   desktop /listings: no horizontal overflow ({"vw":1440,"sw":1440,"delta":0})
+ok   desktop /listings: new fact text at or above 10px
+ok   desktop pages raise no page errors ([])
+ok   phone detail shows all three facts
+ok   phone detail: no horizontal overflow ({"vw":390,"sw":390,"delta":0})
+ok   phone detail: new fact text at or above 10px
+ok   phone Explore row and detail show confidence and facts
+ok   phone Explore: no horizontal overflow ({"vw":390,"sw":390,"delta":0})
+ok   phone Explore: new fact text at or above 10px
+ok   phone /listings rows show confidence badges and omit null rows
+ok   phone /listings: no horizontal overflow ({"vw":390,"sw":390,"delta":0})
+ok   phone /listings: new fact text at or above 10px
+ok   phone pages raise no page errors ([])
+
+Three-facts local browser: 51/51 passed, 0 failed

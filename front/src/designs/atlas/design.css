@@ -391,6 +391,11 @@ html[data-design="atlas"] .ca-row__thumb img { width: 100%; height: 100%; object
 html[data-design="atlas"] .ca-row:hover .ca-row__thumb img { transform: scale(1.04); }
 html[data-design="atlas"] .ca-row__title { font-size: clamp(17px, 1.5vw, 22px); font-weight: 500; letter-spacing: -0.02em; line-height: 1.1; }
 html[data-design="atlas"] .ca-row__meta { margin-top: 5px; display: flex; flex-wrap: wrap; gap: 6px 14px; }
+html[data-design="atlas"] .ca-badge { display: inline-flex; align-items: center; gap: 5px; padding: 2px 8px; border: 1px solid var(--ca-line); border-radius: 999px; font-family: var(--ca-mono); font-size: 10px; line-height: 1.3; letter-spacing: 0.02em; color: var(--ca-ink-soft); white-space: nowrap; }
+html[data-design="atlas"] .ca-badge::before { content: ""; width: 5px; height: 5px; border-radius: 50%; background: currentColor; }
+html[data-design="atlas"] .ca-badge--high { color: var(--ca-ink); border-color: var(--ca-line); }
+html[data-design="atlas"] .ca-badge--medium { color: var(--ca-coral-ink); border-color: var(--ca-coral-ink); }
+html[data-design="atlas"] .ca-badge--low { color: var(--ca-ink-soft); border-color: var(--ca-line); }
 html[data-design="atlas"] .ca-row__price { text-align: right; font-size: clamp(16px, 1.35vw, 20px); font-weight: 500; letter-spacing: -0.02em; }
 html[data-design="atlas"] .ca-row__state { text-align: right; }
 html[data-design="atlas"] .ca-row__state .ca-mono { display: block; margin-top: 4px; }
@@ -1080,6 +1085,11 @@ html[data-design="atlas"] .ca-listing-state i {
 [data-design="atlas"] .ca-state-rows dt {
 	color: var(--ca-ink-soft);
 }
+html[data-design="atlas"] .ca-confidence-line { margin-top: 10px; }
+html[data-design="atlas"] .ca-confidence-reasons { margin-top: 10px; padding-left: 18px; list-style: disc; }
+html[data-design="atlas"] .ca-confidence-sources { margin-top: 8px; color: var(--ca-ink-soft); }
+html[data-design="atlas"] .ca-sales-change { margin-top: 8px; color: var(--ca-ink-soft); }
+html[data-design="atlas"] .ca-indicative { color: var(--ca-ink-soft); }
 [data-design="atlas"] .ca-price-deltas {
 	display: grid;
 	gap: 4px;

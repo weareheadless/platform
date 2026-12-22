@@ -39,6 +39,11 @@ export type DetailStrings = {
 	compareAdd: string;
 	compareIn: string;
 	outsideWorld: string;
+	confidence?: string;
+	salesProgress?: string;
+	pricePosition?: string;
+	sourcesNewest?: string;
+	indicative?: string;
 };
 
 /**
@@ -101,6 +106,50 @@ function galleryHtml(detail: ListingDetail, s: DetailStrings): string {
 	</section>`;
 }
 
+function confidenceHtml(detail: ListingDetail, s: DetailStrings): string {
+	const confidence = detail.confidence;
+	if (!confidence) return "";
+	const reasons = confidence.reasons.length
+		? `<ul class="ld__rows ld__reasons" role="list" data-confidence-reasons>${confidence.reasons.map((reason) => `<li>${esc(reason)}</li>`).join("")}</ul>`
+		: "";
+	const sources = confidence.sourcesNewest
+		? `<p class="ld__note ca-mono" data-confidence-sources>${esc(s.sourcesNewest ?? "Newest source")}: ${esc(confidence.sourcesNewest)}</p>`
+		: "";
+	return `<section class="ld__block" data-detail-confidence data-confidence-level="${esc(confidence.level)}">
+		<h3 class="ld__h ca-mono">${esc(s.confidence ?? "Confidence")}</h3>
+		<p class="ld__confidence-line"><span class="ld__badge ld__badge--${esc(confidence.level)}" data-confidence-badge data-confidence-level="${esc(confidence.level)}">${esc(confidence.label)}</span></p>
+		${reasons}
+		${sources}
+	</section>`;
+}
+
+function salesProgressHtml(detail: ListingDetail, s: DetailStrings): string {
+	const progress = detail.salesProgress;
+	if (!progress) return "";
+	return `<section class="ld__block" data-detail-sales-progress>
+		<h3 class="ld__h ca-mono">${esc(s.salesProgress ?? "Sales progress")}</h3>
+		<p class="ld__prose ld__sales-line" data-sales-progress-line>${esc(progress.line)}</p>
+		${progress.change ? `<p class="ld__note ca-mono" data-sales-progress-change>${esc(progress.change)}</p>` : ""}
+	</section>`;
+}
+
+function pricePositionHtml(detail: ListingDetail, s: DetailStrings): string {
+	const position = detail.pricePosition;
+	if (!position || !position.rows.length) return "";
+	const rows = position.rows
+		.map(
+			(row) => `<div data-price-position-type="${esc(row.unitType)}" data-indicative="${row.indicative ? "true" : "false"}">
+				<dt class="ca-mono">${esc(row.label)}</dt>
+				<dd><span class="ca-num">${esc(row.value)}</span> · ${esc(row.line)}${row.indicative ? ` · <span class="ld__indicative ca-mono" data-price-position-indicative>${esc(s.indicative ?? "Indicative")}</span>` : ""}</dd>
+			</div>`,
+		)
+		.join("");
+	return `<section class="ld__block" data-detail-price-position>
+		<h3 class="ld__h ca-mono">${esc(s.pricePosition ?? "Price position")}</h3>
+		<dl class="ld__dl" data-price-position-list>${rows}</dl>
+	</section>`;
+}
+
 export function renderListingDetail(detail: ListingDetail, s: DetailStrings, compareOrder: number | null = null): string {
 	const p = detail.price;
 	const priceLine = p.display
@@ -144,6 +193,9 @@ export function renderListingDetail(detail: ListingDetail, s: DetailStrings, com
 		<h3 class="ld__h ca-mono">${esc(s.price)}</h3>
 		<dl class="ld__dl">${priceRows.map(([label, value]) => `<div><dt class="ca-mono">${esc(label)}</dt><dd class="ca-num">${esc(value)}</dd></div>`).join("")}</dl>
 	</section>
+	${confidenceHtml(detail, s)}
+	${salesProgressHtml(detail, s)}
+	${pricePositionHtml(detail, s)}
 	${detail.facts.length ? `<section class="ld__block" data-detail-facts-block>
 		<h3 class="ld__h ca-mono">${esc(s.facts)}</h3>
 		<dl class="ld__dl" data-detail-facts>${detail.facts.map((fact) => `<div data-fact="${esc(fact.key)}"><dt class="ca-mono">${esc(fact.label)}</dt><dd>${esc(fact.value)}${fact.note ? ` <span class="ld__sub ca-mono">${esc(fact.note)}</span>` : ""}</dd></div>`).join("")}</dl>

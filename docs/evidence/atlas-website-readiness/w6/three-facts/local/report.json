@@ -1,0 +1,403 @@
+{
+  "at": "2026-12-22T17:24:39.697Z",
+  "base": "http://127.0.0.1:4497",
+  "total": 51,
+  "passed": 51,
+  "failed": 0,
+  "results": [
+    {
+      "pass": true,
+      "label": "EN 404 detail shows High confidence badge",
+      "detail": "{\"badge\":\"High confidence\",\"level\":\"high\"}"
+    },
+    {
+      "pass": true,
+      "label": "detail confidence badge is visible",
+      "detail": ""
+    },
+    {
+      "pass": true,
+      "label": "EN detail lists EN confidence reasons",
+      "detail": ""
+    },
+    {
+      "pass": true,
+      "label": "EN detail formats sourcesNewest as a date and hides ES reasons",
+      "detail": ""
+    },
+    {
+      "pass": true,
+      "label": "EN detail shows exact sales line and non-null change line",
+      "detail": ""
+    },
+    {
+      "pass": true,
+      "label": "EN detail does not mark fresh sales progress stale",
+      "detail": ""
+    },
+    {
+      "pass": true,
+      "label": "EN detail shows both price-position rows with exact median/cohort lines",
+      "detail": ""
+    },
+    {
+      "pass": true,
+      "label": "indicative marker appears only on indicative true row",
+      "detail": "[{\"type\":\"1_bed\",\"indicative\":\"true\",\"text\":\"1 bedUSD 2,400/m² · price/m² vs Tulum median, n=18 · Indicative\"},{\"type\":\"3_bed\",\"indicative\":\"false\",\"text\":\"3 bedUSD 3,100/m² · price/m² vs Tulum median, n=9\"}]"
+    },
+    {
+      "pass": true,
+      "label": "desktop detail EN: no horizontal overflow",
+      "detail": "{\"vw\":1440,\"sw\":1440,\"delta\":0}"
+    },
+    {
+      "pass": true,
+      "label": "desktop detail EN: new fact text at or above 10px",
+      "detail": "[]"
+    },
+    {
+      "pass": true,
+      "label": "ES detail shows Spanish badge, reasonsEs and localized date",
+      "detail": ""
+    },
+    {
+      "pass": true,
+      "label": "ES detail shows localized sales and change lines",
+      "detail": ""
+    },
+    {
+      "pass": true,
+      "label": "ES detail shows localized price position and Indicativo",
+      "detail": ""
+    },
+    {
+      "pass": true,
+      "label": "ES detail has no English fact fallback",
+      "detail": ""
+    },
+    {
+      "pass": true,
+      "label": "desktop detail ES: no horizontal overflow",
+      "detail": "{\"vw\":1440,\"sw\":1440,\"delta\":0}"
+    },
+    {
+      "pass": true,
+      "label": "desktop detail ES: new fact text at or above 10px",
+      "detail": ""
+    },
+    {
+      "pass": true,
+      "label": "medium detail shows Medium confidence, reason and date",
+      "detail": ""
+    },
+    {
+      "pass": true,
+      "label": "null change renders progress line only without changeNullReason",
+      "detail": ""
+    },
+    {
+      "pass": true,
+      "label": "stale sales progress is marked on detail",
+      "detail": ""
+    },
+    {
+      "pass": true,
+      "label": "indicative false row renders without Indicative marker",
+      "detail": ""
+    },
+    {
+      "pass": true,
+      "label": "low detail shows badge/reason/date and omits null sales/price-position",
+      "detail": ""
+    },
+    {
+      "pass": true,
+      "label": "EN all-null detail renders no fact markup",
+      "detail": "{\"conf\":false,\"sales\":false,\"price\":false,\"h1\":1}"
+    },
+    {
+      "pass": true,
+      "label": "EN all-null detail: no horizontal overflow",
+      "detail": "{\"vw\":1440,\"sw\":1440,\"delta\":0}"
+    },
+    {
+      "pass": true,
+      "label": "ES all-null detail renders no fact markup",
+      "detail": "{\"conf\":false,\"sales\":false,\"price\":false,\"h1\":1}"
+    },
+    {
+      "pass": true,
+      "label": "ES all-null detail: no horizontal overflow",
+      "detail": "{\"vw\":1440,\"sw\":1440,\"delta\":0}"
+    },
+    {
+      "pass": true,
+      "label": "Explore side-panel detail renders the three facts",
+      "detail": ""
+    },
+    {
+      "pass": true,
+      "label": "Explore selected subject shows High confidence badge",
+      "detail": ""
+    },
+    {
+      "pass": true,
+      "label": "Explore browser cards show high/medium/low badges and omit the all-null row",
+      "detail": ""
+    },
+    {
+      "pass": true,
+      "label": "Explore rail rows show high/medium/low badges and omit the all-null row",
+      "detail": ""
+    },
+    {
+      "pass": true,
+      "label": "Explore rail rows stay 64px tall with confidence badges",
+      "detail": "[64]"
+    },
+    {
+      "pass": true,
+      "label": "rail confidence badges fit inside their 64px rows without clipped text",
+      "detail": "[]"
+    },
+    {
+      "pass": true,
+      "label": "desktop Explore EN: no horizontal overflow",
+      "detail": "{\"vw\":1440,\"sw\":1440,\"delta\":0}"
+    },
+    {
+      "pass": true,
+      "label": "desktop Explore EN: new fact text at or above 10px",
+      "detail": "[]"
+    },
+    {
+      "pass": true,
+      "label": "ES Explore cards, rail and subject show Confianza alta",
+      "detail": ""
+    },
+    {
+      "pass": true,
+      "label": "ES Explore side detail shows localized facts",
+      "detail": ""
+    },
+    {
+      "pass": true,
+      "label": "ES Explore side detail has no English fact fallback",
+      "detail": ""
+    },
+    {
+      "pass": true,
+      "label": "all-null Explore selection renders no fact markup anywhere",
+      "detail": "{\"subject\":false,\"detailConf\":false,\"detailSales\":false,\"detailPrice\":false,\"rowBadge\":false,\"railBadge\":false}"
+    },
+    {
+      "pass": true,
+      "label": "/listings index rows show confidence badges and omit the all-null row",
+      "detail": "{\"404-tulum\":\"High confidence\",\"aak-g01\":\"Medium confidence\",\"adhonai\":\"Low confidence\",\"afrodita\":null}"
+    },
+    {
+      "pass": true,
+      "label": "desktop /listings: no horizontal overflow",
+      "detail": "{\"vw\":1440,\"sw\":1440,\"delta\":0}"
+    },
+    {
+      "pass": true,
+      "label": "desktop /listings: new fact text at or above 10px",
+      "detail": ""
+    },
+    {
+      "pass": true,
+      "label": "desktop pages raise no page errors",
+      "detail": "[]"
+    },
+    {
+      "pass": true,
+      "label": "phone detail shows all three facts",
+      "detail": ""
+    },
+    {
+      "pass": true,
+      "label": "phone detail: no horizontal overflow",
+      "detail": "{\"vw\":390,\"sw\":390,\"delta\":0}"
+    },
+    {
+      "pass": true,
+      "label": "phone detail: new fact text at or above 10px",
+      "detail": ""
+    },
+    {
+      "pass": true,
+      "label": "phone Explore row and detail show confidence and facts",
+      "detail": ""
+    },
+    {
+      "pass": true,
+      "label": "phone Explore: no horizontal overflow",
+      "detail": "{\"vw\":390,\"sw\":390,\"delta\":0}"
+    },
+    {
+      "pass": true,
+      "label": "phone Explore: new fact text at or above 10px",
+      "detail": ""
+    },
+    {
+      "pass": true,
+      "label": "phone /listings rows show confidence badges and omit null rows",
+      "detail": ""
+    },
+    {
+      "pass": true,
+      "label": "phone /listings: no horizontal overflow",
+      "detail": "{\"vw\":390,\"sw\":390,\"delta\":0}"
+    },
+    {
+      "pass": true,
+      "label": "phone /listings: new fact text at or above 10px",
+      "detail": ""
+    },
+    {
+      "pass": true,
+      "label": "phone pages raise no page errors",
+      "detail": "[]"
+    }
+  ],
+  "evidence": {
+    "detailEnHigh": {
+      "confidence": "ConfidenceHigh confidencetwo developer price sheets agreeunit inventory dated 2026-12-15Newest source: 15 Dec 2026",
+      "sales": "Sales progress50% sold (21/42) · as of 15 Dec 2026Over 3 months: +14.3 pts sold (+6 units) from 35.7% sold",
+      "price": "Price position1 bedUSD 2,400/m² · price/m² vs Tulum median, n=18 · Indicative3 bedUSD 3,100/m² · price/m² vs Tulum median, n=9",
+      "badge": "High confidence",
+      "level": "high",
+      "salesStale": null,
+      "indicative": [
+        {
+          "type": "1_bed",
+          "indicative": "true",
+          "text": "1 bedUSD 2,400/m² · price/m² vs Tulum median, n=18 · Indicative"
+        },
+        {
+          "type": "3_bed",
+          "indicative": "false",
+          "text": "3 bedUSD 3,100/m² · price/m² vs Tulum median, n=9"
+        }
+      ],
+      "badgeVisible": true
+    },
+    "detailEsHigh": {
+      "confidence": "ConfianzaConfianza altados hojas de precios del desarrollador coincideninventario de unidades fechado 2026-12-15Fuente más reciente: 15 dic 2026",
+      "sales": "Avance de ventas50% vendido (21/42) · al 15 dic 2026En 3 meses: +14.3 pts vendidos (+6 unidades) desde 35.7% vendido",
+      "price": "Posición de precio1 bedUSD 2,400/m² · precio/m² vs mediana de Tulum, n=18 · Indicativo3 bedUSD 3,100/m² · precio/m² vs mediana de Tulum, n=9",
+      "badge": "Confianza alta"
+    },
+    "detailEnMedium": {
+      "confidence": "ConfidenceMedium confidenceone developer price sheetNewest source: 10 Dec 2026",
+      "sales": "Sales progress25% sold (3/12) · as of 1 Dec 2026",
+      "change": false,
+      "salesStale": "true",
+      "price": "Price positionstudioUSD 1,900/m² · price/m² vs Tulum median, n=6",
+      "indicative": 0,
+      "reasonText": false
+    },
+    "detailEnLow": {
+      "confidence": "ConfidenceLow confidencesingle undated listingNewest source: 1 Nov 2026",
+      "sales": false,
+      "price": false,
+      "badge": "Low confidence"
+    },
+    "exploreEn": {
+      "detailHidden": false,
+      "detailText": "← All listings Open full details ↗ Add to compare Listing · level 3 404 Tulum $429,000Stale Add to compare Source USD 429,000 Price list 11 Jun 2026 No photos published yet This listing has no images in the published catalogue. No stand-in image is shown. Price Published rangeUSD 429,000Price per m²USD 2,207 · Source currencyPrice statusStalePrice list11 Jun 2026Price status as of11 Jun 2026Updated11 Jun 2026 Confidence High confidence two developer price sheets agreeunit inventory dated 2026-12-15 Newest source: 15 Dec 2026 Sales progress 50% sold (21/42) · as of 15 Dec 2026 Over 3 months: +14.3 pts sold (+6 units) from 35.7% sold Price position 1 bed USD 2,400/m² · price/m² vs Tulum median, n=18 · Indicative 3 bed USD 3,100/m² · price/m² vs Tulum median, n=9 Facts TypeVillaBedrooms4Size2,092 ft² 194.4 m²Units28DeliveryReady · May 2026 Overview404 Tulum is a villa project in Region 10, Tulum. Sales are off-plan (presale). The development comprises 28 units. The project offers four bedrooms (3 bathrooms and includes 1 jungle shower), with built areas of 194.38 m². Lot areas are 357.48 m².The unit is offered at USD 429,000. The entry unit works out to 2,207 USD/m². Payment terms are payment terms to be confirmed. Delivery was scheduled for May 2026; there is no confirmation of delivery.The layout places the living and dining areas alongside the kitchen, with the bedrooms set apart from the shared spaces. Each villa includes a private pool and a terrace, and the laundry area is integrated into the home rather than placed in a separate service wing.The development is delivered furnished, with a package that covers the living room, dining room, kitchen, bedrooms, bathrooms, terrace and pool area. Décor is included as well, so the interiors arrive complete rather than as an empty shell. AmenitiesPoolterracelaundryfurnished Location precision unknown · no verified rooftop point",
+      "detailPrice": [
+        {
+          "type": "1_bed",
+          "indicative": "true",
+          "text": "1 bed USD 2,400/m² · price/m² vs Tulum median, n=18 · Indicative"
+        },
+        {
+          "type": "3_bed",
+          "indicative": "false",
+          "text": "3 bed USD 3,100/m² · price/m² vs Tulum median, n=9"
+        }
+      ],
+      "subjectBadge": "High confidence",
+      "cards": {
+        "404-tulum": {
+          "text": "High confidence",
+          "level": "high",
+          "visible": false,
+          "r": {
+            "top": 0,
+            "bottom": 0
+          }
+        },
+        "aak-g01": {
+          "text": "Medium confidence",
+          "level": "medium",
+          "visible": false,
+          "r": {
+            "top": 0,
+            "bottom": 0
+          }
+        },
+        "adhonai": {
+          "text": "Low confidence",
+          "level": "low",
+          "visible": false,
+          "r": {
+            "top": 0,
+            "bottom": 0
+          }
+        },
+        "afrodita": null
+      },
+      "rails": {
+        "404-tulum": {
+          "text": "High confidence",
+          "level": "high",
+          "visible": true,
+          "r": {
+            "top": 908,
+            "bottom": 920
+          }
+        },
+        "aak-g01": {
+          "text": "Medium confidence",
+          "level": "medium",
+          "visible": true,
+          "r": {
+            "top": 1201,
+            "bottom": 1213
+          }
+        },
+        "adhonai": {
+          "text": "Low confidence",
+          "level": "low",
+          "visible": true,
+          "r": {
+            "top": 1265,
+            "bottom": 1277
+          }
+        },
+        "afrodita": null
+      },
+      "railRowCount": 145,
+      "rowHeights": [
+        64
+      ],
+      "badgeRowCount": 3,
+      "clippedBadges": []
+    },
+    "exploreEs": {
+      "card": "Confianza alta",
+      "rail": "Confianza alta",
+      "detail": "← Todos los listados Ver ficha completa ↗ Añadir a comparar Listado · nivel 3 404 Tulum USD 429,000Desactualizado Añadir a comparar Fuente USD 429,000 · moneda de origen Precio de lista 11 jun 2026 Aún no hay fotografías publicadas Este listado no tiene imágenes en el catálogo publicado. No se muestra ninguna imagen de relleno. Precio Rango publicadoUSD 429,000Precio por m²USD 2,207 · Moneda de origenEstado del precioDesactualizadoLista de precios11 jun 2026Estado del precio al11 jun 2026Actualizado11 jun 2026 Confianza Confianza alta dos hojas de precios del desarrollador coincideninventario de unidades fechado 2026-12-15 Fuente más reciente: 15 dic 2026 Avance de ventas 50% vendido (21/42) · al 15 dic 2026 En 3 meses: +14.3 pts vendidos (+6 unidades) desde 35.7% vendido Posición de precio 1 bed USD 2,400/m² · precio/m² vs mediana de Tulum, n=18 · Indicativo 3 bed USD 3,100/m² · precio/m² vs mediana de Tulum, n=9 Datos TipoVillaRecámaras4Superficie194.4 m²Unidades28EntregaTerminado · may 2026 Resumen404 Tulum es un proyecto de villas en Región 10, Tulum. Se comercializa en preventa. El conjunto comprende 28 unidades. El proyecto ofrece cuatro recámaras (3 baños y incluye 1 regadera exterior), con superficies construidas de 194.38 m². Los terrenos son de 357.48 m².La unidad se ofrece en USD 429,000. La unidad de entrada equivale a 2,207 USD/m². Las condiciones de pago son condiciones de pago por confirmar. La entrega estaba programada para mayo de 2026; no hay confirmación de entrega.Cuenta también con una alberca, una terraza, lavandería y amueblado. AmenidadesAlbercaterracelaundryfurnished Precisión de ubicación desconocida · sin techo verificado",
+      "subject": "Confianza alta"
+    },
+    "indexEn": {
+      "404-tulum": "High confidence",
+      "aak-g01": "Medium confidence",
+      "adhonai": "Low confidence",
+      "afrodita": null
+    }
+  }
+}

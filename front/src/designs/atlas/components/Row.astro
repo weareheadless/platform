@@ -1,7 +1,7 @@
 ---
 /** One listing in an index: photo, name, facts, price and its state. */
 import type { Fx, Listing, Locale, Units } from "../lib/model";
-import { deliveryLabel, formatAreaRange, propertyTypeLabel } from "../lib/model";
+import { confidenceLabel, deliveryLabel, formatAreaRange, propertyTypeLabel } from "../lib/model";
 import { copy as copyFor } from "../lib/copy";
 import { localeHrefFor } from "../../router";
 import Price from "./Price.astro";
@@ -35,6 +35,9 @@ const stateLabel = { fresh: t.common.fresh, stale: t.common.stale, expired: t.co
 			{beds && <span class="ca-mono">{beds} {t.common.beds}</span>}
 			{size && <span class="ca-mono">{size}</span>}
 			{delivery && <span class="ca-mono">{delivery}</span>}
+			{listing.confidence && (
+				<span class:list={["ca-badge", "ca-badge--confidence", `ca-badge--${listing.confidence.level}`]} data-confidence-badge data-confidence-level={listing.confidence.level}>{confidenceLabel(listing.confidence.level, locale)}</span>
+			)}
 			{listing.lat === null || listing.lng === null ? <span class="ca-mono ca-row__nopin">{t.explorer.noPin}</span> : null}
 		</span>
 	</span>

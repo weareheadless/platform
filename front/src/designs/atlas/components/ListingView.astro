@@ -9,6 +9,9 @@ import {
 	amenityLabel,
 	availabilityLabel,
 	basisLabel,
+	confidenceLabel,
+	confidenceReasons,
+	confidenceSourcesDate,
 	deliveryText,
 	distanceMeters,
 	formatArea,
@@ -24,8 +27,13 @@ import {
 	perSqm,
 	poiCategoryLabel,
 	poiCategorySingular,
+	pricePositionLine,
+	pricePositionTypeLabel,
+	pricePositionValue,
 	priceView,
 	propertyTypeLabel,
+	salesProgressChangeLine,
+	salesProgressLine,
 	unitAvailabilityLabel,
 	usableImage,
 } from "../lib/model";
@@ -175,6 +183,31 @@ addFact("baths", t.common.baths, baths);
 addFact("land", t.listing.land, landRange, landSource);
 addFact("units", t.listing.units, item.totalUnits !== null ? formatNumber(item.totalUnits, locale) : null);
 addFact("financing", t.listing.financing, own ? item.financingPlan : null);
+
+const confidence = item.confidence
+	? {
+			level: item.confidence.level,
+			label: confidenceLabel(item.confidence.level, locale),
+			reasons: confidenceReasons(item.confidence, locale),
+			sourcesNewest: confidenceSourcesDate(item.confidence, locale),
+		}
+	: null;
+const salesProgress = item.salesProgress
+	? {
+			line: salesProgressLine(item.salesProgress, locale),
+			change: salesProgressChangeLine(item.salesProgress, locale),
+			stale: item.salesProgress.stale,
+		}
+	: null;
+const pricePositionRows = item.pricePosition
+	? Object.entries(item.pricePosition.types).map(([unitType, entry]) => ({
+			unitType,
+			label: pricePositionTypeLabel(unitType),
+			value: pricePositionValue(entry, locale),
+			line: pricePositionLine(entry, item.town, locale),
+			indicative: entry.indicative,
+		}))
+	: [];
 
 const coordValues = item.lat !== null && item.lng !== null;
 const contractCoords = coordValues && (item.locationPrecision === null || item.locationPrecision === undefined || (item.locationPrecision !== "none" && inWorldExtent(item.lng, item.lat)));
@@ -342,6 +375,45 @@ if (proseText) jsonLd.description = proseText;
 					<ul class="ca-prose">
 						{item.notices.map((notice) => <li>{notice}</li>)}
 					</ul>
+				</article>
+			)}
+			{confidence && (
+				<article class="ca-listing-block" data-listing-confidence data-detail-confidence data-confidence-level={confidence.level}>
+					<h2 class="ca-h3">{t.listing.confidence}</h2>
+					<p class="ca-confidence-line">
+						<span class:list={["ca-badge", "ca-badge--confidence", `ca-badge--${confidence.level}`]} data-confidence-badge data-confidence-level={confidence.level}>{confidence.label}</span>
+					</p>
+					{confidence.reasons.length > 0 && (
+						<ul class="ca-prose ca-confidence-reasons" role="list" data-confidence-reasons>
+							{confidence.reasons.map((reason) => <li>{reason}</li>)}
+						</ul>
+					)}
+					{confidence.sourcesNewest && (
+						<p class="ca-mono ca-confidence-sources" data-confidence-sources>{t.listing.sourcesNewest}: {confidence.sourcesNewest}</p>
+					)}
+				</article>
+			)}
+			{salesProgress && (
+				<article class="ca-listing-block" data-listing-sales-progress data-detail-sales-progress data-sales-stale={salesProgress.stale ? "true" : undefined}>
+					<h2 class="ca-h3">{t.listing.salesProgress}</h2>
+					<p class="ca-prose ca-sales-line" data-sales-progress-line>{salesProgress.line}</p>
+					{salesProgress.change && <p class="ca-mono ca-sales-change" data-sales-progress-change>{salesProgress.change}</p>}
+				</article>
+			)}
+			{pricePositionRows.length > 0 && (
+				<article class="ca-listing-block" data-listing-price-position data-detail-price-position>
+					<h2 class="ca-h3">{t.listing.pricePosition}</h2>
+					<dl class="ca-state-rows" data-price-position-list>
+						{pricePositionRows.map((row) => (
+							<div data-price-position-type={row.unitType} data-indicative={row.indicative ? "true" : "false"}>
+								<dt class="ca-mono">{row.label}</dt>
+								<dd>
+									<span class="ca-num">{row.value}</span> · {row.line}
+									{row.indicative && <span class="ca-indicative ca-mono" data-price-position-indicative> · {t.common.indicative}</span>}
+								</dd>
+							</div>
+						))}
+					</dl>
 				</article>
 			)}
 			{detailFacts.length > 0 && (

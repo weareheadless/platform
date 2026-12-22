@@ -1,0 +1,64 @@
+{
+  "at": "2026-12-22T17:18:08.525Z",
+  "base": "http://127.0.0.1:4394",
+  "pages": {
+    "/listings/404-tulum": {
+      "status": 200,
+      "bytes": 138888,
+      "confidenceBadges": 0,
+      "detailConfidence": 0,
+      "detailSalesProgress": 0,
+      "detailPricePosition": 0
+    },
+    "/es/listings/404-tulum": {
+      "status": 200,
+      "bytes": 137136,
+      "confidenceBadges": 0,
+      "detailConfidence": 0,
+      "detailSalesProgress": 0,
+      "detailPricePosition": 0
+    },
+    "/explore?city=tulum": {
+      "status": 200,
+      "bytes": 1502875,
+      "confidenceBadges": 0,
+      "detailConfidence": 0,
+      "detailSalesProgress": 0,
+      "detailPricePosition": 0
+    },
+    "/es/explore?city=tulum": {
+      "status": 200,
+      "bytes": 1529389,
+      "confidenceBadges": 0,
+      "detailConfidence": 0,
+      "detailSalesProgress": 0,
+      "detailPricePosition": 0
+    },
+    "/listings?town=tulum&sort=name": {
+      "status": 200,
+      "bytes": 154408,
+      "confidenceBadges": 0,
+      "detailConfidence": 0,
+      "detailSalesProgress": 0,
+      "detailPricePosition": 0
+    }
+  },
+  "rows": {
+    "en": {
+      "status": 200,
+      "count": 100,
+      "confidenceNonNull": 0,
+      "salesProgressNonNull": 0,
+      "pricePositionNonNull": 0,
+      "presentKeyCount": 0
+    },
+    "es": {
+      "status": 200,
+      "count": 100,
+      "confidenceNonNull": 0,
+      "salesProgressNonNull": 0,
+      "pricePositionNonNull": 0,
+      "presentKeyCount": 0
+    }
+  }
+}

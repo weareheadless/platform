@@ -40,11 +40,13 @@ import {
 	type CompareStrings,
 } from "./explore-compare";
 import {
+	confidenceLabel,
 	formatNumber,
 	fxOf,
 	formatDate,
 	instant,
 	perSqm,
+	type ConfidenceLevel,
 	type Listing,
 	type Locale,
 	type Media,
@@ -98,6 +100,8 @@ export type ExploreBenchmark = {
 	exclusionText: string;
 };
 
+export type ExploreConfidence = { level: ConfidenceLevel; label: string };
+
 export type ExploreSubject = {
 	slug: string;
 	title: string;
@@ -141,6 +145,8 @@ export type ExploreSubject = {
 	neighbourhood: string | null;
 	/** Coordinates exist but fall outside the packaged 3D region: no pin, no camera move. */
 	outsideWorld: boolean;
+	/** Confidence badge view for the selected home header/rail; null renders nothing. */
+	confidence: ExploreConfidence | null;
 };
 
 export type LatestHome = {
@@ -181,6 +187,8 @@ export type ExploreRowView = {
 	selected: boolean;
 	exploreHref: string;
 	detailHref: string;
+	/** Confidence badge view for a browse row; null renders nothing. */
+	confidence: ExploreConfidence | null;
 };
 
 export type ExploreCoverage = {
@@ -535,6 +543,10 @@ export function buildExploreView(input: {
 		};
 	};
 
+	const confidenceOf = (listing: Listing | null | undefined): ExploreConfidence | null => {
+		if (!listing?.confidence) return null;
+		return { level: listing.confidence.level, label: confidenceLabel(listing.confidence.level, locale) };
+	};
 	const subjectFromRow = (row: ExploreRow): ExploreSubject => {
 		const original = populationListings.get(row.slug) ?? null;
 		const detailHref = hrefs.detail(row.slug);
@@ -593,6 +605,7 @@ export function buildExploreView(input: {
 			lng: row.location.coordinates?.lng ?? null,
 			neighbourhood: row.neighbourhood,
 			outsideWorld: hasCoords && !inWorldExtent(row.location.coordinates?.lng, row.location.coordinates?.lat),
+			confidence: confidenceOf(original),
 		};
 	};
 
@@ -626,6 +639,7 @@ export function buildExploreView(input: {
 
 	const rows: ExploreRowView[] = modelView.rows.map((row) => {
 		const label = row.price.display ? (row.price.isFrom ? `${labels.from} ${row.price.display}` : row.price.display) : stateLabelFor(row.price.state, t);
+		const original = populationListings.get(row.slug) ?? allListings.get(row.slug) ?? null;
 		return {
 			slug: row.slug,
 			title: row.title,
@@ -646,6 +660,7 @@ export function buildExploreView(input: {
 			selected: selectedRow?.slug === row.slug,
 			exploreHref: hrefs.select(row.slug),
 			detailHref: hrefs.detail(row.slug),
+			confidence: confidenceOf(original),
 		};
 	});
 

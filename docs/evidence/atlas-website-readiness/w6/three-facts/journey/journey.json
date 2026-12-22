@@ -1,0 +1,466 @@
+{
+  "at": "2026-12-22T17:06:41.083Z",
+  "base": "http://127.0.0.1:4395",
+  "total": 78,
+  "passed": 78,
+  "failed": 0,
+  "evidence": {
+    "tileMetric": {
+      "status": "complete",
+      "loadedSectors": 56,
+      "totalSectors": 56,
+      "allLoaded": true,
+      "tileRequestsStarted": 56,
+      "tileRequestsCompleted": 56,
+      "tileRequestsFailed": 0,
+      "tileRetries": 0,
+      "uniqueTileResponses": 56,
+      "bytesFetchedTiles": 33936285,
+      "encodedTileBodies": 33936285,
+      "packageResponseBytes": 39625682,
+      "bytesFetchedTileBodies": 115363100,
+      "bytesDecodedTiles": 115363100,
+      "missingHeaders": 0,
+      "badStatus": 0,
+      "nonGzip": 0,
+      "estimateFallbackUsed": false
+    },
+    "failedRuntimeImportRetry": {
+      "runtimeRequests": [
+        "http://127.0.0.1:4395/_front/atlas-world-v4/7fa3f0e542bb/runtime.mjs",
+        "http://127.0.0.1:4395/_front/atlas-world-v4/7fa3f0e542bb/runtime.mjs?retry=2"
+      ],
+      "mainNavigationsDuringFailureAndRetry": 0,
+      "navEntries": 1,
+      "failed": {
+        "error": "The 3D world could not load. · runtime-load-failed",
+        "live": false,
+        "retryVisible": true,
+        "rows": 12,
+        "selected": "muwan",
+        "h1": "Muwan",
+        "url": "/explore?town=tulum&neighbourhood=Aldea%20Zama&sort=name&dev=muwan",
+        "fallbackStatus": "fallback",
+        "fallbackReason": "runtime-load-failed",
+        "probeSeeded": true,
+        "navEntries": 1,
+        "filters": {
+          "town": "tulum",
+          "neighbourhood": "Aldea Zama",
+          "sort": "name"
+        }
+      },
+      "recovered": {
+        "live": true,
+        "status": "ready",
+        "selection": "muwan",
+        "errorHidden": true,
+        "h1": "Muwan",
+        "selected": "muwan",
+        "url": "/explore?town=tulum&neighbourhood=Aldea%20Zama&sort=name&dev=muwan",
+        "rows": 12,
+        "canvas": 1,
+        "probeSeeded": true,
+        "navEntries": 1,
+        "sessionRetryKey": null,
+        "filters": {
+          "town": "tulum",
+          "neighbourhood": "Aldea Zama",
+          "sort": "name"
+        }
+      }
+    }
+  },
+  "results": [
+    {
+      "label": "desktop 1280x800 /explore?city=tulum: one h1, lang en",
+      "pass": true,
+      "detail": "h1=1 lang=en"
+    },
+    {
+      "label": "desktop 1280x800 /explore?city=tulum: no horizontal overflow",
+      "pass": true,
+      "detail": "delta=0"
+    },
+    {
+      "label": "desktop 1280x800 /explore?city=tulum: no world runtime/Three requested before engagement",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "label": "desktop 1280x800 /es/explore?town=tulum&dev=muwan: one h1, lang es",
+      "pass": true,
+      "detail": "h1=1 lang=es"
+    },
+    {
+      "label": "desktop 1280x800 /es/explore?town=tulum&dev=muwan: no horizontal overflow",
+      "pass": true,
+      "detail": "delta=0"
+    },
+    {
+      "label": "desktop 1280x800 /es/explore?town=tulum&dev=muwan: no world runtime/Three requested before engagement",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "label": "desktop 1280x800 /explore?town=tulum&dev=akasha: one h1, lang en",
+      "pass": true,
+      "detail": "h1=1 lang=en"
+    },
+    {
+      "label": "desktop 1280x800 /explore?town=tulum&dev=akasha: no horizontal overflow",
+      "pass": true,
+      "detail": "delta=0"
+    },
+    {
+      "label": "desktop 1280x800 /explore?town=tulum&dev=akasha: no world runtime/Three requested before engagement",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "label": "desktop 1280x800 /es/listings/akasha: one h1, lang es",
+      "pass": true,
+      "detail": "h1=1 lang=es"
+    },
+    {
+      "label": "desktop 1280x800 /es/listings/akasha: no horizontal overflow",
+      "pass": true,
+      "detail": "delta=0"
+    },
+    {
+      "label": "desktop 1280x800 /es/listings/akasha: no world runtime/Three requested before engagement",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "label": "desktop 1280x800 /listings/muwan: one h1, lang en",
+      "pass": true,
+      "detail": "h1=1 lang=en"
+    },
+    {
+      "label": "desktop 1280x800 /listings/muwan: no horizontal overflow",
+      "pass": true,
+      "detail": "delta=0"
+    },
+    {
+      "label": "desktop 1280x800 /listings/muwan: no world runtime/Three requested before engagement",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "label": "phone 390x844 /explore?city=tulum: one h1, lang en",
+      "pass": true,
+      "detail": "h1=1 lang=en"
+    },
+    {
+      "label": "phone 390x844 /explore?city=tulum: no horizontal overflow",
+      "pass": true,
+      "detail": "delta=0"
+    },
+    {
+      "label": "phone 390x844 /explore?city=tulum: no world runtime/Three requested before engagement",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "label": "phone 390x844 /es/explore?town=tulum&dev=muwan: one h1, lang es",
+      "pass": true,
+      "detail": "h1=1 lang=es"
+    },
+    {
+      "label": "phone 390x844 /es/explore?town=tulum&dev=muwan: no horizontal overflow",
+      "pass": true,
+      "detail": "delta=0"
+    },
+    {
+      "label": "phone 390x844 /es/explore?town=tulum&dev=muwan: no world runtime/Three requested before engagement",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "label": "phone 390x844 /explore?town=tulum&dev=akasha: one h1, lang en",
+      "pass": true,
+      "detail": "h1=1 lang=en"
+    },
+    {
+      "label": "phone 390x844 /explore?town=tulum&dev=akasha: no horizontal overflow",
+      "pass": true,
+      "detail": "delta=0"
+    },
+    {
+      "label": "phone 390x844 /explore?town=tulum&dev=akasha: no world runtime/Three requested before engagement",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "label": "phone 390x844 /es/listings/akasha: one h1, lang es",
+      "pass": true,
+      "detail": "h1=1 lang=es"
+    },
+    {
+      "label": "phone 390x844 /es/listings/akasha: no horizontal overflow",
+      "pass": true,
+      "detail": "delta=0"
+    },
+    {
+      "label": "phone 390x844 /es/listings/akasha: no world runtime/Three requested before engagement",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "label": "phone 390x844 /listings/muwan: one h1, lang en",
+      "pass": true,
+      "detail": "h1=1 lang=en"
+    },
+    {
+      "label": "phone 390x844 /listings/muwan: no horizontal overflow",
+      "pass": true,
+      "detail": "delta=0"
+    },
+    {
+      "label": "phone 390x844 /listings/muwan: no world runtime/Three requested before engagement",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "label": "no-JS: SSR row list and one h1 available without JavaScript",
+      "pass": true,
+      "detail": "rows=12"
+    },
+    {
+      "label": "no-JS: coverage and stale-FX honesty visible",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "label": "no-JS: GET filter form and pagination/count visible",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "label": "no-JS: detail link opens a real SSR listing page",
+      "pass": true,
+      "detail": "/listings/xacte"
+    },
+    {
+      "label": "WebGL off: clicking world makes no runtime request",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "label": "WebGL off: honest WebGL message, catalogue remains usable",
+      "pass": true,
+      "detail": "This browser has no active WebGL."
+    },
+    {
+      "label": "selection updates URL and subject without reload, keeping filters",
+      "pass": true,
+      "detail": "?town=tulum&sort=name&dev=akasha"
+    },
+    {
+      "label": "client selection shows no-coordinate and unknown-precision wording",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "label": "client selection points at the real detail URL",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "label": "client selection does not import/mount the world",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "label": "browser Back restores the previous in-place selection",
+      "pass": true,
+      "detail": "Akasha"
+    },
+    {
+      "label": "legacy hood/city link renders selected Muwan in the Aldea Zama filter",
+      "pass": true,
+      "detail": "{\"h1\":\"Muwan\",\"selected\":\"muwan\",\"price\":\"MXN 2,887,500\",\"rows\":12}"
+    },
+    {
+      "label": "combined journey: no world request before the visitor asks",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "label": "world mounts once on engagement with a canvas",
+      "pass": true,
+      "detail": "complete canvas=1 hash=7fa3f0e542bb"
+    },
+    {
+      "label": "world requests are same-site content-addressed package (plus dev source module) only",
+      "pass": true,
+      "detail": "110 package / 111 total"
+    },
+    {
+      "label": "native package paths served under /_front/atlas-world-v4/<hash>/ including runtime, Three and tiles",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "label": "world never requests frozen P02 snapshot, standalone HTML or old assets",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "label": "world receives the selected listing slug",
+      "pass": true,
+      "detail": "muwan"
+    },
+    {
+      "label": "rendered boot emits first-paint/ready and streaming progress",
+      "pass": true,
+      "detail": "first-paint,progress,progress,progress,progress,progress,progress,ready,progress,progress,progress,progress,progress,progress,progress,progress,progress,progress,progress,progress,progress,progress,progress,progress,progress,progress,progress,progress,progress,progress,complete"
+    },
+    {
+      "label": "streaming sectors actually loaded from package tiles",
+      "pass": true,
+      "detail": "56/56, 39625682 package response bytes across 110 URLs, state bytesFetchedTiles=33936285"
+    },
+    {
+      "label": "all sectors settled with exactly one gzip tile response each (no retries/failures)",
+      "pass": true,
+      "detail": "{\"status\":\"complete\",\"loadedSectors\":56,\"totalSectors\":56,\"allLoaded\":true,\"tileRequestsStarted\":56,\"tileRequestsCompleted\":56,\"tileRequestsFailed\":0,\"tileRetries\":0,\"uniqueTileResponses\":56,\"bytesFetchedTiles\":33936285,\"encodedTileBodies\":33936285,\"packageResponseBytes\":39625682,\"bytesFetchedTileBodies\":115363100,\"bytesDecodedTiles\":115363100,\"missingHeaders\":0,\"badStatus\":0,\"nonGzip\":0,\"estimateFallbackUsed\":false}"
+    },
+    {
+      "label": "bytesFetchedTiles equals encoded tile bodies only (Content-Length wire bytes; not total package, headers or cached bytes; no estimate fallback)",
+      "pass": true,
+      "detail": "bytesFetchedTiles=33936285 encodedTileBodies=33936285 packageResponseBytes=39625682 bytesFetchedTileBodies=115363100 bytesDecodedTiles=115363100"
+    },
+    {
+      "label": "decoded tile counters are reported separately from wire bytes",
+      "pass": true,
+      "detail": "bytesFetchedTileBodies=115363100 bytesDecodedTiles=115363100 > encodedTileBodies=33936285"
+    },
+    {
+      "label": "rendered world boot markup and canvas exist in the stage",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "label": "no page errors during world mount",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "label": "selected subject exposes real detail link",
+      "pass": true,
+      "detail": "/listings/muwan"
+    },
+    {
+      "label": "detail page is real SSR and does not mount the world",
+      "pass": true,
+      "detail": "h1=Muwan canvases=0"
+    },
+    {
+      "label": "detail page loads no world runtime/Three resources",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "label": "detail back link preserves filters and selection",
+      "pass": true,
+      "detail": "/explore?town=tulum&neighbourhood=Aldea%20Zama&sort=name&dev=muwan"
+    },
+    {
+      "label": "return link restores Explore filters + selection in the same view",
+      "pass": true,
+      "detail": "/explore?town=tulum&neighbourhood=Aldea%20Zama&sort=name&dev=muwan rows=12"
+    },
+    {
+      "label": "camera pose saved in session storage before detail navigation",
+      "pass": true,
+      "detail": "{\"x\":0,\"y\":64,\"z\":420,\"headingDeg\":41.5,\"pitchDeg\":-12}"
+    },
+    {
+      "label": "returned world restores the saved camera pose",
+      "pass": true,
+      "detail": "{\"x\":0,\"y\":64,\"z\":420,\"headingDeg\":41.5,\"pitchDeg\":-12} vs {\"x\":0,\"y\":64,\"z\":420,\"headingDeg\":41.5,\"pitchDeg\":-12}"
+    },
+    {
+      "label": "returned world restores the selected listing",
+      "pass": true,
+      "detail": "muwan"
+    },
+    {
+      "label": "browser Back with live world restores Muwan selection and camera pose",
+      "pass": true,
+      "detail": "magnolia -> {\"x\":0,\"y\":64,\"z\":420,\"headingDeg\":41.5,\"pitchDeg\":-12}"
+    },
+    {
+      "label": "ES no-coordinates selection visible on phone",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "label": "world draws no marker anchor for a listing without coordinates",
+      "pass": true,
+      "detail": "null"
+    },
+    {
+      "label": "phone world engagement has no horizontal overflow",
+      "pass": true,
+      "detail": "0"
+    },
+    {
+      "label": "ES precision wording remains visible with world live",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "label": "GET filter form navigates to canonical URL and exact neighbourhood population",
+      "pass": true,
+      "detail": "?town=tulum&neighbourhood=Aldea+Zama&type=&state=&beds=&sort=newest&units=usd"
+    },
+    {
+      "label": "browser Back restores the previous filter URL and full catalogue",
+      "pass": true,
+      "detail": "/explore?town=tulum"
+    },
+    {
+      "label": "failed runtime import resolves fallback + visible Retry, catalogue/selection usable",
+      "pass": true,
+      "detail": "fallback/runtime-load-failed: The 3D world could not load. · runtime-load-failed"
+    },
+    {
+      "label": "fallback keeps filters/selection and document identity (no navigation)",
+      "pass": true,
+      "detail": "/explore?town=tulum&neighbourhood=Aldea%20Zama&sort=name&dev=muwan filters={\"town\":\"tulum\",\"neighbourhood\":\"Aldea Zama\",\"sort\":\"name\"}"
+    },
+    {
+      "label": "single explicit Retry loads the live scene in place and clears fallback",
+      "pass": true,
+      "detail": "{\"live\":true,\"status\":\"ready\",\"selection\":\"muwan\",\"errorHidden\":true,\"h1\":\"Muwan\",\"selected\":\"muwan\",\"url\":\"/explore?town=tulum&neighbourhood=Aldea%20Zama&sort=name&dev=muwan\",\"rows\":12,\"canvas\":1,\"probeSeeded\":true,\"navEntries\":1,\"sessionRetryKey\":null,\"filters\":{\"town\":\"tulum\",\"neighbourhood\":\"Aldea Zama\",\"sort\":\"name\"}}"
+    },
+    {
+      "label": "retry did not navigate/reload and preserved selection + filters",
+      "pass": true,
+      "detail": "navigations=0 entries=1 url=/explore?town=tulum&neighbourhood=Aldea%20Zama&sort=name&dev=muwan filters={\"town\":\"tulum\",\"neighbourhood\":\"Aldea Zama\",\"sort\":\"name\"}"
+    },
+    {
+      "label": "exactly one automatic-boot attempt + one explicit cache-busted retry runtime request",
+      "pass": true,
+      "detail": "http://127.0.0.1:4395/_front/atlas-world-v4/7fa3f0e542bb/runtime.mjs | http://127.0.0.1:4395/_front/atlas-world-v4/7fa3f0e542bb/runtime.mjs?retry=2"
+    },
+    {
+      "label": "failed runtime import/retry raises no page errors",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "label": "context loss shows honest message and keeps catalogue usable",
+      "pass": true,
+      "detail": "{\"status\":\"contextlost\",\"error\":\"The WebGL context was lost. The catalogue stays available.\",\"errorShown\":true,\"rows\":12}"
+    },
+    {
+      "label": "context restore returns the world to ready and clears the message",
+      "pass": true,
+      "detail": "{\"live\":true,\"status\":\"ready\",\"errorHidden\":true}"
+    }
+  ]
+}

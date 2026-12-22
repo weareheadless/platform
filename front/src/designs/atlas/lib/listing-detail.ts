@@ -19,6 +19,9 @@ import {
 	M2_TO_FT2,
 	amenityLabel,
 	availabilityLabel,
+	confidenceLabel,
+	confidenceReasons,
+	confidenceSourcesDate,
 	deliveryText,
 	formatDate,
 	formatMoney,
@@ -28,8 +31,14 @@ import {
 	perAreaCurrency,
 	perAreaLabel,
 	perAreaValue,
+	pricePositionLine,
+	pricePositionTypeLabel,
+	pricePositionValue,
 	priceView,
 	propertyTypeLabel,
+	salesProgressChangeLine,
+	salesProgressLine,
+	type ConfidenceLevel,
 	type Fx,
 	type Listing,
 	type Locale,
@@ -39,6 +48,30 @@ import {
 
 export type DetailPhoto = { src: string; srcset: string | null; sizes: string | null; full: string; alt: string; caption: string | null; width: number | null; height: number | null };
 export type DetailFact = { key: string; label: string; value: string; note: string | null };
+export type DetailConfidence = {
+	level: ConfidenceLevel;
+	label: string;
+	reasons: string[];
+	/** Formatted calendar date (YYYY-MM-DD timestamp reduced to its UTC day). */
+	sourcesNewest: string | null;
+};
+export type DetailSalesProgress = {
+	/** "X% sold (sold/unitsPrinted) · as of <asOf>". */
+	line: string;
+	/** Only a non-null published change gets a line. */
+	change: string | null;
+	stale: boolean;
+	asOf: string;
+};
+export type DetailPricePositionRow = {
+	unitType: string;
+	label: string;
+	value: string;
+	/** "price/m² vs <town> median, n=<cohortSize>" (localized). */
+	line: string;
+	indicative: boolean;
+};
+export type DetailPricePosition = { rows: DetailPricePositionRow[] };
 export type ListingDetail = {
 	slug: string;
 	title: string;
@@ -62,6 +95,10 @@ export type ListingDetail = {
 		perArea: { label: string; value: string; note: string | null } | null;
 	};
 	facts: DetailFact[];
+	/** Three contracted facts, separate from `facts` so compare/world/dashboard never pick them up. */
+	confidence: DetailConfidence | null;
+	salesProgress: DetailSalesProgress | null;
+	pricePosition: DetailPricePosition | null;
 	notices?: string[];
 	amenities: string[];
 	history: { points: { date: string; value: string }[]; note: string | null; deltas: string[] } | null;
@@ -241,6 +278,34 @@ export function buildListingDetail(input: {
 				}
 			: null;
 
+	const confidence: DetailConfidence | null = listing.confidence
+		? {
+				level: listing.confidence.level,
+				label: confidenceLabel(listing.confidence.level, locale),
+				reasons: confidenceReasons(listing.confidence, locale),
+				sourcesNewest: confidenceSourcesDate(listing.confidence, locale),
+			}
+		: null;
+	const salesProgress: DetailSalesProgress | null = listing.salesProgress
+		? {
+				line: salesProgressLine(listing.salesProgress, locale),
+				change: salesProgressChangeLine(listing.salesProgress, locale),
+				stale: listing.salesProgress.stale,
+				asOf: listing.salesProgress.asOf,
+			}
+		: null;
+	const pricePosition: DetailPricePosition | null = listing.pricePosition && Object.keys(listing.pricePosition.types).length
+		? {
+				rows: Object.entries(listing.pricePosition.types).map(([unitType, entry]) => ({
+					unitType,
+					label: pricePositionTypeLabel(unitType),
+					value: pricePositionValue(entry, locale),
+					line: pricePositionLine(entry, listing.town, locale),
+					indicative: entry.indicative,
+				})),
+			}
+		: null;
+
 	const photos = detailPhotos(listing, origin);
 	const precisionKey = listing.locationPrecision ?? "unknown";
 	const precision =
@@ -273,6 +338,9 @@ export function buildListingDetail(input: {
 			perArea,
 		},
 		facts,
+		confidence,
+		salesProgress,
+		pricePosition,
 		notices: showProse ? listing.notices : [],
 		amenities: listing.amenities.filter(Boolean).map((amenity) => amenityLabel(amenity, locale)),
 		history,
@@ -312,6 +380,11 @@ export function detailStrings(locale: Locale, t: Labels, precision: string): Det
 		compareAdd: es ? "Añadir a comparar" : "Add to compare",
 		compareIn: es ? "En comparación" : "In compare",
 		outsideWorld: es ? "Fuera del área 3D" : "Outside the 3D area",
+		confidence: es ? "Confianza" : "Confidence",
+		salesProgress: es ? "Avance de ventas" : "Sales progress",
+		pricePosition: es ? "Posición de precio" : "Price position",
+		sourcesNewest: es ? "Fuente más reciente" : "Newest source",
+		indicative: t.common.indicative,
 	};
 }
 

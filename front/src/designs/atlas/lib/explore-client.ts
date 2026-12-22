@@ -77,6 +77,7 @@ type HomePayload = {
 	lng: number | null;
 	neighbourhood: string | null;
 	outsideWorld: boolean;
+	confidence: { level: "high" | "medium" | "low"; label: string } | null;
 };
 type Payload = {
 	locale: "en" | "es";
@@ -1681,6 +1682,7 @@ export function initExplore() {
 			${home.unavailableReason ? `<p class="ce__subject-note ce__warn ca-mono" data-subject-unavailable>${esc(home.unavailableReason)}</p>` : ""}
 			${home.outsideWorld ? `<p class="ce__subject-note ce__warn ca-mono" data-subject-outside>${esc(compareLabels.outside)}</p>` : ""}
 			${home.noCoords ? `<p class="ce__subject-note ce__warn ca-mono" data-subject-nocoords>${esc(home.noCoordsLabel)}</p>` : ""}
+			${home.confidence ? `<p class="ce__subject-note ca-mono" data-subject-confidence><span class="ce__confidence-badge" data-confidence-badge data-confidence-level="${esc(home.confidence.level)}">${esc(home.confidence.label)}</span></p>` : ""}
 			<p class="ce__subject-note ca-mono" data-location-precision="unknown" data-subject-precision>${esc(strings.precisionNote ?? "")}</p>
 		</div>
 		${delta}`;

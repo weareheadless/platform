@@ -227,6 +227,10 @@ export function copy(locale: Locale) {
 			withdrawnBody: t("This listing is no longer available.", "Este listado ya no está disponible."),
 			viewTown: t("View", "Ver"),
 			allTowns: t("View all towns", "Ver todos los destinos"),
+			confidence: t("Confidence", "Confianza"),
+			salesProgress: t("Sales progress", "Avance de ventas"),
+			pricePosition: t("Price position", "Posición de precio"),
+			sourcesNewest: t("Newest source", "Fuente más reciente"),
 		},
 		towns: {
 			title: t("Towns", "Destinos"),

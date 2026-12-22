@@ -386,6 +386,8 @@ html[data-design="atlas"] .ce__card-name { font-size: 13px; font-weight: 500; li
 html[data-design="atlas"] .ce__card-price { font-size: 10px; white-space: nowrap; color: var(--ce-ivory); }
 html[data-design="atlas"] .ce__card-where { font-size: 8px; line-height: 1.4; color: var(--ce-ivory-dim); }
 html[data-design="atlas"] .ce__card-facts { font-size: 8px; line-height: 1.4; color: var(--ce-ivory-soft); }
+html[data-design="atlas"] .ce__card-confidence { font-size: 10px; line-height: 1.35; color: var(--ce-ivory-soft); }
+html[data-design="atlas"] .ce__confidence-badge { display: inline-flex; align-items: center; padding: 2px 7px; border: 1px solid var(--ce-rule); border-radius: 999px; font-family: var(--mono); font-size: 10px; line-height: 1.2; letter-spacing: 0.04em; color: var(--ce-ivory); }
 html[data-design="atlas"] .ce__card-note { font-size: 7.5px; line-height: 1.4; color: var(--ce-ivory-soft); }
 html[data-design="atlas"] .ce__card-state { font-size: 7px; letter-spacing: 0.1em; color: var(--ce-ivory-soft); }
 html[data-design="atlas"] .ce__card-detail { font-size: 8px; padding: 7px 4px; color: var(--ce-ivory-dim); text-align: right; text-decoration: underline; text-decoration-color: rgba(246, 241, 231, 0.32); text-underline-offset: 3px; white-space: nowrap; }
@@ -560,6 +562,7 @@ html[data-design="atlas"] .ce .tx__n { font-size: 13px; line-height: 1.25; color
 html[data-design="atlas"] .ce .tx__2, html[data-design="atlas"] .ce .tx__3 { font-family: var(--mono); font-size: 11px; line-height: 1.3; color: var(--ce-ivory-soft); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 html[data-design="atlas"] .ce .tx__3 { color: var(--ce-ivory-faint); }
 html[data-design="atlas"] .ce .row.is-stale .tx__3 { color: var(--ce-warm); }
+html[data-design="atlas"] .ce .tx__cf { font-family: var(--mono); font-size: 10px; line-height: 1.15; letter-spacing: 0.02em; color: var(--ce-ivory-soft); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 html[data-design="atlas"] .ce .chk { width: 32px; height: 32px; display: flex; align-items: center; justify-content: center; cursor: pointer; }
 html[data-design="atlas"] .ce .chk b { width: 20px; height: 20px; border: 1px solid rgba(246, 241, 231, 0.5); background: rgba(7, 9, 10, 0.3); display: flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 400; color: var(--ca-ink); }
 html[data-design="atlas"] .ce .chk.on b { background: var(--ce-warm); border-color: var(--ce-warm); }
@@ -955,6 +958,15 @@ html[data-design="atlas"] .ld__dl dd { margin: 0; font-size: 12px; line-height: 
 /* Financing is free text: it reads as a sentence under its label, not as a right-aligned value. */
 html[data-design="atlas"] .ld__dl > div[data-fact="financing"] { grid-template-columns: 1fr; gap: 2px; }
 html[data-design="atlas"] .ld__dl > div[data-fact="financing"] dd { text-align: left; }
+html[data-design="atlas"] .ld__confidence-line { margin: 0; }
+html[data-design="atlas"] .ld__badge { display: inline-flex; align-items: center; padding: 2px 7px; border: 1px solid var(--ce-rule); border-radius: 999px; font-family: var(--ca-mono); font-size: 10px; line-height: 1.2; letter-spacing: 0.05em; color: var(--ce-ivory); }
+html[data-design="atlas"] .ld__badge--high { border-color: rgba(246, 241, 231, 0.48); }
+html[data-design="atlas"] .ld__badge--medium { border-color: rgba(242, 163, 119, 0.55); color: #f2ecdf; }
+html[data-design="atlas"] .ld__badge--low { border-color: rgba(246, 241, 231, 0.24); color: var(--ce-ivory-soft); }
+html[data-design="atlas"] .ld__reasons li { display: block; text-align: left; line-height: 1.4; }
+html[data-design="atlas"] .ld__dl > div[data-price-position-type] { grid-template-columns: 1fr; gap: 2px; }
+html[data-design="atlas"] .ld__dl > div[data-price-position-type] dd { text-align: left; line-height: 1.4; }
+html[data-design="atlas"] .ld__dl > div[data-price-position-type] dd .ld__indicative { display: inline; margin: 0; font-size: 10px; color: var(--ce-ivory-soft); }
 html[data-design="atlas"] .ld__sub { display: block; font-size: 8px; color: var(--ce-ivory-soft); }
 html[data-design="atlas"] .ld__chips { display: flex; flex-wrap: wrap; gap: 5px; margin: 0; padding: 0; list-style: none; }
 html[data-design="atlas"] .ld__chips li { padding: 3px 9px; border: 1px solid var(--ce-rule); border-radius: 999px; font-size: 10.5px; color: var(--ce-ivory-dim); }
@@ -1375,6 +1387,10 @@ html[data-design="atlas"] .ce .ld__kicker,
 html[data-design="atlas"] .ce .ld__from,
 html[data-design="atlas"] .ce .ld__state,
 html[data-design="atlas"] .ce .ld__note,
+html[data-design="atlas"] .ce .ld__badge,
+html[data-design="atlas"] .ce .tx__cf,
+html[data-design="atlas"] .ce .ce__card-confidence,
+html[data-design="atlas"] .ce .ce__confidence-badge,
 html[data-design="atlas"] .ce .ld__h,
 html[data-design="atlas"] .ce .ld__sub,
 html[data-design="atlas"] .ce .ld__caption,

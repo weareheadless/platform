@@ -125,6 +125,7 @@ export function sharedFacts(overrides = {}) {
 	return {
 		source: "srv-content-platform",
 		source_id: "jade",
+		town: "Tulum",
 		town_slug: "tulum",
 		place_id: null,
 		neighbourhood_slug: "aldea-zama",
@@ -159,6 +160,9 @@ export function sharedFacts(overrides = {}) {
 		withdrawn: false,
 		withdrawn_at: null,
 		replacement_source_id: null,
+		confidence: null,
+		sales_progress: null,
+		price_position: null,
 		last_activity_at: "2026-12-15",
 		construction_updates: null,
 		cover: null,
@@ -199,6 +203,49 @@ const JADE_SHARED = sharedFacts({
 		{ date: "2026-12-15", price: 250000, priceMax: 420000, currency: "USD" },
 	],
 	price_per_sqm: { currency: "USD", indicative: true, values: { price_1_bed: 2400 } },
+	// Three-facts contract example: high confidence with EN/ES reasons, sales progress with a
+	// non-null change, and two price-position unit types (one indicative, one not).
+	confidence: {
+		level: "high",
+		reasons: ["two developer price sheets agree", "unit inventory dated 2026-12-15"],
+		reasonsEs: ["dos hojas de precios del desarrollador coinciden", "inventario de unidades fechado 2026-12-15"],
+		sourcesNewest: "2026-12-15T18:00:00Z",
+	},
+	sales_progress: {
+		soldShare: 0.5,
+		unitsPrinted: 42,
+		sold: 21,
+		asOf: "2026-12-15",
+		stale: false,
+		change: { fromShare: 0.357, soldDelta: 6, shareDeltaPts: 14.3, months: 3 },
+		changeNullReason: null,
+	},
+	price_position: {
+		types: {
+			"1_bed": {
+				value: 2400,
+				currency: "USD",
+				statedValue: 2400,
+				statedCurrency: "USD",
+				rateAsOf: "2026-12-15",
+				townMedian: 2100,
+				ratio: 1.143,
+				cohortSize: 18,
+				indicative: true,
+			},
+			"3_bed": {
+				value: 3100,
+				currency: "USD",
+				statedValue: null,
+				statedCurrency: null,
+				rateAsOf: null,
+				townMedian: 2900,
+				ratio: 1.069,
+				cohortSize: 9,
+				indicative: false,
+			},
+		},
+	},
 	cover: coverMedia("jade-facade-cover.webp", "Jade front facade"),
 	cover_meta: coverMeta({
 		storageKey: "jade-facade-cover.webp",
@@ -481,6 +528,57 @@ export function createW6IngestionFixture() {
 			updated_from_source_at: null,
 		}),
 		...localeFields({ title: "Nulls", summary: null, brief: null, notices: null, unit_types: null, financing_plan: null, gallery: [] }),
+	});
+
+	// 8b. Three-facts coverage: medium confidence with a null change (and changeNullReason) and
+	// an indicative-false price position; low confidence with no sales/price-position facts.
+	pushListing("facts-medium-en", "facts-medium", "en", "grp-facts-medium", {
+		...makeCovered("facts-medium", "facts-medium.webp", {
+			confidence: {
+				level: "medium",
+				reasons: ["one developer price sheet"],
+				reasonsEs: ["una hoja de precios del desarrollador"],
+				sourcesNewest: "2026-12-10T09:30:00Z",
+			},
+			sales_progress: {
+				soldShare: 0.25,
+				unitsPrinted: 12,
+				sold: 3,
+				asOf: "2026-12-01",
+				stale: true,
+				change: null,
+				changeNullReason: "no earlier count",
+			},
+			price_position: {
+				types: {
+					studio: {
+						value: 1900,
+						currency: "USD",
+						statedValue: null,
+						statedCurrency: null,
+						rateAsOf: null,
+						townMedian: 2000,
+						ratio: 0.95,
+						cohortSize: 6,
+						indicative: false,
+					},
+				},
+			},
+		}),
+		...localeFields({ title: "Facts medium", summary: "Medium confidence row", brief: null, notices: [], unit_types: null, financing_plan: null, gallery: [] }),
+	});
+	pushListing("facts-low-en", "facts-low", "en", "grp-facts-low", {
+		...makeCovered("facts-low", "facts-low.webp", {
+			confidence: {
+				level: "low",
+				reasons: ["single undated listing"],
+				reasonsEs: ["listado único sin fecha"],
+				sourcesNewest: "2026-11-01T12:00:00Z",
+			},
+			sales_progress: null,
+			price_position: null,
+		}),
+		...localeFields({ title: "Facts low", summary: "Low confidence row", brief: null, notices: [], unit_types: null, financing_plan: null, gallery: [] }),
 	});
 
 	// 9. Legacy W2/W4 projection row: no contract markers and no media, but stays listed as before.

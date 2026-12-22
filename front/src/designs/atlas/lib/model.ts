@@ -101,6 +101,47 @@ export type ListingPois = {
 	categories?: Record<string, PoiCategoryMetrics>;
 };
 
+/** The three contracted data-quality facts written by the step-11 ingestion pipeline. */
+export type ConfidenceLevel = "high" | "medium" | "low";
+export type ListingConfidence = {
+	level: ConfidenceLevel;
+	reasons: string[];
+	reasonsEs: string[];
+	/** UTC RFC 3339 timestamp the contract stores; rendered as a date, never an instant. */
+	sourcesNewest: string | null;
+};
+/** Pre-localized badge shown on listing detail and browse rows. */
+export type ConfidenceBadge = { level: ConfidenceLevel; label: string };
+export type SalesProgressChange = {
+	fromShare: number;
+	soldDelta: number;
+	shareDeltaPts: number;
+	months: number;
+};
+export type ListingSalesProgress = {
+	soldShare: number;
+	unitsPrinted: number;
+	sold: number;
+	asOf: string;
+	stale: boolean;
+	change: SalesProgressChange | null;
+	changeNullReason: string | null;
+};
+export type PricePositionType = {
+	value: number;
+	currency: string;
+	statedValue: number | null;
+	statedCurrency: string | null;
+	rateAsOf: string | null;
+	townMedian: number;
+	ratio: number;
+	cohortSize: number;
+	indicative: boolean;
+};
+export type ListingPricePosition = {
+	types: Record<string, PricePositionType>;
+};
+
 export type PriceHistoryPoint = { date: string | null; currency: string | null; priceMin: number | null; priceMax?: number | null; range: string | null };
 export type PriceHistory = {
 	points: number;
@@ -178,6 +219,12 @@ export type Listing = {
 	totalUnits: number | null;
 	/** Observed asking prices over time (content-v2 `price_history`), when the pipeline wrote it. */
 	priceHistory: PriceHistory | null;
+	/** Data-confidence fact (`confidence`), null until the source sends one. */
+	confidence: ListingConfidence | null;
+	/** Sales-progress fact (`sales_progress`), null until the source sends one. */
+	salesProgress: ListingSalesProgress | null;
+	/** Price-position fact (`price_position`), null until the source sends one. */
+	pricePosition: ListingPricePosition | null;
 	updatedAt: string | null;
 	/** The per-listing POI metrics, when the pipeline has written them. */
 	pois: ListingPois | null;
@@ -535,6 +582,102 @@ function normalizeUnitInventory(value: unknown): UnitInventoryEntry[] | null {
 	return rows.length ? rows : null;
 }
 
+function normalizeConfidence(value: unknown): ListingConfidence | null {
+	const raw = parsedJson(value);
+	if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
+	const entry = raw as Record<string, unknown>;
+	const level = entry.level;
+	if (level !== "high" && level !== "medium" && level !== "low") return null;
+	return {
+		level,
+		reasons: list(entry.reasons).map((item) => item.trim()).filter(Boolean),
+		reasonsEs: list(entry.reasonsEs ?? entry.reasons_es).map((item) => item.trim()).filter(Boolean),
+		sourcesNewest: text(entry.sourcesNewest ?? entry.sources_newest),
+	};
+}
+
+function normalizeSalesProgressChange(value: unknown): SalesProgressChange | null {
+	if (!value || typeof value !== "object" || Array.isArray(value)) return null;
+	const entry = value as Record<string, unknown>;
+	const fromShare = number(entry.fromShare ?? entry.from_share);
+	const soldDelta = number(entry.soldDelta ?? entry.sold_delta);
+	const shareDeltaPts = number(entry.shareDeltaPts ?? entry.share_delta_pts);
+	const months = number(entry.months);
+	if (fromShare === null || fromShare < 0 || fromShare > 1) return null;
+	if (soldDelta === null || !Number.isInteger(soldDelta)) return null;
+	if (shareDeltaPts === null) return null;
+	if (months === null || months <= 0) return null;
+	return { fromShare, soldDelta, shareDeltaPts, months };
+}
+
+function normalizeSalesProgress(value: unknown): ListingSalesProgress | null {
+	const raw = parsedJson(value);
+	if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
+	const entry = raw as Record<string, unknown>;
+	const soldShare = number(entry.soldShare ?? entry.sold_share);
+	const unitsPrinted = number(entry.unitsPrinted ?? entry.units_printed);
+	const sold = number(entry.sold);
+	const asOf = text(entry.asOf ?? entry.as_of);
+	if (soldShare === null || soldShare < 0 || soldShare > 1) return null;
+	if (unitsPrinted === null || !Number.isInteger(unitsPrinted) || unitsPrinted < 0) return null;
+	if (sold === null || !Number.isInteger(sold) || sold < 0 || sold > unitsPrinted) return null;
+	if (!asOf) return null;
+	// `change` is required on the wire (object or null); an invalid object is treated as no
+	// measurable change rather than inventing numbers, and its reason stays available only when null.
+	const change = normalizeSalesProgressChange(entry.change);
+	return {
+		soldShare,
+		unitsPrinted,
+		sold,
+		asOf,
+		stale: flag(entry.stale),
+		change,
+		changeNullReason: change ? null : text(entry.changeNullReason ?? entry.change_null_reason),
+	};
+}
+
+function normalizePricePositionEntry(value: unknown): PricePositionType | null {
+	if (!value || typeof value !== "object" || Array.isArray(value)) return null;
+	const entry = value as Record<string, unknown>;
+	const amount = number(entry.value);
+	const currency = text(entry.currency);
+	const townMedian = number(entry.townMedian ?? entry.town_median);
+	const ratio = number(entry.ratio);
+	const cohortSize = number(entry.cohortSize ?? entry.cohort_size);
+	if (amount === null || amount <= 0) return null;
+	if (!currency) return null;
+	if (townMedian === null || townMedian <= 0) return null;
+	if (ratio === null) return null;
+	if (cohortSize === null || !Number.isInteger(cohortSize) || cohortSize < 0) return null;
+	if (typeof entry.indicative !== "boolean") return null;
+	return {
+		value: amount,
+		currency,
+		statedValue: number(entry.statedValue ?? entry.stated_value),
+		statedCurrency: text(entry.statedCurrency ?? entry.stated_currency),
+		rateAsOf: text(entry.rateAsOf ?? entry.rate_as_of),
+		townMedian,
+		ratio,
+		cohortSize,
+		indicative: entry.indicative,
+	};
+}
+
+function normalizePricePosition(value: unknown): ListingPricePosition | null {
+	const raw = parsedJson(value);
+	if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
+	const typesRaw = (raw as Record<string, unknown>).types;
+	if (!typesRaw || typeof typesRaw !== "object" || Array.isArray(typesRaw)) return null;
+	const types: Record<string, PricePositionType> = {};
+	for (const [key, item] of Object.entries(typesRaw as Record<string, unknown>)) {
+		const unitType = key.trim();
+		if (!unitType) continue;
+		const entry = normalizePricePositionEntry(item);
+		if (entry) types[unitType] = entry;
+	}
+	return Object.keys(types).length ? { types } : null;
+}
+
 function normalizeGallery(raw: unknown): Media[] {
 	if (!Array.isArray(raw)) return [];
 	const out: Media[] = [];
@@ -793,6 +936,9 @@ export function normalizeListing(raw: Record<string, unknown>, slug: string, tra
 		brief: text(raw.brief),
 		totalUnits: number(raw.total_units),
 		priceHistory: normalizePriceHistory(raw.price_history),
+		confidence: normalizeConfidence(raw.confidence),
+		salesProgress: normalizeSalesProgress(raw.sales_progress ?? raw.salesProgress),
+		pricePosition: normalizePricePosition(raw.price_position ?? raw.pricePosition),
 		updatedAt: text(raw.updated_from_source_at),
 		pois: (raw.pois as ListingPois | null | undefined) ?? null,
 		translated,
@@ -930,6 +1076,63 @@ export function formatDate(value: string | null | undefined, locale: Locale): st
 		year: "numeric",
 		...(dateOnly ? { timeZone: "UTC" } : {}),
 	}).format(new Date(stamp));
+}
+
+/** Confidence level badge label in the page locale. */
+export function confidenceLabel(level: ConfidenceLevel, locale: Locale): string {
+	if (locale === "es") return level === "high" ? "Confianza alta" : level === "medium" ? "Confianza media" : "Confianza baja";
+	return level === "high" ? "High confidence" : level === "medium" ? "Medium confidence" : "Low confidence";
+}
+
+/** Confidence reasons in the page's own locale; ES never falls back to the English list. */
+export function confidenceReasons(confidence: ListingConfidence, locale: Locale): string[] {
+	return locale === "es" ? confidence.reasonsEs : confidence.reasons;
+}
+
+/** The newest source timestamp as a calendar date (UTC timestamp reduced to its UTC day). */
+export function confidenceSourcesDate(confidence: ListingConfidence, locale: Locale): string | null {
+	const day = datePart(confidence.sourcesNewest);
+	if (!day) return null;
+	const formatted = formatDate(day, locale);
+	return formatted || null;
+}
+
+/** "X% sold (sold/unitsPrinted) · as of <asOf>". */
+export function salesProgressLine(progress: ListingSalesProgress, locale: Locale): string {
+	const es = locale === "es";
+	const share = formatNumber(progress.soldShare * 100, locale, 1);
+	const date = formatDate(progress.asOf, locale);
+	return `${share}% ${es ? "vendido" : "sold"} (${progress.sold}/${progress.unitsPrinted}) · ${es ? "al" : "as of"} ${date}`;
+}
+
+/** The change line; only valid when the source fact has a non-null change object. */
+export function salesProgressChangeLine(progress: ListingSalesProgress, locale: Locale): string | null {
+	const change = progress.change;
+	if (!change) return null;
+	const es = locale === "es";
+	const signed = (value: number, digits = 1) => `${value > 0 ? "+" : value < 0 ? "-" : ""}${formatNumber(Math.abs(value), locale, digits)}`;
+	const from = formatNumber(change.fromShare * 100, locale, 1);
+	const months = formatNumber(change.months, locale, 1);
+	return es
+		? `En ${months} ${change.months === 1 ? "mes" : "meses"}: ${signed(change.shareDeltaPts)} pts vendidos (${signed(change.soldDelta, 0)} unidades) desde ${from}% vendido`
+		: `Over ${months} ${change.months === 1 ? "month" : "months"}: ${signed(change.shareDeltaPts)} pts sold (${signed(change.soldDelta, 0)} units) from ${from}% sold`;
+}
+
+/** "price/m² vs <town> median, n=<cohortSize>" (localized, exact cohort label). */
+export function pricePositionLine(entry: PricePositionType, town: string, locale: Locale): string {
+	return locale === "es"
+		? `precio/m² vs mediana de ${town}, n=${entry.cohortSize}`
+		: `price/m² vs ${town} median, n=${entry.cohortSize}`;
+}
+
+/** Human label for a source unit-type key ("1_bed" -> "1 bed"); unknown keys stay readable. */
+export function pricePositionTypeLabel(unitType: string): string {
+	return unitType.replace(/_+/g, " ").trim() || unitType;
+}
+
+/** The unit-type's published price per m² in its own currency. */
+export function pricePositionValue(entry: PricePositionType, locale: Locale): string {
+	return `${entry.currency} ${formatNumber(entry.value, locale, 2)}/m²`;
 }
 
 /** A USD-per-m² figure in the reader's unit: USD/ft², MXN/m² or MXN/ft². */

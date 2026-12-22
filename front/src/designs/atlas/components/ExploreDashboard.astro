@@ -289,6 +289,11 @@ const railPicked = picks.map((slug) => payload.compareHomes[slug]?.title ?? slug
 						{selected.unavailableReason && <p class="ce__subject-note ce__warn ca-mono" data-subject-unavailable>{selected.unavailableReason}</p>}
 						{selected.outsideWorld && <p class="ce__subject-note ce__warn ca-mono" data-subject-outside>{railsStrings.outside}</p>}
 						{selected.noCoords && <p class="ce__subject-note ce__warn ca-mono" data-subject-nocoords>{selected.noCoordsLabel}</p>}
+						{selected.confidence && (
+							<p class="ce__subject-note ca-mono" data-subject-confidence>
+								<span class="ce__confidence-badge" data-confidence-badge data-confidence-level={selected.confidence.level}>{selected.confidence.label}</span>
+							</p>
+						)}
 						<p class="ce__subject-note ca-mono" data-location-precision="unknown" data-subject-precision>{view.coverage?.precisionNote}</p>
 					</div>
 					<div class="ce__delta" data-subject-delta>
@@ -571,6 +576,7 @@ const railPicked = picks.map((slug) => payload.compareHomes[slug]?.title ?? slug
 								<span class="ce__card-facts ca-mono">
 									{[row.typeLabel, row.bedsLabel ? `${row.bedsLabel} ${t.common.beds.toLowerCase()}` : null, row.sizeLabel, row.deliveryLabel].filter(Boolean).join(" · ")}
 								</span>
+								{row.confidence && <span class="ce__card-confidence ca-mono" data-confidence-badge data-confidence-level={row.confidence.level}>{row.confidence.label}</span>}
 								{row.priceSecondary && <span class="ce__card-note ca-mono">{row.priceSecondary}</span>}
 								{row.noCoords && <span class="ce__card-note ce__warn ca-mono">{t.explorer.noPin}</span>}
 								<span class="ce__card-state ca-mono">{row.priceStateLabel}</span>

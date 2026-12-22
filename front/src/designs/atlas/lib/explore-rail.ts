@@ -14,6 +14,7 @@
 export type RailLocale = "en" | "es";
 
 export type RailFact = { key: string; value: string; label?: string };
+export type RailConfidence = { level: "high" | "medium" | "low"; label: string };
 
 export type RailHome = {
 	slug: string;
@@ -24,6 +25,7 @@ export type RailHome = {
 	sourceAskDisplay: string | null;
 	photo: string | null;
 	outsideWorld: boolean;
+	confidence?: RailConfidence | null;
 };
 
 export type RailPayload = {
@@ -57,6 +59,8 @@ export type ExploreRailRow = {
 	stale: boolean;
 	outside: boolean;
 	photo: string | null;
+	/** Confidence badge, or null when the source sent none (the row renders nothing extra). */
+	confidence: RailConfidence | null;
 	/** Compare pick order (1–4) or null; set from the URL/storage by the caller. */
 	order: number | null;
 };
@@ -199,6 +203,7 @@ export function buildExploreRail(
 			stale,
 			outside: home.outsideWorld,
 			photo: home.photo,
+			confidence: home.confidence ?? null,
 			order: orderOf.get(home.slug) ?? null,
 		};
 	});
@@ -256,6 +261,7 @@ export function railRowHtml(row: ExploreRailRow, locale: RailLocale, selectedSlu
 			<div class="tx__n" title="${title}">${title}</div>
 			<div class="tx__2" title="${railEsc(row.line2)}">${railEsc(row.line2)}</div>
 			<div class="tx__3" title="${railEsc(row.line3)}">${railEsc(row.line3)}</div>
+			${row.confidence ? `<div class="tx__cf" data-confidence-badge data-confidence-level="${railEsc(row.confidence.level)}">${railEsc(row.confidence.label)}</div>` : ""}
 		</a>
 		<button class="chk${row.order != null ? " on" : ""}" type="button" data-compare-toggle="${railEsc(row.slug)}" title="${railEsc(chkTitle)}" aria-label="${railEsc(row.order != null ? labelHint : chkTitle)}" aria-pressed="${row.order != null ? "true" : "false"}"><b aria-hidden="true">${row.order != null ? "✓" : ""}</b></button>
 	</div>`;
