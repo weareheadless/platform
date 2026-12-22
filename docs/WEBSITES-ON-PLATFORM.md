@@ -751,8 +751,8 @@ article reaches it as a draft; no legacy Worker, service, pipeline or credential
 
 - 2026-12-18 SITE-STANDARD schema removal and engine release: `site/seed/base.json` now carries
   only the 13 allowed collection types (no `pages`, `theme`, `code`, blockTypes, menus or seed
-  content); `site/scripts/compose-seed.mjs` refuses those, `/wh-apply-design` validates the design
-  id and writes no CMS rows, and `site/tests/schema-allowlist.test.cjs` holds the allowlist.
+  content); `site/scripts/compose-seed.mjs` refuses those (the `/wh-apply-design` route has since been
+  removed), and `site/tests/schema-allowlist.test.cjs` holds the allowlist.
   `SITE_STANDARD_REQUIRED` stays false in `packages/sites/src/front-artifact.ts` while
   astridrincon, inmersion, superincompetence and oceanicvibes still serve legacy fronts until
   their owners press: packaging refuses CMS pages/theme/code reads only for fronts declaring

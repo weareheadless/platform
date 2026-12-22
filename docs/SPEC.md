@@ -692,8 +692,9 @@ counts), one filter line, then rows.
   thinking and the answer together, so the ceilings are set in the thousands.
   The decision is written to `idea_runs` before the turn, so a refusal, a failed check and a
   turn that ran all leave a row (`verdict`, `reason`, `instruction`, `message_id`, `model`).
-  The turn is the same `webmasterTurn` the chat uses: it snapshots first, publishes as the owner
-  would, and can be undone from the conversation. An idea about a site we do not host gets no
+  The turn is the same turn the chat uses (the site's container, ARCHITECTURE rule 7): code it
+  writes goes through preview and the owner's publish press; CMS writes are drafts the owner
+  publishes in the CMS (rule 8). An idea about a site we do not host gets no
   button — the Copy prompt below is the whole of that path.
   **Nothing inside a turn is unbounded.** The owner waits on the turn, so every call it makes has
   its own ceiling: a model call 120 s, a call to the site's MCP server 30 s, a call to the site's

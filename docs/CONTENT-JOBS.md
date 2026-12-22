@@ -1,7 +1,10 @@
 # Content jobs — implemented slice
 
-Status: vertical slice implemented and tested locally. Nothing is deployed, no cron trigger is
-configured, no paid model or research call is made, and no publication or delivery is activated.
+Status: implemented. The Worker's minute cron runs the content-job sweeps (recover expired
+executions, admit due scheduled drafts; `docs/dev/lifecycles.md`). Production wires the Wix Headless
+CMS destination adapter; a job whose destination is not a connected Wix project holds at
+`destination_setup_required`. The sections below are the slice's original record; where they
+disagree with `docs/dev/` or the code, those win.
 
 This is the first slice of the platform content-jobs layer: a durable job definition, one
 claimable occurrence, one resumable executor, a destination adapter seam with explicit
