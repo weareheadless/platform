@@ -421,7 +421,7 @@ export async function refreshRelease(database: D1Database, release: SiteRelease)
       const grant = await grantForRelease(database, release.id);
       if (!grant || (grant.status !== "succeeded" && grant.status !== "failed")) return release;
       const ok = grant.status === "succeeded";
-      const detail = ok ? null : (grant.resultDetail ?? "The container publish failed.");
+      const detail = grant.resultDetail ?? (ok ? null : "The container publish failed.");
       return remember(database, {
         ...release,
         state: ok ? "succeeded" : "failed",

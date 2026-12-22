@@ -62,11 +62,10 @@ export async function applyContainerPublishResult(
   const rawDetail = reportedDetail ?? "The container publish failed.";
   /* A rollback whose commit was pushed but whose live result failed did change the source: say
      so plainly instead of claiming the site is unchanged. A succeeded publish that still reports
-     a caveat (for example the commit could not be pushed after the live install) keeps it. */
+     a caveat (the commit could not be pushed, or the live site still answered an earlier version)
+     keeps that detail so the live result is not shown as cleaner than it was. */
   const detail = ok
-    ? report.pushed === false && reportedDetail
-      ? reportedDetail
-      : null
+    ? reportedDetail
     : report.pushed === true && existingRelease?.kind === "rollback"
       ? `The rollback pushed its commit, so the source restored, not live: ${rawDetail}`
       : rawDetail;

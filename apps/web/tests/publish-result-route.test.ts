@@ -127,6 +127,28 @@ describe("POST /api/internal/publish-result", () => {
     expect(release?.finishedAt).toBeTruthy();
   });
 
+  it("keeps a succeeded publish's caveat detail on the grant and release", async () => {
+    seedSite();
+    const grant = await seedGrant({ releaseId: "rel-caveat" });
+    const response = await post({
+      grantId: grant.id,
+      state: "succeeded",
+      commit: COMMIT,
+      url: "https://www.fixture.test/",
+      detail: "the live site could not be verified (the live site still answers with an earlier version)",
+      dryRun: false,
+      pushed: true,
+    });
+    expect(response.status).toBe(200);
+    const stored = await readPublishGrant(database, grant.id);
+    expect(stored?.status).toBe("succeeded");
+    expect(stored?.resultDetail).toContain("could not be verified");
+    const release = await readRelease(database, "rel-caveat");
+    expect(release?.state).toBe("succeeded");
+    expect(release?.detail).toContain("could not be verified");
+    expect(release?.publishedUrl).toBe("https://www.fixture.test/");
+  });
+
   it("records a dry-run result's previewId and previewUrl without a live URL", async () => {
     seedSite();
     const grant = await seedGrant({ dryRun: true, releaseId: "rel-dry" });
