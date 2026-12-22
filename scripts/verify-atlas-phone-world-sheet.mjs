@@ -447,65 +447,196 @@ for (const vp of VIEWPORTS) {
 			await shot(page, `${vp.name}-${locale}-07-compare.png`);
 		}
 
-		// 7) Home `/` uses the same narrow world-first layout: no page scroll, hidden stacked sections.
-		// Start with a fresh sheet preference so the landing page opens on its default half sheet.
+		// 7) Home `/` opens on the world at peek: world starts under the slim header, controls
+		// are one compact chip row + icon buttons, and the half sheet shows only the picker.
+		// Start with a fresh sheet preference so the landing page opens on its default snap.
 		await page.evaluate(() => { try { sessionStorage.removeItem("atlas:explore:sheet"); } catch { /* storage optional */ } });
 		const homeUrl = `${base}${locale === "es" ? "/es" : ""}/`;
+		const homeSummary = locale === "es" ? "145 casas · Tulum" : "145 homes · Tulum";
+		const homeCloseLabel = locale === "es" ? "Cerrar" : "Close";
+		const levelLabels = locale === "es" ? ["Ciudad", "Barrio", "Anuncio"] : ["City", "Neighbourhood", "Listing"];
+		const flyLabel = locale === "es" ? "Recorrido aéreo" : "Aerial tour";
+		const resetLabel = locale === "es" ? "Reiniciar vista" : "Reset view";
+		const readHome = (label) => page.evaluate((label) => {
+			const ce = document.querySelector(".ce");
+			const q = (selector) => document.querySelector(selector);
+			const box = (selector) => {
+				const el = typeof selector === "string" ? q(selector) : selector;
+				if (!el) return null;
+				const r = el.getBoundingClientRect();
+				const cs = getComputedStyle(el);
+				return {
+					x: r.left, y: r.top, top: r.top, left: r.left, w: r.width, h: r.height, right: r.right, bottom: r.bottom,
+					display: cs.display, visibility: cs.visibility, opacity: Number(cs.opacity),
+					fontSize: cs.fontSize, gap: cs.gap, borderRadius: cs.borderRadius,
+					visible: r.width > 0 && r.height > 0 && cs.display !== "none" && cs.visibility !== "hidden" && Number(cs.opacity) > 0.01,
+					scrollH: el.scrollHeight, clientH: el.clientHeight, scrollW: el.scrollWidth, clientW: el.clientWidth,
+					overflowY: cs.overflowY,
+				};
+			};
+			const header = box(".ca-head");
+			const stage = box(".ce__stage");
+			const canvas = box(".ce__world canvas");
+			const head = box(".ce__phone-head");
+			const body = box(".ce__sheet-body");
+			const subject = box(".ce__subject");
+			const picker = box(".ca-townpick");
+			const rail = box(".rail");
+			const subjectBody = box(".ce__subject-body");
+			const close = box("[data-explore-phone-close]");
+			const tabsBox = box(".p-tabs");
+			const controls = box("#controls");
+			const viewRow = box("#viewRow");
+			const actionRow = box("#actionRow");
+			const mapTools = box("#mapTools");
+			const compass = box("#compass");
+			const btnNav = box("#btn-nav");
+			const viewBtns = [...document.querySelectorAll("#viewRow [data-view]")].map((el) => ({
+				view: el.dataset.view, text: el.textContent.trim(), ...box(el),
+			}));
+			const fly = q("#btn-fly");
+			const reset = q("#btn-reset");
+			const action = (el) => el ? {
+				...box(el), aria: el.getAttribute("aria-label"), title: el.getAttribute("title"), text: el.textContent.trim(),
+			} : null;
+			const items = [...document.querySelectorAll(".ca-townpick__item")];
+			const itemInfo = items.map((el) => {
+				const nameEl = el.querySelector(".ca-townpick__name");
+				const metaEl = el.querySelector(".ca-townpick__meta");
+				return {
+					slug: el.dataset.homeTownPick ?? el.getAttribute("href") ?? "",
+					name: nameEl?.textContent?.trim() ?? "",
+					...box(el), nameBox: box(nameEl), metaBox: box(metaEl),
+				};
+			});
+			const singleColumn = items.length >= 4 && items.every((el) => {
+				const r = el.getBoundingClientRect();
+				const first = items[0].getBoundingClientRect();
+				return Math.abs(r.left - first.left) <= 1 && Math.abs(r.right - first.right) <= 1 && r.width > 120;
+			});
+			const itemsInsideSubject = Boolean(subject) && items.every((el) => {
+				const r = el.getBoundingClientRect();
+				return r.left >= subject.x - 1 && r.right <= subject.right + 1;
+			});
+			const rowsUnclipped = items.every((el) => {
+				const r = el.getBoundingClientRect();
+				const nameEl = el.querySelector(".ca-townpick__name");
+				const metaEl = el.querySelector(".ca-townpick__meta");
+				const inside = (child, parent) => {
+					if (!child) return false;
+					const c = child.getBoundingClientRect();
+					return c.left >= parent.left - 1 && c.right <= parent.right + 1 && c.top >= parent.top - 1 && c.bottom <= parent.bottom + 1;
+				};
+				const noClip = (node) => !node || (node.scrollHeight <= node.clientHeight + 2 && node.scrollWidth <= node.clientWidth + 2);
+				return el.scrollHeight <= el.clientHeight + 2 && el.scrollWidth <= el.clientWidth + 2 &&
+					inside(nameEl, r) && inside(metaEl, r) && noClip(nameEl) && noClip(metaEl);
+			});
+			const scroller = q(".ce__subject");
+			const reachable = [];
+			if (scroller && items.length) {
+				const prev = scroller.scrollTop;
+				const sc0 = scroller.getBoundingClientRect();
+				for (const el of items) {
+					const r0 = el.getBoundingClientRect();
+					scroller.scrollTop = Math.max(0, scroller.scrollTop + (r0.top - sc0.top) - 2);
+					const sr = scroller.getBoundingClientRect();
+					const r = el.getBoundingClientRect();
+					reachable.push(r.top >= sr.top - 1 && r.bottom <= sr.bottom + 1 && r.left >= sr.left - 1 && r.right <= sr.right + 1);
+				}
+				scroller.scrollTop = prev;
+			}
+			const rowCount = document.querySelectorAll("[data-rail-row]").length;
+			const railSelects = document.querySelectorAll(".rail .ctl select").length;
+			const railSum = box(".rail .sum");
+			const railCtl = box(".rail .ctl");
+			const railHead = box(".rail .listhead");
+			const railRows = box(".rail .rows");
+			const railInScroller = scroller && rail ? Boolean(subject && rail.bottom <= subject.y + scroller.scrollHeight + 2) : false;
+			const hiddenSiblings = [...(document.querySelector("main.ca-main")?.children ?? [])].filter((el) => !el.matches(".ca-home-world") && getComputedStyle(el).display !== "none").map((el) => `${el.tagName}.${String(el.className).slice(0, 40)}`);
+			const homeWorld = q("main.ca-main > .ca-home-world");
+			const headerBottom = header ? header.bottom : 0;
+			const sheetTop = head ? head.y : headerBottom;
+			return {
+				label,
+				innerW: innerWidth, innerH: innerHeight,
+				scrollH: document.documentElement.scrollHeight,
+				bodyScrollH: document.body.scrollHeight,
+				overflowX: document.documentElement.scrollWidth - innerWidth,
+				scrollY: window.scrollY,
+				ready: ce?.classList.contains("is-sheet-ready") ?? false,
+				worldLive: ce?.classList.contains("is-world-live") ?? false,
+				path: location.pathname + location.search,
+				lang: document.documentElement.lang,
+				surface: ce?.dataset.surface ?? null,
+				snap: ce?.dataset.snap ?? null,
+				sheet: ce?.dataset.sheet ?? null,
+				tab: ce?.dataset.phoneTab ?? null,
+				summary: q("[data-sheet-summary]")?.textContent?.replace(/\s+/g, " ").trim() ?? null,
+				header, stage, canvas, head, body, subject, picker, rail, subjectBody, close, tabsBox, controls, viewRow, actionRow, mapTools, compass, btnNav,
+				canvasTopDiff: canvas && header ? canvas.top - header.bottom : null,
+				worldUncovered: (sheetTop - headerBottom) / innerHeight,
+				headTopRel: head && stage ? head.y - stage.y : null,
+				closeLabel: q("[data-explore-phone-close]")?.getAttribute("aria-label") ?? null,
+				homeWorldHeight: homeWorld?.getBoundingClientRect().height ?? null,
+				hiddenSiblings,
+				viewBtns, fly: action(fly), reset: action(reset),
+				items: itemInfo,
+				singleColumn,
+				itemsInsideSubject,
+				rowsUnclipped,
+				reachable,
+				railSelects,
+				railSum, railCtl, railHead, railRows, railInScroller,
+				rowCount,
+				bodyHidden: q("[data-explore-sheet-body]")?.hidden ?? null,
+				bodyVisible: Boolean(body && body.visible),
+				subjectScrollable: Boolean(subject && subject.scrollH > subject.clientH + 1),
+			};
+		}, label);
 		await page.goto(homeUrl, { waitUntil: "domcontentloaded", timeout: 120000 });
 		await waitWorld(page);
 		await settleCamera(page);
-		const home = await page.evaluate(() => {
-			const ce = document.querySelector(".ce");
-			const header = document.querySelector(".ca-head")?.getBoundingClientRect();
-			const stage = document.querySelector(".ce__stage")?.getBoundingClientRect();
-			const canvas = (document.querySelector(".ce__world canvas") ?? document.querySelector(".ce canvas"))?.getBoundingClientRect();
-			const head = document.querySelector(".ce__phone-head")?.getBoundingClientRect();
-			const body = document.querySelector(".ce__sheet-body")?.getBoundingClientRect();
-			const main = document.querySelector("main.ca-main");
-			const hiddenSiblings = [...(main?.children ?? [])].filter((el) => !el.matches(".ca-home-world") && getComputedStyle(el).display !== "none").map((el) => `${el.tagName}.${String(el.className).slice(0, 40)}`);
-			const homeWorld = document.querySelector("main.ca-main > .ca-home-world");
-			const picks = [...document.querySelectorAll(".ca-townpick__item")].map((el) => {
-				const r = el.getBoundingClientRect();
-				return { slug: el.dataset.homeTownPick ?? el.getAttribute("href") ?? "", w: r.width, h: r.height, x: r.left, y: r.top, inside: Boolean(el.closest(".ca-townpick")) };
-			});
-			const pickerEl = document.querySelector(".ca-townpick");
-			const bodyRect = body;
-			const picker = pickerEl?.getBoundingClientRect();
-			const pickerInfo = pickerEl && picker ? {
-				top: picker.top, bottom: picker.bottom, h: picker.height,
-				fitsSheet: picker.top >= bodyRect.top - 1 && picker.bottom <= bodyRect.bottom + 1 && picker.left >= -1 && picker.right <= innerWidth + 1,
-				scrollHeight: pickerEl.scrollHeight, clientHeight: pickerEl.clientHeight, overflowY: getComputedStyle(pickerEl).overflowY,
-			} : null;
-			const rows = [...document.querySelectorAll("[data-rail-row]")].length;
-			return {
-				innerW: innerWidth, innerH: innerHeight,
-				scrollH: document.documentElement.scrollHeight,
-				overflowX: document.documentElement.scrollWidth - innerWidth,
-				ready: ce?.classList.contains("is-sheet-ready") ?? false,
-				worldLive: ce?.classList.contains("is-world-live") ?? false,
-				snap: ce?.dataset.snap ?? null, sheet: ce?.dataset.sheet ?? null, tab: ce?.dataset.phoneTab ?? null,
-				header: header ? { top: header.top, bottom: header.bottom, height: header.height } : null,
-				stage: stage ? { top: stage.top, bottom: stage.bottom, height: stage.height } : null,
-				canvas: canvas ? { top: canvas.top, left: canvas.left, right: canvas.right, bottom: canvas.bottom, coverage: (canvas.width * canvas.height) / (innerWidth * innerHeight) } : null,
-				head: head ? { top: head.top, height: head.height, bottom: head.bottom } : null,
-				body: bodyRect ? { top: bodyRect.top, bottom: bodyRect.bottom, height: bodyRect.height } : null,
-				homeWorldHeight: homeWorld?.getBoundingClientRect().height ?? null,
-				hiddenSiblings,
-				pickCount: picks.length,
-				modelledPicks: document.querySelectorAll("[data-home-town-pick]").length,
-				picksInsideSheet: picks.length >= 4 && picks.every((p) => p.w > 20 && p.h > 20 && p.x >= 0 && p.x + p.w <= innerWidth + 1),
-				pickerInfo,
-				rows,
-			};
-		});
-		rec.home = home;
-		evidence.home[`${vp.name} ${locale}`] = home;
-		check(home.ready && home.worldLive && home.snap === "half" && home.sheet === "open", `${tag} Home: narrow layout ready with half sheet over live world`, JSON.stringify({ snap: home.snap, sheet: home.sheet, ready: home.ready, live: home.worldLive }));
-		check(home.scrollH === home.innerH && home.overflowX <= 0, `${tag} Home: page never scrolls and has no horizontal overflow`, JSON.stringify({ scrollH: home.scrollH, innerH: home.innerH, overflowX: home.overflowX }));
-		check(home.header && home.header.height >= 40 && home.header.height <= 48 && home.canvas && home.canvas.top <= home.header.bottom + 1 && home.canvas.bottom >= home.innerH - 1 && home.canvas.coverage >= 0.85, `${tag} Home: world canvas fills the stage below the slim header (>= 85% viewport)`, JSON.stringify({ header: home.header, canvas: home.canvas }));
-		check(home.hiddenSiblings.length === 0 && home.homeWorldHeight !== null && home.homeWorldHeight >= home.innerH - home.header.bottom - 1, `${tag} Home: stacked page sections are hidden under the world-first layout`, JSON.stringify({ hiddenSiblings: home.hiddenSiblings, homeWorldHeight: home.homeWorldHeight }));
-		check(home.pickCount >= 4 && home.modelledPicks >= 1 && home.picksInsideSheet && home.pickerInfo?.fitsSheet && home.head && home.body && Math.abs(home.head.top - (home.stage.top + home.stage.height * 0.5)) <= 1 && Math.abs(home.body.bottom - home.innerH) <= 1 && home.rows > 0, `${tag} Home: town picker and listings live inside the half sheet`, JSON.stringify({ picks: home.pickCount, modelled: home.modelledPicks, picker: home.pickerInfo, head: home.head, body: home.body, rows: home.rows }));
-		await shot(page, `${vp.name}-${locale}-06-home.png`);
+		const homePeek = await readHome("peek");
+		rec.home = { peek: homePeek };
+		evidence.home[`${vp.name} ${locale}`] = rec.home;
+		check(homePeek.ready && homePeek.worldLive && homePeek.surface === "home" && homePeek.snap === "peek" && homePeek.sheet === "closed" && homePeek.tab === "browse" && homePeek.bodyHidden === true && homePeek.bodyVisible === false, `${tag} Home initial: world-first peek sheet on Browse with body hidden`, JSON.stringify({ snap: homePeek.snap, sheet: homePeek.sheet, tab: homePeek.tab, surface: homePeek.surface, hidden: homePeek.bodyHidden }));
+		check(homePeek.scrollH === homePeek.innerH && homePeek.bodyScrollH <= homePeek.innerH + 1 && homePeek.overflowX <= 0 && homePeek.scrollY === 0, `${tag} Home: page never scrolls and has no horizontal overflow`, JSON.stringify({ scrollH: homePeek.scrollH, bodyScrollH: homePeek.bodyScrollH, innerH: homePeek.innerH, overflowX: homePeek.overflowX }));
+		check(homePeek.header && homePeek.header.h >= 40 && homePeek.header.h <= 48 && homePeek.header.top <= 0.5 && Math.abs(homePeek.canvasTopDiff) <= 2 && homePeek.stage && Math.abs(homePeek.stage.y - homePeek.header.bottom) <= 2, `${tag} Home: world canvas starts at the header bottom (<=2px)`, JSON.stringify({ header: homePeek.header, stage: homePeek.stage, canvas: homePeek.canvas, diff: homePeek.canvasTopDiff }));
+		check(homePeek.worldUncovered >= 0.55, `${tag} Home initial: world leaves >=55% of the viewport uncovered at ${homePeek.snap}`, `uncovered=${(homePeek.worldUncovered * 100).toFixed(1)}%`);
+		check(homePeek.summary === homeSummary && homePeek.head && Math.abs(homePeek.head.bottom - homePeek.innerH) <= 1 && homePeek.head.h <= 96, `${tag} Home peek: one-line localized summary in the bottom strip`, JSON.stringify({ summary: homePeek.summary, head: homePeek.head }));
+		check(homePeek.hiddenSiblings.length === 0 && homePeek.homeWorldHeight !== null && homePeek.homeWorldHeight >= homePeek.innerH - homePeek.header.h - 1, `${tag} Home: stacked page sections are hidden under the world-first layout`, JSON.stringify({ hiddenSiblings: homePeek.hiddenSiblings, homeWorldHeight: homePeek.homeWorldHeight }));
+		const viewTexts = homePeek.viewBtns.map((b) => b.text);
+		const viewRowAligned = homePeek.viewBtns.length === 3 && homePeek.viewBtns.every((b) => b.visible && b.x >= 0 && b.right <= homePeek.innerW + 0.5 && b.h >= 28 && b.w > 20 && Math.abs(b.y - homePeek.viewBtns[0].y) <= 1);
+		check(homePeek.controls?.visible && homePeek.mapTools?.visible && homePeek.compass?.visible && homePeek.btnNav?.visible && homePeek.controls.bottom <= homePeek.head.y - 2 && !overlap(homePeek.controls, homePeek.mapTools) && homePeek.viewRow && homePeek.viewRow.right <= homePeek.mapTools.x - 2, `${tag} Home peek: level chips sit top-left beside compass/Move without overlap`, JSON.stringify({ controls: homePeek.controls, viewRow: homePeek.viewRow, mapTools: homePeek.mapTools }));
+		check(viewRowAligned && viewTexts.join("|") === levelLabels.join("|") && Math.abs(homePeek.viewRow.y - homePeek.mapTools.y) <= 6, `${tag} Home peek: three localized level chips in one compact row (${levelLabels.join("/")})`, JSON.stringify({ texts: viewTexts, row: homePeek.viewRow, buttons: homePeek.viewBtns, toolsY: homePeek.mapTools?.y }));
+		if (vp.width <= 360) {
+			check(homePeek.viewRow && homePeek.viewRow.gap === "0px" && homePeek.viewBtns.every((b) => parseFloat(b.borderRadius) === 0), `${tag} Home peek: 320px levels form one segmented control`, JSON.stringify({ gap: homePeek.viewRow?.gap, radii: homePeek.viewBtns.map((b) => b.borderRadius) }));
+		}
+		check(homePeek.fly?.visible && homePeek.reset?.visible && homePeek.fly.w <= 40 && homePeek.fly.h <= 40 && homePeek.reset.w <= 40 && homePeek.reset.h <= 40 && Math.abs(homePeek.fly.y - homePeek.reset.y) <= 1 && homePeek.fly.aria === flyLabel && homePeek.fly.title === flyLabel && homePeek.reset.aria === resetLabel && homePeek.reset.title === resetLabel, `${tag} Home peek: Aerial tour and Reset are compact icon buttons with EN/ES aria-labels`, JSON.stringify({ fly: homePeek.fly, reset: homePeek.reset }));
+		await shot(page, `${vp.name}-${locale}-06-home-peek.png`);
+
+		// Tap peek -> half: only the "Start with a place" picker; whole rows reachable by scroll.
+		await page.locator("[data-explore-sheet-toggle]").tap();
+		await page.waitForTimeout(250);
+		const homeHalf = await readHome("half");
+		rec.home.half = homeHalf;
+		check(homeHalf.snap === "half" && homeHalf.sheet === "open" && homeHalf.tab === "browse" && homeHalf.head && homeHalf.stage && Math.abs(homeHalf.headTopRel - homeHalf.stage.h * 0.5) <= 1 && homeHalf.body && Math.abs(homeHalf.body.bottom - homeHalf.innerH) <= 1, `${tag} Home half: sheet opens at 50% of the stage with body to the bottom`, JSON.stringify({ snap: homeHalf.snap, head: homeHalf.head, body: homeHalf.body, stage: homeHalf.stage }));
+		check(homeHalf.scrollH === homeHalf.innerH && homeHalf.overflowX <= 0 && homeHalf.summary === homeSummary && homeHalf.close?.visible && homeHalf.close.w >= 44 && homeHalf.close.h >= 44 && homeHalf.closeLabel === homeCloseLabel && homeHalf.tabsBox?.visible, `${tag} Home half: localized summary, 44x44 close and tabs fit without page scroll`, JSON.stringify({ summary: homeHalf.summary, close: homeHalf.close, closeLabel: homeHalf.closeLabel, tabs: homeHalf.tabsBox }));
+		check(!homeHalf.rail?.visible && homeHalf.rail?.display === "none" && homeHalf.subjectBody?.display === "none" && homeHalf.subject?.visible && /auto|scroll/.test(homeHalf.subject.overflowY) && homeHalf.picker?.visible && homeHalf.picker.y >= homeHalf.body.y - 1 && homeHalf.picker.x >= homeHalf.body.x - 1 && homeHalf.picker.right <= homeHalf.body.right + 1, `${tag} Home half: only the place picker shows; stats, filters and ranked list wait for full`, JSON.stringify({ rail: homeHalf.rail, subjectBody: homeHalf.subjectBody, subject: homeHalf.subject, picker: homeHalf.picker, body: homeHalf.body }));
+		check(homeHalf.items.length >= 4 && homeHalf.items.every((i) => i.name && (i.metaBox?.visible ?? true)) && homeHalf.singleColumn && homeHalf.itemsInsideSubject && homeHalf.rowsUnclipped && homeHalf.reachable.length === homeHalf.items.length && homeHalf.reachable.every(Boolean), `${tag} Home half: every place row is a whole single-column row, unclipped and reachable by scrolling inside the sheet`, JSON.stringify({ items: homeHalf.items, singleColumn: homeHalf.singleColumn, inside: homeHalf.itemsInsideSubject, unclipped: homeHalf.rowsUnclipped, reachable: homeHalf.reachable, scroll: { sh: homeHalf.subject?.scrollH, ch: homeHalf.subject?.clientH } }));
+		await shot(page, `${vp.name}-${locale}-06-home-half.png`);
+
+		// Tap half -> full: stats, filters and the ranked list render in the full sheet.
+		await page.locator("[data-explore-sheet-toggle]").tap();
+		await page.waitForTimeout(250);
+		const homeFull = await readHome("full");
+		rec.home.full = homeFull;
+		check(homeFull.snap === "full" && homeFull.sheet === "open" && homeFull.head && homeFull.stage && Math.abs(homeFull.head.y - homeFull.stage.y) <= 1 && homeFull.body && Math.abs(homeFull.body.bottom - homeFull.innerH) <= 1 && homeFull.scrollH === homeFull.innerH && homeFull.overflowX <= 0, `${tag} Home full: sheet fills the stage and the page stays fixed`, JSON.stringify({ snap: homeFull.snap, head: homeFull.head, body: homeFull.body, scrollH: homeFull.scrollH }));
+		const railParts = [homeFull.railSum, homeFull.railCtl, homeFull.railHead, homeFull.railRows];
+		check(homeFull.rail?.visible && railParts.every((part) => part?.visible) && homeFull.railSelects >= 2 && homeFull.rowCount > 0 && homeFull.picker?.visible && homeFull.railInScroller && homeFull.subject?.visible && /auto|scroll/.test(homeFull.subject.overflowY), `${tag} Home full: stats, filters and the ranked listing list appear inside the full sheet`, JSON.stringify({ rail: homeFull.rail, sum: homeFull.railSum, ctl: homeFull.railCtl, listhead: homeFull.railHead, rows: homeFull.railRows, selects: homeFull.railSelects, rowCount: homeFull.rowCount, picker: homeFull.picker }));
+		await shot(page, `${vp.name}-${locale}-06-home-full.png`);
+		rec.home = { peek: rec.home.peek, half: rec.home.half, full: rec.home.full };
+		evidence.home[`${vp.name} ${locale}`] = rec.home;
 
 		check(errors.length === 0, `${tag}: no page errors`, errors.slice(0, 3).join(" | "));
 		evidence.viewports[`${vp.name} ${locale}`] = rec;

@@ -100,7 +100,8 @@ const railPicked = picks.map((slug) => payload.compareHomes[slug]?.title ?? slug
 	data-units={units}
 	data-depth={dashboard?.depth ?? "city"}
 	data-sheet="open"
-	data-snap="half"
+	data-snap={picker ? "peek" : "half"}
+	data-surface={picker ? "home" : "explore"}
 	data-compare={compareOpenInitially ? "open" : "closed"}
 	data-phone-tab={initialPhoneTab}
 	data-compare-count={picks.length}

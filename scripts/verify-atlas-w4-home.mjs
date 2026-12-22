@@ -227,14 +227,27 @@ const openHome = async (context) => {
 	await page.waitForFunction(() => document.querySelector(".ce")?.classList.contains("is-world-live"), null, { timeout: 120000 }).catch(() => {});
 	await page.waitForFunction(() => ["done", "held"].includes(document.querySelector(".ce")?.dataset.opening ?? ""), null, { timeout: 180000 }).catch(() => {});
 	const home = await readState(page);
+	const homeInitialSnap = await page.evaluate(() => document.querySelector(".ce")?.dataset.snap ?? null);
 	const phoneOpening = await shot(page, "phone-01-home-opening");
 	check(home.canvas && home.overflow <= 1, "390px home mounts the world with no horizontal overflow", `overflow=${home.overflow}`);
-	check(home.subjectHeight !== null && home.subjectHeight > 240, "390px sheet shows the picker and city panel in the first sheet", `subject=${home.subjectHeight}px`);
+	check(homeInitialSnap === "peek", "390px home opens on the world-first peek sheet", `snap=${homeInitialSnap}`);
+	// New narrow Home contract: the half sheet carries only the summary + place picker, so open
+	// it one step before picking a lead town (controls and world remain above).
+	await page.click("[data-explore-sheet-toggle]");
+	await page.waitForTimeout(300);
+	const homeHalf = await readState(page);
+	check(homeHalf.subjectHeight !== null && homeHalf.subjectHeight > 240, "390px half sheet shows the place picker and summary", `subject=${homeHalf.subjectHeight}px`);
 
 	await page.click('[data-home-town-pick="tulum"]');
 	await page.waitForTimeout(4000);
 	const pickPhone = await shot(page, "phone-02-tulum");
 
+	// Home half carries only the picker; the ranked rail appears at full, so open it before listing.
+	const afterPickSnap = await page.evaluate(() => document.querySelector(".ce")?.dataset.snap ?? null);
+	if (afterPickSnap === "half") {
+		await page.click("[data-explore-sheet-toggle]");
+		await page.waitForTimeout(300);
+	}
 	const row = await page.$("[data-rail-row] [data-rail-select]");
 	if (row) {
 		await row.scrollIntoViewIfNeeded();
@@ -256,7 +269,7 @@ const openHome = async (context) => {
 		phoneDetail = await shot(page, "phone-04-detail-page");
 	}
 
-	evidence.phone = { phoneOpening, pickPhone, phoneListing, phoneDetail, home, listing, errors };
+	evidence.phone = { phoneOpening, pickPhone, phoneListing, phoneDetail, home, homeInitialSnap, homeHalf, listing, errors };
 	check(errors.length === 0, "390px home has no page errors", errors.slice(0, 3).join(" | "));
 	await context.close();
 }
@@ -901,6 +914,15 @@ if (mediaBase) {
 		});
 		for (const slug of ["ensamble", "sands-tulum", "hygge", "amira-district", "tson", "uxul"]) {
 			await page.goto(`${mediaBase}/?dev=${slug}`, { waitUntil: "load" });
+			// Narrow Home opens on the world-first peek sheet; lift it to half so the detail
+			// panel (and its hero photo) is on screen, as the old half-sheet landing did.
+			if (width < 760) {
+				const toggle = await page.$("[data-explore-sheet-toggle]");
+				if (toggle) {
+					await toggle.click();
+					await page.waitForTimeout(300);
+				}
+			}
 			await page.waitForSelector("[data-listing-detail] [data-detail-hero] img", { timeout: 60000 });
 			await page.waitForFunction(() => { const i = document.querySelector("[data-listing-detail] [data-detail-hero] img"); return i && i.complete && i.naturalWidth > 0; }, null, { timeout: 60000 });
 			const hero = await heroProbe(page);
@@ -910,6 +932,13 @@ if (mediaBase) {
 			if (slug === "uxul" || slug === "ensamble") await lshot(page, `${width >= 1024 ? "desktop" : "phone"}-photos-above-fold-${slug}`);
 		}
 		await page.goto(`${base}/?dev=xacte`, { waitUntil: "load" });
+		if (width < 760) {
+			const toggle = await page.$("[data-explore-sheet-toggle]");
+			if (toggle) {
+				await toggle.click();
+				await page.waitForTimeout(300);
+			}
+		}
 		await page.waitForSelector("[data-listing-detail] [data-detail-gallery]");
 		const none = await page.evaluate(() => { const g = document.querySelector("[data-listing-detail] [data-detail-gallery]"); const r = g.getBoundingClientRect(); return { imgs: g.querySelectorAll("img, picture, svg").length, text: g.querySelector(".ld__empty-title")?.textContent.trim() ?? null, top: Math.round(r.top), bottom: Math.round(r.bottom), vh: innerHeight, count: g.dataset.photoCount }; });
 		check(none.imgs === 0 && none.count === "0" && /No photos published yet/.test(none.text ?? ""), `${tag}: a listing without media shows an honest no-photos state (no image of any kind)`, JSON.stringify(none));
@@ -1011,6 +1040,13 @@ if (mediaBase) {
 	await waitLive(page);
 	await page.waitForFunction(() => ["done", "held", "interrupted"].includes(document.querySelector(".ce")?.dataset.opening ?? ""), null, { timeout: 180000 }).catch(() => {});
 	await settle(page);
+	// Narrow Home opens on the world-first peek sheet; lift to full to reach the ranked rail.
+	for (let i = 0; i < 2; i += 1) {
+		const snap = await page.evaluate(() => document.querySelector(".ce")?.dataset.snap ?? null);
+		if (snap === "full") break;
+		await page.click("[data-explore-sheet-toggle]");
+		await page.waitForTimeout(350);
+	}
 	const pick = (await page.$(`[data-rail-row][data-slug="${mediaBase ? "uxul" : "xacte"}"] [data-rail-select]`)) ?? (await page.$("[data-rail-row] [data-rail-select]"));
 	const slug = await pick.getAttribute("data-rail-select");
 	await pick.scrollIntoViewIfNeeded();
@@ -1086,6 +1122,14 @@ if (mediaBase) {
 		await page.goto(`${mediaBase}/?dev=uxul`, { waitUntil: "domcontentloaded" });
 		await waitLive(page);
 		await settle(page);
+		// Narrow Home lands on peek; lift to half so the detail hero photo is inside the viewport.
+		if (await page.evaluate(() => document.querySelector(".ce")?.dataset.snap === "peek")) {
+			const toggle = await page.$("[data-explore-sheet-toggle]");
+			if (toggle) {
+				await toggle.click();
+				await page.waitForTimeout(300);
+			}
+		}
 		await page.waitForTimeout(800);
 		checkHero("390px live world uxul", await heroProbe(page));
 		await lshot(page, "phone-05-gallery-sheet");

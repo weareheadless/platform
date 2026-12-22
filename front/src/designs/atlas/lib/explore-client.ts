@@ -364,8 +364,48 @@ export function initExplore() {
 	/* ---------- browse + compare (docs/design/browse-compare.md) ---------- */
 	const isPhone = () => window.matchMedia("(max-width: 1023px)").matches;
 	const isNarrowPhone = () => window.matchMedia("(max-width: 760px)").matches;
+	const isHomeSurface = () => root.dataset.surface === "home";
 	const isReduced = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 	type SheetSnap = "peek" | "half" | "full";
+	let actionObserver: MutationObserver | null = null;
+	/**
+	 * The runtime's action buttons carry long text labels; on narrow Home they become compact
+	 * icon buttons, so keep accessible names localized on the button itself (EN/ES).
+	 */
+	function syncWorldActionLabels() {
+		const fly = q<HTMLButtonElement>("#btn-fly");
+		const reset = q<HTMLButtonElement>("#btn-reset");
+		if (fly) {
+			const on = fly.getAttribute("aria-pressed") === "true" || fly.classList.contains("fly-on");
+			const label = on
+				? es ? "Detener recorrido aéreo" : "Stop aerial tour"
+				: es ? "Recorrido aéreo" : "Aerial tour";
+			fly.setAttribute("aria-label", label);
+			fly.setAttribute("title", label);
+		}
+		if (reset) {
+			const label = es ? "Reiniciar vista" : "Reset view";
+			reset.setAttribute("aria-label", label);
+			reset.setAttribute("title", label);
+		}
+	}
+	function watchWorldActionLabels() {
+		syncWorldActionLabels();
+		if (actionObserver) {
+			actionObserver.disconnect();
+			actionObserver = null;
+		}
+		const fly = q<HTMLButtonElement>("#btn-fly");
+		if (!fly || typeof MutationObserver === "undefined") return;
+		actionObserver = new MutationObserver(() => syncWorldActionLabels());
+		actionObserver.observe(fly, { attributes: true, attributeFilter: ["aria-pressed", "class"] });
+	}
+	/** Home opens at peek or half, whichever leaves the world at least 55% of the viewport. */
+	function narrowHomeInitialSnap(): SheetSnap {
+		const vh = window.innerHeight || 1;
+		const stageH = root.clientHeight || vh;
+		return stageH * 0.5 >= vh * 0.55 ? "half" : "peek";
+	}
 	// World chrome yields to the Compare tab and to the full-sheet state on narrow phones;
 	// on the older tablet layout it keeps its original 30% rule. Crowded peek secondary chrome
 	// is hidden in CSS (data-snap="peek") so the world stays clear.
@@ -1446,7 +1486,13 @@ export function initExplore() {
 		const storedCollapsed = readStorage<boolean>(SHEET_KEY, false) === true;
 		if (isNarrowPhone()) {
 			const attr = root.dataset.snap;
-			const initial: SheetSnap = storedCollapsed ? "peek" : attr === "peek" || attr === "full" || attr === "half" ? attr : "half";
+			const initial: SheetSnap = storedCollapsed
+				? "peek"
+				: isHomeSurface()
+					? narrowHomeInitialSnap()
+					: attr === "peek" || attr === "full" || attr === "half"
+						? attr
+						: "half";
 			applySheetSnap(initial, { persist: false });
 		} else {
 			setSheetCollapsed(storedCollapsed);
@@ -2208,6 +2254,7 @@ export function initExplore() {
 		}
 		if (event.type === "first-paint" || event.type === "ready") {
 			root.classList.add("is-world-live");
+			syncWorldActionLabels();
 			root.dataset.worldDegraded = event.type === "ready" && event.degraded ? "true" : root.dataset.worldDegraded || "false";
 			hideWorldError();
 			setWorldButton(true, openWorldText());
@@ -2375,6 +2422,7 @@ export function initExplore() {
 			if (restoreForMount) mountOptions.restore = restoreForMount;
 			const handle = mountFn(container, mountOptions);
 			world = handle;
+			watchWorldActionLabels();
 			// Test/proof helpers and reduced-motion paths can call skipOpening, which snaps the
 			// runtime to its own rest pose after the narrow-phone detail framing was applied.
 			// Re-frame the selected listing above the half sheet right after that snap.
