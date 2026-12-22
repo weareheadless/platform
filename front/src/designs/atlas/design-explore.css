@@ -1448,7 +1448,8 @@ html[data-design="atlas"] .ce .aw4-root #openingPins .aw4-pin.is-hot { opacity: 
 html[data-design="atlas"] .ce .aw4-root #openingPins .aw4-pin.is-hot .aw4-pin-dot {
 	background: var(--ce-warm);
 	box-shadow: 0 0 0 3px rgba(242, 163, 119, 0.32), 0 3px 10px rgba(0, 0, 0, 0.45);
-	width: 16px; height: 16px; margin: -2px 0 0 -2px;
+	transform: scale(1.16);
+	transform-origin: 50% 50%;
 }
 html[data-design="atlas"] .ce .aw4-root #openingPins .aw4-pin-hit:hover .aw4-pin-dot { background: var(--ce-warm); }
 
@@ -1843,3 +1844,45 @@ html[data-design="atlas"] .ce .aw4-root #compass .compass-deg { bottom: 4px; pad
 		background: var(--aw4-orange); border-color: transparent; color: #1c0f08;
 	}
 }
+
+/* ---------- 22 Dec 2026: latest-homes row, listings-first chrome ---------- */
+html[data-design="atlas"] .ce .latest {
+	flex: none; width: 100%; padding: 8px 12px; border-bottom: 1px solid var(--ce-rule-soft);
+	background: rgba(7, 9, 10, 0.55); pointer-events: auto;
+}
+html[data-design="atlas"] .ce .latest__title {
+	margin: 0 0 6px; font-family: var(--mono); font-size: 10px; line-height: 1.2;
+	letter-spacing: 0.12em; text-transform: uppercase; color: var(--ce-warm);
+}
+html[data-design="atlas"] .ce .latest__row {
+	display: flex; gap: 6px; overflow-x: auto; overflow-y: hidden;
+	padding-bottom: 1px; scrollbar-width: none; -webkit-overflow-scrolling: touch;
+}
+html[data-design="atlas"] .ce .latest__row::-webkit-scrollbar { display: none; }
+html[data-design="atlas"] .ce .latest__card {
+	flex: 0 0 204px; display: flex; flex-direction: row; align-items: center; gap: 7px;
+	min-width: 0; overflow: hidden; padding: 5px 6px;
+	border: 1px solid var(--ce-rule-soft); border-radius: 8px;
+	background: rgba(246, 241, 231, 0.045);
+	transition: border-color 0.16s ease, background 0.16s ease;
+}
+html[data-design="atlas"] .ce .latest__card:hover { border-color: var(--ce-warm); background: rgba(246, 241, 231, 0.085); }
+html[data-design="atlas"] .ce .latest__pic { flex: none; display: block; width: 38px; height: 38px; overflow: hidden; border-radius: 5px; background: #16262b; }
+html[data-design="atlas"] .ce .latest__pic img { display: block; width: 100%; height: 100%; object-fit: cover; }
+html[data-design="atlas"] .ce .latest__body { display: flex; flex-direction: column; gap: 0; min-width: 0; padding: 0; }
+html[data-design="atlas"] .ce .latest__name { font-size: 11px; line-height: 1.2; color: var(--ce-ivory); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+html[data-design="atlas"] .ce .latest__price { font-family: var(--mono); font-size: 10px; line-height: 1.25; color: var(--ce-warm); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+html[data-design="atlas"] .ce .latest__when { font-family: var(--mono); font-size: 10px; line-height: 1.2; color: var(--ce-ivory-faint); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+@media (max-width: 1023px) {
+	html[data-design="atlas"] .ce[data-phone-tab="browse"] .ce__sheet-body > .ce__subject { flex-direction: column; }
+	html[data-design="atlas"] .ce[data-phone-tab="browse"] .ce__subject > .latest { width: calc(100% + 32px); margin: 0 -16px; }
+}
+@media (max-width: 760px) {
+	html[data-design="atlas"] .ce.is-sheet-ready .ce__subject > .latest { width: auto; margin: 0; padding: 8px 12px; border-bottom: 1px solid var(--ce-rule-soft); }
+}
+
+/* Listings are the hero: the level/view/tour/reset chip bar is removed from the stage.
+   Compass, Move and the keyboard map controls stay as power guards. */
+html[data-design="atlas"] .ce .aw4-root #controls,
+html[data-design="atlas"] .ce[data-surface="home"].is-sheet-ready .aw4-root #controls { display: none !important; }

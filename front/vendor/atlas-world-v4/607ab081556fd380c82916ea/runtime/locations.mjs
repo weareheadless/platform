@@ -192,24 +192,23 @@ export function clampReport(pose) {
 }
 
 
-// ------------------------------------------------------------------ W3 opening flight (ATLAS_FLIGHT_DIRECTION)
-// One finite, ground-led shot: high/shallow approach descending into town, a slow shallow
-// close-pass orbit at roof height/steep pitch, then a climb-out with real ground speed and
-// >=25deg further heading change onto the resting frame. Pure functions: sampling,
-// velocity, redirect continuity and the opening controller are Node-testable without WebGL.
-export const OPENING_DURATION_S = 15.6;
-export const OPENING_CLIMB_DURATION_S = 4.8;
-export const OPENING_APPROACH_END_S = 8.4;
-export const OPENING_CLOSE_END_S = 10.8;
+// ------------------------------------------------------------------ Opening flight (lead brief, 22 Dec 2026)
+// One finite, continuous descent from a high coastal opening view toward Tulum. It glides
+// past up to three real latest homes (each with a ~2.5 s floating card window), then settles
+// on the city resting frame. Altitude only ever decreases; heading and pitch are monotone;
+// position is a C1 Hermite spline with no interior stops. Pure functions: sampling, velocity,
+// redirect continuity and the opening controller are Node-testable without WebGL.
+export const OPENING_MAX_STOPS = 3;
+export const OPENING_HOLD_S = 2.5;
+export const OPENING_LEAD_S = 1.8;
+export const OPENING_GAP_S = 0.35;
+export const OPENING_TAIL_S = 2.0;
+export const OPENING_NO_STOPS_S = 5.5;
+export const OPENING_DURATION_S = OPENING_LEAD_S + OPENING_MAX_STOPS * OPENING_HOLD_S + (OPENING_MAX_STOPS - 1) * OPENING_GAP_S + OPENING_TAIL_S; // 12.0 s
 export const OPENING_GATE_S = 6.0;
-export const OPENING_PIN_ALT = { desktop: { start: 230, end: 80 }, phone: { start: 260, end: 95 } };
+export const OPENING_PIN_ALT = { desktop: { start: 2350, end: 1500 }, phone: { start: 2550, end: 1700 } };
 
 function _pchipSlopes(ts, vs, endSlope) {
-	// Non-uniform Catmull-Rom tangents: continuous velocity through every interior key.
-	// Interior waypoints are never destinations, so tangents are not zeroed at local extrema
-	// (PCHIP zeroed all channels together at the orbit/climb seam and created an interior stop).
-	// The final key takes an explicit endSlope (0 for a gentle rest, or the seam velocity for a
-	// hand-off into the climb-out composite).
 	const n = ts.length;
 	const out = new Array(n).fill(0);
 	if (n < 2) return out;
@@ -228,172 +227,165 @@ function _hermiteDeriv(v0, v1, m0, m1, h, u) {
 	const u2 = u * u;
 	return ((6 * u2 - 6 * u) * v0 + (3 * u2 - 4 * u + 1) * h * m0 + (-6 * u2 + 6 * u) * v1 + (3 * u2 - 2 * u) * h * m1) / h;
 }
-function _trackFromKeys(keys, restPose, meta) {
-	const ts = keys.map((k) => k.t);
-	const vals = [0, 1, 2, 3, 4].map((c) => keys.map((k) => poseVec(k.pose)[c]));
-	const endSlopes = meta && Array.isArray(meta.endSlopes) ? meta.endSlopes : null;
-	const slopes = vals.map((arr, c) => _pchipSlopes(ts, arr, endSlopes ? endSlopes[c] : undefined));
-	const durationS = ts[ts.length - 1];
-	const restVec = poseVec(restPose);
-	const segFor = (t) => {
-		let i = 0;
-		while (i < ts.length - 2 && t > ts[i + 1]) i++;
-		return i;
-	};
-	const at = (t) => {
-		const tt = Math.max(0, Math.min(durationS, Number(t) || 0));
-		if (tt <= 0) return clampPose(keys[0].pose);
-		if (tt >= durationS) return clampPose({ ...restPose });
-		const i = segFor(tt);
-		const h = ts[i + 1] - ts[i], u = (tt - ts[i]) / h;
-		const v = [0, 1, 2, 3, 4].map((c) => _hermiteValue(vals[c][i], vals[c][i + 1], slopes[c][i], slopes[c][i + 1], h, u));
-		return clampPose(vecPose(v));
-	};
-	const velocity = (t) => {
-		const tt = Number(t) || 0;
-		if (tt <= 0) {
-			const h = ts[1] - ts[0];
-			return [0, 1, 2, 3, 4].map((c) => _hermiteDeriv(vals[c][0], vals[c][1], slopes[c][0], slopes[c][1], h, 0));
-		}
-		if (tt >= durationS) return [0, 0, 0, 0, 0];
-		const i = segFor(tt);
-		const h = ts[i + 1] - ts[i], u = (tt - ts[i]) / h;
-		return [0, 1, 2, 3, 4].map((c) => _hermiteDeriv(vals[c][i], vals[c][i + 1], slopes[c][i], slopes[c][i + 1], h, u));
-	};
-	return { durationS, at, velocity, restPose: { ...restPose }, restVec, ts, ...meta };
-}
-function _openingRestTarget(restPose, opts) {
-	if (Array.isArray(opts && opts.restTarget) && opts.restTarget.length >= 2) return [Number(opts.restTarget[0]), Number(opts.restTarget[1])];
-	const t = groundTargetFromPose(restPose);
-	return [t.x, t.z];
-}
+const _smooth = (u) => { const x = Math.max(0, Math.min(1, u)); return x * x * (3 - 2 * x); };
+const _smoothDeriv = (u) => { const x = Math.max(0, Math.min(1, u)); return (6 * x - 6 * x * x); };
+
 export function makeOpeningShot(profile, restPose, opts = {}) {
 	const phone = profile === "phone";
 	const rp = clampPose(restPose);
-	const restTarget = _openingRestTarget(rp, opts);
 	const restView = opts.restView || "city";
-	const center = Array.isArray(opts.center) && opts.center.length >= 2
-		? [Number(opts.center[0]), Number(opts.center[1])]
-		: (restView === "listing" ? restTarget.slice() : (phone ? [-160, -290] : [-175, -290]));
-	const H = rp.headingDeg;
-	const closeAlt = phone ? 68 : 56;
-	const closePitch = phone ? -46.5 : -46;
-	const keys = [];
-	const aTimes = [0, 1.5, 3, 4.2, 5, 5.8, 6.4, 7, 7.6, 8.4];
-	const aAlt = phone ? [2500, 2000, 1320, 880, 520, 320, 220, 152, 104, 68] : [2200, 1750, 1150, 760, 450, 276, 192, 131, 91, 56];
-	const aPitch = phone ? [-15, -15.5, -16.5, -18, -20, -24, -30, -37, -43, -46.5] : [-15, -15.5, -16.5, -18, -20, -24, -30, -37, -43, -46];
-	const aHeadOff = [24, 23, 17, 11, 6, 3, 1, 0, 0, 0];
-	const aOff = phone
-		? [[-2400, -1050], [-2150, -880], [-1600, -620], [-1020, -370], [-620, -250], [-330, -135], [-165, -78], [-64, -35], [-18, -10], [0, 0]]
-		: [[-2200, -1000], [-1980, -830], [-1480, -590], [-940, -340], [-570, -230], [-300, -125], [-160, -78], [-70, -38], [-28, -16], [0, 0]];
-	for (let i = 0; i < aTimes.length; i++) {
-		const target = [center[0] + aOff[i][0], center[1] + aOff[i][1]];
-		keys.push({ t: aTimes[i], pose: clampPose(poseFromTarget(target, aAlt[i], H + aHeadOff[i], aPitch[i])) });
+	const restGround = groundTargetFromPose(rp);
+	const restTarget = Array.isArray(opts.restTarget) && opts.restTarget.length >= 2
+		? [Number(opts.restTarget[0]), Number(opts.restTarget[1])]
+		: [restGround.x, restGround.z];
+	const rawHomes = Array.isArray(opts.stops) ? opts.stops : [];
+	const stops = restView === "city" && !opts.center
+		? rawHomes.slice(0, OPENING_MAX_STOPS).filter((stop) => stop && Array.isArray(stop.anchor) && stop.anchor.length >= 2 && Number.isFinite(Number(stop.anchor[0])) && Number.isFinite(Number(stop.anchor[1])))
+		: [];
+	const n = stops.length;
+	const durationS = n === 0
+		? OPENING_NO_STOPS_S
+		: Math.round((OPENING_LEAD_S + n * OPENING_HOLD_S + Math.max(0, n - 1) * OPENING_GAP_S + OPENING_TAIL_S) * 1000) / 1000;
+	const startAlt = phone ? 2600 : 2400;
+	const endAlt = rp.y;
+	const startTarget = restView === "city"
+		? [restTarget[0] + (phone ? 1200 : 1400), restTarget[1] + (phone ? 500 : 600)]
+		: [restTarget[0] + (phone ? 520 : 640), restTarget[1] - (phone ? 420 : 520)];
+	const h0 = rp.headingDeg;
+	const startHeadingDelta = -14; // monotone heading drift from h0-14 back onto h0
+	const startPitch = phone ? -16 : -15.5;
+	const holdStops = [];
+	for (let i = 0; i < n; i++) {
+		const startS = Math.round((OPENING_LEAD_S + i * (OPENING_HOLD_S + OPENING_GAP_S)) * 1000) / 1000;
+		const endS = Math.round((startS + OPENING_HOLD_S) * 1000) / 1000;
+		const centerS = Math.round(((startS + endS) / 2) * 1000) / 1000;
+		const s = stops[i];
+		holdStops.push({
+			index: i,
+			slug: s.slug != null ? String(s.slug) : "",
+			name: s.name != null ? String(s.name) : "",
+			anchor: [Number(s.anchor[0]), Number(s.anchor[1])],
+			startS, endS, centerS,
+		});
 	}
-	const oHeadOff = [-11, -22, -32];
-	const oDrift = phone ? [[0.5, 0.9], [1, 1.7], [2.5, 4.5]] : [[0.4, 0.8], [0.8, 1.5], [2.5, 4.5]];
-	const oAltOff = [-0.3, -0.6, -0.9];
-	const oPitchOff = phone ? [-0.4, -0.6, 0] : [-0.4, -0.6, 0];
-	const oTimes = [9.2, 10.0, 10.8];
-	let orbitEndTarget = [center[0] + 2.5, center[1] + 4.5];
-	let orbitEndAlt = closeAlt + oAltOff[oAltOff.length - 1];
-	for (let i = 0; i < oTimes.length; i++) {
-		const target = [center[0] + oDrift[i][0], center[1] + oDrift[i][1]];
-		const alt = closeAlt + oAltOff[i];
-		const pitch = closePitch + oPitchOff[i];
-		const pose = poseFromTarget(target, alt, H + oHeadOff[i], pitch);
-		if (i === oTimes.length - 1) {
-			orbitEndTarget = target;
-			orbitEndAlt = alt;
-			keys.push({ t: oTimes[i], pose: clampPose(pose) });
-		} else {
-			keys.push({ t: oTimes[i], pose: clampPose(pose) });
-		}
-	}
-	// Orbit ends at 10.8 s. Hand off into a C1 climb-out composite: x/z/pitch carry the
-	// orbit seam velocity; heading and altitude reach their slow reversal with zero
-	// derivative (only those channels flatten, x/z/pitch keep the camera moving), then the
-	// 4.8 s climb-out peaks mid-way and decelerates gently onto the resting composition.
-	const lastKey = keys[keys.length - 1], prevKey = keys[keys.length - 2];
-	const lastVec = poseVec(lastKey.pose), prevVec = poseVec(prevKey.pose);
-	const lastSpan = lastKey.t - prevKey.t;
-	const orbitEndSlopes = [0, 1, 2, 3, 4].map((c) => (lastVec[c] - prevVec[c]) / lastSpan);
-	orbitEndSlopes[1] = 0; // altitude flattens into the climb (smoothstep starts at zero slope)
-	orbitEndSlopes[3] = 0; // heading smoothly reverses from orbit to climb-out
-	const orbitMeta = {
-		kind: "opening", profile, restView, restTarget, center,
-		phaseAt(t) {
-			if (t < OPENING_APPROACH_END_S) return "approach";
-			if (t < OPENING_CLOSE_END_S) return "close-pass";
-			return "climb-out";
-		},
-		gateS: OPENING_GATE_S,
-		gatePose: null,
-		endSlopes: orbitEndSlopes,
+	// Position key times: start, one per hold centre at the real listing anchor, final rest.
+	const keyT = [0];
+	const keyX = [startTarget[0]];
+	const keyZ = [startTarget[1]];
+	for (const stop of holdStops) { keyT.push(stop.centerS); keyX.push(stop.anchor[0]); keyZ.push(stop.anchor[1]); }
+	keyT.push(durationS); keyX.push(restTarget[0]); keyZ.push(restTarget[1]);
+	const keyCount = keyT.length;
+	const slopeX = _pchipSlopes(keyT, keyX, 0);
+	const slopeZ = _pchipSlopes(keyT, keyZ, 0);
+	const segFor = (t) => {
+		let i = 0;
+		while (i < keyCount - 2 && t > keyT[i + 1]) i++;
+		return i;
 	};
-	const orbitTrack = _trackFromKeys(keys, lastKey.pose, orbitMeta);
-	const p0 = lastKey.pose;
-	const climbD = OPENING_CLIMB_DURATION_S;
-	const totalD = Math.round((OPENING_CLOSE_END_S + climbD) * 1000) / 1000;
-	const climbAt = (sec) => {
-		const tsec = Math.max(0, Math.min(climbD, Number(sec) || 0));
-		if (tsec <= 0) return { ...p0 };
-		if (tsec >= climbD) return clampPose({ ...rp });
-		const u = tsec / climbD;
-		const sm = u * u * (3 - 2 * u);
-		const x = _hermiteValue(p0.x, rp.x, orbitEndSlopes[0], 0, climbD, u);
-		const z = _hermiteValue(p0.z, rp.z, orbitEndSlopes[2], 0, climbD, u);
-		const pitch = _hermiteValue(p0.pitchDeg, rp.pitchDeg, orbitEndSlopes[4], 0, climbD, u);
-		const y = Math.exp(Math.log(p0.y) * (1 - sm) + Math.log(rp.y) * sm);
-		const heading = p0.headingDeg + (rp.headingDeg - p0.headingDeg) * sm;
-		return clampPose({ x, y, z, headingDeg: heading, pitchDeg: pitch });
-	};
-	const climbVel = (sec) => {
-		const tsec = Math.max(0, Math.min(climbD, Number(sec) || 0));
-		if (tsec <= 0) return orbitEndSlopes.slice();
-		if (tsec >= climbD) return [0, 0, 0, 0, 0];
-		const u = tsec / climbD;
-		const dsm = (6 * u - 6 * u * u) / climbD;
-		const sm = u * u * (3 - 2 * u);
-		const y = Math.exp(Math.log(p0.y) * (1 - sm) + Math.log(rp.y) * sm);
+	const xzAt = (t) => {
+		const tt = Math.max(0, Math.min(durationS, Number(t) || 0));
+		if (tt <= 0) return [keyX[0], keyZ[0]];
+		if (tt >= durationS) return [keyX[keyCount - 1], keyZ[keyCount - 1]];
+		const i = segFor(tt), h = keyT[i + 1] - keyT[i], u = (tt - keyT[i]) / h;
 		return [
-			_hermiteDeriv(p0.x, rp.x, orbitEndSlopes[0], 0, climbD, u),
-			y * (Math.log(rp.y) - Math.log(p0.y)) * dsm,
-			_hermiteDeriv(p0.z, rp.z, orbitEndSlopes[2], 0, climbD, u),
-			(rp.headingDeg - p0.headingDeg) * dsm,
-			_hermiteDeriv(p0.pitchDeg, rp.pitchDeg, orbitEndSlopes[4], 0, climbD, u),
+			_hermiteValue(keyX[i], keyX[i + 1], slopeX[i], slopeX[i + 1], h, u),
+			_hermiteValue(keyZ[i], keyZ[i + 1], slopeZ[i], slopeZ[i + 1], h, u),
 		];
 	};
-	const track = {
-		kind: "opening", profile, restView, restTarget, center,
-		durationS: totalD,
-		restPose: { ...rp },
-		restVec: poseVec(rp),
-		ts: [...keys.map((k) => k.t), totalD],
-		endSlopes: orbitEndSlopes,
-		phaseAt(t) {
-			if (t < OPENING_APPROACH_END_S) return "approach";
-			if (t < OPENING_CLOSE_END_S) return "close-pass";
-			return "climb-out";
-		},
-		gateS: OPENING_GATE_S,
-		gatePose: null,
-		at(t) {
-			const tt = Math.max(0, Math.min(totalD, Number(t) || 0));
-			if (tt <= 0) return orbitTrack.at(0);
-			if (tt <= OPENING_CLOSE_END_S) return orbitTrack.at(tt);
-			if (tt >= totalD) return clampPose({ ...rp });
-			return climbAt(tt - OPENING_CLOSE_END_S);
-		},
-		velocity(t) {
-			const tt = Number(t) || 0;
-			if (tt <= 0) return orbitTrack.velocity(0);
-			if (tt < OPENING_CLOSE_END_S) return orbitTrack.velocity(tt);
-			if (tt >= totalD) return [0, 0, 0, 0, 0];
-			return climbVel(tt - OPENING_CLOSE_END_S);
-		},
+	const xzVelAt = (t) => {
+		const tt = Number(t) || 0;
+		if (tt < 0 || tt >= durationS) return [0, 0];
+		if (tt <= 0) {
+			const h = keyT[1] - keyT[0];
+			return [_hermiteDeriv(keyX[0], keyX[1], slopeX[0], slopeX[1], h, 0), _hermiteDeriv(keyZ[0], keyZ[1], slopeZ[0], slopeZ[1], h, 0)];
+		}
+		const i = segFor(tt), h = keyT[i + 1] - keyT[i], u = (tt - keyT[i]) / h;
+		return [_hermiteDeriv(keyX[i], keyX[i + 1], slopeX[i], slopeX[i + 1], h, u), _hermiteDeriv(keyZ[i], keyZ[i + 1], slopeZ[i], slopeZ[i + 1], h, u)];
 	};
-	track.gatePose = track.at(OPENING_GATE_S);
+	// Altitude descends along one eased monotone curve: never increases, zero slope at the end.
+	const altAt = (t) => {
+		const u = Math.max(0, Math.min(1, (Number(t) || 0) / durationS));
+		return endAlt + (startAlt - endAlt) * (1 - _smooth(u));
+	};
+	const altVelAt = (t) => {
+		const tt = Number(t) || 0;
+		if (tt <= 0 || tt >= durationS) return 0;
+		const u = tt / durationS;
+		return (startAlt - endAlt) * (-_smoothDeriv(u) / durationS);
+	};
+	const headingAt = (t) => {
+		const u = Math.max(0, Math.min(1, (Number(t) || 0) / durationS));
+		return normalizeHeading(h0 + startHeadingDelta * (1 - _smooth(u)));
+	};
+	const headingVelAt = (t) => {
+		const tt = Number(t) || 0;
+		if (tt <= 0 || tt >= durationS) return 0;
+		const u = tt / durationS;
+		return startHeadingDelta * (-_smoothDeriv(u) / durationS);
+	};
+	const pitchAt = (t) => {
+		const u = Math.max(0, Math.min(1, (Number(t) || 0) / durationS));
+		return startPitch + (rp.pitchDeg - startPitch) * _smooth(u);
+	};
+	const pitchVelAt = (t) => {
+		const tt = Number(t) || 0;
+		if (tt <= 0 || tt >= durationS) return 0;
+		const u = tt / durationS;
+		return (rp.pitchDeg - startPitch) * (_smoothDeriv(u) / durationS);
+	};
+	const poseAt = (t) => {
+		const tt = Math.max(0, Math.min(durationS, Number(t) || 0));
+		if (tt >= durationS) return clampPose({ ...rp });
+		const [tx, tz] = xzAt(tt);
+		return clampPose(poseFromTarget([tx, tz], altAt(tt), headingAt(tt), pitchAt(tt)));
+	};
+	const velocityAt = (t) => {
+		const tt = Number(t) || 0;
+		if (tt < 0 || tt >= durationS) return [0, 0, 0, 0, 0];
+		// Numeric pose velocity keeps the camera-form channels consistent with the spline
+		// (x/z shift with y/pitch through poseFromTarget); continuous integrand, zero at the end.
+		const eps = 1e-4;
+		const a = poseAt(Math.max(0, tt - eps)), b = poseAt(Math.min(durationS, tt + eps));
+		const span = Math.min(durationS, tt + eps) - Math.max(0, tt - eps);
+		const out = [
+			(b.x - a.x) / span, (b.y - a.y) / span, (b.z - a.z) / span,
+			normalizeHeading(b.headingDeg - a.headingDeg) / span, (b.pitchDeg - a.pitchDeg) / span,
+		];
+		if (tt <= 0) {
+			const [vx, vz] = xzVelAt(0);
+			return [vx, altVelAt(0), vz, headingVelAt(0), pitchVelAt(0)];
+		}
+		return out;
+	};
+	const holdIndexAt = (t) => {
+		if (!holdStops.length) return null;
+		const tt = Number(t) || 0;
+		for (const stop of holdStops) if (tt >= stop.startS && tt < stop.endS) return stop.index;
+		if (tt >= holdStops[holdStops.length - 1].endS && tt <= durationS) return null;
+		return null;
+	};
+	const holdProgressAt = (t) => {
+		const idx = holdIndexAt(t);
+		if (idx === null) return 0;
+		const stop = holdStops[idx];
+		return Math.max(0, Math.min(1, ((Number(t) || 0) - stop.startS) / (stop.endS - stop.startS)));
+	};
+	const phaseAt = (t) => {
+		const tt = Number(t) || 0;
+		if (!holdStops.length) return tt < durationS * 0.72 ? "descent" : "finish";
+		if (tt < holdStops[0].startS) return "descent";
+		if (holdIndexAt(tt) !== null) return "hold";
+		if (tt >= holdStops[holdStops.length - 1].endS) return "finish";
+		return "transit";
+	};
+	const track = {
+		kind: "opening", profile, restView, restTarget, stops: holdStops, stopCount: n,
+		startAlt, endAlt, durationS, restPose: { ...rp }, restVec: poseVec(rp),
+		phaseAt, holdIndexAt, holdProgressAt,
+		gateS: Math.min(OPENING_GATE_S, durationS * 0.55), gatePose: null, endSlopes: [0, 0, 0, 0, 0],
+		at: poseAt, velocity: velocityAt,
+	};
+	track.gatePose = track.at(track.gateS);
 	return track;
 }
 export function makeRedirectPath(fromPose, fromVelocity, toPose, durationS = 3.4, opts = {}) {
@@ -426,7 +418,7 @@ export function makeRedirectPath(fromPose, fromVelocity, toPose, durationS = 3.4
 		const u = tt / duration;
 		return [0, 1, 2, 3, 4].map((c) => _hermiteDeriv(a[c], b[c], m0[c], m1[c], duration, u));
 	};
-	return { kind: "redirect", targetView: opts.targetView || null, durationS: duration, at, velocity, restPose: { ...to }, restVec: poseVec(to), fromPose: { ...from } };
+	return { kind: "redirect", targetView: opts.targetView || null, durationS: duration, at, velocity, restPose: { ...to }, restVec: poseVec(to), fromPose: { ...from }, holdIndexAt: () => null, holdProgressAt: () => 0, phaseAt: () => "redirect" };
 }
 export function openingPinRise(altitudeM, profile = "desktop") {
 	const band = OPENING_PIN_ALT[profile] || OPENING_PIN_ALT.desktop;
@@ -462,16 +454,13 @@ export function createOpeningController(opts = {}) {
 		durationS: 0, gateS: OPENING_GATE_S, gatePose: null, gatePassed: false,
 		waiting: false, held: false, heldReason: null, interruptedBy: null, redirects: 0,
 		phaseEmitted: null, pinProgress: 0, progress: 0, reducedMotion: !!opts.reducedMotion,
-		completionReason: null, events: [],
+		completionReason: null, events: [], holdIndex: null, holdSlug: null, holdProgress: 0, stopCount: 0,
 	};
 	function pushEvent(type, info = {}) { state.events.push({ type, ...info }); }
 	function elapsedAt(now) {
 		const base = state.waiting ? state.waitingAt : (state.pausedAt != null ? state.pausedAt : now);
 		return Math.max(0, (base - state.startedAt) / 1000);
 	}
-	// The flight clock (startedAt -> durationS) is absolute and never reset by a redirect.
-	// A redirect path is anchored at the elapsed instant it replaced the shot, so path time
-	// is absolute elapsed minus that anchor: pose and velocity stay continuous in place.
 	function pathElapsed(elapsed) {
 		const local = elapsed - (state.pathOffsetS || 0);
 		return Math.max(0, Math.min(state.path ? state.path.durationS : 0, local));
@@ -487,9 +476,13 @@ export function createOpeningController(opts = {}) {
 	function poseAtElapsed(elapsed) {
 		return pathAt(elapsed);
 	}
+	function stopAtElapsed(elapsed) {
+		if (!state.path || typeof state.path.holdIndexAt !== "function") return null;
+		return state.path.holdIndexAt(pathElapsed(elapsed));
+	}
 	function snapshot(extra = {}) {
 		const now = extra.now != null ? extra.now : Date.now();
-		const elapsed = state.active || state.held || state.phase === "end" ? Math.min(state.durationS || 0, elapsedAt(now)) : 0;
+		const elapsed = state.active || state.phase !== "idle" ? Math.min(state.durationS || 0, elapsedAt(now)) : 0;
 		return {
 			active: state.active,
 			phase: state.phase,
@@ -506,6 +499,10 @@ export function createOpeningController(opts = {}) {
 			redirects: state.redirects,
 			paused: state.pausedAt != null || extra.hidden === true,
 			reducedMotion: state.reducedMotion,
+			holdIndex: state.holdIndex,
+			holdSlug: state.holdSlug,
+			holdProgress: state.holdProgress,
+			stopCount: state.stopCount,
 			events: state.events.slice(-12),
 		};
 	}
@@ -528,10 +525,14 @@ export function createOpeningController(opts = {}) {
 		state.heldReason = null;
 		state.interruptedBy = null;
 		state.redirects = 0;
-		state.phase = "approach";
+		state.phase = typeof shot.phaseAt === "function" ? shot.phaseAt(0) : "descent";
 		state.phaseEmitted = null;
 		state.pinProgress = 0;
 		state.progress = 0;
+		state.holdIndex = null;
+		state.holdSlug = null;
+		state.holdProgress = 0;
+		state.stopCount = shot.stopCount || (Array.isArray(shot.stops) ? shot.stops.length : 0);
 		state.reducedMotion = opts.reducedMotion != null ? !!opts.reducedMotion : state.reducedMotion;
 		state.events = [];
 		if (state.reducedMotion) {
@@ -543,7 +544,10 @@ export function createOpeningController(opts = {}) {
 			return { pose: { ...state.restPose }, done: true, reducedMotion: true, events: [] };
 		}
 		state.active = true;
-		pushEvent("opening-start", { durationS: state.durationS, restView: state.restView, profile });
+		pushEvent("opening-start", { durationS: state.durationS, restView: state.restView, profile, stopCount: state.stopCount });
+		// The shot starts in its initial phase; emit it with the start so a slow first frame
+		// cannot skip the descent phase signal.
+		pushEvent("opening-phase", { phase: state.phase, elapsedS: 0, initial: true });
 		const events = state.events.slice();
 		state.events = [];
 		return { pose: { ...poseAtElapsed(0) }, active: true, events };
@@ -568,6 +572,12 @@ export function createOpeningController(opts = {}) {
 		state.progress = 1;
 		state.completionReason = reason || "complete";
 		state.pinProgress = 0;
+		if (state.holdIndex !== null) {
+			pushEvent("opening-stop", { active: false, index: state.holdIndex, slug: state.holdSlug, name: "" });
+		}
+		state.holdIndex = null;
+		state.holdSlug = null;
+		state.holdProgress = 0;
 		pushEvent("opening-end", { durationS: state.durationS, restView: state.restView, reason: state.completionReason });
 		return { ...state.restPose };
 	}
@@ -603,7 +613,7 @@ export function createOpeningController(opts = {}) {
 			} else {
 				if (input.stalled || input.failedPriority) {
 					state.active = false; state.waiting = false; state.held = true; state.heldReason = input.failedPriority ? "failed-priority" : "stalled"; state.phase = "held";
-					pushEvent("opening-held", { reason: state.heldReason, elapsedS: state.gateS, phase: "approach" });
+					pushEvent("opening-held", { reason: state.heldReason, elapsedS: state.gateS, phase: state.phase });
 					flush();
 					return { active: false, pose: { ...state.gatePose }, held: true, heldReason: state.heldReason, events, opening: snapshot({ now }) };
 				}
@@ -618,7 +628,7 @@ export function createOpeningController(opts = {}) {
 			if (!input.priorityReady) {
 				if (input.stalled || input.failedPriority) {
 					state.active = false; state.waiting = false; state.held = true; state.heldReason = input.failedPriority ? "failed-priority" : "stalled"; state.phase = "held";
-					pushEvent("opening-held", { reason: state.heldReason, elapsedS: Math.round(state.gateS * 1000) / 1000, phase: "approach" });
+					pushEvent("opening-held", { reason: state.heldReason, elapsedS: Math.round(state.gateS * 1000) / 1000, phase: "descent" });
 					flush();
 					return { active: false, pose: { ...state.gatePose }, held: true, heldReason: state.heldReason, events, opening: snapshot({ now }) };
 				}
@@ -637,7 +647,8 @@ export function createOpeningController(opts = {}) {
 			return { active: false, done: true, pose, events, opening: snapshot({ now }) };
 		}
 		const path = state.path;
-		const phase = path.kind === "opening" ? path.phaseAt(pathElapsed(elapsed)) : "redirect";
+		const localT = pathElapsed(elapsed);
+		const phase = path.kind === "opening" ? path.phaseAt(localT) : "redirect";
 		if (phase !== state.phase && phase !== state.phaseEmitted) {
 			state.phase = phase;
 			state.phaseEmitted = phase;
@@ -645,11 +656,28 @@ export function createOpeningController(opts = {}) {
 		} else if (phase !== state.phase) {
 			state.phase = phase;
 		}
+		const holdIndex = stopAtElapsed(elapsed);
+		if (holdIndex !== state.holdIndex) {
+			const prevStops = path.stops || [];
+			if (state.holdIndex !== null) {
+				const prev = prevStops[state.holdIndex];
+				pushEvent("opening-stop", { active: false, index: state.holdIndex, slug: prev ? prev.slug : state.holdSlug, name: prev ? prev.name : "", elapsedS: Math.round(elapsed * 1000) / 1000 });
+			}
+			state.holdIndex = holdIndex;
+			if (holdIndex !== null) {
+				const stop = prevStops[holdIndex];
+				state.holdSlug = stop ? stop.slug : null;
+				pushEvent("opening-stop", { active: true, index: holdIndex, slug: stop ? stop.slug : "", name: stop ? stop.name : "", elapsedS: Math.round(elapsed * 1000) / 1000, startS: stop ? stop.startS : null, endS: stop ? stop.endS : null });
+			} else {
+				state.holdSlug = null;
+			}
+		}
+		state.holdProgress = path.kind === "opening" && typeof path.holdProgressAt === "function" ? path.holdProgressAt(localT) : 0;
 		const pose = pathAt(elapsed);
 		state.progress = elapsed / state.durationS;
 		state.pinProgress = openingPinRise(pose.y, profile);
 		flush();
-		return { active: true, pose, elapsedS: elapsed, events, opening: snapshot({ now }) };
+		return { active: true, pose, elapsedS: elapsed, holdIndex, events, opening: snapshot({ now }) };
 	}
 	function redirect(input = {}) {
 		if (!state.active) return { redirected: false, opening: snapshot({ now: input.now || 0 }) };
@@ -657,9 +685,7 @@ export function createOpeningController(opts = {}) {
 		const elapsed = Math.min(state.durationS, elapsedAt(now));
 		const targetPose = clampPose(input.targetPose);
 		const targetView = input.targetView || state.restView;
-		const redirectKey = `${targetView}|${Math.round(targetPose.x * 10)}|${Math.round(targetPose.y * 10)}|${Math.round(targetPose.z * 10)}`;
-		// A repeated request for the target already being flown is a no-op: re-anchoring
-		// the path would reset the flight clock and emit a second redirect for one selection.
+		const redirectKey = targetView + "|" + Math.round(targetPose.x * 10) + "|" + Math.round(targetPose.y * 10) + "|" + Math.round(targetPose.z * 10);
 		if (state.phase === "redirect" && state.redirectKey === redirectKey) {
 			return { redirected: false, duplicate: true, pose: pathAt(elapsed), durationS: state.durationS, opening: snapshot({ now }) };
 		}
@@ -677,8 +703,6 @@ export function createOpeningController(opts = {}) {
 		state.redirectKey = redirectKey;
 		state.restPose = { ...path.restPose };
 		state.restView = targetView;
-		// Keep the absolute flight clock: the redirect resumes from the elapsed instant in
-		// place, so elapsedS never regresses and the camera has no pose/velocity jump.
 		state.durationS = elapsed + path.durationS;
 		state.phase = "redirect";
 		state.phaseEmitted = "redirect";
@@ -690,6 +714,9 @@ export function createOpeningController(opts = {}) {
 		state.gatePassed = false;
 		state.held = false;
 		state.heldReason = null;
+		state.holdIndex = null;
+		state.holdSlug = null;
+		state.holdProgress = 0;
 		state.progress = state.durationS ? elapsed / state.durationS : 0;
 		state.pinProgress = openingPinRise(fromPose.y, profile);
 		pushEvent("opening-redirect", { toView: state.restView, elapsedS: Math.round(elapsed * 1000) / 1000, durationS: path.durationS, fromPhase });
@@ -707,6 +734,13 @@ export function createOpeningController(opts = {}) {
 		state.interruptedBy = input.reason || "input";
 		state.phase = "interrupted";
 		state.completionReason = state.interruptedBy;
+		if (state.holdIndex !== null) {
+			const prev = (state.path && state.path.stops && state.path.stops[state.holdIndex]) || null;
+			pushEvent("opening-stop", { active: false, index: state.holdIndex, slug: prev ? prev.slug : state.holdSlug, name: prev ? prev.name : "", elapsedS: Math.round(elapsed * 1000) / 1000 });
+		}
+		state.holdIndex = null;
+		state.holdSlug = null;
+		state.holdProgress = 0;
 		pushEvent("opening-interrupted", { reason: state.interruptedBy, elapsedS: Math.round(elapsed * 1000) / 1000, phase });
 		const events = state.events.slice();
 		state.events = [];
@@ -730,6 +764,7 @@ export function createOpeningController(opts = {}) {
 		getVelocity: (now = 0) => pathVelocity(Math.min(state.durationS, elapsedAt(now))),
 	};
 }
+
 
 // ------------------------------------------------------------------ Tulum-local world clock (P2)
 // Solar/moon equations copied from front/src/designs/atlas/lib/sun.mjs (R9 clock conventions):

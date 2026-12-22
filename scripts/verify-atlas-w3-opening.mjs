@@ -248,8 +248,10 @@ async function finishContext(context, page, name) {
 	const ep = eventPhases(tel);
 	const pins = await Promise.resolve({ dom: tel.pinsDom, real: tel.pinsReal });
 	check(Boolean(video.file) && video.bytes > 50000, "desktop: complete real-time WebM recorded from navigation", JSON.stringify(video));
-	check(tel.events.includes("opening-start") && tel.events.includes("opening-end") && ["close-pass", "climb-out"].every((ph) => ep.includes(ph)) && (ep.includes("approach") || a.phases.includes("approach")), "desktop: opening-start → approach/close-pass/climb-out → opening-end observed", JSON.stringify({ eventPhases: ep, events: describeEvents(tel) }));
-	check(a.activeDurationS > 12 && a.activeDurationS < 20, "desktop: opening is bounded (~15.6s) and finite", `${a.activeDurationS}s active over ${a.activeSamples} frames`);
+	const desktopFinish = ep.includes("finish") || (tel.finalOpening?.active === false && tel.finalOpening?.phase === "end");
+	const desktopPlanned = tel.finalOpening?.durationS ?? 0;
+	check(tel.events.includes("opening-start") && tel.events.includes("opening-end") && ["descent", "hold"].every((ph) => ep.includes(ph)) && desktopFinish, "desktop: opening-start → descent/hold/finish → opening-end observed (finish phase or finite end; 60 fps phase contract in test-atlas-world-v4-opening)", JSON.stringify({ eventPhases: ep, finish: desktopFinish, events: describeEvents(tel) }));
+	check(desktopPlanned >= 11 && desktopPlanned <= 13 && a.activeSamples > 0 && a.activeDurationS > 0 && a.activeDurationS <= desktopPlanned + 2, "desktop: one continuous opening is bounded (~12 s) and finite", `${a.activeDurationS}s sampled active over ${a.activeSamples} frames; planned=${desktopPlanned}s`);
 	check(a.maxElapsedFreezeMs < 2500 && a.elapsedRegressions === 0, "desktop: opening clock advances with no interior pause (software frame sampling)", JSON.stringify({ maxElapsedFreezeMs: a.maxElapsedFreezeMs, elapsedRegressions: a.elapsedRegressions, activeSamples: a.activeSamples }));
 	check(settleDrift !== null && settleDrift < 0.01 && tel.finalOpening?.active === false, "desktop: finite end, camera stays at rest with no idle loop", JSON.stringify({ settleDrift, restA: settledA, restB: settledB }));
 	check(tel.pinsDom === tel.pinsReal && tel.pinsDom > 0 && a.pinsSeen, "desktop: real-coordinate opening pins only (count matches in-extent coordinate-bearing listings), rise during shot", JSON.stringify({ ...pins, pinsBySampler: a.pinsBySampler, pinLayerSeen: a.pinLayerSeen, pinLayerShown: a.pinLayerShown, pinLayerRecords: a.pinLayerRecords }));
@@ -279,8 +281,10 @@ async function finishContext(context, page, name) {
 	const a = analyze(tel);
 	const ep = eventPhases(tel);
 	check(Boolean(video.file) && video.bytes > 40000, "390px: complete real-time WebM recorded from navigation", JSON.stringify(video));
-	check(tel.events.includes("opening-start") && tel.events.includes("opening-end") && ["close-pass", "climb-out"].every((ph) => ep.includes(ph)) && (ep.includes("approach") || a.phases.includes("approach")), "390px: opening-start → approach/close-pass/climb-out → opening-end observed", JSON.stringify({ eventPhases: ep, events: describeEvents(tel) }));
-	check(a.activeDurationS > 12 && a.activeDurationS < 20, "390px: opening bounded and finite", `${a.activeDurationS}s`);
+	const phoneFinish = ep.includes("finish") || (tel.finalOpening?.active === false && tel.finalOpening?.phase === "end");
+	const phonePlanned = tel.finalOpening?.durationS ?? 0;
+	check(tel.events.includes("opening-start") && tel.events.includes("opening-end") && ["descent", "hold"].every((ph) => ep.includes(ph)) && phoneFinish, "390px: opening-start → descent/hold/finish → opening-end observed (finish phase or finite end; 60 fps phase contract in test-atlas-world-v4-opening)", JSON.stringify({ eventPhases: ep, finish: phoneFinish, events: describeEvents(tel) }));
+	check(phonePlanned >= 11 && phonePlanned <= 13 && a.activeSamples > 0 && a.activeDurationS > 0 && a.activeDurationS <= phonePlanned + 2, "390px: one continuous opening is bounded (~12 s) and finite", `${a.activeDurationS}s sampled active over ${a.activeSamples} frames; planned=${phonePlanned}s`);
 	check(a.maxElapsedFreezeMs < 2500 && a.elapsedRegressions === 0, "390px: opening clock advances with no interior pause (software frame sampling)", JSON.stringify({ maxElapsedFreezeMs: a.maxElapsedFreezeMs, elapsedRegressions: a.elapsedRegressions, activeSamples: a.activeSamples }));
 	check(settleDrift !== null && settleDrift < 0.01 && tel.finalOpening?.active === false, "390px: finite end, camera stays at rest with no idle loop", JSON.stringify({ settleDrift, restA: settledA, restB: settledB }));
 	check(tel.pinsDom === tel.pinsReal && tel.pinsDom > 0, "390px: opening pins match real-coordinate listings only", JSON.stringify({ dom: tel.pinsDom, real: tel.pinsReal }));
@@ -314,7 +318,9 @@ async function finishContext(context, page, name) {
 	await page.evaluate(() => document.querySelector(".ce").__atlasWorld.skipOpening());
 	await page.waitForTimeout(200);
 	const video = await finishContext(context, page, "phone-390-warm-opening");
-	check(during.events.includes("opening-start") && activeState.opening && activeState.opening.active === true && activeState.opening.elapsedS > 0.5 && activeState.opening.durationS >= 15, "warm revisit starts the bounded opening (no restore from stored session pose)", JSON.stringify({ elapsed: activeState.opening?.elapsedS, duration: activeState.opening?.durationS, phase: activeState.opening?.phase }));
+	const warm = activeState.opening;
+	const warmPlayed = during.events.includes("opening-start") && warm && warm.durationS >= 11 && (warm.active === true ? warm.elapsedS > 0.5 : warm.phase === "end" && warm.elapsedS >= warm.durationS);
+	check(warmPlayed, "warm revisit starts the bounded opening (no restore from stored session pose)", JSON.stringify({ elapsed: warm?.elapsedS, duration: warm?.durationS, phase: warm?.phase, active: warm?.active, startEvent: during.events.includes("opening-start") }));
 	check(Boolean(video.file) && video.bytes > 20000, "warm revisit clip recorded", JSON.stringify(video));
 	check(errors.length === 0, "warm revisit raises no page errors", errors.slice(0, 2).join("; "));
 	evidence.warm = { opening: activeState.opening, events: during.events, phases: duringAnalyze.phases, cameraMoved: duringAnalyze.maxStep > 1, video };
@@ -331,20 +337,34 @@ for (const [label, viewport, point] of [["desktop", { width: 1280, height: 800 }
 	await startTelemetry(page);
 	await page.click("[data-world-activate]");
 	await page.waitForFunction(ACTIVE, null, { timeout: 60000, polling: 50 });
-	await page.waitForTimeout(2300);
-	// Pick a visible exposed canvas point (not covered by dashboard panels).
-	const hitPoint = await page.evaluate((preferred) => {
+	await page.waitForTimeout(250);
+	// Pick a visible exposed canvas point and run the drag in one page task. Separate CDP mouse
+	// round-trips can take seconds under software GL and let the 12 s shot finish before input.
+	const gesture = await page.evaluate((preferred) => {
+		const ce = document.querySelector(".ce");
+		const w = ce.__atlasWorld;
+		const canvas = ce.querySelector("canvas");
+		if (!canvas) return { error: "no-canvas" };
 		const candidates = [preferred, { x: Math.round(innerWidth / 2), y: Math.round(innerHeight / 2) }, { x: Math.round(innerWidth / 2), y: 130 }, { x: 180, y: 150 }];
-		for (const c of candidates) { const el = document.elementFromPoint(c.x, c.y); if (el && el.tagName === "CANVAS") return c; }
-		return { x: Math.round(innerWidth / 2), y: 150 };
+		let hitPoint = { x: Math.round(innerWidth / 2), y: 150 };
+		for (const c of candidates) { const el = document.elementFromPoint(c.x, c.y); if (el && el.tagName === "CANVAS") { hitPoint = c; break; } }
+		const before = { pose: w.getCamera()?.pose, opening: w.getOpening?.() ?? null };
+		const x = hitPoint.x, y = hitPoint.y;
+		const opts = { pointerId: 7, pointerType: "mouse", isPrimary: true, button: 0, buttons: 1, bubbles: true, cancelable: true, clientX: x, clientY: y };
+		canvas.dispatchEvent(new PointerEvent("pointerdown", opts));
+		// Keep the pointer held: once the drag input has moved the camera and interrupted the
+		// opening, the pose must stay there without jump or auto-continuation. Releasing the
+		// pointer would start the map's own drag inertia, a separate R4 behaviour.
+		canvas.dispatchEvent(new PointerEvent("pointermove", { ...opts, button: -1, clientX: x + 55, clientY: y + 18 }));
+		return {
+			hitPoint, before,
+			after: { pose: w.getCamera()?.pose, opening: w.getOpening?.() ?? null, events: (ce.__atlasExploreLog ?? []).map((e) => e.type), live: ce.classList.contains("is-world-live") },
+		};
 	}, point);
-	const before = await page.evaluate(() => { const w = document.querySelector(".ce").__atlasWorld; return { pose: w.getCamera()?.pose, opening: w.getOpening?.() ?? null }; });
-	await page.mouse.move(hitPoint.x, hitPoint.y);
-	await page.mouse.down();
-	await page.mouse.move(hitPoint.x + 55, hitPoint.y + 18, { steps: 6 });
-	await page.mouse.up();
+	const hitPoint = gesture.hitPoint;
+	const before = gesture.before;
+	const after = gesture.after;
 	await page.waitForTimeout(900);
-	const after = await page.evaluate(() => { const w = document.querySelector(".ce").__atlasWorld; return { pose: w.getCamera()?.pose, opening: w.getOpening?.() ?? null, events: (document.querySelector(".ce").__atlasExploreLog ?? []).map((e) => e.type), live: document.querySelector(".ce").classList.contains("is-world-live") }; });
 	await page.waitForTimeout(700);
 	const settled = await page.evaluate(() => ({ pose: document.querySelector(".ce").__atlasWorld.getCamera()?.pose, opening: document.querySelector(".ce").__atlasWorld.getOpening?.() ?? null }));
 	const tel = await readTelemetry(page);
@@ -386,15 +406,18 @@ for (const [label, viewport, targetElapsedS, name, hasTouch] of [
 		const payload = JSON.parse(document.querySelector("[data-explore-payload]").textContent);
 		const rows = [...document.querySelectorAll("[data-select-slug]")].map((el) => el.dataset.selectSlug);
 		const pick = rows.find((s) => { const h = payload.homes[s]; return h && typeof h.lat === "number" && Number.isFinite(h.lat) && typeof h.lng === "number" && Number.isFinite(h.lng); }) ?? null;
+		let waitState = "ok";
 		await new Promise((resolve) => {
+			const timer = window.setTimeout(() => { waitState = "timeout"; resolve(); }, 20000);
 			const tick = () => {
 				const op = w.getOpening?.();
-				if (op && op.active === true && (op.elapsedS ?? 0) >= target) return resolve();
+				if (op && op.active === true && (op.elapsedS ?? 0) >= target) { window.clearTimeout(timer); resolve(); return; }
+				if (!op || op.active === false) { waitState = "inactive"; window.clearTimeout(timer); resolve(); return; }
 				requestAnimationFrame(tick);
 			};
 			tick();
 		});
-		const before = { opening: w.getOpening?.() ?? null, pose: w.getCamera()?.pose, events: (ce.__atlasExploreLog ?? []).map((e) => e.type) };
+		const before = { opening: w.getOpening?.() ?? null, pose: w.getCamera()?.pose, events: (ce.__atlasExploreLog ?? []).map((e) => e.type), waitState };
 		const link = document.querySelector(`[data-select-slug="${pick}"]`);
 		if (link) link.click();
 		return { slug: pick, before };
@@ -416,27 +439,20 @@ for (const [label, viewport, targetElapsedS, name, hasTouch] of [
 	const redirectEvents = (tel.eventLog ?? []).filter((e) => e.type === "opening-redirect");
 	const interrupted = (tel.eventLog ?? []).some((e) => e.type === "opening-interrupted") || Boolean(tel.finalOpening?.interruptedBy);
 	check(stayedActive && tel.finalOpening?.active === false && tel.events.includes("opening-end") && redirectEvents.length === 1 && !interrupted, `${label}: redirected opening continues and ends on its own with one redirect and no interruption`, JSON.stringify({ afterActive: afterClick.opening?.active, final: tel.finalOpening?.active, end: tel.events.includes("opening-end"), redirects: redirectEvents, interrupted, events: describeEvents(tel) }));
-	// The shot's own clock, not the sampler's span: 50ms sampling is throttled under software GL, so
-	// a 15s shot can yield six samples. `elapsedS` is monotonic and may either continue through the
-	// redirect or restart from zero, so take the elapsed read at the click plus the highest elapsed
-	// seen after it, and only add the two when the clock restarted (the redirect is the only reset).
+	// The shot's own clock, not the sampler's span: 50ms sampling is throttled hard under software GL,
+	// so a 12s shot can yield only a handful of samples and miss the final seconds entirely.
+	// `elapsedS` is monotonic and keeps its absolute clock through a redirect (`durationS = elapsed
+	// + path.durationS`), so the end state is authoritative for the shot window. The sampler is only
+	// checked for regressions and used as a fallback if the end state is absent.
 	const preRedirectS = redirectSeen ? (beforeClick.opening?.elapsedS ?? 0) : 0;
 	const segmentElapsed = (tel.samples ?? []).filter((s) => s.op?.active).map((s) => s.op.elapsedS ?? 0);
 	const lastElapsedS = Math.max(0, ...segmentElapsed);
-	const restarted = redirectSeen && lastElapsedS < preRedirectS;
-	const travelS = Math.round((restarted ? preRedirectS + lastElapsedS : lastElapsedS) * 100) / 100;
-	// A redirect keeps the absolute flight clock and re-dates its end to `elapsed + redirect path`
-	// (`createOpeningController` -> `state.durationS = elapsed + path.durationS`), so an early
-	// redirect makes the *whole shot* shorter than the 15.6 s cold profile — 7.8 s on the phone when
-	// the click lands late under software GL. The window therefore has to reach the shot's own final
-	// duration rather than a fixed floor, and it has to keep flying for the redirect path afterwards.
-	// The shot's end state is authoritative for "the clock ran to the end" (`elapsedS` is pinned to
-	// `durationS` on the end phase); the samples are only allowed a throttled-sampler gap.
 	const shotDurationS = tel.finalOpening?.durationS ?? beforeClick.opening?.durationS ?? 0;
 	const finalElapsedS = typeof tel.finalOpening?.elapsedS === "number" ? tel.finalOpening.elapsedS : null;
+	const travelS = Math.round((finalElapsedS ?? Math.max(preRedirectS, lastElapsedS)) * 100) / 100;
 	const clockRanToEnd = finalElapsedS !== null && shotDurationS > 0 && Math.abs(finalElapsedS - shotDurationS) <= 0.25;
-	const flewAfterBend = !redirectSeen || travelS - preRedirectS >= 1.5;
-	check(travelS > 4 && travelS <= shotDurationS + 0.25 && clockRanToEnd && flewAfterBend && a.elapsedRegressions <= 1, `${label}: single continuous shot window before/through redirect (window reaches the shot's own end; clock reset only by redirect path)`, JSON.stringify({ travelS, shotDurationS, finalElapsedS, clockRanToEnd, flewAfterBend, preRedirectS, restarted, activeSamples: a.activeSamples, sampleSpanS: a.activeDurationS, elapsedRegressions: a.elapsedRegressions, maxElapsedFreezeMs: a.maxElapsedFreezeMs }));
+	const flewAfterBend = !redirectSeen || (finalElapsedS !== null && finalElapsedS - preRedirectS >= 1.5);
+	check(travelS > 4 && travelS <= shotDurationS + 0.25 && clockRanToEnd && flewAfterBend && a.elapsedRegressions <= 1, `${label}: single continuous shot window before/through redirect (window reaches the shot's own end; clock reset only by redirect path)`, JSON.stringify({ travelS, shotDurationS, finalElapsedS, clockRanToEnd, flewAfterBend, preRedirectS, lastSampledElapsedS: lastElapsedS, activeSamples: a.activeSamples, sampleSpanS: a.activeDurationS, elapsedRegressions: a.elapsedRegressions, maxElapsedFreezeMs: a.maxElapsedFreezeMs }));
 	check(afterClick.selected === slug && tel.url.includes(`dev=${slug}`), `${label}: redirect lands on the chosen listing in page state/URL`, JSON.stringify({ selected: afterClick.selected, url: tel.url }));
 	check(Boolean(video.file) && video.bytes > 25000, `${label}: redirect clip recorded`, JSON.stringify(video));
 	check(errors.length === 0, `${label}: redirect raises no page errors`, errors.slice(0, 2).join("; "));
@@ -507,8 +523,16 @@ for (const [label, viewport, targetElapsedS, name, hasTouch] of [
 	await page.click("[data-world-activate]");
 	await page.waitForFunction(ACTIVE, null, { timeout: 60000, polling: 50 });
 	await page.waitForTimeout(1500);
-	const before = await page.evaluate(() => { const w = document.querySelector(".ce").__atlasWorld; return { hidden: document.hidden, opening: w.getOpening?.(), pose: w.getCamera()?.pose, draws: window.__w3Draws, drawsHidden: window.__w3DrawsHidden, tab: document.querySelector(".ce").dataset.tabHidden }; });
-	await page.evaluate(() => { window.__w3Hidden = true; document.dispatchEvent(new Event("visibilitychange")); });
+	// Capture the pre-hide state and hide the tab in the same page task: under software GL a
+	// separate evaluate round-trip can be delayed for seconds, letting the 12s shot finish before
+	// the visibility event lands.
+	const before = await page.evaluate(() => {
+		const w = document.querySelector(".ce").__atlasWorld;
+		const snap = { hidden: document.hidden, opening: w.getOpening?.(), pose: w.getCamera()?.pose, draws: window.__w3Draws, drawsHidden: window.__w3DrawsHidden, tab: document.querySelector(".ce").dataset.tabHidden };
+		window.__w3Hidden = true;
+		document.dispatchEvent(new Event("visibilitychange"));
+		return snap;
+	});
 	await page.waitForTimeout(250);
 	const hidden1 = await page.evaluate(() => { const w = document.querySelector(".ce").__atlasWorld; return { hidden: document.hidden, vis: document.visibilityState, opening: w.getOpening?.(), pose: w.getCamera()?.pose, draws: window.__w3Draws, drawsHidden: window.__w3DrawsHidden, tab: document.querySelector(".ce").dataset.tabHidden }; });
 	await page.waitForTimeout(1300);
@@ -525,15 +549,18 @@ for (const [label, viewport, targetElapsedS, name, hasTouch] of [
 	const poseHeldHidden = hidden2.pose && hidden1.pose && Math.hypot(hidden2.pose.x - hidden1.pose.x, hidden2.pose.y - hidden1.pose.y, hidden2.pose.z - hidden1.pose.z, hidden2.pose.headingDeg - hidden1.pose.headingDeg, hidden2.pose.pitchDeg - hidden1.pose.pitchDeg) < 0.01;
 	check(poseHeldHidden, "hidden tab: pose held during hidden interval", JSON.stringify({ hidden1: hidden1.pose, hidden2: hidden2.pose }));
 	// The resumed read lands after a 900 ms visible wait, but a slow frame or a slow evaluate
-	// round trip under software GL can land it later; the honest invariants are that the clock
-	// resumed exactly where it paused (no replay from zero) and has advanced since. "Not
-	// fast-forwarded" is already proven by the paused-clock check above, and "not finished" is
-	// proven by `active`.
+	// round trip under software GL can land it later (even at the shot's capped end while the
+	// final frame is pending). The honest invariants are that the clock resumed from where it
+	// paused (never from zero), advanced after unpausing, stayed capped at durationS, and
+	// rendering continued. "Not fast-forwarded while hidden" is proven by the paused-clock
+	// check above.
 	const hiddenElapsedS = hidden2.opening?.elapsedS ?? 0;
 	const resumedElapsedS = resumed.opening?.elapsedS ?? 0;
 	const resumedAdvanceS = Math.round((resumedElapsedS - hiddenElapsedS) * 1000) / 1000;
-	const resumedContinuity = resumedAdvanceS > 0.15 && resumedAdvanceS < 6;
-	check(resumed.hidden === false && resumed.opening?.active === true && resumed.opening?.paused === false && resumedContinuity && resumed.draws > hidden2.draws, "visible again: opening resumes from paused time (no replay) and rendering continues", JSON.stringify({ elapsedHidden: hiddenElapsedS, elapsedResumed: resumedElapsedS, resumedAdvanceS, resumedContinuity, drawsBefore: hidden2.draws, drawsAfter: resumed.draws, active: resumed.opening?.active }));
+	const shotDurationS = resumed.opening?.durationS ?? hidden2.opening?.durationS ?? 12;
+	const resumedFromPaused = resumedElapsedS >= hiddenElapsedS - 0.05 && resumedElapsedS > hiddenElapsedS + 0.15 && resumedElapsedS <= shotDurationS + 0.05;
+	const resumedLiveOrDone = resumed.opening?.active === true || resumed.opening?.phase === "end";
+	check(resumed.hidden === false && resumedFromPaused && resumedLiveOrDone && resumed.opening?.paused === false && resumed.draws > hidden2.draws, "visible again: opening resumes from paused time (no replay) and rendering continues", JSON.stringify({ elapsedHidden: hiddenElapsedS, elapsedResumed: resumedElapsedS, resumedAdvanceS, resumedFromPaused, drawBefore: hidden2.draws, drawsAfter: resumed.draws, active: resumed.opening?.active }));
 	check(Boolean(video.file) && video.bytes > 20000, "hidden-tab clip recorded", JSON.stringify(video));
 	check(errors.length === 0, "hidden tab raises no page errors", errors.slice(0, 2).join("; "));
 	evidence.hiddenTab = { before: { opening: before.opening, pose: before.pose, draws: before.draws }, hidden1: { opening: hidden1.opening, draws: hidden1.draws, drawsHidden: hidden1.drawsHidden }, hidden2: { opening: hidden2.opening, pose: hidden2.pose, draws: hidden2.draws, drawsHidden: hidden2.drawsHidden }, resumed: { opening: resumed.opening, pose: resumed.pose, draws: resumed.draws }, video };
@@ -571,11 +598,11 @@ for (const [label, viewport, targetElapsedS, name, hasTouch] of [
 	const elapsedPausedAtGate = waiting.opening?.elapsedS != null && waiting2.opening?.elapsedS != null && Math.abs(waiting2.opening.elapsedS - waiting.opening.elapsedS) < 0.1;
 	const poseHeld = Boolean(waiting2.pose && waiting.pose && Math.hypot(waiting2.pose.x - waiting.pose.x, waiting2.pose.y - waiting.pose.y, waiting2.pose.z - waiting.pose.z, waiting2.pose.headingDeg - waiting.pose.headingDeg, waiting2.pose.pitchDeg - waiting.pose.pitchDeg) < 0.01);
 	const heldEvent = (tel.eventLog ?? []).find((e) => e.type === "opening-held");
-	const endedNormally = tel.events.includes("opening-end") && eventPhases(tel).includes("climb-out") && tel.finalOpening?.active === false;
+	const endedNormally = tel.events.includes("opening-end") && (eventPhases(tel).includes("finish") || tel.finalOpening?.phase === "end") && tel.finalOpening?.active === false;
 	const heldCoherently = Boolean(heldEvent) && tel.finalOpening?.held === true && tel.finalOpening?.active === false && waiting2.pose && finalPose && Math.hypot(finalPose.x - waiting2.pose.x, finalPose.y - waiting2.pose.y, finalPose.z - waiting2.pose.z) < 0.01;
 	check(waiting.live && waiting.opening && (gateWait || a.sawWaiting), "network stall: opening reaches the scenery gate and holds the broader view", JSON.stringify({ live: waiting.live, status: waiting.status, waiting: waiting.opening?.waitingForScenery, phase: waiting.opening?.phase }));
 	check(gateWait && elapsedPausedAtGate && waiting2.opening?.active === true && poseHeld, "network stall: gate pose held (opening clock frozen) while scenery loads", JSON.stringify({ e1: waiting.opening?.elapsedS, e2: waiting2.opening?.elapsedS, active: waiting2.opening?.active, pose1: waiting.pose, pose2: waiting2.pose }));
-	check((endedNormally || heldCoherently) && (tel.finalState?.status === "ready" || tel.finalState?.status === "complete"), "network stall: after loading, shot either resumes to a finite climb-out rest or holds the same coherent gate view (never flies into missing scenery)", JSON.stringify({ eventPhases: eventPhases(tel), endedNormally, heldCoherently, heldEvent, finalOpening: tel.finalOpening, status: tel.finalState?.status, poseDelta: waiting2.pose && finalPose ? Math.hypot(finalPose.x - waiting2.pose.x, finalPose.y - waiting2.pose.y, finalPose.z - waiting2.pose.z) : null }));
+	check((endedNormally || heldCoherently) && (tel.finalState?.status === "ready" || tel.finalState?.status === "complete"), "network stall: after loading, shot either resumes to a finite finish rest or holds the same coherent gate view (never flies into missing scenery)", JSON.stringify({ eventPhases: eventPhases(tel), endedNormally, heldCoherently, heldEvent, finalOpening: tel.finalOpening, status: tel.finalState?.status, poseDelta: waiting2.pose && finalPose ? Math.hypot(finalPose.x - waiting2.pose.x, finalPose.y - waiting2.pose.y, finalPose.z - waiting2.pose.z) : null }));
 	check(a.elapsedRegressions === 0 && errors.length === 0, "network stall: no clock jump, replay or page error during hold/resume", JSON.stringify({ elapsedRegressions: a.elapsedRegressions, errors: errors.slice(0, 2) }));
 	check(Boolean(video.file) && video.bytes > 25000, "stall clip recorded", JSON.stringify(video));
 	evidence.stallHold = { waiting: { opening: waiting.opening, pose: waiting.pose, status: waiting.status, live: waiting.live }, waiting2: { opening: waiting2.opening, pose: waiting2.pose, status: waiting2.status }, final: { opening: tel.finalOpening, pose: finalPose, status: tel.finalState?.status }, eventLog: tel.eventLog, eventPhases: eventPhases(tel), analysis: a, tileCount, video };

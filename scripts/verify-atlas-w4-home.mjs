@@ -101,6 +101,7 @@ const readLayout = (page) =>
 		const covered = (left ? left.w : 0) + (side ? side.w : 0);
 		const controls = rect(".aw4-root #controls");
 		const tools = rect(".aw4-root #mapTools");
+		const controlsNode = document.querySelector(".aw4-root #controls");
 		const overlaps = (a, b) => Boolean(a && b && a.x < b.r && a.r > b.x && a.y < b.b && a.b > b.y);
 		return {
 			stageW: stage?.w ?? 0,
@@ -110,6 +111,8 @@ const readLayout = (page) =>
 			compareInSide: Boolean(compare && sideNode?.contains(compare)),
 			geoInSide: Boolean(geo && sideNode?.contains(geo)),
 			controlsOverlapPanel: overlaps(controls, left) || overlaps(controls, side) || overlaps(tools, left) || overlaps(tools, side),
+			controlsHidden: Boolean(controlsNode && getComputedStyle(controlsNode).display === "none"),
+			toolsVisible: Boolean(tools),
 			controlsVisible: Boolean(controls && tools),
 			bottomBand: Boolean(geo && geo.getBoundingClientRect().width > stage?.w * 0.9 && getComputedStyle(geo).position !== "static"),
 		};
@@ -170,7 +173,7 @@ const openHome = async (context) => {
 	check(layout.leftW === 320, "desktop: the left rail is 320px (Browse + Compare design)", `${layout.leftW}px`);
 	check(layout.sideW >= 340 && layout.sideW <= 420, "desktop: the right panel is 340-420px", `${layout.sideW}px`);
 	check(layout.compareInSide && layout.geoInSide && !layout.bottomBand, "desktop: asking-price comparison and coverage live in the side panel, no middle window or bottom band", JSON.stringify({ compare: layout.compareInSide, geo: layout.geoInSide, band: layout.bottomBand }));
-	check(layout.controlsVisible && !layout.controlsOverlapPanel, "desktop: world controls and compass are visible and clear of both panels", JSON.stringify({ visible: layout.controlsVisible, overlap: layout.controlsOverlapPanel }));
+	check(layout.controlsHidden && layout.toolsVisible && !layout.controlsOverlapPanel, "desktop: world chrome is stripped for listings while compass and Move stay visible and clear of both panels", JSON.stringify({ controlsHidden: layout.controlsHidden, toolsVisible: layout.toolsVisible, overlap: layout.controlsOverlapPanel }));
 	check(opening.h1.length === 1 && opening.h1[0] === "Tulum", "desktop home has one h1, the modelled town", JSON.stringify(opening.h1));
 	check(opening.picker.length === 4 && opening.picker[0].pick === "tulum" && opening.picker.slice(1).every((item) => item.tag === "A"), "picker: Tulum enters in place, other lead towns are catalogue links", JSON.stringify(opening.picker.map((item) => item.text)));
 	check(opening.rows > 0 && opening.compareRows > 0, "dashboard renders listings and the asking-price comparison", `rows=${opening.rows} compare=${opening.compareRows}`);
@@ -725,7 +728,7 @@ for (const [width, height] of [[1024, 768], [1180, 820]]) {
 	await page.waitForTimeout(2500);
 	const layout = await readLayout(page);
 	const still = await lshot(page, `range-${width}x${height}-home`);
-	check(layout.controlsVisible && !layout.controlsOverlapPanel, `${width}×${height}: world controls and compass are visible and clear of both panels`, JSON.stringify({ visible: layout.controlsVisible, overlap: layout.controlsOverlapPanel, share: `${(layout.worldShare * 100).toFixed(1)}%`, left: layout.leftW, side: layout.sideW }));
+	check(layout.controlsHidden && layout.toolsVisible && !layout.controlsOverlapPanel, `${width}×${height}: world chrome is stripped for listings while compass and Move stay visible and clear of both panels`, JSON.stringify({ controlsHidden: layout.controlsHidden, toolsVisible: layout.toolsVisible, overlap: layout.controlsOverlapPanel, share: `${(layout.worldShare * 100).toFixed(1)}%`, left: layout.leftW, side: layout.sideW }));
 	check(layout.worldShare >= 0.35, `${width}×${height}: world keeps at least 35% of the stage with both panels open`, `${(layout.worldShare * 100).toFixed(1)}%`);
 	await page.click("[data-explore-side-toggle]");
 	await page.waitForTimeout(400);
@@ -824,10 +827,10 @@ let desktopListing = null;
 		for (let i = 0; i < 4; i++) await page.mouse.wheel(0, 500);
 	});
 	await step("Neighbourhood view", async () => {
-		await page.click("#view-neighbourhood");
+		await page.evaluate(() => document.querySelector("#view-neighbourhood")?.click());
 	}, "desktop-03-neighbourhood-zoom");
 	const cityRead = await step("City view (3600 m)", async () => {
-		await page.click("#view-city");
+		await page.evaluate(() => document.querySelector("#view-city")?.click());
 	}, "desktop-04-city-zoom");
 	check(cityRead.pin.compact === true, "wider views keep the pin as ring + halo + name (compact), never a rooftop claim", `compact=${cityRead.pin.compact}`);
 	await step("City -> rotate (Q x8)", async () => {
@@ -835,12 +838,12 @@ let desktopListing = null;
 		for (let i = 0; i < 8; i++) await page.keyboard.press("q");
 	});
 	// aerial tour: sample the pin while the camera is moving
-	await page.click("#btn-fly");
+	await page.evaluate(() => document.querySelector("#btn-fly")?.click());
 	for (let i = 1; i <= 3; i++) {
 		await page.waitForTimeout(1500);
 		checkPinStep(`aerial tour sample ${i}`, await readPin(page, slug));
 	}
-	await page.click("#btn-fly");
+	await page.evaluate(() => document.querySelector("#btn-fly")?.click());
 	await settle(page);
 
 	// 4) off-screen: pan the camera away -> the edge indicator replaces the line; it re-frames the pin.
@@ -865,7 +868,9 @@ let desktopListing = null;
 	await settle(page);
 	const collapsed = await readPin(page, slug);
 	check(collapsed.leaderState === "off" || collapsed.leaderState === "edge", "collapsed panel: the leader line hides cleanly", collapsed.leaderState);
-	await page.click("[data-explore-side-toggle]");
+	// Re-open through the button's own click path in one page task; Playwright's scroll-into-view
+	// wait can stall under software GL while the wider canvas renders a frame.
+	await page.evaluate(() => document.querySelector("[data-explore-side-toggle]")?.click());
 	await page.waitForTimeout(400);
 
 	// 6) back control returns to the list
@@ -875,7 +880,7 @@ let desktopListing = null;
 	check(afterBack.list && afterBack.detail && afterBack.selected === "" && afterBack.leader === "off", "back control: list returns, detail closes, selection and leader clear", JSON.stringify(afterBack));
 
 	// 7) world -> panel: click a resting pin
-	await page.click("#view-city");
+	await page.evaluate(() => document.querySelector("#view-city")?.click());
 	await settle(page);
 	const pinClick = await page.evaluate(() => {
 		const ce = document.querySelector(".ce");

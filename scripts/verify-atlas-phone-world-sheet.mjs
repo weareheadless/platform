@@ -233,9 +233,9 @@ for (const vp of VIEWPORTS) {
 		check(initial.close && initial.close.visible && initial.close.w >= 44 && initial.close.h >= 44 && initial.closeLabel === (locale === "es" ? "Cerrar" : "Close") && initial.toggleExpanded === "true", `${tag} half sheet: 44x44 localized close button`, JSON.stringify({ close: initial.close, label: initial.closeLabel }));
 		check(initial.liveTabs.length === 3 && initial.liveTabs.every((t) => t.w > 30 && t.h >= 30 && t.x >= 0 && t.right <= initial.innerW) && initial.liveTabs.find((t) => t.name === "browse")?.on, `${tag} half sheet: Browse/Detail/Compare tabs fit and Browse is active`, JSON.stringify(initial.liveTabs));
 		check(initial.rowsScroll && initial.rowsScroll.scrollHeight > initial.rowsScroll.clientHeight + 40 && /auto|scroll/.test(initial.rowsScroll.overflowY), `${tag} half sheet: listing rows scroll inside the sheet`, JSON.stringify(initial.rowsScroll));
-		check(initial.controls && initial.controls.visible && initial.mapTools && initial.mapTools.visible && initial.compass.visible && initial.btnNav.visible, `${tag} half browse: world controls, compass and Move are visible`, JSON.stringify({ controls: initial.controls, mapTools: initial.mapTools }));
+		check(initial.controlsDisplay === "none" && initial.mapTools && initial.mapTools.visible && initial.compass.visible && initial.btnNav.visible, `${tag} half browse: world chrome is stripped for listings while compass and Move stay visible`, JSON.stringify({ controlsDisplay: initial.controlsDisplay, mapTools: initial.mapTools }));
 		const overlap = (a, b) => a && b && a.x < b.right && a.right > b.x && a.y < b.bottom && a.bottom > b.y;
-		check(initial.controls && initial.mapTools && initial.controls.bottom <= initial.head.y - 2 && initial.mapTools.bottom <= initial.head.y - 2 && !overlap(initial.controls, initial.mapTools) && initial.controls.x >= 0 && initial.mapTools.right <= initial.innerW + 0.5, `${tag} half browse: controls and map tools stay clear of the sheet and of each other`, JSON.stringify({ controls: initial.controls, mapTools: initial.mapTools, headTop: initial.head?.y }));
+		check(initial.mapTools && initial.mapTools.bottom <= initial.head.y - 2 && !overlap(initial.mapTools, initial.head) && initial.mapTools.x >= 0 && initial.mapTools.right <= initial.innerW + 0.5, `${tag} half browse: map tools stay clear of the sheet and viewport edge`, JSON.stringify({ mapTools: initial.mapTools, headTop: initial.head?.y }));
 		const tabBeforeDrag = initial.rowsScroll.scrollTop;
 		await page.evaluate(() => { const rows = document.querySelector(".rail .rows"); if (rows) rows.scrollTop = 140; });
 		const scrolled = await page.evaluate(() => document.querySelector(".rail .rows")?.scrollTop ?? 0);
@@ -486,6 +486,7 @@ for (const vp of VIEWPORTS) {
 			const close = box("[data-explore-phone-close]");
 			const tabsBox = box(".p-tabs");
 			const controls = box("#controls");
+			const controlsDisplay = document.querySelector("#controls") ? getComputedStyle(document.querySelector("#controls")).display : null;
 			const viewRow = box("#viewRow");
 			const actionRow = box("#actionRow");
 			const mapTools = box("#mapTools");
@@ -572,7 +573,7 @@ for (const vp of VIEWPORTS) {
 				sheet: ce?.dataset.sheet ?? null,
 				tab: ce?.dataset.phoneTab ?? null,
 				summary: q("[data-sheet-summary]")?.textContent?.replace(/\s+/g, " ").trim() ?? null,
-				header, stage, canvas, head, body, subject, picker, rail, subjectBody, close, tabsBox, controls, viewRow, actionRow, mapTools, compass, btnNav,
+				header, stage, canvas, head, body, subject, picker, rail, subjectBody, close, tabsBox, controls, controlsDisplay, viewRow, actionRow, mapTools, compass, btnNav,
 				canvasTopDiff: canvas && header ? canvas.top - header.bottom : null,
 				worldUncovered: (sheetTop - headerBottom) / innerHeight,
 				headTopRel: head && stage ? head.y - stage.y : null,
@@ -606,13 +607,13 @@ for (const vp of VIEWPORTS) {
 		check(homePeek.summary === homeSummary && homePeek.head && Math.abs(homePeek.head.bottom - homePeek.innerH) <= 1 && homePeek.head.h <= 96, `${tag} Home peek: one-line localized summary in the bottom strip`, JSON.stringify({ summary: homePeek.summary, head: homePeek.head }));
 		check(homePeek.hiddenSiblings.length === 0 && homePeek.homeWorldHeight !== null && homePeek.homeWorldHeight >= homePeek.innerH - homePeek.header.h - 1, `${tag} Home: stacked page sections are hidden under the world-first layout`, JSON.stringify({ hiddenSiblings: homePeek.hiddenSiblings, homeWorldHeight: homePeek.homeWorldHeight }));
 		const viewTexts = homePeek.viewBtns.map((b) => b.text);
-		const viewRowAligned = homePeek.viewBtns.length === 3 && homePeek.viewBtns.every((b) => b.visible && b.x >= 0 && b.right <= homePeek.innerW + 0.5 && b.h >= 28 && b.w > 20 && Math.abs(b.y - homePeek.viewBtns[0].y) <= 1);
-		check(homePeek.controls?.visible && homePeek.mapTools?.visible && homePeek.compass?.visible && homePeek.btnNav?.visible && homePeek.controls.bottom <= homePeek.head.y - 2 && !overlap(homePeek.controls, homePeek.mapTools) && homePeek.viewRow && homePeek.viewRow.right <= homePeek.mapTools.x - 2, `${tag} Home peek: level chips sit top-left beside compass/Move without overlap`, JSON.stringify({ controls: homePeek.controls, viewRow: homePeek.viewRow, mapTools: homePeek.mapTools }));
-		check(viewRowAligned && viewTexts.join("|") === levelLabels.join("|") && Math.abs(homePeek.viewRow.y - homePeek.mapTools.y) <= 6, `${tag} Home peek: three localized level chips in one compact row (${levelLabels.join("/")})`, JSON.stringify({ texts: viewTexts, row: homePeek.viewRow, buttons: homePeek.viewBtns, toolsY: homePeek.mapTools?.y }));
+		const viewRowAligned = homePeek.viewBtns.length === 3 && homePeek.viewBtns.every((b) => !b.visible && b.h === 0) && homePeek.viewRow && !homePeek.viewRow.visible;
+		check(homePeek.controlsDisplay === "none" && homePeek.mapTools?.visible && homePeek.compass?.visible && homePeek.btnNav?.visible && homePeek.mapTools.bottom <= homePeek.head.y - 2, `${tag} Home peek: world chrome is stripped for listings while compass/Move stay above the sheet`, JSON.stringify({ controlsDisplay: homePeek.controlsDisplay, mapTools: homePeek.mapTools }));
+		check(viewRowAligned && viewTexts.join("|") === levelLabels.join("|"), `${tag} Home peek: level chips are hidden (localized ${levelLabels.join("/")} kept in DOM as power guards)`, JSON.stringify({ texts: viewTexts, row: homePeek.viewRow, buttons: homePeek.viewBtns }));
 		if (vp.width <= 360) {
 			check(homePeek.viewRow && homePeek.viewRow.gap === "0px" && homePeek.viewBtns.every((b) => parseFloat(b.borderRadius) === 0), `${tag} Home peek: 320px levels form one segmented control`, JSON.stringify({ gap: homePeek.viewRow?.gap, radii: homePeek.viewBtns.map((b) => b.borderRadius) }));
 		}
-		check(homePeek.fly?.visible && homePeek.reset?.visible && homePeek.fly.w <= 40 && homePeek.fly.h <= 40 && homePeek.reset.w <= 40 && homePeek.reset.h <= 40 && Math.abs(homePeek.fly.y - homePeek.reset.y) <= 1 && homePeek.fly.aria === flyLabel && homePeek.fly.title === flyLabel && homePeek.reset.aria === resetLabel && homePeek.reset.title === resetLabel, `${tag} Home peek: Aerial tour and Reset are compact icon buttons with EN/ES aria-labels`, JSON.stringify({ fly: homePeek.fly, reset: homePeek.reset }));
+		check(!homePeek.fly?.visible && !homePeek.reset?.visible && homePeek.fly?.aria === flyLabel && homePeek.fly?.title === flyLabel && homePeek.reset?.aria === resetLabel && homePeek.reset?.title === resetLabel, `${tag} Home peek: Aerial tour and Reset are hidden for listings (EN/ES labels kept in DOM)`, JSON.stringify({ fly: homePeek.fly, reset: homePeek.reset }));
 		await shot(page, `${vp.name}-${locale}-06-home-peek.png`);
 
 		// Tap peek -> half: only the "Start with a place" picker; whole rows reachable by scroll.

@@ -389,7 +389,20 @@ const sweepPoint = (page, preferSlug, requireCanvas = false, slot = 0) => page.e
 		const y = Math.max(top + 16, Math.min(bottom - 16, c.y + oy));
 		if (isCanvas(x, y)) fallbacks.push({ x, y, anchor: null });
 	}
-	const pool = candidates.length ? candidates : fallbacks;
+	let pool = candidates.length ? candidates : fallbacks;
+	if (!pool.length && requireCanvas) {
+		// Dense pin clusters can cover the centre and every small offset with 44 px hit targets;
+		// scan the visible canvas band for a clear point rather than sending gestures to a pin.
+		const scanned = [];
+		for (let j = 1; j <= 7; j += 1) {
+			for (let i = 1; i <= 11; i += 1) {
+				const x = left + ((right - left) * i) / 12;
+				const y = top + ((bottom - top) * j) / 8;
+				if (isCanvas(x, y)) scanned.push({ x, y, anchor: null });
+			}
+		}
+		pool = scanned;
+	}
 	const pick = pool.length ? pool[slot % pool.length] : { ...c, anchor: null };
 	return { ...pick, box: { left, right, top, bottom } };
 }, { preferSlug, requireCanvas, slot });
@@ -400,14 +413,15 @@ const runWheelSweep = async (page, bucket, prefix, preferSlug) => {
 	let y = before.y, stepsIn = 0, stepsOut = 0;
 	const wheelAtCanvas = async (deltaY) => {
 		let last = null;
+		const baselineY = (await worldPose(page)).y;
 		for (let attempt = 0; attempt < 5; attempt += 1) {
 			const p = await sweepPoint(page, null, true, attempt);
 			await page.mouse.move(p.x, p.y);
 			await page.mouse.wheel(0, deltaY);
 			await frameTick(page);
 			const d = await pinProbe(page);
-			if (!last || d.pose?.y !== last.pose?.y) return d;
 			last = d;
+			if (Number.isFinite(d.pose?.y) && d.pose.y !== baselineY) return d;
 		}
 		return last;
 	};

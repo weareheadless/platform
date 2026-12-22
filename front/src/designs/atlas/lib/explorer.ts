@@ -23,18 +23,21 @@ export type NearbyPoi = { lng: number; lat: number; name: string | null; categor
  * The catalogue's name and the straight-line distance are kept as they are. A place whose
  * name is only its category says the distance alone (`270 m`), never "Beach · 270 m".
  */
-export function nearbyPois(bundle: Bundle, subject: { lat: number; lng: number; townSlug: string | null }, locale: Locale, limit = 12): NearbyPoi[] {
+export function nearbyPois(bundle: Bundle, subject: { lat: number; lng: number; townSlug: string | null }, locale: Locale, limit = 12, withinMeters: number | null = null): NearbyPoi[] {
 	if (!subject.townSlug) return [];
 	const layer = poiOf(bundle, subject.townSlug);
 	if (!layer) return [];
-	// Measure every point, but format only the few that are shown: formatting the whole town
-	// layer (thousands of places) to display twelve cost this page half a minute.
+	// Measure every point, but keep only the nearest within the requested radius (when set),
+	// then format only the few that are shown: formatting the whole town layer (thousands of
+	// places) to display twelve cost this page half a minute.
+	const maxMeters = typeof withinMeters === "number" && Number.isFinite(withinMeters) && withinMeters > 0 ? withinMeters : Infinity;
 	const seen = new Set<string>();
 	const rows: { lng: number; lat: number; name: string | null; category: string; meters: number }[] = [];
 	for (const point of layer.points) {
 		const category = layer.categories[point[2]] ?? "other";
 		const name = text(point[4]);
 		const meters = distanceMeters(subject.lat, subject.lng, point[1], point[0]);
+		if (meters > maxMeters) continue;
 		const normalized = name ? name.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase() : null;
 		const key = normalized ?? `${category}:${Math.round(meters / 50)}`;
 		if (seen.has(key)) continue;

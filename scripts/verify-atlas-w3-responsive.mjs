@@ -79,6 +79,9 @@ const probe = () => {
 		const r = el.getBoundingClientRect();
 		if (el.classList.contains("ca-skip")) return false;
 		if (el.closest(".ce__world") && inScrollX(el)) return false;
+		// The Latest homes strip is an intentional horizontal scroller; its off-screen cards
+		// do not make the page overflow.
+		if (el.closest("[data-latest-homes]") && inScrollX(el)) return false;
 		return r.left < -1 || r.right > vw + 1;
 	}).map((el) => {
 		const r = el.getBoundingClientRect();
@@ -327,6 +330,7 @@ for (const [vlabel, viewport] of [["desktop-1280x800", { width: 1280, height: 80
 		const stageRect = { l: Math.round(stage.left), r: Math.round(stage.right), t: Math.round(stage.top), b: Math.round(stage.bottom), h: Math.round(stage.height) };
 		const withinStage = (rect) => !rect || (rect.l >= stageRect.l - 1 && rect.r <= stageRect.r + 1 && rect.t >= stageRect.t - 1 && rect.b <= stageRect.b + 1);
 		const controls = pick(".aw4-root #controls");
+		const controlsNode = document.querySelector(".aw4-root #controls");
 		const mapTools = pick(".aw4-root #mapTools");
 		const compass = pick(".aw4-root #compass");
 		const btnNav = pick(".aw4-root #btn-nav");
@@ -338,6 +342,7 @@ for (const [vlabel, viewport] of [["desktop-1280x800", { width: 1280, height: 80
 			overflow: de.scrollWidth - vw,
 			stage: stageRect,
 			controls, mapTools, compass, btnNav,
+			controlsHidden: Boolean(controlsNode && getComputedStyle(controlsNode).display === "none"),
 			controlsInStage: withinStage(controls), mapToolsInStage: withinStage(mapTools) && withinStage(compass) && withinStage(btnNav),
 			buttonsClipped: buttons.filter((b) => !b.inStage || !b.unobscured),
 			camera: cam?.pose ?? null,
@@ -347,7 +352,7 @@ for (const [vlabel, viewport] of [["desktop-1280x800", { width: 1280, height: 80
 		};
 	});
 	check(before.overflow <= 1, `${vlabel} live world: no horizontal overflow`, `overflow=${before.overflow}`);
-	check(before.controlsInStage && before.mapToolsInStage && before.buttonsClipped.length === 0, `${vlabel} live world: controls, compass and move stay inside the stage and are unobscured by the dashboard`, JSON.stringify({ stage: before.stage, controls: before.controls, mapTools: before.mapTools, compass: before.compass, btnNav: before.btnNav, clipped: before.buttonsClipped }));
+	check(before.controlsHidden && before.mapToolsInStage && before.buttonsClipped.length === 0, `${vlabel} live world: world chrome is stripped for listings while compass and Move stay inside the stage and unobscured by the dashboard`, JSON.stringify({ stage: before.stage, controlsHidden: before.controlsHidden, mapTools: before.mapTools, compass: before.compass, btnNav: before.btnNav, clipped: before.buttonsClipped }));
 	await shot(page, `live-${vlabel}`);
 	// Dashboard gesture does not move the camera (wheel + drag over subject/compare).
 	// Where the dashboard sits depends on layout (bottom band in the sheet layout, side rails on a
@@ -393,11 +398,15 @@ for (const [vlabel, viewport] of [["desktop-1280x800", { width: 1280, height: 80
 			return { overflow: document.documentElement.scrollWidth - innerWidth, camera: ce.__atlasWorld?.getCamera?.()?.pose ?? null, stage: { h: Math.round(stage.height), w: Math.round(stage.width) }, canvas: canvas ? { w: Math.round(canvas.width), h: Math.round(canvas.height) } : null, sheet: ce.dataset.sheet, snap: ce.dataset.snap };
 		});
 		if (narrowPhone) {
-			// half -> full keeps the full-world stage and frames the same camera.
-			await page.click("[data-explore-sheet-toggle]");
-			await page.waitForTimeout(260);
-			const full = await liveProbe();
-			check(full.snap === "full" && sameCam({ pose: full.camera }, { pose: before.camera }) && full.canvas?.w === before.canvas?.w && full.canvas?.h === before.canvas?.h, `${vlabel} live world: opening the full sheet causes no camera/canvas jump`, JSON.stringify({ before: before.camera, after: full.camera, canvasBefore: before.canvas, canvasAfter: full.canvas }));
+			// The opening lands the narrow-phone sheet at peek; cycle peek -> half -> full (the
+			// three-snap toggle) and check the stage/camera stay fixed at full.
+			let full = await liveProbe();
+			for (let step = 0; step < 3 && full.snap !== "full"; step += 1) {
+				await page.click("[data-explore-sheet-toggle]");
+				await page.waitForTimeout(260);
+				full = await liveProbe();
+			}
+			check(full.snap === "full" && sameCam({ pose: full.camera }, { pose: before.camera }) && full.canvas?.w === before.canvas?.w && full.canvas?.h === before.canvas?.h, `${vlabel} live world: opening the full sheet causes no camera/canvas jump`, JSON.stringify({ snap: full.snap, before: before.camera, after: full.camera, canvasBefore: before.canvas, canvasAfter: full.canvas }));
 			// full -> peek collapses to the handle/summary strip.
 			await page.click("[data-explore-sheet-toggle]");
 			await page.waitForTimeout(300);
@@ -406,7 +415,7 @@ for (const [vlabel, viewport] of [["desktop-1280x800", { width: 1280, height: 80
 			await page.waitForTimeout(300);
 		}
 		const closed = await liveProbe();
-		check(closed.sheet === "closed" && (narrowPhone ? closed.snap === "peek" : true) && sameCam({ pose: closed.camera }, { pose: before.camera }) && closed.canvas?.w === before.canvas?.w && closed.canvas?.h === before.canvas?.h, `${vlabel} live world: collapsing the phone sheet causes no camera/canvas jump`, JSON.stringify({ before: before.camera, after: closed.camera, canvasBefore: before.canvas, canvasAfter: closed.canvas }));
+		check(closed.sheet === "closed" && (narrowPhone ? closed.snap === "peek" : true) && sameCam({ pose: closed.camera }, { pose: before.camera }) && closed.canvas?.w === before.canvas?.w && closed.canvas?.h === before.canvas?.h, `${vlabel} live world: collapsing the phone sheet causes no camera/canvas jump`, JSON.stringify({ snap: closed.snap, before: before.camera, after: closed.camera, canvasBefore: before.canvas, canvasAfter: closed.canvas }));
 		check(closed.overflow <= 1, `${vlabel} live world: no overflow with sheet collapsed`);
 		await shot(page, `live-collapsed-${vlabel}`);
 		// A selection made while the sheet is collapsed (e.g. from the world) expands it and updates the summary.

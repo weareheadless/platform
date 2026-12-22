@@ -1,0 +1,2199 @@
+{
+  "at": "2026-12-22T12:18:35.605Z",
+  "base": "http://127.0.0.1:4393",
+  "browser": "Chromium headless + SwiftShader software WebGL (diagnostic, not device timings)",
+  "total": 99,
+  "passed": 99,
+  "failed": 0,
+  "evidence": {
+    "film_desktop-1440x900": {
+      "file": "films/opening-desktop-1440x900.webm",
+      "bytes": 2768313,
+      "durationS": 12
+    },
+    "opening_desktop-1440x900": {
+      "film": {
+        "file": "films/opening-desktop-1440x900.webm",
+        "bytes": 2768313,
+        "durationS": 12
+      },
+      "strip": {
+        "strip": "frame-strip-desktop-1440x900.jpg",
+        "frames": [
+          "frames/desktop-1440x900-01.jpg",
+          "frames/desktop-1440x900-02.jpg",
+          "frames/desktop-1440x900-03.jpg",
+          "frames/desktop-1440x900-04.jpg",
+          "frames/desktop-1440x900-05.jpg",
+          "frames/desktop-1440x900-06.jpg",
+          "frames/desktop-1440x900-07.jpg",
+          "frames/desktop-1440x900-08.jpg",
+          "frames/desktop-1440x900-09.jpg",
+          "frames/desktop-1440x900-10.jpg",
+          "frames/desktop-1440x900-11.jpg",
+          "frames/desktop-1440x900-12.jpg"
+        ],
+        "durationS": 23.76
+      },
+      "events": [
+        "mount",
+        "loading",
+        "opening-start",
+        "opening-phase",
+        "pinscreen",
+        "first-paint",
+        "opening-phase",
+        "opening-stop",
+        "ready",
+        "viewchange",
+        "opening-stop",
+        "opening-stop",
+        "opening-stop",
+        "opening-stop",
+        "opening-phase",
+        "opening-stop",
+        "opening-end"
+      ],
+      "durationS": 12,
+      "samples": 15,
+      "startAlt": 2400,
+      "endAlt": 510.515,
+      "maxAltitudeIncrease": 0,
+      "altitudeIncreases": 0,
+      "cardChecks": [
+        {
+          "slug": "sands-tulum",
+          "seen": true,
+          "holdIndex": 0,
+          "spanMs": 1665,
+          "w": 252,
+          "h": 64,
+          "text": "Sands TulumMXN 3,100,000Updated 11 Dec 2026",
+          "exactText": true,
+          "exactImg": true,
+          "viewport": true
+        },
+        {
+          "slug": "hygge",
+          "seen": true,
+          "holdIndex": 1,
+          "spanMs": 0,
+          "w": 252,
+          "h": 64,
+          "text": "HyggeFrom $171,000Updated 30 Sept 2026",
+          "exactText": true,
+          "exactImg": true,
+          "viewport": true
+        },
+        {
+          "slug": "ensamble",
+          "seen": true,
+          "holdIndex": 2,
+          "spanMs": 0,
+          "w": 252,
+          "h": 64,
+          "text": "EnsambleFrom MXN 4,627,000Updated 3 Sept 2026",
+          "exactText": true,
+          "exactImg": true,
+          "viewport": true
+        }
+      ],
+      "latestChecks": [
+        {
+          "slug": "sands-tulum",
+          "visible": true,
+          "overflow": false,
+          "match": true,
+          "text": "Sands Tulum | MXN 3,100,000 | Updated 11 Dec 2026"
+        },
+        {
+          "slug": "hygge",
+          "visible": true,
+          "overflow": false,
+          "match": true,
+          "text": "Hygge | From $171,000 | Updated 30 Sept 2026"
+        },
+        {
+          "slug": "ensamble",
+          "visible": true,
+          "overflow": false,
+          "match": true,
+          "text": "Ensamble | From MXN 4,627,000 | Updated 3 Sept 2026"
+        }
+      ],
+      "latestBox": {
+        "x": 0,
+        "y": 67,
+        "w": 319,
+        "h": 86
+      },
+      "snap": "half",
+      "prints": [
+        {
+          "t": 1272,
+          "phase": "descent",
+          "y": 2400,
+          "holdSlug": null
+        },
+        {
+          "t": 1817,
+          "phase": "descent",
+          "y": 2394.807,
+          "holdSlug": null
+        },
+        {
+          "t": 1823,
+          "phase": "descent",
+          "y": 2394.807,
+          "holdSlug": null
+        },
+        {
+          "t": 2133,
+          "phase": "descent",
+          "y": 2367.725,
+          "holdSlug": null
+        },
+        {
+          "t": 2148,
+          "phase": "descent",
+          "y": 2367.725,
+          "holdSlug": null
+        },
+        {
+          "t": 2442,
+          "phase": "descent",
+          "y": 2341.715,
+          "holdSlug": null
+        },
+        {
+          "t": 2682,
+          "phase": "descent",
+          "y": 2312.19,
+          "holdSlug": null
+        },
+        {
+          "t": 2820,
+          "phase": "descent",
+          "y": 2312.19,
+          "holdSlug": null
+        },
+        {
+          "t": 4713,
+          "phase": "hold",
+          "y": 2266.559,
+          "holdSlug": "sands-tulum"
+        },
+        {
+          "t": 6278,
+          "phase": "hold",
+          "y": 1932.429,
+          "holdSlug": "sands-tulum"
+        },
+        {
+          "t": 6378,
+          "phase": "hold",
+          "y": 1932.429,
+          "holdSlug": "sands-tulum"
+        },
+        {
+          "t": 8864,
+          "phase": "hold",
+          "y": 1546.37,
+          "holdSlug": "hygge"
+        },
+        {
+          "t": 11452,
+          "phase": "hold",
+          "y": 951.521,
+          "holdSlug": "ensamble"
+        },
+        {
+          "t": 13540,
+          "phase": "finish",
+          "y": 510.515,
+          "holdSlug": null
+        },
+        {
+          "t": 13647,
+          "phase": "finish",
+          "y": 510.515,
+          "holdSlug": null
+        }
+      ]
+    },
+    "film_phone-375x667": {
+      "file": "films/opening-phone-375x667.webm",
+      "bytes": 1207635,
+      "durationS": 12
+    },
+    "opening_phone-375x667": {
+      "film": {
+        "file": "films/opening-phone-375x667.webm",
+        "bytes": 1207635,
+        "durationS": 12
+      },
+      "strip": {
+        "strip": "frame-strip-phone-375x667.jpg",
+        "frames": [
+          "frames/phone-375x667-01.jpg",
+          "frames/phone-375x667-02.jpg",
+          "frames/phone-375x667-03.jpg",
+          "frames/phone-375x667-04.jpg",
+          "frames/phone-375x667-05.jpg",
+          "frames/phone-375x667-06.jpg",
+          "frames/phone-375x667-07.jpg",
+          "frames/phone-375x667-08.jpg",
+          "frames/phone-375x667-09.jpg",
+          "frames/phone-375x667-10.jpg",
+          "frames/phone-375x667-11.jpg",
+          "frames/phone-375x667-12.jpg"
+        ],
+        "durationS": 18
+      },
+      "events": [
+        "mount",
+        "loading",
+        "opening-start",
+        "opening-phase",
+        "pinscreen",
+        "first-paint",
+        "ready",
+        "viewchange",
+        "opening-phase",
+        "opening-stop",
+        "opening-phase",
+        "opening-stop",
+        "opening-phase",
+        "opening-stop",
+        "opening-stop",
+        "opening-stop",
+        "opening-phase",
+        "opening-stop",
+        "opening-end",
+        "complete"
+      ],
+      "durationS": 12,
+      "samples": 29,
+      "startAlt": 2600,
+      "endAlt": 547.018,
+      "maxAltitudeIncrease": 0,
+      "altitudeIncreases": 0,
+      "cardChecks": [
+        {
+          "slug": "sands-tulum",
+          "seen": true,
+          "holdIndex": 0,
+          "spanMs": 144,
+          "w": 218,
+          "h": 52,
+          "text": "Sands TulumMXN 3,100,000Updated 11 Dec 2026",
+          "exactText": true,
+          "exactImg": true,
+          "viewport": true
+        },
+        {
+          "slug": "hygge",
+          "seen": true,
+          "holdIndex": 1,
+          "spanMs": 0,
+          "w": 218,
+          "h": 52,
+          "text": "HyggeFrom $171,000Updated 30 Sept 2026",
+          "exactText": true,
+          "exactImg": true,
+          "viewport": true
+        },
+        {
+          "slug": "ensamble",
+          "seen": true,
+          "holdIndex": 2,
+          "spanMs": 1691,
+          "w": 218,
+          "h": 52,
+          "text": "EnsambleFrom MXN 4,627,000Updated 3 Sept 2026",
+          "exactText": true,
+          "exactImg": true,
+          "viewport": true
+        }
+      ],
+      "latestChecks": [
+        {
+          "slug": "sands-tulum",
+          "visible": false,
+          "overflow": false,
+          "match": true,
+          "text": "Sands Tulum | MXN 3,100,000 | Updated 11 Dec 2026"
+        },
+        {
+          "slug": "hygge",
+          "visible": false,
+          "overflow": false,
+          "match": true,
+          "text": "Hygge | From $171,000 | Updated 30 Sept 2026"
+        },
+        {
+          "slug": "ensamble",
+          "visible": false,
+          "overflow": false,
+          "match": true,
+          "text": "Ensamble | From MXN 4,627,000 | Updated 3 Sept 2026"
+        }
+      ],
+      "latestBox": {
+        "x": 0,
+        "y": 0,
+        "w": 0,
+        "h": 0
+      },
+      "snap": "peek",
+      "prints": [
+        {
+          "t": 1177,
+          "phase": "descent",
+          "y": 2600,
+          "holdSlug": null
+        },
+        {
+          "t": 1496,
+          "phase": "descent",
+          "y": 2595.404,
+          "holdSlug": null
+        },
+        {
+          "t": 1575,
+          "phase": "descent",
+          "y": 2582.424,
+          "holdSlug": null
+        },
+        {
+          "t": 1633,
+          "phase": "descent",
+          "y": 2577.978,
+          "holdSlug": null
+        },
+        {
+          "t": 1734,
+          "phase": "descent",
+          "y": 2571.068,
+          "holdSlug": null
+        },
+        {
+          "t": 1776,
+          "phase": "descent",
+          "y": 2567.476,
+          "holdSlug": null
+        },
+        {
+          "t": 1832,
+          "phase": "descent",
+          "y": 2564.086,
+          "holdSlug": null
+        },
+        {
+          "t": 1884,
+          "phase": "descent",
+          "y": 2560.183,
+          "holdSlug": null
+        },
+        {
+          "t": 1979,
+          "phase": "descent",
+          "y": 2551.549,
+          "holdSlug": null
+        },
+        {
+          "t": 4105,
+          "phase": "descent",
+          "y": 2529.781,
+          "holdSlug": null
+        },
+        {
+          "t": 5427,
+          "phase": "hold",
+          "y": 2220.352,
+          "holdSlug": "sands-tulum"
+        },
+        {
+          "t": 9086,
+          "phase": "hold",
+          "y": 1460.244,
+          "holdSlug": "hygge"
+        },
+        {
+          "t": 10229,
+          "phase": "hold",
+          "y": 988.663,
+          "holdSlug": "ensamble"
+        },
+        {
+          "t": 11782,
+          "phase": "hold",
+          "y": 756.838,
+          "holdSlug": "ensamble"
+        },
+        {
+          "t": 12857,
+          "phase": "finish",
+          "y": 547.018,
+          "holdSlug": null
+        }
+      ]
+    },
+    "phoneLatestHalf": {
+      "snap": "half",
+      "cards": [
+        {
+          "slug": "sands-tulum",
+          "name": "Sands Tulum",
+          "price": "MXN 3,100,000",
+          "when": "Updated 11 Dec 2026",
+          "visible": true,
+          "overflow": false
+        },
+        {
+          "slug": "hygge",
+          "name": "Hygge",
+          "price": "From $171,000",
+          "when": "Updated 30 Sept 2026",
+          "visible": true,
+          "overflow": false
+        },
+        {
+          "slug": "ensamble",
+          "name": "Ensamble",
+          "price": "From MXN 4,627,000",
+          "when": "Updated 3 Sept 2026",
+          "visible": true,
+          "overflow": false
+        }
+      ]
+    },
+    "inputCancel_desktop-1440x900": [
+      {
+        "kind": "key",
+        "dtMs": 15.899999999441206,
+        "before": {
+          "pose": {
+            "x": -8235.622,
+            "y": 2357.328,
+            "z": 77.171,
+            "headingDeg": 90.3033,
+            "pitchDeg": -15.7058
+          },
+          "opening": {
+            "active": true,
+            "phase": "descent",
+            "elapsedS": 1.226,
+            "durationS": 12,
+            "progress": 0.10219999999995344,
+            "waitingForScenery": false,
+            "held": false,
+            "heldReason": null,
+            "interruptedBy": null,
+            "pinProgress": 0,
+            "pinsVisible": false,
+            "restView": "city",
+            "redirects": 0,
+            "paused": false,
+            "reducedMotion": false,
+            "holdIndex": null,
+            "holdSlug": null,
+            "holdProgress": 0,
+            "stopCount": 3
+          }
+        },
+        "after": {
+          "pose": {
+            "x": -8343.743,
+            "y": 2342.432,
+            "z": 49.896,
+            "headingDeg": 90.4091,
+            "pitchDeg": -15.7776
+          },
+          "opening": {
+            "active": false,
+            "phase": "interrupted",
+            "elapsedS": 1.243,
+            "durationS": 12,
+            "progress": 0.10354166666666666,
+            "waitingForScenery": false,
+            "held": false,
+            "heldReason": null,
+            "interruptedBy": "key",
+            "pinProgress": 0,
+            "pinsVisible": false,
+            "restView": "city",
+            "redirects": 0,
+            "paused": false,
+            "reducedMotion": false,
+            "holdIndex": null,
+            "holdSlug": null,
+            "holdProgress": 0,
+            "stopCount": 3
+          }
+        },
+        "events": [
+          {
+            "type": "mount",
+            "reason": null
+          },
+          {
+            "type": "loading",
+            "reason": null
+          },
+          {
+            "type": "opening-start",
+            "reason": null
+          },
+          {
+            "type": "opening-phase",
+            "reason": null
+          },
+          {
+            "type": "pinscreen",
+            "reason": null
+          },
+          {
+            "type": "first-paint",
+            "reason": null
+          },
+          {
+            "type": "opening-interrupted",
+            "reason": "key"
+          }
+        ],
+        "later": {
+          "pose": {
+            "x": -8343.743,
+            "y": 2342.432,
+            "z": 49.896,
+            "headingDeg": 90.4091,
+            "pitchDeg": -15.7776
+          },
+          "opening": {
+            "active": false,
+            "phase": "interrupted",
+            "elapsedS": 3.023,
+            "durationS": 12,
+            "progress": 0.2519166666666667,
+            "waitingForScenery": false,
+            "held": false,
+            "heldReason": null,
+            "interruptedBy": "key",
+            "pinProgress": 0,
+            "pinsVisible": false,
+            "restView": "city",
+            "redirects": 0,
+            "paused": false,
+            "reducedMotion": false,
+            "holdIndex": null,
+            "holdSlug": null,
+            "holdProgress": 0,
+            "stopCount": 3
+          }
+        }
+      },
+      {
+        "kind": "wheel",
+        "dtMs": 19.899999999441206,
+        "before": {
+          "pose": {
+            "x": -7354.121,
+            "y": 2400,
+            "z": 200,
+            "headingDeg": 90,
+            "pitchDeg": -15.5
+          },
+          "opening": {
+            "active": true,
+            "phase": "descent",
+            "elapsedS": 0.011,
+            "durationS": 12,
+            "progress": 0.0008833333333022893,
+            "waitingForScenery": false,
+            "held": false,
+            "heldReason": null,
+            "interruptedBy": null,
+            "pinProgress": 0,
+            "pinsVisible": false,
+            "restView": "city",
+            "redirects": 0,
+            "paused": false,
+            "reducedMotion": false,
+            "holdIndex": null,
+            "holdSlug": null,
+            "holdProgress": 0,
+            "stopCount": 3
+          }
+        },
+        "after": {
+          "pose": {
+            "x": -10290.113,
+            "y": 2822.059,
+            "z": 199.061,
+            "headingDeg": 90,
+            "pitchDeg": -15.5
+          },
+          "opening": {
+            "active": false,
+            "phase": "interrupted",
+            "elapsedS": 0.031,
+            "durationS": 12,
+            "progress": 0.002549999999968956,
+            "waitingForScenery": false,
+            "held": false,
+            "heldReason": null,
+            "interruptedBy": "wheel",
+            "pinProgress": 0,
+            "pinsVisible": false,
+            "restView": "city",
+            "redirects": 0,
+            "paused": false,
+            "reducedMotion": false,
+            "holdIndex": null,
+            "holdSlug": null,
+            "holdProgress": 0,
+            "stopCount": 3
+          }
+        },
+        "events": [
+          {
+            "type": "pinscreen",
+            "reason": null
+          },
+          {
+            "type": "first-paint",
+            "reason": null
+          },
+          {
+            "type": "opening-interrupted",
+            "reason": "key"
+          },
+          {
+            "type": "ready",
+            "reason": null
+          },
+          {
+            "type": "viewchange",
+            "reason": null
+          },
+          {
+            "type": "opening-start",
+            "reason": null
+          },
+          {
+            "type": "opening-phase",
+            "reason": null
+          },
+          {
+            "type": "opening-interrupted",
+            "reason": "wheel"
+          }
+        ],
+        "later": {
+          "pose": {
+            "x": -10290.113,
+            "y": 2822.059,
+            "z": 199.061,
+            "headingDeg": 90,
+            "pitchDeg": -15.5
+          },
+          "opening": {
+            "active": false,
+            "phase": "interrupted",
+            "elapsedS": 8.577,
+            "durationS": 12,
+            "progress": 0.7147083333333333,
+            "waitingForScenery": false,
+            "held": false,
+            "heldReason": null,
+            "interruptedBy": "wheel",
+            "pinProgress": 0,
+            "pinsVisible": false,
+            "restView": "city",
+            "redirects": 0,
+            "paused": false,
+            "reducedMotion": false,
+            "holdIndex": null,
+            "holdSlug": null,
+            "holdProgress": 0,
+            "stopCount": 3
+          }
+        }
+      },
+      {
+        "kind": "pointer",
+        "dtMs": 20.299999999813735,
+        "before": {
+          "pose": {
+            "x": -7354.121,
+            "y": 2400,
+            "z": 200,
+            "headingDeg": 90,
+            "pitchDeg": -15.5
+          },
+          "opening": {
+            "active": true,
+            "phase": "descent",
+            "elapsedS": 0.01,
+            "durationS": 12,
+            "progress": 0.0008249999999534338,
+            "waitingForScenery": false,
+            "held": false,
+            "heldReason": null,
+            "interruptedBy": null,
+            "pinProgress": 0,
+            "pinsVisible": false,
+            "restView": "city",
+            "redirects": 0,
+            "paused": false,
+            "reducedMotion": false,
+            "holdIndex": null,
+            "holdSlug": null,
+            "holdProgress": 0,
+            "stopCount": 3
+          }
+        },
+        "after": {
+          "pose": {
+            "x": -5302.524,
+            "y": 2399.996,
+            "z": -396.813,
+            "headingDeg": 90,
+            "pitchDeg": -15.5
+          },
+          "opening": {
+            "active": false,
+            "phase": "interrupted",
+            "elapsedS": 0.03,
+            "durationS": 12,
+            "progress": 0.0025166666666045783,
+            "waitingForScenery": false,
+            "held": false,
+            "heldReason": null,
+            "interruptedBy": "pointer",
+            "pinProgress": 0,
+            "pinsVisible": false,
+            "restView": "city",
+            "redirects": 0,
+            "paused": false,
+            "reducedMotion": false,
+            "holdIndex": null,
+            "holdSlug": null,
+            "holdProgress": 0,
+            "stopCount": 3
+          }
+        },
+        "events": [
+          {
+            "type": "ready",
+            "reason": null
+          },
+          {
+            "type": "viewchange",
+            "reason": null
+          },
+          {
+            "type": "opening-start",
+            "reason": null
+          },
+          {
+            "type": "opening-phase",
+            "reason": null
+          },
+          {
+            "type": "opening-interrupted",
+            "reason": "wheel"
+          },
+          {
+            "type": "opening-start",
+            "reason": null
+          },
+          {
+            "type": "opening-phase",
+            "reason": null
+          },
+          {
+            "type": "opening-interrupted",
+            "reason": "pointer"
+          }
+        ],
+        "later": {
+          "pose": {
+            "x": -5302.524,
+            "y": 2399.996,
+            "z": -396.813,
+            "headingDeg": 90,
+            "pitchDeg": -15.5
+          },
+          "opening": {
+            "active": false,
+            "phase": "interrupted",
+            "elapsedS": 4.754,
+            "durationS": 12,
+            "progress": 0.3961666666666666,
+            "waitingForScenery": false,
+            "held": false,
+            "heldReason": null,
+            "interruptedBy": "pointer",
+            "pinProgress": 0,
+            "pinsVisible": false,
+            "restView": "city",
+            "redirects": 0,
+            "paused": false,
+            "reducedMotion": false,
+            "holdIndex": null,
+            "holdSlug": null,
+            "holdProgress": 0,
+            "stopCount": 3
+          }
+        }
+      }
+    ],
+    "cardTap_desktop-1440x900": {
+      "cardTap": {
+        "slug": "sands-tulum",
+        "dtMs": 66.3999999994412,
+        "stopLatencyMs": 0.8999999994412065,
+        "before": {
+          "opening": {
+            "active": true,
+            "phase": "hold",
+            "elapsedS": 2.262,
+            "durationS": 12,
+            "progress": 0.1884833333333178,
+            "waitingForScenery": false,
+            "held": false,
+            "heldReason": null,
+            "interruptedBy": null,
+            "pinProgress": 0.09940823529411746,
+            "pinsVisible": true,
+            "restView": "city",
+            "redirects": 0,
+            "paused": false,
+            "reducedMotion": false,
+            "holdIndex": 0,
+            "holdSlug": "sands-tulum",
+            "holdProgress": 0.046,
+            "stopCount": 3
+          },
+          "text": "Sands TulumMXN 3,100,000Updated 11 Dec 2026",
+          "img": "http://127.0.0.1:4392/photo-f8e701599c7cd9d383a2.webp"
+        },
+        "after": {
+          "opening": {
+            "active": false,
+            "phase": "interrupted",
+            "elapsedS": 2.328,
+            "durationS": 12,
+            "progress": 0.19403333333328676,
+            "waitingForScenery": false,
+            "held": false,
+            "heldReason": null,
+            "interruptedBy": "card",
+            "pinProgress": 0.09940823529411746,
+            "pinsVisible": true,
+            "restView": "city",
+            "redirects": 0,
+            "paused": false,
+            "reducedMotion": false,
+            "holdIndex": null,
+            "holdSlug": null,
+            "holdProgress": 0,
+            "stopCount": 3
+          },
+          "selected": "sands-tulum",
+          "cardHidden": true
+        }
+      },
+      "cardAfter": {
+        "selected": "sands-tulum",
+        "opening": {
+          "active": false,
+          "phase": "interrupted",
+          "elapsedS": 12,
+          "durationS": 12,
+          "progress": 1,
+          "waitingForScenery": false,
+          "held": false,
+          "heldReason": null,
+          "interruptedBy": "card",
+          "pinProgress": 0.09940823529411746,
+          "pinsVisible": true,
+          "restView": "city",
+          "redirects": 0,
+          "paused": false,
+          "reducedMotion": false,
+          "holdIndex": null,
+          "holdSlug": null,
+          "holdProgress": 0,
+          "stopCount": 3
+        },
+        "selectedWorld": "sands-tulum",
+        "detailVisible": true,
+        "events": [
+          "mount",
+          "loading",
+          "opening-start",
+          "opening-phase",
+          "pinscreen",
+          "first-paint",
+          "opening-phase",
+          "opening-stop",
+          "opening-stop",
+          "opening-interrupted",
+          "opening-card-open",
+          "pinscreen",
+          "selectionchange",
+          "viewchange",
+          "ready",
+          "pinscreen",
+          "pinscreen",
+          "viewchange",
+          "pinscreen"
+        ]
+      }
+    },
+    "inputCancel_phone-375x667": [
+      {
+        "kind": "touch",
+        "dtMs": 24.300000000745058,
+        "before": {
+          "pose": {
+            "x": -8630.465,
+            "y": 2560.065,
+            "z": 1.675,
+            "headingDeg": 90.2662,
+            "pitchDeg": -16.1902
+          },
+          "opening": {
+            "active": true,
+            "phase": "descent",
+            "elapsedS": 1.036,
+            "durationS": 12,
+            "progress": 0.08632500000003106,
+            "waitingForScenery": false,
+            "held": false,
+            "heldReason": null,
+            "interruptedBy": null,
+            "pinProgress": 0,
+            "pinsVisible": false,
+            "restView": "city",
+            "redirects": 0,
+            "paused": false,
+            "reducedMotion": false,
+            "holdIndex": null,
+            "holdSlug": null,
+            "holdProgress": 0,
+            "stopCount": 3
+          }
+        },
+        "after": {
+          "pose": {
+            "x": -6235.023,
+            "y": 2555.704,
+            "z": -752.241,
+            "headingDeg": 90.2953,
+            "pitchDeg": -16.2109
+          },
+          "opening": {
+            "active": false,
+            "phase": "interrupted",
+            "elapsedS": 1.06,
+            "durationS": 12,
+            "progress": 0.08835833333339542,
+            "waitingForScenery": false,
+            "held": false,
+            "heldReason": null,
+            "interruptedBy": "pointer",
+            "pinProgress": 0,
+            "pinsVisible": false,
+            "restView": "city",
+            "redirects": 0,
+            "paused": false,
+            "reducedMotion": false,
+            "holdIndex": null,
+            "holdSlug": null,
+            "holdProgress": 0,
+            "stopCount": 3
+          }
+        },
+        "events": [
+          {
+            "type": "mount",
+            "reason": null
+          },
+          {
+            "type": "loading",
+            "reason": null
+          },
+          {
+            "type": "opening-start",
+            "reason": null
+          },
+          {
+            "type": "opening-phase",
+            "reason": null
+          },
+          {
+            "type": "pinscreen",
+            "reason": null
+          },
+          {
+            "type": "first-paint",
+            "reason": null
+          },
+          {
+            "type": "opening-interrupted",
+            "reason": "pointer"
+          }
+        ],
+        "later": {
+          "pose": {
+            "x": -6235.023,
+            "y": 2555.704,
+            "z": -752.241,
+            "headingDeg": 90.2953,
+            "pitchDeg": -16.2109
+          },
+          "opening": {
+            "active": false,
+            "phase": "interrupted",
+            "elapsedS": 4.416,
+            "durationS": 12,
+            "progress": 0.36797500000001554,
+            "waitingForScenery": false,
+            "held": false,
+            "heldReason": null,
+            "interruptedBy": "pointer",
+            "pinProgress": 0,
+            "pinsVisible": false,
+            "restView": "city",
+            "redirects": 0,
+            "paused": false,
+            "reducedMotion": false,
+            "holdIndex": null,
+            "holdSlug": null,
+            "holdProgress": 0,
+            "stopCount": 3
+          }
+        }
+      },
+      {
+        "kind": "pointer",
+        "dtMs": 15.299999999813735,
+        "before": {
+          "pose": {
+            "x": -7827.278,
+            "y": 2600,
+            "z": 70,
+            "headingDeg": 90,
+            "pitchDeg": -16
+          },
+          "opening": {
+            "active": true,
+            "phase": "descent",
+            "elapsedS": 0.012,
+            "durationS": 12,
+            "progress": 0.0010083333333022893,
+            "waitingForScenery": false,
+            "held": false,
+            "heldReason": null,
+            "interruptedBy": null,
+            "pinProgress": 0,
+            "pinsVisible": false,
+            "restView": "city",
+            "redirects": 0,
+            "paused": false,
+            "reducedMotion": false,
+            "holdIndex": null,
+            "holdSlug": null,
+            "holdProgress": 0,
+            "stopCount": 3
+          }
+        },
+        "after": {
+          "pose": {
+            "x": -7839.179,
+            "y": 2599.993,
+            "z": 69.497,
+            "headingDeg": 90,
+            "pitchDeg": -16
+          },
+          "opening": {
+            "active": false,
+            "phase": "interrupted",
+            "elapsedS": 0.027,
+            "durationS": 12,
+            "progress": 0.0022833333332867673,
+            "waitingForScenery": false,
+            "held": false,
+            "heldReason": null,
+            "interruptedBy": "pointer",
+            "pinProgress": 0,
+            "pinsVisible": false,
+            "restView": "city",
+            "redirects": 0,
+            "paused": false,
+            "reducedMotion": false,
+            "holdIndex": null,
+            "holdSlug": null,
+            "holdProgress": 0,
+            "stopCount": 3
+          }
+        },
+        "events": [
+          {
+            "type": "pinscreen",
+            "reason": null
+          },
+          {
+            "type": "first-paint",
+            "reason": null
+          },
+          {
+            "type": "opening-interrupted",
+            "reason": "pointer"
+          },
+          {
+            "type": "ready",
+            "reason": null
+          },
+          {
+            "type": "viewchange",
+            "reason": null
+          },
+          {
+            "type": "opening-start",
+            "reason": null
+          },
+          {
+            "type": "opening-phase",
+            "reason": null
+          },
+          {
+            "type": "opening-interrupted",
+            "reason": "pointer"
+          }
+        ],
+        "later": {
+          "pose": {
+            "x": -7839.179,
+            "y": 2599.993,
+            "z": 69.497,
+            "headingDeg": 90,
+            "pitchDeg": -16
+          },
+          "opening": {
+            "active": false,
+            "phase": "interrupted",
+            "elapsedS": 6.431,
+            "durationS": 12,
+            "progress": 0.5359333333332713,
+            "waitingForScenery": false,
+            "held": false,
+            "heldReason": null,
+            "interruptedBy": "pointer",
+            "pinProgress": 0,
+            "pinsVisible": false,
+            "restView": "city",
+            "redirects": 0,
+            "paused": false,
+            "reducedMotion": false,
+            "holdIndex": null,
+            "holdSlug": null,
+            "holdProgress": 0,
+            "stopCount": 3
+          }
+        }
+      }
+    ],
+    "cardTap_phone-375x667": {
+      "cardTap": {
+        "slug": "sands-tulum",
+        "dtMs": 91.40000000037253,
+        "stopLatencyMs": 0.40000000037252903,
+        "before": {
+          "opening": {
+            "active": true,
+            "phase": "hold",
+            "elapsedS": 2.767,
+            "durationS": 12,
+            "progress": 0.23054166666666667,
+            "waitingForScenery": false,
+            "held": false,
+            "heldReason": null,
+            "interruptedBy": null,
+            "pinProgress": 0.2618611764705881,
+            "pinsVisible": true,
+            "restView": "city",
+            "redirects": 0,
+            "paused": false,
+            "reducedMotion": false,
+            "holdIndex": 0,
+            "holdSlug": "sands-tulum",
+            "holdProgress": 0.36324000000022344,
+            "stopCount": 3
+          },
+          "text": "Sands TulumMXN 3,100,000Updated 11 Dec 2026",
+          "img": "http://127.0.0.1:4392/photo-f8e701599c7cd9d383a2.webp"
+        },
+        "after": {
+          "opening": {
+            "active": false,
+            "phase": "interrupted",
+            "elapsedS": 2.858,
+            "durationS": 12,
+            "progress": 0.23818333333334885,
+            "waitingForScenery": false,
+            "held": false,
+            "heldReason": null,
+            "interruptedBy": "card",
+            "pinProgress": 0.2618611764705881,
+            "pinsVisible": true,
+            "restView": "city",
+            "redirects": 0,
+            "paused": false,
+            "reducedMotion": false,
+            "holdIndex": null,
+            "holdSlug": null,
+            "holdProgress": 0,
+            "stopCount": 3
+          },
+          "selected": "sands-tulum",
+          "cardHidden": true
+        }
+      },
+      "cardAfter": {
+        "selected": "sands-tulum",
+        "opening": {
+          "active": false,
+          "phase": "interrupted",
+          "elapsedS": 12,
+          "durationS": 12,
+          "progress": 1,
+          "waitingForScenery": false,
+          "held": false,
+          "heldReason": null,
+          "interruptedBy": "card",
+          "pinProgress": 0.2618611764705881,
+          "pinsVisible": true,
+          "restView": "city",
+          "redirects": 0,
+          "paused": false,
+          "reducedMotion": false,
+          "holdIndex": null,
+          "holdSlug": null,
+          "holdProgress": 0,
+          "stopCount": 3
+        },
+        "selectedWorld": "sands-tulum",
+        "detailVisible": true,
+        "events": [
+          "mount",
+          "loading",
+          "opening-start",
+          "opening-phase",
+          "pinscreen",
+          "first-paint",
+          "ready",
+          "viewchange",
+          "opening-phase",
+          "opening-stop",
+          "opening-stop",
+          "opening-interrupted",
+          "opening-card-open",
+          "pinscreen",
+          "selectionchange",
+          "viewchange",
+          "pinscreen"
+        ]
+      }
+    },
+    "pins_desktop-1440x900-en": {
+      "files": {
+        "city": "screenshots/pins-city-desktop-1440x900-en.png",
+        "neighbourhood": "screenshots/pins-neighbourhood-desktop-1440x900-en.png",
+        "listing": "screenshots/pins-listing-desktop-1440x900-en.png",
+        "listingPois": "screenshots/pins-listing-pois-desktop-1440x900-en.png"
+      },
+      "city": {
+        "view": "city",
+        "pins": 27,
+        "labels": 0,
+        "pinData": [
+          {
+            "slug": "cardinal-tulum",
+            "dotW": 20,
+            "dotH": 20,
+            "hitW": 44,
+            "hitH": 44,
+            "bg": "rgb(240, 138, 92)",
+            "border": "rgb(255, 248, 236)"
+          },
+          {
+            "slug": "muwan",
+            "dotW": 20,
+            "dotH": 20,
+            "hitW": 44,
+            "hitH": 44,
+            "bg": "rgb(240, 138, 92)",
+            "border": "rgb(255, 248, 236)"
+          },
+          {
+            "slug": "the-curve",
+            "dotW": 20,
+            "dotH": 20,
+            "hitW": 44,
+            "hitH": 44,
+            "bg": "rgb(240, 138, 92)",
+            "border": "rgb(255, 248, 236)"
+          },
+          {
+            "slug": "akua-reserve",
+            "dotW": 20,
+            "dotH": 20,
+            "hitW": 44,
+            "hitH": 44,
+            "bg": "rgb(240, 138, 92)",
+            "border": "rgb(255, 248, 236)"
+          }
+        ]
+      },
+      "neighbourhood": {
+        "view": "neighbourhood",
+        "labels": [
+          "Price on request",
+          "Price on request",
+          "Price on request",
+          "Price on request",
+          "Price on request",
+          "Price on request",
+          "Price on request"
+        ],
+        "overlaps": []
+      },
+      "listingLevel": {
+        "view": "listing",
+        "selected": null,
+        "labels": [
+          "Hermitage Keej Tulum · Price on request",
+          "Fruits · Price on request",
+          "Casa Chichil · Price on request"
+        ],
+        "overlaps": [],
+        "count": 3
+      },
+      "listing": {
+        "view": "listing",
+        "selected": "404-tulum",
+        "labels": [],
+        "overlaps": [],
+        "pinDrift": 0.023106938755321195,
+        "pois": [
+          "Pepe's · 30 m",
+          "Co.ConAmor · 50 m",
+          "Cara Feliz · 120 m",
+          "Papitos · 120 m",
+          "Waldo's · 130 m",
+          "La Trattoria da Mauri · 150 m",
+          "La Hoja Verde · 160 m",
+          "Bonita Burger Bar · 170 m"
+        ],
+        "expectedPois": 12,
+        "maxMeters": 170.82925228427007
+      },
+      "noPoiSelection": {
+        "selected": "ensamble",
+        "display": "none",
+        "visible": 0
+      }
+    },
+    "pins_desktop-1440x900-es": {
+      "files": {
+        "city": "screenshots/pins-city-desktop-1440x900-es.png",
+        "neighbourhood": "screenshots/pins-neighbourhood-desktop-1440x900-es.png",
+        "listing": "screenshots/pins-listing-desktop-1440x900-es.png",
+        "listingPois": "screenshots/pins-listing-pois-desktop-1440x900-es.png"
+      },
+      "city": {
+        "view": "city",
+        "pins": 27,
+        "labels": 0,
+        "pinData": [
+          {
+            "slug": "cardinal-tulum",
+            "dotW": 20,
+            "dotH": 20,
+            "hitW": 44,
+            "hitH": 44,
+            "bg": "rgb(240, 138, 92)",
+            "border": "rgb(255, 248, 236)"
+          },
+          {
+            "slug": "muwan",
+            "dotW": 20,
+            "dotH": 20,
+            "hitW": 44,
+            "hitH": 44,
+            "bg": "rgb(240, 138, 92)",
+            "border": "rgb(255, 248, 236)"
+          },
+          {
+            "slug": "the-curve",
+            "dotW": 20,
+            "dotH": 20,
+            "hitW": 44,
+            "hitH": 44,
+            "bg": "rgb(240, 138, 92)",
+            "border": "rgb(255, 248, 236)"
+          },
+          {
+            "slug": "akua-reserve",
+            "dotW": 20,
+            "dotH": 20,
+            "hitW": 44,
+            "hitH": 44,
+            "bg": "rgb(240, 138, 92)",
+            "border": "rgb(255, 248, 236)"
+          }
+        ]
+      },
+      "neighbourhood": {
+        "view": "neighbourhood",
+        "labels": [
+          "Precio bajo consulta",
+          "Precio bajo consulta",
+          "Precio bajo consulta",
+          "Precio bajo consulta",
+          "Precio bajo consulta",
+          "Precio bajo consulta",
+          "Precio bajo consulta"
+        ],
+        "overlaps": []
+      },
+      "listingLevel": {
+        "view": "listing",
+        "selected": null,
+        "labels": [
+          "Hermitage Keej Tulum · Precio bajo consulta",
+          "Fruits · Precio bajo consulta",
+          "Casa Chichil · Precio bajo consulta"
+        ],
+        "overlaps": [],
+        "count": 3
+      },
+      "listing": {
+        "view": "listing",
+        "selected": "404-tulum",
+        "labels": [],
+        "overlaps": [],
+        "pinDrift": 0.023106938755321195,
+        "pois": [
+          "Pepe's · 30 m",
+          "Co.ConAmor · 50 m",
+          "Cara Feliz · 120 m",
+          "Papitos · 120 m",
+          "Waldo's · 130 m",
+          "La Trattoria da Mauri · 150 m",
+          "La Hoja Verde · 160 m",
+          "Bonita Burger Bar · 170 m"
+        ],
+        "expectedPois": 12,
+        "maxMeters": 170.82925228427007
+      },
+      "noPoiSelection": {
+        "selected": "ensamble",
+        "display": "none",
+        "visible": 0
+      }
+    },
+    "pins_phone-375x667-en": {
+      "files": {
+        "city": "screenshots/pins-city-phone-375x667-en.png",
+        "neighbourhood": "screenshots/pins-neighbourhood-phone-375x667-en.png",
+        "listing": "screenshots/pins-listing-phone-375x667-en.png",
+        "listingPois": "screenshots/pins-listing-pois-phone-375x667-en.png"
+      },
+      "city": {
+        "view": "city",
+        "pins": 11,
+        "labels": 0,
+        "pinData": [
+          {
+            "slug": "the-curve",
+            "dotW": 20,
+            "dotH": 20,
+            "hitW": 44,
+            "hitH": 44,
+            "bg": "rgb(240, 138, 92)",
+            "border": "rgb(255, 248, 236)"
+          },
+          {
+            "slug": "brahma",
+            "dotW": 20,
+            "dotH": 20,
+            "hitW": 44,
+            "hitH": 44,
+            "bg": "rgb(240, 138, 92)",
+            "border": "rgb(255, 248, 236)"
+          },
+          {
+            "slug": "urbano",
+            "dotW": 20,
+            "dotH": 20,
+            "hitW": 44,
+            "hitH": 44,
+            "bg": "rgb(240, 138, 92)",
+            "border": "rgb(255, 248, 236)"
+          },
+          {
+            "slug": "dejavu",
+            "dotW": 20,
+            "dotH": 20,
+            "hitW": 44,
+            "hitH": 44,
+            "bg": "rgb(240, 138, 92)",
+            "border": "rgb(255, 248, 236)"
+          }
+        ]
+      },
+      "neighbourhood": {
+        "view": "neighbourhood",
+        "labels": [
+          "Price on request",
+          "Price on request"
+        ],
+        "overlaps": []
+      },
+      "listingLevel": {
+        "view": "listing",
+        "selected": null,
+        "labels": [
+          "Fruits · Price on request"
+        ],
+        "overlaps": [],
+        "count": 1
+      },
+      "listing": {
+        "view": "listing",
+        "selected": "404-tulum",
+        "labels": [],
+        "overlaps": [],
+        "pinDrift": 0.049894433896416526,
+        "pois": [
+          "Pepe's · 30 m",
+          "Co.ConAmor · 50 m",
+          "CI Banco · 90 m",
+          "Cara Feliz · 120 m",
+          "Papitos · 120 m",
+          "Waldo's · 130 m",
+          "Taqueria la riviera costena · 140 m",
+          "La Trattoria da Mauri · 150 m",
+          "BBVA · 150 m",
+          "La Hoja Verde · 160 m",
+          "El Capitan · 170 m"
+        ],
+        "expectedPois": 12,
+        "maxMeters": 170.82925228427007
+      },
+      "noPoiSelection": {
+        "selected": "ensamble",
+        "display": "none",
+        "visible": 0
+      }
+    },
+    "pins_phone-375x667-es": {
+      "files": {
+        "city": "screenshots/pins-city-phone-375x667-es.png",
+        "neighbourhood": "screenshots/pins-neighbourhood-phone-375x667-es.png",
+        "listing": "screenshots/pins-listing-phone-375x667-es.png",
+        "listingPois": "screenshots/pins-listing-pois-phone-375x667-es.png"
+      },
+      "city": {
+        "view": "city",
+        "pins": 11,
+        "labels": 0,
+        "pinData": [
+          {
+            "slug": "the-curve",
+            "dotW": 20,
+            "dotH": 20,
+            "hitW": 44,
+            "hitH": 44,
+            "bg": "rgb(240, 138, 92)",
+            "border": "rgb(255, 248, 236)"
+          },
+          {
+            "slug": "brahma",
+            "dotW": 20,
+            "dotH": 20,
+            "hitW": 44,
+            "hitH": 44,
+            "bg": "rgb(240, 138, 92)",
+            "border": "rgb(255, 248, 236)"
+          },
+          {
+            "slug": "urbano",
+            "dotW": 20,
+            "dotH": 20,
+            "hitW": 44,
+            "hitH": 44,
+            "bg": "rgb(240, 138, 92)",
+            "border": "rgb(255, 248, 236)"
+          },
+          {
+            "slug": "dejavu",
+            "dotW": 20,
+            "dotH": 20,
+            "hitW": 44,
+            "hitH": 44,
+            "bg": "rgb(240, 138, 92)",
+            "border": "rgb(255, 248, 236)"
+          }
+        ]
+      },
+      "neighbourhood": {
+        "view": "neighbourhood",
+        "labels": [
+          "Precio bajo consulta",
+          "Precio bajo consulta"
+        ],
+        "overlaps": []
+      },
+      "listingLevel": {
+        "view": "listing",
+        "selected": null,
+        "labels": [
+          "Fruits · Precio bajo consulta"
+        ],
+        "overlaps": [],
+        "count": 1
+      },
+      "listing": {
+        "view": "listing",
+        "selected": "404-tulum",
+        "labels": [],
+        "overlaps": [],
+        "pinDrift": 0.049894433896416526,
+        "pois": [
+          "Pepe's · 30 m",
+          "Co.ConAmor · 50 m",
+          "CI Banco · 90 m",
+          "Cara Feliz · 120 m",
+          "Papitos · 120 m",
+          "Waldo's · 130 m",
+          "Taqueria la riviera costena · 140 m",
+          "La Trattoria da Mauri · 150 m",
+          "BBVA · 150 m",
+          "La Hoja Verde · 160 m",
+          "El Capitan · 170 m"
+        ],
+        "expectedPois": 12,
+        "maxMeters": 170.82925228427007
+      },
+      "noPoiSelection": {
+        "selected": "ensamble",
+        "display": "none",
+        "visible": 0
+      }
+    }
+  },
+  "results": [
+    {
+      "ok": true,
+      "label": "desktop-1440x900: full real-time opening WebM recorded",
+      "detail": "{\"bytes\":2768313}"
+    },
+    {
+      "ok": true,
+      "label": "desktop-1440x900: 12-still frame strip extracted from the film",
+      "detail": "{\"strip\":\"frame-strip-desktop-1440x900.jpg\",\"frames\":12,\"durationS\":23.76}"
+    },
+    {
+      "ok": true,
+      "label": "desktop-1440x900: opening-start → opening-end completes on its own",
+      "detail": "{\"events\":[\"opening-start\",\"opening-phase\",\"opening-phase\",\"opening-stop\",\"opening-stop\",\"opening-stop\",\"opening-stop\",\"opening-stop\",\"opening-phase\",\"opening-stop\",\"opening-end\"]}"
+    },
+    {
+      "ok": true,
+      "label": "desktop-1440x900: one continuous ~12 s opening (durationS=12, elapsed max=12.00 s)",
+      "detail": "{\"durationS\":12,\"maxElapsed\":12,\"activeSamples\":15}"
+    },
+    {
+      "ok": true,
+      "label": "desktop-1440x900: camera altitude never increases during the descent",
+      "detail": "{\"startAlt\":2400,\"endAlt\":510.515,\"maxIncrease\":0,\"increases\":0,\"samples\":15}"
+    },
+    {
+      "ok": true,
+      "label": "desktop-1440x900: descent/hold/finish observed with monotonic clock (finish phase/rest confirmed under throttled sampling)",
+      "detail": "{\"phases\":[\"descent\",\"hold\",\"finish\"],\"elapsedRegressions\":0,\"finalPhase\":\"end\",\"reachedFinalRest\":true}"
+    },
+    {
+      "ok": true,
+      "label": "desktop-1440x900: latestHomes payload carries real dates, prices and cover photos",
+      "detail": "[{\"slug\":\"sands-tulum\",\"updatedAt\":\"2026-12-11T00:00:00Z\",\"updatedLabel\":\"Updated 11 Dec 2026\",\"priceLabel\":\"MXN 3,100,000\",\"photo\":true},{\"slug\":\"hygge\",\"updatedAt\":\"2026-09-30T00:00:00Z\",\"updatedLabel\":\"Updated 30 Sept 2026\",\"priceLabel\":\"From $171,000\",\"photo\":true},{\"slug\":\"ensamble\",\"updatedAt\":\"2026-09-03T00:00:00Z\",\"updatedLabel\":\"Updated 3 Sept 2026\",\"priceLabel\":\"From MXN 4,627,000\",\"photo\":true}]"
+    },
+    {
+      "ok": true,
+      "label": "desktop-1440x900: each opening hold shows a floating card with real title, price, updated date and cover photo from the payload",
+      "detail": "[{\"slug\":\"sands-tulum\",\"seen\":true,\"holdIndex\":0,\"spanMs\":1665,\"w\":252,\"h\":64,\"text\":\"Sands TulumMXN 3,100,000Updated 11 Dec 2026\",\"exactText\":true,\"exactImg\":true,\"viewport\":true},{\"slug\":\"hygge\",\"seen\":true,\"holdIndex\":1,\"spanMs\":0,\"w\":252,\"h\":64,\"text\":\"HyggeFrom $171,000Updated 30 Sept 2026\",\"exactText\":true,\"exactImg\":true,\"viewport\":true},{\"slug\":\"ensamble\",\"seen\":true,\"holdIndex\":2,\"spanMs\":0,\"w\":252,\"h\":64,\"text\":\"EnsambleFrom MXN 4,627,000Updated 3 Sept 2026\",\"exactText\":true,\"exactImg\":true,\"viewport\":true}]"
+    },
+    {
+      "ok": true,
+      "label": "desktop-1440x900: each floating card is bound to its ordered hold (the 2.5 s hold windows are asserted at 60 fps in scripts/test-atlas-world-v4-opening.mjs; 50 ms browser sampling is throttled under software GL)",
+      "detail": "[{\"slug\":\"sands-tulum\",\"holdIndex\":0,\"spanMs\":1665},{\"slug\":\"hygge\",\"holdIndex\":1,\"spanMs\":0},{\"slug\":\"ensamble\",\"holdIndex\":2,\"spanMs\":0}]"
+    },
+    {
+      "ok": true,
+      "label": "desktop-1440x900: Latest homes row lists the same real listings, prices, dates and photos as the payload",
+      "detail": "{\"title\":\"Latest homes\",\"cards\":[{\"slug\":\"sands-tulum\",\"visible\":true,\"overflow\":false,\"match\":true,\"text\":\"Sands Tulum | MXN 3,100,000 | Updated 11 Dec 2026\"},{\"slug\":\"hygge\",\"visible\":true,\"overflow\":false,\"match\":true,\"text\":\"Hygge | From $171,000 | Updated 30 Sept 2026\"},{\"slug\":\"ensamble\",\"visible\":true,\"overflow\":false,\"match\":true,\"text\":\"Ensamble | From MXN 4,627,000 | Updated 3 Sept 2026\"}]}"
+    },
+    {
+      "ok": true,
+      "label": "desktop-1440x900: desktop Latest homes cards are visible in the panel without clipping",
+      "detail": "[{\"x\":12,\"y\":93,\"w\":204,\"h\":50,\"right\":216,\"bottom\":143},{\"x\":222,\"y\":93,\"w\":204,\"h\":50,\"right\":426,\"bottom\":143},{\"x\":432,\"y\":93,\"w\":204,\"h\":50,\"right\":636,\"bottom\":143}]"
+    },
+    {
+      "ok": true,
+      "label": "desktop-1440x900: opening raises no page errors",
+      "detail": ""
+    },
+    {
+      "ok": true,
+      "label": "phone-375x667: full real-time opening WebM recorded",
+      "detail": "{\"bytes\":1207635}"
+    },
+    {
+      "ok": true,
+      "label": "phone-375x667: 12-still frame strip extracted from the film",
+      "detail": "{\"strip\":\"frame-strip-phone-375x667.jpg\",\"frames\":12,\"durationS\":18}"
+    },
+    {
+      "ok": true,
+      "label": "phone-375x667: opening-start → opening-end completes on its own",
+      "detail": "{\"events\":[\"opening-start\",\"opening-phase\",\"opening-phase\",\"opening-stop\",\"opening-phase\",\"opening-stop\",\"opening-phase\",\"opening-stop\",\"opening-stop\",\"opening-stop\",\"opening-phase\",\"opening-stop\",\"opening-end\"]}"
+    },
+    {
+      "ok": true,
+      "label": "phone-375x667: one continuous ~12 s opening (durationS=12, elapsed max=12.00 s)",
+      "detail": "{\"durationS\":12,\"maxElapsed\":12,\"activeSamples\":29}"
+    },
+    {
+      "ok": true,
+      "label": "phone-375x667: camera altitude never increases during the descent",
+      "detail": "{\"startAlt\":2600,\"endAlt\":547.018,\"maxIncrease\":0,\"increases\":0,\"samples\":29}"
+    },
+    {
+      "ok": true,
+      "label": "phone-375x667: descent/hold/finish observed with monotonic clock (finish phase/rest confirmed under throttled sampling)",
+      "detail": "{\"phases\":[\"descent\",\"hold\",\"transit\",\"finish\"],\"elapsedRegressions\":0,\"finalPhase\":\"end\",\"reachedFinalRest\":true}"
+    },
+    {
+      "ok": true,
+      "label": "phone-375x667: latestHomes payload carries real dates, prices and cover photos",
+      "detail": "[{\"slug\":\"sands-tulum\",\"updatedAt\":\"2026-12-11T00:00:00Z\",\"updatedLabel\":\"Updated 11 Dec 2026\",\"priceLabel\":\"MXN 3,100,000\",\"photo\":true},{\"slug\":\"hygge\",\"updatedAt\":\"2026-09-30T00:00:00Z\",\"updatedLabel\":\"Updated 30 Sept 2026\",\"priceLabel\":\"From $171,000\",\"photo\":true},{\"slug\":\"ensamble\",\"updatedAt\":\"2026-09-03T00:00:00Z\",\"updatedLabel\":\"Updated 3 Sept 2026\",\"priceLabel\":\"From MXN 4,627,000\",\"photo\":true}]"
+    },
+    {
+      "ok": true,
+      "label": "phone-375x667: each opening hold shows a floating card with real title, price, updated date and cover photo from the payload",
+      "detail": "[{\"slug\":\"sands-tulum\",\"seen\":true,\"holdIndex\":0,\"spanMs\":144,\"w\":218,\"h\":52,\"text\":\"Sands TulumMXN 3,100,000Updated 11 Dec 2026\",\"exactText\":true,\"exactImg\":true,\"viewport\":true},{\"slug\":\"hygge\",\"seen\":true,\"holdIndex\":1,\"spanMs\":0,\"w\":218,\"h\":52,\"text\":\"HyggeFrom $171,000Updated 30 Sept 2026\",\"exactText\":true,\"exactImg\":true,\"viewport\":true},{\"slug\":\"ensamble\",\"seen\":true,\"holdIndex\":2,\"spanMs\":1691,\"w\":218,\"h\":52,\"text\":\"EnsambleFrom MXN 4,627,000Updated 3 Sept 2026\",\"exactText\":true,\"exactImg\":true,\"viewport\":true}]"
+    },
+    {
+      "ok": true,
+      "label": "phone-375x667: each floating card is bound to its ordered hold (the 2.5 s hold windows are asserted at 60 fps in scripts/test-atlas-world-v4-opening.mjs; 50 ms browser sampling is throttled under software GL)",
+      "detail": "[{\"slug\":\"sands-tulum\",\"holdIndex\":0,\"spanMs\":144},{\"slug\":\"hygge\",\"holdIndex\":1,\"spanMs\":0},{\"slug\":\"ensamble\",\"holdIndex\":2,\"spanMs\":1691}]"
+    },
+    {
+      "ok": true,
+      "label": "phone-375x667: Latest homes row lists the same real listings, prices, dates and photos as the payload",
+      "detail": "{\"title\":\"Latest homes\",\"cards\":[{\"slug\":\"sands-tulum\",\"visible\":false,\"overflow\":false,\"match\":true,\"text\":\"Sands Tulum | MXN 3,100,000 | Updated 11 Dec 2026\"},{\"slug\":\"hygge\",\"visible\":false,\"overflow\":false,\"match\":true,\"text\":\"Hygge | From $171,000 | Updated 30 Sept 2026\"},{\"slug\":\"ensamble\",\"visible\":false,\"overflow\":false,\"match\":true,\"text\":\"Ensamble | From MXN 4,627,000 | Updated 3 Sept 2026\"}]}"
+    },
+    {
+      "ok": true,
+      "label": "phone-375x667: phone opening finishes with the sheet at peek",
+      "detail": "{\"snap\":\"peek\"}"
+    },
+    {
+      "ok": true,
+      "label": "phone-375x667: opening raises no page errors",
+      "detail": ""
+    },
+    {
+      "ok": true,
+      "label": "phone-375x667: half sheet Latest homes row shows the same listings without clipping",
+      "detail": "{\"snap\":\"half\",\"cards\":[{\"slug\":\"sands-tulum\",\"name\":\"Sands Tulum\",\"price\":\"MXN 3,100,000\",\"when\":\"Updated 11 Dec 2026\",\"visible\":true,\"overflow\":false},{\"slug\":\"hygge\",\"name\":\"Hygge\",\"price\":\"From $171,000\",\"when\":\"Updated 30 Sept 2026\",\"visible\":true,\"overflow\":false},{\"slug\":\"ensamble\",\"name\":\"Ensamble\",\"price\":\"From MXN 4,627,000\",\"when\":\"Updated 3 Sept 2026\",\"visible\":true,\"overflow\":false}]}"
+    },
+    {
+      "ok": true,
+      "label": "phone-375x667: sheet Latest row raises no page errors",
+      "detail": ""
+    },
+    {
+      "ok": true,
+      "label": "desktop-1440x900: key stops the opening within 100 ms at the current pose (no jump to rest)",
+      "detail": "{\"dtMs\":15.9,\"reason\":\"key\",\"fromAlt\":2357,\"stoppedAlt\":2342,\"laterAlt\":2342,\"poseDrift\":0}"
+    },
+    {
+      "ok": true,
+      "label": "desktop-1440x900: wheel stops the opening within 100 ms at the current pose (no jump to rest)",
+      "detail": "{\"dtMs\":19.9,\"reason\":\"wheel\",\"fromAlt\":2400,\"stoppedAlt\":2822,\"laterAlt\":2822,\"poseDrift\":0}"
+    },
+    {
+      "ok": true,
+      "label": "desktop-1440x900: pointer stops the opening within 100 ms at the current pose (no jump to rest)",
+      "detail": "{\"dtMs\":20.3,\"reason\":\"pointer\",\"fromAlt\":2400,\"stoppedAlt\":2400,\"laterAlt\":2400,\"poseDrift\":0}"
+    },
+    {
+      "ok": true,
+      "label": "desktop-1440x900: tapping the floating card stops the opening within 100 ms",
+      "detail": "{\"stopLatencyMs\":0.9,\"handlerMs\":66.4,\"reason\":\"card\",\"slug\":\"sands-tulum\"}"
+    },
+    {
+      "ok": true,
+      "label": "desktop-1440x900: floating card tap opens that listing Detail without resuming the flight",
+      "detail": "{\"selected\":\"sands-tulum\",\"world\":\"sands-tulum\",\"detailVisible\":true,\"opening\":false}"
+    },
+    {
+      "ok": true,
+      "label": "desktop-1440x900: tapped card carried the real listing title, price and date",
+      "detail": "{\"text\":\"Sands TulumMXN 3,100,000Updated 11 Dec 2026\",\"slug\":\"sands-tulum\"}"
+    },
+    {
+      "ok": true,
+      "label": "desktop-1440x900: input/card cancel raises no page errors",
+      "detail": ""
+    },
+    {
+      "ok": true,
+      "label": "phone-375x667: touch stops the opening within 100 ms at the current pose (no jump to rest)",
+      "detail": "{\"dtMs\":24.3,\"reason\":\"pointer\",\"fromAlt\":2560,\"stoppedAlt\":2556,\"laterAlt\":2556,\"poseDrift\":0}"
+    },
+    {
+      "ok": true,
+      "label": "phone-375x667: pointer stops the opening within 100 ms at the current pose (no jump to rest)",
+      "detail": "{\"dtMs\":15.3,\"reason\":\"pointer\",\"fromAlt\":2600,\"stoppedAlt\":2600,\"laterAlt\":2600,\"poseDrift\":0}"
+    },
+    {
+      "ok": true,
+      "label": "phone-375x667: tapping the floating card stops the opening within 100 ms",
+      "detail": "{\"stopLatencyMs\":0.4,\"handlerMs\":91.4,\"reason\":\"card\",\"slug\":\"sands-tulum\"}"
+    },
+    {
+      "ok": true,
+      "label": "phone-375x667: floating card tap opens that listing Detail without resuming the flight",
+      "detail": "{\"selected\":\"sands-tulum\",\"world\":\"sands-tulum\",\"detailVisible\":true,\"opening\":false}"
+    },
+    {
+      "ok": true,
+      "label": "phone-375x667: tapped card carried the real listing title, price and date",
+      "detail": "{\"text\":\"Sands TulumMXN 3,100,000Updated 11 Dec 2026\",\"slug\":\"sands-tulum\"}"
+    },
+    {
+      "ok": true,
+      "label": "phone-375x667: input/card cancel raises no page errors",
+      "detail": ""
+    },
+    {
+      "ok": true,
+      "label": "desktop-1440x900-en: city level shows pin dots only, no labels",
+      "detail": "{\"activeView\":\"city\",\"pins\":27,\"labels\":[]}"
+    },
+    {
+      "ok": true,
+      "label": "desktop-1440x900-en: city pins are solid coral with a white ring, larger dot and a 44 px tap target",
+      "detail": "[{\"slug\":\"cardinal-tulum\",\"dotW\":20,\"dotH\":20,\"hitW\":44,\"hitH\":44,\"bg\":\"rgb(240, 138, 92)\",\"border\":\"rgb(255, 248, 236)\"},{\"slug\":\"muwan\",\"dotW\":20,\"dotH\":20,\"hitW\":44,\"hitH\":44,\"bg\":\"rgb(240, 138, 92)\",\"border\":\"rgb(255, 248, 236)\"},{\"slug\":\"the-curve\",\"dotW\":20,\"dotH\":20,\"hitW\":44,\"hitH\":44,\"bg\":\"rgb(240, 138, 92)\",\"border\":\"rgb(255, 248, 236)\"},{\"slug\":\"akua-reserve\",\"dotW\":20,\"dotH\":20,\"hitW\":44,\"hitH\":44,\"bg\":\"rgb(240, 138, 92)\",\"border\":\"rgb(255, 248, 236)\"}]"
+    },
+    {
+      "ok": true,
+      "label": "desktop-1440x900-en: city level hides nearby POIs",
+      "detail": "{\"display\":\"none\",\"visible\":0}"
+    },
+    {
+      "ok": true,
+      "label": "desktop-1440x900-en: neighbourhood shows ≤8 collision-free price chips",
+      "detail": "{\"count\":7,\"overlaps\":[],\"labels\":[\"Price on request\",\"Price on request\",\"Price on request\",\"Price on request\",\"Price on request\",\"Price on request\",\"Price on request\"]}"
+    },
+    {
+      "ok": true,
+      "label": "desktop-1440x900-en: neighbourhood labels are real price chips from the listing payload",
+      "detail": "[\"Price on request\",\"Price on request\",\"Price on request\",\"Price on request\",\"Price on request\",\"Price on request\",\"Price on request\"]"
+    },
+    {
+      "ok": true,
+      "label": "desktop-1440x900-en: neighbourhood level hides nearby POIs",
+      "detail": "{\"display\":\"none\",\"visible\":0}"
+    },
+    {
+      "ok": true,
+      "label": "desktop-1440x900-en: listing level shows ≤8 collision-free \"Name · price\" labels",
+      "detail": "{\"count\":3,\"overlaps\":[],\"labels\":[{\"text\":\"Hermitage Keej Tulum · Price on request\",\"level\":\"name-price\"},{\"text\":\"Fruits · Price on request\",\"level\":\"name-price\"},{\"text\":\"Casa Chichil · Price on request\",\"level\":\"name-price\"}]}"
+    },
+    {
+      "ok": true,
+      "label": "desktop-1440x900-en: selected listing view keeps ≤8 collision-free \"Name · price\" labels",
+      "detail": "{\"count\":0,\"overlaps\":[],\"labels\":[]}"
+    },
+    {
+      "ok": true,
+      "label": "desktop-1440x900-en: selected listing shows real nearby POIs (≤12, ≤1.5 km) from the listing data",
+      "detail": "{\"visible\":8,\"expected\":12,\"labels\":[\"Pepe's · 30 m\",\"Co.ConAmor · 50 m\",\"Cara Feliz · 120 m\",\"Papitos · 120 m\",\"Waldo's · 130 m\",\"La Trattoria da Mauri · 150 m\",\"La Hoja Verde · 160 m\",\"Bonita Burger Bar · 170 m\"],\"maxMeters\":170.82925228427007}"
+    },
+    {
+      "ok": true,
+      "label": "desktop-1440x900-en: POIs render as muted category-icon + name + distance points on the 3D world",
+      "detail": "[{\"text\":\"Pepe's · 30 m\",\"category\":\"restaurant\",\"hasIcon\":true,\"rect\":{\"x\":576.1593627929688,\"y\":362.29998779296875,\"w\":107.28125,\"h\":19,\"right\":683.4406127929688,\"bottom\":381.29998779296875},\"insideCanvas\":true},{\"text\":\"Co.ConAmor · 50 m\",\"category\":\"restaurant\",\"hasIcon\":true,\"rect\":{\"x\":847.8203125,\"y\":825.0999755859375,\"w\":131.359375,\"h\":19,\"right\":979.1796875,\"bottom\":844.0999755859375},\"insideCanvas\":true},{\"text\":\"Cara Feliz · 120 m\",\"category\":\"cafe\",\"hasIcon\":true,\"rect\":{\"x\":776.3125,\"y\":217.39999389648438,\"w\":137.375,\"h\":19,\"right\":913.6875,\"bottom\":236.39999389648438},\"insideCanvas\":true},{\"text\":\"Papitos · 120 m\",\"category\":\"restaurant\",\"hasIcon\":true,\"rect\":{\"x\":237.04376220703125,\"y\":250.8000030517578,\"w\":119.3125,\"h\":18.999984741210938,\"right\":356.35626220703125,\"bottom\":269.79998779296875},\"insideCanvas\":true}]"
+    },
+    {
+      "ok": true,
+      "label": "desktop-1440x900-en: POIs sit beneath the listing pins and read as secondary",
+      "detail": "{\"poiZ\":2,\"pinZ\":3,\"font\":10}"
+    },
+    {
+      "ok": true,
+      "label": "desktop-1440x900-en: selected listing pin stays on its runtime GPS projection (≤1.5 px)",
+      "detail": "{\"driftPx\":0.023106938755321195,\"pin\":{\"x\":720,\"y\":479.4},\"expected\":{\"x\":720.0013461999042,\"y\":479.4230676909217}}"
+    },
+    {
+      "ok": true,
+      "label": "desktop-1440x900-en: listing without POI data shows no POIs (and says nothing)",
+      "detail": "{\"display\":\"none\",\"visible\":0,\"ariaHidden\":\"true\",\"activeView\":\"listing\"}"
+    },
+    {
+      "ok": true,
+      "label": "desktop-1440x900-en: POIs disappear when returning to city level",
+      "detail": "{\"display\":\"none\",\"visible\":0}"
+    },
+    {
+      "ok": true,
+      "label": "desktop-1440x900-en: pin/POI proof raises no page errors",
+      "detail": ""
+    },
+    {
+      "ok": true,
+      "label": "desktop-1440x900-es: city level shows pin dots only, no labels",
+      "detail": "{\"activeView\":\"city\",\"pins\":27,\"labels\":[]}"
+    },
+    {
+      "ok": true,
+      "label": "desktop-1440x900-es: city pins are solid coral with a white ring, larger dot and a 44 px tap target",
+      "detail": "[{\"slug\":\"cardinal-tulum\",\"dotW\":20,\"dotH\":20,\"hitW\":44,\"hitH\":44,\"bg\":\"rgb(240, 138, 92)\",\"border\":\"rgb(255, 248, 236)\"},{\"slug\":\"muwan\",\"dotW\":20,\"dotH\":20,\"hitW\":44,\"hitH\":44,\"bg\":\"rgb(240, 138, 92)\",\"border\":\"rgb(255, 248, 236)\"},{\"slug\":\"the-curve\",\"dotW\":20,\"dotH\":20,\"hitW\":44,\"hitH\":44,\"bg\":\"rgb(240, 138, 92)\",\"border\":\"rgb(255, 248, 236)\"},{\"slug\":\"akua-reserve\",\"dotW\":20,\"dotH\":20,\"hitW\":44,\"hitH\":44,\"bg\":\"rgb(240, 138, 92)\",\"border\":\"rgb(255, 248, 236)\"}]"
+    },
+    {
+      "ok": true,
+      "label": "desktop-1440x900-es: city level hides nearby POIs",
+      "detail": "{\"display\":\"none\",\"visible\":0}"
+    },
+    {
+      "ok": true,
+      "label": "desktop-1440x900-es: neighbourhood shows ≤8 collision-free price chips",
+      "detail": "{\"count\":7,\"overlaps\":[],\"labels\":[\"Precio bajo consulta\",\"Precio bajo consulta\",\"Precio bajo consulta\",\"Precio bajo consulta\",\"Precio bajo consulta\",\"Precio bajo consulta\",\"Precio bajo consulta\"]}"
+    },
+    {
+      "ok": true,
+      "label": "desktop-1440x900-es: neighbourhood labels are real price chips from the listing payload",
+      "detail": "[\"Precio bajo consulta\",\"Precio bajo consulta\",\"Precio bajo consulta\",\"Precio bajo consulta\",\"Precio bajo consulta\",\"Precio bajo consulta\",\"Precio bajo consulta\"]"
+    },
+    {
+      "ok": true,
+      "label": "desktop-1440x900-es: neighbourhood level hides nearby POIs",
+      "detail": "{\"display\":\"none\",\"visible\":0}"
+    },
+    {
+      "ok": true,
+      "label": "desktop-1440x900-es: listing level shows ≤8 collision-free \"Name · price\" labels",
+      "detail": "{\"count\":3,\"overlaps\":[],\"labels\":[{\"text\":\"Hermitage Keej Tulum · Precio bajo consulta\",\"level\":\"name-price\"},{\"text\":\"Fruits · Precio bajo consulta\",\"level\":\"name-price\"},{\"text\":\"Casa Chichil · Precio bajo consulta\",\"level\":\"name-price\"}]}"
+    },
+    {
+      "ok": true,
+      "label": "desktop-1440x900-es: selected listing view keeps ≤8 collision-free \"Name · price\" labels",
+      "detail": "{\"count\":0,\"overlaps\":[],\"labels\":[]}"
+    },
+    {
+      "ok": true,
+      "label": "desktop-1440x900-es: selected listing shows real nearby POIs (≤12, ≤1.5 km) from the listing data",
+      "detail": "{\"visible\":8,\"expected\":12,\"labels\":[\"Pepe's · 30 m\",\"Co.ConAmor · 50 m\",\"Cara Feliz · 120 m\",\"Papitos · 120 m\",\"Waldo's · 130 m\",\"La Trattoria da Mauri · 150 m\",\"La Hoja Verde · 160 m\",\"Bonita Burger Bar · 170 m\"],\"maxMeters\":170.82925228427007}"
+    },
+    {
+      "ok": true,
+      "label": "desktop-1440x900-es: POIs render as muted category-icon + name + distance points on the 3D world",
+      "detail": "[{\"text\":\"Pepe's · 30 m\",\"category\":\"restaurant\",\"hasIcon\":true,\"rect\":{\"x\":576.1593627929688,\"y\":362.29998779296875,\"w\":107.28125,\"h\":19,\"right\":683.4406127929688,\"bottom\":381.29998779296875},\"insideCanvas\":true},{\"text\":\"Co.ConAmor · 50 m\",\"category\":\"restaurant\",\"hasIcon\":true,\"rect\":{\"x\":847.8203125,\"y\":825.0999755859375,\"w\":131.359375,\"h\":19,\"right\":979.1796875,\"bottom\":844.0999755859375},\"insideCanvas\":true},{\"text\":\"Cara Feliz · 120 m\",\"category\":\"cafe\",\"hasIcon\":true,\"rect\":{\"x\":776.3125,\"y\":217.39999389648438,\"w\":137.375,\"h\":19,\"right\":913.6875,\"bottom\":236.39999389648438},\"insideCanvas\":true},{\"text\":\"Papitos · 120 m\",\"category\":\"restaurant\",\"hasIcon\":true,\"rect\":{\"x\":237.04376220703125,\"y\":250.8000030517578,\"w\":119.3125,\"h\":18.999984741210938,\"right\":356.35626220703125,\"bottom\":269.79998779296875},\"insideCanvas\":true}]"
+    },
+    {
+      "ok": true,
+      "label": "desktop-1440x900-es: POIs sit beneath the listing pins and read as secondary",
+      "detail": "{\"poiZ\":2,\"pinZ\":3,\"font\":10}"
+    },
+    {
+      "ok": true,
+      "label": "desktop-1440x900-es: selected listing pin stays on its runtime GPS projection (≤1.5 px)",
+      "detail": "{\"driftPx\":0.023106938755321195,\"pin\":{\"x\":720,\"y\":479.4},\"expected\":{\"x\":720.0013461999042,\"y\":479.4230676909217}}"
+    },
+    {
+      "ok": true,
+      "label": "desktop-1440x900-es: listing without POI data shows no POIs (and says nothing)",
+      "detail": "{\"display\":\"none\",\"visible\":0,\"ariaHidden\":\"true\",\"activeView\":\"listing\"}"
+    },
+    {
+      "ok": true,
+      "label": "desktop-1440x900-es: POIs disappear when returning to city level",
+      "detail": "{\"display\":\"none\",\"visible\":0}"
+    },
+    {
+      "ok": true,
+      "label": "desktop-1440x900-es: pin/POI proof raises no page errors",
+      "detail": ""
+    },
+    {
+      "ok": true,
+      "label": "phone-375x667-en: city level shows pin dots only, no labels",
+      "detail": "{\"activeView\":\"city\",\"pins\":11,\"labels\":[]}"
+    },
+    {
+      "ok": true,
+      "label": "phone-375x667-en: city pins are solid coral with a white ring, larger dot and a 44 px tap target",
+      "detail": "[{\"slug\":\"the-curve\",\"dotW\":20,\"dotH\":20,\"hitW\":44,\"hitH\":44,\"bg\":\"rgb(240, 138, 92)\",\"border\":\"rgb(255, 248, 236)\"},{\"slug\":\"brahma\",\"dotW\":20,\"dotH\":20,\"hitW\":44,\"hitH\":44,\"bg\":\"rgb(240, 138, 92)\",\"border\":\"rgb(255, 248, 236)\"},{\"slug\":\"urbano\",\"dotW\":20,\"dotH\":20,\"hitW\":44,\"hitH\":44,\"bg\":\"rgb(240, 138, 92)\",\"border\":\"rgb(255, 248, 236)\"},{\"slug\":\"dejavu\",\"dotW\":20,\"dotH\":20,\"hitW\":44,\"hitH\":44,\"bg\":\"rgb(240, 138, 92)\",\"border\":\"rgb(255, 248, 236)\"}]"
+    },
+    {
+      "ok": true,
+      "label": "phone-375x667-en: city level hides nearby POIs",
+      "detail": "{\"display\":\"none\",\"visible\":0}"
+    },
+    {
+      "ok": true,
+      "label": "phone-375x667-en: neighbourhood shows ≤8 collision-free price chips",
+      "detail": "{\"count\":2,\"overlaps\":[],\"labels\":[\"Price on request\",\"Price on request\"]}"
+    },
+    {
+      "ok": true,
+      "label": "phone-375x667-en: neighbourhood labels are real price chips from the listing payload",
+      "detail": "[\"Price on request\",\"Price on request\"]"
+    },
+    {
+      "ok": true,
+      "label": "phone-375x667-en: neighbourhood level hides nearby POIs",
+      "detail": "{\"display\":\"none\",\"visible\":0}"
+    },
+    {
+      "ok": true,
+      "label": "phone-375x667-en: listing level shows ≤8 collision-free \"Name · price\" labels",
+      "detail": "{\"count\":1,\"overlaps\":[],\"labels\":[{\"text\":\"Fruits · Price on request\",\"level\":\"name-price\"}]}"
+    },
+    {
+      "ok": true,
+      "label": "phone-375x667-en: selected listing view keeps ≤8 collision-free \"Name · price\" labels",
+      "detail": "{\"count\":0,\"overlaps\":[],\"labels\":[]}"
+    },
+    {
+      "ok": true,
+      "label": "phone-375x667-en: selected listing shows real nearby POIs (≤12, ≤1.5 km) from the listing data",
+      "detail": "{\"visible\":11,\"expected\":12,\"labels\":[\"Pepe's · 30 m\",\"Co.ConAmor · 50 m\",\"CI Banco · 90 m\",\"Cara Feliz · 120 m\",\"Papitos · 120 m\",\"Waldo's · 130 m\",\"Taqueria la riviera costena · 140 m\",\"La Trattoria da Mauri · 150 m\",\"BBVA · 150 m\",\"La Hoja Verde · 160 m\",\"El Capitan · 170 m\"],\"maxMeters\":170.82925228427007}"
+    },
+    {
+      "ok": true,
+      "label": "phone-375x667-en: POIs render as muted category-icon + name + distance points on the 3D world",
+      "detail": "[{\"text\":\"Pepe's · 30 m\",\"category\":\"restaurant\",\"hasIcon\":true,\"rect\":{\"x\":168.45938110351562,\"y\":216.8000030517578,\"w\":106.28125,\"h\":19,\"right\":274.7406311035156,\"bottom\":235.8000030517578},\"insideCanvas\":true},{\"text\":\"Co.ConAmor · 50 m\",\"category\":\"restaurant\",\"hasIcon\":true,\"rect\":{\"x\":64.52030944824219,\"y\":270.20001220703125,\"w\":130.359375,\"h\":19,\"right\":194.8796844482422,\"bottom\":289.20001220703125},\"insideCanvas\":true},{\"text\":\"CI Banco · 90 m\",\"category\":\"bank\",\"hasIcon\":true,\"rect\":{\"x\":75.54374694824219,\"y\":336.6000061035156,\"w\":118.3125,\"h\":19,\"right\":193.8562469482422,\"bottom\":355.6000061035156},\"insideCanvas\":true},{\"text\":\"Cara Feliz · 120 m\",\"category\":\"cafe\",\"hasIcon\":true,\"rect\":{\"x\":275.51251220703125,\"y\":224.89999389648438,\"w\":136.375,\"h\":19,\"right\":411.88751220703125,\"bottom\":243.89999389648438},\"insideCanvas\":false}]"
+    },
+    {
+      "ok": true,
+      "label": "phone-375x667-en: POIs sit beneath the listing pins and read as secondary",
+      "detail": "{\"poiZ\":2,\"pinZ\":3,\"font\":10}"
+    },
+    {
+      "ok": true,
+      "label": "phone-375x667-en: selected listing pin stays on its runtime GPS projection (≤1.5 px)",
+      "detail": "{\"driftPx\":0.049894433896416526,\"pin\":{\"x\":187.5,\"y\":249.1},\"expected\":{\"x\":187.5005778284077,\"y\":249.1498910878632}}"
+    },
+    {
+      "ok": true,
+      "label": "phone-375x667-en: listing without POI data shows no POIs (and says nothing)",
+      "detail": "{\"display\":\"none\",\"visible\":0,\"ariaHidden\":\"true\",\"activeView\":\"listing\"}"
+    },
+    {
+      "ok": true,
+      "label": "phone-375x667-en: POIs disappear when returning to city level",
+      "detail": "{\"display\":\"none\",\"visible\":0}"
+    },
+    {
+      "ok": true,
+      "label": "phone-375x667-en: pin/POI proof raises no page errors",
+      "detail": ""
+    },
+    {
+      "ok": true,
+      "label": "phone-375x667-es: city level shows pin dots only, no labels",
+      "detail": "{\"activeView\":\"city\",\"pins\":11,\"labels\":[]}"
+    },
+    {
+      "ok": true,
+      "label": "phone-375x667-es: city pins are solid coral with a white ring, larger dot and a 44 px tap target",
+      "detail": "[{\"slug\":\"the-curve\",\"dotW\":20,\"dotH\":20,\"hitW\":44,\"hitH\":44,\"bg\":\"rgb(240, 138, 92)\",\"border\":\"rgb(255, 248, 236)\"},{\"slug\":\"brahma\",\"dotW\":20,\"dotH\":20,\"hitW\":44,\"hitH\":44,\"bg\":\"rgb(240, 138, 92)\",\"border\":\"rgb(255, 248, 236)\"},{\"slug\":\"urbano\",\"dotW\":20,\"dotH\":20,\"hitW\":44,\"hitH\":44,\"bg\":\"rgb(240, 138, 92)\",\"border\":\"rgb(255, 248, 236)\"},{\"slug\":\"dejavu\",\"dotW\":20,\"dotH\":20,\"hitW\":44,\"hitH\":44,\"bg\":\"rgb(240, 138, 92)\",\"border\":\"rgb(255, 248, 236)\"}]"
+    },
+    {
+      "ok": true,
+      "label": "phone-375x667-es: city level hides nearby POIs",
+      "detail": "{\"display\":\"none\",\"visible\":0}"
+    },
+    {
+      "ok": true,
+      "label": "phone-375x667-es: neighbourhood shows ≤8 collision-free price chips",
+      "detail": "{\"count\":2,\"overlaps\":[],\"labels\":[\"Precio bajo consulta\",\"Precio bajo consulta\"]}"
+    },
+    {
+      "ok": true,
+      "label": "phone-375x667-es: neighbourhood labels are real price chips from the listing payload",
+      "detail": "[\"Precio bajo consulta\",\"Precio bajo consulta\"]"
+    },
+    {
+      "ok": true,
+      "label": "phone-375x667-es: neighbourhood level hides nearby POIs",
+      "detail": "{\"display\":\"none\",\"visible\":0}"
+    },
+    {
+      "ok": true,
+      "label": "phone-375x667-es: listing level shows ≤8 collision-free \"Name · price\" labels",
+      "detail": "{\"count\":1,\"overlaps\":[],\"labels\":[{\"text\":\"Fruits · Precio bajo consulta\",\"level\":\"name-price\"}]}"
+    },
+    {
+      "ok": true,
+      "label": "phone-375x667-es: selected listing view keeps ≤8 collision-free \"Name · price\" labels",
+      "detail": "{\"count\":0,\"overlaps\":[],\"labels\":[]}"
+    },
+    {
+      "ok": true,
+      "label": "phone-375x667-es: selected listing shows real nearby POIs (≤12, ≤1.5 km) from the listing data",
+      "detail": "{\"visible\":11,\"expected\":12,\"labels\":[\"Pepe's · 30 m\",\"Co.ConAmor · 50 m\",\"CI Banco · 90 m\",\"Cara Feliz · 120 m\",\"Papitos · 120 m\",\"Waldo's · 130 m\",\"Taqueria la riviera costena · 140 m\",\"La Trattoria da Mauri · 150 m\",\"BBVA · 150 m\",\"La Hoja Verde · 160 m\",\"El Capitan · 170 m\"],\"maxMeters\":170.82925228427007}"
+    },
+    {
+      "ok": true,
+      "label": "phone-375x667-es: POIs render as muted category-icon + name + distance points on the 3D world",
+      "detail": "[{\"text\":\"Pepe's · 30 m\",\"category\":\"restaurant\",\"hasIcon\":true,\"rect\":{\"x\":168.45938110351562,\"y\":216.8000030517578,\"w\":106.28125,\"h\":19,\"right\":274.7406311035156,\"bottom\":235.8000030517578},\"insideCanvas\":true},{\"text\":\"Co.ConAmor · 50 m\",\"category\":\"restaurant\",\"hasIcon\":true,\"rect\":{\"x\":64.52030944824219,\"y\":270.20001220703125,\"w\":130.359375,\"h\":19,\"right\":194.8796844482422,\"bottom\":289.20001220703125},\"insideCanvas\":true},{\"text\":\"CI Banco · 90 m\",\"category\":\"bank\",\"hasIcon\":true,\"rect\":{\"x\":75.54374694824219,\"y\":336.6000061035156,\"w\":118.3125,\"h\":19,\"right\":193.8562469482422,\"bottom\":355.6000061035156},\"insideCanvas\":true},{\"text\":\"Cara Feliz · 120 m\",\"category\":\"cafe\",\"hasIcon\":true,\"rect\":{\"x\":275.51251220703125,\"y\":224.89999389648438,\"w\":136.375,\"h\":19,\"right\":411.88751220703125,\"bottom\":243.89999389648438},\"insideCanvas\":false}]"
+    },
+    {
+      "ok": true,
+      "label": "phone-375x667-es: POIs sit beneath the listing pins and read as secondary",
+      "detail": "{\"poiZ\":2,\"pinZ\":3,\"font\":10}"
+    },
+    {
+      "ok": true,
+      "label": "phone-375x667-es: selected listing pin stays on its runtime GPS projection (≤1.5 px)",
+      "detail": "{\"driftPx\":0.049894433896416526,\"pin\":{\"x\":187.5,\"y\":249.1},\"expected\":{\"x\":187.5005778284077,\"y\":249.1498910878632}}"
+    },
+    {
+      "ok": true,
+      "label": "phone-375x667-es: listing without POI data shows no POIs (and says nothing)",
+      "detail": "{\"display\":\"none\",\"visible\":0,\"ariaHidden\":\"true\",\"activeView\":\"listing\"}"
+    },
+    {
+      "ok": true,
+      "label": "phone-375x667-es: POIs disappear when returning to city level",
+      "detail": "{\"display\":\"none\",\"visible\":0}"
+    },
+    {
+      "ok": true,
+      "label": "phone-375x667-es: pin/POI proof raises no page errors",
+      "detail": ""
+    }
+  ]
+}

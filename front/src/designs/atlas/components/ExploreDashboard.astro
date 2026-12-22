@@ -204,6 +204,25 @@ const railPicked = picks.map((slug) => payload.compareHomes[slug]?.title ?? slug
 
 		<div class="ce__sheet-body" id="ce-sheet-body" data-explore-sheet-body>
 		<article class="ce__subject" data-explore-subject data-phone-panel="browse" aria-labelledby="explore-title">
+			{payload.latestHomes.length > 0 && (
+				<section class="latest" data-latest-homes aria-label={payload.latestLabels.heading}>
+					<p class="latest__title ca-mono">{payload.latestLabels.heading}</p>
+					<div class="latest__row">
+						{payload.latestHomes.map((home) => (
+							<a class="latest__card" href={home.exploreHref} data-select-slug={home.slug} data-latest-slug={home.slug}>
+								<span class="latest__pic">
+									<img src={home.photo} alt={home.photoAlt ?? ""} loading="lazy" decoding="async" />
+								</span>
+								<span class="latest__body">
+									<span class="latest__name">{home.title}</span>
+									<span class="latest__price ca-num">{home.priceLabel}</span>
+									<span class="latest__when ca-mono">{home.updatedLabel}</span>
+								</span>
+							</a>
+						))}
+					</div>
+				</section>
+			)}
 			{picker && (
 				<nav class="ca-townpick" aria-label={picker.label} data-townpick>
 					<p class="ca-townpick__label ca-mono">{picker.label}</p>

@@ -27,7 +27,8 @@
 			"2026-12-18 W3 opening redirect clock fix: locations.mjs createOpeningController.redirect now anchors a redirect path at the elapsed instant (pathOffsetS) and keeps the absolute flight clock (durationS = elapsed + path duration) instead of resetting startedAt, so elapsedS never regresses and pose/velocity stay continuous; a repeated redirect to the same target while already redirecting is a no-op (redirected:false) so one selection yields one opening-redirect, and fromPhase is captured before the phase changes.",
 			"2026-12-21 Riviera Maya rooftop realism: roof kit 1.1.0 (roof-kit build 0d8a178287705399) replaces generic clusters with one deterministic archetype per building (plain/service-corner, terrace, condo pool-deck, hotel-beach amenity or thatched palapa roof, commercial/service) using offline coast/road site context; adds service:box, palapa:roof/deep/square and beach palapa:umbrella prototypes, sparse regenerated beach umbrellas and embedded roof batches in sector tiles. Claim text preserved verbatim; unchanged non-roof world bake and runtime W2/W3 patches.",
 			"2026-12-21 Riviera Maya rooftop realism revision (lead review): raised parapet lip with roof-derived darker top band on every flat roof (24,288 building perimeters + 940 stepped upper volumes; neutral base roof paint unchanged, shared outer/inset band vertices and inset roof cap keep geometry compact); roof kit 1.2.0 (roof-kit build f7411e5cf5587d7e) adds grouped corner service box + 1-2 tinacos, composed condo pool-deck roofs (4412 decorative pools), house terraces, thatched palapa roofs (251) and beach palapa umbrellas on rendered sand (169); 87486 instances, 1,286,318 roof-kit triangles. Claim preserved verbatim; non-roof geometry/palettes unchanged.",
-			"2026-12-21 Riviera Maya rooftop realism lead-review coast correction: beach palapa umbrellas and hotel/beach classification now use the rendered vector coastline in city/work/ocean.json (the same ring that builds the sea mesh) instead of the coarser coast-field raster; beach umbrellas sit on the rendered sand strip, roof-kit build f7411e5cf5587d7e (87486 instances = 87317 roof + 169 beach; 251 thatched palapa roofs, 4412 pools, 4381 condo pool-deck roofs, 6167 house terraces), city build 1b5e30d4a519ee2ccfd88d26; parapet lip geometry unchanged (24,288 roofs + 940 stepped volumes). Claim preserved verbatim."
+			"2026-12-21 Riviera Maya rooftop realism lead-review coast correction: beach palapa umbrellas and hotel/beach classification now use the rendered vector coastline in city/work/ocean.json (the same ring that builds the sea mesh) instead of the coarser coast-field raster; beach umbrellas sit on the rendered sand strip, roof-kit build f7411e5cf5587d7e (87486 instances = 87317 roof + 169 beach; 251 thatched palapa roofs, 4412 pools, 4381 condo pool-deck roofs, 6167 house terraces), city build 1b5e30d4a519ee2ccfd88d26; parapet lip geometry unchanged (24,288 roofs + 940 stepped volumes). Claim preserved verbatim.",
+			"2026-12-22 First-light opening: locations.mjs replaces the 15.6s approach/orbit/climb shot with one continuous <=12s monotone-altitude C1 flight (coast descent past up to 3 latest-home holds, city finish) and emits the initial descent phase with opening-start; build.mjs adds real-data opening cards, coral pin system with labels/collision cap, listing-level nearby POI overlay and input guards."
 		]
 	},
 	"three": {
@@ -41,7 +42,7 @@
 	},
 	"totals": {
 		"files": 134,
-		"bytes": 39429133
+		"bytes": 39430332
 	},
 	"files": {
 		"assets/assets/sky/sky-cloud-density-1024x256.webp": {
@@ -545,8 +546,8 @@
 			"sha256": "be968087308323135cc9cf25c411406ed9d0f2f139c2c8e889b059e9b4611f82"
 		},
 		"runtime/locations.mjs": {
-			"bytes": 45767,
-			"sha256": "5f900c95f136c528b2d25e3e703d23fbe934ef8520ff29c6c8ff4a838119ee46"
+			"bytes": 46966,
+			"sha256": "9fafa05bdd252200171ec79842084f0b4162ae7a8970e4e4d411b4354771f559"
 		},
 		"runtime/main.mjs": {
 			"bytes": 255991,

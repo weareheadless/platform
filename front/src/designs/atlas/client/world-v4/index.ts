@@ -27,6 +27,27 @@ export interface WorldV4Camera {
 	free: boolean;
 }
 
+export interface WorldV4NearbyPoi {
+	lng: number;
+	lat: number;
+	name: string | null;
+	category: string;
+	meters: number;
+	distance: string;
+	label: string;
+}
+
+export interface WorldV4OpeningHome {
+	slug: string;
+	title: string;
+	photo: string;
+	photoAlt?: string | null;
+	priceLabel: string;
+	updatedLabel: string;
+	lng: number;
+	lat: number;
+}
+
 export interface WorldV4Selection {
 	id?: string | null;
 	slug?: string | null;
@@ -39,6 +60,8 @@ export interface WorldV4Selection {
 	href?: string;
 	/** Starting price as the page shows it; the popup prints it only when present. */
 	priceLabel?: string;
+	/** Real nearby POIs for the listed home (within 1.5 km, max 12); empty/absent = none. */
+	nearbyPois?: WorldV4NearbyPoi[];
 }
 
 export interface WorldV4Pin {
@@ -48,6 +71,10 @@ export interface WorldV4Pin {
 	lng?: number | null;
 	lat?: number | null;
 	anchor?: [number, number] | null;
+	/** Shown in neighbourhood/listing labels ("Name · price"); absent = name only. */
+	priceLabel?: string;
+	/** Observed/updated ISO date, used only to rank label collisions. */
+	updatedAt?: string | null;
 }
 
 export interface WorldV4OpeningState {
@@ -66,6 +93,10 @@ export interface WorldV4OpeningState {
 	redirects: number;
 	paused: boolean;
 	reducedMotion: boolean;
+	holdIndex?: number | null;
+	holdSlug?: string | null;
+	holdProgress?: number;
+	stopCount?: number;
 }
 
 export type WorldV4View = "city" | "neighbourhood" | "listing";
@@ -94,6 +125,8 @@ export interface WorldV4Options {
 	autoStart?: boolean;
 	opening?: "auto" | "off";
 	pins?: WorldV4Pin[];
+	/** Up to 3 latest real homes the opening glides past with a floating world card. */
+	openingHomes?: WorldV4OpeningHome[];
 	onEvent?: (event: WorldV4Event) => void;
 }
 
@@ -245,6 +278,8 @@ const ROOT_TEMPLATE = `
 	</div>
 </div>
 <div id="openingPins" aria-hidden="true"></div>
+<div id="nearbyPois" aria-hidden="true"></div>
+<div id="openingCard" hidden></div>
 <div class="aw4-fallback" data-aw4-fallback hidden>
 	<div class="aw4-fallback__msg" data-aw4-fallback-msg></div>
 	<button type="button" class="aw4-fallback__btn" data-aw4-retry>Retry</button>
@@ -451,6 +486,24 @@ function normalizeSelection(selection: WorldV4Selection | null | undefined): Wor
 	if (typeof selection.precisionNote === "string" && selection.precisionNote) brief.precisionNote = selection.precisionNote;
 	if (typeof selection.href === "string" && selection.href) brief.href = selection.href;
 	if (typeof selection.priceLabel === "string" && selection.priceLabel) brief.priceLabel = selection.priceLabel;
+	if (Array.isArray(selection.nearbyPois)) {
+		const pois: WorldV4NearbyPoi[] = [];
+		for (const poi of selection.nearbyPois) {
+			if (!poi || typeof poi !== "object") continue;
+			if (typeof poi.lng !== "number" || !Number.isFinite(poi.lng) || typeof poi.lat !== "number" || !Number.isFinite(poi.lat)) continue;
+			if (pois.length >= 12) break;
+			pois.push({
+				lng: poi.lng,
+				lat: poi.lat,
+				name: typeof poi.name === "string" && poi.name ? poi.name : null,
+				category: typeof poi.category === "string" ? poi.category : "other",
+				meters: typeof poi.meters === "number" && Number.isFinite(poi.meters) ? poi.meters : 0,
+				distance: typeof poi.distance === "string" ? poi.distance : "",
+				label: typeof poi.label === "string" ? poi.label : String(poi.name ?? ""),
+			});
+		}
+		brief.nearbyPois = pois;
+	}
 	return brief;
 }
 
@@ -472,7 +525,31 @@ function normalizePins(pins: WorldV4Pin[] | undefined): WorldV4Pin[] {
 		if (Array.isArray(pin.anchor) && pin.anchor.length >= 2 && Number.isFinite(Number(pin.anchor[0])) && Number.isFinite(Number(pin.anchor[1]))) {
 			brief.anchor = [Number(pin.anchor[0]), Number(pin.anchor[1])];
 		}
+		if (typeof pin.priceLabel === "string" && pin.priceLabel) brief.priceLabel = pin.priceLabel;
+		if (typeof pin.updatedAt === "string" && pin.updatedAt) brief.updatedAt = pin.updatedAt;
 		if (brief.anchor || (brief.lng != null && brief.lat != null)) out.push(brief);
+	}
+	return out;
+}
+
+function normalizeOpeningHomes(homes: WorldV4OpeningHome[] | undefined): WorldV4OpeningHome[] {
+	if (!Array.isArray(homes)) return [];
+	const out: WorldV4OpeningHome[] = [];
+	for (const home of homes) {
+		if (!home || typeof home !== "object" || out.length >= 3) continue;
+		if (typeof home.slug !== "string" || !home.slug) continue;
+		if (typeof home.lng !== "number" || !Number.isFinite(home.lng) || typeof home.lat !== "number" || !Number.isFinite(home.lat)) continue;
+		if (typeof home.photo !== "string" || !home.photo) continue;
+		out.push({
+			slug: home.slug,
+			title: String(home.title || home.slug),
+			photo: home.photo,
+			photoAlt: typeof home.photoAlt === "string" && home.photoAlt ? home.photoAlt : null,
+			priceLabel: String(home.priceLabel || ""),
+			updatedLabel: String(home.updatedLabel || ""),
+			lng: home.lng,
+			lat: home.lat,
+		});
 	}
 	return out;
 }
@@ -508,6 +585,7 @@ export function mountWorldV4(container: HTMLElement, options: WorldV4Options = {
 	let desiredFallbackLabel = options.fallbackLabel || "";
 	const desiredOpening = options.opening === "off" ? "off" : "auto";
 	let desiredPins = normalizePins(options.pins);
+	const desiredOpeningHomes = normalizeOpeningHomes(options.openingHomes);
 	let restoredCamera = extractCamera(options.restore || options.camera || null);
 	let lastSnapshot: WorldV4Snapshot | null = null;
 	const initialLocale = desiredLocale;
@@ -657,11 +735,13 @@ export function mountWorldV4(container: HTMLElement, options: WorldV4Options = {
 						id: sel.id, slug: sel.slug, name: sel.name, areaLabel: sel.areaLabel,
 						precisionNote: sel.precisionNote, href: sel.href, priceLabel: sel.priceLabel || undefined, lng: sel.lng, lat: sel.lat,
 						anchor: sel.anchor,
+						nearbyPois: Array.isArray(sel.nearbyPois) ? sel.nearbyPois.slice(0, 12) : [],
 					};
 					anchor = Array.isArray(sel.anchor) ? [sel.anchor[0], sel.anchor[1]] : null;
 				}
 			} catch (_) {}
 		} else if (desiredSelection) {
+			normalizedSelection = desiredSelection;
 			anchor = Array.isArray(desiredSelection.anchor) && desiredSelection.anchor.length >= 2
 				? [Number(desiredSelection.anchor[0]), Number(desiredSelection.anchor[1])] : null;
 		}
@@ -794,7 +874,7 @@ export function mountWorldV4(container: HTMLElement, options: WorldV4Options = {
 			emit("contextrestored", { phase: "restored", ms: event.ms });
 			emitViewIfChanged("restore");
 			settleReady();
-		} else if (type === "opening-start" || type === "opening-phase" || type === "opening-redirect" || type === "opening-interrupted" || type === "opening-held" || type === "opening-end") {
+		} else if (type === "opening-start" || type === "opening-phase" || type === "opening-stop" || type === "opening-redirect" || type === "opening-interrupted" || type === "opening-held" || type === "opening-end" || type === "opening-card-open") {
 			emit(type, event);
 		} else if (type === "view-change" || type === "transition-end" || type === "flight-end" || type === "flight-interrupted" || type === "reset") {
 			emitViewIfChanged(type);
@@ -873,6 +953,7 @@ export function mountWorldV4(container: HTMLElement, options: WorldV4Options = {
 				initialSelection: desiredSelection,
 				opening: desiredOpening,
 				pins: desiredPins,
+				openingHomes: desiredOpeningHomes,
 				onEvent: handleRuntimeEvent,
 				onFrame: () => { if (frameHookFn) frameHookFn(); },
 			};

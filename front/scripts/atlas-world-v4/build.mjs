@@ -269,6 +269,24 @@ const NATIVE_HELPERS = String.raw`
 		const s = selection;
 		const anchor = Array.isArray(s.anchor) && s.anchor.length >= 2 && Number.isFinite(Number(s.anchor[0])) && Number.isFinite(Number(s.anchor[1]))
 			? [Number(s.anchor[0]), Number(s.anchor[1])] : null;
+		const nearbyPois = [];
+		if (Array.isArray(s.nearbyPois)) {
+			for (const poi of s.nearbyPois) {
+				if (!poi || typeof poi !== "object" || nearbyPois.length >= 12) continue;
+				const lng = Number(poi.lng), lat = Number(poi.lat);
+				if (poi.lng === null || poi.lat === null || !Number.isFinite(lng) || !Number.isFinite(lat)) continue;
+				const meters = Number.isFinite(Number(poi.meters)) ? Number(poi.meters) : 0;
+				if (meters > 1500) continue;
+				nearbyPois.push({
+					lng, lat,
+					name: typeof poi.name === "string" && poi.name ? poi.name : null,
+					category: typeof poi.category === "string" && poi.category ? poi.category : "other",
+					meters,
+					distance: typeof poi.distance === "string" ? poi.distance : "",
+					label: typeof poi.label === "string" ? poi.label : String(poi.name || poi.distance || ""),
+				});
+			}
+		}
 		return {
 			id: s.id != null ? String(s.id) : null,
 			slug: s.slug != null ? String(s.slug) : null,
@@ -280,6 +298,7 @@ const NATIVE_HELPERS = String.raw`
 			lng: Number.isFinite(Number(s.lng)) && s.lng !== null ? Number(s.lng) : null,
 			lat: Number.isFinite(Number(s.lat)) && s.lat !== null ? Number(s.lat) : null,
 			anchor,
+			nearbyPois,
 			approximate: true,
 		};
 	}
@@ -405,7 +424,9 @@ const NATIVE_HELPERS = String.raw`
 			id: nativeSelection.id, slug: nativeSelection.slug, name: nativeSelection.name,
 			areaLabel: nativeSelection.areaLabel, precisionNote: nativeSelection.precisionNote,
 			href: nativeSelection.href, priceLabel: nativeSelection.priceLabel, lng: nativeSelection.lng, lat: nativeSelection.lat,
-			anchor: anchor ? anchor.slice() : null, approximate: true, pinned: !!anchor,
+			anchor: anchor ? anchor.slice() : null,
+			nearbyPois: Array.isArray(nativeSelection.nearbyPois) ? nativeSelection.nearbyPois.slice(0, 12) : [],
+			approximate: true, pinned: !!anchor,
 		};
 	}
 	function applyNativeSelection(selection, opts = {}) {
@@ -558,6 +579,9 @@ const OPENING_NATIVE = String.raw`
 			state.openingPinsBuilt = true;
 			state.openingPinList = [];
 			state.openingPinEls = [];
+			state.openingCardKey = null;
+			state.nearbyPoiKey = null;
+			state.nearbyPoiEls = [];
 		}
 	}
 	function pinAnchorFromSpec(p) {
@@ -569,6 +593,156 @@ const OPENING_NATIVE = String.raw`
 			if (f.originLonLat && f.mPerDeg) return [(Number(p.lng) - f.originLonLat[0]) * f.mPerDeg.m_lon, -(Number(p.lat) - f.originLonLat[1]) * f.mPerDeg.m_lat];
 		}
 		return null;
+	}
+	function lngLatToAnchor(lng, lat) {
+		if (!Number.isFinite(lng) || !Number.isFinite(lat) || !state.manifest || !state.manifest.coordinateFrame) return null;
+		const f = state.manifest.coordinateFrame;
+		if (!f.originLonLat || !f.mPerDeg) return null;
+		return [(lng - f.originLonLat[0]) * f.mPerDeg.m_lon, -(lat - f.originLonLat[1]) * f.mPerDeg.m_lat];
+	}
+	const POI_GLYPHS = {
+		beach: '<path d="M1 7c1-1.1 2.1-1.1 3.1 0s2.1 1.1 3.1 0 2-1.1 2.6 0"/><circle cx="7.4" cy="2.6" r="1.1"/>',
+		cenote: '<circle cx="5" cy="5" r="3.1"/><circle cx="5" cy="5" r="1"/>',
+		restaurant: '<path d="M3.1 1.2v7.6M3.1 1.2c-1.1 1.2-1.1 3 0 4.1M6.9 1.2c1.2 1.2 1.2 3 0 4.2v3.4"/>',
+		cafe: '<path d="M1.9 4.1h5.1v2.6a2 2 0 0 1-2 2H3.9a2 2 0 0 1-2-2z"/><path d="M7 4.8h1a1.2 1.2 0 0 1 0 2.4H7"/>',
+		nightlife: '<path d="M6.2 1.1a4 4 0 1 0 2.7 5.6 4.3 4.3 0 0 1-2.7-5.6z"/>',
+		grocery: '<path d="M1.9 3.9h6.2l-.8 4.6H2.7z"/><path d="M3.5 3.9V2.7a1.5 1.5 0 0 1 3 0v1.2"/>',
+		pharmacy: '<path d="M5 2.1v5.8M2.1 5h5.8"/>',
+		health: '<circle cx="5" cy="5" r="3.6"/><path d="M5 3.2v3.6M3.2 5h3.6"/>',
+		school: '<path d="M1 3.9 5 1.8l4 2.1-4 2.1z"/><path d="M3.1 5.4v1.7c0 .7.9 1.2 1.9 1.2s1.9-.5 1.9-1.2V5.4"/>',
+		gym: '<path d="M2.1 5h5.8M2.1 3.1v3.8M7.9 3.1v3.8"/>',
+		coworking: '<rect x="1.4" y="2.2" width="7.2" height="4.6"/><path d="M3.8 8.6h2.4"/>',
+		bank: '<path d="M1 3.9 5 1.5l4 2.4z"/><path d="M2.1 4.4v3.2M5 4.4v3.2M7.9 4.4v3.2M1.2 8.5h7.6"/>',
+		town: '<circle cx="5" cy="5" r="2.4"/><path d="M5 1.2v1M5 7.8v1M1.2 5h1M7.8 5h1"/>',
+		other: '<circle cx="5" cy="5" r="1.8"/>',
+	};
+	function poiGlyphSvg(category) {
+		const path = POI_GLYPHS[category] || POI_GLYPHS.other;
+		return '<svg viewBox="0 0 10 10" aria-hidden="true">' + path + '</svg>';
+	}
+	function updateNearbyPois() {
+		const layer = $("#nearbyPois");
+		if (!layer) return;
+		const sel = nativeSelection;
+		const list = sel && Array.isArray(sel.nearbyPois) ? sel.nearbyPois.slice(0, 12) : [];
+		const show = !!state.view && state.activeView === "listing" && !!sel && list.length > 0 && state.pinsVisible !== false;
+		if (!show) {
+			layer.style.display = "none";
+			layer.setAttribute("aria-hidden", "true");
+			return;
+		}
+		const key = String(sel.slug || sel.id || "selection") + "|" + list.map((p) => [p.lng, p.lat, p.category, p.label || p.name || ""].join(",")).join(";");
+		if (state.nearbyPoiKey !== key) {
+			state.nearbyPoiKey = key;
+			layer.innerHTML = "";
+			state.nearbyPoiEls = [];
+			for (const poi of list) {
+				const anchor = lngLatToAnchor(poi.lng, poi.lat);
+				if (!anchor) continue;
+				const el = document.createElement("div");
+				el.className = "aw4-poi";
+				el.dataset.category = poi.category || "other";
+				el.setAttribute("aria-hidden", "true");
+				const icon = document.createElement("span");
+				icon.className = "aw4-poi-icon";
+				icon.innerHTML = poiGlyphSvg(poi.category || "other");
+				const label = document.createElement("span");
+				label.className = "aw4-poi-label";
+				label.textContent = poi.label || poi.name || poi.distance || "";
+				el.appendChild(icon);
+				el.appendChild(label);
+				layer.appendChild(el);
+				state.nearbyPoiEls.push({ el, anchor });
+			}
+		}
+		layer.style.display = "block";
+		layer.setAttribute("aria-hidden", "false");
+		const canvas = state.view.canvas;
+		const w = canvas.clientWidth || 1280, h = canvas.clientHeight || 800;
+		for (const p of state.nearbyPoiEls || []) {
+			const q = projectGroundPoint(p.anchor[0], 0.35, p.anchor[1], w, h);
+			const on = !q.behind && q.x >= -24 && q.x <= w + 24 && q.y >= -24 && q.y <= h + 24;
+			p.el.style.visibility = on ? "visible" : "hidden";
+			p.el.style.opacity = on ? "1" : "0";
+			p.el.style.transform = "translate3d(" + q.x.toFixed(1) + "px, " + q.y.toFixed(1) + "px, 0) translate(-50%, -50%)";
+		}
+	}
+	function hideOpeningCard() {
+		const card = $("#openingCard");
+		if (card) {
+			card.hidden = true;
+			card.innerHTML = "";
+			delete card.dataset.slug;
+		}
+		state.openingCardKey = null;
+	}
+	function buildOpeningCard(home) {
+		const card = $("#openingCard");
+		if (!card) return;
+		const btn = document.createElement("button");
+		btn.type = "button";
+		btn.className = "opening-card__btn";
+		btn.dataset.openingSlug = String(home.slug || "");
+		const pic = document.createElement("span");
+		pic.className = "opening-card__pic";
+		const img = document.createElement("img");
+		img.src = home.photo;
+		img.alt = home.photoAlt || home.title || home.slug || "";
+		img.decoding = "async";
+		img.loading = "eager";
+		pic.appendChild(img);
+		const body = document.createElement("span");
+		body.className = "opening-card__body";
+		const name = document.createElement("span");
+		name.className = "opening-card__name";
+		name.textContent = home.title || home.slug || "";
+		const price = document.createElement("span");
+		price.className = "opening-card__price";
+		price.textContent = home.priceLabel || "";
+		const when = document.createElement("span");
+		when.className = "opening-card__when";
+		when.textContent = home.updatedLabel || "";
+		body.appendChild(name);
+		if (home.priceLabel) body.appendChild(price);
+		if (home.updatedLabel) body.appendChild(when);
+		btn.appendChild(pic);
+		btn.appendChild(body);
+		card.innerHTML = "";
+		card.appendChild(btn);
+		card.dataset.slug = String(home.slug || "");
+		card.setAttribute("aria-label", [home.title, home.priceLabel, home.updatedLabel].filter(Boolean).join(" · "));
+	}
+	function updateOpeningCard(op) {
+		const card = $("#openingCard");
+		if (!card) return;
+		const ctl = state.openingCtl;
+		if (!ctl || !ctl.isActive()) { hideOpeningCard(); return; }
+		const o = op || ctl.getState(now(), state.hidden);
+		const homes = env && Array.isArray(env.openingHomes) ? env.openingHomes : [];
+		const idx = o && o.holdIndex != null ? o.holdIndex : null;
+		const home = idx != null ? homes[idx] : null;
+		if (!home) { card.hidden = true; return; }
+		const key = String(home.slug || "") + "|" + String(idx);
+		if (state.openingCardKey !== key) {
+			state.openingCardKey = key;
+			buildOpeningCard(home);
+		}
+		card.hidden = false;
+		if (!state.view) return;
+		const anchor = pinAnchorFromSpec(home);
+		const canvas = state.view.canvas;
+		const w = canvas.clientWidth || 1280, h = canvas.clientHeight || 800;
+		const cw = card.offsetWidth || 250, ch = card.offsetHeight || 84;
+		const q = anchor ? projectGroundPoint(anchor[0], 0.5, anchor[1], w, h) : { x: w * 0.5, y: h * 0.45, behind: false };
+		let left = q.x + 22;
+		if (left + cw > w - 8) left = q.x - cw - 22;
+		left = Math.max(8, Math.min(w - cw - 8, left));
+		const safeBottom = state.profile === "phone" ? 100 : 8;
+		let top = q.y - ch / 2;
+		top = Math.max(8, Math.min(h - ch - safeBottom, top));
+		card.style.transform = "translate3d(" + left.toFixed(1) + "px, " + top.toFixed(1) + "px, 0)";
+		card.dataset.screenX = q.x.toFixed(1);
+		card.dataset.screenY = q.y.toFixed(1);
 	}
 	function addOpeningPin(spec, kind, seen) {
 		const layer = $("#openingPins");
@@ -585,14 +759,14 @@ const OPENING_NATIVE = String.raw`
 		el.dataset.anchor = anchor[0].toFixed(2) + "," + anchor[1].toFixed(2);
 		el.style.opacity = "0";
 		el.style.visibility = "hidden";
-		el.innerHTML = '<span class="aw4-pin-stem"></span><span class="aw4-pin-dot"></span><span class="aw4-pin-num"></span><button type="button" class="aw4-pin-hit" tabindex="-1"></button>';
+		el.innerHTML = '<span class="aw4-pin-stem"></span><span class="aw4-pin-dot"></span><span class="aw4-pin-num"></span><span class="aw4-pin-label" hidden></span><button type="button" class="aw4-pin-hit" tabindex="-1"></button>';
 		if (spec.name || spec.slug) {
 			el.title = String(spec.name || spec.slug);
 			const hit = el.querySelector(".aw4-pin-hit");
 			if (hit) hit.setAttribute("aria-label", String(spec.name || spec.slug));
 		}
 		layer.appendChild(el);
-		state.openingPinList.push({ anchor, el, key, spec, numEl: el.querySelector(".aw4-pin-num") });
+		state.openingPinList.push({ anchor, el, key, spec, numEl: el.querySelector(".aw4-pin-num"), labelEl: el.querySelector(".aw4-pin-label"), labelText: "" });
 		state.openingPinEls.push({ el });
 	}
 	function initOpeningPins() {
@@ -627,6 +801,35 @@ const OPENING_NATIVE = String.raw`
 			areaGo.addEventListener("click", onGo);
 			nativeCleanups.push(() => { try { areaGo.removeEventListener("click", onGo); } catch (_) {} });
 		}
+		const card = $("#openingCard");
+		if (card && !card.dataset.wired) {
+			card.dataset.wired = "1";
+			let lastOpenAt = -1;
+			const openFromCard = (event) => {
+				if (lastOpenAt >= 0 && now() - lastOpenAt < 500) return;
+				const slug = card.dataset.slug || (event.target && event.target.closest && event.target.closest("[data-opening-slug]") && event.target.closest("[data-opening-slug]").dataset.openingSlug) || "";
+				if (!slug) return;
+				event.preventDefault();
+				event.stopPropagation();
+				lastOpenAt = now();
+				if (state.openingCtl && state.openingCtl.isActive()) stopOpening("card", { free: true });
+				hideOpeningCard();
+				ev("opening-card-open", { slug });
+			};
+			const onCardDown = (event) => {
+				if (event.button != null && event.button !== 0) return;
+				openFromCard(event);
+			};
+			const onCardClick = (event) => {
+				if (event.detail === 0) openFromCard(event);
+			};
+			card.addEventListener("pointerdown", onCardDown);
+			card.addEventListener("click", onCardClick);
+			nativeCleanups.push(() => {
+				try { card.removeEventListener("pointerdown", onCardDown); } catch (_) {}
+				try { card.removeEventListener("click", onCardClick); } catch (_) {}
+			});
+		}
 		const seen = new Set();
 		const supplied = env && Array.isArray(env.pins) ? env.pins : [];
 		for (const spec of supplied) addOpeningPin(spec, "listing", seen);
@@ -648,8 +851,7 @@ const OPENING_NATIVE = String.raw`
 		const rise = active && op ? Math.max(0, Math.min(1, op.pinProgress)) : 0;
 		const layer = $("#openingPins");
 		const pinList = state.openingPinList || [];
-		// After the opening the same pins stay as small dashed rings (approximate areas, never a
-		// rooftop point). They are the page's real published coordinates and are clickable.
+		// After the opening the real published pins stay as solid coral markers with labels by level.
 		const rest = !active && !!state.view && state.pinsVisible !== false && pinList.length > 0;
 		if (layer) {
 			layer.classList.toggle("show", rise > 0.001 || rest);
@@ -657,12 +859,17 @@ const OPENING_NATIVE = String.raw`
 		}
 		if (!pinList.length) return;
 		if ((rise <= 0.001 && !rest) || !state.view) {
-			for (const p of pinList) { if (p.el) { p.el.style.opacity = "0"; p.el.style.visibility = "hidden"; } }
+			for (const p of pinList) { if (p.el) { p.el.style.opacity = "0"; p.el.style.visibility = "hidden"; } if (p.labelEl) p.labelEl.hidden = true; }
 			return;
 		}
 		const canvas = state.view.canvas;
 		const w = canvas.clientWidth || 1280, h = canvas.clientHeight || 800;
 		const selSlug = nativeSelection && nativeSelection.slug ? String(nativeSelection.slug) : null;
+		const viewLevel = state.activeView || state.restView || "city";
+		const labelMode = viewLevel === "neighbourhood" ? "price" : viewLevel === "listing" ? "name-price" : "none";
+		const maxLabels = 8;
+		const maxLabelW = state.profile === "phone" ? 176 : 224;
+		const candidates = [];
 		for (const p of pinList) {
 			const isSel = !!selSlug && p.el.dataset.slug === selSlug;
 			if (p.sel !== isSel) { p.sel = isSel; p.el.classList.toggle("is-selected", isSel); }
@@ -677,7 +884,12 @@ const OPENING_NATIVE = String.raw`
 			const height = rest && isSel ? 0.5 : 0.2;
 			const q = projectGroundPoint(p.anchor[0], height, p.anchor[1], w, h);
 			const onScreen = !q.behind && q.x >= 0 && q.x <= w && q.y >= 0 && q.y <= h;
-			if (!onScreen) { p.el.style.opacity = "0"; p.el.style.visibility = "hidden"; continue; }
+			if (!onScreen) {
+				p.el.style.opacity = "0";
+				p.el.style.visibility = "hidden";
+				if (p.labelEl) p.labelEl.hidden = true;
+				continue;
+			}
 			const r = rest ? 1 : Math.max(0, Math.min(1, rise));
 			// A picked selection is represented by its numbered scene pin; the anchored selection
 			// pin (areaPin) takes the selected listing's place at every other view.
@@ -686,7 +898,62 @@ const OPENING_NATIVE = String.raw`
 			p.el.style.opacity = covered ? "0" : Math.min(1, r * 1.6).toFixed(3);
 			p.el.style.setProperty("--rise", r.toFixed(3));
 			p.el.style.transform = "translate3d(" + q.x.toFixed(1) + "px, " + q.y.toFixed(1) + "px, 0)";
+			if (p.labelEl) p.labelEl.hidden = true;
+			if (rest && !covered && pick <= 0 && labelMode !== "none") {
+				const name = String(p.spec.name || p.spec.slug || "");
+				const price = String(p.spec.priceLabel || "");
+				const text = labelMode === "price" ? price : (name + (price ? " · " + price : ""));
+				if (text) {
+					const stamp = p.spec.updatedAt ? Date.parse(String(p.spec.updatedAt)) : NaN;
+					candidates.push({ p, x: q.x, y: q.y, text, dist: Math.hypot(q.x - w / 2, q.y - h / 2), freshness: Number.isFinite(stamp) ? stamp : 0 });
+				}
+			}
 		}
+		if (!candidates.length) return;
+		candidates.sort((a, b) => (a.dist - b.dist) || (b.freshness - a.freshness));
+		const placedBoxes = [];
+		const intersects = (a, b) => a.x < b.x + b.w + 4 && a.x + a.w + 4 > b.x && a.y < b.y + b.h + 4 && a.y + a.h + 4 > b.y;
+		let placedCount = 0;
+		for (const c of candidates) {
+			const label = c.p.labelEl;
+			if (!label) continue;
+			if (placedCount >= maxLabels) { label.hidden = true; continue; }
+			const width = Math.min(maxLabelW, Math.max(42, Math.round(c.text.length * 5.8 + 20)));
+			const height = 20;
+			const offsets = [
+				[12, -30], [-width - 12, -30], [12, 10], [-width - 12, 10],
+				[-width / 2, -34], [-width / 2, 12], [12, -10], [-width - 12, -10],
+			];
+			let chosen = null;
+			for (const off of offsets) {
+				const dx = off[0], dy = off[1];
+				const box = { x: c.x + dx, y: c.y + dy, w: width, h: height };
+				if (box.x < 4 || box.y < 4 || box.x + box.w > w - 4 || box.y + box.h > h - 4) continue;
+				if (placedBoxes.some((b) => intersects(box, b))) continue;
+				chosen = { dx, dy, box };
+				break;
+			}
+			if (!chosen) { label.hidden = true; continue; }
+			if (c.p.labelText !== c.text) { c.p.labelText = c.text; label.textContent = c.text; }
+			label.hidden = false;
+			label.style.left = Math.round(chosen.dx) + "px";
+			label.style.top = Math.round(chosen.dy) + "px";
+			label.dataset.level = labelMode;
+			placedBoxes.push(chosen.box);
+			placedCount++;
+		}
+	}
+	function initOpeningInputGuards() {
+		if (state.openingInputGuards) return;
+		state.openingInputGuards = true;
+		const onOpeningKey = (event) => {
+			if (!state.openingCtl || !state.openingCtl.isActive()) return;
+			if (!event || event.defaultPrevented) return;
+			if (event.key === "Tab" || event.key === "Shift" || event.ctrlKey || event.metaKey || event.altKey) return;
+			stopOpening("key");
+		};
+		window.addEventListener("keydown", onOpeningKey, true);
+		nativeCleanups.push(() => { try { window.removeEventListener("keydown", onOpeningKey, true); } catch (_) {} });
 	}
 	function stopOpening(reason, opts = {}) {
 		const ctl = state.openingCtl;
@@ -695,6 +962,9 @@ const OPENING_NATIVE = String.raw`
 		if (res.pose && opts.applyPose !== false) state.pose = clampPose(res.pose);
 		openingEventsEmit(res.events);
 		if (opts.free !== false) setFreeView();
+		hideOpeningCard();
+		if (state.view) updateAreaPin();
+		requestRender();
 		return res;
 	}
 	function startOpeningFlight(opts = {}) {
@@ -708,19 +978,29 @@ const OPENING_NATIVE = String.raw`
 			if (env && env.opening === "off") return { started: false, reason: "opening-off" };
 			if (state.metrics.inputEvents > 0) return { started: false, reason: "input" };
 		}
+		const homes = env && Array.isArray(env.openingHomes) ? env.openingHomes.slice(0, 3) : [];
+		const stops = [];
+		for (const home of homes) {
+			if (!home) continue;
+			const anchor = pinAnchorFromSpec(home);
+			if (anchor) stops.push({ slug: home.slug, name: home.title, anchor });
+		}
 		if (opts.immediate || REDUCED_MOTION) {
 			const restView = resolveViewId(state.restView) || "city";
 			const ctl = createOpeningController({ profile: state.profile, restView, reducedMotion: true });
 			state.openingCtl = ctl;
 			const target = openingTargetPose(restView);
-			ctl.start({ shot: makeOpeningShot(state.profile, target, { restView }), restView, now: now() });
+			ctl.start({ shot: makeOpeningShot(state.profile, target, { restView, stops }), restView, now: now() });
 			state.pose = target;
+			hideOpeningCard();
+			updateOpeningPins();
+			updateNearbyPois();
 			return { started: false, reason: "immediate" };
 		}
 		const restView = resolveViewId(state.restView) || "city";
 		const target = openingTargetPose(restView);
 		const anchor = selectionAnchor(nativeSelection);
-		const shotOpts = { restView };
+		const shotOpts = { restView, stops };
 		if (restView === "listing" && anchor) { shotOpts.center = anchor; shotOpts.restTarget = anchor; }
 		const shot = makeOpeningShot(state.profile, target, shotOpts);
 		const ctl = createOpeningController({ profile: state.profile, restView, reducedMotion: REDUCED_MOTION });
@@ -730,14 +1010,16 @@ const OPENING_NATIVE = String.raw`
 		openingEventsEmit(res.events);
 		if (res.pose) state.pose = clampPose(res.pose);
 		state.heldView = null;
+		updateNearbyPois();
 		updateAreaPin();
+		updateOpeningCard();
 		requestRender();
-		return { started: !!res.active, durationS: shot.durationS, restView };
+		return { started: !!res.active, durationS: shot.durationS, restView, stopCount: stops.length };
 	}
 	function updateOpening(t) {
 		const ctl = state.openingCtl;
 		if (!ctl || !state.view) return;
-		if (!ctl.isActive()) return;
+		if (!ctl.isActive()) { hideOpeningCard(); return; }
 		const res = ctl.frame({
 			now: t, hidden: !!state.hidden,
 			priorityReady: prioritySceneryReady(),
@@ -749,6 +1031,7 @@ const OPENING_NATIVE = String.raw`
 		if (res.pose) state.pose = clampPose(res.pose);
 		if (res.held) {
 			state.heldView = state.restView;
+			updateOpeningCard(res.opening);
 			updateRetryNotice();
 			if (state.failedSectors && state.failedSectors.length) renderLoadError();
 			else showToast(state.language === "es" ? "Escenario cargando — se mantiene la vista más amplia" : "Scenery loading — holding the broader view");
@@ -758,6 +1041,7 @@ const OPENING_NATIVE = String.raw`
 		if (res.done) {
 			const op = ctl.getState(t, state.hidden);
 			if (op && op.restView) state.restView = resolveViewId(op.restView) || state.restView;
+			hideOpeningCard();
 			markActiveView(state.restView);
 			ev("view-change", { view: state.restView, mode: "opening-end" });
 			populateDashboard();
@@ -765,6 +1049,7 @@ const OPENING_NATIVE = String.raw`
 			syncAmbient();
 			return;
 		}
+		updateOpeningCard(res.opening || ctl.getState(t, state.hidden));
 		if (res.waiting) {
 			updateRetryNotice();
 			return;
@@ -778,6 +1063,7 @@ const OPENING_NATIVE = String.raw`
 		state.restView = resolveViewId(viewId) || state.restView;
 		state.heldView = null;
 		if (res.pose) state.pose = clampPose(res.pose);
+		hideOpeningCard();
 		requestRender();
 		return true;
 	}
@@ -790,6 +1076,7 @@ const OPENING_NATIVE = String.raw`
 			waitingForScenery: o.waitingForScenery, held: o.held, heldReason: o.heldReason,
 			interruptedBy: o.interruptedBy, pinProgress: o.pinProgress, pinsVisible: o.pinsVisible,
 			restView: o.restView, redirects: o.redirects, paused: o.paused, reducedMotion: o.reducedMotion,
+			holdIndex: o.holdIndex, holdSlug: o.holdSlug, holdProgress: o.holdProgress, stopCount: o.stopCount,
 		};
 	}
 `;
@@ -921,10 +1208,12 @@ function updateAreaPin() {
 	if (state.openingCtl && state.openingCtl.isActive()) {
 		if (pin) pin.style.opacity = "0";
 		updateOpeningPins();
+		updateNearbyPois();
 		reportSelectedPin(null);
 		return;
 	}
 	updateOpeningPins();
+	updateNearbyPois();
 	if (!pin) return;
 	const anchor = selectionAnchor(nativeSelection);
 	// The selected listing's pin is anchored in world space at its published lat/lng (through the
@@ -1080,7 +1369,7 @@ function updateAreaPin() {
 	body = replaceOnce(
 		body,
 		`\tsetupSections();\n\tinitWorker();\n\tpumpLoad();\n\t// first paint (sky + sea + horizon)\n\trenderFrame(now());`,
-		`\tsetupSections();\n\tinitWorker();\n\tpumpLoad();\n\tinitOpeningPins();\n\tstartOpeningFlight({ hasSeedCamera: !!seedCam });\n\t// first paint (sky + sea + horizon)\n\tif (!state.hidden) renderFrame(now());`,
+		`\tsetupSections();\n\tinitWorker();\n\tpumpLoad();\n\tinitOpeningPins();\n\tinitOpeningInputGuards();\n\tstartOpeningFlight({ hasSeedCamera: !!seedCam });\n\t// first paint (sky + sea + horizon)\n\tif (!state.hidden) renderFrame(now());`,
 		"boot opening start and hidden first-frame guard",
 	);
 	body = replaceOnce(
@@ -1118,8 +1407,14 @@ function updateAreaPin() {
 	body = replaceOnce(
 		body,
 		`function bindKeyboard() {\n\twindow.addEventListener("keydown", (e) => {\n\t\tif (e.defaultPrevented) return;`,
-		`function bindKeyboard() {\n\twindow.addEventListener("keydown", (e) => {\n\t\tif (e.defaultPrevented) return;\n\t\tconst activeEl = realDoc ? realDoc.activeElement : null;\n\t\tif (!root.contains(e.target) && !(activeEl && (activeEl === root || root.contains(activeEl)))) return;`,
+		`function bindKeyboard() {\n\twindow.addEventListener("keydown", (e) => {\n\t\tif (e.defaultPrevented) return;\n\t\tconst activeEl = realDoc ? realDoc.activeElement : null;\n\t\tconst tgtNode = e.target && typeof e.target === "object" && typeof e.target.nodeType === "number" ? e.target : null;\n\t\tif (!(tgtNode && root.contains(tgtNode)) && !(activeEl && (activeEl === root || root.contains(activeEl)))) return;`,
 		"keyboard focus scope guard",
+	);
+	body = replaceOnce(
+		body,
+		`\tcanvas.addEventListener("pointerdown", (e) => {\n\t\tlet mode = "pan";`,
+		`\tcanvas.addEventListener("pointerdown", (e) => {\n\t\tif (state.openingCtl && state.openingCtl.isActive()) stopOpening("pointer");\n\t\tlet mode = "pan";`,
+		"pointerdown opening guard before pointer filtering",
 	);
 
 	// Native UI copy + legacy dashboard branches stripped from the active path.

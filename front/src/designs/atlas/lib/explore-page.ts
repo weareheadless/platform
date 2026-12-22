@@ -29,6 +29,7 @@ import { renderListingDetail, type DetailStrings } from "./listing-detail-html";
 import { isWorldModelled } from "./world-coverage";
 import { inWorldExtent } from "./world-extent";
 import { buildExploreRail, type ExploreRail } from "./explore-rail";
+import { nearbyPois, type NearbyPoi } from "./explorer";
 import {
 	buildCompareHome,
 	compareStrings,
@@ -42,6 +43,7 @@ import {
 	formatNumber,
 	fxOf,
 	formatDate,
+	instant,
 	perSqm,
 	type Listing,
 	type Locale,
@@ -140,6 +142,24 @@ export type ExploreSubject = {
 	/** Coordinates exist but fall outside the packaged 3D region: no pin, no camera move. */
 	outsideWorld: boolean;
 };
+
+export type LatestHome = {
+	slug: string;
+	title: string;
+	detailHref: string;
+	exploreHref: string;
+	photo: string;
+	photoAlt: string | null;
+	priceLabel: string;
+	priceOnRequest: boolean;
+	updatedAt: string;
+	updatedLabel: string;
+	lat: number;
+	lng: number;
+	neighbourhood: string | null;
+};
+
+export type NearbyPoiView = NearbyPoi;
 
 export type ExploreRowView = {
 	slug: string;
@@ -267,7 +287,12 @@ export type ExploreView = {
 		fxLine: string;
 		fxRate: number | null;
 		fxBase: string;
-		worldListings: { slug: string; title: string; lat: number | null; lng: number | null; neighbourhood: string | null; hoodKey: string | null; state: string; priceLabel: string; outsideWorld: boolean }[];
+		worldListings: { slug: string; title: string; lat: number | null; lng: number | null; neighbourhood: string | null; hoodKey: string | null; state: string; priceLabel: string; outsideWorld: boolean; updatedAt: string | null }[];
+		/** Up to 3 most recently updated real listings with a cover photo and an in-world pin. */
+		latestHomes: LatestHome[];
+		latestLabels: { heading: string; updatedPrefix: string; priceOnRequest: string };
+		/** Real nearby POIs per listing (within 1.5 km, max 12), from the town's published POI layer. */
+		nearbyPois: Record<string, NearbyPoiView[]>;
 		rail: ExploreRail;
 		comparePicks: string[];
 		compareHomes: Record<string, CompareHome>;
@@ -865,6 +890,7 @@ export function buildExploreView(input: {
 		};
 	}
 
+	const priceOnRequestLabel = es ? "Precio bajo consulta" : "Price on request";
 	const worldListings = population.map((row) => {
 		const original = populationListings.get(row.slug);
 		const coords = row.location.coordinates;
@@ -881,10 +907,76 @@ export function buildExploreView(input: {
 			neighbourhood: row.neighbourhood,
 			hoodKey: row.neighbourhood,
 			state: row.price.state,
-			priceLabel: row.price.display ? (row.price.isFrom ? `${labels.from} ${row.price.display}` : row.price.display) : stateLabelFor(row.price.state, t),
+			priceLabel: row.price.display ? (row.price.isFrom ? `${labels.from} ${row.price.display}` : row.price.display) : priceOnRequestLabel,
 			outsideWorld: hasWorldCoords && !inWorldExtent(worldLng, worldLat),
+			updatedAt: original?.updatedAt ?? original?.lastActivityAt ?? original?.freshnessAsOf ?? original?.priceSheetDateMax ?? original?.priceSheetDate ?? null,
 		};
 	});
+
+	const latestLabels = {
+		heading: es ? "Últimas casas" : "Latest homes",
+		updatedPrefix: es ? "Actualizado" : "Updated",
+		priceOnRequest: priceOnRequestLabel,
+	};
+	const latestCandidates: { home: LatestHome; stamp: number }[] = [];
+	for (const listing of worldListings) {
+		if (listing.outsideWorld || typeof listing.lat !== "number" || typeof listing.lng !== "number") continue;
+		const original = populationListings.get(listing.slug);
+		const home = homeSubjects[listing.slug];
+		const detail = details[listing.slug];
+		if (!original || !home || !detail) continue;
+		// A cover photo is required: the cover media must itself be addressable (src or the
+		// engine's stored meta.storageKey) and resolve to a real URL. Detail photos resolve
+		// stored keys, so they are the authoritative source for the cover photo.
+		const cover = original.cover;
+		const coverUsable = Boolean(cover && (cover.src || cover.meta?.storageKey));
+		const photo = coverUsable ? detail.photos[0]?.src ?? home.photo ?? mediaSrc(cover, origin) : null;
+		if (!photo) continue;
+		// Real observed/updated date only; never invent freshness for a row without one.
+		const rawDate = original.updatedAt ?? original.lastActivityAt ?? original.freshnessAsOf ?? original.priceSheetDateMax ?? original.priceSheetDate;
+		const stamp = instant(rawDate);
+		const dateText = rawDate ? formatDate(rawDate, locale) : "";
+		if (stamp === null || !dateText) continue;
+		// Only a current published ask is a price; a withdrawn/expired or unpriced row is
+		// honestly "Price on request".
+		const hasAsk = original.priceFrom !== null && original.freshness !== "expired" && original.freshness !== "unknown" && Boolean(home.priceDisplay) && home.priceDisplay !== home.priceStateLabel;
+		const priceOnRequest = !hasAsk;
+		const priceLabel = hasAsk ? home.priceDisplay : latestLabels.priceOnRequest;
+		latestCandidates.push({
+			stamp,
+			home: {
+				slug: home.slug,
+				title: home.title,
+				detailHref: home.detailHref,
+				exploreHref: home.exploreHref,
+				photo,
+				photoAlt: detail.photos[0]?.alt ?? cover?.alt ?? home.title,
+				priceLabel,
+				priceOnRequest,
+				updatedAt: rawDate!,
+				updatedLabel: `${latestLabels.updatedPrefix} ${dateText}`,
+				lat: listing.lat,
+				lng: listing.lng,
+				neighbourhood: home.neighbourhood,
+			},
+		});
+	}
+	const latestHomes: LatestHome[] = latestCandidates
+		.sort((a, b) => b.stamp - a.stamp || a.home.slug.localeCompare(b.home.slug))
+		.slice(0, 3)
+		.map((entry) => entry.home);
+
+	// Real nearby places per listing from the town's published POI layer (<=1.5 km, max 12).
+	// Without a POI layer every list is empty and the world overlay shows nothing.
+	const nearbyBySlug: Record<string, NearbyPoiView[]> = {};
+	for (const row of population) {
+		const original = populationListings.get(row.slug);
+		const lat = row.location.coordinates?.lat ?? original?.lat ?? null;
+		const lng = row.location.coordinates?.lng ?? original?.lng ?? null;
+		if (typeof lat !== "number" || typeof lng !== "number" || !Number.isFinite(lat) || !Number.isFinite(lng)) continue;
+		const list = nearbyPois(bundle, { lat, lng, townSlug: original?.townSlug ?? row.townSlug }, locale, 12, 1500);
+		if (list.length) nearbyBySlug[row.slug] = list;
+	}
 
 	const strings = {
 		filters: t.listings.filters,
@@ -971,6 +1063,9 @@ export function buildExploreView(input: {
 		fxRate: fxFresh ? modelView.fx.mxnPerUsd : null,
 		fxBase: modelView.fx.base ?? "USD",
 		worldListings,
+		latestHomes,
+		latestLabels,
+		nearbyPois: nearbyBySlug,
 		rail,
 		comparePicks,
 		compareHomes,

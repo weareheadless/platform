@@ -94,7 +94,10 @@ type Payload = {
 	fxLine: string;
 	fxRate: number | null;
 	fxBase: string;
-	worldListings: { slug: string; title: string; lat: number | null; lng: number | null; neighbourhood: string | null; hoodKey: string | null; state: string; priceLabel: string; outsideWorld: boolean }[];
+	worldListings: { slug: string; title: string; lat: number | null; lng: number | null; neighbourhood: string | null; hoodKey: string | null; state: string; priceLabel: string; outsideWorld: boolean; updatedAt: string | null }[];
+	latestHomes: LatestHomePayload[];
+	latestLabels: { heading: string; updatedPrefix: string; priceOnRequest: string };
+	nearbyPois: Record<string, NearbyPoiPayload[]>;
 	rail: ExploreRail;
 	comparePicks: string[];
 	compareHomes: Record<string, CompareHome>;
@@ -129,10 +132,45 @@ type WorldSelection = {
 	precisionNote?: string;
 	href?: string;
 	priceLabel?: string;
+	nearbyPois?: NearbyPoiPayload[];
 };
 type WorldState = { status?: string; fallbackReason?: string | null; opening?: unknown };
 type WorldEvent = { type: string; [key: string]: unknown };
-type WorldPin = { id: string; slug: string; name: string; lng: number; lat: number };
+type LatestHomePayload = {
+	slug: string;
+	title: string;
+	detailHref: string;
+	exploreHref: string;
+	photo: string;
+	photoAlt: string | null;
+	priceLabel: string;
+	priceOnRequest: boolean;
+	updatedAt: string;
+	updatedLabel: string;
+	lat: number;
+	lng: number;
+	neighbourhood: string | null;
+};
+type NearbyPoiPayload = {
+	lng: number;
+	lat: number;
+	name: string | null;
+	category: string;
+	meters: number;
+	distance: string;
+	label: string;
+};
+type WorldPin = { id: string; slug: string; name: string; lng: number; lat: number; priceLabel?: string; updatedAt?: string | null };
+type OpeningHome = {
+	slug: string;
+	title: string;
+	photo: string;
+	photoAlt: string | null;
+	priceLabel: string;
+	updatedLabel: string;
+	lng: number;
+	lat: number;
+};
 type WorldHandle = {
 	ready?: Promise<WorldState | unknown>;
 	start?: () => Promise<unknown>;
@@ -321,6 +359,7 @@ export function initExplore() {
 			href: home.detailHref,
 			// The popup prints a price only when the listing has a starting ask.
 			priceLabel: home.available ? home.priceDisplay : undefined,
+			nearbyPois: (payload.nearbyPois[home.slug] ?? []).slice(0, 12),
 		};
 	}
 	function worldViewFor(slug: string | null): (typeof WORLD_VIEW)[number] {
@@ -734,8 +773,21 @@ export function initExplore() {
 	 * band above the half sheet. The pin itself stays the runtime's per-frame GPS anchor; this
 	 * only chooses the camera pose before the sheet covers the lower half.
 	 */
+	function openingRunning(): boolean {
+		if (root.classList.contains("is-opening")) return true;
+		try {
+			const op = world?.getOpening?.() as { active?: boolean } | null | undefined;
+			return !!op?.active;
+		} catch {
+			return false;
+		}
+	}
 	function focusPhoneSelection(slug: string, options: { animate?: boolean } = {}): boolean {
 		if (!world || !root.classList.contains("is-world-live") || !isNarrowPhone()) return false;
+		// While the opening is still flying, a selection is a destination change: let the
+		// runtime's focusNativeSelection redirect the continuous shot. Restoring a fitted
+		// camera pose here would interrupt the opening instead of redirecting it.
+		if (openingRunning()) return false;
 		const home = payload.homes[slug] ?? null;
 		const wp = home && !home.outsideWorld ? worldPointFor(home) : null;
 		const selection = selectionFor(slug);
@@ -2079,7 +2131,7 @@ export function initExplore() {
 		box.querySelector<HTMLElement>("[data-lb-close]")?.focus({ preventScroll: true });
 	}
 
-	function applySelection(slug: string | null, options: { push?: boolean; fromPop?: boolean; restore?: Pose | null; revealRow?: boolean; revealDetail?: boolean } = {}) {
+	function applySelection(slug: string | null, options: { push?: boolean; fromPop?: boolean; restore?: Pose | null; revealRow?: boolean; revealDetail?: boolean; keepCamera?: boolean } = {}) {
 		const valid = slug && payload.homes[slug] ? slug : null;
 		const previousSlug = currentSlug;
 		const changed = valid !== currentSlug;
@@ -2150,6 +2202,9 @@ export function initExplore() {
 			if (home?.outsideWorld) {
 				// Outside the packaged region: no pin and no camera move (never clamp to a corner).
 				try { world.update?.({ selection: null }); } catch { /* world owns selection */ }
+			} else if (options.keepCamera) {
+				// A card tapped during the opening keeps the camera where the user stopped it.
+				try { world.update?.({ selection: selectionFor(valid), frameSelection: false }); } catch { /* world owns selection */ }
 			} else if (narrowPhone && valid && !options.restore && changed && !options.fromPop) {
 				// Opening a home from the phone world/sheet: remember the peek pose so closing
 				// the detail returns to it, then frame the pin in the visible half above the sheet.
@@ -2270,10 +2325,25 @@ export function initExplore() {
 		} else if (event.type === "opening-start") {
 			root.dataset.opening = "running";
 			root.classList.add("is-opening");
+			// The opening is the stage: on a narrow phone the sheet rests at peek until the
+			// flight lands on the city view (it stays at peek after the opening ends too).
+			if (isNarrowPhone() && !currentSlug && !compareViewActive()) applySheetSnap("peek", { persist: false });
 		} else if (event.type === "opening-end") {
 			root.dataset.opening = "done";
 			root.classList.remove("is-opening");
+			// Finish the city view with the narrow-phone sheet at peek.
+			if (isNarrowPhone() && !currentSlug && !compareViewActive()) applySheetSnap("peek", { persist: false });
 			fitNarrowSelectedInHalf();
+		} else if (event.type === "opening-card-open") {
+			// Tapping a floating latest-home card stops the opening (runtime already interrupted)
+			// and opens that listing's detail without moving the camera from the current pose.
+			const slug = typeof event.slug === "string" ? event.slug : null;
+			if (slug && payload.homes[slug]) {
+				if (slug !== currentSlug) applySelection(slug, { push: true, revealRow: true, keepCamera: true });
+				revealDetail({ focus: true });
+			}
+		} else if (event.type === "opening-stop") {
+			if (typeof event.slug === "string") root.dataset.openingStop = event.slug;
 		} else if (event.type === "opening-phase") {
 			if (typeof event.phase === "string") root.dataset.openingPhase = event.phase;
 		} else if (event.type === "opening-redirect") {
@@ -2406,7 +2476,25 @@ export function initExplore() {
 			const realPins: WorldPin[] = payload.worldListings
 				.filter((listing) => !listing.outsideWorld)
 				.filter((listing): listing is typeof listing & { lat: number; lng: number } => typeof listing.lat === "number" && Number.isFinite(listing.lat) && typeof listing.lng === "number" && Number.isFinite(listing.lng))
-				.map((listing) => ({ id: listing.slug, slug: listing.slug, name: listing.title, lng: listing.lng, lat: listing.lat }));
+				.map((listing) => ({
+					id: listing.slug,
+					slug: listing.slug,
+					name: listing.title,
+					lng: listing.lng,
+					lat: listing.lat,
+					priceLabel: listing.priceLabel,
+					updatedAt: listing.updatedAt,
+				}));
+			const openingHomes: OpeningHome[] = (payload.latestHomes ?? []).slice(0, 3).map((home) => ({
+				slug: home.slug,
+				title: home.title,
+				photo: home.photo,
+				photoAlt: home.photoAlt,
+				priceLabel: home.priceLabel,
+				updatedLabel: home.updatedLabel,
+				lng: home.lng,
+				lat: home.lat,
+			}));
 			const mountOptions: Record<string, unknown> = {
 				assetBase,
 				locale: payload.locale,
@@ -2415,6 +2503,7 @@ export function initExplore() {
 				selection: selectionFor(mountSlug),
 				opening: "auto",
 				pins: realPins,
+				openingHomes,
 				reducedMotion: window.matchMedia("(prefers-reduced-motion: reduce)").matches,
 				autoStart: true,
 				onEvent: handleWorldEvent,
