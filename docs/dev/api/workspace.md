@@ -38,13 +38,29 @@ never fails a preview.
 **Review host.** A held review is served from its own short-lived origin (the `<label>` host
 described in [preview-review-host](../preview-review-host.md)) by the production build of its
 staged commit. The review host has one input, the staged build: the workspace fetches the commit,
-verifies its tree, builds it once per tree and serves the built Worker natively. Content is never
-frozen, restored or selected by review id for a preview; the generated engine reads the site's
-live published EmDash content through the gateway content route (`POST
+verifies its tree, builds it once per tree and serves the built Worker natively. The staging
+action triggers the build once in the background via `POST /review-stage` (`retry: true` clears a
+recorded failure); a view asks with `retry: false`, never blocks on a build, and reads the
+finished build or the static polling/error state. A lockfile matching the tenant's existing
+install reuses its `node_modules` through a linked layout, and a changed lockfile caches one
+install per lockfile digest, so review builds no longer add a gigabyte to each snapshot. A build
+or runtime failure is persisted beside the cache and reported once without retrying. Runtime
+start is serialised per review revision, so concurrent polls never start or kill a second
+runtime. Content is never frozen, restored or selected by review id for a preview; the generated
+engine reads the site's live published EmDash content through the gateway content route (`POST
 /api/internal/site-content`, `WH_PLATFORM_CONTENT_URL`, with the front's declared `content-v1` or
 `content-v2` contract), the same database the live site reads. Engine-owned media falls back to
 the site's live origin by original path. Do not edit JavaScript, HTML or CSS to carry a review
 credential, and do not substitute `/live` for a held review.
+
+**Working-copy preview.** The workspace opens on the signed live working copy
+(`/c/:customerId/site/:siteId/live/:token?path=…`), not on a review; a review is opened through its
+own link `/c/:customerId/preview/:proposalId?r=<reviewId>`. The live capability is a signed
+`live` token scoped to customer, site and expiry; the proxy rewrites root-relative references under
+the capability path and talks to the tenant's `/live` dev server. A publish operation keeps the
+working-copy preview visible while the release runs and refreshes it after success, so the
+preview never reverts to the pre-change live site. See
+[preview-review-host](../preview-review-host.md).
 
 In an earlier implementation the workspace mounted paths under its API and the dashboard moved
 them again under the change's asset URL. In a sandboxed Chromium replay of legacy HTML, an
@@ -92,10 +108,13 @@ to the same review asset service, all five images decoded and were visible on sc
 
 When the role is `coordinator` and the sandbox provider is `cloudflare`, the same paths forward
 the site role's routes into the tenant's container unchanged (`app.py:856`): `GET/HEAD /preview`,
-`GET /working-copy`, `POST /prepare`, `POST /render`, `GET/HEAD /preview/{identity}/{route}`,
-`GET/HEAD /live` and `/live/{route}`, `POST /d1/refresh`, `GET /revision/{identity}/files`, and
-`GET`/`POST /revision/{identity}/review-content`. A local host mounts the real site half instead,
-so forwarding and the local implementation never coexist.
+`GET /working-copy`, `POST /prepare`, `POST /review-stage`, `POST /render`,
+`GET/HEAD /preview/{identity}/{route}`, `GET/HEAD /review-root/{identity}/{route}`, `GET/HEAD
+/live` and `/live/{route}`, `POST /d1/refresh`, `GET /revision/{identity}/files`, and `GET`/`POST
+/revision/{identity}/review-content`. `POST /review-stage` answers `202` immediately and wakes a
+sleeping sandbox under the wake lock; proxy paths that are neither `/live` nor `/preview` are
+refused locally rather than treated as a live fallback. A local host mounts the real site half
+instead, so forwarding and the local implementation never coexist.
 
 ### Site (checkout, revisions, preview)
 
@@ -104,7 +123,9 @@ so forwarding and the local implementation never coexist.
 | `GET` | `/working-copy` | The checkout's diff, an approximating patch, and the current revision identity. `app.py:1119` |
 | `GET` | `/preview` | Preview state: what is prepared and what is being served. `app.py:1145` |
 | `POST` | `/prepare` | Build a revision from the working copy and serve it. `app.py:1155` |
+| `POST` | `/review-stage` | Trigger the staged commit's snapshot, production build and preview runtime once in the background; returns `202` with `{accepted, identity, state, started}` and accepts `retry` (default `true`). `app.py:1316` |
 | `GET` | `/preview/{identity}/{route}` | One route of a prepared revision, from the revision's own server, with the dev chrome removed and the preview marker injected. Live content is read through the gateway content route, never a frozen snapshot. `app.py:1431` |
+| `GET/HEAD` | `/review-root/{identity}/{route}` | The held review's production build served natively and read-only. `Accept: application/json` on a building/failed page returns the state object (`state`, `title`, `message`, `refresh`) for same-URL polling instead of a document; a missing build triggers the background build once. `app.py:1546` |
 | `GET` | `/revision/{identity}/files` | The reviewed tree; a release stages exactly the files this returns. `app.py:1223` |
 | `GET` `POST` | `/revision/{identity}/review-content` | Read or write the held-review content record beside the revision's snapshot (approval/restore machinery; previews never read or restore it). `app.py:1281`, `:1313` |
 | `POST` | `/d1/refresh` | Re-import the worker-hosted site's D1 snapshot into the container's preview; `409` when the site is not worker-hosted. `app.py:1408` |

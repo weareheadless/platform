@@ -1,23 +1,57 @@
 import Link from "next/link";
-import { buyDomainAction, checkDomainAction, connectDomainAction, deleteSiteAction, disconnectDomainAction, manageBillingAction, searchDomainAction, subscribeAction } from "@/app/c/[customerId]/opportunities/site-actions";
+import {
+  buyDomainAction,
+  checkDomainAction,
+  connectDomainAction,
+  deleteSiteAction,
+  disconnectDomainAction,
+  manageBillingAction,
+  searchDomainAction,
+  subscribeAction,
+} from "@/app/c/[customerId]/opportunities/site-actions";
 import { ActionButton } from "@/components/action-button";
 import { RefreshWhile } from "@/components/refresh-while";
 import { planPrice } from "@/components/plan-note";
+import { PublishProgress } from "@/components/publish-progress";
 import { SiteFrame } from "@/components/site-frame";
-import { WorkspaceStarting, type StartPhase } from "@/components/workspace-starting";
+import {
+  WorkspaceStarting,
+  type StartPhase,
+} from "@/components/workspace-starting";
 import { isWorking, WebmasterChat } from "@/components/webmaster-chat";
-import { CopyTextButton, DeleteConfirmationForm, DisconnectDomainFlow, NativeSurface, SurfaceTrigger, WorkspaceSurfaces } from "@/components/workspace-surfaces";
+import {
+  CopyTextButton,
+  DeleteConfirmationForm,
+  DisconnectDomainFlow,
+  NativeSurface,
+  SurfaceTrigger,
+  WorkspaceSurfaces,
+} from "@/components/workspace-surfaces";
 import { WorkspaceToolbar } from "@/components/workspace-toolbar";
 import { isPaying, type Subscription } from "@/lib/billing";
 import { rollbackReleaseAction } from "@/app/c/[customerId]/preview/actions";
 import { preparePreviewAction } from "@/lib/sandbox-actions";
 import { PREPARING_PREVIEW_NOTICE } from "@/lib/change-view";
-import { currentReviewForChange, pendingPreviewProblem, pendingReviewBlock } from "@/lib/site-reviews";
-import { activePublishOperationForSite, latestPublishOperationFor, latestPublishOperationForReview } from "@/lib/publish-operations";
-import { latestRelease, previousRelease, rollbackTargetProblem } from "@/lib/site-release";
-import { frameToken } from "@/lib/preview-frame-token";
+import {
+  currentReviewForChange,
+  pendingPreviewProblem,
+  pendingReviewBlock,
+} from "@/lib/site-reviews";
+import {
+  activePublishOperationForSite,
+  latestPublishOperationFor,
+  latestPublishOperationForReview,
+} from "@/lib/publish-operations";
+import {
+  latestRelease,
+  previousRelease,
+  rollbackTargetProblem,
+} from "@/lib/site-release";
+import { liveToken } from "@/lib/preview-frame-token";
+import { buildPublishProgress } from "@/lib/publish-progress";
+import { isContainerPublishSite } from "@/lib/publish-grants";
 import { stateNote } from "@/lib/preview-revision";
-import { readPreviewState, readSandbox, readSiteAgent } from "@/lib/site-agent-api";
+import { readSandbox, readSiteAgent } from "@/lib/site-agent-api";
 import { lastChange } from "@/lib/site-history";
 import { latestReview, reviewPress } from "@/lib/site-review";
 import { undoHistoryAction } from "@/app/c/[customerId]/site/[siteId]/history/actions";
@@ -30,10 +64,20 @@ import type { SnapshotRow } from "@/lib/snapshots";
 import type { StoredMessage } from "@/lib/webmaster";
 import type { DomainCheck } from "@platform/sites";
 
-const date = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString("en", { day: "numeric", month: "long", year: "numeric" }) : "");
+const date = (iso: string | null) =>
+  iso
+    ? new Date(iso).toLocaleDateString("en", {
+        day: "numeric",
+        month: "long",
+        year: "numeric",
+      })
+    : "";
 const domainPrice = (amount: number, currency: string) => {
   try {
-    return new Intl.NumberFormat("en", { style: "currency", currency: currency.toUpperCase() }).format(amount);
+    return new Intl.NumberFormat("en", {
+      style: "currency",
+      currency: currency.toUpperCase(),
+    }).format(amount);
   } catch {
     return `${amount.toFixed(2)} ${currency}`;
   }
@@ -84,7 +128,9 @@ export async function Workspace({
      leaves no line, which is what lets this ship before the coordinator states the field. */
   const agent = await readSiteAgent(database, site.id).catch(() => null);
   const sandbox = agent ? await readSandbox(agent).catch(() => null) : null;
-  const live = site.code_repo ? await latestRelease(database, site.id).catch(() => null) : null;
+  const live = site.code_repo
+    ? await latestRelease(database, site.id).catch(() => null)
+    : null;
   /* One review per site, chosen once. A source change and a content change live in different
      tables, and reading them separately is what once let the window draw one while the press
      published another — or a change belonging to a different site under the same customer. A
@@ -92,7 +138,14 @@ export async function Workspace({
      editor shows the live site and the publish confirmation, not a preview gate. */
   const latest = await latestReview(database, site.id).catch(() => null);
   const chosen =
-    latest && !(latest.kind === "code" && live?.state === "succeeded" && live.proposalId === latest.id) ? latest : null;
+    latest &&
+    !(
+      latest.kind === "code" &&
+      live?.state === "succeeded" &&
+      live.proposalId === latest.id
+    )
+      ? latest
+      : null;
   /* The content half of the review this window draws: the digest stored with that review record.
      It is public (it names bytes the review renders, not a credential) and it is in the frame URL
      and the iframe's key, so content that changed under an unchanged source identity gets its own
@@ -106,22 +159,33 @@ export async function Workspace({
           identity: chosen.proposal.revision?.identity ?? null,
         }).catch(() => null)
       : chosen?.kind === "pending"
-        ? await currentReviewForChange(database, site.id, { changeId: chosen.id }).catch(() => null)
+        ? await currentReviewForChange(database, site.id, {
+            changeId: chosen.id,
+          }).catch(() => null)
         : null;
   const operation = storedReview
-    ? await latestPublishOperationForReview(database, storedReview.id).catch(() => null)
+    ? await latestPublishOperationForReview(database, storedReview.id).catch(
+        () => null,
+      )
     : chosen
       ? await latestPublishOperationFor(
           database,
-          chosen.kind === "pending" ? { changeId: chosen.id } : { proposalId: chosen.id },
+          chosen.kind === "pending"
+            ? { changeId: chosen.id }
+            : { proposalId: chosen.id },
         ).catch(() => null)
       : null;
   const publishFailed = Boolean(
-    storedReview?.status === "failed" && operation && (operation.status === "failed" || operation.status === "partial"),
+    storedReview?.status === "failed" &&
+    operation &&
+    (operation.status === "failed" || operation.status === "partial"),
   );
   /* A rollback operation has no review or proposal link, so the site's active operation is what
      keeps the toolbar refreshing until it finishes. */
-  const activeOperation = await activePublishOperationForSite(database, site.id).catch(() => null);
+  const activeOperation = await activePublishOperationForSite(
+    database,
+    site.id,
+  ).catch(() => null);
   /* A stored review a newer freeze replaced is not shown as the site's current review: its window
      would be rejected by the frame with 409 and its press publishes nothing. Treat it as no active
      review (the live site stays) instead. A legacy change with no stored review row is unchanged. */
@@ -130,12 +194,21 @@ export async function Workspace({
   const waitingForRevision =
     review?.kind === "code" &&
     review.proposal.status === "proposed" &&
-    !(storedReview && (storedReview.status === "failed" || storedReview.status === "ready")) &&
-    (review.proposal.revision?.state === "preparing" || storedReview?.status === "preparing");
+    !(
+      storedReview &&
+      (storedReview.status === "failed" || storedReview.status === "ready")
+    ) &&
+    (review.proposal.revision?.state === "preparing" ||
+      storedReview?.status === "preparing");
   const approvalProblem = waitingForRevision
     ? PREPARING_PREVIEW_NOTICE
     : chosen?.kind === "pending"
-      ? pendingReviewBlock(storedReview, chosen.change, hostedRepo, publishFailed)
+      ? pendingReviewBlock(
+          storedReview,
+          chosen.change,
+          hostedRepo,
+          publishFailed,
+        )
       : null;
   const previewProblem = waitingForRevision
     ? PREPARING_PREVIEW_NOTICE
@@ -143,9 +216,14 @@ export async function Workspace({
       ? pendingPreviewProblem(storedReview, hostedRepo, publishFailed)
       : null;
   const operationBusy = Boolean(
-    activeOperation || (operation && (operation.status === "queued" || operation.status === "running")),
+    activeOperation ||
+    (operation &&
+      (operation.status === "queued" || operation.status === "running")),
   );
-  const operationStopped = Boolean(operation && (operation.status === "failed" || operation.status === "partial"));
+  const operationStopped = Boolean(
+    operation &&
+    (operation.status === "failed" || operation.status === "partial"),
+  );
   const operationNotice = operationBusy
     ? chosen?.kind === "pending"
       ? "Publishing content now. The result will land here and in the conversation when it finishes."
@@ -154,48 +232,69 @@ export async function Workspace({
       ? operation.error
       : null;
   const displayProblem = previewProblem ?? approvalProblem ?? operationNotice;
+  const containerPublish = agent
+    ? await isContainerPublishSite(database, site).catch(() => false)
+    : false;
+  const progressView = buildPublishProgress({
+    containerPublish,
+    release: live,
+    operation,
+    activeOperation,
+    siteUrl: site.url ?? "",
+  });
+  const progressNow = Date.now();
+  const progress = progressView ? (
+    <PublishProgress view={progressView} now={progressNow} />
+  ) : null;
   const frameReviewId =
-    review && storedReview && storedReview.status !== "superseded" && (storedReview.status !== "failed" || publishFailed)
+    review &&
+    storedReview &&
+    storedReview.status !== "superseded" &&
+    (storedReview.status !== "failed" || publishFailed)
       ? storedReview.id
-      : null;
-  const preparedRevision =
-    review?.kind === "code"
-      ? (review.proposal.revision?.identity ?? null)
-      : review?.kind === "pending"
-        ? (storedReview?.source?.identity ?? null)
-        : null;
-  /* The frame is sandboxed, and a sandboxed document sends no cookies: it carries a signed
-     capability for this one change and its exact stored review instead of the session. See
-     lib/preview-frame-token.ts. A review that cannot be drawn does not take the window over; the
-     live site stays. */
-  const preview =
-    review?.drawable && !previewProblem
-      ? {
-          /* Three identities, kept apart: what the conversation is doing, which prepared change the
-             frame draws, and the credential that lets it in. The revision here is the change itself —
-             its row and when it was prepared — so a re-minted token or a new message never moves the
-             window; only a different prepared change does. */
-          revision: `${review.id}:${review.created_at}`,
-          /* The workspace's own revision identity, which the frame's document carries too: the window
-             and a picture the assistant took of the same URL name one revision between them. */
-          preparedRevision,
-          src: `/c/${customerId}/preview/${review.id}/frame?k=${encodeURIComponent(
-            await frameToken(customerId, review.id, frameReviewId),
-          )}${frameReviewId ? `&r=${encodeURIComponent(frameReviewId)}` : ""}`,
-          label: `${site.url.replace(/^https?:\/\//, "")}`,
-        }
       : null;
   const revision = review?.kind === "code" ? review.proposal.revision : null;
   const previewNote = stateNote(revision);
+  /* The design window is the site's own dev server on its working copy, never a review build:
+     an edit is the next reload and a held review is shown on its own page. The frame is sandboxed
+     and sends no cookies, so its URL carries a short-lived capability for this site's working
+     copy; the rewrite route keeps every asset under the same prefix. */
+  const preview = agent
+    ? {
+        kind: "working" as const,
+        /* A new change or a publish is a new document; a re-minted token or a chat step is not. */
+        revision: review
+          ? `working:${review.id}:${review.created_at}`
+          : `working:${site.id}:${version}`,
+        preparedRevision: null,
+        src: `/c/${encodeURIComponent(customerId)}/site/${encodeURIComponent(site.id)}/live/${encodeURIComponent(
+          await liveToken(customerId, site.id),
+        )}`,
+        label: `${site.url.replace(/^https?:\/\//, "")}`,
+      }
+    : null;
+  /* A review opens on its own page, when the owner chooses to look at it. */
+  const reviewPath = review
+    ? `/c/${encodeURIComponent(customerId)}/preview/${encodeURIComponent(review.id)}${
+        storedReview && storedReview.status === "ready"
+          ? `?r=${encodeURIComponent(storedReview.id)}`
+          : ""
+      }`
+    : null;
   /* The press, beside the window it belongs to: the same review the frame and the "Open preview"
      link were built from, bound to the exact stored review, so what is offered is exactly what is
      on screen. Nothing here publishes on its own; each button is a form that runs only when it is
      pressed. */
   /* The press carries the current ready review's id, never a failed or superseded one, so every
      stage, publish and approve form names the exact review it is showing. */
-  const pressReviewId = review && storedReview?.status === "ready" ? storedReview.id : null;
+  const pressReviewId =
+    review && storedReview?.status === "ready" ? storedReview.id : null;
   const press =
-    approvalProblem || previewProblem || operationBusy || operationStopped || storedReview?.status === "publishing"
+    approvalProblem ||
+    previewProblem ||
+    operationBusy ||
+    operationStopped ||
+    storedReview?.status === "publishing"
       ? null
       : reviewPress(review, pressReviewId);
   const previous =
@@ -204,22 +303,23 @@ export async function Workspace({
       : null;
   /* Offer a rollback only for a verified earlier release on this site's provider path, and never
      while another publish is active or a rollback is already being built. */
-  const back = previous && !rollbackTargetProblem(site, previous) ? previous : null;
+  const back =
+    previous && !rollbackTargetProblem(site, previous) ? previous : null;
   /* The design window is always a preview; rollback sits beside it, with the history behind it.
      The most recent change is offered as one click, whichever turn made it. */
-  const last = site.provider !== "emdash" ? await lastChange(database, site.id).catch(() => null) : null;
-  /* What the window has to say before it can show the change: the workspace itself waking, or the
-     change's preview being built. Read from the workspace on the load, so the panel is about the
-     real state and not a guess from the proposal's own row. */
-  const previewState = agent && preview ? await readPreviewState(agent) : null;
+  const last =
+    site.provider !== "emdash"
+      ? await lastChange(database, site.id).catch(() => null)
+      : null;
+  /* What the window has to say before it can show the site: the workspace itself waking. A
+     review build is never prepared from this window; it is built at stage time and shown on its
+     own page. */
   const startPhase: StartPhase | null =
     sandbox?.state === "failed"
       ? "failed"
       : sandbox && (sandbox.state === "absent" || sandbox.state === "starting")
         ? "workspace"
-        : preview && revision?.identity && previewState?.identity === revision.identity && previewState.state !== "prepared"
-          ? "preview"
-          : null;
+        : null;
   const placeholder = startPhase ? (
     <WorkspaceStarting
       phase={startPhase}
@@ -239,8 +339,14 @@ export async function Workspace({
       : null;
   /* Rollback sits beside the window, together with the press and the preview link in one toolbar. */
   const rollback = back ? (
-    <form action={rollbackReleaseAction.bind(null, customerId, site.id, back.id)}>
-      <button className="workspaceToolbarButton" type="submit" title="Put the release before this one back">
+    <form
+      action={rollbackReleaseAction.bind(null, customerId, site.id, back.id)}
+    >
+      <button
+        className="workspaceToolbarButton"
+        type="submit"
+        title="Put the release before this one back"
+      >
         Roll back
       </button>
     </form>
@@ -253,9 +359,17 @@ export async function Workspace({
     return (
       <section className="workspace">
         <h1 className="sr-only">Website editor</h1>
-        {operationBusy ? <RefreshWhile ms={5000} /> : null}
-        {refused ? <p className="notice" role="status">{refused}</p> : null}
-        {displayProblem ? <p className="notice" role="status">{displayProblem}</p> : null}
+        {operationBusy ? <RefreshWhile ms={2000} /> : null}
+        {refused ? (
+          <p className="notice" role="status">
+            {refused}
+          </p>
+        ) : null}
+        {displayProblem ? (
+          <p className="notice" role="status">
+            {displayProblem}
+          </p>
+        ) : null}
         {liveNotice ? (
           <p className="notice" role="status">
             {liveNotice.text}
@@ -269,7 +383,11 @@ export async function Workspace({
             ) : null}
           </p>
         ) : null}
-        {previewNote ? <p className="notice" role="status">{previewNote}</p> : null}
+        {previewNote ? (
+          <p className="notice" role="status">
+            {previewNote}
+          </p>
+        ) : null}
         <WorkspaceSurfaces
           site={
             <SiteFrame
@@ -277,30 +395,51 @@ export async function Workspace({
               version={version}
               working={working}
               preview={preview}
-              placeholder={placeholder} loadingAllowed={startPhase !== "failed"}
+              placeholder={placeholder}
+              progress={progress}
+              loadingAllowed={startPhase !== "failed"}
               actions={
                 <WorkspaceToolbar
                   customerId={customerId}
                   siteId={site.id}
                   press={press}
-                  previewSrc={preview?.src ?? null}
+                  previewSrc={reviewPath}
                   rollback={rollback}
                   before={
                     <>
                       {last ? (
-                        <form action={undoHistoryAction.bind(null, customerId, site.id, last.ids.join(","))}>
-                          <button className="workspaceToolbarButton" type="submit" title="Put back what the last change changed">
+                        <form
+                          action={undoHistoryAction.bind(
+                            null,
+                            customerId,
+                            site.id,
+                            last.ids.join(","),
+                          )}
+                        >
+                          <button
+                            className="workspaceToolbarButton"
+                            type="submit"
+                            title="Put back what the last change changed"
+                          >
                             Undo last change
                           </button>
                         </form>
                       ) : null}
-                      <a className="workspaceToolbarButton" href={`/c/${customerId}/site/${site.id}/history`}>
+                      <a
+                        className="workspaceToolbarButton"
+                        href={`/c/${customerId}/site/${site.id}/history`}
+                      >
                         History
                       </a>
                     </>
                   }
                   after={
-                    <a className="workspaceToolbarButton" href={site.url} target="_blank" rel="noreferrer">
+                    <a
+                      className="workspaceToolbarButton"
+                      href={site.url}
+                      target="_blank"
+                      rel="noreferrer"
+                    >
                       Live site ↗
                     </a>
                   }
@@ -308,84 +447,176 @@ export async function Workspace({
               }
             />
           }
-          conversation={<WebmasterChat customerId={customerId} site={site} messages={messages} snapshots={snapshots} sandbox={sandbox} />}
+          conversation={
+            <WebmasterChat
+              customerId={customerId}
+              site={site}
+              messages={messages}
+              snapshots={snapshots}
+              sandbox={sandbox}
+            />
+          }
           dialogs={<></>}
         />
       </section>
     );
   }
-  const domainState = paying && site.domain_id && site.domain_status !== "active" ? await refreshSiteDomain(await db(), site).catch(() => null) : null;
-  const purchase = paying ? await readDomainPurchase(await db(), site.id).catch(() => null) : null;
+  const domainState =
+    paying && site.domain_id && site.domain_status !== "active"
+      ? await refreshSiteDomain(await db(), site).catch(() => null)
+      : null;
+  const purchase = paying
+    ? await readDomainPurchase(await db(), site.id).catch(() => null)
+    : null;
   const status = domainState?.status ?? site.domain_status;
   const inFlight =
-    purchase && (purchase.status === "registering" || purchase.status === "registered" || (purchase.status === "pending" && purchase.stripe_subscription_id)) ? purchase : null;
-  const boughtHere = purchase && purchase.status !== "failed" && site.domain === purchase.domain_name ? purchase : null;
+    purchase &&
+    (purchase.status === "registering" ||
+      purchase.status === "registered" ||
+      (purchase.status === "pending" && purchase.stripe_subscription_id))
+      ? purchase
+      : null;
+  const boughtHere =
+    purchase &&
+    purchase.status !== "failed" &&
+    site.domain === purchase.domain_name
+      ? purchase
+      : null;
   const reconnect =
     paying && !site.domain
-      ? purchase && (purchase.status === "connected" || purchase.status === "registered")
+      ? purchase &&
+        (purchase.status === "connected" || purchase.status === "registered")
         ? purchase
         : await readOwnedDomain(await db(), site.id).catch(() => null)
       : null;
-  const availableOptions = (domainResults ?? []).filter((option) => option.available && option.pricing);
+  const availableOptions = (domainResults ?? []).filter(
+    (option) => option.available && option.pricing,
+  );
   const domainId = "site-domain-sheet";
   const deleteId = "delete-site-confirmation";
   const deleteName = site.name ?? site.id;
   const failure =
     purchase?.status === "failed" ? (
       <div className="workspaceSurfaceDanger">
-        <p><strong>Registration failed: {purchase.domain_name}</strong></p>
+        <p>
+          <strong>Registration failed: {purchase.domain_name}</strong>
+        </p>
         <p>{purchase.error}</p>
-        <p className="muted small">You&apos;ve been charged. Your site stays online at its current address. We won&apos;t retry this on our own.</p>
+        <p className="muted small">
+          You&apos;ve been charged. Your site stays online at its current
+          address. We won&apos;t retry this on our own.
+        </p>
       </div>
     ) : null;
 
   const domainContent = (
     <>
-      {domainError ? <p className="workspaceSurfaceError" role="alert">{domainError}</p> : null}
+      {domainError ? (
+        <p className="workspaceSurfaceError" role="alert">
+          {domainError}
+        </p>
+      ) : null}
       {paying ? (
         <>
           {status === "active" ? (
             <section className="workspaceSurfaceSection">
               <h3>Connected</h3>
-              <p>Your site is live at <a href={`https://${site.domain}`} target="_blank" rel="noreferrer">{site.domain}</a>. Its weareheadless address sends visitors there.</p>
+              <p>
+                Your site is live at{" "}
+                <a
+                  href={`https://${site.domain}`}
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  {site.domain}
+                </a>
+                . Its weareheadless address sends visitors there.
+              </p>
               {failure}
             </section>
           ) : boughtHere ? (
             <section className="workspaceSurfaceSection">
-              <h3>{status === "failed" ? "Couldn’t connect" : "Connecting your domain"}</h3>
-              <p><strong>{site.domain}</strong> is registered. We&apos;re pointing it at your site automatically.</p>
-              {boughtHere.note ? <p className="muted small">{boughtHere.note}</p> : null}
-              <p className="muted small">Your site stays online at its current address while this completes.</p>
-              <ActionButton action={checkDomainAction.bind(null, customerId, site.id)} label="Check connection" busy="Checking…" />
+              <h3>
+                {status === "failed"
+                  ? "Couldn’t connect"
+                  : "Connecting your domain"}
+              </h3>
+              <p>
+                <strong>{site.domain}</strong> is registered. We&apos;re
+                pointing it at your site automatically.
+              </p>
+              {boughtHere.note ? (
+                <p className="muted small">{boughtHere.note}</p>
+              ) : null}
+              <p className="muted small">
+                Your site stays online at its current address while this
+                completes.
+              </p>
+              <ActionButton
+                action={checkDomainAction.bind(null, customerId, site.id)}
+                label="Check connection"
+                busy="Checking…"
+              />
             </section>
           ) : site.domain ? (
             <section className="workspaceSurfaceSection">
               <h3>Connect {site.domain}</h3>
-              <p>At the company where you bought this domain, add the DNS record{(domainState?.records.length ?? 1) > 1 ? "s" : ""} below.</p>
+              <p>
+                At the company where you bought this domain, add the DNS record
+                {(domainState?.records.length ?? 1) > 1 ? "s" : ""} below.
+              </p>
               <ul className="workspaceDnsRecords">
                 {(domainState?.records ?? []).map((record) => (
                   <li key={`${record.type}${record.name}`}>
                     <span className="dns-type">{record.type}</span>
-                    <span>Type</span><code>{record.type}</code>
-                    <span>Name</span><code>{record.name}</code>
-                    <span>Value</span><code>{record.value}</code>
-                    <CopyTextButton value={record.value} label={`${record.type} record value`} />
+                    <span>Type</span>
+                    <code>{record.type}</code>
+                    <span>Name</span>
+                    <code>{record.name}</code>
+                    <span>Value</span>
+                    <code>{record.value}</code>
+                    <CopyTextButton
+                      value={record.value}
+                      label={`${record.type} record value`}
+                    />
                     <span className="muted small">{record.why}</span>
                   </li>
                 ))}
               </ul>
-              {domainState?.problems.length ? <p className="muted small">{domainState.problems.join(" ")}</p> : null}
-              <p className="muted small">DNS can take a few minutes, sometimes up to a day. Your current site address remains online in the meantime.</p>
-              <ActionButton action={checkDomainAction.bind(null, customerId, site.id)} label="Check DNS" busy="Checking…" />
+              {domainState?.problems.length ? (
+                <p className="muted small">{domainState.problems.join(" ")}</p>
+              ) : null}
+              <p className="muted small">
+                DNS can take a few minutes, sometimes up to a day. Your current
+                site address remains online in the meantime.
+              </p>
+              <ActionButton
+                action={checkDomainAction.bind(null, customerId, site.id)}
+                label="Check DNS"
+                busy="Checking…"
+              />
               {failure}
             </section>
           ) : inFlight ? (
             <section className="workspaceSurfaceSection">
               <h3>Registering {inFlight.domain_name}</h3>
-              <p>Payment is recorded; registration is still in progress. Payment success and a working domain are separate steps.</p>
-              {inFlight.registration_state ? <p className="muted small">Status: {inFlight.registration_state}.</p> : null}
-              {inFlight.note ? <p className="muted small">{inFlight.note}</p> : null}
-              <ActionButton action={checkDomainAction.bind(null, customerId, site.id)} label="Check status" busy="Checking…" />
+              <p>
+                Payment is recorded; registration is still in progress. Payment
+                success and a working domain are separate steps.
+              </p>
+              {inFlight.registration_state ? (
+                <p className="muted small">
+                  Status: {inFlight.registration_state}.
+                </p>
+              ) : null}
+              {inFlight.note ? (
+                <p className="muted small">{inFlight.note}</p>
+              ) : null}
+              <ActionButton
+                action={checkDomainAction.bind(null, customerId, site.id)}
+                label="Check status"
+                busy="Checking…"
+              />
             </section>
           ) : (
             <>
@@ -393,67 +624,181 @@ export async function Workspace({
               {reconnect ? (
                 <section className="workspaceSurfaceSection">
                   <h3>Reconnect {reconnect.domain_name}</h3>
-                  <p className="muted small">This domain is registered and paid for, but isn&apos;t connected to the site right now.</p>
-                  <form action={connectDomainAction.bind(null, customerId, site.id)} className="domain-form">
-                    <input type="hidden" name="domain" value={reconnect.domain_name} />
-                    <button className="btn btn-small" type="submit">Reconnect existing domain</button>
+                  <p className="muted small">
+                    This domain is registered and paid for, but isn&apos;t
+                    connected to the site right now.
+                  </p>
+                  <form
+                    action={connectDomainAction.bind(null, customerId, site.id)}
+                    className="domain-form"
+                  >
+                    <input
+                      type="hidden"
+                      name="domain"
+                      value={reconnect.domain_name}
+                    />
+                    <button className="btn btn-small" type="submit">
+                      Reconnect existing domain
+                    </button>
                   </form>
                 </section>
               ) : null}
               <section className="workspaceSurfaceSection">
                 <h3>Connect a domain you own</h3>
-                <form action={connectDomainAction.bind(null, customerId, site.id)} className="workspaceDomainForm">
-                  <label className="workspaceDomainLabel"><span>Your domain</span><input name="domain" placeholder="www.yourbusiness.com" autoComplete="url" required /></label>
-                  <button className="btn btn-small" type="submit">Connect domain</button>
+                <form
+                  action={connectDomainAction.bind(null, customerId, site.id)}
+                  className="workspaceDomainForm"
+                >
+                  <label className="workspaceDomainLabel">
+                    <span>Your domain</span>
+                    <input
+                      name="domain"
+                      placeholder="www.yourbusiness.com"
+                      autoComplete="url"
+                      required
+                    />
+                  </label>
+                  <button className="btn btn-small" type="submit">
+                    Connect domain
+                  </button>
                 </form>
               </section>
               <section className="workspaceSurfaceSection">
                 <h3>Find a domain</h3>
-                <form action={searchDomainAction.bind(null, customerId, site.id)} className="workspaceDomainForm">
-                  <label className="workspaceDomainLabel"><span>Search a name</span><input name="q" placeholder="yourbusiness" autoComplete="off" required defaultValue={domainSearch ?? ""} /></label>
-                  <button className="btn btn-small" type="submit">Search available domains</button>
+                <form
+                  action={searchDomainAction.bind(null, customerId, site.id)}
+                  className="workspaceDomainForm"
+                >
+                  <label className="workspaceDomainLabel">
+                    <span>Search a name</span>
+                    <input
+                      name="q"
+                      placeholder="yourbusiness"
+                      autoComplete="off"
+                      required
+                      defaultValue={domainSearch ?? ""}
+                    />
+                  </label>
+                  <button className="btn btn-small" type="submit">
+                    Search available domains
+                  </button>
                 </form>
-                {domainSearch ? domainResults === null ? (
-                  <p className="muted small" role="status">Couldn&apos;t search right now. Try again in a moment.</p>
-                ) : availableOptions.length ? (
-                  <form action={buyDomainAction.bind(null, customerId, site.id)} className="workspaceDomainForm">
-                    <p>Available results for <strong>{domainSearch}</strong>. Review the annual price before continuing to secure checkout.</p>
-                    <ul className="workspaceDomainResults">
-                      {availableOptions.map((option) => (
-                        <li key={option.name}>
-                          <strong>{option.name}</strong>
-                          <span>{domainPrice(option.pricing!.ownerPrice, option.pricing!.currency)} / year</span>
-                          <button className="btn btn-small" type="submit" name="domain" value={option.name}>Review purchase</button>
-                        </li>
-                      ))}
-                    </ul>
-                    <label className="domain-terms">
-                      <input type="checkbox" name="agree" value="yes" required />
-                      <span>I agree to the <a href="https://www.cloudflare.com/domain-registration-agreement/" target="_blank" rel="noreferrer">domain registration terms</a>.</span>
-                    </label>
-                  </form>
-                ) : <p className="muted small">No domains available for that name. Try another word.</p> : null}
+                {domainSearch ? (
+                  domainResults === null ? (
+                    <p className="muted small" role="status">
+                      Couldn&apos;t search right now. Try again in a moment.
+                    </p>
+                  ) : availableOptions.length ? (
+                    <form
+                      action={buyDomainAction.bind(null, customerId, site.id)}
+                      className="workspaceDomainForm"
+                    >
+                      <p>
+                        Available results for <strong>{domainSearch}</strong>.
+                        Review the annual price before continuing to secure
+                        checkout.
+                      </p>
+                      <ul className="workspaceDomainResults">
+                        {availableOptions.map((option) => (
+                          <li key={option.name}>
+                            <strong>{option.name}</strong>
+                            <span>
+                              {domainPrice(
+                                option.pricing!.ownerPrice,
+                                option.pricing!.currency,
+                              )}{" "}
+                              / year
+                            </span>
+                            <button
+                              className="btn btn-small"
+                              type="submit"
+                              name="domain"
+                              value={option.name}
+                            >
+                              Review purchase
+                            </button>
+                          </li>
+                        ))}
+                      </ul>
+                      <label className="domain-terms">
+                        <input
+                          type="checkbox"
+                          name="agree"
+                          value="yes"
+                          required
+                        />
+                        <span>
+                          I agree to the{" "}
+                          <a
+                            href="https://www.cloudflare.com/domain-registration-agreement/"
+                            target="_blank"
+                            rel="noreferrer"
+                          >
+                            domain registration terms
+                          </a>
+                          .
+                        </span>
+                      </label>
+                    </form>
+                  ) : (
+                    <p className="muted small">
+                      No domains available for that name. Try another word.
+                    </p>
+                  )
+                ) : null}
               </section>
             </>
           )}
           {site.domain ? (
             <section className="workspaceSurfaceSection">
               <h3>Disconnect domain</h3>
-              <p className="muted small">Visitors can use the site&apos;s weareheadless address again. Disconnecting doesn&apos;t cancel domain registration or billing.</p>
-              <DisconnectDomainFlow domainId={domainId} domainName={site.domain} action={disconnectDomainAction.bind(null, customerId, site.id)} />
+              <p className="muted small">
+                Visitors can use the site&apos;s weareheadless address again.
+                Disconnecting doesn&apos;t cancel domain registration or
+                billing.
+              </p>
+              <DisconnectDomainFlow
+                domainId={domainId}
+                domainName={site.domain}
+                action={disconnectDomainAction.bind(null, customerId, site.id)}
+              />
             </section>
           ) : null}
           <section className="workspaceSurfaceSection">
-            <p className="muted small">Plan active{subscription!.cancel_at_period_end ? ` until ${date(subscription!.current_period_end)}` : subscription!.current_period_end ? `; renews ${date(subscription!.current_period_end)}` : ""}.</p>
-            <ActionButton action={manageBillingAction.bind(null, customerId, site.id)} label="Manage billing" busy="Opening…" variant="quiet" />
+            <p className="muted small">
+              Plan active
+              {subscription!.cancel_at_period_end
+                ? ` until ${date(subscription!.current_period_end)}`
+                : subscription!.current_period_end
+                  ? `; renews ${date(subscription!.current_period_end)}`
+                  : ""}
+              .
+            </p>
+            <ActionButton
+              action={manageBillingAction.bind(null, customerId, site.id)}
+              label="Manage billing"
+              busy="Opening…"
+              variant="quiet"
+            />
           </section>
         </>
       ) : (
         <section className="workspaceSurfaceSection">
           <h3>Your site stays online</h3>
-          <p>Your site is online at its weareheadless address, and you can change it as much as you like.</p>
-          <p className="muted">A plan is only needed to use your own domain{price ? ` (${price})` : ""}. The checkout shows the actual plan and billing terms before you confirm.</p>
-          <ActionButton action={subscribeAction.bind(null, customerId, site.id)} label="Review plan" busy="Opening secure checkout…" />
+          <p>
+            Your site is online at its weareheadless address, and you can change
+            it as much as you like.
+          </p>
+          <p className="muted">
+            A plan is only needed to use your own domain
+            {price ? ` (${price})` : ""}. The checkout shows the actual plan and
+            billing terms before you confirm.
+          </p>
+          <ActionButton
+            action={subscribeAction.bind(null, customerId, site.id)}
+            label="Review plan"
+            busy="Opening secure checkout…"
+          />
         </section>
       )}
     </>
@@ -461,19 +806,48 @@ export async function Workspace({
 
   const deleteContent = (
     <>
-      {deleteNotice === "plan" ? <p className="workspaceSurfaceError" role="alert">This site has an active plan. Cancel it first, then you can delete the site.</p> : null}
-      {deleteNotice === "name" ? <p className="workspaceSurfaceError" role="alert">The name didn&apos;t match, so nothing was deleted.</p> : null}
-      <p className="workspaceSurfaceDanger"><strong>{deleteName}</strong> and its pages and photos will be permanently removed. This cannot be undone.</p>
-      <DeleteConfirmationForm action={deleteSiteAction.bind(null, customerId, site.id)} siteName={deleteName} />
+      {deleteNotice === "plan" ? (
+        <p className="workspaceSurfaceError" role="alert">
+          This site has an active plan. Cancel it first, then you can delete the
+          site.
+        </p>
+      ) : null}
+      {deleteNotice === "name" ? (
+        <p className="workspaceSurfaceError" role="alert">
+          The name didn&apos;t match, so nothing was deleted.
+        </p>
+      ) : null}
+      <p className="workspaceSurfaceDanger">
+        <strong>{deleteName}</strong> and its pages and photos will be
+        permanently removed. This cannot be undone.
+      </p>
+      <DeleteConfirmationForm
+        action={deleteSiteAction.bind(null, customerId, site.id)}
+        siteName={deleteName}
+      />
     </>
   );
 
   const dialogs = (
     <>
-      <NativeSurface id={domainId} title="Domain" description={site.domain ? `Current address: ${site.domain}` : "Connect a domain you own or find one to register."} initiallyOpen={domainOpen}>
+      <NativeSurface
+        id={domainId}
+        title="Domain"
+        description={
+          site.domain
+            ? `Current address: ${site.domain}`
+            : "Connect a domain you own or find one to register."
+        }
+        initiallyOpen={domainOpen}
+      >
         {domainContent}
       </NativeSurface>
-      <NativeSurface id={deleteId} title={`Delete ${deleteName}`} kind="confirm" initiallyOpen={deleteNotice === "plan" || deleteNotice === "name"}>
+      <NativeSurface
+        id={deleteId}
+        title={`Delete ${deleteName}`}
+        kind="confirm"
+        initiallyOpen={deleteNotice === "plan" || deleteNotice === "name"}
+      >
         {deleteContent}
       </NativeSurface>
     </>
@@ -482,11 +856,27 @@ export async function Workspace({
   return (
     <section className="workspace">
       <h1 className="sr-only">Website editor</h1>
-      {operationBusy ? <RefreshWhile ms={5000} /> : null}
-      {notice === "done" ? <p className="notice">Your plan is active. Connecting your domain is the next step.</p> : null}
-      {notice === "cancelled" ? <p className="notice">Checkout was cancelled. Your site stays online for free.</p> : null}
-      {refused ? <p className="notice" role="status">{refused}</p> : null}
-      {displayProblem ? <p className="notice" role="status">{displayProblem}</p> : null}
+      {operationBusy ? <RefreshWhile ms={2000} /> : null}
+      {notice === "done" ? (
+        <p className="notice">
+          Your plan is active. Connecting your domain is the next step.
+        </p>
+      ) : null}
+      {notice === "cancelled" ? (
+        <p className="notice">
+          Checkout was cancelled. Your site stays online for free.
+        </p>
+      ) : null}
+      {refused ? (
+        <p className="notice" role="status">
+          {refused}
+        </p>
+      ) : null}
+      {displayProblem ? (
+        <p className="notice" role="status">
+          {displayProblem}
+        </p>
+      ) : null}
       {liveNotice ? (
         <p className="notice" role="status">
           {liveNotice.text}
@@ -500,28 +890,63 @@ export async function Workspace({
           ) : null}
         </p>
       ) : null}
-      {previewNote ? <p className="notice" role="status">{previewNote}</p> : null}
+      {previewNote ? (
+        <p className="notice" role="status">
+          {previewNote}
+        </p>
+      ) : null}
       <WorkspaceSurfaces
-        site={<SiteFrame url={site.url} version={version} working={working} preview={preview} placeholder={placeholder} loadingAllowed={startPhase !== "failed"} actions={
-          <WorkspaceToolbar
-            customerId={customerId}
-            siteId={site.id}
-            press={press}
-            previewSrc={preview?.src ?? null}
-            rollback={rollback}
-            after={
-              <>
-                <SurfaceTrigger target={domainId} className="workspaceToolbarButton">{site.domain || (paying ? "Domain settings" : "Domain")}</SurfaceTrigger>
-                <details className="workspaceOptions">
-                  <summary aria-label="Site options">Site options</summary>
-                  <Link href={`/c/${customerId}/site/${site.id}/settings`} className="workspaceToolbarButton">Site settings</Link>
-                  <SurfaceTrigger target={deleteId} destructive>Delete site…</SurfaceTrigger>
-                </details>
-              </>
+        site={
+          <SiteFrame
+            url={site.url}
+            version={version}
+            working={working}
+            preview={preview}
+            placeholder={placeholder}
+            progress={progress}
+            loadingAllowed={startPhase !== "failed"}
+            actions={
+              <WorkspaceToolbar
+                customerId={customerId}
+                siteId={site.id}
+                press={press}
+                previewSrc={reviewPath}
+                rollback={rollback}
+                after={
+                  <>
+                    <SurfaceTrigger
+                      target={domainId}
+                      className="workspaceToolbarButton"
+                    >
+                      {site.domain || (paying ? "Domain settings" : "Domain")}
+                    </SurfaceTrigger>
+                    <details className="workspaceOptions">
+                      <summary aria-label="Site options">Site options</summary>
+                      <Link
+                        href={`/c/${customerId}/site/${site.id}/settings`}
+                        className="workspaceToolbarButton"
+                      >
+                        Site settings
+                      </Link>
+                      <SurfaceTrigger target={deleteId} destructive>
+                        Delete site…
+                      </SurfaceTrigger>
+                    </details>
+                  </>
+                }
+              />
             }
           />
-        } />}
-        conversation={<WebmasterChat customerId={customerId} site={site} messages={messages} snapshots={snapshots} sandbox={sandbox} />}
+        }
+        conversation={
+          <WebmasterChat
+            customerId={customerId}
+            site={site}
+            messages={messages}
+            snapshots={snapshots}
+            sandbox={sandbox}
+          />
+        }
         dialogs={dialogs}
       />
     </section>

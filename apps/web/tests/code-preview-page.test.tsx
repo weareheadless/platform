@@ -280,7 +280,7 @@ describe("the proposal page", () => {
 
     const running = renderToStaticMarkup(await loading());
     expect(running).toContain("Publishing now. The result will land here and in the conversation when it finishes.");
-    expect(running).toContain('data-refresh-while="5000"');
+    expect(running).toContain('data-refresh-while="2000"');
     expect(running).not.toContain("See it live");
 
     await database
@@ -326,7 +326,7 @@ describe("the proposal page", () => {
       });
 
     const running = renderToStaticMarkup(await loading());
-    expect(running).toContain('data-refresh-while="5000"');
+    expect(running).toContain('data-refresh-while="2000"');
     expect(running).toContain("Publishing now. The result will land here and in the conversation when it finishes.");
 
     await database

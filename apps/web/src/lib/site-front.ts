@@ -254,7 +254,34 @@ export type SiteFrontDependencies = {
   /** The account token for the site bucket's R2 REST metadata/release writes. */
   account: CloudflareAccount;
   fetcher?: typeof fetch;
+  /**
+   * Real progress transitions for the grant's release row. The route performing the store and
+   * install reports upload and swap where they actually happen; a missing callback leaves the
+   * container's own reports in charge and never changes the accepted artifact.
+   */
+  onProgress?: (event: {
+    grantId: string;
+    step: "upload" | "swap";
+    status: "running" | "succeeded" | "failed";
+    detail?: string | null;
+  }) => Promise<void> | void;
 };
+
+async function reportProgress(
+  deps: SiteFrontDependencies,
+  event: {
+    grantId: string;
+    step: "upload" | "swap";
+    status: "running" | "succeeded" | "failed";
+    detail?: string | null;
+  },
+): Promise<void> {
+  try {
+    await deps.onProgress?.(event);
+  } catch {
+    // Progress is informational; the granted artifact and its result are the authority.
+  }
+}
 
 export type SiteFrontResult = {
   ok: true;
@@ -346,6 +373,10 @@ export async function acceptSiteFront(deps: SiteFrontDependencies, raw: unknown)
       fetcher,
     );
   }
+  await reportProgress(deps, { grantId: grant.id, step: "upload", status: "succeeded" });
+  if (!grant.dryRun) {
+    await reportProgress(deps, { grantId: grant.id, step: "swap", status: "running" });
+  }
   const installed = await installFront({
     store,
     cf: deps.cf,
@@ -356,6 +387,7 @@ export async function acceptSiteFront(deps: SiteFrontDependencies, raw: unknown)
   });
   if (!grant.dryRun) {
     await writeState(deps.account, bucket, packaged.version, fetcher);
+    await reportProgress(deps, { grantId: grant.id, step: "swap", status: "succeeded" });
   }
   return {
     ok: true,

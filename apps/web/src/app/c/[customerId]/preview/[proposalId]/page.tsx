@@ -1,5 +1,6 @@
 import { notFound } from "next/navigation";
 
+import { PublishProgress } from "@/components/publish-progress";
 import { RefreshWhile } from "@/components/refresh-while";
 import { requireAccess } from "@/lib/auth";
 import { readChange } from "@/lib/change-view";
@@ -15,7 +16,8 @@ import { currentReviewForChange, linkedReview, type SiteReview } from "@/lib/sit
 import { readSiteById } from "@/lib/sites";
 import { previousRelease, refreshRelease, releaseOfProposal, rollbackTargetProblem } from "@/lib/site-release";
 import { activePublishOperationForSite, canRetryOperation, latestPublishOperationFor, latestPublishOperationForReview } from "@/lib/publish-operations";
-import { siteHosting } from "@/lib/publish-grants";
+import { isContainerPublishSite, siteHosting } from "@/lib/publish-grants";
+import { buildPublishProgress } from "@/lib/publish-progress";
 
 import { approvePendingAction, discardPendingAction, refreshPreviewDataAction, releaseProposalAction, retryPublishAction, rollbackReleaseAction, stageRevisionAction } from "../actions";
 import "../preview.css";
@@ -163,6 +165,15 @@ export default async function PreviewPage({
       : null;
   if (previous && (previous.sha === release?.sha || rollbackTargetProblem(site, previous))) previous = null;
 
+  const containerPublish = await isContainerPublishSite(database, site).catch(() => false);
+  const progressView = buildPublishProgress({
+    containerPublish,
+    release,
+    operation,
+    activeOperation: activeSiteOperation,
+    siteUrl: site.url ?? "",
+  });
+  const progressNow = Date.now();
   const pending = change.kind === "pending";
   const open = change.status === "pending";
   const applied = change.status === "applied";
@@ -218,7 +229,7 @@ export default async function PreviewPage({
   return (
     <main className="pv">
       {!superseded && (operationBusy || (release && release.state !== "succeeded" && release.state !== "failed")) ? (
-        <RefreshWhile ms={5000} />
+        <RefreshWhile ms={2000} />
       ) : null}
       <header className="pv-head">
         <span className="pv-badge">{badge}</span>
@@ -245,6 +256,8 @@ export default async function PreviewPage({
                   : "This is your site's working copy, drawn on the page it serves today. Nothing on your site has changed: the edit is in the code and goes live only when a release is built from it."}
         </p>
       </header>
+
+      {progressView ? <PublishProgress view={progressView} now={progressNow} /> : null}
 
       {refreshed === "1" ? (
         <p className="pv-miss" role="status">

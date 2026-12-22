@@ -5,8 +5,12 @@ import { assetPrefix } from "@/lib/preview-assets";
 import { db } from "@/lib/db";
 import { frameAllowed } from "@/lib/preview-frame-token";
 import { prepareReviewHost } from "@/lib/review-host";
-import { readSiteAgent, workspaceCall } from "@/lib/site-agent-api";
-import { linkedReview, reviewRefForChange, type SiteReview } from "@/lib/site-reviews";
+import { readSiteAgent, type SiteAgent } from "@/lib/site-agent-api";
+import {
+  linkedReview,
+  reviewRefForChange,
+  type SiteReview,
+} from "@/lib/site-reviews";
 import { encodeRoute, splitRoute } from "@/lib/preview-route";
 import { readSiteById, type SiteRow } from "@/lib/sites";
 import { APPROXIMATION_LABEL } from "@/lib/preview-revision";
@@ -36,7 +40,12 @@ import { APPROXIMATION_LABEL } from "@/lib/preview-revision";
  * page pretending to be a preview, but a plain statement and where to see the change itself.
  */
 function undrawable(title: string): string {
-  const safe = title.replace(/[<>&]/g, (char) => ({ "<": "&lt;", ">": "&gt;", "&": "&amp;" })[char] ?? char).slice(0, 300);
+  const safe = title
+    .replace(
+      /[<>&]/g,
+      (char) => ({ "<": "&lt;", ">": "&gt;", "&": "&amp;" })[char] ?? char,
+    )
+    .slice(0, 300);
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="robots" content="noindex"><style>
   body{margin:0;min-height:100vh;display:grid;place-items:center;background:#0b0f13;color:#d5dde5;font:15px/1.6 ui-sans-serif,system-ui,sans-serif}
   .n{max-width:46ch;padding:2rem;display:grid;gap:.6rem}
@@ -60,7 +69,12 @@ function replacedDocument(): string {
 
 /** The frame shows when the named review is failed or a hosted pending change has no review. */
 function failedDocument(message: string): string {
-  const safe = message.replace(/[<>&]/g, (char) => ({ "<": "&lt;", ">": "&gt;", "&": "&amp;" })[char] ?? char).slice(0, 300);
+  const safe = message
+    .replace(
+      /[<>&]/g,
+      (char) => ({ "<": "&lt;", ">": "&gt;", "&": "&amp;" })[char] ?? char,
+    )
+    .slice(0, 300);
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="robots" content="noindex"><style>
   body{margin:0;min-height:100vh;display:grid;place-items:center;background:#0b0f13;color:#d5dde5;font:15px/1.6 ui-sans-serif,system-ui,sans-serif}
   .n{max-width:46ch;padding:2rem;display:grid;gap:.6rem}
@@ -73,17 +87,23 @@ function failedDocument(message: string): string {
 
 /** The one note style both lanes use, so "this is an approximation" cannot be missed. */
 function noteStyle(id: string, text: string): string {
-  const safe = text.replace(/[<>&"]/g, (char) => ({ "<": "&lt;", ">": "&gt;", "&": "&amp;", '"': "&quot;" })[char] ?? char);
+  const safe = text.replace(
+    /[<>&"]/g,
+    (char) =>
+      ({ "<": "&lt;", ">": "&gt;", "&": "&amp;", '"': "&quot;" })[char] ?? char,
+  );
   return (
     `<div id="${id}" role="status" style="position:fixed;left:0;right:0;bottom:0;z-index:2147483647;` +
-    "font:14px/1.5 ui-sans-serif,system-ui,sans-serif;background:#1b242c;color:#f2f6f9;padding:10px 14px\">" +
+    'font:14px/1.5 ui-sans-serif,system-ui,sans-serif;background:#1b242c;color:#f2f6f9;padding:10px 14px">' +
     `${safe}</div>`
   );
 }
 
 function withNote(html: string, note: string): string {
   const element = noteStyle("preview-note", note);
-  return /<\/body\s*>/i.test(html) ? html.replace(/<\/body\s*>/i, (tag) => `${element}${tag}`) : `${html}${element}`;
+  return /<\/body\s*>/i.test(html)
+    ? html.replace(/<\/body\s*>/i, (tag) => `${element}${tag}`)
+    : `${html}${element}`;
 }
 
 /**
@@ -97,16 +117,87 @@ function withNote(html: string, note: string): string {
  */
 function startingDocument(): string {
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="robots" content="noindex">
-  <meta http-equiv="refresh" content="2">
   <style>
   body{margin:0;min-height:100vh;display:grid;place-items:center;background:#0b0f13;color:#d5dde5;font:15px/1.6 ui-sans-serif,system-ui,sans-serif}
   .n{max-width:44ch;padding:2rem;display:grid;gap:.6rem}
   b{font-weight:600;color:#fff} p{margin:0;color:#93a1ad;font-size:.9rem}
   .d{width:7px;height:7px;border-radius:50%;background:#7fb3d5;animation:p 1.2s ease-in-out infinite}
   @keyframes p{50%{opacity:.25}}
-  </style></head><body><div class="n"><div class="d"></div><b>Your preview is starting.</b>
+  </style></head><body data-preview-starting="true"><div class="n"><div class="d"></div><b>Your preview is starting.</b>
   <p>Your workspace is coming up. This page will show the change as soon as it is ready.</p>
-  </div></body></html>`;
+  </div><script>(function(){function look(){fetch(location.href,{cache:'no-store',redirect:'manual'}).then(function(r){
+  if(r.status===200){return r.text().then(function(t){if(t.indexOf('data-preview-starting="true"')<0){location.reload();}else{setTimeout(look,2000);}});}
+  location.reload();}).catch(function(){setTimeout(look,2500);});}setTimeout(look,2000);})();</script></body></html>`;
+}
+
+/** Ask the workspace whether its site role is up, without preparing or building anything. */
+type WorkspaceProbe =
+  | { state: "ready" }
+  | { state: "starting" }
+  | { state: "failed"; message: string };
+
+async function probeWorkspace(agent: SiteAgent): Promise<WorkspaceProbe> {
+  try {
+    const answer = await fetch(`${agent.baseUrl}/preview`, {
+      headers: {
+        authorization: `Bearer ${agent.token}`,
+        "user-agent": "WeAreHeadless/preview",
+      },
+      signal: AbortSignal.timeout(2_500),
+      cache: "no-store",
+    });
+    const raw = await answer.text().catch(() => "");
+    if (answer.ok) return { state: "ready" };
+    const comingUp =
+      answer.status === 503 ||
+      (answer.status === 500 &&
+        /container is not listening|sandbox is not running|not running; call ensure/i.test(
+          raw,
+        ));
+    if (comingUp) return { state: "starting" };
+    return {
+      state: "failed",
+      message: `The workspace answered ${answer.status}${raw.trim() ? `: ${raw.trim().slice(0, 200)}` : "."}`,
+    };
+  } catch {
+    return { state: "starting" };
+  }
+}
+
+async function wakeWorkspace(agent: SiteAgent): Promise<void> {
+  await fetch(`${agent.baseUrl}/wake`, {
+    method: "POST",
+    headers: {
+      authorization: `Bearer ${agent.token}`,
+      "user-agent": "WeAreHeadless/preview",
+    },
+    signal: AbortSignal.timeout(2_000),
+  }).catch(() => undefined);
+}
+
+async function triggerReviewStage(
+  agent: SiteAgent,
+  sha: string,
+  tree: string,
+): Promise<void> {
+  try {
+    const answer = await fetch(`${agent.baseUrl}/review-stage`, {
+      method: "POST",
+      headers: {
+        authorization: `Bearer ${agent.token}`,
+        "content-type": "application/json",
+        "user-agent": "WeAreHeadless/preview",
+      },
+      body: JSON.stringify({ commit: sha, tree, retry: false }),
+      signal: AbortSignal.timeout(3_000),
+    });
+    await answer.body?.cancel().catch(() => undefined);
+  } catch (error) {
+    console.error(
+      `[preview] ${agent.siteId} could not ask its workspace to build ${sha.slice(0, 12)}`,
+      error,
+    );
+  }
 }
 
 /** A held review is staged from a commit: its identity is the commit's first twelve hex. */
@@ -115,7 +206,12 @@ const COMMIT_OR_TREE = /^[0-9a-f]{40}$/i;
 
 /** What a held review's frame shows when it has no staged tree or cannot be shown yet. */
 function heldReviewDocument(message: string): string {
-  const safe = message.replace(/[<>&]/g, (char) => ({ "<": "&lt;", ">": "&gt;", "&": "&amp;" })[char] ?? char).slice(0, 300);
+  const safe = message
+    .replace(
+      /[<>&]/g,
+      (char) => ({ "<": "&lt;", ">": "&gt;", "&": "&amp;" })[char] ?? char,
+    )
+    .slice(0, 300);
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="robots" content="noindex"><style>
   body{margin:0;min-height:100vh;display:grid;place-items:center;background:#0b0f13;color:#d5dde5;font:15px/1.6 ui-sans-serif,system-ui,sans-serif}
   .n{max-width:46ch;padding:2rem;display:grid;gap:.6rem}
@@ -126,7 +222,10 @@ function heldReviewDocument(message: string): string {
   </div></body></html>`;
 }
 
-function heldHeaders(identity: string, extra: Record<string, string> = {}): Record<string, string> {
+function heldHeaders(
+  identity: string,
+  extra: Record<string, string> = {},
+): Record<string, string> {
   return {
     "content-type": "text/html; charset=utf-8",
     "cache-control": "no-store",
@@ -140,8 +239,15 @@ function heldHeaders(identity: string, extra: Record<string, string> = {}): Reco
   };
 }
 
-function heldUnavailable(message: string, status: number, identity: string): Response {
-  return new Response(heldReviewDocument(message), { status, headers: heldHeaders(identity) });
+function heldUnavailable(
+  message: string,
+  status: number,
+  identity: string,
+): Response {
+  return new Response(heldReviewDocument(message), {
+    status,
+    headers: heldHeaders(identity),
+  });
 }
 
 /**
@@ -168,10 +274,17 @@ async function fromHeldReview(input: {
   const { change, storedReview, identity, site, database } = input;
   const revision = change.revision;
   if (!revision || revision.identity !== identity) {
-    return heldUnavailable("This review's source revision could not be read, so its staged build cannot be shown.", 409, identity);
+    return heldUnavailable(
+      "This review's source revision could not be read, so its staged build cannot be shown.",
+      409,
+      identity,
+    );
   }
   const hasStaged =
-    Boolean(change.stagedRevision) && change.stagedRevision === identity && Boolean(change.stagedSha) && Boolean(change.stagedTree);
+    Boolean(change.stagedRevision) &&
+    change.stagedRevision === identity &&
+    Boolean(change.stagedSha) &&
+    Boolean(change.stagedTree);
   if (!hasStaged) {
     return heldUnavailable(
       "This held review has no staged commit and tree yet, so there is no build of it to show. Stage the review and look again.",
@@ -194,11 +307,19 @@ async function fromHeldReview(input: {
     );
   }
   if (!storedReview) {
-    return heldUnavailable("This held review has no review record to show.", 409, identity);
+    return heldUnavailable(
+      "This held review has no review record to show.",
+      409,
+      identity,
+    );
   }
   const reviewIdentity = storedReview.source?.identity ?? null;
   const reviewTree = storedReview.source?.tree ?? null;
-  if (reviewIdentity !== identity || !reviewTree || reviewTree.toLowerCase() !== tree) {
+  if (
+    reviewIdentity !== identity ||
+    !reviewTree ||
+    reviewTree.toLowerCase() !== tree
+  ) {
     return heldUnavailable(
       "The review's recorded source does not match the staged commit and tree, so nothing is shown.",
       409,
@@ -206,70 +327,55 @@ async function fromHeldReview(input: {
     );
   }
   if (storedReview.status !== "ready") {
-    return heldUnavailable("This held review is not ready to show.", storedReview.status === "superseded" ? 409 : 200, identity);
+    return heldUnavailable(
+      "This held review is not ready to show.",
+      storedReview.status === "superseded" ? 409 : 200,
+      identity,
+    );
   }
   const agent = await readSiteAgent(database, site.id).catch(() => null);
   if (!agent) {
-    return heldUnavailable("The site's workspace is not configured, so this held review cannot be prepared.", 409, identity);
+    return heldUnavailable(
+      "The site's workspace is not configured, so this held review cannot be prepared.",
+      409,
+      identity,
+    );
   }
 
-  let prepared: Response;
-  try {
-    prepared = await workspaceCall(`${agent.baseUrl}/prepare`, agent.token, {
-      method: "POST",
-      body: { commit: sha, tree, serve: false },
-      timeout: 300_000,
+  const workspace = await probeWorkspace(agent);
+  if (workspace.state === "starting") {
+    await wakeWorkspace(agent);
+    return new Response(startingDocument(), {
+      status: 200,
+      headers: heldHeaders(identity, { "x-preview-state": "starting" }),
     });
-  } catch (error) {
-    console.error(`[preview] ${site.id} could not reach its workspace to prepare ${identity}`, error);
-    return heldUnavailable("The workspace could not be reached to prepare the staged commit for this review.", 503, identity);
   }
-  if (!prepared.ok) {
-    const raw = await prepared.text().catch(() => "");
-    let parsed: { error?: unknown } | null = null;
-    try {
-      parsed = JSON.parse(raw) as { error?: unknown } | null;
-    } catch {
-      // A non-JSON refusal is still a refusal; its status is what classifies it.
-    }
-    const detail = typeof parsed?.error === "string" ? parsed.error.trim() : "";
-    /* The tenant container sleeps after five idle minutes. Between the wake and the site role
-       listening on its port the Worker answers 503 (not running yet) or 500 ("the container is not
-       listening"): both are the workspace coming up, not a refused review. Wake it behind this
-       answer and let the frame look again by itself, as the working-copy lane does. */
-    const comingUp =
-      prepared.status === 503 ||
-      (prepared.status === 500 && /container is not listening|sandbox is not running/i.test(detail));
-    if (comingUp) {
-      await fetch(`${agent.baseUrl}/wake`, {
-        method: "POST",
-        headers: { authorization: `Bearer ${agent.token}`, "user-agent": "WeAreHeadless/preview" },
-        signal: AbortSignal.timeout(2_000),
-      }).catch(() => undefined);
-      return new Response(startingDocument(), {
-        status: 200,
-        headers: heldHeaders(identity, { "x-preview-state": "starting" }),
-      });
-    }
-    const message = detail
-      ? detail.slice(0, 300)
-      : `The workspace refused to prepare the staged commit for this review (${prepared.status}).`;
-    return heldUnavailable(message, 409, identity);
+  if (workspace.state === "failed") {
+    return heldUnavailable(
+      `The workspace could not show this review yet: ${workspace.message}`,
+      503,
+      identity,
+    );
   }
-  const preparedBody = (await prepared.json().catch(() => null)) as { identity?: unknown; tree?: unknown } | null;
-  if (!preparedBody || preparedBody.identity !== identity) {
-    return heldUnavailable("The workspace prepared a different revision than this held review names.", 409, identity);
-  }
-  if (typeof preparedBody.tree === "string" && preparedBody.tree && preparedBody.tree.toLowerCase() !== tree) {
-    return heldUnavailable("The workspace's prepared tree does not match the staged tree for this review.", 409, identity);
-  }
+  await triggerReviewStage(agent, sha, tree);
 
   let host: string;
   try {
-    host = await prepareReviewHost(storedReview.id, agent.workspaceId ?? site.id, identity);
+    host = await prepareReviewHost(
+      storedReview.id,
+      agent.workspaceId ?? site.id,
+      identity,
+    );
   } catch (error) {
-    console.error(`[preview] ${site.id} could not mint the review host for ${storedReview.id}`, error);
-    return heldUnavailable("The review's own host could not be created, so its staged build cannot be shown yet.", 503, identity);
+    console.error(
+      `[preview] ${site.id} could not mint the review host for ${storedReview.id}`,
+      error,
+    );
+    return heldUnavailable(
+      "The review's own host could not be created, so its staged build cannot be shown yet.",
+      503,
+      identity,
+    );
   }
   const location = `https://${host}${input.route}${input.query ? `?${input.query}` : ""}`;
   return new Response(null, {
@@ -315,27 +421,43 @@ function rawQueryValue(search: string, name: string): string | null {
   return null;
 }
 
-export async function GET(request: Request, { params }: { params: Promise<{ customerId: string; proposalId: string }> }) {
+export async function GET(
+  request: Request,
+  { params }: { params: Promise<{ customerId: string; proposalId: string }> },
+) {
   const { customerId, proposalId } = await params;
   const requestUrl = new URL(request.url);
   const askedReviewId = requestUrl.searchParams.get("r")?.trim() || null;
   /* No session: a sandboxed frame sends no cookies. The URL's signature is what says this change
      (and this exact stored review, when named) may be drawn — see lib/preview-frame-token.ts. A
      token minted for one review cannot fetch another. */
-  if (!(await frameAllowed(customerId, proposalId, requestUrl.searchParams.get("k"), askedReviewId))) {
+  if (
+    !(await frameAllowed(
+      customerId,
+      proposalId,
+      requestUrl.searchParams.get("k"),
+      askedReviewId,
+    ))
+  ) {
     return new Response("Not found", { status: 404 });
   }
 
   const database = await db();
   let change = await readChange(database, proposalId);
-  if (!change || change.customerId !== customerId) return new Response("There is no sketch for this change", { status: 404 });
+  if (!change || change.customerId !== customerId)
+    return new Response("There is no sketch for this change", { status: 404 });
   /* The change names its own site. A customer can have several, so "the customer's site" is not
      the site this change was made on; drawing the newest one would put another site's review in
      this frame. A change whose site is not this customer's is not drawable here at all. */
   const site = await readSiteById(database, change.siteId);
-  if (!site || site.customer_id !== customerId) return new Response("Not found", { status: 404 });
-  const showable = change.kind === "pending" ? change.status === "pending" : change.status === "proposed";
-  if (!showable) return new Response("There is no sketch for this change", { status: 404 });
+  if (!site || site.customer_id !== customerId)
+    return new Response("Not found", { status: 404 });
+  const showable =
+    change.kind === "pending"
+      ? change.status === "pending"
+      : change.status === "proposed";
+  if (!showable)
+    return new Response("There is no sketch for this change", { status: 404 });
 
   /* A request naming a review loads that exact row and verifies customer, site, change/proposal
      and source identity before anything is fetched. Superseded is rejected outright with 409;
@@ -355,7 +477,11 @@ export async function GET(request: Request, { params }: { params: Promise<{ cust
     if (storedReview.status === "superseded") {
       return new Response(replacedDocument(), {
         status: 409,
-        headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "x-frame-options": "SAMEORIGIN" },
+        headers: {
+          "content-type": "text/html; charset=utf-8",
+          "cache-control": "no-store",
+          "x-frame-options": "SAMEORIGIN",
+        },
       });
     }
     change = (await readChange(database, proposalId, storedReview)) ?? change;
@@ -366,17 +492,30 @@ export async function GET(request: Request, { params }: { params: Promise<{ cust
         : { changeId: change.id }),
     });
     if (existing) {
-      return new Response(failedDocument("This review must be named exactly to draw it. Reload the workspace."), {
-        status: 409,
-        headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "x-frame-options": "SAMEORIGIN" },
-      });
+      return new Response(
+        failedDocument(
+          "This review must be named exactly to draw it. Reload the workspace.",
+        ),
+        {
+          status: 409,
+          headers: {
+            "content-type": "text/html; charset=utf-8",
+            "cache-control": "no-store",
+            "x-frame-options": "SAMEORIGIN",
+          },
+        },
+      );
     }
   }
 
   if (change.previewProblem) {
     return new Response(failedDocument(change.previewProblem), {
       status: 409,
-      headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "x-frame-options": "SAMEORIGIN" },
+      headers: {
+        "content-type": "text/html; charset=utf-8",
+        "cache-control": "no-store",
+        "x-frame-options": "SAMEORIGIN",
+      },
     });
   }
 
@@ -385,7 +524,11 @@ export async function GET(request: Request, { params }: { params: Promise<{ cust
      two segments it is. See lib/preview-route.ts for the form and why it is canonical. */
   const { route, query } = splitRoute(rawQueryValue(requestUrl.search, "path"));
 
-  if (change.kind === "code" && change.revision?.identity && HELD_REVIEW_IDENTITY.test(change.revision.identity)) {
+  if (
+    change.kind === "code" &&
+    change.revision?.identity &&
+    HELD_REVIEW_IDENTITY.test(change.revision.identity)
+  ) {
     return fromHeldReview({
       database,
       site,
@@ -401,10 +544,17 @@ export async function GET(request: Request, { params }: { params: Promise<{ cust
      workspace's dev server is retired: a revision with no staged commit has no native build to
      show, and a stored review never falls through to the live sketch or live page. */
   if (storedReview) {
-    return new Response(failedDocument("This review has no staged build that can be drawn here."), {
-      status: 409,
-      headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "x-frame-options": "SAMEORIGIN" },
-    });
+    return new Response(
+      failedDocument("This review has no staged build that can be drawn here."),
+      {
+        status: 409,
+        headers: {
+          "content-type": "text/html; charset=utf-8",
+          "cache-control": "no-store",
+          "x-frame-options": "SAMEORIGIN",
+        },
+      },
+    );
   }
 
   if (!change.preview && !change.revision) {
@@ -413,7 +563,11 @@ export async function GET(request: Request, { params }: { params: Promise<{ cust
 
   if (!change.preview) {
     return new Response(undrawable(change.title), {
-      headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "x-frame-options": "SAMEORIGIN" },
+      headers: {
+        "content-type": "text/html; charset=utf-8",
+        "cache-control": "no-store",
+        "x-frame-options": "SAMEORIGIN",
+      },
     });
   }
   try {
@@ -422,7 +576,8 @@ export async function GET(request: Request, { params }: { params: Promise<{ cust
       signal: AbortSignal.timeout(5_000),
       cache: "no-store",
     });
-    if (!live.ok) return new Response("The site could not be reached", { status: 502 });
+    if (!live.ok)
+      return new Response("The site could not be reached", { status: 502 });
     const patched = patchPage(
       await live.text(),
       change.preview,
@@ -435,7 +590,11 @@ export async function GET(request: Request, { params }: { params: Promise<{ cust
        cannot be drawn instead. A look change is drawn by its CSS, so it passes here. */
     if (!drawable(change.preview, patched.applied)) {
       return new Response(undrawable(change.title), {
-        headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "x-frame-options": "SAMEORIGIN" },
+        headers: {
+          "content-type": "text/html; charset=utf-8",
+          "cache-control": "no-store",
+          "x-frame-options": "SAMEORIGIN",
+        },
       });
     }
     /* Drawn, and said to be an approximation: the live page with the change's own words and rules

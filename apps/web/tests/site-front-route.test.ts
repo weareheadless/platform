@@ -341,4 +341,25 @@ describe("POST /api/internal/site-front", () => {
     expect(assetSet.status).toBe(400);
     expect((await assetSet.json()).error).toBe("asset_set_mismatch");
   });
+
+  it("reports the real upload and swap transitions on the grant's release row", async () => {
+    seedSite();
+    seedEngine(state.releases);
+    const upload = await artifact(false);
+    sqlite
+      .prepare(
+        "INSERT INTO site_releases (id, site_id, proposal_id, repo, branch, sha, state, requested_by, created_at, kind, source) VALUES ('rel-1', 'site-1', NULL, ?, 'main', ?, 'running', 'owner', '2026-12-22T10:00:00Z', 'release', 'container')",
+      )
+      .run(REPO, COMMIT);
+    await database.prepare("UPDATE publish_grants SET release_id = 'rel-1' WHERE id = ?1").bind(upload.grantId).run();
+    const calls: Array<{ method: string; path: string; body: string | null }> = [];
+    vi.stubGlobal("fetch", cloudflareFetch(calls));
+
+    const response = await post(upload);
+    expect(response.status).toBe(200);
+    const row = sqlite
+      .prepare("SELECT progress_step, progress_status FROM site_releases WHERE id = 'rel-1'")
+      .get() as { progress_step: string | null; progress_status: string | null };
+    expect(row).toEqual({ progress_step: "swap", progress_status: "succeeded" });
+  });
 });

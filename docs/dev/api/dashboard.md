@@ -20,11 +20,12 @@ themselves; `npm run docs:extract` rewrites it and `npm run docs:check` fails wh
 | `GET` | `/api/internal/platform/ingest/retention` | [`apps/web/src/app/api/internal/platform/ingest/retention/route.ts:52`](../../../apps/web/src/app/api/internal/platform/ingest/retention/route.ts#L52) |
 | `GET` | `/api/internal/platform/sites/:siteId/ingest/evidence` | [`apps/web/src/app/api/internal/platform/sites/[siteId]/ingest/evidence/route.ts:58`](../../../apps/web/src/app/api/internal/platform/sites/[siteId]/ingest/evidence/route.ts#L58) |
 | `GET` | `/api/internal/platform/sites/:siteId/market-research` | [`apps/web/src/app/api/internal/platform/sites/[siteId]/market-research/route.ts:62`](../../../apps/web/src/app/api/internal/platform/sites/[siteId]/market-research/route.ts#L62) |
+| `POST` | `/api/internal/publish-progress` | [`apps/web/src/app/api/internal/publish-progress/route.ts:27`](../../../apps/web/src/app/api/internal/publish-progress/route.ts#L27) |
 | `POST` | `/api/internal/publish-result` | [`apps/web/src/app/api/internal/publish-result/route.ts:35`](../../../apps/web/src/app/api/internal/publish-result/route.ts#L35) |
 | `POST,PUT,HEAD` | `/api/internal/site-assets/:siteId/:blake3` | [`apps/web/src/app/api/internal/site-assets/[siteId]/[blake3]/route.ts:154`](../../../apps/web/src/app/api/internal/site-assets/[siteId]/[blake3]/route.ts#L154) |
 | `POST` | `/api/internal/site-assets/:siteId/missing` | [`apps/web/src/app/api/internal/site-assets/[siteId]/missing/route.ts:91`](../../../apps/web/src/app/api/internal/site-assets/[siteId]/missing/route.ts#L91) |
 | `POST` | `/api/internal/site-content` | [`apps/web/src/app/api/internal/site-content/route.ts:32`](../../../apps/web/src/app/api/internal/site-content/route.ts#L32) |
-| `POST` | `/api/internal/site-front` | [`apps/web/src/app/api/internal/site-front/route.ts:39`](../../../apps/web/src/app/api/internal/site-front/route.ts#L39) |
+| `POST` | `/api/internal/site-front` | [`apps/web/src/app/api/internal/site-front/route.ts:40`](../../../apps/web/src/app/api/internal/site-front/route.ts#L40) |
 | `POST` | `/api/internal/tenant-assertions` | [`apps/web/src/app/api/internal/tenant-assertions/route.ts:26`](../../../apps/web/src/app/api/internal/tenant-assertions/route.ts#L26) |
 | `POST` | `/api/internal/wix-cli-api-key` | [`apps/web/src/app/api/internal/wix-cli-api-key/route.ts:26`](../../../apps/web/src/app/api/internal/wix-cli-api-key/route.ts#L26) |
 | `POST` | `/api/internal/wix-token` | [`apps/web/src/app/api/internal/wix-token/route.ts:25`](../../../apps/web/src/app/api/internal/wix-token/route.ts#L25) |
@@ -55,8 +56,9 @@ themselves; `npm run docs:extract` rewrites it and `npm run docs:check` fails wh
 | `POST` | `/api/stripe/webhook` | [`apps/web/src/app/api/stripe/webhook/route.ts:11`](../../../apps/web/src/app/api/stripe/webhook/route.ts#L11) |
 | `GET` | `/c/:customerId/editor` | [`apps/web/src/app/c/[customerId]/editor/route.ts:8`](../../../apps/web/src/app/c/[customerId]/editor/route.ts#L8) |
 | `GET` | `/c/:customerId/preview/:proposalId/asset/*` | [`apps/web/src/app/c/[customerId]/preview/[proposalId]/asset/[...path]/route.ts:58`](../../../apps/web/src/app/c/[customerId]/preview/[proposalId]/asset/[...path]/route.ts#L58) |
-| `GET` | `/c/:customerId/preview/:proposalId/frame` | [`apps/web/src/app/c/[customerId]/preview/[proposalId]/frame/route.ts:318`](../../../apps/web/src/app/c/[customerId]/preview/[proposalId]/frame/route.ts#L318) |
+| `GET` | `/c/:customerId/preview/:proposalId/frame` | [`apps/web/src/app/c/[customerId]/preview/[proposalId]/frame/route.ts:424`](../../../apps/web/src/app/c/[customerId]/preview/[proposalId]/frame/route.ts#L424) |
 | `GET` | `/c/:customerId/site/:siteId/editor` | [`apps/web/src/app/c/[customerId]/site/[siteId]/editor/route.ts:8`](../../../apps/web/src/app/c/[customerId]/site/[siteId]/editor/route.ts#L8) |
+| `HEAD` | `/c/:customerId/site/:siteId/live/:token/*` | [`apps/web/src/app/c/[customerId]/site/[siteId]/live/[token]/[[...rest]]/route.ts:1`](../../../apps/web/src/app/c/[customerId]/site/[siteId]/live/[token]/[[...rest]]/route.ts#L1) |
 | `GET` | `/c/:customerId/site/:siteId/snapshots/:snapshotId` | [`apps/web/src/app/c/[customerId]/site/[siteId]/snapshots/[snapshotId]/route.ts:9`](../../../apps/web/src/app/c/[customerId]/site/[siteId]/snapshots/[snapshotId]/route.ts#L9) |
 <!-- /docs:routes -->
 
@@ -90,6 +92,16 @@ themselves; `npm run docs:extract` rewrites it and `npm run docs:check` fails wh
 - **`POST /api/internal/publish-result`** — the synchronous fallback report from a publisher; the
   async report has its own path in `publish-grants.ts`. Code:
   `apps/web/src/app/api/internal/publish-result/route.ts:35`.
+- **`POST /api/internal/publish-progress`** — the container publisher's real phase reports
+  (`verify`, `build`, `upload`, `swap`, `verify-live` with `running`/`succeeded`/`failed` and an
+  optional detail), authenticated with the tenant gateway assertion (`read write`). The body's
+  `grantId` must belong to the assertion's tenant and name a release row on its site; writes are
+  forward-only and monotonic, never overwrite a recorded failure or touch a terminal release. Code:
+  `apps/web/src/app/api/internal/publish-progress/route.ts`.
+- **`GET /c/:customerId/site/:siteId/live/:token`** — the signed live working-copy preview proxy
+  (owner browser); rewrites root-relative document/CSS/JS references under the capability path and
+  proxies to the tenant workspace's `/live` dev server. Code:
+  `apps/web/src/app/c/[customerId]/site/[siteId]/live/[token]/[[...rest]]/route.ts`.
 - **`GET /api/internal/platform/sites/:siteId/market-research`** — the CrawlSEO-facing read of a
   site's market research. Code:
   `apps/web/src/app/api/internal/platform/sites/[siteId]/market-research/route.ts:62`.

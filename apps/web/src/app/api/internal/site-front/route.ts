@@ -19,6 +19,7 @@ import { cloudflare, stagedStorageFailure } from "@platform/sites";
 import { db } from "@/lib/db";
 import { requireSetting } from "@/lib/env";
 import { acceptSiteFront, SiteFrontError } from "@/lib/site-front";
+import { applyPublishProgress } from "@/lib/publish-progress";
 import { verifyGatewayRequest } from "@/lib/tenant-gateway-auth";
 
 export const dynamic = "force-dynamic";
@@ -48,6 +49,13 @@ export async function POST(request: Request): Promise<Response> {
     return failure(400, "invalid_json");
   }
 
+  const database = await db();
+  const askedGrantId =
+    raw && typeof raw === "object" && !Array.isArray(raw) &&
+    typeof (raw as Record<string, unknown>).grantId === "string"
+      ? ((raw as Record<string, unknown>).grantId as string).trim()
+      : "";
+  let progressStep: "upload" | "swap" = "upload";
   try {
     const { env } = await getCloudflareContext({ async: true });
     const releases = (env as unknown as { SITE_RELEASES?: ReleasesBucket }).SITE_RELEASES;
@@ -59,17 +67,36 @@ export async function POST(request: Request): Promise<Response> {
     const cf = cloudflare(account);
     const result = await acceptSiteFront(
       {
-        database: await db(),
+        database,
         releases,
         cf,
         account,
         githubToken: await requireSetting("GITHUB_CODE_TOKEN"),
         tenant: auth.claims.sub,
+        onProgress: async (event) => {
+          if (event.step === "swap") progressStep = "swap";
+          await applyPublishProgress(database, auth.claims.sub, {
+            grantId: event.grantId,
+            step: event.step,
+            status: event.status,
+            detail: event.detail ?? null,
+          });
+        },
       },
       raw,
     );
     return Response.json(result, { headers: NO_STORE });
   } catch (error) {
+    if (askedGrantId) {
+      // The route knows which real transition was running when it failed; record that step failed
+      // (never a guessed one) so a reload shows where the publish stopped.
+      await applyPublishProgress(database, auth.claims.sub, {
+        grantId: askedGrantId,
+        step: progressStep,
+        status: "failed",
+        detail: error instanceof SiteFrontError ? error.code : "failed",
+      }).catch(() => undefined);
+    }
     if (error instanceof SiteFrontError) return failure(error.status, error.code, error.retryAfterSeconds);
     // Storing the artifact touches R2 too: a rate-limited store is "come back later", not a bug.
     const storage = stagedStorageFailure(error);

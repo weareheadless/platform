@@ -16,7 +16,8 @@ function source(relative: string): string {
 describe("preview content is live only", () => {
   it("the held-review frame never restores or selects frozen content", () => {
     const frame = source("../src/app/c/[customerId]/preview/[proposalId]/frame/route.ts");
-    expect(frame).toContain("/prepare");
+    expect(frame).toContain("/review-stage");
+    expect(frame).not.toContain("/prepare");
     expect(frame).not.toMatch(/review-content|restoreReviewContent|content_digest|x-preview-content|live-front/);
 
     const actions = source("../src/lib/sandbox-actions.ts");

@@ -44,15 +44,22 @@ beacon into a capability host.
 
 ## 2. What the host serves
 
-- **The staged commit's production build.** A held source review records its `staged_commit` and
-  `staged_tree`. The frame asks `POST /prepare { commit, tree, serve: false }`; the workspace
-  fetches that commit into a scratch repository, builds the snapshot, verifies that the commit
-  names the expected tree and that the snapshot's computed tree equals it, caches the snapshot and
-  its production build per tree beside the snapshots, and records the built front's hash and
-  manifest in the revision record. The build runs the site's own production build (`npm ci` plus
-  the site's build script) and serves the built Worker natively under `wrangler dev --local`, with
-  no HTML, module, CSS or Flight rewriting. Unsupported hosting is reported in a sentence; no
-  development runtime is substituted.
+- **The staged commit's production build, built once at stage time.** A held source review
+  records its `staged_commit` and `staged_tree`. The staging action calls
+  `POST /review-stage { commit, tree, retry }` (or the coordinator's sandbox forwarding route),
+  which answers `202` at once and prepares the snapshot and builds the staged production build in
+  one background job. A view only serves the finished build: it calls `/review-stage` itself with
+  `retry: false` when the stage-time trigger has not run, never blocking on a build. The workspace
+  fetches the commit into a scratch repository, verifies that the commit names the expected tree
+  and that the snapshot's computed tree equals it, caches the snapshot and its production build per
+  tree beside the snapshots, and records the built front's hash and manifest in the revision
+  record. The build reuses the tenant's `agent-node-modules` install when the lockfile is
+  unchanged, or caches one install per lockfile digest under `agent-review-builds`; each build
+  directory links those packages (with its own `.vite` directory) instead of copying another
+  gigabyte into every snapshot. The site's own production build (`npm ci` only when needed, plus
+  the site's build script) is served natively under `wrangler dev --local`, with no HTML, module,
+  CSS or Flight rewriting. Unsupported hosting is reported in a sentence; no development runtime
+  is substituted.
 - **Live site content.** The prepared snapshot carries no review content file. The workspace
   generates the front's development content engine in the staged build: each content call POSTs
   `{siteId, repository, contract, fn, args}` to `WH_PLATFORM_CONTENT_URL`
@@ -68,16 +75,33 @@ beacon into a capability host.
   endpoints that the production build does not answer are read from the site's live origin by
   their original paths, as live does.
 - **The frame.** A held review's frame verifies the stored review's source identity and tree
-  against the staged commit/tree, calls `/prepare`, mints or refreshes the host label and
-  redirects (`307`) to `https://<label>.weareheadless.site<encoded route><query>`. No content is
-  restored or selected by review id. If the container is asleep or still starting (503, or 500
-  "container is not listening"), it wakes the workspace and shows the starting document, which
-  reloads itself every two seconds. No live page is ever drawn in place of a held review; a review
-  with no staged build says so.
-- **The workspace's live dev preview** keeps its own `/live` route and its own label. It is never
-  presented as a review. Its document is now passed through without root-relative or module
-  rewriting, and a platform site's dev server reads live content through the same gateway content
-  route.
+  against the staged commit/tree, probes `/preview`, calls `/review-stage` with `retry: false`, mints
+  or refreshes the host label and redirects (`307`) to
+  `https://<label>.weareheadless.site<encoded route><query>`. No content is restored or selected
+  by review id. If the container is asleep or still starting (503, or 500 "container is not
+  listening"), it wakes the workspace and shows the starting document, which polls the same URL
+  with `Accept: application/json` and updates in place; it never meta-refreshes the window. No live
+  page is ever drawn in place of a held review; a review with no staged build says so. A build or
+  runtime failure is recorded as a file beside the build cache (so a wake or restart still reports
+  it) and the page shows that error once and stops polling; a later view never retries it, and
+  only an explicit new stage (`retry: true`) clears it. Runtime start is serialised per review
+  revision, so concurrent polls reuse one production runtime instead of starting or killing a
+  second.
+- **The workspace's live dev preview** keeps its own `/live` route and its own label, and the
+  workspace now opens on that live working copy (`/live`) by default: a held review is shown only
+  when the owner opens that review. It is never presented as a review. Its document is passed
+  through without root-relative or module rewriting; root-relative HTML/CSS/JS references under the
+  signed live capability are rewritten under that capability path, and a platform site's dev
+  server reads live content through the same gateway content route.
+- **Publish progress in the window.** A container publish reports its real phases (`verify`,
+  `build`, `upload`, `swap`, `verify-live`) to `POST /api/internal/publish-progress`; the dashboard
+  writes them monotonically on the release row (`migrations/0068_release_progress.sql`, columns
+  `progress_step`, `progress_status`, `progress_detail`, `progress_at`). The workspace and preview
+  window render a progress bar, current step and elapsed time from those rows (never from a timer
+  guess), end Live with the published link on success or show the real error at the failed step,
+  and redraw identically after a reload. The preview keeps the working-copy view during a publish
+  instead of falling back to the pre-change live site; a successful publish syncs the working copy
+  to the pushed release tree (keeping genuinely newer uncommitted edits).
 
 ## 3. What was retired (done)
 

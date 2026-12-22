@@ -14,6 +14,7 @@ import type { D1Database } from "./d1";
 
 import { readPreview, type PreviewPatch } from "./code-preview";
 import { readRevision, type PreviewRevision } from "./preview-revision";
+import { startReviewBuild } from "./site-agent-api";
 import { first, nowIso } from "./db";
 
 export type ProposedFile = { path: string; find: string; replace: string };
@@ -169,6 +170,19 @@ export async function markStaged(
       id,
     )
     .run();
+  /* The held review is a production build of exactly this commit and tree. Ask the workspace
+     to prepare and build it once, in the background, as soon as it is staged; a view then only
+     serves the finished build or its state. This is best effort: a workspace that is asleep or
+     unreachable leaves the review's view to report the truth and start the build in the
+     background itself, and never makes staging fail. */
+  const row = await database.prepare("SELECT site_id FROM code_proposals WHERE id = ?1").bind(id).first<{ site_id: string }>();
+  if (row?.site_id) {
+    await startReviewBuild(database, row.site_id, {
+      sha: staged.sha,
+      tree: staged.tree,
+      revision: staged.revision,
+    });
+  }
 }
 
 /**

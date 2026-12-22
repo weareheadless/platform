@@ -269,6 +269,32 @@ export async function workspaceCall(
   return call(url, token, init);
 }
 
+/**
+ * Ask the tenant's workspace to build one staged review commit once, at stage time.
+ *
+ * Best effort and bounded: the workspace accepts (202) and builds in the background, so staging
+ * never waits for a build. A failed request is logged and the review view reports its own state;
+ * an older workspace without the route leaves the review as it was, with no new failure path.
+ */
+export async function startReviewBuild(
+  database: D1Database,
+  siteId: string,
+  staged: { sha?: string | null; tree?: string | null; revision?: string | null },
+): Promise<void> {
+  const sha = (staged.sha ?? "").trim().toLowerCase();
+  const tree = (staged.tree ?? "").trim().toLowerCase();
+  if (!sha || !tree || staged.revision !== `rev-${sha.slice(0, 12)}`) return;
+  const agent = await readSiteAgent(database, siteId).catch(() => null);
+  if (!agent) return;
+  await call(`${agent.baseUrl}/review-stage`, agent.token, {
+    method: "POST",
+    body: { commit: sha, tree },
+    timeout: 5_000,
+  }).catch((error) => {
+    console.error(`[review] ${siteId} could not ask the workspace to build ${sha.slice(0, 12)}`, error);
+  });
+}
+
 async function call(url: string, token: string, init: { method?: string; body?: unknown; timeout: number }): Promise<Response> {
   return fetch(url, {
     method: init.method ?? "GET",

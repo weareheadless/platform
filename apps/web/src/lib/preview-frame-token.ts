@@ -35,6 +35,12 @@ export async function frameToken(customerId: string, proposalId: string, reviewI
   return `${exp}.${await sign(`${customerId}\n${proposalId}\n${reviewId ?? ""}\n${exp}`)}`;
 }
 
+/** A token for one site's live working-copy frame and the assets that frame asks for. */
+export async function liveToken(customerId: string, siteId: string): Promise<string> {
+  const exp = Date.now() + TTL_MS;
+  return `${exp}.${await sign(`live\n${customerId}\n${siteId}\n${exp}`)}`;
+}
+
 /** Whether this token may draw this change and this exact review. Constant-time on the signature. */
 export async function frameAllowed(
   customerId: string,
@@ -48,6 +54,20 @@ export async function frameAllowed(
   const expires = Number(exp);
   if (!Number.isFinite(expires) || expires < Date.now()) return false;
   const expected = await sign(`${customerId}\n${proposalId}\n${reviewId ?? ""}\n${expires}`);
+  if (expected.length !== signature.length) return false;
+  let difference = 0;
+  for (let i = 0; i < expected.length; i += 1) difference |= expected.charCodeAt(i) ^ signature.charCodeAt(i);
+  return difference === 0;
+}
+
+/** Whether this token may read this site's live working-copy preview. */
+export async function liveAllowed(customerId: string, siteId: string, token: string | null): Promise<boolean> {
+  if (!token) return false;
+  const [exp, signature] = token.split(".");
+  if (!exp || !signature) return false;
+  const expires = Number(exp);
+  if (!Number.isFinite(expires) || expires < Date.now()) return false;
+  const expected = await sign(`live\n${customerId}\n${siteId}\n${expires}`);
   if (expected.length !== signature.length) return false;
   let difference = 0;
   for (let i = 0; i < expected.length; i += 1) difference |= expected.charCodeAt(i) ^ signature.charCodeAt(i);

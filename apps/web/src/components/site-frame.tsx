@@ -16,8 +16,8 @@ import { encodeRouteQuery } from "@/lib/preview-route";
 export type PreviewFrame = {
   src: string;
   /**
-   * The prepared change this URL draws. It names the change, not the credential: a poll that
-   * re-mints the frame's token leaves this alone, so the window stays still.
+   * The prepared change or working copy this URL draws. It names the document, not the credential:
+   * a poll that re-mints the frame's token leaves this alone, so the window stays still.
    */
   revision: string;
   /**
@@ -26,6 +26,8 @@ export type PreviewFrame = {
    * the same URL can be shown to be the same revision rather than assumed to be.
    */
   preparedRevision?: string | null;
+  /** What the frame is: a held change awaiting release, or the site's live working copy. */
+  kind?: "change" | "working";
   label: string;
 };
 
@@ -34,8 +36,15 @@ export type PreviewFrame = {
  * different prepared change or a different live site. Conversation progress is deliberately not
  * part of it — a new step of text, a new message or a re-minted token is the same document.
  */
-export function frameIdentity(showing: boolean, revision: string | null, origin: string, version: string): string {
-  return showing && revision ? `change:${revision}` : `site:${origin}:${version}`;
+export function frameIdentity(
+  showing: boolean,
+  revision: string | null,
+  origin: string,
+  version: string,
+): string {
+  return showing && revision
+    ? `change:${revision}`
+    : `site:${origin}:${version}`;
 }
 
 /**
@@ -57,6 +66,7 @@ export function SiteFrame({
   actions,
   preview = null,
   placeholder = null,
+  progress = null,
   loadingAllowed = true,
 }: {
   url: string;
@@ -66,6 +76,8 @@ export function SiteFrame({
   preview?: PreviewFrame | null;
   /** Drawn in the window instead of the frame while the workspace or the change is coming up. */
   placeholder?: React.ReactNode;
+  /** The real publish progress panel, above the site stage and below the toolbar. */
+  progress?: React.ReactNode;
   loadingAllowed?: boolean;
 }) {
   const [path, setPath] = useState("/");
@@ -74,7 +86,11 @@ export function SiteFrame({
   useEffect(() => {
     if (!expanded) return;
     const escape = (event: KeyboardEvent) => {
-      if (event.key === "Escape" && !document.querySelector('dialog[open], #editor-chat[data-open]')) setExpanded(false);
+      if (
+        event.key === "Escape" &&
+        !document.querySelector("dialog[open], #editor-chat[data-open]")
+      )
+        setExpanded(false);
     };
     document.addEventListener("keydown", escape);
     return () => document.removeEventListener("keydown", escape);
@@ -83,6 +99,7 @@ export function SiteFrame({
   const [flash, setFlash] = useState(false);
   const origin = new URL(url).origin;
   const showing = preview !== null;
+  const workingCopy = preview?.kind === "working";
   const host = url.replace(/^https:\/\//, "").replace(/^http:\/\//, "");
 
   /* The change keeps the page the owner was last looking at, so opening it does not throw them
@@ -97,12 +114,25 @@ export function SiteFrame({
   /* The URL is held against the document's identity, and React sets the iframe's src from it. A
      token refresh or a step of progress changes the URL we would mint, never the identity, so it
      never reaches the iframe. Only a new identity replaces the held URL, and that is one load. */
-  const identity = frameIdentity(showing, preview?.revision ?? null, origin, version);
-  const [held, setHeld] = useState(() => ({ identity, src: srcFor(showing, "/") }));
+  const identity = frameIdentity(
+    showing,
+    preview?.revision ?? null,
+    origin,
+    version,
+  );
+  const [held, setHeld] = useState(() => ({
+    identity,
+    src: srcFor(showing, "/"),
+  }));
 
   useEffect(() => {
     const onMessage = (event: MessageEvent) => {
-      if (event.origin === origin && event.data?.wh === "path" && typeof event.data.path === "string") setPath(event.data.path);
+      if (
+        event.origin === origin &&
+        event.data?.wh === "path" &&
+        typeof event.data.path === "string"
+      )
+        setPath(event.data.path);
     };
     window.addEventListener("message", onMessage);
     return () => window.removeEventListener("message", onMessage);
@@ -133,14 +163,41 @@ export function SiteFrame({
     : working
       ? "Updating"
       : showing
-        ? "Preview · change not live"
+        ? workingCopy
+          ? "Working copy · not live"
+          : "Preview · change not live"
         : "Live site";
-  const state = placeholder ? "starting" : working ? "working" : showing ? "preview" : flash ? "fresh" : "live";
+  const state = placeholder
+    ? "starting"
+    : working
+      ? "working"
+      : showing
+        ? "preview"
+        : flash
+          ? "fresh"
+          : "live";
 
   return (
-    <div className="viewer" data-expanded={expanded || undefined} data-phone={phone ? "true" : undefined} data-preview={previewing ? "true" : undefined} data-revision={preview?.preparedRevision ?? undefined}>
+    <div
+      className="viewer"
+      data-expanded={expanded || undefined}
+      data-phone={phone ? "true" : undefined}
+      data-preview={previewing ? "true" : undefined}
+      data-working-copy={workingCopy ? "true" : undefined}
+      data-revision={preview?.preparedRevision ?? undefined}
+    >
       <div className="toolbar">
-        <span className="status" data-state={state} title={preview?.preparedRevision ? `Revision ${preview.preparedRevision} of your site's own source` : undefined}>
+        <span
+          className="status"
+          data-state={state}
+          title={
+            preview?.preparedRevision
+              ? `Revision ${preview.preparedRevision} of your site's own source`
+              : workingCopy
+                ? "Your site's own dev server on its working copy"
+                : undefined
+          }
+        >
           <span className="status-dot" aria-hidden="true" />
           {label}
         </span>
@@ -152,13 +209,17 @@ export function SiteFrame({
           rel="noreferrer"
           title={
             showing
-              ? "A preview of the change. Your live site is unchanged."
+              ? workingCopy
+                ? "Your site's working copy. Your live site is unchanged until you publish."
+                : "A preview of the change. Your live site is unchanged."
               : liveSite
                 ? "Your live site. Open it in a new tab."
                 : "A preview of your site. Open the live site in a new tab."
           }
         >
-          <b className="address-flag">{liveSite ? "Live site" : "Preview"}</b>
+          <b className="address-flag">
+            {liveSite ? "Live site" : workingCopy ? "Working copy" : "Preview"}
+          </b>
           <span>
             {host}
             {path}
@@ -166,17 +227,36 @@ export function SiteFrame({
           <Icon name="external" size={14} />
         </a>
         <div className="seg" role="group" aria-label="View as">
-          <button type="button" aria-pressed={!phone} aria-label="Desktop preview" onClick={() => setPhone(false)} title="Desktop preview">
+          <button
+            type="button"
+            aria-pressed={!phone}
+            aria-label="Desktop preview"
+            onClick={() => setPhone(false)}
+            title="Desktop preview"
+          >
             <Icon name="desktop" size={16} />
           </button>
-          <button type="button" aria-pressed={phone} aria-label="Phone preview" onClick={() => setPhone(true)} title="Phone preview">
+          <button
+            type="button"
+            aria-pressed={phone}
+            aria-label="Phone preview"
+            onClick={() => setPhone(true)}
+            title="Phone preview"
+          >
             <Icon name="phone" size={16} />
           </button>
         </div>
-        <button type="button" className="workspaceToolbarButton expandPreview" aria-pressed={expanded}
-          onClick={() => setExpanded(!expanded)}>{expanded ? "Exit full screen" : "Full screen"}</button>
+        <button
+          type="button"
+          className="workspaceToolbarButton expandPreview"
+          aria-pressed={expanded}
+          onClick={() => setExpanded(!expanded)}
+        >
+          {expanded ? "Exit full screen" : "Full screen"}
+        </button>
         {actions}
       </div>
+      {progress ? <div className="viewerProgress">{progress}</div> : null}
       <div className="bezel bezel-fill" data-flash={flash ? "true" : undefined}>
         <div className="bezel-core viewer-stage">
           {/* A change is drawn by our own document, so the frame sandboxes it: the page's scripts
@@ -187,14 +267,34 @@ export function SiteFrame({
               key={held.identity}
               onLoad={() => setLoaded(held.identity)}
               src={held.src}
-              title={showing ? "Preview of the proposed change" : liveSite ? "Your live site" : "Preview of your site"}
+              title={
+                showing
+                  ? workingCopy
+                    ? "Your site's working copy"
+                    : "Preview of the proposed change"
+                  : liveSite
+                    ? "Your live site"
+                    : "Preview of your site"
+              }
               sandbox={showing ? "allow-scripts" : undefined}
             />
           )}
           {(placeholder || loaded !== held.identity) && loadingAllowed ? (
-            <div className="previewProgress" role="progressbar" aria-label={liveSite ? "Loading live site" : "Loading preview"} />
+            <div
+              className="previewProgress"
+              role="progressbar"
+              aria-label={
+                liveSite
+                  ? "Loading live site"
+                  : workingCopy
+                    ? "Loading working copy"
+                    : "Loading preview"
+              }
+            />
           ) : null}
-          {working && !placeholder ? <div className="scan" aria-hidden="true" /> : null}
+          {working && !placeholder ? (
+            <div className="scan" aria-hidden="true" />
+          ) : null}
         </div>
       </div>
     </div>

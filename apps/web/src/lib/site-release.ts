@@ -19,6 +19,7 @@ import type { D1Database } from "./d1";
 
 import { releaseBranch, type CodeProposal } from "./code-proposals";
 import { first, nowIso } from "./db";
+import { parseReleaseProgress, type ReleaseProgress } from "./publish-progress";
 import { requestContainerPublish } from "./container-publish";
 import {
   grantForRelease,
@@ -75,6 +76,8 @@ export type SiteRelease = {
   /** A dry-run container preview's id and URL, when the publish was a dry run. */
   previewId?: string | null;
   previewUrl?: string | null;
+  /** The last real step the container (or the route performing its swap) reported. */
+  progress?: ReleaseProgress | null;
 };
 
 type Row = {
@@ -98,6 +101,10 @@ type Row = {
   published_url?: string | null;
   preview_id?: string | null;
   preview_url?: string | null;
+  progress_step?: string | null;
+  progress_status?: string | null;
+  progress_detail?: string | null;
+  progress_at?: string | null;
 };
 
 function show(row: Row): SiteRelease {
@@ -122,6 +129,12 @@ function show(row: Row): SiteRelease {
     publishedUrl: row.published_url ?? null,
     previewId: row.preview_id ?? null,
     previewUrl: row.preview_url ?? null,
+    progress: parseReleaseProgress(
+      row.progress_step,
+      row.progress_status,
+      row.progress_detail,
+      row.progress_at,
+    ),
   };
 }
 

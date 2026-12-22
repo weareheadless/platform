@@ -152,7 +152,7 @@ function release(
     );
 }
 
-/** Every change the window or its full-screen link would open. */
+/** Any review frame the workspace itself would embed; it must be none now the window is live. */
 function framed(markup: string): string[] {
   return [...new Set([...markup.matchAll(/\/preview\/([^/?&"]+)\/frame/g)].map((match) => match[1]!))];
 }
@@ -160,8 +160,19 @@ function framed(markup: string): string[] {
 function previewUrls(markup: string): { frame: string; open: string } {
   const unescape = (value: string) => value.replace(/&amp;/g, "&");
   const frame = unescape(markup.match(/<iframe[^>]*\ssrc="([^"]+)"/)?.[1] ?? "");
-  const open = unescape(markup.match(/href="([^"]*\/frame\?k=[^"]+)"/)?.[1] ?? "");
+  const open = unescape(markup.match(/href="([^"]*\/preview\/[^"]*)"[^>]*>Open preview/) ?.[1] ?? "");
   return { frame, open };
+}
+
+/** The change whose review link the workspace toolbar offers, if any. */
+function reviewLinks(markup: string): string[] {
+  return [
+    ...new Set(
+      [...markup.matchAll(/href="[^"]*\/preview\/([^/?&"#]+)(?:\?[^"]*)?"[^>]*>Open preview/g)].map(
+        (match) => match[1]!,
+      ),
+    ),
+  ];
 }
 
 beforeEach(() => {
@@ -184,14 +195,17 @@ describe("the workspace's one review", () => {
     const second = await pending(database, "site-a2", "2026-12-01T11:00:00Z");
 
     const a = await render("site-a");
-    expect(framed(a)).toEqual([first.id]);
+    expect(framed(a)).toEqual([]);
+    expect(reviewLinks(a)).toEqual([first.id]);
+    expect(previewUrls(a).frame).toBe("https://a.example.com/?v=0");
     expect(a).not.toContain(second.id);
     expect(a).toContain(">Approve<");
 
     const b = await render("site-a2");
-    expect(framed(b)).toEqual([second.id]);
+    expect(framed(b)).toEqual([]);
+    expect(reviewLinks(b)).toEqual([second.id]);
     expect(b).not.toContain(first.id);
-  });
+  }, 20_000);
 
   it("agrees on the newest change: a held change on screen is the one the press approves", async () => {
     const { database } = world();
@@ -199,11 +213,11 @@ describe("the workspace's one review", () => {
     const content = await pending(database, "site-a", "2026-12-01T11:00:00Z");
 
     const html = await render("site-a");
-    // The frame and the full-screen link name the held change, and nothing else does.
-    expect(framed(html)).toEqual([content.id]);
+    // The window is the live site, and the review link names the held change and nothing else.
+    expect(framed(html)).toEqual([]);
+    expect(reviewLinks(html)).toEqual([content.id]);
     expect(html).not.toContain(source.id);
-    const { frame, open } = previewUrls(html);
-    expect(frame.startsWith(open)).toBe(true);
+    expect(previewUrls(html).frame).toBe("https://a.example.com/?v=0");
     // The one press is the approval of that same change, not the source change's stage.
     expect(html).toContain(">Approve<");
     expect(html).not.toContain("Stage ");
@@ -216,11 +230,11 @@ describe("the workspace's one review", () => {
     const source = await proposal(database, "site-a", "2026-12-01T11:00:00Z", "rev-aaaabbbbccccdddd");
 
     const html = await render("site-a");
-    expect(framed(html)).toEqual([source.id]);
+    expect(framed(html)).toEqual([]);
+    expect(reviewLinks(html)).toEqual([source.id]);
     expect(html).not.toContain(content.id);
-    const { frame, open } = previewUrls(html);
-    expect(frame.startsWith(open)).toBe(true);
-    // The press names the revision the window is drawing.
+    expect(previewUrls(html).frame).toBe("https://a.example.com/?v=0");
+    // The press names the site's current revision.
     expect(html).toContain("Stage aaaabbbb");
     expect(html).not.toContain(">Approve<");
   });
@@ -248,10 +262,13 @@ describe("the workspace's one review", () => {
 
     const { frame, open } = previewUrls(await render("site-a"));
 
-    // Preview content is live, so the URL carries no content digest and nothing is restored.
+    // The window draws the live working copy; the review is one click away on its page. Neither
+    // URL carries a content digest and no frozen content is read.
+    expect(frame).toContain("/c/tenant-a/site/site-a/live/");
+    expect(frame).not.toContain("/frame");
+    expect(open).toBe(`/c/tenant-a/preview/${source.id}?r=review-1`);
     expect(frame).not.toContain("c=");
     expect(open).not.toContain("c=");
-    expect(frame).toContain("k=");
     expect(calls.filter((url) => url.includes("/review-content"))).toEqual([]);
   });
 
@@ -374,13 +391,18 @@ describe("the workspace's one review", () => {
          VALUES ('review-held', 'site-a', 'tenant-a', 'ready', 'A held change', NULL, ?, ?, 'content-v1', ?, ?, '2026-12-01T10:00:01Z', '2026-12-01T10:00:01Z')`,
       )
       .run(held.id, JSON.stringify({ identity }), digest, JSON.stringify({ settings: {}, menus: {}, entries: {} }));
+    sqlite
+      .prepare("INSERT INTO site_agents (site_id, base_url, token, conversation_id, created_at, updated_at) VALUES ('site-a', 'https://workspace.test/v1/workspace', 'ws-token', NULL, '2026-12-10T00:00:00Z', '2026-12-10T00:00:00Z')")
+      .run();
     vi.stubGlobal("fetch", async () => new Response("Not found", { status: 404 }));
 
     const { frame, open } = previewUrls(await render("site-a"));
 
+    expect(frame).toContain("/c/tenant-a/site/site-a/live/");
+    expect(frame).not.toContain("/frame");
+    expect(open).toBe(`/c/tenant-a/preview/${held.id}?r=review-held`);
     expect(frame).not.toContain("c=");
     expect(open).not.toContain("c=");
-    expect(frame).toContain("k=");
   });
 
   it("binds the toolbar stage press to the current ready review", async () => {
@@ -470,7 +492,7 @@ describe("the workspace's one review", () => {
 
     const running = await render("site-a");
     expect(running).toContain("Publishing now. The result will land here and in the conversation when it finishes.");
-    expect(running).toContain('data-refresh-while="5000"');
+    expect(running).toContain('data-refresh-while="2000"');
 
     sqlite.prepare("UPDATE publish_operations SET status = 'succeeded', finished_at = '2026-12-14T00:02:00Z' WHERE id = 'op-pub'").run();
     const done = await render("site-a");
@@ -488,7 +510,7 @@ describe("the workspace's one review", () => {
 
     const running = await render("site-h");
     expect(running).toContain("Publishing now. The result will land here and in the conversation when it finishes.");
-    expect(running).toContain('data-refresh-while="5000"');
+    expect(running).toContain('data-refresh-while="2000"');
 
     sqlite.prepare("UPDATE publish_operations SET status = 'succeeded', finished_at = '2026-12-14T00:02:00Z' WHERE id = 'op-rb'").run();
     expect(await render("site-h")).not.toContain('data-refresh-while');
@@ -537,4 +559,95 @@ describe("the workspace's one review", () => {
     expect(stale).toContain("own build at 14:02 UTC.");
   });
 
-});
+
+  it("opens on the live working copy of a site with a workspace, with its review only behind the link", async () => {
+    const { database, sqlite } = world();
+    const identity = "rev-abc1234567890a";
+    const source = await proposal(database, "site-a", "2026-12-01T11:00:00Z", identity);
+    const { freezeReview } = await import("@/lib/site-reviews");
+    const review = await freezeReview(database, { id: "site-a", customer_id: "tenant-a", provider: "emdash", code_repo: "owner/site" } as never, {
+      message: source.message,
+      proposalId: source.id,
+      identity,
+      baseCommit: "db6e951",
+      author: "owner",
+      content: { contract: "content-v1", digest: "", body: { settings: {}, menus: {}, entries: {} } },
+    });
+    sqlite
+      .prepare("INSERT INTO site_agents (site_id, base_url, token, conversation_id, created_at, updated_at) VALUES ('site-a', 'https://workspace.test/v1/workspace', 'ws-token', NULL, '2026-12-10T00:00:00Z', '2026-12-10T00:00:00Z')")
+      .run();
+    vi.stubGlobal("fetch", async () => new Response("Not found", { status: 404 }));
+
+    const html = await render("site-a");
+    const { frame, open } = previewUrls(html);
+
+    expect(framed(html)).toEqual([]);
+    expect(frame).toMatch(/^\/c\/tenant-a\/site\/site-a\/live\/[^?]+\?path=%2F$/);
+    const token = decodeURIComponent(frame.match(/\/live\/([^?]+)/)![1]!);
+    const { liveAllowed } = await import("@/lib/preview-frame-token");
+    await expect(liveAllowed("tenant-a", "site-a", token)).resolves.toBe(true);
+    await expect(liveAllowed("tenant-a", "site-a2", token)).resolves.toBe(false);
+    await expect(liveAllowed("tenant-b", "site-a", token)).resolves.toBe(false);
+    expect(html).toContain("Working copy");
+    expect(open).toBe(`/c/tenant-a/preview/${source.id}?r=${review.id}`);
+  });
+
+  it("keeps the working-copy preview during publish and ends the progress panel Live or with the real failure", async () => {
+    const { database, sqlite } = world();
+    sqlite.prepare("UPDATE sites SET code_repo = 'owner/site' WHERE id = 'site-a'").run();
+    const source = await proposal(database, "site-a", "2026-12-14T11:50:00Z", "rev-abc1234567890a");
+    sqlite
+      .prepare("INSERT INTO site_agents (site_id, base_url, token, conversation_id, created_at, updated_at) VALUES ('site-a', 'https://workspace.test/v1/workspace', 'ws-token', NULL, '2026-12-10T00:00:00Z', '2026-12-10T00:00:00Z')")
+      .run();
+    sqlite
+      .prepare("INSERT INTO publish_operations (id, site_id, customer_id, kind, proposal_id, status, steps_json, requested_by, created_at, started_at) VALUES ('op-pub', 'site-a', 'tenant-a', 'publish', ?, 'running', '[]', 'owner', '2026-12-14T11:54:00Z', '2026-12-14T11:54:00Z')")
+      .run(source.id);
+    sqlite
+      .prepare("INSERT INTO site_releases (id, site_id, proposal_id, repo, branch, sha, state, requested_by, created_at, kind, source, progress_step, progress_status, progress_at) VALUES ('rel-run', 'site-a', ?, 'owner/site', 'main', ?, 'running', 'owner', '2026-12-14T11:55:00Z', 'release', 'container', 'build', 'running', '2026-12-14T11:56:00Z')")
+      .run(source.id, "1".repeat(40));
+    // The press claimed the review and started the container publish: the proposal is released,
+    // so the old workspace dropped its review frame and fell back to the pre-change live site.
+    sqlite.prepare("UPDATE code_proposals SET status = 'released' WHERE id = ?").run(source.id);
+    vi.stubGlobal("fetch", async () => new Response("Not found", { status: 404 }));
+
+    const running = await render("site-a");
+    expect(previewUrls(running).frame).toMatch(
+      /^\/c\/tenant-a\/site\/site-a\/live\/[^?]+\?path=%2F$/,
+    );
+    expect(running).toContain("publishProgress");
+    expect(running).toContain("Publishing · Build");
+    expect(running).toContain("Step 2 of 5");
+    expect(running).toContain('aria-valuenow="1"');
+    expect(running).toContain("Verify live");
+    expect(running).toContain("5m 00s");
+    expect(running).not.toContain('src="https://a.example.com');
+
+    sqlite
+      .prepare("UPDATE site_releases SET state = 'succeeded', finished_at = '2026-12-14T12:01:00Z', published_url = 'https://a.example.com', progress_step = 'verify-live', progress_status = 'succeeded' WHERE id = 'rel-run'")
+      .run();
+    sqlite
+      .prepare("UPDATE publish_operations SET status = 'succeeded', finished_at = '2026-12-14T12:01:00Z' WHERE id = 'op-pub'")
+      .run();
+    const done = await render("site-a");
+    expect(previewUrls(done).frame).toMatch(
+      /^\/c\/tenant-a\/site\/site-a\/live\/[^?]+\?path=%2F$/,
+    );
+    expect(done).toContain("publishProgressLive");
+    expect(done).toContain('href="https://a.example.com"');
+    expect(done).toContain("Live now. Released by your site");
+
+    sqlite
+      .prepare("UPDATE site_releases SET state = 'failed', finished_at = '2026-12-14T12:02:00Z', detail = 'the front upload was refused', progress_step = 'upload', progress_status = 'failed' WHERE id = 'rel-run'")
+      .run();
+    sqlite
+      .prepare("UPDATE publish_operations SET status = 'failed', error = 'the front upload was refused', finished_at = '2026-12-14T12:02:00Z' WHERE id = 'op-pub'")
+      .run();
+    const failed = await render("site-a");
+    expect(previewUrls(failed).frame).toMatch(
+      /^\/c\/tenant-a\/site\/site-a\/live\/[^?]+\?path=%2F$/,
+    );
+    expect(failed).toContain("Publish failed");
+    expect(failed).toContain("the front upload was refused");
+    expect(failed).toContain('data-status="failed"');
+  });
+})
