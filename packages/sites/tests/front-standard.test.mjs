@@ -4,16 +4,32 @@
  * could plausibly reintroduce; each is matched by the call it names, not by incidental copy.
  */
 import assert from "node:assert/strict";
-import { readFile, readdir } from "node:fs/promises";
+import { mkdtemp, readFile, readdir, rm, writeFile, mkdir } from "node:fs/promises";
+import { tmpdir } from "node:os";
 import { join, relative } from "node:path";
 import { describe, it } from "node:test";
 import { fileURLToPath } from "node:url";
 
-import { FORBIDDEN_CMS_READS, findForbiddenCmsReads } from "../src/front-artifact.ts";
+import { FORBIDDEN_CMS_READS, findForbiddenCmsReads, readDesigns } from "../src/front-artifact.ts";
 
 const found = (source) => findForbiddenCmsReads({ "front/page.mjs": source }).map((hit) => hit.match);
 
 describe("forbidden CMS reads", () => {
+	it("includes only HTTPS design demos from design.json", async () => {
+		const dir = await mkdtemp(join(tmpdir(), "design-demo-"));
+		try {
+			for (const [id, demo] of [["secure", "https://example.test"], ["insecure", "http://example.test"]]) {
+				await mkdir(join(dir, id));
+				await writeFile(join(dir, id, "design.json"), JSON.stringify({ name: id, tagline: id, demo }));
+				await writeFile(join(dir, id, "recipe.md"), "");
+			}
+			const designs = await readDesigns(dir);
+			assert.equal(designs.secure?.demo, "https://example.test");
+			assert.equal("demo" in designs.insecure, false);
+		} finally {
+			await rm(dir, { recursive: true, force: true });
+		}
+	});
 	it("refuses page, theme and code collections", () => {
 		assert.equal(found(`await getEmDashEntry("pages", slug)`).length, 1);
 		assert.equal(found(`await getEmDashCollection("theme")`).length, 1);

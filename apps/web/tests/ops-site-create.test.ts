@@ -28,6 +28,7 @@ vi.mock("@/lib/sites", async (importOriginal) => ({
   startSiteCreation: async (...args: unknown[]) => {
     state.started.push(args);
   },
+  readDesigns: async () => ({ atelier: { name: "Atelier" } }),
 }));
 vi.mock("@/lib/site-jobs", () => ({
   enqueueSiteJob: async (job: unknown) => {
@@ -121,5 +122,16 @@ describe("POST /api/ops/site-create", () => {
   it("passes a brief through unchanged", async () => {
     await POST(request({ customerId: "weareheadless", name: "Smoke Probe", brief: "A probe." }));
     expect(state.started[0]?.[3]).toBe("A probe.");
+  });
+
+  it("passes a known design and rejects an unknown design", async () => {
+    const answer = await POST(request({ customerId: "weareheadless", name: "Smoke Probe", design: "atelier" }));
+    expect(answer.status).toBe(202);
+    expect(state.started[0]?.[4]).toBe("atelier");
+    state.started = [];
+    const rejected = await POST(request({ customerId: "weareheadless", name: "Smoke Probe", design: "missing" }));
+    expect(rejected.status).toBe(400);
+    expect(await rejected.json()).toEqual({ error: "unknown_design" });
+    expect(state.started).toEqual([]);
   });
 });

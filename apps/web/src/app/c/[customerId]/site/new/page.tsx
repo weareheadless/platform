@@ -3,6 +3,7 @@ import { db } from "@/lib/db";
 import { IntakeChat } from "@/components/intake-chat";
 import { FIRST_QUESTION } from "@/lib/intake";
 import { addIntakeMessage, createProfile, readDraft, readIntake } from "@/lib/profile";
+import { readDesigns } from "@/lib/sites";
 
 /**
  * Making a site starts with a conversation about the business, not a form.
@@ -36,6 +37,7 @@ export default async function NewSitePage({
   return (
     <IntakeChat
       customerId={customerId}
+      designs={await readDesigns().catch(() => ({}))}
       profile={profile}
       messages={messages.length ? messages : [{ id: "first", role: "assistant", body: FIRST_QUESTION, created_at: profile.created_at }]}
       notice={query.notice}

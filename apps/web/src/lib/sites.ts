@@ -495,7 +495,7 @@ async function provision(database: D1Database, site: SiteRow, fresh: boolean): P
     // A slow model still must not hold the site up: ten seconds, then the default look, and the
     // owner can pick a design later.
     const picked = await withFallback(picking, 10_000, { design: null, direction: null });
-    const chosen = picked.design ?? (site.design === "auto" ? null : site.design);
+    const chosen = site.design !== "auto" ? site.design : picked.design;
     const direction = picked.direction && release.manifest.designs?.[chosen ?? ""]?.directions?.[picked.direction] ? picked.direction : null;
     if (direction) await database.prepare("UPDATE sites SET direction = ?2 WHERE id = ?1").bind(siteId, direction).run();
     if (chosen && release.manifest.designs?.[chosen] && chosen !== design) {

@@ -287,7 +287,7 @@ export async function readDesigns(dir: string): Promise<Record<string, DesignMan
 		const root = join(dir, entry.name);
 		const declared = await read(join(root, "design.json"));
 		if (!declared) continue;
-		const info = JSON.parse(declared) as { name: string; tagline: string; bestFor?: string[]; ecommerce?: boolean; pages?: string[] };
+		const info = JSON.parse(declared) as { name: string; tagline: string; demo?: unknown; bestFor?: string[]; ecommerce?: boolean; pages?: string[] };
 		const recipe = (await read(join(root, "recipe.md"))) ?? "";
 		const directions: NonNullable<DesignManifest["directions"]> = {};
 		for (const file of (await readdir(join(root, "directions")).catch(() => [] as string[])).filter((name) => name.endsWith(".md"))) {
@@ -299,6 +299,7 @@ export async function readDesigns(dir: string): Promise<Record<string, DesignMan
 		designs[entry.name] = {
 			name: info.name,
 			tagline: info.tagline,
+			...(typeof info.demo === "string" && info.demo.startsWith("https://") ? { demo: info.demo } : {}),
 			bestFor: info.bestFor ?? [],
 			ecommerce: Boolean(info.ecommerce),
 			pages: info.pages ?? [],

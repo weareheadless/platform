@@ -26,7 +26,7 @@ import {
   saveProfile,
   type BusinessProfile,
 } from "@/lib/profile";
-import { mayCreateFreeSite, newSiteId, startSiteCreation } from "@/lib/sites";
+import { mayCreateFreeSite, newSiteId, readDesigns, startSiteCreation } from "@/lib/sites";
 import { enqueueSiteJob } from "@/lib/site-jobs";
 
 const intakePath = (customerId: string) => `/c/${customerId}/site/new`;
@@ -154,7 +154,7 @@ export async function intakeRemovePhotoAction(customerId: string, profileId: str
  * Make the site from the record. The brief is written from the profile, the design is picked
  * from it as before, and the site's creation goes on the queue.
  */
-export async function createSiteFromProfileAction(customerId: string): Promise<void> {
+export async function createSiteFromProfileAction(customerId: string, formData: FormData): Promise<void> {
   const session = await requireAccess(customerId);
   const database = await db();
   const profile = await readDraft(database, customerId);
@@ -164,7 +164,10 @@ export async function createSiteFromProfileAction(customerId: string): Promise<v
   }
   const name = profile.name?.trim() || "My site";
   const siteId = await newSiteId(database, name);
-  await startSiteCreation(customerId, siteId, name, briefFrom(profile), "auto");
+  const requestedDesign = String(formData.get("design") ?? "");
+  const designs = await readDesigns();
+  const design = Object.hasOwn(designs, requestedDesign) ? requestedDesign : "auto";
+  await startSiteCreation(customerId, siteId, name, briefFrom(profile), design);
   const attached = await saveProfile(database, profile.id, { site_id: siteId, status: "ready" });
   // The SEO lane gets the owner's words the moment the site exists; a failure is recorded on the
   // profile and shown in Settings, never silently dropped.

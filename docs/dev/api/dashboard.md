@@ -107,10 +107,11 @@ themselves; `npm run docs:extract` rewrites it and `npm run docs:check` fails wh
   `apps/web/src/app/api/internal/platform/sites/[siteId]/market-research/route.ts:62`.
 - **`POST /api/ops/site-register-worker`** — registers a Worker-hosted site. Code:
   `apps/web/src/app/api/ops/site-register-worker/route.ts:116`.
-- **`POST /api/ops/site-create`** — `{customerId | newCustomer: {name}, name, brief?}`, `OPS_TOKEN`:
+- **`POST /api/ops/site-create`** — `{customerId | newCustomer: {name}, name, brief?, design?}`, `OPS_TOKEN`:
   starts a platform site through the owner's own path (`startSiteCreation` + `site-create` job);
   `newCustomer` first runs the sign-up path's `createCustomer` with no Clerk org (409 if the id
-  exists); without a brief it stays the noindex starter. Code: `apps/web/src/app/api/ops/site-create/route.ts:31`.
+  exists); without a brief it stays the noindex starter. `design` must be `auto` or a current
+  design id; omitted means `auto`. Code: `apps/web/src/app/api/ops/site-create/route.ts:31`.
 - **`POST /api/ops/site-delete`** — `{customerId, siteId}`, `OPS_TOKEN`: deletes one site through the
   owner's own `deleteSiteForCustomer` (Cloudflare resources, rows, `onSiteDeleted`); the customer stays.
   Code: `apps/web/src/app/api/ops/site-delete/route.ts:20`.

@@ -73,6 +73,18 @@ describe("onboarding and settings design", () => {
     expect(html).toContain("Build my site");
     expect(html).toContain("Add photos");
   });
+  it("renders the design picker with auto selected and only declared demo links", () => {
+    const html = renderToStaticMarkup(<IntakeChat customerId="fixture-business" profile={profile} messages={messages} designs={{
+      atelier: { name: "Atelier", tagline: "Bold", bestFor: [], ecommerce: false, pages: [], recipe: "", demo: "https://example.test" },
+      hearth: { name: "Hearth", tagline: "Warm", bestFor: [], ecommerce: false, pages: [], recipe: "" },
+    }} />);
+    expect(html).toMatch(/name="design" checked="" value="auto"/);
+    expect(html).toContain('value="atelier"');
+    expect(html).toContain('src="/designs/atelier.jpg"');
+    expect(html).toContain('href="https://example.test"');
+    expect(html).not.toContain("See it live ↗</a><span");
+    expect((html.match(/See it live ↗/g) ?? [])).toHaveLength(1);
+  });
   it("routes no-site creation to the single conversation, and shows truthful creation/failure states", () => {
     const noSite = renderToStaticMarkup(<YourSite customerId="fixture-business" customerName="Northstar Bakery" site={null} />);
     const creating = renderToStaticMarkup(<YourSite customerId="fixture-business" site={{ id: "fixture-site", customer_id: "fixture-business", name: "Northstar Bakery", url: "https://fixture.invalid", status: "creating", step: null, error: null, release: null, brief: null, brief_used_at: null, design: null, direction: null, domain: null, domain_id: null, domain_status: null, provider: "emdash", external_ref: null, code_repo: null, updated_at: "2026-12-07T12:00:00Z" }} />);

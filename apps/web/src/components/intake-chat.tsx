@@ -1,7 +1,10 @@
 import { createSiteFromProfileAction, intakeFinishAction, intakePhotoAction, intakeRemovePhotoAction, intakeReplyAction } from "@/app/c/[customerId]/site/new/actions";
 import { ChatForm } from "@/components/chat-form";
 import type { BusinessProfile, IntakeMessage } from "@/lib/profile";
+import type { DesignManifest } from "@platform/sites";
+import { Icon } from "@/components/icon";
 import "@/components/setup-workspace.css";
+const SCREENSHOTS = new Set(["atelier", "hearth", "meridian", "prism", "studio", "volt"]);
 
 /**
  * The intake: a conversation, not a form.
@@ -16,11 +19,13 @@ export function IntakeChat({
   profile,
   messages,
   notice,
+  designs = {},
 }: {
   customerId: string;
   profile: BusinessProfile;
   messages: IntakeMessage[];
   notice?: string;
+  designs?: Record<string, DesignManifest>;
 }) {
   const ready = profile.status === "ready" && Boolean(profile.brief);
   const answered = messages.some((message) => message.role === "owner");
@@ -119,6 +124,28 @@ export function IntakeChat({
 
       {ready ? (
         <form action={createSiteFromProfileAction.bind(null, customerId)} className="intake-build">
+          {Object.keys(designs).length ? <fieldset className="design-pick">
+            <legend>Pick a design</legend>
+            <p className="muted small">Every design is fully built, with its own effects. You can change words, photos and colours afterwards by chatting.</p>
+            <div className="design-grid">
+              <label className="design-card design-card--auto">
+                <input type="radio" name="design" value="auto" defaultChecked />
+                <span className="design-auto-art" aria-hidden="true"><Icon name="spark" size={26} /></span>
+                <span className="design-name">Choose for me</span>
+                <span className="design-line">We pick the design that suits your business best.</span>
+              </label>
+              {Object.entries(designs).map(([id, design]) => <label key={id} className="design-card">
+                <input type="radio" name="design" value={id} />
+                {SCREENSHOTS.has(id) ? <>
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src={`/designs/${id}.jpg`} alt="" loading="lazy" width={480} height={300} />
+                </> : null}
+                <span className="design-name">{design.name}{design.ecommerce ? <span className="design-tag">Shop</span> : null}</span>
+                <span className="design-line">{design.tagline}</span>
+                {design.demo ? <a className="design-demo" href={design.demo} target="_blank" rel="noreferrer">See it live ↗</a> : null}
+              </label>)}
+            </div>
+          </fieldset> : null}
           <button className="btn btn-primary" type="submit">Build my site</button>
         </form>
       ) : null}

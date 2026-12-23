@@ -1,7 +1,7 @@
 /**
  * Operator only: start a new platform site for an existing customer, without the dashboard.
  *
- *   POST /api/ops/site-create   { "customerId": "…" | "newCustomer": { "name": "…" }, "name": "…", "brief"?: "…" }
+ *   POST /api/ops/site-create   { "customerId": "…" | "newCustomer": { "name": "…" }, "name": "…", "brief"?: "…", "design"?: "…" }
  *     `newCustomer` first creates the customer through the sign-up path's own `createCustomer`
  *     (id from the name, Editorial tenant, CrawlSEO project step), without a Clerk organisation:
  *     it has no owner login until one is invited through the normal Clerk flow.
@@ -20,7 +20,7 @@ import { db, first } from "@/lib/db";
 import { requireSetting } from "@/lib/env";
 import { enqueueSiteJob } from "@/lib/site-jobs";
 import { siteRepository } from "@/lib/site-repo";
-import { newSiteId, readSiteById, startSiteCreation } from "@/lib/sites";
+import { newSiteId, readDesigns, readSiteById, startSiteCreation } from "@/lib/sites";
 
 export const dynamic = "force-dynamic";
 
@@ -33,12 +33,17 @@ export async function POST(request: Request): Promise<Response> {
   if (forbidden(token, await requireSetting("OPS_TOKEN"))) return new Response("Forbidden", { status: 403 });
 
   const body = (await request.json().catch(() => null)) as
-    | { customerId?: unknown; newCustomer?: { name?: unknown } | null; name?: unknown; brief?: unknown }
+    | { customerId?: unknown; newCustomer?: { name?: unknown } | null; name?: unknown; brief?: unknown; design?: unknown }
     | null;
   const existingId = typeof body?.customerId === "string" ? body.customerId.trim() : "";
   const newName = typeof body?.newCustomer?.name === "string" ? body.newCustomer.name.trim() : "";
   const name = typeof body?.name === "string" ? body.name.trim() : "";
   const brief = typeof body?.brief === "string" && body.brief.trim() ? body.brief.trim() : null;
+  const design = body?.design === undefined ? "auto" : body.design;
+  const designs = await readDesigns();
+  if (typeof design !== "string" || (design !== "auto" && !Object.hasOwn(designs, design))) {
+    return Response.json({ error: "unknown_design" }, { status: 400 });
+  }
   if (!existingId === !newName || !name || name.length > 120 || newName.length > 120) {
     return Response.json({ error: "name and exactly one of customerId or newCustomer.name are required" }, { status: 400 });
   }
@@ -56,7 +61,7 @@ export async function POST(request: Request): Promise<Response> {
 
   // The same two calls as the owner's action (site/new/actions.ts): queue the row, then the job.
   const siteId = await newSiteId(database, name);
-  await startSiteCreation(customerId, siteId, name, brief, "auto");
+  await startSiteCreation(customerId, siteId, name, brief, design);
   await enqueueSiteJob({ kind: "site-create", siteId });
 
   const site = await readSiteById(database, siteId);

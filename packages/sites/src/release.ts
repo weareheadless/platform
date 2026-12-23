@@ -82,6 +82,7 @@ export function frontManifestFingerprintAssets(manifest: Pick<FrontManifest, "as
 export type DesignManifest = {
 	name: string;
 	tagline: string;
+	demo?: string;
 	bestFor: string[];
 	ecommerce: boolean;
 	pages: string[];
