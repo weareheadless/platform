@@ -42,13 +42,15 @@ ok(runtimeSrc.includes("timeoutMs: IDLE_TIMEOUT_MS, firstByteTimeoutMs: FIRST_BY
 ok(runtimeSrc.includes("sec.status = \"retry-wait\";") && runtimeSrc.includes("sec.retryDueAt = now() + delay;"), "network failure schedules retry-wait after backoff");
 ok(runtimeSrc.includes("if (state.inflightCount > 0 || state.retryQueue.length > 0) return;"), "retry pass waits for queue drain");
 ok(runtimeSrc.includes("state.drainRetryTimer = setTimeout("), "single earliest-due retry timer");
-ok(runtimeSrc.includes("const BUILD_BUDGET_MS = 5;") && runtimeSrc.includes("const BUILD_BACKLOG_MAX = 3;"), "build budget/backlog constants");
+ok(runtimeSrc.includes("const BUILD_BUDGET_MS = 5;") && runtimeSrc.includes("const BUILD_BACKLOG_MAX = 3;") && runtimeSrc.includes("const LOAD_BUDGET_MIN_MS = 1;"), "build budget/backlog constants");
 ok(runtimeSrc.includes("async function buildSectorArtifact(sec, msg, slice)"), "buildSectorArtifact is async/sliced");
 ok(runtimeSrc.includes("await __by(\"trees\")") && runtimeSrc.includes("await __by(\"forest\")"), "build yields inside trees/forest loops");
 ok(runtimeSrc.includes("function pumpBuildQueue()") && runtimeSrc.includes("state.buildBusy = true;"), "serialized build queue");
-ok(runtimeSrc.includes("function slowFrameRender()") && runtimeSrc.includes("function schedulePumpBuild()"), "slow-frame renderer detection + pump scheduling");
-ok(runtimeSrc.includes("job.renderer.compile(view, v.camera, v.scene)"), "slow frames compile synchronously instead of timer-polled compileAsync");
-ok(runtimeSrc.includes("function pumpWarmQueue()") && runtimeSrc.includes("compileAsync(view, v.camera, v.scene)"), "budgeted program warm queue");
+ok(runtimeSrc.includes("function frameAwareBudgetMs()") && runtimeSrc.includes("function schedulePumpBuild()") && runtimeSrc.includes("function nextLoadTurn()"), "adaptive budget + turn scheduling");
+ok(!runtimeSrc.includes("slowFrameRender()") && !runtimeSrc.includes("return 60000") && !runtimeSrc.includes("Promise.resolve().then(pump"), "no burst/microtask fallback");
+ok(runtimeSrc.includes("requestAnimationFrame(function () { setTimeout(go, 0); })") && runtimeSrc.includes("if (slice.frame !== frame) { slice.frame = frame; slice.startMs = now(); }"), "slices resume once per frame (one unit per frame, per-frame budget)");
+ok(runtimeSrc.includes("function pumpWarmQueue()") && runtimeSrc.includes("compileAsync(view, v.camera, v.scene)") && !runtimeSrc.includes("slow && typeof job.renderer.compile"), "warm queue always uses compileAsync (no sync compile burst)");
+ok(runtimeSrc.includes("scheduleWarmTurn(Math.max(syncMs, dur))"), "heavy warm compile defers next warm job");
 ok(runtimeSrc.includes("async function warmSceneBeforeFirstFrame()"), "scene material warm before first frame");
 ok(runtimeSrc.includes("async function createView(fieldTex, fieldMeta, leavesTex, seaJson)"), "createView async/sliced");
 ok(runtimeSrc.includes("await createAmbientLife(scene);"), "ambient life awaited");
@@ -67,6 +69,65 @@ ok(runtimeSrc.includes("if (sec.group && (sec.status === \"waiting\" || sec.stat
 ok(runtimeSrc.includes("if (p.lowPower) suppressAssembly(\"low-power\");"), "low-power/save-data suppresses reveal");
 ok(runtimeSrc.includes("if (t >= sec.revealAt)") && runtimeSrc.includes("due.sort("), "reveal starts due tiles outward by camera distance");
 ok(runtimeSrc.includes("// ATLAS-SMOOTH-LOAD"), "smooth-load transform marker present");
+
+// --- adaptive budget + liveness unit checks (extracted generated functions)
+{
+	const fnSrc = runtimeSrc.slice(runtimeSrc.indexOf("function frameAwareBudgetMs()"), runtimeSrc.indexOf("function scheduleLoadTurn("));
+	const mk = new Function("state", "now", "BUILD_BUDGET_MS", "LOAD_BUDGET_MIN_MS", "setTimeout", "requestAnimationFrame", "Promise", fnSrc + "\nreturn { frameAwareBudgetMs, nextLoadTurn };");
+	const state = { loadBudgetMs: undefined, loadBudgetFrame: undefined };
+	let timers = [];
+	const fakeSetTimeout = (fn, ms) => { timers.push({ fn, ms, raf: false }); };
+	const rafs = [];
+	const fakeRaf = (fn) => { rafs.push(fn); };
+	const api = mk(state, () => 1000, 5, 1, fakeSetTimeout, fakeRaf, Promise);
+	assert.equal(api.frameAwareBudgetMs(), 5, "initial budget is max");
+	state.loadFrameGapMs = 60; state.loadFrameSeq = 1;
+	assert.equal(api.frameAwareBudgetMs(), 2.5, "budget halves on long frame");
+	state.loadFrameSeq = 2;
+	assert.equal(api.frameAwareBudgetMs(), 1.25, "budget keeps shrinking");
+	state.loadFrameSeq = 3;
+	assert.equal(api.frameAwareBudgetMs(), 1, "budget clamps at minimum 1ms");
+	for (let f = 4; f < 12; f++) { state.loadFrameGapMs = 16.7; state.loadFrameSeq = f; api.frameAwareBudgetMs(); }
+	assert.equal(api.frameAwareBudgetMs(), 5, "budget grows back under 60 fps headroom");
+	assert.ok(state.loadBudgetMs >= 1 && state.loadBudgetMs <= 5, "budget bounded");
+	// nextLoadTurn must wait for requestAnimationFrame, not resolve via timer alone
+	state.loadFrameGapMs = 60; state.loadFrameSeq = 20; state.loadBudgetMs = 1; state.loadBudgetFrame = undefined;
+	assert.equal(api.frameAwareBudgetMs(), 1, "slow frame budget at floor");
+	timers = []; rafs.length = 0;
+	let resolved = 0;
+	const p1 = api.nextLoadTurn(); p1.then(() => resolved++);
+	await Promise.resolve();
+	assert.equal(rafs.length, 1, "schedules a frame boundary");
+	assert.equal(timers.length, 1, "does not resume in same task; fallback timer armed");
+	assert.ok(timers[0].ms === 150, "rAF-starvation fallback is bounded");
+	rafs[0]();
+	assert.equal(timers.length, 2, "resume scheduled after frame callback");
+	timers[1].fn();
+	await p1;
+	assert.equal(resolved, 1, "resumes after frame callback");
+	timers = []; rafs.length = 0;
+	const p2 = api.nextLoadTurn(); p2.then(() => resolved++);
+	assert.equal(timers.length, 1, "fallback armed for each turn");
+	timers[0].fn();
+	await p2;
+	rafs[0]();
+	await p2;
+	assert.equal(resolved, 2, "rAF starvation fallback still delivers one unit");
+	// buildYield: no yield under budget (at least one unit runs), yields exactly once at budget
+	const bySrc = runtimeSrc.slice(runtimeSrc.indexOf("async function buildYield("), runtimeSrc.indexOf("function revealAnimationAllowed()"));
+	let turns = 0;
+	let clock = 0;
+	const bstate = { revision: 0, metrics: {} };
+	const bApi = new Function("state", "now", "frameAwareBudgetMs", "nextLoadTurn", "ensureFrameProbe", bySrc + "\nreturn { buildYield };")(bstate, () => clock, () => 5, async () => { turns++; }, () => {});
+	const slice = { startMs: 0, gen: 0 };
+	clock = 2; await bApi.buildYield(slice, "unit", {});
+	assert.equal(turns, 0, "unit runs while inside budget");
+	clock = 8; await bApi.buildYield(slice, "unit", {});
+	assert.equal(turns, 1, "yield exactly once after budget");
+	assert.equal(bstate.metrics.buildSlices, 1, "yield counted");
+	clock = 9; await bApi.buildYield(slice, "unit", {});
+	assert.equal(turns, 1, "at least one unit runs before next yield");
+}
 
 // --- wrapper contract
 ok(indexSrc.includes("reveal-progress") && indexSrc.includes("getRevealProgress"), "wrapper forwards reveal progress event/getter");

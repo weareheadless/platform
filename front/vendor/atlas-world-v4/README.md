@@ -9,8 +9,8 @@ verify the same-site package from this tree alone.
 
 - `PIN.json` — schema `atlas-world-v4-source/1`; names the active `version`
   (`cf803fd6879a5786f1322fed`), provenance, file count/bytes (674 files /
-  77,633,983 bytes) and the SHA-256 + byte length of every file. The pin
-  SHA-256 is `3d770ce455fe8221efff4c5565473d476ac8e3fb6daf4746078febf7be922430`.
+  77,634,567 bytes) and the SHA-256 + byte length of every file. The pin
+  SHA-256 is `2825a7a8c72571bfb7bfa7c26860dae80d19bbe7a1f13f014720af94d6678661`.
 - `<version>/runtime/` — the 13 combined runtime source modules (copied unchanged
   from the previous source tree, `607ab081556fd380c82916ea`) read by `build.mjs`
   and transformed into `runtime.mjs`, `locations.mjs` and the worker / layer
@@ -50,7 +50,7 @@ verify the same-site package from this tree alone.
     `conditions.json` (fixture weather/sea state; the runtime also embeds it
     through a build transform), `shared/zones.json` and `shared/zones.png`.
 
-Package `ca4cb77cafcc` (677 files, 78,521,175 raw / 76,631,195 gzip bytes) is
+Package `3604304b57e8` (677 files, 78,524,656 raw / 76,632,184 gzip bytes) is
 built from this tree. `build.mjs` also applies the smooth-load transform to the
 generated runtime/worker: separate first-byte/idle worker timeouts, queue-drain
 retries with backoff, frame-budgeted sector build/view-boot/program-warm queues,

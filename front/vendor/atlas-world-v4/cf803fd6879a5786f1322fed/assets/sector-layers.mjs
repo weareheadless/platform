@@ -259,6 +259,15 @@ function materialViewForRoots(roots) {
 		traverseVisible: function () {},
 	};
 }
+function scheduleNextCompile(unitMs) {
+	const next = function () { pumpCompileQueue(); };
+	if ((unitMs || 0) > 12 && typeof requestAnimationFrame === "function" && typeof document !== "undefined" && !document.hidden) {
+		// ATLAS-SMOOTH-LOAD: a heavy shader compile yields a frame before the next compile so the
+		// render loop, base-sector build/warm scheduler and input can run between compiles.
+		try { requestAnimationFrame(function () { if (typeof setTimeout === "function") setTimeout(next, 0); else next(); }); return; } catch (_) {}
+	}
+	if (typeof setTimeout === "function") setTimeout(next, 0); else next();
+}
 function pumpCompileQueue() {
 	if (compileBusy || !compileQueue.length) return;
 	const job = compileQueue.shift();
@@ -281,7 +290,8 @@ function pumpCompileQueue() {
 		if (currentCompileJob === job) currentCompileJob = null;
 		record("warm", job.layer, job.key || "*", { ms: Math.round(nowMs() - t0) });
 		try { job.resolve(); } catch (_) {}
-		if (typeof setTimeout === "function") setTimeout(pumpCompileQueue, 0); else pumpCompileQueue();
+		const unitMs = nowMs() - t0;
+		scheduleNextCompile(unitMs);
 	};
 	let p = null;
 	try {

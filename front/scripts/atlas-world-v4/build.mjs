@@ -1961,7 +1961,8 @@ function transformCityMarineLife(src) {
 const SMOOTH_LOAD_NATIVE = String.raw`
 // ATLAS-SMOOTH-LOAD: base-sector loading/reveal helpers.
 // Slow links get separate first-byte and inter-chunk idle timeouts; sector artifact builds,
-// boot/view construction and base shader program warm-up are sliced into per-task budget;
+// boot/view construction and base shader program warm-up are sliced into an adaptive per-turn
+// budget (shrinks on slow frames to one unit per frame, grows under headroom; never batches);
 // reveal is paced outward from the camera one tile per frame and coordinated with sector layer
 // roots; any input or reduced-motion/low-power/save-data snaps everything pending into place;
 // progress is exposed as event + getter.
@@ -1977,35 +1978,103 @@ function retryBackoffMs(attempt) {
 	const i = Math.max(0, Math.min((attempt || 1) - 1, RETRY_BACKOFF_MS.length - 1));
 	return RETRY_BACKOFF_MS[i];
 }
-function slowFrameRender() {
-	const fi = state.metrics && state.metrics.frameIntervals;
-	const lastRenderAt = state.lastRenderAt != null ? state.lastRenderAt : 0;
-	if (fi && fi.length >= 2 && lastRenderAt && now() - lastRenderAt < 12000) {
-		// Real rAF frame gaps, not renderer.render() cost: on slow/software renderers a frame
-		// can cost seconds while the WebGL call returns quickly, and one 5 ms slice waiting
-		// for the next timer turn starves loading for whole frames.
-		const a = fi[fi.length - 1], b = fi[fi.length - 2];
-		return Math.min(a, b) > 120;
+function loadWorkPending() {
+	if (!state.sectionStates) return true;
+	if (state.loadedSectors < state.sectionStates.size) return true;
+	if (state.buildQueue && state.buildQueue.length) return true;
+	if (state.warmQueue && state.warmQueue.length) return true;
+	if (state.inflightCount > 0) return true;
+	for (const sec of state.sectionStates.values()) {
+		if (!sec) continue;
+		if (sec.status === "building" || sec.status === "warming" || sec.status === "waiting" || sec.status === "settling" || sec.status === "loading" || sec.status === "retry-wait") return true;
 	}
 	return false;
 }
-function buildBudgetMs() {
-	const fi = state.metrics && state.metrics.frameIntervals;
-	return slowFrameRender() ? 60000 : BUILD_BUDGET_MS; // slow frames: complete in one task
+function ensureFrameProbe() {
+	if (state.probeRaf || typeof requestAnimationFrame !== "function") return;
+	const step = function (ts) {
+		state.probeRaf = 0;
+		if (destroyed || state.hidden || (typeof document !== "undefined" && document.hidden)) { state.probeLastAt = 0; return; }
+		const t = typeof ts === "number" ? ts : now();
+		const last = state.probeLastAt;
+		state.probeLastAt = t;
+		if (last) {
+			state.loadFrameGapMs = Math.max(0, t - last);
+			state.loadFrameSeq = (state.loadFrameSeq || 0) + 1;
+		}
+		if (loadWorkPending()) {
+			try { state.probeRaf = requestAnimationFrame(step); } catch (_) { state.probeRaf = 0; }
+		}
+	};
+	try { state.probeRaf = requestAnimationFrame(step); } catch (_) { state.probeRaf = 0; }
+}
+function frameAwareBudgetMs() {
+	// Display frame cadence from our own rAF probe while load work is pending; runtime render
+	// intervals include intentional idle gaps and would pin the budget at the floor.
+	const last = state.loadFrameGapMs != null ? state.loadFrameGapMs : 16.7;
+	const frameMark = state.loadFrameSeq || 0;
+	if (state.loadBudgetFrame === frameMark && state.loadBudgetMs != null) return state.loadBudgetMs;
+	state.loadBudgetFrame = frameMark;
+	let b = state.loadBudgetMs != null ? state.loadBudgetMs : BUILD_BUDGET_MS;
+	// Adaptive frame budget: shrink while frames run long, grow back under headroom.
+	// Slow frames keep the minimum slice/one unit per frame; never batch to catch up.
+	if (last > 40) b = Math.max(LOAD_BUDGET_MIN_MS, b * 0.5);
+	else if (last > 24) b = Math.max(LOAD_BUDGET_MIN_MS, b - 1);
+	else if (last < 21) b = Math.min(BUILD_BUDGET_MS, b + 1);
+	state.loadBudgetMs = Math.round(b * 100) / 100;
+	return state.loadBudgetMs;
+}
+function nextLoadTurn() {
+	return new Promise(function (resolve) {
+		let fired = false;
+		let fallback = 0;
+		const go = function () { if (fired) return; fired = true; if (fallback) { try { clearTimeout(fallback); } catch (_) {} } resolve(); };
+		if (typeof requestAnimationFrame === "function" && !(typeof document !== "undefined" && document.hidden)) {
+			// Resume on the next frame: one budgeted unit per frame, never a burst.
+			try {
+				requestAnimationFrame(function () { setTimeout(go, 0); });
+				// Liveness: if other main-thread work (shader compile, layer attach) starves rAF,
+				// still resume one unit after this fallback instead of waiting whole seconds.
+				fallback = setTimeout(go, 150);
+				return;
+			} catch (_) {}
+		}
+		setTimeout(go, 16);
+	});
+}
+function scheduleLoadTurn(fn) {
+	ensureFrameProbe();
+	nextLoadTurn().then(fn);
 }
 function schedulePumpBuild() {
-	if (state.buildQueue.length && buildBudgetMs() > BUILD_BUDGET_MS) { Promise.resolve().then(pumpBuildQueue); return; }
-	setTimeout(pumpBuildQueue, 0);
+	if (!state.buildQueue.length) return;
+	// Always one scheduler turn per pump; no microtask/burst draining of the queue.
+	scheduleLoadTurn(pumpBuildQueue);
+}
+function scheduleWarmTurn(unitMs) {
+	ensureFrameProbe();
+	if ((unitMs || 0) > 12 || frameAwareBudgetMs() <= 2) {
+		let fired = false;
+		const run = function () { if (fired) return; fired = true; setTimeout(pumpWarmQueue, 0); };
+		if (typeof requestAnimationFrame === "function") {
+			try { requestAnimationFrame(run); return; } catch (_) {}
+		}
+	}
+	setTimeout(pumpWarmQueue, 0);
 }
 async function buildYield(slice, phase, sec) {
 	if (!slice) return;
+	ensureFrameProbe();
 	if (slice.gen != null && (state.revision || 0) !== slice.gen) throw new Error("sector build cancelled"); /* context restore */
+	const frame = (state.metrics && state.metrics.frames) || 0;
+	if (slice.frame !== frame) { slice.frame = frame; slice.startMs = now(); }
 	const t = now();
-	if (t - slice.startMs < buildBudgetMs()) return;
+	if (t - slice.startMs < frameAwareBudgetMs()) return;
 	slice.startMs = t;
 	state.metrics.buildSlices = (state.metrics.buildSlices || 0) + 1;
 	if (sec) sec.buildSlices = (sec.buildSlices || 0) + 1;
-	await new Promise(function (resolve) { setTimeout(resolve, 0); });
+	await nextLoadTurn();
+	slice.frame = (state.metrics && state.metrics.frames) || 0;
 	slice.startMs = now();
 }
 function revealAnimationAllowed() {
@@ -2159,14 +2228,14 @@ function pumpWarmQueue() {
 	const job = state.warmQueue.shift();
 	if (!job) return;
 	const v = state.view;
-	const slow = slowFrameRender();
 	if (!job.renderer || job.renderer !== v.renderer) {
 		if (job.resolve) { try { job.resolve(); } catch (_) {} }
-		if (slow) Promise.resolve().then(pumpWarmQueue); else setTimeout(pumpWarmQueue, 0);
+		scheduleWarmTurn(0);
 		return;
 	}
 	state.warmBusy = true;
 	const t0 = now();
+	let syncMs = 0;
 	let finished = false;
 	const done = function () {
 		if (finished) return;
@@ -2182,9 +2251,11 @@ function pumpWarmQueue() {
 		}
 		state.warmBusy = false;
 		state.metrics.warmJobs = (state.metrics.warmJobs || 0) + 1;
-		state.metrics.warmMs = (state.metrics.warmMs || 0) + Math.max(0, now() - t0);
+		const dur = Math.max(0, now() - t0);
+		state.metrics.warmMs = (state.metrics.warmMs || 0) + dur;
 		if (job.onDone) { try { job.onDone(); } catch (_) {} }
-		if (slowFrameRender()) Promise.resolve().then(pumpWarmQueue); else setTimeout(pumpWarmQueue, 0);
+		// One warm compile per turn; a heavy compile defers the next one to the next frame.
+		scheduleWarmTurn(Math.max(syncMs, dur));
 	};
 	if (job.wait && typeof job.wait.then === "function") {
 		job.wait.then(done, done);
@@ -2196,13 +2267,12 @@ function pumpWarmQueue() {
 			traverse: function (cb) { for (let i = 0; i < job.objects.length; i++) cb(job.objects[i]); },
 			traverseVisible: function () {},
 		};
-		if (slow && typeof job.renderer.compile === "function") {
-			// ATLAS-SMOOTH-LOAD: compileAsync polls on timers that run once per slow frame; compile
-			// synchronously and drain the warm queue via microtasks instead of waiting frames.
-			job.renderer.compile(view, v.camera, v.scene);
-		} else if (typeof job.renderer.compileAsync === "function") p = job.renderer.compileAsync(view, v.camera, v.scene);
+		const cf0 = now();
+		if (typeof job.renderer.compileAsync === "function") p = job.renderer.compileAsync(view, v.camera, v.scene);
 		else if (typeof job.renderer.compile === "function") job.renderer.compile(view, v.camera, v.scene);
+		syncMs = now() - cf0;
 	} catch (_) { p = null; }
+	// Promise polling for async programs is Three's own compileAsync timer; the next warm job is scheduled when it settles.
 	if (p && typeof p.then === "function") {
 		p.then(done, done);
 		job.timer = setTimeout(done, WARM_COMPILE_MAX_MS);
@@ -2217,7 +2287,7 @@ function queueWarmJobs(jobs, onAllDone) {
 		job.onDone = function () { if (counted) return; counted = true; left--; if (left === 0 && onAllDone) { try { onAllDone(); } catch (_) {} } };
 		state.warmQueue.push(job);
 	}
-	if (slowFrameRender()) Promise.resolve().then(pumpWarmQueue); else setTimeout(pumpWarmQueue, 0);
+	scheduleWarmTurn(0);
 }
 async function warmSceneBeforeFirstFrame() {
 	const v = state.view;
@@ -2403,7 +2473,7 @@ function transformSmoothLoad(src) {
 	out = replaceOnce(
 		out,
 		`const CONCURRENCY = 8;\nconst MAX_ATTEMPTS = 3;\nconst REQUEST_TIMEOUT_MS = 5000; // abort a tile request with no response/body progress\nconst RETRY_BACKOFF_MS = [250, 750];`,
-		`const CONCURRENCY = 8;\nconst MAX_ATTEMPTS = 4;\nconst FIRST_BYTE_TIMEOUT_MS = 25000; // slow-4G: allow response headers to arrive\nconst IDLE_TIMEOUT_MS = 45000; // slow-4G: allow 30-60 s of quiet between body chunks\nconst RETRY_BACKOFF_MS = [750, 2500, 8000]; // retry passes start after the queue drains, with backoff\nconst BUILD_BUDGET_MS = 5; // per-task slice for frame-budgeted base sector artifact builds\nconst BUILD_BACKLOG_MAX = 3; // max decoded-but-unbuilt sector backlog`,
+		`const CONCURRENCY = 8;\nconst MAX_ATTEMPTS = 4;\nconst FIRST_BYTE_TIMEOUT_MS = 25000; // slow-4G: allow response headers to arrive\nconst IDLE_TIMEOUT_MS = 45000; // slow-4G: allow 30-60 s of quiet between body chunks\nconst RETRY_BACKOFF_MS = [750, 2500, 8000]; // retry passes start after the queue drains, with backoff\nconst BUILD_BUDGET_MS = 5; // max per-turn slice for frame-budgeted base sector artifact builds\nconst LOAD_BUDGET_MIN_MS = 1; // floor when frames are slow (one unit per frame, never a burst)\nconst BUILD_BACKLOG_MAX = 3; // max decoded-but-unbuilt sector backlog`,
 		"smooth-load constants",
 	);
 
