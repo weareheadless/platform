@@ -544,7 +544,9 @@ save as the site context:
   `brand_voice→voice`, `goals→conversionGoals`, `language→audienceLanguages`, `facts→ownerStatements`
   (the owner's own statements, the proof pool) and `brandscript→brandscript` (the story the owner
   accepted). Nothing is renamed into a field it does not mean; `audience`, `topics` and `competitors`
-  stay unpublished until there is a field that means them.
+  stay unpublished until there is a field that means them. The order of the story's segments is the
+  owner's priority order, and CrawlSEO's plan ranks its work by it (CrawlSEO docs/SPEC.md §3). Settings
+  keeps the order the owner sets and never sorts it.
 
 The route needs a `cseo_` service credential per project, with `document:write`. CrawlSEO stores
 only its hash, so it is recorded once, at issuance, through `POST /api/ops/project-credential`

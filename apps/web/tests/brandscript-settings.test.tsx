@@ -276,6 +276,73 @@ describe("Settings — Your customers and story", () => {
     expect(html).not.toContain("Accept story");
   });
 
+  it("reorders segments, saves and publishes the new order with owner provenance", async () => {
+    const flatRenter = draftBrandscript.segments[0]!;
+    const firstTimeBuyer = {
+      ...flatRenter,
+      key: "first-time-buyer",
+      name: "First-time buyers",
+      desire: "A home that feels finished",
+      directCta: "Book a first-home visit",
+    };
+    const original = { ...draftBrandscript, segments: [flatRenter, firstTimeBuyer] };
+    const publishedBefore = {
+      revision: 1,
+      documentId: DOCUMENT_ID,
+      values: {
+        businessName: "Fern & Fig",
+        services: ["houseplants", "repotting"],
+        market: "Ghent",
+        voice: "Warm and plain",
+        conversionGoals: ["Book a plant check"],
+        audienceLanguages: ["en"],
+        ownerStatements: ["Open Tuesday to Saturday"],
+        brandscript: original,
+      },
+      withdrawn: [],
+    };
+    sqlite
+      .prepare(
+        `UPDATE business_profiles SET brandscript_json = ?, published_json = ? WHERE customer_id = ?`,
+      )
+      .run(JSON.stringify(original), JSON.stringify(publishedBefore), CUSTOMER);
+
+    const html = renderToStaticMarkup(await SettingsPage({ params: Promise.resolve({ customerId: CUSTOMER }) }));
+    expect(html).toContain("Top priority");
+    expect(html).toContain('aria-label="Move First-time buyers up to priority 1"');
+    expect(html).toContain('aria-label="Move Flat renters down to priority 2"');
+    expect(html.indexOf("Flat renters")).toBeLessThan(html.indexOf("First-time buyers"));
+
+    const reordered = { ...original, segments: [firstTimeBuyer, flatRenter] };
+    await saveBrandscriptAction(CUSTOMER, brandscriptForm(reordered));
+
+    const saved = await readProfile(state.database as TestD1, CUSTOMER);
+    expect(saved?.brandscript?.segments.map((segment) => segment.key)).toEqual(["first-time-buyer", "flat-renter"]);
+    expect(saved?.revision).toBe(2);
+    expect(saved?.knowledge_state).toBe("published");
+    expect(saved?.knowledge_revision).toBe(2);
+
+    expect(state.servicePostCalls).toHaveLength(1);
+    const body = state.servicePostCalls[0]!.body;
+    expect(body.expectedRevision).toBe(1);
+    const changes = body.changes as Record<string, { value: unknown; provenance: Record<string, unknown>; publicationUse: string }>;
+    expect(Object.keys(changes)).toEqual(["brandscript"]);
+    expect(changes.brandscript?.value).toEqual(reordered);
+    expect((changes.brandscript?.value as typeof reordered).segments.map((segment) => segment.key)).toEqual([
+      "first-time-buyer",
+      "flat-renter",
+    ]);
+    expect(changes.brandscript?.publicationUse).toBe("approved");
+    expect(changes.brandscript?.provenance).toMatchObject({
+      kind: "owner_input",
+      originSystem: "weareheadless",
+      originRecordId: saved?.id,
+      originRevision: 2,
+      actor: { type: "owner", id: CUSTOMER },
+      status: "owner_confirmed",
+    });
+  });
+
   it("keeps the owner's version editable after acceptance", async () => {
     await saveBrandscriptAction(CUSTOMER, brandscriptForm(draftBrandscript));
     const edited = {

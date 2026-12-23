@@ -1,10 +1,12 @@
 "use client";
 
 import { useFormStatus } from "react-dom";
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Brandscript } from "@/lib/profile";
 
 type SegmentFields = {
+  /** Client-only row identity so React keeps focus on the segment being moved. */
+  rowId: string;
   key: string;
   name: string;
   desire: string;
@@ -27,8 +29,12 @@ type FormState = {
   segments: SegmentFields[];
 };
 
+let rowSequence = 0;
+const nextRowId = (): string => `segment-row-${(rowSequence += 1)}`;
+
 function emptySegment(): SegmentFields {
   return {
+    rowId: nextRowId(),
     key: "",
     name: "",
     desire: "",
@@ -52,6 +58,7 @@ function fromBrandscript(brandscript: Brandscript | null): FormState {
   return {
     oneLiner: brandscript.oneLiner,
     segments: brandscript.segments.map((segment) => ({
+      rowId: nextRowId(),
       key: segment.key,
       name: segment.name,
       desire: segment.desire,
@@ -104,6 +111,8 @@ export function BrandscriptForm({
   const [baseline, setBaseline] = useState(() => JSON.stringify(initial));
   const [saveMessage, setSaveMessage] = useState("");
   const [saveError, setSaveError] = useState("");
+  const [focusAfterMove, setFocusAfterMove] = useState<{ rowId: string; direction: "up" | "down" } | null>(null);
+  const moveRefs = useRef(new Map<string, HTMLButtonElement>());
   const dirty = JSON.stringify(state) !== baseline;
 
   const update = useCallback((mutate: (current: FormState) => FormState) => {
@@ -116,6 +125,32 @@ export function BrandscriptForm({
       segments: current.segments.map((segment, at) => (at === index ? { ...segment, ...patch } : segment)),
     }));
   }, [update]);
+
+  const moveSegment = useCallback((index: number, offset: -1 | 1) => {
+    const moved = state.segments[index];
+    const target = index + offset;
+    if (!moved || target < 0 || target >= state.segments.length) return;
+    update((current) => {
+      const segments = [...current.segments];
+      const [entry] = segments.splice(index, 1);
+      if (!entry) return current;
+      segments.splice(target, 0, entry);
+      return { ...current, segments };
+    });
+    // Keep keyboard focus on the moved segment; at a boundary the same-direction button
+    // becomes disabled, so hand focus to the opposite direction instead.
+    const atBoundary = (target === 0 && offset === -1) || (target === state.segments.length - 1 && offset === 1);
+    setFocusAfterMove({
+      rowId: moved.rowId,
+      direction: atBoundary ? (offset === -1 ? "down" : "up") : offset === -1 ? "up" : "down",
+    });
+  }, [state.segments, update]);
+
+  useEffect(() => {
+    if (!focusAfterMove) return;
+    moveRefs.current.get(`${focusAfterMove.rowId}:${focusAfterMove.direction}`)?.focus();
+    setFocusAfterMove(null);
+  }, [focusAfterMove, state.segments]);
 
   const submit = useCallback(async (data: FormData) => {
     setSaveError("");
@@ -145,22 +180,66 @@ export function BrandscriptForm({
         </label>
       </section>
 
-      {state.segments.map((segment, index) => (
-        <fieldset key={index} className="brandscript-segment">
+      <p className="brandscript-order-hint">
+        Your customers are in priority order. The first is your top priority; use Move up and Move down to
+        reorder them.
+      </p>
+
+      {state.segments.map((segment, index) => {
+        const label = segment.name.trim() || `customer ${index + 1}`;
+        const isFirst = index === 0;
+        const isLast = index === state.segments.length - 1;
+        return (
+        <fieldset key={segment.rowId} className="brandscript-segment">
           <legend>
-            Customer {index + 1}
-            {state.segments.length > 1 ? (
+            <span className="brandscript-segment-heading">
+              Customer {index + 1}
+              {isFirst ? <span className="pill" data-tone="act">Top priority</span> : null}
+            </span>
+            <span className="brandscript-segment-controls">
               <button
                 type="button"
-                className="brandscript-remove"
-                onClick={() => update((current) => ({
-                  ...current,
-                  segments: current.segments.filter((_, at) => at !== index),
-                }))}
+                className="brandscript-move"
+                disabled={isFirst}
+                aria-label={isFirst
+                  ? `Move ${label} up (already top priority)`
+                  : `Move ${label} up to priority ${index}`}
+                onClick={() => moveSegment(index, -1)}
+                ref={(node) => {
+                  if (node) moveRefs.current.set(`${segment.rowId}:up`, node);
+                  else moveRefs.current.delete(`${segment.rowId}:up`);
+                }}
               >
-                Remove this customer
+                Move up
               </button>
-            ) : null}
+              <button
+                type="button"
+                className="brandscript-move"
+                disabled={isLast}
+                aria-label={isLast
+                  ? `Move ${label} down (already lowest priority)`
+                  : `Move ${label} down to priority ${index + 2}`}
+                onClick={() => moveSegment(index, 1)}
+                ref={(node) => {
+                  if (node) moveRefs.current.set(`${segment.rowId}:down`, node);
+                  else moveRefs.current.delete(`${segment.rowId}:down`);
+                }}
+              >
+                Move down
+              </button>
+              {state.segments.length > 1 ? (
+                <button
+                  type="button"
+                  className="brandscript-remove"
+                  onClick={() => update((current) => ({
+                    ...current,
+                    segments: current.segments.filter((_, at) => at !== index),
+                  }))}
+                >
+                  Remove this customer
+                </button>
+              ) : null}
+            </span>
           </legend>
           <input type="hidden" name={`segments.${index}.key`} value={segment.key} />
 
@@ -343,7 +422,8 @@ export function BrandscriptForm({
             />
           </label>
         </fieldset>
-      ))}
+        );
+      })}
 
       <datalist id="brandscript-goals">
         {goals.map((goal) => <option key={goal} value={goal} />)}
