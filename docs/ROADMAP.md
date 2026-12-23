@@ -48,7 +48,7 @@ repository or WordPress / Wix for the others. A card is a pointer to a draft tha
   receipts and measurement.
 
 The test for any feature: does it need us to store a copy of a site or its history, or to run
-someone's build or deploy? If yes, it is out. That is how HelloAda grew; we do not rebuild it.
+someone's build or deploy? If yes, it is out. That is how the old site-agent grew; we do not rebuild it.
 
 ## Milestones
 
@@ -65,9 +65,9 @@ customers and plugs into hosted sites through EmDash.
 
 ## Decisions
 
-- **HelloAda (site-agent) is frozen.** Bug fixes only; current sites keep running. Its domain,
-  email and Search Console setup code is reused in A3. Chat, design runs and growth agents are
-  not carried forward.
+- **The old site-agent is retired.** Its sites moved to the platform (`WEBSITES-ON-PLATFORM.md`).
+  Its domain, email and Search Console setup code was reused in A3. Chat, design runs and growth
+  agents are not carried forward.
 - **EmDash, not Payload,** for new hosted sites. Existing Next.js + Payload sites stay.
 - **The model is called with our key from the app Worker** and metered per customer; the cost
   is in the plan. Developers using the MCP bring their own key.

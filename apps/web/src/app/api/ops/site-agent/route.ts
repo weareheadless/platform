@@ -3,7 +3,7 @@
  *
  *   POST /api/ops/site-agent
  *   Authorization: Bearer <OPS_TOKEN>
- *   { "siteId": "…", "baseUrl": "https://api.helloada.app/v1/workspace", "token": "…",
+ *   { "siteId": "…", "baseUrl": "https://workspace.weareheadless.com/v1/workspace", "token": "…",
  *     "workspaceId": "…" (optional; defaults to the site id for a new row, preserved on update) }
  *
  *   GET  /api/ops/site-agent?siteId=…      what the site is pointed at (token masked)

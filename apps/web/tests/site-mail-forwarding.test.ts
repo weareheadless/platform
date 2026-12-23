@@ -112,7 +112,7 @@ describe("forwarding address parsing", () => {
 function legacyHelloRule(): RoutingRule {
   return {
     id: "legacy",
-    name: "HelloAda hello@fixture.example",
+    name: "Legacy hello@fixture.example",
     enabled: true,
     matchers: [{ type: "literal", field: "to", value: "hello@fixture.example" }],
     actions: [{ type: "worker", value: ["legacy-worker"] }],
@@ -235,7 +235,7 @@ describe("hub recipient guard", () => {
     apiState.rules.set("zone-1", [
       {
         id: "legacy",
-        name: "HelloAda hello@fixture.example",
+        name: "Legacy hello@fixture.example",
         enabled: true,
         matchers: [{ type: "literal", field: "to", value: "hello@fixture.example" }],
         actions: [{ type: "worker", value: ["legacy-worker"] }],
@@ -271,7 +271,7 @@ describe("hub recipient guard", () => {
     apiState.rules.set("zone-1", [
       {
         id: "legacy",
-        name: "HelloAda hello@fixture.example",
+        name: "Legacy hello@fixture.example",
         enabled: true,
         matchers: [{ type: "literal", field: "to", value: "hello@fixture.example" }],
         actions: [{ type: "worker", value: ["legacy-worker"] }],

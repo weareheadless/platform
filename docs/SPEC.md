@@ -64,7 +64,7 @@ tokens or enable flags.
 | Decision | Value |
 |---|---|
 | Repo | `github.com/weareheadless/platform`, local checkout `/home/admin/headless-platform` |
-| Runtime | One Cloudflare Worker (`headless-platform`), Next.js App Router through OpenNext — the same stack as `/home/admin/helloada-push` |
+| Runtime | One Cloudflare Worker (`headless-platform`), Next.js App Router through OpenNext |
 | Database | Cloudflare D1, `headless-platform`; migrations are plain SQL in `migrations/` |
 | Domain | `app.weareheadless.com`, as a custom domain on the Worker. The marketing site on `weareheadless.com` is not touched |
 | Interface | One interface for everyone. A user sees the customers they may see; the operator also has an "All customers" entry. There is no `/admin` vs `/app` split |
@@ -246,7 +246,7 @@ implementer re-checks each before running the seed (commands in Appendix A).
 | susimacdonald | susimacdonald | cmrxqmohr0005oyk6vm88zy65 | susimacdonald | susimacdonald | — (none exists) | wix_site 56c47f5c-d185-462a-9587-bccb201763a9; hubspot_portal from the newsletter config; platform `wix` |
 | atelier-harmonie | atelier-harmonie | cmulsoosk000uoyqfntc58hx5 | atelier, atelier-harmonie, cmulsoosk000uoyqfntc58hx5 | cmulsoosk000uoyqfntc58hx5, atelier | look up | platform `wix` |
 | oceanicvibes | oceanicvibes | cmuriqdgv00m8oyqfit3vbvbw | oceanicvibes, cmuriqdgv00m8oyqfit3vbvbw | cmuriqdgv00m8oyqfit3vbvbw, oceanicvibes | oceanicvibes | platform from site-agent |
-| astridrincon | site-ff8e9af06f56201f | look up | site-ff8e9af06f56201f, astridrincon | astridrincon | site-ff8e9af06f56201f | platform `payload_helloada` |
+| astridrincon | site-ff8e9af06f56201f | look up | site-ff8e9af06f56201f, astridrincon | astridrincon | site-ff8e9af06f56201f | platform `repo` |
 | casamigo | casamigo | look up | — | — | casamigo | |
 | inmersion-freediving | inmersion-freediving-bb2a4e404a7fcea4 | look up | inmersion-freediving-bb2a4e404a7fcea4 | — | inmersion-freediving-bb2a4e404a7fcea4 | |
 | superincompetence | site-be8225c72f3ba01a | look up | — | — | site-be8225c72f3ba01a | |
@@ -722,7 +722,7 @@ counts), one filter line, then rows.
   shows the words and "Working on it…" at once and polls until the answer lands.
 - The prompt renderer is `packages/prompt/src/render.ts`:
   `renderAgentPrompt(brief: WorkBrief, ctx: { domain: string; platform: Platform }): string`,
-  where `Platform = 'wix' | 'payload_helloada' | 'wordpress' | 'repo' | 'unknown'` comes from the
+  where `Platform = 'wix' | 'wordpress' | 'webflow' | 'repo' | 'unknown'` comes from the
   `platform` binding (`unknown` when there is none). It is a pure function with no network
   and no model, so each output is a snapshot test. The sections, in order:
   1. **Goal**: the brief's `title`, then `action`.
@@ -927,8 +927,6 @@ python3 -c "import json;print(list(json.load(open('/SOCIAL/site-agent-api/websit
   site's connected repository if it has one. Page SEO title and description are set per
   page in Wix's SEO settings. Publish the site after the change; Wix edits are drafts until
   published."
-- **payload_helloada**: "This site runs on HelloAda (Payload CMS). Edit the page in the
-  Payload admin; content changes publish from there. Do not edit the generated site code."
 - **wordpress**: "This site runs on WordPress. Edit the page in the block editor; set the
   SEO title and description in the SEO plugin's panel for that page."
 - **repo**: "This site is built from a code repository. Make the change on a branch, keep

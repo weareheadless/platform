@@ -42,7 +42,7 @@ INSERT INTO bindings (customer_id, system, value, note) VALUES
   ('oceanicvibes', 'cicero_brand',     'cmuriqdgv00m8oyqfit3vbvbw', NULL),
   ('oceanicvibes', 'cicero_brand',     'oceanicvibes', NULL),
   ('oceanicvibes', 'site_agent_tenant','oceanicvibes', NULL),
-  ('oceanicvibes', 'platform',         'payload_helloada', NULL),
+  ('oceanicvibes', 'platform',         'repo', NULL),
   -- astridrincon
   ('astridrincon', 'crawlseo_project', 'cmwf878vp0042oy3rn6vv6yl1', NULL),
   ('astridrincon', 'crawlseo_site',    'cmwf8790t0044oy3rhdkd7zse', NULL),
@@ -50,7 +50,7 @@ INSERT INTO bindings (customer_id, system, value, note) VALUES
   ('astridrincon', 'editorial_tenant', 'astridrincon', NULL),
   ('astridrincon', 'cicero_brand',     'astridrincon', NULL),
   ('astridrincon', 'site_agent_tenant','site-ff8e9af06f56201f', NULL),
-  ('astridrincon', 'platform',         'payload_helloada', NULL),
+  ('astridrincon', 'platform',         'repo', NULL),
   -- casamigo
   ('casamigo', 'crawlseo_project', 'cmvl995bo0002oy5qugs9j9kb', NULL),
   ('casamigo', 'crawlseo_site',    'cmrxpa3x10003oyhrbhhmn84g', NULL),
@@ -61,12 +61,12 @@ INSERT INTO bindings (customer_id, system, value, note) VALUES
   ('inmersion', 'crawlseo_site',    'cmwfjga50001eoyf8adj3fqoc', NULL),
   ('inmersion', 'editorial_tenant', 'inmersion-freediving-bb2a4e404a7fcea4', NULL),
   ('inmersion', 'site_agent_tenant','inmersion-freediving-bb2a4e404a7fcea4', NULL),
-  ('inmersion', 'platform',         'payload_helloada', NULL),
+  ('inmersion', 'platform',         'repo', NULL),
   -- superincompetence
   ('superincompetence', 'crawlseo_project', 'cmwkx7td90129oyrnk9944ldw', NULL),
   ('superincompetence', 'crawlseo_site',    'cmwkx7tfc012boyrnt9wev524', NULL),
   ('superincompetence', 'site_agent_tenant','site-be8225c72f3ba01a', NULL),
-  ('superincompetence', 'platform',         'payload_helloada', NULL),
+  ('superincompetence', 'platform',         'repo', NULL),
   -- weareheadless
   ('weareheadless', 'crawlseo_project', 'cmx0ppf6500mfoyts7urbur28', NULL),
   ('weareheadless', 'crawlseo_site',    'cmx0ppf6d00mhoytsoslsbmd0', NULL),

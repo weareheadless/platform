@@ -2,13 +2,12 @@ import type { WorkBrief } from "@platform/contracts";
 
 /**
  * The platform a customer edits their site on. It is a binding, not a guess from the domain:
- * a prompt that says "edit in Wix" for a Payload site wastes the reader's time.
+ * a prompt that says "edit in Wix" for a WordPress site wastes the reader's time.
  */
-export type Platform = "wix" | "payload_helloada" | "wordpress" | "webflow" | "repo" | "unknown";
+export type Platform = "wix" | "wordpress" | "webflow" | "repo" | "unknown";
 
 const PLATFORM_NOTES: Record<Platform, string> = {
   wix: "This site runs on Wix. Edit the page in the Wix editor, or through the site's connected repository when it has one. The page's SEO title and description are set per page in Wix's SEO settings. A Wix edit is a draft until the site is published.",
-  payload_helloada: "This site runs on HelloAda (Payload CMS). Edit the page in the Payload admin; changes publish from there. Do not edit the generated site code.",
   wordpress: "This site runs on WordPress. Edit the page in the block editor, and set the SEO title and description in the SEO plugin's panel for that page.",
   webflow: "This site runs on Webflow. Edit the page in the Webflow Designer, set the SEO title and description in the page settings, and publish the site after the change.",
   repo: "This site is built from a code repository. Make the change on a branch, keep the URL unchanged, open a pull request, and deploy through the site's normal pipeline.",

@@ -419,9 +419,9 @@ export async function readAnalytics(
   return cached(`crawlseo:${path}`, 300, () => get<SearchAnalytics>(path), STALE_ANALYTICS);
 }
 
-export function platformOf(bindings: { system: string; value: string }[]): "wix" | "payload_helloada" | "wordpress" | "webflow" | "repo" | "unknown" {
+export function platformOf(bindings: { system: string; value: string }[]): "wix" | "wordpress" | "webflow" | "repo" | "unknown" {
   const platform = bindings.find((binding) => binding.system === "platform")?.value;
-  if (platform === "wix" || platform === "payload_helloada" || platform === "wordpress" || platform === "webflow" || platform === "repo") {
+  if (platform === "wix" || platform === "wordpress" || platform === "webflow" || platform === "repo") {
     return platform;
   }
   return "unknown";

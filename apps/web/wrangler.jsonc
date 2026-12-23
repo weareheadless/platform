@@ -51,7 +51,7 @@
     "CRAWLSEO_URL": "https://crawlseo.helloada.app/crawlseo",
     "CLOUDFLARE_ACCOUNT_ID": "a56e5e6ad51b52baa84d4c88a26c2161",
     // The one plan (apps/web/scripts/stripe-setup.mjs prints it). Stripe test mode for now.
-    // Clerk (shared with HelloAda, which this app replaces). Public; the secret is a Worker secret.
+    // Clerk. Public; the secret is a Worker secret.
     "NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY": "pk_test_aW50ZWdyYWwtY3ViLTk2MjkuY2xlcmsuYWNjb3VudHMuZGV2JA",
     "STRIPE_PRICE_ID": "price_1Ujf9iCSkp4EL8o9AenetndE",
     // Service base URLs are configuration, never secrets: plain vars, not store bindings.
