@@ -12,7 +12,7 @@ import { revalidatePath } from "next/cache";
 import { requireAccess } from "@/lib/auth";
 import { syncProfile } from "@/lib/context-sync";
 import { db } from "@/lib/db";
-import { cleanBrandscript, readProfile, saveProfile, type Brandscript } from "@/lib/profile";
+import { cleanBrandscript, createProfile, readProfile, saveProfile, type Brandscript } from "@/lib/profile";
 
 const lines = (formData: FormData, name: string): string[] =>
   String(formData.get(name) ?? "")
@@ -71,11 +71,18 @@ function brandscriptFromForm(formData: FormData): Brandscript | null {
   return cleanBrandscript({ oneLiner: text(formData, "brandscript.oneLiner"), segments });
 }
 
+/**
+ * The account's business record, created on the first save through the same path intake uses.
+ * An account that has never had a profile row still gets a normal Save instead of a no-op.
+ */
+async function profileForSave(database: Awaited<ReturnType<typeof db>>, customerId: string) {
+  return (await readProfile(database, customerId)) ?? createProfile(database, customerId);
+}
+
 export async function saveBusinessProfileAction(customerId: string, formData: FormData): Promise<void> {
   await requireAccess(customerId);
   const database = await db();
-  const current = await readProfile(database, customerId);
-  if (!current) return;
+  const current = await profileForSave(database, customerId);
   const saved = await saveProfile(database, current.id, {
     ...(current.status === "draft" && text(formData, "confirmEditorial") === "yes" && text(formData, "name")
       ? { status: "ready" as const } : {}),
@@ -99,10 +106,9 @@ export async function saveBusinessProfileAction(customerId: string, formData: Fo
 export async function saveBrandscriptAction(customerId: string, formData: FormData): Promise<void> {
   await requireAccess(customerId);
   const database = await db();
-  const current = await readProfile(database, customerId);
-  if (!current) return;
   const brandscript = brandscriptFromForm(formData);
   if (!brandscript) return;
+  const current = await profileForSave(database, customerId);
   const saved = await saveProfile(database, current.id, { brandscript });
   if (saved) await syncProfile(database, customerId, saved);
   revalidatePath(`/c/${customerId}/settings`);

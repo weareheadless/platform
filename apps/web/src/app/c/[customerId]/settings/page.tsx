@@ -81,10 +81,11 @@ export default async function SettingsPage({ params }: { params: Promise<{ custo
         { label: "Language", value: field(context.language) },
       ]
     : [];
-  const profileSyncMessage = profile?.sync_state === "synced" ? "Saved in platform. CrawlSEO reports this profile synced."
-    : profile?.sync_state === "failed" ? `Saved in platform. CrawlSEO sync failed (${profile.sync_detail ?? "reason not recorded"}).`
-      : profile?.sync_state === "not-connected" ? "Saved in platform. No CrawlSEO site is connected."
-        : "Saved in platform. CrawlSEO sync status is not confirmed.";
+  const profileSyncMessage = !profile ? "Not saved yet — Save creates this business profile."
+    : profile.sync_state === "synced" ? "Saved in platform. CrawlSEO reports this profile synced."
+      : profile.sync_state === "failed" ? `Saved in platform. CrawlSEO sync failed (${profile.sync_detail ?? "reason not recorded"}).`
+        : profile.sync_state === "not-connected" ? "Saved in platform. No CrawlSEO site is connected."
+          : "Saved in platform. CrawlSEO sync status is not confirmed.";
 
   return (
     <>
@@ -99,51 +100,50 @@ export default async function SettingsPage({ params }: { params: Promise<{ custo
           <p>Saved here first. Downstream sync status is shown after saving.</p>
         </header>
         {gaps.length ? <RecordCta customerId={customerId} gaps={gaps} hasSite={hasSite} compact /> : null}
-        {profile ? (
-          <ProfileForm
-            action={saveBusinessProfileAction.bind(null, customerId)}
-            initialValues={{
-              name: profile.name ?? "",
-              services: profile.services.join("\n"),
-              audience: profile.audience ?? "",
-              market: profile.market ?? "",
-              brand_voice: profile.brand_voice ?? "",
-              goals: profile.goals.join("\n"),
-              facts: profile.facts.join("\n"),
-            }}
-            syncMessage={profileSyncMessage}
-          >
-            {profile.status === "draft" ? (
-              <section className="profile-group">
-                <h3>Editorial needs your confirmation</h3>
-                {profile.brief ? <p>{profile.brief}</p> : null}
-                {profile.topics.length ? <p>Topics: {profile.topics.join(", ")}</p> : null}
-                <label><input type="checkbox" name="confirmEditorial" value="yes" /> I confirm these business details for writing drafts.</label>
-              </section>
-            ) : null}
+        {!profile ? (
+          <p className="empty">Nothing is saved yet. Fill in what you know and save it here.</p>
+        ) : null}
+        <ProfileForm
+          action={saveBusinessProfileAction.bind(null, customerId)}
+          initialValues={{
+            name: profile?.name ?? "",
+            services: profile?.services.join("\n") ?? "",
+            audience: profile?.audience ?? "",
+            market: profile?.market ?? "",
+            brand_voice: profile?.brand_voice ?? "",
+            goals: profile?.goals.join("\n") ?? "",
+            facts: profile?.facts.join("\n") ?? "",
+          }}
+          syncMessage={profileSyncMessage}
+        >
+          {profile?.status === "draft" ? (
             <section className="profile-group">
-              <h3>Business</h3>
-              <label><span>Business name</span><input name="name" defaultValue={profile.name ?? ""} maxLength={120} /></label>
-              <label><span>What you offer <small>(one per line)</small></span><textarea name="services" rows={3} defaultValue={profile.services.join("\n")} /></label>
+              <h3>Editorial needs your confirmation</h3>
+              {profile.brief ? <p>{profile.brief}</p> : null}
+              {profile.topics.length ? <p>Topics: {profile.topics.join(", ")}</p> : null}
+              <label><input type="checkbox" name="confirmEditorial" value="yes" /> I confirm these business details for writing drafts.</label>
             </section>
-            <section className="profile-group">
-              <h3>Audience &amp; market</h3>
-              <label><span>Who it is for</span><textarea name="audience" rows={2} defaultValue={profile.audience ?? ""} maxLength={300} /></label>
-              <label><span>Where you work</span><input name="market" defaultValue={profile.market ?? ""} maxLength={120} /></label>
-            </section>
-            <section className="profile-group">
-              <h3>Voice &amp; goals</h3>
-              <label><span>How you should sound</span><textarea name="brand_voice" rows={2} defaultValue={profile.brand_voice ?? ""} maxLength={500} /></label>
-              <label><span>What the site should do <small>(one per line)</small></span><textarea name="goals" rows={3} defaultValue={profile.goals.join("\n")} /></label>
-            </section>
-            <section className="profile-group profile-group-wide">
-              <h3>Facts we can state</h3>
-              <label><span>Hours, delivery and other useful facts <small>(one per line)</small></span><textarea name="facts" rows={4} defaultValue={profile.facts.join("\n")} /></label>
-            </section>
-          </ProfileForm>
-        ) : (
-          <p className="empty">Nothing is saved yet. The conversation above is the fastest way to give it — you can edit every field here afterwards.</p>
-        )}
+          ) : null}
+          <section className="profile-group">
+            <h3>Business</h3>
+            <label><span>Business name</span><input name="name" defaultValue={profile?.name ?? ""} maxLength={120} /></label>
+            <label><span>What you offer <small>(one per line)</small></span><textarea name="services" rows={3} defaultValue={profile?.services.join("\n") ?? ""} /></label>
+          </section>
+          <section className="profile-group">
+            <h3>Audience &amp; market</h3>
+            <label><span>Who it is for</span><textarea name="audience" rows={2} defaultValue={profile?.audience ?? ""} maxLength={300} /></label>
+            <label><span>Where you work</span><input name="market" defaultValue={profile?.market ?? ""} maxLength={120} /></label>
+          </section>
+          <section className="profile-group">
+            <h3>Voice &amp; goals</h3>
+            <label><span>How you should sound</span><textarea name="brand_voice" rows={2} defaultValue={profile?.brand_voice ?? ""} maxLength={500} /></label>
+            <label><span>What the site should do <small>(one per line)</small></span><textarea name="goals" rows={3} defaultValue={profile?.goals.join("\n") ?? ""} /></label>
+          </section>
+          <section className="profile-group profile-group-wide">
+            <h3>Facts we can state</h3>
+            <label><span>Hours, delivery and other useful facts <small>(one per line)</small></span><textarea name="facts" rows={4} defaultValue={profile?.facts.join("\n") ?? ""} /></label>
+          </section>
+        </ProfileForm>
         <section className="profile-group brandscript-section" aria-labelledby="brandscript-heading">
           <header className="brandscript-head">
             <h3 id="brandscript-heading">Your customers and story</h3>
