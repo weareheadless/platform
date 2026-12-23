@@ -9,8 +9,8 @@ verify the same-site package from this tree alone.
 
 - `PIN.json` — schema `atlas-world-v4-source/1`; names the active `version`
   (`cf803fd6879a5786f1322fed`), provenance, file count/bytes (674 files /
-  77,610,650 bytes) and the SHA-256 + byte length of every file. The pin
-  SHA-256 is `af7e2c454afdf4d838b9e6cd0e9a9f9299938286deb342b1754aca4852eeebeb`.
+  77,633,983 bytes) and the SHA-256 + byte length of every file. The pin
+  SHA-256 is `3d770ce455fe8221efff4c5565473d476ac8e3fb6daf4746078febf7be922430`.
 - `<version>/runtime/` — the 13 combined runtime source modules (copied unchanged
   from the previous source tree, `607ab081556fd380c82916ea`) read by `build.mjs`
   and transformed into `runtime.mjs`, `locations.mjs` and the worker / layer
@@ -45,13 +45,18 @@ verify the same-site package from this tree alone.
     `manifest.json` and per-sector `.bin`/`.png` data (including
     `vehicles/kit.mjs`, `yards/yards-decode-worker.mjs`); no `INFERRED.md`
     evidence files.
-  - `sector-layers.mjs` (shared sector hook with core-yield gating),
-    `streets-layer.mjs`, `conditions.json` (fixture weather/sea state; the
-    runtime also embeds it through a build transform), `shared/zones.json` and
-    `shared/zones.png`.
+  - `sector-layers.mjs` (shared sector hook with core-yield gating and the
+    frame-budgeted attach/warm/reveal waves), `streets-layer.mjs`,
+    `conditions.json` (fixture weather/sea state; the runtime also embeds it
+    through a build transform), `shared/zones.json` and `shared/zones.png`.
 
-Package `2e4cea807ba7` (677 files, 78,475,038 raw / 76,618,875 gzip bytes) is
-built from this tree. The generated package
+Package `ca4cb77cafcc` (677 files, 78,521,175 raw / 76,631,195 gzip bytes) is
+built from this tree. `build.mjs` also applies the smooth-load transform to the
+generated runtime/worker: separate first-byte/idle worker timeouts, queue-drain
+retries with backoff, frame-budgeted sector build/view-boot/program-warm queues,
+one-tile-per-frame outward base reveal coordinated with `sector-layers.mjs`
+roots, input/reduced-motion/low-power/save-data snap policy, and a
+`reveal-progress` event + `getRevealProgress()` getter. The generated package
 (`front/public/_front/atlas-world-v4/<hash>/`) stays git-ignored by
 `front/.gitignore`; nothing under `front/vendor/` is copied into `dist/` except
 through that generated package.

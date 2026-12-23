@@ -15,6 +15,22 @@ const MAX_CONCURRENT_ATTACHES = 4;
 const MAX_PRIORITY_ATTACHES = 12;
 const DETACH_MARGIN_M = 150;
 const EVENT_LIMIT = 4000;
+// Opening / streaming budget (docs/CITY_LAYERS.md "Opening and streaming budget"):
+// attach starts are paced inside a per-16 ms window (<= WORK_BUDGET_MS and <= MAX_STARTS_PER_PUMP),
+// newly attached layer roots stay hidden until a shader warm-up compile has run for that layer,
+// then reveal outward from the camera in wave slots, rising from below ground for REVEAL_MS,
+// with GPU upload spread by estimated geometry bytes per frame. Settled roots are restored to
+// their exact original transform/visibility (pixel-identical at rest).
+const WORK_BUDGET_MS = 4;
+const MAX_STARTS_PER_PUMP = 2;
+const PUMP_FALLBACK_MS = 24;
+const REVEAL_MS = 680;
+const REVEAL_DROP_M = 14;
+const REVEAL_BATCH_MS = 1;
+const REVEAL_WAVE_MS = 32;
+const UPLOAD_BYTES_PER_FRAME = 2 * 1024 * 1024;
+const COMPILE_GATE_MAX_MS = 3000;
+let revealAnimate = true; // ATLAS-SMOOTH-LOAD: runtime reveal policy (input/reduced motion/low power/save-data)
 let inflight = 0;
 let inflightPriority = 0;
 let generation = 0;
@@ -28,6 +44,28 @@ let motionVel = null;
 let moveCount = 0;
 let lastMoveAt = 0;
 let pollTimer = 0;
+let pendingCands = [];
+let pumpScheduled = false;
+let pumpTimer = 0;
+let pumpRaf = 0;
+let pumpWindow = -1;
+let pumpWindowStarts = 0;
+let pumpWindowMs = 0;
+let releaseQueue = [];
+let activeReveals = [];
+let hiddenRoots = new Set();
+let revealLoopScheduled = false;
+let revealLoopRaf = 0;
+let revealLoopTimer = 0;
+let revealSeq = 0;
+let nextWaveAt = 0;
+let uploadBucket = -1;
+let uploadBudget = 0;
+let uploadedRootsInBucket = 0;
+let compileQueue = [];
+let compileBusy = false;
+let currentCompileJob = null;
+let warmedByRenderer = new WeakMap();
 
 function nowMs() { return (typeof performance !== "undefined" && performance.now) ? performance.now() : Date.now(); }
 // Runtime-owned sector tile state: sectionStates (Map of { key, core, status }) is the
@@ -52,7 +90,7 @@ function runtimeSectorFetchBusy(state) {
 		// timeout. Read from the runtime's completed sector state, never a hook timer.
 		if (isCore && Number(sec.requestMs) > 15000) out.coreSlow = true;
 		const st = sec.status;
-		if (st !== "idle" && st !== "loading" && st !== "retry-wait") continue;
+		if (st !== "idle" && st !== "loading" && st !== "retry-wait" && st !== "building") continue;
 		if (st === "idle" && !isCore && !state.ready) continue;
 		out.busy = true;
 		if (out.keys.length < 24) out.keys.push(sec.key);
@@ -99,6 +137,352 @@ function distToBounds(cam, b) {
 	const dx = cam.x < b[0] ? b[0] - cam.x : cam.x > b[2] ? cam.x - b[2] : 0;
 	const dz = cam.z < b[1] ? b[1] - cam.z : cam.z > b[3] ? cam.z - b[3] : 0;
 	return Math.sqrt(dx * dx + dz * dz);
+}
+
+function prefersReducedMotion() {
+	try {
+		return typeof window !== "undefined" && typeof window.matchMedia === "function" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+	} catch (_) { return false; }
+}
+function estimateRootBytes(root) {
+	let bytes = 0;
+	try {
+		root.traverse(function (o) {
+			if (!o) return;
+			const g = o.geometry;
+			if (g) {
+				const attrs = g.attributes;
+				if (attrs) {
+					for (const k in attrs) {
+						const a = attrs[k];
+						if (!a) continue;
+						if (a.isInterleavedBufferAttribute && a.data && a.data.array && a.data.array.byteLength) bytes += a.data.array.byteLength;
+						else if (a.array && a.array.byteLength) bytes += a.array.byteLength;
+						else if (a.count) bytes += a.count * (a.itemSize || 1) * 4;
+					}
+				}
+				if (g.index) {
+					if (g.index.array && g.index.array.byteLength) bytes += g.index.array.byteLength;
+					else if (g.index.count) bytes += g.index.count * 2;
+				}
+			}
+			if (o.isInstancedMesh) {
+				if (o.instanceMatrix && o.instanceMatrix.array) bytes += o.instanceMatrix.array.byteLength;
+				if (o.instanceColor && o.instanceColor.array) bytes += o.instanceColor.array.byteLength;
+			}
+		});
+	} catch (_) {}
+	return bytes;
+}
+function claimTaskRoots(task, sector) {
+	const group = sector && sector.group;
+	if (!group || !group.children) return 0;
+	if (!sector.claimed) sector.claimed = new Set(group.children);
+	let added = 0;
+	for (let i = 0; i < group.children.length; i++) {
+		const obj = group.children[i];
+		if (!obj || sector.claimed.has(obj)) continue;
+		sector.claimed.add(obj);
+		const rec = {
+			obj: obj, task: task, layer: task ? task.layer : null, key: sector.key, sector: sector,
+			baseY: obj.position ? obj.position.y : 0,
+			origVisible: obj.visible !== false,
+			layerVisible: false, hidden: true, released: false, finished: false,
+			startAt: 0, drop: 0, bytes: estimateRootBytes(obj),
+		};
+		try { obj.visible = false; } catch (_) {}
+		hiddenRoots.add(rec);
+		if (task) {
+			if (!task.roots) task.roots = [];
+			task.roots.push(rec);
+		}
+		added++;
+	}
+	return added;
+}
+function applyRootY(rec, y) {
+	if (!rec || !rec.obj || !rec.obj.position) return;
+	rec.obj.position.y = y;
+	if (rec.obj.matrixAutoUpdate === false && typeof rec.obj.updateMatrix === "function") {
+		try { rec.obj.updateMatrix(); } catch (_) {}
+	}
+}
+function beginRootReveal(rec, now, reduced) {
+	if (!rec || !rec.obj) return;
+	hiddenRoots.delete(rec);
+	rec.released = true;
+	rec.hidden = false;
+	try { rec.obj.visible = rec.origVisible || rec.layerVisible; } catch (_) {}
+	rec.startAt = now;
+	if (reduced) { applyRootY(rec, rec.baseY); rec.finished = true; return; }
+	const group = rec.sector && rec.sector.group;
+	const gy = group && group.position ? Number(group.position.y) || 0 : 0;
+	// Compensate for a base sector already rising from below ground: the root's WORLD y starts
+	// at -REVEAL_DROP_M and ends at its exact baseY, so a waiting/settling base sector does not
+	// get a double drop and a settled sector reveals with the same motion as the runtime wave.
+	const drop = Math.max(0, REVEAL_DROP_M + Math.min(0, gy));
+	rec.drop = drop;
+	if (drop < 0.001) { applyRootY(rec, rec.baseY); rec.finished = true; return; }
+	applyRootY(rec, rec.baseY - drop);
+	activeReveals.push(rec);
+}
+function cancelTaskReveal(task) {
+	if (!task) return;
+	for (let i = releaseQueue.length - 1; i >= 0; i--) {
+		if (releaseQueue[i].task === task) releaseQueue.splice(i, 1);
+	}
+	const roots = task.roots;
+	if (!roots) return;
+	for (let i = 0; i < roots.length; i++) {
+		const rec = roots[i];
+		if (!rec) continue;
+		hiddenRoots.delete(rec);
+		for (let j = activeReveals.length - 1; j >= 0; j--) {
+			if (activeReveals[j] === rec) activeReveals.splice(j, 1);
+		}
+		if (!rec.finished) {
+			try { rec.obj.visible = rec.origVisible || rec.layerVisible; } catch (_) {}
+			applyRootY(rec, rec.baseY);
+		}
+		rec.finished = true; rec.released = true; rec.hidden = false;
+	}
+}
+function materialViewForRoots(roots) {
+	return {
+		traverse: function (cb) {
+			for (let i = 0; i < roots.length; i++) {
+				const rec = roots[i];
+				const obj = rec && rec.obj;
+				if (obj && obj.parent && typeof obj.traverse === "function") obj.traverse(cb);
+			}
+		},
+		traverseVisible: function () {},
+	};
+}
+function pumpCompileQueue() {
+	if (compileBusy || !compileQueue.length) return;
+	const job = compileQueue.shift();
+	const cur = lastState && lastState.view;
+	if (!job || job.cancelled || (cur && cur.renderer && cur.renderer !== job.renderer)) {
+		if (job && job.resolve) { try { job.resolve(); } catch (_) {} }
+		pumpCompileQueue();
+		return;
+	}
+	compileBusy = true;
+	currentCompileJob = job;
+	let finished = false;
+	const t0 = nowMs();
+	const done = function () {
+		if (finished) return;
+		finished = true;
+		if (job.timer && typeof clearTimeout === "function") { try { clearTimeout(job.timer); } catch (_) {} }
+		job.timer = 0;
+		compileBusy = false;
+		if (currentCompileJob === job) currentCompileJob = null;
+		record("warm", job.layer, job.key || "*", { ms: Math.round(nowMs() - t0) });
+		try { job.resolve(); } catch (_) {}
+		if (typeof setTimeout === "function") setTimeout(pumpCompileQueue, 0); else pumpCompileQueue();
+	};
+	let p = null;
+	try {
+		const view = materialViewForRoots(job.roots);
+		const renderer = job.renderer;
+		if (renderer && typeof renderer.compileAsync === "function") p = renderer.compileAsync(view, job.camera, job.scene);
+		else if (renderer && typeof renderer.compile === "function") renderer.compile(view, job.camera, job.scene);
+	} catch (_) { p = null; }
+	if (p && typeof p.then === "function") {
+		p.then(done, done);
+		if (typeof setTimeout === "function") job.timer = setTimeout(done, COMPILE_GATE_MAX_MS);
+	} else done();
+}
+function ensureLayerWarm(layerName, task) {
+	const v = lastState && lastState.view;
+	const renderer = v && v.renderer;
+	if (!renderer || (typeof renderer.compileAsync !== "function" && typeof renderer.compile !== "function")) return Promise.resolve();
+	if (!task || !task.roots || !task.roots.length) return Promise.resolve();
+	let map = warmedByRenderer.get(renderer);
+	if (!map) { map = new Map(); warmedByRenderer.set(renderer, map); }
+	if (map.has(layerName)) return map.get(layerName);
+	const roots = task.roots.filter(function (rec) { return rec && rec.obj && rec.obj.parent; });
+	if (!roots.length) return Promise.resolve();
+	let resolveFn = null;
+	const p = new Promise(function (resolve) { resolveFn = resolve; });
+	map.set(layerName, p);
+	compileQueue.push({ layer: layerName, key: task.key, renderer: renderer, camera: v.camera, scene: v.scene, roots: roots, resolve: resolveFn, timer: 0, cancelled: false });
+	pumpCompileQueue();
+	return p;
+}
+function enqueueRelease(task, sector) {
+	if (!task || task.cancelled || task.revealQueued) return;
+	task.revealQueued = true;
+	if (!sector || !sector.group) { task.revealDone = true; return; }
+	const roots = (task.roots || []).filter(function (rec) { return rec && rec.obj && rec.obj.parent === sector.group && !rec.released; });
+	if (!roots.length) { task.revealDone = true; return; }
+	const cam = lastCamera && lastCamera.position;
+	const b = sectorBounds(sector);
+	const dist = cam && b ? distToBounds(cam, b) : Infinity;
+	const tnow = nowMs();
+	releaseQueue.push({ task: task, sector: sector, roots: roots, rootCount: roots.length, dist: dist, seq: revealSeq++ });
+	// Small batch window: tasks that resolve in the same task/frame queue before the first
+	// wave is released, so the outward-from-camera sort (not microtask order) decides order.
+	if (nextWaveAt < tnow + REVEAL_BATCH_MS) nextWaveAt = tnow + REVEAL_BATCH_MS;
+	scheduleRevealLoop();
+	pumpReveals(tnow);
+}
+function onTaskResolved(task, layer, key) {
+	const sector = sectors.get(key);
+	if (!sector || !sector.group) return;
+	claimTaskRoots(task, sector);
+	const roots = task.roots || [];
+	if (!roots.length) return;
+	if (prefersReducedMotion() || !revealAnimate) {
+		for (let i = 0; i < roots.length; i++) {
+			const rec = roots[i];
+			hiddenRoots.delete(rec);
+			rec.released = true; rec.finished = true; rec.hidden = false;
+			try { rec.obj.visible = rec.origVisible; } catch (_) {}
+			applyRootY(rec, rec.baseY);
+		}
+		task.revealDone = true;
+		return;
+	}
+	const view = lastState && lastState.view;
+	const renderer = view && view.renderer;
+	if (!renderer || (typeof renderer.compileAsync !== "function" && typeof renderer.compile !== "function")) {
+		enqueueRelease(task, sector);
+		return;
+	}
+	// ATLAS-SMOOTH-LOAD: keep roots hidden through the warm gate; releaseSectorLayerReveals must
+	// not bypass compilation for a base sector that starts rising before the layer is warm.
+	task.warmPending = true;
+	const p = ensureLayerWarm(layer.name, task);
+	p.then(function () {
+		task.warmPending = false;
+		if (task.cancelled || task.gen !== generation) return;
+		if (tasks.get(task.id) !== task) return;
+		enqueueRelease(task, sectors.get(key) || sector);
+	}, function () {
+		task.warmPending = false;
+		if (task.cancelled || task.gen !== generation) return;
+		if (tasks.get(task.id) !== task) return;
+		enqueueRelease(task, sectors.get(key) || sector);
+	});
+}
+function refillUploadBudget(now) {
+	const b = Math.floor(now / 16);
+	if (b !== uploadBucket) {
+		uploadBucket = b;
+		uploadBudget = UPLOAD_BYTES_PER_FRAME;
+		uploadedRootsInBucket = 0;
+	}
+}
+function pumpReveals(now) {
+	if (hiddenRoots.size) {
+		hiddenRoots.forEach(function (rec) {
+			if (!rec || !rec.obj || rec.finished || rec.released) { hiddenRoots.delete(rec); return; }
+			if (!rec.obj.parent) { hiddenRoots.delete(rec); return; }
+			if (rec.obj.visible === true) {
+				rec.layerVisible = true;
+				try { rec.obj.visible = false; } catch (_) {}
+			}
+		});
+	}
+	if (releaseQueue.length) {
+		refillUploadBudget(now);
+		const cam = lastCamera && lastCamera.position;
+		if (releaseQueue.length > 1) {
+			releaseQueue.sort(function (a, b) {
+				if (cam) {
+					const ba = sectorBounds(a.sector), bb = sectorBounds(b.sector);
+					const da = ba ? distToBounds(cam, ba) : a.dist;
+					const db = bb ? distToBounds(cam, bb) : b.dist;
+					if (da !== db) return da - db;
+				}
+				return a.seq - b.seq;
+			});
+		}
+		while (releaseQueue.length && now >= nextWaveAt) {
+			const front = releaseQueue[0];
+			const sector = front.sector;
+			if (!sector || !sector.group) { releaseQueue.shift(); continue; }
+			const sectorKey = sector.key;
+			let releasedHere = 0;
+			let budgetHit = false;
+			// Release every ready layer task of the front sector in one wave so the tile's
+			// layers rise together, outward from the camera; next sector starts after the gap.
+			for (let qi = 0; qi < releaseQueue.length; ) {
+				const entry = releaseQueue[qi];
+				if (!entry.sector || entry.sector.key !== sectorKey) { qi++; continue; }
+				if (!entry.sector.group || !layers.get(entry.task.layer)) { releaseQueue.splice(qi, 1); continue; }
+				const rootSector = entry.sector;
+				while (entry.roots.length) {
+					const rec = entry.roots[0];
+					if (!rec || !rec.obj || rec.obj.parent !== rootSector.group) { entry.roots.shift(); continue; }
+					const cost = rec.bytes || 0;
+					if (uploadedRootsInBucket > 0 && cost > uploadBudget) { budgetHit = true; break; }
+					entry.roots.shift();
+					beginRootReveal(rec, now, prefersReducedMotion() || !revealAnimate);
+					uploadBudget = Math.max(0, uploadBudget - cost);
+					uploadedRootsInBucket++;
+					releasedHere++;
+				}
+				if (entry.roots.length === 0) {
+					releaseQueue.splice(qi, 1);
+					if (releasedHere > 0) record("reveal", entry.task.layer, entry.task.key, { roots: entry.rootCount, wave: entry.seq });
+				} else {
+					budgetHit = true;
+					break;
+				}
+			}
+			if (budgetHit) { nextWaveAt = now; break; }
+			if (releasedHere > 0) { nextWaveAt = now + REVEAL_WAVE_MS; break; }
+			if (releaseQueue.length && releaseQueue[0] === front) releaseQueue.shift();
+		}
+	}
+	if (activeReveals.length) {
+		const reduced = prefersReducedMotion() || !revealAnimate;
+		for (let i = activeReveals.length - 1; i >= 0; i--) {
+			const rec = activeReveals[i];
+			if (!rec || !rec.obj || rec.finished) { activeReveals.splice(i, 1); continue; }
+			const sector = rec.sector;
+			if (!sector || !sector.group || rec.obj.parent !== sector.group) {
+				try { rec.obj.visible = rec.origVisible || rec.layerVisible; } catch (_) {}
+				applyRootY(rec, rec.baseY);
+				rec.finished = true;
+				activeReveals.splice(i, 1);
+				continue;
+			}
+			const u = reduced ? 1 : Math.max(0, Math.min(1, (now - rec.startAt) / REVEAL_MS));
+			if (u >= 1) {
+				applyRootY(rec, rec.baseY);
+				rec.finished = true;
+				activeReveals.splice(i, 1);
+			} else {
+				const e = 1 - Math.pow(1 - u, 3);
+				applyRootY(rec, rec.baseY - rec.drop * (1 - e));
+			}
+		}
+	}
+	return releaseQueue.length > 0 || activeReveals.length > 0;
+}
+function hasRevealAnimation() { return releaseQueue.length > 0 || activeReveals.length > 0; }
+function scheduleRevealLoop() {
+	if (revealLoopScheduled) return;
+	revealLoopScheduled = true;
+	if (typeof requestAnimationFrame === "function") {
+		revealLoopRaf = requestAnimationFrame(revealLoopTick);
+	} else if (typeof setTimeout === "function") {
+		revealLoopTimer = setTimeout(revealLoopTick, 16);
+	}
+}
+function revealLoopTick() {
+	revealLoopScheduled = false; revealLoopRaf = 0; revealLoopTimer = 0;
+	const now = nowMs();
+	pumpReveals(now);
+	if (hasRevealAnimation()) {
+		if (lastState && typeof lastState.requestRender === "function") { try { lastState.requestRender(); } catch (_) {} }
+		scheduleRevealLoop();
+	}
 }
 
 function currentPose(state) {
@@ -248,9 +632,112 @@ export function getSectorLayers() { return Array.from(layers.values()); }
 export function sectorLayerEvents() { return events.slice(); }
 export function sectorLayerErrors() { return errors.slice(); }
 
+// ATLAS-SMOOTH-LOAD: runtime reveal policy + base/layer reveal coordination.
+// The runtime calls setSectorLayerRevealAnimation(false) for reduced motion, low power or
+// save-data (no animation: roots simply appear), finishSectorLayerReveals() on any user input
+// (everything pending appears at once), releaseSectorLayerReveals(key) when a base sector
+// starts its rise so its tile and layer roots rise as one, and sectorLayerRevealStatus(key)
+// to know whether a layer attach for that sector is still in flight.
+export function setSectorLayerRevealAnimation(enabled) {
+	const next = enabled !== false;
+	const changed = revealAnimate !== next;
+	revealAnimate = next;
+	if (!revealAnimate) finishSectorLayerReveals("policy");
+	return changed;
+}
+export function sectorLayerRevealStatus(key) {
+	let attaching = 0, attached = 0, hidden = 0, queued = 0, revealing = 0;
+	for (const task of tasks.values()) {
+		if (task.key !== key) continue;
+		if (task.status === "attaching") attaching++;
+		else if (task.status === "attached") attached++;
+	}
+	const queuedSet = new Set();
+	for (let i = 0; i < releaseQueue.length; i++) {
+		const entry = releaseQueue[i];
+		if (!entry || !entry.sector || entry.sector.key !== key) continue;
+		const roots = entry.roots || [];
+		for (let j = 0; j < roots.length; j++) { if (roots[j]) queuedSet.add(roots[j]); }
+		queued = queuedSet.size;
+	}
+	hiddenRoots.forEach(function (rec) {
+		if (!rec || rec.released || rec.finished || rec.key !== key) return;
+		if (!queuedSet.has(rec)) hidden++;
+	});
+	for (let i = 0; i < activeReveals.length; i++) {
+		const rec = activeReveals[i];
+		if (rec && !rec.finished && rec.key === key) revealing++;
+	}
+	return { attaching: attaching, attached: attached, hidden: hidden, queued: queued, revealing: revealing, pending: attaching + hidden + queued };
+}
+export function releaseSectorLayerReveals(key, reason) {
+	const tnow = nowMs();
+	const reduced = prefersReducedMotion() || !revealAnimate;
+	let released = 0;
+	for (let i = releaseQueue.length - 1; i >= 0; i--) {
+		const entry = releaseQueue[i];
+		if (!entry || !entry.sector || entry.sector.key !== key) continue;
+		releaseQueue.splice(i, 1);
+		const roots = entry.roots || [];
+		for (let j = 0; j < roots.length; j++) {
+			const rec = roots[j];
+			if (!rec || rec.released || !rec.obj || !rec.obj.parent) continue;
+			beginRootReveal(rec, tnow, reduced);
+			released++;
+		}
+		if (entry.task) entry.task.revealDone = true;
+		if (released > 0) record("reveal", entry.task ? entry.task.layer : "*", key, { roots: entry.rootCount, wave: entry.seq, forced: reason || "base-sync" });
+	}
+	// Claimed roots whose task resolved but whose release entry had not been queued yet.
+	const hiddenList = [];
+	hiddenRoots.forEach(function (rec) {
+		if (!rec || rec.released || rec.finished || rec.key !== key) return;
+		hiddenList.push(rec);
+	});
+	for (let i = 0; i < hiddenList.length; i++) {
+		const rec = hiddenList[i];
+		if (!rec.obj || !rec.obj.parent) { hiddenRoots.delete(rec); continue; }
+		if (rec.task && rec.task.warmPending) continue; // still compiling: keep hidden until warm resolves
+		beginRootReveal(rec, tnow, reduced);
+		released++;
+		if (rec.task) rec.task.revealDone = true;
+		record("reveal", rec.task ? rec.task.layer : "*", key, { roots: 1, forced: reason || "base-sync" });
+	}
+	if (released > 0) {
+		if (activeReveals.length) scheduleRevealLoop();
+		if (lastState && typeof lastState.requestRender === "function") { try { lastState.requestRender(); } catch (_) {} }
+	}
+	return released;
+}
+export function finishSectorLayerReveals(reason) {
+	const tnow = nowMs();
+	const settle = function (rec) {
+		if (!rec || !rec.obj) return;
+		hiddenRoots.delete(rec);
+		rec.released = true; rec.finished = true; rec.hidden = false;
+		try { rec.obj.visible = rec.origVisible || rec.layerVisible; } catch (_) {}
+		applyRootY(rec, rec.baseY);
+	};
+	hiddenRoots.forEach(settle);
+	hiddenRoots = new Set();
+	for (let i = 0; i < releaseQueue.length; i++) {
+		const entry = releaseQueue[i];
+		const roots = entry.roots || [];
+		for (let j = 0; j < roots.length; j++) settle(roots[j]);
+		if (entry.task) entry.task.revealDone = true;
+	}
+	releaseQueue = [];
+	for (let i = 0; i < activeReveals.length; i++) settle(activeReveals[i]);
+	activeReveals = [];
+	record("reveal-finish", "*", "*", { reason: reason || "finish", at: tnow });
+	if (lastState && typeof lastState.requestRender === "function") { try { lastState.requestRender(); } catch (_) {} }
+	return true;
+}
+
 function detachTask(task, reason) {
 	if (!task) return;
 	const id = task.id;
+	cancelTaskReveal(task);
 	if (task.status === "attaching") {
 		if (!task.cancelled) {
 			task.cancelled = true;
@@ -285,7 +772,7 @@ function startAttach(layer, key, sector, info) {
 	const id = taskId(layer.name, key);
 	if (tasks.has(id)) return;
 	const controller = (typeof AbortController !== "undefined") ? new AbortController() : null;
-	const task = { id: id, layer: layer.name, key: key, status: "attaching", cancelled: false, aborted: false, gen: generation, priority: !!(info && info.tier === 0), controller: controller };
+	const task = { id: id, layer: layer.name, key: key, status: "attaching", cancelled: false, aborted: false, gen: generation, priority: !!(info && info.tier === 0), controller: controller, roots: null, revealQueued: false, revealDone: false };
 	tasks.set(id, task);
 	const taskCtx = {
 		signal: controller ? controller.signal : null,
@@ -316,6 +803,7 @@ function startAttach(layer, key, sector, info) {
 			addAttached(layer.name, key);
 			const vi = currentViewInfo(key);
 			record("attach", layer.name, key, { inView: vi.inView, dist: Math.round(vi.dist) });
+			onTaskResolved(task, layer, key);
 			updateSectorLayers(lastCamera, lastState);
 		}, function (err) {
 			if (task.cancelled || task.gen !== generation) return;
@@ -333,6 +821,7 @@ function startAttach(layer, key, sector, info) {
 		addAttached(layer.name, key);
 		const vi = currentViewInfo(key);
 		record("attach", layer.name, key, { sync: true, inView: vi.inView, dist: Math.round(vi.dist) });
+		onTaskResolved(task, layer, key);
 	}
 }
 
@@ -393,6 +882,10 @@ export function sectorLayerState() {
 		runtimeFetchBusy: rf.busy, runtimeFetchCore: rf.core, runtimeFetchLoading: rf.loading,
 		runtimeFetchStressed: rf.stressed, runtimeFetchCoreSlow: rf.coreSlow, runtimeFetchKeys: rf.keys, runtimeFetchCoreKeys: rf.coreKeys,
 		attaching: Array.from(tasks.values()).filter(function (t) { return t.status === "attaching"; }).map(function (t) { return t.layer + ":" + t.key; }),
+		startQueue: pendingCands.length, compileQueue: compileQueue.length, compileBusy: compileBusy,
+		revealQueued: releaseQueue.reduce(function (n, e) { return n + e.roots.length; }, 0),
+		revealHidden: hiddenRoots.size, revealing: activeReveals.length,
+		warmedLayers: (function () { const v = lastState && lastState.view; const m = v && v.renderer ? warmedByRenderer.get(v.renderer) : null; return m ? m.size : 0; })(),
 	};
 }
 
@@ -416,6 +909,88 @@ function ensureFlightPoller() {
 		const active = !!(s.transition || s.flight || (s.openingCtl && typeof s.openingCtl.isActive === "function" && s.openingCtl.isActive()));
 		if (active || (flightCtx && flightCtx.explicit)) updateSectorLayers(lastCamera, lastState);
 	}, 40);
+}
+
+function currentGate() {
+	const pauseNormal = !!(flightCtx && flightCtx.explicit);
+	const fetchBusy = runtimeSectorFetchBusy(lastState);
+	const runtimeGate = fetchBusy.busy && (fetchBusy.stressed || fetchBusy.coreSlow);
+	const coreLimitOne = fetchBusy.core;
+	const explicitFlight = !!(flightCtx && flightCtx.explicit);
+	// Only user flights/pose transitions keep the old destination prefetch burst; the opening
+	// is a long streaming phase and stays frame-budgeted like any other attach pump.
+	const flightBurst = explicitFlight && flightCtx.kind !== "opening";
+	return { pauseNormal: pauseNormal, runtimeGate: runtimeGate, coreLimitOne: coreLimitOne, explicitFlight: explicitFlight, flightBurst: flightBurst };
+}
+function pumpStarts(cands, now) {
+	const gate = currentGate();
+	const runtimeGate = gate.runtimeGate;
+	const coreLimitOne = gate.coreLimitOne;
+	const pauseNormal = gate.pauseNormal;
+	const explicitFlight = gate.explicitFlight;
+	const flightBurst = gate.flightBurst;
+	const win = Math.floor(now / 16);
+	if (win !== pumpWindow) { pumpWindow = win; pumpWindowStarts = 0; pumpWindowMs = 0; }
+	let destStartBlocked = false;
+	let i = 0;
+	for (; i < cands.length; i++) {
+		const c = cands[i];
+		// Explicit-flight destination (tier 0) starts keep the old burst prefetch: up to
+		// MAX_PRIORITY_ATTACHES cheap fetch starts happen in the first pump instead of waiting
+		// for window slots, so arrival is not delayed by the frame budget. Openings stay
+		// frame-budgeted (flightBurst is false for kind "opening").
+		const bypassBudget = flightBurst && c.tier === 0;
+		if (!bypassBudget && (pumpWindowStarts >= MAX_STARTS_PER_PUMP || (pumpWindowStarts > 0 && pumpWindowMs >= WORK_BUDGET_MS))) break;
+		const normalInflight = inflight - inflightPriority;
+		if (c.tier === 0) {
+			// Destination layers are exempt from the core/stress gate only during an explicit
+			// flight; while the gate is active that exemption is capped to one sequential layer
+			// attach, otherwise the normal destination pool of up to 12 applies.
+			if (runtimeGate && !explicitFlight) continue;
+			if ((runtimeGate || coreLimitOne) && inflight >= 1) { destStartBlocked = true; continue; }
+			if (inflightPriority >= MAX_PRIORITY_ATTACHES) { destStartBlocked = true; continue; }
+		} else {
+			// Layer fetches must not compete with runtime ground-sector requests: while core
+			// sectors are pending/retrying limit layer attaches to one in flight; when the
+			// runtime is stressed (any retried sector) or the core tiles show a slow link and
+			// it still has requests pending/queued, start none until the runtime is done.
+			// Tier 0 destinations are exempt only during an explicit flight.
+			if (runtimeGate) continue;
+			if (coreLimitOne && inflight >= 1) continue;
+			if (pauseNormal) {
+				// While an explicit flight is active, non-destination work must not compete:
+				// in-frustum and prefetch starts wait for arrival, and path starts wait until every
+				// destination task has at least started and the destination pool is idle.
+				if (c.tier !== 2) continue;
+				if (destStartBlocked || inflightPriority > 0) continue;
+			}
+			if (normalInflight >= MAX_CONCURRENT_ATTACHES) continue;
+		}
+		if (!sectors.has(c.key) || !layers.has(c.layer.name)) continue;
+		if (tasks.has(taskId(c.layer.name, c.key))) continue;
+		const t0 = nowMs();
+		startAttach(c.layer, c.key, c.sector, c);
+		pumpWindowMs += Math.max(0.05, nowMs() - t0);
+		pumpWindowStarts++;
+	}
+	pendingCands = i < cands.length ? cands.slice(i) : [];
+	if (pendingCands.length) schedulePump();
+	return i;
+}
+function schedulePump() {
+	if (pumpScheduled) return;
+	pumpScheduled = true;
+	const fire = function () {
+		if (!pumpScheduled) return;
+		pumpScheduled = false;
+		if (pumpRaf && typeof cancelAnimationFrame === "function") { try { cancelAnimationFrame(pumpRaf); } catch (_) {} }
+		if (pumpTimer && typeof clearTimeout === "function") { try { clearTimeout(pumpTimer); } catch (_) {} }
+		pumpRaf = 0; pumpTimer = 0;
+		if (!pendingCands.length) return;
+		pumpStarts(pendingCands, nowMs());
+	};
+	if (typeof requestAnimationFrame === "function") pumpRaf = requestAnimationFrame(fire);
+	if (typeof setTimeout === "function") pumpTimer = setTimeout(fire, PUMP_FALLBACK_MS);
 }
 
 export function updateSectorLayers(camera, state) {
@@ -609,55 +1184,20 @@ export function updateSectorLayers(camera, state) {
 		if (a.layerOrder !== b.layerOrder) return a.layerOrder - b.layerOrder;
 		return a.seq - b.seq;
 	});
-	const pauseNormal = !!(flightCtx && flightCtx.explicit);
-	const fetchBusy = runtimeSectorFetchBusy(lastState);
-	// Core pending/retrying limits layer attaches to one in flight (the alternative to
-	// starting none); on a slow link (core requestMs > 15 s) or after any retry, while
-	// runtime sector requests are still pending/queued, new layer attaches wait until none
-	// remain so layer downloads cannot compound runtime stalls.
-	const runtimeGate = fetchBusy.busy && (fetchBusy.stressed || fetchBusy.coreSlow);
-	const coreLimitOne = fetchBusy.core;
-	const explicitFlight = !!(flightCtx && flightCtx.explicit);
-	let destStartBlocked = false;
-	for (let i = 0; i < cands.length; i++) {
-		const c = cands[i];
-		const normalInflight = inflight - inflightPriority;
-		if (c.tier === 0) {
-			// Destination layers are exempt from the core/stress gate only during an explicit
-			// flight; while the gate is active that exemption is capped to one sequential layer
-			// attach, otherwise the normal destination pool of up to 12 applies.
-			if (runtimeGate && !explicitFlight) continue;
-			if ((runtimeGate || coreLimitOne) && inflight >= 1) { destStartBlocked = true; continue; }
-			if (inflightPriority >= MAX_PRIORITY_ATTACHES) { destStartBlocked = true; continue; }
-		} else {
-			// Layer fetches must not compete with runtime ground-sector requests: while core
-			// sectors are pending/retrying limit layer attaches to one in flight; when the
-			// runtime is stressed (any retried sector) or the core tiles show a slow link and
-			// it still has requests pending/queued, start none until the runtime is done.
-			// Tier 0 destinations are exempt only during an explicit flight.
-			if (runtimeGate) continue;
-			if (coreLimitOne && inflight >= 1) continue;
-			if (pauseNormal) {
-				// While an explicit flight is active, non-destination work must not compete:
-				// in-frustum and prefetch starts wait for arrival, and path starts wait until every
-				// destination task has at least started and the destination pool is idle.
-				if (c.tier !== 2) continue;
-				if (destStartBlocked || inflightPriority > 0) continue;
-			}
-			if (normalInflight >= MAX_CONCURRENT_ATTACHES) continue;
-		}
-		if (!sectors.has(c.key) || !layers.has(c.layer.name)) continue;
-		if (tasks.has(taskId(c.layer.name, c.key))) continue;
-		startAttach(c.layer, c.key, c.sector, c);
-	}
+	// Start attaches through the frame-budgeted pump (pumpStarts applies the runtime fetch
+	// gating and starts at most MAX_STARTS_PER_PUMP within WORK_BUDGET_MS per 16 ms window).
+	pendingCands = cands;
+	pumpStarts(pendingCands, now);
 	lastViewSettled = computeViewSettled();
+	pumpReveals(nowMs());
 }
 
 export function attachSectorLayers(sectorKey, group, ctx) {
 	const c = ctx || {};
 	const meta = c.meta || (c.sec && c.sec.meta) || null;
 	const bounds = meta && meta.bounds ? meta.bounds.slice() : null;
-	sectors.set(sectorKey, { key: sectorKey, group: group, ctx: c, bounds: bounds });
+	const baseChildren = group && group.children ? group.children.slice() : [];
+	sectors.set(sectorKey, { key: sectorKey, group: group, ctx: c, bounds: bounds, claimed: new Set(baseChildren) });
 	if (c.state) lastState = c.state;
 	const cam = lastCamera || (c.state && c.state.view && c.state.view.camera) || null;
 	updateSectorLayers(cam, c.state || lastState);
@@ -672,6 +1212,7 @@ export function detachSectorLayer(sectorKey) {
 export function detachAllSectorLayers() {
 	generation++;
 	for (const task of Array.from(tasks.values())) {
+		cancelTaskReveal(task);
 		if (task.status === "attached" || task.status === "attaching") {
 			if (task.controller && !task.aborted) {
 				task.aborted = true;
@@ -692,6 +1233,25 @@ export function detachAllSectorLayers() {
 	tasks.clear();
 	for (const set of attached.values()) set.clear();
 	sectors.clear();
+	if (revealLoopRaf && typeof cancelAnimationFrame === "function") { try { cancelAnimationFrame(revealLoopRaf); } catch (_) {} }
+	if (revealLoopTimer && typeof clearTimeout === "function") { try { clearTimeout(revealLoopTimer); } catch (_) {} }
+	if (pumpRaf && typeof cancelAnimationFrame === "function") { try { cancelAnimationFrame(pumpRaf); } catch (_) {} }
+	if (pumpTimer && typeof clearTimeout === "function") { try { clearTimeout(pumpTimer); } catch (_) {} }
+	revealLoopScheduled = false; revealLoopRaf = 0; revealLoopTimer = 0;
+	pumpScheduled = false; pumpRaf = 0; pumpTimer = 0;
+	pendingCands = [];
+	pumpWindow = -1; pumpWindowStarts = 0; pumpWindowMs = 0;
+	releaseQueue = []; activeReveals = []; hiddenRoots = new Set();
+	revealSeq = 0; nextWaveAt = 0;
+	uploadBucket = -1; uploadBudget = 0; uploadedRootsInBucket = 0;
+	for (let i = 0; i < compileQueue.length; i++) {
+		const job = compileQueue[i];
+		job.cancelled = true;
+		if (job.resolve) { try { job.resolve(); } catch (_) {} }
+	}
+	compileQueue = [];
+	if (currentCompileJob) currentCompileJob.cancelled = true;
+	warmedByRenderer = new WeakMap();
 	inflight = 0;
 	inflightPriority = 0;
 	lastViewSettled = false;

@@ -146,6 +146,29 @@ export interface WorldV4Patch {
 	immediate?: boolean;
 }
 
+export interface WorldV4RevealProgress {
+	fraction: number;
+	settledFraction: number;
+	revealed: number;
+	settled: number;
+	total: number;
+	sectorsPending: number;
+	pending: number;
+	waiting: number;
+	settling: number;
+	building: number;
+	warming: number;
+	loading: number;
+	failed: number;
+	layersPending: number;
+	layersRevealing: number;
+	layersHidden: number;
+	animation: boolean;
+	suppressed: boolean;
+	complete: boolean;
+	startedAt: number | null;
+}
+
 export interface WorldV4Capabilities {
 	loadedSectors: number;
 	totalSectors: number;
@@ -156,6 +179,12 @@ export interface WorldV4Capabilities {
 	allLoaded: boolean;
 	completeAt: number | null;
 	readyAt: number | null;
+	revealFraction: number;
+	sectorsPending: number;
+	revealSettled: number;
+	revealTotal: number;
+	revealLayersPending: number;
+	revealComplete: boolean;
 	// bytesFetchedTiles is actual wire transfer of tile attempts (Content-Length when the
 	// response is transport-decoded); bodies/decoded separate response body and post-gunzip
 	// payload bytes, and the request counters distinguish retries/load/decode from transfer.
@@ -187,6 +216,7 @@ export interface WorldV4State {
 	clock: unknown;
 	effects: Record<string, boolean> | null;
 	opening: WorldV4OpeningState | null;
+	reveal: WorldV4RevealProgress | null;
 	assetBase: string;
 	packageHash: string;
 	baseVersion: string;
@@ -238,6 +268,7 @@ export interface WorldV4Handle {
 	skipOpening(): WorldV4State;
 	replayOpening(opts?: { immediate?: boolean }): WorldV4State;
 	getOpening(): WorldV4OpeningState | null;
+	getRevealProgress(): WorldV4RevealProgress | null;
 	retry(): Promise<WorldV4State>;
 	destroy(): WorldV4Snapshot;
 	on(type: string, listener: (event: WorldV4Event) => void): () => void;
@@ -748,6 +779,7 @@ export function mountWorldV4(container: HTMLElement, options: WorldV4Options = {
 			anchor = Array.isArray(desiredSelection.anchor) && desiredSelection.anchor.length >= 2
 				? [Number(desiredSelection.anchor[0]), Number(desiredSelection.anchor[1])] : null;
 		}
+		const revealState: WorldV4RevealProgress | null = runtimeState?.reveal ?? null;
 		const capabilities: WorldV4Capabilities = {
 			loadedSectors: runtimeState?.loadedSectors ?? 0,
 			totalSectors: runtimeState?.totalSectors ?? 56,
@@ -758,6 +790,12 @@ export function mountWorldV4(container: HTMLElement, options: WorldV4Options = {
 			allLoaded: !!runtimeState?.allLoaded,
 			completeAt: runtimeState?.completeAt ?? null,
 			readyAt: runtimeState?.metrics?.readyAt ?? runtimeState?.readyAt ?? null,
+			revealFraction: Number(revealState?.fraction) || 0,
+			sectorsPending: Number(revealState?.sectorsPending) || 0,
+			revealSettled: Number(revealState?.settled) || 0,
+			revealTotal: Number(revealState?.total) || Number(runtimeState?.totalSectors) || 0,
+			revealLayersPending: Number(revealState?.layersPending) || 0,
+			revealComplete: !!revealState?.complete,
 			bytesFetchedTiles: runtimeState?.metrics?.bytesFetchedTiles ?? 0,
 			bytesFetchedTileBodies: runtimeState?.metrics?.bytesFetchedTileBodies ?? 0,
 			bytesDecodedTiles: runtimeState?.metrics?.bytesDecodedTiles ?? 0,
@@ -785,6 +823,7 @@ export function mountWorldV4(container: HTMLElement, options: WorldV4Options = {
 			clock: runtimeState?.world?.clock ?? desiredClock,
 			effects: runtimeState?.world?.effects ?? (desiredEffects && typeof desiredEffects === "object" ? { ...desiredEffects } : null),
 			opening: runtimeState?.opening ?? null,
+			reveal: revealState,
 			assetBase,
 			packageHash,
 			baseVersion: BASE_VERSION,
@@ -894,6 +933,15 @@ export function mountWorldV4(container: HTMLElement, options: WorldV4Options = {
 			emit("clockchange", { clock: event });
 		} else if (type === "effect-change") {
 			emit("effectchange", { key: event.key, on: !!event.on });
+		} else if (type === "reveal-progress") {
+			emit("reveal-progress", {
+				reason: event.reason || null,
+				fraction: Number(event.fraction) || 0, settledFraction: Number(event.settledFraction) || 0,
+				revealed: Number(event.revealed) || 0, settled: Number(event.settled) || 0, total: Number(event.total) || 0,
+				sectorsPending: Number(event.sectorsPending) || 0, layersPending: Number(event.layersPending) || 0,
+				layersRevealing: Number(event.layersRevealing) || 0, animation: !!event.animation,
+				suppressed: !!event.suppressed, complete: !!event.complete, startedAt: event.startedAt ?? null,
+			});
 		} else if (type === "sector-loaded" || type === "sector-settled" || type === "sector-failed-final") {
 			emitProgress(false);
 		} else if (type === "retry-all") {
@@ -1226,6 +1274,10 @@ export function mountWorldV4(container: HTMLElement, options: WorldV4Options = {
 		getOpening() {
 			if (runtimeApi && typeof runtimeApi.getOpening === "function") { try { return runtimeApi.getOpening(); } catch (_) {} }
 			return getState().opening;
+		},
+		getRevealProgress() {
+			if (runtimeApi && typeof runtimeApi.getRevealProgress === "function") { try { return runtimeApi.getRevealProgress(); } catch (_) {} }
+			return getState().reveal;
 		},
 		async retry() {
 			if (destroyed) return getState();

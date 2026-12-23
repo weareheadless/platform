@@ -1955,6 +1955,1040 @@ function transformCityMarineLife(src) {
 	return out;
 }
 
+/* ------------------------------------------------------------------ smooth-load transforms */
+// ATLAS-SMOOTH-LOAD: own transforms for base-sector loading/reveal on top of the built runtime
+// and worker. Every anchor is exact and unique; build.mjs fails loudly if the base source changes.
+const SMOOTH_LOAD_NATIVE = String.raw`
+// ATLAS-SMOOTH-LOAD: base-sector loading/reveal helpers.
+// Slow links get separate first-byte and inter-chunk idle timeouts; sector artifact builds,
+// boot/view construction and base shader program warm-up are sliced into per-task budget;
+// reveal is paced outward from the camera one tile per frame and coordinated with sector layer
+// roots; any input or reduced-motion/low-power/save-data snaps everything pending into place;
+// progress is exposed as event + getter.
+const BASE_LAYER_SYNC_HOLD_MS = 150;
+const WARM_COMPILE_MAX_MS = 3000;
+const warmDoneByRenderer = new WeakMap();
+const warmPendingByRenderer = new WeakMap();
+
+function smoothBootYield(label) {
+	return new Promise(function (resolve) { setTimeout(resolve, 0); });
+}
+function retryBackoffMs(attempt) {
+	const i = Math.max(0, Math.min((attempt || 1) - 1, RETRY_BACKOFF_MS.length - 1));
+	return RETRY_BACKOFF_MS[i];
+}
+function slowFrameRender() {
+	const fi = state.metrics && state.metrics.frameIntervals;
+	const lastRenderAt = state.lastRenderAt != null ? state.lastRenderAt : 0;
+	if (fi && fi.length >= 2 && lastRenderAt && now() - lastRenderAt < 12000) {
+		// Real rAF frame gaps, not renderer.render() cost: on slow/software renderers a frame
+		// can cost seconds while the WebGL call returns quickly, and one 5 ms slice waiting
+		// for the next timer turn starves loading for whole frames.
+		const a = fi[fi.length - 1], b = fi[fi.length - 2];
+		return Math.min(a, b) > 120;
+	}
+	return false;
+}
+function buildBudgetMs() {
+	const fi = state.metrics && state.metrics.frameIntervals;
+	return slowFrameRender() ? 60000 : BUILD_BUDGET_MS; // slow frames: complete in one task
+}
+function schedulePumpBuild() {
+	if (state.buildQueue.length && buildBudgetMs() > BUILD_BUDGET_MS) { Promise.resolve().then(pumpBuildQueue); return; }
+	setTimeout(pumpBuildQueue, 0);
+}
+async function buildYield(slice, phase, sec) {
+	if (!slice) return;
+	if (slice.gen != null && (state.revision || 0) !== slice.gen) throw new Error("sector build cancelled"); /* context restore */
+	const t = now();
+	if (t - slice.startMs < buildBudgetMs()) return;
+	slice.startMs = t;
+	state.metrics.buildSlices = (state.metrics.buildSlices || 0) + 1;
+	if (sec) sec.buildSlices = (sec.buildSlices || 0) + 1;
+	await new Promise(function (resolve) { setTimeout(resolve, 0); });
+	slice.startMs = now();
+}
+function revealAnimationAllowed() {
+	return !!(state.assembly && state.assembly.enabled && !state.assembly.suppressed && !REDUCED_MOTION && !(state.power && (state.power.lowPower || state.power.saveData)));
+}
+function syncSectorLayerRevealPolicy(reason) {
+	const allowed = revealAnimationAllowed();
+	try { if (typeof _atlasSetSectorLayerRevealAnimation === "function") _atlasSetSectorLayerRevealAnimation(allowed); } catch (_) {}
+	if (!allowed) { try { if (typeof _atlasFinishSectorLayerReveals === "function") _atlasFinishSectorLayerReveals(reason || "static"); } catch (_) {} }
+	return allowed;
+}
+function computeRevealProgress() {
+	const all = state.sectionStates ? [...state.sectionStates.values()] : [];
+	const total = all.length;
+	let revealed = 0, settled = 0, sectorsPending = 0, waiting = 0, settling = 0, building = 0, loading = 0, warming = 0, failed = 0;
+	for (const s of all) {
+		if (!s) continue;
+		if (s.status === "failed") failed++;
+		else if (s.status === "building") building++;
+		else if (s.status === "warming") warming++;
+		else if (s.status === "loading" || s.status === "retry-wait" || s.status === "idle") loading++;
+		if (s.status === "waiting") waiting++;
+		if (s.status === "settling") settling++;
+		const vis = !!(s.group && s.group.visible && s.status !== "failed");
+		if (vis) revealed++;
+		if (s.status === "active") settled++;
+		if (!vis && s.status !== "failed") sectorsPending++;
+	}
+	let layerState = null;
+	try { if (typeof _atlasSectorLayerState === "function") layerState = _atlasSectorLayerState(); } catch (_) {}
+	const layersPending = layerState ? ((layerState.revealHidden || 0) + (layerState.revealQueued || 0) + (layerState.attaching ? layerState.attaching.length : 0)) : 0;
+	const fraction = total ? Math.round((revealed / total) * 10000) / 10000 : 0;
+	const settledFraction = total ? Math.round((settled / total) * 10000) / 10000 : 0;
+	return {
+		fraction: fraction, settledFraction: settledFraction, revealed: revealed, settled: settled, total: total,
+		sectorsPending: sectorsPending, pending: sectorsPending, waiting: waiting, settling: settling,
+		building: building, warming: warming, loading: loading, failed: failed,
+		layersPending: layersPending, layersRevealing: layerState ? (layerState.revealing || 0) : 0,
+		layersHidden: layerState ? (layerState.revealHidden || 0) : 0,
+		animation: !!(state.assembly && state.assembly.active),
+		suppressed: !!(state.assembly && state.assembly.suppressed),
+		complete: total > 0 && settled >= total && layersPending === 0,
+		startedAt: state.assembly && state.assembly.startAt ? Math.round(state.assembly.startAt) : null,
+	};
+}
+function emitRevealProgress(reason, force) {
+	const p = computeRevealProgress();
+	const prev = state.revealProgress;
+	if (!force && prev && prev.fraction === p.fraction && prev.revealed === p.revealed && prev.settled === p.settled && prev.total === p.total && prev.sectorsPending === p.sectorsPending && prev.layersPending === p.layersPending && prev.waiting === p.waiting && prev.settling === p.settling && prev.warming === p.warming && prev.building === p.building && prev.animation === p.animation && prev.suppressed === p.suppressed && prev.complete === p.complete) return p;
+	state.revealProgress = p;
+	state.metrics.revealProgressEvents = (state.metrics.revealProgressEvents || 0) + 1;
+	ev("reveal-progress", Object.assign({ reason: reason || null }, p));
+	return p;
+}
+function getRevealProgress() {
+	return computeRevealProgress();
+}
+function finishRevealNow(reason) {
+	suppressAssembly(reason || "input");
+	state.shadowDirty = true;
+	if (state.view && !state.hidden && !state.contextLost) requestRender();
+	emitRevealProgress(reason || "input", true);
+}
+function bindRevealInputGuards() {
+	const onRevealInput = (e) => {
+		const kind = e && e.type ? String(e.type) : "input";
+		finishRevealNow("input-" + kind);
+	};
+	const targets = [
+		[window, "pointerdown", { capture: true, passive: true }],
+		[window, "pointercancel", { capture: true, passive: true }],
+		[window, "touchstart", { capture: true, passive: true }],
+		[window, "wheel", { capture: true, passive: true }],
+		[window, "keydown", true],
+	];
+	for (const entry of targets) {
+		try {
+			entry[0].addEventListener(entry[1], onRevealInput, entry[2]);
+			nativeCleanups.push(function () { try { entry[0].removeEventListener(entry[1], onRevealInput, entry[2]); } catch (_) {} });
+		} catch (_) {}
+	}
+}
+function warmStateFor(renderer) {
+	let done = warmDoneByRenderer.get(renderer);
+	if (!done) { done = new Set(); warmDoneByRenderer.set(renderer, done); }
+	let pending = warmPendingByRenderer.get(renderer);
+	if (!pending) { pending = new Map(); warmPendingByRenderer.set(renderer, pending); }
+	return { done: done, pending: pending };
+}
+function warmSignatureFor(mat, obj) {
+	if (!mat) return "";
+	let key = "";
+	try { key = typeof mat.customProgramCacheKey === "function" ? mat.customProgramCacheKey() : ""; } catch (_) {}
+	const tex = (t) => t ? (t.isTexture ? "t" + String(t.colorSpace == null ? "" : t.colorSpace) : "o") : "-";
+	return [
+		mat.type || "?", mat.isMeshStandardMaterial ? "std" : (mat.isMeshLambertMaterial ? "lam" : "other"),
+		key, mat.side || 0, mat.vertexColors ? 1 : 0, mat.transparent ? 1 : 0,
+		tex(mat.map), tex(mat.alphaMap), mat.alphaTest || 0, mat.alphaToCoverage ? 1 : 0,
+		obj && obj.isInstancedMesh ? 1 : 0,
+	].join("|");
+}
+function collectMaterialWarmJobs(roots, renderer, outJobs, visibleOnly) {
+	if (!renderer) return;
+	const ws = warmStateFor(renderer);
+	const bySig = new Map();
+	const waitSeen = new Set();
+	const shown = (o, root) => {
+		let p = o;
+		while (p && p !== root) {
+			if (p.visible === false) return false;
+			p = p.parent;
+		}
+		return true;
+	};
+	for (let ri = 0; ri < roots.length; ri++) {
+		const root = roots[ri];
+		if (!root || typeof root.traverse !== "function") continue;
+		root.traverse(function (o) {
+			if (!o || !(o.isMesh || o.isPoints || o.isLine || o.isSprite)) return;
+			if (visibleOnly && !shown(o, root)) return;
+			const mats = Array.isArray(o.material) ? o.material : [o.material];
+			for (let mi = 0; mi < mats.length; mi++) {
+				const mat = mats[mi];
+				if (!mat) continue;
+				const sig = warmSignatureFor(mat, o);
+				if (ws.done.has(sig)) continue;
+				if (ws.pending.has(sig)) {
+					if (!waitSeen.has(sig)) {
+						waitSeen.add(sig);
+						outJobs.push({ signature: sig, objects: [], renderer: renderer, wait: ws.pending.get(sig) });
+					}
+					continue;
+				}
+				const bucket = bySig.get(sig);
+				if (bucket) { if (bucket.objects.length < 3) bucket.objects.push(o); }
+				else bySig.set(sig, { signature: sig, objects: [o], renderer: renderer });
+			}
+		});
+	}
+	for (const bucket of bySig.values()) {
+		if (ws.done.has(bucket.signature) || ws.pending.has(bucket.signature)) continue;
+		let resolveFn = null;
+		const p = new Promise(function (resolve) { resolveFn = resolve; });
+		ws.pending.set(bucket.signature, p);
+		bucket.resolve = resolveFn;
+		outJobs.push(bucket);
+	}
+}
+function pumpWarmQueue() {
+	if (state.warmBusy || !state.warmQueue.length || !state.view) return;
+	const job = state.warmQueue.shift();
+	if (!job) return;
+	const v = state.view;
+	const slow = slowFrameRender();
+	if (!job.renderer || job.renderer !== v.renderer) {
+		if (job.resolve) { try { job.resolve(); } catch (_) {} }
+		if (slow) Promise.resolve().then(pumpWarmQueue); else setTimeout(pumpWarmQueue, 0);
+		return;
+	}
+	state.warmBusy = true;
+	const t0 = now();
+	let finished = false;
+	const done = function () {
+		if (finished) return;
+		finished = true;
+		if (job.timer) { clearTimeout(job.timer); job.timer = 0; }
+		if (job.resolve) {
+			try {
+				const wsDone = warmStateFor(job.renderer);
+				wsDone.done.add(job.signature);
+				wsDone.pending.delete(job.signature);
+			} catch (_) {}
+			try { job.resolve(); } catch (_) {}
+		}
+		state.warmBusy = false;
+		state.metrics.warmJobs = (state.metrics.warmJobs || 0) + 1;
+		state.metrics.warmMs = (state.metrics.warmMs || 0) + Math.max(0, now() - t0);
+		if (job.onDone) { try { job.onDone(); } catch (_) {} }
+		if (slowFrameRender()) Promise.resolve().then(pumpWarmQueue); else setTimeout(pumpWarmQueue, 0);
+	};
+	if (job.wait && typeof job.wait.then === "function") {
+		job.wait.then(done, done);
+		return;
+	}
+	let p = null;
+	try {
+		const view = {
+			traverse: function (cb) { for (let i = 0; i < job.objects.length; i++) cb(job.objects[i]); },
+			traverseVisible: function () {},
+		};
+		if (slow && typeof job.renderer.compile === "function") {
+			// ATLAS-SMOOTH-LOAD: compileAsync polls on timers that run once per slow frame; compile
+			// synchronously and drain the warm queue via microtasks instead of waiting frames.
+			job.renderer.compile(view, v.camera, v.scene);
+		} else if (typeof job.renderer.compileAsync === "function") p = job.renderer.compileAsync(view, v.camera, v.scene);
+		else if (typeof job.renderer.compile === "function") job.renderer.compile(view, v.camera, v.scene);
+	} catch (_) { p = null; }
+	if (p && typeof p.then === "function") {
+		p.then(done, done);
+		job.timer = setTimeout(done, WARM_COMPILE_MAX_MS);
+	} else done();
+}
+function queueWarmJobs(jobs, onAllDone) {
+	if (!jobs.length) { if (onAllDone) { try { onAllDone(); } catch (_) {} } return; }
+	let left = jobs.length;
+	for (let i = 0; i < jobs.length; i++) {
+		const job = jobs[i];
+		let counted = false;
+		job.onDone = function () { if (counted) return; counted = true; left--; if (left === 0 && onAllDone) { try { onAllDone(); } catch (_) {} } };
+		state.warmQueue.push(job);
+	}
+	if (slowFrameRender()) Promise.resolve().then(pumpWarmQueue); else setTimeout(pumpWarmQueue, 0);
+}
+async function warmSceneBeforeFirstFrame() {
+	const v = state.view;
+	if (!v || !v.renderer || !v.scene) return;
+	const roots = [];
+	for (const child of v.scene.children) {
+		if (!child || child === v.sectorRoot || child === v.fallbackRoot) continue;
+		if (child.visible === false) continue;
+		roots.push(child);
+	}
+	const jobs = [];
+	collectMaterialWarmJobs(roots, v.renderer, jobs, true);
+	if (!jobs.length) return;
+	await new Promise(function (resolve) { queueWarmJobs(jobs, resolve); });
+}
+function enqueueSectorWarm(sec) {
+	if (!sec || !sec.group || !state.view || !state.view.renderer) { finishSectorWarm(sec); return; }
+	const jobs = [];
+	collectMaterialWarmJobs([sec.group], state.view.renderer, jobs, false);
+	sec.warmJobs = jobs.length;
+	if (!jobs.length) { finishSectorWarm(sec); return; }
+	queueWarmJobs(jobs, function () { finishSectorWarm(sec); });
+}
+function finishSectorWarm(sec) {
+	if (!sec || sec.status !== "warming") return;
+	if (destroyed || !state.view || !state.sectionStates || state.sectionStates.get(sec.key) !== sec) return;
+	scheduleReveal(sec, now());
+	if (state.ready) requestRenderCoalesced(state.slowFrameDetected ? 1200 : 160);
+	else requestRender();
+}
+function enqueueSectorBuild(sec, msg, t0, t1) {
+	sec.status = "building";
+	sec.buildQueuedAt = now();
+	state.buildQueue.push({ sec: sec, msg: msg, t0: t0, t1: t1 });
+	pumpBuildQueue();
+}
+function pumpBuildQueue() {
+	if (state.buildBusy || !state.buildQueue.length || !state.view || state.viewBuilding) return;
+	const job = state.buildQueue.shift();
+	const sec = job && job.sec;
+	if (!sec || sec.status !== "building" || !state.sectionStates || state.sectionStates.get(sec.key) !== sec) { schedulePumpBuild(); return; }
+	state.buildBusy = true;
+	const gen = state.revision || 0;
+	const buildStart = now();
+	const slice = { startMs: buildStart, gen: gen };
+	(async function () {
+		let art = null;
+		try {
+			art = await buildSectorArtifact(sec, job.msg, slice);
+		} catch (err) {
+			state.buildBusy = false;
+			if (destroyed || (state.revision || 0) !== gen) return;
+			failSectorBuild(sec, err);
+			schedulePumpBuild();
+			pumpLoad();
+			return;
+		}
+		state.buildBusy = false;
+		if (destroyed || (state.revision || 0) !== gen || !state.sectionStates || state.sectionStates.get(sec.key) !== sec) return;
+		const buildMs = now() - buildStart;
+		installSectorArtifact(sec, job.msg, art, job.t0, job.t1, buildMs);
+		schedulePumpBuild();
+		pumpLoad();
+	})();
+}
+function installSectorArtifact(sec, msg, art, t0, t1, buildMs) {
+	if (!state.sectionStates || state.sectionStates.get(sec.key) !== sec) return;
+	art.buildMs = buildMs;
+	state.metrics.gpuBytesLoaded = (state.metrics.gpuBytesLoaded || 0) + (art.gpuBytes || 0);
+	state.metrics.buildMsTotal += buildMs;
+	state.metrics.buildMsMax = Math.max(state.metrics.buildMsMax, buildMs);
+	if (art.prof) { state.metrics.buildGroundMs += art.prof.ground; state.metrics.buildForestMs += art.prof.forest; state.metrics.buildTreesMs += art.prof.trees; }
+	ev("sector-built", { key: sec.key, rank: sec.rank, core: !!sec.core, attempt: sec.attempts, buildMs: Math.round(buildMs), forestMs: Math.round(art.prof ? art.prof.forest : 0), groundMs: Math.round(art.prof ? art.prof.ground : 0) });
+	sec.artifact = art;
+	sec.trees = art.treesList || [];
+	sec.dense = art.dense || null;
+	state.crownVersion = (state.crownVersion || 0) + 1;
+	sec.group = art.group;
+	state.view.sectorRoot.add(art.group);
+	state.shadowDirty = true;
+	sec.status = "warming";
+	state.loadedSectors++;
+	if (state.retryPendingKeys && state.retryPendingKeys.has(sec.key)) {
+		state.retryPendingKeys.delete(sec.key);
+		if (!state.retryPendingKeys.size) {
+			state.retrying = false;
+			ev("retry-recovered", { failedRemaining: state.failedSectors.length, loaded: state.loadedSectors });
+			updateRetryNotice();
+		}
+	}
+	if (state.loadedSectors === state.sectionStates.size) {
+		state.allLoaded = true;
+		state.retrying = false;
+		if (state.retryPendingKeys) state.retryPendingKeys.clear();
+		ev("all-sectors-loaded", { loaded: state.loadedSectors });
+		updateRetryNotice();
+	}
+	checkReady(now());
+	enqueueSectorWarm(sec);
+	if (state.ready) requestRenderCoalesced(state.slowFrameDetected ? 1200 : 160);
+	else if (!state.firstLoadRenderRequested) { state.firstLoadRenderRequested = true; requestRender(); }
+}
+function failSectorBuild(sec, err) {
+	if (!state.sectionStates || state.sectionStates.get(sec.key) !== sec) return;
+	sec.status = "failed"; sec.failedReason = String((err && err.message) || err);
+	sec.failedAt = now();
+	if (!state.failedSectors.includes(sec.key)) state.failedSectors.push(sec.key);
+	state.metrics.requestsFailed++;
+	ev("sector-build-failed", { key: sec.key, error: sec.failedReason });
+	ensureFallback(sec);
+	if (state.retryPendingKeys) state.retryPendingKeys.delete(sec.key);
+	state.retrying = false;
+	renderLoadError();
+	requestRender();
+	checkReady(now());
+}
+`;
+
+function transformWorkerSmoothLoad(src) {
+	let out = src;
+	out = replaceOnce(
+		out,
+		`async function fetchBuffer(url, signal, timeoutMs) {\n\t// Fetch with a stall timeout: abort when headers do not arrive or the body stops\n\t// making progress for timeoutMs. Legitimately slow-but-streaming downloads continue.\n\tconst timeout = timeoutMs || 5000;\n\tconst ctrl = new AbortController();\n\tlet timedOut = false;\n\tlet timer = 0;\n\tconst arm = () => {\n\t\tclearTimeout(timer);\n\t\ttimer = setTimeout(() => { timedOut = true; try { ctrl.abort(); } catch (_) {} }, timeout);\n\t};`,
+		`async function fetchBuffer(url, signal, timeoutMs) {\n\t// ATLAS-SMOOTH-LOAD: separate first-byte and inter-chunk idle timeouts for slow links.\n\t// A flat 5 s stall timer aborted legitimate slow-4G streams and restarted multi-MB tiles;\n\t// headers get firstByteTimeoutMs and the body may pause idleTimeoutMs between chunks.\n\tconst opts = timeoutMs && typeof timeoutMs === "object" ? timeoutMs : { firstByteTimeoutMs: 25000, idleTimeoutMs: 45000 };\n\tconst firstByteTimeoutMs = Math.max(1, Number(opts.firstByteTimeoutMs || 25000));\n\tconst idleTimeoutMs = Math.max(1, Number(opts.idleTimeoutMs || 45000));\n\tconst ctrl = new AbortController();\n\tlet timedOut = false;\n\tlet timeoutPhase = "first-byte";\n\tlet timer = 0;\n\tconst arm = (ms, phase) => {\n\t\tclearTimeout(timer);\n\t\ttimeoutPhase = phase || timeoutPhase;\n\t\ttimer = setTimeout(() => { timedOut = true; try { ctrl.abort(); } catch (_) {} }, ms);\n\t};`,
+		"smooth-load worker fetchBuffer timeouts",
+	);
+	out = replaceOnce(
+		out,
+		"\tarm();\n\ttry {\n\t\tconst res = await fetch(url, { signal: ctrl.signal, cache: \"default\" });",
+		"\tarm(firstByteTimeoutMs, \"first-byte\");\n\ttry {\n\t\tconst res = await fetch(url, { signal: ctrl.signal, cache: \"default\" });",
+		"smooth-load worker first-byte arm",
+	);
+	out = replaceOnce(
+		out,
+		"\t\tconst contentEncoding = encodingRaw ? String(encodingRaw).trim().toLowerCase() : null;\n\t\tarm();\n",
+		"\t\tconst contentEncoding = encodingRaw ? String(encodingRaw).trim().toLowerCase() : null;\n\t\tarm(idleTimeoutMs, \"idle\");\n",
+		"smooth-load worker body idle arm start",
+	);
+	out = replaceOnce(
+		out,
+		"\t\t\t\tchunks.push(value); total += value.byteLength;\n\t\t\t\tarm();\n",
+		"\t\t\t\tchunks.push(value); total += value.byteLength;\n\t\t\t\tarm(idleTimeoutMs, \"idle\");\n",
+		"smooth-load worker body idle arm chunk",
+	);
+	out = replaceOnce(
+		out,
+		"\t\tif (timedOut) {\n\t\t\tconst err = new Error(`request timeout after ${timeout}ms for ${url}`);\n\t\t\terr.code = \"timeout\";\n\t\t\tthrow err;\n\t\t}",
+		"\t\tif (timedOut) {\n\t\t\tconst waitMs = timeoutPhase === \"first-byte\" ? firstByteTimeoutMs : idleTimeoutMs;\n\t\t\tconst err = new Error(`request ${timeoutPhase} timeout after ${waitMs}ms for ${url}`);\n\t\t\terr.code = \"timeout\";\n\t\t\terr.timeoutPhase = timeoutPhase;\n\t\t\tthrow err;\n\t\t}",
+		"smooth-load worker timeout error",
+	);
+	out = replaceOnce(
+		out,
+		"\tconst { requestId, url, version, key, timeoutMs } = msg;",
+		"\tconst { requestId, url, version, key, timeoutMs, firstByteTimeoutMs, idleTimeoutMs } = msg;",
+		"smooth-load worker handleSector timeout destructure",
+	);
+	out = replaceOnce(
+		out,
+		"\t\tconst fetched = await fetchBuffer(url, controller.signal, timeoutMs);",
+		"\t\tconst fetched = await fetchBuffer(url, controller.signal, {\n\t\t\tfirstByteTimeoutMs: firstByteTimeoutMs || (typeof timeoutMs === \"number\" ? timeoutMs : 25000),\n\t\t\tidleTimeoutMs: idleTimeoutMs || (typeof timeoutMs === \"number\" ? timeoutMs : 45000),\n\t\t});",
+		"smooth-load worker handleSector fetchBuffer args",
+	);
+	out = replaceOnce(
+		out,
+		"\t\t\tcode: (e && e.code) || null, status: (e && e.status) || null,\n\t\t\tfailedPhase: phase, wireBytes, bodyBytes, rawBytes, contentEncoding,",
+		"\t\t\tcode: (e && e.code) || null, status: (e && e.status) || null, timeoutPhase: (e && e.timeoutPhase) || null,\n\t\t\tfailedPhase: phase, wireBytes, bodyBytes, rawBytes, contentEncoding,",
+		"smooth-load worker timeoutPhase report",
+	);
+	return out;
+}
+
+function transformSmoothLoad(src) {
+	let out = src;
+	// 1. registry imports for base/layer reveal coordination.
+	out = replaceOnce(
+		out,
+		`import { attachSectorLayers as _atlasAttachSectorLayers, detachSectorLayer as _atlasDetachSectorLayer, detachAllSectorLayers as _atlasDetachAllSectorLayers, registerSectorLayer as _atlasRegisterSectorLayer, sectorLayerEvents as _atlasSectorLayerEvents, sectorLayerState as _atlasSectorLayerState, sectorLayerNeedsYield as _atlasSectorHookNeedsYield, updateSectorLayers as _atlasUpdateSectorLayers, setLayerMaxDistance as _atlasSetLayerMaxDistance } from "./sector-layers.mjs"; /* ATLAS-SECTOR-HOOK v2 */`,
+		`import { attachSectorLayers as _atlasAttachSectorLayers, detachSectorLayer as _atlasDetachSectorLayer, detachAllSectorLayers as _atlasDetachAllSectorLayers, registerSectorLayer as _atlasRegisterSectorLayer, sectorLayerEvents as _atlasSectorLayerEvents, sectorLayerState as _atlasSectorLayerState, sectorLayerNeedsYield as _atlasSectorHookNeedsYield, updateSectorLayers as _atlasUpdateSectorLayers, setLayerMaxDistance as _atlasSetLayerMaxDistance } from "./sector-layers.mjs"; /* ATLAS-SECTOR-HOOK v2 */\nimport { setSectorLayerRevealAnimation as _atlasSetSectorLayerRevealAnimation, finishSectorLayerReveals as _atlasFinishSectorLayerReveals, sectorLayerRevealStatus as _atlasSectorLayerRevealStatus, releaseSectorLayerReveals as _atlasReleaseSectorLayerReveals } from "./sector-layers.mjs"; /* ATLAS-SMOOTH-LOAD */`,
+		"smooth-load registry imports",
+	);
+
+	// 2. slow-link constants and base build/warm budgets.
+	out = replaceOnce(
+		out,
+		`const CONCURRENCY = 8;\nconst MAX_ATTEMPTS = 3;\nconst REQUEST_TIMEOUT_MS = 5000; // abort a tile request with no response/body progress\nconst RETRY_BACKOFF_MS = [250, 750];`,
+		`const CONCURRENCY = 8;\nconst MAX_ATTEMPTS = 4;\nconst FIRST_BYTE_TIMEOUT_MS = 25000; // slow-4G: allow response headers to arrive\nconst IDLE_TIMEOUT_MS = 45000; // slow-4G: allow 30-60 s of quiet between body chunks\nconst RETRY_BACKOFF_MS = [750, 2500, 8000]; // retry passes start after the queue drains, with backoff\nconst BUILD_BUDGET_MS = 5; // per-task slice for frame-budgeted base sector artifact builds\nconst BUILD_BACKLOG_MAX = 3; // max decoded-but-unbuilt sector backlog`,
+		"smooth-load constants",
+	);
+
+	// 3. state additions for build/warm queues and reveal progress.
+	out = replaceOnce(
+		out,
+		"\tretrying: false,\n\tretryPendingKeys: new Set(),\n\thidden: !!document.hidden,",
+		"\tretrying: false,\n\tretryPendingKeys: new Set(),\n\tbuildQueue: [],\n\tbuildBusy: false,\n\twarmQueue: [],\n\twarmBusy: false,\n\tviewBuilding: false,\n\tbuildSlices: 0,\n\trevealProgress: null,\n\tdrainRetryTimer: 0,\n\thidden: !!document.hidden,",
+		"smooth-load state queues",
+	);
+	out = replaceOnce(
+		out,
+		"\t\tbuildMsTotal: 0, buildMsMax: 0, buildGroundMs: 0, buildForestMs: 0, buildTreesMs: 0, slowRenders: [], authorityWrites: 0,",
+		"\t\tbuildMsTotal: 0, buildMsMax: 0, buildGroundMs: 0, buildForestMs: 0, buildTreesMs: 0, slowRenders: [], authorityWrites: 0,\n\t\tbuildSlices: 0, warmJobs: 0, warmMs: 0, revealProgressEvents: 0, lastRevealProgressAt: 0, retryPasses: 0,",
+		"smooth-load metrics fields",
+	);
+
+	// 4. helper block before initPowerWatch, then createView becomes async/sliced.
+	out = replaceOnce(out, "function initPowerWatch() {", SMOOTH_LOAD_NATIVE + "\nfunction initPowerWatch() {", "smooth-load helper block");
+	out = replaceOnce(
+		out,
+		"\t\tif (prev !== p.lowPower) {\n\t\t\tev(\"power-state\", { lowPower: p.lowPower, batteryLow, level: p.level, charging: p.charging, saveData: p.saveData, reason });\n\t\t\tsyncAmbient();",
+		"\t\tif (prev !== p.lowPower) {\n\t\t\tev(\"power-state\", { lowPower: p.lowPower, batteryLow, level: p.level, charging: p.charging, saveData: p.saveData, reason });\n\t\t\tif (p.lowPower) suppressAssembly(\"low-power\");\n\t\t\tsyncAmbient();",
+		"smooth-load low-power reveal suppression",
+	);
+
+	// 5. createView: async, yields between construction stages, viewBuilding guard.
+	out = replaceOnce(
+		out,
+		"function createView(fieldTex, fieldMeta, leavesTex, seaJson) {",
+		"async function createView(fieldTex, fieldMeta, leavesTex, seaJson) {\n\tstate.viewBuilding = true; /* ATLAS-SMOOTH-LOAD: frame-budgeted view construction */",
+		"smooth-load createView async",
+	);
+	out = replaceOnce(
+		out,
+		"\tscene.add(ocean);\n\t// materials",
+		"\tscene.add(ocean);\n\tawait smoothBootYield(\"view-sky-sea\"); /* ATLAS-SMOOTH-LOAD */\n\t// materials",
+		"smooth-load createView sky/sea yield",
+	);
+	out = replaceOnce(
+		out,
+		"\tstate.requestRender = requestRender; /* COAST-CITY:request */\n\tcreateAmbientLife(scene);\n\t/* COAST-CITY:attach */",
+		"\tstate.requestRender = requestRender; /* COAST-CITY:request */\n\tawait smoothBootYield(\"view-core\"); /* ATLAS-SMOOTH-LOAD */\n\tawait createAmbientLife(scene);\n\tawait smoothBootYield(\"view-coast\");\n\t/* COAST-CITY:attach */",
+		"smooth-load createView ambient yield",
+	);
+	out = replaceOnce(
+		out,
+		"\t} catch (err) { ev(\"layer-error\", { layer: \"coast\", error: String((err && err.message) || err) }); }\n\t/* PEOPLE-CITY:attach */",
+		"\t} catch (err) { ev(\"layer-error\", { layer: \"coast\", error: String((err && err.message) || err) }); }\n\tawait smoothBootYield(\"view-people\");\n\t/* PEOPLE-CITY:attach */",
+		"smooth-load createView coast yield",
+	);
+	out = replaceOnce(
+		out,
+		"\t} catch (err) { ev(\"layer-error\", { layer: \"people\", error: String((err && err.message) || err) }); }\n\t/* VEHICLES-CITY:attach */",
+		"\t} catch (err) { ev(\"layer-error\", { layer: \"people\", error: String((err && err.message) || err) }); }\n\tawait smoothBootYield(\"view-vehicles\");\n\t/* VEHICLES-CITY:attach */",
+		"smooth-load createView people yield",
+	);
+	out = replaceOnce(
+		out,
+		"\t} catch (err) { ev(\"layer-error\", { layer: \"vehicles\", error: String((err && err.message) || err) }); }\n\trefreshWorld(true);",
+		"\t} catch (err) { ev(\"layer-error\", { layer: \"vehicles\", error: String((err && err.message) || err) }); }\n\tawait smoothBootYield(\"view-refresh\");\n\trefreshWorld(true);",
+		"smooth-load createView vehicles yield",
+	);
+	out = replaceOnce(
+		out,
+		"\trefreshWorld(true);\n\tapplyWorldTimeUniforms();\n\tensureSkyCloudTexture();\n\tstate.forestProtos = { broad: buildCanopyGeometry(0), palm: buildCanopyGeometry(3) };",
+		"\trefreshWorld(true);\n\tapplyWorldTimeUniforms();\n\tensureSkyCloudTexture();\n\tawait smoothBootYield(\"view-forest\");\n\tstate.forestProtos = { broad: buildCanopyGeometry(0), palm: buildCanopyGeometry(3) };",
+		"smooth-load createView forest yield",
+	);
+	out = replaceOnce(
+		out,
+		"\tstate.forestStats = { masses: 0, variants: [0, 0, 0, 0], trianglesDetail: 0, trianglesActive: 0, chunks: 0, detailedChunks: 0, lodSwaps: 0 };\n\tstate.near = initNearDetail(scene, leavesTex);",
+		"\tstate.forestStats = { masses: 0, variants: [0, 0, 0, 0], trianglesDetail: 0, trianglesActive: 0, chunks: 0, detailedChunks: 0, lodSwaps: 0 };\n\tawait smoothBootYield(\"view-near\");\n\tstate.near = initNearDetail(scene, leavesTex);",
+		"smooth-load createView near yield",
+	);
+	out = replaceOnce(
+		out,
+		"\tstate.crownVersion = 1;\n\t/* CANOPY-CITY-LAYER: sector-registered canopy controller (meshes attach per sector). */",
+		"\tstate.crownVersion = 1;\n\tawait smoothBootYield(\"view-canopy\");\n\t/* CANOPY-CITY-LAYER: sector-registered canopy controller (meshes attach per sector). */",
+		"smooth-load createView canopy yield",
+	);
+	out = replaceOnce(
+		out,
+		"\tstate.canopyLayer = installCanopyCityLayer(THREE, scene, { base: ASSET_BASE, camera, state, onReady: () => { state.shadowDirty = true; requestRender(); }, onError: (err) => ev(\"canopy-city-error\", { error: String((err && err.message) || err) }) });\n\tev(\"view-created\", { profile: state.profile });\n\treturn state.view;",
+		"\tstate.canopyLayer = installCanopyCityLayer(THREE, scene, { base: ASSET_BASE, camera, state, onReady: () => { state.shadowDirty = true; requestRender(); }, onError: (err) => ev(\"canopy-city-error\", { error: String((err && err.message) || err) }) });\n\tstate.viewBuilding = false;\n\tsyncSectorLayerRevealPolicy(\"view-created\");\n\tev(\"view-created\", { profile: state.profile });\n\treturn state.view;",
+		"smooth-load createView finish",
+	);
+
+	// 6. createAmbientLife sliced (async).
+	out = replaceOnce(out, "function createAmbientLife(scene) {", "async function createAmbientLife(scene) {", "smooth-load createAmbientLife async");
+	out = replaceOnce(
+		out,
+		"\t\t// marine life: boats, wakes, birds (replaces legacy single boat)\n",
+		"\t\tawait smoothBootYield(\"ambient-land\");\n\t\t// marine life: boats, wakes, birds (replaces legacy single boat)\n",
+		"smooth-load createAmbientLife land yield",
+	);
+	out = replaceOnce(
+		out,
+		"\t\t// streetlight network: warm pools, halos, junction emphasis\n",
+		"\t\tawait smoothBootYield(\"ambient-marine\");\n\t\t// streetlight network: warm pools, halos, junction emphasis\n",
+		"smooth-load createAmbientLife marine yield",
+	);
+	out = replaceOnce(
+		out,
+		"\t\t// rooflife: pool glints + shade-sail/hammock cloth on the existing roof kit\n",
+		"\t\tawait smoothBootYield(\"ambient-lights\");\n\t\t// rooflife: pool glints + shade-sail/hammock cloth on the existing roof kit\n",
+		"smooth-load createAmbientLife lights yield",
+	);
+
+	// 7. setupSections fields + reset queues + initial progress.
+	out = replaceOnce(
+		out,
+		"\t\t\tsettledAt: null, failedReason: null, firstRequestAt: null, lastAttemptAt: null, retryTimer: 0,\n",
+		"\t\t\tsettledAt: null, failedReason: null, firstRequestAt: null, lastAttemptAt: null, retryTimer: 0,\n\t\t\tretryDueAt: 0, buildQueuedAt: null, buildStartedAt: null, warmJobs: 0, buildSlices: 0,\n",
+		"smooth-load sector state fields",
+	);
+	out = replaceOnce(
+		out,
+		"\tstate.loadCursor = 0;\n\tstate.retryQueue = [];\n\tstate.inflightCount = 0;\n}",
+		"\tstate.loadCursor = 0;\n\tstate.retryQueue = [];\n\tstate.inflightCount = 0;\n\tstate.buildQueue = [];\n\tstate.buildBusy = false;\n\tstate.warmQueue = [];\n\tstate.warmBusy = false;\n\tif (state.drainRetryTimer) clearTimeout(state.drainRetryTimer);\n\tstate.drainRetryTimer = 0;\n\tstate.revealProgress = null;\n\temitRevealProgress(\"setup\", true);\n}",
+		"smooth-load setupSections reset",
+	);
+
+	// 8. workerLoadSector: pass separate timeouts.
+	out = replaceOnce(
+		out,
+		"state.worker.postMessage({ type: \"load-sector\", requestId, key, url: ASSET_BASE + meta.url, version: state.manifest.buildVersion, timeoutMs: REQUEST_TIMEOUT_MS });",
+		"state.worker.postMessage({ type: \"load-sector\", requestId, key, url: ASSET_BASE + meta.url, version: state.manifest.buildVersion, timeoutMs: IDLE_TIMEOUT_MS, firstByteTimeoutMs: FIRST_BYTE_TIMEOUT_MS, idleTimeoutMs: IDLE_TIMEOUT_MS });",
+		"smooth-load worker request timeouts",
+	);
+
+	// 9. pumpLoad: build backlog + queue-drain retry pass.
+	out = replaceRegion(
+		out,
+		"function pumpLoad() {",
+		"function startSectorLoad(sec) {",
+		`function loadStartableIdle() {
+	if (!state.sectionStates) return false;
+	for (const s of state.sectionStates.values()) {
+		if (s && s.status === "idle" && (s.core || state.ready)) return true;
+	}
+	return false;
+}
+function pumpLoad() {
+	if (!state.sectionStates) return;
+	if (state.buildQueue.length) schedulePumpBuild();
+	while (state.inflightCount < CONCURRENCY) {
+		if (state.buildQueue.length + (state.buildBusy ? 1 : 0) >= BUILD_BACKLOG_MAX) break;
+		let sec = null;
+		// retried bundles keep priority over the non-priority barrier so a failed
+		// foreground tile can never deadlock behind background scrolling
+		while (state.retryQueue.length) {
+			const key = state.retryQueue.shift();
+			const s = state.sectionStates.get(key);
+			if (s && s.status === "idle") { sec = s; break; }
+		}
+		if (!sec) {
+			while (state.loadCursor < state.loadOrder.length) {
+				const key = state.loadOrder[state.loadCursor];
+				const s = state.sectionStates.get(key);
+				if (!s || s.status !== "idle") { state.loadCursor++; continue; }
+				// hold non-priority sectors until the foreground core sectors are settled and the app is interactive
+				if (!state.ready && !s.core) break;
+				state.loadCursor++;
+				sec = s; break;
+			}
+		}
+		if (!sec) break;
+		startSectorLoad(sec);
+	}
+	// Queue-drain retry: only after the initial network queue has no in-flight/startable
+	// requests (or the pre-ready core pass has nowhere left to go) do retry-wait sectors
+	// re-enter the queue, each after its own backoff from the failure time.
+	if (state.inflightCount > 0 || state.retryQueue.length > 0) return;
+	if (state.buildQueue.length + (state.buildBusy ? 1 : 0) >= BUILD_BACKLOG_MAX) return;
+	if (loadStartableIdle()) return;
+	const tnow = now();
+	const due = [];
+	let earliest = Infinity;
+	for (const s of state.sectionStates.values()) {
+		if (!s || s.status !== "retry-wait" || s.attempts >= MAX_ATTEMPTS) continue;
+		const at = s.retryDueAt || 0;
+		if (at <= tnow) due.push(s);
+		else if (at < earliest) earliest = at;
+	}
+	if (due.length) {
+		state.metrics.retryPasses = (state.metrics.retryPasses || 0) + 1;
+		for (const s of due) { s.status = "idle"; state.retryQueue.push(s.key); }
+		pumpLoad();
+		return;
+	}
+	if (Number.isFinite(earliest) && !state.drainRetryTimer) {
+		const delay = Math.max(16, Math.ceil(earliest - tnow));
+		state.drainRetryTimer = setTimeout(() => { state.drainRetryTimer = 0; pumpLoad(); }, delay);
+	}
+}
+`,
+		"smooth-load pumpLoad",
+	);
+
+	// 10. startSectorLoad: async sliced builds queued and serialized; queue-drain retry wait.
+	out = replaceRegion(
+		out,
+		"function startSectorLoad(sec) {",
+		"function buildSectorArtifact(sec, msg) {",
+		`function startSectorLoad(sec) {
+	sec.status = "loading";
+	sec.attempts++;
+	state.inflightCount++;
+	state.metrics.requestsStarted++;
+	if (sec.attempts > 1) state.metrics.retries++;
+	const t0 = now();
+	sec.firstRequestAt = sec.firstRequestAt || t0;
+	sec.lastAttemptAt = t0;
+	workerLoadSector(sec.key, sec.meta).then((msg) => {
+		if (!state.sectionStates || state.sectionStates.get(sec.key) !== sec) return;
+		state.inflightCount = Math.max(0, state.inflightCount - 1);
+		const t1 = now();
+		state.metrics.requestsCompleted++;
+		// bytesFetchedTiles is actual transfer bytes: worker Content-Length when present, raw body
+		// when no content-encoding, or the manifest's expected compressed tile bytes as fallback
+		// when a transparently decoded response exposed no length. Body/decoded bytes are separate.
+		const wireBytes = msg.wireBytes != null && Number.isFinite(Number(msg.wireBytes))
+			? Number(msg.wireBytes)
+			: (Number.isFinite(Number(sec.meta && sec.meta.bytes)) ? Number(sec.meta.bytes) : (msg.bodyBytes || 0));
+		state.metrics.bytesFetchedTiles += wireBytes;
+		state.metrics.bytesFetchedTileBodies += Number(msg.bodyBytes) || 0;
+		state.metrics.bytesDecodedTiles += Number(msg.rawBytes) || 0;
+		state.metrics.workerGunzipMs += (msg.timing && msg.timing.gunzipMs) || 0;
+		state.metrics.workerDecodeMs += ((msg.timing && msg.timing.parseDecodeMs) || 0) + ((msg.ground && msg.ground.decodeMs) || 0);
+		sec.bytes = wireBytes;
+		sec.requestMs = t1 - t0;
+		sec.loadedAt = t1;
+		ev("sector-loaded", { key: sec.key, rank: sec.rank, core: !!sec.core, attempt: sec.attempts, bytes: sec.bytes, bodyBytes: Number(msg.bodyBytes) || 0, rawBytes: Number(msg.rawBytes) || 0, ms: Math.round(sec.requestMs) });
+		// ATLAS-SMOOTH-LOAD: build on a serialized, frame-budgeted queue instead of inside the
+		// worker response task.
+		enqueueSectorBuild(sec, msg, t0, t1);
+		pumpLoad();
+	}).catch((err) => {
+		if (!state.sectionStates || state.sectionStates.get(sec.key) !== sec) return;
+		state.inflightCount = Math.max(0, state.inflightCount - 1);
+		const status = err.status;
+		const code = err.code || null;
+		if (code === "timeout") state.metrics.timeouts = (state.metrics.timeouts || 0) + 1;
+		// A response that was transferred and then failed in gunzip/parse/decode still spent wire
+		// and body bytes; count them as attempts without conflating them with decoded payload.
+		if (err && err.wireBytes != null && Number.isFinite(Number(err.wireBytes))) state.metrics.bytesFetchedTiles += Number(err.wireBytes);
+		if (err && Number(err.bodyBytes) > 0) state.metrics.bytesFetchedTileBodies += Number(err.bodyBytes);
+		if (err && Number(err.rawBytes) > 0) state.metrics.bytesDecodedTiles += Number(err.rawBytes);
+		ev("sector-request-failed", { key: sec.key, attempt: sec.attempts, error: String(err.message || err), status: status || null, code, phase: (err && err.phase) || null, timeoutPhase: (err && err.timeoutPhase) || null, wireBytes: (err && err.wireBytes) ?? null, bodyBytes: (err && err.bodyBytes) || 0, rawBytes: (err && err.rawBytes) || 0 });
+		if (sec.attempts < MAX_ATTEMPTS) {
+			sec.status = "retry-wait";
+			const delay = retryBackoffMs(sec.attempts);
+			sec.retryDueAt = now() + delay;
+			ev("sector-retry-scheduled", { key: sec.key, attempt: sec.attempts, delayMs: delay, code, retryPass: true });
+		} else {
+			sec.status = "failed"; sec.failedReason = String(err.message || err);
+			sec.failedAt = now();
+			if (!state.failedSectors.includes(sec.key)) state.failedSectors.push(sec.key);
+			state.metrics.requestsFailed++;
+			ev("sector-failed-final", { key: sec.key, core: !!sec.core, error: sec.failedReason, code });
+			ensureFallback(sec);
+			if (state.retryPendingKeys) state.retryPendingKeys.delete(sec.key);
+			state.retrying = false;
+			renderLoadError();
+			requestRender();
+			checkReady(now());
+		}
+		pumpLoad();
+	});
+}
+`,
+		"smooth-load startSectorLoad",
+	);
+
+	// 11. buildSectorArtifact: async + checkpoints.
+	out = replaceOnce(
+		out,
+		"function buildSectorArtifact(sec, msg) {\n\tconst prof = { ground: 0, static: 0, trees: 0, forest: 0, dense: 0 };\n\tconst pMark0 = now();",
+		"async function buildSectorArtifact(sec, msg, slice) {\n\tslice = slice || { startMs: now() };\n\tsec.buildStartedAt = now();\n\tconst __by = async (phase) => { await buildYield(slice, phase, sec); };\n\tconst prof = { ground: 0, static: 0, trees: 0, forest: 0, dense: 0 };\n\tconst pMark0 = now();",
+		"smooth-load buildSectorArtifact async",
+	);
+	out = replaceOnce(
+		out,
+		"\tconst pMark1 = now(); prof.ground = pMark1 - pMark0;\n",
+		"\tconst pMark1 = now(); prof.ground = pMark1 - pMark0;\n\tawait __by(\"ground\");\n",
+		"smooth-load build ground checkpoint",
+	);
+	out = replaceOnce(
+		out,
+		"\tconst pMark2 = now(); prof.static = pMark2 - pMark1;\n",
+		"\tconst pMark2 = now(); prof.static = pMark2 - pMark1;\n\tawait __by(\"static\");\n",
+		"smooth-load build static checkpoint",
+	);
+	out = replaceOnce(
+		out,
+		"\tconst addInstanced = (hdrGroups, arrGroups, tag) => {\n\t\tfor (let i = 0; i < hdrGroups.length; i++) {\n\t\t\tconst h = hdrGroups[i], a = arrGroups[i];\n",
+		"\tconst addInstanced = async (hdrGroups, arrGroups, tag) => {\n\t\tfor (let i = 0; i < hdrGroups.length; i++) {\n\t\t\tconst h = hdrGroups[i], a = arrGroups[i];\n\t\t\tawait __by(\"trees-group\");\n",
+		"smooth-load build trees group checkpoint",
+	);
+	out = replaceOnce(
+		out,
+		"\t\t\tfor (let ti = 0; ti < h.count; ti++) {\n\t\t\t\tconst o = ti * 16;\n",
+		"\t\t\tfor (let ti = 0; ti < h.count; ti++) {\n\t\t\t\tif ((ti & 127) === 127) await __by(\"trees\");\n\t\t\t\tconst o = ti * 16;\n",
+		"smooth-load build trees loop checkpoint",
+	);
+	out = replaceOnce(
+		out,
+		"\taddInstanced(header.treeGroups || [], msg.treeGroups || [], \"trees\");\n\tconst pMark3 = now(); prof.trees = pMark3 - pMark2;\n",
+		"\tawait addInstanced(header.treeGroups || [], msg.treeGroups || [], \"trees\");\n\tconst pMark3 = now(); prof.trees = pMark3 - pMark2;\n\tawait __by(\"trees-done\");\n",
+		"smooth-load build trees call checkpoint",
+	);
+	out = replaceOnce(
+		out,
+		"\t\tfor (let i = 0; i < cntTotal; i++) {\n\t\t\tconst o = i * 16;\n",
+		"\t\tfor (let i = 0; i < cntTotal; i++) {\n\t\t\tif ((i & 1023) === 0) await __by(\"forest-parse\");\n\t\t\tconst o = i * 16;\n",
+		"smooth-load build forest parse checkpoint",
+	);
+	out = replaceOnce(
+		out,
+		"\t\tfor (const [ck, arr] of chunkMap) {\n\t\t\tconst [kind, cxs, czs] = ck.split(\":\");\n",
+		"\t\tfor (const [ck, arr] of chunkMap) {\n\t\t\tawait __by(\"forest-chunk\");\n\t\t\tconst [kind, cxs, czs] = ck.split(\":\");\n",
+		"smooth-load build forest chunk checkpoint",
+	);
+	out = replaceOnce(
+		out,
+		"\t\t\tfor (let i = 0; i < cnt; i++) {\n\t\t\t\tconst b = i * 9;\n",
+		"\t\t\tfor (let i = 0; i < cnt; i++) {\n\t\t\t\tif ((i & 1023) === 1023) await __by(\"forest\");\n\t\t\t\tconst b = i * 9;\n",
+		"smooth-load build forest loop checkpoint",
+	);
+	out = replaceOnce(
+		out,
+		"\tconst pMark4 = now(); prof.forest = pMark4 - pMark3;\n",
+		"\tconst pMark4 = now(); prof.forest = pMark4 - pMark3;\n\tawait __by(\"forest-done\");\n",
+		"smooth-load build forest done checkpoint",
+	);
+	out = replaceOnce(
+		out,
+		"\t// rooftop diversity kit: batch embedded in this sector bundle, attached synchronously as a child\n",
+		"\tawait __by(\"roof\");\n\t// rooftop diversity kit: batch embedded in this sector bundle, attached synchronously as a child\n",
+		"smooth-load build roof checkpoint",
+	);
+	out = replaceOnce(
+		out,
+		"\t// ATLAS-SECTOR-HOOK:attach (next to roofKit.attachBatch)\n",
+		"\tawait __by(\"layers-attach\");\n\t// ATLAS-SECTOR-HOOK:attach (next to roofKit.attachBatch)\n",
+		"smooth-load build hook-attach checkpoint",
+	);
+
+	// 12. reveal scheduling/settle/suppression/update with unified layer release, pacing, input/power policy.
+	out = replaceRegion(
+		out,
+		"function scheduleReveal(sec, tReady) {",
+		"// ------------------------------------------------------------------ provisional coverage for missing sectors",
+		`function scheduleReveal(sec, tReady) {
+	if (state.assembly.startAt == null) state.assembly.startAt = tReady;
+	// ATLAS-SMOOTH-LOAD: keep the tile hidden until its reveal slot so geometry/texture upload
+	// is frame-budgeted; settleNow/startSettle set the group visible at its reveal slot.
+	sec.group.visible = false;
+	retireFallback(sec.key, "sector-visible");
+	if (!revealAnimationAllowed()) {
+		settleNow(sec, tReady, state.assembly.suppressed ? "suppressed" : REDUCED_MOTION ? "reduced-motion" : (state.power.lowPower || state.power.saveData) ? "low-power" : "immediate");
+		return;
+	}
+	// Opening drop-in is reserved for the first foreground wave on a device that can
+	// present frames quickly. Late arrivals (after ready/retry/stall) and slow-frame
+	// renderers snap straight to the settled composition: never hide geography behind a
+	// slow animation or replay the reveal on late tiles.
+	const times = state.metrics.renderTimesMs;
+	const lastRender = times.length ? times[times.length - 1] : 0;
+	if (lastRender > 80) state.slowFrameDetected = true;
+	const lateArrival = state.ready || sec.attempts > 1 || (sec.firstRequestAt != null && tReady - sec.firstRequestAt > LATE_REVEAL_MS);
+	if (lateArrival) {
+		state.metrics.lateSettles = (state.metrics.lateSettles || 0) + 1;
+		ev("sector-late-settled", { key: sec.key, attempt: sec.attempts, waitedMs: Math.round(tReady - (sec.firstRequestAt || tReady)) });
+		settleNow(sec, tReady, "late");
+		return;
+	}
+	if (state.slowFrameDetected) {
+		ev("assembly-skipped-slow-frame", { key: sec.key, lastRenderMs: lastRender });
+		settleNow(sec, tReady, "slow-frame");
+		return;
+	}
+	sec.revealAt = state.assembly.startAt + sec.waveDelayMs;
+	sec.status = "waiting";
+	emitRevealProgress("schedule", false);
+	if (tReady >= sec.revealAt) startSettle(sec, tReady);
+}
+function startSettle(sec, t) {
+	if (!sec.group) { settleNow(sec, t, "no-group"); return; }
+	state.shadowDirty = true;
+	sec.status = "settling";
+	sec.settleStart = t;
+	sec.settleFrom = -14;
+	sec.group.position.y = -14;
+	sec.group.visible = true;
+	retireFallback(sec.key, "sector-visible");
+	state.assembly.active = true;
+	// ATLAS-SMOOTH-LOAD: release this sector's ready layer roots exactly as its base group starts
+	// rising from -14; their world drop becomes zero, so tile and layers ride the same 680 ms rise.
+	try { if (typeof _atlasReleaseSectorLayerReveals === "function") _atlasReleaseSectorLayerReveals(sec.key, "base-reveal"); } catch (_) {}
+	ev("cluster-reveal", { key: sec.key, rank: sec.rank, tMs: Math.round(t - (state.assembly.startAt || t)) });
+	emitRevealProgress("reveal-start", false);
+}
+function settleNow(sec, t, reason) {
+	if (!sec.group) return;
+	state.shadowDirty = true;
+	sec.group.position.y = 0;
+	sec.group.visible = true;
+	retireFallback(sec.key, "sector-visible");
+	try { if (typeof _atlasReleaseSectorLayerReveals === "function") _atlasReleaseSectorLayerReveals(sec.key, "base-settled"); } catch (_) {}
+	sec.status = "active";
+	if (sec.settledAt == null) {
+		sec.settledAt = t;
+		state.assembly.settledCount++;
+		state.metrics.clusterReveals++;
+		if (reason !== "immediate-no-log") ev("sector-settled", { key: sec.key, rank: sec.rank, reason });
+	}
+	checkReady(t);
+	emitRevealProgress("settled", false);
+}
+function suppressAssembly(reason) {
+	state.assembly.suppressed = true;
+	syncSectorLayerRevealPolicy(reason || "suppressed");
+	if (!state.sectionStates) { emitRevealProgress(reason || "suppressed", true); return; }
+	const t = now();
+	let snapped = 0;
+	for (const sec of state.sectionStates.values()) {
+		if (sec.group && (sec.status === "waiting" || sec.status === "settling")) {
+			sec.group.position.y = 0; sec.group.visible = true; sec.status = "active";
+			retireFallback(sec.key, "sector-visible");
+			if (sec.settledAt == null) { sec.settledAt = t; state.assembly.settledCount++; state.metrics.clusterReveals++; }
+			snapped++;
+		}
+	}
+	if (snapped) ev("assembly-suppressed", { reason, snapped });
+	checkReady(t);
+	emitRevealProgress(reason || "suppressed", true);
+}
+function updateAssembly(t) {
+	if (!state.sectionStates) return;
+	let animating = false;
+	const animate = revealAnimationAllowed();
+	if (!animate) {
+		for (const sec of state.sectionStates.values()) {
+			if (!sec.group) continue;
+			if (sec.status === "waiting" || sec.status === "settling") {
+				settleNow(sec, t, state.assembly.suppressed ? "suppressed" : "static");
+			}
+		}
+		state.assembly.active = false;
+		emitRevealProgress("frame", false);
+		return;
+	}
+	// ATLAS-SMOOTH-LOAD: due tiles start outward from the live camera, at most one per frame,
+	// so the ground texture / geometry upload of a new tile never stacks with the previous one.
+	const due = [];
+	const cam = state.view && state.view.camera ? state.view.camera.position : null;
+	for (const sec of state.sectionStates.values()) {
+		if (!sec.group) continue;
+		if (sec.status === "waiting") {
+			if (t >= sec.revealAt) {
+				let st = null;
+				try { if (typeof _atlasSectorLayerRevealStatus === "function") st = _atlasSectorLayerRevealStatus(sec.key); } catch (_) {}
+				if (st && st.attaching > 0 && (t - sec.revealAt) < BASE_LAYER_SYNC_HOLD_MS) { animating = true; continue; }
+				due.push(sec);
+			} else animating = true;
+		}
+	}
+	if (due.length > 1) {
+		const px = cam ? cam.x : state.pose.x, pz = cam ? cam.z : state.pose.z;
+		due.sort((a, b) => {
+			const ad = rectDistToPoint(a.meta.bounds, px, pz), bd = rectDistToPoint(b.meta.bounds, px, pz);
+			return ad !== bd ? ad - bd : a.rank - b.rank;
+		});
+	}
+	if (due.length) {
+		startSettle(due[0], t);
+		if (due.length > 1) animating = true;
+	}
+	for (const sec of state.sectionStates.values()) {
+		if (!sec.group) continue;
+		if (sec.status === "settling") {
+			const u = Math.max(0, Math.min(1, (t - sec.settleStart) / 680));
+			const e = 1 - Math.pow(1 - u, 3);
+			sec.group.position.y = sec.settleFrom * (1 - e);
+			if (state.metrics.firstGeographyAt == null && sec.group.visible) {
+				state.metrics.firstGeographyAt = now();
+				ev("first-geography", { key: sec.key, rank: sec.rank, msSinceLoadStart: Math.round(now() - (state.assembly.startAt || now())) });
+			}
+			if (u >= 1) settleNow(sec, t, "settled"); else { animating = true; state.shadowDirty = true; }
+		}
+	}
+	state.assembly.active = animating;
+	if (!state.metrics.lastRevealProgressAt || t - state.metrics.lastRevealProgressAt > 120) {
+		state.metrics.lastRevealProgressAt = t;
+		emitRevealProgress("frame", false);
+	}
+}
+`,
+		"smooth-load reveal/assembly functions",
+	);
+
+	// 13. needsMore/tick guard.
+	out = replaceOnce(
+		out,
+		"function tick(rafNow) {\n\tstate.loop.running = false; state.loop.rafId = 0;\n\tif (state.hidden || state.contextLost) return;\n",
+		"function tick(rafNow) {\n\tstate.loop.running = false; state.loop.rafId = 0;\n\tif (state.hidden || state.contextLost) return;\n\tif (state.viewBuilding) { state.dirty = true; return; } /* ATLAS-SMOOTH-LOAD */\n",
+		"smooth-load tick viewBuilding guard",
+	);
+
+	// 14. prioritySceneryReady treats building/warming as not ready.
+	out = replaceOnce(
+		out,
+		"\t\tif (!sec || !sec.group || sec.status === \"failed\" || sec.status === \"loading\" || sec.status === \"retry-wait\" || sec.status === \"idle\") return false;",
+		"\t\tif (!sec || !sec.group || sec.status === \"failed\" || sec.status === \"loading\" || sec.status === \"retry-wait\" || sec.status === \"idle\" || sec.status === \"building\" || sec.status === \"warming\") return false;",
+		"smooth-load prioritySceneryReady statuses",
+	);
+
+	// 15. getState reveal + getRevealProgress getter.
+	out = replaceOnce(
+		out,
+		"\t\t\t\tready: state.ready, allLoaded: state.allLoaded, allSettled: !!state.allSettled, viewSettled: _atlasSectorLayerState().viewSettled, loadedSectors: state.loadedSectors, totalSectors: state.sectionStates ? state.sectionStates.size : 0,",
+		"\t\t\t\tready: state.ready, allLoaded: state.allLoaded, allSettled: !!state.allSettled, viewSettled: _atlasSectorLayerState().viewSettled, reveal: getRevealProgress(), loadedSectors: state.loadedSectors, totalSectors: state.sectionStates ? state.sectionStates.size : 0,",
+		"smooth-load getState reveal",
+	);
+	out = replaceOnce(
+		out,
+		"\t\tgetEvents() { return state.events.slice(); },\n\t\tgetManifestInfo() {",
+		"\t\tgetEvents() { return state.events.slice(); },\n\t\tgetRevealProgress() { return getRevealProgress(); }, /* ATLAS-SMOOTH-LOAD */\n\t\tgetManifestInfo() {",
+		"smooth-load api getRevealProgress",
+	);
+
+	// 16. boot: yields between stages, awaited sliced view, scene material warm before first paint, input guards.
+	out = replaceOnce(
+		out,
+		"\tif (env && env.initialSelection) applyNativeSelection(env.initialSelection, { silent: true });\n\telse if (nativeSelection) applyNativeSelection(nativeSelection, { silent: true });\n",
+		"\tif (env && env.initialSelection) applyNativeSelection(env.initialSelection, { silent: true });\n\telse if (nativeSelection) applyNativeSelection(nativeSelection, { silent: true });\n\tawait smoothBootYield(\"boot-shared\"); /* ATLAS-SMOOTH-LOAD: leave texture onload task */\n\tif (destroyed) return;\n",
+		"smooth-load boot shared yield",
+	);
+	out = replaceOnce(
+		out,
+		"\tev(\"manifest-ready\", { version: manifest.buildVersion, sectors: manifest.tileCount || Object.keys(manifest.sectors).length, ms: Math.round(now()) });\n\t// create scene with first-paint sky/sea/horizon\n\tif (destroyed) return;\n\tcreateView(field, manifest.shared.coastField, leaves, seaJson);\n",
+		"\tawait smoothBootYield(\"boot-roof-kit\");\n\tev(\"manifest-ready\", { version: manifest.buildVersion, sectors: manifest.tileCount || Object.keys(manifest.sectors).length, ms: Math.round(now()) });\n\t// create scene with first-paint sky/sea/horizon\n\tif (destroyed) return;\n\tawait createView(field, manifest.shared.coastField, leaves, seaJson);\n\tif (destroyed || !state.view) return;\n",
+		"smooth-load boot awaited createView",
+	);
+	out = replaceOnce(
+		out,
+		"\tbindCanvasEvents($(\"#c\"));\n\tbindKeyboard();\n\tbindContextRecovery($(\"#c\"));",
+		"\tbindCanvasEvents($(\"#c\"));\n\tbindKeyboard();\n\tbindContextRecovery($(\"#c\"));\n\tbindRevealInputGuards(); /* ATLAS-SMOOTH-LOAD: any input snaps the reveal */",
+		"smooth-load boot reveal input guards",
+	);
+	out = replaceOnce(
+		out,
+		"\tsetupSections();\n\tinitWorker();\n\tpumpLoad();\n\tinitOpeningPins();\n\tinitOpeningInputGuards();\n\tstartOpeningFlight({ hasSeedCamera: !!seedCam });\n\t// first paint (sky + sea + horizon)\n\tif (!state.hidden) renderFrame(now());",
+		"\tsetupSections();\n\tinitWorker();\n\tpumpLoad();\n\tawait warmSceneBeforeFirstFrame(); /* ATLAS-SMOOTH-LOAD: budgeted program warm */\n\tif (destroyed) return;\n\tinitOpeningPins();\n\tinitOpeningInputGuards();\n\tstartOpeningFlight({ hasSeedCamera: !!seedCam });\n\t// first paint (sky + sea + horizon)\n\tif (!state.hidden) renderFrame(now());",
+		"smooth-load boot warm and first frame",
+	);
+
+	// 17. restoreFromManifest: async createView + reset build/warm queues.
+	out = replaceOnce(out, "function restoreFromManifest() {", "async function restoreFromManifest() { /* ATLAS-SMOOTH-LOAD: async sliced view */", "smooth-load restore async");
+	out = replaceOnce(
+		out,
+		"\tstate.assembly.suppressed = true;\n\tcreateView(state.textures.coastField, manifest.shared.coastField, state.textures.leaves, state.seaJson);\n\trenderFrame(now());\n\tsetupSections();\n\tinitWorker();\n\tpumpLoad();\n\trequestRender();",
+		"\tstate.assembly.suppressed = true;\n\tstate.buildQueue = [];\n\tstate.buildBusy = false;\n\tstate.warmQueue = [];\n\tstate.warmBusy = false;\n\tstate.drainRetryTimer = 0;\n\tawait createView(state.textures.coastField, manifest.shared.coastField, state.textures.leaves, state.seaJson);\n\tif (!state.view) throw new Error(\"restore view missing\");\n\trenderFrame(now());\n\tsetupSections();\n\tinitWorker();\n\tpumpLoad();\n\trequestRender();",
+		"smooth-load restore awaited createView",
+	);
+	out = replaceOnce(
+		out,
+		"\t\ttry {\n\t\t\trestoreFromManifest();\n\t\t} catch (err) {\n\t\t\tstate.restoring = false;\n\t\t\tstate.failedWebgl = true;\n\t\t\tdocument.documentElement.classList.add(\"webgl-failed\");\n\t\t\tev(\"restore-failed\", { error: String((err && err.message) || err) });\n\t\t\tconst el = $(\"#toast\");\n\t\t\tif (el) { el.textContent = \"Map restore failed — property details remain usable\"; el.classList.add(\"show\"); }\n\t\t}",
+		"\t\tconst onRestoreError = (err) => {\n\t\t\tstate.restoring = false;\n\t\t\tstate.viewBuilding = false;\n\t\t\tstate.failedWebgl = true;\n\t\t\tdocument.documentElement.classList.add(\"webgl-failed\");\n\t\t\tev(\"restore-failed\", { error: String((err && err.message) || err) });\n\t\t\tconst el = $(\"#toast\");\n\t\t\tif (el) { el.textContent = \"Map restore failed — property details remain usable\"; el.classList.add(\"show\"); }\n\t\t};\n\t\ttry {\n\t\t\tvoid restoreFromManifest().catch(onRestoreError);\n\t\t} catch (err) { onRestoreError(err); }",
+		"smooth-load restore async call",
+	);
+
+	// 18. handleBootFailure resets viewBuilding; mark transformed output.
+	out = replaceOnce(
+		out,
+		"function handleBootFailure(err) {\n\tif (destroyed) return;\n\tstate.failedWebgl = true;",
+		"function handleBootFailure(err) {\n\tif (destroyed) return;\n\tstate.viewBuilding = false;\n\tstate.failedWebgl = true;",
+		"smooth-load boot failure viewBuilding reset",
+	);
+	return out;
+}
+
+
 /* ------------------------------------------------------------------ package inputs */
 const CODE_FILES = [
 	"worker.mjs",
@@ -1980,6 +3014,7 @@ const CITY_ASSET_DIRS = ["architecture", "canopy", "coast", "frontages", "people
 const CITY_CODE_TRANSFORMS = {
 	"land-traffic.mjs": transformCityLandTraffic,
 	"marine-life.mjs": transformCityMarineLife,
+	"worker.mjs": transformWorkerSmoothLoad,
 };
 
 const REQUIRED_RUNTIME_FILES = ["main.mjs", "locations.mjs", ...CODE_FILES];
@@ -2077,7 +3112,7 @@ function buildPackageFiles() {
 	// Generated runtime modules.
 	const mainSrc = readRuntime("main.mjs");
 	const locSrc = readRuntime("locations.mjs");
-	const runtimeOut = transformCityRuntime(transformRuntime(mainSrc.toString("utf8")));
+	const runtimeOut = transformSmoothLoad(transformCityRuntime(transformRuntime(mainSrc.toString("utf8"))));
 	const locationsOut = transformLocations(locSrc.toString("utf8"));
 	for (const [rel, code, label] of [["runtime.mjs", runtimeOut, "main.mjs"], ["locations.mjs", locationsOut, "locations.mjs"]]) {
 		// Syntax check is done by node --check in verify step; keep source hashes.
