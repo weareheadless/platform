@@ -9,7 +9,6 @@ import { STATE_COPY, dayLabel, ideaEvidence, ideaStatus, laneName, plainReason }
 import { RESEARCH_TYPE_LABEL, type ResearchFinding } from "./research";
 import type { Rating, RatingRow } from "./ratings";
 import type { PublishEvent } from "./site-publish";
-import type { PendingChange } from "./site-pending";
 import type { FeedMessage } from "./submissions";
 
 /**
@@ -67,7 +66,7 @@ export type FeedProof = { value: string; label: string; source?: string };
 
 export type FeedEntry = {
   id: string;
-  source: "item" | "research" | "message" | "publish" | "pending" | "numbers";
+  source: "item" | "research" | "message" | "publish" | "numbers";
   /** The moment the thing happened, ISO, for the one chronological order. */
   at: string;
   /** A decision: pinned on top of the feed and shown under "Needs you". */
@@ -102,8 +101,6 @@ export type FeedInput = {
   ratings: RatingRow[];
   messages: FeedMessage[];
   publishes: PublishEvent[];
-  /** The site's one pending content change prepared by the assistant, if any. */
-  pending?: PendingChange | null;
 };
 
 // --- Small shared helpers ---------------------------------------------------------------
@@ -473,62 +470,6 @@ function publishEntry(publish: PublishEvent, customerId: string, siteId: string 
   };
 }
 
-// --- Pending content drafts --------------------------------------------------------------
-
-/**
- * An assistant content write stays a draft until the owner publishes it. It is a decision for the
- * "Needs you" list, separate from any code release: publishing it updates CMS content only.
- */
-function pendingEntry(pending: PendingChange, customerId: string, siteId: string | null): FeedEntry {
-  const edits = pending.calls
-    .map((call) => {
-      const collection = String(call.args.collection ?? "");
-      if (call.tool === "publish_draft") return `${collection} · ${String(call.args.id ?? "")}`;
-      if (call.tool === "menu_set_items" || call.tool === "menu_update") return `menu · ${String(call.args.name ?? "")}`;
-      return collection || call.tool;
-    })
-    .filter(Boolean);
-  const actions: FeedAction[] = [
-    {
-      label: "Review and publish",
-      href: `/c/${encodeURIComponent(customerId)}/preview/${encodeURIComponent(pending.id)}`,
-      variant: "primary",
-    },
-  ];
-  if (siteId) {
-    actions.push({
-      label: "Edit in CMS",
-      href: `/c/${encodeURIComponent(customerId)}/site/${encodeURIComponent(siteId)}/cms`,
-      variant: "quiet",
-    });
-  }
-  return {
-    id: `pending:${pending.id}`,
-    source: "pending",
-    at: atOf(pending.created_at),
-    needsYou: true,
-    impact: 78,
-    filters: ["needs", "all"],
-    title: pending.message || "A content draft is waiting for you",
-    eyebrow: ["Website", "Content draft", pending.created_at ? dayLabel(pending.created_at) : null].filter(Boolean).join(" · "),
-    why: "The assistant prepared a change to your site's content. It stays a draft until you publish it.",
-    what: "Publishing it updates your site's content in the CMS only; it is not a code release.",
-    preview: {
-      kind: "page-change",
-      title: pending.message || "Content draft",
-      before: null,
-      after: edits.length ? edits.join("\n") : pending.message || "A content change is ready to review.",
-    },
-    actions,
-    advanced: [
-      { label: "Change", value: pending.id },
-      ...(siteId ? [{ label: "Site", value: siteId }] : []),
-      { label: "Status", value: pending.status },
-      { label: "Calls", value: String(pending.calls.length) },
-    ],
-  };
-}
-
 // --- Assembly, order and filters ---------------------------------------------------------
 
 export function assembleFeed(input: FeedInput): FeedEntry[] {
@@ -542,7 +483,6 @@ export function assembleFeed(input: FeedInput): FeedEntry[] {
   for (const finding of input.research) entries.push(researchEntry(finding, ratings.get(finding.id)));
   for (const message of input.messages) entries.push(messageEntry(message));
   for (const publish of input.publishes) entries.push(publishEntry(publish, input.customerId, input.siteId));
-  if (input.pending) entries.push(pendingEntry(input.pending, input.customerId, input.siteId));
 
   return entries;
 }

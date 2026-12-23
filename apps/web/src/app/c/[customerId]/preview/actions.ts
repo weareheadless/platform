@@ -5,11 +5,9 @@ import { redirect } from "next/navigation";
 
 import { requireAccess } from "@/lib/auth";
 import { db } from "@/lib/db";
-import { readPending, withdrawPending, type PendingChange } from "@/lib/site-pending";
 import {
   claimReview,
   linkedReview,
-  pendingReviewMatches,
   reviewRefForChange,
   settleReview,
   type SiteReview,
@@ -118,7 +116,6 @@ async function checkReview(
   wanted: string | null,
   expected: { siteId: string; customerId: string; proposalId?: string | null; changeId?: string | null; identity?: string | null },
   messages: { invalid: string; replaced: string; failed: string; mismatch: string },
-  change?: Pick<PendingChange, "calls">,
 ): Promise<{ review: SiteReview | null; problem: string | null }> {
   if (!wanted) return { review: null, problem: null };
   const review = await linkedReview(database, wanted, expected);
@@ -141,153 +138,7 @@ async function checkReview(
     };
   }
   if (review.status !== "ready") return { review, problem: messages.replaced };
-  if (change && !pendingReviewMatches(review, change)) return { review, problem: messages.mismatch };
   return { review, problem: null };
-}
-
-export async function approvePendingAction(
-  customerId: string,
-  siteId: string,
-  changeId: string,
-  reviewId?: string | null,
-): Promise<void> {
-  const session = await requireAccess(customerId);
-  const database = await db();
-  const site = await readSiteForCustomer(database, customerId, siteId);
-  if (!site) redirect(editorPath(customerId, siteId));
-
-  const change = await readPending(database, changeId);
-  /* The press must publish the change the window is showing, checked here and not trusted from
-     the page: the id alone only proves a row exists, and a tab left open can name a change that
-     another site owns, one that is already decided, or one a newer preparation has superseded. */
-  if (!change || change.site_id !== site.id) {
-    await note(site.id, "That change is not on this site, so nothing was applied.");
-    redirect(editorPath(customerId, siteId));
-  }
-  if (change.status !== "pending") {
-    await note(site.id, `That change is ${change.status}, so there is nothing to approve.`);
-    redirect(editorPath(customerId, siteId));
-  }
-  if (!(await isCurrentReview(database, site.id, { kind: "pending", id: changeId }))) {
-    await note(
-      site.id,
-      "That change is no longer the one waiting on this site, so nothing was applied. Look at the change that is waiting now.",
-    );
-    redirect(editorPath(customerId, siteId));
-  }
-  const wanted = reviewIdOf(reviewId);
-  const messages = {
-    invalid: "That review is not this change's preview, so nothing was applied. Reload the workspace and look at the change that is waiting now.",
-    replaced: "That review has already been published or replaced, so nothing was applied. Look at the change that is waiting now.",
-    failed: "This preview could not be prepared, so nothing was applied. Ask for the change again.",
-    mismatch: "This change no longer matches the preview you were shown, so nothing was applied. Ask for the change again.",
-  };
-  let stored: SiteReview | null = null;
-  if (wanted) {
-    const checked = await checkReview(
-      database,
-      wanted,
-      { siteId: site.id, customerId, changeId: change.id },
-      messages,
-      change,
-    );
-    stored = checked.review;
-    if (checked.problem) {
-      if (stored && checked.problem === messages.mismatch) {
-        await settleReview(database, stored.id, "failed", checked.problem);
-      }
-      await note(site.id, checked.problem);
-      redirect(editorPath(customerId, siteId));
-    }
-  } else {
-    const existing = await reviewRefForChange(database, site.id, { changeId: change.id });
-    if (existing) {
-      const operation =
-        existing.status === "failed" ? await latestPublishOperationForReview(database, existing.id).catch(() => null) : null;
-      const problem =
-        existing.status === "failed"
-          ? operation
-            ? "Publishing that review failed, so nothing was applied again. Use Try publishing again to retry the unfinished steps."
-            : messages.failed
-          : existing.status === "ready"
-            ? "That review must be named exactly to approve this change, so nothing was applied. Reload the workspace and look at the change that is waiting now."
-            : messages.replaced;
-      await note(site.id, problem);
-      redirect(editorPath(customerId, siteId));
-    }
-    if (hostedRepo(site)) {
-      await note(site.id, "This preview has not been prepared, so nothing was applied. Ask for the change again.");
-      redirect(editorPath(customerId, siteId));
-    }
-  }
-  /* A frozen review is claimed once before anything is written: a duplicate press or a
-     superseded/published/failed review cannot apply the change a second time. A legacy site with
-     no workspace and no stored review keeps the existing behaviour through the same operation,
-     with no review to claim. */
-  if (stored && !(await claimReview(database, site.id, stored.id))) {
-    await note(
-      site.id,
-      "That review has already been published or replaced, so nothing was applied. Look at the change that is waiting now.",
-    );
-    redirect(editorPath(customerId, siteId));
-  }
-  const result = await enqueuePublish(database, site, {
-    review: stored,
-    changeId: change.id,
-    proposalId: null,
-    requestedBy: session.sub,
-    pendingNote: `Publishing: ${change.message}. I will say here when it is done.`,
-  });
-  if (result.error) {
-    await note(site.id, `Publish refused: ${result.error}`);
-  }
-  revalidatePath(`/c/${customerId}/preview/${changeId}`);
-  revalidatePath(editorPath(customerId, siteId));
-  redirect(editorPath(customerId, siteId));
-}
-
-export async function discardPendingAction(
-  customerId: string,
-  siteId: string,
-  changeId: string,
-  reviewId?: string | null,
-): Promise<void> {
-  await requireAccess(customerId);
-  const database = await db();
-  const site = await readSiteForCustomer(database, customerId, siteId);
-  if (!site) redirect(editorPath(customerId, siteId));
-  const wanted = reviewIdOf(reviewId);
-  let stored: SiteReview | null = null;
-  if (wanted) {
-    stored = await linkedReview(database, wanted, { siteId: site.id, customerId, changeId });
-    if (!stored) {
-      await note(site.id, "That review is not this change's preview, so nothing was discarded.");
-      redirect(editorPath(customerId, siteId));
-    }
-    if (stored.status === "superseded") {
-      await note(site.id, "That review has already been published or replaced, so nothing was discarded.");
-      redirect(editorPath(customerId, siteId));
-    }
-  } else {
-    const change = await readPending(database, changeId);
-    if (change && change.site_id === site.id) {
-      const existing = await reviewRefForChange(database, site.id, { changeId: change.id });
-      if (existing || hostedRepo(site)) {
-        const problem = existing?.status === "superseded"
-          ? "That review has already been published or replaced, so nothing was discarded."
-          : existing?.status === "failed"
-            ? "This preview could not be prepared, so nothing was discarded. Ask for the change again."
-            : "That review must be named exactly to discard this change, so nothing was discarded. Reload the workspace and look at the change that is waiting now.";
-        await note(site.id, problem);
-        redirect(editorPath(customerId, siteId));
-      }
-    }
-  }
-  await withdrawPending(database, site, changeId);
-  if (stored?.status === "ready") await settleReview(database, stored.id, "superseded");
-  await note(site.id, "Discarded: that change was never applied, so your site is exactly as it was.");
-  revalidatePath(editorPath(customerId, siteId));
-  redirect(editorPath(customerId, siteId));
 }
 
 /**
@@ -588,8 +439,7 @@ export async function retryPublishAction(
   const site = await readSiteForCustomer(database, customerId, siteId);
   if (!site) redirect(editorPath(customerId, siteId));
   const proposal = await readProposal(database, targetId).catch(() => null);
-  const pending = proposal ? null : await readPending(database, targetId).catch(() => null);
-  if ((!proposal || proposal.site_id !== site.id) && (!pending || pending.site_id !== site.id)) {
+  if (!proposal || proposal.site_id !== site.id) {
     await note(site.id, "That change is not on this site, so nothing was retried.");
     redirect(editorPath(customerId, siteId));
   }
@@ -599,7 +449,7 @@ export async function retryPublishAction(
     stored = await linkedReview(database, wanted, {
       siteId: site.id,
       customerId,
-      ...(proposal ? { proposalId: proposal.id, ...(proposal.revision?.identity ? {} : {}) } : { changeId: pending!.id }),
+      proposalId: proposal.id,
     });
     if (!stored) {
       await note(site.id, "That review is not this change's preview, so nothing was retried.");
@@ -612,10 +462,7 @@ export async function retryPublishAction(
   }
   const operation = stored
     ? await latestPublishOperationForReview(database, stored.id)
-    : await latestPublishOperationFor(database, {
-        changeId: pending?.id ?? null,
-        proposalId: proposal?.id ?? null,
-      });
+    : await latestPublishOperationFor(database, { proposalId: proposal.id });
   if (!operation || !canRetryOperation(operation)) {
     await note(site.id, "That publish cannot be retried safely. Ask for the change again.");
     redirect(previewPath(customerId, targetId, stored?.id ?? wanted));
@@ -625,7 +472,7 @@ export async function retryPublishAction(
     await note(site.id, `Retry refused: ${retried.error}`);
     redirect(previewPath(customerId, targetId, stored?.id ?? wanted));
   }
-  const label = proposal?.message ?? pending?.message ?? "your change";
+  const label = proposal.message || "your change";
   await note(site.id, `Retrying: ${label}. I will say here when it is done.`);
   try {
     await enqueueSiteJob({ kind: "publish-review", siteId: site.id, operationId: operation.id });

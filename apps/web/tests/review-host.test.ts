@@ -192,18 +192,17 @@ describe("host cleanup on review lifecycle", () => {
   });
 
   it("deletes the host when the review is published", async () => {
-    const { freezeReview, settleReview } = await import("@/lib/site-reviews");
+    const { recordReview, settleReview } = await import("@/lib/site-reviews");
     const { prepareReviewHost } = await import("@/lib/review-host");
     const site = { id: "site-a", customer_id: "tenant-a", provider: "emdash", code_repo: "owner/site" } as never;
     const identity = "rev-24556d3374a8";
-    const review = await freezeReview(state.database as never, site, {
+    const review = await recordReview(state.database as never, site, {
       message: "Held review",
       proposalId: "proposal-1",
       identity,
       baseCommit: "ce362c864135a2ac4476a3c0c0c2c04bfb71afd3",
       tree: "65b9d00080d8e77cf233ea99a9f67f443d93ed03",
       author: "owner",
-      content: { contract: "content-v1", digest: "", body: { settings: {}, menus: {}, entries: {} } },
     });
     const host = await prepareReviewHost(review.id, "tenant-a", identity);
     expect(state.kv.has(host)).toBe(true);
@@ -213,8 +212,8 @@ describe("host cleanup on review lifecycle", () => {
     expect(state.kv.has(`review-host:${review.id}`)).toBe(false);
   });
 
-  it("deletes the host of a review superseded by a newer freeze", async () => {
-    const { freezeReview } = await import("@/lib/site-reviews");
+  it("deletes the host of a review superseded by a newer review", async () => {
+    const { recordReview } = await import("@/lib/site-reviews");
     const { prepareReviewHost } = await import("@/lib/review-host");
     const site = { id: "site-a", customer_id: "tenant-a", provider: "emdash", code_repo: "owner/site" } as never;
     const identity = "rev-111122223333";
@@ -226,52 +225,18 @@ describe("host cleanup on review lifecycle", () => {
       tree: "65b9d00080d8e77cf233ea99a9f67f443d93ed03",
       author: "owner",
     };
-    const older = await freezeReview(state.database as never, site, {
+    const older = await recordReview(state.database as never, site, {
       ...input,
-      content: { contract: "content-v1", digest: "", body: { settings: { title: "Older" }, menus: {}, entries: {} } },
     });
     const host = await prepareReviewHost(older.id, "tenant-a", identity);
     expect(state.kv.has(host)).toBe(true);
 
-    const newer = await freezeReview(state.database as never, site, {
+    const newer = await recordReview(state.database as never, site, {
       ...input,
-      content: { contract: "content-v1", digest: "", body: { settings: { title: "Newer" }, menus: {}, entries: {} } },
+      proposalId: "proposal-3",
     });
     expect(newer.id).not.toBe(older.id);
     expect(state.kv.has(host)).toBe(false);
     expect(state.kv.has(`review-host:${older.id}`)).toBe(false);
-  });
-});
-
-
-describe("host cleanup when a change closes", () => {
-  it("deletes the host when a pending change is withdrawn", async () => {
-    const { createPending, withdrawPending } = await import("@/lib/site-pending");
-    const { freezeReview } = await import("@/lib/site-reviews");
-    const { prepareReviewHost } = await import("@/lib/review-host");
-    const { seedTenant, testDatabase: makeDatabase } = await import("./fixtures/fake-d1");
-    const made = makeDatabase();
-    const sqlite = made.sqlite;
-    seedTenant(sqlite, "tenant-a2");
-    sqlite
-      .prepare("INSERT INTO sites (id, customer_id, url, status, provider, code_repo) VALUES ('site-a2', 'tenant-a2', 'https://site.test', 'ready', 'emdash', 'owner/site')")
-      .run();
-    const site = { id: "site-a2", customer_id: "tenant-a2", provider: "emdash", code_repo: "owner/site" } as never;
-    const pending = await createPending(made.database, site, "Change", [], "owner");
-    const identity = "rev-24556d3374a8";
-    const review = await freezeReview(made.database, site, {
-      message: "Change",
-      changeId: pending.id,
-      identity,
-      baseCommit: "ce362c864135a2ac4476a3c0c0c2c04bfb71afd3",
-      tree: "65b9d00080d8e77cf233ea99a9f67f443d93ed03",
-      author: "owner",
-      content: { contract: "content-v1", digest: "", body: { settings: {}, menus: {}, entries: {} } },
-    });
-    const host = await prepareReviewHost(review.id, "tenant-a2", identity);
-    expect(state.kv.has(host)).toBe(true);
-    await withdrawPending(made.database, site, pending.id);
-    expect(state.kv.has(host)).toBe(false);
-    expect(state.kv.has(`review-host:${review.id}`)).toBe(false);
   });
 });

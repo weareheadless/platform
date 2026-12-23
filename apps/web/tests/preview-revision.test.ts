@@ -100,20 +100,15 @@ async function change(input: Record<string, unknown>) {
   const revisionInput = input.revision as { identity?: string; base_commit?: string } | undefined;
   if (revisionInput?.identity) {
     const { readSiteById } = await import("@/lib/sites");
-    const { freezeReview } = await import("@/lib/site-reviews");
+    const { recordReview } = await import("@/lib/site-reviews");
     const site = await readSiteById(state.database, created.site_id);
     if (site) {
-      const review = await freezeReview(state.database, site, {
+      const review = await recordReview(state.database, site, {
         message: created.message,
         proposalId: created.id,
         identity: revisionInput.identity,
         baseCommit: revisionInput.base_commit ?? null,
         author: created.author,
-        content: {
-          contract: "content-v1",
-          digest: "",
-          body: { settings: { title: "Fixture Site" }, menus: {}, entries: {} },
-        },
       });
       state.reviewIds[created.id] = review.id;
     }
@@ -231,7 +226,6 @@ describe("preview content is never restored or frozen", () => {
     expect(answer.headers.get("x-preview-source")).toBeNull();
     expect(html).toContain("no staged build");
     expect(html).not.toContain("This is an approximation");
-    expect(state.calls.filter((url) => url.includes("/review-content"))).toEqual([]);
     expect(state.calls.filter((url) => url.startsWith("https://www.example.com"))).toEqual([]);
   });
 
@@ -241,7 +235,7 @@ describe("preview content is never restored or frozen", () => {
     const answer = await frame(proposal.id);
 
     expect(answer.headers.get("x-preview-source")).toBe("approximation");
-    expect(state.calls.filter((url) => url.includes("/review-content"))).toEqual([]);
+    expect(state.calls).toEqual(["https://www.example.com/"]);
   });
 
   it("ignores a legacy content digest query and never restores content or draws live", async () => {
@@ -252,7 +246,6 @@ describe("preview content is never restored or frozen", () => {
 
     expect(answer.status).toBe(409);
     expect(html).toContain("no staged build");
-    expect(answer.headers.get("x-preview-content")).toBeNull();
     expect(state.calls).toEqual([]);
   });
 
@@ -271,58 +264,6 @@ describe("preview content is never restored or frozen", () => {
     expect(answer.status).toBe(404);
     // The change's own site is what decides: no content was frozen and no workspace asked.
     expect(state.calls.filter((url) => url.startsWith("https://workspace.test/"))).toEqual([]);
-  });
-});
-
-describe("a held content change with a durable review", () => {
-  it("keeps the sketch path without a review, and fails closed without falling back to live once a review is frozen", async () => {
-    const { createPending } = await import("@/lib/site-pending");
-    const { freezeReview } = await import("@/lib/site-reviews");
-    const { readChange } = await import("@/lib/change-view");
-    const { readSiteById } = await import("@/lib/sites");
-    const site = (await readSiteById(state.database, "site-a"))!;
-    const held = await createPending(
-      state.database,
-      site,
-      "Extend the spring offer",
-      [
-        {
-          tool: "publish_draft",
-          args: { collection: "pages", id: "pg_home", title: "Home" },
-          swaps: [],
-          expect: { live_revision: "live-1", draft_revision: "draft-1" },
-        },
-      ],
-      "owner",
-    );
-    // No stored review yet: the pending change has no revision, exactly as before.
-    expect((await readChange(state.database, held.id))?.revision).toBeNull();
-
-    const review = await freezeReview(state.database, site, {
-      message: held.message,
-      changeId: held.id,
-      identity: IDENTITY,
-      baseCommit: "abc123",
-      author: "owner",
-      calls: held.calls,
-      content: {
-        contract: "content-v1",
-        digest: "",
-        body: { settings: { title: "Fixture Site" }, menus: {}, entries: { pages: [{ id: "home", data: { title: "Spring offers" } }] } },
-      },
-    });
-    state.reviewIds[held.id] = review.id;
-    const shown = await readChange(state.database, held.id, review);
-    // A content change is not a source revision: no frozen preview content is drawn for it.
-    expect(shown?.revision).toBeNull();
-
-    state.calls = [];
-    const answer = await frame(held.id);
-    const html = await answer.text();
-    expect(answer.status).toBe(409);
-    expect(html).toContain("no staged build");
-    expect(html).not.toContain("This is an approximation");
-    expect(state.calls.filter((url) => url.includes("/review-content") || url.startsWith("https://workspace.test/"))).toEqual([]);
   });
 });
 
@@ -350,33 +291,6 @@ describe("a superseded review", () => {
     expect(newer.status).toBe(409);
     expect(await newer.text()).toContain("no staged build");
     expect(state.calls.filter((url) => url.startsWith("https://workspace.test/") || url.startsWith("https://www.example.com"))).toEqual([]);
-  });
-
-  it("leaves a legacy change with no stored review row on the sketch path", async () => {
-    const { createPending } = await import("@/lib/site-pending");
-    const { readSiteById } = await import("@/lib/sites");
-    const site = (await readSiteById(state.database, "site-a"))!;
-    const held = await createPending(
-      state.database,
-      site,
-      "Extend the spring offer",
-      [
-        {
-          tool: "content_update",
-          args: { collection: "SiteText", id: "row-1", data: { en: "Susi MacDonald · Riviera Maya" } },
-          swaps: [{ find: "Susi MacDonald", replace: "Susi MacDonald · Riviera Maya" }],
-          expect: { en: "Susi MacDonald" },
-        },
-      ],
-      "owner",
-    );
-    state.calls = [];
-
-    const answer = await frame(held.id);
-
-    expect(answer.status).toBe(200);
-    expect(answer.headers.get("x-preview-source")).toBe("approximation");
-    expect(state.calls.filter((url) => url.startsWith("https://workspace.test/"))).toEqual([]);
   });
 });
 

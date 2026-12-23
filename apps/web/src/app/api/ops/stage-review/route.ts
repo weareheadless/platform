@@ -7,9 +7,9 @@
  * A branch that already exists is not something the workspace prepared, so there is no revision to
  * copy: the commit on the branch *is* the revision, and this records exactly the three things a
  * press has to match — the branch, its commit and that commit's tree — through the same rows and
- * the same functions the product's own staging uses (`createProposal`, `freezeReview`,
- * `markStaged`). The review is frozen from the live site here, at this moment, so the page the
- * owner is shown is the one the press would publish; nothing is dispatched, merged or deployed.
+ * the same functions the product's own staging uses (`createProposal`, `recordReview`,
+ * `markStaged`). The review host builds that commit over the live CMS, so the page the owner is
+ * shown is the one the press would publish; nothing is dispatched, merged or deployed.
  *
  * The commit is read from the site's repository through the platform's GitHub credential, and the
  * ref must be at the sha that was named. A branch that has moved since the operator looked at it
@@ -20,7 +20,7 @@ import { createProposal, markStaged, readProposal } from "@/lib/code-proposals";
 import { db, first, nowIso } from "@/lib/db";
 import { requireSetting } from "@/lib/env";
 import { codeGithub } from "@/lib/site-release";
-import { freezeReview } from "@/lib/site-reviews";
+import { recordReview } from "@/lib/site-reviews";
 import { readSiteById } from "@/lib/sites";
 
 const SHA = /^(?:[0-9a-f]{40}|[0-9a-f]{64})$/i;
@@ -167,16 +167,13 @@ export async function POST(request: Request): Promise<Response> {
 
   /* Staging the same commit twice is the same review, the way the product's own stage is
      idempotent by revision: the branch name would be the same one, so the row it made is reused
-     while its review is still the site's ready one — and only if that review really holds frozen
-     content for this revision. A row recorded without content (an earlier hand-written insert)
-     draws nothing and must be superseded by a real freeze, not handed back. */
+     while its review for this revision is still the site's ready one. */
   const reusable = await first<{ id: string }>(
     database
       .prepare(
         `SELECT p.id FROM code_proposals p
            JOIN site_reviews s ON s.proposal_id = p.id AND s.status = 'ready'
           WHERE p.site_id = ?1 AND p.staged_sha = ?2 AND p.status = 'proposed'
-            AND s.content_digest IS NOT NULL AND s.content_text IS NOT NULL
             AND json_extract(s.source_json, '$.identity') = ?3
           ORDER BY p.created_at DESC, p.rowid DESC LIMIT 1`,
       )
@@ -221,7 +218,7 @@ export async function POST(request: Request): Promise<Response> {
 
   let review;
   try {
-    review = await freezeReview(database, site, {
+    review = await recordReview(database, site, {
       message,
       proposalId: proposal.id,
       identity,
@@ -230,11 +227,11 @@ export async function POST(request: Request): Promise<Response> {
       author: "operator",
     });
   } catch (error) {
-    /* A proposal with no frozen review would be offered as a press with nothing behind it, so it
+    /* A proposal with no review would be offered as a press with nothing behind it, so it
        is withdrawn by the same status field a decision uses and drops out of the offer list. */
     await database.prepare("UPDATE code_proposals SET status = 'withdrawn' WHERE id = ?1").bind(proposal.id).run();
     const said = error instanceof Error ? error.message.slice(0, 300) : "unknown error";
-    return failure(502, "review_failed", `The review could not be frozen, so nothing was staged (${said}).`);
+    return failure(502, "review_failed", `The review could not be recorded, so nothing was staged (${said}).`);
   }
 
   const link = await reviewLink(repo, branch, message, sha);

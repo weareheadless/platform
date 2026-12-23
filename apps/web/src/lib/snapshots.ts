@@ -97,8 +97,9 @@ function liveOf(item: Item): Record<string, unknown> | null {
  * items exactly as the site stores them (a custom item's `customUrl`, a reference item's
  * collection and id, the parent each hangs from).
  *
- * A restore snapshot wants that stored shape back; a review wants the shape the front draws, and
- * the two are not the same (`lib/review-content.ts` resolves it). The read itself is here, once.
+ * A restore snapshot wants that stored shape back; the live content route wants the shape the front
+ * draws, and the two are not the same (`lib/live-content.ts` resolves it). The read itself is here,
+ * once.
  */
 export type LiveMenu = { name: string; label?: string; locale?: string; items: Record<string, unknown>[] };
 

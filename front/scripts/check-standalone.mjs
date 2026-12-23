@@ -5,50 +5,39 @@
  *
  *   npm run check:standalone
  *
- * Three runs, all with plain PASS/FAIL lines and a non-zero exit if anything fails:
+ * Plain PASS/FAIL lines and a non-zero exit if anything fails:
  *
- * 1. `npm run build` with WH_REVIEW_SNAPSHOT unset. The built server modules must contain
- *    neither the fixture marker nor the development reader's module id: a production front can
- *    never carry a content reader, and packages/sites/scripts/release-front.mjs refuses one too.
- * 2. `astro dev` with WH_REVIEW_SNAPSHOT pointing at a synthetic snapshot written to a temporary
- *    directory outside this repository. The home page must render that snapshot's own words, an
- *    unknown route must answer 404, and Vite's module URL for the reader must answer 404 as well
- *    (it would otherwise hand the whole snapshot to the browser). With a `.review/content.json`
- *    written inside the server's own root — where a review's content really is — the same server
- *    must refuse `/.review/content.json`, `/.env`, `/.git/config` and `/node_modules/...` with 404
- *    and no body, and still serve `/`. A review is the owner's unpublished words, and this process
- *    is the only thing between that file and an HTTP client. The one `node_modules` path the
- *    browser is meant to fetch — Vite's pre-bundled dependency output, `/node_modules/.vite/deps/…`,
- *    which a design's motion imports resolve to — is allowed by the same rule, and is asserted as a
- *    rule here rather than over HTTP because Vite serves it only once its dependency cache is warm.
- *    The port is checked free after it is stopped, so a refused request cannot come from a server
- *    still listening.
- * 3. `astro dev` with WH_REVIEW_SNAPSHOT pointing at a path that does not exist yet, which is
- *    the workspace's real order: it starts the server during prepare and freezes the review's
- *    content afterwards. The first request must answer 500 carrying the reader's sentence and
- *    naming that the file is not there (ENOENT); once the fixture is written to that path, the
- *    server must pick it up on its own and answer 200 with the fixture's own words.
- * 4. The same, with the snapshot's whole parent directory missing: a fresh checkout has no
- *    `.review` directory, and the watcher must arm on the nearest existing ancestor rather than
- *    give up, or the first content write is never noticed.
+ * 1. `npm run build` with WH_PLATFORM_CONTENT_URL unset. The built server modules must contain
+ *    neither a development reader marker nor its module id: a production front can never carry a
+ *    content reader, and packages/sites/scripts/release-front.mjs refuses one too.
+ * 2. `astro dev` with WH_PLATFORM_CONTENT_URL pointing at a synthetic content route this script
+ *    serves on loopback. The home page must render that route's own words, an unknown route must
+ *    answer 404, and Vite's module URL for the reader must answer 404 as well. With a `.env` and a
+ *    `.review/` file written inside the server's own root, the same server must refuse
+ *    `/.review/content.json`, `/.env`, `/.git/config` and `/node_modules/...` with 404 and no body,
+ *    and still serve `/`. The one `node_modules` path the browser is meant to fetch — Vite's
+ *    pre-bundled dependency output, `/node_modules/.vite/deps/…` — is allowed by the same rule,
+ *    and is asserted as a rule here rather than over HTTP because Vite serves it only once its
+ *    dependency cache is warm. The port is checked free after it is stopped.
+ * 3. The same source builds the same bytes.
  *
  * Each dev server runs in its own process group and is stopped here on success and on failure,
- * so this leaves no orphan behind. Nothing here touches a real site: the fixtures are synthetic.
+ * so this leaves no orphan behind. Nothing here touches a real site: the content is synthetic.
  */
 import { spawn } from "node:child_process";
 import { createHash, randomBytes } from "node:crypto";
-import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { createServer as createHttpServer } from "node:http";
 import { createServer } from "node:net";
-import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { refusesDevRequest } from "../src/kit/dev-content.ts";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
-/** The dev reader's inlined snapshot marker and module id (src/kit/dev-content.ts). */
-const MARKER = "WH_DEV_FIXTURE_MARKER";
-const VIRTUAL = "virtual:wh-review-content";
+/** The dev reader's marker and module id (src/kit/dev-content.ts). */
+const MARKER = "WH_DEV_PLATFORM_MARKER";
+const VIRTUAL = "virtual:wh-dev-content";
 const START_TIMEOUT_MS = 180_000;
 
 let failed = 0;
@@ -180,15 +169,20 @@ async function get(url) {
 
 /* ── the dev server: started per run, always stopped ──────────────────────────────────────── */
 
-/** Start `astro dev` with a snapshot path and return its origin; `stopDev()` ends it. */
-async function startDev(snapshotPath) {
+/** Start `astro dev` against a content route and return its origin; `stopDev()` ends it. */
+async function startDev(contentUrl) {
 	const port = await freePort();
 	const origin = `http://127.0.0.1:${port}`;
 	const astro = join(root, "node_modules", ".bin", "astro");
 	stopped = false;
 	child = spawn(astro, ["dev", "--host", "127.0.0.1", "--port", String(port), "--ignore-lock"], {
 		cwd: root,
-		env: { ...process.env, WH_REVIEW_SNAPSHOT: snapshotPath },
+		env: {
+			...process.env,
+			WH_PLATFORM_CONTENT_URL: contentUrl,
+			WH_PLATFORM_SITE_ID: "standalone-check",
+			WH_PLATFORM_SITE_REPO: "weareheadless/standalone-check",
+		},
 		detached: true,
 		stdio: ["ignore", "pipe", "pipe"],
 	});
@@ -220,29 +214,11 @@ async function waitForServer(origin, timeoutMs = START_TIMEOUT_MS) {
 	return null;
 }
 
-/** Poll a real page request until `accept` takes it, or the deadline passes. */
-async function waitForPage(origin, accept, timeoutMs) {
-	const startedAt = Date.now();
-	let page = null;
-	while (Date.now() - startedAt < timeoutMs) {
-		try {
-			page = await get(`${origin}/`);
-			if (accept(page)) break;
-		} catch {}
-		await delay(250);
-	}
-	return { page, ms: Date.now() - startedAt };
-}
+/** The synthetic content: the shapes content-v1 answers, and nothing real. */
+const SUBHEADLINE = "Served from a synthetic content route.";
 
-/** The synthetic review snapshot: the shapes the frozen contract answers, and nothing real. */
-const SUBHEADLINE = "Served from a synthetic review snapshot.";
-/** The same snapshot written to the path a running server was already told to read. */
-const LATE_SUBHEADLINE = "Written after the dev server had already started.";
-/** The same snapshot written under a directory that did not exist when the server started. */
-const MISSING_SUBHEADLINE = "Written under a directory that did not exist yet.";
-
-const snapshotFor = (subheadline) => ({
-	settings: { title: "Standalone Check", tagline: "A synthetic review snapshot", seo: { titleSeparator: "·" }, theme: "studio" },
+const contentFor = (subheadline) => ({
+	settings: { title: "Standalone Check", tagline: "A synthetic content route", seo: { titleSeparator: "·" }, theme: "studio" },
 	menus: {
 		primary: {
 			name: "primary",
@@ -280,15 +256,53 @@ const snapshotFor = (subheadline) => ({
 	},
 });
 
-const snapshot = snapshotFor(SUBHEADLINE);
+const content = contentFor(SUBHEADLINE);
+
+/** content-v1 over the synthetic content, as the platform route answers it (lib/site-content.ts). */
+function answer(call) {
+	const plain = (entry) => (entry ? { id: entry.id, data: entry.data } : null);
+	const args = call?.args ?? {};
+	if (call?.fn === "site") {
+		const names = args.menus === "all" ? Object.keys(content.menus) : (args.menus ?? []);
+		return { settings: content.settings, menus: Object.fromEntries(names.map((name) => [name, content.menus[name] ?? null])) };
+	}
+	const list = content.entries[args.collection] ?? [];
+	if (call?.fn === "entry") return { entry: plain(list.find((entry) => entry.data.slug === args.slug) ?? null) };
+	if (call?.fn === "entries") {
+		const order = args.order ?? args.orderBy?.published_at ?? "desc";
+		const sorted = [...list].sort((a, b) => a.data.published_at.localeCompare(b.data.published_at) * (order === "asc" ? 1 : -1));
+		return { entries: sorted.slice(0, args.limit ?? sorted.length).map(plain) };
+	}
+	return null;
+}
+
+/** A loopback content route; closed when the dev run ends. */
+async function startContentRoute() {
+	const server = createHttpServer((req, res) => {
+		let body = "";
+		req.on("data", (chunk) => (body += chunk));
+		req.on("end", () => {
+			let call = null;
+			try {
+				call = JSON.parse(body);
+			} catch {}
+			const answered = answer(call);
+			res.statusCode = answered ? 200 : 400;
+			res.setHeader("content-type", "application/json");
+			res.end(JSON.stringify(answered ?? { error: "unknown function" }));
+		});
+	});
+	await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+	return { url: `http://127.0.0.1:${server.address().port}/api/internal/site-content`, close: () => new Promise((resolve) => server.close(resolve)) };
+}
 
 /* ── 1. the production build has no reader ─────────────────────────────────────────────────── */
 
 // Share a fresh server-island encryption key only between this check's two builds.
 const buildEnv = { ...process.env, ASTRO_KEY: randomBytes(32).toString("base64") };
-delete buildEnv.WH_REVIEW_SNAPSHOT;
+delete buildEnv.WH_PLATFORM_CONTENT_URL;
 
-info("build: npm run build with WH_REVIEW_SNAPSHOT unset");
+info("build: npm run build with WH_PLATFORM_CONTENT_URL unset");
 const build = await run("npm", ["run", "build"], buildEnv);
 const built = pass(build.code === 0, `build: npm run build exited ${build.code} in ${seconds(build.ms)}`);
 if (!built) info(build.output.split("\n").slice(-25).join("\n"));
@@ -299,32 +313,29 @@ const sources = modules.map((path) => ({ path, text: readFileSync(path, "utf8") 
 pass(modules.length > 0, `build: ${modules.length} server modules to scan under dist/server`);
 const firstTree = treeHash(join(root, "dist"));
 info(`build: this build's tree ${firstTree.slice(0, 16)}`);
-for (const needle of [MARKER, VIRTUAL]) {
+for (const needle of ["WH_DEV_FIXTURE_MARKER", MARKER, VIRTUAL]) {
 	const hits = sources.filter((file) => file.text.includes(needle)).map((file) => file.path.slice(root.length));
 	pass(hits.length === 0, `build: no ${needle} in dist/server${hits.length ? ` (found in ${hits.slice(0, 3).join(", ")})` : ""}`);
 }
 
-/* ── 2. development reads the review snapshot, and never serves it ─────────────────────────── */
+/* ── 2. development reads the content route, and never serves private files ───────────────── */
 
-const fixtureDir = mkdtempSync(join(tmpdir(), "wh-standalone-"));
-const fixturePath = join(fixtureDir, "review-snapshot.json");
-mkdirSync(fixtureDir, { recursive: true });
-writeFileSync(fixturePath, `${JSON.stringify(snapshot, null, 2)}\n`);
-info(`dev: synthetic fixture at ${fixturePath} (outside the repository)`);
+const route = await startContentRoute();
+info(`dev: synthetic content route at ${route.url}`);
 
-/* The review's content, where a real review keeps it: `.review/content.json` inside the root the
-   dev server is serving. A recognizable string, because the check is that no request can read it. */
-const REVIEW_ONLY = "REVIEW-ONLY-CONTENT-THAT-NO-REQUEST-MAY-READ";
+/* Private files inside the root the dev server is serving. A recognizable string, because the
+   check is that no request can read them. */
+const PRIVATE_ONLY = "PRIVATE-CONTENT-THAT-NO-REQUEST-MAY-READ";
 const reviewDir = join(root, ".review");
 const reviewFile = join(reviewDir, "content.json");
 const dotEnv = join(root, ".env");
 privateFiles = [reviewDir, dotEnv];
-writeFileSync(dotEnv, `# written by check-standalone.mjs; removed when it ends\nWH_REVIEW_SNAPSHOT=${fixturePath}\n`);
+writeFileSync(dotEnv, `# written by check-standalone.mjs; removed when it ends\nSECRET=${PRIVATE_ONLY}\n`);
 mkdirSync(reviewDir, { recursive: true });
-writeFileSync(reviewFile, `${JSON.stringify({ digest: "a".repeat(64), content: { settings: { title: REVIEW_ONLY }, menus: {}, entries: {} } }, null, 2)}\n`);
-info(`dev: review content and .env written inside the server's own root (${root})`);
+writeFileSync(reviewFile, `${JSON.stringify({ settings: { title: PRIVATE_ONLY } }, null, 2)}\n`);
+info(`dev: private files written inside the server's own root (${root})`);
 
-const dev = await startDev(fixturePath);
+const dev = await startDev(route.url);
 try {
 	const home = await waitForServer(dev.origin);
 	if (!home) {
@@ -333,29 +344,27 @@ try {
 	} else {
 		info(`dev: astro dev first request answered after ${seconds(home.ms)} (${home.ms} ms)`);
 		pass(home.status === 200, `dev: GET / answered ${home.status} in ${seconds(home.ms)}`);
-		pass(home.body.includes(SUBHEADLINE), "dev: GET / carries the snapshot's own words");
+		pass(home.body.includes(SUBHEADLINE), "dev: GET / carries the content route's own words");
 		const missing = await get(`${dev.origin}/no-such-route-for-the-standalone-check`);
 		pass(missing.status === 404, `dev: GET /no-such-route-for-the-standalone-check answered ${missing.status}`);
 		for (const url of [`/@id/__x00__${VIRTUAL}`, `/@id/${VIRTUAL}`]) {
 			const leaked = await get(`${dev.origin}${url}`);
-			const clean = leaked.status === 404 && !leaked.body.includes(SUBHEADLINE);
-			pass(clean, `dev: GET ${url} answered ${leaked.status}${clean ? "" : " and exposed the snapshot"}`);
+			const clean = leaked.status === 404 && !leaked.body.includes(MARKER);
+			pass(clean, `dev: GET ${url} answered ${leaked.status}${clean ? "" : " and exposed the reader"}`);
 		}
 
-		/* The review is on disk in this server's root; no request may read it, and none may read the
-		   checkout's own private files either. 404 with no body: not the file, and not a sentence
-		   saying whether it is there. */
+		/* No request may read the checkout's own private files. 404 with no body: not the file, and
+		   not a sentence saying whether it is there. */
 		for (const url of ["/.review/content.json", "/.env", "/.git/config", "/node_modules/astro/package.json"]) {
 			const refused = await get(`${dev.origin}${url}`);
 			const clean = refused.status === 404 && refused.body === "";
 			pass(clean, `dev: GET ${url} answered ${refused.status} with ${refused.body.length} bytes${clean ? "" : `, expected 404 and no body`}`);
-			pass(!refused.body.includes(REVIEW_ONLY), `dev: GET ${url} carries none of the review's words`);
+			pass(!refused.body.includes(PRIVATE_ONLY), `dev: GET ${url} carries none of the private words`);
 		}
 
 		/* The one path under a `node_modules` segment (and a dot-led one) the browser is meant to
 		   fetch: Vite's pre-bundled dependency output, which `gsap`/`lenis` imports resolve to. It
-		   is generated code, not the snapshot, so the middleware allows exactly it — and the
-		   review's own content stays refused. Asserted as the rule the middleware applies, because
+		   is generated code, so the middleware allows exactly it — and private files stay refused. Asserted as the rule the middleware applies, because
 		   the file exists only once Vite's dependency cache is warm. */
 		for (const url of ["/node_modules/.vite/deps/gsap.js", "/node_modules/.vite/deps/lenis.js"]) {
 			pass(refusesDevRequest(url) === false, `dev: the guard does not refuse Vite's ${url}`);
@@ -370,74 +379,10 @@ try {
 	pass(await portFree(dev.port), `dev: port ${dev.port} is free after the server stopped`);
 	rmSync(reviewDir, { recursive: true, force: true });
 	rmSync(dotEnv, { force: true });
+	await route.close();
 }
 
-/* ── 3. a snapshot written after the server started is picked up ─────────────────────────────── */
-
-const lateDir = mkdtempSync(join(tmpdir(), "wh-standalone-late-"));
-const latePath = join(lateDir, "review-snapshot.json");
-info(`late: WH_REVIEW_SNAPSHOT=${latePath} does not exist yet (the workspace writes it after prepare)`);
-
-const late = await startDev(latePath);
-try {
-	const before = await waitForServer(late.origin);
-	if (!before) {
-		pass(false, `late: no answer from astro dev within ${seconds(START_TIMEOUT_MS)}`);
-		info(late.state.output.split("\n").slice(-25).join("\n"));
-	} else {
-		pass(before.status === 500, `late: GET / with no snapshot yet answered ${before.status}`);
-		const sentence = before.body.includes("The development content reader cannot read the review snapshot");
-		pass(sentence, "late: the answer carries the development reader's sentence");
-		pass(before.body.includes(latePath) && before.body.includes("ENOENT"), "late: the sentence names the path and that it does not exist yet (ENOENT)");
-		pass(!/\bat [\w./<>-]+:\d+:\d+/.test(before.body), "late: the answer is the sentence, with no stack frames behind it");
-
-		writeFileSync(latePath, `${JSON.stringify(snapshotFor(LATE_SUBHEADLINE), null, 2)}\n`);
-		const writtenAt = Date.now();
-		const picked = await waitForPage(late.origin, (page) => page.status === 200 && page.body.includes(LATE_SUBHEADLINE), 30_000);
-		const pickupMs = Date.now() - writtenAt;
-		pass(picked.page?.status === 200, `late: GET / answered ${picked.page?.status ?? "nothing"} after the fixture appeared (${pickupMs} ms after it was written)`);
-		pass(!!picked.page?.body.includes(LATE_SUBHEADLINE), `late: the page after pickup carries the new fixture's own words, picked up in ${seconds(pickupMs)} (${pickupMs} ms)`);
-		if (picked.page?.status !== 200 || !picked.page?.body.includes(LATE_SUBHEADLINE)) info(late.state.output.split("\n").slice(-25).join("\n"));
-	}
-} finally {
-	const end = await stopDev();
-	pass(end.gone, `late: astro dev process group ${end.pid ?? "?"} stopped, no orphan left`);
-}
-
-/* ── 4. a snapshot under a directory that does not exist is picked up ───────────────────────── */
-
-const missingRoot = mkdtempSync(join(tmpdir(), "wh-standalone-missing-"));
-const missingDir = join(missingRoot, "not-created-yet");
-const missingPath = join(missingDir, "review-snapshot.json");
-info(`missing: WH_REVIEW_SNAPSHOT=${missingPath}, whose directory does not exist (a fresh checkout)`);
-
-const missing = await startDev(missingPath);
-try {
-	const before = await waitForServer(missing.origin);
-	if (!before) {
-		pass(false, `missing: no answer from astro dev within ${seconds(START_TIMEOUT_MS)}`);
-		info(missing.state.output.split("\n").slice(-25).join("\n"));
-	} else {
-		pass(before.status === 500, `missing: GET / with no snapshot and no directory answered ${before.status}`);
-		const sentence = before.body.includes("The development content reader cannot read the review snapshot");
-		pass(sentence, "missing: the answer carries the development reader's sentence");
-		pass(before.body.includes(missingPath) && before.body.includes("ENOENT"), "missing: the sentence names the path and that it is not there (ENOENT)");
-
-		mkdirSync(missingDir, { recursive: true });
-		writeFileSync(missingPath, `${JSON.stringify(snapshotFor(MISSING_SUBHEADLINE), null, 2)}\n`);
-		const writtenAt = Date.now();
-		const picked = await waitForPage(missing.origin, (page) => page.status === 200 && page.body.includes(MISSING_SUBHEADLINE), 30_000);
-		const pickupMs = Date.now() - writtenAt;
-		pass(picked.page?.status === 200, `missing: GET / answered ${picked.page?.status ?? "nothing"} after the directory and fixture appeared (${pickupMs} ms after it was written)`);
-		pass(!!picked.page?.body.includes(MISSING_SUBHEADLINE), `missing: the page after pickup carries the new fixture's own words, picked up in ${seconds(pickupMs)} (${pickupMs} ms)`);
-		if (picked.page?.status !== 200 || !picked.page?.body.includes(MISSING_SUBHEADLINE)) info(missing.state.output.split("\n").slice(-25).join("\n"));
-	}
-} finally {
-	const end = await stopDev();
-	pass(end.gone, `missing: astro dev process group ${end.pid ?? "?"} stopped, no orphan left`);
-}
-
-/* ── 5. the same source builds the same bytes ─────────────────────────────────────────────── */
+/* ── 3. the same source builds the same bytes ─────────────────────────────────────────────── */
 
 /* Check repeatability with identical inputs. Release provenance must come from the build job. */
 info("rebuild: same source, a second time");

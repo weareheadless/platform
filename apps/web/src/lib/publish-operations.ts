@@ -13,8 +13,6 @@ import type { D1Database } from "./d1";
 import type { CodeProposal } from "./code-proposals";
 import { readProposal } from "./code-proposals";
 import { all, first, nowIso } from "./db";
-import { PendingApplyError, applyPending, readPending, type ApplyPendingHooks, type DraftGateway, type MenuGateway } from "./site-pending";
-import type { HeldCall } from "./site-connector";
 import {
   preflightRelease,
   readRelease,
@@ -25,7 +23,6 @@ import {
 } from "./site-release";
 import { reopenReviewForRetry, readReview, settleClaimedReview, type SiteReview } from "./site-reviews";
 import { readSiteById, type SiteRow } from "./sites";
-import { takeSnapshot as realTakeSnapshot } from "./snapshots";
 import { runRollbackOperation } from "./site-stage";
 
 export type PublishOperationStatus = "queued" | "running" | "succeeded" | "partial" | "failed";
@@ -422,58 +419,6 @@ async function note(
     .run();
 }
 
-/** Save the site before approving its content, once per operation (a retry reuses the snapshot). */
-async function ensureSnapshot(
-  database: D1Database,
-  site: SiteRow,
-  operation: PublishOperation,
-  runToken: string,
-  reason: string,
-  author: string,
-  snapshot: typeof realTakeSnapshot,
-): Promise<string | null> {
-  if (site.provider !== "emdash") return null;
-  if (operation.snapshotId) return operation.snapshotId;
-  await renewLease(database, operation.id, runToken);
-  let saved: Awaited<ReturnType<typeof realTakeSnapshot>>;
-  try {
-    saved = await snapshot(database, site, reason, author);
-  } catch (error) {
-    console.error("[publish] could not save the site before approving", error);
-    return null;
-  }
-  const id = saved.snapshotId;
-  if (!id) return null;
-  const result = await database
-    .prepare(
-      `UPDATE publish_operations SET snapshot_id = ?3
-        WHERE id = ?1 AND run_token = ?2 AND status = 'running'
-          AND lease_expires_at IS NOT NULL AND lease_expires_at >= ?4`,
-    )
-    .bind(operation.id, runToken, id, nowIso())
-    .run();
-  if ((result.meta?.changes ?? 0) !== 1) throw new PublishLeaseLostError();
-  return id;
-}
-
-/** Accrue the undo ledger ids of every successful content call, including earlier attempts. */
-async function recordWrites(database: D1Database, operationId: string, runToken: string, writes: string[]): Promise<void> {
-  if (!writes.length) return;
-  const existing = parseWrites(
-    (await first<{ undo_writes_json: string | null }>(database.prepare("SELECT undo_writes_json FROM publish_operations WHERE id = ?1").bind(operationId)))?.undo_writes_json,
-  );
-  const merged = [...new Set([...existing, ...writes])];
-  const result = await database
-    .prepare(
-      `UPDATE publish_operations SET undo_writes_json = ?3
-        WHERE id = ?1 AND run_token = ?2 AND status = 'running'
-          AND lease_expires_at IS NOT NULL AND lease_expires_at >= ?4`,
-    )
-    .bind(operationId, runToken, JSON.stringify(merged), nowIso())
-    .run();
-  if ((result.meta?.changes ?? 0) !== 1) throw new PublishLeaseLostError();
-}
-
 async function loadSteps(database: D1Database, operationId: string): Promise<PublishStep[]> {
   const row = await first<{ steps_json: string }>(database.prepare("SELECT steps_json FROM publish_operations WHERE id = ?1").bind(operationId));
   return row ? parseSteps(row.steps_json) : [];
@@ -560,65 +505,6 @@ function makeJournal(database: D1Database, operationId: string, runToken: string
   };
 }
 
-const contentStep = (index: number) => `content:call:${index}`;
-
-function isStaleError(message: string): boolean {
-  return /changed since|no longer matches|changed while this change was being published|cannot be confirmed|could not be confirmed|cannot be checked|that change is not on this site|nothing to approve|not pending|withdrawn|superseded|is applied|is stale/i.test(
-    message,
-  );
-}
-
-async function contentHooks(
-  database: D1Database,
-  operationId: string,
-  runToken: string,
-  calls: HeldCall[],
-): Promise<ApplyPendingHooks> {
-  const steps = await loadSteps(database, operationId);
-  const completed = new Set<number>();
-  const uncertain = new Set<number>();
-  for (let index = 0; index < calls.length; index += 1) {
-    const step = steps.find((candidate) => candidate.name === contentStep(index));
-    if (!step) continue;
-    if (step.status === "succeeded") completed.add(index);
-    else if (step.status === "running" || step.status === "uncertain") uncertain.add(index);
-  }
-  return {
-    completed,
-    uncertain,
-    intent: async (index, call) => {
-      await renewLease(database, operationId, runToken);
-      const previous = await readStep(database, operationId, contentStep(index));
-      await upsertStep(database, operationId, runToken, contentStep(index), {
-        status: "running",
-        attempt: (previous?.attempt ?? 0) + 1,
-        detail: null,
-        outcome: { tool: call.tool },
-        retryable: true,
-        updatedAt: nowIso(),
-      });
-    },
-    result: async (index, call, outcome, detail) => {
-      await upsertStep(database, operationId, runToken, contentStep(index), {
-        status: outcome === "succeeded" ? "succeeded" : outcome === "uncertain" ? "uncertain" : "failed",
-        detail: detail ?? null,
-        outcome: { tool: call.tool },
-        retryable: outcome !== "failed",
-        updatedAt: nowIso(),
-      });
-    },
-    reconciled: async (index, call, outcome, detail) => {
-      await upsertStep(database, operationId, runToken, contentStep(index), {
-        status: outcome === "succeeded" ? "succeeded" : outcome === "retry" ? "pending" : "uncertain",
-        detail: detail ?? null,
-        outcome: { tool: call.tool },
-        retryable: outcome !== "conflict",
-        updatedAt: nowIso(),
-      });
-    },
-  };
-}
-
 type ContentOutcome = {
   status: "none" | "succeeded" | "failed";
   /** Honest error for the review/operation, already shaped for partial/uncertain writes. */
@@ -628,98 +514,6 @@ type ContentOutcome = {
   clean: boolean;
   message: string | null;
 };
-
-async function recordContentFailure(
-  database: D1Database,
-  operationId: string,
-  runToken: string,
-  calls: HeldCall[],
-  error: unknown,
-): Promise<ContentOutcome> {
-  const detail = errorMessage(error);
-  const uncertainWrites = error instanceof PendingApplyError ? error.uncertainWrites : true;
-  const steps = await loadSteps(database, operationId);
-  const callSteps = calls.map((_, index) => steps.find((step) => step.name === contentStep(index)) ?? null);
-  const anySucceeded = callSteps.some((step) => step?.status === "succeeded");
-  const anyIntent = callSteps.some((step) => step !== null);
-  const anyWriteUncertain = callSteps.some((step) => step?.status === "uncertain" || step?.status === "running");
-  if (anyIntent) {
-    await upsertStep(database, operationId, runToken, "content:preflight", {
-      status: "succeeded",
-      detail: null,
-      retryable: true,
-      updatedAt: nowIso(),
-    });
-  }
-  if (uncertainWrites) {
-    /* When hooks were not available (an injected gateway wrapper) the failing call has no step
-       yet: mark the first unfinished call uncertain so a retry reconciles instead of repeating. */
-    const firstOpen = calls.findIndex((_, index) => callSteps[index]?.status !== "succeeded");
-    const existing = firstOpen >= 0 ? callSteps[firstOpen] : null;
-    if (firstOpen >= 0 && (!existing || existing.status !== "uncertain")) {
-      await upsertStep(database, operationId, runToken, contentStep(firstOpen), {
-        status: "uncertain",
-        attempt: Math.max(1, existing?.attempt ?? 0),
-        detail,
-        outcome: existing?.outcome ?? { tool: calls[firstOpen]!.tool },
-        retryable: true,
-        updatedAt: nowIso(),
-      });
-    }
-    const partial = anySucceeded || calls.length > 0;
-    return {
-      status: "failed",
-      error: `The apply may have partly reached the site: ${detail}`,
-      detail,
-      clean: false,
-      message: partial ? null : detail,
-    };
-  }
-  if (!anyIntent) {
-    await upsertStep(database, operationId, runToken, "content:preflight", {
-      status: "failed",
-      detail,
-      retryable: !isStaleError(detail),
-      updatedAt: nowIso(),
-    });
-  }
-  /* An explicit stale/conflict refusal before a write is recorded as a failed call step, not an
-     uncertain one, so a batch whose first call never wrote is clean even though intent was logged. */
-  const clean = !anySucceeded && !anyWriteUncertain;
-  return {
-    status: "failed",
-    error: anySucceeded ? `The apply may have partly reached the site: ${detail}` : detail,
-    detail,
-    clean,
-    message: anySucceeded ? null : detail,
-  };
-}
-
-async function markContentSucceeded(
-  database: D1Database,
-  operationId: string,
-  runToken: string,
-  calls: HeldCall[],
-): Promise<void> {
-  for (let index = 0; index < calls.length; index += 1) {
-    const existing = await readStep(database, operationId, contentStep(index));
-    if (existing?.status === "succeeded") continue;
-    await upsertStep(database, operationId, runToken, contentStep(index), {
-      status: "succeeded",
-      attempt: Math.max(1, existing?.attempt ?? 0),
-      detail: existing?.detail ?? null,
-      outcome: existing?.outcome ?? { tool: calls[index]!.tool },
-      retryable: true,
-      updatedAt: nowIso(),
-    });
-  }
-  await upsertStep(database, operationId, runToken, "content:preflight", {
-    status: "succeeded",
-    detail: null,
-    retryable: true,
-    updatedAt: nowIso(),
-  });
-}
 
 type CodeOutcome = {
   status: "none" | "succeeded" | "failed";
@@ -859,11 +653,6 @@ async function finishOperation(
 }
 
 export type RunPublishOptions = {
-  /** A test's draft/menu gateways; production uses the site's own connector and EmDash reads. */
-  drafts?: DraftGateway;
-  menus?: MenuGateway;
-  /** Save the site before approving content; defaults to the real snapshot mechanism. */
-  takeSnapshot?: typeof realTakeSnapshot;
   /** Schedule the existing release-watch job; supplied by `site-jobs.ts` to avoid a cycle. */
   enqueue?: (job: { kind: "release-watch"; siteId: string; releaseId: string; proposalId: string }) => Promise<unknown>;
   /** A duplicate delivery while another runner's lease is still live: reschedule later instead of acking. */
@@ -1117,60 +906,15 @@ export async function runPublishOperation(
   const author = operation.requestedBy ?? review?.author ?? "webmaster";
 
   let content: ContentOutcome = { status: "none", error: null, detail: null, clean: true, message: null };
-  let changeCalls: HeldCall[] = [];
-  let changeMessage: string | null = null;
-  const snapshot = options.takeSnapshot ?? realTakeSnapshot;
-  let snapshotId = operation.snapshotId;
-  let undoWrites = operation.undoWrites;
-  const saveSnapshotBeforeApply = async () => {
-    const saved = await ensureSnapshot(
-      database,
-      site,
-      { ...operation, snapshotId },
-      runToken,
-      `Before: ${changeMessage ?? "this change"}`,
-      author,
-      snapshot,
-    );
-    if (saved) snapshotId = saved;
-  };
-  const captureWrites = async (writes: string[] | undefined) => {
-    if (!writes?.length) return;
-    await recordWrites(database, operation.id, runToken, writes);
-    undoWrites = [...new Set([...undoWrites, ...writes])];
-  };
+  const changeMessage: string | null = null;
+  const snapshotId = operation.snapshotId;
+  const undoWrites = operation.undoWrites;
+  /* Content changes are no longer held for approval; an operation queued for one before that
+     changed applies nothing and says so. */
   const runContent = async () => {
-    if (!changeId) return;
-    const change = await readPending(database, changeId).catch(() => null);
-    if (!change || change.site_id !== site.id) {
-      content = { status: "failed", error: "That change is not on this site.", detail: "That change is not on this site.", clean: true, message: null };
-      await upsertStep(database, operation.id, runToken, "content:preflight", { status: "failed", detail: "That change is not on this site.", retryable: false, updatedAt: nowIso() });
-      return;
-    }
-    changeCalls = change.calls;
-    changeMessage = change.message;
-    if (change.status === "applied") {
-      await markContentSucceeded(database, operation.id, runToken, changeCalls);
-      content = { status: "succeeded", error: null, detail: null, clean: true, message: change.message };
-      return;
-    }
-    if (change.status !== "pending") {
-      const detail = `That change is ${change.status}, so there is nothing to approve`;
-      await upsertStep(database, operation.id, runToken, "content:preflight", { status: "failed", detail, retryable: false, updatedAt: nowIso() });
-      content = { status: "failed", error: detail, detail, clean: true, message: detail };
-      return;
-    }
-    try {
-      const hooks = await contentHooks(database, operation.id, runToken, changeCalls);
-      await saveSnapshotBeforeApply();
-      await renewLease(database, operation.id, runToken);
-      const applied = await applyPending(database, site, changeId, author, options.drafts, options.menus, review, hooks);
-      await captureWrites(applied?.writes);
-      await markContentSucceeded(database, operation.id, runToken, changeCalls);
-      content = { status: "succeeded", error: null, detail: null, clean: true, message: change.message };
-    } catch (error) {
-      content = await recordContentFailure(database, operation.id, runToken, changeCalls, error);
-    }
+    const detail = "Content changes are no longer held for approval, so nothing was applied.";
+    await upsertStep(database, operation.id, runToken, "content:preflight", { status: "failed", detail, retryable: false, updatedAt: nowIso() });
+    content = { status: "failed", error: detail, detail, clean: true, message: detail };
   };
 
   let code: CodeOutcome = { status: "none", error: null, release: null, detail: null };

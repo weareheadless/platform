@@ -57,7 +57,7 @@ answer for a turn.
 | `chat-collect` | `collectChatTurn`; re-schedules itself with backoff until `shippedAt + COLLECT_UNTIL_MS`, then clears the progress line |
 | `release-watch` | `watchRelease` polls the container run for the release |
 | `publish-review` | `runPublishOperation`; a busy lease reschedules instead of acking the work away |
-| `review-freeze` | `resumeProposalReviewFreeze` for a frozen review attempt |
+| `review-record` | waits for the proposal's revision to be prepared, records its code review (no content) and moves the revision to prepared |
 | `media-analysis` | `runMediaAnalysisJob` for one uploaded asset, in the owner's profile language |
 
 The first three kinds (`tenant-provision`, `site-create`, `publish-review`) act by id alone. Every
@@ -135,7 +135,7 @@ is `dispatched`, `running`, `succeeded`, `failed`.
 A release never publishes content and a publish operation never carries both a release and a
 content change (`publish-operations.ts:292-297`).
 
-A press must build the commit the review was frozen from, not merely a branch of the same name.
+A press must build the commit the review was recorded from, not merely a branch of the same name.
 `verifyStagedSource` (`:609`) reads the staged commit from the site's repository, compares its
 tree with `staged_tree`, and proves the ref a press would read still names that commit: the opened
 pull request's head, or the branch-only fallback's branch. It runs before any merge or dispatch,
@@ -146,31 +146,31 @@ releasing to the branch it names.
 
 ## Reviews
 
-A review freezes exactly what the owner is about to publish. `SiteReviewStatus` (`site-reviews.ts:19`)
+A review records exactly the code the owner is about to publish: the proposal, its revision
+identity, base commit and tree. It holds no content; the review host builds the staged commit over
+the site's live CMS through `POST /api/internal/site-content`. `SiteReviewStatus` (`site-reviews.ts:19`)
 is `preparing`, `ready`, `publishing`, `published`, `failed`, `superseded`.
 
-- `freezeReview` (`:237`) snapshots the source, proposal, change and content digest for held
-  content approval. A preview never restores this frozen content: a preview is the staged code
-  build reading the site's live EmDash content through `POST /api/internal/site-content`.
+- `recordReview` writes the proposal's row; a repeat for the same proposal and identity returns the
+  existing row, and earlier ready reviews are superseded.
 - `claimReview` (`:592`) takes it for publishing; `settleReview` (`:604`) /
   `settleClaimedReview` (`:627`) record the outcome.
-- `reopenReviewForRetry` is the explicit retry path; `reviewContent` (`:715`) reads the held
-  body back, and `restoreReviewContent` (`:740`) restores it during an approval. Neither is on a
-  preview path.
-- A review's `source` may not mix a proposal and a change (`mixedReviewProblem`, `:120`).
+- `reopenReviewForRetry` is the explicit retry path.
+- A legacy row that carries both a proposal and a content change is refused (`mixedReviewProblem`).
+  Content changes are no longer held for approval: a CMS edit goes to the CMS.
 
 A branch that already exists can be held as a review without the workspace preparing a revision:
 `POST /api/ops/stage-review` (operator token, `dryRun` allowed) reads the branch's ref, requires it
 to be at the named commit, reads that commit's tree and first parent, and records the commit itself
-as the revision (`rev-<sha12>`). It then calls `createProposal`, `freezeReview` and `markStaged` —
-the same rows and the same supersede as the product's own staging — so the frozen review is what a
+as the revision (`rev-<sha12>`). It then calls `createProposal`, `recordReview` and `markStaged` —
+the same rows and the same supersede as the product's own staging — so the recorded review is what a
 press would build and the next press is ordinary. Nothing is merged, dispatched or deployed.
 
 ### What can replace a review
 
 `runChatTurn` routes owner messages. A workspace turn resumes a coding session. Both the
 inline answer and `collectChatTurn` can call `recordWorkingCopy`, which considers a dirty
-checkout, not whether the owner requested an edit. Freezing that proposal can supersede a
+checkout, not whether the owner requested an edit. Recording that proposal can supersede a
 review staged from a different branch. An old document can then receive 409 on its remaining
 asset requests. This is distinct from an asset missing in storage.
 

@@ -18,7 +18,6 @@ import {
 } from "@/lib/feed";
 import type { ResearchFinding } from "@/lib/research";
 import type { PublishEvent } from "@/lib/site-publish";
-import type { PendingChange } from "@/lib/site-pending";
 import type { FeedMessage } from "@/lib/submissions";
 
 /**
@@ -280,49 +279,5 @@ describe("the weekly story", () => {
 
     const empty = await weeklyStory(database, "acme-site", facts, async () => "   ");
     expect(empty.text).toBe(fallbackStory(facts));
-  });
-});
-
-
-describe("pending content drafts", () => {
-  it("puts an agent content draft in Needs you with preview and CMS links, separate from any code release", () => {
-    const pending = {
-      id: "pending-1",
-      site_id: "acme-site",
-      customer_id: "acme",
-      message: "Update the opening hours",
-      calls: [
-        {
-          tool: "publish_draft",
-          args: { collection: "pages", id: "home" },
-          swaps: [],
-          expect: { live_revision: "live-1", draft_revision: "draft-1" },
-        },
-      ],
-      status: "pending",
-      author: "webmaster",
-      created_at: "2026-12-06T09:00:00Z",
-      applied_at: null,
-    } as PendingChange;
-    const entries = assembleFeed({ ...input(), pending });
-    const entry = entries.find((candidate) => candidate.id === "pending:pending-1")!;
-    expect(entry).toMatchObject({ source: "pending", needsYou: true });
-    expect(entry.why).toContain("draft");
-    expect(entry.what).toContain("CMS only");
-    expect(entry.actions).toEqual([
-      expect.objectContaining({
-        label: "Review and publish",
-        href: "/c/acme/preview/pending-1",
-        variant: "primary",
-      }),
-      expect.objectContaining({
-        label: "Edit in CMS",
-        href: "/c/acme/site/acme-site/cms",
-        variant: "quiet",
-      }),
-    ]);
-    const ordered = viewFeed(entries, "all");
-    expect(ordered.pinned.some((candidate) => candidate.id === "pending:pending-1")).toBe(true);
-    expect(filterFeed(entries, "needs").some((candidate) => candidate.id === "pending:pending-1")).toBe(true);
   });
 });

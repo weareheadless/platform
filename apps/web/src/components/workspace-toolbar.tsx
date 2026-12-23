@@ -1,7 +1,6 @@
 import type { ReactNode } from "react";
 
 import {
-  approvePendingAction,
   publishRevisionAction,
   rollbackReleaseAction,
   stageRevisionAction,
@@ -71,24 +70,6 @@ export function WorkspaceToolbar({
             title="Commit this revision so it can be published"
           >
             Stage {press.short}
-          </button>
-        </form>
-      ) : press?.kind === "approve" ? (
-        <form
-          action={approvePendingAction.bind(
-            null,
-            customerId,
-            siteId,
-            press.id,
-            press.reviewId,
-          )}
-        >
-          <button
-            className="workspaceToolbarButton"
-            type="submit"
-            title="Approve this change, the one in this window"
-          >
-            Approve
           </button>
         </form>
       ) : null}

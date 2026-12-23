@@ -7,8 +7,7 @@
  * `content-v1` or `content-v2` calls from it. Nothing is written, and no copy of content is frozen:
  * every call reads the live CMS, so an edit there shows on the next reload.
  *
- * `content-v1` is answered from the live published content body (`buildReviewContent`), the same
- * reader and body assembly a review once froze. `content-v2` answers `site`, `entries`, `entry`
+ * `content-v1` is answered from the live published content body (`readLiveContent`). `content-v2` answers `site`, `entries`, `entry`
  * and `translations` directly from the site's EmDash REST/MCP reads with the v2 contract's locale,
  * indexed-filter, ordering, cursor and withdrawn semantics (see docs/CONTENT-V2.md).
  */
@@ -19,7 +18,7 @@ import {
 } from "@platform/sites";
 
 import type { D1Database } from "./d1";
-import { buildReviewContent, type ReviewContentBody } from "./review-content";
+import { readLiveContent, type LiveContentBody } from "./live-content";
 import { contentApiPath } from "./site-publish";
 import { mcpCall, signingJwk } from "./snapshots";
 import { siteMcpToken, type SiteRow } from "./sites";
@@ -97,7 +96,7 @@ export function readSiteContentCall(raw: unknown): SiteContentCall {
 }
 
 /** Answer one content-v1 call from the site's published content body. */
-export function contentAnswer(body: ReviewContentBody, call: SiteContentCall): Record<string, unknown> {
+export function contentAnswer(body: LiveContentBody, call: SiteContentCall): Record<string, unknown> {
   const args = call.args ?? {};
   if (call.fn === "site") {
     const wanted = args.menus ?? [];
@@ -673,8 +672,7 @@ async function siteV2(
   let menus: Record<string, unknown> = {};
   if (wanted === "all" || (Array.isArray(wanted) && wanted.length > 0)) {
     const locale = typeof args.locale === "string" && args.locale.trim() ? args.locale.trim() : undefined;
-    const content = await buildReviewContent(database, site, { menusLocale: locale });
-    const all = content.body.menus;
+    const all = (await readLiveContent(database, site, { menusLocale: locale })).menus;
     const names = wanted === "all" ? Object.keys(all) : (wanted as string[]);
     menus = Object.fromEntries(names.map((name) => [name, all[name] ?? null]));
   }
@@ -728,12 +726,12 @@ export async function answerSiteContent(
   if (!site.code_repo) return fail(404, "unknown_site");
   const call = readSiteContentCall(raw);
   if (call.contract === "content-v2") return answerContentV2(database, site, call);
-  let content;
+  let body: LiveContentBody;
   try {
-    content = await buildReviewContent(database, site);
+    body = await readLiveContent(database, site);
   } catch (error) {
     console.error("[site-content]", error instanceof Error ? error.message : "failed");
     return fail(502, "site_content_unavailable");
   }
-  return contentAnswer(content.body, call);
+  return contentAnswer(body, call);
 }

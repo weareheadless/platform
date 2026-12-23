@@ -9,7 +9,7 @@ import type { SiteJob } from "@/lib/site-jobs";
  * A workspace revision that is still preparing is normal, not a provenance failure.
  *
  * The dashboard keeps the change waiting, re-reads the workspace's revision state, and only
- * freezes a ready review once it is prepared. A revision that never becomes prepared records one
+ * records a ready review once it is prepared. A revision that never becomes prepared records one
  * failed review after the bounded attempts.
  */
 
@@ -166,12 +166,12 @@ async function startPreparing() {
 }
 
 describe("a review whose workspace revision is still preparing", () => {
-  it("shows Preparing the preview, waits, then freezes one ready review once prepared", async () => {
+  it("shows Preparing the preview, waits, then records one ready review once prepared", async () => {
     const { proposal } = await startPreparing();
 
     expect(state.sent).toHaveLength(1);
     expect(state.sent[0]!.body).toMatchObject({
-      kind: "review-freeze",
+      kind: "review-record",
       siteId: "site-a",
       proposalId: proposal.id,
       identity: IDENTITY,
@@ -209,7 +209,7 @@ describe("a review whose workspace revision is still preparing", () => {
       processed += 1;
     }
     expect(processed).toBe(15);
-    expect(state.sent.map((entry) => (entry.body as Extract<SiteJob, { kind: "review-freeze" }>).attempt)).toEqual(
+    expect(state.sent.map((entry) => (entry.body as Extract<SiteJob, { kind: "review-record" }>).attempt)).toEqual(
       Array.from({ length: 15 }, (_, index) => index + 1),
     );
     const rows = reviews();
@@ -223,7 +223,7 @@ describe("a review whose workspace revision is still preparing", () => {
     expect(rows[0]!.status).toBe("failed");
   });
 
-  it("freezes one review for duplicate follow-up messages", async () => {
+  it("records one review for duplicate follow-up messages", async () => {
     await startPreparing();
     state.revision = { identity: IDENTITY, state: "prepared", base_commit: BASE, tree: "tree-ready" };
     const { runSiteJob } = await import("@/lib/site-jobs");
@@ -235,12 +235,12 @@ describe("a review whose workspace revision is still preparing", () => {
     expect(rows[0]!.status).toBe("ready");
   });
 
-  it("validates the review-freeze queue message", async () => {
+  it("validates the review-record queue message", async () => {
     const { isSiteJobMessage } = await import("@/lib/site-jobs");
-    expect(isSiteJobMessage({ kind: "review-freeze", siteId: "site-1", proposalId: "p-1", identity: IDENTITY, attempt: 1 })).toBe(true);
-    expect(isSiteJobMessage({ kind: "review-freeze", siteId: "site-1", proposalId: "p-1", identity: IDENTITY })).toBe(false);
-    expect(isSiteJobMessage({ kind: "review-freeze", siteId: "site-1", proposalId: "", identity: IDENTITY, attempt: 1 })).toBe(false);
-    expect(isSiteJobMessage({ kind: "review-freeze", siteId: "site-1", proposalId: "p-1", identity: "", attempt: 1 })).toBe(false);
-    expect(isSiteJobMessage({ kind: "review-freeze", siteId: "site-1", proposalId: "p-1", identity: IDENTITY, attempt: -1 })).toBe(false);
+    expect(isSiteJobMessage({ kind: "review-record", siteId: "site-1", proposalId: "p-1", identity: IDENTITY, attempt: 1 })).toBe(true);
+    expect(isSiteJobMessage({ kind: "review-record", siteId: "site-1", proposalId: "p-1", identity: IDENTITY })).toBe(false);
+    expect(isSiteJobMessage({ kind: "review-record", siteId: "site-1", proposalId: "", identity: IDENTITY, attempt: 1 })).toBe(false);
+    expect(isSiteJobMessage({ kind: "review-record", siteId: "site-1", proposalId: "p-1", identity: "", attempt: 1 })).toBe(false);
+    expect(isSiteJobMessage({ kind: "review-record", siteId: "site-1", proposalId: "p-1", identity: IDENTITY, attempt: -1 })).toBe(false);
   });
 });

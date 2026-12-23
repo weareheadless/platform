@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const env = vi.hoisted(() => new Map<string, string>());
-const state = vi.hoisted(() => ({ database: null as unknown, contentFailure: null as string | null }));
+const state = vi.hoisted(() => ({ database: null as unknown, reviewFailure: null as string | null }));
 
 vi.mock("@/lib/env", () => ({
   setting: async (name: string) => env.get(name),
@@ -15,15 +15,14 @@ vi.mock("@/lib/db", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/db")>()),
   db: async () => state.database,
 }));
-/* The live content read is what a real review freezes; the route's job is the record around it, so
-   the body is stubbed and the freeze that stores it stays real. */
-vi.mock("@/lib/review-content", async (importOriginal) => {
-  const real = await importOriginal<typeof import("@/lib/review-content")>();
+/* The route's job is the record around the review; a refusal to record is injected here. */
+vi.mock("@/lib/site-reviews", async (importOriginal) => {
+  const real = await importOriginal<typeof import("@/lib/site-reviews")>();
   return {
     ...real,
-    buildReviewContent: async () => {
-      if (state.contentFailure) throw new Error(state.contentFailure);
-      return { contract: real.REVIEW_CONTENT_CONTRACT, digest: "digest-fixture", body: { settings: {}, menus: [], entries: [], patterns: [] } };
+    recordReview: async (...args: Parameters<typeof real.recordReview>) => {
+      if (state.reviewFailure) throw new Error(state.reviewFailure);
+      return real.recordReview(...args);
     },
   };
 });
@@ -115,7 +114,7 @@ function pullRequestRoute(status = 201): Route {
 
 beforeEach(() => {
   calls = [];
-  state.contentFailure = null;
+  state.reviewFailure = null;
   env.clear();
   env.set("OPS_TOKEN", OPS);
   env.set("GITHUB_CODE_TOKEN", "github-fixture");
@@ -164,8 +163,8 @@ describe("POST /api/ops/stage-review", () => {
 
     const review = sqlite.prepare("SELECT * FROM site_reviews WHERE id = ?").get(body.reviewId) as Record<string, unknown>;
     expect(review).toMatchObject({ site_id: SITE, customer_id: CUSTOMER, proposal_id: body.proposalId, status: "ready" });
-    expect(review.content_text).toBeTruthy();
-    expect(review.content_digest).toHaveLength(64);
+    expect(review.content_text).toBeNull();
+    expect(review.content_digest).toBeNull();
     expect(JSON.parse(String(review.source_json))).toEqual({ identity: IDENTITY, base_commit: BASE, tree: TREE });
   });
 
@@ -221,9 +220,9 @@ describe("POST /api/ops/stage-review", () => {
     expect(sqlite.prepare("SELECT COUNT(*) AS n FROM code_proposals").get()).toEqual({ n: 0 });
   });
 
-  it("withdraws the proposal it made when the review cannot be frozen", async () => {
+  it("withdraws the proposal it made when the review cannot be recorded", async () => {
     world([repoRoutes()]);
-    state.contentFailure = "This site has no webmaster token, so its content cannot be frozen for a review.";
+    state.reviewFailure = "the review row could not be written";
 
     const response = await POST(request({ siteId: SITE, branch: BRANCH, sha: SHA }));
 
@@ -232,42 +231,6 @@ describe("POST /api/ops/stage-review", () => {
     expect(body.error).toBe("review_failed");
     expect(sqlite.prepare("SELECT status FROM code_proposals").all()).toEqual([{ status: "withdrawn" }]);
     expect(sqlite.prepare("SELECT COUNT(*) AS n FROM site_reviews").get()).toEqual({ n: 0 });
-  });
-
-  it("does not hand back a ready review that has no frozen content, but supersedes it", async () => {
-    world([repoRoutes(), pullRequestRoute()]);
-    /* The shape of a row recorded by hand: staged for this very commit, its review `ready`, but
-       with nothing frozen behind it. Pressing it would draw nothing, so the route must freeze a
-       real review and let the normal supersede retire this one. */
-    sqlite
-      .prepare(
-        `INSERT INTO code_proposals (id, site_id, customer_id, message, branch, url, pull_request, files_json, status, author, created_at,
-                                     staged_branch, staged_revision, staged_sha, staged_tree, staged_at)
-         VALUES ('hand-row', ?, ?, 'hand', '', '', 0, '[]', 'proposed', 'operator', '2026-12-19T00:00:00Z',
-                 ?, ?, ?, ?, '2026-12-19T00:00:00Z')`,
-      )
-      .run(SITE, CUSTOMER, BRANCH, IDENTITY, SHA, TREE);
-    sqlite
-      .prepare(
-        `INSERT INTO site_reviews (id, site_id, customer_id, status, message, proposal_id, source_json, created_at)
-         VALUES ('hand-review', ?, ?, 'ready', 'hand', 'hand-row', ?, '2026-12-19T00:00:00Z')`,
-      )
-      .run(SITE, CUSTOMER, JSON.stringify({ identity: IDENTITY, base_commit: BASE, tree: TREE }));
-
-    const response = await POST(request({ siteId: SITE, branch: BRANCH, sha: SHA }));
-
-    expect(response.status).toBe(201);
-    const body = (await response.json()) as Record<string, unknown>;
-    expect(body).toMatchObject({ reused: false });
-    expect(body.proposalId).not.toBe("hand-row");
-    expect(sqlite.prepare("SELECT status FROM code_proposals WHERE id = 'hand-row'").get()).toEqual({ status: "proposed" });
-    expect(sqlite.prepare("SELECT status, superseded_by FROM site_reviews WHERE id = 'hand-review'").get()).toEqual({
-      status: "superseded",
-      superseded_by: body.reviewId,
-    });
-    const frozen = sqlite.prepare("SELECT content_digest, content_text FROM site_reviews WHERE id = ?").get(body.reviewId) as Record<string, unknown>;
-    expect(frozen.content_digest).toBeTruthy();
-    expect(frozen.content_text).toBeTruthy();
   });
 
   it("reuses the review it already staged for the same commit", async () => {

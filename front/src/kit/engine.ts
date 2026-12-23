@@ -27,7 +27,7 @@ async function engineFor(): Promise<EngineFetch> {
 	if (attached) return attached;
 	if (import.meta.env.DEV) {
 		// Registered by the workspace's development integration; never in a production build.
-		const dev = (await import("virtual:wh-review-content")) as { default: EngineFetch };
+		const dev = (await import("virtual:wh-dev-content")) as { default: EngineFetch };
 		return dev.default;
 	}
 	throw new Error("The engine is not attached to this Worker");

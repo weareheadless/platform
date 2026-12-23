@@ -114,11 +114,10 @@ vi.mock("@/lib/site-agent-api", async (importOriginal) => ({
 
 vi.mock("@/lib/site-reviews", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/site-reviews")>()),
-  freezeReview: async (_database: unknown, site: { id: string }, input: { proposalId?: string | null; identity?: string | null }) => {
+  recordReview: async (_database: unknown, site: { id: string }, input: { proposalId?: string | null; identity?: string | null }) => {
     state.reviews.push({ siteId: site.id, proposalId: input.proposalId, identity: input.identity });
     return { id: "review-1", status: "ready" } as never;
   },
-  restoreReviewContent: async () => ({ digest: "0".repeat(64) }),
 }));
 
 vi.mock("@/lib/site-mcp", () => ({

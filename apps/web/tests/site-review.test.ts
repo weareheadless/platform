@@ -50,7 +50,6 @@ const revision = (identity: string): Revision => ({
   preparedAt: null,
 });
 
-const swap = { find: "Alpha", replace: "Alpha changed", all: true };
 const minutesAgo = (minutes: number) => new Date(Date.now() - minutes * 60_000).toISOString();
 
 function world() {
@@ -70,20 +69,6 @@ function world() {
   state.sqlite = sqlite;
   state.redirected.length = 0;
   return { database, sqlite };
-}
-
-/** A pending change whose sketch substitutes one word. */
-async function pending(database: import("@/lib/d1").D1Database, siteId: string, at: string) {
-  const { createPending } = await import("@/lib/site-pending");
-  const change = await createPending(
-    database,
-    { id: siteId, customer_id: "tenant-a", provider: "wix" } as never,
-    `A change on ${siteId}`,
-    [{ tool: "content_update", args: { collection: "SiteText", id: "row-1", data: { en: "Alpha changed" } }, swaps: [swap], expect: { en: "Alpha" } }],
-    "owner",
-  );
-  state.sqlite.prepare("UPDATE pending_changes SET created_at = ? WHERE id = ?").run(at, change.id);
-  return change;
 }
 
 async function proposal(database: import("@/lib/d1").D1Database, siteId: string, at: string, options: { identity?: string; branch?: string } = {}) {
@@ -118,35 +103,19 @@ describe("the review a site is holding", () => {
   it("is scoped by site, so two sites under one customer never share a change", async () => {
     const { database } = world();
     const { latestReview } = await import("@/lib/site-review");
-    const { latestPending } = await import("@/lib/site-pending");
-    const first = await pending(database, "site-a", minutesAgo(20));
-    const second = await pending(database, "site-a2", minutesAgo(10));
-
-    expect((await latestPending(database, "site-a"))?.id).toBe(first.id);
-    expect((await latestPending(database, "site-a2"))?.id).toBe(second.id);
+    const first = await proposal(database, "site-a", minutesAgo(20));
+    const second = await proposal(database, "site-a2", minutesAgo(10));
 
     // A change on the other site is not merely hidden by a timestamp: it is not this site's.
-    expect(await latestReview(database, "site-a")).toMatchObject({ kind: "pending", id: first.id });
-    expect(await latestReview(database, "site-a2")).toMatchObject({ kind: "pending", id: second.id });
+    expect(await latestReview(database, "site-a")).toMatchObject({ kind: "code", id: first.id });
+    expect(await latestReview(database, "site-a2")).toMatchObject({ kind: "code", id: second.id });
     expect(await latestReview(database, "site-b")).toBeNull();
-  });
-
-  it("picks the newest of a source proposal and a content change, and one only", async () => {
-    const { database } = world();
-    const { latestReview, reviewPress } = await import("@/lib/site-review");
-    const earlier = await proposal(database, "site-a", minutesAgo(20));
-    const later = await pending(database, "site-a", minutesAgo(10));
-
-    const review = await latestReview(database, "site-a");
-    expect(review).toMatchObject({ kind: "pending", id: later.id, drawable: true });
-    expect(review?.id).not.toBe(earlier.id);
-    expect(reviewPress(review)).toEqual({ kind: "approve", id: later.id, reviewId: null });
   });
 
   it("moves to the newer source proposal, and the press is its revision", async () => {
     const { database } = world();
     const { latestReview, reviewPress } = await import("@/lib/site-review");
-    await pending(database, "site-a", minutesAgo(20));
+    await proposal(database, "site-a", minutesAgo(20));
     const later = await proposal(database, "site-a", minutesAgo(10), { identity: "rev-aaaabbbbccccdddd" });
 
     const review = await latestReview(database, "site-a");
@@ -208,55 +177,12 @@ describe("the review a site is holding", () => {
 });
 
 describe("the publish press is checked on the server", () => {
-  it("refuses a pending change belonging to another site, and says so", async () => {
-    const { database } = world();
-    const { approvePendingAction } = await import("@/app/c/[customerId]/preview/actions");
-    const other = await pending(database, "site-a2", minutesAgo(20));
-
-    await expect(approvePendingAction("tenant-a", "site-a", other.id)).rejects.toThrow(/NEXT_REDIRECT/);
-    const messages = state.sqlite.prepare("SELECT body FROM chat_messages WHERE site_id = 'site-a'").all() as { body: string }[];
-    expect(messages.at(-1)?.body).toContain("That change is not on this site, so nothing was applied.");
-    expect(state.sqlite.prepare("SELECT status FROM pending_changes WHERE id = ?").get(other.id)).toMatchObject({ status: "pending" });
-  });
-
-  it("refuses a change that is no longer pending, and says what it is", async () => {
-    const { database } = world();
-    const { approvePendingAction } = await import("@/app/c/[customerId]/preview/actions");
-    const change = await pending(database, "site-a", minutesAgo(20));
-    state.sqlite.prepare("UPDATE pending_changes SET status = 'withdrawn' WHERE id = ?").run(change.id);
-
-    await expect(approvePendingAction("tenant-a", "site-a", change.id)).rejects.toThrow(/NEXT_REDIRECT/);
-    const messages = state.sqlite.prepare("SELECT body FROM chat_messages WHERE site_id = 'site-a'").all() as { body: string }[];
-    expect(messages.at(-1)?.body).toContain("That change is withdrawn, so there is nothing to approve.");
-  });
-
-  it("refuses a superseded change from a stale page, so it cannot be published", async () => {
-    const { database } = world();
-    const { approvePendingAction } = await import("@/app/c/[customerId]/preview/actions");
-    const stale = await pending(database, "site-a", minutesAgo(20));
-    const current = await pending(database, "site-a", minutesAgo(10));
-
-    await expect(approvePendingAction("tenant-a", "site-a", stale.id)).rejects.toThrow(/NEXT_REDIRECT/);
-    const messages = state.sqlite.prepare("SELECT body FROM chat_messages WHERE site_id = 'site-a'").all() as { body: string }[];
-    expect(messages.at(-1)?.body).toContain("That change is superseded, so there is nothing to approve.");
-    expect(state.sqlite.prepare("SELECT status FROM pending_changes WHERE id = ?").get(stale.id)).toMatchObject({ status: "superseded" });
-    expect(state.sqlite.prepare("SELECT status FROM pending_changes WHERE id = ?").get(current.id)).toMatchObject({ status: "pending" });
-  });
-
-  it("keeps code and content as separate approvals, each checked against its own newest record", async () => {
+  it("checks a code press against the site's newest proposal", async () => {
     const { database } = world();
     const { isCurrentReview } = await import("@/lib/site-review");
-    const held = await pending(database, "site-a", minutesAgo(20));
     const source = await proposal(database, "site-a", minutesAgo(10));
-
-    // A newer code proposal does not block the waiting content draft, and vice versa.
-    expect(await isCurrentReview(database, "site-a", { kind: "pending", id: held.id })).toBe(true);
     expect(await isCurrentReview(database, "site-a", { kind: "code", id: source.id })).toBe(true);
 
-    // Within each kind, a newer record still makes the older one stale.
-    const newerPending = await pending(database, "site-a", minutesAgo(5));
-    expect(await isCurrentReview(database, "site-a", { kind: "pending", id: held.id })).toBe(false);
-    expect(await isCurrentReview(database, "site-a", { kind: "pending", id: newerPending.id })).toBe(true);
     const newerProposal = await proposal(database, "site-a", minutesAgo(1), { identity: "rev-9999aaaabbbbcccc" });
     expect(await isCurrentReview(database, "site-a", { kind: "code", id: source.id })).toBe(false);
     expect(await isCurrentReview(database, "site-a", { kind: "code", id: newerProposal.id })).toBe(true);
@@ -338,17 +264,15 @@ describe("the stage press is checked on the server", () => {
     const { database, sqlite } = world();
     sqlite.prepare("UPDATE sites SET provider = 'emdash', code_repo = 'owner/site' WHERE id = 'site-a'").run();
     const { stageRevisionAction } = await import("@/app/c/[customerId]/preview/actions");
-    const { freezeReview } = await import("@/lib/site-reviews");
+    const { recordReview } = await import("@/lib/site-reviews");
     const { markStaged } = await import("@/lib/code-proposals");
     const change = await proposal(database, "site-a", minutesAgo(20), { identity: "rev-1111222233334444" });
-    const review = await freezeReview(database, { id: "site-a", customer_id: "tenant-a", provider: "emdash", code_repo: "owner/site" } as never, {
+    const review = await recordReview(database, { id: "site-a", customer_id: "tenant-a", provider: "emdash", code_repo: "owner/site" } as never, {
       message: change.message,
       proposalId: change.id,
       identity: "rev-1111222233334444",
       baseCommit: "db6e951",
       author: "owner",
-      calls: [],
-      content: { contract: "content-v1", digest: "", body: { settings: {}, menus: {}, entries: {} } },
     });
     await markStaged(database, change.id, {
       branch: "change/rev-1111222233334444",
@@ -368,10 +292,10 @@ describe("a publish press binds the stored review", () => {
   it("refuses a publish press whose review was already claimed, before starting a release", async () => {
     const { database, sqlite } = world();
     const { publishRevisionAction } = await import("@/app/c/[customerId]/preview/actions");
-    const { freezeReview, claimReview, readReview } = await import("@/lib/site-reviews");
+    const { recordReview, claimReview, readReview } = await import("@/lib/site-reviews");
     sqlite.prepare("UPDATE sites SET code_repo = 'owner/site' WHERE id = 'site-a'").run();
     const change = await proposal(database, "site-a", minutesAgo(20));
-    const review = await freezeReview(database, { id: "site-a", customer_id: "tenant-a", provider: "wix", code_repo: "owner/site" } as never, {
+    const review = await recordReview(database, { id: "site-a", customer_id: "tenant-a", provider: "wix", code_repo: "owner/site" } as never, {
       message: change.message,
       proposalId: change.id,
       identity: "rev-1111222233334444",
@@ -389,10 +313,10 @@ describe("a publish press binds the stored review", () => {
   it("claims the review before starting the operation, and fails it honestly when the release preflight refuses", async () => {
     const { database, sqlite } = world();
     const { publishRevisionAction } = await import("@/app/c/[customerId]/preview/actions");
-    const { freezeReview, readReview } = await import("@/lib/site-reviews");
+    const { recordReview, readReview } = await import("@/lib/site-reviews");
     sqlite.prepare("UPDATE sites SET code_repo = 'owner/site' WHERE id = 'site-a'").run();
     const change = await proposal(database, "site-a", minutesAgo(20));
-    const review = await freezeReview(database, { id: "site-a", customer_id: "tenant-a", provider: "wix", code_repo: "owner/site" } as never, {
+    const review = await recordReview(database, { id: "site-a", customer_id: "tenant-a", provider: "wix", code_repo: "owner/site" } as never, {
       message: change.message,
       proposalId: change.id,
       identity: "rev-1111222233334444",
@@ -420,10 +344,10 @@ describe("a publish press binds the stored review", () => {
   it("the proposal page's release press refuses a claimed review and starts no release", async () => {
     const { database, sqlite } = world();
     const { releaseProposalAction } = await import("@/app/c/[customerId]/preview/actions");
-    const { freezeReview, claimReview } = await import("@/lib/site-reviews");
+    const { recordReview, claimReview } = await import("@/lib/site-reviews");
     sqlite.prepare("UPDATE sites SET code_repo = 'owner/site' WHERE id = 'site-a'").run();
     const change = await proposal(database, "site-a", minutesAgo(20));
-    const review = await freezeReview(database, { id: "site-a", customer_id: "tenant-a", provider: "wix", code_repo: "owner/site" } as never, {
+    const review = await recordReview(database, { id: "site-a", customer_id: "tenant-a", provider: "wix", code_repo: "owner/site" } as never, {
       message: change.message,
       proposalId: change.id,
       identity: "rev-1111222233334444",

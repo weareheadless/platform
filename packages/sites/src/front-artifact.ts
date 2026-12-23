@@ -51,7 +51,7 @@ export const SITE_STANDARD_VERSION = 1;
  * engine the composed Worker attaches; a build carrying these would hand review data to every
  * visitor of every site built on it.
  */
-const DEVELOPMENT_ONLY = ["WH_DEV_FIXTURE_MARKER", "virtual:wh-review-content"];
+const DEVELOPMENT_ONLY = ["WH_DEV_FIXTURE_MARKER", "WH_DEV_PLATFORM_MARKER", "virtual:wh-dev-content"];
 
 /**
  * SITE-STANDARD rules 1 and 2: a front's pages, design/theme and site-wide code are its own
@@ -349,7 +349,7 @@ export async function packageFront(input: PackageFrontInput): Promise<PackagedFr
 	if (!modules["front/entry.mjs"]) throw new Error("front build has no front/entry.mjs: build front/ first");
 
 	const leaked = Object.entries(modules).flatMap(([name, source]) => DEVELOPMENT_ONLY.filter((needle) => source.includes(needle)).map((needle) => `${name}: ${needle}`));
-	if (leaked.length > 0) throw new Error(`front build contains a development content reader (${leaked.slice(0, 5).join(", ")}): build front/ in a production environment, without WH_REVIEW_SNAPSHOT`);
+	if (leaked.length > 0) throw new Error(`front build contains a development content reader (${leaked.slice(0, 5).join(", ")}): build front/ in a production environment, without WH_PLATFORM_CONTENT_URL`);
 
 	// Only builds that declare the code-pages site standard (or once SITE_STANDARD_REQUIRED is
 	// true, every build) are refused for CMS page/theme/code reads: sites that have not been

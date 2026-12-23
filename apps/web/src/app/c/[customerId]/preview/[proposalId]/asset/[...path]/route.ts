@@ -76,30 +76,22 @@ export async function GET(request: Request, { params }: { params: Promise<{ cust
     storedReview = await linkedReview(database, askedReviewId, {
       siteId: site.id,
       customerId,
-      ...(change.kind === "code"
-        ? { proposalId: change.id, identity: change.revision?.identity ?? null }
-        : { changeId: change.id }),
+      proposalId: change.id,
+      identity: change.revision?.identity ?? null,
     });
     if (!storedReview) return new Response("Not found", { status: 404 });
     if (storedReview.status === "superseded") return new Response("This review has been replaced by a newer change.", { status: 409 });
     if (storedReview.status === "failed") return new Response("This preview could not be prepared.", { status: 409 });
-    if (change.kind === "pending" && !storedReview.source?.identity) {
-      return new Response("This preview could not be prepared.", { status: 409 });
-    }
   } else {
     /* A reviewed revision's files are immutable, so a request with no review id cannot fall back
        to the newest row or to the proposal's revision identity. Legacy changes with no stored
        review keep their old route, including a legacy hosted site's "not prepared" answer. */
     const existing = await reviewRefForChange(database, site.id, {
-      ...(change.kind === "code"
-        ? { proposalId: change.id, identity: change.revision?.identity ?? null }
-        : { changeId: change.id }),
+      proposalId: change.id,
+      identity: change.revision?.identity ?? null,
     });
     if (existing) {
       return new Response("This review must be named exactly for its assets.", { status: 409 });
-    }
-    if (change.kind === "pending" && site.provider !== "wix" && site.code_repo) {
-      return new Response("This preview has not been prepared.", { status: 409 });
     }
   }
 

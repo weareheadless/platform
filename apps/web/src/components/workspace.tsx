@@ -32,11 +32,7 @@ import { isPaying, type Subscription } from "@/lib/billing";
 import { rollbackReleaseAction } from "@/app/c/[customerId]/preview/actions";
 import { preparePreviewAction } from "@/lib/sandbox-actions";
 import { PREPARING_PREVIEW_NOTICE } from "@/lib/change-view";
-import {
-  currentReviewForChange,
-  pendingPreviewProblem,
-  pendingReviewBlock,
-} from "@/lib/site-reviews";
+import { currentReviewForChange } from "@/lib/site-reviews";
 import {
   activePublishOperationForSite,
   latestPublishOperationFor,
@@ -150,30 +146,22 @@ export async function Workspace({
      It is public (it names bytes the review renders, not a credential) and it is in the frame URL
      and the iframe's key, so content that changed under an unchanged source identity gets its own
      document instead of the previous one from a browser cache. Read from the dashboard's own
-     review row, never from the workspace. A code proposal and a held content change are both
-     stored by their preview id (proposal_id or change_id), so either kind resolves its review. */
+     review row, never from the workspace. */
   const storedReview =
     chosen?.kind === "code"
       ? await currentReviewForChange(database, site.id, {
           proposalId: chosen.id,
           identity: chosen.proposal.revision?.identity ?? null,
         }).catch(() => null)
-      : chosen?.kind === "pending"
-        ? await currentReviewForChange(database, site.id, {
-            changeId: chosen.id,
-          }).catch(() => null)
-        : null;
+      : null;
   const operation = storedReview
     ? await latestPublishOperationForReview(database, storedReview.id).catch(
         () => null,
       )
     : chosen
-      ? await latestPublishOperationFor(
-          database,
-          chosen.kind === "pending"
-            ? { changeId: chosen.id }
-            : { proposalId: chosen.id },
-        ).catch(() => null)
+      ? await latestPublishOperationFor(database, {
+          proposalId: chosen.id,
+        }).catch(() => null)
       : null;
   const publishFailed = Boolean(
     storedReview?.status === "failed" &&
@@ -189,7 +177,6 @@ export async function Workspace({
   /* A stored review a newer freeze replaced is not shown as the site's current review: its window
      would be rejected by the frame with 409 and its press publishes nothing. Treat it as no active
      review (the live site stays) instead. A legacy change with no stored review row is unchanged. */
-  const hostedRepo = site.provider !== "wix" && Boolean(site.code_repo);
   const review = storedReview?.status === "superseded" ? null : chosen;
   const waitingForRevision =
     review?.kind === "code" &&
@@ -200,21 +187,8 @@ export async function Workspace({
     ) &&
     (review.proposal.revision?.state === "preparing" ||
       storedReview?.status === "preparing");
-  const approvalProblem = waitingForRevision
-    ? PREPARING_PREVIEW_NOTICE
-    : chosen?.kind === "pending"
-      ? pendingReviewBlock(
-          storedReview,
-          chosen.change,
-          hostedRepo,
-          publishFailed,
-        )
-      : null;
-  const previewProblem = waitingForRevision
-    ? PREPARING_PREVIEW_NOTICE
-    : chosen?.kind === "pending"
-      ? pendingPreviewProblem(storedReview, hostedRepo, publishFailed)
-      : null;
+  const approvalProblem = waitingForRevision ? PREPARING_PREVIEW_NOTICE : null;
+  const previewProblem = waitingForRevision ? PREPARING_PREVIEW_NOTICE : null;
   const operationBusy = Boolean(
     activeOperation ||
     (operation &&
@@ -225,9 +199,7 @@ export async function Workspace({
     (operation.status === "failed" || operation.status === "partial"),
   );
   const operationNotice = operationBusy
-    ? chosen?.kind === "pending"
-      ? "Publishing content now. The result will land here and in the conversation when it finishes."
-      : "Publishing now. The result will land here and in the conversation when it finishes."
+    ? "Publishing now. The result will land here and in the conversation when it finishes."
     : operationStopped && operation?.error
       ? operation.error
       : null;

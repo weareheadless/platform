@@ -176,10 +176,10 @@ describe("what the build said", () => {
       { status: 200, body: { sha: "merged-sha" } },
       { status: 204 },
     ];
-    const { freezeReview, claimReview, readReview } = await import("@/lib/site-reviews");
+    const { recordReview, claimReview, readReview } = await import("@/lib/site-reviews");
     const { readSiteById } = await import("@/lib/sites");
     const row = (await readSiteById(database, "site-a"))!;
-    const review = await freezeReview(database, row, { message: proposal.message, proposalId: "proposal-1", identity: "rev-1", author: "owner" });
+    const review = await recordReview(database, row, { message: proposal.message, proposalId: "proposal-1", identity: "rev-1", author: "owner" });
     expect(await claimReview(database, "site-a", review.id)).toBe(true);
     const { release } = await startRelease(database, site, proposal, "operator", review.id);
     expect(release?.reviewId).toBe(review.id);
@@ -190,7 +190,6 @@ describe("what the build said", () => {
     expect(settled.status).toBe("published");
     expect(settled.finished_at).not.toBeNull();
     expect(settled.error).toBeNull();
-    expect(settled.content_text).toBe(review.content_text);
   });
 
   it("settles the proposal's claimed review failed, with the build error, when the release fails", async () => {
@@ -200,10 +199,10 @@ describe("what the build said", () => {
       { status: 200, body: { sha: "merged-sha" } },
       { status: 204 },
     ];
-    const { freezeReview, claimReview, readReview } = await import("@/lib/site-reviews");
+    const { recordReview, claimReview, readReview } = await import("@/lib/site-reviews");
     const { readSiteById } = await import("@/lib/sites");
     const row = (await readSiteById(database, "site-a"))!;
-    const review = await freezeReview(database, row, { message: proposal.message, proposalId: "proposal-1", identity: "rev-1", author: "owner" });
+    const review = await recordReview(database, row, { message: proposal.message, proposalId: "proposal-1", identity: "rev-1", author: "owner" });
     expect(await claimReview(database, "site-a", review.id)).toBe(true);
     const { release } = await startRelease(database, site, proposal, "operator", review.id);
 
@@ -225,10 +224,10 @@ describe("what the build said", () => {
       { status: 200, body: { sha: "merged-sha" } },
       { status: 204 },
     ];
-    const { freezeReview, claimReview, readReview } = await import("@/lib/site-reviews");
+    const { recordReview, claimReview, readReview } = await import("@/lib/site-reviews");
     const { readSiteById } = await import("@/lib/sites");
     const row = (await readSiteById(database, "site-a"))!;
-    const claimed = await freezeReview(database, row, {
+    const claimed = await recordReview(database, row, {
       message: proposal.message,
       proposalId: "proposal-1",
       identity: "rev-1",
@@ -241,7 +240,7 @@ describe("what the build said", () => {
     expect(((await stored.first<{ review_id: string | null }>())?.review_id ?? null)).toBe(claimed.id);
 
     // A newer review for the same proposal id exists while the build runs.
-    const newer = await freezeReview(database, row, {
+    const newer = await recordReview(database, row, {
       message: proposal.message,
       proposalId: "proposal-1",
       identity: "rev-2",

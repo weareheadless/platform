@@ -2,7 +2,7 @@ import type Database from "better-sqlite3";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { recordWorkingCopy } from "@/lib/webmaster";
-import { pendingReviewBlock, sourceProvenanceProblem, type SiteReview } from "@/lib/site-reviews";
+import { mixedReviewProblem, type SiteReview } from "@/lib/site-reviews";
 import { prepareWorkspaceRevision, readCurrentPreparedRevision, readRevisionFiles, readRevisionSnapshot } from "@/lib/site-agent-api";
 import { readRevision } from "@/lib/preview-revision";
 import { seedTenant, testDatabase } from "./fixtures/fake-d1";
@@ -183,7 +183,7 @@ describe("a hosted code review's source provenance", () => {
     expect(warned).toHaveBeenCalled();
   });
 
-  it("refuses legacy mixed reviews and requires exact provenance for each separate kind", () => {
+  it("refuses a legacy review that combines code and content", () => {
     const baseReview: SiteReview = {
       id: "review-1",
       site_id: "site-a",
@@ -193,11 +193,6 @@ describe("a hosted code review's source provenance", () => {
       proposal_id: "proposal-1",
       change_id: "change-1",
       source: { identity: IDENTITY },
-      content_contract: "content-v1",
-      content_digest: "a".repeat(64),
-      content_text: "{}",
-      calls: [],
-      bases: { calls: [] },
       author: "owner",
       error: null,
       created_at: "2026-12-14T00:00:00Z",
@@ -205,26 +200,8 @@ describe("a hosted code review's source provenance", () => {
       finished_at: null,
       superseded_by: null,
     };
-    const change = { calls: [] } as never;
-    // A legacy review combining code and content is refused fail-closed, never approved.
-    expect(sourceProvenanceProblem(baseReview)).toContain("combines a code release and a content change");
-    expect(pendingReviewBlock(baseReview, change, true)).toContain("no longer supported");
-
-    // A code review needs its base commit; it no longer needs a content tree.
-    const codeWithoutBase: SiteReview = { ...baseReview, change_id: null };
-    expect(sourceProvenanceProblem(codeWithoutBase)).toContain("exact source commit");
-    expect(pendingReviewBlock(codeWithoutBase, change, true)).toContain("cannot be approved");
-
-    const codeExact: SiteReview = { ...codeWithoutBase, source: { identity: IDENTITY, base_commit: BASE } };
-    expect(sourceProvenanceProblem(codeExact)).toBeNull();
-
-    // A content review keeps its frozen content and only needs the source identity.
-    const contentOnly: SiteReview = { ...baseReview, proposal_id: null, change_id: "change-only", source: { identity: IDENTITY } };
-    expect(sourceProvenanceProblem(contentOnly)).toBeNull();
-    expect(pendingReviewBlock(contentOnly, change, true)).toBeNull();
-
-    const contentWithoutIdentity: SiteReview = { ...contentOnly, source: {} };
-    expect(sourceProvenanceProblem(contentWithoutIdentity)).toContain("exact source revision");
+    expect(mixedReviewProblem(baseReview)).toContain("combines a code release and a content change");
+    expect(mixedReviewProblem({ ...baseReview, change_id: null })).toBeNull();
   });
 });
 

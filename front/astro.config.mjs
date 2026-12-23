@@ -164,8 +164,8 @@ export default defineConfig({
 		buildDeclarations(),
 		// The front's own static pages, when its repository declares front-routes.json.
 		frontRoutes(),
-		// Development only: answers the content contract from the workspace's review snapshot
-		// (WH_REVIEW_SNAPSHOT). A no-op unless `astro dev`, so no build contains a reader.
+		// Development only: answers the content contract from the platform content route
+		// (WH_PLATFORM_CONTENT_URL). A no-op unless `astro dev`, so no build contains a reader.
 		devContent(contentContract),
 		icon({
 			// Only ship the Phosphor icons actually referenced in templates,

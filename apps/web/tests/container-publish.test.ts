@@ -24,7 +24,6 @@ import {
 } from "@/lib/publish-grants";
 import { applyContainerPublishResult } from "@/lib/publish-result";
 import { activePublishOperationForSite, createPublishOperation, latestPublishOperationForSite } from "@/lib/publish-operations";
-import { createPending, readPending } from "@/lib/site-pending";
 import { WIX_CLI_KIND, WIX_CLI_PROVIDER } from "@/lib/wix-cli-api-key";
 import type { SiteRow } from "@/lib/sites";
 import { seedTenant, testDatabase } from "./fixtures/fake-d1";
@@ -1034,21 +1033,6 @@ describe("rollback recovery and boundaries in the container", () => {
   it("leaves CMS content untouched across a rollback and its result", async () => {
     const fixture = await rollbackWorld();
     const server = rollbackServer(fixture);
-    const pending = await createPending(
-      fixture.database,
-      site,
-      "Change the words.",
-      [
-        {
-          tool: "publish_draft",
-          args: { collection: "pages", id: "pg_home", title: "Home" },
-          swaps: [],
-          expect: { live_revision: "live-1", draft_revision: "draft-1" },
-        },
-      ],
-      "webmaster",
-    );
-    const before = await readPending(fixture.database, pending.id);
     const target = (await readRelease(fixture.database, "rel-live"))!;
     const first = await rollbackRelease(fixture.database, site, target, "owner");
     expect(first.error).toBeNull();
@@ -1059,7 +1043,6 @@ describe("rollback recovery and boundaries in the container", () => {
       url: "https://www.fixture.test/older",
       pushed: true,
     });
-    expect(await readPending(fixture.database, pending.id)).toEqual(before);
     expect(fixture.sqlite.prepare("SELECT COUNT(*) AS n FROM site_publishes").get()).toMatchObject({ n: 0 });
     expect(server.commits).toBe(1);
     expect(server.publishes).toBe(1);

@@ -141,7 +141,7 @@ afterEach(() => {
 
 async function heldReview(options: { staged?: { sha: string; tree: string; revision?: string }; reviewTree?: string } = {}) {
   const { createProposal, markStaged } = await import("@/lib/code-proposals");
-  const { freezeReview } = await import("@/lib/site-reviews");
+  const { recordReview } = await import("@/lib/site-reviews");
   const proposal = await createProposal(state.database, {
     site_id: "site-a",
     customer_id: "tenant-a",
@@ -175,18 +175,13 @@ async function heldReview(options: { staged?: { sha: string; tree: string; revis
     state.stageBodies = [];
   }
   const site = { id: "site-a", customer_id: "tenant-a", provider: "emdash", hosting: "platform", code_repo: "owner/site" } as never;
-  const review = await freezeReview(state.database, site, {
+  const review = await recordReview(state.database, site, {
     message: proposal.message,
     proposalId: proposal.id,
     identity: IDENTITY,
     baseCommit: BASE,
     tree: options.reviewTree ?? TREE,
     author: "operator",
-    content: {
-      contract: "content-v1",
-      digest: "",
-      body: { settings: { title: "Astrid Rincón" }, menus: {}, entries: {} },
-    },
   });
   return { proposal, review };
 }
@@ -277,12 +272,11 @@ describe("a held review's frame", () => {
     expect(state.kvPuts).toHaveLength(2);
     expect(state.kvPuts.every((put) => put.ttl === 1800)).toBe(true);
     expect(answer.headers.get("x-preview-revision")).toBe(IDENTITY);
-    expect(answer.headers.get("x-preview-content")).toBeNull();
 
     expect(state.previewStatus).toBe(200);
     expect(state.prepareBodies).toEqual([]);
     expect(state.stageBodies).toEqual([{ commit: SHA, tree: TREE, retry: false }]);
-    expect(state.calls.filter((call) => call.includes("/review-content") || call.includes("/live"))).toEqual([]);
+    expect(state.calls.filter((call) => call.includes("/live"))).toEqual([]);
   }, 20_000);
 
   it("refreshes and reuses the same label on the next frame load", async () => {
@@ -300,7 +294,6 @@ describe("a held review's frame", () => {
     // The second draw asks for the staged build again (a no-op once built): content is live.
     expect(state.prepareBodies).toEqual([]);
     expect(state.stageBodies).toHaveLength(2);
-    expect(state.calls.filter((call) => call.includes("/review-content"))).toEqual([]);
   });
 
   it("wakes a sleeping workspace and shows the starting document instead of failing the review", async () => {
@@ -365,7 +358,7 @@ describe("a held review's frame", () => {
   it("draws a workspace revision by its content hash from the staged commit's review host", async () => {
     const contentIdentity = "rev-1b94c75ac088f843";
     const { createProposal, markStaged } = await import("@/lib/code-proposals");
-    const { freezeReview } = await import("@/lib/site-reviews");
+    const { recordReview } = await import("@/lib/site-reviews");
     const proposal = await createProposal(state.database, {
       site_id: "site-a",
       customer_id: "tenant-a",
@@ -395,7 +388,7 @@ describe("a held review's frame", () => {
     });
     state.calls = [];
     state.stageBodies = [];
-    const review = await freezeReview(
+    const review = await recordReview(
       state.database,
       { id: "site-a", customer_id: "tenant-a", provider: "emdash", hosting: "platform", code_repo: "owner/site" } as never,
       {
@@ -405,11 +398,6 @@ describe("a held review's frame", () => {
         baseCommit: BASE,
         tree: TREE,
         author: "owner",
-        content: {
-          contract: "content-v1",
-          digest: "",
-          body: { settings: { title: "Astrid Rincón" }, menus: {}, entries: {} },
-        },
       },
     );
     const answer = await frame(proposal.id, review.id);
@@ -421,6 +409,6 @@ describe("a held review's frame", () => {
     expect(state.kv.get(`review-host:${review.id}`)).toBe(label);
     expect(answer.headers.get("x-preview-revision")).toBe(contentIdentity);
     expect(state.stageBodies).toEqual([{ commit: SHA, tree: TREE, retry: false }]);
-    expect(state.calls.filter((call) => call.includes("/review-content") || call.includes("/live"))).toEqual([]);
+    expect(state.calls.filter((call) => call.includes("/live"))).toEqual([]);
   });
 });

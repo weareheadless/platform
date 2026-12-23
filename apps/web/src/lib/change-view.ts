@@ -1,21 +1,18 @@
 /**
- * One shape for every change the owner is shown: a code proposal or a content change waiting for
- * approval. They come from different tables and mean different things, but the page that draws
- * one and the frame that shows it should not care which.
+ * The one shape of a change the owner is shown: a code proposal and its prepared revision.
  */
 import type { D1Database } from "./d1";
 
 import { readProposal, releaseBranch } from "./code-proposals";
-import { pendingSketch, readPending, type PendingChange } from "./site-pending";
 import type { PreviewPatch } from "./code-preview";
 import type { PreviewRevision } from "./preview-revision";
-import { currentReviewForChange, mixedReviewProblem, pendingPreviewProblem, pendingReviewBlock, type SiteReview } from "./site-reviews";
+import { currentReviewForChange, mixedReviewProblem, type SiteReview } from "./site-reviews";
 import { releaseOfProposal } from "./site-release";
 import { readSiteById, type SiteRow } from "./sites";
 
 export type ShownChange = {
   id: string;
-  kind: "code" | "pending";
+  kind: "code";
   customerId: string;
   /**
    * The site this change belongs to. A customer can have several sites, and the change is the one
@@ -51,56 +48,13 @@ export type ShownChange = {
   /** code: the exact staged commit and tree, when this change was committed to a branch. */
   stagedSha: string | null;
   stagedTree: string | null;
-  /** pending: one row per field the change would set, with what it holds now. */
-  edits: { label: string; before: string; after: string }[];
   /** Why approval must be refused as shown, or null when approval can be offered. */
   approvalProblem: string | null;
   /** Why the preview cannot be drawn at all (missing/failed/replaced), or null. */
   previewProblem: string | null;
 };
 
-const text = (value: unknown): string => (value === undefined || value === null ? "" : typeof value === "string" ? value : JSON.stringify(value));
-
 export const PREPARING_PREVIEW_NOTICE = "Preparing the preview…";
-
-function editsForCalls(calls: PendingChange["calls"]): ShownChange["edits"] {
-  const edits: ShownChange["edits"] = [];
-  for (const call of calls) {
-    const collection = String(call.args.collection ?? "");
-    if (call.tool === "content_update") {
-      const data = (call.args.data ?? {}) as Record<string, unknown>;
-      for (const [field, after] of Object.entries(data)) {
-        edits.push({ label: `${collection} · ${field}`, before: text(call.expect?.[field]), after: text(after) });
-      }
-    } else if (call.tool === "content_create") {
-      const data = (call.args.data ?? {}) as Record<string, unknown>;
-      for (const [field, after] of Object.entries(data)) {
-        edits.push({ label: `${collection} · new item · ${field}`, before: "", after: text(after) });
-      }
-    } else if (call.tool === "publish_draft") {
-      // A site we host: the draft already holds the change, so it is listed as the words it sets.
-      edits.push(...(call.edits ?? [{ label: collection, before: "the page as it is now", after: "the page with your change" }]));
-    } else if (call.tool === "menu_set_items" || call.tool === "menu_update") {
-      // A held menu write names the menu and each item the owner would gain, lose or rename.
-      edits.push(
-        ...(call.edits ?? [
-          {
-            label: `Menu ${String(call.args.name ?? "")}`,
-            before: "the menu as it is now",
-            after: "the menu with your change",
-          },
-        ]),
-      );
-    } else {
-      edits.push({
-        label: collection,
-        before: call.tool === "content_unpublish" ? "Published" : "Not published",
-        after: call.tool === "content_unpublish" ? "Not published" : "Published",
-      });
-    }
-  }
-  return edits;
-}
 
 export async function readChange(
   database: D1Database,
@@ -145,62 +99,10 @@ export async function readChange(
       stagedRevision: proposal.staged?.revision ?? null,
       stagedSha: proposal.staged?.sha ?? null,
       stagedTree: proposal.staged?.tree ?? null,
-      edits: [],
       approvalProblem: storedReview && mixedReviewProblem(storedReview) ? mixedReviewProblem(storedReview) : waitingForRevision ? PREPARING_PREVIEW_NOTICE : null,
       previewProblem: storedReview && mixedReviewProblem(storedReview) ? mixedReviewProblem(storedReview) : waitingForRevision ? PREPARING_PREVIEW_NOTICE : null,
     };
   }
 
-  const pending = await readPending(database, id).catch(() => null);
-  if (!pending) return null;
-  const edits = editsForCalls(pending.calls);
-  const site = await readSiteById(database, pending.site_id).catch(() => null);
-  const hostedRepo = Boolean(site && site.provider !== "wix" && site.code_repo);
-  const stored = review ?? null;
-  /* Imported only when needed: change-view is read by modules that publish-operations itself
-     imports, so a top-level import here would close a cycle. */
-  const operation =
-    stored && stored.status === "failed"
-      ? await import("./publish-operations")
-          .then(({ latestPublishOperationForReview }) => latestPublishOperationForReview(database, stored.id))
-          .catch(() => null)
-      : null;
-  const publishFailed = Boolean(operation && (operation.status === "failed" || operation.status === "partial"));
-  /* A content change is content, never a prepared source revision or a frozen preview. Its review
-     row records the held change for approval; the preview is the old labelled sketch over the live
-     page, and there is no revision for the review host to draw. A superseded review, or a preview
-     that could not be prepared, is not drawn; a review whose publish failed is still shown with the
-     error. */
-  const drawableReview = Boolean(stored && stored.status !== "superseded" && (stored.status !== "failed" || publishFailed));
-  /* A change that was applied is live: its page shows the result, never a preview refusal,
-     even if its review has since been pruned. Other states keep their existing gate. */
-  const applied = pending.status === "applied";
-  const approvalProblem = applied ? null : pendingReviewBlock(stored, pending, hostedRepo, publishFailed);
-  const previewProblem = applied
-    ? null
-    : stored
-      ? drawableReview
-        ? null
-        : pendingPreviewProblem(stored, hostedRepo, publishFailed)
-      : pendingPreviewProblem(null, hostedRepo);
-  return {
-    id: pending.id,
-    kind: "pending",
-    customerId: pending.customer_id,
-    siteId: pending.site_id,
-    title: pending.message,
-    preview: pendingSketch(pending),
-    revision: null,
-    status: pending.status,
-    files: [],
-    url: null,
-    pullRequest: false,
-    staged: true,
-    stagedRevision: null,
-    stagedSha: null,
-    stagedTree: null,
-    edits,
-    approvalProblem,
-    previewProblem,
-  };
+  return null;
 }

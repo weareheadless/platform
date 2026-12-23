@@ -227,12 +227,11 @@ describe("the platform development content reader", () => {
 		]);
 	});
 
-	it("wins over a review snapshot and needs a site id and repository", () => {
+	it("needs a site id and repository", () => {
 		const values = {
 			WH_PLATFORM_CONTENT_URL: "http://platform.internal/api/internal/site-content",
 			WH_PLATFORM_SITE_ID: "site-1",
 			WH_PLATFORM_SITE_REPO: "weareheadless/site-1-site",
-			WH_REVIEW_SNAPSHOT: "/nonexistent/snapshot.json",
 		};
 		const previous = Object.fromEntries(Object.keys(values).map((key) => [key, process.env[key]]));
 		Object.assign(process.env, values);
@@ -246,20 +245,19 @@ describe("the platform development content reader", () => {
 				},
 				logger: { info() {} },
 			});
-			return config.vite.plugins.find((entry) => entry.name === "wh-dev-content:virtual").load("\0virtual:wh-review-content");
+			return config.vite.plugins.find((entry) => entry.name === "wh-dev-content:virtual").load("\0virtual:wh-dev-content");
 		};
 		try {
 			const loaded = load();
 			assert.match(loaded, /WH_DEV_PLATFORM_MARKER/);
 			assert.match(loaded, /site-1/);
-			assert.doesNotMatch(loaded, /snapshot\.json/);
 
 			delete process.env.WH_PLATFORM_SITE_ID;
 			assert.match(load(), /WH_PLATFORM_SITE_ID/);
 
 			delete process.env.WH_PLATFORM_CONTENT_URL;
 			assert.doesNotMatch(load(), /WH_DEV_PLATFORM_MARKER/);
-			assert.match(load(), /snapshot\.json/);
+			assert.match(load(), /WH_PLATFORM_CONTENT_URL/);
 		} finally {
 			for (const [key, value] of Object.entries(previous)) {
 				if (value === undefined) delete process.env[key];

@@ -14,7 +14,7 @@
  *      must be stored complete and compatible, --engine-a must have empty.sql, and neither
  *      proof site may already exist. Refusals happen before any Cloudflare write.
  *   3. Creates the disposable site and a control disposable site with engine-a + front-a
- *      through `createSite` (the same path as create-site.mjs / proof-parity.mjs).
+ *      through `createSite` (the same path as create-site.mjs).
  *   4. Seeds standard CMS data and media sentinels through each site's own authenticated API: a
  *      published product with a fixed text token and an uploaded fixed PNG. Records ids and
  *      SHA-256 digests. Pages, theme and menus are code in the standard front template.

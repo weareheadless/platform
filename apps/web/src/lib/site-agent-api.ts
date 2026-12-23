@@ -230,37 +230,10 @@ export async function readRevisionFiles(agent: SiteAgent, identity: string): Pro
   };
 }
 
-/**
- * What content one prepared revision has, without freezing any: whether the workspace holds a
- * snapshot for it at all, and what that snapshot hashes to.
- *
- * The runtime answers 404 for both of its "nothing to show" cases — a revision it prepared but has
- * no content for yet, and an identity it does not know because it is still being prepared. They are
- * one answer here on purpose: nothing is frozen for this identity, so the caller's next step is the
- * same one. Any other refusal is an answer that cannot be read, and is thrown in one sentence
- * rather than mistaken for a missing freeze (which would rebuild a review that already exists).
- */
-export async function readReviewContent(
-  agent: SiteAgent,
-  identity: string,
-): Promise<{ digest: string | null; bytes: number } | null> {
-  const answered = await call(`${agent.baseUrl}/revision/${encodeURIComponent(identity)}/review-content`, agent.token, {
-    timeout: 20_000,
-  });
-  if (answered.status === 404) return null;
-  if (!answered.ok) {
-    throw new SiteAgentError(`the workspace could not say what content revision ${identity} has (${answered.status})`);
-  }
-  const body = (await answered.json().catch(() => null)) as { digest?: unknown; bytes?: unknown } | null;
-  const digest = typeof body?.digest === "string" && body.digest ? body.digest : null;
-  const bytes = Number(body?.bytes);
-  return { digest, bytes: Number.isFinite(bytes) && bytes > 0 ? bytes : 0 };
-}
-
 export class SiteAgentError extends Error {}
 
 /** One call to the site's workspace, with the runtime's own bearer credential: the shape every
- *  route here uses, shared by the routes that live beside this file (review content). */
+ *  route here uses, shared by the routes that live beside this file. */
 export async function workspaceCall(
   url: string,
   token: string,
@@ -496,12 +469,12 @@ export type PreparedRevision = {
  *  The page does this when it finds a change whose revision is not on the workspace yet — the
  *  container may have been replaced since the change was made. `prepare` is idempotent by content,
  *  so a second ask is the same revision, and a failed one is reported by the state the page polls.
- *  The identity is the workspace's own name for what it built: the review's content is frozen
- *  against it (lib/review-content.ts), so it is returned rather than ignored. The base commit and
+ *  The identity is the workspace's own name for what it built: the code review is recorded
+ *  against it, so it is returned rather than ignored. The base commit and
  *  exact source tree are read only when the workspace states them; neither is inferred from the
  *  other. */
 export async function prepareWorkspaceRevision(agent: SiteAgent): Promise<PreparedRevision | null> {
-  const answered = await call(`${agent.baseUrl}/prepare`, agent.token, { method: "POST", body: { serve: true }, timeout: 90_000 }).catch(
+  const answered = await call(`${agent.baseUrl}/prepare`, agent.token, { method: "POST", body: {}, timeout: 90_000 }).catch(
     () => null,
   );
   if (!answered?.ok) return null;

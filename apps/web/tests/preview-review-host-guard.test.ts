@@ -18,10 +18,7 @@ describe("preview content is live only", () => {
     const frame = source("../src/app/c/[customerId]/preview/[proposalId]/frame/route.ts");
     expect(frame).toContain("/review-stage");
     expect(frame).not.toContain("/prepare");
-    expect(frame).not.toMatch(/review-content|restoreReviewContent|content_digest|x-preview-content|live-front/);
-
-    const actions = source("../src/lib/sandbox-actions.ts");
-    expect(actions).not.toMatch(/review-content|restoreReviewContent|readReviewContent/);
+    expect(frame).not.toMatch(/content_digest|live-front/);
 
     const view = source("../src/lib/change-view.ts");
     expect(view).not.toMatch(/content_text|content_digest/);
@@ -30,20 +27,20 @@ describe("preview content is live only", () => {
     expect(page).not.toMatch(/contentDigest|content_digest|&c=/);
 
     const frameRoute = source("../src/components/site-frame.tsx");
-    expect(frameRoute).not.toMatch(/content_digest|preview-content/);
+    expect(frameRoute).not.toMatch(/content_digest/);
   });
 
   it("the content route answers from the live EmDash reads for both contracts", () => {
     const route = source("../src/app/api/internal/site-content/route.ts");
     expect(route).toContain("answerSiteContent");
     expect(route).toContain("body.contract");
-    expect(route).not.toMatch(/content_text|content_digest|review-content/);
+    expect(route).not.toMatch(/content_text|content_digest/);
 
     const lib = source("../src/lib/site-content.ts");
     expect(lib).toContain("content-v1");
     expect(lib).toContain("content-v2");
     expect(lib).toContain("siteApi");
-    expect(lib).not.toMatch(/content_text|content_digest|restoreReviewContent|writeReview|x-preview-content/);
+    expect(lib).not.toMatch(/content_text|content_digest|writeReview/);
   });
 
   it("the preview docs and dev transport describe one staged-build input over live content", () => {

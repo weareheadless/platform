@@ -27,7 +27,7 @@ import { runMediaAnalysisJob } from "./media-analysis";
 import { claimFirstBuild, readSiteById, runSiteCreation } from "./sites";
 import type { D1Database } from "./d1";
 import { runIngestBatchJob, runIngestMediaJob, type IngestJob } from "./ingest/runner";
-import { collectChatTurn, firstBuildTurn, resumeProposalReviewFreeze, runChatTurn, setProgress, type ChatFollowUp } from "./webmaster";
+import { collectChatTurn, firstBuildTurn, resumeProposalReviewRecord, runChatTurn, setProgress, type ChatFollowUp } from "./webmaster";
 
 export type SiteJob =
   | { kind: "site-create"; siteId: string }
@@ -48,8 +48,8 @@ export type SiteJob =
   | { kind: "release-watch"; siteId: string; releaseId: string; proposalId: string }
   /** One durable publish operation: CMS writes and/or a code release under one approval. */
   | { kind: "publish-review"; siteId: string; operationId: string }
-  /** A workspace revision was still preparing; freeze its review once it is prepared or the bound is spent. */
-  | { kind: "review-freeze"; siteId: string; proposalId: string; identity: string; attempt: number }
+  /** A workspace revision was still preparing; record its code review once it is prepared or the bound is spent. */
+  | { kind: "review-record"; siteId: string; proposalId: string; identity: string; attempt: number }
   /** Run the due tenant provisioning steps for one customer (CrawlSEO project/site). */
   | { kind: "tenant-provision"; customerId: string }
   | { kind: "media-analysis"; siteId: string; mediaId: string }
@@ -103,7 +103,7 @@ export function isSiteJobMessage(body: unknown): body is SiteJob {
   if (value.kind === "publish-review") {
     return typeof value.operationId === "string" && Boolean(value.operationId);
   }
-  if (value.kind === "review-freeze") {
+  if (value.kind === "review-record") {
     return (
       typeof value.proposalId === "string" &&
       Boolean(value.proposalId) &&
@@ -346,8 +346,8 @@ export async function runSiteJob(job: SiteJob, options: { inline?: boolean; data
     await watchRelease(database, site.id, job.releaseId, job.proposalId, options.inline ? 0 : 10 * 60_000);
     return;
   }
-  if (job.kind === "review-freeze") {
-    await resumeProposalReviewFreeze(database, site, job.proposalId, job.identity, job.attempt);
+  if (job.kind === "review-record") {
+    await resumeProposalReviewRecord(database, site, job.proposalId, job.identity, job.attempt);
     return;
   }
   if (job.kind === "chat-turn") {

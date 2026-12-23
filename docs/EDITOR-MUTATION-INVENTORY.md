@@ -36,6 +36,15 @@ too: `content_create`/`content_update` write a Draft Items draft through the
 (`wix-drafts-only.test.ts`). An older held Wix row is refused on approval rather than
 replayed; none existed when this landed.
 
+S10 status (22 December 2026; supersedes section E's entries 15–18 and every "held row"
+destination): content is no longer held for approval anywhere. `applyPending`,
+`withdrawPending`, `approvePendingAction`, `discardPendingAction`, the review freeze and
+the `pending_changes` readers are gone, and a publish operation that names a content
+change is refused with "Content changes are no longer held for approval, so nothing was
+applied." (`publish-operations.test.ts`). Rows already in `pending_changes` stay in D1 and
+are inert. A code review is the staged commit built on the review host over the live CMS,
+published by the press (entry 12).
+
 ## How to read an entry
 
 Each entry states the **trigger** (who or what starts it), the **write** (file:line),
@@ -188,8 +197,8 @@ A chat turn on a site that has a workspace does not go through this section at a
 - **Lands on** — proposal (a prepared revision and a preview), no live change.
 - **Gate** — a release needs a staged branch: `startRelease` refuses a proposal with no
   branch (`lib/site-release.ts:266-272`).
-- **Test** — `turn-review-content.test.ts`, "freezes exactly the identity the turn left
-  prepared"; `site-review.test.ts`, "offers no press for a proposal that has no revision
+- **Test** — `review-record-preparing.test.tsx`, "records one ready review once prepared";
+  `site-review.test.ts`, "offers no press for a proposal that has no revision
   to publish".
 
 ### 11. The collecting job's write

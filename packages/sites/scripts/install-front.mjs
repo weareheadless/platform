@@ -47,7 +47,7 @@ const isMain = (() => {
 
 /* `provision.ts` uses TypeScript parameter properties, which Node's strip-only mode refuses. A
    re-exec once with the transform keeps this `node install-front.mjs` for the workflow and for a
-   person, as proof-parity.mjs already does. Only as the entry point: a test that imports this
+   person. Only as the entry point: a test that imports this
    module gets its TypeScript from vitest. */
 if (isMain && !process.execArgv.includes("--experimental-transform-types")) {
 	const child = spawnSync(process.execPath, ["--experimental-transform-types", SELF, ...process.argv.slice(2)], {

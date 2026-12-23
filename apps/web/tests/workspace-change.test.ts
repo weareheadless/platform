@@ -22,10 +22,6 @@ const LIVE = `<!doctype html><html><head><link rel="stylesheet" href="/_astro/si
 beforeEach(async () => {
   process.env.SESSION_SECRET = "test-secret";
   vi.stubGlobal("fetch", async () => new Response(LIVE, { status: 200 }));
-  /* A recording that carries a revision also freezes that revision's content, and these fixtures
-     have no workspace to freeze it in. That report is `tests/turn-review-content.test.ts`'s subject;
-     here it is only noise on a suite about the row. */
-  vi.spyOn(console, "error").mockImplementation(() => {});
   const { seedTenant, testDatabase } = await import("./fixtures/fake-d1");
   const { database, sqlite } = testDatabase();
   seedTenant(sqlite, "tenant-a");
@@ -157,13 +153,21 @@ describe("recording what a turn left behind", () => {
 
     const { frameToken } = await import("@/lib/preview-frame-token");
     const { GET } = await import("@/app/c/[customerId]/preview/[proposalId]/frame/route");
-    const token = await frameToken("tenant-a", row.id);
-    const answer = await GET(new Request(`https://app.test/c/tenant-a/preview/${row.id}/frame?k=${token}`), {
+    const review = (await all<{ id: string }>(state.database.prepare("SELECT id FROM site_reviews WHERE proposal_id = ?1").bind(row.id)))[0]!;
+    expect(review).toBeTruthy();
+
+    // Unnamed, the recorded review is not chosen silently.
+    const unnamed = await GET(new Request(`https://app.test/c/tenant-a/preview/${row.id}/frame?k=${await frameToken("tenant-a", row.id)}`), {
       params: Promise.resolve({ customerId: "tenant-a", proposalId: row.id }),
     });
-    // No sketch to draw and the workspace unreachable: the frame says the change cannot be drawn
-    // rather than serving the live page under a Preview flag.
-    expect(answer.status).toBe(200);
-    expect(await answer.text()).toContain("cannot be drawn");
+    expect(unnamed.status).toBe(409);
+
+    // Named, a review with no staged build fails closed rather than serving the live page.
+    const token = await frameToken("tenant-a", row.id, review.id);
+    const answer = await GET(new Request(`https://app.test/c/tenant-a/preview/${row.id}/frame?k=${token}&r=${review.id}`), {
+      params: Promise.resolve({ customerId: "tenant-a", proposalId: row.id }),
+    });
+    expect(answer.status).toBe(409);
+    expect(await answer.text()).toContain("no staged build");
   });
 });

@@ -68,7 +68,7 @@ afterEach(() => {
 
 async function staged(input: { sha?: string; tree?: string; staged?: boolean } = {}) {
   const { createProposal, markStaged } = await import("@/lib/code-proposals");
-  const { freezeReview } = await import("@/lib/site-reviews");
+  const { recordReview } = await import("@/lib/site-reviews");
   const proposal = await createProposal(state.database, {
     site_id: "site-a",
     customer_id: "tenant-a",
@@ -89,7 +89,7 @@ async function staged(input: { sha?: string; tree?: string; staged?: boolean } =
       tree: input.tree ?? TREE,
     });
   }
-  const review = await freezeReview(
+  const review = await recordReview(
     state.database,
     { id: "site-a", customer_id: "tenant-a", provider: "emdash", hosting: "platform", code_repo: "owner/site" } as never,
     {
@@ -99,7 +99,6 @@ async function staged(input: { sha?: string; tree?: string; staged?: boolean } =
       baseCommit: BASE,
       tree: TREE,
       author: "owner",
-      content: { contract: "content-v1", digest: "", body: { settings: {}, menus: {}, entries: {} } },
     },
   );
   return { proposal, review };

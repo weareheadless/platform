@@ -1,10 +1,8 @@
 import type Database from "better-sqlite3";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import type { DraftGateway, DraftView } from "@/lib/site-pending";
-
 /**
- * Step 5 hardening: the publish runner's lease is a fence, duplicate deliveries are rescheduled
+ * The publish runner's lease is a fence, duplicate deliveries are rescheduled
  * instead of acked away, the operation stays active until its release is terminal, a failed
  * watcher enqueue is recoverable, and claimed reviews must match the operation.
  */
@@ -17,6 +15,7 @@ const state = vi.hoisted(() => ({
   snapshotCalls: 0,
   fetchCalls: [] as { url: string; method: string; body: unknown }[],
   answers: [] as { status: number; body?: unknown }[],
+  beforeFetch: null as null | ((url: string) => void),
 }));
 
 vi.mock("@/lib/db", async (importOriginal) => ({
@@ -68,13 +67,10 @@ const {
   runPublishOperation,
 } = await import("@/lib/publish-operations");
 const { runSiteJob } = await import("@/lib/site-jobs");
-const { freezeReview, claimReview, readReview } = await import("@/lib/site-reviews");
-const { createPending, readPending } = await import("@/lib/site-pending");
+const { recordReview, claimReview, readReview } = await import("@/lib/site-reviews");
 const { createProposal } = await import("@/lib/code-proposals");
 const { readSiteById } = await import("@/lib/sites");
 const { latestRelease, refreshRelease, releaseForReview } = await import("@/lib/site-release");
-
-type SiteRow = Parameters<typeof createPending>[1];
 
 function answer(status: number, body?: unknown): Response {
   return new Response(body === undefined ? null : JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
@@ -92,50 +88,9 @@ function makeWorld(provider = "wix", codeRepo: string | null = null) {
   state.snapshotCalls = 0;
   state.fetchCalls = [];
   state.answers = [];
+  state.beforeFetch = null;
   state.env = {};
   return { database, sqlite };
-}
-
-const contentBody = { contract: "content-v1" as const, digest: "", body: { settings: { title: "Fixture" }, menus: {}, entries: {} } };
-
-async function freezeContentReview(
-  database: import("@/lib/d1").D1Database,
-  site: SiteRow,
-  pending: { id: string; message: string; calls: unknown[] },
-  identity = "rev-1111222233334444",
-) {
-  return freezeReview(database, site, {
-    message: pending.message,
-    changeId: pending.id,
-    identity,
-    author: "owner",
-    calls: pending.calls,
-    content: contentBody,
-  });
-}
-
-function fakeDrafts(entries: Record<string, { liveRevision: string | null; draftRevision: string | null; live: Record<string, unknown> | null }>) {
-  const gateway: DraftGateway = {
-    view: async (_database, _site, collection, id): Promise<DraftView> => {
-      const entry = entries[`${collection}/${id}`];
-      if (!entry) throw new Error("that entry could not be read");
-      return {
-        live: entry.live,
-        draft: { title: "Draft" },
-        liveRevision: entry.liveRevision,
-        draftRevision: entry.draftRevision,
-        rev: `rev:${entry.liveRevision ?? "none"}:${entry.draftRevision ?? "none"}`,
-        title: "Draft",
-      };
-    },
-    publish: async (_database, _site, collection, id) => {
-      const entry = entries[`${collection}/${id}`]!;
-      entry.liveRevision = entry.draftRevision;
-      entry.draftRevision = null;
-    },
-    discard: async () => undefined,
-  };
-  return gateway;
 }
 
 function proposalInput(overrides: Partial<Parameters<typeof createProposal>[1]> = {}) {
@@ -153,15 +108,6 @@ function proposalInput(overrides: Partial<Parameters<typeof createProposal>[1]> 
   };
 }
 
-function contentCall(id = "row-1") {
-  return {
-    tool: "content_update" as const,
-    args: { collection: "SiteText", id, data: { en: "Alpha changed" } },
-    swaps: [],
-    expect: { en: "Alpha" },
-  };
-}
-
 const isoAfter = (ms: number) => new Date(ms).toISOString().replace(/\.\d{3}Z$/, "Z");
 
 beforeEach(() => {
@@ -170,6 +116,7 @@ beforeEach(() => {
     "fetch",
     vi.fn(async (input: string | URL | Request, init?: RequestInit) => {
       const url = String(input);
+      state.beforeFetch?.(url);
       state.fetchCalls.push({ url, method: init?.method ?? "GET", body: init?.body ? JSON.parse(String(init.body)) : null });
       const next = state.answers.shift();
       if (!next) throw new Error(`unexpected request: ${url}`);
@@ -187,11 +134,10 @@ async function codeWorld() {
   const { database } = makeWorld("wix", "owner/site");
   const site = (await readSiteById(database, "site-a"))!;
   const proposal = await createProposal(database, proposalInput());
-  const review = await freezeReview(database, site, {
+  const review = await recordReview(database, site, {
     message: proposal.message,
     proposalId: proposal.id,
     author: "owner",
-    content: contentBody,
   });
   expect(await claimReview(database, "site-a", review.id)).toBe(true);
   const operation = await createPublishOperation(database, site, { reviewId: review.id, proposalId: proposal.id, requestedBy: "owner" });
@@ -205,94 +151,23 @@ async function codeWorld() {
 
 describe("runner lease fencing", () => {
   it("rejects and fences a runner whose token was replaced during an external write", async () => {
-    const { database } = makeWorld("emdash");
-    const site = (await readSiteById(database, "site-a"))!;
-    const pending = await createPending(
-      database,
-      site,
-      "Publish the draft.",
-      [
-        {
-          tool: "publish_draft",
-          args: { collection: "pages", id: "pg_home", title: "Home" },
-          swaps: [],
-          expect: { live_revision: "live-1", draft_revision: "draft-1" },
-        },
-      ],
-      "webmaster",
-    );
-    const review = await freezeContentReview(database, site, pending);
-    expect(await claimReview(database, "site-a", review.id)).toBe(true);
-    const operation = await createPublishOperation(database, site, { reviewId: review.id, changeId: pending.id, requestedBy: "owner" });
-    const opId = operation.operation!.id;
-    const draft = { liveRevision: "live-1", draftRevision: "draft-1", live: { title: "Old" } };
-    const base = fakeDrafts({ "pages/pg_home": draft });
-    const stealingGateway: DraftGateway = {
-      ...base,
-      publish: async (db, s, collection, id, title, author, expected) => {
-        /* Another runner takes the lease while this runner's external call is in flight. */
-        state.sqlite.prepare("UPDATE publish_operations SET run_token = 'other-runner' WHERE id = ?").run(opId);
-        await base.publish(db, s, collection, id, title, author, expected);
-      },
+    const { database, review, operation } = await codeWorld();
+    const opId = operation.id;
+    state.beforeFetch = (url) => {
+      /* Another runner takes the lease while this runner's merge is in flight. */
+      if (url.includes("/merge")) state.sqlite.prepare("UPDATE publish_operations SET run_token = 'other-runner' WHERE id = ?").run(opId);
     };
 
-    await expect(runPublishOperation(database, opId, { drafts: stealingGateway })).rejects.toBeInstanceOf(PublishLeaseLostError);
+    await expect(runPublishOperation(database, opId, { enqueue: async () => undefined })).rejects.toBeInstanceOf(PublishLeaseLostError);
 
     const after = (await readPublishOperation(database, opId))!;
     expect(after.runToken).toBe("other-runner");
     expect(after.status).toBe("running");
     expect(after.finishedAt).toBeNull();
     expect(after.error).toBeNull();
-    expect(after.steps).toEqual(expect.arrayContaining([expect.objectContaining({ name: "content:call:0", status: "running" })]));
-    expect(after.steps.some((step) => step.name === "content:call:0" && step.status === "succeeded")).toBe(false);
     expect((await readReview(database, review.id))!.status).toBe("publishing");
-    expect((await readPending(database, pending.id))!.status).toBe("pending");
     const notes = state.sqlite.prepare("SELECT COUNT(*) AS n FROM chat_messages WHERE site_id = 'site-a'").get() as { n: number };
     expect(notes.n).toBe(0);
-  });
-
-  it("renews the lease before an external content write", async () => {
-    const { database } = makeWorld("emdash");
-    const site = (await readSiteById(database, "site-a"))!;
-    const pending = await createPending(
-      database,
-      site,
-      "Publish the draft.",
-      [
-        {
-          tool: "publish_draft",
-          args: { collection: "pages", id: "pg_home", title: "Home" },
-          swaps: [],
-          expect: { live_revision: "live-1", draft_revision: "draft-1" },
-        },
-      ],
-      "webmaster",
-    );
-    const review = await freezeContentReview(database, site, pending);
-    expect(await claimReview(database, "site-a", review.id)).toBe(true);
-    const operation = await createPublishOperation(database, site, { reviewId: review.id, changeId: pending.id, requestedBy: "owner" });
-    const opId = operation.operation!.id;
-    const entry = { liveRevision: "live-1", draftRevision: "draft-1", live: { title: "Old" } };
-    const base = fakeDrafts({ "pages/pg_home": entry });
-    let leaseAtWrite = 0;
-    const gateway: DraftGateway = {
-      view: async (db, s, collection, id) => {
-        /* Put the lease close to expiry during preflight; the write hook must renew it. */
-        state.sqlite.prepare("UPDATE publish_operations SET lease_expires_at = ? WHERE id = ?").run(isoAfter(Date.now() + 2000), opId);
-        return base.view(db, s, collection, id);
-      },
-      publish: async (db, s, collection, id, title, author, expected) => {
-        const row = state.sqlite.prepare("SELECT lease_expires_at FROM publish_operations WHERE id = ?").get(opId) as { lease_expires_at: string };
-        leaseAtWrite = Date.parse(row.lease_expires_at);
-        await base.publish(db, s, collection, id, title, author, expected);
-      },
-      discard: async () => undefined,
-    };
-
-    await runPublishOperation(database, opId, { drafts: gateway });
-
-    expect(leaseAtWrite - Date.now()).toBeGreaterThan(60_000);
-    expect((await readPublishOperation(database, opId))!.status).toBe("succeeded");
   });
 });
 
@@ -387,8 +262,7 @@ describe("queue redelivery within a lease", () => {
   it("reschedules a duplicate delivery while the lease is live, then resumes once the lease expires", async () => {
     const { database } = makeWorld("wix", "owner/site");
     const site = (await readSiteById(database, "site-a"))!;
-    const pending = await createPending(database, site, "Change the words", [contentCall()], "owner");
-    const operation = await createPublishOperation(database, site, { changeId: pending.id, requestedBy: "owner" });
+    const operation = await createPublishOperation(database, site, { changeId: "chg-legacy", requestedBy: "owner" });
     const opId = operation.operation!.id;
     state.sqlite
       .prepare("UPDATE publish_operations SET status = 'running', run_token = 'crashed-runner', lease_expires_at = ? WHERE id = ?")
@@ -412,11 +286,12 @@ describe("queue redelivery within a lease", () => {
     await runSiteJob(job);
 
     expect(send).not.toHaveBeenCalled();
-    // The resumed run reaches the change itself: a held Wix change is refused there (Wix writes
-    // are drafts now), so nothing is written and the change stays for the owner to withdraw.
+    // The resumed run reaches the change itself: content is no longer held for approval, so
+    // nothing is written and the operation fails cleanly.
     expect(state.connectorCalls).toEqual([]);
-    expect((await readPublishOperation(database, opId))!.status).toBe("failed");
-    expect((await readPending(database, pending.id))!.status).toBe("pending");
+    const resumed = (await readPublishOperation(database, opId))!;
+    expect(resumed.status).toBe("failed");
+    expect(resumed.error).toContain("no longer held for approval");
   });
 });
 
@@ -424,10 +299,10 @@ describe("claimed review validation", () => {
   it("rejects a missing claimed review without writing anything", async () => {
     const { database } = makeWorld("wix", "owner/site");
     const site = (await readSiteById(database, "site-a"))!;
-    const pending = await createPending(database, site, "Change the words", [contentCall()], "owner");
+    const proposal = await createProposal(database, proposalInput());
     const operation = await createPublishOperation(database, site, {
       reviewId: "missing-review",
-      changeId: pending.id,
+      proposalId: proposal.id,
       requestedBy: "owner",
     });
 
@@ -436,21 +311,19 @@ describe("claimed review validation", () => {
     const after = (await readPublishOperation(database, operation.operation!.id))!;
     expect(after.status).toBe("failed");
     expect(after.error).toContain("stored review could not be read");
-    expect(state.connectorCalls).toEqual([]);
-    expect((await readPending(database, pending.id))!.status).toBe("pending");
+    expect(state.fetchCalls).toEqual([]);
   });
 
-  it("rejects a claimed review that belongs to a different change and never settles it", async () => {
+  it("rejects a claimed review that belongs to a different proposal and never settles it", async () => {
     const { database } = makeWorld("wix", "owner/site");
     const site = (await readSiteById(database, "site-a"))!;
-    const pendingOne = await createPending(database, site, "Change one", [contentCall("row-1")], "owner");
-    const pendingTwo = await createPending(database, site, "Change two", [contentCall("row-2")], "owner");
-    state.sqlite.prepare("UPDATE pending_changes SET status = 'pending' WHERE id IN (?, ?)").run(pendingOne.id, pendingTwo.id);
-    const reviewTwo = await freezeContentReview(database, site, pendingTwo, "rev-2222333344445555");
+    const one = await createProposal(database, proposalInput({ branch: "webmaster/one" }));
+    const two = await createProposal(database, proposalInput({ branch: "webmaster/two" }));
+    const reviewTwo = await recordReview(database, site, { message: two.message, proposalId: two.id, author: "owner" });
     expect(await claimReview(database, "site-a", reviewTwo.id)).toBe(true);
     const operation = await createPublishOperation(database, site, {
       reviewId: reviewTwo.id,
-      changeId: pendingOne.id,
+      proposalId: one.id,
       requestedBy: "owner",
     });
 
@@ -459,26 +332,23 @@ describe("claimed review validation", () => {
     const after = (await readPublishOperation(database, operation.operation!.id))!;
     expect(after.status).toBe("failed");
     expect(after.error).toContain("does not match");
-    expect(state.connectorCalls).toEqual([]);
-    expect((await readPending(database, pendingOne.id))!.status).toBe("pending");
-    expect((await readPending(database, pendingTwo.id))!.status).toBe("pending");
+    expect(state.fetchCalls).toEqual([]);
     expect((await readReview(database, reviewTwo.id))!.status).toBe("publishing");
   });
 
   it("rejects a review that was never claimed for publishing", async () => {
     const { database } = makeWorld("wix", "owner/site");
     const site = (await readSiteById(database, "site-a"))!;
-    const pending = await createPending(database, site, "Change the words", [contentCall()], "owner");
-    const review = await freezeContentReview(database, site, pending);
-    const operation = await createPublishOperation(database, site, { reviewId: review.id, changeId: pending.id, requestedBy: "owner" });
+    const proposal = await createProposal(database, proposalInput());
+    const review = await recordReview(database, site, { message: proposal.message, proposalId: proposal.id, author: "owner" });
+    const operation = await createPublishOperation(database, site, { reviewId: review.id, proposalId: proposal.id, requestedBy: "owner" });
 
     await runPublishOperation(database, operation.operation!.id);
 
     const after = (await readPublishOperation(database, operation.operation!.id))!;
     expect(after.status).toBe("failed");
     expect(after.error).toContain("not claimed");
-    expect(state.connectorCalls).toEqual([]);
-    expect((await readPending(database, pending.id))!.status).toBe("pending");
+    expect(state.fetchCalls).toEqual([]);
     expect((await readReview(database, review.id))!.status).toBe("ready");
   });
 });

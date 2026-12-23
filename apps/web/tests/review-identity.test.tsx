@@ -14,7 +14,6 @@ const state = vi.hoisted(() => ({
   database: null as unknown as import("@/lib/d1").D1Database,
   sqlite: null as unknown as Database.Database,
   calls: [] as string[],
-  heldDigest: null as string | null,
 }));
 
 vi.mock("@/lib/db", async (importOriginal) => ({
@@ -40,7 +39,6 @@ const DOCUMENT = `<!doctype html><html><head><meta charset="utf-8"><link rel="st
 beforeEach(async () => {
   process.env.SESSION_SECRET = "test-secret";
   state.calls = [];
-  state.heldDigest = null;
   const made = testDatabase();
   state.database = made.database;
   state.sqlite = made.sqlite;
@@ -63,15 +61,6 @@ beforeEach(async () => {
     state.calls.push(`${init?.method ?? "GET"} ${url.origin}${url.pathname}`);
     if (url.hostname === "workspace.test") {
       const headers = { "content-type": "application/json" };
-      if (url.pathname.endsWith("/review-content")) {
-        if ((init?.method ?? "GET") === "POST") {
-          const body = JSON.parse(String(init?.body ?? "{}")) as { digest?: string };
-          state.heldDigest = body.digest ?? null;
-          return new Response(JSON.stringify({ ok: true }), { status: 200, headers });
-        }
-        if (state.heldDigest) return new Response(JSON.stringify({ identity: IDENTITY, digest: state.heldDigest, bytes: 1 }), { status: 200, headers });
-        return new Response(JSON.stringify({ error: "no content yet" }), { status: 404, headers });
-      }
       if (url.pathname.includes("/live")) {
         const isModule = url.pathname.endsWith(".js");
         return new Response(isModule ? `import "/v1/workspace/live/dep.js";` : DOCUMENT, {
@@ -97,7 +86,7 @@ afterEach(() => {
 /** A proposal and two frozen reviews of it with the same proposal id and source identity. */
 async function twoReviews() {
   const { createProposal } = await import("@/lib/code-proposals");
-  const { freezeReview } = await import("@/lib/site-reviews");
+  const { recordReview } = await import("@/lib/site-reviews");
   const { readSiteById } = await import("@/lib/sites");
   const site = (await readSiteById(state.database, "site-a"))!;
   const proposal = await createProposal(state.database, {
@@ -120,22 +109,28 @@ async function twoReviews() {
       preparedAt: null,
     },
   });
-  const older = await freezeReview(state.database, site, {
+  const older = await recordReview(state.database, site, {
     message: proposal.message,
     proposalId: proposal.id,
     identity: IDENTITY,
     author: "owner",
-    content: { contract: "content-v1", digest: "", body: { settings: { title: "Older" }, menus: {}, entries: {} } },
   });
-  const newer = await freezeReview(state.database, site, {
+  /* Two rows for one proposal and identity are a legacy shape (reviews used to differ by frozen
+     content). Recording reuses a live row, so the older one is set aside before the newer is
+     recorded and then marked superseded by it, as the old freeze left it. */
+  await state.database.prepare("UPDATE site_reviews SET status = 'failed' WHERE id = ?1").bind(older.id).run();
+  const newer = await recordReview(state.database, site, {
     message: proposal.message,
     proposalId: proposal.id,
     identity: IDENTITY,
     author: "owner",
-    content: { contract: "content-v1", digest: "", body: { settings: { title: "Newer" }, menus: {}, entries: {} } },
   });
   expect(older.id).not.toBe(newer.id);
-  return { site, proposal, older, newer };
+  await state.database
+    .prepare("UPDATE site_reviews SET status = 'superseded', superseded_by = ?2 WHERE id = ?1")
+    .bind(older.id, newer.id)
+    .run();
+  return { site, proposal, older: { ...older, status: "superseded" as const, superseded_by: newer.id }, newer };
 }
 
 async function frame(customerId: string, proposalId: string, reviewId: string | null, tokenReviewId = reviewId) {

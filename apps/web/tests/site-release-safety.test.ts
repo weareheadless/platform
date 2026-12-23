@@ -4,7 +4,7 @@ import type { ReleaseJournal } from "@/lib/site-release";
 import type { CodeProposal } from "@/lib/code-proposals";
 import type { SiteRow } from "@/lib/sites";
 import { readRelease, refreshRelease, startRelease, type ReleaseStepResult } from "@/lib/site-release";
-import { claimReview, freezeReview, readReview } from "@/lib/site-reviews";
+import { claimReview, recordReview, readReview } from "@/lib/site-reviews";
 import { seedTenant, testDatabase } from "./fixtures/fake-d1";
 
 /**
@@ -104,15 +104,13 @@ function releaseRow(
 
 async function claimedReview(
   database: ReturnType<typeof testDatabase>["database"],
-  input: { identity: string; proposalId?: string | null; changeId?: string | null },
+  input: { identity: string; proposalId?: string },
 ) {
-  const review = await freezeReview(database, site, {
+  const review = await recordReview(database, site, {
     message: proposal.message,
-    proposalId: input.proposalId ?? null,
-    changeId: input.changeId ?? null,
+    proposalId: input.proposalId ?? "proposal-1",
     identity: input.identity,
     author: "owner",
-    content: { contract: "content-v1", digest: "", body: { settings: { title: "Fixture" }, menus: {}, entries: {} } },
   });
   expect(await claimReview(database, "site-a", review.id)).toBe(true);
   return review;
@@ -415,15 +413,14 @@ describe("exact release_id operation settlement", () => {
 describe("legacy mixed reviews are refused fail-closed at release settlement", () => {
   it("fails a legacy mixed review and its operation rather than settling either half as published", async () => {
     const { database, sqlite } = world();
-    // Freeze a content review, then simulate a legacy row that also carries a code proposal.
-    const review = await freezeReview(database, site, {
+    // Record a code review, then simulate a legacy row that also carries a content change.
+    const review = await recordReview(database, site, {
       message: "Combined change",
-      changeId: "change-legacy",
+      proposalId: "proposal-1",
       identity: "rev-mixed-legacy",
       author: "owner",
-      content: { contract: "content-v1", digest: "", body: { settings: { title: "Fixture" }, menus: {}, entries: {} } },
     });
-    sqlite.prepare("UPDATE site_reviews SET proposal_id = 'proposal-1' WHERE id = ?").run(review.id);
+    sqlite.prepare("UPDATE site_reviews SET change_id = 'change-legacy' WHERE id = ?").run(review.id);
     expect(await claimReview(database, "site-a", review.id)).toBe(true);
     insertPending(sqlite, "change-legacy", "pending");
     releaseRow(sqlite, { id: "release-legacy-mixed", sha: "merged-sha", reviewId: review.id });

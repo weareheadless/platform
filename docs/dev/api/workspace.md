@@ -109,9 +109,8 @@ to the same review asset service, all five images decoded and were visible on sc
 When the role is `coordinator` and the sandbox provider is `cloudflare`, the same paths forward
 the site role's routes into the tenant's container unchanged (`app.py:856`): `GET/HEAD /preview`,
 `GET /working-copy`, `POST /prepare`, `POST /review-stage`, `POST /render`,
-`GET/HEAD /preview/{identity}/{route}`, `GET/HEAD /review-root/{identity}/{route}`, `GET/HEAD
-/live` and `/live/{route}`, `POST /d1/refresh`, `GET /revision/{identity}/files`, and `GET`/`POST
-/revision/{identity}/review-content`. `POST /review-stage` answers `202` immediately and wakes a
+`GET/HEAD /review-root/{identity}/{route}`, `GET/HEAD /live` and `/live/{route}`, `POST
+/d1/refresh` and `GET /revision/{identity}/files`. `POST /review-stage` answers `202` immediately and wakes a
 sleeping sandbox under the wake lock; proxy paths that are neither `/live` nor `/preview` are
 refused locally rather than treated as a live fallback. A local host mounts the real site half
 instead, so forwarding and the local implementation never coexist.
@@ -122,12 +121,10 @@ instead, so forwarding and the local implementation never coexist.
 | --- | --- | --- |
 | `GET` | `/working-copy` | The checkout's diff, an approximating patch, and the current revision identity. `app.py:1119` |
 | `GET` | `/preview` | Preview state: what is prepared and what is being served. `app.py:1145` |
-| `POST` | `/prepare` | Build a revision from the working copy and serve it. `app.py:1155` |
+| `POST` | `/prepare` | Snapshot the working copy as a revision (identity, base commit, tree); nothing is served from it. `app.py:1155` |
 | `POST` | `/review-stage` | Trigger the staged commit's snapshot, production build and preview runtime once in the background; returns `202` with `{accepted, identity, state, started}` and accepts `retry` (default `true`). `app.py:1316` |
-| `GET` | `/preview/{identity}/{route}` | One route of a prepared revision, from the revision's own server, with the dev chrome removed and the preview marker injected. Live content is read through the gateway content route, never a frozen snapshot. `app.py:1431` |
 | `GET/HEAD` | `/review-root/{identity}/{route}` | The held review's production build served natively and read-only. `Accept: application/json` on a building/failed page returns the state object (`state`, `title`, `message`, `refresh`) for same-URL polling instead of a document; a missing build triggers the background build once. `app.py:1546` |
 | `GET` | `/revision/{identity}/files` | The reviewed tree; a release stages exactly the files this returns. `app.py:1223` |
-| `GET` `POST` | `/revision/{identity}/review-content` | Read or write the held-review content record beside the revision's snapshot (approval/restore machinery; previews never read or restore it). `app.py:1281`, `:1313` |
 | `POST` | `/d1/refresh` | Re-import the worker-hosted site's D1 snapshot into the container's preview; `409` when the site is not worker-hosted. `app.py:1408` |
 | `POST` | `/render` | Render a route to HTML for the chat's frame. `app.py:1552` |
 | `POST` | `/turn` | Run one chat turn against the checkout and return the reply. `app.py:1716` |

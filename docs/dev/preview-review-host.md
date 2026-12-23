@@ -124,11 +124,13 @@ Removed after the gates below passed, with their tests updated:
 | The prepared lane's `/live/${rest}` fetch | frame and asset routes (they fail closed for a stored review and never proxy the live server) |
 | Content-only held-review live-front preview (`GET .../live-front`, `readLiveSiteFront*`) | dashboard review routes and lib |
 | Review-id held-content selection on the review host (`x-review-id`, review-id KV values, review-id restore) | dashboard frame/host routes and workspace preview routes |
-| Frozen content restore before preview (`x-preview-content`, content digest header, `?c=` digest selection, `content`/`review` preview state) | dashboard frame/actions/page and workspace `app.py`/`revisions.py` |
+| Frozen content restore before preview (the content digest request and response headers, `?c=` digest selection, `content`/`review` preview state) | dashboard frame/actions/page and workspace `app.py`/`revisions.py` |
 
-The held-review content write/read endpoints (`GET`/`POST /revision/{identity}/review-content`),
-`freezeReview`, `restoreReviewContent` and pending held-content creation remain for content
-approval and are audited separately; a preview never reads or restores them.
+The held-review content layer is gone too (audit slices S10 and S12): the content write/read
+endpoints on the workspace, the dashboard's review freeze and restore, pending held-content
+creation and approval, the per-revision dev server and its `/preview/{identity}` proxy, and the
+front's snapshot transport. A review is the staged commit built on the review host over the live
+CMS.
 
 ## 4. Deploy order
 

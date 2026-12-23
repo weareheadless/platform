@@ -456,11 +456,7 @@ export async function GET(
   const site = await readSiteById(database, change.siteId);
   if (!site || site.customer_id !== customerId)
     return new Response("Not found", { status: 404 });
-  const showable =
-    change.kind === "pending"
-      ? change.status === "pending"
-      : change.status === "proposed";
-  if (!showable)
+  if (change.status !== "proposed")
     return new Response("There is no sketch for this change", { status: 404 });
 
   /* A request naming a review loads that exact row and verifies customer, site, change/proposal
@@ -473,9 +469,8 @@ export async function GET(
     storedReview = await linkedReview(database, askedReviewId, {
       siteId: site.id,
       customerId,
-      ...(change.kind === "code"
-        ? { proposalId: change.id, identity: change.revision?.identity ?? null }
-        : { changeId: change.id }),
+      proposalId: change.id,
+      identity: change.revision?.identity ?? null,
     });
     if (!storedReview) return new Response("Not found", { status: 404 });
     if (storedReview.status === "superseded") {
@@ -491,9 +486,8 @@ export async function GET(
     change = (await readChange(database, proposalId, storedReview)) ?? change;
   } else {
     const existing = await reviewRefForChange(database, site.id, {
-      ...(change.kind === "code"
-        ? { proposalId: change.id, identity: change.revision?.identity ?? null }
-        : { changeId: change.id }),
+      proposalId: change.id,
+      identity: change.revision?.identity ?? null,
     });
     if (existing) {
       return new Response(

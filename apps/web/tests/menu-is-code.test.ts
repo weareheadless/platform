@@ -5,8 +5,7 @@ import { seedTenant, testDatabase } from "./fixtures/fake-d1";
 
 /**
  * Menus are the site's code (SITE-STANDARD rules 1 and 2): a chat turn's menu write is refused,
- * never sent to the site and never held for an approval press. A menu change already held before
- * that can still be refused at approval once the menu moved.
+ * never sent to the site and never held for an approval press.
  *
  * These tests drive `webmasterTurn`, the entry point the chat uses, with a recording connector,
  * so the write path itself is what fails — not a hand-called connector or a hand-built turn.
@@ -198,51 +197,20 @@ beforeEach(() => {
   state.view = pageView;
 });
 
+async function heldChanges(database: import("@/lib/d1").D1Database): Promise<number> {
+  const row = await database.prepare("SELECT COUNT(*) AS n FROM pending_changes WHERE site_id = 'site-a'").first<{ n: number }>();
+  return row?.n ?? 0;
+}
+
 describe("a menu write from an ordinary chat turn", () => {
   it("is refused: nothing reaches the site and nothing is held", async () => {
     const { database } = world();
     const { webmasterTurn } = await import("@/lib/webmaster");
-    const { latestPending } = await import("@/lib/site-pending");
 
     await webmasterTurn(database, site, "Add a Shop link to the top menu.", "owner");
 
     expect(state.calls.filter((call) => call.name === "menu_set_items" || call.name === "menu_update")).toEqual([]);
-    expect(await latestPending(database, "site-a")).toBeNull();
-  });
-
-  it("refuses to apply a held menu change once the menu moved", async () => {
-    const { database } = world();
-    const { applyPending, createPending, menuStateForWrite, readPending } = await import("@/lib/site-pending");
-
-    const change = await createPending(
-      database,
-      site,
-      "a new Shop link",
-      [
-        {
-          tool: "menu_set_items",
-          args: { name: "primary", items: nextMenuItems },
-          swaps: [],
-          expect: menuStateForWrite("menu_set_items", currentMenu),
-        },
-      ],
-      "owner",
-    );
-
-    const menus = {
-      read: async () => ({
-        ...currentMenu,
-        items: [{ ...currentMenu.items[0], label: "Start" }, currentMenu.items[1]],
-      }),
-      apply: async () => {
-        throw new Error("the write must not be sent");
-      },
-    };
-    await expect(applyPending(database, site, change.id, "owner", undefined, menus as never)).rejects.toThrow(
-      /changed since this was prepared/,
-    );
-    expect((await readPending(database, change.id))?.status).toBe("stale");
-    expect(state.calls.filter((call) => call.name === "menu_set_items")).toEqual([]);
+    expect(await heldChanges(database)).toBe(0);
   });
 });
 
@@ -250,7 +218,6 @@ describe("one turn with both a draft edit and a menu write", () => {
   it("keeps the draft edit as a draft, refuses the menu write, and holds nothing", async () => {
     const { database } = world();
     const { webmasterTurn } = await import("@/lib/webmaster");
-    const { latestPending } = await import("@/lib/site-pending");
     state.mixed = true;
 
     await webmasterTurn(database, site, "Shorten the headline and add a Shop link.", "owner");
@@ -258,6 +225,6 @@ describe("one turn with both a draft edit and a menu write", () => {
     expect(state.calls.some((call) => call.name === "content_update")).toBe(true);
     expect(state.calls.filter((call) => call.name === "menu_set_items" || call.name === "menu_update")).toEqual([]);
     expect(state.published).toEqual([]);
-    expect(await latestPending(database, "site-a")).toBeNull();
+    expect(await heldChanges(database)).toBe(0);
   });
 });
