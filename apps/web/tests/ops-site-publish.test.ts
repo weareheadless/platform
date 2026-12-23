@@ -60,6 +60,7 @@ vi.mock("@/lib/site-agent-api", async (importOriginal) => {
 
 import { POST } from "@/app/api/ops/site-publish/route";
 import { markStaged } from "@/lib/code-proposals";
+import { retryableFailedPublish } from "@/lib/site-press";
 import { readSiteForCustomer } from "@/lib/sites";
 import { seedTenant, testDatabase } from "./fixtures/fake-d1";
 
@@ -102,6 +103,7 @@ function world(): void {
 
 function failedOperation(input: {
   id?: string;
+  kind?: string;
   proposalId?: string | null;
   reviewId?: string | null;
   status?: string;
@@ -112,10 +114,11 @@ function failedOperation(input: {
   state.sqlite!
     .prepare(
       `INSERT INTO publish_operations (id, site_id, customer_id, kind, proposal_id, review_id, status, steps_json, error, requested_by, created_at, finished_at)
-       VALUES (?, 'site-a', 'tenant-a', 'publish', ?, ?, ?, ?, ?, 'owner', ?, ?)`,
+       VALUES (?, 'site-a', 'tenant-a', ?, ?, ?, ?, ?, ?, 'owner', ?, ?)`,
     )
     .run(
       input.id ?? "op-failed",
+      input.kind ?? "publish",
       input.proposalId ?? "prop-1",
       input.reviewId ?? "review-1",
       input.status ?? "failed",
@@ -305,6 +308,17 @@ describe("POST /api/ops/site-publish", () => {
     expect(author).toBe("weareheadless");
     expect(state.stageCalls).toEqual([]);
     expect(state.publishCalls).toEqual([]);
+  });
+
+  it("does not offer or run a retry for a failed retryable rollback", async () => {
+    failedOperation({ kind: "rollback", proposalId: null, reviewId: null });
+
+    expect(await retryableFailedPublish(state.database, "site-a")).toBeNull();
+    const answer = await POST(request({ customerId: "tenant-a", siteId: "site-a" }));
+    expect(answer.status).toBe(200);
+    expect(await answer.json()).toEqual({ step: "nothing-waiting" });
+    expect(state.retryCalls).toEqual([]);
+    expect(state.wakeCalls).toEqual([]);
   });
 
   it("answers nothing-waiting when the failed publish is not retryable", async () => {

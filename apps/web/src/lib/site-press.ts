@@ -319,13 +319,13 @@ export type RetryPressResult =
 /**
  * The site's failed publish operation when an explicit retry is safe to offer.
  *
- * It is the site's latest publish operation, only while `canRetryOperation` says its unfinished
- * steps can be retried, and only when no newer release for the site succeeded (in which case the
- * site has moved on and the old failure is history).
+ * It is the site's latest publish operation, only while it is a `publish` operation (never a
+ * rollback), `canRetryOperation` says its unfinished steps can be retried, and no newer release
+ * for the site succeeded (in which case the site has moved on and the old failure is history).
  */
 export async function retryableFailedPublish(database: D1Database, siteId: string): Promise<PublishOperation | null> {
   const operation = await latestPublishOperationForSite(database, siteId);
-  if (!operation || !canRetryOperation(operation)) return null;
+  if (!operation || operation.kind !== "publish" || !canRetryOperation(operation)) return null;
   const newer = await database
     .prepare("SELECT id FROM site_releases WHERE site_id = ?1 AND state = 'succeeded' AND created_at > ?2 LIMIT 1")
     .bind(siteId, operation.createdAt)
