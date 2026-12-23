@@ -2736,7 +2736,7 @@ function pumpLoad() {
 	const t0 = now();
 	sec.firstRequestAt = sec.firstRequestAt || t0;
 	sec.lastAttemptAt = t0;
-	workerLoadSector(sec.key, sec.meta).then(async (msg) => {
+	workerLoadSector(sec.key, sec.meta).then((msg) => {
 		if (!state.sectionStates || state.sectionStates.get(sec.key) !== sec) return;
 		state.inflightCount = Math.max(0, state.inflightCount - 1);
 		const t1 = now();
@@ -2761,7 +2761,7 @@ function pumpLoad() {
 		if (!baseLoadBudgetEnabled()) {
 			try {
 				const tb = now();
-				const art = await buildSectorArtifact(sec, msg);
+				const art = buildSectorArtifactPinned(sec, msg);
 				const buildMs = now() - tb;
 				installSectorArtifact(sec, msg, art, t0, t1, buildMs);
 			} catch (err) {
@@ -2809,7 +2809,11 @@ function pumpLoad() {
 		"smooth-load startSectorLoad",
 	);
 
-	// 11. buildSectorArtifact: async + checkpoints.
+	// 11. buildSectorArtifact: keep the pinned synchronous function for flag off; async + checkpoints for flag on.
+	const pinnedStart = src.indexOf("function buildSectorArtifact(sec, msg) {");
+	const pinnedEnd = src.indexOf("function scheduleReveal(sec, tReady) {", pinnedStart);
+	if (pinnedStart < 0 || pinnedEnd < 0) throw new Error("smooth-load pinned buildSectorArtifact anchors missing");
+	const pinnedBuildFn = src.slice(pinnedStart, pinnedEnd).trim().replace("function buildSectorArtifact(sec, msg) {", "function buildSectorArtifactPinned(sec, msg) {");
 	out = replaceOnce(
 		out,
 		"function buildSectorArtifact(sec, msg) {\n\tconst prof = { ground: 0, static: 0, trees: 0, forest: 0, dense: 0 };\n\tconst pMark0 = now();",
@@ -2881,6 +2885,12 @@ function pumpLoad() {
 		"\t// ATLAS-SECTOR-HOOK:attach (next to roofKit.attachBatch)\n",
 		"\tawait __by(\"layers-attach\");\n\t// ATLAS-SECTOR-HOOK:attach (next to roofKit.attachBatch)\n",
 		"smooth-load build hook-attach checkpoint",
+	);
+	out = replaceOnce(
+		out,
+		"async function buildSectorArtifact(sec, msg, slice) {",
+		pinnedBuildFn + "\n" + "async function buildSectorArtifact(sec, msg, slice) {",
+		"smooth-load pinned build fn",
 	);
 
 	// 12. reveal scheduling/settle/suppression/update with unified layer release, pacing, input/power policy.

@@ -50,7 +50,7 @@ verify the same-site package from this tree alone.
     `conditions.json` (fixture weather/sea state; the runtime also embeds it
     through a build transform), `shared/zones.json` and `shared/zones.png`.
 
-Package `3d9005d462a2` (677 files, 78,529,363 raw / 76,633,371 gzip bytes) is
+Package `9aa2c3a513d9` (677 files, 78,541,066 raw / 76,633,839 gzip bytes) is
 built from this tree. `build.mjs` also applies the smooth-load transform to the
 generated runtime/worker: separate first-byte/idle worker timeouts, queue-drain
 retries with backoff, frame-budgeted sector build/view-boot/program-warm queues,
