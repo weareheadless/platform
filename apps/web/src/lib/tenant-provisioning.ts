@@ -34,6 +34,7 @@ import {
   type PlatformGoogleResult,
   type PlatformTenantRetired,
 } from "./crawlseo";
+import { liveStripeSubscriptions } from "./billing";
 import type { D1Database } from "./d1";
 import { all, first, nowIso } from "./db";
 import { setting } from "./env";
@@ -830,10 +831,8 @@ export type DeprovisionResult = {
 export async function deprovisionTenant(database: D1Database, customerId: string): Promise<DeprovisionResult> {
   const customer = await first<{ id: string }>(database.prepare("SELECT id FROM customers WHERE id = ?1").bind(customerId));
   if (!customer) throw new DeprovisionRefused("not_found");
-  const active = await first<{ id: string }>(
-    database.prepare("SELECT id FROM subscriptions WHERE customer_id = ?1 AND status IN ('active', 'trialing') LIMIT 1").bind(customerId),
-  );
-  if (active) throw new DeprovisionRefused("active_subscription");
+  // Asked of Stripe, not the row: a paid subscription is never left behind.
+  if ((await liveStripeSubscriptions(database, customerId)).length) throw new DeprovisionRefused("active_subscription");
 
   let step = "crawlseo_retire";
   try {
@@ -1022,6 +1021,7 @@ const CUSTOMER_TABLE_SCOPE: Array<{ table: string; where: string }> = [
   { table: "code_proposals", where: "customer_id = ?1" },
   { table: "pending_changes", where: "customer_id = ?1" },
   { table: "photo_downloads", where: "site_id IN (SELECT id FROM sites WHERE customer_id = ?1)" },
+  { table: "site_staged_bytes", where: "site_id IN (SELECT id FROM sites WHERE customer_id = ?1)" },
   { table: "feed_stories", where: "site_id IN (SELECT id FROM sites WHERE customer_id = ?1)" },
   { table: "hub_runs", where: "site_id IN (SELECT id FROM sites WHERE customer_id = ?1)" },
   { table: "research_ratings", where: "site_id IN (SELECT id FROM sites WHERE customer_id = ?1)" },
@@ -1091,10 +1091,8 @@ export async function deleteCustomer(
   const apply = options.apply === true;
   const customer = await first<{ id: string }>(database.prepare("SELECT id FROM customers WHERE id = ?1").bind(customerId));
   if (!customer) throw new DeprovisionRefused("not_found");
-  const active = await first<{ id: string }>(
-    database.prepare("SELECT id FROM subscriptions WHERE customer_id = ?1 AND status IN ('active', 'trialing') LIMIT 1").bind(customerId),
-  );
-  if (active) throw new DeprovisionRefused("active_subscription");
+  // Asked of Stripe, not the row: a paid subscription is never left behind.
+  if ((await liveStripeSubscriptions(database, customerId)).length) throw new DeprovisionRefused("active_subscription");
 
   let step = "count";
   try {

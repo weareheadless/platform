@@ -77,8 +77,16 @@ export async function deleteSiteForCustomer(database: D1Database, customerId: st
     database.prepare("DELETE FROM hub_runs WHERE site_id = ?1").bind(siteId),
     database.prepare("DELETE FROM research_ratings WHERE site_id = ?1").bind(siteId),
     database.prepare("DELETE FROM site_domains_bought WHERE site_id = ?1").bind(siteId),
-    // The site's ingestion evidence and media provenance remain readable/citable for 90 days
-    // after deletion and are then purged (docs/INGESTION-API.md §9).
+    database.prepare("DELETE FROM site_staged_bytes WHERE site_id = ?1").bind(siteId),
+    // The site's own business profile; an account-level profile (site_id NULL) stays with the customer.
+    database
+      .prepare("DELETE FROM intake_messages WHERE profile_id IN (SELECT id FROM business_profiles WHERE site_id = ?1)")
+      .bind(siteId),
+    database.prepare("DELETE FROM business_profiles WHERE site_id = ?1").bind(siteId),
+    // The site's ingest_* rows are not deleted here: its evidence and media provenance remain
+    // readable/citable for 90 days and are then purged with their R2 payloads by the retention
+    // sweep, keyed by this tombstone (docs/INGESTION-API.md §9). Deleting the rows now would
+    // leave those R2 objects behind.
     database
       .prepare(
         "INSERT INTO ingest_site_deletions (site_id, customer_id, deleted_at) VALUES (?1, ?2, ?3) " +

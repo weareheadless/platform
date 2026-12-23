@@ -449,6 +449,27 @@ describe("site deletion hook", () => {
     expect(sqlite.prepare("SELECT customer_id FROM ingest_site_deletions WHERE site_id = 'site-a'").get()).toEqual({ customer_id: "cust-a" });
   });
 
+  it("removes the site's profile, intake, staged-bytes rows and keeps the account profile and its ingest evidence", async () => {
+    seedSite("site-a", { provider: "wix", url: "https://www.wix.fixture.test" });
+    sqlite.prepare("INSERT INTO business_profiles (id, customer_id, site_id, created_at, updated_at) VALUES ('bp-site', 'cust-a', 'site-a', 'x', 'x')").run();
+    sqlite.prepare("INSERT INTO business_profiles (id, customer_id, site_id, created_at, updated_at) VALUES ('bp-account', 'cust-a', NULL, 'x', 'x')").run();
+    sqlite.prepare("INSERT INTO intake_messages (id, profile_id, role, body) VALUES ('m1', 'bp-site', 'owner', 'hi')").run();
+    sqlite.prepare("INSERT INTO site_staged_bytes (site_id, bytes, updated_at) VALUES ('site-a', 10, 'x')").run();
+    sqlite
+      .prepare(
+        "INSERT INTO ingest_records (site_id, source, external_id, revision, semantic_hash, content_hash, state_json, observed_at, accepted_at) VALUES ('site-a', 's', 'e', 1, 'h', 'h', '{}', 'x', 'x')",
+      )
+      .run();
+    const database = state.database as Parameters<typeof deleteSiteForCustomer>[0];
+    await deleteSiteForCustomer(database, "cust-a", "site-a");
+    expect(sqlite.prepare("SELECT id FROM business_profiles").all()).toEqual([{ id: "bp-account" }]);
+    expect(sqlite.prepare("SELECT COUNT(*) AS n FROM intake_messages").get()).toEqual({ n: 0 });
+    expect(sqlite.prepare("SELECT COUNT(*) AS n FROM site_staged_bytes").get()).toEqual({ n: 0 });
+    // Evidence stays citable until the retention sweep purges it (and its R2 payload) 90 days on.
+    expect(sqlite.prepare("SELECT COUNT(*) AS n FROM ingest_records WHERE site_id = 'site-a'").get()).toEqual({ n: 1 });
+    expect(sqlite.prepare("SELECT customer_id FROM ingest_site_deletions WHERE site_id = 'site-a'").get()).toEqual({ customer_id: "cust-a" });
+  });
+
   it("records a failed CrawlSEO delete and a missing repository on the deletion row", async () => {
     seedBinding(sqlite, "cust-a", "crawlseo_site", "crawl-1");
     sqlite.prepare("UPDATE bindings SET note = 'site:site-a' WHERE customer_id = 'cust-a'").run();
@@ -765,6 +786,25 @@ describe("deleteCustomer", () => {
     await expect(deleteCustomer(database, "cust-del", { apply: true })).rejects.toBeInstanceOf(DeprovisionRefused);
     expect(state.deleteOrganization).not.toHaveBeenCalled();
     expect(sqlite.prepare("SELECT COUNT(*) AS n FROM customers WHERE id = 'cust-del'").get()).toEqual({ n: 1 });
+  });
+
+  it("asks Stripe about a subscription row: refuses while live or unconfirmed, deletes once Stripe says canceled", async () => {
+    seedDeletable("cust-del");
+    env.set("STRIPE_SECRET_KEY", "sk_test_fixture");
+    sqlite.prepare("UPDATE subscriptions SET stripe_subscription_id = 'sub_live' WHERE customer_id = 'cust-del'").run();
+    const database = state.database as Parameters<typeof deleteCustomer>[0];
+    const stripeAnswer = { status: 200, body: { status: "active" } as unknown };
+    handler = (call) => (call.url.startsWith("https://api.stripe.com/v1/subscriptions/sub_live") ? stripeAnswer : { body: {} });
+    await expect(deleteCustomer(database, "cust-del", { apply: true })).rejects.toBeInstanceOf(DeprovisionRefused);
+    stripeAnswer.status = 500;
+    stripeAnswer.body = { error: { message: "down" } };
+    await expect(deleteCustomer(database, "cust-del", { apply: true })).rejects.toBeInstanceOf(DeprovisionRefused);
+    expect(sqlite.prepare("SELECT COUNT(*) AS n FROM customers WHERE id = 'cust-del'").get()).toEqual({ n: 1 });
+    stripeAnswer.status = 200;
+    stripeAnswer.body = { status: "canceled" };
+    await deleteCustomer(database, "cust-del", { apply: true });
+    expect(sqlite.prepare("SELECT COUNT(*) AS n FROM subscriptions WHERE customer_id = 'cust-del'").get()).toEqual({ n: 0 });
+    expect(sqlite.prepare("SELECT COUNT(*) AS n FROM customers WHERE id = 'cust-del'").get()).toEqual({ n: 0 });
   });
 
   it("ops DELETE returns 500 with the failing step and a secret-free reason", async () => {

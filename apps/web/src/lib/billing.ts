@@ -48,6 +48,35 @@ export async function stripe<T>(method: "GET" | "POST", path: string, params: Re
   return body;
 }
 
+/** Stripe statuses after which a subscription can never charge again. */
+const ENDED = new Set(["canceled", "incomplete_expired"]);
+
+/**
+ * The customer's subscriptions that Stripe still holds as live, asked of Stripe rather than read
+ * from the row (a row can lag a webhook). A row without a Stripe subscription id was never a paid
+ * plan. A subscription Stripe cannot confirm as ended counts as live, so deletion is refused
+ * rather than leaving a paid subscription behind.
+ */
+export async function liveStripeSubscriptions(database: D1Database, customerId: string): Promise<string[]> {
+  const rows = await database
+    .prepare("SELECT stripe_subscription_id AS id, status FROM subscriptions WHERE customer_id = ?1")
+    .bind(customerId)
+    .all<{ id: string | null; status: string }>()
+    .then((answer) => answer.results ?? []);
+  const live: string[] = [];
+  for (const row of rows) {
+    if (!row.id) {
+      if (PAYING.has(row.status)) live.push(`row:${row.status}`);
+      continue;
+    }
+    const status = await stripe<{ status?: string }>("GET", `/subscriptions/${encodeURIComponent(row.id)}`)
+      .then((subscription) => subscription.status ?? "unknown")
+      .catch(() => "unconfirmed");
+    if (!ENDED.has(status)) live.push(row.id);
+  }
+  return live;
+}
+
 /** The plan for one site. */
 export async function readSiteSubscription(database: D1Database, siteId: string): Promise<Subscription | null> {
   return first<Subscription>(database.prepare("SELECT * FROM subscriptions WHERE site_id = ?1").bind(siteId));
