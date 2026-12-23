@@ -13,7 +13,8 @@
  * Public pages are cached here for visitors (a site's own Worker has no cache in the
  * namespace): HTML only, for at most PAGE_TTL seconds, never for a signed-in editor, an engine
  * path or the owner's view in the app (its frame asks with Sec-Fetch-Dest: iframe), so a change
- * shows at once in the app and reaches visitors within a minute.
+ * shows at once in the app and reaches visitors within a minute. A request asking `no-cache`
+ * (a browser's hard reload, the publish verifier) skips the stored copy and refreshes it.
  *
  * Holds no site state and no credentials; the same code for every site.
  */
@@ -221,8 +222,9 @@ export default {
 		}
 		const cache = caches.default;
 		const useCache = cacheable(request, url);
+		const skipCache = /no-cache/i.test(request.headers.get("cache-control") ?? "") || /no-cache/i.test(request.headers.get("pragma") ?? "");
 		const key = new Request(url.toString(), { method: "GET" });
-		if (useCache) {
+		if (useCache && !skipCache) {
 			const hit = await cache.match(key);
 			if (hit) {
 				const response = new Response(hit.body, hit);
