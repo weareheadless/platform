@@ -5,6 +5,7 @@
  */
 import { clerkClient } from "@clerk/nextjs/server";
 
+import type { D1Database } from "./d1";
 import { db, first, nowIso } from "./db";
 import { enqueueTenantProvisioning } from "./tenant-provisioning";
 
@@ -19,22 +20,24 @@ function slug(name: string): string {
   return `${base || "site"}-${crypto.randomUUID().slice(0, 6)}`;
 }
 
-/** The customer for this organisation, created on first use. */
-export async function customerForOrganization(orgId: string): Promise<string> {
-  const database = await db();
-  const found = await first<{ customer_id: string }>(database.prepare("SELECT customer_id FROM bindings WHERE system = 'clerk_org' AND value = ?1").bind(orgId));
-  if (found) return found.customer_id;
-  const organization = await (await clerkClient()).organizations.getOrganization({ organizationId: orgId });
-  const id = slug(organization.name);
-  let created = false;
+/**
+ * Create a customer named `name`: its row, its canonical Editorial tenant binding and its pending
+ * CrawlSEO project step in one transaction, then the provisioning enqueue. `clerkOrg` binds the
+ * Clerk organisation it belongs to; an operator-made customer has none until an owner is invited.
+ * Answers the new id, or null when the insert was refused (the id or the organisation exists).
+ */
+export async function createCustomer(database: D1Database, name: string, clerkOrg: string | null): Promise<string | null> {
+  const id = slug(name);
   try {
     // One transaction: a customer never exists without its bindings and its provisioning record.
     // Its canonical Editorial tenant is its customer id, established here once and never computed
     // at read time; provisioning starts as `pending` and is queued below.
     const now = nowIso();
     await database.batch([
-      database.prepare("INSERT INTO customers (id, name, status, created_at) VALUES (?1, ?2, 'active', ?3)").bind(id, organization.name, now),
-      database.prepare("INSERT INTO bindings (customer_id, system, value, note) VALUES (?1, 'clerk_org', ?2, 'Clerk organisation')").bind(id, orgId),
+      database.prepare("INSERT INTO customers (id, name, status, created_at) VALUES (?1, ?2, 'active', ?3)").bind(id, name, now),
+      ...(clerkOrg
+        ? [database.prepare("INSERT INTO bindings (customer_id, system, value, note) VALUES (?1, 'clerk_org', ?2, 'Clerk organisation')").bind(id, clerkOrg)]
+        : []),
       database
         .prepare(
           "INSERT OR IGNORE INTO bindings (customer_id, system, value, note) VALUES (?1, 'editorial_tenant', ?1, 'Canonical Editorial tenant')",
@@ -46,20 +49,28 @@ export async function customerForOrganization(orgId: string): Promise<string> {
         )
         .bind(id, now),
     ]);
-    created = true;
   } catch (error) {
-    // Two first requests raced and the other one won (unique binding); use its customer.
     console.warn("[accounts] customer creation", error instanceof Error ? error.message : error);
+    return null;
   }
-  const customerId = (await first<{ customer_id: string }>(database.prepare("SELECT customer_id FROM bindings WHERE system = 'clerk_org' AND value = ?1").bind(orgId)))!.customer_id;
-  if (created) {
-    // Sign-up is the only input: record and queue the CrawlSEO project step. Never fail the
-    // customer's first request because provisioning could not be queued; the sweep picks it up.
-    await enqueueTenantProvisioning(database, customerId).catch((error) => {
-      console.error("[accounts] tenant provisioning enqueue", error instanceof Error ? error.message : error);
-    });
-  }
-  return customerId;
+  // Creation is the only input: record and queue the CrawlSEO project step. Never fail the
+  // caller because provisioning could not be queued; the sweep picks it up.
+  await enqueueTenantProvisioning(database, id).catch((error) => {
+    console.error("[accounts] tenant provisioning enqueue", error instanceof Error ? error.message : error);
+  });
+  return id;
+}
+
+/** The customer for this organisation, created on first use. */
+export async function customerForOrganization(orgId: string): Promise<string> {
+  const database = await db();
+  const found = await first<{ customer_id: string }>(database.prepare("SELECT customer_id FROM bindings WHERE system = 'clerk_org' AND value = ?1").bind(orgId));
+  if (found) return found.customer_id;
+  const organization = await (await clerkClient()).organizations.getOrganization({ organizationId: orgId });
+  const created = await createCustomer(database, organization.name, orgId);
+  if (created) return created;
+  // Two first requests raced and the other one won (unique binding); use its customer.
+  return (await first<{ customer_id: string }>(database.prepare("SELECT customer_id FROM bindings WHERE system = 'clerk_org' AND value = ?1").bind(orgId)))!.customer_id;
 }
 
 /**

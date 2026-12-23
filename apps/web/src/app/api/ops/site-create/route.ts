@@ -1,16 +1,20 @@
 /**
  * Operator only: start a new platform site for an existing customer, without the dashboard.
  *
- *   POST /api/ops/site-create   { "customerId": "…", "name": "…", "brief"?: "…" }
+ *   POST /api/ops/site-create   { "customerId": "…" | "newCustomer": { "name": "…" }, "name": "…", "brief"?: "…" }
+ *     `newCustomer` first creates the customer through the sign-up path's own `createCustomer`
+ *     (id from the name, Editorial tenant, CrawlSEO project step), without a Clerk organisation:
+ *     it has no owner login until one is invited through the normal Clerk flow.
  *     Queues the site exactly as the owner's "make the site" action does (`startSiteCreation`
  *     plus the `site-create` job): its D1, R2 bucket, dispatch Worker, then the repository
  *     `<owner>/<siteId>-site` from the front template, its workspace and its CrawlSEO mapping.
  *     Without a brief there is no first build to claim, so the site stays the noindex starter.
- *     Answers 202 `{ siteId, repository, url, status }`; creation continues asynchronously.
+ *     Answers 202 `{ customerId, siteId, repository, url, status }`; 409 when the new customer's id exists; creation continues asynchronously.
  *
  * Authorization: Bearer <OPS_TOKEN>.
  */
 import { siteNames } from "@platform/sites";
+import { createCustomer } from "@/lib/accounts";
 import { same } from "@/lib/autopilot-lane";
 import { db, first } from "@/lib/db";
 import { requireSetting } from "@/lib/env";
@@ -28,17 +32,27 @@ export async function POST(request: Request): Promise<Response> {
   const token = (request.headers.get("authorization") ?? "").replace(/^Bearer /, "");
   if (forbidden(token, await requireSetting("OPS_TOKEN"))) return new Response("Forbidden", { status: 403 });
 
-  const body = (await request.json().catch(() => null)) as { customerId?: unknown; name?: unknown; brief?: unknown } | null;
-  const customerId = typeof body?.customerId === "string" ? body.customerId.trim() : "";
+  const body = (await request.json().catch(() => null)) as
+    | { customerId?: unknown; newCustomer?: { name?: unknown } | null; name?: unknown; brief?: unknown }
+    | null;
+  const existingId = typeof body?.customerId === "string" ? body.customerId.trim() : "";
+  const newName = typeof body?.newCustomer?.name === "string" ? body.newCustomer.name.trim() : "";
   const name = typeof body?.name === "string" ? body.name.trim() : "";
   const brief = typeof body?.brief === "string" && body.brief.trim() ? body.brief.trim() : null;
-  if (!customerId || !name || name.length > 120) {
-    return Response.json({ error: "customerId and name are required" }, { status: 400 });
+  if (!existingId === !newName || !name || name.length > 120 || newName.length > 120) {
+    return Response.json({ error: "name and exactly one of customerId or newCustomer.name are required" }, { status: 400 });
   }
 
   const database = await db();
-  const customer = await first<{ id: string }>(database.prepare("SELECT id FROM customers WHERE id = ?1").bind(customerId));
-  if (!customer) return Response.json({ error: "not_found" }, { status: 404 });
+  let customerId = existingId;
+  if (newName) {
+    const created = await createCustomer(database, newName, null);
+    if (!created) return Response.json({ error: "customer_exists" }, { status: 409 });
+    customerId = created;
+  } else {
+    const customer = await first<{ id: string }>(database.prepare("SELECT id FROM customers WHERE id = ?1").bind(customerId));
+    if (!customer) return Response.json({ error: "not_found" }, { status: 404 });
+  }
 
   // The same two calls as the owner's action (site/new/actions.ts): queue the row, then the job.
   const siteId = await newSiteId(database, name);
@@ -47,7 +61,7 @@ export async function POST(request: Request): Promise<Response> {
 
   const site = await readSiteById(database, siteId);
   return Response.json(
-    { siteId, repository: await siteRepository(siteId), url: siteNames(siteId).url, status: site?.status ?? "creating" },
+    { customerId, siteId, repository: await siteRepository(siteId), url: siteNames(siteId).url, status: site?.status ?? "creating" },
     { status: 202 },
   );
 }

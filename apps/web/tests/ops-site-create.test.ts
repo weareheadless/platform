@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 const env = vi.hoisted(() => new Map<string, string>());
 const state = vi.hoisted(() => ({
   database: null as unknown,
+  sqlite: null as import("better-sqlite3").Database | null,
   started: [] as unknown[][],
   jobs: [] as unknown[],
 }));
@@ -53,6 +54,7 @@ describe("POST /api/ops/site-create", () => {
     const made = testDatabase();
     seedCustomer(made.sqlite, "weareheadless");
     state.database = made.database;
+    state.sqlite = made.sqlite;
     state.started = [];
     state.jobs = [];
   });
@@ -84,6 +86,36 @@ describe("POST /api/ops/site-create", () => {
       url: "https://smoke-probe-1a2b.weareheadless.site",
     });
     expect(typeof body.status).toBe("string");
+  });
+
+  it("creates a new customer through the sign-up path's createCustomer, without a Clerk org", async () => {
+    vi.spyOn(crypto, "randomUUID").mockReturnValue("abc123de-0000-4000-8000-000000000000");
+    const answer = await POST(request({ newCustomer: { name: "Smoke Probe" }, name: "Smoke Probe" }));
+    expect(answer.status).toBe(202);
+    expect(await answer.json()).toMatchObject({ customerId: "smoke-probe-abc123", siteId: "smoke-probe-1a2b" });
+    expect(state.started).toEqual([["smoke-probe-abc123", "smoke-probe-1a2b", "Smoke Probe", null, "auto"]]);
+    const sqlite = state.sqlite!;
+    expect(sqlite.prepare("SELECT name, status FROM customers WHERE id = 'smoke-probe-abc123'").get()).toEqual({ name: "Smoke Probe", status: "active" });
+    const bindings = sqlite.prepare("SELECT system, value FROM bindings WHERE customer_id = 'smoke-probe-abc123' ORDER BY system").all();
+    expect(bindings).toEqual([{ system: "editorial_tenant", value: "smoke-probe-abc123" }]);
+    expect(sqlite.prepare("SELECT step, state FROM tenant_provisioning WHERE customer_id = 'smoke-probe-abc123'").all()).toContainEqual({
+      step: "crawlseo_project",
+      state: expect.any(String),
+    });
+  });
+
+  it("refuses a new customer whose id already exists and starts nothing", async () => {
+    vi.spyOn(crypto, "randomUUID").mockReturnValue("abc123de-0000-4000-8000-000000000000");
+    seedCustomer(state.sqlite!, "smoke-probe-abc123");
+    const answer = await POST(request({ newCustomer: { name: "Smoke Probe" }, name: "Smoke Probe" }));
+    expect(answer.status).toBe(409);
+    expect(state.started).toEqual([]);
+    expect(state.jobs).toEqual([]);
+  });
+
+  it("refuses both or neither of customerId and newCustomer", async () => {
+    expect((await POST(request({ name: "Smoke Probe" }))).status).toBe(400);
+    expect((await POST(request({ customerId: "weareheadless", newCustomer: { name: "X" }, name: "Smoke Probe" }))).status).toBe(400);
   });
 
   it("passes a brief through unchanged", async () => {
