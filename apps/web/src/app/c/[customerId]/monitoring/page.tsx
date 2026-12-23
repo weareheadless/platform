@@ -236,6 +236,9 @@ export default async function MonitoringPage({ params }: { params: Promise<{ cus
           <p className="ops-muted">
             Read from D1 records only · Collector last recorded {collector} · Analytics cache last read {analytics}
           </p>
+          <p className="ops-muted">
+            Reconciler {monitoring.reconciler ? `${shortTime(monitoring.reconciler.at)}: ${monitoring.reconciler.summary}` : "has not run yet"}
+          </p>
         </div>
         <div className="ops-row-actions">
           <Link className="ops-quiet-link" href="/c/all/overview">← Channel overview</Link>

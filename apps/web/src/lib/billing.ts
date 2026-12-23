@@ -64,17 +64,17 @@ export async function liveStripeSubscriptions(database: D1Database, customerId: 
     .all<{ id: string | null; status: string }>()
     .then((answer) => answer.results ?? []);
   const live: string[] = [];
-  for (const row of rows) {
-    if (!row.id) {
-      if (PAYING.has(row.status)) live.push(`row:${row.status}`);
-      continue;
-    }
-    const status = await stripe<{ status?: string }>("GET", `/subscriptions/${encodeURIComponent(row.id)}`)
-      .then((subscription) => subscription.status ?? "unknown")
-      .catch(() => "unconfirmed");
-    if (!ENDED.has(status)) live.push(row.id);
-  }
+  for (const row of rows) if (await subscriptionStillLive(row)) live.push(row.id ?? `row:${row.status}`);
   return live;
+}
+
+/** One subscription row: live unless it never was a Stripe subscription or Stripe says it ended. */
+export async function subscriptionStillLive(row: { id: string | null; status: string }): Promise<boolean> {
+  if (!row.id) return PAYING.has(row.status);
+  const status = await stripe<{ status?: string }>("GET", `/subscriptions/${encodeURIComponent(row.id)}`)
+    .then((subscription) => subscription.status ?? "unknown")
+    .catch(() => "unconfirmed");
+  return !ENDED.has(status);
 }
 
 /** The plan for one site. */

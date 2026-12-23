@@ -85,6 +85,7 @@ const worker = {
         { sweepIngestRetention },
         { productionEvidenceProviderClient },
         { setting, requireSetting },
+        { runReconciler },
       ] = await Promise.all([
         import("./src/lib/content-jobs.ts"),
         import("./src/lib/db.ts"),
@@ -98,6 +99,7 @@ const worker = {
         import("./src/lib/ingest/retention.ts"),
         import("./src/lib/evidence-client.ts"),
         import("./src/lib/env.ts"),
+        import("./src/lib/reconciler.ts"),
       ]);
       const database = await db();
       const now = Date.now();
@@ -184,6 +186,17 @@ const worker = {
         }
       } catch (error) {
         console.error("[ingest-gc] sweep failed", error);
+      }
+      // The daily reconciler (lib/reconciler.ts): orphans by naming and owner, quarantined 7 days.
+      // Report-only until RECONCILE_DELETES is switched on. Never blocks the rest of the tick.
+      try {
+        const at = new Date(controller.scheduledTime);
+        if (at.getUTCHours() === 4 && at.getUTCMinutes() === 41) {
+          const report = await runReconciler(database, now);
+          console.log("[reconciler]", report.summary, { tick: controller.scheduledTime });
+        }
+      } catch (error) {
+        console.error("[reconciler] run failed", error);
       }
     });
   },

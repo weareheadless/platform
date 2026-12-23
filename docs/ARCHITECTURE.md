@@ -96,6 +96,14 @@ nothing else on it; legacy is retired completely, not left running beside the ne
    worker-hosted site is registered, not provisioned. `siteNames()` (`packages/sites/src/provision.ts`)
    and `siteRepository()` (`apps/web/src/lib/site-repo.ts`) are the only places these names are made.
 
+   The daily reconciler (`apps/web/src/lib/reconciler.ts`, run from the dashboard Worker's cron at
+   04:41 UTC) lists these names in Cloudflare, GitHub, CrawlSEO (projects only) and the dashboard's
+   own D1, and takes the owner from the name. A name whose owner row is gone is recorded in
+   `reconcile_quarantine` and removed through the service's API after 7 days (a GitHub repository is
+   archived; a subscription row only once Stripe says it has ended); a live site's missing resource
+   is reported, never created. Deletion is off (`RECONCILE_DELETES`) until the owner approves the
+   first list; the last run's summary is on the agency monitoring page.
+
 ## Components
 
 | # | Component | Runs as today | Owns | Target home |

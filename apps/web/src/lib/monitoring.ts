@@ -7,6 +7,7 @@
  */
 import { all } from "./db";
 import type { D1Database } from "./d1";
+import { readReconcileSummary } from "./reconciler";
 
 export type MonitoringMarketResearch = {
   weekKey: string;
@@ -89,6 +90,8 @@ export type MonitoringRow = {
 export type AgencyMonitoring = {
   collectorLastAt: string | null;
   analyticsLastAt: string | null;
+  /** The daily reconciler's last summary line (lib/reconciler.ts). */
+  reconciler: { at: string; summary: string } | null;
   rows: MonitoringRow[];
 };
 
@@ -414,6 +417,7 @@ export async function readAgencyMonitoring(
   return {
     collectorLastAt: lastCollected?.at ?? null,
     analyticsLastAt,
+    reconciler: await readReconcileSummary(database),
     rows,
   };
 }

@@ -35,7 +35,7 @@
  *      CMS data rollback in this path.
  *  10. If --engine-c is given, performs one more engine update to engine-c retaining front-a
  *      and verifies A's live output and sentinels survive it.
- *  11. Deletes every attempted fixture (unless --keep) with delete-sites.mjs and verifies the
+ *  11. Deletes every attempted fixture (unless --keep) with deleteSite and verifies the
  *      Worker, D1 database and R2 bucket are gone; then checks defaults again and prints one
  *      JSON summary line with stage timings/results/digests.
  *
@@ -71,7 +71,6 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
 const SELF = fileURLToPath(import.meta.url);
-const REPO = resolve(dirname(SELF), "../../..");
 const isMain = (() => {
 	try {
 		return process.argv[1] !== undefined && pathToFileURL(process.argv[1]).href === import.meta.url;
@@ -253,7 +252,7 @@ export function formatPlan(options, { dryRun = true } = {}) {
 	add(`rollback front to A: install front ${pins.frontA} on ${site} (engine ${pins.engineB} retained); verify A+B sentinels preserved${controlSite ? ", control unchanged" : ""}, defaults unchanged`);
 	add(`rollback engine to A: upload engine ${pins.engineA} + front ${pins.frontA} and sync schema on ${site}; verify baseline A restored + A+B sentinels preserved${controlSite ? ", control unchanged" : ""}, defaults unchanged`);
 	if (pins.engineC) add(`optional engine-c: upload engine ${pins.engineC} + front ${pins.frontA} retaining A on ${site}; verify A restored + A/B sentinels${controlSite ? ", control unchanged" : ""}, defaults unchanged`);
-	add(`delete disposable fixtures ${[site, controlSite].filter(Boolean).join(", ")} with delete-sites.mjs and verify Worker/D1/R2 gone${keep ? " (SKIPPED: --keep)" : ""}; verify defaults unchanged`);
+	add(`delete disposable fixtures ${[site, controlSite].filter(Boolean).join(", ")} with deleteSite and verify Worker/D1/R2 gone${keep ? " (SKIPPED: --keep)" : ""}; verify defaults unchanged`);
 	add("print one JSON summary line with stage timings/results/digests");
 	const header = dryRun
 		? "proof-lifecycle plan: argument validation only; no network/Cloudflare calls and no file writes"
@@ -431,22 +430,15 @@ export async function checkPinCompatibility(store, pins) {
 }
 
 /**
- * Delete one disposable fixture through delete-sites.mjs, refusing anything that is not a
- * proof-* site before spawning anything. Injected spawn is used by offline tests.
+ * Delete one disposable fixture with `deleteSite` (Worker, D1, R2), refusing anything that is
+ * not a proof-* site before any call. The fixture has no dashboard row, so /api/ops/site-delete
+ * does not apply; anything left behind is listed by the dashboard's daily reconciler.
  */
-export async function deleteProofFixture(siteId, { spawn = spawnSync, env = process.env, repo = REPO } = {}) {
+export async function deleteProofFixture(siteId, { deleteSite, cf }) {
 	assertProofSite(siteId, "cleanup target");
-	const script = join(repo, "packages/sites/scripts/delete-sites.mjs");
-	const child = spawn(process.execPath, ["--experimental-transform-types", script, siteId], {
-		env,
-		encoding: "utf8",
-		timeout: DELETE_TIMEOUT_MS,
-		maxBuffer: 4 * 1024 * 1024,
-	});
-	const output = `${child.stdout ?? ""}${child.stderr ?? ""}`.trim();
-	if (child.error) throw new Error(`delete-sites.mjs for ${siteId} failed: ${child.error.message}`);
-	if (child.status !== 0) throw new Error(`delete-sites.mjs for ${siteId} exited ${child.status}: ${output}`);
-	return { siteId, output };
+	const timeout = new Promise((_, reject) => setTimeout(() => reject(new Error(`deleting ${siteId} timed out after ${DELETE_TIMEOUT_MS} ms`)), DELETE_TIMEOUT_MS).unref?.());
+	await Promise.race([deleteSite(cf, siteId), timeout]);
+	return { siteId };
 }
 
 // ---- Live-only helpers (after all arguments and --plan validation) ------------------------
@@ -1094,7 +1086,7 @@ async function runLive(options, environment, log) {
 				const started = Date.now();
 				const role = id === options.site ? "test" : "control";
 				try {
-					await deleteProofFixture(id);
+					await deleteProofFixture(id, { deleteSite: provision.deleteSite, cf });
 					const gone = await verifyFixtureDeleted({ cloudflareLib: cloudflare, provision, account, siteId: id });
 					const verified = gone.workerGone && gone.databaseGone && gone.bucketGone;
 					deletion[role] = { siteId: id, deleted: true, verified, ms: Date.now() - started, ...gone };

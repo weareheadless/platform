@@ -56,6 +56,7 @@ that touches it. Do not edit it by hand: `npm run docs:extract` rewrites it and
 | `project_credentials` | 7 | [`0053_tenant_provisioning.sql`](../../migrations/0053_tenant_provisioning.sql) |
 | `publish_grants` | 20 | [`0056_wix_cli_session_and_publish_grants.sql`](../../migrations/0056_wix_cli_session_and_publish_grants.sql), [`0057_publish_result_async.sql`](../../migrations/0057_publish_result_async.sql) |
 | `publish_operations` | 25 | [`0044_publish_operations.sql`](../../migrations/0044_publish_operations.sql), [`0045_publish_operation_rollback.sql`](../../migrations/0045_publish_operation_rollback.sql) |
+| `reconcile_quarantine` | 5 | [`0069_reconcile_quarantine.sql`](../../migrations/0069_reconcile_quarantine.sql) |
 | `research_ratings` | 7 | [`0020_feed.sql`](../../migrations/0020_feed.sql) |
 | `run_artifacts` | 9 | [`0001_init.sql`](../../migrations/0001_init.sql) |
 | `runs` | 17 | [`0001_init.sql`](../../migrations/0001_init.sql) |

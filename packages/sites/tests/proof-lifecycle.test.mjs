@@ -374,43 +374,22 @@ describe("fleet default current.json guard", () => {
 });
 
 describe("cleanup gates and disposable deletion path", () => {
-	it("refuses to delete any non-proof site id before spawning anything", async () => {
-		let spawned = 0;
+	it("refuses to delete any non-proof site id before calling anything", async () => {
+		let called = 0;
 		await assert.rejects(
-			deleteProofFixture("customer-site", {
-				spawn: () => {
-					spawned += 1;
-					return { status: 0, stdout: "", stderr: "" };
-				},
-			}),
+			deleteProofFixture("customer-site", { cf: {}, deleteSite: async () => void (called += 1) }),
 			(error) => error instanceof LifecycleRefusal && /refused: cleanup target "customer-site" is not a proof- site/.test(error.message),
 		);
-		assert.equal(spawned, 0, "cleanup spawned a child for a non-proof id");
+		assert.equal(called, 0, "cleanup called deleteSite for a non-proof id");
 	});
 
-	it("deletes only proof-* sites via delete-sites.mjs with an explicit timeout", async () => {
+	it("deletes a proof-* site with deleteSite and passes its error through", async () => {
+		const cf = { marker: true };
 		const calls = [];
-		const result = await deleteProofFixture("proof-lifecycle-test", {
-			spawn: (command, args, options) => {
-				calls.push({ command, args, options });
-				return { status: 0, stdout: "proof-lifecycle-test: deleted\n", stderr: "" };
-			},
-		});
-		assert.equal(calls.length, 1);
-		assert.equal(calls[0].command, process.execPath);
-		assert.equal(calls[0].args[0], "--experimental-transform-types");
-		assert.match(calls[0].args[1], /packages\/sites\/scripts\/delete-sites\.mjs$/);
-		assert.equal(calls[0].args[2], "proof-lifecycle-test");
-		assert.equal(calls[0].options.timeout, 300_000);
+		const result = await deleteProofFixture("proof-lifecycle-test", { cf, deleteSite: async (client, id) => void calls.push([client, id]) });
+		assert.deepEqual(calls, [[cf, "proof-lifecycle-test"]]);
 		assert.equal(result.siteId, "proof-lifecycle-test");
-		assert.match(result.output, /deleted/);
-
-		await assert.rejects(
-			deleteProofFixture("proof-lifecycle-test", {
-				spawn: () => ({ status: 1, stdout: "", stderr: "boom" }),
-			}),
-			/delete-sites\.mjs for proof-lifecycle-test exited 1: boom/,
-		);
+		await assert.rejects(deleteProofFixture("proof-lifecycle-test", { cf, deleteSite: async () => Promise.reject(new Error("boom")) }), /boom/);
 	});
 });
 
