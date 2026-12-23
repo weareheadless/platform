@@ -42,7 +42,7 @@ ok(runtimeSrc.includes("timeoutMs: IDLE_TIMEOUT_MS, firstByteTimeoutMs: FIRST_BY
 ok(runtimeSrc.includes("sec.status = \"retry-wait\";") && runtimeSrc.includes("sec.retryDueAt = now() + delay;"), "network failure schedules retry-wait after backoff");
 ok(runtimeSrc.includes("if (state.inflightCount > 0 || state.retryQueue.length > 0) return;"), "retry pass waits for queue drain");
 ok(runtimeSrc.includes("state.drainRetryTimer = setTimeout("), "single earliest-due retry timer");
-ok(runtimeSrc.includes("const BUILD_BUDGET_MS = 5;") && runtimeSrc.includes("const BUILD_BACKLOG_MAX = 3;") && runtimeSrc.includes("const LOAD_BUDGET_MIN_MS = 1;"), "build budget/backlog constants");
+ok(runtimeSrc.includes("const BUILD_BUDGET_MS = 24;") && runtimeSrc.includes("const BUILD_BACKLOG_MAX = 3;") && runtimeSrc.includes("const LOAD_BUDGET_MIN_MS = 1;"), "build budget/backlog constants");
 ok(runtimeSrc.includes("async function buildSectorArtifact(sec, msg, slice)"), "buildSectorArtifact is async/sliced");
 ok(runtimeSrc.includes("await __by(\"trees\")") && runtimeSrc.includes("await __by(\"forest\")"), "build yields inside trees/forest loops");
 ok(runtimeSrc.includes("function pumpBuildQueue()") && runtimeSrc.includes("state.buildBusy = true;"), "serialized build queue");
@@ -50,6 +50,8 @@ ok(runtimeSrc.includes("function frameAwareBudgetMs()") && runtimeSrc.includes("
 ok(!runtimeSrc.includes("slowFrameRender()") && !runtimeSrc.includes("return 60000") && !runtimeSrc.includes("Promise.resolve().then(pump"), "no burst/microtask fallback");
 ok(runtimeSrc.includes("requestAnimationFrame(function () { setTimeout(go, 0); })") && runtimeSrc.includes("if (slice.frame !== frame) { slice.frame = frame; slice.startMs = now(); }"), "slices resume once per frame (one unit per frame, per-frame budget)");
 ok(runtimeSrc.includes("function pumpWarmQueue()") && runtimeSrc.includes("compileAsync(view, v.camera, v.scene)") && !runtimeSrc.includes("slow && typeof job.renderer.compile"), "warm queue always uses compileAsync (no sync compile burst)");
+ok(runtimeSrc.includes("function supportsParallelCompile(renderer)") && runtimeSrc.includes("KHR_parallel_shader_compile") && runtimeSrc.includes("if (!supportsParallelCompile(v.renderer)) return;"), "warm splitting gated on parallel shader compile (sync-link driver compiles in the render task)");
+ok(runtimeSrc.includes("if (!supportsParallelCompile(state.view.renderer)) { finishSectorWarm(sec); return; }"), "base sector warm gate skipped without parallel compile");
 ok(runtimeSrc.includes("scheduleWarmTurn(Math.max(syncMs, dur))"), "heavy warm compile defers next warm job");
 ok(runtimeSrc.includes("async function warmSceneBeforeFirstFrame()"), "scene material warm before first frame");
 ok(runtimeSrc.includes("async function createView(fieldTex, fieldMeta, leavesTex, seaJson)"), "createView async/sliced");
@@ -94,6 +96,16 @@ ok(runtimeSrc.includes("// ATLAS-SMOOTH-LOAD"), "smooth-load transform marker pr
 	// nextLoadTurn must wait for requestAnimationFrame, not resolve via timer alone
 	state.loadFrameGapMs = 60; state.loadFrameSeq = 20; state.loadBudgetMs = 1; state.loadBudgetFrame = undefined;
 	assert.equal(api.frameAwareBudgetMs(), 1, "slow frame budget at floor");
+	// A multi-second unrelated blocking task gap is not a frame budget signal; render cost decides.
+	state.loadFrameGapMs = 4000; state.loadFrameSeq = 21; state.metrics = { renderTimesMs: [5] };
+	assert.equal(api.frameAwareBudgetMs(), 2, "4s task gap ignored; fast render grows the budget");
+	state.loadFrameSeq = 22; assert.equal(api.frameAwareBudgetMs(), 4, "doubles under headroom");
+	state.metrics = { renderTimesMs: [60] }; state.loadFrameSeq = 23;
+	assert.equal(api.frameAwareBudgetMs(), 2, "halves when render frame time is high");
+	state.metrics = { renderTimesMs: [2] }; state.loadFrameSeq = 24; state.loadFrameGapMs = 70;
+	assert.equal(api.frameAwareBudgetMs(), 1, "a genuinely slow 70ms frame reaches the floor");
+	state.metrics = { renderTimesMs: [4000] }; state.loadFrameSeq = 25; state.loadFrameGapMs = 16.7;
+	assert.equal(api.frameAwareBudgetMs(), 2, "a multi-second native render stall is ignored and budget recovers");
 	timers = []; rafs.length = 0;
 	let resolved = 0;
 	const p1 = api.nextLoadTurn(); p1.then(() => resolved++);

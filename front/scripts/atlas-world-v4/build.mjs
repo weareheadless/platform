@@ -1970,6 +1970,7 @@ const BASE_LAYER_SYNC_HOLD_MS = 150;
 const WARM_COMPILE_MAX_MS = 3000;
 const warmDoneByRenderer = new WeakMap();
 const warmPendingByRenderer = new WeakMap();
+const parallelCompileByRenderer = new WeakMap();
 
 function smoothBootYield(label) {
 	return new Promise(function (resolve) { setTimeout(resolve, 0); });
@@ -2009,9 +2010,15 @@ function ensureFrameProbe() {
 	try { state.probeRaf = requestAnimationFrame(step); } catch (_) { state.probeRaf = 0; }
 }
 function frameAwareBudgetMs() {
-	// Display frame cadence from our own rAF probe while load work is pending; runtime render
-	// intervals include intentional idle gaps and would pin the budget at the floor.
-	const last = state.loadFrameGapMs != null ? state.loadFrameGapMs : 16.7;
+	// Frame cost: the runtime render call time plus display frame cadence. A frame or render
+	// of hundreds of ms is a native/driver stall (shader compile, host scheduling), not a
+	// load-budget frame; shrinking the JS slice cannot shorten it. Real frame cost still
+	// shrinks the budget, and healthy frames double it back up to the one-frame cap.
+	const m = state.metrics || {};
+	const rt = m.renderTimesMs;
+	const renderLast = rt && rt.length ? rt[rt.length - 1] : 16.7;
+	const gap = state.loadFrameGapMs;
+	const last = Math.max(16.7, (renderLast > 0 && renderLast < 200) ? renderLast : 0, (gap != null && gap < 200) ? gap : 0);
 	const frameMark = state.loadFrameSeq || 0;
 	if (state.loadBudgetFrame === frameMark && state.loadBudgetMs != null) return state.loadBudgetMs;
 	state.loadBudgetFrame = frameMark;
@@ -2020,9 +2027,26 @@ function frameAwareBudgetMs() {
 	// Slow frames keep the minimum slice/one unit per frame; never batch to catch up.
 	if (last > 40) b = Math.max(LOAD_BUDGET_MIN_MS, b * 0.5);
 	else if (last > 24) b = Math.max(LOAD_BUDGET_MIN_MS, b - 1);
-	else if (last < 21) b = Math.min(BUILD_BUDGET_MS, b + 1);
+	else if (last < 21) b = Math.min(BUILD_BUDGET_MS, b * 2);
 	state.loadBudgetMs = Math.round(b * 100) / 100;
 	return state.loadBudgetMs;
+}
+function supportsParallelCompile(renderer) {
+	// Splitting shader compilation into separate warm jobs only pays off when the driver can
+	// compile in parallel (KHR_parallel_shader_compile); without it compileAsync still links
+	// synchronously, so warming each material as its own task just multiplies long stalls.
+	// Unknown renderers (tests) keep the warm gate.
+	if (!renderer) return false;
+	const cached = parallelCompileByRenderer.get(renderer);
+	if (cached != null) return cached;
+	let ok = true;
+	try {
+		const gl = typeof renderer.getContext === "function" ? renderer.getContext() : null;
+		if (!gl || typeof gl.getExtension !== "function") ok = true;
+		else ok = !!gl.getExtension("KHR_parallel_shader_compile");
+	} catch (_) { ok = true; }
+	parallelCompileByRenderer.set(renderer, ok);
+	return ok;
 }
 function nextLoadTurn() {
 	return new Promise(function (resolve) {
@@ -2233,6 +2257,15 @@ function pumpWarmQueue() {
 		scheduleWarmTurn(0);
 		return;
 	}
+	if (!supportsParallelCompile(job.renderer)) {
+		// Driver links synchronously; let the render compile it instead of one warm task per material.
+		try { const ws = warmStateFor(job.renderer); ws.done.add(job.signature); ws.pending.delete(job.signature); } catch (_) {}
+		if (job.resolve) { try { job.resolve(); } catch (_) {} }
+		state.metrics.warmJobs = (state.metrics.warmJobs || 0) + 1;
+		if (job.onDone) { try { job.onDone(); } catch (_) {} }
+		scheduleWarmTurn(0);
+		return;
+	}
 	state.warmBusy = true;
 	const t0 = now();
 	let syncMs = 0;
@@ -2292,6 +2325,7 @@ function queueWarmJobs(jobs, onAllDone) {
 async function warmSceneBeforeFirstFrame() {
 	const v = state.view;
 	if (!v || !v.renderer || !v.scene) return;
+	if (!supportsParallelCompile(v.renderer)) return;
 	const roots = [];
 	for (const child of v.scene.children) {
 		if (!child || child === v.sectorRoot || child === v.fallbackRoot) continue;
@@ -2305,6 +2339,7 @@ async function warmSceneBeforeFirstFrame() {
 }
 function enqueueSectorWarm(sec) {
 	if (!sec || !sec.group || !state.view || !state.view.renderer) { finishSectorWarm(sec); return; }
+	if (!supportsParallelCompile(state.view.renderer)) { finishSectorWarm(sec); return; }
 	const jobs = [];
 	collectMaterialWarmJobs([sec.group], state.view.renderer, jobs, false);
 	sec.warmJobs = jobs.length;
@@ -2473,7 +2508,7 @@ function transformSmoothLoad(src) {
 	out = replaceOnce(
 		out,
 		`const CONCURRENCY = 8;\nconst MAX_ATTEMPTS = 3;\nconst REQUEST_TIMEOUT_MS = 5000; // abort a tile request with no response/body progress\nconst RETRY_BACKOFF_MS = [250, 750];`,
-		`const CONCURRENCY = 8;\nconst MAX_ATTEMPTS = 4;\nconst FIRST_BYTE_TIMEOUT_MS = 25000; // slow-4G: allow response headers to arrive\nconst IDLE_TIMEOUT_MS = 45000; // slow-4G: allow 30-60 s of quiet between body chunks\nconst RETRY_BACKOFF_MS = [750, 2500, 8000]; // retry passes start after the queue drains, with backoff\nconst BUILD_BUDGET_MS = 5; // max per-turn slice for frame-budgeted base sector artifact builds\nconst LOAD_BUDGET_MIN_MS = 1; // floor when frames are slow (one unit per frame, never a burst)\nconst BUILD_BACKLOG_MAX = 3; // max decoded-but-unbuilt sector backlog`,
+		`const CONCURRENCY = 8;\nconst MAX_ATTEMPTS = 4;\nconst FIRST_BYTE_TIMEOUT_MS = 25000; // slow-4G: allow response headers to arrive\nconst IDLE_TIMEOUT_MS = 45000; // slow-4G: allow 30-60 s of quiet between body chunks\nconst RETRY_BACKOFF_MS = [750, 2500, 8000]; // retry passes start after the queue drains, with backoff\nconst BUILD_BUDGET_MS = 24; // max per-turn slice when frames have headroom (about one 60 Hz frame)\nconst LOAD_BUDGET_MIN_MS = 1; // floor when frames are slow (one unit per frame, never a burst)\nconst BUILD_BACKLOG_MAX = 3; // max decoded-but-unbuilt sector backlog`,
 		"smooth-load constants",
 	);
 

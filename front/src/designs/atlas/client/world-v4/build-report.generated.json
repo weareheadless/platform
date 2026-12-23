@@ -1,13 +1,13 @@
 {
 	"schema": "atlas-world-v4-build-report/1",
 	"generatedBy": "front/scripts/atlas-world-v4/build.mjs",
-	"hash": "3604304b57e8",
-	"base": "/_front/atlas-world-v4/3604304b57e8/",
+	"hash": "a7d9c14254d7",
+	"base": "/_front/atlas-world-v4/a7d9c14254d7/",
 	"baseVersion": "1b5e30d4a519ee2ccfd88d26",
 	"totals": {
 		"files": 677,
-		"rawBytes": 78524656,
-		"gzipBytes": 76632184
+		"rawBytes": 78527370,
+		"gzipBytes": 76633005
 	},
 	"excluded": [
 		"snapshot.json",
@@ -21,7 +21,7 @@
 		"assets": "front/vendor/atlas-world-v4/cf803fd6879a5786f1322fed/assets",
 		"three": "front/vendor/three-0.180.0/build",
 		"pin": "front/vendor/atlas-world-v4/PIN.json",
-		"pinSha256": "2825a7a8c72571bfb7bfa7c26860dae80d19bbe7a1f13f014720af94d6678661",
+		"pinSha256": "48bde4b965d1de70805281c2a0fded314e585f5e181ce7029a4edaad28784561",
 		"version": "cf803fd6879a5786f1322fed"
 	},
 	"sourceHashes": {
@@ -49,8 +49,8 @@
 	"filesByArea": {
 		"code+data": {
 			"files": 557,
-			"rawBytes": 39977345,
-			"gzipBytes": 38097507
+			"rawBytes": 39980059,
+			"gzipBytes": 38098328
 		},
 		"assets": {
 			"files": 2,

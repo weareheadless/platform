@@ -305,10 +305,27 @@ function pumpCompileQueue() {
 		if (typeof setTimeout === "function") job.timer = setTimeout(done, COMPILE_GATE_MAX_MS);
 	} else done();
 }
+function supportsParallelCompile(renderer) {
+	// Without KHR_parallel_shader_compile Three's compileAsync links synchronously on the main
+	// thread; warming each layer separately multiplies long stalls. Let the first draw compile
+	// it in the render task instead (unknown test renderers keep the warm gate).
+	if (!renderer) return false;
+	try {
+		const gl = typeof renderer.getContext === "function" ? renderer.getContext() : null;
+		if (!gl || typeof gl.getExtension !== "function") return true;
+		return !!gl.getExtension("KHR_parallel_shader_compile");
+	} catch (_) { return true; }
+}
 function ensureLayerWarm(layerName, task) {
 	const v = lastState && lastState.view;
 	const renderer = v && v.renderer;
 	if (!renderer || (typeof renderer.compileAsync !== "function" && typeof renderer.compile !== "function")) return Promise.resolve();
+	if (!supportsParallelCompile(renderer)) {
+		let map = warmedByRenderer.get(renderer);
+		if (!map) { map = new Map(); warmedByRenderer.set(renderer, map); }
+		if (!map.has(layerName)) map.set(layerName, Promise.resolve());
+		return map.get(layerName);
+	}
 	if (!task || !task.roots || !task.roots.length) return Promise.resolve();
 	let map = warmedByRenderer.get(renderer);
 	if (!map) { map = new Map(); warmedByRenderer.set(renderer, map); }

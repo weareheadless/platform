@@ -43,7 +43,7 @@
 	},
 	"totals": {
 		"files": 674,
-		"bytes": 77634567
+		"bytes": 77635412
 	},
 	"files": {
 		"assets/architecture/architecture-layer.mjs": {
@@ -1639,8 +1639,8 @@
 			"sha256": "8f7986a700b2f830a24b1e1cf7ff2874bc861f769a138daca59e32950944af75"
 		},
 		"assets/sector-layers.mjs": {
-			"bytes": 55053,
-			"sha256": "feec6b3f72c1ec72e4d4393d7b5ce58e374fb2a4ada3fc62d3495269f9be1e73"
+			"bytes": 55898,
+			"sha256": "38052177919a20d4e5a3f4dc3186920ee6c837c7391c3f4984203af56597007e"
 		},
 		"assets/sectors.json": {
 			"bytes": 77041,
