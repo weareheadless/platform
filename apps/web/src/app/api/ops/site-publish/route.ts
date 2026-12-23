@@ -8,12 +8,16 @@
  *     review it is showing (`currentReviewForChange`) and lets `reviewPress` decide whether that
  *     is the stage press or the publish press. The press runs `stageChange` or `publishChange`
  *     with author `weareheadless`, so it writes the same chat notes and asks for the same build.
+ *     When no change is waiting but the site's latest publish operation failed with retryable
+ *     unfinished steps (and no newer release succeeded), it wakes the workspace and runs the
+ *     explicit retry (`retryPublish`) with author `weareheadless`.
  *     Answers 200 `{ step: "waking", state }` while the workspace is starting, `{ step: "staged",
  *     proposalId, revision }` after a stage, `{ step: "preparing", reviewId }` while the stored
  *     review is still preparing, `{ step: "publishing", proposalId, reviewId, operationId }` once
- *     the publish is queued, and `{ step: "nothing-waiting" }` when no change is waiting; 409
+ *     the publish is queued, `{ step: "retrying", operationId }` once a retry is queued, and
+ *     `{ step: "nothing-waiting" }` when there is neither a change nor a retryable failure; 409
  *     `{ error }` when the site has no workspace or the press refuses.
- *     A caller keeps repeating the call until it answers `publishing`.
+ *     A caller keeps repeating the call until it answers `publishing` or `retrying`, then `nothing-waiting`.
  *
  * Authorization: Bearer <OPS_TOKEN>.
  */
@@ -23,7 +27,7 @@ import { readSandbox, readSiteAgent, wakeSandbox } from "@/lib/site-agent-api";
 import { latestRelease } from "@/lib/site-release";
 import { latestReview, reviewPress } from "@/lib/site-review";
 import { currentReviewForChange } from "@/lib/site-reviews";
-import { publishChange, stageChange } from "@/lib/site-press";
+import { publishChange, retryPublish, retryableFailedPublish, stageChange } from "@/lib/site-press";
 import { readSiteForCustomer } from "@/lib/sites";
 
 export const dynamic = "force-dynamic";
@@ -56,17 +60,31 @@ export async function POST(request: Request): Promise<Response> {
     latest && !(latest.kind === "code" && live?.state === "succeeded" && live.proposalId === latest.id)
       ? latest
       : null;
-  if (!chosen) return Response.json({ step: "nothing-waiting" });
-
   /* The owner's window wakes the workspace before the press is offered. Do the same before
-     pressing, with the same functions the window uses. */
-  const agent = await readSiteAgent(database, site.id).catch(() => null);
-  if (!agent) return Response.json({ error: "the site has no workspace" }, { status: 409 });
-  await wakeSandbox(agent);
-  const sandbox = await readSandbox(agent).catch(() => null);
-  if (sandbox && (sandbox.state === "absent" || sandbox.state === "starting" || sandbox.state === "failed")) {
-    return Response.json({ step: "waking", state: sandbox.state });
+     pressing (or retrying a failed publish), with the same functions the window uses. */
+  const wakeWorkspace = async (): Promise<Response | null> => {
+    const agent = await readSiteAgent(database, site.id).catch(() => null);
+    if (!agent) return Response.json({ error: "the site has no workspace" }, { status: 409 });
+    await wakeSandbox(agent);
+    const sandbox = await readSandbox(agent).catch(() => null);
+    if (sandbox && (sandbox.state === "absent" || sandbox.state === "starting" || sandbox.state === "failed")) {
+      return Response.json({ step: "waking", state: sandbox.state });
+    }
+    return null;
+  };
+
+  if (!chosen) {
+    const retryable = await retryableFailedPublish(database, site.id);
+    if (!retryable) return Response.json({ step: "nothing-waiting" });
+    const asleep = await wakeWorkspace();
+    if (asleep) return asleep;
+    const retried = await retryPublish(database, site, retryable.proposalId, retryable.reviewId, "weareheadless");
+    if ("refused" in retried) return Response.json({ error: retried.refused }, { status: 409 });
+    return Response.json({ step: "retrying", operationId: retried.operationId });
   }
+
+  const asleep = await wakeWorkspace();
+  if (asleep) return asleep;
   const identity = chosen.proposal.revision?.identity ?? null;
 
   const stored = await currentReviewForChange(database, site.id, { proposalId: chosen.id, identity }).catch(() => null);

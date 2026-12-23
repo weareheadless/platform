@@ -14,8 +14,13 @@ import { db } from "./db";
 import { readProposal, type CodeProposal } from "./code-proposals";
 import {
   cancelQueuedOperation,
+  canRetryOperation,
   createPublishOperation,
+  latestPublishOperationFor,
   latestPublishOperationForReview,
+  latestPublishOperationForSite,
+  retryPublishOperation,
+  type PublishOperation,
 } from "./publish-operations";
 import { enqueueSiteJob } from "./site-jobs";
 import { isCurrentReview } from "./site-review";
@@ -305,4 +310,95 @@ export async function publishChange(
     return { refused: result.error, where: "editor", inQuery: true };
   }
   return { ok: true, proposalId: proposal.id, reviewId: stored?.id ?? null, operationId: result.operationId };
+}
+
+export type RetryPressResult =
+  | { ok: true; proposalId: string; reviewId: string | null; operationId: string }
+  | { refused: string; where: "editor" | "preview"; reviewId?: string | null };
+
+/**
+ * The site's failed publish operation when an explicit retry is safe to offer.
+ *
+ * It is the site's latest publish operation, only while `canRetryOperation` says its unfinished
+ * steps can be retried, and only when no newer release for the site succeeded (in which case the
+ * site has moved on and the old failure is history).
+ */
+export async function retryableFailedPublish(database: D1Database, siteId: string): Promise<PublishOperation | null> {
+  const operation = await latestPublishOperationForSite(database, siteId);
+  if (!operation || !canRetryOperation(operation)) return null;
+  const newer = await database
+    .prepare("SELECT id FROM site_releases WHERE site_id = ?1 AND state = 'succeeded' AND created_at > ?2 LIMIT 1")
+    .bind(siteId, operation.createdAt)
+    .first<{ id: string }>();
+  return newer ? null : operation;
+}
+
+/**
+ * The owner's explicit retry of a failed or partial publish. Only the unfinished steps run; the
+ * operation's stored outcomes skip every external call that already completed, and a stale or
+ * conflicting failure is not offered a retry at all.
+ */
+export async function retryPublish(
+  database: D1Database,
+  site: SiteRow,
+  proposalId: string | null,
+  reviewId: string | null,
+  _actor: string,
+): Promise<RetryPressResult> {
+  const proposal = proposalId ? await readProposal(database, proposalId).catch(() => null) : null;
+  if (!proposal || proposal.site_id !== site.id) {
+    const sentence = "That change is not on this site, so nothing was retried.";
+    await note(site.id, sentence);
+    return { refused: sentence, where: "editor" };
+  }
+  const wanted = reviewIdOf(reviewId);
+  let stored: SiteReview | null = null;
+  if (wanted) {
+    stored = await linkedReview(database, wanted, {
+      siteId: site.id,
+      customerId: site.customer_id,
+      proposalId: proposal.id,
+    });
+    if (!stored) {
+      const sentence = "That review is not this change's preview, so nothing was retried.";
+      await note(site.id, sentence);
+      return { refused: sentence, where: "editor" };
+    }
+  }
+  if (stored && stored.status !== "failed") {
+    const sentence = "That review has not failed publishing, so there is nothing to retry.";
+    await note(site.id, sentence);
+    return { refused: sentence, where: "preview", reviewId: stored.id };
+  }
+  const operation = stored
+    ? await latestPublishOperationForReview(database, stored.id)
+    : await latestPublishOperationFor(database, { proposalId: proposal.id });
+  if (!operation || !canRetryOperation(operation)) {
+    const sentence = "That publish cannot be retried safely. Ask for the change again.";
+    await note(site.id, sentence);
+    return { refused: sentence, where: "preview", reviewId: stored?.id ?? wanted };
+  }
+  const retried = await retryPublishOperation(database, operation.id);
+  if (retried.error) {
+    const sentence = `Retry refused: ${retried.error}`;
+    await note(site.id, sentence);
+    return { refused: sentence, where: "preview", reviewId: stored?.id ?? wanted };
+  }
+  const label = proposal.message || "your change";
+  await note(site.id, `Retrying: ${label}. I will say here when it is done.`);
+  try {
+    await enqueueSiteJob({ kind: "publish-review", siteId: site.id, operationId: operation.id });
+  } catch (error) {
+    const said = error instanceof Error ? error.message.slice(0, 200) : "unknown error";
+    await cancelQueuedOperation(database, operation.id, said);
+    await database
+      .prepare("UPDATE publish_operations SET status = 'failed', error = ?2, finished_at = ?3 WHERE id = ?1")
+      .bind(operation.id, `The retry could not be queued (${said}).`, new Date().toISOString())
+      .run();
+    if (stored) await settleReview(database, stored.id, "failed", `The retry could not be queued (${said}).`);
+    const sentence = `Retry refused: the publish could not be queued (${said}).`;
+    await note(site.id, sentence);
+    return { refused: sentence, where: "preview", reviewId: stored?.id ?? wanted };
+  }
+  return { ok: true, proposalId: proposal.id, reviewId: stored?.id ?? wanted, operationId: operation.id };
 }

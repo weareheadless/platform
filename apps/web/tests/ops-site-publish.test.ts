@@ -12,6 +12,8 @@ const state = vi.hoisted(() => ({
   agent: null as unknown,
   sandbox: null as unknown,
   wakeCalls: [] as unknown[],
+  retryResult: null as unknown,
+  retryCalls: [] as unknown[],
 }));
 
 vi.mock("@/lib/env", () => ({
@@ -26,16 +28,24 @@ vi.mock("@/lib/db", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/db")>()),
   db: async () => state.database,
 }));
-vi.mock("@/lib/site-press", () => ({
-  stageChange: async (...args: unknown[]) => {
-    state.stageCalls.push(args);
-    return state.stageResult;
-  },
-  publishChange: async (...args: unknown[]) => {
-    state.publishCalls.push(args);
-    return state.publishResult;
-  },
-}));
+vi.mock("@/lib/site-press", async (importOriginal) => {
+  const real = await importOriginal<typeof import("@/lib/site-press")>();
+  return {
+    ...real,
+    stageChange: async (...args: unknown[]) => {
+      state.stageCalls.push(args);
+      return state.stageResult;
+    },
+    publishChange: async (...args: unknown[]) => {
+      state.publishCalls.push(args);
+      return state.publishResult;
+    },
+    retryPublish: async (...args: unknown[]) => {
+      state.retryCalls.push(args);
+      return state.retryResult;
+    },
+  };
+});
 vi.mock("@/lib/site-agent-api", async (importOriginal) => {
   const real = await importOriginal<typeof import("@/lib/site-agent-api")>();
   return {
@@ -86,6 +96,46 @@ function world(): void {
   state.agent = AGENT;
   state.sandbox = { state: "ready" };
   state.wakeCalls = [];
+  state.retryResult = null;
+  state.retryCalls = [];
+}
+
+function failedOperation(input: {
+  id?: string;
+  proposalId?: string | null;
+  reviewId?: string | null;
+  status?: string;
+  steps?: unknown[];
+  createdAt?: string;
+  error?: string;
+} = {}): void {
+  state.sqlite!
+    .prepare(
+      `INSERT INTO publish_operations (id, site_id, customer_id, kind, proposal_id, review_id, status, steps_json, error, requested_by, created_at, finished_at)
+       VALUES (?, 'site-a', 'tenant-a', 'publish', ?, ?, ?, ?, ?, 'owner', ?, ?)`,
+    )
+    .run(
+      input.id ?? "op-failed",
+      input.proposalId ?? "prop-1",
+      input.reviewId ?? "review-1",
+      input.status ?? "failed",
+      JSON.stringify(
+        input.steps ?? [
+          { name: "swap", status: "failed", attempt: 1, detail: "the front upload was refused (HTTP 503)", outcome: null, retryable: true, updatedAt: null },
+        ],
+      ),
+      input.error ?? "the front upload was refused (HTTP 503)",
+      input.createdAt ?? "2026-12-14T10:00:00Z",
+      "2026-12-14T10:01:00Z",
+    );
+}
+
+function succeededRelease(createdAt: string): void {
+  state.sqlite!
+    .prepare(
+      "INSERT INTO site_releases (id, site_id, proposal_id, repo, branch, sha, state, requested_by, created_at, finished_at, kind, source) VALUES ('rel-ok', 'site-a', NULL, 'owner/site', 'main', ?, 'succeeded', 'owner', ?, ?, 'release', 'container')",
+    )
+    .run("a".repeat(40), createdAt, createdAt);
 }
 
 async function change(options: { staged?: boolean } = {}) {
@@ -230,6 +280,54 @@ describe("POST /api/ops/site-publish", () => {
     expect(proposalId).toBe(proposal.id);
     expect(passedReviewId).toBe(reviewId);
     expect(author).toBe("weareheadless");
+  });
+
+  it("retries a failed retryable publish operation when no change is waiting", async () => {
+    failedOperation({ proposalId: "prop-1", reviewId: "rev-1" });
+    state.retryResult = { ok: true, proposalId: "prop-1", reviewId: "rev-1", operationId: "op-failed" };
+
+    const answer = await POST(request({ customerId: "tenant-a", siteId: "site-a" }));
+    expect(answer.status).toBe(200);
+    expect(await answer.json()).toEqual({ step: "retrying", operationId: "op-failed" });
+    expect(state.wakeCalls).toEqual([AGENT]);
+    expect(state.retryCalls).toHaveLength(1);
+    const [database, site, proposalId, reviewId, author] = state.retryCalls[0] as [
+      unknown,
+      { id: string },
+      string | null,
+      string | null,
+      string,
+    ];
+    expect(database).toBe(state.database);
+    expect(site.id).toBe("site-a");
+    expect(proposalId).toBe("prop-1");
+    expect(reviewId).toBe("rev-1");
+    expect(author).toBe("weareheadless");
+    expect(state.stageCalls).toEqual([]);
+    expect(state.publishCalls).toEqual([]);
+  });
+
+  it("answers nothing-waiting when the failed publish is not retryable", async () => {
+    failedOperation({
+      steps: [{ name: "code:dispatch", status: "failed", attempt: 1, detail: "422", outcome: null, retryable: false, updatedAt: null }],
+    });
+
+    const answer = await POST(request({ customerId: "tenant-a", siteId: "site-a" }));
+    expect(answer.status).toBe(200);
+    expect(await answer.json()).toEqual({ step: "nothing-waiting" });
+    expect(state.retryCalls).toEqual([]);
+    expect(state.wakeCalls).toEqual([]);
+  });
+
+  it("answers nothing-waiting when a newer release succeeded after the failed operation", async () => {
+    failedOperation({ createdAt: "2026-12-14T10:00:00Z" });
+    succeededRelease("2026-12-14T10:05:00Z");
+
+    const answer = await POST(request({ customerId: "tenant-a", siteId: "site-a" }));
+    expect(answer.status).toBe(200);
+    expect(await answer.json()).toEqual({ step: "nothing-waiting" });
+    expect(state.retryCalls).toEqual([]);
+    expect(state.wakeCalls).toEqual([]);
   });
 
   it("answers 409 with the refusal sentence from either press", async () => {

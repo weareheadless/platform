@@ -43,6 +43,7 @@ vi.mock("@/app/c/[customerId]/preview/actions", () => {
   return {
     publishRevisionAction: record("publish"),
     stageRevisionAction: record("stage"),
+    retryPublishAction: record("retry"),
     rollbackReleaseAction: record("rollback"),
   };
 });
@@ -266,6 +267,38 @@ describe("the workspace's one review", () => {
     // A legacy workflow row is not a platform rollback target.
     sqlite.prepare("UPDATE site_releases SET source = 'legacy' WHERE id = 'rel-old'").run();
     expect(await render("site-h")).not.toContain("Roll back");
+  });
+
+  it("offers one retry press for a failed retryable publish operation", async () => {
+    const { database, sqlite } = world();
+    const identity = "rev-aaaabbbbccccdddd";
+    const source = await proposal(database, "site-a", "2026-12-14T11:50:00Z", identity);
+    const { recordReview } = await import("@/lib/site-reviews");
+    const review = await recordReview(database, { id: "site-a", customer_id: "tenant-a", provider: "emdash", code_repo: "owner/site" } as never, {
+      message: source.message,
+      proposalId: source.id,
+      identity,
+      baseCommit: "db6e951",
+      author: "owner",
+    });
+    sqlite
+      .prepare(
+        "INSERT INTO publish_operations (id, site_id, customer_id, kind, proposal_id, review_id, status, steps_json, error, requested_by, created_at, finished_at) VALUES ('op-failed', 'site-a', 'tenant-a', 'publish', ?, ?, 'failed', ?, 'the front upload was refused', 'owner', '2026-12-14T11:55:00Z', '2026-12-14T11:56:00Z')",
+      )
+      .run(
+        source.id,
+        review.id,
+        JSON.stringify([
+          { name: "upload", status: "failed", attempt: 1, detail: "the front upload was refused", outcome: null, retryable: true, updatedAt: null },
+        ]),
+      );
+    sqlite.prepare("UPDATE site_reviews SET status = 'failed' WHERE id = ?").run(review.id);
+
+    const html = await render("site-a");
+
+    expect(html.match(/Try publishing again/g)).toHaveLength(1);
+    expect(html).toContain("the front upload was refused");
+    expect(state.pressed).toContainEqual({ name: "retry", args: ["tenant-a", "site-a", source.id, review.id] });
   });
 
   it("hides rollback while another publish operation is active and shows a refusal honestly", async () => {

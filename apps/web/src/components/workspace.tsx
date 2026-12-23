@@ -29,7 +29,10 @@ import {
 } from "@/components/workspace-surfaces";
 import { WorkspaceToolbar } from "@/components/workspace-toolbar";
 import { isPaying, type Subscription } from "@/lib/billing";
-import { rollbackReleaseAction } from "@/app/c/[customerId]/preview/actions";
+import {
+  retryPublishAction,
+  rollbackReleaseAction,
+} from "@/app/c/[customerId]/preview/actions";
 import { preparePreviewAction } from "@/lib/sandbox-actions";
 import { PREPARING_PREVIEW_NOTICE } from "@/lib/change-view";
 import { currentReviewForChange } from "@/lib/site-reviews";
@@ -50,6 +53,7 @@ import { stateNote } from "@/lib/preview-revision";
 import { readSandbox, readSiteAgent, startReviewBuild } from "@/lib/site-agent-api";
 import { lastChange } from "@/lib/site-history";
 import { latestReview, reviewPress } from "@/lib/site-review";
+import { retryableFailedPublish } from "@/lib/site-press";
 import { undoHistoryAction } from "@/app/c/[customerId]/site/[siteId]/history/actions";
 import { db } from "@/lib/db";
 import { readDomainPurchase, readOwnedDomain } from "@/lib/domain-purchase";
@@ -171,6 +175,11 @@ export async function Workspace({
     database,
     site.id,
   ).catch(() => null);
+  /* A failed publish whose unfinished steps can still be retried is offered here, once: the
+     site's latest publish operation, unless a newer release already succeeded. */
+  const retryable = await retryableFailedPublish(database, site.id).catch(
+    () => null,
+  );
   /* A stored review a newer freeze replaced is not shown as the site's current review: its window
      would be rejected by the frame with 409 and its press publishes nothing. Treat it as no active
      review (the live site stays) instead. A legacy change with no stored review row is unchanged. */
@@ -352,6 +361,25 @@ export async function Workspace({
       </button>
     </form>
   ) : null;
+  const retry = retryable ? (
+    <form
+      action={retryPublishAction.bind(
+        null,
+        customerId,
+        site.id,
+        retryable.proposalId,
+        retryable.reviewId,
+      )}
+    >
+      <button
+        className="btn btn-small"
+        type="submit"
+        title="Try the unfinished steps of the failed publish again"
+      >
+        Try publishing again
+      </button>
+    </form>
+  ) : null;
 
   // A connected site is somebody else's site: we did not provision it, its domain is theirs,
   // and there is no plan of ours to sell. The same screen, without the parts that would be
@@ -371,6 +399,7 @@ export async function Workspace({
             {displayProblem}
           </p>
         ) : null}
+        {retry}
         {liveNotice ? (
           <p className="notice" role="status">
             {liveNotice.text}
@@ -877,6 +906,7 @@ export async function Workspace({
           {displayProblem}
         </p>
       ) : null}
+      {retry}
       {liveNotice ? (
         <p className="notice" role="status">
           {liveNotice.text}

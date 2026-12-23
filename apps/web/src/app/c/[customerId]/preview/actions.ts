@@ -7,9 +7,7 @@ import { requireAccess } from "@/lib/auth";
 import { db } from "@/lib/db";
 import {
   claimReview,
-  linkedReview,
   reviewRefForChange,
-  settleReview,
   type SiteReview,
 } from "@/lib/site-reviews";
 import { isCurrentReview } from "@/lib/site-review";
@@ -17,16 +15,8 @@ import { readSiteForCustomer } from "@/lib/sites";
 import { readProposal } from "@/lib/code-proposals";
 import { readRelease } from "@/lib/site-release";
 import { rollbackRelease } from "@/lib/site-stage";
-import { enqueueSiteJob } from "@/lib/site-jobs";
 import { readSiteAgent, workspaceCall } from "@/lib/site-agent-api";
 import { siteHosting } from "@/lib/publish-grants";
-import {
-  cancelQueuedOperation,
-  canRetryOperation,
-  latestPublishOperationFor,
-  latestPublishOperationForReview,
-  retryPublishOperation,
-} from "@/lib/publish-operations";
 import {
   checkReview,
   editorPath,
@@ -35,6 +25,7 @@ import {
   note,
   previewPath,
   publishChange,
+  retryPublish,
   reviewIdOf,
   stageChange,
 } from "@/lib/site-press";
@@ -227,65 +218,24 @@ export async function releaseProposalAction(
 export async function retryPublishAction(
   customerId: string,
   siteId: string,
-  targetId: string,
+  targetId: string | null,
   reviewId?: string | null,
 ): Promise<void> {
   const session = await requireAccess(customerId);
   const database = await db();
   const site = await readSiteForCustomer(database, customerId, siteId);
   if (!site) redirect(editorPath(customerId, siteId));
-  const proposal = await readProposal(database, targetId).catch(() => null);
-  if (!proposal || proposal.site_id !== site.id) {
-    await note(site.id, "That change is not on this site, so nothing was retried.");
+  const result = await retryPublish(database, site, targetId, reviewId ?? null, session.sub);
+  const changeId = targetId ?? "";
+  if ("refused" in result) {
+    if (result.where === "preview") {
+      redirect(previewPath(customerId, changeId, result.reviewId ?? null));
+    }
     redirect(editorPath(customerId, siteId));
   }
-  const wanted = reviewIdOf(reviewId);
-  let stored: SiteReview | null = null;
-  if (wanted) {
-    stored = await linkedReview(database, wanted, {
-      siteId: site.id,
-      customerId,
-      proposalId: proposal.id,
-    });
-    if (!stored) {
-      await note(site.id, "That review is not this change's preview, so nothing was retried.");
-      redirect(editorPath(customerId, siteId));
-    }
-  }
-  if (stored && stored.status !== "failed") {
-    await note(site.id, "That review has not failed publishing, so there is nothing to retry.");
-    redirect(previewPath(customerId, targetId, stored.id));
-  }
-  const operation = stored
-    ? await latestPublishOperationForReview(database, stored.id)
-    : await latestPublishOperationFor(database, { proposalId: proposal.id });
-  if (!operation || !canRetryOperation(operation)) {
-    await note(site.id, "That publish cannot be retried safely. Ask for the change again.");
-    redirect(previewPath(customerId, targetId, stored?.id ?? wanted));
-  }
-  const retried = await retryPublishOperation(database, operation.id);
-  if (retried.error) {
-    await note(site.id, `Retry refused: ${retried.error}`);
-    redirect(previewPath(customerId, targetId, stored?.id ?? wanted));
-  }
-  const label = proposal.message || "your change";
-  await note(site.id, `Retrying: ${label}. I will say here when it is done.`);
-  try {
-    await enqueueSiteJob({ kind: "publish-review", siteId: site.id, operationId: operation.id });
-  } catch (error) {
-    const said = error instanceof Error ? error.message.slice(0, 200) : "unknown error";
-    await cancelQueuedOperation(database, operation.id, said);
-    await database
-      .prepare("UPDATE publish_operations SET status = 'failed', error = ?2, finished_at = ?3 WHERE id = ?1")
-      .bind(operation.id, `The retry could not be queued (${said}).`, new Date().toISOString())
-      .run();
-    if (stored) await settleReview(database, stored.id, "failed", `The retry could not be queued (${said}).`);
-    await note(site.id, `Retry refused: the publish could not be queued (${said}).`);
-    redirect(previewPath(customerId, targetId, stored?.id ?? wanted));
-  }
-  revalidatePath(`/c/${customerId}/preview/${targetId}`);
+  revalidatePath(`/c/${customerId}/preview/${changeId}`);
   revalidatePath(editorPath(customerId, siteId));
-  redirect(previewPath(customerId, targetId, stored?.id ?? wanted));
+  redirect(previewPath(customerId, changeId, result.reviewId ?? null));
 }
 
 /**
