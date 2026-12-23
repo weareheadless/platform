@@ -10,6 +10,7 @@ import { readBindings } from "@/lib/views";
 import { SeoPreview } from "@/components/seo-preview";
 import { SeoRow } from "@/components/seo-board";
 import { implementIdeaAction } from "../opportunities/implement-action";
+import { readCrawlseoRefs } from "@/lib/crawlseo-refs";
 
 const PER_PAGE = 50;
 
@@ -79,7 +80,7 @@ export default async function SeoPage({
     readBindings(database, customerId),
     database.prepare("SELECT domain FROM customers WHERE id = ?1").bind(customerId).first<{ domain: string | null }>(),
   ]);
-  const projectId = bindings.find((binding) => binding.system === "crawlseo_project")?.value;
+  const projectId = (await readCrawlseoRefs(database, customerId)).project ?? undefined;
   const domain = customer?.domain?.replace(/^https?:\/\//, "").replace(/^www\./, "").replace(/\/$/, "");
 
   if (!projectId) {

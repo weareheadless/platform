@@ -13,7 +13,7 @@ vi.mock("@/lib/env", () => ({
 
 import { POST } from "@/app/api/internal/tenant-assertions/route";
 import { GET as jwksRoute } from "@/app/.well-known/tenant-assertions/jwks.json/route";
-import { seedBinding, seedCustomer, testDatabase } from "./fixtures/fake-d1";
+import { seedBinding, seedCrawlseo, seedCustomer, testDatabase } from "./fixtures/fake-d1";
 import type { TestD1 } from "./fixtures/fake-d1";
 
 const mocks = vi.hoisted(() => ({ database: null as TestD1 | null }));
@@ -75,9 +75,7 @@ describe("POST /api/internal/tenant-assertions", () => {
   it("mints an ES256 assertion with the contract claims and tenant mappings", async () => {
     seedCustomer(sqlite, "cust-1");
     seedBinding(sqlite, "cust-1", "editorial_tenant", "ed-tenant-1");
-    seedBinding(sqlite, "cust-1", "crawlseo_project", "project-a");
-    seedBinding(sqlite, "cust-1", "crawlseo_project", "project-b");
-    seedBinding(sqlite, "cust-1", "crawlseo_site", "site-a");
+    seedCrawlseo(sqlite, "cust-1", ["site-a"]);
 
     const response = await POST(request({ customerId: "cust-1", audience: "editorial", scope: ["read", "write"] }));
     expect(response.status).toBe(200);
@@ -104,8 +102,9 @@ describe("POST /api/internal/tenant-assertions", () => {
       aud: "editorial",
       scope: "read write",
       editorial_tenant: "ed-tenant-1",
-      crawlseo_projects: ["project-a", "project-b"],
-      crawlseo_sites: ["site-a"],
+      // The platform's own refs; CrawlSEO resolves them, nothing it issued is copied.
+      crawlseo_projects: ["platform:cust-1"],
+      crawlseo_sites: ["platform:cust-1", "platform:cust-1:site-a"],
     });
     expect((claims.exp as number) - (claims.iat as number)).toBe(300);
     expect(body.expiresAt).toBe(new Date((claims.exp as number) * 1000).toISOString());

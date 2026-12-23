@@ -12,6 +12,8 @@ import { isRating, saveRating } from "@/lib/ratings";
 import { forwardRating, listResearchFindings, type ResearchFinding } from "@/lib/research";
 import { readSiteForCustomer } from "@/lib/sites";
 import { readBindings } from "@/lib/views";
+import { readCrawlseoRefs } from "@/lib/crawlseo-refs";
+import { marketResearchSiteId } from "@/lib/market-research";
 
 /**
  * The owner's judgement about a research finding, from the feed. It is stored first, so the
@@ -31,7 +33,7 @@ export async function rateFindingAction(customerId: string, siteId: string, find
 
   await saveRating(database, site.id, findingId, rating, reason);
 
-  const researchSiteId = (await readBindings(database, customerId)).find((binding) => binding.system === "crawlseo_site")?.value ?? null;
+  const researchSiteId = (await readCrawlseoRefs(database, customerId)).site(site.id);
   if (researchSiteId) await forwardRating(researchSiteId, findingId, rating, reason).catch(() => false);
 
   revalidatePath(`/c/${customerId}/site/${siteId}`);
@@ -50,7 +52,7 @@ async function marketFindingFor(
   findingId: string,
 ): Promise<{ finding: ResearchFinding; researchSiteId: string } | null> {
   if (!findingId) return null;
-  const researchSiteId = (await readBindings(database, customerId)).find((binding) => binding.system === "crawlseo_site")?.value ?? null;
+  const researchSiteId = await marketResearchSiteId(database, customerId);
   if (!researchSiteId) return null;
   const list = await listResearchFindings(researchSiteId, { market: true, id: findingId }).catch(() => null);
   if (!list || list.failed || list.notConfigured) return null;

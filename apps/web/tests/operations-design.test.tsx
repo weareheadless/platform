@@ -8,6 +8,15 @@ const mocks = vi.hoisted(() => ({
   readAttention: vi.fn(), readCustomer: vi.fn(), readBindings: vi.fn(),
   readItems: vi.fn(), listOpportunities: vi.fn(), readActions: vi.fn(),
 }));
+vi.mock("@/lib/crawlseo-refs", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/lib/crawlseo-refs")>();
+  const { stepsFromBindings } = await import("./fixtures/crawlseo-refs-mock");
+  return {
+    ...actual,
+    readCrawlseoRefs: async (database: unknown, customerId: string) =>
+      actual.crawlseoRefsFrom(customerId, stepsFromBindings(await mocks.readBindings(database as never, customerId))),
+  };
+});
 vi.mock("@/lib/auth", () => ({ requireAccess: mocks.access }));
 vi.mock("@/lib/db", () => ({ db: async () => ({}), isoDaysAgo: () => "2026-11-07T00:00:00.000Z" }));
 vi.mock("@/lib/views", () => ({

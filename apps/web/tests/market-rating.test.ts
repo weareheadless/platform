@@ -21,6 +21,15 @@ const mocks = vi.hoisted(() => ({
   }),
 }));
 
+vi.mock("@/lib/crawlseo-refs", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/lib/crawlseo-refs")>();
+  const { stepsFromBindings } = await import("./fixtures/crawlseo-refs-mock");
+  return {
+    ...actual,
+    readCrawlseoRefs: async (database: unknown, customerId: string) =>
+      actual.crawlseoRefsFrom(customerId, stepsFromBindings(await mocks.readBindings(database as never, customerId))),
+  };
+});
 vi.mock("next/cache", () => ({ revalidatePath: mocks.revalidatePath }));
 vi.mock("next/navigation", () => ({ redirect: mocks.redirect }));
 vi.mock("@/lib/auth", () => ({ requireAccess: mocks.requireAccess }));
@@ -83,9 +92,9 @@ describe("market rating action", () => {
     const relevant = new FormData();
     relevant.set("rating", "relevant");
     await marketRatingAction("acct", "site-1", "f1", relevant);
-    expect(mocks.listResearchFindings).toHaveBeenCalledWith("research-site", { market: true, id: "f1" });
+    expect(mocks.listResearchFindings).toHaveBeenCalledWith("platform:acct", { market: true, id: "f1" });
     expect(mocks.saveRating).toHaveBeenCalledWith(database, "site-1", "f1", "relevant", null);
-    expect(mocks.forwardRating).toHaveBeenCalledWith("research-site", "f1", "relevant", null);
+    expect(mocks.forwardRating).toHaveBeenCalledWith("platform:acct", "f1", "relevant", null);
     expect(mocks.revalidatePath).toHaveBeenCalledWith("/c/acct/updates");
   });
 
@@ -116,7 +125,7 @@ describe("writing from a market finding", () => {
   it("re-reads the exact market item by id and redirects to updates when it cannot be found", async () => {
     mocks.listResearchFindings.mockResolvedValueOnce({ total: 0, items: [], nextCursor: null, notConfigured: false, failed: false });
     await expect(writeFindingAction("acct", "site-1", "news-99")).rejects.toThrow("NEXT_REDIRECT:/c/acct/updates?write=unavailable");
-    expect(mocks.listResearchFindings).toHaveBeenCalledWith("research-site", { market: true, id: "news-99" });
+    expect(mocks.listResearchFindings).toHaveBeenCalledWith("platform:acct", { market: true, id: "news-99" });
     expect(mocks.createContentJob).not.toHaveBeenCalled();
   });
 });

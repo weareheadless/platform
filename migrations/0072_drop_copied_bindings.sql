@@ -1,0 +1,15 @@
+-- One id per tenant: remove the CrawlSEO and site-agent ids copied into `bindings`.
+--
+-- Apply only after the CrawlSEO release that resolves `platform:<customerId>[:<siteId>]` and the
+-- dashboard that names CrawlSEO that way are both live (docs/AUDIT-2026-12.md row
+-- T1-1). Nothing reads these rows any more:
+-- - `crawlseo_project` / `crawlseo_site`: CrawlSEO holds the project as `platform:<customerId>`
+--   and each site by its siteRef; whether it does is the `tenant_provisioning` step, and the
+--   document credential is keyed by customer since 0071.
+-- - `site_agent_tenant`: no reader in apps/web, packages, collector, sandbox or platform-workspace;
+--   the site agent's tenant is the customer id.
+--
+-- Kept: `platform` (read by platformOf() for the opportunity prompt and by the website page for
+-- an externally hosted site; it is hosting data, not a copied id) and `cicero_brand` (until
+-- Cicero's brand directories are renamed to customer ids, docs/AUDIT-2026-12.md row T1-2).
+DELETE FROM bindings WHERE system IN ('crawlseo_project', 'crawlseo_site', 'site_agent_tenant');

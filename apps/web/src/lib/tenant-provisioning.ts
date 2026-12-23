@@ -7,11 +7,12 @@
  * and by the owner's Google check; nothing about a tenant lives in code or on the box.
  *
  * Steps:
- * - `crawlseo_project`: PUT the tenant in CrawlSEO, seal the issued project credential and write
- *   the `crawlseo_project` binding. If the project exists but the credential row is missing (lost
- *   or legacy), reissue with `?reissue=1`.
- * - `crawlseo_site:<siteId>`: PUT one CrawlSEO site per dashboard site with its public URL and
- *   write the `crawlseo_site` binding (note `site:<siteId>`).
+ * - `crawlseo_project`: PUT the tenant in CrawlSEO and seal the issued project credential under the
+ *   customer id. If the project exists but the credential row is missing (lost or legacy), reissue
+ *   with `?reissue=1`. Once done, CrawlSEO is reached as `platform:<customerId>` (`crawlseo-refs.ts`);
+ *   no CrawlSEO id is copied into `bindings`.
+ * - `crawlseo_site:<siteId>`: PUT one CrawlSEO site per dashboard site with its public URL; once
+ *   done, the site is `platform:<customerId>:<siteId>`.
  * - `google:<siteId>`: owner-driven connection check (never swept automatically).
  * - `site_repo:<siteId>`: create/verify the platform site's private `<siteId>-site` repository from
  *   the front template and record `sites.code_repo` (platform sites; idempotent).
@@ -36,6 +37,7 @@ import {
 } from "./crawlseo";
 import { liveStripeSubscriptions } from "./billing";
 import type { D1Database } from "./d1";
+import { crawlseoProjectRef, readCrawlseoRefs } from "./crawlseo-refs";
 import { all, first, nowIso } from "./db";
 import { setting } from "./env";
 import { hasProjectCredentialRow, recordProjectCredential } from "./project-credentials";
@@ -315,44 +317,19 @@ type Adoption =
   | { action: "blocked"; reason: string };
 
 /**
- * A project binding that already exists is adopted through CrawlSEO: `PUT /tenants/{customerId}`
- * takes `adoptProjectId`, relabels that project to `platform:<customerId>` and returns
- * `adopted: true` (409 on conflict). The dry-run preview shows this as `adopt`. A project
+ * Every CrawlSEO project is labelled `platform:<customerId>`, so the tenant PUT finds an existing
+ * project or creates one, and the preview always shows `run`. The `adopt` action stays in the
+ * plan's shape for a future step that has to take over something an outside app holds. A project
  * credential row already stored (sealed or legacy plaintext) is kept as-is.
  */
-async function projectAdoption(database: D1Database, customerId: string): Promise<Adoption> {
-  const rows = await all<{ value: string }>(
-    database.prepare("SELECT value FROM bindings WHERE customer_id = ?1 AND system = 'crawlseo_project' ORDER BY value").bind(customerId),
-  );
-  if (rows.length > 1) {
-    return { action: "blocked", reason: `This account has ${rows.length} crawlseo_project bindings; exactly one is required to adopt.` };
-  }
-  if (rows.length === 1) {
-    return { action: "adopt", id: rows[0]!.value, reason: "existing crawlseo_project binding will be adopted via PUT tenant" };
-  }
-  return { action: "run", reason: "no crawlseo_project binding: would create the CrawlSEO tenant and project" };
+async function projectAdoption(_database: D1Database, customerId: string): Promise<Adoption> {
+  // CrawlSEO holds the project under `platform:<customerId>`; the PUT finds it or creates it.
+  return { action: "run", reason: `PUT tenant keeps or creates the CrawlSEO project platform:${customerId}` };
 }
 
-async function siteAdoption(database: D1Database, customerId: string, siteId: string): Promise<Adoption> {
-  const bindings = await all<{ value: string; note: string | null }>(
-    database
-      .prepare("SELECT value, note FROM bindings WHERE customer_id = ?1 AND system = 'crawlseo_site' ORDER BY value, note")
-      .bind(customerId),
-  );
-  const own = bindings.filter((binding) => binding.note === `site:${siteId}`);
-  if (own.length > 1) {
-    return { action: "blocked", reason: `This account has ${own.length} crawlseo_site bindings for this site; exactly one is required to adopt.` };
-  }
-  if (own.length === 1) {
-    return { action: "adopt", id: own[0]!.value, reason: "existing crawlseo_site binding will be adopted via PUT site" };
-  }
-  if (bindings.length === 1) {
-    const siteCount = await first<{ n: number }>(database.prepare("SELECT COUNT(*) AS n FROM sites WHERE customer_id = ?1").bind(customerId));
-    if ((siteCount?.n ?? 0) === 1) {
-      return { action: "adopt", id: bindings[0]!.value, reason: "existing crawlseo_site binding for the account's only site will be adopted via PUT site" };
-    }
-  }
-  return { action: "run", reason: "no crawlseo_site binding for this site: would create the CrawlSEO site" };
+async function siteAdoption(_database: D1Database, customerId: string, siteId: string): Promise<Adoption> {
+  // CrawlSEO adopts the project's site with the same host and attaches the siteRef, or creates it.
+  return { action: "run", reason: `PUT site keeps or creates the CrawlSEO site platform:${customerId}:${siteId}` };
 }
 
 async function runProjectStep(database: D1Database, customerId: string): Promise<string | null> {
@@ -360,12 +337,9 @@ async function runProjectStep(database: D1Database, customerId: string): Promise
   if (!customer) throw new ProvisioningBlocked("customer not found");
   const adoption = await projectAdoption(database, customerId);
   if (adoption.action === "blocked") throw new ProvisioningBlocked(adoption.reason);
-  // An existing binding is adopted through CrawlSEO (relabelled to platform:<customerId>),
-  // never left as a second project. A 409 conflict throws and the step is marked blocked.
-  const result = await putCrawlseoTenant(customerId, {
-    name: customer.name,
-    ...(adoption.action === "adopt" ? { adoptProjectId: adoption.id } : {}),
-  });
+  // CrawlSEO finds the project by `platform:<customerId>`; a 409 conflict throws and the step is
+  // marked blocked.
+  const result = await putCrawlseoTenant(customerId, { name: customer.name });
   let projectId = result.projectId;
   let workspaceId = result.workspaceId;
   if (!projectId || !workspaceId) throw new Error("CrawlSEO returned no project or workspace id");
@@ -394,14 +368,9 @@ async function runProjectStep(database: D1Database, customerId: string): Promise
         issuedAt: nowIso(),
       },
       "tenant provisioning",
+      customerId,
     );
   }
-  await database.batch([
-    database.prepare("DELETE FROM bindings WHERE customer_id = ?1 AND system = 'crawlseo_project' AND value != ?2").bind(customerId, projectId),
-    database
-      .prepare("INSERT OR IGNORE INTO bindings (customer_id, system, value, note) VALUES (?1, 'crawlseo_project', ?2, 'CrawlSEO project')")
-      .bind(customerId, projectId),
-  ]);
   return result.adopted === true ? JSON.stringify({ adopted: projectId }) : null;
 }
 
@@ -419,15 +388,7 @@ async function runSiteStep(database: D1Database, customerId: string, siteId: str
   const name = (site.name ?? "").trim() || new URL(url).host;
   const result = await putCrawlseoSite(customerId, siteId, { url, name });
   if (!result.siteId) throw new Error("CrawlSEO returned no site id");
-  const note = `site:${siteId}`;
-  await database.batch([
-    database
-      .prepare("DELETE FROM bindings WHERE customer_id = ?1 AND system = 'crawlseo_site' AND (value = ?2 OR note = ?3)")
-      .bind(customerId, result.siteId, note),
-    database
-      .prepare("INSERT OR IGNORE INTO bindings (customer_id, system, value, note) VALUES (?1, 'crawlseo_site', ?2, ?3)")
-      .bind(customerId, result.siteId, note),
-  ]);
+  // The step's `done` is the mapping: the site is `platform:<customerId>:<siteId>` from here on.
   return null;
 }
 
@@ -681,9 +642,7 @@ export async function checkGoogleConnect(
   const gscProperty = (input.gscProperty ?? "").trim();
   const ga4Property = (input.ga4Property ?? "").trim();
   if (!gscProperty && !ga4Property) throw new Error("Enter a Search Console property or a GA4 property id.");
-  const jobProject = await first<{ value: string }>(
-    database.prepare("SELECT value FROM bindings WHERE customer_id = ?1 AND system = 'crawlseo_project' LIMIT 1").bind(customerId),
-  );
+  const jobProject = (await readCrawlseoRefs(database, customerId)).project;
   if (!jobProject) throw new Error("This site has no CrawlSEO project yet. Provisioning runs first.");
   const step = googleStep(siteId);
   const now = nowIso();
@@ -740,18 +699,13 @@ export async function readSiteGoogleCheck(database: D1Database, customerId: stri
  * shows.
  */
 export async function onSiteDeleted(database: D1Database, customerId: string, siteId: string, sitesBefore: number): Promise<void> {
-  const bindings = await all<{ value: string; note: string | null }>(
-    database.prepare("SELECT value, note FROM bindings WHERE customer_id = ?1 AND system = 'crawlseo_site'").bind(customerId),
-  );
-  const matched = bindings.filter((binding) => binding.note === `site:${siteId}`);
-  // One legacy binding with no note on a one-site account is this site's mapping.
-  const toRemove = matched.length ? matched : sitesBefore <= 1 && bindings.length === 1 ? bindings : [];
+  void sitesBefore;
   const hadStep = await first<{ step: string }>(
     database.prepare("SELECT step FROM tenant_provisioning WHERE customer_id = ?1 AND step = ?2").bind(customerId, siteStep(siteId)),
   );
   const errors: string[] = [];
   let crawlseo = "not-mapped";
-  if (toRemove.length || hadStep) {
+  if (hadStep) {
     if (!(await crawlseoConfigured().catch(() => false))) crawlseo = "not-configured";
     else {
       try {
@@ -768,12 +722,11 @@ export async function onSiteDeleted(database: D1Database, customerId: string, si
       }
     }
   }
-  for (const binding of toRemove) {
-    await database
-      .prepare("DELETE FROM bindings WHERE customer_id = ?1 AND system = 'crawlseo_site' AND value = ?2")
-      .bind(customerId, binding.value)
-      .run();
-  }
+  // A legacy `crawlseo_site` binding for this site goes with it until migration 0072 removes the rest.
+  await database
+    .prepare("DELETE FROM bindings WHERE customer_id = ?1 AND system = 'crawlseo_site' AND note = ?2")
+    .bind(customerId, `site:${siteId}`)
+    .run();
   await database
     .prepare("DELETE FROM tenant_provisioning WHERE customer_id = ?1 AND step IN (?2, ?3, ?4, ?5, ?6)")
     .bind(customerId, siteStep(siteId), googleStep(siteId), siteRepoStep(siteId), workspaceSiteStep(siteId), `mail_forward:${siteId}`)
@@ -836,9 +789,6 @@ export async function deprovisionTenant(database: D1Database, customerId: string
 
   let step = "crawlseo_retire";
   try {
-    const projectIds = await all<{ value: string }>(
-      database.prepare("SELECT DISTINCT value FROM bindings WHERE customer_id = ?1 AND system = 'crawlseo_project'").bind(customerId),
-    );
     let crawlseo: PlatformTenantRetired["retired"] | null = null;
     try {
       const retired = await deleteCrawlseoTenant(customerId);
@@ -865,11 +815,9 @@ export async function deprovisionTenant(database: D1Database, customerId: string
     ).meta?.changes ?? 0;
     step = "credentials_remove";
     let credentialsRemoved = 0;
-    for (const project of projectIds) {
-      credentialsRemoved += (
-        await database.prepare("DELETE FROM project_credentials WHERE project_id = ?1").bind(project.value).run()
-      ).meta?.changes ?? 0;
-    }
+    credentialsRemoved += (
+      await database.prepare("DELETE FROM project_credentials WHERE customer_id = ?1").bind(customerId).run()
+    ).meta?.changes ?? 0;
     step = "provisioning_remove";
     const provisioningRemoved = (
       await database.prepare("DELETE FROM tenant_provisioning WHERE customer_id = ?1").bind(customerId).run()
@@ -1005,7 +953,7 @@ const CUSTOMER_TABLE_SCOPE: Array<{ table: string; where: string }> = [
   { table: "content_job_runs", where: "job_id IN (SELECT id FROM content_jobs WHERE customer_id = ?1)" },
   {
     table: "project_credentials",
-    where: "project_id IN (SELECT value FROM bindings WHERE customer_id = ?1 AND system = 'crawlseo_project')",
+    where: "customer_id = ?1",
   },
   { table: "tenant_provisioning", where: "customer_id = ?1" },
   { table: "sites", where: "customer_id = ?1" },
@@ -1051,13 +999,20 @@ async function integrationCacheScope(
   database: D1Database,
   customerId: string,
 ): Promise<{ where: string; values: string[] }> {
-  const projects = await all<{ value: string }>(
-    database.prepare("SELECT value FROM bindings WHERE customer_id = ?1 AND system = 'crawlseo_project'").bind(customerId),
-  );
   const sites = await all<{ id: string }>(database.prepare("SELECT id FROM sites WHERE customer_id = ?1").bind(customerId));
-  const prefixes: string[] = [];
-  for (const project of projects) prefixes.push(`crawlseo:/api/internal/platform/projects/${project.value}/`);
+  // Cache keys carry the path as requested: the refs URL-encoded, `platform%3A<customerId>`.
+  const ref = encodeURIComponent(crawlseoProjectRef(customerId));
+  const prefixes: string[] = [
+    `crawlseo:/api/internal/platform/projects/${ref}/`,
+    `crawlseo:/api/internal/platform/sites/${ref}/`,
+    `crawlseo:/api/internal/platform/sites/${ref}%3A`,
+  ];
   for (const site of sites) prefixes.push(`crawlseo:/api/internal/platform/sites/${site.id}/`);
+  // Entries cached before the refs were keyed by CrawlSEO's own project id, the credential's.
+  const credential = await first<{ project_id: string }>(
+    database.prepare("SELECT project_id FROM project_credentials WHERE customer_id = ?1").bind(customerId),
+  );
+  if (credential?.project_id) prefixes.push(`crawlseo:/api/internal/platform/projects/${credential.project_id}/`);
   if (!prefixes.length) return { where: "1 = 0", values: [] };
   return {
     where: prefixes.map((_, index) => likePrefixClause("key", index + 1)).join(" OR "),
@@ -1179,7 +1134,7 @@ export async function deleteCustomer(
       database.prepare("DELETE FROM code_proposals WHERE customer_id = ?1").bind(customerId),
       database.prepare("DELETE FROM pending_changes WHERE customer_id = ?1").bind(customerId),
       database
-        .prepare("DELETE FROM project_credentials WHERE project_id IN (SELECT value FROM bindings WHERE customer_id = ?1 AND system = 'crawlseo_project')")
+        .prepare("DELETE FROM project_credentials WHERE customer_id = ?1")
         .bind(customerId),
       database.prepare("DELETE FROM idea_runs WHERE customer_id = ?1").bind(customerId),
       database.prepare("DELETE FROM autopilot_steps WHERE customer_id = ?1").bind(customerId),

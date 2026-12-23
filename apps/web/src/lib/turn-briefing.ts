@@ -18,7 +18,7 @@ import { all } from "./db";
 import type { D1Database } from "./d1";
 import { timeAgo } from "./format";
 import { PRIORITY_LABEL, priorityOf, sortOpportunities } from "./priority";
-import { readBindings } from "./views";
+import { readCrawlseoRefs } from "./crawlseo-refs";
 
 export type SeoBrief = {
   /** The strongest rows, highest priority first. */
@@ -162,8 +162,8 @@ export function briefingText(facts: BriefingFacts): string {
 /** Read the briefing for one turn. Never throws: a missing block is said, not hidden. */
 export async function readBriefing(database: D1Database, customerId: string): Promise<string> {
   const missing: string[] = [];
-  const projectId = await readBindings(database, customerId)
-    .then((bindings) => bindings.find((binding) => binding.system === "crawlseo_project")?.value ?? null)
+  const projectId = await readCrawlseoRefs(database, customerId)
+    .then((refs) => refs.project)
     .catch(() => null);
 
   let seo: SeoBrief | null = null;

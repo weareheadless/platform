@@ -96,12 +96,12 @@ describe("reporting settled work to CrawlSEO", () => {
     expect(outcome.reported).toBe(true);
     expect(calls).toHaveLength(1);
     expect(calls[0]?.url).toBe(
-      "https://crawlseo.test/api/internal/platform/projects/fixture-site-project/opportunities/op-1/work",
+      "https://crawlseo.test/api/internal/platform/projects/platform%3Atenant-a/opportunities/op-1/work",
     );
     expect(calls[0]?.init.method).toBe("POST");
     expect((calls[0]?.init.headers as Record<string, string>).authorization).toBe("Bearer platform-secret");
     expect(JSON.parse(String(calls[0]?.init.body))).toEqual({
-      siteId: "fixture-site-crawl",
+      siteId: "platform:tenant-a",
       executorId: PLATFORM_EXECUTOR_ID,
       workKind: "content",
       status: "delivered",
@@ -156,7 +156,7 @@ describe("reporting settled work to CrawlSEO", () => {
     expect(unresolved.reported).toBe(false);
     expect(calls).toHaveLength(0);
 
-    sqlite.prepare("DELETE FROM bindings WHERE customer_id = 'tenant-a' AND system = 'crawlseo_project'").run();
+    sqlite.prepare("DELETE FROM tenant_provisioning WHERE customer_id = 'tenant-a' AND step LIKE 'crawlseo%'").run();
     const unconnected = await reportSettledWork({
       database, customerId: "tenant-a", runId: "run-1", site,
       state: "verified", reason: "Right.", instruction: "x", pageUrl: "/x",

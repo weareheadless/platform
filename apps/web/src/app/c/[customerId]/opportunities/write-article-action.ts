@@ -9,6 +9,7 @@ import { claimManualOccurrence, contentJobQueue, ContentJobError, createContentJ
 import { db } from "@/lib/db";
 import { readProfile } from "@/lib/profile";
 import { articleInstructionFor } from "@/lib/recommendation-instruction";
+import { readCrawlseoRefs } from "@/lib/crawlseo-refs";
 
 const ideaPath = (customerId: string, opportunityId: string) => `/c/${customerId}/opportunities/${opportunityId}`;
 const jobPath = (customerId: string, jobId: string) => `/c/${customerId}/jobs/${jobId}`;
@@ -25,10 +26,8 @@ export async function writeArticleAction(customerId: string, opportunityId: stri
   await requireAccess(customerId);
   const database = await db();
 
-  const project = await database
-    .prepare("SELECT value FROM bindings WHERE customer_id = ?1 AND system = 'crawlseo_project' LIMIT 1")
-    .bind(customerId)
-    .first<{ value: string }>();
+  const projectRef = (await readCrawlseoRefs(database, customerId)).project;
+  const project = projectRef ? { value: projectRef } : null;
   if (!project?.value) redirect(`${ideaPath(customerId, opportunityId)}?notice=no-project`);
 
   const brief = await readBrief(project.value, opportunityId).catch(() => null);

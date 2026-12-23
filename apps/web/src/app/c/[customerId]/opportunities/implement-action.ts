@@ -13,6 +13,7 @@ import { ownerRecord, readProfile } from "@/lib/profile";
 import { readSiteForPage } from "@/lib/sites";
 import { readBindings } from "@/lib/views";
 import { answerIfUnanswered, askOwner, webmasterTurn } from "@/lib/webmaster";
+import { readCrawlseoRefs } from "@/lib/crawlseo-refs";
 
 const ideaPath = (customerId: string, opportunityId: string) => `/c/${customerId}/opportunities/${opportunityId}`;
 
@@ -87,9 +88,9 @@ async function record(input: {
 export async function implementIdeaAction(customerId: string, opportunityId: string): Promise<void> {
   const session = await requireAccess(customerId);
   const database = await db();
-  const bindings = await readBindings(database, customerId);
-  const projectId = bindings.find((binding) => binding.system === "crawlseo_project")?.value;
-  const contextSiteId = bindings.find((binding) => binding.system === "crawlseo_site")?.value;
+  const refs = await readCrawlseoRefs(database, customerId);
+  const projectId = refs.project ?? undefined;
+  const contextSiteId = refs.site(null) ?? undefined;
   if (!projectId) redirect(`/c/${customerId}/opportunities?notice=no-project`);
 
   const brief = await readBrief(projectId, opportunityId).catch(() => null);

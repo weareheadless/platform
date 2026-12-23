@@ -285,10 +285,10 @@ export async function readAgencyMonitoring(
     ),
     all<{ customerId: string; projectId: string }>(
       database.prepare(
-        `SELECT customer_id AS customerId, value AS projectId
-           FROM bindings
-          WHERE system = 'crawlseo_project'
-          ORDER BY customer_id, value`,
+        `SELECT customer_id AS customerId, 'platform:' || customer_id AS projectId
+           FROM tenant_provisioning
+          WHERE step = 'crawlseo_project' AND state = 'done'
+          ORDER BY customer_id`,
       ),
     ),
     all<{

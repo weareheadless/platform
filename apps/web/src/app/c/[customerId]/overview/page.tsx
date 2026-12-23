@@ -9,6 +9,7 @@ import { db, isoDaysAgo } from "@/lib/db";
 import { timeAgo } from "@/lib/format";
 import { LANES, friendlySchedule, pagePath } from "@/lib/plain";
 import { readAttention, readBindings, readCustomer, readLanes } from "@/lib/views";
+import { readCrawlseoRefs } from "@/lib/crawlseo-refs";
 
 export default async function OverviewPage({ params }: { params: Promise<{ customerId: string }> }) {
   const { customerId } = await params;
@@ -27,7 +28,7 @@ export default async function OverviewPage({ params }: { params: Promise<{ custo
   ]);
   let suggestions: OpportunityRow[] = [];
   let suggestionError = false;
-  const projectId = bindings.find((item) => item.system === "crawlseo_project")?.value;
+  const projectId = all ? undefined : (await readCrawlseoRefs(database, customerId)).project ?? undefined;
   if (projectId) {
     try {
       const result = await listOpportunities(projectId, { limit: 4, status: "detected" });

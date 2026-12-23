@@ -13,6 +13,7 @@ import { readTenantProvisioning } from "@/lib/tenant-provisioning";
 import "@/components/setup-workspace.css";
 import { BrandscriptForm } from "@/components/brandscript-form";
 import { ProfileForm } from "@/components/profile-form";
+import { readCrawlseoRefs } from "@/lib/crawlseo-refs";
 
 function field(value: unknown): string | null {
   if (value == null || value === "") return null;
@@ -59,7 +60,7 @@ export default async function SettingsPage({ params }: { params: Promise<{ custo
   ).results;
   const hasSite = siteRows.length > 0;
   const siteRowId = siteRows[0]?.id ?? null;
-  const siteId = bindings.find((binding) => binding.system === "crawlseo_site")?.value;
+  const siteId = (await readCrawlseoRefs(database, customerId)).site(siteRowId) ?? undefined;
   const provisioning = await readTenantProvisioning(database, customerId);
   let context: SiteContext | null = null;
   let contextError: string | null = null;

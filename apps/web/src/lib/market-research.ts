@@ -14,7 +14,7 @@ import { all, first } from "./db";
 import type { D1Database } from "./d1";
 import { isoInstant } from "./content-job-schedule";
 import { readProfile } from "./profile";
-import { crawlseoSiteOf } from "./views";
+import { hasCrawlseoProjectSql, readCrawlseoRefs } from "./crawlseo-refs";
 import type {
   ResearchReadResult,
   ResearchRequestPayload,
@@ -154,18 +154,13 @@ async function readMarketSiteId(
   database: D1Database,
   customerId: string,
 ): Promise<{ ok: true; siteId: string | null } | { ok: false; reason: string }> {
-  const bindings = await all<{ system: string; value: string; note: string | null }>(
-    database
-      .prepare("SELECT system, value, note FROM bindings WHERE customer_id = ?1 AND system = 'crawlseo_site' ORDER BY value")
-      .bind(customerId),
-  );
-  if (bindings.length === 1) {
-    const value = bindings[0]!.value.trim();
-    return { ok: true, siteId: value ? value : null };
-  }
-  if (!bindings.length) return { ok: true, siteId: null };
-  // Several sites, each mapped by its note: the research is about the site the owner's newest
-  // profile belongs to, among the sites the customer still has.
+  const refs = await readCrawlseoRefs(database, customerId);
+  if (!refs.project) return { ok: true, siteId: null };
+  // One registered site, or none (the project is reached at project level), is the answer.
+  const direct = refs.site(null);
+  if (direct) return { ok: true, siteId: direct };
+  // Several sites: the research is about the site the owner's newest profile belongs to, among
+  // the sites the customer still has.
   const named = await first<{ siteId: string }>(
     database
       .prepare(
@@ -175,8 +170,8 @@ async function readMarketSiteId(
       )
       .bind(customerId),
   );
-  const siteId = crawlseoSiteOf(bindings, named?.siteId);
-  if (!siteId) return { ok: false, reason: "more than one crawlseo_site mapping and none for the profile's site" };
+  const siteId = refs.site(named?.siteId);
+  if (!siteId) return { ok: false, reason: "more than one CrawlSEO site and none for the profile's site" };
   return { ok: true, siteId };
 }
 
@@ -215,7 +210,7 @@ async function buildRequest(
   if (!topics.length) {
     scopeSource = "crawler_assumed";
     if (!site.siteId) {
-      return { ok: false, reason: "no crawlseo_site mapping", profileRevision: skippedRevision };
+      return { ok: false, reason: "no CrawlSEO project", profileRevision: skippedRevision };
     }
     let context: Awaited<ReturnType<typeof readSiteContext>>;
     try {
@@ -499,18 +494,12 @@ async function admitCustomers(
                    m.reason = 'no business profile'
                    AND (
                      p.id IS NOT NULL
-                     OR EXISTS (
-                       SELECT 1 FROM bindings b
-                        WHERE b.customer_id = c.id AND b.system = 'crawlseo_site'
-                     )
+                     OR ${hasCrawlseoProjectSql("c")}
                    )
                  )
                  OR (
                    m.reason = 'site context unavailable'
-                   AND EXISTS (
-                     SELECT 1 FROM bindings b
-                      WHERE b.customer_id = c.id AND b.system = 'crawlseo_site'
-                   )
+                   AND ${hasCrawlseoProjectSql("c")}
                  )
                  OR (
                    p.id IS NOT NULL

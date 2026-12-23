@@ -15,7 +15,8 @@ import { readAnalytics } from "./crawlseo";
 import { all } from "./db";
 import type { D1Database } from "./d1";
 import { timeAgo } from "./format";
-import { readAttention, readBindings } from "./views";
+import { readCrawlseoRefs } from "./crawlseo-refs";
+import { readAttention } from "./views";
 
 export type DashboardTraffic =
   | { state: "read"; clicks: number; impressions: number; sessions: number; observed: string | null }
@@ -48,8 +49,7 @@ async function withBudget<T>(promise: Promise<T>, ms: number): Promise<T> {
 }
 
 async function readTraffic(database: D1Database, customerId: string): Promise<DashboardTraffic> {
-  const bindings = await readBindings(database, customerId);
-  const projectId = bindings.find((binding) => binding.system === "crawlseo_project")?.value;
+  const projectId = (await readCrawlseoRefs(database, customerId)).project;
   if (!projectId) return { state: "not-connected" };
   const end = new Date();
   end.setUTCDate(end.getUTCDate() - 1);

@@ -23,6 +23,14 @@ vi.mock("@/lib/project-credentials", () => ({
     scopes: ["document:read", "document:write"],
     issuedAt: "2026-12-01T00:00:00Z",
   }),
+  // The credential CrawlSEO issued for the account's project, found by the customer id.
+  readCustomerCredential: async () => ({
+    projectId: "project-1",
+    workspaceId: "workspace-1",
+    token: "cseo_token",
+    scopes: ["document:read", "document:write"],
+    issuedAt: "2026-12-01T00:00:00Z",
+  }),
 }));
 vi.mock("@/lib/crawlseo", () => {
   class CrawlSeoRefusal extends Error {
@@ -232,7 +240,7 @@ describe("Settings — Your customers and story", () => {
 
     // The flat projection still goes out on the same save.
     expect(state.postCalls).toHaveLength(1);
-    expect(state.postCalls[0]?.path).toBe("/api/internal/platform/sites/site-1/context");
+    expect(state.postCalls[0]?.path).toBe("/api/internal/platform/sites/platform%3Acustomer-1/context");
 
     // The knowledge write carries the brandscript and ownerStatements, both owner-confirmed.
     expect(state.servicePostCalls).toHaveLength(1);

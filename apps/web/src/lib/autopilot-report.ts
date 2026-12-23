@@ -15,7 +15,7 @@ import { reportOpportunityWork, type ReportedWork } from "./crawlseo";
 import type { D1Database } from "./d1";
 import { first } from "./db";
 import type { SiteRow } from "./sites";
-import { crawlseoSiteOf, readBindings } from "./views";
+import { readCrawlseoRefs } from "./crawlseo-refs";
 
 /** How the platform identifies itself to CrawlSEO's execution intake. */
 export const PLATFORM_EXECUTOR_ID = "weareheadless";
@@ -97,9 +97,9 @@ export async function reportSettledWork(input: {
   if (!status) return { reported: false, reason: "not-reportable" };
 
   try {
-    const bindings = await readBindings(input.database, input.customerId);
-    const projectId = bindings.find((binding) => binding.system === "crawlseo_project")?.value;
-    const siteId = crawlseoSiteOf(bindings, input.site.id);
+    const refs = await readCrawlseoRefs(input.database, input.customerId);
+    const projectId = refs.project;
+    const siteId = refs.site(input.site.id);
     if (!projectId) return { reported: false, reason: "not-connected" };
 
     const run = await opportunityOfRun(input.database, input.runId);

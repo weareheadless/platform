@@ -4,6 +4,15 @@ import { requireAccess } from "@/lib/auth";
 import { readBindings } from "@/lib/views";
 import { listResearchFindings } from "@/lib/research";
 
+vi.mock("@/lib/crawlseo-refs", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/lib/crawlseo-refs")>();
+  const { stepsFromBindings } = await import("./fixtures/crawlseo-refs-mock");
+  return {
+    ...actual,
+    readCrawlseoRefs: async (database: unknown, customerId: string) =>
+      actual.crawlseoRefsFrom(customerId, stepsFromBindings(await (await import("@/lib/views")).readBindings(database as never, customerId))),
+  };
+});
 vi.mock("@/lib/auth", () => ({ requireAccess: vi.fn() }));
 vi.mock("@/lib/db", () => ({ db: async () => ({}) }));
 vi.mock("@/lib/views", async (importOriginal) => ({
@@ -26,7 +35,7 @@ it("uses only the account's mapped research site, even with a foreign cursor", a
   await olderResearch("account", "foreign");
   expect(requireAccess).toHaveBeenCalledWith("account");
   expect(readBindings).toHaveBeenCalledWith({}, "account");
-  expect(listResearchFindings).toHaveBeenCalledWith("mapped", { market: true, limit: 60, cursor: "foreign" });
+  expect(listResearchFindings).toHaveBeenCalledWith("platform:account", { market: true, limit: 60, cursor: "foreign" });
 });
 
 it("distinguishes missing integration from empty research", async () => {

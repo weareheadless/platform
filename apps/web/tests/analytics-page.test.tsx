@@ -9,6 +9,15 @@ const mocks = vi.hoisted(() => ({
   first: vi.fn(),
 }));
 
+vi.mock("@/lib/crawlseo-refs", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/lib/crawlseo-refs")>();
+  const { stepsFromBindings } = await import("./fixtures/crawlseo-refs-mock");
+  return {
+    ...actual,
+    readCrawlseoRefs: async (database: unknown, customerId: string) =>
+      actual.crawlseoRefsFrom(customerId, stepsFromBindings(await mocks.bindings(database as never, customerId))),
+  };
+});
 vi.mock("@/lib/auth", () => ({ requireAccess: mocks.access }));
 vi.mock("@/lib/db", () => ({ db: vi.fn(async () => ({ prepare: () => ({ bind: () => ({ first: mocks.first }) }) })) }));
 vi.mock("@/lib/views", () => ({ readBindings: mocks.bindings }));
@@ -102,7 +111,7 @@ describe("analytics measurement view", () => {
     await html("test-account", "7");
     expect(mocks.access).toHaveBeenCalledWith("test-account");
     expect(mocks.analytics).toHaveBeenCalledTimes(2);
-    expect(mocks.analytics.mock.calls[0]![0]).toBe("test-project");
+    expect(mocks.analytics.mock.calls[0]![0]).toBe("platform:test-account");
   });
 
   it("never substitutes a project when no mapping exists", async () => {

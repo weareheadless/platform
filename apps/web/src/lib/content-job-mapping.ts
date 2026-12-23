@@ -12,15 +12,16 @@
  *   `0050_editorial_tenant_identity.sql`) identically for every tenant; it is a stored binding,
  *   never computed or substituted at read time, and a customer id is never used as a stand-in
  *   when no binding is present. A job with no binding at either level holds.
- * - `crawlseo_site` / `crawlseo_project`: the platform's own site and project identity in
- *   CrawlSEO. The evidence provider reads the owner context through exactly these two, and
- *   its `siteId` must agree with the platform's statement or it answers `409 site_mismatch`.
+ * - CrawlSEO site and project: the platform's own ids, `platform:<customerId>[:<siteId>]`
+ *   (`crawlseo-refs.ts`). The evidence provider reads the owner context through exactly these
+ *   two, and its `siteId` must agree with the platform's statement or it answers `409 site_mismatch`.
  * - `site_connections.site_ref`: the provider's own site id (a Wix metaSiteId), used as the
  *   Editorial destination's `site_id` when one exists.
  *
  * A missing value is a coded hold before any external call. The customer id is never used as
  * a stand-in for any of them, and one value is never copied into another's field.
  */
+import { readCrawlseoRefs } from "./crawlseo-refs";
 import { all, first } from "./db";
 import type { D1Database } from "./d1";
 
@@ -112,41 +113,27 @@ export async function readContentJobMapping(
     };
   }
 
-  const project = oneBinding(bindings, "crawlseo_project");
-  // One binding is the account's site mapping. With several sites, provisioned bindings carry
-  // their dashboard site id in `note` (`site:<id>`): the referenced site resolves to its own
-  // binding; anything still ambiguous (or a job with no site reference) holds, never a first pick.
-  const siteBindings = bindings.filter((binding) => binding.system === "crawlseo_site");
-  let providerSite: { value: string | null; ambiguous: boolean };
-  if (siteBindings.length <= 1) {
-    providerSite = { value: siteBindings[0]?.value ?? null, ambiguous: false };
-  } else {
-    const own = site ? siteBindings.filter((binding) => binding.note === `site:${site.id}`) : [];
-    providerSite = own.length === 1 ? { value: own[0]!.value, ambiguous: false } : { value: null, ambiguous: true };
-  }
-  if (project.ambiguous || providerSite.ambiguous) {
-    return {
-      state: "missing",
-      code: "destination_not_mapped",
-      detail: "This account has more than one CrawlSEO mapping, so the provider cannot be given one site and project.",
-    };
-  }
-  if (!project.value) {
+  // CrawlSEO is named by the platform's own ids: the account's project is `platform:<customerId>`
+  // once provisioned, and the site is the referenced site's ref (or the project level when the
+  // account has no registered site). A referenced site among several that CrawlSEO does not hold
+  // is a hold, never a first pick.
+  const crawlseo = await readCrawlseoRefs(database, customerId);
+  if (!crawlseo.project) {
     return {
       state: "missing",
       code: "destination_not_mapped",
       detail: "This destination has no CrawlSEO project mapping, so no evidence can be composed for it.",
     };
   }
-  // A site is optional: the provider records `site_unmapped` and composes from the project's
-  // research and the owner's context. A job with no destination is exactly that tenant.
-  if (ref && !providerSite.value) {
+  const providerSite = { value: crawlseo.site(site?.id ?? null) };
+  if (!providerSite.value) {
     return {
       state: "missing",
       code: "destination_not_mapped",
-      detail: "This destination has no CrawlSEO site mapping, so no evidence can be composed for it.",
+      detail: "This account has more than one CrawlSEO site, so the provider cannot be given one site and project.",
     };
   }
+  const project = { value: crawlseo.project };
 
   return {
     state: "ok",

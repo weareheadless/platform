@@ -7,6 +7,15 @@ const mocks = vi.hoisted(() => ({
   knowledge: vi.fn(),
 }));
 
+vi.mock("@/lib/crawlseo-refs", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/lib/crawlseo-refs")>();
+  const { stepsFromBindings } = await import("./fixtures/crawlseo-refs-mock");
+  return {
+    ...actual,
+    readCrawlseoRefs: async (database: unknown, customerId: string) =>
+      actual.crawlseoRefsFrom(customerId, stepsFromBindings(await mocks.bindings(database as never, customerId))),
+  };
+});
 vi.mock("@/lib/crawlseo", () => ({ crawlseoPost: mocks.post }));
 vi.mock("@/lib/views", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/views")>()),
@@ -69,7 +78,7 @@ describe("syncing the owner's record to CrawlSEO", () => {
 
     expect(result.state).toBe("synced");
     expect(mocks.post).toHaveBeenCalledWith(
-      "/api/internal/platform/sites/site-abc/context",
+      "/api/internal/platform/sites/platform%3Acustomer-1/context",
       {
         language: "en",
         audience: "People in Ghent who live in flats",

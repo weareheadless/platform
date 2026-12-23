@@ -13,6 +13,7 @@
  * a partial body and never a silently dropped source or finding.
  */
 import type { D1Database } from "./d1";
+import { parseCrawlseoRef } from "./crawlseo-refs";
 import { marketResearchSiteId } from "./market-research";
 import { MARKET_RESEARCH_FRESH_MS, type ResearchResultRead } from "./evidence-client";
 
@@ -202,14 +203,11 @@ export function projectMarketResearchDocument(input: {
  */
 async function resolveSiteOwner(database: D1Database, siteId: string): Promise<{ customerId: string } | null> {
   if (!siteId || siteId.length > MAX_SITE_ID) return null;
-  const forward = (
-    await database
-      .prepare("SELECT customer_id AS customerId FROM bindings WHERE system = 'crawlseo_site' AND value = ?1")
-      .bind(siteId)
-      .all<{ customerId: string }>()
-  ).results;
-  if (forward.length !== 1 || !forward[0]?.customerId) return null;
-  const customerId = forward[0].customerId;
+  // CrawlSEO names the site by the platform's ref, `platform:<customerId>[:<siteId>]`: the
+  // customer is in the ref, and the ref has to be the one that customer's research is about.
+  const ref = parseCrawlseoRef(siteId);
+  if (!ref) return null;
+  const customerId = ref.customerId;
   if ((await marketResearchSiteId(database, customerId)) !== siteId) return null;
   return { customerId };
 }

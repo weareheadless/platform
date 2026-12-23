@@ -23,10 +23,10 @@
  * `ownerStatements`; `brandscript` is the story the owner accepted and maps to `brandscript`.
  */
 import { CrawlSeoRefusal, crawlseoServicePost } from "./crawlseo";
+import { readCrawlseoRefs } from "./crawlseo-refs";
 import type { db } from "./db";
-import { readProjectCredential } from "./project-credentials";
+import { readCustomerCredential } from "./project-credentials";
 import type { Brandscript, BusinessProfile } from "./profile";
-import { crawlseoSiteOf, readBindings } from "./views";
 
 /** A knowledge document write to CrawlSEO can take longer than a read. */
 const PROFILE_WRITE_TIMEOUT_MS = 25_000;
@@ -218,35 +218,44 @@ export async function publishOwnerKnowledge(
   // Exactly one project and one site, or nothing. Picking the first binding is how an article gets
   // written for one site and published for another; a binding set that cannot be resolved is a
   // failure the operator has to see.
-  const bindings = await readBindings(database, profile.customer_id).catch((error) => {
+  const mapping = await Promise.all([
+    readCrawlseoRefs(database, profile.customer_id),
+    readCustomerCredential(database, profile.customer_id),
+  ]).catch((error) => {
     console.error("[knowledge] could not read the tenant mapping", detailOf(error));
     return null;
   });
-  if (bindings === null) {
+  if (mapping === null) {
     return finish(database, profile, {
       state: "failed",
       revision: null,
       detail: "The tenant mapping could not be read.",
     });
   }
-  const projects = bindings.filter((binding) => binding.system === "crawlseo_project");
-  const sites = bindings.filter((binding) => binding.system === "crawlseo_site");
-  const site = crawlseoSiteOf(bindings, profile.site_id);
-  if (!projects.length || !sites.length) {
+  const [refs, credential] = mapping;
+  if (!refs.project) {
     return finish(database, profile, {
       state: "not-connected",
       revision: null,
       detail: "No SEO project is connected to this account yet.",
     });
   }
-  if (projects.length > 1 || !site) {
+  if (!refs.site(profile.site_id)) {
     return finish(database, profile, {
       state: "failed",
       revision: null,
-      detail: `This account has ${projects.length} SEO projects and no single site mapping for this profile's site; exactly one of each is required.`,
+      detail: "This account has several SEO sites and none for this profile's site; exactly one is required.",
     });
   }
-  const projectId = projects[0]!.value;
+  if (!credential) {
+    return finish(database, profile, {
+      state: "not-credentialed",
+      revision: null,
+      detail: "CrawlSEO has not issued a document credential for this account yet.",
+    });
+  }
+  // The document is named by the CrawlSEO project the account's credential was issued for.
+  const projectId = credential.projectId;
   const recordedDocumentId = profile.knowledge_document_id?.trim() || null;
   const documentId = knowledgeDocumentId(recordedDocumentId, projectId);
   if (!documentIdMatchesProject(documentId, projectId)) {
@@ -257,14 +266,6 @@ export async function publishOwnerKnowledge(
     });
   }
 
-  const credential = await readProjectCredential(database, projectId).catch(() => null);
-  if (!credential || credential.projectId !== projectId) {
-    return finish(database, profile, {
-      state: "not-credentialed",
-      revision: null,
-      detail: `CrawlSEO has not issued a document credential for project ${projectId} yet.`,
-    });
-  }
   if (!credential.scopes.includes("document:write")) {
     return finish(database, profile, {
       state: "not-credentialed",

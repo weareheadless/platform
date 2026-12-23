@@ -85,7 +85,23 @@ export function seedCustomer(sqlite: Database.Database, id: string): void {
 }
 
 export function seedBinding(sqlite: Database.Database, customerId: string, system: string, value: string): void {
+  // CrawlSEO is not a binding: the account holds a project once its provisioning step is done,
+  // and is then named `platform:<customerId>`. A fixture asking for a CrawlSEO project or site
+  // gets that record; a site without a dashboard site id is reached at project level.
+  if (system === "crawlseo_project" || system === "crawlseo_site") {
+    seedCrawlseo(sqlite, customerId);
+    return;
+  }
   sqlite.prepare("INSERT INTO bindings (customer_id, system, value) VALUES (?, ?, ?)").run(customerId, system, value);
+}
+
+/** The account's CrawlSEO project, and each named dashboard site registered under it. */
+export function seedCrawlseo(sqlite: Database.Database, customerId: string, siteIds: string[] = []): void {
+  const step = sqlite.prepare(
+    "INSERT OR IGNORE INTO tenant_provisioning (customer_id, step, state, attempts, updated_at) VALUES (?, ?, 'done', 0, '2026-12-01T00:00:00Z')",
+  );
+  step.run(customerId, "crawlseo_project");
+  for (const siteId of siteIds) step.run(customerId, `crawlseo_site:${siteId}`);
 }
 
 export function seedProfile(sqlite: Database.Database, customerId: string, status: "draft" | "ready" = "ready", revision = 3): string {
@@ -102,9 +118,9 @@ export function seedProfile(sqlite: Database.Database, customerId: string, statu
 /**
  * The fixture tenant every executor test starts from.
  *
- * The two CrawlSEO ids and the Editorial tenant are issued mappings, not values the platform
- * invents: without all three a job holds before any external call, so the fixture gives a
- * complete (but local) mapping.
+ * The Editorial tenant is an issued mapping and the CrawlSEO project is the provisioning record:
+ * without both a job holds before any external call, so the fixture gives a complete (but
+ * local) mapping. CrawlSEO is then `platform:<id>`.
  */
 export function seedTenant(sqlite: Database.Database, id = "tenant-a", destination = "fixture-site"): void {
   seedCustomer(sqlite, id);

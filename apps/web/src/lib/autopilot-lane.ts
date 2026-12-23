@@ -19,7 +19,7 @@ import { requireSetting } from "@/lib/env";
 import { IdeaCheckFailed, checkIdea, chooseIdea, verifyChange, type IdeaCheck } from "@/lib/idea-implement";
 import { ownerRecord, readProfile } from "@/lib/profile";
 import { readSiteForPage } from "@/lib/sites";
-import { crawlseoSiteOf, readBindings } from "@/lib/views";
+import { hasCrawlseoProjectSql, readCrawlseoRefs } from "@/lib/crawlseo-refs";
 import { answerIfUnanswered, askOwner, webmasterTurn } from "@/lib/webmaster";
 
 /** A refusal is a decision, not a retry target: an idea decided in this window is left alone. */
@@ -84,7 +84,7 @@ export async function fleet(database: D1Database, limit: number): Promise<string
   const rows = await database
     .prepare(
       `SELECT c.id FROM customers c
-       WHERE EXISTS (SELECT 1 FROM bindings b WHERE b.customer_id = c.id AND b.system = 'crawlseo_project')
+       WHERE ${hasCrawlseoProjectSql("c")}
          AND EXISTS (SELECT 1 FROM sites s WHERE s.customer_id = c.id AND s.status = 'ready' AND s.provider = 'emdash')
        ORDER BY c.id LIMIT ?1`,
     )
@@ -129,8 +129,8 @@ async function handledIdeas(database: D1Database, customerId: string): Promise<{
 
 export async function runFor(customerId: string, opportunityId: string | undefined, dryRun: boolean): Promise<Outcome> {
   const database = await db();
-  const bindings = await readBindings(database, customerId);
-  const projectId = bindings.find((binding) => binding.system === "crawlseo_project")?.value;
+  const refs = await readCrawlseoRefs(database, customerId);
+  const projectId = refs.project;
   if (!projectId) return { state: "idle", customerId, ready: 0 };
 
   let list;
@@ -147,7 +147,7 @@ export async function runFor(customerId: string, opportunityId: string | undefin
   const contexts = new Map<string, SiteContext | null>();
   const contextFor = async (siteId: string): Promise<SiteContext | null> => {
     if (!contexts.has(siteId)) {
-      const mapped = crawlseoSiteOf(bindings, siteId);
+      const mapped = refs.site(siteId);
       contexts.set(siteId, mapped ? await readSiteContext(mapped).catch(() => null) : null);
     }
     return contexts.get(siteId) ?? null;

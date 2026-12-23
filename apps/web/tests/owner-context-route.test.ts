@@ -37,7 +37,7 @@ vi.mock("@/lib/autopilot-lane", () => ({
 vi.mock("@/lib/db", () => ({ db: mocks.database }));
 vi.mock("@/lib/env", () => ({ requireSetting: mocks.setting, setting: mocks.setting }));
 vi.mock("@/lib/profile", () => ({ readProfile: mocks.profile }));
-vi.mock("@/lib/project-credentials", () => ({ readProjectCredential: mocks.credential }));
+vi.mock("@/lib/project-credentials", () => ({ readProjectCredential: mocks.credential, readCustomerCredential: mocks.credential }));
 
 import { GET } from "@/app/api/internal/owner-context/route";
 import { CrawlSeoRefusal } from "@/lib/crawlseo";
@@ -129,7 +129,23 @@ function database(
 ) {
   const rows = input.bindings ?? [];
   const sites = input.sites ?? [];
+  // The account's CrawlSEO record is its provisioning steps: a project fixture is the project
+  // step, a site fixture noted `site:<id>` is that site's step. A project owned by someone else
+  // is an account with no credential for it.
+  if (input.owner !== undefined && input.owner !== TENANT) mocks.credential.mockResolvedValue(null);
+  const steps = [
+    ...(input.owner === undefined || input.owner === TENANT ? rows.filter((row) => row.system === "crawlseo_project").slice(0, 1) : []).map(() => ({
+      step: "crawlseo_project",
+      state: "done",
+    })),
+    ...rows
+      .filter((row) => row.system === "crawlseo_site" && row.note?.startsWith("site:"))
+      .map((row) => ({ step: `crawlseo_site:${row.note!.slice(5)}`, state: "done" })),
+  ];
   const prepare = vi.fn((sql: string) => {
+    if (sql.includes("FROM tenant_provisioning")) {
+      return { bind: () => ({ all: async () => ({ results: steps, success: true, meta: {} }) }) };
+    }
     if (sql.includes("SELECT customer_id FROM bindings")) {
       return {
         bind: () => ({
@@ -271,35 +287,39 @@ describe("GET /api/internal/owner-context", () => {
     expect(response.status).toBe(404);
   });
 
-  it("answers 409 when the mapping cannot be resolved to one project and one site", async () => {
+  it("answers 409 when several sites are registered and none of them is ready", async () => {
     database({
       owner: TENANT,
       bindings: bindings(
         { system: "crawlseo_project", value: PROJECT },
-        { system: "crawlseo_project", value: "project-2" },
-        { system: "crawlseo_site", value: "site-1" },
+        { system: "crawlseo_site", value: "site-1", note: "site:site-1" },
+        { system: "crawlseo_site", value: "site-2", note: "site:site-2" },
       ),
+      sites: [
+        { id: "site-1", status: "building", domain: null, domain_status: null, created_at: "2026-12-01T00:00:00Z" },
+        { id: "site-2", status: "building", domain: null, domain_status: null, created_at: "2026-12-02T00:00:00Z" },
+      ],
     });
     const response = await GET(request());
     expect(response.status).toBe(409);
     expect(mocks.serviceGet).not.toHaveBeenCalled();
   });
 
-  it("answers 409 when more than one site is bound", async () => {
+  it("answers 409 when several sites are registered and the account has no site rows", async () => {
     database({
       owner: TENANT,
       bindings: bindings(
         { system: "crawlseo_project", value: PROJECT },
-        { system: "crawlseo_site", value: "site-1" },
-        { system: "crawlseo_site", value: "site-2" },
+        { system: "crawlseo_site", value: "site-1", note: "site:site-1" },
+        { system: "crawlseo_site", value: "site-2", note: "site:site-2" },
       ),
     });
     const response = await GET(request());
     expect(response.status).toBe(409);
   });
 
-  it("resolves the primary site's binding when a customer has several sites", async () => {
-    const multiSite = () =>
+  it("resolves the primary site when a customer has several sites", async () => {
+    const multiSite = (domainStatus: string) =>
       database({
         owner: TENANT,
         bindings: bindings(
@@ -309,33 +329,22 @@ describe("GET /api/internal/owner-context", () => {
         ),
         sites: [
           { id: "site-old", status: "ready", domain: null, domain_status: null, created_at: "2026-12-01T00:00:00Z" },
-          { id: "site-domain", status: "ready", domain: "brand.fixture.invalid", domain_status: "active", created_at: "2026-12-02T00:00:00Z" },
+          { id: "site-domain", status: "ready", domain: "brand.fixture.invalid", domain_status: domainStatus, created_at: "2026-12-02T00:00:00Z" },
         ],
       });
 
-    multiSite();
+    multiSite("active");
     const withDomain = await GET(request());
     expect(withDomain.status).toBe(200);
-    expect((await withDomain.json()).siteId).toBe("crawl-domain");
+    expect((await withDomain.json()).siteId).toBe(`platform:${TENANT}:site-domain`);
 
-    database({
-      owner: TENANT,
-      bindings: bindings(
-        { system: "crawlseo_project", value: PROJECT },
-        { system: "crawlseo_site", value: "crawl-old", note: "site:site-old" },
-        { system: "crawlseo_site", value: "crawl-domain", note: "site:site-domain" },
-      ),
-      sites: [
-        { id: "site-old", status: "ready", domain: null, domain_status: null, created_at: "2026-12-01T00:00:00Z" },
-        { id: "site-domain", status: "ready", domain: "brand.fixture.invalid", domain_status: "pending", created_at: "2026-12-02T00:00:00Z" },
-      ],
-    });
+    multiSite("pending");
     const oldestReady = await GET(request());
     expect(oldestReady.status).toBe(200);
-    expect((await oldestReady.json()).siteId).toBe("crawl-old");
+    expect((await oldestReady.json()).siteId).toBe(`platform:${TENANT}:site-old`);
   });
 
-  it("resolves an explicit site reference by dashboard site id or CrawlSEO site id", async () => {
+  it("resolves an explicit site reference by dashboard site id or platform ref", async () => {
     database({
       owner: TENANT,
       bindings: bindings(
@@ -350,11 +359,11 @@ describe("GET /api/internal/owner-context", () => {
     });
     const byDashboard = await GET(request(`tenantId=${TENANT}&projectId=${PROJECT}&siteId=site-old`));
     expect(byDashboard.status).toBe(200);
-    expect((await byDashboard.json()).siteId).toBe("crawl-old");
+    expect((await byDashboard.json()).siteId).toBe(`platform:${TENANT}:site-old`);
 
-    const byCrawlseo = await GET(request(`tenantId=${TENANT}&projectId=${PROJECT}&siteId=crawl-old`));
-    expect(byCrawlseo.status).toBe(200);
-    expect((await byCrawlseo.json()).siteId).toBe("crawl-old");
+    const byRef = await GET(request(`tenantId=${TENANT}&projectId=platform:${TENANT}&siteId=platform:${TENANT}:site-old`));
+    expect(byRef.status).toBe(200);
+    expect((await byRef.json()).siteId).toBe(`platform:${TENANT}:site-old`);
 
     mocks.serviceGet.mockClear();
     const missing = await GET(request(`tenantId=${TENANT}&projectId=${PROJECT}&siteId=site-unknown`));
@@ -362,38 +371,25 @@ describe("GET /api/internal/owner-context", () => {
     expect(mocks.serviceGet).not.toHaveBeenCalled();
   });
 
-  it("answers 409 when the project bindings no longer name the requested project", async () => {
-    database({
-      owner: TENANT,
-      bindings: bindings(
-        { system: "crawlseo_project", value: "project-2" },
-        { system: "crawlseo_site", value: "site-1" },
-      ),
-    });
-    const response = await GET(request());
-    expect(response.status).toBe(409);
+  it("answers 404 when the project is neither the account's ref nor its credential's project", async () => {
+    const response = await GET(request(`tenantId=${TENANT}&projectId=project-2`));
+    expect(response.status).toBe(404);
     expect(mocks.serviceGet).not.toHaveBeenCalled();
+
+    const otherRef = await GET(request(`tenantId=${TENANT}&projectId=platform:someone-else`));
+    expect(otherRef.status).toBe(404);
   });
 
-  it("answers 409 when the site binding just repeats the project id", async () => {
-    database({
-      owner: TENANT,
-      bindings: bindings(
-        { system: "crawlseo_project", value: PROJECT },
-        { system: "crawlseo_site", value: PROJECT },
-      ),
-    });
-    const response = await GET(request());
-    // A site id and a project id come from different CrawlSEO tables; equality is a copied id.
-    // Answering 200 would send the provider to read a site that does not exist and report "not
-    // crawled", which is the wrong repair.
-    expect(response.status).toBe(409);
+  it("answers 404 when the site ref belongs to another customer", async () => {
+    const response = await GET(request(`tenantId=${TENANT}&projectId=${PROJECT}&siteId=platform:someone-else:site-1`));
+    expect(response.status).toBe(404);
     expect(mocks.serviceGet).not.toHaveBeenCalled();
   });
 
   it("still answers the declarations when no credential was issued", async () => {
+    // Without a credential the project is named only by the platform's own ref.
     mocks.credential.mockResolvedValue(null);
-    const response = await GET(request());
+    const response = await GET(request(`tenantId=${TENANT}&projectId=platform:${TENANT}`));
     expect(response.status).toBe(200);
 
     const body = await response.json();
@@ -412,8 +408,8 @@ describe("GET /api/internal/owner-context", () => {
       schemaVersion: "owner-context/1",
       kind: "owner_context",
       tenantId: TENANT,
-      siteId: "site-1",
-      projectId: PROJECT,
+      siteId: `platform:${TENANT}`,
+      projectId: `platform:${TENANT}`,
       document: null,
       documentHash: null,
       documentError: "not_credentialed",
@@ -523,10 +519,11 @@ describe("GET /api/internal/owner-context", () => {
     expect(body).toMatchObject({ document: null, documentHash: null, documentError: "unreachable" });
   });
 
-  it("reports siteId as null when no site is bound", async () => {
+  it("names the project-level ref when no site is registered", async () => {
+    // An account with no registered site (atelier-harmonie, casamigo) is read at project level.
     database({ owner: TENANT, bindings: bindings({ system: "crawlseo_project", value: PROJECT }) });
     const body = await (await GET(request())).json();
-    expect(body.siteId).toBeNull();
+    expect(body.siteId).toBe(`platform:${TENANT}`);
   });
 
   it("hashes the declarations by content, so key order does not matter", async () => {

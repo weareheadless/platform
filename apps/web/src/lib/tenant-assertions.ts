@@ -14,6 +14,7 @@
  */
 import type { SigningJwk } from "@platform/sites";
 
+import { crawlseoProjectRef, crawlseoSiteRef } from "./crawlseo-refs";
 import { all, first } from "./db";
 import type { D1Database } from "./d1";
 import { setting } from "./env";
@@ -155,11 +156,29 @@ function distinct(values: string[]): string[] {
   return [...new Set(values.map((value) => value.trim()).filter(Boolean))].sort();
 }
 
+async function readCrawlseoStepRows(database: D1Database, customerId: string): Promise<{ project: string | null; sites: string[] }> {
+  const rows = await all<{ step: string }>(
+    database
+      .prepare(
+        `SELECT step FROM tenant_provisioning
+          WHERE customer_id = ?1 AND state = 'done' AND (step = 'crawlseo_project' OR substr(step, 1, 14) = 'crawlseo_site:')
+          ORDER BY step`,
+      )
+      .bind(customerId),
+  );
+  if (!rows.some((row) => row.step === "crawlseo_project")) return { project: null, sites: [] };
+  return {
+    project: crawlseoProjectRef(customerId),
+    sites: rows.filter((row) => row.step.startsWith("crawlseo_site:")).map((row) => crawlseoSiteRef(customerId, row.step.slice(14))),
+  };
+}
+
 /**
  * The tenant's mappings as the dashboard holds them.
  *
- * `crawlseo_projects` and `crawlseo_sites` carry every binding the customer has: an assertion is
- * checked membership-wise by the callee. The Editorial tenant is one string, resolved the way a
+ * `crawlseo_projects` and `crawlseo_sites` carry the customer's platform refs
+ * (`platform:<customerId>`, and `platform:<customerId>:<siteId>` per registered site): an
+ * assertion is checked membership-wise by the callee. The Editorial tenant is one string, resolved the way a
  * content job resolves a site: an explicit `site_connections.editorial_tenant` (for the
  * customer's non-revoked connections) wins over the customer-level `editorial_tenant` binding
  * when the sites agree on one value; otherwise the unique binding is used. No value is computed
@@ -171,8 +190,11 @@ export async function tenantMappings(database: D1Database, customerId: string): 
       .prepare("SELECT system, value FROM bindings WHERE customer_id = ?1 ORDER BY system, value")
       .bind(customerId),
   );
-  const projects = distinct(bindings.filter((binding) => binding.system === "crawlseo_project").map((binding) => binding.value));
-  const sites = distinct(bindings.filter((binding) => binding.system === "crawlseo_site").map((binding) => binding.value));
+  // CrawlSEO is named by the platform's own ids; CrawlSEO resolves them and also grants the
+  // subject's own project, so nothing CrawlSEO issued is copied into the assertion.
+  const crawlseo = await readCrawlseoStepRows(database, customerId);
+  const projects = crawlseo.project ? [crawlseo.project] : [];
+  const sites = crawlseo.project ? distinct([crawlseo.project, ...crawlseo.sites]) : [];
 
   const siteOverrides = await all<{ value: string }>(
     database

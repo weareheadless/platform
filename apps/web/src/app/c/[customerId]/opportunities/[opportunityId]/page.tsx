@@ -16,6 +16,7 @@ import { CopyPrompt } from "./copy-prompt";
 import { implementIdeaAction } from "../implement-action";
 import { writeArticleAction } from "../write-article-action";
 import "../../seo/evidence-workspace.css";
+import { readCrawlseoRefs } from "@/lib/crawlseo-refs";
 
 /**
  * One recommendation, told once.
@@ -42,7 +43,7 @@ export default async function IdeaPage({
 
   const database = await db();
   const bindings = await readBindings(database, customerId);
-  const projectId = bindings.find((binding) => binding.system === "crawlseo_project")?.value;
+  const projectId = (await readCrawlseoRefs(database, customerId)).project ?? undefined;
   if (!projectId) notFound();
   const back = (
     <p className="rec-back">

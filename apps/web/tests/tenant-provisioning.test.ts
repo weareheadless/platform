@@ -42,7 +42,17 @@ import {
   requestSiteProvisioning,
   sweepTenantProvisioning,
 } from "@/lib/tenant-provisioning";
-import { seedBinding, seedCustomer, testDatabase } from "./fixtures/fake-d1";
+import type Database from "better-sqlite3";
+import { seedCustomer, testDatabase } from "./fixtures/fake-d1";
+
+/**
+ * A raw `bindings` row. Provisioning is tested against the rows as they stand, including the
+ * legacy CrawlSEO bindings an account carried before migration 0072, so this does not go through
+ * the shared fixture's translation of CrawlSEO bindings into provisioning steps.
+ */
+function seedBinding(sqlite: Database.Database, customerId: string, system: string, value: string): void {
+  sqlite.prepare("INSERT INTO bindings (customer_id, system, value) VALUES (?, ?, ?)").run(customerId, system, value);
+}
 
 const OPS_KEY_NEW = Buffer.from("0123456789abcdef0123456789abcdef").toString("base64url");
 const OPS_KEY_OLD = Buffer.from("fedcba9876543210fedcba9876543210").toString("base64url");
@@ -107,7 +117,7 @@ function seedSite(id: string, overrides: Partial<{ provider: string; url: string
 }
 
 describe("tenant provisioning state machine", () => {
-  it("provisions the CrawlSEO project and site, seals the credential and writes bindings idempotently", async () => {
+  it("provisions the CrawlSEO project and site, seals the credential under the account and writes no bindings, idempotently", async () => {
     seedSite("site-a");
     handler = (call) => {
       if (call.method === "PUT" && call.url.endsWith("/tenants/cust-a")) {
@@ -142,16 +152,10 @@ describe("tenant provisioning state machine", () => {
     const siteCall = calls.find((call) => call.url.endsWith("/tenants/cust-a/sites/site-a"))!;
     expect(siteCall.body).toMatchObject({ url: "https://site-a.weareheadless.site", name: "Fixture Site" });
 
-    // Bindings.
-    const bindings = sqlite.prepare("SELECT system, value, note FROM bindings WHERE customer_id = 'cust-a' ORDER BY system").all() as {
-      system: string;
-      value: string;
-      note: string | null;
-    }[];
-    expect(bindings).toEqual([
-      { system: "crawlseo_project", value: "proj-1", note: "CrawlSEO project" },
-      { system: "crawlseo_site", value: "crawl-site-1", note: "site:site-a" },
-    ]);
+    // No CrawlSEO id is copied into bindings: the steps are the record, and the credential is
+    // kept under the account.
+    expect(sqlite.prepare("SELECT COUNT(*) AS n FROM bindings WHERE customer_id = 'cust-a'").get()).toEqual({ n: 0 });
+    expect(sqlite.prepare("SELECT customer_id FROM project_credentials WHERE project_id = 'proj-1'").get()).toEqual({ customer_id: "cust-a" });
 
     // Credential is sealed: no plaintext column value, openable through the reader.
     const stored = sqlite.prepare("SELECT token, token_sealed FROM project_credentials WHERE project_id = 'proj-1'").get() as {
@@ -318,7 +322,11 @@ describe("tenant provisioning state machine", () => {
 describe("Google connect", () => {
   it("records granted and refused properties on google:<siteId> without auto retry", async () => {
     seedSite("site-a");
-    seedBinding(sqlite, "cust-a", "crawlseo_project", "proj-1");
+    sqlite
+      .prepare(
+        "INSERT INTO tenant_provisioning (customer_id, step, state, attempts, updated_at) VALUES ('cust-a', 'crawlseo_project', 'done', 1, '2026-12-01T00:00:00Z')",
+      )
+      .run();
     handler = () => ({
       body: {
         gsc: { status: "refused", reason: "property does not belong to the site's domain" },
@@ -383,7 +391,7 @@ describe("deprovision", () => {
       token: "cseo_fixture_token",
       scopes: ["document:read"],
       issuedAt: "2026-12-01T00:00:00Z",
-    });
+    }, null, "cust-a");
     sqlite
       .prepare(
         "INSERT INTO tenant_provisioning (customer_id, step, state, attempts, updated_at) VALUES ('cust-a', 'crawlseo_project', 'done', 1, '2026-12-01T00:00:00Z')",
@@ -404,7 +412,8 @@ describe("deprovision", () => {
     expect(result.crawlseo).toEqual({ project: 1, sites: 1, credentials: 1, grants: 0 });
     expect(calls[0]).toMatchObject({ method: "DELETE", url: `${BASE}/api/internal/platform/tenants/cust-a` });
     expect(result.sitesDeleted).toBe(1);
-    expect(result.bindingsRemoved).toBe(1);
+    // Both legacy CrawlSEO bindings (until migration 0072 removes them fleet-wide).
+    expect(result.bindingsRemoved).toBe(2);
     expect(result.credentialsRemoved).toBe(1);
     // crawlseo_project plus the site's own `site_deleted:` record from its deletion.
     expect(result.provisioningRemoved).toBe(2);
@@ -471,9 +480,13 @@ describe("site deletion hook", () => {
   });
 
   it("records a failed CrawlSEO delete and a missing repository on the deletion row", async () => {
-    seedBinding(sqlite, "cust-a", "crawlseo_site", "crawl-1");
-    sqlite.prepare("UPDATE bindings SET note = 'site:site-a' WHERE customer_id = 'cust-a'").run();
     seedSite("site-a", { provider: "wix", url: "https://www.wix.fixture.test" });
+    // CrawlSEO holds the site when its provisioning step is done; no binding is involved.
+    sqlite
+      .prepare(
+        "INSERT INTO tenant_provisioning (customer_id, step, state, attempts, updated_at) VALUES ('cust-a', 'crawlseo_site:site-a', 'done', 1, '2026-12-01T00:00:00Z')",
+      )
+      .run();
     env.set("GITHUB_CODE_TOKEN", "fixture-github-token");
     handler = (call) => (call.url.includes("api.github.com") ? { status: 404 } : call.method === "DELETE" ? { status: 503 } : { body: {} });
     const database = state.database as Parameters<typeof deleteSiteForCustomer>[0];
@@ -596,7 +609,7 @@ describe("deleteCustomer", () => {
     sqlite.prepare("INSERT INTO autopilot_locks (customer_id, locked_at) VALUES (?, '2026-12-01T00:00:00Z')").run(customerId);
     sqlite.prepare("INSERT INTO model_usage (id, customer_id, purpose, model, input_tokens, output_tokens, created_at) VALUES ('mu1', ?, 'p', 'm', 1, 1, '2026-12-01T00:00:00Z')").run(customerId);
     sqlite.prepare("INSERT INTO instruction_revisions (customer_id, lane_id, revision, body, author, created_at) VALUES (?, 'website', 1, 'b', 'operator', '2026-12-01T00:00:00Z')").run(customerId);
-    sqlite.prepare("INSERT INTO project_credentials (project_id, workspace_id, token, scopes_json, issued_at) VALUES ('proj-1', 'ws-1', 'cseo_plain', '[\"document:read\"]', '2026-12-01T00:00:00Z')").run();
+    sqlite.prepare("INSERT INTO project_credentials (project_id, workspace_id, token, scopes_json, issued_at, customer_id) VALUES ('proj-1', 'ws-1', 'cseo_plain', '[\"document:read\"]', '2026-12-01T00:00:00Z', ?)").run(customerId);
     sqlite.prepare("INSERT INTO tenant_provisioning (customer_id, step, state, attempts, updated_at) VALUES (?, 'crawlseo_project', 'done', 1, '2026-12-01T00:00:00Z')").run(customerId);
   }
 
@@ -725,11 +738,11 @@ describe("deleteCustomer", () => {
   it("counts and deletes integration_cache rows under a 100-character prefix without a long LIKE pattern", async () => {
     env.set("EDITORIAL_URL", "https://editorial.test");
     env.set("EDITORIAL_TOKEN", "fixture-editorial-token");
-    const customerId = "cust-long-prefix";
-    const projectId = `platform:${"p".repeat(90)}_`;
-    expect(projectId).toHaveLength(100);
+    const customerId = `cust-${"p".repeat(84)}_`;
+    // The cache key names the project by the platform's URL-encoded ref, `platform%3A<customerId>`.
+    const projectId = encodeURIComponent(`platform:${customerId}`);
+    expect(projectId).toHaveLength(101);
     seedCustomer(sqlite, customerId);
-    seedBinding(sqlite, customerId, "crawlseo_project", projectId);
     seedBinding(sqlite, customerId, "editorial_tenant", customerId);
     const prefix = `crawlseo:/api/internal/platform/projects/${projectId}/`;
     const insertCache = sqlite.prepare("INSERT INTO integration_cache (key, body, fetched_at) VALUES (?, '{}', '2026-12-01T00:00:00Z')");
@@ -739,7 +752,7 @@ describe("deleteCustomer", () => {
     insertCache.run(`crawlseo:/api/internal/platform/projects/${projectId}x/overview`);
     insertCache.run("crawlseo:/api/internal/platform/projects/other-project/overview");
     handler = (call) => {
-      if (call.method === "DELETE" && call.url.startsWith("https://editorial.test/v1/tenants/cust-long-prefix")) {
+      if (call.method === "DELETE" && call.url.startsWith(`https://editorial.test/v1/tenants/${customerId}`)) {
         return { body: { posts: 0 } };
       }
       return { body: {} };
@@ -957,7 +970,7 @@ describe("existing customer rollout (adoption and preview)", () => {
     expect(sqlite.prepare("SELECT COUNT(*) AS n FROM tenant_provisioning WHERE customer_id = 'cust-a'").get()).toEqual({ n: 0 });
   });
 
-  it("adopts an existing project through PUT ?adoptProjectId and the existing site through PUT site, keeping the stored credential row", async () => {
+  it("keeps an existing project and site through the idempotent PUTs, keeping the stored credential row", async () => {
     seedBinding(sqlite, "cust-a", "crawlseo_project", "proj-legacy");
     seedBinding(sqlite, "cust-a", "crawlseo_site", "site-legacy");
     seedSite("site-a");
@@ -975,12 +988,13 @@ describe("existing customer rollout (adoption and preview)", () => {
     };
     const database = state.database as Parameters<typeof ensureTenantProvisioned>[0];
     const rows = await ensureTenantProvisioned(database, "cust-a");
-    // The tenant PUT carries adoptProjectId; the site PUT is always made (CrawlSEO adopts by host).
+    // The tenant PUT names the account only (CrawlSEO finds `platform:<customerId>`); the site PUT
+    // is always made (CrawlSEO adopts by host). A legacy binding is neither read nor rewritten.
     expect(calls.map((call) => `${call.method} ${call.url}`)).toEqual([
       `PUT ${BASE}/api/internal/platform/tenants/cust-a`,
       `PUT ${BASE}/api/internal/platform/tenants/cust-a/sites/site-a`,
     ]);
-    expect(calls[0]!.body).toEqual({ name: "Fixture Co", adoptProjectId: "proj-legacy" });
+    expect(calls[0]!.body).toEqual({ name: "Fixture Co" });
     expect(calls[1]!.body).toMatchObject({ url: "https://site-a.weareheadless.site", name: "Fixture Site" });
     expect(rows.map((row) => [row.step, row.state, row.detail])).toEqual([
       ["crawlseo_project", "done", JSON.stringify({ adopted: "proj-legacy" })],
@@ -989,7 +1003,7 @@ describe("existing customer rollout (adoption and preview)", () => {
     const bindings = sqlite.prepare("SELECT system, value, note FROM bindings WHERE customer_id = 'cust-a' ORDER BY system").all();
     expect(bindings).toEqual([
       { system: "crawlseo_project", value: "proj-legacy", note: null },
-      { system: "crawlseo_site", value: "site-legacy", note: "site:site-a" },
+      { system: "crawlseo_site", value: "site-legacy", note: null },
     ]);
     // The stored credential row is preserved untouched (the reseal route migrates it); no reissue.
     expect(sqlite.prepare("SELECT token, token_sealed FROM project_credentials WHERE project_id = 'proj-legacy'").get()).toEqual({
@@ -1001,7 +1015,7 @@ describe("existing customer rollout (adoption and preview)", () => {
     expect(calls).toHaveLength(2);
   });
 
-  it("blocks the project step with CrawlSEO's reason when adoption conflicts (409)", async () => {
+  it("blocks the project step with CrawlSEO's reason when the tenant PUT conflicts (409)", async () => {
     seedBinding(sqlite, "cust-a", "crawlseo_project", "proj-legacy");
     seedSite("site-a");
     handler = (call) => {
@@ -1013,7 +1027,7 @@ describe("existing customer rollout (adoption and preview)", () => {
     const database = state.database as Parameters<typeof ensureTenantProvisioned>[0];
     const rows = await ensureTenantProvisioned(database, "cust-a");
     expect(calls).toHaveLength(1);
-    expect(calls[0]!.body).toEqual({ name: "Fixture Co", adoptProjectId: "proj-legacy" });
+    expect(calls[0]!.body).toEqual({ name: "Fixture Co" });
     const project = rows.find((row) => row.step === "crawlseo_project")!;
     expect(project.state).toBe("blocked");
     expect(project.attempts).toBe(1);
@@ -1024,7 +1038,7 @@ describe("existing customer rollout (adoption and preview)", () => {
     expect(site.state).toBe("pending");
   });
 
-  it("adopts a site's own binding on a multi-site account, and only adopts a legacy binding for a single-site account", async () => {
+  it("runs every site of a multi-site account through the idempotent PUT and writes no binding", async () => {
     seedCustomer(sqlite, "cust-multi");
     seedBinding(sqlite, "cust-multi", "crawlseo_project", "proj-1");
     seedBinding(sqlite, "cust-multi", "crawlseo_site", "crawl-1");
@@ -1052,10 +1066,10 @@ describe("existing customer rollout (adoption and preview)", () => {
     };
     const database = state.database as Parameters<typeof ensureTenantProvisioned>[0];
     const plan = await planTenantProvisioning(database, "cust-multi");
-    // The preview still shows an existing binding as "adopt" (it will be adopted through PUT).
+    // Every step runs the idempotent PUT: CrawlSEO keeps what it already holds for the account.
     expect(plan?.steps.map((step) => [step.step, step.action, step.adoptedId])).toEqual([
-      ["crawlseo_project", "adopt", "proj-1"],
-      ["crawlseo_site:site-1", "adopt", "crawl-1"],
+      ["crawlseo_project", "run", null],
+      ["crawlseo_site:site-1", "run", null],
       ["crawlseo_site:site-2", "run", null],
     ]);
     const rows = await ensureTenantProvisioned(database, "cust-multi");
@@ -1064,20 +1078,17 @@ describe("existing customer rollout (adoption and preview)", () => {
       `PUT ${BASE}/api/internal/platform/tenants/cust-multi/sites/site-1`,
       `PUT ${BASE}/api/internal/platform/tenants/cust-multi/sites/site-2`,
     ]);
-    expect(calls[0]!.body).toEqual({ name: "Fixture cust-multi", adoptProjectId: "proj-1" });
+    expect(calls[0]!.body).toEqual({ name: "Fixture cust-multi" });
     expect(rows.find((row) => row.step === "crawlseo_project")?.detail).toBe(JSON.stringify({ adopted: "proj-1" }));
     expect(rows.find((row) => row.step === "crawlseo_site:site-1")?.state).toBe("done");
     expect(rows.find((row) => row.step === "crawlseo_site:site-1")?.detail).toBeNull();
     expect(rows.find((row) => row.step === "crawlseo_site:site-2")?.state).toBe("done");
     expect(rows.find((row) => row.step === "crawlseo_site:site-2")?.detail).toBeNull();
-    // Legacy site binding gains the site note; the new site's binding is written with its own.
+    // No binding is written for the new site; the legacy one is left for migration 0072.
     const siteBindings = sqlite
       .prepare("SELECT value, note FROM bindings WHERE customer_id = 'cust-multi' AND system = 'crawlseo_site' ORDER BY value")
       .all();
-    expect(siteBindings).toEqual([
-      { value: "crawl-1", note: "site:site-1" },
-      { value: "crawl-2", note: "site:site-2" },
-    ]);
+    expect(siteBindings).toEqual([{ value: "crawl-1", note: "site:site-1" }]);
   });
 
   it("POST ?dryRun=1 previews adopt/run steps per customer without writing or calling CrawlSEO", async () => {
@@ -1101,8 +1112,8 @@ describe("existing customer rollout (adoption and preview)", () => {
     expect(body.dryRun).toBe(true);
     expect(body.customerId).toBe("cust-a");
     expect(body.steps.map((step) => [step.step, step.action, step.adoptedId])).toEqual([
-      ["crawlseo_project", "adopt", "proj-legacy"],
-      ["crawlseo_site:site-a", "adopt", "site-legacy"],
+      ["crawlseo_project", "run", null],
+      ["crawlseo_site:site-a", "run", null],
     ]);
     expect(calls).toHaveLength(0);
     expect(sqlite.prepare("SELECT COUNT(*) AS n FROM tenant_provisioning WHERE customer_id = 'cust-a'").get()).toEqual({ n: 0 });
@@ -1132,8 +1143,8 @@ describe("existing customer rollout (adoption and preview)", () => {
     expect(body.dryRun).toBe(true);
     const old = body.customers.find((entry) => entry.customerId === "cust-a")!;
     expect(old.steps.map((step) => [step.step, step.action, step.adoptedId])).toEqual([
-      ["crawlseo_project", "adopt", "proj-legacy"],
-      ["crawlseo_site:site-a", "adopt", "site-legacy"],
+      ["crawlseo_project", "run", null],
+      ["crawlseo_site:site-a", "run", null],
     ]);
     const fresh = body.customers.find((entry) => entry.customerId === "cust-new")!;
     expect(fresh.steps.map((step) => [step.step, step.action])).toEqual([

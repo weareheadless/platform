@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const mocks = vi.hoisted(() => ({
   post: vi.fn(),
   credential: vi.fn(),
-  bindings: vi.fn(),
+  refs: vi.fn(),
   prepare: vi.fn(),
 }));
 
@@ -22,13 +22,14 @@ vi.mock("@/lib/crawlseo", () => {
   }
   return { crawlseoServicePost: mocks.post, CrawlSeoRefusal };
 });
-vi.mock("@/lib/project-credentials", () => ({ readProjectCredential: mocks.credential }));
-vi.mock("@/lib/views", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@/lib/views")>()),
-  readBindings: mocks.bindings,
+vi.mock("@/lib/project-credentials", () => ({ readCustomerCredential: mocks.credential }));
+vi.mock("@/lib/crawlseo-refs", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/crawlseo-refs")>()),
+  readCrawlseoRefs: mocks.refs,
 }));
 
 import { CrawlSeoRefusal } from "@/lib/crawlseo";
+import { crawlseoRefsFrom } from "@/lib/crawlseo-refs";
 import { canonicalKnowledgeDocumentId, publishOwnerKnowledge } from "@/lib/owner-knowledge";
 import type { Brandscript, BusinessProfile } from "@/lib/profile";
 
@@ -98,10 +99,11 @@ const document = {
 describe("publishing the owner's declarations", () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    mocks.bindings.mockResolvedValue([
-      { system: "crawlseo_project", value: "project-1", note: null },
-      { system: "crawlseo_site", value: "site-1", note: null },
-    ]);
+    // The account's CrawlSEO record: the project step is done, no site registered by id, so the
+    // profile's site is reached at project level.
+    mocks.refs.mockImplementation(async (_db: unknown, customerId: string) =>
+      crawlseoRefsFrom(customerId, [{ step: "crawlseo_project", state: "done" }]),
+    );
     mocks.credential.mockResolvedValue(credential);
     mocks.post.mockResolvedValue(document);
   });
@@ -478,20 +480,22 @@ describe("publishing the owner's declarations", () => {
     expect(mocks.post).toHaveBeenCalledTimes(1);
   });
 
-  it("does not pick a binding when an account has more than one", async () => {
-    mocks.bindings.mockResolvedValue([
-      { system: "crawlseo_project", value: "project-1", note: null },
-      { system: "crawlseo_project", value: "project-2", note: null },
-      { system: "crawlseo_site", value: "site-1", note: null },
-    ]);
-    const outcome = await publishOwnerKnowledge(database().database, profile);
+  it("does not pick a site when the account has several and none is the profile's", async () => {
+    mocks.refs.mockImplementation(async (_db: unknown, customerId: string) =>
+      crawlseoRefsFrom(customerId, [
+        { step: "crawlseo_project", state: "done" },
+        { step: "crawlseo_site:site-a", state: "done" },
+        { step: "crawlseo_site:site-b", state: "done" },
+      ]),
+    );
+    const outcome = await publishOwnerKnowledge(database().database, { ...profile, site_id: "site-c" });
     expect(outcome.state).toBe("failed");
-    expect(outcome.detail).toContain("exactly one of each");
+    expect(outcome.detail).toContain("exactly one is required");
     expect(mocks.post).not.toHaveBeenCalled();
   });
 
   it("says a tenant is not connected rather than failing", async () => {
-    mocks.bindings.mockResolvedValue([]);
+    mocks.refs.mockImplementation(async (_db: unknown, customerId: string) => crawlseoRefsFrom(customerId, []));
     const outcome = await publishOwnerKnowledge(database().database, profile);
     expect(outcome).toMatchObject({ state: "not-connected" });
     expect(mocks.post).not.toHaveBeenCalled();

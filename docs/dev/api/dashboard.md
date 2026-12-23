@@ -8,8 +8,8 @@ themselves; `npm run docs:extract` rewrites it and `npm run docs:check` fails wh
 | --- | --- | --- |
 | `GET` | `/.well-known/tenant-assertions/jwks.json` | [`apps/web/src/app/.well-known/tenant-assertions/jwks.json/route.ts:16`](../../../apps/web/src/app/.well-known/tenant-assertions/jwks.json/route.ts#L16) |
 | `POST` | `/api/hub/events` | [`apps/web/src/app/api/hub/events/route.ts:12`](../../../apps/web/src/app/api/hub/events/route.ts#L12) |
-| `POST` | `/api/ingest/items` | [`apps/web/src/app/api/ingest/items/route.ts:15`](../../../apps/web/src/app/api/ingest/items/route.ts#L15) |
-| `POST` | `/api/ingest/runs` | [`apps/web/src/app/api/ingest/runs/route.ts:12`](../../../apps/web/src/app/api/ingest/runs/route.ts#L12) |
+| `POST` | `/api/ingest/items` | [`apps/web/src/app/api/ingest/items/route.ts:16`](../../../apps/web/src/app/api/ingest/items/route.ts#L16) |
+| `POST` | `/api/ingest/runs` | [`apps/web/src/app/api/ingest/runs/route.ts:13`](../../../apps/web/src/app/api/ingest/runs/route.ts#L13) |
 | `PUT,HEAD` | `/api/ingest/v1/media/:sha256` | [`apps/web/src/app/api/ingest/v1/media/[sha256]/route.ts:25`](../../../apps/web/src/app/api/ingest/v1/media/[sha256]/route.ts#L25) |
 | `POST` | `/api/ingest/v1/sites/:siteId/batches` | [`apps/web/src/app/api/ingest/v1/sites/[siteId]/batches/route.ts:22`](../../../apps/web/src/app/api/ingest/v1/sites/[siteId]/batches/route.ts#L22) |
 | `GET` | `/api/ingest/v1/sites/:siteId/batches/:batchId` | [`apps/web/src/app/api/ingest/v1/sites/[siteId]/batches/[batchId]/route.ts:11`](../../../apps/web/src/app/api/ingest/v1/sites/[siteId]/batches/[batchId]/route.ts#L11) |
@@ -33,7 +33,7 @@ themselves; `npm run docs:extract` rewrites it and `npm run docs:check` fails wh
 | `POST` | `/api/login` | [`apps/web/src/app/api/login/route.ts:17`](../../../apps/web/src/app/api/login/route.ts#L17) |
 | `POST` | `/api/logout` | [`apps/web/src/app/api/logout/route.ts:5`](../../../apps/web/src/app/api/logout/route.ts#L5) |
 | `POST` | `/api/ops/assistant` | [`apps/web/src/app/api/ops/assistant/route.ts:24`](../../../apps/web/src/app/api/ops/assistant/route.ts#L24) |
-| `POST` | `/api/ops/autopilot` | [`apps/web/src/app/api/ops/autopilot/route.ts:22`](../../../apps/web/src/app/api/ops/autopilot/route.ts#L22) |
+| `POST` | `/api/ops/autopilot` | [`apps/web/src/app/api/ops/autopilot/route.ts:23`](../../../apps/web/src/app/api/ops/autopilot/route.ts#L23) |
 | `POST` | `/api/ops/close-first-build` | [`apps/web/src/app/api/ops/close-first-build/route.ts:22`](../../../apps/web/src/app/api/ops/close-first-build/route.ts#L22) |
 | `POST` | `/api/ops/content-job` | [`apps/web/src/app/api/ops/content-job/route.ts:37`](../../../apps/web/src/app/api/ops/content-job/route.ts#L37) |
 | `POST` | `/api/ops/profile-sync` | [`apps/web/src/app/api/ops/profile-sync/route.ts:18`](../../../apps/web/src/app/api/ops/profile-sync/route.ts#L18) |

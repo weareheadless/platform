@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 
 import { readContentJobMapping } from "@/lib/content-job-mapping";
-import { seedBinding, seedCustomer, seedProfile, seedTenant, testDatabase } from "./fixtures/fake-d1";
+import { crawlseoRefsFrom, parseCrawlseoRef } from "@/lib/crawlseo-refs";
+import { seedBinding, seedCrawlseo, seedCustomer, seedProfile, seedTenant, testDatabase } from "./fixtures/fake-d1";
 
 /**
  * The mapping resolver: every value is an issued record, and an absent one is a coded hold.
@@ -30,10 +31,9 @@ describe("content job mapping", () => {
       )
       .run();
     sqlite.prepare("UPDATE site_connections SET editorial_tenant = 'site-editorial' WHERE site_id = 'site-row-1'").run();
-    sqlite.prepare("DELETE FROM bindings WHERE customer_id = 'cust-1' AND system IN ('crawlseo_site','crawlseo_project','editorial_tenant')").run();
+    sqlite.prepare("DELETE FROM bindings WHERE customer_id = 'cust-1' AND system = 'editorial_tenant'").run();
     seedBinding(sqlite, "cust-1", "wix_site", "site-row-1");
-    seedBinding(sqlite, "cust-1", "crawlseo_site", "crawl-site-1");
-    seedBinding(sqlite, "cust-1", "crawlseo_project", "crawl-project-1");
+    seedCrawlseo(sqlite, "cust-1", ["site-row-1"]);
 
     const result = await readContentJobMapping(database, "cust-1", "site-row-1");
     expect(result).toEqual({
@@ -41,8 +41,8 @@ describe("content job mapping", () => {
       mapping: {
         tenantId: "cust-1",
         editorialTenant: "site-editorial",
-        siteId: "crawl-site-1",
-        projectId: "crawl-project-1",
+        siteId: "platform:cust-1:site-row-1",
+        projectId: "platform:cust-1",
         destinationSiteId: "wix-meta-site-1",
         domain: "fixture.invalid",
       },
@@ -56,9 +56,10 @@ describe("content job mapping", () => {
     if (result.state !== "ok") return;
     expect(result.mapping.editorialTenant).toBe("site-1-editorial");
     expect(result.mapping.editorialTenant).not.toBe("cust-1");
-    expect(result.mapping.siteId).toBe("site-1-crawl");
-    expect(result.mapping.projectId).toBe("site-1-project");
-    expect(result.mapping.destinationSiteId).toBe("site-1-crawl");
+    // No site registered: CrawlSEO is reached at project level.
+    expect(result.mapping.siteId).toBe("platform:cust-1");
+    expect(result.mapping.projectId).toBe("platform:cust-1");
+    expect(result.mapping.destinationSiteId).toBe("platform:cust-1");
   });
 
   it("holds with editorial_tenant_unmapped when no Editorial tenant is issued", async () => {
@@ -70,16 +71,14 @@ describe("content job mapping", () => {
     });
   });
 
-  it("holds with destination_not_mapped when the site or project mapping is absent", async () => {
-    for (const system of ["crawlseo_site", "crawlseo_project"]) {
-      const { database, sqlite } = setup();
-      sqlite.prepare("DELETE FROM bindings WHERE customer_id = 'cust-1' AND system = ?").run(system);
-      const result = await readContentJobMapping(database, "cust-1", "site-1");
-      expect(result.state).toBe("missing");
-      if (result.state !== "missing") return;
-      expect(result.code).toBe("destination_not_mapped");
-      expect(result.detail).toContain(system === "crawlseo_site" ? "site" : "project");
-    }
+  it("holds with destination_not_mapped when CrawlSEO does not hold the project", async () => {
+    const { database, sqlite } = setup();
+    sqlite.prepare("DELETE FROM tenant_provisioning WHERE customer_id = 'cust-1'").run();
+    const result = await readContentJobMapping(database, "cust-1", "site-1");
+    expect(result.state).toBe("missing");
+    if (result.state !== "missing") return;
+    expect(result.code).toBe("destination_not_mapped");
+    expect(result.detail).toContain("project");
   });
 
   it("does not accept another account's reference", async () => {
@@ -92,29 +91,18 @@ describe("content job mapping", () => {
     });
   });
 
-  it("refuses two CrawlSEO site mappings rather than taking the first", async () => {
+  it("resolves the referenced site's own ref when a customer has several sites, and holds an unreferenced target", async () => {
     const { database, sqlite } = setup();
-    seedBinding(sqlite, "cust-1", "crawlseo_site", "crawl-site-2");
-    expect(await readContentJobMapping(database, "cust-1", "site-1")).toMatchObject({
-      state: "missing",
-      code: "destination_not_mapped",
-    });
-  });
-
-  it("resolves the referenced site's own binding when a customer has several sites", async () => {
-    const { database, sqlite } = setup();
-    sqlite.prepare("DELETE FROM bindings WHERE customer_id = 'cust-1' AND system = 'crawlseo_site'").run();
     sqlite.prepare("INSERT INTO sites (id, customer_id, url, status) VALUES ('site-1', 'cust-1', 'https://one.fixture.invalid', 'ready')").run();
     sqlite.prepare("INSERT INTO sites (id, customer_id, url, status) VALUES ('site-2', 'cust-1', 'https://two.fixture.invalid', 'ready')").run();
-    sqlite.prepare("INSERT INTO bindings (customer_id, system, value, note) VALUES ('cust-1', 'crawlseo_site', 'crawl-site-1', 'site:site-1')").run();
-    sqlite.prepare("INSERT INTO bindings (customer_id, system, value, note) VALUES ('cust-1', 'crawlseo_site', 'crawl-site-2', 'site:site-2')").run();
+    seedCrawlseo(sqlite, "cust-1", ["site-1", "site-2"]);
 
     const first = await readContentJobMapping(database, "cust-1", "site-1");
     expect(first.state).toBe("ok");
-    if (first.state === "ok") expect(first.mapping.siteId).toBe("crawl-site-1");
+    if (first.state === "ok") expect(first.mapping.siteId).toBe("platform:cust-1:site-1");
     const second = await readContentJobMapping(database, "cust-1", "site-2");
     expect(second.state).toBe("ok");
-    if (second.state === "ok") expect(second.mapping.siteId).toBe("crawl-site-2");
+    if (second.state === "ok") expect(second.mapping.siteId).toBe("platform:cust-1:site-2");
     // An unreferenced target stays a hold: ambiguity is never resolved by picking a row.
     expect(await readContentJobMapping(database, "cust-1", "")).toMatchObject({
       state: "missing",
@@ -123,19 +111,37 @@ describe("content job mapping", () => {
   });
 });
 
-describe("crawlseoSiteOf", () => {
-  const binding = (value: string, note: string | null) => ({ system: "crawlseo_site", value, note });
-  it("resolves each of two sites under one customer to its own noted binding", async () => {
-    const { crawlseoSiteOf } = await import("@/lib/views");
-    const bindings = [binding("crawl-one", "site:site-one"), binding("crawl-two", "site:site-two")];
-    expect(crawlseoSiteOf(bindings, "site-one")).toBe("crawl-one");
-    expect(crawlseoSiteOf(bindings, "site-two")).toBe("crawl-two");
-    expect(crawlseoSiteOf(bindings, "site-three")).toBeNull();
-    expect(crawlseoSiteOf(bindings, null)).toBeNull();
+describe("CrawlSEO refs", () => {
+  const done = (step: string) => ({ step, state: "done" });
+
+  it("names nothing until the project step is done", () => {
+    const refs = crawlseoRefsFrom("cust", [{ step: "crawlseo_project", state: "failed" }]);
+    expect(refs.project).toBeNull();
+    expect(refs.site("site-1")).toBeNull();
   });
-  it("accepts a legacy binding with no note only when it is the customer's only one", async () => {
-    const { crawlseoSiteOf } = await import("@/lib/views");
-    expect(crawlseoSiteOf([binding("legacy", null)], "site-one")).toBe("legacy");
-    expect(crawlseoSiteOf([binding("legacy", null), binding("crawl-two", "site:site-two")], "site-one")).toBeNull();
+
+  it("reaches an account with no registered site at project level", () => {
+    const refs = crawlseoRefsFrom("cust", [done("crawlseo_project")]);
+    expect(refs.project).toBe("platform:cust");
+    expect(refs.site(null)).toBe("platform:cust");
+    expect(refs.site("unregistered")).toBe("platform:cust");
+  });
+
+  it("names each registered site by its own ref and never picks one of several", () => {
+    const refs = crawlseoRefsFrom("cust", [done("crawlseo_project"), done("crawlseo_site:one"), done("crawlseo_site:two")]);
+    expect(refs.site("one")).toBe("platform:cust:one");
+    expect(refs.site("two")).toBe("platform:cust:two");
+    expect(refs.site("three")).toBeNull();
+    expect(refs.site(null)).toBeNull();
+    const single = crawlseoRefsFrom("cust", [done("crawlseo_project"), done("crawlseo_site:one")]);
+    expect(single.site(null)).toBe("platform:cust:one");
+  });
+
+  it("parses only platform refs", () => {
+    expect(parseCrawlseoRef("platform:cust")).toEqual({ customerId: "cust", siteId: null });
+    expect(parseCrawlseoRef("platform:cust:site-1")).toEqual({ customerId: "cust", siteId: "site-1" });
+    expect(parseCrawlseoRef("cmwanrc5u003toy8b2ywewcvr")).toBeNull();
+    expect(parseCrawlseoRef("platform:")).toBeNull();
+    expect(parseCrawlseoRef("platform:cust:")).toBeNull();
   });
 });

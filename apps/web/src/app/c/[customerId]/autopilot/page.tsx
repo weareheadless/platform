@@ -9,6 +9,7 @@ import { readBindings } from "@/lib/views";
 import "@/components/operations-workspace.css";
 
 import { runAutopilotAction } from "./actions";
+import { readCrawlseoRefs } from "@/lib/crawlseo-refs";
 
 /**
  * The autopilot's own record: every action it decided on, why it decided it, and what it did
@@ -118,7 +119,7 @@ export default async function AutopilotPage({
   }
 
   const bindings = await readBindings(database, customerId);
-  const projectId = bindings.find((binding) => binding.system === "crawlseo_project")?.value;
+  const projectId = (await readCrawlseoRefs(database, customerId)).project ?? undefined;
   if (!projectId) {
     return (
       <div className="ops-workspace"><header className="ops-head"><div><h1>Autopilot</h1></div></header><p className="ops-empty">This account is not connected to CrawlSEO, so the autopilot has no ideas to work on.</p></div>

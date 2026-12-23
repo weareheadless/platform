@@ -8,6 +8,15 @@ const mocks = vi.hoisted(() => ({
   access: vi.fn(), bindings: vi.fn(), list: vi.fn(), brief: vi.fn(),
   action: vi.fn(), site: vi.fn(), counts: vi.fn(), items: vi.fn(), analytics: vi.fn(),
 }));
+vi.mock("@/lib/crawlseo-refs", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/lib/crawlseo-refs")>();
+  const { stepsFromBindings } = await import("./fixtures/crawlseo-refs-mock");
+  return {
+    ...actual,
+    readCrawlseoRefs: async (database: unknown, customerId: string) =>
+      actual.crawlseoRefsFrom(customerId, stepsFromBindings(await mocks.bindings(database as never, customerId))),
+  };
+});
 vi.mock("@/lib/auth", () => ({ requireAccess: mocks.access }));
 vi.mock("@/lib/db", () => ({
   db: vi.fn(async () => ({

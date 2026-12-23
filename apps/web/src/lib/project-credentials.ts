@@ -73,27 +73,64 @@ export async function readProjectCredential(
   };
 }
 
+/**
+ * The account's credential. The account is the key: the project and workspace ids are what CrawlSEO
+ * issued with the token, kept beside it because the document API names them, not a mapping the
+ * platform looks tenants up by.
+ */
+export async function readCustomerCredential(
+  database: Awaited<ReturnType<typeof db>>,
+  customerId: string,
+): Promise<ProjectCredential | null> {
+  const row = await database
+    .prepare(
+      "SELECT project_id, workspace_id, token_sealed, scopes_json, issued_at FROM project_credentials WHERE customer_id = ?1",
+    )
+    .bind(customerId)
+    .first<Row>();
+  if (!row || !row.token_sealed) return null;
+  return {
+    projectId: row.project_id,
+    workspaceId: row.workspace_id,
+    token: await openSecretValue(row.token_sealed),
+    scopes: parseScopes(row.scopes_json),
+    issuedAt: row.issued_at,
+  };
+}
+
 /** Record a token the other app returned. Re-issuing replaces the row: the old token no longer works. */
 export async function recordProjectCredential(
   database: Awaited<ReturnType<typeof db>>,
   credential: ProjectCredential,
   note: string | null = null,
+  customerId: string | null = null,
 ): Promise<void> {
-  await database
-    .prepare(
-      `INSERT INTO project_credentials (project_id, workspace_id, token_sealed, token, scopes_json, issued_at, note)
-       VALUES (?1, ?2, ?3, NULL, ?4, ?5, ?6)
-       ON CONFLICT(project_id) DO UPDATE SET
-         workspace_id = excluded.workspace_id, token_sealed = excluded.token_sealed, token = NULL,
-         scopes_json = excluded.scopes_json, issued_at = excluded.issued_at, note = excluded.note`,
-    )
-    .bind(
-      credential.projectId,
-      credential.workspaceId,
-      await sealSecretValue(credential.token),
-      JSON.stringify(credential.scopes),
-      credential.issuedAt,
-      note,
-    )
-    .run();
+  await database.batch([
+    // One credential per account: a re-issued project id replaces the account's old row.
+    ...(customerId
+      ? [
+          database
+            .prepare("DELETE FROM project_credentials WHERE customer_id = ?1 AND project_id != ?2")
+            .bind(customerId, credential.projectId),
+        ]
+      : []),
+    database
+      .prepare(
+        `INSERT INTO project_credentials (project_id, workspace_id, token_sealed, token, scopes_json, issued_at, note, customer_id)
+         VALUES (?1, ?2, ?3, NULL, ?4, ?5, ?6, ?7)
+         ON CONFLICT(project_id) DO UPDATE SET
+           workspace_id = excluded.workspace_id, token_sealed = excluded.token_sealed, token = NULL,
+           scopes_json = excluded.scopes_json, issued_at = excluded.issued_at, note = excluded.note,
+           customer_id = COALESCE(excluded.customer_id, project_credentials.customer_id)`,
+      )
+      .bind(
+        credential.projectId,
+        credential.workspaceId,
+        await sealSecretValue(credential.token),
+        JSON.stringify(credential.scopes),
+        credential.issuedAt,
+        note,
+        customerId,
+      ),
+  ]);
 }

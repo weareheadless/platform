@@ -413,9 +413,9 @@ describe("the executor with the real clients", () => {
     expect(stub.requests).toHaveLength(0);
   });
 
-  it("holds a missing site mapping before any request", async () => {
+  it("holds a missing CrawlSEO project before any request", async () => {
     const { database, sqlite } = setup();
-    sqlite.prepare("DELETE FROM bindings WHERE customer_id = 'tenant-a' AND system = 'crawlseo_site'").run();
+    sqlite.prepare("DELETE FROM tenant_provisioning WHERE customer_id = 'tenant-a' AND step LIKE 'crawlseo%'").run();
     const stub = await startStub(recordedService());
     other.push(stub);
     const deps = realDeps(stub, database);
@@ -430,7 +430,7 @@ describe("the executor with the real clients", () => {
 
     expect(result.state).toBe("held");
     expect(result.run!.reasonCode).toBe("destination_not_mapped");
-    expect(result.run!.reasonDetail).toContain("site");
+    expect(result.run!.reasonDetail).toContain("CrawlSEO project");
     expect(stub.requests).toHaveLength(0);
   });
 });

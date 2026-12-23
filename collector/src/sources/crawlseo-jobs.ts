@@ -7,6 +7,8 @@ type Job = {
   id: string;
   projectId: string | null;
   siteId: string | null;
+  externalProjectId?: string | null;
+  siteRef?: string | null;
   kind: string;
   status: string;
   lastErrorCode: string | null;
@@ -31,9 +33,13 @@ export function jobRun(job: Job): RunDraft {
   return {
     sourceRef: job.id,
     lane: "website",
-    customerKey: job.projectId
-      ? { system: "crawlseo_project", value: job.projectId }
-      : { system: "crawlseo_site", value: job.siteId ?? "unknown" },
+    // CrawlSEO returns the platform's own name for the job's project, `platform:<customerId>`;
+    // a job of a project the platform did not register keeps CrawlSEO's id and stays unmapped.
+    customerKey: job.externalProjectId?.startsWith("platform:")
+      ? { system: "customer", value: job.externalProjectId.slice("platform:".length) }
+      : job.projectId
+        ? { system: "crawlseo_project", value: job.projectId }
+        : { system: "crawlseo_site", value: job.siteId ?? "unknown" },
     // The kind is carried as text: the live DB holds enum values this client does not know.
     stage: job.kind.toLowerCase().slice(0, 60),
     status,

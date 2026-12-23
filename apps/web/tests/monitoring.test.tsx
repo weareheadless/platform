@@ -148,22 +148,22 @@ async function seedFixture(sqlite: Database.Database, database: D1Database, now 
 
   const cache = sqlite.prepare("INSERT INTO integration_cache (key, body, fetched_at) VALUES (?, ?, ?)");
   cache.run(
-    "crawlseo:/api/internal/platform/projects/project-a/analytics?startDate=2026-12-01&endDate=2026-12-07",
+    "crawlseo:/api/internal/platform/projects/platform%3Acustomer-a/analytics?startDate=2026-12-01&endDate=2026-12-07",
     JSON.stringify({ gsc: { observedAt: iso(now - 4 * 3_600_000) }, ga4: { observedAt: iso(now - 5 * 3_600_000) } }),
     iso(now - 3 * 3_600_000),
   );
   cache.run(
-    "crawlseo:/api/internal/platform/projects/project-a/analytics?startDate=2026-12-08&endDate=2026-12-14",
+    "crawlseo:/api/internal/platform/projects/platform%3Acustomer-a/analytics?startDate=2026-12-08&endDate=2026-12-14",
     JSON.stringify({ gsc: { observedAt: iso(now - 1_200_000) }, ga4: { observedAt: iso(now - 5 * 3_600_000) } }),
     iso(now - 1_200_000),
   );
   cache.run(
-    "crawlseo:/api/internal/platform/projects/project-b/analytics?startDate=2026-12-01&endDate=2026-12-07",
+    "crawlseo:/api/internal/platform/projects/platform%3Acustomer-b/analytics?startDate=2026-12-01&endDate=2026-12-07",
     JSON.stringify({ gsc: { observedAt: iso(now - 2 * 3_600_000) }, ga4: { observedAt: iso(now - 2 * 3_600_000) } }),
     iso(now - 2 * 3_600_000),
   );
   cache.run(
-    "crawlseo:/api/internal/platform/projects/project-b/analytics?startDate=2026-12-08&endDate=2026-12-14",
+    "crawlseo:/api/internal/platform/projects/platform%3Acustomer-b/analytics?startDate=2026-12-08&endDate=2026-12-14",
     "{not valid json",
     iso(now - 3_600_000),
   );
@@ -264,28 +264,28 @@ describe("agency monitoring read model", () => {
       gsc: { observedAt },
     });
     cache.run(
-      "crawlseo:/api/internal/platform/projects/project-a/analytics?startDate=2026-12-08&endDate=2026-12-14",
+      "crawlseo:/api/internal/platform/projects/platform%3Acustomer-a/analytics?startDate=2026-12-08&endDate=2026-12-14",
       body("2026-12-15T08:00:00Z"),
       iso(NOW - 3_600_000),
     );
     cache.run(
-      "crawlseo:/api/internal/platform/projects/project-b/analytics?startDate=2026-12-08&endDate=2026-12-14",
+      "crawlseo:/api/internal/platform/projects/platform%3Acustomer-b/analytics?startDate=2026-12-08&endDate=2026-12-14",
       body("2026-12-15T09:00:00Z"),
       iso(NOW - 1_800_000),
     );
     cache.run(
-      "crawlseo:/api/internal/platform/projects/project%2Fencoded/analytics?startDate=2026-12-08&endDate=2026-12-14",
+      "crawlseo:/api/internal/platform/projects/platform%3Acustomer-c/analytics?startDate=2026-12-08&endDate=2026-12-14",
       body("2026-12-15T07:00:00Z"),
       iso(NOW - 7_200_000),
     );
 
     for (const key of [
-      "crawlseo:/api/internal/platform/projects/project-a/analytics",
-      "crawlseo:/api/internal/platform/projects/project-a/analytics-export?startDate=2026-12-08&endDate=2026-12-14",
-      "crawlseo:/api/internal/platform/projects/project-a/extra/analytics?startDate=2026-12-08&endDate=2026-12-14",
-      "crawlseo:/api/internal/platform/projects/project/encoded/analytics?startDate=2026-12-08&endDate=2026-12-14",
+      "crawlseo:/api/internal/platform/projects/platform%3Acustomer-a/analytics",
+      "crawlseo:/api/internal/platform/projects/platform%3Acustomer-a/analytics-export?startDate=2026-12-08&endDate=2026-12-14",
+      "crawlseo:/api/internal/platform/projects/platform%3Acustomer-a/extra/analytics?startDate=2026-12-08&endDate=2026-12-14",
+      "crawlseo:/api/internal/platform/projects/platform:customer-c/x/analytics?startDate=2026-12-08&endDate=2026-12-14",
       "crawlseo:/api/internal/platform/projects0/project-a/analytics?startDate=2026-12-08&endDate=2026-12-14",
-      "crawlseo:/api/internal/platform/other/projects/project-a/analytics?startDate=2026-12-08&endDate=2026-12-14",
+      "crawlseo:/api/internal/platform/other/projects/platform%3Acustomer-a/analytics?startDate=2026-12-08&endDate=2026-12-14",
     ]) {
       cache.run(key, body("2026-12-15T12:00:00Z"), iso(NOW));
     }

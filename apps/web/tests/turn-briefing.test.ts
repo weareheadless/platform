@@ -128,7 +128,7 @@ describe("the business briefing", () => {
     expect(unreadable).toContain("could not be read just now");
     expect(unreadable).toContain("nothing has been delivered yet");
 
-    sqlite.prepare("DELETE FROM bindings WHERE customer_id = 'tenant-a' AND system = 'crawlseo_project'").run();
+    sqlite.prepare("DELETE FROM tenant_provisioning WHERE customer_id = 'tenant-a' AND step LIKE 'crawlseo%'").run();
     const none = await readBriefing(database, "tenant-a");
     expect(none).toContain("no search project is connected");
   });

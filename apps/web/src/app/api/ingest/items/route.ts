@@ -5,6 +5,7 @@ import { db } from "@/lib/db";
 import { setting } from "@/lib/env";
 import type { D1PreparedStatement } from "@/lib/d1";
 import { authorizedIngest, sha256Hex } from "@/lib/ingest-auth";
+import { customerKeyResolver } from "@/lib/ingest-customer-key";
 
 const STATEMENTS_PER_BATCH = 100;
 
@@ -28,10 +29,7 @@ export async function POST(request: Request): Promise<Response> {
   }
 
   const database = await db();
-  const bindings = await database
-    .prepare("SELECT system, value, customer_id FROM bindings")
-    .all<{ system: string; value: string; customer_id: string }>();
-  const customers = new Map(bindings.results.map((row) => [`${row.system}:${row.value}`, row.customer_id]));
+  const customerOf = await customerKeyResolver(database);
 
   const statements: D1PreparedStatement[] = [];
   let unmapped = 0;
@@ -39,7 +37,7 @@ export async function POST(request: Request): Promise<Response> {
 
   for (const item of body.items) {
     const key = `${item.customerKey.system}:${item.customerKey.value}`;
-    const customerId = customers.get(key) ?? null;
+    const customerId = customerOf(item.customerKey);
     if (!customerId) unmapped += 1;
     const id = await sha256Hex(`${body.source}:${item.sourceRef}`);
     statements.push(

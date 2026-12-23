@@ -10,13 +10,15 @@ vi.mock("@/lib/db", async (importOriginal) => ({ ...(await importOriginal<typeof
 
 import { GET } from "@/app/api/internal/platform/sites/[siteId]/market-research/route";
 import type { TestD1 } from "./fixtures/fake-d1";
-import { seedBinding, seedCustomer, seedProfile, testDatabase } from "./fixtures/fake-d1";
+import { seedBinding, seedCrawlseo, seedCustomer, seedProfile, testDatabase } from "./fixtures/fake-d1";
 import { startStub, type Stub, type StubReply } from "./fixtures/http-stub";
 
 const TOKEN = "platform-internal-token";
 const PROVIDER_TOKEN = "provider-secret-token";
-const SITE = "site-crawl-1";
 const CUSTOMER = "customer-1";
+// CrawlSEO names the site by the platform's ref; an account with one project and no site
+// registered by id is reached at project level.
+const SITE = `platform:${CUSTOMER}`;
 const RUN = "run_market_1";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -170,19 +172,19 @@ describe("GET /api/internal/platform/sites/:siteId/market-research", () => {
     const stub = await provider(() => ({ status: 200, json: document() }));
     expect((await call(request(TOKEN, "missing-site"), "missing-site")).status).toBe(404);
 
-    // Same customer has a second crawlseo_site mapping: neither value is a unique site.
-    seedBinding(sqlite, CUSTOMER, "crawlseo_site", "site-crawl-2");
+    // The same customer has two registered sites and no profile naming one: the project-level
+    // ref is no longer a unique site.
+    seedCrawlseo(sqlite, CUSTOMER, ["site-a", "site-b"]);
     seedRow({ finishedAt: new Date(Date.now() - 60_000).toISOString() });
     expect((await call(request())).status).toBe(404);
     expect(stub.requests).toHaveLength(0);
   });
 
-  it("answers for the profile's site when one customer owns two sites mapped by note", async () => {
-    // Two sites, each with its own note; the owner's profile belongs to the first.
-    sqlite.prepare("UPDATE bindings SET note = 'site:site-one' WHERE customer_id = ? AND value = ?").run(CUSTOMER, SITE);
-    sqlite
-      .prepare("INSERT INTO bindings (customer_id, system, value, note) VALUES (?, 'crawlseo_site', 'probe-crawl', 'site:site-two')")
-      .run(CUSTOMER);
+  it("answers for the profile's site when one customer owns two registered sites", async () => {
+    // Two registered sites; the owner's profile belongs to the first.
+    seedCrawlseo(sqlite, CUSTOMER, ["site-one", "site-two"]);
+    const one = `platform:${CUSTOMER}:site-one`;
+    const two = `platform:${CUSTOMER}:site-two`;
     for (const id of ["site-one", "site-two"]) {
       sqlite.prepare("INSERT INTO sites (id, customer_id, url, status) VALUES (?, ?, 'https://fixture.invalid', 'ready')").run(id, CUSTOMER);
     }
@@ -190,9 +192,10 @@ describe("GET /api/internal/platform/sites/:siteId/market-research", () => {
     sqlite.prepare("UPDATE business_profiles SET site_id = 'site-one' WHERE customer_id = ?").run(CUSTOMER);
     const finishedAt = new Date(Date.now() - 60_000).toISOString();
     seedRow({ finishedAt });
-    const stub = await provider(() => ({ status: 200, json: document({ finishedAt }) }));
-    expect((await call(request())).status).toBe(200);
-    expect((await call(request(TOKEN, "probe-crawl"), "probe-crawl")).status).toBe(404);
+    const stub = await provider(() => ({ status: 200, json: document({ finishedAt, siteId: one }) }));
+    expect((await call(request(TOKEN, one), one)).status).toBe(200);
+    expect((await call(request(TOKEN, two), two)).status).toBe(404);
+    expect((await call(request())).status).toBe(404);
     expect(stub.requests).toHaveLength(1);
   });
 
@@ -249,7 +252,8 @@ describe("GET /api/internal/platform/sites/:siteId/market-research", () => {
       findings: [{ findingId: "find:1", statement: "A statement.", sourceIds: ["src_1", "src_2"] }],
     });
     expect(JSON.stringify(body)).not.toContain(PROVIDER_TOKEN);
-    expect(JSON.stringify(body)).not.toContain(CUSTOMER);
+    // The site ref CrawlSEO asked with names the customer; nothing else in the answer does.
+    expect(JSON.stringify({ ...body, siteId: undefined })).not.toContain(CUSTOMER);
     expect(JSON.stringify(body)).not.toContain("should not leave the provider");
     expect(stub.requests.some((req) => req.method === "POST")).toBe(false);
   });

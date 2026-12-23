@@ -8,6 +8,7 @@ import { db } from "@/lib/db";
 import { readAnalytics, CrawlSeoHttpError, type AnalyticsDay, type SearchAnalytics, type SearchRow } from "@/lib/crawlseo";
 import { pagePath } from "@/lib/plain";
 import { readBindings } from "@/lib/views";
+import { readCrawlseoRefs } from "@/lib/crawlseo-refs";
 
 const RANGES = [
   { days: 7, label: "7 days" },
@@ -223,7 +224,7 @@ export default async function AnalyticsPage({
     readBindings(database, customerId),
     database.prepare("SELECT domain FROM customers WHERE id = ?1").bind(customerId).first<{ domain: string | null }>(),
   ]);
-  const projectId = bindings.find((binding) => binding.system === "crawlseo_project")?.value;
+  const projectId = (await readCrawlseoRefs(database, customerId)).project ?? undefined;
   const domain = customer?.domain?.replace(/^https?:\/\//, "").replace(/^www\./, "").replace(/\/$/, "");
 
   if (!projectId) {
