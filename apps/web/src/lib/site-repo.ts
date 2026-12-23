@@ -354,6 +354,20 @@ export async function siteRepository(siteId: string): Promise<string> {
 }
 
 /**
+ * Archive a deleted site's platform repository, `owner/<siteId>-site`, with the token that made
+ * it. Only that name is touched: a repository the site merely pointed at is not the platform's.
+ * Answers `archived`, or `absent` when there is no such repository.
+ */
+export async function archiveSiteRepo(siteId: string): Promise<"archived" | "absent"> {
+  const repository = await siteRepository(siteId);
+  const token = await requireSetting("GITHUB_CODE_TOKEN");
+  const answer = await github(token, `/repos/${repository}`, { method: "PATCH", body: { archived: true } });
+  if (answer.status === 404) return "absent";
+  if (!answer.ok) throw new SiteRepoError(`repo_archive_refused_${answer.status}`);
+  return "archived";
+}
+
+/**
  * Ensure `owner/<siteId>-site` exists with the front template in its `main` branch. Idempotent:
  * an existing non-empty repository is not rewritten; an existing empty repository is populated.
  */

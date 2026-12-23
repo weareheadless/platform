@@ -406,7 +406,8 @@ describe("deprovision", () => {
     expect(result.sitesDeleted).toBe(1);
     expect(result.bindingsRemoved).toBe(1);
     expect(result.credentialsRemoved).toBe(1);
-    expect(result.provisioningRemoved).toBe(1);
+    // crawlseo_project plus the site's own `site_deleted:` record from its deletion.
+    expect(result.provisioningRemoved).toBe(2);
 
     const bindings = sqlite.prepare("SELECT system FROM bindings WHERE customer_id = 'cust-a'").all() as { system: string }[];
     expect(bindings.map((row) => row.system)).toEqual(["editorial_tenant"]);
@@ -435,12 +436,36 @@ describe("site deletion hook", () => {
       )
       .run();
     handler = () => ({ body: {} });
+    env.set("GITHUB_CODE_TOKEN", "fixture-github-token");
     const database = state.database as Parameters<typeof deleteSiteForCustomer>[0];
     await deleteSiteForCustomer(database, "cust-a", "site-a");
     expect(calls.some((call) => call.method === "DELETE" && call.url.endsWith("/tenants/cust-a/sites/site-a"))).toBe(true);
+    const archive = calls.find((call) => call.url === "https://api.github.com/repos/weareheadless/site-a-site");
+    expect(archive).toMatchObject({ method: "PATCH", body: { archived: true } });
     expect(sqlite.prepare("SELECT COUNT(*) AS n FROM bindings WHERE customer_id = 'cust-a' AND system = 'crawlseo_site'").get()).toEqual({ n: 0 });
-    expect(sqlite.prepare("SELECT COUNT(*) AS n FROM tenant_provisioning WHERE customer_id = 'cust-a'").get()).toEqual({ n: 0 });
+    expect(sqlite.prepare("SELECT step, state, last_error AS lastError, detail FROM tenant_provisioning WHERE customer_id = 'cust-a'").all()).toEqual([
+      { step: "site_deleted:site-a", state: "done", lastError: null, detail: JSON.stringify({ crawlseo: "deleted", repo: "archived" }) },
+    ]);
     expect(sqlite.prepare("SELECT customer_id FROM ingest_site_deletions WHERE site_id = 'site-a'").get()).toEqual({ customer_id: "cust-a" });
+  });
+
+  it("records a failed CrawlSEO delete and a missing repository on the deletion row", async () => {
+    seedBinding(sqlite, "cust-a", "crawlseo_site", "crawl-1");
+    sqlite.prepare("UPDATE bindings SET note = 'site:site-a' WHERE customer_id = 'cust-a'").run();
+    seedSite("site-a", { provider: "wix", url: "https://www.wix.fixture.test" });
+    env.set("GITHUB_CODE_TOKEN", "fixture-github-token");
+    handler = (call) => (call.url.includes("api.github.com") ? { status: 404 } : call.method === "DELETE" ? { status: 503 } : { body: {} });
+    const database = state.database as Parameters<typeof deleteSiteForCustomer>[0];
+    await deleteSiteForCustomer(database, "cust-a", "site-a");
+    const row = sqlite.prepare("SELECT state, last_error AS lastError, detail FROM tenant_provisioning WHERE customer_id = 'cust-a' AND step = 'site_deleted:site-a'").get() as {
+      state: string;
+      lastError: string;
+      detail: string;
+    };
+    expect(row.state).toBe("failed");
+    expect(row.lastError).toMatch(/^crawlseo: /);
+    expect(JSON.parse(row.detail)).toEqual({ crawlseo: "failed", repo: "absent" });
+    expect(sqlite.prepare("SELECT COUNT(*) AS n FROM sites WHERE id = 'site-a'").get()).toEqual({ n: 0 });
   });
 });
 

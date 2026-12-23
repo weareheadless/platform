@@ -200,7 +200,9 @@ export default async function SettingsPage({ params }: { params: Promise<{ custo
                           ? "SEO site"
                           : step.step.startsWith("google:")
                             ? "Google connection"
-                            : step.step}
+                            : step.step.startsWith("site_deleted:")
+                              ? `Deleted site ${step.step.slice("site_deleted:".length)}: cleanup`
+                              : step.step}
                     </h3>
                     {step.lastError ? <p>{step.lastError}</p> : null}
                   </div>

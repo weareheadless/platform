@@ -731,9 +731,12 @@ export async function readSiteGoogleCheck(database: D1Database, customerId: stri
 // --- Site deletion and deprovision --------------------------------------------------------
 
 /**
- * Called by the site deletion path before the site row goes. Removes the site from CrawlSEO when
- * it was mapped, its `crawlseo_site` binding and its provisioning rows. Best-effort on the
- * external call: an owner deleting a site must not be blocked by CrawlSEO being down.
+ * Called by the site deletion path once the site row is gone. Removes the site from CrawlSEO when
+ * it was mapped, its `crawlseo_site` binding and its provisioning rows, and archives its platform
+ * repository. Best-effort on the external calls: an owner deleting a site must not be blocked by
+ * CrawlSEO or GitHub being down. Their outcome is recorded as the `site_deleted:<siteId>` row
+ * (`failed` with the error when either call failed), which the sweep never runs and monitoring
+ * shows.
  */
 export async function onSiteDeleted(database: D1Database, customerId: string, siteId: string, sitesBefore: number): Promise<void> {
   const bindings = await all<{ value: string; note: string | null }>(
@@ -745,13 +748,22 @@ export async function onSiteDeleted(database: D1Database, customerId: string, si
   const hadStep = await first<{ step: string }>(
     database.prepare("SELECT step FROM tenant_provisioning WHERE customer_id = ?1 AND step = ?2").bind(customerId, siteStep(siteId)),
   );
-  if ((toRemove.length || hadStep) && (await crawlseoConfigured().catch(() => false))) {
-    try {
-      await deleteCrawlseoSite(customerId, siteId);
-    } catch (error) {
-      // 404: already gone. Anything else is logged; the local rows still go.
-      if (!(error instanceof CrawlSeoHttpError && error.status === 404)) {
-        console.error("[tenant-provisioning] site delete", customerId, siteId, messageOf(error));
+  const errors: string[] = [];
+  let crawlseo = "not-mapped";
+  if (toRemove.length || hadStep) {
+    if (!(await crawlseoConfigured().catch(() => false))) crawlseo = "not-configured";
+    else {
+      try {
+        await deleteCrawlseoSite(customerId, siteId);
+        crawlseo = "deleted";
+      } catch (error) {
+        // 404: already gone. Anything else is recorded below; the local rows still go.
+        if (error instanceof CrawlSeoHttpError && error.status === 404) crawlseo = "absent";
+        else {
+          crawlseo = "failed";
+          errors.push(`crawlseo: ${messageOf(error)}`);
+          console.error("[tenant-provisioning] site delete", customerId, siteId, messageOf(error));
+        }
       }
     }
   }
@@ -764,6 +776,26 @@ export async function onSiteDeleted(database: D1Database, customerId: string, si
   await database
     .prepare("DELETE FROM tenant_provisioning WHERE customer_id = ?1 AND step IN (?2, ?3, ?4, ?5, ?6)")
     .bind(customerId, siteStep(siteId), googleStep(siteId), siteRepoStep(siteId), workspaceSiteStep(siteId), `mail_forward:${siteId}`)
+    .run();
+
+  let repo: string;
+  try {
+    const { archiveSiteRepo } = await import("./site-repo");
+    repo = await archiveSiteRepo(siteId);
+  } catch (error) {
+    repo = "failed";
+    errors.push(`repo: ${messageOf(error)}`);
+    console.error("[tenant-provisioning] site repo archive", customerId, siteId, messageOf(error));
+  }
+  const now = new Date().toISOString();
+  await database
+    .prepare(
+      `INSERT INTO tenant_provisioning (customer_id, step, state, attempts, last_error, detail, next_attempt_at, updated_at)
+       VALUES (?1, ?2, ?3, 1, ?4, ?5, NULL, ?6)
+       ON CONFLICT(customer_id, step) DO UPDATE SET state = excluded.state, attempts = attempts + 1,
+         last_error = excluded.last_error, detail = excluded.detail, next_attempt_at = NULL, updated_at = excluded.updated_at`,
+    )
+    .bind(customerId, `site_deleted:${siteId}`, errors.length ? "failed" : "done", errors.length ? errors.join("; ").slice(0, 500) : null, JSON.stringify({ crawlseo, repo }), now)
     .run();
 }
 
