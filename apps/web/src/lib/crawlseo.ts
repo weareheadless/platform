@@ -561,6 +561,27 @@ export async function putCrawlseoTenant(
   return platformRequest<PlatformTenantResponse>("PUT", `/api/internal/platform/tenants/${encodeURIComponent(customerId)}${query}`, body);
 }
 
+export type CrawlseoWorkspaceMove = {
+  customerId: string;
+  projectId: string;
+  fromWorkspaceId: string;
+  fromWorkspace: string;
+  workspaceId: string | null;
+  moved: boolean;
+  applied: boolean;
+};
+
+/**
+ * Fleet run: CrawlSEO moves every live `platform:<customerId>` project into its own workspace.
+ * Dry run unless `apply`.
+ */
+export async function separateCrawlseoWorkspaces(apply: boolean): Promise<{
+  items: CrawlseoWorkspaceMove[];
+  errors: { externalProjectId: string; error: string }[];
+}> {
+  return platformRequest("POST", `/api/internal/platform/workspaces${apply ? "?apply=1" : ""}`);
+}
+
 export async function deleteCrawlseoTenant(customerId: string): Promise<PlatformTenantRetired> {
   return platformRequest<PlatformTenantRetired>("DELETE", `/api/internal/platform/tenants/${encodeURIComponent(customerId)}`);
 }

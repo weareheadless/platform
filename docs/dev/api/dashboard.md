@@ -36,6 +36,7 @@ themselves; `npm run docs:extract` rewrites it and `npm run docs:check` fails wh
 | `POST` | `/api/ops/autopilot` | [`apps/web/src/app/api/ops/autopilot/route.ts:23`](../../../apps/web/src/app/api/ops/autopilot/route.ts#L23) |
 | `POST` | `/api/ops/close-first-build` | [`apps/web/src/app/api/ops/close-first-build/route.ts:22`](../../../apps/web/src/app/api/ops/close-first-build/route.ts#L22) |
 | `POST` | `/api/ops/content-job` | [`apps/web/src/app/api/ops/content-job/route.ts:37`](../../../apps/web/src/app/api/ops/content-job/route.ts#L37) |
+| `POST` | `/api/ops/crawlseo-workspaces` | [`apps/web/src/app/api/ops/crawlseo-workspaces/route.ts:19`](../../../apps/web/src/app/api/ops/crawlseo-workspaces/route.ts#L19) |
 | `POST` | `/api/ops/profile-sync` | [`apps/web/src/app/api/ops/profile-sync/route.ts:18`](../../../apps/web/src/app/api/ops/profile-sync/route.ts#L18) |
 | `GET,POST` | `/api/ops/project-credential` | [`apps/web/src/app/api/ops/project-credential/route.ts:18`](../../../apps/web/src/app/api/ops/project-credential/route.ts#L18) |
 | `POST` | `/api/ops/publish-dry-run` | [`apps/web/src/app/api/ops/publish-dry-run/route.ts:33`](../../../apps/web/src/app/api/ops/publish-dry-run/route.ts#L33) |

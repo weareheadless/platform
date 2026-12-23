@@ -40,7 +40,7 @@ import type { D1Database } from "./d1";
 import { crawlseoProjectRef, readCrawlseoRefs } from "./crawlseo-refs";
 import { all, first, nowIso } from "./db";
 import { setting } from "./env";
-import { hasProjectCredentialRow, recordProjectCredential } from "./project-credentials";
+import { hasProjectCredentialRow, recordProjectCredential, refreshCredentialWorkspace } from "./project-credentials";
 import { SiteRepoError, ensureSiteRepo, ensureSiteWorkspace, readWorkspaceSite } from "./site-repo";
 
 export const PROJECT_STEP = "crawlseo_project";
@@ -370,6 +370,9 @@ async function runProjectStep(database: D1Database, customerId: string): Promise
       "tenant provisioning",
       customerId,
     );
+  } else {
+    // The project may have moved workspace since its token was issued.
+    await refreshCredentialWorkspace(database, projectId, workspaceId);
   }
   return result.adopted === true ? JSON.stringify({ adopted: projectId }) : null;
 }

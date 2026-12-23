@@ -98,6 +98,23 @@ export async function readCustomerCredential(
   };
 }
 
+/**
+ * Follow a project that CrawlSEO moved to another workspace. The token is unchanged (CrawlSEO
+ * reads a token's workspace from its project); the document API names the workspace, so the
+ * stored id must match. Returns whether a row changed.
+ */
+export async function refreshCredentialWorkspace(
+  database: Awaited<ReturnType<typeof db>>,
+  projectId: string,
+  workspaceId: string,
+): Promise<boolean> {
+  const result = await database
+    .prepare("UPDATE project_credentials SET workspace_id = ?2 WHERE project_id = ?1 AND workspace_id != ?2")
+    .bind(projectId, workspaceId)
+    .run();
+  return (result.meta?.changes ?? 0) > 0;
+}
+
 /** Record a token the other app returned. Re-issuing replaces the row: the old token no longer works. */
 export async function recordProjectCredential(
   database: Awaited<ReturnType<typeof db>>,
