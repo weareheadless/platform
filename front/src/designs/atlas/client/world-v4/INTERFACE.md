@@ -1,7 +1,7 @@
 # Atlas V4 native world component — same-site interface (W1/W2)
 
 Status: **local only, uncommitted** (W1/W2 native component; W3 opening/interruption/recovery landed locally). Source of the world: the Tulum-only versioned
-tree `front/vendor/atlas-world-v4/0fc42594c33085123442fb65/` with its byte pin
+tree `front/vendor/atlas-world-v4/cf803fd6879a5786f1322fed/` with its byte pin
 `front/vendor/atlas-world-v4/PIN.json` (read at build time; no `experiments/`
 tree and no ignored `dist/` needed). Generated package:
 `front/public/_front/atlas-world-v4/<hash>/`, built by
@@ -240,13 +240,21 @@ source of truth.
 - Build: `node front/scripts/atlas-world-v4/build.mjs` (`--check` read-only verify,
   `--ensure` verify-or-regenerate). It reads only:
   - `front/vendor/atlas-world-v4/PIN.json` — schema `atlas-world-v4-source/1`,
-    `version` `0fc42594c33085123442fb65`, 134 files / 35,871,721 bytes, SHA-256 +
+    `version` `cf803fd6879a5786f1322fed`, 674 files / 77,610,650 bytes, SHA-256 +
     bytes for every file (pin SHA-256
-    `8a911e0341954c136c5f22e0e3e0731fa0942ba61f6f5658e3ecfd8405f85a33`).
-  - `front/vendor/atlas-world-v4/<version>/runtime/` — 13 runtime modules.
-  - `front/vendor/atlas-world-v4/<version>/assets/` — Tulum-only assets:
-    `sectors.json`, `sea.json`, `roof/roofs.json`, `shared/{kit.bin,coast-field.webp,textures/leaves.webp}`,
-    56 `tiles/`, 57 `fallback/`, 2 `assets/sky/` WebPs.
+    `af7e2c454afdf4d838b9e6cd0e9a9f9299938286deb342b1754aca4852eeebeb`).
+  - `front/vendor/atlas-world-v4/<version>/runtime/` — 13 base runtime modules
+    (city realism edits are `build.mjs` transforms: sector hook v2 install +
+    yield tick, layer hooks, conditions, city traffic mix, marine `WATER_Y` and
+    nearshore loops).
+  - `front/vendor/atlas-world-v4/<version>/assets/` — Tulum-only base assets
+    (`sectors.json`, `sea.json`, `roof/roofs.json`,
+    `shared/{kit.bin,coast-field.webp,textures/leaves.webp}`, 56 `tiles/`,
+    57 `fallback/`, 2 `assets/sky/` WebPs) plus the 2026-12-23 city realism
+    layer inputs: `architecture/`, `canopy/`, `coast/`, `frontages/`, `people/`,
+    `roofs/`, `streets/`, `vehicles/`, `yards/` (modules, manifests, sector
+    data), `sector-layers.mjs`, `streets-layer.mjs`, `conditions.json`,
+    `shared/zones.json`, `shared/zones.png`.
   - `front/vendor/three-0.180.0/` — existing repo-local Three.js pin (no second
     copy); `build/three.module.min.js` and `build/three.core.min.js` are verified
     against `front/vendor/three-0.180.0/PIN.json`.

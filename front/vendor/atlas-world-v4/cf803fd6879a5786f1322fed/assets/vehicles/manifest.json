@@ -1,0 +1,1353 @@
+{
+  "schema": "atlas-vehicles-city/1",
+  "generator": "tools/vehicles.mjs",
+  "scope": "city-wide parked vehicle instances (inferred illustrative placement) + zone-profile moving-traffic mix",
+  "mode": "city",
+  "cellSizeM": 200,
+  "cellsPerSide": 8,
+  "geometry": {
+    "prototypes": {
+      "car": 274,
+      "taxi": 306,
+      "colectivo": 294,
+      "coach": 236,
+      "beetle": 274,
+      "pickup": 320,
+      "pickup_cargo": 346,
+      "scooter": 96
+    },
+    "farBoxTriangles": 10,
+    "shadowTriangles": 2,
+    "fullTris": 444748,
+    "farTris": 15390
+  },
+  "movingTraffic": {
+    "source": "land-routes.mjs (existing city-wide route network)",
+    "mix": "zone profile + commercial from shared/zones.png, sampled per vehicle phase position at runtime (city mode)",
+    "farLodM": 250,
+    "cullRangeM": 2600,
+    "siteMode": "legacy road-class mix unchanged"
+  },
+  "inferred": {
+    "profiles": [
+      "centro",
+      "residential",
+      "frontier",
+      "coast",
+      "condo"
+    ],
+    "parkedProfiles": {
+      "centro": {
+        "prob": 1,
+        "spacing": 1
+      },
+      "residential": {
+        "prob": 0.58,
+        "spacing": 1.22
+      },
+      "frontier": {
+        "prob": 0.22,
+        "spacing": 1.6
+      },
+      "coast": {
+        "prob": 0.55,
+        "spacing": 1.25
+      },
+      "condo": {
+        "prob": 0.86,
+        "spacing": 1.06
+      }
+    },
+    "parkedMix": {
+      "centro": {
+        "avenue": {
+          "car": 30,
+          "taxi": 24,
+          "beetle": 12,
+          "pickup": 14,
+          "pickup_cargo": 4,
+          "colectivo": 16
+        },
+        "wide": {
+          "car": 40,
+          "taxi": 20,
+          "beetle": 16,
+          "pickup": 14,
+          "pickup_cargo": 4,
+          "colectivo": 6
+        },
+        "other": {
+          "car": 44,
+          "taxi": 16,
+          "beetle": 20,
+          "pickup": 12,
+          "pickup_cargo": 4,
+          "colectivo": 4
+        }
+      },
+      "residential": {
+        "avenue": {
+          "car": 36,
+          "taxi": 10,
+          "beetle": 24,
+          "pickup": 20,
+          "pickup_cargo": 5,
+          "colectivo": 5
+        },
+        "wide": {
+          "car": 42,
+          "taxi": 8,
+          "beetle": 26,
+          "pickup": 17,
+          "pickup_cargo": 4,
+          "colectivo": 3
+        },
+        "other": {
+          "car": 46,
+          "taxi": 6,
+          "beetle": 28,
+          "pickup": 14,
+          "pickup_cargo": 4,
+          "colectivo": 2
+        }
+      },
+      "frontier": {
+        "avenue": {
+          "car": 28,
+          "taxi": 3,
+          "beetle": 18,
+          "pickup": 32,
+          "pickup_cargo": 13,
+          "colectivo": 6
+        },
+        "wide": {
+          "car": 31,
+          "taxi": 2,
+          "beetle": 20,
+          "pickup": 29,
+          "pickup_cargo": 14,
+          "colectivo": 4
+        },
+        "other": {
+          "car": 34,
+          "taxi": 2,
+          "beetle": 22,
+          "pickup": 26,
+          "pickup_cargo": 12,
+          "colectivo": 4
+        }
+      },
+      "coast": {
+        "avenue": {
+          "car": 34,
+          "taxi": 18,
+          "beetle": 14,
+          "pickup": 16,
+          "pickup_cargo": 5,
+          "colectivo": 13
+        },
+        "wide": {
+          "car": 40,
+          "taxi": 15,
+          "beetle": 17,
+          "pickup": 15,
+          "pickup_cargo": 5,
+          "colectivo": 8
+        },
+        "other": {
+          "car": 44,
+          "taxi": 12,
+          "beetle": 20,
+          "pickup": 13,
+          "pickup_cargo": 4,
+          "colectivo": 7
+        }
+      },
+      "condo": {
+        "avenue": {
+          "car": 24,
+          "taxi": 16,
+          "beetle": 8,
+          "pickup": 26,
+          "pickup_cargo": 11,
+          "colectivo": 15
+        },
+        "wide": {
+          "car": 30,
+          "taxi": 14,
+          "beetle": 12,
+          "pickup": 24,
+          "pickup_cargo": 11,
+          "colectivo": 9
+        },
+        "other": {
+          "car": 34,
+          "taxi": 12,
+          "beetle": 14,
+          "pickup": 24,
+          "pickup_cargo": 10,
+          "colectivo": 6
+        }
+      }
+    },
+    "zoneLookup": "profile/commercial/sidewalk/ndvi/weight via loadCoverage().zoneAt/weightAt per road slot and per parked instance",
+    "fallback": "unknown zone profile -> residential with a warning",
+    "movingProfileMix": {
+      "centro": {
+        "major": {
+          "car": 26,
+          "colectivo": 24,
+          "scooter": 10,
+          "taxi": 26,
+          "coach": 1.5,
+          "beetle": 6,
+          "pickup": 4,
+          "pickup_cargo": 2.5
+        },
+        "mixed": {
+          "car": 31,
+          "colectivo": 20,
+          "scooter": 12,
+          "taxi": 20,
+          "coach": 1,
+          "beetle": 7,
+          "pickup": 6,
+          "pickup_cargo": 3
+        },
+        "avenue": {
+          "car": 35,
+          "colectivo": 14,
+          "scooter": 16,
+          "taxi": 12,
+          "coach": 0.6,
+          "beetle": 9,
+          "pickup": 10,
+          "pickup_cargo": 3.4
+        },
+        "lane": {
+          "car": 50,
+          "colectivo": 0,
+          "scooter": 20,
+          "taxi": 10,
+          "coach": 0,
+          "beetle": 10,
+          "pickup": 7.5,
+          "pickup_cargo": 2.5
+        }
+      },
+      "residential": {
+        "major": {
+          "car": 27,
+          "colectivo": 20,
+          "scooter": 14,
+          "taxi": 13,
+          "coach": 1.5,
+          "beetle": 13,
+          "pickup": 8,
+          "pickup_cargo": 3.5
+        },
+        "mixed": {
+          "car": 31,
+          "colectivo": 15,
+          "scooter": 16,
+          "taxi": 11,
+          "coach": 1,
+          "beetle": 14,
+          "pickup": 8,
+          "pickup_cargo": 4
+        },
+        "avenue": {
+          "car": 35,
+          "colectivo": 11,
+          "scooter": 18,
+          "taxi": 9,
+          "coach": 0.6,
+          "beetle": 14,
+          "pickup": 8,
+          "pickup_cargo": 4.4
+        },
+        "lane": {
+          "car": 40,
+          "colectivo": 0,
+          "scooter": 27,
+          "taxi": 4,
+          "coach": 0,
+          "beetle": 18,
+          "pickup": 8,
+          "pickup_cargo": 3
+        }
+      },
+      "frontier": {
+        "major": {
+          "car": 34,
+          "colectivo": 6,
+          "scooter": 17,
+          "taxi": 4,
+          "coach": 0.5,
+          "beetle": 12,
+          "pickup": 20.5,
+          "pickup_cargo": 6
+        },
+        "mixed": {
+          "car": 36,
+          "colectivo": 4,
+          "scooter": 19,
+          "taxi": 3,
+          "coach": 0.2,
+          "beetle": 12,
+          "pickup": 19,
+          "pickup_cargo": 5.8
+        },
+        "avenue": {
+          "car": 38,
+          "colectivo": 3,
+          "scooter": 21,
+          "taxi": 2,
+          "coach": 0,
+          "beetle": 12,
+          "pickup": 18,
+          "pickup_cargo": 6
+        },
+        "lane": {
+          "car": 40,
+          "colectivo": 0,
+          "scooter": 25,
+          "taxi": 2,
+          "coach": 0,
+          "beetle": 12,
+          "pickup": 17,
+          "pickup_cargo": 4
+        }
+      },
+      "coast": {
+        "major": {
+          "car": 24,
+          "colectivo": 16,
+          "scooter": 22,
+          "taxi": 18,
+          "coach": 1,
+          "beetle": 6,
+          "pickup": 9,
+          "pickup_cargo": 4
+        },
+        "mixed": {
+          "car": 28,
+          "colectivo": 12,
+          "scooter": 24,
+          "taxi": 14,
+          "coach": 0.5,
+          "beetle": 7,
+          "pickup": 9,
+          "pickup_cargo": 5.5
+        },
+        "avenue": {
+          "car": 33,
+          "colectivo": 10,
+          "scooter": 24,
+          "taxi": 11,
+          "coach": 0.4,
+          "beetle": 8,
+          "pickup": 9,
+          "pickup_cargo": 4.6
+        },
+        "lane": {
+          "car": 42,
+          "colectivo": 0,
+          "scooter": 30,
+          "taxi": 8,
+          "coach": 0,
+          "beetle": 6,
+          "pickup": 11,
+          "pickup_cargo": 3
+        }
+      },
+      "condo": {
+        "major": {
+          "car": 18,
+          "colectivo": 24,
+          "scooter": 8,
+          "taxi": 12,
+          "coach": 1,
+          "beetle": 4,
+          "pickup": 21,
+          "pickup_cargo": 12
+        },
+        "mixed": {
+          "car": 24,
+          "colectivo": 20,
+          "scooter": 10,
+          "taxi": 11,
+          "coach": 0.5,
+          "beetle": 5,
+          "pickup": 19,
+          "pickup_cargo": 10.5
+        },
+        "avenue": {
+          "car": 31,
+          "colectivo": 15,
+          "scooter": 14,
+          "taxi": 10,
+          "coach": 0.5,
+          "beetle": 6,
+          "pickup": 15,
+          "pickup_cargo": 8.5
+        },
+        "lane": {
+          "car": 35,
+          "colectivo": 0,
+          "scooter": 18,
+          "taxi": 6,
+          "coach": 0,
+          "beetle": 7,
+          "pickup": 21,
+          "pickup_cargo": 13
+        }
+      }
+    },
+    "weightFade": "parked instances require weightAt > 0.02 and accept deterministically by weightAt(px,pz)",
+    "streetsParkedRendering": "disabled in generated streets-layer.mjs; vehicles layer renders the re-skinned set",
+    "density": "streets stage places per-sector records using profile carProb/carSpacing; vehicles re-skin applies per-record coverage acceptance from zoneAt commercial/sidewalk/ndvi and weightAt fade",
+    "kindSource": "PARKED_MIX[zoneProfile][avenue|wide|other] using nearest model road class; palette nearest LIVERY colour to the streets parked record colour"
+  },
+  "input": "streets/s_<key>.bin parked section (atlas-streets-parked/1) re-skinned; streets rendered parked placeholders disabled in generated streets-layer.mjs",
+  "sources": {
+    "modelWorkDir": "/home/admin/hp-atlas-living-light/experiments/miniature/v4/city/work",
+    "roads": 1224,
+    "buildings": 24288,
+    "streetsManifestSchema": "atlas-streets-manifest/1",
+    "streetsParkedInputRecords": 1666,
+    "streetsParkedDropped": {
+      "weight": 0,
+      "fade": 127,
+      "sector": 0
+    }
+  },
+  "totals": {
+    "sectors": 56,
+    "bytes": 32572,
+    "gzipBytes": 25031,
+    "parked": 1539,
+    "byType": {
+      "car": 694,
+      "taxi": 147,
+      "beetle": 330,
+      "pickup": 259,
+      "pickup_cargo": 82,
+      "colectivo": 27
+    },
+    "byProfile": {
+      "centro": 363,
+      "residential": 901,
+      "frontier": 72,
+      "coast": 43,
+      "condo": 160
+    },
+    "cells": 432,
+    "bySector": {
+      "0_0": 3,
+      "2_0": 1,
+      "3_0": 4,
+      "4_0": 1,
+      "5_0": 1,
+      "0_1": 13,
+      "2_1": 23,
+      "3_1": 8,
+      "4_1": 1,
+      "5_1": 3,
+      "0_2": 20,
+      "1_2": 131,
+      "2_2": 415,
+      "3_2": 207,
+      "4_2": 15,
+      "0_3": 27,
+      "1_3": 132,
+      "2_3": 266,
+      "3_3": 123,
+      "4_3": 6,
+      "0_4": 1,
+      "1_4": 18,
+      "2_4": 53,
+      "3_4": 6,
+      "4_4": 2,
+      "1_5": 2,
+      "2_5": 9,
+      "3_5": 30,
+      "2_6": 7,
+      "3_6": 8,
+      "2_7": 3
+    }
+  },
+  "emptySectors": 25,
+  "sectors": {
+    "0_0": {
+      "file": "s_0_0.bin",
+      "bytes": 92,
+      "gzipBytes": 98,
+      "parked": 3,
+      "cells": 3,
+      "byType": {
+        "car": 3
+      },
+      "triangles": {
+        "full": 822,
+        "far": 30,
+        "shadow": 6
+      }
+    },
+    "1_0": {
+      "file": "s_1_0.bin",
+      "bytes": 32,
+      "gzipBytes": 39,
+      "parked": 0,
+      "cells": 0,
+      "byType": {},
+      "triangles": {
+        "full": 0,
+        "far": 0,
+        "shadow": 0
+      }
+    },
+    "2_0": {
+      "file": "s_2_0.bin",
+      "bytes": 52,
+      "gzipBytes": 66,
+      "parked": 1,
+      "cells": 1,
+      "byType": {
+        "pickup": 1
+      },
+      "triangles": {
+        "full": 320,
+        "far": 10,
+        "shadow": 2
+      }
+    },
+    "3_0": {
+      "file": "s_3_0.bin",
+      "bytes": 112,
+      "gzipBytes": 114,
+      "parked": 4,
+      "cells": 4,
+      "byType": {
+        "beetle": 1,
+        "car": 1,
+        "pickup": 1,
+        "pickup_cargo": 1
+      },
+      "triangles": {
+        "full": 1214,
+        "far": 40,
+        "shadow": 8
+      }
+    },
+    "4_0": {
+      "file": "s_4_0.bin",
+      "bytes": 52,
+      "gzipBytes": 64,
+      "parked": 1,
+      "cells": 1,
+      "byType": {
+        "car": 1
+      },
+      "triangles": {
+        "full": 274,
+        "far": 10,
+        "shadow": 2
+      }
+    },
+    "5_0": {
+      "file": "s_5_0.bin",
+      "bytes": 52,
+      "gzipBytes": 66,
+      "parked": 1,
+      "cells": 1,
+      "byType": {
+        "beetle": 1
+      },
+      "triangles": {
+        "full": 274,
+        "far": 10,
+        "shadow": 2
+      }
+    },
+    "6_0": {
+      "file": "s_6_0.bin",
+      "bytes": 32,
+      "gzipBytes": 41,
+      "parked": 0,
+      "cells": 0,
+      "byType": {},
+      "triangles": {
+        "full": 0,
+        "far": 0,
+        "shadow": 0
+      }
+    },
+    "0_1": {
+      "file": "s_0_1.bin",
+      "bytes": 292,
+      "gzipBytes": 264,
+      "parked": 13,
+      "cells": 6,
+      "byType": {
+        "car": 8,
+        "pickup": 3,
+        "taxi": 1,
+        "pickup_cargo": 1
+      },
+      "triangles": {
+        "full": 3804,
+        "far": 130,
+        "shadow": 26
+      }
+    },
+    "1_1": {
+      "file": "s_1_1.bin",
+      "bytes": 32,
+      "gzipBytes": 41,
+      "parked": 0,
+      "cells": 0,
+      "byType": {},
+      "triangles": {
+        "full": 0,
+        "far": 0,
+        "shadow": 0
+      }
+    },
+    "2_1": {
+      "file": "s_2_1.bin",
+      "bytes": 492,
+      "gzipBytes": 432,
+      "parked": 23,
+      "cells": 8,
+      "byType": {
+        "car": 14,
+        "taxi": 2,
+        "pickup": 4,
+        "beetle": 3
+      },
+      "triangles": {
+        "full": 6550,
+        "far": 230,
+        "shadow": 46
+      }
+    },
+    "3_1": {
+      "file": "s_3_1.bin",
+      "bytes": 192,
+      "gzipBytes": 178,
+      "parked": 8,
+      "cells": 6,
+      "byType": {
+        "pickup": 3,
+        "car": 4,
+        "beetle": 1
+      },
+      "triangles": {
+        "full": 2330,
+        "far": 80,
+        "shadow": 16
+      }
+    },
+    "4_1": {
+      "file": "s_4_1.bin",
+      "bytes": 52,
+      "gzipBytes": 66,
+      "parked": 1,
+      "cells": 1,
+      "byType": {
+        "car": 1
+      },
+      "triangles": {
+        "full": 274,
+        "far": 10,
+        "shadow": 2
+      }
+    },
+    "5_1": {
+      "file": "s_5_1.bin",
+      "bytes": 92,
+      "gzipBytes": 101,
+      "parked": 3,
+      "cells": 3,
+      "byType": {
+        "car": 2,
+        "taxi": 1
+      },
+      "triangles": {
+        "full": 854,
+        "far": 30,
+        "shadow": 6
+      }
+    },
+    "6_1": {
+      "file": "s_6_1.bin",
+      "bytes": 32,
+      "gzipBytes": 39,
+      "parked": 0,
+      "cells": 0,
+      "byType": {},
+      "triangles": {
+        "full": 0,
+        "far": 0,
+        "shadow": 0
+      }
+    },
+    "0_2": {
+      "file": "s_0_2.bin",
+      "bytes": 432,
+      "gzipBytes": 367,
+      "parked": 20,
+      "cells": 6,
+      "byType": {
+        "car": 11,
+        "taxi": 1,
+        "pickup": 3,
+        "beetle": 5
+      },
+      "triangles": {
+        "full": 5650,
+        "far": 200,
+        "shadow": 40
+      }
+    },
+    "1_2": {
+      "file": "s_1_2.bin",
+      "bytes": 2652,
+      "gzipBytes": 1988,
+      "parked": 131,
+      "cells": 43,
+      "byType": {
+        "pickup": 22,
+        "pickup_cargo": 7,
+        "car": 52,
+        "beetle": 34,
+        "taxi": 14,
+        "colectivo": 2
+      },
+      "triangles": {
+        "full": 37898,
+        "far": 1310,
+        "shadow": 262
+      }
+    },
+    "2_2": {
+      "file": "s_2_2.bin",
+      "bytes": 8332,
+      "gzipBytes": 5827,
+      "parked": 415,
+      "cells": 63,
+      "byType": {
+        "pickup": 65,
+        "car": 180,
+        "pickup_cargo": 19,
+        "beetle": 92,
+        "taxi": 51,
+        "colectivo": 8
+      },
+      "triangles": {
+        "full": 119860,
+        "far": 4150,
+        "shadow": 830
+      }
+    },
+    "3_2": {
+      "file": "s_3_2.bin",
+      "bytes": 4172,
+      "gzipBytes": 2919,
+      "parked": 207,
+      "cells": 34,
+      "byType": {
+        "beetle": 38,
+        "car": 89,
+        "taxi": 27,
+        "pickup": 32,
+        "pickup_cargo": 14,
+        "colectivo": 7
+      },
+      "triangles": {
+        "full": 60202,
+        "far": 2070,
+        "shadow": 414
+      }
+    },
+    "4_2": {
+      "file": "s_4_2.bin",
+      "bytes": 332,
+      "gzipBytes": 309,
+      "parked": 15,
+      "cells": 11,
+      "byType": {
+        "pickup": 1,
+        "colectivo": 1,
+        "beetle": 3,
+        "pickup_cargo": 1,
+        "car": 8,
+        "taxi": 1
+      },
+      "triangles": {
+        "full": 4280,
+        "far": 150,
+        "shadow": 30
+      }
+    },
+    "5_2": {
+      "file": "s_5_2.bin",
+      "bytes": 32,
+      "gzipBytes": 39,
+      "parked": 0,
+      "cells": 0,
+      "byType": {},
+      "triangles": {
+        "full": 0,
+        "far": 0,
+        "shadow": 0
+      }
+    },
+    "6_2": {
+      "file": "s_6_2.bin",
+      "bytes": 32,
+      "gzipBytes": 41,
+      "parked": 0,
+      "cells": 0,
+      "byType": {},
+      "triangles": {
+        "full": 0,
+        "far": 0,
+        "shadow": 0
+      }
+    },
+    "0_3": {
+      "file": "s_0_3.bin",
+      "bytes": 572,
+      "gzipBytes": 485,
+      "parked": 27,
+      "cells": 13,
+      "byType": {
+        "car": 18,
+        "beetle": 5,
+        "colectivo": 1,
+        "pickup": 2,
+        "pickup_cargo": 1
+      },
+      "triangles": {
+        "full": 7582,
+        "far": 270,
+        "shadow": 54
+      }
+    },
+    "1_3": {
+      "file": "s_1_3.bin",
+      "bytes": 2672,
+      "gzipBytes": 1965,
+      "parked": 132,
+      "cells": 41,
+      "byType": {
+        "car": 70,
+        "taxi": 5,
+        "pickup": 17,
+        "beetle": 27,
+        "pickup_cargo": 11,
+        "colectivo": 2
+      },
+      "triangles": {
+        "full": 37942,
+        "far": 1320,
+        "shadow": 264
+      }
+    },
+    "2_3": {
+      "file": "s_2_3.bin",
+      "bytes": 5352,
+      "gzipBytes": 3948,
+      "parked": 266,
+      "cells": 61,
+      "byType": {
+        "beetle": 60,
+        "car": 112,
+        "pickup": 54,
+        "pickup_cargo": 14,
+        "colectivo": 2,
+        "taxi": 24
+      },
+      "triangles": {
+        "full": 77184,
+        "far": 2660,
+        "shadow": 532
+      }
+    },
+    "3_3": {
+      "file": "s_3_3.bin",
+      "bytes": 2492,
+      "gzipBytes": 1877,
+      "parked": 123,
+      "cells": 36,
+      "byType": {
+        "taxi": 12,
+        "pickup": 22,
+        "car": 55,
+        "beetle": 24,
+        "pickup_cargo": 8,
+        "colectivo": 2
+      },
+      "triangles": {
+        "full": 35714,
+        "far": 1230,
+        "shadow": 246
+      }
+    },
+    "4_3": {
+      "file": "s_4_3.bin",
+      "bytes": 152,
+      "gzipBytes": 150,
+      "parked": 6,
+      "cells": 5,
+      "byType": {
+        "car": 5,
+        "pickup_cargo": 1
+      },
+      "triangles": {
+        "full": 1716,
+        "far": 60,
+        "shadow": 12
+      }
+    },
+    "5_3": {
+      "file": "s_5_3.bin",
+      "bytes": 32,
+      "gzipBytes": 41,
+      "parked": 0,
+      "cells": 0,
+      "byType": {},
+      "triangles": {
+        "full": 0,
+        "far": 0,
+        "shadow": 0
+      }
+    },
+    "6_3": {
+      "file": "s_6_3.bin",
+      "bytes": 32,
+      "gzipBytes": 41,
+      "parked": 0,
+      "cells": 0,
+      "byType": {},
+      "triangles": {
+        "full": 0,
+        "far": 0,
+        "shadow": 0
+      }
+    },
+    "0_4": {
+      "file": "s_0_4.bin",
+      "bytes": 52,
+      "gzipBytes": 63,
+      "parked": 1,
+      "cells": 1,
+      "byType": {
+        "pickup": 1
+      },
+      "triangles": {
+        "full": 320,
+        "far": 10,
+        "shadow": 2
+      }
+    },
+    "1_4": {
+      "file": "s_1_4.bin",
+      "bytes": 392,
+      "gzipBytes": 353,
+      "parked": 18,
+      "cells": 10,
+      "byType": {
+        "beetle": 6,
+        "pickup": 4,
+        "car": 6,
+        "pickup_cargo": 1,
+        "taxi": 1
+      },
+      "triangles": {
+        "full": 5220,
+        "far": 180,
+        "shadow": 36
+      }
+    },
+    "2_4": {
+      "file": "s_2_4.bin",
+      "bytes": 1092,
+      "gzipBytes": 884,
+      "parked": 53,
+      "cells": 26,
+      "byType": {
+        "pickup_cargo": 1,
+        "car": 24,
+        "beetle": 16,
+        "pickup": 11,
+        "taxi": 1
+      },
+      "triangles": {
+        "full": 15132,
+        "far": 530,
+        "shadow": 106
+      }
+    },
+    "3_4": {
+      "file": "s_3_4.bin",
+      "bytes": 152,
+      "gzipBytes": 138,
+      "parked": 6,
+      "cells": 4,
+      "byType": {
+        "car": 3,
+        "taxi": 1,
+        "beetle": 2
+      },
+      "triangles": {
+        "full": 1676,
+        "far": 60,
+        "shadow": 12
+      }
+    },
+    "4_4": {
+      "file": "s_4_4.bin",
+      "bytes": 72,
+      "gzipBytes": 80,
+      "parked": 2,
+      "cells": 1,
+      "byType": {
+        "pickup": 1,
+        "car": 1
+      },
+      "triangles": {
+        "full": 594,
+        "far": 20,
+        "shadow": 4
+      }
+    },
+    "5_4": {
+      "file": "s_5_4.bin",
+      "bytes": 32,
+      "gzipBytes": 36,
+      "parked": 0,
+      "cells": 0,
+      "byType": {},
+      "triangles": {
+        "full": 0,
+        "far": 0,
+        "shadow": 0
+      }
+    },
+    "6_4": {
+      "file": "s_6_4.bin",
+      "bytes": 32,
+      "gzipBytes": 37,
+      "parked": 0,
+      "cells": 0,
+      "byType": {},
+      "triangles": {
+        "full": 0,
+        "far": 0,
+        "shadow": 0
+      }
+    },
+    "0_5": {
+      "file": "s_0_5.bin",
+      "bytes": 32,
+      "gzipBytes": 41,
+      "parked": 0,
+      "cells": 0,
+      "byType": {},
+      "triangles": {
+        "full": 0,
+        "far": 0,
+        "shadow": 0
+      }
+    },
+    "1_5": {
+      "file": "s_1_5.bin",
+      "bytes": 72,
+      "gzipBytes": 83,
+      "parked": 2,
+      "cells": 2,
+      "byType": {
+        "beetle": 1,
+        "pickup": 1
+      },
+      "triangles": {
+        "full": 594,
+        "far": 20,
+        "shadow": 4
+      }
+    },
+    "2_5": {
+      "file": "s_2_5.bin",
+      "bytes": 212,
+      "gzipBytes": 196,
+      "parked": 9,
+      "cells": 8,
+      "byType": {
+        "pickup": 3,
+        "car": 4,
+        "beetle": 2
+      },
+      "triangles": {
+        "full": 2604,
+        "far": 90,
+        "shadow": 18
+      }
+    },
+    "3_5": {
+      "file": "s_3_5.bin",
+      "bytes": 632,
+      "gzipBytes": 528,
+      "parked": 30,
+      "cells": 19,
+      "byType": {
+        "pickup": 6,
+        "beetle": 4,
+        "car": 15,
+        "taxi": 2,
+        "colectivo": 2,
+        "pickup_cargo": 1
+      },
+      "triangles": {
+        "full": 8672,
+        "far": 300,
+        "shadow": 60
+      }
+    },
+    "4_5": {
+      "file": "s_4_5.bin",
+      "bytes": 32,
+      "gzipBytes": 36,
+      "parked": 0,
+      "cells": 0,
+      "byType": {},
+      "triangles": {
+        "full": 0,
+        "far": 0,
+        "shadow": 0
+      }
+    },
+    "5_5": {
+      "file": "s_5_5.bin",
+      "bytes": 32,
+      "gzipBytes": 41,
+      "parked": 0,
+      "cells": 0,
+      "byType": {},
+      "triangles": {
+        "full": 0,
+        "far": 0,
+        "shadow": 0
+      }
+    },
+    "6_5": {
+      "file": "s_6_5.bin",
+      "bytes": 32,
+      "gzipBytes": 41,
+      "parked": 0,
+      "cells": 0,
+      "byType": {},
+      "triangles": {
+        "full": 0,
+        "far": 0,
+        "shadow": 0
+      }
+    },
+    "0_6": {
+      "file": "s_0_6.bin",
+      "bytes": 32,
+      "gzipBytes": 41,
+      "parked": 0,
+      "cells": 0,
+      "byType": {},
+      "triangles": {
+        "full": 0,
+        "far": 0,
+        "shadow": 0
+      }
+    },
+    "1_6": {
+      "file": "s_1_6.bin",
+      "bytes": 32,
+      "gzipBytes": 39,
+      "parked": 0,
+      "cells": 0,
+      "byType": {},
+      "triangles": {
+        "full": 0,
+        "far": 0,
+        "shadow": 0
+      }
+    },
+    "2_6": {
+      "file": "s_2_6.bin",
+      "bytes": 172,
+      "gzipBytes": 165,
+      "parked": 7,
+      "cells": 5,
+      "byType": {
+        "pickup_cargo": 1,
+        "car": 4,
+        "beetle": 2
+      },
+      "triangles": {
+        "full": 1990,
+        "far": 70,
+        "shadow": 14
+      }
+    },
+    "3_6": {
+      "file": "s_3_6.bin",
+      "bytes": 192,
+      "gzipBytes": 174,
+      "parked": 8,
+      "cells": 6,
+      "byType": {
+        "pickup": 2,
+        "taxi": 3,
+        "car": 2,
+        "beetle": 1
+      },
+      "triangles": {
+        "full": 2380,
+        "far": 80,
+        "shadow": 16
+      }
+    },
+    "4_6": {
+      "file": "s_4_6.bin",
+      "bytes": 32,
+      "gzipBytes": 41,
+      "parked": 0,
+      "cells": 0,
+      "byType": {},
+      "triangles": {
+        "full": 0,
+        "far": 0,
+        "shadow": 0
+      }
+    },
+    "5_6": {
+      "file": "s_5_6.bin",
+      "bytes": 32,
+      "gzipBytes": 35,
+      "parked": 0,
+      "cells": 0,
+      "byType": {},
+      "triangles": {
+        "full": 0,
+        "far": 0,
+        "shadow": 0
+      }
+    },
+    "6_6": {
+      "file": "s_6_6.bin",
+      "bytes": 32,
+      "gzipBytes": 38,
+      "parked": 0,
+      "cells": 0,
+      "byType": {},
+      "triangles": {
+        "full": 0,
+        "far": 0,
+        "shadow": 0
+      }
+    },
+    "0_7": {
+      "file": "s_0_7.bin",
+      "bytes": 32,
+      "gzipBytes": 39,
+      "parked": 0,
+      "cells": 0,
+      "byType": {},
+      "triangles": {
+        "full": 0,
+        "far": 0,
+        "shadow": 0
+      }
+    },
+    "1_7": {
+      "file": "s_1_7.bin",
+      "bytes": 32,
+      "gzipBytes": 41,
+      "parked": 0,
+      "cells": 0,
+      "byType": {},
+      "triangles": {
+        "full": 0,
+        "far": 0,
+        "shadow": 0
+      }
+    },
+    "2_7": {
+      "file": "s_2_7.bin",
+      "bytes": 92,
+      "gzipBytes": 100,
+      "parked": 3,
+      "cells": 3,
+      "byType": {
+        "beetle": 2,
+        "car": 1
+      },
+      "triangles": {
+        "full": 822,
+        "far": 30,
+        "shadow": 6
+      }
+    },
+    "3_7": {
+      "file": "s_3_7.bin",
+      "bytes": 32,
+      "gzipBytes": 37,
+      "parked": 0,
+      "cells": 0,
+      "byType": {},
+      "triangles": {
+        "full": 0,
+        "far": 0,
+        "shadow": 0
+      }
+    },
+    "4_7": {
+      "file": "s_4_7.bin",
+      "bytes": 32,
+      "gzipBytes": 41,
+      "parked": 0,
+      "cells": 0,
+      "byType": {},
+      "triangles": {
+        "full": 0,
+        "far": 0,
+        "shadow": 0
+      }
+    },
+    "5_7": {
+      "file": "s_5_7.bin",
+      "bytes": 32,
+      "gzipBytes": 41,
+      "parked": 0,
+      "cells": 0,
+      "byType": {},
+      "triangles": {
+        "full": 0,
+        "far": 0,
+        "shadow": 0
+      }
+    },
+    "6_7": {
+      "file": "s_6_7.bin",
+      "bytes": 32,
+      "gzipBytes": 36,
+      "parked": 0,
+      "cells": 0,
+      "byType": {},
+      "triangles": {
+        "full": 0,
+        "far": 0,
+        "shadow": 0
+      }
+    }
+  }
+}

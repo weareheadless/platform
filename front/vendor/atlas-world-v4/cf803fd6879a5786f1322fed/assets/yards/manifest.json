@@ -1,0 +1,1443 @@
+{
+  "schema": "atlas-yards-class-manifest/2",
+  "layer": "yards",
+  "version": 4,
+  "coverage": "city",
+  "generatedBy": "tools/yards.py",
+  "representation": "lossless grayscale (R8) lot class mask (class*16+shadeNibble) + low-res R8 lot edge-feather weight; class none everywhere outside building lots so base ground shows; coast lots are packed earth/gravel/paving/greens (never sand). Beach classes sand/wet_sand/dune_grass/dune_scrub are NOT emitted in city mode: the coast stage terrain material owns the beach (powder sand, wet strip, dune vegetation) from its smoothed shoreline",
+  "classes": {
+    "0": "none",
+    "1": "lawn",
+    "2": "patchy_grass",
+    "3": "dry_grass",
+    "4": "dirt",
+    "5": "limestone",
+    "6": "sand",
+    "7": "mulch_palm_bed",
+    "8": "cement",
+    "9": "pavers",
+    "10": "mixed_lot",
+    "11": "wet_sand",
+    "12": "dune_grass",
+    "13": "dune_scrub"
+  },
+  "texelDensityPxPerM": 2.0,
+  "weightDensityPxPerM": 0.5,
+  "proceduralDetailPxPerM": 4.0,
+  "lotMask": {
+    "mode": "noisy building-footprint buffer by zoneAt profile (no parcel dataset exists in modelWorkDir); buffer radius varies with ~17 m and ~6 m noise so lot edges follow the footprint and never form round halos",
+    "bufferM": {
+      "centro": 8.0,
+      "residential": 12.0,
+      "frontier": 6.0,
+      "coast": 8.0,
+      "condo": 20.0
+    },
+    "edgeNoise": {
+      "bufferScale": "clip(0.84 + 0.34 * (0.62*n15 + 0.38*n46), 0.42, 1.45)",
+      "fineOffsetM": "clip(n150, -1.5, 1.5) * 1.1",
+      "minBufferM": 1.8
+    },
+    "featherM": 4.0,
+    "clippedBy": "lots: roads (distance > 0.5 m), ocean mask, zone weight > 0.002, sector bounds; no beach band is painted by yards",
+    "beachSand": {
+      "emitted": false,
+      "ownedBy": "coast stage (tools/coast.mjs city terrain material)",
+      "note": "yards city mode skips sand/wet_sand/dune_grass/dune_scrub classes so the beach is painted once by the coast stage from the smoothed shoreline; the palette/shader definitions remain for compatibility",
+      "source": "modelWorkDir/coast-field.png",
+      "dryBandInlandM": [
+        1.6,
+        27.0
+      ],
+      "sameBandAs": "tools/coast.mjs drySandOk",
+      "wetStripInlandM": [
+        "~0.35",
+        6.0
+      ],
+      "duneStripInlandM": [
+        20.5,
+        27.0
+      ],
+      "classes": {
+        "sand": 6,
+        "wet_sand": 11,
+        "dune": [
+          12,
+          13
+        ]
+      }
+    }
+  },
+  "sampling": "class mask nearest R8, 3x3 class-edge blend; feather mask linear R8; no mipmaps",
+  "textureFormat": "png",
+  "encoding": "class: 8-bit grayscale lossless PNG byte=class*16+shadeNibble; weight: 8-bit grayscale lossless PNG alpha=0..255, row 0 = bounds z0, flipY=false",
+  "drivenBy": "zoneAt profile/ndvi/commercial/weight (city/zones.json + city/zones.bin) + source buildings/roads/access paths + coast-field.png",
+  "profilePalette": {
+    "centro": {
+      "dirt": [
+        176,
+        170,
+        156
+      ],
+      "grass": [
+        96,
+        106,
+        74
+      ],
+      "paved": [
+        200,
+        193,
+        178
+      ],
+      "mulch": [
+        126,
+        114,
+        96
+      ],
+      "green": 0.2,
+      "wall": 1.0,
+      "patio": 0.62,
+      "bed": 0.0,
+      "pathK": 1.0,
+      "lotPave": 0.55,
+      "paver": 0.9
+    },
+    "residential": {
+      "dirt": [
+        172,
+        153,
+        121
+      ],
+      "grass": [
+        81,
+        97,
+        57
+      ],
+      "paved": [
+        181,
+        172,
+        153
+      ],
+      "mulch": [
+        94,
+        79,
+        56
+      ],
+      "green": 0.72,
+      "wall": 1.0,
+      "patio": 0.28,
+      "bed": 0.0,
+      "pathK": 1.0,
+      "lotPave": 0.1,
+      "paver": 0.6
+    },
+    "frontier": {
+      "dirt": [
+        192,
+        179,
+        150
+      ],
+      "grass": [
+        120,
+        118,
+        80
+      ],
+      "paved": [
+        178,
+        164,
+        134
+      ],
+      "mulch": [
+        110,
+        96,
+        72
+      ],
+      "green": 0.2,
+      "wall": 0.65,
+      "patio": 0.08,
+      "bed": 0.0,
+      "pathK": 0.72,
+      "lotPave": 0.0,
+      "paver": 0.35
+    },
+    "coast": {
+      "dirt": [
+        140,
+        124,
+        94
+      ],
+      "grass": [
+        72,
+        94,
+        50
+      ],
+      "paved": [
+        186,
+        178,
+        158
+      ],
+      "mulch": [
+        90,
+        76,
+        54
+      ],
+      "green": 0.46,
+      "wall": 0.55,
+      "patio": 0.34,
+      "bed": 0.42,
+      "pathK": 0.85,
+      "lotPave": 0.12,
+      "paver": 0.35
+    },
+    "condo": {
+      "dirt": [
+        104,
+        93,
+        66
+      ],
+      "grass": [
+        70,
+        106,
+        50
+      ],
+      "paved": [
+        204,
+        196,
+        178
+      ],
+      "mulch": [
+        92,
+        78,
+        56
+      ],
+      "green": 0.9,
+      "wall": 0.7,
+      "patio": 0.5,
+      "bed": 0.36,
+      "pathK": 0.85,
+      "lotPave": 0.25,
+      "paver": 1.0
+    }
+  },
+  "runtime": {
+    "module": "yards/yards-layer.mjs",
+    "register": "registerSectorLayer",
+    "name": "yards",
+    "texture": "persistent worker fetch + createImageBitmap + OffscreenCanvas getImageData -> transferred R8 buffers -> R8 DataTexture on main thread (class Nearest, weight Linear, no mipmaps), JS buffers released after upload",
+    "attach": "loads yards/s_<key>.png + yards/w_<key>.png, binds uYardsMask/uYardsWeight/uYardsRect/uYardsSize/uYardsTexel + shared/zones.png to ground:<key> material; lot classes only (beach is rendered by the coast stage terrain material)",
+    "detach": "cancels pending load, disposes mask+weight textures and unbinds uniforms"
+  },
+  "sectors": {
+    "0_0": {
+      "file": "yards/s_0_0.png",
+      "weightFile": "yards/w_0_0.png",
+      "bytes": 64790,
+      "maskBytes": 51350,
+      "weightBytes": 13440,
+      "width": 2338,
+      "height": 2113,
+      "weightWidth": 584,
+      "weightHeight": 528,
+      "bounds": [
+        -4479.5,
+        -6400.0,
+        -3310.5,
+        -5343.5
+      ],
+      "sectorBounds": [
+        -4800.0,
+        -6400.0,
+        -3200.0,
+        -4800.0
+      ],
+      "texelDensityPxPerM": 2.0,
+      "weightDensityPxPerM": 0.5,
+      "buildings": 139,
+      "roads": 6,
+      "paths": 48,
+      "sha256": "2faf337aae950e29fdceac40b7ab12fecca43cfbfdff2bc85fad79d5250c1135",
+      "weightSha256": "8601a4a4021e42cc8099ea56f258320a6b08005fc32b6c2eeda807ee92865e0f"
+    },
+    "0_1": {
+      "file": "yards/s_0_1.png",
+      "weightFile": "yards/w_0_1.png",
+      "bytes": 75761,
+      "maskBytes": 63810,
+      "weightBytes": 11951,
+      "width": 2193,
+      "height": 2803,
+      "weightWidth": 548,
+      "weightHeight": 701,
+      "bounds": [
+        -4392.5,
+        -4647.0,
+        -3296.0,
+        -3245.5
+      ],
+      "sectorBounds": [
+        -4800.0,
+        -4800.0,
+        -3200.0,
+        -3200.0
+      ],
+      "texelDensityPxPerM": 2.0,
+      "weightDensityPxPerM": 0.5,
+      "buildings": 121,
+      "roads": 18,
+      "paths": 115,
+      "sha256": "7310a1a9fc4d31f8fbcab1c0e2837b8b4a61dbf060e0b7a118ba5314ff652765",
+      "weightSha256": "535bd40b36a3adf52c07d3d9fdd4d76605b02e21966d7291de48a281aa2c8997"
+    },
+    "0_2": {
+      "file": "yards/s_0_2.png",
+      "weightFile": "yards/w_0_2.png",
+      "bytes": 143953,
+      "maskBytes": 127278,
+      "weightBytes": 16675,
+      "width": 1783,
+      "height": 1224,
+      "weightWidth": 446,
+      "weightHeight": 306,
+      "bounds": [
+        -4129.5,
+        -2212.0,
+        -3238.0,
+        -1600.0
+      ],
+      "sectorBounds": [
+        -4800.0,
+        -3200.0,
+        -3200.0,
+        -1600.0
+      ],
+      "texelDensityPxPerM": 2.0,
+      "weightDensityPxPerM": 0.5,
+      "buildings": 365,
+      "roads": 23,
+      "paths": 459,
+      "sha256": "12d1bf656dce4ff8893cffb7d1aeb954b1b43b49894639bca8e902b10f93eba1",
+      "weightSha256": "069091dc8d034cde78b949329e8992cdd58bd42cfe315e7b0e8a9b9231ef5c85"
+    },
+    "0_3": {
+      "file": "yards/s_0_3.png",
+      "weightFile": "yards/w_0_3.png",
+      "bytes": 252862,
+      "maskBytes": 218618,
+      "weightBytes": 34244,
+      "width": 3200,
+      "height": 3200,
+      "weightWidth": 800,
+      "weightHeight": 800,
+      "bounds": [
+        -4800.0,
+        -1600.0,
+        -3200.0,
+        0.0
+      ],
+      "sectorBounds": [
+        -4800.0,
+        -1600.0,
+        -3200.0,
+        0.0
+      ],
+      "texelDensityPxPerM": 2.0,
+      "weightDensityPxPerM": 0.5,
+      "buildings": 535,
+      "roads": 38,
+      "paths": 494,
+      "sha256": "5de229a5c54b1b34892d594b83da96212b988778cd7d73e1a05c5d2e174db278",
+      "weightSha256": "64a50ee96cfa6321197dba83ca8e89fb8e5505e085d6d81a3330ce23047bd4e1"
+    },
+    "0_4": {
+      "file": "yards/s_0_4.png",
+      "weightFile": "yards/w_0_4.png",
+      "bytes": 33338,
+      "maskBytes": 26687,
+      "weightBytes": 6651,
+      "width": 3025,
+      "height": 2288,
+      "weightWidth": 756,
+      "weightHeight": 572,
+      "bounds": [
+        -4798.5,
+        0.0,
+        -3286.0,
+        1144.0
+      ],
+      "sectorBounds": [
+        -4800.0,
+        0.0,
+        -3200.0,
+        1600.0
+      ],
+      "texelDensityPxPerM": 2.0,
+      "weightDensityPxPerM": 0.5,
+      "buildings": 48,
+      "roads": 7,
+      "paths": 5,
+      "sha256": "939d1bcc894e74f2c7ca823edce8c874db5a12750bde7772923d6ef2ba657681",
+      "weightSha256": "7614a3e8254c13cfde9c6fe8b039751b8bbf87d9648664ea036c7b539e206cb5"
+    },
+    "0_5": {
+      "file": "yards/s_0_5.png",
+      "weightFile": "yards/w_0_5.png",
+      "bytes": 2519,
+      "maskBytes": 1980,
+      "weightBytes": 539,
+      "width": 415,
+      "height": 488,
+      "weightWidth": 104,
+      "weightHeight": 122,
+      "bounds": [
+        -3779.5,
+        2452.0,
+        -3572.0,
+        2696.0
+      ],
+      "sectorBounds": [
+        -4800.0,
+        1600.0,
+        -3200.0,
+        3200.0
+      ],
+      "texelDensityPxPerM": 2.0,
+      "weightDensityPxPerM": 0.5,
+      "buildings": 3,
+      "roads": 5,
+      "paths": 2,
+      "sha256": "0b89f31876e297549ac99c78aa31523d6cbc83ddeed38c694772ebd088f30a47",
+      "weightSha256": "1bade6206526587aec41b64cf659d1ff3fcdf748ba572a2522378d8df096d3fb"
+    },
+    "0_7": {
+      "file": "yards/s_0_7.png",
+      "weightFile": "yards/w_0_7.png",
+      "bytes": 2196,
+      "maskBytes": 1712,
+      "weightBytes": 484,
+      "width": 1790,
+      "height": 349,
+      "weightWidth": 448,
+      "weightHeight": 87,
+      "bounds": [
+        -4715.0,
+        6133.0,
+        -3820.0,
+        6307.5
+      ],
+      "sectorBounds": [
+        -4800.0,
+        4800.0,
+        -3200.0,
+        6400.0
+      ],
+      "texelDensityPxPerM": 2.0,
+      "weightDensityPxPerM": 0.5,
+      "buildings": 3,
+      "roads": 0,
+      "paths": 0,
+      "sha256": "aedfa8a07898b12d48a3a798f12ec2904a3e869181066404428092d525ef9c7b",
+      "weightSha256": "b78194bb774c356ac985e7957f42542de04dc424b3f71d5404154a89e6c3cc33"
+    },
+    "1_0": {
+      "file": "yards/s_1_0.png",
+      "weightFile": "yards/w_1_0.png",
+      "bytes": 35027,
+      "maskBytes": 28791,
+      "weightBytes": 6236,
+      "width": 2844,
+      "height": 2583,
+      "weightWidth": 711,
+      "weightHeight": 646,
+      "bounds": [
+        -3022.0,
+        -6091.5,
+        -1600.0,
+        -4800.0
+      ],
+      "sectorBounds": [
+        -3200.0,
+        -6400.0,
+        -1600.0,
+        -4800.0
+      ],
+      "texelDensityPxPerM": 2.0,
+      "weightDensityPxPerM": 0.5,
+      "buildings": 58,
+      "roads": 2,
+      "paths": 30,
+      "sha256": "7a94792172519ab1a9fe970a7082be2b975d027cb3eae8707ebe1aaf6ea524cb",
+      "weightSha256": "8c1ad592eabff103c96f4030a32bee59d94340872535edcfe0a00619c1baf8b5"
+    },
+    "1_1": {
+      "file": "yards/s_1_1.png",
+      "weightFile": "yards/w_1_1.png",
+      "bytes": 11289,
+      "maskBytes": 9245,
+      "weightBytes": 2044,
+      "width": 1857,
+      "height": 2252,
+      "weightWidth": 464,
+      "weightHeight": 563,
+      "bounds": [
+        -3112.0,
+        -4800.0,
+        -2183.5,
+        -3674.0
+      ],
+      "sectorBounds": [
+        -3200.0,
+        -4800.0,
+        -1600.0,
+        -3200.0
+      ],
+      "texelDensityPxPerM": 2.0,
+      "weightDensityPxPerM": 0.5,
+      "buildings": 13,
+      "roads": 6,
+      "paths": 51,
+      "sha256": "ee044f35cad3f19f8d2d09e94cc5f93aa104f032c3e32af05f627b49b5bc24d0",
+      "weightSha256": "f97b5950157c78d33df9b2eba02dcf31c3f26d94cc2dbbfca8874b3a17225cda"
+    },
+    "1_2": {
+      "file": "yards/s_1_2.png",
+      "weightFile": "yards/w_1_2.png",
+      "bytes": 697643,
+      "maskBytes": 610679,
+      "weightBytes": 86964,
+      "width": 2992,
+      "height": 3133,
+      "weightWidth": 748,
+      "weightHeight": 783,
+      "bounds": [
+        -3096.0,
+        -3166.5,
+        -1600.0,
+        -1600.0
+      ],
+      "sectorBounds": [
+        -3200.0,
+        -3200.0,
+        -1600.0,
+        -1600.0
+      ],
+      "texelDensityPxPerM": 2.0,
+      "weightDensityPxPerM": 0.5,
+      "buildings": 1903,
+      "roads": 195,
+      "paths": 2275,
+      "sha256": "4bf4a10c19065c454d1cd9c7e50da67aa6c8fe883e9bd15ef3cecc9415d27e24",
+      "weightSha256": "9cbf4af17f670337118cf5fd9f157a69dd807932e22205d41e120ce3d2a24c5e"
+    },
+    "1_3": {
+      "file": "yards/s_1_3.png",
+      "weightFile": "yards/w_1_3.png",
+      "bytes": 876921,
+      "maskBytes": 767575,
+      "weightBytes": 109346,
+      "width": 3200,
+      "height": 3200,
+      "weightWidth": 800,
+      "weightHeight": 800,
+      "bounds": [
+        -3200.0,
+        -1600.0,
+        -1600.0,
+        0.0
+      ],
+      "sectorBounds": [
+        -3200.0,
+        -1600.0,
+        -1600.0,
+        0.0
+      ],
+      "texelDensityPxPerM": 2.0,
+      "weightDensityPxPerM": 0.5,
+      "buildings": 1689,
+      "roads": 128,
+      "paths": 1679,
+      "sha256": "df7288f182053d2e72034833d0fde53cf261d122189dceb04f39333592cc8a9c",
+      "weightSha256": "2a380f74b5f53c073ef652dad989fa652875316afa57283ad91356349b66adbe"
+    },
+    "1_4": {
+      "file": "yards/s_1_4.png",
+      "weightFile": "yards/w_1_4.png",
+      "bytes": 135626,
+      "maskBytes": 117027,
+      "weightBytes": 18599,
+      "width": 1201,
+      "height": 3059,
+      "weightWidth": 300,
+      "weightHeight": 765,
+      "bounds": [
+        -2200.5,
+        0.0,
+        -1600.0,
+        1529.5
+      ],
+      "sectorBounds": [
+        -3200.0,
+        0.0,
+        -1600.0,
+        1600.0
+      ],
+      "texelDensityPxPerM": 2.0,
+      "weightDensityPxPerM": 0.5,
+      "buildings": 284,
+      "roads": 53,
+      "paths": 325,
+      "sha256": "fb4e2304da4a51cd643996d015985e47d4d3c53bbfa40ed7e0d0497d3d15a9ee",
+      "weightSha256": "d92d8d5c123d421705e57a4e98c53779e5e6a3c30469e2b01318a665e0ccd0a2"
+    },
+    "1_5": {
+      "file": "yards/s_1_5.png",
+      "weightFile": "yards/w_1_5.png",
+      "bytes": 9865,
+      "maskBytes": 8379,
+      "weightBytes": 1486,
+      "width": 2965,
+      "height": 1345,
+      "weightWidth": 741,
+      "weightHeight": 336,
+      "bounds": [
+        -3109.5,
+        1811.0,
+        -1627.0,
+        2483.5
+      ],
+      "sectorBounds": [
+        -3200.0,
+        1600.0,
+        -1600.0,
+        3200.0
+      ],
+      "texelDensityPxPerM": 2.0,
+      "weightDensityPxPerM": 0.5,
+      "buildings": 11,
+      "roads": 8,
+      "paths": 6,
+      "sha256": "7595fdd96bb244ce171b4b2fbacd5bff6df6fea517de6d605a5a767ea7276dd7",
+      "weightSha256": "21a72ff51aef1c16806b057edc1e1f24561669dcc1120123c268b8361d4766ee"
+    },
+    "1_6": {
+      "file": "yards/s_1_6.png",
+      "weightFile": "yards/w_1_6.png",
+      "bytes": 7092,
+      "maskBytes": 5732,
+      "weightBytes": 1360,
+      "width": 1002,
+      "height": 2012,
+      "weightWidth": 250,
+      "weightHeight": 503,
+      "bounds": [
+        -2189.0,
+        3680.5,
+        -1688.0,
+        4686.5
+      ],
+      "sectorBounds": [
+        -3200.0,
+        3200.0,
+        -1600.0,
+        4800.0
+      ],
+      "texelDensityPxPerM": 2.0,
+      "weightDensityPxPerM": 0.5,
+      "buildings": 11,
+      "roads": 0,
+      "paths": 0,
+      "sha256": "3e699d94b5056d3479f84b1ac8e6dc15c1b5b0da31784a9c5c50177aa7275676",
+      "weightSha256": "87075c3cf31ebf45c6eddda19b0a24affe53b1ab194fe18c04ef0ff48ab339eb"
+    },
+    "1_7": {
+      "file": "yards/s_1_7.png",
+      "weightFile": "yards/w_1_7.png",
+      "bytes": 470,
+      "maskBytes": 321,
+      "weightBytes": 149,
+      "width": 34,
+      "height": 37,
+      "weightWidth": 8,
+      "weightHeight": 9,
+      "bounds": [
+        -2237.0,
+        5589.0,
+        -2220.0,
+        5607.5
+      ],
+      "sectorBounds": [
+        -3200.0,
+        4800.0,
+        -1600.0,
+        6400.0
+      ],
+      "texelDensityPxPerM": 2.0,
+      "weightDensityPxPerM": 0.5,
+      "buildings": 1,
+      "roads": 0,
+      "paths": 0,
+      "sha256": "9b112eedb70214d7abd858210a2c36f5ab3cca28baba3bc6b670ed911ec44c31",
+      "weightSha256": "ea10629e92fdd577bb30374b844066cd1263345cc47d78c0d98bc4ece02de8c8"
+    },
+    "2_0": {
+      "file": "yards/s_2_0.png",
+      "weightFile": "yards/w_2_0.png",
+      "bytes": 55904,
+      "maskBytes": 46906,
+      "weightBytes": 8998,
+      "width": 3166,
+      "height": 3123,
+      "weightWidth": 792,
+      "weightHeight": 781,
+      "bounds": [
+        -1600.0,
+        -6361.5,
+        -17.0,
+        -4800.0
+      ],
+      "sectorBounds": [
+        -1600.0,
+        -6400.0,
+        0.0,
+        -4800.0
+      ],
+      "texelDensityPxPerM": 2.0,
+      "weightDensityPxPerM": 0.5,
+      "buildings": 80,
+      "roads": 16,
+      "paths": 135,
+      "sha256": "af94c0ba5269a0567a46b64fd165d44eb618bd711ca681cfc59390852ab733c0",
+      "weightSha256": "ed58cb44309af3e08d1d60d438a61ab856e09b7fd07a51143f97a31c85ddadc1"
+    },
+    "2_1": {
+      "file": "yards/s_2_1.png",
+      "weightFile": "yards/w_2_1.png",
+      "bytes": 164471,
+      "maskBytes": 142775,
+      "weightBytes": 21696,
+      "width": 1002,
+      "height": 3200,
+      "weightWidth": 250,
+      "weightHeight": 800,
+      "bounds": [
+        -501.0,
+        -4800.0,
+        0.0,
+        -3200.0
+      ],
+      "sectorBounds": [
+        -1600.0,
+        -4800.0,
+        0.0,
+        -3200.0
+      ],
+      "texelDensityPxPerM": 2.0,
+      "weightDensityPxPerM": 0.5,
+      "buildings": 411,
+      "roads": 35,
+      "paths": 565,
+      "sha256": "5faf45ec6a1f57c81c045d3a7bc6b8bc04ddda953da2ad6b116e2f6d1299cc86",
+      "weightSha256": "a3abc04413cfc2a574cb63e04e51c038a6ae13741691253892f40d499d955fa7"
+    },
+    "2_2": {
+      "file": "yards/s_2_2.png",
+      "weightFile": "yards/w_2_2.png",
+      "bytes": 1882912,
+      "maskBytes": 1705681,
+      "weightBytes": 177231,
+      "width": 3200,
+      "height": 3200,
+      "weightWidth": 800,
+      "weightHeight": 800,
+      "bounds": [
+        -1600.0,
+        -3200.0,
+        0.0,
+        -1600.0
+      ],
+      "sectorBounds": [
+        -1600.0,
+        -3200.0,
+        0.0,
+        -1600.0
+      ],
+      "texelDensityPxPerM": 2.0,
+      "weightDensityPxPerM": 0.5,
+      "buildings": 6522,
+      "roads": 206,
+      "paths": 7286,
+      "sha256": "5b2ee05d7076f879bf21c5f9d1a1110bddc0ced339a778b4b63ae0c81add2858",
+      "weightSha256": "3cf90c3538a7d1be94b421535e77b09570aa3f74ad1514819598daaafd8a2a41"
+    },
+    "2_3": {
+      "file": "yards/s_2_3.png",
+      "weightFile": "yards/w_2_3.png",
+      "bytes": 1632715,
+      "maskBytes": 1465479,
+      "weightBytes": 167236,
+      "width": 3200,
+      "height": 3200,
+      "weightWidth": 800,
+      "weightHeight": 800,
+      "bounds": [
+        -1600.0,
+        -1600.0,
+        0.0,
+        0.0
+      ],
+      "sectorBounds": [
+        -1600.0,
+        -1600.0,
+        0.0,
+        0.0
+      ],
+      "texelDensityPxPerM": 2.0,
+      "weightDensityPxPerM": 0.5,
+      "buildings": 4571,
+      "roads": 252,
+      "paths": 5103,
+      "sha256": "915adde115d31bbb5aa544fc62f0d57d1aae404c9b0d877d018b4dda21b7eae4",
+      "weightSha256": "eb9b8ec2b0df92f8ecd570f9171e7ec7080e48ea94985b2872f728dac32e2c96"
+    },
+    "2_4": {
+      "file": "yards/s_2_4.png",
+      "weightFile": "yards/w_2_4.png",
+      "bytes": 421601,
+      "maskBytes": 365439,
+      "weightBytes": 56162,
+      "width": 3200,
+      "height": 3200,
+      "weightWidth": 800,
+      "weightHeight": 800,
+      "bounds": [
+        -1600.0,
+        0.0,
+        0.0,
+        1600.0
+      ],
+      "sectorBounds": [
+        -1600.0,
+        0.0,
+        0.0,
+        1600.0
+      ],
+      "texelDensityPxPerM": 2.0,
+      "weightDensityPxPerM": 0.5,
+      "buildings": 875,
+      "roads": 89,
+      "paths": 885,
+      "sha256": "451e522933a2e41394b1209fc696438a06af9d952aecb52a81053390c5140e68",
+      "weightSha256": "5e78c5c5ac9bd659504855f34cef2fa1a55cabe029b6f3b0b70826b99700f262"
+    },
+    "2_5": {
+      "file": "yards/s_2_5.png",
+      "weightFile": "yards/w_2_5.png",
+      "bytes": 72208,
+      "maskBytes": 61511,
+      "weightBytes": 10697,
+      "width": 3094,
+      "height": 2080,
+      "weightWidth": 774,
+      "weightHeight": 520,
+      "bounds": [
+        -1547.0,
+        1600.0,
+        0.0,
+        2640.0
+      ],
+      "sectorBounds": [
+        -1600.0,
+        1600.0,
+        0.0,
+        3200.0
+      ],
+      "texelDensityPxPerM": 2.0,
+      "weightDensityPxPerM": 0.5,
+      "buildings": 119,
+      "roads": 38,
+      "paths": 140,
+      "sha256": "274badf15f06cab90a4d976e47e6bacd9ee912fd6c412ded7d96d2d3858baebe",
+      "weightSha256": "c55a2ae20b8a194e90ecd6427faf742ebaab77bcf8bbd0766822562a78a54e13"
+    },
+    "2_6": {
+      "file": "yards/s_2_6.png",
+      "weightFile": "yards/w_2_6.png",
+      "bytes": 64820,
+      "maskBytes": 55652,
+      "weightBytes": 9168,
+      "width": 1142,
+      "height": 2204,
+      "weightWidth": 286,
+      "weightHeight": 551,
+      "bounds": [
+        -571.0,
+        3698.0,
+        0.0,
+        4800.0
+      ],
+      "sectorBounds": [
+        -1600.0,
+        3200.0,
+        0.0,
+        4800.0
+      ],
+      "texelDensityPxPerM": 2.0,
+      "weightDensityPxPerM": 0.5,
+      "buildings": 120,
+      "roads": 16,
+      "paths": 153,
+      "sha256": "d3b109f514a20f36b3e36e894b5e34e6da460129e1b6b79b49ebded69614ded6",
+      "weightSha256": "f50ce08a401c58ae4360e693933b4f31d2afa690c9bc6a663794915d4fbfd8de"
+    },
+    "2_7": {
+      "file": "yards/s_2_7.png",
+      "weightFile": "yards/w_2_7.png",
+      "bytes": 272817,
+      "maskBytes": 236012,
+      "weightBytes": 36805,
+      "width": 1298,
+      "height": 3200,
+      "weightWidth": 324,
+      "weightHeight": 800,
+      "bounds": [
+        -649.0,
+        4800.0,
+        0.0,
+        6400.0
+      ],
+      "sectorBounds": [
+        -1600.0,
+        4800.0,
+        0.0,
+        6400.0
+      ],
+      "texelDensityPxPerM": 2.0,
+      "weightDensityPxPerM": 0.5,
+      "buildings": 632,
+      "roads": 4,
+      "paths": 260,
+      "sha256": "4fe1cfe8eb78ee6cffcf80afc47552e8e3b888bd90a9fa26daea22d849ce90f6",
+      "weightSha256": "0b4553be1d29380c1537a018c9a6355ba3a9301a41c518cd3b3feb9dfc04190d"
+    },
+    "3_0": {
+      "file": "yards/s_3_0.png",
+      "weightFile": "yards/w_3_0.png",
+      "bytes": 42803,
+      "maskBytes": 35779,
+      "weightBytes": 7024,
+      "width": 1912,
+      "height": 1630,
+      "weightWidth": 478,
+      "weightHeight": 408,
+      "bounds": [
+        310.5,
+        -5905.5,
+        1266.5,
+        -5090.5
+      ],
+      "sectorBounds": [
+        0.0,
+        -6400.0,
+        1600.0,
+        -4800.0
+      ],
+      "texelDensityPxPerM": 2.0,
+      "weightDensityPxPerM": 0.5,
+      "buildings": 52,
+      "roads": 12,
+      "paths": 88,
+      "sha256": "6d789d482ea3d82bd9329eb6eab2dbabf4517bab63d4f8f6c2be5b6418c07274",
+      "weightSha256": "eaf92872e9a5bd6235ada5bca44a8f1d3938e6fa6a8fce2db6b491fc11d3f045"
+    },
+    "3_1": {
+      "file": "yards/s_3_1.png",
+      "weightFile": "yards/w_3_1.png",
+      "bytes": 80910,
+      "maskBytes": 67777,
+      "weightBytes": 13133,
+      "width": 3143,
+      "height": 3098,
+      "weightWidth": 786,
+      "weightHeight": 774,
+      "bounds": [
+        0.0,
+        -4749.0,
+        1571.5,
+        -3200.0
+      ],
+      "sectorBounds": [
+        0.0,
+        -4800.0,
+        1600.0,
+        -3200.0
+      ],
+      "texelDensityPxPerM": 2.0,
+      "weightDensityPxPerM": 0.5,
+      "buildings": 118,
+      "roads": 45,
+      "paths": 269,
+      "sha256": "597e45461986ca19ebb0ff1973120058e7800bb6bff23c28adb31210fdeae390",
+      "weightSha256": "072b921dda187c6e8fcccd66ed5ae50265014beb1a530312cff85b0a7e484f04"
+    },
+    "3_2": {
+      "file": "yards/s_3_2.png",
+      "weightFile": "yards/w_3_2.png",
+      "bytes": 871727,
+      "maskBytes": 778207,
+      "weightBytes": 93520,
+      "width": 3008,
+      "height": 3200,
+      "weightWidth": 752,
+      "weightHeight": 800,
+      "bounds": [
+        0.0,
+        -3200.0,
+        1504.0,
+        -1600.0
+      ],
+      "sectorBounds": [
+        0.0,
+        -3200.0,
+        1600.0,
+        -1600.0
+      ],
+      "texelDensityPxPerM": 2.0,
+      "weightDensityPxPerM": 0.5,
+      "buildings": 2312,
+      "roads": 167,
+      "paths": 3003,
+      "sha256": "2ef9a43e325634bab16861764265daade7053bf08b2ea739a471230b3354b439",
+      "weightSha256": "7c4ba051c2b4d08f00e9162c85def96c0a0f63f8f3719357cda316255b5b40f5"
+    },
+    "3_3": {
+      "file": "yards/s_3_3.png",
+      "weightFile": "yards/w_3_3.png",
+      "bytes": 846236,
+      "maskBytes": 752213,
+      "weightBytes": 94023,
+      "width": 2733,
+      "height": 3092,
+      "weightWidth": 683,
+      "weightHeight": 773,
+      "bounds": [
+        0.0,
+        -1600.0,
+        1366.5,
+        -54.0
+      ],
+      "sectorBounds": [
+        0.0,
+        -1600.0,
+        1600.0,
+        0.0
+      ],
+      "texelDensityPxPerM": 2.0,
+      "weightDensityPxPerM": 0.5,
+      "buildings": 1873,
+      "roads": 162,
+      "paths": 1996,
+      "sha256": "4e99882cff7e81dd1e5a99f6c63f2d543ccc7df54e18b8b99a1e4b632d3a5a0d",
+      "weightSha256": "c676c6231ff61548cfc725e2959abe77a1dca82439a4bdbed322b9fbc0b083b0"
+    },
+    "3_4": {
+      "file": "yards/s_3_4.png",
+      "weightFile": "yards/w_3_4.png",
+      "bytes": 98373,
+      "maskBytes": 84291,
+      "weightBytes": 14082,
+      "width": 3200,
+      "height": 2328,
+      "weightWidth": 800,
+      "weightHeight": 582,
+      "bounds": [
+        0.0,
+        436.0,
+        1600.0,
+        1600.0
+      ],
+      "sectorBounds": [
+        0.0,
+        0.0,
+        1600.0,
+        1600.0
+      ],
+      "texelDensityPxPerM": 2.0,
+      "weightDensityPxPerM": 0.5,
+      "buildings": 140,
+      "roads": 40,
+      "paths": 58,
+      "sha256": "7aa3391bb769be8ebe82e16251df1e4d16574a96e3540ee31570d0f603376fc3",
+      "weightSha256": "28905de6839b1e475d8b3400ebc11867db09a22de4b52e03a1babb12aa7417a7"
+    },
+    "3_5": {
+      "file": "yards/s_3_5.png",
+      "weightFile": "yards/w_3_5.png",
+      "bytes": 243631,
+      "maskBytes": 210256,
+      "weightBytes": 33375,
+      "width": 2788,
+      "height": 3200,
+      "weightWidth": 697,
+      "weightHeight": 800,
+      "bounds": [
+        0.0,
+        1600.0,
+        1394.0,
+        3200.0
+      ],
+      "sectorBounds": [
+        0.0,
+        1600.0,
+        1600.0,
+        3200.0
+      ],
+      "texelDensityPxPerM": 2.0,
+      "weightDensityPxPerM": 0.5,
+      "buildings": 423,
+      "roads": 32,
+      "paths": 280,
+      "sha256": "48e6f1843494d6313b4b63e897aafd9596b673c88fffa6d4a774c3a65879c4e1",
+      "weightSha256": "074fee28b0f08857a9c81717f283f6a06aaec58fd85b504a5c668cac9771ef05"
+    },
+    "3_6": {
+      "file": "yards/s_3_6.png",
+      "weightFile": "yards/w_3_6.png",
+      "bytes": 229751,
+      "maskBytes": 200764,
+      "weightBytes": 28987,
+      "width": 1256,
+      "height": 3200,
+      "weightWidth": 314,
+      "weightHeight": 800,
+      "bounds": [
+        0.0,
+        3200.0,
+        628.0,
+        4800.0
+      ],
+      "sectorBounds": [
+        0.0,
+        3200.0,
+        1600.0,
+        4800.0
+      ],
+      "texelDensityPxPerM": 2.0,
+      "weightDensityPxPerM": 0.5,
+      "buildings": 475,
+      "roads": 14,
+      "paths": 226,
+      "sha256": "c852bb909527a140444056e2da76d91ce39907e31f7e3922e487e14261202c66",
+      "weightSha256": "7f64398eb101a95ce8a91e857e36675fa418cfe593f54d8bb60b63876c8f4375"
+    },
+    "3_7": {
+      "file": "yards/s_3_7.png",
+      "weightFile": "yards/w_3_7.png",
+      "bytes": 1867,
+      "maskBytes": 1490,
+      "weightBytes": 377,
+      "width": 67,
+      "height": 177,
+      "weightWidth": 17,
+      "weightHeight": 44,
+      "bounds": [
+        0.0,
+        4800.0,
+        33.5,
+        4888.5
+      ],
+      "sectorBounds": [
+        0.0,
+        4800.0,
+        1600.0,
+        6400.0
+      ],
+      "texelDensityPxPerM": 2.0,
+      "weightDensityPxPerM": 0.5,
+      "buildings": 4,
+      "roads": 1,
+      "paths": 30,
+      "sha256": "b88dd1d7f2b837622b971e513eacf6ad44cf60a5083ffd4fe0e13d39f0324874",
+      "weightSha256": "285610829a7752b11b42ad579f1ac4475c309d106699bc822500621937e85b6c"
+    },
+    "4_0": {
+      "file": "yards/s_4_0.png",
+      "weightFile": "yards/w_4_0.png",
+      "bytes": 6456,
+      "maskBytes": 5237,
+      "weightBytes": 1219,
+      "width": 838,
+      "height": 933,
+      "weightWidth": 210,
+      "weightHeight": 233,
+      "bounds": [
+        1865.0,
+        -5266.5,
+        2284.0,
+        -4800.0
+      ],
+      "sectorBounds": [
+        1600.0,
+        -6400.0,
+        3200.0,
+        -4800.0
+      ],
+      "texelDensityPxPerM": 2.0,
+      "weightDensityPxPerM": 0.5,
+      "buildings": 8,
+      "roads": 3,
+      "paths": 2,
+      "sha256": "8f8d61c3deea6809982a430ee1a66e178c6854bfd884dc0bbb20631c2a45288b",
+      "weightSha256": "d58ccb8aac3562f9ce5a30865858d9c1c56a8d889b97e08ce1c5d8dddcf94f8f"
+    },
+    "4_1": {
+      "file": "yards/s_4_1.png",
+      "weightFile": "yards/w_4_1.png",
+      "bytes": 23194,
+      "maskBytes": 19999,
+      "weightBytes": 3195,
+      "width": 1016,
+      "height": 924,
+      "weightWidth": 254,
+      "weightHeight": 231,
+      "bounds": [
+        1995.0,
+        -3662.0,
+        2503.0,
+        -3200.0
+      ],
+      "sectorBounds": [
+        1600.0,
+        -4800.0,
+        3200.0,
+        -3200.0
+      ],
+      "texelDensityPxPerM": 2.0,
+      "weightDensityPxPerM": 0.5,
+      "buildings": 8,
+      "roads": 11,
+      "paths": 19,
+      "sha256": "25cdec9af349c8015b8d001c97567d7e653f82b56134387ab376fbcce99e6664",
+      "weightSha256": "441b798253e7309302aba42d1bb0946ac31b489a18aa68685b4c20ad46dc7e27"
+    },
+    "4_2": {
+      "file": "yards/s_4_2.png",
+      "weightFile": "yards/w_4_2.png",
+      "bytes": 211323,
+      "maskBytes": 181079,
+      "weightBytes": 30244,
+      "width": 3009,
+      "height": 3200,
+      "weightWidth": 752,
+      "weightHeight": 800,
+      "bounds": [
+        1685.5,
+        -3200.0,
+        3190.0,
+        -1600.0
+      ],
+      "sectorBounds": [
+        1600.0,
+        -3200.0,
+        3200.0,
+        -1600.0
+      ],
+      "texelDensityPxPerM": 2.0,
+      "weightDensityPxPerM": 0.5,
+      "buildings": 236,
+      "roads": 44,
+      "paths": 165,
+      "sha256": "6e310dc2775bb6ced5d3e8c761802b85645087c4e4f84c2b73dcf990e01d84a0",
+      "weightSha256": "59317fca8bb013499639a7b40b37a054856919506653eca4bb8aae9668afa2e0"
+    },
+    "4_3": {
+      "file": "yards/s_4_3.png",
+      "weightFile": "yards/w_4_3.png",
+      "bytes": 184308,
+      "maskBytes": 158348,
+      "weightBytes": 25960,
+      "width": 1980,
+      "height": 3200,
+      "weightWidth": 495,
+      "weightHeight": 800,
+      "bounds": [
+        1919.5,
+        -1600.0,
+        2909.5,
+        0.0
+      ],
+      "sectorBounds": [
+        1600.0,
+        -1600.0,
+        3200.0,
+        0.0
+      ],
+      "texelDensityPxPerM": 2.0,
+      "weightDensityPxPerM": 0.5,
+      "buildings": 331,
+      "roads": 8,
+      "paths": 116,
+      "sha256": "0e35d901c87b737a8bb9d158adfa90626543ae090fa6f9bac03f666f44a92b6d",
+      "weightSha256": "125277b73b32eece3bda18f8e43c32b085d8684b0af1c762ab03a74c6afe9f78"
+    },
+    "4_4": {
+      "file": "yards/s_4_4.png",
+      "weightFile": "yards/w_4_4.png",
+      "bytes": 33549,
+      "maskBytes": 29002,
+      "weightBytes": 4547,
+      "width": 738,
+      "height": 2080,
+      "weightWidth": 184,
+      "weightHeight": 520,
+      "bounds": [
+        1600.0,
+        0.0,
+        1969.0,
+        1040.0
+      ],
+      "sectorBounds": [
+        1600.0,
+        0.0,
+        3200.0,
+        1600.0
+      ],
+      "texelDensityPxPerM": 2.0,
+      "weightDensityPxPerM": 0.5,
+      "buildings": 43,
+      "roads": 2,
+      "paths": 15,
+      "sha256": "767b7b05e830ddb3c5aed3d7f074f81ff4b0e75f7577de8f11f7a9d6619a9b1b",
+      "weightSha256": "fb9d8fbb529de78288c0eb0e4351215020f68927249841a59ae865ec0c84a90e"
+    },
+    "5_0": {
+      "file": "yards/s_5_0.png",
+      "weightFile": "yards/w_5_0.png",
+      "bytes": 2814,
+      "maskBytes": 2165,
+      "weightBytes": 649,
+      "width": 465,
+      "height": 343,
+      "weightWidth": 116,
+      "weightHeight": 86,
+      "bounds": [
+        4525.0,
+        -5851.0,
+        4757.5,
+        -5679.5
+      ],
+      "sectorBounds": [
+        3200.0,
+        -6400.0,
+        4800.0,
+        -4800.0
+      ],
+      "texelDensityPxPerM": 2.0,
+      "weightDensityPxPerM": 0.5,
+      "buildings": 5,
+      "roads": 6,
+      "paths": 2,
+      "sha256": "b8c77bd52becf1ce578dd4144bdda10494217f2738dee8d5d94bb934412c92a4",
+      "weightSha256": "9383e9797dbcf65fdb7eb6d21ca809aecb4f63409ac508a19848cf97317b8b9e"
+    },
+    "5_1": {
+      "file": "yards/s_5_1.png",
+      "weightFile": "yards/w_5_1.png",
+      "bytes": 58041,
+      "maskBytes": 49123,
+      "weightBytes": 8918,
+      "width": 2347,
+      "height": 1883,
+      "weightWidth": 587,
+      "weightHeight": 471,
+      "bounds": [
+        3253.5,
+        -4532.0,
+        4427.0,
+        -3590.5
+      ],
+      "sectorBounds": [
+        3200.0,
+        -4800.0,
+        4800.0,
+        -3200.0
+      ],
+      "texelDensityPxPerM": 2.0,
+      "weightDensityPxPerM": 0.5,
+      "buildings": 58,
+      "roads": 8,
+      "paths": 27,
+      "sha256": "fa5a9939ce6ae2512beba1e1f5ee3fe30ce457d67569a602cd892814fe5d2416",
+      "weightSha256": "e6810d09866155286c2ed5ddf32569aedfc663c03bec53afb669e63fbbc67b0e"
+    },
+    "5_2": {
+      "file": "yards/s_5_2.png",
+      "weightFile": "yards/w_5_2.png",
+      "bytes": 2338,
+      "maskBytes": 1818,
+      "weightBytes": 520,
+      "width": 213,
+      "height": 511,
+      "weightWidth": 53,
+      "weightHeight": 128,
+      "bounds": [
+        3207.0,
+        -2870.5,
+        3313.5,
+        -2615.0
+      ],
+      "sectorBounds": [
+        3200.0,
+        -3200.0,
+        4800.0,
+        -1600.0
+      ],
+      "texelDensityPxPerM": 2.0,
+      "weightDensityPxPerM": 0.5,
+      "buildings": 3,
+      "roads": 0,
+      "paths": 0,
+      "sha256": "156b5843063e00d237e2a82416bd47c1f2ad9bd45d1f16bc0f57adb4aeb4984e",
+      "weightSha256": "7a49ed74e4ca098a27e0694bd2c7abba3638fc29311266b99af013e7f1a9339b"
+    },
+    "6_0": {
+      "file": "yards/s_6_0.png",
+      "weightFile": "yards/w_6_0.png",
+      "bytes": 5474,
+      "maskBytes": 4522,
+      "weightBytes": 952,
+      "width": 202,
+      "height": 174,
+      "weightWidth": 50,
+      "weightHeight": 44,
+      "bounds": [
+        5321.5,
+        -5994.0,
+        5422.5,
+        -5907.0
+      ],
+      "sectorBounds": [
+        4800.0,
+        -6400.0,
+        6400.0,
+        -4800.0
+      ],
+      "texelDensityPxPerM": 2.0,
+      "weightDensityPxPerM": 0.5,
+      "buildings": 6,
+      "roads": 3,
+      "paths": 6,
+      "sha256": "8890e96828c3245d1e1bca08bf8a8193be2e6332ee9143bb2b0fbdaed865c9fd",
+      "weightSha256": "a385c20f9e2231ea26fbf9493aae704bd10b34cecf73cb18c4d239bdd9ab9c5f"
+    }
+  },
+  "totals": {
+    "sectors": 40,
+    "bytes": 9859595,
+    "maskBytes": 8700709,
+    "weightBytes": 1158886,
+    "pixels": 204274153,
+    "weightPixels": 12765826,
+    "maxSectorBytes": 1882912,
+    "maxSectorKey": "2_2",
+    "gpuBytesAt1BytePerPixel": 217039979
+  }
+}

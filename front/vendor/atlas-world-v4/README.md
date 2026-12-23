@@ -8,50 +8,84 @@ verify the same-site package from this tree alone.
 ## Layout
 
 - `PIN.json` — schema `atlas-world-v4-source/1`; names the active `version`
-  (`607ab081556fd380c82916ea`), provenance, file count/bytes and the
-  SHA-256 + byte length of every file.
-- `<version>/runtime/` — the 13 combined runtime source modules read by
-  `build.mjs` (transformed into `runtime.mjs`, `locations.mjs` and the worker /
-  layer modules). These carry the 18 Dec W2 renderer fixes: `worker.mjs` /
+  (`cf803fd6879a5786f1322fed`), provenance, file count/bytes (674 files /
+  77,610,650 bytes) and the SHA-256 + byte length of every file. The pin
+  SHA-256 is `af7e2c454afdf4d838b9e6cd0e9a9f9299938286deb342b1754aca4852eeebeb`.
+- `<version>/runtime/` — the 13 combined runtime source modules (copied unchanged
+  from the previous source tree, `607ab081556fd380c82916ea`) read by `build.mjs`
+  and transformed into `runtime.mjs`, `locations.mjs` and the worker / layer
+  modules. These carry the 18 Dec W2 renderer fixes: `worker.mjs` /
   `main.mjs` distinguish actual tile wire transfer (`bytesFetchedTiles` from
   Content-Length, or the manifest tile size when a transparently decoded
   response exposes no length) from response body (`bytesFetchedTileBodies`) and
-  post-gunzip (`bytesDecodedTiles`) bytes, with request/retry counters; the
-  original copy is recorded under `PIN.json.provenance.patches`.
-  W3 (18 Dec 2026) also extends `main.mjs` through `build.mjs` transforms and adds the
-  opening flight/controller/projection helpers to `locations.mjs`: finite 15.6 s ground-led
-  opening (approach, close pass orbit, climb-out), pose+velocity redirects, pin rise,
-  hidden-tab zero-frame guards, scenery gate/hold, reduced-motion snap, stale-response
-  revision guard and skip/replay hooks. 21 Dec 2026 Riviera Maya rooftop lead-review
-  revision: every flat roof carries a raised parapet lip (24,288 building perimeters +
-  940 stepped upper volumes; roof-derived darker top band, base roof paint unchanged) and
-  `runtime/roof/*` is roof-kit 1.2.0 (build `f7411e5cf5587d7e`; city version
-  `1b5e30d4a519ee2ccfd88d26`): grouped access box + 1-2 tinacos in one corner on most roofs
-  (15,823 boxes, 13,779 with tinaco(s), 21,649 tinacos total), composed condo pool-deck
-  roofs (4,381 condos, 4,412 decorative pools, 88.6% full pool+loungers+shade+planters),
-  house terraces (~32% of houses: 6,167; 4,342 with malla/pergola + planters + 2 loungers),
-  thatched palapa roofs (251) and beach palapa umbrellas on the rendered vector-coast sand
-  strip (169), 87,486 instances, claim text unchanged. Beach/hotel classification and beach
-  umbrella placement use `city/work/ocean.json`, the same vector coastline that builds the
-  rendered sea mesh, so props sit on the visible sand strip. Package `d3e367077074`
-  (137 files, 40,194,942 raw / 39,012,241 gzip bytes) is built from this tree; pin SHA-256
-  `754d22a84dd91d9b4c73e25d2a430cbea10d18092e92f2515ac77666e9c44365`.
-- `<version>/assets/` — the Tulum-only asset subset packaged with the native
-  component: `sectors.json`, `sea.json`, `roof/roofs.json`, `shared/`
-  (`kit.bin`, `coast-field.webp`, `textures/leaves.webp`), 56 `tiles/`,
-  57 `fallback/` files and 2 `assets/sky/` WebP files.
+  post-gunzip (`bytesDecodedTiles`) bytes, with request/retry counters.
+  W3 (18 Dec 2026) extends `main.mjs` through `build.mjs` transforms and adds the
+  opening flight/controller/projection helpers to `locations.mjs`. 21 Dec 2026
+  Riviera Maya rooftop lead-review revision: every flat roof carries a raised
+  parapet lip and `runtime/roof/*` is roof-kit 1.2.0 (build `f7411e5cf5587d7e`;
+  city version `1b5e30d4a519ee2ccfd88d26`): grouped corner service box + tinacos,
+  composed condo pool-deck roofs, house terraces, thatched palapa roofs and beach
+  palapa umbrellas (87,486 instances).
+  **2026-12-23 Tulum city realism layers:** build.mjs applies exact
+  `replaceOnce` transforms on the feat/first-light runtime and base code files
+  (anchors fail loudly if missing): sector-layer hook v2 install, per-sector
+  attach/update/detach calls and the core-yield render tick; conditions, facade,
+  canopy, roof-clutter, yards, coast, people and parked-vehicle layer hooks;
+  city zone-profile traffic mix + per-instance far-LOD in `land-traffic.mjs`;
+  and `WATER_Y = -0.75` plus two validated Playa Pescadores nearshore loops and
+  boats in `marine-life.mjs`. Built runtime files are never copied into this
+  source tree.
+- `<version>/assets/` — the Tulum-only base asset subset (`sectors.json`,
+  `sea.json`, `roof/roofs.json`, `shared/kit.bin`,
+  `shared/coast-field.webp`, `shared/textures/leaves.webp`, 56 `tiles/`,
+  57 `fallback/`, 2 `assets/sky/` WebPs) plus the generated city realism layer
+  inputs produced by `tools/block.mjs` city stages:
+  - `architecture/`, `frontages/`, `people/`, `roofs/`, `vehicles/`,
+    `streets/`, `yards/`, `canopy/`, `coast/` — per-layer module(s),
+    `manifest.json` and per-sector `.bin`/`.png` data (including
+    `vehicles/kit.mjs`, `yards/yards-decode-worker.mjs`); no `INFERRED.md`
+    evidence files.
+  - `sector-layers.mjs` (shared sector hook with core-yield gating),
+    `streets-layer.mjs`, `conditions.json` (fixture weather/sea state; the
+    runtime also embeds it through a build transform), `shared/zones.json` and
+    `shared/zones.png`.
+
+Package `2e4cea807ba7` (677 files, 78,475,038 raw / 76,618,875 gzip bytes) is
+built from this tree. The generated package
+(`front/public/_front/atlas-world-v4/<hash>/`) stays git-ignored by
+`front/.gitignore`; nothing under `front/vendor/` is copied into `dist/` except
+through that generated package.
 
 Three.js is **not** duplicated here: the build reads
 `front/vendor/three-0.180.0/build/three.module.min.js` and
 `three.core.min.js` against that pin's own `PIN.json` (`front/vendor/three-0.180.0/PIN.json`).
-The generated package (`front/public/_front/atlas-world-v4/<hash>/`) stays
-git-ignored by `front/.gitignore`; nothing under `front/vendor/` is copied into
-`dist/` except through that generated package.
+
+## Credits and attribution
+
+Where the front shows world credits (map/workspace/footer/method copy), it names:
+
+- **Street-level appearance** (finishes, façade detail, planting and colour
+  distributions): **Mapillary contributors, CC BY-SA 4.0, adapted — changes
+  were made.**
+- **Ground cover and vegetation index:** ESA WorldCover 10 m 2021 (CC BY 4.0)
+  and Sentinel-2 L2A, **containing modified Copernicus Sentinel data processed
+  by ESA**.
+- **Weather and sea state:** **Weather data by Open-Meteo.com (CC BY 4.0).**
+- **Map and places:** OpenStreetMap contributors (**ODbL**), Overture Maps
+  Foundation (CDLA-Permissive-2.0; Google Open Buildings CC BY 4.0, Microsoft ML
+  Buildings ODbL), Foursquare Open Source Places (Apache-2.0), Google Open
+  Buildings 2.5D Temporal and GHSL (CC BY 4.0), Protomaps basemap.
+- **Canopy trees:** High Resolution Canopy Height Maps by WRI and Meta
+  (CC BY 4.0); source imagery for CHM © 2016 Maxar.
+- **Roof palette:** Fuente: INEGI, Ortoimágenes con 20 cm de resolución del
+  proyecto Mapa topográfico en la península de Yucatán (edición 2024);
+  transformación no realizada por INEGI.
 
 Excluded from this source tree (dashboard/standalone only): frozen
 `snapshot.json`, standalone `index.html`, `media/`, `assets/fonts/`,
-`evidence/`, `tools/`, `work/`, `offline/` and duplicate `runtime/assets/sky/`
-copies. No secrets or evidence are stored here.
+`poses/`, `INFERRED.md` evidence files, `evidence/`, `tools/`, `work/`,
+`offline/` and duplicate `runtime/assets/sky/` copies. No secrets or evidence
+are stored here.
 
 ## Scope
 
@@ -70,8 +104,9 @@ node scripts/atlas-world-v4/build.mjs            # deterministic regenerate
 ```
 
 `build.mjs` refuses to run if any file listed in `PIN.json` is missing, extra
-or byte-mismatched, if the Three.js pin files do not match their pin, or if the
-generated package/manifest/report differs from the deterministic rebuild.
+or byte-mismatched, if the Three.js pin files do not match their pin, if any
+source transform anchor is missing or ambiguous, or if the generated
+package/manifest/report differs from the deterministic rebuild.
 
 To update the source for a new V4 build, copy the required runtime modules and
 asset subset from the local V4 experiment tree into a new

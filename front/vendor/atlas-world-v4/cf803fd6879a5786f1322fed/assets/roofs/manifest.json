@@ -1,0 +1,2921 @@
+{
+  "schema": "atlas-roofs-layer/3",
+  "mode": "city",
+  "generator": "tools/roofs.mjs",
+  "coordinateFrame": {
+    "originLonLat": [
+      -87.458228,
+      20.193837
+    ],
+    "mPerDeg": {
+      "m_lon": 104518.385,
+      "m_lat": 110706.706
+    },
+    "sectorM": 1600,
+    "cellM": 200,
+    "axes": {
+      "x": "east",
+      "y": "up",
+      "z": "south"
+    }
+  },
+  "zones": {
+    "schema": "atlas-v4-city-zones/2",
+    "bounds": [
+      -5250,
+      -6800,
+      5850,
+      6800
+    ],
+    "cellM": 50,
+    "profiles": [
+      "centro",
+      "residential",
+      "frontier",
+      "coast",
+      "condo"
+    ]
+  },
+  "sectors": {
+    "0_0": {
+      "file": "s_0_0.bin",
+      "bytes": 3517,
+      "gzipBytes": 2740,
+      "cells": 20,
+      "bounds": [
+        -4800,
+        -6400,
+        -3200,
+        -4800
+      ],
+      "counts": {
+        "items": {
+          "tank": 10,
+          "ac": 17,
+          "solarWater": 2,
+          "solarPV": 4,
+          "bulkhead": 6,
+          "agave": 14,
+          "croton": 15,
+          "cactus": 19,
+          "planterRun": 23,
+          "vineSpill": 3,
+          "pot": 64,
+          "palmPlant": 10,
+          "fern": 12,
+          "broadLeaf": 19,
+          "bougainvillea": 10,
+          "gas": 5,
+          "terraceSet": 1,
+          "pergolaVine": 2
+        },
+        "pairs": 64,
+        "kitAdds": {},
+        "removePools": {
+          "pool:plunge": 2,
+          "pool:round": 2
+        },
+        "removeConflicts": {
+          "lounger:deck": 2,
+          "malla3:sand": 1,
+          "planter:long": 2,
+          "malla3:ivory": 2,
+          "service:box": 2,
+          "tinaco:roof:dark": 1,
+          "tinaco:roof:beige": 2
+        }
+      },
+      "triangles": 5292,
+      "scaleStep": 0.017450980392156864,
+      "tintCount": 38
+    },
+    "1_0": {
+      "file": "s_1_0.bin",
+      "bytes": 3170,
+      "gzipBytes": 2549,
+      "cells": 8,
+      "bounds": [
+        -3200,
+        -6400,
+        -1600,
+        -4800
+      ],
+      "counts": {
+        "items": {
+          "tank": 8,
+          "gas": 6,
+          "ac": 11,
+          "palmPlant": 16,
+          "broadLeaf": 18,
+          "agave": 22,
+          "fern": 14,
+          "croton": 14,
+          "bougainvillea": 9,
+          "planterRun": 25,
+          "vineSpill": 5,
+          "pot": 57,
+          "cactus": 17,
+          "solarWater": 1,
+          "solarPV": 1
+        },
+        "pairs": 57,
+        "kitAdds": {},
+        "removePools": {
+          "pool:round": 4,
+          "pool:lap": 1
+        },
+        "removeConflicts": {
+          "palapa": 3,
+          "lounger:deck": 2,
+          "planter:long": 2,
+          "service:box": 2,
+          "tinaco:roof:beige": 2,
+          "malla3:ivory": 2,
+          "ac:roof:unit": 1,
+          "tinaco:roof:dark": 2
+        }
+      },
+      "triangles": 4464,
+      "scaleStep": 0.017541176470588234,
+      "tintCount": 39
+    },
+    "2_0": {
+      "file": "s_2_0.bin",
+      "bytes": 4387,
+      "gzipBytes": 3545,
+      "cells": 13,
+      "bounds": [
+        -1600,
+        -6400,
+        0,
+        -4800
+      ],
+      "counts": {
+        "items": {
+          "tank": 6,
+          "croton": 26,
+          "planterRun": 41,
+          "vineSpill": 11,
+          "pot": 95,
+          "cactus": 14,
+          "agave": 32,
+          "bougainvillea": 21,
+          "palmPlant": 30,
+          "fern": 20,
+          "gas": 2,
+          "broadLeaf": 36,
+          "solarPV": 1,
+          "ac": 10,
+          "bulkhead": 1
+        },
+        "pairs": 95,
+        "kitAdds": {
+          "garden:bed": 1
+        },
+        "removePools": {
+          "pool:lap": 3,
+          "pool:round": 4
+        },
+        "removeConflicts": {
+          "ac:roof:unit": 1,
+          "service:box": 2,
+          "tinaco:roof:beige": 1,
+          "tinaco:roof:dark": 2,
+          "lounger:deck": 2,
+          "planter:long": 2,
+          "malla3:ivory": 2
+        }
+      },
+      "triangles": 6170,
+      "scaleStep": 0.01816862745098039,
+      "tintCount": 39
+    },
+    "3_0": {
+      "file": "s_3_0.bin",
+      "bytes": 2142,
+      "gzipBytes": 1822,
+      "cells": 8,
+      "bounds": [
+        0,
+        -6400,
+        1600,
+        -4800
+      ],
+      "counts": {
+        "items": {
+          "tank": 7,
+          "gas": 7,
+          "solarPV": 2,
+          "broadLeaf": 11,
+          "agave": 13,
+          "fern": 5,
+          "croton": 11,
+          "planterRun": 16,
+          "vineSpill": 3,
+          "pot": 40,
+          "palmPlant": 7,
+          "bougainvillea": 8,
+          "cactus": 10,
+          "ac": 10,
+          "terraceSet": 1,
+          "solarWater": 2,
+          "bulkhead": 1
+        },
+        "pairs": 40,
+        "kitAdds": {},
+        "removePools": {
+          "pool:lap": 1
+        },
+        "removeConflicts": {}
+      },
+      "triangles": 3446,
+      "scaleStep": 0.015625,
+      "tintCount": 38
+    },
+    "4_0": {
+      "file": "s_4_0.bin",
+      "bytes": 632,
+      "gzipBytes": 572,
+      "cells": 2,
+      "bounds": [
+        1600,
+        -6400,
+        3200,
+        -4800
+      ],
+      "counts": {
+        "items": {
+          "tank": 1,
+          "gas": 1,
+          "solarPV": 1,
+          "agave": 3,
+          "planterRun": 2,
+          "pot": 6,
+          "bougainvillea": 2,
+          "ac": 1,
+          "broadLeaf": 1,
+          "vineSpill": 2,
+          "croton": 3
+        },
+        "pairs": 6,
+        "kitAdds": {},
+        "removePools": {},
+        "removeConflicts": {
+          "service:box": 1,
+          "tinaco:roof:beige": 1
+        }
+      },
+      "triangles": 460,
+      "scaleStep": 0.015625,
+      "tintCount": 18
+    },
+    "5_0": {
+      "file": "s_5_0.bin",
+      "bytes": 283,
+      "gzipBytes": 264,
+      "cells": 2,
+      "bounds": [
+        3200,
+        -6400,
+        4800,
+        -4800
+      ],
+      "counts": {
+        "items": {
+          "ac": 1,
+          "tank": 1
+        },
+        "pairs": 0,
+        "kitAdds": {},
+        "removePools": {},
+        "removeConflicts": {}
+      },
+      "triangles": 84,
+      "scaleStep": 0.015625,
+      "tintCount": 2
+    },
+    "6_0": {
+      "file": "s_6_0.bin",
+      "bytes": 712,
+      "gzipBytes": 653,
+      "cells": 2,
+      "bounds": [
+        4800,
+        -6400,
+        6400,
+        -4800
+      ],
+      "counts": {
+        "items": {
+          "tank": 1,
+          "gas": 2,
+          "ac": 2,
+          "solarPV": 1,
+          "palmPlant": 5,
+          "fern": 4,
+          "planterRun": 3,
+          "vineSpill": 1,
+          "pot": 7,
+          "bougainvillea": 2,
+          "broadLeaf": 1,
+          "agave": 1,
+          "croton": 1
+        },
+        "pairs": 7,
+        "kitAdds": {},
+        "removePools": {
+          "pool:round": 1
+        },
+        "removeConflicts": {}
+      },
+      "triangles": 684,
+      "scaleStep": 0.01827450980392157,
+      "tintCount": 21
+    },
+    "0_1": {
+      "file": "s_0_1.bin",
+      "bytes": 11162,
+      "gzipBytes": 8907,
+      "cells": 11,
+      "bounds": [
+        -4800,
+        -4800,
+        -3200,
+        -3200
+      ],
+      "counts": {
+        "items": {
+          "ac": 32,
+          "cactus": 48,
+          "planterRun": 110,
+          "pot": 280,
+          "broadLeaf": 100,
+          "bougainvillea": 58,
+          "fern": 78,
+          "croton": 76,
+          "agave": 70,
+          "solarWater": 8,
+          "vineSpill": 45,
+          "palmPlant": 89,
+          "bulkhead": 9,
+          "tank": 10,
+          "gas": 19,
+          "solarPV": 8,
+          "laundry": 3,
+          "pergolaVine": 1
+        },
+        "pairs": 280,
+        "kitAdds": {
+          "garden:bed": 2,
+          "garden:bed:flower": 2
+        },
+        "removePools": {
+          "pool:round": 12,
+          "pool:lap": 6,
+          "pool:plunge": 6
+        },
+        "removeConflicts": {
+          "tinaco:roof:dark": 3,
+          "lounger:deck": 5,
+          "service:box": 2,
+          "ac:roof:unit": 1,
+          "malla3:ivory": 3,
+          "planter:long": 4,
+          "malla4:clay": 1,
+          "malla4:ivory": 1
+        }
+      },
+      "triangles": 19854,
+      "scaleStep": 0.018329411764705882,
+      "tintCount": 42
+    },
+    "1_1": {
+      "file": "s_1_1.bin",
+      "bytes": 1096,
+      "gzipBytes": 940,
+      "cells": 4,
+      "bounds": [
+        -3200,
+        -4800,
+        -1600,
+        -3200
+      ],
+      "counts": {
+        "items": {
+          "gas": 1,
+          "palmPlant": 5,
+          "broadLeaf": 6,
+          "fern": 6,
+          "planterRun": 6,
+          "vineSpill": 2,
+          "pot": 12,
+          "bougainvillea": 2,
+          "cactus": 2,
+          "tank": 1,
+          "bulkhead": 1,
+          "agave": 4,
+          "croton": 3,
+          "ac": 4
+        },
+        "pairs": 12,
+        "kitAdds": {},
+        "removePools": {
+          "pool:round": 2
+        },
+        "removeConflicts": {
+          "tinaco:roof:beige": 1,
+          "tinaco:roof:dark": 1
+        }
+      },
+      "triangles": 1086,
+      "scaleStep": 0.018329411764705882,
+      "tintCount": 28
+    },
+    "2_1": {
+      "file": "s_2_1.bin",
+      "bytes": 32807,
+      "gzipBytes": 25676,
+      "cells": 12,
+      "bounds": [
+        -1600,
+        -4800,
+        0,
+        -3200
+      ],
+      "counts": {
+        "items": {
+          "tank": 37,
+          "gas": 83,
+          "ac": 124,
+          "solarWater": 17,
+          "laundry": 12,
+          "palmPlant": 303,
+          "broadLeaf": 322,
+          "agave": 172,
+          "fern": 223,
+          "croton": 209,
+          "bougainvillea": 223,
+          "planterRun": 356,
+          "vineSpill": 161,
+          "pot": 887,
+          "cactus": 126,
+          "solarPV": 18,
+          "bulkhead": 16,
+          "terraceSet": 9,
+          "pergolaVine": 7
+        },
+        "pairs": 887,
+        "kitAdds": {
+          "garden:bed": 4,
+          "garden:bed:flower": 3
+        },
+        "removePools": {
+          "pool:round": 30,
+          "pool:plunge": 6,
+          "pool:lap": 20
+        },
+        "removeConflicts": {
+          "malla3:ivory": 11,
+          "planter:long": 10,
+          "lounger:deck": 6,
+          "service:box": 8,
+          "tinaco:roof:dark": 6,
+          "pergola": 1,
+          "tinaco:roof:beige": 10,
+          "malla3:sand": 2,
+          "malla4:ivory": 1,
+          "ac:roof:unit": 1,
+          "malla4:clay": 2
+        }
+      },
+      "triangles": 65042,
+      "scaleStep": 0.018258823529411765,
+      "tintCount": 42
+    },
+    "3_1": {
+      "file": "s_3_1.bin",
+      "bytes": 6896,
+      "gzipBytes": 5479,
+      "cells": 21,
+      "bounds": [
+        0,
+        -4800,
+        1600,
+        -3200
+      ],
+      "counts": {
+        "items": {
+          "ac": 17,
+          "solarWater": 6,
+          "laundry": 2,
+          "palmPlant": 51,
+          "broadLeaf": 48,
+          "fern": 38,
+          "croton": 53,
+          "bougainvillea": 35,
+          "planterRun": 60,
+          "vineSpill": 16,
+          "pot": 142,
+          "cactus": 24,
+          "agave": 41,
+          "gas": 9,
+          "solarPV": 5,
+          "pergolaVine": 1,
+          "tank": 4,
+          "bulkhead": 4
+        },
+        "pairs": 142,
+        "kitAdds": {},
+        "removePools": {
+          "pool:round": 14,
+          "pool:lap": 1,
+          "pool:plunge": 2
+        },
+        "removeConflicts": {
+          "malla3:ivory": 3,
+          "tinaco:roof:beige": 4,
+          "service:box": 2,
+          "tinaco:roof:dark": 1,
+          "planter:long": 2,
+          "malla4:sand": 2
+        }
+      },
+      "triangles": 10648,
+      "scaleStep": 0.01836470588235294,
+      "tintCount": 42
+    },
+    "4_1": {
+      "file": "s_4_1.bin",
+      "bytes": 803,
+      "gzipBytes": 749,
+      "cells": 2,
+      "bounds": [
+        1600,
+        -4800,
+        3200,
+        -3200
+      ],
+      "counts": {
+        "items": {
+          "tank": 2,
+          "gas": 2,
+          "solarPV": 1,
+          "laundry": 1,
+          "palmPlant": 4,
+          "broadLeaf": 3,
+          "agave": 2,
+          "fern": 3,
+          "croton": 1,
+          "bougainvillea": 3,
+          "planterRun": 4,
+          "vineSpill": 1,
+          "pot": 11,
+          "cactus": 2,
+          "ac": 2
+        },
+        "pairs": 11,
+        "kitAdds": {},
+        "removePools": {},
+        "removeConflicts": {}
+      },
+      "triangles": 924,
+      "scaleStep": 0.015625,
+      "tintCount": 25
+    },
+    "5_1": {
+      "file": "s_5_1.bin",
+      "bytes": 6391,
+      "gzipBytes": 5135,
+      "cells": 14,
+      "bounds": [
+        3200,
+        -4800,
+        4800,
+        -3200
+      ],
+      "counts": {
+        "items": {
+          "ac": 16,
+          "bougainvillea": 26,
+          "planterRun": 74,
+          "broadLeaf": 77,
+          "pot": 112,
+          "palmPlant": 57,
+          "croton": 36,
+          "laundry": 1,
+          "tank": 4,
+          "gas": 9,
+          "solarWater": 1,
+          "bulkhead": 4,
+          "terraceSet": 3,
+          "pergolaVine": 2,
+          "agave": 26,
+          "fern": 32,
+          "vineSpill": 21,
+          "cactus": 10,
+          "solarPV": 2
+        },
+        "pairs": 112,
+        "kitAdds": {
+          "garden:bed": 3,
+          "garden:bed:flower": 1
+        },
+        "removePools": {
+          "pool:round": 5,
+          "pool:lap": 3,
+          "pool:plunge": 3
+        },
+        "removeConflicts": {
+          "service:box": 2,
+          "tinaco:roof:beige": 2,
+          "planter:long": 2,
+          "lounger:deck": 1
+        }
+      },
+      "triangles": 10282,
+      "scaleStep": 0.017807843137254902,
+      "tintCount": 42
+    },
+    "6_1": {
+      "file": "s_6_1.bin",
+      "bytes": 219,
+      "gzipBytes": 202,
+      "cells": 0,
+      "bounds": [
+        4800,
+        -4800,
+        6400,
+        -3200
+      ],
+      "counts": {
+        "items": {},
+        "pairs": 0,
+        "kitAdds": {},
+        "removePools": {},
+        "removeConflicts": {}
+      },
+      "triangles": 0,
+      "scaleStep": 0.015625,
+      "tintCount": 0
+    },
+    "0_2": {
+      "file": "s_0_2.bin",
+      "bytes": 32888,
+      "gzipBytes": 25743,
+      "cells": 11,
+      "bounds": [
+        -4800,
+        -3200,
+        -3200,
+        -1600
+      ],
+      "counts": {
+        "items": {
+          "croton": 243,
+          "planterRun": 386,
+          "pot": 836,
+          "palmPlant": 311,
+          "cactus": 120,
+          "tank": 48,
+          "gas": 76,
+          "ac": 86,
+          "solarWater": 18,
+          "solarPV": 23,
+          "laundry": 15,
+          "terraceSet": 4,
+          "pergolaVine": 9,
+          "broadLeaf": 341,
+          "agave": 161,
+          "fern": 230,
+          "bougainvillea": 216,
+          "vineSpill": 134,
+          "bulkhead": 14
+        },
+        "pairs": 836,
+        "kitAdds": {
+          "garden:bed": 5,
+          "garden:bed:flower": 8
+        },
+        "removePools": {
+          "pool:round": 38,
+          "pool:lap": 19,
+          "pool:plunge": 9
+        },
+        "removeConflicts": {
+          "lounger:deck": 17,
+          "tinaco:roof:dark": 7,
+          "planter:long": 7,
+          "pergola": 1,
+          "malla3:ivory": 4,
+          "ac:roof:unit": 2,
+          "service:box": 9,
+          "tinaco:roof:beige": 4,
+          "palapa": 3,
+          "malla3:sand": 3,
+          "malla4:sand": 1,
+          "malla4:clay": 1
+        }
+      },
+      "triangles": 63892,
+      "scaleStep": 0.018294117647058825,
+      "tintCount": 42
+    },
+    "1_2": {
+      "file": "s_1_2.bin",
+      "bytes": 172521,
+      "gzipBytes": 132814,
+      "cells": 49,
+      "bounds": [
+        -3200,
+        -3200,
+        -1600,
+        -1600
+      ],
+      "counts": {
+        "items": {
+          "tank": 213,
+          "gas": 351,
+          "ac": 552,
+          "solarWater": 98,
+          "bulkhead": 70,
+          "laundry": 52,
+          "terraceSet": 38,
+          "pergolaVine": 50,
+          "palmPlant": 1689,
+          "broadLeaf": 1911,
+          "agave": 1037,
+          "fern": 1239,
+          "croton": 1245,
+          "bougainvillea": 1049,
+          "planterRun": 2064,
+          "vineSpill": 793,
+          "pot": 4384,
+          "cactus": 566,
+          "solarPV": 100
+        },
+        "pairs": 4384,
+        "kitAdds": {
+          "garden:bed:flower": 18,
+          "garden:bed": 27
+        },
+        "removePools": {
+          "pool:round": 252,
+          "pool:plunge": 55,
+          "pool:lap": 88
+        },
+        "removeConflicts": {
+          "lounger:deck": 69,
+          "palapa": 14,
+          "tinaco:roof:beige": 44,
+          "planter:long": 56,
+          "service:box": 53,
+          "tinaco:roof:dark": 32,
+          "malla4:sand": 7,
+          "ac:roof:unit": 6,
+          "malla3:ivory": 31,
+          "malla3:sand": 3,
+          "malla4:clay": 2,
+          "malla4:ivory": 2
+        }
+      },
+      "triangles": 341810,
+      "scaleStep": 0.018349019607843138,
+      "tintCount": 42
+    },
+    "2_2": {
+      "file": "s_2_2.bin",
+      "bytes": 554410,
+      "gzipBytes": 423939,
+      "cells": 64,
+      "bounds": [
+        -1600,
+        -3200,
+        0,
+        -1600
+      ],
+      "counts": {
+        "items": {
+          "tank": 697,
+          "gas": 1325,
+          "ac": 1753,
+          "solarWater": 311,
+          "solarPV": 363,
+          "bulkhead": 245,
+          "laundry": 192,
+          "pergolaVine": 152,
+          "palmPlant": 5363,
+          "broadLeaf": 6223,
+          "agave": 3286,
+          "fern": 4125,
+          "croton": 4042,
+          "bougainvillea": 3671,
+          "planterRun": 6720,
+          "vineSpill": 2171,
+          "pot": 15290,
+          "cactus": 1908,
+          "terraceSet": 154
+        },
+        "pairs": 15290,
+        "kitAdds": {
+          "garden:bed": 110,
+          "garden:bed:flower": 82
+        },
+        "removePools": {
+          "pool:round": 538,
+          "pool:lap": 201,
+          "pool:plunge": 126
+        },
+        "removeConflicts": {
+          "malla4:ivory": 18,
+          "ac:roof:unit": 30,
+          "service:box": 144,
+          "tinaco:roof:beige": 123,
+          "lounger:deck": 215,
+          "malla3:ivory": 96,
+          "palapa": 30,
+          "planter:long": 166,
+          "malla4:sand": 14,
+          "malla3:sand": 26,
+          "tinaco:roof:dark": 87,
+          "malla4:clay": 18,
+          "pergola": 6
+        }
+      },
+      "triangles": 1129614,
+      "scaleStep": 0.01836470588235294,
+      "tintCount": 42
+    },
+    "3_2": {
+      "file": "s_3_2.bin",
+      "bytes": 220039,
+      "gzipBytes": 169076,
+      "cells": 45,
+      "bounds": [
+        0,
+        -3200,
+        1600,
+        -1600
+      ],
+      "counts": {
+        "items": {
+          "tank": 226,
+          "gas": 430,
+          "ac": 707,
+          "solarWater": 115,
+          "bulkhead": 100,
+          "laundry": 60,
+          "terraceSet": 65,
+          "palmPlant": 2136,
+          "broadLeaf": 2421,
+          "agave": 1333,
+          "fern": 1624,
+          "croton": 1650,
+          "bougainvillea": 1450,
+          "planterRun": 2679,
+          "vineSpill": 915,
+          "pot": 5785,
+          "cactus": 695,
+          "solarPV": 127,
+          "pergolaVine": 65
+        },
+        "pairs": 5785,
+        "kitAdds": {
+          "garden:bed": 50,
+          "garden:bed:flower": 25
+        },
+        "removePools": {
+          "pool:plunge": 59,
+          "pool:round": 229,
+          "pool:lap": 124
+        },
+        "removeConflicts": {
+          "lounger:deck": 101,
+          "planter:long": 103,
+          "palapa": 18,
+          "service:box": 74,
+          "tinaco:roof:beige": 73,
+          "tinaco:roof:dark": 33,
+          "malla4:sand": 10,
+          "ac:roof:unit": 7,
+          "malla3:ivory": 49,
+          "malla3:sand": 14,
+          "malla4:clay": 10,
+          "malla4:ivory": 7,
+          "pergola": 3
+        }
+      },
+      "triangles": 437722,
+      "scaleStep": 0.01836470588235294,
+      "tintCount": 42
+    },
+    "4_2": {
+      "file": "s_4_2.bin",
+      "bytes": 22672,
+      "gzipBytes": 17756,
+      "cells": 28,
+      "bounds": [
+        1600,
+        -3200,
+        3200,
+        -1600
+      ],
+      "counts": {
+        "items": {
+          "tank": 22,
+          "ac": 82,
+          "laundry": 2,
+          "solarPV": 18,
+          "fern": 161,
+          "croton": 154,
+          "bougainvillea": 128,
+          "planterRun": 255,
+          "vineSpill": 79,
+          "pot": 544,
+          "palmPlant": 202,
+          "cactus": 62,
+          "agave": 139,
+          "broadLeaf": 224,
+          "gas": 27,
+          "bulkhead": 13,
+          "terraceSet": 10,
+          "pergolaVine": 4,
+          "solarWater": 10
+        },
+        "pairs": 544,
+        "kitAdds": {
+          "garden:bed": 3,
+          "garden:bed:flower": 3
+        },
+        "removePools": {
+          "pool:round": 19,
+          "pool:plunge": 4,
+          "pool:lap": 13
+        },
+        "removeConflicts": {
+          "lounger:deck": 6,
+          "malla3:ivory": 2,
+          "planter:long": 8,
+          "service:box": 2,
+          "tinaco:roof:beige": 1,
+          "tinaco:roof:dark": 2,
+          "palapa": 1
+        }
+      },
+      "triangles": 41624,
+      "scaleStep": 0.018223529411764708,
+      "tintCount": 42
+    },
+    "5_2": {
+      "file": "s_5_2.bin",
+      "bytes": 302,
+      "gzipBytes": 288,
+      "cells": 2,
+      "bounds": [
+        3200,
+        -3200,
+        4800,
+        -1600
+      ],
+      "counts": {
+        "items": {
+          "vineSpill": 1,
+          "pot": 2,
+          "croton": 1,
+          "fern": 1
+        },
+        "pairs": 2,
+        "kitAdds": {},
+        "removePools": {},
+        "removeConflicts": {}
+      },
+      "triangles": 74,
+      "scaleStep": 0.015625,
+      "tintCount": 4
+    },
+    "6_2": {
+      "file": "s_6_2.bin",
+      "bytes": 219,
+      "gzipBytes": 202,
+      "cells": 0,
+      "bounds": [
+        4800,
+        -3200,
+        6400,
+        -1600
+      ],
+      "counts": {
+        "items": {},
+        "pairs": 0,
+        "kitAdds": {},
+        "removePools": {},
+        "removeConflicts": {}
+      },
+      "triangles": 0,
+      "scaleStep": 0.015625,
+      "tintCount": 0
+    },
+    "0_3": {
+      "file": "s_0_3.bin",
+      "bytes": 43357,
+      "gzipBytes": 32028,
+      "cells": 35,
+      "bounds": [
+        -4800,
+        -1600,
+        -3200,
+        0
+      ],
+      "counts": {
+        "items": {
+          "tank": 45,
+          "gas": 79,
+          "ac": 120,
+          "solarWater": 23,
+          "solarPV": 25,
+          "bulkhead": 19,
+          "laundry": 13,
+          "terraceSet": 12,
+          "pergolaVine": 8,
+          "palmPlant": 366,
+          "broadLeaf": 445,
+          "agave": 298,
+          "fern": 307,
+          "croton": 309,
+          "bougainvillea": 276,
+          "planterRun": 507,
+          "vineSpill": 194,
+          "pot": 1065,
+          "cactus": 154
+        },
+        "pairs": 1065,
+        "kitAdds": {
+          "garden:bed:flower": 7,
+          "garden:bed": 5
+        },
+        "removePools": {
+          "pool:plunge": 9,
+          "pool:round": 54,
+          "pool:lap": 22
+        },
+        "removeConflicts": {
+          "service:box": 8,
+          "tinaco:roof:dark": 2,
+          "lounger:deck": 6,
+          "malla4:ivory": 2,
+          "tinaco:roof:beige": 7,
+          "malla3:sand": 2,
+          "malla3:ivory": 6,
+          "palapa": 2,
+          "planter:long": 9,
+          "malla4:clay": 1
+        }
+      },
+      "triangles": 82196,
+      "scaleStep": 0.01836470588235294,
+      "tintCount": 42
+    },
+    "1_3": {
+      "file": "s_1_3.bin",
+      "bytes": 165589,
+      "gzipBytes": 127434,
+      "cells": 53,
+      "bounds": [
+        -3200,
+        -1600,
+        -1600,
+        0
+      ],
+      "counts": {
+        "items": {
+          "gas": 316,
+          "ac": 442,
+          "solarWater": 90,
+          "palmPlant": 1619,
+          "broadLeaf": 1846,
+          "agave": 957,
+          "fern": 1250,
+          "croton": 1204,
+          "bougainvillea": 1083,
+          "planterRun": 2018,
+          "vineSpill": 756,
+          "pot": 4280,
+          "cactus": 532,
+          "tank": 147,
+          "bulkhead": 78,
+          "pergolaVine": 34,
+          "laundry": 50,
+          "solarPV": 97,
+          "terraceSet": 32
+        },
+        "pairs": 4280,
+        "kitAdds": {
+          "garden:bed": 23,
+          "garden:bed:flower": 18
+        },
+        "removePools": {
+          "pool:round": 199,
+          "pool:lap": 96,
+          "pool:plunge": 49
+        },
+        "removeConflicts": {
+          "service:box": 49,
+          "tinaco:roof:dark": 27,
+          "lounger:deck": 53,
+          "planter:long": 52,
+          "palapa": 13,
+          "malla4:clay": 3,
+          "tinaco:roof:beige": 42,
+          "ac:roof:unit": 6,
+          "malla3:ivory": 30,
+          "malla4:sand": 4,
+          "malla3:sand": 9,
+          "malla4:ivory": 9,
+          "pergola": 1
+        }
+      },
+      "triangles": 322118,
+      "scaleStep": 0.01836470588235294,
+      "tintCount": 42
+    },
+    "2_3": {
+      "file": "s_2_3.bin",
+      "bytes": 371508,
+      "gzipBytes": 284350,
+      "cells": 64,
+      "bounds": [
+        -1600,
+        -1600,
+        0,
+        0
+      ],
+      "counts": {
+        "items": {
+          "tank": 463,
+          "gas": 877,
+          "ac": 1281,
+          "solarWater": 218,
+          "solarPV": 247,
+          "bulkhead": 155,
+          "laundry": 122,
+          "terraceSet": 96,
+          "pergolaVine": 106,
+          "palmPlant": 3468,
+          "broadLeaf": 3951,
+          "agave": 2160,
+          "fern": 2591,
+          "croton": 2564,
+          "bougainvillea": 2488,
+          "planterRun": 4365,
+          "vineSpill": 1768,
+          "pot": 10345,
+          "cactus": 1436
+        },
+        "pairs": 10345,
+        "kitAdds": {
+          "garden:bed": 60,
+          "garden:bed:flower": 56
+        },
+        "removePools": {
+          "pool:round": 369,
+          "pool:plunge": 81,
+          "pool:lap": 152
+        },
+        "removeConflicts": {
+          "lounger:deck": 130,
+          "malla3:ivory": 59,
+          "tinaco:roof:beige": 95,
+          "malla4:ivory": 13,
+          "planter:long": 118,
+          "service:box": 124,
+          "palapa": 44,
+          "ac:roof:unit": 27,
+          "pergola": 3,
+          "malla4:clay": 10,
+          "tinaco:roof:dark": 63,
+          "malla3:sand": 14,
+          "malla4:sand": 12
+        }
+      },
+      "triangles": 756822,
+      "scaleStep": 0.01836470588235294,
+      "tintCount": 42
+    },
+    "3_3": {
+      "file": "s_3_3.bin",
+      "bytes": 163499,
+      "gzipBytes": 123940,
+      "cells": 45,
+      "bounds": [
+        0,
+        -1600,
+        1600,
+        0
+      ],
+      "counts": {
+        "items": {
+          "tank": 177,
+          "gas": 314,
+          "ac": 503,
+          "solarWater": 96,
+          "solarPV": 110,
+          "bulkhead": 73,
+          "laundry": 51,
+          "terraceSet": 52,
+          "pergolaVine": 49,
+          "palmPlant": 1543,
+          "broadLeaf": 1682,
+          "agave": 980,
+          "fern": 1159,
+          "croton": 1184,
+          "bougainvillea": 1076,
+          "planterRun": 1913,
+          "vineSpill": 851,
+          "pot": 4404,
+          "cactus": 565
+        },
+        "pairs": 4404,
+        "kitAdds": {
+          "garden:bed": 30,
+          "garden:bed:flower": 11
+        },
+        "removePools": {
+          "pool:lap": 63,
+          "pool:round": 173,
+          "pool:plunge": 35
+        },
+        "removeConflicts": {
+          "service:box": 67,
+          "lounger:deck": 61,
+          "malla3:sand": 4,
+          "planter:long": 60,
+          "tinaco:roof:beige": 44,
+          "malla3:ivory": 32,
+          "malla4:ivory": 7,
+          "ac:roof:unit": 16,
+          "tinaco:roof:dark": 30,
+          "palapa": 7,
+          "malla4:clay": 5,
+          "pergola": 3,
+          "malla4:sand": 3
+        }
+      },
+      "triangles": 326674,
+      "scaleStep": 0.018349019607843138,
+      "tintCount": 42
+    },
+    "4_3": {
+      "file": "s_4_3.bin",
+      "bytes": 16713,
+      "gzipBytes": 12835,
+      "cells": 17,
+      "bounds": [
+        1600,
+        -1600,
+        3200,
+        0
+      ],
+      "counts": {
+        "items": {
+          "tank": 17,
+          "gas": 43,
+          "ac": 70,
+          "solarWater": 18,
+          "bulkhead": 8,
+          "terraceSet": 18,
+          "palmPlant": 130,
+          "broadLeaf": 154,
+          "agave": 89,
+          "fern": 98,
+          "croton": 106,
+          "bougainvillea": 107,
+          "planterRun": 180,
+          "vineSpill": 58,
+          "pot": 399,
+          "cactus": 50,
+          "laundry": 6,
+          "solarPV": 11,
+          "pergolaVine": 5
+        },
+        "pairs": 399,
+        "kitAdds": {
+          "garden:bed:flower": 2,
+          "garden:bed": 1
+        },
+        "removePools": {
+          "pool:plunge": 8,
+          "pool:lap": 6,
+          "pool:round": 11
+        },
+        "removeConflicts": {
+          "lounger:deck": 2,
+          "planter:long": 1,
+          "malla3:ivory": 2,
+          "service:box": 2,
+          "palapa": 1,
+          "tinaco:roof:dark": 1,
+          "palapa:roof:square": 1
+        }
+      },
+      "triangles": 33564,
+      "scaleStep": 0.018294117647058825,
+      "tintCount": 42
+    },
+    "5_3": {
+      "file": "s_5_3.bin",
+      "bytes": 219,
+      "gzipBytes": 201,
+      "cells": 0,
+      "bounds": [
+        3200,
+        -1600,
+        4800,
+        0
+      ],
+      "counts": {
+        "items": {},
+        "pairs": 0,
+        "kitAdds": {},
+        "removePools": {},
+        "removeConflicts": {}
+      },
+      "triangles": 0,
+      "scaleStep": 0.015625,
+      "tintCount": 0
+    },
+    "6_3": {
+      "file": "s_6_3.bin",
+      "bytes": 219,
+      "gzipBytes": 203,
+      "cells": 0,
+      "bounds": [
+        4800,
+        -1600,
+        6400,
+        0
+      ],
+      "counts": {
+        "items": {},
+        "pairs": 0,
+        "kitAdds": {},
+        "removePools": {},
+        "removeConflicts": {}
+      },
+      "triangles": 0,
+      "scaleStep": 0.015625,
+      "tintCount": 0
+    },
+    "0_4": {
+      "file": "s_0_4.bin",
+      "bytes": 2520,
+      "gzipBytes": 2062,
+      "cells": 14,
+      "bounds": [
+        -4800,
+        0,
+        -3200,
+        1600
+      ],
+      "counts": {
+        "items": {
+          "cactus": 12,
+          "planterRun": 18,
+          "pot": 46,
+          "croton": 12,
+          "ac": 7,
+          "bulkhead": 2,
+          "palmPlant": 14,
+          "agave": 19,
+          "broadLeaf": 7,
+          "solarWater": 3,
+          "bougainvillea": 4,
+          "gas": 2,
+          "fern": 12,
+          "vineSpill": 7,
+          "solarPV": 1
+        },
+        "pairs": 46,
+        "kitAdds": {
+          "garden:bed:flower": 1
+        },
+        "removePools": {
+          "pool:round": 3
+        },
+        "removeConflicts": {
+          "palapa": 1,
+          "tinaco:roof:dark": 1,
+          "malla3:ivory": 1,
+          "planter:long": 1
+        }
+      },
+      "triangles": 3178,
+      "scaleStep": 0.018294117647058825,
+      "tintCount": 37
+    },
+    "1_4": {
+      "file": "s_1_4.bin",
+      "bytes": 22436,
+      "gzipBytes": 17745,
+      "cells": 14,
+      "bounds": [
+        -3200,
+        0,
+        -1600,
+        1600
+      ],
+      "counts": {
+        "items": {
+          "tank": 18,
+          "gas": 41,
+          "ac": 60,
+          "solarPV": 13,
+          "bulkhead": 11,
+          "palmPlant": 201,
+          "broadLeaf": 236,
+          "agave": 148,
+          "fern": 153,
+          "croton": 161,
+          "bougainvillea": 112,
+          "planterRun": 253,
+          "vineSpill": 91,
+          "pot": 532,
+          "cactus": 75,
+          "solarWater": 13,
+          "laundry": 9,
+          "pergolaVine": 3
+        },
+        "pairs": 532,
+        "kitAdds": {
+          "garden:bed:flower": 2,
+          "garden:bed": 2
+        },
+        "removePools": {
+          "pool:round": 38,
+          "pool:lap": 18,
+          "pool:plunge": 5
+        },
+        "removeConflicts": {
+          "service:box": 9,
+          "tinaco:roof:beige": 9,
+          "lounger:deck": 18,
+          "palapa": 5,
+          "planter:long": 13,
+          "malla4:sand": 2,
+          "malla4:ivory": 1,
+          "malla3:ivory": 7,
+          "tinaco:roof:dark": 6,
+          "ac:roof:unit": 3,
+          "malla3:sand": 3
+        }
+      },
+      "triangles": 40484,
+      "scaleStep": 0.018184313725490193,
+      "tintCount": 42
+    },
+    "2_4": {
+      "file": "s_2_4.bin",
+      "bytes": 68256,
+      "gzipBytes": 53077,
+      "cells": 52,
+      "bounds": [
+        -1600,
+        0,
+        0,
+        1600
+      ],
+      "counts": {
+        "items": {
+          "gas": 129,
+          "ac": 199,
+          "solarWater": 25,
+          "palmPlant": 606,
+          "broadLeaf": 676,
+          "agave": 438,
+          "fern": 477,
+          "croton": 501,
+          "bougainvillea": 393,
+          "planterRun": 785,
+          "vineSpill": 308,
+          "pot": 1660,
+          "cactus": 233,
+          "tank": 81,
+          "solarPV": 36,
+          "terraceSet": 16,
+          "bulkhead": 27,
+          "laundry": 18,
+          "pergolaVine": 11
+        },
+        "pairs": 1660,
+        "kitAdds": {
+          "garden:bed:flower": 5,
+          "garden:bed": 10
+        },
+        "removePools": {
+          "pool:lap": 51,
+          "pool:plunge": 25,
+          "pool:round": 100
+        },
+        "removeConflicts": {
+          "planter:long": 35,
+          "lounger:deck": 38,
+          "malla3:ivory": 17,
+          "tinaco:roof:beige": 29,
+          "tinaco:roof:dark": 27,
+          "service:box": 39,
+          "pergola": 2,
+          "malla4:clay": 5,
+          "palapa": 4,
+          "ac:roof:unit": 7,
+          "malla3:sand": 10,
+          "malla4:sand": 4,
+          "malla4:ivory": 4
+        }
+      },
+      "triangles": 127392,
+      "scaleStep": 0.018349019607843138,
+      "tintCount": 42
+    },
+    "3_4": {
+      "file": "s_3_4.bin",
+      "bytes": 11674,
+      "gzipBytes": 9232,
+      "cells": 10,
+      "bounds": [
+        0,
+        0,
+        1600,
+        1600
+      ],
+      "counts": {
+        "items": {
+          "ac": 32,
+          "palmPlant": 97,
+          "broadLeaf": 111,
+          "agave": 70,
+          "fern": 68,
+          "bougainvillea": 85,
+          "planterRun": 150,
+          "vineSpill": 34,
+          "pot": 239,
+          "cactus": 31,
+          "croton": 84,
+          "tank": 13,
+          "solarWater": 8,
+          "laundry": 3,
+          "gas": 15,
+          "solarPV": 6,
+          "pergolaVine": 3,
+          "terraceSet": 6,
+          "bulkhead": 3
+        },
+        "pairs": 239,
+        "kitAdds": {
+          "garden:bed": 1
+        },
+        "removePools": {
+          "pool:lap": 7,
+          "pool:round": 17,
+          "pool:plunge": 2
+        },
+        "removeConflicts": {
+          "planter:long": 6,
+          "service:box": 4,
+          "tinaco:roof:dark": 2,
+          "malla3:ivory": 1,
+          "palapa:roof:square": 1,
+          "tinaco:roof:beige": 4
+        }
+      },
+      "triangles": 21028,
+      "scaleStep": 0.01823921568627451,
+      "tintCount": 42
+    },
+    "4_4": {
+      "file": "s_4_4.bin",
+      "bytes": 3517,
+      "gzipBytes": 2836,
+      "cells": 4,
+      "bounds": [
+        1600,
+        0,
+        3200,
+        1600
+      ],
+      "counts": {
+        "items": {
+          "gas": 9,
+          "palmPlant": 30,
+          "broadLeaf": 33,
+          "agave": 16,
+          "bougainvillea": 16,
+          "planterRun": 28,
+          "ac": 14,
+          "croton": 13,
+          "vineSpill": 10,
+          "pot": 63,
+          "tank": 4,
+          "solarWater": 2,
+          "solarPV": 2,
+          "fern": 18,
+          "cactus": 8,
+          "bulkhead": 1,
+          "laundry": 1
+        },
+        "pairs": 63,
+        "kitAdds": {},
+        "removePools": {
+          "pool:round": 7,
+          "pool:lap": 4,
+          "pool:plunge": 2
+        },
+        "removeConflicts": {
+          "lounger:deck": 3,
+          "malla4:sand": 1,
+          "planter:long": 3,
+          "service:box": 2,
+          "tinaco:roof:beige": 2,
+          "malla3:ivory": 1,
+          "tinaco:roof:dark": 2
+        }
+      },
+      "triangles": 5448,
+      "scaleStep": 0.018294117647058825,
+      "tintCount": 41
+    },
+    "5_4": {
+      "file": "s_5_4.bin",
+      "bytes": 219,
+      "gzipBytes": 196,
+      "cells": 0,
+      "bounds": [
+        3200,
+        0,
+        4800,
+        1600
+      ],
+      "counts": {
+        "items": {},
+        "pairs": 0,
+        "kitAdds": {},
+        "removePools": {},
+        "removeConflicts": {}
+      },
+      "triangles": 0,
+      "scaleStep": 0.015625,
+      "tintCount": 0
+    },
+    "6_4": {
+      "file": "s_6_4.bin",
+      "bytes": 219,
+      "gzipBytes": 199,
+      "cells": 0,
+      "bounds": [
+        4800,
+        0,
+        6400,
+        1600
+      ],
+      "counts": {
+        "items": {},
+        "pairs": 0,
+        "kitAdds": {},
+        "removePools": {},
+        "removeConflicts": {}
+      },
+      "triangles": 0,
+      "scaleStep": 0.015625,
+      "tintCount": 0
+    },
+    "0_5": {
+      "file": "s_0_5.bin",
+      "bytes": 219,
+      "gzipBytes": 203,
+      "cells": 0,
+      "bounds": [
+        -4800,
+        1600,
+        -3200,
+        3200
+      ],
+      "counts": {
+        "items": {},
+        "pairs": 0,
+        "kitAdds": {},
+        "removePools": {},
+        "removeConflicts": {}
+      },
+      "triangles": 0,
+      "scaleStep": 0.015625,
+      "tintCount": 0
+    },
+    "1_5": {
+      "file": "s_1_5.bin",
+      "bytes": 749,
+      "gzipBytes": 700,
+      "cells": 2,
+      "bounds": [
+        -3200,
+        1600,
+        -1600,
+        3200
+      ],
+      "counts": {
+        "items": {
+          "ac": 1,
+          "bulkhead": 1,
+          "palmPlant": 6,
+          "broadLeaf": 4,
+          "agave": 3,
+          "fern": 3,
+          "croton": 3,
+          "planterRun": 5,
+          "pot": 9,
+          "bougainvillea": 1,
+          "cactus": 1
+        },
+        "pairs": 9,
+        "kitAdds": {},
+        "removePools": {
+          "pool:round": 2
+        },
+        "removeConflicts": {}
+      },
+      "triangles": 668,
+      "scaleStep": 0.018313725490196078,
+      "tintCount": 22
+    },
+    "2_5": {
+      "file": "s_2_5.bin",
+      "bytes": 7381,
+      "gzipBytes": 5824,
+      "cells": 16,
+      "bounds": [
+        -1600,
+        1600,
+        0,
+        3200
+      ],
+      "counts": {
+        "items": {
+          "gas": 13,
+          "palmPlant": 43,
+          "agave": 50,
+          "croton": 43,
+          "planterRun": 76,
+          "ac": 22,
+          "broadLeaf": 70,
+          "fern": 48,
+          "cactus": 25,
+          "pot": 128,
+          "bougainvillea": 31,
+          "pergolaVine": 2,
+          "vineSpill": 23,
+          "laundry": 1,
+          "solarWater": 2,
+          "terraceSet": 1,
+          "tank": 2,
+          "bulkhead": 4,
+          "solarPV": 1
+        },
+        "pairs": 128,
+        "kitAdds": {
+          "garden:bed": 1
+        },
+        "removePools": {
+          "pool:round": 15,
+          "pool:plunge": 3,
+          "pool:lap": 6
+        },
+        "removeConflicts": {
+          "planter:long": 9,
+          "service:box": 5,
+          "tinaco:roof:dark": 4,
+          "malla4:ivory": 2,
+          "tinaco:roof:beige": 5,
+          "lounger:deck": 7,
+          "malla3:ivory": 4,
+          "palapa": 1,
+          "malla3:sand": 1,
+          "malla4:sand": 1
+        }
+      },
+      "triangles": 11270,
+      "scaleStep": 0.018349019607843138,
+      "tintCount": 41
+    },
+    "3_5": {
+      "file": "s_3_5.bin",
+      "bytes": 27514,
+      "gzipBytes": 21535,
+      "cells": 28,
+      "bounds": [
+        0,
+        1600,
+        1600,
+        3200
+      ],
+      "counts": {
+        "items": {
+          "solarWater": 23,
+          "solarPV": 20,
+          "palmPlant": 228,
+          "broadLeaf": 257,
+          "croton": 196,
+          "bougainvillea": 184,
+          "planterRun": 318,
+          "pot": 656,
+          "fern": 218,
+          "tank": 23,
+          "gas": 48,
+          "ac": 75,
+          "bulkhead": 12,
+          "laundry": 11,
+          "terraceSet": 16,
+          "agave": 141,
+          "vineSpill": 84,
+          "cactus": 76,
+          "pergolaVine": 7
+        },
+        "pairs": 656,
+        "kitAdds": {
+          "garden:bed": 4,
+          "garden:bed:flower": 1
+        },
+        "removePools": {
+          "pool:round": 29,
+          "pool:plunge": 9,
+          "pool:lap": 15
+        },
+        "removeConflicts": {
+          "palapa": 2,
+          "ac:roof:unit": 1,
+          "service:box": 11,
+          "tinaco:roof:dark": 4,
+          "malla4:ivory": 3,
+          "malla3:ivory": 3,
+          "malla3:sand": 2,
+          "planter:long": 4,
+          "tinaco:roof:beige": 5,
+          "lounger:deck": 8,
+          "pergola": 2,
+          "palapa:roof:square": 1,
+          "palapa:roof": 1
+        }
+      },
+      "triangles": 51626,
+      "scaleStep": 0.01836470588235294,
+      "tintCount": 42
+    },
+    "4_5": {
+      "file": "s_4_5.bin",
+      "bytes": 219,
+      "gzipBytes": 197,
+      "cells": 0,
+      "bounds": [
+        1600,
+        1600,
+        3200,
+        3200
+      ],
+      "counts": {
+        "items": {},
+        "pairs": 0,
+        "kitAdds": {},
+        "removePools": {},
+        "removeConflicts": {}
+      },
+      "triangles": 0,
+      "scaleStep": 0.015625,
+      "tintCount": 0
+    },
+    "5_5": {
+      "file": "s_5_5.bin",
+      "bytes": 219,
+      "gzipBytes": 201,
+      "cells": 0,
+      "bounds": [
+        3200,
+        1600,
+        4800,
+        3200
+      ],
+      "counts": {
+        "items": {},
+        "pairs": 0,
+        "kitAdds": {},
+        "removePools": {},
+        "removeConflicts": {}
+      },
+      "triangles": 0,
+      "scaleStep": 0.015625,
+      "tintCount": 0
+    },
+    "6_5": {
+      "file": "s_6_5.bin",
+      "bytes": 219,
+      "gzipBytes": 203,
+      "cells": 0,
+      "bounds": [
+        4800,
+        1600,
+        6400,
+        3200
+      ],
+      "counts": {
+        "items": {},
+        "pairs": 0,
+        "kitAdds": {},
+        "removePools": {},
+        "removeConflicts": {}
+      },
+      "triangles": 0,
+      "scaleStep": 0.015625,
+      "tintCount": 0
+    },
+    "0_6": {
+      "file": "s_0_6.bin",
+      "bytes": 219,
+      "gzipBytes": 202,
+      "cells": 0,
+      "bounds": [
+        -4800,
+        3200,
+        -3200,
+        4800
+      ],
+      "counts": {
+        "items": {},
+        "pairs": 0,
+        "kitAdds": {},
+        "removePools": {},
+        "removeConflicts": {}
+      },
+      "triangles": 0,
+      "scaleStep": 0.015625,
+      "tintCount": 0
+    },
+    "1_6": {
+      "file": "s_1_6.bin",
+      "bytes": 918,
+      "gzipBytes": 836,
+      "cells": 3,
+      "bounds": [
+        -3200,
+        3200,
+        -1600,
+        4800
+      ],
+      "counts": {
+        "items": {
+          "gas": 1,
+          "palmPlant": 4,
+          "broadLeaf": 10,
+          "agave": 4,
+          "fern": 2,
+          "bougainvillea": 2,
+          "planterRun": 6,
+          "pot": 10,
+          "cactus": 3,
+          "ac": 2,
+          "croton": 2
+        },
+        "pairs": 10,
+        "kitAdds": {},
+        "removePools": {
+          "pool:plunge": 1,
+          "pool:round": 2
+        },
+        "removeConflicts": {}
+      },
+      "triangles": 870,
+      "scaleStep": 0.018294117647058825,
+      "tintCount": 26
+    },
+    "2_6": {
+      "file": "s_2_6.bin",
+      "bytes": 9411,
+      "gzipBytes": 7589,
+      "cells": 8,
+      "bounds": [
+        -1600,
+        3200,
+        0,
+        4800
+      ],
+      "counts": {
+        "items": {
+          "fern": 63,
+          "planterRun": 107,
+          "pot": 212,
+          "cactus": 30,
+          "broadLeaf": 99,
+          "tank": 7,
+          "solarPV": 10,
+          "bulkhead": 8,
+          "pergolaVine": 1,
+          "palmPlant": 88,
+          "agave": 42,
+          "croton": 68,
+          "vineSpill": 28,
+          "bougainvillea": 48,
+          "gas": 20,
+          "ac": 23,
+          "solarWater": 3,
+          "laundry": 2,
+          "terraceSet": 4
+        },
+        "pairs": 212,
+        "kitAdds": {
+          "garden:bed": 1
+        },
+        "removePools": {
+          "pool:round": 12,
+          "pool:plunge": 5,
+          "pool:lap": 10
+        },
+        "removeConflicts": {
+          "lounger:deck": 6,
+          "malla3:ivory": 3,
+          "service:box": 3,
+          "tinaco:roof:dark": 2,
+          "palapa:roof:deep": 1,
+          "tinaco:roof:beige": 1
+        }
+      },
+      "triangles": 17086,
+      "scaleStep": 0.018184313725490193,
+      "tintCount": 42
+    },
+    "3_6": {
+      "file": "s_3_6.bin",
+      "bytes": 32361,
+      "gzipBytes": 25294,
+      "cells": 15,
+      "bounds": [
+        0,
+        3200,
+        1600,
+        4800
+      ],
+      "counts": {
+        "items": {
+          "tank": 39,
+          "solarPV": 33,
+          "terraceSet": 19,
+          "pergolaVine": 5,
+          "palmPlant": 316,
+          "broadLeaf": 351,
+          "fern": 222,
+          "croton": 207,
+          "bougainvillea": 201,
+          "planterRun": 391,
+          "vineSpill": 104,
+          "pot": 781,
+          "agave": 187,
+          "gas": 41,
+          "ac": 111,
+          "solarWater": 14,
+          "cactus": 122,
+          "bulkhead": 14,
+          "laundry": 8
+        },
+        "pairs": 781,
+        "kitAdds": {
+          "garden:bed:flower": 1,
+          "garden:bed": 1
+        },
+        "removePools": {
+          "pool:lap": 21,
+          "pool:round": 41,
+          "pool:plunge": 13
+        },
+        "removeConflicts": {
+          "tinaco:roof:beige": 9,
+          "tinaco:roof:dark": 2,
+          "palapa:roof": 2,
+          "lounger:deck": 12,
+          "malla4:sand": 1,
+          "malla3:ivory": 4,
+          "malla3:sand": 1,
+          "planter:long": 7,
+          "service:box": 9,
+          "palapa:roof:square": 3,
+          "palapa": 1,
+          "malla4:ivory": 1
+        }
+      },
+      "triangles": 63152,
+      "scaleStep": 0.018349019607843138,
+      "tintCount": 42
+    },
+    "4_6": {
+      "file": "s_4_6.bin",
+      "bytes": 219,
+      "gzipBytes": 201,
+      "cells": 0,
+      "bounds": [
+        1600,
+        3200,
+        3200,
+        4800
+      ],
+      "counts": {
+        "items": {},
+        "pairs": 0,
+        "kitAdds": {},
+        "removePools": {},
+        "removeConflicts": {}
+      },
+      "triangles": 0,
+      "scaleStep": 0.015625,
+      "tintCount": 0
+    },
+    "5_6": {
+      "file": "s_5_6.bin",
+      "bytes": 219,
+      "gzipBytes": 195,
+      "cells": 0,
+      "bounds": [
+        3200,
+        3200,
+        4800,
+        4800
+      ],
+      "counts": {
+        "items": {},
+        "pairs": 0,
+        "kitAdds": {},
+        "removePools": {},
+        "removeConflicts": {}
+      },
+      "triangles": 0,
+      "scaleStep": 0.015625,
+      "tintCount": 0
+    },
+    "6_6": {
+      "file": "s_6_6.bin",
+      "bytes": 219,
+      "gzipBytes": 199,
+      "cells": 0,
+      "bounds": [
+        4800,
+        3200,
+        6400,
+        4800
+      ],
+      "counts": {
+        "items": {},
+        "pairs": 0,
+        "kitAdds": {},
+        "removePools": {},
+        "removeConflicts": {}
+      },
+      "triangles": 0,
+      "scaleStep": 0.015625,
+      "tintCount": 0
+    },
+    "0_7": {
+      "file": "s_0_7.bin",
+      "bytes": 342,
+      "gzipBytes": 322,
+      "cells": 2,
+      "bounds": [
+        -4800,
+        4800,
+        -3200,
+        6400
+      ],
+      "counts": {
+        "items": {
+          "gas": 2,
+          "tank": 1,
+          "pot": 2,
+          "cactus": 1,
+          "croton": 1
+        },
+        "pairs": 2,
+        "kitAdds": {},
+        "removePools": {},
+        "removeConflicts": {}
+      },
+      "triangles": 202,
+      "scaleStep": 0.015625,
+      "tintCount": 6
+    },
+    "1_7": {
+      "file": "s_1_7.bin",
+      "bytes": 314,
+      "gzipBytes": 313,
+      "cells": 1,
+      "bounds": [
+        -3200,
+        4800,
+        -1600,
+        6400
+      ],
+      "counts": {
+        "items": {
+          "fern": 1,
+          "planterRun": 1,
+          "pot": 2,
+          "agave": 1,
+          "croton": 1
+        },
+        "pairs": 2,
+        "kitAdds": {},
+        "removePools": {},
+        "removeConflicts": {}
+      },
+      "triangles": 84,
+      "scaleStep": 0.015625,
+      "tintCount": 6
+    },
+    "2_7": {
+      "file": "s_2_7.bin",
+      "bytes": 31060,
+      "gzipBytes": 24385,
+      "cells": 17,
+      "bounds": [
+        -1600,
+        4800,
+        0,
+        6400
+      ],
+      "counts": {
+        "items": {
+          "tank": 52,
+          "gas": 64,
+          "ac": 127,
+          "solarWater": 26,
+          "palmPlant": 273,
+          "broadLeaf": 326,
+          "agave": 151,
+          "croton": 201,
+          "bougainvillea": 210,
+          "planterRun": 353,
+          "vineSpill": 94,
+          "pot": 776,
+          "fern": 229,
+          "cactus": 92,
+          "solarPV": 18,
+          "bulkhead": 16,
+          "terraceSet": 15,
+          "pergolaVine": 10,
+          "laundry": 9
+        },
+        "pairs": 776,
+        "kitAdds": {
+          "garden:bed": 3,
+          "garden:bed:flower": 4
+        },
+        "removePools": {
+          "pool:round": 35,
+          "pool:lap": 20,
+          "pool:plunge": 10
+        },
+        "removeConflicts": {
+          "lounger:deck": 7,
+          "planter:long": 11,
+          "palapa:roof:square": 2,
+          "service:box": 12,
+          "tinaco:roof:beige": 6,
+          "malla3:ivory": 6,
+          "palapa:roof": 1,
+          "tinaco:roof:dark": 3,
+          "malla3:sand": 2,
+          "malla4:ivory": 1
+        }
+      },
+      "triangles": 61828,
+      "scaleStep": 0.018329411764705882,
+      "tintCount": 42
+    },
+    "3_7": {
+      "file": "s_3_7.bin",
+      "bytes": 569,
+      "gzipBytes": 504,
+      "cells": 1,
+      "bounds": [
+        0,
+        4800,
+        1600,
+        6400
+      ],
+      "counts": {
+        "items": {
+          "broadLeaf": 4,
+          "agave": 1,
+          "fern": 2,
+          "croton": 1,
+          "bougainvillea": 3,
+          "planterRun": 2,
+          "pot": 4,
+          "palmPlant": 2,
+          "cactus": 1
+        },
+        "pairs": 4,
+        "kitAdds": {},
+        "removePools": {
+          "pool:plunge": 1
+        },
+        "removeConflicts": {
+          "planter:long": 1
+        }
+      },
+      "triangles": 346,
+      "scaleStep": 0.01669411764705882,
+      "tintCount": 17
+    },
+    "4_7": {
+      "file": "s_4_7.bin",
+      "bytes": 219,
+      "gzipBytes": 203,
+      "cells": 0,
+      "bounds": [
+        1600,
+        4800,
+        3200,
+        6400
+      ],
+      "counts": {
+        "items": {},
+        "pairs": 0,
+        "kitAdds": {},
+        "removePools": {},
+        "removeConflicts": {}
+      },
+      "triangles": 0,
+      "scaleStep": 0.015625,
+      "tintCount": 0
+    },
+    "5_7": {
+      "file": "s_5_7.bin",
+      "bytes": 219,
+      "gzipBytes": 200,
+      "cells": 0,
+      "bounds": [
+        3200,
+        4800,
+        4800,
+        6400
+      ],
+      "counts": {
+        "items": {},
+        "pairs": 0,
+        "kitAdds": {},
+        "removePools": {},
+        "removeConflicts": {}
+      },
+      "triangles": 0,
+      "scaleStep": 0.015625,
+      "tintCount": 0
+    },
+    "6_7": {
+      "file": "s_6_7.bin",
+      "bytes": 219,
+      "gzipBytes": 197,
+      "cells": 0,
+      "bounds": [
+        4800,
+        4800,
+        6400,
+        6400
+      ],
+      "counts": {
+        "items": {},
+        "pairs": 0,
+        "kitAdds": {},
+        "removePools": {},
+        "removeConflicts": {}
+      },
+      "triangles": 0,
+      "scaleStep": 0.015625,
+      "tintCount": 0
+    }
+  },
+  "buildings": 24288,
+  "totals": {
+    "buildings": 24288,
+    "sectors": 56,
+    "customItems": 208770,
+    "pairs": 54167,
+    "kitAdds": 597,
+    "customTriangles": 4069208,
+    "kitAddTriangles": 33432,
+    "cells": 719,
+    "bytes": 2060241,
+    "gzipBytes": 1584892
+  },
+  "profiles": {
+    "centro": {
+      "tank": 0.42,
+      "gas": 0.22,
+      "ac": 0.3,
+      "solarW": 0.07,
+      "solarPV": 0.08,
+      "bulkhead": 0.34,
+      "laundry": 0.035,
+      "terrace": 0.07,
+      "green": 0.88,
+      "fullGreen": 0.32,
+      "beds": 0.46,
+      "pergola": 0.1,
+      "mallaTarget": 0.3,
+      "bougain": 0.2,
+      "palm": 0.42,
+      "spill": 0.48,
+      "upperGarden": 0.42,
+      "kitBed": 0.1,
+      "poolBig": 0.18,
+      "poolSmall": 0.05
+    },
+    "residential": {
+      "tank": 0.38,
+      "gas": 0.2,
+      "ac": 0.28,
+      "solarW": 0.08,
+      "solarPV": 0.1,
+      "bulkhead": 0.3,
+      "laundry": 0.045,
+      "terrace": 0.09,
+      "green": 0.9,
+      "fullGreen": 0.34,
+      "beds": 0.5,
+      "pergola": 0.1,
+      "mallaTarget": 0.3,
+      "bougain": 0.22,
+      "palm": 0.44,
+      "spill": 0.5,
+      "upperGarden": 0.46,
+      "kitBed": 0.1,
+      "poolBig": 0.18,
+      "poolSmall": 0.05
+    },
+    "frontier": {
+      "tank": 0.22,
+      "gas": 0.09,
+      "ac": 0.16,
+      "solarW": 0.03,
+      "solarPV": 0.035,
+      "bulkhead": 0.16,
+      "laundry": 0.008,
+      "terrace": 0.02,
+      "green": 0.26,
+      "fullGreen": 0.045,
+      "beds": 0.22,
+      "pergola": 0.02,
+      "mallaTarget": 0.1,
+      "bougain": 0.06,
+      "palm": 0.12,
+      "spill": 0.12,
+      "upperGarden": 0,
+      "kitBed": 0.04,
+      "poolBig": 0.18,
+      "poolSmall": 0.05
+    },
+    "coast": {
+      "tank": 0.28,
+      "gas": 0.14,
+      "ac": 0.22,
+      "solarW": 0.07,
+      "solarPV": 0.09,
+      "bulkhead": 0.2,
+      "laundry": 0.02,
+      "terrace": 0.1,
+      "green": 0.62,
+      "fullGreen": 0.16,
+      "beds": 0.34,
+      "pergola": 0.08,
+      "mallaTarget": 0.12,
+      "bougain": 0.16,
+      "palm": 0.36,
+      "spill": 0.3,
+      "upperGarden": 0.18,
+      "kitBed": 0.06,
+      "poolBig": 0.18,
+      "poolSmall": 0.05
+    },
+    "condo": {
+      "tank": 0.3,
+      "gas": 0.14,
+      "ac": 0.32,
+      "solarW": 0.09,
+      "solarPV": 0.12,
+      "bulkhead": 0.34,
+      "laundry": 0.02,
+      "terrace": 0.16,
+      "green": 0.92,
+      "fullGreen": 0.42,
+      "beds": 0.56,
+      "pergola": 0.14,
+      "mallaTarget": 0.3,
+      "bougain": 0.25,
+      "palm": 0.5,
+      "spill": 0.52,
+      "upperGarden": 0.5,
+      "kitBed": 0.1,
+      "poolBig": 0.33,
+      "poolSmall": 0.12
+    }
+  },
+  "profileBuildings": {
+    "frontier": 1603,
+    "residential": 15902,
+    "condo": 1533,
+    "centro": 3295,
+    "coast": 1955
+  },
+  "pools": {
+    "before350": 4412,
+    "after350": 654,
+    "before285": 0,
+    "after285": 0,
+    "kept350": 654,
+    "removed350": 3758,
+    "removed": 3758,
+    "removedByArch": 691,
+    "before": 4412,
+    "after": 654,
+    "kept": 654,
+    "removedCity": 3758
+  },
+  "architecture": {
+    "loaded": true,
+    "manifestStats": {
+      "buildings": 24284,
+      "skippedOutside": 0,
+      "balconies": 10383,
+      "balconyBoxes": 10383,
+      "hoods": 20114,
+      "eaves": 35909,
+      "stepBoxes": 2083,
+      "shells": 243,
+      "shellWalls": 781,
+      "porticos": 537,
+      "pilasters": 16404,
+      "stairs": 1959,
+      "pergolas": 3683,
+      "palapas": 3238,
+      "rawColumns": 1689,
+      "boxes": 385882,
+      "pyramids": 3238,
+      "triangles": 4650012,
+      "roofTerraces": 436,
+      "renderWalls": 2144,
+      "woodSlats": 1199
+    },
+    "roofObstacles": 52371,
+    "upperVolumes": 2024,
+    "upperGardens": 913,
+    "kitRemovedConflicts": 3961,
+    "poolsRemovedByArch": 691,
+    "sectorsWithData": 40,
+    "source": "per-sector"
+  },
+  "gardens": {
+    "plantedRoofs": 20691,
+    "mallaTargetShare": {
+      "frontier": 0.1,
+      "residential": 0.3,
+      "condo": 0.3,
+      "centro": 0.3,
+      "coast": 0.12
+    },
+    "mallaTargetRoofs": 5887,
+    "mallaNewBudget": 0,
+    "mallaRoofs": 0,
+    "mallaCanopies": 0,
+    "mallaTried": 0,
+    "plantedWithExistingShade": 8186,
+    "plantedWithExistingMalla": 6422,
+    "totalMallaRoofs": 6422,
+    "totalMallaShare": 0.31,
+    "potClusters": 26079,
+    "pots": 54167,
+    "potClustersWanted": 29861,
+    "zeroPotRoofs": 2455,
+    "existingOnPlanted": 69053,
+    "byProfile": {
+      "frontier": {
+        "buildings": 1603,
+        "plantedRoofs": 471,
+        "plantedWithExistingMalla": 137,
+        "mallaNewRoofs": 0,
+        "pots": 1219,
+        "potClusters": 589
+      },
+      "residential": {
+        "buildings": 15902,
+        "plantedRoofs": 14529,
+        "plantedWithExistingMalla": 4559,
+        "mallaNewRoofs": 0,
+        "pots": 37172,
+        "potClusters": 17932
+      },
+      "condo": {
+        "buildings": 1533,
+        "plantedRoofs": 1458,
+        "plantedWithExistingMalla": 465,
+        "mallaNewRoofs": 0,
+        "pots": 4641,
+        "potClusters": 2204
+      },
+      "centro": {
+        "buildings": 3295,
+        "plantedRoofs": 2977,
+        "plantedWithExistingMalla": 1023,
+        "mallaNewRoofs": 0,
+        "pots": 8321,
+        "potClusters": 3991
+      },
+      "coast": {
+        "buildings": 1955,
+        "plantedRoofs": 1256,
+        "plantedWithExistingMalla": 238,
+        "mallaNewRoofs": 0,
+        "pots": 2814,
+        "potClusters": 1363
+      }
+    },
+    "mallaByProfile": {
+      "frontier": {
+        "planted": 471,
+        "existingMalla": 137,
+        "target": 47,
+        "budget": 0,
+        "remaining": 0
+      },
+      "residential": {
+        "planted": 14529,
+        "existingMalla": 4559,
+        "target": 4359,
+        "budget": 0,
+        "remaining": 0
+      },
+      "condo": {
+        "planted": 1458,
+        "existingMalla": 465,
+        "target": 437,
+        "budget": 0,
+        "remaining": 0
+      },
+      "centro": {
+        "planted": 2977,
+        "existingMalla": 1023,
+        "target": 893,
+        "budget": 0,
+        "remaining": 0
+      },
+      "coast": {
+        "planted": 1256,
+        "existingMalla": 238,
+        "target": 151,
+        "budget": 0,
+        "remaining": 0
+      }
+    }
+  },
+  "counts": {
+    "items": {
+      "tank": 2387,
+      "ac": 6516,
+      "solarWater": 1153,
+      "solarPV": 1305,
+      "bulkhead": 916,
+      "agave": 12111,
+      "croton": 14644,
+      "cactus": 7070,
+      "planterRun": 24300,
+      "vineSpill": 8774,
+      "pot": 54167,
+      "palmPlant": 19312,
+      "fern": 14736,
+      "broadLeaf": 22024,
+      "bougainvillea": 13233,
+      "gas": 4369,
+      "terraceSet": 572,
+      "pergolaVine": 537,
+      "laundry": 644
+    },
+    "pairs": 54167,
+    "kitAdds": {
+      "garden:bed": 347,
+      "garden:bed:flower": 250
+    },
+    "removePools": {
+      "pool:plunge": 530,
+      "pool:round": 2257,
+      "pool:lap": 971
+    },
+    "removeConflicts": {
+      "lounger:deck": 777,
+      "malla3:sand": 97,
+      "planter:long": 694,
+      "malla3:ivory": 381,
+      "service:box": 647,
+      "tinaco:roof:dark": 353,
+      "tinaco:roof:beige": 526,
+      "palapa": 150,
+      "ac:roof:unit": 109,
+      "malla4:clay": 58,
+      "malla4:ivory": 72,
+      "pergola": 22,
+      "malla4:sand": 62,
+      "palapa:roof:square": 8,
+      "palapa:roof": 4,
+      "palapa:roof:deep": 1
+    },
+    "customItems": 208770,
+    "customTriangles": 4069208,
+    "kitAddTriangles": 33432,
+    "cells": 719
+  },
+  "prototypeTriangles": {
+    "tank": {
+      "trisHi": 46,
+      "trisLo": 0,
+      "castShadow": true
+    },
+    "gas": {
+      "trisHi": 46,
+      "trisLo": 0,
+      "castShadow": false
+    },
+    "ac": {
+      "trisHi": 38,
+      "trisLo": 0,
+      "castShadow": false
+    },
+    "solarWater": {
+      "trisHi": 72,
+      "trisLo": 0,
+      "castShadow": true
+    },
+    "solarPV": {
+      "trisHi": 48,
+      "trisLo": 0,
+      "castShadow": true
+    },
+    "bulkhead": {
+      "trisHi": 32,
+      "trisLo": 0,
+      "castShadow": true
+    },
+    "laundry": {
+      "trisHi": 52,
+      "trisLo": 0,
+      "castShadow": false
+    },
+    "terraceSet": {
+      "trisHi": 148,
+      "trisLo": 0,
+      "castShadow": true
+    },
+    "pergolaVine": {
+      "trisHi": 100,
+      "trisLo": 54,
+      "castShadow": true
+    },
+    "pot": {
+      "trisHi": 10,
+      "trisLo": 8,
+      "castShadow": true
+    },
+    "palmPlant": {
+      "trisHi": 26,
+      "trisLo": 16,
+      "castShadow": true
+    },
+    "broadLeaf": {
+      "trisHi": 20,
+      "trisLo": 16,
+      "castShadow": true
+    },
+    "agave": {
+      "trisHi": 14,
+      "trisLo": 8,
+      "castShadow": true
+    },
+    "fern": {
+      "trisHi": 16,
+      "trisLo": 8,
+      "castShadow": true
+    },
+    "croton": {
+      "trisHi": 16,
+      "trisLo": 6,
+      "castShadow": true
+    },
+    "bougainvillea": {
+      "trisHi": 16,
+      "trisLo": 6,
+      "castShadow": true
+    },
+    "cactus": {
+      "trisHi": 28,
+      "trisLo": 6,
+      "castShadow": true
+    },
+    "mallaPole": {
+      "trisHi": 64,
+      "trisLo": 32,
+      "castShadow": true
+    },
+    "mallaNet": {
+      "trisHi": 18,
+      "trisLo": 8,
+      "castShadow": true
+    },
+    "planterRun": {
+      "trisHi": 18,
+      "trisLo": 0,
+      "castShadow": true
+    },
+    "vineSpill": {
+      "trisHi": 22,
+      "trisLo": 12,
+      "castShadow": true
+    }
+  },
+  "binary": {
+    "schema": "atlas-roofs-city-sector/1",
+    "magic": "RFS3",
+    "version": 1,
+    "endianness": "little-endian",
+    "cellM": 200,
+    "scaleStep": "stored in header (m per u8)",
+    "yStepM": 0.002,
+    "tintMax": 1.05,
+    "note": "Per-sector file s_<key>.bin; custom items grouped by 200 m cell and prototype; pot+plant pairs share position record; kit pool/conflict removals and kit adds are appended per kit prototype."
+  },
+  "budgets": {
+    "allLayersGzipPerSector": "<= 1.5 MB gzip (docs/CITY_LAYERS.md); densest sector 2_2",
+    "densestSector": "2_2",
+    "densestGzipBytes": 423939,
+    "roofsTotalBytes": 2060241,
+    "roofsTotalGzipBytes": 1584892,
+    "topSectorsGzip": [
+      {
+        "sector": "2_2",
+        "gzipBytes": 423939
+      },
+      {
+        "sector": "2_3",
+        "gzipBytes": 284350
+      },
+      {
+        "sector": "3_2",
+        "gzipBytes": 169076
+      },
+      {
+        "sector": "1_2",
+        "gzipBytes": 132814
+      },
+      {
+        "sector": "1_3",
+        "gzipBytes": 127434
+      },
+      {
+        "sector": "3_3",
+        "gzipBytes": 123940
+      },
+      {
+        "sector": "2_4",
+        "gzipBytes": 53077
+      },
+      {
+        "sector": "0_3",
+        "gzipBytes": 32028
+      }
+    ],
+    "cityDetail": {
+      "potClusterScale": 0.55,
+      "potCountScale": 0.8,
+      "bedSpacing": 1.35,
+      "bedChance": 0.6,
+      "fullSideSecond": 0.3,
+      "regSideSecond": 0.1,
+      "runSpanScale": 0.85,
+      "spillScale": 0.6,
+      "fullSpill2": 0.35,
+      "fullSpill3": 0.2,
+      "poolReplaceSpacing": 1.55
+    }
+  },
+  "inferred": {
+    "mode": "whole-town sectors on the 50 m zone grid (coverage.mjs); per-building zoneAt() gives profile, weight, commercial, sidewalk, ndvi; profile drives pool retention, garden and malla densities",
+    "profiles": {
+      "centro": "dense urban roofs, many planted roofs and mallas",
+      "residential": "dense residential roofs; default for unknown profile values with a warning",
+      "frontier": "sparse unfinished-edge roofs, low garden/malla density",
+      "coast": "sparser coastal-belt roofs, moderate planting",
+      "condo": "modern 2-5 storey condo districts: rooftop terraces, lush planting and more retained pools (~1 in 3 larger pools)"
+    },
+    "poolKeep": "profile poolBig/poolSmall base keep (centro/residential/frontier/coast 0.18/0.05; condo 0.33/0.12); removal fades with (1-weight)^6 so pools outside the urban extent stay; pools intersecting architecture volumes removed without replacement",
+    "replacement": "removed pool slot -> one planterRun bed (~90-94% pool footprint) planted with mixed low plants (city mode uses wider plant spacing)",
+    "gardens": "no turf/sedum mats; clustered potted plants (pots + mixed palms/broad-leaf/bougainvillea/agave/fern/croton/cactus), parapet planter runs, interior beds, vine spills and existing kit mallas counted under malla targets",
+    "malla": "target total planted roofs with any malla per profile: 30% centro/residential/condo, 12% coast, 10% frontier; existing kit mallas count, new alpha-tested shade nets placed only up to remaining budget",
+    "cityDetail": "city mode keeps per-profile shares (planted/full-green/malla/pool/clutter) but scales per-roof pot clusters, pot counts, bed foliage spacing, second run/spill chances and pool-bed plant spacing to fit the shared sector download budget; site mode is unchanged",
+    "architecture": "city mode reads architecture per sector from architecture/manifest.json sectors, decoding architecture/s_<key>.bin (AAR1 boxes/pyramids; JSON .json/.mjs sectors also accepted), with architecture-data.mjs only as fallback; site mode reads architecture-data.mjs as before",
+    "cells": "runtime registers via registerSectorLayer, fetches roofs/s_<key>.bin lazily in attach, builds per-200 m-cell merged meshes for cells within 320 m of the camera (hi prototypes within 220 m, lo otherwise) and one frustum-culled far mesh per sector (selected hard/planter prototypes with lo geometry) up to 2200 m, and disposes everything in detach"
+  }
+}

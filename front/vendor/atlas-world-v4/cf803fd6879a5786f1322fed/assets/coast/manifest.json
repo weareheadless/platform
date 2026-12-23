@@ -1,0 +1,1495 @@
+{
+  "schema": "atlas-coast-city/1",
+  "generator": "tools/coast.mjs",
+  "mode": "city",
+  "scope": "city-wide inferred beach life and the single Playa Pescadores boat landing; illustrative generic detail, not surveyed",
+  "bounds": [
+    -4800,
+    -6400,
+    6400,
+    6400
+  ],
+  "cellM": 200,
+  "cellsPerSide": 8,
+  "terrain": {
+    "seaY": -0.75,
+    "drySandAboveSeaM": 0.75,
+    "normalBeachWidthM": 18,
+    "minBeachWidthM": 2,
+    "waterlineSlope": 0.085,
+    "seabedDepthCapM": 3.2,
+    "shoreSmoothM": 15,
+    "rowStepM": 2,
+    "beachLookInlandM": 40,
+    "beachLook": "coast terrain material paints the beach from smoothed shore distance: warm Tulum powder sand (#FFF4D9 base, sunlit #EDE3CF-#F2EADB with ripple/footprint tonal variation), darker wet-sand strip at the waterline plus swash foam, and a continuous ragged dune-vegetation strip (sea grape / morning glory greens) fading into base ground at the landward edge; yards city mode emits no beach classes (lots remain)",
+    "note": "Smooth z-smoothed coast-field shoreline; per-row waterline xw(z) and beach width W(z) stored as Float32 rows after records (header v2, flags bit0, rowCount at byte 30). Ground mesh uses an adaptive beach mesh; ocean plane y=seaY; dry ground y=0 is drySandAboveSeaM above mean sea; terrain sectors cover the shoreline out to beachLookInlandM for continuous beach shading."
+  },
+  "types": [
+    "palapa",
+    "lounger",
+    "towel",
+    "sunbather",
+    "seated",
+    "standing",
+    "panga",
+    "bimini",
+    "buoy",
+    "kayak",
+    "paddleboard"
+  ],
+  "palettes": {
+    "panga": [
+      "#2a6fb0",
+      "#27875b",
+      "#c44537"
+    ],
+    "bimini": [
+      "#2f7ea3",
+      "#3c8f6b",
+      "#c9543e",
+      "#d9d2c0",
+      "#3a618f"
+    ],
+    "kayak": [
+      "#e0b42c",
+      "#d94f3a",
+      "#2a9d99",
+      "#4a7fb5",
+      "#e8e2d2"
+    ],
+    "paddleboard": [
+      "#e9e5d8",
+      "#3da2b3",
+      "#d98c3a",
+      "#e7e1cf"
+    ],
+    "towel": [
+      "#1f8a9a",
+      "#d9a441",
+      "#c9563f",
+      "#3d6fa8",
+      "#e6dfcc",
+      "#7aa6b8",
+      "#b35d7a",
+      "#2e8a63",
+      "#c97b3a"
+    ],
+    "lounger": [
+      "#ece6d6",
+      "#e8e3d2",
+      "#cfe0dc",
+      "#d9e3e8",
+      "#f2eee2"
+    ]
+  },
+  "protoTriangles": {
+    "palapa": {
+      "hi": 68,
+      "lo": 42
+    },
+    "lounger": {
+      "hi": 84
+    },
+    "towel": {
+      "hi": 24
+    },
+    "sunbather": {
+      "hi": 144
+    },
+    "seated": {
+      "hi": 120
+    },
+    "standing": {
+      "hi": 156
+    },
+    "panga": {
+      "hi": 184,
+      "lo": 64
+    },
+    "bimini": {
+      "hi": 96
+    },
+    "buoy": {
+      "hi": 88
+    },
+    "kayak": {
+      "hi": 64
+    },
+    "paddleboard": {
+      "hi": 48
+    }
+  },
+  "profiles": [
+    "centro",
+    "residential",
+    "frontier",
+    "coast",
+    "condo"
+  ],
+  "landings": {
+    "playa-pescadores": {
+      "x": 2885,
+      "z": -1289,
+      "sandPangas": 5,
+      "anchoredPangas": 3,
+      "buoys": 10,
+      "kayaks": 1,
+      "paddleboards": 1,
+      "beachClub": true
+    }
+  },
+  "marineLoops": {
+    "pescadores-panga": {
+      "valid": true,
+      "lengthM": 1434.6,
+      "minSeaDistanceM": 129.2,
+      "minOceanMask": 1,
+      "maskViolations": 0,
+      "seaMeshViolations": 0,
+      "approachMinSeaDistanceM": null
+    },
+    "pescadores-approach": {
+      "valid": true,
+      "lengthM": 1159.9,
+      "minSeaDistanceM": 29.9,
+      "minOceanMask": 1,
+      "maskViolations": 0,
+      "seaMeshViolations": 0,
+      "approachMinSeaDistanceM": 29.9
+    }
+  },
+  "inferred": {
+    "coverage": "resolved only through tools/coverage.mjs loadCoverage(); city zones box 50 m cells via zoneAt(x,z)/weightAt",
+    "profileGate": "placements require zone profile coast (unknown profiles warn and fall back to residential in the layer profile table)",
+    "sand": "dry land inside the baked sand band (1.6..27 m inland of the vector shoreline from coast-field.png), never on ocean mask; zones and coast field per candidate",
+    "density": {
+      "densityFactor": "clamp((0.30+0.70*weight) * (1+0.30*clamp(commercial/0.12,0,1.5)) * (1+0.15*clamp(sidewalk/0.15,0,1.2)) * (1-0.18*clamp((ndvi-0.75)/0.30,0,1)), 0.22, 1.8)",
+      "zSpacingMetresAtFactor1": {
+        "palapaSet": 11,
+        "towelSunbather": 6.5,
+        "waderSwimmer": 5.5,
+        "walker": 28
+      },
+      "note": "candidate rows every 2 m along z with uniform jitter; probability 2 m / (spacing * factor); weight>0 urban coast is denser, weight 0 remote coast stays sparse via floor 0.30"
+    },
+    "lyingOut": "no other layer outputs are edited; canopy/city-base data are read as obstacles only where needed (buildings, roads, trees from the model work set); coast layer props sit on the seaward sand band which tools/canopy.mjs leaves clear (COAST_CLEAR_M = 30 m)",
+    "boatLanding": "only LANDINGS (real Playa Pescadores world position); 3-6 sand pangas in one compact group, 2-4 anchored offshore, 10 buoys, 1 kayak + 1 paddleboard in front of one beach club; never placed at any other site",
+    "people": "towel/sunbather, seated, standing (palapa stander, wader, swimmer, walker) carry a rank byte gated by peopleActivity(hour); boats gated by boats query; palapas/loungers stay as furniture",
+    "runtime": "coast/coast-city-layer.mjs registers registerSectorLayer(\"coast\"); attach fetches coast/s_<key>.bin asynchronously, detach frees all geometries; 200 m cells built as merged vertex-colour meshes, frustum + distance LOD; far LOD merges lo palapas per sector out to overview range"
+  },
+  "sectors": {
+    "0_0": {
+      "file": "coast/s_0_0.bin",
+      "bytes": 32,
+      "gzipBytes": 43,
+      "bounds": [
+        -4800,
+        -6400,
+        -3200,
+        -4800
+      ],
+      "cells": 0,
+      "records": 0,
+      "counts": {},
+      "profiles": {},
+      "triangles": {
+        "hi": 0,
+        "palapaFarLo": 0
+      },
+      "terrain": null
+    },
+    "1_0": {
+      "file": "coast/s_1_0.bin",
+      "bytes": 32,
+      "gzipBytes": 43,
+      "bounds": [
+        -3200,
+        -6400,
+        -1600,
+        -4800
+      ],
+      "cells": 0,
+      "records": 0,
+      "counts": {},
+      "profiles": {},
+      "triangles": {
+        "hi": 0,
+        "palapaFarLo": 0
+      },
+      "terrain": null
+    },
+    "2_0": {
+      "file": "coast/s_2_0.bin",
+      "bytes": 32,
+      "gzipBytes": 44,
+      "bounds": [
+        -1600,
+        -6400,
+        0,
+        -4800
+      ],
+      "cells": 0,
+      "records": 0,
+      "counts": {},
+      "profiles": {},
+      "triangles": {
+        "hi": 0,
+        "palapaFarLo": 0
+      },
+      "terrain": null
+    },
+    "3_0": {
+      "file": "coast/s_3_0.bin",
+      "bytes": 32,
+      "gzipBytes": 41,
+      "bounds": [
+        0,
+        -6400,
+        1600,
+        -4800
+      ],
+      "cells": 0,
+      "records": 0,
+      "counts": {},
+      "profiles": {},
+      "triangles": {
+        "hi": 0,
+        "palapaFarLo": 0
+      },
+      "terrain": null
+    },
+    "4_0": {
+      "file": "coast/s_4_0.bin",
+      "bytes": 32,
+      "gzipBytes": 42,
+      "bounds": [
+        1600,
+        -6400,
+        3200,
+        -4800
+      ],
+      "cells": 0,
+      "records": 0,
+      "counts": {},
+      "profiles": {},
+      "triangles": {
+        "hi": 0,
+        "palapaFarLo": 0
+      },
+      "terrain": null
+    },
+    "5_0": {
+      "file": "coast/s_5_0.bin",
+      "bytes": 17316,
+      "gzipBytes": 10927,
+      "bounds": [
+        3200,
+        -6400,
+        4800,
+        -4800
+      ],
+      "cells": 4,
+      "records": 905,
+      "counts": {
+        "palapa": 88,
+        "lounger": 175,
+        "seated": 133,
+        "standing": 251,
+        "towel": 129,
+        "sunbather": 129
+      },
+      "profiles": {
+        "coast": 905
+      },
+      "triangles": {
+        "hi": 97472,
+        "palapaFarLo": 3696
+      },
+      "terrain": {
+        "rows": 801,
+        "rowStepM": 2,
+        "bytes": 6408
+      }
+    },
+    "6_0": {
+      "file": "coast/s_6_0.bin",
+      "bytes": 31024,
+      "gzipBytes": 20635,
+      "bounds": [
+        4800,
+        -6400,
+        6400,
+        -4800
+      ],
+      "cells": 11,
+      "records": 2045,
+      "counts": {
+        "palapa": 178,
+        "lounger": 357,
+        "seated": 270,
+        "standing": 610,
+        "towel": 315,
+        "sunbather": 315
+      },
+      "profiles": {
+        "coast": 2045
+      },
+      "triangles": {
+        "hi": 222572,
+        "palapaFarLo": 7476
+      },
+      "terrain": {
+        "rows": 801,
+        "rowStepM": 2,
+        "bytes": 6408
+      }
+    },
+    "0_1": {
+      "file": "coast/s_0_1.bin",
+      "bytes": 32,
+      "gzipBytes": 41,
+      "bounds": [
+        -4800,
+        -4800,
+        -3200,
+        -3200
+      ],
+      "cells": 0,
+      "records": 0,
+      "counts": {},
+      "profiles": {},
+      "triangles": {
+        "hi": 0,
+        "palapaFarLo": 0
+      },
+      "terrain": null
+    },
+    "1_1": {
+      "file": "coast/s_1_1.bin",
+      "bytes": 32,
+      "gzipBytes": 45,
+      "bounds": [
+        -3200,
+        -4800,
+        -1600,
+        -3200
+      ],
+      "cells": 0,
+      "records": 0,
+      "counts": {},
+      "profiles": {},
+      "triangles": {
+        "hi": 0,
+        "palapaFarLo": 0
+      },
+      "terrain": null
+    },
+    "2_1": {
+      "file": "coast/s_2_1.bin",
+      "bytes": 32,
+      "gzipBytes": 44,
+      "bounds": [
+        -1600,
+        -4800,
+        0,
+        -3200
+      ],
+      "cells": 0,
+      "records": 0,
+      "counts": {},
+      "profiles": {},
+      "triangles": {
+        "hi": 0,
+        "palapaFarLo": 0
+      },
+      "terrain": null
+    },
+    "3_1": {
+      "file": "coast/s_3_1.bin",
+      "bytes": 32,
+      "gzipBytes": 41,
+      "bounds": [
+        0,
+        -4800,
+        1600,
+        -3200
+      ],
+      "cells": 0,
+      "records": 0,
+      "counts": {},
+      "profiles": {},
+      "triangles": {
+        "hi": 0,
+        "palapaFarLo": 0
+      },
+      "terrain": null
+    },
+    "4_1": {
+      "file": "coast/s_4_1.bin",
+      "bytes": 32,
+      "gzipBytes": 43,
+      "bounds": [
+        1600,
+        -4800,
+        3200,
+        -3200
+      ],
+      "cells": 0,
+      "records": 0,
+      "counts": {},
+      "profiles": {},
+      "triangles": {
+        "hi": 0,
+        "palapaFarLo": 0
+      },
+      "terrain": null
+    },
+    "5_1": {
+      "file": "coast/s_5_1.bin",
+      "bytes": 31016,
+      "gzipBytes": 21042,
+      "bounds": [
+        3200,
+        -4800,
+        4800,
+        -3200
+      ],
+      "cells": 15,
+      "records": 2043,
+      "counts": {
+        "palapa": 176,
+        "lounger": 352,
+        "seated": 246,
+        "standing": 645,
+        "towel": 312,
+        "sunbather": 312
+      },
+      "profiles": {
+        "coast": 2043
+      },
+      "triangles": {
+        "hi": 224092,
+        "palapaFarLo": 7392
+      },
+      "terrain": {
+        "rows": 801,
+        "rowStepM": 2,
+        "bytes": 6408
+      }
+    },
+    "6_1": {
+      "file": "coast/s_6_1.bin",
+      "bytes": 32,
+      "gzipBytes": 44,
+      "bounds": [
+        4800,
+        -4800,
+        6400,
+        -3200
+      ],
+      "cells": 0,
+      "records": 0,
+      "counts": {},
+      "profiles": {},
+      "triangles": {
+        "hi": 0,
+        "palapaFarLo": 0
+      },
+      "terrain": null
+    },
+    "0_2": {
+      "file": "coast/s_0_2.bin",
+      "bytes": 32,
+      "gzipBytes": 44,
+      "bounds": [
+        -4800,
+        -3200,
+        -3200,
+        -1600
+      ],
+      "cells": 0,
+      "records": 0,
+      "counts": {},
+      "profiles": {},
+      "triangles": {
+        "hi": 0,
+        "palapaFarLo": 0
+      },
+      "terrain": null
+    },
+    "1_2": {
+      "file": "coast/s_1_2.bin",
+      "bytes": 32,
+      "gzipBytes": 41,
+      "bounds": [
+        -3200,
+        -3200,
+        -1600,
+        -1600
+      ],
+      "cells": 0,
+      "records": 0,
+      "counts": {},
+      "profiles": {},
+      "triangles": {
+        "hi": 0,
+        "palapaFarLo": 0
+      },
+      "terrain": null
+    },
+    "2_2": {
+      "file": "coast/s_2_2.bin",
+      "bytes": 32,
+      "gzipBytes": 44,
+      "bounds": [
+        -1600,
+        -3200,
+        0,
+        -1600
+      ],
+      "cells": 0,
+      "records": 0,
+      "counts": {},
+      "profiles": {},
+      "triangles": {
+        "hi": 0,
+        "palapaFarLo": 0
+      },
+      "terrain": null
+    },
+    "3_2": {
+      "file": "coast/s_3_2.bin",
+      "bytes": 32,
+      "gzipBytes": 41,
+      "bounds": [
+        0,
+        -3200,
+        1600,
+        -1600
+      ],
+      "cells": 0,
+      "records": 0,
+      "counts": {},
+      "profiles": {},
+      "triangles": {
+        "hi": 0,
+        "palapaFarLo": 0
+      },
+      "terrain": null
+    },
+    "4_2": {
+      "file": "coast/s_4_2.bin",
+      "bytes": 16624,
+      "gzipBytes": 11058,
+      "bounds": [
+        1600,
+        -3200,
+        3200,
+        -1600
+      ],
+      "cells": 8,
+      "records": 846,
+      "counts": {
+        "palapa": 64,
+        "lounger": 126,
+        "seated": 95,
+        "standing": 261,
+        "towel": 150,
+        "sunbather": 150
+      },
+      "profiles": {
+        "coast": 846
+      },
+      "triangles": {
+        "hi": 92252,
+        "palapaFarLo": 2688
+      },
+      "terrain": {
+        "rows": 801,
+        "rowStepM": 2,
+        "bytes": 6408
+      }
+    },
+    "5_2": {
+      "file": "coast/s_5_2.bin",
+      "bytes": 15364,
+      "gzipBytes": 10180,
+      "bounds": [
+        3200,
+        -3200,
+        4800,
+        -1600
+      ],
+      "cells": 5,
+      "records": 742,
+      "counts": {
+        "palapa": 61,
+        "lounger": 124,
+        "seated": 94,
+        "standing": 243,
+        "towel": 110,
+        "sunbather": 110
+      },
+      "profiles": {
+        "coast": 742
+      },
+      "triangles": {
+        "hi": 82232,
+        "palapaFarLo": 2562
+      },
+      "terrain": {
+        "rows": 801,
+        "rowStepM": 2,
+        "bytes": 6408
+      }
+    },
+    "6_2": {
+      "file": "coast/s_6_2.bin",
+      "bytes": 32,
+      "gzipBytes": 45,
+      "bounds": [
+        4800,
+        -3200,
+        6400,
+        -1600
+      ],
+      "cells": 0,
+      "records": 0,
+      "counts": {},
+      "profiles": {},
+      "triangles": {
+        "hi": 0,
+        "palapaFarLo": 0
+      },
+      "terrain": null
+    },
+    "0_3": {
+      "file": "coast/s_0_3.bin",
+      "bytes": 32,
+      "gzipBytes": 44,
+      "bounds": [
+        -4800,
+        -1600,
+        -3200,
+        0
+      ],
+      "cells": 0,
+      "records": 0,
+      "counts": {},
+      "profiles": {},
+      "triangles": {
+        "hi": 0,
+        "palapaFarLo": 0
+      },
+      "terrain": null
+    },
+    "1_3": {
+      "file": "coast/s_1_3.bin",
+      "bytes": 32,
+      "gzipBytes": 44,
+      "bounds": [
+        -3200,
+        -1600,
+        -1600,
+        0
+      ],
+      "cells": 0,
+      "records": 0,
+      "counts": {},
+      "profiles": {},
+      "triangles": {
+        "hi": 0,
+        "palapaFarLo": 0
+      },
+      "terrain": null
+    },
+    "2_3": {
+      "file": "coast/s_2_3.bin",
+      "bytes": 32,
+      "gzipBytes": 40,
+      "bounds": [
+        -1600,
+        -1600,
+        0,
+        0
+      ],
+      "cells": 0,
+      "records": 0,
+      "counts": {},
+      "profiles": {},
+      "triangles": {
+        "hi": 0,
+        "palapaFarLo": 0
+      },
+      "terrain": null
+    },
+    "3_3": {
+      "file": "coast/s_3_3.bin",
+      "bytes": 32,
+      "gzipBytes": 40,
+      "bounds": [
+        0,
+        -1600,
+        1600,
+        0
+      ],
+      "cells": 0,
+      "records": 0,
+      "counts": {},
+      "profiles": {},
+      "triangles": {
+        "hi": 0,
+        "palapaFarLo": 0
+      },
+      "terrain": null
+    },
+    "4_3": {
+      "file": "coast/s_4_3.bin",
+      "bytes": 24084,
+      "gzipBytes": 16309,
+      "bounds": [
+        1600,
+        -1600,
+        3200,
+        0
+      ],
+      "cells": 13,
+      "records": 1466,
+      "counts": {
+        "panga": 8,
+        "bimini": 5,
+        "buoy": 10,
+        "kayak": 1,
+        "paddleboard": 1,
+        "palapa": 117,
+        "lounger": 234,
+        "seated": 166,
+        "standing": 442,
+        "towel": 241,
+        "sunbather": 241
+      },
+      "profiles": {
+        "coast": 1466
+      },
+      "triangles": {
+        "hi": 159916,
+        "palapaFarLo": 4914
+      },
+      "terrain": {
+        "rows": 801,
+        "rowStepM": 2,
+        "bytes": 6408
+      }
+    },
+    "5_3": {
+      "file": "coast/s_5_3.bin",
+      "bytes": 32,
+      "gzipBytes": 44,
+      "bounds": [
+        3200,
+        -1600,
+        4800,
+        0
+      ],
+      "cells": 0,
+      "records": 0,
+      "counts": {},
+      "profiles": {},
+      "triangles": {
+        "hi": 0,
+        "palapaFarLo": 0
+      },
+      "terrain": null
+    },
+    "6_3": {
+      "file": "coast/s_6_3.bin",
+      "bytes": 32,
+      "gzipBytes": 44,
+      "bounds": [
+        4800,
+        -1600,
+        6400,
+        0
+      ],
+      "cells": 0,
+      "records": 0,
+      "counts": {},
+      "profiles": {},
+      "triangles": {
+        "hi": 0,
+        "palapaFarLo": 0
+      },
+      "terrain": null
+    },
+    "0_4": {
+      "file": "coast/s_0_4.bin",
+      "bytes": 32,
+      "gzipBytes": 42,
+      "bounds": [
+        -4800,
+        0,
+        -3200,
+        1600
+      ],
+      "cells": 0,
+      "records": 0,
+      "counts": {},
+      "profiles": {},
+      "triangles": {
+        "hi": 0,
+        "palapaFarLo": 0
+      },
+      "terrain": null
+    },
+    "1_4": {
+      "file": "coast/s_1_4.bin",
+      "bytes": 32,
+      "gzipBytes": 42,
+      "bounds": [
+        -3200,
+        0,
+        -1600,
+        1600
+      ],
+      "cells": 0,
+      "records": 0,
+      "counts": {},
+      "profiles": {},
+      "triangles": {
+        "hi": 0,
+        "palapaFarLo": 0
+      },
+      "terrain": null
+    },
+    "2_4": {
+      "file": "coast/s_2_4.bin",
+      "bytes": 32,
+      "gzipBytes": 41,
+      "bounds": [
+        -1600,
+        0,
+        0,
+        1600
+      ],
+      "cells": 0,
+      "records": 0,
+      "counts": {},
+      "profiles": {},
+      "triangles": {
+        "hi": 0,
+        "palapaFarLo": 0
+      },
+      "terrain": null
+    },
+    "3_4": {
+      "file": "coast/s_3_4.bin",
+      "bytes": 11180,
+      "gzipBytes": 7084,
+      "bounds": [
+        0,
+        0,
+        1600,
+        1600
+      ],
+      "cells": 3,
+      "records": 394,
+      "counts": {
+        "palapa": 32,
+        "lounger": 62,
+        "seated": 48,
+        "standing": 104,
+        "towel": 74,
+        "sunbather": 74
+      },
+      "profiles": {
+        "coast": 394
+      },
+      "triangles": {
+        "hi": 41800,
+        "palapaFarLo": 1344
+      },
+      "terrain": {
+        "rows": 801,
+        "rowStepM": 2,
+        "bytes": 6408
+      }
+    },
+    "4_4": {
+      "file": "coast/s_4_4.bin",
+      "bytes": 22552,
+      "gzipBytes": 15448,
+      "bounds": [
+        1600,
+        0,
+        3200,
+        1600
+      ],
+      "cells": 8,
+      "records": 1340,
+      "counts": {
+        "palapa": 114,
+        "lounger": 230,
+        "seated": 170,
+        "standing": 418,
+        "towel": 204,
+        "sunbather": 204
+      },
+      "profiles": {
+        "coast": 1340
+      },
+      "triangles": {
+        "hi": 146952,
+        "palapaFarLo": 4788
+      },
+      "terrain": {
+        "rows": 801,
+        "rowStepM": 2,
+        "bytes": 6408
+      }
+    },
+    "5_4": {
+      "file": "coast/s_5_4.bin",
+      "bytes": 32,
+      "gzipBytes": 42,
+      "bounds": [
+        3200,
+        0,
+        4800,
+        1600
+      ],
+      "cells": 0,
+      "records": 0,
+      "counts": {},
+      "profiles": {},
+      "triangles": {
+        "hi": 0,
+        "palapaFarLo": 0
+      },
+      "terrain": null
+    },
+    "6_4": {
+      "file": "coast/s_6_4.bin",
+      "bytes": 32,
+      "gzipBytes": 42,
+      "bounds": [
+        4800,
+        0,
+        6400,
+        1600
+      ],
+      "cells": 0,
+      "records": 0,
+      "counts": {},
+      "profiles": {},
+      "triangles": {
+        "hi": 0,
+        "palapaFarLo": 0
+      },
+      "terrain": null
+    },
+    "0_5": {
+      "file": "coast/s_0_5.bin",
+      "bytes": 32,
+      "gzipBytes": 41,
+      "bounds": [
+        -4800,
+        1600,
+        -3200,
+        3200
+      ],
+      "cells": 0,
+      "records": 0,
+      "counts": {},
+      "profiles": {},
+      "triangles": {
+        "hi": 0,
+        "palapaFarLo": 0
+      },
+      "terrain": null
+    },
+    "1_5": {
+      "file": "coast/s_1_5.bin",
+      "bytes": 32,
+      "gzipBytes": 41,
+      "bounds": [
+        -3200,
+        1600,
+        -1600,
+        3200
+      ],
+      "cells": 0,
+      "records": 0,
+      "counts": {},
+      "profiles": {},
+      "triangles": {
+        "hi": 0,
+        "palapaFarLo": 0
+      },
+      "terrain": null
+    },
+    "2_5": {
+      "file": "coast/s_2_5.bin",
+      "bytes": 32,
+      "gzipBytes": 40,
+      "bounds": [
+        -1600,
+        1600,
+        0,
+        3200
+      ],
+      "cells": 0,
+      "records": 0,
+      "counts": {},
+      "profiles": {},
+      "triangles": {
+        "hi": 0,
+        "palapaFarLo": 0
+      },
+      "terrain": null
+    },
+    "3_5": {
+      "file": "coast/s_3_5.bin",
+      "bytes": 18356,
+      "gzipBytes": 13537,
+      "bounds": [
+        0,
+        1600,
+        1600,
+        3200
+      ],
+      "cells": 12,
+      "records": 989,
+      "counts": {
+        "palapa": 71,
+        "lounger": 142,
+        "seated": 104,
+        "standing": 354,
+        "towel": 159,
+        "sunbather": 159
+      },
+      "profiles": {
+        "coast": 989
+      },
+      "triangles": {
+        "hi": 111172,
+        "palapaFarLo": 2982
+      },
+      "terrain": {
+        "rows": 801,
+        "rowStepM": 2,
+        "bytes": 6408
+      }
+    },
+    "4_5": {
+      "file": "coast/s_4_5.bin",
+      "bytes": 32,
+      "gzipBytes": 37,
+      "bounds": [
+        1600,
+        1600,
+        3200,
+        3200
+      ],
+      "cells": 0,
+      "records": 0,
+      "counts": {},
+      "profiles": {},
+      "triangles": {
+        "hi": 0,
+        "palapaFarLo": 0
+      },
+      "terrain": null
+    },
+    "5_5": {
+      "file": "coast/s_5_5.bin",
+      "bytes": 32,
+      "gzipBytes": 41,
+      "bounds": [
+        3200,
+        1600,
+        4800,
+        3200
+      ],
+      "cells": 0,
+      "records": 0,
+      "counts": {},
+      "profiles": {},
+      "triangles": {
+        "hi": 0,
+        "palapaFarLo": 0
+      },
+      "terrain": null
+    },
+    "6_5": {
+      "file": "coast/s_6_5.bin",
+      "bytes": 32,
+      "gzipBytes": 41,
+      "bounds": [
+        4800,
+        1600,
+        6400,
+        3200
+      ],
+      "cells": 0,
+      "records": 0,
+      "counts": {},
+      "profiles": {},
+      "triangles": {
+        "hi": 0,
+        "palapaFarLo": 0
+      },
+      "terrain": null
+    },
+    "0_6": {
+      "file": "coast/s_0_6.bin",
+      "bytes": 32,
+      "gzipBytes": 45,
+      "bounds": [
+        -4800,
+        3200,
+        -3200,
+        4800
+      ],
+      "cells": 0,
+      "records": 0,
+      "counts": {},
+      "profiles": {},
+      "triangles": {
+        "hi": 0,
+        "palapaFarLo": 0
+      },
+      "terrain": null
+    },
+    "1_6": {
+      "file": "coast/s_1_6.bin",
+      "bytes": 32,
+      "gzipBytes": 44,
+      "bounds": [
+        -3200,
+        3200,
+        -1600,
+        4800
+      ],
+      "cells": 0,
+      "records": 0,
+      "counts": {},
+      "profiles": {},
+      "triangles": {
+        "hi": 0,
+        "palapaFarLo": 0
+      },
+      "terrain": null
+    },
+    "2_6": {
+      "file": "coast/s_2_6.bin",
+      "bytes": 32,
+      "gzipBytes": 44,
+      "bounds": [
+        -1600,
+        3200,
+        0,
+        4800
+      ],
+      "cells": 0,
+      "records": 0,
+      "counts": {},
+      "profiles": {},
+      "triangles": {
+        "hi": 0,
+        "palapaFarLo": 0
+      },
+      "terrain": null
+    },
+    "3_6": {
+      "file": "coast/s_3_6.bin",
+      "bytes": 19156,
+      "gzipBytes": 13231,
+      "bounds": [
+        0,
+        3200,
+        1600,
+        4800
+      ],
+      "cells": 11,
+      "records": 1056,
+      "counts": {
+        "palapa": 88,
+        "lounger": 176,
+        "standing": 340,
+        "seated": 114,
+        "towel": 169,
+        "sunbather": 169
+      },
+      "profiles": {
+        "coast": 1056
+      },
+      "triangles": {
+        "hi": 115880,
+        "palapaFarLo": 3696
+      },
+      "terrain": {
+        "rows": 801,
+        "rowStepM": 2,
+        "bytes": 6408
+      }
+    },
+    "4_6": {
+      "file": "coast/s_4_6.bin",
+      "bytes": 32,
+      "gzipBytes": 43,
+      "bounds": [
+        1600,
+        3200,
+        3200,
+        4800
+      ],
+      "cells": 0,
+      "records": 0,
+      "counts": {},
+      "profiles": {},
+      "triangles": {
+        "hi": 0,
+        "palapaFarLo": 0
+      },
+      "terrain": null
+    },
+    "5_6": {
+      "file": "coast/s_5_6.bin",
+      "bytes": 32,
+      "gzipBytes": 40,
+      "bounds": [
+        3200,
+        3200,
+        4800,
+        4800
+      ],
+      "cells": 0,
+      "records": 0,
+      "counts": {},
+      "profiles": {},
+      "triangles": {
+        "hi": 0,
+        "palapaFarLo": 0
+      },
+      "terrain": null
+    },
+    "6_6": {
+      "file": "coast/s_6_6.bin",
+      "bytes": 32,
+      "gzipBytes": 44,
+      "bounds": [
+        4800,
+        3200,
+        6400,
+        4800
+      ],
+      "cells": 0,
+      "records": 0,
+      "counts": {},
+      "profiles": {},
+      "triangles": {
+        "hi": 0,
+        "palapaFarLo": 0
+      },
+      "terrain": null
+    },
+    "0_7": {
+      "file": "coast/s_0_7.bin",
+      "bytes": 32,
+      "gzipBytes": 44,
+      "bounds": [
+        -4800,
+        4800,
+        -3200,
+        6400
+      ],
+      "cells": 0,
+      "records": 0,
+      "counts": {},
+      "profiles": {},
+      "triangles": {
+        "hi": 0,
+        "palapaFarLo": 0
+      },
+      "terrain": null
+    },
+    "1_7": {
+      "file": "coast/s_1_7.bin",
+      "bytes": 32,
+      "gzipBytes": 45,
+      "bounds": [
+        -3200,
+        4800,
+        -1600,
+        6400
+      ],
+      "cells": 0,
+      "records": 0,
+      "counts": {},
+      "profiles": {},
+      "triangles": {
+        "hi": 0,
+        "palapaFarLo": 0
+      },
+      "terrain": null
+    },
+    "2_7": {
+      "file": "coast/s_2_7.bin",
+      "bytes": 18664,
+      "gzipBytes": 12833,
+      "bounds": [
+        -1600,
+        4800,
+        0,
+        6400
+      ],
+      "cells": 11,
+      "records": 1015,
+      "counts": {
+        "palapa": 86,
+        "lounger": 172,
+        "seated": 119,
+        "standing": 296,
+        "towel": 171,
+        "sunbather": 171
+      },
+      "profiles": {
+        "coast": 1015
+      },
+      "triangles": {
+        "hi": 109480,
+        "palapaFarLo": 3612
+      },
+      "terrain": {
+        "rows": 801,
+        "rowStepM": 2,
+        "bytes": 6408
+      }
+    },
+    "3_7": {
+      "file": "coast/s_3_7.bin",
+      "bytes": 7408,
+      "gzipBytes": 4498,
+      "bounds": [
+        0,
+        4800,
+        1600,
+        6400
+      ],
+      "cells": 2,
+      "records": 80,
+      "counts": {
+        "palapa": 4,
+        "lounger": 8,
+        "seated": 5,
+        "standing": 35,
+        "towel": 14,
+        "sunbather": 14
+      },
+      "profiles": {
+        "coast": 80
+      },
+      "triangles": {
+        "hi": 9356,
+        "palapaFarLo": 168
+      },
+      "terrain": {
+        "rows": 801,
+        "rowStepM": 2,
+        "bytes": 6408
+      }
+    },
+    "4_7": {
+      "file": "coast/s_4_7.bin",
+      "bytes": 32,
+      "gzipBytes": 43,
+      "bounds": [
+        1600,
+        4800,
+        3200,
+        6400
+      ],
+      "cells": 0,
+      "records": 0,
+      "counts": {},
+      "profiles": {},
+      "triangles": {
+        "hi": 0,
+        "palapaFarLo": 0
+      },
+      "terrain": null
+    },
+    "5_7": {
+      "file": "coast/s_5_7.bin",
+      "bytes": 32,
+      "gzipBytes": 45,
+      "bounds": [
+        3200,
+        4800,
+        4800,
+        6400
+      ],
+      "cells": 0,
+      "records": 0,
+      "counts": {},
+      "profiles": {},
+      "triangles": {
+        "hi": 0,
+        "palapaFarLo": 0
+      },
+      "terrain": null
+    },
+    "6_7": {
+      "file": "coast/s_6_7.bin",
+      "bytes": 32,
+      "gzipBytes": 41,
+      "bounds": [
+        4800,
+        4800,
+        6400,
+        6400
+      ],
+      "cells": 0,
+      "records": 0,
+      "counts": {},
+      "profiles": {},
+      "triangles": {
+        "hi": 0,
+        "palapaFarLo": 0
+      },
+      "terrain": null
+    }
+  },
+  "totals": {
+    "sectors": 56,
+    "bytes": 234152,
+    "gzipBytes": 158652,
+    "records": 12921,
+    "cells": 103,
+    "counts": {
+      "palapa": 1079,
+      "lounger": 2158,
+      "towel": 2048,
+      "sunbather": 2048,
+      "seated": 1564,
+      "standing": 3999,
+      "panga": 8,
+      "bimini": 5,
+      "buoy": 10,
+      "kayak": 1,
+      "paddleboard": 1
+    },
+    "byProfile": {
+      "coast": 12921
+    },
+    "people": 9659,
+    "boats": 25,
+    "props": 3237,
+    "terrainSectors": 12,
+    "terrainRows": 9612,
+    "triangles": {
+      "hi": 1413176,
+      "palapaFarLo": 45318
+    }
+  }
+}

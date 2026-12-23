@@ -1,0 +1,2947 @@
+{
+  "schema": "atlas-architecture-layer/1",
+  "generator": "tools/architecture.mjs",
+  "mode": "city",
+  "zones": {
+    "schema": "atlas-v4-city-zones/2",
+    "bounds": [
+      -5250,
+      -6800,
+      5850,
+      6800
+    ],
+    "cellM": 50,
+    "cols": 222,
+    "rows": 272,
+    "profiles": [
+      "centro",
+      "residential",
+      "frontier",
+      "coast",
+      "condo"
+    ]
+  },
+  "profiles": [
+    "centro",
+    "residential",
+    "frontier",
+    "coast",
+    "condo"
+  ],
+  "sectors": {
+    "0_0": {
+      "file": "s_0_0.bin",
+      "url": "architecture/s_0_0.bin",
+      "bounds": [
+        -4800,
+        -6400,
+        -3200,
+        -4800
+      ],
+      "bytes": 7557,
+      "gzipBytes": 5098,
+      "cells": 16,
+      "boxes": 530,
+      "pyramids": 6,
+      "triangles": 6396,
+      "palette": 199,
+      "buildings": 139,
+      "profiles": {
+        "frontier": 139
+      },
+      "stats": {
+        "buildings": 139,
+        "skippedOutside": 0,
+        "balconies": 0,
+        "balconyBoxes": 0,
+        "hoods": 1,
+        "eaves": 29,
+        "stepBoxes": 0,
+        "shells": 9,
+        "shellWalls": 31,
+        "porticos": 0,
+        "pilasters": 3,
+        "stairs": 1,
+        "pergolas": 4,
+        "palapas": 6,
+        "rawColumns": 71,
+        "boxes": 530,
+        "pyramids": 6,
+        "triangles": 6396
+      }
+    },
+    "1_0": {
+      "file": "s_1_0.bin",
+      "url": "architecture/s_1_0.bin",
+      "bounds": [
+        -3200,
+        -6400,
+        -1600,
+        -4800
+      ],
+      "bytes": 5427,
+      "gzipBytes": 3688,
+      "cells": 8,
+      "boxes": 373,
+      "pyramids": 3,
+      "triangles": 4494,
+      "palette": 129,
+      "buildings": 56,
+      "profiles": {
+        "frontier": 56
+      },
+      "stats": {
+        "buildings": 56,
+        "skippedOutside": 0,
+        "balconies": 0,
+        "balconyBoxes": 0,
+        "hoods": 0,
+        "eaves": 8,
+        "stepBoxes": 0,
+        "shells": 14,
+        "shellWalls": 46,
+        "porticos": 0,
+        "pilasters": 4,
+        "stairs": 0,
+        "pergolas": 0,
+        "palapas": 3,
+        "rawColumns": 73,
+        "boxes": 373,
+        "pyramids": 3,
+        "triangles": 4494
+      }
+    },
+    "2_0": {
+      "file": "s_2_0.bin",
+      "url": "architecture/s_2_0.bin",
+      "bounds": [
+        -1600,
+        -6400,
+        0,
+        -4800
+      ],
+      "bytes": 8664,
+      "gzipBytes": 5660,
+      "cells": 9,
+      "boxes": 631,
+      "pyramids": 7,
+      "triangles": 7614,
+      "palette": 160,
+      "buildings": 79,
+      "profiles": {
+        "frontier": 62,
+        "residential": 17
+      },
+      "stats": {
+        "buildings": 79,
+        "skippedOutside": 0,
+        "balconies": 12,
+        "balconyBoxes": 12,
+        "hoods": 15,
+        "eaves": 26,
+        "stepBoxes": 3,
+        "shells": 3,
+        "shellWalls": 8,
+        "porticos": 0,
+        "pilasters": 14,
+        "stairs": 5,
+        "pergolas": 6,
+        "palapas": 7,
+        "rawColumns": 22,
+        "boxes": 631,
+        "pyramids": 7,
+        "triangles": 7614
+      }
+    },
+    "3_0": {
+      "file": "s_3_0.bin",
+      "url": "architecture/s_3_0.bin",
+      "bounds": [
+        0,
+        -6400,
+        1600,
+        -4800
+      ],
+      "bytes": 3432,
+      "gzipBytes": 2067,
+      "cells": 8,
+      "boxes": 209,
+      "pyramids": 2,
+      "triangles": 2520,
+      "palette": 124,
+      "buildings": 52,
+      "profiles": {
+        "frontier": 45,
+        "residential": 7
+      },
+      "stats": {
+        "buildings": 52,
+        "skippedOutside": 0,
+        "balconies": 0,
+        "balconyBoxes": 0,
+        "hoods": 0,
+        "eaves": 10,
+        "stepBoxes": 0,
+        "shells": 0,
+        "shellWalls": 0,
+        "porticos": 0,
+        "pilasters": 0,
+        "stairs": 1,
+        "pergolas": 6,
+        "palapas": 2,
+        "rawColumns": 7,
+        "boxes": 209,
+        "pyramids": 2,
+        "triangles": 2520
+      }
+    },
+    "4_0": {
+      "file": "s_4_0.bin",
+      "url": "architecture/s_4_0.bin",
+      "bounds": [
+        1600,
+        -6400,
+        3200,
+        -4800
+      ],
+      "bytes": 990,
+      "gzipBytes": 457,
+      "cells": 2,
+      "boxes": 24,
+      "pyramids": 0,
+      "triangles": 288,
+      "palette": 58,
+      "buildings": 8,
+      "profiles": {
+        "frontier": 8
+      },
+      "stats": {
+        "buildings": 8,
+        "skippedOutside": 0,
+        "balconies": 0,
+        "balconyBoxes": 0,
+        "hoods": 0,
+        "eaves": 1,
+        "stepBoxes": 0,
+        "shells": 1,
+        "shellWalls": 3,
+        "porticos": 0,
+        "pilasters": 0,
+        "stairs": 0,
+        "pergolas": 0,
+        "palapas": 0,
+        "rawColumns": 6,
+        "boxes": 24,
+        "pyramids": 0,
+        "triangles": 288
+      }
+    },
+    "5_0": {
+      "file": "s_5_0.bin",
+      "url": "architecture/s_5_0.bin",
+      "bounds": [
+        3200,
+        -6400,
+        4800,
+        -4800
+      ],
+      "bytes": 870,
+      "gzipBytes": 312,
+      "cells": 1,
+      "boxes": 17,
+      "pyramids": 0,
+      "triangles": 204,
+      "palette": 46,
+      "buildings": 5,
+      "profiles": {
+        "frontier": 5
+      },
+      "stats": {
+        "buildings": 5,
+        "skippedOutside": 0,
+        "balconies": 0,
+        "balconyBoxes": 0,
+        "hoods": 0,
+        "eaves": 0,
+        "stepBoxes": 0,
+        "shells": 0,
+        "shellWalls": 0,
+        "porticos": 0,
+        "pilasters": 0,
+        "stairs": 0,
+        "pergolas": 1,
+        "palapas": 0,
+        "rawColumns": 0,
+        "boxes": 17,
+        "pyramids": 0,
+        "triangles": 204
+      }
+    },
+    "6_0": {
+      "file": "s_6_0.bin",
+      "url": "architecture/s_6_0.bin",
+      "bounds": [
+        4800,
+        -6400,
+        6400,
+        -4800
+      ],
+      "bytes": 1410,
+      "gzipBytes": 819,
+      "cells": 2,
+      "boxes": 58,
+      "pyramids": 1,
+      "triangles": 702,
+      "palette": 58,
+      "buildings": 6,
+      "profiles": {
+        "coast": 6
+      },
+      "stats": {
+        "buildings": 6,
+        "skippedOutside": 0,
+        "balconies": 4,
+        "balconyBoxes": 4,
+        "hoods": 6,
+        "eaves": 7,
+        "stepBoxes": 1,
+        "shells": 0,
+        "shellWalls": 0,
+        "porticos": 0,
+        "pilasters": 4,
+        "stairs": 0,
+        "pergolas": 0,
+        "palapas": 1,
+        "rawColumns": 0,
+        "boxes": 58,
+        "pyramids": 1,
+        "triangles": 702,
+        "roofTerraces": 1,
+        "renderWalls": 2
+      }
+    },
+    "0_1": {
+      "file": "s_0_1.bin",
+      "url": "architecture/s_0_1.bin",
+      "bounds": [
+        -4800,
+        -4800,
+        -3200,
+        -3200
+      ],
+      "bytes": 23631,
+      "gzipBytes": 15716,
+      "cells": 11,
+      "boxes": 1851,
+      "pyramids": 26,
+      "triangles": 22368,
+      "palette": 193,
+      "buildings": 121,
+      "profiles": {
+        "frontier": 28,
+        "residential": 93
+      },
+      "stats": {
+        "buildings": 121,
+        "skippedOutside": 0,
+        "balconies": 32,
+        "balconyBoxes": 32,
+        "hoods": 103,
+        "eaves": 112,
+        "stepBoxes": 3,
+        "shells": 8,
+        "shellWalls": 28,
+        "porticos": 0,
+        "pilasters": 88,
+        "stairs": 11,
+        "pergolas": 22,
+        "palapas": 26,
+        "rawColumns": 42,
+        "boxes": 1851,
+        "pyramids": 26,
+        "triangles": 22368
+      }
+    },
+    "1_1": {
+      "file": "s_1_1.bin",
+      "url": "architecture/s_1_1.bin",
+      "bounds": [
+        -3200,
+        -4800,
+        -1600,
+        -3200
+      ],
+      "bytes": 1272,
+      "gzipBytes": 666,
+      "cells": 3,
+      "boxes": 46,
+      "pyramids": 1,
+      "triangles": 558,
+      "palette": 60,
+      "buildings": 13,
+      "profiles": {
+        "frontier": 13
+      },
+      "stats": {
+        "buildings": 13,
+        "skippedOutside": 0,
+        "balconies": 0,
+        "balconyBoxes": 0,
+        "hoods": 0,
+        "eaves": 2,
+        "stepBoxes": 0,
+        "shells": 1,
+        "shellWalls": 4,
+        "porticos": 0,
+        "pilasters": 0,
+        "stairs": 0,
+        "pergolas": 1,
+        "palapas": 1,
+        "rawColumns": 4,
+        "boxes": 46,
+        "pyramids": 1,
+        "triangles": 558
+      }
+    },
+    "2_1": {
+      "file": "s_2_1.bin",
+      "url": "architecture/s_2_1.bin",
+      "bounds": [
+        -1600,
+        -4800,
+        0,
+        -3200
+      ],
+      "bytes": 75075,
+      "gzipBytes": 50061,
+      "cells": 11,
+      "boxes": 6073,
+      "pyramids": 74,
+      "triangles": 73320,
+      "palette": 261,
+      "buildings": 403,
+      "profiles": {
+        "frontier": 5,
+        "residential": 398
+      },
+      "stats": {
+        "buildings": 403,
+        "skippedOutside": 0,
+        "balconies": 127,
+        "balconyBoxes": 127,
+        "hoods": 281,
+        "eaves": 383,
+        "stepBoxes": 41,
+        "shells": 0,
+        "shellWalls": 0,
+        "porticos": 0,
+        "pilasters": 216,
+        "stairs": 50,
+        "pergolas": 81,
+        "palapas": 74,
+        "rawColumns": 0,
+        "boxes": 6073,
+        "pyramids": 74,
+        "triangles": 73320
+      }
+    },
+    "3_1": {
+      "file": "s_3_1.bin",
+      "url": "architecture/s_3_1.bin",
+      "bounds": [
+        0,
+        -4800,
+        1600,
+        -3200
+      ],
+      "bytes": 11976,
+      "gzipBytes": 8008,
+      "cells": 17,
+      "boxes": 898,
+      "pyramids": 10,
+      "triangles": 10836,
+      "palette": 184,
+      "buildings": 115,
+      "profiles": {
+        "residential": 31,
+        "frontier": 84
+      },
+      "stats": {
+        "buildings": 115,
+        "skippedOutside": 0,
+        "balconies": 3,
+        "balconyBoxes": 3,
+        "hoods": 10,
+        "eaves": 48,
+        "stepBoxes": 1,
+        "shells": 10,
+        "shellWalls": 35,
+        "porticos": 0,
+        "pilasters": 8,
+        "stairs": 3,
+        "pergolas": 11,
+        "palapas": 10,
+        "rawColumns": 86,
+        "boxes": 898,
+        "pyramids": 10,
+        "triangles": 10836
+      }
+    },
+    "4_1": {
+      "file": "s_4_1.bin",
+      "url": "architecture/s_4_1.bin",
+      "bounds": [
+        1600,
+        -4800,
+        3200,
+        -3200
+      ],
+      "bytes": 2958,
+      "gzipBytes": 1813,
+      "cells": 4,
+      "boxes": 186,
+      "pyramids": 2,
+      "triangles": 2244,
+      "palette": 58,
+      "buildings": 8,
+      "profiles": {
+        "residential": 5,
+        "frontier": 3
+      },
+      "stats": {
+        "buildings": 8,
+        "skippedOutside": 0,
+        "balconies": 0,
+        "balconyBoxes": 0,
+        "hoods": 3,
+        "eaves": 21,
+        "stepBoxes": 0,
+        "shells": 0,
+        "shellWalls": 0,
+        "porticos": 0,
+        "pilasters": 0,
+        "stairs": 2,
+        "pergolas": 1,
+        "palapas": 2,
+        "rawColumns": 0,
+        "boxes": 186,
+        "pyramids": 2,
+        "triangles": 2244
+      }
+    },
+    "5_1": {
+      "file": "s_5_1.bin",
+      "url": "architecture/s_5_1.bin",
+      "bounds": [
+        3200,
+        -4800,
+        4800,
+        -3200
+      ],
+      "bytes": 11505,
+      "gzipBytes": 7339,
+      "cells": 12,
+      "boxes": 860,
+      "pyramids": 12,
+      "triangles": 10392,
+      "palette": 171,
+      "buildings": 58,
+      "profiles": {
+        "residential": 11,
+        "coast": 31,
+        "frontier": 7,
+        "condo": 9
+      },
+      "stats": {
+        "buildings": 58,
+        "skippedOutside": 0,
+        "balconies": 27,
+        "balconyBoxes": 27,
+        "hoods": 18,
+        "eaves": 64,
+        "stepBoxes": 1,
+        "shells": 0,
+        "shellWalls": 0,
+        "porticos": 0,
+        "pilasters": 45,
+        "stairs": 2,
+        "pergolas": 5,
+        "palapas": 12,
+        "rawColumns": 0,
+        "boxes": 860,
+        "pyramids": 12,
+        "triangles": 10392,
+        "renderWalls": 16,
+        "woodSlats": 12,
+        "roofTerraces": 3
+      }
+    },
+    "6_1": {
+      "file": "s_6_1.bin",
+      "url": "architecture/s_6_1.bin",
+      "bounds": [
+        4800,
+        -4800,
+        6400,
+        -3200
+      ],
+      "bytes": 528,
+      "gzipBytes": 30,
+      "cells": 0,
+      "boxes": 0,
+      "pyramids": 0,
+      "triangles": 0,
+      "palette": 0,
+      "buildings": 0,
+      "profiles": {},
+      "stats": {
+        "buildings": 0,
+        "skippedOutside": 0,
+        "balconies": 0,
+        "balconyBoxes": 0,
+        "hoods": 0,
+        "eaves": 0,
+        "stepBoxes": 0,
+        "shells": 0,
+        "shellWalls": 0,
+        "porticos": 0,
+        "pilasters": 0,
+        "stairs": 0,
+        "pergolas": 0,
+        "palapas": 0,
+        "rawColumns": 0,
+        "boxes": 0,
+        "pyramids": 0,
+        "triangles": 0
+      }
+    },
+    "0_2": {
+      "file": "s_0_2.bin",
+      "url": "architecture/s_0_2.bin",
+      "bounds": [
+        -4800,
+        -3200,
+        -3200,
+        -1600
+      ],
+      "bytes": 65310,
+      "gzipBytes": 44395,
+      "cells": 11,
+      "boxes": 5274,
+      "pyramids": 59,
+      "triangles": 63642,
+      "palette": 262,
+      "buildings": 358,
+      "profiles": {
+        "residential": 341,
+        "frontier": 17
+      },
+      "stats": {
+        "buildings": 358,
+        "skippedOutside": 0,
+        "balconies": 131,
+        "balconyBoxes": 131,
+        "hoods": 295,
+        "eaves": 450,
+        "stepBoxes": 32,
+        "shells": 5,
+        "shellWalls": 16,
+        "porticos": 0,
+        "pilasters": 228,
+        "stairs": 33,
+        "pergolas": 66,
+        "palapas": 59,
+        "rawColumns": 20,
+        "boxes": 5274,
+        "pyramids": 59,
+        "triangles": 63642
+      }
+    },
+    "1_2": {
+      "file": "s_1_2.bin",
+      "url": "architecture/s_1_2.bin",
+      "bounds": [
+        -3200,
+        -3200,
+        -1600,
+        -1600
+      ],
+      "bytes": 416013,
+      "gzipBytes": 268283,
+      "cells": 48,
+      "boxes": 34239,
+      "pyramids": 305,
+      "triangles": 412698,
+      "palette": 319,
+      "buildings": 1894,
+      "profiles": {
+        "residential": 1740,
+        "frontier": 122,
+        "condo": 32
+      },
+      "stats": {
+        "buildings": 1894,
+        "skippedOutside": 0,
+        "balconies": 814,
+        "balconyBoxes": 814,
+        "hoods": 1959,
+        "eaves": 2759,
+        "stepBoxes": 215,
+        "shells": 30,
+        "shellWalls": 97,
+        "porticos": 1,
+        "pilasters": 1442,
+        "stairs": 240,
+        "pergolas": 349,
+        "palapas": 305,
+        "rawColumns": 226,
+        "boxes": 34239,
+        "pyramids": 305,
+        "triangles": 412698,
+        "renderWalls": 31,
+        "woodSlats": 16,
+        "roofTerraces": 8
+      }
+    },
+    "2_2": {
+      "file": "s_2_2.bin",
+      "url": "architecture/s_2_2.bin",
+      "bounds": [
+        -1600,
+        -3200,
+        0,
+        -1600
+      ],
+      "bytes": 1355805,
+      "gzipBytes": 923963,
+      "cells": 63,
+      "boxes": 112177,
+      "pyramids": 693,
+      "triangles": 1350282,
+      "palette": 279,
+      "buildings": 6450,
+      "profiles": {
+        "residential": 4337,
+        "frontier": 43,
+        "centro": 2070
+      },
+      "stats": {
+        "buildings": 6450,
+        "skippedOutside": 0,
+        "balconies": 2423,
+        "balconyBoxes": 2423,
+        "hoods": 6357,
+        "eaves": 13410,
+        "stepBoxes": 611,
+        "shells": 4,
+        "shellWalls": 13,
+        "porticos": 281,
+        "pilasters": 6373,
+        "stairs": 811,
+        "pergolas": 819,
+        "palapas": 693,
+        "rawColumns": 48,
+        "boxes": 112177,
+        "pyramids": 693,
+        "triangles": 1350282
+      }
+    },
+    "3_2": {
+      "file": "s_3_2.bin",
+      "url": "architecture/s_3_2.bin",
+      "bounds": [
+        0,
+        -3200,
+        1600,
+        -1600
+      ],
+      "bytes": 537117,
+      "gzipBytes": 361623,
+      "cells": 45,
+      "boxes": 44471,
+      "pyramids": 165,
+      "triangles": 534642,
+      "palette": 319,
+      "buildings": 2279,
+      "profiles": {
+        "residential": 1070,
+        "centro": 1006,
+        "condo": 201,
+        "frontier": 2
+      },
+      "stats": {
+        "buildings": 2279,
+        "skippedOutside": 0,
+        "balconies": 1549,
+        "balconyBoxes": 1549,
+        "hoods": 3393,
+        "eaves": 4520,
+        "stepBoxes": 280,
+        "shells": 1,
+        "shellWalls": 3,
+        "porticos": 184,
+        "pilasters": 2935,
+        "stairs": 201,
+        "pergolas": 229,
+        "palapas": 165,
+        "rawColumns": 4,
+        "boxes": 44471,
+        "pyramids": 165,
+        "triangles": 534642,
+        "renderWalls": 192,
+        "woodSlats": 100,
+        "roofTerraces": 49
+      }
+    },
+    "4_2": {
+      "file": "s_4_2.bin",
+      "url": "architecture/s_4_2.bin",
+      "bounds": [
+        1600,
+        -3200,
+        3200,
+        -1600
+      ],
+      "bytes": 41631,
+      "gzipBytes": 27158,
+      "cells": 28,
+      "boxes": 3328,
+      "pyramids": 29,
+      "triangles": 40110,
+      "palette": 273,
+      "buildings": 236,
+      "profiles": {
+        "residential": 128,
+        "frontier": 20,
+        "condo": 43,
+        "coast": 45
+      },
+      "stats": {
+        "buildings": 236,
+        "skippedOutside": 0,
+        "balconies": 45,
+        "balconyBoxes": 45,
+        "hoods": 117,
+        "eaves": 260,
+        "stepBoxes": 12,
+        "shells": 4,
+        "shellWalls": 15,
+        "porticos": 0,
+        "pilasters": 114,
+        "stairs": 17,
+        "pergolas": 43,
+        "palapas": 29,
+        "rawColumns": 30,
+        "boxes": 3328,
+        "pyramids": 29,
+        "triangles": 40110,
+        "renderWalls": 52,
+        "woodSlats": 34,
+        "roofTerraces": 3
+      }
+    },
+    "5_2": {
+      "file": "s_5_2.bin",
+      "url": "architecture/s_5_2.bin",
+      "bounds": [
+        3200,
+        -3200,
+        4800,
+        -1600
+      ],
+      "bytes": 1011,
+      "gzipBytes": 455,
+      "cells": 1,
+      "boxes": 29,
+      "pyramids": 1,
+      "triangles": 354,
+      "palette": 41,
+      "buildings": 3,
+      "profiles": {
+        "coast": 3
+      },
+      "stats": {
+        "buildings": 3,
+        "skippedOutside": 0,
+        "balconies": 0,
+        "balconyBoxes": 0,
+        "hoods": 0,
+        "eaves": 3,
+        "stepBoxes": 0,
+        "shells": 0,
+        "shellWalls": 0,
+        "porticos": 0,
+        "pilasters": 0,
+        "stairs": 0,
+        "pergolas": 1,
+        "palapas": 1,
+        "rawColumns": 0,
+        "boxes": 29,
+        "pyramids": 1,
+        "triangles": 354,
+        "renderWalls": 1
+      }
+    },
+    "6_2": {
+      "file": "s_6_2.bin",
+      "url": "architecture/s_6_2.bin",
+      "bounds": [
+        4800,
+        -3200,
+        6400,
+        -1600
+      ],
+      "bytes": 528,
+      "gzipBytes": 30,
+      "cells": 0,
+      "boxes": 0,
+      "pyramids": 0,
+      "triangles": 0,
+      "palette": 0,
+      "buildings": 0,
+      "profiles": {},
+      "stats": {
+        "buildings": 0,
+        "skippedOutside": 0,
+        "balconies": 0,
+        "balconyBoxes": 0,
+        "hoods": 0,
+        "eaves": 0,
+        "stepBoxes": 0,
+        "shells": 0,
+        "shellWalls": 0,
+        "porticos": 0,
+        "pilasters": 0,
+        "stairs": 0,
+        "pergolas": 0,
+        "palapas": 0,
+        "rawColumns": 0,
+        "boxes": 0,
+        "pyramids": 0,
+        "triangles": 0
+      }
+    },
+    "0_3": {
+      "file": "s_0_3.bin",
+      "url": "architecture/s_0_3.bin",
+      "bounds": [
+        -4800,
+        -1600,
+        -3200,
+        0
+      ],
+      "bytes": 38127,
+      "gzipBytes": 23794,
+      "cells": 27,
+      "boxes": 3002,
+      "pyramids": 64,
+      "triangles": 36408,
+      "palette": 269,
+      "buildings": 528,
+      "profiles": {
+        "frontier": 185,
+        "residential": 343
+      },
+      "stats": {
+        "buildings": 528,
+        "skippedOutside": 0,
+        "balconies": 7,
+        "balconyBoxes": 7,
+        "hoods": 100,
+        "eaves": 124,
+        "stepBoxes": 15,
+        "shells": 13,
+        "shellWalls": 40,
+        "porticos": 0,
+        "pilasters": 28,
+        "stairs": 5,
+        "pergolas": 92,
+        "palapas": 64,
+        "rawColumns": 74,
+        "boxes": 3002,
+        "pyramids": 64,
+        "triangles": 36408
+      }
+    },
+    "1_3": {
+      "file": "s_1_3.bin",
+      "url": "architecture/s_1_3.bin",
+      "bounds": [
+        -3200,
+        -1600,
+        -1600,
+        0
+      ],
+      "bytes": 368121,
+      "gzipBytes": 241974,
+      "cells": 52,
+      "boxes": 30273,
+      "pyramids": 280,
+      "triangles": 364956,
+      "palette": 319,
+      "buildings": 1663,
+      "profiles": {
+        "residential": 1434,
+        "frontier": 46,
+        "condo": 183
+      },
+      "stats": {
+        "buildings": 1663,
+        "skippedOutside": 0,
+        "balconies": 925,
+        "balconyBoxes": 925,
+        "hoods": 1326,
+        "eaves": 2466,
+        "stepBoxes": 157,
+        "shells": 7,
+        "shellWalls": 22,
+        "porticos": 6,
+        "pilasters": 963,
+        "stairs": 145,
+        "pergolas": 346,
+        "palapas": 280,
+        "rawColumns": 48,
+        "boxes": 30273,
+        "pyramids": 280,
+        "triangles": 364956,
+        "renderWalls": 173,
+        "woodSlats": 91,
+        "roofTerraces": 47
+      }
+    },
+    "2_3": {
+      "file": "s_2_3.bin",
+      "url": "architecture/s_2_3.bin",
+      "bounds": [
+        -1600,
+        -1600,
+        0,
+        0
+      ],
+      "bytes": 873357,
+      "gzipBytes": 565297,
+      "cells": 64,
+      "boxes": 72013,
+      "pyramids": 643,
+      "triangles": 868014,
+      "palette": 319,
+      "buildings": 4504,
+      "profiles": {
+        "residential": 3683,
+        "condo": 608,
+        "centro": 206,
+        "frontier": 7
+      },
+      "stats": {
+        "buildings": 4504,
+        "skippedOutside": 0,
+        "balconies": 2508,
+        "balconyBoxes": 2508,
+        "hoods": 3716,
+        "eaves": 6169,
+        "stepBoxes": 373,
+        "shells": 2,
+        "shellWalls": 5,
+        "porticos": 53,
+        "pilasters": 2613,
+        "stairs": 244,
+        "pergolas": 787,
+        "palapas": 643,
+        "rawColumns": 14,
+        "boxes": 72013,
+        "pyramids": 643,
+        "triangles": 868014,
+        "renderWalls": 576,
+        "woodSlats": 338,
+        "roofTerraces": 136
+      }
+    },
+    "3_3": {
+      "file": "s_3_3.bin",
+      "url": "architecture/s_3_3.bin",
+      "bounds": [
+        0,
+        -1600,
+        1600,
+        0
+      ],
+      "bytes": 318753,
+      "gzipBytes": 198709,
+      "cells": 43,
+      "boxes": 26169,
+      "pyramids": 270,
+      "triangles": 315648,
+      "palette": 319,
+      "buildings": 1850,
+      "profiles": {
+        "residential": 1428,
+        "condo": 393,
+        "centro": 13,
+        "frontier": 16
+      },
+      "stats": {
+        "buildings": 1850,
+        "skippedOutside": 0,
+        "balconies": 1006,
+        "balconyBoxes": 1006,
+        "hoods": 1063,
+        "eaves": 1793,
+        "stepBoxes": 145,
+        "shells": 2,
+        "shellWalls": 6,
+        "porticos": 12,
+        "pilasters": 723,
+        "stairs": 24,
+        "pergolas": 341,
+        "palapas": 270,
+        "rawColumns": 10,
+        "boxes": 26169,
+        "pyramids": 270,
+        "triangles": 315648,
+        "renderWalls": 371,
+        "woodSlats": 214,
+        "roofTerraces": 98
+      }
+    },
+    "4_3": {
+      "file": "s_4_3.bin",
+      "url": "architecture/s_4_3.bin",
+      "bounds": [
+        1600,
+        -1600,
+        3200,
+        0
+      ],
+      "bytes": 35700,
+      "gzipBytes": 22031,
+      "cells": 15,
+      "boxes": 2803,
+      "pyramids": 64,
+      "triangles": 34020,
+      "palette": 256,
+      "buildings": 327,
+      "profiles": {
+        "coast": 322,
+        "frontier": 5
+      },
+      "stats": {
+        "buildings": 327,
+        "skippedOutside": 0,
+        "balconies": 19,
+        "balconyBoxes": 19,
+        "hoods": 20,
+        "eaves": 208,
+        "stepBoxes": 4,
+        "shells": 0,
+        "shellWalls": 0,
+        "porticos": 0,
+        "pilasters": 0,
+        "stairs": 7,
+        "pergolas": 37,
+        "palapas": 64,
+        "rawColumns": 0,
+        "boxes": 2803,
+        "pyramids": 64,
+        "triangles": 34020,
+        "renderWalls": 108,
+        "woodSlats": 62,
+        "roofTerraces": 5
+      }
+    },
+    "5_3": {
+      "file": "s_5_3.bin",
+      "url": "architecture/s_5_3.bin",
+      "bounds": [
+        3200,
+        -1600,
+        4800,
+        0
+      ],
+      "bytes": 528,
+      "gzipBytes": 30,
+      "cells": 0,
+      "boxes": 0,
+      "pyramids": 0,
+      "triangles": 0,
+      "palette": 0,
+      "buildings": 0,
+      "profiles": {},
+      "stats": {
+        "buildings": 0,
+        "skippedOutside": 0,
+        "balconies": 0,
+        "balconyBoxes": 0,
+        "hoods": 0,
+        "eaves": 0,
+        "stepBoxes": 0,
+        "shells": 0,
+        "shellWalls": 0,
+        "porticos": 0,
+        "pilasters": 0,
+        "stairs": 0,
+        "pergolas": 0,
+        "palapas": 0,
+        "rawColumns": 0,
+        "boxes": 0,
+        "pyramids": 0,
+        "triangles": 0
+      }
+    },
+    "6_3": {
+      "file": "s_6_3.bin",
+      "url": "architecture/s_6_3.bin",
+      "bounds": [
+        4800,
+        -1600,
+        6400,
+        0
+      ],
+      "bytes": 528,
+      "gzipBytes": 30,
+      "cells": 0,
+      "boxes": 0,
+      "pyramids": 0,
+      "triangles": 0,
+      "palette": 0,
+      "buildings": 0,
+      "profiles": {},
+      "stats": {
+        "buildings": 0,
+        "skippedOutside": 0,
+        "balconies": 0,
+        "balconyBoxes": 0,
+        "hoods": 0,
+        "eaves": 0,
+        "stepBoxes": 0,
+        "shells": 0,
+        "shellWalls": 0,
+        "porticos": 0,
+        "pilasters": 0,
+        "stairs": 0,
+        "pergolas": 0,
+        "palapas": 0,
+        "rawColumns": 0,
+        "boxes": 0,
+        "pyramids": 0,
+        "triangles": 0
+      }
+    },
+    "0_4": {
+      "file": "s_0_4.bin",
+      "url": "architecture/s_0_4.bin",
+      "bounds": [
+        -4800,
+        0,
+        -3200,
+        1600
+      ],
+      "bytes": 2466,
+      "gzipBytes": 1630,
+      "cells": 5,
+      "boxes": 126,
+      "pyramids": 4,
+      "triangles": 1536,
+      "palette": 126,
+      "buildings": 48,
+      "profiles": {
+        "frontier": 48
+      },
+      "stats": {
+        "buildings": 48,
+        "skippedOutside": 0,
+        "balconies": 0,
+        "balconyBoxes": 0,
+        "hoods": 0,
+        "eaves": 8,
+        "stepBoxes": 0,
+        "shells": 3,
+        "shellWalls": 10,
+        "porticos": 0,
+        "pilasters": 0,
+        "stairs": 0,
+        "pergolas": 0,
+        "palapas": 4,
+        "rawColumns": 20,
+        "boxes": 126,
+        "pyramids": 4,
+        "triangles": 1536
+      }
+    },
+    "1_4": {
+      "file": "s_1_4.bin",
+      "url": "architecture/s_1_4.bin",
+      "bounds": [
+        -3200,
+        0,
+        -1600,
+        1600
+      ],
+      "bytes": 47607,
+      "gzipBytes": 32260,
+      "cells": 15,
+      "boxes": 3820,
+      "pyramids": 37,
+      "triangles": 46062,
+      "palette": 265,
+      "buildings": 280,
+      "profiles": {
+        "residential": 175,
+        "condo": 6,
+        "frontier": 99
+      },
+      "stats": {
+        "buildings": 280,
+        "skippedOutside": 0,
+        "balconies": 76,
+        "balconyBoxes": 76,
+        "hoods": 184,
+        "eaves": 261,
+        "stepBoxes": 29,
+        "shells": 21,
+        "shellWalls": 70,
+        "porticos": 0,
+        "pilasters": 55,
+        "stairs": 15,
+        "pergolas": 48,
+        "palapas": 37,
+        "rawColumns": 157,
+        "boxes": 3820,
+        "pyramids": 37,
+        "triangles": 46062,
+        "renderWalls": 5,
+        "woodSlats": 5,
+        "roofTerraces": 1
+      }
+    },
+    "2_4": {
+      "file": "s_2_4.bin",
+      "url": "architecture/s_2_4.bin",
+      "bounds": [
+        -1600,
+        0,
+        0,
+        1600
+      ],
+      "bytes": 158865,
+      "gzipBytes": 106296,
+      "cells": 52,
+      "boxes": 13000,
+      "pyramids": 115,
+      "triangles": 156690,
+      "palette": 319,
+      "buildings": 858,
+      "profiles": {
+        "residential": 510,
+        "frontier": 310,
+        "condo": 38
+      },
+      "stats": {
+        "buildings": 858,
+        "skippedOutside": 0,
+        "balconies": 377,
+        "balconyBoxes": 377,
+        "hoods": 706,
+        "eaves": 815,
+        "stepBoxes": 69,
+        "shells": 67,
+        "shellWalls": 209,
+        "porticos": 0,
+        "pilasters": 300,
+        "stairs": 49,
+        "pergolas": 136,
+        "palapas": 115,
+        "rawColumns": 451,
+        "boxes": 13000,
+        "pyramids": 115,
+        "triangles": 156690,
+        "renderWalls": 36,
+        "woodSlats": 29,
+        "roofTerraces": 8
+      }
+    },
+    "3_4": {
+      "file": "s_3_4.bin",
+      "url": "architecture/s_3_4.bin",
+      "bounds": [
+        0,
+        0,
+        1600,
+        1600
+      ],
+      "bytes": 22989,
+      "gzipBytes": 14742,
+      "cells": 11,
+      "boxes": 1798,
+      "pyramids": 25,
+      "triangles": 21726,
+      "palette": 195,
+      "buildings": 136,
+      "profiles": {
+        "frontier": 8,
+        "residential": 19,
+        "coast": 109
+      },
+      "stats": {
+        "buildings": 136,
+        "skippedOutside": 0,
+        "balconies": 28,
+        "balconyBoxes": 28,
+        "hoods": 76,
+        "eaves": 127,
+        "stepBoxes": 8,
+        "shells": 2,
+        "shellWalls": 5,
+        "porticos": 0,
+        "pilasters": 19,
+        "stairs": 7,
+        "pergolas": 22,
+        "palapas": 25,
+        "rawColumns": 17,
+        "boxes": 1798,
+        "pyramids": 25,
+        "triangles": 21726,
+        "renderWalls": 39,
+        "woodSlats": 17,
+        "roofTerraces": 6
+      }
+    },
+    "4_4": {
+      "file": "s_4_4.bin",
+      "url": "architecture/s_4_4.bin",
+      "bounds": [
+        1600,
+        0,
+        3200,
+        1600
+      ],
+      "bytes": 6030,
+      "gzipBytes": 4172,
+      "cells": 4,
+      "boxes": 423,
+      "pyramids": 10,
+      "triangles": 5136,
+      "palette": 102,
+      "buildings": 38,
+      "profiles": {
+        "coast": 38
+      },
+      "stats": {
+        "buildings": 38,
+        "skippedOutside": 0,
+        "balconies": 0,
+        "balconyBoxes": 0,
+        "hoods": 2,
+        "eaves": 69,
+        "stepBoxes": 3,
+        "shells": 0,
+        "shellWalls": 0,
+        "porticos": 0,
+        "pilasters": 0,
+        "stairs": 2,
+        "pergolas": 4,
+        "palapas": 10,
+        "rawColumns": 0,
+        "boxes": 423,
+        "pyramids": 10,
+        "triangles": 5136,
+        "renderWalls": 20,
+        "woodSlats": 3,
+        "roofTerraces": 2
+      }
+    },
+    "5_4": {
+      "file": "s_5_4.bin",
+      "url": "architecture/s_5_4.bin",
+      "bounds": [
+        3200,
+        0,
+        4800,
+        1600
+      ],
+      "bytes": 528,
+      "gzipBytes": 30,
+      "cells": 0,
+      "boxes": 0,
+      "pyramids": 0,
+      "triangles": 0,
+      "palette": 0,
+      "buildings": 0,
+      "profiles": {},
+      "stats": {
+        "buildings": 0,
+        "skippedOutside": 0,
+        "balconies": 0,
+        "balconyBoxes": 0,
+        "hoods": 0,
+        "eaves": 0,
+        "stepBoxes": 0,
+        "shells": 0,
+        "shellWalls": 0,
+        "porticos": 0,
+        "pilasters": 0,
+        "stairs": 0,
+        "pergolas": 0,
+        "palapas": 0,
+        "rawColumns": 0,
+        "boxes": 0,
+        "pyramids": 0,
+        "triangles": 0
+      }
+    },
+    "6_4": {
+      "file": "s_6_4.bin",
+      "url": "architecture/s_6_4.bin",
+      "bounds": [
+        4800,
+        0,
+        6400,
+        1600
+      ],
+      "bytes": 528,
+      "gzipBytes": 30,
+      "cells": 0,
+      "boxes": 0,
+      "pyramids": 0,
+      "triangles": 0,
+      "palette": 0,
+      "buildings": 0,
+      "profiles": {},
+      "stats": {
+        "buildings": 0,
+        "skippedOutside": 0,
+        "balconies": 0,
+        "balconyBoxes": 0,
+        "hoods": 0,
+        "eaves": 0,
+        "stepBoxes": 0,
+        "shells": 0,
+        "shellWalls": 0,
+        "porticos": 0,
+        "pilasters": 0,
+        "stairs": 0,
+        "pergolas": 0,
+        "palapas": 0,
+        "rawColumns": 0,
+        "boxes": 0,
+        "pyramids": 0,
+        "triangles": 0
+      }
+    },
+    "0_5": {
+      "file": "s_0_5.bin",
+      "url": "architecture/s_0_5.bin",
+      "bounds": [
+        -4800,
+        1600,
+        -3200,
+        3200
+      ],
+      "bytes": 528,
+      "gzipBytes": 30,
+      "cells": 0,
+      "boxes": 0,
+      "pyramids": 0,
+      "triangles": 0,
+      "palette": 0,
+      "buildings": 0,
+      "profiles": {},
+      "stats": {
+        "buildings": 0,
+        "skippedOutside": 0,
+        "balconies": 0,
+        "balconyBoxes": 0,
+        "hoods": 0,
+        "eaves": 0,
+        "stepBoxes": 0,
+        "shells": 0,
+        "shellWalls": 0,
+        "porticos": 0,
+        "pilasters": 0,
+        "stairs": 0,
+        "pergolas": 0,
+        "palapas": 0,
+        "rawColumns": 0,
+        "boxes": 0,
+        "pyramids": 0,
+        "triangles": 0
+      }
+    },
+    "1_5": {
+      "file": "s_1_5.bin",
+      "url": "architecture/s_1_5.bin",
+      "bounds": [
+        -3200,
+        1600,
+        -1600,
+        3200
+      ],
+      "bytes": 1074,
+      "gzipBytes": 527,
+      "cells": 2,
+      "boxes": 30,
+      "pyramids": 0,
+      "triangles": 360,
+      "palette": 62,
+      "buildings": 11,
+      "profiles": {
+        "frontier": 11
+      },
+      "stats": {
+        "buildings": 11,
+        "skippedOutside": 0,
+        "balconies": 0,
+        "balconyBoxes": 0,
+        "hoods": 0,
+        "eaves": 3,
+        "stepBoxes": 0,
+        "shells": 1,
+        "shellWalls": 3,
+        "porticos": 0,
+        "pilasters": 0,
+        "stairs": 0,
+        "pergolas": 0,
+        "palapas": 0,
+        "rawColumns": 6,
+        "boxes": 30,
+        "pyramids": 0,
+        "triangles": 360
+      }
+    },
+    "2_5": {
+      "file": "s_2_5.bin",
+      "url": "architecture/s_2_5.bin",
+      "bounds": [
+        -1600,
+        1600,
+        0,
+        3200
+      ],
+      "bytes": 18807,
+      "gzipBytes": 12481,
+      "cells": 14,
+      "boxes": 1467,
+      "pyramids": 3,
+      "triangles": 17622,
+      "palette": 213,
+      "buildings": 115,
+      "profiles": {
+        "frontier": 99,
+        "residential": 2,
+        "condo": 14
+      },
+      "stats": {
+        "buildings": 115,
+        "skippedOutside": 0,
+        "balconies": 53,
+        "balconyBoxes": 53,
+        "hoods": 30,
+        "eaves": 47,
+        "stepBoxes": 2,
+        "shells": 25,
+        "shellWalls": 81,
+        "porticos": 0,
+        "pilasters": 7,
+        "stairs": 0,
+        "pergolas": 5,
+        "palapas": 3,
+        "rawColumns": 164,
+        "boxes": 1467,
+        "pyramids": 3,
+        "triangles": 17622,
+        "renderWalls": 13,
+        "woodSlats": 5,
+        "roofTerraces": 5
+      }
+    },
+    "3_5": {
+      "file": "s_3_5.bin",
+      "url": "architecture/s_3_5.bin",
+      "bounds": [
+        0,
+        1600,
+        1600,
+        3200
+      ],
+      "bytes": 61263,
+      "gzipBytes": 39818,
+      "cells": 31,
+      "boxes": 4910,
+      "pyramids": 74,
+      "triangles": 59364,
+      "palette": 309,
+      "buildings": 417,
+      "profiles": {
+        "frontier": 73,
+        "residential": 66,
+        "condo": 6,
+        "coast": 272
+      },
+      "stats": {
+        "buildings": 417,
+        "skippedOutside": 0,
+        "balconies": 82,
+        "balconyBoxes": 82,
+        "hoods": 116,
+        "eaves": 388,
+        "stepBoxes": 17,
+        "shells": 6,
+        "shellWalls": 18,
+        "porticos": 0,
+        "pilasters": 63,
+        "stairs": 20,
+        "pergolas": 54,
+        "palapas": 74,
+        "rawColumns": 55,
+        "boxes": 4910,
+        "pyramids": 74,
+        "triangles": 59364,
+        "renderWalls": 106,
+        "roofTerraces": 16,
+        "woodSlats": 50
+      }
+    },
+    "4_5": {
+      "file": "s_4_5.bin",
+      "url": "architecture/s_4_5.bin",
+      "bounds": [
+        1600,
+        1600,
+        3200,
+        3200
+      ],
+      "bytes": 528,
+      "gzipBytes": 30,
+      "cells": 0,
+      "boxes": 0,
+      "pyramids": 0,
+      "triangles": 0,
+      "palette": 0,
+      "buildings": 0,
+      "profiles": {},
+      "stats": {
+        "buildings": 0,
+        "skippedOutside": 0,
+        "balconies": 0,
+        "balconyBoxes": 0,
+        "hoods": 0,
+        "eaves": 0,
+        "stepBoxes": 0,
+        "shells": 0,
+        "shellWalls": 0,
+        "porticos": 0,
+        "pilasters": 0,
+        "stairs": 0,
+        "pergolas": 0,
+        "palapas": 0,
+        "rawColumns": 0,
+        "boxes": 0,
+        "pyramids": 0,
+        "triangles": 0
+      }
+    },
+    "5_5": {
+      "file": "s_5_5.bin",
+      "url": "architecture/s_5_5.bin",
+      "bounds": [
+        3200,
+        1600,
+        4800,
+        3200
+      ],
+      "bytes": 528,
+      "gzipBytes": 30,
+      "cells": 0,
+      "boxes": 0,
+      "pyramids": 0,
+      "triangles": 0,
+      "palette": 0,
+      "buildings": 0,
+      "profiles": {},
+      "stats": {
+        "buildings": 0,
+        "skippedOutside": 0,
+        "balconies": 0,
+        "balconyBoxes": 0,
+        "hoods": 0,
+        "eaves": 0,
+        "stepBoxes": 0,
+        "shells": 0,
+        "shellWalls": 0,
+        "porticos": 0,
+        "pilasters": 0,
+        "stairs": 0,
+        "pergolas": 0,
+        "palapas": 0,
+        "rawColumns": 0,
+        "boxes": 0,
+        "pyramids": 0,
+        "triangles": 0
+      }
+    },
+    "6_5": {
+      "file": "s_6_5.bin",
+      "url": "architecture/s_6_5.bin",
+      "bounds": [
+        4800,
+        1600,
+        6400,
+        3200
+      ],
+      "bytes": 528,
+      "gzipBytes": 30,
+      "cells": 0,
+      "boxes": 0,
+      "pyramids": 0,
+      "triangles": 0,
+      "palette": 0,
+      "buildings": 0,
+      "profiles": {},
+      "stats": {
+        "buildings": 0,
+        "skippedOutside": 0,
+        "balconies": 0,
+        "balconyBoxes": 0,
+        "hoods": 0,
+        "eaves": 0,
+        "stepBoxes": 0,
+        "shells": 0,
+        "shellWalls": 0,
+        "porticos": 0,
+        "pilasters": 0,
+        "stairs": 0,
+        "pergolas": 0,
+        "palapas": 0,
+        "rawColumns": 0,
+        "boxes": 0,
+        "pyramids": 0,
+        "triangles": 0
+      }
+    },
+    "0_6": {
+      "file": "s_0_6.bin",
+      "url": "architecture/s_0_6.bin",
+      "bounds": [
+        -4800,
+        3200,
+        -3200,
+        4800
+      ],
+      "bytes": 528,
+      "gzipBytes": 30,
+      "cells": 0,
+      "boxes": 0,
+      "pyramids": 0,
+      "triangles": 0,
+      "palette": 0,
+      "buildings": 0,
+      "profiles": {},
+      "stats": {
+        "buildings": 0,
+        "skippedOutside": 0,
+        "balconies": 0,
+        "balconyBoxes": 0,
+        "hoods": 0,
+        "eaves": 0,
+        "stepBoxes": 0,
+        "shells": 0,
+        "shellWalls": 0,
+        "porticos": 0,
+        "pilasters": 0,
+        "stairs": 0,
+        "pergolas": 0,
+        "palapas": 0,
+        "rawColumns": 0,
+        "boxes": 0,
+        "pyramids": 0,
+        "triangles": 0
+      }
+    },
+    "1_6": {
+      "file": "s_1_6.bin",
+      "url": "architecture/s_1_6.bin",
+      "bounds": [
+        -3200,
+        3200,
+        -1600,
+        4800
+      ],
+      "bytes": 972,
+      "gzipBytes": 466,
+      "cells": 1,
+      "boxes": 21,
+      "pyramids": 0,
+      "triangles": 252,
+      "palette": 64,
+      "buildings": 11,
+      "profiles": {
+        "frontier": 11
+      },
+      "stats": {
+        "buildings": 11,
+        "skippedOutside": 0,
+        "balconies": 0,
+        "balconyBoxes": 0,
+        "hoods": 0,
+        "eaves": 2,
+        "stepBoxes": 0,
+        "shells": 1,
+        "shellWalls": 3,
+        "porticos": 0,
+        "pilasters": 0,
+        "stairs": 0,
+        "pergolas": 0,
+        "palapas": 0,
+        "rawColumns": 4,
+        "boxes": 21,
+        "pyramids": 0,
+        "triangles": 252
+      }
+    },
+    "2_6": {
+      "file": "s_2_6.bin",
+      "url": "architecture/s_2_6.bin",
+      "bounds": [
+        -1600,
+        3200,
+        0,
+        4800
+      ],
+      "bytes": 18396,
+      "gzipBytes": 12276,
+      "cells": 9,
+      "boxes": 1420,
+      "pyramids": 22,
+      "triangles": 17172,
+      "palette": 188,
+      "buildings": 114,
+      "profiles": {
+        "frontier": 10,
+        "coast": 53,
+        "residential": 51
+      },
+      "stats": {
+        "buildings": 114,
+        "skippedOutside": 0,
+        "balconies": 29,
+        "balconyBoxes": 29,
+        "hoods": 68,
+        "eaves": 108,
+        "stepBoxes": 11,
+        "shells": 1,
+        "shellWalls": 4,
+        "porticos": 0,
+        "pilasters": 35,
+        "stairs": 4,
+        "pergolas": 20,
+        "palapas": 22,
+        "rawColumns": 16,
+        "boxes": 1420,
+        "pyramids": 22,
+        "triangles": 17172,
+        "renderWalls": 18,
+        "woodSlats": 7,
+        "roofTerraces": 2
+      }
+    },
+    "3_6": {
+      "file": "s_3_6.bin",
+      "url": "architecture/s_3_6.bin",
+      "bounds": [
+        0,
+        3200,
+        1600,
+        4800
+      ],
+      "bytes": 72324,
+      "gzipBytes": 47291,
+      "cells": 15,
+      "boxes": 5826,
+      "pyramids": 90,
+      "triangles": 70452,
+      "palette": 268,
+      "buildings": 466,
+      "profiles": {
+        "coast": 465,
+        "frontier": 1
+      },
+      "stats": {
+        "buildings": 466,
+        "skippedOutside": 0,
+        "balconies": 69,
+        "balconyBoxes": 69,
+        "hoods": 81,
+        "eaves": 548,
+        "stepBoxes": 26,
+        "shells": 1,
+        "shellWalls": 2,
+        "porticos": 0,
+        "pilasters": 72,
+        "stairs": 25,
+        "pergolas": 57,
+        "palapas": 90,
+        "rawColumns": 8,
+        "boxes": 5826,
+        "pyramids": 90,
+        "triangles": 70452,
+        "woodSlats": 92,
+        "renderWalls": 164,
+        "roofTerraces": 23
+      }
+    },
+    "4_6": {
+      "file": "s_4_6.bin",
+      "url": "architecture/s_4_6.bin",
+      "bounds": [
+        1600,
+        3200,
+        3200,
+        4800
+      ],
+      "bytes": 528,
+      "gzipBytes": 30,
+      "cells": 0,
+      "boxes": 0,
+      "pyramids": 0,
+      "triangles": 0,
+      "palette": 0,
+      "buildings": 0,
+      "profiles": {},
+      "stats": {
+        "buildings": 0,
+        "skippedOutside": 0,
+        "balconies": 0,
+        "balconyBoxes": 0,
+        "hoods": 0,
+        "eaves": 0,
+        "stepBoxes": 0,
+        "shells": 0,
+        "shellWalls": 0,
+        "porticos": 0,
+        "pilasters": 0,
+        "stairs": 0,
+        "pergolas": 0,
+        "palapas": 0,
+        "rawColumns": 0,
+        "boxes": 0,
+        "pyramids": 0,
+        "triangles": 0
+      }
+    },
+    "5_6": {
+      "file": "s_5_6.bin",
+      "url": "architecture/s_5_6.bin",
+      "bounds": [
+        3200,
+        3200,
+        4800,
+        4800
+      ],
+      "bytes": 528,
+      "gzipBytes": 30,
+      "cells": 0,
+      "boxes": 0,
+      "pyramids": 0,
+      "triangles": 0,
+      "palette": 0,
+      "buildings": 0,
+      "profiles": {},
+      "stats": {
+        "buildings": 0,
+        "skippedOutside": 0,
+        "balconies": 0,
+        "balconyBoxes": 0,
+        "hoods": 0,
+        "eaves": 0,
+        "stepBoxes": 0,
+        "shells": 0,
+        "shellWalls": 0,
+        "porticos": 0,
+        "pilasters": 0,
+        "stairs": 0,
+        "pergolas": 0,
+        "palapas": 0,
+        "rawColumns": 0,
+        "boxes": 0,
+        "pyramids": 0,
+        "triangles": 0
+      }
+    },
+    "6_6": {
+      "file": "s_6_6.bin",
+      "url": "architecture/s_6_6.bin",
+      "bounds": [
+        4800,
+        3200,
+        6400,
+        4800
+      ],
+      "bytes": 528,
+      "gzipBytes": 30,
+      "cells": 0,
+      "boxes": 0,
+      "pyramids": 0,
+      "triangles": 0,
+      "palette": 0,
+      "buildings": 0,
+      "profiles": {},
+      "stats": {
+        "buildings": 0,
+        "skippedOutside": 0,
+        "balconies": 0,
+        "balconyBoxes": 0,
+        "hoods": 0,
+        "eaves": 0,
+        "stepBoxes": 0,
+        "shells": 0,
+        "shellWalls": 0,
+        "porticos": 0,
+        "pilasters": 0,
+        "stairs": 0,
+        "pergolas": 0,
+        "palapas": 0,
+        "rawColumns": 0,
+        "boxes": 0,
+        "pyramids": 0,
+        "triangles": 0
+      }
+    },
+    "0_7": {
+      "file": "s_0_7.bin",
+      "url": "architecture/s_0_7.bin",
+      "bounds": [
+        -4800,
+        4800,
+        -3200,
+        6400
+      ],
+      "bytes": 726,
+      "gzipBytes": 248,
+      "cells": 1,
+      "boxes": 6,
+      "pyramids": 0,
+      "triangles": 72,
+      "palette": 42,
+      "buildings": 3,
+      "profiles": {
+        "frontier": 3
+      },
+      "stats": {
+        "buildings": 3,
+        "skippedOutside": 0,
+        "balconies": 0,
+        "balconyBoxes": 0,
+        "hoods": 0,
+        "eaves": 3,
+        "stepBoxes": 0,
+        "shells": 0,
+        "shellWalls": 0,
+        "porticos": 0,
+        "pilasters": 0,
+        "stairs": 0,
+        "pergolas": 0,
+        "palapas": 0,
+        "rawColumns": 0,
+        "boxes": 6,
+        "pyramids": 0,
+        "triangles": 72
+      }
+    },
+    "1_7": {
+      "file": "s_1_7.bin",
+      "url": "architecture/s_1_7.bin",
+      "bounds": [
+        -3200,
+        4800,
+        -1600,
+        6400
+      ],
+      "bytes": 528,
+      "gzipBytes": 30,
+      "cells": 0,
+      "boxes": 0,
+      "pyramids": 0,
+      "triangles": 0,
+      "palette": 0,
+      "buildings": 0,
+      "profiles": {},
+      "stats": {
+        "buildings": 0,
+        "skippedOutside": 0,
+        "balconies": 0,
+        "balconyBoxes": 0,
+        "hoods": 0,
+        "eaves": 0,
+        "stepBoxes": 0,
+        "shells": 0,
+        "shellWalls": 0,
+        "porticos": 0,
+        "pilasters": 0,
+        "stairs": 0,
+        "pergolas": 0,
+        "palapas": 0,
+        "rawColumns": 0,
+        "boxes": 0,
+        "pyramids": 0,
+        "triangles": 0
+      }
+    },
+    "2_7": {
+      "file": "s_2_7.bin",
+      "url": "architecture/s_2_7.bin",
+      "bounds": [
+        -1600,
+        4800,
+        0,
+        6400
+      ],
+      "bytes": 92364,
+      "gzipBytes": 59224,
+      "cells": 17,
+      "boxes": 7443,
+      "pyramids": 140,
+      "triangles": 90156,
+      "palette": 280,
+      "buildings": 631,
+      "profiles": {
+        "coast": 610,
+        "frontier": 8,
+        "residential": 13
+      },
+      "stats": {
+        "buildings": 631,
+        "skippedOutside": 0,
+        "balconies": 37,
+        "balconyBoxes": 37,
+        "hoods": 68,
+        "eaves": 657,
+        "stepBoxes": 24,
+        "shells": 1,
+        "shellWalls": 4,
+        "porticos": 0,
+        "pilasters": 52,
+        "stairs": 34,
+        "pergolas": 89,
+        "palapas": 140,
+        "rawColumns": 6,
+        "boxes": 7443,
+        "pyramids": 140,
+        "triangles": 90156,
+        "woodSlats": 124,
+        "renderWalls": 221,
+        "roofTerraces": 22
+      }
+    },
+    "3_7": {
+      "file": "s_3_7.bin",
+      "url": "architecture/s_3_7.bin",
+      "bounds": [
+        0,
+        4800,
+        1600,
+        6400
+      ],
+      "bytes": 1314,
+      "gzipBytes": 607,
+      "cells": 1,
+      "boxes": 58,
+      "pyramids": 1,
+      "triangles": 702,
+      "palette": 26,
+      "buildings": 1,
+      "profiles": {
+        "coast": 1
+      },
+      "stats": {
+        "buildings": 1,
+        "skippedOutside": 0,
+        "balconies": 0,
+        "balconyBoxes": 0,
+        "hoods": 0,
+        "eaves": 0,
+        "stepBoxes": 0,
+        "shells": 0,
+        "shellWalls": 0,
+        "porticos": 0,
+        "pilasters": 0,
+        "stairs": 1,
+        "pergolas": 0,
+        "palapas": 1,
+        "rawColumns": 0,
+        "boxes": 58,
+        "pyramids": 1,
+        "triangles": 702,
+        "roofTerraces": 1
+      }
+    },
+    "4_7": {
+      "file": "s_4_7.bin",
+      "url": "architecture/s_4_7.bin",
+      "bounds": [
+        1600,
+        4800,
+        3200,
+        6400
+      ],
+      "bytes": 528,
+      "gzipBytes": 30,
+      "cells": 0,
+      "boxes": 0,
+      "pyramids": 0,
+      "triangles": 0,
+      "palette": 0,
+      "buildings": 0,
+      "profiles": {},
+      "stats": {
+        "buildings": 0,
+        "skippedOutside": 0,
+        "balconies": 0,
+        "balconyBoxes": 0,
+        "hoods": 0,
+        "eaves": 0,
+        "stepBoxes": 0,
+        "shells": 0,
+        "shellWalls": 0,
+        "porticos": 0,
+        "pilasters": 0,
+        "stairs": 0,
+        "pergolas": 0,
+        "palapas": 0,
+        "rawColumns": 0,
+        "boxes": 0,
+        "pyramids": 0,
+        "triangles": 0
+      }
+    },
+    "5_7": {
+      "file": "s_5_7.bin",
+      "url": "architecture/s_5_7.bin",
+      "bounds": [
+        3200,
+        4800,
+        4800,
+        6400
+      ],
+      "bytes": 528,
+      "gzipBytes": 30,
+      "cells": 0,
+      "boxes": 0,
+      "pyramids": 0,
+      "triangles": 0,
+      "palette": 0,
+      "buildings": 0,
+      "profiles": {},
+      "stats": {
+        "buildings": 0,
+        "skippedOutside": 0,
+        "balconies": 0,
+        "balconyBoxes": 0,
+        "hoods": 0,
+        "eaves": 0,
+        "stepBoxes": 0,
+        "shells": 0,
+        "shellWalls": 0,
+        "porticos": 0,
+        "pilasters": 0,
+        "stairs": 0,
+        "pergolas": 0,
+        "palapas": 0,
+        "rawColumns": 0,
+        "boxes": 0,
+        "pyramids": 0,
+        "triangles": 0
+      }
+    },
+    "6_7": {
+      "file": "s_6_7.bin",
+      "url": "architecture/s_6_7.bin",
+      "bounds": [
+        4800,
+        4800,
+        6400,
+        6400
+      ],
+      "bytes": 528,
+      "gzipBytes": 30,
+      "cells": 0,
+      "boxes": 0,
+      "pyramids": 0,
+      "triangles": 0,
+      "palette": 0,
+      "buildings": 0,
+      "profiles": {},
+      "stats": {
+        "buildings": 0,
+        "skippedOutside": 0,
+        "balconies": 0,
+        "balconyBoxes": 0,
+        "hoods": 0,
+        "eaves": 0,
+        "stepBoxes": 0,
+        "shells": 0,
+        "shellWalls": 0,
+        "porticos": 0,
+        "pilasters": 0,
+        "stairs": 0,
+        "pergolas": 0,
+        "palapas": 0,
+        "rawColumns": 0,
+        "boxes": 0,
+        "pyramids": 0,
+        "triangles": 0
+      }
+    }
+  },
+  "totals": {
+    "sectors": 56,
+    "buildings": 24284,
+    "boxes": 385882,
+    "pyramids": 3238,
+    "triangles": 4650012,
+    "cells": 679,
+    "bytes": 4720413,
+    "gzipBytes": 3111964,
+    "paletteEntries": 7135,
+    "allBuildings": 24288
+  },
+  "stats": {
+    "buildings": 24284,
+    "skippedOutside": 0,
+    "balconies": 10383,
+    "balconyBoxes": 10383,
+    "hoods": 20114,
+    "eaves": 35909,
+    "stepBoxes": 2083,
+    "shells": 243,
+    "shellWalls": 781,
+    "porticos": 537,
+    "pilasters": 16404,
+    "stairs": 1959,
+    "pergolas": 3683,
+    "palapas": 3238,
+    "rawColumns": 1689,
+    "boxes": 385882,
+    "pyramids": 3238,
+    "triangles": 4650012,
+    "roofTerraces": 436,
+    "renderWalls": 2144,
+    "woodSlats": 1199
+  },
+  "drawsPerCell": 1,
+  "settings": {
+    "cellM": 200,
+    "gridCells": 8,
+    "sectorM": 1600,
+    "lodFarM": 700,
+    "sampling": "loadCoverage(); zoneAt()/weightAt() per building centroid and road segment midpoint",
+    "profileConfig": {
+      "centro": {
+        "balcony": 0.6,
+        "balconyFloor": 0.82,
+        "balconyDepths": [
+          1.35,
+          1.02,
+          0.78
+        ],
+        "balconyWidth": [
+          2.7,
+          5
+        ],
+        "hood": 0.84,
+        "hoodBayProb": 0.66,
+        "hoodDepths": [
+          0.96,
+          0.68,
+          0.45
+        ],
+        "hoodWidth": [
+          1.45,
+          2.1
+        ],
+        "doorHood": 0.66,
+        "eave": 0.9,
+        "eaveEdgeProb": 0.88,
+        "eaveDepths": [
+          1.05,
+          0.72,
+          0.46
+        ],
+        "step": 0.46,
+        "pilaster": 0.7,
+        "portico": 0.5,
+        "stairs": 0.1,
+        "pergola": 0.06,
+        "palapaShare": 0.3,
+        "rawColumns": 0,
+        "shell": 0
+      },
+      "residential": {
+        "balcony": 0.34,
+        "balconyFloor": 0.62,
+        "balconyDepths": [
+          1.08,
+          0.85,
+          0.66
+        ],
+        "balconyWidth": [
+          2.3,
+          4.1
+        ],
+        "hood": 0.6,
+        "hoodBayProb": 0.5,
+        "hoodDepths": [
+          0.8,
+          0.58,
+          0.4
+        ],
+        "hoodWidth": [
+          1.35,
+          1.95
+        ],
+        "doorHood": 0.56,
+        "eave": 0.74,
+        "eaveEdgeProb": 0.68,
+        "eaveDepths": [
+          0.86,
+          0.6,
+          0.38
+        ],
+        "step": 0.34,
+        "pilaster": 0.34,
+        "portico": 0,
+        "stairs": 0.28,
+        "pergola": 0.46,
+        "palapaShare": 0.46,
+        "rawColumns": 0,
+        "shell": 0
+      },
+      "frontier": {
+        "balcony": 0.09,
+        "balconyFloor": 0.45,
+        "balconyDepths": [
+          0.78,
+          0.6,
+          0.46
+        ],
+        "balconyWidth": [
+          2.1,
+          3.4
+        ],
+        "hood": 0.16,
+        "hoodBayProb": 0.28,
+        "hoodDepths": [
+          0.55,
+          0.4,
+          0.3
+        ],
+        "hoodWidth": [
+          1.2,
+          1.7
+        ],
+        "doorHood": 0.2,
+        "eave": 0.2,
+        "eaveEdgeProb": 0.35,
+        "eaveDepths": [
+          0.55,
+          0.38,
+          0.26
+        ],
+        "step": 0,
+        "pilaster": 0.08,
+        "portico": 0,
+        "stairs": 0.03,
+        "pergola": 0.05,
+        "palapaShare": 0.7,
+        "rawColumns": 0.26,
+        "shell": 0.48
+      },
+      "coast": {
+        "balcony": 0.36,
+        "balconyFloor": 0.6,
+        "balconyDepths": [
+          1.15,
+          0.9,
+          0.7
+        ],
+        "balconyWidth": [
+          2.4,
+          4.2
+        ],
+        "hood": 0.44,
+        "hoodBayProb": 0.4,
+        "hoodDepths": [
+          0.78,
+          0.58,
+          0.4
+        ],
+        "hoodWidth": [
+          1.3,
+          1.9
+        ],
+        "doorHood": 0.46,
+        "eave": 0.7,
+        "eaveEdgeProb": 0.64,
+        "eaveDepths": [
+          0.88,
+          0.6,
+          0.38
+        ],
+        "step": 0.2,
+        "pilaster": 0.28,
+        "portico": 0,
+        "stairs": 0.18,
+        "pergola": 0.38,
+        "palapaShare": 0.62,
+        "rawColumns": 0,
+        "shell": 0,
+        "glassStyle": 0.52,
+        "woodSlats": 0.22,
+        "roofTerrace": 0.16,
+        "renderWalls": 0.34
+      },
+      "condo": {
+        "balcony": 0.78,
+        "balconyFloor": 0.86,
+        "balconyDepths": [
+          1.32,
+          1.05,
+          0.82
+        ],
+        "balconyWidth": [
+          2.8,
+          5.4
+        ],
+        "hood": 0.42,
+        "hoodBayProb": 0.44,
+        "hoodDepths": [
+          0.66,
+          0.48,
+          0.34
+        ],
+        "hoodWidth": [
+          1.4,
+          2.2
+        ],
+        "doorHood": 0.3,
+        "eave": 0.58,
+        "eaveEdgeProb": 0.72,
+        "eaveDepths": [
+          0.78,
+          0.54,
+          0.36
+        ],
+        "step": 0.34,
+        "pilaster": 0.48,
+        "portico": 0.2,
+        "stairs": 0,
+        "pergola": 0.08,
+        "palapaShare": 0.1,
+        "rawColumns": 0,
+        "shell": 0,
+        "glassStyle": 0.88,
+        "woodSlats": 0.62,
+        "roofTerrace": 0.44,
+        "renderWalls": 0.94
+      }
+    },
+    "renderWallHex": {
+      "condo": [
+        "#f2efe6",
+        "#e9e5da",
+        "#f6f4ee",
+        "#dedacd",
+        "#e5dfd2"
+      ],
+      "coast": [
+        "#f0ece0",
+        "#e7e0d0",
+        "#f5f1e7",
+        "#e2dccb"
+      ]
+    }
+  },
+  "binary": {
+    "schema": "atlas-architecture-city-sector/1",
+    "magic": "AAR1",
+    "version": 1,
+    "endianness": "little-endian",
+    "headerBytes": 528,
+    "recordBytes": 12,
+    "cellM": 200,
+    "bits": {
+      "x": 15,
+      "z": 15,
+      "y": 11,
+      "l": 11,
+      "h": 11,
+      "d": 11,
+      "yaw": 12,
+      "paletteIndex": 10
+    },
+    "quantisation": {
+      "xzSpanM": 1664,
+      "xzOffsetM": -32,
+      "xzMax": 32767,
+      "yStepM": 0.02,
+      "dimStepM": 0.02,
+      "yawSteps": 4096
+    },
+    "paletteMax": 1024,
+    "layout": "magic AAR1; version/flags; paletteCount, boxCount, pyramidCount; 64 cellBoxCounts u32; 64 cellPyramidCounts u32; RGB palette; 96-bit box records grouped by 200 m cell (row z, col x); 96-bit pyramid records same layout"
+  },
+  "budgets": {
+    "allLayersGzipPerSector": "<= 1.5 MB gzip (docs/CITY_LAYERS.md); densest sector 2_2",
+    "densestSector": "2_2",
+    "densestGzipBytes": 923963,
+    "architectureTotalBytes": 4720413,
+    "architectureTotalGzipBytes": 3111964,
+    "topSectorsGzip": [
+      {
+        "sector": "2_2",
+        "gzipBytes": 923963
+      },
+      {
+        "sector": "2_3",
+        "gzipBytes": 565297
+      },
+      {
+        "sector": "3_2",
+        "gzipBytes": 361623
+      },
+      {
+        "sector": "1_2",
+        "gzipBytes": 268283
+      },
+      {
+        "sector": "1_3",
+        "gzipBytes": 241974
+      },
+      {
+        "sector": "3_3",
+        "gzipBytes": 198709
+      },
+      {
+        "sector": "2_4",
+        "gzipBytes": 106296
+      },
+      {
+        "sector": "2_7",
+        "gzipBytes": 59224
+      }
+    ]
+  },
+  "inferred": {
+    "mode": "whole-town per-sector 200 m cells; per-building zoneAt/weightAt profile/commercial/sidewalk/ndvi/weight; no site radius",
+    "profiles": {
+      "centro": {
+        "balcony": 0.6,
+        "balconyFloor": 0.82,
+        "balconyDepths": [
+          1.35,
+          1.02,
+          0.78
+        ],
+        "balconyWidth": [
+          2.7,
+          5
+        ],
+        "hood": 0.84,
+        "hoodBayProb": 0.66,
+        "hoodDepths": [
+          0.96,
+          0.68,
+          0.45
+        ],
+        "hoodWidth": [
+          1.45,
+          2.1
+        ],
+        "doorHood": 0.66,
+        "eave": 0.9,
+        "eaveEdgeProb": 0.88,
+        "eaveDepths": [
+          1.05,
+          0.72,
+          0.46
+        ],
+        "step": 0.46,
+        "pilaster": 0.7,
+        "portico": 0.5,
+        "stairs": 0.1,
+        "pergola": 0.06,
+        "palapaShare": 0.3,
+        "rawColumns": 0,
+        "shell": 0
+      },
+      "residential": {
+        "balcony": 0.34,
+        "balconyFloor": 0.62,
+        "balconyDepths": [
+          1.08,
+          0.85,
+          0.66
+        ],
+        "balconyWidth": [
+          2.3,
+          4.1
+        ],
+        "hood": 0.6,
+        "hoodBayProb": 0.5,
+        "hoodDepths": [
+          0.8,
+          0.58,
+          0.4
+        ],
+        "hoodWidth": [
+          1.35,
+          1.95
+        ],
+        "doorHood": 0.56,
+        "eave": 0.74,
+        "eaveEdgeProb": 0.68,
+        "eaveDepths": [
+          0.86,
+          0.6,
+          0.38
+        ],
+        "step": 0.34,
+        "pilaster": 0.34,
+        "portico": 0,
+        "stairs": 0.28,
+        "pergola": 0.46,
+        "palapaShare": 0.46,
+        "rawColumns": 0,
+        "shell": 0
+      },
+      "frontier": {
+        "balcony": 0.09,
+        "balconyFloor": 0.45,
+        "balconyDepths": [
+          0.78,
+          0.6,
+          0.46
+        ],
+        "balconyWidth": [
+          2.1,
+          3.4
+        ],
+        "hood": 0.16,
+        "hoodBayProb": 0.28,
+        "hoodDepths": [
+          0.55,
+          0.4,
+          0.3
+        ],
+        "hoodWidth": [
+          1.2,
+          1.7
+        ],
+        "doorHood": 0.2,
+        "eave": 0.2,
+        "eaveEdgeProb": 0.35,
+        "eaveDepths": [
+          0.55,
+          0.38,
+          0.26
+        ],
+        "step": 0,
+        "pilaster": 0.08,
+        "portico": 0,
+        "stairs": 0.03,
+        "pergola": 0.05,
+        "palapaShare": 0.7,
+        "rawColumns": 0.26,
+        "shell": 0.48
+      },
+      "coast": {
+        "balcony": 0.36,
+        "balconyFloor": 0.6,
+        "balconyDepths": [
+          1.15,
+          0.9,
+          0.7
+        ],
+        "balconyWidth": [
+          2.4,
+          4.2
+        ],
+        "hood": 0.44,
+        "hoodBayProb": 0.4,
+        "hoodDepths": [
+          0.78,
+          0.58,
+          0.4
+        ],
+        "hoodWidth": [
+          1.3,
+          1.9
+        ],
+        "doorHood": 0.46,
+        "eave": 0.7,
+        "eaveEdgeProb": 0.64,
+        "eaveDepths": [
+          0.88,
+          0.6,
+          0.38
+        ],
+        "step": 0.2,
+        "pilaster": 0.28,
+        "portico": 0,
+        "stairs": 0.18,
+        "pergola": 0.38,
+        "palapaShare": 0.62,
+        "rawColumns": 0,
+        "shell": 0,
+        "glassStyle": 0.52,
+        "woodSlats": 0.22,
+        "roofTerrace": 0.16,
+        "renderWalls": 0.34
+      },
+      "condo": {
+        "balcony": 0.78,
+        "balconyFloor": 0.86,
+        "balconyDepths": [
+          1.32,
+          1.05,
+          0.82
+        ],
+        "balconyWidth": [
+          2.8,
+          5.4
+        ],
+        "hood": 0.42,
+        "hoodBayProb": 0.44,
+        "hoodDepths": [
+          0.66,
+          0.48,
+          0.34
+        ],
+        "hoodWidth": [
+          1.4,
+          2.2
+        ],
+        "doorHood": 0.3,
+        "eave": 0.58,
+        "eaveEdgeProb": 0.72,
+        "eaveDepths": [
+          0.78,
+          0.54,
+          0.36
+        ],
+        "step": 0.34,
+        "pilaster": 0.48,
+        "portico": 0.2,
+        "stairs": 0,
+        "pergola": 0.08,
+        "palapaShare": 0.1,
+        "rawColumns": 0,
+        "shell": 0,
+        "glassStyle": 0.88,
+        "woodSlats": 0.62,
+        "roofTerrace": 0.44,
+        "renderWalls": 0.94
+      }
+    },
+    "unknownProfile": "falls back to residential with a warning",
+    "frontagesDivision": "tools/frontages.py owns boundary walls and utility poles/wires; architecture owns balconies, hoods, eaves, upper volumes, porticos, pilasters, stairs, pergolas/palapas, frontier shells and condo/coast render, slats and roof terraces. Rooftop pools/clutter/planting are owned by tools/roofs.mjs."
+  }
+}
