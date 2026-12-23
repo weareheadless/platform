@@ -44,6 +44,8 @@ function cacheable(request, url) {
 	return !/session|emdash|astro/i.test(cookie);
 }
 
+const MISSING_WORKER = /^Worker not found|has been deleted via a force-delete/i;
+
 function notFound() {
 	return new Response(
 		`<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>No site here</title><style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:#04050a;color:#e8ecf4;font:16px/1.5 system-ui,sans-serif}p{color:#8a93a6}a{color:#22e6f0}</style><main><h1>No site here yet</h1><p>This address isn't connected to a site. <a href="https://weareheadless.com">weareheadless</a></p></main>`,
@@ -239,7 +241,9 @@ export default {
 			sent.headers.set("x-wh-cache", "MISS");
 			return sent;
 		} catch (error) {
-			if (String(error?.message ?? error).startsWith("Worker not found")) return notFound();
+			// No Worker under that name: never made ("Worker not found") or removed by a site
+			// deletion ("…has been deleted via a force-delete"). Either way it is no site.
+			if (MISSING_WORKER.test(String(error?.message ?? error))) return notFound();
 			throw error;
 		}
 	},

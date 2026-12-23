@@ -196,3 +196,17 @@ test("an unknown or malformed working host is 404 without probing a site Worker,
   assert.equal(write.headers.get("allow"), "GET, HEAD");
   assert.equal(h.sandboxCalls.length, 0);
 });
+
+for (const message of ["Worker not found.", "this worker has been deleted via a force-delete"]) {
+  test(`a site whose Worker is gone answers the no-site page (${message})`, async () => {
+    const h = envWith({});
+    h.env.SITES.get = () => ({
+      fetch: async () => {
+        throw new Error(message);
+      },
+    });
+    const answer = await worker.fetch(new Request("https://deleted-site-1a2b.weareheadless.site/"), h.env, { waitUntil() {} });
+    assert.equal(answer.status, 404);
+    assert.match(await answer.text(), /No site here/);
+  });
+}
