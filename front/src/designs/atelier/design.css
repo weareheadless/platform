@@ -101,6 +101,7 @@ html.at-menu-open .at-header { color: var(--at-bg); background: transparent; box
 /* ---------- Hero reel ---------- */
 .at-hero { position: relative; height: 100svh; background: var(--at-ink); }
 .at-hero.is-reel { height: calc(var(--slides) * 100svh); }
+.at-hero.at-hero--plain { height: auto; min-height: 100svh; }
 .at-hero__stage { position: sticky; top: 0; height: 100svh; overflow: hidden; color: #fff; padding: clamp(0.6rem, 1.2vw, 1.1rem); }
 .at-hero__media, .at-hero__canvas, .at-hero__veil { border-radius: 2px; }
 .at-hero__media, .at-hero__img, .at-hero__canvas, .at-hero__veil { position: absolute; inset: 0; }

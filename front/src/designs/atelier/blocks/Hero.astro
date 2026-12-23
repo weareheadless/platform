@@ -3,14 +3,22 @@
 import { Image } from "emdash/ui";
 
 const { value } = Astro.props as { value: Record<string, any> };
-const slides = (value.slides ?? []).filter((slide: any) => slide?.image);
+// A slide saved without a photo keeps its copy, and a slide without a headline keeps its photo.
+const contentSlides = (value.slides ?? []).filter((slide: any) => slide?.headline || slide?.image);
+const imageSlides = contentSlides.filter((slide: any) => slide?.image);
+// With no photo, or no photo slide that has a headline to open the reel, draw a plain hero
+// instead of an empty reel frame.
+const plain = imageSlides.length === 0 || !imageSlides.some((slide: any) => slide?.headline);
+const plainSlide = plain ? (contentSlides.find((slide: any) => slide?.headline) ?? contentSlides[0]) : null;
+const slides = plain ? (plainSlide ? [plainSlide] : []) : imageSlides;
+const headlineIndex = Math.max(0, slides.findIndex((slide: any) => slide?.headline));
 const ROMAN = ["I", "II", "III", "IV"];
 ---
 
-<section id={value.anchor_id || undefined} class="at-hero" data-at-hero style={`--slides:${slides.length}`}>
+<section id={value.anchor_id || undefined} class:list={["at-hero", { "at-hero--plain": plain }]} data-at-hero style={`--slides:${plain ? 0 : slides.length}`}>
 	<div class="at-hero__stage">
 		<div class="at-hero__media">
-			{slides.map((slide: any, index: number) => (
+			{!plain && slides.map((slide: any, index: number) => slide?.image && (
 				<Image image={slide.image} alt={slide.image.alt ?? ""} width={2400} height={1500} sizes="100vw" class="at-hero__img" data-index={index} loading={index === 0 ? "eager" : "lazy"} fetchpriority={index === 0 ? "high" : undefined} />
 			))}
 			<canvas class="at-hero__canvas" aria-hidden="true"></canvas>
@@ -21,7 +29,7 @@ const ROMAN = ["I", "II", "III", "IV"];
 			{slides.map((slide: any, index: number) => (
 				<div class="at-hero__slide" data-index={index} aria-hidden={index === 0 ? undefined : "true"}>
 					{slide.eyebrow && <p class="at-eyebrow at-eyebrow--light">{slide.eyebrow}</p>}
-					{index === 0 ? <h1 class="at-hero__title">{slide.headline}</h1> : <p class="at-hero__title">{slide.headline}</p>}
+					{index === headlineIndex ? <h1 class="at-hero__title">{slide.headline}</h1> : <p class="at-hero__title">{slide.headline}</p>}
 					{slide.text && <p class="at-hero__text">{slide.text}</p>}
 				</div>
 			))}
@@ -37,7 +45,7 @@ const ROMAN = ["I", "II", "III", "IV"];
 				</div>
 			)}
 		</div>
-		{slides.length > 1 && (
+		{!plain && slides.length > 1 && (
 			<div class="at-hero__count" aria-hidden="true">
 				<span data-at-count data-roman={ROMAN.join(",")}>I</span><span class="at-hero__bar"><span data-at-bar></span></span><span>{ROMAN[slides.length - 1]}</span>
 			</div>
