@@ -73,6 +73,29 @@ nothing else on it; legacy is retired completely, not left running beside the ne
    delete CMS items (that is the CMS's job); a second content source for preview. If a design
    needs one of them, the design is wrong.
 
+9. **Everything the platform creates carries the owner's id in its name.** The owner is the live
+   `sites` or `customers` row in D1; nothing else (no allowlist) decides whether a resource is ours.
+   A name outside this table belongs to something the platform did not create and is never touched
+   by the reconciler.
+
+   | Service | Resource | Name | Owner |
+   |---|---|---|---|
+   | Cloudflare | D1 database | `wh-site-<siteId>` | site |
+   | Cloudflare | R2 media bucket | `wh-site-<siteId>-media` | site |
+   | Cloudflare | Dispatch Worker (namespace `wh-sites`) | `wh-site-<siteId>` | site |
+   | Cloudflare | Hosts KV | `<domain>` / `www.<domain>` → siteId; `canonical:<siteId>`; `ops:domain-switch:<siteId>`; `r…`/`w…` review and working labels (expire after 30 min) | site |
+   | GitHub | Site repository | `weareheadless/<siteId>-site` | site |
+   | Containers | Tenant container (Durable Object) and workspace | `tenant:<workspaceId>`, workspace id = siteId | site |
+   | CrawlSEO | Workspace and project | `platform:<customerId>` | customer |
+   | CrawlSEO | Site | `siteRef` = siteId | site |
+   | Editorial | Tenant | customerId | customer |
+   | Clerk | Organization | Clerk's own id, mapped by binding `clerk_org` (Clerk issues it) | customer |
+   | D1 `headless-platform` | Rows keyed by `site_id` / `customer_id` | — | site / customer |
+
+   Only platform-hosted sites (`hosting = 'platform'`) get the Cloudflare and GitHub rows; a Wix or
+   worker-hosted site is registered, not provisioned. `siteNames()` (`packages/sites/src/provision.ts`)
+   and `siteRepository()` (`apps/web/src/lib/site-repo.ts`) are the only places these names are made.
+
 ## Components
 
 | # | Component | Runs as today | Owns | Target home |
