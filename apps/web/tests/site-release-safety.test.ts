@@ -344,6 +344,47 @@ describe("uncertain dispatch reconciliation", () => {
   });
 });
 
+describe("a failed previous release does not block a new dispatch", () => {
+  it("dispatches again for a released proposal whose only previous release failed", async () => {
+    const { database, sqlite } = world();
+    releaseRow(sqlite, { id: "rel-failed", sha: "merged-sha", state: "failed", proposalId: "proposal-1" });
+    const { journal, steps } = memoryJournal({ ...mergeDone() });
+    answers = [{ status: 204 }];
+
+    const result = await startRelease(database, site, { ...proposal, status: "released" }, "operator", null, journal);
+
+    expect(result.error).toBeNull();
+    expect(result.release?.state).toBe("dispatched");
+    expect(result.release?.id).not.toBe("rel-failed");
+    expect(fetchCalls.map((call) => `${call.method} ${call.url.replace("https://api.github.com", "")}`)).toEqual([
+      "POST /repos/weareheadless/fixture-site/actions/workflows/build.yml/dispatches",
+    ]);
+    expect(steps.get("code:dispatch")?.status).toBe("succeeded");
+    expect((await database.prepare("SELECT COUNT(*) AS n FROM site_releases").first<{ n: number }>())?.n).toBe(2);
+  });
+
+  it("returns a running or succeeded previous release as existing for its review", async () => {
+    for (const state of ["running", "succeeded"]) {
+      const { database, sqlite } = world();
+      const review = await claimedReview(database, { identity: `rev-${state}`, proposalId: "proposal-1" });
+      releaseRow(sqlite, { id: "rel-existing", sha: "merged-sha", state, reviewId: review.id, proposalId: "proposal-1" });
+      const { journal, steps } = memoryJournal();
+      answers = [];
+
+      const result = await startRelease(database, site, proposal, "operator", review.id, journal);
+
+      expect(result.error).toBeNull();
+      expect(result.release).toMatchObject({ id: "rel-existing", state });
+      expect(fetchCalls).toEqual([]);
+      expect(steps.get("code:release")).toMatchObject({
+        status: "succeeded",
+        outcome: { releaseId: "rel-existing", existing: true },
+      });
+      expect((await database.prepare("SELECT COUNT(*) AS n FROM site_releases").first<{ n: number }>())?.n).toBe(1);
+    }
+  });
+});
+
 describe("exact release_id operation settlement", () => {
   it("does not settle a newer operation that only shares the release's review id", async () => {
     const { database, sqlite } = world();

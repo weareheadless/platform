@@ -75,7 +75,8 @@ const {
 const { recordReview, claimReview, readReview } = await import("@/lib/site-reviews");
 const { createProposal, readProposal } = await import("@/lib/code-proposals");
 const { readSiteById } = await import("@/lib/sites");
-const { refreshRelease, releaseForReview } = await import("@/lib/site-release");
+const { readRelease, refreshRelease, releaseForReview, saveReleaseResult } = await import("@/lib/site-release");
+const { retryableFailedPublish } = await import("@/lib/site-press");
 
 function answer(status: number, body?: unknown): Response {
   return new Response(body === undefined ? null : JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
@@ -328,6 +329,91 @@ describe("code publishing through the operation", () => {
     ]);
     expect((await readPublishOperation(database, operation.operation!.id))!.status).toBe("running");
     expect((await releaseForReview(database, review.id))?.sha).toBe("merged-sha");
+  });
+
+  it("re-dispatches a failed swap release without merging again and resets only the handoff steps", async () => {
+    const { database, sqlite } = makeWorld("wix", "owner/site");
+    const site = (await readSiteById(database, "site-a"))!;
+    const proposal = await createProposal(database, proposalInput());
+    const review = await recordReview(database, site, {
+      message: proposal.message,
+      proposalId: proposal.id,
+      author: "owner",
+    });
+    expect(await claimReview(database, "site-a", review.id)).toBe(true);
+    const operation = (await createPublishOperation(database, site, { reviewId: review.id, proposalId: proposal.id, requestedBy: "owner" })).operation!;
+    const watchers: unknown[] = [];
+    state.answers = [
+      { status: 200, body: { id: 1 } },
+      { status: 200, body: { sha: "merged-sha" } },
+      { status: 204 },
+    ];
+    await runPublishOperation(database, operation.id, {
+      enqueue: async (job) => {
+        watchers.push(job);
+      },
+    });
+
+    const ran = (await readPublishOperation(database, operation.id))!;
+    expect(ran.status).toBe("running");
+    expect(ran.releaseId).toBeTruthy();
+    expect(ran.steps.every((step) => step.status === "succeeded")).toBe(true);
+    const firstRelease = (await readRelease(database, ran.releaseId!))!;
+    await database
+      .prepare(
+        "UPDATE site_releases SET progress_step = 'swap', progress_status = 'failed', progress_detail = ?2, progress_at = ?3 WHERE id = ?1",
+      )
+      .bind(firstRelease.id, "the front upload was refused (HTTP 503)", "2026-12-14T10:01:00Z")
+      .run();
+    await saveReleaseResult(database, {
+      ...firstRelease,
+      state: "failed",
+      detail: "the front upload was refused (HTTP 503)",
+      finishedAt: "2026-12-14T10:01:00Z",
+    });
+    const failed = (await readPublishOperation(database, operation.id))!;
+    expect(failed.status).toBe("failed");
+    expect((await readReview(database, review.id))!.status).toBe("failed");
+
+    state.answers = [{ status: 200, body: { object: { sha: "merged-sha" } } }];
+    expect((await retryableFailedPublish(database, "site-a"))?.id).toBe(operation.id);
+    const retried = await retryPublishOperation(database, operation.id);
+    expect(retried.error).toBeNull();
+    const queued = (await readPublishOperation(database, operation.id))!;
+    expect(queued.status).toBe("queued");
+    expect(queued.steps.map((step) => step.name)).toEqual(["code:workflow", "code:preflight", "code:merge"]);
+    expect(queued.steps).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ name: "code:preflight", status: "succeeded" }),
+        expect.objectContaining({
+          name: "code:merge",
+          status: "succeeded",
+          outcome: expect.objectContaining({ sha: "merged-sha" }),
+        }),
+      ]),
+    );
+
+    state.fetchCalls = [];
+    state.answers = [{ status: 204 }];
+    await runPublishOperation(database, operation.id, {
+      enqueue: async (job) => {
+        watchers.push(job);
+      },
+    });
+
+    expect(state.fetchCalls.map((call) => `${call.method} ${new URL(call.url).pathname}`)).toEqual([
+      "POST /repos/owner/site/actions/workflows/build.yml/dispatches",
+    ]);
+    const releases = sqlite
+      .prepare("SELECT id, sha, state, review_id FROM site_releases WHERE site_id = 'site-a' ORDER BY rowid")
+      .all() as { id: string; sha: string; state: string; review_id: string | null }[];
+    expect(releases).toHaveLength(2);
+    expect(releases[0]).toMatchObject({ id: firstRelease.id, state: "failed" });
+    expect(releases[1]).toMatchObject({ sha: "merged-sha", state: "dispatched", review_id: review.id });
+    expect(releases[1]!.id).not.toBe(firstRelease.id);
+    expect((await readProposal(database, proposal.id))!.status).toBe("released");
+    expect(watchers).toHaveLength(2);
+    expect((await readPublishOperation(database, operation.id))!.status).toBe("running");
   });
 });
 describe("content is no longer held; an operation that names a content change applies nothing", () => {

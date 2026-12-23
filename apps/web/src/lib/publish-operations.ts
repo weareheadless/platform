@@ -371,8 +371,26 @@ export function canRetryOperation(operation: Pick<PublishOperation, "status" | "
 }
 
 /**
+ * Whether a failed publish can be retried because its build succeeded but handing the artifact
+ * to the dashboard failed. A build or verify failure needs a new change, not a second dispatch.
+ */
+export function canRetryReleaseFailure(
+  operation: Pick<PublishOperation, "kind" | "status">,
+  release: Pick<SiteRelease, "state" | "progress"> | null,
+): boolean {
+  if (operation.kind !== "publish" || operation.status !== "failed" || !release) return false;
+  if (release.state !== "failed") return false;
+  const step = release.progress?.step;
+  return step === "upload" || step === "swap";
+}
+
+const RELEASE_RETRY_RESET_STEPS = new Set(["code:dispatch", "code:release", "release:watch"]);
+
+/**
  * Put one failed/partial operation back in the queue for an explicit retry. Its stored step
- * outcomes stay, so `runPublishOperation` skips every call that already completed.
+ * outcomes stay, so `runPublishOperation` skips every call that already completed. For a retryable
+ * release failure, the dispatch/release/watch steps are cleared so the same build is handed to the
+ * dashboard again while the merge and preflight steps stay succeeded.
  */
 export async function retryPublishOperation(
   database: D1Database,
@@ -382,18 +400,30 @@ export async function retryPublishOperation(
   if (!operation) return { operation: null, error: "That publish operation was not found." };
   if (operation.status === "succeeded") return { operation, error: "That publish already succeeded." };
   if (operation.status === "queued" || operation.status === "running") return { operation, error: ACTIVE_REFUSAL };
-  if (!canRetryOperation(operation)) {
+  const release = operation.releaseId ? await readRelease(database, operation.releaseId) : null;
+  const releaseFailure = canRetryReleaseFailure(operation, release);
+  if (!canRetryOperation(operation) && !releaseFailure) {
     return { operation, error: operation.error ?? "That publish cannot be retried safely. Ask for the change again." };
   }
   const active = await activePublishOperationForSite(database, operation.siteId);
   if (active && active.id !== operation.id) return { operation, error: ACTIVE_REFUSAL };
+  const resetSteps = releaseFailure
+    ? operation.steps.filter((step) => !RELEASE_RETRY_RESET_STEPS.has(step.name))
+    : null;
   try {
-    const result = await database
-      .prepare(
-        "UPDATE publish_operations SET status = 'queued', error = NULL, finished_at = NULL WHERE id = ?1 AND status IN ('failed', 'partial')",
-      )
-      .bind(operation.id)
-      .run();
+    const result = resetSteps
+      ? await database
+          .prepare(
+            "UPDATE publish_operations SET status = 'queued', error = NULL, finished_at = NULL, steps_json = ?2 WHERE id = ?1 AND status IN ('failed', 'partial')",
+          )
+          .bind(operation.id, JSON.stringify(resetSteps))
+          .run()
+      : await database
+          .prepare(
+            "UPDATE publish_operations SET status = 'queued', error = NULL, finished_at = NULL WHERE id = ?1 AND status IN ('failed', 'partial')",
+          )
+          .bind(operation.id)
+          .run();
     if ((result.meta?.changes ?? 0) === 0) return { operation: await readPublishOperation(database, operation.id), error: "That publish is already being retried." };
   } catch (error) {
     if (/unique|constraint/i.test(errorMessage(error))) return { operation, error: ACTIVE_REFUSAL };

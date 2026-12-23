@@ -15,6 +15,7 @@ import { readProposal, type CodeProposal } from "./code-proposals";
 import {
   cancelQueuedOperation,
   canRetryOperation,
+  canRetryReleaseFailure,
   createPublishOperation,
   latestPublishOperationFor,
   latestPublishOperationForReview,
@@ -31,8 +32,9 @@ import {
   settleReview,
   type SiteReview,
 } from "./site-reviews";
+import { codeGithub, readRelease } from "./site-release";
 import { stageRevision } from "./site-stage";
-import type { SiteRow } from "./sites";
+import { readSiteById, type SiteRow } from "./sites";
 
 export const editorPath = (customerId: string, siteId: string) => `/c/${customerId}/site/${siteId}/edit`;
 export const reviewIdOf = (value: string | null | undefined): string | null => (typeof value === "string" && value.trim() ? value.trim() : null);
@@ -316,21 +318,45 @@ export type RetryPressResult =
   | { ok: true; proposalId: string; reviewId: string | null; operationId: string }
   | { refused: string; where: "editor" | "preview"; reviewId?: string | null };
 
+/** The default branch head of the site's repository, read through the same helper as the code steps. */
+async function repositoryHeadMatches(repo: string, sha: string | null): Promise<boolean> {
+  if (!repo || !sha) return false;
+  try {
+    const read = await codeGithub(`/repos/${repo}/git/ref/heads/${encodeURIComponent("main")}`);
+    if (!read.ok) return false;
+    const head = ((await read.json()) as { object?: { sha?: string } }).object?.sha ?? "";
+    return head === sha;
+  } catch {
+    return false;
+  }
+}
+
 /**
  * The site's failed publish operation when an explicit retry is safe to offer.
  *
  * It is the site's latest publish operation, only while it is a `publish` operation (never a
- * rollback), `canRetryOperation` says its unfinished steps can be retried, and no newer release
- * for the site succeeded (in which case the site has moved on and the old failure is history).
+ * rollback), either `canRetryOperation` says its unfinished steps can be retried or
+ * `canRetryReleaseFailure` says its build succeeded and only handing the artifact failed, and no
+ * newer release for the site succeeded (in which case the site has moved on and the old failure
+ * is history). A failed handoff is offered only while the repository's default branch head is
+ * still that release's commit, so a retry can never publish an older commit over a newer one.
  */
 export async function retryableFailedPublish(database: D1Database, siteId: string): Promise<PublishOperation | null> {
   const operation = await latestPublishOperationForSite(database, siteId);
-  if (!operation || operation.kind !== "publish" || !canRetryOperation(operation)) return null;
+  if (!operation || operation.kind !== "publish") return null;
+  const release = operation.releaseId ? await readRelease(database, operation.releaseId) : null;
+  const releaseFailure = canRetryReleaseFailure(operation, release);
+  if (!canRetryOperation(operation) && !releaseFailure) return null;
   const newer = await database
     .prepare("SELECT id FROM site_releases WHERE site_id = ?1 AND state = 'succeeded' AND created_at > ?2 LIMIT 1")
     .bind(siteId, operation.createdAt)
     .first<{ id: string }>();
-  return newer ? null : operation;
+  if (newer) return null;
+  if (releaseFailure) {
+    const site = await readSiteById(database, siteId);
+    if (!site || !(await repositoryHeadMatches(site.code_repo ?? "", release?.sha ?? null))) return null;
+  }
+  return operation;
 }
 
 /**
@@ -373,7 +399,8 @@ export async function retryPublish(
   const operation = stored
     ? await latestPublishOperationForReview(database, stored.id)
     : await latestPublishOperationFor(database, { proposalId: proposal.id });
-  if (!operation || !canRetryOperation(operation)) {
+  const release = operation?.releaseId ? await readRelease(database, operation.releaseId) : null;
+  if (!operation || (!canRetryOperation(operation) && !canRetryReleaseFailure(operation, release))) {
     const sentence = "That publish cannot be retried safely. Ask for the change again.";
     await note(site.id, sentence);
     return { refused: sentence, where: "preview", reviewId: stored?.id ?? wanted };

@@ -132,6 +132,33 @@ describe("releasing a proposed change", () => {
     expect(error).toContain("no repository");
     expect(calls).toHaveLength(0);
   });
+
+  it("builds a released proposal again when its previous release failed", async () => {
+    const { database } = world();
+    await database
+      .prepare(
+        "INSERT INTO site_releases (id, site_id, proposal_id, repo, branch, sha, state, requested_by, created_at, finished_at) VALUES ('rel-failed', 'site-a', 'proposal-1', 'weareheadless/fixture-site', 'main', 'old-sha', 'failed', 'operator', '2026-12-14T00:00:00Z', '2026-12-14T00:01:00Z')",
+      )
+      .run();
+    await database.prepare("UPDATE code_proposals SET status = 'released' WHERE id = 'proposal-1'").run();
+    answers = [
+      { status: 200, body: { id: 1 } },
+      { status: 200, body: { sha: "merged-sha" } },
+      { status: 204 },
+    ];
+
+    const { release, error } = await startRelease(database, site, { ...proposal, status: "released" }, "operator");
+
+    expect(error).toBeNull();
+    expect(release?.id).not.toBe("rel-failed");
+    expect(release).toMatchObject({ state: "dispatched", sha: "merged-sha" });
+    expect(calls.map((call) => `${call.method} ${call.url.replace("https://api.github.com", "")}`)).toEqual([
+      "GET /repos/weareheadless/fixture-site/actions/workflows/build.yml",
+      "PUT /repos/weareheadless/fixture-site/pulls/7/merge",
+      "POST /repos/weareheadless/fixture-site/actions/workflows/build.yml/dispatches",
+    ]);
+    expect((await releaseOfProposal(database, "proposal-1"))?.id).toBe(release!.id);
+  });
 });
 
 describe("what the build said", () => {

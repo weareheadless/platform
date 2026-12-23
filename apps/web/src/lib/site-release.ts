@@ -402,6 +402,25 @@ export async function releaseForReview(database: D1Database, reviewId: string): 
   return row ? show(row) : null;
 }
 
+/** A failed release does not count as existing: a retry of the failed handoff creates a new row. */
+async function existingReleaseOfProposal(database: D1Database, proposalId: string): Promise<SiteRelease | null> {
+  const row = await first<Row>(
+    database
+      .prepare("SELECT * FROM site_releases WHERE proposal_id = ?1 AND state != 'failed' ORDER BY created_at DESC, rowid DESC LIMIT 1")
+      .bind(proposalId),
+  );
+  return row ? show(row) : null;
+}
+
+async function existingReleaseForReview(database: D1Database, reviewId: string): Promise<SiteRelease | null> {
+  const row = await first<Row>(
+    database
+      .prepare("SELECT * FROM site_releases WHERE review_id = ?1 AND state != 'failed' ORDER BY created_at DESC, rowid DESC LIMIT 1")
+      .bind(reviewId),
+  );
+  return row ? show(row) : null;
+}
+
 /**
  * Read the run again and store what it says.
  *
@@ -557,13 +576,17 @@ export async function preflightRelease(
 ): Promise<ReleaseResult> {
   const repo = site.code_repo;
   if (!repo) return { release: null, error: "This site has no repository mapped, so there is nothing to build." };
-  if (proposal.status === "released") return { release: await releaseOfProposal(database, proposal.id), error: null };
+  if (proposal.status === "released") {
+    const existing = await existingReleaseOfProposal(database, proposal.id);
+    if (existing) return { release: existing, error: null };
+    if (!(await releaseOfProposal(database, proposal.id))) return { release: null, error: null };
+  }
   const branch = releaseBranch(proposal);
   if (!branch) {
     return { release: null, error: "This change is in your site's working copy and has not been staged, so there is nothing to build yet." };
   }
   if (reviewId) {
-    const existing = await releaseForReview(database, reviewId);
+    const existing = await existingReleaseForReview(database, reviewId);
     if (existing) return { release: existing, error: null };
   }
   if (await isContainerPublishSite(database, site)) {
@@ -695,7 +718,11 @@ export async function startRelease(
 ): Promise<ReleaseResult> {
   const repo = site.code_repo;
   if (!repo) return { release: null, error: "This site has no repository mapped, so there is nothing to build." };
-  if (proposal.status === "released") return { release: await releaseOfProposal(database, proposal.id), error: null };
+  if (proposal.status === "released") {
+    const existing = await existingReleaseOfProposal(database, proposal.id);
+    if (existing) return { release: existing, error: null };
+    if (!(await releaseOfProposal(database, proposal.id))) return { release: null, error: null };
+  }
   /* A workspace turn edits the checkout and stops there: the change has no branch, so a release
      would build the code the site already has and report it as the owner's change. A staged
      revision is that branch — and only while the row still names the revision it staged. */
@@ -704,7 +731,7 @@ export async function startRelease(
     return { release: null, error: "This change is in your site's working copy and has not been staged, so there is nothing to build yet." };
   }
   if (journal) {
-    const existing = (reviewId ? await releaseForReview(database, reviewId) : null) ?? (await releaseOfProposal(database, proposal.id));
+    const existing = (reviewId ? await existingReleaseForReview(database, reviewId) : null) ?? (await existingReleaseOfProposal(database, proposal.id));
     if (existing) {
       await database.prepare("UPDATE code_proposals SET status = 'released' WHERE id = ?1").bind(proposal.id).run();
       await journal.finish("code:release", {
