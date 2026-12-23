@@ -29,15 +29,6 @@
 .surfaceBody :global(.workspaceDnsRecords li) { display: grid; grid-template-columns: auto minmax(0,1fr); gap: .25rem .7rem; padding: .8rem; border-radius: 12px; background: #ffffff08; }
 .surfaceBody :global(.workspaceDnsRecords code) { overflow-wrap: anywhere; color: var(--ink); font: .8rem/1.45 var(--mono); }
 .surfaceBody :global(.workspaceDnsRecords) .copyButton { grid-column: 2; }
-.surfaceBody :global(.workspaceHistory) { display: grid; gap: .75rem; margin: 0; padding: 0; list-style: none; }
-.surfaceBody :global(.workspaceHistory > li) { display: grid; gap: .65rem; padding: .9rem; border-radius: 13px; background: #ffffff08; }
-.surfaceBody :global(.workspaceHistory > li strong) { color: var(--ink); }
-.surfaceBody :global(.workspaceHistoryActions) { display: flex; align-items: center; flex-wrap: wrap; gap: .5rem; }
-.surfaceBody :global(.workspaceHistoryDownload) { display: inline-flex; min-height: 44px; align-items: center; padding: .4rem .75rem; color: var(--ink); }
-.surfaceBody :global(.workspaceRestoreReview) { display: grid; gap: 1rem; }
-.surfaceBody :global(.workspaceRestoreReview p) { line-height: 1.5; }
-.conversationPane :global(.history-trigger) { display: inline-flex; align-items: center; gap: .5rem; min-height: 44px; border: 0; padding: .2rem 0; color: var(--muted); background: none; font: inherit; cursor: pointer; }
-.conversationPane :global(.history-trigger span) { color: var(--ink); font: .8rem var(--mono); }
 .conversationPane :global(.dock .chat-form-hint) { display: block; padding: .2rem .25rem 0; color: var(--muted); font-size: .75rem; }
 .conversationPane :global(.dock .chat-form-error) { display: block; margin: .35rem .25rem 0; color: #ffb5b5; font-size: .82rem; }
 .conversationPane :global(.chat-change-details) { color: var(--body); }
@@ -133,13 +124,6 @@
 .historyList strong { color: var(--ink); }
 .historyActions { display: flex; flex-wrap: wrap; align-items: center; gap: .55rem; }
 .quietLink { display: inline-flex; min-height: 44px; align-items: center; padding: .4rem .8rem; border-radius: 10px; color: var(--ink); }
-.restoreScope { font-size: .92rem; }
-.restoreAction { display: grid; gap: .6rem; }
-.restoreButton { min-height: 48px; padding: .7rem 1rem; border: 0; border-radius: 12px; background: #22e6f0; color: #04121a; font: 600 .95rem var(--sans); cursor: pointer; }
-.restoreButton:disabled { opacity: .6; cursor: wait; }
-.restoreDone, .restoreFailed { padding: .8rem; border-radius: 10px; line-height: 1.45; }
-.restoreDone { color: var(--good); background: #7ee0b510; }
-.restoreFailed { color: #ffb5b5; background: #ff8f8f10; }
 
 @keyframes openSurface { from { transform: translateY(5px); } }
 @media (max-width: 860px) {

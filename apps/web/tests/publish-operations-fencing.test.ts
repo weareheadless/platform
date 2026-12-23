@@ -12,7 +12,6 @@ const state = vi.hoisted(() => ({
   sqlite: null as unknown as Database.Database,
   env: {} as Record<string, unknown>,
   connectorCalls: [] as { name: string; args: Record<string, unknown> }[],
-  snapshotCalls: 0,
   fetchCalls: [] as { url: string; method: string; body: unknown }[],
   answers: [] as { status: number; body?: unknown }[],
   beforeFetch: null as null | ((url: string) => void),
@@ -51,12 +50,6 @@ vi.mock("@/lib/connectors/wix-headless", async (importOriginal) => ({
   wixConnection: async () => ({ credential: { kind: "api-key", token: "t" }, status: "active" }),
   wixGet: async () => ({ id: "row-1", data: { en: "Alpha" } }),
 }));
-vi.mock("@/lib/snapshots", () => ({
-  takeSnapshot: async () => {
-    state.snapshotCalls += 1;
-    return { snapshotId: `snap-${state.snapshotCalls}` };
-  },
-}));
 
 const { seedTenant, testDatabase } = await import("./fixtures/fake-d1");
 const {
@@ -85,7 +78,6 @@ function makeWorld(provider = "wix", codeRepo: string | null = null) {
   state.database = database;
   state.sqlite = sqlite;
   state.connectorCalls = [];
-  state.snapshotCalls = 0;
   state.fetchCalls = [];
   state.answers = [];
   state.beforeFetch = null;

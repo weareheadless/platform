@@ -102,7 +102,7 @@ describe("an ordinary turn on a site we host", () => {
   it("leaves its edit as a draft: no publish, no pending change, a card that opens Content", async () => {
     const { database, sqlite, turn } = world();
 
-    await finishTurn(database, site, {} as never, turn, "I shortened the headline.", "owner", Promise.resolve("snapshot-1"), "asked");
+    await finishTurn(database, site, {} as never, turn, "I shortened the headline.", "owner", "asked");
 
     expect(state.published).toEqual([]);
     expect(sqlite.prepare("SELECT COUNT(*) AS n FROM pending_changes").get()).toMatchObject({ n: 0 });
@@ -120,7 +120,7 @@ describe("an ordinary turn on a site we host", () => {
       { collection: "pages", id: "about" },
     ]);
 
-    await finishTurn(database, site, {} as never, turn, "Your site is drafted.", "owner", Promise.resolve(null), "asked");
+    await finishTurn(database, site, {} as never, turn, "Your site is drafted.", "owner", "asked");
 
     expect(state.published).toEqual([]);
     expect(sqlite.prepare("SELECT COUNT(*) AS n FROM pending_changes").get()).toMatchObject({ n: 0 });
@@ -131,7 +131,7 @@ describe("an ordinary turn on a site we host", () => {
   it("is a no-op when the turn touched nothing", async () => {
     const { database, sqlite, turn } = world([]);
 
-    await finishTurn(database, site, {} as never, turn, "Nothing needed changing.", "owner", Promise.resolve(null), "asked");
+    await finishTurn(database, site, {} as never, turn, "Nothing needed changing.", "owner", "asked");
 
     expect(state.published).toEqual([]);
     expect(sqlite.prepare("SELECT COUNT(*) AS n FROM pending_changes").get()).toMatchObject({ n: 0 });

@@ -8,7 +8,6 @@ import { requireAccess } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { readSiteForCustomer } from "@/lib/sites";
 import { readPublishes } from "@/lib/site-publish";
-import { readSnapshots } from "@/lib/snapshots";
 import { readMessages } from "@/lib/webmaster";
 
 
@@ -38,10 +37,10 @@ export default async function SiteEditPage({
     await recordDomainCheckout(database, customerId, query.cs).catch((error) => console.error("[domain] checkout return", error));
     site = (await readSiteForCustomer(database, customerId, siteId)) ?? site; // the fulfilment may have connected the domain
   }
-  const [messages, publishes, snapshots, subscription] =
+  const [messages, publishes, subscription] =
     site.status === "ready"
-      ? await Promise.all([readMessages(database, site.id), readPublishes(database, site.id), readSnapshots(database, site.id), readSiteSubscription(database, site.id)])
-      : [null, [], [], null];
+      ? await Promise.all([readMessages(database, site.id), readPublishes(database, site.id), readSiteSubscription(database, site.id)])
+      : [null, [], null];
   const notice = query.billing === "done" || query.billing === "cancelled" ? query.billing : undefined;
   // A domain search runs when the popover's search box was submitted; results render there.
   const domainSearch = query.domain_search?.slice(0, 120) ?? null;
@@ -57,7 +56,6 @@ export default async function SiteEditPage({
         site={site}
         messages={messages}
         publishes={publishes}
-        snapshots={snapshots}
         subscription={subscription}
         notice={notice}
         refused={refused}

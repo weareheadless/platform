@@ -12,7 +12,7 @@
 import { siteApi, type SigningJwk } from "@platform/sites";
 
 import type { D1Database } from "./d1";
-import { readLive, readMenus, signingJwk, type SnapshotFile } from "./snapshots";
+import { readLive, readMenus, signingJwk, type LiveSite } from "./live-read";
 import { siteMcpToken, type SiteRow } from "./sites";
 
 /** One menu as the front reads it: named, and its items in the order it stores them. */
@@ -50,7 +50,7 @@ const LIVE_COLLECTIONS = ["pages", "products", "posts", "faqs", "testimonials", 
 const textOf = (value: unknown): string | null => (typeof value === "string" && value.trim() ? value.trim() : null);
 
 /** The published entries of a live read; a draft carries no live data and is left out. */
-function publishedEntries(live: SnapshotFile): BodyEntry[] {
+function publishedEntries(live: LiveSite): BodyEntry[] {
   const entries: BodyEntry[] = [];
   for (const entry of live.entries) {
     if (entry.status !== "published" || !entry.data) continue;

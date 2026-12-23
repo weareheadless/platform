@@ -56,7 +56,6 @@ import { readDomainPurchase, readOwnedDomain } from "@/lib/domain-purchase";
 import { refreshSiteDomain } from "@/lib/domain";
 import type { PublishEvent } from "@/lib/site-publish";
 import type { SiteRow } from "@/lib/sites";
-import type { SnapshotRow } from "@/lib/snapshots";
 import type { StoredMessage } from "@/lib/webmaster";
 import type { DomainCheck } from "@platform/sites";
 
@@ -88,7 +87,6 @@ export async function Workspace({
   site,
   messages,
   publishes,
-  snapshots,
   subscription,
   notice,
   refused,
@@ -102,7 +100,6 @@ export async function Workspace({
   site: SiteRow;
   messages: StoredMessage[];
   publishes: PublishEvent[];
-  snapshots: SnapshotRow[];
   subscription: Subscription | null;
   notice?: "done" | "cancelled";
   refused?: string | null;
@@ -456,7 +453,6 @@ export async function Workspace({
               customerId={customerId}
               site={site}
               messages={messages}
-              snapshots={snapshots}
               sandbox={sandbox}
             />
           }
@@ -947,7 +943,6 @@ export async function Workspace({
             customerId={customerId}
             site={site}
             messages={messages}
-            snapshots={snapshots}
             sandbox={sandbox}
           />
         }

@@ -344,31 +344,3 @@ export function CopyTextButton({ value, label = "record value" }: { value: strin
     </button>
   );
 }
-
-export function RestoreAction({ action }: { action: () => Promise<void> }) {
-  const [state, setState] = useState<"idle" | "pending" | "returned" | "failed">("idle");
-  return (
-    <form
-      action={async () => {
-        setState("pending");
-        try {
-          await action();
-          setState("returned");
-        } catch {
-          setState("failed");
-        }
-      }}
-      className={styles.restoreAction}
-    >
-      {state === "returned" ? (
-        <p role="status" className={styles.restoreDone}>Request finished. Check the conversation for its recorded outcome; this doesn&apos;t confirm the site changed.</p>
-      ) : state === "failed" ? (
-        <p role="alert" className={styles.restoreFailed}>The request didn&apos;t return normally. Check the conversation and site before retrying.</p>
-      ) : (
-        <button type="submit" className={styles.restoreButton} disabled={state === "pending"}>
-          {state === "pending" ? "Restoring site…" : "Restore this version"}
-        </button>
-      )}
-    </form>
-  );
-}

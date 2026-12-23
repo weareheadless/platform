@@ -41,7 +41,6 @@ import { workingLine } from "./working-lines";
 import { firstSentence } from "./site-history";
 import { connectorFor, type Connector } from "./site-connector";
 import { ensurePlatformWorkspace } from "./site-repo";
-import { takeSnapshot } from "./snapshots";
 
 /** Tools the webmaster may call. Everything here reads, or writes a draft. */
 export const WEBMASTER_TOOLS = new Set([
@@ -203,14 +202,14 @@ export type Card = {
   href?: string | null;
   kind?: "content" | "proposal" | "pending" | "draft";
 };
-/** snapshot_id: the whole site saved just before this turn's changes went live (Undo restores it). */
+/** snapshot_id: legacy, from the retired whole-site snapshots; nothing sets or restores it now. */
 export type StoredMessage = {
   id: string;
   role: "user" | "assistant";
   body: string;
   cards: Card[];
   snapshot_id: string | null;
-  /** A connected site's turn: the writes Undo reverses, when there is no whole-site snapshot. */
+  /** A connected site's turn: the writes Undo reverses. */
   undo_writes: string[];
   /** What a running turn is doing, in the owner's words. Only the last one is ever shown. */
   progress?: string | null;
@@ -1284,23 +1283,6 @@ async function startTurn(database: D1Database, site: SiteRow, deadline: number) 
 }
 
 /**
- * Save the live site before a turn changes it. Reading the live site while the model writes
- * drafts is safe: drafts don't change what is live. A failed snapshot doesn't stop the turn.
- */
-function snapshotBefore(database: D1Database, site: SiteRow, reason: string, author: string): Promise<string | null> {
-  // A connected site has no whole-site snapshot to take; its writes are recorded one by one in
-  // site_writes (the connector's own ledger), which is what an undo would reverse.
-  if (site.provider !== "emdash") return Promise.resolve(null);
-  // Bounded: the first build waits on this before anything goes live.
-  return withTimeout(takeSnapshot(database, site, reason, author), SITE_CALL_MS * 4, "saving the site before a turn")
-    .then((saved) => saved.snapshotId)
-    .catch((error) => {
-      console.error(`[webmaster] ${site.id} snapshot`, error);
-      return null;
-    });
-}
-
-/**
  * Run work after the response has been sent, through the Worker's waitUntil, so a slow or
  * rate-limited photo-download flush never holds a turn open. Without a Worker context (a test, a
  * plain call) the work is left to run on its own; either way its failure never reaches the turn.
@@ -1323,10 +1305,9 @@ export async function finishTurn(
   turn: Turn,
   reply: string,
   author: string,
-  snapshot: Promise<string | null>,
   askedId: string | null = null,
 ) {
-  // The reply must be stored even if holding or the snapshot fails: a stored user message
+  // The reply must be stored even if holding fails: a stored user message
   // with no answer is the one thing that leaves the chat stuck. So it is saved first, without
   // the cards, and updated with them once preparing this turn's change for approval worked.
   // Every step below is bounded, so this cannot hold the request open after the owner has read
@@ -1339,10 +1320,6 @@ export async function finishTurn(
   const messageId = await answerWithIdIfUnanswered(database, site.id, reply, askedId);
   if (!messageId) console.warn(`[webmaster] ${site.id} was already answered when it finished: preparing its change without a second reply`);
   try {
-    const snapshotId = await withTimeout(snapshot, SITE_CALL_MS, "saving the site before this turn").catch((error) => {
-      console.error(`[webmaster] ${site.id} snapshot`, error);
-      return null;
-    });
     const entries = [...turn.touched.values()].sort((a, b) => Number(b.collection === "theme" || b.collection === "code") - Number(a.collection === "theme" || a.collection === "code"));
     // Unsplash asks that a chosen photo's download be pinged: send what this turn queued after the
     // response, so a slow or rate-limited library never holds the turn open.
@@ -1397,10 +1374,10 @@ export async function finishTurn(
     const undoWrites = turn.writes.size ? JSON.stringify([...turn.writes]) : null;
     if (!messageId || (!cards.length && !undoWrites)) return;
     // The cards and the Undo point are what the owner needs to see what changed: attach them to
-    // the message just stored. Undo restores the snapshot (or reverses the recorded writes).
+    // the message just stored. Undo reverses the recorded writes.
     await database
-      .prepare("UPDATE chat_messages SET cards_json = ?2, snapshot_id = ?3, undo_writes = ?4 WHERE id = ?1")
-      .bind(messageId, cards.length ? JSON.stringify(cards) : null, changed.length && !drafts ? snapshotId : null, undoWrites)
+      .prepare("UPDATE chat_messages SET cards_json = ?2, undo_writes = ?3 WHERE id = ?1")
+      .bind(messageId, cards.length ? JSON.stringify(cards) : null, undoWrites)
       .run();
   } catch (error) {
     console.error(`[webmaster] ${site.id} finish`, error);
@@ -1457,13 +1434,13 @@ async function answerTurn(
   site: SiteRow,
   started: number,
   budget: number,
-  run: (deadline: number, asked: { id: string | null }) => Promise<{ turn: Turn; jwk: SigningJwk; reply: string; author: string; snapshot: Promise<string | null> }>,
+  run: (deadline: number, asked: { id: string | null }) => Promise<{ turn: Turn; jwk: SigningJwk; reply: string; author: string }>,
 ): Promise<void> {
   const asked: { id: string | null } = { id: null };
   try {
     const deadline = started + budget;
-    const { turn, jwk, reply, author, snapshot } = await run(deadline, asked);
-    await finishTurn(database, site, jwk, turn, reply, author, snapshot, asked.id);
+    const { turn, jwk, reply, author } = await run(deadline, asked);
+    await finishTurn(database, site, jwk, turn, reply, author, asked.id);
   } catch (error) {
     console.error(`[webmaster] ${site.id} turn`, error);
     // Changes already put live stay, so the message says what the site is now rather than
@@ -2358,7 +2335,6 @@ export async function webmasterTurn(database: D1Database, site: SiteRow, userTex
     // history, so the prompt carries it once, as the message being answered.
     const history = (await readMessages(database, site.id)).filter((message) => message.id !== askedId).slice(-HISTORY_MESSAGES);
     asked.id = askedId ?? (await saveMessage(database, site.id, "user", userText, [], author));
-    const snapshot = snapshotBefore(database, site, `Before: ${userText.slice(0, 80)}`, author);
     const [{ turn, jwk, toolsFor, callTool }, design] = await Promise.all([startTurn(database, site, deadline), recipeOf(site)]);
     const siteNow = await withTimeout(readSiteNow(callTool, turn.connector), SITE_CALL_MS, "reading the site").catch((error) => {
       console.error(`[webmaster] ${site.id} could not read the site before the turn`, error);
@@ -2462,7 +2438,6 @@ export async function webmasterTurn(database: D1Database, site: SiteRow, userTex
         reply ||
         "I couldn't finish that in one go, so nothing on your site has changed. Tell me which part matters most and I'll do that first — a smaller ask gets there.",
       author,
-      snapshot,
     };
   });
 }
@@ -2778,7 +2753,6 @@ async function buildFirstVersionCode(database: D1Database, site: SiteRow, brief:
 }
 
 async function buildFirstVersion(database: D1Database, site: SiteRow, brief: string, author: string, started: number, deadline: number, asked: string): Promise<void> {
-  const snapshot = snapshotBefore(database, site, "The template, before the first build", author);
   const [{ turn, jwk, callTool, toolsFor }, design] = await Promise.all([startTurn(database, site, deadline), recipeOf(site)]);
   // On a design site the pages are the design's finished starter, not the template's sample company.
   const adapt = (text: string) =>
@@ -3049,7 +3023,7 @@ async function buildFirstVersion(database: D1Database, site: SiteRow, brief: str
   const [lookReply, , written, catalogueReply] = await Promise.all([look, planning, writing, catalogue]);
   const plan = await planned;
   if (!written || !plan) {
-    await finishTurn(database, site, jwk, turn, "I couldn't plan your pages this time. Tell me about your business here and I'll build it.", author, snapshot, asked);
+    await finishTurn(database, site, jwk, turn, "I couldn't plan your pages this time. Tell me about your business here and I'll build it.", author, asked);
     return;
   }
   console.log(`[webmaster] ${site.id} first build: written in ${Date.now() - started} ms`);
@@ -3080,5 +3054,5 @@ async function buildFirstVersion(database: D1Database, site: SiteRow, brief: str
     console.error(`[webmaster] ${site.id} summary`, error);
   }
   if (!reply.trim()) reply = reports.join("\n");
-  await finishTurn(database, site, jwk, turn, reply, author, snapshot, asked);
+  await finishTurn(database, site, jwk, turn, reply, author, asked);
 }

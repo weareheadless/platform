@@ -127,7 +127,6 @@ async function render(siteId: string, extra: { refused?: string | null } = {}): 
     site,
     messages: [],
     publishes: [],
-    snapshots: [],
     subscription: null,
     ...extra,
   });

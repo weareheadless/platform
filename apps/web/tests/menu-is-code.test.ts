@@ -58,11 +58,6 @@ vi.mock("@/lib/sites", async (importOriginal) => ({
   siteMcpToken: async () => "fixture-token",
 }));
 
-vi.mock("@/lib/snapshots", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@/lib/snapshots")>()),
-  takeSnapshot: async () => ({ snapshotId: null }),
-}));
-
 vi.mock("@/lib/dashboard-context", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/dashboard-context")>()),
   readDashboardFacts: async () => ({}),

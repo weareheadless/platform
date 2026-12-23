@@ -39,7 +39,7 @@ themselves; `npm run docs:extract` rewrites it and `npm run docs:check` fails wh
 | `POST` | `/api/ops/profile-sync` | [`apps/web/src/app/api/ops/profile-sync/route.ts:18`](../../../apps/web/src/app/api/ops/profile-sync/route.ts#L18) |
 | `GET,POST` | `/api/ops/project-credential` | [`apps/web/src/app/api/ops/project-credential/route.ts:18`](../../../apps/web/src/app/api/ops/project-credential/route.ts#L18) |
 | `POST` | `/api/ops/publish-dry-run` | [`apps/web/src/app/api/ops/publish-dry-run/route.ts:33`](../../../apps/web/src/app/api/ops/publish-dry-run/route.ts#L33) |
-| `POST` | `/api/ops/rebuild` | [`apps/web/src/app/api/ops/rebuild/route.ts:24`](../../../apps/web/src/app/api/ops/rebuild/route.ts#L24) |
+| `POST` | `/api/ops/rebuild` | [`apps/web/src/app/api/ops/rebuild/route.ts:22`](../../../apps/web/src/app/api/ops/rebuild/route.ts#L22) |
 | `POST` | `/api/ops/reseal-site-secrets` | [`apps/web/src/app/api/ops/reseal-site-secrets/route.ts:28`](../../../apps/web/src/app/api/ops/reseal-site-secrets/route.ts#L28) |
 | `GET,POST,DELETE` | `/api/ops/site-agent` | [`apps/web/src/app/api/ops/site-agent/route.ts:30`](../../../apps/web/src/app/api/ops/site-agent/route.ts#L30) |
 | `POST` | `/api/ops/site-assets-gc` | [`apps/web/src/app/api/ops/site-assets-gc/route.ts:19`](../../../apps/web/src/app/api/ops/site-assets-gc/route.ts#L19) |
@@ -60,7 +60,6 @@ themselves; `npm run docs:extract` rewrites it and `npm run docs:check` fails wh
 | `GET` | `/c/:customerId/preview/:proposalId/asset/*` | [`apps/web/src/app/c/[customerId]/preview/[proposalId]/asset/[...path]/route.ts:58`](../../../apps/web/src/app/c/[customerId]/preview/[proposalId]/asset/[...path]/route.ts#L58) |
 | `GET` | `/c/:customerId/preview/:proposalId/frame` | [`apps/web/src/app/c/[customerId]/preview/[proposalId]/frame/route.ts:428`](../../../apps/web/src/app/c/[customerId]/preview/[proposalId]/frame/route.ts#L428) |
 | `GET` | `/c/:customerId/site/:siteId/editor` | [`apps/web/src/app/c/[customerId]/site/[siteId]/editor/route.ts:8`](../../../apps/web/src/app/c/[customerId]/site/[siteId]/editor/route.ts#L8) |
-| `GET` | `/c/:customerId/site/:siteId/snapshots/:snapshotId` | [`apps/web/src/app/c/[customerId]/site/[siteId]/snapshots/[snapshotId]/route.ts:9`](../../../apps/web/src/app/c/[customerId]/site/[siteId]/snapshots/[snapshotId]/route.ts#L9) |
 <!-- /docs:routes -->
 
 ## How the list is grouped

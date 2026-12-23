@@ -85,7 +85,7 @@ describe("website editor surfaces", () => {
       created_at: "2026-12-01T10:00:00Z",
     } as unknown as StoredMessage;
     const html = renderToStaticMarkup(
-      <WebmasterChat customerId="customer-a" site={site} messages={[message]} snapshots={[]} />,
+      <WebmasterChat customerId="customer-a" site={site} messages={[message]} />,
     );
     expect(html).toContain("Approve · Home");
     expect(html).toContain("✓ About");

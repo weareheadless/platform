@@ -20,7 +20,7 @@ import {
 import type { D1Database } from "./d1";
 import { readLiveContent, type LiveContentBody } from "./live-content";
 import { contentApiPath } from "./site-publish";
-import { mcpCall, signingJwk } from "./snapshots";
+import { mcpCall, signingJwk } from "./live-read";
 import { siteMcpToken, type SiteRow } from "./sites";
 
 export class SiteContentError extends Error {

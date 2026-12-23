@@ -60,7 +60,6 @@ const {
   publishEntry,
   undoPublish,
 } = await import("@/lib/site-publish");
-const { restoreSnapshot } = await import("@/lib/snapshots");
 
 const site = {
   id: "site-a",
@@ -747,94 +746,6 @@ describe("conditional undo", () => {
   });
 });
 
-describe("conditional snapshot restore", () => {
-  it("captures the PUT response _rev and sends it to the follow-up publish", async () => {
-    const { database, sqlite } = world();
-    const snapshotFile = {
-      version: 1,
-      siteId: "site-a",
-      takenAt: "2026-01-01T00:00:00.000Z",
-      entries: [
-        {
-          collection: "pages",
-          id: "pg_home",
-          slug: "home",
-          publishedAt: "2026-01-01T00:00:00.000Z",
-          status: "published",
-          data: { title: "Restored" },
-        },
-      ],
-      menus: [],
-      settings: { title: "Fixture Site", tagline: "A fixture" },
-    };
-    const objectKey = "site-a/2026-01-01T00-00-00-000Z.json";
-    state.bucket.set(objectKey, JSON.stringify(snapshotFile));
-    sqlite
-      .prepare(
-        "INSERT INTO site_snapshots (id, site_id, object_key, reason, hash, size, author, created_at) VALUES ('snap-1', 'site-a', ?, 'saved', 'h', 1, 'owner', '2026-01-01T00:00:00.000Z')",
-      )
-      .run(objectKey);
-
-    vi.stubGlobal("fetch", async (input: RequestInfo | URL, init?: RequestInit) => {
-      const url = new URL(String(input));
-      if (url.hostname === "site.test" && url.pathname === "/_emdash/api/mcp") {
-        const call = JSON.parse(String(init?.body ?? "{}")) as { params?: { name?: string } };
-        const answer = call.params?.name === "menu_list" ? [] : { title: "Fixture Site", tagline: "A fixture" };
-        return new Response(
-          `event: message\ndata: ${JSON.stringify({ jsonrpc: "2.0", id: 1, result: { content: [{ type: "text", text: JSON.stringify(answer) }] } })}\n\n`,
-          { status: 200, headers: { "content-type": "text/event-stream" } },
-        );
-      }
-      throw new Error(`unexpected fetch ${url}`);
-    });
-
-    state.api = async (path, method, body) => {
-      if (method === "GET" && path.startsWith("/_emdash/api/content/pages?limit=100")) {
-        return { items: [{ id: "pg_home" }], nextCursor: undefined };
-      }
-      if (method === "GET" && (path.startsWith("/_emdash/api/content/theme?limit=100") || path.startsWith("/_emdash/api/content/code?limit=100"))) {
-        return { items: [], nextCursor: undefined };
-      }
-      if (method === "GET" && path === "/_emdash/api/content/pages/pg_home") {
-        return {
-          item: {
-            id: "pg_home",
-            slug: "home",
-            status: "published",
-            published_at: "2026-01-01T00:00:00.000Z",
-            data: { title: "Current" },
-            liveRevisionId: "live-current",
-            draftRevisionId: null,
-          },
-          _rev: "rev-live",
-        };
-      }
-      if (method === "PUT" && path === "/_emdash/api/content/pages/pg_home") {
-        expect(body).toEqual({ data: { title: "Restored" }, _rev: "rev-live" });
-        return {
-          item: { id: "pg_home", slug: "home", status: "published", data: { title: "Restored" }, liveRevisionId: "live-current", draftRevisionId: "draft-restored" },
-          _rev: "rev-put",
-        };
-      }
-      if (method === "POST" && path === "/_emdash/api/content/pages/pg_home/publish") {
-        expect(body).toEqual({ _rev: "rev-put" });
-        return {
-          item: { id: "pg_home", slug: "home", status: "published", liveRevisionId: "draft-restored", draftRevisionId: null },
-          _rev: "rev-published",
-        };
-      }
-      throw new Error(`unexpected siteApi ${method} ${path}`);
-    };
-
-    const skipped = await restoreSnapshot(database, site, "snap-1", "owner");
-    expect(skipped).toEqual([]);
-    const put = state.calls.find((call) => call.method === "PUT");
-    const publish = state.calls.find((call) => call.path.endsWith("/publish"));
-    expect(put?.body).toEqual({ data: { title: "Restored" }, _rev: "rev-live" });
-    expect(publish?.rawBody).toBe(JSON.stringify({ _rev: "rev-put" }));
-  });
-});
-
 describe("a webmaster turn never publishes directly", () => {
   it("leaves the touched entry as a draft: no publish and no pending change", async () => {
     const { database, sqlite } = world();
@@ -884,7 +795,7 @@ describe("a webmaster turn never publishes directly", () => {
       holds: [],
     } as never;
 
-    await finishTurn(database, siteRow, {} as never, turn, "Updated the page.", "owner", Promise.resolve(null), "asked");
+    await finishTurn(database, siteRow, {} as never, turn, "Updated the page.", "owner", "asked");
 
     // No direct publish and nothing held: the draft is the owner's to publish in Content.
     expect(state.calls.filter((call) => call.path.endsWith("/publish"))).toEqual([]);

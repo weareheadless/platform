@@ -3,17 +3,35 @@
  * subscription row is kept as history, and a site with an active plan is refused, so a plan is
  * cancelled before the site can go. Returns the account's next site, or null when none is left.
  */
+import { getCloudflareContext } from "@opennextjs/cloudflare";
 import { deleteSite } from "@platform/sites";
 
 import { isPaying, readSiteSubscription } from "./billing";
 import type { D1Database } from "./d1";
-import { first } from "./db";
+import { all, first } from "./db";
 import { siteHosting } from "./publish-grants";
 import { readSiteById, sitesCloudflare } from "./sites";
-import { deleteSnapshotObjects } from "./snapshots";
 import { onSiteDeleted } from "./tenant-provisioning";
 
 export type DeletedSite = { nextSiteId: string | null };
+
+/**
+ * Delete a site's snapshot files from the bucket, before its rows go. Whole-site snapshots are
+ * retired and none are taken any more; this removes the files older sites still have. Best
+ * effort: a bucket that cannot be reached or an object that will not delete is logged and left.
+ */
+async function deleteSnapshotObjects(database: D1Database, siteId: string): Promise<void> {
+  const rows = await all<{ object_key: string }>(database.prepare("SELECT object_key FROM site_snapshots WHERE site_id = ?1").bind(siteId));
+  if (!rows.length) return;
+  try {
+    const { env } = await getCloudflareContext({ async: true });
+    const store = (env as unknown as { SITE_SNAPSHOTS?: { delete(key: string): Promise<unknown> } }).SITE_SNAPSHOTS;
+    if (!store) throw new Error("The SITE_SNAPSHOTS binding is missing");
+    await Promise.all(rows.map((row) => store.delete(row.object_key).catch((error) => console.error("[site-deletion] delete snapshot", row.object_key, error))));
+  } catch (error) {
+    console.error("[site-deletion] could not reach the snapshots bucket to delete a site's files", siteId, error);
+  }
+}
 
 export async function deleteSiteForCustomer(database: D1Database, customerId: string, siteId: string): Promise<DeletedSite> {
   const site = await readSiteById(database, siteId);

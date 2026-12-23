@@ -14,8 +14,7 @@ import { connectSiteDomain, disconnectSiteDomain, refreshSiteDomain } from "@/li
 import { deleteSiteForCustomer } from "@/lib/site-deletion";
 import { editorLink, firstBuildEligible, mayCreateFreeSite, newSiteId, readSiteForCustomer, sitesCloudflare, startSiteCreation, type SiteRow } from "@/lib/sites";
 import { enqueueSiteJob } from "@/lib/site-jobs";
-import { discardDraft, undoPublish } from "@/lib/site-publish";
-import { restoreSnapshot, takeSnapshot } from "@/lib/snapshots";
+import { discardDraft } from "@/lib/site-publish";
 import { readUndoPoint, revertWrites } from "@/lib/site-undo";
 import { answerIfUnanswered, saveOwnerMessage } from "@/lib/webmaster";
 
@@ -274,53 +273,25 @@ async function siteAction(customerId: string, siteId: string, run: (site: SiteRo
   revalidatePath(sitePath(customerId, siteId));
 }
 
-export async function restoreAction(customerId: string, siteId: string, snapshotId: string): Promise<void> {
-  await siteAction(customerId, siteId, async (site, author) => {
-    const database = await db();
-    const skipped = await restoreSnapshot(database, site, snapshotId, author);
-    if (skipped.length) {
-      await database
-        .prepare("INSERT INTO chat_messages (id, site_id, role, body, author, created_at) VALUES (?1, ?2, 'assistant', ?3, 'webmaster', ?4)")
-        .bind(crypto.randomUUID(), site.id, `I restored that version, except ${skipped.join(", ")}: that saved version doesn't hold their content, so I left them as they are.`, new Date().toISOString())
-        .run();
-    }
-  });
-}
-
 export async function discardAction(customerId: string, siteId: string, collection: string, entryId: string, title: string): Promise<void> {
   await siteAction(customerId, siteId, async (site, author) => discardDraft(await db(), site, collection, entryId, title, author));
-}
-
-export async function undoAction(customerId: string, siteId: string, publishId: string): Promise<void> {
-  await siteAction(customerId, siteId, async (site, author) => {
-    const database = await db();
-    await takeSnapshot(database, site, "Before an undo", author);
-    await undoPublish(database, site, publishId, author);
-  });
 }
 
 /**
  * Undo a chat turn: put back what it changed.
  *
- * A site we host keeps whole-site snapshots, so that is restored. A connected site has no such
- * snapshot; its connector recorded each write with the value it replaced, and those writes are
- * reversed here — the same button, one mechanism per provider. The undo point is cleared so the
- * button cannot reverse the same change twice.
+ * A connected site's connector recorded each write with the value it replaced, and those writes
+ * are reversed here. A site we host has nothing to undo: a turn only leaves drafts, which the
+ * owner discards in Content. The undo point is cleared so the button cannot reverse the same
+ * change twice.
  */
 export async function undoTurnAction(customerId: string, siteId: string, messageId: string): Promise<void> {
   await siteAction(customerId, siteId, async (site, author) => {
     const database = await db();
-    if (site.provider === "emdash") {
-      await takeSnapshot(database, site, "Before an undo", author);
-      const row = await first<{ snapshot_id: string | null }>(database.prepare("SELECT snapshot_id FROM chat_messages WHERE id = ?1 AND site_id = ?2").bind(messageId, site.id));
-      if (!row?.snapshot_id) throw new Error("There is no saved version for that change");
-      await restoreSnapshot(database, site, row.snapshot_id, author);
-    } else {
-      const ids = await readUndoPoint(database, site.id, messageId);
-      if (!ids.length) throw new Error("There is no saved version for that change");
-      const reversed = await revertWrites(database, site, ids, author);
-      if (!reversed.count) throw new Error("That change cannot be undone from here");
-    }
+    const ids = await readUndoPoint(database, site.id, messageId);
+    if (!ids.length) throw new Error("There is no saved version for that change");
+    const reversed = await revertWrites(database, site, ids, author);
+    if (!reversed.count) throw new Error("That change cannot be undone from here");
     await database
       .prepare("INSERT INTO chat_messages (id, site_id, role, body, author, created_at) VALUES (?1, ?2, 'assistant', ?3, 'webmaster', ?4)")
       .bind(crypto.randomUUID(), site.id, "Undone: your site is back to how it was before that change.", new Date().toISOString())
