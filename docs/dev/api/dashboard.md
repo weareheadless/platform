@@ -37,6 +37,7 @@ themselves; `npm run docs:extract` rewrites it and `npm run docs:check` fails wh
 | `POST` | `/api/ops/close-first-build` | [`apps/web/src/app/api/ops/close-first-build/route.ts:22`](../../../apps/web/src/app/api/ops/close-first-build/route.ts#L22) |
 | `POST` | `/api/ops/content-job` | [`apps/web/src/app/api/ops/content-job/route.ts:37`](../../../apps/web/src/app/api/ops/content-job/route.ts#L37) |
 | `POST` | `/api/ops/crawlseo-workspaces` | [`apps/web/src/app/api/ops/crawlseo-workspaces/route.ts:19`](../../../apps/web/src/app/api/ops/crawlseo-workspaces/route.ts#L19) |
+| `POST` | `/api/ops/first-build` | [`apps/web/src/app/api/ops/first-build/route.ts:27`](../../../apps/web/src/app/api/ops/first-build/route.ts#L27) |
 | `POST` | `/api/ops/profile-sync` | [`apps/web/src/app/api/ops/profile-sync/route.ts:18`](../../../apps/web/src/app/api/ops/profile-sync/route.ts#L18) |
 | `GET,POST` | `/api/ops/project-credential` | [`apps/web/src/app/api/ops/project-credential/route.ts:18`](../../../apps/web/src/app/api/ops/project-credential/route.ts#L18) |
 | `POST` | `/api/ops/publish-dry-run` | [`apps/web/src/app/api/ops/publish-dry-run/route.ts:33`](../../../apps/web/src/app/api/ops/publish-dry-run/route.ts#L33) |
@@ -50,6 +51,7 @@ themselves; `npm run docs:extract` rewrites it and `npm run docs:check` fails wh
 | `POST` | `/api/ops/site-delete` | [`apps/web/src/app/api/ops/site-delete/route.ts:20`](../../../apps/web/src/app/api/ops/site-delete/route.ts#L20) |
 | `POST` | `/api/ops/site-domain-switch` | [`apps/web/src/app/api/ops/site-domain-switch/route.ts:34`](../../../apps/web/src/app/api/ops/site-domain-switch/route.ts#L34) |
 | `POST` | `/api/ops/site-front-rollback` | [`apps/web/src/app/api/ops/site-front-rollback/route.ts:21`](../../../apps/web/src/app/api/ops/site-front-rollback/route.ts#L21) |
+| `POST` | `/api/ops/site-publish` | [`apps/web/src/app/api/ops/site-publish/route.ts:36`](../../../apps/web/src/app/api/ops/site-publish/route.ts#L36) |
 | `POST` | `/api/ops/site-register-worker` | [`apps/web/src/app/api/ops/site-register-worker/route.ts:116`](../../../apps/web/src/app/api/ops/site-register-worker/route.ts#L116) |
 | `POST` | `/api/ops/site-workspace` | [`apps/web/src/app/api/ops/site-workspace/route.ts:35`](../../../apps/web/src/app/api/ops/site-workspace/route.ts#L35) |
 | `POST` | `/api/ops/stage-review` | [`apps/web/src/app/api/ops/stage-review/route.ts:88`](../../../apps/web/src/app/api/ops/stage-review/route.ts#L88) |
@@ -116,6 +118,14 @@ themselves; `npm run docs:extract` rewrites it and `npm run docs:check` fails wh
 - **`POST /api/ops/site-delete`** — `{customerId, siteId}`, `OPS_TOKEN`: deletes one site through the
   owner's own `deleteSiteForCustomer` (Cloudflare resources, rows, `onSiteDeleted`); the customer stays.
   Code: `apps/web/src/app/api/ops/site-delete/route.ts:20`.
+- **`POST /api/ops/first-build`** — `{customerId, siteId}`, `OPS_TOKEN`: starts the site's first
+  build through the owner trigger's own checks (`firstBuildEligible`) and queues the `first-build`
+  job with author `weareheadless`; 409 names the failed check. Code:
+  `apps/web/src/app/api/ops/first-build/route.ts:27`.
+- **`POST /api/ops/site-publish`** — `{customerId, siteId}`, `OPS_TOKEN`: makes the next owner
+  press on the waiting change (`latestReview`, `reviewPress`, `stageChange`/`publishChange`),
+  answering `nothing-waiting`, `staged`, `preparing`, `publishing`, or a 409 refusal sentence. Code:
+  `apps/web/src/app/api/ops/site-publish/route.ts:36`.
 
 ## UI routes
 

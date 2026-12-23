@@ -361,3 +361,89 @@ describe("a publish press binds the stored review", () => {
     expect(messages.at(-1)?.body).toContain("already been published or replaced");
   });
 });
+
+describe("the press actions keep their exact redirects and sentences", () => {
+  it("publish refuses a foreign change with a plain editor redirect and its sentence", async () => {
+    const { database, sqlite } = world();
+    const { publishRevisionAction } = await import("@/app/c/[customerId]/preview/actions");
+    const other = await proposal(database, "site-a2", minutesAgo(20));
+
+    await expect(publishRevisionAction("tenant-a", "site-a", other.id)).rejects.toThrow(/NEXT_REDIRECT/);
+    expect(state.redirected).toEqual(["/c/tenant-a/site/site-a/edit"]);
+    const messages = sqlite.prepare("SELECT body FROM chat_messages WHERE site_id = 'site-a'").all() as { body: string }[];
+    expect(messages).toEqual([{ body: "That change is not on this site, so nothing was published." }]);
+  });
+
+  it("publish refuses a decided change through the editor's refused query", async () => {
+    const { database, sqlite } = world();
+    const { publishRevisionAction } = await import("@/app/c/[customerId]/preview/actions");
+    const change = await proposal(database, "site-a", minutesAgo(20));
+    sqlite.prepare("UPDATE code_proposals SET status = 'withdrawn' WHERE id = ?").run(change.id);
+
+    await expect(publishRevisionAction("tenant-a", "site-a", change.id)).rejects.toThrow(/NEXT_REDIRECT/);
+    const sentence = "That change is withdrawn, so there is nothing to publish.";
+    expect(state.redirected).toEqual([`/c/tenant-a/site/site-a/edit?refused=${encodeURIComponent(sentence)}`]);
+    const messages = sqlite.prepare("SELECT body FROM chat_messages WHERE site_id = 'site-a'").all() as { body: string }[];
+    expect(messages).toEqual([{ body: `Publish refused: ${sentence}` }]);
+  });
+
+  it("publish refuses a stale change and a mismatched review with the same query shape", async () => {
+    const { database } = world();
+    const { publishRevisionAction } = await import("@/app/c/[customerId]/preview/actions");
+    const change = await proposal(database, "site-a", minutesAgo(20));
+    await proposal(database, "site-a", minutesAgo(10), { identity: "rev-9999aaaabbbbcccc" });
+    const stale = "That change is no longer the one waiting on this site, so nothing was published. Look at the change that is waiting now.";
+
+    await expect(publishRevisionAction("tenant-a", "site-a", change.id)).rejects.toThrow(/NEXT_REDIRECT/);
+    expect(state.redirected.at(-1)).toBe(`/c/tenant-a/site/site-a/edit?refused=${encodeURIComponent(stale)}`);
+
+    state.redirected.length = 0;
+    const current = await proposal(database, "site-a", minutesAgo(5), { identity: "rev-5555aaaabbbbcccc" });
+    const mismatched = "That review is not this change's preview, so nothing was published. Reload the workspace and look at the change that is waiting now.";
+    await expect(publishRevisionAction("tenant-a", "site-a", current.id, "not-a-review")).rejects.toThrow(/NEXT_REDIRECT/);
+    expect(state.redirected).toEqual([`/c/tenant-a/site/site-a/edit?refused=${encodeURIComponent(mismatched)}`]);
+  });
+
+  it("stage refuses a foreign, decided or stale change back to the plain editor URL", async () => {
+    const { database, sqlite } = world();
+    const { stageRevisionAction } = await import("@/app/c/[customerId]/preview/actions");
+    const other = await proposal(database, "site-a2", minutesAgo(20));
+    await expect(stageRevisionAction("tenant-a", "site-a", other.id)).rejects.toThrow(/NEXT_REDIRECT/);
+    expect(state.redirected).toEqual(["/c/tenant-a/site/site-a/edit"]);
+    expect((sqlite.prepare("SELECT body FROM chat_messages WHERE site_id = 'site-a' ORDER BY rowid DESC LIMIT 1").get() as { body: string }).body).toBe(
+      "That change is not on this site, so nothing was committed.",
+    );
+
+    state.redirected.length = 0;
+    const change = await proposal(database, "site-a", minutesAgo(15));
+    sqlite.prepare("UPDATE code_proposals SET status = 'withdrawn' WHERE id = ?").run(change.id);
+    await expect(stageRevisionAction("tenant-a", "site-a", change.id)).rejects.toThrow(/NEXT_REDIRECT/);
+    expect(state.redirected).toEqual(["/c/tenant-a/site/site-a/edit"]);
+    expect((sqlite.prepare("SELECT body FROM chat_messages WHERE site_id = 'site-a' ORDER BY rowid DESC LIMIT 1").get() as { body: string }).body).toBe(
+      "Staging refused: that change is withdrawn, so there is nothing to commit.",
+    );
+
+    state.redirected.length = 0;
+    const current = await proposal(database, "site-a", minutesAgo(10), { identity: "rev-9999aaaabbbbcccc" });
+    await proposal(database, "site-a", minutesAgo(5), { identity: "rev-5555aaaabbbbcccc" });
+    await expect(stageRevisionAction("tenant-a", "site-a", current.id)).rejects.toThrow(/NEXT_REDIRECT/);
+    expect(state.redirected).toEqual(["/c/tenant-a/site/site-a/edit"]);
+    expect((sqlite.prepare("SELECT body FROM chat_messages WHERE site_id = 'site-a' ORDER BY rowid DESC LIMIT 1").get() as { body: string }).body).toBe(
+      "Staging refused: that change is no longer the one waiting on this site, so nothing was committed. Look at the change that is waiting now.",
+    );
+  });
+
+  it("stage sends a staging failure to the preview page with the review id and reason", async () => {
+    const { database, sqlite } = world();
+    const { stageRevisionAction } = await import("@/app/c/[customerId]/preview/actions");
+    const change = await proposal(database, "site-a", minutesAgo(20));
+
+    await expect(stageRevisionAction("tenant-a", "site-a", change.id)).rejects.toThrow(/NEXT_REDIRECT/);
+    const error = "This site has no repository mapped, so there is nothing to stage.";
+    const query = new URLSearchParams({ refused: error }).toString();
+    expect(state.redirected).toEqual([`/c/tenant-a/preview/${change.id}?${query}`]);
+    expect((sqlite.prepare("SELECT body FROM chat_messages WHERE site_id = 'site-a' ORDER BY rowid DESC LIMIT 1").get() as { body: string }).body).toBe(
+      `Staging refused: ${error}`,
+    );
+  });
+});

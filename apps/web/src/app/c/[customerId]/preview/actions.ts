@@ -16,18 +16,28 @@ import { isCurrentReview } from "@/lib/site-review";
 import { readSiteForCustomer } from "@/lib/sites";
 import { readProposal } from "@/lib/code-proposals";
 import { readRelease } from "@/lib/site-release";
-import { rollbackRelease, stageRevision } from "@/lib/site-stage";
+import { rollbackRelease } from "@/lib/site-stage";
 import { enqueueSiteJob } from "@/lib/site-jobs";
 import { readSiteAgent, workspaceCall } from "@/lib/site-agent-api";
 import { siteHosting } from "@/lib/publish-grants";
 import {
   cancelQueuedOperation,
   canRetryOperation,
-  createPublishOperation,
   latestPublishOperationFor,
   latestPublishOperationForReview,
   retryPublishOperation,
 } from "@/lib/publish-operations";
+import {
+  checkReview,
+  editorPath,
+  enqueuePublish,
+  hostedRepo,
+  note,
+  previewPath,
+  publishChange,
+  reviewIdOf,
+  stageChange,
+} from "@/lib/site-press";
 
 /**
  * The owner's approval, and only the owner's: a change prepared on a connected site is applied
@@ -41,105 +51,6 @@ import {
  * A refusal is stored as a chat message — the conversation is where she will look — and nothing is
  * applied. A discarded change never reached the provider, so discarding is only a status.
  */
-const editorPath = (customerId: string, siteId: string) => `/c/${customerId}/site/${siteId}/edit`;
-const reviewIdOf = (value: string | null | undefined): string | null => (typeof value === "string" && value.trim() ? value.trim() : null);
-const hostedRepo = (site: { provider: string; code_repo?: string | null }): boolean => site.provider !== "wix" && Boolean(site.code_repo);
-
-function previewPath(customerId: string, changeId: string, reviewId: string | null, refused?: string): string {
-  const params = new URLSearchParams();
-  if (reviewId) params.set("r", reviewId);
-  if (refused) params.set("refused", refused);
-  const query = params.toString();
-  return `/c/${encodeURIComponent(customerId)}/preview/${encodeURIComponent(changeId)}${query ? `?${query}` : ""}`;
-}
-
-async function note(siteId: string, body: string): Promise<void> {
-  const database = await db();
-  await database
-    .prepare("INSERT INTO chat_messages (id, site_id, role, body, author, created_at) VALUES (?1, ?2, 'assistant', ?3, 'webmaster', ?4)")
-    .bind(crypto.randomUUID(), siteId, body, new Date().toISOString())
-    .run();
-}
-
-/**
- * Create the site's one durable publish operation, claim already done by the caller, and hand it
- * to the existing job queue. An enqueue failure cancels the operation and returns the review to
- * `ready` so no active operation is orphaned and the owner can press again.
- */
-async function enqueuePublish(
-  database: Awaited<ReturnType<typeof db>>,
-  site: { id: string; customer_id: string },
-  input: {
-    review: SiteReview | null;
-    changeId: string | null;
-    proposalId: string | null;
-    requestedBy: string;
-    pendingNote: string;
-  },
-): Promise<{ operationId: string | null; error: string | null }> {
-  let created: Awaited<ReturnType<typeof createPublishOperation>>;
-  try {
-    created = await createPublishOperation(database, site, {
-      reviewId: input.review?.id ?? null,
-      changeId: input.changeId,
-      proposalId: input.proposalId,
-      requestedBy: input.requestedBy,
-    });
-  } catch (insertError) {
-    const said = insertError instanceof Error ? insertError.message.slice(0, 200) : "unknown error";
-    if (input.review) await settleReview(database, input.review.id, "ready");
-    return { operationId: null, error: `The publish could not be recorded (${said}).` };
-  }
-  const { operation, error } = created;
-  if (error || !operation) {
-    if (input.review) await settleReview(database, input.review.id, "ready");
-    return { operationId: null, error: error ?? "The publish could not be recorded." };
-  }
-  await note(site.id, input.pendingNote);
-  try {
-    await enqueueSiteJob({ kind: "publish-review", siteId: site.id, operationId: operation.id });
-    return { operationId: operation.id, error: null };
-  } catch (enqueueError) {
-    const said = enqueueError instanceof Error ? enqueueError.message.slice(0, 200) : "unknown error";
-    await cancelQueuedOperation(database, operation.id, said);
-    if (input.review) await settleReview(database, input.review.id, "ready");
-    return { operationId: null, error: `The publish could not be queued (${said}).` };
-  }
-}
-
-/**
- * Validate one exact review named by a press. Null problem means it is ready and matches; any
- * other problem is a sentence to refuse with.
- */
-async function checkReview(
-  database: Awaited<ReturnType<typeof db>>,
-  wanted: string | null,
-  expected: { siteId: string; customerId: string; proposalId?: string | null; changeId?: string | null; identity?: string | null },
-  messages: { invalid: string; replaced: string; failed: string; mismatch: string },
-): Promise<{ review: SiteReview | null; problem: string | null }> {
-  if (!wanted) return { review: null, problem: null };
-  const review = await linkedReview(database, wanted, expected);
-  if (!review) return { review: null, problem: messages.invalid };
-  if (review.status === "superseded") return { review, problem: messages.replaced };
-  if (review.status === "failed") {
-    const operation = await latestPublishOperationForReview(database, review.id).catch(() => null);
-    return {
-      review,
-      problem: operation
-        ? "Publishing that review failed, so it cannot be approved again here. Use Try publishing again to retry the unfinished steps."
-        : messages.failed,
-    };
-  }
-  if (review.status === "publishing") {
-    return {
-      review,
-      problem:
-        "That review has already been published or replaced, or is being published right now, so this press did nothing. Look at the change that is waiting now.",
-    };
-  }
-  if (review.status !== "ready") return { review, problem: messages.replaced };
-  return { review, problem: null };
-}
 
 /**
  * The owner's click on "stage": commit the prepared revision she is looking at, so a release can
@@ -156,66 +67,12 @@ export async function stageRevisionAction(
   const database = await db();
   const site = await readSiteForCustomer(database, customerId, siteId);
   if (!site) redirect(editorPath(customerId, siteId));
-  const proposal = await readProposal(database, proposalId);
-  /* A branch push is a write to the owner's repository even when nothing deploys, so this press
-     is checked like the publish press: the change has to be this site's, still open, and still
-     the one the workspace is showing. A tab left open must not commit a decided or superseded
-     change. */
-  if (!proposal || proposal.site_id !== site.id) {
-    await note(site.id, "That change is not on this site, so nothing was committed.");
-    redirect(editorPath(customerId, siteId));
-  }
-  if (proposal.status !== "proposed") {
-    await note(site.id, `Staging refused: that change is ${proposal.status}, so there is nothing to commit.`);
-    redirect(editorPath(customerId, siteId));
-  }
-  if (!(await isCurrentReview(database, site.id, { kind: "code", id: proposalId }))) {
-    await note(
-      site.id,
-      "Staging refused: that change is no longer the one waiting on this site, so nothing was committed. Look at the change that is waiting now.",
-    );
-    redirect(editorPath(customerId, siteId));
-  }
-
-  const wanted = reviewIdOf(reviewId);
-  const identity = proposal.revision?.identity ?? null;
-  const messages = {
-    invalid: "That review is not this change's preview, so nothing was committed. Reload the workspace and look at the change that is waiting now.",
-    replaced: "That review has already been published or replaced, so nothing was committed. Look at the change that is waiting now.",
-    failed: "This preview could not be prepared, so nothing was committed. Ask for the change again.",
-    mismatch: "This change no longer matches its preview, so nothing was committed. Ask for the change again.",
-  };
-  let stored: SiteReview | null = null;
-  if (wanted) {
-    const checked = await checkReview(database, wanted, { siteId: site.id, customerId, proposalId: proposal.id, identity }, messages);
-    stored = checked.review;
-    if (checked.problem) {
-      await note(site.id, checked.problem);
-      redirect(editorPath(customerId, siteId));
+  const result = await stageChange(database, site, proposalId, reviewId ?? null, session.sub);
+  if ("refused" in result) {
+    if (result.where === "preview") {
+      redirect(previewPath(customerId, proposalId, result.reviewId ?? reviewIdOf(reviewId), result.refused));
     }
-  } else {
-    const existing = await reviewRefForChange(database, site.id, { proposalId: proposal.id, identity });
-    if (existing || (hostedRepo(site) && Boolean(identity))) {
-      const problem =
-        existing?.status === "failed"
-          ? messages.failed
-          : existing && existing.status !== "ready"
-            ? messages.replaced
-            : "That review must be named exactly to commit this change, so nothing was committed. Reload the workspace and look at the change that is waiting now.";
-      await note(site.id, problem);
-      redirect(editorPath(customerId, siteId));
-    }
-  }
-  const { staged, error } = await stageRevision(database, site, proposal, session.sub);
-  if (error) {
-    await note(site.id, `Staging refused: ${error}`);
-    redirect(previewPath(customerId, proposalId, stored?.id ?? wanted, error));
-  }
-  if (staged) {
-    await note(
-      site.id,
-      `Ready to publish: ${proposal.message}, revision ${staged.revision.replace(/^rev-/, "").slice(0, 8)}. Nothing is live until you press Publish.`,
-    );
+    redirect(editorPath(customerId, siteId));
   }
   revalidatePath(`/c/${customerId}/preview/${proposalId}`);
   revalidatePath(editorPath(customerId, siteId));
@@ -238,71 +95,10 @@ export async function publishRevisionAction(
   const database = await db();
   const site = await readSiteForCustomer(database, customerId, siteId);
   if (!site) redirect(editorPath(customerId, siteId));
-  const proposal = await readProposal(database, proposalId);
-  /* The form names a site and a change, and both are checked here: a change belonging to another
-     site of the same customer is not this site's to publish, and a stale tab must not publish a
-     change the workspace has moved past or one that is already decided. */
-  if (!proposal || proposal.site_id !== site.id) {
-    await note(site.id, "That change is not on this site, so nothing was published.");
-    redirect(editorPath(customerId, siteId));
-  }
-  if (proposal.status !== "proposed") {
-    const sentence = `That change is ${proposal.status}, so there is nothing to publish.`;
-    await note(site.id, `Publish refused: ${sentence}`);
-    redirect(`${editorPath(customerId, siteId)}?refused=${encodeURIComponent(sentence)}`);
-  }
-  if (!(await isCurrentReview(database, site.id, { kind: "code", id: proposalId }))) {
-    const sentence =
-      "That change is no longer the one waiting on this site, so nothing was published. Look at the change that is waiting now.";
-    await note(site.id, `Publish refused: ${sentence}`);
-    redirect(`${editorPath(customerId, siteId)}?refused=${encodeURIComponent(sentence)}`);
-  }
-  const wanted = reviewIdOf(reviewId);
-  const identity = proposal.revision?.identity ?? null;
-  const refusalMessages = {
-    invalid: "That review is not this change's preview, so nothing was published. Reload the workspace and look at the change that is waiting now.",
-    replaced: "That review has already been published or replaced, so nothing was published. Look at the change that is waiting now.",
-    failed: "This preview could not be prepared, so nothing was published. Ask for the change again.",
-    mismatch: "This change no longer matches the preview you were shown, so nothing was published. Ask for the change again.",
-  };
-  let stored: SiteReview | null = null;
-  let problem: string | null = null;
-  if (wanted) {
-    const checked = await checkReview(database, wanted, { siteId: site.id, customerId, proposalId: proposal.id, identity }, refusalMessages);
-    stored = checked.review;
-    problem = checked.problem;
-  } else {
-    const existing = await reviewRefForChange(database, site.id, { proposalId: proposal.id, identity });
-    if (existing || (hostedRepo(site) && Boolean(identity))) {
-      problem =
-        existing?.status === "failed"
-          ? refusalMessages.failed
-          : existing && existing.status !== "ready"
-            ? refusalMessages.replaced
-            : "That review must be named exactly to publish this change, so nothing was published. Reload the workspace and look at the change that is waiting now.";
-    }
-  }
-  if (problem) {
-    await note(site.id, `Publish refused: ${problem}`);
-    redirect(`${editorPath(customerId, siteId)}?refused=${encodeURIComponent(problem)}`);
-  }
-  if (stored && !(await claimReview(database, site.id, stored.id))) {
-    const sentence =
-      "That review has already been published or replaced, so nothing was published. Look at the change that is waiting now.";
-    await note(site.id, `Publish refused: ${sentence}`);
-    redirect(`${editorPath(customerId, siteId)}?refused=${encodeURIComponent(sentence)}`);
-  }
-
-  const result = await enqueuePublish(database, site, {
-    review: stored,
-    changeId: null,
-    proposalId: proposal.id,
-    requestedBy: session.sub,
-    pendingNote: `Publishing: ${proposal.message}. I will say here when it is done.`,
-  });
-  if (result.error) {
-    await note(site.id, `Publish refused: ${result.error}`);
-    redirect(`${editorPath(customerId, siteId)}?refused=${encodeURIComponent(result.error)}`);
+  const result = await publishChange(database, site, proposalId, reviewId ?? null, session.sub);
+  if ("refused" in result) {
+    const base = editorPath(customerId, siteId);
+    redirect(result.inQuery ? `${base}?refused=${encodeURIComponent(result.refused)}` : base);
   }
   revalidatePath(editorPath(customerId, siteId));
   revalidatePath(`/c/${customerId}/preview/${proposalId}`);

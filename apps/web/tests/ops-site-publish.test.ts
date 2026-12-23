@@ -1,0 +1,213 @@
+import type Database from "better-sqlite3";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+const env = vi.hoisted(() => new Map<string, string>());
+const state = vi.hoisted(() => ({
+  database: null as unknown as import("@/lib/d1").D1Database,
+  sqlite: null as unknown as Database.Database,
+  stageResult: null as unknown,
+  publishResult: null as unknown,
+  stageCalls: [] as unknown[],
+  publishCalls: [] as unknown[],
+}));
+
+vi.mock("@/lib/env", () => ({
+  setting: async (name: string) => env.get(name),
+  requireSetting: async (name: string) => {
+    const value = env.get(name);
+    if (!value) throw new Error(`${name} is not configured`);
+    return value;
+  },
+}));
+vi.mock("@/lib/db", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/db")>()),
+  db: async () => state.database,
+}));
+vi.mock("@/lib/site-press", () => ({
+  stageChange: async (...args: unknown[]) => {
+    state.stageCalls.push(args);
+    return state.stageResult;
+  },
+  publishChange: async (...args: unknown[]) => {
+    state.publishCalls.push(args);
+    return state.publishResult;
+  },
+}));
+
+import { POST } from "@/app/api/ops/site-publish/route";
+import { markStaged } from "@/lib/code-proposals";
+import { readSiteForCustomer } from "@/lib/sites";
+import { seedTenant, testDatabase } from "./fixtures/fake-d1";
+
+const OPS = "ops-token-fixture";
+const IDENTITY = "rev-1111222233334444";
+
+function request(body: unknown, token: string | null = OPS): Request {
+  const headers: Record<string, string> = { "content-type": "application/json" };
+  if (token !== null) headers.authorization = `Bearer ${token}`;
+  return new Request("https://platform.test/api/ops/site-publish", { method: "POST", headers, body: JSON.stringify(body) });
+}
+
+function world(): void {
+  const { database, sqlite } = testDatabase();
+  seedTenant(sqlite, "tenant-a");
+  sqlite
+    .prepare(
+      "INSERT INTO sites (id, customer_id, name, url, status, provider, code_repo) VALUES ('site-a', 'tenant-a', 'Fixture', 'https://a.example.com', 'ready', 'emdash', NULL)",
+    )
+    .run();
+  state.database = database;
+  state.sqlite = sqlite;
+  state.stageResult = null;
+  state.publishResult = null;
+  state.stageCalls = [];
+  state.publishCalls = [];
+}
+
+async function change(options: { staged?: boolean } = {}) {
+  const { createProposal } = await import("@/lib/code-proposals");
+  const created = await createProposal(state.database, {
+    site_id: "site-a",
+    customer_id: "tenant-a",
+    message: "A source change",
+    branch: "",
+    url: "",
+    pull_request: false,
+    files: [{ path: "src/Header.astro", find: "", replace: "- gap: 14px;\n+ gap: 12px;" }],
+    preview: { html: [] },
+    revision: { identity: IDENTITY, state: "prepared", baseCommit: "db6e951", manifest: [], manifestTotal: 0, error: null, preparedAt: null },
+    author: "owner",
+  });
+  if (options.staged) {
+    await markStaged(state.database, created.id, {
+      branch: "change/rev-1111222233334444",
+      revision: IDENTITY,
+      sha: "sha-1",
+      tree: "tree-1",
+    });
+  }
+  return created;
+}
+
+async function storedReview(proposalId: string, status: "ready" | "preparing" = "ready"): Promise<string> {
+  const { recordReview } = await import("@/lib/site-reviews");
+  const site = (await readSiteForCustomer(state.database, "tenant-a", "site-a"))!;
+  const review = await recordReview(state.database, site, {
+    message: "A source change",
+    proposalId,
+    identity: IDENTITY,
+    baseCommit: "db6e951",
+    author: "owner",
+  });
+  if (status !== "ready") {
+    state.sqlite.prepare("UPDATE site_reviews SET status = ? WHERE id = ?").run(status, review.id);
+  }
+  return review.id;
+}
+
+beforeEach(() => {
+  env.clear();
+  env.set("OPS_TOKEN", OPS);
+  world();
+});
+afterEach(() => vi.restoreAllMocks());
+
+describe("POST /api/ops/site-publish", () => {
+  it("refuses a missing or wrong ops token", async () => {
+    expect((await POST(request({ customerId: "tenant-a", siteId: "site-a" }, null))).status).toBe(403);
+    expect((await POST(request({ customerId: "tenant-a", siteId: "site-a" }, "wrong"))).status).toBe(403);
+  });
+
+  it("answers 404 for a site that is not that customer's", async () => {
+    expect((await POST(request({ customerId: "tenant-b", siteId: "site-a" }))).status).toBe(404);
+  });
+
+  it("answers nothing-waiting when there is no change waiting", async () => {
+    const answer = await POST(request({ customerId: "tenant-a", siteId: "site-a" }));
+    expect(answer.status).toBe(200);
+    expect(await answer.json()).toEqual({ step: "nothing-waiting" });
+    expect(state.stageCalls).toEqual([]);
+    expect(state.publishCalls).toEqual([]);
+  });
+
+  it("makes the stage press with the ready review id and answers staged", async () => {
+    const proposal = await change();
+    const reviewId = await storedReview(proposal.id);
+    state.stageResult = {
+      ok: true,
+      proposalId: proposal.id,
+      staged: { branch: "change/rev-1111222233334444", revision: IDENTITY, sha: "sha-1", tree: "tree-1", at: null },
+      revision: IDENTITY,
+    };
+
+    const answer = await POST(request({ customerId: "tenant-a", siteId: "site-a" }));
+    expect(answer.status).toBe(200);
+    expect(await answer.json()).toEqual({ step: "staged", proposalId: proposal.id, revision: IDENTITY });
+    expect(state.publishCalls).toEqual([]);
+    expect(state.stageCalls).toHaveLength(1);
+    const [database, site, proposalId, passedReviewId, author] = state.stageCalls[0] as [unknown, { id: string }, string, string | null, string];
+    expect(database).toBe(state.database);
+    expect(site.id).toBe("site-a");
+    expect(proposalId).toBe(proposal.id);
+    expect(passedReviewId).toBe(reviewId);
+    expect(author).toBe("weareheadless");
+  });
+
+  it("answers preparing for a publish press whose stored review is still preparing", async () => {
+    const proposal = await change({ staged: true });
+    const reviewId = await storedReview(proposal.id, "preparing");
+
+    const answer = await POST(request({ customerId: "tenant-a", siteId: "site-a" }));
+    expect(answer.status).toBe(200);
+    expect(await answer.json()).toEqual({ step: "preparing", reviewId });
+    expect(state.publishCalls).toEqual([]);
+    expect(state.stageCalls).toEqual([]);
+  });
+
+  it("makes the publish press with the ready review id and answers publishing", async () => {
+    const proposal = await change({ staged: true });
+    const reviewId = await storedReview(proposal.id);
+    state.publishResult = { ok: true, proposalId: proposal.id, reviewId, operationId: "op-1" };
+
+    const answer = await POST(request({ customerId: "tenant-a", siteId: "site-a" }));
+    expect(answer.status).toBe(200);
+    expect(await answer.json()).toEqual({ step: "publishing", proposalId: proposal.id, reviewId, operationId: "op-1" });
+    expect(state.stageCalls).toEqual([]);
+    expect(state.publishCalls).toHaveLength(1);
+    const [database, site, proposalId, passedReviewId, author] = state.publishCalls[0] as [unknown, { id: string }, string, string | null, string];
+    expect(database).toBe(state.database);
+    expect(site.id).toBe("site-a");
+    expect(proposalId).toBe(proposal.id);
+    expect(passedReviewId).toBe(reviewId);
+    expect(author).toBe("weareheadless");
+  });
+
+  it("answers 409 with the refusal sentence from either press", async () => {
+    const proposal = await change();
+    await storedReview(proposal.id);
+    state.stageResult = {
+      refused: "That review is not this change's preview, so nothing was committed. Reload the workspace and look at the change that is waiting now.",
+      where: "editor",
+    };
+
+    let answer = await POST(request({ customerId: "tenant-a", siteId: "site-a" }));
+    expect(answer.status).toBe(409);
+    expect(await answer.json()).toEqual({
+      error: "That review is not this change's preview, so nothing was committed. Reload the workspace and look at the change that is waiting now.",
+    });
+
+    const staged = await change({ staged: true });
+    const stagedReview = await storedReview(staged.id);
+    state.publishResult = {
+      refused: "That review has already been published or replaced, so nothing was published. Look at the change that is waiting now.",
+      where: "editor",
+      inQuery: true,
+    };
+    answer = await POST(request({ customerId: "tenant-a", siteId: "site-a" }));
+    expect(answer.status).toBe(409);
+    expect(await answer.json()).toEqual({
+      error: "That review has already been published or replaced, so nothing was published. Look at the change that is waiting now.",
+    });
+    void stagedReview;
+  });
+});
