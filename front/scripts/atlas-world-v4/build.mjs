@@ -2010,15 +2010,15 @@ function ensureFrameProbe() {
 	try { state.probeRaf = requestAnimationFrame(step); } catch (_) { state.probeRaf = 0; }
 }
 function frameAwareBudgetMs() {
-	// Frame cost: the runtime render call time plus display frame cadence. A frame or render
-	// of hundreds of ms is a native/driver stall (shader compile, host scheduling), not a
-	// load-budget frame; shrinking the JS slice cannot shorten it. Real frame cost still
-	// shrinks the budget, and healthy frames double it back up to the one-frame cap.
+	// Frame cost: the runtime render call time plus display frame cadence. A display gap of
+	// hundreds of ms is an unrelated blocking task (shader compile, host stall) and is not a
+	// load-budget frame; any slow frame, including a slow render call, shrinks the JS slice
+	// toward the floor. Healthy frames double it back up to the cap.
 	const m = state.metrics || {};
 	const rt = m.renderTimesMs;
 	const renderLast = rt && rt.length ? rt[rt.length - 1] : 16.7;
 	const gap = state.loadFrameGapMs;
-	const last = Math.max(16.7, (renderLast > 0 && renderLast < 200) ? renderLast : 0, (gap != null && gap < 200) ? gap : 0);
+	const last = Math.max(16.7, renderLast || 0, (gap != null && gap < 200) ? gap : 0);
 	const frameMark = state.loadFrameSeq || 0;
 	if (state.loadBudgetFrame === frameMark && state.loadBudgetMs != null) return state.loadBudgetMs;
 	state.loadBudgetFrame = frameMark;
@@ -2508,7 +2508,7 @@ function transformSmoothLoad(src) {
 	out = replaceOnce(
 		out,
 		`const CONCURRENCY = 8;\nconst MAX_ATTEMPTS = 3;\nconst REQUEST_TIMEOUT_MS = 5000; // abort a tile request with no response/body progress\nconst RETRY_BACKOFF_MS = [250, 750];`,
-		`const CONCURRENCY = 8;\nconst MAX_ATTEMPTS = 4;\nconst FIRST_BYTE_TIMEOUT_MS = 25000; // slow-4G: allow response headers to arrive\nconst IDLE_TIMEOUT_MS = 45000; // slow-4G: allow 30-60 s of quiet between body chunks\nconst RETRY_BACKOFF_MS = [750, 2500, 8000]; // retry passes start after the queue drains, with backoff\nconst BUILD_BUDGET_MS = 24; // max per-turn slice when frames have headroom (about one 60 Hz frame)\nconst LOAD_BUDGET_MIN_MS = 1; // floor when frames are slow (one unit per frame, never a burst)\nconst BUILD_BACKLOG_MAX = 3; // max decoded-but-unbuilt sector backlog`,
+		`const CONCURRENCY = 8;\nconst MAX_ATTEMPTS = 4;\nconst FIRST_BYTE_TIMEOUT_MS = 25000; // slow-4G: allow response headers to arrive\nconst IDLE_TIMEOUT_MS = 45000; // slow-4G: allow 30-60 s of quiet between body chunks\nconst RETRY_BACKOFF_MS = [750, 2500, 8000]; // retry passes start after the queue drains, with backoff\nconst BUILD_BUDGET_MS = 5; // max per-turn slice for frame-budgeted base sector artifact builds\nconst LOAD_BUDGET_MIN_MS = 1; // floor when frames are slow (one unit per frame, never a burst)\nconst BUILD_BACKLOG_MAX = 3; // max decoded-but-unbuilt sector backlog`,
 		"smooth-load constants",
 	);
 

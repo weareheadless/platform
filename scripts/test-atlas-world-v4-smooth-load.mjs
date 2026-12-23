@@ -42,7 +42,7 @@ ok(runtimeSrc.includes("timeoutMs: IDLE_TIMEOUT_MS, firstByteTimeoutMs: FIRST_BY
 ok(runtimeSrc.includes("sec.status = \"retry-wait\";") && runtimeSrc.includes("sec.retryDueAt = now() + delay;"), "network failure schedules retry-wait after backoff");
 ok(runtimeSrc.includes("if (state.inflightCount > 0 || state.retryQueue.length > 0) return;"), "retry pass waits for queue drain");
 ok(runtimeSrc.includes("state.drainRetryTimer = setTimeout("), "single earliest-due retry timer");
-ok(runtimeSrc.includes("const BUILD_BUDGET_MS = 24;") && runtimeSrc.includes("const BUILD_BACKLOG_MAX = 3;") && runtimeSrc.includes("const LOAD_BUDGET_MIN_MS = 1;"), "build budget/backlog constants");
+ok(runtimeSrc.includes("const BUILD_BUDGET_MS = 5;") && runtimeSrc.includes("const BUILD_BACKLOG_MAX = 3;") && runtimeSrc.includes("const LOAD_BUDGET_MIN_MS = 1;"), "build budget/backlog constants");
 ok(runtimeSrc.includes("async function buildSectorArtifact(sec, msg, slice)"), "buildSectorArtifact is async/sliced");
 ok(runtimeSrc.includes("await __by(\"trees\")") && runtimeSrc.includes("await __by(\"forest\")"), "build yields inside trees/forest loops");
 ok(runtimeSrc.includes("function pumpBuildQueue()") && runtimeSrc.includes("state.buildBusy = true;"), "serialized build queue");
@@ -105,7 +105,9 @@ ok(runtimeSrc.includes("// ATLAS-SMOOTH-LOAD"), "smooth-load transform marker pr
 	state.metrics = { renderTimesMs: [2] }; state.loadFrameSeq = 24; state.loadFrameGapMs = 70;
 	assert.equal(api.frameAwareBudgetMs(), 1, "a genuinely slow 70ms frame reaches the floor");
 	state.metrics = { renderTimesMs: [4000] }; state.loadFrameSeq = 25; state.loadFrameGapMs = 16.7;
-	assert.equal(api.frameAwareBudgetMs(), 2, "a multi-second native render stall is ignored and budget recovers");
+	assert.equal(api.frameAwareBudgetMs(), 1, "a slow render call keeps the budget at the floor");
+	state.metrics = { renderTimesMs: [2] }; state.loadFrameSeq = 26; state.loadFrameGapMs = 16.7;
+	assert.equal(api.frameAwareBudgetMs(), 2, "healthy frames grow the budget back after a stall");
 	timers = []; rafs.length = 0;
 	let resolved = 0;
 	const p1 = api.nextLoadTurn(); p1.then(() => resolved++);
