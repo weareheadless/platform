@@ -45,6 +45,7 @@ themselves; `npm run docs:extract` rewrites it and `npm run docs:check` fails wh
 | `POST` | `/api/ops/site-assets-gc` | [`apps/web/src/app/api/ops/site-assets-gc/route.ts:19`](../../../apps/web/src/app/api/ops/site-assets-gc/route.ts#L19) |
 | `POST` | `/api/ops/site-connect` | [`apps/web/src/app/api/ops/site-connect/route.ts:17`](../../../apps/web/src/app/api/ops/site-connect/route.ts#L17) |
 | `POST` | `/api/ops/site-connection-config` | [`apps/web/src/app/api/ops/site-connection-config/route.ts:24`](../../../apps/web/src/app/api/ops/site-connection-config/route.ts#L24) |
+| `POST` | `/api/ops/site-create` | [`apps/web/src/app/api/ops/site-create/route.ts:27`](../../../apps/web/src/app/api/ops/site-create/route.ts#L27) |
 | `POST` | `/api/ops/site-domain-switch` | [`apps/web/src/app/api/ops/site-domain-switch/route.ts:34`](../../../apps/web/src/app/api/ops/site-domain-switch/route.ts#L34) |
 | `POST` | `/api/ops/site-front-rollback` | [`apps/web/src/app/api/ops/site-front-rollback/route.ts:21`](../../../apps/web/src/app/api/ops/site-front-rollback/route.ts#L21) |
 | `POST` | `/api/ops/site-register-worker` | [`apps/web/src/app/api/ops/site-register-worker/route.ts:116`](../../../apps/web/src/app/api/ops/site-register-worker/route.ts#L116) |
@@ -106,6 +107,9 @@ themselves; `npm run docs:extract` rewrites it and `npm run docs:check` fails wh
   `apps/web/src/app/api/internal/platform/sites/[siteId]/market-research/route.ts:62`.
 - **`POST /api/ops/site-register-worker`** — registers a Worker-hosted site. Code:
   `apps/web/src/app/api/ops/site-register-worker/route.ts:116`.
+- **`POST /api/ops/site-create`** — `{customerId, name, brief?}`, `OPS_TOKEN`: starts a platform site
+  for an existing customer through the owner's own path (`startSiteCreation` + `site-create` job);
+  without a brief it stays the noindex starter. Code: `apps/web/src/app/api/ops/site-create/route.ts:27`.
 
 ## UI routes
 

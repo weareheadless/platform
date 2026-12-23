@@ -347,13 +347,18 @@ async function populateRepo(token: string, targetRepo: string, template: FrontTe
   await github(token, `/repos/${targetRepo}`, { method: "PATCH", body: { default_branch: "main" } }).catch(() => undefined);
 }
 
+/** The repository a platform site's code lives in, under the configured owner. */
+export async function siteRepository(siteId: string): Promise<string> {
+  const owner = ((await setting("SITE_REPO_OWNER")) ?? "").trim() || DEFAULT_OWNER;
+  return siteRepoName(siteId, owner);
+}
+
 /**
  * Ensure `owner/<siteId>-site` exists with the front template in its `main` branch. Idempotent:
  * an existing non-empty repository is not rewritten; an existing empty repository is populated.
  */
 export async function ensureSiteRepo(site: Pick<RepoTarget, "id" | "name">): Promise<RepoCreateResult> {
-  const owner = ((await setting("SITE_REPO_OWNER")) ?? "").trim() || DEFAULT_OWNER;
-  const repository = siteRepoName(site.id, owner);
+  const repository = await siteRepository(site.id);
   const platformRepo = ((await setting("GITHUB_PLATFORM_REPO")) ?? "").trim();
   if (!platformRepo) throw new SiteRepoError("platform_repo_not_configured");
   const token = await requireSetting("GITHUB_CODE_TOKEN");

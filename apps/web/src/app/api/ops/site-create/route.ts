@@ -1,0 +1,53 @@
+/**
+ * Operator only: start a new platform site for an existing customer, without the dashboard.
+ *
+ *   POST /api/ops/site-create   { "customerId": "…", "name": "…", "brief"?: "…" }
+ *     Queues the site exactly as the owner's "make the site" action does (`startSiteCreation`
+ *     plus the `site-create` job): its D1, R2 bucket, dispatch Worker, then the repository
+ *     `<owner>/<siteId>-site` from the front template, its workspace and its CrawlSEO mapping.
+ *     Without a brief there is no first build to claim, so the site stays the noindex starter.
+ *     Answers 202 `{ siteId, repository, url, status }`; creation continues asynchronously.
+ *
+ * Authorization: Bearer <OPS_TOKEN>.
+ */
+import { siteNames } from "@platform/sites";
+import { same } from "@/lib/autopilot-lane";
+import { db, first } from "@/lib/db";
+import { requireSetting } from "@/lib/env";
+import { enqueueSiteJob } from "@/lib/site-jobs";
+import { siteRepository } from "@/lib/site-repo";
+import { newSiteId, readSiteById, startSiteCreation } from "@/lib/sites";
+
+export const dynamic = "force-dynamic";
+
+function forbidden(token: string, expected: string): boolean {
+  return !token || !same(token, expected);
+}
+
+export async function POST(request: Request): Promise<Response> {
+  const token = (request.headers.get("authorization") ?? "").replace(/^Bearer /, "");
+  if (forbidden(token, await requireSetting("OPS_TOKEN"))) return new Response("Forbidden", { status: 403 });
+
+  const body = (await request.json().catch(() => null)) as { customerId?: unknown; name?: unknown; brief?: unknown } | null;
+  const customerId = typeof body?.customerId === "string" ? body.customerId.trim() : "";
+  const name = typeof body?.name === "string" ? body.name.trim() : "";
+  const brief = typeof body?.brief === "string" && body.brief.trim() ? body.brief.trim() : null;
+  if (!customerId || !name || name.length > 120) {
+    return Response.json({ error: "customerId and name are required" }, { status: 400 });
+  }
+
+  const database = await db();
+  const customer = await first<{ id: string }>(database.prepare("SELECT id FROM customers WHERE id = ?1").bind(customerId));
+  if (!customer) return Response.json({ error: "not_found" }, { status: 404 });
+
+  // The same two calls as the owner's action (site/new/actions.ts): queue the row, then the job.
+  const siteId = await newSiteId(database, name);
+  await startSiteCreation(customerId, siteId, name, brief, "auto");
+  await enqueueSiteJob({ kind: "site-create", siteId });
+
+  const site = await readSiteById(database, siteId);
+  return Response.json(
+    { siteId, repository: await siteRepository(siteId), url: siteNames(siteId).url, status: site?.status ?? "creating" },
+    { status: 202 },
+  );
+}
