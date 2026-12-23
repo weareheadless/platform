@@ -48,8 +48,10 @@ beacon into a capability host.
   records its `staged_commit` and `staged_tree`. The staging action calls
   `POST /review-stage { commit, tree, retry }` (or the coordinator's sandbox forwarding route),
   which answers `202` at once and prepares the snapshot and builds the staged production build in
-  one background job. A view only serves the finished build: it calls `/review-stage` itself with
-  `retry: false` when the stage-time trigger has not run, never blocking on a build. The workspace
+  one background job. A view only serves the finished build: the workspace, the legacy preview
+  link and the frame call `/review-stage` with `retry: false` when they offer or open a ready
+  staged review, never blocking on a build, so a container that came up on a fresh disk recovers a
+  lost build on the next page load. The workspace
   fetches the commit into a scratch repository, verifies that the commit names the expected tree
   and that the snapshot's computed tree equals it, caches the snapshot and its production build per
   tree beside the snapshots, and records the built front's hash and manifest in the revision
