@@ -1,15 +1,17 @@
-import { saveBusinessProfileAction } from "@/app/c/[customerId]/settings/actions";
+import { saveBrandscriptAction, saveBusinessProfileAction } from "@/app/c/[customerId]/settings/actions";
 import { Icon } from "@/components/icon";
 import { RecordCta } from "@/components/record-cta";
 import { requireAccess } from "@/lib/auth";
 import { crawlseoConfigured, readSiteContext, type SiteContext } from "@/lib/crawlseo";
 import { db } from "@/lib/db";
+import { readDraftBrandscript } from "@/lib/owner-context";
 import { LANES, friendlySchedule } from "@/lib/plain";
 import { readProfile } from "@/lib/profile";
 import { recordGaps } from "@/lib/record";
 import { readBindings } from "@/lib/views";
 import { readTenantProvisioning } from "@/lib/tenant-provisioning";
 import "@/components/setup-workspace.css";
+import { BrandscriptForm } from "@/components/brandscript-form";
 import { ProfileForm } from "@/components/profile-form";
 
 function field(value: unknown): string | null {
@@ -46,6 +48,10 @@ export default async function SettingsPage({ params }: { params: Promise<{ custo
   // only a fallback for an account that has not been through the intake.
   const profile = await readProfile(database, customerId);
   const gaps = recordGaps(profile);
+  // A brandscript only exists on the profile once the owner accepts it; until then Settings shows
+  // CrawlSEO's draft from the working knowledge document, clearly marked as not yet the owner's.
+  const draftBrandscript = profile && !profile.brandscript ? await readDraftBrandscript(database, profile) : null;
+  const brandscript = profile?.brandscript ?? null;
   // Whether the assistant can talk at all: it continues a site's conversation, so an account
   // with no site is sent to the intake instead. One existence check, not a site read.
   const siteRows = (
@@ -137,6 +143,33 @@ export default async function SettingsPage({ params }: { params: Promise<{ custo
         ) : (
           <p className="empty">Nothing is saved yet. The conversation above is the fastest way to give it — you can edit every field here afterwards.</p>
         )}
+        <section className="profile-group brandscript-section" aria-labelledby="brandscript-heading">
+          <header className="brandscript-head">
+            <h3 id="brandscript-heading">Your customers and story</h3>
+            {brandscript ? (
+              <p>This is the story you accepted. Edit it any time; saving publishes the new version.</p>
+            ) : draftBrandscript ? (
+              <p>
+                <span className="pill" data-tone="calm">Draft from CrawlSEO</span>{" "}
+                This draft is based on your profile and facts, but it is not part of your record yet.
+                Edit anything that does not sound right, then accept it.
+              </p>
+            ) : (
+              <p className="muted">No story yet. Once one is drafted for your business, it appears here for you to review and accept.</p>
+            )}
+          </header>
+          {profile && (brandscript || draftBrandscript) ? (
+            <BrandscriptForm
+              key={brandscript ? "owner" : "draft"}
+              action={saveBrandscriptAction.bind(null, customerId)}
+              initialBrandscript={brandscript ?? draftBrandscript!.brandscript}
+              submitLabel={brandscript ? "Save story" : "Accept story"}
+              syncMessage={profileSyncMessage}
+              goals={profile.goals}
+              draft={!brandscript && Boolean(draftBrandscript)}
+            />
+          ) : null}
+        </section>
       </section>
 
       <section className="block">

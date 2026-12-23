@@ -12,7 +12,7 @@ import { revalidatePath } from "next/cache";
 import { requireAccess } from "@/lib/auth";
 import { syncProfile } from "@/lib/context-sync";
 import { db } from "@/lib/db";
-import { readProfile, saveProfile } from "@/lib/profile";
+import { cleanBrandscript, readProfile, saveProfile, type Brandscript } from "@/lib/profile";
 
 const lines = (formData: FormData, name: string): string[] =>
   String(formData.get(name) ?? "")
@@ -20,7 +20,56 @@ const lines = (formData: FormData, name: string): string[] =>
     .map((line) => line.replace(/^[-•*]\s*/, "").trim())
     .filter(Boolean);
 
+const textLines = (formData: FormData, name: string): string[] =>
+  String(formData.get(name) ?? "")
+    .split(/\r?\n/)
+    .map((line) => line.replace(/^[-•*]\s*/, "").trim())
+    .filter(Boolean);
+
 const text = (formData: FormData, name: string): string => String(formData.get(name) ?? "").trim();
+
+const slug = (value: string): string =>
+  value
+    .toLowerCase()
+    .normalize("NFKD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 60);
+
+/** The story as the Settings form posts it, or null when a required field is missing. */
+export function brandscriptFromForm(formData: FormData): Brandscript | null {
+  const segments: unknown[] = [];
+  for (let index = 0; index < 3; index += 1) {
+    const at = `segments.${index}.`;
+    const name = text(formData, `${at}name`);
+    const desire = text(formData, `${at}desire`);
+    const external = text(formData, `${at}problem.external`);
+    const internal = text(formData, `${at}problem.internal`);
+    const philosophical = text(formData, `${at}problem.philosophical`);
+    const empathy = text(formData, `${at}empathy`);
+    const stakes = text(formData, `${at}stakes`);
+    const success = text(formData, `${at}success`);
+    const directCta = text(formData, `${at}directCta`);
+    if (!name && !desire && !external && !internal && !philosophical && !empathy && !stakes && !success && !directCta) continue;
+    segments.push({
+      key: text(formData, `${at}key`) || slug(name) || `segment-${index + 1}`,
+      name,
+      desire,
+      problem: { external, internal, philosophical },
+      villain: text(formData, `${at}villain`),
+      empathy,
+      proof: textLines(formData, `${at}proof`),
+      plan: [text(formData, `${at}plan.0`), text(formData, `${at}plan.1`), text(formData, `${at}plan.2`)],
+      directCta,
+      transitionalCta: text(formData, `${at}transitionalCta`),
+      stakes,
+      success,
+      searchStages: textLines(formData, `${at}searchStages`),
+    });
+  }
+  return cleanBrandscript({ oneLiner: text(formData, "brandscript.oneLiner"), segments });
+}
 
 export async function saveBusinessProfileAction(customerId: string, formData: FormData): Promise<void> {
   await requireAccess(customerId);
@@ -39,6 +88,22 @@ export async function saveBusinessProfileAction(customerId: string, formData: Fo
     facts: lines(formData, "facts"),
   });
   // Push what changed; a failure is recorded on the profile and shown, never hidden.
+  if (saved) await syncProfile(database, customerId, saved);
+  revalidatePath(`/c/${customerId}/settings`);
+}
+
+/**
+ * Accept or edit the owner's story. Saving it into the profile is the owner's confirmation; the
+ * same `syncProfile` publishes it through the business-knowledge channel with owner provenance.
+ */
+export async function saveBrandscriptAction(customerId: string, formData: FormData): Promise<void> {
+  await requireAccess(customerId);
+  const database = await db();
+  const current = await readProfile(database, customerId);
+  if (!current) return;
+  const brandscript = brandscriptFromForm(formData);
+  if (!brandscript) return;
+  const saved = await saveProfile(database, current.id, { brandscript });
   if (saved) await syncProfile(database, customerId, saved);
   revalidatePath(`/c/${customerId}/settings`);
 }

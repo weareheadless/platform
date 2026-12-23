@@ -28,7 +28,7 @@ import {
   parsePublished,
   type FactValue,
 } from "./owner-knowledge";
-import { readProfile } from "./profile";
+import { cleanBrandscript, readProfile, type Brandscript, type BusinessProfile } from "./profile";
 import { readProjectCredential } from "./project-credentials";
 import { readBindings } from "./views";
 
@@ -199,6 +199,49 @@ export async function readOwnerContext(
   };
   if (document.state === "missing") body.documentError = document.code;
   return { state: "ok", body };
+}
+
+/** A brandscript CrawlSEO drafted, before the owner has accepted one into their profile. */
+export type BrandscriptDraft = {
+  brandscript: Brandscript;
+  provenance: string | null;
+  status: string | null;
+  revision: number | null;
+};
+
+/**
+ * The working knowledge document's brandscript, when it is still a draft.
+ *
+ * A draft has non-owner provenance (`ai_observation` / `assumed` and the like); once the owner
+ * accepts a story it lives on the profile and is published with owner provenance, so this returns
+ * null then and Settings shows the owner's own version instead.
+ */
+export async function readDraftBrandscript(
+  database: Awaited<ReturnType<typeof db>>,
+  profile: BusinessProfile,
+): Promise<BrandscriptDraft | null> {
+  const bindings = await readBindings(database, profile.customer_id).catch(() => null);
+  if (!bindings) return null;
+  const projects = bindings.filter((binding) => binding.system === "crawlseo_project");
+  if (projects.length !== 1) return null;
+  const projectId = projects[0]!.value;
+  const document = await readKnowledgeDocument(database, projectId, profile.knowledge_document_id);
+  if (document.state !== "ok") return null;
+  const body = document.body as { fields?: Record<string, unknown>; revision?: unknown } | null;
+  const raw = body?.fields?.brandscript;
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
+  const fact = raw as { value?: unknown; provenance?: { kind?: unknown; status?: unknown } };
+  const kind = typeof fact.provenance?.kind === "string" ? fact.provenance.kind : null;
+  const status = typeof fact.provenance?.status === "string" ? fact.provenance.status : null;
+  if (kind === "owner_input" || status === "owner_confirmed") return null;
+  const brandscript = cleanBrandscript(fact.value);
+  if (!brandscript) return null;
+  return {
+    brandscript,
+    provenance: kind,
+    status,
+    revision: typeof body?.revision === "number" ? body.revision : null,
+  };
 }
 
 type DocumentRead =

@@ -112,6 +112,78 @@
 .profile-sync { color: var(--muted); font-size: .82rem; }
 .profile-save-error { flex-basis: 100%; color: var(--warn); font-size: .88rem; }
 
+.profile-group.brandscript-section {
+  grid-column: 1 / -1;
+  grid-template-columns: 1fr;
+  margin-top: .25rem;
+}
+.brandscript-head p { margin: 0; color: var(--muted); font-size: .85rem; line-height: 1.5; }
+.brandscript-form { display: grid; gap: 1rem; }
+.brandscript-group { display: grid; gap: .5rem; }
+.brandscript-group label,
+.brandscript-segment > label,
+.brandscript-plan label { min-width: 0; display: grid; align-content: start; gap: .4rem; color: var(--body); font-size: .85rem; }
+.brandscript-form label > span { line-height: 1.4; }
+.brandscript-form label small { display: block; color: var(--muted); font-size: .78rem; }
+.brandscript-form input,
+.brandscript-form textarea {
+  width: 100%;
+  min-width: 0;
+  min-height: 2.75rem;
+  padding: .65rem .75rem;
+  border: 1px solid var(--line-2);
+  border-radius: 10px;
+  background: #090c12;
+  color: var(--ink);
+  font: inherit;
+  line-height: 1.45;
+}
+.brandscript-form textarea { min-height: 4.5rem; resize: vertical; }
+.brandscript-form input:focus-visible,
+.brandscript-form textarea:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
+.brandscript-segment {
+  min-width: 0;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: .8rem;
+  margin: 0;
+  padding: 1rem;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: rgba(255,255,255,.018);
+}
+.brandscript-segment legend {
+  display: flex;
+  align-items: center;
+  gap: .75rem;
+  padding: 0 .35rem;
+  color: var(--ink);
+  font-size: .9rem;
+  font-weight: 600;
+}
+.brandscript-remove {
+  border: 0;
+  padding: 0;
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  font-size: .78rem;
+  font-weight: 400;
+  text-decoration: underline;
+  cursor: pointer;
+}
+.brandscript-wide { grid-column: 1 / -1; }
+.brandscript-plan { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .75rem; }
+.brandscript-plan > span { grid-column: 1 / -1; color: var(--body); font-size: .85rem; }
+.brandscript-actions { display: flex; align-items: center; flex-wrap: wrap; gap: .75rem; padding: .25rem 0; }
+.brandscript-actions .btn { min-height: 2.75rem; }
+.brandscript-actions .btn:disabled { opacity: .68; cursor: wait; }
+@media (max-width: 720px) {
+  .brandscript-segment,
+  .brandscript-plan { grid-template-columns: 1fr; }
+  .brandscript-plan > span { grid-column: auto; }
+}
+
 .settings-list { grid-template-columns: minmax(0, 1fr); gap: 0; }
 .setting {
   grid-template-columns: minmax(0, 1fr) minmax(10rem, .55fr);
