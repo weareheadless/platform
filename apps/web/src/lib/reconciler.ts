@@ -37,6 +37,8 @@ export type Adapter = {
   delete(name: string): Promise<void>;
   /** The names a live owner should have here; a missing one is reported, never created. */
   expected?(live: LiveOwners): string[];
+  /** Listed and quarantined, never deleted, even with RECONCILE_DELETES on. */
+  reportOnly?: true;
 };
 
 const site = (id: string): Owner => ({ kind: "site", id });
@@ -214,6 +216,90 @@ export function crawlseoAdapter(): Adapter {
   };
 }
 
+// --- Editorial: tenants (report-only) --------------------------------------------------------------
+
+/**
+ * Names are Editorial tenant names, from Editorial `GET /v1/tenants` (admin:tenants, the
+ * dashboard's Editorial token) with each tenant's last post activity. The owner is the customer
+ * that names the tenant (a site connection's or the customer's issued `editorial_tenant`), else the
+ * customer whose id is the tenant name, which is how a tenant is named by default. Report-only:
+ * deleting a tenant is part of customer deletion (`deleteEditorialTenants`), not of this sweep.
+ */
+export function editorialAdapter(database: D1Database): Adapter {
+  return {
+    service: "editorial",
+    reportOnly: true,
+    async list() {
+      const base = (await setting("EDITORIAL_URL"))?.replace(/\/$/, "");
+      const token = await setting("EDITORIAL_TOKEN");
+      if (!base || !token) throw new Error("EDITORIAL_URL or EDITORIAL_TOKEN is not configured");
+      const response = await fetch(`${base}/v1/tenants`, {
+        headers: { authorization: `Bearer ${token}`, accept: "application/json" },
+        signal: AbortSignal.timeout(15_000),
+        cache: "no-store",
+      });
+      if (!response.ok) throw new Error(`Editorial GET /v1/tenants returned ${response.status}`);
+      const body = (await response.json().catch(() => null)) as { items?: { tenant?: unknown; lastActivityAt?: unknown }[] } | null;
+      const named = await all<{ tenant: string; customer_id: string }>(
+        database.prepare(
+          `SELECT value AS tenant, customer_id FROM bindings WHERE system = 'editorial_tenant'
+           UNION
+           SELECT c.editorial_tenant AS tenant, s.customer_id FROM site_connections c JOIN sites s ON s.id = c.site_id
+            WHERE c.editorial_tenant IS NOT NULL AND c.editorial_tenant != ''`,
+        ),
+      );
+      const ownerOf = new Map(named.map((row) => [row.tenant, row.customer_id]));
+      return (body?.items ?? [])
+        .filter((item): item is { tenant: string; lastActivityAt?: unknown } => typeof item.tenant === "string" && item.tenant.length > 0)
+        .map((item) => ({
+          name: item.tenant,
+          owner: customer(ownerOf.get(item.tenant) ?? item.tenant),
+          lastActivity: typeof item.lastActivityAt === "string" ? item.lastActivityAt : null,
+        }));
+    },
+    async delete(name) {
+      throw new Error(`report-only: Editorial tenant ${name} is deleted with its customer`);
+    },
+  };
+}
+
+// --- Cicero: brands (report-only) ------------------------------------------------------------------
+
+/**
+ * Names are Cicero brand ids; a brand is named by its customer id (docs/ARCHITECTURE.md rule 9).
+ * Cicero has no brand list yet (docs/AUDIT-2026-12.md): the adapter reads `GET <CICERO_URL>/v1/brands`
+ * (`{items:[{brand, lastActivityAt}]}`, bearer CICERO_TOKEN) once Cicero serves it, and until then
+ * the run reports "list failed: cicero". Report-only, never deletes.
+ */
+export function ciceroAdapter(): Adapter {
+  return {
+    service: "cicero",
+    reportOnly: true,
+    async list() {
+      const base = (await setting("CICERO_URL"))?.replace(/\/$/, "");
+      const token = await setting("CICERO_TOKEN");
+      if (!base || !token) throw new Error("Cicero has no brand list API yet (CICERO_URL/CICERO_TOKEN not configured)");
+      const response = await fetch(`${base}/v1/brands`, {
+        headers: { authorization: `Bearer ${token}`, accept: "application/json" },
+        signal: AbortSignal.timeout(15_000),
+        cache: "no-store",
+      });
+      if (!response.ok) throw new Error(`Cicero GET /v1/brands returned ${response.status}`);
+      const body = (await response.json().catch(() => null)) as { items?: { brand?: unknown; lastActivityAt?: unknown }[] } | null;
+      return (body?.items ?? [])
+        .filter((item): item is { brand: string; lastActivityAt?: unknown } => typeof item.brand === "string" && item.brand.length > 0)
+        .map((item) => ({
+          name: item.brand,
+          owner: customer(item.brand),
+          lastActivity: typeof item.lastActivityAt === "string" ? item.lastActivityAt : null,
+        }));
+    },
+    async delete(name) {
+      throw new Error(`report-only: Cicero brand ${name}`);
+    },
+  };
+}
+
 // --- The dashboard's own D1: rows keyed by a site or customer that is gone -----------------------
 
 /** Parent tables whose rows are referenced by a child table that carries no site/customer key. */
@@ -382,7 +468,7 @@ export async function reconcile(
       }
       const due = now - Date.parse(record.first_seen) >= QUARANTINE_DAYS * DAY_MS;
       let result: string | null = record.result;
-      if (due && deletes) {
+      if (due && deletes && !adapter.reportOnly) {
         try {
           await adapter.delete(resource.name);
           result = "deleted";
@@ -441,6 +527,13 @@ export async function readReconcileSummary(database: D1Database): Promise<{ at: 
 export async function runReconciler(database: D1Database, now = Date.now()): Promise<ReconcileReport> {
   const cf = cloudflare({ accountId: await requireSetting("CLOUDFLARE_ACCOUNT_ID"), apiToken: await requireSetting("CLOUDFLARE_SITES_TOKEN") });
   const owner = ((await setting("SITE_REPO_OWNER")) ?? "").trim() || "weareheadless";
-  const adapters = [cloudflareAdapter(cf), githubAdapter(await requireSetting("GITHUB_CODE_TOKEN"), owner), crawlseoAdapter(), d1Adapter(database)];
+  const adapters = [
+    cloudflareAdapter(cf),
+    githubAdapter(await requireSetting("GITHUB_CODE_TOKEN"), owner),
+    crawlseoAdapter(),
+    editorialAdapter(database),
+    ciceroAdapter(),
+    d1Adapter(database),
+  ];
   return reconcile(database, adapters, { now });
 }

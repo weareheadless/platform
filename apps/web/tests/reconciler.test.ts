@@ -15,8 +15,10 @@ import { CloudflareError, HOSTS_KV, SITES_NAMESPACE, type Cloudflare } from "@pl
 
 import type { D1Database } from "@/lib/d1";
 import {
+  ciceroAdapter,
   cloudflareAdapter,
   crawlseoAdapter,
+  editorialAdapter,
   d1Adapter,
   githubAdapter,
   QUARANTINE_DAYS,
@@ -190,6 +192,43 @@ describe("crawlseo adapter", () => {
       "https://crawlseo.test/api/internal/platform/tenants/cust-gone",
     ]);
     await expect(adapter.delete("atelier-harmonie")).rejects.toThrow("not a platform project");
+  });
+});
+
+describe("editorial and cicero adapters (report-only)", () => {
+  it("lists Editorial tenants by the customer that names them, and never deletes, even with deletes on", async () => {
+    env.set("EDITORIAL_URL", "https://editorial.test");
+    env.set("EDITORIAL_TOKEN", "editorial-fixture");
+    seedCustomer(sqlite, "cust-a");
+    sqlite.prepare("INSERT INTO bindings (customer_id, system, value) VALUES ('cust-a', 'editorial_tenant', 'issued-tenant')").run();
+    handler = (call) =>
+      call.url === "https://editorial.test/v1/tenants"
+        ? { body: { items: [
+            { tenant: "issued-tenant", posts: 2, lastActivityAt: "2026-12-20T00:00:00Z" },
+            { tenant: "cust-a", posts: 1, lastActivityAt: null },
+            { tenant: "gone-customer", posts: 4, lastActivityAt: "2026-10-01T00:00:00Z" },
+          ] } }
+        : { status: 404 };
+    const adapter = editorialAdapter(database);
+    expect((await adapter.list()).map((resource) => [resource.name, resource.owner.id, resource.lastActivity])).toEqual([
+      ["issued-tenant", "cust-a", "2026-12-20T00:00:00Z"],
+      ["cust-a", "cust-a", null],
+      ["gone-customer", "gone-customer", "2026-10-01T00:00:00Z"],
+    ]);
+    await reconcile(database, [adapter], { now: T0, deletes: true });
+    const late = await reconcile(database, [adapter], { now: T0 + 30 * DAY, deletes: true });
+    expect(late.orphans).toMatchObject([{ service: "editorial", name: "gone-customer", due: true, result: null }]);
+    expect(calls.filter((call) => call.method === "DELETE")).toEqual([]);
+  });
+
+  it("reports Cicero as unlisted until it serves a brand list, then names brands by customer id", async () => {
+    const report = await reconcile(database, [ciceroAdapter()], { now: T0 });
+    expect(report.errors).toEqual([{ service: "cicero", error: expect.stringContaining("no brand list API") }]);
+    env.set("CICERO_URL", "https://cicero.test");
+    env.set("CICERO_TOKEN", "cicero-fixture");
+    handler = () => ({ body: { items: [{ brand: "cust-a", lastActivityAt: "2026-12-01T00:00:00Z" }, { brand: "" }] } });
+    expect(await ciceroAdapter().list()).toEqual([{ name: "cust-a", owner: { kind: "customer", id: "cust-a" }, lastActivity: "2026-12-01T00:00:00Z" }]);
+    await expect(ciceroAdapter().delete("cust-a")).rejects.toThrow("report-only");
   });
 });
 

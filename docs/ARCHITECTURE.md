@@ -87,8 +87,9 @@ nothing else on it; legacy is retired completely, not left running beside the ne
    | GitHub | Site repository | `weareheadless/<siteId>-site` | site |
    | Containers | Tenant container (Durable Object) and workspace | `tenant:<workspaceId>`, workspace id = siteId | site |
    | CrawlSEO | Workspace and project | `platform:<customerId>` | customer |
-   | CrawlSEO | Site | `siteRef` = siteId | site |
-   | Editorial | Tenant | customerId | customer |
+   | CrawlSEO | Site | `siteRef` = siteId; the platform calls it `platform:<customerId>:<siteId>` | site |
+   | Editorial | Tenant | customerId (or the `editorial_tenant` a site connection or binding names) | customer |
+   | Cicero | Brand (`brands/<brand>/`, `week/<brand>/`, `cicero.db` meta rows) | customerId | customer |
    | Clerk | Organization | Clerk's own id, mapped by binding `clerk_org` (Clerk issues it) | customer |
    | D1 `headless-platform` | Rows keyed by `site_id` / `customer_id` | — | site / customer |
 
@@ -97,8 +98,11 @@ nothing else on it; legacy is retired completely, not left running beside the ne
    and `siteRepository()` (`apps/web/src/lib/site-repo.ts`) are the only places these names are made.
 
    The daily reconciler (`apps/web/src/lib/reconciler.ts`, run from the dashboard Worker's cron at
-   04:41 UTC) lists these names in Cloudflare, GitHub, CrawlSEO (projects only) and the dashboard's
-   own D1, and takes the owner from the name. A name whose owner row is gone is recorded in
+   04:41 UTC) lists these names in Cloudflare, GitHub, CrawlSEO (projects only), Editorial
+   (`GET /v1/tenants`), Cicero (`GET /v1/brands`, which Cicero does not serve yet) and the
+   dashboard's own D1, and takes the owner from the name. A customer row with no site owns its
+   customer-level resources like any other. Editorial and Cicero are report-only: listed and
+   quarantined, never deleted by the sweep (an Editorial tenant is deleted with its customer). A name whose owner row is gone is recorded in
    `reconcile_quarantine` and removed through the service's API after 7 days (a GitHub repository is
    archived; a subscription row only once Stripe says it has ended); a live site's missing resource
    is reported, never created. Deletion is off (`RECONCILE_DELETES`) until the owner approves the
