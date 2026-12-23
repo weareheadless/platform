@@ -58,7 +58,8 @@ ok(runtimeSrc.includes("await smoothBootYield(\"boot-shared\")") && runtimeSrc.i
 ok(runtimeSrc.includes("await warmSceneBeforeFirstFrame();"), "boot awaits scene warm before opening/first paint");
 ok(runtimeSrc.includes("state.viewBuilding") && runtimeSrc.includes("async function restoreFromManifest()"), "view building guard + async restore");
 ok(runtimeSrc.includes("function revealAnimationAllowed()") && runtimeSrc.includes("state.power && (state.power.lowPower || state.power.saveData)"), "reveal animation policy");
-ok(runtimeSrc.includes("function bindRevealInputGuards()") && runtimeSrc.includes("window, \"pointerdown\"") && runtimeSrc.includes("window, \"wheel\"") && runtimeSrc.includes("window, \"keydown\""), "input guards stop reveal");
+ok(runtimeSrc.includes("function bindRevealInputGuards()") && runtimeSrc.includes("window, \"pointerdown\"") && runtimeSrc.includes("window, \"pointercancel\"") && runtimeSrc.includes("window, \"touchstart\"") && runtimeSrc.includes("window, \"wheel\"") && runtimeSrc.includes("window, \"keydown\""), "pointer/touch/wheel/key input guards stop reveal");
+ok(runtimeSrc.includes("finishRevealNow(\"input-\" + kind)") && runtimeSrc.includes("if (typeof _atlasFinishSectorLayerReveals === \"function\") _atlasFinishSectorLayerReveals(reason || \"static\")"), "input snap finishes base and layer reveals at once");
 ok(runtimeSrc.includes("function finishRevealNow(reason)"), "finishRevealNow snap helper");
 ok(runtimeSrc.includes("_atlasReleaseSectorLayerReveals(sec.key, \"base-reveal\")"), "base reveal releases sector layer roots");
 ok(runtimeSrc.includes("function computeRevealProgress()") && runtimeSrc.includes("function getRevealProgress()"), "reveal progress compute/getter");
