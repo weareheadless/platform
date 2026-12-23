@@ -453,8 +453,29 @@ describe("weekly market research sweep", () => {
     expect(stub.requests).toHaveLength(0);
     expect(researchRow(sqlite, "tenant-a")).toMatchObject({
       status: "skipped",
-      reason: "more than one crawlseo_site mapping",
+      reason: "more than one crawlseo_site mapping and none for the profile's site",
     });
+  });
+
+  it("researches the profile's site when one customer owns two sites mapped by note", async () => {
+    const { database, sqlite } = testDatabase();
+    seedResearchTenant(sqlite, "tenant-a");
+    sqlite.prepare("UPDATE bindings SET note = 'site:site-one' WHERE value = 'tenant-a-site-crawl'").run();
+    sqlite
+      .prepare("INSERT INTO bindings (customer_id, system, value, note) VALUES ('tenant-a', 'crawlseo_site', 'probe-crawl', 'site:site-two')")
+      .run();
+    for (const id of ["site-one", "site-two"]) {
+      sqlite.prepare("INSERT INTO sites (id, customer_id, url, status) VALUES (?, 'tenant-a', 'https://fixture.invalid', 'ready')").run(id);
+    }
+    sqlite.prepare("UPDATE business_profiles SET site_id = 'site-one' WHERE customer_id = 'tenant-a'").run();
+    const stub = await stubFor((request) =>
+      request.method === "POST" ? { status: 202, json: { runId: "run_two_sites", status: "queued" } } : { status: 501, json: {} },
+    );
+
+    const result = await sweepMarketResearch(database, providerFor(stub), T0);
+    expect(result).toMatchObject({ admitted: 1, started: 1, skipped: 0 });
+    const post = stub.requests.find((request) => request.method === "POST");
+    expect((post!.body as ResearchRequestPayload).siteId).toBe("tenant-a-site-crawl");
   });
 
   it("re-checks a skipped row once the profile changes, using the same customer-week key", async () => {

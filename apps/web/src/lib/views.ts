@@ -392,6 +392,23 @@ export async function readBindings(
   return rows.results;
 }
 
+/**
+ * The CrawlSEO site id mapped to one dashboard site. A customer may own several sites and the
+ * mapping is per site: the `crawlseo_site` binding whose note is `site:<siteId>`. A legacy binding
+ * with no note is accepted only when it is the customer's one `crawlseo_site` binding. Anything
+ * else is no mapping, never a first pick.
+ */
+export function crawlseoSiteOf(
+  bindings: { system: string; value: string; note: string | null }[],
+  siteId: string | null | undefined,
+): string | null {
+  const sites = bindings.filter((binding) => binding.system === "crawlseo_site");
+  const own = siteId ? sites.filter((binding) => binding.note === `site:${siteId}`) : [];
+  if (own.length === 1) return own[0]!.value.trim() || null;
+  if (own.length === 0 && sites.length === 1 && !sites[0]!.note) return sites[0]!.value.trim() || null;
+  return null;
+}
+
 export async function readLastCollected(db: D1Database): Promise<string | null> {
   const row = await db.prepare("SELECT MAX(observed_at) AS at FROM runs").first<{ at: string | null }>();
   return row?.at ?? null;

@@ -8,7 +8,10 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock("@/lib/crawlseo", () => ({ crawlseoPost: mocks.post }));
-vi.mock("@/lib/views", () => ({ readBindings: mocks.bindings }));
+vi.mock("@/lib/views", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/views")>()),
+  readBindings: mocks.bindings,
+}));
 vi.mock("@/lib/owner-knowledge", () => ({ publishOwnerKnowledge: mocks.knowledge }));
 
 import { syncProfile } from "@/lib/context-sync";

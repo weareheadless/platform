@@ -28,7 +28,10 @@ vi.mock("@/lib/db", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/db")>()),
   db: async () => mocks.database,
 }));
-vi.mock("@/lib/views", () => ({ readBindings: mocks.readBindings }));
+vi.mock("@/lib/views", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/views")>()),
+  readBindings: mocks.readBindings,
+}));
 vi.mock("@/lib/crawlseo", () => ({ readBrief: mocks.readBrief, readSiteContext: mocks.readSiteContext }));
 vi.mock("@/lib/idea-implement", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../src/lib/idea-implement")>()),

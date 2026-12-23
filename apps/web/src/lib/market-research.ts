@@ -14,6 +14,7 @@ import { all, first } from "./db";
 import type { D1Database } from "./d1";
 import { isoInstant } from "./content-job-schedule";
 import { readProfile } from "./profile";
+import { crawlseoSiteOf } from "./views";
 import type {
   ResearchReadResult,
   ResearchRequestPayload,
@@ -153,14 +154,36 @@ async function readMarketSiteId(
   database: D1Database,
   customerId: string,
 ): Promise<{ ok: true; siteId: string | null } | { ok: false; reason: string }> {
-  const values = await all<{ value: string }>(
+  const bindings = await all<{ system: string; value: string; note: string | null }>(
     database
-      .prepare("SELECT value FROM bindings WHERE customer_id = ?1 AND system = 'crawlseo_site' ORDER BY value")
+      .prepare("SELECT system, value, note FROM bindings WHERE customer_id = ?1 AND system = 'crawlseo_site' ORDER BY value")
       .bind(customerId),
   );
-  if (values.length > 1) return { ok: false, reason: "more than one crawlseo_site mapping" };
-  const value = values[0]?.value?.trim();
-  return { ok: true, siteId: value ? value : null };
+  if (bindings.length === 1) {
+    const value = bindings[0]!.value.trim();
+    return { ok: true, siteId: value ? value : null };
+  }
+  if (!bindings.length) return { ok: true, siteId: null };
+  // Several sites, each mapped by its note: the research is about the site the owner's newest
+  // profile belongs to, among the sites the customer still has.
+  const named = await first<{ siteId: string }>(
+    database
+      .prepare(
+        `SELECT p.site_id AS siteId FROM business_profiles p
+           JOIN sites s ON s.id = p.site_id AND s.customer_id = p.customer_id
+          WHERE p.customer_id = ?1 ORDER BY p.created_at DESC LIMIT 1`,
+      )
+      .bind(customerId),
+  );
+  const siteId = crawlseoSiteOf(bindings, named?.siteId);
+  if (!siteId) return { ok: false, reason: "more than one crawlseo_site mapping and none for the profile's site" };
+  return { ok: true, siteId };
+}
+
+/** The CrawlSEO site id this customer's market research is about, or null when it has none. */
+export async function marketResearchSiteId(database: D1Database, customerId: string): Promise<string | null> {
+  const site = await readMarketSiteId(database, customerId);
+  return site.ok ? site.siteId : null;
 }
 
 async function buildRequest(

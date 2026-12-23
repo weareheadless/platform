@@ -7,7 +7,7 @@ import { listResearchFindings, type ResearchFinding } from "./research";
 import { readPublishes } from "./site-publish";
 import { readFeedMessages } from "./submissions";
 import type { SiteRow } from "./sites";
-import { readBindings } from "./views";
+import { crawlseoSiteOf, readBindings } from "./views";
 
 /**
  * Reading the feed's sources for one site. Everything here is a read the screens already make;
@@ -47,7 +47,7 @@ export async function loadFeed(
 ): Promise<LoadedFeed> {
   const bindings = await readBindings(database, customerId);
   const projectId = bindings.find((binding) => binding.system === "crawlseo_project")?.value ?? null;
-  const researchSiteId = bindings.find((binding) => binding.system === "crawlseo_site")?.value ?? null;
+  const researchSiteId = crawlseoSiteOf(bindings, site.id);
 
   const [items, researchList, ratings, messages, publishes] = await Promise.all([
     readItems(database, { customerId, limit: 60 }),

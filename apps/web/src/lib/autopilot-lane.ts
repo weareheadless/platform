@@ -19,7 +19,7 @@ import { requireSetting } from "@/lib/env";
 import { IdeaCheckFailed, checkIdea, chooseIdea, verifyChange, type IdeaCheck } from "@/lib/idea-implement";
 import { ownerRecord, readProfile } from "@/lib/profile";
 import { readSiteForPage } from "@/lib/sites";
-import { readBindings } from "@/lib/views";
+import { crawlseoSiteOf, readBindings } from "@/lib/views";
 import { answerIfUnanswered, askOwner, webmasterTurn } from "@/lib/webmaster";
 
 /** A refusal is a decision, not a retry target: an idea decided in this window is left alone. */
@@ -131,7 +131,6 @@ export async function runFor(customerId: string, opportunityId: string | undefin
   const database = await db();
   const bindings = await readBindings(database, customerId);
   const projectId = bindings.find((binding) => binding.system === "crawlseo_project")?.value;
-  const contextSiteId = bindings.find((binding) => binding.system === "crawlseo_site")?.value;
   if (!projectId) return { state: "idle", customerId, ready: 0 };
 
   let list;
@@ -144,8 +143,15 @@ export async function runFor(customerId: string, opportunityId: string | undefin
   const ready = list.items.filter((item) => item.decisionReady).length;
   const { handled, asked } = await handledIdeas(database, customerId);
   const customer = await first<{ name: string }>(database.prepare("SELECT name FROM customers WHERE id = ?1").bind(customerId));
-  let context: SiteContext | null = null;
-  if (contextSiteId) context = await readSiteContext(contextSiteId).catch(() => null);
+  // The CrawlSEO context is per site: it is read for the site each idea lands on, once per site.
+  const contexts = new Map<string, SiteContext | null>();
+  const contextFor = async (siteId: string): Promise<SiteContext | null> => {
+    if (!contexts.has(siteId)) {
+      const mapped = crawlseoSiteOf(bindings, siteId);
+      contexts.set(siteId, mapped ? await readSiteContext(mapped).catch(() => null) : null);
+    }
+    return contexts.get(siteId) ?? null;
+  };
   // The owner's own record: where they work, what the site is for, and the facts they allow to
   // be stated. It is read here rather than from CrawlSEO because the app is where they wrote it.
   const owner = ownerRecord(await readProfile(database, customerId));
@@ -194,6 +200,7 @@ export async function runFor(customerId: string, opportunityId: string | undefin
       continue;
     }
 
+    const context = await contextFor(site.id);
     let check: IdeaCheck;
     try {
       check = await checkIdea({ database, site, businessName: customer?.name ?? site.name ?? site.id, context, owner, brief });

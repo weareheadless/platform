@@ -6,7 +6,10 @@ import { listResearchFindings } from "@/lib/research";
 
 vi.mock("@/lib/auth", () => ({ requireAccess: vi.fn() }));
 vi.mock("@/lib/db", () => ({ db: async () => ({}) }));
-vi.mock("@/lib/views", () => ({ readBindings: vi.fn() }));
+vi.mock("@/lib/views", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/views")>()),
+  readBindings: vi.fn(),
+}));
 vi.mock("@/lib/research", () => ({ listResearchFindings: vi.fn() }));
 
 beforeEach(() => vi.resetAllMocks());

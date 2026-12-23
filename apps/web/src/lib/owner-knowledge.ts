@@ -26,7 +26,7 @@ import { CrawlSeoRefusal, crawlseoServicePost } from "./crawlseo";
 import type { db } from "./db";
 import { readProjectCredential } from "./project-credentials";
 import type { BusinessProfile } from "./profile";
-import { readBindings } from "./views";
+import { crawlseoSiteOf, readBindings } from "./views";
 
 /** A knowledge document write to CrawlSEO can take longer than a read. */
 const PROFILE_WRITE_TIMEOUT_MS = 25_000;
@@ -226,6 +226,7 @@ export async function publishOwnerKnowledge(
   }
   const projects = bindings.filter((binding) => binding.system === "crawlseo_project");
   const sites = bindings.filter((binding) => binding.system === "crawlseo_site");
+  const site = crawlseoSiteOf(bindings, profile.site_id);
   if (!projects.length || !sites.length) {
     return finish(database, profile, {
       state: "not-connected",
@@ -233,11 +234,11 @@ export async function publishOwnerKnowledge(
       detail: "No SEO project is connected to this account yet.",
     });
   }
-  if (projects.length > 1 || sites.length > 1) {
+  if (projects.length > 1 || !site) {
     return finish(database, profile, {
       state: "failed",
       revision: null,
-      detail: `This account has ${projects.length} SEO projects and ${sites.length} sites bound; exactly one of each is required.`,
+      detail: `This account has ${projects.length} SEO projects and no single site mapping for this profile's site; exactly one of each is required.`,
     });
   }
   const projectId = projects[0]!.value;

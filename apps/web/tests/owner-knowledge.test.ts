@@ -23,7 +23,10 @@ vi.mock("@/lib/crawlseo", () => {
   return { crawlseoServicePost: mocks.post, CrawlSeoRefusal };
 });
 vi.mock("@/lib/project-credentials", () => ({ readProjectCredential: mocks.credential }));
-vi.mock("@/lib/views", () => ({ readBindings: mocks.bindings }));
+vi.mock("@/lib/views", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/views")>()),
+  readBindings: mocks.bindings,
+}));
 
 import { CrawlSeoRefusal } from "@/lib/crawlseo";
 import { canonicalKnowledgeDocumentId, publishOwnerKnowledge } from "@/lib/owner-knowledge";

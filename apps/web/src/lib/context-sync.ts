@@ -17,7 +17,7 @@
 import { crawlseoPost } from "./crawlseo";
 import { publishOwnerKnowledge, type KnowledgeOutcome } from "./owner-knowledge";
 import { crawlseoProjection, type BusinessProfile } from "./profile";
-import { readBindings } from "./views";
+import { crawlseoSiteOf, readBindings } from "./views";
 import { db, nowIso } from "./db";
 
 /** A profile context write to CrawlSEO is a flat projection and can outlast a read. */
@@ -51,7 +51,7 @@ async function syncSiteContext(
 ): Promise<{ state: SyncResult["state"]; detail?: string }> {
   try {
     const body = crawlseoProjection(profile);
-    const siteId = (await readBindings(database, customerId)).find((binding) => binding.system === "crawlseo_site")?.value;
+    const siteId = crawlseoSiteOf(await readBindings(database, customerId), profile.site_id);
     if (!siteId || !Object.keys(body).length) {
       const detail = siteId ? undefined : "No SEO site is connected to this account yet.";
       await record(database, profile.id, "not-connected", detail ?? null);

@@ -13,6 +13,7 @@
  * a partial body and never a silently dropped source or finding.
  */
 import type { D1Database } from "./d1";
+import { marketResearchSiteId } from "./market-research";
 import { MARKET_RESEARCH_FRESH_MS, type ResearchResultRead } from "./evidence-client";
 
 const MAX_SITE_ID = 120;
@@ -195,8 +196,9 @@ export function projectMarketResearchDocument(input: {
 }
 
 /**
- * Resolve the one customer that owns this site id and confirm the customer owns no other
- * `crawlseo_site` mapping. Both halves must be unique; anything else is absent for this read.
+ * Resolve the one customer that owns this site id and confirm it is the site that customer's
+ * market research is about (a customer with several sites maps each by note). Anything else is
+ * absent for this read.
  */
 async function resolveSiteOwner(database: D1Database, siteId: string): Promise<{ customerId: string } | null> {
   if (!siteId || siteId.length > MAX_SITE_ID) return null;
@@ -208,13 +210,7 @@ async function resolveSiteOwner(database: D1Database, siteId: string): Promise<{
   ).results;
   if (forward.length !== 1 || !forward[0]?.customerId) return null;
   const customerId = forward[0].customerId;
-  const reverse = (
-    await database
-      .prepare("SELECT value FROM bindings WHERE customer_id = ?1 AND system = 'crawlseo_site' ORDER BY value")
-      .bind(customerId)
-      .all<{ value: string }>()
-  ).results;
-  if (reverse.length !== 1 || reverse[0]?.value !== siteId) return null;
+  if ((await marketResearchSiteId(database, customerId)) !== siteId) return null;
   return { customerId };
 }
 

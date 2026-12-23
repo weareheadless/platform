@@ -26,7 +26,10 @@ vi.mock("next/navigation", () => ({ redirect: mocks.redirect }));
 vi.mock("@/lib/auth", () => ({ requireAccess: mocks.requireAccess }));
 vi.mock("@/lib/db", () => ({ db: mocks.db }));
 vi.mock("@/lib/sites", () => ({ readSiteForCustomer: mocks.readSiteForCustomer }));
-vi.mock("@/lib/views", () => ({ readBindings: mocks.readBindings }));
+vi.mock("@/lib/views", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/views")>()),
+  readBindings: mocks.readBindings,
+}));
 vi.mock("@/lib/ratings", () => ({ isRating: (v: string) => v === "relevant" || v === "ignored", saveRating: mocks.saveRating }));
 vi.mock("@/lib/research", () => ({
   forwardRating: mocks.forwardRating,

@@ -6,11 +6,11 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock("@/lib/env", () => ({ setting: mocks.setting }));
-vi.mock("@/lib/db", () => ({ db: mocks.database }));
+vi.mock("@/lib/db", async (importOriginal) => ({ ...(await importOriginal<typeof import("@/lib/db")>()), db: mocks.database }));
 
 import { GET } from "@/app/api/internal/platform/sites/[siteId]/market-research/route";
 import type { TestD1 } from "./fixtures/fake-d1";
-import { seedBinding, seedCustomer, testDatabase } from "./fixtures/fake-d1";
+import { seedBinding, seedCustomer, seedProfile, testDatabase } from "./fixtures/fake-d1";
 import { startStub, type Stub, type StubReply } from "./fixtures/http-stub";
 
 const TOKEN = "platform-internal-token";
@@ -175,6 +175,25 @@ describe("GET /api/internal/platform/sites/:siteId/market-research", () => {
     seedRow({ finishedAt: new Date(Date.now() - 60_000).toISOString() });
     expect((await call(request())).status).toBe(404);
     expect(stub.requests).toHaveLength(0);
+  });
+
+  it("answers for the profile's site when one customer owns two sites mapped by note", async () => {
+    // Two sites, each with its own note; the owner's profile belongs to the first.
+    sqlite.prepare("UPDATE bindings SET note = 'site:site-one' WHERE customer_id = ? AND value = ?").run(CUSTOMER, SITE);
+    sqlite
+      .prepare("INSERT INTO bindings (customer_id, system, value, note) VALUES (?, 'crawlseo_site', 'probe-crawl', 'site:site-two')")
+      .run(CUSTOMER);
+    for (const id of ["site-one", "site-two"]) {
+      sqlite.prepare("INSERT INTO sites (id, customer_id, url, status) VALUES (?, ?, 'https://fixture.invalid', 'ready')").run(id, CUSTOMER);
+    }
+    seedProfile(sqlite, CUSTOMER);
+    sqlite.prepare("UPDATE business_profiles SET site_id = 'site-one' WHERE customer_id = ?").run(CUSTOMER);
+    const finishedAt = new Date(Date.now() - 60_000).toISOString();
+    seedRow({ finishedAt });
+    const stub = await provider(() => ({ status: 200, json: document({ finishedAt }) }));
+    expect((await call(request())).status).toBe(200);
+    expect((await call(request(TOKEN, "probe-crawl"), "probe-crawl")).status).toBe(404);
+    expect(stub.requests).toHaveLength(1);
   });
 
   it("returns 404 when there is no fresh completed row, including stale and unfinished rows", async () => {

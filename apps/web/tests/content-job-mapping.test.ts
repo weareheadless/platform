@@ -122,3 +122,20 @@ describe("content job mapping", () => {
     });
   });
 });
+
+describe("crawlseoSiteOf", () => {
+  const binding = (value: string, note: string | null) => ({ system: "crawlseo_site", value, note });
+  it("resolves each of two sites under one customer to its own noted binding", async () => {
+    const { crawlseoSiteOf } = await import("@/lib/views");
+    const bindings = [binding("crawl-one", "site:site-one"), binding("crawl-two", "site:site-two")];
+    expect(crawlseoSiteOf(bindings, "site-one")).toBe("crawl-one");
+    expect(crawlseoSiteOf(bindings, "site-two")).toBe("crawl-two");
+    expect(crawlseoSiteOf(bindings, "site-three")).toBeNull();
+    expect(crawlseoSiteOf(bindings, null)).toBeNull();
+  });
+  it("accepts a legacy binding with no note only when it is the customer's only one", async () => {
+    const { crawlseoSiteOf } = await import("@/lib/views");
+    expect(crawlseoSiteOf([binding("legacy", null)], "site-one")).toBe("legacy");
+    expect(crawlseoSiteOf([binding("legacy", null), binding("crawl-two", "site:site-two")], "site-one")).toBeNull();
+  });
+});
