@@ -46,10 +46,10 @@ A weareheadless site is the same thing, made headless:
   serves a non-standard front — including migrated sites whose branch waits for the owner's
   press — this refusal applies only to builds that declare `siteStandard: 1`;
   `SITE_STANDARD_REQUIRED` in `packages/sites/src/front-artifact.ts` is set to true only once no
-  live platform site runs a non-standard front. As of 2026-12-19, weareheadless.com,
-  demo-prism, demo-atelier, demo-hearth, demo-meridian, demo-volt and split-b run standard
-  fronts; astridrincon, inmersion, superincompetence and oceanicvibes still run legacy fronts
-  until their owners press.
+  live platform site runs a non-standard front. As of 2026-12-23, weareheadless.com and split-b
+  run standard fronts (the five demo sites' Cloudflare resources were removed that day; their
+  repositories remain); astridrincon, inmersion, superincompetence and oceanicvibes still run
+  legacy fronts until their owners press.
 - **Agent tools:** the webmaster's CMS tools refuse to create page-text, design or code entries.
   Page edits are code edits.
 - **Template:** the front that new sites get (`front/`) follows this standard, and first build writes

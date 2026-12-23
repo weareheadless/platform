@@ -7,7 +7,7 @@ limit it, and what the owner sees while it does.
 
 1. The composer's action stores the message (`chat_messages`, role `user`) and enqueues a
    `chat-turn` job on `wh-site-jobs`. The page polls; the request that took the click is over.
-2. `runSiteJob` → `runChatTurn` (`lib/webmaster.ts`). A site with a workspace row (`site_agents`)
+2. `runSiteJob` → `runChatTurn` (`lib/webmaster-turn.ts`). A site with a workspace row (`site_agents`)
    sends the message to the platform API; a site without one is answered by the Worker's own loop.
 3. **Workspace lane.** `askSiteAgent` posts the message and the dashboard's context, then waits up
    to `INLINE_TURN_MS` (150 s) inside this job for the answer.

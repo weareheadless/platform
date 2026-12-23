@@ -101,7 +101,7 @@ owns a checkout per tenant and runs `opencode run` in it; its HTTP surface is
 (`GET /v1/workspace/live/{route}`), while a prepared revision is the release candidate
 (`GET /v1/workspace/preview/{identity}/{route}`).
 
-The sandbox around that checkout has no direct egress. `sandbox/src/outbound.ts` defines
+The sandbox around that checkout has no direct egress. `sandbox/src/outbound-services.ts` defines
 `SERVICE_DEFS` — host, base URL, token variable and an exact method+path allowlist — and anything
 else is refused. The gateway never forwards an arbitrary URL. Its current surface is
 [api/gateway.md](api/gateway.md).

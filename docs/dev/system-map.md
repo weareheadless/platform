@@ -13,7 +13,7 @@ site is a pair of build artifacts in that deployment; tenants are rows, not sepa
 | Release and snapshot storage | `apps/web/wrangler.jsonc` | R2 `wh-site-releases` (`SITE_RELEASES`) and `wh-site-snapshots` (`SITE_SNAPSHOTS`) | — |
 | Composed site Worker | `site/` (engine) + `front/` (template) | One Worker per tenant site, built by `compose/main.mjs` | the site's own domain |
 | Workspace coordinator | `/srv/headless-platform/apps/platform-workspace` | Python service; runs each tenant checkout and `astro`/`next` dev server | `WORKSPACE_SERVICE_URL`, prefix `/v1/workspace` |
-| Tenant sandbox gateway | `/srv/headless-platform/sandbox` | Cloudflare Worker container in front of the sandbox; host allowlist in `sandbox/src/outbound.ts` | reached through the coordinator's sandbox |
+| Tenant sandbox gateway | `/srv/headless-platform/sandbox` | Cloudflare Worker container in front of the sandbox; host allowlist in `sandbox/src/outbound-*.ts` (one file per destination) | reached through the coordinator's sandbox |
 | Editorial | `/srv/headless-platform/apps/editorial` | Python (FastAPI) content service | `https://editorial.helloada.app` |
 | Cicero | `/srv/headless-platform/apps/cicero` | Python (FastAPI) social renderer | loopback `127.0.0.1:8101` (`apps/cicero/deploy/README.md:9`) |
 | Evidence provider | `/home/admin/evidence-provider` | Cloudflare Worker `wh-evidence` | `https://evidence.weareheadless.com` |
@@ -31,7 +31,7 @@ wrap OpenNext's `fetch`. The cron is `* * * * *` (`apps/web/wrangler.jsonc:7`).
   coordinator at `WORKSPACE_SERVICE_URL`; the coordinator runs `opencode run` in the tenant's
   checkout and exposes preview, live and revision routes.
 - **Sandbox → external app.** The sandbox has no direct internet. The gateway accepts only the
-  hosts and route prefixes in `sandbox/src/outbound.ts` (`SERVICE_DEFS`) and attaches the app token
+  hosts and route prefixes in `sandbox/src/outbound-services.ts` (`SERVICE_DEFS`) and attaches the app token
   for that service.
 - **Site Worker → dashboard.** Engine endpoints call the dashboard with the site's stored token or
   the tenant assertion; `api/internal/*` verifies them. See [api/engine.md](api/engine.md).

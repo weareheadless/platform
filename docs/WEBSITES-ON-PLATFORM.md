@@ -870,6 +870,11 @@ article reaches it as a draft; no legacy Worker, service, pipeline or credential
     (500, 17 bytes); no D1 database, Worker or R2 bucket named for either site.
     Evidence: `luna-two-design/{gw-proof-runs.json,publish-a2.log,publish-b.log}` under
     `/home/admin/.cache/opencode-tmp/opencode/`.
+- 2026-12-23 cleanup: the five demo sites' D1 databases, R2 buckets and dispatch Workers were
+  deleted by the owner; their `demo-*-site` repositories remain while the owner decides whether to
+  rebuild them, and the reconciler lists them. `packages/sites/scripts/delete-sites.mjs` is gone
+  (platform `e025f298`): a site is deleted through `/api/ops/site-delete`, and leftovers are
+  found by the daily reconciler (`docs/ARCHITECTURE.md`, rule 9).
 
 ## Migration reservations
 - `0061` reserved 2026-12-18 for content-job evidence (editorial-quality integration branch,
@@ -883,4 +888,6 @@ article reaches it as a draft; no legacy Worker, service, pipeline or credential
   `0061`/`0062` still apply later, out of numeric order, which wrangler allows.
 - `0064_media_analysis.sql` (owner media vision analysis, `feat/owner-chat-media`).
 - `0065_ingest_api.sql` (step 11 ingestion API: `ingest_sources`, `ingest_batches`,
-  `ingest_batch_items`, `ingest_records`, `ingest_events`, `ingest_media`). Next free: `0066`.
+  `ingest_batch_items`, `ingest_records`, `ingest_events`, `ingest_media`).
+- `0066_ingest_retention.sql`, `0067_ingest_warnings.sql`, `0068_release_progress.sql`.
+- `0069_reconcile_quarantine.sql` (the daily reconciler's quarantine, cleanup C). Next free: `0070`.

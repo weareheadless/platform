@@ -15,12 +15,12 @@ a handler refuses when `validProps(props)` fails.
 
 | Destination | Entrypoint | Handler | Credential |
 | --- | --- | --- | --- |
-| `http://llm.internal` | `LlmGateway` (`gateway.ts:82`) | `handleLlm` (`outbound.ts:387`) | `AI_GATEWAY_TOKEN`, or the provider's `LLM_KEY_*` (including `LLM_KEY_OPEN_DESIGN`) |
-| `https://github.com` | `GitHubGateway` (`gateway.ts:90`) | `handleGitHub` (`outbound.ts:607`) | `GITHUB_READ_TOKEN`; `GITHUB_PUSH_TOKEN` only under a live grant |
-| `https://api.cloudflare.com` | `CloudflareGateway` (`gateway.ts:171`) | `handleCloudflare` (`outbound.ts:1323`) | the site's own Cloudflare credentials |
-| the three Wix hosts + the upload host | `WixGateway` (`gateway.ts:132`) | `handleWix` (`outbound.ts:1961`) | the tenant's Wix credential, or a CLI key under a grant |
-| `*.internal` service hosts | `ServiceGateway` (`gateway.ts:206`) | `handleService` (`outbound.ts:2506`) | the service's token variable |
-| everything else | `EgressGateway` (`gateway.ts:241`) | `handleEgress` (`outbound.ts:2776`) | none — public reads only |
+| `http://llm.internal` | `LlmGateway` (`gateway.ts:82`) | `handleLlm` (`outbound-llm.ts:9`) | `AI_GATEWAY_TOKEN`, or the provider's `LLM_KEY_*` (including `LLM_KEY_OPEN_DESIGN`) |
+| `https://github.com` | `GitHubGateway` (`gateway.ts:90`) | `handleGitHub` (`outbound-github.ts:26`) | `GITHUB_READ_TOKEN`; `GITHUB_PUSH_TOKEN` only under a live grant |
+| `https://api.cloudflare.com` | `CloudflareGateway` (`gateway.ts:171`) | `handleCloudflare` (`outbound-cloudflare.ts:236`) | the site's own Cloudflare credentials |
+| the three Wix hosts + the upload host | `WixGateway` (`gateway.ts:132`) | `handleWix` (`outbound-wix.ts:715`) | the tenant's Wix credential, or a CLI key under a grant |
+| `*.internal` service hosts | `ServiceGateway` (`gateway.ts:206`) | `handleService` (`outbound-services.ts:280`) | the service's token variable |
+| everything else | `EgressGateway` (`gateway.ts:241`) | `handleEgress` (`outbound-egress.ts:136`) | none — public reads only |
 
 Registration order matters: the service hosts are plain HTTP, so they are registered after the
 named HTTPS hosts and before `interceptAllOutboundHttp` / `interceptOutboundHttps("*")`
@@ -29,30 +29,30 @@ named HTTPS hosts and before `interceptAllOutboundHttp` / `interceptOutboundHttp
 ## LLM
 
 `llm.internal` is the only host this handler serves, and only `POST /v1/chat/completions` and
-`GET /v1/models` (`outbound.ts:407`). The provider key is read inside the handler and never
+`GET /v1/models` (`outbound-llm.ts:29`). The provider key is read inside the handler and never
 returned to the container: the request is rewritten with that key and forwarded to the configured
 provider, and the response body is passed back. Upstream errors are redacted before they leave
-(`outbound.ts:513`). Accounts are resolved by `resolveLlmAccounts` (`outbound.ts:189`); the
-platform model name is mapped per provider by `gatewayModelForProvider` (`outbound.ts:230`) —
+(`redactSecrets`, `outbound-common.ts:144`). Accounts are resolved by `resolveLlmAccounts` (`outbound-common.ts:177`); the
+platform model name is mapped per provider by `gatewayModelForProvider` (`outbound-common.ts:218`) —
 the default chain is `open-design`, `opencode`, `commandcode`, `openrouter`
-(`DEFAULT_LLM_ORDER`, `outbound.ts:107`), and `LLM_CHAIN` overrides it for every tenant
+(`DEFAULT_LLM_ORDER`, `outbound-common.ts:95`), and `LLM_CHAIN` overrides it for every tenant
 identically.
 
 ## GitHub
 
 A read is a smart-HTTP fetch using `GITHUB_READ_TOKEN` and is restricted to the tenant's own
 repository. A push is allowed only while a live, unused publish grant exists for this tenant
-(`evaluatePublishGrant`, `outbound.ts:780`); the handler verifies the repo, the commit and the
+(`evaluatePublishGrant`, `outbound-wix.ts:62`); the handler verifies the repo, the commit and the
 grant purpose, uses `GITHUB_PUSH_TOKEN`, and consumes the grant after the push
-(`outbound.ts:664`).
+(`outbound-github.ts:113`).
 
 ## Wix
 
 Exactly three HTTPS hosts are reachable: `www.wixapis.com`, `edge.wixapis.com` and
-`manage.wix.com` (`WIX_GATEWAY_HOSTS`, `outbound.ts:734`), plus the presigned upload host
-`wix-code-file-storage.s3.amazonaws.com` (`outbound.ts:737`). Anything else under a Wix domain is
+`manage.wix.com` (`WIX_GATEWAY_HOSTS`, `outbound-wix.ts:16`), plus the presigned upload host
+`wix-code-file-storage.s3.amazonaws.com` (`WIX_S3_UPLOAD_HOST`, `outbound-wix.ts:19`). Anything else under a Wix domain is
 refused by the catch-all, with one exception: Wix media hosts stay readable through public egress
-(`isWixHost`, `outbound.ts:965`; `isWixMediaHost`, `:974`).
+(`isWixHost`, `outbound-wix.ts:247`; `isWixMediaHost`, `:256`).
 
 Wix API facts the connector relies on (from Wix's documentation, checked 2026-12):
 
@@ -73,12 +73,12 @@ Wix API facts the connector relies on (from Wix's documentation, checked 2026-12
 ## Cloudflare
 
 Worker-hosted sites publish with `wrangler deploy` and read D1 through the API. Only the wrangler
-and read-only D1 routes are matched (`matchCloudflareRoute`, `outbound.ts:1128`); a D1 query must
-be a read (`isReadOnlyD1Sql`, `outbound.ts:1308`).
+and read-only D1 routes are matched (`matchCloudflareRoute`, `outbound-cloudflare.ts:41`); a D1 query must
+be a read (`isReadOnlyD1Sql`, `outbound-cloudflare.ts:221`).
 
 ## Service calls
 
-`SERVICE_DEFS` (`outbound.ts:2256`) is the exact allowlist: host, base URL, token variable and a
+`SERVICE_DEFS` (`outbound-services.ts:27`) is the exact allowlist: host, base URL, token variable and a
 list of method + path segments. A request that does not match a route is refused; a request that
 matches gets the service's token, and the target is reached over HTTPS by the handler, not by the
 container.
@@ -102,7 +102,7 @@ no frozen review snapshot is sent or read.
 ## Public egress
 
 `handleEgress` allows only `GET` and `HEAD`, only `http`/`https`, and no URL credentials
-(`outbound.ts:2806`). It strips `host`, `authorization`, `proxy-authorization` and `cookie` before
+(`outbound-egress.ts:166`). It strips `host`, `authorization`, `proxy-authorization` and `cookie` before
 forwarding. Telemetry hosts and the hosts listed by `isDeniedHost` are refused. This is how a
 container reads an image or a public page; it is not a general proxy.
 

@@ -138,7 +138,7 @@ plaintext `token`) in constant time; no header or body can choose a tenant. The 
 **Answer:** It sends the request to `http://llm.internal`, which `LlmGateway` intercepts; only
 `POST /v1/chat/completions` and `GET /v1/models` are served. The handler reads the provider key
 inside the gateway and never returns it to the container. The default chain is `open-design`,
-`opencode`, `commandcode`, `openrouter` (`DEFAULT_LLM_ORDER`, `sandbox/src/outbound.ts:107`);
+`opencode`, `commandcode`, `openrouter` (`DEFAULT_LLM_ORDER`, `sandbox/src/outbound-common.ts:95`);
 `LLM_CHAIN` overrides it for every tenant identically.
 
 **Page:** [api/gateway.md](api/gateway.md)

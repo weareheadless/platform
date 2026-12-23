@@ -26,7 +26,7 @@ clients over their deployed contracts (`apps/web/src/lib/evidence-client.ts`,
 | Evidence provider client (two calls) | `apps/web/src/lib/evidence-client.ts` | implemented against the deployed contract |
 | Editorial client (submit + observe) | `apps/web/src/lib/editorial-client.ts` | implemented against the deployed contract |
 | Mapping columns | `migrations/0031_content_job_mappings.sql` | additive, nullable |
-| Assistant routing rule and `content_job_create` tool | `apps/web/src/lib/content-job-routing.ts`, `webmaster.ts` | implemented |
+| Assistant routing rule and `content_job_create` tool | `apps/web/src/lib/content-job-routing.ts`, `webmaster-turn.ts` | implemented |
 | Jobs list and detail | `apps/web/src/app/c/[customerId]/jobs/` | implemented |
 | Run now, pause/resume, approve, reconcile delivery | `apps/web/src/app/c/[customerId]/jobs/actions.ts` | implemented |
 | Queue discriminator and `scheduled()` handler | `apps/web/worker.mjs`, `site-jobs.ts` | handler present; **no cron trigger configured** |

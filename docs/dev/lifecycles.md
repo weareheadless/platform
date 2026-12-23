@@ -183,7 +183,7 @@ is not a timing or evidence that the corresponding action ran.
 
 Library reads should use current `media_list` results plus stored analysis. A read must
 not acquire an editable checkout or enter proposal creation. More generally, a write should
-name the review it started from and its source tree. Compare both at freeze time: if the head
+name the review it started from and its source tree. Compare both when the write lands: if the head
 moved, preserve the work separately and show the conflict rather than replacing another draft.
 This is a design constraint, not a claim that all workspace turns enforce it today.
 
