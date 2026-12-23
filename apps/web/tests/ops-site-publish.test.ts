@@ -9,6 +9,11 @@ const state = vi.hoisted(() => ({
   publishResult: null as unknown,
   stageCalls: [] as unknown[],
   publishCalls: [] as unknown[],
+  agent: null as unknown,
+  sandbox: null as unknown,
+  previewState: null as unknown,
+  wakeCalls: [] as unknown[],
+  prepareCalls: [] as unknown[],
 }));
 
 vi.mock("@/lib/env", () => ({
@@ -33,6 +38,22 @@ vi.mock("@/lib/site-press", () => ({
     return state.publishResult;
   },
 }));
+vi.mock("@/lib/site-agent-api", async (importOriginal) => {
+  const real = await importOriginal<typeof import("@/lib/site-agent-api")>();
+  return {
+    ...real,
+    readSiteAgent: async () => state.agent,
+    wakeSandbox: async (agent: unknown) => {
+      state.wakeCalls.push(agent);
+    },
+    readSandbox: async () => state.sandbox,
+    readPreviewState: async () => state.previewState,
+    prepareWorkspace: async (agent: unknown) => {
+      state.prepareCalls.push(agent);
+      return null;
+    },
+  };
+});
 
 import { POST } from "@/app/api/ops/site-publish/route";
 import { markStaged } from "@/lib/code-proposals";
@@ -41,6 +62,13 @@ import { seedTenant, testDatabase } from "./fixtures/fake-d1";
 
 const OPS = "ops-token-fixture";
 const IDENTITY = "rev-1111222233334444";
+const AGENT = {
+  siteId: "site-a",
+  workspaceId: "site-a",
+  baseUrl: "https://workspace.test",
+  token: "workspace-token",
+  conversationId: 1,
+};
 
 function request(body: unknown, token: string | null = OPS): Request {
   const headers: Record<string, string> = { "content-type": "application/json" };
@@ -62,6 +90,11 @@ function world(): void {
   state.publishResult = null;
   state.stageCalls = [];
   state.publishCalls = [];
+  state.agent = AGENT;
+  state.sandbox = { state: "ready" };
+  state.previewState = { identity: IDENTITY, state: "prepared", serving: null };
+  state.wakeCalls = [];
+  state.prepareCalls = [];
 }
 
 async function change(options: { staged?: boolean } = {}) {
@@ -126,6 +159,47 @@ describe("POST /api/ops/site-publish", () => {
     const answer = await POST(request({ customerId: "tenant-a", siteId: "site-a" }));
     expect(answer.status).toBe(200);
     expect(await answer.json()).toEqual({ step: "nothing-waiting" });
+    expect(state.stageCalls).toEqual([]);
+    expect(state.publishCalls).toEqual([]);
+  });
+
+  it("wakes a sleeping workspace and answers waking without pressing", async () => {
+    const proposal = await change();
+    await storedReview(proposal.id);
+    for (const sleeping of ["absent", "starting", "failed"] as const) {
+      state.sandbox = { state: sleeping };
+      state.wakeCalls = [];
+      const answer = await POST(request({ customerId: "tenant-a", siteId: "site-a" }));
+      expect(answer.status).toBe(200);
+      expect(await answer.json()).toEqual({ step: "waking", state: sleeping });
+      expect(state.wakeCalls).toEqual([AGENT]);
+      expect(state.stageCalls).toEqual([]);
+      expect(state.publishCalls).toEqual([]);
+    }
+  });
+
+  it("prepares a change whose preview revision is not built yet and answers preparing without pressing", async () => {
+    const proposal = await change();
+    await storedReview(proposal.id);
+    for (const pending of ["absent", "preparing", "failed"] as const) {
+      state.previewState = { identity: IDENTITY, state: pending, serving: null };
+      state.prepareCalls = [];
+      const answer = await POST(request({ customerId: "tenant-a", siteId: "site-a" }));
+      expect(answer.status).toBe(200);
+      expect(await answer.json()).toEqual({ step: "preparing", identity: IDENTITY });
+      expect(state.prepareCalls).toEqual([AGENT]);
+      expect(state.stageCalls).toEqual([]);
+      expect(state.publishCalls).toEqual([]);
+    }
+  });
+
+  it("answers 409 when the site has no workspace", async () => {
+    await change();
+    state.agent = null;
+    const answer = await POST(request({ customerId: "tenant-a", siteId: "site-a" }));
+    expect(answer.status).toBe(409);
+    expect(await answer.json()).toEqual({ error: "the site has no workspace" });
+    expect(state.wakeCalls).toEqual([]);
     expect(state.stageCalls).toEqual([]);
     expect(state.publishCalls).toEqual([]);
   });

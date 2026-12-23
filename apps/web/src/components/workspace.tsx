@@ -47,7 +47,13 @@ import { buildPublishProgress, progressNow } from "@/lib/publish-progress";
 import { prepareReviewHost, prepareWorkingHost } from "@/lib/review-host";
 import { isContainerPublishSite } from "@/lib/publish-grants";
 import { stateNote } from "@/lib/preview-revision";
-import { readSandbox, readSiteAgent, startReviewBuild } from "@/lib/site-agent-api";
+import {
+  previewNeedsPreparation,
+  readPreviewState,
+  readSandbox,
+  readSiteAgent,
+  startReviewBuild,
+} from "@/lib/site-agent-api";
 import { lastChange } from "@/lib/site-history";
 import { latestReview, reviewPress } from "@/lib/site-review";
 import { undoHistoryAction } from "@/app/c/[customerId]/site/[siteId]/history/actions";
@@ -246,6 +252,12 @@ export async function Workspace({
         label: `${site.url.replace(/^https?:\/\//, "")}`,
       }
     : null;
+  /* The window must not show or offer a press on a change whose preview the workspace has not
+     built yet: when the workspace holds this exact revision identity but has not prepared it, the
+     window waits on the preview phase and asks for it once. The operator route reads the same
+     condition through `previewNeedsPreparation`. */
+  const previewState = agent && preview ? await readPreviewState(agent) : null;
+  const needsPreview = Boolean(preview) && previewNeedsPreparation(previewState, revision?.identity ?? null);
   /* A ready held review with a staged build opens directly on its own host. Without one, the old
      preview URL still exists and says the build is not ready in plain status text. */
   let reviewHost: string | null = null;
@@ -312,15 +324,17 @@ export async function Workspace({
     site.provider !== "emdash"
       ? await lastChange(database, site.id).catch(() => null)
       : null;
-  /* What the window has to say before it can show the site: the workspace itself waking. A
-     review build is never prepared from this window; it is built at stage time and shown on its
-     own page. */
+  /* What the window has to say before it can show the site: the workspace itself waking, or the
+     change's preview being built. A review build is never prepared from this window; it is built
+     at stage time and shown on its own page. */
   const startPhase: StartPhase | null =
     sandbox?.state === "failed"
       ? "failed"
       : sandbox && (sandbox.state === "absent" || sandbox.state === "starting")
         ? "workspace"
-        : null;
+        : needsPreview
+          ? "preview"
+          : null;
   const placeholder = startPhase ? (
     <WorkspaceStarting
       phase={startPhase}
