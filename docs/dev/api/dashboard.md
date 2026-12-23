@@ -51,7 +51,7 @@ themselves; `npm run docs:extract` rewrites it and `npm run docs:check` fails wh
 | `POST` | `/api/ops/site-delete` | [`apps/web/src/app/api/ops/site-delete/route.ts:20`](../../../apps/web/src/app/api/ops/site-delete/route.ts#L20) |
 | `POST` | `/api/ops/site-domain-switch` | [`apps/web/src/app/api/ops/site-domain-switch/route.ts:34`](../../../apps/web/src/app/api/ops/site-domain-switch/route.ts#L34) |
 | `POST` | `/api/ops/site-front-rollback` | [`apps/web/src/app/api/ops/site-front-rollback/route.ts:21`](../../../apps/web/src/app/api/ops/site-front-rollback/route.ts#L21) |
-| `POST` | `/api/ops/site-publish` | [`apps/web/src/app/api/ops/site-publish/route.ts:48`](../../../apps/web/src/app/api/ops/site-publish/route.ts#L48) |
+| `POST` | `/api/ops/site-publish` | [`apps/web/src/app/api/ops/site-publish/route.ts:38`](../../../apps/web/src/app/api/ops/site-publish/route.ts#L38) |
 | `POST` | `/api/ops/site-register-worker` | [`apps/web/src/app/api/ops/site-register-worker/route.ts:116`](../../../apps/web/src/app/api/ops/site-register-worker/route.ts#L116) |
 | `POST` | `/api/ops/site-workspace` | [`apps/web/src/app/api/ops/site-workspace/route.ts:35`](../../../apps/web/src/app/api/ops/site-workspace/route.ts#L35) |
 | `POST` | `/api/ops/stage-review` | [`apps/web/src/app/api/ops/stage-review/route.ts:88`](../../../apps/web/src/app/api/ops/stage-review/route.ts#L88) |
@@ -122,11 +122,11 @@ themselves; `npm run docs:extract` rewrites it and `npm run docs:check` fails wh
   build through the owner trigger's own checks (`firstBuildEligible`) and queues the `first-build`
   job with author `weareheadless`; 409 names the failed check. Code:
   `apps/web/src/app/api/ops/first-build/route.ts:27`.
-- **`POST /api/ops/site-publish`** — `{customerId, siteId}`, `OPS_TOKEN`: wakes the site's
-  workspace and prepares an unbuilt preview revision, then makes the next owner press on the
-  waiting change (`latestReview`, `reviewPress`, `stageChange`/`publishChange`), answering
-  `waking`, `preparing`, `staged`, `publishing`, `nothing-waiting`, or a 409 refusal sentence.
-  Code: `apps/web/src/app/api/ops/site-publish/route.ts:48`.
+- **`POST /api/ops/site-publish`** — `{customerId, siteId}`, `OPS_TOKEN`: finds and wakes the
+  site's workspace, then makes the next owner press on the waiting change (`latestReview`,
+  `reviewPress`, `stageChange`/`publishChange`), answering `waking`, `staged`, `preparing`
+  (stored review), `publishing`, `nothing-waiting`, or a 409 refusal sentence. Code:
+  `apps/web/src/app/api/ops/site-publish/route.ts:38`.
 
 ## UI routes
 

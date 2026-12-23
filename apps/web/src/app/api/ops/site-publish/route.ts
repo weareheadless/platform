@@ -4,32 +4,22 @@
  *
  *   POST /api/ops/site-publish   { "customerId": "…", "siteId": "…" }
  *     Reads the waiting change the way the editor window does (`latestReview`), finds and wakes
- *     the site's workspace (`readSiteAgent`, `wakeSandbox`, `readSandbox`) and prepares a change
- *     whose preview revision the workspace has not built yet (`readPreviewState` against the
- *     revision identity, the same condition the editor window uses). Then it names the stored
- *     review it is showing (`currentReviewForChange`), and lets `reviewPress` decide whether that
+ *     the site's workspace (`readSiteAgent`, `wakeSandbox`, `readSandbox`), then names the stored
+ *     review it is showing (`currentReviewForChange`) and lets `reviewPress` decide whether that
  *     is the stage press or the publish press. The press runs `stageChange` or `publishChange`
  *     with author `weareheadless`, so it writes the same chat notes and asks for the same build.
- *     Answers 200 `{ step: "waking", state }` while the workspace is starting, `{ step:
- *     "preparing", identity }` while the change's preview revision is still being prepared,
- *     `{ step: "staged", proposalId, revision }` after a stage, `{ step: "preparing", reviewId }`
- *     while the stored review is still preparing, `{ step: "publishing", proposalId, reviewId,
- *     operationId }` once the publish is queued, and `{ step: "nothing-waiting" }` when no change
- *     is waiting; 409 `{ error }` when the site has no workspace or the press refuses.
+ *     Answers 200 `{ step: "waking", state }` while the workspace is starting, `{ step: "staged",
+ *     proposalId, revision }` after a stage, `{ step: "preparing", reviewId }` while the stored
+ *     review is still preparing, `{ step: "publishing", proposalId, reviewId, operationId }` once
+ *     the publish is queued, and `{ step: "nothing-waiting" }` when no change is waiting; 409
+ *     `{ error }` when the site has no workspace or the press refuses.
  *     A caller keeps repeating the call until it answers `publishing`.
  *
  * Authorization: Bearer <OPS_TOKEN>.
  */
 import { db } from "@/lib/db";
 import { requireSetting } from "@/lib/env";
-import {
-  prepareWorkspace,
-  previewNeedsPreparation,
-  readPreviewState,
-  readSandbox,
-  readSiteAgent,
-  wakeSandbox,
-} from "@/lib/site-agent-api";
+import { readSandbox, readSiteAgent, wakeSandbox } from "@/lib/site-agent-api";
 import { latestRelease } from "@/lib/site-release";
 import { latestReview, reviewPress } from "@/lib/site-review";
 import { currentReviewForChange } from "@/lib/site-reviews";
@@ -68,8 +58,8 @@ export async function POST(request: Request): Promise<Response> {
       : null;
   if (!chosen) return Response.json({ step: "nothing-waiting" });
 
-  /* The owner's window wakes the workspace and waits for its preview before the press is offered.
-     Do the same two things before pressing, with the same functions the window uses. */
+  /* The owner's window wakes the workspace before the press is offered. Do the same before
+     pressing, with the same functions the window uses. */
   const agent = await readSiteAgent(database, site.id).catch(() => null);
   if (!agent) return Response.json({ error: "the site has no workspace" }, { status: 409 });
   await wakeSandbox(agent);
@@ -78,13 +68,6 @@ export async function POST(request: Request): Promise<Response> {
     return Response.json({ step: "waking", state: sandbox.state });
   }
   const identity = chosen.proposal.revision?.identity ?? null;
-  const previewState = await readPreviewState(agent);
-  if (previewNeedsPreparation(previewState, identity)) {
-    await prepareWorkspace(agent).catch((error) => {
-      console.error(`[preview] ${site.id} could not prepare its revision`, error);
-    });
-    return Response.json({ step: "preparing", identity });
-  }
 
   const stored = await currentReviewForChange(database, site.id, { proposalId: chosen.id, identity }).catch(() => null);
   if (stored?.status === "superseded") return Response.json({ step: "nothing-waiting" });

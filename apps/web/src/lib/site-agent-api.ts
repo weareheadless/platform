@@ -453,16 +453,6 @@ export async function readPreviewState(agent: SiteAgent): Promise<PreviewState |
   };
 }
 
-/**
- * Whether the workspace still has to build this change's preview before it can be shown or
- * pressed: the workspace holds this exact revision identity but has not prepared it yet. The
- * window and the operator's press read the same state with `readPreviewState(agent)` and share
- * this condition, so neither waits on a different answer.
- */
-export function previewNeedsPreparation(state: PreviewState | null, identity: string | null | undefined): boolean {
-  return Boolean(identity) && state !== null && state.identity === identity && state.state !== "prepared";
-}
-
 /** What the workspace reports for the revision it prepared, including its source provenance
  *  when the runtime exposes it. A missing field stays null; callers never fill one in from
  *  another. */

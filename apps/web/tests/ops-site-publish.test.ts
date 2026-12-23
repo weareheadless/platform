@@ -11,9 +11,7 @@ const state = vi.hoisted(() => ({
   publishCalls: [] as unknown[],
   agent: null as unknown,
   sandbox: null as unknown,
-  previewState: null as unknown,
   wakeCalls: [] as unknown[],
-  prepareCalls: [] as unknown[],
 }));
 
 vi.mock("@/lib/env", () => ({
@@ -47,11 +45,6 @@ vi.mock("@/lib/site-agent-api", async (importOriginal) => {
       state.wakeCalls.push(agent);
     },
     readSandbox: async () => state.sandbox,
-    readPreviewState: async () => state.previewState,
-    prepareWorkspace: async (agent: unknown) => {
-      state.prepareCalls.push(agent);
-      return null;
-    },
   };
 });
 
@@ -92,9 +85,7 @@ function world(): void {
   state.publishCalls = [];
   state.agent = AGENT;
   state.sandbox = { state: "ready" };
-  state.previewState = { identity: IDENTITY, state: "prepared", serving: null };
   state.wakeCalls = [];
-  state.prepareCalls = [];
 }
 
 async function change(options: { staged?: boolean } = {}) {
@@ -173,21 +164,6 @@ describe("POST /api/ops/site-publish", () => {
       expect(answer.status).toBe(200);
       expect(await answer.json()).toEqual({ step: "waking", state: sleeping });
       expect(state.wakeCalls).toEqual([AGENT]);
-      expect(state.stageCalls).toEqual([]);
-      expect(state.publishCalls).toEqual([]);
-    }
-  });
-
-  it("prepares a change whose preview revision is not built yet and answers preparing without pressing", async () => {
-    const proposal = await change();
-    await storedReview(proposal.id);
-    for (const pending of ["absent", "preparing", "failed"] as const) {
-      state.previewState = { identity: IDENTITY, state: pending, serving: null };
-      state.prepareCalls = [];
-      const answer = await POST(request({ customerId: "tenant-a", siteId: "site-a" }));
-      expect(answer.status).toBe(200);
-      expect(await answer.json()).toEqual({ step: "preparing", identity: IDENTITY });
-      expect(state.prepareCalls).toEqual([AGENT]);
       expect(state.stageCalls).toEqual([]);
       expect(state.publishCalls).toEqual([]);
     }
