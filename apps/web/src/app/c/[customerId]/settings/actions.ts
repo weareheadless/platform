@@ -38,7 +38,7 @@ const slug = (value: string): string =>
     .slice(0, 60);
 
 /** The story as the Settings form posts it, or null when a required field is missing. */
-export function brandscriptFromForm(formData: FormData): Brandscript | null {
+function brandscriptFromForm(formData: FormData): Brandscript | null {
   const segments: unknown[] = [];
   for (let index = 0; index < 3; index += 1) {
     const at = `segments.${index}.`;
