@@ -959,6 +959,11 @@ export function mountWorldV4(container: HTMLElement, options: WorldV4Options = {
 		params.set("lang", desiredLocale);
 		clockToQuery(params, desiredClock);
 		effectsToQuery(params, desiredEffects);
+		// Forward the runtime base-load experiment flag (?baseload=budget); default off.
+		try {
+			const baseload = new URLSearchParams(window.location.search).get("baseload");
+			if (baseload) params.set("baseload", baseload);
+		} catch (_) {}
 		return params.toString();
 	}
 

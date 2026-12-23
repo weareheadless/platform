@@ -9,9 +9,10 @@
  *    window is not aborted;
  *  - runtime separate timeout constants passed in the load-sector message, queue-drain
  *    retry pass with backoff, MAX_ATTEMPTS 4;
- *  - frame-budgeted sector artifact build + sliced view boot + program warm queue;
- *  - one-tile-per-frame outward reveal coordinated with sector-layers roots, input guard
- *    and reduced-motion/low-power/save-data snap policy;
+ *  - query flag `baseload=budget` (default off): base-sector frame-budget build queue,
+ *    sliced view boot, program warm queue and one-tile-per-frame reveal behind the flag;
+ *    flag off keeps the pinned base-sector build/reveal path;
+ *  - input guard + reduced-motion/low-power/save-data snap policy always on;
  *  - reveal progress event + getter (runtime api + wrapper capabilities/state/event).
  *
  *   node scripts/test-atlas-world-v4-smooth-load.mjs
@@ -42,6 +43,14 @@ ok(runtimeSrc.includes("timeoutMs: IDLE_TIMEOUT_MS, firstByteTimeoutMs: FIRST_BY
 ok(runtimeSrc.includes("sec.status = \"retry-wait\";") && runtimeSrc.includes("sec.retryDueAt = now() + delay;"), "network failure schedules retry-wait after backoff");
 ok(runtimeSrc.includes("if (state.inflightCount > 0 || state.retryQueue.length > 0) return;"), "retry pass waits for queue drain");
 ok(runtimeSrc.includes("state.drainRetryTimer = setTimeout("), "single earliest-due retry timer");
+ok(runtimeSrc.includes("function baseLoadBudgetEnabled()") && runtimeSrc.includes("new URLSearchParams(location.search).get(\"baseload\") === \"budget\""), "baseload=budget query flag defaults off");
+ok(runtimeSrc.includes("if (!baseLoadBudgetEnabled()) return Promise.resolve();"), "flag off boot yields resolve as microtasks (pinned boot)");
+ok(runtimeSrc.includes("slice = slice || null;") && runtimeSrc.includes("if (slice) await buildYield(slice, phase, sec);"), "flag off build checkpoints do not frame-yield");
+ok(runtimeSrc.includes("if (!baseLoadBudgetEnabled()) {\n\t\t\ttry {\n\t\t\t\tconst tb = now();\n\t\t\t\tconst art = await buildSectorArtifact(sec, msg);"), "flag off builds in the worker response path like pinned runtime");
+ok(runtimeSrc.includes('sec.status = budget ? "warming" : "ready";') && runtimeSrc.includes("if (!budget) scheduleReveal(sec, t1);"), "flag off installs ready and reveals like pinned runtime");
+ok(runtimeSrc.includes("sec.group.visible = !budget;") && runtimeSrc.includes("// Pinned runtime behavior: every due tile starts its rise in the same frame."), "flag off restores pinned base-sector rise scheduling");
+ok(runtimeSrc.includes("if (baseLoadBudgetEnabled()) {\n\t\ttry { if (typeof _atlasReleaseSectorLayerReveals") && runtimeSrc.includes("if (baseLoadBudgetEnabled()) {\n\t\t// ATLAS-SMOOTH-LOAD: due tiles start outward"), "layer release + one-per-frame pacing only behind flag");
+ok(indexSrc.includes('URLSearchParams(window.location.search).get("baseload")') && indexSrc.includes('params.set("baseload", baseload)'), "wrapper forwards ?baseload= to runtime query");
 ok(runtimeSrc.includes("const BUILD_BUDGET_MS = 5;") && runtimeSrc.includes("const BUILD_BACKLOG_MAX = 3;") && runtimeSrc.includes("const LOAD_BUDGET_MIN_MS = 1;"), "build budget/backlog constants");
 ok(runtimeSrc.includes("async function buildSectorArtifact(sec, msg, slice)"), "buildSectorArtifact is async/sliced");
 ok(runtimeSrc.includes("await __by(\"trees\")") && runtimeSrc.includes("await __by(\"forest\")"), "build yields inside trees/forest loops");

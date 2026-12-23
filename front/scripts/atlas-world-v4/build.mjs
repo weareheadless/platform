@@ -1972,7 +1972,13 @@ const warmDoneByRenderer = new WeakMap();
 const warmPendingByRenderer = new WeakMap();
 const parallelCompileByRenderer = new WeakMap();
 
+// Query flag: ?baseload=budget opts into the base-sector frame-budget build queue and
+// base-sector reveal pacing (default off: pinned base-sector build/scheduling behavior).
+function baseLoadBudgetEnabled() {
+	try { return new URLSearchParams(location.search).get("baseload") === "budget"; } catch (_) { return false; }
+}
 function smoothBootYield(label) {
+	if (!baseLoadBudgetEnabled()) return Promise.resolve();
 	return new Promise(function (resolve) { setTimeout(resolve, 0); });
 }
 function retryBackoffMs(attempt) {
@@ -2323,6 +2329,7 @@ function queueWarmJobs(jobs, onAllDone) {
 	scheduleWarmTurn(0);
 }
 async function warmSceneBeforeFirstFrame() {
+	if (!baseLoadBudgetEnabled()) return;
 	const v = state.view;
 	if (!v || !v.renderer || !v.scene) return;
 	if (!supportsParallelCompile(v.renderer)) return;
@@ -2403,8 +2410,10 @@ function installSectorArtifact(sec, msg, art, t0, t1, buildMs) {
 	sec.group = art.group;
 	state.view.sectorRoot.add(art.group);
 	state.shadowDirty = true;
-	sec.status = "warming";
+	const budget = baseLoadBudgetEnabled();
+	sec.status = budget ? "warming" : "ready";
 	state.loadedSectors++;
+	if (!budget) scheduleReveal(sec, t1);
 	if (state.retryPendingKeys && state.retryPendingKeys.has(sec.key)) {
 		state.retryPendingKeys.delete(sec.key);
 		if (!state.retryPendingKeys.size) {
@@ -2420,8 +2429,12 @@ function installSectorArtifact(sec, msg, art, t0, t1, buildMs) {
 		ev("all-sectors-loaded", { loaded: state.loadedSectors });
 		updateRetryNotice();
 	}
-	checkReady(now());
-	enqueueSectorWarm(sec);
+	if (budget) {
+		checkReady(now());
+		enqueueSectorWarm(sec);
+	} else {
+		checkReady(t1);
+	}
 	if (state.ready) requestRenderCoalesced(state.slowFrameDetected ? 1200 : 160);
 	else if (!state.firstLoadRenderRequested) { state.firstLoadRenderRequested = true; requestRender(); }
 }
@@ -2723,7 +2736,7 @@ function pumpLoad() {
 	const t0 = now();
 	sec.firstRequestAt = sec.firstRequestAt || t0;
 	sec.lastAttemptAt = t0;
-	workerLoadSector(sec.key, sec.meta).then((msg) => {
+	workerLoadSector(sec.key, sec.meta).then(async (msg) => {
 		if (!state.sectionStates || state.sectionStates.get(sec.key) !== sec) return;
 		state.inflightCount = Math.max(0, state.inflightCount - 1);
 		const t1 = now();
@@ -2743,8 +2756,20 @@ function pumpLoad() {
 		sec.requestMs = t1 - t0;
 		sec.loadedAt = t1;
 		ev("sector-loaded", { key: sec.key, rank: sec.rank, core: !!sec.core, attempt: sec.attempts, bytes: sec.bytes, bodyBytes: Number(msg.bodyBytes) || 0, rawBytes: Number(msg.rawBytes) || 0, ms: Math.round(sec.requestMs) });
-		// ATLAS-SMOOTH-LOAD: build on a serialized, frame-budgeted queue instead of inside the
-		// worker response task.
+		// ATLAS-SMOOTH-LOAD: with baseload=budget build on a serialized, frame-budgeted
+		// queue; otherwise build right here like the pinned runtime (microtask-sliced only).
+		if (!baseLoadBudgetEnabled()) {
+			try {
+				const tb = now();
+				const art = await buildSectorArtifact(sec, msg);
+				const buildMs = now() - tb;
+				installSectorArtifact(sec, msg, art, t0, t1, buildMs);
+			} catch (err) {
+				failSectorBuild(sec, err);
+			}
+			pumpLoad();
+			return;
+		}
 		enqueueSectorBuild(sec, msg, t0, t1);
 		pumpLoad();
 	}).catch((err) => {
@@ -2788,7 +2813,7 @@ function pumpLoad() {
 	out = replaceOnce(
 		out,
 		"function buildSectorArtifact(sec, msg) {\n\tconst prof = { ground: 0, static: 0, trees: 0, forest: 0, dense: 0 };\n\tconst pMark0 = now();",
-		"async function buildSectorArtifact(sec, msg, slice) {\n\tslice = slice || { startMs: now() };\n\tsec.buildStartedAt = now();\n\tconst __by = async (phase) => { await buildYield(slice, phase, sec); };\n\tconst prof = { ground: 0, static: 0, trees: 0, forest: 0, dense: 0 };\n\tconst pMark0 = now();",
+		"async function buildSectorArtifact(sec, msg, slice) {\n\tslice = slice || null;\n\tsec.buildStartedAt = now();\n\tconst __by = async (phase) => { if (slice) await buildYield(slice, phase, sec); };\n\tconst prof = { ground: 0, static: 0, trees: 0, forest: 0, dense: 0 };\n\tconst pMark0 = now();",
 		"smooth-load buildSectorArtifact async",
 	);
 	out = replaceOnce(
@@ -2865,9 +2890,10 @@ function pumpLoad() {
 		"// ------------------------------------------------------------------ provisional coverage for missing sectors",
 		`function scheduleReveal(sec, tReady) {
 	if (state.assembly.startAt == null) state.assembly.startAt = tReady;
-	// ATLAS-SMOOTH-LOAD: keep the tile hidden until its reveal slot so geometry/texture upload
-	// is frame-budgeted; settleNow/startSettle set the group visible at its reveal slot.
-	sec.group.visible = false;
+	const budget = baseLoadBudgetEnabled();
+	// baseload=budget keeps the tile hidden until its reveal slot so geometry/texture upload
+	// is frame-budgeted; with the flag off the pinned runtime shows it immediately.
+	sec.group.visible = !budget;
 	retireFallback(sec.key, "sector-visible");
 	if (!revealAnimationAllowed()) {
 		settleNow(sec, tReady, state.assembly.suppressed ? "suppressed" : REDUCED_MOTION ? "reduced-motion" : (state.power.lowPower || state.power.saveData) ? "low-power" : "immediate");
@@ -2903,13 +2929,16 @@ function startSettle(sec, t) {
 	sec.status = "settling";
 	sec.settleStart = t;
 	sec.settleFrom = -14;
-	sec.group.position.y = -14;
+	if (baseLoadBudgetEnabled()) sec.group.position.y = -14;
 	sec.group.visible = true;
 	retireFallback(sec.key, "sector-visible");
 	state.assembly.active = true;
-	// ATLAS-SMOOTH-LOAD: release this sector's ready layer roots exactly as its base group starts
-	// rising from -14; their world drop becomes zero, so tile and layers ride the same 680 ms rise.
-	try { if (typeof _atlasReleaseSectorLayerReveals === "function") _atlasReleaseSectorLayerReveals(sec.key, "base-reveal"); } catch (_) {}
+	// ATLAS-SMOOTH-LOAD: with baseload=budget release this sector's ready layer roots exactly
+	// as its base group starts rising from -14; their world drop becomes zero, so tile and
+	// layers ride the same 680 ms rise. Flag off keeps pinned independent layer reveal.
+	if (baseLoadBudgetEnabled()) {
+		try { if (typeof _atlasReleaseSectorLayerReveals === "function") _atlasReleaseSectorLayerReveals(sec.key, "base-reveal"); } catch (_) {}
+	}
 	ev("cluster-reveal", { key: sec.key, rank: sec.rank, tMs: Math.round(t - (state.assembly.startAt || t)) });
 	emitRevealProgress("reveal-start", false);
 }
@@ -2919,7 +2948,9 @@ function settleNow(sec, t, reason) {
 	sec.group.position.y = 0;
 	sec.group.visible = true;
 	retireFallback(sec.key, "sector-visible");
-	try { if (typeof _atlasReleaseSectorLayerReveals === "function") _atlasReleaseSectorLayerReveals(sec.key, "base-settled"); } catch (_) {}
+	if (baseLoadBudgetEnabled()) {
+		try { if (typeof _atlasReleaseSectorLayerReveals === "function") _atlasReleaseSectorLayerReveals(sec.key, "base-settled"); } catch (_) {}
+	}
 	sec.status = "active";
 	if (sec.settledAt == null) {
 		sec.settledAt = t;
@@ -2963,43 +2994,63 @@ function updateAssembly(t) {
 		emitRevealProgress("frame", false);
 		return;
 	}
-	// ATLAS-SMOOTH-LOAD: due tiles start outward from the live camera, at most one per frame,
-	// so the ground texture / geometry upload of a new tile never stacks with the previous one.
-	const due = [];
-	const cam = state.view && state.view.camera ? state.view.camera.position : null;
-	for (const sec of state.sectionStates.values()) {
-		if (!sec.group) continue;
-		if (sec.status === "waiting") {
-			if (t >= sec.revealAt) {
-				let st = null;
-				try { if (typeof _atlasSectorLayerRevealStatus === "function") st = _atlasSectorLayerRevealStatus(sec.key); } catch (_) {}
-				if (st && st.attaching > 0 && (t - sec.revealAt) < BASE_LAYER_SYNC_HOLD_MS) { animating = true; continue; }
-				due.push(sec);
-			} else animating = true;
-		}
-	}
-	if (due.length > 1) {
-		const px = cam ? cam.x : state.pose.x, pz = cam ? cam.z : state.pose.z;
-		due.sort((a, b) => {
-			const ad = rectDistToPoint(a.meta.bounds, px, pz), bd = rectDistToPoint(b.meta.bounds, px, pz);
-			return ad !== bd ? ad - bd : a.rank - b.rank;
-		});
-	}
-	if (due.length) {
-		startSettle(due[0], t);
-		if (due.length > 1) animating = true;
-	}
-	for (const sec of state.sectionStates.values()) {
-		if (!sec.group) continue;
-		if (sec.status === "settling") {
-			const u = Math.max(0, Math.min(1, (t - sec.settleStart) / 680));
-			const e = 1 - Math.pow(1 - u, 3);
-			sec.group.position.y = sec.settleFrom * (1 - e);
-			if (state.metrics.firstGeographyAt == null && sec.group.visible) {
-				state.metrics.firstGeographyAt = now();
-				ev("first-geography", { key: sec.key, rank: sec.rank, msSinceLoadStart: Math.round(now() - (state.assembly.startAt || now())) });
+	if (baseLoadBudgetEnabled()) {
+		// ATLAS-SMOOTH-LOAD: due tiles start outward from the live camera, at most one per frame,
+		// so the ground texture / geometry upload of a new tile never stacks with the previous one.
+		const due = [];
+		const cam = state.view && state.view.camera ? state.view.camera.position : null;
+		for (const sec of state.sectionStates.values()) {
+			if (!sec.group) continue;
+			if (sec.status === "waiting") {
+				if (t >= sec.revealAt) {
+					let st = null;
+					try { if (typeof _atlasSectorLayerRevealStatus === "function") st = _atlasSectorLayerRevealStatus(sec.key); } catch (_) {}
+					if (st && st.attaching > 0 && (t - sec.revealAt) < BASE_LAYER_SYNC_HOLD_MS) { animating = true; continue; }
+					due.push(sec);
+				} else animating = true;
 			}
-			if (u >= 1) settleNow(sec, t, "settled"); else { animating = true; state.shadowDirty = true; }
+		}
+		if (due.length > 1) {
+			const px = cam ? cam.x : state.pose.x, pz = cam ? cam.z : state.pose.z;
+			due.sort((a, b) => {
+				const ad = rectDistToPoint(a.meta.bounds, px, pz), bd = rectDistToPoint(b.meta.bounds, px, pz);
+				return ad !== bd ? ad - bd : a.rank - b.rank;
+			});
+		}
+		if (due.length) {
+			startSettle(due[0], t);
+			if (due.length > 1) animating = true;
+		}
+		for (const sec of state.sectionStates.values()) {
+			if (!sec.group) continue;
+			if (sec.status === "settling") {
+				const u = Math.max(0, Math.min(1, (t - sec.settleStart) / 680));
+				const e = 1 - Math.pow(1 - u, 3);
+				sec.group.position.y = sec.settleFrom * (1 - e);
+				if (state.metrics.firstGeographyAt == null && sec.group.visible) {
+					state.metrics.firstGeographyAt = now();
+					ev("first-geography", { key: sec.key, rank: sec.rank, msSinceLoadStart: Math.round(now() - (state.assembly.startAt || now())) });
+				}
+				if (u >= 1) settleNow(sec, t, "settled"); else { animating = true; state.shadowDirty = true; }
+			}
+		}
+	} else {
+		// Pinned runtime behavior: every due tile starts its rise in the same frame.
+		for (const sec of state.sectionStates.values()) {
+			if (!sec.group) continue;
+			if (sec.status === "waiting") {
+				if (t >= sec.revealAt) startSettle(sec, t); else animating = true;
+			}
+			if (sec.status === "settling") {
+				const u = Math.max(0, Math.min(1, (t - sec.settleStart) / 680));
+				const e = 1 - Math.pow(1 - u, 3);
+				sec.group.position.y = sec.settleFrom * (1 - e);
+				if (state.metrics.firstGeographyAt == null && sec.group.visible) {
+					state.metrics.firstGeographyAt = now();
+					ev("first-geography", { key: sec.key, rank: sec.rank, msSinceLoadStart: Math.round(now() - (state.assembly.startAt || now())) });
+				}
+				if (u >= 1) settleNow(sec, t, "settled"); else { animating = true; state.shadowDirty = true; }
+			}
 		}
 	}
 	state.assembly.active = animating;
