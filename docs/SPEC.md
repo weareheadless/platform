@@ -541,9 +541,10 @@ save as the site context:
 - The mapping is the account's single `crawlseo_project`/`crawlseo_site` binding. An account with
   two is a failure, never "use the first".
 - Only exact correspondences are published: `name→businessName`, `services→services`, `market→market`,
-  `brand_voice→voice`, `goals→conversionGoals`, `language→audienceLanguages`. Nothing is renamed
-  into a field it does not mean; `audience`, `facts`, `topics` and `competitors` stay unpublished
-  until there is a field that means them.
+  `brand_voice→voice`, `goals→conversionGoals`, `language→audienceLanguages`, `facts→ownerStatements`
+  (the owner's own statements, the proof pool) and `brandscript→brandscript` (the story the owner
+  accepted). Nothing is renamed into a field it does not mean; `audience`, `topics` and `competitors`
+  stay unpublished until there is a field that means them.
 
 The route needs a `cseo_` service credential per project, with `document:write`. CrawlSEO stores
 only its hash, so it is recorded once, at issuance, through `POST /api/ops/project-credential`

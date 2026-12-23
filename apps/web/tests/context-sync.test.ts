@@ -32,6 +32,7 @@ const profile: BusinessProfile = {
   goals: ["be found for plant shop Ghent"],
   competitors: [],
   facts: ["Open Tuesday to Saturday"],
+  brandscript: null,
   brief: "A plant shop in Ghent.",
   photos: [],
   sync_state: null,

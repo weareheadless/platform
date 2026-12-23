@@ -52,7 +52,7 @@ const profile: BusinessProfile = {
   name: "Northstar Bakery", language: "en", audience: "Neighbours and local cafes",
   market: "Lyon", brand_voice: "Warm and direct", services: ["Sourdough", "Pastries"],
   topics: [], goals: ["Take birthday cake orders"], competitors: [],
-  facts: ["Open Tuesday to Sunday"], brief: "Fixture business brief", photos: [],
+  facts: ["Open Tuesday to Sunday"], brandscript: null, brief: "Fixture business brief", photos: [],
   sync_state: "failed", sync_detail: "Connection unavailable", synced_at: null,
   revision: 1, published_json: null, knowledge_document_id: null, knowledge_revision: null,
   knowledge_state: null, knowledge_detail: null, knowledge_published_at: null,

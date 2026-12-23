@@ -20,6 +20,125 @@ export type ProfilePhoto = {
   alt: string | null;
 };
 
+/** One customer segment's story, in the shape CrawlSEO's brandscript contract defines. */
+export type BrandscriptSegment = {
+  /** Stable id, e.g. "remote-investor". */
+  key: string;
+  name: string;
+  desire: string;
+  problem: { external: string; internal: string; philosophical: string };
+  villain?: string;
+  empathy: string;
+  /** Each line cites an owner fact or verified trust evidence; an empty slot stays empty. */
+  proof: string[];
+  /** Exactly three steps. */
+  plan: [string, string, string];
+  /** One of the profile's conversion goals. */
+  directCta: string;
+  transitionalCta?: string;
+  stakes: string;
+  success: string;
+  /** Optional: how this customer searches at each stage. */
+  searchStages?: string[];
+};
+
+export type Brandscript = {
+  /** Problem + solution + result in one sentence. */
+  oneLiner: string;
+  /** One to three segments. */
+  segments: BrandscriptSegment[];
+};
+
+/** Caps shared by the profile store, the Settings form and the published knowledge fact. */
+export const BRANDSCRIPT_LIMITS = {
+  oneLiner: 500,
+  segments: 3,
+  key: 60,
+  name: 120,
+  desire: 300,
+  problem: 500,
+  villain: 200,
+  empathy: 500,
+  proof: 12,
+  proofLine: 300,
+  planStep: 300,
+  directCta: 200,
+  transitionalCta: 200,
+  stakes: 500,
+  success: 500,
+  searchStages: 8,
+  searchStage: 200,
+} as const;
+
+const cleanText = (value: unknown, max: number): string =>
+  typeof value === "string" ? value.replace(/\s+/g, " ").trim().slice(0, max) : "";
+
+/**
+ * Normalise a brandscript to the contract shape, or null when it is not one.
+ *
+ * Required fields must be present and non-empty; optional ones are omitted rather than stored
+ * empty. Values are trimmed and capped like the other profile fields, and the three-step plan is
+ * exactly three steps or nothing.
+ */
+export function cleanBrandscript(value: unknown): Brandscript | null {
+  if (value === null || value === undefined) return null;
+  if (typeof value !== "object" || Array.isArray(value)) return null;
+  const raw = value as Record<string, unknown>;
+  const oneLiner = cleanText(raw.oneLiner, BRANDSCRIPT_LIMITS.oneLiner);
+  if (!oneLiner) return null;
+  if (!Array.isArray(raw.segments)) return null;
+  const segments: BrandscriptSegment[] = [];
+  for (const entry of raw.segments.slice(0, BRANDSCRIPT_LIMITS.segments)) {
+    if (!entry || typeof entry !== "object" || Array.isArray(entry)) return null;
+    const segment = entry as Record<string, unknown>;
+    const key = cleanText(segment.key, BRANDSCRIPT_LIMITS.key);
+    const name = cleanText(segment.name, BRANDSCRIPT_LIMITS.name);
+    const desire = cleanText(segment.desire, BRANDSCRIPT_LIMITS.desire);
+    const problemRaw = segment.problem;
+    if (!problemRaw || typeof problemRaw !== "object" || Array.isArray(problemRaw)) return null;
+    const problem = problemRaw as Record<string, unknown>;
+    const external = cleanText(problem.external, BRANDSCRIPT_LIMITS.problem);
+    const internal = cleanText(problem.internal, BRANDSCRIPT_LIMITS.problem);
+    const philosophical = cleanText(problem.philosophical, BRANDSCRIPT_LIMITS.problem);
+    const empathy = cleanText(segment.empathy, BRANDSCRIPT_LIMITS.empathy);
+    const directCta = cleanText(segment.directCta, BRANDSCRIPT_LIMITS.directCta);
+    const stakes = cleanText(segment.stakes, BRANDSCRIPT_LIMITS.stakes);
+    const success = cleanText(segment.success, BRANDSCRIPT_LIMITS.success);
+    if (!key || !name || !desire || !external || !internal || !philosophical || !empathy || !directCta || !stakes || !success) {
+      return null;
+    }
+    if (!Array.isArray(segment.plan)) return null;
+    const planRaw = segment.plan.map((step) => cleanText(step, BRANDSCRIPT_LIMITS.planStep));
+    if (planRaw.length !== 3 || planRaw.some((step) => !step)) return null;
+    const proof = cleanList(Array.isArray(segment.proof) ? (segment.proof as string[]) : [], BRANDSCRIPT_LIMITS.proof, BRANDSCRIPT_LIMITS.proofLine);
+    const villain = cleanText(segment.villain, BRANDSCRIPT_LIMITS.villain);
+    const transitionalCta = cleanText(segment.transitionalCta, BRANDSCRIPT_LIMITS.transitionalCta);
+    const searchStages = cleanList(
+      Array.isArray(segment.searchStages) ? (segment.searchStages as string[]) : [],
+      BRANDSCRIPT_LIMITS.searchStages,
+      BRANDSCRIPT_LIMITS.searchStage,
+    );
+    const cleaned: BrandscriptSegment = {
+      key,
+      name,
+      desire,
+      problem: { external, internal, philosophical },
+      empathy,
+      proof,
+      plan: [planRaw[0]!, planRaw[1]!, planRaw[2]!],
+      directCta,
+      stakes,
+      success,
+    };
+    if (villain) cleaned.villain = villain;
+    if (transitionalCta) cleaned.transitionalCta = transitionalCta;
+    if (searchStages.length) cleaned.searchStages = searchStages;
+    segments.push(cleaned);
+  }
+  if (!segments.length) return null;
+  return { oneLiner, segments };
+}
+
 export type BusinessProfile = {
   id: string;
   customer_id: string;
@@ -36,6 +155,8 @@ export type BusinessProfile = {
   competitors: string[];
   /** Short statements the owner actually made. A writer may use these; it may use nothing else. */
   facts: string[];
+  /** The story the owner accepted for their customers, or null before one exists. */
+  brandscript: Brandscript | null;
   /** The words the first build reads. */
   brief: string | null;
   photos: ProfilePhoto[];
@@ -61,17 +182,18 @@ export type BusinessProfile = {
   updated_at: string;
 };
 
-type Row = Omit<BusinessProfile, "services" | "topics" | "goals" | "competitors" | "facts" | "photos"> & {
+type Row = Omit<BusinessProfile, "services" | "topics" | "goals" | "competitors" | "facts" | "photos" | "brandscript"> & {
   services_json: string | null;
   topics_json: string | null;
   goals_json: string | null;
   competitors_json: string | null;
   facts_json: string | null;
   photos_json: string | null;
+  brandscript_json: string | null;
 };
 
 const COLUMNS =
-  "id, customer_id, site_id, status, name, language, audience, market, brand_voice, services_json, topics_json, goals_json, competitors_json, facts_json, brief, photos_json, sync_state, sync_detail, synced_at, revision, published_json, knowledge_document_id, knowledge_revision, knowledge_state, knowledge_detail, knowledge_published_at, created_at, updated_at";
+  "id, customer_id, site_id, status, name, language, audience, market, brand_voice, services_json, topics_json, goals_json, competitors_json, facts_json, brief, photos_json, brandscript_json, sync_state, sync_detail, synced_at, revision, published_json, knowledge_document_id, knowledge_revision, knowledge_state, knowledge_detail, knowledge_published_at, created_at, updated_at";
 
 const list = (json: string | null): string[] => {
   try {
@@ -90,6 +212,13 @@ function fromRow(row: Row): BusinessProfile {
     goals: list(row.goals_json),
     competitors: list(row.competitors_json),
     facts: list(row.facts_json),
+    brandscript: (() => {
+      try {
+        return cleanBrandscript(JSON.parse(row.brandscript_json ?? "null"));
+      } catch {
+        return null;
+      }
+    })(),
     photos: (() => {
       try {
         const parsed = JSON.parse(row.photos_json ?? "[]");
@@ -151,6 +280,7 @@ export type ProfilePatch = Partial<{
   goals: string[];
   competitors: string[];
   facts: string[];
+  brandscript: Brandscript | null;
   brief: string | null;
   photos: ProfilePhoto[];
   site_id: string | null;
@@ -181,6 +311,15 @@ export function cleanList(values: string[] | undefined, max: number, maxLength =
 export async function saveProfile(database: Awaited<ReturnType<typeof db>>, id: string, patch: ProfilePatch): Promise<BusinessProfile | null> {
   const current = await readProfileById(database, id);
   if (!current) return null;
+  let brandscript = current.brandscript;
+  if (patch.brandscript !== undefined) {
+    if (patch.brandscript === null) brandscript = null;
+    else {
+      const cleaned = cleanBrandscript(patch.brandscript);
+      if (!cleaned) throw new Error("The story is missing a required field or its three-step plan.");
+      brandscript = cleaned;
+    }
+  }
   const next = {
     name: patch.name === undefined ? current.name : clip(patch.name, 120),
     language: patch.language === undefined ? current.language : clip(patch.language, 16),
@@ -192,6 +331,7 @@ export async function saveProfile(database: Awaited<ReturnType<typeof db>>, id: 
     goals: patch.goals === undefined ? current.goals : cleanList(patch.goals, 12),
     competitors: patch.competitors === undefined ? current.competitors : cleanList(patch.competitors, 12),
     facts: patch.facts === undefined ? current.facts : cleanList(patch.facts, 24, 300),
+    brandscript,
     brief: patch.brief === undefined ? current.brief : clip(patch.brief, 4000),
     photos: patch.photos === undefined ? current.photos : patch.photos,
     site_id: patch.site_id === undefined ? current.site_id : patch.site_id,
@@ -201,7 +341,8 @@ export async function saveProfile(database: Awaited<ReturnType<typeof db>>, id: 
     .prepare(
       `UPDATE business_profiles SET name = ?2, language = ?3, audience = ?4, market = ?5, brand_voice = ?6,
          services_json = ?7, topics_json = ?8, goals_json = ?9, competitors_json = ?10, facts_json = ?11,
-         brief = ?12, photos_json = ?13, site_id = ?14, status = ?16, updated_at = ?15 WHERE id = ?1`,
+         brief = ?12, photos_json = ?13, site_id = ?14, status = ?16, brandscript_json = ?17,
+         updated_at = ?15 WHERE id = ?1`,
     )
     .bind(
       id,
@@ -220,6 +361,7 @@ export async function saveProfile(database: Awaited<ReturnType<typeof db>>, id: 
       next.site_id,
       nowIso(),
       next.status,
+      next.brandscript ? JSON.stringify(next.brandscript) : null,
     )
     .run();
   return readProfileById(database, id);

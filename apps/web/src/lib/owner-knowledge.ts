@@ -17,15 +17,15 @@
  *   consumer that reads the merged document and the platform revision together can honour it.
  *
  * What is published is only what maps exactly. Nothing is renamed into a field it does not mean:
- * `audience` describes who the buyer is and CrawlSEO has no text field for it, `facts` are the
- * owner's own statements and the schema has no generic field, `topics` are content topics and
- * `competitors` are other businesses. Sending them somewhere approximate would put a claim in a
- * field a writer trusts.
+ * `audience` describes who the buyer is and CrawlSEO has no text field for it, `topics` are
+ * content topics and `competitors` are other businesses. Sending them somewhere approximate would
+ * put a claim in a field a writer trusts. `facts` are the owner's own statements and map to
+ * `ownerStatements`; `brandscript` is the story the owner accepted and maps to `brandscript`.
  */
 import { CrawlSeoRefusal, crawlseoServicePost } from "./crawlseo";
 import type { db } from "./db";
 import { readProjectCredential } from "./project-credentials";
-import type { BusinessProfile } from "./profile";
+import type { Brandscript, BusinessProfile } from "./profile";
 import { crawlseoSiteOf, readBindings } from "./views";
 
 /** A knowledge document write to CrawlSEO can take longer than a read. */
@@ -63,7 +63,8 @@ export function documentIdMatchesProject(documentId: string, projectId: string):
 
 type FieldDefinition =
   | { field: string; kind: "text"; read: (profile: BusinessProfile) => string | null }
-  | { field: string; kind: "list"; read: (profile: BusinessProfile) => string[] };
+  | { field: string; kind: "list"; read: (profile: BusinessProfile) => string[] }
+  | { field: string; kind: "brandscript"; read: (profile: BusinessProfile) => Brandscript | null };
 
 /**
  * Only exact correspondences. Order is the order the fields are written in, which keeps the payload
@@ -76,9 +77,11 @@ const FIELDS: FieldDefinition[] = [
   { field: "voice", kind: "text", read: (profile) => profile.brand_voice },
   { field: "conversionGoals", kind: "list", read: (profile) => profile.goals },
   { field: "audienceLanguages", kind: "list", read: (profile) => (profile.language ? [profile.language] : []) },
+  { field: "ownerStatements", kind: "list", read: (profile) => profile.facts },
+  { field: "brandscript", kind: "brandscript", read: (profile) => profile.brandscript },
 ];
 
-export type FactValue = string | string[];
+export type FactValue = string | string[] | Brandscript;
 
 /** One fact as the knowledge document stores it: value, provenance, and whether it may be quoted. */
 type Fact = {
@@ -115,9 +118,11 @@ export function declarationValues(profile: BusinessProfile): Record<string, Fact
     if (definition.kind === "text") {
       const text = typeof read === "string" ? read.trim() : "";
       if (text) values[definition.field] = text;
-    } else {
+    } else if (definition.kind === "list") {
       const list = Array.isArray(read) ? read.filter((entry) => entry.trim()) : [];
       if (list.length) values[definition.field] = list;
+    } else if (read) {
+      values[definition.field] = read;
     }
   }
   return Object.keys(values).length ? values : null;
@@ -400,8 +405,24 @@ function contentHash(values: Record<string, FactValue>): string {
 const sameValues = (a: Record<string, FactValue>, b: Record<string, FactValue>): boolean =>
   JSON.stringify(sortValues(a)) === JSON.stringify(sortValues(b));
 
-const sortValue = (value: FactValue | undefined): FactValue | undefined =>
-  Array.isArray(value) ? [...value].sort() : value;
+const canonicalNested = (value: unknown): unknown => {
+  if (Array.isArray(value)) return value.map(canonicalNested);
+  if (value && typeof value === "object") {
+    const record = value as Record<string, unknown>;
+    const out: Record<string, unknown> = {};
+    for (const key of Object.keys(record).sort()) {
+      if (record[key] !== undefined) out[key] = canonicalNested(record[key]);
+    }
+    return out;
+  }
+  return value;
+};
+
+const sortValue = (value: FactValue | undefined): FactValue | undefined => {
+  if (Array.isArray(value)) return [...value].sort();
+  if (value && typeof value === "object") return canonicalNested(value) as FactValue;
+  return value;
+};
 
 const sortValues = (values: Record<string, FactValue>): Record<string, FactValue> => {
   const out: Record<string, FactValue> = {};
@@ -424,7 +445,9 @@ function changedValues(previous: PublishedContext | null, current: Record<string
 
 function revisionReason(previous: PublishedContext | null, values: Record<string, FactValue>): string {
   if (!previous) return "The owner's first declarations.";
-  const changed = Object.keys(values).filter((field) => JSON.stringify(values[field]) !== JSON.stringify(previous.values[field]));
+  const changed = Object.keys(values).filter(
+    (field) => JSON.stringify(sortValue(values[field])) !== JSON.stringify(sortValue(previous.values[field])),
+  );
   const removed = withdrawnFields(previous.values, values);
   const parts = [
     changed.length ? `changed ${changed.join(", ")}` : "",

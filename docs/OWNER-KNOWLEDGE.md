@@ -19,6 +19,19 @@ The second one is what Editorial and the research lane consume. Its identity is
 `business_profiles.revision`, and only the publisher moves it: a save that
 rewrites the same words is not a new revision.
 
+The published fields are the exact correspondences in `FIELDS`
+(`lib/owner-knowledge.ts`): `name→businessName`, `services→services`,
+`market→market`, `brand_voice→voice`, `goals→conversionGoals`,
+`language→audienceLanguages`, `facts→ownerStatements` and
+`brandscript→brandscript`. `audience`, `topics` and `competitors` stay out until
+there is a field that means them. `ownerStatements` carries the owner's own
+statements as the proof pool; `brandscript` carries the story the owner accepted
+in Settings under Business profile ("Your customers and story"). A brandscript
+CrawlSEO drafted sits in the working knowledge document with non-owner
+provenance; Settings shows it marked as a draft until the owner accepts it, and
+acceptance saves it into the profile with owner provenance like any other
+declared field. Clearing either field withdraws it on the next publication.
+
 ## What has to exist first
 
 1. Exactly one `crawlseo_project` and one `crawlseo_site` binding for the

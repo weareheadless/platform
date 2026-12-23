@@ -43,7 +43,7 @@ import { GET } from "@/app/api/internal/owner-context/route";
 import { CrawlSeoRefusal } from "@/lib/crawlseo";
 import { declarationHash } from "@/lib/owner-context";
 import { canonicalKnowledgeDocumentId } from "@/lib/owner-knowledge";
-import type { BusinessProfile } from "@/lib/profile";
+import type { Brandscript, BusinessProfile } from "@/lib/profile";
 
 const TOKEN = "internal-token";
 const TENANT = "customer-1";
@@ -65,6 +65,7 @@ const profile: BusinessProfile = {
   goals: ["be found for plant shop Ghent"],
   competitors: ["a chain garden centre"],
   facts: ["Open Tuesday to Saturday"],
+  brandscript: null,
   brief: "A plant shop in Ghent.",
   photos: [],
   sync_state: null,
@@ -424,6 +425,7 @@ describe("GET /api/internal/owner-context", () => {
       "voice",
       "conversionGoals",
       "audienceLanguages",
+      "ownerStatements",
     ]);
     expect(body.profile.declared.businessName).toEqual({
       value: "Fern & Fig",
@@ -537,6 +539,7 @@ describe("GET /api/internal/owner-context", () => {
       voice: "Warm and plain",
       market: "Ghent",
       services: ["houseplants", "repotting"],
+      ownerStatements: ["Open Tuesday to Saturday"],
       businessName: "Fern & Fig",
     });
     expect(body.profile.profileHash).toBe(sameMap);
@@ -548,9 +551,39 @@ describe("GET /api/internal/owner-context", () => {
       voice: "Warm and plain",
       market: "Ghent",
       services: ["houseplants", "repotting"],
+      ownerStatements: ["Open Tuesday to Saturday"],
       businessName: "Fern and Fig",
     });
     expect(changed).not.toBe(sameMap);
+  });
+
+  it("carries the accepted brandscript in declared and hashes it by content", async () => {
+    const brandscript: Brandscript = {
+      oneLiner: "Plants for Ghent flats.",
+      segments: [
+        {
+          key: "flat-renter",
+          name: "Flat renters",
+          desire: "Plants that survive",
+          problem: { external: "Low light", internal: "Worry", philosophical: "A home should feel alive" },
+          empathy: "We understand.",
+          proof: ["Open Tuesday to Saturday"],
+          plan: ["One", "Two", "Three"],
+          directCta: "Book a plant check",
+          stakes: "A dead plant",
+          success: "A thriving flat",
+        },
+      ],
+    };
+    mocks.profile.mockResolvedValue({ ...profile, brandscript });
+    const body = await (await GET(request())).json();
+    expect(body.profile.declared.brandscript).toMatchObject({
+      value: brandscript,
+      status: "owner_confirmed",
+      provenance: "owner_input",
+      publicationUse: "approved",
+    });
+    expect(body.profile.declared.ownerStatements.value).toEqual(["Open Tuesday to Saturday"]);
   });
 
   it("accepts the tenant gateway with a valid platform assertion", async () => {

@@ -18,6 +18,7 @@ const profile: BusinessProfile = {
   goals: ["be found"],
   competitors: [],
   facts: ["open Tuesday to Saturday", "we don't deliver"],
+  brandscript: null,
   brief: "A plant shop in Ghent, open Tuesday to Saturday.",
   photos: [],
   sync_state: null,

@@ -30,7 +30,7 @@ vi.mock("@/lib/views", async (importOriginal) => ({
 
 import { CrawlSeoRefusal } from "@/lib/crawlseo";
 import { canonicalKnowledgeDocumentId, publishOwnerKnowledge } from "@/lib/owner-knowledge";
-import type { BusinessProfile } from "@/lib/profile";
+import type { Brandscript, BusinessProfile } from "@/lib/profile";
 
 const profile: BusinessProfile = {
   id: "profile-1",
@@ -47,6 +47,7 @@ const profile: BusinessProfile = {
   goals: ["be found for plant shop Ghent"],
   competitors: ["a chain garden centre"],
   facts: ["Open Tuesday to Saturday"],
+  brandscript: null,
   brief: "A plant shop in Ghent.",
   photos: [],
   sync_state: null,
@@ -130,6 +131,7 @@ describe("publishing the owner's declarations", () => {
       "businessName",
       "conversionGoals",
       "market",
+      "ownerStatements",
       "services",
       "voice",
     ]);
@@ -146,6 +148,151 @@ describe("publishing the owner's declarations", () => {
       evidenceUri: null,
     });
     expect(changes.businessName?.publicationUse).toBe("approved");
+    expect(changes.ownerStatements?.value).toEqual(["Open Tuesday to Saturday"]);
+  });
+
+  it("publishes the accepted brandscript and the owner's statements with owner provenance", async () => {
+    const brandscript: Brandscript = {
+      oneLiner: "Houseplants that thrive in a Ghent flat, chosen for your light.",
+      segments: [
+        {
+          key: "flat-renter",
+          name: "Flat renters",
+          desire: "Plants that survive a dark flat",
+          problem: {
+            external: "Rooms with little daylight",
+            internal: "They feel like plants always die on them",
+            philosophical: "A rented flat still deserves to feel alive",
+          },
+          villain: "Low light",
+          empathy: "We understand how discouraging a wilted plant is.",
+          proof: ["Open Tuesday to Saturday"],
+          plan: ["Send a photo of your room", "We pick three plants that fit", "Repotting and care advice at the shop"],
+          directCta: "Book a plant check",
+          transitionalCta: "Read our low-light guide",
+          stakes: "Another plant quietly dying on the windowsill",
+          success: "A flat full of plants that keep growing",
+          searchStages: ["low light houseplants", "hard to kill indoor plants"],
+        },
+      ],
+    };
+    const withBrandscript: BusinessProfile = { ...profile, brandscript };
+    const { database: db } = database();
+    const outcome = await publishOwnerKnowledge(db, withBrandscript);
+    expect(outcome).toMatchObject({ state: "published", revision: 1 });
+    const body = mocks.post.mock.calls[0]?.[1] as Record<string, unknown>;
+    const changes = body.changes as Record<string, { value: unknown; provenance: Record<string, unknown>; publicationUse: string }>;
+    expect(changes.brandscript?.value).toEqual(brandscript);
+    expect(changes.brandscript?.provenance).toMatchObject({
+      kind: "owner_input",
+      originSystem: "weareheadless",
+      originRecordId: "profile-1",
+      status: "owner_confirmed",
+    });
+    expect(changes.brandscript?.publicationUse).toBe("approved");
+    expect(changes.ownerStatements?.provenance).toMatchObject({
+      kind: "owner_input",
+      status: "owner_confirmed",
+    });
+    // The request hash is stable across key order inside the brandscript.
+    const reordered: BusinessProfile = {
+      ...withBrandscript,
+      brandscript: {
+        segments: brandscript.segments,
+        oneLiner: brandscript.oneLiner,
+      },
+    };
+    const { declarationValues } = await import("@/lib/owner-knowledge");
+    expect(declarationValues(reordered)).toEqual(declarationValues(withBrandscript));
+  });
+
+  it("opens a new revision when only the brandscript changed", async () => {
+    const brandscript: Brandscript = {
+      oneLiner: "Plants for Ghent flats.",
+      segments: [
+        {
+          key: "flat-renter",
+          name: "Flat renters",
+          desire: "Plants that survive",
+          problem: { external: "Low light", internal: "Worry", philosophical: "A home should feel alive" },
+          empathy: "We understand.",
+          proof: [],
+          plan: ["One", "Two", "Three"],
+          directCta: "Book a plant check",
+          stakes: "A dead plant",
+          success: "A thriving flat",
+        },
+      ],
+    };
+    const changed: BusinessProfile = {
+      ...profile,
+      revision: 2,
+      brandscript,
+      published_json: JSON.stringify({
+        revision: 1,
+        documentId: DOCUMENT_ID,
+        values: {
+          businessName: "Fern & Fig",
+          services: ["houseplants", "repotting"],
+          market: "Ghent",
+          voice: "Warm and plain",
+          conversionGoals: ["be found for plant shop Ghent"],
+          audienceLanguages: ["en"],
+          ownerStatements: ["Open Tuesday to Saturday"],
+        },
+        withdrawn: [],
+      }),
+    };
+    const outcome = await publishOwnerKnowledge(database().database, changed);
+    expect(outcome).toMatchObject({ state: "published", revision: 2 });
+    const body = mocks.post.mock.calls[0]?.[1] as Record<string, unknown>;
+    expect(Object.keys(body.changes as Record<string, unknown>)).toEqual(["brandscript"]);
+    expect(body.idempotencyKey).toMatch(/:profile-1:2:[0-9a-f]{8}$/);
+  });
+
+  it("withdraws the brandscript when the owner clears it", async () => {
+    const cleared: BusinessProfile = {
+      ...profile,
+      revision: 2,
+      brandscript: null,
+      published_json: JSON.stringify({
+        revision: 1,
+        documentId: DOCUMENT_ID,
+        values: {
+          businessName: "Fern & Fig",
+          services: ["houseplants", "repotting"],
+          market: "Ghent",
+          voice: "Warm and plain",
+          conversionGoals: ["be found for plant shop Ghent"],
+          audienceLanguages: ["en"],
+          ownerStatements: ["Open Tuesday to Saturday"],
+          brandscript: {
+            oneLiner: "Plants for Ghent flats.",
+            segments: [
+              {
+                key: "flat-renter",
+                name: "Flat renters",
+                desire: "Plants that survive",
+                problem: { external: "Low light", internal: "Worry", philosophical: "A home should feel alive" },
+                empathy: "We understand.",
+                proof: [],
+                plan: ["One", "Two", "Three"],
+                directCta: "Book a plant check",
+                stakes: "A dead plant",
+                success: "A thriving flat",
+              },
+            ],
+          },
+        },
+        withdrawn: [],
+      }),
+    };
+    const { database: db, bound } = database();
+    const outcome = await publishOwnerKnowledge(db, cleared);
+    expect(outcome).toMatchObject({ state: "published", revision: 2 });
+    expect(mocks.post).not.toHaveBeenCalled();
+    const recorded = JSON.parse(String(bound.at(-1)?.[2] ?? "null")) as { withdrawn: string[] } | null;
+    expect(recorded?.withdrawn).toEqual(["brandscript"]);
   });
 
   it("sends nothing when the words did not change and keeps the recorded document history", async () => {
@@ -164,6 +311,7 @@ describe("publishing the owner's declarations", () => {
           voice: "Warm and plain",
           conversionGoals: ["be found for plant shop Ghent"],
           audienceLanguages: ["en"],
+          ownerStatements: ["Open Tuesday to Saturday"],
         },
         withdrawn: [],
       }),
@@ -191,6 +339,7 @@ describe("publishing the owner's declarations", () => {
           voice: "Warm and plain",
           conversionGoals: ["be found for plant shop Ghent"],
           audienceLanguages: ["en"],
+          ownerStatements: ["Open Tuesday to Saturday"],
         },
         withdrawn: [],
       }),
@@ -255,6 +404,7 @@ describe("publishing the owner's declarations", () => {
           voice: "Warm and plain",
           conversionGoals: ["be found for plant shop Ghent"],
           audienceLanguages: ["en"],
+          ownerStatements: ["Open Tuesday to Saturday"],
         },
         withdrawn: ["market"],
       }),
@@ -284,6 +434,7 @@ describe("publishing the owner's declarations", () => {
           voice: "Warm and plain",
           conversionGoals: ["be found for plant shop Ghent"],
           audienceLanguages: ["en"],
+          ownerStatements: ["Open Tuesday to Saturday"],
         },
         withdrawn: [],
       }),
