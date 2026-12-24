@@ -351,6 +351,11 @@ describe("install-front", () => {
 		assert.equal(binding("ENGINE_VERSION"), engine);
 		assert.equal(binding("FRONT_VERSION"), front.version);
 		assert.equal(metadata.bindings.find((item) => item.name === "DB").id, DATABASE);
+		assert.deepEqual(metadata.bindings.find((item) => item.name === "INTEGRATIONS"), {
+			name: "INTEGRATIONS",
+			type: "service",
+			service: "wh-integrations",
+		});
 		assert.deepEqual(metadata.tags, [`site:${SITE}`, `engine:${engine}`, `front:${front.version}`]);
 
 		/* Nothing written, nothing else read: current.json is the default, and this site is not it. */

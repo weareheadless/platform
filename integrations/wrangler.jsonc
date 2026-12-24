@@ -1,0 +1,17 @@
+{
+	// Platform integrations for every hosted site, reached only through the INTEGRATIONS service
+	// binding (no public URL, no route). Deploy once before any site release that binds it:
+	//   npx wrangler deploy --config integrations/wrangler.jsonc
+	// TOMTOM_API_KEY is a Worker secret, never in this file:
+	//   npx wrangler secret put TOMTOM_API_KEY --config integrations/wrangler.jsonc
+	"name": "wh-integrations",
+	"main": "./src/index.js",
+	"compatibility_date": "2026-02-24",
+	"workers_dev": false,
+	"preview_urls": false,
+	"durable_objects": {
+		"bindings": [{ "name": "TRAFFIC", "class_name": "TrafficFlow" }],
+	},
+	"migrations": [{ "tag": "v1", "new_sqlite_classes": ["TrafficFlow"] }],
+	"observability": { "enabled": true },
+}

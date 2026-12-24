@@ -264,6 +264,7 @@ export async function uploadSiteScript(
 				{ name: "DB", type: "d1", id: site.databaseId },
 				{ name: "IMAGES", type: "images" },
 				{ name: "ASSETS", type: "assets" },
+				{ name: "INTEGRATIONS", type: "service", service: "wh-integrations" },
 			],
 			exports: manifest.exports,
 			assets: { jwt: completionJwt, config: manifest.headers ? { _headers: manifest.headers } : {} },

@@ -12,6 +12,7 @@ site is a pair of build artifacts in that deployment; tenants are rows, not sepa
 | Site queue | `apps/web/worker.mjs` | Queue `wh-site-jobs`, producer/consumer binding `SITE_JOBS` | — |
 | Release and snapshot storage | `apps/web/wrangler.jsonc` | R2 `wh-site-releases` (`SITE_RELEASES`) and `wh-site-snapshots` (`SITE_SNAPSHOTS`) | — |
 | Composed site Worker | `site/` (engine) + `front/` (template) | One Worker per tenant site, built by `compose/main.mjs` | the site's own domain |
+| Platform integrations | `integrations/` | Cloudflare Worker `wh-integrations` + `TrafficFlow` Durable Object; site Workers reach it through the `INTEGRATIONS` service binding | — |
 | Workspace coordinator | `/srv/headless-platform/apps/platform-workspace` | Python service; runs each tenant checkout and `astro`/`next` dev server | `WORKSPACE_SERVICE_URL`, prefix `/v1/workspace` |
 | Tenant sandbox gateway | `/srv/headless-platform/sandbox` | Cloudflare Worker container in front of the sandbox; host allowlist in `sandbox/src/outbound-*.ts` (one file per destination) | reached through the coordinator's sandbox |
 | Editorial | `/srv/headless-platform/apps/editorial` | Python (FastAPI) content service | `https://editorial.helloada.app` |

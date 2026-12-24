@@ -124,6 +124,12 @@ nothing else on it; legacy is retired completely, not left running beside the ne
 | 10 | **Collector** + **autopilot** timers | systemd timers | Lane records → dashboard ledger; autopilot trigger | Autopilot → dashboard cron; collector retired once lanes report directly |
 | 11 | **City Guides** (today REAI/content-platform scripts) | cron, `/srv/content-platform` | Real-estate City Guide pages built from research | A content job type on the platform for the tenant (purpose `guide`), like weekly articles; its market data arrives through the ingestion API. The scripts are retired |
 | 12 | `wh-dispatch` + `wh-sites` | Cloudflare | Customer sites on `weareheadless.com`/`.site` | Cloudflare (as is) |
+| 13 | **Platform integrations** `wh-integrations` Worker + `TrafficFlow` Durable Object | Cloudflare Worker, SQLite Durable Object; no public URL | Traffic Flow cache and one global daily cap for all hosted sites | Cloudflare (as is) |
+
+Platform integrations are reached by hosted sites only through the `INTEGRATIONS` service binding;
+`wh-integrations` has no public URL. One integration credential (for example `TOMTOM_API_KEY`) lives
+on that Worker, and its cache and daily cap are global, identical for every site, with no tenant id,
+flag or list. It must be deployed before any site release that carries the binding.
 
 The production box ends up with CrawlSEO (web, MCP, worker, Postgres) and, out of scope for now, the
 REAI listings pipeline and its MCP, which reach the platform only through the ingestion API.
