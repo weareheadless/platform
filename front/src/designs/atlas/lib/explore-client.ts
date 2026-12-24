@@ -20,6 +20,8 @@ import {
 } from "./explore-compare";
 import { railLabels, railRowsHtml, type ExploreRail } from "./explore-rail";
 import { worldPoint } from "./world-extent";
+import type { AtlasLiveData, WorldTrafficSignal } from "./live-types";
+import { compactWorldTraffic } from "./live-model";
 
 type BenchmarkPayload = {
 	scope: string;
@@ -185,6 +187,7 @@ type WorldHandle = {
 	projection?: () => { fovDeg: number; aspect: number; width: number; height: number } | null;
 	setPickedPins?: (entries: Array<{ slug: string; order?: number }>) => number;
 	setFrameHook?: (fn: (() => void) | null) => boolean;
+	setTraffic?: (traffic: WorldTrafficSignal | null) => unknown;
 	coordinateFrame?: () => { originLonLat: [number, number]; mPerDeg: { m_lon: number; m_lat: number } } | null;
 	getState?: () => WorldState;
 	retry?: () => Promise<unknown>;
@@ -259,6 +262,32 @@ export function initExplore() {
 	}
 	const q = (selector: string) => root.querySelector<HTMLElement>(selector);
 	const qa = (selector: string) => [...root.querySelectorAll<HTMLElement>(selector)];
+	let livePayload: AtlasLiveData | null = null;
+	function readLivePayload(): AtlasLiveData | null {
+		if (livePayload) return livePayload;
+		const node = root?.querySelector<HTMLScriptElement>("[data-live-payload]") ?? document.querySelector<HTMLScriptElement>("[data-live-payload]");
+		if (!node?.textContent) return null;
+		try {
+			const parsed = JSON.parse(node.textContent) as AtlasLiveData;
+			if (parsed?.schema === "atlas-live-data/1") livePayload = parsed;
+		} catch {
+			// panel payload malformed or absent: fall back to simulated traffic
+		}
+		return livePayload;
+	}
+	function currentWorldTraffic(): WorldTrafficSignal | null {
+		const data = readLivePayload();
+		return data ? compactWorldTraffic(data) : null;
+	}
+	function applyLiveTraffic(data: AtlasLiveData): void {
+		livePayload = data;
+		const traffic = compactWorldTraffic(data);
+		try { world?.setTraffic?.(traffic); } catch { /* traffic update must never break selection */ }
+	}
+	window.addEventListener("atlas:live-data", (event) => {
+		const detail = (event as CustomEvent<AtlasLiveData>).detail;
+		if (detail && detail.schema === "atlas-live-data/1") applyLiveTraffic(detail);
+	});
 	const es = payload.locale === "es";
 	const strings = payload.strings;
 	const subjectEl = q("[data-explore-subject]");
@@ -1573,6 +1602,8 @@ export function initExplore() {
 	}
 	function updateSheetSummary(slug: string | null) {
 		if (!sheetSummary) return;
+		// The live-data header owns the sheet summary (temperature, waves, Av. Tulum traffic).
+		if (sheetSummary.hasAttribute("data-live-phone-summary")) return;
 		const home = slug ? payload.homes[slug] : null;
 		if (home) {
 			sheetSummary.textContent = `${home.title} · ${home.priceDisplay}`;
@@ -2507,6 +2538,7 @@ export function initExplore() {
 				opening: "auto",
 				pins: realPins,
 				openingHomes,
+				traffic: currentWorldTraffic(),
 				reducedMotion: window.matchMedia("(prefers-reduced-motion: reduce)").matches,
 				autoStart: true,
 				onEvent: handleWorldEvent,
