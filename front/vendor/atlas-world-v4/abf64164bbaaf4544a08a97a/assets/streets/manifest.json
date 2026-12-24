@@ -1,0 +1,1516 @@
+{
+  "schema": "atlas-streets-manifest/1",
+  "layer": "streets",
+  "version": 1,
+  "coverage": "city",
+  "generatedBy": "tools/streets.mjs",
+  "sectors": {
+    "0_0": {
+      "file": "streets/s_0_0.bin",
+      "bounds": [
+        -4800,
+        -6400,
+        -3200,
+        -4800
+      ],
+      "bytes": 114426,
+      "gzipBytes": 38298,
+      "triangles": 2108,
+      "vertices": 5026,
+      "parked": 3,
+      "cells": 14,
+      "roads": 5,
+      "counts": {
+        "roads": 5,
+        "cells": 14,
+        "vertices": 5026,
+        "triangles": 2108,
+        "parked": 3,
+        "roadTriangles": 796,
+        "detailTriangles": 1312
+      }
+    },
+    "0_1": {
+      "file": "streets/s_0_1.bin",
+      "bounds": [
+        -4800,
+        -4800,
+        -3200,
+        -3200
+      ],
+      "bytes": 122690,
+      "gzipBytes": 42846,
+      "triangles": 2398,
+      "vertices": 5526,
+      "parked": 14,
+      "cells": 14,
+      "roads": 18,
+      "counts": {
+        "roads": 18,
+        "cells": 14,
+        "vertices": 5526,
+        "triangles": 2398,
+        "parked": 14,
+        "roadTriangles": 804,
+        "detailTriangles": 1594
+      }
+    },
+    "0_2": {
+      "file": "streets/s_0_2.bin",
+      "bounds": [
+        -4800,
+        -3200,
+        -3200,
+        -1600
+      ],
+      "bytes": 158227,
+      "gzipBytes": 56681,
+      "triangles": 3242,
+      "vertices": 7476,
+      "parked": 21,
+      "cells": 16,
+      "roads": 19,
+      "counts": {
+        "roads": 19,
+        "cells": 16,
+        "vertices": 7476,
+        "triangles": 3242,
+        "parked": 21,
+        "roadTriangles": 942,
+        "detailTriangles": 2300
+      }
+    },
+    "0_3": {
+      "file": "streets/s_0_3.bin",
+      "bounds": [
+        -4800,
+        -1600,
+        -3200,
+        0
+      ],
+      "bytes": 428922,
+      "gzipBytes": 146568,
+      "triangles": 8264,
+      "vertices": 19408,
+      "parked": 30,
+      "cells": 43,
+      "roads": 36,
+      "counts": {
+        "roads": 36,
+        "cells": 43,
+        "vertices": 19408,
+        "triangles": 8264,
+        "parked": 30,
+        "roadTriangles": 2836,
+        "detailTriangles": 5428
+      }
+    },
+    "0_4": {
+      "file": "streets/s_0_4.bin",
+      "bounds": [
+        -4800,
+        0,
+        -3200,
+        1600
+      ],
+      "bytes": 53626,
+      "gzipBytes": 17493,
+      "triangles": 938,
+      "vertices": 2190,
+      "parked": 1,
+      "cells": 6,
+      "roads": 4,
+      "counts": {
+        "roads": 4,
+        "cells": 6,
+        "vertices": 2190,
+        "triangles": 938,
+        "parked": 1,
+        "roadTriangles": 412,
+        "detailTriangles": 526
+      }
+    },
+    "0_5": {
+      "file": "streets/s_0_5.bin",
+      "bounds": [
+        -4800,
+        1600,
+        -3200,
+        3200
+      ],
+      "bytes": 20225,
+      "gzipBytes": 6930,
+      "triangles": 340,
+      "vertices": 782,
+      "parked": 1,
+      "cells": 5,
+      "roads": 2,
+      "counts": {
+        "roads": 2,
+        "cells": 5,
+        "vertices": 782,
+        "triangles": 340,
+        "parked": 1,
+        "roadTriangles": 150,
+        "detailTriangles": 190
+      }
+    },
+    "0_6": {
+      "file": "streets/s_0_6.bin",
+      "bounds": [
+        -4800,
+        3200,
+        -3200,
+        4800
+      ],
+      "bytes": 434,
+      "gzipBytes": 323,
+      "triangles": 0,
+      "vertices": 0,
+      "parked": 0,
+      "cells": 0,
+      "roads": 0,
+      "counts": {
+        "roads": 0,
+        "cells": 0,
+        "vertices": 0,
+        "triangles": 0,
+        "parked": 0,
+        "roadTriangles": 0,
+        "detailTriangles": 0
+      }
+    },
+    "0_7": {
+      "file": "streets/s_0_7.bin",
+      "bounds": [
+        -4800,
+        4800,
+        -3200,
+        6400
+      ],
+      "bytes": 324,
+      "gzipBytes": 209,
+      "triangles": 0,
+      "vertices": 0,
+      "parked": 0,
+      "cells": 0,
+      "roads": 0,
+      "counts": {
+        "roads": 0,
+        "cells": 0,
+        "vertices": 0,
+        "triangles": 0,
+        "parked": 0,
+        "roadTriangles": 0,
+        "detailTriangles": 0
+      }
+    },
+    "1_0": {
+      "file": "streets/s_1_0.bin",
+      "bounds": [
+        -3200,
+        -6400,
+        -1600,
+        -4800
+      ],
+      "bytes": 54991,
+      "gzipBytes": 18973,
+      "triangles": 1013,
+      "vertices": 2459,
+      "parked": 0,
+      "cells": 10,
+      "roads": 2,
+      "counts": {
+        "roads": 2,
+        "cells": 10,
+        "vertices": 2459,
+        "triangles": 1013,
+        "parked": 0,
+        "roadTriangles": 358,
+        "detailTriangles": 655
+      }
+    },
+    "1_1": {
+      "file": "streets/s_1_1.bin",
+      "bounds": [
+        -3200,
+        -4800,
+        -1600,
+        -3200
+      ],
+      "bytes": 326,
+      "gzipBytes": 205,
+      "triangles": 0,
+      "vertices": 0,
+      "parked": 0,
+      "cells": 0,
+      "roads": 0,
+      "counts": {
+        "roads": 0,
+        "cells": 0,
+        "vertices": 0,
+        "triangles": 0,
+        "parked": 0,
+        "roadTriangles": 0,
+        "detailTriangles": 0
+      }
+    },
+    "1_2": {
+      "file": "streets/s_1_2.bin",
+      "bounds": [
+        -3200,
+        -3200,
+        -1600,
+        -1600
+      ],
+      "bytes": 1033982,
+      "gzipBytes": 357262,
+      "triangles": 21019,
+      "vertices": 48327,
+      "parked": 149,
+      "cells": 55,
+      "roads": 180,
+      "counts": {
+        "roads": 180,
+        "cells": 55,
+        "vertices": 48327,
+        "triangles": 21019,
+        "parked": 149,
+        "roadTriangles": 6210,
+        "detailTriangles": 14809
+      }
+    },
+    "1_3": {
+      "file": "streets/s_1_3.bin",
+      "bounds": [
+        -3200,
+        -1600,
+        -1600,
+        0
+      ],
+      "bytes": 874353,
+      "gzipBytes": 297181,
+      "triangles": 18023,
+      "vertices": 41325,
+      "parked": 142,
+      "cells": 56,
+      "roads": 108,
+      "counts": {
+        "roads": 108,
+        "cells": 56,
+        "vertices": 41325,
+        "triangles": 18023,
+        "parked": 142,
+        "roadTriangles": 4946,
+        "detailTriangles": 13077
+      }
+    },
+    "1_4": {
+      "file": "streets/s_1_4.bin",
+      "bounds": [
+        -3200,
+        0,
+        -1600,
+        1600
+      ],
+      "bytes": 352989,
+      "gzipBytes": 119754,
+      "triangles": 6684,
+      "vertices": 15934,
+      "parked": 22,
+      "cells": 21,
+      "roads": 40,
+      "counts": {
+        "roads": 40,
+        "cells": 21,
+        "vertices": 15934,
+        "triangles": 6684,
+        "parked": 22,
+        "roadTriangles": 2404,
+        "detailTriangles": 4280
+      }
+    },
+    "1_5": {
+      "file": "streets/s_1_5.bin",
+      "bounds": [
+        -3200,
+        1600,
+        -1600,
+        3200
+      ],
+      "bytes": 11258,
+      "gzipBytes": 4580,
+      "triangles": 192,
+      "vertices": 456,
+      "parked": 2,
+      "cells": 2,
+      "roads": 1,
+      "counts": {
+        "roads": 1,
+        "cells": 2,
+        "vertices": 456,
+        "triangles": 192,
+        "parked": 2,
+        "roadTriangles": 72,
+        "detailTriangles": 120
+      }
+    },
+    "1_6": {
+      "file": "streets/s_1_6.bin",
+      "bounds": [
+        -3200,
+        3200,
+        -1600,
+        4800
+      ],
+      "bytes": 324,
+      "gzipBytes": 209,
+      "triangles": 0,
+      "vertices": 0,
+      "parked": 0,
+      "cells": 0,
+      "roads": 0,
+      "counts": {
+        "roads": 0,
+        "cells": 0,
+        "vertices": 0,
+        "triangles": 0,
+        "parked": 0,
+        "roadTriangles": 0,
+        "detailTriangles": 0
+      }
+    },
+    "1_7": {
+      "file": "streets/s_1_7.bin",
+      "bounds": [
+        -3200,
+        4800,
+        -1600,
+        6400
+      ],
+      "bytes": 324,
+      "gzipBytes": 210,
+      "triangles": 0,
+      "vertices": 0,
+      "parked": 0,
+      "cells": 0,
+      "roads": 0,
+      "counts": {
+        "roads": 0,
+        "cells": 0,
+        "vertices": 0,
+        "triangles": 0,
+        "parked": 0,
+        "roadTriangles": 0,
+        "detailTriangles": 0
+      }
+    },
+    "2_0": {
+      "file": "streets/s_2_0.bin",
+      "bounds": [
+        -1600,
+        -6400,
+        0,
+        -4800
+      ],
+      "bytes": 95840,
+      "gzipBytes": 32189,
+      "triangles": 1733,
+      "vertices": 4087,
+      "parked": 3,
+      "cells": 17,
+      "roads": 9,
+      "counts": {
+        "roads": 9,
+        "cells": 17,
+        "vertices": 4087,
+        "triangles": 1733,
+        "parked": 3,
+        "roadTriangles": 626,
+        "detailTriangles": 1107
+      }
+    },
+    "2_1": {
+      "file": "streets/s_2_1.bin",
+      "bounds": [
+        -1600,
+        -4800,
+        0,
+        -3200
+      ],
+      "bytes": 157398,
+      "gzipBytes": 51954,
+      "triangles": 2942,
+      "vertices": 6830,
+      "parked": 24,
+      "cells": 14,
+      "roads": 27,
+      "counts": {
+        "roads": 27,
+        "cells": 14,
+        "vertices": 6830,
+        "triangles": 2942,
+        "parked": 24,
+        "roadTriangles": 856,
+        "detailTriangles": 2086
+      }
+    },
+    "2_2": {
+      "file": "streets/s_2_2.bin",
+      "bounds": [
+        -1600,
+        -3200,
+        0,
+        -1600
+      ],
+      "bytes": 1924091,
+      "gzipBytes": 697796,
+      "triangles": 41137,
+      "vertices": 91031,
+      "parked": 417,
+      "cells": 64,
+      "roads": 194,
+      "counts": {
+        "roads": 194,
+        "cells": 64,
+        "vertices": 91031,
+        "triangles": 41137,
+        "parked": 417,
+        "roadTriangles": 8724,
+        "detailTriangles": 32413
+      }
+    },
+    "2_3": {
+      "file": "streets/s_2_3.bin",
+      "bounds": [
+        -1600,
+        -1600,
+        0,
+        0
+      ],
+      "bytes": 1509958,
+      "gzipBytes": 513887,
+      "triangles": 32041,
+      "vertices": 71491,
+      "parked": 284,
+      "cells": 64,
+      "roads": 227,
+      "counts": {
+        "roads": 227,
+        "cells": 64,
+        "vertices": 71491,
+        "triangles": 32041,
+        "parked": 284,
+        "roadTriangles": 8238,
+        "detailTriangles": 23803
+      }
+    },
+    "2_4": {
+      "file": "streets/s_2_4.bin",
+      "bounds": [
+        -1600,
+        0,
+        0,
+        1600
+      ],
+      "bytes": 844041,
+      "gzipBytes": 273695,
+      "triangles": 15867,
+      "vertices": 37279,
+      "parked": 66,
+      "cells": 61,
+      "roads": 78,
+      "counts": {
+        "roads": 78,
+        "cells": 61,
+        "vertices": 37279,
+        "triangles": 15867,
+        "parked": 66,
+        "roadTriangles": 5652,
+        "detailTriangles": 10215
+      }
+    },
+    "2_5": {
+      "file": "streets/s_2_5.bin",
+      "bounds": [
+        -1600,
+        1600,
+        0,
+        3200
+      ],
+      "bytes": 472031,
+      "gzipBytes": 151074,
+      "triangles": 8506,
+      "vertices": 20258,
+      "parked": 16,
+      "cells": 38,
+      "roads": 28,
+      "counts": {
+        "roads": 28,
+        "cells": 38,
+        "vertices": 20258,
+        "triangles": 8506,
+        "parked": 16,
+        "roadTriangles": 3326,
+        "detailTriangles": 5180
+      }
+    },
+    "2_6": {
+      "file": "streets/s_2_6.bin",
+      "bounds": [
+        -1600,
+        3200,
+        0,
+        4800
+      ],
+      "bytes": 86430,
+      "gzipBytes": 29461,
+      "triangles": 1612,
+      "vertices": 3758,
+      "parked": 9,
+      "cells": 12,
+      "roads": 9,
+      "counts": {
+        "roads": 9,
+        "cells": 12,
+        "vertices": 3758,
+        "triangles": 1612,
+        "parked": 9,
+        "roadTriangles": 590,
+        "detailTriangles": 1022
+      }
+    },
+    "2_7": {
+      "file": "streets/s_2_7.bin",
+      "bounds": [
+        -1600,
+        4800,
+        0,
+        6400
+      ],
+      "bytes": 52414,
+      "gzipBytes": 17462,
+      "triangles": 984,
+      "vertices": 2314,
+      "parked": 3,
+      "cells": 12,
+      "roads": 4,
+      "counts": {
+        "roads": 4,
+        "cells": 12,
+        "vertices": 2314,
+        "triangles": 984,
+        "parked": 3,
+        "roadTriangles": 308,
+        "detailTriangles": 676
+      }
+    },
+    "3_0": {
+      "file": "streets/s_3_0.bin",
+      "bounds": [
+        0,
+        -6400,
+        1600,
+        -4800
+      ],
+      "bytes": 142487,
+      "gzipBytes": 47794,
+      "triangles": 2558,
+      "vertices": 6070,
+      "parked": 5,
+      "cells": 14,
+      "roads": 9,
+      "counts": {
+        "roads": 9,
+        "cells": 14,
+        "vertices": 6070,
+        "triangles": 2558,
+        "parked": 5,
+        "roadTriangles": 1036,
+        "detailTriangles": 1522
+      }
+    },
+    "3_1": {
+      "file": "streets/s_3_1.bin",
+      "bounds": [
+        0,
+        -4800,
+        1600,
+        -3200
+      ],
+      "bytes": 313095,
+      "gzipBytes": 105279,
+      "triangles": 5490,
+      "vertices": 13036,
+      "parked": 17,
+      "cells": 27,
+      "roads": 35,
+      "counts": {
+        "roads": 35,
+        "cells": 27,
+        "vertices": 13036,
+        "triangles": 5490,
+        "parked": 17,
+        "roadTriangles": 2108,
+        "detailTriangles": 3382
+      }
+    },
+    "3_2": {
+      "file": "streets/s_3_2.bin",
+      "bounds": [
+        0,
+        -3200,
+        1600,
+        -1600
+      ],
+      "bytes": 1160128,
+      "gzipBytes": 428505,
+      "triangles": 23558,
+      "vertices": 52030,
+      "parked": 212,
+      "cells": 50,
+      "roads": 156,
+      "counts": {
+        "roads": 156,
+        "cells": 50,
+        "vertices": 52030,
+        "triangles": 23558,
+        "parked": 212,
+        "roadTriangles": 5152,
+        "detailTriangles": 18406
+      }
+    },
+    "3_3": {
+      "file": "streets/s_3_3.bin",
+      "bounds": [
+        0,
+        -1600,
+        1600,
+        0
+      ],
+      "bytes": 888527,
+      "gzipBytes": 305459,
+      "triangles": 17789,
+      "vertices": 40243,
+      "parked": 131,
+      "cells": 48,
+      "roads": 137,
+      "counts": {
+        "roads": 137,
+        "cells": 48,
+        "vertices": 40243,
+        "triangles": 17789,
+        "parked": 131,
+        "roadTriangles": 4854,
+        "detailTriangles": 12935
+      }
+    },
+    "3_4": {
+      "file": "streets/s_3_4.bin",
+      "bounds": [
+        0,
+        0,
+        1600,
+        1600
+      ],
+      "bytes": 140236,
+      "gzipBytes": 49670,
+      "triangles": 2606,
+      "vertices": 6212,
+      "parked": 8,
+      "cells": 19,
+      "roads": 23,
+      "counts": {
+        "roads": 23,
+        "cells": 19,
+        "vertices": 6212,
+        "triangles": 2606,
+        "parked": 8,
+        "roadTriangles": 898,
+        "detailTriangles": 1708
+      }
+    },
+    "3_5": {
+      "file": "streets/s_3_5.bin",
+      "bounds": [
+        0,
+        1600,
+        1600,
+        3200
+      ],
+      "bytes": 345887,
+      "gzipBytes": 115180,
+      "triangles": 6338,
+      "vertices": 14990,
+      "parked": 32,
+      "cells": 33,
+      "roads": 29,
+      "counts": {
+        "roads": 29,
+        "cells": 33,
+        "vertices": 14990,
+        "triangles": 6338,
+        "parked": 32,
+        "roadTriangles": 2316,
+        "detailTriangles": 4022
+      }
+    },
+    "3_6": {
+      "file": "streets/s_3_6.bin",
+      "bounds": [
+        0,
+        3200,
+        1600,
+        4800
+      ],
+      "bytes": 73866,
+      "gzipBytes": 25383,
+      "triangles": 1388,
+      "vertices": 3198,
+      "parked": 10,
+      "cells": 12,
+      "roads": 9,
+      "counts": {
+        "roads": 9,
+        "cells": 12,
+        "vertices": 3198,
+        "triangles": 1388,
+        "parked": 10,
+        "roadTriangles": 496,
+        "detailTriangles": 892
+      }
+    },
+    "3_7": {
+      "file": "streets/s_3_7.bin",
+      "bounds": [
+        0,
+        4800,
+        1600,
+        6400
+      ],
+      "bytes": 701,
+      "gzipBytes": 609,
+      "triangles": 0,
+      "vertices": 0,
+      "parked": 0,
+      "cells": 0,
+      "roads": 0,
+      "counts": {
+        "roads": 0,
+        "cells": 0,
+        "vertices": 0,
+        "triangles": 0,
+        "parked": 0,
+        "roadTriangles": 0,
+        "detailTriangles": 0
+      }
+    },
+    "4_0": {
+      "file": "streets/s_4_0.bin",
+      "bounds": [
+        1600,
+        -6400,
+        3200,
+        -4800
+      ],
+      "bytes": 34248,
+      "gzipBytes": 12814,
+      "triangles": 586,
+      "vertices": 1392,
+      "parked": 3,
+      "cells": 6,
+      "roads": 2,
+      "counts": {
+        "roads": 2,
+        "cells": 6,
+        "vertices": 1392,
+        "triangles": 586,
+        "parked": 3,
+        "roadTriangles": 234,
+        "detailTriangles": 352
+      }
+    },
+    "4_1": {
+      "file": "streets/s_4_1.bin",
+      "bounds": [
+        1600,
+        -4800,
+        3200,
+        -3200
+      ],
+      "bytes": 81245,
+      "gzipBytes": 29213,
+      "triangles": 1434,
+      "vertices": 3448,
+      "parked": 4,
+      "cells": 15,
+      "roads": 7,
+      "counts": {
+        "roads": 7,
+        "cells": 15,
+        "vertices": 3448,
+        "triangles": 1434,
+        "parked": 4,
+        "roadTriangles": 532,
+        "detailTriangles": 902
+      }
+    },
+    "4_2": {
+      "file": "streets/s_4_2.bin",
+      "bounds": [
+        1600,
+        -3200,
+        3200,
+        -1600
+      ],
+      "bytes": 277529,
+      "gzipBytes": 89847,
+      "triangles": 5116,
+      "vertices": 11648,
+      "parked": 16,
+      "cells": 30,
+      "roads": 44,
+      "counts": {
+        "roads": 44,
+        "cells": 30,
+        "vertices": 11648,
+        "triangles": 5116,
+        "parked": 16,
+        "roadTriangles": 1636,
+        "detailTriangles": 3480
+      }
+    },
+    "4_3": {
+      "file": "streets/s_4_3.bin",
+      "bounds": [
+        1600,
+        -1600,
+        3200,
+        0
+      ],
+      "bytes": 76397,
+      "gzipBytes": 26846,
+      "triangles": 1524,
+      "vertices": 3576,
+      "parked": 7,
+      "cells": 15,
+      "roads": 8,
+      "counts": {
+        "roads": 8,
+        "cells": 15,
+        "vertices": 3576,
+        "triangles": 1524,
+        "parked": 7,
+        "roadTriangles": 406,
+        "detailTriangles": 1118
+      }
+    },
+    "4_4": {
+      "file": "streets/s_4_4.bin",
+      "bounds": [
+        1600,
+        0,
+        3200,
+        1600
+      ],
+      "bytes": 13077,
+      "gzipBytes": 5301,
+      "triangles": 256,
+      "vertices": 592,
+      "parked": 5,
+      "cells": 3,
+      "roads": 1,
+      "counts": {
+        "roads": 1,
+        "cells": 3,
+        "vertices": 592,
+        "triangles": 256,
+        "parked": 5,
+        "roadTriangles": 72,
+        "detailTriangles": 184
+      }
+    },
+    "4_5": {
+      "file": "streets/s_4_5.bin",
+      "bounds": [
+        1600,
+        1600,
+        3200,
+        3200
+      ],
+      "bytes": 322,
+      "gzipBytes": 200,
+      "triangles": 0,
+      "vertices": 0,
+      "parked": 0,
+      "cells": 0,
+      "roads": 0,
+      "counts": {
+        "roads": 0,
+        "cells": 0,
+        "vertices": 0,
+        "triangles": 0,
+        "parked": 0,
+        "roadTriangles": 0,
+        "detailTriangles": 0
+      }
+    },
+    "4_6": {
+      "file": "streets/s_4_6.bin",
+      "bounds": [
+        1600,
+        3200,
+        3200,
+        4800
+      ],
+      "bytes": 322,
+      "gzipBytes": 205,
+      "triangles": 0,
+      "vertices": 0,
+      "parked": 0,
+      "cells": 0,
+      "roads": 0,
+      "counts": {
+        "roads": 0,
+        "cells": 0,
+        "vertices": 0,
+        "triangles": 0,
+        "parked": 0,
+        "roadTriangles": 0,
+        "detailTriangles": 0
+      }
+    },
+    "4_7": {
+      "file": "streets/s_4_7.bin",
+      "bounds": [
+        1600,
+        4800,
+        3200,
+        6400
+      ],
+      "bytes": 322,
+      "gzipBytes": 208,
+      "triangles": 0,
+      "vertices": 0,
+      "parked": 0,
+      "cells": 0,
+      "roads": 0,
+      "counts": {
+        "roads": 0,
+        "cells": 0,
+        "vertices": 0,
+        "triangles": 0,
+        "parked": 0,
+        "roadTriangles": 0,
+        "detailTriangles": 0
+      }
+    },
+    "5_0": {
+      "file": "streets/s_5_0.bin",
+      "bounds": [
+        3200,
+        -6400,
+        4800,
+        -4800
+      ],
+      "bytes": 52263,
+      "gzipBytes": 18869,
+      "triangles": 926,
+      "vertices": 2182,
+      "parked": 1,
+      "cells": 6,
+      "roads": 3,
+      "counts": {
+        "roads": 3,
+        "cells": 6,
+        "vertices": 2182,
+        "triangles": 926,
+        "parked": 1,
+        "roadTriangles": 360,
+        "detailTriangles": 566
+      }
+    },
+    "5_1": {
+      "file": "streets/s_5_1.bin",
+      "bounds": [
+        3200,
+        -4800,
+        4800,
+        -3200
+      ],
+      "bytes": 104484,
+      "gzipBytes": 33122,
+      "triangles": 1744,
+      "vertices": 4092,
+      "parked": 8,
+      "cells": 16,
+      "roads": 7,
+      "counts": {
+        "roads": 7,
+        "cells": 16,
+        "vertices": 4092,
+        "triangles": 1744,
+        "parked": 8,
+        "roadTriangles": 610,
+        "detailTriangles": 1134
+      }
+    },
+    "5_2": {
+      "file": "streets/s_5_2.bin",
+      "bounds": [
+        3200,
+        -3200,
+        4800,
+        -1600
+      ],
+      "bytes": 570,
+      "gzipBytes": 483,
+      "triangles": 0,
+      "vertices": 0,
+      "parked": 0,
+      "cells": 0,
+      "roads": 0,
+      "counts": {
+        "roads": 0,
+        "cells": 0,
+        "vertices": 0,
+        "triangles": 0,
+        "parked": 0,
+        "roadTriangles": 0,
+        "detailTriangles": 0
+      }
+    },
+    "5_3": {
+      "file": "streets/s_5_3.bin",
+      "bounds": [
+        3200,
+        -1600,
+        4800,
+        0
+      ],
+      "bytes": 320,
+      "gzipBytes": 207,
+      "triangles": 0,
+      "vertices": 0,
+      "parked": 0,
+      "cells": 0,
+      "roads": 0,
+      "counts": {
+        "roads": 0,
+        "cells": 0,
+        "vertices": 0,
+        "triangles": 0,
+        "parked": 0,
+        "roadTriangles": 0,
+        "detailTriangles": 0
+      }
+    },
+    "5_4": {
+      "file": "streets/s_5_4.bin",
+      "bounds": [
+        3200,
+        0,
+        4800,
+        1600
+      ],
+      "bytes": 319,
+      "gzipBytes": 206,
+      "triangles": 0,
+      "vertices": 0,
+      "parked": 0,
+      "cells": 0,
+      "roads": 0,
+      "counts": {
+        "roads": 0,
+        "cells": 0,
+        "vertices": 0,
+        "triangles": 0,
+        "parked": 0,
+        "roadTriangles": 0,
+        "detailTriangles": 0
+      }
+    },
+    "5_5": {
+      "file": "streets/s_5_5.bin",
+      "bounds": [
+        3200,
+        1600,
+        4800,
+        3200
+      ],
+      "bytes": 322,
+      "gzipBytes": 207,
+      "triangles": 0,
+      "vertices": 0,
+      "parked": 0,
+      "cells": 0,
+      "roads": 0,
+      "counts": {
+        "roads": 0,
+        "cells": 0,
+        "vertices": 0,
+        "triangles": 0,
+        "parked": 0,
+        "roadTriangles": 0,
+        "detailTriangles": 0
+      }
+    },
+    "5_6": {
+      "file": "streets/s_5_6.bin",
+      "bounds": [
+        3200,
+        3200,
+        4800,
+        4800
+      ],
+      "bytes": 322,
+      "gzipBytes": 201,
+      "triangles": 0,
+      "vertices": 0,
+      "parked": 0,
+      "cells": 0,
+      "roads": 0,
+      "counts": {
+        "roads": 0,
+        "cells": 0,
+        "vertices": 0,
+        "triangles": 0,
+        "parked": 0,
+        "roadTriangles": 0,
+        "detailTriangles": 0
+      }
+    },
+    "5_7": {
+      "file": "streets/s_5_7.bin",
+      "bounds": [
+        3200,
+        4800,
+        4800,
+        6400
+      ],
+      "bytes": 322,
+      "gzipBytes": 206,
+      "triangles": 0,
+      "vertices": 0,
+      "parked": 0,
+      "cells": 0,
+      "roads": 0,
+      "counts": {
+        "roads": 0,
+        "cells": 0,
+        "vertices": 0,
+        "triangles": 0,
+        "parked": 0,
+        "roadTriangles": 0,
+        "detailTriangles": 0
+      }
+    },
+    "6_0": {
+      "file": "streets/s_6_0.bin",
+      "bounds": [
+        4800,
+        -6400,
+        6400,
+        -4800
+      ],
+      "bytes": 12606,
+      "gzipBytes": 5450,
+      "triangles": 242,
+      "vertices": 588,
+      "parked": 0,
+      "cells": 4,
+      "roads": 1,
+      "counts": {
+        "roads": 1,
+        "cells": 4,
+        "vertices": 588,
+        "triangles": 242,
+        "parked": 0,
+        "roadTriangles": 62,
+        "detailTriangles": 180
+      }
+    },
+    "6_1": {
+      "file": "streets/s_6_1.bin",
+      "bounds": [
+        4800,
+        -4800,
+        6400,
+        -3200
+      ],
+      "bytes": 324,
+      "gzipBytes": 206,
+      "triangles": 0,
+      "vertices": 0,
+      "parked": 0,
+      "cells": 0,
+      "roads": 0,
+      "counts": {
+        "roads": 0,
+        "cells": 0,
+        "vertices": 0,
+        "triangles": 0,
+        "parked": 0,
+        "roadTriangles": 0,
+        "detailTriangles": 0
+      }
+    },
+    "6_2": {
+      "file": "streets/s_6_2.bin",
+      "bounds": [
+        4800,
+        -3200,
+        6400,
+        -1600
+      ],
+      "bytes": 324,
+      "gzipBytes": 208,
+      "triangles": 0,
+      "vertices": 0,
+      "parked": 0,
+      "cells": 0,
+      "roads": 0,
+      "counts": {
+        "roads": 0,
+        "cells": 0,
+        "vertices": 0,
+        "triangles": 0,
+        "parked": 0,
+        "roadTriangles": 0,
+        "detailTriangles": 0
+      }
+    },
+    "6_3": {
+      "file": "streets/s_6_3.bin",
+      "bounds": [
+        4800,
+        -1600,
+        6400,
+        0
+      ],
+      "bytes": 320,
+      "gzipBytes": 206,
+      "triangles": 0,
+      "vertices": 0,
+      "parked": 0,
+      "cells": 0,
+      "roads": 0,
+      "counts": {
+        "roads": 0,
+        "cells": 0,
+        "vertices": 0,
+        "triangles": 0,
+        "parked": 0,
+        "roadTriangles": 0,
+        "detailTriangles": 0
+      }
+    },
+    "6_4": {
+      "file": "streets/s_6_4.bin",
+      "bounds": [
+        4800,
+        0,
+        6400,
+        1600
+      ],
+      "bytes": 319,
+      "gzipBytes": 205,
+      "triangles": 0,
+      "vertices": 0,
+      "parked": 0,
+      "cells": 0,
+      "roads": 0,
+      "counts": {
+        "roads": 0,
+        "cells": 0,
+        "vertices": 0,
+        "triangles": 0,
+        "parked": 0,
+        "roadTriangles": 0,
+        "detailTriangles": 0
+      }
+    },
+    "6_5": {
+      "file": "streets/s_6_5.bin",
+      "bounds": [
+        4800,
+        1600,
+        6400,
+        3200
+      ],
+      "bytes": 322,
+      "gzipBytes": 208,
+      "triangles": 0,
+      "vertices": 0,
+      "parked": 0,
+      "cells": 0,
+      "roads": 0,
+      "counts": {
+        "roads": 0,
+        "cells": 0,
+        "vertices": 0,
+        "triangles": 0,
+        "parked": 0,
+        "roadTriangles": 0,
+        "detailTriangles": 0
+      }
+    },
+    "6_6": {
+      "file": "streets/s_6_6.bin",
+      "bounds": [
+        4800,
+        3200,
+        6400,
+        4800
+      ],
+      "bytes": 322,
+      "gzipBytes": 207,
+      "triangles": 0,
+      "vertices": 0,
+      "parked": 0,
+      "cells": 0,
+      "roads": 0,
+      "counts": {
+        "roads": 0,
+        "cells": 0,
+        "vertices": 0,
+        "triangles": 0,
+        "parked": 0,
+        "roadTriangles": 0,
+        "detailTriangles": 0
+      }
+    },
+    "6_7": {
+      "file": "streets/s_6_7.bin",
+      "bounds": [
+        4800,
+        4800,
+        6400,
+        6400
+      ],
+      "bytes": 322,
+      "gzipBytes": 200,
+      "triangles": 0,
+      "vertices": 0,
+      "parked": 0,
+      "cells": 0,
+      "roads": 0,
+      "counts": {
+        "roads": 0,
+        "cells": 0,
+        "vertices": 0,
+        "triangles": 0,
+        "parked": 0,
+        "roadTriangles": 0,
+        "detailTriangles": 0
+      }
+    }
+  },
+  "totals": {
+    "sectors": 56,
+    "bytes": 12091794,
+    "gzipBytes": 4178144,
+    "triangles": 240598,
+    "vertices": 549254,
+    "parked": 1666,
+    "cells": 822,
+    "roads": 1462
+  },
+  "runtime": {
+    "module": "streets-layer.mjs",
+    "register": "registerSectorLayer",
+    "name": "streets",
+    "cellM": 200,
+    "detailLodDistanceM": 340,
+    "maxDistanceM": 3000,
+    "draws": "1 merged road mesh per visible road sector + 1 merged detail mesh per visible 200 m cell (hidden beyond detailLodDistanceM)"
+  },
+  "binFormat": {
+    "schema": "atlas-streets-sector/1",
+    "magic": "ASLA",
+    "header": "offset 0: magic 4 bytes, uint16 version=1, uint16 reserved, uint32 headerLen, then UTF-8 JSON header; binary body starts at 12+headerLen; all values little-endian",
+    "cellM": 200,
+    "roadSection": "structure-of-arrays: vertices * float32 arrays in order x,z local meters, aRoad u,s,cat,seed, aJunc, aSurf, aWeight; when descriptor.obs is true then vertices * 4 interleaved float32 aObs r,g,b,w (observed road colour linear + weight); then uint16/uint32 indices (descriptor.idx)",
+    "detailSection": "structure-of-arrays: vertices * uint16 x,z,y (q/38-16 m, q/38-16 m, q/1000 m), vertices * int8 nx,ny,nz (/127), vertices * uint8 r,g,b = sqrt(linear)*255 (decode squared); then uint16/uint32 indices",
+    "limeSection": "u32 count; per road: f32 w, u32 pointCount, pointCount * (f32 x, f32 z) world meters (base road hiding)",
+    "parkedSection": "u32 count, then count records of 24 bytes (offsets below)"
+  },
+  "parked": {
+    "schema": "atlas-streets-parked/1",
+    "section": "parked",
+    "location": "streets/s_<sectorKey>.bin (little-endian; header.parked gives offset/bytes/count)",
+    "recordBytes": 24,
+    "sectionLayout": "u32 count, then count records of 24 bytes (offsets below)",
+    "fields": [
+      {
+        "name": "x",
+        "offset": 0,
+        "type": "float32",
+        "unit": "m",
+        "note": "world X (east)"
+      },
+      {
+        "name": "z",
+        "offset": 4,
+        "type": "float32",
+        "unit": "m",
+        "note": "world Z (south)"
+      },
+      {
+        "name": "tx",
+        "offset": 8,
+        "type": "float32",
+        "note": "unit tangent X (car forward)"
+      },
+      {
+        "name": "tz",
+        "offset": 12,
+        "type": "float32",
+        "note": "unit tangent Z (car forward)"
+      },
+      {
+        "name": "y",
+        "offset": 16,
+        "type": "float32",
+        "unit": "m",
+        "note": "road overlay height (0.165)"
+      },
+      {
+        "name": "r",
+        "offset": 20,
+        "type": "uint8",
+        "note": "round(sqrt(linear R)) * 255"
+      },
+      {
+        "name": "g",
+        "offset": 21,
+        "type": "uint8",
+        "note": "round(sqrt(linear G)) * 255"
+      },
+      {
+        "name": "b",
+        "offset": 22,
+        "type": "uint8",
+        "note": "round(sqrt(linear B)) * 255"
+      },
+      {
+        "name": "kind",
+        "offset": 23,
+        "type": "uint8",
+        "note": "0 car, 1 taxi/van, 2 pickup"
+      }
+    ],
+    "colourDecode": "linear = (u8/255)^2",
+    "kinds": {
+      "0": "car",
+      "1": "taxi/van",
+      "2": "pickup"
+    },
+    "usage": "Canonical parked-vehicle input for tools/vehicles.mjs re-skinning after streets. The streets runtime also renders these records in its detail cells; runtime exposes them as globalThis.__atlasStreetsLayer.getParked(sectorKey)."
+  },
+  "budgets": {
+    "densestSector": "2_2",
+    "densestSectorGzipBytes": 697796,
+    "perSectorGzipBudgetAllLayers": 1572864
+  }
+}

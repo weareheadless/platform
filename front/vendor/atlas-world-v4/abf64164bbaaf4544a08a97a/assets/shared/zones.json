@@ -1,0 +1,36 @@
+{
+  "schema": "atlas-v4-zones-texture/1",
+  "image": "shared/zones.png",
+  "bytes": 21069,
+  "bounds": [
+    -5250,
+    -6800,
+    5850,
+    6800
+  ],
+  "cellM": 50,
+  "cols": 222,
+  "rows": 272,
+  "encoding": {
+    "R": "profile index * 51 (centro 0, residential 51, frontier 102, coast 153, condo 204)",
+    "G": "commercial * 255 (0..1)",
+    "B": "weight * 255 (0..1)",
+    "A": "coast proximity * 255: clamp(1 - coastDist / 250, 0, 1)",
+    "bounds": "world x0,z0,x1,z1; cell centre x=x0+(col+0.5)*cellM, z=z0+(row+0.5)*cellM; row 0 = north (z0)"
+  },
+  "profiles": [
+    "centro",
+    "residential",
+    "frontier",
+    "coast",
+    "condo"
+  ],
+  "profileEnum": {
+    "centro": 0,
+    "residential": 1,
+    "frontier": 2,
+    "coast": 3,
+    "condo": 4
+  },
+  "source": "city/zones.json + city/zones.bin (tools/zones.py)"
+}

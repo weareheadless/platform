@@ -1,0 +1,2360 @@
+{
+  "schema": "atlas-canopy-city/1",
+  "generator": "tools/canopy.mjs",
+  "mode": "city",
+  "scope": "city-wide; per-sector binary files + shared prototype geometry/textures; no whole-city JS data modules",
+  "bounds": [
+    -5250,
+    -6800,
+    6400,
+    6800
+  ],
+  "profiles": [
+    "centro",
+    "residential",
+    "frontier",
+    "coast",
+    "condo"
+  ],
+  "assets": {
+    "atlas": "canopy/atlas.png",
+    "shadow": "canopy/shadow.png",
+    "geometry": "canopy/geometry.bin"
+  },
+  "lod": {
+    "loadDistanceM": 100000,
+    "nearM": 240,
+    "midM": 420,
+    "farM": 760,
+    "hysteresisM": 10,
+    "jitterM": 10,
+    "cellSizeM": 200,
+    "frustumMarginM": 8,
+    "shadowFarExtraM": 0,
+    "nativeHideExtraM": 20,
+    "protoFarM": {
+      "groundcover": 280,
+      "shrub": 360,
+      "shrub_flower": 360,
+      "banana_cluster": 520,
+      "palm_fan": 560,
+      "flower_tree": 560,
+      "broad_small": 680,
+      "broad_medium": 740,
+      "broad_large": 760,
+      "palm_coconut": 760,
+      "palm_royal": 760
+    }
+  },
+  "weight": {
+    "file": "canopy/zone-weight.bin",
+    "bounds": [
+      -5250,
+      -6800,
+      5850,
+      6800
+    ],
+    "cellM": 50,
+    "cols": 222,
+    "rows": 272,
+    "bytes": 60384,
+    "encoding": "uint8 weight * 255, row-major, row 0 = z0"
+  },
+  "prototypes": [
+    {
+      "name": "broad_large",
+      "kind": "foliage",
+      "vertices": 455,
+      "triangles": 428,
+      "position": {
+        "offset": 0,
+        "length": 1365
+      },
+      "normal": {
+        "offset": 5464,
+        "length": 1365
+      },
+      "color": {
+        "offset": 10928,
+        "length": 1365
+      },
+      "uv": {
+        "offset": 16392,
+        "length": 910
+      },
+      "index": {
+        "offset": 20032,
+        "length": 1284
+      },
+      "meta": {
+        "type": "tree",
+        "r": 4,
+        "shadow": 1.1,
+        "cls": "broadleaf"
+      },
+      "bound": {
+        "center": [
+          -0.3345377445220947,
+          4.043492431752384,
+          0.029189586639404297
+        ],
+        "radius": 5.687540119696151
+      },
+      "lods": [
+        {
+          "level": 0,
+          "vertices": 455,
+          "triangles": 428,
+          "position": {
+            "offset": 0,
+            "length": 1365
+          },
+          "normal": {
+            "offset": 5464,
+            "length": 1365
+          },
+          "color": {
+            "offset": 10928,
+            "length": 1365
+          },
+          "uv": {
+            "offset": 16392,
+            "length": 910
+          },
+          "index": {
+            "offset": 20032,
+            "length": 1284
+          }
+        },
+        {
+          "level": 1,
+          "vertices": 166,
+          "triangles": 152,
+          "position": {
+            "offset": 136056,
+            "length": 498
+          },
+          "normal": {
+            "offset": 138048,
+            "length": 498
+          },
+          "color": {
+            "offset": 140040,
+            "length": 498
+          },
+          "uv": {
+            "offset": 142032,
+            "length": 332
+          },
+          "index": {
+            "offset": 143360,
+            "length": 456
+          }
+        },
+        {
+          "level": 2,
+          "vertices": 70,
+          "triangles": 66,
+          "position": {
+            "offset": 145184,
+            "length": 210
+          },
+          "normal": {
+            "offset": 146024,
+            "length": 210
+          },
+          "color": {
+            "offset": 146864,
+            "length": 210
+          },
+          "uv": {
+            "offset": 147704,
+            "length": 140
+          },
+          "index": {
+            "offset": 148264,
+            "length": 198
+          }
+        }
+      ]
+    },
+    {
+      "name": "broad_medium",
+      "kind": "foliage",
+      "vertices": 384,
+      "triangles": 360,
+      "position": {
+        "offset": 25168,
+        "length": 1152
+      },
+      "normal": {
+        "offset": 29776,
+        "length": 1152
+      },
+      "color": {
+        "offset": 34384,
+        "length": 1152
+      },
+      "uv": {
+        "offset": 38992,
+        "length": 768
+      },
+      "index": {
+        "offset": 42064,
+        "length": 1080
+      },
+      "meta": {
+        "type": "tree",
+        "r": 2.85,
+        "shadow": 1.08,
+        "cls": "broadleaf"
+      },
+      "bound": {
+        "center": [
+          -0.4185652732849121,
+          3.1615063585340977,
+          0.025868654251098633
+        ],
+        "radius": 4.1552565861058275
+      },
+      "lods": [
+        {
+          "level": 0,
+          "vertices": 384,
+          "triangles": 360,
+          "position": {
+            "offset": 25168,
+            "length": 1152
+          },
+          "normal": {
+            "offset": 29776,
+            "length": 1152
+          },
+          "color": {
+            "offset": 34384,
+            "length": 1152
+          },
+          "uv": {
+            "offset": 38992,
+            "length": 768
+          },
+          "index": {
+            "offset": 42064,
+            "length": 1080
+          }
+        },
+        {
+          "level": 1,
+          "vertices": 130,
+          "triangles": 118,
+          "position": {
+            "offset": 149056,
+            "length": 390
+          },
+          "normal": {
+            "offset": 150616,
+            "length": 390
+          },
+          "color": {
+            "offset": 152176,
+            "length": 390
+          },
+          "uv": {
+            "offset": 153736,
+            "length": 260
+          },
+          "index": {
+            "offset": 154776,
+            "length": 354
+          }
+        },
+        {
+          "level": 2,
+          "vertices": 58,
+          "triangles": 50,
+          "position": {
+            "offset": 156192,
+            "length": 174
+          },
+          "normal": {
+            "offset": 156888,
+            "length": 174
+          },
+          "color": {
+            "offset": 157584,
+            "length": 174
+          },
+          "uv": {
+            "offset": 158280,
+            "length": 116
+          },
+          "index": {
+            "offset": 158744,
+            "length": 150
+          }
+        }
+      ]
+    },
+    {
+      "name": "broad_small",
+      "kind": "foliage",
+      "vertices": 318,
+      "triangles": 300,
+      "position": {
+        "offset": 46384,
+        "length": 954
+      },
+      "normal": {
+        "offset": 50200,
+        "length": 954
+      },
+      "color": {
+        "offset": 54016,
+        "length": 954
+      },
+      "uv": {
+        "offset": 57832,
+        "length": 636
+      },
+      "index": {
+        "offset": 60376,
+        "length": 900
+      },
+      "meta": {
+        "type": "small",
+        "r": 1.95,
+        "shadow": 1.05,
+        "cls": "broadleaf"
+      },
+      "bound": {
+        "center": [
+          0.07825148105621338,
+          2.1887804195284843,
+          0.3452160358428955
+        ],
+        "radius": 2.9908271893428915
+      },
+      "lods": [
+        {
+          "level": 0,
+          "vertices": 318,
+          "triangles": 300,
+          "position": {
+            "offset": 46384,
+            "length": 954
+          },
+          "normal": {
+            "offset": 50200,
+            "length": 954
+          },
+          "color": {
+            "offset": 54016,
+            "length": 954
+          },
+          "uv": {
+            "offset": 57832,
+            "length": 636
+          },
+          "index": {
+            "offset": 60376,
+            "length": 900
+          }
+        },
+        {
+          "level": 1,
+          "vertices": 100,
+          "triangles": 100,
+          "position": {
+            "offset": 159344,
+            "length": 300
+          },
+          "normal": {
+            "offset": 160544,
+            "length": 300
+          },
+          "color": {
+            "offset": 161744,
+            "length": 300
+          },
+          "uv": {
+            "offset": 162944,
+            "length": 200
+          },
+          "index": {
+            "offset": 163744,
+            "length": 300
+          }
+        },
+        {
+          "level": 2,
+          "vertices": 50,
+          "triangles": 46,
+          "position": {
+            "offset": 164944,
+            "length": 150
+          },
+          "normal": {
+            "offset": 165544,
+            "length": 150
+          },
+          "color": {
+            "offset": 166144,
+            "length": 150
+          },
+          "uv": {
+            "offset": 166744,
+            "length": 100
+          },
+          "index": {
+            "offset": 167144,
+            "length": 138
+          }
+        }
+      ]
+    },
+    {
+      "name": "flower_tree",
+      "kind": "foliage",
+      "vertices": 258,
+      "triangles": 244,
+      "position": {
+        "offset": 63976,
+        "length": 774
+      },
+      "normal": {
+        "offset": 67072,
+        "length": 774
+      },
+      "color": {
+        "offset": 70168,
+        "length": 774
+      },
+      "uv": {
+        "offset": 73264,
+        "length": 516
+      },
+      "index": {
+        "offset": 75328,
+        "length": 732
+      },
+      "meta": {
+        "type": "small",
+        "r": 2.05,
+        "shadow": 1.02,
+        "cls": "flower"
+      },
+      "bound": {
+        "center": [
+          0.025629878044128418,
+          2.229381412267685,
+          0.02096658945083618
+        ],
+        "radius": 2.7022496072259785
+      },
+      "lods": [
+        {
+          "level": 0,
+          "vertices": 258,
+          "triangles": 244,
+          "position": {
+            "offset": 63976,
+            "length": 774
+          },
+          "normal": {
+            "offset": 67072,
+            "length": 774
+          },
+          "color": {
+            "offset": 70168,
+            "length": 774
+          },
+          "uv": {
+            "offset": 73264,
+            "length": 516
+          },
+          "index": {
+            "offset": 75328,
+            "length": 732
+          }
+        },
+        {
+          "level": 1,
+          "vertices": 110,
+          "triangles": 98,
+          "position": {
+            "offset": 167696,
+            "length": 330
+          },
+          "normal": {
+            "offset": 169016,
+            "length": 330
+          },
+          "color": {
+            "offset": 170336,
+            "length": 330
+          },
+          "uv": {
+            "offset": 171656,
+            "length": 220
+          },
+          "index": {
+            "offset": 172536,
+            "length": 294
+          }
+        },
+        {
+          "level": 2,
+          "vertices": 42,
+          "triangles": 42,
+          "position": {
+            "offset": 173712,
+            "length": 126
+          },
+          "normal": {
+            "offset": 174216,
+            "length": 126
+          },
+          "color": {
+            "offset": 174720,
+            "length": 126
+          },
+          "uv": {
+            "offset": 175224,
+            "length": 84
+          },
+          "index": {
+            "offset": 175560,
+            "length": 126
+          }
+        }
+      ]
+    },
+    {
+      "name": "palm_coconut",
+      "kind": "foliage",
+      "vertices": 300,
+      "triangles": 342,
+      "position": {
+        "offset": 78256,
+        "length": 900
+      },
+      "normal": {
+        "offset": 81856,
+        "length": 900
+      },
+      "color": {
+        "offset": 85456,
+        "length": 900
+      },
+      "uv": {
+        "offset": 89056,
+        "length": 600
+      },
+      "index": {
+        "offset": 91456,
+        "length": 1026
+      },
+      "meta": {
+        "type": "tree",
+        "r": 2.75,
+        "shadow": 0.88,
+        "cls": "palm"
+      },
+      "bound": {
+        "center": [
+          1.1221307516098022,
+          4.335179291665554,
+          -0.0704735517501831
+        ],
+        "radius": 5.340017665796026
+      },
+      "lods": [
+        {
+          "level": 0,
+          "vertices": 300,
+          "triangles": 342,
+          "position": {
+            "offset": 78256,
+            "length": 900
+          },
+          "normal": {
+            "offset": 81856,
+            "length": 900
+          },
+          "color": {
+            "offset": 85456,
+            "length": 900
+          },
+          "uv": {
+            "offset": 89056,
+            "length": 600
+          },
+          "index": {
+            "offset": 91456,
+            "length": 1026
+          }
+        },
+        {
+          "level": 1,
+          "vertices": 128,
+          "triangles": 128,
+          "position": {
+            "offset": 176064,
+            "length": 384
+          },
+          "normal": {
+            "offset": 177600,
+            "length": 384
+          },
+          "color": {
+            "offset": 179136,
+            "length": 384
+          },
+          "uv": {
+            "offset": 180672,
+            "length": 256
+          },
+          "index": {
+            "offset": 181696,
+            "length": 384
+          }
+        },
+        {
+          "level": 2,
+          "vertices": 54,
+          "triangles": 44,
+          "position": {
+            "offset": 183232,
+            "length": 162
+          },
+          "normal": {
+            "offset": 183880,
+            "length": 162
+          },
+          "color": {
+            "offset": 184528,
+            "length": 162
+          },
+          "uv": {
+            "offset": 185176,
+            "length": 108
+          },
+          "index": {
+            "offset": 185608,
+            "length": 132
+          }
+        }
+      ]
+    },
+    {
+      "name": "palm_royal",
+      "kind": "foliage",
+      "vertices": 254,
+      "triangles": 282,
+      "position": {
+        "offset": 95560,
+        "length": 762
+      },
+      "normal": {
+        "offset": 98608,
+        "length": 762
+      },
+      "color": {
+        "offset": 101656,
+        "length": 762
+      },
+      "uv": {
+        "offset": 104704,
+        "length": 508
+      },
+      "index": {
+        "offset": 106736,
+        "length": 846
+      },
+      "meta": {
+        "type": "tree",
+        "r": 2.45,
+        "shadow": 0.82,
+        "cls": "palm"
+      },
+      "bound": {
+        "center": [
+          0.3707730770111084,
+          4.874706557951868,
+          0.14233815670013428
+        ],
+        "radius": 5.478688214338668
+      },
+      "lods": [
+        {
+          "level": 0,
+          "vertices": 254,
+          "triangles": 282,
+          "position": {
+            "offset": 95560,
+            "length": 762
+          },
+          "normal": {
+            "offset": 98608,
+            "length": 762
+          },
+          "color": {
+            "offset": 101656,
+            "length": 762
+          },
+          "uv": {
+            "offset": 104704,
+            "length": 508
+          },
+          "index": {
+            "offset": 106736,
+            "length": 846
+          }
+        },
+        {
+          "level": 1,
+          "vertices": 132,
+          "triangles": 138,
+          "position": {
+            "offset": 186136,
+            "length": 396
+          },
+          "normal": {
+            "offset": 187720,
+            "length": 396
+          },
+          "color": {
+            "offset": 189304,
+            "length": 396
+          },
+          "uv": {
+            "offset": 190888,
+            "length": 264
+          },
+          "index": {
+            "offset": 191944,
+            "length": 414
+          }
+        },
+        {
+          "level": 2,
+          "vertices": 54,
+          "triangles": 44,
+          "position": {
+            "offset": 193600,
+            "length": 162
+          },
+          "normal": {
+            "offset": 194248,
+            "length": 162
+          },
+          "color": {
+            "offset": 194896,
+            "length": 162
+          },
+          "uv": {
+            "offset": 195544,
+            "length": 108
+          },
+          "index": {
+            "offset": 195976,
+            "length": 132
+          }
+        }
+      ]
+    },
+    {
+      "name": "palm_fan",
+      "kind": "foliage",
+      "vertices": 164,
+      "triangles": 164,
+      "position": {
+        "offset": 110120,
+        "length": 492
+      },
+      "normal": {
+        "offset": 112088,
+        "length": 492
+      },
+      "color": {
+        "offset": 114056,
+        "length": 492
+      },
+      "uv": {
+        "offset": 116024,
+        "length": 328
+      },
+      "index": {
+        "offset": 117336,
+        "length": 492
+      },
+      "meta": {
+        "type": "small",
+        "r": 2.05,
+        "shadow": 0.92,
+        "cls": "palm"
+      },
+      "bound": {
+        "center": [
+          0.05123746395111084,
+          1.421439591795206,
+          0.0374375581741333
+        ],
+        "radius": 2.809564293277214
+      },
+      "lods": [
+        {
+          "level": 0,
+          "vertices": 164,
+          "triangles": 164,
+          "position": {
+            "offset": 110120,
+            "length": 492
+          },
+          "normal": {
+            "offset": 112088,
+            "length": 492
+          },
+          "color": {
+            "offset": 114056,
+            "length": 492
+          },
+          "uv": {
+            "offset": 116024,
+            "length": 328
+          },
+          "index": {
+            "offset": 117336,
+            "length": 492
+          }
+        },
+        {
+          "level": 1,
+          "vertices": 80,
+          "triangles": 72,
+          "position": {
+            "offset": 196504,
+            "length": 240
+          },
+          "normal": {
+            "offset": 197464,
+            "length": 240
+          },
+          "color": {
+            "offset": 198424,
+            "length": 240
+          },
+          "uv": {
+            "offset": 199384,
+            "length": 160
+          },
+          "index": {
+            "offset": 200024,
+            "length": 216
+          }
+        },
+        {
+          "level": 2,
+          "vertices": 42,
+          "triangles": 32,
+          "position": {
+            "offset": 200888,
+            "length": 126
+          },
+          "normal": {
+            "offset": 201392,
+            "length": 126
+          },
+          "color": {
+            "offset": 201896,
+            "length": 126
+          },
+          "uv": {
+            "offset": 202400,
+            "length": 84
+          },
+          "index": {
+            "offset": 202736,
+            "length": 96
+          }
+        }
+      ]
+    },
+    {
+      "name": "banana_cluster",
+      "kind": "foliage",
+      "vertices": 132,
+      "triangles": 122,
+      "position": {
+        "offset": 119304,
+        "length": 396
+      },
+      "normal": {
+        "offset": 120888,
+        "length": 396
+      },
+      "color": {
+        "offset": 122472,
+        "length": 396
+      },
+      "uv": {
+        "offset": 124056,
+        "length": 264
+      },
+      "index": {
+        "offset": 125112,
+        "length": 366
+      },
+      "meta": {
+        "type": "banana",
+        "r": 1.45,
+        "shadow": 0.85,
+        "cls": "banana"
+      },
+      "bound": {
+        "center": [
+          -0.1581670045852661,
+          0.7575128376483917,
+          -0.09226536750793457
+        ],
+        "radius": 3.0565266286493
+      },
+      "lods": [
+        {
+          "level": 0,
+          "vertices": 132,
+          "triangles": 122,
+          "position": {
+            "offset": 119304,
+            "length": 396
+          },
+          "normal": {
+            "offset": 120888,
+            "length": 396
+          },
+          "color": {
+            "offset": 122472,
+            "length": 396
+          },
+          "uv": {
+            "offset": 124056,
+            "length": 264
+          },
+          "index": {
+            "offset": 125112,
+            "length": 366
+          }
+        },
+        {
+          "level": 1,
+          "vertices": 64,
+          "triangles": 54,
+          "position": {
+            "offset": 203120,
+            "length": 192
+          },
+          "normal": {
+            "offset": 203888,
+            "length": 192
+          },
+          "color": {
+            "offset": 204656,
+            "length": 192
+          },
+          "uv": {
+            "offset": 205424,
+            "length": 128
+          },
+          "index": {
+            "offset": 205936,
+            "length": 162
+          }
+        },
+        {
+          "level": 2,
+          "vertices": 36,
+          "triangles": 32,
+          "position": {
+            "offset": 206584,
+            "length": 108
+          },
+          "normal": {
+            "offset": 207016,
+            "length": 108
+          },
+          "color": {
+            "offset": 207448,
+            "length": 108
+          },
+          "uv": {
+            "offset": 207880,
+            "length": 72
+          },
+          "index": {
+            "offset": 208168,
+            "length": 96
+          }
+        }
+      ]
+    },
+    {
+      "name": "shrub",
+      "kind": "foliage",
+      "vertices": 60,
+      "triangles": 72,
+      "position": {
+        "offset": 126576,
+        "length": 180
+      },
+      "normal": {
+        "offset": 127296,
+        "length": 180
+      },
+      "color": {
+        "offset": 128016,
+        "length": 180
+      },
+      "uv": {
+        "offset": 128736,
+        "length": 120
+      },
+      "index": {
+        "offset": 129216,
+        "length": 216
+      },
+      "meta": {
+        "type": "shrub",
+        "r": 0.78,
+        "shadow": 0.95,
+        "cls": "shrub"
+      },
+      "bound": {
+        "center": [
+          0.02659749984741211,
+          0.5289776623249054,
+          0.06144976615905762
+        ],
+        "radius": 1.0358887871263238
+      },
+      "lods": [
+        {
+          "level": 0,
+          "vertices": 60,
+          "triangles": 72,
+          "position": {
+            "offset": 126576,
+            "length": 180
+          },
+          "normal": {
+            "offset": 127296,
+            "length": 180
+          },
+          "color": {
+            "offset": 128016,
+            "length": 180
+          },
+          "uv": {
+            "offset": 128736,
+            "length": 120
+          },
+          "index": {
+            "offset": 129216,
+            "length": 216
+          }
+        },
+        {
+          "level": 1,
+          "vertices": 34,
+          "triangles": 40,
+          "position": {
+            "offset": 208552,
+            "length": 102
+          },
+          "normal": {
+            "offset": 208960,
+            "length": 102
+          },
+          "color": {
+            "offset": 209368,
+            "length": 102
+          },
+          "uv": {
+            "offset": 209776,
+            "length": 68
+          },
+          "index": {
+            "offset": 210048,
+            "length": 120
+          }
+        },
+        {
+          "level": 2,
+          "vertices": 16,
+          "triangles": 18,
+          "position": {
+            "offset": 210528,
+            "length": 48
+          },
+          "normal": {
+            "offset": 210720,
+            "length": 48
+          },
+          "color": {
+            "offset": 210912,
+            "length": 48
+          },
+          "uv": {
+            "offset": 211104,
+            "length": 32
+          },
+          "index": {
+            "offset": 211232,
+            "length": 54
+          }
+        }
+      ]
+    },
+    {
+      "name": "shrub_flower",
+      "kind": "foliage",
+      "vertices": 76,
+      "triangles": 80,
+      "position": {
+        "offset": 130080,
+        "length": 228
+      },
+      "normal": {
+        "offset": 130992,
+        "length": 228
+      },
+      "color": {
+        "offset": 131904,
+        "length": 228
+      },
+      "uv": {
+        "offset": 132816,
+        "length": 152
+      },
+      "index": {
+        "offset": 133424,
+        "length": 240
+      },
+      "meta": {
+        "type": "shrub",
+        "r": 0.75,
+        "shadow": 0.9,
+        "cls": "shrub"
+      },
+      "bound": {
+        "center": [
+          -0.0460662841796875,
+          0.5146085992455482,
+          0.08919695019721985
+        ],
+        "radius": 1.050033848717534
+      },
+      "lods": [
+        {
+          "level": 0,
+          "vertices": 76,
+          "triangles": 80,
+          "position": {
+            "offset": 130080,
+            "length": 228
+          },
+          "normal": {
+            "offset": 130992,
+            "length": 228
+          },
+          "color": {
+            "offset": 131904,
+            "length": 228
+          },
+          "uv": {
+            "offset": 132816,
+            "length": 152
+          },
+          "index": {
+            "offset": 133424,
+            "length": 240
+          }
+        },
+        {
+          "level": 1,
+          "vertices": 42,
+          "triangles": 44,
+          "position": {
+            "offset": 211448,
+            "length": 126
+          },
+          "normal": {
+            "offset": 211952,
+            "length": 126
+          },
+          "color": {
+            "offset": 212456,
+            "length": 126
+          },
+          "uv": {
+            "offset": 212960,
+            "length": 84
+          },
+          "index": {
+            "offset": 213296,
+            "length": 132
+          }
+        },
+        {
+          "level": 2,
+          "vertices": 20,
+          "triangles": 20,
+          "position": {
+            "offset": 213824,
+            "length": 60
+          },
+          "normal": {
+            "offset": 214064,
+            "length": 60
+          },
+          "color": {
+            "offset": 214304,
+            "length": 60
+          },
+          "uv": {
+            "offset": 214544,
+            "length": 40
+          },
+          "index": {
+            "offset": 214704,
+            "length": 60
+          }
+        }
+      ]
+    },
+    {
+      "name": "groundcover",
+      "kind": "foliage",
+      "vertices": 28,
+      "triangles": 20,
+      "position": {
+        "offset": 134384,
+        "length": 84
+      },
+      "normal": {
+        "offset": 134720,
+        "length": 84
+      },
+      "color": {
+        "offset": 135056,
+        "length": 84
+      },
+      "uv": {
+        "offset": 135392,
+        "length": 56
+      },
+      "index": {
+        "offset": 135616,
+        "length": 60
+      },
+      "meta": {
+        "type": "ground",
+        "r": 0.72,
+        "shadow": 0,
+        "cls": "ground"
+      },
+      "bound": {
+        "center": [
+          -0.05988845229148865,
+          0.3165939301252365,
+          0.04282364249229431
+        ],
+        "radius": 1.1369770021906234
+      },
+      "lods": [
+        {
+          "level": 0,
+          "vertices": 28,
+          "triangles": 20,
+          "position": {
+            "offset": 134384,
+            "length": 84
+          },
+          "normal": {
+            "offset": 134720,
+            "length": 84
+          },
+          "color": {
+            "offset": 135056,
+            "length": 84
+          },
+          "uv": {
+            "offset": 135392,
+            "length": 56
+          },
+          "index": {
+            "offset": 135616,
+            "length": 60
+          }
+        },
+        {
+          "level": 1,
+          "vertices": 12,
+          "triangles": 6,
+          "position": {
+            "offset": 214944,
+            "length": 36
+          },
+          "normal": {
+            "offset": 215088,
+            "length": 36
+          },
+          "color": {
+            "offset": 215232,
+            "length": 36
+          },
+          "uv": {
+            "offset": 215376,
+            "length": 24
+          },
+          "index": {
+            "offset": 215472,
+            "length": 18
+          }
+        },
+        {
+          "level": 2,
+          "vertices": 8,
+          "triangles": 4,
+          "position": {
+            "offset": 215544,
+            "length": 24
+          },
+          "normal": {
+            "offset": 215640,
+            "length": 24
+          },
+          "color": {
+            "offset": 215736,
+            "length": 24
+          },
+          "uv": {
+            "offset": 215832,
+            "length": 16
+          },
+          "index": {
+            "offset": 215896,
+            "length": 12
+          }
+        }
+      ]
+    },
+    {
+      "name": "shadow_blob",
+      "kind": "shadow",
+      "vertices": 4,
+      "triangles": 2,
+      "position": {
+        "offset": 135856,
+        "length": 12
+      },
+      "normal": {
+        "offset": 135904,
+        "length": 12
+      },
+      "color": {
+        "offset": 135952,
+        "length": 12
+      },
+      "uv": {
+        "offset": 136000,
+        "length": 8
+      },
+      "index": {
+        "offset": 136032,
+        "length": 6
+      },
+      "meta": null
+    }
+  ],
+  "sectors": {
+    "0_0": {
+      "file": "canopy/s_0_0.bin",
+      "bytes": 242088,
+      "gzipBytes": 204736,
+      "bounds": [
+        -4800,
+        -6400,
+        -3200,
+        -4800
+      ],
+      "instances": 15082,
+      "coastal": 0,
+      "shadows": 14560,
+      "coastalShadows": 0,
+      "cells": 46,
+      "trianglesLOD0": 4528818,
+      "lodFoliageTriangles": {
+        "hi": 4528818,
+        "mid": 1579856,
+        "lo": 699804
+      }
+    },
+    "0_1": {
+      "file": "canopy/s_0_1.bin",
+      "bytes": 129608,
+      "gzipBytes": 110354,
+      "bounds": [
+        -4800,
+        -4800,
+        -3200,
+        -3200
+      ],
+      "instances": 8061,
+      "coastal": 0,
+      "shadows": 7768,
+      "coastalShadows": 0,
+      "cells": 37,
+      "trianglesLOD0": 2346986,
+      "lodFoliageTriangles": {
+        "hi": 2346986,
+        "mid": 828070,
+        "lo": 364352
+      }
+    },
+    "0_2": {
+      "file": "canopy/s_0_2.bin",
+      "bytes": 89176,
+      "gzipBytes": 75866,
+      "bounds": [
+        -4800,
+        -3200,
+        -3200,
+        -1600
+      ],
+      "instances": 5544,
+      "coastal": 0,
+      "shadows": 5375,
+      "coastalShadows": 0,
+      "cells": 27,
+      "trianglesLOD0": 1565430,
+      "lodFoliageTriangles": {
+        "hi": 1565430,
+        "mid": 559196,
+        "lo": 243314
+      }
+    },
+    "0_3": {
+      "file": "canopy/s_0_3.bin",
+      "bytes": 378728,
+      "gzipBytes": 319205,
+      "bounds": [
+        -4800,
+        -1600,
+        -3200,
+        0
+      ],
+      "instances": 23604,
+      "coastal": 0,
+      "shadows": 22881,
+      "coastalShadows": 0,
+      "cells": 64,
+      "trianglesLOD0": 6957642,
+      "lodFoliageTriangles": {
+        "hi": 6957642,
+        "mid": 2445042,
+        "lo": 1078068
+      }
+    },
+    "0_4": {
+      "file": "canopy/s_0_4.bin",
+      "bytes": 195000,
+      "gzipBytes": 165217,
+      "bounds": [
+        -4800,
+        0,
+        -3200,
+        1600
+      ],
+      "instances": 12141,
+      "coastal": 0,
+      "shadows": 11742,
+      "coastalShadows": 0,
+      "cells": 44,
+      "trianglesLOD0": 3693962,
+      "lodFoliageTriangles": {
+        "hi": 3693962,
+        "mid": 1286160,
+        "lo": 569282
+      }
+    },
+    "0_5": {
+      "file": "canopy/s_0_5.bin",
+      "bytes": 27000,
+      "gzipBytes": 23154,
+      "bounds": [
+        -4800,
+        1600,
+        -3200,
+        3200
+      ],
+      "instances": 1672,
+      "coastal": 0,
+      "shadows": 1614,
+      "coastalShadows": 0,
+      "cells": 13,
+      "trianglesLOD0": 506534,
+      "lodFoliageTriangles": {
+        "hi": 506534,
+        "mid": 176594,
+        "lo": 78204
+      }
+    },
+    "0_7": {
+      "file": "canopy/s_0_7.bin",
+      "bytes": 35592,
+      "gzipBytes": 30349,
+      "bounds": [
+        -4800,
+        4800,
+        -3200,
+        6400
+      ],
+      "instances": 2209,
+      "coastal": 0,
+      "shadows": 2139,
+      "coastalShadows": 0,
+      "cells": 13,
+      "trianglesLOD0": 671386,
+      "lodFoliageTriangles": {
+        "hi": 671386,
+        "mid": 233550,
+        "lo": 103772
+      }
+    },
+    "1_0": {
+      "file": "canopy/s_1_0.bin",
+      "bytes": 97240,
+      "gzipBytes": 83091,
+      "bounds": [
+        -3200,
+        -6400,
+        -1600,
+        -4800
+      ],
+      "instances": 6047,
+      "coastal": 0,
+      "shadows": 5812,
+      "coastalShadows": 0,
+      "cells": 28,
+      "trianglesLOD0": 1814312,
+      "lodFoliageTriangles": {
+        "hi": 1814312,
+        "mid": 632248,
+        "lo": 280294
+      }
+    },
+    "1_1": {
+      "file": "canopy/s_1_1.bin",
+      "bytes": 73336,
+      "gzipBytes": 62205,
+      "bounds": [
+        -3200,
+        -4800,
+        -1600,
+        -3200
+      ],
+      "instances": 4551,
+      "coastal": 0,
+      "shadows": 4397,
+      "coastalShadows": 0,
+      "cells": 30,
+      "trianglesLOD0": 1403216,
+      "lodFoliageTriangles": {
+        "hi": 1403216,
+        "mid": 487770,
+        "lo": 215922
+      }
+    },
+    "1_2": {
+      "file": "canopy/s_1_2.bin",
+      "bytes": 382888,
+      "gzipBytes": 323848,
+      "bounds": [
+        -3200,
+        -3200,
+        -1600,
+        -1600
+      ],
+      "instances": 23865,
+      "coastal": 0,
+      "shadows": 23102,
+      "coastalShadows": 0,
+      "cells": 63,
+      "trianglesLOD0": 6538490,
+      "lodFoliageTriangles": {
+        "hi": 6538490,
+        "mid": 2356158,
+        "lo": 1021796
+      }
+    },
+    "1_3": {
+      "file": "canopy/s_1_3.bin",
+      "bytes": 434040,
+      "gzipBytes": 366502,
+      "bounds": [
+        -3200,
+        -1600,
+        -1600,
+        0
+      ],
+      "instances": 27061,
+      "coastal": 0,
+      "shadows": 26213,
+      "coastalShadows": 0,
+      "cells": 64,
+      "trianglesLOD0": 7473132,
+      "lodFoliageTriangles": {
+        "hi": 7473132,
+        "mid": 2696886,
+        "lo": 1163050
+      }
+    },
+    "1_4": {
+      "file": "canopy/s_1_4.bin",
+      "bytes": 151976,
+      "gzipBytes": 129093,
+      "bounds": [
+        -3200,
+        0,
+        -1600,
+        1600
+      ],
+      "instances": 9464,
+      "coastal": 0,
+      "shadows": 9160,
+      "coastalShadows": 0,
+      "cells": 32,
+      "trianglesLOD0": 2731800,
+      "lodFoliageTriangles": {
+        "hi": 2731800,
+        "mid": 967820,
+        "lo": 424012
+      }
+    },
+    "1_5": {
+      "file": "canopy/s_1_5.bin",
+      "bytes": 32024,
+      "gzipBytes": 27351,
+      "bounds": [
+        -3200,
+        1600,
+        -1600,
+        3200
+      ],
+      "instances": 1988,
+      "coastal": 0,
+      "shadows": 1927,
+      "coastalShadows": 0,
+      "cells": 11,
+      "trianglesLOD0": 598672,
+      "lodFoliageTriangles": {
+        "hi": 598672,
+        "mid": 208986,
+        "lo": 92674
+      }
+    },
+    "1_6": {
+      "file": "canopy/s_1_6.bin",
+      "bytes": 39320,
+      "gzipBytes": 33668,
+      "bounds": [
+        -3200,
+        3200,
+        -1600,
+        4800
+      ],
+      "instances": 2442,
+      "coastal": 0,
+      "shadows": 2360,
+      "coastalShadows": 0,
+      "cells": 13,
+      "trianglesLOD0": 735224,
+      "lodFoliageTriangles": {
+        "hi": 735224,
+        "mid": 255848,
+        "lo": 113598
+      }
+    },
+    "1_7": {
+      "file": "canopy/s_1_7.bin",
+      "bytes": 14376,
+      "gzipBytes": 12358,
+      "bounds": [
+        -3200,
+        4800,
+        -1600,
+        6400
+      ],
+      "instances": 888,
+      "coastal": 0,
+      "shadows": 870,
+      "coastalShadows": 0,
+      "cells": 8,
+      "trianglesLOD0": 268540,
+      "lodFoliageTriangles": {
+        "hi": 268540,
+        "mid": 93816,
+        "lo": 41618
+      }
+    },
+    "2_0": {
+      "file": "canopy/s_2_0.bin",
+      "bytes": 127208,
+      "gzipBytes": 107726,
+      "bounds": [
+        -1600,
+        -6400,
+        0,
+        -4800
+      ],
+      "instances": 7911,
+      "coastal": 0,
+      "shadows": 7683,
+      "coastalShadows": 0,
+      "cells": 37,
+      "trianglesLOD0": 2376228,
+      "lodFoliageTriangles": {
+        "hi": 2376228,
+        "mid": 831930,
+        "lo": 367786
+      }
+    },
+    "2_1": {
+      "file": "canopy/s_2_1.bin",
+      "bytes": 134168,
+      "gzipBytes": 113902,
+      "bounds": [
+        -1600,
+        -4800,
+        0,
+        -3200
+      ],
+      "instances": 8354,
+      "coastal": 0,
+      "shadows": 8102,
+      "coastalShadows": 0,
+      "cells": 29,
+      "trianglesLOD0": 2404898,
+      "lodFoliageTriangles": {
+        "hi": 2404898,
+        "mid": 854620,
+        "lo": 373200
+      }
+    },
+    "2_2": {
+      "file": "canopy/s_2_2.bin",
+      "bytes": 344360,
+      "gzipBytes": 291800,
+      "bounds": [
+        -1600,
+        -3200,
+        0,
+        -1600
+      ],
+      "instances": 21456,
+      "coastal": 0,
+      "shadows": 20627,
+      "coastalShadows": 0,
+      "cells": 64,
+      "trianglesLOD0": 5533156,
+      "lodFoliageTriangles": {
+        "hi": 5533156,
+        "mid": 2026348,
+        "lo": 872670
+      }
+    },
+    "2_3": {
+      "file": "canopy/s_2_3.bin",
+      "bytes": 415160,
+      "gzipBytes": 351266,
+      "bounds": [
+        -1600,
+        -1600,
+        0,
+        0
+      ],
+      "instances": 25881,
+      "coastal": 0,
+      "shadows": 25012,
+      "coastalShadows": 0,
+      "cells": 64,
+      "trianglesLOD0": 6792738,
+      "lodFoliageTriangles": {
+        "hi": 6792738,
+        "mid": 2495490,
+        "lo": 1065742
+      }
+    },
+    "2_4": {
+      "file": "canopy/s_2_4.bin",
+      "bytes": 431752,
+      "gzipBytes": 363966,
+      "bounds": [
+        -1600,
+        0,
+        0,
+        1600
+      ],
+      "instances": 26918,
+      "coastal": 0,
+      "shadows": 26041,
+      "coastalShadows": 0,
+      "cells": 64,
+      "trianglesLOD0": 7728526,
+      "lodFoliageTriangles": {
+        "hi": 7728526,
+        "mid": 2740084,
+        "lo": 1200022
+      }
+    },
+    "2_5": {
+      "file": "canopy/s_2_5.bin",
+      "bytes": 176392,
+      "gzipBytes": 149264,
+      "bounds": [
+        -1600,
+        1600,
+        0,
+        3200
+      ],
+      "instances": 10976,
+      "coastal": 0,
+      "shadows": 10599,
+      "coastalShadows": 0,
+      "cells": 46,
+      "trianglesLOD0": 3250346,
+      "lodFoliageTriangles": {
+        "hi": 3250346,
+        "mid": 1140704,
+        "lo": 503212
+      }
+    },
+    "2_6": {
+      "file": "canopy/s_2_6.bin",
+      "bytes": 92392,
+      "gzipBytes": 78571,
+      "bounds": [
+        -1600,
+        3200,
+        0,
+        4800
+      ],
+      "instances": 5744,
+      "coastal": 47,
+      "shadows": 5587,
+      "coastalShadows": 47,
+      "cells": 28,
+      "trianglesLOD0": 1678370,
+      "lodFoliageTriangles": {
+        "hi": 1678370,
+        "mid": 595460,
+        "lo": 259526
+      }
+    },
+    "2_7": {
+      "file": "canopy/s_2_7.bin",
+      "bytes": 137832,
+      "gzipBytes": 117043,
+      "bounds": [
+        -1600,
+        4800,
+        0,
+        6400
+      ],
+      "instances": 8585,
+      "coastal": 2891,
+      "shadows": 8410,
+      "coastalShadows": 2891,
+      "cells": 27,
+      "trianglesLOD0": 1971090,
+      "lodFoliageTriangles": {
+        "hi": 1971090,
+        "mid": 737464,
+        "lo": 320598
+      }
+    },
+    "3_0": {
+      "file": "canopy/s_3_0.bin",
+      "bytes": 105608,
+      "gzipBytes": 89918,
+      "bounds": [
+        0,
+        -6400,
+        1600,
+        -4800
+      ],
+      "instances": 6562,
+      "coastal": 0,
+      "shadows": 6357,
+      "coastalShadows": 0,
+      "cells": 36,
+      "trianglesLOD0": 1939830,
+      "lodFoliageTriangles": {
+        "hi": 1939830,
+        "mid": 682966,
+        "lo": 300366
+      }
+    },
+    "3_1": {
+      "file": "canopy/s_3_1.bin",
+      "bytes": 194552,
+      "gzipBytes": 164346,
+      "bounds": [
+        0,
+        -4800,
+        1600,
+        -3200
+      ],
+      "instances": 12114,
+      "coastal": 0,
+      "shadows": 11726,
+      "coastalShadows": 0,
+      "cells": 43,
+      "trianglesLOD0": 3530670,
+      "lodFoliageTriangles": {
+        "hi": 3530670,
+        "mid": 1247302,
+        "lo": 546664
+      }
+    },
+    "3_2": {
+      "file": "canopy/s_3_2.bin",
+      "bytes": 333752,
+      "gzipBytes": 282777,
+      "bounds": [
+        0,
+        -3200,
+        1600,
+        -1600
+      ],
+      "instances": 20795,
+      "coastal": 0,
+      "shadows": 20103,
+      "coastalShadows": 0,
+      "cells": 62,
+      "trianglesLOD0": 5647838,
+      "lodFoliageTriangles": {
+        "hi": 5647838,
+        "mid": 2056758,
+        "lo": 880610
+      }
+    },
+    "3_3": {
+      "file": "canopy/s_3_3.bin",
+      "bytes": 366584,
+      "gzipBytes": 310632,
+      "bounds": [
+        0,
+        -1600,
+        1600,
+        0
+      ],
+      "instances": 22850,
+      "coastal": 0,
+      "shadows": 22122,
+      "coastalShadows": 0,
+      "cells": 59,
+      "trianglesLOD0": 6218778,
+      "lodFoliageTriangles": {
+        "hi": 6218778,
+        "mid": 2256524,
+        "lo": 970464
+      }
+    },
+    "3_4": {
+      "file": "canopy/s_3_4.bin",
+      "bytes": 119768,
+      "gzipBytes": 101241,
+      "bounds": [
+        0,
+        0,
+        1600,
+        1600
+      ],
+      "instances": 7446,
+      "coastal": 1725,
+      "shadows": 7272,
+      "coastalShadows": 1725,
+      "cells": 37,
+      "trianglesLOD0": 1895222,
+      "lodFoliageTriangles": {
+        "hi": 1895222,
+        "mid": 691374,
+        "lo": 301256
+      }
+    },
+    "3_5": {
+      "file": "canopy/s_3_5.bin",
+      "bytes": 246136,
+      "gzipBytes": 209084,
+      "bounds": [
+        0,
+        1600,
+        1600,
+        3200
+      ],
+      "instances": 15338,
+      "coastal": 3275,
+      "shadows": 14958,
+      "coastalShadows": 3275,
+      "cells": 43,
+      "trianglesLOD0": 3880302,
+      "lodFoliageTriangles": {
+        "hi": 3880302,
+        "mid": 1420660,
+        "lo": 617444
+      }
+    },
+    "3_6": {
+      "file": "canopy/s_3_6.bin",
+      "bytes": 106344,
+      "gzipBytes": 89789,
+      "bounds": [
+        0,
+        3200,
+        1600,
+        4800
+      ],
+      "instances": 6627,
+      "coastal": 2973,
+      "shadows": 6526,
+      "coastalShadows": 2973,
+      "cells": 17,
+      "trianglesLOD0": 1392316,
+      "lodFoliageTriangles": {
+        "hi": 1392316,
+        "mid": 533480,
+        "lo": 232160
+      }
+    },
+    "3_7": {
+      "file": "canopy/s_3_7.bin",
+      "bytes": 344,
+      "gzipBytes": 322,
+      "bounds": [
+        0,
+        4800,
+        1600,
+        6400
+      ],
+      "instances": 18,
+      "coastal": 18,
+      "shadows": 18,
+      "coastalShadows": 18,
+      "cells": 1,
+      "trianglesLOD0": 1396,
+      "lodFoliageTriangles": {
+        "hi": 1396,
+        "mid": 756,
+        "lo": 340
+      }
+    },
+    "4_0": {
+      "file": "canopy/s_4_0.bin",
+      "bytes": 33512,
+      "gzipBytes": 28869,
+      "bounds": [
+        1600,
+        -6400,
+        3200,
+        -4800
+      ],
+      "instances": 2078,
+      "coastal": 0,
+      "shadows": 2011,
+      "coastalShadows": 0,
+      "cells": 14,
+      "trianglesLOD0": 626112,
+      "lodFoliageTriangles": {
+        "hi": 626112,
+        "mid": 218262,
+        "lo": 96656
+      }
+    },
+    "4_1": {
+      "file": "canopy/s_4_1.bin",
+      "bytes": 49608,
+      "gzipBytes": 42367,
+      "bounds": [
+        1600,
+        -4800,
+        3200,
+        -3200
+      ],
+      "instances": 3071,
+      "coastal": 0,
+      "shadows": 2987,
+      "coastalShadows": 0,
+      "cells": 27,
+      "trianglesLOD0": 901516,
+      "lodFoliageTriangles": {
+        "hi": 901516,
+        "mid": 318580,
+        "lo": 139612
+      }
+    },
+    "4_2": {
+      "file": "canopy/s_4_2.bin",
+      "bytes": 247576,
+      "gzipBytes": 210195,
+      "bounds": [
+        1600,
+        -3200,
+        3200,
+        -1600
+      ],
+      "instances": 15422,
+      "coastal": 2145,
+      "shadows": 15015,
+      "coastalShadows": 2145,
+      "cells": 49,
+      "trianglesLOD0": 4075140,
+      "lodFoliageTriangles": {
+        "hi": 4075140,
+        "mid": 1479216,
+        "lo": 643350
+      }
+    },
+    "4_3": {
+      "file": "canopy/s_4_3.bin",
+      "bytes": 139640,
+      "gzipBytes": 118877,
+      "bounds": [
+        1600,
+        -1600,
+        3200,
+        0
+      ],
+      "instances": 8697,
+      "coastal": 3210,
+      "shadows": 8549,
+      "coastalShadows": 3210,
+      "cells": 28,
+      "trianglesLOD0": 1973182,
+      "lodFoliageTriangles": {
+        "hi": 1973182,
+        "mid": 742510,
+        "lo": 321364
+      }
+    },
+    "4_4": {
+      "file": "canopy/s_4_4.bin",
+      "bytes": 43736,
+      "gzipBytes": 35804,
+      "bounds": [
+        1600,
+        0,
+        3200,
+        1600
+      ],
+      "instances": 2722,
+      "coastal": 2359,
+      "shadows": 2715,
+      "coastalShadows": 2359,
+      "cells": 9,
+      "trianglesLOD0": 396744,
+      "lodFoliageTriangles": {
+        "hi": 396744,
+        "mid": 169232,
+        "lo": 73906
+      }
+    },
+    "5_0": {
+      "file": "canopy/s_5_0.bin",
+      "bytes": 46616,
+      "gzipBytes": 39439,
+      "bounds": [
+        3200,
+        -6400,
+        4800,
+        -4800
+      ],
+      "instances": 2896,
+      "coastal": 1414,
+      "shadows": 2850,
+      "coastalShadows": 1414,
+      "cells": 15,
+      "trianglesLOD0": 649424,
+      "lodFoliageTriangles": {
+        "hi": 649424,
+        "mid": 243260,
+        "lo": 107092
+      }
+    },
+    "5_1": {
+      "file": "canopy/s_5_1.bin",
+      "bytes": 159512,
+      "gzipBytes": 134637,
+      "bounds": [
+        3200,
+        -4800,
+        4800,
+        -3200
+      ],
+      "instances": 9932,
+      "coastal": 4157,
+      "shadows": 9760,
+      "coastalShadows": 4157,
+      "cells": 35,
+      "trianglesLOD0": 2233060,
+      "lodFoliageTriangles": {
+        "hi": 2233060,
+        "mid": 841042,
+        "lo": 365646
+      }
+    },
+    "5_2": {
+      "file": "canopy/s_5_2.bin",
+      "bytes": 23368,
+      "gzipBytes": 18956,
+      "bounds": [
+        3200,
+        -3200,
+        4800,
+        -1600
+      ],
+      "instances": 1454,
+      "coastal": 1426,
+      "shadows": 1452,
+      "coastalShadows": 1426,
+      "cells": 4,
+      "trianglesLOD0": 181456,
+      "lodFoliageTriangles": {
+        "hi": 181456,
+        "mid": 81346,
+        "lo": 35982
+      }
+    },
+    "6_0": {
+      "file": "canopy/s_6_0.bin",
+      "bytes": 54712,
+      "gzipBytes": 45588,
+      "bounds": [
+        4800,
+        -6400,
+        6400,
+        -4800
+      ],
+      "instances": 3401,
+      "coastal": 2736,
+      "shadows": 3386,
+      "coastalShadows": 2736,
+      "cells": 16,
+      "trianglesLOD0": 576500,
+      "lodFoliageTriangles": {
+        "hi": 576500,
+        "mid": 235122,
+        "lo": 102816
+      }
+    }
+  },
+  "totals": {
+    "instances": 401867,
+    "coastalInstances": 28376,
+    "shadows": 389788,
+    "cells": 1347,
+    "sectors": 40,
+    "bytes": 6453024,
+    "gzipBytes": 5463376,
+    "foliageTrianglesLOD0": 109688982,
+    "lodFoliageTriangles": {
+      "hi": 109688982,
+      "mid": 39448490,
+      "lo": 17188244
+    }
+  },
+  "summary": {
+    "stats": {
+      "candidates": 1601482,
+      "accepted": 401867,
+      "streetCandidates": 18792,
+      "streetAccepted": 2036,
+      "byProfile": {
+        "frontier": 189490,
+        "residential": 138207,
+        "condo": 19115,
+        "centro": 6455,
+        "coast": 48600
+      },
+      "byProto": {
+        "banana_cluster": 25932,
+        "broad_small": 82812,
+        "flower_tree": 20051,
+        "palm_fan": 15668,
+        "broad_large": 62172,
+        "broad_medium": 96834,
+        "palm_coconut": 17562,
+        "palm_royal": 7021,
+        "shrub": 52095,
+        "groundcover": 12079,
+        "shrub_flower": 9641
+      },
+      "coastal": 28376,
+      "coastalGroups": 2060,
+      "rejected": {
+        "building": 103140,
+        "road": 92843,
+        "spacing": 118688,
+        "coast": 2361,
+        "path": 6277,
+        "ocean": 80367,
+        "excluded": 2606,
+        "radius": 3
+      }
+    },
+    "profileTables": {
+      "centro": {
+        "refCanopy": 0.42,
+        "streetAccept": 0.42,
+        "streetPalms": 1
+      },
+      "residential": {
+        "refCanopy": 0.6,
+        "streetAccept": 0.34,
+        "streetPalms": 0.9
+      },
+      "frontier": {
+        "refCanopy": 0.85,
+        "streetAccept": 0.1,
+        "streetPalms": 0.4
+      },
+      "coast": {
+        "refCanopy": 0.62,
+        "streetAccept": 0.22,
+        "streetPalms": 1
+      },
+      "condo": {
+        "refCanopy": 0.55,
+        "streetAccept": 0.46,
+        "streetPalms": 1.25
+      }
+    },
+    "buildingCount": 24262,
+    "roadCount": 1224,
+    "regionalBounds": [
+      -4800,
+      -6400,
+      6400,
+      6400
+    ],
+    "inferred": {
+      "profiles": "centro urban pilot planting; residential gardens/palms/hedges; frontier NDVI-driven native-forest replacement (mixed broadleaf, gaps, emergents, edge/clearing/road palms); coast dune scrub + coastal jungle belt; condo manicured palms/broadleaf/pool-garden districts",
+      "nativePolicy": "native forest:* and trees:* instances in weight>0 are hidden inside the active draw radius with deterministic probability = weight and retained native scaled by 1-0.66*weight; beyond the active radius native stays as far fallback; near-tree/card/flower pools skip hidden points using the zone-weight raster",
+      "roadClearance": "carriageway widths from work roads.json (same as streets.mjs); trunk distance >= roadHalf + prototype horizontal crown reach * scale - 0.3 m; street trees offset outward by crown reach",
+      "coastalPolicy": "dedicated coastal belt 30..118 m inland of shoreline wherever zone profile is coast; sea-grape mats at sand transition, low scrub/chit palms/coconut groups/banana/coastal jungle inland; ocean/sand/buildings/roads/footpaths kept clear; records flagged in high prototype bit",
+      "quantization": "16-byte instance records: xq/zq 0.05 m, yq 0.005 m, yaw u16, scaleXZ/Y /1000, tint u8*100, proto u8 (high bit coastal); shadows derived at runtime from quantized instance",
+      "lod": "200 m cells; distance LOD thresholds 240/420/760 m with per-prototype far caps and hysteresis; frustum culling per cell and per instance; far LOD (2) merges all prototypes/cells of a sector into one instanced foliage draw (+ one contact-shadow draw)",
+      "dataMode": "shared prototypes in geometry.bin; one binary per sector; runtime sector hook registerSectorLayer attach/detach"
+    }
+  }
+}

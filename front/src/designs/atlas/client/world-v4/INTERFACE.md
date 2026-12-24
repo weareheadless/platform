@@ -1,7 +1,7 @@
 # Atlas V4 native world component — same-site interface (W1/W2)
 
 Status: **local only, uncommitted** (W1/W2 native component; W3 opening/interruption/recovery landed locally). Source of the world: the Tulum-only versioned
-tree `front/vendor/atlas-world-v4/cf803fd6879a5786f1322fed/` with its byte pin
+tree `front/vendor/atlas-world-v4/abf64164bbaaf4544a08a97a/` with its byte pin
 `front/vendor/atlas-world-v4/PIN.json` (read at build time; no `experiments/`
 tree and no ignored `dist/` needed). Generated package:
 `front/public/_front/atlas-world-v4/<hash>/`, built by
@@ -240,21 +240,26 @@ source of truth.
 - Build: `node front/scripts/atlas-world-v4/build.mjs` (`--check` read-only verify,
   `--ensure` verify-or-regenerate). It reads only:
   - `front/vendor/atlas-world-v4/PIN.json` — schema `atlas-world-v4-source/1`,
-    `version` `cf803fd6879a5786f1322fed`, 674 files / 77,610,650 bytes, SHA-256 +
+    `version` `abf64164bbaaf4544a08a97a`, 679 files / 78,905,998 bytes, SHA-256 +
     bytes for every file (pin SHA-256
-    `af7e2c454afdf4d838b9e6cd0e9a9f9299938286deb342b1754aca4852eeebeb`).
+    `4637c7821eb9229bd4068743f22f1aeaa248832e97d01bc1c646d4cb957235f4`).
   - `front/vendor/atlas-world-v4/<version>/runtime/` — 13 base runtime modules
     (city realism edits are `build.mjs` transforms: sector hook v2 install +
     yield tick, layer hooks, conditions, city traffic mix, marine `WATER_Y` and
-    nearshore loops).
+    nearshore loops; round-2 r2 transforms add the Tulum stucco/block facade
+    palette, ATLAS-GRADE import/attach/render markers, ruins import, and the
+    land-traffic `live-traffic-v1` hunks; smooth-load transforms apply on top; base
+    tiles/sectors.json match the accepted city-final/city-r2 bytes).
   - `front/vendor/atlas-world-v4/<version>/assets/` — Tulum-only base assets
     (`sectors.json`, `sea.json`, `roof/roofs.json`,
     `shared/{kit.bin,coast-field.webp,textures/leaves.webp}`, 56 `tiles/`,
     57 `fallback/`, 2 `assets/sky/` WebPs) plus the 2026-12-23 city realism
-    layer inputs: `architecture/`, `canopy/`, `coast/`, `frontages/`, `people/`,
-    `roofs/`, `streets/`, `vehicles/`, `yards/` (modules, manifests, sector
-    data), `sector-layers.mjs`, `streets-layer.mjs`, `conditions.json`,
-    `shared/zones.json`, `shared/zones.png`.
+    layer inputs: `architecture/`, `canopy/`, `coast/`, `frontages/`, `grade/`
+    (`atlas-grade.mjs`), `people/`, `roofs/`, `ruins/` (`ruins-layer.mjs`,
+    `manifest.json`, `s_4_2.bin`), `streets/`, `vehicles/`, `yards/` (modules,
+    manifests, sector data), `sector-layers.mjs`, `streets-layer.mjs`,
+    `conditions.json`, `shared/zones.json`, `shared/zones.png`; includes
+    `coast/headland-height.json`.
   - `front/vendor/three-0.180.0/` — existing repo-local Three.js pin (no second
     copy); `build/three.module.min.js` and `build/three.core.min.js` are verified
     against `front/vendor/three-0.180.0/PIN.json`.

@@ -1,12 +1,12 @@
 {
 	"schema": "atlas-world-v4-source/1",
 	"name": "atlas-world-v4",
-	"version": "cf803fd6879a5786f1322fed",
+	"version": "abf64164bbaaf4544a08a97a",
 	"purpose": "Durable git-eligible source for the native Atlas V4 world component package. Required front release input; build.mjs reads only this tree and the existing repo-local Three.js pin.",
 	"provenance": {
 		"kind": "local-experiment-tree-subset",
 		"from": "experiments/miniature/v4/city (runtime/ source + dist/ built assets)",
-		"copied": "2026-12-18, local only; no remote fetch; refreshed 2026-12-21 for rooftop realism revision; refreshed 2026-12-23 for Tulum city realism layers",
+		"copied": "2026-12-18, local only; no remote fetch; refreshed 2026-12-21 for rooftop realism revision; refreshed 2026-12-23 for Tulum city realism layers; refreshed 2026-12-23 for Tulum city realism round 2 (ruins, coast headland, facade palette, ATLAS-GRADE)",
 		"excludedFromUpstream": [
 			"dist/three.module.min.js and dist/three.core.min.js use front/vendor/three-0.180.0 pin",
 			"snapshot.json",
@@ -29,7 +29,8 @@
 			"2026-12-21 Riviera Maya rooftop realism revision (lead review): raised parapet lip with roof-derived darker top band on every flat roof (24,288 building perimeters + 940 stepped upper volumes; neutral base roof paint unchanged, shared outer/inset band vertices and inset roof cap keep geometry compact); roof kit 1.2.0 (roof-kit build f7411e5cf5587d7e) adds grouped corner service box + 1-2 tinacos, composed condo pool-deck roofs (4412 decorative pools), house terraces, thatched palapa roofs (251) and beach palapa umbrellas on rendered sand (169); 87486 instances, 1,286,318 roof-kit triangles. Claim preserved verbatim; non-roof geometry/palettes unchanged.",
 			"2026-12-21 Riviera Maya rooftop realism lead-review coast correction: beach palapa umbrellas and hotel/beach classification now use the rendered vector coastline in city/work/ocean.json (the same ring that builds the sea mesh) instead of the coarser coast-field raster; beach umbrellas sit on the rendered sand strip, roof-kit build f7411e5cf5587d7e (87486 instances = 87317 roof + 169 beach; 251 thatched palapa roofs, 4412 pools, 4381 condo pool-deck roofs, 6167 house terraces), city build 1b5e30d4a519ee2ccfd88d26; parapet lip geometry unchanged (24,288 roofs + 940 stepped volumes). Claim preserved verbatim.",
 			"2026-12-22 First-light opening: locations.mjs replaces the 15.6s approach/orbit/climb shot with one continuous <=12s monotone-altitude C1 flight (coast descent past up to 3 latest-home holds, city finish) and emits the initial descent phase with opening-start; build.mjs adds real-data opening cards, coral pin system with labels/collision cap, listing-level nearby POI overlay and input guards.",
-			"2026-12-23 Tulum city realism layers: city mode adds generated per-sector layers under assets/{architecture,canopy,coast,frontages,people,roofs,streets,vehicles,yards}/ (modules + manifests + bin/png data), assets/sector-layers.mjs (v2 sector hook with core-yield gating and yield tick), assets/streets-layer.mjs, assets/conditions.json (fixture weather/sea conditions; inline transform in runtime.mjs), assets/shared/zones.{json,png}; build.mjs transforms extend the feat/first-light runtime (sector hook attach/update/yield/detach, facility layer attach, facade/canopy/roof/yards/coast/people/vehicles/conditions hooks), city traffic mix + far-LOD in land-traffic.mjs, and marine WATER_Y = -0.75 + two validated Playa Pescadores nearshore loops/boats in marine-life.mjs. Attribution: Mapillary contributors (CC BY-SA 4.0, adapted; changes were made), modified Copernicus Sentinel data, Open-Meteo.com (CC BY 4.0), OpenStreetMap contributors (ODbL). Excludes poses/ and INFERRED.md evidence files."
+			"2026-12-23 Tulum city realism layers: city mode adds generated per-sector layers under assets/{architecture,canopy,coast,frontages,people,roofs,streets,vehicles,yards}/ (modules + manifests + bin/png data), assets/sector-layers.mjs (v2 sector hook with core-yield gating and yield tick), assets/streets-layer.mjs, assets/conditions.json (fixture weather/sea conditions; inline transform in runtime.mjs), assets/shared/zones.{json,png}; build.mjs transforms extend the feat/first-light runtime (sector hook attach/update/yield/detach, facility layer attach, facade/canopy/roof/yards/coast/people/vehicles/conditions hooks), city traffic mix + far-LOD in land-traffic.mjs, and marine WATER_Y = -0.75 + two validated Playa Pescadores nearshore loops/boats in marine-life.mjs. Attribution: Mapillary contributors (CC BY-SA 4.0, adapted; changes were made), modified Copernicus Sentinel data, Open-Meteo.com (CC BY 4.0), OpenStreetMap contributors (ODbL). Excludes poses/ and INFERRED.md evidence files.",
+			"2026-12-23 Tulum city realism round 2 (v4 source abf64164bbaaf4544a08a97a): city mode adds the ruins landmark layer (assets/ruins/{ruins-layer.mjs,manifest.json,s_4_2.bin}; OSM relation 16824245 footprints + published/inferred dimensions, runtime base-mesh/tree/forest suppression inside the landmark exclusion precinct), coast headland cliff and published height grid (assets/coast/headland-height.json, expanded coast-city-layer.mjs, regenerated coast/architecture/canopy/frontages/roofs/vehicles/yards manifests and changed sector bins), Tulum stucco/block facade palette in build.mjs's CITY_FACADE_V2_GLSL transform, and the ATLAS-GRADE post pass (assets/grade/atlas-grade.mjs generated byte-identically by session tools/grade.mjs from tools/grade-runtime.mjs + tools/grade-lut.json, LUT sha 19d6de78f92a7f14; runtime ATLAS-GRADE:import/attach/render markers). build.mjs adds exact replaceOnce r2 transforms for the runtime and land-traffic deltas (including live-traffic-v1 hunks present in the r2 preview) and keeps smooth-load transforms on top. Excludes poses/, INFERRED.md evidence files and built runtime.mjs. Credits: adds Copernicus DEM GLO-30 (\u00a9 ESA/Airbus, AWS Open Data) used by the coast headland height grid; OSM/Mapillary/Sentinel/Open-Meteo already credited; Esri World Imagery research-only. Base inputs corrected against the accepted city-final/city-r2 preview: cf803fd6 still carried the Dec 21 combined-p2a base 56 tiles (20 of them with older building vertex colours) and its sectors.json; this version carries the accepted city-r2 tiles/*.bin.gz and sectors.json byte-for-byte (no city-final\u2192city-r2 difference; found by package-vs-preview pose pixel parity)."
 		]
 	},
 	"three": {
@@ -42,8 +43,8 @@
 		]
 	},
 	"totals": {
-		"files": 674,
-		"bytes": 77635412
+		"files": 679,
+		"bytes": 78905998
 	},
 	"files": {
 		"assets/architecture/architecture-layer.mjs": {
@@ -51,8 +52,8 @@
 			"sha256": "177ccabe2ce79e156d682ff3b87fb10bc36fceb91c458b1b5d1a62d6d49c993a"
 		},
 		"assets/architecture/manifest.json": {
-			"bytes": 61754,
-			"sha256": "3b45809396d467e389eff8c106681aad17670bbe9fb5025c678c5222b85b11e9"
+			"bytes": 63488,
+			"sha256": "10ef74b29f6ced486fb85e4b8fc05aaf7577bd67a7df1f85262b0829761539c9"
 		},
 		"assets/architecture/s_0_0.bin": {
 			"bytes": 7557,
@@ -191,8 +192,8 @@
 			"sha256": "bfe794b5fa2515a0ed9a16ed0288d95d2450ab4fc12b240fbf355624aef764f6"
 		},
 		"assets/architecture/s_4_2.bin": {
-			"bytes": 41631,
-			"sha256": "54bf83794fb713ceed0c60a6821b460aa7f03d085648efa3c8659f86eb4019fd"
+			"bytes": 39681,
+			"sha256": "a7b2b55588bda86070e6db990b145e44de912168eeb3f3e92ad84fb3344343f5"
 		},
 		"assets/architecture/s_4_3.bin": {
 			"bytes": 35700,
@@ -299,8 +300,8 @@
 			"sha256": "1a406ac32e36b9dbd368c7c4a439958d060c22efa4f11978c635970544cb6138"
 		},
 		"assets/canopy/manifest.json": {
-			"bytes": 49920,
-			"sha256": "1e5eb90c248f88c8f3624a7222ee9ec99c30d664cf5bb7dded085b5a59c4e219"
+			"bytes": 49946,
+			"sha256": "accf058968668f07b98275ab95d163fc23921feff3f49f8dd4d86eb1e523e3bf"
 		},
 		"assets/canopy/s_0_0.bin": {
 			"bytes": 242088,
@@ -435,8 +436,8 @@
 			"sha256": "09ad7dd6994eb3481aaa1cb60894cb9c8283c438aab982c795dc44f1c1189328"
 		},
 		"assets/canopy/s_4_2.bin": {
-			"bytes": 270552,
-			"sha256": "ba4c2be1925ae138c4c1459752bc6003ce9607718fb8bc0496b9bb70d36b4fb1"
+			"bytes": 247576,
+			"sha256": "100a3c0dc54540730f6623822c2f0621595afdec1af3c497b454164497894d85"
 		},
 		"assets/canopy/s_4_3.bin": {
 			"bytes": 139640,
@@ -471,12 +472,16 @@
 			"sha256": "fb473894448d372245bd0fa7246bda5e3f3101b9f46fee7b2dcfefe17f260aec"
 		},
 		"assets/coast/coast-city-layer.mjs": {
-			"bytes": 48798,
-			"sha256": "c4dd1742de8b3cc431ab8e214ccb332f956a94ad1263aec6c0a73b88a0afb5b3"
+			"bytes": 105217,
+			"sha256": "01dac9068a9e0312e494e8d0547c24214dd52cefff0c99fa1e0a7d4768b37e48"
+		},
+		"assets/coast/headland-height.json": {
+			"bytes": 126417,
+			"sha256": "6b3e110145e6bab4d6f468ac139d60a20be7623cb8ff7716fcc2f3ea6952febc"
 		},
 		"assets/coast/manifest.json": {
-			"bytes": 29081,
-			"sha256": "81676ce6131e5e1f0eae82f0b5632d0efd618b4ce131f07829d7d31302b15412"
+			"bytes": 42510,
+			"sha256": "544cdc297c921bea98400a271057b53a0e834d328b4235ae87e90c908f51ba09"
 		},
 		"assets/coast/s_0_0.bin": {
 			"bytes": 32,
@@ -571,8 +576,8 @@
 			"sha256": "e87facc45efdfba3b43d09dd170ac553638bb9de4c089329efb28063efe4a37d"
 		},
 		"assets/coast/s_2_7.bin": {
-			"bytes": 18664,
-			"sha256": "8787e7cfe9dec1abf31a943bbeb62b0ee6270c7b3a6372b1cdc8c24e439d10f6"
+			"bytes": 14188,
+			"sha256": "23c3371d3f82a4a1179f6a077026f86b3cd48bdcbbe80f8c2133de65549bc7b1"
 		},
 		"assets/coast/s_3_0.bin": {
 			"bytes": 32,
@@ -591,20 +596,20 @@
 			"sha256": "b273f87bfe208149869a715f14271294726a80bfbd4d36b90a91ea6e599752c6"
 		},
 		"assets/coast/s_3_4.bin": {
-			"bytes": 11180,
-			"sha256": "9e00a241fc8bff02e7d69886d7b19537cd2343891a3486dc243c1b56463265b3"
+			"bytes": 9452,
+			"sha256": "526d051514fdbfb3149f51795e8847d2d6d44630a8d684ff9daa4bd4553636c0"
 		},
 		"assets/coast/s_3_5.bin": {
-			"bytes": 18356,
-			"sha256": "25f35ef6758c31b9e49a567f77b264e322262553926e6b0043856c2179d1504c"
+			"bytes": 17576,
+			"sha256": "db72c4c8a658a4d264674954c88fbc8db59b96c10805659d50b98c0f80ed6ce7"
 		},
 		"assets/coast/s_3_6.bin": {
-			"bytes": 19156,
-			"sha256": "c91354453a52a3c320337b412a7595416e298436ce0fade8146bc4f92612de00"
+			"bytes": 16072,
+			"sha256": "d39aabed6b0ee66122053060ec86074541c9dd096e0fe6369fb0a4ee1444c7a4"
 		},
 		"assets/coast/s_3_7.bin": {
-			"bytes": 7408,
-			"sha256": "36fa4e902ee809ce9140319db66dfed0f40bfb60e03a08c90777fb5a85dec8a5"
+			"bytes": 7236,
+			"sha256": "a468ebc7ae4ecb87dd74c2f65897f0ce000748115fd9d92561632c8f37ce99e3"
 		},
 		"assets/coast/s_4_0.bin": {
 			"bytes": 32,
@@ -615,16 +620,16 @@
 			"sha256": "85fdf0955ea085d2d83ded267c06a0d94eb005c3f8dcf376c25c7ec634688429"
 		},
 		"assets/coast/s_4_2.bin": {
-			"bytes": 16624,
-			"sha256": "ef8af6ed97b17573a577a3802ebc220276712f8114c576424b0b0a88a8631bbf"
+			"bytes": 8352,
+			"sha256": "41f8783a3196f55cd433faccce87ac924d681f792cdb2f3272280aacf2aa1ebc"
 		},
 		"assets/coast/s_4_3.bin": {
-			"bytes": 24084,
-			"sha256": "5e4a23f8dd6d7bca872cbbc00fce26cf133f4d666c54343ccb902325959a966f"
+			"bytes": 19792,
+			"sha256": "3b797604a37bc795c1ea5663821eb2d0ee956a75e0d97af9c9f365cc564612ba"
 		},
 		"assets/coast/s_4_4.bin": {
-			"bytes": 22552,
-			"sha256": "9d37ac7551e41a876cc2cbd9c515106e4b1dd19b5ad887df08f013448355ff74"
+			"bytes": 16560,
+			"sha256": "bdb1408dcc3e86933388425ee93b634f1ee5cd0331528e455ccd24066300471c"
 		},
 		"assets/coast/s_4_5.bin": {
 			"bytes": 32,
@@ -639,16 +644,16 @@
 			"sha256": "f354d9f76d99455349535c271a67411213804dc5e679b677bf748a8f4a3e0bdb"
 		},
 		"assets/coast/s_5_0.bin": {
-			"bytes": 17316,
-			"sha256": "b52815af53c56e14fb1f307a9a9b65c7544128ed79b64daab79db26cf323d532"
+			"bytes": 9888,
+			"sha256": "d4e2b53c4dade692c7bcfaac9116cd507ec7429b5b371b7a80f5373b64b5f39b"
 		},
 		"assets/coast/s_5_1.bin": {
-			"bytes": 31016,
-			"sha256": "3ef6cf83a561f5b958282649dda22d380ae0bb29022c7642a36758b6dc739028"
+			"bytes": 18144,
+			"sha256": "019777302499264bd63acb51de888a0e6696505f834755a82a942a4b522b7ad8"
 		},
 		"assets/coast/s_5_2.bin": {
-			"bytes": 15364,
-			"sha256": "e2b2cd334dfce01bdc43b5697225c27c1123bc260080932e696cd7ce5c4a1fc3"
+			"bytes": 9936,
+			"sha256": "bd4c3f658a7bb67d4d79a5e7eacf1ab028de37661f7526ba3e7b88c1c2a12c49"
 		},
 		"assets/coast/s_5_3.bin": {
 			"bytes": 32,
@@ -671,8 +676,8 @@
 			"sha256": "cc3eb37f7da6205088f9c1d8185bc267ef317d3b1c5631217433452a2666b228"
 		},
 		"assets/coast/s_6_0.bin": {
-			"bytes": 31024,
-			"sha256": "06f50dffdf69d18fcb3a31165c6eaac30aab91e12a42f3dd69d5d566cf667298"
+			"bytes": 19368,
+			"sha256": "05e949a8dfeaee56038cc0978c4c0ff011e610d20534ab8959b03bf4bd72cb31"
 		},
 		"assets/coast/s_6_1.bin": {
 			"bytes": 32,
@@ -939,8 +944,8 @@
 			"sha256": "826e7e9b33c5fd55cd10de43ef455f01daa73e098950d7c2da659c1cd4ea06ba"
 		},
 		"assets/frontages/manifest.json": {
-			"bytes": 30668,
-			"sha256": "2033d708b4b954ca57e8fb7badff39e4cbe6fa2c5ac56b74bfe74c944bf79242"
+			"bytes": 30694,
+			"sha256": "46d85d940e05775a0c6c0c36990464413fc10dbc3e536eaf04eced40d5f53d48"
 		},
 		"assets/frontages/s_0_0.bin": {
 			"bytes": 325,
@@ -1165,6 +1170,10 @@
 		"assets/frontages/s_6_7.bin": {
 			"bytes": 325,
 			"sha256": "51129c34dbcaeed410a2af4dcf6364ba1842e194e631779885def33bcb1ec7b8"
+		},
+		"assets/grade/atlas-grade.mjs": {
+			"bytes": 69206,
+			"sha256": "659a48fcdc2604fd5297f7ae86546bbcd5d2e96253973463b4e82f2bad5a8de6"
 		},
 		"assets/people/manifest.json": {
 			"bytes": 64860,
@@ -1403,8 +1412,8 @@
 			"sha256": "f513ad99e198c2d6300076b0d259e28fbef8669e9beba6f58044ce514659f3d7"
 		},
 		"assets/roofs/manifest.json": {
-			"bytes": 65431,
-			"sha256": "3895561263a07228b58ffffb176f5fc8cf1b3407d7c25675a34d102c209bb48e"
+			"bytes": 66799,
+			"sha256": "0017bf72719a11c04e5fa5a088aa53f57a0eea2e40d6bfe790d6cb5140606f9f"
 		},
 		"assets/roofs/roofs-layer.mjs": {
 			"bytes": 51034,
@@ -1547,8 +1556,8 @@
 			"sha256": "cf0e35b93ae05ac5510203c800d9df0d4315bfdf8aea292078a50037db617462"
 		},
 		"assets/roofs/s_4_2.bin": {
-			"bytes": 22672,
-			"sha256": "d8a2206f25e880c58e7254adf4898686c262097594ccff3c780af3d2946dfde9"
+			"bytes": 21278,
+			"sha256": "f3746f05d55974f26852d12e4a62e872abceaa5ba14aa762b8fac26b0ce3ec5a"
 		},
 		"assets/roofs/s_4_3.bin": {
 			"bytes": 16713,
@@ -1634,6 +1643,18 @@
 			"bytes": 219,
 			"sha256": "37ca29643facb8d1845581f77e0e1d1ad97d1ab56c820952e5cce47e0bbbba9b"
 		},
+		"assets/ruins/manifest.json": {
+			"bytes": 35845,
+			"sha256": "a2506288908f7345fcfa4bd6b00cd48bcbfc1abd15d378376fec06d7925998d1"
+		},
+		"assets/ruins/ruins-layer.mjs": {
+			"bytes": 39012,
+			"sha256": "27812be262e0e3b5e5fdb6bcd7301f4fcea5dc19dec572e8f0fa883535f998f6"
+		},
+		"assets/ruins/s_4_2.bin": {
+			"bytes": 1170536,
+			"sha256": "d3b5be0d0b0a976dda8ae6b51906fc6ff7becea865e2d94e6fad60f5577ba566"
+		},
 		"assets/sea.json": {
 			"bytes": 11293,
 			"sha256": "8f7986a700b2f830a24b1e1cf7ff2874bc861f769a138daca59e32950944af75"
@@ -1643,8 +1664,8 @@
 			"sha256": "38052177919a20d4e5a3f4dc3186920ee6c837c7391c3f4984203af56597007e"
 		},
 		"assets/sectors.json": {
-			"bytes": 77041,
-			"sha256": "e97e5e0697fa13464d48191a18eadc1e093976c33d1e74332f2a1b35227cbc78"
+			"bytes": 77042,
+			"sha256": "617b460f148e5849d7396da8a06fcab459b4fc27ae899d7d5e02b400c19515fc"
 		},
 		"assets/shared/coast-field.webp": {
 			"bytes": 2254560,
@@ -1939,12 +1960,12 @@
 			"sha256": "161d8561cf0dc7fd2ab4920553cd3885c1bee58de718b0bc1de4ab167b2a804c"
 		},
 		"assets/tiles/sector_1_2.bin.gz": {
-			"bytes": 2095332,
-			"sha256": "afddc167693045ccfe220dfb0263be3e2333e271df497f872b3be19e0e7e3b72"
+			"bytes": 2093038,
+			"sha256": "a40d11159d6e8a3b4b8dd172de9062c26a304b162b5e4906888e4b44e7d24d37"
 		},
 		"assets/tiles/sector_1_3.bin.gz": {
-			"bytes": 1941043,
-			"sha256": "837d42afc44b9262d65e4c91525f0f14ddb0044bf5e045998f65cdc587ece8fe"
+			"bytes": 1936198,
+			"sha256": "c8f8b60fdfe7c1cf99aa088daedaf6a8b7d646d5f496a5e3457a4ccdfe1d2518"
 		},
 		"assets/tiles/sector_1_4.bin.gz": {
 			"bytes": 681655,
@@ -1963,68 +1984,68 @@
 			"sha256": "b1f9ad551fb1c810f65b63b48e7f7a931944f4b4317a9002e5b9cf834bc337f6"
 		},
 		"assets/tiles/sector_2_0.bin.gz": {
-			"bytes": 441644,
-			"sha256": "6a2bf676cebea860e07f167bc794e7679bd5fb70a76208a49a1e76c2a79c1384"
+			"bytes": 441574,
+			"sha256": "bbf3fb4e8fbd50358e93b088da9c79cc89c585f03a4f956b7685d0375d86c2ea"
 		},
 		"assets/tiles/sector_2_1.bin.gz": {
-			"bytes": 684001,
-			"sha256": "c9affb2d4f7c889e6785a6b9d04d6516fc3e6a6297fe01d6d578fd71b982b290"
+			"bytes": 683985,
+			"sha256": "695e4fd3d3185deb1baa40b22963a5ddcf72846826b5870711234b02e6ffc0be"
 		},
 		"assets/tiles/sector_2_2.bin.gz": {
-			"bytes": 5530809,
-			"sha256": "65c77cdcfe5168a5119735fa91f90caba14a73823c7a9b436d8f835e395428b6"
+			"bytes": 5470749,
+			"sha256": "158552d7bff17b945f48c41247251f6b18b177430176f43e0702a457297b5496"
 		},
 		"assets/tiles/sector_2_3.bin.gz": {
-			"bytes": 4384775,
-			"sha256": "838a340c880025d07f6a18c0784e4732a61e980474cdea97f511f29739e4b9fd"
+			"bytes": 4375127,
+			"sha256": "76d064659c92c377a7823b452c589e53516bfca7e09a7ca471aea87e3334aba5"
 		},
 		"assets/tiles/sector_2_4.bin.gz": {
-			"bytes": 1249684,
-			"sha256": "ab2c60ea4387c02fe89141181c8e3fa2c1d62f6f03d36d8d4d821b3a694b1f7d"
+			"bytes": 1249702,
+			"sha256": "de07192f38c5d1cc04fab8917968f132c9ef87598f1ffbad9d7dd18f7d771684"
 		},
 		"assets/tiles/sector_2_5.bin.gz": {
 			"bytes": 490930,
 			"sha256": "eae927992655f640afc067aeb8c955f7014ce7e7579f7c5c2dd6d85f6a5f0161"
 		},
 		"assets/tiles/sector_2_6.bin.gz": {
-			"bytes": 358176,
-			"sha256": "64618a653b860b97654ced94a5f7bb469e983251896bb574f920501c2cb0c014"
+			"bytes": 356405,
+			"sha256": "49b90306b16ecb9fac1b35ca002f2d1d28108f4c461420075c794b484af5e4e9"
 		},
 		"assets/tiles/sector_2_7.bin.gz": {
-			"bytes": 571830,
-			"sha256": "f6c1715bc57cbd062423e92c1b41c64f32c366240b3c5c46b37b44e6973d7b7c"
+			"bytes": 563105,
+			"sha256": "9920447b827e718d9418b30baec0ca3bd47095e5bbb424c89f0e45327ce2d7a3"
 		},
 		"assets/tiles/sector_3_0.bin.gz": {
 			"bytes": 430064,
 			"sha256": "d8754c579355504f3fb736bfab64305d197d4c6b08fd2bbeb461a0cf6c2a0692"
 		},
 		"assets/tiles/sector_3_1.bin.gz": {
-			"bytes": 521996,
-			"sha256": "ebad0d30895d74123bd390d049b0419d02c6dcc4f0073469031d69abce29f2e3"
+			"bytes": 521959,
+			"sha256": "e5503037692d6e3cc85f162ff3f9bf3706ac70916dbd9d9ef6f60c7a379efd9e"
 		},
 		"assets/tiles/sector_3_2.bin.gz": {
-			"bytes": 2462920,
-			"sha256": "4f21588fed22761df3dace5db15ea76da5ccc64b408a531d726ce08012dcbc86"
+			"bytes": 2436701,
+			"sha256": "5423064557102757c2b34b131cde081d877a3be54c1ca0dce9b2d3fdd288bdc7"
 		},
 		"assets/tiles/sector_3_3.bin.gz": {
-			"bytes": 2218374,
-			"sha256": "62f5e36d4de03f3800dd0e1eddefa350a1888de41724be294777ab72d8d018e1"
+			"bytes": 2215056,
+			"sha256": "edbbea6a4c516a73a765cfe12bac776105b0d94a950f1b943db6ae8b9af74dbb"
 		},
 		"assets/tiles/sector_3_4.bin.gz": {
-			"bytes": 588864,
-			"sha256": "f4ff70cd83e0bde78fb125c7840dfaafb0fd1765615056c1e36b69e387610709"
+			"bytes": 588805,
+			"sha256": "77327510ac20eb5c427408a3fc89b637d83b576ddc428937e5a0fb06715228aa"
 		},
 		"assets/tiles/sector_3_5.bin.gz": {
-			"bytes": 584666,
-			"sha256": "56c123fc8ba07887d96f7f4fdd0a71a44f0d44d7574548ef4a9e5ef04741d40c"
+			"bytes": 582358,
+			"sha256": "c21eb00a652ff4dd1c4f8a27ae3bd0507774a0709d5d3be10101923b44a1baef"
 		},
 		"assets/tiles/sector_3_6.bin.gz": {
-			"bytes": 490673,
-			"sha256": "5c68a2672486dfe33c1d8964d2cd198b8cde42023295b69ef10b6ba9d366d35d"
+			"bytes": 483044,
+			"sha256": "e3145b4e6a1ce98e2e270ea6e6c4caec6be17f9993b9e1891f982c513726610a"
 		},
 		"assets/tiles/sector_3_7.bin.gz": {
-			"bytes": 5312,
-			"sha256": "76a41bc53d0d920c43b659505ef9b6943511328af01bb6e9100f99c23e006d45"
+			"bytes": 5271,
+			"sha256": "d7587250f69c1e0efd67ac60c565fc332f2b62f8c4d64065aa0583073d2f8bda"
 		},
 		"assets/tiles/sector_4_0.bin.gz": {
 			"bytes": 358178,
@@ -2035,16 +2056,16 @@
 			"sha256": "0fa5839539edbe5673c604f073b844b706553e761a1bd0891aaab58694f4eff1"
 		},
 		"assets/tiles/sector_4_2.bin.gz": {
-			"bytes": 529343,
-			"sha256": "a8338f5e5241e470ec15578d8f324cf46f2fa2926f55c6aee29a3e9d3cf7bf90"
+			"bytes": 529587,
+			"sha256": "daa81e048ba9e240ec298d364d17bf15a4a89a15a5b894d73320819d69fcce13"
 		},
 		"assets/tiles/sector_4_3.bin.gz": {
-			"bytes": 354012,
-			"sha256": "a6c05d8e87d61b851ec16a88e098ae5f5a7a118eb1927fa9127f0bccf771a51c"
+			"bytes": 354113,
+			"sha256": "693cc46b1555838a220065a1f16d8ae82cf1868a5243bd6f8751417ced4038c1"
 		},
 		"assets/tiles/sector_4_4.bin.gz": {
-			"bytes": 76499,
-			"sha256": "e0e6cd6645e5b2a66a1dec510e25f2474f923e1c57527cb852174b88508bc733"
+			"bytes": 76487,
+			"sha256": "efa1f0294a94fb079ec0c1eebf596306cb65eb5a40b8cf92352366ae5bda40d4"
 		},
 		"assets/tiles/sector_4_5.bin.gz": {
 			"bytes": 2229,
@@ -2063,8 +2084,8 @@
 			"sha256": "e799f35e2e7de5a0edb4b8383d0a2f1399fe3bd61617ee8f094848638d92ba06"
 		},
 		"assets/tiles/sector_5_1.bin.gz": {
-			"bytes": 258454,
-			"sha256": "40035ebc27e136cc15dc5c2ca2977d2ec16428daeecbb2d62a42fb9adbd0a217"
+			"bytes": 258733,
+			"sha256": "9c884d39e75b39a5fae139efaa1eefa6b76c1078d920da4d543c6d7ce62b8714"
 		},
 		"assets/tiles/sector_5_2.bin.gz": {
 			"bytes": 18502,
@@ -2127,8 +2148,8 @@
 			"sha256": "75e35508c522f8920be69414fd8bcf7e5326f31b1338ee191f2454512b03a22f"
 		},
 		"assets/vehicles/manifest.json": {
-			"bytes": 26913,
-			"sha256": "1d4587eeb337df0af5f4a6afa2ff48c9e37135d9d2b804767c34dbdd842d553d"
+			"bytes": 26934,
+			"sha256": "939dc50b017413bb904fb4a28c5d08e069b29c0e6c5bb1826d62bd80d565aa84"
 		},
 		"assets/vehicles/s_0_0.bin": {
 			"bytes": 92,
@@ -2360,7 +2381,7 @@
 		},
 		"assets/yards/manifest.json": {
 			"bytes": 35985,
-			"sha256": "af8ad14669eb5be7df3d3bd17d5c2f38ebe9bbb0c6584c794f7310997274b377"
+			"sha256": "dc581068d3563661426f2693f683673a1dc9debcd44848c734a13db3b44e7507"
 		},
 		"assets/yards/s_0_0.png": {
 			"bytes": 51350,
@@ -2495,8 +2516,8 @@
 			"sha256": "25cdec9af349c8015b8d001c97567d7e653f82b56134387ab376fbcce99e6664"
 		},
 		"assets/yards/s_4_2.png": {
-			"bytes": 181079,
-			"sha256": "6e310dc2775bb6ced5d3e8c761802b85645087c4e4f84c2b73dcf990e01d84a0"
+			"bytes": 160316,
+			"sha256": "0294784d743dc2af517555ec0c1db569dc696d891c2cb058bd0bff98d7eee15e"
 		},
 		"assets/yards/s_4_3.png": {
 			"bytes": 158348,
@@ -2655,8 +2676,8 @@
 			"sha256": "441b798253e7309302aba42d1bb0946ac31b489a18aa68685b4c20ad46dc7e27"
 		},
 		"assets/yards/w_4_2.png": {
-			"bytes": 30244,
-			"sha256": "59317fca8bb013499639a7b40b37a054856919506653eca4bb8aae9668afa2e0"
+			"bytes": 26463,
+			"sha256": "ec4e47233930ba27b8d992bf2d468939a79ae8c741bde3dcaf368ca9c16f2dd0"
 		},
 		"assets/yards/w_4_3.png": {
 			"bytes": 25960,

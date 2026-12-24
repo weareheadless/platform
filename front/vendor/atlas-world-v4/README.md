@@ -8,11 +8,11 @@ verify the same-site package from this tree alone.
 ## Layout
 
 - `PIN.json` — schema `atlas-world-v4-source/1`; names the active `version`
-  (`cf803fd6879a5786f1322fed`), provenance, file count/bytes (674 files /
-  77,635,412 bytes) and the SHA-256 + byte length of every file. The pin
-  SHA-256 is `48bde4b965d1de70805281c2a0fded314e585f5e181ce7029a4edaad28784561`.
+  (`abf64164bbaaf4544a08a97a`), provenance, file count/bytes (679 files /
+  78,905,998 bytes) and the SHA-256 + byte length of every file. The pin
+  SHA-256 is `4637c7821eb9229bd4068743f22f1aeaa248832e97d01bc1c646d4cb957235f4`.
 - `<version>/runtime/` — the 13 combined runtime source modules (copied unchanged
-  from the previous source tree, `607ab081556fd380c82916ea`) read by `build.mjs`
+  from the previous source tree, `cf803fd6879a5786f1322fed`) read by `build.mjs`
   and transformed into `runtime.mjs`, `locations.mjs` and the worker / layer
   modules. These carry the 18 Dec W2 renderer fixes: `worker.mjs` /
   `main.mjs` distinguish actual tile wire transfer (`bytesFetchedTiles` from
@@ -40,8 +40,27 @@ verify the same-site package from this tree alone.
   `shared/coast-field.webp`, `shared/textures/leaves.webp`, 56 `tiles/`,
   57 `fallback/`, 2 `assets/sky/` WebPs) plus the generated city realism layer
   inputs produced by `tools/block.mjs` city stages:
+  - **2026-12-23 city realism round 2:** adds the ruins landmark layer
+    (`ruins/ruins-layer.mjs`, `ruins/manifest.json`, `ruins/s_4_2.bin`, with
+    base-mesh/tree/forest suppression inside the OSM relation 16824245
+    precinct), the coast headland cliff and published height grid
+    (`coast/headland-height.json`, expanded `coast/coast-city-layer.mjs`, and
+    regenerated coast/architecture/canopy/frontages/roofs/vehicles/yards
+    manifests and sector bins), the Tulum stucco/block facade palette inside
+    `build.mjs`'s `CITY_FACADE_V2_GLSL` transform, and the ATLAS-GRADE post
+    pass (`grade/atlas-grade.mjs`, byte-identical to session
+    `tools/grade.mjs` output from `tools/grade-runtime.mjs` + `tools/grade-lut.json`,
+    LUT sha `19d6de78f92a7f14`; runtime `ATLAS-GRADE:import/attach/render`
+    markers). `build.mjs` applies exact `replaceOnce` r2 transforms for runtime
+    (imports, facade palette, grade attach/render) and `land-traffic.mjs`
+    (including the `live-traffic-v1` hunks present in the r2 preview), with the
+    smooth-load transforms still applied on top. It also refreshes the 20 base
+    `tiles/*.bin.gz` and `assets/sectors.json` from the accepted
+    city-final/city-r2 preview (the previous source tree still carried the
+    earlier Dec 21 combined-p2a base tiles, whose building vertex colours
+    differed); found and fixed by package-vs-preview settled pose pixel parity.
   - `architecture/`, `frontages/`, `people/`, `roofs/`, `vehicles/`,
-    `streets/`, `yards/`, `canopy/`, `coast/` — per-layer module(s),
+    `streets/`, `yards/`, `canopy/`, `coast/`, `ruins/`, `grade/` — per-layer module(s),
     `manifest.json` and per-sector `.bin`/`.png` data (including
     `vehicles/kit.mjs`, `yards/yards-decode-worker.mjs`); no `INFERRED.md`
     evidence files.
@@ -50,7 +69,7 @@ verify the same-site package from this tree alone.
     `conditions.json` (fixture weather/sea state; the runtime also embeds it
     through a build transform), `shared/zones.json` and `shared/zones.png`.
 
-Package `9aa2c3a513d9` (677 files, 78,541,066 raw / 76,633,839 gzip bytes) is
+Package `1df58d422fa6` (682 files, 79,822,259 raw / 77,656,778 gzip bytes) is
 built from this tree. `build.mjs` also applies the smooth-load transform to the
 generated runtime/worker: separate first-byte/idle worker timeouts, queue-drain
 retries with backoff, frame-budgeted sector build/view-boot/program-warm queues,
@@ -75,6 +94,8 @@ Where the front shows world credits (map/workspace/footer/method copy), it names
 - **Ground cover and vegetation index:** ESA WorldCover 10 m 2021 (CC BY 4.0)
   and Sentinel-2 L2A, **containing modified Copernicus Sentinel data processed
   by ESA**.
+- **Coast headland elevation:** Copernicus DEM GLO-30, **© ESA/Airbus, AWS Open
+  Data** (used by `coast/headland-height.json` and the coast cliff profile).
 - **Weather and sea state:** **Weather data by Open-Meteo.com (CC BY 4.0).**
 - **Map and places:** OpenStreetMap contributors (**ODbL**), Overture Maps
   Foundation (CDLA-Permissive-2.0; Google Open Buildings CC BY 4.0, Microsoft ML
@@ -89,7 +110,10 @@ Where the front shows world credits (map/workspace/footer/method copy), it names
 Excluded from this source tree (dashboard/standalone only): frozen
 `snapshot.json`, standalone `index.html`, `media/`, `assets/fonts/`,
 `poses/`, `INFERRED.md` evidence files, `evidence/`, `tools/`, `work/`,
-`offline/` and duplicate `runtime/assets/sky/` copies. No secrets or evidence
+`offline/` and duplicate `runtime/assets/sky/` copies. Round-2 ruins/coast
+sources additionally cite OSM relation 16824245 (ODbL, already credited),
+Wikipedia CC BY-SA 4.0 and INAH/tour references for published dimensions and
+facts, and Esri World Imagery for research-only confirmation. No secrets or evidence
 are stored here.
 
 ## Scope
