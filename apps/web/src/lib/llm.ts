@@ -200,6 +200,10 @@ export async function llmSession() {
         if (provider.name === "OPENCODE") {
           headers["x-opencode-session"] = `dashboard-${crypto.randomUUID().replace(/-/g, "")}`;
         }
+        if (provider.name === "COMMANDCODE") {
+          // CommandCode refuses a request without a session id (HTTP 400 session_id_required).
+          headers["commandcode-session-id"] = `wah-${crypto.randomUUID().replace(/-/g, "")}`;
+        }
         let url: string;
         if (gateway) {
           headers["cf-aig-authorization"] = `Bearer ${gatewayToken}`;

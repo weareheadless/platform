@@ -1,6 +1,7 @@
 // Which design does the picker choose for a brief? Costs one model call.
 //   node apps/web/scripts/pick-design-test.mjs "<brief>"
 // Uses the AI Gateway (one token, provider keys are in the gateway), same as the Worker.
+import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
 
 const gatewayEnv = readFileSync("/SOCIAL/configs/ai-gateway.env", "utf8");
@@ -58,6 +59,7 @@ for (const provider of PROVIDERS) {
 			"content-type": "application/json",
 			"user-agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
 			...(provider.name === "OPENCODE" ? { "x-opencode-session": `pick-design-${Date.now()}` } : {}),
+			...(provider.name === "COMMANDCODE" ? { "commandcode-session-id": `wah-${randomUUID().replace(/-/g, "")}` } : {}),
 		},
 		body: JSON.stringify({
 			model: provider.gatewayModel,

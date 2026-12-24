@@ -157,6 +157,32 @@ describe("llmSession through the AI Gateway", () => {
     expect(new Headers(calls[0]!.init.headers).get("x-opencode-session")?.startsWith("dashboard-")).toBe(true);
   });
 
+  it("sends a fresh commandcode-session-id only to COMMANDCODE", async () => {
+    envValues.set("AI_GATEWAY_URL", "https://gateway.test/v1/acct/weareheadless");
+    secrets.set("AI_GATEWAY_TOKEN", "gw-token-fake-0123456789");
+    const calls: { url: string; init: RequestInit }[] = [];
+    vi.stubGlobal("fetch", vi.fn(async (url: string | URL | Request, init: RequestInit = {}) => {
+      calls.push({ url: String(url), init });
+      if (calls.length <= 2) return new Response("out of credits", { status: 402 });
+      return new Response(sse([JSON.stringify({ choices: [{ delta: { content: "ok" } }] })]), {
+        status: 200,
+        headers: { "content-type": "text/event-stream" },
+      });
+    }));
+
+    const complete = await llmSession();
+    await expect(complete({ messages: [] })).resolves.toMatchObject({ provider: "COMMANDCODE" });
+    await expect(complete({ messages: [] })).resolves.toMatchObject({ provider: "COMMANDCODE" });
+
+    expect(calls).toHaveLength(4);
+    const headers = calls.map((call) => new Headers(call.init.headers));
+    expect(headers[0]!.get("commandcode-session-id")).toBeNull();
+    expect(headers[1]!.get("commandcode-session-id")).toBeNull();
+    const ids = [headers[2]!.get("commandcode-session-id"), headers[3]!.get("commandcode-session-id")];
+    expect(ids.every((id) => id !== null && /^wah-[0-9a-f]{32}$/.test(id))).toBe(true);
+    expect(new Set(ids).size).toBe(2);
+  });
+
   it("keeps the direct provider-secret path when no gateway binding is present", async () => {
     envValues.set("OPENROUTER", "or-key-fake-0123456789");
     const calls: { url: string; init: RequestInit }[] = [];
