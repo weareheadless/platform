@@ -1,0 +1,3037 @@
+{
+  "schema": "atlas-people-city/1",
+  "generator": "tools/people.mjs",
+  "scope": "city-wide inferred illustrative street life; not observed counts or identities",
+  "mode": "city",
+  "cellSizeM": 200,
+  "cellsPerSide": 8,
+  "geometry": {
+    "fullFigureTriangles": 145,
+    "capsuleTriangles": 13,
+    "bicycleTriangles": 200,
+    "shadowTriangles": 2
+  },
+  "inferred": {
+    "profiles": [
+      "centro",
+      "residential",
+      "frontier",
+      "coast",
+      "condo"
+    ],
+    "density": {
+      "centro": {
+        "main": {
+          "sidewalk": 6.5,
+          "shoulder": 11
+        },
+        "side": {
+          "sidewalk": 36,
+          "shoulder": 52
+        },
+        "service": {
+          "sidewalk": 32,
+          "shoulder": 48
+        }
+      },
+      "condo": {
+        "main": {
+          "sidewalk": 24,
+          "shoulder": 40
+        },
+        "side": {
+          "sidewalk": 42,
+          "shoulder": 65
+        },
+        "service": {
+          "sidewalk": 38,
+          "shoulder": 58
+        }
+      },
+      "residential": {
+        "tertiary": {
+          "sidewalk": 115,
+          "shoulder": 190
+        },
+        "side": {
+          "sidewalk": 190,
+          "shoulder": 260
+        }
+      },
+      "coast": {
+        "main": {
+          "sidewalk": 120,
+          "shoulder": 190
+        },
+        "side": {
+          "sidewalk": 170,
+          "shoulder": 270
+        },
+        "service": {
+          "sidewalk": 150,
+          "shoulder": 230
+        }
+      },
+      "frontier": {
+        "side": {
+          "sidewalk": 650,
+          "shoulder": 1050
+        }
+      }
+    },
+    "cycleShare": {
+      "centro": 0.05,
+      "residential": 0.07,
+      "frontier": 0,
+      "coast": 0.04,
+      "condo": 0.08
+    },
+    "standPerKm2": {
+      "centro": 68,
+      "condo": 42,
+      "residential": 16,
+      "coast": 10,
+      "frontier": 2
+    },
+    "hatShare": {
+      "centro": 0.34,
+      "residential": 0.25,
+      "frontier": 0.5,
+      "coast": 0.3,
+      "condo": 0.28
+    },
+    "zoneLookup": "profile/commercial/sidewalk/weight via loadCoverage().zoneAt/weightAt per road run and per instance",
+    "fallback": "unknown zone profile -> residential with a warning"
+  },
+  "sources": {
+    "modelWorkDir": "/home/admin/hp-atlas-living-light/experiments/miniature/v4/city/work",
+    "roads": 1224,
+    "buildings": 24288
+  },
+  "totals": {
+    "sectors": 56,
+    "bytes": 301602,
+    "gzipBytes": 185336,
+    "people": 3113,
+    "walkers": 2678,
+    "cyclists": 159,
+    "standing": 276,
+    "byKind": {
+      "sidewalk": 2314,
+      "shoulder": 523
+    },
+    "byProfile": {
+      "frontier": 14,
+      "residential": 537,
+      "condo": 620,
+      "centro": 1904,
+      "coast": 38
+    },
+    "standingByType": {
+      "corner": 180,
+      "shop": 96
+    },
+    "byRoad": {
+      "road-0037": 1,
+      "road-0117": 1,
+      "road-0502": 1,
+      "road-0694": 1,
+      "road-0043": 1,
+      "road-0072": 1,
+      "road-0555": 7,
+      "road-0682": 1,
+      "road-0788": 1,
+      "road-0760": 1,
+      "road-0767": 1,
+      "road-0747": 1,
+      "road-0877": 1,
+      "road-0639": 3,
+      "road-1187": 1,
+      "road-1220": 1,
+      "road-0040": 1,
+      "road-0044": 1,
+      "road-0045": 1,
+      "road-0046": 1,
+      "road-0047": 2,
+      "road-0073": 3,
+      "road-0035": 1,
+      "road-0034": 1,
+      "road-0076": 2,
+      "road-0025": 9,
+      "road-0090": 2,
+      "road-0107": 1,
+      "road-0115": 2,
+      "road-0119": 1,
+      "road-0120": 2,
+      "road-0121": 1,
+      "road-0124": 3,
+      "road-0125": 1,
+      "road-0127": 1,
+      "road-0133": 2,
+      "road-0134": 1,
+      "road-0175": 1,
+      "road-0189": 3,
+      "road-0192": 2,
+      "road-0226": 1,
+      "road-0227": 3,
+      "road-0235": 6,
+      "road-0244": 2,
+      "road-0245": 2,
+      "road-0246": 1,
+      "road-0249": 1,
+      "road-0250": 8,
+      "road-0252": 2,
+      "road-0282": 1,
+      "road-0284": 5,
+      "road-0291": 3,
+      "road-0301": 1,
+      "road-0307": 2,
+      "road-0316": 1,
+      "road-0319": 4,
+      "road-0321": 2,
+      "road-0335": 1,
+      "road-0343": 1,
+      "road-0347": 1,
+      "road-0357": 1,
+      "road-0359": 3,
+      "road-0365": 1,
+      "road-0366": 2,
+      "road-0376": 1,
+      "road-0312": 1,
+      "road-0178": 1,
+      "road-0352": 1,
+      "road-0089": 1,
+      "road-0151": 1,
+      "road-0241": 1,
+      "road-0221": 1,
+      "road-0294": 1,
+      "road-0330": 1,
+      "road-0100": 1,
+      "road-0228": 1,
+      "road-0278": 1,
+      "road-0332": 3,
+      "road-0336": 2,
+      "road-0346": 7,
+      "road-0377": 3,
+      "road-0378": 2,
+      "road-0379": 1,
+      "road-0381": 1,
+      "road-0383": 514,
+      "road-0386": 2,
+      "road-0395": 1,
+      "road-0396": 1,
+      "road-0399": 1,
+      "road-0400": 1,
+      "road-0414": 2,
+      "road-0417": 5,
+      "road-0422": 1,
+      "road-0426": 2,
+      "road-0429": 29,
+      "road-0430": 1,
+      "road-0434": 2,
+      "road-0435": 1,
+      "road-0439": 16,
+      "road-0446": 2,
+      "road-0448": 2,
+      "road-0452": 10,
+      "road-0454": 1,
+      "road-0460": 1,
+      "road-0467": 5,
+      "road-0471": 6,
+      "road-0472": 1,
+      "road-0475": 2,
+      "road-0476": 3,
+      "road-0483": 5,
+      "road-0485": 2,
+      "road-0494": 2,
+      "road-0500": 5,
+      "road-0503": 5,
+      "road-0505": 1,
+      "road-0509": 13,
+      "road-0512": 5,
+      "road-0514": 3,
+      "road-0516": 2,
+      "road-0522": 3,
+      "road-0524": 4,
+      "road-0525": 1,
+      "road-0527": 48,
+      "road-0543": 62,
+      "road-0545": 11,
+      "road-0546": 2,
+      "road-0547": 2,
+      "road-0548": 13,
+      "road-0550": 21,
+      "road-0561": 2,
+      "road-0565": 18,
+      "road-0568": 1,
+      "road-0569": 2,
+      "road-0572": 11,
+      "road-0577": 6,
+      "road-0579": 1,
+      "road-0584": 1,
+      "road-0587": 2,
+      "road-0590": 58,
+      "road-0591": 5,
+      "road-0592": 4,
+      "road-0594": 1,
+      "road-0599": 8,
+      "road-0600": 20,
+      "road-0603": 1,
+      "road-0608": 2,
+      "road-0622": 61,
+      "road-0623": 12,
+      "road-0637": 3,
+      "road-0638": 2,
+      "road-0640": 14,
+      "road-0641": 3,
+      "road-0645": 2,
+      "road-0648": 1,
+      "road-0649": 9,
+      "road-0651": 18,
+      "road-0655": 2,
+      "road-0659": 14,
+      "road-0665": 22,
+      "road-0671": 16,
+      "road-0675": 13,
+      "road-0679": 4,
+      "road-0680": 17,
+      "road-0684": 28,
+      "road-0686": 25,
+      "road-0690": 11,
+      "road-0692": 5,
+      "road-0693": 7,
+      "road-0696": 205,
+      "road-0697": 208,
+      "road-0705": 1,
+      "road-0709": 7,
+      "road-0715": 26,
+      "road-0720": 4,
+      "road-0742": 2,
+      "road-0750": 1,
+      "road-0751": 9,
+      "road-0763": 1,
+      "road-0769": 2,
+      "road-0778": 27,
+      "road-0781": 1,
+      "road-0789": 23,
+      "road-0803": 2,
+      "road-0805": 15,
+      "road-0827": 23,
+      "road-0858": 22,
+      "road-0764": 1,
+      "road-0725": 2,
+      "road-0374": 1,
+      "road-0440": 1,
+      "road-0559": 1,
+      "road-0672": 18,
+      "road-0878": 27,
+      "road-0889": 3,
+      "road-0896": 2,
+      "road-0897": 4,
+      "road-0899": 17,
+      "road-0901": 2,
+      "road-0905": 2,
+      "road-0909": 2,
+      "road-0912": 3,
+      "road-0916": 11,
+      "road-0920": 6,
+      "road-0926": 1,
+      "road-0930": 8,
+      "road-0932": 8,
+      "road-0933": 2,
+      "road-0934": 1,
+      "road-0942": 10,
+      "road-0943": 2,
+      "road-0952": 1,
+      "road-0957": 14,
+      "road-0959": 5,
+      "road-0964": 1,
+      "road-0966": 15,
+      "road-0967": 4,
+      "road-0975": 5,
+      "road-0978": 5,
+      "road-0985": 3,
+      "road-0993": 3,
+      "road-0997": 6,
+      "road-0998": 3,
+      "road-0999": 3,
+      "road-1006": 2,
+      "road-1013": 13,
+      "road-1015": 8,
+      "road-1018": 8,
+      "road-1028": 10,
+      "road-1029": 2,
+      "road-1030": 1,
+      "road-1032": 4,
+      "road-1035": 5,
+      "road-1041": 4,
+      "road-1045": 5,
+      "road-1047": 8,
+      "road-1050": 2,
+      "road-1051": 2,
+      "road-1052": 5,
+      "road-1058": 6,
+      "road-1059": 7,
+      "road-1060": 3,
+      "road-1061": 2,
+      "road-1062": 1,
+      "road-1067": 2,
+      "road-1068": 1,
+      "road-1071": 3,
+      "road-1079": 3,
+      "road-1080": 1,
+      "road-1082": 1,
+      "road-1096": 1,
+      "road-1102": 1,
+      "road-1106": 1,
+      "road-0904": 1,
+      "road-1093": 1,
+      "road-1117": 1,
+      "road-1121": 1,
+      "road-1114": 1,
+      "road-0976": 1,
+      "road-1170": 7,
+      "road-1175": 2,
+      "road-1180": 2,
+      "road-1189": 4,
+      "road-1191": 2,
+      "road-1193": 1,
+      "road-1195": 1,
+      "road-1201": 2,
+      "road-1204": 2,
+      "road-1215": 1,
+      "road-1185": 1,
+      "road-1171": 1,
+      "road-0048": 1,
+      "road-0050": 1,
+      "road-0051": 3,
+      "road-0060": 1,
+      "road-0049": 1,
+      "road-0088": 1,
+      "road-0099": 1,
+      "road-0143": 3,
+      "road-0149": 2,
+      "road-0152": 3,
+      "road-0161": 1,
+      "road-0162": 1,
+      "road-0163": 1,
+      "road-0183": 1,
+      "road-0194": 2,
+      "road-0195": 4,
+      "road-0199": 2,
+      "road-0200": 13,
+      "road-0203": 10,
+      "road-0204": 1,
+      "road-0205": 1,
+      "road-0210": 1,
+      "road-0214": 1,
+      "road-0219": 2,
+      "road-0225": 1,
+      "road-0251": 1,
+      "road-0255": 4,
+      "road-0258": 11,
+      "road-0261": 1,
+      "road-0264": 20,
+      "road-0270": 5,
+      "road-0275": 1,
+      "road-0288": 1,
+      "road-0297": 1,
+      "road-0298": 10,
+      "road-0302": 3,
+      "road-0303": 2,
+      "road-0306": 2,
+      "road-0310": 16,
+      "road-0313": 14,
+      "road-0326": 1,
+      "road-0327": 2,
+      "road-0328": 11,
+      "road-0337": 4,
+      "road-0344": 1,
+      "road-0350": 1,
+      "road-0354": 4,
+      "road-0356": 4,
+      "road-0367": 1,
+      "road-0368": 2,
+      "road-0001": 1,
+      "road-0146": 1,
+      "road-0281": 3,
+      "road-0361": 2,
+      "road-0372": 1,
+      "road-0384": 8,
+      "road-0391": 1,
+      "road-0401": 4,
+      "road-0402": 2,
+      "road-0406": 11,
+      "road-0408": 6,
+      "road-0409": 5,
+      "road-0411": 3,
+      "road-0419": 2,
+      "road-0420": 14,
+      "road-0421": 14,
+      "road-0424": 3,
+      "road-0427": 2,
+      "road-0432": 4,
+      "road-0438": 1,
+      "road-0442": 1,
+      "road-0447": 2,
+      "road-0451": 1,
+      "road-0453": 3,
+      "road-0459": 3,
+      "road-0461": 3,
+      "road-0465": 4,
+      "road-0468": 1,
+      "road-0473": 3,
+      "road-0487": 8,
+      "road-0488": 1,
+      "road-0490": 4,
+      "road-0493": 1,
+      "road-0498": 1,
+      "road-0507": 1,
+      "road-0508": 1,
+      "road-0513": 1,
+      "road-0517": 1,
+      "road-0518": 3,
+      "road-0523": 1,
+      "road-0540": 5,
+      "road-0544": 6,
+      "road-0553": 5,
+      "road-0581": 3,
+      "road-0585": 2,
+      "road-0595": 2,
+      "road-0596": 1,
+      "road-0597": 5,
+      "road-0604": 3,
+      "road-0605": 3,
+      "road-0613": 3,
+      "road-0614": 2,
+      "road-0616": 1,
+      "road-0621": 1,
+      "road-0630": 1,
+      "road-0631": 11,
+      "road-0643": 1,
+      "road-0647": 1,
+      "road-0654": 11,
+      "road-0661": 10,
+      "road-0678": 2,
+      "road-0683": 9,
+      "road-0685": 1,
+      "road-0698": 1,
+      "road-0700": 5,
+      "road-0701": 1,
+      "road-0702": 3,
+      "road-0703": 1,
+      "road-0706": 1,
+      "road-0707": 3,
+      "road-0708": 4,
+      "road-0717": 3,
+      "road-0718": 2,
+      "road-0730": 4,
+      "road-0733": 7,
+      "road-0736": 2,
+      "road-0739": 1,
+      "road-0741": 5,
+      "road-0743": 5,
+      "road-0748": 4,
+      "road-0756": 5,
+      "road-0757": 1,
+      "road-0768": 3,
+      "road-0771": 1,
+      "road-0775": 4,
+      "road-0777": 5,
+      "road-0786": 2,
+      "road-0792": 6,
+      "road-0793": 9,
+      "road-0800": 3,
+      "road-0804": 2,
+      "road-0807": 2,
+      "road-0810": 2,
+      "road-0812": 4,
+      "road-0814": 2,
+      "road-0819": 14,
+      "road-0821": 12,
+      "road-0825": 1,
+      "road-0841": 2,
+      "road-0846": 2,
+      "road-0848": 1,
+      "road-0849": 2,
+      "road-0850": 1,
+      "road-0583": 1,
+      "road-0673": 1,
+      "road-0627": 1,
+      "road-0839": 1,
+      "road-0644": 1,
+      "road-0714": 1,
+      "road-0753": 4,
+      "road-0820": 2,
+      "road-0826": 1,
+      "road-0832": 1,
+      "road-0833": 1,
+      "road-0843": 1,
+      "road-0845": 1,
+      "road-0851": 1,
+      "road-0855": 2,
+      "road-0866": 4,
+      "road-0872": 1,
+      "road-0874": 2,
+      "road-0875": 2,
+      "road-0880": 1,
+      "road-0884": 10,
+      "road-0887": 8,
+      "road-0900": 3,
+      "road-0908": 1,
+      "road-0911": 1,
+      "road-0913": 5,
+      "road-0914": 1,
+      "road-0917": 1,
+      "road-0922": 4,
+      "road-0923": 9,
+      "road-0929": 1,
+      "road-0935": 3,
+      "road-0936": 2,
+      "road-0939": 2,
+      "road-0947": 18,
+      "road-0951": 8,
+      "road-0956": 1,
+      "road-0963": 3,
+      "road-0965": 1,
+      "road-0969": 2,
+      "road-0971": 1,
+      "road-0979": 2,
+      "road-0988": 8,
+      "road-1000": 1,
+      "road-1008": 1,
+      "road-1014": 2,
+      "road-1024": 3,
+      "road-1031": 1,
+      "road-1036": 6,
+      "road-1038": 1,
+      "road-1046": 2,
+      "road-1057": 2,
+      "road-1072": 1,
+      "road-1075": 3,
+      "road-1076": 5,
+      "road-1083": 1,
+      "road-1084": 1,
+      "road-1086": 5,
+      "road-1095": 1,
+      "road-1101": 1,
+      "road-1074": 1,
+      "road-1087": 1,
+      "road-1043": 1,
+      "road-0868": 2,
+      "road-1112": 1,
+      "road-1211": 1,
+      "road-1214": 1,
+      "road-1209": 1,
+      "road-0223": 1,
+      "road-0339": 1,
+      "road-0353": 1,
+      "road-0418": 5,
+      "road-0575": 5,
+      "road-0722": 2,
+      "road-0798": 1,
+      "road-0823": 1,
+      "road-0552": 1,
+      "road-0364": 1,
+      "road-0576": 1,
+      "road-0677": 1,
+      "road-0629": 21,
+      "road-1119": 1,
+      "road-0980": 1,
+      "road-0650": 5,
+      "road-0801": 2,
+      "road-0779": 1,
+      "road-0871": 2,
+      "road-0888": 1,
+      "road-0945": 1,
+      "road-0830": 1,
+      "road-0704": 1,
+      "road-0844": 4,
+      "road-0657": 1,
+      "road-0892": 2
+    }
+  },
+  "stylesUsed": 3113,
+  "emptySectors": 28,
+  "sectors": {
+    "0_0": {
+      "file": "s_0_0.bin",
+      "bytes": 1102,
+      "gzipBytes": 300,
+      "counts": {
+        "total": 1,
+        "walkers": 0,
+        "cyclists": 0,
+        "standing": 1,
+        "byKind": {
+          "sidewalk": 0,
+          "shoulder": 0
+        },
+        "standingByKind": {
+          "sidewalk": 0,
+          "shoulder": 1
+        },
+        "standingByType": {
+          "corner": 1
+        },
+        "byProfile": {
+          "frontier": 1
+        },
+        "byRoad": {
+          "road-0037": 1
+        }
+      },
+      "paths": 0,
+      "cells": 1,
+      "styles": 1,
+      "triangles": {
+        "full": 2,
+        "capsule": 15
+      }
+    },
+    "1_0": {
+      "file": "s_1_0.bin",
+      "bytes": 1102,
+      "gzipBytes": 304,
+      "counts": {
+        "total": 1,
+        "walkers": 0,
+        "cyclists": 0,
+        "standing": 1,
+        "byKind": {
+          "sidewalk": 0,
+          "shoulder": 0
+        },
+        "standingByKind": {
+          "sidewalk": 0,
+          "shoulder": 1
+        },
+        "standingByType": {
+          "shop": 1
+        },
+        "byProfile": {
+          "frontier": 1
+        },
+        "byRoad": {
+          "road-0117": 1
+        }
+      },
+      "paths": 0,
+      "cells": 1,
+      "styles": 1,
+      "triangles": {
+        "full": 2,
+        "capsule": 15
+      }
+    },
+    "2_0": {
+      "file": "s_2_0.bin",
+      "bytes": 1102,
+      "gzipBytes": 303,
+      "counts": {
+        "total": 1,
+        "walkers": 0,
+        "cyclists": 0,
+        "standing": 1,
+        "byKind": {
+          "sidewalk": 0,
+          "shoulder": 0
+        },
+        "standingByKind": {
+          "sidewalk": 0,
+          "shoulder": 1
+        },
+        "standingByType": {
+          "corner": 1
+        },
+        "byProfile": {
+          "frontier": 1
+        },
+        "byRoad": {
+          "road-0502": 1
+        }
+      },
+      "paths": 0,
+      "cells": 1,
+      "styles": 1,
+      "triangles": {
+        "full": 2,
+        "capsule": 15
+      }
+    },
+    "3_0": {
+      "file": "s_3_0.bin",
+      "bytes": 1102,
+      "gzipBytes": 296,
+      "counts": {
+        "total": 1,
+        "walkers": 0,
+        "cyclists": 0,
+        "standing": 1,
+        "byKind": {
+          "sidewalk": 0,
+          "shoulder": 0
+        },
+        "standingByKind": {
+          "sidewalk": 0,
+          "shoulder": 1
+        },
+        "standingByType": {
+          "corner": 1
+        },
+        "byProfile": {
+          "frontier": 1
+        },
+        "byRoad": {
+          "road-0694": 1
+        }
+      },
+      "paths": 0,
+      "cells": 1,
+      "styles": 1,
+      "triangles": {
+        "full": 2,
+        "capsule": 15
+      }
+    },
+    "4_0": {
+      "file": "s_4_0.bin",
+      "bytes": 1068,
+      "gzipBytes": 242,
+      "counts": {
+        "total": 0,
+        "walkers": 0,
+        "cyclists": 0,
+        "standing": 0,
+        "byKind": {
+          "sidewalk": 0,
+          "shoulder": 0
+        },
+        "standingByKind": {
+          "sidewalk": 0,
+          "shoulder": 0
+        },
+        "standingByType": {},
+        "byProfile": {},
+        "byRoad": {}
+      },
+      "paths": 0,
+      "cells": 0,
+      "styles": 0,
+      "triangles": {
+        "full": 0,
+        "capsule": 0
+      }
+    },
+    "5_0": {
+      "file": "s_5_0.bin",
+      "bytes": 1068,
+      "gzipBytes": 247,
+      "counts": {
+        "total": 0,
+        "walkers": 0,
+        "cyclists": 0,
+        "standing": 0,
+        "byKind": {
+          "sidewalk": 0,
+          "shoulder": 0
+        },
+        "standingByKind": {
+          "sidewalk": 0,
+          "shoulder": 0
+        },
+        "standingByType": {},
+        "byProfile": {},
+        "byRoad": {}
+      },
+      "paths": 0,
+      "cells": 0,
+      "styles": 0,
+      "triangles": {
+        "full": 0,
+        "capsule": 0
+      }
+    },
+    "6_0": {
+      "file": "s_6_0.bin",
+      "bytes": 1068,
+      "gzipBytes": 236,
+      "counts": {
+        "total": 0,
+        "walkers": 0,
+        "cyclists": 0,
+        "standing": 0,
+        "byKind": {
+          "sidewalk": 0,
+          "shoulder": 0
+        },
+        "standingByKind": {
+          "sidewalk": 0,
+          "shoulder": 0
+        },
+        "standingByType": {},
+        "byProfile": {},
+        "byRoad": {}
+      },
+      "paths": 0,
+      "cells": 0,
+      "styles": 0,
+      "triangles": {
+        "full": 0,
+        "capsule": 0
+      }
+    },
+    "0_1": {
+      "file": "s_0_1.bin",
+      "bytes": 1224,
+      "gzipBytes": 415,
+      "counts": {
+        "total": 2,
+        "walkers": 2,
+        "cyclists": 0,
+        "standing": 0,
+        "byKind": {
+          "sidewalk": 0,
+          "shoulder": 2
+        },
+        "standingByKind": {
+          "sidewalk": 0,
+          "shoulder": 0
+        },
+        "standingByType": {},
+        "byProfile": {
+          "residential": 2
+        },
+        "byRoad": {
+          "road-0043": 1,
+          "road-0072": 1
+        }
+      },
+      "paths": 2,
+      "cells": 2,
+      "styles": 2,
+      "triangles": {
+        "full": 294,
+        "capsule": 30
+      }
+    },
+    "1_1": {
+      "file": "s_1_1.bin",
+      "bytes": 1068,
+      "gzipBytes": 236,
+      "counts": {
+        "total": 0,
+        "walkers": 0,
+        "cyclists": 0,
+        "standing": 0,
+        "byKind": {
+          "sidewalk": 0,
+          "shoulder": 0
+        },
+        "standingByKind": {
+          "sidewalk": 0,
+          "shoulder": 0
+        },
+        "standingByType": {},
+        "byProfile": {},
+        "byRoad": {}
+      },
+      "paths": 0,
+      "cells": 0,
+      "styles": 0,
+      "triangles": {
+        "full": 0,
+        "capsule": 0
+      }
+    },
+    "2_1": {
+      "file": "s_2_1.bin",
+      "bytes": 1670,
+      "gzipBytes": 872,
+      "counts": {
+        "total": 9,
+        "walkers": 4,
+        "cyclists": 0,
+        "standing": 5,
+        "byKind": {
+          "sidewalk": 2,
+          "shoulder": 2
+        },
+        "standingByKind": {
+          "sidewalk": 0,
+          "shoulder": 5
+        },
+        "standingByType": {
+          "corner": 5
+        },
+        "byProfile": {
+          "frontier": 1,
+          "residential": 8
+        },
+        "byRoad": {
+          "road-0555": 4,
+          "road-0682": 1,
+          "road-0788": 1,
+          "road-0760": 1,
+          "road-0767": 1,
+          "road-0747": 1
+        }
+      },
+      "paths": 4,
+      "cells": 8,
+      "styles": 9,
+      "triangles": {
+        "full": 598,
+        "capsule": 135
+      }
+    },
+    "3_1": {
+      "file": "s_3_1.bin",
+      "bytes": 1410,
+      "gzipBytes": 605,
+      "counts": {
+        "total": 3,
+        "walkers": 1,
+        "cyclists": 0,
+        "standing": 2,
+        "byKind": {
+          "sidewalk": 1,
+          "shoulder": 0
+        },
+        "standingByKind": {
+          "sidewalk": 0,
+          "shoulder": 2
+        },
+        "standingByType": {
+          "corner": 2
+        },
+        "byProfile": {
+          "residential": 3
+        },
+        "byRoad": {
+          "road-0555": 1,
+          "road-0877": 1,
+          "road-0639": 1
+        }
+      },
+      "paths": 1,
+      "cells": 2,
+      "styles": 3,
+      "triangles": {
+        "full": 151,
+        "capsule": 45
+      }
+    },
+    "4_1": {
+      "file": "s_4_1.bin",
+      "bytes": 1102,
+      "gzipBytes": 296,
+      "counts": {
+        "total": 1,
+        "walkers": 0,
+        "cyclists": 0,
+        "standing": 1,
+        "byKind": {
+          "sidewalk": 0,
+          "shoulder": 0
+        },
+        "standingByKind": {
+          "sidewalk": 0,
+          "shoulder": 1
+        },
+        "standingByType": {
+          "corner": 1
+        },
+        "byProfile": {
+          "residential": 1
+        },
+        "byRoad": {
+          "road-1187": 1
+        }
+      },
+      "paths": 0,
+      "cells": 1,
+      "styles": 1,
+      "triangles": {
+        "full": 2,
+        "capsule": 15
+      }
+    },
+    "5_1": {
+      "file": "s_5_1.bin",
+      "bytes": 1102,
+      "gzipBytes": 293,
+      "counts": {
+        "total": 1,
+        "walkers": 0,
+        "cyclists": 0,
+        "standing": 1,
+        "byKind": {
+          "sidewalk": 0,
+          "shoulder": 0
+        },
+        "standingByKind": {
+          "sidewalk": 0,
+          "shoulder": 1
+        },
+        "standingByType": {
+          "shop": 1
+        },
+        "byProfile": {
+          "condo": 1
+        },
+        "byRoad": {
+          "road-1220": 1
+        }
+      },
+      "paths": 0,
+      "cells": 1,
+      "styles": 1,
+      "triangles": {
+        "full": 2,
+        "capsule": 15
+      }
+    },
+    "6_1": {
+      "file": "s_6_1.bin",
+      "bytes": 1068,
+      "gzipBytes": 241,
+      "counts": {
+        "total": 0,
+        "walkers": 0,
+        "cyclists": 0,
+        "standing": 0,
+        "byKind": {
+          "sidewalk": 0,
+          "shoulder": 0
+        },
+        "standingByKind": {
+          "sidewalk": 0,
+          "shoulder": 0
+        },
+        "standingByType": {},
+        "byProfile": {},
+        "byRoad": {}
+      },
+      "paths": 0,
+      "cells": 0,
+      "styles": 0,
+      "triangles": {
+        "full": 0,
+        "capsule": 0
+      }
+    },
+    "0_2": {
+      "file": "s_0_2.bin",
+      "bytes": 1952,
+      "gzipBytes": 1054,
+      "counts": {
+        "total": 10,
+        "walkers": 7,
+        "cyclists": 0,
+        "standing": 3,
+        "byKind": {
+          "sidewalk": 4,
+          "shoulder": 3
+        },
+        "standingByKind": {
+          "sidewalk": 0,
+          "shoulder": 3
+        },
+        "standingByType": {
+          "corner": 3
+        },
+        "byProfile": {
+          "residential": 10
+        },
+        "byRoad": {
+          "road-0040": 1,
+          "road-0044": 1,
+          "road-0045": 1,
+          "road-0046": 1,
+          "road-0047": 2,
+          "road-0073": 1,
+          "road-0035": 1,
+          "road-0034": 1,
+          "road-0076": 1
+        }
+      },
+      "paths": 7,
+      "cells": 4,
+      "styles": 10,
+      "triangles": {
+        "full": 1035,
+        "capsule": 150
+      }
+    },
+    "1_2": {
+      "file": "s_1_2.bin",
+      "bytes": 10200,
+      "gzipBytes": 7730,
+      "counts": {
+        "total": 82,
+        "walkers": 58,
+        "cyclists": 4,
+        "standing": 20,
+        "byKind": {
+          "sidewalk": 34,
+          "shoulder": 28
+        },
+        "standingByKind": {
+          "sidewalk": 3,
+          "shoulder": 17
+        },
+        "standingByType": {
+          "corner": 20
+        },
+        "byProfile": {
+          "residential": 72,
+          "condo": 10
+        },
+        "byRoad": {
+          "road-0025": 2,
+          "road-0090": 2,
+          "road-0107": 1,
+          "road-0115": 2,
+          "road-0119": 1,
+          "road-0120": 2,
+          "road-0121": 1,
+          "road-0124": 3,
+          "road-0125": 1,
+          "road-0127": 1,
+          "road-0133": 2,
+          "road-0134": 1,
+          "road-0175": 1,
+          "road-0189": 2,
+          "road-0192": 2,
+          "road-0226": 1,
+          "road-0227": 3,
+          "road-0235": 3,
+          "road-0244": 1,
+          "road-0245": 2,
+          "road-0246": 1,
+          "road-0249": 1,
+          "road-0250": 8,
+          "road-0252": 2,
+          "road-0282": 1,
+          "road-0284": 5,
+          "road-0291": 2,
+          "road-0301": 1,
+          "road-0307": 2,
+          "road-0316": 1,
+          "road-0319": 1,
+          "road-0321": 2,
+          "road-0335": 1,
+          "road-0343": 1,
+          "road-0347": 1,
+          "road-0357": 1,
+          "road-0359": 3,
+          "road-0365": 1,
+          "road-0366": 2,
+          "road-0376": 1,
+          "road-0312": 1,
+          "road-0178": 1,
+          "road-0352": 1,
+          "road-0089": 1,
+          "road-0151": 1,
+          "road-0241": 1,
+          "road-0221": 1,
+          "road-0294": 1,
+          "road-0330": 1,
+          "road-0100": 1
+        }
+      },
+      "paths": 60,
+      "cells": 34,
+      "styles": 82,
+      "triangles": {
+        "full": 9954,
+        "capsule": 1230
+      }
+    },
+    "2_2": {
+      "file": "s_2_2.bin",
+      "bytes": 89698,
+      "gzipBytes": 58345,
+      "counts": {
+        "total": 1307,
+        "walkers": 1179,
+        "cyclists": 70,
+        "standing": 58,
+        "byKind": {
+          "sidewalk": 1154,
+          "shoulder": 95
+        },
+        "standingByKind": {
+          "sidewalk": 38,
+          "shoulder": 20
+        },
+        "standingByType": {
+          "corner": 13,
+          "shop": 45
+        },
+        "byProfile": {
+          "frontier": 1,
+          "residential": 145,
+          "centro": 1161
+        },
+        "byRoad": {
+          "road-0228": 1,
+          "road-0235": 3,
+          "road-0244": 1,
+          "road-0278": 1,
+          "road-0291": 1,
+          "road-0319": 3,
+          "road-0332": 3,
+          "road-0336": 2,
+          "road-0346": 7,
+          "road-0377": 3,
+          "road-0378": 2,
+          "road-0379": 1,
+          "road-0381": 1,
+          "road-0383": 465,
+          "road-0386": 1,
+          "road-0395": 1,
+          "road-0396": 1,
+          "road-0399": 1,
+          "road-0400": 1,
+          "road-0414": 2,
+          "road-0417": 5,
+          "road-0422": 1,
+          "road-0426": 2,
+          "road-0429": 10,
+          "road-0430": 1,
+          "road-0434": 2,
+          "road-0435": 1,
+          "road-0439": 5,
+          "road-0446": 2,
+          "road-0448": 2,
+          "road-0452": 10,
+          "road-0454": 1,
+          "road-0460": 1,
+          "road-0467": 5,
+          "road-0471": 6,
+          "road-0472": 1,
+          "road-0475": 2,
+          "road-0476": 3,
+          "road-0483": 3,
+          "road-0485": 2,
+          "road-0494": 2,
+          "road-0500": 5,
+          "road-0503": 4,
+          "road-0505": 1,
+          "road-0509": 13,
+          "road-0512": 4,
+          "road-0514": 3,
+          "road-0516": 2,
+          "road-0522": 3,
+          "road-0524": 4,
+          "road-0525": 1,
+          "road-0527": 32,
+          "road-0543": 38,
+          "road-0545": 11,
+          "road-0546": 2,
+          "road-0547": 2,
+          "road-0548": 12,
+          "road-0550": 17,
+          "road-0561": 2,
+          "road-0565": 18,
+          "road-0568": 1,
+          "road-0569": 2,
+          "road-0572": 11,
+          "road-0577": 6,
+          "road-0579": 1,
+          "road-0584": 1,
+          "road-0587": 1,
+          "road-0590": 36,
+          "road-0591": 5,
+          "road-0592": 3,
+          "road-0594": 1,
+          "road-0599": 8,
+          "road-0600": 16,
+          "road-0603": 1,
+          "road-0608": 2,
+          "road-0622": 61,
+          "road-0623": 12,
+          "road-0637": 3,
+          "road-0638": 2,
+          "road-0639": 1,
+          "road-0640": 11,
+          "road-0641": 3,
+          "road-0645": 2,
+          "road-0648": 1,
+          "road-0649": 9,
+          "road-0651": 9,
+          "road-0655": 2,
+          "road-0659": 3,
+          "road-0665": 2,
+          "road-0671": 16,
+          "road-0675": 11,
+          "road-0679": 4,
+          "road-0680": 16,
+          "road-0684": 28,
+          "road-0686": 25,
+          "road-0690": 11,
+          "road-0692": 5,
+          "road-0693": 7,
+          "road-0696": 60,
+          "road-0697": 59,
+          "road-0705": 1,
+          "road-0709": 7,
+          "road-0715": 2,
+          "road-0720": 4,
+          "road-0742": 2,
+          "road-0750": 1,
+          "road-0751": 9,
+          "road-0763": 1,
+          "road-0769": 2,
+          "road-0778": 27,
+          "road-0781": 1,
+          "road-0789": 23,
+          "road-0803": 2,
+          "road-0805": 14,
+          "road-0827": 4,
+          "road-0858": 1,
+          "road-0764": 1,
+          "road-0725": 2,
+          "road-0374": 1,
+          "road-0440": 1,
+          "road-0559": 1
+        }
+      },
+      "paths": 493,
+      "cells": 60,
+      "styles": 1307,
+      "triangles": {
+        "full": 197719,
+        "capsule": 19605
+      }
+    },
+    "3_2": {
+      "file": "s_3_2.bin",
+      "bytes": 51202,
+      "gzipBytes": 33733,
+      "counts": {
+        "total": 779,
+        "walkers": 701,
+        "cyclists": 34,
+        "standing": 44,
+        "byKind": {
+          "sidewalk": 621,
+          "shoulder": 114
+        },
+        "standingByKind": {
+          "sidewalk": 21,
+          "shoulder": 23
+        },
+        "standingByType": {
+          "corner": 17,
+          "shop": 27
+        },
+        "byProfile": {
+          "centro": 644,
+          "condo": 93,
+          "residential": 42
+        },
+        "byRoad": {
+          "road-0527": 16,
+          "road-0543": 24,
+          "road-0548": 1,
+          "road-0550": 4,
+          "road-0555": 2,
+          "road-0590": 22,
+          "road-0600": 4,
+          "road-0639": 1,
+          "road-0651": 9,
+          "road-0659": 11,
+          "road-0665": 18,
+          "road-0672": 13,
+          "road-0680": 1,
+          "road-0696": 145,
+          "road-0697": 149,
+          "road-0715": 22,
+          "road-0805": 1,
+          "road-0827": 19,
+          "road-0858": 21,
+          "road-0878": 27,
+          "road-0889": 3,
+          "road-0896": 2,
+          "road-0897": 4,
+          "road-0899": 17,
+          "road-0901": 2,
+          "road-0905": 2,
+          "road-0909": 2,
+          "road-0912": 3,
+          "road-0916": 11,
+          "road-0920": 6,
+          "road-0926": 1,
+          "road-0930": 8,
+          "road-0932": 8,
+          "road-0933": 2,
+          "road-0934": 1,
+          "road-0942": 10,
+          "road-0943": 2,
+          "road-0952": 1,
+          "road-0957": 14,
+          "road-0959": 5,
+          "road-0964": 1,
+          "road-0966": 14,
+          "road-0967": 4,
+          "road-0975": 5,
+          "road-0978": 5,
+          "road-0985": 3,
+          "road-0993": 3,
+          "road-0997": 6,
+          "road-0998": 3,
+          "road-0999": 3,
+          "road-1006": 2,
+          "road-1013": 13,
+          "road-1015": 8,
+          "road-1018": 8,
+          "road-1028": 10,
+          "road-1029": 2,
+          "road-1030": 1,
+          "road-1032": 4,
+          "road-1035": 5,
+          "road-1041": 4,
+          "road-1045": 5,
+          "road-1047": 8,
+          "road-1050": 2,
+          "road-1051": 2,
+          "road-1052": 5,
+          "road-1058": 6,
+          "road-1059": 7,
+          "road-1060": 3,
+          "road-1061": 2,
+          "road-1062": 1,
+          "road-1067": 2,
+          "road-1068": 1,
+          "road-1071": 3,
+          "road-1079": 3,
+          "road-1080": 1,
+          "road-1082": 1,
+          "road-1096": 1,
+          "road-1102": 1,
+          "road-1106": 1,
+          "road-0904": 1,
+          "road-1093": 1,
+          "road-1117": 1,
+          "road-1121": 1,
+          "road-1114": 1,
+          "road-0976": 1
+        }
+      },
+      "paths": 310,
+      "cells": 35,
+      "styles": 779,
+      "triangles": {
+        "full": 114933,
+        "capsule": 11685
+      }
+    },
+    "4_2": {
+      "file": "s_4_2.bin",
+      "bytes": 2678,
+      "gzipBytes": 1658,
+      "counts": {
+        "total": 21,
+        "walkers": 16,
+        "cyclists": 0,
+        "standing": 5,
+        "byKind": {
+          "sidewalk": 2,
+          "shoulder": 14
+        },
+        "standingByKind": {
+          "sidewalk": 0,
+          "shoulder": 5
+        },
+        "standingByType": {
+          "corner": 3,
+          "shop": 2
+        },
+        "byProfile": {
+          "coast": 3,
+          "condo": 10,
+          "residential": 8
+        },
+        "byRoad": {
+          "road-1170": 2,
+          "road-1175": 2,
+          "road-1180": 2,
+          "road-1189": 4,
+          "road-1191": 2,
+          "road-1193": 1,
+          "road-1195": 1,
+          "road-1201": 2,
+          "road-1204": 2,
+          "road-1215": 1,
+          "road-1185": 1,
+          "road-1171": 1
+        }
+      },
+      "paths": 16,
+      "cells": 11,
+      "styles": 21,
+      "triangles": {
+        "full": 2362,
+        "capsule": 315
+      }
+    },
+    "5_2": {
+      "file": "s_5_2.bin",
+      "bytes": 1068,
+      "gzipBytes": 242,
+      "counts": {
+        "total": 0,
+        "walkers": 0,
+        "cyclists": 0,
+        "standing": 0,
+        "byKind": {
+          "sidewalk": 0,
+          "shoulder": 0
+        },
+        "standingByKind": {
+          "sidewalk": 0,
+          "shoulder": 0
+        },
+        "standingByType": {},
+        "byProfile": {},
+        "byRoad": {}
+      },
+      "paths": 0,
+      "cells": 0,
+      "styles": 0,
+      "triangles": {
+        "full": 0,
+        "capsule": 0
+      }
+    },
+    "6_2": {
+      "file": "s_6_2.bin",
+      "bytes": 1068,
+      "gzipBytes": 238,
+      "counts": {
+        "total": 0,
+        "walkers": 0,
+        "cyclists": 0,
+        "standing": 0,
+        "byKind": {
+          "sidewalk": 0,
+          "shoulder": 0
+        },
+        "standingByKind": {
+          "sidewalk": 0,
+          "shoulder": 0
+        },
+        "standingByType": {},
+        "byProfile": {},
+        "byRoad": {}
+      },
+      "paths": 0,
+      "cells": 0,
+      "styles": 0,
+      "triangles": {
+        "full": 0,
+        "capsule": 0
+      }
+    },
+    "0_3": {
+      "file": "s_0_3.bin",
+      "bytes": 2764,
+      "gzipBytes": 1766,
+      "counts": {
+        "total": 16,
+        "walkers": 12,
+        "cyclists": 0,
+        "standing": 4,
+        "byKind": {
+          "sidewalk": 8,
+          "shoulder": 4
+        },
+        "standingByKind": {
+          "sidewalk": 1,
+          "shoulder": 3
+        },
+        "standingByType": {
+          "corner": 4
+        },
+        "byProfile": {
+          "residential": 16
+        },
+        "byRoad": {
+          "road-0025": 6,
+          "road-0048": 1,
+          "road-0050": 1,
+          "road-0051": 3,
+          "road-0060": 1,
+          "road-0073": 2,
+          "road-0049": 1,
+          "road-0076": 1
+        }
+      },
+      "paths": 12,
+      "cells": 6,
+      "styles": 16,
+      "triangles": {
+        "full": 1772,
+        "capsule": 240
+      }
+    },
+    "1_3": {
+      "file": "s_1_3.bin",
+      "bytes": 16736,
+      "gzipBytes": 12322,
+      "counts": {
+        "total": 154,
+        "walkers": 124,
+        "cyclists": 11,
+        "standing": 19,
+        "byKind": {
+          "sidewalk": 85,
+          "shoulder": 50
+        },
+        "standingByKind": {
+          "sidewalk": 3,
+          "shoulder": 16
+        },
+        "standingByType": {
+          "corner": 19
+        },
+        "byProfile": {
+          "residential": 58,
+          "condo": 96
+        },
+        "byRoad": {
+          "road-0025": 1,
+          "road-0088": 1,
+          "road-0099": 1,
+          "road-0143": 3,
+          "road-0149": 2,
+          "road-0152": 3,
+          "road-0161": 1,
+          "road-0162": 1,
+          "road-0163": 1,
+          "road-0183": 1,
+          "road-0189": 1,
+          "road-0194": 2,
+          "road-0195": 4,
+          "road-0199": 2,
+          "road-0200": 9,
+          "road-0203": 9,
+          "road-0204": 1,
+          "road-0205": 1,
+          "road-0210": 1,
+          "road-0214": 1,
+          "road-0219": 2,
+          "road-0225": 1,
+          "road-0251": 1,
+          "road-0255": 4,
+          "road-0258": 11,
+          "road-0261": 1,
+          "road-0264": 11,
+          "road-0270": 5,
+          "road-0275": 1,
+          "road-0288": 1,
+          "road-0297": 1,
+          "road-0298": 10,
+          "road-0302": 3,
+          "road-0303": 2,
+          "road-0306": 2,
+          "road-0310": 14,
+          "road-0313": 6,
+          "road-0326": 1,
+          "road-0327": 2,
+          "road-0328": 11,
+          "road-0337": 4,
+          "road-0344": 1,
+          "road-0350": 1,
+          "road-0354": 3,
+          "road-0356": 3,
+          "road-0367": 1,
+          "road-0368": 2,
+          "road-0001": 1,
+          "road-0146": 1,
+          "road-0281": 1
+        }
+      },
+      "paths": 120,
+      "cells": 35,
+      "styles": 154,
+      "triangles": {
+        "full": 22083,
+        "capsule": 2310
+      }
+    },
+    "2_3": {
+      "file": "s_2_3.bin",
+      "bytes": 46964,
+      "gzipBytes": 34027,
+      "counts": {
+        "total": 448,
+        "walkers": 373,
+        "cyclists": 24,
+        "standing": 51,
+        "byKind": {
+          "sidewalk": 286,
+          "shoulder": 111
+        },
+        "standingByKind": {
+          "sidewalk": 12,
+          "shoulder": 39
+        },
+        "standingByType": {
+          "shop": 5,
+          "corner": 46
+        },
+        "byProfile": {
+          "condo": 243,
+          "residential": 110,
+          "centro": 95
+        },
+        "byRoad": {
+          "road-0200": 4,
+          "road-0203": 1,
+          "road-0264": 9,
+          "road-0313": 8,
+          "road-0354": 1,
+          "road-0361": 2,
+          "road-0372": 1,
+          "road-0383": 49,
+          "road-0384": 8,
+          "road-0386": 1,
+          "road-0391": 1,
+          "road-0401": 4,
+          "road-0402": 2,
+          "road-0406": 11,
+          "road-0408": 6,
+          "road-0409": 5,
+          "road-0411": 3,
+          "road-0419": 2,
+          "road-0420": 14,
+          "road-0421": 14,
+          "road-0424": 3,
+          "road-0427": 2,
+          "road-0429": 19,
+          "road-0432": 4,
+          "road-0438": 1,
+          "road-0439": 10,
+          "road-0442": 1,
+          "road-0447": 2,
+          "road-0451": 1,
+          "road-0453": 3,
+          "road-0459": 3,
+          "road-0461": 3,
+          "road-0465": 4,
+          "road-0468": 1,
+          "road-0473": 3,
+          "road-0483": 2,
+          "road-0487": 7,
+          "road-0488": 1,
+          "road-0490": 4,
+          "road-0493": 1,
+          "road-0498": 1,
+          "road-0503": 1,
+          "road-0507": 1,
+          "road-0508": 1,
+          "road-0512": 1,
+          "road-0513": 1,
+          "road-0517": 1,
+          "road-0518": 3,
+          "road-0523": 1,
+          "road-0540": 3,
+          "road-0544": 6,
+          "road-0553": 5,
+          "road-0581": 3,
+          "road-0585": 2,
+          "road-0587": 1,
+          "road-0592": 1,
+          "road-0595": 2,
+          "road-0596": 1,
+          "road-0597": 5,
+          "road-0604": 3,
+          "road-0605": 3,
+          "road-0613": 3,
+          "road-0614": 2,
+          "road-0616": 1,
+          "road-0621": 1,
+          "road-0630": 1,
+          "road-0631": 11,
+          "road-0640": 3,
+          "road-0643": 1,
+          "road-0647": 1,
+          "road-0654": 11,
+          "road-0661": 10,
+          "road-0665": 2,
+          "road-0672": 4,
+          "road-0675": 2,
+          "road-0678": 2,
+          "road-0683": 9,
+          "road-0685": 1,
+          "road-0698": 1,
+          "road-0700": 5,
+          "road-0701": 1,
+          "road-0702": 3,
+          "road-0703": 1,
+          "road-0706": 1,
+          "road-0707": 3,
+          "road-0708": 4,
+          "road-0715": 2,
+          "road-0717": 3,
+          "road-0718": 2,
+          "road-0730": 4,
+          "road-0733": 7,
+          "road-0736": 2,
+          "road-0739": 1,
+          "road-0741": 5,
+          "road-0743": 5,
+          "road-0748": 4,
+          "road-0756": 5,
+          "road-0757": 1,
+          "road-0768": 3,
+          "road-0771": 1,
+          "road-0775": 4,
+          "road-0777": 5,
+          "road-0786": 2,
+          "road-0792": 4,
+          "road-0793": 5,
+          "road-0800": 3,
+          "road-0804": 2,
+          "road-0807": 2,
+          "road-0810": 2,
+          "road-0812": 2,
+          "road-0814": 2,
+          "road-0819": 3,
+          "road-0821": 2,
+          "road-0825": 1,
+          "road-0841": 2,
+          "road-0846": 1,
+          "road-0848": 1,
+          "road-0849": 1,
+          "road-0850": 1,
+          "road-0583": 1,
+          "road-0673": 1,
+          "road-0627": 1,
+          "road-0356": 1,
+          "road-0839": 1,
+          "road-0644": 1,
+          "road-0714": 1
+        }
+      },
+      "paths": 297,
+      "cells": 62,
+      "styles": 448,
+      "triangles": {
+        "full": 63261,
+        "capsule": 6720
+      }
+    },
+    "3_3": {
+      "file": "s_3_3.bin",
+      "bytes": 22748,
+      "gzipBytes": 17109,
+      "counts": {
+        "total": 196,
+        "walkers": 164,
+        "cyclists": 12,
+        "standing": 20,
+        "byKind": {
+          "sidewalk": 114,
+          "shoulder": 62
+        },
+        "standingByKind": {
+          "sidewalk": 5,
+          "shoulder": 15
+        },
+        "standingByType": {
+          "corner": 18,
+          "shop": 2
+        },
+        "byProfile": {
+          "residential": 44,
+          "centro": 4,
+          "condo": 148
+        },
+        "byRoad": {
+          "road-0540": 2,
+          "road-0672": 1,
+          "road-0753": 4,
+          "road-0792": 2,
+          "road-0793": 4,
+          "road-0812": 2,
+          "road-0819": 11,
+          "road-0820": 2,
+          "road-0821": 10,
+          "road-0826": 1,
+          "road-0832": 1,
+          "road-0833": 1,
+          "road-0843": 1,
+          "road-0845": 1,
+          "road-0846": 1,
+          "road-0849": 1,
+          "road-0851": 1,
+          "road-0855": 2,
+          "road-0866": 4,
+          "road-0872": 1,
+          "road-0874": 2,
+          "road-0875": 2,
+          "road-0880": 1,
+          "road-0884": 10,
+          "road-0887": 8,
+          "road-0900": 3,
+          "road-0908": 1,
+          "road-0911": 1,
+          "road-0913": 5,
+          "road-0914": 1,
+          "road-0917": 1,
+          "road-0922": 4,
+          "road-0923": 9,
+          "road-0929": 1,
+          "road-0935": 3,
+          "road-0936": 2,
+          "road-0939": 2,
+          "road-0947": 18,
+          "road-0951": 8,
+          "road-0956": 1,
+          "road-0963": 3,
+          "road-0965": 1,
+          "road-0969": 2,
+          "road-0971": 1,
+          "road-0979": 2,
+          "road-0988": 8,
+          "road-1000": 1,
+          "road-1008": 1,
+          "road-1014": 2,
+          "road-1024": 3,
+          "road-1031": 1,
+          "road-1036": 6,
+          "road-1038": 1,
+          "road-1046": 2,
+          "road-1057": 2,
+          "road-1072": 1,
+          "road-1075": 3,
+          "road-1076": 5,
+          "road-1083": 1,
+          "road-1084": 1,
+          "road-1086": 4,
+          "road-1095": 1,
+          "road-1101": 1,
+          "road-0966": 1,
+          "road-1074": 1,
+          "road-1087": 1,
+          "road-1043": 1,
+          "road-0868": 2,
+          "road-1112": 1
+        }
+      },
+      "paths": 127,
+      "cells": 31,
+      "styles": 196,
+      "triangles": {
+        "full": 28312,
+        "capsule": 2940
+      }
+    },
+    "4_3": {
+      "file": "s_4_3.bin",
+      "bytes": 1554,
+      "gzipBytes": 733,
+      "counts": {
+        "total": 7,
+        "walkers": 5,
+        "cyclists": 0,
+        "standing": 2,
+        "byKind": {
+          "sidewalk": 0,
+          "shoulder": 5
+        },
+        "standingByKind": {
+          "sidewalk": 0,
+          "shoulder": 2
+        },
+        "standingByType": {
+          "shop": 2
+        },
+        "byProfile": {
+          "coast": 7
+        },
+        "byRoad": {
+          "road-1170": 4,
+          "road-1211": 1,
+          "road-1214": 1,
+          "road-1209": 1
+        }
+      },
+      "paths": 3,
+      "cells": 4,
+      "styles": 7,
+      "triangles": {
+        "full": 739,
+        "capsule": 105
+      }
+    },
+    "5_3": {
+      "file": "s_5_3.bin",
+      "bytes": 1068,
+      "gzipBytes": 235,
+      "counts": {
+        "total": 0,
+        "walkers": 0,
+        "cyclists": 0,
+        "standing": 0,
+        "byKind": {
+          "sidewalk": 0,
+          "shoulder": 0
+        },
+        "standingByKind": {
+          "sidewalk": 0,
+          "shoulder": 0
+        },
+        "standingByType": {},
+        "byProfile": {},
+        "byRoad": {}
+      },
+      "paths": 0,
+      "cells": 0,
+      "styles": 0,
+      "triangles": {
+        "full": 0,
+        "capsule": 0
+      }
+    },
+    "6_3": {
+      "file": "s_6_3.bin",
+      "bytes": 1068,
+      "gzipBytes": 228,
+      "counts": {
+        "total": 0,
+        "walkers": 0,
+        "cyclists": 0,
+        "standing": 0,
+        "byKind": {
+          "sidewalk": 0,
+          "shoulder": 0
+        },
+        "standingByKind": {
+          "sidewalk": 0,
+          "shoulder": 0
+        },
+        "standingByType": {},
+        "byProfile": {},
+        "byRoad": {}
+      },
+      "paths": 0,
+      "cells": 0,
+      "styles": 0,
+      "triangles": {
+        "full": 0,
+        "capsule": 0
+      }
+    },
+    "0_4": {
+      "file": "s_0_4.bin",
+      "bytes": 1068,
+      "gzipBytes": 229,
+      "counts": {
+        "total": 0,
+        "walkers": 0,
+        "cyclists": 0,
+        "standing": 0,
+        "byKind": {
+          "sidewalk": 0,
+          "shoulder": 0
+        },
+        "standingByKind": {
+          "sidewalk": 0,
+          "shoulder": 0
+        },
+        "standingByType": {},
+        "byProfile": {},
+        "byRoad": {}
+      },
+      "paths": 0,
+      "cells": 0,
+      "styles": 0,
+      "triangles": {
+        "full": 0,
+        "capsule": 0
+      }
+    },
+    "1_4": {
+      "file": "s_1_4.bin",
+      "bytes": 1204,
+      "gzipBytes": 387,
+      "counts": {
+        "total": 4,
+        "walkers": 0,
+        "cyclists": 0,
+        "standing": 4,
+        "byKind": {
+          "sidewalk": 0,
+          "shoulder": 0
+        },
+        "standingByKind": {
+          "sidewalk": 0,
+          "shoulder": 4
+        },
+        "standingByType": {
+          "corner": 4
+        },
+        "byProfile": {
+          "residential": 3,
+          "frontier": 1
+        },
+        "byRoad": {
+          "road-0223": 1,
+          "road-0281": 2,
+          "road-0339": 1
+        }
+      },
+      "paths": 0,
+      "cells": 4,
+      "styles": 4,
+      "triangles": {
+        "full": 8,
+        "capsule": 60
+      }
+    },
+    "2_4": {
+      "file": "s_2_4.bin",
+      "bytes": 2346,
+      "gzipBytes": 1333,
+      "counts": {
+        "total": 23,
+        "walkers": 9,
+        "cyclists": 3,
+        "standing": 11,
+        "byKind": {
+          "sidewalk": 2,
+          "shoulder": 10
+        },
+        "standingByKind": {
+          "sidewalk": 0,
+          "shoulder": 11
+        },
+        "standingByType": {
+          "corner": 11
+        },
+        "byProfile": {
+          "residential": 8,
+          "condo": 10,
+          "frontier": 5
+        },
+        "byRoad": {
+          "road-0310": 2,
+          "road-0353": 1,
+          "road-0418": 5,
+          "road-0487": 1,
+          "road-0575": 5,
+          "road-0722": 2,
+          "road-0798": 1,
+          "road-0823": 1,
+          "road-0552": 1,
+          "road-0364": 1,
+          "road-0576": 1,
+          "road-0439": 1,
+          "road-0677": 1
+        }
+      },
+      "paths": 12,
+      "cells": 12,
+      "styles": 23,
+      "triangles": {
+        "full": 2386,
+        "capsule": 345
+      }
+    },
+    "3_4": {
+      "file": "s_3_4.bin",
+      "bytes": 1382,
+      "gzipBytes": 547,
+      "counts": {
+        "total": 5,
+        "walkers": 3,
+        "cyclists": 0,
+        "standing": 2,
+        "byKind": {
+          "sidewalk": 0,
+          "shoulder": 3
+        },
+        "standingByKind": {
+          "sidewalk": 0,
+          "shoulder": 2
+        },
+        "standingByType": {
+          "shop": 1,
+          "corner": 1
+        },
+        "byProfile": {
+          "coast": 3,
+          "condo": 1,
+          "residential": 1
+        },
+        "byRoad": {
+          "road-0629": 2,
+          "road-1086": 1,
+          "road-1119": 1,
+          "road-0980": 1
+        }
+      },
+      "paths": 3,
+      "cells": 4,
+      "styles": 5,
+      "triangles": {
+        "full": 445,
+        "capsule": 75
+      }
+    },
+    "4_4": {
+      "file": "s_4_4.bin",
+      "bytes": 1206,
+      "gzipBytes": 394,
+      "counts": {
+        "total": 1,
+        "walkers": 1,
+        "cyclists": 0,
+        "standing": 0,
+        "byKind": {
+          "sidewalk": 0,
+          "shoulder": 1
+        },
+        "standingByKind": {
+          "sidewalk": 0,
+          "shoulder": 0
+        },
+        "standingByType": {},
+        "byProfile": {
+          "coast": 1
+        },
+        "byRoad": {
+          "road-1170": 1
+        }
+      },
+      "paths": 1,
+      "cells": 1,
+      "styles": 1,
+      "triangles": {
+        "full": 147,
+        "capsule": 15
+      }
+    },
+    "5_4": {
+      "file": "s_5_4.bin",
+      "bytes": 1068,
+      "gzipBytes": 231,
+      "counts": {
+        "total": 0,
+        "walkers": 0,
+        "cyclists": 0,
+        "standing": 0,
+        "byKind": {
+          "sidewalk": 0,
+          "shoulder": 0
+        },
+        "standingByKind": {
+          "sidewalk": 0,
+          "shoulder": 0
+        },
+        "standingByType": {},
+        "byProfile": {},
+        "byRoad": {}
+      },
+      "paths": 0,
+      "cells": 0,
+      "styles": 0,
+      "triangles": {
+        "full": 0,
+        "capsule": 0
+      }
+    },
+    "6_4": {
+      "file": "s_6_4.bin",
+      "bytes": 1068,
+      "gzipBytes": 229,
+      "counts": {
+        "total": 0,
+        "walkers": 0,
+        "cyclists": 0,
+        "standing": 0,
+        "byKind": {
+          "sidewalk": 0,
+          "shoulder": 0
+        },
+        "standingByKind": {
+          "sidewalk": 0,
+          "shoulder": 0
+        },
+        "standingByType": {},
+        "byProfile": {},
+        "byRoad": {}
+      },
+      "paths": 0,
+      "cells": 0,
+      "styles": 0,
+      "triangles": {
+        "full": 0,
+        "capsule": 0
+      }
+    },
+    "0_5": {
+      "file": "s_0_5.bin",
+      "bytes": 1068,
+      "gzipBytes": 239,
+      "counts": {
+        "total": 0,
+        "walkers": 0,
+        "cyclists": 0,
+        "standing": 0,
+        "byKind": {
+          "sidewalk": 0,
+          "shoulder": 0
+        },
+        "standingByKind": {
+          "sidewalk": 0,
+          "shoulder": 0
+        },
+        "standingByType": {},
+        "byProfile": {},
+        "byRoad": {}
+      },
+      "paths": 0,
+      "cells": 0,
+      "styles": 0,
+      "triangles": {
+        "full": 0,
+        "capsule": 0
+      }
+    },
+    "1_5": {
+      "file": "s_1_5.bin",
+      "bytes": 1068,
+      "gzipBytes": 219,
+      "counts": {
+        "total": 0,
+        "walkers": 0,
+        "cyclists": 0,
+        "standing": 0,
+        "byKind": {
+          "sidewalk": 0,
+          "shoulder": 0
+        },
+        "standingByKind": {
+          "sidewalk": 0,
+          "shoulder": 0
+        },
+        "standingByType": {},
+        "byProfile": {},
+        "byRoad": {}
+      },
+      "paths": 0,
+      "cells": 0,
+      "styles": 0,
+      "triangles": {
+        "full": 0,
+        "capsule": 0
+      }
+    },
+    "2_5": {
+      "file": "s_2_5.bin",
+      "bytes": 1400,
+      "gzipBytes": 549,
+      "counts": {
+        "total": 6,
+        "walkers": 4,
+        "cyclists": 0,
+        "standing": 2,
+        "byKind": {
+          "sidewalk": 0,
+          "shoulder": 4
+        },
+        "standingByKind": {
+          "sidewalk": 0,
+          "shoulder": 2
+        },
+        "standingByType": {
+          "corner": 2
+        },
+        "byProfile": {
+          "condo": 5,
+          "frontier": 1
+        },
+        "byRoad": {
+          "road-0650": 3,
+          "road-0801": 2,
+          "road-0779": 1
+        }
+      },
+      "paths": 4,
+      "cells": 2,
+      "styles": 6,
+      "triangles": {
+        "full": 592,
+        "capsule": 90
+      }
+    },
+    "3_5": {
+      "file": "s_3_5.bin",
+      "bytes": 1804,
+      "gzipBytes": 951,
+      "counts": {
+        "total": 12,
+        "walkers": 7,
+        "cyclists": 0,
+        "standing": 5,
+        "byKind": {
+          "sidewalk": 0,
+          "shoulder": 7
+        },
+        "standingByKind": {
+          "sidewalk": 0,
+          "shoulder": 5
+        },
+        "standingByType": {
+          "corner": 4,
+          "shop": 1
+        },
+        "byProfile": {
+          "coast": 5,
+          "residential": 3,
+          "condo": 3,
+          "frontier": 1
+        },
+        "byRoad": {
+          "road-0629": 5,
+          "road-0650": 2,
+          "road-0871": 2,
+          "road-0888": 1,
+          "road-0945": 1,
+          "road-0830": 1
+        }
+      },
+      "paths": 7,
+      "cells": 9,
+      "styles": 12,
+      "triangles": {
+        "full": 1039,
+        "capsule": 180
+      }
+    },
+    "4_5": {
+      "file": "s_4_5.bin",
+      "bytes": 1068,
+      "gzipBytes": 214,
+      "counts": {
+        "total": 0,
+        "walkers": 0,
+        "cyclists": 0,
+        "standing": 0,
+        "byKind": {
+          "sidewalk": 0,
+          "shoulder": 0
+        },
+        "standingByKind": {
+          "sidewalk": 0,
+          "shoulder": 0
+        },
+        "standingByType": {},
+        "byProfile": {},
+        "byRoad": {}
+      },
+      "paths": 0,
+      "cells": 0,
+      "styles": 0,
+      "triangles": {
+        "full": 0,
+        "capsule": 0
+      }
+    },
+    "5_5": {
+      "file": "s_5_5.bin",
+      "bytes": 1068,
+      "gzipBytes": 241,
+      "counts": {
+        "total": 0,
+        "walkers": 0,
+        "cyclists": 0,
+        "standing": 0,
+        "byKind": {
+          "sidewalk": 0,
+          "shoulder": 0
+        },
+        "standingByKind": {
+          "sidewalk": 0,
+          "shoulder": 0
+        },
+        "standingByType": {},
+        "byProfile": {},
+        "byRoad": {}
+      },
+      "paths": 0,
+      "cells": 0,
+      "styles": 0,
+      "triangles": {
+        "full": 0,
+        "capsule": 0
+      }
+    },
+    "6_5": {
+      "file": "s_6_5.bin",
+      "bytes": 1068,
+      "gzipBytes": 238,
+      "counts": {
+        "total": 0,
+        "walkers": 0,
+        "cyclists": 0,
+        "standing": 0,
+        "byKind": {
+          "sidewalk": 0,
+          "shoulder": 0
+        },
+        "standingByKind": {
+          "sidewalk": 0,
+          "shoulder": 0
+        },
+        "standingByType": {},
+        "byProfile": {},
+        "byRoad": {}
+      },
+      "paths": 0,
+      "cells": 0,
+      "styles": 0,
+      "triangles": {
+        "full": 0,
+        "capsule": 0
+      }
+    },
+    "0_6": {
+      "file": "s_0_6.bin",
+      "bytes": 1068,
+      "gzipBytes": 227,
+      "counts": {
+        "total": 0,
+        "walkers": 0,
+        "cyclists": 0,
+        "standing": 0,
+        "byKind": {
+          "sidewalk": 0,
+          "shoulder": 0
+        },
+        "standingByKind": {
+          "sidewalk": 0,
+          "shoulder": 0
+        },
+        "standingByType": {},
+        "byProfile": {},
+        "byRoad": {}
+      },
+      "paths": 0,
+      "cells": 0,
+      "styles": 0,
+      "triangles": {
+        "full": 0,
+        "capsule": 0
+      }
+    },
+    "1_6": {
+      "file": "s_1_6.bin",
+      "bytes": 1068,
+      "gzipBytes": 237,
+      "counts": {
+        "total": 0,
+        "walkers": 0,
+        "cyclists": 0,
+        "standing": 0,
+        "byKind": {
+          "sidewalk": 0,
+          "shoulder": 0
+        },
+        "standingByKind": {
+          "sidewalk": 0,
+          "shoulder": 0
+        },
+        "standingByType": {},
+        "byProfile": {},
+        "byRoad": {}
+      },
+      "paths": 0,
+      "cells": 0,
+      "styles": 0,
+      "triangles": {
+        "full": 0,
+        "capsule": 0
+      }
+    },
+    "2_6": {
+      "file": "s_2_6.bin",
+      "bytes": 1170,
+      "gzipBytes": 366,
+      "counts": {
+        "total": 3,
+        "walkers": 0,
+        "cyclists": 0,
+        "standing": 3,
+        "byKind": {
+          "sidewalk": 0,
+          "shoulder": 0
+        },
+        "standingByKind": {
+          "sidewalk": 0,
+          "shoulder": 3
+        },
+        "standingByType": {
+          "corner": 2,
+          "shop": 1
+        },
+        "byProfile": {
+          "residential": 3
+        },
+        "byRoad": {
+          "road-0704": 1,
+          "road-0844": 1,
+          "road-0657": 1
+        }
+      },
+      "paths": 0,
+      "cells": 3,
+      "styles": 3,
+      "triangles": {
+        "full": 6,
+        "capsule": 45
+      }
+    },
+    "3_6": {
+      "file": "s_3_6.bin",
+      "bytes": 2156,
+      "gzipBytes": 1271,
+      "counts": {
+        "total": 12,
+        "walkers": 5,
+        "cyclists": 1,
+        "standing": 6,
+        "byKind": {
+          "sidewalk": 1,
+          "shoulder": 5
+        },
+        "standingByKind": {
+          "sidewalk": 0,
+          "shoulder": 6
+        },
+        "standingByType": {
+          "shop": 4,
+          "corner": 2
+        },
+        "byProfile": {
+          "coast": 12
+        },
+        "byRoad": {
+          "road-0629": 7,
+          "road-0844": 3,
+          "road-0892": 2
+        }
+      },
+      "paths": 6,
+      "cells": 7,
+      "styles": 12,
+      "triangles": {
+        "full": 1094,
+        "capsule": 180
+      }
+    },
+    "4_6": {
+      "file": "s_4_6.bin",
+      "bytes": 1068,
+      "gzipBytes": 235,
+      "counts": {
+        "total": 0,
+        "walkers": 0,
+        "cyclists": 0,
+        "standing": 0,
+        "byKind": {
+          "sidewalk": 0,
+          "shoulder": 0
+        },
+        "standingByKind": {
+          "sidewalk": 0,
+          "shoulder": 0
+        },
+        "standingByType": {},
+        "byProfile": {},
+        "byRoad": {}
+      },
+      "paths": 0,
+      "cells": 0,
+      "styles": 0,
+      "triangles": {
+        "full": 0,
+        "capsule": 0
+      }
+    },
+    "5_6": {
+      "file": "s_5_6.bin",
+      "bytes": 1068,
+      "gzipBytes": 231,
+      "counts": {
+        "total": 0,
+        "walkers": 0,
+        "cyclists": 0,
+        "standing": 0,
+        "byKind": {
+          "sidewalk": 0,
+          "shoulder": 0
+        },
+        "standingByKind": {
+          "sidewalk": 0,
+          "shoulder": 0
+        },
+        "standingByType": {},
+        "byProfile": {},
+        "byRoad": {}
+      },
+      "paths": 0,
+      "cells": 0,
+      "styles": 0,
+      "triangles": {
+        "full": 0,
+        "capsule": 0
+      }
+    },
+    "6_6": {
+      "file": "s_6_6.bin",
+      "bytes": 1068,
+      "gzipBytes": 238,
+      "counts": {
+        "total": 0,
+        "walkers": 0,
+        "cyclists": 0,
+        "standing": 0,
+        "byKind": {
+          "sidewalk": 0,
+          "shoulder": 0
+        },
+        "standingByKind": {
+          "sidewalk": 0,
+          "shoulder": 0
+        },
+        "standingByType": {},
+        "byProfile": {},
+        "byRoad": {}
+      },
+      "paths": 0,
+      "cells": 0,
+      "styles": 0,
+      "triangles": {
+        "full": 0,
+        "capsule": 0
+      }
+    },
+    "0_7": {
+      "file": "s_0_7.bin",
+      "bytes": 1068,
+      "gzipBytes": 243,
+      "counts": {
+        "total": 0,
+        "walkers": 0,
+        "cyclists": 0,
+        "standing": 0,
+        "byKind": {
+          "sidewalk": 0,
+          "shoulder": 0
+        },
+        "standingByKind": {
+          "sidewalk": 0,
+          "shoulder": 0
+        },
+        "standingByType": {},
+        "byProfile": {},
+        "byRoad": {}
+      },
+      "paths": 0,
+      "cells": 0,
+      "styles": 0,
+      "triangles": {
+        "full": 0,
+        "capsule": 0
+      }
+    },
+    "1_7": {
+      "file": "s_1_7.bin",
+      "bytes": 1068,
+      "gzipBytes": 242,
+      "counts": {
+        "total": 0,
+        "walkers": 0,
+        "cyclists": 0,
+        "standing": 0,
+        "byKind": {
+          "sidewalk": 0,
+          "shoulder": 0
+        },
+        "standingByKind": {
+          "sidewalk": 0,
+          "shoulder": 0
+        },
+        "standingByType": {},
+        "byProfile": {},
+        "byRoad": {}
+      },
+      "paths": 0,
+      "cells": 0,
+      "styles": 0,
+      "triangles": {
+        "full": 0,
+        "capsule": 0
+      }
+    },
+    "2_7": {
+      "file": "s_2_7.bin",
+      "bytes": 1618,
+      "gzipBytes": 794,
+      "counts": {
+        "total": 7,
+        "walkers": 3,
+        "cyclists": 0,
+        "standing": 4,
+        "byKind": {
+          "sidewalk": 0,
+          "shoulder": 3
+        },
+        "standingByKind": {
+          "sidewalk": 0,
+          "shoulder": 4
+        },
+        "standingByType": {
+          "shop": 4
+        },
+        "byProfile": {
+          "coast": 7
+        },
+        "byRoad": {
+          "road-0629": 7
+        }
+      },
+      "paths": 3,
+      "cells": 5,
+      "styles": 7,
+      "triangles": {
+        "full": 449,
+        "capsule": 105
+      }
+    },
+    "3_7": {
+      "file": "s_3_7.bin",
+      "bytes": 1068,
+      "gzipBytes": 230,
+      "counts": {
+        "total": 0,
+        "walkers": 0,
+        "cyclists": 0,
+        "standing": 0,
+        "byKind": {
+          "sidewalk": 0,
+          "shoulder": 0
+        },
+        "standingByKind": {
+          "sidewalk": 0,
+          "shoulder": 0
+        },
+        "standingByType": {},
+        "byProfile": {},
+        "byRoad": {}
+      },
+      "paths": 0,
+      "cells": 0,
+      "styles": 0,
+      "triangles": {
+        "full": 0,
+        "capsule": 0
+      }
+    },
+    "4_7": {
+      "file": "s_4_7.bin",
+      "bytes": 1068,
+      "gzipBytes": 238,
+      "counts": {
+        "total": 0,
+        "walkers": 0,
+        "cyclists": 0,
+        "standing": 0,
+        "byKind": {
+          "sidewalk": 0,
+          "shoulder": 0
+        },
+        "standingByKind": {
+          "sidewalk": 0,
+          "shoulder": 0
+        },
+        "standingByType": {},
+        "byProfile": {},
+        "byRoad": {}
+      },
+      "paths": 0,
+      "cells": 0,
+      "styles": 0,
+      "triangles": {
+        "full": 0,
+        "capsule": 0
+      }
+    },
+    "5_7": {
+      "file": "s_5_7.bin",
+      "bytes": 1068,
+      "gzipBytes": 249,
+      "counts": {
+        "total": 0,
+        "walkers": 0,
+        "cyclists": 0,
+        "standing": 0,
+        "byKind": {
+          "sidewalk": 0,
+          "shoulder": 0
+        },
+        "standingByKind": {
+          "sidewalk": 0,
+          "shoulder": 0
+        },
+        "standingByType": {},
+        "byProfile": {},
+        "byRoad": {}
+      },
+      "paths": 0,
+      "cells": 0,
+      "styles": 0,
+      "triangles": {
+        "full": 0,
+        "capsule": 0
+      }
+    },
+    "6_7": {
+      "file": "s_6_7.bin",
+      "bytes": 1068,
+      "gzipBytes": 228,
+      "counts": {
+        "total": 0,
+        "walkers": 0,
+        "cyclists": 0,
+        "standing": 0,
+        "byKind": {
+          "sidewalk": 0,
+          "shoulder": 0
+        },
+        "standingByKind": {
+          "sidewalk": 0,
+          "shoulder": 0
+        },
+        "standingByType": {},
+        "byProfile": {},
+        "byRoad": {}
+      },
+      "paths": 0,
+      "cells": 0,
+      "styles": 0,
+      "triangles": {
+        "full": 0,
+        "capsule": 0
+      }
+    }
+  }
+}

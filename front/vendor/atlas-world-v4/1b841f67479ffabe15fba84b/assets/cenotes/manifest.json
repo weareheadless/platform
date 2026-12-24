@@ -1,0 +1,754 @@
+{
+  "schema": "atlas-cenotes-layer/1",
+  "generator": "tools/cenotes.mjs",
+  "mode": "city",
+  "name": "Cenotes of Tulum",
+  "frame": {
+    "originLonLat": [
+      -87.458228,
+      20.193837
+    ],
+    "mPerDeg": {
+      "m_lon": 104518.385,
+      "m_lat": 110706.706
+    },
+    "axes": {
+      "x": "east",
+      "y": "up",
+      "z": "south"
+    },
+    "sectorM": 1600,
+    "sectorIndexFormula": "col=floor(x/1600)+3,row=floor(z/1600)+4"
+  },
+  "worldExtent": {
+    "bounds": [
+      -4800,
+      -6400,
+      6400,
+      6400
+    ],
+    "lon": [
+      -87.504153,
+      -87.396995
+    ],
+    "lat": [
+      20.136027,
+      20.251647
+    ]
+  },
+  "lod": {
+    "nearM": 650,
+    "farModel": "water disc + rim only",
+    "maxDistanceM": 9500,
+    "model": "one THREE.LOD per cenote at its own opening; near below nearM from camera, far beyond"
+  },
+  "labels": {
+    "placement": "in-layer (cenotes/cenotes-layer.mjs), not runtime POI/pin data",
+    "zoom": "neighbourhood and closer: active view neighbourhood/listing, or free view at camera altitude <= 280 m",
+    "maxOnScreen": 8,
+    "priority": "nearest weighted by opening area (dist / (1 + sqrt(areaM2)/6)), then area",
+    "hiddenWhilePinSelected": true,
+    "pinRectTest": "each label rect tested against every projected pin rect via runtime API pinScreen(slug) every animation frame; label hidden on overlap",
+    "names": "source EN/ES names (nameEn/nameEs/name), no translation; unnamed/generic-name records unlabelled"
+  },
+  "sectors": {
+    "0_3": {
+      "file": "s_0_3.bin",
+      "url": "cenotes/s_0_3.bin",
+      "bounds": [
+        -4800,
+        -1600,
+        -3200,
+        0
+      ],
+      "bytes": 419100,
+      "gzipBytes": 209455,
+      "nearTris": 10980,
+      "farTris": 540,
+      "nearDraws": 5,
+      "farDraws": 5,
+      "cenotes": [
+        {
+          "id": "cenote-cristal",
+          "name": "Cenote Cristal",
+          "type": "open",
+          "areaM2": 463.3,
+          "nearTris": 2473,
+          "farTris": 120,
+          "features": [
+            "wooden_platform"
+          ],
+          "provenance": {
+            "type": "observed",
+            "openingSize": "observed",
+            "openingShape": "observed"
+          }
+        },
+        {
+          "id": "cenote-escondido",
+          "name": "Cenote Escondido",
+          "type": "open",
+          "areaM2": 663.3,
+          "nearTris": 2718,
+          "farTris": 120,
+          "features": [
+            "wooden_platform"
+          ],
+          "provenance": {
+            "type": "observed",
+            "openingSize": "observed",
+            "openingShape": "observed"
+          }
+        },
+        {
+          "id": "cenote-mayan-blue",
+          "name": "Cenote Mayan Blue",
+          "type": "semi-open",
+          "areaM2": 2287.9,
+          "nearTris": 3035,
+          "farTris": 140,
+          "features": [],
+          "provenance": {
+            "type": "inferred",
+            "openingSize": "observed",
+            "openingShape": "observed"
+          }
+        },
+        {
+          "id": "cenote-vesica",
+          "name": "Cenote VESICA",
+          "type": "open",
+          "areaM2": 259.4,
+          "nearTris": 1604,
+          "farTris": 90,
+          "features": [],
+          "provenance": {
+            "type": "observed",
+            "openingSize": "observed",
+            "openingShape": "observed"
+          }
+        },
+        {
+          "id": "cenote-sunhole",
+          "name": "Cenote Sunhole",
+          "type": "cave",
+          "areaM2": 40,
+          "nearTris": 1150,
+          "farTris": 70,
+          "features": [],
+          "provenance": {
+            "type": "observed",
+            "openingSize": "inferred",
+            "openingShape": "inferred"
+          }
+        }
+      ]
+    },
+    "0_4": {
+      "file": "s_0_4.bin",
+      "url": "cenotes/s_0_4.bin",
+      "bounds": [
+        -4800,
+        0,
+        -3200,
+        1600
+      ],
+      "bytes": 133100,
+      "gzipBytes": 66745,
+      "nearTris": 3436,
+      "farTris": 210,
+      "nearDraws": 3,
+      "farDraws": 3,
+      "cenotes": [
+        {
+          "id": "cenote-mayas-two",
+          "name": "Cenote Maya's Two",
+          "type": "cave",
+          "areaM2": 40,
+          "nearTris": 1134,
+          "farTris": 70,
+          "features": [],
+          "provenance": {
+            "type": "observed",
+            "openingSize": "inferred",
+            "openingShape": "inferred"
+          }
+        },
+        {
+          "id": "cenote-of-the-sun",
+          "name": "Cenote of the Sun",
+          "type": "cave",
+          "areaM2": 40,
+          "nearTris": 1151,
+          "farTris": 70,
+          "features": [],
+          "provenance": {
+            "type": "observed",
+            "openingSize": "inferred",
+            "openingShape": "inferred"
+          }
+        },
+        {
+          "id": "lost-cenote",
+          "name": "Lost Cenote",
+          "type": "cave",
+          "areaM2": 40,
+          "nearTris": 1151,
+          "farTris": 70,
+          "features": [],
+          "provenance": {
+            "type": "observed",
+            "openingSize": "inferred",
+            "openingShape": "inferred"
+          }
+        }
+      ]
+    },
+    "1_6": {
+      "file": "s_1_6.bin",
+      "url": "cenotes/s_1_6.bin",
+      "bounds": [
+        -3200,
+        3200,
+        -1600,
+        4800
+      ],
+      "bytes": 37480,
+      "gzipBytes": 19054,
+      "nearTris": 949,
+      "farTris": 70,
+      "nearDraws": 1,
+      "farDraws": 1,
+      "cenotes": [
+        {
+          "id": "cenote-sistema-ox-bel-ha",
+          "name": "Sistema Ox Bel Ha",
+          "type": "cave",
+          "areaM2": 40,
+          "nearTris": 949,
+          "farTris": 70,
+          "features": [],
+          "provenance": {
+            "type": "observed",
+            "openingSize": "inferred",
+            "openingShape": "inferred"
+          }
+        }
+      ]
+    },
+    "2_0": {
+      "file": "s_2_0.bin",
+      "url": "cenotes/s_2_0.bin",
+      "bounds": [
+        -1600,
+        -6400,
+        0,
+        -4800
+      ],
+      "bytes": 123116,
+      "gzipBytes": 59572,
+      "nearTris": 3191,
+      "farTris": 190,
+      "nearDraws": 2,
+      "farDraws": 2,
+      "cenotes": [
+        {
+          "id": "gran-cenote",
+          "name": "Grand Cenote",
+          "type": "semi-open",
+          "areaM2": 489.5,
+          "nearTris": 2167,
+          "farTris": 120,
+          "features": [
+            "wooden_platform",
+            "wooden_stairs",
+            "boardwalk"
+          ],
+          "provenance": {
+            "type": "observed",
+            "openingSize": "observed",
+            "openingShape": "observed"
+          }
+        },
+        {
+          "id": "cenote-kalimba",
+          "name": "Cenote Kalimba",
+          "type": "semi-open",
+          "areaM2": 40,
+          "nearTris": 1024,
+          "farTris": 70,
+          "features": [],
+          "provenance": {
+            "type": "inferred",
+            "openingSize": "inferred",
+            "openingShape": "inferred"
+          }
+        }
+      ]
+    },
+    "2_2": {
+      "file": "s_2_2.bin",
+      "url": "cenotes/s_2_2.bin",
+      "bounds": [
+        -1600,
+        -3200,
+        0,
+        -1600
+      ],
+      "bytes": 55212,
+      "gzipBytes": 26547,
+      "nearTris": 1421,
+      "farTris": 90,
+      "nearDraws": 1,
+      "farDraws": 1,
+      "cenotes": [
+        {
+          "id": "cenote-dzonot-wayak",
+          "name": "Dzonot Wayak Cenote",
+          "type": "open",
+          "areaM2": 150,
+          "nearTris": 1421,
+          "farTris": 90,
+          "features": [],
+          "provenance": {
+            "type": "inferred",
+            "openingSize": "inferred",
+            "openingShape": "inferred"
+          }
+        }
+      ]
+    },
+    "2_3": {
+      "file": "s_2_3.bin",
+      "url": "cenotes/s_2_3.bin",
+      "bounds": [
+        -1600,
+        -1600,
+        0,
+        0
+      ],
+      "bytes": 57868,
+      "gzipBytes": 27352,
+      "nearTris": 1495,
+      "farTris": 90,
+      "nearDraws": 1,
+      "farDraws": 1,
+      "cenotes": [
+        {
+          "id": "cenote-aldea-zama",
+          "name": "Cenote Aldea Zama",
+          "type": "open",
+          "areaM2": 80,
+          "nearTris": 1495,
+          "farTris": 90,
+          "features": [
+            "wooden_deck"
+          ],
+          "provenance": {
+            "type": "observed",
+            "openingSize": "inferred",
+            "openingShape": "inferred"
+          }
+        }
+      ]
+    },
+    "2_6": {
+      "file": "s_2_6.bin",
+      "url": "cenotes/s_2_6.bin",
+      "bounds": [
+        -1600,
+        3200,
+        0,
+        4800
+      ],
+      "bytes": 65708,
+      "gzipBytes": 32096,
+      "nearTris": 1683,
+      "farTris": 120,
+      "nearDraws": 1,
+      "farDraws": 1,
+      "cenotes": [
+        {
+          "id": "cenote-tuuch",
+          "name": "Cenote Tuuch",
+          "type": "open",
+          "areaM2": 300,
+          "nearTris": 1683,
+          "farTris": 120,
+          "features": [],
+          "provenance": {
+            "type": "observed",
+            "openingSize": "inferred",
+            "openingShape": "inferred"
+          }
+        }
+      ]
+    },
+    "3_1": {
+      "file": "s_3_1.bin",
+      "url": "cenotes/s_3_1.bin",
+      "bounds": [
+        0,
+        -4800,
+        1600,
+        -3200
+      ],
+      "bytes": 222328,
+      "gzipBytes": 110738,
+      "nearTris": 5795,
+      "farTris": 330,
+      "nearDraws": 3,
+      "farDraws": 3,
+      "cenotes": [
+        {
+          "id": "cenote-calavera",
+          "name": "Cenote Calavera",
+          "type": "semi-open",
+          "areaM2": 28.5,
+          "nearTris": 1201,
+          "farTris": 70,
+          "features": [
+            "wooden_ladder"
+          ],
+          "provenance": {
+            "type": "observed",
+            "openingSize": "observed",
+            "openingShape": "observed"
+          }
+        },
+        {
+          "id": "cenote-sinkhole-1349755162",
+          "name": null,
+          "type": "unknown",
+          "areaM2": 1243.4,
+          "nearTris": 2630,
+          "farTris": 140,
+          "features": [],
+          "provenance": {
+            "type": "unknown",
+            "openingSize": "observed",
+            "openingShape": "observed"
+          }
+        },
+        {
+          "id": "cenote-sinkhole-1349755163",
+          "name": null,
+          "type": "unknown",
+          "areaM2": 639.4,
+          "nearTris": 1964,
+          "farTris": 120,
+          "features": [],
+          "provenance": {
+            "type": "unknown",
+            "openingSize": "observed",
+            "openingShape": "observed"
+          }
+        }
+      ]
+    },
+    "3_2": {
+      "file": "s_3_2.bin",
+      "url": "cenotes/s_3_2.bin",
+      "bounds": [
+        0,
+        -3200,
+        1600,
+        -1600
+      ],
+      "bytes": 65348,
+      "gzipBytes": 32234,
+      "nearTris": 1674,
+      "farTris": 120,
+      "nearDraws": 1,
+      "farDraws": 1,
+      "cenotes": [
+        {
+          "id": "cenote-unnamed-water-1051357001",
+          "name": "Cenote",
+          "type": "unknown",
+          "areaM2": 307.1,
+          "nearTris": 1674,
+          "farTris": 120,
+          "features": [],
+          "provenance": {
+            "type": "unknown",
+            "openingSize": "observed",
+            "openingShape": "observed"
+          }
+        }
+      ]
+    }
+  },
+  "totals": {
+    "sectors": 9,
+    "cenotes": 18,
+    "nearTris": 30624,
+    "farTris": 1760,
+    "bytes": 1179260,
+    "gzipBytes": 583793,
+    "nearDraws": 18,
+    "farDraws": 18
+  },
+  "exclusion": {
+    "id": "cenote-openings",
+    "regions": 18,
+    "note": "Each region is the mapped OSM opening polygon (9 openings observed) or an inferred equivalent-area polygon (9 point-only cenotes); read through tools/coverage.mjs and tools/exclusion.py. Generic stages skip buildings/vegetation/items inside openings; the cenotes layer suppresses base tile geometry inside the same rings at runtime.",
+    "regionsProvenance": [
+      {
+        "id": "cenote-opening:gran-cenote",
+        "provenance": "observed",
+        "source": "OSM way 1349755168 (natural=sinkhole, sinkhole=pit)"
+      },
+      {
+        "id": "cenote-opening:cenote-calavera",
+        "provenance": "observed",
+        "source": "OSM way 1349755167 (natural=sinkhole, sinkhole=pit)"
+      },
+      {
+        "id": "cenote-opening:cenote-cristal",
+        "provenance": "observed",
+        "source": "OSM way 1069443685 (natural=water)"
+      },
+      {
+        "id": "cenote-opening:cenote-escondido",
+        "provenance": "observed",
+        "source": "OSM way 404630054 (Cenote Mayan Blue (Escondido), natural=water)"
+      },
+      {
+        "id": "cenote-opening:cenote-mayan-blue",
+        "provenance": "observed",
+        "source": "OSM way 404630051 (Cenote Mayan Blue, natural=water)"
+      },
+      {
+        "id": "cenote-opening:cenote-vesica",
+        "provenance": "observed",
+        "source": "OSM way 1033341990 (natural=water, water=cenote)"
+      },
+      {
+        "id": "cenote-opening:cenote-sinkhole-1349755162",
+        "provenance": "observed",
+        "source": "OSM way 1349755162 (natural=sinkhole, sinkhole=pit)"
+      },
+      {
+        "id": "cenote-opening:cenote-sinkhole-1349755163",
+        "provenance": "observed",
+        "source": "OSM way 1349755163 (natural=sinkhole, sinkhole=pit)"
+      },
+      {
+        "id": "cenote-opening:cenote-aldea-zama",
+        "provenance": "inferred",
+        "source": "estimated from published description 'small cenote' (no mapped polygon)"
+      },
+      {
+        "id": "cenote-opening:cenote-tuuch",
+        "provenance": "inferred",
+        "source": "estimated from official description 'large outdoor cenote' (no mapped polygon)"
+      },
+      {
+        "id": "cenote-opening:cenote-dzonot-wayak",
+        "provenance": "inferred",
+        "source": "estimated from leisure=water_park and visitor description (no mapped polygon)"
+      },
+      {
+        "id": "cenote-opening:cenote-kalimba",
+        "provenance": "inferred",
+        "source": "estimated from description 'small cenote' with big and several smaller openings (no mapped polygon)"
+      },
+      {
+        "id": "cenote-opening:cenote-sistema-ox-bel-ha",
+        "provenance": "inferred",
+        "source": "estimated small cave entrance from natural=cave_entrance tag (no mapped polygon)"
+      },
+      {
+        "id": "cenote-opening:cenote-mayas-two",
+        "provenance": "inferred",
+        "source": "estimated small cave entrance from natural=cave_entrance tag (no mapped polygon)"
+      },
+      {
+        "id": "cenote-opening:cenote-sunhole",
+        "provenance": "inferred",
+        "source": "estimated small cave entrance from natural=cave_entrance tag (no mapped polygon)"
+      },
+      {
+        "id": "cenote-opening:cenote-of-the-sun",
+        "provenance": "inferred",
+        "source": "estimated small cave entrance from natural=cave_entrance tag (no mapped polygon)"
+      },
+      {
+        "id": "cenote-opening:lost-cenote",
+        "provenance": "inferred",
+        "source": "estimated small cave entrance from natural=cave_entrance tag (no mapped polygon)"
+      },
+      {
+        "id": "cenote-opening:cenote-unnamed-water-1051357001",
+        "provenance": "observed",
+        "source": "OSM way 1051357001 (natural=water, water=shinkhole)"
+      }
+    ]
+  },
+  "sources": [
+    {
+      "id": "osm",
+      "provider": "OpenStreetMap",
+      "license": "ODbL 1.0",
+      "url": "https://www.openstreetmap.org/copyright",
+      "note": "Overpass API queried 2026-12-24 (base timestamp 2026-12-24T10:53:32Z); OSM provides opening polygons, names, tags and coordinates."
+    },
+    {
+      "id": "overture",
+      "provider": "Overture Maps Foundation",
+      "license": "CDLA-Permissive-2.0",
+      "url": "https://overturemaps.org/",
+      "note": "Overture Places release 2026-12-16.0; categories and locations used as supporting evidence for named cenotes; business POIs in town excluded."
+    },
+    {
+      "id": "four square",
+      "provider": "Foursquare Open Source Places",
+      "license": "Apache-2.0",
+      "url": "https://location.foursquare.com/products/foursquare-open-source-places/",
+      "note": "No local Foursquare cache available in the session workspace; not queried for this stage."
+    }
+  ],
+  "published": [
+    {
+      "id": "tritondiving_gran",
+      "title": "Triton Diving — Gran Cenote: Everything You Need to Know",
+      "url": "https://www.tritondiving.mx/en/gran-cenote-everything-you-need-to-know"
+    },
+    {
+      "id": "todotulum_gran",
+      "title": "TodoTulum — Gran Cenote (Sac Aktun)",
+      "url": "http://www.todotulum.com/media/gran-cenote-sac-aktun"
+    },
+    {
+      "id": "uprooted_gran",
+      "title": "Uprooted Traveler — Gran Cenote",
+      "url": "https://uprootedtraveler.com/gran-cenote"
+    },
+    {
+      "id": "cancuntrip_gran",
+      "title": "Cancun-Trip — Gran Cenote Tulum",
+      "url": "https://www.cancun-trip.com/guides/gran-cenote-tulum"
+    },
+    {
+      "id": "cestee_gran",
+      "title": "C'estee — Gran Cenote, Tulum",
+      "url": "https://www.cestee.com/destination/mexico/tulum/gran-cenote"
+    },
+    {
+      "id": "showcaves_calavera",
+      "title": "ShowCaves — Cenote Calavera (Cenote Esqueleto / Temple of Doom)",
+      "url": "http://www.showcaves.com/english/mx/karst/Calavera.html"
+    },
+    {
+      "id": "rivieramaya_calavera",
+      "title": "rivieramaya.guide — Cenote Calavera Guide",
+      "url": "https://rivieramaya.guide/posts/cenote-calavera-guide"
+    },
+    {
+      "id": "deepdive_calavera",
+      "title": "DeepDiveMexico — Cenote Calavera Diving",
+      "url": "https://deepdivemexico.com/our-cenote-dive-sites-in-the-region/cenote-calavera?lang=en"
+    },
+    {
+      "id": "tulumtours_calavera",
+      "title": "Tulum Cenote Tours — Cenote Calavera: the Jump, the Skull & the Halocline",
+      "url": "https://www.tulumcenotestours.com/cenote-calavera"
+    },
+    {
+      "id": "chichen_calavera",
+      "title": "Chichen Itza — Cenote Calavera",
+      "url": "https://www.chichenitza.com/cenotes/cenote-calaveras"
+    },
+    {
+      "id": "yourkey_cristal",
+      "title": "Your Tulum Concierge — Cenote Cristal",
+      "url": "https://yourkeyconcierge.com/cenotes/cristal"
+    },
+    {
+      "id": "bucketlist_cristal",
+      "title": "Bucketlist Bri — Best Local Cenotes in Tulum: Cenotes Cristal and Escondido",
+      "url": "https://bucketlistbri.com/cenote-cristal-escondido-tulum"
+    },
+    {
+      "id": "yourkey_escondido",
+      "title": "Your Tulum Concierge — Cenote Escondido (Mayan Blue)",
+      "url": "https://yourkeyconcierge.com/cenotes/escondido"
+    },
+    {
+      "id": "weseektravel_escondido",
+      "title": "We Seek Travel — How to visit Cenote Escondido Tulum (Mayan Blue)",
+      "url": "https://www.weseektravel.com/cenote-escondido-tulum"
+    },
+    {
+      "id": "todotulum_escondido",
+      "title": "TodoTulum — Cenote Escondido (Maya Blue)",
+      "url": "http://www.todotulum.com/cenotes/cenote-escondido-maya-blue"
+    },
+    {
+      "id": "snorkapp_escondido",
+      "title": "SnorkApp — Cenote Escondido (Mayan Blue)",
+      "url": "https://snorkapp.com/snorkeling/mexico-caribbean/cenote-escondido-tulum"
+    },
+    {
+      "id": "divers_mayanblue",
+      "title": "divers.world — Mayan Blue / Cenote Escondido",
+      "url": "https://www.divers.world/divesite/riviera-maya-cenote-region/mayan-blue"
+    },
+    {
+      "id": "divetripplanner_mayanblue",
+      "title": "DiveTripPlanner — Cave diving in the Riviera Maya",
+      "url": "https://divetripplanner.com/en/cave-diving/riviera-maya"
+    },
+    {
+      "id": "yourkey_vesica",
+      "title": "Your Tulum Concierge — Cenote map (Vesica Cenote Club)",
+      "url": "https://yourkeyconcierge.com/cenotes"
+    },
+    {
+      "id": "yourkey_aldea",
+      "title": "Your Tulum Concierge — Cenote Aldea Zama",
+      "url": "https://yourkeyconcierge.com/cenotes/aldea-zama"
+    },
+    {
+      "id": "friendnomad_aldea",
+      "title": "Your Friend the Nomad — Cenote Aldea Zama: Tulum's Secret Free Cenote",
+      "url": "https://yourfriendthenomad.com/cenote-aldea-zama"
+    },
+    {
+      "id": "discovery_aldea",
+      "title": "The Discovery Nut — Aldea Zama Tulum: Your Complete Guide",
+      "url": "https://thediscoverynut.com/aldea-zama-tulum"
+    },
+    {
+      "id": "shibari_tuuch",
+      "title": "Shibari Tulum — Tuuch Cenote",
+      "url": "https://shibaritulum.com/tuuch-cenote"
+    },
+    {
+      "id": "indavoula_dzonot",
+      "title": "Inda Vou Lá — Cenote Dzonot Wayak",
+      "url": "https://www.indavoula.com.br/cenote-cancun/"
+    },
+    {
+      "id": "marias_ethno_kalimba",
+      "title": "Maria's Ethnography — Cenote Kalimba, Tulum, Mx",
+      "url": "https://mariasethnography.wordpress.com/2015/11/05/cenote-kalimba/"
+    },
+    {
+      "id": "scubaboard_kalimba",
+      "title": "ScubaBoard — Gran Cenote Kalimba at Tulum",
+      "url": "https://scubaboard.com/community/threads/two-german-divers-drown-at-gran-cenote-kalimba-at-tulum.570347/"
+    },
+    {
+      "id": "tulumtimes_tankah",
+      "title": "Tulum Times — Best Cenotes in Tulum",
+      "url": "https://tulumtimes.com/best-cenotes-tulum"
+    }
+  ],
+  "candidates": {
+    "insideExcluded": 34,
+    "outsideExtent": 8
+  },
+  "creditsNote": "OSM ODbL 1.0 and Overture Maps Foundation CDLA-Permissive-2.0 are already listed in front/src/designs/atlas/lib/copy.ts; no new source credit wording is required (published descriptions are cited as evidence only, not redistributed)."
+}

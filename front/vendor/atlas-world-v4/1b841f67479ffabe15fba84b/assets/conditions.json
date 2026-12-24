@@ -1,0 +1,25 @@
+{
+  "schema": "atlas-v4-conditions/1",
+  "observedAt": "2026-12-22T17:00:00.000Z",
+  "source": {
+    "provider": "fixture",
+    "note": "Deterministic test conditions for the Atlas preview; not a live observation."
+  },
+  "attribution": "Weather data by Open-Meteo.com (CC BY 4.0)",
+  "sea": {
+    "waveHeightM": 0.25,
+    "periodS": 8.5,
+    "directionDeg": 95
+  },
+  "sky": {
+    "cloudCover": 5,
+    "lowCloud": 0,
+    "precipMmH": 0,
+    "visibilityM": 24000
+  },
+  "wind": {
+    "speedMs": 2.2,
+    "gustMs": 3.4,
+    "directionDeg": 110
+  }
+}

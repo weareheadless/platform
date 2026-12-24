@@ -1,13 +1,13 @@
 {
 	"schema": "atlas-world-v4-build-report/1",
 	"generatedBy": "front/scripts/atlas-world-v4/build.mjs",
-	"hash": "e314cf77726e",
-	"base": "/_front/atlas-world-v4/e314cf77726e/",
+	"hash": "65c250f43804",
+	"base": "/_front/atlas-world-v4/65c250f43804/",
 	"baseVersion": "1b5e30d4a519ee2ccfd88d26",
 	"totals": {
-		"files": 682,
-		"rawBytes": 79861773,
-		"gzipBytes": 77665988
+		"files": 693,
+		"rawBytes": 81177599,
+		"gzipBytes": 78867467
 	},
 	"excluded": [
 		"snapshot.json",
@@ -16,45 +16,85 @@
 		"assets/fonts/"
 	],
 	"sourceTree": {
-		"root": "front/vendor/atlas-world-v4/abf64164bbaaf4544a08a97a",
-		"runtime": "front/vendor/atlas-world-v4/abf64164bbaaf4544a08a97a/runtime",
-		"assets": "front/vendor/atlas-world-v4/abf64164bbaaf4544a08a97a/assets",
+		"root": "front/vendor/atlas-world-v4/1b841f67479ffabe15fba84b",
+		"runtime": "front/vendor/atlas-world-v4/1b841f67479ffabe15fba84b/runtime",
+		"assets": "front/vendor/atlas-world-v4/1b841f67479ffabe15fba84b/assets",
 		"three": "front/vendor/three-0.180.0/build",
 		"pin": "front/vendor/atlas-world-v4/PIN.json",
-		"pinSha256": "4637c7821eb9229bd4068743f22f1aeaa248832e97d01bc1c646d4cb957235f4",
-		"version": "abf64164bbaaf4544a08a97a"
+		"pinSha256": "b84f48a1401def979ea6e6ef366867e84e453c26b5f2b847150874a1794d2239",
+		"version": "1b841f67479ffabe15fba84b"
 	},
 	"sourceHashes": {
 		"runtime.mjs": {
-			"from": "front/vendor/atlas-world-v4/abf64164bbaaf4544a08a97a/runtime/main.mjs",
+			"from": "front/vendor/atlas-world-v4/1b841f67479ffabe15fba84b/runtime/main.mjs",
 			"sha256": "31c4ea076eaf403168b85f7bf30fbf9188242f06a5c4257f5081647504459a8b"
 		},
 		"locations.mjs": {
-			"from": "front/vendor/atlas-world-v4/abf64164bbaaf4544a08a97a/runtime/locations.mjs",
+			"from": "front/vendor/atlas-world-v4/1b841f67479ffabe15fba84b/runtime/locations.mjs",
 			"sha256": "9fafa05bdd252200171ec79842084f0b4162ae7a8970e4e4d411b4354771f559"
 		},
 		"worker.mjs": {
-			"from": "front/vendor/atlas-world-v4/abf64164bbaaf4544a08a97a/runtime/worker.mjs",
+			"from": "front/vendor/atlas-world-v4/1b841f67479ffabe15fba84b/runtime/worker.mjs",
 			"sha256": "59019203b638a60bafd201e3da9c9a290176db4e815c3fd26b71fbfcf2ab1310"
 		},
 		"land-traffic.mjs": {
-			"from": "front/vendor/atlas-world-v4/abf64164bbaaf4544a08a97a/runtime/land-traffic.mjs",
+			"from": "front/vendor/atlas-world-v4/1b841f67479ffabe15fba84b/runtime/land-traffic.mjs",
 			"sha256": "be968087308323135cc9cf25c411406ed9d0f2f139c2c8e889b059e9b4611f82"
 		},
 		"marine-life.mjs": {
-			"from": "front/vendor/atlas-world-v4/abf64164bbaaf4544a08a97a/runtime/marine-life.mjs",
+			"from": "front/vendor/atlas-world-v4/1b841f67479ffabe15fba84b/runtime/marine-life.mjs",
 			"sha256": "cfc908b86384b76466e216f21283e2cfd1b3111761514722dce7d7fe31f1968d"
 		},
 		"sector-layers.mjs": {
-			"from": "front/vendor/atlas-world-v4/abf64164bbaaf4544a08a97a/assets/sector-layers.mjs",
+			"from": "front/vendor/atlas-world-v4/1b841f67479ffabe15fba84b/assets/sector-layers.mjs",
 			"sha256": "38052177919a20d4e5a3f4dc3186920ee6c837c7391c3f4984203af56597007e"
+		},
+		"architecture/architecture-layer.mjs": {
+			"from": "front/vendor/atlas-world-v4/1b841f67479ffabe15fba84b/assets/architecture/architecture-layer.mjs",
+			"sha256": "177ccabe2ce79e156d682ff3b87fb10bc36fceb91c458b1b5d1a62d6d49c993a"
+		},
+		"canopy/canopy-city-layer.mjs": {
+			"from": "front/vendor/atlas-world-v4/1b841f67479ffabe15fba84b/assets/canopy/canopy-city-layer.mjs",
+			"sha256": "ee3a94c804fdc287c56ff4a3c2aaf2251acdfebdda48812c6fd4a794e77ee71f"
+		},
+		"cenotes/cenotes-layer.mjs": {
+			"from": "front/vendor/atlas-world-v4/1b841f67479ffabe15fba84b/assets/cenotes/cenotes-layer.mjs",
+			"sha256": "0ca926fa9e5498b3198f6a2ec30042a0381c6efff60c3d0952b903be7eaed126"
+		},
+		"coast/coast-city-layer.mjs": {
+			"from": "front/vendor/atlas-world-v4/1b841f67479ffabe15fba84b/assets/coast/coast-city-layer.mjs",
+			"sha256": "7389f8d6bb63132a0da22fe441d8a300424e4a96319e2d0c880b5ce1f111d7d1"
+		},
+		"frontages/frontages-layer.mjs": {
+			"from": "front/vendor/atlas-world-v4/1b841f67479ffabe15fba84b/assets/frontages/frontages-layer.mjs",
+			"sha256": "826e7e9b33c5fd55cd10de43ef455f01daa73e098950d7c2da659c1cd4ea06ba"
+		},
+		"people/people-layer.mjs": {
+			"from": "front/vendor/atlas-world-v4/1b841f67479ffabe15fba84b/assets/people/people-layer.mjs",
+			"sha256": "9c00a2a4253a8469eed0bc5bd03ab938a1f944fc9bb8dde7e269403acb847b8e"
+		},
+		"roofs/roofs-layer.mjs": {
+			"from": "front/vendor/atlas-world-v4/1b841f67479ffabe15fba84b/assets/roofs/roofs-layer.mjs",
+			"sha256": "8ee16c92602c0bfacfb900f8299a75d79eca75d416f86f4673b01b9ec93fb16b"
+		},
+		"vehicles/vehicles-layer.mjs": {
+			"from": "front/vendor/atlas-world-v4/1b841f67479ffabe15fba84b/assets/vehicles/vehicles-layer.mjs",
+			"sha256": "506c3dfd3716db9df38b3a7bda89d0f645c651727e468990ce26ccf33101adfa"
+		},
+		"yards/yards-decode-worker.mjs": {
+			"from": "front/vendor/atlas-world-v4/1b841f67479ffabe15fba84b/assets/yards/yards-decode-worker.mjs",
+			"sha256": "c83353bccefa6f784dbb020a772e0cf77b2f7b1ecd92fd265a9af676c71700de"
+		},
+		"yards/yards-layer.mjs": {
+			"from": "front/vendor/atlas-world-v4/1b841f67479ffabe15fba84b/assets/yards/yards-layer.mjs",
+			"sha256": "505bf23ae65167d0cd3bafd68e90786651b5907ec438b3caf258c33d85ed92c8"
 		}
 	},
 	"filesByArea": {
 		"code+data": {
-			"files": 562,
-			"rawBytes": 41440872,
-			"gzipBytes": 39257721
+			"files": 573,
+			"rawBytes": 42756698,
+			"gzipBytes": 40459200
 		},
 		"assets": {
 			"files": 2,

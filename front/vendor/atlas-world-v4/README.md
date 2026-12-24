@@ -8,13 +8,12 @@ verify the same-site package from this tree alone.
 ## Layout
 
 - `PIN.json` — schema `atlas-world-v4-source/1`; names the active `version`
-  (`abf64164bbaaf4544a08a97a`), provenance, file count/bytes (679 files /
-  78,905,998 bytes) and the SHA-256 + byte length of every file. The pin
-  SHA-256 is `4637c7821eb9229bd4068743f22f1aeaa248832e97d01bc1c646d4cb957235f4`.
-- `<version>/runtime/` — the 13 combined runtime source modules (copied unchanged
-  from the previous source tree, `cf803fd6879a5786f1322fed`) read by `build.mjs`
-  and transformed into `runtime.mjs`, `locations.mjs` and the worker / layer
-  modules. These carry the 18 Dec W2 renderer fixes: `worker.mjs` /
+  (`1b841f67479ffabe15fba84b`), provenance, file count/bytes (690 files /
+  80,175,363 bytes) and the SHA-256 + byte length of every file. The pin
+  SHA-256 is `b84f48a1401def979ea6e6ef366867e84e453c26b5f2b847150874a1794d2239`.
+- `<version>/runtime/` — the 13 combined runtime source modules read by
+  `build.mjs` and transformed into `runtime.mjs`, `locations.mjs` and the worker
+  / layer modules. These carry the 18 Dec W2 renderer fixes: `worker.mjs` /
   `main.mjs` distinguish actual tile wire transfer (`bytesFetchedTiles` from
   Content-Length, or the manifest tile size when a transparently decoded
   response exposes no length) from response body (`bytesFetchedTileBodies`) and
@@ -27,19 +26,42 @@ verify the same-site package from this tree alone.
   composed condo pool-deck roofs, house terraces, thatched palapa roofs and beach
   palapa umbrellas (87,486 instances).
   **2026-12-23 Tulum city realism layers:** build.mjs applies exact
-  `replaceOnce` transforms on the feat/first-light runtime and base code files
-  (anchors fail loudly if missing): sector-layer hook v2 install, per-sector
+  `replaceOnce` transforms on the runtime and base code files (anchors fail
+  loudly if missing): sector-layer hook v2 install, per-sector
   attach/update/detach calls and the core-yield render tick; conditions, facade,
   canopy, roof-clutter, yards, coast, people and parked-vehicle layer hooks;
   city zone-profile traffic mix + per-instance far-LOD in `land-traffic.mjs`;
   and `WATER_Y = -0.75` plus two validated Playa Pescadores nearshore loops and
   boats in `marine-life.mjs`. Built runtime files are never copied into this
   source tree.
+  **2026-12-24 opening r3 and per-frame CPU transforms:** build.mjs adds the
+  opening pre-roll hold on the existing path's first frame, segment-ordered path
+  plan (base sectors in the opening frustum, layers within their own maxDistance,
+  first-segment-only attach before descent), 4 ms motion work budget, continuous
+  timeScale stretch when a later segment is not ready, slow-display catch-up
+  cadence, hold wire/build/pacing breakdown (resource timing + worker timing) and
+  sector hook `sectorLayerTaskTimings`. It also applies the ATLAS-PERF-R3
+  all-sector/all-instance iterator fixes: camera/state signatures and a bounded
+  cadence for architecture, frontages, roofs, coast and canopy updates, overlay
+  rect and compass DOM write caches, a settled layer-scan cache (carrying the
+  sector task revision so attach resolution keeps pumping), a settled city-view
+  cenote-label scan cache, staggered opening-motion cadences (plus slow-display
+  skips) for those layers and people/vehicles/live traffic, land-traffic
+  hidden/unchanged-state skip, roof kit/attach sync motion deferrals, and the
+  cached opening card size and canvas reads (the single opening-card node tree is built
+during pre-roll with per-home photo preloads, then updated in place so stop transitions create no
+DOM, image request or forced layout).
 - `<version>/assets/` — the Tulum-only base asset subset (`sectors.json`,
   `sea.json`, `roof/roofs.json`, `shared/kit.bin`,
   `shared/coast-field.webp`, `shared/textures/leaves.webp`, 56 `tiles/`,
   57 `fallback/`, 2 `assets/sky/` WebPs) plus the generated city realism layer
   inputs produced by `tools/block.mjs` city stages:
+  - **2026-12-24 city realism round 3 (current source tree `1b841f67479ffabe15fba84b`):**
+    adds the cenotes layer (`cenotes/cenotes-layer.mjs`, manifest and sector
+    bins), the coast `isReducedMotion` option and sector-hook `getApi` accessor,
+    beach people motion, and regenerated canopy/coast/roofs/ruins/yards inputs;
+    `build.mjs` applies r3 transforms for the cenotes import, coast reduced-motion
+    wiring and attach getApi, on top of the r2 content transforms.
   - **2026-12-23 city realism round 2:** adds the ruins landmark layer
     (`ruins/ruins-layer.mjs`, `ruins/manifest.json`, `ruins/s_4_2.bin`, with
     base-mesh/tree/forest suppression inside the OSM relation 16824245
@@ -69,7 +91,7 @@ verify the same-site package from this tree alone.
     `conditions.json` (fixture weather/sea state; the runtime also embeds it
     through a build transform), `shared/zones.json` and `shared/zones.png`.
 
-Package `1df58d422fa6` (682 files, 79,822,259 raw / 77,656,778 gzip bytes) is
+Package `65c250f43804` (693 files, 81,177,599 raw / 78,867,467 gzip bytes) is
 built from this tree. `build.mjs` also applies the smooth-load transform to the
 generated runtime/worker: separate first-byte/idle worker timeouts, queue-drain
 retries with backoff, frame-budgeted sector build/view-boot/program-warm queues,

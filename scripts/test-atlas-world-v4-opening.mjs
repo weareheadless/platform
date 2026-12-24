@@ -8,7 +8,9 @@
  * interior pause >150 ms, no altitude increase, no heading/pitch reversal, input interrupt at
  * the current pose, hidden-tab pause, pre-roll hold/timeout (descent starts only when the runtime
  * reports path sectors ready), stall gate hold, redirect pose/velocity continuity and reduced
- * motion hold-then-snap. Card content (photos, prices, real dates) is asserted against the page
+ * motion hold-then-snap. Also checks the shipped R3 contract: segment-ordered path plan and
+ * first-segment pre-roll pairs, timeline stretch (timeScale warp only), 4 ms motion work budget,
+ * slow-display cadence skips, hold wire/build/pacing breakdown and sector hook task timings. Card content (photos, prices, real dates) is asserted against the page
  * payload in scripts/verify-atlas-first-light.mjs.
  *
  *   node scripts/test-atlas-world-v4-opening.mjs [--report path.json]
@@ -415,6 +417,128 @@ verifyRedirect("phoneMidRedirect", 6.2, "phone", phone.shot, phone.restPose);
 	const red = ctl.redirect({ now: 300, targetPose: poseForView("neighbourhood", "desktop"), targetView: "neighbourhood", durationS: 3.0 });
 	const op = ctl.getState(300);
 	ok(red.redirected === true && op.preRoll === false && op.phase === "redirect", "redirect during pre-roll releases the hold into the redirect without an invalid phase");
+}
+
+
+// 10. R3 package contract: segment plan, pre-roll first-segment restriction, timing-curve stretch,
+// 4 ms motion work budget, slow-display cadence, hold breakdown and hook task timings.
+{
+	const pkgDir = resolve(ROOT, "front/public/_front/atlas-world-v4", hash);
+	const runtimeSrc = readFileSync(resolve(pkgDir, "runtime.mjs"), "utf8");
+	const sectorLayersSrc = readFileSync(resolve(pkgDir, "sector-layers.mjs"), "utf8");
+	const assetSrc = (rel) => readFileSync(resolve(pkgDir, rel), "utf8");
+	ok(desktop.shot.stops.map((s) => s.startS).join(",") === "1.8,4.65,7.5" && desktop.shot.durationS === 12, "opening shot keeps the three listing stops and 12 s duration");
+	ok(runtimeSrc.includes("function openingShotSegments(shot)") && runtimeSrc.includes("const t = Number(st && st.startS);") && runtimeSrc.includes("bounds.push(shot.durationS);"), "plan segments split at each listing stop start and the shot end");
+	ok(runtimeSrc.includes("const first = segments[0] || null;") && runtimeSrc.includes("required.sort(function (a, b) { return a.arrivalS !== b.arrivalS ? a.arrivalS - b.arrivalS : a.minD !== b.minD ? a.minD - b.minD : (a.key < b.key ? -1 : a.key > b.key ? 1 : 0); });"), "plan orders sectors by arrival along the path, then distance");
+	ok(runtimeSrc.includes("state.loadOrder = firstPathKeys.concat(pathKeys, coreKeys, restKeys);") && runtimeSrc.includes("function prioritizeOpeningLoadOrder(plan, pose)"), "load order loads first-segment sectors first, then later path sectors by arrival");
+	ok(runtimeSrc.includes("if (name === \"coast\" || name === \"ruins\") {") && runtimeSrc.includes("if (!Number.isFinite(maxD) || minD <= maxD + 1e-6) layers.push(name);"), "plan includes a layer only when the segment path comes within that layer's own maxDistance");
+	ok(sectorLayersSrc.includes("const firstPairs = new Set();") && sectorLayersSrc.includes("for (const fl of (fe.layers || [])) firstPairs.add(fl + \":\" + fe.key);") && sectorLayersSrc.includes("flightCtx.openingFirstPairs = firstPairs;"), "pre-roll first-segment required pairs come from the plan's first segment");
+	ok(sectorLayersSrc.includes("const __preRollHold = !!(lastState && lastState.openingHold && lastState.openingHold.active && !lastState.openingHold.motion && !lastState.openingHold.quiescing);") && sectorLayersSrc.includes("if (__preRollHold && flightCtx.openingFirstPairs && flightCtx.openingFirstPairs.size && !flightCtx.openingFirstPairs.has(layer.name + \":\" + sector.key)) continue;"), "pre-roll attach starts are restricted to first-segment pairs; later segments prefetch from quiesce/motion");
+	ok(runtimeSrc.includes("function openingSegmentReady(index)") && runtimeSrc.includes("if (typeof _atlasSectorLayerPathReady === \"function\") layerState = _atlasSectorLayerPathReady(seg.required);") && runtimeSrc.includes("ready: baseReady === seg.keys.length && !!layerState.ready,"), "segment readiness checks only that segment's base sectors and required layer pairs");
+	ok(runtimeSrc.includes("function openingSegmentAtElapsed(plan, elapsedS)") && runtimeSrc.includes("const segReady = openingSegmentReady(seg.index);"), "motion stretch checks the active segment's required set at the current curve time");
+
+	// Controller stretch: timeScale only slows the existing curve (elapsed warp), never reshapes or jumps the pose.
+	const ctl = createOpeningController({ profile: "desktop", restView: "city" });
+	ctl.start({ shot: desktop.shot, restView: "city", now: 0 });
+	ok(ctl.getState(0).timelineScale === 1 && ctl.getState(0).timelineWarpS === 0, "controller starts with timelineScale 1 and zero warp");
+	ctl.frame({ now: 0, pathReady: true, priorityReady: true });
+	let expectedElapsed = 0, expectedWarp = 0, prevElapsed = 0, regressions = 0, maxStepM = 0, maxPoseErr = 0, minScale = 1;
+	let lastT = 0, prevPose = ctl.getPose(0);
+	for (let i = 1; i <= 40; i++) {
+		const t = i * 50;
+		const dt = t - lastT; lastT = t;
+		const scale = i <= 15 ? 0.05 + 0.95 * ((i - 1) / 14) : 1;
+		expectedElapsed += (dt * scale) / 1000;
+		expectedWarp += (dt * (1 - scale)) / 1000;
+		const res = ctl.frame({ now: t, priorityReady: true, timeScale: scale });
+		const op = ctl.getState(t);
+		minScale = Math.min(minScale, op.timelineScale);
+		if (op.elapsedS + 1e-4 < prevElapsed) regressions++;
+		prevElapsed = op.elapsedS;
+		const expPose = desktop.shot.at(expectedElapsed);
+		if (res.pose) {
+			maxPoseErr = Math.max(maxPoseErr, Math.hypot(res.pose.x - expPose.x, res.pose.z - expPose.z));
+			maxStepM = Math.max(maxStepM, Math.hypot(res.pose.x - prevPose.x, res.pose.z - prevPose.z));
+			prevPose = res.pose;
+		}
+	}
+	const endOp = ctl.getState(2000);
+	ok(regressions === 0, "stretched clock never runs backwards");
+	ok(Math.abs(endOp.elapsedS - expectedElapsed) < 0.003, `stretched elapsed integrates timeScale (${endOp.elapsedS} vs ${expectedElapsed.toFixed(3)} s)`);
+	ok(Math.abs(endOp.timelineWarpS - expectedWarp) < 0.05, `timeline warp accumulates only the slowed fraction (${endOp.timelineWarpS} vs ${expectedWarp.toFixed(2)} s)`);
+	ok(maxPoseErr < 1.0, `stretched pose stays on the same opening curve (max curve error ${maxPoseErr.toFixed(2)} m)`);
+	ok(maxStepM <= desktop.summary.maxSpeedMs * 0.05 + 2, `stretched pose advances continuously without a jump (max ${maxStepM.toFixed(2)} m per 50 ms)`);
+	ok(minScale === 0.05 && endOp.timelineScale === 1, "timeline scale ramps down to 0.05 and returns to 1");
+	const red = ctl.redirect({ now: 2050, targetPose: poseForView("neighbourhood", "desktop"), targetView: "neighbourhood", durationS: 3.2 });
+	const redOp = ctl.getState(2050);
+	ok(red.redirected === true && redOp.timelineScale === 1 && redOp.timelineWarpS === 0, "redirect resets timeline stretch scale and warp");
+	ok(runtimeSrc.includes("const OPENING_TIME_STRETCH_MIN = 0.05;") && runtimeSrc.includes("const OPENING_STRETCH_RAMP_MS = 180;") && runtimeSrc.includes("if (!segReady.ready) { stretchTarget = OPENING_TIME_STRETCH_MIN; hold.holdStretchActive = true; }"), "runtime stretch target and ramp constants are shipped");
+	ok(runtimeSrc.includes("if (opening && opening.phase === \"hold\") { stretchTarget = 1; stretch.scale = 1; }") && runtimeSrc.includes("stretch.scale = stretch.scale + (stretchTarget - stretch.scale) * alpha;") && runtimeSrc.includes("const openingTimeScale = opening && opening.preRoll ? 1 : stretch.scale;") && runtimeSrc.includes("timeScale: openingTimeScale,"), "runtime ramps timeScale, keeps holds unstretched and passes it to the controller without reshaping the path");
+
+	// 4 ms motion work budget: extract the shipped budget functions and exercise the per-16 ms window.
+	const budgetStart = sectorLayersSrc.indexOf("let openingMotionBudget = false;");
+	const budgetEnd = sectorLayersSrc.indexOf("\nfunction nowMs()");
+	ok(budgetStart > 0 && budgetEnd > budgetStart, "motion budget code block present in sector-layers");
+	const budgetBlock = sectorLayersSrc.slice(budgetStart, budgetEnd);
+	const budgetApi = new Function("nowMs", budgetBlock + "\nreturn { motionBudgetOk, motionBudgetSpend, setBudget(v, m) { openingMotionBudget = v; openingMotionBudgetMs = m != null ? m : openingMotionBudgetMs; motionBudgetWindow = -1; motionBudgetSpent = 0; }, getSpent() { return motionBudgetSpent; }, getBudgetMs() { return openingMotionBudgetMs; } };");
+	let budgetClock = 100;
+	const budget = budgetApi(() => budgetClock);
+	ok(budget.getBudgetMs() === 4 && budget.motionBudgetOk() === true, "motion budget defaults to 4 ms per 16 ms window when off");
+	budget.setBudget(true, 4);
+	ok(budget.motionBudgetOk() === true, "budget window starts open");
+	budget.motionBudgetSpend(3.5);
+	ok(budget.motionBudgetOk() === true && Math.abs(budget.getSpent() - 3.5) < 1e-9, "spend below 4 ms keeps the window open");
+	budget.motionBudgetSpend(1.0);
+	ok(budget.motionBudgetOk() === false, "spend reaching 4 ms closes the 16 ms window");
+	budgetClock = 111; ok(budget.motionBudgetOk() === false, "same 16 ms window stays closed");
+	budgetClock = 116; ok(budget.motionBudgetOk() === true && budget.getSpent() === 0, "next 16 ms window resets the spend");
+	budget.motionBudgetSpend(2.0);
+	ok(budget.getSpent() === 2.0, "budget spend accumulates inside the open window");
+	budget.setBudget(false, 4);
+	budget.motionBudgetSpend(50);
+	ok(budget.getSpent() === 0 && budget.motionBudgetOk() === true, "budget off resets and ignores spend, and never blocks");
+	ok(runtimeSrc.includes("const OPENING_MOTION_WORK_BUDGET_MS = 4;") && runtimeSrc.includes("_atlasSetSectorLayerMotionBudget(true, OPENING_MOTION_WORK_BUDGET_MS)") && runtimeSrc.includes("_atlasSetSectorLayerMotionBudget(false, 0)"), "runtime enables the 4 ms motion budget on descent and releases it at hold end");
+	ok(sectorLayersSrc.includes("export function setSectorLayerMotionPaused(paused) {") && sectorLayersSrc.includes("return setSectorLayerMotionBudget(!!paused, openingMotionBudgetMs);") && sectorLayersSrc.includes("if (lastCamera && lastState) {\n\t\t\tconst __cam = lastCamera, __st = lastState;\n\t\t\tsetTimeout(function () { if (!openingMotionBudget && __cam && __st) { try { updateSectorLayers(__cam, __st); } catch (_) {} } }, 0);"), "motion pause is a compatibility alias over the budget and release defers a layer rescan");
+	ok(sectorLayersSrc.includes("motionAttachStarts++") && sectorLayersSrc.includes("motionCompileStarts++") && sectorLayersSrc.includes("motionBlocks: motionGateBlocks") && sectorLayersSrc.includes("motionPaused: false, motionBudget: openingMotionBudget, motionBudgetMs: openingMotionBudgetMs"), "motion budget counters are exposed in sectorLayerState");
+	ok(runtimeSrc.includes("openingMotionPerf: { frames: [], startedAt: 0, endedAt: 0, maxOutsideMs: 0, maxRafGapMs: 0, starts: { build: 0, attach: 0, warm: 0, compile: 0 }, blocks: { build: 0, attach: 0, warm: 0, compile: 0 } },") && runtimeSrc.includes("ev(\"opening-motion-summary\", {") && runtimeSrc.includes("openingMotionStarts = { build: perf.starts.build, warm: perf.starts.warm, attach: attachStarts, compile: compileStarts }"), "motion frame gate counters and opening-motion-summary are exposed");
+
+	// Slow-display cadence: detection, staggered per-layer skips, timer-driven catch-up.
+	ok(runtimeSrc.includes("if (rafGapMs != null && rafGapMs > 250) state.openingSlowFrame = true;") && runtimeSrc.includes("state.openingSlowFrame = false;") && runtimeSrc.includes("if (openingMotionActive()) state.openingMotionFrameIndex = (state.openingMotionFrameIndex | 0) + 1;"), "slow display detection (>250 ms rAF gap) drives openingSlowFrame and the motion frame index");
+	ok(runtimeSrc.includes("if (state.openingSlowFrame && state.openingHold && state.openingHold.active && !state.openingHold.motion && !state.openingHold.quiescing && !state.openingSlowRenderNow && typeof setTimeout === \"function\")") && runtimeSrc.includes("if (!state.openingSlowRenderTimer) state.openingSlowRenderTimer = setTimeout(function () { state.openingSlowRenderTimer = 0; state.openingSlowRenderNow = true; try { requestRender(); } finally { state.openingSlowRenderNow = false; } }, 3500);"), "slow pre-roll render requests coalesce to one every 3500 ms");
+	ok(runtimeSrc.includes("const __slowLoadTurn = !!(state.openingSlowFrame && typeof openingMotionActive === \"function\" && !openingMotionActive());") && runtimeSrc.includes("setTimeout(go, __slowLoadTurn ? 0 : 16);"), "slow pre-roll drains build turns via timers");
+	const cadenceSeen = [
+		["architecture/architecture-layer.mjs", "if (runtimeState.openingSlowFrame || ((((runtimeState.openingMotionFrameIndex | 0) + 1) & 31) !== 17)) return;", "architecture"],
+		["frontages/frontages-layer.mjs", "if (runtimeState.openingSlowFrame || ((((runtimeState.openingMotionFrameIndex | 0) + 1) & 31) !== 18)) return;", "frontages"],
+		["roofs/roofs-layer.mjs", "if (__roofMotionState.openingSlowFrame || (((__roofMotionState.openingMotionFrameIndex | 0) + 1) & 31) !== 19)", "roofs"],
+		["canopy/canopy-city-layer.mjs", "if (stateRef.openingSlowFrame || (((stateRef.openingMotionFrameIndex | 0) + 1) & 31) !== 20) return;", "canopy"],
+		["coast/coast-city-layer.mjs", "if (a.openingSlow || a.openingFrame == null || (((a.openingFrame | 0) + 1) & 31) !== 21)", "coast"],
+		["people/people-layer.mjs", "if (args && args.openingMotion && (((args.openingFrame | 0) + 1) & 7) !== 6) return;", "people"],
+		["vehicles/vehicles-layer.mjs", "if (args && args.openingMotion && (((args.openingFrame | 0) + 1) & 7) !== 7) return;", "vehicles"],
+		["land-traffic.mjs", "if (openingMotion && (openingSlow || (((openingFrame | 0) + 1) & 3) !== 0)) return statsObj;", "land-traffic"],
+		["runtime.mjs", "if (state.openingSlowFrame || ((((state.openingMotionFrameIndex | 0) + 1) & 15) !== 11)) return;", "near-detail"],
+		["runtime.mjs", "if (state.openingSlowFrame || ((((state.openingMotionFrameIndex | 0) + 1) & 15) !== 13)) return;", "forest"],
+	];
+	for (const [rel, snippet, label] of cadenceSeen) {
+		const src = rel === "runtime.mjs" ? runtimeSrc : assetSrc(rel);
+		ok(src.includes(snippet), `${label}: opening motion runs on a staggered cadence (${rel})`);
+	}
+	ok(runtimeSrc.includes("state.openingCardSize = null;") && runtimeSrc.includes("const __cardSize = state.openingCardSize || (state.profile === \"phone\" ? { w: 218, h: 68 } : { w: 252, h: 82 });") && runtimeSrc.includes("state.openingCardSize = { w: __cardEl.offsetWidth, h: __cardEl.offsetHeight };"), "opening card measures its size once off the frame and uses the planned CSS size on the first frame");
+	ok(sectorLayersSrc.includes("now - lastUpdateAt < 60000) return;") && runtimeSrc.includes("const __lc = state.lastCanvas;"), "settled rest cache and canvas-size cache cover slow display cadence");
+	ok(sectorLayersSrc.includes("let taskEpoch = 0;") && sectorLayersSrc.includes("taskEpoch++;") && sectorLayersSrc.includes("+ taskEpoch + \"|\" + generation;"), "rest cache signature includes task attach/resolution revision so layer work keeps pumping");
+	ok(runtimeSrc.includes("function ensureOpeningCard()") && runtimeSrc.includes("state.openingCardsPrebuilt = true;") && runtimeSrc.includes("state.openingCardParts = parts;") && runtimeSrc.includes("if (home.photo) { if (p.img.getAttribute(\"src\") !== home.photo) p.img.src = home.photo; }") && runtimeSrc.includes("if (p.btn.parentNode !== card) {"), "one opening-card node tree is built during pre-roll and updated in place; absent photo never sets an undefined image request");
+	ok(assetSrc("cenotes/cenotes-layer.mjs").includes("state.__labelHiddenKey !== __hideKey") && assetSrc("cenotes/cenotes-layer.mjs").includes("return scheduleLabelTick();") && assetSrc("cenotes/cenotes-layer.mjs").includes("ATLAS-PERF-R3: at settled city view"), "cenote labels skip the per-frame scan at settled hidden city view");
+	ok(runtimeSrc.includes("const __lc = state.lastCanvas;\n\t\tconst w = (__lc && __lc.w) || 1280, h = (__lc && __lc.h) || 800;"), "opening card and pin projection use the cached canvas size instead of forcing layout each frame");
+	ok(runtimeSrc.includes("const __openingMotionLayer = !!(state.openingHold && state.openingHold.active && (state.openingHold.motion || state.openingHold.quiescing));") && runtimeSrc.includes("openingMotion: __openingMotionLayer, openingSlow: !!state.openingSlowFrame, openingFrame: state.openingMotionFrameIndex | 0"), "motion frame index and slow-display flag are passed to city layers");
+
+	// Hold breakdown: wire + build + pacing, real-device estimate, source tags.
+	ok(runtimeSrc.includes("function openingHoldBreakdown(t)") && runtimeSrc.includes("wireTimingSource: \"none\",") && runtimeSrc.includes("out.wireTimingSource = wireCombined > 0 ? (mainRTFound ? \"resource-timing+worker\" : \"worker+fallback\") : \"fallback\";"), "hold breakdown function and wire timing source tagging are shipped");
+	ok(runtimeSrc.includes("out.pacingMs = Math.max(0, Math.round((wallMs - wireMs - buildMs) * 10) / 10);") && runtimeSrc.includes("out.overlapMs = Math.max(0, Math.round((wireMs + buildMs - wallMs) * 10) / 10);") && runtimeSrc.includes("out.realDeviceEstimateMs = Math.round((wireMs + buildMs) * 10) / 10;"), "hold breakdown splits wall into wire, build and pacing and estimates real-device hold as wire+build");
+	ok(runtimeSrc.includes("openingHoldBreakdown: m.openingHoldBreakdown || null, openingHoldWireMs: m.openingHoldWireMs ?? null, openingHoldBuildMs: m.openingHoldBuildMs ?? null, openingHoldPacingMs: m.openingHoldPacingMs ?? null") && runtimeSrc.includes("wireBaseMs: breakdown.wireBaseMs, wireLayerMs: breakdown.wireLayerMs, buildBaseMs: breakdown.buildBaseMs, buildLayerMs: breakdown.buildLayerMs,") && runtimeSrc.includes("realDeviceEstimateMs: breakdown.realDeviceEstimateMs,"), "hold breakdown is exposed in metrics and opening-descent-start");
+	ok(runtimeSrc.includes("function openingRecordFrameWork(tickStart, tickEnd, rafNow)") && runtimeSrc.includes("const outsideMs = Math.max(0, (tickEnd - tickStart) - renderMs);"), "frame gate measures outside-render work separately from render time");
+
+	// Hook task timings.
+	ok(runtimeSrc.includes("import { setSectorLayerMotionBudget as _atlasSetSectorLayerMotionBudget, sectorLayerPathReady as _atlasSectorLayerPathReady, sectorLayerTaskTimings as _atlasSectorLayerTaskTimings } from \"./sector-layers.mjs\"; /* ATLAS-OPENING-R3 */") && runtimeSrc.includes("sectorLayerTaskTimings: _atlasSectorLayerTaskTimings,"), "runtime exposes sectorLayerTaskTimings on the sector hook");
+	ok(sectorLayersSrc.includes("export function sectorLayerTaskTimings() {") && sectorLayersSrc.includes("out[task.layer + \":\" + task.key] = { layer: task.layer, key: task.key, status: task.status, startedAt: task.startedAt, finishedAt: task.finishedAt || 0, ms: Math.max(0, endAt - task.startedAt), warmPending: !!task.warmPending };") && runtimeSrc.includes("if (msg && msg.timing) sec.timing = msg.timing;") && runtimeSrc.includes("for (const key of first.keys) {"), "sector layer task timings and per-sector worker timing feed the hold breakdown");
 }
 
 report.assertions = assertions;
