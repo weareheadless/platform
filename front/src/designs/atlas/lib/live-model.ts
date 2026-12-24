@@ -95,6 +95,27 @@ export function skyLabel(code: number | null, locale: LiveLocale): string {
 	return es ? "Variable" : "Variable";
 }
 
+/**
+ * Short sky label for the compact tile (fits at 390 px and the desktop strip without
+ * ellipsis). The full WMO wording stays in `skyLabel` for the details view.
+ */
+export function skyLabelShort(code: number | null, locale: LiveLocale): string {
+	const es = locale === "es";
+	if (code === null || !Number.isFinite(code)) return es ? "Sin dato" : "No data";
+	if (code === 0) return es ? "Despejado" : "Clear";
+	if (code === 1) return es ? "Poco nuboso" : "Mainly clear";
+	if (code === 2) return es ? "Algo nublado" : "Partly cloudy";
+	if (code === 3) return es ? "Nublado" : "Overcast";
+	if (code === 45 || code === 48) return es ? "Niebla" : "Fog";
+	if (code >= 51 && code <= 57) return es ? "Llovizna" : "Drizzle";
+	if (code >= 61 && code <= 67) return es ? "Lluvia" : "Rain";
+	if (code >= 71 && code <= 77) return es ? "Nieve" : "Snow";
+	if (code >= 80 && code <= 82) return es ? "Chubascos" : "Showers";
+	if (code === 85 || code === 86) return es ? "Chub. nieve" : "Snow showers";
+	if (code >= 95) return es ? "Tormenta" : "Storm";
+	return es ? "Variable" : "Variable";
+}
+
 /** Weather code + daylight for a compact icon glyph (text only, no external assets). */
 export function skyGlyph(code: number | null, isDay: boolean | null): string {
 	const day = isDay !== false;

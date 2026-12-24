@@ -7,7 +7,7 @@
  * its state (live | stale | estimated), its source and the required credits.
  */
 import type { AtlasLiveData, LiveLocale, LiveState, LiveTrafficCorridor } from "./live-types";
-import { compassPoint, relativeTime, skyGlyph, skyLabel, stateLabel } from "./live-model";
+import { compassPoint, relativeTime, skyGlyph, skyLabel, skyLabelShort, stateLabel } from "./live-model";
 
 export type LiveVariant = "desktop" | "phone";
 
@@ -468,7 +468,7 @@ export function renderLivePanelHtml(
 			key: "weather",
 			label: copy.weather,
 			value: tempTile(data, locale),
-			sub: skyLabel(w.weatherCode, locale),
+			sub: skyLabelShort(w.weatherCode, locale),
 			title: skyLabel(w.weatherCode, locale),
 			state: w.state,
 			fetchedAt: w.fetchedAt,
