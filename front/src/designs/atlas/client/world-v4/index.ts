@@ -99,6 +99,10 @@ export interface WorldV4OpeningState {
 	holdSlug?: string | null;
 	holdProgress?: number;
 	stopCount?: number;
+	preRoll?: boolean;
+	preRollReason?: string | null;
+	preRollElapsedS?: number;
+	holdCapS?: number;
 }
 
 export type WorldV4View = "city" | "neighbourhood" | "listing";
@@ -311,6 +315,7 @@ const ROOT_TEMPLATE = `
 	</div>
 </div>
 <div id="openingPins" aria-hidden="true"></div>
+<div id="openingProgress" class="aw4-opening-progress" role="status" aria-live="polite" aria-hidden="true"></div>
 <div id="nearbyPois" aria-hidden="true"></div>
 <div id="openingCard" hidden></div>
 <div class="aw4-fallback" data-aw4-fallback hidden>
@@ -916,7 +921,7 @@ export function mountWorldV4(container: HTMLElement, options: WorldV4Options = {
 			emit("contextrestored", { phase: "restored", ms: event.ms });
 			emitViewIfChanged("restore");
 			settleReady();
-		} else if (type === "opening-start" || type === "opening-phase" || type === "opening-stop" || type === "opening-redirect" || type === "opening-interrupted" || type === "opening-held" || type === "opening-end" || type === "opening-card-open") {
+		} else if (type === "opening-start" || type === "opening-phase" || type === "opening-stop" || type === "opening-redirect" || type === "opening-interrupted" || type === "opening-held" || type === "opening-end" || type === "opening-card-open" || type === "opening-descent-start" || type === "opening-hold-timeout" || type === "opening-motion-summary" || type === "opening-plan" || type === "opening-quiesce") {
 			emit(type, event);
 		} else if (type === "view-change" || type === "transition-end" || type === "flight-end" || type === "flight-interrupted" || type === "reset") {
 			emitViewIfChanged(type);

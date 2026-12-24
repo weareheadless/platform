@@ -6,8 +6,9 @@
  * shipped in runtime.mjs) for desktop and phone: one continuous monotone descent toward
  * Tulum, up to three ~2.5 s latest-home holds, a finite <=12 s end on the resting frame, no
  * interior pause >150 ms, no altitude increase, no heading/pitch reversal, input interrupt at
- * the current pose, hidden-tab pause, stall gate hold, redirect pose/velocity continuity and
- * reduced motion. Card content (photos, prices, real dates) is asserted against the page
+ * the current pose, hidden-tab pause, pre-roll hold/timeout (descent starts only when the runtime
+ * reports path sectors ready), stall gate hold, redirect pose/velocity continuity and reduced
+ * motion hold-then-snap. Card content (photos, prices, real dates) is asserted against the page
  * payload in scripts/verify-atlas-first-light.mjs.
  *
  *   node scripts/test-atlas-world-v4-opening.mjs [--report path.json]
@@ -26,7 +27,7 @@ const loc = await import(pathToFileURL(resolve(ROOT, `front/public/_front/atlas-
 const {
 	makeOpeningShot, makeRedirectPath, createOpeningController, openingPinRise, projectWorldToScreen,
 	poseForView, groundTargetFromPose, clampPose, normalizeHeading, OPENING_DURATION_S, OPENING_HOLD_S,
-	OPENING_MAX_STOPS, OPENING_GATE_S, OPENING_PIN_ALT,
+	OPENING_MAX_STOPS, OPENING_GATE_S, OPENING_PIN_ALT, OPENING_HOLD_CAP_S,
 } = loc;
 
 let assertions = 0;
@@ -181,11 +182,17 @@ verifyShot("desktop", "city", STOPS.slice(0, 2), report);
 	const ctl = createOpeningController({ profile: "desktop", restView: "city" });
 	const start = ctl.start({ shot: desktop.shot, restView: "city", now: 0 });
 	ok(start.events.filter((e) => e.type === "opening-start").length === 1 && start.active, "controller start emits exactly one opening-start");
+	ok(ctl.getState(0).preRoll === true && ctl.getState(0).preRollReason === null && ctl.isPreRoll() === true, "controller starts held in pre-roll before the descent");
+	const held = ctl.frame({ now: 0, priorityReady: false });
+	ok(held.active && held.preRoll === true && held.pose && comparePose(held.pose, desktop.shot.at(0), 1e-9), "pre-roll holds the first frame of the opening path until pathReady");
+	const released = ctl.frame({ now: 0, pathReady: true, priorityReady: true });
+	ok(released.opening && released.opening.preRoll === false && released.opening.preRollReason === "ready", "explicit pathReady releases the pre-roll hold (reason ready)");
+	ok(ctl.isPreRoll() === false && released.pose && comparePose(released.pose, desktop.shot.at(0), 1e-9), "released shot starts at the first path pose without a jump");
 	const holds = [];
 	const cardWindows = new Map();
 	let done = false;
 	for (let t = dt; t <= desktop.shot.durationS + 0.5 && !done; t += dt) {
-		const res = ctl.frame({ now: t * 1000, priorityReady: true });
+		const res = ctl.frame({ now: t * 1000, pathReady: true, priorityReady: true });
 		for (const e of res.events) {
 			if (e.type === "opening-start") assert.fail("opening-start re-emitted during frames");
 			if (e.type === "opening-stop") holds.push(e);
@@ -221,6 +228,7 @@ for (const atS of [0.4, 2.8, 5.5, 8.9, 11.4]) {
 	const shot = desktop.shot;
 	const ctl = createOpeningController({ profile: "desktop", restView: "city" });
 	ctl.start({ shot, restView: "city", now: 0 });
+	ctl.frame({ now: 0, pathReady: true, priorityReady: true });
 	ctl.frame({ now: atS * 1000, priorityReady: true });
 	const current = ctl.getPose(atS * 1000);
 	const out = ctl.interrupt({ now: atS * 1000, reason: "pointer" });
@@ -233,24 +241,38 @@ for (const atS of [0.4, 2.8, 5.5, 8.9, 11.4]) {
 {
 	const ctl = createOpeningController({ profile: "desktop", restView: "city" });
 	ctl.start({ shot: desktop.shot, restView: "city", now: 0 });
+	ctl.frame({ now: 0, pathReady: true, priorityReady: true });
 	ctl.frame({ now: 2500, priorityReady: true });
 	const lost = ctl.interrupt({ now: 2500, reason: "context-lost" });
 	ok(lost.events.some((e) => e.type === "opening-interrupted" && e.reason === "context-lost") && !ctl.isActive(), "context loss interrupts the opening for recovery");
 }
 
-// 4. Reduced motion: no flight, settled final city pose immediately.
+// 4. Reduced motion: hold the first frame with the progress line, then snap to settled city.
 for (const profile of ["desktop", "phone"]) {
 	const ctl = createOpeningController({ profile, restView: "city", reducedMotion: true });
 	const shot = makeOpeningShot(profile, poseForView("city", profile), { restView: "city", stops: STOPS });
-	const res = ctl.start({ shot, restView: "city", now: 0 });
-	ok(res.done === true && comparePose(res.pose, poseForView("city", profile), 0.002), `${profile}: reduced motion goes directly to the settled city pose`);
-	ok(ctl.isActive() === false && res.events.length === 0, `${profile}: reduced motion has no travel/event loop`);
+	const restPose = poseForView("city", profile);
+	const start = ctl.start({ shot, restView: "city", now: 0 });
+	ok(start.active === true && start.done !== true && ctl.getState(0).preRoll === true, `${profile}: reduced motion enters the pre-roll hold instead of snapping at start`);
+	ok(start.events.some((e) => e.type === "opening-start" && e.preRoll === true && e.reducedMotion === true), `${profile}: reduced motion start emits opening-start preRoll`);
+	const held = ctl.frame({ now: 1000, reducedMotion: true, pathReady: false, priorityReady: false });
+	ok(held.active === true && held.preRoll === true && held.pose && comparePose(held.pose, shot.at(0), 1e-9), `${profile}: reduced motion stays still on the first frame while the world builds`);
+	const res = ctl.frame({ now: 2000, reducedMotion: true, pathReady: true });
+	ok(res.done === true && comparePose(res.pose, restPose, 0.002), `${profile}: once ready reduced motion snaps to the settled city pose (no descent animation)`);
+	ok(ctl.isActive() === false && res.events.some((e) => e.type === "opening-end" && e.reason === "reduced-motion"), `${profile}: reduced motion finishes with opening-end reason reduced-motion`);
+	const ctlT = createOpeningController({ profile, restView: "city", reducedMotion: true, holdCapMs: 1500 });
+	ctlT.start({ shot, restView: "city", now: 0 });
+	const timed = ctlT.frame({ now: 1600, reducedMotion: true, pathReady: false });
+	ok(timed.active === true && timed.preRoll === true && comparePose(timed.pose, shot.at(0), 1e-9), `${profile}: reduced motion keeps waiting for the finished world past the motion hold cap`);
+	const degraded = ctlT.frame({ now: 1700, reducedMotion: true, pathReady: false, stillDegraded: true });
+	ok(degraded.done === true && !degraded.events.some((e) => e.type === "opening-hold-timeout") && comparePose(degraded.pose, restPose, 0.002), `${profile}: reduced motion finishes on a degraded load without a motion timeout`);
 }
 
 // 5. Hidden tab: paused, no progress while hidden, resumes from the same pose/time.
 {
 	const ctl = createOpeningController({ profile: "desktop", restView: "city" });
 	ctl.start({ shot: desktop.shot, restView: "city", now: 0 });
+	ctl.frame({ now: 0, pathReady: true, priorityReady: true });
 	const res = ctl.frame({ now: 2000, priorityReady: true });
 	const before = { ...res.pose };
 	ctl.setHidden(true, 2000);
@@ -266,6 +288,7 @@ for (const profile of ["desktop", "phone"]) {
 {
 	const ctl = createOpeningController({ profile: "desktop", restView: "city" });
 	ctl.start({ shot: desktop.shot, restView: "city", now: 0 });
+	ctl.frame({ now: 0, pathReady: true, priorityReady: true });
 	let res = null;
 	for (let t = dt; t <= OPENING_GATE_S + 0.4; t += dt) res = ctl.frame({ now: t * 1000, priorityReady: false });
 	ok(res.waiting === true && res.active, "scenery gate waits before descending into missing ground");
@@ -280,6 +303,7 @@ for (const profile of ["desktop", "phone"]) {
 	ok(res.events.some((e) => e.type === "opening-held" && e.reason === "failed-priority"), "hold emits opening-held reason");
 	const ctl2 = createOpeningController({ profile: "phone", restView: "city" });
 	ctl2.start({ shot: phone.shot, restView: "city", now: 0 });
+	ctl2.frame({ now: 0, pathReady: true, priorityReady: true });
 	let r2 = null;
 	for (let t = dt; t <= OPENING_GATE_S + 0.2; t += dt) r2 = ctl2.frame({ now: t * 1000, priorityReady: false });
 	ok(r2.waiting === true && r2.pose.y > phone.restPose.y, "phone gate waits at a broader view");
@@ -295,6 +319,7 @@ for (const profile of ["desktop", "phone"]) {
 function verifyRedirect(label, atS, profile, shotObj, restPose) {
 	const ctl = createOpeningController({ profile, restView: "city" });
 	ctl.start({ shot: shotObj, restView: "city", now: 0 });
+	ctl.frame({ now: 0, pathReady: true, priorityReady: true });
 	for (let t = dt; t <= atS; t += dt) ctl.frame({ now: t * 1000, priorityReady: true });
 	const currentPose = ctl.getPose(atS * 1000);
 	const currentVel = ctl.getVelocity(atS * 1000);
@@ -333,6 +358,63 @@ verifyRedirect("phoneMidRedirect", 6.2, "phone", phone.shot, phone.restPose);
 	const eps = 0.0005;
 	const fd = { x: (path.at(eps).x - path.at(0).x) / eps, y: (path.at(eps).y - path.at(0).y) / eps, z: (path.at(eps).z - path.at(0).z) / eps };
 	ok(Math.abs(fd.x - v[0]) < 2 && Math.abs(fd.y - v[1]) < 2 && Math.abs(fd.z - v[2]) < 2, "redirect path initial derivative matches incoming velocity");
+}
+
+// 9. Pre-roll hold semantics: path stays at at(0), hold timeout starts anyway and logs, hidden
+// pauses the hold clock, immediate controller bypasses travel, getPathPoses samples the full shot.
+{
+	ok(OPENING_HOLD_CAP_S > 0 && Number.isFinite(OPENING_HOLD_CAP_S), `default hold cap exported (${OPENING_HOLD_CAP_S} s)`);
+	const ctl = createOpeningController({ profile: "desktop", restView: "city" });
+	const startDefault = ctl.start({ shot: desktop.shot, restView: "city", now: 0 });
+	ok(ctl.getState(0).holdCapS === OPENING_HOLD_CAP_S && startDefault.active, "default controller uses the exported measured hold cap");
+	ctl.interrupt({ now: 100, reason: "test" });
+}
+{
+	const ctl = createOpeningController({ profile: "desktop", restView: "city", holdCapMs: 1200 });
+	const start = ctl.start({ shot: desktop.shot, restView: "city", now: 0 });
+	ok(ctl.getState(0).holdCapS === 1.2, "holdCapMs override is reported in the opening snapshot");
+	const a = ctl.frame({ now: 500, priorityReady: true });
+	const b = ctl.frame({ now: 1000, priorityReady: true });
+	ok(a.preRoll === true && b.preRoll === true && comparePose(a.pose, desktop.shot.at(0), 1e-9) && comparePose(b.pose, desktop.shot.at(0), 1e-9), "pre-roll stays on the opening path first pose while not ready");
+	ok(b.opening.elapsedS === 0 && b.opening.progress === 0 && ctl.isPreRoll() === true, "pre-roll reports zero elapsed/progress and isPreRoll true");
+	ok(ctl.getVelocity(1000).every((v) => Math.abs(v) < 1e-9), "pre-roll velocity is zero");
+	const paths = ctl.getPathPoses(25);
+	ok(paths.length === 25 && comparePose(paths[0], desktop.shot.at(0), 1e-6) && comparePose(paths[24], desktop.shot.at(desktop.shot.durationS), 1e-3), "getPathPoses samples the full shot from first to rest frame");
+	const timedOut = ctl.frame({ now: 1300, priorityReady: true });
+	ok(timedOut.preRoll !== true && timedOut.opening && timedOut.opening.preRoll === false && timedOut.opening.preRollReason === "timeout", "hold cap releases pre-roll with reason timeout");
+	ok(timedOut.events.some((e) => e.type === "opening-hold-timeout" && e.capS === 1.2 && e.holdS >= 1.29), "hold timeout emits opening-hold-timeout with cap/hold seconds");
+	const moved = ctl.frame({ now: 1600, priorityReady: true });
+	ok(moved.active === true && moved.pose && !comparePose(moved.pose, desktop.shot.at(0), 1e-6), "after timeout the shot starts and advances along the existing path");
+}
+
+{
+	const ctl = createOpeningController({ profile: "desktop", restView: "city", holdCapMs: 1200 });
+	ctl.start({ shot: desktop.shot, restView: "city", now: 0 });
+	const at1000 = ctl.frame({ now: 1000, priorityReady: true });
+	ok(at1000.preRoll === true, "pre-roll active before hidden");
+	ctl.setHidden(true, 1000);
+	const hidden = ctl.frame({ now: 5000, hidden: true, priorityReady: true });
+	ok(hidden.preRoll === true && comparePose(hidden.pose, desktop.shot.at(0), 1e-9), "hidden tab pauses pre-roll at the first frame");
+	ok(hidden.opening.preRollElapsedS >= 0.99 && hidden.opening.preRollElapsedS <= 1.01, "hidden pre-roll elapsed freezes at the hidden moment");
+	ctl.setHidden(false, 5000);
+	const beforeCap = ctl.frame({ now: 5100, priorityReady: true });
+	ok(beforeCap.preRoll === true && !beforeCap.events.some((e) => e.type === "opening-hold-timeout"), "hidden time does not count toward the hold cap");
+	const afterCap = ctl.frame({ now: 5300, priorityReady: true });
+	ok(afterCap.preRoll !== true && afterCap.events.some((e) => e.type === "opening-hold-timeout" && e.holdS >= 1.29 && e.holdS <= 1.31), "hold cap counts only visible pre-roll time");
+}
+
+{
+	const ctl = createOpeningController({ profile: "desktop", restView: "city", immediate: true, reducedMotion: true });
+	const res = ctl.start({ shot: desktop.shot, restView: "city", now: 0 });
+	ok(res.done === true && res.immediate === true && comparePose(res.pose, desktop.restPose, 0.002) && ctl.isActive() === false, "immediate controller option keeps the old one-shot rest branch for replayOpening({immediate:true})");
+}
+
+{
+	const ctl = createOpeningController({ profile: "desktop", restView: "city" });
+	ctl.start({ shot: desktop.shot, restView: "city", now: 0 });
+	const red = ctl.redirect({ now: 300, targetPose: poseForView("neighbourhood", "desktop"), targetView: "neighbourhood", durationS: 3.0 });
+	const op = ctl.getState(300);
+	ok(red.redirected === true && op.preRoll === false && op.phase === "redirect", "redirect during pre-roll releases the hold into the redirect without an invalid phase");
 }
 
 report.assertions = assertions;
