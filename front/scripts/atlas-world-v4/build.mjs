@@ -22,6 +22,7 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, wri
 import { dirname, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { gzipSync } from "node:zlib";
+import { transformCityRuntimeLiveTraffic } from "./live-traffic.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const FRONT = resolve(HERE, "../..");
@@ -3396,7 +3397,7 @@ function buildPackageFiles() {
 	// Generated runtime modules.
 	const mainSrc = readRuntime("main.mjs");
 	const locSrc = readRuntime("locations.mjs");
-	const runtimeOut = transformSmoothLoad(transformCityR2Runtime(transformCityRuntime(transformRuntime(mainSrc.toString("utf8")))));
+	const runtimeOut = transformCityRuntimeLiveTraffic(transformSmoothLoad(transformCityR2Runtime(transformCityRuntime(transformRuntime(mainSrc.toString("utf8"))))));
 	const locationsOut = transformLocations(locSrc.toString("utf8"));
 	for (const [rel, code, label] of [["runtime.mjs", runtimeOut, "main.mjs"], ["locations.mjs", locationsOut, "locations.mjs"]]) {
 		// Syntax check is done by node --check in verify step; keep source hashes.
