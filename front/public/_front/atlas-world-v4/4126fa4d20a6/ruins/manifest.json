@@ -1,0 +1,1240 @@
+{
+  "schema": "atlas-ruins-layer/1",
+  "generator": "tools/ruins.mjs",
+  "mode": "city",
+  "landmark": {
+    "id": "tulum-archaeological-zone",
+    "name": "Zona Arqueológica de Tulum",
+    "nameEn": "Tulum Archaeological Zone",
+    "sector": "4_2"
+  },
+  "sector": "4_2",
+  "file": "s_4_2.bin",
+  "url": "ruins/s_4_2.bin",
+  "center": [
+    3015,
+    -2308
+  ],
+  "inputs": {
+    "baseHeightM": {
+      "value": 12,
+      "provenance": "inferred",
+      "note": "Fallback flat plateau height from the published 12 m sea cliff (Wikipedia Tulum). Single base input; when the coast stage's published headland height grid (coast/headland-height.json, atlas-coast-headland-height/1) is present in the preview, the ruins are seated on that grid instead and this value is only the layer datum."
+    },
+    "terrain": {
+      "mode": "seated-on-coast-headland-height",
+      "file": "coast/headland-height.json",
+      "schema": "atlas-coast-headland-height/1",
+      "note": "Geometry is seated on the published coast headland height grid; baseHeightM is only the layer datum/fallback."
+    }
+  },
+  "terrain": {
+    "mode": "seated-on-coast-headland-height",
+    "file": "coast/headland-height.json",
+    "schema": "atlas-coast-headland-height/1",
+    "bounds": [
+      2780,
+      -2620,
+      3240,
+      -1780
+    ],
+    "cellM": 4,
+    "cols": 116,
+    "rows": 211,
+    "sampling": "bilinear in x/z, clamped to bounds; matches the coast terrain mesh",
+    "siteMinY": -1.42,
+    "siteMaxY": 12.85,
+    "structureSeats": [
+      {
+        "id": "el_castillo",
+        "seatY": 9.94
+      },
+      {
+        "id": "templo_dios_descendente",
+        "seatY": 8.88
+      },
+      {
+        "id": "templo_los_frescos",
+        "seatY": 5.71
+      },
+      {
+        "id": "casa_de_las_columnas",
+        "seatY": 6.22
+      },
+      {
+        "id": "gran_palacio",
+        "seatY": 4.89
+      },
+      {
+        "id": "templo_dios_viento",
+        "seatY": 1.85
+      },
+      {
+        "id": "torre_nw",
+        "seatY": 7.06
+      },
+      {
+        "id": "torre_sw",
+        "seatY": 9.98
+      },
+      {
+        "id": "casa_del_cenote",
+        "seatY": 4.79
+      },
+      {
+        "id": "casa_del_noroeste",
+        "seatY": 4.46
+      },
+      {
+        "id": "la_gran_plataforma",
+        "seatY": 3.6
+      },
+      {
+        "id": "casa_de_chultun",
+        "seatY": 5.23
+      },
+      {
+        "id": "conjunto_de_palacios",
+        "seatY": 12.86
+      },
+      {
+        "id": "templo_serie_inicial_1",
+        "seatY": 9.61
+      },
+      {
+        "id": "templo_serie_inicial_2",
+        "seatY": 9.8
+      },
+      {
+        "id": "templo_interior",
+        "seatY": 10.58
+      },
+      {
+        "id": "templo_del_mar",
+        "seatY": 12.1
+      },
+      {
+        "id": "plataforma_entierro_13",
+        "seatY": 6.65
+      },
+      {
+        "id": "plataforma_de_la_danza",
+        "seatY": 8.24
+      },
+      {
+        "id": "plataforma_1",
+        "seatY": 6.3
+      },
+      {
+        "id": "plataforma_2",
+        "seatY": 3.16
+      },
+      {
+        "id": "plataforma_3",
+        "seatY": 3.28
+      },
+      {
+        "id": "plataforma_4",
+        "seatY": 5.12
+      },
+      {
+        "id": "plataforma_5",
+        "seatY": 4.39
+      },
+      {
+        "id": "plataforma_6",
+        "seatY": 7
+      },
+      {
+        "id": "muro_interior_1",
+        "seatY": 9.52
+      },
+      {
+        "id": "muro_interior_2",
+        "seatY": 8.96
+      }
+    ],
+    "surfaceLiftM": 0.12,
+    "note": "Ground, wall, structures and instances follow the published headland height grid; the flat baseHeightM is used only when this file is absent."
+  },
+  "attribution": {
+    "osm": "© OpenStreetMap contributors, ODbL 1.0 (https://www.openstreetmap.org/copyright)",
+    "sources": "See sources[]; footprints mapped from OSM relation 16824245; heights inferred unless marked published"
+  },
+  "source": {
+    "osmRelation": 16824245,
+    "osmUrl": "https://www.openstreetmap.org/relation/16824245",
+    "osmExtractBbox": [
+      -87.4335,
+      20.2125,
+      -87.4245,
+      20.217
+    ],
+    "fetchedAt": "2026-12-23",
+    "license": "ODbL 1.0",
+    "note": "OSM extract via www.openstreetmap.org/api/0.6/map; Overpass mirrors unavailable at fetch time"
+  },
+  "sources": [
+    {
+      "id": "osm_tulum",
+      "title": "OpenStreetMap relation 16824245 \"Zona Arqueológica de Tulum\" and member ways",
+      "url": "https://www.openstreetmap.org/relation/16824245",
+      "license": "ODbL 1.0",
+      "provenance": "mapped",
+      "supports": "structure and wall footprints; cliffs/coastline reference"
+    },
+    {
+      "id": "wiki_tulum",
+      "title": "Wikipedia: Tulum",
+      "url": "https://en.wikipedia.org/wiki/Tulum",
+      "license": "CC BY-SA 4.0",
+      "provenance": "published",
+      "supports": "12 m cliffs; perimeter wall 3-5 m high, 8 m thick, 400 m + 170 m sides; five gateways; NW/SW watchtowers; El Castillo 7.5 m; two-storey Temple of the Frescoes; single-room Temple of the Descending God"
+    },
+    {
+      "id": "inah_tulum",
+      "title": "INAH: Zona Arqueológica de Tulum / Tulum (lugares.inah.gob.mx)",
+      "url": "https://www.inah.gob.mx/zonas/99-zona-arqueologica-de-tulum",
+      "license": "official reference (facts only)",
+      "provenance": "published",
+      "supports": "structure descriptions, room/portico layout, north-side Temple of the Descending God, El Castillo highest base"
+    },
+    {
+      "id": "tulumruinstours",
+      "title": "Tulum Ruins Tours: Inside the Tulum Ruins; Tulum Ruins Map and Site Layout",
+      "url": "https://www.tulumruinstours.com/blog/inside-the-tulum-ruins-structure-guide/",
+      "license": "reference (facts only)",
+      "provenance": "published",
+      "supports": "El Castillo 7.5 m above platform and 12 m cliff; wall 3-5 m thick/high; Temple of the Descending God just north of El Castillo"
+    },
+    {
+      "id": "todotulum",
+      "title": "TodoTulum: Tulum Ruins",
+      "url": "https://www.todotulum.com/maya-ruins/tulum-ruins/",
+      "license": "reference (facts only)",
+      "provenance": "published",
+      "supports": "circular base of Temple of the Wind God; single-room Temple of the Descending God; El Palacio / Casa del Halach Uinic; Casa de las Columnas"
+    },
+    {
+      "id": "assumed_plateau",
+      "title": "Effective terrain height at the headland not yet published by the coast stage",
+      "url": null,
+      "license": null,
+      "provenance": "inferred",
+      "supports": "Fallback flat plateau base height (single input) used only when the coast headland height grid is absent; coast worker headland terrain sample is now published as coast/headland-height.json"
+    },
+    {
+      "id": "coast_headland",
+      "title": "coast/headland-height.json — published Tulum ruins headland height grid (atlas-coast-headland-height/1, produced by tools/coast.mjs city mode)",
+      "url": "coast/headland-height.json",
+      "license": "derived from OSM natural=cliff/bare_rock/scree/beach (ODbL 1.0) and Copernicus DEM GLO-30 (© ESA/Airbus, AWS Open Data)",
+      "provenance": "published",
+      "supports": "terrain heights for seating ruins structures, perimeter wall, lawn/paths and instances on the cliff-top headland"
+    }
+  ],
+  "lod": {
+    "nearM": 800,
+    "farM": null,
+    "maxDistanceM": 9500,
+    "model": "THREE.LOD scene switch at nearM from site centre; far merged mesh beyond"
+  },
+  "draws": {
+    "near": 7,
+    "far": 1,
+    "note": "near = merged static + instanced blocks + columns + palms + seagrapes + chit palms + low trees (7 draws); far = one merged static mesh"
+  },
+  "triangles": {
+    "nearStatic": 24270,
+    "nearInstanced": 121922,
+    "nearTotal": 146192,
+    "farTotal": 4190
+  },
+  "stats": {
+    "nearStaticTriangles": 24270,
+    "farStaticTriangles": 4190,
+    "nearInstances": {
+      "blocks": 6822,
+      "columns": 19,
+      "palms": 93,
+      "seagrapes": 128,
+      "chitPalms": 164,
+      "lowTrees": 68
+    },
+    "nearInstanceTriangles": 121922,
+    "nearTrianglesTotal": 146192,
+    "farTrianglesTotal": 4190,
+    "nearDrawCalls": 7,
+    "farDrawCalls": 1,
+    "prototypeTriangles": {
+      "stoneTris": 12,
+      "columnTris": 56,
+      "palmTris": 138,
+      "seagrapeTris": 100,
+      "chitTris": 40,
+      "lowTreeTris": 100
+    },
+    "vegetationStats": {
+      "palms": 54,
+      "seagrape": 128,
+      "chitPalms": 164,
+      "lowTrees": 68,
+      "attempts": 1153,
+      "placed": 414
+    },
+    "groundDebug": {
+      "lawnTris": 7821,
+      "lawnCulled": 1126,
+      "lawnRefined": 81,
+      "plazaTris": 132,
+      "plazaCulled": 0
+    },
+    "nearVertices": 72810,
+    "farVertices": 12570,
+    "bytes": 1170536,
+    "gzipBytes": 559611,
+    "sector": "4_2",
+    "wallTriangles": {
+      "near": 3364,
+      "far": 846
+    },
+    "wallLengthM": 746.7,
+    "gates": 5,
+    "paths": 27,
+    "palms": 39,
+    "terrainSeating": "coast/headland-height.json",
+    "surfaceLiftM": 0.12
+  },
+  "bytes": {
+    "raw": 1170536,
+    "gzip": 559611
+  },
+  "wall": {
+    "ways": [
+      90210681,
+      1346909429
+    ],
+    "lengthM": 746.7,
+    "params": {
+      "thicknessM": 3.6,
+      "heightM": 3.9,
+      "heightVarianceM": 0.35,
+      "embedM": 0.5,
+      "stoneCourses": 3
+    },
+    "provenance": {
+      "footprint": "mapped",
+      "footprintDetail": "OSM ways 90210681 and 1346909429 (barrier=city_wall); joined at shared vertex; north and west/south landward sides only",
+      "height": "inferred",
+      "heightDetail": "3.6-4.3 m high, 3.1-4.1 m thick; within published 3-5 m range (Wikipedia/Tulum Ruins Tours); Wikipedia also reports 8 m thickness, not used for the wall body",
+      "form": "inferred"
+    },
+    "gates": [
+      {
+        "name": "Entrada (north gateway)",
+        "x": 3063.3,
+        "z": -2510.6,
+        "widthM": 2.4,
+        "provenance": "mapped",
+        "osmNode": 259857526,
+        "source": "OSM node 259857526 barrier=gate name=Entrada",
+        "chainageM": 102.9,
+        "snapDistanceM": 0.01
+      },
+      {
+        "name": "South gateway 1 (Salida)",
+        "x": 2903.8,
+        "z": -2132.7,
+        "widthM": 2.4,
+        "provenance": "mapped",
+        "osmWay": 1051326072,
+        "source": "OSM way 1051326072 barrier=gate; node 10054665236 Salida turnstile",
+        "chainageM": 618.1,
+        "snapDistanceM": 0.04
+      },
+      {
+        "name": "South gateway 2",
+        "x": 2947.6,
+        "z": -2116.2,
+        "widthM": 2.4,
+        "provenance": "mapped",
+        "osmWay": 1051326073,
+        "source": "OSM way 1051326073 barrier=gate",
+        "chainageM": 664.9,
+        "snapDistanceM": 0.02
+      },
+      {
+        "name": "North gateway 2",
+        "x": 3102.6,
+        "z": -2496.6,
+        "widthM": 2.2,
+        "provenance": "inferred",
+        "source": "Wikipedia Tulum: five narrow gateways in the wall, two on the north and south sides and one on the west; inferred position on the north wall",
+        "chainageM": 61.2,
+        "snapDistanceM": 0
+      },
+      {
+        "name": "West gateway",
+        "x": 2940.45,
+        "z": -2373.9,
+        "widthM": 2.2,
+        "provenance": "inferred",
+        "source": "Wikipedia Tulum: five narrow gateways, one on the west; inferred position on the west wall",
+        "chainageM": 331.9,
+        "snapDistanceM": 0.02
+      }
+    ]
+  },
+  "enclosure": {
+    "relation": 16824245,
+    "areaM2": 74637.1,
+    "ringPoints": 36,
+    "lawnRingPoints": 36,
+    "provenance": "mapped perimeter from OSM relation outer members; lawnRing inset 2.2 m inside wall/coastline boundary (inferred)"
+  },
+  "paths": {
+    "count": 27,
+    "lengthM": 1993,
+    "provenance": "mapped OSM footway/steps lines (widths inferred)"
+  },
+  "plazas": [
+    {
+      "x": 3034,
+      "z": -2304,
+      "rx": 12.5,
+      "rz": 18,
+      "rot": -0.22,
+      "provenance": "inferred",
+      "note": "open ceremonial plaza west of El Castillo, inferred from site layout descriptions"
+    },
+    {
+      "x": 2992,
+      "z": -2331,
+      "rx": 11,
+      "rz": 14,
+      "rot": 0.35,
+      "provenance": "inferred",
+      "note": "open ground between Temple of the Frescoes, House of the Columns and Gran Palacio, inferred from site layout descriptions"
+    }
+  ],
+  "palms": {
+    "count": 39,
+    "provenance": "inferred placement inside enclosure"
+  },
+  "siteDetail": {
+    "note": "Generic site-detail parameters read by tools/ruins.mjs (no site coordinates here; structure/path/wall geometry comes from the mapped fields above).",
+    "masonry": {
+      "blockScale": 1,
+      "erosion": 0.24,
+      "rubblePerM": 0.52,
+      "rubbleMin": 16,
+      "rubbleMax": 78
+    },
+    "ground": {
+      "bedrockOutcropCount": 24,
+      "bedrockMinRM": 1,
+      "bedrockMaxRM": 3.8,
+      "sandNearStructureM": 2.4,
+      "sandNearPathM": 2,
+      "mottleScale": 1,
+      "surfaceLiftM": 0.12,
+      "lawnMinY": 2,
+      "lawnSagLiftM": 0.85,
+      "lawnSagSplitM": 0.88
+    },
+    "vegetation": {
+      "seed": "site-vegetation/1",
+      "palmsExtra": 54,
+      "seagrape": 128,
+      "chitPalms": 164,
+      "lowTrees": 68,
+      "clusterShare": 0.62,
+      "clearStructureM": 2.3,
+      "clearPathM": 1.5,
+      "clearWallM": 2.6
+    }
+  },
+  "structures": [
+    {
+      "id": "el_castillo",
+      "name": "El Castillo",
+      "osmWay": 160485979,
+      "form": "stepped_temple",
+      "footprint": "mapped",
+      "height": "published",
+      "formProvenance": "inferred from reference photos and published descriptions: broad three-tier stepped platform on the cliff edge facing the sea, wide central west (landward) staircase with balustrades, two-chamber temple with three west doorways separated by carved serpent columns, flanking lower wings on the top platform",
+      "heightM": 7.5,
+      "seatY": 9.94,
+      "trianglesNear": 1392,
+      "trianglesFar": 220,
+      "sources": [
+        "osm_tulum",
+        "wiki_tulum",
+        "inah_tulum",
+        "tulumruinstours",
+        "todotulum"
+      ],
+      "provenance": {
+        "footprint": "mapped",
+        "footprintDetail": "OSM way 160485979 south lobe; OSM way 160485979 maps the El Castillo complex as one polygon; split at z=-2305.2 into south main pyramid and north attached platform (split inferred from INAH/Wikipedia/Tulum Ruins Tours placing the Temple of the Descending God immediately north of El Castillo).",
+        "height": "published",
+        "heightDetail": "7.5 m above plateau (published: Wikipedia Tulum; INAH/tour descriptions); internal tier/temple split and 3-tier platform heights inferred so the modelled crest is 7.5 m",
+        "form": "inferred from reference photos and published descriptions: broad three-tier stepped platform on the cliff edge facing the sea, wide central west (landward) staircase with balustrades, two-chamber temple with three west doorways separated by carved serpent columns, flanking lower wings on the top platform"
+      }
+    },
+    {
+      "id": "templo_dios_descendente",
+      "name": "Templo del Dios Descendente",
+      "osmWay": 160485979,
+      "form": "stepped_temple",
+      "footprint": "mapped",
+      "height": "inferred",
+      "formProvenance": "inferred from published descriptions and photos: small single-door temple on a two-tier platform, outward-leaning (battered) walls, doorway with Descending God niche relief, broken roof comb",
+      "heightM": 5,
+      "seatY": 8.88,
+      "trianglesNear": 778,
+      "trianglesFar": 111,
+      "sources": [
+        "osm_tulum",
+        "wiki_tulum",
+        "inah_tulum",
+        "tulumruinstours",
+        "todotulum"
+      ],
+      "provenance": {
+        "footprint": "mapped",
+        "footprintDetail": "north lobe of OSM way 160485979; OSM way 160485979 maps the El Castillo complex as one polygon; split at z=-2305.2 into south main pyramid and north attached platform (split inferred from INAH/Wikipedia/Tulum Ruins Tours placing the Temple of the Descending God immediately north of El Castillo).",
+        "height": "inferred",
+        "heightDetail": "platform + single-room temple + broken roof comb; no published metric height found",
+        "form": "inferred from published descriptions and photos: small single-door temple on a two-tier platform, outward-leaning (battered) walls, doorway with Descending God niche relief, broken roof comb"
+      }
+    },
+    {
+      "id": "templo_los_frescos",
+      "name": "Templo de los Frescos",
+      "osmWay": 160485995,
+      "form": "two_storey_temple",
+      "footprint": "mapped",
+      "height": "inferred",
+      "formProvenance": "inferred from published descriptions and photos: low platform, two-storey stepped silhouette (set-back upper storey), three lower doorways, inset sculpted corner masks at both storeys, roof comb",
+      "heightM": 5.29,
+      "seatY": 5.71,
+      "trianglesNear": 598,
+      "trianglesFar": 80,
+      "sources": [
+        "osm_tulum",
+        "wiki_tulum",
+        "inah_tulum",
+        "todotulum"
+      ],
+      "provenance": {
+        "footprint": "mapped",
+        "footprintDetail": "OSM way 160485995 polygon",
+        "height": "inferred",
+        "heightDetail": "two-storey building (published); total height ~5 m inferred from storey descriptions; no published metric height found",
+        "form": "inferred from published descriptions and photos: low platform, two-storey stepped silhouette (set-back upper storey), three lower doorways, inset sculpted corner masks at both storeys, roof comb"
+      }
+    },
+    {
+      "id": "casa_de_las_columnas",
+      "name": "Casa de las Columnas",
+      "osmWay": 160485975,
+      "form": "palace",
+      "footprint": "mapped",
+      "height": "inferred",
+      "formProvenance": "inferred",
+      "heightM": 3.92,
+      "seatY": 6.22,
+      "trianglesNear": 282,
+      "trianglesFar": 44,
+      "sources": [
+        "osm_tulum",
+        "inah_tulum",
+        "tulumruinstours",
+        "todotulum"
+      ],
+      "provenance": {
+        "footprint": "mapped",
+        "footprintDetail": "OSM way 160485975 polygon (large palace base); INAH describes an L-shaped base and two rooms plus two attached west",
+        "height": "inferred",
+        "heightDetail": "palace platform ~1.4 m + walls ~2.3 m inferred from published palace description; no published metric height found",
+        "form": "inferred"
+      }
+    },
+    {
+      "id": "gran_palacio",
+      "name": "Gran Palacio / Casa del Halach Uinic",
+      "osmWay": 160485983,
+      "form": "palace",
+      "footprint": "mapped",
+      "height": "inferred",
+      "formProvenance": "inferred",
+      "heightM": 4.44,
+      "seatY": 4.89,
+      "trianglesNear": 272,
+      "trianglesFar": 44,
+      "sources": [
+        "osm_tulum",
+        "inah_tulum",
+        "tulumruinstours",
+        "todotulum"
+      ],
+      "provenance": {
+        "footprint": "mapped",
+        "footprintDetail": "OSM way 160485983 labelled \"Gran Palacio\"; INAH and TodoTulum associate El Palacio with the Casa del Halach Uinic (Gran Señor), with south access portico and lateral room",
+        "height": "inferred",
+        "heightDetail": "platform ~1.8 m + walls ~2.4 m inferred; no published metric height found",
+        "form": "inferred",
+        "identity": "OSM name Gran Palacio; identified with the House of the Halach Uinic / El Palacio in INAH and tour descriptions (association inferred)"
+      }
+    },
+    {
+      "id": "templo_dios_viento",
+      "name": "Templo del Dios del Viento",
+      "osmWay": 160485996,
+      "form": "wind_temple",
+      "footprint": "mapped",
+      "height": "inferred",
+      "formProvenance": "inferred",
+      "heightM": 5.1,
+      "seatY": 1.85,
+      "trianglesNear": 448,
+      "trianglesFar": 92,
+      "sources": [
+        "osm_tulum",
+        "inah_tulum",
+        "todotulum"
+      ],
+      "provenance": {
+        "footprint": "mapped",
+        "footprintDetail": "OSM way 160485996 polygon",
+        "height": "inferred",
+        "heightDetail": "circular tiered base ~2.8 m + temple ~1.8 m inferred from descriptions; no published metric height found",
+        "form": "inferred",
+        "formDetail": "OSM way description and TodoTulum: built on a circular platform; circular base inferred"
+      }
+    },
+    {
+      "id": "torre_nw",
+      "name": "Torre de Viagía (NW watchtower)",
+      "osmWay": 160486001,
+      "form": "watchtower",
+      "footprint": "mapped",
+      "height": "inferred",
+      "formProvenance": "inferred",
+      "heightM": 5.1,
+      "seatY": 7.06,
+      "trianglesNear": 232,
+      "trianglesFar": 54,
+      "sources": [
+        "osm_tulum",
+        "wiki_tulum",
+        "todotulum"
+      ],
+      "provenance": {
+        "footprint": "mapped",
+        "footprintDetail": "OSM way 160486001 polygon at the NW corner of the perimeter wall",
+        "height": "inferred",
+        "heightDetail": "tower temple ~4.7-5.1 m inferred to sit at NW wall corner; no published metric height found",
+        "form": "inferred"
+      }
+    },
+    {
+      "id": "torre_sw",
+      "name": "Torre de Viagía (SW watchtower)",
+      "osmWay": 160486003,
+      "form": "watchtower",
+      "footprint": "mapped",
+      "height": "inferred",
+      "formProvenance": "inferred",
+      "heightM": 5.1,
+      "seatY": 9.98,
+      "trianglesNear": 230,
+      "trianglesFar": 54,
+      "sources": [
+        "osm_tulum",
+        "wiki_tulum",
+        "todotulum"
+      ],
+      "provenance": {
+        "footprint": "mapped",
+        "footprintDetail": "OSM way 160486003 polygon at the SW corner of the perimeter wall",
+        "height": "inferred",
+        "heightDetail": "tower temple ~4.7-5.1 m inferred to sit at SW wall corner; no published metric height found",
+        "form": "inferred"
+      }
+    },
+    {
+      "id": "casa_del_cenote",
+      "name": "Casa del Cenote",
+      "osmWay": 160485978,
+      "form": "house",
+      "footprint": "mapped",
+      "height": "inferred",
+      "formProvenance": "inferred",
+      "heightM": 3.18,
+      "seatY": 4.79,
+      "trianglesNear": 168,
+      "trianglesFar": 44,
+      "sources": [
+        "osm_tulum",
+        "inah_tulum",
+        "todotulum"
+      ],
+      "provenance": {
+        "footprint": "mapped",
+        "footprintDetail": "OSM way 160485978 polygon",
+        "height": "inferred",
+        "heightDetail": "low platform + single-storey rooms inferred; no published metric height found",
+        "form": "inferred"
+      }
+    },
+    {
+      "id": "casa_del_noroeste",
+      "name": "Casa del Noroeste",
+      "osmWay": 160485989,
+      "form": "house",
+      "footprint": "mapped",
+      "height": "inferred",
+      "formProvenance": "inferred",
+      "heightM": 3.38,
+      "seatY": 4.46,
+      "trianglesNear": 193,
+      "trianglesFar": 44,
+      "sources": [
+        "osm_tulum"
+      ],
+      "provenance": {
+        "footprint": "mapped",
+        "footprintDetail": "OSM way 160485989 polygon",
+        "height": "inferred",
+        "heightDetail": "low platform + walls inferred; no published metric height found",
+        "form": "inferred"
+      }
+    },
+    {
+      "id": "la_gran_plataforma",
+      "name": "La Gran Plataforma",
+      "osmWay": 160485990,
+      "form": "platform",
+      "footprint": "mapped",
+      "height": "inferred",
+      "formProvenance": "inferred",
+      "heightM": 1.8,
+      "seatY": 3.6,
+      "trianglesNear": 162,
+      "trianglesFar": 18,
+      "sources": [
+        "osm_tulum"
+      ],
+      "provenance": {
+        "footprint": "mapped",
+        "footprintDetail": "OSM way 160485990 polygon",
+        "height": "inferred",
+        "heightDetail": "low platform ~1.8 m inferred; no published metric height found",
+        "form": "inferred"
+      }
+    },
+    {
+      "id": "casa_de_chultun",
+      "name": "Casa de Chultún",
+      "osmWay": 1051346972,
+      "form": "house",
+      "footprint": "mapped",
+      "height": "inferred",
+      "formProvenance": "inferred",
+      "heightM": 3.68,
+      "seatY": 5.23,
+      "trianglesNear": 233,
+      "trianglesFar": 44,
+      "sources": [
+        "osm_tulum",
+        "inah_tulum"
+      ],
+      "provenance": {
+        "footprint": "mapped",
+        "footprintDetail": "OSM way 1051346972 polygon",
+        "height": "inferred",
+        "heightDetail": "palace-type residence on platform; heights inferred from INAH description; no published metric height found",
+        "form": "inferred"
+      }
+    },
+    {
+      "id": "conjunto_de_palacios",
+      "name": "Conjunto de Palacios",
+      "osmWay": 1051346974,
+      "form": "house",
+      "footprint": "mapped",
+      "height": "inferred",
+      "formProvenance": "inferred",
+      "heightM": 3.58,
+      "seatY": 12.86,
+      "trianglesNear": 260,
+      "trianglesFar": 69,
+      "sources": [
+        "osm_tulum"
+      ],
+      "provenance": {
+        "footprint": "mapped",
+        "footprintDetail": "OSM way 1051346974 polygon",
+        "height": "inferred",
+        "heightDetail": "palace group; heights inferred; no published metric height found",
+        "form": "inferred"
+      }
+    },
+    {
+      "id": "templo_serie_inicial_1",
+      "name": "Templo de la Serie Inicial (1)",
+      "osmWay": 1051346975,
+      "form": "small_temple",
+      "footprint": "mapped",
+      "height": "inferred",
+      "formProvenance": "inferred",
+      "heightM": 3.47,
+      "seatY": 9.61,
+      "trianglesNear": 296,
+      "trianglesFar": 69,
+      "sources": [
+        "osm_tulum",
+        "inah_tulum"
+      ],
+      "provenance": {
+        "footprint": "mapped",
+        "footprintDetail": "OSM way 1051346975 polygon",
+        "height": "inferred",
+        "heightDetail": "small platform temple inferred; no published metric height found",
+        "form": "inferred"
+      }
+    },
+    {
+      "id": "templo_serie_inicial_2",
+      "name": "Templo de la Serie Inicial (2)",
+      "osmWay": 1051346976,
+      "form": "small_temple",
+      "footprint": "mapped",
+      "height": "inferred",
+      "formProvenance": "inferred",
+      "heightM": 3.37,
+      "seatY": 9.8,
+      "trianglesNear": 290,
+      "trianglesFar": 62,
+      "sources": [
+        "osm_tulum",
+        "inah_tulum"
+      ],
+      "provenance": {
+        "footprint": "mapped",
+        "footprintDetail": "OSM way 1051346976 polygon",
+        "height": "inferred",
+        "heightDetail": "small platform temple inferred; no published metric height found",
+        "form": "inferred"
+      }
+    },
+    {
+      "id": "templo_interior",
+      "name": "Templo (OSM 1051346977)",
+      "osmWay": 1051346977,
+      "form": "small_temple",
+      "footprint": "mapped",
+      "height": "inferred",
+      "formProvenance": "inferred",
+      "heightM": 3.92,
+      "seatY": 10.58,
+      "trianglesNear": 568,
+      "trianglesFar": 90,
+      "sources": [
+        "osm_tulum"
+      ],
+      "provenance": {
+        "footprint": "mapped",
+        "footprintDetail": "OSM way 1051346977 polygon",
+        "height": "inferred",
+        "heightDetail": "platform with small temple inferred; no published metric height found",
+        "form": "inferred"
+      }
+    },
+    {
+      "id": "templo_del_mar",
+      "name": "Templo del Mar",
+      "osmWay": 160485994,
+      "form": "small_temple",
+      "footprint": "mapped",
+      "height": "inferred",
+      "formProvenance": "inferred",
+      "heightM": 2.87,
+      "seatY": 12.1,
+      "trianglesNear": 208,
+      "trianglesFar": 62,
+      "sources": [
+        "osm_tulum"
+      ],
+      "provenance": {
+        "footprint": "mapped",
+        "footprintDetail": "OSM way 160485994 polygon",
+        "height": "inferred",
+        "heightDetail": "small platform temple inferred; no published metric height found",
+        "form": "inferred"
+      }
+    },
+    {
+      "id": "plataforma_entierro_13",
+      "name": "Plataforma de Entierro 13",
+      "osmWay": 160485984,
+      "form": "platform",
+      "footprint": "mapped",
+      "height": "inferred",
+      "formProvenance": "inferred",
+      "heightM": 1.3,
+      "seatY": 6.65,
+      "trianglesNear": 116,
+      "trianglesFar": 18,
+      "sources": [
+        "osm_tulum"
+      ],
+      "provenance": {
+        "footprint": "mapped",
+        "footprintDetail": "OSM way 160485984 polygon",
+        "height": "inferred",
+        "heightDetail": "low platform ~1.3 m inferred; no published metric height found",
+        "form": "inferred"
+      }
+    },
+    {
+      "id": "plataforma_de_la_danza",
+      "name": "Plataforma de la Danza",
+      "osmWay": 160485987,
+      "form": "platform",
+      "footprint": "mapped",
+      "height": "inferred",
+      "formProvenance": "inferred",
+      "heightM": 1.5,
+      "seatY": 8.24,
+      "trianglesNear": 130,
+      "trianglesFar": 18,
+      "sources": [
+        "osm_tulum",
+        "inah_tulum"
+      ],
+      "provenance": {
+        "footprint": "mapped",
+        "footprintDetail": "OSM way 160485987 polygon",
+        "height": "inferred",
+        "heightDetail": "low platform ~1.5 m inferred; no published metric height found",
+        "form": "inferred"
+      }
+    },
+    {
+      "id": "plataforma_1",
+      "name": "Plataforma (OSM 160485982)",
+      "osmWay": 160485982,
+      "form": "platform",
+      "footprint": "mapped",
+      "height": "inferred",
+      "formProvenance": "inferred",
+      "heightM": 1,
+      "seatY": 6.3,
+      "trianglesNear": 74,
+      "trianglesFar": 28,
+      "sources": [
+        "osm_tulum"
+      ],
+      "provenance": {
+        "footprint": "mapped",
+        "footprintDetail": "OSM way 160485982 polygon",
+        "height": "inferred",
+        "heightDetail": "low platform ~1.0 m inferred; no published metric height found",
+        "form": "inferred"
+      }
+    },
+    {
+      "id": "plataforma_2",
+      "name": "Plataforma (OSM 1051346978)",
+      "osmWay": 1051346978,
+      "form": "platform",
+      "footprint": "mapped",
+      "height": "inferred",
+      "formProvenance": "inferred",
+      "heightM": 1.1,
+      "seatY": 3.16,
+      "trianglesNear": 94,
+      "trianglesFar": 18,
+      "sources": [
+        "osm_tulum"
+      ],
+      "provenance": {
+        "footprint": "mapped",
+        "footprintDetail": "OSM way 1051346978 polygon",
+        "height": "inferred",
+        "heightDetail": "low platform ~1.1 m inferred; no published metric height found",
+        "form": "inferred"
+      }
+    },
+    {
+      "id": "plataforma_3",
+      "name": "Plataforma (OSM 1051346979)",
+      "osmWay": 1051346979,
+      "form": "platform",
+      "footprint": "mapped",
+      "height": "inferred",
+      "formProvenance": "inferred",
+      "heightM": 1.1,
+      "seatY": 3.28,
+      "trianglesNear": 94,
+      "trianglesFar": 18,
+      "sources": [
+        "osm_tulum"
+      ],
+      "provenance": {
+        "footprint": "mapped",
+        "footprintDetail": "OSM way 1051346979 polygon",
+        "height": "inferred",
+        "heightDetail": "low platform ~1.1 m inferred; no published metric height found",
+        "form": "inferred"
+      }
+    },
+    {
+      "id": "plataforma_4",
+      "name": "Plataforma (OSM 1051346980)",
+      "osmWay": 1051346980,
+      "form": "platform",
+      "footprint": "mapped",
+      "height": "inferred",
+      "formProvenance": "inferred",
+      "heightM": 1.2,
+      "seatY": 5.12,
+      "trianglesNear": 115,
+      "trianglesFar": 28,
+      "sources": [
+        "osm_tulum"
+      ],
+      "provenance": {
+        "footprint": "mapped",
+        "footprintDetail": "OSM way 1051346980 polygon",
+        "height": "inferred",
+        "heightDetail": "low platform ~1.2 m inferred; no published metric height found",
+        "form": "inferred"
+      }
+    },
+    {
+      "id": "plataforma_5",
+      "name": "Plataforma (OSM 1051346981)",
+      "osmWay": 1051346981,
+      "form": "platform",
+      "footprint": "mapped",
+      "height": "inferred",
+      "formProvenance": "inferred",
+      "heightM": 1.1,
+      "seatY": 4.39,
+      "trianglesNear": 90,
+      "trianglesFar": 18,
+      "sources": [
+        "osm_tulum"
+      ],
+      "provenance": {
+        "footprint": "mapped",
+        "footprintDetail": "OSM way 1051346981 polygon",
+        "height": "inferred",
+        "heightDetail": "low platform ~1.1 m inferred; no published metric height found",
+        "form": "inferred"
+      }
+    },
+    {
+      "id": "plataforma_6",
+      "name": "Plataforma (OSM 1051346982)",
+      "osmWay": 1051346982,
+      "form": "platform",
+      "footprint": "mapped",
+      "height": "inferred",
+      "formProvenance": "inferred",
+      "heightM": 1,
+      "seatY": 7,
+      "trianglesNear": 86,
+      "trianglesFar": 18,
+      "sources": [
+        "osm_tulum"
+      ],
+      "provenance": {
+        "footprint": "mapped",
+        "footprintDetail": "OSM way 1051346982 polygon",
+        "height": "inferred",
+        "heightDetail": "low platform ~1.0 m inferred; no published metric height found",
+        "form": "inferred"
+      }
+    },
+    {
+      "id": "muro_interior_1",
+      "name": "Muro interior (OSM 160486009)",
+      "osmWay": 160486009,
+      "form": "wall_ruin",
+      "footprint": "mapped",
+      "height": "inferred",
+      "formProvenance": "inferred",
+      "heightM": 1.6,
+      "seatY": 9.52,
+      "trianglesNear": 244,
+      "trianglesFar": 76,
+      "sources": [
+        "osm_tulum"
+      ],
+      "provenance": {
+        "footprint": "mapped",
+        "footprintDetail": "OSM way 160486009 barrier=city_wall line",
+        "height": "inferred",
+        "heightDetail": "low ruined retaining wall inferred; no published metric height",
+        "form": "inferred"
+      }
+    },
+    {
+      "id": "muro_interior_2",
+      "name": "Muro interior (OSM 160486007)",
+      "osmWay": 160486007,
+      "form": "wall_ruin",
+      "footprint": "mapped",
+      "height": "inferred",
+      "formProvenance": "inferred",
+      "heightM": 1.4,
+      "seatY": 8.96,
+      "trianglesNear": 34,
+      "trianglesFar": 16,
+      "sources": [
+        "osm_tulum"
+      ],
+      "provenance": {
+        "footprint": "mapped",
+        "footprintDetail": "OSM way 160486007 barrier=city_wall line",
+        "height": "inferred",
+        "heightDetail": "low ruined retaining wall inferred; no published metric height",
+        "form": "inferred"
+      }
+    }
+  ],
+  "exclusion": {
+    "active": true,
+    "regions": [
+      {
+        "id": "cenote-opening:gran-cenote",
+        "name": "Grand Cenote",
+        "precinctPoints": 13,
+        "footprintIds": 0
+      },
+      {
+        "id": "cenote-opening:cenote-calavera",
+        "name": "Cenote Calavera",
+        "precinctPoints": 8,
+        "footprintIds": 0
+      },
+      {
+        "id": "cenote-opening:cenote-cristal",
+        "name": "Cenote Cristal",
+        "precinctPoints": 60,
+        "footprintIds": 0
+      },
+      {
+        "id": "cenote-opening:cenote-escondido",
+        "name": "Cenote Escondido",
+        "precinctPoints": 16,
+        "footprintIds": 0
+      },
+      {
+        "id": "cenote-opening:cenote-mayan-blue",
+        "name": "Cenote Mayan Blue",
+        "precinctPoints": 23,
+        "footprintIds": 0
+      },
+      {
+        "id": "cenote-opening:cenote-vesica",
+        "name": "Cenote VESICA",
+        "precinctPoints": 26,
+        "footprintIds": 0
+      },
+      {
+        "id": "cenote-opening:cenote-sinkhole-1349755162",
+        "name": "cenote-sinkhole-1349755162",
+        "precinctPoints": 17,
+        "footprintIds": 0
+      },
+      {
+        "id": "cenote-opening:cenote-sinkhole-1349755163",
+        "name": "cenote-sinkhole-1349755163",
+        "precinctPoints": 9,
+        "footprintIds": 0
+      },
+      {
+        "id": "cenote-opening:cenote-aldea-zama",
+        "name": "Cenote Aldea Zama",
+        "precinctPoints": 16,
+        "footprintIds": 0
+      },
+      {
+        "id": "cenote-opening:cenote-tuuch",
+        "name": "Cenote Tuuch",
+        "precinctPoints": 16,
+        "footprintIds": 0
+      },
+      {
+        "id": "cenote-opening:cenote-dzonot-wayak",
+        "name": "Dzonot Wayak Cenote",
+        "precinctPoints": 16,
+        "footprintIds": 0
+      },
+      {
+        "id": "cenote-opening:cenote-kalimba",
+        "name": "Cenote Kalimba",
+        "precinctPoints": 16,
+        "footprintIds": 0
+      },
+      {
+        "id": "cenote-opening:cenote-sistema-ox-bel-ha",
+        "name": "Sistema Ox Bel Ha",
+        "precinctPoints": 16,
+        "footprintIds": 0
+      },
+      {
+        "id": "cenote-opening:cenote-mayas-two",
+        "name": "Cenote Maya's Two",
+        "precinctPoints": 12,
+        "footprintIds": 0
+      },
+      {
+        "id": "cenote-opening:cenote-sunhole",
+        "name": "Cenote Sunhole",
+        "precinctPoints": 12,
+        "footprintIds": 0
+      },
+      {
+        "id": "cenote-opening:cenote-of-the-sun",
+        "name": "Cenote of the Sun",
+        "precinctPoints": 12,
+        "footprintIds": 0
+      },
+      {
+        "id": "cenote-opening:lost-cenote",
+        "name": "Lost Cenote",
+        "precinctPoints": 12,
+        "footprintIds": 0
+      },
+      {
+        "id": "cenote-opening:cenote-unnamed-water-1051357001",
+        "name": "Cenote",
+        "precinctPoints": 14,
+        "footprintIds": 0
+      },
+      {
+        "id": "tulum-ruins-precinct",
+        "name": "Zona Arqueológica de Tulum precinct",
+        "precinctPoints": 36,
+        "footprintIds": 26
+      }
+    ],
+    "source": "shared tools/coverage.mjs exclusion read from city/<name>.json (landmark replaces footprints); generic stages skip excluded buildings/items and the runtime base-mesh suppression in this layer drops base tile geometry inside the precinct",
+    "baseSuppression": {
+      "timing": "runtime, when the sector group is handed to the sector hook (ruins layer attach), for sectors whose bounds meet the precinct",
+      "buildings": "indexed buildings:/roads: triangles removed by triangle centroid inside the precinct",
+      "trees": "trees: instance matrices zeroed in place (no array compaction); matching state.bakedTrees entries removed; already-zeroed runtime-hidden instances found through bakedTrees",
+      "forest": "forest: instance arrays compacted and counts reduced; state.forestChunks and state.forestStats updated",
+      "denseTrees": "sec.dense near-detail tree records compacted in a microtask and state.crownVersion bumped so runtime near-detail pools drop them",
+      "roofs": "roofs stage RFS3 kit removeConflicts drops base roofBatch instances inside the precinct (buildingsExcluded 26, kitInstancesExcluded 121)",
+      "stats": "layer state.stats.baseSuppressed { meshes, buildingTris, trees, forest, denseTrees }"
+    }
+  },
+  "modelNote": "Hand-modelled representation from OSM footprints and published descriptions; not a survey. Heights are inferred unless marked published."
+}
