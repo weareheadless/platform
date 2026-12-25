@@ -4,7 +4,11 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 
 import { requireAccess } from "@/lib/auth";
-import { decidePlanItem, type CrawlseoPlanDecision } from "@/lib/crawlseo";
+import {
+  decidePlanItem,
+  type CrawlseoPlanDecision,
+  type CrawlseoPlanDecisionTarget,
+} from "@/lib/crawlseo";
 import { readCrawlseoRefs } from "@/lib/crawlseo-refs";
 import { db } from "@/lib/db";
 
@@ -19,13 +23,15 @@ async function planSiteRef(database: Awaited<ReturnType<typeof db>>, customerId:
 }
 
 /**
- * Accept or dismiss one plan item from the SEO tab. CrawlSEO owns the item and
- * records the decision; the platform only carries the owner's choice back and
- * refreshes the page. Accepting records the decision only and creates no task.
+ * Approve or dismiss ("Not this") one plan task from the SEO tab. CrawlSEO owns
+ * the task, records the decision and creates the work through its existing
+ * dispatch (site agent task, editorial brief or owner question); nothing
+ * publishes until the owner confirms the prepared change. The platform only
+ * carries the owner's choice back and refreshes the page.
  */
 export async function decidePlanItemAction(
   customerId: string,
-  itemId: string,
+  target: string | CrawlseoPlanDecisionTarget,
   decision: CrawlseoPlanDecision,
   _formData?: FormData,
 ): Promise<void> {
@@ -37,7 +43,7 @@ export async function decidePlanItemAction(
   const decidedBy = session.name?.trim() || session.email?.trim() || session.sub;
   let failed = false;
   try {
-    await decidePlanItem(siteRef, itemId, decision, decidedBy);
+    await decidePlanItem(siteRef, target, decision, decidedBy);
   } catch (error) {
     failed = true;
     console.error("[seo-plan] decision failed", error instanceof Error ? error.message : error);

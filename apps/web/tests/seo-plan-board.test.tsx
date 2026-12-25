@@ -6,8 +6,6 @@ const mocks = vi.hoisted(() => ({
   access: vi.fn(),
   readBindings: vi.fn(),
   readPlanBoard: vi.fn(),
-  listOpportunities: vi.fn(),
-  readBrief: vi.fn(),
   decidePlanItem: vi.fn(),
   revalidatePath: vi.fn(),
   redirect: vi.fn(),
@@ -34,8 +32,6 @@ vi.mock("@/lib/crawlseo", () => {
     CrawlSeoNotConfigured,
     CrawlSeoHttpError,
     readPlanBoard: mocks.readPlanBoard,
-    listOpportunities: mocks.listOpportunities,
-    readBrief: mocks.readBrief,
     decidePlanItem: mocks.decidePlanItem,
   };
 });
@@ -50,13 +46,12 @@ vi.mock("@/components/action-button", () => ({
     </form>
   ),
 }));
-vi.mock("@/components/seo-preview", () => ({ SeoPreview: () => null }));
-vi.mock("@/components/seo-board", () => ({ SeoRow: ({ row }: { row: { title: string } }) => <div>{row.title}</div> }));
 
 import { SeoPlanBoard } from "@/components/seo-plan-board";
 import type {
   CrawlseoPlanBoardCard,
-  CrawlseoPlanBoardItem,
+  CrawlseoPlanBoardTask,
+  CrawlseoPlanCardView,
   CrawlseoPlanItemView,
 } from "@/lib/crawlseo";
 import SeoPage from "@/app/c/[customerId]/seo/page";
@@ -91,36 +86,67 @@ function item({ key, ...overrides }: Record<string, unknown> & { key: string }):
   } as CrawlseoPlanItemView;
 }
 
-function entry(itemValue: CrawlseoPlanItemView): CrawlseoPlanBoardItem {
+function evidenceCard(id: string, overrides: Partial<CrawlseoPlanCardView> = {}): CrawlseoPlanCardView {
   return {
-    item: itemValue,
+    id,
+    title: "Rewrite the opening",
+    summary: "The page answers the wrong query.",
+    type: "O3_content_gap",
+    status: "detected",
+    placement: "job",
+    state: "attached",
+    jobSlug: "first",
+    segment: "alpha",
+    targetUrl: "https://example.test/a",
+    targetPath: "/a",
+    actionKind: "update",
     step: "ranks",
-    actionType: "improve_ranking",
-    ownerAction: "Improve the page so it ranks for the searches this job is about.",
-    ownerDoneWhen: "None of these pages are left as ranking problems",
-    ownerMeasureLabel: "Pages not ranking yet",
-    doneCheckPlain: "Done when none of these pages are left as ranking problems. Now: 2; when added: 2.",
-    doneCheck: {
-      measure: itemValue.measure,
-      measureLabel: itemValue.measureLabel,
-      doneWhen: itemValue.doneWhen,
-      currentValue: itemValue.currentValue,
-      baseline: itemValue.baseline,
-      passes: false,
-    },
-    open: true,
+    question: null,
+    duplicateOf: null,
+    mergedCardIds: [],
+    flags: [],
+    expiresAt: null,
+    reasons: [],
+    ...overrides,
   };
 }
 
-function card(key: string, title: string, itemValue: CrawlseoPlanItemView, extra: Record<string, unknown> = {}): CrawlseoPlanBoardCard {
-  const step = {
-    key: "ranks",
-    title: "Ranks in search",
+function taskFor(itemValue: CrawlseoPlanItemView, overrides: Partial<CrawlseoPlanBoardTask> = {}): CrawlseoPlanBoardTask {
+  return {
+    key: itemValue.key,
+    cardKey: `job:${itemValue.jobSlug ?? "first"}`,
+    planItemId: itemValue.id,
+    item: itemValue,
+    jobSlug: itemValue.jobSlug,
+    segment: itemValue.segment,
+    step: "ranks",
+    stepTitle: "Ranks",
     actionType: "improve_ranking",
+    lane: "editorial",
+    state: "proposed",
+    stateLabel: "Proposed",
+    title: "Improve the page so it ranks",
+    action: "The page is not ranking for the searches this job is about yet.",
+    who: "an editorial brief updates the page; you confirm it before it goes live.",
+    doneWhen: "The pages rank for the searches this job is about (checked in Search Console). 2 left.",
+    progress: null,
+    question: null,
+    evidence: [],
+    pages: itemValue.pages,
     ownerAction: "Improve the page so it ranks for the searches this job is about.",
+    ownerDoneWhen: "The pages rank for the searches this job is about",
+    ownerMeasureLabel: "Not-ranking pages",
+    doneCheckPlain: "Done when the pages rank. 2 left.",
+    doneCheck: null,
     open: true,
-    items: [entry(itemValue)],
+    opportunityOnly: false,
+    opportunityIds: [],
+    ...overrides,
   };
+}
+
+function card(key: string, title: string, itemValue: CrawlseoPlanItemView, extra: Partial<CrawlseoPlanBoardCard> = {}): CrawlseoPlanBoardCard {
+  const task = taskFor(itemValue);
   return {
     key,
     kind: "job",
@@ -132,32 +158,64 @@ function card(key: string, title: string, itemValue: CrawlseoPlanItemView, extra
     segmentName: "Alpha buyers",
     role: "offer",
     targetUrl: "/a",
+    hubTitle: "A page",
+    hubPath: "/a",
     newPage: false,
     pagePaths: ["/a"],
-    steps: [step],
-    activeStep: step,
-    otherSteps: [],
+    steps: [],
+    activeStep: null,
+    task,
+    progress: [
+      { key: "findable", title: "Can be found", state: "done" },
+      { key: "exists", title: "Has a page", state: "done" },
+      { key: "right_audience", title: "Right audience", state: "done" },
+      { key: "leads_to_offer", title: "Leads to contact", state: "done" },
+      { key: "ranks", title: "Ranks", state: "current" },
+    ],
     open: true,
     status: "open",
     items: [itemValue],
-    opportunities: [],
     thisMonth: false,
     thisMonthWhy: null,
     ...extra,
-  } as CrawlseoPlanBoardCard;
+  };
 }
 
 function fixtureBoard(overrides: Partial<Board> = {}): Board {
-  const first = card("job:first", "First job title", item({ key: "not_ranking:job:first" }), {
+  const firstItem = item({
+    key: "unlinked_product:job:first",
+    hole: "unlinked_product",
+    pages: [
+      { url: "https://example.test/amares", path: "/amares", title: "Amares", pageType: "product", job: "first", reason: "not linked from your A page" },
+      { url: "https://example.test/duna", path: "/duna", title: "Duna", pageType: "product", job: "first", reason: "not linked from your A page" },
+    ],
+  });
+  const firstTask = taskFor(firstItem, {
+    step: "findable",
+    stepTitle: "Can be found",
+    actionType: "make_findable",
+    lane: "site_agent",
+    title: "Link two listings from your A page",
+    action: "Amares and Duna are live, but your A page doesn't link to them, so visitors and Google can't reach them from it.",
+    who: "the site agent adds the links; you check them before they go live.",
+    doneWhen: "Both listings are linked (checked by the next crawl). 2 left.",
+    evidence: [
+      {
+        keeper: evidenceCard("keeper", { flags: ["no longer reproduced"] }),
+        duplicates: [evidenceCard("dup", { state: "duplicate", duplicateOf: "keeper" })],
+      },
+    ],
+    opportunityIds: ["keeper", "dup"],
+  });
+  const first = card("job:first", "First job title", firstItem, {
+    task: firstTask,
     thisMonth: true,
-    thisMonthWhy: "One of the first open jobs in plan order for Alpha buyers.",
+    thisMonthWhy: "1,833 searches in the last 28 days, the most for your top customer group.",
   });
   const second = card("job:second", "Second job title", item({ key: "not_ranking:job:second" }));
   const rest = card("job:rest", "Rest job title", item({ key: "not_ranking:job:rest" }));
   const finished = card("job:finished", "Finished job title", item({ key: "not_ranking:job:finished", status: "done" }), {
-    activeStep: null,
-    otherSteps: [first.steps[0]!],
-    steps: [first.steps[0]!],
+    task: null,
     open: false,
     status: "done",
   });
@@ -176,11 +234,24 @@ function fixtureBoard(overrides: Partial<Board> = {}): Board {
     reason: null,
     reasonCode: null,
     cards: [first, second, rest, finished],
-    thisMonth: [first, second],
-    rest: [rest],
+    sections: [
+      { segment: "alpha", segmentName: "Alpha buyers", cards: [first, second, rest] },
+    ],
+    thisMonth: [first],
+    rest: [second, rest],
     finished: [finished],
     outside: [outside],
-    outsideCards: [],
+    outsideCards: [
+      {
+        keeper: evidenceCard("outside-keeper", {
+          title: "Update the rental page",
+          placement: "outside",
+          state: "outside",
+          reasons: ["target page is off story: rental searches serve no segment"],
+        }),
+        duplicates: [],
+      },
+    ],
     linkCoverage: { pagesWithSegments: 10, complete: 8, linksNotStored: 1, linksOutsideCrawl: 1 },
     meta: {},
     storySegments: [{ key: "alpha", name: "Alpha buyers" }],
@@ -192,7 +263,6 @@ function fixtureBoard(overrides: Partial<Board> = {}): Board {
 
 async function renderPage(board: Board) {
   mocks.readPlanBoard.mockResolvedValue({ siteId: "site_1", domain: "example.test", retiredAt: null, board });
-  mocks.listOpportunities.mockResolvedValue({ total: 0, items: [], nextCursor: null });
   return renderToStaticMarkup(
     await SeoPage({ params: Promise.resolve({ customerId: "fixture-account" }), searchParams: Promise.resolve({}) }),
   );
@@ -207,7 +277,6 @@ beforeEach(() => {
   seedCrawlseo(state.sqlite, "fixture-account", ["site-1"]);
   mocks.access.mockResolvedValue({ sub: "owner-1", role: "customer", customerId: "fixture-account", name: "Owner Name" });
   mocks.readBindings.mockResolvedValue([]);
-  mocks.readBrief.mockResolvedValue(null);
   mocks.decidePlanItem.mockResolvedValue({ ok: true, item: { id: "item-1", key: "k", status: "accepted", decidedBy: "Owner Name", decidedAt: "2026-12-24T00:00:00.000Z" } });
   mocks.redirect.mockImplementation((url: string) => {
     throw new Error(`redirect:${url}`);
@@ -215,26 +284,49 @@ beforeEach(() => {
 });
 
 describe("SEO plan board", () => {
-  it("renders CrawlSEO's board in its order and plain words, with accept and dismiss actions", () => {
-    const board = fixtureBoard();
-    const html = renderToStaticMarkup(<SeoPlanBoard customerId="fixture-account" board={board} />);
+  it("renders CrawlSEO's one task per job in plan order, with progress, evidence and Approve / Not this", () => {
+    const html = renderToStaticMarkup(<SeoPlanBoard customerId="fixture-account" board={fixtureBoard()} />);
     expect(html).toContain("Board");
+    expect(html).toContain("Alpha buyers");
     expect(html).toContain("This month");
+    expect(html).toContain("1,833 searches in the last 28 days, the most for your top customer group.");
+    expect(html).toContain("Your page:");
+    expect(html).toContain("/a");
     expect(html).toContain("First job title");
     expect(html).toContain("Second job title");
     expect(html).toContain("Rest job title");
-    expect(html).toContain("Finished job title");
-    expect(html).toContain("Outside the plan");
     expect(html.indexOf("First job title")).toBeLessThan(html.indexOf("Second job title"));
-    expect(html.indexOf("Second job title")).toBeLessThan(html.indexOf("Rest of the board"));
-    expect(html).toContain("Ranks in search");
-    expect(html).toContain("What to do:");
-    expect(html).toContain("Done when none of these pages are left as ranking problems.");
-    expect(html).toContain("Now: 2 · When added: 2 · What is counted: Pages not ranking yet");
+    expect(html.indexOf("Second job title")).toBeLessThan(html.indexOf("Rest job title"));
+    expect(html).toContain("Next: Link two listings from your A page");
+    expect(html).toContain("Who does it:");
+    expect(html).toContain("the site agent adds the links; you check them before they go live.");
+    expect(html).toContain("Done when:");
+    expect(html).toContain("Both listings are linked (checked by the next crawl). 2 left.");
+    expect(html).toContain("Can be found");
+    expect(html).toContain("Has a page");
+    expect(html).toContain("Right audience");
+    expect(html).toContain("Leads to contact");
+    expect(html).toContain("Ranks");
+    expect(html).toContain("Evidence");
+    expect(html).toContain("Rewrite the opening");
+    expect(html).toContain("The page answers the wrong query.");
+    expect(html).toContain("1 duplicate folded under this one");
+    expect(html).toContain("Approve");
+    expect(html).toContain("Not this");
+    expect(html).toContain("Done");
+    expect(html).toContain("Finished job title");
+    expect(html).toContain("Not for your customers");
     expect(html).toContain("Travellers looking for a hospital.");
-    expect(html).toContain("Accept");
-    expect(html).toContain("Dismiss");
-    expect(html).toContain("Details for agents");
+    expect(html).toContain("Update the rental page");
+    // Old owner-facing noise is gone.
+    expect(html).not.toContain("Details for agents");
+    expect(html).not.toContain("Other steps");
+    expect(html).not.toContain("Open opportunities for this job");
+    expect(html).not.toContain("Link check:");
+    expect(html).not.toContain("What is counted");
+    expect(html).not.toContain("When added");
+    expect(html).not.toContain("Accepting records");
+    expect(html).not.toContain("Accept the initiative");
   });
 
   it("shows the no-story prompt pointing to WAH Settings", () => {
@@ -245,10 +337,12 @@ describe("SEO plan board", () => {
           reason: "No trusted story: the owner has not accepted a story in Settings, so no plan is proposed",
           reasonCode: "no_trusted_story",
           cards: [],
+          sections: [],
           thisMonth: [],
           rest: [],
           finished: [],
           outside: [],
+          outsideCards: [],
         })}
       />,
     );
@@ -258,25 +352,26 @@ describe("SEO plan board", () => {
     expect(html).toContain("Open WAH Settings: Your customers and story");
   });
 
-  it("renders the board on the SEO page for the tenant's site ref", async () => {
+  it("renders the board on the SEO page for the tenant's site ref and no old recommendation list", async () => {
     const html = await renderPage(fixtureBoard());
     expect(mocks.readPlanBoard).toHaveBeenCalledWith("platform:fixture-account:site-1");
     expect(html).toContain("First job title");
     expect(html).toContain("Second job title");
     expect(html.indexOf("First job title")).toBeLessThan(html.indexOf("Second job title"));
+    expect(html).not.toContain("Sort: Priority");
+    expect(html).not.toContain("Recommendations");
+    expect(html).not.toContain("ready</span>");
   });
 
-  it("keeps the board visible when the recommendation list cannot be read", async () => {
-    mocks.readPlanBoard.mockResolvedValue({ siteId: "site_1", domain: "example.test", retiredAt: null, board: fixtureBoard() });
-    mocks.listOpportunities.mockRejectedValue(new Error("offline"));
+  it("shows the board error when the plan board cannot be read", async () => {
+    mocks.readPlanBoard.mockRejectedValue(new Error("offline"));
     const html = renderToStaticMarkup(
       await SeoPage({ params: Promise.resolve({ customerId: "fixture-account" }), searchParams: Promise.resolve({}) }),
     );
-    expect(html).toContain("First job title");
-    expect(html).toContain("We couldn&#x27;t load your search data just now.");
+    expect(html).toContain("We couldn&#x27;t load your plan board just now.");
   });
 
-  it("sends accept and dismiss to CrawlSEO for the tenant's site ref", async () => {
+  it("sends Approve and Not this to CrawlSEO for the tenant's site ref", async () => {
     await decidePlanItemAction("fixture-account", "item-1", "accepted");
     expect(mocks.decidePlanItem).toHaveBeenCalledWith(
       "platform:fixture-account:site-1",
@@ -291,6 +386,17 @@ describe("SEO plan board", () => {
       "platform:fixture-account:site-1",
       "item-1",
       "dismissed",
+      "Owner Name",
+    );
+  });
+
+  it("sends an opportunity-only task decision with its card key and opportunity ids", async () => {
+    const target = { cardKey: "job:second", opportunityIds: ["card-1"] };
+    await decidePlanItemAction("fixture-account", target, "accepted");
+    expect(mocks.decidePlanItem).toHaveBeenCalledWith(
+      "platform:fixture-account:site-1",
+      target,
+      "accepted",
       "Owner Name",
     );
   });

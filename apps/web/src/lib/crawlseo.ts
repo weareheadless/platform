@@ -310,7 +310,9 @@ export type CrawlseoPlanPageRef = {
   role?: string;
   status?: string;
   job?: string | null;
-  reason?: string;
+  reason?: string | null;
+  pageType?: string | null;
+  title?: string | null;
 };
 
 export type CrawlseoPlanItemView = {
@@ -342,6 +344,7 @@ export type CrawlseoPlanItemView = {
 export type CrawlseoPlanCardView = {
   id: string;
   title: string | null;
+  summary: string | null;
   type: string;
   status: string;
   placement: string;
@@ -351,6 +354,8 @@ export type CrawlseoPlanCardView = {
   targetUrl: string | null;
   targetPath: string | null;
   actionKind: string;
+  step: string | null;
+  question: string | null;
   duplicateOf: string | null;
   mergedCardIds: string[];
   flags: string[];
@@ -384,6 +389,43 @@ export type CrawlseoPlanBoardOpportunityGroup = {
   duplicates: CrawlseoPlanCardView[];
 };
 
+export type CrawlseoPlanBoardProgressEntry = {
+  key: string;
+  title: string;
+  state: "done" | "current" | "open";
+};
+
+export type CrawlseoPlanBoardTask = {
+  key: string;
+  cardKey: string;
+  planItemId: string | null;
+  item: CrawlseoPlanItemView | null;
+  jobSlug: string | null;
+  segment: string | null;
+  step: string;
+  stepTitle: string;
+  actionType: string;
+  lane: "site_agent" | "editorial" | "owner_question";
+  state: "proposed" | "approved" | "in_progress" | "waiting_for_owner" | "done" | "dismissed";
+  stateLabel: string;
+  title: string;
+  action: string;
+  who: string;
+  doneWhen: string;
+  progress: string | null;
+  question: string | null;
+  evidence: CrawlseoPlanBoardOpportunityGroup[];
+  pages: CrawlseoPlanPageRef[];
+  ownerAction: string;
+  ownerDoneWhen: string;
+  ownerMeasureLabel: string;
+  doneCheckPlain: string;
+  doneCheck: CrawlseoPlanDoneCheck | null;
+  open: boolean;
+  opportunityOnly: boolean;
+  opportunityIds: string[];
+};
+
 export type CrawlseoPlanBoardCard = {
   key: string;
   kind: "job" | "segment" | "page";
@@ -395,23 +437,32 @@ export type CrawlseoPlanBoardCard = {
   segmentName: string | null;
   role: string | null;
   targetUrl: string | null;
+  hubTitle: string | null;
+  hubPath: string | null;
   newPage: boolean;
   pagePaths: string[];
   steps: CrawlseoPlanBoardStep[];
   activeStep: CrawlseoPlanBoardStep | null;
-  otherSteps: CrawlseoPlanBoardStep[];
+  task: CrawlseoPlanBoardTask | null;
+  progress: CrawlseoPlanBoardProgressEntry[];
   open: boolean;
   status: "open" | "done" | "closed" | "dismissed" | "mixed";
   items: CrawlseoPlanItemView[];
-  opportunities: CrawlseoPlanBoardOpportunityGroup[];
   thisMonth: boolean;
   thisMonthWhy: string | null;
+};
+
+export type CrawlseoPlanBoardSection = {
+  segment: string | null;
+  segmentName: string | null;
+  cards: CrawlseoPlanBoardCard[];
 };
 
 export type CrawlseoPlanBoard = {
   reason: string | null;
   reasonCode: string | null;
   cards: CrawlseoPlanBoardCard[];
+  sections: CrawlseoPlanBoardSection[];
   thisMonth: CrawlseoPlanBoardCard[];
   rest: CrawlseoPlanBoardCard[];
   finished: CrawlseoPlanBoardCard[];
@@ -425,7 +476,15 @@ export type CrawlseoPlanBoard = {
   };
   meta: unknown;
   storySegments: Array<{ key: string; name: string }>;
-  jobs: unknown[];
+  jobs: Array<{
+    slug: string;
+    name: string;
+    statement: string;
+    stage: string;
+    page: string | null;
+    pageTitle: string | null;
+    segments: string[];
+  }>;
   generatedAt: string;
 };
 
@@ -437,6 +496,12 @@ export type CrawlseoPlanBoardResponse = {
 };
 
 export type CrawlseoPlanDecision = "accepted" | "dismissed";
+
+export type CrawlseoPlanDecisionTarget = {
+  itemId?: string | null;
+  cardKey?: string | null;
+  opportunityIds?: string[];
+};
 
 /**
  * The site's plan board, exactly as CrawlSEO ordered and worded it.
@@ -451,15 +516,27 @@ export async function readPlanBoard(siteRef: string): Promise<CrawlseoPlanBoardR
   return crawlseoGet<CrawlseoPlanBoardResponse>(path, PLAN_READ_TIMEOUT_MS);
 }
 
-/** Record the owner's accept or dismiss decision on one plan item; CrawlSEO owns the record. */
+/** Approve or dismiss one plan task; CrawlSEO owns the decision and creates the work. */
 export async function decidePlanItem(
   siteRef: string,
-  itemId: string,
+  target: string | CrawlseoPlanDecisionTarget,
   decision: CrawlseoPlanDecision,
   decidedBy: string,
-): Promise<{ ok: true; item: { id: string; key: string; status: string; decidedBy: string; decidedAt: string } }> {
+): Promise<{
+  ok: true;
+  item: { id: string; key: string; status: string; decidedBy: string; decidedAt: string };
+  work?: {
+    lane: "site_agent" | "editorial" | "owner_question";
+    kind: string;
+    workId: string | null;
+    status: string;
+    message: string | null;
+    cardsAccepted: number;
+  };
+}> {
   const path = `/api/internal/platform/sites/${encodeURIComponent(siteRef)}/plan/decide`;
-  return crawlseoPost(path, { itemId, decision, decidedBy }, PLAN_READ_TIMEOUT_MS);
+  const selector = typeof target === "string" ? { itemId: target } : target;
+  return crawlseoPost(path, { ...selector, decision, decidedBy }, PLAN_READ_TIMEOUT_MS);
 }
 
 export type SiteContext = {
