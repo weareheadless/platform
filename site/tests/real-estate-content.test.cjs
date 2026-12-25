@@ -199,6 +199,8 @@ test("real-estate collections read through content v2 on a bilingual local D1", 
 			// so the site can answer 410. A group's active sibling is listed alone.
 			const allEn = await entries(db, { collection: "listings", locale: "en", limit: 100 });
 			assert.equal(allEn.entries.some((item) => item.slug === "gone" || item.slug === "half-gone"), false, "withdrawn rows are not listed");
+			const projectedEn = await entries(db, { collection: "listings", locale: "en", fields: ["title"], limit: 100 });
+			assert.equal(projectedEn.entries.some((item) => item.slug === "gone" || item.slug === "half-gone"), false, "projection retains the withdrawn predicate");
 			assert.equal(allEn.entries.some((item) => item.slug === "tulum-1"), true);
 			const tombstone = await entry(db, { collection: "listings", slug: "gone", locale: "en" });
 			assert.equal(tombstone.entry?.slug, "gone");

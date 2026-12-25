@@ -173,6 +173,7 @@ Request args:
   limit?: number;                // integer 1..100; default 50
   cursor?: string;               // opaque nextCursor from the previous page
   offset?: number;               // integer >= 0; cannot be combined with cursor
+  fields?: string[];             // optional non-empty list of up to 200 unique declared custom field slugs
 }
 ```
 
@@ -219,6 +220,7 @@ Pagination:
 - `offset` gives numbered pages (`limit` rows after `offset` rows) and cannot be combined with
   `cursor`; ignore `nextCursor` when using offset paging.
 - `limit` above 100 (or `< 1`, or non-integer) is `400`.
+- `fields` projects the response to the listed custom fields (plus fields needed for filtering or ordering) and applies the projection in SQL; it must contain unique declared slugs.
 
 ### `entry`
 

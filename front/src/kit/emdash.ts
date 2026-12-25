@@ -60,6 +60,8 @@ export type CollectionOptions = {
 	cursor?: string;
 	/** v2 only: rows to skip (numbered pages); cannot be combined with `cursor`. */
 	offset?: number;
+	/** v2 only: return these custom field slugs (plus fields needed for filtering/ordering). */
+	fields?: string[];
 };
 export type EntryOptions = { /** v2 only: defaults to the site's default locale. */ locale?: string };
 export type ContentTranslation = { id: string; locale: string; slug: string | null };
@@ -121,7 +123,7 @@ export async function getEmDashCollection<T = Record<string, any>>(collection: s
 	refuseForbiddenCollection("getEmDashCollection", collection);
 	if (IS_CONTENT_V2) {
 		const args: Record<string, unknown> = { collection };
-		for (const key of ["locale", "where", "orderBy", "limit", "cursor", "offset"] as const) {
+		for (const key of ["locale", "where", "orderBy", "limit", "cursor", "offset", "fields"] as const) {
 			if (options[key] !== undefined) args[key] = options[key];
 		}
 		const result = await v1<{ entries: RawV2Entry<T>[]; nextCursor: string | null; hasMore: boolean; locale: string }>("entries", args);
@@ -134,7 +136,7 @@ export async function getEmDashCollection<T = Record<string, any>>(collection: s
 			cacheHint: NO_HINT,
 		};
 	}
-	for (const option of ["locale", "where", "cursor", "offset"] as const) {
+	for (const option of ["locale", "where", "cursor", "offset", "fields"] as const) {
 		if (options[option] !== undefined) throw new Error(V2_ONLY("getEmDashCollection", option));
 	}
 	const order = options.orderBy ? Object.values(options.orderBy)[0] : "desc";

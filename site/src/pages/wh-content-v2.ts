@@ -22,7 +22,7 @@ const isRecord = (value: unknown): value is Record<string, unknown> => typeof va
 
 type Call =
 	| { fn: "site"; args?: { menus?: string[] | "all"; locale?: string } }
-	| { fn: "entries"; args?: { collection?: string; locale?: string; where?: Where; orderBy?: Order; limit?: number; cursor?: string; offset?: number } }
+	| { fn: "entries"; args?: { collection?: string; locale?: string; where?: Where; orderBy?: Order; limit?: number; cursor?: string; offset?: number; fields?: string[] } }
 	| { fn: "entry"; args?: { collection?: string; slug?: string; locale?: string } }
 	| { fn: "translations"; args?: { collection?: string; id?: string } };
 
@@ -65,6 +65,7 @@ export const POST: APIRoute = async ({ request }) => {
 						...(args.limit !== undefined ? { limit: args.limit as number } : {}),
 						...(args.cursor !== undefined ? { cursor: args.cursor as string } : {}),
 						...(args.offset !== undefined ? { offset: args.offset as number } : {}),
+						...(args.fields !== undefined ? { fields: args.fields as string[] } : {}),
 					}),
 				);
 			case "entry":

@@ -11,6 +11,8 @@
 import { ContentRepository, EmDashValidationError, InvalidCursorError, SchemaError, SchemaRegistry } from "emdash";
 import type { CollectionWithFields } from "emdash";
 import type { Kysely } from "kysely";
+import type { KyselyPlugin, PluginTransformQueryArgs, PluginTransformResultArgs, QueryResult, RootOperationNode } from "kysely";
+import { ColumnNode, ReferenceNode, SelectionNode } from "kysely";
 
 import { getSiteLocales, resolveSiteLocale, type SiteLocales } from "./site-locales.ts";
 
@@ -35,6 +37,25 @@ export type Condition =
 	| { gt?: string | number; gte?: string | number; lt?: string | number; lte?: string | number };
 export type Where = Record<string, Condition>;
 export type Order = Record<string, "asc" | "desc">;
+
+/** Restrict only ContentRepository's bare collection selectAll; all its other queries pass through. */
+class ProjectColumns implements KyselyPlugin {
+	constructor(private readonly table: string, private readonly columns: string[]) {}
+	transformQuery(args: PluginTransformQueryArgs): RootOperationNode {
+		const node = args.node as any;
+		if (node.kind !== "SelectQueryNode" || node.from?.froms?.length !== 1 || node.from.froms[0]?.table?.identifier?.name !== this.table) return args.node;
+		if (node.selections?.length !== 1 || node.selections[0]?.selection.kind !== "SelectAllNode") return args.node;
+		return {
+			...node,
+			selections: this.columns.map((column) =>
+				SelectionNode.create(ReferenceNode.create(ColumnNode.create(column))),
+			),
+		} as RootOperationNode;
+	}
+	async transformResult(args: PluginTransformResultArgs): Promise<QueryResult<any>> {
+		return args.result;
+	}
+}
 
 export type V2Entry<T = Record<string, unknown>> = {
 	/** The row's database id (ULID): stable across the entry's translations. */
@@ -225,6 +246,7 @@ export async function entries(
 		limit?: number;
 		cursor?: string;
 		offset?: number;
+		fields?: string[];
 	},
 	site?: SiteLocales,
 ): Promise<EntriesResult> {
@@ -233,6 +255,16 @@ export async function entries(
 		const locale = resolveSiteLocale(locales, args.locale);
 		checkCollectionName(args.collection);
 		const info = await collectionSchema(db, args.collection);
+		let requestedFields: string[] | undefined;
+		if (args.fields !== undefined) {
+			const declared = new Set((info.fields ?? []).map((field) => field.slug));
+			if (!Array.isArray(args.fields) || args.fields.length === 0 || args.fields.length > 200 ||
+				args.fields.some((field) => typeof field !== "string" || !declared.has(field)) ||
+				new Set(args.fields).size !== args.fields.length) {
+				throw new ContentV2Error("fields must be a non-empty array of unique declared field slugs (maximum 200)");
+			}
+			requestedFields = args.fields;
+		}
 		const filters = fieldFilters(args.where, info);
 		// Withdrawn listings are tombstones: `entry` still resolves one so the site can answer
 		// 410, but public lists and translations never include it. Collections without the
@@ -250,7 +282,20 @@ export async function entries(
 		if (args.cursor !== undefined && args.offset !== undefined) throw new ContentV2Error("cursor and offset cannot be combined");
 		if (args.offset !== undefined && (!Number.isInteger(args.offset) || args.offset < 0)) throw new ContentV2Error("offset must be a non-negative integer");
 
-		const repo = new ContentRepository(db as never);
+		let queryDb = db;
+		if (requestedFields) {
+			const table = `ec_${args.collection}`;
+			const tables = await db.introspection.getTables();
+			const columns = tables.find((item) => item.name === table)?.columns.map((column) => column.name);
+			if (!columns) throw new ContentV2Error(`unknown collection: ${args.collection}`);
+			const custom = new Set((info.fields ?? []).map((field) => field.slug));
+			const keep = new Set(columns.filter((column) => !custom.has(column)));
+			for (const field of requestedFields) keep.add(field); // EmDash maps a field slug directly to its column.
+			if (order) keep.add(SYSTEM_ORDER[order.field] ?? order.field);
+			for (const field of Object.keys(filters)) keep.add(field);
+			queryDb = db.withPlugin(new ProjectColumns(table, [...keep]));
+		}
+		const repo = new ContentRepository(queryDb as never);
 		const result = await repo.findMany(args.collection, {
 			limit: args.limit,
 			...(args.cursor !== undefined ? { cursor: args.cursor } : {}),
@@ -262,7 +307,14 @@ export async function entries(
 			},
 			...(order ? { orderBy: order } : {}),
 		} as never);
-		const mapped = result.items.map((row) => entryOf(row as never, locale));
+		const mapped = result.items.map((row) => {
+			const entry = entryOf(row as never, locale);
+			if (requestedFields) {
+				const data = Object.fromEntries(Object.entries(entry.data).filter(([field]) => requestedFields!.includes(field) || Object.hasOwn(filters, field) || field === order?.field));
+				return { ...entry, data };
+			}
+			return entry;
+		});
 		const nextCursor = result.nextCursor ?? null;
 		return { entries: mapped, nextCursor, hasMore: nextCursor !== null, locale };
 	} catch (error) {

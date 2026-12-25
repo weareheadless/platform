@@ -59,11 +59,21 @@ test("content v2, site locales and sitemap hreflang on a bilingual local D1", as
 	);
 	try {
 		const d1 = await mf.getD1Database("DB");
+		const issuedSql = [];
+		const tracedD1 = new Proxy(d1, {
+			get(target, property) {
+				if (property === "prepare") return (sql) => {
+					issuedSql.push(sql);
+					return target.prepare(sql);
+				};
+				return Reflect.get(target, property, target);
+			},
+		});
 		const { Kysely } = await import("kysely");
 		const { D1Dialect } = await import("kysely-d1");
 		const emdash = await import("emdash");
 		const { runMigrations } = await import("emdash/db");
-		const db = new Kysely({ dialect: new D1Dialect({ database: d1 }) });
+		const db = new Kysely({ dialect: new D1Dialect({ database: tracedD1 }) });
 		await runMigrations(db);
 		await emdash.applySeed(
 			db,
@@ -296,6 +306,39 @@ test("content v2, site locales and sitemap hreflang on a bilingual local D1", as
 			// Offset pagination uses the same order.
 			const offsetPage = await entries(db, { collection: "products", locale: "es", orderBy: { price_minor: "asc" }, limit: 10, offset: 20 });
 			assert.deepEqual(offsetPage.entries.map((item) => item.slug), expectedAll.slice(20, 30).map((item) => item.slug));
+
+			const unprojected = await entries(db, { collection: "products", locale: "es", limit: 2 });
+			assert.ok("title" in unprojected.entries[0].data);
+			issuedSql.length = 0;
+			const projected = await entries(db, { collection: "products", locale: "es", fields: ["title"], limit: 2 });
+			const collectionSql = issuedSql.find((sql) => /FROM\s+["`]?ec_products/i.test(sql));
+			assert.ok(collectionSql, "captured the collection select SQL");
+			assert.match(collectionSql, /SELECT\s+["`]?id["`]?/i);
+			assert.match(collectionSql, /["`]?title["`]?/i);
+			assert.doesNotMatch(collectionSql, /SELECT\s+\*/i);
+			assert.deepEqual(projected.entries.map((item) => item.data), unprojected.entries.map((item) => ({ title: item.data.title })));
+			assert.deepEqual(projected.entries.map((item) => item.id), unprojected.entries.map((item) => item.id));
+			await assert.rejects(entries(db, { collection: "products", fields: ["not_a_field"] }), ContentV2Error);
+			await assert.rejects(entries(db, { collection: "products", fields: [] }), ContentV2Error);
+
+			let projectedCursor;
+			const projectedIds = [];
+			do {
+				const page = await entries(db, { collection: "products", locale: "es", fields: ["title"], limit: 31, ...(projectedCursor ? { cursor: projectedCursor } : {}) });
+				projectedIds.push(...page.entries.map((item) => item.id));
+				projectedCursor = page.nextCursor;
+			} while (projectedCursor);
+			const unprojectedIds = [];
+			let unprojectedCursor;
+			do {
+				const page = await entries(db, { collection: "products", locale: "es", limit: 100, ...(unprojectedCursor ? { cursor: unprojectedCursor } : {}) });
+				unprojectedIds.push(...page.entries.map((item) => item.id));
+				unprojectedCursor = page.nextCursor;
+			} while (unprojectedCursor);
+			assert.deepEqual(projectedIds, unprojectedIds);
+			const projectedOrder = await entries(db, { collection: "products", locale: "es", fields: ["title"], orderBy: { price_minor: "asc" }, limit: 37 });
+			assert.ok(projectedOrder.entries.every((item) => item.data.title));
+			assert.ok(projectedOrder.entries.every((item) => !Object.hasOwn(item.data, "availability")));
 
 			await assert.rejects(entries(db, { collection: "products", locale: "es", where: { title: "x" } }), ContentV2Error);
 			await assert.rejects(entries(db, { collection: "products", locale: "es", orderBy: { title: "asc" } }), ContentV2Error);
