@@ -69,6 +69,7 @@ type HomePayload = {
 	facts: { label: string; value: string }[];
 	photo: string | null;
 	photoAlt: string | null;
+	photoPosition?: string | null;
 	noCoords: boolean;
 	noCoordsLabel: string;
 	precisionLabel: string;
@@ -146,6 +147,7 @@ type LatestHomePayload = {
 	exploreHref: string;
 	photo: string;
 	photoAlt: string | null;
+	photoPosition?: string | null;
 	priceLabel: string;
 	priceOnRequest: boolean;
 	updatedAt: string;
@@ -169,6 +171,7 @@ type OpeningHome = {
 	title: string;
 	photo: string;
 	photoAlt: string | null;
+	photoPosition?: string | null;
 	priceLabel: string;
 	updatedLabel: string;
 	lng: number;
@@ -2524,6 +2527,7 @@ export function initExplore() {
 				title: home.title,
 				photo: home.photo,
 				photoAlt: home.photoAlt,
+				photoPosition: home.photoPosition ?? null,
 				priceLabel: home.priceLabel,
 				updatedLabel: home.updatedLabel,
 				lng: home.lng,

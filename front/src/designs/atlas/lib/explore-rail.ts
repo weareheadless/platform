@@ -24,6 +24,7 @@ export type RailHome = {
 	priceState: string;
 	sourceAskDisplay: string | null;
 	photo: string | null;
+	photoPosition?: string | null;
 	outsideWorld: boolean;
 	confidence?: RailConfidence | null;
 };
@@ -59,6 +60,8 @@ export type ExploreRailRow = {
 	stale: boolean;
 	outside: boolean;
 	photo: string | null;
+	/** CSS object-position from the cover's media focal point; null/absent means centre. */
+	photoPosition?: string | null;
 	/** Confidence badge, or null when the source sent none (the row renders nothing extra). */
 	confidence: RailConfidence | null;
 	/** Compare pick order (1–4) or null; set from the URL/storage by the caller. */
@@ -203,6 +206,7 @@ export function buildExploreRail(
 			stale,
 			outside: home.outsideWorld,
 			photo: home.photo,
+			photoPosition: home.photoPosition ?? null,
 			confidence: home.confidence ?? null,
 			order: orderOf.get(home.slug) ?? null,
 		};
@@ -251,7 +255,7 @@ export function railRowHtml(row: ExploreRailRow, locale: RailLocale, selectedSlu
 	const title = railEsc(row.title);
 	const cls = ["row", row.stale ? "is-stale" : "", row.slug === selectedSlug ? "is-sel" : "", row.outside ? "is-outside" : "", row.order != null ? "is-picked" : ""].filter(Boolean).join(" ");
 	const thumb = row.photo
-		? `<a class="thumb" href="${locale === "es" ? "/es" : ""}/explore?dev=${encodeURIComponent(row.slug)}" data-rail-select="${railEsc(row.slug)}" aria-label="${title}"><img src="${railEsc(row.photo)}" alt="" loading="lazy" decoding="async" /></a>`
+		? `<a class="thumb" href="${locale === "es" ? "/es" : ""}/explore?dev=${encodeURIComponent(row.slug)}" data-rail-select="${railEsc(row.slug)}" aria-label="${title}"><img src="${railEsc(row.photo)}" alt=""${row.photoPosition ? ` style="object-position:${railEsc(row.photoPosition)};"` : ""} loading="lazy" decoding="async" /></a>`
 		: `<a class="thumb thumb--hatch" href="${locale === "es" ? "/es" : ""}/explore?dev=${encodeURIComponent(row.slug)}" data-rail-select="${railEsc(row.slug)}" title="${locale === "es" ? "Sin fotografía publicada" : "No photo published"}" aria-label="${title}"></a>`;
 	const chkTitle = (locale === "es" ? `Comparar ${row.title}` : `Compare ${row.title}`);
 	const labelHint = locale === "es" ? `En comparación ${row.order ?? ""}` : `In compare ${row.order ?? ""}`;

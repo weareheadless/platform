@@ -15,7 +15,11 @@ interface Props {
 }
 
 const { image, alt, width, height, sizes, priority = false, class: className } = Astro.props;
-const resolved = resolveMedia(image as never, width, height, undefined, Astro.url.origin);
+// With a source focal point, request the native ratio and crop in CSS (object-fit: cover,
+// object-position from resolveMedia) so the focal point is honoured; without one, the
+// engine crops at centre as before.
+const hasFocal = image && typeof image.focalX === "number" && typeof image.focalY === "number";
+const resolved = resolveMedia(image as never, width, hasFocal ? undefined : height, undefined, Astro.url.origin);
 ---
 
 {

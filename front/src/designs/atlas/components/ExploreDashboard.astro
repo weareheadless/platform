@@ -215,7 +215,7 @@ const railPicked = picks.map((slug) => payload.compareHomes[slug]?.title ?? slug
 						{payload.latestHomes.map((home) => (
 							<a class="latest__card" href={home.exploreHref} data-select-slug={home.slug} data-latest-slug={home.slug}>
 								<span class="latest__pic">
-									<img src={home.photo} alt={home.photoAlt ?? ""} loading="lazy" decoding="async" />
+									<img src={home.photo} alt={home.photoAlt ?? ""} style={home.photoPosition ? `object-position:${home.photoPosition};` : undefined} loading="lazy" decoding="async" />
 								</span>
 								<span class="latest__body">
 									<span class="latest__name">{home.title}</span>

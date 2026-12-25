@@ -23,6 +23,11 @@ export type Media = {
 	meta?: { storageKey?: string; dominantColor?: string; raw?: string } | null;
 	/** Step-11 ingested media metadata: classification, provenance and capture evidence. */
 	category?: string | null;
+	/** Explicit source role (e.g. `panorama`); only source metadata rejects a panorama. */
+	role?: string | null;
+	/** Media focal point in 0..1 coordinates when the source/media row provides one. */
+	focalX?: number | null;
+	focalY?: number | null;
 	capturedAt?: string | null;
 	capturedAtBasis?: string | null;
 	contentHash?: string | null;
@@ -61,6 +66,9 @@ export type CoverMeta = {
 	alt: { en: string | null; es: string | null } | null;
 	caption: { en: string | null; es: string | null } | null;
 	category: string | null;
+	role: string | null;
+	focalX: number | null;
+	focalY: number | null;
 	isRealEstate: boolean | null;
 	score: number | null;
 	rank: number | null;
@@ -706,6 +714,13 @@ function normalizeGallery(raw: unknown): Media[] {
 		image.width = number(entry.width) ?? image.width;
 		image.height = number(entry.height) ?? image.height;
 		if (category) image.category = category;
+		image.role = text(entry.role) ?? text(image.role) ?? null;
+		const focalX = number(entry.focalX ?? entry.focal_x ?? image.focalX ?? image.focal_x);
+		const focalY = number(entry.focalY ?? entry.focal_y ?? image.focalY ?? image.focal_y);
+		if (focalX !== null && focalY !== null && focalX >= 0 && focalX <= 1 && focalY >= 0 && focalY <= 1) {
+			image.focalX = focalX;
+			image.focalY = focalY;
+		}
 		image.capturedAt = text(entry.captured_at);
 		image.capturedAtBasis = text(entry.captured_at_basis);
 		image.contentHash = text(entry.content_hash);
@@ -736,6 +751,9 @@ function normalizeCoverMeta(raw: unknown): CoverMeta | null {
 		alt: altRaw ? { en: text(altRaw.en), es: text(altRaw.es) } : null,
 		caption: captionRaw ? { en: text(captionRaw.en), es: text(captionRaw.es) } : null,
 		category: text(meta.category)?.toLowerCase() ?? null,
+		role: text(meta.role)?.toLowerCase() ?? null,
+		focalX: number(meta.focalX ?? meta.focal_x),
+		focalY: number(meta.focalY ?? meta.focal_y),
 		isRealEstate: typeof meta.is_real_estate === "boolean" ? meta.is_real_estate : meta.is_real_estate === 1 ? true : meta.is_real_estate === 0 ? false : null,
 		score: number(meta.score),
 		rank: number(meta.rank),
@@ -763,15 +781,32 @@ function normalizeCover(raw: Record<string, unknown>, locale: Locale, gallery: M
 		// Per-locale caption comes from cover_meta.caption when present (null stays null);
 		// older contract rows without it use the matching localized gallery entry.
 		image.caption = coverMeta.caption ? coverMeta.caption[locale] ?? undefined : match?.caption ?? undefined;
+		image.focalX = image.focalX ?? number(rawCover.focalX ?? (rawCover as Record<string, unknown>).focal_x) ?? null;
+		image.focalY = image.focalY ?? number(rawCover.focalY ?? (rawCover as Record<string, unknown>).focal_y) ?? null;
 		if (coverMeta.width !== null && image.width === undefined) image.width = coverMeta.width;
 		if (coverMeta.height !== null && image.height === undefined) image.height = coverMeta.height;
 		image.category = coverMeta.category ?? image.category ?? null;
+		image.role = coverMeta.role ?? image.role ?? null;
+		if (coverMeta.focalX !== null && coverMeta.focalY !== null) {
+			image.focalX = coverMeta.focalX;
+			image.focalY = coverMeta.focalY;
+		}
 		image.capturedAt = coverMeta.capturedAt;
 		image.capturedAtBasis = coverMeta.capturedAtBasis;
 		image.contentHash = coverMeta.contentHash;
 		image.isRealEstate = coverMeta.isRealEstate;
 		image.sourcePage = coverMeta.sourcePage;
 		image.usageProvenance = coverMeta.usageProvenance;
+	}
+	if (!coverMeta) {
+		image.category = text(rawCover.category)?.toLowerCase() ?? image.category ?? null;
+		image.role = text(rawCover.role)?.toLowerCase() ?? image.role ?? null;
+		const focalX = number(rawCover.focalX ?? (rawCover as Record<string, unknown>).focal_x);
+		const focalY = number(rawCover.focalY ?? (rawCover as Record<string, unknown>).focal_y);
+		if (focalX !== null && focalY !== null && focalX >= 0 && focalX <= 1 && focalY >= 0 && focalY <= 1) {
+			image.focalX = focalX;
+			image.focalY = focalY;
+		}
 	}
 	return { cover: usableImage(image) ? image : null, coverMeta };
 }
@@ -1167,16 +1202,23 @@ export function buyAreaNote(units: Units, locale: Locale): string {
 	return locale === "es" ? "Metros cuadrados al precio medio por m² del destino." : "Square metres at the town's median price per m².";
 }
 
+/** CSS object-position for a media row's focal point (0..1); null means CSS centre. */
+export function mediaFocalPosition(media: Media | null | undefined): string | null {
+	if (!media || typeof media.focalX !== "number" || typeof media.focalY !== "number") return null;
+	if (media.focalX < 0 || media.focalX > 1 || media.focalY < 0 || media.focalY > 1) return null;
+	return `${Math.round(media.focalX * 100)}% ${Math.round(media.focalY * 100)}%`;
+}
+
 /**
- * A gallery panorama: a render the source calls panoramic or 360, or an equirectangular
- * strip. A wide 16:9/2:1 render is a normal photo and stays in the strip.
+ * A panorama only when the source's own metadata (explicit `role` or `category`, e.g. the
+ * vision category) tags it as one. Caption/alt/filename matching and aspect-ratio backstops
+ * are not allowed: a wide 16:9–3:1 render is a normal cover/photo with no such tag.
  */
 export function isPanorama(media: Media | null | undefined): boolean {
 	if (!media) return false;
-	const label = `${media.alt ?? ""} ${media.caption ?? ""} ${media.filename ?? ""}`.toLowerCase();
-	if (/\b360\b|equirect|panoram/.test(label)) return true;
-	const ratio = media.width && media.height ? media.width / media.height : 0;
-	return ratio >= 2.4;
+	const tagOf = (value: unknown): string => (typeof value === "string" ? value.toLowerCase().replace(/[^a-z0-9]+/g, "") : "");
+	const PANORAMA_TAG = /^(?:pano|panorama|panoramic|equirect|equirectangular|360|360panorama|vr360)(?:view|image|photo)?$/;
+	return [tagOf(media.role), tagOf(media.category)].some((tag) => Boolean(tag) && PANORAMA_TAG.test(tag));
 }
 
 /**

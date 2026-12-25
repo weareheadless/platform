@@ -132,6 +132,8 @@ export type ExploreSubject = {
 	facts: { label: string; value: string }[];
 	photo: string | null;
 	photoAlt: string | null;
+	/** CSS object-position from the cover's media focal point; null means centre. */
+	photoPosition: string | null;
 	noCoords: boolean;
 	noCoordsLabel: string;
 	precisionLabel: string;
@@ -155,6 +157,7 @@ export type LatestHome = {
 	exploreHref: string;
 	photo: string;
 	photoAlt: string | null;
+	photoPosition: string | null;
 	priceLabel: string;
 	priceOnRequest: boolean;
 	updatedAt: string;
@@ -585,6 +588,7 @@ export function buildExploreView(input: {
 			facts,
 			photo: cover?.src ?? null,
 			photoAlt: cover?.alt ?? null,
+			photoPosition: cover?.position ?? null,
 			noCoords: !hasCoords,
 			noCoordsLabel: row.location.noPinNote ?? t.explorer.noPin,
 			precisionLabel: row.location.precisionLabel,
@@ -747,12 +751,14 @@ export function buildExploreView(input: {
 		const cover = listingCoverPhoto(listing, origin);
 		const photo = cover?.src ?? null;
 		const photoAlt = cover?.alt ?? null;
+		const photoPosition = cover?.position ?? null;
 		compareHomes[slug] = buildCompareHome({
 			listing,
 			detail,
 			detailHref: hrefs.detail(slug),
 			photo,
 			photoAlt,
+			photoPosition,
 			outsideWorld: outside,
 			benchmark: benchmarkFor(listing, detail),
 			locale,
@@ -961,6 +967,7 @@ export function buildExploreView(input: {
 				exploreHref: home.exploreHref,
 				photo,
 				photoAlt: resolvedCover?.alt ?? detail.photos[0]?.alt ?? cover?.alt ?? home.title,
+				photoPosition: resolvedCover?.position ?? detail.photos[0]?.position ?? null,
 				priceLabel,
 				priceOnRequest,
 				updatedAt: rawDate!,

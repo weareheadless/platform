@@ -29,6 +29,7 @@ import {
 	isPanorama,
 	listingPerArea,
 	listingPhotos,
+	mediaFocalPosition,
 	perAreaCurrency,
 	perAreaLabel,
 	perAreaValue,
@@ -49,7 +50,7 @@ import {
 	usableImage,
 } from "./model.ts";
 
-export type DetailPhoto = { src: string; srcset: string | null; sizes: string | null; full: string; alt: string; caption: string | null; width: number | null; height: number | null };
+export type DetailPhoto = { src: string; srcset: string | null; sizes: string | null; full: string; alt: string; caption: string | null; width: number | null; height: number | null; position: string | null };
 export type DetailFact = { key: string; label: string; value: string; note: string | null };
 export type DetailConfidence = {
 	level: ConfidenceLevel;
@@ -124,6 +125,8 @@ export type CoverPhoto = {
 	src: string;
 	alt: string | null;
 	caption: string | null;
+	/** CSS object-position from the media focal point, or null for centre. */
+	position: string | null;
 	media: Media;
 };
 
@@ -159,6 +162,7 @@ export function listingCoverPhoto(listing: Listing, origin: string, width = PHOT
 		src: resolved.src,
 		alt: media.alt ?? media.caption ?? null,
 		caption: media.caption ?? null,
+		position: mediaFocalPosition(media),
 		media,
 	};
 }
@@ -191,6 +195,7 @@ export function detailPhotos(listing: Listing, origin: string): DetailPhoto[] {
 			// when it loads and sets the ratio itself.
 			width: media.width || null,
 			height: media.height || null,
+			position: mediaFocalPosition(media),
 		});
 	}
 	return photos;

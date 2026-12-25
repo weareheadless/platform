@@ -89,7 +89,7 @@ function galleryHtml(detail: ListingDetail, s: DetailStrings): string {
 	// The selected listing's photos load eagerly (they are the point of the panel); the lead photo
 	// also gets fetch priority. width/height are the photo's own, so the box keeps its real ratio.
 	const img = (photo: ListingDetail["photos"][number], priority: boolean, sizes: string) =>
-		`<img src="${esc(photo.src)}"${photo.srcset ? ` srcset="${esc(photo.srcset)}" sizes="${esc(sizes)}"` : ""} ${photo.width && photo.height ? `width="${photo.width}" height="${photo.height}" ` : ""}alt="${esc(photo.alt)}" loading="eager"${priority ? ' fetchpriority="high"' : ""} decoding="async" />`;
+		`<img src="${esc(photo.src)}"${photo.srcset ? ` srcset="${esc(photo.srcset)}" sizes="${esc(sizes)}"` : ""} ${photo.width && photo.height ? `width="${photo.width}" height="${photo.height}" ` : ""}${photo.position ? `style="object-position:${esc(photo.position)};" ` : ""}alt="${esc(photo.alt)}" loading="eager"${priority ? ' fetchpriority="high"' : ""} decoding="async" />`;
 	const hero = detail.photos[0];
 	const rest = detail.photos.slice(1);
 	return `<section class="ld__gallery${total === 1 ? " ld__gallery--single" : ""}" data-detail-gallery data-photo-count="${total}" aria-label="${esc(s.gallery)}">

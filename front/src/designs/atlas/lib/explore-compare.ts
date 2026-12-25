@@ -49,6 +49,7 @@ export type CompareHome = {
 	detailHref: string;
 	photo: string | null;
 	photoAlt: string | null;
+	photoPosition?: string | null;
 	outsideWorld: boolean;
 	lat: number | null;
 	lng: number | null;
@@ -133,6 +134,7 @@ export function buildCompareHome(input: {
 	detailHref: string;
 	photo: string | null;
 	photoAlt: string | null;
+	photoPosition?: string | null;
 	outsideWorld: boolean;
 	benchmark: CompareBenchmark;
 	locale: Locale;
@@ -184,6 +186,7 @@ export function buildCompareHome(input: {
 		detailHref: input.detailHref,
 		photo: input.photo,
 		photoAlt: input.photoAlt,
+		photoPosition: input.photoPosition ?? null,
 		outsideWorld: input.outsideWorld,
 		lat: listing.lat,
 		lng: listing.lng,
@@ -571,7 +574,7 @@ function cellHtml(cell: Cell, strings: CompareStrings, big = false): string {
 
 export function compareColumnHeaderHtml(home: CompareHome, order: number, strings: CompareStrings): string {
 	const source = home.photo
-		? `<div class="cmp-head__pic"><img src="${esc(home.photo)}" alt="${esc(home.photoAlt ?? "")}" loading="eager" decoding="async" /><span class="badge">${order}</span></div>`
+		? `<div class="cmp-head__pic"><img src="${esc(home.photo)}" alt="${esc(home.photoAlt ?? "")}"${home.photoPosition ? ` style="object-position:${esc(home.photoPosition)};"` : ""} loading="eager" decoding="async" /><span class="badge">${order}</span></div>`
 		: `<div class="cmp-head__pic hatch"><span class="cmp-head__none">${esc(strings.noPhoto)}</span><span class="badge">${order}</span></div>`;
 	const hood = home.hoodLabel ?? strings.notPublished;
 	const outside = home.outsideWorld ? `<span class="cmp-head__outside" data-compare-outside>${esc(strings.outside)}</span>` : "";

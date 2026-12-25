@@ -154,7 +154,7 @@ check(
 const staleView = model.priceView(listing({ price_from: 3_071_326.47 }), { units: "usd", fx: staleFx, locale: "en" });
 check("source: a stale rate keeps the source amount in its code", staleView.display === "MXN 3,071,326" && staleView.source?.includes("source currency"), `${staleView.display} · ${staleView.source}`);
 
-// Photos: the cover is kept once even when the pipeline repeats it, panoramas are out.
+// Photos: the cover is kept once even when the pipeline repeats it; only a source-tagged panorama is out.
 const photos = model.listingPhotos(
 	model.normalizeListing(
 		{
@@ -162,7 +162,7 @@ const photos = model.listingPhotos(
 			cover: { id: "cover", src: "/cover.jpg", width: 1600, height: 900, alt: "Cover" },
 			gallery: [
 				{ image: { id: "cover", src: "/cover.jpg", width: 1600, height: 900, alt: "Cover" } },
-				{ image: { id: "pano", src: "/pano.jpg", width: 1600, height: 800, alt: "Panoramic view" } },
+				{ image: { id: "pano", src: "/pano.jpg", width: 1600, height: 800, alt: "Panoramic view" }, category: "panorama", is_real_estate: true },
 				{ image: { id: "room", src: "/room.jpg", width: 1600, height: 1066, alt: "Living room" } },
 			],
 		},
