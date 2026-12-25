@@ -49,8 +49,9 @@ themselves; `npm run docs:extract` rewrites it and `npm run docs:check` fails wh
 | `POST` | `/api/ops/site-connection-config` | [`apps/web/src/app/api/ops/site-connection-config/route.ts:24`](../../../apps/web/src/app/api/ops/site-connection-config/route.ts#L24) |
 | `POST` | `/api/ops/site-create` | [`apps/web/src/app/api/ops/site-create/route.ts:31`](../../../apps/web/src/app/api/ops/site-create/route.ts#L31) |
 | `POST` | `/api/ops/site-delete` | [`apps/web/src/app/api/ops/site-delete/route.ts:20`](../../../apps/web/src/app/api/ops/site-delete/route.ts#L20) |
-| `POST` | `/api/ops/site-domain-switch` | [`apps/web/src/app/api/ops/site-domain-switch/route.ts:34`](../../../apps/web/src/app/api/ops/site-domain-switch/route.ts#L34) |
+| `POST` | `/api/ops/site-domain-switch` | [`apps/web/src/app/api/ops/site-domain-switch/route.ts:36`](../../../apps/web/src/app/api/ops/site-domain-switch/route.ts#L36) |
 | `POST` | `/api/ops/site-front-rollback` | [`apps/web/src/app/api/ops/site-front-rollback/route.ts:21`](../../../apps/web/src/app/api/ops/site-front-rollback/route.ts#L21) |
+| `POST` | `/api/ops/site-indexable` | [`apps/web/src/app/api/ops/site-indexable/route.ts:10`](../../../apps/web/src/app/api/ops/site-indexable/route.ts#L10) |
 | `POST` | `/api/ops/site-publish` | [`apps/web/src/app/api/ops/site-publish/route.ts:42`](../../../apps/web/src/app/api/ops/site-publish/route.ts#L42) |
 | `POST` | `/api/ops/site-register-worker` | [`apps/web/src/app/api/ops/site-register-worker/route.ts:116`](../../../apps/web/src/app/api/ops/site-register-worker/route.ts#L116) |
 | `POST` | `/api/ops/site-workspace` | [`apps/web/src/app/api/ops/site-workspace/route.ts:35`](../../../apps/web/src/app/api/ops/site-workspace/route.ts#L35) |
@@ -64,6 +65,8 @@ themselves; `npm run docs:extract` rewrites it and `npm run docs:check` fails wh
 | `GET` | `/c/:customerId/preview/:proposalId/frame` | [`apps/web/src/app/c/[customerId]/preview/[proposalId]/frame/route.ts:428`](../../../apps/web/src/app/c/[customerId]/preview/[proposalId]/frame/route.ts#L428) |
 | `GET` | `/c/:customerId/site/:siteId/editor` | [`apps/web/src/app/c/[customerId]/site/[siteId]/editor/route.ts:8`](../../../apps/web/src/app/c/[customerId]/site/[siteId]/editor/route.ts#L8) |
 <!-- /docs:routes -->
+
+When no Workers Custom Domains exist and no `legacyService` is supplied, the site-domain-switch route can attach each hostname in a matching Cloudflare account zone directly to `wh-dispatch`.
 
 ## How the list is grouped
 
