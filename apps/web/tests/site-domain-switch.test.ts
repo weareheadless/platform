@@ -5,6 +5,8 @@ const state = vi.hoisted(() => ({
   database: null as unknown,
   domains: [] as Array<Record<string, unknown>>,
   kv: new Map<string, string>(),
+  attachCalls: [] as Array<{ host: string; kv: string[] }>,
+  failAttachHost: "" as string,
 }));
 
 vi.mock("@/lib/env", () => ({
@@ -43,6 +45,8 @@ beforeEach(() => {
   sqlite = made.sqlite;
   state.database = made.database;
   state.kv.clear();
+  state.attachCalls = [];
+  state.failAttachHost = "";
   state.domains = [
     { id: "dom-apex", zone_id: "zone-1", zone_name: "switch.example", hostname: "switch.example", service: "legacy-worker", environment: "production", cert_id: "cert-1", previews_enabled: false, enabled: true },
     { id: "dom-www", zone_id: "zone-1", zone_name: "switch.example", hostname: "www.switch.example", service: "legacy-worker", environment: "production", cert_id: "cert-2", previews_enabled: false, enabled: true },
@@ -65,10 +69,16 @@ beforeEach(() => {
       const method = init?.method ?? "GET";
       const body = typeof init?.body === "string" ? init.body : undefined;
       if (url.origin !== "https://api.cloudflare.com") throw new Error(`unexpected fetch ${url}`);
+      if (url.pathname === "/client/v4/zones") {
+        const name = url.searchParams.get("name");
+        return envelope(name === "switch.example" ? [{ id: "zone-1", name: "switch.example" }] : []);
+      }
       if (url.pathname === `/client/v4/accounts/${ACCOUNT}/workers/domains`) {
         if (method === "GET") return envelope(state.domains);
         if (method === "PUT") {
           const parsed = JSON.parse(body ?? "{}") as Record<string, unknown>;
+          state.attachCalls.push({ host: String(parsed.hostname), kv: [...state.kv.keys()] });
+          if (state.failAttachHost === parsed.hostname) throw new Error("attach fixture failure");
           const record = {
             id: `dom-${state.domains.length + 1}`,
             environment: "production",
@@ -200,5 +210,68 @@ describe("POST /api/ops/site-domain-switch", () => {
     const missing = await POST(request(SWITCH));
     expect(missing.status).toBe(409);
     expect(((await missing.json()) as { error: string }).error).toBe("custom_domain_missing");
+  });
+
+  it("attaches hostnames in their account zone after writing KV and updates the site", async () => {
+    state.domains = [];
+    const answer = await POST(request(SWITCH));
+    expect(answer.status).toBe(200);
+    const result = await answer.json() as { legacyService: string | null; domains: Array<{ action: string }> };
+    expect(result.legacyService).toBeNull();
+    expect(result.domains.map((item) => item.action)).toEqual(["attached", "attached"]);
+    expect(state.attachCalls.map((call) => call.host)).toEqual(SWITCH.hostnames);
+    expect(state.attachCalls.every((call) => call.kv.includes("switch.example") && call.kv.includes("www.switch.example") && call.kv.includes("canonical:switch-site"))).toBe(true);
+    expect(state.domains.every((item) => item.service === "wh-dispatch")).toBe(true);
+    expect(sqlite.prepare("SELECT domain, domain_status FROM sites WHERE id = 'switch-site'").get()).toEqual({ domain: "switch.example", domain_status: "active" });
+  });
+
+  it("plans an attach without writes", async () => {
+    state.domains = [];
+    const answer = await POST(request({ ...SWITCH, dryRun: true }));
+    expect(answer.status).toBe(200);
+    const plan = await answer.json() as { legacyService: string | null; customDomains: unknown[]; changes: { customDomains: string[] } };
+    expect(plan.legacyService).toBeNull();
+    expect(plan.customDomains).toEqual([]);
+    expect(plan.changes.customDomains).toEqual([
+      "switch.example: attach → wh-dispatch (zone switch.example)",
+      "www.switch.example: attach → wh-dispatch (zone switch.example)",
+    ]);
+    expect(state.kv.size).toBe(0);
+    expect(state.attachCalls).toEqual([]);
+  });
+
+  it("detaches an earlier attach on partial failure and restores KV", async () => {
+    state.domains = [];
+    state.kv.set("unrelated", "preserved");
+    state.failAttachHost = "www.switch.example";
+    const answer = await POST(request(SWITCH));
+    expect(answer.status).toBe(502);
+    expect(await answer.json()).toMatchObject({ error: "switch_failed" });
+    expect(state.domains).toEqual([]);
+    expect(state.kv.get("unrelated")).toBe("preserved");
+    expect(state.kv.has("switch.example")).toBe(false);
+    expect(state.kv.has("www.switch.example")).toBe(false);
+    expect(state.kv.has("canonical:switch-site")).toBe(false);
+  });
+
+  it("refuses missing zones and mixed existing/missing domains", async () => {
+    state.domains = [];
+    const missingZone = await POST(request({ ...SWITCH, hostnames: ["fresh.not-in-account.example"], canonical: "fresh.not-in-account.example" }));
+    expect(missingZone.status).toBe(409);
+    expect(await missingZone.json()).toMatchObject({ error: "zone_missing" });
+    state.domains = [{ id: "dom-apex", zone_id: "zone-1", zone_name: "switch.example", hostname: "switch.example", service: "legacy-worker", environment: "production", previews_enabled: false, enabled: true }];
+    const mixed = await POST(request(SWITCH));
+    expect(mixed.status).toBe(409);
+    expect(await mixed.json()).toMatchObject({ error: "custom_domain_missing" });
+  });
+
+  it("rolls back an attach record by detaching both dispatch domains", async () => {
+    state.domains = [];
+    expect((await POST(request(SWITCH))).status).toBe(200);
+    const rolled = await POST(request({ customerId: "cust-switch", siteId: "switch-site", rollback: true }));
+    expect(rolled.status).toBe(200);
+    expect((await rolled.json() as { domains: Array<{ action: string }> }).domains.map((item) => item.action)).toEqual(["detached", "detached"]);
+    expect(state.domains).toEqual([]);
+    expect(state.kv.has("switch.example")).toBe(false);
   });
 });

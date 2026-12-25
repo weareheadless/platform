@@ -167,6 +167,18 @@ export async function listWorkerDomains(cf: Cloudflare): Promise<WorkerDomain[]>
 	return cf.call<WorkerDomain[]>("GET", "/workers/domains");
 }
 
+/** Find the account zone that exactly matches the longest suffix of a hostname. */
+export async function findZone(cf: Cloudflare, hostname: string): Promise<{ id: string; name: string } | null> {
+	const labels = hostname.toLowerCase().replace(/\.$/, "").split(".");
+	for (let start = 0; start <= labels.length - 2; start++) {
+		const name = labels.slice(start).join(".");
+		const zones = await cf.call<{ id: string; name: string }[]>("GET", `/zones?name=${encodeURIComponent(name)}`);
+		const exact = zones.find((zone) => zone.name.toLowerCase() === name);
+		if (exact) return exact;
+	}
+	return null;
+}
+
 /**
  * Re-point an existing Workers Custom Domain to another Worker in one request.
  *
@@ -201,6 +213,13 @@ export async function attachWorkerDomain(
 		environment: record.environment || "production",
 		enabled: record.enabled ?? true,
 		previews_enabled: record.previews_enabled ?? false,
+	});
+}
+
+/** Detach a Workers Custom Domain; an already absent record is considered detached. */
+export async function detachWorkerDomain(cf: Cloudflare, id: string): Promise<void> {
+	await cf.call("DELETE", `/workers/domains/${id}`).catch((error) => {
+		if (!(error instanceof CloudflareError && error.status === 404)) throw error;
 	});
 }
 

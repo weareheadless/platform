@@ -6,7 +6,8 @@
  *
  * Switch, for one platform site and its hostnames:
  *   1. validate the site row, the existing Workers Custom Domains (must all be on one legacy
- *      Worker) and the wh-hosts KV keys (a hostname owned by another site is refused);
+ *      Worker) and the wh-hosts KV keys (a hostname owned by another site is refused); when none
+ *      exist, attach domains in matching account zones directly to wh-dispatch instead.
  *   2. record the legacy custom-domain records, previous KV values and previous site row in
  *      wh-hosts under `ops:domain-switch:<siteId>` (encoded so the KV API's JSON handling
  *      cannot misread it) — rollback reads this record;
@@ -19,7 +20,7 @@
  * the legacy Worker in place, restores or deletes the KV keys, restores the site row, and
  * triggers the site step again. `dryRun` returns the plan without writing or calling to move.
  */
-import { attachWorkerDomain, deleteHostKey, DISPATCH_WORKER, listWorkerDomains, readHostKey, repointWorkerDomain, writeHostKey, type Cloudflare, type WorkerDomain } from "@platform/sites";
+import { attachWorkerDomain, deleteHostKey, detachWorkerDomain, DISPATCH_WORKER, findZone, listWorkerDomains, readHostKey, repointWorkerDomain, writeHostKey, type Cloudflare, type WorkerDomain } from "@platform/sites";
 
 import type { D1Database } from "./d1";
 import { first, nowIso } from "./db";
@@ -76,6 +77,7 @@ type SwitchRecord = {
   canonical: string;
   legacyService: string;
   legacyRecords: WorkerDomain[];
+  attachedHostnames?: string[];
   previousHosts: Record<string, string | null>;
   previousCanonical: string | null;
   previousSite: { domain: string | null; domain_id: string | null; domain_status: string | null };
@@ -98,7 +100,8 @@ function decodeRecord(value: string): SwitchRecord {
   const binary = binaryFromBase64(value.slice(SWITCH_VALUE_PREFIX.length));
   const bytes = Uint8Array.from(binary, (char) => char.charCodeAt(0));
   const parsed = JSON.parse(new TextDecoder().decode(bytes)) as SwitchRecord;
-  if (!parsed || parsed.version !== 1 || !Array.isArray(parsed.legacyRecords) || !Array.isArray(parsed.hostnames)) {
+  if (!parsed || parsed.version !== 1 || !Array.isArray(parsed.legacyRecords) || !Array.isArray(parsed.hostnames) ||
+    (parsed.attachedHostnames !== undefined && !Array.isArray(parsed.attachedHostnames))) {
     throw new DomainSwitchError("invalid_switch_record", 500, "the recorded switch state is incomplete");
   }
   return parsed;
@@ -208,6 +211,11 @@ export async function runSiteDomainSwitch(database: D1Database, cf: Cloudflare, 
       const current = currentDomains.find((domain) => domain.hostname === legacy.hostname) ?? null;
       return { legacy, current: current ? summarizeRecord(current) : null };
     });
+    const attachedHostnames = record.attachedHostnames ?? [];
+    const attachedCurrent = attachedHostnames.map((hostname) => {
+      const current = currentDomains.find((domain) => domain.hostname === hostname) ?? null;
+      return { hostname, current: current ? summarizeRecord(current) : null };
+    });
     if (dryRun) {
       return {
         dryRun: true,
@@ -224,7 +232,9 @@ export async function runSiteDomainSwitch(database: D1Database, cf: Cloudflare, 
         currentSite: { domain: site.domain, domain_id: site.domain_id, domain_status: site.domain_status },
         previousKv: { hosts: record.previousHosts, canonical: record.previousCanonical },
         changes: {
-          customDomains: record.legacyRecords.map((legacy) => `${legacy.hostname}: ${DISPATCH_WORKER} → ${legacy.service} (in place)`),
+          customDomains: attachedHostnames.length
+            ? attachedHostnames.map((host) => `${host}: detach from ${DISPATCH_WORKER}`)
+            : record.legacyRecords.map((legacy) => `${legacy.hostname}: ${DISPATCH_WORKER} → ${legacy.service} (in place)`),
           kv: "restore recorded wh-hosts values (delete keys that did not exist)",
           site: `restore domain/domain_id/domain_status from the recorded state`,
           crawlseo: `would queue crawlseo_site:${siteId}`,
@@ -234,7 +244,18 @@ export async function runSiteDomainSwitch(database: D1Database, cf: Cloudflare, 
 
     const results: Array<{ hostname: string; action: string; record: ReturnType<typeof summarizeRecord> }> = [];
     try {
-      for (const legacy of record.legacyRecords) {
+      if (attachedHostnames.length) {
+        for (const item of attachedCurrent) {
+          if (item.current?.service === DISPATCH_WORKER) {
+            await detachWorkerDomain(cf, item.current.id);
+            results.push({ hostname: item.hostname, action: "detached", record: item.current });
+          } else if (item.current) {
+            results.push({ hostname: item.hostname, action: "unchanged", record: item.current });
+          } else {
+            results.push({ hostname: item.hostname, action: "unchanged", record: { id: "", hostname: item.hostname, zone_id: "", zone_name: "", service: "", environment: "", enabled: false, previews_enabled: false } });
+          }
+        }
+      } else for (const legacy of record.legacyRecords) {
         const latest = await listWorkerDomains(cf);
         const current = latest.find((domain) => domain.hostname === legacy.hostname) ?? null;
         if (!current) {
@@ -276,11 +297,22 @@ export async function runSiteDomainSwitch(database: D1Database, cf: Cloudflare, 
   const records: WorkerDomain[] = [];
   for (const host of hostnames) {
     const record = currentDomains.find((domain) => domain.hostname.toLowerCase() === host);
-    if (!record) throw new DomainSwitchError("custom_domain_missing", 409, `no Workers Custom Domain exists for ${host}`);
-    records.push(record);
+    if (record) records.push(record);
+  }
+  const hasAll = records.length === hostnames.length;
+  if (!hasAll && records.length !== 0) throw new DomainSwitchError("custom_domain_missing", 409, "some hostnames have no Workers Custom Domain; all must exist or none may exist");
+  const attachMode = records.length === 0 && !(typeof input.legacyService === "string" && input.legacyService.trim());
+  if (records.length === 0 && !attachMode) throw new DomainSwitchError("custom_domain_missing", 409, `no Workers Custom Domain exists for the requested hostnames`);
+  const zones = new Map<string, { id: string; name: string }>();
+  if (attachMode) {
+    for (const host of hostnames) {
+      const zone = await findZone(cf, host);
+      if (!zone) throw new DomainSwitchError("zone_missing", 409, `no Cloudflare zone in this account for ${host}`);
+      zones.set(host, zone);
+    }
   }
   const dispatchRecords = records.filter((record) => record.service === DISPATCH_WORKER);
-  if (dispatchRecords.length === records.length) {
+  if (records.length > 0 && dispatchRecords.length === records.length) {
     throw new DomainSwitchError("already_switched", 409, `all hostnames already point at ${DISPATCH_WORKER}; use rollback mode to restore the legacy Worker`);
   }
   if (dispatchRecords.length > 0) {
@@ -293,7 +325,7 @@ export async function runSiteDomainSwitch(database: D1Database, cf: Cloudflare, 
     if (records.some((record) => record.service !== legacyService)) {
       throw new DomainSwitchError("legacy_service_mismatch", 409, `the Custom Domains do not all point at ${legacyService}`);
     }
-  } else {
+  } else if (!attachMode) {
     if (services.length !== 1) throw new DomainSwitchError("legacy_service_ambiguous", 409, "the Custom Domains point at different Workers; pass legacyService");
     legacyService = services[0]!;
   }
@@ -315,7 +347,7 @@ export async function runSiteDomainSwitch(database: D1Database, cf: Cloudflare, 
     siteId,
     hostnames,
     canonical,
-    legacyService,
+    legacyService: attachMode ? "" : legacyService,
     legacyRecords: records.map(({ id, zone_id, zone_name, hostname, service, environment, cert_id, previews_enabled, enabled }) => ({
       id,
       zone_id,
@@ -327,6 +359,7 @@ export async function runSiteDomainSwitch(database: D1Database, cf: Cloudflare, 
       previews_enabled,
       enabled,
     })),
+    ...(attachMode ? { attachedHostnames: hostnames } : {}),
     previousHosts,
     previousCanonical,
     previousSite,
@@ -344,7 +377,7 @@ export async function runSiteDomainSwitch(database: D1Database, cf: Cloudflare, 
       siteId,
       hostnames,
       canonical,
-      legacyService,
+      legacyService: attachMode ? null : legacyService,
       customDomains: records.map(summarizeRecord),
       previousSite,
       previousKv: { hosts: previousHosts, canonical: previousCanonical },
@@ -352,7 +385,9 @@ export async function runSiteDomainSwitch(database: D1Database, cf: Cloudflare, 
       settleMs,
       changes: {
         kv: { hosts: Object.fromEntries(hostnames.map((host) => [host, siteId])), [canonicalKey(siteId)]: canonical },
-        customDomains: records.map((item) => `${item.hostname}: ${item.service} → ${DISPATCH_WORKER} (PUT /workers/domains/${item.id}, in place, same id)`),
+        customDomains: attachMode
+          ? hostnames.map((host) => `${host}: attach → ${DISPATCH_WORKER} (zone ${zones.get(host)!.name})`)
+          : records.map((item) => `${item.hostname}: ${item.service} → ${DISPATCH_WORKER} (PUT /workers/domains/${item.id}, in place, same id)`),
         site: { domain: canonical, domain_id: null, domain_status: "active" },
         crawlseo: `would queue crawlseo_site:${siteId}`,
       },
@@ -360,6 +395,7 @@ export async function runSiteDomainSwitch(database: D1Database, cf: Cloudflare, 
   }
 
   let moved: WorkerDomain[] = [];
+  const attached: WorkerDomain[] = [];
   let siteUpdated = false;
   try {
     await writeHostKey(cf, switchKey(siteId), encodeRecord(record));
@@ -368,9 +404,16 @@ export async function runSiteDomainSwitch(database: D1Database, cf: Cloudflare, 
     // KV writes propagate asynchronously to every edge. Move traffic only after the mapping has
     // had a moment to land so the first request routed to wh-dispatch resolves to this site.
     if (settleMs > 0) await sleep(settleMs);
-    for (const current of records) {
-      const updated = await repointWorkerDomain(cf, current, DISPATCH_WORKER);
-      moved.push(updated);
+    if (attachMode) {
+      for (const host of hostnames) {
+        const zone = zones.get(host)!;
+        attached.push(await attachWorkerDomain(cf, { zone_id: zone.id, zone_name: zone.name, hostname: host, service: DISPATCH_WORKER, environment: "production", enabled: true, previews_enabled: false }));
+      }
+    } else {
+      for (const current of records) {
+        const updated = await repointWorkerDomain(cf, current, DISPATCH_WORKER);
+        moved.push(updated);
+      }
     }
     await database
       .prepare("UPDATE sites SET domain = ?2, domain_id = NULL, domain_status = 'active', updated_at = ?3 WHERE id = ?1 AND customer_id = ?4")
@@ -389,6 +432,10 @@ export async function runSiteDomainSwitch(database: D1Database, cf: Cloudflare, 
         console.error("[domain-switch] restore domain failed", updated.hostname, restoreError instanceof Error ? restoreError.message : "failed");
       }
     }
+    for (const updated of attached.reverse()) {
+      try { await detachWorkerDomain(cf, updated.id); }
+      catch (restoreError) { console.error("[domain-switch] detach domain failed", updated.hostname, restoreError instanceof Error ? restoreError.message : "failed"); }
+    }
     try {
       await restoreKv(cf, record);
     } catch (restoreError) {
@@ -406,8 +453,8 @@ export async function runSiteDomainSwitch(database: D1Database, cf: Cloudflare, 
     siteId,
     hostnames,
     canonical,
-    legacyService,
-    domains: moved.map((item) => ({ action: "repointed", record: summarizeRecord(item) })),
+    legacyService: attachMode ? null : legacyService,
+    domains: (attachMode ? attached : moved).map((item) => ({ action: attachMode ? "attached" : "repointed", record: summarizeRecord(item) })),
     site: { domain: canonical, domain_id: null, domain_status: "active" },
     recorded: { key: switchKey(siteId), capturedAt: record.capturedAt },
     crawlseo,

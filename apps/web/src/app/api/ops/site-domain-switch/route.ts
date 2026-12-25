@@ -17,6 +17,8 @@
  * previous KV values and site row under `ops:domain-switch:<siteId>`, re-points each Custom
  * Domain in place to wh-dispatch (PUT /workers/domains/{id}: same id, no delete/attach gap),
  * sets sites.domain/domain_status and queues the CrawlSEO site step.
+ * When no Workers Custom Domains exist and no legacyService is supplied, it can attach each
+ * hostname in a matching Cloudflare account zone directly to wh-dispatch.
  *
  * Rollback restores the recorded legacy custom-domain attachments in place, restores/deletes
  * the wh-hosts keys, restores the site row and queues the CrawlSEO site step again.
