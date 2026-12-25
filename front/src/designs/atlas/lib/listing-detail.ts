@@ -42,6 +42,7 @@ import {
 	type Fx,
 	type Listing,
 	type Locale,
+	type Media,
 	type Signal,
 	type Units,
 } from "./model.ts";
@@ -117,6 +118,49 @@ type Labels = Pick<Copy, "common" | "listing">;
 const PHOTO_W = 720;
 const FULL_W = 1600;
 
+export type CoverPhoto = {
+	src: string;
+	alt: string | null;
+	caption: string | null;
+	media: Media;
+};
+
+/**
+ * Resolve one published listing photo through the detail page's rules: the kit's `resolveMedia`
+ * (local `meta.storageKey` -> engine media route, legacy direct `src` kept, a bare id never
+ * becomes a URL), asked by width only so the photo keeps its native ratio. Returns null when
+ * the media has no address. This is the single resolver every cover surface uses (browse rail,
+ * latest rail, compare, homeSubjects) so none of them can disagree with the detail page.
+ */
+function resolvePhotoMedia(media: Media, origin: string, width: number, height?: number) {
+	const resolved = resolveMedia(media as never, width, height, undefined, origin);
+	if (!resolved?.src) return null;
+	return {
+		src: resolved.src,
+		srcset: resolved.srcset ?? null,
+		sizes: resolved.sizes ?? null,
+	};
+}
+
+/**
+ * The listing's cover photo for the browse rail, latest rail, compare sheet and home subjects:
+ * the first published usable, non-panorama photo in `listingPhotos()` order (cover, then
+ * gallery), resolved with the same rules as the detail page. A listing with no usable photo
+ * returns null, preserving the honest no-photo states (hatched browse tile, omitted latest card).
+ */
+export function listingCoverPhoto(listing: Listing, origin: string, width = PHOTO_W): CoverPhoto | null {
+	const media = listingPhotos(listing, 1)[0];
+	if (!media) return null;
+	const resolved = resolvePhotoMedia(media, origin, width);
+	if (!resolved) return null;
+	return {
+		src: resolved.src,
+		alt: media.alt ?? media.caption ?? null,
+		caption: media.caption ?? null,
+		media,
+	};
+}
+
 /**
  * The listing's photos for the detail view. content-v2 stores `gallery` as a repeater of
  * `{ image: { id, provider: "local", alt, caption }, caption }` and `cover` as `gallery[0].image`;
@@ -131,12 +175,12 @@ export function detailPhotos(listing: Listing, origin: string): DetailPhoto[] {
 	for (const media of listingPhotos(listing, 12)) {
 		// The kit derives the height from the photo's native ratio when only a width is asked for,
 		// so the resize never crops or stretches.
-		const resolved = resolveMedia(media as never, PHOTO_W, undefined, undefined, origin);
+		const resolved = resolvePhotoMedia(media, origin, PHOTO_W);
 		if (!resolved?.src) continue;
-		const full = resolveMedia(media as never, FULL_W, undefined, undefined, origin);
+		const full = resolvePhotoMedia(media, origin, FULL_W);
 		photos.push({
 			src: resolved.src,
-			srcset: resolved.srcset ?? null,
+			srcset: resolved.srcset,
 			sizes: resolved.srcset ? "(min-width: 1024px) 352px, calc(100vw - 2rem)" : null,
 			full: full?.src ?? resolved.src,
 			alt: media.alt ?? media.caption ?? `${listing.title} · ${photos.length + 1}`,
