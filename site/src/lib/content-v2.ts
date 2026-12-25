@@ -85,7 +85,7 @@ function requestError(error: unknown): never {
 		throw new ContentV2Error(error.message);
 	}
 	const name = error instanceof Error ? error.name : "";
-	if (name === "ContentCollectionNotFoundError" || name === "SchemaError") {
+	if (name === "ContentCollectionNotFoundError") {
 		throw new ContentV2Error(error instanceof Error ? error.message : String(error));
 	}
 	throw error;
@@ -106,7 +106,22 @@ function checkSlug(slug: unknown): asserts slug is string {
 async function collectionSchema(db: Kysely<unknown>, collection: string): Promise<CollectionWithFields> {
 	try {
 		checkCollectionName(collection);
-		const info = await new SchemaRegistry(db as never).getCollectionWithFields(collection).catch(() => null);
+		let info: CollectionWithFields | null;
+		try {
+			info = await new SchemaRegistry(db as never).getCollectionWithFields(collection);
+		} catch (error) {
+			if (error instanceof Error && error.name === "ContentCollectionNotFoundError") {
+				throw new ContentV2Error(`unknown collection: ${collection}`);
+			}
+			const detail = error instanceof Error ? error : new Error(String(error));
+			console.error("[content-v2] schema read failed", {
+				collection,
+				name: detail.name,
+				message: detail.message,
+				cause: detail.cause,
+			});
+			throw error;
+		}
 		if (!info) throw new ContentV2Error(`unknown collection: ${collection}`);
 		return info;
 	} catch (error) {
@@ -285,11 +300,11 @@ export async function translations(
 		if (typeof args.id !== "string" || args.id.trim() === "") throw new ContentV2Error("id is required");
 		await collectionSchema(db, args.collection);
 		const repo = new ContentRepository(db as never);
-		let source = await repo.findById(args.collection, args.id).catch(() => null);
+		let source = await repo.findById(args.collection, args.id);
 		if (source && (source.status !== "published" || isWithdrawnRow(source))) source = null;
 		if (!source) {
 			for (const locale of [locales.defaultLocale, ...locales.locales]) {
-				const found = await repo.findBySlug(args.collection, args.id, locale).catch(() => null);
+				const found = await repo.findBySlug(args.collection, args.id, locale);
 				if (found?.status === "published" && !isWithdrawnRow(found)) {
 					source = found;
 					break;
@@ -298,7 +313,7 @@ export async function translations(
 		}
 		if (!source) return { translationGroup: null, translations: [] };
 		const group = source.translationGroup || source.id;
-		const translationRows = await repo.findTranslations(args.collection, group).catch(() => []);
+		const translationRows = await repo.findTranslations(args.collection, group);
 		const translations = translationRows
 			.filter((row) => row.status === "published" && !isWithdrawnRow(row))
 			.map((row) => ({ id: row.id, locale: row.locale ?? locales.defaultLocale, slug: row.slug }))

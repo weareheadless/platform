@@ -77,6 +77,32 @@ test("content v2, site locales and sitemap hreflang on a bilingual local D1", as
 			pathToFileURL(join(ROOT, "src", "lib", "sitemap-i18n.ts")).href
 		);
 
+		await t.test("schema read failures propagate; only a missing collection becomes a 400", async () => {
+			const method = emdash.SchemaRegistry.prototype.getCollectionWithFields;
+			const dbSite = { locales: ["en"], defaultLocale: "en" };
+			const registryFailure = new Error("D1 overload");
+			try {
+				emdash.SchemaRegistry.prototype.getCollectionWithFields = async () => {
+					throw registryFailure;
+				};
+				await assert.rejects(entries(db, { collection: "products" }, dbSite), (error) => {
+					assert.equal(error, registryFailure);
+					assert.notEqual(error.name, "ContentV2Error");
+					return true;
+				});
+
+				emdash.SchemaRegistry.prototype.getCollectionWithFields = async () => null;
+				await assert.rejects(entries(db, { collection: "missing_collection" }, dbSite), (error) => {
+					assert.equal(error.name, "ContentV2Error");
+					assert.equal(error.message, "unknown collection: missing_collection");
+					assert.equal(error.status, 400);
+					return true;
+				});
+			} finally {
+				emdash.SchemaRegistry.prototype.getCollectionWithFields = method;
+			}
+		});
+
 		await t.test("locale configuration parsing and defaults", () => {
 			assert.deepEqual(parseSiteLocalesRow(null), { locales: ["en"], defaultLocale: "en" });
 			assert.deepEqual(parseSiteLocalesRow({}), { locales: ["en"], defaultLocale: "en" });

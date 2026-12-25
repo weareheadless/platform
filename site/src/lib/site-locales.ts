@@ -98,8 +98,20 @@ export async function getSiteLocales(db: Kysely<unknown>): Promise<SiteLocales> 
 			LIMIT 1
 		`.execute(db);
 		return parseSiteLocalesRow(result.rows[0]);
-	} catch {
-		return parseSiteLocalesRow(null);
+	} catch (error) {
+		// Sites that have not yet synced the additive locale fields keep the English default.
+		// Do not turn transient D1/Kysely failures into a successful English page response.
+		const message = error instanceof Error ? error.message : String(error);
+		if (/\b(no such table|no such column|undefined table|undefined column|does not exist)\b/i.test(message)) {
+			return parseSiteLocalesRow(null);
+		}
+		const detail = error instanceof Error ? error : new Error(message);
+		console.error("[site-locales] settings read failed", {
+			name: detail.name,
+			message: detail.message,
+			cause: detail.cause,
+		});
+		throw error;
 	}
 }
 
