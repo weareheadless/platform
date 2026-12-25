@@ -24,7 +24,7 @@ import {
 import { copy as copyFor, locationPrecisionNote, type Copy } from "./copy";
 import { hoodKey, hoodLabelFromKey } from "./hood-key";
 import { placeOf, townsWithListings, type Bundle } from "./data";
-import { buildListingDetail, detailStrings, type ListingDetail } from "./listing-detail";
+import { buildListingDetail, detailStrings, listingCoverPhoto, type ListingDetail } from "./listing-detail";
 import { renderListingDetail, type DetailStrings } from "./listing-detail-html";
 import { isWorldModelled } from "./world-coverage";
 import { inWorldExtent } from "./world-extent";
@@ -49,7 +49,6 @@ import {
 	type ConfidenceLevel,
 	type Listing,
 	type Locale,
-	type Media,
 	type Units,
 	type Fx,
 } from "./model";
@@ -322,13 +321,6 @@ export type ExploreView = {
 	};
 };
 
-function mediaSrc(media: Media | null, origin: string): string | null {
-	if (!media || !media.src) return null;
-	const src = media.src.trim();
-	if (!src) return null;
-	return src.startsWith("/") ? `${origin}${src}` : src;
-}
-
 function moneyUsd(usd: number | null, options: { units: Units; fx: Fx | null; locale: Locale }): string | null {
 	return formatFocusMoney(usd, options);
 }
@@ -561,7 +553,7 @@ export function buildExploreView(input: {
 			{ label: t.workspace.delivery, value: row.delivery },
 		].filter((item): item is { label: string; value: string } => Boolean(item.value));
 		const hasCoords = row.location.hasPin && row.location.coordinates !== null;
-		const media = original?.cover ?? original?.gallery?.[0] ?? null;
+		const cover = original ? listingCoverPhoto(original, origin) : null;
 		return {
 			slug: row.slug,
 			title: row.title,
@@ -591,8 +583,8 @@ export function buildExploreView(input: {
 			deltaText: delta.text,
 			deltaCaption: delta.caption,
 			facts,
-			photo: mediaSrc(media, origin),
-			photoAlt: media?.alt ?? null,
+			photo: cover?.src ?? null,
+			photoAlt: cover?.alt ?? null,
 			noCoords: !hasCoords,
 			noCoordsLabel: row.location.noPinNote ?? t.explorer.noPin,
 			precisionLabel: row.location.precisionLabel,
@@ -752,9 +744,9 @@ export function buildExploreView(input: {
 		const detail = ensureDetail(listing);
 		const home = homeSubjects[slug];
 		const outside = home?.outsideWorld ?? (typeof listing.lng === "number" && typeof listing.lat === "number" && !inWorldExtent(listing.lng, listing.lat));
-		const firstPhoto = detail.photos[0] ?? null;
-		const photo = firstPhoto?.src ?? home?.photo ?? mediaSrc(listing.cover ?? listing.gallery?.[0] ?? null, origin);
-		const photoAlt = firstPhoto?.alt ?? listing.cover?.alt ?? listing.gallery?.[0]?.alt ?? null;
+		const cover = listingCoverPhoto(listing, origin);
+		const photo = cover?.src ?? null;
+		const photoAlt = cover?.alt ?? listing.cover?.alt ?? listing.gallery?.[0]?.alt ?? null;
 		compareHomes[slug] = buildCompareHome({
 			listing,
 			detail,
@@ -942,11 +934,13 @@ export function buildExploreView(input: {
 		const detail = details[listing.slug];
 		if (!original || !home || !detail) continue;
 		// A cover photo is required: the cover media must itself be addressable (src or the
-		// engine's stored meta.storageKey) and resolve to a real URL. Detail photos resolve
-		// stored keys, so they are the authoritative source for the cover photo.
+		// engine's stored meta.storageKey) and resolve to a real URL. The shared cover resolver
+		// uses the same rules as the detail page, so a missing or unaddressable cover keeps the
+		// listing out of Latest homes rather than inventing a photo.
 		const cover = original.cover;
 		const coverUsable = Boolean(cover && (cover.src || cover.meta?.storageKey));
-		const photo = coverUsable ? detail.photos[0]?.src ?? home.photo ?? mediaSrc(cover, origin) : null;
+		const resolvedCover = coverUsable ? listingCoverPhoto(original, origin) : null;
+		const photo = resolvedCover?.src ?? null;
 		if (!photo) continue;
 		// Real observed/updated date only; never invent freshness for a row without one.
 		const rawDate = original.updatedAt ?? original.lastActivityAt ?? original.freshnessAsOf ?? original.priceSheetDateMax ?? original.priceSheetDate;
@@ -966,7 +960,7 @@ export function buildExploreView(input: {
 				detailHref: home.detailHref,
 				exploreHref: home.exploreHref,
 				photo,
-				photoAlt: detail.photos[0]?.alt ?? cover?.alt ?? home.title,
+				photoAlt: resolvedCover?.alt ?? detail.photos[0]?.alt ?? cover?.alt ?? home.title,
 				priceLabel,
 				priceOnRequest,
 				updatedAt: rawDate!,
