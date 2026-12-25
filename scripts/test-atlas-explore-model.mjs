@@ -437,7 +437,8 @@ const find = (view, slug) => view.population.find((row) => row.slug === slug);
 	const exact = find(en, "authoritative-exact").location;
 	eq(exact.precision, "exact");
 	eq(exact.noVerifiedRooftop, false);
-	eq(exact.precisionLabel, "Exact location");
+	eq(exact.precisionLabel, "Published location");
+	ok(!/Exact location|Ubicación exacta/.test(`${enLabels.precision.exact}|${esLabels.precision.exact}`), "no exact-location claim wording in either locale");
 
 	const area = find(en, "authoritative-area").location;
 	eq(area.precision, "area");

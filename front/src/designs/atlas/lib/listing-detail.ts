@@ -119,7 +119,7 @@ export type ListingDetail = {
 	locationPrecision?: string;
 };
 
-type Labels = Pick<Copy, "common" | "listing">;
+type Labels = Pick<Copy, "common" | "listing" | "focus">;
 
 const PHOTO_W = 720;
 const FULL_W = 1600;
@@ -362,14 +362,15 @@ export function buildListingDetail(input: {
 
 	const photos = detailPhotos(listing, origin);
 	const precisionKey = listing.locationPrecision ?? "unknown";
+	const precisionLabels = t.focus;
 	const precision =
 		precisionKey === "exact"
-			? es ? "Ubicación exacta" : "Exact location"
+			? precisionLabels.precision.exact
 			: precisionKey === "place"
-				? es ? "Lugar aproximado · sin techo verificado" : "Approximate place · no verified rooftop point"
+				? `${precisionLabels.precision.place} · ${precisionLabels.noVerifiedRooftop}`
 				: precisionKey === "none"
-					? es ? "Sin ubicación publicada" : "No location published"
-					: es ? "Precisión de ubicación desconocida · sin techo verificado" : "Location precision unknown · no verified rooftop point";
+					? precisionLabels.precision.none
+					: `${precisionLabels.precision.unknown} · ${precisionLabels.noVerifiedRooftop}`;
 
 	return {
 		slug: listing.slug,

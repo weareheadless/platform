@@ -566,7 +566,7 @@ export function copy(locale: Locale) {
 				unavailable: t("No comparison available", "Sin comparación disponible"),
 			},
 			precision: {
-				exact: t("Exact location", "Ubicación exacta"),
+				exact: t("Published location", "Ubicación publicada"),
 				place: t("Approximate place", "Lugar aproximado"),
 				area: t("Approximate area", "Área aproximada"),
 				none: t("No location published", "Sin ubicación publicada"),
