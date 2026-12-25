@@ -114,13 +114,13 @@ function transformLocations(src) {
 	out = replaceOnce(
 		out,
 		"export const OPENING_GATE_S = 6.0;",
-		"export const OPENING_GATE_S = 6.0;\nexport const OPENING_HOLD_CAP_S = 281; // ATLAS-OPENING-R3: hold cap = 1.5x measured slow-4G first-segment wire time (slow-4G desktop 187.2 s measured wire, 281 s cap; slow-4G phone wire 178.4 s; headless SwiftShader, phone 4x CPU)\nexport const OPENING_HOLD_CAP_MS = Math.round(OPENING_HOLD_CAP_S * 1000);",
+		"export const OPENING_GATE_S = 6.0;\nexport const OPENING_HOLD_CAP_S = 15; // ATLAS-OPENING-R3: visitor hold cap measured from the first rendered frame; at the cap the descent starts with whatever is ready and missing sectors arrive during motion under the per-frame budget\nexport const OPENING_HOLD_CAP_MS = Math.round(OPENING_HOLD_CAP_S * 1000);",
 		"locations.opening hold cap",
 	);
 	out = replaceOnce(
 		out,
 		"\t\tcompletionReason: null, events: [], holdIndex: null, holdSlug: null, holdProgress: 0, stopCount: 0,\n\t};",
-		"\t\tcompletionReason: null, events: [], holdIndex: null, holdSlug: null, holdProgress: 0, stopCount: 0,\n\t\tpreRoll: false, preRollReason: null, holdStartedAt: null, holdCapMs: OPENING_HOLD_CAP_MS, immediate: !!opts.immediate, timelineWarpMs: 0, timelineWarpLastAt: null, timelineScale: 1,\n\t};",
+		"\t\tcompletionReason: null, events: [], holdIndex: null, holdSlug: null, holdProgress: 0, stopCount: 0,\n\t\tpreRoll: false, preRollReason: null, holdStartedAt: null, holdFirstFrameAt: null, holdCapMs: OPENING_HOLD_CAP_MS, immediate: !!opts.immediate, timelineWarpMs: 0, timelineWarpLastAt: null, timelineScale: 1,\n\t};",
 		"locations.opening preRoll state",
 	);
 	out = replaceOnce(
@@ -132,43 +132,43 @@ function transformLocations(src) {
 	out = replaceOnce(
 		out,
 		"\t\t\tactive: state.active,\n\t\t\tphase: state.phase,\n\t\t\telapsedS: state.phase === \"end\" ? state.durationS : Math.round(elapsed * 1000) / 1000,",
-		"\t\t\tactive: state.active,\n\t\t\tphase: state.phase,\n\t\t\tpreRoll: state.preRoll,\n\t\t\tpreRollReason: state.preRollReason,\n\t\t\tpreRollElapsedS: state.preRoll ? Math.round(Math.max(0, (state.pausedAt != null ? state.pausedAt : now) - (state.holdStartedAt != null ? state.holdStartedAt : now)) / 10) / 100 : 0,\n\t\t\tholdCapS: Math.round(state.holdCapMs) / 1000,\n\t\t\ttimelineScale: state.timelineScale != null ? state.timelineScale : 1, timelineWarpS: Math.round((state.timelineWarpMs || 0) / 10) / 100,\n\t\t\telapsedS: state.phase === \"end\" ? state.durationS : Math.round(elapsed * 1000) / 1000,",
+		"\t\t\tactive: state.active,\n\t\t\tphase: state.phase,\n\t\t\tpreRoll: state.preRoll,\n\t\t\tpreRollReason: state.preRollReason,\n\t\t\tpreRollElapsedS: state.preRoll && state.holdStartedAt != null ? Math.round(Math.max(0, (state.pausedAt != null ? state.pausedAt : now) - state.holdStartedAt) / 10) / 100 : 0,\n\t\t\tholdCapS: Math.round(state.holdCapMs) / 1000,\n\t\t\ttimelineScale: state.timelineScale != null ? state.timelineScale : 1, timelineWarpS: Math.round((state.timelineWarpMs || 0) / 10) / 100,\n\t\t\telapsedS: state.phase === \"end\" ? state.durationS : Math.round(elapsed * 1000) / 1000,",
 		"locations.opening snapshot preRoll",
 	);
 	out = replaceOnce(
 		out,
 		"\t\tstate.reducedMotion = opts.reducedMotion != null ? !!opts.reducedMotion : state.reducedMotion;\n\t\tstate.events = [];\n\t\tif (state.reducedMotion) {\n\t\t\tstate.active = false;\n\t\t\tstate.phase = \"end\";\n\t\t\tstate.pinProgress = 0;\n\t\t\tstate.completionReason = \"reduced-motion\";\n\t\t\tstate.progress = 1;\n\t\t\treturn { pose: { ...state.restPose }, done: true, reducedMotion: true, events: [] };\n\t\t}\n\t\tstate.active = true;\n\t\tpushEvent(\"opening-start\", { durationS: state.durationS, restView: state.restView, profile, stopCount: state.stopCount });",
-		"\t\tstate.reducedMotion = opts.reducedMotion != null ? !!opts.reducedMotion : state.reducedMotion;\n\t\tstate.events = [];\n\t\tif (state.immediate) {\n\t\t\tstate.active = false;\n\t\t\tstate.preRoll = false;\n\t\t\tstate.phase = \"end\";\n\t\t\tstate.pinProgress = 0;\n\t\t\tstate.completionReason = \"immediate\";\n\t\t\tstate.progress = 1;\n\t\t\treturn { pose: { ...state.restPose }, done: true, immediate: true, events: [] };\n\t\t}\n\t\tstate.preRoll = true;\n\t\tstate.preRollReason = null;\n\t\tstate.timelineWarpMs = 0;\n\t\tstate.timelineWarpLastAt = null;\n\t\tstate.timelineScale = 1;\n\t\tstate.holdStartedAt = now;\n\t\tstate.holdCapMs = opts.holdCapMs != null && Number.isFinite(Number(opts.holdCapMs)) && Number(opts.holdCapMs) > 0 ? Number(opts.holdCapMs) : (shot && shot.holdCapMs != null && Number.isFinite(Number(shot.holdCapMs)) ? Number(shot.holdCapMs) : OPENING_HOLD_CAP_MS);\n\t\tstate.active = true;\n\t\tpushEvent(\"opening-start\", { durationS: state.durationS, restView: state.restView, profile, stopCount: state.stopCount, preRoll: true, reducedMotion: state.reducedMotion });",
+		"\t\tstate.reducedMotion = opts.reducedMotion != null ? !!opts.reducedMotion : state.reducedMotion;\n\t\tstate.events = [];\n\t\tif (state.immediate) {\n\t\t\tstate.active = false;\n\t\t\tstate.preRoll = false;\n\t\t\tstate.phase = \"end\";\n\t\t\tstate.pinProgress = 0;\n\t\t\tstate.completionReason = \"immediate\";\n\t\t\tstate.progress = 1;\n\t\t\treturn { pose: { ...state.restPose }, done: true, immediate: true, events: [] };\n\t\t}\n\t\tstate.preRoll = true;\n\t\tstate.preRollReason = null;\n\t\tstate.timelineWarpMs = 0;\n\t\tstate.timelineWarpLastAt = null;\n\t\tstate.timelineScale = 1;\n\t\tstate.holdStartedAt = null;\n\t\tstate.holdFirstFrameAt = null;\n\t\tstate.holdCapMs = opts.holdCapMs != null && Number.isFinite(Number(opts.holdCapMs)) && Number(opts.holdCapMs) > 0 ? Number(opts.holdCapMs) : (shot && shot.holdCapMs != null && Number.isFinite(Number(shot.holdCapMs)) ? Number(shot.holdCapMs) : OPENING_HOLD_CAP_MS);\n\t\tstate.active = true;\n\t\tpushEvent(\"opening-start\", { durationS: state.durationS, restView: state.restView, profile, stopCount: state.stopCount, preRoll: true, reducedMotion: state.reducedMotion });",
 		"locations.opening start preRoll",
 	);
 	out = replaceOnce(
 		out,
 		"\t\tif (state.pausedAt != null) {\n\t\t\tconst delta = Math.max(0, now - state.pausedAt);\n\t\t\tstate.startedAt += delta;\n\t\t\tstate.pausedAt = null;\n\t\t\tif (state.waiting && state.waitingAt != null) state.waitingAt = now;\n\t\t}\n\t}\n\tfunction finish(now, reason) {\n\t\tstate.active = false;",
-		"\t\tif (state.pausedAt != null) {\n\t\t\tconst delta = Math.max(0, now - state.pausedAt);\n\t\t\tstate.startedAt += delta;\n\t\t\tif (state.preRoll && state.holdStartedAt != null) state.holdStartedAt += delta;\n\t\t\tstate.pausedAt = null;\n\t\t\tstate.timelineWarpLastAt = now;\n\t\t\tif (state.waiting && state.waitingAt != null) state.waitingAt = now;\n\t\t}\n\t}\n\tfunction finish(now, reason) {\n\t\tstate.active = false;\n\t\tstate.preRoll = false;\n\t\tstate.holdStartedAt = null;\n\t\tstate.timelineWarpMs = 0;\n\t\tstate.timelineWarpLastAt = null;\n\t\tstate.timelineScale = 1;",
+		"\t\tif (state.pausedAt != null) {\n\t\t\tconst delta = Math.max(0, now - state.pausedAt);\n\t\t\tstate.startedAt += delta;\n\t\t\tif (state.preRoll && state.holdStartedAt != null) state.holdStartedAt += delta;\n\t\t\tstate.pausedAt = null;\n\t\t\tstate.timelineWarpLastAt = now;\n\t\t\tif (state.waiting && state.waitingAt != null) state.waitingAt = now;\n\t\t}\n\t}\n\tfunction markFirstFrame(at) {\n\t\tif (!state.active || !state.preRoll) return { marked: false, active: false };\n\t\tif (state.holdStartedAt != null) return { marked: false, active: true, holdStartedAt: state.holdStartedAt };\n\t\tstate.holdStartedAt = Number.isFinite(Number(at)) ? Number(at) : 0;\n\t\tstate.holdFirstFrameAt = state.holdStartedAt;\n\t\treturn { marked: true, active: true, holdStartedAt: state.holdStartedAt };\n\t}\n\tfunction finish(now, reason) {\n\t\tstate.active = false;\n\t\tstate.preRoll = false;\n\t\tstate.holdStartedAt = null;\n\t\tstate.holdFirstFrameAt = null;\n\t\tstate.timelineWarpMs = 0;\n\t\tstate.timelineWarpLastAt = null;\n\t\tstate.timelineScale = 1;",
 		"locations.opening setHidden/finish preRoll",
 	);
 	out = replaceOnce(
 		out,
 		"\t\tif (state.reducedMotion) {\n\t\t\tconst pose = finish(now, \"reduced-motion\");\n\t\t\tflush();\n\t\t\treturn { active: false, pose, done: true, events, opening: snapshot({ now, hidden }) };\n\t\t}\n\t\tif (hidden) {\n\t\t\tif (state.pausedAt == null) state.pausedAt = now;\n\t\t\tconst pose = poseAtElapsed(elapsedAt(now));\n\t\t\tflush();\n\t\t\treturn { active: true, pose, waiting: state.waiting, events, opening: snapshot({ now, hidden }) };\n\t\t}\n\t\tif (state.pausedAt != null) {\n\t\t\tconst delta = Math.max(0, now - state.pausedAt);\n\t\t\tstate.startedAt += delta;\n\t\t\tstate.pausedAt = null;\n\t\t\tif (state.waiting && state.waitingAt != null) state.waitingAt = now;\n\t\t}\n\t\tif (state.waiting) {",
-		"\t\tif (hidden) {\n\t\t\tif (state.pausedAt == null) state.pausedAt = now;\n\t\t\tstate.timelineWarpLastAt = null;\n\t\t\tconst pose = state.preRoll ? { ...poseAtElapsed(0) } : poseAtElapsed(elapsedAt(now));\n\t\t\tflush();\n\t\t\treturn { active: true, pose, waiting: state.waiting, preRoll: state.preRoll, events, opening: snapshot({ now, hidden }) };\n\t\t}\n\t\tif (state.pausedAt != null) {\n\t\t\tconst delta = Math.max(0, now - state.pausedAt);\n\t\t\tstate.startedAt += delta;\n\t\t\tif (state.preRoll && state.holdStartedAt != null) state.holdStartedAt += delta;\n\t\t\tstate.pausedAt = null;\n\t\t\tstate.timelineWarpLastAt = now;\n\t\t\tif (state.waiting && state.waitingAt != null) state.waitingAt = now;\n\t\t}\n\t\tif (state.preRoll) {\n\t\t\tconst holdElapsed = Math.max(0, now - (state.holdStartedAt != null ? state.holdStartedAt : now));\n\t\t\tconst stillDegraded = state.reducedMotion && input.stillDegraded === true;\n\t\t\tconst timedOut = input.holdTimeout === true || (!state.reducedMotion && state.holdCapMs > 0 && input.holdTimeout !== false && holdElapsed >= state.holdCapMs);\n\t\t\tif (input.pathReady === true || timedOut || stillDegraded) {\n\t\t\t\tstate.preRoll = false;\n\t\t\t\tstate.preRollReason = input.pathReady === true ? \"ready\" : (stillDegraded && !timedOut ? \"reduced-motion-degraded\" : \"timeout\");\n\t\t\t\tstate.holdStartedAt = null;\n\t\t\t\tstate.startedAt = now;\n\t\t\t\tstate.timelineWarpMs = 0;\n\t\t\t\tstate.timelineWarpLastAt = now;\n\t\t\t\tstate.timelineScale = 1;\n\t\t\t\tstate.pausedAt = null;\n\t\t\t\tif (state.preRollReason === \"timeout\") pushEvent(\"opening-hold-timeout\", { holdS: Math.round(holdElapsed) / 1000, capS: Math.round(state.holdCapMs / 10) / 100 });\n\t\t\t\tif (state.reducedMotion) {\n\t\t\t\t\tconst pose = finish(now, \"reduced-motion\");\n\t\t\t\t\tflush();\n\t\t\t\t\treturn { active: false, pose, done: true, events, opening: snapshot({ now, hidden }) };\n\t\t\t\t}\n\t\t\t} else {\n\t\t\t\tconst pose = { ...poseAtElapsed(0) };\n\t\t\t\tstate.progress = 0;\n\t\t\t\tstate.pinProgress = openingPinRise(pose.y, profile);\n\t\t\t\tflush();\n\t\t\t\treturn { active: true, pose, waiting: false, preRoll: true, events, opening: snapshot({ now, hidden }) };\n\t\t\t}\n\t\t} else if (state.reducedMotion) {\n\t\t\tconst pose = finish(now, \"reduced-motion\");\n\t\t\tflush();\n\t\t\treturn { active: false, pose, done: true, events, opening: snapshot({ now, hidden }) };\n\t\t}\n\t\tif (state.waiting) {",
+		"\t\tif (hidden) {\n\t\t\tif (state.pausedAt == null) state.pausedAt = now;\n\t\t\tstate.timelineWarpLastAt = null;\n\t\t\tconst pose = state.preRoll ? { ...poseAtElapsed(0) } : poseAtElapsed(elapsedAt(now));\n\t\t\tflush();\n\t\t\treturn { active: true, pose, waiting: state.waiting, preRoll: state.preRoll, events, opening: snapshot({ now, hidden }) };\n\t\t}\n\t\tif (state.pausedAt != null) {\n\t\t\tconst delta = Math.max(0, now - state.pausedAt);\n\t\t\tstate.startedAt += delta;\n\t\t\tif (state.preRoll && state.holdStartedAt != null) state.holdStartedAt += delta;\n\t\t\tstate.pausedAt = null;\n\t\t\tstate.timelineWarpLastAt = now;\n\t\t\tif (state.waiting && state.waitingAt != null) state.waitingAt = now;\n\t\t}\n\t\tif (state.preRoll) {\n\t\t\tconst holdElapsed = Math.max(0, now - (state.holdStartedAt != null ? state.holdStartedAt : now));\n\t\t\tconst stillDegraded = state.reducedMotion && input.stillDegraded === true;\n\t\t\tconst timedOut = input.holdTimeout === true || (state.holdCapMs > 0 && input.holdTimeout !== false && holdElapsed >= state.holdCapMs);\n\t\t\tif (input.pathReady === true || timedOut || stillDegraded) {\n\t\t\t\tstate.preRoll = false;\n\t\t\t\tstate.preRollReason = input.pathReady === true ? \"ready\" : (stillDegraded && !timedOut ? \"reduced-motion-degraded\" : \"timeout\");\n\t\t\t\tstate.holdStartedAt = null;\n\t\t\t\tstate.startedAt = now;\n\t\t\t\tstate.timelineWarpMs = 0;\n\t\t\t\tstate.timelineWarpLastAt = now;\n\t\t\t\tstate.timelineScale = 1;\n\t\t\t\tstate.pausedAt = null;\n\t\t\t\tif (state.preRollReason === \"timeout\") pushEvent(\"opening-hold-timeout\", { holdS: Math.round(holdElapsed) / 1000, capS: Math.round(state.holdCapMs / 10) / 100 });\n\t\t\t\tif (state.reducedMotion) {\n\t\t\t\t\tconst pose = finish(now, \"reduced-motion\");\n\t\t\t\t\tflush();\n\t\t\t\t\treturn { active: false, pose, done: true, events, opening: snapshot({ now, hidden }) };\n\t\t\t\t}\n\t\t\t} else {\n\t\t\t\tconst pose = { ...poseAtElapsed(0) };\n\t\t\t\tstate.progress = 0;\n\t\t\t\tstate.pinProgress = openingPinRise(pose.y, profile);\n\t\t\t\tflush();\n\t\t\t\treturn { active: true, pose, waiting: false, preRoll: true, events, opening: snapshot({ now, hidden }) };\n\t\t\t}\n\t\t} else if (state.reducedMotion) {\n\t\t\tconst pose = finish(now, \"reduced-motion\");\n\t\t\tflush();\n\t\t\treturn { active: false, pose, done: true, events, opening: snapshot({ now, hidden }) };\n\t\t}\n\t\tif (state.waiting) {",
 		"locations.opening frame preRoll",
 	);
 	out = replaceOnce(
 		out,
 		"\t\tstate.active = false;\n\t\tstate.waiting = false;\n\t\tstate.waitingAt = null;\n\t\tstate.interruptedBy = input.reason || \"input\";",
-		"\t\tstate.active = false;\n\t\tstate.waiting = false;\n\t\tstate.waitingAt = null;\n\t\tstate.preRoll = false;\n\t\tstate.holdStartedAt = null;\n\t\tstate.timelineWarpMs = 0;\n\t\tstate.timelineWarpLastAt = null;\n\t\tstate.timelineScale = 1;\n\t\tstate.interruptedBy = input.reason || \"input\";",
+		"\t\tstate.active = false;\n\t\tstate.waiting = false;\n\t\tstate.waitingAt = null;\n\t\tstate.preRoll = false;\n\t\tstate.holdStartedAt = null;\n\t\tstate.holdFirstFrameAt = null;\n\t\tstate.timelineWarpMs = 0;\n\t\tstate.timelineWarpLastAt = null;\n\t\tstate.timelineScale = 1;\n\t\tstate.interruptedBy = input.reason || \"input\";",
 		"locations.opening interrupt preRoll",
 	);
 	out = replaceOnce(
 		out,
 		"\t\tstate.redirects++;\n\t\tstate.waiting = false;\n\t\tstate.waitingAt = null;",
-		"\t\tstate.redirects++;\n\t\tstate.waiting = false;\n\t\tstate.waitingAt = null;\n\t\tif (state.preRoll) { state.preRoll = false; state.preRollReason = \"redirect\"; state.holdStartedAt = null; state.startedAt = now; state.pausedAt = null; state.timelineWarpMs = 0; state.timelineWarpLastAt = null; } else { state.startedAt = now - elapsed * 1000; state.timelineWarpMs = 0; state.timelineWarpLastAt = null; state.timelineScale = 1; }",
+		"\t\tstate.redirects++;\n\t\tstate.waiting = false;\n\t\tstate.waitingAt = null;\n\t\tif (state.preRoll) { state.preRoll = false; state.preRollReason = \"redirect\"; state.holdStartedAt = null; state.holdFirstFrameAt = null; state.startedAt = now; state.pausedAt = null; state.timelineWarpMs = 0; state.timelineWarpLastAt = null; } else { state.startedAt = now - elapsed * 1000; state.timelineWarpMs = 0; state.timelineWarpLastAt = null; state.timelineScale = 1; }",
 		"locations.opening redirect preRoll release",
 	);
 	out = replaceOnce(
 		out,
 		"\treturn {\n\t\tstart, frame, redirect, interrupt, snapToRest, setHidden, setReducedMotion,\n\t\tisActive: () => state.active,\n\t\tisWaiting: () => state.waiting,\n\t\tisHeld: () => state.held,\n\t\tgetState: (now = 0, hidden = false) => snapshot({ now, hidden }),\n\t\tgetPose: (now = 0) => poseAtElapsed(Math.min(state.durationS, elapsedAt(now))),\n\t\tgetVelocity: (now = 0) => pathVelocity(Math.min(state.durationS, elapsedAt(now))),\n\t};",
-		"\treturn {\n\t\tstart, frame, redirect, interrupt, snapToRest, setHidden, setReducedMotion,\n\t\tisActive: () => state.active,\n\t\tisWaiting: () => state.waiting,\n\t\tisPreRoll: () => state.preRoll,\n\t\tisHeld: () => state.held,\n\t\tgetState: (now = 0, hidden = false) => snapshot({ now, hidden }),\n\t\tgetPose: (now = 0) => poseAtElapsed(Math.min(state.durationS, elapsedAt(now))),\n\t\tgetVelocity: (now = 0) => state.preRoll ? [0, 0, 0, 0, 0] : pathVelocity(Math.min(state.durationS, elapsedAt(now))),\n\t\tgetPathPoses: (count = 25) => {\n\t\t\tif (!state.path) return state.restPose ? [{ ...state.restPose }] : [];\n\t\t\tconst n = Math.max(2, Math.min(64, Math.round(Number(count) || 25)));\n\t\t\tconst out = [];\n\t\t\tfor (let i = 0; i < n; i++) out.push({ ...state.path.at((state.path.durationS * i) / (n - 1)) });\n\t\t\treturn out;\n\t\t},\n\t};",
+		"\treturn {\n\t\tstart, frame, redirect, interrupt, snapToRest, setHidden, setReducedMotion, markFirstFrame,\n\t\tisActive: () => state.active,\n\t\tisWaiting: () => state.waiting,\n\t\tisPreRoll: () => state.preRoll,\n\t\tisHeld: () => state.held,\n\t\tgetState: (now = 0, hidden = false) => snapshot({ now, hidden }),\n\t\tgetPose: (now = 0) => poseAtElapsed(Math.min(state.durationS, elapsedAt(now))),\n\t\tgetVelocity: (now = 0) => state.preRoll ? [0, 0, 0, 0, 0] : pathVelocity(Math.min(state.durationS, elapsedAt(now))),\n\t\tgetPathPoses: (count = 25) => {\n\t\t\tif (!state.path) return state.restPose ? [{ ...state.restPose }] : [];\n\t\t\tconst n = Math.max(2, Math.min(64, Math.round(Number(count) || 25)));\n\t\t\tconst out = [];\n\t\t\tfor (let i = 0; i < n; i++) out.push({ ...state.path.at((state.path.durationS * i) / (n - 1)) });\n\t\t\treturn out;\n\t\t},\n\t};",
 		"locations.opening controller methods",
 	);
 	out = replaceOnce(
@@ -3600,7 +3600,7 @@ function updateAssembly(t) {
 	out = replaceOnce(
 		out,
 		"\tsetupSections();\n\tinitWorker();\n\tpumpLoad();\n\tinitOpeningPins();\n\tinitOpeningInputGuards();\n\tstartOpeningFlight({ hasSeedCamera: !!seedCam });\n\t// first paint (sky + sea + horizon)\n\tif (!state.hidden) renderFrame(now());",
-		"\tsetupSections();\n\tinitWorker();\n\tpumpLoad();\n\tawait warmSceneBeforeFirstFrame(); /* ATLAS-SMOOTH-LOAD: budgeted program warm */\n\tif (destroyed) return;\n\tinitOpeningPins();\n\tinitOpeningInputGuards();\n\tstartOpeningFlight({ hasSeedCamera: !!seedCam });\n\t// first paint (sky + sea + horizon)\n\tif (!state.hidden) renderFrame(now());",
+		"\tsetupSections();\n\tinitWorker();\n\tawait warmSceneBeforeFirstFrame(); /* ATLAS-SMOOTH-LOAD: budgeted program warm */\n\tif (destroyed) return;\n\tinitOpeningPins();\n\tinitOpeningInputGuards();\n\tstartOpeningFlight({ hasSeedCamera: !!seedCam });\n\tpumpLoad(); /* ATLAS-OPENING-R3: first fetches follow the screen-importance hold order */\n\t// first paint (sky + sea + horizon)\n\tif (!state.hidden) renderFrame(now());\n\tif (typeof openingMarkFirstFrame === \"function\") { try { openingMarkFirstFrame(now()); } catch (_) {} }",
 		"smooth-load boot warm and first frame",
 	);
 
@@ -3655,7 +3655,7 @@ function transformSectorLayersR3(src) {
 	out = replaceOnce(
 		out,
 		"\t\tif (destList.length) {\n\t\t\tfor (const rec of sectors.values()) {\n\t\t\t\tconst b = sectorBounds(rec);\n\t\t\t\tif (!b) continue;\n\t\t\t\tlet include = false;\n\t\t\t\tfor (let i = 0; i < destList.length; i++) {\n\t\t\t\t\tconst p = destList[i];\n\t\t\t\t\tif (!p) continue;\n\t\t\t\t\tif (p.x >= b[0] && p.x <= b[2] && p.z >= b[1] && p.z <= b[3]) { include = true; break; }\n\t\t\t\t\tif (flightCtx.explicit && inFrustumAtPose(p, b, fov, aspect)) { include = true; break; }\n\t\t\t\t}\n\t\t\t\tif (!include) continue;\n\t\t\t\tlet md = Infinity;\n\t\t\t\tfor (let i = 0; i < destList.length; i++) {\n\t\t\t\t\tconst p = destList[i];\n\t\t\t\t\tif (!p) continue;\n\t\t\t\t\tconst dd = distToBounds(p, b);\n\t\t\t\t\tif (dd < md) md = dd;\n\t\t\t\t}\n\t\t\t\tdestKeys.add(rec.key);\n\t\t\t\tdestDistByKey.set(rec.key, md);\n\t\t\t}\n\t\t}",
-		"\t\t// ATLAS-OPENING-R3: the runtime path-segment plan (0.1 s poses with arrival order) is\n\t\t// the single source of truth for which opening sectors/layers are needed and when.\n\t\tconst openingPlan = (flightCtx.explicit && flightCtx.kind === \"opening\" && lastState && lastState.openingPlan && Array.isArray(lastState.openingPlan.required)) ? lastState.openingPlan : null;\n\t\tif (openingPlan) {\n\t\t\tif (flightCtx.openingPlanRef !== openingPlan) {\n\t\t\t\tconst layerSets = new Map();\n\t\t\t\tconst byKey = new Map();\n\t\t\t\tfor (const entry of openingPlan.required) {\n\t\t\t\t\tif (!entry || !entry.key) continue;\n\t\t\t\t\tlayerSets.set(entry.key, new Set(entry.layers || []));\n\t\t\t\t\tbyKey.set(entry.key, Number.isFinite(entry.arrivalS) ? entry.arrivalS : (Number.isFinite(entry.minD) ? entry.minD : 0));\n\t\t\t\t}\n\t\t\t\tconst keys = new Set(Array.from(layerSets.keys()));\n\t\t\t\tflightCtx.openingPlanRef = openingPlan;\n\t\t\t\tflightCtx.openingLayerSets = layerSets;\n\t\t\t\tflightCtx.destKeysPlan = keys;\n\t\t\t\tflightCtx.destDistPlan = byKey;\n\t\t\t\tconst firstPairs = new Set();\n\t\t\t\tconst firstKeys = new Set();\n\t\t\t\tif (openingPlan.first) {\n\t\t\t\t\tfor (const fe of (openingPlan.first.required || [])) {\n\t\t\t\t\t\tif (!fe || !fe.key) continue;\n\t\t\t\t\t\tfirstKeys.add(fe.key);\n\t\t\t\t\t\tfor (const fl of (fe.layers || [])) firstPairs.add(fl + \":\" + fe.key);\n\t\t\t\t\t}\n\t\t\t\t}\n\t\t\t\tflightCtx.openingFirstPairs = firstPairs;\n\t\t\t\tflightCtx.openingFirstKeys = firstKeys;\n\t\t\t}\n\t\t\tdestKeys = new Set(flightCtx.destKeysPlan);\n\t\t\tdestDistByKey = flightCtx.destDistPlan;\n\t\t} else {\n\t\t\tflightCtx.openingPlanRef = null;\n\t\t\tflightCtx.openingLayerSets = null;\n\t\t\tflightCtx.destKeysPlan = null;\n\t\t\tflightCtx.destDistPlan = null;\n\t\t\tflightCtx.openingFirstPairs = null;\n\t\t\tflightCtx.openingFirstKeys = null;\n\t\t}\n\t\tif (!openingPlan && destList.length) {\n\t\t\tfor (const rec of sectors.values()) {\n\t\t\t\tconst b = sectorBounds(rec);\n\t\t\t\tif (!b) continue;\n\t\t\t\tlet include = false;\n\t\t\t\tfor (let i = 0; i < destList.length; i++) {\n\t\t\t\t\tconst p = destList[i];\n\t\t\t\t\tif (!p) continue;\n\t\t\t\t\tif (p.x >= b[0] && p.x <= b[2] && p.z >= b[1] && p.z <= b[3]) { include = true; break; }\n\t\t\t\t\tif (flightCtx.explicit && inFrustumAtPose(p, b, fov, aspect)) { include = true; break; }\n\t\t\t\t}\n\t\t\t\tif (!include) continue;\n\t\t\t\tlet md = Infinity;\n\t\t\t\tfor (let i = 0; i < destList.length; i++) {\n\t\t\t\t\tconst p = destList[i];\n\t\t\t\t\tif (!p) continue;\n\t\t\t\t\tconst dd = distToBounds(p, b);\n\t\t\t\t\tif (dd < md) md = dd;\n\t\t\t\t}\n\t\t\t\tdestKeys.add(rec.key);\n\t\t\t\tdestDistByKey.set(rec.key, md);\n\t\t\t}\n\t\t}",
+		"\t\t// ATLAS-OPENING-R3: the runtime path-segment plan (0.1 s poses with arrival order) is\n\t\t// the single source of truth for which opening sectors/layers are needed and when.\n\t\tconst openingPlan = (flightCtx.explicit && flightCtx.kind === \"opening\" && lastState && lastState.openingPlan && Array.isArray(lastState.openingPlan.required)) ? lastState.openingPlan : null;\n\t\tif (openingPlan) {\n\t\t\tif (flightCtx.openingPlanRef !== openingPlan) {\n\t\t\t\tconst layerSets = new Map();\n\t\t\t\tconst byKey = new Map();\n\t\t\t\tfor (const entry of openingPlan.required) {\n\t\t\t\t\tif (!entry || !entry.key) continue;\n\t\t\t\t\tlayerSets.set(entry.key, new Set(entry.layers || []));\n\t\t\t\t\tbyKey.set(entry.key, Number.isFinite(entry.arrivalS) ? entry.arrivalS : (Number.isFinite(entry.minD) ? entry.minD : 0));\n\t\t\t\t}\n\t\t\t\tconst keys = new Set(Array.from(layerSets.keys()));\n\t\t\t\tflightCtx.openingPlanRef = openingPlan;\n\t\t\t\tflightCtx.openingLayerSets = layerSets;\n\t\t\t\tflightCtx.destKeysPlan = keys;\n\t\t\t\tflightCtx.destDistPlan = byKey;\n\t\t\t\tconst firstPairs = new Set();\n\t\t\t\tconst firstKeys = new Set();\n\t\t\t\tif (openingPlan.first) {\n\t\t\t\t\tfor (const fe of (openingPlan.first.required || [])) {\n\t\t\t\t\t\tif (!fe || !fe.key) continue;\n\t\t\t\t\t\tfirstKeys.add(fe.key);\n\t\t\t\t\t\tfor (const fl of (fe.layers || [])) firstPairs.add(fl + \":\" + fe.key);\n\t\t\t\t\t}\n\t\t\t\t}\n\t\t\t\tconst holdRank = new Map();\n\t\t\t\tif (Array.isArray(openingPlan.holdOrder)) for (let i = 0; i < openingPlan.holdOrder.length; i++) holdRank.set(openingPlan.holdOrder[i], i);\n\t\t\t\tflightCtx.openingHoldRank = holdRank;\n\t\t\t\tflightCtx.openingFirstPairs = firstPairs;\n\t\t\t\tflightCtx.openingFirstKeys = firstKeys;\n\t\t\t}\n\t\t\tdestKeys = new Set(flightCtx.destKeysPlan);\n\t\t\tdestDistByKey = flightCtx.destDistPlan;\n\t\t} else {\n\t\t\tflightCtx.openingPlanRef = null;\n\t\t\tflightCtx.openingLayerSets = null;\n\t\t\tflightCtx.destKeysPlan = null;\n\t\t\tflightCtx.destDistPlan = null;\n\t\t\tflightCtx.openingFirstPairs = null;\n\t\t\tflightCtx.openingFirstKeys = null;\n\t\t\tflightCtx.openingHoldRank = null;\n\t\t}\n\t\tif (!openingPlan && destList.length) {\n\t\t\tfor (const rec of sectors.values()) {\n\t\t\t\tconst b = sectorBounds(rec);\n\t\t\t\tif (!b) continue;\n\t\t\t\tlet include = false;\n\t\t\t\tfor (let i = 0; i < destList.length; i++) {\n\t\t\t\t\tconst p = destList[i];\n\t\t\t\t\tif (!p) continue;\n\t\t\t\t\tif (p.x >= b[0] && p.x <= b[2] && p.z >= b[1] && p.z <= b[3]) { include = true; break; }\n\t\t\t\t\tif (flightCtx.explicit && inFrustumAtPose(p, b, fov, aspect)) { include = true; break; }\n\t\t\t\t}\n\t\t\t\tif (!include) continue;\n\t\t\t\tlet md = Infinity;\n\t\t\t\tfor (let i = 0; i < destList.length; i++) {\n\t\t\t\t\tconst p = destList[i];\n\t\t\t\t\tif (!p) continue;\n\t\t\t\t\tconst dd = distToBounds(p, b);\n\t\t\t\t\tif (dd < md) md = dd;\n\t\t\t\t}\n\t\t\t\tdestKeys.add(rec.key);\n\t\t\t\tdestDistByKey.set(rec.key, md);\n\t\t\t}\n\t\t}",
 		"opening-r3 opening plan destination sectors",
 	);
 	out = replaceOnce(
@@ -3727,7 +3727,7 @@ function transformSectorLayersR3(src) {
 	out = replaceOnce(
 		out,
 		"\t\t\tconst id = taskId(layer.name, sector.key);\n\t\t\tif (tasks.has(id)) continue;",
-		"\t\t\tconst id = taskId(layer.name, sector.key);\n\t\t\tif (tasks.has(id)) continue;\n\t\t\tif (flightCtx && flightCtx.openingLayerSets && flightCtx.openingPlanRef) {\n\t\t\t\tconst __allowed = flightCtx.openingLayerSets.get(sector.key);\n\t\t\t\tif (!__allowed || !__allowed.has(layer.name)) continue;\n\t\t\t\t// ATLAS-OPENING-R3: before descent attach only the first segment's required pairs;\n\t\t\t\t// later segments prefetch from quiesce and while camera holds/moves.\n\t\t\t\tconst __preRollHold = !!(lastState && lastState.openingHold && lastState.openingHold.active && !lastState.openingHold.motion && !lastState.openingHold.quiescing);\n\t\t\t\tif (__preRollHold && flightCtx.openingFirstPairs && flightCtx.openingFirstPairs.size && !flightCtx.openingFirstPairs.has(layer.name + \":\" + sector.key)) continue;\n\t\t\t}",
+		"\t\t\tconst id = taskId(layer.name, sector.key);\n\t\t\tif (tasks.has(id)) continue;\n\t\t\tif (flightCtx && flightCtx.openingLayerSets && flightCtx.openingPlanRef) {\n\t\t\t\tconst __allowed = flightCtx.openingLayerSets.get(sector.key);\n\t\t\t\tif (!__allowed || !__allowed.has(layer.name)) continue;\n\t\t\t\t// ATLAS-OPENING-R3: before descent attach only the first segment's required pairs;\n\t\t\t\t// later segments prefetch from quiesce and while camera holds/moves.\n\t\t\t\tconst __preRollStill = !!(lastState && lastState.openingHold && lastState.openingHold.still);\n\t\t\t\t// ATLAS-OPENING-R3: while holding for motion only the first segment\'s pairs attach;\n\t\t\t\t// the reduced-motion still hold loads every plan pair before snapping.\n\t\t\t\tconst __preRollHold = !!(lastState && lastState.openingHold && lastState.openingHold.active && !lastState.openingHold.motion && !lastState.openingHold.quiescing && !__preRollStill);\n\t\t\t\tif (__preRollHold && flightCtx.openingFirstPairs && flightCtx.openingFirstPairs.size && !flightCtx.openingFirstPairs.has(layer.name + \":\" + sector.key)) continue;\n\t\t\t}",
 		"opening-r3 opening plan layer restriction",
 	);
 	out = replaceOnce(
@@ -3769,7 +3769,7 @@ function transformSectorLayersR3(src) {
 	out = replaceOnce(
 		out,
 		"\tconst cam = lastCamera && lastCamera.position;\n\tif (!cam) return;\n\tensureFlightPoller();\n\tconst now = nowMs();",
-		"\tconst cam = lastCamera && lastCamera.position;\n\tif (!cam) return;\n\tensureFlightPoller();\n\tconst now = nowMs();\n\t// ATLAS-PERF-R3: at rest with nothing pending and an unchanged camera/sector/task set,\n\t// repeated render frames need no full layer re-scan (explicit attach/detach changes the set).\n\tconst __sig = cam.x + \"|\" + cam.y + \"|\" + cam.z + \"|\" + (lastCamera.fov || 0) + \"|\" + (lastCamera.aspect || 0) + \"|\" + (lastCamera.matrixWorld ? lastCamera.matrixWorld.elements[8].toFixed(4) + \",\" + lastCamera.matrixWorld.elements[9].toFixed(4) + \",\" + lastCamera.matrixWorld.elements[10].toFixed(4) : \"\") + \"|\" + sectors.size + \"|\" + tasks.size + \"|\" + taskEpoch + \"|\" + generation;\n\tif (!flightCtx && !openingMotionBudget && !pendingCands.length && !compileBusy && !inflight && !releaseQueue.length && !activeReveals.length && lastState && __sig === lastUpdateSig && now - lastUpdateAt < 60000) return;\n\tlastUpdateSig = __sig; lastUpdateAt = now;",
+		"\tconst cam = lastCamera && lastCamera.position;\n\tif (!cam) return;\n\tensureFlightPoller();\n\tconst now = nowMs();\n\tif (lastState && lastState.openingStillSuspended) return; /* ATLAS-OPENING-R3: reduced-motion snap holds new layer starts briefly so none stay attaching */\n\t// ATLAS-PERF-R3: at rest with nothing pending and an unchanged camera/sector/task set,\n\t// repeated render frames need no full layer re-scan (explicit attach/detach changes the set).\n\tconst __sig = cam.x + \"|\" + cam.y + \"|\" + cam.z + \"|\" + (lastCamera.fov || 0) + \"|\" + (lastCamera.aspect || 0) + \"|\" + (lastCamera.matrixWorld ? lastCamera.matrixWorld.elements[8].toFixed(4) + \",\" + lastCamera.matrixWorld.elements[9].toFixed(4) + \",\" + lastCamera.matrixWorld.elements[10].toFixed(4) : \"\") + \"|\" + sectors.size + \"|\" + tasks.size + \"|\" + taskEpoch + \"|\" + generation;\n\tif (!flightCtx && !openingMotionBudget && !pendingCands.length && !compileBusy && !inflight && !releaseQueue.length && !activeReveals.length && lastState && __sig === lastUpdateSig && now - lastUpdateAt < 60000) return;\n\tlastUpdateSig = __sig; lastUpdateAt = now;",
 		"perf-r3 updateSectorLayers rest cache",
 	);
 	out = replaceOnce(
@@ -3827,6 +3827,40 @@ function transformSectorLayersR3(src) {
 		"\tlastViewSettled = computeViewSettled();\n\tpumpReveals(nowMs());",
 		"\tif (!flightCtx && !openingMotionBudget) lastViewSettled = computeViewSettled(); /* ATLAS-PERF-R3: motion frames skip the all-sector settled scan */\n\tpumpReveals(nowMs());",
 		"perf-r3 updateSectorLayers motion viewSettled skip",
+	);	out = replaceOnce(
+		out,
+		"export function sectorLayerRevealStatus(key) {",
+		`export function cancelSectorLayerAttaches(reason) {
+	const why = reason || "cancel";
+	let cancelled = 0;
+	for (const task of Array.from(tasks.values())) {
+		if (task && task.status === "attaching") { detachTask(task, why); cancelled++; }
+	}
+	pendingCands = [];
+	compileQueue = [];
+	for (let i = releaseQueue.length - 1; i >= 0; i--) { const e = releaseQueue[i]; if (e && e.task) cancelTaskReveal(e.task); }
+	releaseQueue = [];
+	hiddenRoots.forEach(function (rec) {
+		if (!rec || !rec.obj) return;
+		rec.released = true; rec.finished = true; rec.hidden = false;
+		try { rec.obj.visible = rec.origVisible || rec.layerVisible; } catch (_) {}
+		applyRootY(rec, rec.baseY);
+	});
+	hiddenRoots = new Set();
+	activeReveals = [];
+	motionBudgetWindow = -1; motionBudgetSpent = 0;
+	taskEpoch++;
+	record("attach-cancel", "*", "*", { reason: why, cancelled: cancelled });
+	return cancelled;
+}
+export function sectorLayerRevealStatus(key) {`,
+		"opening-r3 cancel layer attaches export",
+	);
+	out = replaceOnce(
+		out,
+		"\t\t\tconst inView = planes ? boxInFrustum(planes, b[0], -5, b[1], b[2], 80, b[3]) : true;\n\t\t\tlet tier = 3;\n\t\t\tif (destEligible) tier = 0;\n\t\t\telse if (currentEligible && inView) tier = 1;\n\t\t\telse if (pathEligible) tier = 2;\n\t\t\tconst rankDist = tier === 0 ? destD : tier === 2 ? pathD : d;",
+		"\t\t\t// ATLAS-OPENING-R3: while holding, candidate layer attaches follow the plan's screen\n\t\t\t// importance order (descent target and frame centre first, edges/far side last).\n\t\t\tconst __holdRank = (flightCtx && flightCtx.openingHoldRank && lastState && lastState.openingHold && lastState.openingHold.active && !lastState.openingHold.motion && !lastState.openingHold.quiescing) ? flightCtx.openingHoldRank : null;\n\t\t\tconst inView = planes ? boxInFrustum(planes, b[0], -5, b[1], b[2], 80, b[3]) : true;\n\t\t\tlet tier = 3;\n\t\t\tif (destEligible) tier = 0;\n\t\t\telse if (currentEligible && inView) tier = 1;\n\t\t\telse if (pathEligible) tier = 2;\n\t\t\tconst rankDist = (tier === 0 && __holdRank && __holdRank.has(sector.key)) ? __holdRank.get(sector.key) : (tier === 0 ? destD : tier === 2 ? pathD : d);",
+		"opening-r3 hold screen importance candidate order",
 	);
 	return out;
 }
@@ -3844,6 +3878,56 @@ function openingMotionActive() { return !!(state.openingHold && state.openingHol
 function openingStrictMotionGate() { return !!(state.openingHold && (state.openingHold.quiescing || state.openingHold.motion)); }
 function openingHeldRise() { return !!(state.openingHold && state.openingHold.active && !state.openingHold.quiescing && !state.openingHold.motion && revealAnimationAllowed()); }
 function openingStillMode() { return !!(REDUCED_MOTION || (state.power && (state.power.lowPower || state.power.saveData))); }
+function openingMarkFirstFrame(t) {
+	const hold = state.openingHold;
+	if (!hold || !hold.active || hold.firstRenderedAt != null) return false;
+	let at = Number.isFinite(Number(t)) ? Number(t) : now();
+	const ctl = state.openingCtl;
+	if (ctl && typeof ctl.markFirstFrame === "function") {
+		try {
+			const r = ctl.markFirstFrame(at);
+			if (r && r.active === false) return false;
+			if (r && r.marked === false) return false;
+			if (r && Number.isFinite(Number(r.holdStartedAt))) at = Number(r.holdStartedAt);
+		} catch (_) {}
+	}
+	hold.firstRenderedAt = at;
+	hold.startedAt = at;
+	state.metrics.openingFirstFrameAt = Math.round(at);
+	ev("opening-first-frame", { tMs: Math.round(at), capS: hold.capS || 0 });
+	try { openingScheduleCapCheck(); } catch (_) {}
+	return true;
+}
+function openingClearCapTimer(hold) {
+	const h = hold || state.openingHold;
+	if (h && h.capTimer) { try { clearTimeout(h.capTimer); } catch (_) {} h.capTimer = 0; }
+}
+function openingScheduleCapCheck() {
+	const hold = state.openingHold;
+	if (!hold || !hold.active || hold.motion || hold.capTimer) return;
+	const capS = Number(hold.capS) || 0;
+	if (!(capS > 0)) return;
+	const tickCap = function () {
+		hold.capTimer = 0;
+		if (state.openingHold !== hold || !hold.active || hold.motion || hold.quiescing) return;
+		const ctl = state.openingCtl;
+		if (!ctl || !ctl.isActive()) return;
+		let st = null;
+		try { st = ctl.getState(now(), state.hidden); } catch (_) {}
+		if (!st || !st.preRoll) return;
+		if (state.hidden) { hold.capTimer = setTimeout(tickCap, 250); return; }
+		const cap = Number(hold.capS) || capS;
+		const elapsed = Number(st.preRollElapsedS) || 0;
+		if (elapsed + 1e-6 >= cap) {
+			try { updateOpening(now()); } catch (_) {}
+			try { if (hold.active && (hold.motion || !ctl.isActive()) && typeof requestRender === "function") requestRender(); } catch (_) {}
+			return;
+		}
+		const remaining = Math.max(25, Math.min(2000, (cap - elapsed) * 1000 + 5));
+		try { hold.capTimer = setTimeout(tickCap, remaining); } catch (_) { hold.capTimer = 0; }
+	};
+	try { hold.capTimer = setTimeout(tickCap, Math.max(25, capS * 1000 + 5)); } catch (_) { hold.capTimer = 0; }
+}
 function openingFrameGateMs() { return state.profile === "phone" ? 45 : 14; }
 function openingAspect() {
 	const c = state.view && state.view.canvas;
@@ -3909,11 +3993,38 @@ function openingSegmentPoses(shot, seg) {
 function computeOpeningPathPlan(shot) {
 	const aspect = openingAspect();
 	const p0 = shot.at(0);
+	const __groundOf = function (p) {
+		const hh = p.headingDeg * Math.PI / 180, pp = p.pitchDeg * Math.PI / 180;
+		const dd = p.y / Math.tan(-pp);
+		return { x: p.x + Math.sin(hh) * dd, z: p.z - Math.cos(hh) * dd };
+	};
+	const __framePoint = __groundOf(p0);
+	const __restPoint = __groundOf(shot.at(shot.durationS));
+	const __segDefs = openingShotSegments(shot);
+	const __firstEndPoint = __segDefs.length ? __groundOf(shot.at(__segDefs[0].endS)) : __restPoint;
+	const __h0 = p0.headingDeg * Math.PI / 180, __pitch0 = p0.pitchDeg * Math.PI / 180;
+	const __cp = Math.cos(__pitch0), __sp = Math.sin(__pitch0), __ch = Math.cos(__h0), __sh = Math.sin(__h0);
+	const __fx = __sh * __cp, __fy = __sp, __fz = -__ch * __cp, __rx = __ch, __rz = __sh;
+	const __tanH = Math.tan(FOV_DEG * Math.PI / 360) * aspect;
+	const __screenScore = function (s) {
+		const b = s.bounds;
+		const dFrame = openingRectDist(b, __framePoint.x, __framePoint.z);
+		const dTarget = Math.min(openingRectDist(b, __restPoint.x, __restPoint.z), openingRectDist(b, __firstEndPoint.x, __firstEndPoint.z));
+		const dCam = openingRectDist(b, p0.x, p0.z);
+		const cx = (b[0] + b[2]) * 0.5, cz = (b[1] + b[3]) * 0.5;
+		const dx = cx - p0.x, dy = 30 - p0.y, dz = cz - p0.z;
+		const forward = dx * __fx + dy * __fy + dz * __fz;
+		const lateral = Math.abs(dx * __rx + dz * __rz);
+		const off = forward > 1 ? Math.min(2, lateral / (forward * __tanH)) : 2;
+		// ATLAS-OPENING-R3: while holding, the descent target and the centre of the held frame load
+		// first; screen edges (off-axis) and the far side (camera distance) load last.
+		return Math.round((Math.min(dFrame, dTarget) + dCam * 0.22 + off * 650) * 100) / 100;
+	};
 	let md = {};
 	try { const sl = _atlasSectorLayerState(); if (sl && sl.maxDistance) md = sl.maxDistance; } catch (_) {}
 	const layerNames = Object.keys(md);
 	const sectors = state.manifest && state.manifest.sectors ? Object.values(state.manifest.sectors) : [];
-	const segDefs = openingShotSegments(shot);
+	const segDefs = __segDefs;
 	const union = new Map();
 	const segments = [];
 	let posesTotal = 0;
@@ -3947,6 +4058,7 @@ function computeOpeningPathPlan(shot) {
 				} else if (!Number.isFinite(maxD) || minD <= maxD + 1e-6) layers.push(name);
 			}
 			const entry = { key: s.key, layers: layers, minD: Math.round(minD), arrivalS: Math.round(firstT * 1000) / 1000, baseBytes: Number(s.bytes) || 0 };
+			if (def.index === 0) entry.screenScore = __screenScore(s);
 			required.push(entry);
 			baseBytes += entry.baseBytes;
 			layerPairs += layers.length;
@@ -3971,9 +4083,18 @@ function computeOpeningPathPlan(shot) {
 	const arrivalByKey = new Map();
 	for (const e of unionList) arrivalByKey.set(e.key, e.arrivalS);
 	const first = segments[0] || null;
+	const holdOrder = first && first.required ? first.required.slice().sort(function (a, b) {
+		const sa = a && Number.isFinite(a.screenScore) ? a.screenScore : Infinity;
+		const sb = b && Number.isFinite(b.screenScore) ? b.screenScore : Infinity;
+		if (sa !== sb) return sa - sb;
+		return a.arrivalS !== b.arrivalS ? a.arrivalS - b.arrivalS : a.minD !== b.minD ? a.minD - b.minD : (a.key < b.key ? -1 : a.key > b.key ? 1 : 0);
+	}).map(function (e) { return e.key; }) : [];
+	if (first) first.holdOrder = holdOrder;
+	const holdScores = new Map();
+	if (first) for (const e of (first.required || [])) if (e && e.key && Number.isFinite(e.screenScore)) holdScores.set(e.key, e.screenScore);
 	const layerPairsTotal = unionList.reduce(function (n, e) { return n + (e.layers ? e.layers.length : 0); }, 0);
 	return {
-		keys: keys, keySet: new Set(keys), required: unionList, arrivalByKey: arrivalByKey, segments: segments, first: first,
+		keys: keys, keySet: new Set(keys), required: unionList, arrivalByKey: arrivalByKey, segments: segments, first: first, holdOrder: holdOrder, holdScores: holdScores,
 		layerNames: layerNames, posesCount: posesTotal, aspect: aspect, createdAt: Math.round(now()),
 		baseBytesTotal: unionList.reduce(function (n, e) { return n + (e.baseBytes || 0); }, 0),
 		layerPairsTotal: layerPairsTotal,
@@ -4014,8 +4135,20 @@ function openingStillReady() {
 	if (!state.sectionStates || !state.sectionStates.size) return false;
 	let settled = 0;
 	for (const sec of state.sectionStates.values()) { if (sec && sec.group && sec.status === "active") settled++; }
-	let complete = false;
-	try { const rp = getRevealProgress(); complete = !!(rp && rp.total > 0 && rp.revealed >= rp.total && rp.settled >= rp.total && rp.layersPending === 0); } catch (_) {}
+	let rp = null, sl = null, planReady = false;
+	try { rp = getRevealProgress(); } catch (_) {}
+	try { sl = typeof _atlasSectorLayerState === "function" ? _atlasSectorLayerState() : null; } catch (_) {}
+	try {
+		if (state.openingPlan && Array.isArray(state.openingPlan.required) && typeof _atlasSectorLayerPathReady === "function") {
+			const pr = _atlasSectorLayerPathReady(state.openingPlan.required);
+			planReady = !!(pr && pr.ready);
+		}
+	} catch (_) {}
+	// ATLAS-OPENING-R3: reduced-motion still waits for reveal.complete over the whole plan:
+	// all sectors active, every plan layer pair attached and warmed, and no queued, attaching,
+	// compiling or revealing layer work left.
+	const pendingWork = sl ? ((sl.startQueue || 0) + (sl.compileQueue || 0) + (sl.attaching ? sl.attaching.length : 0) + (sl.revealHidden || 0) + (sl.revealQueued || 0) + (sl.revealing || 0) + (sl.inflight || 0) + (sl.compileBusy ? 1 : 0)) : 1;
+	const complete = !!(rp && rp.complete && rp.layersPending === 0 && pendingWork === 0 && planReady);
 	return settled === state.sectionStates.size && complete;
 }
 function openingFrameWorkOk() {
@@ -4034,6 +4167,7 @@ function openingQuiesceDrained() {
 	return openingQuiesceHardDrained() && openingFrameWorkOk();
 }
 function openingRecordFrameWork(tickStart, tickEnd, rafNow) {
+	if (state.openingHold && state.openingHold.active && state.openingHold.firstRenderedAt == null && typeof openingMarkFirstFrame === "function") { try { openingMarkFirstFrame(tickEnd); } catch (_) {} }
 	const renderMs = Number(state.lastRenderDurationMs) || 0;
 	const outsideMs = Math.max(0, (tickEnd - tickStart) - renderMs);
 	const prevRaf = state.openingRafLast;
@@ -4106,7 +4240,13 @@ function prioritizeOpeningLoadOrder(plan, pose) {
 		else restKeys.push(key);
 	}
 	const byArrival = function (a, b) { const da = arrivalOf(a), db = arrivalOf(b); return da !== db ? da - db : (a < b ? -1 : a > b ? 1 : 0); };
-	firstPathKeys.sort(byArrival);
+	const holdRank = new Map();
+	if (plan.holdOrder) plan.holdOrder.forEach(function (k, i) { holdRank.set(k, i); });
+	const byHold = function (a, b) { const ra = holdRank.has(a) ? holdRank.get(a) : Infinity, rb = holdRank.has(b) ? holdRank.get(b) : Infinity; return ra !== rb ? ra - rb : byArrival(a, b); };
+	// ATLAS-OPENING-R3: while holding, the first-segment sectors sort by screen importance
+	// (descent target and frame centre first, edges and far side last); later path sectors
+	// keep arrival order along the shot.
+	firstPathKeys.sort(byHold);
 	pathKeys.sort(byArrival);
 	// First-segment base sectors load first, then later segments ordered by path arrival time,
 	// then core/rest so the rest of the world still streams behind the shot.
@@ -4214,7 +4354,7 @@ function openingHoldBreakdown(t) {
 		wireRequests: 0, wireTimingSource: "none",
 	};
 	if (!first) { out.pacingMs = out.wallMs; out.realDeviceEstimateMs = 0; return out; }
-	const holdStart = Number(hold.startedAt) || 0;
+	const holdStart = hold.startedAt != null && Number.isFinite(Number(hold.startedAt)) ? Math.min(Number(hold.startedAt), t) : t;
 	const holdEnd = Math.max(holdStart, t);
 	const perfNow = (typeof performance !== "undefined" && performance.timeOrigin) ? performance.timeOrigin : 0;
 	const toRel = function (epoch) { return perfNow ? Number(epoch) - perfNow : NaN; };
@@ -4360,6 +4500,7 @@ function openingHoldBreakdown(t) {
 }
 function startOpeningMotion(t, reason, hold) {
 	if (!hold || !hold.active || hold.motion) return;
+	if (typeof openingClearCapTimer === "function") openingClearCapTimer(hold);
 	if (state.openingHoldWarmTimer) { try { clearTimeout(state.openingHoldWarmTimer); } catch (_) {} state.openingHoldWarmTimer = 0; }
 	if (state.openingSlowRenderTimer) { try { clearTimeout(state.openingSlowRenderTimer); } catch (_) {} state.openingSlowRenderTimer = 0; }
 	hold.quiescing = false;
@@ -4374,10 +4515,11 @@ function startOpeningMotion(t, reason, hold) {
 	try { sl = _atlasSectorLayerState(); } catch (_) {}
 	hold.attachStarts0 = sl && sl.attachStarts != null ? sl.attachStarts : 0;
 	hold.compileStarts0 = sl && sl.compileStarts != null ? sl.compileStarts : 0;
+	const __holdStart = hold.startedAt != null && Number.isFinite(Number(hold.startedAt)) ? Number(hold.startedAt) : t;
 	const __preB = hold.preBreakdown;
 	let breakdown;
 	if (__preB && __preB.wallMs != null) {
-		const __w = Math.max(0, t - hold.startedAt);
+		const __w = Math.max(0, t - __holdStart);
 		__preB.wallMs = Math.round(__w * 10) / 10;
 		__preB.overlapMs = Math.max(0, Math.round((__preB.wireMs + __preB.buildMs - __w) * 10) / 10);
 		__preB.pacingMs = Math.max(0, Math.round((__w - __preB.wireMs - __preB.buildMs) * 10) / 10);
@@ -4401,7 +4543,7 @@ function startOpeningMotion(t, reason, hold) {
 	state.openingMotionFrameIndex = 0;
 	state.openingProgressVisible = false;
 	hideOpeningProgress(hold.reason);
-	const holdMs = Math.max(0, t - hold.startedAt);
+	const holdMs = Math.max(0, t - __holdStart);
 	state.metrics.openingHoldMs = Math.round(holdMs);
 	state.metrics.openingDescentAt = Math.round(t);
 	const planPairCount = plan && plan.first ? plan.first.layerPairs : (plan ? plan.required.reduce(function (n, r) { return n + (r.layers ? r.layers.length : 0); }, 0) : 0);
@@ -4426,6 +4568,15 @@ function startOpeningMotion(t, reason, hold) {
 function finishOpeningHold(reason) {
 	const hold = state.openingHold;
 	if (!hold || !hold.active) { hideOpeningProgress(reason); return; }
+	if (typeof openingClearCapTimer === "function") openingClearCapTimer(hold);
+	// ATLAS-OPENING-R3: the reduced-motion still snaps with no layer attaches left pending;
+	// new starts resume briefly after the snap so the rest world continues streaming.
+	if (reason === "reduced-motion") {
+		state.openingStillSuspended = true;
+		if (typeof _atlasCancelSectorLayerAttaches === "function") { try { _atlasCancelSectorLayerAttaches("reduced-motion"); } catch (_) {} }
+		if (state.openingStillSuspendTimer) { try { clearTimeout(state.openingStillSuspendTimer); } catch (_) {} }
+		state.openingStillSuspendTimer = setTimeout(function () { state.openingStillSuspended = false; state.openingStillSuspendTimer = 0; try { if (typeof requestRender === "function") requestRender(); } catch (_) {} }, 4000);
+	}
 	hold.active = false;
 	hold.quiescing = false;
 	hold.motion = false;
@@ -4489,7 +4640,7 @@ function transformOpeningR3(src) {
 	out = replaceOnce(
 		out,
 		`import { setSectorLayerRevealAnimation as _atlasSetSectorLayerRevealAnimation, finishSectorLayerReveals as _atlasFinishSectorLayerReveals, sectorLayerRevealStatus as _atlasSectorLayerRevealStatus, releaseSectorLayerReveals as _atlasReleaseSectorLayerReveals } from "./sector-layers.mjs"; /* ATLAS-SMOOTH-LOAD */`,
-		`import { setSectorLayerRevealAnimation as _atlasSetSectorLayerRevealAnimation, finishSectorLayerReveals as _atlasFinishSectorLayerReveals, sectorLayerRevealStatus as _atlasSectorLayerRevealStatus, releaseSectorLayerReveals as _atlasReleaseSectorLayerReveals } from "./sector-layers.mjs"; /* ATLAS-SMOOTH-LOAD */\nimport { setSectorLayerMotionBudget as _atlasSetSectorLayerMotionBudget, sectorLayerPathReady as _atlasSectorLayerPathReady, sectorLayerTaskTimings as _atlasSectorLayerTaskTimings } from "./sector-layers.mjs"; /* ATLAS-OPENING-R3 */`,
+		`import { setSectorLayerRevealAnimation as _atlasSetSectorLayerRevealAnimation, finishSectorLayerReveals as _atlasFinishSectorLayerReveals, sectorLayerRevealStatus as _atlasSectorLayerRevealStatus, releaseSectorLayerReveals as _atlasReleaseSectorLayerReveals } from "./sector-layers.mjs"; /* ATLAS-SMOOTH-LOAD */\nimport { setSectorLayerMotionBudget as _atlasSetSectorLayerMotionBudget, sectorLayerPathReady as _atlasSectorLayerPathReady, sectorLayerTaskTimings as _atlasSectorLayerTaskTimings, cancelSectorLayerAttaches as _atlasCancelSectorLayerAttaches } from "./sector-layers.mjs"; /* ATLAS-OPENING-R3 */`,
 		"opening-r3 registry imports",
 	);
 	// 2. state fields.
@@ -4644,7 +4795,7 @@ function transformOpeningR3(src) {
 		state.openingSlowFrame = false;
 		openingInstallFetchTracker();
 		const t0 = now();
-		state.openingHold = { active: true, quiescing: false, motion: false, startedAt: t0, descentAt: null, endAt: null, reason: null, timeout: false, pathWasReady: false, capS: 0, quiesceAt: null, quiesceFrames: 0, attachStarts0: 0, compileStarts0: 0, phase: null, holdStretchActive: false, breakdown: null };
+		state.openingHold = { active: true, quiescing: false, motion: false, startedAt: null, firstRenderedAt: null, still: still, descentAt: null, endAt: null, reason: null, timeout: false, pathWasReady: false, capS: 0, quiesceAt: null, quiesceFrames: 0, attachStarts0: 0, compileStarts0: 0, phase: null, holdStretchActive: false, breakdown: null };
 		state.openingMotionPerf = { frames: [], startedAt: 0, endedAt: 0, maxOutsideMs: 0, maxRafGapMs: 0, starts: { build: 0, attach: 0, warm: 0, compile: 0 }, blocks: { build: 0, attach: 0, warm: 0, compile: 0 } };
 		state.openingRecentFrames = [];
 		if (state.hidden) ctl.setHidden(true, t0);
@@ -4668,7 +4819,7 @@ function transformOpeningR3(src) {
 			firstLayerPairs: state.openingPlan.first ? state.openingPlan.first.layerPairs : 0,
 			firstBaseBytes: state.openingPlan.firstBaseBytes,
 			baseBytesTotal: state.openingPlan.baseBytesTotal,
-			poses: state.openingPlan.posesCount, still: still, holdCapS: state.openingHold.capS,
+			poses: state.openingPlan.posesCount, still: still, holdCapS: state.openingHold.capS, holdOrder: state.openingPlan.holdOrder || [],
 		});
 		requestRender();
 		return { started: !!res.active, durationS: shot.durationS, restView, stopCount: stops.length, preRoll: !!res.active };
@@ -4691,6 +4842,7 @@ function transformOpeningR3(src) {
 		}
 		const hold = state.openingHold || (state.openingHold = { active: false, quiescing: false, motion: false, startedAt: t, descentAt: null, endAt: null, reason: null, timeout: false, pathWasReady: false, capS: 0, quiesceAt: null, quiesceFrames: 0, attachStarts0: 0, compileStarts0: 0, phase: null, holdStretchActive: false, breakdown: null });
 		const still = openingStillMode();
+		hold.still = still;
 		let opening = ctl.getState(t, state.hidden);
 		if (still && opening && opening.reducedMotion === false) { try { ctl.setReducedMotion(true); } catch (_) {} opening = ctl.getState(t, state.hidden); }
 		hold.phase = opening ? (opening.phase || null) : hold.phase;
@@ -4705,34 +4857,41 @@ function transformOpeningR3(src) {
 			} else {
 				planStatus = openingSegmentReady(0);
 				preRollPathReady = !!planStatus.ready;
-				preRollTimeout = hold.capS > 0 && opening.preRollElapsedS >= hold.capS;
 			}
+			preRollTimeout = hold.capS > 0 && (opening.preRollElapsedS || 0) >= hold.capS;
 			if (!hold.quiescing && !hold.motion && (preRollPathReady || preRollTimeout || preRollDegraded)) {
 				hold.quiescing = true;
 				hold.quiesceAt = t;
 				hold.pathWasReady = preRollPathReady;
 				hold.degraded = preRollDegraded && !preRollPathReady && !preRollTimeout;
 				hold.timeout = preRollTimeout && !preRollPathReady && !preRollDegraded;
+				// ATLAS-OPENING-R3 cap: descent starts at the cap with whatever is ready; the still
+				// world snaps as soon as reveal.complete or the cap releases it. No quiesce wait.
+				hold.immediateRelease = !!(hold.timeout || (still && (preRollPathReady || preRollDegraded)));
 				hold.quiesceFrames = 0;
 				hold.planStatusAtQuiesce = planStatus;
 				hold.preBreakdown = null;
 				const __preHold = hold;
 				try { setTimeout(function () { if (__preHold.active && !__preHold.motion && __preHold.quiescing && !__preHold.preBreakdown) { try { __preHold.preBreakdown = openingHoldBreakdown(now()); } catch (_) {} } }, 0); } catch (_) {}
 				try { if (typeof _atlasSetSectorLayerMotionBudget === "function") _atlasSetSectorLayerMotionBudget(true, OPENING_MOTION_WORK_BUDGET_MS); } catch (_) {}
-				ev("opening-quiesce", Object.assign({ reason: preRollPathReady ? (still ? "world-complete" : "path-ready") : (preRollDegraded ? "reduced-motion-degraded" : "hold-timeout"), holdS: Math.round((opening.preRollElapsedS || 0) * 100) / 100, pathSectors: state.openingPlan ? state.openingPlan.keys.length : 0, firstSectors: planStatus && planStatus.baseTotal || 0, firstLayerPairs: planStatus && planStatus.layerTotal || 0, still: still }, openingPlanReadyPayload(planStatus)));
+				ev("opening-quiesce", Object.assign({ reason: preRollPathReady ? (still ? "world-complete" : "path-ready") : (preRollDegraded ? "reduced-motion-degraded" : "hold-timeout"), immediate: !!hold.immediateRelease, holdS: Math.round((opening.preRollElapsedS || 0) * 100) / 100, pathSectors: state.openingPlan ? state.openingPlan.keys.length : 0, firstSectors: planStatus && planStatus.baseTotal || 0, firstLayerPairs: planStatus && planStatus.layerTotal || 0, still: still }, openingPlanReadyPayload(planStatus)));
 			}
 			if (hold.quiescing && !hold.motion) {
-				hold.timeout = hold.timeout || (!still && preRollTimeout && !hold.pathWasReady);
-				hold.quiesceFrames = (hold.quiesceFrames || 0) + 1;
-				const hardDrained = openingQuiesceDrained();
-				const softAge = t - (hold.quiesceAt || t);
-				const forcedDrain = !hardDrained && softAge >= OPENING_QUIESCE_MAX_MS && openingQuiesceHardDrained();
-				const drained = hold.quiesceFrames >= OPENING_QUIESCE_FRAMES && (hardDrained || forcedDrain);
-				if (drained) {
-					if (forcedDrain) ev("opening-quiesce-timeout", { holdS: Math.round((opening.preRollElapsedS || 0) * 100) / 100, quiesceMs: Math.round(softAge), frames: hold.quiesceFrames, frameWorkOk: openingFrameWorkOk() });
-					preRollPathReady = hold.pathWasReady; preRollTimeout = hold.timeout; preRollDegraded = !!hold.degraded;
+				if (hold.immediateRelease) {
+					preRollPathReady = !!hold.pathWasReady; preRollTimeout = !!hold.timeout; preRollDegraded = !!hold.degraded;
+				} else {
+					hold.timeout = hold.timeout || (!still && preRollTimeout && !hold.pathWasReady);
+					hold.quiesceFrames = (hold.quiesceFrames || 0) + 1;
+					const hardDrained = openingQuiesceDrained();
+					const softAge = t - (hold.quiesceAt || t);
+					const forcedDrain = !hardDrained && softAge >= OPENING_QUIESCE_MAX_MS && openingQuiesceHardDrained();
+					const drained = hold.quiesceFrames >= OPENING_QUIESCE_FRAMES && (hardDrained || forcedDrain);
+					if (drained) {
+						if (forcedDrain) ev("opening-quiesce-timeout", { holdS: Math.round((opening.preRollElapsedS || 0) * 100) / 100, quiesceMs: Math.round(softAge), frames: hold.quiesceFrames, frameWorkOk: openingFrameWorkOk() });
+						preRollPathReady = hold.pathWasReady; preRollTimeout = hold.timeout; preRollDegraded = !!hold.degraded;
+					}
+					else { preRollPathReady = false; preRollTimeout = false; preRollDegraded = false; }
 				}
-				else { preRollPathReady = false; preRollTimeout = false; preRollDegraded = false; }
 			} else if (hold.quiescing && hold.motion) {
 				preRollPathReady = false; preRollTimeout = false; preRollDegraded = false;
 			} else {
@@ -4835,7 +4994,7 @@ function transformOpeningR3(src) {
 	out = replaceOnce(
 		out,
 		"\t\t\t\t\tclockChanges: m.clockChanges || 0, effectChanges: m.effectChanges || 0,\n\t\t\t\t},",
-		"\t\t\t\t\tclockChanges: m.clockChanges || 0, effectChanges: m.effectChanges || 0,\n\t\t\t\t\topeningHoldMs: m.openingHoldMs ?? null, openingHoldBreakdown: m.openingHoldBreakdown || null, openingHoldWireMs: m.openingHoldWireMs ?? null, openingHoldBuildMs: m.openingHoldBuildMs ?? null, openingHoldPacingMs: m.openingHoldPacingMs ?? null, openingDescentAt: m.openingDescentAt ?? null, openingTimeout: !!m.openingTimeout, openingTimeoutAt: m.openingTimeoutAt ?? null,\n\t\t\t\t\topeningMotionFrames: m.openingMotionFrames || 0, openingMotionMaxOutsideMs: m.openingMotionMaxOutsideMs || 0, openingMotionMaxRafGapMs: m.openingMotionMaxRafGapMs || 0, openingMotionStarts: m.openingMotionStarts || null, openingMotionMinScale: m.openingMotionMinScale ?? 1, openingMotionStretchFrames: m.openingMotionStretchFrames || 0,\n\t\t\t\t\topeningHold: state.openingHold ? { active: !!state.openingHold.active, quiescing: !!state.openingHold.quiescing, motion: !!state.openingHold.motion, reason: state.openingHold.reason || null, timeout: !!state.openingHold.timeout, capS: state.openingHold.capS || 0, phase: state.openingHold.phase || null, holdStretchActive: !!state.openingHold.holdStretchActive, stretchScale: state.openingHold.stretchScale != null ? state.openingHold.stretchScale : 1, stretchTarget: state.openingHold.stretchTarget != null ? state.openingHold.stretchTarget : 1, breakdown: state.openingHold.breakdown || null } : null,\n\t\t\t\t\topeningPlan: state.openingPlan ? { sectors: state.openingPlan.keys.length, layerPairs: state.openingPlan.required.reduce(function (n, r) { return n + (r.layers ? r.layers.length : 0); }, 0), poses: state.openingPlan.posesCount, aspect: Math.round(state.openingPlan.aspect * 1000) / 1000, segments: state.openingPlan.segments ? state.openingPlan.segments.length : 1, segmentEndsS: state.openingPlan.segments ? state.openingPlan.segments.map(function (sg) { return Math.round(sg.endS * 1000) / 1000; }) : [], firstSectors: state.openingPlan.first ? state.openingPlan.first.keys.length : state.openingPlan.keys.length, firstLayerPairs: state.openingPlan.first ? state.openingPlan.first.layerPairs : 0, firstBaseBytes: state.openingPlan.firstBaseBytes || 0, baseBytesTotal: state.openingPlan.baseBytesTotal || 0 } : null,\n\t\t\t\t},",
+		"\t\t\t\t\tclockChanges: m.clockChanges || 0, effectChanges: m.effectChanges || 0,\n\t\t\t\t\topeningHoldMs: m.openingHoldMs ?? null, openingHoldBreakdown: m.openingHoldBreakdown || null, openingHoldWireMs: m.openingHoldWireMs ?? null, openingHoldBuildMs: m.openingHoldBuildMs ?? null, openingHoldPacingMs: m.openingHoldPacingMs ?? null, openingDescentAt: m.openingDescentAt ?? null, openingTimeout: !!m.openingTimeout, openingTimeoutAt: m.openingTimeoutAt ?? null,\n\t\t\t\t\topeningMotionFrames: m.openingMotionFrames || 0, openingMotionMaxOutsideMs: m.openingMotionMaxOutsideMs || 0, openingMotionMaxRafGapMs: m.openingMotionMaxRafGapMs || 0, openingMotionStarts: m.openingMotionStarts || null, openingMotionMinScale: m.openingMotionMinScale ?? 1, openingMotionStretchFrames: m.openingMotionStretchFrames || 0,\n\t\t\t\t\topeningHold: state.openingHold ? { active: !!state.openingHold.active, quiescing: !!state.openingHold.quiescing, motion: !!state.openingHold.motion, reason: state.openingHold.reason || null, timeout: !!state.openingHold.timeout, capS: state.openingHold.capS || 0, phase: state.openingHold.phase || null, holdStretchActive: !!state.openingHold.holdStretchActive, stretchScale: state.openingHold.stretchScale != null ? state.openingHold.stretchScale : 1, stretchTarget: state.openingHold.stretchTarget != null ? state.openingHold.stretchTarget : 1, breakdown: state.openingHold.breakdown || null } : null,\n\t\t\t\t\topeningPlan: state.openingPlan ? { sectors: state.openingPlan.keys.length, layerPairs: state.openingPlan.required.reduce(function (n, r) { return n + (r.layers ? r.layers.length : 0); }, 0), poses: state.openingPlan.posesCount, aspect: Math.round(state.openingPlan.aspect * 1000) / 1000, segments: state.openingPlan.segments ? state.openingPlan.segments.length : 1, segmentEndsS: state.openingPlan.segments ? state.openingPlan.segments.map(function (sg) { return Math.round(sg.endS * 1000) / 1000; }) : [], firstSectors: state.openingPlan.first ? state.openingPlan.first.keys.length : state.openingPlan.keys.length, firstLayerPairs: state.openingPlan.first ? state.openingPlan.first.layerPairs : 0, firstBaseBytes: state.openingPlan.firstBaseBytes || 0, baseBytesTotal: state.openingPlan.baseBytesTotal || 0, holdOrder: state.openingPlan.holdOrder || [] } : null,\n\t\t\t\t},",
 		"opening-r3 getState opening metrics",
 	);
 	// 9. cleanup hooks: dispose, context loss, restore, skipOpening, language updates.
@@ -4872,13 +5031,13 @@ function transformOpeningR3(src) {
 	out = replaceOnce(
 		out,
 		"\tconst lateArrival = state.ready || sec.attempts > 1 || (sec.firstRequestAt != null && tReady - sec.firstRequestAt > LATE_REVEAL_MS);",
-		"\tconst __openingHoldRise = !!(state.openingHold && state.openingHold.active && !state.openingHold.quiescing && !state.openingHold.motion); /* ATLAS-OPENING-R3: during the held opening the world rises tile-by-tile from the camera outward as tiles arrive */\n\tconst lateArrival = !__openingHoldRise && (state.ready || sec.attempts > 1 || (sec.firstRequestAt != null && tReady - sec.firstRequestAt > LATE_REVEAL_MS));",
+		"\tconst __openingRise = !!(state.openingHold && state.openingHold.active); /* ATLAS-OPENING-R3: during the held opening and its descent, arriving tiles wait for the frame-budgeted rise slot instead of snapping in */\n\tconst lateArrival = !__openingRise && (state.ready || sec.attempts > 1 || (sec.firstRequestAt != null && tReady - sec.firstRequestAt > LATE_REVEAL_MS));",
 		"opening-r3 opening hold tile rise",
 	);
 	out = replaceOnce(
 		out,
 		"\tif (state.slowFrameDetected) {\n\t\tev(\"assembly-skipped-slow-frame\", { key: sec.key, lastRenderMs: lastRender });\n\t\tsettleNow(sec, tReady, \"slow-frame\");\n\t\treturn;\n\t}",
-		"\tif (state.slowFrameDetected && !__openingHoldRise) {\n\t\tev(\"assembly-skipped-slow-frame\", { key: sec.key, lastRenderMs: lastRender });\n\t\tsettleNow(sec, tReady, \"slow-frame\");\n\t\treturn;\n\t}",
+		"\tif (state.slowFrameDetected && !__openingRise) {\n\t\tev(\"assembly-skipped-slow-frame\", { key: sec.key, lastRenderMs: lastRender });\n\t\tsettleNow(sec, tReady, \"slow-frame\");\n\t\treturn;\n\t}",
 		"opening-r3 opening hold slow-frame rise",
 	);
 	out = replaceOnce(
@@ -4896,7 +5055,7 @@ function transformOpeningR3(src) {
 	out = replaceOnce(
 		out,
 		"\tsec.revealAt = state.assembly.startAt + sec.waveDelayMs;\n\tsec.status = \"waiting\";\n\temitRevealProgress(\"schedule\", false);\n\tif (tReady >= sec.revealAt) startSettle(sec, tReady);\n}",
-		"\tsec.revealAt = state.assembly.startAt + sec.waveDelayMs;\n\tsec.status = \"waiting\";\n\temitRevealProgress(\"schedule\", false);\n\tif (!__heldRise && tReady >= sec.revealAt) startSettle(sec, tReady);\n}",
+		"\tsec.revealAt = state.assembly.startAt + sec.waveDelayMs;\n\tsec.status = \"waiting\";\n\temitRevealProgress(\"schedule\", false);\n\tif (!__openingRise && tReady >= sec.revealAt) startSettle(sec, tReady);\n}",
 		"opening-r3 hold rise waits for frame slot",
 	);
 	out = replaceOnce(
@@ -4908,7 +5067,7 @@ function transformOpeningR3(src) {
 	out = replaceOnce(
 		out,
 		"\t\tstate.assembly.active = false;\n\t\temitRevealProgress(\"frame\", false);\n\t\treturn;\n\t}\n\tif (baseLoadBudgetEnabled()) {",
-		"\t\tstate.assembly.active = false;\n\t\temitRevealProgress(\"frame\", false);\n\t\treturn;\n\t}\n\tconst __heldPace = (typeof openingHeldRise === \"function\" && openingHeldRise());\n\tif (__heldPace && !baseLoadBudgetEnabled()) {\n\t\t// ATLAS-OPENING-R3: during the held opening, due tiles start outward from the held\n\t\t// camera, at most one per frame; the tile/geometry upload of a new tile never stacks.\n\t\tconst due = [];\n\t\tconst cam = state.view && state.view.camera ? state.view.camera.position : null;\n\t\tfor (const sec of state.sectionStates.values()) {\n\t\t\tif (!sec.group) continue;\n\t\t\tif (sec.status === \"waiting\") {\n\t\t\t\tif (t >= sec.revealAt) {\n\t\t\t\t\tlet st = null;\n\t\t\t\t\ttry { if (typeof _atlasSectorLayerRevealStatus === \"function\") st = _atlasSectorLayerRevealStatus(sec.key); } catch (_) {}\n\t\t\t\t\tif (st && st.attaching > 0 && (t - sec.revealAt) < BASE_LAYER_SYNC_HOLD_MS) { animating = true; continue; }\n\t\t\t\t\tdue.push(sec);\n\t\t\t\t} else animating = true;\n\t\t\t}\n\t\t}\n\t\tif (due.length > 1) {\n\t\t\tconst px = cam ? cam.x : state.pose.x, pz = cam ? cam.z : state.pose.z;\n\t\t\tdue.sort((a, b) => {\n\t\t\t\tconst ad = rectDistToPoint(a.meta.bounds, px, pz), bd = rectDistToPoint(b.meta.bounds, px, pz);\n\t\t\t\treturn ad !== bd ? ad - bd : a.rank - b.rank;\n\t\t\t});\n\t\t}\n\t\tif (due.length) {\n\t\t\tif (state.openingSlowFrame) { for (const __dueSec of due) { startSettle(__dueSec, t); settleNow(__dueSec, t, \"slow-held\"); } } else { startSettle(due[0], t); if (due.length > 1) animating = true; }\n\t\t}\n\t\tfor (const sec of state.sectionStates.values()) {\n\t\t\tif (!sec.group) continue;\n\t\t\tif (sec.status === \"settling\") {\n\t\t\t\tconst u = Math.max(0, Math.min(1, (t - sec.settleStart) / 680));\n\t\t\t\tconst e = 1 - Math.pow(1 - u, 3);\n\t\t\t\tsec.group.position.y = sec.settleFrom * (1 - e);\n\t\t\t\tif (state.metrics.firstGeographyAt == null && sec.group.visible) {\n\t\t\t\t\tstate.metrics.firstGeographyAt = now();\n\t\t\t\t\tev(\"first-geography\", { key: sec.key, rank: sec.rank, msSinceLoadStart: Math.round(now() - (state.assembly.startAt || now())) });\n\t\t\t\t}\n\t\t\t\tif (u >= 1) settleNow(sec, t, \"settled\"); else { animating = true; state.shadowDirty = true; }\n\t\t\t}\n\t\t}\n\t} else if (baseLoadBudgetEnabled()) {",
+		"\t\tstate.assembly.active = false;\n\t\temitRevealProgress(\"frame\", false);\n\t\treturn;\n\t}\n\tconst __heldPace = (typeof openingHeldRise === \"function\" && openingHeldRise());\n\tif (__heldPace && !baseLoadBudgetEnabled()) {\n\t\t// ATLAS-OPENING-R3: during the held opening, due tiles start outward from the held\n\t\t// camera, at most one per frame; the tile/geometry upload of a new tile never stacks.\n\t\tconst due = [];\n\t\tconst cam = state.view && state.view.camera ? state.view.camera.position : null;\n\t\tfor (const sec of state.sectionStates.values()) {\n\t\t\tif (!sec.group) continue;\n\t\t\tif (sec.status === \"waiting\") {\n\t\t\t\tif (t >= sec.revealAt) {\n\t\t\t\t\tlet st = null;\n\t\t\t\t\ttry { if (typeof _atlasSectorLayerRevealStatus === \"function\") st = _atlasSectorLayerRevealStatus(sec.key); } catch (_) {}\n\t\t\t\t\tif (st && st.attaching > 0 && (t - sec.revealAt) < BASE_LAYER_SYNC_HOLD_MS) { animating = true; continue; }\n\t\t\t\t\tdue.push(sec);\n\t\t\t\t} else animating = true;\n\t\t\t}\n\t\t}\n\t\tif (due.length > 1) {\n\t\t\tconst px = cam ? cam.x : state.pose.x, pz = cam ? cam.z : state.pose.z;\n\t\t\tconst __holdRank = new Map();\n\t\t\tif (state.openingPlan && Array.isArray(state.openingPlan.holdOrder)) state.openingPlan.holdOrder.forEach((k, i) => __holdRank.set(k, i));\n\t\t\tdue.sort((a, b) => {\n\t\t\t\tconst ra = __holdRank.has(a.key) ? __holdRank.get(a.key) : Infinity, rb = __holdRank.has(b.key) ? __holdRank.get(b.key) : Infinity;\n\t\t\t\tif (ra !== rb) return ra - rb;\n\t\t\t\tconst ad = rectDistToPoint(a.meta.bounds, px, pz), bd = rectDistToPoint(b.meta.bounds, px, pz);\n\t\t\t\treturn ad !== bd ? ad - bd : a.rank - b.rank;\n\t\t\t});\n\t\t}\n\t\tif (due.length) {\n\t\t\tstartSettle(due[0], t); if (due.length > 1) animating = true; /* ATLAS-OPENING-R3: one budgeted tile start per frame, never an instant slow-held pop */\n\t\t}\n\t\tfor (const sec of state.sectionStates.values()) {\n\t\t\tif (!sec.group) continue;\n\t\t\tif (sec.status === \"settling\") {\n\t\t\t\tconst u = Math.max(0, Math.min(1, (t - sec.settleStart) / 680));\n\t\t\t\tconst e = 1 - Math.pow(1 - u, 3);\n\t\t\t\tsec.group.position.y = sec.settleFrom * (1 - e);\n\t\t\t\tif (state.metrics.firstGeographyAt == null && sec.group.visible) {\n\t\t\t\t\tstate.metrics.firstGeographyAt = now();\n\t\t\t\t\tev(\"first-geography\", { key: sec.key, rank: sec.rank, msSinceLoadStart: Math.round(now() - (state.assembly.startAt || now())) });\n\t\t\t\t}\n\t\t\t\tif (u >= 1) settleNow(sec, t, \"settled\"); else { animating = true; state.shadowDirty = true; }\n\t\t\t}\n\t\t}\n\t} else if (baseLoadBudgetEnabled()) {",
 		"opening-r3 hold rise paced updateAssembly",
 	);
 	out = replaceOnce(
@@ -4932,6 +5091,15 @@ function transformOpeningR3(src) {
 		"opening-r3 base roof motion deferral",
 	);
 
+	// First fetches follow the hold order even before the world is marked ready: the
+	// opening plan's sectors are the foreground, so pumpLoad must not stop at a
+	// non-core hold-first sector and stall the pre-roll.
+	out = replaceOnce(
+		out,
+		"\t\t\t\t// hold non-priority sectors until the foreground core sectors are settled and the app is interactive\n\t\t\t\tif (!state.ready && !s.core) break;",
+		"\t\t\t\t// hold non-priority sectors until the foreground core sectors are settled and the app is interactive\n\t\t\t\t// ATLAS-OPENING-R3: opening plan sectors are the foreground and load in hold order before ready\n\t\t\t\tif (!state.ready && !s.core && !(state.openingPlan && state.openingPlan.keySet && state.openingPlan.keySet.has(key))) break;",
+		"opening-r3 pumpLoad barrier allows opening plan sectors",
+	);
 	return out;
 }
 

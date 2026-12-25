@@ -255,7 +255,8 @@ for (const profile of ["desktop", "phone"]) {
 	const shot = makeOpeningShot(profile, poseForView("city", profile), { restView: "city", stops: STOPS });
 	const restPose = poseForView("city", profile);
 	const start = ctl.start({ shot, restView: "city", now: 0 });
-	ok(start.active === true && start.done !== true && ctl.getState(0).preRoll === true, `${profile}: reduced motion enters the pre-roll hold instead of snapping at start`);
+	const marked = ctl.markFirstFrame(0);
+	ok(start.active === true && start.done !== true && ctl.getState(0).preRoll === true && marked.marked === true, `${profile}: reduced motion enters the pre-roll hold instead of snapping at start`);
 	ok(start.events.some((e) => e.type === "opening-start" && e.preRoll === true && e.reducedMotion === true), `${profile}: reduced motion start emits opening-start preRoll`);
 	const held = ctl.frame({ now: 1000, reducedMotion: true, pathReady: false, priorityReady: false });
 	ok(held.active === true && held.preRoll === true && held.pose && comparePose(held.pose, shot.at(0), 1e-9), `${profile}: reduced motion stays still on the first frame while the world builds`);
@@ -264,10 +265,16 @@ for (const profile of ["desktop", "phone"]) {
 	ok(ctl.isActive() === false && res.events.some((e) => e.type === "opening-end" && e.reason === "reduced-motion"), `${profile}: reduced motion finishes with opening-end reason reduced-motion`);
 	const ctlT = createOpeningController({ profile, restView: "city", reducedMotion: true, holdCapMs: 1500 });
 	ctlT.start({ shot, restView: "city", now: 0 });
+	ctlT.markFirstFrame(0);
+	const beforeCap = ctlT.frame({ now: 1400, reducedMotion: true, pathReady: false });
+	ok(beforeCap.active === true && beforeCap.preRoll === true && comparePose(beforeCap.pose, shot.at(0), 1e-9), `${profile}: reduced motion waits for reveal.complete up to the hold cap`);
 	const timed = ctlT.frame({ now: 1600, reducedMotion: true, pathReady: false });
-	ok(timed.active === true && timed.preRoll === true && comparePose(timed.pose, shot.at(0), 1e-9), `${profile}: reduced motion keeps waiting for the finished world past the motion hold cap`);
-	const degraded = ctlT.frame({ now: 1700, reducedMotion: true, pathReady: false, stillDegraded: true });
-	ok(degraded.done === true && !degraded.events.some((e) => e.type === "opening-hold-timeout") && comparePose(degraded.pose, restPose, 0.002), `${profile}: reduced motion finishes on a degraded load without a motion timeout`);
+	ok(timed.done === true && comparePose(timed.pose, restPose, 0.002) && timed.events.some((e) => e.type === "opening-hold-timeout" && e.capS === 1.5 && e.holdS >= 1.59), `${profile}: reduced motion snaps at the hold cap with an opening-hold-timeout event`);
+	const ctlD = createOpeningController({ profile, restView: "city", reducedMotion: true });
+	ctlD.start({ shot, restView: "city", now: 0 });
+	ctlD.markFirstFrame(0);
+	const degraded = ctlD.frame({ now: 1000, reducedMotion: true, pathReady: false, stillDegraded: true });
+	ok(degraded.done === true && !degraded.events.some((e) => e.type === "opening-hold-timeout") && comparePose(degraded.pose, restPose, 0.002), `${profile}: reduced motion finishes on a degraded load without waiting for the cap`);
 }
 
 // 5. Hidden tab: paused, no progress while hidden, resumes from the same pose/time.
@@ -365,15 +372,21 @@ verifyRedirect("phoneMidRedirect", 6.2, "phone", phone.shot, phone.restPose);
 // 9. Pre-roll hold semantics: path stays at at(0), hold timeout starts anyway and logs, hidden
 // pauses the hold clock, immediate controller bypasses travel, getPathPoses samples the full shot.
 {
-	ok(OPENING_HOLD_CAP_S > 0 && Number.isFinite(OPENING_HOLD_CAP_S), `default hold cap exported (${OPENING_HOLD_CAP_S} s)`);
+	ok(OPENING_HOLD_CAP_S === 15 && Number.isFinite(OPENING_HOLD_CAP_S), `default hold cap exported (${OPENING_HOLD_CAP_S} s)`);
 	const ctl = createOpeningController({ profile: "desktop", restView: "city" });
 	const startDefault = ctl.start({ shot: desktop.shot, restView: "city", now: 0 });
 	ok(ctl.getState(0).holdCapS === OPENING_HOLD_CAP_S && startDefault.active, "default controller uses the exported measured hold cap");
-	ctl.interrupt({ now: 100, reason: "test" });
+	ok(ctl.getState(0).preRollElapsedS === 0 && ctl.getState(5000).preRollElapsedS === 0, "hold clock does not run before the first rendered frame is marked");
+	const noMarkTimeout = ctl.frame({ now: 50000, priorityReady: true });
+	ok(noMarkTimeout.preRoll === true && comparePose(noMarkTimeout.pose, desktop.shot.at(0), 1e-9), "no hold timeout fires before the first rendered frame is marked");
+	ok(ctl.markFirstFrame(50000).marked === true && ctl.getState(50000).preRollElapsedS === 0, "markFirstFrame starts the hold clock at the first rendered frame");
+	const ctinterrupt = ctl.interrupt({ now: 50000, reason: "test" });
+	ok(ctinterrupt && !ctl.isActive(), "first-frame mark keeps the existing interrupt contract");
 }
 {
 	const ctl = createOpeningController({ profile: "desktop", restView: "city", holdCapMs: 1200 });
 	const start = ctl.start({ shot: desktop.shot, restView: "city", now: 0 });
+	ok(ctl.markFirstFrame(0).marked === true, "hold timeout test marks the first rendered frame");
 	ok(ctl.getState(0).holdCapS === 1.2, "holdCapMs override is reported in the opening snapshot");
 	const a = ctl.frame({ now: 500, priorityReady: true });
 	const b = ctl.frame({ now: 1000, priorityReady: true });
@@ -392,6 +405,7 @@ verifyRedirect("phoneMidRedirect", 6.2, "phone", phone.shot, phone.restPose);
 {
 	const ctl = createOpeningController({ profile: "desktop", restView: "city", holdCapMs: 1200 });
 	ctl.start({ shot: desktop.shot, restView: "city", now: 0 });
+	ctl.markFirstFrame(0);
 	const at1000 = ctl.frame({ now: 1000, priorityReady: true });
 	ok(at1000.preRoll === true, "pre-roll active before hidden");
 	ctl.setHidden(true, 1000);
@@ -403,6 +417,17 @@ verifyRedirect("phoneMidRedirect", 6.2, "phone", phone.shot, phone.restPose);
 	ok(beforeCap.preRoll === true && !beforeCap.events.some((e) => e.type === "opening-hold-timeout"), "hidden time does not count toward the hold cap");
 	const afterCap = ctl.frame({ now: 5300, priorityReady: true });
 	ok(afterCap.preRoll !== true && afterCap.events.some((e) => e.type === "opening-hold-timeout" && e.holdS >= 1.29 && e.holdS <= 1.31), "hold cap counts only visible pre-roll time");
+}
+{
+	const ctl = createOpeningController({ profile: "desktop", restView: "city", holdCapMs: 1200 });
+	ctl.start({ shot: desktop.shot, restView: "city", now: 0 });
+	const beforeFirst = ctl.frame({ now: 9000, priorityReady: true });
+	ok(beforeFirst.preRoll === true && comparePose(beforeFirst.pose, desktop.shot.at(0), 1e-9), "pre-roll waits at the opening first pose before the first rendered frame");
+	ok(ctl.markFirstFrame(9000).marked === true, "first rendered frame marks the hold start");
+	const beforeCap2 = ctl.frame({ now: 10100, priorityReady: true });
+	ok(beforeCap2.preRoll === true, "hold cap is measured from the first rendered frame, not controller start");
+	const timeout2 = ctl.frame({ now: 10300, priorityReady: true });
+	ok(timeout2.preRoll !== true && timeout2.events.some((e) => e.type === "opening-hold-timeout" && e.holdS >= 1.29 && e.holdS <= 1.31), "cap releases 1.2 s after the marked first rendered frame");
 }
 
 {
@@ -431,9 +456,12 @@ verifyRedirect("phoneMidRedirect", 6.2, "phone", phone.shot, phone.restPose);
 	ok(runtimeSrc.includes("function openingShotSegments(shot)") && runtimeSrc.includes("const t = Number(st && st.startS);") && runtimeSrc.includes("bounds.push(shot.durationS);"), "plan segments split at each listing stop start and the shot end");
 	ok(runtimeSrc.includes("const first = segments[0] || null;") && runtimeSrc.includes("required.sort(function (a, b) { return a.arrivalS !== b.arrivalS ? a.arrivalS - b.arrivalS : a.minD !== b.minD ? a.minD - b.minD : (a.key < b.key ? -1 : a.key > b.key ? 1 : 0); });"), "plan orders sectors by arrival along the path, then distance");
 	ok(runtimeSrc.includes("state.loadOrder = firstPathKeys.concat(pathKeys, coreKeys, restKeys);") && runtimeSrc.includes("function prioritizeOpeningLoadOrder(plan, pose)"), "load order loads first-segment sectors first, then later path sectors by arrival");
+	ok(runtimeSrc.includes("const __screenScore = function (s)") && runtimeSrc.includes("return Math.round((Math.min(dFrame, dTarget) + dCam * 0.22 + off * 650) * 100) / 100;") && runtimeSrc.includes("if (def.index === 0) entry.screenScore = __screenScore(s);") && runtimeSrc.includes("const holdOrder = first && first.required ? first.required.slice().sort"), "hold plan scores first-segment sectors by descent target, frame centre and edge/far-side penalty");
+	ok(runtimeSrc.includes("const byHold = function (a, b)") && runtimeSrc.includes("firstPathKeys.sort(byHold);") && runtimeSrc.includes("if (plan.holdOrder) plan.holdOrder.forEach(function (k, i) { holdRank.set(k, i); });"), "base sector load order uses the screen-importance hold order first");
+	ok(sectorLayersSrc.includes("if (Array.isArray(openingPlan.holdOrder)) for (let i = 0; i < openingPlan.holdOrder.length; i++) holdRank.set(openingPlan.holdOrder[i], i);") && sectorLayersSrc.includes("const rankDist = (tier === 0 && __holdRank && __holdRank.has(sector.key)) ? __holdRank.get(sector.key) : (tier === 0 ? destD : tier === 2 ? pathD : d);") && runtimeSrc.includes("const __holdRank = new Map();") && runtimeSrc.includes("if (state.openingPlan && Array.isArray(state.openingPlan.holdOrder)) state.openingPlan.holdOrder.forEach((k, i) => __holdRank.set(k, i));"), "layer attaches and held tile starts also follow the screen-importance hold order");
 	ok(runtimeSrc.includes("if (name === \"coast\" || name === \"ruins\") {") && runtimeSrc.includes("if (!Number.isFinite(maxD) || minD <= maxD + 1e-6) layers.push(name);"), "plan includes a layer only when the segment path comes within that layer's own maxDistance");
 	ok(sectorLayersSrc.includes("const firstPairs = new Set();") && sectorLayersSrc.includes("for (const fl of (fe.layers || [])) firstPairs.add(fl + \":\" + fe.key);") && sectorLayersSrc.includes("flightCtx.openingFirstPairs = firstPairs;"), "pre-roll first-segment required pairs come from the plan's first segment");
-	ok(sectorLayersSrc.includes("const __preRollHold = !!(lastState && lastState.openingHold && lastState.openingHold.active && !lastState.openingHold.motion && !lastState.openingHold.quiescing);") && sectorLayersSrc.includes("if (__preRollHold && flightCtx.openingFirstPairs && flightCtx.openingFirstPairs.size && !flightCtx.openingFirstPairs.has(layer.name + \":\" + sector.key)) continue;"), "pre-roll attach starts are restricted to first-segment pairs; later segments prefetch from quiesce/motion");
+	ok(sectorLayersSrc.includes("const __preRollStill = !!(lastState && lastState.openingHold && lastState.openingHold.still);") && sectorLayersSrc.includes("const __preRollHold = !!(lastState && lastState.openingHold && lastState.openingHold.active && !lastState.openingHold.motion && !lastState.openingHold.quiescing && !__preRollStill);") && sectorLayersSrc.includes("if (__preRollHold && flightCtx.openingFirstPairs && flightCtx.openingFirstPairs.size && !flightCtx.openingFirstPairs.has(layer.name + \":\" + sector.key)) continue;"), "pre-roll attach starts are restricted to first-segment pairs for motion, while the reduced-motion still hold loads the whole plan");
 	ok(runtimeSrc.includes("function openingSegmentReady(index)") && runtimeSrc.includes("if (typeof _atlasSectorLayerPathReady === \"function\") layerState = _atlasSectorLayerPathReady(seg.required);") && runtimeSrc.includes("ready: baseReady === seg.keys.length && !!layerState.ready,"), "segment readiness checks only that segment's base sectors and required layer pairs");
 	ok(runtimeSrc.includes("function openingSegmentAtElapsed(plan, elapsedS)") && runtimeSrc.includes("const segReady = openingSegmentReady(seg.index);"), "motion stretch checks the active segment's required set at the current curve time");
 
@@ -502,6 +530,11 @@ verifyRedirect("phoneMidRedirect", 6.2, "phone", phone.shot, phone.restPose);
 	ok(sectorLayersSrc.includes("motionAttachStarts++") && sectorLayersSrc.includes("motionCompileStarts++") && sectorLayersSrc.includes("motionBlocks: motionGateBlocks") && sectorLayersSrc.includes("motionPaused: false, motionBudget: openingMotionBudget, motionBudgetMs: openingMotionBudgetMs"), "motion budget counters are exposed in sectorLayerState");
 	ok(runtimeSrc.includes("openingMotionPerf: { frames: [], startedAt: 0, endedAt: 0, maxOutsideMs: 0, maxRafGapMs: 0, starts: { build: 0, attach: 0, warm: 0, compile: 0 }, blocks: { build: 0, attach: 0, warm: 0, compile: 0 } },") && runtimeSrc.includes("ev(\"opening-motion-summary\", {") && runtimeSrc.includes("openingMotionStarts = { build: perf.starts.build, warm: perf.starts.warm, attach: attachStarts, compile: compileStarts }"), "motion frame gate counters and opening-motion-summary are exposed");
 
+	ok(runtimeSrc.includes("if (typeof openingMarkFirstFrame === \"function\") { try { openingMarkFirstFrame(now()); } catch (_) {} }") && runtimeSrc.includes("function openingMarkFirstFrame(t)") && runtimeSrc.includes("hold.firstRenderedAt = at;") && runtimeSrc.includes("state.openingHold = { active: true, quiescing: false, motion: false, startedAt: null, firstRenderedAt: null, still: still,"), "first rendered frame marks the hold clock and carries the still flag into the hold state");
+	ok(runtimeSrc.includes("const __openingRise = !!(state.openingHold && state.openingHold.active);") && runtimeSrc.includes("const lateArrival = !__openingRise && (state.ready || sec.attempts > 1") && runtimeSrc.includes("if (state.slowFrameDetected && !__openingRise) {") && runtimeSrc.includes("if (!__openingRise && tReady >= sec.revealAt) startSettle(sec, tReady);") && runtimeSrc.includes("startSettle(due[0], t); if (due.length > 1) animating = true; /* ATLAS-OPENING-R3: one budgeted tile start per frame, never an instant slow-held pop */") && !runtimeSrc.includes("settleNow(__dueSec, t, \"slow-held\")"), "tiles arriving during the hold, quiesce or capped motion use the budgeted rise slot and never snap in");
+	ok(runtimeSrc.includes("hold.still = still;") && runtimeSrc.includes("hold.immediateRelease = !!(hold.timeout || (still && (preRollPathReady || preRollDegraded)));") && runtimeSrc.includes("preRollTimeout = hold.capS > 0 && (opening.preRollElapsedS || 0) >= hold.capS;") && runtimeSrc.includes("if (hold.immediateRelease) {"), "the hold cap releases descent immediately with whatever is ready and still mode releases on reveal.complete or the cap");
+	ok(runtimeSrc.includes("function openingStillReady()") && runtimeSrc.includes("const pr = _atlasSectorLayerPathReady(state.openingPlan.required);") && runtimeSrc.includes("const pendingWork = sl ? ((sl.startQueue || 0) + (sl.compileQueue || 0) +") && runtimeSrc.includes("const complete = !!(rp && rp.complete && rp.layersPending === 0 && pendingWork === 0 && planReady);"), "reduced-motion still waits for reveal.complete, full plan layer readiness and an empty layer work queue");
+
 	// Slow-display cadence: detection, staggered per-layer skips, timer-driven catch-up.
 	ok(runtimeSrc.includes("if (rafGapMs != null && rafGapMs > 250) state.openingSlowFrame = true;") && runtimeSrc.includes("state.openingSlowFrame = false;") && runtimeSrc.includes("if (openingMotionActive()) state.openingMotionFrameIndex = (state.openingMotionFrameIndex | 0) + 1;"), "slow display detection (>250 ms rAF gap) drives openingSlowFrame and the motion frame index");
 	ok(runtimeSrc.includes("if (state.openingSlowFrame && state.openingHold && state.openingHold.active && !state.openingHold.motion && !state.openingHold.quiescing && !state.openingSlowRenderNow && typeof setTimeout === \"function\")") && runtimeSrc.includes("if (!state.openingSlowRenderTimer) state.openingSlowRenderTimer = setTimeout(function () { state.openingSlowRenderTimer = 0; state.openingSlowRenderNow = true; try { requestRender(); } finally { state.openingSlowRenderNow = false; } }, 3500);"), "slow pre-roll render requests coalesce to one every 3500 ms");
@@ -536,8 +569,11 @@ verifyRedirect("phoneMidRedirect", 6.2, "phone", phone.shot, phone.restPose);
 	ok(runtimeSrc.includes("openingHoldBreakdown: m.openingHoldBreakdown || null, openingHoldWireMs: m.openingHoldWireMs ?? null, openingHoldBuildMs: m.openingHoldBuildMs ?? null, openingHoldPacingMs: m.openingHoldPacingMs ?? null") && runtimeSrc.includes("wireBaseMs: breakdown.wireBaseMs, wireLayerMs: breakdown.wireLayerMs, buildBaseMs: breakdown.buildBaseMs, buildLayerMs: breakdown.buildLayerMs,") && runtimeSrc.includes("realDeviceEstimateMs: breakdown.realDeviceEstimateMs,"), "hold breakdown is exposed in metrics and opening-descent-start");
 	ok(runtimeSrc.includes("function openingRecordFrameWork(tickStart, tickEnd, rafNow)") && runtimeSrc.includes("const outsideMs = Math.max(0, (tickEnd - tickStart) - renderMs);"), "frame gate measures outside-render work separately from render time");
 
+	ok(runtimeSrc.includes("if (!state.ready && !s.core && !(state.openingPlan && state.openingPlan.keySet && state.openingPlan.keySet.has(key))) break;") && runtimeSrc.includes("pumpLoad(); /* ATLAS-OPENING-R3: first fetches follow the screen-importance hold order */"), "pre-roll first fetches follow the hold order past the core barrier");
+	ok(sectorLayersSrc.includes("export function cancelSectorLayerAttaches(reason) {") && sectorLayersSrc.includes("record(\"attach-cancel\", \"*\", \"*\", { reason: why, cancelled: cancelled });") && runtimeSrc.includes("if (reason === \"reduced-motion\") {\n\t\tstate.openingStillSuspended = true;\n\t\tif (typeof _atlasCancelSectorLayerAttaches === \"function\") { try { _atlasCancelSectorLayerAttaches(\"reduced-motion\"); } catch (_) {} }") && runtimeSrc.includes("state.openingStillSuspended = false; state.openingStillSuspendTimer = 0;") && sectorLayersSrc.includes("if (lastState && lastState.openingStillSuspended) return;"), "reduced-motion still cancels pending layer attaches so none remain attaching at the snap");
+
 	// Hook task timings.
-	ok(runtimeSrc.includes("import { setSectorLayerMotionBudget as _atlasSetSectorLayerMotionBudget, sectorLayerPathReady as _atlasSectorLayerPathReady, sectorLayerTaskTimings as _atlasSectorLayerTaskTimings } from \"./sector-layers.mjs\"; /* ATLAS-OPENING-R3 */") && runtimeSrc.includes("sectorLayerTaskTimings: _atlasSectorLayerTaskTimings,"), "runtime exposes sectorLayerTaskTimings on the sector hook");
+	ok(runtimeSrc.includes("import { setSectorLayerMotionBudget as _atlasSetSectorLayerMotionBudget, sectorLayerPathReady as _atlasSectorLayerPathReady, sectorLayerTaskTimings as _atlasSectorLayerTaskTimings, cancelSectorLayerAttaches as _atlasCancelSectorLayerAttaches } from \"./sector-layers.mjs\"; /* ATLAS-OPENING-R3 */") && runtimeSrc.includes("sectorLayerTaskTimings: _atlasSectorLayerTaskTimings,"), "runtime exposes sectorLayerTaskTimings on the sector hook");
 	ok(sectorLayersSrc.includes("export function sectorLayerTaskTimings() {") && sectorLayersSrc.includes("out[task.layer + \":\" + task.key] = { layer: task.layer, key: task.key, status: task.status, startedAt: task.startedAt, finishedAt: task.finishedAt || 0, ms: Math.max(0, endAt - task.startedAt), warmPending: !!task.warmPending };") && runtimeSrc.includes("if (msg && msg.timing) sec.timing = msg.timing;") && runtimeSrc.includes("for (const key of first.keys) {"), "sector layer task timings and per-sector worker timing feed the hold breakdown");
 }
 

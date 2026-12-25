@@ -35,22 +35,31 @@ verify the same-site package from this tree alone.
   boats in `marine-life.mjs`. Built runtime files are never copied into this
   source tree.
   **2026-12-24 opening r3 and per-frame CPU transforms:** build.mjs adds the
-  opening pre-roll hold on the existing path's first frame, segment-ordered path
-  plan (base sectors in the opening frustum, layers within their own maxDistance,
-  first-segment-only attach before descent), 4 ms motion work budget, continuous
-  timeScale stretch when a later segment is not ready, slow-display catch-up
-  cadence, hold wire/build/pacing breakdown (resource timing + worker timing) and
-  sector hook `sectorLayerTaskTimings`. It also applies the ATLAS-PERF-R3
-  all-sector/all-instance iterator fixes: camera/state signatures and a bounded
-  cadence for architecture, frontages, roofs, coast and canopy updates, overlay
-  rect and compass DOM write caches, a settled layer-scan cache (carrying the
-  sector task revision so attach resolution keeps pumping), a settled city-view
-  cenote-label scan cache, staggered opening-motion cadences (plus slow-display
-  skips) for those layers and people/vehicles/live traffic, land-traffic
-  hidden/unchanged-state skip, roof kit/attach sync motion deferrals, and the
-  cached opening card size and canvas reads (the single opening-card node tree is built
-during pre-roll with per-home photo preloads, then updated in place so stop transitions create no
-DOM, image request or forced layout).
+  opening pre-roll hold on the existing path's first frame, now capped at 15 s
+  from the first rendered frame (`opening-first-frame` starts the hold clock and
+  schedules the cap timer; descent starts at path readiness or the cap with
+  whatever is ready). While holding, first-segment sectors and layer attaches
+  load in screen-importance order (descent target and frame centre first,
+  edges/far side last; `holdOrder`), missing sectors arrive during stretched
+  motion under the 4 ms work budget and rise one due tile per frame without
+  popping (the slow-held instant settle is removed), and the segment-ordered
+  path plan still stretches timeScale continuously when the camera's next
+  segment is not ready (never reshaping the path). The reduced-motion still
+  waits for `reveal.complete` (or the cap) and cancels pending layer attaches
+  before snapping so none remain attaching; the merged live-panel chain keeps
+  the live-traffic `setTraffic` hook. Also adds slow-display catch-up cadence,
+  hold wire/build/pacing breakdown (resource timing + worker timing) and sector
+  hook `sectorLayerTaskTimings`. It applies the ATLAS-PERF-R3 all-sector/
+  all-instance iterator fixes: camera/state signatures and a bounded cadence for
+  architecture, frontages, roofs, coast and canopy updates, overlay rect and
+  compass DOM write caches, a settled layer-scan cache (carrying the sector task
+  revision so attach resolution keeps pumping), a settled city-view cenote-label
+  scan cache, staggered opening-motion cadences (plus slow-display skips) for
+  those layers and people/vehicles/live traffic, land-traffic hidden/unchanged-
+  state skip, roof kit/attach sync motion deferrals, and the cached opening card
+  size and canvas reads (the single opening-card node tree is built during
+  pre-roll with per-home photo preloads, then updated in place so stop
+  transitions create no DOM, image request or forced layout).
 - `<version>/assets/` — the Tulum-only base asset subset (`sectors.json`,
   `sea.json`, `roof/roofs.json`, `shared/kit.bin`,
   `shared/coast-field.webp`, `shared/textures/leaves.webp`, 56 `tiles/`,
@@ -91,7 +100,7 @@ DOM, image request or forced layout).
     `conditions.json` (fixture weather/sea state; the runtime also embeds it
     through a build transform), `shared/zones.json` and `shared/zones.png`.
 
-Package `65c250f43804` (693 files, 81,177,599 raw / 78,867,467 gzip bytes) is
+Package `aa69af6b2641` (693 files, 81,189,615 raw / 78,870,445 gzip bytes) is
 built from this tree. `build.mjs` also applies the smooth-load transform to the
 generated runtime/worker: separate first-byte/idle worker timeouts, queue-drain
 retries with backoff, frame-budgeted sector build/view-boot/program-warm queues,
