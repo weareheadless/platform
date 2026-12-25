@@ -14,6 +14,7 @@
  * fixture is fetched from the local preview route and the module is dynamically imported only
  * when `?world=...` is on.
  */
+import { isAbortedFetch } from "../abort.ts";
 import { buildWorldMesh } from "./mesh.ts";
 import { planMaterial, lightContractFor, ANISOTROPY_CAP, type LightContract } from "./materials.ts";
 import { WORLD_KIT, WORLD_KIT_ENTRIES } from "./kit-manifest.ts";
@@ -206,7 +207,13 @@ async function loadKitTexture(
 		}
 		checkAbort();
 	} catch (error) {
-		if (signal?.aborted) { try { opts.onAbort?.(); } catch {} }
+		if (signal?.aborted) {
+			try { opts.onAbort?.(); } catch {}
+			for (const bitmap of bitmaps) try { bitmap?.close?.(); } catch {}
+			const aborted: any = new Error("aborted");
+			aborted.name = "AbortError";
+			throw aborted;
+		}
 		for (const bitmap of bitmaps) try { bitmap?.close?.(); } catch {}
 		throw error;
 	}
@@ -866,11 +873,12 @@ export function createNativeArchitectureLayer(options: NativeArchitectureOptions
 		state.bytes = 0; state.decodedBytes = 0; state.textureFiles = []; state.geometryBytes = 0;
 		state.ready = false;
 		state.readyNotified = false;
+		let signal: AbortSignal | undefined;
 		try {
 			if (state.controller) try { state.controller.abort(); } catch {}
 			state.controller = new AbortController();
 			state.viewToken = manager.beginView(viewId);
-			const signal = state.controller.signal;
+			signal = state.controller.signal;
 			const res = await opts.fetchImpl(opts.fixtureUrl, { signal });
 			if (state.disposed || state.contextLost || state.generation !== gen) return;
 			if (!res.ok) throw new Error(`fixture HTTP ${res.status}`);
@@ -890,7 +898,7 @@ export function createNativeArchitectureLayer(options: NativeArchitectureOptions
 			state.fixtureReady = true;
 			map.triggerRepaint?.();
 		} catch (error: any) {
-			if (error?.name === "AbortError" || state.disposed || state.contextLost || state.generation !== gen) return;
+			if (isAbortedFetch(error, signal) || state.disposed || state.contextLost || state.generation !== gen) return;
 			fail(String(error?.message ?? error));
 		}
 	}
@@ -1702,8 +1710,9 @@ export function createNativeFoliageLayer(options: NativeFoliageOptions = {}) {
 
 	async function loadIndex() {
 		const gen = state.generation;
+		let signal: AbortSignal | undefined;
 		try {
-			const signal = state.controller?.signal;
+			signal = state.controller?.signal;
 			const res = await opts.fetchImpl(opts.indexUrl, { signal });
 			if (state.disposed || state.contextLost || gen !== state.generation) return;
 			if (!res.ok) throw new Error(`index ${res.status}`);
@@ -1722,7 +1731,7 @@ export function createNativeFoliageLayer(options: NativeFoliageOptions = {}) {
 			state.index = mapIdx;
 			state.map?.triggerRepaint?.();
 		} catch (error: any) {
-			if (error?.name === "AbortError" || state.disposed || state.contextLost || gen !== state.generation) return;
+			if (isAbortedFetch(error, signal) || state.disposed || state.contextLost || gen !== state.generation) return;
 			fail(`foliage index: ${String((error as any)?.message ?? error)}`);
 		}
 	}

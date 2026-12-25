@@ -7,6 +7,7 @@
  * THREE.Camera on MapLibre's own canvas/GL context. No second canvas, context, loop, setSize,
  * setPixelRatio, shadow target or forced context loss.
  */
+import { isAbortedFetch } from "../abort.ts";
 import { buildWorldMesh } from "../world/mesh.ts";
 import {
 	buildSharedArchitecture,
@@ -2356,7 +2357,7 @@ export function createSharedWorldLayer(options: any = {}) {
 			scheduleDynamicIdle();
 		} catch (error: any) {
 			if (state.disposed || state.contextLost || state.generation !== gen) return;
-			if (error?.name === "AbortError") return;
+			if (isAbortedFetch(error, state.controller?.signal)) return;
 			fail(String(error?.message ?? error));
 		}
 	}
@@ -2408,7 +2409,7 @@ export function createSharedWorldLayer(options: any = {}) {
 			try { map?.triggerRepaint?.(); } catch {}
 		} catch (error: any) {
 			if (state.disposed || state.contextLost || state.generation !== gen) return;
-			if (error?.name === "AbortError") return;
+			if (isAbortedFetch(error, state.controller?.signal)) return;
 			fail(String(error?.message ?? error));
 		}
 	}

@@ -15,6 +15,7 @@
  *
  * Returns an explicit disposer that removes every listener, observer, pending request and hook.
  */
+import { isAbortedFetch } from "./abort.ts";
 import { FOCUS_MOTION_MS } from "./focus-motion.ts";
 import {
 	FOCUS_MARKER,
@@ -493,7 +494,7 @@ export function initFocusView(): () => void {
 				applyPanel(next, { oldPanel: panel, depthFrom: oldDepth ?? fromDepth, depthTo: depth, ms: depth === "home" ? FOCUS_MOTION_MS["hood-home"] : depth === "neighbourhood" ? FOCUS_MOTION_MS["city-hood"] : FOCUS_MOTION_MS["manual-forward"], focusRestore: restore });
 			})
 			.catch((error) => {
-				if (error?.name === "AbortError" || disposed) return;
+				if (isAbortedFetch(error, signal) || disposed) return;
 				// A failed fragment keeps the server-rendered page usable; the link fallback still exists.
 				console.warn("[atlas] focus fragment failed", error);
 			});
@@ -644,7 +645,7 @@ export function initFocusView(): () => void {
 				(root as any).__atlasWorkspaceApi?.command?.(action);
 			})
 			.catch((error) => {
-				if (error?.name === "AbortError" || disposed) return;
+				if (isAbortedFetch(error, signal) || disposed) return;
 				window.location.assign(url.toString());
 			});
 	};

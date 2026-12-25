@@ -11,6 +11,8 @@
  * Reduced motion skips the transform and the approach: the city view is simply the next view.
  */
 
+import { isAbortedFetch } from "./abort.ts";
+
 export const REGION_VIEW = {
 	center: [-87.54, 20.52] as [number, number],
 	zoom: 9.1,
@@ -268,6 +270,7 @@ export function initRegion() {
 				});
 			}
 		} catch (error) {
+			if (isAbortedFetch(error)) return;
 			console.warn("[atlas] city descent failed", error);
 			restore(url);
 		}
