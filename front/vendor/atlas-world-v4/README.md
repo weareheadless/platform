@@ -73,15 +73,21 @@ verify the same-site package from this tree alone.
   settle at build-completion time so a stale worker-response timestamp cannot
   expire the fade), and the fallback is retired only once that fade completes.
   The flat horizon plane outside the world extent is covered by a 2 km skirt
-  (`OPENING_SKIRT_METERS`): the fallback atlas gets 8 clamped-UV ring quads at
-  the drape offset during the opening, and every sector on the world boundary
-  adds its own outward ring strip from its full ground texture in both the
-  pinned and sliced builders (opacity follows the ground crossfade, geometry and
-  material are owned and disposed with the group). The shared ground shader
-  (`uSkirtFade`) stretches the edge texel outward and fades alpha to 0 over 2 km
-  outside `uCoverBBox`, so the far-ground colour takes over gradually in the
-  opening and in settled views; the old cover-feather base is retired
-  (`uCoverFade` 0.0, the hold still saves/restores it). The 15 s hold cap from the first rendered frame,
+  (`OPENING_SKIRT_METERS`) sampled as a mirrored-repeat copy of the outermost
+  `OPENING_SKIRT_BAND` (400 m) of the edge tile in five 400 m bands plus corner
+  squares: the fallback atlas in the opening and every boundary sector's full
+  ground texture in settled views, in both the pinned and sliced builders
+  (opacity follows the ground crossfade, geometry and material are owned and
+  disposed with the group). `openingSkirtGeometry` computes the mirrored UVs per
+  quad (`openingSkirtTri`/`openingSkirtSampleAxis`) so jungle/road grain repeats
+  instead of stretching into stripes. The shared ground shader (`uSkirtFade`)
+  fades alpha to 0 over 2 km outside `uCoverBBox`; inside the skirt branch a
+  low-frequency sin darken mask (`skN1`/`skN2`/`skMask`) breaks repetition, the
+  contrast fades faster near the edge toward a coarse mip average
+  (`textureLod(map, vMapUv, 5.0)`), and road-coloured or high-deviation texels
+  are blended toward that local average and desaturated so roads crossing the
+  edge do not mirror into symmetric shapes. The old cover-feather base is
+  retired (`uCoverFade` 0.0, the hold still saves/restores it). The 15 s hold cap from the first rendered frame,
   importance order, motion budget, stretch, stops and settled-pose rendering
   stay unchanged.
 - `<version>/assets/` — the Tulum-only base asset subset (`sectors.json`,
@@ -124,7 +130,7 @@ verify the same-site package from this tree alone.
     `conditions.json` (fixture weather/sea state; the runtime also embeds it
     through a build transform), `shared/zones.json` and `shared/zones.png`.
 
-Package `c2e78f7efb41` (693 files, 81,212,846 raw / 78,875,907 gzip bytes) is
+Package `a72d02fc48d4` (693 files, 81,215,677 raw / 78,876,590 gzip bytes) is
 built from this tree. `build.mjs` also applies the smooth-load transform to the
 generated runtime/worker: separate first-byte/idle worker timeouts, queue-drain
 retries with backoff, frame-budgeted sector build/view-boot/program-warm queues,

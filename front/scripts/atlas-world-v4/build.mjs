@@ -5117,6 +5117,7 @@ const OPENING_FALLBACK_SETTLE_FROM_U = 0.5;
 const OPENING_FALLBACK_GATE_MAX_MS = 12000;
 const OPENING_FALLBACK_Y = -0.4;
 const OPENING_SKIRT_METERS = 2000;
+const OPENING_SKIRT_BAND = 400;
 function openingFallbackPending() {
 	const fb = state.openingFallback;
 	return !!(fb && fb.start && !fb.done);
@@ -5204,19 +5205,41 @@ function openingFeatherAtlas(ctx, W, H, cols, rows, S) {
 	};
 	for (let r = 1; r < rows; r++) featherY(r * S);
 }
-function openingSkirtGeometry(rects, minX, minZ, spanX, spanZ, y) {
+function openingSkirtTri(d, B) {
+	const p = B * 2;
+	const t = ((d % p) + p) % p;
+	return B - Math.abs(B - t);
+}
+function openingSkirtSampleAxis(c, lo, hi, B) {
+	if (c < lo) return lo + openingSkirtTri(lo - c, B);
+	if (c > hi) return hi - openingSkirtTri(c - hi, B);
+	return c;
+}
+function openingSkirtGeometry(box, flags, band, reach, y, texBox) {
+	const loX = box[0], loZ = box[1], hiX = box[2], hiZ = box[3];
+	const tMinX = texBox[0], tMinZ = texBox[1], tSpanX = texBox[2], tSpanZ = texBox[3];
+	const segs = Math.max(1, Math.round(reach / band));
 	const pos = [], nrm = [], uvs = [], idx = [];
-	for (let i = 0; i < rects.length; i++) {
-		const r = rects[i];
-		const xa = r[0], za = r[1], xb = r[2], zb = r[3];
-		const u0 = Math.min(1, Math.max(0, (xa - minX) / spanX)), u1 = Math.min(1, Math.max(0, (xb - minX) / spanX));
-		const v0 = Math.min(1, Math.max(0, (za - minZ) / spanZ)), v1 = Math.min(1, Math.max(0, (zb - minZ) / spanZ));
+	const addQuad = function (xa, za, xb, zb) {
+		const x0 = Math.min(xa, xb), x1 = Math.max(xa, xb), z0 = Math.min(za, zb), z1 = Math.max(za, zb);
+		const sx0 = openingSkirtSampleAxis(x0, loX, hiX, band), sx1 = openingSkirtSampleAxis(x1, loX, hiX, band);
+		const sz0 = openingSkirtSampleAxis(z0, loZ, hiZ, band), sz1 = openingSkirtSampleAxis(z1, loZ, hiZ, band);
+		const u0 = (sx0 - tMinX) / tSpanX, u1 = (sx1 - tMinX) / tSpanX;
+		const v0 = (sz0 - tMinZ) / tSpanZ, v1 = (sz1 - tMinZ) / tSpanZ;
 		const b = pos.length / 3;
-		pos.push(xa, y, za, xa, y, zb, xb, y, za, xb, y, zb);
+		pos.push(x0, y, z0, x0, y, z1, x1, y, z0, x1, y, z1);
 		nrm.push(0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0);
 		uvs.push(u0, v0, u0, v1, u1, v0, u1, v1);
 		idx.push(b, b + 1, b + 2, b + 2, b + 1, b + 3);
-	}
+	};
+	if (flags.w) for (let i = 0; i < segs; i++) addQuad(loX - (i + 1) * band, loZ, loX - i * band, hiZ);
+	if (flags.e) for (let i = 0; i < segs; i++) addQuad(hiX + i * band, loZ, hiX + (i + 1) * band, hiZ);
+	if (flags.n) for (let i = 0; i < segs; i++) addQuad(loX, loZ - (i + 1) * band, hiX, loZ - i * band);
+	if (flags.s) for (let i = 0; i < segs; i++) addQuad(loX, hiZ + i * band, hiX, hiZ + (i + 1) * band);
+	if (flags.w && flags.n) for (let i = 0; i < segs; i++) for (let j = 0; j < segs; j++) addQuad(loX - (i + 1) * band, loZ - (j + 1) * band, loX - i * band, loZ - j * band);
+	if (flags.e && flags.n) for (let i = 0; i < segs; i++) for (let j = 0; j < segs; j++) addQuad(hiX + i * band, loZ - (j + 1) * band, hiX + (i + 1) * band, loZ - j * band);
+	if (flags.w && flags.s) for (let i = 0; i < segs; i++) for (let j = 0; j < segs; j++) addQuad(loX - (i + 1) * band, hiZ + j * band, loX - i * band, hiZ + (j + 1) * band);
+	if (flags.e && flags.s) for (let i = 0; i < segs; i++) for (let j = 0; j < segs; j++) addQuad(hiX + i * band, hiZ + j * band, hiX + (i + 1) * band, hiZ + (j + 1) * band);
 	const g = new THREE.BufferGeometry();
 	g.setAttribute("position", new THREE.BufferAttribute(new Float32Array(pos), 3));
 	g.setAttribute("normal", new THREE.BufferAttribute(new Float32Array(nrm), 3));
@@ -5225,41 +5248,23 @@ function openingSkirtGeometry(rects, minX, minZ, spanX, spanZ, y) {
 	g.computeBoundingBox(); g.computeBoundingSphere();
 	return g;
 }
-// ATLAS-OPENING-R3: 2 km skirt beyond the world extent; edge pixels are stretched outward and
-// fade to the far-ground plane over OPENING_SKIRT_METERS, in the opening and settled world.
-function openingRingRects(x0, z0, x1, z1, W) {
-	return [
-		[x0 - W, z0, x0, z1],
-		[x1, z0, x1 + W, z1],
-		[x0, z0 - W, x1, z0],
-		[x0, z1, x1, z1 + W],
-		[x0 - W, z0 - W, x0, z0],
-		[x1, z0 - W, x1 + W, z0],
-		[x0 - W, z1, x0, z1 + W],
-		[x1, z1, x1 + W, z1 + W],
-	];
-}
-function openingSectorSkirtRects(sec, size, W) {
+// ATLAS-OPENING-R3: 2 km skirt beyond the world extent; the outermost OPENING_SKIRT_BAND
+// metres of the edge tile are mirrored outward in 400 m bands so jungle/road grain continues
+// instead of stretching into stripes, and alpha fades to the far-ground plane over 2 km.
+function openingSectorSkirtFlags(sec) {
 	const b = sec && sec.meta && sec.meta.bounds;
 	if (!b) return null;
-	const onW = Math.abs(b[0] + 4800) < 1, onE = Math.abs(b[2] - 6400) < 1, onN = Math.abs(b[1] + 6400) < 1, onS = Math.abs(b[3] - 6400) < 1;
-	if (!onW && !onE && !onN && !onS) return null;
-	const rects = [];
-	if (onW) rects.push([-W, 0, 0, size]);
-	if (onE) rects.push([size, 0, size + W, size]);
-	if (onN) rects.push([0, -W, size, 0]);
-	if (onS) rects.push([0, size, size, size + W]);
-	if (onW && onN) rects.push([-W, -W, 0, 0]);
-	if (onE && onN) rects.push([size, -W, size + W, 0]);
-	if (onW && onS) rects.push([-W, size, 0, size + W]);
-	if (onE && onS) rects.push([size, size, size + W, size + W]);
-	return rects;
+	const flags = {
+		w: Math.abs(b[0] + 4800) < 1, e: Math.abs(b[2] - 6400) < 1,
+		n: Math.abs(b[1] + 6400) < 1, s: Math.abs(b[3] - 6400) < 1,
+	};
+	return (flags.w || flags.e || flags.n || flags.s) ? flags : null;
 }
 function openingAttachSectorSkirt(sec, tex, group, ownGeometries, ownMaterials) {
 	if (!sec || !sec.meta || !group || !tex) return;
-	const rects = openingSectorSkirtRects(sec, 1600, OPENING_SKIRT_METERS);
-	if (!rects) return;
-	const geom = openingSkirtGeometry(rects, 0, 0, 1600, 1600, 0);
+	const flags = openingSectorSkirtFlags(sec);
+	if (!flags) return;
+	const geom = openingSkirtGeometry([0, 0, 1600, 1600], flags, OPENING_SKIRT_BAND, OPENING_SKIRT_METERS, 0, [0, 0, 1600, 1600]);
 	const mat = new THREE.MeshStandardMaterial({ name: "skirt-ground:" + sec.key, map: tex, color: 0xffffff, roughness: 0.97, metalness: 0.0, transparent: true, opacity: 1 });
 	patchGroundMaterial(mat, { noCoverFade: true, skirtMeters: OPENING_SKIRT_METERS });
 	const mesh = new THREE.Mesh(geom, mat);
@@ -5267,20 +5272,19 @@ function openingAttachSectorSkirt(sec, tex, group, ownGeometries, ownMaterials) 
 	group.add(mesh);
 	ownGeometries.push(geom); ownMaterials.push(mat);
 	sec.skirtMesh = mesh; sec.skirtMat = mat;
-	ev("sector-skirt-ready", { key: sec.key, meters: OPENING_SKIRT_METERS });
+	ev("sector-skirt-ready", { key: sec.key, meters: OPENING_SKIRT_METERS, band: OPENING_SKIRT_BAND, quads: geom.getAttribute("position").count / 4 });
 }
 function openingBuildFallbackSkirt() {
 	const fb = state.openingFallback;
 	if (!fb || !fb.atlasTex || fb.skirtMesh || !state.fallbackRoot) return;
-	const rects = openingRingRects(-4800, -6400, 6400, 6400, OPENING_SKIRT_METERS);
-	const geom = openingSkirtGeometry(rects, -4800, -6400, 11200, 12800, OPENING_FALLBACK_Y);
+	const geom = openingSkirtGeometry([-4800, -6400, 6400, 6400], { w: true, e: true, n: true, s: true }, OPENING_SKIRT_BAND, OPENING_SKIRT_METERS, OPENING_FALLBACK_Y, [-4800, -6400, 11200, 12800]);
 	const mat = new THREE.MeshStandardMaterial({ name: "fallback-skirt", map: fb.atlasTex, color: 0xffffff, roughness: 0.97, metalness: 0.0, transparent: true, opacity: 1 });
 	patchGroundMaterial(mat, { noCoverFade: true, skirtMeters: OPENING_SKIRT_METERS });
 	const mesh = new THREE.Mesh(geom, mat);
 	mesh.name = "fallback-skirt"; mesh.receiveShadow = false; mesh.castShadow = false; mesh.frustumCulled = true; mesh.renderOrder = -1; mesh.visible = true;
 	state.fallbackRoot.add(mesh);
 	fb.skirtMesh = mesh; fb.skirtMaterial = mat;
-	ev("fallback-skirt-ready", { meters: OPENING_SKIRT_METERS, quads: rects.length, y: OPENING_FALLBACK_Y });
+	ev("fallback-skirt-ready", { meters: OPENING_SKIRT_METERS, band: OPENING_SKIRT_BAND, quads: geom.getAttribute("position").count / 4, y: OPENING_FALLBACK_Y });
 }
 function openingBuildFallbackAtlas() {
 	const fb = state.openingFallback;
@@ -5442,7 +5446,7 @@ function transformOpeningFallback(src) {
 	out = replaceOnce(
 		out,
 		"\tdiffuseColor.a *= uCoverFade > 0.0 ? smoothstep(0.0, uCoverFade, cedge) : 1.0;",
-		"\tdiffuseColor.a *= uCoverFade > 0.0 ? smoothstep(0.0, uCoverFade, cedge) : 1.0;\n\tfloat skDist = max(max(uCoverBBox.x - vCityGPos.x, vCityGPos.x - (uCoverBBox.x + uCoverBBox.z)), max(uCoverBBox.y - vCityGPos.z, vCityGPos.z - (uCoverBBox.y + uCoverBBox.w)));\n\tdiffuseColor.a *= uSkirtFade > 0.0 ? (1.0 - smoothstep(0.0, uSkirtFade, max(0.0, skDist))) : 1.0;",
+		"\tdiffuseColor.a *= uCoverFade > 0.0 ? smoothstep(0.0, uCoverFade, cedge) : 1.0;\n\tfloat skDist = max(max(uCoverBBox.x - vCityGPos.x, vCityGPos.x - (uCoverBBox.x + uCoverBBox.z)), max(uCoverBBox.y - vCityGPos.z, vCityGPos.z - (uCoverBBox.y + uCoverBBox.w)));\n\tfloat skD = max(0.0, skDist);\n\tdiffuseColor.a *= uSkirtFade > 0.0 ? (1.0 - smoothstep(0.0, uSkirtFade, skD)) : 1.0;\n\tif (uSkirtFade > 0.0) {\n\t\tfloat skN1 = sin(vCityGPos.x * 0.0021 + sin(vCityGPos.z * 0.0017) * 2.0) * sin(vCityGPos.z * 0.0026 + sin(vCityGPos.x * 0.0019) * 1.8);\n\t\tfloat skN2 = sin(vCityGPos.x * 0.0063 + vCityGPos.z * 0.0041 + sin(vCityGPos.z * 0.01) * 0.7) * sin(vCityGPos.z * 0.0077 - vCityGPos.x * 0.0052);\n\t\tfloat skMask = clamp(0.5 + 0.3 * skN1 + 0.2 * skN2, 0.0, 1.0);\n\t\tdiffuseColor.rgb *= mix(0.84, 1.12, skMask);\n\t\tvec3 skAvg = textureLod(map, vMapUv, 5.0).rgb;\n\t\tfloat skLuma = dot(diffuseColor.rgb, vec3(0.2126, 0.7152, 0.0722));\n\t\tfloat skRamp = smoothstep(0.0, 60.0, skD);\n\t\tfloat skNear = skRamp * (1.0 - smoothstep(60.0, 1200.0, skD));\n\t\tfloat skFar = 1.0 - smoothstep(0.0, uSkirtFade, skD);\n\t\tfloat skFade = max(skNear * 0.75, 0.14 * skRamp * (0.6 + 0.4 * skFar));\n\t\tfloat skDev = length(diffuseColor.rgb - skAvg) / max(length(skAvg), 0.03);\n\t\tfloat skGap = diffuseColor.g - diffuseColor.r;\n\t\tfloat skRoad = max(smoothstep(0.42, 0.92, skDev), smoothstep(0.09, 0.18, skLuma) * (1.0 - smoothstep(0.02, 0.05, skGap)));\n\t\tfloat skRoadFade = skRoad * skRamp * (0.94 + 0.04 * skNear);\n\t\tfloat skBlend = clamp(max(skFade, skRoadFade), 0.0, 0.97);\n\t\tdiffuseColor.rgb = mix(diffuseColor.rgb, skAvg, skBlend);\n\t\tdiffuseColor.rgb = mix(diffuseColor.rgb, skAvg * 0.9, skRoad * skRamp * 0.35);\n\t\tfloat skPostLuma = dot(diffuseColor.rgb, vec3(0.2126, 0.7152, 0.0722));\n\t\tdiffuseColor.rgb = mix(diffuseColor.rgb, vec3(skPostLuma), skRoad * skRamp * 0.30);\n\t}",
 		"opening-fallback skirt fade shader alpha",
 	);
 	// 4. fallback subsystem: atlas drape, fade crossfade and deferred retirement.
