@@ -313,6 +313,7 @@ test("content v2, site locales and sitemap hreflang on a bilingual local D1", as
 			const projected = await entries(db, { collection: "products", locale: "es", fields: ["title"], limit: 2 });
 			const collectionSql = issuedSql.find((sql) => /FROM\s+["`]?ec_products/i.test(sql));
 			assert.ok(collectionSql, "captured the collection select SQL");
+			assert.equal(issuedSql.some((sql) => /sqlite_master/i.test(sql)), false, "projection does not introspect through sqlite_master");
 			assert.match(collectionSql, /SELECT\s+["`]?id["`]?/i);
 			assert.match(collectionSql, /["`]?title["`]?/i);
 			assert.doesNotMatch(collectionSql, /SELECT\s+\*/i);

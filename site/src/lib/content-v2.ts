@@ -12,7 +12,7 @@ import { ContentRepository, EmDashValidationError, InvalidCursorError, SchemaErr
 import type { CollectionWithFields } from "emdash";
 import type { Kysely } from "kysely";
 import type { KyselyPlugin, PluginTransformQueryArgs, PluginTransformResultArgs, QueryResult, RootOperationNode } from "kysely";
-import { ColumnNode, ReferenceNode, SelectionNode } from "kysely";
+import { ColumnNode, ReferenceNode, SelectionNode, sql } from "kysely";
 
 import { getSiteLocales, resolveSiteLocale, type SiteLocales } from "./site-locales.ts";
 
@@ -285,9 +285,8 @@ export async function entries(
 		let queryDb = db;
 		if (requestedFields) {
 			const table = `ec_${args.collection}`;
-			const tables = await db.introspection.getTables();
-			const columns = tables.find((item) => item.name === table)?.columns.map((column) => column.name);
-			if (!columns) throw new ContentV2Error(`unknown collection: ${args.collection}`);
+			const columns = (await sql<{ name: string }>`select name from pragma_table_info(${table})`.execute(db)).rows.map((row) => row.name);
+			if (columns.length === 0) throw new ContentV2Error(`unknown collection: ${args.collection}`);
 			const custom = new Set((info.fields ?? []).map((field) => field.slug));
 			const keep = new Set(columns.filter((column) => !custom.has(column)));
 			for (const field of requestedFields) keep.add(field); // EmDash maps a field slug directly to its column.
