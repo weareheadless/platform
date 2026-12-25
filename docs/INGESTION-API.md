@@ -1,6 +1,6 @@
 # Ingestion API — contract (step 11)
 
-Status: **draft for owner approval, 2026-12-21. Nothing built or deployed.** This is the
+Status: **v1 built and live for listings, 2026-12-21–22** (`98dca6a9` … `924ffbb0`, on `main`, in the live dashboard). Staging use is owner-approved; production cutover is a separate approval (§13.1). `places`, `signals` and `datasets` are not built (§11). This is the
 contract external sources push data through; it is generic, versioned and identical for every
 tenant. No source, consumer or tenant has a code path of its own.
 
@@ -1243,12 +1243,22 @@ is quoted through the Atlas lead.
 | Gate | Status | Evidence / scope |
 | --- | --- | --- |
 | Owner accepts the rights to use developer-supplied photos for production (`usage_provenance.basis` `developer_shared` and `developer_public`) | **Met — 2026-12-21** | Owner, relayed by the Atlas lead: "we have the rights to use them no problem." Applies to `developer_shared` and `developer_public`; the structured record and `reviewed_mapping_ref` are still required. |
-| Disposable-tenant proof plus the Atlas W6 adapter proven against the disposable site before the first live staging drip | Open (phase 4) | Staging drip into `costa-atlas-824e` is otherwise owner-approved; no customer site touched. |
+| Disposable-tenant proof plus the Atlas W6 adapter proven against the disposable site before the first live staging drip | **Met — 2026-12-21** | Disposable site `proof-ingest-20261221`, source `srv-content-platform` (the same adapter the Atlas drip uses): 19 batches 16:01–19:44Z covering replace, patch, backfill and partial results; 42 records, 3 withdrawals, 12 media. The site was deleted 19:45Z (`ingest_site_deletions`), before the first live staging batch into `costa-atlas-824e` at 20:47Z. No customer site touched. |
 | Owner's production cutover approval (separate from staging) | Open | Production stays a separate approval; staging is already owner-approved. |
 | Source-side dependencies for new-listing covers (automatic public delivery, selector allowing floor plans, English-only captions, scanner spend hold) | Open (source-side) | Blocks covers for NEW listings only; Tulum backfill can proceed (§13, Q2). |
 
 All other production gates are unchanged. The disposable proof and staging drip do not by
 themselves approve production.
+
+### 13.2 Deploy record
+
+| Item | Value |
+| --- | --- |
+| Migrations on remote D1 (`d1_migrations`) | `0065_ingest_api` 2026-12-21 13:34Z, `0066_ingest_retention` 15:30Z, `0067_ingest_warnings` 18:46Z; `0069_reconcile_quarantine` 2026-12-23 06:53Z |
+| Code | `98dca6a9` … `924ffbb0`, all ancestors of the live dashboard build |
+| Route | `POST https://app.weareheadless.com/api/ingest/v1/sites/{siteId}/batches` answers 401 without a token |
+| Live use (2026-12-25) | `costa-atlas-824e`: 10 `replace` batches, all `completed`, 95 records, 6016 media; `patch`, `backfill`, `reconcile` and withdrawal have run only on the disposable tenant |
+| Rendered | `https://costa-atlas-824e.weareheadless.site/listings/hoxul` (ingested 2026-12-25 14:18Z) returns 200 with title "Hoxul — Costa Atlas"; the listing is written into the site's own CMS `listings` collection |
 
 ## 14. Cost sizing (order of magnitude)
 
