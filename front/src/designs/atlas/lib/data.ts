@@ -70,24 +70,18 @@ function groupOf(row: Row, collection: string): string {
 	throw new Error(`content-v2 ${collection} row is missing translationGroup/rowId`);
 }
 
-type PendingKitFields = { fields: string[] };
-
 /**
- * Pending kit sync: the platform branch `feat/content-v2-fields` (commit edc5ef78 at read
- * time) adds `fields?: string[]` to CollectionOptions and forwards it in getEmDashCollection.
- * The checked-in kit drops `fields` until front/src/kit is synced from that platform commit;
- * the cast and this comment go away with the sync. Today's engine ignores `fields`; the new
- * engine validates it and returns 400 for an invalid list, which surfaces as an error here
- * (no retry and no unprojected fallback).
+ * The projected listing-page options. `fields` is declared on the synced kit's
+ * CollectionOptions; the engine validates it and returns 400 for an invalid list, which
+ * surfaces as an error here (no retry and no unprojected fallback).
  */
-export function listingListPageOptions(locale: Locale, cursor?: string): Parameters<typeof getEmDashCollection>[1] & PendingKitFields {
-	const options = {
+export function listingListPageOptions(locale: Locale, cursor?: string): Parameters<typeof getEmDashCollection>[1] {
+	return {
 		locale,
 		limit: 100,
 		...(cursor !== undefined ? { cursor } : {}),
 		fields: [...LISTING_LIST_FIELDS],
 	};
-	return options as Parameters<typeof getEmDashCollection>[1] & PendingKitFields;
 }
 
 /** Every page of a collection in one locale, walking the published opaque cursor. */

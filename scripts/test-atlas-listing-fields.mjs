@@ -38,12 +38,8 @@ const atlas = join(front, "src/designs/atlas");
 const manifestPath = join(front, "src/kit/collection-fields.json");
 const manifest = JSON.parse(readFileSync(manifestPath, "utf8"));
 const declared = new Set(manifest.collections.listings);
-// Declared on platform `feat/content-v2-fields` (commit 924ffbb0) and included in edc5ef78;
-// they are in LISTING_LIST_FIELDS because staging rows carry visible list values for them.
-// The checked-in kit manifest gains them with the pending kit sync; once every entry is in
-// `collection-fields.json` this allowance is a no-op and strict declaration holds.
-const PENDING_KIT_SYNC_FIELDS = ["confidence", "sales_progress", "price_position"];
-const declaredOrPending = new Set([...declared, ...PENDING_KIT_SYNC_FIELDS]);
+// Synced from platform `7bfb16b5` (declared in platform commit 924ffbb0). Strict: every
+// projected field must be declared by `collection-fields.json`; no pending-kit allowance.
 
 let failed = 0;
 let total = 0;
@@ -59,10 +55,14 @@ const check = (ok, name, detailText = "") => {
 check(Array.isArray(LISTING_LIST_FIELDS) && LISTING_LIST_FIELDS.length > 0, "LISTING_LIST_FIELDS is a non-empty array", String(LISTING_LIST_FIELDS.length));
 check(LISTING_LIST_FIELDS.length <= 200, "LISTING_LIST_FIELDS has at most 200 entries", String(LISTING_LIST_FIELDS.length));
 check(new Set(LISTING_LIST_FIELDS).size === LISTING_LIST_FIELDS.length, "LISTING_LIST_FIELDS has unique entries");
-const notDeclared = LISTING_LIST_FIELDS.filter((field) => !declaredOrPending.has(field));
-check(notDeclared.length === 0, "every LISTING_LIST_FIELDS entry is declared on the listings collection (including pending kit-sync declarations)", notDeclared.join(", "));
-const pendingKinds = PENDING_KIT_SYNC_FIELDS.filter((field) => LISTING_LIST_FIELDS.includes(field));
-check(pendingKinds.length === PENDING_KIT_SYNC_FIELDS.length, "LISTING_LIST_FIELDS includes the fields declared by the pending platform kit sync", pendingKinds.join(", "));
+const notDeclared = LISTING_LIST_FIELDS.filter((field) => !declared.has(field));
+check(notDeclared.length === 0, "every LISTING_LIST_FIELDS entry is declared on the listings collection", notDeclared.join(", "));
+for (const field of ["confidence", "sales_progress", "price_position"]) {
+	check(declared.has(field), `the synced collection-fields.json declares ${field}`);
+	check(LISTING_LIST_FIELDS.includes(field), `LISTING_LIST_FIELDS includes ${field}`);
+}
+const testSource = readFileSync(fileURLToPath(import.meta.url), "utf8");
+check(!testSource.includes(["PENDING","KIT","SYNC","FIELDS"].join("_")) && !testSource.includes(["declared","Or","Pending"].join("")), "no pending kit-sync allowance lingers after the fields are declared");
 for (const heavy of ["gallery", "construction", "construction_updates", "unit_inventory", "memo", "sold_pct", "withdrawn_at", "replacement_source_id"]) {
 	check(!LISTING_LIST_FIELDS.includes(heavy), `LISTING_LIST_FIELDS excludes ${heavy}`);
 }
@@ -284,8 +284,7 @@ const ENGINE = Symbol.for("weareheadless:engine");
 }
 
 if (existsSync(manifestPath)) {
-	const pendingLocally = PENDING_KIT_SYNC_FIELDS.filter((field) => !declared.has(field));
-	console.log(`\nManifest: ${relative(repo, manifestPath)} (${declared.size} listings slugs${pendingLocally.length ? `; pending kit sync declares ${pendingLocally.join(", ")}` : ""})`);
+	console.log(`\nManifest: ${relative(repo, manifestPath)} (${declared.size} listings slugs; strict, no pending kit-sync allowance)`);
 }
 console.log(`\n${total - failed}/${total} passed`);
 process.exit(failed ? 1 : 0);

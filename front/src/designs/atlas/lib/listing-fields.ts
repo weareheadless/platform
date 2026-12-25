@@ -2,9 +2,8 @@
  * The custom field slugs `bundle()` requests for list, explore, dashboard and sitemap views.
  *
  * These are declared `listings` slugs from `front/src/kit/collection-fields.json` (the front
- * kit manifest; `confidence`, `sales_progress` and `price_position` are declared by the
- * platform `feat/content-v2-fields` branch, commit 924ffbb0, and arrive here with the pending
- * kit sync). The heavy detail-only payloads are deliberately absent: `gallery`,
+ * kit manifest synced from platform `7bfb16b5`, which declares `confidence`, `sales_progress`
+ * and `price_position`). The heavy detail-only payloads are deliberately absent: `gallery`,
  * `construction`, `construction_updates`, `unit_inventory`, `memo`, `sold_pct`,
  * `withdrawn_at` and `replacement_source_id`. The full single-entry detail read
  * (`data.ts` `listing()`) still returns the complete row.
