@@ -37,6 +37,19 @@ const waitWorld = async (page) => {
 	}, null, { timeout: 120000 }).catch(() => {});
 	await page.waitForTimeout(900);
 };
+// Same completion signal as verify-atlas-w3-opening's DONE predicate: the runtime's opening
+// controller has ended (or is absent) and the world is ready/complete. The R3 hold is capped at
+// 15 s; allow 60 s before declaring a timeout.
+const OPENING_DONE_TIMEOUT_MS = 60000;
+const waitOpeningDone = async (page) => {
+	await page.waitForFunction(() => {
+		const w = document.querySelector("[data-explore]")?.__atlasWorld;
+		const op = w?.getOpening?.();
+		const st = w?.getState?.();
+		return Boolean(w) && (!op || op.active === false) && (st?.status === "ready" || st?.status === "complete");
+	}, null, { timeout: OPENING_DONE_TIMEOUT_MS, polling: 100 });
+	await page.waitForFunction(() => document.querySelector("#openingPins")?.classList.contains("is-rest"), null, { timeout: OPENING_DONE_TIMEOUT_MS, polling: 100 });
+};
 const settleCamera = async (page, quietMs = 450, maxMs = 12000) => {
 	const started = Date.now();
 	let last = "";
@@ -598,7 +611,11 @@ const surfaceProbe = (page, selector, fx = 0.5, fy = 0.5) => page.evaluate(({ se
 	check(railSurface.found && railSurface.belongs && railSurface.opaque && railSurface.opaque.alpha >= 0.999, "desktop rail surface is fully opaque (alpha 1) with no world UI visible through it", JSON.stringify(railSurface));
 	check(sideSurface.found && sideSurface.belongs && sideSurface.opaque && sideSurface.opaque.alpha >= 0.999, "desktop right panel surface is fully opaque (alpha 1) with no world UI visible through it", JSON.stringify(sideSurface));
 
-	// Row hover <-> pin highlight: use a pin that is visible and unobscured in the open world band.
+	// Row hover <-> pin highlight: wait for the opening to finish so the rest pins are on screen,
+	// then use a pin that is visible and unobscured in the open world band.
+	await waitOpeningDone(page);
+	await settleCamera(page);
+	await page.waitForTimeout(200);
 	const hoverPin = await page.evaluate(() => {
 		const ce = document.querySelector("[data-explore]");
 		const rail = ce.querySelector(".ce__subject").getBoundingClientRect();
@@ -919,6 +936,7 @@ const surfaceProbe = (page, selector, fx = 0.5, fy = 0.5) => page.evaluate(({ se
 	outsidePage.on("pageerror", (error) => outsideErrors.push(String(error)));
 	await outsidePage.goto(`${base}/explore?city=tulum`, { waitUntil: "domcontentloaded", timeout: 60000 });
 	await waitWorld(outsidePage);
+	await waitOpeningDone(outsidePage);
 	await settleCamera(outsidePage);
 	const outsideRow = await outsidePage.evaluate(() => {
 		const rows = [...document.querySelectorAll("[data-rail-row].is-outside")].map((r) => ({ slug: r.dataset.slug, text: r.querySelector(".tx__3")?.textContent.trim() }));
@@ -1074,6 +1092,7 @@ const surfaceProbe = (page, selector, fx = 0.5, fy = 0.5) => page.evaluate(({ se
 	page.setDefaultTimeout(120000);
 	await page.goto(`${base}/explore?city=tulum&compare=hygge,mayan-view,404-tulum,sands-tulum`, { waitUntil: "domcontentloaded", timeout: 60000 });
 	await waitWorld(page);
+	await waitOpeningDone(page);
 	const rmBefore = await page.evaluate(() => ({
 		opening: document.querySelector("[data-explore]").dataset.opening,
 		sheetTransition: getComputedStyle(document.querySelector("[data-compare-sheet]")).transitionDuration,
@@ -1268,6 +1287,7 @@ const surfaceProbe = (page, selector, fx = 0.5, fy = 0.5) => page.evaluate(({ se
 	// Phone Browse: overview -> tick picks -> Compare tab -> Esc restores the pre-compare pose.
 	await page.goto(`${base}/explore?city=tulum`, { waitUntil: "domcontentloaded", timeout: 60000 });
 	await waitWorld(page);
+	await waitOpeningDone(page);
 	await page.evaluate(() => document.querySelector('button[data-phone-tab="browse"]')?.click());
 	await page.waitForTimeout(400);
 	await settleCamera(page);
@@ -1313,6 +1333,7 @@ const surfaceProbe = (page, selector, fx = 0.5, fy = 0.5) => page.evaluate(({ se
 	p2.on("pageerror", (error) => errors2.push(String(error)));
 	await p2.goto(`${base}/explore?city=tulum&compare=hygge,mayan-view,404-tulum,sands-tulum`, { waitUntil: "domcontentloaded", timeout: 60000 });
 	await waitWorld(p2);
+	await waitOpeningDone(p2);
 	await p2.evaluate(() => document.querySelector('button[data-phone-tab="compare"]').click());
 	await p2.waitForTimeout(700);
 	await settleCamera(p2);
@@ -1440,6 +1461,7 @@ const surfaceProbe = (page, selector, fx = 0.5, fy = 0.5) => page.evaluate(({ se
 	// Phone outside-world pair note.
 	await p2.goto(`${base}/explore?city=tulum&compare=kinkax,hygge`, { waitUntil: "domcontentloaded", timeout: 60000 });
 	await waitWorld(p2);
+	await waitOpeningDone(p2);
 	await p2.evaluate(() => document.querySelector('button[data-phone-tab="compare"]').click());
 	await p2.waitForTimeout(500);
 	const phoneOutside = await p2.evaluate(() => ({
@@ -1468,6 +1490,7 @@ evidence.pinSweep = { maxAllowedPx: MAX_PIN_ERR };
 	page.on("pageerror", (error) => errs.push(String(error)));
 	await page.goto(`${base}/explore?city=tulum&compare=hygge,mayan-view,404-tulum`, { waitUntil: "domcontentloaded", timeout: 60000 });
 	await waitWorld(page);
+	await waitOpeningDone(page);
 	await settleCamera(page);
 	await pauseRaf(page);
 
@@ -1546,6 +1569,7 @@ evidence.pinSweep = { maxAllowedPx: MAX_PIN_ERR };
 	page.on("pageerror", (error) => errs.push(String(error)));
 	await page.goto(`${base}/`, { waitUntil: "domcontentloaded", timeout: 60000 });
 	await waitWorld(page);
+	await waitOpeningDone(page);
 	await settleCamera(page);
 	await pauseRaf(page);
 
@@ -1615,6 +1639,7 @@ evidence.pinSweep = { maxAllowedPx: MAX_PIN_ERR };
 	page.on("pageerror", (error) => errs.push(String(error)));
 	await page.goto(`${base}/explore?city=tulum&dev=hygge&compare=hygge`, { waitUntil: "domcontentloaded", timeout: 60000 });
 	await waitWorld(page);
+	await waitOpeningDone(page);
 	await page.evaluate(() => document.querySelector('button[data-phone-tab="browse"]')?.click());
 	await page.waitForTimeout(500);
 	await settleCamera(page);
@@ -1637,6 +1662,7 @@ evidence.pinSweep = { maxAllowedPx: MAX_PIN_ERR };
 	// Compare tab: numbered picks in the strip, pinch zoom and twist.
 	await page.goto(`${base}/explore?city=tulum&compare=hygge,mayan-view,404-tulum`, { waitUntil: "domcontentloaded", timeout: 60000 });
 	await waitWorld(page);
+	await waitOpeningDone(page);
 	await page.evaluate(() => document.querySelector('button[data-phone-tab="compare"]')?.click());
 	await page.waitForTimeout(500);
 	await settleCamera(page);
@@ -1669,6 +1695,7 @@ evidence.pinSweep = { maxAllowedPx: MAX_PIN_ERR };
 	page.on("pageerror", (error) => errs.push(String(error)));
 	await page.goto(`${base}/`, { waitUntil: "domcontentloaded", timeout: 60000 });
 	await waitWorld(page);
+	await waitOpeningDone(page);
 	await settleCamera(page);
 	await pauseRaf(page);
 	const homePhoneDefault = newSweepBucket("phone:/:default");
