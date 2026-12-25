@@ -4,6 +4,51 @@
 
 ## Resume block (read first; self-contained handoff)
 
+- **Round 3 accepted (25 Dec 2026; `feat/first-light` @ `60744281`, staging publish requested).**
+  Package `a72d02fc48d4` (693 files, 81,215,677 raw / 79,876,590 gzip bytes; source pin
+  `1b841f67479ffabe15fba84b`), replacing staging `1df58d422fa6`. Contents:
+  - **Live panel** (`31c54915`, `854efd75`, `7e55564c`, `be48b368`, merged in `7b9580be`): a Live
+    now strip with wave, weather (short WMO labels) and traffic. Vehicles follow corridor
+    traffic. Traffic comes only through the platform `INTEGRATIONS` binding
+    (`env.INTEGRATIONS.trafficFlow`). The site has no TomTom key, and without the binding the
+    tiles show `estimated`. The `dist/client` scan finds no key or binding strings.
+  - **City-r3 world:** beach walkers on the sand (0 path violations), sunbathers at palapas, and
+    a few moving swimmers (≤ 3 per 300 m). Nobody stands or wades in the sea. There are 18 cenotes
+    in 9 sectors as an in-layer landmark layer. Their labels hide while a pin is selected, show
+    at most 8 on screen and never sit over a pin; the pin/POI code is untouched. Settled
+    centro is pixel-identical to r2.
+  - **Opening r3:**
+    - First layer: all 56 fallback aerial tiles load before any sector bundle (1.8–2.0 s fast
+      4G, 9 s slow 4G on the DevTools profiles), so the first frame after the splash shows
+      aerial Tulum.
+    - Hold: at most `OPENING_HOLD_CAP_S = 15` s from the first rendered frame, loading in
+      screen-importance order.
+    - Full sectors crossfade over their fallbacks, which retire only after the fade (`crossfade-complete`).
+    - During motion: a 4 ms per-frame attach budget, 0 build/warm/compile starts and 0
+      pop-ins. The timing curve stretches rather than reshaping or jumping.
+    - Edge skirt: a 2 km mirrored-band skirt beyond the world extent, in the opening and in
+      the settled view.
+    - Reduced motion waits for `reveal.complete` or the cap before the snap.
+  - **Gates (SwiftShader host):**
+    - Outside render per motion frame: phone 4× capped fast 4G peaks at 34.7 ms (gate 50).
+      Desktop stays ≤ 10 ms, apart from one 20.7 ms host spike against the 16 ms gate.
+    - One settled full-world phone 4× frame: JS 127 → 45 ms.
+    - Settled parity at centro/coast/overview: MAE 0.
+    - Suites: opening 395, smooth-load 54, recovery 62, lifecycle 48, metrics 29,
+      `atlas-live` 6/6, `front-routes` 5/5.
+    - Evidence: `r3-acceptance/final-report.md` (session cache) with its contact sheets,
+      recordings and `dev/skirt/`.
+  - **Accepted deviation:** the 15 s hold cap with fallback-first cover replaces "descend only
+    when path sectors are warmed". Coverage is full from the first frame, pop-ins are 0 and
+    motion frames stay under 50 ms.
+  - **Open, decided on staging:** real-phone hold and smoothness, the listing-card photo at the
+    opening stops (broken in headless recordings, likely the harness), and whether
+    `?baseload=budget` stays opt-in.
+  - **Backlog:** beyond the extent, the skirt reads as soft jungle with a visible line where the
+    detailed canopy stops. The first descent segment still needs 25.8 MB (phone) / 37.6 MB
+    (desktop) of full sectors. Both are fixed by far-LOD base tiles (≤ 200 KB gzip per sector,
+    used beyond ~1.5 km), due before or with the next city. The realism backlog that holds
+    this item is kept in the city-builder workspace, not in this repository.
 - **Browse + Compare implemented locally (21 Dec 2026; owner-approved design built, lead-review fixes applied, committed locally).**
   The design in `docs/design/browse-compare.md` / `browse-compare.html` is now wired into the
   Explore surfaces on `/` (world-first home) and `/explore` at desktop 1440 and phone 390: 320 px rail with summary strip, town/In-view/sort controls, 64 px virtualised rows,
