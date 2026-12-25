@@ -1257,7 +1257,7 @@ themselves approve production.
 | Migrations on remote D1 (`d1_migrations`) | `0065_ingest_api` 2026-12-21 13:34Z, `0066_ingest_retention` 15:30Z, `0067_ingest_warnings` 18:46Z; `0069_reconcile_quarantine` 2026-12-23 06:53Z |
 | Code | `98dca6a9` … `924ffbb0`, all ancestors of the live dashboard build |
 | Route | `POST https://app.weareheadless.com/api/ingest/v1/sites/{siteId}/batches` answers 401 without a token |
-| Live use (2026-12-25) | `costa-atlas-824e`: 10 `replace` batches, all `completed`, 95 records, 6016 media; `patch`, `backfill`, `reconcile` and withdrawal have run only on the disposable tenant |
+| Live use (2026-12-25) | `costa-atlas-824e`: 10 `replace` batches, all `completed`, 95 records, 6016 media; `patch`, `backfill` and withdrawal have run only on the disposable tenant; `reconcile` is synchronous and leaves no batch row, so its use is not recorded |
 | Rendered | `https://costa-atlas-824e.weareheadless.site/listings/hoxul` (ingested 2026-12-25 14:18Z) returns 200 with title "Hoxul — Costa Atlas"; the listing is written into the site's own CMS `listings` collection |
 
 ## 14. Cost sizing (order of magnitude)
