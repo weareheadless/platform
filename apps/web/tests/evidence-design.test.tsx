@@ -20,33 +20,12 @@ vi.mock("@/lib/crawlseo-refs", async (importOriginal) => {
 vi.mock("@/lib/auth", () => ({ requireAccess: mocks.access }));
 vi.mock("@/lib/db", () => ({
   db: vi.fn(async () => ({
-    prepare: () => ({ bind: () => ({ first: async () => ({ name: "Sample Studio", domain: "sample.example" }), all: async () => ({ results: [] }) }) }),
+    prepare: () => ({ bind: () => ({ first: async () => ({ name: "Sample Studio", domain: "sample.example" }) }) }),
   })),
 }));
 vi.mock("@/lib/views", () => ({ readBindings: mocks.bindings }));
 vi.mock("@/lib/crawlseo", () => ({
   listOpportunities: mocks.list, readBrief: mocks.brief, readAnalytics: mocks.analytics,
-  readPlanBoard: async () => ({
-    siteId: "sample-site",
-    domain: "sample.example",
-    retiredAt: null,
-    board: {
-      reason: null,
-      reasonCode: null,
-      cards: [],
-      sections: [],
-      thisMonth: [],
-      rest: [],
-      finished: [],
-      outside: [],
-      outsideCards: [],
-      linkCoverage: { pagesWithSegments: 0, complete: 0, linksNotStored: 0, linksOutsideCrawl: 0 },
-      meta: {},
-      storySegments: [],
-      jobs: [],
-      generatedAt: "2026-12-24T00:00:00.000Z",
-    },
-  }),
   platformOf: () => "Hosted website", CrawlSeoNotConfigured: class extends Error {},
 }));
 vi.mock("@/lib/autopilot-log", () => ({ readAction: mocks.action }));
@@ -169,20 +148,23 @@ async function posts() {
 }
 
 describe("evidence and editorial workspace layouts", () => {
-  it("renders SEO as the plan board without the old recommendation list", async () => {
+  it("renders SEO as a scanable evidence-first board, not a six-column table", async () => {
     const html = await seo();
-    expect(html).toContain("Board");
-    expect(html).toContain("No open task in the plan.");
-    expect(html).not.toContain("Clarify the service page");
-    expect(html).not.toContain("Sort: Priority");
-    expect(html).not.toContain("Recommendations");
+    expect(html).toContain("Clarify the service page");
+    expect(html).toContain("Measured");
+    expect(html).toContain("Now");
+    expect(html).toContain("Measured · 1 query");
+    expect(html).toContain("Why it was flagged");
+    expect(html).toContain("Measured now");
+    expect(html).toContain("Do this");
+    expect(html).toContain("Open full recommendation");
     expect(html).not.toContain("reco-head");
     expect(html).not.toContain("No score");
   });
   it("tells one recommendation as do this, why, proof, next", async () => {
     const html = await opportunity();
     expect(html.indexOf("Clarify the service page")).toBeLessThan(html.indexOf("Do this"));
-    expect(html).not.toContain("Send to site editor");
+    expect(html).toContain("Send to site editor");
     expect(html).toContain("Waiting on you");
     expect(html).toContain("Measured now");
     expect(html).toContain("Why it was flagged");

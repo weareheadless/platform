@@ -13,6 +13,7 @@ import { readBindings } from "@/lib/views";
 import { ActionButton } from "@/components/action-button";
 
 import { CopyPrompt } from "./copy-prompt";
+import { implementIdeaAction } from "../implement-action";
 import { writeArticleAction } from "../write-article-action";
 import "../../seo/evidence-workspace.css";
 import { readCrawlseoRefs } from "@/lib/crawlseo-refs";
@@ -90,6 +91,8 @@ export default async function IdeaPage({
   const positioned = searches.reduce((sum, query) => sum + (query.position != null ? query.impressions : 0), 0);
   const position = positioned > 0 ? Math.round((weighted / positioned) * 10) / 10 : null;
 
+  const sendable = Boolean(site && site.status === "ready" && brief.action && brief.successMeasure);
+  const send = sendable ? implementIdeaAction.bind(null, customerId, opportunityId) : null;
 
   const whyNow = searches.length
     ? `Seen ${impressions.toLocaleString("en-GB")} times in Google${position != null ? `, usually around #${Math.round(position)}` : ""}${
@@ -137,6 +140,9 @@ export default async function IdeaPage({
               <p className="rec-action rec-missing">No change has been recorded for this recommendation yet.</p>
             )}
             <div className="rec-do-actions">
+              {send ? (
+                <ActionButton action={send} label="Send to site editor" busy="Checking this recommendation…" />
+              ) : null}
               <a className="btn-quiet" href="#developer-instructions">
                 Copy instructions
               </a>
