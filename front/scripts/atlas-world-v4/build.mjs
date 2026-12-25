@@ -1091,22 +1091,25 @@ const OPENING_NATIVE = String.raw`
 			const __ovCache = state.openingOverlayCache;
 			if (__ovCache && __ovCache.key === __ovKey && __ovNow - __ovCache.at < 450) overlays = __ovCache.rects;
 			else {
-				const canvasRect = canvas.getBoundingClientRect();
-				const host = root && root.closest ? root.closest("[data-explore]") : null;
-				const view = realDoc && realDoc.defaultView;
-				if (host && host.querySelectorAll && canvasRect && view && view.getComputedStyle) {
-					const nodes = host.querySelectorAll("[data-explore-subject],[data-explore-side],[data-phone-head],[data-explore-sheet-body],[data-phone-panel],.p-panel--compare,.sheet");
-					for (const el of nodes) {
-						const cs = view.getComputedStyle(el);
-						if (!cs || cs.display === "none" || cs.visibility === "hidden" || Number(cs.opacity) === 0) continue;
-						const rr = el.getBoundingClientRect();
-						if (!rr || rr.width <= 0 || rr.height <= 0) continue;
-						const ox = rr.left - canvasRect.left, oy = rr.top - canvasRect.top;
-						if (ox >= w || oy >= h || ox + rr.width <= 0 || oy + rr.height <= 0) continue;
-						overlays.push({ x: ox, y: oy, right: ox + rr.width, bottom: oy + rr.height });
+				const canvas = state.view && state.view.canvas;
+				if (canvas) {
+					const canvasRect = canvas.getBoundingClientRect();
+					const host = root && root.closest ? root.closest("[data-explore]") : null;
+					const view = realDoc && realDoc.defaultView;
+					if (host && host.querySelectorAll && canvasRect && view && view.getComputedStyle) {
+						const nodes = host.querySelectorAll("[data-explore-subject],[data-explore-side],[data-phone-head],[data-explore-sheet-body],[data-phone-panel],.p-panel--compare,.sheet");
+						for (const el of nodes) {
+							const cs = view.getComputedStyle(el);
+							if (!cs || cs.display === "none" || cs.visibility === "hidden" || Number(cs.opacity) === 0) continue;
+							const rr = el.getBoundingClientRect();
+							if (!rr || rr.width <= 0 || rr.height <= 0) continue;
+							const ox = rr.left - canvasRect.left, oy = rr.top - canvasRect.top;
+							if (ox >= w || oy >= h || ox + rr.width <= 0 || oy + rr.height <= 0) continue;
+							overlays.push({ x: ox, y: oy, right: ox + rr.width, bottom: oy + rr.height });
+						}
 					}
+					state.openingOverlayCache = { key: __ovKey, at: __ovNow, rects: overlays };
 				}
-				state.openingOverlayCache = { key: __ovKey, at: __ovNow, rects: overlays };
 			}
 		}
 		const boxVisible = (box) => {
@@ -3600,7 +3603,7 @@ function updateAssembly(t) {
 	out = replaceOnce(
 		out,
 		"\tsetupSections();\n\tinitWorker();\n\tpumpLoad();\n\tinitOpeningPins();\n\tinitOpeningInputGuards();\n\tstartOpeningFlight({ hasSeedCamera: !!seedCam });\n\t// first paint (sky + sea + horizon)\n\tif (!state.hidden) renderFrame(now());",
-		"\tsetupSections();\n\tinitWorker();\n\tawait warmSceneBeforeFirstFrame(); /* ATLAS-SMOOTH-LOAD: budgeted program warm */\n\tif (destroyed) return;\n\tinitOpeningPins();\n\tinitOpeningInputGuards();\n\tstartOpeningFlight({ hasSeedCamera: !!seedCam });\n\tpumpLoad(); /* ATLAS-OPENING-R3: first fetches follow the screen-importance hold order */\n\t// first paint (sky + sea + horizon)\n\tif (!state.hidden) renderFrame(now());\n\tif (typeof openingMarkFirstFrame === \"function\") { try { openingMarkFirstFrame(now()); } catch (_) {} }",
+		"\tsetupSections();\n\tinitWorker();\n\tawait warmSceneBeforeFirstFrame(); /* ATLAS-SMOOTH-LOAD: budgeted program warm */\n\tif (destroyed) return;\n\tinitOpeningPins();\n\tinitOpeningInputGuards();\n\tstartOpeningFlight({ hasSeedCamera: !!seedCam });\n\tstate.bootLoadGateOpen = true;\n\tpumpLoad(); /* ATLAS-OPENING-R3: first fetches follow the screen-importance hold order */\n\t// first paint (sky + sea + horizon)\n\tif (!state.hidden) renderFrame(now());\n\tif (typeof openingMarkFirstFrame === \"function\") { try { openingMarkFirstFrame(now()); } catch (_) {} }",
 		"smooth-load boot warm and first frame",
 	);
 
@@ -5379,6 +5382,7 @@ function openingCompleteFallbackPreload(reason) {
 		try { state.openingSlowRenderNow = true; requestRender(); } catch (_) {} finally { state.openingSlowRenderNow = false; }
 	}
 	if (state.openingPlan) { try { pumpLoad(); } catch (_) {} }
+	else if (state.bootLoadGateOpen) { try { pumpLoad(); } catch (_) {} }
 }
 function openingStartFallbackPreload() {
 	const fb = state.openingFallback || (state.openingFallback = { start: false, done: false });
