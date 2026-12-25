@@ -343,6 +343,36 @@ describe("Settings — Your customers and story", () => {
     });
   });
 
+  it("saves, shows and publishes a four-segment story", async () => {
+    const base = draftBrandscript.segments[0]!;
+    const four = {
+      ...draftBrandscript,
+      segments: [
+        base,
+        { ...base, key: "second-buyer", name: "Second buyers", desire: "A second customer desire" },
+        { ...base, key: "third-buyer", name: "Third buyers", desire: "A third customer desire" },
+        { ...base, key: "fourth-buyer", name: "Fourth buyers", desire: "A fourth customer desire" },
+      ],
+    };
+    await saveBrandscriptAction(CUSTOMER, brandscriptForm(four));
+    const saved = await readProfile(state.database as TestD1, CUSTOMER);
+    expect(saved?.brandscript?.segments.map((entry) => entry.key)).toEqual([
+      "flat-renter",
+      "second-buyer",
+      "third-buyer",
+      "fourth-buyer",
+    ]);
+    expect(state.servicePostCalls).toHaveLength(1);
+    const body = state.servicePostCalls[0]!.body;
+    const changes = body.changes as Record<string, { value: unknown }>;
+    expect((changes.brandscript?.value as typeof four).segments).toHaveLength(4);
+
+    const html = renderToStaticMarkup(await SettingsPage({ params: Promise.resolve({ customerId: CUSTOMER }) }));
+    expect(html).toContain("Customer 4");
+    expect(html).toContain("Fourth buyers");
+    expect(html).not.toContain("Add another customer");
+  });
+
   it("keeps the owner's version editable after acceptance", async () => {
     await saveBrandscriptAction(CUSTOMER, brandscriptForm(draftBrandscript));
     const edited = {

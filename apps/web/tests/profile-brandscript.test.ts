@@ -60,9 +60,16 @@ describe("brandscript on the business profile", () => {
     expect(cleaned).not.toBeNull();
     expect(cleaned!.oneLiner).toHaveLength(BRANDSCRIPT_LIMITS.oneLiner);
     expect(cleaned!.segments).toHaveLength(BRANDSCRIPT_LIMITS.segments);
+    expect(cleaned!.segments.map((entry) => entry.key)).toEqual(["flat-renter", "second", "third", "fourth"]);
     expect(cleaned!.segments[0]!.name).toHaveLength(BRANDSCRIPT_LIMITS.name);
     expect(cleaned!.segments[0]!.proof).toHaveLength(BRANDSCRIPT_LIMITS.proof);
     expect(cleaned!.segments[0]!.searchStages).toHaveLength(BRANDSCRIPT_LIMITS.searchStages);
+
+    const capped = cleanBrandscript({
+      oneLiner: "Plants for Ghent flats.",
+      segments: ["one", "two", "three", "four", "five"].map((key) => segment({ key })),
+    });
+    expect(capped?.segments.map((entry) => entry.key)).toEqual(["one", "two", "three", "four"]);
 
     expect(cleanBrandscript({ ...brandscript(), segments: [segment({ plan: ["One", "Two"] })] })).toBeNull();
     expect(cleanBrandscript({ ...brandscript(), segments: [segment({ name: "" })] })).toBeNull();

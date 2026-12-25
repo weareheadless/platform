@@ -430,7 +430,7 @@ export function BrandscriptForm({
       </datalist>
 
       <div className="brandscript-actions">
-        {state.segments.length < 3 ? (
+        {state.segments.length < 4 ? (
           <button
             type="button"
             className="btn"

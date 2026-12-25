@@ -12,7 +12,7 @@ import { revalidatePath } from "next/cache";
 import { requireAccess } from "@/lib/auth";
 import { syncProfile } from "@/lib/context-sync";
 import { db } from "@/lib/db";
-import { cleanBrandscript, createProfile, readProfile, saveProfile, type Brandscript } from "@/lib/profile";
+import { BRANDSCRIPT_LIMITS, cleanBrandscript, createProfile, readProfile, saveProfile, type Brandscript } from "@/lib/profile";
 
 const lines = (formData: FormData, name: string): string[] =>
   String(formData.get(name) ?? "")
@@ -40,7 +40,7 @@ const slug = (value: string): string =>
 /** The story as the Settings form posts it, or null when a required field is missing. */
 function brandscriptFromForm(formData: FormData): Brandscript | null {
   const segments: unknown[] = [];
-  for (let index = 0; index < 3; index += 1) {
+  for (let index = 0; index < BRANDSCRIPT_LIMITS.segments; index += 1) {
     const at = `segments.${index}.`;
     const name = text(formData, `${at}name`);
     const desire = text(formData, `${at}desire`);

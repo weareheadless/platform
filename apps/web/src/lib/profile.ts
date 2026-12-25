@@ -45,14 +45,14 @@ export type BrandscriptSegment = {
 export type Brandscript = {
   /** Problem + solution + result in one sentence. */
   oneLiner: string;
-  /** One to three segments. */
+  /** One to four segments. */
   segments: BrandscriptSegment[];
 };
 
 /** Caps shared by the profile store, the Settings form and the published knowledge fact. */
 export const BRANDSCRIPT_LIMITS = {
   oneLiner: 500,
-  segments: 3,
+  segments: 4,
   key: 60,
   name: 120,
   desire: 300,
