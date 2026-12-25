@@ -1,13 +1,13 @@
 {
 	"schema": "atlas-world-v4-build-report/1",
 	"generatedBy": "front/scripts/atlas-world-v4/build.mjs",
-	"hash": "6d45249d8755",
-	"base": "/_front/atlas-world-v4/6d45249d8755/",
+	"hash": "c2e78f7efb41",
+	"base": "/_front/atlas-world-v4/c2e78f7efb41/",
 	"baseVersion": "1b5e30d4a519ee2ccfd88d26",
 	"totals": {
 		"files": 693,
-		"rawBytes": 81207556,
-		"gzipBytes": 78874720
+		"rawBytes": 81212846,
+		"gzipBytes": 78875907
 	},
 	"excluded": [
 		"snapshot.json",
@@ -93,8 +93,8 @@
 	"filesByArea": {
 		"code+data": {
 			"files": 573,
-			"rawBytes": 42786655,
-			"gzipBytes": 40466453
+			"rawBytes": 42791945,
+			"gzipBytes": 40467640
 		},
 		"assets": {
 			"files": 2,

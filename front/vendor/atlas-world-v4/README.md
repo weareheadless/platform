@@ -72,9 +72,16 @@ verify the same-site package from this tree alone.
   rise fade from u=0.5 while held, 480 ms fade from u=0 for late arrivals, which
   settle at build-completion time so a stale worker-response timestamp cannot
   expire the fade), and the fallback is retired only once that fade completes.
-  During the opening hold the world cover feather uniform is 0 so a swapped edge
-  sector never reveals the flat horizon plane; the settled value is restored
-  when the hold ends. The 15 s hold cap from the first rendered frame,
+  The flat horizon plane outside the world extent is covered by a 2 km skirt
+  (`OPENING_SKIRT_METERS`): the fallback atlas gets 8 clamped-UV ring quads at
+  the drape offset during the opening, and every sector on the world boundary
+  adds its own outward ring strip from its full ground texture in both the
+  pinned and sliced builders (opacity follows the ground crossfade, geometry and
+  material are owned and disposed with the group). The shared ground shader
+  (`uSkirtFade`) stretches the edge texel outward and fades alpha to 0 over 2 km
+  outside `uCoverBBox`, so the far-ground colour takes over gradually in the
+  opening and in settled views; the old cover-feather base is retired
+  (`uCoverFade` 0.0, the hold still saves/restores it). The 15 s hold cap from the first rendered frame,
   importance order, motion budget, stretch, stops and settled-pose rendering
   stay unchanged.
 - `<version>/assets/` — the Tulum-only base asset subset (`sectors.json`,
@@ -117,7 +124,7 @@ verify the same-site package from this tree alone.
     `conditions.json` (fixture weather/sea state; the runtime also embeds it
     through a build transform), `shared/zones.json` and `shared/zones.png`.
 
-Package `6d45249d8755` (693 files, 81,207,556 raw / 78,874,720 gzip bytes) is
+Package `c2e78f7efb41` (693 files, 81,212,846 raw / 78,875,907 gzip bytes) is
 built from this tree. `build.mjs` also applies the smooth-load transform to the
 generated runtime/worker: separate first-byte/idle worker timeouts, queue-drain
 retries with backoff, frame-budgeted sector build/view-boot/program-warm queues,

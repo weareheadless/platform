@@ -5116,6 +5116,7 @@ const OPENING_FALLBACK_SETTLE_MS = 680;
 const OPENING_FALLBACK_SETTLE_FROM_U = 0.5;
 const OPENING_FALLBACK_GATE_MAX_MS = 12000;
 const OPENING_FALLBACK_Y = -0.4;
+const OPENING_SKIRT_METERS = 2000;
 function openingFallbackPending() {
 	const fb = state.openingFallback;
 	return !!(fb && fb.start && !fb.done);
@@ -5203,6 +5204,84 @@ function openingFeatherAtlas(ctx, W, H, cols, rows, S) {
 	};
 	for (let r = 1; r < rows; r++) featherY(r * S);
 }
+function openingSkirtGeometry(rects, minX, minZ, spanX, spanZ, y) {
+	const pos = [], nrm = [], uvs = [], idx = [];
+	for (let i = 0; i < rects.length; i++) {
+		const r = rects[i];
+		const xa = r[0], za = r[1], xb = r[2], zb = r[3];
+		const u0 = Math.min(1, Math.max(0, (xa - minX) / spanX)), u1 = Math.min(1, Math.max(0, (xb - minX) / spanX));
+		const v0 = Math.min(1, Math.max(0, (za - minZ) / spanZ)), v1 = Math.min(1, Math.max(0, (zb - minZ) / spanZ));
+		const b = pos.length / 3;
+		pos.push(xa, y, za, xa, y, zb, xb, y, za, xb, y, zb);
+		nrm.push(0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0);
+		uvs.push(u0, v0, u0, v1, u1, v0, u1, v1);
+		idx.push(b, b + 1, b + 2, b + 2, b + 1, b + 3);
+	}
+	const g = new THREE.BufferGeometry();
+	g.setAttribute("position", new THREE.BufferAttribute(new Float32Array(pos), 3));
+	g.setAttribute("normal", new THREE.BufferAttribute(new Float32Array(nrm), 3));
+	g.setAttribute("uv", new THREE.BufferAttribute(new Float32Array(uvs), 2));
+	g.setIndex(idx);
+	g.computeBoundingBox(); g.computeBoundingSphere();
+	return g;
+}
+// ATLAS-OPENING-R3: 2 km skirt beyond the world extent; edge pixels are stretched outward and
+// fade to the far-ground plane over OPENING_SKIRT_METERS, in the opening and settled world.
+function openingRingRects(x0, z0, x1, z1, W) {
+	return [
+		[x0 - W, z0, x0, z1],
+		[x1, z0, x1 + W, z1],
+		[x0, z0 - W, x1, z0],
+		[x0, z1, x1, z1 + W],
+		[x0 - W, z0 - W, x0, z0],
+		[x1, z0 - W, x1 + W, z0],
+		[x0 - W, z1, x0, z1 + W],
+		[x1, z1, x1 + W, z1 + W],
+	];
+}
+function openingSectorSkirtRects(sec, size, W) {
+	const b = sec && sec.meta && sec.meta.bounds;
+	if (!b) return null;
+	const onW = Math.abs(b[0] + 4800) < 1, onE = Math.abs(b[2] - 6400) < 1, onN = Math.abs(b[1] + 6400) < 1, onS = Math.abs(b[3] - 6400) < 1;
+	if (!onW && !onE && !onN && !onS) return null;
+	const rects = [];
+	if (onW) rects.push([-W, 0, 0, size]);
+	if (onE) rects.push([size, 0, size + W, size]);
+	if (onN) rects.push([0, -W, size, 0]);
+	if (onS) rects.push([0, size, size, size + W]);
+	if (onW && onN) rects.push([-W, -W, 0, 0]);
+	if (onE && onN) rects.push([size, -W, size + W, 0]);
+	if (onW && onS) rects.push([-W, size, 0, size + W]);
+	if (onE && onS) rects.push([size, size, size + W, size + W]);
+	return rects;
+}
+function openingAttachSectorSkirt(sec, tex, group, ownGeometries, ownMaterials) {
+	if (!sec || !sec.meta || !group || !tex) return;
+	const rects = openingSectorSkirtRects(sec, 1600, OPENING_SKIRT_METERS);
+	if (!rects) return;
+	const geom = openingSkirtGeometry(rects, 0, 0, 1600, 1600, 0);
+	const mat = new THREE.MeshStandardMaterial({ name: "skirt-ground:" + sec.key, map: tex, color: 0xffffff, roughness: 0.97, metalness: 0.0, transparent: true, opacity: 1 });
+	patchGroundMaterial(mat, { noCoverFade: true, skirtMeters: OPENING_SKIRT_METERS });
+	const mesh = new THREE.Mesh(geom, mat);
+	mesh.name = "skirt:" + sec.key; mesh.receiveShadow = false; mesh.castShadow = false; mesh.frustumCulled = true; mesh.renderOrder = -1;
+	group.add(mesh);
+	ownGeometries.push(geom); ownMaterials.push(mat);
+	sec.skirtMesh = mesh; sec.skirtMat = mat;
+	ev("sector-skirt-ready", { key: sec.key, meters: OPENING_SKIRT_METERS });
+}
+function openingBuildFallbackSkirt() {
+	const fb = state.openingFallback;
+	if (!fb || !fb.atlasTex || fb.skirtMesh || !state.fallbackRoot) return;
+	const rects = openingRingRects(-4800, -6400, 6400, 6400, OPENING_SKIRT_METERS);
+	const geom = openingSkirtGeometry(rects, -4800, -6400, 11200, 12800, OPENING_FALLBACK_Y);
+	const mat = new THREE.MeshStandardMaterial({ name: "fallback-skirt", map: fb.atlasTex, color: 0xffffff, roughness: 0.97, metalness: 0.0, transparent: true, opacity: 1 });
+	patchGroundMaterial(mat, { noCoverFade: true, skirtMeters: OPENING_SKIRT_METERS });
+	const mesh = new THREE.Mesh(geom, mat);
+	mesh.name = "fallback-skirt"; mesh.receiveShadow = false; mesh.castShadow = false; mesh.frustumCulled = true; mesh.renderOrder = -1; mesh.visible = true;
+	state.fallbackRoot.add(mesh);
+	fb.skirtMesh = mesh; fb.skirtMaterial = mat;
+	ev("fallback-skirt-ready", { meters: OPENING_SKIRT_METERS, quads: rects.length, y: OPENING_FALLBACK_Y });
+}
 function openingBuildFallbackAtlas() {
 	const fb = state.openingFallback;
 	if (!fb || fb.atlasTex || !state.fallbacks || !state.sectionStates) return;
@@ -5265,6 +5344,7 @@ function openingBuildFallbackAtlas() {
 		rec.material = mat; rec.geometry = geom; rec.mesh = mesh; rec.usesAtlas = true; rec.status = "ready"; rec.loadedAt = rec.loadedAt || now();
 		meshes++;
 	}
+	try { openingBuildFallbackSkirt(); } catch (_) {}
 	fb.meshes = meshes;
 	state.metrics.fallbackAtlasMs = Math.round(now() - t0);
 	ev("fallback-atlas-ready", { meshes: meshes, cols: cols, rows: rows, cell: S, featherPx: OPENING_FALLBACK_FEATHER_PX, ms: state.metrics.fallbackAtlasMs });
@@ -5318,11 +5398,16 @@ function openingStartFallbackPreload() {
 `;
 function transformOpeningFallback(src) {
 	let out = src;
+	// 0. the 2 km skirt replaces the old settled world-extent cover feather: keep the
+	// cover-fade uniform at 0 so ground runs opaque to the extent edge and the skirt owns the fade.
+	const coverInitOld = "uCoverBBox: { value: new THREE.Vector4(-4800, -6400, 11200, 12800) }, uCoverFade: { value: 0.085 }";
+	if (!out.includes(coverInitOld)) throw new Error("transformOpeningFallback: missing uCoverFade initializer");
+	out = out.split(coverInitOld).join("uCoverBBox: { value: new THREE.Vector4(-4800, -6400, 11200, 12800) }, uCoverFade: { value: 0.0 }");
 	// 1. state fields for the fallback preload gate and progress line deferral.
 	out = replaceOnce(
 		out,
 		"\tfallbackActiveKeys: [],\n",
-		"\tfallbackActiveKeys: [],\n\topeningFallback: { start: false, done: false, startedAt: 0, doneAt: null, total: 0, loaded: 0, failed: 0, gateTimer: 0, atlasTex: null, atlasCanvas: null, cols: 0, rows: 0, cell: 0, minX: 0, minZ: 0, meshes: 0, doneReason: null, coverFadeBase: null },\n\topeningProgressRequested: false,\n",
+		"\tfallbackActiveKeys: [],\n\topeningFallback: { start: false, done: false, startedAt: 0, doneAt: null, total: 0, loaded: 0, failed: 0, gateTimer: 0, atlasTex: null, atlasCanvas: null, cols: 0, rows: 0, cell: 0, minX: 0, minZ: 0, meshes: 0, doneReason: null, coverFadeBase: null, skirtMesh: null, skirtMaterial: null },\n\topeningProgressRequested: false,\n",
 		"opening-fallback state fields",
 	);
 	// 2. helper block (atlas assembly, feathering, preload gate, progress splash guard).
@@ -5342,6 +5427,24 @@ function transformOpeningFallback(src) {
 		"\tdiffuseColor.a *= uCoverFade > 0.0 ? smoothstep(0.0, uCoverFade, cedge) : 1.0;",
 		"opening-fallback cover fade shader guard",
 	);
+	out = replaceOnce(
+		out,
+		"\t\tshader.uniforms.uCoverFade = (opts && opts.noCoverFade) ? { value: 0.0 } : WORLD_U.uCoverFade;",
+		"\t\tshader.uniforms.uCoverFade = (opts && opts.noCoverFade) ? { value: 0.0 } : WORLD_U.uCoverFade;\n\t\tshader.uniforms.uSkirtFade = (opts && opts.skirtMeters) ? { value: opts.skirtMeters } : { value: 0.0 };",
+		"opening-fallback skirt fade uniform value",
+	);
+	out = replaceOnce(
+		out,
+		"uniform vec4 uCoverBBox;\\nuniform float uCoverFade;\\nuniform sampler2D uGroundCoastField;",
+		"uniform vec4 uCoverBBox;\\nuniform float uCoverFade;\\nuniform float uSkirtFade;\\nuniform sampler2D uGroundCoastField;",
+		"opening-fallback skirt fade uniform declaration",
+	);
+	out = replaceOnce(
+		out,
+		"\tdiffuseColor.a *= uCoverFade > 0.0 ? smoothstep(0.0, uCoverFade, cedge) : 1.0;",
+		"\tdiffuseColor.a *= uCoverFade > 0.0 ? smoothstep(0.0, uCoverFade, cedge) : 1.0;\n\tfloat skDist = max(max(uCoverBBox.x - vCityGPos.x, vCityGPos.x - (uCoverBBox.x + uCoverBBox.z)), max(uCoverBBox.y - vCityGPos.z, vCityGPos.z - (uCoverBBox.y + uCoverBBox.w)));\n\tdiffuseColor.a *= uSkirtFade > 0.0 ? (1.0 - smoothstep(0.0, uSkirtFade, max(0.0, skDist))) : 1.0;",
+		"opening-fallback skirt fade shader alpha",
+	);
 	// 4. fallback subsystem: atlas drape, fade crossfade and deferred retirement.
 	out = replaceRegion(
 		out,
@@ -5357,6 +5460,13 @@ function maybeDisposeFallbackAtlas() {
 	if (!fb || !fb.atlasTex) return;
 	if (state.fallbacks) {
 		for (const rec of state.fallbacks.values()) if (rec && rec.usesAtlas) return;
+	}
+	if (fb.skirtMesh) {
+		try { fb.skirtMesh.visible = false; if (fb.skirtMesh.parent) fb.skirtMesh.parent.remove(fb.skirtMesh); } catch (_) {}
+		try { fb.skirtMesh.geometry.dispose(); } catch (_) {}
+		try { fb.skirtMesh.material.dispose(); } catch (_) {}
+		fb.skirtMesh = null; fb.skirtMaterial = null;
+		ev("fallback-skirt-retired", { reason: "atlas-disposed" });
 	}
 	try { fb.atlasTex.dispose(); } catch (_) {}
 	fb.atlasTex = null; fb.atlasCanvas = null;
@@ -5455,9 +5565,11 @@ function updateFallbackFadeProgress(sec, t) {
 	const rec = state.fallbacks ? state.fallbacks.get(sec.key) : null;
 	const gm = f.groundMesh || (sec.group ? sec.group.getObjectByName("ground:" + sec.key) : null);
 	if (gm) { sec.__groundMesh = gm; if (gm.material) { gm.material.transparent = true; gm.material.opacity = e; } }
+	if (sec.skirtMat) sec.skirtMat.opacity = e;
 	if (rec && rec.material) { rec.material.opacity = 1 - e; if (rec.mesh) rec.mesh.visible = true; }
 	if (u >= 1 && surf) {
 		if (gm && gm.material) gm.material.opacity = 1;
+		if (sec.skirtMat) sec.skirtMat.opacity = 1;
 		sec.fallbackFade = null;
 		if (rec) retireFallback(sec.key, f.settle ? "crossfade-complete" : "fade-complete");
 	}
@@ -5471,6 +5583,7 @@ function beginFallbackCrossfade(sec, t, opts) {
 	const hasFallback = !!(rec && rec.material && rec.mesh && rec.status === "ready");
 	if (!hasFallback) {
 		if (gm && gm.material) { gm.material.transparent = true; gm.material.opacity = 1; }
+		if (sec.skirtMat) sec.skirtMat.opacity = 1;
 		if (sec.fallbackFade) sec.fallbackFade = null;
 		return;
 	}
@@ -5657,6 +5770,14 @@ function updateFallbackCoverage() {
 		"function finishOpeningHold(reason) {\n\tconst hold = state.openingHold;\n\tif (typeof WORLD_U !== \"undefined\" && state.openingFallback && state.openingFallback.coverFadeBase != null) { WORLD_U.uCoverFade.value = state.openingFallback.coverFadeBase; state.openingFallback.coverFadeBase = null; }\n\tif (!hold || !hold.active) { hideOpeningProgress(reason); return; }",
 		"opening-fallback restore cover fade at hold end",
 	);
+	// 8c. settled world skirt: every sector on the world boundary gets a 2 km outward ring
+	// using its own full ground texture, stretched by clamped UV and faded by the skirt uniform.
+	{
+		const m = "\tconst pMark1 = now(); prof.ground = pMark1 - pMark0;";
+		const parts = out.split(m);
+		if (parts.length !== 3) throw new Error("transformOpeningFallback: expected two sector ground markers, found " + (parts.length - 1));
+		out = parts.join(m + "\n\topeningAttachSectorSkirt(sec, tex, group, ownGeometries, ownMaterials);");
+	}
 	// 9. no sector bundle starts until all fallback tiles are down.
 	out = replaceOnce(
 		out,
