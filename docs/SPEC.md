@@ -485,9 +485,10 @@ holds `JobKind` values (`BUNDLE`) that `main`'s client does not know.
 ordered by `(updatedAt, id)`.
 
 ### 7.3 `GET /api/internal/platform/projects/:projectId/opportunities?status=&type=&ready=1&cursor=&limit=<1..100>`
-This is a projection of `readOpportunityBoard` (`lib/opportunities/board.ts`) in its existing
-order — evidence class, then score, then oldest. Filters are applied to that order, never as a
-re-sort. `ready=1` keeps the rows a person can act on now; `type` keeps one detector's rows.
+This is a projection of `readOpportunityBoard` (`lib/opportunities/board.ts`) in CrawlSEO's
+order, which the platform never re-ranks: today evidence class, then score, then oldest, and
+CrawlSEO's plan order once its board groups work by plan slot (CrawlSEO `docs/SPEC.md` §5).
+Filters are applied to that order, never as a re-sort. `ready=1` keeps the rows a person can act on now; `type` keeps one detector's rows.
 Response: `{ total, counts, items: [...], nextCursor }`. `total` is what the filters match.
 `counts` is the whole project — `{ total, ready, byStatus, byClass, byType }` — so the
 interface can say "42 new, 827 set aside" beside a page of 25 without counting the page and
@@ -524,8 +525,10 @@ cannot be read or written is a miss rather than an error. The table is a cache: 
 loses nothing, and rows older than a day are pruned as it is written to.
 
 ### 7.7 Writing the owner's record: the knowledge document
-The site context above is a flat projection, last write wins. The owner's declarations also have a
-revision, and it lives in CrawlSEO's `business-knowledge/1` document, written through its existing
+The site context above is a flat projection, last write wins. The owner's declarations are the
+platform's record: the owner edits and accepts them in Settings (`business_profiles`). Their
+published copy, with a revision, is CrawlSEO's `business-knowledge/1` document, which every lane
+reads; the owner's words change only here, never there. It is written through CrawlSEO's existing
 `POST /api/projects/knowledge` — not a new route. `lib/owner-knowledge.ts` publishes it on the same
 save as the site context:
 
@@ -642,8 +645,10 @@ counts), one filter line, then rows.
   links still land.
 - Columns: priority (the finding's score, with a bar), the recommendation in two lines, the
   page, the kind in the owner's words, the evidence class (Measured, Estimated, Checked,
-  Unconfirmed) and the status. The board's order is kept — evidence first, then score — so a
-  measurement never sits below a projection; the Priority header says so.
+  Unconfirmed) and the status. The board's order is CrawlSEO's and is kept as sent, never
+  re-sorted: its work order (blockers, plan slots, then outside the plan), and inside one slot
+  evidence first, then score, so a measurement never sits below a projection there. Until CrawlSEO
+  groups the board by slot, the whole board is one slot. The Priority header says so.
 - 50 rows a page with "N of M"; the table uses the full page width and collapses to
   priority, recommendation and status on a phone.
 - The detail view (`/c/:id/opportunities/:oppId`) shows the brief from §7.4: why it matters
