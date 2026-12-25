@@ -130,6 +130,8 @@ Platform integrations are reached by hosted sites only through the `INTEGRATIONS
 `wh-integrations` has no public URL. One integration credential (for example `TOMTOM_API_KEY`) lives
 on that Worker, and its cache and daily cap are global, identical for every site, with no tenant id,
 flag or list. It must be deployed before any site release that carries the binding.
+Every site also gets `FX`, a service binding to the shared `fx-rates` Worker (daily rates, no
+credential on the site), and it must exist before a release carries the binding.
 
 The production box ends up with CrawlSEO (web, MCP, worker, Postgres) and, out of scope for now, the
 REAI listings pipeline and its MCP, which reach the platform only through the ingestion API.

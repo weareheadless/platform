@@ -356,6 +356,11 @@ describe("install-front", () => {
 			type: "service",
 			service: "wh-integrations",
 		});
+		assert.deepEqual(metadata.bindings.find((item) => item.name === "FX"), {
+			name: "FX",
+			type: "service",
+			service: "fx-rates",
+		});
 		assert.deepEqual(metadata.tags, [`site:${SITE}`, `engine:${engine}`, `front:${front.version}`]);
 
 		/* Nothing written, nothing else read: current.json is the default, and this site is not it. */

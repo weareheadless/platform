@@ -265,6 +265,8 @@ export async function uploadSiteScript(
 				{ name: "IMAGES", type: "images" },
 				{ name: "ASSETS", type: "assets" },
 				{ name: "INTEGRATIONS", type: "service", service: "wh-integrations" },
+				// The platform's daily exchange rates (`fx-rates` Worker, refreshed 07:00 UTC).
+				{ name: "FX", type: "service", service: "fx-rates" },
 			],
 			exports: manifest.exports,
 			assets: { jwt: completionJwt, config: manifest.headers ? { _headers: manifest.headers } : {} },
