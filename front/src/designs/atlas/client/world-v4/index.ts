@@ -11,6 +11,7 @@
  * restore snapshot, events and asset package details.
  */
 import { WORLD_V4_MANIFEST as PACKAGE_MANIFEST } from "./manifest.generated.ts";
+import type { WorldTrafficSignal } from "../../lib/live-types";
 
 export interface WorldV4Pose {
 	x: number;
@@ -133,6 +134,8 @@ export interface WorldV4Options {
 	pins?: WorldV4Pin[];
 	/** Up to 3 latest real homes the opening glides past with a floating world card. */
 	openingHomes?: WorldV4OpeningHome[];
+	/** Live corridor traffic signals (mapped to moving vehicle density/speed; absent = simulated). */
+	traffic?: WorldTrafficSignal | null;
 	onEvent?: (event: WorldV4Event) => void;
 }
 
@@ -268,6 +271,9 @@ export interface WorldV4Handle {
 	setLocale(locale: WorldV4Locale): WorldV4State;
 	setClock(clock: WorldV4Clock): WorldV4State;
 	setEffects(effects: WorldV4Effects): WorldV4State;
+	setTraffic(traffic: WorldTrafficSignal | null): WorldV4State;
+	/** Current land-traffic mapping state from the runtime (live corridor matches + vehicle activity). */
+	traffic(): unknown;
 	resize(): WorldV4State;
 	skipOpening(): WorldV4State;
 	replayOpening(opts?: { immediate?: boolean }): WorldV4State;
@@ -593,6 +599,30 @@ function normalizeOpeningHomes(homes: WorldV4OpeningHome[] | undefined): WorldV4
 	return out;
 }
 
+function normalizeWorldTraffic(traffic: WorldTrafficSignal | null | undefined): WorldTrafficSignal | null {
+	if (!traffic || typeof traffic !== "object") return null;
+	const corridors: WorldTrafficSignal["corridors"] = [];
+	if (Array.isArray(traffic.corridors)) {
+		for (const c of traffic.corridors) {
+			if (!c || typeof c !== "object" || typeof c.id !== "string") continue;
+			const path = Array.isArray(c.worldPath) ? c.worldPath.filter((n) => typeof n === "number" && Number.isFinite(n)) : [];
+			if (path.length < 4 || path.length % 2 !== 0) continue;
+			corridors.push({
+				id: c.id,
+				label: typeof c.label === "string" ? c.label : c.id,
+				state: c.state === "live" || c.state === "stale" || c.state === "estimated" ? c.state : "estimated",
+				worldPath: path.slice(),
+				matchRadiusM: typeof c.matchRadiusM === "number" && Number.isFinite(c.matchRadiusM) ? c.matchRadiusM : 35,
+				densityFactor: typeof c.densityFactor === "number" && Number.isFinite(c.densityFactor) ? c.densityFactor : 1,
+				speedFactor: typeof c.speedFactor === "number" && Number.isFinite(c.speedFactor) ? c.speedFactor : 1,
+				confidence: typeof c.confidence === "number" && Number.isFinite(c.confidence) ? c.confidence : null,
+			});
+		}
+	}
+	const state = traffic.state === "live" || traffic.state === "stale" || traffic.state === "estimated" ? traffic.state : "estimated";
+	return { state, fetchedAt: typeof traffic.fetchedAt === "string" ? traffic.fetchedAt : null, corridors };
+}
+
 export function mountWorldV4(container: HTMLElement, options: WorldV4Options = {}): WorldV4Handle {
 	if (typeof document === "undefined" || typeof window === "undefined") {
 		throw new Error("mountWorldV4 is a client-only component; render the page fallback on the server");
@@ -622,6 +652,7 @@ export function mountWorldV4(container: HTMLElement, options: WorldV4Options = {
 	let desiredEffects: WorldV4Effects | undefined = options.effects;
 	let desiredFallbackImage = options.fallbackImage || "";
 	let desiredFallbackLabel = options.fallbackLabel || "";
+	let desiredTraffic: WorldTrafficSignal | null = normalizeWorldTraffic(options.traffic);
 	const desiredOpening = options.opening === "off" ? "off" : "auto";
 	let desiredPins = normalizePins(options.pins);
 	const desiredOpeningHomes = normalizeOpeningHomes(options.openingHomes);
@@ -1015,6 +1046,7 @@ export function mountWorldV4(container: HTMLElement, options: WorldV4Options = {
 				opening: desiredOpening,
 				pins: desiredPins,
 				openingHomes: desiredOpeningHomes,
+				traffic: desiredTraffic,
 				onEvent: handleRuntimeEvent,
 				onFrame: () => { if (frameHookFn) frameHookFn(); },
 			};
@@ -1266,6 +1298,21 @@ export function mountWorldV4(container: HTMLElement, options: WorldV4Options = {
 		},
 		setEffects(effects) {
 			return patchState({ effects });
+		},
+		setTraffic(traffic) {
+			desiredTraffic = normalizeWorldTraffic(traffic);
+			if (runtimeApi && typeof runtimeApi.setTraffic === "function") {
+				try { runtimeApi.setTraffic(desiredTraffic); } catch (_) {}
+			} else {
+				pendingOps.push((api) => { try { if (typeof api.setTraffic === "function") api.setTraffic(desiredTraffic); } catch (_) {} });
+			}
+			return getState();
+		},
+		traffic() {
+			if (runtimeApi && typeof runtimeApi.traffic === "function") {
+				try { return runtimeApi.traffic(); } catch (_) { return null; }
+			}
+			return null;
 		},
 		resize() {
 			if (runtimeApi) { try { runtimeApi.resizeView(); } catch (_) {} }

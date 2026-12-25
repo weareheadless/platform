@@ -1,0 +1,19 @@
+---
+/**
+ * "Live now" strip host. SSR renders the four compact tiles and hidden details from the
+ * server payload; live-panel-client refreshes it every five minutes and places the single
+ * host at the top of the side panel on desktop or in the active phone sheet tab.
+ */
+import type { AtlasLiveData, LiveLocale } from "../lib/live-types";
+import { renderLivePanelHtml } from "../lib/live-render";
+
+interface Props {
+	live: AtlasLiveData;
+	locale: LiveLocale;
+}
+const { live, locale } = Astro.props;
+const nowMs = Date.parse(live.generatedAt);
+const html = renderLivePanelHtml(live, locale, "desktop", Number.isFinite(nowMs) ? nowMs : Date.now());
+---
+
+<div class="live-panel-host" data-live-panel-host data-locale={locale} set:html={html}></div>

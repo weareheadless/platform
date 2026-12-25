@@ -15,6 +15,7 @@ import { fxOf } from "../lib/model";
 import { localizedPath } from "../../../kit/locales";
 import { buildExploreView } from "../lib/explore-page";
 import ExploreDashboard from "../components/ExploreDashboard.astro";
+import { getAtlasLiveData } from "../lib/live-data";
 import { plateFor, platePercent, insidePlate } from "../lib/plate";
 import { getSiteSettings } from "emdash";
 import { resolveSiteIdentity } from "../../../utils/site";
@@ -47,6 +48,7 @@ const view = hasCityQuery
 			hrefFor: (path, code) => hrefFor(path, code),
 		})
 	: null;
+const live = view && !view.missingCity ? await getAtlasLiveData() : null;
 const cityPlate = view?.city ? plateFor("town", view.city.slug) : null;
 if (view && cityPlate) {
 	const points: Record<string, { x: number; y: number }> = {};
@@ -95,9 +97,9 @@ void siteTagline;
 				<p><a class="ca-btn" href={hrefFor("/explore")}>{t.workspace.entryChoose}</a></p>
 				<p class="ca-mono" data-location-precision="unknown">{view.coverage?.precisionNote ?? ""}</p>
 			</div>
-		) : (
-			<ExploreDashboard view={view} plate={cityPlate} origin={Astro.url.origin} />
-		)
+		) : live ? (
+			<ExploreDashboard live={live} view={view} plate={cityPlate} origin={Astro.url.origin} />
+		) : null
 	) : (
 		<section class="atlas-entry" data-atlas-entry aria-labelledby="atlas-entry-title">
 			<div class="atlas-entry__media" aria-hidden="true">

@@ -14,6 +14,9 @@ import { formatNumber } from "../lib/model";
 import { railRowsHtml } from "../lib/explore-rail";
 import { renderComparePhoneBody, renderCompareSheetBody } from "../lib/explore-compare";
 import EnquiryForm from "./EnquiryForm.astro";
+import LivePanel from "./LivePanel.astro";
+import { renderPhoneSummaryText } from "../lib/live-render";
+import type { AtlasLiveData } from "../lib/live-types";
 
 type TownPick = {
 	slug: string;
@@ -25,6 +28,7 @@ type TownPick = {
 
 interface Props {
 	view: ExploreView;
+	live: AtlasLiveData;
 	plate: Plate | null;
 	origin: string;
 	/** World-first home only: the lead destinations offered above the dashboard subject. */
@@ -36,7 +40,7 @@ interface Props {
 		towns: TownPick[];
 	};
 }
-const { view, plate, picker } = Astro.props;
+const { view, plate, picker, live } = Astro.props;
 const { locale, units, t, coverage, selected, city, filters, rows, dashboard, payload } = view;
 const es = locale === "es";
 const labels = t.focus;
@@ -189,7 +193,7 @@ const railPicked = picks.map((slug) => payload.compareHomes[slug]?.title ?? slug
 			<span class="p-grip" aria-hidden="true"><i></i></span>
 			<button class="ce__sheet-toggle" type="button" data-explore-sheet-toggle aria-expanded="true" aria-controls="ce-sheet-body" hidden>
 				<span class="ce__sheet-toggle-label" data-sheet-toggle-label>{es ? "Ocultar panel" : "Hide panel"}</span>
-				<span class="ce__sheet-summary ca-mono" data-sheet-summary>{selected ? `${selected.title} · ${selected.priceDisplay}` : es ? `${formatNumber(view.total, locale)} casas · ${cityName}` : `${formatNumber(view.total, locale)} homes · ${cityName}`}</span>
+				<span class="ce__sheet-summary ca-mono" data-sheet-summary data-live-phone-summary title={renderPhoneSummaryText(live, locale)}>{renderPhoneSummaryText(live, locale)}</span>
 				<span class="ce__sheet-chevron" aria-hidden="true"></span>
 			</button>
 			<div class="p-tabs" role="tablist" aria-label={es ? "Panel" : "Sheet"}>
@@ -376,6 +380,7 @@ const railPicked = picks.map((slug) => payload.compareHomes[slug]?.title ?? slug
 		</button>
 
 		<div class="ce__side" id="ce-side" data-explore-side data-phone-panel="detail">
+		<LivePanel live={live} locale={locale} />
 		<div class="ce__sidebody" data-explore-sidebody>
 		<div class="ce__detail" data-explore-detail hidden={!view.selectedDetailHtml} set:html={view.selectedDetailHtml ?? ""}></div>
 
@@ -623,8 +628,11 @@ const railPicked = picks.map((slug) => payload.compareHomes[slug]?.title ?? slug
 	</div>
 
 	<script type="application/json" data-explore-payload set:html={JSON.stringify(payload)} />
+	<script type="application/json" data-live-payload set:html={JSON.stringify(live)} />
 	<script>
 		import { initExplore } from "../lib/explore-client";
+		import { initLivePanel } from "../lib/live-panel-client";
 		initExplore();
+		initLivePanel();
 	</script>
 </section>
