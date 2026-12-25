@@ -34,7 +34,7 @@ const contentError = (message, status = 400) => {
 	return error;
 };
 
-export function createShim({ site, token, pack, poiLayers = [], marineFixture = null, localUpdatesFixture = null, title, tagline }) {
+export function createShim({ site, token, pack, poiLayers = [], marineFixture = null, localUpdatesFixture = null, title, tagline, staging = true }) {
 	const base = site.replace(/\/+$/, "");
 	const headers = {
 		authorization: `Bearer ${token}`,
@@ -126,7 +126,7 @@ export function createShim({ site, token, pack, poiLayers = [], marineFixture = 
 				// Local preview is a preview, not a launched site: the platform starts sites in
 				// staging (`noindex, nofollow`) until the launch step clears it. Set WH_DEV_STAGING=0
 				// only on a disposable local run to prove the launched (indexable) head.
-				staging: process.env.WH_DEV_STAGING !== "0",
+				staging,
 			},
 			menus: Object.fromEntries((pack.menus ?? []).map((menu) => [menu.name, menu])),
 			locale,
@@ -204,8 +204,28 @@ export function createShim({ site, token, pack, poiLayers = [], marineFixture = 
 				rows = rows.filter((row) => row.locale === locale && matchesWhere(row, args.where));
 				if (args.orderBy !== undefined) rows = sortRows(rows, args.orderBy);
 				const start = args.cursor !== undefined ? decodeCursor(args.cursor) : args.offset ?? 0;
-				const page = rows.slice(start, start + limit);
+				let page = rows.slice(start, start + limit);
 				const hasMore = rows.length > start + limit;
+				// content-v2 field projection: the engine returns only the requested custom fields
+				// (plus fields needed for where/orderBy); the envelope id/slug/locale/group remain.
+				if (args.fields !== undefined) {
+					if (
+						!Array.isArray(args.fields) ||
+						args.fields.length === 0 ||
+						args.fields.length > 200 ||
+						args.fields.some((field) => typeof field !== "string" || !field.trim()) ||
+						new Set(args.fields).size !== args.fields.length
+					) {
+						throw contentError("fields must be a non-empty array of unique declared field slugs (maximum 200)");
+					}
+					const keep = new Set(args.fields);
+					for (const key of Object.keys(args.where ?? {})) keep.add(key);
+					for (const key of Object.keys(args.orderBy ?? {})) keep.add(key);
+					page = page.map((row) => ({
+						...row,
+						data: Object.fromEntries(Object.entries(row.data ?? {}).filter(([key]) => keep.has(key))),
+					}));
+				}
 				return { entries: page, nextCursor: hasMore ? encodeCursor(start + limit) : null, hasMore, locale };
 			}
 			case "entry": {

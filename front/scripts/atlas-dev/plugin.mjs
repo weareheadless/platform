@@ -50,7 +50,7 @@ export function atlasDev({ site, tokenFile, assetsDir, packFile, poiDir }) {
 	const localUpdatesFixture = existsSync(updatesFile) ? JSON.parse(readFileSync(updatesFile, "utf8")) : null;
 	const virtual = "\0virtual:atlas-dev-engine";
 	const shimSource = `import { createShim, installShim } from ${JSON.stringify(shimFile)};
-const shim = createShim(${JSON.stringify({ site, token, pack, poiLayers, marineFixture, localUpdatesFixture, title: process.env.WH_DEV_TITLE, tagline: process.env.WH_DEV_TAGLINE })});
+const shim = createShim(${JSON.stringify({ site, token, pack, poiLayers, marineFixture, localUpdatesFixture, title: process.env.WH_DEV_TITLE, tagline: process.env.WH_DEV_TAGLINE, staging: process.env.WH_DEV_STAGING !== "0" })});
 installShim(shim);
 export default shim;`;
 
