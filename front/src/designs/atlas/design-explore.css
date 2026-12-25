@@ -2119,3 +2119,68 @@ html[data-design="atlas"] .ce.is-sheet-ready .ce__sheet-summary[data-live-phone-
 	html[data-design="atlas"] .ce__subject > .live-panel-host { padding: 8px 0 9px; }
 	html[data-design="atlas"] .ce[data-surface="home"] .ce__subject > .live-panel-host { padding: 8px 14px 9px; }
 }
+
+/* ---------- 25 Dec 2026: phone Explore Browse is one sheet scroll container ----------
+   Regression from the live-weather round: 854efd75 (Live now strip) and ec96460f
+   (latest-homes row) added flow blocks above a fixed-height rail at 390x844, leaving the
+   listing rows a 2px nested scroller inside the 314px half-sheet body. In phone Browse only,
+   the sheet body scrolls once; the live strip and latest block scroll with the rows, the rows
+   list is not a nested fixed-height scroller, and compact spacing leaves the first listing
+   row partly visible at 390. Desktop and Home keep their existing layout. */
+@media (max-width: 760px) {
+	html[data-design="atlas"] .ce.is-sheet-ready[data-surface="explore"][data-phone-tab="browse"] .ce__sheet-body {
+		overflow-x: hidden;
+		overflow-y: auto;
+		overscroll-behavior: contain;
+		scrollbar-width: thin;
+	}
+	html[data-design="atlas"] .ce.is-sheet-ready[data-surface="explore"][data-phone-tab="browse"] .ce__sheet-body > .ce__subject {
+		display: block;
+		position: relative;
+		inset: auto;
+		width: auto;
+		height: auto;
+		max-height: none;
+		padding: 0 16px;
+		overflow: visible;
+		background: transparent;
+		border: 0;
+	}
+	html[data-design="atlas"] .ce.is-sheet-ready[data-surface="explore"][data-phone-tab="browse"] .ce__subject > .live-panel-host {
+		flex: none;
+		width: auto;
+		margin: 0;
+		padding: 4px 0;
+	}
+	html[data-design="atlas"] .ce.is-sheet-ready[data-surface="explore"][data-phone-tab="browse"] .ce__subject > .live-panel-host .live-now { gap: 3px; }
+	html[data-design="atlas"] .ce.is-sheet-ready[data-surface="explore"][data-phone-tab="browse"] .ce__subject > .latest {
+		flex: none;
+		width: auto;
+		margin: 0;
+		padding: 4px 12px;
+	}
+	html[data-design="atlas"] .ce.is-sheet-ready[data-surface="explore"][data-phone-tab="browse"] .ce__subject > .latest .latest__title { margin: 0 0 2px; }
+	html[data-design="atlas"] .ce.is-sheet-ready[data-surface="explore"][data-phone-tab="browse"] .ce__subject > .latest .latest__card { padding: 2px 6px; }
+	html[data-design="atlas"] .ce.is-sheet-ready[data-surface="explore"][data-phone-tab="browse"] .ce__subject > .rail {
+		display: block;
+		position: relative;
+		inset: auto;
+		width: calc(100% + 32px);
+		margin: 0 -16px;
+		flex: none;
+		height: auto;
+		min-height: 0;
+		overflow: visible;
+		background: transparent;
+		border-right: 0;
+	}
+	html[data-design="atlas"] .ce.is-sheet-ready[data-surface="explore"][data-phone-tab="browse"] .ce__subject > .rail .rows {
+		position: relative;
+		inset: auto;
+		flex: none;
+		height: auto;
+		max-height: none;
+		min-height: 0;
+		overflow: visible;
+	}
+}
