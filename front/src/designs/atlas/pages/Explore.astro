@@ -10,6 +10,7 @@
 import Base from "../../../layouts/Base.astro";
 import { bundle, townsWithListings } from "../lib/data";
 import { alternatesFor, localeFor, siteLocalesFor, unitsFor } from "../lib/request";
+import { stateRobots } from "../lib/state-seo";
 import { copy as copyFor } from "../lib/copy";
 import { fxOf } from "../lib/model";
 import { localizedPath } from "../../../kit/locales";
@@ -86,7 +87,7 @@ const meta = view?.city
 void siteTagline;
 ---
 
-<Base title={meta.title} pageTitle={view?.city?.name ?? siteTitle} description={meta.description} lang={locale} alternates={alternatesFor(Astro, locale)} robots={params.has("compare") || params.has("dev") || params.has("property") || params.has("selected") ? "noindex" : undefined}>
+<Base title={meta.title} pageTitle={view?.city?.name ?? siteTitle} description={meta.description} lang={locale} alternates={alternatesFor(Astro, locale)} robots={stateRobots(params)}>
 	<style is:inline set:html={exploreCss} />
 	{view ? (
 		view.missingCity ? (

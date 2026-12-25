@@ -2,6 +2,7 @@
 import Base from "../../../layouts/Base.astro";
 import { bundle, townsWithListings } from "../lib/data";
 import { alternatesFor, localeFor, unitsFor } from "../lib/request";
+import { stateRobots } from "../lib/state-seo";
 import { copy as copyFor } from "../lib/copy";
 import { buyAreaNote, convert, displayUsd, formatArea, formatDate, formatMoney, formatNumber, hundredKBuys, median, perAreaCurrency, perAreaLabel, perAreaValue, perSqm, fxOf, currencySplit } from "../lib/model";
 import { localeHrefFor } from "../../router";
@@ -120,7 +121,7 @@ const jsonLd = {
 	description={t.home.lead}
 	lang={locale}
 	alternates={alternatesFor(Astro, locale)}
-	robots={params.has("compare") || params.has("dev") || params.has("property") || params.has("selected") ? "noindex" : undefined}
+	robots={stateRobots(params)}
 >
 	<Fragment slot="head">
 		<script type="application/ld+json" set:html={JSON.stringify(jsonLd)} />
