@@ -274,6 +274,7 @@ export async function runSiteDomainSwitch(database: D1Database, cf: Cloudflare, 
     }
     await restoreKv(cf, record);
     await restoreSiteRow(database, record);
+    await deleteHostKey(cf, switchKey(siteId));
     const crawlseo = await triggerCrawlseo(database, customerId, siteId);
     return {
       dryRun: false,

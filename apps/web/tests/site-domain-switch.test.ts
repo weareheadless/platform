@@ -191,6 +191,7 @@ describe("POST /api/ops/site-domain-switch", () => {
     expect(state.kv.has("switch.example")).toBe(false);
     expect(state.kv.has("www.switch.example")).toBe(false);
     expect(state.kv.has("canonical:switch-site")).toBe(false);
+    expect(state.kv.has("ops:domain-switch:switch-site")).toBe(false);
     expect(sqlite.prepare("SELECT domain, domain_id, domain_status FROM sites WHERE id = 'switch-site'").get()).toEqual({
       domain: null,
       domain_id: null,
@@ -273,5 +274,21 @@ describe("POST /api/ops/site-domain-switch", () => {
     expect((await rolled.json() as { domains: Array<{ action: string }> }).domains.map((item) => item.action)).toEqual(["detached", "detached"]);
     expect(state.domains).toEqual([]);
     expect(state.kv.has("switch.example")).toBe(false);
+    expect(state.kv.has("ops:domain-switch:switch-site")).toBe(false);
+  });
+
+  it("keeps the switch record when rollback fails", async () => {
+    expect((await POST(request(SWITCH))).status).toBe(200);
+    const originalFetch = globalThis.fetch;
+    vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = new URL(String(input));
+      if (init?.method === "PUT" && url.pathname.endsWith("/workers/domains/dom-apex")) {
+        throw new Error("rollback fixture failure");
+      }
+      return originalFetch(input, init);
+    }));
+    const rolled = await POST(request({ customerId: "cust-switch", siteId: "switch-site", rollback: true }));
+    expect(rolled.status).toBe(502);
+    expect(state.kv.has("ops:domain-switch:switch-site")).toBe(true);
   });
 });
