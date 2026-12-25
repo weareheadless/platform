@@ -631,6 +631,13 @@ export function buildExploreView(input: {
 			backHref,
 		});
 	}
+	// Explore renders the cover on first paint; the rest of each gallery is fetched on demand
+	// from /api/atlas/photos/<slug>.json only when its detail panel is opened (photoCount keeps
+	// the true total for the placeholder reservation).
+	for (const detail of Object.values(details)) {
+		detail.photoCount = detail.photos.length;
+		detail.photos = detail.photos.slice(0, 1);
+	}
 	const selectedListing = selectedRow ? populationListings.get(selectedRow.slug) ?? null : null;
 
 	const rows: ExploreRowView[] = modelView.rows.map((row) => {
@@ -1133,7 +1140,14 @@ export function buildExploreView(input: {
 		activeFilterCount: modelView.activeFilters,
 		selected: selectedSubject,
 		selectedListing,
-		selectedDetailHtml: selectedRow && details[selectedRow.slug] ? renderListingDetail(details[selectedRow.slug], detailLabels, comparePicks.indexOf(selectedRow.slug) >= 0 ? comparePicks.indexOf(selectedRow.slug) + 1 : null) : null,
+		selectedDetailHtml: selectedRow && details[selectedRow.slug]
+			? renderListingDetail(
+					details[selectedRow.slug],
+					detailLabels,
+					comparePicks.indexOf(selectedRow.slug) >= 0 ? comparePicks.indexOf(selectedRow.slug) + 1 : null,
+					{ photosPending: details[selectedRow.slug].photos.length === 1 },
+				)
+			: null,
 		detailBackHref: backHref,
 		compare: comparePicks,
 		coverage,

@@ -107,6 +107,9 @@ export type ListingDetail = {
 	amenities: string[];
 	history: { points: { date: string; value: string }[]; note: string | null; deltas: string[] } | null;
 	photos: DetailPhoto[];
+	/** Full published photo total (cover + gallery). Explore payloads carry the cover only on
+	 * first paint and fill the rest from /api/atlas/photos/<slug>.json on demand. */
+	photoCount?: number;
 	hrefs: { detail: string; back: string };
 	/** True only when published coordinates fall outside the packaged 3D region. */
 	outsideWorld?: boolean;
@@ -396,6 +399,7 @@ export function buildListingDetail(input: {
 		amenities: listing.amenities.filter(Boolean).map((amenity) => amenityLabel(amenity, locale)),
 		history,
 		photos,
+		photoCount: photos.length,
 		hrefs: { detail: input.detailHref, back: input.backHref },
 		precision,
 		locationPrecision: precisionKey,

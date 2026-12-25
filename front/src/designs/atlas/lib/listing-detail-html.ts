@@ -77,14 +77,21 @@ export function renderCompareAddPhone(detail: { slug: string }, s: DetailStrings
  * strip of thumbnails that keep their own aspect ratio; every image opens the lightbox.
  * A listing without media gets a plain "no photos published yet" state.
  */
-function galleryHtml(detail: ListingDetail, s: DetailStrings): string {
+export type GalleryRenderOptions = {
+	/** The rest of the gallery is being fetched on demand: reserve the strip's height now. */
+	photosPending?: boolean;
+	/** The photos just filled in from the on-demand route (fade unless reduced motion). */
+	photosArrived?: boolean;
+};
+
+function galleryHtml(detail: ListingDetail, s: DetailStrings, options: GalleryRenderOptions = {}): string {
 	if (!detail.photos.length) {
 		return `<section class="ld__gallery ld__gallery--empty" data-detail-gallery data-photo-count="0" aria-label="${esc(s.gallery)}">
 			<p class="ld__empty-title">${esc(s.noPhotos)}</p>
 			<p class="ld__empty-note ca-mono">${esc(s.noPhotosNote)}</p>
 		</section>`;
 	}
-	const total = detail.photos.length;
+	const total = Math.max(detail.photos.length, detail.photoCount ?? 0);
 	const label = (photo: ListingDetail["photos"][number], index: number) => `${s.photoWord} ${index + 1} / ${total}: ${photo.alt}`;
 	// The selected listing's photos load eagerly (they are the point of the panel); the lead photo
 	// also gets fetch priority. width/height are the photo's own, so the box keeps its real ratio.
@@ -92,17 +99,27 @@ function galleryHtml(detail: ListingDetail, s: DetailStrings): string {
 		`<img src="${esc(photo.src)}"${photo.srcset ? ` srcset="${esc(photo.srcset)}" sizes="${esc(sizes)}"` : ""} ${photo.width && photo.height ? `width="${photo.width}" height="${photo.height}" ` : ""}${photo.position ? `style="object-position:${esc(photo.position)};" ` : ""}alt="${esc(photo.alt)}" loading="eager"${priority ? ' fetchpriority="high"' : ""} decoding="async" />`;
 	const hero = detail.photos[0];
 	const rest = detail.photos.slice(1);
-	return `<section class="ld__gallery${total === 1 ? " ld__gallery--single" : ""}" data-detail-gallery data-photo-count="${total}" aria-label="${esc(s.gallery)}">
+	const pending = options.photosPending === true && rest.length === 0;
+	const arrived = options.photosArrived === true && rest.length > 0;
+	// The placeholder strip has the same height as the filled strip (one fixed-height thumb row),
+	// so the on-demand fill never moves the content below it.
+	const skeleton = `<div class="ld__thumbs ld__thumbs--pending" data-detail-strip data-detail-strip-pending aria-hidden="true">${Array.from({ length: 4 }, () => `<span class="ld__thumb ld__thumb--skeleton"></span>`).join("")}</div>`;
+	const strip = rest.length
+		? `<div class="ld__thumbs${arrived ? " ld__thumbs--arrived" : ""}" data-detail-strip>${rest
+				.map(
+					(photo, i) => `<button class="ld__thumb" type="button" data-detail-photo data-lightbox-open="${i + 1}" ${photo.width && photo.height ? `style="--ld-ratio:${(photo.width / photo.height).toFixed(4)}" ` : ""}aria-label="${esc(label(photo, i + 1))}">${img(photo, false, "160px")}</button>`,
+				)
+				.join("")}</div>`
+		: pending
+			? skeleton
+			: "";
+	return `<section class="ld__gallery${total === 1 ? " ld__gallery--single" : ""}${pending ? " ld__gallery--pending" : ""}" data-detail-gallery data-photo-count="${total}" aria-label="${esc(s.gallery)}">
 		<figure class="ld__hero" data-detail-hero${hero.width && hero.height ? ` style="--ld-ratio:${(hero.width / hero.height).toFixed(4)}"` : ""}>
 			<button class="ld__photo-btn" type="button" data-lightbox-open="0" aria-label="${esc(label(hero, 0))}">${img(hero, true, "(min-width: 1024px) 352px, calc(100vw - 2rem)")}</button>
 			${hero.caption ? `<figcaption class="ld__caption ca-mono">${esc(hero.caption)}</figcaption>` : ""}
 		</figure>
-		${rest.length ? `<div class="ld__thumbs" data-detail-strip>${rest
-			.map(
-				(photo, i) => `<button class="ld__thumb" type="button" data-detail-photo data-lightbox-open="${i + 1}" ${photo.width && photo.height ? `style="--ld-ratio:${(photo.width / photo.height).toFixed(4)}" ` : ""}aria-label="${esc(label(photo, i + 1))}">${img(photo, false, "160px")}</button>`,
-			)
-			.join("")}</div>` : ""}
-		<p class="ld__count ca-mono">${total} ${esc(s.photoWord)}</p>
+		${strip}
+		<p class="ld__count ca-mono" data-detail-count>${total} ${esc(s.photoWord)}</p>
 	</section>`;
 }
 
@@ -150,7 +167,7 @@ function pricePositionHtml(detail: ListingDetail, s: DetailStrings): string {
 	</section>`;
 }
 
-export function renderListingDetail(detail: ListingDetail, s: DetailStrings, compareOrder: number | null = null): string {
+export function renderListingDetail(detail: ListingDetail, s: DetailStrings, compareOrder: number | null = null, options: GalleryRenderOptions = {}): string {
 	const p = detail.price;
 	const priceLine = p.display
 		? `<strong class="ld__price ca-num" data-detail-price>${p.isFrom ? `<span class="ld__from">${esc(s.from)}</span> ` : ""}${esc(p.display)}</strong>`
@@ -178,7 +195,7 @@ export function renderListingDetail(detail: ListingDetail, s: DetailStrings, com
 		<a class="ld__open ca-mono" href="${esc(detail.hrefs.detail)}" data-detail-link data-detail-slug="${esc(detail.slug)}">${esc(s.full)} <span aria-hidden="true">↗</span></a>
 	</div>
 	${renderCompareAdd(detail, s, compareOrder)}
-	${detail.photos.length ? galleryHtml(detail, s) : ""}
+	${detail.photos.length ? galleryHtml(detail, s, options) : ""}
 	<header class="ld__head" data-detail-head>
 		<p class="ld__kicker ca-mono">${esc(s.kicker)}</p>
 		<h2 class="ld__title" id="ld-title" tabindex="-1">${esc(detail.title)}</h2>
@@ -188,7 +205,7 @@ export function renderListingDetail(detail: ListingDetail, s: DetailStrings, com
 	${detail.outsideWorld ? `<p class="ld__note ld__outside ce__warn ca-mono" data-detail-outside>${esc(s.outsideWorld)}</p>` : ""}
 	${p.source ? `<p class="ld__note ca-mono">${esc(p.source)}</p>` : ""}
 	${p.secondary ? `<p class="ld__note ca-mono">${esc(p.secondary)}</p>` : ""}
-	${detail.photos.length ? "" : galleryHtml(detail, s)}
+	${detail.photos.length ? "" : galleryHtml(detail, s, options)}
 	<section class="ld__block" data-detail-price-panel>
 		<h3 class="ld__h ca-mono">${esc(s.price)}</h3>
 		<dl class="ld__dl">${priceRows.map(([label, value]) => `<div><dt class="ca-mono">${esc(label)}</dt><dd class="ca-num">${esc(value)}</dd></div>`).join("")}</dl>

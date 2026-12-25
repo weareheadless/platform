@@ -321,6 +321,9 @@ export function initExplore() {
 	};
 
 	let currentSlug: string | null = payload.selectedSlug;
+	/** On-demand gallery cache (per slug) and the single in-flight request for the open panel. */
+	const galleryCache = new Map<string, ListingDetail["photos"]>();
+	let galleryRequest: { slug: string; controller: AbortController } | null = null;
 	let world: WorldHandle | null = null;
 	let worldModule: Record<string, unknown> | null = null;
 	let worldBusy = false;
@@ -1274,6 +1277,7 @@ export function initExplore() {
 	}
 	function setPhoneTab(tab: "browse" | "detail" | "compare", opts: { restoreCamera?: boolean; skipCameraEnter?: boolean } = {}) {
 		if (tab === "compare" && picks.length < 2) return;
+		if (isPhone() && tab !== "detail") abortGalleryFetch();
 		const wasCompare = phoneTab === "compare";
 		const wasActive = compareViewActive();
 		const restoredFromCompare = wasCompare && opts.restoreCamera !== false;
@@ -1293,6 +1297,7 @@ export function initExplore() {
 		// Leaving compare restores the pre-compare pose; refitting to the browse framing here
 		// would overwrite that restored pose.
 		if (tab === "browse" && isPhone() && !opts.skipCameraEnter && !compareViewActive() && !restoredFromCompare) fitPhoneBrowseCamera();
+		if (isPhone() && tab === "detail" && currentSlug) ensureGalleryFetch(currentSlug);
 		scheduleCompareOverlay();
 		scheduleLeader();
 	}
@@ -1306,6 +1311,7 @@ export function initExplore() {
 			if (compareOpen) return;
 			compareOpener = opts.opener ?? (document.activeElement as HTMLElement | null);
 			compareOpen = true;
+			abortGalleryFetch();
 			root.dataset.compare = "open";
 			pushHistoryState(currentSlug);
 			renderCompareSheet();
@@ -1321,6 +1327,7 @@ export function initExplore() {
 			return;
 		}
 		compareOpen = false;
+		if (currentSlug) ensureGalleryFetch(currentSlug);
 		root.dataset.compare = "closed";
 		pushHistoryState(currentSlug);
 		leaveCompareCamera();
@@ -1449,6 +1456,8 @@ export function initExplore() {
 		sheetSnap = snap;
 		const collapsed = snap === "peek";
 		sheetCollapsed = collapsed;
+		if (collapsed) abortGalleryFetch();
+		else if (currentSlug) ensureGalleryFetch(currentSlug);
 		sheetBody.hidden = collapsed;
 		sheetToggle.setAttribute("aria-expanded", collapsed ? "false" : "true");
 		root.dataset.snap = snap;
@@ -1480,6 +1489,8 @@ export function initExplore() {
 			return;
 		}
 		sheetCollapsed = collapsed;
+		if (collapsed) abortGalleryFetch();
+		else if (currentSlug) ensureGalleryFetch(currentSlug);
 		sheetBody.hidden = collapsed;
 		sheetToggle.setAttribute("aria-expanded", collapsed ? "false" : "true");
 		root.dataset.sheet = collapsed ? "closed" : "open";
@@ -1589,6 +1600,8 @@ export function initExplore() {
 	function setSideCollapsed(collapsed: boolean, options: { announce?: boolean } = {}) {
 		if (!sideToggle) return;
 		scheduleLeader();
+		if (collapsed) abortGalleryFetch();
+		else if (currentSlug) ensureGalleryFetch(currentSlug);
 		root.dataset.side = collapsed ? "closed" : "open";
 		sideToggle.setAttribute("aria-expanded", collapsed ? "false" : "true");
 		if (sideLabel) sideLabel.textContent = collapsed ? sheetText.show : sheetText.hide;
@@ -2167,6 +2180,70 @@ export function initExplore() {
 		box.querySelector<HTMLElement>("[data-lb-close]")?.focus({ preventScroll: true });
 	}
 
+	/* ---------- on-demand detail gallery: cover first, rest fetched once per open slug ---------- */
+	function abortGalleryFetch() {
+		if (!galleryRequest) return;
+		const request = galleryRequest;
+		galleryRequest = null;
+		request.controller.abort();
+	}
+	function renderDetailNow(slug: string, options: { photosPending?: boolean; photosArrived?: boolean } = {}) {
+		const detail = payload.details[slug];
+		if (!detail || !detailEl || detailEl.hidden || currentSlug !== slug) return;
+		detailEl.innerHTML = renderListingDetail(detail, payload.detailStrings, pickOrder(slug), options);
+		fitPhotoRatios();
+		slotAddControls();
+		if (lightbox) paintLightbox();
+	}
+	function ensureGalleryFetch(slug: string | null) {
+		const detail = slug ? payload.details[slug] : null;
+		if (!slug || !detail) {
+			abortGalleryFetch();
+			return;
+		}
+		// The list projection carries the cover only (gallery is detail-only), so any selected
+		// listing with a cover may have more photos to fetch. A coverless detail is already honest.
+		if (detail.photos.length === 0 && detail.photoCount === 0) {
+			abortGalleryFetch();
+			return;
+		}
+		const cached = galleryCache.get(slug);
+		if (cached) {
+			if (detail.photos !== cached) detail.photos = cached;
+			return;
+		}
+		if (galleryRequest?.slug === slug) return;
+		abortGalleryFetch();
+		const controller = new AbortController();
+		galleryRequest = { slug, controller };
+		const url = `/api/atlas/photos/${encodeURIComponent(slug)}.json?locale=${encodeURIComponent(payload.locale)}`;
+		fetch(url, { signal: controller.signal, headers: { accept: "application/json" }, credentials: "same-origin" })
+			.then(async (response) => {
+				if (!response.ok) throw new Error("gallery unavailable");
+				const body = await response.json();
+				const photos = body && Array.isArray(body.photos) ? (body.photos as ListingDetail["photos"]) : null;
+				if (!photos) throw new Error("invalid gallery response");
+				if (controller.signal.aborted || galleryRequest?.slug !== slug) return;
+				galleryRequest = null;
+				galleryCache.set(slug, photos);
+				if (payload.details[slug]) {
+					payload.details[slug].photos = photos;
+					payload.details[slug].photoCount = photos.length;
+					renderDetailNow(slug, { photosArrived: true });
+				}
+			})
+			.catch((error: unknown) => {
+				if (controller.signal.aborted || galleryRequest?.slug !== slug) return;
+				if ((error as { name?: string } | null)?.name === "AbortError") {
+					galleryRequest = null;
+					return;
+				}
+				galleryRequest = null;
+				// Degrade to the cover alone, with no error UI and no console noise.
+				renderDetailNow(slug);
+			});
+	}
+
 	function applySelection(slug: string | null, options: { push?: boolean; fromPop?: boolean; restore?: Pose | null; revealRow?: boolean; revealDetail?: boolean; keepCamera?: boolean } = {}) {
 		const valid = slug && payload.homes[slug] ? slug : null;
 		const previousSlug = currentSlug;
@@ -2174,6 +2251,7 @@ export function initExplore() {
 		if (changed && !options.fromPop && !options.push) {
 			// no-op
 		}
+		if (changed) abortGalleryFetch();
 		currentSlug = valid;
 		const ctx = activeContext(valid);
 		root.dataset.selected = valid ?? "";
@@ -2188,11 +2266,19 @@ export function initExplore() {
 		updateMarker(valid);
 		// Level 3: the listing's full detail replaces the listings list in the side panel.
 		const detail = valid ? payload.details[valid] ?? null : null;
+		const cachedPhotos = valid ? galleryCache.get(valid) : undefined;
+		if (detail && cachedPhotos) {
+			detail.photos = cachedPhotos;
+			detail.photoCount = cachedPhotos.length;
+		}
 		if (detailEl) {
-			detailEl.innerHTML = detail ? renderListingDetail(detail, payload.detailStrings, pickOrder(valid)) : "";
+			const pending = Boolean(detail && valid && !cachedPhotos && detail.photos.length === 1);
+			detailEl.innerHTML = detail ? renderListingDetail(detail, payload.detailStrings, pickOrder(valid), { photosPending: pending }) : "";
 			fitPhotoRatios();
 			detailEl.hidden = !detail;
 		}
+		if (valid && detail) ensureGalleryFetch(valid);
+		else abortGalleryFetch();
 		slotAddControls();
 		if (browserEl) browserEl.hidden = Boolean(detail);
 		if (!detail) hideLeader("off");
