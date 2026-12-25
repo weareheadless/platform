@@ -15,6 +15,7 @@
  *    `datasets` row; the design reads only `datasets`.
  */
 import { getEmDashCollection, getEmDashEntry, getSite, getTranslations } from "../../../kit/emdash.ts";
+import { loadFxDataset } from "./fx-source.ts";
 import type { Locale } from "./model.ts";
 import {
 	isWithdrawnRow,
@@ -132,7 +133,7 @@ async function read(locale: Locale): Promise<Bundle> {
 	const site = await getSite();
 	const fallbackLocale = (site.defaultLocale || "en") as Locale;
 	const localizedOrEmpty = (collection: string) => (locale === fallbackLocale ? Promise.resolve([] as Row[]) : all(collection, locale));
-	const [fallbackListings, requestedListings, fallbackPlaces, requestedPlaces, fallbackSignals, requestedSignals, datasets] = await Promise.all([
+	const [fallbackListings, requestedListings, fallbackPlaces, requestedPlaces, fallbackSignals, requestedSignals, datasets, fxDataset] = await Promise.all([
 		all("listings", fallbackLocale),
 		localizedOrEmpty("listings"),
 		all("places", fallbackLocale),
@@ -141,6 +142,8 @@ async function read(locale: Locale): Promise<Bundle> {
 		localizedOrEmpty("signals"),
 		// Datasets are facts (an FX rate, a POI layer): read in the canonical fact locale.
 		all("datasets", fallbackLocale),
+		// FX comes from the app-wide fx-rates Worker through the FX service binding, server-side.
+		loadFxDataset(),
 	]);
 
 	const mergedListings = merge(fallbackListings, locale === fallbackLocale ? fallbackListings : requestedListings, "listings", (row, translated) =>
@@ -173,6 +176,12 @@ async function read(locale: Locale): Promise<Bundle> {
 			data,
 		});
 	}
+	// FX fallback order: (1) the FX binding snapshot wins; (2) the published `datasets` fx row
+	// stays as a transition-only fallback when the binding is absent or fails; (3) with neither,
+	// the `fx` key is absent and `fxOf()` is null, which the pages render as "No current exchange rate".
+	if (fxDataset) datasetMap.set("fx", fxDataset);
+	// TODO(fx-rates-transition): remove the published `datasets` fx snapshot fallback once every
+	// site carries the FX service binding; it is kept only for sites still on the transition.
 
 	return {
 		locale,
