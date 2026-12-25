@@ -59,7 +59,24 @@ verify the same-site package from this tree alone.
   state skip, roof kit/attach sync motion deferrals, and the cached opening card
   size and canvas reads (the single opening-card node tree is built during
   pre-roll with per-home photo preloads, then updated in place so stop
-  transitions create no DOM, image request or forced layout).
+  transitions create no DOM, image request or forced layout.
+  **2026-12-25 opening fallback-first pre-roll:** `build.mjs` wraps the runtime
+  chain in `transformOpeningFallback`: all 56 384 px `fallback/sector_<key>.webp`
+  tiles load at top priority before any sector bundle (the fallback gate holds
+  `pumpLoad` until all 56 settle or the 12 s gate timeout), are drawn into one
+  7x8 2688x3072 sRGB atlas whose internal seams are feathered +/-10 px each side
+  (about 42 m per side, 83 m total; 4.17 m per texel), and drape below the
+  terrain as 56 UV-cropped fallback meshes. The splash and progress line wait for
+  fallback coverage; the progress line starts counting sectors only after
+  `fallback-cover-ready`. Full sector ground fades in over its fallback (680 ms
+  rise fade from u=0.5 while held, 480 ms fade from u=0 for late arrivals, which
+  settle at build-completion time so a stale worker-response timestamp cannot
+  expire the fade), and the fallback is retired only once that fade completes.
+  During the opening hold the world cover feather uniform is 0 so a swapped edge
+  sector never reveals the flat horizon plane; the settled value is restored
+  when the hold ends. The 15 s hold cap from the first rendered frame,
+  importance order, motion budget, stretch, stops and settled-pose rendering
+  stay unchanged.
 - `<version>/assets/` — the Tulum-only base asset subset (`sectors.json`,
   `sea.json`, `roof/roofs.json`, `shared/kit.bin`,
   `shared/coast-field.webp`, `shared/textures/leaves.webp`, 56 `tiles/`,
@@ -100,7 +117,7 @@ verify the same-site package from this tree alone.
     `conditions.json` (fixture weather/sea state; the runtime also embeds it
     through a build transform), `shared/zones.json` and `shared/zones.png`.
 
-Package `aa69af6b2641` (693 files, 81,189,615 raw / 78,870,445 gzip bytes) is
+Package `6d45249d8755` (693 files, 81,207,556 raw / 78,874,720 gzip bytes) is
 built from this tree. `build.mjs` also applies the smooth-load transform to the
 generated runtime/worker: separate first-byte/idle worker timeouts, queue-drain
 retries with backoff, frame-budgeted sector build/view-boot/program-warm queues,

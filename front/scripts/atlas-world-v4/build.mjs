@@ -5103,6 +5103,570 @@ function transformOpeningR3(src) {
 	return out;
 }
 
+
+/* ------------------------------------------------------------------ ATLAS-OPENING-R3 fallback coverage */
+const OPENING_FALLBACK_NATIVE = `
+// ATLAS-OPENING-R3: fallback-first opening coverage. All 56 384 px fallback tiles are
+// fetched before any sector bundle, assembled into one seam-feathered world atlas and
+// draped below the terrain so the pre-roll reads as Tulum from the first non-splash frame.
+const OPENING_FALLBACK_ATLAS_CELL = 384;
+const OPENING_FALLBACK_FEATHER_PX = 10;
+const OPENING_FALLBACK_FADE_MS = 480;
+const OPENING_FALLBACK_SETTLE_MS = 680;
+const OPENING_FALLBACK_SETTLE_FROM_U = 0.5;
+const OPENING_FALLBACK_GATE_MAX_MS = 12000;
+const OPENING_FALLBACK_Y = -0.4;
+function openingFallbackPending() {
+	const fb = state.openingFallback;
+	return !!(fb && fb.start && !fb.done);
+}
+function openingFallbackGate() { return openingFallbackPending(); }
+function openingFallbackCellGeometry(u0, v0, u1, v1) {
+	const g = new THREE.BufferGeometry();
+	const size = 1600, y = 0;
+	const pos = new Float32Array([0, y, 0, 0, y, size, size, y, 0, size, y, size]);
+	const uv = new Float32Array([u0, v0, u0, v1, u1, v0, u1, v1]);
+	const nrm = new Float32Array([0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0]);
+	g.setAttribute("position", new THREE.BufferAttribute(pos, 3));
+	g.setAttribute("uv", new THREE.BufferAttribute(uv, 2));
+	g.setAttribute("normal", new THREE.BufferAttribute(nrm, 3));
+	g.setIndex([0, 1, 2, 2, 1, 3]);
+	g.computeBoundingBox(); g.computeBoundingSphere();
+	return g;
+}
+function openingFeatherAtlas(ctx, W, H, cols, rows, S) {
+	const R = OPENING_FALLBACK_FEATHER_PX;
+	if (!ctx || !(R > 0) || W < 4 || H < 4) return;
+	const featherX = function (X) {
+		const x0 = Math.max(0, X - 2 * R), x1 = Math.min(W, X + 2 * R);
+		if (x1 - x0 < 3) return;
+		const w = x1 - x0;
+		const img = ctx.getImageData(x0, 0, w, H);
+		const src = new Uint8ClampedArray(img.data);
+		const out = img.data;
+		const prefR = new Float64Array(w + 1), prefG = new Float64Array(w + 1), prefB = new Float64Array(w + 1);
+		const xs = Math.max(0, X - R - x0), xe = Math.min(w - 1, X + R - x0);
+		for (let y = 0; y < H; y++) {
+			const row = y * w * 4;
+			prefR[0] = 0; prefG[0] = 0; prefB[0] = 0;
+			for (let x = 0; x < w; x++) {
+				const o = row + x * 4;
+				prefR[x + 1] = prefR[x] + src[o];
+				prefG[x + 1] = prefG[x] + src[o + 1];
+				prefB[x + 1] = prefB[x] + src[o + 2];
+			}
+			for (let x = xs; x <= xe; x++) {
+				const gx = x0 + x, dist = Math.abs(gx - X);
+				const wt = dist >= R ? 0 : Math.min(1, (R - dist) / Math.max(1, R * 0.45));
+				if (wt <= 0) continue;
+				const a = Math.max(0, x - R), b = Math.min(w - 1, x + R), inv = 1 / (b - a + 1);
+				const o = row + x * 4;
+				const br = (prefR[b + 1] - prefR[a]) * inv, bg = (prefG[b + 1] - prefG[a]) * inv, bb = (prefB[b + 1] - prefB[a]) * inv;
+				out[o] = Math.round(src[o] * (1 - wt) + br * wt);
+				out[o + 1] = Math.round(src[o + 1] * (1 - wt) + bg * wt);
+				out[o + 2] = Math.round(src[o + 2] * (1 - wt) + bb * wt);
+			}
+		}
+		ctx.putImageData(img, x0, 0);
+	};
+	for (let c = 1; c < cols; c++) featherX(c * S);
+	const featherY = function (Y) {
+		const y0 = Math.max(0, Y - 2 * R), y1 = Math.min(H, Y + 2 * R);
+		if (y1 - y0 < 3) return;
+		const h = y1 - y0;
+		const img = ctx.getImageData(0, y0, W, h);
+		const src = new Uint8ClampedArray(img.data);
+		const out = img.data;
+		const prefR = new Float64Array(h + 1), prefG = new Float64Array(h + 1), prefB = new Float64Array(h + 1);
+		const ys = Math.max(0, Y - R - y0), ye = Math.min(h - 1, Y + R - y0);
+		for (let x = 0; x < W; x++) {
+			prefR[0] = 0; prefG[0] = 0; prefB[0] = 0;
+			for (let y = 0; y < h; y++) {
+				const o = (y * W + x) * 4;
+				prefR[y + 1] = prefR[y] + src[o];
+				prefG[y + 1] = prefG[y] + src[o + 1];
+				prefB[y + 1] = prefB[y] + src[o + 2];
+			}
+			for (let y = ys; y <= ye; y++) {
+				const gy = y0 + y, dist = Math.abs(gy - Y);
+				const wt = dist >= R ? 0 : Math.min(1, (R - dist) / Math.max(1, R * 0.45));
+				if (wt <= 0) continue;
+				const a = Math.max(0, y - R), b = Math.min(h - 1, y + R), inv = 1 / (b - a + 1);
+				const o = (y * W + x) * 4;
+				const br = (prefR[b + 1] - prefR[a]) * inv, bg = (prefG[b + 1] - prefG[a]) * inv, bb = (prefB[b + 1] - prefB[a]) * inv;
+				out[o] = Math.round(src[o] * (1 - wt) + br * wt);
+				out[o + 1] = Math.round(src[o + 1] * (1 - wt) + bg * wt);
+				out[o + 2] = Math.round(src[o + 2] * (1 - wt) + bb * wt);
+			}
+		}
+		ctx.putImageData(img, 0, y0);
+	};
+	for (let r = 1; r < rows; r++) featherY(r * S);
+}
+function openingBuildFallbackAtlas() {
+	const fb = state.openingFallback;
+	if (!fb || fb.atlasTex || !state.fallbacks || !state.sectionStates) return;
+	const list = [];
+	let minX = Infinity, minZ = Infinity, maxX = -Infinity, maxZ = -Infinity;
+	for (const rec of state.fallbacks.values()) {
+		if (!rec || !rec.opening || rec.status !== "ready" || !rec.texture || !rec.texture.image) continue;
+		const sec = state.sectionStates.get(rec.key);
+		if (!sec || !sec.meta || !sec.meta.bounds) continue;
+		const b = sec.meta.bounds;
+		minX = Math.min(minX, b[0]); minZ = Math.min(minZ, b[1]);
+		maxX = Math.max(maxX, b[2]); maxZ = Math.max(maxZ, b[3]);
+		list.push({ key: rec.key, sec, rec, b });
+	}
+	if (!list.length) { ev("fallback-atlas-empty", { total: fb.total }); return; }
+	const S = OPENING_FALLBACK_ATLAS_CELL;
+	const cols = Math.max(1, Math.round((maxX - minX) / 1600));
+	const rows = Math.max(1, Math.round((maxZ - minZ) / 1600));
+	const W = cols * S, H = rows * S;
+	let canvas = null, ctx = null;
+	try {
+		canvas = document.createElement("canvas");
+		canvas.width = W; canvas.height = H;
+		ctx = canvas.getContext("2d", { willReadFrequently: true });
+	} catch (err) { ctx = null; ev("fallback-atlas-error", { error: String((err && err.message) || err) }); }
+	if (!ctx) return;
+	const t0 = now();
+	for (const it of list) {
+		const col = Math.max(0, Math.round((it.b[0] - minX) / 1600));
+		const row = Math.max(0, Math.round((it.b[1] - minZ) / 1600));
+		try { ctx.drawImage(it.rec.texture.image, col * S, row * S, S, S); } catch (_) {}
+		try { it.rec.texture.dispose(); } catch (_) {}
+		it.rec.texture = null;
+	}
+	try { openingFeatherAtlas(ctx, W, H, cols, rows, S); } catch (err) { ev("fallback-atlas-feather-error", { error: String((err && err.message) || err) }); }
+	const tex = new THREE.CanvasTexture(canvas);
+	tex.colorSpace = THREE.SRGBColorSpace;
+	tex.flipY = false;
+	tex.wrapS = THREE.ClampToEdgeWrapping; tex.wrapT = THREE.ClampToEdgeWrapping;
+	tex.magFilter = THREE.LinearFilter; tex.minFilter = THREE.LinearMipmapLinearFilter;
+	tex.generateMipmaps = true; tex.anisotropy = state.profile === "phone" ? 2 : 4;
+	tex.needsUpdate = true;
+	fb.atlasTex = tex; fb.atlasCanvas = canvas; fb.cols = cols; fb.rows = rows; fb.cell = S; fb.minX = minX; fb.minZ = minZ;
+	let meshes = 0;
+	for (const it of list) {
+		const rec = it.rec;
+		if (!rec || rec.mesh) continue;
+		const col = Math.max(0, Math.round((it.b[0] - minX) / 1600));
+		const row = Math.max(0, Math.round((it.b[1] - minZ) / 1600));
+		const u0 = col / cols, u1 = (col + 1) / cols, v0 = row / rows, v1 = (row + 1) / rows;
+		const mat = new THREE.MeshStandardMaterial({ name: "fallback-ground:" + it.key, map: tex, color: 0xffffff, roughness: 0.97, metalness: 0.0, transparent: true, opacity: 1 });
+		patchGroundMaterial(mat, { noCoverFade: true });
+		const geom = openingFallbackCellGeometry(u0, v0, u1, v1);
+		const mesh = new THREE.Mesh(geom, mat);
+		mesh.name = "fallback:" + it.key;
+		mesh.position.set(it.b[0], OPENING_FALLBACK_Y, it.b[1]);
+		mesh.receiveShadow = false; mesh.castShadow = false; mesh.frustumCulled = true; mesh.renderOrder = -1;
+		mesh.visible = false;
+		state.fallbackRoot.add(mesh);
+		rec.material = mat; rec.geometry = geom; rec.mesh = mesh; rec.usesAtlas = true; rec.status = "ready"; rec.loadedAt = rec.loadedAt || now();
+		meshes++;
+	}
+	fb.meshes = meshes;
+	state.metrics.fallbackAtlasMs = Math.round(now() - t0);
+	ev("fallback-atlas-ready", { meshes: meshes, cols: cols, rows: rows, cell: S, featherPx: OPENING_FALLBACK_FEATHER_PX, ms: state.metrics.fallbackAtlasMs });
+	state.metrics.fallbackAtlas = { meshes: meshes, cols: cols, rows: rows, cell: S, featherPx: OPENING_FALLBACK_FEATHER_PX, atlasMs: state.metrics.fallbackAtlasMs };
+}
+function openingNoteFallbackLoaded(key, ok) {
+	const fb = state.openingFallback;
+	if (!fb || !fb.start || fb.done) return;
+	const rec = state.fallbacks && state.fallbacks.get(key);
+	if (!rec || !rec.opening || rec._loadNoted) return;
+	rec._loadNoted = true;
+	if (ok) fb.loaded++; else fb.failed++;
+	if (fb.loaded + fb.failed >= fb.total && fb.total > 0) openingCompleteFallbackPreload("complete");
+}
+function openingCompleteFallbackPreload(reason) {
+	const fb = state.openingFallback;
+	if (!fb || !fb.start || fb.done) return;
+	fb.done = true;
+	fb.doneAt = now();
+	fb.doneReason = reason || "complete";
+	if (fb.gateTimer) { try { clearTimeout(fb.gateTimer); } catch (_) {} fb.gateTimer = 0; }
+	try { if (!fb.atlasTex) openingBuildFallbackAtlas(); } catch (err) { ev("fallback-atlas-error", { error: String((err && err.message) || err) }); }
+	state.metrics.fallbackCoverageMs = Math.round(fb.doneAt - fb.startedAt);
+	state.metrics.fallbackCoverage = { loaded: fb.loaded, failed: fb.failed, total: fb.total, ms: Math.round(fb.doneAt - fb.startedAt), meshes: fb.meshes || 0, reason: fb.doneReason };
+	ev("fallback-cover-ready", { loaded: fb.loaded, failed: fb.failed, total: fb.total, ms: Math.round(fb.doneAt - fb.startedAt), meshes: fb.meshes || 0, reason: fb.doneReason });
+	try { updateOpeningProgressLineText(); } catch (_) {}
+	if (state.view && state.openingHold && state.openingHold.active && !state.openingHold.motion) {
+		try { state.openingSlowRenderNow = true; requestRender(); } catch (_) {} finally { state.openingSlowRenderNow = false; }
+	}
+	if (state.openingPlan) { try { pumpLoad(); } catch (_) {} }
+}
+function openingStartFallbackPreload() {
+	const fb = state.openingFallback || (state.openingFallback = { start: false, done: false });
+	if (fb.start) return;
+	fb.start = true; fb.done = false; fb.doneAt = null; fb.doneReason = null;
+	fb.startedAt = now(); fb.loaded = 0; fb.failed = 0; fb.total = 0;
+	fb.atlasTex = null; fb.atlasCanvas = null; fb.cols = 0; fb.rows = 0; fb.cell = 0; fb.minX = 0; fb.minZ = 0; fb.meshes = 0;
+	if (!state.sectionStates) { fb.done = true; return; }
+	let total = 0;
+	for (const sec of state.sectionStates.values()) {
+		if (!sec) continue;
+		try { ensureFallback(sec, true); } catch (_) {}
+		const rec = state.fallbacks && state.fallbacks.get(sec.key);
+		if (rec && rec.opening) total++;
+	}
+	fb.total = total;
+	ev("fallback-preload-start", { total: total });
+	if (total === 0) { openingCompleteFallbackPreload("empty"); return; }
+	try { fb.gateTimer = setTimeout(function () { if (state.openingFallback === fb && fb.start && !fb.done) openingCompleteFallbackPreload("timeout"); }, OPENING_FALLBACK_GATE_MAX_MS); } catch (_) { fb.gateTimer = 0; }
+}
+`;
+function transformOpeningFallback(src) {
+	let out = src;
+	// 1. state fields for the fallback preload gate and progress line deferral.
+	out = replaceOnce(
+		out,
+		"\tfallbackActiveKeys: [],\n",
+		"\tfallbackActiveKeys: [],\n\topeningFallback: { start: false, done: false, startedAt: 0, doneAt: null, total: 0, loaded: 0, failed: 0, gateTimer: 0, atlasTex: null, atlasCanvas: null, cols: 0, rows: 0, cell: 0, minX: 0, minZ: 0, meshes: 0, doneReason: null, coverFadeBase: null },\n\topeningProgressRequested: false,\n",
+		"opening-fallback state fields",
+	);
+	// 2. helper block (atlas assembly, feathering, preload gate, progress splash guard).
+	out = replaceOnce(out, "function initPowerWatch() {", OPENING_FALLBACK_NATIVE + "\nfunction initPowerWatch() {", "opening-fallback helper block");
+	// 3. ground shader: fallback coverage is opaque across the world extent (no outer cover fade)
+	// while full sectors keep the existing settle-edge feather.
+	out = replaceOnce(out, "function patchGroundMaterial(mat) {", "function patchGroundMaterial(mat, opts) {", "opening-fallback patchGroundMaterial signature");
+	out = replaceOnce(
+		out,
+		"\t\tshader.uniforms.uCoverFade = WORLD_U.uCoverFade;",
+		"\t\tshader.uniforms.uCoverFade = (opts && opts.noCoverFade) ? { value: 0.0 } : WORLD_U.uCoverFade;",
+		"opening-fallback cover fade uniform",
+	);
+	out = replaceOnce(
+		out,
+		"\tdiffuseColor.a *= smoothstep(0.0, uCoverFade, cedge);",
+		"\tdiffuseColor.a *= uCoverFade > 0.0 ? smoothstep(0.0, uCoverFade, cedge) : 1.0;",
+		"opening-fallback cover fade shader guard",
+	);
+	// 4. fallback subsystem: atlas drape, fade crossfade and deferred retirement.
+	out = replaceRegion(
+		out,
+		"// ------------------------------------------------------------------ provisional coverage for missing sectors",
+		"function checkReady(t) {",
+		`// ------------------------------------------------------------------ provisional coverage for missing sectors
+// ATLAS-OPENING-R3: opening fallback coverage is a seam-feathered atlas draped below the
+// terrain; full sectors crossfade over it (ground first, buildings/canopy rising) and the
+// fallback is retired only after the fade completes.
+function sectorFullVisible(sec) { return !!(sec && sec.group && sec.group.visible && sec.status === "active" && !sec.fallbackFade); }
+function maybeDisposeFallbackAtlas() {
+	const fb = state.openingFallback;
+	if (!fb || !fb.atlasTex) return;
+	if (state.fallbacks) {
+		for (const rec of state.fallbacks.values()) if (rec && rec.usesAtlas) return;
+	}
+	try { fb.atlasTex.dispose(); } catch (_) {}
+	fb.atlasTex = null; fb.atlasCanvas = null;
+}
+function retireFallback(key, reason) {
+	const rec = state.fallbacks && state.fallbacks.get(key);
+	if (!rec) return;
+	if (rec.mesh) { try { rec.mesh.visible = false; if (rec.mesh.parent) rec.mesh.parent.remove(rec.mesh); } catch (_) {} }
+	if (rec.geometry) { try { rec.geometry.dispose(); } catch (_) {} }
+	if (rec.material) { try { rec.material.dispose(); } catch (_) {} }
+	if (rec.texture) { try { rec.texture.dispose(); } catch (_) {} }
+	state.fallbacks.delete(key);
+	state.metrics.fallbackRetired = (state.metrics.fallbackRetired || 0) + 1;
+	ev("fallback-retired", { key, reason: reason || "covered" });
+	maybeDisposeFallbackAtlas();
+}
+function clearFallbacks(reason) {
+	if (!state.fallbacks) return;
+	for (const key of [...state.fallbacks.keys()]) retireFallback(key, reason || "clear");
+	state.fallbackActiveKeys = [];
+	if (state.sectionStates) for (const sec of state.sectionStates.values()) { if (sec) sec.fallbackFade = null; }
+	maybeDisposeFallbackAtlas();
+}
+function ensureFallback(sec, opening) {
+	if (!state.fallbacks || state.fallbacks.has(sec.key) || !state.view || !state.fallbackRoot) return;
+	const rec = { key: sec.key, status: "loading", mesh: null, texture: null, material: null, geometry: null, opening: !!opening, usesAtlas: false, _loadNoted: false, startedAt: now(), url: ASSET_BASE + "fallback/sector_" + sec.key + ".webp" };
+	state.fallbacks.set(sec.key, rec);
+	state.metrics.fallbackRequests = (state.metrics.fallbackRequests || 0) + 1;
+	if (!state.fallbackLoader) state.fallbackLoader = new THREE.TextureLoader();
+	state.fallbackLoader.load(rec.url, (tex) => {
+		if (!state.fallbacks || state.fallbacks.get(sec.key) !== rec) { try { tex.dispose(); } catch (_) {} return; }
+		if (sectorFullVisible(sec) || !state.view || !state.fallbackRoot) {
+			try { tex.dispose(); } catch (_) {}
+			state.fallbacks.delete(sec.key);
+			if (rec.opening && typeof openingNoteFallbackLoaded === "function") { try { openingNoteFallbackLoaded(sec.key, true); } catch (_) {} }
+			return;
+		}
+		tex.colorSpace = THREE.SRGBColorSpace;
+		tex.flipY = false;
+		tex.wrapS = THREE.ClampToEdgeWrapping; tex.wrapT = THREE.ClampToEdgeWrapping;
+		tex.magFilter = THREE.LinearFilter; tex.minFilter = THREE.LinearMipmapLinearFilter;
+		tex.generateMipmaps = true; tex.anisotropy = state.profile === "phone" ? 2 : 4;
+		tex.needsUpdate = true;
+		if (rec.opening) {
+			rec.texture = tex; rec.status = "ready"; rec.loadedAt = now();
+			state.metrics.fallbackLoaded = (state.metrics.fallbackLoaded || 0) + 1;
+			ev("fallback-loaded", { key: sec.key, ms: Math.round(rec.loadedAt - rec.startedAt), opening: true });
+			if (typeof openingNoteFallbackLoaded === "function") { try { openingNoteFallbackLoaded(sec.key, true); } catch (_) {} }
+			return;
+		}
+		const mat = new THREE.MeshStandardMaterial({ name: "fallback-ground:" + sec.key, map: tex, color: 0xffffff, roughness: 0.97, metalness: 0.0, transparent: true, opacity: 1 });
+		patchGroundMaterial(mat);
+		const b = sec.meta.bounds;
+		const mesh = new THREE.Mesh(SECTOR_GROUND_GEOM, mat);
+		mesh.name = "fallback:" + sec.key;
+		mesh.position.set(b[0], OPENING_FALLBACK_Y, b[1]);
+		mesh.receiveShadow = false; mesh.castShadow = false; mesh.frustumCulled = true; mesh.renderOrder = -1;
+		mesh.visible = false;
+		state.fallbackRoot.add(mesh);
+		rec.texture = tex; rec.material = mat; rec.mesh = mesh; rec.status = "ready"; rec.loadedAt = now();
+		state.metrics.fallbackLoaded = (state.metrics.fallbackLoaded || 0) + 1;
+		ev("fallback-loaded", { key: sec.key, ms: Math.round(rec.loadedAt - rec.startedAt), opening: false });
+		requestRender();
+	}, undefined, (err) => {
+		if (!state.fallbacks || state.fallbacks.get(sec.key) !== rec) return;
+		rec.status = "error"; rec.error = String((err && err.message) || err || "load failed");
+		state.metrics.fallbackFailed = (state.metrics.fallbackFailed || 0) + 1;
+		ev("fallback-failed", { key: sec.key, error: rec.error, opening: !!rec.opening });
+		if (rec.opening && typeof openingNoteFallbackLoaded === "function") { try { openingNoteFallbackLoaded(sec.key, false); } catch (_) {} }
+	});
+}
+const _fallbackFrustum = new THREE.Frustum();
+const _fallbackProjScreen = new THREE.Matrix4();
+const _fallbackBox = new THREE.Box3();
+const _fallbackV = new THREE.Vector3();
+function sectorInFrustum(sec, frustum) {
+	const b = sec.meta.bounds;
+	// Sector ground spans [x0,x0+1600] x [z0,z0+1600]; include low building height for horizon coverage.
+	_fallbackBox.min.set(b[0], -2, b[1]);
+	_fallbackBox.max.set(b[2], 24, b[3]);
+	return frustum.intersectsBox(_fallbackBox);
+}
+function fallbackFadeEase(u, fromU) {
+	const start = fromU != null ? fromU : 0;
+	const p = u <= start ? 0 : Math.max(0, Math.min(1, (u - start) / Math.max(1e-6, 1 - start)));
+	return p * p * (3 - 2 * p);
+}
+function updateFallbackFadeProgress(sec, t) {
+	const f = sec && sec.fallbackFade;
+	if (!f) return;
+	const tt = t != null ? t : now();
+	let u = f.duration > 0 ? Math.max(0, Math.min(1, (tt - f.startAt) / f.duration)) : 1;
+	const surf = !sec.group || sec.status === "active" || sec.group.position.y > -0.05;
+	if (!surf) u = Math.min(u, f.fromU != null ? f.fromU : 0);
+	const e = fallbackFadeEase(u, f.fromU);
+	const rec = state.fallbacks ? state.fallbacks.get(sec.key) : null;
+	const gm = f.groundMesh || (sec.group ? sec.group.getObjectByName("ground:" + sec.key) : null);
+	if (gm) { sec.__groundMesh = gm; if (gm.material) { gm.material.transparent = true; gm.material.opacity = e; } }
+	if (rec && rec.material) { rec.material.opacity = 1 - e; if (rec.mesh) rec.mesh.visible = true; }
+	if (u >= 1 && surf) {
+		if (gm && gm.material) gm.material.opacity = 1;
+		sec.fallbackFade = null;
+		if (rec) retireFallback(sec.key, f.settle ? "crossfade-complete" : "fade-complete");
+	}
+}
+function beginFallbackCrossfade(sec, t, opts) {
+	if (!sec) return;
+	const tt = t != null ? t : now();
+	const gm = sec.group ? sec.group.getObjectByName("ground:" + sec.key) : null;
+	if (gm) sec.__groundMesh = gm;
+	const rec = state.fallbacks ? state.fallbacks.get(sec.key) : null;
+	const hasFallback = !!(rec && rec.material && rec.mesh && rec.status === "ready");
+	if (!hasFallback) {
+		if (gm && gm.material) { gm.material.transparent = true; gm.material.opacity = 1; }
+		if (sec.fallbackFade) sec.fallbackFade = null;
+		return;
+	}
+	let f = sec.fallbackFade;
+	if (!f) {
+		f = {
+			startAt: tt,
+			duration: opts && opts.duration != null ? opts.duration : OPENING_FALLBACK_FADE_MS,
+			fromU: opts && opts.fromU != null ? opts.fromU : 0,
+			settle: !!(opts && opts.settle),
+			groundMesh: gm,
+		};
+		sec.fallbackFade = f;
+	} else {
+		if (opts && opts.settle) f.settle = true;
+		if (gm) f.groundMesh = gm;
+	}
+	if (opts && opts.force === true) {
+		f.startAt = tt;
+		f.duration = opts.duration != null ? opts.duration : OPENING_FALLBACK_FADE_MS;
+		f.fromU = opts.fromU != null ? opts.fromU : 0;
+	}
+	if (rec.mesh) rec.mesh.visible = true;
+	if (rec.material) rec.material.transparent = true;
+	updateFallbackFadeProgress(sec, tt);
+	const __sec = sec;
+	if (sec.fallbackFade) {
+		const remain = Math.max(20, (sec.fallbackFade.startAt + sec.fallbackFade.duration) - tt + 40);
+		try { setTimeout(function () { if (__sec && __sec.fallbackFade) { try { requestRender(); } catch (_) {} } }, remain); } catch (_) {}
+	}
+}
+function updateFallbackCrossfades(t) {
+	if (!state.sectionStates) return;
+	const tt = t != null ? t : now();
+	for (const sec of state.sectionStates.values()) {
+		if (sec && sec.fallbackFade) updateFallbackFadeProgress(sec, tt);
+	}
+}
+function updateFallbackCoverage() {
+	if (!state.view || !state.fallbackRoot || !state.sectionStates) return;
+	const cam = state.view.camera;
+	_fallbackProjScreen.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse);
+	_fallbackFrustum.setFromProjectionMatrix(_fallbackProjScreen);
+	const userActive = state.metrics.inputEvents > 0 || !!state.flight || !!state.transition || !!state.inertia || state.activeView === null;
+	const readyAt = state.metrics.readyAt || now();
+	const activeKeys = [];
+	for (const sec of state.sectionStates.values()) {
+		let rec = state.fallbacks ? state.fallbacks.get(sec.key) : null;
+		if (sec.fallbackFade) {
+			if (rec && rec.status === "ready" && rec.mesh) {
+				if (!rec.mesh.visible) rec.mesh.visible = true;
+				activeKeys.push(sec.key);
+			}
+			continue;
+		}
+		if (sectorFullVisible(sec)) {
+			if (rec) {
+				if (rec.status === "ready" && rec.mesh && rec.mesh.visible) {
+					beginFallbackCrossfade(sec, now(), { duration: OPENING_FALLBACK_FADE_MS, fromU: 0 });
+					activeKeys.push(sec.key);
+					continue;
+				}
+				if (rec.mesh) rec.mesh.visible = false;
+				retireFallback(sec.key, "sector-visible");
+			}
+			continue;
+		}
+		const openingRec = !!(rec && rec.opening);
+		const failed = sec.status === "failed" && sec.attempts >= MAX_ATTEMPTS;
+		const age = now() - (sec.firstRequestAt || readyAt);
+		const visible = openingRec ? true : sectorInFrustum(sec, _fallbackFrustum);
+		const showWanted = openingRec ? true : (failed || userActive || age >= FALLBACK_PENDING_MS);
+		// Prefetch for permanently failed tiles and for started-but-slow tiles even before
+		// they enter the frustum, so panning/touring into a delayed sector already has coverage.
+		if (!rec && (failed || (visible && showWanted) || (sec.firstRequestAt && age >= FALLBACK_PREFETCH_MS))) {
+			ensureFallback(sec);
+			rec = state.fallbacks ? state.fallbacks.get(sec.key) : null;
+		}
+		if (!rec) continue;
+		if (rec.status === "ready" && rec.mesh) {
+			const wantVisible = visible && showWanted;
+			if (wantVisible && !rec.mesh.visible) {
+				rec.mesh.visible = true;
+				state.metrics.fallbackReveals = (state.metrics.fallbackReveals || 0) + 1;
+				ev("fallback-shown", { key: sec.key, opening: !!rec.opening });
+			} else if (!wantVisible && rec.mesh.visible) {
+				rec.mesh.visible = false;
+			}
+			if (wantVisible) activeKeys.push(sec.key);
+		} else if (rec.status === "error" && visible && showWanted) {
+			activeKeys.push(sec.key);
+		}
+	}
+	state.fallbackActiveKeys = activeKeys;
+}
+`,
+		"opening-fallback fallback subsystem",
+	);
+	// 5. crossfade instead of immediate fallback retirement on reveal/assembly transitions.
+	out = replaceOnce(
+		out,
+		"\tsec.group.visible = !budget;\n\tif (__heldRise) sec.group.visible = false;\n\tretireFallback(sec.key, \"sector-visible\");",
+		"\tsec.group.visible = !budget;\n\tif (__heldRise) sec.group.visible = false;",
+		"opening-fallback scheduleReveal keeps fallback",
+	);
+	out = replaceOnce(
+		out,
+		"\tif (baseLoadBudgetEnabled() || __settleHeld) sec.group.position.y = -14;\n\tsec.group.visible = true;\n\tretireFallback(sec.key, \"sector-visible\");\n\tstate.assembly.active = true;",
+		"\tif (baseLoadBudgetEnabled() || __settleHeld) sec.group.position.y = -14;\n\tsec.group.visible = true;\n\tbeginFallbackCrossfade(sec, t, { settle: true, duration: OPENING_FALLBACK_SETTLE_MS, fromU: OPENING_FALLBACK_SETTLE_FROM_U });\n\tstate.assembly.active = true;",
+		"opening-fallback startSettle crossfade",
+	);
+	out = replaceOnce(
+		out,
+		"\tsec.group.position.y = 0;\n\tsec.group.visible = true;\n\tretireFallback(sec.key, \"sector-visible\");",
+		"\tsec.group.position.y = 0;\n\tsec.group.visible = true;\n\tif (sec.fallbackFade) updateFallbackFadeProgress(sec, t); else beginFallbackCrossfade(sec, t, { duration: OPENING_FALLBACK_FADE_MS, fromU: 0 });",
+		"opening-fallback settleNow crossfade",
+	);
+	out = replaceOnce(
+		out,
+		"\t\t\tsec.group.position.y = 0; sec.group.visible = true; sec.status = \"active\";\n\t\t\tretireFallback(sec.key, \"sector-visible\");",
+		"\t\t\tsec.group.position.y = 0; sec.group.visible = true; sec.status = \"active\";\n\t\t\tif (sec.fallbackFade) updateFallbackFadeProgress(sec, t); else beginFallbackCrossfade(sec, t, { duration: OPENING_FALLBACK_FADE_MS, fromU: 0 });",
+		"opening-fallback suppressAssembly crossfade",
+	);
+	// 5b. late arrivals settle at the actual build-completion time: the worker receive time
+	// (t1) can be seconds stale on a slow main thread, which would expire the 480 ms fallback
+	// crossfade before the first rendered frame and retire the fallback with no fade.
+	out = replaceOnce(
+		out,
+		"\t\tev(\"sector-late-settled\", { key: sec.key, attempt: sec.attempts, waitedMs: Math.round(tReady - (sec.firstRequestAt || tReady)) });\n\t\tsettleNow(sec, tReady, \"late\");",
+		"\t\tev(\"sector-late-settled\", { key: sec.key, attempt: sec.attempts, waitedMs: Math.round(tReady - (sec.firstRequestAt || tReady)) });\n\t\tsettleNow(sec, now(), \"late\");",
+		"opening-fallback late settle starts crossfade now",
+	);
+	out = replaceOnce(
+		out,
+		"\t\tev(\"assembly-skipped-slow-frame\", { key: sec.key, lastRenderMs: lastRender });\n\t\tsettleNow(sec, tReady, \"slow-frame\");",
+		"\t\tev(\"assembly-skipped-slow-frame\", { key: sec.key, lastRenderMs: lastRender });\n\t\tsettleNow(sec, now(), \"slow-frame\");",
+		"opening-fallback slow-frame settle starts crossfade now",
+	);
+	// 6. crossfade processing runs every render frame before drawing.
+	out = replaceOnce(
+		out,
+		"\tapplyPose();\n\tupdateFallbackCoverage();\n\tconst shadowUpdated",
+		"\tapplyPose();\n\tupdateFallbackCoverage();\n\tupdateFallbackCrossfades(t);\n\tconst shadowUpdated",
+		"opening-fallback render crossfade update",
+	);
+	// 7. splash stays until fallback coverage is ready and drawn; progress line starts counting after.
+	out = replaceOnce(
+		out,
+		"\tif (state.metrics.firstPaintAt == null) {\n\t\tstate.metrics.firstPaintAt = now();\n\t\tev(\"first-paint\", { ms: Math.round(now()), triangles: info.triangles, calls: info.calls });\n\t\t$(\"#boot\").classList.add(\"hidden\");\n\t}",
+		"\tif (state.metrics.firstPaintAt == null) {\n\t\tstate.metrics.firstPaintAt = now();\n\t\tev(\"first-paint\", { ms: Math.round(now()), triangles: info.triangles, calls: info.calls });\n\t\tif (typeof openingFallbackPending === \"function\" && openingFallbackPending()) state.bootHideDeferred = true;\n\t\telse $(\"#boot\").classList.add(\"hidden\");\n\t}\n\tif (state.bootHideDeferred && !(typeof openingFallbackPending === \"function\" && openingFallbackPending())) {\n\t\tstate.bootHideDeferred = false;\n\t\t$(\"#boot\").classList.add(\"hidden\");\n\t}",
+		"opening-fallback splash waits for fallback coverage",
+	);
+	out = replaceOnce(
+		out,
+		"function updateOpeningProgressLineText() {\n\tconst el = $(\"#openingProgress\");\n\tif (!el) return;\n\tlet p = null;",
+		"function updateOpeningProgressLineText() {\n\tconst el = $(\"#openingProgress\");\n\tif (!el) return;\n\tif (typeof openingFallbackPending === \"function\" && openingFallbackPending()) {\n\t\tif (el.textContent !== \"\") el.textContent = \"\";\n\t\tel.classList.remove(\"show\");\n\t\tel.setAttribute(\"aria-hidden\", \"true\");\n\t\tel.dataset.fallbackPending = \"1\";\n\t\treturn;\n\t}\n\tif (el.dataset.fallbackPending) delete el.dataset.fallbackPending;\n\tlet p = null;",
+		"opening-fallback progress line waits for fallback coverage",
+	);
+	out = replaceOnce(
+		out,
+		"\tif (el.textContent !== text) el.textContent = text;\n\tel.dataset.revealed = String(done);\n\tel.dataset.total = String(total);\n\tel.dataset.lang = state.language;\n}",
+		"\tif (el.textContent !== text) el.textContent = text;\n\tel.dataset.revealed = String(done);\n\tel.dataset.total = String(total);\n\tel.dataset.lang = state.language;\n\tif (state.openingProgressVisible) { el.classList.add(\"show\"); el.classList.remove(\"leaving\"); el.setAttribute(\"aria-hidden\", \"false\"); }\n}",
+		"opening-fallback progress line reveals after fallback coverage",
+	);
+	// 8. fallback prefetch starts before the shader warm (and before any sector bundle).
+	out = replaceOnce(
+		out,
+		"\tsetupSections();\n\tinitWorker();\n\tawait warmSceneBeforeFirstFrame(); /* ATLAS-SMOOTH-LOAD: budgeted program warm */",
+		"\tsetupSections();\n\tinitWorker();\n\tif (typeof openingStartFallbackPreload === \"function\") { try { openingStartFallbackPreload(); } catch (_) {} }\n\tawait warmSceneBeforeFirstFrame(); /* ATLAS-SMOOTH-LOAD: budgeted program warm */",
+		"opening-fallback preload before warm",
+	);
+	// 8b. during the opening, full-sector ground stays opaque across the whole world extent so
+	// swapped edge sectors cannot reveal the flat-green horizon plane; the settled outer cover
+	// feather is restored when the opening hold ends (and is unchanged when opening is off).
+	out = replaceOnce(
+		out,
+		"\t\tstate.openingCtl = ctl;\n\t\tstate.openingPlan = computeOpeningPathPlan(shot);",
+		"\t\tstate.openingCtl = ctl;\n\t\tstate.openingPlan = computeOpeningPathPlan(shot);\n\t\tif (state.openingFallback) { if (state.openingFallback.coverFadeBase == null) state.openingFallback.coverFadeBase = WORLD_U.uCoverFade.value; WORLD_U.uCoverFade.value = 0.0; }",
+		"opening-fallback hold cover fade opaque",
+	);
+	out = replaceOnce(
+		out,
+		"function finishOpeningHold(reason) {\n\tconst hold = state.openingHold;\n\tif (!hold || !hold.active) { hideOpeningProgress(reason); return; }",
+		"function finishOpeningHold(reason) {\n\tconst hold = state.openingHold;\n\tif (typeof WORLD_U !== \"undefined\" && state.openingFallback && state.openingFallback.coverFadeBase != null) { WORLD_U.uCoverFade.value = state.openingFallback.coverFadeBase; state.openingFallback.coverFadeBase = null; }\n\tif (!hold || !hold.active) { hideOpeningProgress(reason); return; }",
+		"opening-fallback restore cover fade at hold end",
+	);
+	// 9. no sector bundle starts until all fallback tiles are down.
+	out = replaceOnce(
+		out,
+		"function pumpLoad() {\n\tif (!state.sectionStates) return;",
+		"function pumpLoad() {\n\tif (!state.sectionStates) return;\n\tif (typeof openingFallbackGate === \"function\" && openingFallbackGate()) return; /* ATLAS-OPENING-R3: fallback tiles load before any sector bundle */",
+		"opening-fallback pumpLoad gate",
+	);
+	return out;
+}
+
 /* ------------------------------------------------------------------ package inputs */
 const CODE_FILES = [
 	"worker.mjs",
@@ -5261,7 +5825,7 @@ function buildPackageFiles() {
 	// Generated runtime modules.
 	const mainSrc = readRuntime("main.mjs");
 	const locSrc = readRuntime("locations.mjs");
-	const runtimeOut = transformCityRuntimeLiveTraffic(transformOpeningR3(transformSmoothLoad(transformCityR3Runtime(transformCityR2Runtime(transformCityRuntime(transformRuntime(transformPerfR3(mainSrc.toString("utf8")))))))));
+	const runtimeOut = transformOpeningFallback(transformCityRuntimeLiveTraffic(transformOpeningR3(transformSmoothLoad(transformCityR3Runtime(transformCityR2Runtime(transformCityRuntime(transformRuntime(transformPerfR3(mainSrc.toString("utf8"))))))))));
 	const locationsOut = transformLocations(locSrc.toString("utf8"));
 	for (const [rel, code, label] of [["runtime.mjs", runtimeOut, "main.mjs"], ["locations.mjs", locationsOut, "locations.mjs"]]) {
 		// Syntax check is done by node --check in verify step; keep source hashes.
