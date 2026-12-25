@@ -26,6 +26,7 @@ import {
 	formatDate,
 	formatMoney,
 	formatNumber,
+	isPanorama,
 	listingPerArea,
 	listingPhotos,
 	perAreaCurrency,
@@ -45,6 +46,7 @@ import {
 	type Media,
 	type Signal,
 	type Units,
+	usableImage,
 } from "./model.ts";
 
 export type DetailPhoto = { src: string; srcset: string | null; sizes: string | null; full: string; alt: string; caption: string | null; width: number | null; height: number | null };
@@ -144,12 +146,12 @@ function resolvePhotoMedia(media: Media, origin: string, width: number, height?:
 
 /**
  * The listing's cover photo for the browse rail, latest rail, compare sheet and home subjects:
- * the first published usable, non-panorama photo in `listingPhotos()` order (cover, then
- * gallery), resolved with the same rules as the detail page. A listing with no usable photo
- * returns null, preserving the honest no-photo states (hatched browse tile, omitted latest card).
+ * the cover only (no gallery fallback), usable and non-panorama, resolved with the same rules
+ * as the detail page. A listing with no usable cover returns null, preserving the honest
+ * no-photo states (hatched browse tile, omitted latest card).
  */
 export function listingCoverPhoto(listing: Listing, origin: string, width = PHOTO_W): CoverPhoto | null {
-	const media = listingPhotos(listing, 1)[0];
+	const media = listing.cover && usableImage(listing.cover) && !isPanorama(listing.cover) ? listing.cover : null;
 	if (!media) return null;
 	const resolved = resolvePhotoMedia(media, origin, width);
 	if (!resolved) return null;

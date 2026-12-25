@@ -560,10 +560,7 @@ export function initDiscovery() {
 		const amenities = data.amenities.length
 			? `<section class="ca-home__block"><p class="ca-home__label ca-mono">${esc(locale === "es" ? "Servicios" : "Amenities")}</p><ul class="ca-home__amenities">${data.amenities.map((item) => `<li>${esc(item)}</li>`).join("")}</ul></section>`
 			: "";
-		const thumbs = data.gallery.length
-			? `<div class="ca-home__gallery">${data.gallery.map((thumb) => `<img class="ca-img" src="${esc(thumb.src)}" alt="${esc(thumb.alt)}" loading="lazy" decoding="async">`).join("")}</div>`
-			: "";
-		const more = summary || amenities || thumbs ? `<details class="ca-home__more"><summary class="ca-mono">${esc(strings.moreAbout)}</summary>${thumbs}${summary}${amenities}</details>` : "";
+		const more = summary || amenities ? `<details class="ca-home__more"><summary class="ca-mono">${esc(strings.moreAbout)}</summary>${summary}${amenities}</details>` : "";
 		const location = data.location ? "" : `<p class="ca-home__note ca-home__note--coral ca-mono">${esc(strings.noLocation)}</p>`;
 		return `${location}${nearbyHtml(data)}${more}`;
 	};

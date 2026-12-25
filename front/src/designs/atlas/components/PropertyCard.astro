@@ -33,7 +33,7 @@ const place = [showTown ? listing.town : null, listing.neighbourhood].filter(Boo
 const beds = listing.bedsMin !== null ? `${listing.bedsMin}${listing.bedsMax && listing.bedsMax !== listing.bedsMin ? `–${listing.bedsMax}` : ""}` : null;
 const size = formatAreaRange(listing.sizeMin, listing.sizeMax, units, locale);
 const delivery = deliveryLabel(listing.delivery, locale);
-const photo = listing.cover ?? listing.gallery[0] ?? null;
+const photo = listing.cover ?? null;
 const pinned = listing.lng !== null && listing.lat !== null;
 ---
 

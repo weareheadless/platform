@@ -16,7 +16,6 @@ import {
 	deliveryText,
 	formatAreaRange,
 	formatDate,
-	listingPhotos,
 	poiCategorySingular,
 	priceView,
 	propertyTypeLabel,
@@ -102,7 +101,6 @@ export type DiscoveryProperty = {
 	townSlug: string;
 	neighbourhood: string | null;
 	photo: DiscoveryPhoto | null;
-	gallery: DiscoveryPhoto[];
 	price: DiscoveryCard["price"];
 	stateLabel: string;
 	facts: DiscoveryFact[];
@@ -138,7 +136,7 @@ const stateLabel = (state: string, locale: Locale) =>
 const hrefOf = (slug: string, locale: Locale) => `${locale === "es" ? "/es" : ""}/listings/${slug}`;
 
 function photoOf(listing: Listing, origin: string, width = 640, height = 420): DiscoveryPhoto | null {
-	const media = listing.cover ?? listing.gallery[0] ?? null;
+	const media = listing.cover ?? null;
 	const resolved = resolveMedia(media, width, height, undefined, origin);
 	if (!resolved?.src) return null;
 	return {
@@ -233,7 +231,7 @@ function factsOf(listing: Listing, options: Options): DiscoveryFact[] {
 function summaryOf(listing: Listing, locale: Locale): string[] {
 	if (locale === "es" && !listing.translated) return [];
 	const imageCopy = new Set(
-		[listing.cover, ...listing.gallery].map((media) => (media?.alt ?? media?.caption ?? "").trim().toLowerCase()).filter(Boolean),
+		[listing.cover].map((media) => (media?.alt ?? media?.caption ?? "").trim().toLowerCase()).filter(Boolean),
 	);
 	const value = listing.summary;
 	if (!value) return [];
@@ -269,10 +267,6 @@ export function propertyFor(bundle: Bundle, { slug, ...options }: Options & { sl
 	const listing = bundle.listings.find((row) => row.slug === slug);
 	if (!listing) return null;
 	const view = priceView(listing, options);
-	const photos = listingPhotos(listing, 3)
-		.map((media) => resolveMedia(media, 640, 420, undefined, options.origin))
-		.filter((resolved): resolved is NonNullable<typeof resolved> => Boolean(resolved?.src))
-		.map((resolved) => ({ src: resolved.src, srcset: resolved.srcset || undefined, sizes: resolved.sizes || undefined, alt: resolved.alt || listing.title }));
 	const amenities = [...new Set(listing.amenities.map((amenity) => amenityLabel(amenity, options.locale)).filter(Boolean))].slice(0, 12);
 	return {
 		slug: listing.slug,
@@ -282,7 +276,6 @@ export function propertyFor(bundle: Bundle, { slug, ...options }: Options & { sl
 		townSlug: listing.townSlug,
 		neighbourhood: listing.neighbourhood,
 		photo: photoOf(listing, options.origin),
-		gallery: photos.slice(1),
 		price: {
 			display: view.display,
 			state: view.state,

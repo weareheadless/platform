@@ -191,12 +191,14 @@ const containsMedia = (url, key) => typeof url === "string" && decodeURIComponen
 	check(payload.latestHomes.find((entry) => entry.slug === slug)?.photo === cover.src, `${slug}: latest rail carries the resolved legacy cover URL`);
 }
 
-// ---- gallery-only legacy row matches the detail page's cover-then-gallery rule
+// ---- gallery-only legacy row: no list-view cover; the full detail view still has its gallery
 {
 	const slug = "gallery-only";
-	const cover = listingCoverPhoto(bySlug.get(slug), ORIGIN);
-	check(Boolean(cover?.src) && containsMedia(cover.src, "01GALLERYONLY.webp"), `${slug}: gallery-only listing resolves its first published gallery photo`, cover?.src);
-	check(payload.homes[slug].photo === cover.src && payload.compareHomes[slug].photo === cover.src, `${slug}: browse and compare use the same resolver as detail`);
+	const full = bySlug.get(slug);
+	const detail = detailPhotos(full, ORIGIN);
+	check(listingCoverPhoto(full, ORIGIN) === null, `${slug}: list cover resolver uses cover only, never a gallery fallback`, JSON.stringify(full?.gallery));
+	check(detail.length === 1 && containsMedia(detail[0]?.src, "01GALLERYONLY.webp"), `${slug}: full listing detail still resolves its gallery photo`, detail[0]?.src);
+	check(payload.homes[slug].photo === null && railRow(slug)?.photo === null && payload.compareHomes[slug].photo === null, `${slug}: home, browse rail and compare show the empty box, no gallery fallback`);
 	check(!payload.latestHomes.some((entry) => entry.slug === slug), `${slug}: no cover means no Latest homes card even with a gallery photo`);
 }
 

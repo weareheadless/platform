@@ -584,7 +584,6 @@ function buildRow(
 		priceSheetDate: text(listing.priceSheetDate),
 		freshness: listing.freshness,
 		cover: listing.cover ?? null,
-		gallery: listing.gallery ?? [],
 		translated: listing.translated,
 		locationPrecision: precision,
 	};

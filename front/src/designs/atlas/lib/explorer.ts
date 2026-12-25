@@ -112,7 +112,7 @@ function cardOf(bundle: Bundle, listing: Listing, options: { fx: Fx | null; unit
 		if (!nearest || nearest.lng === undefined || nearest.lat === undefined) continue;
 		pois.push({ lng: nearest.lng, lat: nearest.lat, label: poiValue(nearest, category, options.locale) ?? category });
 	}
-	const images = [listing.cover, ...listing.gallery].filter((media): media is Media => Boolean(media));
+	const images = listing.cover ? [listing.cover] : [];
 	const photo = images.find((media) => !isPlan(media)) ?? null;
 	const plan = images.find((media) => isPlan(media)) ?? null;
 	const key = hoodKey(listing.neighbourhood, listing.town);

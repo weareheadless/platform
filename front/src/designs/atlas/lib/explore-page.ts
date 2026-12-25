@@ -746,7 +746,7 @@ export function buildExploreView(input: {
 		const outside = home?.outsideWorld ?? (typeof listing.lng === "number" && typeof listing.lat === "number" && !inWorldExtent(listing.lng, listing.lat));
 		const cover = listingCoverPhoto(listing, origin);
 		const photo = cover?.src ?? null;
-		const photoAlt = cover?.alt ?? listing.cover?.alt ?? listing.gallery?.[0]?.alt ?? null;
+		const photoAlt = cover?.alt ?? null;
 		compareHomes[slug] = buildCompareHome({
 			listing,
 			detail,

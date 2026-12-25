@@ -95,7 +95,6 @@ export type FocusListing = {
 	priceSheetDate?: string | null;
 	freshness: Freshness;
 	cover?: FocusMedia | null;
-	gallery?: FocusMedia[];
 	translated?: boolean;
 	locationPrecision?: string | null;
 };
@@ -476,11 +475,7 @@ function mediaKey(media: FocusMedia | null | undefined): string | null {
 }
 
 function firstPhotoKey(listing: FocusListing): string | null {
-	for (const media of [listing.cover ?? null, ...(listing.gallery ?? [])]) {
-		const key = mediaKey(media);
-		if (key) return key;
-	}
-	return null;
+	return mediaKey(listing.cover ?? null);
 }
 
 function precisionOf(value: unknown): FocusPrecision {

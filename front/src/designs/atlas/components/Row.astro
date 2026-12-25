@@ -25,7 +25,7 @@ const stateLabel = { fresh: t.common.fresh, stale: t.common.stale, expired: t.co
 ---
 
 <a class="ca-row" href={href} data-listing-slug={listing.slug} data-listing-town={listing.townSlug} data-listing-neighbourhood={listing.neighbourhood ?? ""} data-listing-type={listing.types.join("|")} data-listing-state={listing.freshness} data-listing-beds={listing.bedsMin ?? ""}>
-	<span class="ca-row__thumb ca-scan"><Photo image={listing.cover ?? listing.gallery[0] ?? null} alt={listing.title} width={184} height={124} sizes="92px" /></span>
+	<span class="ca-row__thumb ca-scan"><Photo image={listing.cover ?? null} alt={listing.title} width={184} height={124} sizes="92px" /></span>
 	<span>
 		<span class="ca-row__title">{listing.title}</span>
 		<span class="ca-row__meta">
