@@ -98,6 +98,25 @@ test("content v2, site locales and sitemap hreflang on a bilingual local D1", as
 					assert.equal(error.status, 400);
 					return true;
 				});
+
+				emdash.SchemaRegistry.prototype.getCollectionWithFields = async () => {
+					throw new emdash.SchemaError("Unknown collection", "COLLECTION_NOT_FOUND");
+				};
+				await assert.rejects(entries(db, { collection: "products" }, dbSite), (error) => {
+					assert.equal(error.name, "ContentV2Error");
+					assert.equal(error.message, "Unknown collection");
+					assert.equal(error.status, 400);
+					return true;
+				});
+
+				const conflict = new emdash.SchemaError("Schema conflict", "CONFLICT");
+				emdash.SchemaRegistry.prototype.getCollectionWithFields = async () => {
+					throw conflict;
+				};
+				await assert.rejects(entries(db, { collection: "products" }, dbSite), (error) => {
+					assert.equal(error, conflict);
+					return true;
+				});
 			} finally {
 				emdash.SchemaRegistry.prototype.getCollectionWithFields = method;
 			}

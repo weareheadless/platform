@@ -8,7 +8,7 @@
  * locales. Every read is published-only and excludes trashed rows. `where` names only custom
  * fields declared `indexed: true`; `orderBy` names one of those or a system field.
  */
-import { ContentRepository, EmDashValidationError, InvalidCursorError, SchemaRegistry } from "emdash";
+import { ContentRepository, EmDashValidationError, InvalidCursorError, SchemaError, SchemaRegistry } from "emdash";
 import type { CollectionWithFields } from "emdash";
 import type { Kysely } from "kysely";
 
@@ -82,6 +82,9 @@ const isRecord = (value: unknown): value is Record<string, unknown> => typeof va
 function requestError(error: unknown): never {
 	if (error instanceof ContentV2Error) throw error;
 	if (error instanceof EmDashValidationError || error instanceof InvalidCursorError) {
+		throw new ContentV2Error(error.message);
+	}
+	if (error instanceof SchemaError && (error.code === "COLLECTION_NOT_FOUND" || error.code === "INVALID_SLUG")) {
 		throw new ContentV2Error(error.message);
 	}
 	const name = error instanceof Error ? error.name : "";
