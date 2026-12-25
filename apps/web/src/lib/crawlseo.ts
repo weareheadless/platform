@@ -141,11 +141,11 @@ async function get<T>(path: string): Promise<T> {
 }
 
 /** One authenticated read of the platform API. Shared with the research adapter (lib/research.ts). */
-export async function crawlseoGet<T>(path: string): Promise<T> {
+export async function crawlseoGet<T>(path: string, timeoutMs: number = TIMEOUT_MS): Promise<T> {
   const { base, token } = await config();
   const response = await fetch(`${base}${path}`, {
     headers: { authorization: `Bearer ${token}` },
-    signal: AbortSignal.timeout(TIMEOUT_MS),
+    signal: AbortSignal.timeout(timeoutMs),
     cache: "no-store",
   });
   if (!response.ok) throw new CrawlSeoHttpError(response.status, path);
@@ -287,6 +287,179 @@ export async function readBrief(projectId: string, opportunityId: string): Promi
   // A brief is read once per decision on the feed and again on its own page; it changes when
   // the recommendation is rewritten, which is not within a minute.
   return cached(`crawlseo:${path}`, 60, () => get<WorkBrief>(path), STALE_BRIEF);
+}
+
+export type CrawlseoPlanBaseline = {
+  value: number | null;
+  window: { start: string; end: string } | null;
+  source: string;
+};
+
+export type CrawlseoPlanDoneCheck = {
+  measure: string;
+  measureLabel: string;
+  doneWhen: string;
+  currentValue: number | null;
+  baseline: CrawlseoPlanBaseline;
+  passes: boolean;
+};
+
+export type CrawlseoPlanPageRef = {
+  url: string;
+  path: string;
+  role?: string;
+  status?: string;
+  job?: string | null;
+  reason?: string;
+};
+
+export type CrawlseoPlanItemView = {
+  id: string | null;
+  key: string;
+  hole: string | null;
+  source: string;
+  segment: string | null;
+  segmentName: string | null;
+  role: string;
+  targetUrl: string | null;
+  newPage: boolean;
+  jobSlug: string | null;
+  pages: CrawlseoPlanPageRef[];
+  measure: string;
+  measureLabel: string;
+  baseline: CrawlseoPlanBaseline;
+  currentValue: number | null;
+  doneWhen: string;
+  status: string;
+  decidedBy: string | null;
+  decidedAt: string | null;
+  demand?: { value: number | null; label: string; source: string };
+  urgency?: number;
+  createdAt?: string | null;
+  updatedAt?: string | null;
+};
+
+export type CrawlseoPlanCardView = {
+  id: string;
+  title: string | null;
+  type: string;
+  status: string;
+  placement: string;
+  state: string;
+  jobSlug: string | null;
+  segment: string | null;
+  targetUrl: string | null;
+  targetPath: string | null;
+  actionKind: string;
+  duplicateOf: string | null;
+  mergedCardIds: string[];
+  flags: string[];
+  expiresAt: string | null;
+  reasons: string[];
+};
+
+export type CrawlseoPlanBoardItem = {
+  item: CrawlseoPlanItemView;
+  step: string;
+  actionType: string;
+  ownerAction: string;
+  ownerDoneWhen: string;
+  ownerMeasureLabel: string;
+  doneCheckPlain: string;
+  doneCheck: CrawlseoPlanDoneCheck;
+  open: boolean;
+};
+
+export type CrawlseoPlanBoardStep = {
+  key: string;
+  title: string;
+  actionType: string;
+  ownerAction: string;
+  open: boolean;
+  items: CrawlseoPlanBoardItem[];
+};
+
+export type CrawlseoPlanBoardOpportunityGroup = {
+  keeper: CrawlseoPlanCardView;
+  duplicates: CrawlseoPlanCardView[];
+};
+
+export type CrawlseoPlanBoardCard = {
+  key: string;
+  kind: "job" | "segment" | "page";
+  title: string;
+  subtitle: string | null;
+  jobSlug: string | null;
+  jobStatement: string | null;
+  segment: string | null;
+  segmentName: string | null;
+  role: string | null;
+  targetUrl: string | null;
+  newPage: boolean;
+  pagePaths: string[];
+  steps: CrawlseoPlanBoardStep[];
+  activeStep: CrawlseoPlanBoardStep | null;
+  otherSteps: CrawlseoPlanBoardStep[];
+  open: boolean;
+  status: "open" | "done" | "closed" | "dismissed" | "mixed";
+  items: CrawlseoPlanItemView[];
+  opportunities: CrawlseoPlanBoardOpportunityGroup[];
+  thisMonth: boolean;
+  thisMonthWhy: string | null;
+};
+
+export type CrawlseoPlanBoard = {
+  reason: string | null;
+  reasonCode: string | null;
+  cards: CrawlseoPlanBoardCard[];
+  thisMonth: CrawlseoPlanBoardCard[];
+  rest: CrawlseoPlanBoardCard[];
+  finished: CrawlseoPlanBoardCard[];
+  outside: CrawlseoPlanItemView[];
+  outsideCards: CrawlseoPlanBoardOpportunityGroup[];
+  linkCoverage: {
+    pagesWithSegments: number;
+    complete: number;
+    linksNotStored: number;
+    linksOutsideCrawl: number;
+  };
+  meta: unknown;
+  storySegments: Array<{ key: string; name: string }>;
+  jobs: unknown[];
+  generatedAt: string;
+};
+
+export type CrawlseoPlanBoardResponse = {
+  siteId: string;
+  domain: string;
+  retiredAt: string | null;
+  board: CrawlseoPlanBoard;
+};
+
+export type CrawlseoPlanDecision = "accepted" | "dismissed";
+
+/**
+ * The site's plan board, exactly as CrawlSEO ordered and worded it.
+ *
+ * The plan read can take a few seconds on a large site, so it gets a longer
+ * timeout than the board list; the platform never re-ranks or recomputes it.
+ */
+const PLAN_READ_TIMEOUT_MS = 15_000;
+
+export async function readPlanBoard(siteRef: string): Promise<CrawlseoPlanBoardResponse> {
+  const path = `/api/internal/platform/sites/${encodeURIComponent(siteRef)}/plan`;
+  return crawlseoGet<CrawlseoPlanBoardResponse>(path, PLAN_READ_TIMEOUT_MS);
+}
+
+/** Record the owner's accept or dismiss decision on one plan item; CrawlSEO owns the record. */
+export async function decidePlanItem(
+  siteRef: string,
+  itemId: string,
+  decision: CrawlseoPlanDecision,
+  decidedBy: string,
+): Promise<{ ok: true; item: { id: string; key: string; status: string; decidedBy: string; decidedAt: string } }> {
+  const path = `/api/internal/platform/sites/${encodeURIComponent(siteRef)}/plan/decide`;
+  return crawlseoPost(path, { itemId, decision, decidedBy }, PLAN_READ_TIMEOUT_MS);
 }
 
 export type SiteContext = {

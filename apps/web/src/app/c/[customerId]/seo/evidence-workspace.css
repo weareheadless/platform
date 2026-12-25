@@ -234,3 +234,58 @@
   .owner-workspace .analytics-period { white-space: normal; text-align: right; max-width: 8rem; }
   .owner-workspace .grid { grid-template-columns: minmax(0, 1fr); }
 }
+
+/* SEO plan board: CrawlSEO's board, rendered in its own order and wording. */
+.owner-workspace .seo-plan { display: grid; gap: 10px; margin: 18px 0 22px; padding: 20px 22px; border-radius: 18px; background: linear-gradient(160deg, #1a202b, #111620 78%); box-shadow: inset 0 0 0 1px #ffffff10, 0 14px 34px #00000022; }
+.owner-workspace .seo-plan h2 { margin: 0; font-size: 1.25rem; letter-spacing: -.03em; font-weight: 540; color: #f3f5f9; }
+.owner-workspace .seo-plan-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 6px 14px; }
+.owner-workspace .seo-plan-head p { margin: 0; color: #9aa5b6; font-size: .8125rem; }
+.owner-workspace .seo-plan-intro, .owner-workspace .seo-plan-reason, .owner-workspace .seo-plan-section-note { margin: 0; color: #98a3b4; font-size: .8125rem; line-height: 1.5; }
+.owner-workspace .seo-plan-prompt { margin: 4px 0 0; color: #e8edf4; font-size: 1rem; line-height: 1.5; }
+.owner-workspace .seo-plan-notice { margin: 0; padding: 8px 10px; border-radius: 10px; background: #f2c6751a; box-shadow: inset 0 0 0 1px #f2c67544; color: #f2c675; font-size: .8125rem; }
+.owner-workspace .seo-plan-section { margin-top: 4px; }
+.owner-workspace .seo-plan-section h3 { margin: 0 0 4px; font-size: .98rem; font-weight: 600; letter-spacing: -.01em; color: #f1f4f8; }
+.owner-workspace .seo-plan-section h3 span { margin-left: 6px; color: #8f9aae; font-size: .78rem; font-weight: 400; }
+.owner-workspace .seo-plan-folded > summary, .owner-workspace .seo-plan-other-steps > summary, .owner-workspace .seo-plan-card-pages > summary, .owner-workspace .seo-plan-pages > summary, .owner-workspace .seo-plan-duplicates > summary, .owner-workspace .seo-plan-agents > summary { min-height: 34px; align-content: center; cursor: pointer; color: #cbbdff; font-size: .8125rem; }
+.owner-workspace .seo-plan-folded > summary { font-weight: 500; color: #d5c8ff; }
+.owner-workspace .seo-plan-cards, .owner-workspace .seo-plan-items { display: grid; gap: 8px; margin: 6px 0 0; padding: 0; list-style: none; }
+.owner-workspace .seo-plan-card { display: grid; gap: 5px; padding: 14px 15px; border-radius: 14px; background: #12161f; box-shadow: inset 0 0 0 1px #ffffff0e; }
+.owner-workspace .seo-plan-card-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.owner-workspace .seo-plan-card-head h3 { margin: 0; font-size: .98rem; font-weight: 560; color: #f1f4f8; }
+.owner-workspace .seo-plan-chip { display: inline-flex; align-items: center; min-height: 22px; padding: 2px 8px; border-radius: 999px; background: #ffffff08; box-shadow: inset 0 0 0 1px #ffffff12; color: #b9c3d2; font: 0.6875rem/1.2 var(--mono); letter-spacing: .03em; }
+.owner-workspace .seo-plan-chip[data-tone="new"] { color: #aeeaf0; background: #70eef410; box-shadow: inset 0 0 0 1px #70eef433; }
+.owner-workspace .seo-plan-chip[data-tone="accepted"] { color: #8ee0b0; background: #8ee0b010; box-shadow: inset 0 0 0 1px #8ee0b033; }
+.owner-workspace .seo-plan-chip[data-tone="done"] { color: #8ee0b0; }
+.owner-workspace .seo-plan-chip[data-tone="closed"], .owner-workspace .seo-plan-chip[data-tone="warn"] { color: #f2c675; background: #f2c67510; box-shadow: inset 0 0 0 1px #f2c67533; }
+.owner-workspace .seo-plan-chip[data-tone="muted"] { color: #98a3b4; }
+.owner-workspace .seo-plan-subtitle { margin: 0; color: #a9b4c4; font-size: .8125rem; line-height: 1.45; }
+.owner-workspace .seo-plan-why { margin: 2px 0 0; color: #c3cad5; font-size: .8125rem; line-height: 1.45; }
+.owner-workspace .seo-plan-why span, .owner-workspace .seo-plan-todo span { color: #8f9aae; }
+.owner-workspace .seo-plan-empty { margin: 4px 0 0; color: #98a3b4; font-size: .8125rem; }
+.owner-workspace .seo-plan-step { margin-top: 4px; }
+.owner-workspace .seo-plan-step-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.owner-workspace .seo-plan-step-title { color: #e8edf4; font-size: .84rem; font-weight: 560; }
+.owner-workspace .seo-plan-todo { margin: 2px 0 0; color: #cfd6e1; font-size: .8125rem; line-height: 1.5; }
+.owner-workspace .seo-plan-item, .owner-workspace .seo-plan-opportunity { display: grid; gap: 4px; padding: 10px 11px; border-radius: 10px; background: #171c25; box-shadow: inset 0 0 0 1px #ffffff0a; }
+.owner-workspace .seo-plan-item-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.owner-workspace .seo-plan-target { color: #eef2f7; font-size: .8125rem; overflow-wrap: anywhere; }
+.owner-workspace .seo-plan-opp-title { color: #eef2f7; font-size: .875rem; font-weight: 540; }
+.owner-workspace .seo-plan-path { margin: 0; color: #8f9aae; font: .75rem/1.4 var(--mono); overflow-wrap: anywhere; }
+.owner-workspace .seo-plan-done { margin: 0; color: #cfd6e1; font-size: .8125rem; line-height: 1.45; }
+.owner-workspace .seo-plan-numbers, .owner-workspace .seo-plan-decided { margin: 0; color: #8f9aae; font-size: .75rem; line-height: 1.4; }
+.owner-workspace .seo-plan-pages ul { margin: 4px 0 0; padding: 0 0 0 16px; color: #b6bfcc; font: .72rem/1.5 var(--mono); }
+.owner-workspace .seo-plan-card-pages p { margin: 2px 0 0; color: #98a3b4; font: .72rem/1.5 var(--mono); overflow-wrap: anywhere; }
+.owner-workspace .seo-plan-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 4px; }
+.owner-workspace .seo-plan-actions > span { color: #8f9aae; font-size: .72rem; }
+.owner-workspace .seo-plan-actions .btn-small, .owner-workspace .seo-plan-actions .btn-quiet { min-height: 34px; }
+.owner-workspace .seo-plan-opps { margin-top: 8px; }
+.owner-workspace .seo-plan-opps-title { margin: 0; color: #cfd6e1; font-size: .78rem; font-weight: 560; }
+.owner-workspace .seo-plan-other-steps { margin-top: 6px; }
+.owner-workspace .seo-plan-other-steps-body { display: grid; gap: 8px; margin-top: 4px; }
+.owner-workspace .seo-plan-duplicates ul { margin: 4px 0 0; padding: 0 0 0 16px; color: #98a3b4; font-size: .75rem; }
+.owner-workspace .seo-plan-agents pre { max-height: 280px; overflow: auto; margin: 4px 0 0; padding: 8px; border-radius: 8px; background: #0b0f16; color: #aab4c4; font: .68rem/1.45 var(--mono); white-space: pre-wrap; word-break: break-all; }
+.owner-workspace .seo-plan .btn-quiet { justify-self: start; }
+@media (max-width: 760px) {
+  .owner-workspace .seo-plan { padding: 16px; }
+  .owner-workspace .seo-plan-card { padding: 12px; }
+}

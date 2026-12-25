@@ -3,12 +3,22 @@ import "./evidence-workspace.css";
 
 import { requireAccess } from "@/lib/auth";
 import { db } from "@/lib/db";
-import { CrawlSeoHttpError, CrawlSeoNotConfigured, listOpportunities, readBrief, type OpportunityList, type OpportunityRow } from "@/lib/crawlseo";
+import {
+  CrawlSeoHttpError,
+  CrawlSeoNotConfigured,
+  listOpportunities,
+  readBrief,
+  readPlanBoard,
+  type CrawlseoPlanBoard,
+  type OpportunityList,
+  type OpportunityRow,
+} from "@/lib/crawlseo";
 import { ideaKind } from "@/lib/plain";
 import { SEO_SORTS, type SeoSort, sortOpportunities } from "@/lib/priority";
 import { readBindings } from "@/lib/views";
 import { SeoPreview } from "@/components/seo-preview";
 import { SeoRow } from "@/components/seo-board";
+import { SeoPlanBoard } from "@/components/seo-plan-board";
 import { implementIdeaAction } from "../opportunities/implement-action";
 import { readCrawlseoRefs } from "@/lib/crawlseo-refs";
 
@@ -58,7 +68,15 @@ export default async function SeoPage({
   searchParams,
 }: {
   params: Promise<{ customerId: string }>;
-  searchParams: Promise<{ view?: string; tab?: string; kind?: string; cursor?: string; focus?: string; sort?: string }>;
+  searchParams: Promise<{
+    view?: string;
+    tab?: string;
+    kind?: string;
+    cursor?: string;
+    focus?: string;
+    sort?: string;
+    plan_notice?: string;
+  }>;
 }) {
   const { customerId } = await params;
   await requireAccess(customerId);
@@ -76,11 +94,13 @@ export default async function SeoPage({
   }
 
   const database = await db();
-  const [bindings, customer] = await Promise.all([
+  const [bindings, customer, refs, siteRows] = await Promise.all([
     readBindings(database, customerId),
     database.prepare("SELECT domain FROM customers WHERE id = ?1").bind(customerId).first<{ domain: string | null }>(),
+    readCrawlseoRefs(database, customerId),
+    database.prepare("SELECT id FROM sites WHERE customer_id = ?1 ORDER BY created_at DESC").bind(customerId).all<{ id: string }>(),
   ]);
-  const projectId = (await readCrawlseoRefs(database, customerId)).project ?? undefined;
+  const projectId = refs.project ?? undefined;
   const domain = customer?.domain?.replace(/^https?:\/\//, "").replace(/^www\./, "").replace(/\/$/, "");
 
   if (!projectId) {
@@ -96,6 +116,41 @@ export default async function SeoPage({
     );
   }
 
+  // CrawlSEO's plan board, for the site the rest of the account reads. The board is CrawlSEO's
+  // own order and wording; this page renders the answer and sends decisions back.
+  const siteRef = refs.site(siteRows.results?.[0]?.id ?? null);
+  let board: CrawlseoPlanBoard | null = null;
+  let planError: string | null = null;
+  if (siteRef) {
+    try {
+      board = (await readPlanBoard(siteRef)).board;
+    } catch (error) {
+      planError = error instanceof CrawlSeoNotConfigured ? "not configured" : error instanceof Error ? error.message : String(error);
+    }
+  }
+  const planNotice =
+    query.plan_notice === "refused"
+      ? "The decision could not be saved in CrawlSEO. Nothing changed here; try again."
+      : query.plan_notice === "no-site"
+        ? "No SEO site is connected for this account, so the decision was not sent."
+        : null;
+  const planSection = planError ? (
+    <section className="seo-plan" aria-labelledby="seo-plan-heading">
+      <h2 id="seo-plan-heading">Board</h2>
+      <p className="heads-up">
+        We couldn&apos;t load your plan board just now. Try again in a minute.{" "}
+        <span className="muted">({planError})</span>
+      </p>
+    </section>
+  ) : board ? (
+    <SeoPlanBoard customerId={customerId} board={board} notice={planNotice} />
+  ) : (
+    <section className="seo-plan" aria-labelledby="seo-plan-heading">
+      <h2 id="seo-plan-heading">Board</h2>
+      <p className="empty">No CrawlSEO site is connected for this account yet, so there is no plan to show.</p>
+    </section>
+  );
+
   const view: ViewId = VIEWS.find((entry) => entry.id === (query.view ?? LEGACY[query.tab ?? ""]))?.id ?? "open";
   const kind = typeof query.kind === "string" && query.kind ? query.kind : undefined;
   const sort: SeoSort = SEO_SORTS.find((entry) => entry.id === query.sort)?.id ?? "priority";
@@ -110,6 +165,7 @@ export default async function SeoPage({
         <header className="head">
           <h1>SEO</h1>
         </header>
+        {planSection}
         {refused ? (
           <p className="heads-up">
             Search recommendations are not connected for this site yet. CrawlSEO holds the project,
@@ -209,6 +265,8 @@ export default async function SeoPage({
           </details>
         </div>
       </header>
+
+      {planSection}
 
       <nav className="filters recos-filters" aria-label="Show">
         {VIEWS.map((entry) => (
