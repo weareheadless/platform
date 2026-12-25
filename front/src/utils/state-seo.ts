@@ -1,5 +1,5 @@
 /**
- * Shared indexability guard for interactive Atlas state URLs (Home, Explore, Map).
+ * Shared indexability guard for interactive state URLs, called from Base for every route.
  *
  * Selection, compare, filters and map camera live in query parameters; each is a transient
  * view of the same stateless page, so any recognised state parameter present makes the URL

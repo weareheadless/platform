@@ -10,6 +10,7 @@ import { resolveCode } from "../utils/code";
 import { linkableColumns, linkableItems } from "../kit/menu";
 import { SITE_CONFIG } from "../site/config";
 import PhotoCreditsLine from "../kit/PhotoCreditsLine.astro";
+import { stateRobots } from "../utils/state-seo";
 import { cssOf, shellOf } from "../designs";
 import baseCss from "../styles/base.css?raw";
 import tokensCss from "../styles/tokens.css?raw";
@@ -35,7 +36,10 @@ interface Props {
 	photoCredits?: { name: string; url?: string | null }[];
 }
 
-const { title, pageTitle, description, ogTitle, image, canonical, robots, lang = "en", alternates = [], content, photoCredits } = Astro.props;
+const { title, pageTitle, description, ogTitle, image, canonical, robots: pageRobots, lang = "en", alternates = [], content, photoCredits } = Astro.props;
+// Interactive state URLs are transient views of the stateless page: any recognised state
+// parameter present makes the URL noindex on every route, overriding the page default.
+const robots = stateRobots(Astro.url.searchParams) ?? pageRobots ?? undefined;
 const pageLocale = (Astro.locals as { locale?: string } | undefined)?.locale ?? (Astro.url.pathname === "/es" || Astro.url.pathname.startsWith("/es/") ? "es" : "en");
 const settingsResult = await getSiteSettingsWithCacheHint();
 if (Astro.cache?.enabled) Astro.cache.set(settingsResult.cacheHint);

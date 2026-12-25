@@ -2,7 +2,6 @@
 import Base from "../../../layouts/Base.astro";
 import { bundle, townsWithListings } from "../lib/data";
 import { alternatesFor, localeFor, unitsFor } from "../lib/request";
-import { stateRobots } from "../lib/state-seo";
 import { copy as copyFor } from "../lib/copy";
 import { buyAreaNote, convert, displayUsd, formatArea, formatDate, formatMoney, formatNumber, hundredKBuys, median, perAreaCurrency, perAreaLabel, perAreaValue, perSqm, fxOf, currencySplit } from "../lib/model";
 import { localeHrefFor } from "../../router";
@@ -108,12 +107,6 @@ if (cityPlate) {
 	}
 	view.payload.markerPoints = points;
 }
-const jsonLd = {
-	"@context": "https://schema.org",
-	"@type": "WebSite",
-	url: `${Astro.url.origin}${homeHref}`,
-	inLanguage: locale,
-};
 ---
 
 <Base
@@ -121,12 +114,7 @@ const jsonLd = {
 	description={t.home.lead}
 	lang={locale}
 	alternates={alternatesFor(Astro, locale)}
-	robots={stateRobots(params)}
 >
-	<Fragment slot="head">
-		<script type="application/ld+json" set:html={JSON.stringify(jsonLd)} />
-	</Fragment>
-
 	<style is:inline set:html={exploreCss} />
 	<div class="ca-home-world">
 		<ExploreDashboard

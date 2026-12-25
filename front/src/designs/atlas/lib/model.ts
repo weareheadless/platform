@@ -1221,6 +1221,19 @@ export function isPanorama(media: Media | null | undefined): boolean {
 	return [tagOf(media.role), tagOf(media.category)].some((tag) => Boolean(tag) && PANORAMA_TAG.test(tag));
 }
 
+/** A listing page is thin when it has no usable non-panorama cover, no price, or no coordinates.
+ * Thin pages stay reachable with an honest page, but are noindex and excluded from sitemaps. */
+export function isThinListing(listing: Listing): boolean {
+	return (
+		!listing.cover ||
+		!usableImage(listing.cover) ||
+		isPanorama(listing.cover) ||
+		listing.priceFrom === null ||
+		listing.lat === null ||
+		listing.lng === null
+	);
+}
+
 /**
  * The cover and the gallery as one strip: panoramas removed, and a photo that appears twice
  * (the pipeline often writes the cover again as the first gallery row) kept once, cover first.

@@ -21,6 +21,7 @@ import {
 	formatNumber,
 	listingPerArea,
 	listingPhotos,
+	isThinListing,
 	perAreaCurrency,
 	perAreaLabel,
 	perAreaValue,
@@ -238,9 +239,11 @@ const aroundRows = poiRows.length ? poiRows : fallbackRows;
 const poiAttribution = item.pois?.attribution ?? (aroundRows.length ? t.towns.attribution : null);
 
 const listingHref = localeHrefFor(Astro, `/listings/${currentSlug}`, locale);
+const robots = isThinListing(item) ? "noindex" : undefined;
 const alternates = alternatesFor(Astro, locale, {
 	pathFor: (code) => localeHrefFor(Astro, `/listings/${slugForLocale(code)}`, code),
 });
+const listingDescription = proseText ?? `${item.title}, ${item.town} — ${item.types.map((value) => propertyTypeLabel(value, locale)).join(", ")}`;
 const jsonLd: Record<string, unknown> = {
 	"@context": "https://schema.org",
 	"@type": "Product",
@@ -248,9 +251,9 @@ const jsonLd: Record<string, unknown> = {
 	url: `${Astro.url.origin}${listingHref}`,
 	inLanguage: locale,
 	address: { "@type": "PostalAddress", addressLocality: item.town, addressCountry: "MX" },
+	description: listingDescription,
 };
 if (item.cover?.meta?.storageKey) jsonLd.image = [`${Astro.url.origin}/_emdash/api/media/file/${item.cover.meta.storageKey}`];
-if (proseText) jsonLd.description = proseText;
 // No fabricated Offer/availability: the published catalogue carries price observations and
 // freshness states, not an availability-for-sale contract, so JSON-LD stays Product facts only.
 ---
@@ -258,10 +261,11 @@ if (proseText) jsonLd.description = proseText;
 <Base
 	title={item.title}
 	pageTitle={item.title}
-	description={proseText ?? `${item.title}, ${item.town} — ${item.types.map((value) => propertyTypeLabel(value, locale)).join(", ")}`}
+	description={listingDescription}
 	lang={locale}
 	canonical={`${Astro.url.origin}${listingHref}`}
 	alternates={alternates}
+	robots={robots}
 >
 	<Fragment slot="head">
 		<script type="application/ld+json" set:html={JSON.stringify(jsonLd)} />

@@ -9,7 +9,6 @@
 import Base from "../../../layouts/Base.astro";
 import { bundle, townsWithListings } from "../lib/data";
 import { alternatesFor, localeFor, unitsFor } from "../lib/request";
-import { stateRobots } from "../lib/state-seo";
 import { copy as copyFor, locationPrecisionNote } from "../lib/copy";
 import { formatDate, formatMoney, formatNumber, fxOf, mapPoints, perAreaCurrency, perAreaValue, perSqm } from "../lib/model";
 import { localeHrefFor } from "../../router";
@@ -79,7 +78,7 @@ const stillPin = selected && selected.lng !== null && selected.lat !== null ? { 
 	description={t.explorer.coastNote}
 	lang={locale}
 	alternates={alternatesFor(Astro, locale)}
-	robots={stateRobots(Astro.url.searchParams)}
+	robots="noindex"
 >
 	<div class:list={["ca-explorer", { "is-touring": false }]} data-explorer data-city={city?.slug ?? ""} data-dev={selected?.slug ?? ""}>
 		<AtlasMap

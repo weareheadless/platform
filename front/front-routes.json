@@ -5,8 +5,6 @@
 		{ "path": "/es", "alternates": { "en": "/", "es": "/es", "x-default": "/" } },
 		{ "path": "/explore", "alternates": { "en": "/explore", "es": "/es/explore", "x-default": "/explore" } },
 		{ "path": "/es/explore", "alternates": { "en": "/explore", "es": "/es/explore", "x-default": "/explore" } },
-		{ "path": "/map", "alternates": { "en": "/map", "es": "/es/map", "x-default": "/map" } },
-		{ "path": "/es/map", "alternates": { "en": "/map", "es": "/es/map", "x-default": "/map" } },
 		{ "path": "/listings", "alternates": { "en": "/listings", "es": "/es/listings", "x-default": "/listings" } },
 		{ "path": "/es/listings", "alternates": { "en": "/listings", "es": "/es/listings", "x-default": "/listings" } },
 		{ "path": "/towns", "alternates": { "en": "/towns", "es": "/es/towns", "x-default": "/towns" } },
@@ -17,7 +15,7 @@
 		{ "path": "/es/method", "alternates": { "en": "/method", "es": "/es/method", "x-default": "/method" } }
 	],
 	"collections": {
-		"listings": { "en": "/listings/{slug}", "es": "/listings/{slug}", "require": ["cover"] },
+		"listings": { "en": "/listings/{slug}", "es": "/listings/{slug}", "require": ["cover", "price_from", "lat", "lng"] },
 		"places": { "en": "/towns/{slug}", "es": "/towns/{slug}" }
 	}
 }
