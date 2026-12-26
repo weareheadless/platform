@@ -85,11 +85,15 @@ export type MonitoringRow = {
   latestFailure: MonitoringFailure | null;
   freshness: MonitoringFreshness;
   provisioning: MonitoringProvisioningStep[];
+  sitesDown: { siteId: string; url: string; since: string; status: number | null; error: string | null; checkedAt: string }[];
+  leadsGaveUp14d: number;
+  latestLeadGaveUp: { siteId: string; ability: string; error: string | null; at: string } | null;
 };
 
 export type AgencyMonitoring = {
   collectorLastAt: string | null;
   analyticsLastAt: string | null;
+  uptimeLastAt: string | null;
   /** The daily reconciler's last summary line (lib/reconciler.ts). */
   reconciler: { at: string; summary: string } | null;
   rows: MonitoringRow[];
@@ -124,6 +128,9 @@ export async function readAgencyMonitoring(
     bindingRows,
     provisioningRows,
     lastCollected,
+    uptimeRows,
+    leadRows,
+    uptimeLast,
   ] = await Promise.all([
     all<{
       id: string;
@@ -310,6 +317,25 @@ export async function readAgencyMonitoring(
       ),
     ),
     database.prepare("SELECT MAX(observed_at) AS at FROM runs").first<{ at: string | null }>(),
+    all<{ customerId: string; siteId: string; url: string; since: string; status: number | null; error: string | null; checkedAt: string }>(
+      database.prepare(
+        `SELECT c.id AS customerId, s.id AS siteId, u.url, u.down_since AS since,
+                u.status, u.error, u.checked_at AS checkedAt
+           FROM customers c JOIN sites s ON s.customer_id=c.id JOIN site_uptime u ON u.site_id=s.id
+          WHERE c.status != 'retired' AND s.status='ready' AND u.failures >= 2
+          ORDER BY u.down_since`,
+      ),
+    ),
+    all<{ customerId: string; siteId: string; ability: string; error: string | null; at: string; count: number; latest: number }>(
+      database.prepare(
+        `SELECT c.id AS customerId, s.id AS siteId, h.ability, h.error, h.updated_at AS at,
+                COUNT(*) OVER (PARTITION BY c.id) AS count,
+                ROW_NUMBER() OVER (PARTITION BY c.id ORDER BY h.updated_at DESC, h.id DESC) AS latest
+           FROM customers c JOIN sites s ON s.customer_id=c.id JOIN hub_runs h ON h.site_id=s.id
+          WHERE c.status != 'retired' AND h.status='failed' AND h.attempts >= 3 AND h.updated_at >= ?1`,
+      ).bind(cutoff),
+    ),
+    database.prepare("SELECT MAX(checked_at) AS at FROM site_uptime").first<{ at: string | null }>(),
   ]);
 
   const marketByCustomer = new Map<string, MonitoringMarketResearch>();
@@ -411,12 +437,19 @@ export async function readAgencyMonitoring(
         analytics,
       },
       provisioning: provisioningByCustomer.get(customer.id) ?? [],
+      sitesDown: uptimeRows.filter((site) => site.customerId === customer.id).map(({ customerId: _id, ...site }) => site),
+      leadsGaveUp14d: leadRows.find((lead) => lead.customerId === customer.id)?.count ?? 0,
+      latestLeadGaveUp: (() => {
+        const lead = leadRows.find((item) => item.customerId === customer.id && item.latest === 1);
+        return lead ? { siteId: lead.siteId, ability: lead.ability, error: lead.error, at: lead.at } : null;
+      })(),
     };
   });
 
   return {
     collectorLastAt: lastCollected?.at ?? null,
     analyticsLastAt,
+    uptimeLastAt: uptimeLast?.at ?? null,
     reconciler: await readReconcileSummary(database),
     rows,
   };

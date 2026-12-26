@@ -75,6 +75,7 @@ export async function deleteSiteForCustomer(database: D1Database, customerId: st
     database.prepare("DELETE FROM photo_downloads WHERE site_id = ?1").bind(siteId),
     database.prepare("DELETE FROM feed_stories WHERE site_id = ?1").bind(siteId),
     database.prepare("DELETE FROM hub_runs WHERE site_id = ?1").bind(siteId),
+    database.prepare("DELETE FROM site_uptime WHERE site_id = ?1").bind(siteId),
     database.prepare("DELETE FROM hub_sweep WHERE site_id = ?1").bind(siteId),
     database.prepare("DELETE FROM research_ratings WHERE site_id = ?1").bind(siteId),
     database.prepare("DELETE FROM site_domains_bought WHERE site_id = ?1").bind(siteId),

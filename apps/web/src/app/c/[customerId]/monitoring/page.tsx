@@ -143,6 +143,31 @@ function FailuresCell({ row }: { row: MonitoringRow }) {
   );
 }
 
+function SitesAndLeadsCell({ row, uptimeLastAt }: { row: MonitoringRow; uptimeLastAt: string | null }) {
+  return (
+    <>
+      {row.sitesDown.length ? row.sitesDown.map((site) => (
+        <div key={site.siteId} className="ops-status" data-status="failed">
+          <div>{site.url}</div>
+          <small>down since {shortTime(site.since)} ({timeAgo(site.since)})</small>
+          <small>{site.status !== null ? `HTTP ${site.status}` : site.error}</small>
+        </div>
+      )) : <div className="ops-muted">{uptimeLastAt ? "All sites up" : "Uptime not checked yet"}</div>}
+      {row.leadsGaveUp14d > 0 && row.latestLeadGaveUp ? (
+        <>
+          <div>{row.leadsGaveUp14d} lead deliveries gave up / 14 d</div>
+          <small>
+            {row.latestLeadGaveUp.ability === "mail.deliver" ? "owner email" :
+              row.latestLeadGaveUp.ability === "mail.deliver:ack" ? "visitor confirmation" : row.latestLeadGaveUp.ability}
+            {" · "}{row.latestLeadGaveUp.siteId}
+            {row.latestLeadGaveUp.error ? ` · ${row.latestLeadGaveUp.error}` : ""}
+          </small>
+        </>
+      ) : null}
+    </>
+  );
+}
+
 function ProvisioningCell({ row }: { row: MonitoringRow }) {
   const base = `/c/${row.customerId}`;
   if (!row.provisioning.length) return <div className="ops-muted">No provisioning steps recorded</div>;
@@ -226,6 +251,9 @@ export default async function MonitoringPage({ params }: { params: Promise<{ cus
   const analytics = monitoring.analyticsLastAt
     ? `${shortTime(monitoring.analyticsLastAt)} (${timeAgo(monitoring.analyticsLastAt)})`
     : "No cached reads";
+  const uptime = monitoring.uptimeLastAt
+    ? `${shortTime(monitoring.uptimeLastAt)} (${timeAgo(monitoring.uptimeLastAt)})`
+    : "not checked yet";
 
   return (
     <div className="ops-workspace">
@@ -234,7 +262,7 @@ export default async function MonitoringPage({ params }: { params: Promise<{ cus
           <p className="ops-kicker">OPERATOR / ALL CUSTOMERS</p>
           <h1>Agency monitoring</h1>
           <p className="ops-muted">
-            Read from D1 records only · Collector last recorded {collector} · Analytics cache last read {analytics}
+            Read from D1 records only · Collector last recorded {collector} · Analytics cache last read {analytics} · Uptime last checked {uptime}
           </p>
           <p className="ops-muted">
             Reconciler {monitoring.reconciler ? `${shortTime(monitoring.reconciler.at)}: ${monitoring.reconciler.summary}` : "has not run yet"}
@@ -265,6 +293,7 @@ export default async function MonitoringPage({ params }: { params: Promise<{ cus
                     <th>Market research</th>
                     <th>Content jobs</th>
                     <th>Operational failures</th>
+                    <th>Sites and leads</th>
                     <th>Freshness</th>
                     <th>Provisioning</th>
                     <th>Detail</th>
@@ -280,6 +309,7 @@ export default async function MonitoringPage({ params }: { params: Promise<{ cus
                       <td><MarketResearchCell row={row} /></td>
                       <td><ContentJobsCell row={row} /></td>
                       <td><FailuresCell row={row} /></td>
+                      <td><SitesAndLeadsCell row={row} uptimeLastAt={monitoring.uptimeLastAt} /></td>
                       <td><FreshnessCell row={row} /></td>
                       <td><ProvisioningCell row={row} /></td>
                       <td><DetailLinks customerId={row.customerId} /></td>
@@ -302,6 +332,8 @@ export default async function MonitoringPage({ params }: { params: Promise<{ cus
                   <div><ContentJobsCell row={row} /></div>
                   <p className="ops-run-customer"><b>Operational failures</b></p>
                   <div><FailuresCell row={row} /></div>
+                  <p className="ops-run-customer"><b>Sites and leads</b></p>
+                  <div><SitesAndLeadsCell row={row} uptimeLastAt={monitoring.uptimeLastAt} /></div>
                   <p className="ops-run-customer"><b>Provisioning</b></p>
                   <div><ProvisioningCell row={row} /></div>
                   <p className="ops-run-customer"><b>Freshness</b></p>

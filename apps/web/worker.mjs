@@ -87,6 +87,7 @@ const worker = {
         { setting, requireSetting },
         { runReconciler },
         { sweepHubDeliveries },
+        { checkSites },
       ] = await Promise.all([
         import("./src/lib/content-jobs.ts"),
         import("./src/lib/db.ts"),
@@ -102,9 +103,18 @@ const worker = {
         import("./src/lib/env.ts"),
         import("./src/lib/reconciler.ts"),
         import("./src/lib/hub/sweep.ts"),
+        import("./src/lib/uptime.ts"),
       ]);
       const database = await db();
       const now = Date.now();
+      try {
+        if (new Date(controller.scheduledTime).getUTCMinutes() % 5 === 0) {
+          const uptime = await checkSites(database, { fetch });
+          if (uptime.down > 0) console.log("[uptime] sweep", uptime);
+        }
+      } catch (error) {
+        console.error("[uptime] sweep failed", error);
+      }
       try {
         const hub = await sweepHubDeliveries(database, now);
         if (hub.retried > 0 || hub.checked > 0 || hub.stale > 0 || hub.missing > 0) console.log("[hub-sweep]", hub);

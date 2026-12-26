@@ -717,6 +717,7 @@ describe("deleteCustomer", () => {
       "photo_downloads",
       "feed_stories",
       "hub_runs",
+      "site_uptime",
       "research_ratings",
       "site_domains_bought",
       "subscriptions",
