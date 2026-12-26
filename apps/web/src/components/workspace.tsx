@@ -237,8 +237,8 @@ export async function Workspace({
   const revision = review?.kind === "code" ? review.proposal.revision : null;
   const previewNote = stateNote(revision);
   /* The design window is the site's own dev server on its working copy, served from the site's
-     own working host so root-relative assets resolve on that host with no rewriting. A held review
-     is shown on its own host, one click away. */
+     own working host so root-relative assets resolve on that host with no rewriting. A staged held
+     code review takes over this frame on its own host. */
   const tenantId = agent?.workspaceId ?? site.id;
   /* Only a current, ready, staged code review is eligible for its isolated review host. */
   let stagedReview: { heldIdentity: string; sha: string; tree: string } | null =

@@ -17,11 +17,7 @@ const state = vi.hoisted(() => ({
   database: null as unknown as import("@/lib/d1").D1Database,
   sqlite: null as unknown as Database.Database,
   pressed: [] as { name: string; args: unknown[] }[],
-  builds: [] as {
-    siteId: string;
-    staged: { sha?: string | null; tree?: string | null };
-    retry: boolean;
-  }[],
+  builds: [] as { siteId: string; staged: { sha?: string | null; tree?: string | null }; retry: boolean }[],
   failReviewHost: false,
   workingHosts: 0,
 }));
@@ -31,8 +27,7 @@ vi.mock("@/lib/db", async (importOriginal) => ({
   db: async () => state.database,
 }));
 vi.mock("@/components/refresh-while", () => ({
-  RefreshWhile: ({ ms }: { ms?: number }) =>
-    React.createElement("span", { "data-refresh-while": String(ms ?? "") }),
+  RefreshWhile: ({ ms }: { ms?: number }) => React.createElement("span", { "data-refresh-while": String(ms ?? "") }),
 }));
 vi.mock("@/components/webmaster-chat", () => ({
   isWorking: () => false,
@@ -64,12 +59,8 @@ vi.mock("@/app/c/[customerId]/opportunities/site-actions", () => ({
   searchDomainAction: async () => undefined,
   subscribeAction: async () => undefined,
 }));
-vi.mock("@/app/c/[customerId]/site/[siteId]/history/actions", () => ({
-  undoHistoryAction: async () => undefined,
-}));
-vi.mock("@/lib/sandbox-actions", () => ({
-  preparePreviewAction: async () => undefined,
-}));
+vi.mock("@/app/c/[customerId]/site/[siteId]/history/actions", () => ({ undoHistoryAction: async () => undefined }));
+vi.mock("@/lib/sandbox-actions", () => ({ preparePreviewAction: async () => undefined }));
 vi.mock("@/lib/site-agent-api", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/site-agent-api")>()),
   startReviewBuild: async (
@@ -97,6 +88,7 @@ vi.mock("@/lib/review-host", () => ({
 
 const { seedTenant, testDatabase } = await import("./fixtures/fake-d1");
 
+
 function world() {
   const { database, sqlite } = testDatabase();
   seedTenant(sqlite, "tenant-a");
@@ -105,27 +97,18 @@ function world() {
     ["site-a2", "https://a2.example.com"],
   ] as const) {
     sqlite
-      .prepare(
-        "INSERT INTO sites (id, customer_id, url, status, provider) VALUES (?, 'tenant-a', ?, 'ready', 'emdash')",
-      )
+      .prepare("INSERT INTO sites (id, customer_id, url, status, provider) VALUES (?, 'tenant-a', ?, 'ready', 'emdash')")
       .run(id, url);
   }
   sqlite
-    .prepare(
-      "INSERT INTO sites (id, customer_id, url, status, provider, code_repo) VALUES ('site-h', 'tenant-a', 'https://h.example.com', 'ready', 'emdash', 'owner/site')",
-    )
+    .prepare("INSERT INTO sites (id, customer_id, url, status, provider, code_repo) VALUES ('site-h', 'tenant-a', 'https://h.example.com', 'ready', 'emdash', 'owner/site')")
     .run();
   state.database = database;
   state.sqlite = sqlite;
   return { database, sqlite };
 }
 
-async function proposal(
-  database: import("@/lib/d1").D1Database,
-  siteId: string,
-  at: string,
-  identity: string,
-) {
+async function proposal(database: import("@/lib/d1").D1Database, siteId: string, at: string, identity: string) {
   const { createProposal } = await import("@/lib/code-proposals");
   const created = await createProposal(database, {
     site_id: siteId,
@@ -134,36 +117,17 @@ async function proposal(
     branch: "",
     url: "",
     pull_request: false,
-    files: [
-      {
-        path: "src/Header.astro",
-        find: "",
-        replace: "- gap: 14px;\n+ gap: 12px;",
-      },
-    ],
+    files: [{ path: "src/Header.astro", find: "", replace: "- gap: 14px;\n+ gap: 12px;" }],
     preview: { html: [] },
-    revision: {
-      identity,
-      state: "prepared",
-      baseCommit: "db6e951",
-      manifest: [],
-      manifestTotal: 0,
-      error: null,
-      preparedAt: null,
-    },
+    revision: { identity, state: "prepared", baseCommit: "db6e951", manifest: [], manifestTotal: 0, error: null, preparedAt: null },
     author: "owner",
   });
-  state.sqlite
-    .prepare("UPDATE code_proposals SET created_at = ? WHERE id = ?")
-    .run(at, created.id);
+  state.sqlite.prepare("UPDATE code_proposals SET created_at = ? WHERE id = ?").run(at, created.id);
   return created;
 }
 
 /** Render the real workspace for one site, as the edit page does. */
-async function render(
-  siteId: string,
-  extra: { refused?: string | null } = {},
-): Promise<string> {
+async function render(siteId: string, extra: { refused?: string | null } = {}): Promise<string> {
   const { Workspace } = await import("@/components/workspace");
   const { readSiteForCustomer } = await import("@/lib/sites");
   const site = (await readSiteForCustomer(state.database, "tenant-a", siteId))!;
@@ -180,17 +144,7 @@ async function render(
 
 function release(
   sqlite: Database.Database,
-  input: {
-    id: string;
-    siteId?: string;
-    repo: string;
-    sha: string;
-    at: string;
-    state?: string;
-    kind?: string;
-    restores?: string | null;
-    source?: string;
-  },
+  input: { id: string; siteId?: string; repo: string; sha: string; at: string; state?: string; kind?: string; restores?: string | null; source?: string },
 ): void {
   sqlite
     .prepare(
@@ -212,23 +166,13 @@ function release(
 
 /** Any review frame the workspace itself would embed; it must be none now the window is live. */
 function framed(markup: string): string[] {
-  return [
-    ...new Set(
-      [...markup.matchAll(/\/preview\/([^/?&"]+)\/frame/g)].map(
-        (match) => match[1]!,
-      ),
-    ),
-  ];
+  return [...new Set([...markup.matchAll(/\/preview\/([^/?&"]+)\/frame/g)].map((match) => match[1]!))];
 }
 
 function previewUrls(markup: string): { frame: string; open: string } {
   const unescape = (value: string) => value.replace(/&amp;/g, "&");
-  const frame = unescape(
-    markup.match(/<iframe[^>]*\ssrc="([^"]+)"/)?.[1] ?? "",
-  );
-  const open = unescape(
-    markup.match(/href="([^"]*)"[^>]*>Open preview/)?.[1] ?? "",
-  );
+  const frame = unescape(markup.match(/<iframe[^>]*\ssrc="([^"]+)"/)?.[1] ?? "");
+  const open = unescape(markup.match(/href="([^"]*)"[^>]*>Open preview/)?.[1] ?? "");
   return { frame, open };
 }
 
@@ -236,11 +180,9 @@ function previewUrls(markup: string): { frame: string; open: string } {
 function reviewLinks(markup: string): string[] {
   return [
     ...new Set(
-      [
-        ...markup.matchAll(
-          /href="[^"]*\/preview\/([^/?&"#]+)(?:\?[^"]*)?"[^>]*>Open preview/g,
-        ),
-      ].map((match) => match[1]!),
+      [...markup.matchAll(/href="[^"]*\/preview\/([^/?&"#]+)(?:\?[^"]*)?"[^>]*>Open preview/g)].map(
+        (match) => match[1]!,
+      ),
     ),
   ];
 }
@@ -264,18 +206,8 @@ afterEach(() => {
 describe("the workspace's one review", () => {
   it("shows each site only its own change under the same customer", async () => {
     const { database } = world();
-    const first = await proposal(
-      database,
-      "site-a",
-      "2026-12-01T10:00:00Z",
-      "rev-aaaabbbbccccdddd",
-    );
-    const second = await proposal(
-      database,
-      "site-a2",
-      "2026-12-01T11:00:00Z",
-      "rev-eeeeffff00001111",
-    );
+    const first = await proposal(database, "site-a", "2026-12-01T10:00:00Z", "rev-aaaabbbbccccdddd");
+    const second = await proposal(database, "site-a2", "2026-12-01T11:00:00Z", "rev-eeeeffff00001111");
 
     const a = await render("site-a");
     expect(framed(a)).toEqual([]);
@@ -292,18 +224,8 @@ describe("the workspace's one review", () => {
 
   it("draws the newest source revision as the frame and the stage", async () => {
     const { database } = world();
-    const older = await proposal(
-      database,
-      "site-a",
-      "2026-12-01T10:00:00Z",
-      "rev-0000111122223333",
-    );
-    const source = await proposal(
-      database,
-      "site-a",
-      "2026-12-01T11:00:00Z",
-      "rev-aaaabbbbccccdddd",
-    );
+    const older = await proposal(database, "site-a", "2026-12-01T10:00:00Z", "rev-0000111122223333");
+    const source = await proposal(database, "site-a", "2026-12-01T11:00:00Z", "rev-aaaabbbbccccdddd");
 
     const html = await render("site-a");
     expect(framed(html)).toEqual([]);
@@ -317,12 +239,7 @@ describe("the workspace's one review", () => {
   it("never carries a content digest in the iframe URL and never restores content", async () => {
     const { database, sqlite } = world();
     const identity = "rev-abc1234567890a";
-    const source = await proposal(
-      database,
-      "site-a",
-      "2026-12-01T11:00:00Z",
-      identity,
-    );
+    const source = await proposal(database, "site-a", "2026-12-01T11:00:00Z", identity);
     const digest = "e".repeat(64);
     sqlite
       .prepare(
@@ -330,23 +247,10 @@ describe("the workspace's one review", () => {
            content_contract, content_digest, content_text, created_at, frozen_at)
          VALUES ('review-1', 'site-a', 'tenant-a', 'ready', 'A source change', ?, ?, 'content-v1', ?, ?, '2026-12-01T11:00:01Z', '2026-12-01T11:00:01Z')`,
       )
-      .run(
-        source.id,
-        JSON.stringify({ identity }),
-        digest,
-        JSON.stringify({ settings: {}, menus: {}, entries: {} }),
-      );
+      .run(source.id, JSON.stringify({ identity }), digest, JSON.stringify({ settings: {}, menus: {}, entries: {} }));
     sqlite
-      .prepare(
-        "INSERT INTO site_agents (site_id, base_url, token, conversation_id, created_at, updated_at) VALUES (?, ?, ?, NULL, ?, ?)",
-      )
-      .run(
-        "site-a",
-        "https://workspace.test/v1/workspace",
-        "ws-token",
-        "2026-12-10T00:00:00Z",
-        "2026-12-10T00:00:00Z",
-      );
+      .prepare("INSERT INTO site_agents (site_id, base_url, token, conversation_id, created_at, updated_at) VALUES (?, ?, ?, NULL, ?, ?)")
+      .run("site-a", "https://workspace.test/v1/workspace", "ws-token", "2026-12-10T00:00:00Z", "2026-12-10T00:00:00Z");
     const calls: string[] = [];
     vi.stubGlobal("fetch", async (input: RequestInfo | URL) => {
       calls.push(String(input));
@@ -366,55 +270,27 @@ describe("the workspace's one review", () => {
 
   it("offers rollback only for a verified container release from the site's own repository", async () => {
     const { sqlite } = world();
-    release(sqlite, {
-      id: "rel-live",
-      repo: "owner/site",
-      sha: "1".repeat(40),
-      at: "2026-12-10T15:00:00Z",
-    });
-    release(sqlite, {
-      id: "rel-old",
-      repo: "owner/site",
-      sha: "2".repeat(40),
-      at: "2026-12-09T10:00:00Z",
-    });
+    release(sqlite, { id: "rel-live", repo: "owner/site", sha: "1".repeat(40), at: "2026-12-10T15:00:00Z" });
+    release(sqlite, { id: "rel-old", repo: "owner/site", sha: "2".repeat(40), at: "2026-12-09T10:00:00Z" });
     expect(await render("site-h")).toContain("Roll back");
 
     // A legacy workflow row is not a platform rollback target.
-    sqlite
-      .prepare(
-        "UPDATE site_releases SET source = 'legacy' WHERE id = 'rel-old'",
-      )
-      .run();
+    sqlite.prepare("UPDATE site_releases SET source = 'legacy' WHERE id = 'rel-old'").run();
     expect(await render("site-h")).not.toContain("Roll back");
   });
 
   it("offers one retry press for a failed retryable publish operation", async () => {
     const { database, sqlite } = world();
     const identity = "rev-aaaabbbbccccdddd";
-    const source = await proposal(
-      database,
-      "site-a",
-      "2026-12-14T11:50:00Z",
-      identity,
-    );
+    const source = await proposal(database, "site-a", "2026-12-14T11:50:00Z", identity);
     const { recordReview } = await import("@/lib/site-reviews");
-    const review = await recordReview(
-      database,
-      {
-        id: "site-a",
-        customer_id: "tenant-a",
-        provider: "emdash",
-        code_repo: "owner/site",
-      } as never,
-      {
-        message: source.message,
-        proposalId: source.id,
-        identity,
-        baseCommit: "db6e951",
-        author: "owner",
-      },
-    );
+    const review = await recordReview(database, { id: "site-a", customer_id: "tenant-a", provider: "emdash", code_repo: "owner/site" } as never, {
+      message: source.message,
+      proposalId: source.id,
+      identity,
+      baseCommit: "db6e951",
+      author: "owner",
+    });
     sqlite
       .prepare(
         "INSERT INTO publish_operations (id, site_id, customer_id, kind, proposal_id, review_id, status, steps_json, error, requested_by, created_at, finished_at) VALUES ('op-failed', 'site-a', 'tenant-a', 'publish', ?, ?, 'failed', ?, 'the front upload was refused', 'owner', '2026-12-14T11:55:00Z', '2026-12-14T11:56:00Z')",
@@ -423,113 +299,59 @@ describe("the workspace's one review", () => {
         source.id,
         review.id,
         JSON.stringify([
-          {
-            name: "upload",
-            status: "failed",
-            attempt: 1,
-            detail: "the front upload was refused",
-            outcome: null,
-            retryable: true,
-            updatedAt: null,
-          },
+          { name: "upload", status: "failed", attempt: 1, detail: "the front upload was refused", outcome: null, retryable: true, updatedAt: null },
         ]),
       );
-    sqlite
-      .prepare("UPDATE site_reviews SET status = 'failed' WHERE id = ?")
-      .run(review.id);
+    sqlite.prepare("UPDATE site_reviews SET status = 'failed' WHERE id = ?").run(review.id);
 
     const html = await render("site-a");
 
     expect(html.match(/Try publishing again/g)).toHaveLength(1);
     expect(html).toContain("the front upload was refused");
-    expect(state.pressed).toContainEqual({
-      name: "retry",
-      args: ["tenant-a", "site-a", source.id, review.id],
-    });
+    expect(state.pressed).toContainEqual({ name: "retry", args: ["tenant-a", "site-a", source.id, review.id] });
   });
 
   it("hides rollback while another publish operation is active and shows a refusal honestly", async () => {
     const { sqlite } = world();
-    release(sqlite, {
-      id: "rel-live",
-      repo: "owner/site",
-      sha: "1".repeat(40),
-      at: "2026-12-10T15:00:00Z",
-    });
-    release(sqlite, {
-      id: "rel-old",
-      repo: "owner/site",
-      sha: "2".repeat(40),
-      at: "2026-12-09T10:00:00Z",
-    });
+    release(sqlite, { id: "rel-live", repo: "owner/site", sha: "1".repeat(40), at: "2026-12-10T15:00:00Z" });
+    release(sqlite, { id: "rel-old", repo: "owner/site", sha: "2".repeat(40), at: "2026-12-09T10:00:00Z" });
     sqlite
-      .prepare(
-        "INSERT INTO publish_operations (id, site_id, customer_id, status, steps_json, requested_by, created_at) VALUES ('op-1', 'site-h', 'tenant-a', 'running', '[]', 'owner', '2026-12-14T00:00:00Z')",
-      )
+      .prepare("INSERT INTO publish_operations (id, site_id, customer_id, status, steps_json, requested_by, created_at) VALUES ('op-1', 'site-h', 'tenant-a', 'running', '[]', 'owner', '2026-12-14T00:00:00Z')")
       .run();
 
     expect(await render("site-h")).not.toContain("Roll back");
-    expect(
-      await render("site-h", {
-        refused: "A rollback is already running for this site.",
-      }),
-    ).toContain("A rollback is already running for this site.");
+    expect(await render("site-h", { refused: "A rollback is already running for this site." })).toContain(
+      "A rollback is already running for this site.",
+    );
   });
 
   it("binds the toolbar stage press to the current ready review", async () => {
     const { database, sqlite } = world();
     const identity = "rev-aaaabbbbccccdddd";
-    const source = await proposal(
-      database,
-      "site-h",
-      "2026-12-01T11:00:00Z",
-      identity,
-    );
+    const source = await proposal(database, "site-h", "2026-12-01T11:00:00Z", identity);
     const { recordReview } = await import("@/lib/site-reviews");
-    const review = await recordReview(
-      database,
-      {
-        id: "site-h",
-        customer_id: "tenant-a",
-        provider: "emdash",
-        code_repo: "owner/site",
-      } as never,
-      {
-        message: source.message,
-        proposalId: source.id,
-        identity,
-        baseCommit: "db6e951",
-        author: "owner",
-      },
-    );
+    const review = await recordReview(database, { id: "site-h", customer_id: "tenant-a", provider: "emdash", code_repo: "owner/site" } as never, {
+      message: source.message,
+      proposalId: source.id,
+      identity,
+      baseCommit: "db6e951",
+      author: "owner",
+    });
     sqlite
-      .prepare(
-        "INSERT INTO site_agents (site_id, base_url, token, conversation_id, created_at, updated_at) VALUES ('site-h', 'https://workspace.test/v1/workspace', 'ws-token', NULL, '2026-12-10T00:00:00Z', '2026-12-10T00:00:00Z')",
-      )
+      .prepare("INSERT INTO site_agents (site_id, base_url, token, conversation_id, created_at, updated_at) VALUES ('site-h', 'https://workspace.test/v1/workspace', 'ws-token', NULL, '2026-12-10T00:00:00Z', '2026-12-10T00:00:00Z')")
       .run();
-    vi.stubGlobal(
-      "fetch",
-      async () => new Response("Not found", { status: 404 }),
-    );
+    vi.stubGlobal("fetch", async () => new Response("Not found", { status: 404 }));
 
     const html = await render("site-h");
 
     expect(html).toContain("Stage aaaabbbb");
-    expect(state.pressed).toContainEqual({
-      name: "stage",
-      args: ["tenant-a", "site-h", source.id, review.id],
-    });
+    expect(state.pressed).toContainEqual({ name: "stage", args: ["tenant-a", "site-h", source.id, review.id] });
   });
 
   it("binds the toolbar publish press to the current ready review", async () => {
     const { database, sqlite } = world();
     const identity = "rev-aaaabbbbccccdddd";
-    const source = await proposal(
-      database,
-      "site-h",
-      "2026-12-01T11:00:00Z",
-      identity,
-    );
+    const source = await proposal(database, "site-h", "2026-12-01T11:00:00Z", identity);
     const { markStaged } = await import("@/lib/code-proposals");
     await markStaged(database, source.id, {
       branch: `change/${identity}`,
@@ -538,68 +360,39 @@ describe("the workspace's one review", () => {
       tree: "b".repeat(40),
     });
     const { recordReview } = await import("@/lib/site-reviews");
-    const review = await recordReview(
-      database,
-      {
-        id: "site-h",
-        customer_id: "tenant-a",
-        provider: "emdash",
-        code_repo: "owner/site",
-      } as never,
-      {
-        message: source.message,
-        proposalId: source.id,
-        identity,
-        baseCommit: "db6e951",
-        tree: "b".repeat(40),
-        author: "owner",
-      },
-    );
+    const review = await recordReview(database, { id: "site-h", customer_id: "tenant-a", provider: "emdash", code_repo: "owner/site" } as never, {
+      message: source.message,
+      proposalId: source.id,
+      identity,
+      baseCommit: "db6e951",
+      tree: "b".repeat(40),
+      author: "owner",
+    });
     sqlite
-      .prepare(
-        "INSERT INTO site_agents (site_id, base_url, token, conversation_id, created_at, updated_at) VALUES ('site-h', 'https://workspace.test/v1/workspace', 'ws-token', NULL, '2026-12-10T00:00:00Z', '2026-12-10T00:00:00Z')",
-      )
+      .prepare("INSERT INTO site_agents (site_id, base_url, token, conversation_id, created_at, updated_at) VALUES ('site-h', 'https://workspace.test/v1/workspace', 'ws-token', NULL, '2026-12-10T00:00:00Z', '2026-12-10T00:00:00Z')")
       .run();
-    vi.stubGlobal(
-      "fetch",
-      async () => new Response("Not found", { status: 404 }),
-    );
+    vi.stubGlobal("fetch", async () => new Response("Not found", { status: 404 }));
 
     state.builds.length = 0;
     const html = await render("site-h");
-    const { frame, open } = previewUrls(html);
 
     expect(html).toContain("Publish aaaabbbb");
-    expect(state.pressed).toContainEqual({
-      name: "publish",
-      args: ["tenant-a", "site-h", source.id, review.id],
-    });
+    expect(state.pressed).toContainEqual({ name: "publish", args: ["tenant-a", "site-h", source.id, review.id] });
     // Both frames and the Open preview action use the staged review host, not the working host.
-    expect(open).toBe("https://rcccccccccccccccc.weareheadless.site/");
-    expect(frame).toBe(open);
+    expect(previewUrls(html).open).toBe("https://rcccccccccccccccc.weareheadless.site/");
+    expect(previewUrls(html).frame).toBe(previewUrls(html).open);
     expect(state.workingHosts).toBe(0);
     expect(html).not.toContain(`/preview/${source.id}`);
-    expect(html).toMatch(
-      /href="https:\/\/rcccccccccccccccc\.weareheadless\.site\/"[^>]*target="_blank"/,
-    );
+    expect(html).toMatch(/href="https:\/\/rcccccccccccccccc\.weareheadless\.site\/"[^>]*target="_blank"/);
     expect(state.builds).toEqual([
-      {
-        siteId: "site-h",
-        staged: { sha: "a".repeat(40), tree: "b".repeat(40) },
-        retry: false,
-      },
+      { siteId: "site-h", staged: { sha: "a".repeat(40), tree: "b".repeat(40) }, retry: false },
     ]);
   });
 
   it("does not substitute a working or live site when a staged review host cannot be minted", async () => {
     const { database, sqlite } = world();
     const identity = "rev-aaaabbbbccccdddd";
-    const source = await proposal(
-      database,
-      "site-h",
-      "2026-12-01T11:00:00Z",
-      identity,
-    );
+    const source = await proposal(database, "site-h", "2026-12-01T11:00:00Z", identity);
     const { markStaged } = await import("@/lib/code-proposals");
     await markStaged(database, source.id, {
       branch: `change/${identity}`,
@@ -608,50 +401,30 @@ describe("the workspace's one review", () => {
       tree: "b".repeat(40),
     });
     const { recordReview } = await import("@/lib/site-reviews");
-    await recordReview(
-      database,
-      {
-        id: "site-h",
-        customer_id: "tenant-a",
-        provider: "emdash",
-        code_repo: "owner/site",
-      } as never,
-      {
-        message: source.message,
-        proposalId: source.id,
-        identity,
-        baseCommit: "db6e951",
-        tree: "b".repeat(40),
-        author: "owner",
-      },
-    );
+    await recordReview(database, { id: "site-h", customer_id: "tenant-a", provider: "emdash", code_repo: "owner/site" } as never, {
+      message: source.message,
+      proposalId: source.id,
+      identity,
+      baseCommit: "db6e951",
+      tree: "b".repeat(40),
+      author: "owner",
+    });
     sqlite
-      .prepare(
-        "INSERT INTO site_agents (site_id, base_url, token, conversation_id, created_at, updated_at) VALUES ('site-h', 'https://workspace.test/v1/workspace', 'ws-token', NULL, '2026-12-10T00:00:00Z', '2026-12-10T00:00:00Z')",
-      )
+      .prepare("INSERT INTO site_agents (site_id, base_url, token, conversation_id, created_at, updated_at) VALUES ('site-h', 'https://workspace.test/v1/workspace', 'ws-token', NULL, '2026-12-10T00:00:00Z', '2026-12-10T00:00:00Z')")
       .run();
     state.failReviewHost = true;
 
     const html = await render("site-h");
 
-    expect(html).toContain(
-      "The staged review preview is unavailable. Refresh to retry",
-    );
-    expect(html).not.toContain(
-      'src="https://wbbbbbbbbbbbbbbbb.weareheadless.site/',
-    );
+    expect(html).toContain("The staged review preview is unavailable. Refresh to retry");
+    expect(html).not.toContain('src="https://wbbbbbbbbbbbbbbbb.weareheadless.site/');
     expect(html).not.toContain('src="https://h.example.com/');
     expect(state.workingHosts).toBe(0);
   });
 
   it("refreshes the editor while a publish operation is running and stops after it succeeds", async () => {
     const { database, sqlite } = world();
-    const source = await proposal(
-      database,
-      "site-a",
-      "2026-12-01T11:00:00Z",
-      "rev-aaaabbbbccccdddd",
-    );
+    const source = await proposal(database, "site-a", "2026-12-01T11:00:00Z", "rev-aaaabbbbccccdddd");
     sqlite
       .prepare(
         "INSERT INTO publish_operations (id, site_id, customer_id, kind, proposal_id, status, steps_json, requested_by, created_at) VALUES ('op-pub', 'site-a', 'tenant-a', 'publish', ?, 'running', '[]', 'owner', '2026-12-14T00:00:00Z')",
@@ -659,21 +432,13 @@ describe("the workspace's one review", () => {
       .run(source.id);
 
     const running = await render("site-a");
-    expect(running).toContain(
-      "Publishing now. The result will land here and in the conversation when it finishes.",
-    );
+    expect(running).toContain("Publishing now. The result will land here and in the conversation when it finishes.");
     expect(running).toContain('data-refresh-while="2000"');
 
-    sqlite
-      .prepare(
-        "UPDATE publish_operations SET status = 'succeeded', finished_at = '2026-12-14T00:02:00Z' WHERE id = 'op-pub'",
-      )
-      .run();
+    sqlite.prepare("UPDATE publish_operations SET status = 'succeeded', finished_at = '2026-12-14T00:02:00Z' WHERE id = 'op-pub'").run();
     const done = await render("site-a");
-    expect(done).not.toContain("data-refresh-while");
-    expect(done).not.toContain(
-      "Publishing now. The result will land here and in the conversation when it finishes.",
-    );
+    expect(done).not.toContain('data-refresh-while');
+    expect(done).not.toContain("Publishing now. The result will land here and in the conversation when it finishes.");
   });
 
   it("refreshes the editor while a rollback operation is running", async () => {
@@ -685,56 +450,34 @@ describe("the workspace's one review", () => {
       .run();
 
     const running = await render("site-h");
-    expect(running).toContain(
-      "Publishing now. The result will land here and in the conversation when it finishes.",
-    );
+    expect(running).toContain("Publishing now. The result will land here and in the conversation when it finishes.");
     expect(running).toContain('data-refresh-while="2000"');
 
-    sqlite
-      .prepare(
-        "UPDATE publish_operations SET status = 'succeeded', finished_at = '2026-12-14T00:02:00Z' WHERE id = 'op-rb'",
-      )
-      .run();
-    expect(await render("site-h")).not.toContain("data-refresh-while");
+    sqlite.prepare("UPDATE publish_operations SET status = 'succeeded', finished_at = '2026-12-14T00:02:00Z' WHERE id = 'op-rb'").run();
+    expect(await render("site-h")).not.toContain('data-refresh-while');
   });
 
   it("shows the live site and latest successful publish after a Wix change completes, even when its review is gone", async () => {
     const { database, sqlite } = world();
     const identity = "rev-aaaabbbbccccdddd";
-    const source = await proposal(
-      database,
-      "site-h",
-      "2026-12-01T11:00:00Z",
-      identity,
-    );
+    const source = await proposal(database, "site-h", "2026-12-01T11:00:00Z", identity);
     sqlite
       .prepare("UPDATE sites SET provider = 'wix' WHERE id = 'site-h'")
       .run();
     const { recordReview } = await import("@/lib/site-reviews");
-    const review = await recordReview(
-      database,
-      {
-        id: "site-h",
-        customer_id: "tenant-a",
-        provider: "wix",
-        code_repo: "owner/site",
-      } as never,
-      {
-        message: source.message,
-        proposalId: source.id,
-        identity,
-        baseCommit: "db6e951",
-        author: "owner",
-      },
-    );
+    const review = await recordReview(database, { id: "site-h", customer_id: "tenant-a", provider: "wix", code_repo: "owner/site" } as never, {
+      message: source.message,
+      proposalId: source.id,
+      identity,
+      baseCommit: "db6e951",
+      author: "owner",
+    });
     sqlite
       .prepare(
         "INSERT INTO site_releases (id, site_id, proposal_id, repo, branch, sha, state, requested_by, run_url, created_at, finished_at, kind) VALUES ('rel-done', 'site-h', ?, 'owner/site', 'main', ?, 'succeeded', 'owner', 'https://github.com/owner/site/actions/runs/9', '2026-12-10T14:00:00Z', '2026-12-10T14:02:00Z', 'release')",
       )
       .run(source.id, "1".repeat(40));
-    sqlite
-      .prepare("UPDATE code_proposals SET status = 'released' WHERE id = ?")
-      .run(source.id);
+    sqlite.prepare("UPDATE code_proposals SET status = 'released' WHERE id = ?").run(source.id);
     sqlite.prepare("DELETE FROM site_reviews WHERE id = ?").run(review.id);
 
     const html = await render("site-h");
@@ -742,58 +485,36 @@ describe("the workspace's one review", () => {
     expect(html).not.toContain("Ask in chat for a new preview");
     expect(html).toContain("Live now. Released by your site");
     expect(html).toContain("own build at 14:02 UTC.");
-    expect(html).toContain(
-      'href="https://github.com/owner/site/actions/runs/9"',
-    );
+    expect(html).toContain('href="https://github.com/owner/site/actions/runs/9"');
     expect(html).toContain('src="https://h.example.com/?v=0"');
     expect(html).not.toContain(`/preview/${source.id}`);
-    expect(html).not.toContain("data-refresh-while");
+    expect(html).not.toContain('data-refresh-while');
 
     // A stale proposed row whose release already succeeded is finished too.
-    sqlite
-      .prepare("UPDATE code_proposals SET status = 'proposed' WHERE id = ?")
-      .run(source.id);
+    sqlite.prepare("UPDATE code_proposals SET status = 'proposed' WHERE id = ?").run(source.id);
     const stale = await render("site-h");
     expect(stale).not.toContain("The Wix preview is unavailable");
     expect(stale).toContain("Live now. Released by your site");
     expect(stale).toContain("own build at 14:02 UTC.");
   });
 
+
   it("opens on the live working copy of a site with a workspace, with its review only behind the link", async () => {
     const { database, sqlite } = world();
     const identity = "rev-abc1234567890a";
-    const source = await proposal(
-      database,
-      "site-a",
-      "2026-12-01T11:00:00Z",
-      identity,
-    );
+    const source = await proposal(database, "site-a", "2026-12-01T11:00:00Z", identity);
     const { recordReview } = await import("@/lib/site-reviews");
-    const review = await recordReview(
-      database,
-      {
-        id: "site-a",
-        customer_id: "tenant-a",
-        provider: "emdash",
-        code_repo: "owner/site",
-      } as never,
-      {
-        message: source.message,
-        proposalId: source.id,
-        identity,
-        baseCommit: "db6e951",
-        author: "owner",
-      },
-    );
+    const review = await recordReview(database, { id: "site-a", customer_id: "tenant-a", provider: "emdash", code_repo: "owner/site" } as never, {
+      message: source.message,
+      proposalId: source.id,
+      identity,
+      baseCommit: "db6e951",
+      author: "owner",
+    });
     sqlite
-      .prepare(
-        "INSERT INTO site_agents (site_id, base_url, token, conversation_id, created_at, updated_at) VALUES ('site-a', 'https://workspace.test/v1/workspace', 'ws-token', NULL, '2026-12-10T00:00:00Z', '2026-12-10T00:00:00Z')",
-      )
+      .prepare("INSERT INTO site_agents (site_id, base_url, token, conversation_id, created_at, updated_at) VALUES ('site-a', 'https://workspace.test/v1/workspace', 'ws-token', NULL, '2026-12-10T00:00:00Z', '2026-12-10T00:00:00Z')")
       .run();
-    vi.stubGlobal(
-      "fetch",
-      async () => new Response("Not found", { status: 404 }),
-    );
+    vi.stubGlobal("fetch", async () => new Response("Not found", { status: 404 }));
 
     const html = await render("site-a");
     const { frame, open } = previewUrls(html);
@@ -807,44 +528,24 @@ describe("the workspace's one review", () => {
 
   it("keeps the working-copy preview during publish and ends the progress panel Live or with the real failure", async () => {
     const { database, sqlite } = world();
+    sqlite.prepare("UPDATE sites SET code_repo = 'owner/site' WHERE id = 'site-a'").run();
+    const source = await proposal(database, "site-a", "2026-12-14T11:50:00Z", "rev-abc1234567890a");
     sqlite
-      .prepare("UPDATE sites SET code_repo = 'owner/site' WHERE id = 'site-a'")
-      .run();
-    const source = await proposal(
-      database,
-      "site-a",
-      "2026-12-14T11:50:00Z",
-      "rev-abc1234567890a",
-    );
-    sqlite
-      .prepare(
-        "INSERT INTO site_agents (site_id, base_url, token, conversation_id, created_at, updated_at) VALUES ('site-a', 'https://workspace.test/v1/workspace', 'ws-token', NULL, '2026-12-10T00:00:00Z', '2026-12-10T00:00:00Z')",
-      )
+      .prepare("INSERT INTO site_agents (site_id, base_url, token, conversation_id, created_at, updated_at) VALUES ('site-a', 'https://workspace.test/v1/workspace', 'ws-token', NULL, '2026-12-10T00:00:00Z', '2026-12-10T00:00:00Z')")
       .run();
     sqlite
-      .prepare(
-        "INSERT INTO publish_operations (id, site_id, customer_id, kind, proposal_id, status, steps_json, requested_by, created_at, started_at) VALUES ('op-pub', 'site-a', 'tenant-a', 'publish', ?, 'running', '[]', 'owner', '2026-12-14T11:54:00Z', '2026-12-14T11:54:00Z')",
-      )
+      .prepare("INSERT INTO publish_operations (id, site_id, customer_id, kind, proposal_id, status, steps_json, requested_by, created_at, started_at) VALUES ('op-pub', 'site-a', 'tenant-a', 'publish', ?, 'running', '[]', 'owner', '2026-12-14T11:54:00Z', '2026-12-14T11:54:00Z')")
       .run(source.id);
     sqlite
-      .prepare(
-        "INSERT INTO site_releases (id, site_id, proposal_id, repo, branch, sha, state, requested_by, created_at, kind, source, progress_step, progress_status, progress_at) VALUES ('rel-run', 'site-a', ?, 'owner/site', 'main', ?, 'running', 'owner', '2026-12-14T11:55:00Z', 'release', 'container', 'build', 'running', '2026-12-14T11:56:00Z')",
-      )
+      .prepare("INSERT INTO site_releases (id, site_id, proposal_id, repo, branch, sha, state, requested_by, created_at, kind, source, progress_step, progress_status, progress_at) VALUES ('rel-run', 'site-a', ?, 'owner/site', 'main', ?, 'running', 'owner', '2026-12-14T11:55:00Z', 'release', 'container', 'build', 'running', '2026-12-14T11:56:00Z')")
       .run(source.id, "1".repeat(40));
     // The press claimed the review and started the container publish: the proposal is released,
     // so the old workspace dropped its review frame and fell back to the pre-change live site.
-    sqlite
-      .prepare("UPDATE code_proposals SET status = 'released' WHERE id = ?")
-      .run(source.id);
-    vi.stubGlobal(
-      "fetch",
-      async () => new Response("Not found", { status: 404 }),
-    );
+    sqlite.prepare("UPDATE code_proposals SET status = 'released' WHERE id = ?").run(source.id);
+    vi.stubGlobal("fetch", async () => new Response("Not found", { status: 404 }));
 
     const running = await render("site-a");
-    expect(previewUrls(running).frame).toBe(
-      "https://waaaaaaaaaaaaaaaa.weareheadless.site/",
-    );
+    expect(previewUrls(running).frame).toBe("https://waaaaaaaaaaaaaaaa.weareheadless.site/");
     expect(running).toContain("publishProgress");
     expect(running).toContain("Publishing · Build");
     expect(running).toContain('aria-valuenow="1"');
@@ -852,38 +553,26 @@ describe("the workspace's one review", () => {
     expect(running).not.toContain('src="https://a.example.com');
 
     sqlite
-      .prepare(
-        "UPDATE site_releases SET state = 'succeeded', finished_at = '2026-12-14T12:01:00Z', published_url = 'https://a.example.com', progress_step = 'verify-live', progress_status = 'succeeded' WHERE id = 'rel-run'",
-      )
+      .prepare("UPDATE site_releases SET state = 'succeeded', finished_at = '2026-12-14T12:01:00Z', published_url = 'https://a.example.com', progress_step = 'verify-live', progress_status = 'succeeded' WHERE id = 'rel-run'")
       .run();
     sqlite
-      .prepare(
-        "UPDATE publish_operations SET status = 'succeeded', finished_at = '2026-12-14T12:01:00Z' WHERE id = 'op-pub'",
-      )
+      .prepare("UPDATE publish_operations SET status = 'succeeded', finished_at = '2026-12-14T12:01:00Z' WHERE id = 'op-pub'")
       .run();
     const done = await render("site-a");
-    expect(previewUrls(done).frame).toBe(
-      "https://waaaaaaaaaaaaaaaa.weareheadless.site/",
-    );
+    expect(previewUrls(done).frame).toBe("https://waaaaaaaaaaaaaaaa.weareheadless.site/");
     expect(done).toContain("Live ✓");
     expect(done).toContain("Live now. Released by your site");
 
     sqlite
-      .prepare(
-        "UPDATE site_releases SET state = 'failed', finished_at = '2026-12-14T12:02:00Z', detail = 'the front upload was refused', progress_step = 'upload', progress_status = 'failed' WHERE id = 'rel-run'",
-      )
+      .prepare("UPDATE site_releases SET state = 'failed', finished_at = '2026-12-14T12:02:00Z', detail = 'the front upload was refused', progress_step = 'upload', progress_status = 'failed' WHERE id = 'rel-run'")
       .run();
     sqlite
-      .prepare(
-        "UPDATE publish_operations SET status = 'failed', error = 'the front upload was refused', finished_at = '2026-12-14T12:02:00Z' WHERE id = 'op-pub'",
-      )
+      .prepare("UPDATE publish_operations SET status = 'failed', error = 'the front upload was refused', finished_at = '2026-12-14T12:02:00Z' WHERE id = 'op-pub'")
       .run();
     const failed = await render("site-a");
-    expect(previewUrls(failed).frame).toBe(
-      "https://waaaaaaaaaaaaaaaa.weareheadless.site/",
-    );
+    expect(previewUrls(failed).frame).toBe("https://waaaaaaaaaaaaaaaa.weareheadless.site/");
     expect(failed).toContain("Publish failed");
     expect(failed).toContain("the front upload was refused");
     expect(failed).toContain("Dismiss");
   });
-});
+})
