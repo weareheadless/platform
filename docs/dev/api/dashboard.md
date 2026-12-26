@@ -20,6 +20,7 @@ themselves; `npm run docs:extract` rewrites it and `npm run docs:check` fails wh
 | `GET` | `/api/internal/platform/ingest/retention` | [`apps/web/src/app/api/internal/platform/ingest/retention/route.ts:52`](../../../apps/web/src/app/api/internal/platform/ingest/retention/route.ts#L52) |
 | `GET` | `/api/internal/platform/sites/:siteId/ingest/evidence` | [`apps/web/src/app/api/internal/platform/sites/[siteId]/ingest/evidence/route.ts:58`](../../../apps/web/src/app/api/internal/platform/sites/[siteId]/ingest/evidence/route.ts#L58) |
 | `GET` | `/api/internal/platform/sites/:siteId/market-research` | [`apps/web/src/app/api/internal/platform/sites/[siteId]/market-research/route.ts:62`](../../../apps/web/src/app/api/internal/platform/sites/[siteId]/market-research/route.ts#L62) |
+| `POST` | `/api/internal/photos` | [`apps/web/src/app/api/internal/photos/route.ts:29`](../../../apps/web/src/app/api/internal/photos/route.ts#L27) |
 | `POST` | `/api/internal/publish-progress` | [`apps/web/src/app/api/internal/publish-progress/route.ts:27`](../../../apps/web/src/app/api/internal/publish-progress/route.ts#L27) |
 | `POST` | `/api/internal/publish-result` | [`apps/web/src/app/api/internal/publish-result/route.ts:35`](../../../apps/web/src/app/api/internal/publish-result/route.ts#L35) |
 | `POST,PUT,HEAD` | `/api/internal/site-assets/:siteId/:blake3` | [`apps/web/src/app/api/internal/site-assets/[siteId]/[blake3]/route.ts:154`](../../../apps/web/src/app/api/internal/site-assets/[siteId]/[blake3]/route.ts#L154) |

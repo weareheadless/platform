@@ -88,7 +88,7 @@ container.
 | `editorial` | `editorial.internal` | `GET /v1/posts`, `GET /v1/posts/:id`, `POST /v1/posts` | `EDITORIAL_GATEWAY_TOKEN` |
 | `crawlseo` | `crawlseo.internal` | `GET /api/internal/platform/projects/:id/opportunities`, `…/analytics` | `CRAWLSEO_GATEWAY_TOKEN` |
 | `evidence` | `evidence.internal` | `GET /v1/research-runs/:id` | `EVIDENCE_GATEWAY_TOKEN` |
-| `platform` | `platform.internal` | `GET /api/internal/owner-context`, `POST /api/internal/site-front`, `POST /api/internal/site-content`, `HEAD/PUT/POST /api/internal/site-assets/:siteId/:blake3`, `POST /api/internal/site-assets/:siteId/missing` | `GATEWAY_ASSERTION_TOKEN` |
+| `platform` | `platform.internal` | `GET /api/internal/owner-context`, `POST /api/internal/site-front`, `POST /api/internal/site-content`, `POST /api/internal/photos`, `HEAD/PUT/POST /api/internal/site-assets/:siteId/:blake3`, `POST /api/internal/site-assets/:siteId/missing` | `GATEWAY_ASSERTION_TOKEN` |
 
 The platform calls also carry a tenant assertion, because the dashboard needs to know which
 tenant the request acts for. The other services receive the tenant as a request parameter.
