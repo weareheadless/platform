@@ -10,11 +10,13 @@ const mocks = vi.hoisted(() => ({
   customer: vi.fn(),
   bindings: vi.fn(),
   items: vi.fn(),
+  setting: vi.fn(),
 }));
 
 class NotFoundError extends Error {}
 
 vi.mock("@/lib/auth", () => ({ requireAccess: mocks.access }));
+vi.mock("@/lib/env", () => ({ setting: mocks.setting }));
 vi.mock("@/lib/db", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/lib/db")>();
   return { ...actual, db: vi.fn(async () => mocks.database) };
@@ -52,7 +54,7 @@ import JobDetailPage from "../src/app/c/[customerId]/jobs/[jobId]/page";
 import { createContentJob, claimManualOccurrence } from "@/lib/content-jobs";
 import type { D1Database } from "@/lib/d1";
 import { timeAgo } from "@/lib/format";
-import { readAgencyMonitoring } from "@/lib/monitoring";
+import { readAgencyMonitoring, readWriterAccounts } from "@/lib/monitoring";
 import { seedBinding, seedCustomer, testDatabase } from "./fixtures/fake-d1";
 import type Database from "better-sqlite3";
 
@@ -173,6 +175,28 @@ async function seedFixture(sqlite: Database.Database, database: D1Database, now 
 }
 
 describe("agency monitoring read model", () => {
+  it("reads writer accounts with the Editorial bearer token and validates the response", async () => {
+    const setting = vi.fn(async (name: string) => name === "EDITORIAL_URL" ? "https://editorial.test/" : "writer-secret");
+    const fetch = vi.fn(async () => new Response(JSON.stringify({
+      items: [{ name: "opencode", model: "hidden-model", state: "ok", httpStatus: null, at: null }],
+    }), { status: 200 }));
+    await expect(readWriterAccounts({ setting, fetch })).resolves.toEqual({
+      items: [{ name: "opencode", state: "ok", httpStatus: null, at: null }],
+    });
+    expect(fetch).toHaveBeenCalledWith("https://editorial.test/v1/writers", expect.objectContaining({
+      headers: { authorization: "Bearer writer-secret", accept: "application/json" },
+    }));
+  });
+
+  it.each([
+    ["HTTP 503", async () => new Response("", { status: 503 })],
+    ["timed out", async () => { throw new DOMException("deadline", "TimeoutError"); }],
+    ["invalid response", async () => new Response("{bad", { status: 200 })],
+  ])("reports %s from Editorial", async (reason, fetch) => {
+    const setting = async (name: string) => name === "EDITORIAL_URL" ? "https://editorial.test" : "token";
+    await expect(readWriterAccounts({ setting, fetch: fetch as typeof globalThis.fetch })).resolves.toEqual({ error: reason });
+  });
+
   it("returns one row per active customer with latest research, jobs, failures and D1 freshness", async () => {
     const { database, sqlite } = testDatabase();
     const { firstJob, secondJob } = await seedFixture(sqlite, database);
@@ -337,6 +361,7 @@ describe("agency monitoring read model", () => {
 describe("agency monitoring page", () => {
   beforeEach(async () => {
     vi.clearAllMocks();
+    mocks.setting.mockResolvedValue(undefined);
     // The page reads the 14-day failure window from the clock; the fixture is written at NOW.
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(NOW);
@@ -403,6 +428,37 @@ describe("agency monitoring page", () => {
     expect(html).toContain("Not connected");
     expect(html).toContain("/c/customer-a/overview");
     expect(html).toContain("/c/customer-a/analytics");
+  });
+
+  it("renders exhausted and unknown writer accounts with status", async () => {
+    mocks.setting.mockImplementation(async (name: string) => name === "EDITORIAL_URL" ? "https://editorial.test" : "token");
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ items: [
+      { name: "writer-a", model: "private-model", state: "exhausted", httpStatus: 402, at: "2026-12-15T11:55:00Z" },
+      { name: "writer-b", model: "private-model", state: "unknown", httpStatus: null, at: null },
+    ] }), { status: 200 })) as typeof fetch);
+    try {
+      const html = renderToStaticMarkup(await MonitoringPage({ params: Promise.resolve({ customerId: "all" }) }));
+      expect(html).toContain('data-status="failed">writer-a out of credit (HTTP 402)');
+      expect(html).toContain("writer-b not used yet");
+      expect(html).not.toContain("private-model");
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it.each([
+    ["HTTP 503", async () => new Response("", { status: 503 })],
+    ["timed out", async () => { throw new DOMException("deadline", "TimeoutError"); }],
+    ["invalid response", async () => new Response("bad", { status: 200 })],
+  ])("shows Editorial did not answer (%s)", async (reason, fetch) => {
+    mocks.setting.mockImplementation(async (name: string) => name === "EDITORIAL_URL" ? "https://editorial.test" : "token");
+    vi.stubGlobal("fetch", fetch);
+    try {
+      const html = renderToStaticMarkup(await MonitoringPage({ params: Promise.resolve({ customerId: "all" }) }));
+      expect(html).toContain(`Writer accounts: Editorial did not answer (${reason})`);
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 
   it("links agency monitoring from the all-customers overview only", async () => {

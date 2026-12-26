@@ -7,7 +7,58 @@
  */
 import { all } from "./db";
 import type { D1Database } from "./d1";
+import { setting } from "./env";
 import { readReconcileSummary } from "./reconciler";
+
+export type WriterAccount = {
+  name: string;
+  state: "ok" | "exhausted" | "unknown";
+  httpStatus: 402 | 429 | null;
+  at: string | null;
+};
+
+export type WriterAccountsResult = { items: WriterAccount[] } | { error: string };
+
+export async function readWriterAccounts(
+  deps: { fetch: typeof fetch; setting: typeof setting } = { fetch, setting },
+): Promise<WriterAccountsResult> {
+  try {
+    const [base, token] = await Promise.all([deps.setting("EDITORIAL_URL"), deps.setting("EDITORIAL_TOKEN")]);
+    if (!base || !token) return { error: "not configured" };
+    let response: Response;
+    try {
+      response = await deps.fetch(`${base.replace(/\/+$/, "")}/v1/writers`, {
+        headers: { authorization: `Bearer ${token}`, accept: "application/json" },
+        signal: AbortSignal.timeout(5000),
+        cache: "no-store",
+      });
+    } catch (error) {
+      const reason = error instanceof Error && (error.name === "TimeoutError" || error.name === "AbortError")
+        ? "timed out"
+        : "unreachable";
+      return { error: reason };
+    }
+    if (!response.ok) return { error: `HTTP ${response.status}` };
+    const body: unknown = await response.json().catch(() => null);
+    if (!body || typeof body !== "object" || !Array.isArray((body as { items?: unknown }).items)) {
+      return { error: "invalid response" };
+    }
+    const items = (body as { items: unknown[] }).items.flatMap((item): WriterAccount[] => {
+      if (!item || typeof item !== "object") return [];
+      const value = item as Record<string, unknown>;
+      if (typeof value.name !== "string" || !["ok", "exhausted", "unknown"].includes(String(value.state))) return [];
+      return [{
+        name: value.name,
+        state: value.state as WriterAccount["state"],
+        httpStatus: value.httpStatus === 402 || value.httpStatus === 429 ? value.httpStatus : null,
+        at: typeof value.at === "string" ? value.at : null,
+      }];
+    });
+    return { items };
+  } catch {
+    return { error: "unreachable" };
+  }
+}
 
 export type MonitoringMarketResearch = {
   weekKey: string;
@@ -96,6 +147,7 @@ export type AgencyMonitoring = {
   uptimeLastAt: string | null;
   /** The daily reconciler's last summary line (lib/reconciler.ts). */
   reconciler: { at: string; summary: string } | null;
+  writerAccounts: WriterAccountsResult;
   rows: MonitoringRow[];
 };
 
@@ -131,6 +183,7 @@ export async function readAgencyMonitoring(
     uptimeRows,
     leadRows,
     uptimeLast,
+    writerAccounts,
   ] = await Promise.all([
     all<{
       id: string;
@@ -336,6 +389,7 @@ export async function readAgencyMonitoring(
       ).bind(cutoff),
     ),
     database.prepare("SELECT MAX(checked_at) AS at FROM site_uptime").first<{ at: string | null }>(),
+    readWriterAccounts(),
   ]);
 
   const marketByCustomer = new Map<string, MonitoringMarketResearch>();
@@ -451,6 +505,7 @@ export async function readAgencyMonitoring(
     analyticsLastAt,
     uptimeLastAt: uptimeLast?.at ?? null,
     reconciler: await readReconcileSummary(database),
+    writerAccounts,
     rows,
   };
 }

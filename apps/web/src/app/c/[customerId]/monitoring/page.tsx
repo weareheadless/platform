@@ -280,6 +280,28 @@ export default async function MonitoringPage({ params }: { params: Promise<{ cus
           <h2>Customers</h2>
           <span>{monitoring.rows.length} {monitoring.rows.length === 1 ? "customer" : "customers"} · one row each</span>
         </div>
+        <p className="ops-muted">
+          Writer accounts:{" "}
+          {"error" in monitoring.writerAccounts ? (
+            <>Editorial did not answer ({monitoring.writerAccounts.error})</>
+          ) : (
+            monitoring.writerAccounts.items.map((account, index) => (
+              <span key={`${account.name}-${index}`}>
+                {index > 0 ? " · " : ""}
+                <span
+                  className="ops-status"
+                  data-status={account.state === "exhausted" ? "failed" : account.state === "ok" ? "succeeded" : "unknown"}
+                >
+                  {account.state === "ok"
+                    ? <>{account.name} ok{account.at ? ` (${timeAgo(account.at)})` : ""}</>
+                    : account.state === "exhausted"
+                      ? <>{account.name} out of credit (HTTP {account.httpStatus ?? "unknown"}){account.at ? ` (${timeAgo(account.at)})` : ""}</>
+                      : <>{account.name} not used yet</>}
+                </span>
+              </span>
+            ))
+          )}
+        </p>
 
         {monitoring.rows.length === 0 ? (
           <p className="ops-empty">No customers are recorded.</p>
