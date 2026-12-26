@@ -59,7 +59,7 @@ someone's build or deploy? If yes, it is out. That is how the old site-agent gre
 | A2 · Accounts and billing | Clerk organisations; Stripe plans | 3–4 days |
 | A3 · Domains and extras | Custom domains; Search Console and CrawlSEO connected automatically; shop opt-in; EmDash admin by single sign-on | ~1 week |
 | B · Growth for any site | What exists today, plugged into the same cards: content (newsletter, articles, social), SEO, connectors for WordPress and Wix, the MCP and GitHub for developers | ongoing |
-| B1 · Tenant API keys | Every tenant creates its own API keys in the dashboard and drives the platform from an external AI agent through one public MCP endpoint (below) | ~1 week |
+| B1 · Tenant API keys | Every tenant creates its own API keys and does everything the dashboard does (preview, publish, SEO, analytics, content) from an external AI agent or script, through one MCP endpoint and one API (below) | ~2 weeks |
 
 A0 → A1 is the critical path. A2 can start in parallel. Track B continues for the current
 customers and plugs into hosted sites through EmDash.
@@ -79,35 +79,48 @@ customers and plugs into hosted sites through EmDash.
 - **Developers are served by the MCP** (track B): their own Claude reads the work, does it in
   their own repository, and reports back. Scheduled work runs in their GitHub Actions on a
   workflow file we provide. None of this is part of the hosted product.
-- **Customer tokens are tenant API keys (B1)** with the same scopes as the container agent:
-  `read` and `write` (drafts, previews, the narrow "I delivered X at URL Y"). `publish` never
-  from a key: the owner presses Publish in the dashboard. Never `seo:research:request`,
-  `crawl:run` or `approve`. Supersedes "read-only plus one narrow write".
+- **Customer tokens are tenant API keys (B1)**: a key can do anything the tenant's owner can
+  do in the dashboard, publishing included, unless the owner made it read-only. Supersedes
+  "read-only plus one narrow write" and the old ban on `seo:research:request` / `crawl:run`
+  from customer tokens; those now count against the tenant's plan like any owner request.
 
 ## B1 · Tenant API keys for external agents
 
-One mechanism, the same for every tenant; the tenant id is a parameter, never a flag.
+**The API is the dashboard.** Everything an owner can do in app.weareheadless.com, an external
+AI agent can do with that tenant's key: one capability set, one mechanism, the same for every
+tenant. The dashboard and the API call the same server functions; a capability added to one is
+in the other, never a second implementation.
 
-- **Where the owner gets one:** the tenant's settings page in the dashboard, "API keys". An
-  organisation admin creates a key with a name and a scope (`read`, or `read` + `write`), sees
-  it once, and can revoke it; the page lists name, scope, created by, created and last used.
+- **What a key covers (from day one):** the site and its content (read, edit drafts, sections,
+  theme, media); previews; Publish, Unpublish and undo through the same press code
+  (`lib/site-press.ts`), recorded with the key as the actor; SEO through CrawlSEO (findings,
+  opportunities, crawl issues, research and crawl requests); analytics (Search Console and GA4
+  through CrawlSEO, which holds those grants); content jobs (articles, newsletter, social);
+  domains and site settings; the owner's briefs, goals and history. Billing and organisation
+  membership stay in the dashboard.
+- **Where the owner gets one:** the tenant's settings, "API keys". An organisation admin creates
+  a key with a name and one of two presets, **Full access** (default) or **Read only**, sees it
+  once, and can revoke it. The page lists name, preset, created by, created and last used.
+- **Two ways in, one tool set:** `https://app.weareheadless.com/mcp` (MCP over streamable
+  HTTP) for agents, and `https://app.weareheadless.com/api/v1/...` (JSON, the same operations)
+  for scripts. `Authorization: Bearer whk_...`. The key resolves the tenant; the tenant is never
+  an argument, and a call naming another tenant's site fails. No per-tenant endpoint, URL, flag
+  or env var. The container agent's `platform` MCP tools become this same set.
 - **What is stored:** one platform D1 table, `tenant_api_keys` (id, customer_id, name,
-  token_sha256, scopes, created_by, created_at, last_used_at, revoked_at), next migration
-  number. Only the SHA-256 is kept, compared in constant time, as the ingestion tokens are. The
-  key carries a fixed prefix (`whk_`) so secret scanners recognise it.
-- **What the key reaches:** one public endpoint, `https://app.weareheadless.com/mcp` (MCP over
-  streamable HTTP), serving the same `platform` tool set the container agent uses
-  (`ARCHITECTURE.md`, Agent tools). The key resolves the tenant; the tenant is never a tool
-  argument, and a call naming another tenant's site fails. No second tool set, no per-tenant
-  endpoint, URL or env var.
-- **Limits:** per-key rate limit; every call recorded with key id, tool and result; revocation
-  takes effect on the next call.
+  token_sha256, preset, created_by, created_at, last_used_at, revoked_at), next migration
+  number. Only the SHA-256 is kept, compared in constant time. The fixed `whk_` prefix lets
+  secret scanners recognise a leaked key.
+- **Safety that comes with full access:** every call recorded (key, tool, target, result) and
+  shown to the owner beside the site's history; every publish undoable from the dashboard;
+  per-key rate limits, and research, crawl and AI work metered against the tenant's plan;
+  revocation takes effect on the next call; an email to the owner when a key first publishes.
 - **Not this:** `OPS_TOKEN` stays the operator's single app-wide credential for `/api/ops/*`
   and is never issued to a tenant.
-- **Done when:** on a disposable tenant, a key created in the dashboard lets an external MCP
-  client list the site, write a draft and get its preview; a `read` key cannot write; a revoked
-  key and a key used against another tenant's site both fail; publishing still needs the
-  owner's press.
+- **Done when:** on a disposable tenant, a dashboard-created Full access key lets an external
+  MCP client read the site, edit a draft, get its preview, publish it, undo it, list SEO
+  opportunities and read analytics; a Read only key cannot write or publish; a revoked key and a
+  key used against another tenant's site both fail; each of those calls is in the tenant's
+  history.
 
 ## Targets that decide whether it works
 
