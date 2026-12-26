@@ -70,12 +70,13 @@ order, is "Releases" below.
 We sell early and add in steps. A release is a set of things an owner can rely on. It is proved
 on the disposable tenant (`smoke-probe-36606e`) and on our own site (`weareheadless`), then
 switched on for every tenant at once through the template and the fleet mechanism. There is no
-pilot list and no per-tenant flag. R1 is the first paid version; R3–R5 never block R1 or R2.
+pilot list and no per-tenant flag. The first paid version is R1 and R2 together, at $49 a month
+per site (user, 2026-12-26): we charge once articles pass their gate too. R3–R5 never block it.
 
 | Release | The owner gets | Blocks the next? |
 | --- | --- | --- |
-| R1 · A site that brings leads | site in two minutes, chat edits, preview, Publish; every form and booking reaches their mailbox and the dashboard; their story (SB7) and the SEO plan for the site | yes, first paid version |
-| R2 · Written for you | Editorial writes the articles and new pages CrawlSEO's accepted plan asks for, with the market research and the owner's story, held to Google's spam policies; the owner approves from the dashboard or the chat | no |
+| R1 · A site that brings leads | site in two minutes, chat edits, preview, Publish; every form and booking reaches their mailbox and the dashboard; their story (SB7) and the SEO plan for the site | first paid version, with R2 |
+| R2 · Written for you | Editorial writes the articles and new pages CrawlSEO's accepted plan asks for, with the market research and the owner's story, held to Google's spam policies; the owner approves from the dashboard or the chat | first paid version, with R1 |
 | R3 · Connections | leads into HubSpot and other CRMs, a signed webhook, mailing tools; tenant API keys (B1) | no |
 | R4 · Other hosts | WordPress first (Hostinger's WordPress hosting included), then Webflow and repository-hosted sites (Vercel, Netlify), the same way as Wix | no |
 | R5 · Social | Cicero turns published articles into posts, carousels and reels; LinkedIn; HeyGen avatars | no |
@@ -107,7 +108,8 @@ To build:
 2. **Leads in the dashboard.** One list of messages and bookings with who, what, when and
    whether the email arrived; a failed delivery is the first thing on the owner's home until it
    is resent.
-3. **Taking money.** Stripe live mode, a Clerk production instance, the price, and a pricing,
+3. **Taking money.** Stripe live mode, a Clerk production instance, one plan at $49 a month per
+   site (USD), and a pricing,
    terms and privacy page on weareheadless.com (none exist today), including what we do with
    visitors' messages (we process them for the owner: retention, deletion on request).
    AI, research and crawl work metered against the plan. Whether a plan limit may ever stop the
@@ -242,6 +244,15 @@ on `docs/OWNER-EXPERIENCE-PLAN.md` (attention rules) and replaces nothing there.
   Missing proof is asked one question at a time, when a draft needs it, never as a long form.
   Every answer is stored with its provenance and published to CrawlSEO's business knowledge in
   the same save; every lane, Editorial included, reads it from there.
+- **Monitoring is the home.** For the owner, monitoring is knowing that a job failed, a lead was
+  not delivered, or the AI needs an answer or a confirmation; those are the home's decisions, not
+  a separate screen. We see the same for every tenant on the operator's monitoring page.
+- **Several sites, one view.** An owner with more than one site gets `/all`: every site's open
+  decisions and problems in one list, each linking into its site.
+- **Speed.** A Performance tab in Analytics: PageSpeed (lab and field Core Web Vitals) for the
+  home page and the top landing pages, as graphs over time. CrawlSEO already measures it
+  (`VitalsReport`, `VITALS_SYNC`); WAH reads it through the one CrawlSEO connection and stores
+  nothing. A page that got slower is a result, unless the owner can act on it.
 - **Phone first,** for the home, a lead and a confirmation.
 
 Deliverable before building: the journeys (first day, the weekly five minutes, a lead arrives,
@@ -273,10 +284,14 @@ WAH. To build: a post from each published article, offered as a card; Meta publi
 LinkedIn; Cicero reached by WAH like Editorial (one connection, the tenant mapped); then HeyGen
 avatars through the existing `speak()` seam in `social_render.py`.
 
-### Also needed before or soon after R1
+### Also needed for the first paid version
 
-- **Monitoring:** a failed delivery, a failed job or a site down reaches us before the owner does.
-- **Backups:** each site's D1 and R2 can be restored to a point in time, and it has been tried once.
+- **Monitoring** is part of the owner's UI (O: the home, `/all`) and of the operator's monitoring
+  page; a site that is down shows there too.
+- **Restore:** the code is in each site's GitHub repository and Undo rolls it back, but its pages,
+  articles and visitors' messages are in the site's own D1, not in Git. D1 Time Travel already
+  keeps every minute of the last 30 days on our plan with no setup; what is missing is an operator
+  restore for one site, tried once on the disposable tenant. Uploaded media in R2 is not covered.
 - **Support:** an obvious way for an owner to reach us.
 - **The monthly email:** what came in, what was published, what changed in search.
 - **Moving the current customers** onto a paid plan.
