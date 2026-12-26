@@ -15,11 +15,7 @@ import { SiteFrame } from "@/components/site-frame";
  */
 
 const live = { url: "https://www.example.com", version: "v1", working: false };
-const change = {
-  src: "/c/tenant-a/preview/p1/frame",
-  revision: "p1:2026-12-07T00:00:00Z",
-  label: "www.example.com",
-};
+const change = { src: "/c/tenant-a/preview/p1/frame", revision: "p1:2026-12-07T00:00:00Z", label: "www.example.com" };
 
 describe("the site frame", () => {
   it("labels the actual live public site as Live site in the status and address flag", () => {
@@ -51,10 +47,7 @@ describe("the site frame", () => {
 
   it("never labels a private preview URL as the live site", () => {
     const privateFrame = renderToStaticMarkup(
-      <SiteFrame
-        {...live}
-        preview={{ ...change, src: "https://preview.example/private-frame" }}
-      />,
+      <SiteFrame {...live} preview={{ ...change, src: "https://preview.example/private-frame" }} />,
     );
     expect(privateFrame).toContain("Preview · change not live");
     expect(privateFrame).toContain('class="address-flag">Preview</b>');
@@ -78,24 +71,17 @@ describe("the site frame", () => {
 
   it("carries the revision the workspace prepared, so the window and a picture name one revision", () => {
     const html = renderToStaticMarkup(
-      <SiteFrame
-        {...live}
-        preview={{ ...change, preparedRevision: "rev-1a2b3c4d5e6f7a8b" }}
-      />,
+      <SiteFrame {...live} preview={{ ...change, preparedRevision: "rev-1a2b3c4d5e6f7a8b" }} />,
     );
     expect(html).toContain('data-revision="rev-1a2b3c4d5e6f7a8b"');
     expect(html).toContain("Revision rev-1a2b3c4d5e6f7a8b of your site");
     // A change with no revision of its own — an approximation, or a held content change — names
     // none, and the window must not invent one.
-    expect(
-      renderToStaticMarkup(<SiteFrame {...live} preview={change} />),
-    ).not.toContain("data-revision=");
+    expect(renderToStaticMarkup(<SiteFrame {...live} preview={change} />)).not.toContain("data-revision=");
   });
 
   it("sweeps while the site is being edited, over an already-shown change too", () => {
-    const overChange = renderToStaticMarkup(
-      <SiteFrame {...live} working preview={change} />,
-    );
+    const overChange = renderToStaticMarkup(<SiteFrame {...live} working preview={change} />);
     // The sweep is visible, the working state is what the bar says, and the change is still drawn.
     expect(overChange).toContain('class="scan"');
     expect(overChange).toContain('data-state="working"');
@@ -113,23 +99,14 @@ describe("the site frame", () => {
   });
 
   it("sweeps only while editing, and an idle window has none", () => {
-    expect(renderToStaticMarkup(<SiteFrame {...live} />)).not.toContain(
-      'class="scan"',
-    );
-    expect(
-      renderToStaticMarkup(<SiteFrame {...live} preview={change} />),
-    ).not.toContain('class="scan"');
+    expect(renderToStaticMarkup(<SiteFrame {...live} />)).not.toContain('class="scan"');
+    expect(renderToStaticMarkup(<SiteFrame {...live} preview={change} />)).not.toContain('class="scan"');
     // The sweep is a decorative overlay: it never stands in the way of the preview controls.
-    expect(renderToStaticMarkup(<SiteFrame {...live} working />)).toContain(
-      'class="scan" aria-hidden="true"',
-    );
+    expect(renderToStaticMarkup(<SiteFrame {...live} working />)).toContain('class="scan" aria-hidden="true"');
   });
 
   it("sweeps with the existing rule, decoratively, and still stops under reduced motion", () => {
-    const css = readFileSync(
-      fileURLToPath(new URL("../src/app/globals.css", import.meta.url)),
-      "utf8",
-    );
+    const css = readFileSync(fileURLToPath(new URL("../src/app/globals.css", import.meta.url)), "utf8");
     const scan = css.match(/\.scan\s*\{[^}]*\}/)?.[0] ?? "";
     expect(scan).toContain("background: linear-gradient");
     expect(scan).toContain("pointer-events: none");
@@ -146,15 +123,9 @@ describe("the site frame", () => {
       kind: "working" as const,
     };
     const html = renderToStaticMarkup(
-      <SiteFrame
-        {...live}
-        preview={working}
-        progress={<span className="progress-marker">1m</span>}
-      />,
+      <SiteFrame {...live} preview={working} progress={<span className="progress-marker">1m</span>} />,
     );
-    expect(html).toContain(
-      'src="https://wabcdefghijklmnop.weareheadless.site/"',
-    );
+    expect(html).toContain('src="https://wabcdefghijklmnop.weareheadless.site/"');
     expect(html).toContain("Working copy · not live");
     expect(html).not.toContain("sandbox=");
     const stage = html.slice(html.indexOf("viewer-stage"));
@@ -162,19 +133,28 @@ describe("the site frame", () => {
     expect(html).not.toContain("viewerProgress");
   });
 
-  it("keeps a sandbox only for a legacy relative frame, never for a site-zone host", () => {
-    const relative = renderToStaticMarkup(
-      <SiteFrame {...live} preview={change} />,
+  it("routes own review hosts directly and keeps legacy frame routes in the path query", () => {
+    const review = {
+      src: "https://r3lpimzuyo32by43k.weareheadless.site",
+      revision: "review:stored-1:rev-abc",
+      preparedRevision: "rev-abc",
+      label: "www.example.com",
+      kind: "change" as const,
+    };
+    const own = renderToStaticMarkup(<SiteFrame {...live} preview={review} />);
+    expect(own).toContain('src="https://r3lpimzuyo32by43k.weareheadless.site/"');
+    expect(own).not.toContain("?path=");
+    const legacy = renderToStaticMarkup(
+      <SiteFrame {...live} preview={{ ...change, src: "https://preview.example/private-frame" }} />,
     );
+    expect(legacy).toContain("?path=%2F");
+  });
+
+  it("keeps a sandbox only for a legacy relative frame, never for a site-zone host", () => {
+    const relative = renderToStaticMarkup(<SiteFrame {...live} preview={change} />);
     expect(relative).toContain('sandbox="allow-scripts"');
     const host = renderToStaticMarkup(
-      <SiteFrame
-        {...live}
-        preview={{
-          ...change,
-          src: "https://r3lpimzuyo32by43k.weareheadless.site",
-        }}
-      />,
+      <SiteFrame {...live} preview={{ ...change, src: "https://r3lpimzuyo32by43k.weareheadless.site" }} />,
     );
     expect(host).not.toContain("sandbox=");
   });
