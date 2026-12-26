@@ -356,6 +356,16 @@
 						"type": "string"
 					},
 					{
+						"slug": "form_date_label",
+						"label": "Date field label (empty: Preferred date)",
+						"type": "string"
+					},
+					{
+						"slug": "form_time_label",
+						"label": "Time field label (empty: Preferred time)",
+						"type": "string"
+					},
+					{
 						"slug": "form_success",
 						"label": "Message after sending",
 						"type": "string"

@@ -32,6 +32,7 @@ export type SendEmailBinding = {
     subject: string;
     text: string;
     replyTo?: EmailAddress | string;
+    attachments?: { content: string; filename: string; type: string; disposition: "attachment" }[];
   }): Promise<{ messageId: string }>;
 };
 
@@ -51,6 +52,7 @@ export async function deliverMail(message: MailMessage): Promise<{ messageId: st
     text: message.text,
     // A bare address: the binding refuses an address object without a string name.
     ...(message.replyTo ? { replyTo: message.replyTo } : {}),
+    ...(message.attachments?.length ? { attachments: message.attachments.map((a) => ({ ...a, disposition: "attachment" as const })) } : {}),
   });
   return { messageId: result.messageId };
 }

@@ -83,6 +83,8 @@ const details = [value.phone, value.email, addressLines.length, hours.length].fi
 				formName="meridian_booking"
 				heading={value.form_heading}
 				buttonLabel={value.form_button_label}
+				dateLabel={value.form_date_label || "Preferred date"}
+				timeLabel={value.form_time_label || "Preferred time"}
 				successMessage={value.form_success}
 			/>
 		)}

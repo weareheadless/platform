@@ -121,6 +121,29 @@ describe("the built-in form.submitted rule", () => {
     expect(ruleFor("something.else", "mail.deliver")).toBeNull();
   });
 
+  it("attaches a tentative booking only to the owner email", () => {
+    const owner = ruleFor("form.submitted", "mail.deliver")!.build({
+      siteId: "demo", siteTitle: "Demo Studio", submission: { ...submission, fields: { date: "2027-04-05", time: "14:30", phone: "123" } },
+      recipients: ["owner@example.com"], language: "en",
+    });
+    if (owner.version !== 2) throw new Error("expected a booking delivery");
+    expect(owner).toMatchObject({ version: 2, subject: "Booking request from Ada for 2027-04-05 14:30 — Demo Studio" });
+    expect(owner.text).toContain("Requested: 2027-04-05 14:30");
+    expect(owner.text).toContain("phone: 123");
+    expect(owner.text).not.toContain("date:");
+    expect(owner.text).not.toContain("time:");
+    expect(owner.attachments).toHaveLength(1);
+    expect(owner.attachments?.[0]).toMatchObject({ filename: "booking.ics", type: "text/calendar; charset=utf-8; method=PUBLISH" });
+    const calendar = atob(owner.attachments![0]!.content);
+    expect(calendar).toContain("DTSTART:20270405T143000");
+    const ack = ruleFor("form.submitted", "mail.deliver:ack")!.build({
+      siteId: "demo", siteTitle: "Demo Studio", submission: { ...submission, fields: { date: "2027-04-05" } },
+      recipients: ["ada@example.com"], language: "en",
+    });
+    expect(ack.version).toBe(1);
+    expect(ack).not.toHaveProperty("attachments");
+  });
+
   it("builds exact, private English and Spanish acknowledgements", () => {
     const rule = ruleFor("form.submitted", "mail.deliver:ack")!;
     const privateSubmission = { ...submission, name: "PRIVATE_NAME", message: "PRIVATE_MESSAGE", page: "PRIVATE_PAGE", fields: { hidden: "PRIVATE_FIELD" } };
@@ -142,6 +165,14 @@ describe("the built-in form.submitted rule", () => {
 });
 
 describe("delivering a stored submission", () => {
+  it("delivers a booking attachment to the owner and none to the visitor acknowledgement", async () => {
+    const { deps, delivered } = makeDeps({ readSubmission: async () => ({ ...submission, fields: { date: "2027-04-05", time: "14:30" } }) });
+    await runHubEvent(db(), { v: 1, site: "demo", submission: submission.id }, deps);
+    expect(delivered).toHaveLength(2);
+    expect(delivered[0]?.attachments).toHaveLength(1);
+    expect(delivered[1]).not.toHaveProperty("attachments");
+  });
+
   it("delivers to the owner and visitor, then treats a repeated notification as a duplicate", async () => {
     const database = db();
     const { deps: d, delivered } = makeDeps();
