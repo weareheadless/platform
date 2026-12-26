@@ -75,7 +75,7 @@ pilot list and no per-tenant flag. R1 is the first paid version; R3–R5 never b
 | Release | The owner gets | Blocks the next? |
 | --- | --- | --- |
 | R1 · A site that brings leads | site in two minutes, chat edits, preview, Publish; every form and booking reaches their mailbox and the dashboard; their story (SB7) and the SEO plan for the site | yes, first paid version |
-| R2 · Written for you | Editorial writes articles and new pages from the SEO plan and the market research, held to Google's spam policies; the owner approves from the dashboard or the chat | no |
+| R2 · Written for you | Editorial writes the articles and new pages CrawlSEO's accepted plan asks for, with the market research and the owner's story, held to Google's spam policies; the owner approves from the dashboard or the chat | no |
 | R3 · Connections | leads into HubSpot and other CRMs, a signed webhook, mailing tools; tenant API keys (B1) | no |
 | R4 · Other hosts | WordPress first (Hostinger's WordPress hosting included), then Webflow and repository-hosted sites (Vercel, Netlify), the same way as Wix | no |
 | R5 · Social | Cicero turns published articles into posts, carousels and reels; LinkedIn; HeyGen avatars | no |
@@ -89,8 +89,8 @@ Built and live: sign-up to a site, chat edits, previews and Publish (A1); billin
 Stripe plan (test mode); the owner's story in Settings (one-liner, segments in priority order,
 desire, problems, proof, plan, CTAs, stakes, success), published to CrawlSEO as business
 knowledge; CrawlSEO's story map, plan, monthly review and board, in story order, shown in WAH
-without re-ranking; the weekly market investigation (CrawlSEO spec §4.1, deployed, its blind
-judging still running). Forms store in the site's own D1 and the hub emails the owner's
+without re-ranking; the weekly market investigation (CrawlSEO spec §4.1, deployed; its blind
+judging gate failed on 2026-12-26, 69 against 72 for the old pipeline, and CrawlSEO is fixing it). Forms store in the site's own D1 and the hub emails the owner's
 organisation admins from `forms@weareheadless.com` (Cloudflare Email Service); domain mail is
 forwarded through Cloudflare Email Routing.
 
@@ -110,13 +110,12 @@ To build:
 3. **Taking money.** Stripe live mode, a Clerk production instance, the price, and a pricing,
    terms and privacy page on weareheadless.com (none exist today), including what we do with
    visitors' messages (we process them for the owner: retention, deletion on request).
-   AI, research and crawl work metered against the plan.
+   AI, research and crawl work metered against the plan. Whether a plan limit may ever stop the
+   monthly review or the weekly investigation is the user's decision; today that work always runs.
 4. **One id per tenant** (T1-1 … T2-2) and the platform reached on weareheadless hostnames
    only (T4-1; `EDITORIAL_URL` and `CRAWLSEO_URL` still name `helloada.app`).
 5. **The owner's first screens** (O below, the R1 part): sign-up, the home that answers "does
    anything need me?", messages, the story in Settings.
-6. **Known defects:** the market sweep re-posts every two minutes after a permanent 409 from
-   wh-evidence instead of marking the row failed (MR-1 in the audit).
 
 Done when, on a disposable tenant: a stranger signs up, pays with a live card (refunded), and
 gets a site; a contact message and a booking request reach a real mailbox, and the booking's
@@ -131,9 +130,12 @@ copy. CrawlSEO decides what to write and why; WAH runs the job and shows it; Edi
 the site holds the draft; a person confirms; CrawlSEO measures.
 
 ```
-CrawlSEO plan item or monthly initiative, accepted by the owner
+CrawlSEO card or monthly initiative whose action is editorial, accepted by the owner
+  (or the owner's own ask, which CrawlSEO places on a job of the story map, or declines as
+  off_story and says why; the ask counts as the acceptance)
   → brief (segment, role, next page, trusted proof, SB7 elements; CrawlSEO phase 5)
-  → WAH content job (manual, once or recurring)
+  → WAH content job: runs that brief once, or each week takes the next accepted editorial item
+    in CrawlSEO's order; it never picks a topic
   → Editorial: reads the sources, writes, checks, returns a draft or holds it with a reason
   → draft on the site (EmDash draft, or the Wix/WordPress draft through its connector)
   → preview → the owner confirms → published → measured 28 days later, fed to the next review
@@ -149,8 +151,9 @@ policy* (authorship, editorial oversight, consistency with the host site). Enfor
 spam and core updates has been strict. A platform that writes for many sites is exactly what
 these policies watch for, so Editorial's checks are the product, not a nicety:
 
-- **Only from an accepted brief.** Nothing is written for a keyword alone; one page per job in
-  the story map, never a page per city or query variant.
+- **Only from an accepted brief.** Nothing is written for a keyword alone or for a topic WAH
+  chose. Never a near-identical page per city or query variant; a place page needs its own job in
+  the story map.
 - **Every fact sourced.** A claim quotes a document read in that run or a trusted owner
   statement (`owner_input` / `owner_confirmed`); an unproved claim is removed, and a draft left
   with nothing sourced is held, as today.
@@ -159,18 +162,22 @@ these policies watch for, so Editorial's checks are the product, not a nicety:
   short question in the dashboard or the chat; the answer becomes an owner statement.
 - **Original.** No near-duplicate of the site's own pages, of the sources read, or of any other
   tenant's draft. The cross-tenant check is one platform check, not per site.
-- **Paced.** New pages per site per week are bounded (by the plan and the site's size); no bulk runs.
+- **Paced.** New pages per site per week are bounded (by the plan and the site's size); the bound
+  only delays, it never drops or reorders CrawlSEO's items; no bulk runs.
 - **Authored.** A named author with an author page, the business as editorially responsible,
   published and updated dates.
 - **A person confirms.** Agents prepare, never publish (already the rule).
-- **Pruned.** A page without impressions after 90 days comes back as "update, merge or remove".
-- **Kept current.** One dated note of Google's spam policies and recent core and spam updates,
-  read by Editorial's checker and CrawlSEO's analyst; a monthly job compares it with Google's
-  Search Status Dashboard and asks us to review it when a new update lands.
+- **Kept current.** One dated note of Google's spam policies and recent core and spam updates; a
+  monthly job compares it with Google's Search Status Dashboard and asks us to review it when a
+  new update lands. It is a CrawlSEO item (its SPEC first, as a new analyst input); Editorial's
+  checks read it once it exists.
 
 These are checks on the draft, outside the writer: Editorial's own rule is that the desk is
 not steered with checklists or phrase lists, and that stays. They hold or return a draft; they
 do not rewrite it.
+
+A page without impressions is a reason to investigate, never to prune: the goal is to rank it.
+A merge or a removal is a CrawlSEO monthly-review proposal the owner accepts, not an Editorial check.
 
 State today (2026-12-26): the lane exists end to end (`content-jobs.ts` → `editorial-client.ts`
 → `POST /v1/generations` → `emdash-content-destination.ts`, a draft in the site's own `posts`,
@@ -193,11 +200,14 @@ To build, in order:
 
 1. Make the current lane reliable (CJ-1): the provider chain, the evidence timeout, and a standing
    weekly probe job on the disposable tenant whose failure alerts us.
-2. The story in the brief: CrawlSEO phase 5 (segment, role, next page, trusted proof) and WAH's
-   content-job context carrying the accepted story, so jobs started in WAH and briefs from
-   CrawlSEO give Editorial the same input.
-3. Jobs from the plan: accepting a plan item or monthly initiative offers "write it" (article or
-   new page); the job carries the item's key so CrawlSEO measures it.
+2. The story in the brief: CrawlSEO phase 5 (segment, role, next page, trusted proof), and WAH's
+   content job passing the brief to Editorial as CrawlSEO issued it.
+3. Jobs from the plan: accepting a CrawlSEO card or monthly initiative whose action is editorial
+   (new article, update, hub, page edit, new page; CrawlSEO names it, the owner does not pick a
+   format) creates the job, which carries the item's key so CrawlSEO measures it. Accepting a plan
+   item records the decision only (CrawlSEO phase 2). An owner's own ask, in the dashboard or the
+   chat, goes to CrawlSEO as a request; the answer is a job on the story map with its brief, or
+   off_story with the reason.
 4. The checks above, each with a test that holds a draft breaking it, and the one question to the
    owner when first-hand material is missing.
 5. Editorial reached on a weareheadless hostname; `editorial.helloada.app` removed.
@@ -206,7 +216,8 @@ Done when: on the disposable tenant and our own site, a scheduled job writes an 
 plan page from an accepted brief, with research and the story in it, lands them as drafts, and the
 owner publishes them from the dashboard and from the chat; three consecutive weekly runs complete
 unattended on three businesses; each check above has a test that holds a draft breaking it; blind
-expert judging of the drafts averages at least 80/100, as in CrawlSEO's 4.1 gate.
+expert judging of the drafts averages at least 80/100, as in CrawlSEO's 4.1 gate. The research in
+the drafts waits on that 4.1 gate passing.
 
 ### O · The owner experience
 
@@ -215,18 +226,22 @@ screens: the owner should spend a few minutes a week and always know what needs 
 on `docs/OWNER-EXPERIENCE-PLAN.md` (attention rules) and replaces nothing there.
 
 - **One place for decisions.** Home lists only what needs the owner, in one order: a lead not
-  delivered, a draft to confirm, a question only they can answer, a plan item to accept. Each
+  delivered, a draft to confirm, a question only they can answer, a CrawlSEO card or initiative
+  to accept (SEO items keep CrawlSEO's order among themselves). Each
   decision is one screen with the evidence one tap away. Everything else is results.
 - **Results, not machinery.** Research, opportunities and the plan read as "what we learned"
   and "what we will do next and why", in CrawlSEO's order, with dates and sources; jobs, briefs
   and runs stay behind "details".
 - **The chat can do everything the screens do,** through the same server functions (B1's rule:
-  the API is the dashboard). "Write an article about X", "what came in this week", "publish the
-  page" work in the chat, and the chat links to the screen.
-- **The owner's knowledge, asked fluidly.** The story is drafted from the site and the research
-  and confirmed segment by segment, in Settings or in the chat. Missing proof is asked one
-  question at a time, when a draft needs it, never as a long form. Every answer is stored with
-  its provenance and published to CrawlSEO and Editorial in the same save.
+  the API is the dashboard). "Write an article about X" (a request CrawlSEO places or declines,
+  as in R2), "what came in this week", "publish the page" work in the chat, and the chat links to
+  the screen.
+- **The owner's knowledge, asked fluidly.** CrawlSEO's brandscript drafter drafts the story from
+  the site and the research; the owner accepts it segment by segment, in Settings or in the chat.
+  An audience the research found is a hypothesis and joins only as a segment the owner adds.
+  Missing proof is asked one question at a time, when a draft needs it, never as a long form.
+  Every answer is stored with its provenance and published to CrawlSEO's business knowledge in
+  the same save; every lane, Editorial included, reads it from there.
 - **Phone first,** for the home, a lead and a confirmation.
 
 Deliverable before building: the journeys (first day, the weekly five minutes, a lead arrives,
