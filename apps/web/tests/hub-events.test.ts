@@ -136,6 +136,8 @@ describe("the built-in form.submitted rule", () => {
     expect(owner.attachments?.[0]).toMatchObject({ filename: "booking.ics", type: "text/calendar; charset=utf-8; method=PUBLISH" });
     const calendar = atob(owner.attachments![0]!.content);
     expect(calendar).toContain("DTSTART:20270405T143000");
+    expect(calendar).not.toContain("booking.ics");
+    expect(calendar).not.toContain("Reply to this email");
     const ack = ruleFor("form.submitted", "mail.deliver:ack")!.build({
       siteId: "demo", siteTitle: "Demo Studio", submission: { ...submission, fields: { date: "2027-04-05" } },
       recipients: ["ada@example.com"], language: "en",

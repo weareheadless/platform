@@ -52,7 +52,7 @@ function mailDeliver(context: RuleContext): Ability {
     for (const [key, value] of other) lines.push(`  ${key}: ${value}`);
   }
   if (booking) {
-    const details = lines;
+    const details = [...lines];
     lines.push("", "The attached booking.ics adds this request to your calendar as tentative.", `Reply to this email to answer ${who}.`);
     return {
       ability: "mail.deliver", version: 2, to: recipients,
