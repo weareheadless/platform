@@ -25,11 +25,13 @@ export type RuleContext = {
   siteTitle: string;
   submission: Submission;
   recipients: string[];
+  language: "en" | "es";
 };
 
 export type Rule = {
   eventType: string;
   ability: string;
+  recipients(submission: Submission, owners: string[]): { to: string[] } | { skip: string };
   build(context: RuleContext): Ability;
 };
 
@@ -57,9 +59,42 @@ function mailDeliver(context: RuleContext): MailDeliverV1 {
   };
 }
 
-/** The built-in rules. Version 1 is the same for every site. */
-export const BUILT_IN_RULES: Rule[] = [{ eventType: "form.submitted", ability: "mail.deliver", build: mailDeliver }];
+function ownerRecipients(_submission: Submission, owners: string[]) {
+  return { to: owners };
+}
 
-export function ruleFor(eventType: string): Rule | null {
-  return BUILT_IN_RULES.find((rule) => rule.eventType === eventType) ?? null;
+export function ackRecipients(submission: Submission, owners: string[]): { to: string[] } | { skip: string } {
+  const email = submission.email.trim();
+  if (email.length > 254 || !/^[^\s@,;<>"]+@[^\s@,;<>"]+\.[^\s@,;<>"]{2,}$/.test(email)) return { skip: "invalid email" };
+  if (owners.some((owner) => owner.trim().toLowerCase() === email.toLowerCase())) return { skip: "owner address" };
+  return { to: [email] };
+}
+
+function visitorAck(context: RuleContext): MailDeliverV1 {
+  const { siteTitle, recipients } = context;
+  const spanish = context.language === "es";
+  return {
+    ability: "mail.deliver",
+    version: 1,
+    to: recipients,
+    subject: spanish ? `Recibimos tu mensaje — ${siteTitle}` : `We received your message — ${siteTitle}`,
+    text: spanish
+      ? `Hola:\n\nGracias por escribir a ${siteTitle}. Tu mensaje llegó y te responderemos a esta dirección.\n\nEste es un aviso automático; no hace falta que lo respondas.\n\n— ${siteTitle}`
+      : `Hello,\n\nThank you for writing to ${siteTitle}. Your message arrived, and we will answer you at this address.\n\nThis is an automatic confirmation, so there is no need to reply to it.\n\n— ${siteTitle}`,
+    fromName: `${siteTitle} via weareheadless`,
+  };
+}
+
+/** The built-in rules. Version 1 is the same for every site. */
+export const BUILT_IN_RULES: Rule[] = [
+  { eventType: "form.submitted", ability: "mail.deliver", recipients: ownerRecipients, build: mailDeliver },
+  { eventType: "form.submitted", ability: "mail.deliver:ack", recipients: ackRecipients, build: visitorAck },
+];
+
+export function rulesFor(eventType: string): Rule[] {
+  return BUILT_IN_RULES.filter((rule) => rule.eventType === eventType);
+}
+
+export function ruleFor(eventType: string, ability: string): Rule | null {
+  return BUILT_IN_RULES.find((rule) => rule.eventType === eventType && rule.ability === ability) ?? null;
 }
