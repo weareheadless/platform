@@ -39,6 +39,7 @@ import { currentReviewForChange } from "@/lib/site-reviews";
 import {
   activePublishOperationForSite,
   latestPublishOperationFor,
+  latestPublishOperationForSite,
   latestPublishOperationForReview,
 } from "@/lib/publish-operations";
 import {
@@ -55,6 +56,8 @@ import {
   readSiteAgent,
   startReviewBuild,
 } from "@/lib/site-agent-api";
+import { readProposal } from "@/lib/code-proposals";
+import { readReview } from "@/lib/site-reviews";
 import { lastChange } from "@/lib/site-history";
 import { latestReview, reviewPress } from "@/lib/site-review";
 import { retryableFailedPublish } from "@/lib/site-press";
@@ -122,7 +125,6 @@ export async function Workspace({
   const working = isWorking(site, messages);
   /* The live site's own generation, not the conversation's: a new message is not a new site. The
      frame reloads when the site it shows actually changed (a publish), never on chat progress. */
-  const version = publishes[0]?.id ?? "0";
   const database = await db();
   /* The workspace that answers this chat, and how it says it is doing. Read on the load so the
      line above the composer is right before the first message; a workspace that says nothing
@@ -132,6 +134,87 @@ export async function Workspace({
   const live = site.code_repo
     ? await latestRelease(database, site.id).catch(() => null)
     : null;
+  /* The operation, not whichever review is newest, owns the frame while publishing. */
+  const activeOperation = await activePublishOperationForSite(
+    database,
+    site.id,
+  ).catch(() => null);
+  const activeReview =
+    activeOperation?.kind === "publish" &&
+    activeOperation.reviewId &&
+    activeOperation.proposalId &&
+    activeOperation.siteId === site.id &&
+    activeOperation.customerId === customerId
+      ? await readReview(database, activeOperation.reviewId).catch(() => null)
+      : null;
+  const activeProposal =
+    activeOperation?.kind === "publish" &&
+    activeOperation.proposalId &&
+    activeOperation.siteId === site.id &&
+    activeOperation.customerId === customerId
+      ? await readProposal(database, activeOperation.proposalId).catch(() => null)
+      : null;
+  const lastOperation = activeOperation
+    ? activeOperation
+    : await latestPublishOperationForSite(database, site.id).catch(() => null);
+  const lastOperationProposal =
+    lastOperation?.status === "failed" || lastOperation?.status === "partial"
+      ? lastOperation.proposalId
+        ? await readProposal(database, lastOperation.proposalId).catch(() => null)
+        : null
+      : null;
+  const failedLinkedReview =
+    lastOperation &&
+    lastOperation.status !== "queued" &&
+    lastOperation.status !== "running" &&
+    lastOperation.status !== "succeeded" &&
+    lastOperation.reviewId &&
+    lastOperation.proposalId &&
+    lastOperation.siteId === site.id &&
+    lastOperation.customerId === customerId
+      ? await readReview(database, lastOperation.reviewId).catch(() => null)
+      : null;
+  const verifiedFailedReview =
+    failedLinkedReview &&
+    lastOperationProposal &&
+    failedLinkedReview.site_id === site.id &&
+    failedLinkedReview.customer_id === customerId &&
+    failedLinkedReview.proposal_id === lastOperation?.proposalId &&
+    lastOperationProposal.site_id === site.id &&
+    lastOperationProposal.customer_id === customerId &&
+    failedLinkedReview.source?.identity ===
+      (lastOperationProposal.revision?.identity ?? null)
+      ? failedLinkedReview
+      : null;
+  const activeLinkedReview =
+    activeReview &&
+    activeProposal &&
+    activeReview.site_id === site.id &&
+    activeReview.customer_id === customerId &&
+    activeReview.proposal_id === activeOperation?.proposalId &&
+    activeProposal.site_id === site.id &&
+    activeProposal.customer_id === customerId &&
+    activeProposal.id === activeOperation?.proposalId &&
+    activeReview.source?.identity ===
+      (activeProposal.revision?.identity ?? null) &&
+    activeReview.status !== "superseded"
+      ? activeReview
+      : null;
+  const liveSucceededForOperation = Boolean(
+    live?.state === "succeeded" &&
+      activeOperation &&
+      ((activeOperation.releaseId && activeOperation.releaseId === live.id) ||
+        (activeOperation.proposalId &&
+          activeOperation.proposalId === live.proposalId)),
+  );
+  const activeCodePublish = Boolean(
+    activeOperation?.kind === "publish" && activeOperation.proposalId,
+  );
+  const version =
+    live?.state === "succeeded" &&
+    (!activeOperation || liveSucceededForOperation)
+      ? live.id
+      : publishes[0]?.id ?? "0";
   /* One review per site, chosen once. A source change and a content change live in different
      tables, and reading them separately is what once let the window draw one while the press
      published another — or a change belonging to a different site under the same customer. A
@@ -139,7 +222,27 @@ export async function Workspace({
      editor shows the live site and the publish confirmation, not a preview gate. */
   const latest = await latestReview(database, site.id).catch(() => null);
   const chosen =
-    latest &&
+    activeLinkedReview && activeProposal && !liveSucceededForOperation
+      ? {
+          kind: "code" as const,
+          id: activeProposal.id,
+          message: activeReview?.message ?? "",
+          proposal: activeProposal,
+          created_at: activeProposal.created_at,
+          drawable: Boolean(activeProposal.revision || activeProposal.preview),
+        }
+      : verifiedFailedReview && lastOperationProposal
+        ? {
+            kind: "code" as const,
+            id: lastOperationProposal.id,
+            message: verifiedFailedReview.message,
+            proposal: lastOperationProposal,
+            created_at: lastOperationProposal.created_at,
+            drawable: Boolean(lastOperationProposal.revision || lastOperationProposal.preview),
+          }
+      : activeCodePublish
+        ? null
+      : latest &&
     !(
       latest.kind === "code" &&
       live?.state === "succeeded" &&
@@ -153,21 +256,23 @@ export async function Workspace({
      document instead of the previous one from a browser cache. Read from the dashboard's own
      review row, never from the workspace. */
   const storedReview =
-    chosen?.kind === "code"
+    activeLinkedReview ??
+    verifiedFailedReview ??
+    (chosen?.kind === "code"
       ? await currentReviewForChange(database, site.id, {
           proposalId: chosen.id,
           identity: chosen.proposal.revision?.identity ?? null,
         }).catch(() => null)
-      : null;
+      : null);
   const operation = storedReview
     ? await latestPublishOperationForReview(database, storedReview.id).catch(
         () => null,
       )
-    : chosen
+    : activeOperation ?? (chosen
       ? await latestPublishOperationFor(database, {
           proposalId: chosen.id,
         }).catch(() => null)
-      : null;
+      : lastOperation);
   const publishFailed = Boolean(
     storedReview?.status === "failed" &&
     operation &&
@@ -175,10 +280,6 @@ export async function Workspace({
   );
   /* A rollback operation has no review or proposal link, so the site's active operation is what
      keeps the toolbar refreshing until it finishes. */
-  const activeOperation = await activePublishOperationForSite(
-    database,
-    site.id,
-  ).catch(() => null);
   /* A failed publish whose unfinished steps can still be retried is offered here, once: the
      site's latest publish operation, unless a newer release already succeeded. */
   const retryable = await retryableFailedPublish(database, site.id).catch(
@@ -243,7 +344,12 @@ export async function Workspace({
   /* Only a current, ready, staged code review is eligible for its isolated review host. */
   let stagedReview: { heldIdentity: string; sha: string; tree: string } | null =
     null;
-  if (review?.kind === "code" && storedReview?.status === "ready" && agent) {
+  if (
+    review?.kind === "code" &&
+    (storedReview?.status === "ready" ||
+      (operationBusy && storedReview?.status === "publishing")) &&
+    agent
+  ) {
     const staged = review.proposal.staged;
     const identity = review.proposal.revision?.identity ?? null;
     const stagedSha = (staged?.sha ?? "").trim().toLowerCase();
@@ -289,7 +395,17 @@ export async function Workspace({
     });
   }
   let workingHost: string | null = null;
-  if (agent && !stagedReview) {
+  const showLiveSite =
+    live?.state === "succeeded" &&
+    (!activeOperation || liveSucceededForOperation) &&
+    !review;
+  if (
+    agent &&
+    !stagedReview &&
+    !showLiveSite &&
+    !publishFailed &&
+    !(operationBusy && activeCodePublish && !activeLinkedReview)
+  ) {
     workingHost = await prepareWorkingHost(site.id, tenantId).catch((error) => {
       console.error(
         `[workspace] could not prepare a working host for ${site.id}`,
@@ -321,7 +437,7 @@ export async function Workspace({
         : null;
   /* The review host link and frame share the exact staged host; a mint failure is explicit, never
      silently replaced by a working copy or the live demo. */
-  const reviewPath = review
+  const reviewPath = review && !publishFailed
     ? reviewHost
       ? `https://${reviewHost}/`
       : stagedReview
@@ -365,8 +481,9 @@ export async function Workspace({
   /* What the window has to say before it can show the site: the workspace itself waking. A
      review build is never prepared from this window; it is built at stage time and shown on its
      own page. */
-  const startPhase: StartPhase | null =
-    sandbox?.state === "failed"
+  const startPhase: StartPhase | null = showLiveSite
+    ? null
+    : sandbox?.state === "failed"
       ? "failed"
       : sandbox && (sandbox.state === "absent" || sandbox.state === "starting")
         ? "workspace"
@@ -380,14 +497,16 @@ export async function Workspace({
     />
   ) : null;
   const framePlaceholder =
-    stagedReview && !reviewHost ? (
+    operationBusy && activeCodePublish && !activeLinkedReview ? (
+      <p className="notice" role="status">
+        The staged review preview is unavailable while this publish is running.
+      </p>
+    ) : stagedReview && !reviewHost ? (
       <p className="notice" role="status">
         The staged review preview is unavailable. Refresh to retry; the working
         and live sites are not shown in its place.
       </p>
-    ) : (
-      placeholder
-    );
+    ) : placeholder;
   const liveNotice =
     !review && !activeOperation && live?.state === "succeeded"
       ? {
