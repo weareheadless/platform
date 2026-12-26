@@ -256,9 +256,9 @@ describe("compose", () => {
     expect(result.detail).toContain("purpose");
   });
 
-  it("maps a 5xx to evidence_provider_failed and a timeout to evidence_timeout", async () => {
+  it("maps a 5xx to evidence_unavailable and a timeout to evidence_timeout", async () => {
     const failed = await stubFor(() => ({ status: 503, json: { schemaVersion: "error/1", error: { code: "ENQUEUE_FAILED", message: "queue down", retryable: true } } }));
-    expect(await clientFor(failed).compose(composeInput())).toMatchObject({ state: "failed", code: "evidence_provider_failed" });
+    expect(await clientFor(failed).compose(composeInput())).toMatchObject({ state: "failed", code: "evidence_unavailable" });
 
     const slow = await stubFor(() => ({ status: 201, json: { id: "m_1", hash: HASH }, delayMs: 300 }));
     expect(await clientFor(slow, { timeoutMs: 40 }).compose(composeInput())).toMatchObject({
@@ -454,4 +454,48 @@ describe("research result detail read", () => {
       code: "research_not_found",
     });
   });
+});
+
+describe("transient evidence provider failures", () => {
+  it.each([429, 503])("marks create status %i unavailable with its call name", async (status) => {
+    const stub = await stubFor(() => ({ status, json: { error: { message: "temporary" } } }));
+    expect(await clientFor(stub).compose(composeInput())).toMatchObject({
+      state: "failed", code: "evidence_unavailable", detail: expect.stringContaining("composing the evidence set"),
+    });
+  });
+
+  it.each([429, 503])("marks read status %i unavailable with its call name", async (status) => {
+    const stub = await stubFor((request) => request.method === "POST"
+      ? { status: 201, json: { id: "m1", hash: HASH } }
+      : request.pathname.startsWith("/v1/manifests/")
+        ? { status, json: { error: { message: "temporary" } } }
+        : { status: 200, json: { schemaVersion: "research-runs/1", items: [] } });
+    expect(await clientFor(stub).compose(composeInput())).toMatchObject({
+      state: "failed", code: "evidence_unavailable", detail: expect.stringContaining("reading the evidence set"),
+    });
+  });
+
+  it.each([429, 503])("marks list status %i unavailable with its call name", async (status) => {
+    const stub = await stubFor(() => ({ status: 200, json: { id: "m1", hash: HASH } }),
+      { status, json: { error: { message: "temporary" } } });
+    expect(await clientFor(stub).compose(composeInput())).toMatchObject({
+      state: "failed", code: "evidence_unavailable", detail: expect.stringContaining("listing finished research"),
+    });
+  });
+
+  it("names the timed-out call and includes elapsed milliseconds", async () => {
+    const stub = await stubFor(() => ({ status: 201, json: { id: "m1", hash: HASH }, delayMs: 100 }),
+      { status: 200, json: { schemaVersion: "research-runs/1", items: [] } });
+    const result = await clientFor(stub, { timeoutMs: 30 }).compose(composeInput());
+    expect(result).toMatchObject({ state: "failed", code: "evidence_timeout" });
+    if (result.state !== "failed") throw new Error("expected timeout failure");
+    expect(result.detail).toMatch(/composing the evidence set, \d+ ms/);
+  });
+
+  it.each([[400, "provider_bad_request"], [401, "provider_auth"], [409, "evidence_provider_failed"]] as const)(
+    "keeps create status %i mapped to %s", async (status, code) => {
+      const stub = await stubFor(() => ({ status, json: { error: { message: "unchanged" } } }));
+      expect(await clientFor(stub).compose(composeInput())).toMatchObject({ state: "failed", code });
+    },
+  );
 });
