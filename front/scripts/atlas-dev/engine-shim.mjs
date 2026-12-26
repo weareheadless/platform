@@ -120,7 +120,7 @@ export function createShim({ site, token, pack, poiLayers = [], marineFixture = 
 	function devMedia(key, spec) {
 		if (!spec) return {};
 		const [url, width, height] = spec.split(",");
-		return { [key]: { url, width: Number(width) || undefined, height: Number(height) || undefined, contentType: url.endsWith(".png") ? "image/png" : undefined } };
+		return { [key]: { url, width: Number(width) || undefined, height: Number(height) || undefined, contentType: url.endsWith(".svg") ? "image/svg+xml" : url.endsWith(".png") ? "image/png" : undefined } };
 	}
 
 	function settingsAnswer(locale) {
