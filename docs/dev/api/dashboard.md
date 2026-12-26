@@ -33,7 +33,8 @@ themselves; `npm run docs:extract` rewrites it and `npm run docs:check` fails wh
 | `GET` | `/api/internal/workspace-tenants` | [`apps/web/src/app/api/internal/workspace-tenants/route.ts:21`](../../../apps/web/src/app/api/internal/workspace-tenants/route.ts#L21) |
 | `POST` | `/api/login` | [`apps/web/src/app/api/login/route.ts:17`](../../../apps/web/src/app/api/login/route.ts#L17) |
 | `POST` | `/api/logout` | [`apps/web/src/app/api/logout/route.ts:5`](../../../apps/web/src/app/api/logout/route.ts#L5) |
-| `POST` | `/api/ops/assistant` | [`apps/web/src/app/api/ops/assistant/route.ts:24`](../../../apps/web/src/app/api/ops/assistant/route.ts#L24) |
+| `GET` | `/api/ops/assistant` | [`apps/web/src/app/api/ops/assistant/route.ts:70`](../../../apps/web/src/app/api/ops/assistant/route.ts#L70) |
+| `POST` | `/api/ops/assistant` | [`apps/web/src/app/api/ops/assistant/route.ts:48`](../../../apps/web/src/app/api/ops/assistant/route.ts#L48) |
 | `POST` | `/api/ops/autopilot` | [`apps/web/src/app/api/ops/autopilot/route.ts:23`](../../../apps/web/src/app/api/ops/autopilot/route.ts#L23) |
 | `POST` | `/api/ops/close-first-build` | [`apps/web/src/app/api/ops/close-first-build/route.ts:22`](../../../apps/web/src/app/api/ops/close-first-build/route.ts#L22) |
 | `POST` | `/api/ops/content-job` | [`apps/web/src/app/api/ops/content-job/route.ts:37`](../../../apps/web/src/app/api/ops/content-job/route.ts#L37) |
