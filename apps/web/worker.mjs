@@ -46,7 +46,7 @@ const worker = {
             // hot loop of Worker invocations either.
             if (result.state === "running" && body.leaseOwner) {
               const queue = env.SITE_JOBS;
-              if (queue) await queue.send({ ...body, leaseOwner: body.leaseOwner }, { delaySeconds: GENERATION_POLL_DELAY_SECONDS });
+              if (queue) await queue.send({ ...body, leaseOwner: body.leaseOwner }, { delaySeconds: result.delaySeconds ?? GENERATION_POLL_DELAY_SECONDS });
             }
           });
           message.ack();

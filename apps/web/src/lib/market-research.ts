@@ -328,6 +328,7 @@ const RETRYABLE_START_FAILURES = new Set([
   "evidence_timeout",
   "evidence_unreachable",
   "evidence_provider_failed",
+  "evidence_unavailable",
 ]);
 
 const ACTIVE_WHERE = `WHERE customer_id = ?1 AND week_key = ?2 AND status IN ('requested', 'running')`;
