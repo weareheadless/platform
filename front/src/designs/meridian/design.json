@@ -1,5 +1,6 @@
 {
 	"name": "Meridian",
+	"demo": "https://clearwater-physio-da9b.weareheadless.site",
 	"tagline": "Calm, precise and trustworthy: a visible grid, a refined serif, services that scroll beside a pinned photo, and booking always one tap away.",
 	"bestFor": ["clinic", "physiotherapy", "dentist", "therapist", "law firm", "accountant", "financial adviser", "architect", "real estate", "consultancy"],
 	"ecommerce": false,

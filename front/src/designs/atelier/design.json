@@ -1,5 +1,6 @@
 {
 	"name": "Atelier",
+	"demo": "https://maison-orla-4929.weareheadless.site",
 	"tagline": "An editorial boutique: quiet luxury, big photography, a liquid image transition as you scroll.",
 	"bestFor": ["ceramics", "fashion", "jewellery", "beauty", "home goods", "crafts", "concept store"],
 	"ecommerce": true,

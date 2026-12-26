@@ -1,5 +1,6 @@
 {
 	"name": "Prism",
+	"demo": "https://lumen-labs-d852.weareheadless.site",
 	"tagline": "Dark, luminous and precise: a living WebGL light field, glass panels, headlines that resolve as you arrive.",
 	"bestFor": ["design studio", "agency", "software", "SaaS", "AI tools", "freelancer", "consultant", "coach", "photographer", "music producer"],
 	"ecommerce": false,

@@ -1,5 +1,6 @@
 {
 	"name": "Hearth",
+	"demo": "https://crumb-co-9569.weareheadless.site",
 	"tagline": "A warm neighbourhood favourite: chunky type, oven-arch photos, a deck of offerings that stacks as you scroll.",
 	"bestFor": ["bakery", "café", "restaurant", "food truck", "florist", "salon", "barber", "cleaning service", "local trades", "family business"],
 	"ecommerce": false,
