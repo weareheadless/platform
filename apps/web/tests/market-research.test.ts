@@ -809,6 +809,45 @@ describe("weekly market research sweep", () => {
     });
   });
 
+  it("marks the week failed and does not start again after a non-retryable provider refusal", async () => {
+    const { database, sqlite } = testDatabase();
+    seedResearchTenant(sqlite, "tenant-a");
+    const refusal = {
+      schemaVersion: "error/1",
+      error: {
+        code: "IDEMPOTENCY_CONFLICT",
+        message: "idempotency key already used for a different request",
+        retryable: false,
+      },
+    };
+    const stub = await stubFor((request) => {
+      if (request.method === "POST" && request.pathname === "/v1/research-runs") {
+        return { status: 409, json: refusal };
+      }
+      return { status: 501, json: { error: "not implemented" } };
+    });
+    const provider = providerFor(stub);
+
+    const first = await sweepMarketResearch(database, provider, T0);
+    expect(first).toMatchObject({ started: 0, startFailed: 1, failed: 1 });
+    expect(researchRow(sqlite, "tenant-a")).toMatchObject({
+      status: "failed",
+      reason: "IDEMPOTENCY_CONFLICT: idempotency key already used for a different request",
+      finished_at: "2026-12-14T09:00:00Z",
+    });
+
+    const second = await sweepMarketResearch(database, provider, T0 + TWO_MINUTES);
+    expect(second).toMatchObject({ admitted: 0, started: 0, startFailed: 0, replayed: 0, failed: 0 });
+    expect(
+      stub.requests.filter((request) => request.method === "POST" && request.pathname === "/v1/research-runs"),
+    ).toHaveLength(1);
+    expect(researchRow(sqlite, "tenant-a")).toMatchObject({
+      status: "failed",
+      reason: "IDEMPOTENCY_CONFLICT: idempotency key already used for a different request",
+      finished_at: "2026-12-14T09:00:00Z",
+    });
+  });
+
   it("polls an active run to completed and stores the provider finish time", async () => {
     const { database, sqlite } = testDatabase();
     seedResearchTenant(sqlite, "tenant-a");

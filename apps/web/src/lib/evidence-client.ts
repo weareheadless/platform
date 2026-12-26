@@ -187,6 +187,14 @@ export class HttpEvidenceProviderClient implements EvidenceProviderClient {
     }
     if (status < 200 || status > 299) {
       const error = providerError(body);
+      if (error.retryable === false) {
+        const detail = [error.code, error.message].filter(Boolean).join(": ");
+        return {
+          state: "failed",
+          code: "evidence_refused",
+          detail: detail || `The evidence provider refused the research request with ${status}.`,
+        };
+      }
       return {
         state: "failed",
         code: "evidence_provider_failed",

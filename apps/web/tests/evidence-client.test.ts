@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from "vitest";
 
-import { HttpEvidenceProviderClient, providerLanguages } from "@/lib/evidence-client";
+import { HttpEvidenceProviderClient, providerLanguages, type ResearchRequestPayload } from "@/lib/evidence-client";
 import type { ContentJobMapping } from "@/lib/content-job-mapping";
 import type { OwnerContentContext } from "@/lib/content-job-context";
 import type { ContentKind } from "@/lib/content-jobs";
@@ -344,6 +344,84 @@ describe("research runs named in the manifest request", () => {
       detail: expect.any(String),
     });
     expect(stub.requests.some((request) => request.method === "POST")).toBe(false);
+  });
+});
+
+function startInput(): ResearchRequestPayload {
+  return {
+    schemaVersion: "research-run/1",
+    kind: "research_request",
+    tenantId: "cust_fixture",
+    siteId: "crawl-site-1",
+    purpose: "market",
+    question: "What do people in Bristol need?",
+    scope: {
+      market: "Bristol",
+      city: null,
+      neighborhoods: [],
+      topics: ["bread"],
+      languages: ["en"],
+      window: { from: "2026-12-01T00:00:00Z", to: "2026-12-08T00:00:00Z" },
+      geography: null,
+    },
+    context: { profileRevision: 1, profileHash: `sha256:${"0".repeat(64)}` },
+    budget: { maxSources: 30, maxCostUsd: 1, maxWallSeconds: 900 },
+    idempotencyKey: "market:cust_fixture:2026-W51",
+    requestedBy: { appId: "headless-platform", runId: null, actionId: null },
+  };
+}
+
+describe("research run start", () => {
+  it("maps a non-retryable refusal to evidence_refused with the provider's code and message", async () => {
+    const stub = await stubFor((request) => {
+      expect(request.method).toBe("POST");
+      expect(request.pathname).toBe("/v1/research-runs");
+      return {
+        status: 409,
+        json: {
+          schemaVersion: "error/1",
+          error: {
+            code: "IDEMPOTENCY_CONFLICT",
+            message: "idempotency key already used for a different request",
+            retryable: false,
+          },
+        },
+      };
+    });
+    const result = await clientFor(stub).startResearch(startInput());
+    expect(result).toEqual({
+      state: "failed",
+      code: "evidence_refused",
+      detail: "IDEMPOTENCY_CONFLICT: idempotency key already used for a different request",
+    });
+  });
+
+  it("keeps a 409 or 503 without retryable:false as evidence_provider_failed", async () => {
+    const conflict = await stubFor(() => ({
+      status: 409,
+      json: {
+        schemaVersion: "error/1",
+        error: { code: "IDEMPOTENCY_CONFLICT", message: "request still in flight", retryable: true },
+      },
+    }));
+    expect(await clientFor(conflict).startResearch(startInput())).toMatchObject({
+      state: "failed",
+      code: "evidence_provider_failed",
+      detail: "request still in flight",
+    });
+
+    const down = await stubFor(() => ({
+      status: 503,
+      json: {
+        schemaVersion: "error/1",
+        error: { code: "ENQUEUE_FAILED", message: "queue down" },
+      },
+    }));
+    expect(await clientFor(down).startResearch(startInput())).toMatchObject({
+      state: "failed",
+      code: "evidence_provider_failed",
+      detail: "queue down",
+    });
   });
 });
 
