@@ -28,6 +28,13 @@ async function shot(page, name) {
 }
 const browser = await chromium.launch({ args: ["--no-sandbox", "--use-gl=swiftshader", "--enable-unsafe-swiftshader"] });
 const failuresBefore = () => results.filter((r) => !r.pass).length;
+// The live contract auto-mounts the world for a normal visitor; this lane asserts the
+// control-driven mount and recovery steps, so each context opens as a save-data visitor,
+// where the world waits for the button (same opt-out verify-atlas-w2-journey uses).
+const optOutOfAutoMount = (context) =>
+	context.addInitScript(() => {
+		Object.defineProperty(navigator, "connection", { configurable: true, value: { saveData: true, effectiveType: "4g" } });
+	});
 const readyExpr = () => {
 	const w = document.querySelector(".ce")?.__atlasWorld;
 	const st = w?.getState?.();
@@ -44,6 +51,7 @@ async function engage(page, { skipOpening = true } = {}) {
 // --- 1. WebGL context loss + restore on ES / MXN / selected listing -------------------------
 {
 	const context = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+	await optOutOfAutoMount(context);
 	const page = await context.newPage();
 	const errors = [];
 	page.on("pageerror", (error) => errors.push(String(error)));
@@ -87,10 +95,12 @@ async function engage(page, { skipOpening = true } = {}) {
 		check(lostInfo.status === "contextlost" && lostInfo.errorShown && /context|contexto/i.test(lostInfo.error) && lostInfo.rows === 12 && lostInfo.selected === "muwan", "context loss shows honest message and keeps catalogue/selection usable", JSON.stringify(lostInfo));
 		await shot(page, "context-lost-es-phone");
 		await page.evaluate(() => window.__w3Ext?.restoreContext?.());
+		// Wait for the restored phase (status ready/complete and the context-lost message cleared);
+		// the status can flip back before the runtime emits contextrestored:restored under software GL.
 		await page.waitForFunction(() => {
 			const el = document.querySelector(".ce");
 			const st = el?.__atlasWorld?.getState?.();
-			return el?.classList.contains("is-world-live") && (st?.status === "ready" || st?.status === "complete");
+			return el?.classList.contains("is-world-live") && (st?.status === "ready" || st?.status === "complete") && (document.querySelector("[data-world-error]")?.hidden ?? false);
 		}, null, { timeout: 90000 });
 		await page.waitForTimeout(600);
 		const restored = await page.evaluate(() => {
@@ -112,6 +122,7 @@ async function engage(page, { skipOpening = true } = {}) {
 // --- 2. Failed individual tile: bounded retries, coherent view, explicit retry ---------------
 {
 	const context = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+	await optOutOfAutoMount(context);
 	const page = await context.newPage();
 	const tilePattern = /\/tiles\/sector_1_1\.bin\.gz$/;
 	const tileSeeks = [];
@@ -164,6 +175,7 @@ async function engage(page, { skipOpening = true } = {}) {
 // --- 3. Missing optional asset (sky) disables only that upgrade -------------------------------
 {
 	const context = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+	await optOutOfAutoMount(context);
 	const page = await context.newPage();
 	const skyRequests = [];
 	await page.route(/\/assets\/sky\//, (route) => { skyRequests.push(route.request().url()); return route.abort("failed"); });
@@ -185,6 +197,7 @@ async function engage(page, { skipOpening = true } = {}) {
 // --- 4. Failed runtime module import -> fallback -> single in-place Retry ---------------------
 {
 	const context = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+	await optOutOfAutoMount(context);
 	const page = await context.newPage();
 	let blockRuntime = true;
 	const runtimeRequests = [];
@@ -243,6 +256,7 @@ async function engage(page, { skipOpening = true } = {}) {
 {
 	for (const [label, viewport] of [["desktop", { width: 1280, height: 800 }], ["phone-390", { width: 390, height: 844 }]]) {
 		const context = await browser.newContext({ viewport, javaScriptEnabled: false });
+	await optOutOfAutoMount(context);
 		const page = await context.newPage();
 		const res = await page.goto(base + "/explore?town=tulum&sort=name&dev=muwan", { waitUntil: "load" });
 		const info = await page.evaluate(() => ({
@@ -255,7 +269,11 @@ async function engage(page, { skipOpening = true } = {}) {
 			rowsVisible: [...document.querySelectorAll("[data-explore-row]")].filter((el) => el.getBoundingClientRect().height > 0).length,
 			worldNodes: document.querySelectorAll(".aw4-root, [data-atlas-world-v4], canvas").length,
 		}));
-		check(res.status() === 200 && info.rows === 12 && info.rowsVisible === 12 && info.title === "Muwan" && info.detail === "/listings/muwan" && info.overflow <= 1 && !info.toggleVisible && info.worldNodes === 0, `${label} JS-off: SSR Explore browse/detail links stay usable`, JSON.stringify(info));
+		// A selected listing with JS off replaces the desktop results browser with the SSR detail by
+		// design (verify-atlas-w2-journey documents the same contract); the phone sheet still shows
+		// the 12 rows. Both keep the SSR detail link usable and no world nodes.
+		const rowsVisibleExpected = label === "desktop" ? 0 : 12;
+		check(res.status() === 200 && info.rows === 12 && info.rowsVisible === rowsVisibleExpected && info.title === "Muwan" && info.detail === "/listings/muwan" && info.overflow <= 1 && !info.toggleVisible && info.worldNodes === 0, `${label} JS-off: SSR Explore browse/detail links stay usable`, `${JSON.stringify(info)} rowsVisibleExpected=${rowsVisibleExpected}`);
 		await page.goto(base + info.detail, { waitUntil: "load" });
 		const detail = await page.evaluate(() => ({
 			h1: document.querySelector("h1")?.textContent,
@@ -274,6 +292,7 @@ async function engage(page, { skipOpening = true } = {}) {
 // --- 6. No leaked renderer/root after detail leave + return -----------------------------------
 {
 	const context = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+	await optOutOfAutoMount(context);
 	const page = await context.newPage();
 	const errors = [];
 	page.on("pageerror", (error) => errors.push(String(error)));

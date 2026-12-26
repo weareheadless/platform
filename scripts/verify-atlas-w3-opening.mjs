@@ -49,7 +49,7 @@ async function startTelemetry(page) {
 			tel.samples.push({
 				t: Math.round(performance.now() - tel.startedAt),
 				pose: cam?.pose ? { x: cam.pose.x, y: cam.pose.y, z: cam.pose.z, headingDeg: cam.pose.headingDeg, pitchDeg: cam.pose.pitchDeg } : null,
-				op: op ? { active: !!op.active, phase: op.phase ?? null, elapsedS: op.elapsedS ?? null, progress: op.progress ?? null, durationS: op.durationS ?? null, waiting: !!op.waitingForScenery, held: !!op.held, heldReason: op.heldReason ?? null, interruptedBy: op.interruptedBy ?? null, pinsVisible: !!op.pinsVisible, pinProgress: op.pinProgress ?? 0, redirects: op.redirects ?? 0, paused: !!op.paused } : null,
+				op: op ? { active: !!op.active, phase: op.phase ?? null, elapsedS: op.elapsedS ?? null, progress: op.progress ?? null, durationS: op.durationS ?? null, waiting: !!op.waitingForScenery, held: !!op.held, heldReason: op.heldReason ?? null, interruptedBy: op.interruptedBy ?? null, pinsVisible: !!op.pinsVisible, pinProgress: op.pinProgress ?? 0, redirects: op.redirects ?? 0, paused: !!op.paused, preRoll: !!op.preRoll, preRollReason: op.preRollReason ?? null, holdCapS: op.holdCapS ?? null } : null,
 				status: st?.status ?? null,
 			});
 		};
@@ -114,8 +114,12 @@ async function readTelemetry(page, extra = {}) {
 function analyze(tel, opts = {}) {
 	const samples = tel.samples.filter((s) => s.pose);
 	const active = samples.filter((s) => s.op?.active);
-	const first = active[0] ?? null;
-	const last = active[active.length - 1] ?? null;
+	// Pre-roll is the intentional broader-view hold while scenery loads before the shot starts
+	// (it can last up to the runtime's hold cap under software GL). Measure the shot itself from
+	// the samples after pre-roll; the end state and early/late click timings use elapsedS.
+	const travel = active.filter((s) => s.op.preRoll !== true);
+	const first = travel[0] ?? null;
+	const last = travel[travel.length - 1] ?? null;
 	const phases = [...new Set(active.map((s) => s.op.phase).filter(Boolean))];
 	let maxStep = 0;
 	let sumStep = 0;
@@ -126,8 +130,8 @@ function analyze(tel, opts = {}) {
 	let maxElapsedFreezeMs = 0;
 	let freezeStart = null;
 	let elapsedRegressions = 0;
-	for (let i = 1; i < active.length; i += 1) {
-		const a = active[i - 1], b = active[i];
+	for (let i = 1; i < travel.length; i += 1) {
+		const a = travel[i - 1], b = travel[i];
 		const dt = Math.max(1, b.t - a.t);
 		const d = Math.hypot(b.pose.x - a.pose.x, b.pose.y - a.pose.y, b.pose.z - a.pose.z);
 		if (d > maxStep) maxStep = d;
@@ -148,7 +152,9 @@ function analyze(tel, opts = {}) {
 	const endT = last ? last.t : null;
 	const after = endT !== null ? samples.filter((s) => s.t > endT + 350) : [];
 	const driftAfterEnd = last && after.length ? Math.max(...after.map((s) => Math.hypot(s.pose.x - last.pose.x, s.pose.y - last.pose.y, s.pose.z - last.pose.z))) : null;
-	const activeDurationS = first && last ? (last.t - first.t) / 1000 : 0;
+	// elapsedS is the runtime's own shot clock (monotonic through a redirect); the wall sampler
+	// span on software GL includes pre-roll and frame-block time.
+	const activeDurationS = first && last ? Math.max(0, (last.op.elapsedS ?? 0) - (first.op.elapsedS ?? 0)) : 0;
 	const openingDurationS = activeDurationS;
 	const pinsBySampler = active.some((s) => s.op.pinsVisible || s.op.pinProgress > 0);
 	// The observer sees the layer's own `show` toggle, which is computed from the same
@@ -159,7 +165,7 @@ function analyze(tel, opts = {}) {
 	const phasesHas = (p) => phases.includes(p);
 	return {
 		sampleCount: samples.length,
-		activeSamples: active.length,
+		activeSamples: travel.length,
 		activeDurationS: Math.round(activeDurationS * 100) / 100,
 		maxStep,
 		avgStep: stepCount ? sumStep / stepCount : 0,
@@ -194,9 +200,14 @@ function describeEvents(tel) {
 async function newRecordedContext(name, viewport, extra = {}) {
 	const context = await browser.newContext({ viewport, recordVideo: { dir: videoDir, size: viewport }, ...extra });
 	// HEAD auto-mounts the world for a normal visitor; this lane drives the press-to-engage path,
-	// so every context opens as a save-data visitor, where the world waits for the button.
+	// so keep the idle auto-mount from starting. Save-data is not used here because the runtime
+	// honestly treats it as a low-power/reduced-motion visit, which skips the opening this lane
+	// measures. The explicit button still mounts the world normally.
 	await context.addInitScript(() => {
-		Object.defineProperty(navigator, "connection", { configurable: true, value: { saveData: true, effectiveType: "4g" } });
+		try {
+			Object.defineProperty(window, "requestIdleCallback", { configurable: true, value: () => 0 });
+			Object.defineProperty(window, "cancelIdleCallback", { configurable: true, value: () => {} });
+		} catch { /* ignore */ }
 	});
 	const page = await context.newPage();
 	page.__videoName = name;
@@ -236,7 +247,7 @@ async function finishContext(context, page, name) {
 	await startTelemetry(page);
 	await page.click("[data-world-activate]");
 	await page.waitForFunction(ACTIVE, null, { timeout: 60000, polling: 50 });
-	await page.waitForFunction(DONE, null, { timeout: 45000, polling: 50 });
+	await page.waitForFunction(DONE, null, { timeout: 120000, polling: 50 });
 	await page.waitForTimeout(1400);
 	const settledA = await page.evaluate(() => document.querySelector(".ce").__atlasWorld.getCamera()?.pose);
 	await page.waitForTimeout(1600);
@@ -270,7 +281,7 @@ async function finishContext(context, page, name) {
 	await startTelemetry(page);
 	await page.click("[data-world-activate]");
 	await page.waitForFunction(ACTIVE, null, { timeout: 60000, polling: 50 });
-	await page.waitForFunction(DONE, null, { timeout: 45000, polling: 50 });
+	await page.waitForFunction(DONE, null, { timeout: 120000, polling: 50 });
 	await page.waitForTimeout(1400);
 	const settledA = await page.evaluate(() => document.querySelector(".ce").__atlasWorld.getCamera()?.pose);
 	await page.waitForTimeout(1600);
@@ -310,7 +321,9 @@ async function finishContext(context, page, name) {
 	await page.goto(base + START_PATH, { waitUntil: "networkidle", timeout: 120000 });
 	await page.click("[data-world-activate]");
 	await page.waitForFunction(ACTIVE, null, { timeout: 60000, polling: 50 });
-	await page.waitForTimeout(1600);
+	// Let the pre-roll hold release and the shot clock advance (software GL makes pre-roll up to its cap).
+	await page.waitForFunction(() => { const op = document.querySelector(".ce")?.__atlasWorld?.getOpening?.(); return Boolean(op) && (op.active === false || (op.preRoll === false && (op.elapsedS ?? 0) > 0.5)); }, null, { timeout: 120000, polling: 100 }).catch(() => {});
+	await page.waitForTimeout(300);
 	const during = await readTelemetry(page);
 	const duringAnalyze = analyze(during);
 	const activeState = await page.evaluate(() => ({ opening: document.querySelector(".ce").__atlasWorld.getOpening(), camera: document.querySelector(".ce").__atlasWorld.getCamera()?.pose, selected: document.querySelector(".ce").dataset.selected, events: (document.querySelector(".ce").__atlasExploreLog ?? []).map((e) => e.type) }));
@@ -408,7 +421,7 @@ for (const [label, viewport, targetElapsedS, name, hasTouch] of [
 		const pick = rows.find((s) => { const h = payload.homes[s]; return h && typeof h.lat === "number" && Number.isFinite(h.lat) && typeof h.lng === "number" && Number.isFinite(h.lng); }) ?? null;
 		let waitState = "ok";
 		await new Promise((resolve) => {
-			const timer = window.setTimeout(() => { waitState = "timeout"; resolve(); }, 20000);
+			const timer = window.setTimeout(() => { waitState = "timeout"; resolve(); }, 60000);
 			const tick = () => {
 				const op = w.getOpening?.();
 				if (op && op.active === true && (op.elapsedS ?? 0) >= target) { window.clearTimeout(timer); resolve(); return; }
@@ -427,7 +440,7 @@ for (const [label, viewport, targetElapsedS, name, hasTouch] of [
 	await page.waitForFunction((s) => location.search.includes(`dev=${s}`), slug, { timeout: 20000, polling: 50 });
 	await page.waitForTimeout(500);
 	const afterClick = await page.evaluate(() => { const w = document.querySelector(".ce").__atlasWorld; return { opening: w.getOpening?.() ?? null, pose: w.getCamera()?.pose, selected: document.querySelector(".ce").dataset.selected, events: (document.querySelector(".ce").__atlasExploreLog ?? []).map((e) => e.type) }; });
-	await page.waitForFunction(DONE, null, { timeout: 45000, polling: 50 });
+	await page.waitForFunction(DONE, null, { timeout: 120000, polling: 50 });
 	await page.waitForTimeout(1200);
 	const tel = await readTelemetry(page);
 	const video = await finishContext(context, page, name);
@@ -469,8 +482,17 @@ for (const [label, viewport, targetElapsedS, name, hasTouch] of [
 	await page.goto(base + START_PATH, { waitUntil: "networkidle", timeout: 120000 });
 	await startTelemetry(page);
 	await page.click("[data-world-activate]");
-	await page.waitForFunction(READY, null, { timeout: 60000, polling: 50 });
-	await page.waitForTimeout(1200);
+	await page.waitForFunction(ACTIVE, null, { timeout: 60000, polling: 50 }).catch(() => {});
+	// R3 reduced-motion contract (test-atlas-world-v4-opening): the world enters the pre-roll still
+	// hold on frame 0 while the scenery attaches, then snaps to the settled rest pose with
+	// opening-end reason reduced-motion (or snaps at the hold cap). No descent travel occurs.
+	await page.waitForFunction(DONE, null, { timeout: 180000, polling: 100 });
+	// Ensure enough settled telemetry samples (software GL throttles the 50 ms sampler).
+	await page.waitForFunction(() => {
+		const poses = (window.__w3Tel?.samples ?? []).filter((s) => s.pose && (!s.op || !s.op.active));
+		return poses.length >= 3 && poses[poses.length - 1].t - poses[0].t > 800;
+	}, null, { timeout: 30000, polling: 100 }).catch(() => {});
+	await page.waitForTimeout(200);
 	const rm = await page.evaluate(() => {
 		const w = document.querySelector(".ce").__atlasWorld;
 		const st = w.getState();
@@ -478,16 +500,22 @@ for (const [label, viewport, targetElapsedS, name, hasTouch] of [
 	});
 	const tel = await readTelemetry(page);
 	const samples = tel.samples.filter((s) => s.pose);
-	const minT = samples.length ? samples[0].t : 0;
-	const maxT = samples.length ? samples[samples.length - 1].t : 0;
-	const spread = samples.length > 1 ? samples.reduce((acc, s) => Math.max(acc, Math.hypot(s.pose.x - samples[0].pose.x, s.pose.y - samples[0].pose.y, s.pose.z - samples[0].pose.z), Math.abs(s.pose.headingDeg - samples[0].pose.headingDeg), Math.abs(s.pose.pitchDeg - samples[0].pose.pitchDeg)), 0) : 0;
+	const settledSamples = samples.filter((s) => !s.op || !s.op.active);
+	const activeSamples = samples.filter((s) => s.op?.active);
+	const nonPreRollActive = activeSamples.filter((s) => s.op.preRoll !== true);
+	const preRollPose = activeSamples.filter((s) => s.op.preRoll === true);
+	const preRollSpread = preRollPose.length > 1 ? preRollPose.reduce((acc, s) => Math.max(acc, Math.hypot(s.pose.x - preRollPose[0].pose.x, s.pose.y - preRollPose[0].pose.y, s.pose.z - preRollPose[0].pose.z), Math.abs(s.pose.headingDeg - preRollPose[0].pose.headingDeg), Math.abs(s.pose.pitchDeg - preRollPose[0].pose.pitchDeg)), 0) : 0;
+	const minT = settledSamples.length ? settledSamples[0].t : 0;
+	const maxT = settledSamples.length ? settledSamples[settledSamples.length - 1].t : 0;
+	const spread = settledSamples.length > 1 ? settledSamples.reduce((acc, s) => Math.max(acc, Math.hypot(s.pose.x - settledSamples[0].pose.x, s.pose.y - settledSamples[0].pose.y, s.pose.z - settledSamples[0].pose.z), Math.abs(s.pose.headingDeg - settledSamples[0].pose.headingDeg), Math.abs(s.pose.pitchDeg - settledSamples[0].pose.pitchDeg)), 0) : 0;
+	const endEvent = (tel.eventLog ?? []).find((e) => e.type === "opening-end");
 	const video = await finishContext(context, page, name);
-	check(rm.match && rm.live && (rm.opening === null || rm.opening.active === false), "reduced motion: settled composition immediately (no active opening)", JSON.stringify(rm.opening));
-	check(!rm.events.includes("opening-start") || (rm.opening && rm.opening.active === false && tel.samples.every((s) => !s.op || !s.op.active)), "reduced motion: no opening phase observed in telemetry", JSON.stringify(rm.events.filter((t) => t.startsWith("opening"))));
-	check(samples.length >= 3 && maxT - minT > 800 && spread < 0.01, "reduced motion: camera stays still over >0.8s (no automatic travel/sway)", JSON.stringify({ samples: samples.length, spanMs: maxT - minT, spread }));
+	check(rm.match && rm.live && rm.opening && rm.opening.active === false && rm.opening.phase === "end" && rm.opening.reducedMotion === true, "reduced motion: pre-roll still hold ends with a reduced-motion snap at the settled pose (no active opening)", JSON.stringify({ active: rm.opening?.active, phase: rm.opening?.phase, preRoll: rm.opening?.preRoll, reducedMotion: rm.opening?.reducedMotion }));
+	check(Boolean(endEvent) && endEvent.reason === "reduced-motion" && nonPreRollActive.length === 0 && preRollSpread < 0.01, "reduced motion: no descent travel observed (active samples are only a still pre-roll hold, opening-end reason reduced-motion)", JSON.stringify({ endReason: endEvent?.reason, activeSamples: activeSamples.length, preRollSamples: preRollPose.length, nonPreRollActive: nonPreRollActive.length, preRollSpread }));
+	check(settledSamples.length >= 3 && maxT - minT > 800 && spread < 0.01, "reduced motion: settled rest camera stays still over >0.8s (no automatic travel/sway)", JSON.stringify({ samples: settledSamples.length, spanMs: maxT - minT, spread }));
 	check(Boolean(video.file) && video.bytes > 15000, "reduced-motion clip recorded", JSON.stringify(video));
 	check(errors.length === 0, "reduced motion raises no page errors", errors.slice(0, 2).join("; "));
-	evidence.reducedMotion = { opening: rm.opening, events: rm.events, pose: rm.pose, spread, spanMs: maxT - minT, samples: samples.length, video };
+	evidence.reducedMotion = { opening: rm.opening, endReason: endEvent?.reason, events: rm.events, pose: rm.pose, preRollSamples: preRollPose.length, nonPreRollActive: nonPreRollActive.length, preRollSpread, spread, spanMs: maxT - minT, samples: settledSamples.length, video };
 	await context.close();
 }
 
@@ -522,7 +550,10 @@ for (const [label, viewport, targetElapsedS, name, hasTouch] of [
 	await page.goto(base + START_PATH, { waitUntil: "networkidle", timeout: 120000 });
 	await page.click("[data-world-activate]");
 	await page.waitForFunction(ACTIVE, null, { timeout: 60000, polling: 50 });
-	await page.waitForTimeout(1500);
+	// Hide after the pre-roll hold releases into actual travel, so the clock being paused is
+	// the shot clock (elapsedS > 0), not the still pre-roll (whose clock stays at 0 by design).
+	await page.waitForFunction(() => { const op = document.querySelector(".ce")?.__atlasWorld?.getOpening?.(); return Boolean(op) && op.active === true && op.preRoll === false && (op.elapsedS ?? 0) > 0.2; }, null, { timeout: 120000, polling: 50 });
+	await page.waitForTimeout(300);
 	// Capture the pre-hide state and hide the tab in the same page task: under software GL a
 	// separate evaluate round-trip can be delayed for seconds, letting the 12s shot finish before
 	// the visibility event lands.
@@ -537,8 +568,15 @@ for (const [label, viewport, targetElapsedS, name, hasTouch] of [
 	const hidden1 = await page.evaluate(() => { const w = document.querySelector(".ce").__atlasWorld; return { hidden: document.hidden, vis: document.visibilityState, opening: w.getOpening?.(), pose: w.getCamera()?.pose, draws: window.__w3Draws, drawsHidden: window.__w3DrawsHidden, tab: document.querySelector(".ce").dataset.tabHidden }; });
 	await page.waitForTimeout(1300);
 	const hidden2 = await page.evaluate(() => { const w = document.querySelector(".ce").__atlasWorld; return { hidden: document.hidden, opening: w.getOpening?.(), pose: w.getCamera()?.pose, draws: window.__w3Draws, drawsHidden: window.__w3DrawsHidden }; });
-	await page.evaluate(() => { window.__w3Hidden = false; document.dispatchEvent(new Event("visibilitychange")); });
-	await page.waitForTimeout(900);
+	await page.evaluate((baseDraws) => { window.__w3HiddenBaseDraws = baseDraws; window.__w3Hidden = false; document.dispatchEvent(new Event("visibilitychange")); }, hidden2.draws);
+	const hiddenElapsedForWait = hidden2.opening?.elapsedS ?? 0;
+	await page.waitForFunction((started) => {
+		const w = document.querySelector(".ce")?.__atlasWorld;
+		const op = w?.getOpening?.();
+		const advanced = !op || op.active === false || op.paused === false && (op.elapsedS ?? 0) > started + 0.15;
+		return advanced && (window.__w3Draws || 0) > (window.__w3HiddenBaseDraws || 0);
+	}, hiddenElapsedForWait, { timeout: 60000, polling: 50 }).catch(() => {});
+	await page.waitForTimeout(250);
 	const resumed = await page.evaluate(() => { const w = document.querySelector(".ce").__atlasWorld; return { hidden: document.hidden, vis: document.visibilityState, opening: w.getOpening?.(), pose: w.getCamera()?.pose, draws: window.__w3Draws, drawsHidden: window.__w3DrawsHidden, tab: document.querySelector(".ce").dataset.tabHidden }; });
 	await page.evaluate(() => document.querySelector(".ce").__atlasWorld.skipOpening());
 	const video = await finishContext(context, page, name);
@@ -574,6 +612,10 @@ for (const [label, viewport, targetElapsedS, name, hasTouch] of [
 	const errors = [];
 	page.on("pageerror", (e) => errors.push(String(e)));
 	let tileCount = 0;
+	// Slow the opening stream: the first 12 sector requests arrive 8.5 s late. Under R3 the
+	// pre-roll hold caps at 15 s (opening-hold-timeout, reason timeout) and its cap releases the
+	// descent to a finite finish; on a fast enough device the shot instead reaches the 6 s
+	// scenery gate and waits there while priority scenery is still loading.
 	await page.route(/\/tiles\/sector_[0-9]+_[0-9]+\.bin\.gz$/, async (route) => {
 		tileCount += 1;
 		if (tileCount <= 12) await new Promise((resolve) => setTimeout(resolve, 8500));
@@ -583,12 +625,12 @@ for (const [label, viewport, targetElapsedS, name, hasTouch] of [
 	await startTelemetry(page);
 	await page.click("[data-world-activate]");
 	await page.waitForFunction(ACTIVE, null, { timeout: 60000, polling: 50 });
-	await page.waitForFunction(() => { const w = document.querySelector(".ce")?.__atlasWorld; const op = w?.getOpening?.(); return Boolean(op) && (op.waitingForScenery === true || op.active === false); }, null, { timeout: 30000, polling: 50 }).catch(() => {});
+	await page.waitForFunction(() => { const w = document.querySelector(".ce")?.__atlasWorld; const op = w?.getOpening?.(); return Boolean(op) && (op.waitingForScenery === true || op.active === false); }, null, { timeout: 120000, polling: 100 }).catch(() => {});
 	const waiting = await page.evaluate(() => { const w = document.querySelector(".ce").__atlasWorld; return { opening: w.getOpening?.(), pose: w.getCamera()?.pose, status: w.getState().status, live: document.querySelector(".ce").classList.contains("is-world-live") }; });
 	await page.waitForTimeout(600);
 	const waiting2 = await page.evaluate(() => { const w = document.querySelector(".ce").__atlasWorld; return { opening: w.getOpening?.(), pose: w.getCamera()?.pose, status: w.getState().status }; });
 	await shot(page, "desktop-stall-gate-hold");
-	await page.waitForFunction(DONE, null, { timeout: 70000, polling: 50 });
+	await page.waitForFunction(DONE, null, { timeout: 180000, polling: 100 });
 	await page.waitForTimeout(900);
 	const finalPose = await page.evaluate(() => document.querySelector(".ce").__atlasWorld.getCamera()?.pose);
 	const tel = await readTelemetry(page, { tileCount });
@@ -600,8 +642,15 @@ for (const [label, viewport, targetElapsedS, name, hasTouch] of [
 	const heldEvent = (tel.eventLog ?? []).find((e) => e.type === "opening-held");
 	const endedNormally = tel.events.includes("opening-end") && (eventPhases(tel).includes("finish") || tel.finalOpening?.phase === "end") && tel.finalOpening?.active === false;
 	const heldCoherently = Boolean(heldEvent) && tel.finalOpening?.held === true && tel.finalOpening?.active === false && waiting2.pose && finalPose && Math.hypot(finalPose.x - waiting2.pose.x, finalPose.y - waiting2.pose.y, finalPose.z - waiting2.pose.z) < 0.01;
-	check(waiting.live && waiting.opening && (gateWait || a.sawWaiting), "network stall: opening reaches the scenery gate and holds the broader view", JSON.stringify({ live: waiting.live, status: waiting.status, waiting: waiting.opening?.waitingForScenery, phase: waiting.opening?.phase }));
-	check(gateWait && elapsedPausedAtGate && waiting2.opening?.active === true && poseHeld, "network stall: gate pose held (opening clock frozen) while scenery loads", JSON.stringify({ e1: waiting.opening?.elapsedS, e2: waiting2.opening?.elapsedS, active: waiting2.opening?.active, pose1: waiting.pose, pose2: waiting2.pose }));
+	// R3 contract: the pre-roll hold caps at 15 s and releases the descent to a finite finish with
+	// whatever is ready (opening-hold-timeout, opening-descent-start reason timeout), logging the
+	// cap in the event stream; the gate-wait branch still applies whenever pre-roll finished ready.
+	const holdTimeoutEvent = (tel.eventLog ?? []).find((e) => e.type === "opening-hold-timeout");
+	const descentStart = (tel.eventLog ?? []).find((e) => e.type === "opening-descent-start");
+	const capReleased = Boolean(holdTimeoutEvent) && endedNormally && Boolean(descentStart) && (tel.events.includes("opening-motion-summary"));
+	const sawGate = gateWait || a.sawWaiting || capReleased;
+	check(waiting.live && waiting.opening && sawGate, "network stall: opening reaches the scenery gate, or the R3 pre-roll cap releases it to a finite finish", JSON.stringify({ live: waiting.live, status: waiting.status, waiting: waiting.opening?.waitingForScenery, phase: waiting.opening?.phase, preRollReason: tel.finalOpening?.preRollReason, holdTimeout: Boolean(holdTimeoutEvent), sawWaiting: a.sawWaiting, capReleased }));
+	check(gateWait ? (elapsedPausedAtGate && waiting2.opening?.active === true && poseHeld) : capReleased, "network stall: gate pose held while scenery loads, or hold cap released into a finite finish (no hang, no replay)", JSON.stringify({ gateWait, e1: waiting.opening?.elapsedS, e2: waiting2.opening?.elapsedS, active: waiting2.opening?.active, pose1: waiting.pose, pose2: waiting2.pose, holdTimeout: Boolean(holdTimeoutEvent), preRollReason: tel.finalOpening?.preRollReason, endedNormally }));
 	check((endedNormally || heldCoherently) && (tel.finalState?.status === "ready" || tel.finalState?.status === "complete"), "network stall: after loading, shot either resumes to a finite finish rest or holds the same coherent gate view (never flies into missing scenery)", JSON.stringify({ eventPhases: eventPhases(tel), endedNormally, heldCoherently, heldEvent, finalOpening: tel.finalOpening, status: tel.finalState?.status, poseDelta: waiting2.pose && finalPose ? Math.hypot(finalPose.x - waiting2.pose.x, finalPose.y - waiting2.pose.y, finalPose.z - waiting2.pose.z) : null }));
 	check(a.elapsedRegressions === 0 && errors.length === 0, "network stall: no clock jump, replay or page error during hold/resume", JSON.stringify({ elapsedRegressions: a.elapsedRegressions, errors: errors.slice(0, 2) }));
 	check(Boolean(video.file) && video.bytes > 25000, "stall clip recorded", JSON.stringify(video));
@@ -623,7 +672,7 @@ for (const [label, viewport, targetElapsedS, name, hasTouch] of [
 	});
 	await page.goto(base + START_PATH, { waitUntil: "networkidle", timeout: 120000 });
 	await page.click("[data-world-activate]");
-	await page.waitForFunction(() => { const op = document.querySelector(".ce")?.__atlasWorld?.getOpening?.(); const st = document.querySelector(".ce")?.__atlasWorld?.getState?.(); return Boolean(op && (op.held === true || op.active === false)) && Boolean(st); }, null, { timeout: 60000, polling: 50 }).catch(() => {});
+	await page.waitForFunction(() => { const op = document.querySelector(".ce")?.__atlasWorld?.getOpening?.(); const st = document.querySelector(".ce")?.__atlasWorld?.getState?.(); return Boolean(op && (op.held === true || op.active === false)) && Boolean(st); }, null, { timeout: 120000, polling: 100 }).catch(() => {});
 	await page.waitForTimeout(900);
 	const held = await page.evaluate(() => {
 		const ce = document.querySelector(".ce");
@@ -636,7 +685,7 @@ for (const [label, viewport, targetElapsedS, name, hasTouch] of [
 	const canRetry = held.retry?.visible && held.retryHit;
 	if (canRetry) {
 		await Promise.all([
-			page.waitForFunction(() => { const w = document.querySelector(".ce")?.__atlasWorld; const st = w?.getState?.(); return Boolean(w) && (st?.capabilities?.loadedSectors ?? 0) > 0; }, null, { timeout: 45000, polling: 50 }).catch(() => {}),
+			page.waitForFunction(() => { const w = document.querySelector(".ce")?.__atlasWorld; const st = w?.getState?.(); return Boolean(w) && (st?.capabilities?.loadedSectors ?? 0) > 0; }, null, { timeout: 120000, polling: 50 }).catch(() => {}),
 			page.click(".aw4-root #btn-retry", { timeout: 10000 }),
 		]);
 		// A retry re-fetches the whole world over the public origin (30,445,506 bytes

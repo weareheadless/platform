@@ -594,9 +594,9 @@ const surfaceProbe = (page, selector, fx = 0.5, fy = 0.5) => page.evaluate(({ se
 	});
 	evidence.desktopBase = baseState;
 	check(Math.round(baseState.subject.w) === 320, "desktop 1440: left rail is the designed 320px", JSON.stringify(baseState.subject));
-	check(baseState.rows === 145 && baseState.ranked === 14 && baseState.unranked === 131, "desktop rail carries all 145 listings (14 ranked, 131 not ranked)", JSON.stringify({ rows: baseState.rows, ranked: baseState.ranked, unranked: baseState.unranked }));
-	check(baseState.rankedLabel === "Ranked · 14" && baseState.unrankedLabel === "Not ranked · 131", "desktop rail separates ranked and not-ranked groups honestly", `${baseState.rankedLabel} / ${baseState.unrankedLabel}`);
-	check(baseState.summary.some((s) => s.includes("Median from") && s.includes("USD 337,124")) && baseState.summary.some((s) => s.includes("Developments") && s.includes("145") && s.includes("14 priced")) && baseState.summary.some((s) => s.includes("Checked") && s.includes("11 Dec 2026")), "desktop summary strip shows median from, developments and checked date", JSON.stringify(baseState.summary));
+	check(baseState.rows === 150 && baseState.ranked === 15 && baseState.unranked === 135, "desktop rail carries all 150 listings (15 ranked, 135 not ranked)", JSON.stringify({ rows: baseState.rows, ranked: baseState.ranked, unranked: baseState.unranked }));
+	check(baseState.rankedLabel === "Ranked · 15" && baseState.unrankedLabel === "Not ranked · 135", "desktop rail separates ranked and not-ranked groups honestly", `${baseState.rankedLabel} / ${baseState.unrankedLabel}`);
+	check(baseState.summary.some((s) => s.includes("Median from") && s.includes("USD 335,247")) && baseState.summary.some((s) => s.includes("Developments") && s.includes("150") && s.includes("15 priced")) && baseState.summary.some((s) => s.includes("Checked") && s.includes("31 Dec 2026")), "desktop summary strip shows median from, developments and checked date", JSON.stringify(baseState.summary));
 	check(baseState.rowHeights.length === 1 && baseState.rowHeights[0] === 64, "desktop rail rows are 64px tall", JSON.stringify(baseState.rowHeights));
 	check(baseState.clipped === 0, "desktop rail: no drawn row line is clipped", `clipped=${baseState.clipped}`);
 	check(baseState.townOptions >= 14 && baseState.sortOptions.join("|") === "Price|Price / m²|Delivery|Bedrooms", "desktop controls expose town, In view and the four sort options", JSON.stringify(baseState.sortOptions));
@@ -815,7 +815,9 @@ const surfaceProbe = (page, selector, fx = 0.5, fy = 0.5) => page.evaluate(({ se
 	check(/All four have delivered/.test(sheetInfo.deliveryNote) && /no Earliest mark when every pick is ready/.test(sheetInfo.deliveryNote), "delivery group note states the delivered-first rule honestly", sheetInfo.deliveryNote.slice(0, 220));
 	check(/USD marks cover picks 1, 2, 3/.test(sheetInfo.priceNote) && /4 publishes in MXN/.test(sheetInfo.priceNote), "price group scopes USD marks and names pick 4 in MXN", sheetInfo.priceNote.slice(0, 240));
 	check(!/FX 2026-12-14/.test(sheetInfo.barText) && /no current exchange rate/.test(sheetInfo.subtitle ?? "") && /snapshot 14 Dec 2026/.test(sheetInfo.subtitle ?? "") && /2 currencies/.test(sheetInfo.subtitle ?? ""), "compare bar states 2 currencies, no current exchange rate and snapshot date (no fake FX date)", String(sheetInfo.subtitle));
-	check(!["unit-types", "bathrooms", "financing", "lot"].some((k) => sheetInfo.labels.includes(k)), "rows null for all picks (unit types, bathrooms, financing, lot) are hidden, not faked", JSON.stringify(sheetInfo.labels));
+	// Current staging publishes unit types on 2 picks, bathrooms on 1 and financing on 1, while lot is
+	// null for all four: populated rows show, and the all-null row is hidden rather than faked.
+	check(!sheetInfo.labels.includes("lot") && ["unit-types", "bathrooms", "financing"].every((k) => sheetInfo.labels.includes(k)), "rows with published values (unit types, bathrooms, financing) are shown and the all-null lot row is hidden, not faked", JSON.stringify(sheetInfo.labels));
 	check(sheetInfo.missing.length >= 4 && sheetInfo.missing.every((m) => m === "Not published by the developer"), "blank cells say Not published by the developer honestly", `count=${sheetInfo.missing.length}`);
 	check(Array.isArray(sheetInfo.hoodCell) && /Region 10/.test(sheetInfo.hoodCell[2] ?? "") && /Label in prose only/.test(sheetInfo.hoodCell[2] ?? ""), "404 Tulum neighbourhood is prose-derived Region 10 and qualified Label in prose only", JSON.stringify(sheetInfo.hoodCell));
 	check(sheetInfo.overflow <= 0, "desktop S3: no horizontal overflow", String(sheetInfo.overflow));
@@ -942,7 +944,7 @@ const surfaceProbe = (page, selector, fx = 0.5, fy = 0.5) => page.evaluate(({ se
 		const rows = [...document.querySelectorAll("[data-rail-row].is-outside")].map((r) => ({ slug: r.dataset.slug, text: r.querySelector(".tx__3")?.textContent.trim() }));
 		return { rows, count: document.querySelectorAll("[data-rail-row]").length };
 	});
-	check(outsideRow.rows.length === 2 && outsideRow.rows.every((r) => r.text === "Outside the 3D area") && outsideRow.rows.map((r) => r.slug).sort().join(",") === "kachava-jungla,kinkax", "outside-world rail rows are exactly kinkax and kachava-jungla and say Outside the 3D area (extent-derived, not slug list)", JSON.stringify(outsideRow.rows));
+	check(outsideRow.rows.length === 3 && outsideRow.rows.every((r) => r.text === "Outside the 3D area") && outsideRow.rows.map((r) => r.slug).sort().join(",") === "kachava-jungla,kinkax,neea", "outside-world rail rows are exactly kachava-jungla, kinkax and neea and say Outside the 3D area (extent-derived, not slug list)", JSON.stringify(outsideRow.rows));
 	const camBeforeOutside = await outsidePage.evaluate(() => document.querySelector("[data-explore]").__atlasWorld.getCamera());
 	await outsidePage.locator('[data-rail-row][data-slug="kinkax"] [data-rail-select]').first().click();
 	await outsidePage.waitForTimeout(600);
@@ -1079,7 +1081,7 @@ const surfaceProbe = (page, selector, fx = 0.5, fy = 0.5) => page.evaluate(({ se
 		subtitle: document.querySelector("[data-compare-subtitle]")?.textContent,
 	}));
 	evidence.es = { esBefore, esSheet };
-	check(esBefore.lang === "es" && esBefore.inView === "En vista 14" && esBefore.list === "Clasificados · 14" && esBefore.openBtn.includes("Comparar (4)"), "ES explore keeps Spanish rail/controls and compare label", JSON.stringify(esBefore));
+	check(esBefore.lang === "es" && esBefore.inView === "En vista 15" && esBefore.list === "Clasificados · 15" && esBefore.openBtn.includes("Comparar (4)"), "ES explore keeps Spanish rail/controls and compare label", JSON.stringify(esBefore));
 	check(/Solo diferencias/.test(esSheet.diff) && /Cerrar \(Esc\)/.test(esSheet.close) && /Preguntar por estos \(4\)/.test(esSheet.ask) && /sin tipo de cambio vigente/i.test(esSheet.subtitle ?? "") && esSheet.groups.includes("PRECIO") && esSheet.groups.includes("UNIDADES"), "ES compare sheet strings are present and localized", JSON.stringify(esSheet));
 	check(esSheet.labels.includes("Precio desde") && esSheet.labels.includes("Recámaras") && esSheet.marks.includes("Mínimo · USD") && esSheet.notPublished.includes("No publicado por el desarrollador"), "ES compare rows/marks/missing cells are localized", JSON.stringify({ labels: esSheet.labels.slice(0, 6), marks: esSheet.marks, notPublished: esSheet.notPublished[0] }));
 	await context.close();
@@ -1217,8 +1219,8 @@ const surfaceProbe = (page, selector, fx = 0.5, fy = 0.5) => page.evaluate(({ se
 	evidence.phoneBrowse = { browse, projBrowse, browsePinCheck };
 	check(browse.tab === "browse" && browse.sheet === "open" && Math.abs(browse.head.y - (browse.stage.top + 0.5 * browse.stage.height)) <= 1, "phone Browse: half sheet snaps at 50% of the stage (y≈444)", JSON.stringify({ head: browse.head, stage: browse.stage }));
 	check(browse.tabs.find((t) => t.name === "browse")?.on && browse.tabs.find((t) => t.name === "compare")?.disabled && browse.tabs.find((t) => t.name === "compare")?.text.includes("(1)"), "phone Browse tab is active and Compare (1) is disabled below two picks", JSON.stringify(browse.tabs));
-	check(browse.rows === 145 && browse.rowHeights.join(",") === "64" && browse.selectedRow.includes("is-sel") && browse.selectedCheck === "true", "phone Browse shows 145 rows at 64px with Hygge selected and checked", JSON.stringify({ rows: browse.rows, heights: browse.rowHeights, selected: browse.selectedRow }));
-	check(browse.summary.some((s) => s.includes("USD 337,124")) && browse.summary.some((s) => s.includes("145")) && browse.summary.some((s) => s.includes("11 Dec 2026")), "phone Browse summary strip carries the same real median/total/checked values", JSON.stringify(browse.summary));
+	check(browse.rows === 150 && browse.rowHeights.join(",") === "64" && browse.selectedRow.includes("is-sel") && browse.selectedCheck === "true", "phone Browse shows 150 rows at 64px with Hygge selected and checked", JSON.stringify({ rows: browse.rows, heights: browse.rowHeights, selected: browse.selectedRow }));
+	check(browse.summary.some((s) => s.includes("USD 335,247")) && browse.summary.some((s) => s.includes("150")) && browse.summary.some((s) => s.includes("31 Dec 2026")), "phone Browse summary strip carries the same real median/total/checked values", JSON.stringify(browse.summary));
 	check(browse.pin && browse.pin.text === "1" && browse.pin.insideStrip && browsePinCheck && browsePinCheck.dx <= 2 && browsePinCheck.dy <= 2, "phone Browse: numbered pick pin 1 sits in the visible strip at real projected GPS", JSON.stringify({ pin: browse.pin, proj: projBrowse.points.hygge, check: browsePinCheck }));
 	check(browse.nativeOpacity === "0" && browse.leader === "on" && browse.leaderTargetY !== null && Math.abs(browse.leaderTargetY - (browse.head.y - browse.stage.top)) <= 1, "phone Browse leader lands on the sheet top edge and the duplicate native pin stays hidden", JSON.stringify({ native: browse.nativeOpacity, leader: browse.leader, targetY: browse.leaderTargetY, sheetLocal: browse.head.y - browse.stage.top }));
 	check(browse.overflow <= 0, "phone Browse: no horizontal overflow", String(browse.overflow));

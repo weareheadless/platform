@@ -1,6 +1,6 @@
 {
-  "base": "http://127.0.0.1:4348",
-  "generatedAt": "2026-12-18T20:11:57.090Z",
+  "base": "http://127.0.0.1:4396",
+  "generatedAt": "2026-12-26T01:44:51.547Z",
   "passed": 10,
   "failed": 0,
   "checks": [
@@ -42,7 +42,7 @@
     {
       "label": "ES town head meta description localized",
       "pass": true,
-      "detail": "145 listados en Tulum"
+      "detail": "150 listados en Tulum"
     },
     {
       "label": "ES detail back-to-explore link stays in /es",

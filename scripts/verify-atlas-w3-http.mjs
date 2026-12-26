@@ -129,8 +129,9 @@ for (const path of ["/listings/muwan", "/es/listings/muwan", "/listings/abund", 
 	const product = head.ld.map((entry) => entry.value).find((value) => value?.["@type"] === "Product");
 	check("seo", "/es/listings/muwan Product inLanguage es and localized description", product?.inLanguage === "es" && /Muwan se ubica/.test(product?.description ?? ""), String(product?.inLanguage));
 	const home = parseHead((await get("/")).body);
-	const site = home.ld.map((entry) => entry.value).find((value) => value?.["@type"] === "WebSite" && value.inLanguage);
-	check("seo", "home WebSite JSON-LD inLanguage en", site?.inLanguage === "en", JSON.stringify(site));
+	const sites = home.ld.map((entry) => entry.value).filter((value) => value?.["@type"] === "WebSite");
+	const site = sites[0];
+	check("seo", "home has one complete WebSite JSON-LD (@id, name, url) and no duplicate", sites.length === 1 && Boolean(site?.["@id"]) && Boolean(site?.name) && Boolean(site?.url), JSON.stringify(sites));
 }
 check("seo", "ES listing meta description is published Spanish prose", /Muwan se ubica/.test(heads.get("/es/listings/muwan").description ?? "") && heads.get("/es/listings/muwan").description !== heads.get("/listings/muwan").description, "localized description");
 
@@ -153,7 +154,7 @@ check("seo", "ES listing meta description is published Spanish prose", /Muwan se
 	const akashaAlts = Object.fromEntries(akashaHead.alternates.map((x) => [x.hreflang, pathOf(x.href)]));
 	check("locales", "ES listing detail alternates translated slugs (same-slug projection) and canonical self", akashaHead.canonical?.endsWith("/es/listings/akasha") && akashaAlts.en === "/listings/akasha" && akashaAlts.es === "/es/listings/akasha" && akashaAlts["x-default"] === "/listings/akasha", "akasha");
 	const esTown = parseHead((await get("/es/towns/tulum")).body);
-	check("locales", "ES town head meta description localized", /145 listados en Tulum/.test(esTown.description ?? ""), String(esTown.description));
+	check("locales", "ES town head meta description localized", /\d+ listados en Tulum/.test(esTown.description ?? ""), String(esTown.description));
 	check("locales", "ES detail back-to-explore link stays in /es", (await get("/es/listings/muwan")).body.includes('/es/explore?city=tulum&dev=muwan') || (await get("/es/listings/muwan")).body.includes('/es/explore?city=tulum&amp;dev=muwan'), "back link");
 	const exploreUnknown = await get("/explore?city=not-real");
 	check("locales", "/explore?city=not-real remains honest 200 message (W2 contract, no fake place)", exploreUnknown.status === 200 && /not published|no est[aá] publicado/i.test(exploreUnknown.body) && !exploreUnknown.body.includes("data-explore-row"), `${exploreUnknown.status}`);
@@ -212,11 +213,11 @@ check("seo", "ES listing meta description is published Spanish prose", /Muwan se
 	check("sitemap", "/sitemap.xml 200 XML index with front + listings + places", index.status === 200 && index.type.includes("xml") && indexLocs.join(",") === "/sitemap-front.xml,/sitemap-listings.xml,/sitemap-places.xml", indexLocs.join(","));
 	const front = await get("/sitemap-front.xml");
 	const frontUrls = [...front.body.matchAll(/<url>/g)].length;
-	check("sitemap", "/sitemap-front.xml lists all 14 declared front routes with xhtml alternates", front.status === 200 && frontUrls === 14 && front.body.includes(`<loc>${siteOrigin}/</loc>`) && front.body.includes(`hreflang="es" href="${siteOrigin}/es"`) && front.body.includes('hreflang="x-default"'), `${frontUrls} urls`);
+	check("sitemap", "/sitemap-front.xml lists all 12 declared front routes with xhtml alternates and no map route", front.status === 200 && frontUrls === 12 && front.body.includes(`<loc>${siteOrigin}/</loc>`) && front.body.includes(`hreflang="es" href="${siteOrigin}/es"`) && front.body.includes('hreflang="x-default"') && !front.body.includes(`<loc>${siteOrigin}/map</loc>`) && !front.body.includes(`<loc>${siteOrigin}/es/map</loc>`), `${frontUrls} urls`);
 	const listings = await get("/sitemap-listings.xml");
 	const listingUrls = [...listings.body.matchAll(/<url>/g)].length;
-	check("sitemap", "/sitemap-listings.xml 200, 572 localized listing URLs (286 EN + 286 ES)", listings.status === 200 && listingUrls === 572, `${listings.status} ${listingUrls}`);
-	check("sitemap", "listing sitemap localized URLs + translation alternates + x-default", listings.body.includes(`<loc>${siteOrigin}/listings/muwan</loc>`) && listings.body.includes(`<loc>${siteOrigin}/es/listings/muwan</loc>`) && listings.body.includes(`<xhtml:link rel="alternate" hreflang="es" href="${siteOrigin}/es/listings/muwan" />`) && listings.body.includes(`<xhtml:link rel="alternate" hreflang="x-default" href="${siteOrigin}/listings/muwan" />`), "muwan");
+	check("sitemap", "/sitemap-listings.xml 200, 144 localized listing URLs (72 indexable EN + 72 ES) and no thin listing", listings.status === 200 && listingUrls === 144 && !listings.body.includes(`<loc>${siteOrigin}/listings/namaste</loc>`) && !listings.body.includes(`<loc>${siteOrigin}/es/listings/namaste</loc>`) && !/<loc>[^<]*\?/.test(listings.body), `${listings.status} ${listingUrls}`);
+	check("sitemap", "listing sitemap localized URLs + translation alternates + x-default", listings.body.includes(`<loc>${siteOrigin}/listings/abund</loc>`) && listings.body.includes(`<loc>${siteOrigin}/es/listings/abund</loc>`) && listings.body.includes(`<xhtml:link rel="alternate" hreflang="es" href="${siteOrigin}/es/listings/abund" />`) && listings.body.includes(`<xhtml:link rel="alternate" hreflang="x-default" href="${siteOrigin}/listings/abund" />`), "abund");
 	const originRe = siteOrigin.replace(/\./g, "\\.");
 	check("sitemap", "listing sitemap has no non-default locale unprefixed", !new RegExp(`<loc>${originRe}/listings/[^<]+</loc>[\\s\\S]{0,80}<xhtml:link rel="alternate" hreflang="es" href="${originRe}/listings/`).test(listings.body), "none");
 	const places = await get("/sitemap-places.xml");

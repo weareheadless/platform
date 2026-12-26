@@ -1,6 +1,6 @@
 {
-  "base": "http://127.0.0.1:4348",
-  "generatedAt": "2026-12-18T20:11:57.091Z",
+  "base": "http://127.0.0.1:4396",
+  "generatedAt": "2026-12-26T01:44:51.547Z",
   "passed": 10,
   "failed": 0,
   "checks": [
@@ -10,19 +10,19 @@
       "detail": "/sitemap-front.xml,/sitemap-listings.xml,/sitemap-places.xml"
     },
     {
-      "label": "/sitemap-front.xml lists all 14 declared front routes with xhtml alternates",
+      "label": "/sitemap-front.xml lists all 12 declared front routes with xhtml alternates and no map route",
       "pass": true,
-      "detail": "14 urls"
+      "detail": "12 urls"
     },
     {
-      "label": "/sitemap-listings.xml 200, 572 localized listing URLs (286 EN + 286 ES)",
+      "label": "/sitemap-listings.xml 200, 144 localized listing URLs (72 indexable EN + 72 ES) and no thin listing",
       "pass": true,
-      "detail": "200 572"
+      "detail": "200 144"
     },
     {
       "label": "listing sitemap localized URLs + translation alternates + x-default",
       "pass": true,
-      "detail": "muwan"
+      "detail": "abund"
     },
     {
       "label": "listing sitemap has no non-default locale unprefixed",
@@ -42,7 +42,7 @@
     {
       "label": "/robots.txt 200 text/plain with origin Sitemap line and admin disallow",
       "pass": true,
-      "detail": "User-agent: * | Allow: / |  | # Disallow admin and API routes | Disallow: /_emdash/ |  | Sitemap: http://127.0.0.1:4349/sitemap.xml | "
+      "detail": "User-agent: * | Allow: / |  | # Disallow admin and API routes | Disallow: /_emdash/ |  | Sitemap: http://127.0.0.1:4396/sitemap.xml | "
     },
     {
       "label": "/favicon.ico 200 image",

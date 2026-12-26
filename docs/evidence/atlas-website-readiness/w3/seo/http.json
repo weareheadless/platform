@@ -1,6 +1,6 @@
 {
-  "base": "http://127.0.0.1:4348",
-  "generatedAt": "2026-12-18T20:11:57.089Z",
+  "base": "http://127.0.0.1:4396",
+  "generatedAt": "2026-12-26T01:44:51.544Z",
   "passed": 115,
   "failed": 0,
   "checks": [
@@ -27,7 +27,7 @@
     {
       "label": "home canonical self on EN+ES",
       "pass": true,
-      "detail": "http://127.0.0.1:4349/ / http://127.0.0.1:4349/es"
+      "detail": "http://127.0.0.1:4396/ / http://127.0.0.1:4396/es"
     },
     {
       "label": "home en → / hreflang en/es/x-default",
@@ -42,7 +42,7 @@
     {
       "label": "home en → / JSON-LD valid",
       "pass": true,
-      "detail": "2 blocks"
+      "detail": "1 blocks"
     },
     {
       "label": "home es → /es hreflang en/es/x-default",
@@ -57,7 +57,7 @@
     {
       "label": "home es → /es JSON-LD valid",
       "pass": true,
-      "detail": "2 blocks"
+      "detail": "1 blocks"
     },
     {
       "label": "home exactly one h1 EN+ES",
@@ -87,7 +87,7 @@
     {
       "label": "listings canonical self on EN+ES",
       "pass": true,
-      "detail": "http://127.0.0.1:4349/listings / http://127.0.0.1:4349/es/listings"
+      "detail": "http://127.0.0.1:4396/listings / http://127.0.0.1:4396/es/listings"
     },
     {
       "label": "listings en → /listings hreflang en/es/x-default",
@@ -147,7 +147,7 @@
     {
       "label": "towns canonical self on EN+ES",
       "pass": true,
-      "detail": "http://127.0.0.1:4349/towns / http://127.0.0.1:4349/es/towns"
+      "detail": "http://127.0.0.1:4396/towns / http://127.0.0.1:4396/es/towns"
     },
     {
       "label": "towns en → /towns hreflang en/es/x-default",
@@ -207,7 +207,7 @@
     {
       "label": "pulse canonical self on EN+ES",
       "pass": true,
-      "detail": "http://127.0.0.1:4349/pulse / http://127.0.0.1:4349/es/pulse"
+      "detail": "http://127.0.0.1:4396/pulse / http://127.0.0.1:4396/es/pulse"
     },
     {
       "label": "pulse en → /pulse hreflang en/es/x-default",
@@ -267,7 +267,7 @@
     {
       "label": "method canonical self on EN+ES",
       "pass": true,
-      "detail": "http://127.0.0.1:4349/method / http://127.0.0.1:4349/es/method"
+      "detail": "http://127.0.0.1:4396/method / http://127.0.0.1:4396/es/method"
     },
     {
       "label": "method en → /method hreflang en/es/x-default",
@@ -327,7 +327,7 @@
     {
       "label": "explore landing canonical self on EN+ES",
       "pass": true,
-      "detail": "http://127.0.0.1:4349/explore / http://127.0.0.1:4349/es/explore"
+      "detail": "http://127.0.0.1:4396/explore / http://127.0.0.1:4396/es/explore"
     },
     {
       "label": "explore landing en → /explore hreflang en/es/x-default",
@@ -387,7 +387,7 @@
     {
       "label": "map canonical self on EN+ES",
       "pass": true,
-      "detail": "http://127.0.0.1:4349/map / http://127.0.0.1:4349/es/map"
+      "detail": "http://127.0.0.1:4396/map / http://127.0.0.1:4396/es/map"
     },
     {
       "label": "map en → /map hreflang en/es/x-default",
@@ -447,7 +447,7 @@
     {
       "label": "listing detail canonical self on EN+ES",
       "pass": true,
-      "detail": "http://127.0.0.1:4349/listings/muwan / http://127.0.0.1:4349/es/listings/muwan"
+      "detail": "http://127.0.0.1:4396/listings/muwan / http://127.0.0.1:4396/es/listings/muwan"
     },
     {
       "label": "listing detail en → /listings/muwan hreflang en/es/x-default",
@@ -507,7 +507,7 @@
     {
       "label": "town detail canonical self on EN+ES",
       "pass": true,
-      "detail": "http://127.0.0.1:4349/towns/tulum / http://127.0.0.1:4349/es/towns/tulum"
+      "detail": "http://127.0.0.1:4396/towns/tulum / http://127.0.0.1:4396/es/towns/tulum"
     },
     {
       "label": "town detail en → /towns/tulum hreflang en/es/x-default",
@@ -547,22 +547,22 @@
     {
       "label": "/listings/muwan Product JSON-LD with no fabricated offers/availability",
       "pass": true,
-      "detail": "{\"@context\":\"https://schema.org\",\"@type\":\"Product\",\"name\":\"Muwan\",\"url\":\"http://127.0.0.1:4349/listings/muwan\",\"inLanguage\":\"en\",\"address\":{\"@type\":\"PostalAddre"
+      "detail": "{\"@context\":\"https://schema.org\",\"@type\":\"Product\",\"name\":\"Muwan\",\"url\":\"http://127.0.0.1:4396/listings/muwan\",\"inLanguage\":\"en\",\"address\":{\"@type\":\"PostalAddre"
     },
     {
       "label": "/es/listings/muwan Product JSON-LD with no fabricated offers/availability",
       "pass": true,
-      "detail": "{\"@context\":\"https://schema.org\",\"@type\":\"Product\",\"name\":\"Muwan\",\"url\":\"http://127.0.0.1:4349/es/listings/muwan\",\"inLanguage\":\"es\",\"address\":{\"@type\":\"PostalAd"
+      "detail": "{\"@context\":\"https://schema.org\",\"@type\":\"Product\",\"name\":\"Muwan\",\"url\":\"http://127.0.0.1:4396/es/listings/muwan\",\"inLanguage\":\"es\",\"address\":{\"@type\":\"PostalAd"
     },
     {
       "label": "/listings/abund Product JSON-LD with no fabricated offers/availability",
       "pass": true,
-      "detail": "{\"@context\":\"https://schema.org\",\"@type\":\"Product\",\"name\":\"Abund\",\"url\":\"http://127.0.0.1:4349/listings/abund\",\"inLanguage\":\"en\",\"address\":{\"@type\":\"PostalAddre"
+      "detail": "{\"@context\":\"https://schema.org\",\"@type\":\"Product\",\"name\":\"Abund\",\"url\":\"http://127.0.0.1:4396/listings/abund\",\"inLanguage\":\"en\",\"address\":{\"@type\":\"PostalAddre"
     },
     {
       "label": "/es/listings/abund Product JSON-LD with no fabricated offers/availability",
       "pass": true,
-      "detail": "{\"@context\":\"https://schema.org\",\"@type\":\"Product\",\"name\":\"Abund\",\"url\":\"http://127.0.0.1:4349/es/listings/abund\",\"inLanguage\":\"es\",\"address\":{\"@type\":\"PostalAd"
+      "detail": "{\"@context\":\"https://schema.org\",\"@type\":\"Product\",\"name\":\"Abund\",\"url\":\"http://127.0.0.1:4396/es/listings/abund\",\"inLanguage\":\"es\",\"address\":{\"@type\":\"PostalAd"
     },
     {
       "label": "/es/listings/muwan Product inLanguage es and localized description",
@@ -570,9 +570,9 @@
       "detail": "es"
     },
     {
-      "label": "home WebSite JSON-LD inLanguage en",
+      "label": "home has one complete WebSite JSON-LD (@id, name, url) and no duplicate",
       "pass": true,
-      "detail": "{\"@context\":\"https://schema.org\",\"@type\":\"WebSite\",\"url\":\"http://127.0.0.1:4349/\",\"inLanguage\":\"en\"}"
+      "detail": "[{\"@context\":\"https://schema.org\",\"@type\":\"WebSite\",\"@id\":\"http://127.0.0.1:4396/#website\",\"name\":\"Atlas\",\"url\":\"http://127.0.0.1:4396\"}]"
     },
     {
       "label": "ES listing meta description is published Spanish prose",
