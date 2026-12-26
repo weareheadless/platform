@@ -12,8 +12,17 @@ import { startStub, type Stub, type StubRequest, type StubReply } from "./fixtur
 
 const crawlseoMocks = vi.hoisted(() => ({ readSiteContext: vi.fn() }));
 vi.mock("@/lib/crawlseo", () => ({ readSiteContext: crawlseoMocks.readSiteContext }));
+const complete = vi.hoisted(() => vi.fn());
+vi.mock("@/lib/llm", () => ({ llmSession: async () => complete }));
 
 beforeEach(() => {
+  complete.mockReset().mockImplementation(async ({ messages }) => {
+    const input = JSON.parse(messages[1].content);
+    return {
+      provider: "OPENCODE", model: "deepseek-v4.1-flash", usage: null,
+      message: { content: JSON.stringify({ categories: ["Neutral category"], geography: input.market }) },
+    };
+  });
   crawlseoMocks.readSiteContext.mockReset();
   crawlseoMocks.readSiteContext.mockRejectedValue(new Error("unexpected CrawlSEO call"));
 });
@@ -187,7 +196,7 @@ describe("weekly market research sweep", () => {
         market: "Bristol",
         city: null,
         neighborhoods: [],
-        topics: ["bread", "seasonal produce"],
+        topics: ["Neutral category"],
         languages: ["en"],
         window: { from: "2026-12-07T09:00:00Z", to: "2026-12-14T09:00:00Z" },
         geography: null,
@@ -201,20 +210,19 @@ describe("weekly market research sweep", () => {
       requestedBy: { appId: "headless-platform", runId: null, actionId: null },
     });
     expectStrictProviderContext(body);
-    // The owner hash is byte-identical to the pre-fallback computation (fields only, no source).
+    // Hash only fields used by the scope projection.
     expect(body.context.profileHash).toBe(
       hashFields({
-        name: "Fixture Bakery",
         language: "en",
-        audience: "People who live nearby",
         market: "Bristol",
         services: ["baking"],
         topics: ["bread", "seasonal produce"],
       }),
     );
-    expect(body.question).toBe(
-      "What changed this week in bread, seasonal produce that matters to People who live nearby in Bristol? Include notable news, developments, and anything customers are asking about. Context — business: Fixture Bakery; services: baking; topics: bread, seasonal produce.",
-    );
+    expect(JSON.stringify(body)).not.toMatch(/Fixture Bakery|People who live nearby|bread|baking|seasonal produce/);
+    expect(complete.mock.calls[0]![0].messages[1].content).not.toMatch(/Fixture Bakery|People who live nearby/);
+    expect(body.question).toContain("seasonality");
+    expect(body.question).toContain("contrary evidence");
     expect(body.question).not.toContain("Prices, supply, demand, regulation");
     expect(researchRow(sqlite, "tenant-a")).toMatchObject({
       customer_id: "tenant-a",
@@ -313,9 +321,7 @@ describe("weekly market research sweep", () => {
     const result = await sweepMarketResearch(database, providerFor(stub), T0);
     expect(result.started).toBe(1);
     const body = stub.requests.find((request) => request.method === "POST")!.body as ResearchRequestPayload;
-    expect(body.question).toBe(
-      "What changed this week in garden design, planting that matters to this business's customers? Include notable news, developments, and anything customers are asking about. Context — business: Plain Studio; services: consulting; topics: garden design, planting.",
-    );
+    expect(body.question).not.toMatch(/garden design|planting|Plain Studio|consulting/);
     expect(body.question).not.toContain("local customers");
     expect(body.question).not.toContain("Prices, supply, demand, regulation");
     expect(body.scope.market).toBeNull();
@@ -399,14 +405,16 @@ describe("weekly market research sweep", () => {
     const bodies = stub.requests.map((request) => request.body as ResearchRequestPayload);
     const topicsOnly = bodies.find((body) => body.tenantId === "topics-only")!;
     expect(topicsOnly.scope.market).toBeNull();
-    expect(topicsOnly.scope.topics).toEqual(["pricing", "supply"]);
+    expect(topicsOnly.scope.topics).toEqual(["Neutral category"]);
     expect(topicsOnly.scope.languages).toEqual(["en"]);
-    expect(topicsOnly.question).toContain("pricing");
+    expect(topicsOnly.question).not.toContain("pricing");
     expect(topicsOnly.question).not.toContain("null");
 
     const fallback = bodies.find((body) => body.tenantId === "services-fallback")!;
     expect(fallback.scope.market).toBe("Bristol");
-    expect(fallback.scope.topics).toEqual(["Bookkeeping", "Tax Prep"]);
+    expect(fallback.scope.topics).toEqual(["Neutral category"]);
+    expect(complete.mock.calls.map(([request]) => JSON.parse(request.messages[1].content).topics))
+      .toEqual(expect.arrayContaining([["pricing", "supply"], ["Bookkeeping", "Tax Prep"]]));
   });
 
   it("needs only the customer id and the optional CrawlSEO project, never an Editorial tenant", async () => {
@@ -599,7 +607,7 @@ describe("weekly market research sweep", () => {
     const body = stub.requests.find((request) => request.method === "POST")!.body as ResearchRequestPayload;
     expect(body.scope).toMatchObject({
       market: "FR",
-      topics: ["heat pumps", "HVAC"],
+      topics: ["Neutral category"],
       languages: ["fr"],
     });
     expectStrictProviderContext(body);
@@ -640,7 +648,8 @@ describe("weekly market research sweep", () => {
     const result = await sweepMarketResearch(database, providerFor(stub), T0);
     expect(result).toMatchObject({ admitted: 1, skipped: 0, started: 1 });
     const body = stub.requests.find((request) => request.method === "POST")!.body as ResearchRequestPayload;
-    expect(body.scope.topics).toEqual(["Roofing", "Gutters"]);
+    expect(body.scope.topics).toEqual(["Neutral category"]);
+    expect(JSON.parse(complete.mock.calls[0]![0].messages[1].content).topics).toEqual(["Roofing", "Gutters"]);
     expect(body.scope.languages).toEqual(["es"]);
     expectStrictProviderContext(body);
     expect(researchRow(sqlite, "empty-owner")).toMatchObject({
@@ -742,12 +751,27 @@ describe("weekly market research sweep", () => {
       scope_source: "crawler_assumed",
     });
     const body = stub.requests.find((request) => request.method === "POST")!.body as ResearchRequestPayload;
-    expect(body.scope.topics).toEqual(["plumbing"]);
+    expect(body.scope.topics).toEqual(["Neutral category"]);
     expectStrictProviderContext(body);
     expect(body.idempotencyKey).toBe("market:legacy-skip:2026-W51");
   });
 
-  it("replays a lost start response with the same idempotency key", async () => {
+  it("does not send raw labels or unsupported geography when neutral scope fails; retries on a later tick", async () => {
+    const { database, sqlite } = testDatabase();
+    seedResearchTenant(sqlite, "tenant-a");
+    const stub = await stubFor(() => ({ status: 202, json: { runId: "recovered", status: "queued" } }));
+    const provider = providerFor(stub);
+    complete.mockResolvedValueOnce({ message: { content: '{"categories":["Food"],"geography":"Madrid"}' } });
+    expect(await sweepMarketResearch(database, provider, T0)).toMatchObject({ skipped: 1, started: 0 });
+    expect(await sweepMarketResearch(database, provider, T0 + TWO_MINUTES)).toMatchObject({ admitted: 0 });
+    expect(stub.requests).toHaveLength(0);
+    expect(await sweepMarketResearch(database, provider, T0 + TWO_HOURS)).toMatchObject({ started: 1 });
+    const row = researchRow(sqlite, "tenant-a");
+    expect(JSON.parse(String(row?.request_json))).toEqual(stub.requests[0]!.body);
+    expect(JSON.parse(String(row?.scope_receipt_json))).toMatchObject({ provider: "OPENCODE", usage: null });
+  });
+
+  it("replays the exact lost request even after a profile change without re-running the model", async () => {
     const { database, sqlite } = testDatabase();
     seedResearchTenant(sqlite, "tenant-a");
     let posts = 0;
@@ -770,10 +794,13 @@ describe("weekly market research sweep", () => {
       evidence_run_id: null,
     });
 
+    updateProfile(sqlite, "tenant-a", { topics: ["unrelated"], revision: 9, market: "Berlin" });
     const second = await sweepMarketResearch(database, provider, T0 + TWO_MINUTES);
     expect(second.replayed).toBe(1);
     const posted = stub.requests.filter((request) => request.method === "POST" && request.pathname === "/v1/research-runs");
     expect(posted).toHaveLength(2);
+    expect(complete).toHaveBeenCalledTimes(1);
+    expect(posted[1]!.body).toEqual(posted[0]!.body);
     const keys = posted.map((request) => (request.body as ResearchRequestPayload).idempotencyKey);
     expect(keys).toEqual(["market:tenant-a:2026-W51", "market:tenant-a:2026-W51"]);
     expect(researchRow(sqlite, "tenant-a")).toMatchObject({
