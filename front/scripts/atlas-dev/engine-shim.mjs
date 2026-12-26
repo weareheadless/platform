@@ -34,7 +34,7 @@ const contentError = (message, status = 400) => {
 	return error;
 };
 
-export function createShim({ site, token, pack, poiLayers = [], marineFixture = null, localUpdatesFixture = null, title, tagline, staging = true }) {
+export function createShim({ site, token, pack, poiLayers = [], marineFixture = null, localUpdatesFixture = null, title, tagline, logo, favicon, staging = true }) {
 	const base = site.replace(/\/+$/, "");
 	const headers = {
 		authorization: `Bearer ${token}`,
@@ -117,6 +117,12 @@ export function createShim({ site, token, pack, poiLayers = [], marineFixture = 
 		return { id: "theme-site", slug: "site", locale, translationGroup: "theme-site", data: JSON.parse(JSON.stringify(themeData())) };
 	}
 
+	function devMedia(key, spec) {
+		if (!spec) return {};
+		const [url, width, height] = spec.split(",");
+		return { [key]: { url, width: Number(width) || undefined, height: Number(height) || undefined, contentType: url.endsWith(".png") ? "image/png" : undefined } };
+	}
+
 	function settingsAnswer(locale) {
 		return {
 			settings: {
@@ -127,6 +133,9 @@ export function createShim({ site, token, pack, poiLayers = [], marineFixture = 
 				// staging (`noindex, nofollow`) until the launch step clears it. Set WH_DEV_STAGING=0
 				// only on a disposable local run to prove the launched (indexable) head.
 				staging,
+				// Optional preview identity: WH_DEV_LOGO / WH_DEV_FAVICON as "url,width,height".
+				...devMedia("logo", logo),
+				...devMedia("favicon", favicon),
 			},
 			menus: Object.fromEntries((pack.menus ?? []).map((menu) => [menu.name, menu])),
 			locale,

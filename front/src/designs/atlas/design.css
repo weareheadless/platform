@@ -143,7 +143,8 @@ html[data-design="atlas"] .ca-head__bar {
 	height: 66px;
 }
 html[data-design="atlas"] .ca-wordmark { display: inline-flex; align-items: center; gap: 10px; font-size: 17px; font-weight: 600; letter-spacing: -0.02em; white-space: nowrap; }
-html[data-design="atlas"] .ca-wordmark__logo { height: 24px; width: auto; }
+/* A logo that carries the name needs more height than a bare mark to stay legible. */
+html[data-design="atlas"] .ca-wordmark__logo { display: block; height: 36px; width: auto; max-width: min(44vw, 220px); object-fit: contain; object-position: left center; }
 html[data-design="atlas"] .ca-wordmark__dot { width: 7px; height: 7px; border-radius: 50%; background: var(--ca-coral); }
 html[data-design="atlas"] .ca-nav ul { display: flex; align-items: center; gap: clamp(14px, 2vw, 30px); }
 html[data-design="atlas"] .ca-nav a {
@@ -490,6 +491,7 @@ html[data-design="atlas"] .ca-method__block p + p { margin-top: 0.8em; }
 html[data-design="atlas"] .ca-foot { border-top: 1px solid var(--ca-line); background: var(--ca-paper); margin-top: clamp(40px, 6vw, 96px); }
 html[data-design="atlas"] .ca-foot__top { width: min(100% - var(--ca-pad) * 2, var(--ca-max)); margin-inline: auto; display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: clamp(24px, 4vw, 72px); padding-block: clamp(32px, 4vw, 64px); }
 html[data-design="atlas"] .ca-foot__mark { font-size: clamp(28px, 4vw, 64px); font-weight: 500; letter-spacing: -0.04em; line-height: 0.95; }
+html[data-design="atlas"] .ca-foot__mark--logo img { display: block; height: clamp(44px, 6vw, 84px); width: auto; max-width: 100%; }
 html[data-design="atlas"] .ca-foot__tag { margin-top: 10px; font-size: 15px; color: var(--ca-ink-soft); max-width: 34ch; }
 html[data-design="atlas"] .ca-foot__note { margin-top: 18px; }
 html[data-design="atlas"] .ca-foot__cols { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px; }
@@ -525,6 +527,7 @@ html[data-design="atlas"] .ca-table td.ca-num, html[data-design="atlas"] .ca-tab
 @media (max-width: 860px) {
 	html[data-design="atlas"] { --ca-head-h: 59px; }
 	html[data-design="atlas"] .ca-head { height: 59px; }
+	html[data-design="atlas"] .ca-wordmark__logo { height: 30px; }
 	html[data-design="atlas"] .ca-head__bar { grid-template-columns: 1fr auto; height: 58px; }
 	html[data-design="atlas"] .ca-nav, html[data-design="atlas"] .ca-units { display: none; }
 	html[data-design="atlas"] .ca-drawer { display: block; }

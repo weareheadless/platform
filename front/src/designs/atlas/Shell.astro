@@ -56,8 +56,8 @@ const unitsHref = (value: "usd" | "mxn") => {
 <header class:list={["ca-head", { "ca-head--over": isHome }]} data-ca-head>
 	<div class="ca-head__bar">
 		<a class="ca-wordmark" href={home} aria-label={`${siteTitle}, ${t.nav.listings}`}>
-			{siteLogo ? <img src={siteLogo.url} alt={siteLogo.alt || siteTitle} width={siteLogo.width} height={siteLogo.height} class="ca-wordmark__logo" /> : <span class="ca-wordmark__text">{siteTitle}</span>}
-			<span class="ca-wordmark__dot" aria-hidden="true"></span>
+			{siteLogo ? <img src={siteLogo.url} alt={siteLogo.alt || siteTitle} width={siteLogo.width} height={siteLogo.height} class="ca-wordmark__logo" decoding="async" fetchpriority="high" /> : <span class="ca-wordmark__text">{siteTitle}</span>}
+			{!siteLogo && <span class="ca-wordmark__dot" aria-hidden="true"></span>}
 		</a>
 		<nav class="ca-nav" aria-label={t.nav.index}>
 			<ul role="list">
@@ -101,7 +101,7 @@ const unitsHref = (value: "usd" | "mxn") => {
 <footer class:list={["ca-foot", { "ca-foot--map": mapPage }]}>
 	<div class="ca-foot__top">
 		<div class="ca-foot__brand">
-			<a href={home} class="ca-foot__mark">{siteTitle}</a>
+			<a href={home} class:list={["ca-foot__mark", { "ca-foot__mark--logo": siteLogo }]}>{siteLogo ? <img src={siteLogo.url} alt={siteLogo.alt || siteTitle} width={siteLogo.width} height={siteLogo.height} loading="lazy" decoding="async" /> : siteTitle}</a>
 			{siteTagline && <p class="ca-foot__tag">{t.chrome(siteTagline)}</p>}
 			<p class="ca-foot__note">{t.footer.rights}</p>
 		</div>
