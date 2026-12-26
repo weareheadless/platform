@@ -82,9 +82,9 @@ type Options = {
 };
 
 type Attempt =
-  | { state: "response"; status: number; body: unknown }
-  | { state: "timeout" }
-  | { state: "unreachable"; detail: string };
+  | { state: "response"; status: number; body: unknown; elapsedMs: number }
+  | { state: "timeout"; elapsedMs: number }
+  | { state: "unreachable"; detail: string; elapsedMs: number };
 
 /** The provider's own `deliverableKind` vocabulary. `collection_entry` awaits its branch. */
 const PURPOSE: Record<ContentKind, string> = {
@@ -389,10 +389,13 @@ export class HttpEvidenceProviderClient implements EvidenceProviderClient {
       method: "POST",
       body: JSON.stringify(body),
     });
-    if (created.state !== "response") return this.transportFailure(created);
+    if (created.state !== "response") return this.transportFailure(created, "composing the evidence set");
 
     if (created.status < 200 || created.status > 299) {
       const error = providerError(created.body);
+      if (created.status === 429 || created.status >= 500) {
+        return { state: "failed", code: "evidence_unavailable", detail: `The evidence provider returned ${created.status} while composing the evidence set.${error.message ? `: ${error.message}` : ""}` };
+      }
       if (created.status === 401 || created.status === 403) {
         return {
           state: "failed",
@@ -431,7 +434,7 @@ export class HttpEvidenceProviderClient implements EvidenceProviderClient {
       `/v1/manifests/${encodeURIComponent(hash)}?tenantId=${encodeURIComponent(input.mapping.tenantId)}`,
       { method: "GET" },
     );
-    if (read.state !== "response") return this.transportFailure(read);
+    if (read.state !== "response") return this.transportFailure(read, "reading the evidence set");
 
     if (read.status === 401 || read.status === 403) {
       return { state: "failed", code: "provider_auth", detail: providerError(read.body).message || "The read was refused." };
@@ -445,6 +448,9 @@ export class HttpEvidenceProviderClient implements EvidenceProviderClient {
     }
     if (read.status < 200 || read.status > 299) {
       const error = providerError(read.body);
+      if (read.status === 429 || read.status >= 500) {
+        return { state: "failed", code: "evidence_unavailable", detail: `The evidence provider returned ${read.status} while reading the evidence set.${error.message ? `: ${error.message}` : ""}` };
+      }
       return {
         state: "failed",
         code: "evidence_provider_failed",
@@ -499,7 +505,7 @@ export class HttpEvidenceProviderClient implements EvidenceProviderClient {
     if (mapping.siteId) query.set("siteId", mapping.siteId);
     const listed = await this.call(settings, `/v1/research-runs?${query.toString()}`, { method: "GET" });
     if (listed.state !== "response") {
-      return { state: "failed", result: this.transportFailure(listed) };
+      return { state: "failed", result: this.transportFailure(listed, "listing finished research") };
     }
     if (listed.status === 401 || listed.status === 403) {
       return {
@@ -522,12 +528,16 @@ export class HttpEvidenceProviderClient implements EvidenceProviderClient {
       };
     }
     if (listed.status < 200 || listed.status > 299) {
+      const error = providerError(listed.body);
+      if (listed.status === 429 || listed.status >= 500) {
+        return { state: "failed", result: { state: "failed", code: "evidence_unavailable", detail: `The evidence provider returned ${listed.status} while listing finished research.${error.message ? `: ${error.message}` : ""}` } };
+      }
       return {
         state: "failed",
         result: {
           state: "failed",
           code: "evidence_provider_failed",
-          detail: providerError(listed.body).message || `The evidence provider returned ${listed.status} listing research.`,
+          detail: error.message || `The evidence provider returned ${listed.status} listing research.`,
         },
       };
     }
@@ -600,20 +610,21 @@ export class HttpEvidenceProviderClient implements EvidenceProviderClient {
     });
   }
 
-  private transportFailure(attempt: { state: "timeout" } | { state: "unreachable"; detail: string }): ManifestResult {
+  private transportFailure(attempt: { state: "timeout"; elapsedMs: number } | { state: "unreachable"; detail: string; elapsedMs: number }, callName: string): ManifestResult {
     if (attempt.state === "timeout") {
-      return { state: "failed", code: "evidence_timeout", detail: "The evidence provider did not answer in time." };
+      return { state: "failed", code: "evidence_timeout", detail: `The evidence provider did not answer in time (${callName}, ${attempt.elapsedMs} ms).` };
     }
-    return { state: "failed", code: "evidence_unreachable", detail: attempt.detail };
+    return { state: "failed", code: "evidence_unreachable", detail: `${attempt.detail} (${callName}, ${attempt.elapsedMs} ms)` };
   }
 
   private researchTransportFailure(
-    attempt: { state: "timeout" } | { state: "unreachable"; detail: string },
+    attempt: { state: "timeout"; elapsedMs: number } | { state: "unreachable"; detail: string; elapsedMs: number },
+    callName = "the research request",
   ): { state: "failed"; code: string; detail: string } {
     if (attempt.state === "timeout") {
-      return { state: "failed", code: "evidence_timeout", detail: "The evidence provider did not answer in time." };
+      return { state: "failed", code: "evidence_timeout", detail: `The evidence provider did not answer in time (${callName}, ${attempt.elapsedMs} ms).` };
     }
-    return { state: "failed", code: "evidence_unreachable", detail: attempt.detail };
+    return { state: "failed", code: "evidence_unreachable", detail: `${attempt.detail} (${callName}, ${attempt.elapsedMs} ms)` };
   }
 
   private async call(
@@ -621,6 +632,7 @@ export class HttpEvidenceProviderClient implements EvidenceProviderClient {
     path: string,
     init: { method: "GET" | "POST"; body?: string },
   ): Promise<Attempt> {
+    const startedAt = Date.now();
     const url = `${settings.baseUrl.replace(/\/$/, "")}${path}`;
     try {
       const response = await this.fetchImpl(url, {
@@ -641,10 +653,11 @@ export class HttpEvidenceProviderClient implements EvidenceProviderClient {
       } catch {
         body = null;
       }
-      return { state: "response", status: response.status, body };
+      return { state: "response", status: response.status, body, elapsedMs: Date.now() - startedAt };
     } catch (error) {
-      if (isTimeout(error)) return { state: "timeout" };
-      return { state: "unreachable", detail: safe((error as Error)?.message, 300) || "The evidence provider could not be reached." };
+      const elapsedMs = Date.now() - startedAt;
+      if (isTimeout(error)) return { state: "timeout", elapsedMs };
+      return { state: "unreachable", detail: safe((error as Error)?.message, 300) || "The evidence provider could not be reached.", elapsedMs };
     }
   }
 }

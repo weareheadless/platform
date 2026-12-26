@@ -326,7 +326,7 @@ export type ContentJobDeps = {
 
 export type ContentJobExecution =
   | { state: "succeeded" | "held" | "failed" | "missed" | "delivery_unknown"; run: ContentJobRun }
-  | { state: "running"; run: ContentJobRun }
+  | { state: "running"; run: ContentJobRun; delaySeconds?: number }
   | { state: "not_running"; run: ContentJobRun | null }
   | { state: "lease_lost"; run: ContentJobRun | null };
 
@@ -696,6 +696,9 @@ export async function createContentJob(
 // --- Claiming an occurrence ------------------------------------------------------------------
 
 const LEASE_MS = 10 * 60_000;
+const TRANSIENT_EVIDENCE_CODES = new Set(["evidence_timeout", "evidence_unreachable", "evidence_unavailable"]);
+const EVIDENCE_ATTEMPTS = 4;
+const EVIDENCE_RETRY_DELAY_SECONDS = [60, 300, 900];
 const DUE_BATCH = 20;
 const RECOVERY_BATCH = 10;
 const MAX_ATTEMPTS = 5;
@@ -1524,6 +1527,24 @@ export async function runContentJob(
         mapping: mapping.mapping,
       });
       if (manifest.state === "failed") {
+        if (TRANSIENT_EVIDENCE_CODES.has(manifest.code) && run.attempt < EVIDENCE_ATTEMPTS) {
+          const delay = EVIDENCE_RETRY_DELAY_SECONDS[run.attempt - 1]!;
+          run = await updateRun(
+            database,
+            run,
+            input.leaseOwner,
+            {
+              stage: "context_read",
+              attempt: run.attempt + 1,
+              reason_code: manifest.code,
+              reason_detail: manifest.detail ?? null,
+              lease_expires_at: isoInstant(nowMs + delay * 1000 + LEASE_MS),
+            },
+            nowMs,
+            deps,
+          );
+          return { state: "running", run, delaySeconds: delay };
+        }
         return { state: "failed", run: await finish(database, run, input.leaseOwner, "failed", manifest.code, manifest.detail ?? null, nowMs, deps) };
       }
       if (manifest.state === "gap") {
@@ -1538,6 +1559,9 @@ export async function runContentJob(
         input.leaseOwner,
         {
           stage: "manifest_pinned",
+          attempt: 1,
+          reason_code: null,
+          reason_detail: null,
           provider_manifest_id: manifest.manifest.id,
           provider_manifest_hash: manifest.manifest.hash,
           provider_manifest_item_count: manifest.manifest.itemCount,
@@ -1954,6 +1978,7 @@ const REASON_COPY: Record<string, string> = {
   evidence_stale_context: "The business record changed while this evidence was being gathered.",
   evidence_timeout: "The research provider did not answer in time.",
   evidence_unreachable: "The research provider could not be reached.",
+  evidence_unavailable: "The research provider was briefly unavailable.",
   evidence_bad_response: "The research provider answered with an evidence set the platform could not read.",
   research_list_unavailable: "The research provider cannot say which finished research exists, so nothing was written.",
   destination_schema_unsupported: "The destination does not support this content kind's fields.",
