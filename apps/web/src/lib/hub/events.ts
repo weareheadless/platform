@@ -41,7 +41,7 @@ export type HubResult = {
   ok: boolean;
   duplicate?: boolean;
   runId?: string;
-  status?: "sent" | "failed";
+  status?: "sent" | "failed" | "skipped";
   error?: string;
 };
 
@@ -91,7 +91,7 @@ export async function claim(
   return (reclaimed.meta?.changes ?? 0) > 0 ? existing.id : null;
 }
 
-async function finishRun(database: D1Database, id: string, status: "sent" | "failed", error: string | null): Promise<void> {
+async function finishRun(database: D1Database, id: string, status: "sent" | "failed" | "skipped", error: string | null): Promise<void> {
   if (status === "failed") {
     const row = await first<{ site_id: string; ref: string; ability: string; attempts: number }>(
       database.prepare("SELECT site_id, ref, ability, attempts FROM hub_runs WHERE id = ?1").bind(id),
@@ -151,14 +151,25 @@ export async function runHubEvent(database: D1Database, event: HubEvent, deps: H
   );
   if (!site) return { ok: false, error: `unknown site: ${event.site}` };
 
-  const rule = ruleFor(FORM_SUBMITTED);
+  const rule = ruleFor(FORM_SUBMITTED, "mail.deliver");
   if (!rule) return { ok: false, error: `no rule for ${FORM_SUBMITTED}` };
 
   const key = { siteId: site.id, eventType: FORM_SUBMITTED, ref: event.submission, ability: rule.ability };
   const runId = await claim(database, key);
   if (!runId) return { ok: true, duplicate: true };
 
-  return deliverHubRun(database, site, key, runId, deps);
+  const ownerResult = await deliverHubRun(database, site, key, runId, deps);
+  const ackRule = ruleFor(FORM_SUBMITTED, "mail.deliver:ack");
+  if (ackRule) {
+    try {
+      const ackKey = { ...key, ability: ackRule.ability };
+      const ackRunId = await claim(database, ackKey);
+      if (ackRunId) await deliverHubRun(database, site, ackKey, ackRunId, deps);
+    } catch {
+      // The acknowledgement is best-effort and must not change the owner's delivery result.
+    }
+  }
+  return ownerResult;
 }
 
 /** Complete delivery of one already-claimed run, including its terminal state. */
@@ -172,17 +183,44 @@ export async function deliverHubRun(
   try {
     const submission = await deps.readSubmission(site.id, key.ref);
     if (!submission) throw new Error("the submission was not found on the site");
-    let recipients = await deps.ownerEmails(site.customer_id);
-    if (!recipients.length && deps.forwardToRecipient) {
+    let owners = await deps.ownerEmails(site.customer_id);
+    if (!owners.length && deps.forwardToRecipient) {
       const forwardTo = await deps.forwardToRecipient(site.id);
-      if (forwardTo) recipients = [forwardTo];
+      if (forwardTo) owners = [forwardTo];
     }
-    if (recipients.length && deps.safeRecipients) recipients = await deps.safeRecipients(site.id, recipients);
-    if (!recipients.length) throw new Error("the account has no verified owner email to deliver to");
+    if (owners.length && deps.safeRecipients) owners = await deps.safeRecipients(site.id, owners);
     const customer = await first<{ name: string }>(database.prepare("SELECT name FROM customers WHERE id = ?1").bind(site.customer_id));
-    const deliveryRule = ruleFor(key.eventType);
+    const deliveryRule = ruleFor(key.eventType, key.ability);
     if (!deliveryRule) throw new Error(`no rule for ${key.eventType}`);
-    const ability = deliveryRule.build({ siteId: site.id, siteTitle: customer?.name ?? site.id, submission, recipients });
+    if (key.ability === "mail.deliver" && !owners.length) throw new Error("the account has no verified owner email to deliver to");
+    const decision = deliveryRule.recipients(submission, owners);
+    if ("skip" in decision) {
+      await finishRun(database, runId, "skipped", decision.skip);
+      return { ok: true, runId, status: "skipped" };
+    }
+    let recipients = decision.to;
+    if (key.ability === "mail.deliver:ack") {
+      if (deps.safeRecipients) recipients = await deps.safeRecipients(site.id, recipients);
+      if (!recipients.length) {
+        await finishRun(database, runId, "skipped", "unsafe recipient");
+        return { ok: true, runId, status: "skipped" };
+      }
+      const recent = await first<{ count: number }>(database.prepare(
+        "SELECT COUNT(*) AS count FROM hub_runs WHERE site_id=?1 AND ability='mail.deliver:ack' AND status='sent' AND updated_at > ?2",
+      ).bind(site.id, new Date(Date.now() - 60 * 60_000).toISOString()));
+      if ((recent?.count ?? 0) >= 20) {
+        await finishRun(database, runId, "skipped", "ack rate limit");
+        return { ok: true, runId, status: "skipped" };
+      }
+    }
+    const profile = await first<{ language: string | null }>(database.prepare(
+      "SELECT language FROM business_profiles WHERE site_id=?1 LIMIT 1",
+    ).bind(site.id));
+    const customerProfile = profile ?? await first<{ language: string | null }>(database.prepare(
+      "SELECT language FROM business_profiles WHERE customer_id=?1 ORDER BY created_at DESC LIMIT 1",
+    ).bind(site.customer_id));
+    const language = customerProfile?.language?.toLowerCase().startsWith("es") ? "es" : "en";
+    const ability = deliveryRule.build({ siteId: site.id, siteTitle: customer?.name ?? site.id, submission, recipients, language });
     await deps.deliver(ability);
     await finishRun(database, runId, "sent", null);
     return { ok: true, runId, status: "sent" };

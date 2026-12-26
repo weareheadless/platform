@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import type { D1Database } from "@/lib/d1";
 import type { MailMessage } from "@/lib/hub/abilities";
 import { claim, parseHubEvent, runHubEvent, type HubDeps } from "@/lib/hub/events";
-import { ruleFor, type Submission } from "@/lib/hub/rules";
+import { ackRecipients, ruleFor, type Submission } from "@/lib/hub/rules";
 
 /**
  * The hub trusts two ids and reads the submission back itself. These tests pin the event shape,
@@ -15,6 +15,7 @@ import { ruleFor, type Submission } from "@/lib/hub/rules";
 class FakeD1 {
   sites = new Map<string, { id: string; customer_id: string }>([["demo", { id: "demo", customer_id: "cust-1" }]]);
   customers = new Map<string, string>([["cust-1", "Demo Studio"]]);
+  language: string | null = null;
   runs = new Map<string, { id: string; site_id: string; event_type: string; ref: string; ability: string; status: string; attempts: number; updated_at: string; error: string | null }>();
 
   prepare(sql: string) {
@@ -44,6 +45,8 @@ class FakeD1 {
         const name = this.customers.get(String(binds[0]));
         return name ? { name } : null;
       }
+      if (sql.includes("business_profiles")) return this.language ? { language: this.language } : null;
+      if (sql.includes("COUNT(*)")) return { count: [...this.runs.values()].filter((row) => row.site_id === binds[0] && row.ability === "mail.deliver:ack" && row.status === "sent" && row.updated_at > String(binds[1])).length };
       if (sql.includes("FROM hub_runs")) {
         const row = [...this.runs.values()].find((candidate) => candidate.site_id === binds[0] && candidate.event_type === binds[1] && candidate.ref === binds[2] && candidate.ability === binds[3]);
         return row ?? null;
@@ -97,9 +100,9 @@ describe("the hub event body", () => {
 
 describe("the built-in form.submitted rule", () => {
   it("builds a mail.deliver v1 ability for the owner", () => {
-    const rule = ruleFor("form.submitted")!;
+    const rule = ruleFor("form.submitted", "mail.deliver")!;
     expect(rule.ability).toBe("mail.deliver");
-    const ability = rule.build({ siteId: "demo", siteTitle: "Demo Studio", submission, recipients: ["owner@example.com"] });
+    const ability = rule.build({ siteId: "demo", siteTitle: "Demo Studio", submission, recipients: ["owner@example.com"], language: "en" });
     expect(ability).toMatchObject({
       ability: "mail.deliver",
       version: 1,
@@ -115,20 +118,40 @@ describe("the built-in form.submitted rule", () => {
   });
 
   it("has no rule for an event it does not know", () => {
-    expect(ruleFor("something.else")).toBeNull();
+    expect(ruleFor("something.else", "mail.deliver")).toBeNull();
+  });
+
+  it("builds exact, private English and Spanish acknowledgements", () => {
+    const rule = ruleFor("form.submitted", "mail.deliver:ack")!;
+    const privateSubmission = { ...submission, name: "PRIVATE_NAME", message: "PRIVATE_MESSAGE", page: "PRIVATE_PAGE", fields: { hidden: "PRIVATE_FIELD" } };
+    const en = rule.build({ siteId: "demo", siteTitle: "Studio", submission: privateSubmission, recipients: ["ada@example.com"], language: "en" });
+    expect(en).toMatchObject({ subject: "We received your message — Studio", fromName: "Studio via weareheadless", to: ["ada@example.com"] });
+    expect(en.text).toBe("Hello,\n\nThank you for writing to Studio. Your message arrived, and we will answer you at this address.\n\nThis is an automatic confirmation, so there is no need to reply to it.\n\n— Studio");
+    expect(en).not.toHaveProperty("replyTo");
+    for (const secret of ["PRIVATE_NAME", "PRIVATE_MESSAGE", "PRIVATE_PAGE", "PRIVATE_FIELD"]) expect(en.text).not.toContain(secret);
+    const es = rule.build({ siteId: "demo", siteTitle: "Studio", submission: privateSubmission, recipients: ["ada@example.com"], language: "es" });
+    expect(es.subject).toBe("Recibimos tu mensaje — Studio");
+    expect(es.text).toBe("Hola:\n\nGracias por escribir a Studio. Tu mensaje llegó y te responderemos a esta dirección.\n\nEste es un aviso automático; no hace falta que lo respondas.\n\n— Studio");
+  });
+
+  it("skips invalid or owner-address acknowledgements", () => {
+    expect(ackRecipients({ ...submission, email: "not-an-email" }, ["owner@example.com"])).toEqual({ skip: "invalid email" });
+    expect(ackRecipients({ ...submission, email: ` ${"a".repeat(250)}@example.com ` }, [])).toEqual({ skip: "invalid email" });
+    expect(ackRecipients({ ...submission, email: " OWNER@example.com " }, ["owner@example.com"])).toEqual({ skip: "owner address" });
   });
 });
 
 describe("delivering a stored submission", () => {
-  it("delivers once and treats a repeated notification as a duplicate", async () => {
+  it("delivers to the owner and visitor, then treats a repeated notification as a duplicate", async () => {
     const database = db();
     const { deps: d, delivered } = makeDeps();
     const first = await runHubEvent(database, { v: 1, site: "demo", submission: "01HX" }, d);
     expect(first).toMatchObject({ ok: true, status: "sent" });
     const second = await runHubEvent(database, { v: 1, site: "demo", submission: "01HX" }, d);
     expect(second).toMatchObject({ ok: true, duplicate: true });
-    expect(delivered).toHaveLength(1);
+    expect(delivered).toHaveLength(2);
     expect(delivered[0]!.to).toEqual(["owner@example.com"]);
+    expect(delivered[1]!.to).toEqual(["ada@example.com"]);
   });
 
   it("fails the run, and does not deliver, when there is no verified owner email", async () => {
@@ -137,7 +160,48 @@ describe("delivering a stored submission", () => {
     expect(result.ok).toBe(false);
     expect(result.status).toBe("failed");
     expect(result.error).toMatch(/verified owner email/);
-    expect(delivered).toHaveLength(0);
+    expect(delivered).toHaveLength(1);
+    expect(delivered[0]!.to).toEqual(["ada@example.com"]);
+  });
+
+  it("skips invalid visitor email while keeping owner delivery sent", async () => {
+    const database = new FakeD1();
+    const { deps: d, delivered } = makeDeps({ readSubmission: async () => ({ ...submission, email: "bad" }) });
+    const result = await runHubEvent(database as unknown as D1Database, { v: 1, site: "demo", submission: "01HX" }, d);
+    expect(result.status).toBe("sent");
+    expect(delivered).toHaveLength(1);
+    expect([...database.runs.values()].find((r) => r.ability === "mail.deliver:ack")).toMatchObject({ status: "skipped", error: "invalid email" });
+  });
+
+  it("skips visitor email equal to an owner, rate-limits after 20 sent acks, and ignores ack failures", async () => {
+    const sameOwner = new FakeD1();
+    const sameOwnerDeps = makeDeps({ readSubmission: async () => ({ ...submission, email: "OWNER@example.com" }), ownerEmails: async () => ["owner@example.com"] });
+    await runHubEvent(sameOwner as unknown as D1Database, { v: 1, site: "demo", submission: "a" }, sameOwnerDeps.deps);
+    expect([...sameOwner.runs.values()].find((r) => r.ability === "mail.deliver:ack")?.error).toBe("owner address");
+    expect(sameOwnerDeps.delivered).toHaveLength(1);
+    const limited = new FakeD1();
+    for (let i = 0; i < 20; i++) limited.runs.set(`prior${i}`, { id: `prior${i}`, site_id: "demo", event_type: "form.submitted", ref: `prior${i}`, ability: "mail.deliver:ack", status: "sent", attempts: 1, updated_at: new Date().toISOString(), error: null });
+    const limitedResult = await runHubEvent(limited as unknown as D1Database, { v: 1, site: "demo", submission: "new" }, makeDeps().deps);
+    expect(limitedResult.status).toBe("sent");
+    expect([...limited.runs.values()].find((r) => r.ref === "new" && r.ability === "mail.deliver:ack")?.error).toBe("ack rate limit");
+    const failedAck = new FakeD1();
+    const sent: MailMessage[] = [];
+    const result = await runHubEvent(failedAck as unknown as D1Database, { v: 1, site: "demo", submission: "fail" }, {
+      ...makeDeps().deps,
+      deliver: async (message) => { if (message.to[0] === "ada@example.com") throw new Error("visitor mail down"); sent.push(message); return { messageId: "ok" }; },
+    });
+    expect(result).toMatchObject({ ok: true, status: "sent" });
+    expect([...failedAck.runs.values()].find((r) => r.ability === "mail.deliver")?.status).toBe("sent");
+    expect([...failedAck.runs.values()].find((r) => r.ability === "mail.deliver:ack")).toMatchObject({ status: "failed", error: "visitor mail down" });
+    expect(sent).toHaveLength(1);
+  });
+
+  it("uses the Spanish business profile language for the acknowledgement", async () => {
+    const database = new FakeD1();
+    database.language = "es-MX";
+    const { deps: d, delivered } = makeDeps();
+    await runHubEvent(database as unknown as D1Database, { v: 1, site: "demo", submission: "es" }, d);
+    expect(delivered[1]?.subject).toBe("Recibimos tu mensaje — Demo Studio");
   });
 
   it("falls back to the site's forward-to owner address when the account has no Clerk organisation", async () => {
@@ -147,7 +211,7 @@ describe("delivering a stored submission", () => {
     });
     const result = await runHubEvent(db(), { v: 1, site: "demo", submission: "01HX" }, d);
     expect(result).toMatchObject({ ok: true, status: "sent" });
-    expect(delivered).toHaveLength(1);
+    expect(delivered).toHaveLength(2);
     expect(delivered[0]!.to).toEqual(["owner@studio.example"]);
   });
 
@@ -191,7 +255,7 @@ describe("delivering a stored submission", () => {
     expect((await runHubEvent(database, { v: 1, site: "demo", submission: "01HX" }, d)).status).toBe("failed");
     expect((await runHubEvent(database, { v: 1, site: "demo", submission: "01HX" }, d)).status).toBe("sent");
     expect((await runHubEvent(database, { v: 1, site: "demo", submission: "01HX" }, d)).duplicate).toBe(true);
-    expect(delivered).toHaveLength(2);
+    expect(delivered).toHaveLength(3);
   });
 
   it("reclaims only stale queued runs; fresh queued and sent runs remain duplicates", async () => {

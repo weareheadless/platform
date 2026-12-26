@@ -117,7 +117,7 @@ describe("hub delivery sweep", () => {
     expect(result.checked).toBe(5);
     expect(result.missing).toBe(4);
     expect(db.checked.has("s2")).toBe(true);
-    expect(delivered).toHaveLength(4);
+    expect(delivered).toHaveLength(8);
   });
 
   it("recovers a stale queued run and marks a stale third attempt failed", async () => {
@@ -133,5 +133,20 @@ describe("hub delivery sweep", () => {
     expect(db.runs.find((row) => row.id === "stale-two")).toMatchObject({ status: "sent", attempts: 3 });
     expect(db.runs.find((row) => row.id === "stale-three")).toMatchObject({ status: "failed", error: "the delivery did not finish" });
     expect(delivered).toHaveLength(1);
+  });
+
+  it("retries a failed acknowledgement to the visitor, not the owners", async () => {
+    const db = new SweepD1();
+    const now = Date.parse("2026-12-26T12:00:00Z");
+    db.sites.push({ id: "demo", customer_id: "c", status: "ready", provider: "wix" });
+    db.runs.push({ id: "ack-failed", site_id: "demo", event_type: "form.submitted", ref: "submission", ability: "mail.deliver:ack", status: "failed", attempts: 1, updated_at: stamp(now - 6 * 60_000), error: "temporary failure" });
+    const delivered: MailMessage[] = [];
+    await sweepHubDeliveries(db as unknown as D1Database, now, {
+      ...deps(delivered, async () => []),
+      readSubmission: async () => ({ id: "submission", form: "contact", page: "/", name: "A", email: "visitor@example.com", message: "hi", fields: {} }),
+    });
+    expect(db.runs.find((r) => r.id === "ack-failed")).toMatchObject({ status: "sent", attempts: 2 });
+    expect(delivered).toHaveLength(1);
+    expect(delivered[0]?.to).toEqual(["visitor@example.com"]);
   });
 });
