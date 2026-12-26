@@ -20,7 +20,7 @@ vi.mock("@/lib/crawlseo-refs", async (importOriginal) => {
 vi.mock("@/lib/auth", () => ({ requireAccess: mocks.access }));
 vi.mock("@/lib/db", () => ({
   db: vi.fn(async () => ({
-    prepare: () => ({ bind: () => ({ first: async () => ({ name: "Sample Studio", domain: "sample.example" }) }) }),
+    prepare: () => ({ bind: () => ({ first: async () => ({ name: "Sample Studio", domain: "sample.example" }), all: async () => ({ results: [] }) }) }),
   })),
 }));
 vi.mock("@/lib/views", () => ({ readBindings: mocks.bindings }));

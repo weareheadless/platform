@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { createProposal, latestProposal, latestProposalForSite, latestWorkspaceProposal } from "@/lib/code-proposals";
 import { seedTenant, testDatabase } from "./fixtures/fake-d1";
@@ -59,6 +59,16 @@ async function proposal(
 }
 
 const at = (minute: number) => new Date(Date.UTC(2026, 11, 10, 12, minute, 0)).toISOString();
+
+// The fixture rows sit on 2026-12-10 and the lookup ignores rows older than 14 days, so pin the
+// clock to the day the fixture was written against instead of letting it drift past the window.
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date("2026-12-10T12:00:00Z"));
+});
+afterEach(() => {
+  vi.useRealTimers();
+});
 
 describe("proposals superseded by a newer release", () => {
   it("does not offer an older proposed row once a newer row on the same site is released", async () => {

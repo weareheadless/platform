@@ -1,6 +1,6 @@
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
   database: null as unknown,
@@ -319,6 +319,9 @@ describe("agency monitoring read model", () => {
 describe("agency monitoring page", () => {
   beforeEach(async () => {
     vi.clearAllMocks();
+    // The page reads the 14-day failure window from the clock; the fixture is written at NOW.
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(NOW);
     const { database, sqlite } = testDatabase();
     await seedFixture(sqlite, database);
     mocks.database = database;
@@ -328,6 +331,9 @@ describe("agency monitoring page", () => {
     mocks.customer.mockResolvedValue({ id: "customer-a", name: "Alpha Studio", domain: "alpha.test" });
     mocks.bindings.mockResolvedValue([]);
     mocks.items.mockResolvedValue([]);
+  });
+  afterEach(() => {
+    vi.useRealTimers();
   });
 
   it("is operator-only and lives only in the all-customers scope", async () => {
