@@ -62,7 +62,209 @@ someone's build or deploy? If yes, it is out. That is how the old site-agent gre
 | B1 · Tenant API keys | Every tenant creates its own API keys and does everything the dashboard does (preview, publish, SEO, analytics, content) from an external AI agent or script, through one MCP endpoint and one API (below) | ~2 weeks |
 
 A0 → A1 is the critical path. A2 can start in parallel. Track B continues for the current
-customers and plugs into hosted sites through EmDash.
+customers and plugs into hosted sites through EmDash. What ships to paying owners, and in what
+order, is "Releases" below.
+
+## Releases
+
+We sell early and add in steps. A release is a set of things an owner can rely on. It is proved
+on the disposable tenant (`smoke-probe-36606e`) and on our own site (`weareheadless`), then
+switched on for every tenant at once through the template and the fleet mechanism. There is no
+pilot list and no per-tenant flag. R1 is the first paid version; R3–R5 never block R1 or R2.
+
+| Release | The owner gets | Blocks the next? |
+| --- | --- | --- |
+| R1 · A site that brings leads | site in two minutes, chat edits, preview, Publish; every form and booking reaches their mailbox and the dashboard; their story (SB7) and the SEO plan for the site | yes, first paid version |
+| R2 · Written for you | Editorial writes articles and new pages from the SEO plan and the market research, held to Google's spam policies; the owner approves from the dashboard or the chat | no |
+| R3 · Connections | leads into HubSpot and other CRMs, a signed webhook, mailing tools; tenant API keys (B1) | no |
+| R4 · Other hosts | WordPress first (Hostinger's WordPress hosting included), then Webflow and repository-hosted sites (Vercel, Netlify), the same way as Wix | no |
+| R5 · Social | Cicero turns published articles into posts, carousels and reels; LinkedIn; HeyGen avatars | no |
+
+The owner experience (O) is designed once, across all five, and built in the release that
+needs each part. It starts now, beside R1.
+
+### R1 · A site that brings leads
+
+Built and live: sign-up to a site, chat edits, previews and Publish (A1); billing code and one
+Stripe plan (test mode); the owner's story in Settings (one-liner, segments in priority order,
+desire, problems, proof, plan, CTAs, stakes, success), published to CrawlSEO as business
+knowledge; CrawlSEO's story map, plan, monthly review and board, in story order, shown in WAH
+without re-ranking; the weekly market investigation (CrawlSEO spec §4.1, deployed, its blind
+judging still running). Forms store in the site's own D1 and the hub emails the owner's
+organisation admins from `forms@weareheadless.com` (Cloudflare Email Service); domain mail is
+forwarded through Cloudflare Email Routing.
+
+To build:
+
+1. **Leads that cannot get lost.** A minute sweep retries every failed or missing hub delivery
+   (today a failed `hub_runs` row is never retried and a lost `notifyHub` call leaves a stored
+   message nobody is told about); one delivery per message, kept by `hub_runs`. The visitor gets
+   an acknowledgement from the same sender. A booking request's email to the owner carries an
+   `.ics` (the requested slot, tentative, the visitor as attendee, the reply going to the
+   visitor) that opens in Google Calendar, Outlook and Apple Calendar. Spam protection that needs
+   no per-site key (the existing rate table, a honeypot and a minimum fill time). SPF, DKIM and
+   DMARC pass for the sender. Tests for both intakes, the booking handler and the email connector.
+2. **Leads in the dashboard.** One list of messages and bookings with who, what, when and
+   whether the email arrived; a failed delivery is the first thing on the owner's home until it
+   is resent.
+3. **Taking money.** Stripe live mode, a Clerk production instance, the price, and a pricing,
+   terms and privacy page on weareheadless.com (none exist today), including what we do with
+   visitors' messages (we process them for the owner: retention, deletion on request).
+   AI, research and crawl work metered against the plan.
+4. **One id per tenant** (T1-1 … T2-2) and the platform reached on weareheadless hostnames
+   only (T4-1; `EDITORIAL_URL` and `CRAWLSEO_URL` still name `helloada.app`).
+5. **The owner's first screens** (O below, the R1 part): sign-up, the home that answers "does
+   anything need me?", messages, the story in Settings.
+6. **Known defects:** the market sweep re-posts every two minutes after a permanent 409 from
+   wh-evidence instead of marking the row failed (MR-1 in the audit).
+
+Done when, on a disposable tenant: a stranger signs up, pays with a live card (refunded), and
+gets a site; a contact message and a booking request reach a real mailbox, and the booking's
+`.ics` opens in all three calendars; both are in the dashboard; a hub call killed mid-way is
+retried and delivered exactly once; reordering the story's segments reorders the SEO plan; no
+request goes to a `helloada` host.
+
+### R2 · Written for you (Editorial)
+
+Editorial is the one writer: blog articles, new pages the plan asks for, and updates to page
+copy. CrawlSEO decides what to write and why; WAH runs the job and shows it; Editorial writes;
+the site holds the draft; a person confirms; CrawlSEO measures.
+
+```
+CrawlSEO plan item or monthly initiative, accepted by the owner
+  → brief (segment, role, next page, trusted proof, SB7 elements; CrawlSEO phase 5)
+  → WAH content job (manual, once or recurring)
+  → Editorial: reads the sources, writes, checks, returns a draft or holds it with a reason
+  → draft on the site (EmDash draft, or the Wix/WordPress draft through its connector)
+  → preview → the owner confirms → published → measured 28 days later, fed to the next review
+```
+
+**Why Editorial is critical now.** Google's spam policies
+(developers.google.com/search/docs/essentials/spam-policies) demote, or remove from results,
+*scaled content abuse*: "many pages generated for the primary purpose of manipulating search
+rankings and not helping users … no matter how it's created", including AI pages without added
+value, stitched or lightly rewritten sources, and many sites hiding the scaled nature of their
+content. Also *doorway abuse* (near-identical pages per city or query) and the *site reputation
+policy* (authorship, editorial oversight, consistency with the host site). Enforcement in 2026
+spam and core updates has been strict. A platform that writes for many sites is exactly what
+these policies watch for, so Editorial's checks are the product, not a nicety:
+
+- **Only from an accepted brief.** Nothing is written for a keyword alone; one page per job in
+  the story map, never a page per city or query variant.
+- **Every fact sourced.** A claim quotes a document read in that run or a trusted owner
+  statement (`owner_input` / `owner_confirmed`); an unproved claim is removed, and a draft left
+  with nothing sourced is held, as today.
+- **First-hand material.** Each draft carries something only the business has: an owner
+  statement, a case, a number, a photo. A draft without one is held, and the owner is asked one
+  short question in the dashboard or the chat; the answer becomes an owner statement.
+- **Original.** No near-duplicate of the site's own pages, of the sources read, or of any other
+  tenant's draft. The cross-tenant check is one platform check, not per site.
+- **Paced.** New pages per site per week are bounded (by the plan and the site's size); no bulk runs.
+- **Authored.** A named author with an author page, the business as editorially responsible,
+  published and updated dates.
+- **A person confirms.** Agents prepare, never publish (already the rule).
+- **Pruned.** A page without impressions after 90 days comes back as "update, merge or remove".
+- **Kept current.** One dated note of Google's spam policies and recent core and spam updates,
+  read by Editorial's checker and CrawlSEO's analyst; a monthly job compares it with Google's
+  Search Status Dashboard and asks us to review it when a new update lands.
+
+These are checks on the draft, outside the writer: Editorial's own rule is that the desk is
+not steered with checklists or phrase lists, and that stays. They hold or return a draft; they
+do not rewrite it.
+
+State today (2026-12-26): the lane exists end to end (`content-jobs.ts` → `editorial-client.ts`
+→ `POST /v1/generations` → `emdash-content-destination.ts`, a draft in the site's own `posts`,
+never published by the job) and was proved once on 2026-12-18. It does not yet run unattended:
+of `weareheadless`'s 9 Editorial posts since 2026-12-15, 3 are ready, 5 failed and 1 is held;
+the latest scheduled runs failed (`weareheadless` 2026-12-22: "the draft attributed none of its
+facts to a source"; `susimacdonald` 2026-12-21: evidence timeout), earlier ones on the provider
+chain (no JSON from one provider, 429 from the next). Editorial checks facts only: a claim needs
+a verbatim quote from a source read in the run, and unproved claims are removed after two
+correction rounds. Nothing checks originality, duplication or the policies above. The brief
+carries the owner's profile and confirmed facts and up to three market findings, but not the
+story or its segments (CrawlSEO phase 5 not built), and CrawlSEO opportunities reach Editorial
+only through CrawlSEO's own Wix lane. No standing test reaches the live Editorial. Editorial runs
+on this box (`editorial.service`, `/srv/headless-platform/apps/editorial`) behind
+`editorial.helloada.app`. The unmerged `integration/editorial-quality` (34 commits, 214 behind
+`main`) is reviewed and landed or closed in this release. CJ-1 in the audit tracks the failing
+runs.
+
+To build, in order:
+
+1. Make the current lane reliable (CJ-1): the provider chain, the evidence timeout, and a standing
+   weekly probe job on the disposable tenant whose failure alerts us.
+2. The story in the brief: CrawlSEO phase 5 (segment, role, next page, trusted proof) and WAH's
+   content-job context carrying the accepted story, so jobs started in WAH and briefs from
+   CrawlSEO give Editorial the same input.
+3. Jobs from the plan: accepting a plan item or monthly initiative offers "write it" (article or
+   new page); the job carries the item's key so CrawlSEO measures it.
+4. The checks above, each with a test that holds a draft breaking it, and the one question to the
+   owner when first-hand material is missing.
+5. Editorial reached on a weareheadless hostname; `editorial.helloada.app` removed.
+
+Done when: on the disposable tenant and our own site, a scheduled job writes an article and a new
+plan page from an accepted brief, with research and the story in it, lands them as drafts, and the
+owner publishes them from the dashboard and from the chat; three consecutive weekly runs complete
+unattended on three businesses; each check above has a test that holds a draft breaking it; blind
+expert judging of the drafts averages at least 80/100, as in CrawlSEO's 4.1 gate.
+
+### O · The owner experience
+
+A complex system run by someone who is not technical. The design problem is attention, not
+screens: the owner should spend a few minutes a week and always know what needs them. It builds
+on `docs/OWNER-EXPERIENCE-PLAN.md` (attention rules) and replaces nothing there.
+
+- **One place for decisions.** Home lists only what needs the owner, in one order: a lead not
+  delivered, a draft to confirm, a question only they can answer, a plan item to accept. Each
+  decision is one screen with the evidence one tap away. Everything else is results.
+- **Results, not machinery.** Research, opportunities and the plan read as "what we learned"
+  and "what we will do next and why", in CrawlSEO's order, with dates and sources; jobs, briefs
+  and runs stay behind "details".
+- **The chat can do everything the screens do,** through the same server functions (B1's rule:
+  the API is the dashboard). "Write an article about X", "what came in this week", "publish the
+  page" work in the chat, and the chat links to the screen.
+- **The owner's knowledge, asked fluidly.** The story is drafted from the site and the research
+  and confirmed segment by segment, in Settings or in the chat. Missing proof is asked one
+  question at a time, when a draft needs it, never as a long form. Every answer is stored with
+  its provenance and published to CrawlSEO and Editorial in the same save.
+- **Phone first,** for the home, a lead and a confirmation.
+
+Deliverable before building: the journeys (first day, the weekly five minutes, a lead arrives,
+confirming an article on a phone, asking in the chat), a clickable prototype, and a test with three
+owners who are not technical. Investigated with the CrawlSEO lead, because the story, the plan and
+the board are CrawlSEO's.
+
+### R3 · Connections
+
+A lead goes where the owner already works. One signed outbound webhook for any tool (Zapier and
+Make included), then HubSpot (contact plus a note per message, through a HubSpot app the owner
+installs), then the mailing tools (Brevo, Mailchimp) for newsletter sign-ups. Mail and calendar
+through the owner's own Google or Microsoft account come after. Tenant API keys (B1) ship here.
+Each connector is app-to-app: one app registration, the tenant mapped inside it.
+
+### R4 · Other hosts
+
+The Wix connector's shape (`apps/web/src/lib/site-connector.ts`: honest capabilities, read
+tools, drafts, a publish mechanism) for WordPress first, through its REST API and an application
+password: posts and pages as drafts, publish, media. That also covers Hostinger, whose sites are
+mostly WordPress. Then Webflow's CMS API, and sites on Vercel or Netlify through their GitHub
+repository, as code sites already work.
+
+### R5 · Social (Cicero)
+
+Today Cicero renders posts, carousels and narrated reels and publishes to a Facebook Page and
+Instagram through the owner's Meta grant (drafts by default), on loopback, called by nothing in
+WAH. To build: a post from each published article, offered as a card; Meta publishing live;
+LinkedIn; Cicero reached by WAH like Editorial (one connection, the tenant mapped); then HeyGen
+avatars through the existing `speak()` seam in `social_render.py`.
+
+### Also needed before or soon after R1
+
+- **Monitoring:** a failed delivery, a failed job or a site down reaches us before the owner does.
+- **Backups:** each site's D1 and R2 can be restored to a point in time, and it has been tried once.
+- **Support:** an obvious way for an owner to reach us.
+- **The monthly email:** what came in, what was published, what changed in search.
+- **Moving the current customers** onto a paid plan.
 
 ## Decisions
 
