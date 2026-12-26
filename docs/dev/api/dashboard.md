@@ -77,7 +77,12 @@ When no Workers Custom Domains exist and no `legacyService` is supplied, the sit
 | `/api/ops/*` | Operator runbooks, the dashboard's own server actions | `OPS_TOKEN` |
 | `/api/internal/*` | Other platform components and site Workers | `PLATFORM_INTERNAL_TOKEN`; a site token or tenant assertion where the tenant is pinned |
 | `/api/ingest/*` | `collector/` | `INGEST_TOKEN` |
-| `/api/hub/events` | Hub lane push | `PLATFORM_INTERNAL_TOKEN` |
+| `/api/hub/events` | Hub lane push | None by design; re-reads stored submission |
+
+`POST /api/hub/events` intentionally has no event token: the hub re-reads the stored submission
+from the site, so a forged call can only make a real message be read again. It sends one owner
+email per message, retries failed deliveries up to three attempts, and runs a minute sweep to
+recover missed notifications.
 | `/api/login`, `/api/logout` | Owner browser (legacy) | password check; session cookie |
 | `/api/public/portfolio` | Public marketing page | none, CORS GET |
 | `/api/stripe/webhook` | Stripe | signature |

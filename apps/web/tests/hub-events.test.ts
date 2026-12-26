@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import type { D1Database } from "@/lib/d1";
 import type { MailMessage } from "@/lib/hub/abilities";
-import { parseHubEvent, runHubEvent, type HubDeps } from "@/lib/hub/events";
+import { claim, parseHubEvent, runHubEvent, type HubDeps } from "@/lib/hub/events";
 import { ruleFor, type Submission } from "@/lib/hub/rules";
 
 /**
@@ -15,17 +15,27 @@ import { ruleFor, type Submission } from "@/lib/hub/rules";
 class FakeD1 {
   sites = new Map<string, { id: string; customer_id: string }>([["demo", { id: "demo", customer_id: "cust-1" }]]);
   customers = new Map<string, string>([["cust-1", "Demo Studio"]]);
-  runs = new Map<string, string>();
+  runs = new Map<string, { id: string; site_id: string; event_type: string; ref: string; ability: string; status: string; attempts: number; updated_at: string; error: string | null }>();
 
   prepare(sql: string) {
     const run = async (binds: unknown[]) => {
       if (sql.includes("INSERT INTO hub_runs")) {
         const key = binds.slice(1, 5).join("|");
         if (this.runs.has(key)) return { success: true, results: [], meta: { changes: 0 } };
-        this.runs.set(key, "queued");
+        this.runs.set(key, { id: String(binds[0]), site_id: String(binds[1]), event_type: String(binds[2]), ref: String(binds[3]), ability: String(binds[4]), status: "queued", attempts: 1, updated_at: String(binds[5]), error: null });
         return { success: true, results: [], meta: { changes: 1 } };
       }
-      if (sql.includes("UPDATE hub_runs")) return { success: true, results: [], meta: { changes: 1 } };
+      if (sql.includes("UPDATE hub_runs") && sql.includes("attempts=attempts+1")) {
+        const row = [...this.runs.values()].find((candidate) => candidate.id === binds[0]);
+        if (!row || row.attempts >= 3 || !(row.status === "failed" || (row.status === "queued" && row.updated_at < String(binds[2])))) return { success: true, results: [], meta: { changes: 0 } };
+        row.status = "queued"; row.attempts++; row.error = null; row.updated_at = String(binds[1]);
+        return { success: true, results: [], meta: { changes: 1 } };
+      }
+      if (sql.includes("UPDATE hub_runs")) {
+        const row = [...this.runs.values()].find((candidate) => candidate.id === binds[0]);
+        if (row) { row.status = String(binds[1]); row.error = binds[2] === null ? null : String(binds[2]); row.updated_at = String(binds[3]); }
+        return { success: true, results: [], meta: { changes: row ? 1 : 0 } };
+      }
       return { success: true, results: [], meta: { changes: 0 } };
     };
     const first = async (binds: unknown[]) => {
@@ -33,6 +43,10 @@ class FakeD1 {
       if (sql.includes("FROM customers")) {
         const name = this.customers.get(String(binds[0]));
         return name ? { name } : null;
+      }
+      if (sql.includes("FROM hub_runs")) {
+        const row = [...this.runs.values()].find((candidate) => candidate.site_id === binds[0] && candidate.event_type === binds[1] && candidate.ref === binds[2] && candidate.ability === binds[3]);
+        return row ?? null;
       }
       return null;
     };
@@ -169,5 +183,42 @@ describe("delivering a stored submission", () => {
     expect(result.ok).toBe(false);
     expect(result.error).toMatch(/unknown site/);
     expect(delivered).toHaveLength(0);
+  });
+
+  it("retries failed notifications twice, but never beyond attempt three", async () => {
+    const database = db();
+    const { deps: d, delivered } = makeDeps({ deliver: async (message) => { delivered.push(message); if (delivered.length === 1) throw new Error("mail down"); return { messageId: "m" }; } });
+    expect((await runHubEvent(database, { v: 1, site: "demo", submission: "01HX" }, d)).status).toBe("failed");
+    expect((await runHubEvent(database, { v: 1, site: "demo", submission: "01HX" }, d)).status).toBe("sent");
+    expect((await runHubEvent(database, { v: 1, site: "demo", submission: "01HX" }, d)).duplicate).toBe(true);
+    expect(delivered).toHaveLength(2);
+  });
+
+  it("reclaims only stale queued runs; fresh queued and sent runs remain duplicates", async () => {
+    const database = new FakeD1();
+    const now = Date.parse("2026-12-26T12:00:00Z");
+    for (const [ref, status, updated] of [
+      ["fresh", "queued", "2026-12-26T11:59:00.000Z"],
+      ["stale", "queued", "2026-12-26T11:44:59.000Z"],
+      ["sent", "sent", "2026-12-26T11:00:00.000Z"],
+    ] as const) {
+      database.runs.set(`demo|form.submitted|${ref}|mail.deliver`, {
+        id: ref, site_id: "demo", event_type: "form.submitted", ref, ability: "mail.deliver", status, attempts: 1, updated_at: updated, error: null,
+      });
+    }
+    expect(await claim(database as unknown as D1Database, { siteId: "demo", eventType: "form.submitted", ref: "fresh", ability: "mail.deliver" }, now)).toBeNull();
+    expect(await claim(database as unknown as D1Database, { siteId: "demo", eventType: "form.submitted", ref: "stale", ability: "mail.deliver" }, now)).toBe("stale");
+    expect(await claim(database as unknown as D1Database, { siteId: "demo", eventType: "form.submitted", ref: "sent", ability: "mail.deliver" }, now)).toBeNull();
+  });
+
+  it("does not reclaim a failed run at the attempt cap", async () => {
+    const database = new FakeD1();
+    database.runs.set("demo|form.submitted|capped|mail.deliver", {
+      id: "capped", site_id: "demo", event_type: "form.submitted", ref: "capped", ability: "mail.deliver",
+      status: "failed", attempts: 3, updated_at: "2026-12-26T11:00:00.000Z", error: "failure",
+    });
+    expect(await claim(database as unknown as D1Database, {
+      siteId: "demo", eventType: "form.submitted", ref: "capped", ability: "mail.deliver",
+    }, Date.parse("2026-12-26T12:00:00Z"))).toBeNull();
   });
 });
