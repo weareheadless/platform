@@ -86,6 +86,7 @@ const worker = {
         { productionEvidenceProviderClient },
         { setting, requireSetting },
         { runReconciler },
+        { sweepHubDeliveries },
       ] = await Promise.all([
         import("./src/lib/content-jobs.ts"),
         import("./src/lib/db.ts"),
@@ -100,9 +101,16 @@ const worker = {
         import("./src/lib/evidence-client.ts"),
         import("./src/lib/env.ts"),
         import("./src/lib/reconciler.ts"),
+        import("./src/lib/hub/sweep.ts"),
       ]);
       const database = await db();
       const now = Date.now();
+      try {
+        const hub = await sweepHubDeliveries(database, now);
+        if (hub.retried > 0 || hub.checked > 0 || hub.stale > 0 || hub.missing > 0) console.log("[hub-sweep]", hub);
+      } catch (error) {
+        console.error("[hub-sweep] sweep failed", error);
+      }
       const queue = env.SITE_JOBS;
       if (!queue) throw new Error("Missing content job queue");
       const send = (message) => queue.send(message);

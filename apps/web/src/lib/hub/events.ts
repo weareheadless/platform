@@ -6,8 +6,9 @@
  * back from that site's own API with the platform token, so a forged call can only make a real
  * stored message be read again. It then runs the built-in rule for the event and delivers.
  *
- * Idempotency is the `hub_runs` unique key (site, event, ref, ability): a repeated notification
- * for the same stored submission claims no second run and sends no second email.
+ * There is no event token by design: the hub re-reads the stored submission from the site, so
+ * a forged call can only make a real stored message be read again. Idempotency uses the unique
+ * `hub_runs` key (site, event, ref, ability), with bounded retries.
  */
 import { siteApi, type SigningJwk } from "@platform/sites";
 
@@ -55,25 +56,48 @@ export type HubDeps = {
   deliver: (message: MailMessage) => Promise<{ messageId: string }>;
 };
 
-/** Claim the run for (site, event, ref, ability) exactly once. Null means it already exists. */
-async function claimRun(
+export const MAX_ATTEMPTS = 3;
+export const STALE_QUEUED_MS = 15 * 60_000;
+
+/** Insert a run or reclaim a failed/stale run; null means duplicate or exhausted. */
+export async function claim(
   database: D1Database,
   key: { siteId: string; eventType: string; ref: string; ability: string },
+  now = Date.now(),
 ): Promise<string | null> {
   const id = crypto.randomUUID();
-  const now = nowIso();
+  const timestamp = new Date(now).toISOString();
   const result = await database
     .prepare(
       `INSERT INTO hub_runs (id, site_id, event_type, ref, ability, status, attempts, created_at, updated_at)
        VALUES (?1, ?2, ?3, ?4, ?5, 'queued', 1, ?6, ?6)
        ON CONFLICT (site_id, event_type, ref, ability) DO NOTHING`,
     )
-    .bind(id, key.siteId, key.eventType, key.ref, key.ability, now)
+    .bind(id, key.siteId, key.eventType, key.ref, key.ability, timestamp)
     .run();
-  return (result.meta?.changes ?? 0) > 0 ? id : null;
+  if ((result.meta?.changes ?? 0) > 0) return id;
+  const existing = await first<{ id: string; status: string; attempts: number; updated_at: string }>(
+    database.prepare(
+      `SELECT id, status, attempts, updated_at FROM hub_runs
+        WHERE site_id = ?1 AND event_type = ?2 AND ref = ?3 AND ability = ?4`,
+    ).bind(key.siteId, key.eventType, key.ref, key.ability),
+  );
+  if (!existing) return null;
+  const reclaimed = await database.prepare(
+    `UPDATE hub_runs SET status='queued', attempts=attempts+1, error=NULL, updated_at=?2
+      WHERE id=?1 AND attempts < 3
+        AND (status='failed' OR (status='queued' AND updated_at < ?3))`,
+  ).bind(existing.id, timestamp, new Date(now - STALE_QUEUED_MS).toISOString()).run();
+  return (reclaimed.meta?.changes ?? 0) > 0 ? existing.id : null;
 }
 
 async function finishRun(database: D1Database, id: string, status: "sent" | "failed", error: string | null): Promise<void> {
+  if (status === "failed") {
+    const row = await first<{ site_id: string; ref: string; ability: string; attempts: number }>(
+      database.prepare("SELECT site_id, ref, ability, attempts FROM hub_runs WHERE id = ?1").bind(id),
+    );
+    if (row?.attempts === MAX_ATTEMPTS) console.error("[hub] gave up", row.site_id, row.ref, row.ability);
+  }
   await database.prepare("UPDATE hub_runs SET status = ?2, error = ?3, updated_at = ?4 WHERE id = ?1").bind(id, status, error, nowIso()).run();
 }
 
@@ -105,7 +129,7 @@ async function readSubmission(siteId: string, submissionId: string): Promise<Sub
   };
 }
 
-const DEFAULT_DEPS: HubDeps = {
+export const DEFAULT_DEPS: HubDeps = {
   readSubmission,
   ownerEmails,
   forwardToRecipient: async (siteId) => {
@@ -130,11 +154,23 @@ export async function runHubEvent(database: D1Database, event: HubEvent, deps: H
   const rule = ruleFor(FORM_SUBMITTED);
   if (!rule) return { ok: false, error: `no rule for ${FORM_SUBMITTED}` };
 
-  const runId = await claimRun(database, { siteId: site.id, eventType: FORM_SUBMITTED, ref: event.submission, ability: rule.ability });
+  const key = { siteId: site.id, eventType: FORM_SUBMITTED, ref: event.submission, ability: rule.ability };
+  const runId = await claim(database, key);
   if (!runId) return { ok: true, duplicate: true };
 
+  return deliverHubRun(database, site, key, runId, deps);
+}
+
+/** Complete delivery of one already-claimed run, including its terminal state. */
+export async function deliverHubRun(
+  database: D1Database,
+  site: { id: string; customer_id: string },
+  key: { siteId: string; eventType: string; ref: string; ability: string },
+  runId: string,
+  deps: HubDeps = DEFAULT_DEPS,
+): Promise<HubResult> {
   try {
-    const submission = await deps.readSubmission(site.id, event.submission);
+    const submission = await deps.readSubmission(site.id, key.ref);
     if (!submission) throw new Error("the submission was not found on the site");
     let recipients = await deps.ownerEmails(site.customer_id);
     if (!recipients.length && deps.forwardToRecipient) {
@@ -144,7 +180,9 @@ export async function runHubEvent(database: D1Database, event: HubEvent, deps: H
     if (recipients.length && deps.safeRecipients) recipients = await deps.safeRecipients(site.id, recipients);
     if (!recipients.length) throw new Error("the account has no verified owner email to deliver to");
     const customer = await first<{ name: string }>(database.prepare("SELECT name FROM customers WHERE id = ?1").bind(site.customer_id));
-    const ability = rule.build({ siteId: site.id, siteTitle: customer?.name ?? site.id, submission, recipients });
+    const deliveryRule = ruleFor(key.eventType);
+    if (!deliveryRule) throw new Error(`no rule for ${key.eventType}`);
+    const ability = deliveryRule.build({ siteId: site.id, siteTitle: customer?.name ?? site.id, submission, recipients });
     await deps.deliver(ability);
     await finishRun(database, runId, "sent", null);
     return { ok: true, runId, status: "sent" };

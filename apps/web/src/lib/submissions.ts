@@ -8,7 +8,7 @@ import type { SiteRow } from "./sites";
 /**
  * The messages a visitor sent through the site's own forms, as the owner's feed shows them.
  *
- * Two records meet here. `hub_runs` is ours: one row per (site, event, submission, ability),
+ * Two records meet here. `hub_runs` is ours: one owner-delivery row per message,
  * so it is the durable proof that a message arrived and whether we delivered it. The site's
  * own `submissions` collection holds the words. The feed reads both: the hub row gives the
  * status and the timestamp even when the site is unreachable, and the site read fills in the
@@ -88,7 +88,7 @@ export async function readFeedMessages(database: D1Database, site: SiteRow): Pro
     database
       .prepare(
         `SELECT ref, status, error, created_at AS createdAt FROM hub_runs
-          WHERE site_id = ?1 ORDER BY created_at DESC LIMIT 30`,
+          WHERE site_id = ?1 AND ability = 'mail.deliver' ORDER BY created_at DESC LIMIT 30`,
       )
       .bind(site.id),
   );
