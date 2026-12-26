@@ -54,7 +54,7 @@ export type MarketResearchRow = {
 
 export interface MarketResearchProvider {
   startResearch(input: ResearchRequestPayload): Promise<ResearchStartResult>;
-  readResearch(runId: string): Promise<ResearchReadResult>;
+  readResearch(runId: string, tenantId: string): Promise<ResearchReadResult>;
 }
 
 export type MarketResearchSweepResult = {
@@ -636,7 +636,7 @@ async function pollActive(
     }
 
     counts.polled += 1;
-    const read = await provider.readResearch(row.evidenceRunId);
+    const read = await provider.readResearch(row.evidenceRunId, row.customerId);
     if (read.state === "failed") {
       await database
         .prepare(`UPDATE market_research SET reason = ?3, checked_at = ?4 ${ACTIVE_WHERE}`)

@@ -790,6 +790,7 @@ describe("weekly market research sweep", () => {
         return { status: 202, json: { runId: "run_1", status: "queued" } };
       }
       if (request.method === "GET" && request.pathname === "/v1/research-runs/run_1") {
+        expect(request.query.get("tenantId")).toBe("tenant-a");
         return {
           status: 200,
           json: {

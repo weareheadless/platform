@@ -207,7 +207,7 @@ export class HttpEvidenceProviderClient implements EvidenceProviderClient {
   }
 
   /** Read one research run: a `200` finished document or a `202` in-progress summary. */
-  async readResearch(runId: string): Promise<ResearchReadResult> {
+  async readResearch(runId: string, tenantId: string): Promise<ResearchReadResult> {
     const settings = await this.options.settings();
     if (!settings) {
       return {
@@ -216,7 +216,8 @@ export class HttpEvidenceProviderClient implements EvidenceProviderClient {
         detail: "The evidence provider URL or token is not configured.",
       };
     }
-    const attempt = await this.call(settings, `/v1/research-runs/${encodeURIComponent(runId)}`, {
+    const query = new URLSearchParams({ tenantId });
+    const attempt = await this.call(settings, `/v1/research-runs/${encodeURIComponent(runId)}?${query}`, {
       method: "GET",
     });
     if (attempt.state !== "response") return this.researchTransportFailure(attempt);
