@@ -19,12 +19,16 @@ interface Props {
   successMessage?: string | null;
   nameLabel?: string | null;
   emailLabel?: string | null;
+  /** Optional date input label; renders a booking request date field when set. */
+  dateLabel?: string | null;
+  /** Optional time input label; only rendered when dateLabel is set. */
+  timeLabel?: string | null;
   messageLabel?: string | null;
   errorMessage?: string | null;
   class?: string;
 }
 
-const { formName, heading, buttonLabel, successMessage, nameLabel, emailLabel, messageLabel, errorMessage, class: className } = Astro.props;
+const { formName, heading, buttonLabel, successMessage, nameLabel, emailLabel, dateLabel, timeLabel, messageLabel, errorMessage, class: className } = Astro.props;
 
 const page = Astro.url.pathname;
 const sent = Astro.url.searchParams.get("sent") === "1";
@@ -55,6 +59,8 @@ const failure = errorMessage?.trim() || "Sorry, your message could not be sent. 
       <span class="cf__label">{emailLabel ?? "Email"}</span>
       <input class="cf__input" type="email" name="email" autocomplete="email" required />
     </label>
+    {dateLabel?.trim() && <label class="cf__field"><span class="cf__label">{dateLabel}</span><input class="cf__input" type="date" name="date" /></label>}
+    {dateLabel?.trim() && timeLabel?.trim() && <label class="cf__field"><span class="cf__label">{timeLabel}</span><input class="cf__input" type="time" name="time" /></label>}
     <label class="cf__field cf__field--wide">
       <span class="cf__label">{messageLabel ?? "Message"}</span>
       <textarea class="cf__input cf__textarea" name="message" rows="4" required></textarea>

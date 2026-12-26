@@ -85,6 +85,9 @@ delivery (`mail.deliver`), it sends a fixed visitor confirmation under `mail.del
 confirmation contains no visitor-supplied text and may be skipped for invalid email, owner address,
 unsafe recipient, or the hourly rate limit. Failed deliveries retry up to three attempts, and a
 minute sweep recovers missed notifications.
+When a stored submission includes a valid `date` and optional `time` field, the owner delivery
+also attaches `booking.ics` as a tentative calendar request; the time is floating, and the visitor
+acknowledgement remains unchanged without an attachment.
 | `/api/login`, `/api/logout` | Owner browser (legacy) | password check; session cookie |
 | `/api/public/portfolio` | Public marketing page | none, CORS GET |
 | `/api/stripe/webhook` | Stripe | signature |

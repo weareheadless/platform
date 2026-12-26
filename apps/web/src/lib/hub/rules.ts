@@ -5,7 +5,8 @@
  * the stored submission. For v1 every site has the same built-in rule: a form submission is
  * delivered by email to the account owner.
  */
-import type { Ability, MailDeliverV1 } from "./abilities";
+import type { Ability, MailDeliverV1, MailDeliverV2 } from "./abilities";
+import { base64Utf8, bookingIcs, bookingRequest } from "./ics";
 
 /** A stored form submission, as the hub read it back from the site. */
 export type Submission = {
@@ -36,16 +37,29 @@ export type Rule = {
 };
 
 /** The plain-text message a visitor's submission becomes. */
-function mailDeliver(context: RuleContext): MailDeliverV1 {
+function mailDeliver(context: RuleContext): Ability {
   const { submission, siteTitle, recipients } = context;
   const name = submission.name.trim();
   const email = submission.email.trim();
   const who = name || email || "a visitor";
-  const lines = [`Name: ${name || "—"}`, `Email: ${email || "—"}`, `Page: ${submission.page || "/"}`, "", "Message:", submission.message.trim() || "—"];
-  const other = Object.entries(submission.fields);
+  const booking = bookingRequest(submission.fields);
+  const lines = [`Name: ${name || "—"}`, `Email: ${email || "—"}`, `Page: ${submission.page || "/"}`];
+  if (booking) lines.push(`Requested: ${booking.time ? `${booking.date} ${booking.time}` : booking.date}`);
+  lines.push("", "Message:", submission.message.trim() || "—");
+  const other = Object.entries(submission.fields).filter(([key]) => !booking || (key !== "date" && key !== "time"));
   if (other.length) {
     lines.push("", "Other fields:");
     for (const [key, value] of other) lines.push(`  ${key}: ${value}`);
+  }
+  if (booking) {
+    const details = lines;
+    lines.push("", "The attached booking.ics adds this request to your calendar as tentative.", `Reply to this email to answer ${who}.`);
+    return {
+      ability: "mail.deliver", version: 2, to: recipients,
+      subject: `Booking request from ${who} for ${booking.time ? `${booking.date} ${booking.time}` : booking.date} — ${siteTitle}`,
+      text: lines.join("\n"), replyTo: email || undefined, fromName: `${siteTitle} via weareheadless`,
+      attachments: [{ filename: "booking.ics", type: "text/calendar; charset=utf-8; method=PUBLISH", content: base64Utf8(bookingIcs({ uid: `${context.siteId}-${submission.id}@weareheadless.com`, now: new Date(), booking, summary: `Booking request: ${who}`, description: details.join("\n") })) }],
+    } satisfies MailDeliverV2;
   }
   lines.push("", `Reply to this email to answer ${who}.`);
   return {
