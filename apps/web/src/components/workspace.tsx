@@ -134,6 +134,7 @@ export async function Workspace({
   const live = site.code_repo
     ? await latestRelease(database, site.id).catch(() => null)
     : null;
+  const latest = await latestReview(database, site.id).catch(() => null);
   /* The operation, not whichever review is newest, owns the frame while publishing. */
   const activeOperation = await activePublishOperationForSite(
     database,
@@ -177,6 +178,18 @@ export async function Workspace({
   const verifiedFailedReview =
     failedLinkedReview &&
     lastOperationProposal &&
+    lastOperation?.kind === "publish" &&
+    failedLinkedReview.status === "failed" &&
+    !(
+      latest &&
+      latest.id !== lastOperationProposal.id &&
+      latest.created_at >= lastOperationProposal.created_at
+    ) &&
+    !(
+      live?.state === "succeeded" &&
+      (live.finishedAt ?? live.createdAt) >=
+        (lastOperation?.finishedAt ?? lastOperation?.createdAt ?? "")
+    ) &&
     failedLinkedReview.site_id === site.id &&
     failedLinkedReview.customer_id === customerId &&
     failedLinkedReview.proposal_id === lastOperation?.proposalId &&
@@ -203,9 +216,9 @@ export async function Workspace({
   const liveSucceededForOperation = Boolean(
     live?.state === "succeeded" &&
       activeOperation &&
-      ((activeOperation.releaseId && activeOperation.releaseId === live.id) ||
-        (activeOperation.proposalId &&
-          activeOperation.proposalId === live.proposalId)),
+      (activeOperation.releaseId
+        ? activeOperation.releaseId === live.id
+        : activeOperation.proposalId === live.proposalId),
   );
   const activeCodePublish = Boolean(
     activeOperation?.kind === "publish" && activeOperation.proposalId,
@@ -220,8 +233,7 @@ export async function Workspace({
      published another — or a change belonging to a different site under the same customer. A
      proposal whose release has already succeeded is finished, whatever its row still says: the
      editor shows the live site and the publish confirmation, not a preview gate. */
-  const latest = await latestReview(database, site.id).catch(() => null);
-  const chosen =
+  const activeChosen =
     activeLinkedReview && activeProposal && !liveSucceededForOperation
       ? {
           kind: "code" as const,
@@ -231,8 +243,10 @@ export async function Workspace({
           created_at: activeProposal.created_at,
           drawable: Boolean(activeProposal.revision || activeProposal.preview),
         }
-      : verifiedFailedReview && lastOperationProposal
-        ? {
+      : null;
+  const failedChosen =
+    verifiedFailedReview && lastOperationProposal
+      ? {
             kind: "code" as const,
             id: lastOperationProposal.id,
             message: verifiedFailedReview.message,
@@ -240,9 +254,10 @@ export async function Workspace({
             created_at: lastOperationProposal.created_at,
             drawable: Boolean(lastOperationProposal.revision || lastOperationProposal.preview),
           }
-      : activeCodePublish
-        ? null
-      : latest &&
+      : null;
+  const fallbackReview =
+    !activeCodePublish &&
+    latest &&
     !(
       latest.kind === "code" &&
       live?.state === "succeeded" &&
@@ -250,6 +265,7 @@ export async function Workspace({
     )
       ? latest
       : null;
+  const chosen = activeChosen ?? failedChosen ?? fallbackReview;
   /* The content half of the review this window draws: the digest stored with that review record.
      It is public (it names bytes the review renders, not a credential) and it is in the frame URL
      and the iframe's key, so content that changed under an unchanged source identity gets its own
@@ -404,7 +420,7 @@ export async function Workspace({
     !stagedReview &&
     !showLiveSite &&
     !publishFailed &&
-    !(operationBusy && activeCodePublish && !activeLinkedReview)
+    !(operationBusy && activeCodePublish && !showLiveSite)
   ) {
     workingHost = await prepareWorkingHost(site.id, tenantId).catch((error) => {
       console.error(
@@ -437,7 +453,10 @@ export async function Workspace({
         : null;
   /* The review host link and frame share the exact staged host; a mint failure is explicit, never
      silently replaced by a working copy or the live demo. */
-  const reviewPath = review && !publishFailed
+  const reviewPath =
+    review &&
+    !publishFailed &&
+    !(operationBusy && activeCodePublish && !stagedReview)
     ? reviewHost
       ? `https://${reviewHost}/`
       : stagedReview
@@ -497,7 +516,12 @@ export async function Workspace({
     />
   ) : null;
   const framePlaceholder =
-    operationBusy && activeCodePublish && !activeLinkedReview ? (
+    showLiveSite ? null : publishFailed && !stagedReview ? (
+      <p className="notice" role="status">
+        This publish failed. Its staged review preview is unavailable; use the
+        retry action to try the unfinished steps again.
+      </p>
+    ) : operationBusy && activeCodePublish && !stagedReview ? (
       <p className="notice" role="status">
         The staged review preview is unavailable while this publish is running.
       </p>

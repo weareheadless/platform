@@ -598,9 +598,20 @@ describe("the workspace's one review", () => {
     expect(running).toContain("5m 00s");
     expect(running).not.toContain('src="https://a.example.com');
 
+    sqlite.prepare("UPDATE code_proposals SET staged_tree = ? WHERE id = ?").run("c".repeat(40), source.id);
+    const malformed = await render("site-a");
+    expect(malformed).toContain("The staged review preview is unavailable while this publish is running.");
+    expect(malformed).not.toContain("waaaaaaaaaaaaaaaa.weareheadless.site");
+    expect(malformed).not.toContain("rcccccccccccccccc.weareheadless.site");
+    expect(malformed).not.toContain("Open preview");
+    sqlite.prepare("UPDATE code_proposals SET staged_tree = ? WHERE id = ?").run("b".repeat(40), source.id);
+
     sqlite
       .prepare("UPDATE site_releases SET state = 'succeeded', finished_at = '2026-12-14T12:01:00Z', published_url = 'https://a.example.com', progress_step = 'verify-live', progress_status = 'succeeded' WHERE id = 'rel-run'")
       .run();
+    const doneWhileOperationActive = await render("site-a");
+    expect(previewUrls(doneWhileOperationActive).frame).toBe("https://a.example.com/?v=rel-run");
+    expect(doneWhileOperationActive).not.toContain("Working copy");
     sqlite
       .prepare("UPDATE publish_operations SET status = 'succeeded', finished_at = '2026-12-14T12:01:00Z' WHERE id = 'op-pub'")
       .run();
@@ -624,8 +635,17 @@ describe("the workspace's one review", () => {
     const failed = await render("site-a");
     expect(previewUrls(failed).frame).not.toContain("waaaaaaaaaaaaaaaa");
     expect(previewUrls(failed).frame).not.toContain("rcccccccccccccccc");
+    expect(failed).toContain("This publish failed. Its staged review preview is unavailable");
+    expect(failed).not.toContain('data-state="live"');
     expect(failed).toContain("Publish failed");
     expect(failed).toContain("the front upload was refused");
     expect(failed).toContain("Dismiss");
+
+    const newerFailedEdit = await proposal(database, "site-a", "2026-12-14T12:03:00Z", "rev-afterfail000000");
+    const afterFailure = await render("site-a");
+    expect(afterFailure).toContain("Working copy");
+    expect(previewUrls(afterFailure).frame).toContain("waaaaaaaaaaaaaaaa.weareheadless.site");
+    expect(afterFailure).not.toContain("This publish failed. Its staged review preview is unavailable");
+    expect(newerFailedEdit.id).not.toBe(source.id);
   });
 })
