@@ -50,7 +50,11 @@ import { buildPublishProgress, progressNow } from "@/lib/publish-progress";
 import { prepareReviewHost, prepareWorkingHost } from "@/lib/review-host";
 import { isContainerPublishSite } from "@/lib/publish-grants";
 import { stateNote } from "@/lib/preview-revision";
-import { readSandbox, readSiteAgent, startReviewBuild } from "@/lib/site-agent-api";
+import {
+  readSandbox,
+  readSiteAgent,
+  startReviewBuild,
+} from "@/lib/site-agent-api";
 import { lastChange } from "@/lib/site-history";
 import { latestReview, reviewPress } from "@/lib/site-review";
 import { retryableFailedPublish } from "@/lib/site-press";
@@ -236,34 +240,17 @@ export async function Workspace({
      own working host so root-relative assets resolve on that host with no rewriting. A held review
      is shown on its own host, one click away. */
   const tenantId = agent?.workspaceId ?? site.id;
-  let workingHost: string | null = null;
-  if (agent) {
-    workingHost = await prepareWorkingHost(site.id, tenantId).catch((error) => {
-      console.error(`[workspace] could not prepare a working host for ${site.id}`, error);
-      return null;
-    });
-  }
-  const preview = workingHost
-    ? {
-        kind: "working" as const,
-        /* A new change or a publish is a new document; a re-minted token or a chat step is not. */
-        revision: review
-          ? `working:${review.id}:${review.created_at}`
-          : `working:${site.id}:${version}`,
-        preparedRevision: null,
-        src: `https://${workingHost}`,
-        label: `${site.url.replace(/^https?:\/\//, "")}`,
-      }
-    : null;
-  /* A ready held review with a staged build opens directly on its own host. Without one, the old
-     preview URL still exists and says the build is not ready in plain status text. */
-  let reviewHost: string | null = null;
+  /* Only a current, ready, staged code review is eligible for its isolated review host. */
+  let stagedReview: { heldIdentity: string; sha: string; tree: string } | null =
+    null;
   if (review?.kind === "code" && storedReview?.status === "ready" && agent) {
     const staged = review.proposal.staged;
     const identity = review.proposal.revision?.identity ?? null;
     const stagedSha = (staged?.sha ?? "").trim().toLowerCase();
     const stagedTree = (staged?.tree ?? "").trim().toLowerCase();
-    const revisionTree = (review.proposal.revision?.tree ?? "").trim().toLowerCase();
+    const revisionTree = (review.proposal.revision?.tree ?? "")
+      .trim()
+      .toLowerCase();
     if (
       staged &&
       identity &&
@@ -274,22 +261,76 @@ export async function Workspace({
       /^[0-9a-f]{40}$/.test(stagedTree) &&
       (!revisionTree || revisionTree === stagedTree)
     ) {
-      const heldIdentity = `rev-${stagedSha.slice(0, 12)}`;
-      await startReviewBuild(database, site.id, { sha: staged.sha, tree: staged.tree }, { retry: false });
-      reviewHost = await prepareReviewHost(storedReview.id, tenantId, heldIdentity).catch((error) => {
-        console.error(`[workspace] could not prepare a review host for ${storedReview.id}`, error);
-        return null;
-      });
+      stagedReview = {
+        heldIdentity: `rev-${stagedSha.slice(0, 12)}`,
+        sha: staged.sha,
+        tree: staged.tree,
+      };
     }
   }
+  let reviewHost: string | null = null;
+  if (stagedReview && storedReview) {
+    await startReviewBuild(
+      database,
+      site.id,
+      { sha: stagedReview.sha, tree: stagedReview.tree },
+      { retry: false },
+    );
+    reviewHost = await prepareReviewHost(
+      storedReview.id,
+      tenantId,
+      stagedReview.heldIdentity,
+    ).catch((error) => {
+      console.error(
+        `[workspace] could not prepare a review host for ${storedReview.id}`,
+        error,
+      );
+      return null;
+    });
+  }
+  let workingHost: string | null = null;
+  if (agent && !stagedReview) {
+    workingHost = await prepareWorkingHost(site.id, tenantId).catch((error) => {
+      console.error(
+        `[workspace] could not prepare a working host for ${site.id}`,
+        error,
+      );
+      return null;
+    });
+  }
+  const preview =
+    reviewHost && storedReview && stagedReview
+      ? {
+          kind: "change" as const,
+          revision: `review:${storedReview.id}:${stagedReview.heldIdentity}`,
+          preparedRevision: stagedReview.heldIdentity,
+          src: `https://${reviewHost}`,
+          label: `${site.url.replace(/^https?:\/\//, "")}`,
+        }
+      : workingHost
+        ? {
+            kind: "working" as const,
+            /* A new change or a publish is a new document; a re-minted token or a chat step is not. */
+            revision: review
+              ? `working:${review.id}:${review.created_at}`
+              : `working:${site.id}:${version}`,
+            preparedRevision: null,
+            src: `https://${workingHost}`,
+            label: `${site.url.replace(/^https?:\/\//, "")}`,
+          }
+        : null;
+  /* The review host link and frame share the exact staged host; a mint failure is explicit, never
+     silently replaced by a working copy or the live demo. */
   const reviewPath = review
     ? reviewHost
       ? `https://${reviewHost}/`
-      : `/c/${encodeURIComponent(customerId)}/preview/${encodeURIComponent(review.id)}${
-          storedReview && storedReview.status === "ready"
-            ? `?r=${encodeURIComponent(storedReview.id)}`
-            : ""
-        }`
+      : stagedReview
+        ? null
+        : `/c/${encodeURIComponent(customerId)}/preview/${encodeURIComponent(review.id)}${
+            storedReview && storedReview.status === "ready"
+              ? `?r=${encodeURIComponent(storedReview.id)}`
+              : ""
+          }`
     : null;
   /* The press, beside the window it belongs to: the same review the frame and the "Open preview"
      link were built from, bound to the exact stored review, so what is offered is exactly what is
@@ -338,6 +379,15 @@ export async function Workspace({
       preview={review?.message ?? null}
     />
   ) : null;
+  const framePlaceholder =
+    stagedReview && !reviewHost ? (
+      <p className="notice" role="status">
+        The staged review preview is unavailable. Refresh to retry; the working
+        and live sites are not shown in its place.
+      </p>
+    ) : (
+      placeholder
+    );
   const liveNotice =
     !review && !activeOperation && live?.state === "succeeded"
       ? {
@@ -425,7 +475,7 @@ export async function Workspace({
               version={version}
               working={working}
               preview={preview}
-              placeholder={placeholder}
+              placeholder={framePlaceholder}
               progress={progress}
               loadingAllowed={startPhase !== "failed"}
               actions={
@@ -932,7 +982,7 @@ export async function Workspace({
             version={version}
             working={working}
             preview={preview}
-            placeholder={placeholder}
+            placeholder={framePlaceholder}
             progress={progress}
             loadingAllowed={startPhase !== "failed"}
             actions={
