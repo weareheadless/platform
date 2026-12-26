@@ -975,6 +975,7 @@ const CUSTOMER_TABLE_SCOPE: Array<{ table: string; where: string }> = [
   { table: "site_staged_bytes", where: "site_id IN (SELECT id FROM sites WHERE customer_id = ?1)" },
   { table: "feed_stories", where: "site_id IN (SELECT id FROM sites WHERE customer_id = ?1)" },
   { table: "hub_runs", where: "site_id IN (SELECT id FROM sites WHERE customer_id = ?1)" },
+  { table: "site_uptime", where: "site_id IN (SELECT id FROM sites WHERE customer_id = ?1)" },
   { table: "research_ratings", where: "site_id IN (SELECT id FROM sites WHERE customer_id = ?1)" },
   { table: "site_domains_bought", where: "customer_id = ?1" },
   { table: "subscriptions", where: "customer_id = ?1" },

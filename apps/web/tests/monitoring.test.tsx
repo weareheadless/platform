@@ -314,6 +314,24 @@ describe("agency monitoring read model", () => {
     });
     expect(monitoring.analyticsLastAt).toBe(iso(NOW - 1_800_000));
   });
+
+  it("shows only repeated site failures and exhausted recent lead deliveries", async () => {
+    const { database, sqlite } = testDatabase();
+    seedCustomer(sqlite, "customer-a");
+    sqlite.prepare("INSERT INTO sites (id,customer_id,status,url) VALUES ('site-a','customer-a','ready','https://alpha.test')").run();
+    sqlite.prepare("INSERT INTO site_uptime (site_id,url,checked_at,status,error,failures,down_since) VALUES ('site-a','https://alpha.test','2026-12-15T11:00:00Z',503,'HTTP 503',1,'2026-12-15T10:00:00Z')").run();
+    let result = await readAgencyMonitoring(database, NOW);
+    expect(result.rows[0]!.sitesDown).toEqual([]);
+    sqlite.prepare("UPDATE site_uptime SET failures=2").run();
+    const insert = sqlite.prepare("INSERT INTO hub_runs (id,site_id,event_type,ref,ability,status,error,attempts,updated_at) VALUES (?,?,?,?,?,'failed',?,?,?)");
+    insert.run("old", "site-a", "form.submitted", "1", "mail.deliver:ack", "old error", 3, iso(NOW - 15 * 86_400_000));
+    insert.run("retrying", "site-a", "form.submitted", "2", "mail.deliver", "retry", 2, iso(NOW));
+    insert.run("latest", "site-a", "form.submitted", "3", "mail.deliver:ack", "bad address", 3, iso(NOW - 1000));
+    result = await readAgencyMonitoring(database, NOW);
+    expect(result.rows[0]!.sitesDown).toMatchObject([{ siteId: "site-a", status: 503 }]);
+    expect(result.rows[0]!.leadsGaveUp14d).toBe(1);
+    expect(result.rows[0]!.latestLeadGaveUp).toMatchObject({ ability: "mail.deliver:ack", error: "bad address" });
+  });
 });
 
 describe("agency monitoring page", () => {
@@ -324,6 +342,9 @@ describe("agency monitoring page", () => {
     vi.setSystemTime(NOW);
     const { database, sqlite } = testDatabase();
     await seedFixture(sqlite, database);
+    sqlite.prepare("INSERT INTO sites (id,customer_id,status,url) VALUES ('monitor-site','customer-a','ready','https://alpha.test')").run();
+    sqlite.prepare("INSERT INTO site_uptime (site_id,url,checked_at,status,error,failures,down_since) VALUES ('monitor-site','https://alpha.test','2026-12-15T11:00:00Z',503,'HTTP 503',2,'2026-12-15T10:00:00Z')").run();
+    sqlite.prepare("INSERT INTO hub_runs (id,site_id,event_type,ref,ability,status,error,attempts,updated_at) VALUES ('lead-fail','monitor-site','form.submitted','ref','mail.deliver:ack','failed','bad address',3,?)").run(iso(NOW - 1000));
     mocks.database = database;
     mocks.access.mockResolvedValue({ role: "operator", sub: "operator" });
     mocks.lanes.mockResolvedValue([]);
@@ -375,6 +396,10 @@ describe("agency monitoring page", () => {
     expect(html).toContain("2026-12-15 11:40Z");
     expect(html).toContain("not recorded");
     expect(html).toContain("No cached read");
+    expect(html).toContain("All sites up");
+    expect(html).toContain("https://alpha.test");
+    expect(html).toContain("visitor confirmation");
+    expect(html).toContain("1 lead deliveries gave up / 14 d");
     expect(html).toContain("Not connected");
     expect(html).toContain("/c/customer-a/overview");
     expect(html).toContain("/c/customer-a/analytics");
