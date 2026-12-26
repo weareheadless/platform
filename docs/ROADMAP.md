@@ -102,9 +102,11 @@ To build:
    message nobody is told about); one delivery per message, kept by `hub_runs`. The visitor gets
    an acknowledgement from the same sender. A booking request's email to the owner carries an
    `.ics` (the requested slot, tentative, the visitor as attendee, the reply going to the
-   visitor) that opens in Google Calendar, Outlook and Apple Calendar. Spam protection that needs
-   no per-site key (the existing rate table, a honeypot and a minimum fill time). SPF, DKIM and
-   DMARC pass for the sender. Tests for both intakes, the booking handler and the email connector.
+   visitor) that opens in Google Calendar, Outlook and Apple Calendar. Spam protection stays what every
+   intake already has and needs no per-site key: the rate table and a honeypot (a minimum fill
+   time was dropped: pages are cached, so a render timestamp proves nothing). SPF, DKIM
+   (`cf-bounce`) and DMARC (`p=reject`) are published for the sender domain. Tests for the hub,
+   the sweep, the `.ics` and the email connector.
 2. **Leads in the dashboard.** One list of messages and bookings with who, what, when and
    whether the email arrived; a failed delivery is the first thing on the owner's home until it
    is resent.
