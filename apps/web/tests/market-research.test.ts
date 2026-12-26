@@ -848,6 +848,28 @@ describe("weekly market research sweep", () => {
     });
   });
 
+  it("retries a market-research start failure coded evidence_unavailable", async () => {
+    const { database, sqlite } = testDatabase();
+    seedResearchTenant(sqlite, "tenant-a");
+    let starts = 0;
+    const provider = {
+      startResearch: async () => {
+        starts += 1;
+        return starts === 1
+          ? { state: "failed" as const, code: "evidence_unavailable", detail: "temporary outage" }
+          : { state: "ok" as const, runId: "retry_run", status: "queued" };
+      },
+      readResearch: async () => ({ state: "failed" as const, code: "unused", detail: "unused" }),
+    };
+    const first = await sweepMarketResearch(database, provider, T0);
+    expect(first.startFailed).toBe(1);
+    expect(researchRow(sqlite, "tenant-a")).toMatchObject({ status: "requested", evidence_run_id: null });
+    const retry = await sweepMarketResearch(database, provider, T0 + TWO_MINUTES);
+    expect(retry.replayed).toBe(1);
+    expect(researchRow(sqlite, "tenant-a")).toMatchObject({ status: "requested", evidence_run_id: "retry_run" });
+    expect(starts).toBe(2);
+  });
+
   it("polls an active run to completed and stores the provider finish time", async () => {
     const { database, sqlite } = testDatabase();
     seedResearchTenant(sqlite, "tenant-a");
