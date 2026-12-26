@@ -101,18 +101,28 @@ export function SiteFrame({
   const origin = new URL(url).origin;
   const showing = preview !== null;
   const workingCopy = preview?.kind === "working";
-  const host = url.replace(/^https:\/\//, "").replace(/^http:\/\//, "");
+  const previewIsOwnOrigin = (() => {
+    if (!preview) return false;
+    try {
+      return /(^|\.)weareheadless\.site$/i.test(new URL(preview.src).hostname);
+    } catch {
+      return false;
+    }
+  })();
+  const host =
+    showing && preview
+      ? preview.src.replace(/^https?:\/\//, "").replace(/\/.*$/, "")
+      : url.replace(/^https:\/\//, "").replace(/^http:\/\//, "");
 
-  /* The change keeps the page the owner was last looking at, so opening it does not throw them
-     back to the home page. A working-copy host is its own origin and route: the path goes straight
-     onto the host. A legacy frame route carries the route as an encoded path query, the same form
-     the page and the frame route use, so a slash inside one segment stays `%2F` and is never
-     double-encoded by a second pass. See lib/preview-route.ts. */
+  /* Own working and review hosts serve normal routes directly, including encoded nested paths.
+     Legacy frame URLs retain their encoded `path` query contract. See lib/preview-route.ts. */
   const srcFor = (show: boolean, at: string) =>
     show && preview
       ? workingCopy
         ? `${preview.src.replace(/\/+$/, "")}${at.startsWith("/") ? at : `/${at}`}`
-        : `${preview.src}${preview.src.includes("?") ? "&" : "?"}path=${encodeRouteQuery(at)}`
+        : previewIsOwnOrigin
+          ? `${preview.src.replace(/\/+$/, "")}${at.startsWith("/") ? at : `/${at}`}`
+          : `${preview.src}${preview.src.includes("?") ? "&" : "?"}path=${encodeRouteQuery(at)}`
       : `${origin}${at}${at.includes("?") ? "&" : "?"}v=${encodeURIComponent(version)}`;
 
   /* The URL is held against the document's identity, and React sets the iframe's src from it. A
@@ -141,7 +151,9 @@ export function SiteFrame({
   const submittedOrigin = (() => {
     try {
       const parsed = new URL(held.src);
-      return /(^|\.)weareheadless\.site$/i.test(parsed.hostname) ? parsed.origin : "";
+      return /(^|\.)weareheadless\.site$/i.test(parsed.hostname)
+        ? parsed.origin
+        : "";
     } catch {
       return "";
     }
@@ -149,7 +161,8 @@ export function SiteFrame({
   useEffect(() => {
     const onMessage = (event: MessageEvent) => {
       if (
-        (event.origin === origin || (submittedOrigin !== "" && event.origin === submittedOrigin)) &&
+        (event.origin === origin ||
+          (submittedOrigin !== "" && event.origin === submittedOrigin)) &&
         event.data?.wh === "path" &&
         typeof event.data.path === "string"
       )
@@ -201,7 +214,9 @@ export function SiteFrame({
      keeps its scripts, storage and menu usable, while a legacy relative frame stays sandboxed. */
   let ownPreviewOrigin = false;
   try {
-    ownPreviewOrigin = /(^|\.)weareheadless\.site$/i.test(new URL(held.src).hostname);
+    ownPreviewOrigin = /(^|\.)weareheadless\.site$/i.test(
+      new URL(held.src).hostname,
+    );
   } catch {
     ownPreviewOrigin = false;
   }
@@ -233,7 +248,7 @@ export function SiteFrame({
         <a
           className="address"
           data-preview={previewing ? "true" : undefined}
-          href={url}
+          href={showing ? srcFor(true, path) : url}
           target="_blank"
           rel="noreferrer"
           title={
@@ -304,7 +319,9 @@ export function SiteFrame({
                     ? "Your live site"
                     : "Preview of your site"
               }
-              sandbox={showing && !ownPreviewOrigin ? "allow-scripts" : undefined}
+              sandbox={
+                showing && !ownPreviewOrigin ? "allow-scripts" : undefined
+              }
             />
           )}
           {(placeholder || loaded !== held.identity) && loadingAllowed ? (
