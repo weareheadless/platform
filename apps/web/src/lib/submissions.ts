@@ -69,18 +69,6 @@ function parseFields(raw: unknown): Record<string, string> {
   return Object.fromEntries(Object.entries(value as Record<string, unknown>).map(([key, field]) => [key, String(field)]));
 }
 
-/**
- * The requested slot on a stored submission, whichever field names the surface used. The
- * booking page stores `preferred_date`/`preferred_time`; the hub's mail rule reads `date`/`time`.
- * Both are accepted, and an invalid date is no booking at all.
- */
-function bookingOf(fields: Record<string, string>): { date: string; time: string | null } | null {
-  return bookingRequest({
-    date: fields.preferred_date ?? fields.date ?? "",
-    time: fields.preferred_time ?? fields.time ?? "",
-  });
-}
-
 function firstLine(text: string, max = 160): string {
   const line = text.split(/\r?\n/).map((part) => part.trim()).find(Boolean) ?? text.trim();
   return line.length > max ? `${line.slice(0, max - 1).trimEnd()}…` : line;
@@ -105,7 +93,7 @@ function parseSubmission(raw: unknown): { id: string; preview: SubmissionPreview
       form: typeof data.form === "string" ? data.form : "",
       page: typeof data.page === "string" ? data.page : "",
       at: typeof row.createdAt === "string" ? row.createdAt : null,
-      booking: bookingOf(parseFields(data.fields)),
+      booking: bookingRequest(parseFields(data.fields)),
     },
   };
 }
@@ -115,19 +103,28 @@ export function canReadSubmissions(site: SiteRow): boolean {
   return site.status === "ready" && site.provider === "emdash";
 }
 
-/** The site's stored submissions, newest first. A read that fails is an empty map, never a throw. */
-async function readSubmissionPreviews(site: SiteRow): Promise<Map<string, SubmissionPreview>> {
+/** A failed read must be distinguishable from a genuinely empty inbox. */
+async function readSubmissionPreviews(site: SiteRow, failures?: HubRun[]) {
   const found = new Map<string, SubmissionPreview>();
-  if (!canReadSubmissions(site)) return found;
+  if (!canReadSubmissions(site)) return null;
   try {
     const key = JSON.parse(await requireSetting("SITE_SIGNING_JWK")) as SigningJwk;
+    if (failures) {
+      await Promise.all(failures.map(async ({ ref }) => {
+        const result = await siteApi<{ item?: unknown }>(site.id, key, `/_emdash/api/content/submissions/${encodeURIComponent(ref)}`).catch(() => null);
+        const parsed = parseSubmission(result?.item);
+        if (parsed?.id === ref) found.set(ref, parsed.preview);
+      }));
+      return found;
+    }
     const page = await siteApi<{ items?: unknown[] }>(site.id, key, "/_emdash/api/content/submissions?limit=30");
-    for (const item of page.items ?? []) {
+    if (!Array.isArray(page.items)) return null;
+    for (const item of page.items) {
       const parsed = parseSubmission(item);
       if (parsed) found.set(parsed.id, parsed.preview);
     }
   } catch {
-    // The hub rows still say a message arrived; only its words are missing.
+    return null;
   }
   return found;
 }
@@ -141,15 +138,26 @@ const HUB_WINDOW = 30;
 
 /** One row per message, hub status and site text joined on the submission id. */
 export async function readFeedMessages(database: D1Database, site: SiteRow): Promise<FeedMessage[]> {
+  return (await readInbox(database, site)).messages;
+}
+
+export const FAILURE_PAGE = 10;
+
+export async function readInbox(database: D1Database, site: SiteRow, failurePage?: number) {
+  const failedOnly = failurePage !== undefined;
+  const query = failedOnly
+    ? `AND status = 'failed' ORDER BY created_at DESC, id DESC LIMIT ${FAILURE_PAGE} OFFSET ?2`
+    : `ORDER BY created_at DESC, id DESC LIMIT ${HUB_WINDOW}`;
   const hubRows = await all<HubRun>(
     database
       .prepare(
-        `SELECT ref, status, error, created_at AS createdAt FROM hub_runs
-          WHERE site_id = ?1 AND ability = 'mail.deliver' ORDER BY created_at DESC LIMIT ${HUB_WINDOW}`,
+        `SELECT ref, status, NULL AS error, created_at AS createdAt FROM hub_runs
+          WHERE site_id = ?1 AND ability = 'mail.deliver' ${query}`,
       )
-      .bind(site.id),
+      .bind(site.id, ...(failedOnly ? [(failurePage - 1) * FAILURE_PAGE] : [])),
   );
-  const previews = await readSubmissionPreviews(site);
+  const stored = await readSubmissionPreviews(site, failedOnly ? hubRows : undefined);
+  const previews = stored ?? new Map<string, SubmissionPreview>();
   const seen = new Set<string>();
   const messages: FeedMessage[] = [];
   // A full window means older rows exist; only arrivals at or after its oldest row are provably
@@ -181,7 +189,7 @@ export async function readFeedMessages(database: D1Database, site: SiteRow): Pro
     if (seen.has(ref)) continue;
     if (windowStart !== null) {
       const arrived = preview.at ? Date.parse(preview.at) : NaN;
-      if (Number.isNaN(arrived) || arrived < windowStart) continue;
+      if (Number.isNaN(arrived) || arrived <= windowStart) continue;
     }
     messages.push({ ref, ...preview, status: "received", error: null, preview: true });
   }
@@ -193,7 +201,7 @@ export async function readFeedMessages(database: D1Database, site: SiteRow): Pro
     return Number.isNaN(parsed) ? -Infinity : parsed;
   };
   messages.sort((a, b) => arrival(b) - arrival(a));
-  return messages;
+  return { messages, available: stored !== null };
 }
 
 /**

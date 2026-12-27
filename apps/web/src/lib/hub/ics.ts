@@ -1,13 +1,13 @@
 export type BookingRequest = { date: string; time: string | null };
 
 export function bookingRequest(fields: Record<string, string>): BookingRequest | null {
-  const date = fields.date?.trim() ?? "";
+  const date = (fields.preferred_date ?? fields.date)?.trim() ?? "";
   if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return null;
   const [year, month, day] = date.split("-").map(Number) as [number, number, number];
   if (year < 2000 || year > 2100) return null;
   const check = new Date(Date.UTC(year, month - 1, day));
   if (check.getUTCFullYear() !== year || check.getUTCMonth() !== month - 1 || check.getUTCDate() !== day) return null;
-  const rawTime = fields.time?.trim() ?? "";
+  const rawTime = (fields.preferred_time ?? fields.time)?.trim() ?? "";
   return { date, time: /^([01]\d|2[0-3]):[0-5]\d$/.test(rawTime) ? rawTime : null };
 }
 

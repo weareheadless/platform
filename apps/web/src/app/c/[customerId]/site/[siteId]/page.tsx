@@ -113,7 +113,7 @@ export default async function SiteFeedPage({
             {failedNotifications === 1
               ? "A message from your website arrived, but the email telling you about it could not be sent."
               : `${failedNotifications} messages from your website arrived, but the emails telling you about them could not be sent.`}{" "}
-            <Link href={`/c/${customerId}/site/${site.id}/leads`}>Open the messages</Link>
+            <Link href={`/c/${customerId}/site/${site.id}/leads?failed=1`}>Open the messages</Link>
           </span>
         </p>
       ) : null}

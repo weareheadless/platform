@@ -425,7 +425,10 @@ function messageEntry(message: FeedMessage): FeedEntry {
     title: "A message from your website",
     eyebrow: ["Message", message.at ? dayLabel(message.at) : null].filter(Boolean).join(" · "),
     why: "A visitor wrote through your website's form.",
-    what: failed ? "We couldn't deliver this one. Tell us and we'll resend it." : "It's in your inbox already — reply straight from your email.",
+    what: failed ? "We couldn't send the notification email. Open Leads to read the message."
+      : message.status === "sent" ? "We sent you an email about this message."
+      : message.status === "queued" ? "Your notification email is queued."
+      : "No notification email was recorded.",
     preview: { kind: "message", from: message.from, lines: message.line },
     actions: [],
     advanced: [
@@ -433,7 +436,6 @@ function messageEntry(message: FeedMessage): FeedEntry {
       { label: "Delivery", value: message.status },
       ...(message.form ? [{ label: "Form", value: message.form }] : []),
       ...(message.page ? [{ label: "Page", value: message.page }] : []),
-      ...(message.error ? [{ label: "Error", value: message.error }] : []),
     ],
   };
 }

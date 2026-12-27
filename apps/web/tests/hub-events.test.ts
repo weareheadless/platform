@@ -167,8 +167,11 @@ describe("the built-in form.submitted rule", () => {
 });
 
 describe("delivering a stored submission", () => {
-  it("delivers a booking attachment to the owner and none to the visitor acknowledgement", async () => {
-    const { deps, delivered } = makeDeps({ readSubmission: async () => ({ ...submission, fields: { date: "2027-04-05", time: "14:30" } }) });
+  it.each<Record<string, string>>([
+    { date: "2027-04-05", time: "14:30" },
+    { booking_id: "intro", preferred_date: "2027-04-05", preferred_time: "14:30" },
+  ])("attaches the booking only to the owner's email: %j", async (fields) => {
+    const { deps, delivered } = makeDeps({ readSubmission: async () => ({ ...submission, fields }) });
     await runHubEvent(db(), { v: 1, site: "demo", submission: submission.id }, deps);
     expect(delivered).toHaveLength(2);
     expect(delivered[0]?.attachments).toHaveLength(1);

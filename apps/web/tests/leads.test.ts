@@ -17,13 +17,15 @@ const state = vi.hoisted(() => ({
 vi.mock("@/lib/env", () => ({ requireSetting: async () => JSON.stringify({ kty: "EC", crv: "P-256", x: "x", y: "y" }), setting: async () => undefined }));
 vi.mock("@platform/sites", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@platform/sites")>()),
-  siteApi: async (siteId: string) => {
+  siteApi: async (siteId: string, _key: unknown, path: string) => {
     state.calls.push(siteId);
+    if (siteId === "offline") throw new Error("offline");
+    if (path.includes("submissions/")) return { item: state.submissions.get(siteId)?.find(item => (item as { id: string }).id === path.split("/").pop()) };
     return { items: state.submissions.get(siteId) ?? [] };
   },
 }));
 
-import { readFailedOwnerNotifications, readFeedMessages, canReadSubmissions } from "@/lib/submissions";
+import { readFailedOwnerNotifications, readFeedMessages, canReadSubmissions, readInbox } from "@/lib/submissions";
 import { readSiteById } from "@/lib/sites";
 import { testDatabase } from "./fixtures/fake-d1";
 
@@ -62,6 +64,10 @@ beforeEach(() => {
 });
 
 describe("readFeedMessages", () => {
+  it("distinguishes an offline site from an empty inbox", async () => {
+    seedSite("offline", "cust-a");
+    expect(await readInbox(made.database, (await readSiteById(made.database, "offline"))!)).toEqual({ messages: [], available: false });
+  });
   it("reads only the site it was given, and no other site's messages", async () => {
     seedRun("site-a", "sub-a1", "sent");
     state.submissions.set("site-a", [submission("sub-a1", "2026-12-05T09:59:00Z", { name: "Ada", email: "ada@example.com", message: "Do you deliver to Tulum?" })]);
@@ -180,6 +186,9 @@ describe("readFailedOwnerNotifications", () => {
     const count = await readFailedOwnerNotifications(made.database, (await readSiteById(made.database, "site-a"))!);
 
     expect(count).toBe(1);
+    state.submissions.set("site-a", [submission("sub-old-failure", "2026-01-01T00:00:00Z", { message: "Old request" })]);
+    const inbox = await readInbox(made.database, (await readSiteById(made.database, "site-a"))!, 1);
+    expect(inbox.messages).toMatchObject([{ message: "Old request", status: "failed", error: null }]);
   });
 
   it("is zero for a site whose emails went out", async () => {
