@@ -15,7 +15,8 @@ every tenant:
 2. **One website workspace** (`ONE-WEBSITE-WORKSPACE.md`): edit in the tenant's container, preview
    privately, publish the approved version.
 3. **The content platform**: weekly market research → CrawlSEO findings → verified bilingual articles
-   and social posts → the owner's approval.
+   and social posts → the owner's approval. Article topics come from the work the owner accepted in
+   CrawlSEO's plan, in its order (CrawlSEO `docs/SPEC.md`); nothing publishes without the owner's yes.
 
 An architecture change that does not unblock one of these, or remove a source of mix-ups for them,
 waits. The single sequence at the end of this file is the order of work for all three plans.
@@ -116,7 +117,7 @@ nothing else on it; legacy is retired completely, not left running beside the ne
 | 2 | **Workspace coordinator** `headless-platform-api` :3025 | systemd, `/srv/headless-platform/apps/platform-workspace` | Chat turns, revisions, preview lifecycle | Cloudflare: folded into the sandbox Worker/DO |
 | 3 | **Tenant sandbox** `headless-sandbox` Worker + `TenantSandbox` DO + one container per tenant | Cloudflare Containers | The tenant's working copy, agent, preview; **the tenant gateway** (outbound handlers) | Cloudflare (as is); gateway is new |
 | 4 | **Editorial** :8790 | systemd, `/srv/headless-platform/apps/editorial` | Bilingual articles, City Guides and social copy: research → draft → verify → approval → publish | Cloudflare: Container driven by Workflows, state in D1/R2 (Python and its tests kept) |
-| 5 | **CrawlSEO** web :3001, MCP :3006, worker (timers), Postgres | pm2 + systemd + docker, `/SEO/.releases/*/current` | Crawls, search/analytics, findings, weekly research, brand records | Production box (Postgres + crawler) |
+| 5 | **CrawlSEO** web :3001, MCP :3006, worker (timers), Postgres | pm2 + systemd + docker, `/SEO/.releases/*/current` | Crawls, search/analytics, findings, weekly research, SEO decisions (story map, plan, monthly review), brand records, and the published copy of the owner's business record | Production box (Postgres + crawler) |
 | 6 | **Evidence** `wh-evidence` Worker, `evidence.weareheadless.com` | Cloudflare Worker + Workflow + D1/R2 | Market research runs, source manifests | Cloudflare (as is) |
 | 7 | **Cicero** :8101 | systemd, `/srv/headless-platform/apps/cicero` | Rendering social media; Facebook/Instagram delivery | Cloudflare: Container driven by Workflows, D1 store, media in R2 |
 | 8 | **Site-intel** :3015 | — | Search Console/GA4/crawl portfolio view for operators | **Retired 2026-12-16.** Its view becomes part of the dashboard (agency portfolio, owner-experience phase 7); CrawlSEO keeps crawls fresh itself |
