@@ -311,7 +311,7 @@ const keySuffix = (text: string): string => {
 /** Stable, unique-ish key for portable blocks: caller passes the counter. */
 const blockKey = (prefix: string, counter: number, seed = ""): string => `${prefix}-${counter}-${keySuffix(seed)}`;
 
-const LINK_MARKS: Record<string, string> = { bold: "strong", italic: "em", underline: "underline", strikethrough: "strike-through", code: "code" };
+const LINK_MARKS = { bold: "strong", italic: "em", underline: "underline", strikethrough: "strike-through", code: "code" } as const;
 
 function lexicalInline(node: unknown, marks: string[], markDefs: PortableMarkDef[], seed: string): PortableSpan[] {
 	if (!node || typeof node !== "object") return [];
@@ -702,7 +702,8 @@ export function mapNavigation(input: {
 }): { name: string; label: string; locale?: string; items: { type: "custom"; label: string; customUrl: string; target?: string; sortOrder: number }[] }[] {
 	const locales = Object.keys(input.navigation.locales ?? {});
 	const locale = input.locale && input.navigation.locales[input.locale] ? input.locale : locales[0];
-	const nav = locale ? input.navigation.locales[locale] : { items: [], footer: [] };
+	const emptyNav: LegacyNavigation["locales"][string] = { items: [], footer: [] };
+	const nav = (locale ? input.navigation.locales[locale] : undefined) ?? emptyNav;
 	const clean = (items: LegacyNavItem[]) =>
 		(items ?? [])
 			.filter((item) => item && textOf(item.label) && textOf(item.href) && item.visible !== false)
@@ -908,13 +909,16 @@ export type ProductLocaleFields = {
 	longitude: number | null;
 };
 
+/** The locale columns a product can override; a missing locale row contributes nothing. */
+type ProductLocaleSource = Partial<Pick<ProductLocaleFields, "priceMinor" | "availability" | "locationAddress" | "locationCity" | "locationRegion" | "locationNeighbourhood">>;
+
 /**
  * Resolve the product's catalog fields for one locale. The old base-table columns are retained
  * by the legacy migrations (and still hold prices/cities for rows the locale backfill missed), so
  * a missing locale value falls back to the base column rather than silently losing the fact.
  */
 export function productFieldsForLocale(product: LegacyProduct, locale: string): ProductLocaleFields {
-	const loc = product.locales?.[locale] ?? {};
+	const loc: ProductLocaleSource = product.locales?.[locale] ?? {};
 	return {
 		priceMinor: loc.priceMinor ?? product.priceMinor ?? null,
 		currency: product.currency ?? null,
