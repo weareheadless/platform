@@ -41,7 +41,11 @@ export type HubResult = {
   ok: boolean;
   duplicate?: boolean;
   runId?: string;
-  status?: "sent" | "failed" | "skipped";
+  /**
+   * "uncertain" means the provider accepted the mail but its sent state could not be recorded.
+   * It is never a stored hub_runs status; the run stays queued for the sweep.
+   */
+  status?: "sent" | "failed" | "skipped" | "uncertain";
   error?: string;
 };
 
@@ -58,6 +62,19 @@ export type HubDeps = {
 
 export const MAX_ATTEMPTS = 3;
 export const STALE_QUEUED_MS = 15 * 60_000;
+
+/**
+ * How many times the *sent* state is written after the provider has accepted the mail. The write
+ * is terminal and therefore idempotent, so repeating it cannot change the run twice. It is capped
+ * separately from `MAX_ATTEMPTS`: the delivery itself has already succeeded and is never repeated.
+ */
+export const SENT_WRITE_ATTEMPTS = 3;
+
+/**
+ * The only wording for an accepted delivery whose sent state could not be recorded. It names no
+ * recipient, sender, address or message text, so it may be surfaced without leaking a visitor.
+ */
+export const UNCERTAIN_PERSISTENCE = "the message was accepted by the provider, but its sent state could not be recorded";
 
 /** Insert a run or reclaim a failed/stale run; null means duplicate or exhausted. */
 export async function claim(
@@ -99,6 +116,44 @@ async function finishRun(database: D1Database, id: string, status: "sent" | "fai
     if (row?.attempts === MAX_ATTEMPTS) console.error("[hub] gave up", row.site_id, row.ref, row.ability);
   }
   await database.prepare("UPDATE hub_runs SET status = ?2, error = ?3, updated_at = ?4 WHERE id = ?1").bind(id, status, error, nowIso()).run();
+}
+
+/**
+ * Record a provider-accepted delivery as sent.
+ *
+ * This is deliberately separate from the delivery attempt. `deps.deliver` has already taken the
+ * message, so a database exception here must never write "failed": a failed run is reclaimed and
+ * the message is sent a second time. The statement only moves the row to its terminal state,
+ * which is idempotent, so it can be tried again. An exception may also be only a lost response
+ * after the update committed, so every exception is followed by a read of the row's actual state
+ * before the next attempt, and a committed write ends the loop. At most `SENT_WRITE_ATTEMPTS`
+ * writes are made; nothing else is retried.
+ *
+ * When the state still cannot be confirmed the outcome is "uncertain": the caller must not claim
+ * the mail was recorded, and must not treat it as failed. The run stays queued and the sweep's
+ * existing stale-run recovery treats it at least once — exactly as if the process had died
+ * between acceptance and this write — so a duplicate is possible. This is not an exactly-once
+ * guarantee, and the uncertainty is reported rather than hidden.
+ */
+async function persistSent(database: D1Database, runId: string): Promise<"sent" | "uncertain"> {
+  for (let attempt = 1; attempt <= SENT_WRITE_ATTEMPTS; attempt++) {
+    try {
+      await finishRun(database, runId, "sent", null);
+      return "sent";
+    } catch {
+      console.error("[hub] sent write failed; checking whether it committed", runId, attempt);
+      try {
+        // A lost response after a committed update reads back as sent, and needs no further write.
+        const row = await first<{ status: string }>(
+          database.prepare("SELECT status FROM hub_runs WHERE id = ?1").bind(runId),
+        );
+        if (row?.status === "sent") return "sent";
+      } catch {
+        // The read failed too; the next attempt repeats the idempotent write.
+      }
+    }
+  }
+  return "uncertain";
 }
 
 /** Read the stored submission back from the site's own API, with the platform token. */
@@ -222,13 +277,20 @@ export async function deliverHubRun(
     const language = customerProfile?.language?.toLowerCase().startsWith("es") ? "es" : "en";
     const ability = deliveryRule.build({ siteId: site.id, siteTitle: customer?.name ?? site.id, submission, recipients, language });
     await deps.deliver(ability);
-    await finishRun(database, runId, "sent", null);
-    return { ok: true, runId, status: "sent" };
   } catch (error) {
+    // Nothing was accepted by the provider, or the run could not be prepared, so the run failed
+    // and may be retried. This catch ends here: it must not absorb a sent-write exception.
     const message = error instanceof Error ? error.message : String(error);
     await finishRun(database, runId, "failed", message.slice(0, 500));
     return { ok: false, runId, status: "failed", error: message };
   }
+
+  const persisted = await persistSent(database, runId);
+  if (persisted === "uncertain") {
+    console.error("[hub] delivery accepted; sent state not recorded", runId);
+    return { ok: false, runId, status: "uncertain", error: UNCERTAIN_PERSISTENCE };
+  }
+  return { ok: true, runId, status: "sent" };
 }
 
 /** The route's entry point: the real database and the real side effects. */

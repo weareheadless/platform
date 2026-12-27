@@ -227,12 +227,14 @@ describe("after the owner's mail is delivered", () => {
     expect(mail.attachments).toHaveLength(1);
     expect(mail.attachments![0]).toMatchObject({
       filename: "booking.ics",
-      type: "text/calendar; charset=utf-8; method=PUBLISH",
+      type: "text/calendar; charset=utf-8",
     });
     const calendar = atob(mail.attachments![0]!.content);
     expect(calendar).toContain("UID:site-a-sub-book@weareheadless.com");
     expect(calendar).toContain("DTSTART:20270112T093000");
     expect(calendar).toContain("DTEND:20270112T103000");
+    expect(calendar).toContain(`ATTENDEE;RSVP=FALSE:mailto:${VISITOR}`);
+    expect(calendar).not.toContain("METHOD:");
 
     expect(await readFailedOwnerNotifications(made.database, site)).toBe(0);
     expect((await readInbox(made.database, site, 1)).messages).toEqual([]);

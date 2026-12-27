@@ -6,7 +6,7 @@
  * delivered by email to the account owner.
  */
 import type { Ability, MailDeliverV1, MailDeliverV2 } from "./abilities";
-import { base64Utf8, bookingIcs, bookingRequest } from "./ics";
+import { base64Utf8, bookingIcs, bookingRequest, validVisitorEmail } from "./ics";
 
 /** A stored form submission, as the hub read it back from the site. */
 export type Submission = {
@@ -37,38 +37,50 @@ export type Rule = {
 };
 
 /** The plain-text message a visitor's submission becomes. */
+function headerText(value: string): string {
+  return value.replace(/[\p{Cc}\p{Zl}\p{Zp}]+/gu, " ").trim();
+}
+
 function mailDeliver(context: RuleContext): Ability {
-  const { submission, siteTitle, recipients } = context;
+  const { submission, recipients } = context;
+  const siteTitle = headerText(context.siteTitle);
   const name = submission.name.trim();
   const email = submission.email.trim();
-  const who = name || email || "a visitor";
+  const visitor = validVisitorEmail(email);
+  const who = headerText(name) || visitor || "a visitor";
   const booking = bookingRequest(submission.fields);
   const lines = [`Name: ${name || "—"}`, `Email: ${email || "—"}`, `Page: ${submission.page || "/"}`];
   if (booking) lines.push(`Requested: ${booking.time ? `${booking.date} ${booking.time}` : booking.date}`);
   lines.push("", "Message:", submission.message.trim() || "—");
-  const other = Object.entries(submission.fields).filter(([key]) => !booking || (key !== "date" && key !== "time"));
+  // When the request is shown above, leave out the field that supplied it, and the time field
+  // only when the time was shown. Everything else the form collected is still listed.
+  const shownDateKey = booking ? (submission.fields.preferred_date !== undefined ? "preferred_date" : "date") : null;
+  const shownTimeKey = booking && booking.time ? (submission.fields.preferred_time !== undefined ? "preferred_time" : "time") : null;
+  const other = Object.entries(submission.fields).filter(([key]) => key !== shownDateKey && key !== shownTimeKey);
   if (other.length) {
     lines.push("", "Other fields:");
     for (const [key, value] of other) lines.push(`  ${key}: ${value}`);
   }
   if (booking) {
     const details = [...lines];
-    lines.push("", "The attached booking.ics adds this request to your calendar as tentative.", `Reply to this email to answer ${who}.`);
+    lines.push("", "The attached booking.ics adds this request to your calendar as tentative.");
+    if (visitor) lines.push(`Reply to this email to answer ${who}.`);
     return {
       ability: "mail.deliver", version: 2, to: recipients,
       subject: `Booking request from ${who} for ${booking.time ? `${booking.date} ${booking.time}` : booking.date} — ${siteTitle}`,
-      text: lines.join("\n"), replyTo: email || undefined, fromName: `${siteTitle} via weareheadless`,
-      attachments: [{ filename: "booking.ics", type: "text/calendar; charset=utf-8; method=PUBLISH", content: base64Utf8(bookingIcs({ uid: `${context.siteId}-${submission.id}@weareheadless.com`, now: new Date(), booking, summary: `Booking request: ${who}`, description: details.join("\n") })) }],
+      text: lines.join("\n"), ...(visitor ? { replyTo: visitor } : {}), fromName: `${siteTitle} via weareheadless`,
+      // Methodless RFC 5545: the MIME type matches the calendar, which carries no METHOD.
+      attachments: [{ filename: "booking.ics", type: "text/calendar; charset=utf-8", content: base64Utf8(bookingIcs({ uid: `${context.siteId}-${submission.id}@weareheadless.com`, now: new Date(), booking, summary: `Booking request: ${who}`, description: details.join("\n"), attendee: visitor })) }],
     } satisfies MailDeliverV2;
   }
-  lines.push("", `Reply to this email to answer ${who}.`);
+  if (visitor) lines.push("", `Reply to this email to answer ${who}.`);
   return {
     ability: "mail.deliver",
     version: 1,
     to: recipients,
     subject: `New message from ${who} — ${siteTitle}`,
     text: lines.join("\n"),
-    replyTo: email || undefined,
+    ...(visitor ? { replyTo: visitor } : {}),
     fromName: `${siteTitle} via weareheadless`,
   };
 }
@@ -78,14 +90,15 @@ function ownerRecipients(_submission: Submission, owners: string[]) {
 }
 
 export function ackRecipients(submission: Submission, owners: string[]): { to: string[] } | { skip: string } {
-  const email = submission.email.trim();
-  if (email.length > 254 || !/^[^\s@,;<>"]+@[^\s@,;<>"]+\.[^\s@,;<>"]{2,}$/.test(email)) return { skip: "invalid email" };
+  const email = validVisitorEmail(submission.email);
+  if (!email) return { skip: "invalid email" };
   if (owners.some((owner) => owner.trim().toLowerCase() === email.toLowerCase())) return { skip: "owner address" };
   return { to: [email] };
 }
 
 function visitorAck(context: RuleContext): MailDeliverV1 {
-  const { siteTitle, recipients } = context;
+  const { recipients } = context;
+  const siteTitle = headerText(context.siteTitle);
   const spanish = context.language === "es";
   return {
     ability: "mail.deliver",
