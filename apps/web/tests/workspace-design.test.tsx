@@ -273,6 +273,42 @@ describe("owner workspace design", () => {
     expect(html).toContain('href="/c/fixture-other/analytics"');
     expect(html).not.toContain("/fixture-other/site/fixture-site");
   });
+  it("does not combine another business's site into the current context", () => {
+    // /c/A/site/B is a 404: the header and the current marker must not present it as a real place.
+    route.pathname = "/c/fixture-account/site/fixture-foreign/leads";
+    const foreign = {
+      id: "fixture-foreign", customer_id: "fixture-other", customer_name: "Second business",
+      name: "Foreign site", url: "https://foreign.test", status: "ready", domain: "foreign.test",
+    };
+    const html = renderToStaticMarkup(<WorkspaceContext
+      customers={[{ id: "fixture-account", name: "First business" }, { id: "fixture-other", name: "Second business" }]}
+      sites={[{ id: "fixture-site", customer_id: "fixture-account", customer_name: "First business",
+        name: "First site", url: "https://first.test", status: "ready", domain: "first.test" }, foreign]}
+      operator fallbackCustomer="fixture-account" />);
+    expect(html).toContain('aria-label="Switch business or site. First business"');
+    expect(html).not.toContain("Switch business or site. First business, foreign.test");
+    expect(html).toContain("<small>Workspace</small>");
+    expect(html).not.toContain("<small>foreign.test</small>");
+    expect(html).not.toContain('aria-current="page"');
+    // The sound link is still offered under the business that owns it.
+    expect(html).toContain('href="/c/fixture-other/site/fixture-foreign"');
+  });
+  it("marks the current site only when the path names its own business", () => {
+    route.pathname = "/c/fixture-account/site/fixture-site/leads";
+    const html = renderToStaticMarkup(<WorkspaceContext
+      customers={[{ id: "fixture-account", name: "First business" }, { id: "fixture-other", name: "Second business" }]}
+      sites={[
+        { id: "fixture-site", customer_id: "fixture-account", customer_name: "First business",
+          name: "First site", url: "https://first.test", status: "ready", domain: "first.test" },
+        { id: "fixture-foreign", customer_id: "fixture-other", customer_name: "Second business",
+          name: "Foreign site", url: "https://foreign.test", status: "ready", domain: "foreign.test" },
+      ]} operator fallbackCustomer="fixture-account" />);
+    expect(html).toContain('aria-label="Switch business or site. First business, first.test"');
+    expect(html).toContain("<small>first.test</small>");
+    const current = html.match(/<a[^>]*aria-current="page"[^>]*>/g) ?? [];
+    expect(current).toHaveLength(1);
+    expect(current[0]).toContain('href="/c/fixture-account/site/fixture-site"');
+  });
   it("can export an isolated visual fixture without adding a production preview route", () => {
     const dir = process.env.WORKSPACE_VISUAL_DIR;
     if (!dir) return;

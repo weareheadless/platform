@@ -19,7 +19,9 @@ export function WorkspaceContext({ customers, sites, operator, fallbackCustomer 
   const customerId = pathname.match(/^\/c\/([^/]+)/)?.[1] ?? fallbackCustomer;
   const siteId = pathname.match(/\/site\/([^/]+)/)?.[1];
   const customer = customers.find(row => row.id === customerId);
-  const site = sites.find(row => row.id === siteId);
+  // A site belongs to one business: /c/A/site/B is not a page, so the header and the current
+  // marker must not combine two customers into a context that does not exist.
+  const site = sites.find(row => row.id === siteId && row.customer_id === customerId);
   const section = pathname.split("/")[3] ?? "feed";
   const keep = ["feed", "website", "seo", "analytics", "content", "jobs", "settings", "runs", "overview", "autopilot", "cms"].includes(section) ? section : "feed";
   const q = search.trim().toLowerCase();
@@ -61,7 +63,7 @@ export function WorkspaceContext({ customers, sites, operator, fallbackCustomer 
             <Link href={`/c/${business.id}/${keep}`} className="context-business" aria-current={customerId === business.id && !siteId ? "page" : undefined}>
               {business.name}<span>Business workspace</span>
             </Link>
-            {business.sites.map(row => <Link className="context-site" key={row.id} href={`/c/${business.id}/site/${row.id}`} aria-current={siteId === row.id ? "page" : undefined}>
+            {business.sites.map(row => <Link className="context-site" key={row.id} href={`/c/${business.id}/site/${row.id}`} aria-current={customerId === business.id && siteId === row.id ? "page" : undefined}>
               <strong>{row.name ?? row.domain ?? "Website"}</strong>
               <span>{row.domain ?? row.url.replace(/^https?:\/\//, "")}{row.status !== "ready" ? ` · ${row.status}` : ""}</span>
             </Link>)}
