@@ -8,21 +8,37 @@ import { claim, DEFAULT_DEPS, deliverHubRun, runHubEvent, STALE_QUEUED_MS, type 
 
 type Run = { id: string; site_id: string; event_type: string; ref: string; ability: string; attempts: number; updated_at: string };
 type SweepSite = Pick<SiteRow, "id" | "customer_id" | "status" | "provider">;
-type Item = { id?: string; data?: Record<string, unknown> };
+type Item = { id?: string; createdAt?: string; data?: Record<string, unknown> };
 export type HubSweepDeps = HubDeps & {
   readPreviews?: (siteId: string) => Promise<Item[]>;
 };
 
-async function readPreviews(siteId: string): Promise<Item[]> {
+const DAY = 24 * 60 * 60_000;
+
+async function* previewPages(siteId: string, now: number, read: HubSweepDeps["readPreviews"]) {
+  if (read) {
+    yield await read(siteId);
+    return;
+  }
   const key = JSON.parse(await requireSetting("SITE_SIGNING_JWK")) as SigningJwk;
-  const page = await siteApi<{ items?: Item[] }>(siteId, key, "/_emdash/api/content/submissions?limit=30");
-  return page.items ?? [];
+  const params = new URLSearchParams({ limit: "100" });
+  const seen = new Set<string>();
+  while (true) {
+    const page = await siteApi<{ items: Item[]; nextCursor?: string }>(siteId, key, `/_emdash/api/content/submissions?${params}`);
+    if (!Array.isArray(page.items)) throw new Error("Invalid submissions page");
+    yield page.items;
+    // EmDash orders by creation time descending. Intake stamps received_at before insertion.
+    if (!page.nextCursor || Date.parse(page.items.at(-1)?.createdAt ?? "") < now - DAY) return;
+    if (!page.items.length || seen.has(page.nextCursor)) throw new Error("Submissions cursor did not advance");
+    seen.add(page.nextCursor);
+    params.set("cursor", page.nextCursor);
+  }
 }
 
 export async function sweepHubDeliveries(
   database: D1Database,
   now = Date.now(),
-  deps: HubSweepDeps = { ...DEFAULT_DEPS, readPreviews },
+  deps: HubSweepDeps = DEFAULT_DEPS,
 ): Promise<{ retried: number; checked: number; stale: number; missing: number }> {
   const staleRows = await all<Run>(database.prepare(
     `SELECT id,site_id,event_type,ref,ability,attempts,updated_at FROM hub_runs
@@ -66,29 +82,35 @@ export async function sweepHubDeliveries(
   let missing = 0;
   for (const site of sites) {
     try {
-      const items = await (deps.readPreviews ?? readPreviews)(site.id);
-      for (const item of items) {
-        const id = typeof item.id === "string" ? item.id : "";
-        const receivedAt = Date.parse(String(item.data?.received_at ?? ""));
-        if (!id || !Number.isFinite(receivedAt) || receivedAt < now - 24 * 60 * 60_000 || receivedAt > now - 2 * 60_000) continue;
-        const existing = await first<{ ack_id: string | null }>(database.prepare(
-          `SELECT ack.id AS ack_id FROM hub_runs AS owner
-            LEFT JOIN hub_runs AS ack ON ack.site_id=owner.site_id AND ack.event_type=owner.event_type
-              AND ack.ref=owner.ref AND ack.ability='mail.deliver:ack'
-            WHERE owner.site_id=?1 AND owner.event_type='form.submitted' AND owner.ref=?2 AND owner.ability='mail.deliver'`,
-        ).bind(site.id, id));
-        if (!existing) {
-          await runHubEvent(database, { v: 1, site: site.id, submission: id }, deps);
-          missing++;
-        } else if (existing.ack_id === null) {
-          // The request may have ended between the two claims. Leave existing retries to the backoff loop.
-          const key = { siteId: site.id, eventType: "form.submitted", ref: id, ability: "mail.deliver:ack" };
-          const runId = await claim(database, key, now);
-          if (runId) {
-            await deliverHubRun(database, site, key, runId, deps);
-            missing++;
-          }
+      // Limit new sends per site on the shared cron. Later sweeps skip recorded runs.
+      let remaining = 5;
+      for await (const items of previewPages(site.id, now, deps.readPreviews)) {
+        const ids = new Set<string>();
+        for (const item of items) {
+          const received = Date.parse(String(item.data?.received_at ?? ""));
+          if (typeof item.id === "string" && item.id && received >= now - DAY && received <= now - 2 * 60_000) ids.add(item.id);
         }
+        if (!ids.size) continue;
+        const runs = await all<{ ref: string; ability: string }>(database.prepare(
+          `SELECT ref, ability FROM hub_runs WHERE site_id=?1 AND event_type='form.submitted'
+            AND ref IN (SELECT value FROM json_each(?2)) AND ability IN ('mail.deliver','mail.deliver:ack')`,
+        ).bind(site.id, JSON.stringify([...ids])));
+        const owners = new Set(runs.filter(row => row.ability === "mail.deliver").map(row => row.ref));
+        const acks = new Set(runs.filter(row => row.ability === "mail.deliver:ack").map(row => row.ref));
+        for (const id of ids) {
+          if (!owners.has(id)) {
+            await runHubEvent(database, { v: 1, site: site.id, submission: id }, deps);
+          } else if (!acks.has(id)) {
+            // Interrupted between claims. Existing failed runs belong to the backoff loop.
+            const key = { siteId: site.id, eventType: "form.submitted", ref: id, ability: "mail.deliver:ack" };
+            const runId = await claim(database, key, now);
+            if (!runId) continue;
+            await deliverHubRun(database, site, key, runId, deps);
+          } else continue;
+          missing++;
+          if (--remaining === 0) break;
+        }
+        if (!remaining) break;
       }
     } catch (error) {
       console.error("[hub-sweep] site read failed", site.id, error);
