@@ -44,6 +44,11 @@ describe("operator site credential inventory", () => {
   });
   it("never forwards connector errors", async () => {
     mocks.mcp.mockRejectedValue(new Error("ec_pat_abcd_example"));
-    expect(await (await check()).json()).toEqual({ error: "site_token_check_failed" });
+    expect(await (await check()).json()).toEqual({ error: "site_token_check_failed", step: "mcp" });
+  });
+  it("uses Workers manual redirect mode and reports only inventory status", async () => {
+    mocks.list.mockRejectedValue(Object.assign(new Error("private"), { status: 403 }));
+    expect(await (await check()).json()).toEqual({ error: "site_token_check_failed", step: "inventory", status: 403 });
+    expect(mocks.list).toHaveBeenCalledWith("fixture", {}, "/_emdash/api/admin/api-tokens", { redirect: "manual" });
   });
 });

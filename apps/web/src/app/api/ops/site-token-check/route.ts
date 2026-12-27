@@ -22,6 +22,7 @@ export async function POST(request: Request) {
     return reply({ error: "invalid_request" }, 400);
   }
   const siteId = body.siteId;
+  let step = "lookup";
   try {
     const database = await db();
     const row = await first<{ mcp_token: string | null }>(database.prepare(
@@ -30,8 +31,11 @@ export async function POST(request: Request) {
     if (!row?.mcp_token) return reply({ error: "no_stored_site_token" }, 409);
     const url = siteNames(siteId).url;
     const key = JSON.parse(await requireSetting("SITE_SIGNING_JWK")) as SigningJwk;
-    const { items } = await siteApi<{ items: TokenInfo[] }>(siteId, key, "/_emdash/api/admin/api-tokens", { redirect: "error" });
+    step = "inventory";
+    const { items } = await siteApi<{ items: TokenInfo[] }>(siteId, key, "/_emdash/api/admin/api-tokens", { redirect: "manual" });
+    step = "storage";
     const token = await openSecretValue(row.mcp_token);
+    step = "metadata";
     // EmDash displays the PAT type plus four characters. Never use this hint alone to revoke.
     const matches = items.filter(item => item.prefix.length === 11 && token.startsWith(item.prefix));
     const managed = items.filter(item => item.name === "weareheadless webmaster");
@@ -39,10 +43,12 @@ export async function POST(request: Request) {
     if (matches.length !== 1 || !managed.includes(matches[0]!)) {
       return reply({ error: "ambiguous_or_unmanaged", issued: dates }, 409);
     }
+    step = "mcp";
     const result = await mcp(url, token, "tools/list", {});
     if (!Array.isArray(result?.tools)) return reply({ error: "invalid_mcp_response" }, 502);
     return reply({ authenticated: true, matchedIssuedAt: new Date(matches[0]!.createdAt).toISOString(), issued: dates });
-  } catch {
-    return reply({ error: "site_token_check_failed" }, 502);
+  } catch (error) {
+    const status = step === "inventory" && error instanceof Error && "status" in error && typeof error.status === "number" ? error.status : undefined;
+    return reply({ error: "site_token_check_failed", step, status }, 502);
   }
 }
