@@ -1,7 +1,9 @@
+import Link from "next/link";
 import { cookies } from "next/headers";
 import { notFound, redirect } from "next/navigation";
 
 import { FeedView } from "@/components/feed";
+import { Icon } from "@/components/icon";
 import { RecordCta } from "@/components/record-cta";
 import { YourSite } from "@/components/your-site";
 import { requireAccess } from "@/lib/auth";
@@ -14,6 +16,7 @@ import { readProfile } from "@/lib/profile";
 import { mattersPanel } from "@/lib/ratings";
 import { recordGaps } from "@/lib/record";
 import { readDesigns, readSiteForCustomer } from "@/lib/sites";
+import { readFailedOwnerNotifications } from "@/lib/submissions";
 
 /** Query keys that belong to the site workspace (billing, domain, tabs); old links keep working. */
 const WORKSPACE_KEYS = ["tab", "cursor", "billing", "cs", "domain", "domain_error", "domain_search", "domain_bought", "delete"] as const;
@@ -62,11 +65,12 @@ export default async function SiteFeedPage({
   // to action opens the assistant, which is where the record is filled.
   const gaps = recordGaps(await readProfile(database, customerId));
 
-  const [loaded, publishedItems, comingItems, tallies] = await Promise.all([
+  const [loaded, publishedItems, comingItems, tallies, failedNotifications] = await Promise.all([
     loadFeed(database, customerId, site, { briefs: filter === "numbers" ? MAX_BRIEFS : TODAY_BRIEFS }),
     readItems(database, { customerId, states: ["published"], limit: 8 }),
     readItems(database, { customerId, states: ["ready", "in_progress"], limit: 6 }),
     countItems(database, { customerId }),
+    readFailedOwnerNotifications(database, site),
   ]);
   const counts = feedCounts(loaded.entries);
   const { pinned, stream } = viewFeed(loaded.entries, filter);
@@ -99,6 +103,20 @@ export default async function SiteFeedPage({
 
   return (
     <>
+      {/* A message the owner was never told about is the first thing on the page, until the
+          address is fixed and the notification goes out. The count is not limited to the feed's
+          window, so a failure from weeks ago stays visible. */}
+      {failedNotifications ? (
+        <p className="heads-up" role="alert">
+          <Icon name="alert" size={18} />
+          <span>
+            {failedNotifications === 1
+              ? "A message from your website arrived, but the email telling you about it could not be sent."
+              : `${failedNotifications} messages from your website arrived, but the emails telling you about them could not be sent.`}{" "}
+            <Link href={`/c/${customerId}/site/${site.id}/leads`}>Open the messages</Link>
+          </span>
+        </p>
+      ) : null}
       {gaps.length ? <RecordCta customerId={customerId} gaps={gaps} hasSite /> : null}
       <FeedView
       customerId={customerId}

@@ -7,13 +7,14 @@ import { useEffect, useRef } from "react";
 import { Icon } from "@/components/icon";
 
 /**
- * The rail. Each place is one job: what happened today, the website itself, the search
- * recommendations, the numbers, the posts we made, the jobs that make them, and settings. The
- * autopilot's record, the pages inside the site and our activity log sit under More, so the rail
- * stays a place to recognise rather than a list to read.
+ * The rail. Each place is one job: what happened today, who wrote in, the website itself, the
+ * search recommendations, the numbers, the posts we made, the jobs that make them, and settings.
+ * The autopilot's record, the pages inside the site and our activity log sit under More, so the
+ * rail stays a place to recognise rather than a list to read.
  */
 const PRIMARY = [
   { key: "feed", label: "Today", icon: "inbox", site: true },
+  { key: "leads", label: "Leads", icon: "newsletter", site: true },
   { key: "updates", label: "Research", icon: "spark", site: false },
   { key: "website", label: "Website", icon: "website", site: true },
   { key: "seo", label: "SEO", icon: "pulse", site: false },
@@ -54,6 +55,8 @@ function hrefFor(item: Item, customerId: string, siteId: string | null): string 
   // A site screen keeps its site; otherwise the account resolver finds the newest one.
   if (item.key === "feed") return siteId ? `/c/${customerId}/site/${siteId}` : `/c/${customerId}/feed`;
   if (item.key === "website") return siteId ? `/c/${customerId}/site/${siteId}/edit` : `/c/${customerId}/website`;
+  // Leads belongs to one site; the account resolver finds the newest, as Today does.
+  if (item.key === "leads") return siteId ? `/c/${customerId}/site/${siteId}/leads` : `/c/${customerId}/leads`;
   if (siteId) return `/c/${customerId}/site/${siteId}/${item.key === "pages" ? "cms" : "edit"}`;
   return `/c/${customerId}/${item.key === "pages" ? "cms" : "opportunities"}`;
 }
@@ -128,6 +131,7 @@ const TITLES: Record<string, string> = {
   seo: "SEO",
   analytics: "Analytics",
   autopilot: "Autopilot",
+  leads: "Leads",
   pages: "Pages",
   content: "Posts",
   jobs: "Jobs",

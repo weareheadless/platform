@@ -98,10 +98,13 @@ const research: ResearchFinding = {
 const message: FeedMessage = {
   ref: "sub-1",
   from: "Ada",
+  email: "ada@example.com",
   line: "Do you deliver to Tulum?",
+  message: "Do you deliver to Tulum?",
   form: "contact",
   page: "/contact",
   at: "2026-12-06T07:00:00Z",
+  booking: null,
   status: "sent",
   error: null,
   preview: true,
