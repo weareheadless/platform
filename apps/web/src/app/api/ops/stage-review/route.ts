@@ -14,6 +14,9 @@
  * The commit is read from the site's repository through the platform's GitHub credential, and the
  * ref must be at the sha that was named. A branch that has moved since the operator looked at it
  * is refused rather than staged, because the review would otherwise draw a commit nobody read.
+ * Its first parent must also be the repository's current `main`: a branch reused after its
+ * earlier commit was squash-merged has the same tree as `main` but a parent that `main` no longer
+ * is, so a press of it would publish over code the review never contained.
  */
 import { same } from "@/lib/autopilot-lane";
 import { createProposal, markStaged, readProposal } from "@/lib/code-proposals";
@@ -122,6 +125,7 @@ export async function POST(request: Request): Promise<Response> {
   if (!repo) return failure(409, "no_repository", "This site has no repository mapped, so there is nothing to stage.");
 
   let baseCommit: string | null;
+  let mainHead: string;
   let tree: string;
   try {
     const ref = await github<{ object?: { sha?: string } }>(`/repos/${repo}/git/ref/heads/${encodeURIComponent(branch)}`);
@@ -148,6 +152,25 @@ export async function POST(request: Request): Promise<Response> {
     const object = await github<{ sha?: string }>(`/repos/${repo}/git/trees/${tree}`);
     if (!object.ok) {
       return failure(409, "tree_unreadable", `The tree ${tree.slice(0, 12)} of commit ${sha.slice(0, 12)} could not be read (${object.status}).`);
+    }
+    /* A review is pressed over the code `main` holds now. A commit whose parent is any other
+       commit (a branch reused after a squash merge, the same tree on a diverged history) would
+       publish over code nobody reviewed, so it is refused by name rather than rebased here. */
+    const main = await github<{ object?: { sha?: string } }>(`/repos/${repo}/git/ref/heads/${encodeURIComponent("main")}`);
+    if (!main.ok) {
+      return failure(409, "main_unreadable", `The main branch of ${repo} could not be read (${main.status}).`);
+    }
+    mainHead = main.value.object?.sha ?? "";
+    if (baseCommit !== mainHead) {
+      return Response.json(
+        {
+          error: "stale_base",
+          message: `The commit's parent is not the site's current main (${(baseCommit ?? "").slice(0, 12) || "no parent"} vs ${mainHead.slice(0, 12) || "an unknown commit"}). Rebase it onto main and stage again.`,
+          baseCommit,
+          main: mainHead,
+        },
+        { status: 409, headers: { "cache-control": "no-store" } },
+      );
     }
   } catch (error) {
     const said = error instanceof Error ? error.message.slice(0, 200) : "unknown error";

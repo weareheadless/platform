@@ -38,6 +38,7 @@ const BRANCH = "feat/site-standard";
 const SHA = "24556d3a4c1b1f9e2d8b7a6c5d4e3f2a1b0c9d8e";
 const BASE = "db6e9511475f4061130c57ca453a1ae959652e14";
 const TREE = "5fe8d28260b4f631bfd2a925bb2e24fe40a8a1d2";
+const STALE_MAIN = "cce2dc4835e5b1e4f7a3c2d1b0a9f8e7d6c5b4a3";
 const IDENTITY = `rev-${SHA.slice(0, 12)}`;
 
 type Call = { method: string; url: string; body: Record<string, unknown> | null };
@@ -89,11 +90,12 @@ function world(routes: Route[]): void {
   );
 }
 
-/** The commit, its tree and its base, as the real Git API answers them. */
-function repoRoutes(overrides: { head?: string; tree?: string | null; commit?: number } = {}): Route {
+/** The commit, its tree, its base and the repository's main head, as the real Git API answers them. */
+function repoRoutes(overrides: { head?: string; tree?: string | null; commit?: number; main?: string } = {}): Route {
   return (call) => {
     const path = decodeURIComponent(call.url.replace("https://api.github.com", ""));
     if (path === `/repos/${REPO}/git/ref/heads/${BRANCH}`) return respond(200, { object: { sha: overrides.head ?? SHA } });
+    if (path === `/repos/${REPO}/git/ref/heads/main`) return respond(200, { object: { sha: overrides.main ?? BASE } });
     if (path === `/repos/${REPO}/git/commits/${SHA}`) {
       if (overrides.commit) return respond(overrides.commit, { message: "Not Found" });
       return respond(200, { sha: SHA, tree: { sha: overrides.tree === null ? undefined : (overrides.tree ?? TREE) }, parents: [{ sha: BASE }] });
@@ -193,6 +195,42 @@ describe("POST /api/ops/stage-review", () => {
     expect(String(body.detail)).toContain(BASE.slice(0, 12));
     expect(sqlite.prepare("SELECT COUNT(*) AS n FROM code_proposals").get()).toEqual({ n: 0 });
     expect(sqlite.prepare("SELECT COUNT(*) AS n FROM site_reviews").get()).toEqual({ n: 0 });
+  });
+
+  it("stages a commit whose parent is the repository's current main head", async () => {
+    world([repoRoutes({ main: BASE }), pullRequestRoute()]);
+
+    const response = await POST(request({ siteId: SITE, branch: BRANCH, sha: SHA }));
+
+    expect(response.status).toBe(201);
+    expect(calls.some((call) => call.url === `https://api.github.com/repos/${REPO}/git/ref/heads/main`)).toBe(true);
+    expect((await response.json()) as Record<string, unknown>).toMatchObject({ baseCommit: BASE, reused: false });
+  });
+
+  it("refuses a commit whose parent is not main's head, and writes nothing", async () => {
+    /* The squash-merge shape: the same tree as main, but on a history main no longer holds. */
+    world([repoRoutes({ main: STALE_MAIN })]);
+
+    const response = await POST(request({ siteId: SITE, branch: BRANCH, sha: SHA }));
+
+    expect(response.status).toBe(409);
+    const body = (await response.json()) as Record<string, unknown>;
+    expect(body).toMatchObject({ error: "stale_base", baseCommit: BASE, main: STALE_MAIN });
+    expect(String(body.message)).toContain(`${BASE.slice(0, 12)} vs ${STALE_MAIN.slice(0, 12)}`);
+    expect(sqlite.prepare("SELECT COUNT(*) AS n FROM code_proposals").get()).toEqual({ n: 0 });
+    expect(sqlite.prepare("SELECT COUNT(*) AS n FROM site_reviews").get()).toEqual({ n: 0 });
+    expect(calls.every((call) => call.method === "GET")).toBe(true);
+  });
+
+  it("refuses a stale base on a dry run too", async () => {
+    world([repoRoutes({ main: STALE_MAIN })]);
+
+    const response = await POST(request({ siteId: SITE, branch: BRANCH, sha: SHA, dryRun: true }));
+
+    expect(response.status).toBe(409);
+    const body = (await response.json()) as Record<string, unknown>;
+    expect(body).toMatchObject({ error: "stale_base", baseCommit: BASE, main: STALE_MAIN });
+    expect(sqlite.prepare("SELECT COUNT(*) AS n FROM code_proposals").get()).toEqual({ n: 0 });
   });
 
   it("refuses a commit whose tree cannot be named or read", async () => {
