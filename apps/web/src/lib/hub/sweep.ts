@@ -14,6 +14,8 @@ export type HubSweepDeps = HubDeps & {
 };
 
 const DAY = 24 * 60 * 60_000;
+/** New recoveries per site per sweep; the oldest wait longest, so they go first. */
+const RECOVERY_LIMIT = 5;
 
 async function* previewPages(siteId: string, now: number, read: HubSweepDeps["readPreviews"]) {
   if (read) {
@@ -33,6 +35,71 @@ async function* previewPages(siteId: string, now: number, read: HubSweepDeps["re
     seen.add(page.nextCursor);
     params.set("cursor", page.nextCursor);
   }
+}
+
+/** A lead that still needs a recovery, with the time the site received it. */
+type Recovery = { id: string; receivedAt: number };
+
+/** Keep only the oldest five candidates, so scanning the whole window stays bounded. */
+function offerOldest(candidates: Recovery[], candidate: Recovery): void {
+  if (candidates.some((row) => row.id === candidate.id)) return;
+  const at = candidates.findIndex((row) =>
+    candidate.receivedAt < row.receivedAt
+      || (candidate.receivedAt === row.receivedAt && candidate.id < row.id),
+  );
+  const index = at === -1 ? candidates.length : at;
+  if (index >= RECOVERY_LIMIT) return;
+  candidates.splice(index, 0, candidate);
+  if (candidates.length > RECOVERY_LIMIT) candidates.pop();
+}
+
+/** Existing owner and acknowledgement runs for the given submissions. */
+async function claimedRuns(database: D1Database, siteId: string, ids: string[]) {
+  const rows = await all<{ ref: string; ability: string }>(database.prepare(
+    `SELECT ref, ability FROM hub_runs WHERE site_id=?1 AND event_type='form.submitted'
+      AND ref IN (SELECT value FROM json_each(?2)) AND ability IN ('mail.deliver','mail.deliver:ack')`,
+  ).bind(siteId, JSON.stringify(ids)));
+  return {
+    owners: new Set(rows.filter(row => row.ability === "mail.deliver").map(row => row.ref)),
+    acks: new Set(rows.filter(row => row.ability === "mail.deliver:ack").map(row => row.ref)),
+  };
+}
+
+/**
+ * The oldest recoveries still missing across every page the site will show.
+ *
+ * The site's list is newest first, so a site that keeps receiving more than the per-visit
+ * allowance would deliver the newest each sweep and starve the rest until they leave the 24h
+ * window. Candidates are kept as the five oldest only; the arrival order of pages is irrelevant.
+ */
+async function oldestRecoveries(
+  database: D1Database,
+  siteId: string,
+  now: number,
+  read: HubSweepDeps["readPreviews"],
+) {
+  const candidates: Recovery[] = [];
+  let readError: unknown;
+  try {
+    for await (const items of previewPages(siteId, now, read)) {
+      const eligible = new Map<string, number>();
+      for (const item of items) {
+        const received = Date.parse(String(item.data?.received_at ?? ""));
+        if (typeof item.id === "string" && item.id && received >= now - DAY && received <= now - 2 * 60_000) {
+          eligible.set(item.id, received);
+        }
+      }
+      if (!eligible.size) continue;
+      const { owners, acks } = await claimedRuns(database, siteId, [...eligible.keys()]);
+      for (const [id, receivedAt] of eligible) {
+        if (!owners.has(id) || !acks.has(id)) offerOldest(candidates, { id, receivedAt });
+      }
+    }
+  } catch (error) {
+    // A later page failing must not discard recoveries already found on earlier pages.
+    readError = error;
+  }
+  return { candidates, readError };
 }
 
 export async function sweepHubDeliveries(
@@ -82,22 +149,15 @@ export async function sweepHubDeliveries(
   let missing = 0;
   for (const site of sites) {
     try {
-      // Limit new sends per site on the shared cron. Later sweeps skip recorded runs.
-      let remaining = 5;
-      for await (const items of previewPages(site.id, now, deps.readPreviews)) {
-        const ids = new Set<string>();
-        for (const item of items) {
-          const received = Date.parse(String(item.data?.received_at ?? ""));
-          if (typeof item.id === "string" && item.id && received >= now - DAY && received <= now - 2 * 60_000) ids.add(item.id);
-        }
-        if (!ids.size) continue;
-        const runs = await all<{ ref: string; ability: string }>(database.prepare(
-          `SELECT ref, ability FROM hub_runs WHERE site_id=?1 AND event_type='form.submitted'
-            AND ref IN (SELECT value FROM json_each(?2)) AND ability IN ('mail.deliver','mail.deliver:ack')`,
-        ).bind(site.id, JSON.stringify([...ids])));
-        const owners = new Set(runs.filter(row => row.ability === "mail.deliver").map(row => row.ref));
-        const acks = new Set(runs.filter(row => row.ability === "mail.deliver:ack").map(row => row.ref));
-        for (const id of ids) {
+      // Scan the whole window first, keeping only the oldest five missing recoveries. The list
+      // route is newest first, so delivering per page would starve the oldest until they expire.
+      const { candidates, readError } = await oldestRecoveries(database, site.id, now, deps.readPreviews);
+      if (readError) console.error("[hub-sweep] site read failed", site.id, readError);
+      if (candidates.length) {
+        // Re-read claims now: a concurrent sweep may have handled some while this scan ran.
+        const { owners, acks } = await claimedRuns(database, site.id, candidates.map((row) => row.id));
+        for (const candidate of candidates) {
+          const id = candidate.id;
           if (!owners.has(id)) {
             await runHubEvent(database, { v: 1, site: site.id, submission: id }, deps);
           } else if (!acks.has(id)) {
@@ -108,9 +168,7 @@ export async function sweepHubDeliveries(
             await deliverHubRun(database, site, key, runId, deps);
           } else continue;
           missing++;
-          if (--remaining === 0) break;
         }
-        if (!remaining) break;
       }
     } catch (error) {
       console.error("[hub-sweep] site read failed", site.id, error);
