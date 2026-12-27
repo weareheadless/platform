@@ -134,6 +134,12 @@ export async function Workspace({
   const live = site.code_repo
     ? await latestRelease(database, site.id).catch(() => null)
     : null;
+  const lastVerifiedLive =
+    live?.state === "succeeded"
+      ? live
+      : site.code_repo
+        ? await previousRelease(database, site.id, live).catch(() => null)
+        : null;
   const latest = await latestReview(database, site.id).catch(() => null);
   /* The operation, not whichever review is newest, owns the frame while publishing. */
   const activeOperation = await activePublishOperationForSite(
@@ -227,6 +233,8 @@ export async function Workspace({
     live?.state === "succeeded" &&
     (!activeOperation || liveSucceededForOperation)
       ? live.id
+      : !activeOperation && lastVerifiedLive
+        ? lastVerifiedLive.id
       : publishes[0]?.id ?? "0";
   /* One review per site, chosen once. A source change and a content change live in different
      tables, and reading them separately is what once let the window draw one while the press
@@ -304,7 +312,12 @@ export async function Workspace({
   /* A stored review a newer freeze replaced is not shown as the site's current review: its window
      would be rejected by the frame with 409 and its press publishes nothing. Treat it as no active
      review (the live site stays) instead. A legacy change with no stored review row is unchanged. */
-  const review = storedReview?.status === "superseded" ? null : chosen;
+  const failedWithVerifiedLive =
+    publishFailed && Boolean(lastVerifiedLive);
+  const review =
+    storedReview?.status === "superseded" || failedWithVerifiedLive
+      ? null
+      : chosen;
   const waitingForRevision =
     review?.kind === "code" &&
     review.proposal.status === "proposed" &&
@@ -411,10 +424,11 @@ export async function Workspace({
     });
   }
   let workingHost: string | null = null;
-  const showLiveSite =
-    live?.state === "succeeded" &&
+  const showLiveSite = Boolean(
+    lastVerifiedLive &&
     (!activeOperation || liveSucceededForOperation) &&
-    !review;
+    !review,
+  );
   if (
     agent &&
     !stagedReview &&
@@ -500,7 +514,7 @@ export async function Workspace({
   /* What the window has to say before it can show the site: the workspace itself waking. A
      review build is never prepared from this window; it is built at stage time and shown on its
      own page. */
-  const startPhase: StartPhase | null = showLiveSite
+  const startPhase: StartPhase | null = showLiveSite || (stagedReview && reviewHost)
     ? null
     : sandbox?.state === "failed"
       ? "failed"
@@ -518,8 +532,9 @@ export async function Workspace({
   const framePlaceholder =
     showLiveSite ? null : publishFailed && !stagedReview ? (
       <p className="notice" role="status">
-        This publish failed. Its staged review preview is unavailable; use the
-        retry action to try the unfinished steps again.
+        {retryable
+          ? "This publish failed. Its staged review preview is unavailable; use the retry action to try the unfinished steps again."
+          : "This publish failed. Its staged review preview is unavailable."}
       </p>
     ) : operationBusy && activeCodePublish && !stagedReview ? (
       <p className="notice" role="status">
@@ -532,12 +547,17 @@ export async function Workspace({
       </p>
     ) : placeholder;
   const liveNotice =
-    !review && !activeOperation && live?.state === "succeeded"
+    (!review || failedWithVerifiedLive) &&
+    (!activeOperation || liveSucceededForOperation) &&
+    lastVerifiedLive &&
+    (live?.state === "succeeded" || failedWithVerifiedLive)
       ? {
-          text: `Live now. ${
-            live.kind === "rollback" ? "Rolled back" : "Released"
-          } by your site's own build at ${(live.finishedAt ?? live.createdAt).slice(11, 16)} UTC.`,
-          runUrl: live.runUrl,
+          text: failedWithVerifiedLive
+            ? "Showing the last verified live site; the attempted publish failed."
+            : `Live now. ${
+                lastVerifiedLive.kind === "rollback" ? "Rolled back" : "Released"
+              } by your site's own build at ${(lastVerifiedLive.finishedAt ?? lastVerifiedLive.createdAt).slice(11, 16)} UTC.`,
+          runUrl: lastVerifiedLive.runUrl,
         }
       : null;
   /* Rollback sits beside the window, together with the press and the preview link in one toolbar. */

@@ -34,6 +34,10 @@ vi.mock("@/components/webmaster-chat", () => ({
   WebmasterChat: () => <div className="chat-stub" />,
 }));
 vi.mock("@/components/plan-note", () => ({ planPrice: async () => null }));
+vi.mock("@/components/workspace-starting", () => ({
+  WorkspaceStarting: ({ phase }: { phase: string }) =>
+    React.createElement("div", { "data-workspace-starting": phase }),
+}));
 vi.mock("@/app/c/[customerId]/preview/actions", () => {
   const record = (name: string) =>
     Object.assign(async () => undefined, {
@@ -556,6 +560,13 @@ describe("the workspace's one review", () => {
   it("keeps the staged review preview through publish, then shows live or explicit failure", async () => {
     const { database, sqlite } = world();
     sqlite.prepare("UPDATE sites SET code_repo = 'owner/site' WHERE id = 'site-a'").run();
+    release(sqlite, {
+      id: "rel-previous",
+      siteId: "site-a",
+      repo: "owner/site",
+      sha: "3".repeat(40),
+      at: "2026-12-14T10:00:00Z",
+    });
     const older = await proposal(database, "site-a", "2026-12-14T11:40:00Z", "rev-older0000000000");
     const source = await proposal(database, "site-a", "2026-12-14T11:50:00Z", "rev-abc1234567890a");
     const { markStaged } = await import("@/lib/code-proposals");
@@ -575,7 +586,7 @@ describe("the workspace's one review", () => {
       author: "owner",
     });
     sqlite
-      .prepare("INSERT INTO site_agents (site_id, base_url, token, conversation_id, created_at, updated_at) VALUES ('site-a', 'https://workspace.test/v1/workspace', 'ws-token', NULL, '2026-12-10T00:00:00Z', '2026-12-10T00:00:00Z')")
+      .prepare("INSERT INTO site_agents (site_id, base_url, token, conversation_id, created_at, updated_at) VALUES ('site-a', 'https://workspace.test/v1/workspace', 'ws-token', 1, '2026-12-10T00:00:00Z', '2026-12-10T00:00:00Z')")
       .run();
     sqlite
       .prepare("INSERT INTO publish_operations (id, site_id, customer_id, kind, proposal_id, review_id, status, steps_json, requested_by, created_at, started_at) VALUES ('op-pub', 'site-a', 'tenant-a', 'publish', ?, ?, 'running', '[]', 'owner', '2026-12-14T11:54:00Z', '2026-12-14T11:54:00Z')")
@@ -587,7 +598,12 @@ describe("the workspace's one review", () => {
     // so the old workspace dropped its review frame and fell back to the pre-change live site.
     sqlite.prepare("UPDATE code_proposals SET status = 'released' WHERE id = ?").run(source.id);
     sqlite.prepare("UPDATE site_reviews SET status = 'publishing' WHERE id = ?").run(stored.id);
-    vi.stubGlobal("fetch", async () => new Response("Not found", { status: 404 }));
+    vi.stubGlobal("fetch", async () =>
+      new Response(JSON.stringify({ sandbox: { state: "starting", warm: false } }), {
+        status: 200,
+        headers: { "content-type": "application/json" },
+      }),
+    );
 
     const running = await render("site-a");
     expect(previewUrls(running).frame).toBe("https://rcccccccccccccccc.weareheadless.site/");
@@ -597,6 +613,8 @@ describe("the workspace's one review", () => {
     expect(running).toContain('aria-valuenow="1"');
     expect(running).toContain("5m 00s");
     expect(running).not.toContain('src="https://a.example.com');
+    expect(running).not.toContain("data-workspace-starting");
+    sqlite.prepare("UPDATE site_agents SET conversation_id = NULL WHERE site_id = 'site-a'").run();
 
     sqlite.prepare("UPDATE code_proposals SET staged_tree = ? WHERE id = ?").run("c".repeat(40), source.id);
     const malformed = await render("site-a");
@@ -633,10 +651,11 @@ describe("the workspace's one review", () => {
       .run();
     sqlite.prepare("UPDATE site_reviews SET status = 'failed' WHERE id = ?").run(stored.id);
     const failed = await render("site-a");
-    expect(previewUrls(failed).frame).not.toContain("waaaaaaaaaaaaaaaa");
-    expect(previewUrls(failed).frame).not.toContain("rcccccccccccccccc");
-    expect(failed).toContain("This publish failed. Its staged review preview is unavailable");
-    expect(failed).not.toContain('data-state="live"');
+    expect(previewUrls(failed).frame).toBe("https://a.example.com/?v=rel-previous");
+    expect(failed).toContain("Showing the last verified live site; the attempted publish failed.");
+    expect(failed).not.toContain("data-workspace-starting");
+    expect(failed).not.toContain("Try publishing again");
+    expect(failed).not.toContain("This publish failed. Its staged review preview is unavailable");
     expect(failed).toContain("Publish failed");
     expect(failed).toContain("the front upload was refused");
     expect(failed).toContain("Dismiss");
@@ -647,5 +666,35 @@ describe("the workspace's one review", () => {
     expect(previewUrls(afterFailure).frame).toContain("waaaaaaaaaaaaaaaa.weareheadless.site");
     expect(afterFailure).not.toContain("This publish failed. Its staged review preview is unavailable");
     expect(newerFailedEdit.id).not.toBe(source.id);
+  });
+
+  it("shows an honest terminal failure without inventing a retry or live site", async () => {
+    const { database, sqlite } = world();
+    sqlite.prepare("UPDATE sites SET code_repo = 'owner/site' WHERE id = 'site-a'").run();
+    const source = await proposal(database, "site-a", "2026-12-14T11:50:00Z", "rev-no-live0000000");
+    const { recordReview } = await import("@/lib/site-reviews");
+    const review = await recordReview(database, {
+      id: "site-a",
+      customer_id: "tenant-a",
+      provider: "emdash",
+      code_repo: "owner/site",
+    } as never, {
+      message: source.message,
+      proposalId: source.id,
+      identity: "rev-no-live0000000",
+      baseCommit: "db6e951",
+      author: "owner",
+    });
+    sqlite
+      .prepare("INSERT INTO publish_operations (id, site_id, customer_id, kind, proposal_id, review_id, status, steps_json, error, requested_by, created_at, finished_at) VALUES ('op-no-live', 'site-a', 'tenant-a', 'publish', ?, ?, 'failed', '[]', 'build failed', 'owner', '2026-12-14T11:54:00Z', '2026-12-14T12:02:00Z')")
+      .run(source.id, review.id);
+    sqlite.prepare("UPDATE site_reviews SET status = 'failed' WHERE id = ?").run(review.id);
+
+    const html = await render("site-a");
+    expect(previewUrls(html).frame).toBe("");
+    expect(html).toContain("This publish failed. Its staged review preview is unavailable.");
+    expect(html).not.toContain("Showing the last verified live site");
+    expect(html).not.toContain("Try publishing again");
+    expect(html).toContain("build failed");
   });
 })
