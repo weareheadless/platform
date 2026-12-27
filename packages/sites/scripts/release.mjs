@@ -8,7 +8,8 @@
  *    module), its static assets and the manifest in the releases bucket.
  * 2. Makes the empty database: a throwaway site runs EmDash's migrations once on its first
  *    request, its database is exported as empty.sql, and the throwaway site is deleted. Every
- *    new site imports that file instead of migrating.
+ *    new site imports that file instead of migrating, so the engine's own additions to the
+ *    migrated schema (the media lookup index below) are appended to it.
  * 3. The gate: installs the release on the canary site (default split-b, disposable) with the
  *    front it already has, and compares its public pages before and after, byte for byte. An
  *    engine release must not change a single byte of an owner's public site; any difference
@@ -27,6 +28,7 @@ import { gzipSync } from "node:zlib";
 import { createSite, deleteSite, exportSql, findDatabase, sitePlacement, siteFront, siteNames, siteUrl, syncSiteSchema, uploadSiteScript } from "../src/provision.ts";
 import { openRelease } from "../src/release.ts";
 import { account, bucket, readAssets, readModules, withoutFiles } from "./build-store.mjs";
+import { withMediaIndex } from "../../../site/src/lib/media-index.ts";
 
 /** The content contracts this engine serves (site/src/pages/wh-content-v1.ts, wh-content-v2.ts). */
 const CONTRACTS = ["content-v1", "content-v2"];
@@ -101,9 +103,12 @@ try {
 		setUp: false,
 		log: ({ step, ms }) => console.log(`  snapshot ${step}: ${ms} ms`),
 	});
-	const sql = await exportSql(cf, site.databaseId);
-	if (!sql.includes("_emdash_migrations")) throw new Error("the exported database has no migrations table");
-	if (/"is_locked"\) VALUES\('migration_lock',1\)/.test(sql)) throw new Error("the exported database holds a migration lock");
+	const exported = await exportSql(cf, site.databaseId);
+	if (!exported.includes("_emdash_migrations")) throw new Error("the exported database has no migrations table");
+	if (/"is_locked"\) VALUES\('migration_lock',1\)/.test(exported)) throw new Error("the exported database holds a migration lock");
+	// Every new site imports this file, so it must already carry the engine's own additive
+	// schema: the media lookup index, the same statement schema-sync runs on an existing site.
+	const sql = withMediaIndex(exported);
 	await store.put(`releases/${version}/empty.sql`, sql, "application/sql");
 	manifest.hasEmptyDb = true;
 	await store.put(`releases/${version}/manifest.json`, JSON.stringify(manifest), "application/json");

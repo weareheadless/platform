@@ -15,10 +15,13 @@
  * - a blocks field whose allowed section types grew in the template gets the new types
  *   added to its list (a union: none are removed);
  * - an existing scalar field the template marks `indexed: true` gets its query index and flag
- *   (additive: an index that already exists is left alone and none is ever removed).
+ *   (additive: an index that already exists is left alone and none is ever removed);
+ * - the engine's own media deduplication lookup gets its composite index (additive:
+ *   `IF NOT EXISTS`, so a second sync is a no-op).
  */
 import { applySeed, BlockTypeRegistry, SchemaRegistry, type SeedFile } from "emdash";
 import { sql } from "kysely";
+import { MEDIA_CONTENT_HASH_STATUS_INDEX_SQL } from "./media-index.ts";
 
 export type SyncSchemaResult = {
 	schema: Awaited<ReturnType<typeof applySeed>>;
@@ -117,6 +120,12 @@ export async function syncSchema(db: Parameters<typeof applySeed>[0], seed: Seed
 			indexedFields.push(`${collection.slug}.${field.slug}`);
 		}
 	}
+
+	// EmDash deduplicates media with `SELECT * FROM media WHERE content_hash = ? AND status = ?`
+	// (MediaRepository.findByContentHash). The core indexes cover one column each, so that lookup
+	// can scan every ready row, even on a hash miss. The composite index serves both predicates.
+	// Additive and idempotent (`IF NOT EXISTS`), so a second sync leaves it alone and none is removed.
+	await sql.raw(MEDIA_CONTENT_HASH_STATUS_INDEX_SQL).execute(db as never);
 
 	const widened: string[] = [];
 	for (const collection of seed.collections ?? []) {
