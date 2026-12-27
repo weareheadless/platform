@@ -1,5 +1,21 @@
 # Agent rules — weareheadless platform
 
+## Standing instruction for the release orchestrator
+
+Continue implementation autonomously across sessions and context resets. Read
+`docs/ROADMAP.md` (Releases) and `docs/AUDIT-2026-12.md`, verify the current
+checkout and live state, then take the next unblocked task. The orchestrator
+owns architecture, sequencing, independent review, integration and acceptance.
+Dispatch bounded implementation to `open-design/deepseek-v4.1-flash-eco`
+workers with a branch claim, run ID and acceptance checks. Review the diff and
+rerun checks before integrating; dispatch follow-up work immediately. A plan, worker
+handoff, passing test or progress report is never a reason to wait for the user.
+Review worker changes independently, test, commit, deploy within existing
+authorization and verify live. Record unresolved work in the audit in the same
+commit. Pause only the action requiring approval and keep other work moving.
+When all remaining paths are blocked, state the exact decisions or access needed.
+This instruction grants no new deployment, publication, data or credential permissions.
+
 Which document decides, in order:
 
 1. `docs/ARCHITECTURE.md` holds the rules.

@@ -67,6 +67,15 @@ order, is "Releases" below.
 
 ## Releases
 
+**Standing direction from the owner:** the orchestrator continues implementation
+without waiting for a prompt between steps. The orchestrator decides architecture,
+assigns work to DeepSeek Eco workers on Open Design, reviews their work and starts
+the next steps. Resume from `docs/AUDIT-2026-12.md`
+after each handoff or context reset. Independently verify changes through live
+acceptance, record blockers and continue the next available work. Hold only the
+action that needs approval. Customer launches have separate owners and schedules;
+they do not determine platform architecture or release order.
+
 We sell early and add in steps. A release is a set of things an owner can rely on. It is proved
 on the disposable tenant (`smoke-probe-36606e`) and on our own site (`weareheadless`), then
 switched on for every tenant at once through the template and the fleet mechanism. There is no
