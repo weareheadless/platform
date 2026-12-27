@@ -111,7 +111,7 @@ export function BrandscriptForm({
   const [baseline, setBaseline] = useState(() => JSON.stringify(initial));
   const [saveMessage, setSaveMessage] = useState("");
   const [saveError, setSaveError] = useState("");
-  const [focusAfterMove, setFocusAfterMove] = useState<{ rowId: string; direction: "up" | "down" } | null>(null);
+  const focusAfterMove = useRef<string | null>(null);
   const moveRefs = useRef(new Map<string, HTMLButtonElement>());
   const dirty = JSON.stringify(state) !== baseline;
 
@@ -140,17 +140,15 @@ export function BrandscriptForm({
     // Keep keyboard focus on the moved segment; at a boundary the same-direction button
     // becomes disabled, so hand focus to the opposite direction instead.
     const atBoundary = (target === 0 && offset === -1) || (target === state.segments.length - 1 && offset === 1);
-    setFocusAfterMove({
-      rowId: moved.rowId,
-      direction: atBoundary ? (offset === -1 ? "down" : "up") : offset === -1 ? "up" : "down",
-    });
+    const direction = atBoundary ? -offset : offset;
+    focusAfterMove.current = `${moved.rowId}:${direction === -1 ? "up" : "down"}`;
   }, [state.segments, update]);
 
   useEffect(() => {
-    if (!focusAfterMove) return;
-    moveRefs.current.get(`${focusAfterMove.rowId}:${focusAfterMove.direction}`)?.focus();
-    setFocusAfterMove(null);
-  }, [focusAfterMove, state.segments]);
+    const key = focusAfterMove.current;
+    focusAfterMove.current = null;
+    if (key) moveRefs.current.get(key)?.focus();
+  }, [state.segments]);
 
   const submit = useCallback(async (data: FormData) => {
     setSaveError("");

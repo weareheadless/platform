@@ -29,7 +29,8 @@ that touches it. Do not edit it by hand: `npm run docs:extract` rewrites it and
 | `content_jobs` | 21 | [`0030_content_jobs.sql`](../../migrations/0030_content_jobs.sql) |
 | `customers` | 5 | [`0001_init.sql`](../../migrations/0001_init.sql) |
 | `feed_stories` | 5 | [`0020_feed.sql`](../../migrations/0020_feed.sql) |
-| `hub_runs` | 10 | [`0018_hub_runs.sql`](../../migrations/0018_hub_runs.sql) |
+| `hub_runs` | 10 | [`0076_hub_runs_skipped.sql`](../../migrations/0076_hub_runs_skipped.sql) |
+| `hub_sweep` | 2 | [`0075_hub_sweep.sql`](../../migrations/0075_hub_sweep.sql) |
 | `idea_runs` | 15 | [`0021_idea_runs.sql`](../../migrations/0021_idea_runs.sql), [`0022_idea_runs_question.sql`](../../migrations/0022_idea_runs_question.sql), [`0023_autopilot_verify.sql`](../../migrations/0023_autopilot_verify.sql) |
 | `ingest_batch_items` | 19 | [`0065_ingest_api.sql`](../../migrations/0065_ingest_api.sql), [`0067_ingest_warnings.sql`](../../migrations/0067_ingest_warnings.sql) |
 | `ingest_batches` | 16 | [`0065_ingest_api.sql`](../../migrations/0065_ingest_api.sql) |
@@ -45,7 +46,7 @@ that touches it. Do not edit it by hand: `npm run docs:extract` rewrites it and
 | `lane_configs` | 8 | [`0001_init.sql`](../../migrations/0001_init.sql) |
 | `lanes` | 5 | [`0001_init.sql`](../../migrations/0001_init.sql), [`0002_lanes.sql`](../../migrations/0002_lanes.sql) |
 | `login_attempts` | 3 | [`0001_init.sql`](../../migrations/0001_init.sql) |
-| `market_research` | 10 | [`0047_market_research.sql`](../../migrations/0047_market_research.sql), [`0048_market_research_profile_revision.sql`](../../migrations/0048_market_research_profile_revision.sql), [`0051_market_research_scope_source.sql`](../../migrations/0051_market_research_scope_source.sql) |
+| `market_research` | 12 | [`0047_market_research.sql`](../../migrations/0047_market_research.sql), [`0048_market_research_profile_revision.sql`](../../migrations/0048_market_research_profile_revision.sql), [`0051_market_research_scope_source.sql`](../../migrations/0051_market_research_scope_source.sql), [`0073_market_research_request.sql`](../../migrations/0073_market_research_request.sql) |
 | `media_analysis` | 12 | [`0064_media_analysis.sql`](../../migrations/0064_media_analysis.sql) |
 | `model_usage` | 8 | [`0005_webmaster.sql`](../../migrations/0005_webmaster.sql) |
 | `pending_changes` | 11 | [`0036_pending_changes.sql`](../../migrations/0036_pending_changes.sql) |
@@ -68,6 +69,7 @@ that touches it. Do not edit it by hand: `npm run docs:extract` rewrites it and
 | `site_reviews` | 20 | [`0042_site_reviews.sql`](../../migrations/0042_site_reviews.sql), [`0049_site_review_preview_retry.sql`](../../migrations/0049_site_review_preview_retry.sql), [`0055_drop_native_wix_preview.sql`](../../migrations/0055_drop_native_wix_preview.sql) |
 | `site_snapshots` | 8 | [`0008_site_snapshots.sql`](../../migrations/0008_site_snapshots.sql) |
 | `site_staged_bytes` | 3 | [`0063_site_staged_bytes.sql`](../../migrations/0063_site_staged_bytes.sql) |
+| `site_uptime` | 7 | [`0077_site_uptime.sql`](../../migrations/0077_site_uptime.sql) |
 | `site_writes` | 10 | [`0029_site_connections.sql`](../../migrations/0029_site_connections.sql) |
 | `sites` | 21 | [`0004_sites.sql`](../../migrations/0004_sites.sql), [`0007_site_brief.sql`](../../migrations/0007_site_brief.sql), [`0012_site_design.sql`](../../migrations/0012_site_design.sql), [`0013_site_direction.sql`](../../migrations/0013_site_direction.sql), [`0014_site_domain.sql`](../../migrations/0014_site_domain.sql), [`0017_multisite.sql`](../../migrations/0017_multisite.sql), [`0029_site_connections.sql`](../../migrations/0029_site_connections.sql), [`0033_site_code_repo.sql`](../../migrations/0033_site_code_repo.sql), [`0059_site_hosting.sql`](../../migrations/0059_site_hosting.sql) |
 | `subscriptions` | 9 | [`0017_multisite.sql`](../../migrations/0017_multisite.sql) |

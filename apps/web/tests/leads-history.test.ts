@@ -332,7 +332,7 @@ describe("the leads page's older view", () => {
 
     expect(state.calls).toEqual([]);
     expect(html).toContain("We can’t read older messages from your website right now.");
-    expect(html).toContain("show recent messages");
+    expect(html).toContain("Show recent messages");
     expect(html).not.toContain("Try again");
   });
 });

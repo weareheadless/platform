@@ -17,10 +17,10 @@ themselves; `npm run docs:extract` rewrites it and `npm run docs:check` fails wh
 | `POST` | `/api/ingest/v1/sites/:siteId/batches/:batchId/retry` | [`apps/web/src/app/api/ingest/v1/sites/[siteId]/batches/[batchId]/retry/route.ts:11`](../../../apps/web/src/app/api/ingest/v1/sites/[siteId]/batches/[batchId]/retry/route.ts#L11) |
 | `GET` | `/api/ingest/v1/sites/:siteId/items/:externalId` | [`apps/web/src/app/api/ingest/v1/sites/[siteId]/items/[externalId]/route.ts:10`](../../../apps/web/src/app/api/ingest/v1/sites/[siteId]/items/[externalId]/route.ts#L10) |
 | `GET` | `/api/internal/owner-context` | [`apps/web/src/app/api/internal/owner-context/route.ts:34`](../../../apps/web/src/app/api/internal/owner-context/route.ts#L34) |
+| `POST` | `/api/internal/photos` | [`apps/web/src/app/api/internal/photos/route.ts:29`](../../../apps/web/src/app/api/internal/photos/route.ts#L29) |
 | `GET` | `/api/internal/platform/ingest/retention` | [`apps/web/src/app/api/internal/platform/ingest/retention/route.ts:52`](../../../apps/web/src/app/api/internal/platform/ingest/retention/route.ts#L52) |
 | `GET` | `/api/internal/platform/sites/:siteId/ingest/evidence` | [`apps/web/src/app/api/internal/platform/sites/[siteId]/ingest/evidence/route.ts:58`](../../../apps/web/src/app/api/internal/platform/sites/[siteId]/ingest/evidence/route.ts#L58) |
 | `GET` | `/api/internal/platform/sites/:siteId/market-research` | [`apps/web/src/app/api/internal/platform/sites/[siteId]/market-research/route.ts:62`](../../../apps/web/src/app/api/internal/platform/sites/[siteId]/market-research/route.ts#L62) |
-| `POST` | `/api/internal/photos` | [`apps/web/src/app/api/internal/photos/route.ts:29`](../../../apps/web/src/app/api/internal/photos/route.ts#L27) |
 | `POST` | `/api/internal/publish-progress` | [`apps/web/src/app/api/internal/publish-progress/route.ts:27`](../../../apps/web/src/app/api/internal/publish-progress/route.ts#L27) |
 | `POST` | `/api/internal/publish-result` | [`apps/web/src/app/api/internal/publish-result/route.ts:35`](../../../apps/web/src/app/api/internal/publish-result/route.ts#L35) |
 | `POST,PUT,HEAD` | `/api/internal/site-assets/:siteId/:blake3` | [`apps/web/src/app/api/internal/site-assets/[siteId]/[blake3]/route.ts:154`](../../../apps/web/src/app/api/internal/site-assets/[siteId]/[blake3]/route.ts#L154) |
@@ -33,8 +33,7 @@ themselves; `npm run docs:extract` rewrites it and `npm run docs:check` fails wh
 | `GET` | `/api/internal/workspace-tenants` | [`apps/web/src/app/api/internal/workspace-tenants/route.ts:21`](../../../apps/web/src/app/api/internal/workspace-tenants/route.ts#L21) |
 | `POST` | `/api/login` | [`apps/web/src/app/api/login/route.ts:17`](../../../apps/web/src/app/api/login/route.ts#L17) |
 | `POST` | `/api/logout` | [`apps/web/src/app/api/logout/route.ts:5`](../../../apps/web/src/app/api/logout/route.ts#L5) |
-| `GET` | `/api/ops/assistant` | [`apps/web/src/app/api/ops/assistant/route.ts:70`](../../../apps/web/src/app/api/ops/assistant/route.ts#L70) |
-| `POST` | `/api/ops/assistant` | [`apps/web/src/app/api/ops/assistant/route.ts:48`](../../../apps/web/src/app/api/ops/assistant/route.ts#L48) |
+| `GET,POST` | `/api/ops/assistant` | [`apps/web/src/app/api/ops/assistant/route.ts:70`](../../../apps/web/src/app/api/ops/assistant/route.ts#L70) |
 | `POST` | `/api/ops/autopilot` | [`apps/web/src/app/api/ops/autopilot/route.ts:23`](../../../apps/web/src/app/api/ops/autopilot/route.ts#L23) |
 | `POST` | `/api/ops/close-first-build` | [`apps/web/src/app/api/ops/close-first-build/route.ts:22`](../../../apps/web/src/app/api/ops/close-first-build/route.ts#L22) |
 | `POST` | `/api/ops/content-job` | [`apps/web/src/app/api/ops/content-job/route.ts:37`](../../../apps/web/src/app/api/ops/content-job/route.ts#L37) |
@@ -56,8 +55,9 @@ themselves; `npm run docs:extract` rewrites it and `npm run docs:check` fails wh
 | `POST` | `/api/ops/site-indexable` | [`apps/web/src/app/api/ops/site-indexable/route.ts:10`](../../../apps/web/src/app/api/ops/site-indexable/route.ts#L10) |
 | `POST` | `/api/ops/site-publish` | [`apps/web/src/app/api/ops/site-publish/route.ts:42`](../../../apps/web/src/app/api/ops/site-publish/route.ts#L42) |
 | `POST` | `/api/ops/site-register-worker` | [`apps/web/src/app/api/ops/site-register-worker/route.ts:116`](../../../apps/web/src/app/api/ops/site-register-worker/route.ts#L116) |
+| `POST` | `/api/ops/site-token-check` | [`apps/web/src/app/api/ops/site-token-check/route.ts:15`](../../../apps/web/src/app/api/ops/site-token-check/route.ts#L15) |
 | `POST` | `/api/ops/site-workspace` | [`apps/web/src/app/api/ops/site-workspace/route.ts:35`](../../../apps/web/src/app/api/ops/site-workspace/route.ts#L35) |
-| `POST` | `/api/ops/stage-review` | [`apps/web/src/app/api/ops/stage-review/route.ts:88`](../../../apps/web/src/app/api/ops/stage-review/route.ts#L88) |
+| `POST` | `/api/ops/stage-review` | [`apps/web/src/app/api/ops/stage-review/route.ts:91`](../../../apps/web/src/app/api/ops/stage-review/route.ts#L91) |
 | `GET,POST,DELETE` | `/api/ops/tenant-provision` | [`apps/web/src/app/api/ops/tenant-provision/route.ts:76`](../../../apps/web/src/app/api/ops/tenant-provision/route.ts#L76) |
 | `POST` | `/api/ops/wix-cli-api-key` | [`apps/web/src/app/api/ops/wix-cli-api-key/route.ts:23`](../../../apps/web/src/app/api/ops/wix-cli-api-key/route.ts#L23) |
 | `GET,OPTIONS` | `/api/public/portfolio` | [`apps/web/src/app/api/public/portfolio/route.ts:25`](../../../apps/web/src/app/api/public/portfolio/route.ts#L25) |

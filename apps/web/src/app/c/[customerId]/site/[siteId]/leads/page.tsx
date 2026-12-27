@@ -93,7 +93,7 @@ export default async function SiteLeadsPage({ params, searchParams }: {
               ? "Messages with failed email notifications."
               : "Recent messages and booking requests (latest 30 records from each source)."}
         </p>
-        {olderView || page ? <Link href={path}>Show recent messages</Link> : null}
+        {(olderView && textAvailable) || page ? <Link href={path}>Show recent messages</Link> : null}
         {!olderView && !page && count > 0 ? <Link href={`${path}?failed=1`}>Failed notifications ({count})</Link> : null}
         {!olderView && !page && nextCursor ? <Link href={olderHref(nextCursor)}>Older messages</Link> : null}
       </header>
@@ -111,7 +111,7 @@ export default async function SiteLeadsPage({ params, searchParams }: {
                     <Link href={retryHref}>Try again</Link> or
                   </>
                 ) : null}{" "}
-                <Link href={path}>show recent messages</Link>.
+                <Link href={path}>{retryHref ? "show recent messages" : "Show recent messages"}</Link>.
               </>
             ) : (
               "We can’t read messages from your website right now. Only email notification records are available."
