@@ -7,7 +7,7 @@ import type { SiteRow } from "../sites";
 import { claim, DEFAULT_DEPS, deliverHubRun, runHubEvent, STALE_QUEUED_MS, type HubDeps } from "./events";
 
 type Run = { id: string; site_id: string; event_type: string; ref: string; ability: string; attempts: number; updated_at: string };
-type SweepSite = Pick<SiteRow, "id" | "status" | "provider">;
+type SweepSite = Pick<SiteRow, "id" | "customer_id" | "status" | "provider">;
 type Item = { id?: string; data?: Record<string, unknown> };
 export type HubSweepDeps = HubDeps & {
   readPreviews?: (siteId: string) => Promise<Item[]>;
@@ -59,7 +59,7 @@ export async function sweepHubDeliveries(
     retried++;
   }
   const sites = await all<SweepSite>(database.prepare(
-    `SELECT s.id,s.status,s.provider FROM sites s LEFT JOIN hub_sweep h ON h.site_id=s.id
+    `SELECT s.id,s.customer_id,s.status,s.provider FROM sites s LEFT JOIN hub_sweep h ON h.site_id=s.id
       WHERE s.status='ready' AND s.provider='emdash'
       ORDER BY h.checked_at ASC LIMIT 5`,
   ));
@@ -71,12 +71,23 @@ export async function sweepHubDeliveries(
         const id = typeof item.id === "string" ? item.id : "";
         const receivedAt = Date.parse(String(item.data?.received_at ?? ""));
         if (!id || !Number.isFinite(receivedAt) || receivedAt < now - 24 * 60 * 60_000 || receivedAt > now - 2 * 60_000) continue;
-        const existing = await first<{ id: string }>(database.prepare(
-          `SELECT id FROM hub_runs WHERE site_id=?1 AND event_type='form.submitted' AND ref=?2 AND ability='mail.deliver'`,
+        const existing = await first<{ ack_id: string | null }>(database.prepare(
+          `SELECT ack.id AS ack_id FROM hub_runs AS owner
+            LEFT JOIN hub_runs AS ack ON ack.site_id=owner.site_id AND ack.event_type=owner.event_type
+              AND ack.ref=owner.ref AND ack.ability='mail.deliver:ack'
+            WHERE owner.site_id=?1 AND owner.event_type='form.submitted' AND owner.ref=?2 AND owner.ability='mail.deliver'`,
         ).bind(site.id, id));
         if (!existing) {
           await runHubEvent(database, { v: 1, site: site.id, submission: id }, deps);
           missing++;
+        } else if (existing.ack_id === null) {
+          // The request may have ended between the two claims. Leave existing retries to the backoff loop.
+          const key = { siteId: site.id, eventType: "form.submitted", ref: id, ability: "mail.deliver:ack" };
+          const runId = await claim(database, key, now);
+          if (runId) {
+            await deliverHubRun(database, site, key, runId, deps);
+            missing++;
+          }
         }
       }
     } catch (error) {
