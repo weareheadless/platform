@@ -66,7 +66,12 @@ beforeEach(() => {
 describe("readFeedMessages", () => {
   it("distinguishes an offline site from an empty inbox", async () => {
     seedSite("offline", "cust-a");
-    expect(await readInbox(made.database, (await readSiteById(made.database, "offline"))!)).toEqual({ messages: [], available: false });
+    expect(await readInbox(made.database, (await readSiteById(made.database, "offline"))!)).toEqual({
+      messages: [],
+      available: false,
+      // Unreadable site: no page, so no cursor into one.
+      nextCursor: null,
+    });
   });
   it("reads only the site it was given, and no other site's messages", async () => {
     seedRun("site-a", "sub-a1", "sent");
@@ -140,7 +145,7 @@ describe("readFeedMessages", () => {
     expect(messages[1]!.status).toBe("sent");
   });
 
-  it("does not call a message missing when it falls outside the 30-row window", async () => {
+  it("retains an older first-page message with no notification record at any age", async () => {
     // A full window of hub rows, all newer than this stored message.
     for (let index = 0; index < 30; index += 1) {
       seedRun("site-a", `sub-${index}`, "sent", "mail.deliver", `2026-12-07T${String(10 + Math.floor(index / 10)).padStart(2, "0")}:${String(index % 10).padStart(2, "0")}:00Z`);
@@ -151,8 +156,8 @@ describe("readFeedMessages", () => {
 
     const messages = await readFeedMessages(made.database, (await readSiteById(made.database, "site-a"))!);
 
-    expect(messages.some((message) => message.ref === "sub-ancient")).toBe(false);
-    expect(messages).toHaveLength(30);
+    expect(messages.find(message => message.ref === "sub-ancient")?.status).toBe("received");
+    expect(messages).toHaveLength(31);
   });
 
   it("still reports the hub rows when the site's words cannot be read", async () => {

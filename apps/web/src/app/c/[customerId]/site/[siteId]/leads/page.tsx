@@ -4,7 +4,14 @@ import { notFound } from "next/navigation";
 import { Icon } from "@/components/icon";
 import { requireAccess } from "@/lib/auth";
 import { db } from "@/lib/db";
-import { FAILURE_PAGE, readFailedOwnerNotifications, readInbox, type FeedMessage } from "@/lib/submissions";
+import {
+  FAILURE_PAGE,
+  isBoundedCursor,
+  readFailedOwnerNotifications,
+  readInbox,
+  readOlderInbox,
+  type FeedMessage,
+} from "@/lib/submissions";
 import { readSiteForCustomer } from "@/lib/sites";
 
 import "./leads.css";
@@ -15,6 +22,12 @@ import "./leads.css";
  * It is the same join the Today feed reads, shown in full rather than as one line: who wrote,
  * what they wrote, when it arrived, the slot they asked for, and whether the owner's
  * notification email went out. Sending does not prove receipt.
+ *
+ * The recent page reads the first 30 stored messages. When the site offers a next cursor, that
+ * opaque cursor is the only way to the page before it: the link carries it as a query value,
+ * the page accepts it under the same customer and site authorization, and the reader repeats it
+ * to the site's own list route. Older pages show the site's messages only, never a hub row that
+ * has no stored message behind it.
  */
 const when = (iso: string | null): string =>
   iso && !Number.isNaN(Date.parse(iso))
@@ -40,7 +53,7 @@ function statusText(message: FeedMessage): string {
 
 export default async function SiteLeadsPage({ params, searchParams }: {
   params: Promise<{ customerId: string; siteId: string }>;
-  searchParams: Promise<{ failed?: string }>;
+  searchParams: Promise<{ failed?: string; cursor?: string }>;
 }) {
   const { customerId, siteId } = await params;
   await requireAccess(customerId);
@@ -48,11 +61,23 @@ export default async function SiteLeadsPage({ params, searchParams }: {
   const site = await readSiteForCustomer(database, customerId, siteId);
   if (!site) notFound();
 
-  const failed = Number((await searchParams).failed);
-  const count = await readFailedOwnerNotifications(database, site);
-  const page = Number.isSafeInteger(failed) && failed > 0 ? Math.min(failed, Math.max(1, Math.ceil(count / FAILURE_PAGE))) : undefined;
-  const { messages, available: textAvailable } = await readInbox(database, site, page);
+  const query = await searchParams;
   const path = `/c/${customerId}/site/${site.id}/leads`;
+  const olderHref = (cursor: string): string => `${path}?${new URLSearchParams({ cursor }).toString()}`;
+
+  // A cursor is the only way into an older page. Anything the site's list route could not have
+  // issued is treated as an unreadable page and is never forwarded to the site.
+  const olderView = query.cursor !== undefined;
+  const cursor = olderView && isBoundedCursor(query.cursor) ? query.cursor : null;
+
+  const count = await readFailedOwnerNotifications(database, site);
+  const failed = Number(query.failed);
+  const page = !olderView && Number.isSafeInteger(failed) && failed > 0 ? Math.min(failed, Math.max(1, Math.ceil(count / FAILURE_PAGE))) : undefined;
+
+  const { messages, available: textAvailable, nextCursor } = olderView
+    ? await readOlderInbox(database, site, cursor)
+    : await readInbox(database, site, page);
+  const retryHref = olderView && cursor ? olderHref(cursor) : null;
 
   return (
     <section className="leads">
@@ -61,14 +86,37 @@ export default async function SiteLeadsPage({ params, searchParams }: {
           ← Today
         </Link>
         <h1>Leads</h1>
-        <p className="muted">{page ? "Messages with failed email notifications." : "Recent messages and booking requests (latest 30 records from each source)."}</p>
-        {page ? <Link href={path}>Show recent messages</Link> : count > 0 ? <Link href={`${path}?failed=1`}>Failed notifications ({count})</Link> : null}
+        <p className="muted">
+          {olderView
+            ? "Older messages and booking requests."
+            : page
+              ? "Messages with failed email notifications."
+              : "Recent messages and booking requests (latest 30 records from each source)."}
+        </p>
+        {olderView || page ? <Link href={path}>Show recent messages</Link> : null}
+        {!olderView && !page && count > 0 ? <Link href={`${path}?failed=1`}>Failed notifications ({count})</Link> : null}
+        {!olderView && !page && nextCursor ? <Link href={olderHref(nextCursor)}>Older messages</Link> : null}
       </header>
 
       {!textAvailable ? (
         <p className="heads-up">
           <Icon name="alert" size={18} />
-          <span>We can’t read messages from your website right now. Only email notification records are available.</span>
+          <span>
+            {olderView ? (
+              <>
+                We can’t read older messages from your website right now.
+                {retryHref ? (
+                  <>
+                    {" "}
+                    <Link href={retryHref}>Try again</Link> or
+                  </>
+                ) : null}{" "}
+                <Link href={path}>show recent messages</Link>.
+              </>
+            ) : (
+              "We can’t read messages from your website right now. Only email notification records are available."
+            )}
+          </span>
         </p>
       ) : null}
 
@@ -99,10 +147,17 @@ export default async function SiteLeadsPage({ params, searchParams }: {
           ))}
         </ol>
       ) : textAvailable ? (
-        <p className="leads-empty">{page ? "No failed notifications." : "No messages yet. Messages and booking requests will appear here."}</p>
+        <p className="leads-empty">
+          {page
+            ? "No failed notifications."
+            : olderView
+              ? "No older messages."
+              : "No messages yet. Messages and booking requests will appear here."}
+        </p>
       ) : null}
       {page && page > 1 ? <Link href={`${path}?failed=${page - 1}`}>Newer failures</Link> : null}{" "}
       {page && page * FAILURE_PAGE < count ? <Link href={`${path}?failed=${page + 1}`}>Older failures</Link> : null}
+      {olderView && nextCursor ? <Link href={olderHref(nextCursor)}>Older messages</Link> : null}
     </section>
   );
 }
