@@ -25,6 +25,7 @@ vi.mock("@/lib/db", () => ({
 }));
 vi.mock("@/lib/views", () => ({ readBindings: mocks.bindings }));
 vi.mock("@/lib/crawlseo", () => ({
+  readPlanBoard: async () => ({ board: null }), CrawlSeoHttpError: class extends Error {},
   listOpportunities: mocks.list, readBrief: mocks.brief, readAnalytics: mocks.analytics,
   platformOf: () => "Hosted website", CrawlSeoNotConfigured: class extends Error {},
 }));

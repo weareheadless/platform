@@ -54,6 +54,7 @@ vi.mock("@/components/seo-preview", () => ({ SeoPreview: () => null }));
 vi.mock("@/components/seo-board", () => ({ SeoRow: ({ row }: { row: { title: string } }) => <div>{row.title}</div> }));
 
 import { SeoPlanBoard } from "@/components/seo-plan-board";
+import { CrawlSeoHttpError } from "@/lib/crawlseo";
 import type {
   CrawlseoPlanBoardCard,
   CrawlseoPlanBoardItem,
@@ -215,6 +216,22 @@ beforeEach(() => {
 });
 
 describe("SEO plan board", () => {
+  it("shows an empty board for a project awaiting its first site", async () => {
+    state.sqlite.prepare("DELETE FROM tenant_provisioning WHERE step LIKE 'crawlseo_site:%'").run();
+    mocks.readPlanBoard.mockRejectedValueOnce(new CrawlSeoHttpError(404, "/internal/path"));
+    const html = await renderPage(fixtureBoard());
+    expect(mocks.readPlanBoard).toHaveBeenCalledWith("platform:fixture-account");
+    expect(html).toContain("No CrawlSEO site is connected");
+    expect(html).not.toContain("Try again");
+    expect(html).not.toContain("/internal/path");
+  });
+
+  it.each([404, 503])("keeps registered site errors visible without exposing internal paths (%i)", async status => {
+    mocks.readPlanBoard.mockRejectedValueOnce(new CrawlSeoHttpError(status, "/internal/path"));
+    const html = await renderPage(fixtureBoard());
+    expect(html).toContain("load your plan board");
+    expect(html).not.toContain("/internal/path");
+  });
   it("renders CrawlSEO's board in its order and plain words, with accept and dismiss actions", () => {
     const board = fixtureBoard();
     const html = renderToStaticMarkup(<SeoPlanBoard customerId="fixture-account" board={board} />);

@@ -5,7 +5,6 @@ import { requireAccess } from "@/lib/auth";
 import { db } from "@/lib/db";
 import {
   CrawlSeoHttpError,
-  CrawlSeoNotConfigured,
   listOpportunities,
   readBrief,
   readPlanBoard,
@@ -120,12 +119,13 @@ export default async function SeoPage({
   // own order and wording; this page renders the answer and sends decisions back.
   const siteRef = refs.site(siteRows.results?.[0]?.id ?? null);
   let board: CrawlseoPlanBoard | null = null;
-  let planError: string | null = null;
+  let planError = false;
   if (siteRef) {
     try {
       board = (await readPlanBoard(siteRef)).board;
     } catch (error) {
-      planError = error instanceof CrawlSeoNotConfigured ? "not configured" : error instanceof Error ? error.message : String(error);
+      // A project can exist before its first site. A missing registered site still needs attention.
+      planError = !(siteRef === projectId && !siteRows.results?.length && error instanceof CrawlSeoHttpError && error.status === 404);
     }
   }
   const planNotice =
@@ -138,8 +138,7 @@ export default async function SeoPage({
     <section className="seo-plan" aria-labelledby="seo-plan-heading">
       <h2 id="seo-plan-heading">Board</h2>
       <p className="heads-up">
-        We couldn&apos;t load your plan board just now. Try again in a minute.{" "}
-        <span className="muted">({planError})</span>
+        We couldn&apos;t load your plan board just now. Try again in a minute.
       </p>
     </section>
   ) : board ? (
@@ -173,8 +172,7 @@ export default async function SeoPage({
           </p>
         ) : (
           <p className="heads-up">
-            We couldn&apos;t load your search data just now. Try again in a minute.{" "}
-            <span className="muted">({error instanceof CrawlSeoNotConfigured ? "not configured" : String(error)})</span>
+            We couldn&apos;t load your search data just now. Try again in a minute.
           </p>
         )}
       </>
