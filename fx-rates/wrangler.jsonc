@@ -1,0 +1,23 @@
+{
+	"name": "fx-rates",
+	"main": "./src/index.mjs",
+	"compatibility_date": "2026-12-01",
+	"routes": [{ "pattern": "fx.weareheadless.com", "custom_domain": true }],
+	// Keep the existing development endpoint for development callers only.
+	"workers_dev": true,
+	"preview_urls": true,
+	"triggers": { "crons": ["0 7 * * *"] },
+	"kv_namespaces": [{ "binding": "FX", "id": "c7b5224509fd41d7b86a89031115a570" }],
+	"secrets_store_secrets": [
+		{
+			"binding": "EXCHANGE_RATE_API_KEY",
+			"store_id": "ba88b39e3bf346f0b2c4ebd4155a195d",
+			"secret_name": "exchange_rate_api_key"
+		},
+		{
+			"binding": "REFRESH_TOKEN",
+			"store_id": "ba88b39e3bf346f0b2c4ebd4155a195d",
+			"secret_name": "fx_rates_refresh_token"
+		}
+	]
+}
