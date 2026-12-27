@@ -33,7 +33,7 @@ vi.mock("@/components/webmaster-chat", () => ({
   isWorking: () => false,
   WebmasterChat: () => <div className="chat-stub" />,
 }));
-vi.mock("@/components/plan-note", () => ({ planPrice: async () => null }));
+vi.mock("@/components/plan-note", () => ({ planPrice: vi.fn(async () => null) }));
 vi.mock("@/components/workspace-starting", () => ({
   WorkspaceStarting: ({ phase }: { phase: string }) =>
     React.createElement("div", { "data-workspace-starting": phase }),
@@ -200,6 +200,14 @@ beforeEach(() => {
   state.failReviewHost = false;
   state.workingHosts = 0;
 });
+
+it("quotes the Stripe price per site and directs owners to checkout when unavailable", async () => {
+  world();
+  const { planPrice } = await import("@/components/plan-note");
+  vi.mocked(planPrice).mockResolvedValueOnce("$49 USD a month").mockRejectedValueOnce(new Error("unavailable"));
+  expect(await render("site-h")).toContain("$49 USD a month per site");
+  expect(await render("site-h")).toContain("review the price for this site at checkout");
+}, 20_000);
 
 afterEach(() => {
   vi.restoreAllMocks();

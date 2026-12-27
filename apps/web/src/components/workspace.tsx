@@ -1028,13 +1028,14 @@ export async function Workspace({
         <section className="workspaceSurfaceSection">
           <h3>Your site stays online</h3>
           <p>
-            Your site is online at its weareheadless address, and you can change
-            it as much as you like.
+            Your site is online at its weareheadless address. You can keep
+            editing it here.
           </p>
           <p className="muted">
-            A plan is only needed to use your own domain
-            {price ? ` (${price})` : ""}. The checkout shows the actual plan and
-            billing terms before you confirm.
+            {price
+              ? `To use your own domain, the plan costs ${price} per site.`
+              : "To use your own domain, review the price for this site at checkout."}
+            {" "}You can check the billing terms before you confirm.
           </p>
           <ActionButton
             action={subscribeAction.bind(null, customerId, site.id)}

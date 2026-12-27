@@ -40,7 +40,7 @@ export async function PlanNote({ customerId, siteId, subscription, notice }: { c
     <section className="panel plan-note">
       {notice === "cancelled" ? <p>No payment was taken. Your site and your changes are still here.</p> : null}
       <p>
-        Your site is online and free to change. To use your own domain, start your plan{price ? `: ${price}` : ""}. Cancel any time.
+        Your site is online. {price ? `The plan for your own domain costs ${price} per site.` : "Review the price for this site at checkout before you confirm."} Cancel any time.
       </p>
       <ActionButton action={subscribeAction.bind(null, customerId, siteId)} label="Start my plan" busy="Opening…" />
     </section>
