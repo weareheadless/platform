@@ -103,26 +103,65 @@ export function canReadSubmissions(site: SiteRow): boolean {
   return site.status === "ready" && site.provider === "emdash";
 }
 
+/** The site's own list page size. Older access asks for the same bound, never more. */
+const SUBMISSION_LIMIT = 30;
+
+/**
+ * How long an engine cursor may be. It is opaque: the page never decodes it, opens a path from it
+ * or repeats it anywhere but the submissions list's own `cursor` parameter, so this bound and a
+ * printable-ASCII check are all the validation it gets.
+ */
+const CURSOR_MAX = 512;
+
+/** Whether a query value is a cursor the list route could have issued. */
+export function isBoundedCursor(value: unknown): value is string {
+  return typeof value === "string" && value.length > 0 && value.length <= CURSOR_MAX && /^[\x21-\x7e]+$/.test(value);
+}
+
+type SubmissionPage = {
+  previews: Map<string, SubmissionPreview>;
+  /** The ids in the order the site returned them; `nextCursor` continues from the last one. */
+  refs: string[];
+  nextCursor: string | null;
+};
+
+/**
+ * One page of the site's stored messages. The provider's list route is the only caller of the
+ * cursor, and it is asked for exactly the page size the recent view already uses.
+ */
+async function readSubmissionPage(site: SiteRow, cursor?: string): Promise<SubmissionPage | null> {
+  if (!canReadSubmissions(site)) return null;
+  try {
+    const key = JSON.parse(await requireSetting("SITE_SIGNING_JWK")) as SigningJwk;
+    const query = new URLSearchParams({ limit: String(SUBMISSION_LIMIT) });
+    if (cursor !== undefined) query.set("cursor", cursor);
+    const page = await siteApi<{ items?: unknown[]; nextCursor?: unknown }>(site.id, key, `/_emdash/api/content/submissions?${query.toString()}`);
+    if (!Array.isArray(page.items)) return null;
+    const previews = new Map<string, SubmissionPreview>();
+    const refs: string[] = [];
+    for (const item of page.items) {
+      const parsed = parseSubmission(item);
+      if (!parsed || previews.has(parsed.id)) continue;
+      previews.set(parsed.id, parsed.preview);
+      refs.push(parsed.id);
+    }
+    return { previews, refs, nextCursor: isBoundedCursor(page.nextCursor) ? page.nextCursor : null };
+  } catch {
+    return null;
+  }
+}
+
 /** A failed read must be distinguishable from a genuinely empty inbox. */
-async function readSubmissionPreviews(site: SiteRow, failures?: HubRun[]) {
+async function readSubmissionPreviews(site: SiteRow, failures: HubRun[]) {
   const found = new Map<string, SubmissionPreview>();
   if (!canReadSubmissions(site)) return null;
   try {
     const key = JSON.parse(await requireSetting("SITE_SIGNING_JWK")) as SigningJwk;
-    if (failures) {
-      await Promise.all(failures.map(async ({ ref }) => {
-        const result = await siteApi<{ item?: unknown }>(site.id, key, `/_emdash/api/content/submissions/${encodeURIComponent(ref)}`).catch(() => null);
-        const parsed = parseSubmission(result?.item);
-        if (parsed?.id === ref) found.set(ref, parsed.preview);
-      }));
-      return found;
-    }
-    const page = await siteApi<{ items?: unknown[] }>(site.id, key, "/_emdash/api/content/submissions?limit=30");
-    if (!Array.isArray(page.items)) return null;
-    for (const item of page.items) {
-      const parsed = parseSubmission(item);
-      if (parsed) found.set(parsed.id, parsed.preview);
-    }
+    await Promise.all(failures.map(async ({ ref }) => {
+      const result = await siteApi<{ item?: unknown }>(site.id, key, `/_emdash/api/content/submissions/${encodeURIComponent(ref)}`).catch(() => null);
+      const parsed = parseSubmission(result?.item);
+      if (parsed?.id === ref) found.set(ref, parsed.preview);
+    }));
   } catch {
     return null;
   }
@@ -135,6 +174,28 @@ async function readSubmissionPreviews(site: SiteRow, failures?: HubRun[]) {
  * be older than the window, not absent.
  */
 const HUB_WINDOW = 30;
+
+/**
+ * The owner-notification status of exactly the named refs, at any age.
+ *
+ * Older pages get their rows from the site, and each returned ref is checked on its own rather
+ * than against a time window: a ref with no row here has no row at all, so "received without a
+ * notification" is a fact about that submission, not an inference from its age. Only the owner's
+ * delivery counts; the visitor's acknowledgement is a different ability.
+ */
+async function readHubStatuses(database: D1Database, site: SiteRow, refs: string[]): Promise<Map<string, HubRun["status"]>> {
+  if (!refs.length) return new Map();
+  const rows = await all<{ ref: string; status: HubRun["status"] }>(
+    database
+      .prepare(
+        `SELECT ref, status FROM hub_runs
+          WHERE site_id = ?1 AND ability = 'mail.deliver'
+            AND ref IN (SELECT value FROM json_each(?2))`,
+      )
+      .bind(site.id, JSON.stringify(refs)),
+  );
+  return new Map(rows.map((row) => [row.ref, row.status]));
+}
 
 /** One row per message, hub status and site text joined on the submission id. */
 export async function readFeedMessages(database: D1Database, site: SiteRow): Promise<FeedMessage[]> {
@@ -156,8 +217,12 @@ export async function readInbox(database: D1Database, site: SiteRow, failurePage
       )
       .bind(site.id, ...(failedOnly ? [(failurePage - 1) * FAILURE_PAGE] : [])),
   );
-  const stored = await readSubmissionPreviews(site, failedOnly ? hubRows : undefined);
+  const firstPage = failedOnly ? null : await readSubmissionPage(site);
+  const stored = failedOnly ? await readSubmissionPreviews(site, hubRows) : firstPage?.previews ?? null;
   const previews = stored ?? new Map<string, SubmissionPreview>();
+  // The site's returned refs are checked by id, so a row whose hub row is older than the feed's
+  // newest 30 still reports its real status instead of looking unnotified.
+  const statuses = stored ? await readHubStatuses(database, site, [...stored.keys()]) : new Map<string, HubRun["status"]>();
   const seen = new Set<string>();
   const messages: FeedMessage[] = [];
   // A full window means older rows exist; only arrivals at or after its oldest row are provably
@@ -191,7 +256,7 @@ export async function readInbox(database: D1Database, site: SiteRow, failurePage
       const arrived = preview.at ? Date.parse(preview.at) : NaN;
       if (Number.isNaN(arrived) || arrived <= windowStart) continue;
     }
-    messages.push({ ref, ...preview, status: "received", error: null, preview: true });
+    messages.push({ ref, ...preview, status: statuses.get(ref) ?? "received", error: null, preview: true });
   }
 
   // Newest first; a message whose time was never recorded sorts last rather than breaking the
@@ -201,7 +266,30 @@ export async function readInbox(database: D1Database, site: SiteRow, failurePage
     return Number.isNaN(parsed) ? -Infinity : parsed;
   };
   messages.sort((a, b) => arrival(b) - arrival(a));
-  return { messages, available: stored !== null };
+  return { messages, available: stored !== null, nextCursor: firstPage?.nextCursor ?? null };
+}
+
+/**
+ * A further page of the site's stored messages, reached only through the list's own cursor.
+ *
+ * The rows are the site's: a hub row with no stored message is not shown here, because an older
+ * page is a look further back through the inbox, not a second copy of the failure list. Each
+ * returned ref gets its owner-notification status from its own hub row, looked up by id at any
+ * age; a missing row therefore means no notification was ever recorded for that message.
+ */
+export async function readOlderInbox(database: D1Database, site: SiteRow, cursor: unknown) {
+  if (!isBoundedCursor(cursor)) return { messages: [] as FeedMessage[], available: false, nextCursor: null };
+  const page = await readSubmissionPage(site, cursor);
+  if (!page) return { messages: [] as FeedMessage[], available: false, nextCursor: null };
+  const statuses = await readHubStatuses(database, site, page.refs);
+  const messages: FeedMessage[] = page.refs.map((ref) => ({
+    ref,
+    ...page.previews.get(ref)!,
+    status: statuses.get(ref) ?? "received",
+    error: null,
+    preview: true,
+  }));
+  return { messages, available: true, nextCursor: page.nextCursor };
 }
 
 /**

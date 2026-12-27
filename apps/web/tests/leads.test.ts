@@ -66,7 +66,12 @@ beforeEach(() => {
 describe("readFeedMessages", () => {
   it("distinguishes an offline site from an empty inbox", async () => {
     seedSite("offline", "cust-a");
-    expect(await readInbox(made.database, (await readSiteById(made.database, "offline"))!)).toEqual({ messages: [], available: false });
+    expect(await readInbox(made.database, (await readSiteById(made.database, "offline"))!)).toEqual({
+      messages: [],
+      available: false,
+      // Unreadable site: no page, so no cursor into one.
+      nextCursor: null,
+    });
   });
   it("reads only the site it was given, and no other site's messages", async () => {
     seedRun("site-a", "sub-a1", "sent");
