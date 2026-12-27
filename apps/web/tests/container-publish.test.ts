@@ -218,8 +218,8 @@ describe("publishing a Wix workspace change in the tenant container (async)", ()
     expect(body.grant.dryRun).toBe(false);
     expect(body.grant.id).toMatch(/[0-9a-f-]{36}/);
     const expiresMs = Date.parse(body.grant.expiresAt);
-    expect(expiresMs - before).toBeLessThanOrEqual(10 * 60_000 + 50);
-    expect(expiresMs - before).toBeGreaterThan(9 * 60_000);
+    expect(expiresMs).toBeLessThanOrEqual(Date.now() + 10 * 60_000);
+    expect(expiresMs).toBeGreaterThanOrEqual(before + 10 * 60_000);
 
     const runningGrant = await readPublishGrant(fixture.database, body.grant.id);
     expect(runningGrant).toMatchObject({

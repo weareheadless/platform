@@ -915,5 +915,7 @@ describe("content-job atomic admission (test-local SQL)", () => {
     } finally {
       await mf.dispose();
     }
-  });
+  // Local Miniflare D1 replays whole migrated and seeded fixture tables; under a loaded CI
+  // host this has taken 5 s, so only this end-to-end case gets a 30 s allowance.
+  }, 30_000);
 });

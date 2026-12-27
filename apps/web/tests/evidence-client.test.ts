@@ -56,11 +56,15 @@ async function stubFor(
   return stub;
 }
 
-function clientFor(stub: Stub, options: { owner?: OwnerContentContext; timeoutMs?: number } = {}): HttpEvidenceProviderClient {
+function clientFor(
+  stub: Stub,
+  options: { owner?: OwnerContentContext; timeoutMs?: number; fetch?: typeof fetch } = {},
+): HttpEvidenceProviderClient {
   return new HttpEvidenceProviderClient({
     settings: async () => ({ baseUrl: stub.url, token: "provider-token" }),
     ownerContext: async () => ({ state: "ok", context: options.owner ?? OWNER }),
     timeoutMs: options.timeoutMs ?? 1000,
+    ...(options.fetch ? { fetch: options.fetch } : {}),
   });
 }
 
@@ -484,12 +488,31 @@ describe("transient evidence provider failures", () => {
   });
 
   it("names the timed-out call and includes elapsed milliseconds", async () => {
-    const stub = await stubFor(() => ({ status: 201, json: { id: "m1", hash: HASH }, delayMs: 100 }),
-      { status: 200, json: { schemaVersion: "research-runs/1", items: [] } });
-    const result = await clientFor(stub, { timeoutMs: 30 }).compose(composeInput());
+    // Deterministic transport, no wall clock: the double answers the two finished-research
+    // list reads and rejects the compose POST with the same `TimeoutError` the client's
+    // abort signal produces. A loaded machine can therefore only ever fail the POST call.
+    const calls: { method: string; path: string }[] = [];
+    const timedOutPost: typeof fetch = async (input, init) => {
+      const request = input instanceof Request ? input : null;
+      const url = new URL(request ? request.url : String(input));
+      const method = init?.method ?? request?.method ?? "GET";
+      calls.push({ method, path: url.pathname });
+      if (method === "POST") throw new DOMException("The operation timed out.", "TimeoutError");
+      return new Response(JSON.stringify({ schemaVersion: "research-runs/1", items: [] }), {
+        status: 200,
+        headers: { "content-type": "application/json" },
+      });
+    };
+    const stub = await stubFor(() => ({ status: 201, json: { id: "m1", hash: HASH } }));
+    const result = await clientFor(stub, { fetch: timedOutPost }).compose(composeInput());
     expect(result).toMatchObject({ state: "failed", code: "evidence_timeout" });
     if (result.state !== "failed") throw new Error("expected timeout failure");
     expect(result.detail).toMatch(/composing the evidence set, \d+ ms/);
+    expect(calls).toEqual([
+      { method: "GET", path: "/v1/research-runs" },
+      { method: "GET", path: "/v1/research-runs" },
+      { method: "POST", path: "/v1/manifests" },
+    ]);
   });
 
   it.each([[400, "provider_bad_request"], [401, "provider_auth"], [409, "evidence_provider_failed"]] as const)(
