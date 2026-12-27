@@ -55,7 +55,7 @@ themselves; `npm run docs:extract` rewrites it and `npm run docs:check` fails wh
 | `POST` | `/api/ops/site-indexable` | [`apps/web/src/app/api/ops/site-indexable/route.ts:10`](../../../apps/web/src/app/api/ops/site-indexable/route.ts#L10) |
 | `POST` | `/api/ops/site-publish` | [`apps/web/src/app/api/ops/site-publish/route.ts:42`](../../../apps/web/src/app/api/ops/site-publish/route.ts#L42) |
 | `POST` | `/api/ops/site-register-worker` | [`apps/web/src/app/api/ops/site-register-worker/route.ts:116`](../../../apps/web/src/app/api/ops/site-register-worker/route.ts#L116) |
-| `POST` | `/api/ops/site-token-check` | [`apps/web/src/app/api/ops/site-token-check/route.ts:15`](../../../apps/web/src/app/api/ops/site-token-check/route.ts#L15) |
+| `POST` | `/api/ops/site-token-check` | [`apps/web/src/app/api/ops/site-token-check/route.ts:16`](../../../apps/web/src/app/api/ops/site-token-check/route.ts#L16) |
 | `POST` | `/api/ops/site-workspace` | [`apps/web/src/app/api/ops/site-workspace/route.ts:35`](../../../apps/web/src/app/api/ops/site-workspace/route.ts#L35) |
 | `POST` | `/api/ops/stage-review` | [`apps/web/src/app/api/ops/stage-review/route.ts:91`](../../../apps/web/src/app/api/ops/stage-review/route.ts#L91) |
 | `GET,POST,DELETE` | `/api/ops/tenant-provision` | [`apps/web/src/app/api/ops/tenant-provision/route.ts:76`](../../../apps/web/src/app/api/ops/tenant-provision/route.ts#L76) |

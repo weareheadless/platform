@@ -14,7 +14,13 @@ export async function mcp(siteUrl: string, token: string, method: string, params
     headers: { authorization: `Bearer ${token}`, "content-type": "application/json", accept: "application/json, text/event-stream" },
     body: JSON.stringify({ jsonrpc: "2.0", id: crypto.randomUUID(), method, params }),
     signal: AbortSignal.timeout(SITE_CALL_MS),
+    // A redirect is a site answering somewhere else, not a site answering: the credential
+    // must not be sent to whatever the redirect names. Followed manually, it fails below.
+    redirect: "manual",
   });
+  // A non-2xx answer is not a JSON-RPC result even if it carries one: report the status only,
+  // never the body, because a failure page can echo the request's headers.
+  if (!response.ok) throw new Error(`MCP ${method} → ${response.status}`);
   const raw = await response.text();
   const line = raw.split("\n").find((l) => l.startsWith("data:"));
   const message = JSON.parse(line ? line.slice(5) : raw) as { result?: any; error?: { message: string } };

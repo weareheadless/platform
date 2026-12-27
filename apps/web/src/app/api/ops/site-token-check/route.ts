@@ -4,8 +4,9 @@ import { db, first } from "@/lib/db";
 import { requireSetting } from "@/lib/env";
 import { openSecretValue } from "@/lib/sealed-secrets";
 import { mcp } from "@/lib/site-mcp";
+import { assertManagedTokenIdentity, TokenIdentityError } from "@/lib/site-token-identity";
 
-type TokenInfo = { name: string; prefix: string; createdAt: string };
+type TokenInfo = { id: string; name: string; prefix: string; createdAt: string };
 
 function reply(body: object, status = 200) {
   return Response.json(body, { status, headers: { "cache-control": "no-store" } });
@@ -42,6 +43,16 @@ export async function POST(request: Request) {
     const dates = managed.map(item => new Date(item.createdAt).toISOString()).sort();
     if (matches.length !== 1 || !managed.includes(matches[0]!)) {
       return reply({ error: "ambiguous_or_unmanaged", issued: dates }, 409);
+    }
+    // A prefix is four characters of the token; only the site's own row proves which token it is.
+    step = "identity";
+    try {
+      await assertManagedTokenIdentity(siteId, token, matches[0]!.id);
+    } catch (error) {
+      if (error instanceof TokenIdentityError && error.code !== "lookup_failed") {
+        return reply({ error: "ambiguous_or_unmanaged", issued: dates }, 409);
+      }
+      throw error;
     }
     step = "mcp";
     const result = await mcp(url, token, "tools/list", {});
