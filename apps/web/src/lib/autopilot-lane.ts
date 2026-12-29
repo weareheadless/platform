@@ -135,7 +135,7 @@ export async function runFor(customerId: string, opportunityId: string | undefin
 
   let list;
   try {
-    list = await listOpportunities(projectId, { status: "detected", limit: 40 });
+    list = await listOpportunities(projectId, { siteId: refs.site(null), status: "detected", limit: 40 });
   } catch (error) {
     return { state: "error", customerId, error: `CrawlSEO: ${error instanceof Error ? error.message : String(error)}` };
   }
@@ -188,7 +188,7 @@ export async function runFor(customerId: string, opportunityId: string | undefin
     if (!chosen) break;
     taken.add(chosen.id);
 
-    const brief = await readBrief(projectId, chosen.id).catch(() => null);
+    const brief = await readBrief(projectId, chosen.id, refs.site(null)).catch(() => null);
     if (!brief) {
       decisions.push({ state: "error", customerId, opportunityId: chosen.id, error: "the brief could not be read" });
       continue;

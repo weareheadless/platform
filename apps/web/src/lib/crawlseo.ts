@@ -267,9 +267,10 @@ export async function crawlseoServiceGet<T>(path: string, token: string): Promis
 
 export async function listOpportunities(
   projectId: string,
-  filter: { cursor?: string; limit?: number; status?: string; type?: string; ready?: boolean; open?: boolean } = {},
+  filter: { siteId?: string | null; cursor?: string; limit?: number; status?: string; type?: string; ready?: boolean; open?: boolean } = {},
 ): Promise<OpportunityList> {
   const query = new URLSearchParams();
+  if (filter.siteId) query.set("siteId", filter.siteId);
   if (filter.status) query.set("status", filter.status);
   if (filter.type) query.set("type", filter.type);
   if (filter.ready) query.set("ready", "1");
@@ -282,8 +283,9 @@ export async function listOpportunities(
   return cached(`crawlseo:${path}`, 60, () => get<OpportunityList>(path), STALE_BOARD);
 }
 
-export async function readBrief(projectId: string, opportunityId: string): Promise<WorkBrief> {
-  const path = `/api/internal/platform/projects/${encodeURIComponent(projectId)}/opportunities/${encodeURIComponent(opportunityId)}/brief`;
+export async function readBrief(projectId: string, opportunityId: string, siteId?: string | null): Promise<WorkBrief> {
+  const query = siteId ? `?siteId=${encodeURIComponent(siteId)}` : "";
+  const path = `/api/internal/platform/projects/${encodeURIComponent(projectId)}/opportunities/${encodeURIComponent(opportunityId)}/brief${query}`;
   // A brief is read once per decision on the feed and again on its own page; it changes when
   // the recommendation is rewritten, which is not within a minute.
   return cached(`crawlseo:${path}`, 60, () => get<WorkBrief>(path), STALE_BRIEF);
@@ -409,6 +411,26 @@ export type CrawlseoPlanBoardCard = {
 };
 
 export type CrawlseoPlanBoard = {
+  reviewStatus?: "valid" | "unavailable" | "incomplete" | "failed";
+  review?: {
+    reviewId: string | null;
+    cutoff: string | null;
+    legacy: boolean;
+    diagnosis: { happened: string; cause: string } | null;
+    lastMonthVerdict?: string | null;
+    notNow?: Array<{ idea: string; reason: string }>;
+    initiatives: Array<{
+      id: string; title: string; outcome: string; priority: string; doneWhen: string;
+      successMeasure: string; reviewDate: string; legacy: boolean;
+      decision: "accepted" | "pending" | "parked" | "rejected"; decisionReason: string | null;
+      interventions: Array<{
+        targetPage: string; disposition: "implement" | "investigate" | "monitor";
+        change: string | null; question: string | null; opportunityId: string | null;
+        rationale: { statement: string } | null;
+        missingFacts: string[]; measure: string;
+      }>;
+    }>;
+  } | null;
   reason: string | null;
   reasonCode: string | null;
   cards: CrawlseoPlanBoardCard[];

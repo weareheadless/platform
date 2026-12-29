@@ -31,7 +31,7 @@ export default async function IdeaPage({
   searchParams,
 }: {
   params: Promise<{ customerId: string; opportunityId: string }>;
-  searchParams: Promise<{ kind?: string; evidence?: string; write?: string; code?: string }>;
+  searchParams: Promise<{ kind?: string; evidence?: string; write?: string; code?: string; siteId?: string }>;
 }) {
   const { customerId, opportunityId } = await params;
   await requireAccess(customerId);
@@ -43,8 +43,11 @@ export default async function IdeaPage({
 
   const database = await db();
   const bindings = await readBindings(database, customerId);
-  const projectId = (await readCrawlseoRefs(database, customerId)).project ?? undefined;
+  const refs = await readCrawlseoRefs(database, customerId);
+  const projectId = refs.project ?? undefined;
+  const siteRef = refs.site(from.siteId ?? null);
   if (!projectId) notFound();
+  if (!siteRef) notFound();
   const back = (
     <p className="rec-back">
       <Link href={`/c/${customerId}/seo`}>← SEO recommendations</Link>
@@ -53,7 +56,7 @@ export default async function IdeaPage({
 
   let brief;
   try {
-    brief = await readBrief(projectId, opportunityId);
+    brief = await readBrief(projectId, opportunityId, siteRef);
   } catch (error) {
     return (
       <>
@@ -92,7 +95,7 @@ export default async function IdeaPage({
   const position = positioned > 0 ? Math.round((weighted / positioned) * 10) / 10 : null;
 
   const sendable = Boolean(site && site.status === "ready" && brief.action && brief.successMeasure);
-  const send = sendable ? implementIdeaAction.bind(null, customerId, opportunityId) : null;
+  const send = sendable ? implementIdeaAction.bind(null, customerId, opportunityId, from.siteId) : null;
 
   const whyNow = searches.length
     ? `Seen ${impressions.toLocaleString("en-GB")} times in Google${position != null ? `, usually around #${Math.round(position)}` : ""}${
@@ -147,7 +150,7 @@ export default async function IdeaPage({
                 Copy instructions
               </a>
               <ActionButton
-                action={writeArticleAction.bind(null, customerId, opportunityId)}
+                action={writeArticleAction.bind(null, customerId, opportunityId, from.siteId)}
                 label="Write the article"
                 busy="Writing the article…"
                 variant="quiet"

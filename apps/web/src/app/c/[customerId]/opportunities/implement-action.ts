@@ -85,15 +85,17 @@ async function record(input: {
  * the owner would have typed. A refusal ends here: the site is never touched. A hold asks the
  * owner the one thing the idea needs and waits for the answer.
  */
-export async function implementIdeaAction(customerId: string, opportunityId: string): Promise<void> {
+export async function implementIdeaAction(customerId: string, opportunityId: string, localSiteId?: string): Promise<void> {
   const session = await requireAccess(customerId);
   const database = await db();
   const refs = await readCrawlseoRefs(database, customerId);
   const projectId = refs.project ?? undefined;
-  const contextSiteId = refs.site(null) ?? undefined;
+  const contextSiteId = refs.site(localSiteId ?? null) ?? undefined;
   if (!projectId) redirect(`/c/${customerId}/opportunities?notice=no-project`);
 
-  const brief = await readBrief(projectId, opportunityId).catch(() => null);
+  const siteRef = refs.site(localSiteId ?? null);
+  if (!siteRef) redirect(`${ideaPath(customerId, opportunityId)}?notice=no-site`);
+  const brief = await readBrief(projectId, opportunityId, siteRef).catch(() => null);
   if (!brief) redirect(`${ideaPath(customerId, opportunityId)}?notice=no-brief`);
 
   // The site that serves the page the idea is about, not simply the newest one. When no site
@@ -114,6 +116,7 @@ export async function implementIdeaAction(customerId: string, opportunityId: str
     revalidatePath(ideaPath(customerId, opportunityId));
     return redirect(`${ideaPath(customerId, opportunityId)}?notice=no-site`);
   }
+  if (refs.site(site.id) !== siteRef) redirect(`${ideaPath(customerId, opportunityId)}?notice=no-site`);
   if (site.status !== "ready") redirect(`${ideaPath(customerId, opportunityId)}?notice=no-site`);
   // An idea without a change and a measure is not a decision yet; sending it to the webmaster
   // would be sending it our own guess at what the engine meant.

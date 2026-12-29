@@ -100,7 +100,7 @@ export async function reportSettledWork(input: {
     const refs = await readCrawlseoRefs(input.database, input.customerId);
     const projectId = refs.project;
     const siteId = refs.site(input.site.id);
-    if (!projectId) return { reported: false, reason: "not-connected" };
+    if (!projectId || !siteId) return { reported: false, reason: "not-connected" };
 
     const run = await opportunityOfRun(input.database, input.runId);
     if (!run) return { reported: false, reason: "missing-run" };
@@ -110,7 +110,7 @@ export async function reportSettledWork(input: {
     const note = (input.reason?.trim() || input.instruction.trim() || input.title?.trim() || input.state).slice(0, 2000);
 
     const result = await reportOpportunityWork(projectId, run.opportunity_id, {
-      ...(siteId ? { siteId } : {}),
+      siteId,
       executorId: PLATFORM_EXECUTOR_ID,
       workKind,
       status,

@@ -64,7 +64,7 @@ export async function loadFeed(
   let crawlseoError: string | null = null;
   if (projectId) {
     try {
-      const list = await listOpportunities(projectId, { limit: 40, status: "detected" });
+      const list = await listOpportunities(projectId, { siteId: researchSiteId, limit: 40, status: "detected" });
       opportunities = list.items.filter((row) => row.decisionReady);
       counts = list.counts ?? null;
     } catch (error) {
@@ -77,7 +77,7 @@ export async function loadFeed(
   // MAX_BRIEFS are read; every decision still appears, just without its numbers.
   const budget = Math.max(0, options.briefs ?? TODAY_BRIEFS);
   const withBrief = opportunities.slice(0, budget);
-  const settled = await Promise.allSettled(withBrief.map(async (opportunity): Promise<OpportunityBrief> => ({ opportunity, brief: await readBrief(projectId!, opportunity.id) })));
+  const settled = await Promise.allSettled(withBrief.map(async (opportunity): Promise<OpportunityBrief> => ({ opportunity, brief: await readBrief(projectId!, opportunity.id, researchSiteId) })));
   const briefs = settled
     .filter((result): result is PromiseFulfilledResult<OpportunityBrief> => result.status === "fulfilled")
     .map((result) => result.value);

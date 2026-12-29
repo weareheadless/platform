@@ -162,9 +162,10 @@ export function briefingText(facts: BriefingFacts): string {
 /** Read the briefing for one turn. Never throws: a missing block is said, not hidden. */
 export async function readBriefing(database: D1Database, customerId: string): Promise<string> {
   const missing: string[] = [];
-  const projectId = await readCrawlseoRefs(database, customerId)
-    .then((refs) => refs.project)
+  const refs = await readCrawlseoRefs(database, customerId)
     .catch(() => null);
+  const projectId = refs?.project;
+  const siteId = refs?.site(null);
 
   let seo: SeoBrief | null = null;
   let traffic: TrafficBrief | null = null;
@@ -174,7 +175,7 @@ export async function readBriefing(database: D1Database, customerId: string): Pr
     const start = new Date(end);
     start.setUTCDate(start.getUTCDate() - 27);
     const [board, analytics] = await Promise.allSettled([
-      within(listOpportunities(projectId, { open: true, limit: 25 })),
+      within(listOpportunities(projectId, { siteId, open: true, limit: 25 })),
       within(
         readAnalytics(projectId, {
           startDate: start.toISOString().slice(0, 10),

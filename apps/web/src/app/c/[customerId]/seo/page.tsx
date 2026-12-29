@@ -54,10 +54,11 @@ function filtersFor(view: ViewId, kind: string | undefined, cursor: string | und
   };
 }
 
-function detailHref(customerId: string, row: OpportunityRow): string {
+function detailHref(customerId: string, row: OpportunityRow, localSiteId: string | null): string {
   const carried = new URLSearchParams();
   if (row.type) carried.set("kind", row.type);
   if (row.evidenceClass) carried.set("evidence", row.evidenceClass);
+  if (localSiteId) carried.set("siteId", localSiteId);
   const search = carried.toString();
   return `/c/${customerId}/opportunities/${row.id}${search ? `?${search}` : ""}`;
 }
@@ -142,7 +143,7 @@ export default async function SeoPage({
       </p>
     </section>
   ) : board ? (
-    <SeoPlanBoard customerId={customerId} board={board} notice={planNotice} />
+    <SeoPlanBoard customerId={customerId} localSiteId={siteRows.results?.[0]?.id} board={board} notice={planNotice} />
   ) : (
     <section className="seo-plan" aria-labelledby="seo-plan-heading">
       <h2 id="seo-plan-heading">Board</h2>
@@ -156,7 +157,7 @@ export default async function SeoPage({
 
   let list: OpportunityList;
   try {
-    list = await listOpportunities(projectId, filtersFor(view, kind, query.cursor));
+    list = await listOpportunities(projectId, { ...filtersFor(view, kind, query.cursor), siteId: siteRef });
   } catch (error) {
     const refused = error instanceof CrawlSeoHttpError && error.refused;
     return (
@@ -198,7 +199,8 @@ export default async function SeoPage({
       : view === "ready" && !counts
         ? list.items.filter((item) => item.decisionReady)
         : list.items;
-  const items = sortOpportunities(matched, sort);
+  // The API already applied the monthly review's order before pagination.
+  const items = sort === "priority" ? matched : sortOpportunities(matched, sort);
 
   const base = `/c/${customerId}/seo`;
   const href = (next: { view?: ViewId; kind?: string | null; cursor?: string; focus?: string | null; sort?: SeoSort }) => {
@@ -221,7 +223,7 @@ export default async function SeoPage({
   let briefFailed = false;
   if (focused) {
     try {
-      brief = await readBrief(projectId, focused.id);
+      brief = await readBrief(projectId, focused.id, siteRef);
     } catch {
       briefFailed = true;
     }
@@ -307,7 +309,7 @@ export default async function SeoPage({
                   row={item}
                   focused={focused?.id === item.id}
                   focusHref={href({ focus: item.id })}
-                  detailHref={detailHref(customerId, item)}
+                  detailHref={detailHref(customerId, item, siteRows.results?.[0]?.id ?? null)}
                 />
               </li>
             ))}
@@ -316,9 +318,9 @@ export default async function SeoPage({
             <SeoPreview
               row={focused}
               brief={brief}
-              detailHref={detailHref(customerId, focused)}
+              detailHref={detailHref(customerId, focused, siteRows.results?.[0]?.id ?? null)}
               briefFailed={briefFailed}
-              send={focused.decisionReady ? implementIdeaAction.bind(null, customerId, focused.id) : null}
+              send={focused.decisionReady ? implementIdeaAction.bind(null, customerId, focused.id, siteRows.results?.[0]?.id) : null}
             />
           ) : null}
         </div>

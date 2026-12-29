@@ -28,10 +28,11 @@ export default async function OverviewPage({ params }: { params: Promise<{ custo
   ]);
   let suggestions: OpportunityRow[] = [];
   let suggestionError = false;
-  const projectId = all ? undefined : (await readCrawlseoRefs(database, customerId)).project ?? undefined;
+  const refs = all ? null : await readCrawlseoRefs(database, customerId);
+  const projectId = refs?.project ?? undefined;
   if (projectId) {
     try {
-      const result = await listOpportunities(projectId, { limit: 4, status: "detected" });
+      const result = await listOpportunities(projectId, { siteId: refs?.site(null), limit: 4, status: "detected" });
       suggestions = result.items.filter((item) => item.decisionReady).slice(0, 4);
     } catch { suggestionError = true; }
   }

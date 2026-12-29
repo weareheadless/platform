@@ -236,14 +236,15 @@ describe("SEO plan board", () => {
     const board = fixtureBoard();
     const html = renderToStaticMarkup(<SeoPlanBoard customerId="fixture-account" board={board} />);
     expect(html).toContain("Board");
-    expect(html).toContain("This month");
+    expect(html).toContain("No validated monthly review");
+    expect(html).not.toContain("first open jobs");
     expect(html).toContain("First job title");
     expect(html).toContain("Second job title");
     expect(html).toContain("Rest job title");
     expect(html).toContain("Finished job title");
     expect(html).toContain("Outside the plan");
     expect(html.indexOf("First job title")).toBeLessThan(html.indexOf("Second job title"));
-    expect(html.indexOf("Second job title")).toBeLessThan(html.indexOf("Rest of the board"));
+    expect(html.indexOf("Second job title")).toBeLessThan(html.indexOf("Rest job title"));
     expect(html).toContain("Ranks in search");
     expect(html).toContain("What to do:");
     expect(html).toContain("Done when none of these pages are left as ranking problems.");
@@ -252,6 +253,47 @@ describe("SEO plan board", () => {
     expect(html).toContain("Accept");
     expect(html).toContain("Dismiss");
     expect(html).toContain("Details for agents");
+  });
+
+  it("links only actionable, current interventions and displays missing evidence", () => {
+    const board = fixtureBoard({ review: {
+      reviewId: "review", cutoff: "2026-12-20", legacy: false, diagnosis: null,
+      initiatives: [{
+        id: "i", title: "Check availability", outcome: "Clearer terms", priority: "This week",
+        doneWhen: "Published", successMeasure: "Enquiries", reviewDate: "2027-01-20",
+        legacy: false, decision: "pending", decisionReason: null,
+        interventions: [{
+          targetPage: "/terms", disposition: "implement", change: "Clarify", question: null,
+          opportunityId: "action-1", rationale: null, missingFacts: ["Capacity"], measure: "Requests",
+        }],
+      }],
+    } });
+    const render = () => renderToStaticMarkup(<SeoPlanBoard customerId="fixture-account" localSiteId="site/a" board={board} />);
+    expect(render()).toContain("/opportunities/action-1?siteId=site%2Fa");
+    expect(render()).toContain("Still unknown: Capacity");
+    board.reviewStatus = "failed";
+    expect(render()).toContain("The latest monthly review failed.");
+    expect(render()).not.toContain("/opportunities/action-1");
+    board.reviewStatus = "valid";
+    board.review!.legacy = true;
+    expect(render()).not.toContain("/opportunities/action-1");
+    board.review!.legacy = false;
+    board.review!.initiatives[0]!.decision = "parked";
+    expect(render()).not.toContain("/opportunities/action-1");
+  });
+
+  it("shows a hold separately from open jobs", () => {
+    const board = fixtureBoard({ review: {
+      reviewId: "review", cutoff: "2026-12-20", legacy: false, initiatives: [],
+      diagnosis: { happened: "Coverage changed.", cause: "Wait for comparable data." },
+      lastMonthVerdict: "Too early to tell.", notNow: [{ idea: "New guide", reason: "Demand unclear." }],
+    } });
+    const html = renderToStaticMarkup(<SeoPlanBoard customerId="fixture-account" board={board} />);
+    expect(html).toContain("No new work proposed.");
+    expect(html).toContain("Wait for comparable data.");
+    expect(html).toContain("Last month: Too early to tell.");
+    expect(html).toContain("Deferred: New guide · Demand unclear.");
+    expect(html).toContain("Open jobs");
   });
 
   it("shows the no-story prompt pointing to WAH Settings", () => {

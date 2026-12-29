@@ -22,15 +22,18 @@ const jobPath = (customerId: string, jobId: string) => `/c/${customerId}/jobs/${
  * It has no destination on purpose. Publishing a page is a different decision from writing one,
  * so the draft lands in the account's content list and nothing reaches a site.
  */
-export async function writeArticleAction(customerId: string, opportunityId: string): Promise<void> {
+export async function writeArticleAction(customerId: string, opportunityId: string, localSiteId?: string): Promise<void> {
   await requireAccess(customerId);
   const database = await db();
 
-  const projectRef = (await readCrawlseoRefs(database, customerId)).project;
+  const refs = await readCrawlseoRefs(database, customerId);
+  const projectRef = refs.project;
+  const siteRef = refs.site(localSiteId ?? null);
   const project = projectRef ? { value: projectRef } : null;
   if (!project?.value) redirect(`${ideaPath(customerId, opportunityId)}?notice=no-project`);
 
-  const brief = await readBrief(project.value, opportunityId).catch(() => null);
+  if (!siteRef) redirect(`${ideaPath(customerId, opportunityId)}?notice=no-site`);
+  const brief = await readBrief(project.value, opportunityId, siteRef).catch(() => null);
   if (!brief) redirect(`${ideaPath(customerId, opportunityId)}?notice=no-brief`);
 
   // What the owner asked for is the change; the recommendation's own words are the brief, so a
