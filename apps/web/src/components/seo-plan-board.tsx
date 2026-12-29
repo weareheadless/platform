@@ -127,10 +127,12 @@ function BoardItem({
   entry,
   card,
   customerId,
+  localSiteId,
 }: {
   entry: CrawlseoPlanBoardItem;
   card: CrawlseoPlanBoardCard;
   customerId: string;
+  localSiteId?: string;
 }) {
   const item = entry.item;
   return (
@@ -157,13 +159,13 @@ function BoardItem({
         <div className="seo-plan-actions">
           {item.status === "proposed" ? (
             <ActionButton
-              action={decidePlanItemAction.bind(null, customerId, item.id, "accepted")}
+              action={decidePlanItemAction.bind(null, customerId, item.id, "accepted", localSiteId)}
               label="Accept"
               busy="Saving…"
             />
           ) : null}
           <ActionButton
-            action={decidePlanItemAction.bind(null, customerId, item.id, "dismissed")}
+            action={decidePlanItemAction.bind(null, customerId, item.id, "dismissed", localSiteId)}
             label="Dismiss"
             busy="Saving…"
             variant="quiet"
@@ -179,11 +181,13 @@ function StepBlock({
   step,
   card,
   customerId,
+  localSiteId,
   collapsed,
 }: {
   step: CrawlseoPlanBoardStep;
   card: CrawlseoPlanBoardCard;
   customerId: string;
+  localSiteId?: string;
   collapsed?: boolean;
 }) {
   const stepState = step.items.some((entry) => entry.item.status === "accepted") ? "Accepted" : "New";
@@ -200,8 +204,8 @@ function StepBlock({
         </p>
       ) : null}
       <ul className="seo-plan-items">
-        {step.items.map((entry) => (
-          <BoardItem key={entry.item.key} entry={entry} card={card} customerId={customerId} />
+          {step.items.map((entry) => (
+            <BoardItem key={entry.item.key} entry={entry} card={card} customerId={customerId} localSiteId={localSiteId} />
         ))}
       </ul>
     </div>
@@ -257,7 +261,7 @@ function OpportunityItem({ group, outside }: { group: CrawlseoPlanBoardOpportuni
   );
 }
 
-function BoardCard({ card, customerId }: { card: CrawlseoPlanBoardCard; customerId: string }) {
+function BoardCard({ card, customerId, localSiteId }: { card: CrawlseoPlanBoardCard; customerId: string; localSiteId?: string }) {
   return (
     <li className="seo-plan-card" data-plan-card-key={card.key}>
       <div className="seo-plan-card-head">
@@ -277,7 +281,7 @@ function BoardCard({ card, customerId }: { card: CrawlseoPlanBoardCard; customer
       ) : null}
 
       {card.activeStep ? (
-        <StepBlock step={card.activeStep} card={card} customerId={customerId} />
+        <StepBlock step={card.activeStep} card={card} customerId={customerId} localSiteId={localSiteId} />
       ) : (
         <p className="seo-plan-empty">
           {card.status === "done"
@@ -308,7 +312,7 @@ function BoardCard({ card, customerId }: { card: CrawlseoPlanBoardCard; customer
           <summary>Other steps · {card.otherSteps.length}</summary>
           <div className="seo-plan-other-steps-body">
             {card.otherSteps.map((step) => (
-              <StepBlock key={step.key} step={step} card={card} customerId={customerId} collapsed />
+              <StepBlock key={step.key} step={step} card={card} customerId={customerId} localSiteId={localSiteId} collapsed />
             ))}
           </div>
         </details>
@@ -319,7 +323,7 @@ function BoardCard({ card, customerId }: { card: CrawlseoPlanBoardCard; customer
   );
 }
 
-function OutsideItem({ item, customerId }: { item: CrawlseoPlanItemView; customerId: string }) {
+function OutsideItem({ item, customerId, localSiteId }: { item: CrawlseoPlanItemView; customerId: string; localSiteId?: string }) {
   const reason = item.pages.find((page) => page.reason)?.reason ?? null;
   return (
     <li className="seo-plan-item" data-plan-item-key={item.key}>
@@ -353,13 +357,13 @@ function OutsideItem({ item, customerId }: { item: CrawlseoPlanItemView; custome
         <div className="seo-plan-actions">
           {item.status === "proposed" ? (
             <ActionButton
-              action={decidePlanItemAction.bind(null, customerId, item.id, "accepted")}
+              action={decidePlanItemAction.bind(null, customerId, item.id, "accepted", localSiteId)}
               label="Accept"
               busy="Saving…"
             />
           ) : null}
           <ActionButton
-            action={decidePlanItemAction.bind(null, customerId, item.id, "dismissed")}
+            action={decidePlanItemAction.bind(null, customerId, item.id, "dismissed", localSiteId)}
             label="Dismiss"
             busy="Saving…"
             variant="quiet"
@@ -509,7 +513,7 @@ export function SeoPlanBoard({
         ) : (
           <ul className="seo-plan-cards">
             {open.map((card) => (
-              <BoardCard key={card.key} card={card} customerId={customerId} />
+              <BoardCard key={card.key} card={card} customerId={customerId} localSiteId={localSiteId} />
             ))}
           </ul>
         )}
@@ -521,7 +525,7 @@ export function SeoPlanBoard({
         ) : (
           <ul className="seo-plan-cards">
             {board.finished.map((card) => (
-              <BoardCard key={card.key} card={card} customerId={customerId} />
+              <BoardCard key={card.key} card={card} customerId={customerId} localSiteId={localSiteId} />
             ))}
           </ul>
         )}
@@ -531,7 +535,7 @@ export function SeoPlanBoard({
         {board.outside.length > 0 ? (
           <ul className="seo-plan-items">
             {board.outside.map((item) => (
-              <OutsideItem key={item.key} item={item} customerId={customerId} />
+              <OutsideItem key={item.key} item={item} customerId={customerId} localSiteId={localSiteId} />
             ))}
           </ul>
         ) : null}

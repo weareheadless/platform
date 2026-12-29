@@ -10,6 +10,7 @@ import { db } from "@/lib/db";
 import { readProfile } from "@/lib/profile";
 import { articleInstructionFor } from "@/lib/recommendation-instruction";
 import { readCrawlseoRefs } from "@/lib/crawlseo-refs";
+import { resolveDashboardSiteSelection } from "@/lib/dashboard-site-selection";
 
 const ideaPath = (customerId: string, opportunityId: string) => `/c/${customerId}/opportunities/${opportunityId}`;
 const jobPath = (customerId: string, jobId: string) => `/c/${customerId}/jobs/${jobId}`;
@@ -26,15 +27,19 @@ export async function writeArticleAction(customerId: string, opportunityId: stri
   await requireAccess(customerId);
   const database = await db();
 
+  const sites = await database.prepare("SELECT id FROM sites WHERE customer_id = ?1").bind(customerId).all<{ id: string }>();
+  const selected = resolveDashboardSiteSelection((sites.results ?? []).map(site => site.id), localSiteId);
+  if (!selected.ok) redirect(`/c/${customerId}/seo?plan_notice=select-site`);
+  const suffix = selected.siteId ? `&siteId=${encodeURIComponent(selected.siteId)}` : "";
   const refs = await readCrawlseoRefs(database, customerId);
   const projectRef = refs.project;
-  const siteRef = refs.site(localSiteId ?? null);
+  const siteRef = refs.site(selected.siteId);
   const project = projectRef ? { value: projectRef } : null;
-  if (!project?.value) redirect(`${ideaPath(customerId, opportunityId)}?notice=no-project`);
+  if (!project?.value) redirect(`${ideaPath(customerId, opportunityId)}?notice=no-project${suffix}`);
 
-  if (!siteRef) redirect(`${ideaPath(customerId, opportunityId)}?notice=no-site`);
+  if (!siteRef || (selected.siteId && siteRef === projectRef)) redirect(`/c/${customerId}/seo?plan_notice=no-site${suffix}`);
   const brief = await readBrief(project.value, opportunityId, siteRef).catch(() => null);
-  if (!brief) redirect(`${ideaPath(customerId, opportunityId)}?notice=no-brief`);
+  if (!brief) redirect(`${ideaPath(customerId, opportunityId)}?notice=no-brief${suffix}`);
 
   // What the owner asked for is the change; the recommendation's own words are the brief, so a
   // person reading the draft can tell which advice it was written from.
@@ -69,7 +74,7 @@ export async function writeArticleAction(customerId: string, opportunityId: stri
   } catch (error) {
     if (error instanceof ContentJobError) {
       // A missing Editorial tenant mapping is a real answer, not a broken button: say which.
-      redirect(`${ideaPath(customerId, opportunityId)}?write=unavailable&code=${encodeURIComponent(error.code)}`);
+      redirect(`${ideaPath(customerId, opportunityId)}?write=unavailable&code=${encodeURIComponent(error.code)}${suffix}`);
     }
     throw error;
   }

@@ -14,8 +14,11 @@ import { readSiteForPage } from "@/lib/sites";
 import { readBindings } from "@/lib/views";
 import { answerIfUnanswered, askOwner, webmasterTurn } from "@/lib/webmaster";
 import { readCrawlseoRefs } from "@/lib/crawlseo-refs";
+import { resolveDashboardSiteSelection } from "@/lib/dashboard-site-selection";
 
 const ideaPath = (customerId: string, opportunityId: string) => `/c/${customerId}/opportunities/${opportunityId}`;
+const ideaRedirect = (customerId: string, opportunityId: string, notice: string, siteId?: string) =>
+  `${ideaPath(customerId, opportunityId)}?notice=${encodeURIComponent(notice)}${siteId ? `&siteId=${encodeURIComponent(siteId)}` : ""}`;
 
 type RunVerdict = "accepted" | "adapted" | "held" | "refused" | "failed";
 
@@ -88,15 +91,20 @@ async function record(input: {
 export async function implementIdeaAction(customerId: string, opportunityId: string, localSiteId?: string): Promise<void> {
   const session = await requireAccess(customerId);
   const database = await db();
+  const localSites = await database.prepare("SELECT id FROM sites WHERE customer_id = ?1").bind(customerId).all<{ id: string }>();
+  const selected = resolveDashboardSiteSelection((localSites.results ?? []).map((site) => site.id), localSiteId);
+  if (!selected.ok) redirect(ideaRedirect(customerId, opportunityId, "select-site", localSiteId));
+  const selectedSiteId = selected.siteId ?? undefined;
   const refs = await readCrawlseoRefs(database, customerId);
   const projectId = refs.project ?? undefined;
-  const contextSiteId = refs.site(localSiteId ?? null) ?? undefined;
+  const resolvedRef = refs.site(selected.siteId);
+  const contextSiteId = selected.siteId && resolvedRef === projectId ? null : resolvedRef;
   if (!projectId) redirect(`/c/${customerId}/opportunities?notice=no-project`);
 
-  const siteRef = refs.site(localSiteId ?? null);
-  if (!siteRef) redirect(`${ideaPath(customerId, opportunityId)}?notice=no-site`);
+  const siteRef = contextSiteId;
+  if (!siteRef) redirect(ideaRedirect(customerId, opportunityId, "no-site", selectedSiteId));
   const brief = await readBrief(projectId, opportunityId, siteRef).catch(() => null);
-  if (!brief) redirect(`${ideaPath(customerId, opportunityId)}?notice=no-brief`);
+  if (!brief) redirect(ideaRedirect(customerId, opportunityId, "no-brief", selectedSiteId));
 
   // The site that serves the page the idea is about, not simply the newest one. When no site
   // serves that address (or the address is missing or unreadable), nothing is sent to any site.
@@ -114,13 +122,13 @@ export async function implementIdeaAction(customerId: string, opportunityId: str
       model: null,
     });
     revalidatePath(ideaPath(customerId, opportunityId));
-    return redirect(`${ideaPath(customerId, opportunityId)}?notice=no-site`);
+    return redirect(ideaRedirect(customerId, opportunityId, "no-site", selectedSiteId));
   }
-  if (refs.site(site.id) !== siteRef) redirect(`${ideaPath(customerId, opportunityId)}?notice=no-site`);
-  if (site.status !== "ready") redirect(`${ideaPath(customerId, opportunityId)}?notice=no-site`);
+  if (refs.site(site.id) !== siteRef) redirect(ideaRedirect(customerId, opportunityId, "no-site", selectedSiteId));
+  if (site.status !== "ready") redirect(ideaRedirect(customerId, opportunityId, "no-site", selectedSiteId));
   // An idea without a change and a measure is not a decision yet; sending it to the webmaster
   // would be sending it our own guess at what the engine meant.
-  if (!brief.action || !brief.successMeasure) redirect(`${ideaPath(customerId, opportunityId)}?notice=not-ready`);
+  if (!brief.action || !brief.successMeasure) redirect(ideaRedirect(customerId, opportunityId, "not-ready", selectedSiteId));
 
   const customer = await first<{ name: string }>(database.prepare("SELECT name FROM customers WHERE id = ?1").bind(customerId));
   let context: SiteContext | null = null;
@@ -149,7 +157,7 @@ export async function implementIdeaAction(customerId: string, opportunityId: str
       model: null,
     });
     revalidatePath(ideaPath(customerId, opportunityId));
-    redirect(`${ideaPath(customerId, opportunityId)}?notice=check-failed`);
+    redirect(ideaRedirect(customerId, opportunityId, "check-failed", selectedSiteId));
   }
 
   if (check.verdict === "hold") {
@@ -172,7 +180,7 @@ export async function implementIdeaAction(customerId: string, opportunityId: str
     );
     revalidatePath(ideaPath(customerId, opportunityId));
     revalidatePath(`/c/${customerId}/site/${site.id}/edit`);
-    redirect(`${ideaPath(customerId, opportunityId)}?notice=needs-you`);
+    redirect(ideaRedirect(customerId, opportunityId, "needs-you", selectedSiteId));
   }
 
   if (check.verdict === "refuse" || !check.instruction) {
@@ -187,7 +195,7 @@ export async function implementIdeaAction(customerId: string, opportunityId: str
       model: check.model,
     });
     revalidatePath(ideaPath(customerId, opportunityId));
-    redirect(`${ideaPath(customerId, opportunityId)}?notice=refused`);
+    redirect(ideaRedirect(customerId, opportunityId, "refused", selectedSiteId));
   }
 
   // Recorded before the turn: a turn that dies still leaves the decision, and the owner can
@@ -259,12 +267,12 @@ export async function implementIdeaAction(customerId: string, opportunityId: str
       );
       revalidatePath(ideaPath(customerId, opportunityId));
       revalidatePath(`/c/${customerId}/site/${site.id}/edit`);
-      return redirect(`${ideaPath(customerId, opportunityId)}?notice=awaiting-approval`);
+      return redirect(ideaRedirect(customerId, opportunityId, "awaiting-approval", selectedSiteId));
     }
     const said = (reply?.body ?? "it answered nothing").split("\n")[0]?.slice(0, 200) ?? "it answered nothing";
     await database.prepare("UPDATE idea_runs SET verdict = 'failed', reason = ?1 WHERE id = ?2").bind(`nothing went live: ${said}`, runId).run();
     revalidatePath(ideaPath(customerId, opportunityId));
-    return redirect(`${ideaPath(customerId, opportunityId)}?notice=turn-failed`);
+    return redirect(ideaRedirect(customerId, opportunityId, "turn-failed", selectedSiteId));
   }
 
   // Then the same second look the programmatic lane makes: read the site, and correct it once.
@@ -284,5 +292,5 @@ export async function implementIdeaAction(customerId: string, opportunityId: str
   revalidatePath(ideaPath(customerId, opportunityId));
   revalidatePath(`/c/${customerId}/site/${site.id}/edit`);
   revalidatePath(`/c/${customerId}/autopilot`);
-  redirect(`${ideaPath(customerId, opportunityId)}?notice=${settled.state === "implemented" ? "implemented" : settled.state}`);
+  redirect(ideaRedirect(customerId, opportunityId, settled.state === "implemented" ? "implemented" : settled.state, selectedSiteId));
 }

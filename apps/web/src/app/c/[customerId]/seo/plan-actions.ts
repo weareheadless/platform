@@ -6,16 +6,27 @@ import { redirect } from "next/navigation";
 import { requireAccess } from "@/lib/auth";
 import { decidePlanItem, type CrawlseoPlanDecision } from "@/lib/crawlseo";
 import { readCrawlseoRefs } from "@/lib/crawlseo-refs";
+import { resolveDashboardSiteSelection } from "@/lib/dashboard-site-selection";
 import { db } from "@/lib/db";
 
-/** The site ref the SEO tab reads: the newest dashboard site when there is one, else the project. */
-async function planSiteRef(database: Awaited<ReturnType<typeof db>>, customerId: string): Promise<string | null> {
+async function planSiteRef(
+  database: Awaited<ReturnType<typeof db>>,
+  customerId: string,
+  requestedSiteId?: string | null,
+): Promise<{ siteRef: string | null; siteId: string | null; refused: boolean }> {
   const siteRows = await database
-    .prepare("SELECT id FROM sites WHERE customer_id = ?1 ORDER BY created_at DESC")
+    .prepare("SELECT id FROM sites WHERE customer_id = ?1 ORDER BY created_at, id")
     .bind(customerId)
     .all<{ id: string }>();
+  const selected = resolveDashboardSiteSelection((siteRows.results ?? []).map((site) => site.id), requestedSiteId);
   const refs = await readCrawlseoRefs(database, customerId);
-  return refs.site(siteRows.results?.[0]?.id ?? null);
+  if (!selected.ok) return { siteRef: null, siteId: null, refused: true };
+  const siteRef = refs.site(selected.siteId);
+  return {
+    siteRef: selected.siteId && siteRef === refs.project ? null : siteRef,
+    siteId: selected.siteId,
+    refused: false,
+  };
 }
 
 /**
@@ -27,21 +38,24 @@ export async function decidePlanItemAction(
   customerId: string,
   itemId: string,
   decision: CrawlseoPlanDecision,
+  localSiteId?: string,
   _formData?: FormData,
 ): Promise<void> {
   const session = await requireAccess(customerId);
   const database = await db();
-  const siteRef = await planSiteRef(database, customerId);
-  if (!siteRef) redirect(`/c/${customerId}/seo?plan_notice=no-site`);
+  const selection = await planSiteRef(database, customerId, localSiteId);
+  const suffix = selection.siteId ? `&siteId=${encodeURIComponent(selection.siteId)}` : "";
+  if (selection.refused) redirect(`/c/${customerId}/seo?plan_notice=select-site`);
+  if (!selection.siteRef) redirect(`/c/${customerId}/seo?plan_notice=no-site${suffix}`);
 
   const decidedBy = session.name?.trim() || session.email?.trim() || session.sub;
   let failed = false;
   try {
-    await decidePlanItem(siteRef, itemId, decision, decidedBy);
+    await decidePlanItem(selection.siteRef, itemId, decision, decidedBy);
   } catch (error) {
     failed = true;
     console.error("[seo-plan] decision failed", error instanceof Error ? error.message : error);
   }
-  if (failed) redirect(`/c/${customerId}/seo?plan_notice=refused`);
+  if (failed) redirect(`/c/${customerId}/seo?plan_notice=refused${suffix}`);
   revalidatePath(`/c/${customerId}/seo`);
 }

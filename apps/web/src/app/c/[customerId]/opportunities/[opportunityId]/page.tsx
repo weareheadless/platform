@@ -17,6 +17,7 @@ import { implementIdeaAction } from "../implement-action";
 import { writeArticleAction } from "../write-article-action";
 import "../../seo/evidence-workspace.css";
 import { readCrawlseoRefs } from "@/lib/crawlseo-refs";
+import { resolveDashboardSiteSelection } from "@/lib/dashboard-site-selection";
 
 /**
  * One recommendation, told once.
@@ -31,7 +32,7 @@ export default async function IdeaPage({
   searchParams,
 }: {
   params: Promise<{ customerId: string; opportunityId: string }>;
-  searchParams: Promise<{ kind?: string; evidence?: string; write?: string; code?: string; siteId?: string }>;
+  searchParams: Promise<{ kind?: string; evidence?: string; write?: string; code?: string; siteId?: string | string[] }>;
 }) {
   const { customerId, opportunityId } = await params;
   await requireAccess(customerId);
@@ -44,13 +45,17 @@ export default async function IdeaPage({
   const database = await db();
   const bindings = await readBindings(database, customerId);
   const refs = await readCrawlseoRefs(database, customerId);
+  const localSites = await database.prepare("SELECT id FROM sites WHERE customer_id = ?1").bind(customerId).all<{ id: string }>();
+  const selected = resolveDashboardSiteSelection((localSites.results ?? []).map((site) => site.id), from.siteId);
   const projectId = refs.project ?? undefined;
-  const siteRef = refs.site(from.siteId ?? null);
+  const resolvedRef = selected.ok ? refs.site(selected.siteId) : null;
+  const siteRef = selected.ok && selected.siteId && resolvedRef === projectId ? null : resolvedRef;
   if (!projectId) notFound();
   if (!siteRef) notFound();
+  const selectedSiteId = selected.ok ? selected.siteId : null;
   const back = (
     <p className="rec-back">
-      <Link href={`/c/${customerId}/seo`}>← SEO recommendations</Link>
+      <Link href={`/c/${customerId}/seo${selectedSiteId ? `?siteId=${encodeURIComponent(selectedSiteId)}` : ""}`}>← SEO recommendations</Link>
     </p>
   );
 
@@ -95,7 +100,7 @@ export default async function IdeaPage({
   const position = positioned > 0 ? Math.round((weighted / positioned) * 10) / 10 : null;
 
   const sendable = Boolean(site && site.status === "ready" && brief.action && brief.successMeasure);
-  const send = sendable ? implementIdeaAction.bind(null, customerId, opportunityId, from.siteId) : null;
+  const send = sendable ? implementIdeaAction.bind(null, customerId, opportunityId, selectedSiteId ?? undefined) : null;
 
   const whyNow = searches.length
     ? `Seen ${impressions.toLocaleString("en-GB")} times in Google${position != null ? `, usually around #${Math.round(position)}` : ""}${
@@ -150,7 +155,7 @@ export default async function IdeaPage({
                 Copy instructions
               </a>
               <ActionButton
-                action={writeArticleAction.bind(null, customerId, opportunityId, from.siteId)}
+                action={writeArticleAction.bind(null, customerId, opportunityId, selectedSiteId ?? undefined)}
                 label="Write the article"
                 busy="Writing the article…"
                 variant="quiet"

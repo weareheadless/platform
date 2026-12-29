@@ -8,6 +8,9 @@
 .owner-workspace .seo-counts { display: flex; flex-wrap: wrap; gap: 6px 14px; margin: 4px 0 0; color: #9aa5b6; font-size: .8125rem; }
 .owner-workspace .seo-domain { font-family: var(--mono); color: #c3cad5; }
 .owner-workspace .seo-tools { display: flex; align-items: center; gap: 8px; }
+.owner-workspace .seo-site-choice { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin: 12px 0; }
+.owner-workspace .seo-site-choice a { padding: 4px 9px; border: 1px solid #ffffff20; border-radius: 999px; color: #c7ceda; text-decoration: none; }
+.owner-workspace .seo-site-choice a[aria-current="page"] { border-color: #70eef4; color: #c8f4f6; font-weight: 650; }
 .owner-workspace .seo-sort { position: relative; }
 .owner-workspace .seo-sort > summary { list-style: none; display: inline-flex; align-items: center; min-height: 40px; padding: 8px 12px; border-radius: 10px; cursor: pointer; color: #c7ceda; font-size: .8125rem; background: #ffffff07; box-shadow: inset 0 0 0 1px #ffffff10; }
 .owner-workspace .seo-sort > summary::-webkit-details-marker { display: none; }
