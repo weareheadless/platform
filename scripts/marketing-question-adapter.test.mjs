@@ -135,4 +135,3 @@ test("foreign, stale, and changed review identities are rejected without replaci
   assert.deepEqual(adapter.snapshot().reviews, [review]);
   adapter.close();
 });
-
