@@ -524,11 +524,15 @@ cannot be read or written is a miss rather than an error. The table is a cache: 
 loses nothing, and rows older than a day are pruned as it is written to.
 
 ### 7.7 Writing the owner's record: the knowledge document
-The site context above is a flat projection, last write wins. The owner's declarations also have a
-revision, and it lives in CrawlSEO's `business-knowledge/1` document, written through its existing
+WAH owns the attributed owner facts and accepted story. The site context above is a flat
+projection, last write wins. Keep the source fact revision distinct from the revision of
+CrawlSEO's scoped `business-knowledge/1` projection, written through its existing
 `POST /api/projects/knowledge` — not a new route. `lib/owner-knowledge.ts` publishes it on the same
 save as the site context:
 
+- Preserve a stale or reordered reply separately with its author, time, scope and original
+  revision for reconciliation. It cannot replace a newer fact. Rebasing a projection write
+  does not make a stale owner reply current.
 - `business_profiles.revision` (migration 0028) names the declarations, not the row. It moves only
   when the declared words change, so "the revision this article was written from" is answerable and
   a save that changed nothing opens no revision.
@@ -747,6 +751,11 @@ counts), one filter line, then rows.
   gap.
 
 ### 8.4a Autopilot — `/c/:id/autopilot`
+Keep this page a read of `idea_runs` and `autopilot_steps`, including the original reasons,
+steps and uncertain-write recovery. Link a shared question to its dependent recommendations.
+A question, hold, reply or unsolicited fact change informs reconsideration only. None grants
+approval, replaces an earlier action or runs it again.
+
 The autopilot's own record, in the rail for every account (an account without a
 `crawlseo_project` is told it is not connected).
 
@@ -780,6 +789,15 @@ its locales, one destination with the target it names (collection, entry id, the
 owner saw), a schedule (manual, once, or a five-field cron with its timezone) and delivery
 (`draft` by default; `publish` still needs the approval in §7.8).
 
+- Jobs coordinates separately authorized assignments. A Jobs schedule permits only draft
+  preparation. Publication or outreach requires explicit confirmation of the exact artifact,
+  action and destination (§7.8). Reject stale approval at claim and again before dispatch,
+  including a change to the destination revision the owner saw.
+- Preserve transactional acceptance, generation identity, leases, mapping checks, due-slot
+  handling, observation-only recovery and Editorial and Cicero safeguards until a tested
+  replacement can take over without a second writer. Approved schedules outside Jobs,
+  including the social-cycle timer and weekly article cron, stay in force pending the
+  [inventory and cutover agreed with each producer owner](MARKETING-TEAM.md#existing-work-and-conflicts).
 - A tenant with no mapping for the destination is refused before anything is recorded, with the
   missing piece named (`destination_not_mapped`, `editorial_tenant_unmapped`) — never a partial
   job that fails later.
@@ -797,7 +815,9 @@ owner saw), a schedule (manual, once, or a five-field cron with its timezone) an
 **One assistant, two operations.** The platform's assistant edits the website with the site tools
 — a hero, an About page, a service page, a paragraph — and makes no Editorial call for that. When
 the owner asks for an identifiable content item (a new article or a new edition, a collection
-entry, a social post, a newsletter), it calls `content_job_create`. An immediate request records
+entry, a social post, a newsletter), it calls `content_job_create`. That explicit owner request
+permits preparation of that one job only. Answering a question grants no such permission.
+An immediate request records
 the job and enqueues its first execution; a scheduled request records its schedule without
 running early. The chat returns a job link immediately, never waits for generation, and reports
 queue failure honestly. Draft-only requests need no destination; generation ends at the artifact,

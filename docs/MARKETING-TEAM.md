@@ -66,17 +66,29 @@ Report sparse or missing observations explicitly. A receipt alone establishes no
 
 ## Disposable acceptance, in order
 
-1. **One question, one reconsideration.** Use synthetic businesses A and B, two sites in A,
-   fake identities and adapters, and a controlled clock. Start A at context 1, recommendation
-   1 and plan 1. The copywriter and social manager need the same capacity fact. Assert one open question with both
-   dependencies. Advance the clock; unrelated work and B continue. Deliver the owner's answer
-   once and replay twice. Assert one attributed, dated change to context 2, one reconsideration
-   (revision or hold) and zero authorizations or dispatches. Preserve plan 1 until a decision.
-   Cover known facts, unknown, dismissal, silence, similar but distinct questions, concurrent
-   reviewers, reordered replies, retried handoff and stale approval. Never infer sibling scope.
-   Reject a foreign actor, wrong site, conflicting replay and stale recommendation. Then
-   record a synthetic decision and preparation permission. Before dispatch, inject an
-   unsolicited capacity reversal. Assert a hold, retained history and zero stale dispatches.
+Use the [shared JSON fixture](fixtures/marketing-question-v1.json) for #42 and CrawlSEO
+#315. Read `steps` in order. `event` names an immutable entry in `events`; repeated IDs
+replay that exact entry. Only the conflict probe substitutes `replaceCapacity`. Each
+`expect` is a cumulative checkpoint; `O1` counts reconsiderations. All events inherit `scope`
+and use their map key as retry identity. `at` records authorship; step order records arrival.
+The opportunity reference identifies the original
+proposal; O1 remains dependent across both updates regardless of the recommendation.
+S2 is a negative control, never a second binding. The fixture represents source revisions;
+projection revisions are independently assigned. Post both implementations' evidence on
+#41 before proceeding to #43.
+
+1. **One question, one reconsideration per fact revision.** Use B1 with sites S1 and S2,
+   control B2 with S3, fake identities and adapters, and a controlled clock. The copywriter
+   and social manager need the same capacity fact. Assert one open question with both
+   sources. Advance the clock; unrelated work and B2 continue. Deliver E1 once and replay
+   twice. Assert one attributed, dated change to F1 revision 1 and one reconsideration
+   (revision or hold). Inject E2, an unsolicited reversal. Assert a second reconsideration,
+   retained history and zero permissions or sends. Preserve late E3 separately and reject
+   changed E1. Plan revision 1 stands throughout.
+   In separate controls cover known facts, unknown, dismissal, silence, similar but distinct
+   questions, concurrent reviewers and retried handoff. Reject a foreign actor, wrong site,
+   stale approval and stale recommendation. Never infer sibling scope. Test reversal after
+   preparation permission in the separate #43 scenario.
 2. **One objective, three possible actions.** Use one measure (qualified booking requests
    over 28 days). Authorize article and website preparation only. Retry concurrently; expect
    one preparation per authorized target, no social job and no outward action. Change a draft
@@ -102,10 +114,12 @@ customer data or schedule changes. Simulations prove coordination only.
   [#16](https://github.com/weareheadless/platform/issues/16) verifies frontend delivery.
 - [CrawlSEO #297](https://github.com/weareheadless/crawlseo/issues/297) owns investigation,
   opportunities, prioritization and measurement (#300–303). Preserve its recommendation
-  order and provenance. The WAH plan records what the owner chose. Resolve differences with
-  the SPEC owner: [§7.7](SPEC.md#77-writing-the-owners-record-the-knowledge-document) describes
-  a knowledge projection, not a second owner record. The automatic first execution in §8.6
-  requires scoped permission. The history in §8.4a is evidence of prior actions only.
+  order and provenance. The WAH plan records what the owner chose. The
+  [SPEC lead confirmed](https://github.com/weareheadless/platform/issues/41#issuecomment-8208029972)
+  the [§7.7 projection](SPEC.md#77-writing-the-owners-record-the-knowledge-document),
+  §8.4a history and §8.6 Jobs boundaries. A direct owner request in chat permits preparation
+  of that job alone. A Jobs schedule covers drafts only. Confirm the exact artifact, action
+  and destination, including the revision the owner saw, before publication or outreach.
 - Inventory WAH scheduled drafts, Jobs, chat requests, autopilot, CrawlSEO's direct writing
   lane, Editorial commissions, social-cycle timers and website triggers. For each, identify
   the owner, selection decision, authorization, cadence, target, in-flight work, deduplication
