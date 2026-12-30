@@ -67,7 +67,7 @@ assert.deepEqual(missingEvidence, alternative);
 // Only the decision fields used by observe(). Director execution is a separate test.
 const decision = { id: "O1", previousRevision: 1, proposalIndex: 0 };
 const history = () => ({
-  team: { scope }, cycles: [{ decision: { decisions: [{ ...decision }] } }], outcomes: [],
+  team: { scope }, cycles: [{ cutoff: "2027-01-29T12:00:00Z", decision: { decisions: [{ ...decision }] } }], outcomes: [],
 });
 const now = new Date(proof.now);
 for (const [record, difference] of [[evidence, after.value - before.value], [missingEvidence, null]]) {
