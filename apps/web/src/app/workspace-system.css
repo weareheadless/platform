@@ -489,9 +489,43 @@
   background: rgba(34, 230, 240, 0.06); box-shadow: inset 0 0 0 1px rgba(34, 230, 240, 0.18);
 }
 
-/* Phones: the rail is a bottom bar, so the trigger sits above it and the panel is a sheet. */
+/* Phones: the rail stays at the top, so the assistant gets a bar of its own under the page.
+   The scrolling area ends above that bar, which keeps the trigger from ever sitting on a card
+   or its text while the owner reads or scrolls. */
 @media (max-width: 860px) {
-  .assistant-trigger { bottom: calc(4.6rem + env(safe-area-inset-bottom)); right: 0.9rem; }
+  .owner-workspace:has(.assistant-dock-panel) {
+    height: 100dvh;
+    min-height: 0;
+    overflow: hidden;
+    box-sizing: border-box;
+    padding-bottom: calc(4.25rem + env(safe-area-inset-bottom));
+  }
+  .owner-workspace:has(.assistant-dock-panel) .stage {
+    flex: 1 1 0;
+    height: auto;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+  }
+  .owner-workspace:has(.assistant-dock-panel) .stage > main {
+    flex: 1 1 0;
+    min-height: 0;
+    overflow-y: auto;
+    overflow-x: hidden;
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
+  }
+  .owner-workspace:has(.assistant-dock-panel)::after {
+    content: "";
+    position: fixed;
+    inset: auto 0 0 0;
+    z-index: 55;
+    height: calc(4.25rem + env(safe-area-inset-bottom));
+    background: var(--bg);
+    border-top: 1px solid #ffffff12;
+    pointer-events: none;
+  }
+  .assistant-trigger { bottom: calc(0.85rem + env(safe-area-inset-bottom)); right: 0.9rem; }
   .assistant-dock-panel {
     inset: auto 0 0 0; width: 100%; height: 86dvh; border-radius: 20px 20px 0 0;
     transform: translateY(calc(100% + 2rem));
@@ -616,6 +650,7 @@
 @keyframes previewRay { from { transform: translateX(-35%); } to { transform: translateX(157%); } }
 @media (max-width: 860px) {
   .owner-workspace .page:has(> .workspace) { height: calc(100dvh - 5rem - env(safe-area-inset-bottom)); }
+  .owner-workspace:has(.assistant-dock-panel) .page:has(> .workspace) { height: 100%; }
   .workspace .viewer > .toolbar { gap: 4px; }
   .workspace .toolbar > .address { display: none; }
   .workspace .toolbar > .status { font-size: .68rem; }
