@@ -49,6 +49,10 @@ export const ContentItem = z.object({
   happenedAt: z.string().datetime().nullish(),
   /** Small facts worth showing (what a newsletter used, an Instagram error). */
   notes: z.array(z.string().max(500)).max(20).default([]),
+  /** The content hash of the exact artifact the owner sees, when the source names one. */
+  contentHash: z.string().max(200).nullish(),
+  /** The artifact revision the owner sees; an edited artifact increments it. */
+  contentRevision: z.number().int().min(1).nullish(),
 });
 export type ContentItem = z.infer<typeof ContentItem>;
 export type ContentItemDraft = z.input<typeof ContentItem>;

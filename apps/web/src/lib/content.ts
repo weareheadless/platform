@@ -22,6 +22,14 @@ export type Item = {
   locale: string | null;
   happenedAt: string | null;
   notes: string[];
+  /** Source identity (the collector's source name and that source's own reference). */
+  source?: string;
+  sourceRef?: string;
+  /** The content hash and revision of the exact artifact the owner sees. */
+  contentHash?: string | null;
+  contentRevision?: number | null;
+  /** For a projected content-job item, the Editorial post the execution created. */
+  editorialPostId?: string | null;
 };
 
 export type ItemFilter = {
@@ -72,8 +80,12 @@ export async function readItems(db: D1Database, filter: ItemFilter): Promise<Ite
       `SELECT i.id, i.customer_id AS customerId, c.name AS customerName, i.lane_id AS laneId, i.kind, i.state,
               i.title, i.body, i.media_url AS mediaUrl, i.media_kind AS mediaKind, i.link_url AS linkUrl,
               i.link_status AS linkStatus, i.link_location AS linkLocation, i.action_url AS actionUrl,
-              i.reason, i.channel, i.locale, i.happened_at AS happenedAt, i.notes
+              i.reason, i.channel, i.locale, i.happened_at AS happenedAt, i.notes,
+              i.source, i.source_ref AS sourceRef, i.content_hash AS contentHash,
+              i.content_revision AS contentRevision,
+              r.editorial_post_id AS editorialPostId
          FROM items i LEFT JOIN customers c ON c.id = i.customer_id
+         LEFT JOIN content_job_runs r ON (i.source = 'platform:content-job' AND r.id = i.source_ref)
          ${sql}
         ORDER BY ${filter.priority ? "CASE i.kind WHEN 'newsletter' THEN 0 WHEN 'article' THEN 1 WHEN 'page_change' THEN 2 ELSE 3 END," : ""}
                  COALESCE(i.happened_at, i.observed_at) DESC

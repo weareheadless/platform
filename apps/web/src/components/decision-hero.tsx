@@ -51,7 +51,17 @@ export function DecisionAction({ entry, base }: { entry: FeedEntry; base: string
  * what happens next and the ways to act. One body for the hero, the queue and the history, so the
  * three cannot drift apart.
  */
-export function EntryExpansion({ entry, base, showActions = true }: { entry: FeedEntry; base: string; showActions?: boolean }) {
+export function EntryExpansion({
+  entry,
+  base,
+  showActions = true,
+  actionsSlot,
+}: {
+  entry: FeedEntry;
+  base: string;
+  showActions?: boolean;
+  actionsSlot?: ReactNode;
+}) {
   const target = decisionTarget(entry, base);
   const preview = entry.preview;
   const actions = entry.actions.length ? entry.actions : [{ label: ctaFor(entry), href: target.href, external: target.external, variant: "primary" as const }];
@@ -100,6 +110,7 @@ export function EntryExpansion({ entry, base, showActions = true }: { entry: Fee
         </>
       ) : null}
       {entry.what ? <p className="entry-what"><span className="entry-label">What happens next</span>{entry.what}</p> : null}
+      {actionsSlot}
       {showActions ? (
         <div className="decision-actions">
           {actions.map((action, index) => (

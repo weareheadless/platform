@@ -45,8 +45,8 @@ export async function POST(request: Request): Promise<Response> {
         .prepare(
           `INSERT INTO items (id, customer_id, customer_key, lane_id, kind, state, title, body, media_url, media_kind,
                               link_url, link_status, link_location, action_url, reason, channel, locale, happened_at,
-                              notes, source, source_ref, observed_at)
-           VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,?13,?14,?15,?16,?17,?18,?19,?20,?21,?22)
+                              notes, source, source_ref, observed_at, content_hash, content_revision)
+           VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,?13,?14,?15,?16,?17,?18,?19,?20,?21,?22,?23,?24)
            ON CONFLICT (source, source_ref) DO UPDATE SET
              customer_id = excluded.customer_id, customer_key = excluded.customer_key, lane_id = excluded.lane_id,
              kind = excluded.kind, state = excluded.state, title = excluded.title, body = excluded.body,
@@ -55,7 +55,8 @@ export async function POST(request: Request): Promise<Response> {
              link_location = CASE WHEN excluded.link_status IS NULL THEN items.link_location ELSE excluded.link_location END,
              action_url = excluded.action_url, reason = excluded.reason, channel = excluded.channel,
              locale = excluded.locale, happened_at = excluded.happened_at, notes = excluded.notes,
-             observed_at = excluded.observed_at`,
+             observed_at = excluded.observed_at, content_hash = excluded.content_hash,
+             content_revision = excluded.content_revision`,
         )
         .bind(
           id,
@@ -80,6 +81,8 @@ export async function POST(request: Request): Promise<Response> {
           body.source,
           item.sourceRef,
           observedAt,
+          item.contentHash ?? null,
+          item.contentRevision ?? null,
         ),
     );
   }

@@ -1317,12 +1317,12 @@ async function projectDraft(database: D1Database, job: ContentJob, run: ContentJ
   await database
     .prepare(
       `INSERT INTO items (id, customer_id, customer_key, lane_id, kind, state, title, body, locale,
-         reason, notes, happened_at, source, source_ref, observed_at)
-       VALUES (?1, ?2, 'platform:content-job', ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, 'platform:content-job', ?12, ?11)
+         reason, notes, happened_at, source, source_ref, observed_at, content_hash)
+       VALUES (?1, ?2, 'platform:content-job', ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, 'platform:content-job', ?12, ?11, ?13)
        ON CONFLICT(source, source_ref) DO UPDATE SET
          state = excluded.state, title = excluded.title, body = excluded.body, locale = excluded.locale,
          reason = excluded.reason, notes = excluded.notes, happened_at = excluded.happened_at,
-         observed_at = excluded.observed_at`,
+         observed_at = excluded.observed_at, content_hash = excluded.content_hash`,
     )
     .bind(
       run.id,
@@ -1337,6 +1337,7 @@ async function projectDraft(database: D1Database, job: ContentJob, run: ContentJ
       JSON.stringify(notes),
       isoInstant(nowMs),
       run.id,
+      run.artifactHash ?? null,
     )
     .run();
 }

@@ -1,0 +1,277 @@
+import type { Item } from "./content";
+
+/**
+ * The owner's actions on content the Editorial gate is holding or waiting to approve.
+ *
+ * This module is pure: it decides which actions belong on a feed card, gives each action a
+ * stable command id for the exact item version shown, and turns every result code into the
+ * owner's words. The server action and the card use the same functions so the buttons, the
+ * bound artifact and the explanation cannot drift apart.
+ */
+
+export type EditorialActionKind = "retry" | "cancel" | "approve";
+
+export type EditorialActionReason = "held" | "awaiting_approval";
+
+export type EditorialFeedAction = {
+  postId: string;
+  reason: EditorialActionReason;
+  contentHash: string | null;
+  contentRevision: number | null;
+  contentLocale: string;
+  actions: EditorialActionKind[];
+  approvedHash?: string | null;
+  approvedAt?: string | null;
+};
+
+export type EditorialApprovalRow = {
+  postId: string;
+  artifactHash: string;
+  artifactRevision: number | null;
+  locale: string;
+  approvedAt: string;
+};
+
+function localeKey(value: string | null | undefined): string {
+  return (value ?? "").trim().toLowerCase();
+}
+
+/**
+ * The Editorial post behind a content-ledger item, when it is one the owner can act on.
+ *
+ * A held social post or article offers Try again and Drop; an article awaiting approval offers
+ * Approve this exact version and Drop. Anything else (published, ready social, a newsletter,
+ * a page change) has no owner action here.
+ */
+export function editorialFeedAction(
+  item: Pick<
+    Item,
+    "id" | "kind" | "state" | "reason" | "locale" | "source" | "sourceRef" | "editorialPostId" | "contentHash" | "contentRevision"
+  >,
+  approvals: EditorialApprovalRow[] = [],
+): EditorialFeedAction | null {
+  if (item.kind !== "social_post" && item.kind !== "article") return null;
+  if (item.state !== "needs_you" && item.state !== "failed") return null;
+  const postId =
+    item.source?.startsWith("editorial:")
+      ? (item.sourceRef ?? "")
+      : item.source === "platform:content-job"
+        ? (item.editorialPostId ?? "")
+        : "";
+  if (!postId) return null;
+
+  const reason = item.reason ?? "";
+  const contentHash = item.contentHash?.trim() || null;
+  const contentRevision = typeof item.contentRevision === "number" ? item.contentRevision : null;
+  const contentLocale = localeKey(item.locale);
+  const approval = approvals.find(
+    (row) =>
+      row.postId === postId &&
+      contentHash !== null &&
+      row.artifactHash === contentHash &&
+      (!contentLocale || localeKey(row.locale) === contentLocale),
+  );
+
+  // An article waiting for approval is the collector's waiting message or a job's approval hold.
+  const awaitingApproval =
+    item.kind === "article" &&
+    item.state === "needs_you" &&
+    (/waiting for approval/i.test(reason) || /^approval_required\b/i.test(reason));
+  if (awaitingApproval) {
+    const actions: EditorialActionKind[] = contentHash ? ["approve", "cancel"] : ["cancel"];
+    return {
+      postId,
+      reason: "awaiting_approval",
+      contentHash,
+      contentRevision,
+      contentLocale,
+      actions,
+      approvedHash: approval?.artifactHash ?? null,
+      approvedAt: approval?.approvedAt ?? null,
+    };
+  }
+
+  const held =
+    item.state === "failed" ||
+    (item.state === "needs_you" && /gate held|\bheld\b|editorial_held|artifact_held/i.test(reason));
+  if (!held) return null;
+  return {
+    postId,
+    reason: "held",
+    contentHash,
+    contentRevision,
+    contentLocale,
+    actions: ["retry", "cancel"],
+  };
+}
+
+/**
+ * A stable command id for one action on one exact item version the owner saw.
+ *
+ * Deliberately a plain function of the target and its version, not a random value: a double
+ * click, a browser retry and a copied form all reach the same durable command. A changed
+ * artifact (or a collector update after Editorial moved) gets a new id with a new effect.
+ */
+export function editorialActionCommandId(input: {
+  customerId: string;
+  siteId: string;
+  itemId: string;
+  postId: string;
+  action: EditorialActionKind;
+  contentHash?: string | null;
+  contentRevision?: number | null;
+  locale?: string | null;
+  stamp?: string | null;
+}): string {
+  const key = [
+    input.customerId,
+    input.siteId,
+    input.itemId,
+    input.postId,
+    input.action,
+    input.contentHash ?? "",
+    input.contentRevision == null ? "" : String(input.contentRevision),
+    localeKey(input.locale),
+    input.stamp ?? "",
+  ].join("|");
+  return `ea_${stableHash(key)}`;
+}
+
+function stableHash(input: string): string {
+  let first = 0x811c9dc5;
+  let second = 0x9e3779b9;
+  for (let index = 0; index < input.length; index += 1) {
+    const code = input.charCodeAt(index);
+    first = Math.imul(first ^ code, 0x01000193);
+    second = Math.imul(second ^ code, 0x85ebca6b);
+    second = (second << 13) | (second >>> 19);
+  }
+  return `${(first >>> 0).toString(16).padStart(8, "0")}${(second >>> 0).toString(16).padStart(8, "0")}`;
+}
+
+export type EditorialActionCopy = { label: string; note: string };
+
+/** The button and the one sentence under it that says what will happen. */
+export function editorialActionCopy(kind: EditorialActionKind, reason: EditorialActionReason): EditorialActionCopy {
+  if (kind === "retry") {
+    return {
+      label: "Try again",
+      note: "Editorial checks it again. Nothing goes out until it passes.",
+    };
+  }
+  if (kind === "approve") {
+    return {
+      label: "Approve this version",
+      note: "Approves this exact version. It isn't published yet.",
+    };
+  }
+  return {
+    label: "Drop it",
+    note:
+      reason === "awaiting_approval"
+        ? "Drops this article so it won't go out. This can't be undone."
+        : "Drops this post so it won't go out. This can't be undone.",
+  };
+}
+
+export type EditorialNotice = { line: string; tone: "good" | "bad" | "calm" };
+
+const NOTICES: Record<string, EditorialNotice> = {
+  retry_sent: { tone: "good", line: "Editorial will check it again. Nothing goes out until it passes." },
+  already_checking: { tone: "good", line: "Editorial is already checking it again." },
+  cancelled: { tone: "good", line: "Dropped. It won't go out." },
+  already_cancelled: { tone: "good", line: "It's already dropped." },
+  approved: { tone: "good", line: "Approved this exact version. It isn't published yet." },
+  already_approved: { tone: "good", line: "You already approved this exact version." },
+  uncertain: {
+    tone: "calm",
+    line: "We couldn't confirm whether that reached Editorial. We'll check the post and won't send it again.",
+  },
+  stale_artifact: {
+    tone: "bad",
+    line: "This article changed since you looked at it. Look at the new version before approving.",
+  },
+  no_artifact_version: {
+    tone: "bad",
+    line: "There isn't an exact version to approve yet. Refresh in a moment.",
+  },
+  not_awaiting_approval: {
+    tone: "bad",
+    line: "This article isn't waiting for approval any more, so nothing was changed.",
+  },
+  not_held: {
+    tone: "bad",
+    line: "This post isn't held any more, so there's nothing to try again.",
+  },
+  not_cancelled: {
+    tone: "bad",
+    line: "Editorial kept this post as it was, so it wasn't dropped.",
+  },
+  not_cancellable: {
+    tone: "bad",
+    line: "This post can't be dropped as it is now, so nothing was changed.",
+  },
+  already_published: {
+    tone: "bad",
+    line: "This post has already gone out, so it can't be dropped.",
+  },
+  already_published_approve: {
+    tone: "bad",
+    line: "This article has already gone out, so there's nothing to approve.",
+  },
+  post_not_found: {
+    tone: "bad",
+    line: "Editorial no longer has this post, so nothing was changed.",
+  },
+  wrong_customer: {
+    tone: "bad",
+    line: "That post isn't on this account, so nothing was changed.",
+  },
+  wrong_site: {
+    tone: "bad",
+    line: "That post belongs to a different site, so nothing was changed.",
+  },
+  site_not_mapped: {
+    tone: "bad",
+    line: "This site isn't connected to Editorial, so nothing was changed.",
+  },
+  editorial_unavailable: {
+    tone: "bad",
+    line: "Editorial didn't answer just now. Nothing was changed; try again in a moment.",
+  },
+  editorial_auth: {
+    tone: "bad",
+    line: "Editorial didn't accept the platform's connection. Nothing was changed.",
+  },
+  editorial_refused: {
+    tone: "bad",
+    line: "Editorial couldn't do that just now. Nothing was changed.",
+  },
+  editorial_not_configured: {
+    tone: "bad",
+    line: "Editorial isn't connected to the platform yet, so nothing was changed.",
+  },
+  reason_required: {
+    tone: "bad",
+    line: "Add a short reason so we know why you're dropping it.",
+  },
+  invalid_action: {
+    tone: "bad",
+    line: "That action isn't available for this post, so nothing was changed.",
+  },
+  command_mismatch: {
+    tone: "bad",
+    line: "That action doesn't match this post, so nothing was changed.",
+  },
+  in_progress: {
+    tone: "calm",
+    line: "We're still checking this action. Refresh in a moment.",
+  },
+};
+
+export function editorialNotice(code: string | null | undefined): EditorialNotice {
+  if (!code) return { tone: "calm", line: "" };
+  return NOTICES[code] ?? { tone: "bad", line: "That action couldn't be used just now. Nothing was changed." };
+}
+
+export const EDITORIAL_NOTICE_CODES = Object.keys(NOTICES);

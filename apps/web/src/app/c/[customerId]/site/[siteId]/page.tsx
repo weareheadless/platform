@@ -53,6 +53,10 @@ export default async function SiteFeedPage({
 
   const filter = isFeedFilter(query.filter) ? query.filter : "all";
   const advanced = (await cookies()).get("wh_advanced")?.value === "1";
+  const actionNotice =
+    query.actionItem && query.actionResult
+      ? { itemId: query.actionItem, code: query.actionResult }
+      : null;
   /* A request to the writer that was refused says which, in words; the code stays in the URL so
      a support question has the same record the job layer wrote. */
   const writeFailure =
@@ -132,6 +136,7 @@ export default async function SiteFeedPage({
       researchNotConfigured={loaded.researchNotConfigured}
       researchFailed={loaded.researchFailed}
       writeFailure={writeFailure}
+      actionNotice={actionNotice}
       crawlseoError={loaded.crawlseoError}
       briefsSkipped={loaded.briefsSkipped}
       items={[...publishedItems, ...comingItems]}

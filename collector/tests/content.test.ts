@@ -53,6 +53,7 @@ describe("editorial content", () => {
     expect(editorialState("held", "social")).toBe("needs_you");
     expect(editorialState("ready", "social")).toBe("approved");
     expect(editorialState("ready", "article")).toBe("needs_you");
+    expect(editorialState("awaiting_approval", "article")).toBe("needs_you");
     expect(editorialState("cancelled", "social")).toBeNull();
   });
 
@@ -60,6 +61,35 @@ describe("editorial content", () => {
     const item = editorialItem(post("held"), { social: { headline: "H", caption: "C" } }, [], "FACT_UNSUPPORTED: 89%");
     expect(ContentItem.parse(item!)).toMatchObject({ state: "needs_you", title: "H", body: "C" });
     expect(item!.reason).toContain("FACT_UNSUPPORTED: 89%");
+  });
+
+  it("an article awaiting approval is the owner's decision, with the exact artifact hash and revision", () => {
+    const item = editorialItem(
+      post("awaiting_approval", "article"),
+      { title: "T", dek: "D" },
+      [],
+      null,
+      { contentHash: "sha256:abc", revision: 4 },
+    );
+    expect(ContentItem.parse(item!)).toMatchObject({
+      state: "needs_you",
+      kind: "article",
+      lane: "articles",
+      contentHash: "sha256:abc",
+      contentRevision: 4,
+      reason: "Written and verified; waiting for approval before it is published.",
+    });
+  });
+
+  it("a held post with no artifact hash still records its revision, and never invents a hash", () => {
+    const item = editorialItem(
+      post("held"),
+      { social: { headline: "H", caption: "C" } },
+      [],
+      "FACT_UNSUPPORTED: 89%",
+      { contentHash: "", revision: 1 },
+    );
+    expect(ContentItem.parse(item!)).toMatchObject({ state: "needs_you", contentHash: null, contentRevision: 1 });
   });
 
   it("a published article links its newest URL and counts the replaced ones", () => {

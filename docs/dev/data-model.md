@@ -28,6 +28,8 @@ that touches it. Do not edit it by hand: `npm run docs:extract` rewrites it and
 | `content_job_runs` | 35 | [`0030_content_jobs.sql`](../../migrations/0030_content_jobs.sql), [`0031_content_job_mappings.sql`](../../migrations/0031_content_job_mappings.sql), [`0032_content_job_destination_schema.sql`](../../migrations/0032_content_job_destination_schema.sql), [`0046_editorial_submission.sql`](../../migrations/0046_editorial_submission.sql) |
 | `content_jobs` | 21 | [`0030_content_jobs.sql`](../../migrations/0030_content_jobs.sql) |
 | `customers` | 5 | [`0001_init.sql`](../../migrations/0001_init.sql) |
+| `editorial_actions` | 19 | [`0078_editorial_owner_actions.sql`](../../migrations/0078_editorial_owner_actions.sql) |
+| `editorial_approvals` | 11 | [`0078_editorial_owner_actions.sql`](../../migrations/0078_editorial_owner_actions.sql) |
 | `feed_stories` | 5 | [`0020_feed.sql`](../../migrations/0020_feed.sql) |
 | `hub_runs` | 10 | [`0076_hub_runs_skipped.sql`](../../migrations/0076_hub_runs_skipped.sql) |
 | `hub_sweep` | 2 | [`0075_hub_sweep.sql`](../../migrations/0075_hub_sweep.sql) |
@@ -42,7 +44,7 @@ that touches it. Do not edit it by hand: `npm run docs:extract` rewrites it and
 | `instruction_revisions` | 6 | [`0001_init.sql`](../../migrations/0001_init.sql) |
 | `intake_messages` | 5 | [`0026_business_profiles.sql`](../../migrations/0026_business_profiles.sql) |
 | `integration_cache` | 3 | [`0025_integration_cache.sql`](../../migrations/0025_integration_cache.sql) |
-| `items` | 22 | [`0003_items.sql`](../../migrations/0003_items.sql) |
+| `items` | 24 | [`0003_items.sql`](../../migrations/0003_items.sql), [`0078_editorial_owner_actions.sql`](../../migrations/0078_editorial_owner_actions.sql) |
 | `lane_configs` | 8 | [`0001_init.sql`](../../migrations/0001_init.sql) |
 | `lanes` | 5 | [`0001_init.sql`](../../migrations/0001_init.sql), [`0002_lanes.sql`](../../migrations/0002_lanes.sql) |
 | `login_attempts` | 3 | [`0001_init.sql`](../../migrations/0001_init.sql) |

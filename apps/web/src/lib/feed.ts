@@ -6,6 +6,12 @@ import type { D1Database } from "./d1";
 import { first } from "./db";
 import { llmSession } from "./llm";
 import { STATE_COPY, dayLabel, ideaEvidence, ideaStatus, laneName, plainReason } from "./plain";
+import {
+  editorialActionCommandId,
+  editorialFeedAction,
+  type EditorialActionKind,
+  type EditorialApprovalRow,
+} from "./editorial-feed";
 import { RESEARCH_TYPE_LABEL, type ResearchFinding } from "./research";
 import type { Rating, RatingRow } from "./ratings";
 import type { PublishEvent } from "./site-publish";
@@ -61,6 +67,17 @@ export type FeedPreview = {
 
 export type FeedAction = { label: string; href: string; external?: boolean; variant?: "primary" | "quiet" };
 
+/** The owner's durable Editorial actions on this exact card: retry/cancel, or approve/cancel. */
+export type FeedOwnerAction = {
+  postId: string;
+  reason: "held" | "awaiting_approval";
+  contentHash: string | null;
+  contentRevision: number | null;
+  approvedHash: string | null;
+  approvedAt: string | null;
+  actions: { kind: EditorialActionKind; commandId: string }[];
+};
+
 /** One fact a decision can show, with the source that recorded it. */
 export type FeedProof = { value: string; label: string; source?: string };
 
@@ -84,6 +101,8 @@ export type FeedEntry = {
   proof?: FeedProof[];
   preview: FeedPreview;
   actions: FeedAction[];
+  /** Controls offered only when this card is an Editorial post waiting on the owner. */
+  ownerAction?: FeedOwnerAction | null;
   advanced: { label: string; value: string }[];
   /** Research only: the owner's judgement, when they have made one. */
   rating?: { findingId: string; rating: Rating | null; reason: string | null };
@@ -101,6 +120,8 @@ export type FeedInput = {
   ratings: RatingRow[];
   messages: FeedMessage[];
   publishes: PublishEvent[];
+  /** Platform approval records for the account, bound to the artifact hash the owner approved. */
+  editorialApprovals?: EditorialApprovalRow[];
 };
 
 // --- Small shared helpers ---------------------------------------------------------------
@@ -189,12 +210,40 @@ function itemActions(item: Item, base: string): FeedAction[] {
   return actions.slice(0, 3);
 }
 
-function itemEntry(item: Item, customerId: string): FeedEntry {
+function ownerActionFor(item: Item, customerId: string, siteId: string, approvals: EditorialApprovalRow[]): FeedOwnerAction | null {
+  const action = editorialFeedAction(item, approvals);
+  if (!action) return null;
+  return {
+    postId: action.postId,
+    reason: action.reason,
+    contentHash: action.contentHash,
+    contentRevision: action.contentRevision,
+    approvedHash: action.approvedHash ?? null,
+    approvedAt: action.approvedAt ?? null,
+    actions: action.actions.map((kind) => ({
+      kind,
+      commandId: editorialActionCommandId({
+        customerId,
+        siteId,
+        itemId: item.id,
+        postId: action.postId,
+        action: kind,
+        contentHash: action.contentHash,
+        contentRevision: action.contentRevision,
+        locale: item.locale,
+        stamp: item.happenedAt,
+      }),
+    })),
+  };
+}
+
+function itemEntry(item: Item, customerId: string, siteId: string, approvals: EditorialApprovalRow[] = []): FeedEntry {
   const base = `/c/${customerId}`;
   const reason = plainReason(item.reason, item.state, item.kind);
   const state = STATE_COPY[item.state] ?? { label: item.state, tone: "calm" as const };
   const published = item.state === "published";
   const needsYou = isNeedsYouItem(item);
+  const ownerAction = ownerActionFor(item, customerId, siteId, approvals);
   return {
     id: `item:${item.id}`,
     source: "item",
@@ -209,11 +258,13 @@ function itemEntry(item: Item, customerId: string): FeedEntry {
     why: reason.lines.join(" ") || (published ? `Went out ${dayLabel(item.happenedAt)}.` : null),
     what: needsYou ? WHAT_HAPPENS[item.kind] ?? null : null,
     preview: itemPreview(item),
-    actions: itemActions(item, base),
+    actions: itemActions(item, base).map((link) => (ownerAction ? { ...link, variant: "quiet" as const } : link)),
+    ...(ownerAction ? { ownerAction } : {}),
     advanced: [
       { label: "State", value: state.label },
       { label: "Kind", value: item.kind },
       { label: "Lane", value: item.laneId },
+      ...(item.contentHash ? [{ label: "Version", value: item.contentHash.slice(0, 19) }] : []),
       ...(item.channel ? [{ label: "Channel", value: item.channel }] : []),
       ...(item.linkStatus ? [{ label: "Link status", value: String(item.linkStatus) }] : []),
       ...(reason.detail ? [{ label: "Gate", value: reason.detail }] : []),
@@ -479,7 +530,9 @@ export function assembleFeed(input: FeedInput): FeedEntry[] {
   const briefsById = new Map(input.briefs.map((entry) => [entry.opportunity.id, entry.brief]));
   const entries: FeedEntry[] = [];
 
-  for (const item of input.items) entries.push(itemEntry(item, input.customerId));
+  for (const item of input.items) {
+    entries.push(itemEntry(item, input.customerId, input.siteId ?? "", input.editorialApprovals ?? []));
+  }
   for (const opportunity of input.opportunities) entries.push(opportunityEntry(opportunity, briefsById.get(opportunity.id), input.customerId));
   entries.push(...numbersEntries(input.briefs, input.customerId));
   for (const finding of input.research) entries.push(researchEntry(finding, ratings.get(finding.id)));
