@@ -6,6 +6,8 @@ import { readScopedMarketingStrategy, marketingRevision, type MarketingRefs, typ
 const text = z.string().regex(/\S/);
 const proposal = z.object({
   title: text, case: text, change: text, uncertainty: text, measure: text,
+  // Historical reviews can coexist with newer proposals after a partial review.
+  observation: text.optional(), ownerRole: text.optional(),
   sources: z.array(text).refine(sources => sources.some(source => source !== "context")),
 });
 export const priorities = z.object({

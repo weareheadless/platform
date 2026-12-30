@@ -4,6 +4,7 @@ import { MarketingPriorities } from "@/components/marketing-priorities";
 import { priorities } from "@/lib/marketing-priorities";
 
 const proposal = { title: "Saturday appointments", case: "Two families requested weekends.",
+  observation: "Both calls came on Friday.", ownerRole: "Confirm whether you could open on Saturday.",
   change: "We would test one Saturday.", uncertainty: "Staff availability", measure: "Bookings", sources: ["pages:1"] };
 const item = { id: "one", revision: 2, planRevision: 1, cycle: "winter", cutoff: "2026-12-01T00:00:00Z",
   objective: "Reach working families", reasoning: "There is no space until March.", dependsOn: [], proposal: null };
@@ -20,8 +21,21 @@ it("distinguishes a reason to wait from a proposal to discuss", () => {
   expect(hold).not.toContain("Discuss this idea");
   const proposed = render(review("proposed", { proposal }));
   expect(proposed).toContain("Discuss this idea");
+  expect(proposed).toContain(proposal.ownerRole);
+  expect(proposed).toContain(proposal.observation);
   expect(proposed).toContain("2026-12-01");
   expect(proposed).not.toContain("Approve");
+});
+
+it("withholds incomplete older suggestions without hiding current work", () => {
+  const current = review("proposed", { proposal });
+  for (const field of ["ownerRole", "observation"]) {
+    const legacy = { ...item, id: "old", status: "conditional", proposal: { ...proposal, title: "Old task", [field]: undefined } };
+    const html = render({ ...current, items: [legacy, ...current.items] });
+    expect(html).not.toContain("Old task");
+    expect(html).toContain("fresh review");
+    expect(html).toContain(proposal.title);
+  }
 });
 
 it.each(["pending", "accepted", "stale", "unreviewed"])("never reoffers %s work", status => {

@@ -162,6 +162,7 @@ describe("signed-in business marketing conversation", () => {
     const scope = { business, project: "native", site: "native-site" };
     const { initial } = question;
     const proposal = { title: "Un atelier le samedi", case: "Trois demandes", change: "Le studio ouvrirait samedi.",
+      observation: "Trois appels vendredi", ownerRole: "Confirmer vos disponibilités",
       measure: "Réservations", uncertainty: "Disponibilité", sources: ["pages:1"] };
     const item = { id: "idea", revision: 1, status: "conditional", planRevision: 0, objective: "Plus de visites",
       cutoff: question.events.E1.at, cycle: "review", reasoning: "Capacity", dependsOn: [initial.fact.id], proposal };
@@ -182,9 +183,10 @@ describe("signed-in business marketing conversation", () => {
       const render = async () => renderToStaticMarkup(await MarketingOverview(pageProps(site))).split("<aside")[0]!;
       const html = await render();
       expect(fetchStub).toHaveBeenCalledTimes(3);
-      for (const field of [item.objective, proposal.title, proposal.case, proposal.change, proposal.measure, proposal.uncertainty])
+      for (const field of [item.objective, proposal.title, proposal.observation, proposal.ownerRole, proposal.case, proposal.change, proposal.measure, proposal.uncertainty])
         expect(html).toContain(field);
       expect(html).not.toContain("#question-");
+      expect(html).toContain("Discuss this idea with the team");
       recordedQuestion();
       expect(await render()).toContain(`#question-${questionId}`);
       view.questions[0]!.revision++;

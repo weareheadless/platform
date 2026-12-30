@@ -24,23 +24,29 @@ export function MarketingPriorities({ view, customerId, siteId, questions }: {
       q.baseRevision === m.question_base_revision)) ?? [];
     if (item.status === "pending") return <p key={item.id}>The team needs to review new information before recommending a next step.</p>;
     if (item.status === "accepted") return <p key={item.id}>Plan accepted. Check Work &amp; schedules for progress. Publication still needs separate approval.</p>;
-    if (item.status === "stale" || item.status === "unreviewed") return <p key={item.id}>This idea needs a fresh review.</p>;
+    if (item.status === "stale" || item.status === "unreviewed" || (action && (!action.observation || !action.ownerRole)))
+      return <p key={item.id}>This idea needs a fresh review. No action is needed from you.</p>;
     return <article key={item.id}>
       <h3>{action?.title ?? "Why we recommend waiting"}</h3>
       <p className="marketing-scope">{item.status === "conditional" ? "Needs more information" : action ? "Proposed" : "On hold"} · Evidence through {item.cutoff?.slice(0, 10)}</p>
-      <p><strong>Goal:</strong> {item.objective}</p>
-      <p><strong>Why:</strong> {action?.case ?? item.reasoning}</p>
       {action ? <>
-        <p><strong>What we propose:</strong> {action.change}</p>
+        <p><strong>What we saw:</strong> {action.observation}</p>
+        <p><strong>Why it matters:</strong> {action.case}</p>
+        <p><strong>What the team would do:</strong> {action.change}</p>
         <p><strong>What’s uncertain:</strong> {action.uncertainty}</p>
-        <p><strong>How we’d judge success:</strong> {action.measure}</p>
-      </> : null}
+        <p className="marketing-owner-role"><strong>Your part:</strong> {action.ownerRole}</p>
+      </> : <p>{item.reasoning}</p>}
       {sent.length ? <>
         <p>We need your input. Answering doesn’t approve any work.</p>
         {sent.map(m => <p key={m.id}><Link href={marketingQuestionHref(customerId, siteId, m.id)}>{m.body}</Link></p>)}
-      </> : item.status === "proposed" ?
-        <p><Link href={marketingHref(customerId, siteId)}>Discuss this idea with the team</Link>. This won’t start any work.</p>
-        : <p>{item.status === "conditional" ? "The team needs more information before this can go ahead. " : ""}No decision is needed here.</p>}
+      </> : action ?
+        <p><Link href={marketingHref(customerId, siteId)}>Discuss this idea with the team</Link>. Discussion alone won’t approve any work.</p>
+        : <p>There’s nothing to approve here.</p>}
+      {action ? <details>
+        <summary>How we’d decide whether it worked</summary>
+        <p><strong>Goal:</strong> {item.objective}</p>
+        <p><strong>How we’d judge success:</strong> {action.measure}</p>
+      </details> : null}
     </article>;
   })}</>;
 }

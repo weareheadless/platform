@@ -142,6 +142,12 @@
 }
 
 .marketing-priority h3 { font-size: clamp(1.25rem, 3vw, 1.85rem); }
+.marketing-priority article { display: grid; gap: .85rem; padding-top: 1rem; line-height: 1.5; }
+.marketing-priority article + article { border-top: 1px solid var(--ops-line); margin-top: 1.5rem; }
+.marketing-priority article :is(h3, p) { margin: 0; }
+.marketing-priority .marketing-owner-role { padding-inline-start: .85rem; border-inline-start: 3px solid currentColor; }
+.marketing-priority summary { cursor: pointer; font-weight: 600; padding-block: .6rem; }
+.marketing-priority details p + p { margin-top: .6rem; }
 .marketing-priority aside { border-inline-start: 1px solid var(--ops-line); padding-inline-start: 1.25rem; }
 .marketing-priority aside h2 { font-size: 1rem; }
 .marketing-work { border-top: 1px solid var(--ops-line); padding-top: 1.25rem; }
