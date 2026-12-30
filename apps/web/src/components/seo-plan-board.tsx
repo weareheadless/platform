@@ -127,10 +127,12 @@ function BoardItem({
   entry,
   card,
   customerId,
+  localSiteId,
 }: {
   entry: CrawlseoPlanBoardItem;
   card: CrawlseoPlanBoardCard;
   customerId: string;
+  localSiteId?: string;
 }) {
   const item = entry.item;
   return (
@@ -157,13 +159,13 @@ function BoardItem({
         <div className="seo-plan-actions">
           {item.status === "proposed" ? (
             <ActionButton
-              action={decidePlanItemAction.bind(null, customerId, item.id, "accepted")}
+              action={decidePlanItemAction.bind(null, customerId, item.id, "accepted", localSiteId)}
               label="Accept"
               busy="Saving…"
             />
           ) : null}
           <ActionButton
-            action={decidePlanItemAction.bind(null, customerId, item.id, "dismissed")}
+            action={decidePlanItemAction.bind(null, customerId, item.id, "dismissed", localSiteId)}
             label="Dismiss"
             busy="Saving…"
             variant="quiet"
@@ -179,11 +181,13 @@ function StepBlock({
   step,
   card,
   customerId,
+  localSiteId,
   collapsed,
 }: {
   step: CrawlseoPlanBoardStep;
   card: CrawlseoPlanBoardCard;
   customerId: string;
+  localSiteId?: string;
   collapsed?: boolean;
 }) {
   const stepState = step.items.some((entry) => entry.item.status === "accepted") ? "Accepted" : "New";
@@ -200,8 +204,8 @@ function StepBlock({
         </p>
       ) : null}
       <ul className="seo-plan-items">
-        {step.items.map((entry) => (
-          <BoardItem key={entry.item.key} entry={entry} card={card} customerId={customerId} />
+          {step.items.map((entry) => (
+            <BoardItem key={entry.item.key} entry={entry} card={card} customerId={customerId} localSiteId={localSiteId} />
         ))}
       </ul>
     </div>
@@ -257,7 +261,7 @@ function OpportunityItem({ group, outside }: { group: CrawlseoPlanBoardOpportuni
   );
 }
 
-function BoardCard({ card, customerId }: { card: CrawlseoPlanBoardCard; customerId: string }) {
+function BoardCard({ card, customerId, localSiteId }: { card: CrawlseoPlanBoardCard; customerId: string; localSiteId?: string }) {
   return (
     <li className="seo-plan-card" data-plan-card-key={card.key}>
       <div className="seo-plan-card-head">
@@ -275,15 +279,9 @@ function BoardCard({ card, customerId }: { card: CrawlseoPlanBoardCard; customer
           <p>{card.pagePaths.join(" · ")}</p>
         </details>
       ) : null}
-      {card.thisMonth && card.thisMonthWhy ? (
-        <p className="seo-plan-why">
-          <span>Why this month: </span>
-          {card.thisMonthWhy}
-        </p>
-      ) : null}
 
       {card.activeStep ? (
-        <StepBlock step={card.activeStep} card={card} customerId={customerId} />
+        <StepBlock step={card.activeStep} card={card} customerId={customerId} localSiteId={localSiteId} />
       ) : (
         <p className="seo-plan-empty">
           {card.status === "done"
@@ -314,7 +312,7 @@ function BoardCard({ card, customerId }: { card: CrawlseoPlanBoardCard; customer
           <summary>Other steps · {card.otherSteps.length}</summary>
           <div className="seo-plan-other-steps-body">
             {card.otherSteps.map((step) => (
-              <StepBlock key={step.key} step={step} card={card} customerId={customerId} collapsed />
+              <StepBlock key={step.key} step={step} card={card} customerId={customerId} localSiteId={localSiteId} collapsed />
             ))}
           </div>
         </details>
@@ -325,7 +323,7 @@ function BoardCard({ card, customerId }: { card: CrawlseoPlanBoardCard; customer
   );
 }
 
-function OutsideItem({ item, customerId }: { item: CrawlseoPlanItemView; customerId: string }) {
+function OutsideItem({ item, customerId, localSiteId }: { item: CrawlseoPlanItemView; customerId: string; localSiteId?: string }) {
   const reason = item.pages.find((page) => page.reason)?.reason ?? null;
   return (
     <li className="seo-plan-item" data-plan-item-key={item.key}>
@@ -359,13 +357,13 @@ function OutsideItem({ item, customerId }: { item: CrawlseoPlanItemView; custome
         <div className="seo-plan-actions">
           {item.status === "proposed" ? (
             <ActionButton
-              action={decidePlanItemAction.bind(null, customerId, item.id, "accepted")}
+              action={decidePlanItemAction.bind(null, customerId, item.id, "accepted", localSiteId)}
               label="Accept"
               busy="Saving…"
             />
           ) : null}
           <ActionButton
-            action={decidePlanItemAction.bind(null, customerId, item.id, "dismissed")}
+            action={decidePlanItemAction.bind(null, customerId, item.id, "dismissed", localSiteId)}
             label="Dismiss"
             busy="Saving…"
             variant="quiet"
@@ -412,12 +410,55 @@ function Section({
   );
 }
 
+function MonthlyReview({ board, customerId, localSiteId }: { board: CrawlseoPlanBoard; customerId: string; localSiteId?: string }) {
+  const { review, reviewStatus } = board;
+  const warning = reviewStatus === "failed" ? "The latest monthly review failed."
+    : reviewStatus === "incomplete" ? "The monthly review is overdue or incomplete." : null;
+  if (!review?.reviewId) return <p role="status">{warning ?? "No validated monthly review is available yet."}</p>;
+  return (
+    <Section id="seo-plan-this-month" title={warning ? "Previous monthly review" : "Latest monthly review"} count={review.initiatives.length} defaultOpen>
+      {warning ? <p role="status">{warning} This earlier review is shown for reference.</p> : null}
+      <p>Evidence through {review.cutoff?.slice(0, 10)}</p>
+      {review.legacy ? <p>Historical review only. No validated page actions.</p> : null}
+      {review.diagnosis ? <p>{review.diagnosis.happened} {review.diagnosis.cause}</p> : null}
+      {review.lastMonthVerdict ? <p>Last month: {review.lastMonthVerdict}</p> : null}
+      {!review.legacy && !review.initiatives.length ? <p>No new work proposed.</p> : null}
+      {review.notNow?.map(({ idea, reason }, i) => <p key={i}>Deferred: {idea} · {reason}</p>)}
+      <ol className="seo-plan-cards">
+        {review.initiatives.map(item => (
+          <li key={item.id} className="seo-plan-card">
+            <h3>{item.title}</h3>
+            <p>{item.legacy ? "Historical · " : ""}{item.decision}{item.decisionReason ? `: ${item.decisionReason}` : ""}</p>
+            <p>{item.outcome}</p>
+            <p>{item.priority}</p>
+            {item.interventions.map((action, i) => (
+              <div key={i}>
+                <p>{action.disposition} · {action.targetPage} · {action.change ?? action.question}</p>
+                {action.rationale ? <p>{action.rationale.statement}</p> : null}
+                {action.missingFacts.length ? <p>Still unknown: {action.missingFacts.join(" · ")}</p> : null}
+                <p>Measure: {action.measure}</p>
+                {!warning && !review.legacy && !item.legacy && action.disposition === "implement" && action.opportunityId && (item.decision === "pending" || item.decision === "accepted") ? (
+                  <Link href={`/c/${customerId}/opportunities/${encodeURIComponent(action.opportunityId)}${localSiteId ? `?siteId=${encodeURIComponent(localSiteId)}` : ""}`}>Review opportunity</Link>
+                ) : null}
+              </div>
+            ))}
+            <p>Done when: {item.doneWhen}</p>
+            <p>Check on {item.reviewDate.slice(0, 10)}: {item.successMeasure}</p>
+          </li>
+        ))}
+      </ol>
+    </Section>
+  );
+}
+
 export function SeoPlanBoard({
   customerId,
+  localSiteId,
   board,
   notice,
 }: {
   customerId: string;
+  localSiteId?: string;
   board: CrawlseoPlanBoard;
   notice?: string | null;
 }) {
@@ -438,11 +479,14 @@ export function SeoPlanBoard({
           </>
         ) : null}
         <p role="status" className="seo-plan-reason">{board.reason}</p>
+        <MonthlyReview board={board} customerId={customerId} localSiteId={localSiteId} />
       </section>
     );
   }
 
   const outsideCount = board.outside.length + board.outsideCards.length;
+  // Older CrawlSEO versions split open inventory into two lists.
+  const open = [...board.thisMonth.map(card => ({ ...card, thisMonth: false, thisMonthWhy: null })), ...board.rest];
   return (
     <section className="seo-plan" aria-labelledby="seo-plan-heading">
       <div className="seo-plan-head">
@@ -461,28 +505,15 @@ export function SeoPlanBoard({
         {board.linkCoverage.linksNotStored} missing link records · {board.linkCoverage.linksOutsideCrawl} links to pages outside the check
       </p>
 
-      <Section id="seo-plan-this-month" title="This month" count={board.thisMonth.length} defaultOpen>
-        <p className="seo-plan-section-note">
-          The 3–5 jobs to work on now, taken in CrawlSEO&apos;s board order until the monthly review picks them.
-        </p>
-        {board.thisMonth.length === 0 ? (
-          <p className="seo-plan-empty">No open job in the plan.</p>
-        ) : (
-          <ul className="seo-plan-cards">
-            {board.thisMonth.map((card) => (
-              <BoardCard key={card.key} card={card} customerId={customerId} />
-            ))}
-          </ul>
-        )}
-      </Section>
+      <MonthlyReview board={board} customerId={customerId} localSiteId={localSiteId} />
 
-      <Section id="seo-plan-rest" title="Rest of the board" count={board.rest.length}>
-        {board.rest.length === 0 ? (
+      <Section id="seo-plan-rest" title="Open jobs" count={open.length}>
+        {open.length === 0 ? (
           <p className="seo-plan-empty">Nothing else is open.</p>
         ) : (
           <ul className="seo-plan-cards">
-            {board.rest.map((card) => (
-              <BoardCard key={card.key} card={card} customerId={customerId} />
+            {open.map((card) => (
+              <BoardCard key={card.key} card={card} customerId={customerId} localSiteId={localSiteId} />
             ))}
           </ul>
         )}
@@ -494,7 +525,7 @@ export function SeoPlanBoard({
         ) : (
           <ul className="seo-plan-cards">
             {board.finished.map((card) => (
-              <BoardCard key={card.key} card={card} customerId={customerId} />
+              <BoardCard key={card.key} card={card} customerId={customerId} localSiteId={localSiteId} />
             ))}
           </ul>
         )}
@@ -504,7 +535,7 @@ export function SeoPlanBoard({
         {board.outside.length > 0 ? (
           <ul className="seo-plan-items">
             {board.outside.map((item) => (
-              <OutsideItem key={item.key} item={item} customerId={customerId} />
+              <OutsideItem key={item.key} item={item} customerId={customerId} localSiteId={localSiteId} />
             ))}
           </ul>
         ) : null}

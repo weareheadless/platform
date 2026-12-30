@@ -56,7 +56,7 @@ import {
 } from "../src/lib/idea-implement";
 import { readSiteForPage } from "../src/lib/sites";
 import { implementIdeaAction } from "../src/app/c/[customerId]/opportunities/implement-action";
-import { seedTenant, testDatabase } from "./fixtures/fake-d1";
+import { seedCrawlseo, seedTenant, testDatabase } from "./fixtures/fake-d1";
 
 const brief: WorkBrief = {
   schemaVersion: "1.0",
@@ -263,6 +263,7 @@ function addSite(
 function siteWorld(sites: Parameters<typeof addSite>[1][]): { database: import("@/lib/d1").D1Database; sqlite: Sqlite } {
   const { database, sqlite } = testDatabase();
   seedTenant(sqlite, "tenant-a");
+  seedCrawlseo(sqlite, "tenant-a", sites.map(site => site.id));
   for (const site of sites) addSite(sqlite, site);
   return { database, sqlite };
 }
@@ -337,6 +338,15 @@ describe("implementing an idea on the site that serves it", () => {
     mocks.settleChange.mockResolvedValue({ state: "verified", reason: "The block is there.", corrections: 0, instruction: acceptedCheck.instruction });
   });
 
+  it("refuses to implement a site without a registered mapping", async () => {
+    const { database, sqlite } = siteWorld([{ id: "site-own", url: "https://ideas.example.test", createdAt: "2026-01-01T00:00:00Z" }]);
+    sqlite.prepare("DELETE FROM tenant_provisioning WHERE step LIKE 'crawlseo_site:%'").run();
+    mocks.database = database;
+    expect(await runAction()).toBe("/c/tenant-a/opportunities/op?notice=no-site&siteId=site-own");
+    expect(mocks.readBrief).not.toHaveBeenCalled();
+    expect(mocks.webmasterTurn).not.toHaveBeenCalled();
+  });
+
   it("records a clear reason and touches no site when the idea's page URL matches none of the account's sites", async () => {
     const { database, sqlite } = siteWorld([
       { id: "site-own", url: "https://own.example.test", createdAt: "2026-01-01T00:00:00Z" },
@@ -346,7 +356,7 @@ describe("implementing an idea on the site that serves it", () => {
 
     const redirected = await runAction();
 
-    expect(redirected).toBe("/c/tenant-a/opportunities/op?notice=no-site");
+    expect(redirected).toBe("/c/tenant-a/opportunities/op?notice=no-site&siteId=site-own");
     expect(mocks.checkIdea).not.toHaveBeenCalled();
     expect(mocks.webmasterTurn).not.toHaveBeenCalled();
     expect(mocks.settleChange).not.toHaveBeenCalled();
@@ -397,7 +407,7 @@ describe("implementing an idea on the site that serves it", () => {
 
     const redirected = await runAction();
 
-    expect(redirected).toBe("/c/tenant-a/opportunities/op?notice=awaiting-approval");
+    expect(redirected).toBe("/c/tenant-a/opportunities/op?notice=awaiting-approval&siteId=site-own");
     expect(mocks.settleChange).not.toHaveBeenCalled();
     const run = sqlite.prepare("SELECT verdict, status, message_id FROM idea_runs").get() as {
       verdict: string;
@@ -437,7 +447,7 @@ describe("implementing an idea on the site that serves it", () => {
 
     const redirected = await runAction();
 
-    expect(redirected).toBe("/c/tenant-a/opportunities/op?notice=turn-failed");
+    expect(redirected).toBe("/c/tenant-a/opportunities/op?notice=turn-failed&siteId=site-own");
     expect(mocks.settleChange).not.toHaveBeenCalled();
     const run = sqlite.prepare("SELECT verdict, reason FROM idea_runs").get() as { verdict: string; reason: string };
     expect(run.verdict).toBe("failed");
@@ -462,7 +472,7 @@ describe("implementing an idea on the site that serves it", () => {
 
     const redirected = await runAction();
 
-    expect(redirected).toBe("/c/tenant-a/opportunities/op?notice=verified");
+    expect(redirected).toBe("/c/tenant-a/opportunities/op?notice=verified&siteId=site-own");
     expect(mocks.settleChange).toHaveBeenCalledOnce();
     const run = sqlite.prepare("SELECT verdict FROM idea_runs").get() as { verdict: string };
     expect(run.verdict).toBe("accepted");

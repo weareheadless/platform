@@ -61,7 +61,9 @@ import type {
   CrawlseoPlanItemView,
 } from "@/lib/crawlseo";
 import SeoPage from "@/app/c/[customerId]/seo/page";
+import { writeArticleAction } from "@/app/c/[customerId]/opportunities/write-article-action";
 import { decidePlanItemAction } from "@/app/c/[customerId]/seo/plan-actions";
+import { resolveDashboardSiteSelection } from "@/lib/dashboard-site-selection";
 import { seedCrawlseo, seedCustomer, testDatabase } from "./fixtures/fake-d1";
 
 type Board = Parameters<typeof SeoPlanBoard>[0]["board"];
@@ -216,6 +218,57 @@ beforeEach(() => {
 });
 
 describe("SEO plan board", () => {
+  it("checks the draft site again and keeps it when a brief is unavailable", async () => {
+    for (const id of ["site-1", "site-2"]) {
+      state.sqlite.prepare("INSERT INTO sites (id, customer_id, url, status) VALUES (?, ?, ?, ?)").run(id, "fixture-account", `https://${id}.test`, "ready");
+    }
+    for (const id of [undefined, "foreign", "site-2"]) {
+      await expect(writeArticleAction("fixture-account", "idea", id)).rejects.toThrow("redirect:/c/fixture-account/seo?");
+    }
+    expect(mocks.readBrief).not.toHaveBeenCalled();
+    await expect(writeArticleAction("fixture-account", "idea", "site-1")).rejects.toThrow("notice=no-brief&siteId=site-1");
+    expect(mocks.readBrief).toHaveBeenCalledWith("platform:fixture-account", "idea", "platform:fixture-account:site-1");
+    expect(resolveDashboardSiteSelection(["site-1"], ["site-1", "site-1"]).ok).toBe(false);
+    expect(resolveDashboardSiteSelection(["site-1"], " ").ok).toBe(false);
+  });
+  it("requires a choice when multiple dashboard sites exist and carries a valid choice through SEO links", async () => {
+    seedCrawlseo(state.sqlite, "fixture-account", ["site-2"]);
+    state.sqlite.prepare("INSERT INTO sites (id, customer_id, url, status) VALUES (?, ?, ?, ?)").run("site-1", "fixture-account", "https://one.test", "ready");
+    state.sqlite.prepare("INSERT INTO sites (id, customer_id, url, status) VALUES (?, ?, ?, ?)").run("site-2", "fixture-account", "https://two.test", "ready");
+    const noChoiceHtml = await renderPage(fixtureBoard());
+    expect(noChoiceHtml).toContain("Choose a site before viewing or changing its SEO plan.");
+    expect(noChoiceHtml).toContain("one.test");
+    expect(mocks.readPlanBoard).not.toHaveBeenCalled();
+    expect(mocks.listOpportunities).not.toHaveBeenCalled();
+
+    mocks.listOpportunities.mockResolvedValue({ total: 0, items: [], nextCursor: "next/page" });
+    const selectedHtml = renderToStaticMarkup(await SeoPage({
+      params: Promise.resolve({ customerId: "fixture-account" }),
+      searchParams: Promise.resolve({ siteId: "site-2" }),
+    }));
+    expect(mocks.readPlanBoard).toHaveBeenCalledWith("platform:fixture-account:site-2");
+    expect(mocks.listOpportunities).toHaveBeenCalledWith("platform:fixture-account", expect.objectContaining({
+      siteId: "platform:fixture-account:site-2",
+    }));
+    expect(selectedHtml).toContain("siteId=site-2");
+    expect(selectedHtml).toContain("siteId=site-2&amp;cursor=next%2Fpage");
+  });
+
+  it("rejects unknown and ambiguous selections without falling back", async () => {
+    seedCrawlseo(state.sqlite, "fixture-account", ["site-2"]);
+    state.sqlite.prepare("INSERT INTO sites (id, customer_id, url, status) VALUES (?, ?, ?, ?)").run("site-1", "fixture-account", "https://one.test", "ready");
+    state.sqlite.prepare("INSERT INTO sites (id, customer_id, url, status) VALUES (?, ?, ?, ?)").run("site-2", "fixture-account", "https://two.test", "ready");
+    const html = renderToStaticMarkup(await SeoPage({
+      params: Promise.resolve({ customerId: "fixture-account" }),
+      searchParams: Promise.resolve({ siteId: "somebody-elses-site" }),
+    }));
+    expect(html).toContain("That site is not available for this customer.");
+    expect(mocks.readPlanBoard).not.toHaveBeenCalled();
+    expect(mocks.listOpportunities).not.toHaveBeenCalled();
+    expect(resolveDashboardSiteSelection(["site-1", "site-2"])).toEqual({ ok: false, reason: "ambiguous" });
+    expect(resolveDashboardSiteSelection(["site-1", "site-2"], "unknown")).toEqual({ ok: false, reason: "unknown" });
+  });
+
   it("shows an empty board for a project awaiting its first site", async () => {
     state.sqlite.prepare("DELETE FROM tenant_provisioning WHERE step LIKE 'crawlseo_site:%'").run();
     mocks.readPlanBoard.mockRejectedValueOnce(new CrawlSeoHttpError(404, "/internal/path"));
@@ -236,14 +289,15 @@ describe("SEO plan board", () => {
     const board = fixtureBoard();
     const html = renderToStaticMarkup(<SeoPlanBoard customerId="fixture-account" board={board} />);
     expect(html).toContain("Board");
-    expect(html).toContain("This month");
+    expect(html).toContain("No validated monthly review");
+    expect(html).not.toContain("first open jobs");
     expect(html).toContain("First job title");
     expect(html).toContain("Second job title");
     expect(html).toContain("Rest job title");
     expect(html).toContain("Finished job title");
     expect(html).toContain("Outside the plan");
     expect(html.indexOf("First job title")).toBeLessThan(html.indexOf("Second job title"));
-    expect(html.indexOf("Second job title")).toBeLessThan(html.indexOf("Rest of the board"));
+    expect(html.indexOf("Second job title")).toBeLessThan(html.indexOf("Rest job title"));
     expect(html).toContain("Ranks in search");
     expect(html).toContain("What to do:");
     expect(html).toContain("Done when none of these pages are left as ranking problems.");
@@ -252,6 +306,47 @@ describe("SEO plan board", () => {
     expect(html).toContain("Accept");
     expect(html).toContain("Dismiss");
     expect(html).toContain("Details for agents");
+  });
+
+  it("links only actionable, current interventions and displays missing evidence", () => {
+    const board = fixtureBoard({ review: {
+      reviewId: "review", cutoff: "2026-12-20", legacy: false, diagnosis: null,
+      initiatives: [{
+        id: "i", title: "Check availability", outcome: "Clearer terms", priority: "This week",
+        doneWhen: "Published", successMeasure: "Enquiries", reviewDate: "2027-01-20",
+        legacy: false, decision: "pending", decisionReason: null,
+        interventions: [{
+          targetPage: "/terms", disposition: "implement", change: "Clarify", question: null,
+          opportunityId: "action-1", rationale: null, missingFacts: ["Capacity"], measure: "Requests",
+        }],
+      }],
+    } });
+    const render = () => renderToStaticMarkup(<SeoPlanBoard customerId="fixture-account" localSiteId="site/a" board={board} />);
+    expect(render()).toContain("/opportunities/action-1?siteId=site%2Fa");
+    expect(render()).toContain("Still unknown: Capacity");
+    board.reviewStatus = "failed";
+    expect(render()).toContain("The latest monthly review failed.");
+    expect(render()).not.toContain("/opportunities/action-1");
+    board.reviewStatus = "valid";
+    board.review!.legacy = true;
+    expect(render()).not.toContain("/opportunities/action-1");
+    board.review!.legacy = false;
+    board.review!.initiatives[0]!.decision = "parked";
+    expect(render()).not.toContain("/opportunities/action-1");
+  });
+
+  it("shows a hold separately from open jobs", () => {
+    const board = fixtureBoard({ review: {
+      reviewId: "review", cutoff: "2026-12-20", legacy: false, initiatives: [],
+      diagnosis: { happened: "Coverage changed.", cause: "Wait for comparable data." },
+      lastMonthVerdict: "Too early to tell.", notNow: [{ idea: "New guide", reason: "Demand unclear." }],
+    } });
+    const html = renderToStaticMarkup(<SeoPlanBoard customerId="fixture-account" board={board} />);
+    expect(html).toContain("No new work proposed.");
+    expect(html).toContain("Wait for comparable data.");
+    expect(html).toContain("Last month: Too early to tell.");
+    expect(html).toContain("Deferred: New guide · Demand unclear.");
+    expect(html).toContain("Open jobs");
   });
 
   it("shows the no-story prompt pointing to WAH Settings", () => {
@@ -310,6 +405,33 @@ describe("SEO plan board", () => {
       "dismissed",
       "Owner Name",
     );
+  });
+
+  it("uses the explicitly selected owned site for a plan decision and refuses ambiguity", async () => {
+    seedCrawlseo(state.sqlite, "fixture-account", ["site-2"]);
+    state.sqlite.prepare("INSERT INTO sites (id, customer_id, url, status) VALUES (?, ?, ?, ?)").run("site-1", "fixture-account", "https://one.test", "ready");
+    state.sqlite.prepare("INSERT INTO sites (id, customer_id, url, status) VALUES (?, ?, ?, ?)").run("site-2", "fixture-account", "https://two.test", "ready");
+    await decidePlanItemAction("fixture-account", "item-1", "accepted", "site-2");
+    expect(mocks.decidePlanItem).toHaveBeenCalledWith("platform:fixture-account:site-2", "item-1", "accepted", "Owner Name");
+    await expect(decidePlanItemAction("fixture-account", "item-1", "accepted")).rejects.toThrow(
+      "redirect:/c/fixture-account/seo?plan_notice=select-site",
+    );
+    expect(mocks.decidePlanItem).toHaveBeenCalledTimes(1);
+  });
+
+  it("does not send a decision for an unknown site and keeps the selection on a refusal redirect", async () => {
+    seedCrawlseo(state.sqlite, "fixture-account", ["site-2"]);
+    state.sqlite.prepare("INSERT INTO sites (id, customer_id, url, status) VALUES (?, ?, ?, ?)").run("site-2", "fixture-account", "https://two.test", "ready");
+    await expect(decidePlanItemAction("fixture-account", "item-1", "accepted", "foreign-site")).rejects.toThrow(
+      "redirect:/c/fixture-account/seo?plan_notice=select-site",
+    );
+    expect(mocks.decidePlanItem).not.toHaveBeenCalled();
+
+    mocks.decidePlanItem.mockRejectedValueOnce(new Error("unavailable"));
+    await expect(decidePlanItemAction("fixture-account", "item-1", "accepted", "site-2")).rejects.toThrow(
+      "redirect:/c/fixture-account/seo?plan_notice=refused&siteId=site-2",
+    );
+    expect(mocks.decidePlanItem).toHaveBeenCalledWith("platform:fixture-account:site-2", "item-1", "accepted", "Owner Name");
   });
 
   it("redirects with a notice when CrawlSEO refuses the decision", async () => {
