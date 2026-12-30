@@ -144,6 +144,15 @@ Its environment is `/SOCIAL/configs/headless-collector.env`, mode 600, described
 `LOOKBACK_DAYS`, `LIVE_CHECK_DAYS`. The unit pins the interpreter
 (`/home/admin/.local/bin/node`) because `node:sqlite` needs Node 22 and the system node is 20.
 
+The collector also pulls the owner's newsletter picks from the authenticated collector lane
+(`GET /api/ingest/newsletter-actions?portal=...` with `INGEST_TOKEN`; not a public endpoint). It
+applies each durable `newsletter_actions` command in HubSpot with the composer's own token path
+(`NEWSLETTER_HUBSPOT_ENV`, never copied into platform config), sets the subscriber list the last
+published send used on the chosen draft, archives the other draft, reads both back and posts the
+result to the same route. The platform never stores a HubSpot token and never sends or publishes a
+marketing email; "sent" is only HubSpot's PUBLISHED state with a publish date, read back by the
+collector's content pass.
+
 ## Verification
 
 After a change, in this order:

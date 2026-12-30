@@ -9,6 +9,7 @@ themselves; `npm run docs:extract` rewrites it and `npm run docs:check` fails wh
 | `GET` | `/.well-known/tenant-assertions/jwks.json` | [`apps/web/src/app/.well-known/tenant-assertions/jwks.json/route.ts:16`](../../../apps/web/src/app/.well-known/tenant-assertions/jwks.json/route.ts#L16) |
 | `POST` | `/api/hub/events` | [`apps/web/src/app/api/hub/events/route.ts:12`](../../../apps/web/src/app/api/hub/events/route.ts#L12) |
 | `POST` | `/api/ingest/items` | [`apps/web/src/app/api/ingest/items/route.ts:16`](../../../apps/web/src/app/api/ingest/items/route.ts#L16) |
+| `GET,POST` | `/api/ingest/newsletter-actions` | [`apps/web/src/app/api/ingest/newsletter-actions/route.ts:20`](../../../apps/web/src/app/api/ingest/newsletter-actions/route.ts#L20) |
 | `POST` | `/api/ingest/runs` | [`apps/web/src/app/api/ingest/runs/route.ts:13`](../../../apps/web/src/app/api/ingest/runs/route.ts#L13) |
 | `PUT,HEAD` | `/api/ingest/v1/media/:sha256` | [`apps/web/src/app/api/ingest/v1/media/[sha256]/route.ts:25`](../../../apps/web/src/app/api/ingest/v1/media/[sha256]/route.ts#L25) |
 | `POST` | `/api/ingest/v1/sites/:siteId/batches` | [`apps/web/src/app/api/ingest/v1/sites/[siteId]/batches/route.ts:22`](../../../apps/web/src/app/api/ingest/v1/sites/[siteId]/batches/route.ts#L22) |

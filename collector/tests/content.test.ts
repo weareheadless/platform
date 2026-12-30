@@ -145,7 +145,15 @@ describe("newsletter content", () => {
   it("an unsent draft of this week needs a person; after the week it was never sent", () => {
     expect(newsletterState(row("2026-12-01T00:00:00Z"), { state: "DRAFT" }, NOW)).toBe("needs_you");
     expect(newsletterState(row("2026-11-20T00:00:00Z"), { state: "DRAFT" }, NOW)).toBe("unsent");
-    expect(newsletterState(row("2026-11-20T00:00:00Z"), { state: "PUBLISHED", isPublished: true }, NOW)).toBe("published");
+    expect(
+      newsletterState(row("2026-11-20T00:00:00Z"), { state: "PUBLISHED", isPublished: true, publishedAt: "2026-11-21T10:00:00Z" }, NOW),
+    ).toBe("published");
+  });
+
+  it("only HubSpot's PUBLISHED state with a publish date counts as sent, never a schedule or draft", () => {
+    expect(newsletterState(row("2026-12-01T00:00:00Z"), { state: "SCHEDULED", isPublished: false }, NOW)).toBe("needs_you");
+    expect(newsletterState(row("2026-12-01T00:00:00Z"), { state: "PUBLISHED", isPublished: false }, NOW)).toBe("needs_you");
+    expect(newsletterState(row("2026-12-01T00:00:00Z"), { state: "PUBLISHED", isPublished: true }, NOW)).toBe("needs_you");
   });
 
   it("shows the subject and where to send it from", () => {
@@ -157,5 +165,54 @@ describe("newsletter content", () => {
       notes: ["Listing featured: selva"],
     });
     expect(item!.reason).toContain("option B");
+  });
+
+  it("carries the draft id, updated-at, week group and preview text the owner card binds to", () => {
+    const item = newsletterItem(
+      { newsletter_id: "newsletter-2026-12-28-a", hubspot_email_id: "231594253901", status: "VERIFIED", last_error: null, created_at: "2026-12-28T14:01:08Z" },
+      {
+        id: "231594253901",
+        subject: "Tulum's 48% correction",
+        name: "Newsletter — December 28, 2026 · Option A",
+        state: "DRAFT",
+        isPublished: false,
+        updatedAt: "2026-12-28T14:01:10.345Z",
+        content: { widgets: { preview_text: { body: { value: "Prices fell, rents fell with them." } } } },
+      },
+      [],
+      "555",
+      NOW,
+    );
+    expect(ContentItem.parse(item!)).toMatchObject({
+      externalId: "231594253901",
+      externalUpdatedAt: "2026-12-28T14:01:10.345Z",
+      groupKey: "newsletter-2026-12-28",
+      previewText: "Prices fell, rents fell with them.",
+      publishedAt: null,
+      state: "needs_you",
+    });
+  });
+
+  it("a published readback carries its publish time and the same draft identity", () => {
+    const item = newsletterItem(
+      { newsletter_id: "newsletter-2026-12-21-b", hubspot_email_id: "231107908875", status: "VERIFIED", last_error: null, created_at: "2026-12-21T14:01:28Z" },
+      {
+        id: "231107908875",
+        subject: "In Tulum, the discount is not the point",
+        state: "PUBLISHED",
+        isPublished: true,
+        publishedAt: "2026-12-22T22:35:23.589Z",
+        updatedAt: "2026-12-22T22:38:07.686Z",
+      },
+      [],
+      "555",
+      NOW,
+    );
+    expect(ContentItem.parse(item!)).toMatchObject({
+      state: "published",
+      externalId: "231107908875",
+      publishedAt: "2026-12-22T22:35:23.589Z",
+      groupKey: "newsletter-2026-12-21",
+    });
   });
 });

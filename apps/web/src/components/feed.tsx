@@ -5,6 +5,7 @@ import { AdvancedToggle } from "@/components/advanced-toggle";
 import { DecisionAction, DecisionHero, EntryExpansion } from "@/components/decision-hero";
 import { DecisionQueue } from "@/components/decision-queue";
 import { EditorialActionPanel } from "@/components/editorial-actions";
+import { NewsletterCardPanel } from "@/components/newsletter-card";
 import { Icon } from "@/components/icon";
 import { PulseBar } from "@/components/pulse-bar";
 import { FEED_FILTERS, type FeedEntry, type FeedFilter } from "@/lib/feed";
@@ -48,7 +49,7 @@ function EntryPreview({ entry }: { entry: FeedEntry }) {
     return (
       <div className="feed-mail">
         <span className="feed-mail-to">To your subscribers</span>
-        <p>Written and laid out in HubSpot. Open it, read it properly, then send it.</p>
+        <p>Written and laid out in HubSpot. The platform never sends it; you press Send there.</p>
       </div>
     );
   }
@@ -157,6 +158,7 @@ function FeedCard({
   advanced,
   showRating,
   actionNotice,
+  newsletterNotice,
 }: {
   entry: FeedEntry;
   customerId: string;
@@ -165,6 +167,7 @@ function FeedCard({
   advanced: boolean;
   showRating: boolean;
   actionNotice?: { itemId: string; code: string; state?: string | null } | null;
+  newsletterNotice?: { groupKey: string; code: string; state?: string | null } | null;
 }) {
   return (
     <li className="feed-item" data-source={entry.source} data-needs={entry.needsYou ? "true" : undefined}>
@@ -177,7 +180,7 @@ function FeedCard({
           {entry.needsYou ? <span className="pill" data-tone="act">Needs you</span> : null}
         </div>
         <h3 className="feed-title">{entry.title}</h3>
-        <EntryPreview entry={entry} />
+        {entry.newsletter ? null : <EntryPreview entry={entry} />}
         {entry.why ? (
           <p className="feed-why">
             <span className="feed-why-label">Why</span> {entry.why}
@@ -187,6 +190,16 @@ function FeedCard({
           <p className="feed-what">
             <span className="feed-why-label">Next</span> {entry.what}
           </p>
+        ) : null}
+
+        {entry.newsletter && siteId ? (
+          <NewsletterCardPanel
+            entry={entry}
+            customerId={customerId}
+            siteId={siteId}
+            filter={filter}
+            notice={newsletterNotice}
+          />
         ) : null}
 
         {entry.ownerAction && siteId ? (
@@ -372,6 +385,7 @@ function ActivityRow({
   siteId,
   filter,
   actionNotice,
+  newsletterNotice,
 }: {
   entry: FeedEntry;
   base: string;
@@ -379,6 +393,7 @@ function ActivityRow({
   siteId: string | null;
   filter: FeedFilter;
   actionNotice?: { itemId: string; code: string; state?: string | null } | null;
+  newsletterNotice?: { groupKey: string; code: string; state?: string | null } | null;
 }) {
   const noticed = actionNotice && entry.id === `item:${actionNotice.itemId}`;
   return (
@@ -397,7 +412,15 @@ function ActivityRow({
             entry={entry}
             base={base}
             actionsSlot={
-              entry.ownerAction && siteId ? (
+              entry.newsletter && siteId ? (
+                <NewsletterCardPanel
+                  entry={entry}
+                  customerId={customerId}
+                  siteId={siteId}
+                  filter={filter}
+                  notice={newsletterNotice}
+                />
+              ) : entry.ownerAction && siteId ? (
                 <EditorialActionPanel
                   entry={entry}
                   customerId={customerId}
@@ -429,6 +452,7 @@ export function FeedView({
   researchFailed = false,
   writeFailure = null,
   actionNotice = null,
+  newsletterNotice = null,
   crawlseoError,
   briefsSkipped,
   items,
@@ -454,6 +478,8 @@ export function FeedView({
   writeFailure?: string | null;
   /** The result of the owner's last Editorial action, shown on the card it came from. */
   actionNotice?: { itemId: string; code: string; state?: string | null } | null;
+  /** The result of the owner's last newsletter pick, shown on its week's card. */
+  newsletterNotice?: { groupKey: string; code: string; state?: string | null } | null;
   crawlseoError: string | null;
   briefsSkipped: number;
   items: Item[];
@@ -553,7 +579,16 @@ export function FeedView({
                 <>
                   <DecisionHero entry={hero} base={base} />
                   <div className="decision-hero-foot">
-                    {hero.ownerAction && siteId ? (
+                    {hero.newsletter && siteId ? (
+                      <NewsletterCardPanel
+                        entry={hero}
+                        customerId={customerId}
+                        siteId={siteId}
+                        filter={filter}
+                        notice={newsletterNotice}
+                        variant="hero"
+                      />
+                    ) : hero.ownerAction && siteId ? (
                       <EditorialActionPanel
                         entry={hero}
                         customerId={customerId}
@@ -583,7 +618,15 @@ export function FeedView({
                 base={base}
                 actionNotice={actionNotice}
                 renderActions={(entry) =>
-                  entry.ownerAction && siteId ? (
+                  entry.newsletter && siteId ? (
+                    <NewsletterCardPanel
+                      entry={entry}
+                      customerId={customerId}
+                      siteId={siteId}
+                      filter={filter}
+                      notice={newsletterNotice}
+                    />
+                  ) : entry.ownerAction && siteId ? (
                     <EditorialActionPanel
                       entry={entry}
                       customerId={customerId}
@@ -601,7 +644,7 @@ export function FeedView({
             </section>
             <section className="today-panel today-activity-panel" aria-labelledby="activity-title">
               <header className="today-panel-head"><h2 id="activity-title">Activity</h2><Link href={`${base}/updates?kind=activity`}>All updates ↗</Link></header>
-              {activity.length ? <ul className="activity-list">{activity.map((entry) => <ActivityRow key={entry.id} entry={entry} base={base} customerId={customerId} siteId={siteId} filter={filter} actionNotice={actionNotice} />)}</ul> : <p className="today-quiet">No recent activity.</p>}
+              {activity.length ? <ul className="activity-list">{activity.map((entry) => <ActivityRow key={entry.id} entry={entry} base={base} customerId={customerId} siteId={siteId} filter={filter} actionNotice={actionNotice} newsletterNotice={newsletterNotice} />)}</ul> : <p className="today-quiet">No recent activity.</p>}
               <div className="today-folds">
                 <details className="fold-panel"><summary>Your topics</summary><Matters panel={matters} /></details>
                 <details className="fold-panel"><summary>Technical details</summary>
@@ -628,7 +671,7 @@ export function FeedView({
               </header>
               <ol className="feed">
                 {pinned.map((entry) => (
-                  <FeedCard key={entry.id} entry={entry} customerId={customerId} siteId={siteId} filter={filter} advanced={advanced} showRating actionNotice={actionNotice} />
+                  <FeedCard key={entry.id} entry={entry} customerId={customerId} siteId={siteId} filter={filter} advanced={advanced} showRating actionNotice={actionNotice} newsletterNotice={newsletterNotice} />
                 ))}
               </ol>
             </section>
@@ -638,7 +681,7 @@ export function FeedView({
             <section className="block">
               <ol className="feed">
                 {stream.map((entry) => (
-                  <FeedCard key={entry.id} entry={entry} customerId={customerId} siteId={siteId} filter={filter} advanced={advanced} showRating actionNotice={actionNotice} />
+                  <FeedCard key={entry.id} entry={entry} customerId={customerId} siteId={siteId} filter={filter} advanced={advanced} showRating actionNotice={actionNotice} newsletterNotice={newsletterNotice} />
                 ))}
               </ol>
             </section>

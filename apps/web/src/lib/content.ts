@@ -34,6 +34,16 @@ export type Item = {
   editorialPostId?: string | null;
   /** The content-job run's recorded approval hash, when one was approved. */
   jobApprovalHash?: string | null;
+  /** Source artifact id (a newsletter's HubSpot draft id, for example). */
+  externalId?: string | null;
+  /** The artifact's own updated-at the source observed, for exact-version binding. */
+  externalUpdatedAt?: string | null;
+  /** Groups sibling options of one issue into one card. */
+  groupKey?: string | null;
+  /** A reader-facing preview or preheader the source wrote. */
+  previewText?: string | null;
+  /** Source-reported publish time; present only when the source reports it published. */
+  publishedAt?: string | null;
 };
 
 export type ItemFilter = {
@@ -87,7 +97,9 @@ export async function readItems(db: D1Database, filter: ItemFilter): Promise<Ite
               i.reason, i.channel, i.locale, i.happened_at AS happenedAt, i.notes,
               i.source, i.source_ref AS sourceRef, i.content_hash AS contentHash,
               i.content_revision AS contentRevision, i.content_publish AS contentPublish,
-              r.editorial_post_id AS editorialPostId, r.approval_hash AS jobApprovalHash
+              r.editorial_post_id AS editorialPostId, r.approval_hash AS jobApprovalHash,
+              i.external_id AS externalId, i.external_updated_at AS externalUpdatedAt,
+              i.group_key AS groupKey, i.preview_text AS previewText, i.published_at AS publishedAt
          FROM items i LEFT JOIN customers c ON c.id = i.customer_id
          LEFT JOIN content_job_runs r ON (i.source = 'platform:content-job' AND r.id = i.source_ref)
          ${sql}

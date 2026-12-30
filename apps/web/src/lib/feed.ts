@@ -15,6 +15,13 @@ import {
   type EditorialApprovalRow,
   type EditorialDismissalRow,
 } from "./editorial-feed";
+import {
+  newsletterCardModel,
+  newsletterGroupKey,
+  newsletterNotice,
+  type NewsletterCard,
+  type NewsletterPickRow,
+} from "./newsletter-feed";
 import { RESEARCH_TYPE_LABEL, type ResearchFinding } from "./research";
 import type { Rating, RatingRow } from "./ratings";
 import type { PublishEvent } from "./site-publish";
@@ -116,6 +123,8 @@ export type FeedEntry = {
   actions: FeedAction[];
   /** Controls offered only when this card is an Editorial post waiting on the owner. */
   ownerAction?: FeedOwnerAction | null;
+  /** One week's newsletter drafts, grouped so the owner chooses between them on one card. */
+  newsletter?: NewsletterCard | null;
   advanced: { label: string; value: string }[];
   /** Research only: the owner's judgement, when they have made one. */
   rating?: { findingId: string; rating: Rating | null; reason: string | null };
@@ -137,6 +146,8 @@ export type FeedInput = {
   editorialApprovals?: EditorialApprovalRow[];
   /** Platform dismissal records for held posts the owner removed from their needs-you list. */
   editorialDismissals?: EditorialDismissalRow[];
+  /** Durable newsletter picks, newest first, applied in HubSpot by the collector's next pull. */
+  newsletterActions?: NewsletterPickRow[];
 };
 
 // --- Small shared helpers ---------------------------------------------------------------
@@ -166,7 +177,7 @@ function number(n: number): string {
 
 /** What each item kind does when the owner acts — the consequence, and that it can be undone. */
 const WHAT_HAPPENS: Record<string, string> = {
-  newsletter: "We send it to your subscribers. You can still change or stop it first.",
+  newsletter: "It goes out when you press Send in HubSpot. We never send it for you.",
   article: "It goes live on your blog, and you can undo it any time.",
   social_post: "It goes on your Facebook page, and you can take it down later.",
   page_change: "We make the change and measure what happens; you can undo it.",
@@ -218,7 +229,6 @@ function itemPreview(item: Item): FeedPreview {
 
 function itemActions(item: Item, base: string): FeedAction[] {
   const actions: FeedAction[] = [];
-  if (item.kind === "newsletter" && item.actionUrl) actions.push({ label: "Open in HubSpot", href: item.actionUrl, external: true, variant: "primary" });
   if (item.linkUrl) actions.push({ label: item.kind === "article" ? "Read it" : "See it", href: item.linkUrl, external: true, variant: actions.length ? "quiet" : "primary" });
   const view = item.state === "published" ? "published" : item.state === "failed" || item.state === "unsent" ? "problems" : item.state === "needs_you" ? "waiting" : "next";
   actions.push({ label: item.state === "needs_you" ? "Review it" : "All posts", href: `${base}/content?view=${view}`, variant: actions.length ? "quiet" : "primary" });
@@ -331,6 +341,81 @@ function itemEntry(
       ...(item.channel ? [{ label: "Channel", value: item.channel }] : []),
       ...(item.linkStatus ? [{ label: "Link status", value: String(item.linkStatus) }] : []),
       ...(reason.detail ? [{ label: "Gate", value: reason.detail }] : []),
+    ],
+  };
+}
+
+function newsletterEntry(
+  items: Item[],
+  customerId: string,
+  siteId: string,
+  actions: NewsletterPickRow[],
+): FeedEntry | null {
+  if (!items.length) return null;
+  const groupKey = newsletterGroupKey(items[0]!);
+  const pick =
+    actions.find((row) => row.customerId === customerId && row.groupKey === groupKey && (!siteId || row.siteId === siteId)) ?? null;
+  const card = newsletterCardModel(items, pick, customerId, siteId);
+  if (!card) return null;
+  const sent = card.sent;
+  const publishedWithoutDate = !sent && card.options.some((option) => option.state === "published");
+  const needsYou = !sent && card.options.some((option) => ["needs_you", "failed", "unsent"].includes(option.state));
+  const at = card.sentAt ?? items[0]?.happenedAt ?? "";
+  const pickPending = card.pick?.status === "pending" || card.pick?.status === "sending";
+  const pickFailed = card.pick?.status === "failed" || card.pick?.status === "uncertain";
+  const stateLabel = sent
+    ? "Sent"
+    : card.ready
+      ? "Ready to send"
+      : pickPending
+        ? "Setting up"
+        : publishedWithoutDate
+          ? "Published"
+          : needsYou
+            ? "Needs you"
+            : "Completed";
+  const why = sent
+    ? `Sent in HubSpot on ${dayLabel(card.sentAt)}.`
+    : card.ready
+      ? "Your subscribers are on this draft and the other option is archived. Press Send in HubSpot when it's ready."
+      : pickPending
+        ? "Setting this up in HubSpot. Refresh in a moment."
+        : pickFailed && card.pick
+          ? newsletterNotice(card.pick.code, card.pick.state).line
+          : card.options.length > 1
+            ? "Two drafts are ready for this week. Pick the one you want to send."
+            : "Composed in HubSpot and not sent.";
+  const what = sent || publishedWithoutDate ? null : WHAT_HAPPENS.newsletter ?? null;
+  const base = `/c/${customerId}`;
+  return {
+    id: `item:${items[0]!.id}`,
+    source: "item",
+    at: atOf(at),
+    needsYou,
+    impact: needsYou ? itemImpact(items[0]!) : 0,
+    filters: sent || publishedWithoutDate ? ["published", "all"] : needsYou ? ["needs", "all"] : ["all"],
+    title: card.title,
+    eyebrow: ["Newsletter", stateLabel, at ? dayLabel(at) : null].filter(Boolean).join(" · "),
+    why,
+    what,
+    preview: { kind: "newsletter", title: card.title },
+    actions: sent
+      ? [{ label: "All posts", href: `${base}/content?view=published`, variant: "quiet" }]
+      : card.ready
+        ? [{ label: "All posts", href: `${base}/content?view=waiting`, variant: "quiet" }]
+        : [{ label: "All posts", href: `${base}/content`, variant: "quiet" }],
+    newsletter: card,
+    advanced: [
+      { label: "Week", value: card.groupKey },
+      ...card.options.map((option) => ({
+        label: option.label,
+        value: `${option.externalId ?? "No draft id"} · updated ${option.externalUpdatedAt ?? "unknown"} · ${option.state}`,
+      })),
+      ...(card.pick
+        ? [{ label: "Pick", value: `${card.pick.status}${card.pick.code ? ` · ${card.pick.code}` : ""}` }]
+        : []),
+      ...(card.pick?.appliedListId ? [{ label: "Subscriber list", value: card.pick.appliedListId }] : []),
+      ...(card.sentAt ? [{ label: "Published in HubSpot", value: card.sentAt }] : []),
     ],
   };
 }
@@ -592,11 +677,27 @@ export function assembleFeed(input: FeedInput): FeedEntry[] {
   const ratings = new Map(input.ratings.map((row) => [row.findingId, row]));
   const briefsById = new Map(input.briefs.map((entry) => [entry.opportunity.id, entry.brief]));
   const entries: FeedEntry[] = [];
-
+  const newsletterPicks = [...(input.newsletterActions ?? [])].sort((a, b) => {
+    const left = Date.parse(b.createdAt) || 0;
+    const right = Date.parse(a.createdAt) || 0;
+    return left - right || b.id.localeCompare(a.id);
+  });
+  const newsletterGroups = new Map<string, Item[]>();
   for (const item of input.items) {
+    if (item.kind === "newsletter" && (item.laneId === "newsletter" || Boolean(item.groupKey))) {
+      const key = newsletterGroupKey(item);
+      const group = newsletterGroups.get(key) ?? [];
+      group.push(item);
+      newsletterGroups.set(key, group);
+      continue;
+    }
     entries.push(
       itemEntry(item, input.customerId, input.siteId ?? "", input.editorialApprovals ?? [], input.editorialDismissals ?? []),
     );
+  }
+  for (const group of newsletterGroups.values()) {
+    const entry = newsletterEntry(group, input.customerId, input.siteId ?? "", newsletterPicks);
+    if (entry) entries.push(entry);
   }
   for (const opportunity of input.opportunities) entries.push(opportunityEntry(opportunity, briefsById.get(opportunity.id), input.customerId));
   entries.push(...numbersEntries(input.briefs, input.customerId));

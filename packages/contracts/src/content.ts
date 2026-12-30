@@ -55,6 +55,16 @@ export const ContentItem = z.object({
   contentRevision: z.number().int().min(1).nullish(),
   /** Whether approving this exact version publishes it, according to the source's own policy. */
   contentPublish: z.boolean().nullish(),
+  /** Stable id of the source artifact this item is, when the source names one (a draft id). */
+  externalId: z.string().max(200).nullish(),
+  /** The artifact's own updated-at the source observed; owner actions bind to this exact version. */
+  externalUpdatedAt: z.string().datetime().nullish(),
+  /** Groups sibling options of one issue so they show as one card. */
+  groupKey: z.string().max(200).nullish(),
+  /** A reader-facing preview or preheader the source wrote, when it has one. */
+  previewText: z.string().max(1000).nullish(),
+  /** Source-reported publish time; present only when the source reports the item published. */
+  publishedAt: z.string().datetime().nullish(),
 });
 export type ContentItem = z.infer<typeof ContentItem>;
 export type ContentItemDraft = z.input<typeof ContentItem>;

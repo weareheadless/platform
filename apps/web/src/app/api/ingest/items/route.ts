@@ -46,8 +46,8 @@ export async function POST(request: Request): Promise<Response> {
           `INSERT INTO items (id, customer_id, customer_key, lane_id, kind, state, title, body, media_url, media_kind,
                               link_url, link_status, link_location, action_url, reason, channel, locale, happened_at,
                               notes, source, source_ref, observed_at, content_hash, content_revision,
-                              content_publish)
-           VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,?13,?14,?15,?16,?17,?18,?19,?20,?21,?22,?23,?24,?25)
+                              content_publish, external_id, external_updated_at, group_key, preview_text, published_at)
+           VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,?13,?14,?15,?16,?17,?18,?19,?20,?21,?22,?23,?24,?25,?26,?27,?28,?29,?30)
            ON CONFLICT (source, source_ref) DO UPDATE SET
              customer_id = excluded.customer_id, customer_key = excluded.customer_key, lane_id = excluded.lane_id,
              kind = excluded.kind, state = excluded.state, title = excluded.title, body = excluded.body,
@@ -57,7 +57,10 @@ export async function POST(request: Request): Promise<Response> {
              action_url = excluded.action_url, reason = excluded.reason, channel = excluded.channel,
              locale = excluded.locale, happened_at = excluded.happened_at, notes = excluded.notes,
              observed_at = excluded.observed_at, content_hash = excluded.content_hash,
-             content_revision = excluded.content_revision, content_publish = excluded.content_publish`,
+             content_revision = excluded.content_revision, content_publish = excluded.content_publish,
+             external_id = excluded.external_id, external_updated_at = excluded.external_updated_at,
+             group_key = excluded.group_key, preview_text = excluded.preview_text,
+             published_at = excluded.published_at`,
         )
         .bind(
           id,
@@ -85,6 +88,11 @@ export async function POST(request: Request): Promise<Response> {
           item.contentHash ?? null,
           item.contentRevision ?? null,
           item.contentPublish == null ? null : item.contentPublish ? 1 : 0,
+          item.externalId ?? null,
+          item.externalUpdatedAt ?? null,
+          item.groupKey ?? null,
+          item.previewText ?? null,
+          item.publishedAt ?? null,
         ),
     );
   }

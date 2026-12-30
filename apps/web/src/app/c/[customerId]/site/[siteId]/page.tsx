@@ -57,6 +57,10 @@ export default async function SiteFeedPage({
     query.actionItem && query.actionResult
       ? { itemId: query.actionItem, code: query.actionResult, state: query.actionState ?? null }
       : null;
+  const newsletterNotice =
+    query.newsletterGroup && query.newsletterResult
+      ? { groupKey: query.newsletterGroup, code: query.newsletterResult, state: query.newsletterState ?? null }
+      : null;
   /* A request to the writer that was refused says which, in words; the code stays in the URL so
      a support question has the same record the job layer wrote. */
   const writeFailure =
@@ -137,6 +141,7 @@ export default async function SiteFeedPage({
       researchFailed={loaded.researchFailed}
       writeFailure={writeFailure}
       actionNotice={actionNotice}
+      newsletterNotice={newsletterNotice}
       crawlseoError={loaded.crawlseoError}
       briefsSkipped={loaded.briefsSkipped}
       items={[...publishedItems, ...comingItems]}
