@@ -4,6 +4,7 @@ import { rateFindingAction, writeFindingAction, writeTopicAction } from "@/app/c
 import { AdvancedToggle } from "@/components/advanced-toggle";
 import { DecisionAction, DecisionHero, EntryExpansion } from "@/components/decision-hero";
 import { DecisionQueue } from "@/components/decision-queue";
+import { EditorialActionPanel } from "@/components/editorial-actions";
 import { Icon } from "@/components/icon";
 import { PulseBar } from "@/components/pulse-bar";
 import { FEED_FILTERS, type FeedEntry, type FeedFilter } from "@/lib/feed";
@@ -152,14 +153,18 @@ function FeedCard({
   entry,
   customerId,
   siteId,
+  filter,
   advanced,
   showRating,
+  actionNotice,
 }: {
   entry: FeedEntry;
   customerId: string;
   siteId: string | null;
+  filter: FeedFilter;
   advanced: boolean;
   showRating: boolean;
+  actionNotice?: { itemId: string; code: string; state?: string | null } | null;
 }) {
   return (
     <li className="feed-item" data-source={entry.source} data-needs={entry.needsYou ? "true" : undefined}>
@@ -182,6 +187,16 @@ function FeedCard({
           <p className="feed-what">
             <span className="feed-why-label">Next</span> {entry.what}
           </p>
+        ) : null}
+
+        {entry.ownerAction && siteId ? (
+          <EditorialActionPanel
+            entry={entry}
+            customerId={customerId}
+            siteId={siteId}
+            filter={filter}
+            actionNotice={actionNotice}
+          />
         ) : null}
 
         {entry.actions.length ? (
@@ -350,10 +365,25 @@ function ResearchWidget({ entry, href }: { entry: FeedEntry; href: string }) {
 }
 
 /** One line of history: what happened, why, when, and where it leads. */
-function ActivityRow({ entry, base }: { entry: FeedEntry; base: string }) {
+function ActivityRow({
+  entry,
+  base,
+  customerId,
+  siteId,
+  filter,
+  actionNotice,
+}: {
+  entry: FeedEntry;
+  base: string;
+  customerId: string;
+  siteId: string | null;
+  filter: FeedFilter;
+  actionNotice?: { itemId: string; code: string; state?: string | null } | null;
+}) {
+  const noticed = actionNotice && entry.id === `item:${actionNotice.itemId}`;
   return (
     <li>
-      <details className="activity-row">
+      <details className="activity-row" open={noticed ? true : undefined}>
         <summary aria-label={`${entry.title} — expand activity`}>
           <span className="activity-main">
             <span className="activity-title">{entry.title}</span>
@@ -363,7 +393,21 @@ function ActivityRow({ entry, base }: { entry: FeedEntry; base: string }) {
           <span className="activity-chevron" aria-hidden="true">+</span>
         </summary>
         <div className="activity-detail">
-          <EntryExpansion entry={entry} base={base} />
+          <EntryExpansion
+            entry={entry}
+            base={base}
+            actionsSlot={
+              entry.ownerAction && siteId ? (
+                <EditorialActionPanel
+                  entry={entry}
+                  customerId={customerId}
+                  siteId={siteId}
+                  filter={filter}
+                  actionNotice={actionNotice}
+                />
+              ) : undefined
+            }
+          />
         </div>
       </details>
     </li>
@@ -384,6 +428,7 @@ export function FeedView({
   researchNotConfigured,
   researchFailed = false,
   writeFailure = null,
+  actionNotice = null,
   crawlseoError,
   briefsSkipped,
   items,
@@ -407,6 +452,8 @@ export function FeedView({
   researchFailed?: boolean;
   /** A refused request to the writer, already in words; null when there is nothing to say. */
   writeFailure?: string | null;
+  /** The result of the owner's last Editorial action, shown on the card it came from. */
+  actionNotice?: { itemId: string; code: string; state?: string | null } | null;
   crawlseoError: string | null;
   briefsSkipped: number;
   items: Item[];
@@ -427,7 +474,12 @@ export function FeedView({
   // The newest finding stands in the rail, and its own tab is one click away. In the history list
   // it buried everything else — 26 of them read as a single line of research and no activity.
   const research = filter === "all" ? stream.find((entry) => entry.source === "research") : undefined;
-  const activity = filter === "all" ? stream.filter((entry) => entry.source !== "research").slice(0, 6) : [];
+  const allActivity = filter === "all" ? stream.filter((entry) => entry.source !== "research") : [];
+  const activity = allActivity.slice(0, 6);
+  const noticedEntry = actionNotice
+    ? allActivity.find((entry) => entry.id === `item:${actionNotice.itemId}`)
+    : undefined;
+  if (noticedEntry && !activity.includes(noticedEntry)) activity.push(noticedEntry);
 
   return (
     <>
@@ -500,7 +552,20 @@ export function FeedView({
               {hero ? (
                 <>
                   <DecisionHero entry={hero} base={base} />
-                  <div className="decision-hero-foot"><DecisionAction entry={hero} base={base} /></div>
+                  <div className="decision-hero-foot">
+                    {hero.ownerAction && siteId ? (
+                      <EditorialActionPanel
+                        entry={hero}
+                        customerId={customerId}
+                        siteId={siteId}
+                        filter={filter}
+                        actionNotice={actionNotice}
+                        variant="hero"
+                      />
+                    ) : (
+                      <DecisionAction entry={hero} base={base} />
+                    )}
+                  </div>
                 </>
               ) : <div className="today-clear"><h2>Nothing waiting on you.</h2><p>The next decision appears here.</p><Link href={`${base}/seo`}>Review SEO recommendations ↗</Link></div>}
             </section>
@@ -511,7 +576,24 @@ export function FeedView({
             </section>
             <section className="today-panel today-queue-panel" aria-labelledby="today-queue-title">
               <h2 id="today-queue-title">Waiting on you</h2>
-              <DecisionQueue entries={queue} total={pinned.length} shown={1 + queue.length} base={base} />
+              <DecisionQueue
+                entries={queue}
+                total={pinned.length}
+                shown={1 + queue.length}
+                base={base}
+                actionNotice={actionNotice}
+                renderActions={(entry) =>
+                  entry.ownerAction && siteId ? (
+                    <EditorialActionPanel
+                      entry={entry}
+                      customerId={customerId}
+                      siteId={siteId}
+                      filter={filter}
+                      actionNotice={actionNotice}
+                    />
+                  ) : undefined
+                }
+              />
             </section>
             <section className="today-panel today-went-out" aria-labelledby="showcase-published">
               <header className="today-panel-head"><h2 id="showcase-published">Went out</h2><Link href={`${base}/content?view=published`}>All posts ↗</Link></header>
@@ -519,7 +601,7 @@ export function FeedView({
             </section>
             <section className="today-panel today-activity-panel" aria-labelledby="activity-title">
               <header className="today-panel-head"><h2 id="activity-title">Activity</h2><Link href={`${base}/updates?kind=activity`}>All updates ↗</Link></header>
-              {activity.length ? <ul className="activity-list">{activity.map((entry) => <ActivityRow key={entry.id} entry={entry} base={base} />)}</ul> : <p className="today-quiet">No recent activity.</p>}
+              {activity.length ? <ul className="activity-list">{activity.map((entry) => <ActivityRow key={entry.id} entry={entry} base={base} customerId={customerId} siteId={siteId} filter={filter} actionNotice={actionNotice} />)}</ul> : <p className="today-quiet">No recent activity.</p>}
               <div className="today-folds">
                 <details className="fold-panel"><summary>Your topics</summary><Matters panel={matters} /></details>
                 <details className="fold-panel"><summary>Technical details</summary>
@@ -546,7 +628,7 @@ export function FeedView({
               </header>
               <ol className="feed">
                 {pinned.map((entry) => (
-                  <FeedCard key={entry.id} entry={entry} customerId={customerId} siteId={siteId} advanced={advanced} showRating />
+                  <FeedCard key={entry.id} entry={entry} customerId={customerId} siteId={siteId} filter={filter} advanced={advanced} showRating actionNotice={actionNotice} />
                 ))}
               </ol>
             </section>
@@ -556,7 +638,7 @@ export function FeedView({
             <section className="block">
               <ol className="feed">
                 {stream.map((entry) => (
-                  <FeedCard key={entry.id} entry={entry} customerId={customerId} siteId={siteId} advanced={advanced} showRating />
+                  <FeedCard key={entry.id} entry={entry} customerId={customerId} siteId={siteId} filter={filter} advanced={advanced} showRating actionNotice={actionNotice} />
                 ))}
               </ol>
             </section>

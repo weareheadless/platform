@@ -11,7 +11,14 @@ import type { ContentItemDraft, ItemState } from "@platform/contracts/content";
  */
 
 type PostRow = { id: string; tenant: string; state: string; brief: string; error: string; created_at: string; updated_at: string };
-type ArtifactRow = { post_id: string; locale: string; revision: number; doc: string };
+type ArtifactRow = {
+  post_id: string;
+  locale: string;
+  revision: number;
+  content_hash: string;
+  status: string;
+  doc: string;
+};
 type ReceiptRow = { post_id: string; locale: string; url: string; at: string };
 type EventRow = { post_id: string; data: string };
 
@@ -29,7 +36,9 @@ export function editorialState(state: string, format: string): ItemState | null 
   if (state === "published") return "published";
   if (state === "held") return "needs_you";
   if (state === "failed") return "failed";
-  if (state === "ready") return format === "article" ? "needs_you" : "approved";
+  // An article awaiting its owner's approval is the owner's decision, not a finished draft.
+  if (state === "awaiting_approval") return "needs_you";
+  if (state === "ready") return format === "article" ? "ready" : "approved";
   if (RUNNING.has(state)) return "in_progress";
   return null; // cancelled, or a state this reader does not know: not content
 }
@@ -39,8 +48,14 @@ export function editorialItem(
   artifact: ArtifactDoc | null,
   receipts: ReceiptRow[],
   heldReason: string | null,
+  artifactMeta?: { contentHash?: string; revision?: number },
 ): ContentItemDraft | null {
-  let brief: { format?: string; locales?: string[]; topic?: { notes?: string; angle?: string; primary_keyword?: string } } = {};
+  let brief: {
+    format?: string;
+    locales?: string[];
+    policy?: { publish?: boolean };
+    topic?: { notes?: string; angle?: string; primary_keyword?: string };
+  } = {};
   try {
     brief = JSON.parse(post.brief) as typeof brief;
   } catch {
@@ -93,6 +108,9 @@ export function editorialItem(
     locale: primary?.locale ?? firstLocale,
     happenedAt: toIso(state === "published" ? primary?.at ?? post.updated_at : post.updated_at),
     notes,
+    contentHash: artifactMeta?.contentHash?.trim() || null,
+    contentRevision: typeof artifactMeta?.revision === "number" ? artifactMeta.revision : null,
+    contentPublish: typeof brief.policy?.publish === "boolean" ? brief.policy.publish : null,
   };
 }
 
@@ -117,7 +135,7 @@ export function readEditorialContent(path: string, since: Date): ContentItemDraf
     const ids = posts.map((post) => post.id);
     const marks = ids.map(() => "?").join(",");
     const artifacts = database
-      .prepare(`SELECT post_id, locale, revision, doc FROM artifacts WHERE post_id IN (${marks}) ORDER BY revision`)
+      .prepare(`SELECT post_id, locale, revision, content_hash, status, doc FROM artifacts WHERE post_id IN (${marks}) ORDER BY revision`)
       .all(...ids) as unknown as ArtifactRow[];
     const receipts = database
       .prepare(`SELECT post_id, locale, url, at FROM receipts WHERE post_id IN (${marks})`)
@@ -150,7 +168,10 @@ export function readEditorialContent(path: string, since: Date): ContentItemDraf
       } catch {
         reason = null;
       }
-      const item = editorialItem(post, doc, receipts.filter((row) => row.post_id === post.id), reason);
+      const item = editorialItem(post, doc, receipts.filter((row) => row.post_id === post.id), reason, {
+        contentHash: newest?.content_hash,
+        revision: newest?.revision,
+      });
       if (item) items.push(item);
     }
     return items;

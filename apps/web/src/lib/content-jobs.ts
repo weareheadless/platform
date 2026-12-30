@@ -1317,12 +1317,13 @@ async function projectDraft(database: D1Database, job: ContentJob, run: ContentJ
   await database
     .prepare(
       `INSERT INTO items (id, customer_id, customer_key, lane_id, kind, state, title, body, locale,
-         reason, notes, happened_at, source, source_ref, observed_at)
-       VALUES (?1, ?2, 'platform:content-job', ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, 'platform:content-job', ?12, ?11)
+         reason, notes, happened_at, source, source_ref, observed_at, content_hash, content_publish)
+       VALUES (?1, ?2, 'platform:content-job', ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, 'platform:content-job', ?12, ?11, ?13, ?14)
        ON CONFLICT(source, source_ref) DO UPDATE SET
          state = excluded.state, title = excluded.title, body = excluded.body, locale = excluded.locale,
          reason = excluded.reason, notes = excluded.notes, happened_at = excluded.happened_at,
-         observed_at = excluded.observed_at`,
+         observed_at = excluded.observed_at, content_hash = excluded.content_hash,
+         content_publish = excluded.content_publish`,
     )
     .bind(
       run.id,
@@ -1337,6 +1338,8 @@ async function projectDraft(database: D1Database, job: ContentJob, run: ContentJ
       JSON.stringify(notes),
       isoInstant(nowMs),
       run.id,
+      run.artifactHash ?? null,
+      job.delivery === "publish" ? 1 : 0,
     )
     .run();
 }
@@ -1722,7 +1725,11 @@ export async function runContentJob(
       }
       const wantsPublish = definition.delivery === "publish";
       if (wantsPublish && !run.approvalHash) {
-        return { state: "held", run: await finish(database, run, input.leaseOwner, "held", "approval_required", "The draft is ready; it needs approval before delivery.", nowMs, deps) };
+        const held = await finish(database, run, input.leaseOwner, "held", "approval_required", "The draft is ready; it needs approval before delivery.", nowMs, deps);
+        // The owner's feed reads the projected item's reason; show the approval hold there,
+        // not the empty reason from before this stage decided it.
+        await projectDraft(database, job, held, nowMs);
+        return { state: "held", run: held };
       }
       if (wantsPublish && run.approvalHash !== run.artifactHash) {
         return { state: "held", run: await finish(database, run, input.leaseOwner, "held", "approval_stale", "The artifact changed after approval, so this approval no longer applies.", nowMs, deps) };

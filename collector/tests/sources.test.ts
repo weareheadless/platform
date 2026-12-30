@@ -89,13 +89,15 @@ describe("editorial posts", () => {
     expect(run.errorDetail).toBe("writer returned no JSON object");
   });
 
-  it("treats a social post that is ready as gated, and an article that is ready as waiting for a person", () => {
+  it("treats a social or article post that is ready as a finished gate run", () => {
     const social = postRun({ ...base, state: "ready", brief: JSON.stringify({ format: "social" }) });
     const article = postRun({ ...base, state: "ready" });
     expect(social.status).toBe("succeeded");
     expect(social.lane).toBe("social");
     expect(social.stage).toBe("gate");
-    expect(article.status).toBe("waiting_human");
+    expect(article.status).toBe("succeeded");
+    expect(article.lane).toBe("articles");
+    expect(article.stage).toBe("editorial");
   });
 });
 
