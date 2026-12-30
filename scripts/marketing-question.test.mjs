@@ -115,6 +115,7 @@ test("separate source references do not deduplicate by similar wording", () => {
     (business,project,site,id,revision,fact,base_revision,opportunity,reason)
     VALUES ('B1','P1','S1','Q2',1,'F1',0,'O1','Can the business take additional bookings?')`).run();
   replay.database.prepare(`INSERT INTO requests
-    (business,project,site,question,question_revision,role) VALUES ('B1','P1','S1','Q2',1,'website_specialist')`).run();
+    (business,project,site,question,question_revision,fact,base_revision,opportunity,opportunity_revision,reason,role)
+    VALUES ('B1','P1','S1','Q2',1,'F1',0,'O1',1,'Can the business take additional bookings?','website_specialist')`).run();
   assert.equal(replay.database.prepare("SELECT COUNT(*) AS n FROM questions WHERE business='B1'").get().n, 2);
 });

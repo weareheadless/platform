@@ -20,7 +20,7 @@ function sqlJson(value) {
   return JSON.stringify(value);
 }
 
-export function seedReplay(database, fixture) {
+export function seedReplay(database, fixture, { seedQuestion = true } = {}) {
   database.exec(`
     PRAGMA foreign_keys = ON;
     CREATE TABLE businesses (id TEXT PRIMARY KEY, owner TEXT NOT NULL);
@@ -43,7 +43,8 @@ export function seedReplay(database, fixture) {
     );
     CREATE TABLE requests (
       business TEXT NOT NULL, project TEXT NOT NULL, site TEXT NOT NULL, question TEXT NOT NULL,
-      question_revision INTEGER NOT NULL, role TEXT NOT NULL,
+      question_revision INTEGER NOT NULL, fact TEXT NOT NULL, base_revision INTEGER NOT NULL,
+      opportunity TEXT NOT NULL, opportunity_revision INTEGER NOT NULL, reason TEXT NOT NULL, role TEXT NOT NULL,
       UNIQUE (business, project, site, question, question_revision, role)
     );
     CREATE TABLE events (
@@ -89,23 +90,28 @@ export function seedReplay(database, fixture) {
     sqlJson(fixture.initial.unrelated.dependsOn));
   addSite.run(fixture.siblingSite, fixture.scope.business);
 
-  const scope = fixture.scope;
-  const question = fixture.initial.question;
-  database.prepare(`INSERT INTO questions
-    (business,project,site,id,revision,fact,base_revision,opportunity,reason)
-    VALUES (?,?,?,?,?,?,?,?,?)`).run(
-    scope.business, scope.project, scope.site, question.id, question.revision,
-    question.fact, question.baseRevision, question.opportunity, question.reason,
-  );
-  const addRequest = database.prepare(`INSERT INTO requests
-    (business,project,site,question,question_revision,role) VALUES (?,?,?,?,?,?)`);
-  for (const request of fixture.initial.requests) {
-    addRequest.run(scope.business, scope.project, scope.site, request.question, request.revision, request.role);
+  if (seedQuestion) {
+    const scope = fixture.scope;
+    const question = fixture.initial.question;
+    database.prepare(`INSERT INTO questions
+      (business,project,site,id,revision,fact,base_revision,opportunity,reason)
+      VALUES (?,?,?,?,?,?,?,?,?)`).run(
+      scope.business, scope.project, scope.site, question.id, question.revision,
+      question.fact, question.baseRevision, question.opportunity, question.reason,
+    );
+    const addRequest = database.prepare(`INSERT INTO requests
+      (business,project,site,question,question_revision,fact,base_revision,opportunity,opportunity_revision,reason,role)
+      VALUES (?,?,?,?,?,?,?,?,?,?,?)`);
+    for (const request of fixture.initial.requests) {
+      addRequest.run(scope.business, scope.project, scope.site, request.question, request.revision,
+        question.fact, question.baseRevision, question.opportunity, fixture.initial.opportunity.revision,
+        question.reason, request.role);
+    }
   }
 }
 
-export function createReplay(fixture, database = new DatabaseSync(":memory:")) {
-  seedReplay(database, fixture);
+export function createReplay(fixture, database = new DatabaseSync(":memory:"), { seedQuestion = true } = {}) {
+  seedReplay(database, fixture, { seedQuestion });
 
   function accept({ scope = fixture.scope, retryId, payload }) {
     if (!sameScope(scope, fixture.scope)) throw new Error("scope is absent, ambiguous or mismatched");
