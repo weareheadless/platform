@@ -1,0 +1,130 @@
+import { z } from "zod";
+import type { D1Database } from "./d1";
+import { marketingFactKind, recordMarketingFact, type MarketingFactKind } from "./marketing-facts";
+import { marketingId, marketingRevision } from "./marketing-strategy";
+
+type Owner = { actorId: string; organizationId: string };
+
+export type MarketingMessage = {
+  id: string;
+  author: "owner" | "team";
+  actor_id: string;
+  site_id: string | null;
+  site_name: string | null;
+  body: string;
+  reply_to: string | null;
+  question_revision: number | null;
+  question_fact_id: string | null;
+  question_base_revision: number | null;
+  recorded_at: string;
+};
+
+export type ConversationFact = {
+  site_id: string; site_name: string | null; fact_id: string; revision: number;
+  value: string | null; kind: MarketingFactKind;
+};
+
+export function marketingHref(customerId: string, siteId: string | null = null, part: "conversation" | "overview" = "conversation") {
+  return `/c/${encodeURIComponent(customerId)}/marketing${part === "conversation" ? "/conversation" : ""}` +
+    (siteId ? `?siteId=${encodeURIComponent(siteId)}` : "");
+}
+
+export function marketingQuestionHref(customerId: string, siteId: string | null, questionId: string) {
+  return `${marketingHref(customerId, siteId)}#question-${encodeURIComponent(questionId)}`;
+}
+
+export async function readMarketingQuestions(database: D1Database, customerId: string) {
+  return (await database.prepare(`SELECT m.id, m.body, m.site_id, s.name AS site_name
+    FROM marketing_messages m JOIN marketing_facts f
+      ON f.customer_id = m.customer_id AND f.site_id = COALESCE(m.site_id, '')
+      AND f.fact_id = m.question_fact_id AND f.question_id = m.id AND f.question_revision = m.question_revision
+      AND f.revision = m.question_base_revision
+    LEFT JOIN sites s ON s.customer_id = m.customer_id AND s.id = m.site_id
+    WHERE m.customer_id = ? AND (m.site_id IS NULL OR s.status = 'ready') ORDER BY m.sequence`).bind(customerId)
+    .all<Pick<MarketingMessage, "id" | "body" | "site_id" | "site_name">>()).results;
+}
+
+export async function readMarketingConversation(database: D1Database, customerId: string) {
+  const [messages, facts, questions, savedSources] = await Promise.all([
+    database.prepare(`SELECT m.*, s.name AS site_name FROM marketing_messages m
+      LEFT JOIN sites s ON s.id = m.site_id AND s.customer_id = m.customer_id
+      WHERE m.customer_id = ? ORDER BY m.sequence`).bind(customerId).all<MarketingMessage>(),
+    database.prepare(`SELECT f.site_id, s.name AS site_name, f.fact_id, f.revision, f.value,
+        COALESCE(json_extract(e.payload_json, '$.kind'), 'fact') AS kind
+      FROM marketing_facts f JOIN marketing_fact_events e ON e.customer_id = f.customer_id AND e.retry_id = f.last_event
+      LEFT JOIN sites s ON s.id = f.site_id AND s.customer_id = f.customer_id
+      WHERE f.customer_id = ? ORDER BY e.context_revision`).bind(customerId).all<ConversationFact>(),
+    readMarketingQuestions(database, customerId),
+    database.prepare(`SELECT json_extract(payload_json, '$.sourceId') AS id
+      FROM marketing_fact_events WHERE customer_id = ? AND accepted = 1 AND json_extract(payload_json, '$.sourceId') IS NOT NULL`)
+      .bind(customerId).all<{ id: string }>(),
+  ]);
+  return { messages: messages.results, facts: facts.results, questions, savedSources: savedSources.results.map(({ id }) => id) };
+}
+
+const messageInput = z.object({
+  retryId: marketingId, siteId: marketingId.nullable(), replyTo: marketingId.nullable(),
+  body: z.string().trim().min(1).max(4000),
+}).strict();
+
+export async function postMarketingMessage(database: D1Database, customerId: string, owner: Owner, input: unknown) {
+  const parsed = messageInput.safeParse(input);
+  if (!parsed.success) return "invalid";
+  const { retryId, siteId, replyTo, body } = parsed.data;
+  const row = await database.prepare(`INSERT INTO marketing_messages
+      (customer_id, id, author, actor_id, site_id, body, reply_to, recorded_at)
+    SELECT ?1, ?2, 'owner', ?3, ?4, ?5, ?6, ?7
+    WHERE EXISTS (SELECT 1 FROM bindings WHERE customer_id = ?1 AND system = 'clerk_org' AND value = ?8)
+      AND (?4 IS NULL OR EXISTS (SELECT 1 FROM sites WHERE customer_id = ?1 AND id = ?4 AND status = 'ready'))
+      AND (?6 IS NULL OR EXISTS (SELECT 1 FROM marketing_messages WHERE customer_id = ?1 AND id = ?6
+        AND site_id IS ?4 AND author = 'team'))
+    ON CONFLICT (customer_id, id) DO NOTHING RETURNING id`)
+    .bind(customerId, retryId, owner.actorId, siteId, body, replyTo, new Date().toISOString(), owner.organizationId).first();
+  if (row) return "saved";
+  const existing = await database.prepare(`SELECT m.* FROM marketing_messages m JOIN bindings b ON b.customer_id = m.customer_id
+    WHERE m.customer_id = ? AND m.id = ? AND b.system = 'clerk_org' AND b.value = ?`)
+    .bind(customerId, retryId, owner.organizationId).first<MarketingMessage>();
+  if (!existing) return "refused";
+  return existing.author === "owner" && existing.actor_id === owner.actorId && existing.site_id === siteId &&
+    existing.body === body && existing.reply_to === replyTo ? "saved" : "conflict";
+}
+
+export async function confirmMarketingMessage(
+  database: D1Database, customerId: string, owner: Owner, messageId: string, rawKind: unknown,
+) {
+  const kind = marketingFactKind.safeParse(rawKind);
+  if (!kind.success || !marketingId.safeParse(messageId).success) return "invalid";
+  const message = await database.prepare(`SELECT m.*, q.question_revision AS target_revision,
+      q.question_fact_id AS target_fact, q.question_base_revision AS target_base
+    FROM marketing_messages m LEFT JOIN marketing_messages q ON q.customer_id = m.customer_id AND q.id = m.reply_to
+    WHERE m.customer_id = ? AND m.id = ? AND m.author = 'owner' AND m.actor_id = ?`)
+    .bind(customerId, messageId, owner.actorId).first<MarketingMessage & {
+      target_revision: number | null; target_fact: string | null; target_base: number | null;
+    }>();
+  if (!message) return "refused";
+  const question = message.reply_to && message.target_revision !== null
+    ? { id: message.reply_to, revision: message.target_revision } : null;
+  return recordMarketingFact(database, boundViewer(database, customerId, owner), {
+    customerId, siteId: message.site_id, retryId: `confirm-${messageId}`, factId: message.target_fact ?? `message-${messageId}`,
+    question, baseRevision: message.target_base ?? 0, at: new Date().toISOString(),
+    value: message.body, sourceId: messageId, kind: kind.data,
+  }, owner.organizationId);
+}
+
+export async function withdrawMarketingFact(
+  database: D1Database, customerId: string, owner: Owner, input: {
+    retryId: string; siteId: string | null; factId: string; baseRevision: number; kind: MarketingFactKind;
+  },
+) {
+  if (!marketingRevision.safeParse(input.baseRevision).success || input.baseRevision === 0) return "invalid";
+  return recordMarketingFact(database, boundViewer(database, customerId, owner), {
+    ...input, customerId, at: new Date().toISOString(), question: null, value: null,
+  }, owner.organizationId);
+}
+
+function boundViewer(database: D1Database, customerId: string, owner: Owner) {
+  const bound = async (requested: string) => requested === customerId && Boolean(await database.prepare(
+    "SELECT 1 FROM bindings WHERE customer_id = ? AND system = 'clerk_org' AND value = ?",
+  ).bind(customerId, owner.organizationId).first());
+  return { actorId: owner.actorId, canAccess: bound, canDecide: bound };
+}

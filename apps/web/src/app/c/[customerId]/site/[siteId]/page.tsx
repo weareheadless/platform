@@ -4,6 +4,7 @@ import { notFound, redirect } from "next/navigation";
 
 import { FeedView } from "@/components/feed";
 import { Icon } from "@/components/icon";
+import { MarketingConversationEntry } from "@/components/marketing-conversation-entry";
 import { RecordCta } from "@/components/record-cta";
 import { YourSite } from "@/components/your-site";
 import { requireAccess } from "@/lib/auth";
@@ -12,6 +13,7 @@ import { readAnalytics } from "@/lib/crawlseo";
 import { countItems, readItems } from "@/lib/content";
 import { feedCounts, isFeedFilter, viewFeed } from "@/lib/feed";
 import { MAX_BRIEFS, TODAY_BRIEFS, loadFeed } from "@/lib/feed-load";
+import { readMarketingQuestions } from "@/lib/marketing-conversation";
 import { readProfile } from "@/lib/profile";
 import { mattersPanel } from "@/lib/ratings";
 import { recordGaps } from "@/lib/record";
@@ -73,12 +75,13 @@ export default async function SiteFeedPage({
   // to action opens the assistant, which is where the record is filled.
   const gaps = recordGaps(await readProfile(database, customerId));
 
-  const [loaded, publishedItems, comingItems, tallies, failedNotifications] = await Promise.all([
+  const [loaded, publishedItems, comingItems, tallies, failedNotifications, marketingQuestions] = await Promise.all([
     loadFeed(database, customerId, site, { briefs: filter === "numbers" ? MAX_BRIEFS : TODAY_BRIEFS }),
     readItems(database, { customerId, states: ["published"], limit: 8 }),
     readItems(database, { customerId, states: ["ready", "in_progress"], limit: 6 }),
     countItems(database, { customerId }),
     readFailedOwnerNotifications(database, site),
+    readMarketingQuestions(database, customerId).catch(() => null),
   ]);
   const counts = feedCounts(loaded.entries);
   const { pinned, stream } = viewFeed(loaded.entries, filter);
@@ -148,6 +151,8 @@ export default async function SiteFeedPage({
       publishedTotal={tallies.published ?? 0}
       board={loaded.counts}
       pulse={pulse}
+      marketingConversation={<MarketingConversationEntry customerId={customerId} siteId={site.id} questions={marketingQuestions} />}
+      marketingQuestionCount={marketingQuestions?.length}
       />
     </>
   );

@@ -132,6 +132,15 @@ export async function readSession(): Promise<Session | null> {
   return (await readViewer()).session;
 }
 
+/** Marketing owner commands require the active organization's explicit decision role. */
+export async function readMarketingOwner(customerId: string) {
+  const viewer = await readViewer();
+  if (viewer.session?.role !== "customer" || viewer.session.customerId !== customerId || !viewer.userId || !viewer.orgId) return null;
+  const { orgRole, orgId, userId } = await auth();
+  if (orgRole !== "org:admin" || orgId !== viewer.orgId || userId !== viewer.userId) return null;
+  return { actorId: viewer.userId, organizationId: viewer.orgId };
+}
+
 /**
  * Whether the browser carries a Clerk session this request could not read yet: right after
  * sign-up or sign-in the cookie exchange is one request behind the server's view. Sending such a

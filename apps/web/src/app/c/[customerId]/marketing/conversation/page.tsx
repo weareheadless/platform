@@ -1,0 +1,131 @@
+import Link from "next/link";
+import { requireAccess, readMarketingOwner } from "@/lib/auth";
+import { resolveDashboardSiteSelection } from "@/lib/dashboard-site-selection";
+import { db } from "@/lib/db";
+import { marketingHref, marketingQuestionHref, readMarketingConversation } from "@/lib/marketing-conversation";
+import { removeMarketingKnowledge, saveMarketingKnowledge, sendMarketingMessage } from "./actions";
+import "@/components/operations-workspace.css";
+
+const feedback: Record<string, string> = {
+  saved: "Message recorded.",
+  accepted: "Saved as business knowledge.",
+  replay: "This knowledge was already saved.",
+  withdrawn: "Knowledge withdrawn.",
+  retained_stale: "The knowledge or question has changed. Review the current record before confirming again.",
+  conflict: "This submission has changed since it was first saved.",
+  refused: "You can’t make this change for the selected business or website.",
+  invalid: "Check the message and its scope, then try again.",
+};
+
+export default async function MarketingConversationPage({ params, searchParams }: {
+  params: Promise<{ customerId: string }>;
+  searchParams: Promise<{ siteId?: string | string[]; result?: string | string[] }>;
+}) {
+  const { customerId } = await params;
+  await requireAccess(customerId);
+  if (customerId === "all") return <p className="empty">Choose a business to see its conversation.</p>;
+  const database = await db();
+  const query = await searchParams;
+  const [owner, sites, thread] = await Promise.all([
+    readMarketingOwner(customerId),
+    database.prepare("SELECT id, name FROM sites WHERE customer_id = ? AND status = 'ready' ORDER BY created_at, id")
+      .bind(customerId).all<{ id: string; name: string }>(),
+    readMarketingConversation(database, customerId),
+  ]);
+  const selection = resolveDashboardSiteSelection(sites.results.map((site) => site.id), query.siteId);
+  const siteId = selection.ok ? selection.siteId : null;
+  const ready = new Set(sites.results.map((site) => site.id));
+  const openQuestions = new Set(thread.questions.map((question) => question.id));
+  const questions = new Set(thread.messages.filter((message) => message.question_revision !== null).map((message) => message.id));
+  const savedSources = new Set(thread.savedSources);
+  const status = typeof query.result === "string" && Object.hasOwn(feedback, query.result) ? feedback[query.result] : null;
+  const scopeLabel = (id: string | null, name: string | null) => id ? `Website: ${name ?? id}` : "Whole business";
+
+  return (
+    <div className="ops-workspace">
+      <header className="ops-head">
+        <div>
+          <h1>Marketing conversation</h1>
+          <p className="ops-muted">Messages and confirmed knowledge are saved here. Team replies are not connected yet.</p>
+        </div>
+        <Link href={marketingHref(customerId, siteId, "overview")}>Marketing overview</Link>
+      </header>
+      {status ? <p role="status">{status}</p> : null}
+      {!thread.messages.length ? <p className="empty">No messages yet.</p> : (
+        <ol className="ops-section" aria-label="Conversation messages">
+          {thread.messages.map((message) => {
+            const question = message.question_revision !== null;
+            const open = openQuestions.has(message.id);
+            const siteReady = message.site_id === null || ready.has(message.site_id);
+            const confirmable = owner && message.author === "owner" && message.actor_id === owner.actorId &&
+              !savedSources.has(message.id) && siteReady &&
+              (!message.reply_to || !questions.has(message.reply_to) || openQuestions.has(message.reply_to));
+            return (
+              <li key={message.id} className="ops-action"
+                id={question ? `question-${encodeURIComponent(message.id)}` : undefined}>
+                <strong>{message.author === "team" ? "Marketing team" : "Owner"}</strong>
+                {" · "}{scopeLabel(message.site_id, message.site_name)}
+                {" · "}<time dateTime={message.recorded_at}>{message.recorded_at.slice(0, 10)}</time>
+                {question ? <p>{open ? "Waiting for your answer" : "Question closed"}</p> : null}
+                {message.reply_to && questions.has(message.reply_to)
+                  ? <p><Link href={marketingQuestionHref(customerId, siteId, message.reply_to)}>In reply to this question</Link></p> : null}
+                <p style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>{message.body}</p>
+                {owner && message.author === "team" && siteReady && (!question || open) ? (
+                  <form action={sendMarketingMessage.bind(null, customerId, siteId, crypto.randomUUID(), {
+                    id: message.id, siteId: message.site_id,
+                  })}>
+                    <label>Reply<textarea name="body" required maxLength={4000} className="theme-input" /></label>
+                    <button type="submit">Send reply</button>
+                  </form>
+                ) : null}
+                {confirmable ? (
+                  <details>
+                    <summary>{message.reply_to && questions.has(message.reply_to) ? "Confirm answer as knowledge" : "Save as knowledge"}</summary>
+                    <form action={saveMarketingKnowledge.bind(null, customerId, siteId, message.id)}>
+                      <p>Confirm these exact words for {message.site_name ?? (message.site_id ? "this website" : "the whole business")}.</p>
+                      <label>Type <select name="kind"><option value="fact">Fact</option>
+                        <option value="goal">Goal</option><option value="constraint">Constraint</option></select></label>
+                      <button type="submit">Confirm and save</button>
+                    </form>
+                  </details>
+                ) : null}
+              </li>
+            );
+          })}
+        </ol>
+      )}
+      {owner ? (
+        <form className="ops-section" action={sendMarketingMessage.bind(null, customerId, siteId, crypto.randomUUID(), null)}>
+          <h2>Message your team</h2>
+          <label>About <select name="siteId" defaultValue="">
+            <option value="">Whole business</option>
+            {sites.results.map((site) => <option key={site.id} value={site.id}>{site.name}</option>)}
+          </select></label>
+          <label>Message <textarea name="body" required maxLength={4000} className="theme-input" /></label>
+          <button type="submit">Send message</button>
+        </form>
+      ) : <p>Only business administrators can message the team or confirm knowledge.</p>}
+      {thread.facts.length ? (
+        <section className="ops-section" aria-labelledby="conversation-knowledge">
+          <h2 id="conversation-knowledge">Confirmed knowledge</h2>
+          <ul>
+            {thread.facts.map((fact) => (
+              <li key={`${fact.site_id}:${fact.fact_id}`} className="ops-action">
+                <p>{scopeLabel(fact.site_id || null, fact.site_name)} · {fact.kind} · Revision {fact.revision}</p>
+                <p style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>{fact.value ?? "Withdrawn"}</p>
+                {owner && fact.value !== null && (!fact.site_id || ready.has(fact.site_id)) ? (
+                  <form action={removeMarketingKnowledge.bind(null, customerId, siteId, {
+                    retryId: crypto.randomUUID(), siteId: fact.site_id || null, factId: fact.fact_id,
+                    baseRevision: fact.revision, kind: fact.kind,
+                  })}>
+                    <button type="submit">Withdraw this knowledge</button>
+                  </form>
+                ) : null}
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
+    </div>
+  );
+}

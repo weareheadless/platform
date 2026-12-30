@@ -134,33 +134,47 @@ export function ownerChanges(
   values: Record<string, FactValue>,
   actingOwnerId: string,
 ): Record<string, Fact> {
-  const recordedAt = profile.updated_at;
   const changes: Record<string, Fact> = {};
   for (const definition of FIELDS) {
     const value = values[definition.field];
     if (value === undefined) continue;
     const fact: Fact = {
       value,
-      provenance: {
-        kind: "owner_input",
-        sourceId: profile.id,
-        originSystem: "weareheadless",
-        originRecordId: profile.id,
-        // The revision this fact was declared at. It is the platform's own counter, which is why a
-        // consumer can compare it with the revision it pinned instead of guessing from timestamps.
-        originRevision: profile.revision,
-        actor: { type: "owner", id: actingOwnerId },
-        status: "owner_confirmed",
-        recordedAt,
-        observedAt: recordedAt,
-        evidenceUri: null,
-      },
+      provenance: ownerInputProvenance(profile.id, profile.id, profile.revision, actingOwnerId, profile.updated_at),
       publicationUse: "approved",
     };
     if (profile.language) fact.locale = profile.language;
     changes[definition.field] = fact;
   }
   return changes;
+}
+
+export function ownerInputProvenance(
+  sourceId: string, originRecordId: string, originRevision: number, ownerId: string, at: string,
+): Fact["provenance"] {
+  return {
+    kind: "owner_input", sourceId, originSystem: "weareheadless", originRecordId, originRevision,
+    actor: { type: "owner", id: ownerId }, status: "owner_confirmed", recordedAt: at, observedAt: at, evidenceUri: null,
+  };
+}
+
+/** The canonical writer rebases a precondition once, without changing the request's identity. */
+export async function writeOwnerKnowledgeRevision<T>(
+  expectedRevision: number,
+  write: (expectedRevision: number) => Promise<T>,
+  stillApplicable: () => Promise<boolean> = async () => true,
+): Promise<T> {
+  try {
+    return await write(expectedRevision);
+  } catch (error) {
+    if (
+      error instanceof CrawlSeoRefusal && error.status === 409 &&
+      (error.code === "REVISION_CONFLICT" || error.code === null) &&
+      error.currentRevision !== null && Number.isSafeInteger(error.currentRevision) &&
+      error.currentRevision > expectedRevision && await stillApplicable()
+    ) return write(error.currentRevision);
+    throw error;
+  }
 }
 
 /** The fields this revision no longer declares, given what was published last. */
@@ -300,10 +314,9 @@ export async function publishOwnerKnowledge(
     });
   }
 
-  let expectedRevision = profile.knowledge_revision ?? 0;
-  for (let attempt = 0; attempt < 2; attempt += 1) {
-    try {
-      const document = await crawlseoServicePost<KnowledgeDocument>(
+  try {
+    const document = await writeOwnerKnowledgeRevision(profile.knowledge_revision ?? 0, (expectedRevision) =>
+      crawlseoServicePost<KnowledgeDocument>(
         "/api/projects/knowledge",
         {
           schemaVersion: "business-knowledge/1",
@@ -320,46 +333,33 @@ export async function publishOwnerKnowledge(
         },
         credential.token,
         PROFILE_WRITE_TIMEOUT_MS,
-      );
-      if (
-        document.documentId !== documentId ||
-        (document.projectId !== undefined && document.projectId !== projectId) ||
-        (document.workspaceId !== undefined && document.workspaceId !== credential.workspaceId)
-      ) {
-        return finish(database, profile, {
-          state: "failed",
-          revision: null,
-          detail: "CrawlSEO returned a knowledge document for a different project or workspace.",
-        });
-      }
-      return finish(database, profile, {
-        state: "published",
-        revision,
-        detail: null,
-        published: { revision, documentId: document.documentId, values, withdrawn },
-        document: { id: document.documentId, revision: document.revision, state: document.state },
-      });
-    } catch (error) {
-      if (
-        error instanceof CrawlSeoRefusal &&
-        error.status === 409 &&
-        (error.code === "REVISION_CONFLICT" || error.code === null) &&
-        error.currentRevision !== null &&
-        attempt === 0
-      ) {
-        // Someone published after we last read: rebase the precondition and try once. The merge
-        // write keeps fields we did not submit and prior revisions stay in the document history.
-        expectedRevision = error.currentRevision;
-        continue;
-      }
+      ),
+    );
+    if (
+      document.documentId !== documentId ||
+      (document.projectId !== undefined && document.projectId !== projectId) ||
+      (document.workspaceId !== undefined && document.workspaceId !== credential.workspaceId)
+    ) {
       return finish(database, profile, {
         state: "failed",
         revision: null,
-        detail: detailOf(error),
+        detail: "CrawlSEO returned a knowledge document for a different project or workspace.",
       });
     }
+    return finish(database, profile, {
+      state: "published",
+      revision,
+      detail: null,
+      published: { revision, documentId: document.documentId, values, withdrawn },
+      document: { id: document.documentId, revision: document.revision, state: document.state },
+    });
+  } catch (error) {
+    return finish(database, profile, {
+      state: "failed",
+      revision: null,
+      detail: detailOf(error),
+    });
   }
-  return finish(database, profile, { state: "failed", revision: null, detail: "The document kept moving." });
 }
 
 /**

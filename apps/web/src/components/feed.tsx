@@ -459,6 +459,8 @@ export function FeedView({
   publishedTotal,
   board,
   pulse,
+  marketingConversation,
+  marketingQuestionCount = 0,
 }: {
   customerId: string;
   siteId: string | null;
@@ -486,8 +488,11 @@ export function FeedView({
   publishedTotal: number;
   board: OpportunityCounts | null;
   pulse: { clicks: number; impressions: number; sessions: number; observed: string | null } | null;
+  marketingConversation?: React.ReactNode;
+  marketingQuestionCount?: number;
 }) {
   const total = pinned.length + stream.length;
+  const waiting = needsCount + marketingQuestionCount;
   const base = `/c/${customerId}`;
   const open = board ? (board.byStatus.detected ?? 0) + (board.byStatus.accepted ?? 0) + (board.byStatus.in_progress ?? 0) : null;
   const ready = board?.ready ?? null;
@@ -513,7 +518,7 @@ export function FeedView({
         <header className="head today-heading">
           <h1>Today</h1>
           <p className="meta today-status">
-            {needsCount ? `${needsCount} ${needsCount === 1 ? "thing needs" : "things need"} you` : "Nothing needs you"}
+            {waiting ? `${waiting} ${waiting === 1 ? "thing needs" : "things need"} you` : "Nothing needs you"}
             {total > needsCount ? ` · ${total - needsCount} ${total - needsCount === 1 ? "update" : "updates"}` : ""}
           </p>
         </header>
@@ -537,6 +542,7 @@ export function FeedView({
       </nav>
       </div>
 
+      {marketingConversation}
       {crawlseoError ? (
         <p className="heads-up">We couldn&apos;t load your website ideas just now. Try again in a minute.</p>
       ) : null}

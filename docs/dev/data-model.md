@@ -49,6 +49,13 @@ that touches it. Do not edit it by hand: `npm run docs:extract` rewrites it and
 | `lanes` | 5 | [`0001_init.sql`](../../migrations/0001_init.sql), [`0002_lanes.sql`](../../migrations/0002_lanes.sql) |
 | `login_attempts` | 3 | [`0001_init.sql`](../../migrations/0001_init.sql) |
 | `market_research` | 12 | [`0047_market_research.sql`](../../migrations/0047_market_research.sql), [`0048_market_research_profile_revision.sql`](../../migrations/0048_market_research_profile_revision.sql), [`0051_market_research_scope_source.sql`](../../migrations/0051_market_research_scope_source.sql), [`0073_market_research_request.sql`](../../migrations/0073_market_research_request.sql) |
+| `marketing_decisions` | 11 | [`0089_marketing_plan.sql`](../../migrations/0089_marketing_plan.sql) |
+| `marketing_fact_events` | 10 | [`0090_marketing_conversation.sql`](../../migrations/0090_marketing_conversation.sql) |
+| `marketing_facts` | 8 | [`0090_marketing_conversation.sql`](../../migrations/0090_marketing_conversation.sql) |
+| `marketing_job_intents` | 15 | [`0089_marketing_plan.sql`](../../migrations/0089_marketing_plan.sql) |
+| `marketing_messages` | 12 | [`0090_marketing_conversation.sql`](../../migrations/0090_marketing_conversation.sql) |
+| `marketing_observations` | 3 | [`0089_marketing_plan.sql`](../../migrations/0089_marketing_plan.sql) |
+| `marketing_plans` | 4 | [`0089_marketing_plan.sql`](../../migrations/0089_marketing_plan.sql) |
 | `media_analysis` | 12 | [`0064_media_analysis.sql`](../../migrations/0064_media_analysis.sql) |
 | `model_usage` | 8 | [`0005_webmaster.sql`](../../migrations/0005_webmaster.sql) |
 | `newsletter_actions` | 23 | [`0080_newsletter_owner_actions.sql`](../../migrations/0080_newsletter_owner_actions.sql) |
