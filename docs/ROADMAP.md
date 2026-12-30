@@ -85,10 +85,15 @@ per site (user, 2026-12-26): we charge once articles pass their gate too. R3–R
 | Release | The owner gets | Blocks the next? |
 | --- | --- | --- |
 | R1 · A site that brings leads | site in two minutes, chat edits, preview, Publish; every form and booking reaches their mailbox and the dashboard; their story (SB7) and the SEO plan for the site | first paid version, with R2 |
-| R2 · Written for you | Editorial writes the articles and new pages CrawlSEO's accepted plan asks for, with the market research and the owner's story, held to Google's spam policies; the owner approves from the dashboard or the chat | first paid version, with R1 |
+| R2 · Written for you | Editorial prepares authorized copy from the shared business plan using market research and the owner's story, subject to Google's spam policies and owner control | first paid version, with R1 |
 | R3 · Connections | leads into HubSpot and other CRMs, a signed webhook, mailing tools; tenant API keys (B1) | no |
 | R4 · Other hosts | WordPress first (Hostinger's WordPress hosting included), then Webflow and repository-hosted sites (Vercel, Netlify), the same way as Wix | no |
-| R5 · Social | Cicero turns published articles into posts, carousels and reels; LinkedIn; HeyGen avatars | no |
+| R5 · Social | The social media manager contributes ideas and uses Cicero for authorized posts, carousels and reels; LinkedIn; HeyGen avatars | no |
+
+Across releases, follow [one marketing team per business](ARCHITECTURE.md#one-marketing-team-per-business).
+First agree the [handoff](MARKETING-TEAM.md), then prove a shared question and revised priority
+on a disposable business, then one opportunity across channels. Inventory overlapping production
+triggers before replacing any. Preserve research, monitoring and approved schedules.
 
 The owner experience (O) is designed once, across all five, and built in the release that
 needs each part. It starts now, beside R1.
@@ -138,20 +143,18 @@ request goes to a `helloada` host.
 
 ### R2 · Written for you (Editorial)
 
-Editorial is the one writer: blog articles, new pages the plan asks for, and updates to page
-copy. CrawlSEO decides what to write and why; WAH runs the job and shows it; Editorial writes;
-the site holds the draft; a person confirms; CrawlSEO measures.
+The copywriter can propose an idea or challenge one from another specialist. The director
+reconciles it with the business strategy. The owner decides what proceeds. Editorial writes
+authorized copy; the website specialist implements page code through the site workflow.
 
 ```
-CrawlSEO card or monthly initiative whose action is editorial, accepted by the owner
-  (or the owner's own ask, which CrawlSEO places on a job of the story map, or declines as
-  off_story and says why; the ask counts as the acceptance)
+Specialist proposal, CrawlSEO finding or owner request → recommendation or hold
+  → owner decision in the WAH plan → explicit authorization for the scoped preparation
   → brief (segment, role, next page, trusted proof, SB7 elements; CrawlSEO phase 5)
-  → WAH content job: runs that brief once, or each week takes the next accepted editorial item
-    in CrawlSEO's order; it never picks a topic
+  → WAH Jobs runs only the authorized assignment or covered schedule occurrence
   → Editorial: reads the sources, writes, checks, returns a draft or holds it with a reason
-  → draft on the site (EmDash draft, or the Wix/WordPress draft through its connector)
-  → preview → the owner confirms → published → measured 28 days later, fed to the next review
+  → owner publishes in the CMS, or separately reviews and publishes website code
+  → verify actual delivery → observe the agreed measure → feed evidence or gaps into review
 ```
 
 **Why Editorial is critical now.** Google's spam policies
@@ -215,19 +218,16 @@ To build, in order:
    weekly probe job on the disposable tenant whose failure alerts us.
 2. The story in the brief: CrawlSEO phase 5 (segment, role, next page, trusted proof), and WAH's
    content job passing the brief to Editorial as CrawlSEO issued it.
-3. Jobs from the plan: accepting a CrawlSEO card or monthly initiative whose action is editorial
-   (new article, update, hub, page edit, new page; CrawlSEO names it, the owner does not pick a
-   format) creates the job, which carries the item's key so CrawlSEO measures it. Accepting a plan
-   item records the decision only (CrawlSEO phase 2). An owner's own ask, in the dashboard or the
-   chat, goes to CrawlSEO as a request; the answer is a job on the story map with its brief, or
-   off_story with the reason.
+3. Jobs from the plan: keep the recommendation key, decision revision and shared measure.
+   Record acceptance separately from permission to prepare a particular deliverable. A request
+   in chat can start discovery; an answer or a recommendation cannot cause production by itself.
 4. The checks above, each with a test that holds a draft breaking it, and the one question to the
    owner when first-hand material is missing.
 5. Editorial reached on a weareheadless hostname; `editorial.helloada.app` removed.
 
 Done when: on the disposable tenant and our own site, a scheduled job writes an article and a new
 plan page from an accepted brief, with research and the story in it, lands them as drafts, and the
-owner publishes them from the dashboard and from the chat; three consecutive weekly runs complete
+owner uses the appropriate CMS or code Publish path; three consecutive authorized weekly runs complete
 unattended on three businesses; each check above has a test that holds a draft breaking it; blind
 expert judging of the drafts averages at least 80/100, as in CrawlSEO's 4.1 gate. The research in
 the drafts waits on that 4.1 gate passing.
@@ -291,7 +291,8 @@ repository, as code sites already work.
 
 Today Cicero renders posts, carousels and narrated reels and publishes to a Facebook Page and
 Instagram through the owner's Meta grant (drafts by default), on loopback, called by nothing in
-WAH. To build: a post from each published article, offered as a card; Meta publishing live;
+WAH. To build: social proposals from independent discovery or relevant articles, selected in
+the shared plan and separately authorized for delivery; Meta publishing live;
 LinkedIn; Cicero reached by WAH like Editorial (one connection, the tenant mapped); then HeyGen
 avatars through the existing `speak()` seam in `social_render.py`.
 
