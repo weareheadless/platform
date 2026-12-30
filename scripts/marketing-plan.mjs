@@ -494,7 +494,7 @@ export function confirmDelivery(database, scope, confirmation, now) {
 function requireCurrentApproval(database, scope, assignment, approvalId, at) {
   const approval = database.prepare("SELECT * FROM delivery_approvals WHERE id=?").get(approvalId);
   checkAssignmentScope(scope, assignment);
-  if (!confirmationFor(assignment, approval) || approval.expires <= at) {
+  if (!confirmationFor(assignment, approval) || Date.parse(approval.expires) <= Date.parse(at)) {
     throw new Error("Approval is missing, revoked, expired, or mismatched");
   }
   const recommendation = database.prepare("SELECT revision,status FROM recommendations WHERE business=? AND id=?")
@@ -732,6 +732,8 @@ export function runPlanProof() {
     const targetIds = [PREPARATIONS.article.id, PREPARATIONS.website.id];
     for (const id of targetIds) {
       prepareAssignment(database, SCOPE, id, `prepare-attempt-${id}-1`, "2027-01-30T10:00:00.000Z");
+    }
+    for (const id of targetIds) {
       prepareAssignment(database, SCOPE, id, `prepare-attempt-${id}-2`, "2027-01-30T10:01:00.000Z");
     }
     const article = assignmentRow(database, PREPARATIONS.article.id);
@@ -745,6 +747,9 @@ export function runPlanProof() {
         action: deliveryTarget.action, destination: deliveryTarget.destination,
         destinationRevision: deliveryTarget.destinationRevision,
       }, confirmAt);
+    }
+    for (const row of [article, website]) {
+      const deliveryTarget = deliveryTargetFromAssignment(row);
       confirmDelivery(database, SCOPE, {
         assignmentId: row.id, approvalId: `AP-${row.id}`, artifactApprovalId: `AA-${row.id}`,
         owner: SCOPE.owner, planRevision: 2, recommendationRevision: 2,
@@ -754,16 +759,16 @@ export function runPlanProof() {
       }, "2027-01-31T11:00:00.000Z");
     }
     claimAssignment(database, SCOPE, article.id, `AP-${article.id}`, "delivery-A1", "2027-02-01T12:00:00.000Z");
+    claimAssignment(database, SCOPE, website.id, `AP-${website.id}`, "delivery-W1", "2027-02-01T12:00:00.000Z");
     dispatchAssignment(database, SCOPE, article.id, `AP-${article.id}`, "delivery-A1",
       "2027-02-01T12:01:00.000Z", "accept-lost-response");
+    dispatchAssignment(database, SCOPE, website.id, `AP-${website.id}`, "delivery-W1",
+      "2027-02-01T12:01:00.000Z", "definitive-failure");
     recoverDelivery(database, SCOPE, article.id, "delivery-A1", "2027-02-01T12:02:00.000Z", "wrong-receipt");
     revokeApproval(database, `AP-${article.id}`);
     recoverDelivery(database, SCOPE, article.id, "delivery-A1", "2027-02-02T12:00:00.000Z",
       `receipt-${article.id}`);
     startFollowup(database, SCOPE, article.id, "2027-03-31T12:00:00.000Z", "2027-03-31T12:01:00.000Z");
-    claimAssignment(database, SCOPE, website.id, `AP-${website.id}`, "delivery-W1", "2027-02-01T12:00:00.000Z");
-    dispatchAssignment(database, SCOPE, website.id, `AP-${website.id}`, "delivery-W1",
-      "2027-02-01T12:01:00.000Z", "definitive-failure");
 
     const { assignments, transitions } = snapshotPlan(database);
     const decision = database.prepare("SELECT id,previous_revision AS previousRevision,new_revision AS revision,reason FROM decisions WHERE business=?")

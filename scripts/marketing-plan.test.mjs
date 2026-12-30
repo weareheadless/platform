@@ -185,6 +185,18 @@ test("claim and dispatch enforce chronology and dispatch is bound to its claimed
   close(database);
 });
 
+test("approval expiry compares instants rather than timezone-formatted strings", () => {
+  const database = fixture();
+  prepare(database);
+  approve(database);
+  database.prepare("UPDATE delivery_approvals SET expires=? WHERE id=?")
+    .run("2027-02-01T01:00:00+01:00", `AP-${ARTICLE}`);
+  assert.throws(() => claimAssignment(database, SCOPE, ARTICLE, `AP-${ARTICLE}`, "expires-at-claim",
+    "2027-02-01T00:00:00.000Z"), /Approval/);
+  assert.equal(database.prepare("SELECT status FROM assignments WHERE id=?").get(ARTICLE).status, "approved");
+  close(database);
+});
+
 test("changed draft and wrong destination confirmation cannot be approved", () => {
   const database = fixture();
   prepare(database);
@@ -284,4 +296,3 @@ test("wrong owner, project, or sibling site cannot prepare", () => {
   }
   close(database);
 });
-
