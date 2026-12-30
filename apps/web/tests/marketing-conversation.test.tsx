@@ -128,6 +128,78 @@ describe("signed-in business marketing conversation", () => {
     expect(mocks.clerkClient).not.toHaveBeenCalled();
   });
 
+  it("does not read the legacy plan board for marketing priorities", async () => {
+    provision();
+    const originalFetch = globalThis.fetch;
+    const fetchStub = vi.fn<typeof fetch>(async () => new Response(JSON.stringify({
+      board: { thisMonth: [{ title: "LEGACY_BOARD_SENTINEL", open: true }] },
+      retiredAt: null,
+    }), { status: 200, headers: { "content-type": "application/json" } }));
+    globalThis.fetch = fetchStub;
+    try {
+      const html = renderToStaticMarkup(await MarketingOverview(pageProps(site)));
+      expect(fetchStub).not.toHaveBeenCalledWith(expect.stringContaining("/plan"), expect.anything());
+      expect(html).not.toContain("LEGACY_BOARD_SENTINEL");
+      expect(fetchStub).toHaveBeenCalledOnce();
+      expect(html).not.toContain("Suggested this month");
+      expect(html).not.toContain("Open SEO workspace");
+      expect(html).toContain(`/c/${business}/marketing/conversation?siteId=${site}`);
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
+  });
+
+  function provision() {
+    mocks.context.mockResolvedValue({ env: { DB: fixture.database, CRAWLSEO_URL: "https://peer.invalid", PLATFORM_INTERNAL_TOKEN: "dashboard" } });
+    for (const step of ["crawlseo_project", `crawlseo_site:${site}`]) {
+      fixture.sqlite.prepare("INSERT INTO tenant_provisioning (customer_id, step, state, attempts, updated_at) VALUES (?, ?, 'done', 1, ?)")
+        .run(business, step, question.events.E1.at);
+    }
+  }
+
+  it("shows the exact site review and only links a delivered, current question", async () => {
+    provision();
+    const scope = { business, project: "native", site: "native-site" };
+    const { initial } = question;
+    const proposal = { title: "Un atelier le samedi", case: "Trois demandes", change: "Le studio ouvrirait samedi.",
+      measure: "Réservations", uncertainty: "Disponibilité", sources: ["pages:1"] };
+    const item = { id: "idea", revision: 1, status: "conditional", planRevision: 0, objective: "Plus de visites",
+      cutoff: question.events.E1.at, cycle: "review", reasoning: "Capacity", dependsOn: [initial.fact.id], proposal };
+    const view = { scope: { ...scope }, status: "reviewed", planRevision: 0, items: [item], questions: [{
+      question: questionId, revision: initial.question.revision, fact: initial.fact.id, baseRevision: initial.fact.revision,
+      status: "open", requests: [{ opportunity: item.id, opportunityRevision: 1 }],
+    }] };
+    const path = `/api/internal/platform/projects/platform%3A${business}/strategy`;
+    const query = `?siteId=platform%3A${business}%3A${site}`;
+    const fetchStub = vi.fn<typeof fetch>(async (url, init) => {
+      if (init?.cache !== "no-store" || new Headers(init.headers).get("authorization") !== "Bearer dashboard") throw Error();
+      if (url === `https://peer.invalid${path}/scope${query}`) return Response.json(scope);
+      if (url === `https://peer.invalid${path}${query}`) return Response.json(view);
+      throw Error();
+    });
+    vi.stubGlobal("fetch", fetchStub);
+    try {
+      const render = async () => renderToStaticMarkup(await MarketingOverview(pageProps(site))).split("<aside")[0]!;
+      const html = await render();
+      expect(fetchStub).toHaveBeenCalledTimes(3);
+      for (const field of [item.objective, proposal.title, proposal.case, proposal.change, proposal.measure, proposal.uncertainty])
+        expect(html).toContain(field);
+      expect(html).not.toContain("#question-");
+      recordedQuestion();
+      expect(await render()).toContain(`#question-${questionId}`);
+      view.questions[0]!.revision++;
+      expect(await render()).not.toContain("#question-");
+      view.status = "failed";
+      expect(await render()).not.toContain(proposal.title);
+      view.status = "reviewed";
+      view.scope.site = "sibling";
+      expect(await render()).not.toContain(proposal.title);
+      expect(renderToStaticMarkup(await MarketingOverview(pageProps(sibling)))).not.toContain(proposal.title);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it("uses Clerk organization decisions and never infers website scope from navigation", async () => {
     await redirected(sendMarketingMessage(business, sibling, "labelled", null,
       form({ siteId: site, body: "Only for our first website" })), "saved");

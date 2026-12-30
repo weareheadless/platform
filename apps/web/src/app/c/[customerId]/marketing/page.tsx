@@ -3,28 +3,19 @@ import { MarketingConversationEntry } from "@/components/marketing-conversation-
 import { requireAccess } from "@/lib/auth";
 import { KIND_LABEL, OUTCOME_LABEL, STATE_LABEL } from "@/lib/content-job-labels";
 import { listContentJobs } from "@/lib/content-jobs";
-import { readPlanBoard } from "@/lib/crawlseo";
+import { MarketingPriorities } from "@/components/marketing-priorities";
+import { readPriorities } from "@/lib/marketing-priorities";
 import { resolveDashboardSiteSelection } from "@/lib/dashboard-site-selection";
 import { db } from "@/lib/db";
 import { marketingHref, readMarketingQuestions } from "@/lib/marketing-conversation";
-import { readMarketingRefs } from "@/lib/marketing-strategy";
 import "@/components/operations-workspace.css";
-
-async function readSearchRecommendation(database: Awaited<ReturnType<typeof db>>, customerId: string, siteId: string) {
-  const refs = await readMarketingRefs(database, { customerId, siteId });
-  if (!refs) return { state: "unconnected" } as const;
-  const { board, retiredAt } = await readPlanBoard(refs.siteRef);
-  if (retiredAt) return { state: "unconnected" } as const;
-  const card = board.thisMonth.find((item) => item.open);
-  return card ? { state: "ready", card } as const : { state: "empty" } as const;
-}
 
 export default async function MarketingOverview({ params, searchParams }: {
   params: Promise<{ customerId: string }>;
   searchParams: Promise<{ siteId?: string | string[] }>;
 }) {
   const { customerId } = await params;
-  await requireAccess(customerId);
+  const session = await requireAccess(customerId);
   if (customerId === "all") return <p className="empty">Choose a business to see its marketing.</p>;
   const database = await db();
   const [sites, questions] = await Promise.all([
@@ -37,8 +28,12 @@ export default async function MarketingOverview({ params, searchParams }: {
   const siteName = sites.results.find((site) => site.id === siteId)?.name;
   const base = `/c/${encodeURIComponent(customerId)}`;
   const returnScope = siteId ? `?marketingSite=${encodeURIComponent(siteId)}` : "";
-  const [search, jobs] = await Promise.all([
-    siteId ? readSearchRecommendation(database, customerId, siteId).catch(() => ({ state: "unavailable" } as const)) : null,
+  const [view, jobs] = await Promise.all([
+    siteId ? readPriorities(database, {
+      actorId: session.sub,
+      canAccess: async id => id === customerId && (await requireAccess(id)).sub === session.sub,
+      canDecide: async () => false,
+    }, customerId, siteId) : null,
     listContentJobs(database, { customerId, limit: 4 }).catch(() => null),
   ]);
   return (
@@ -57,26 +52,12 @@ export default async function MarketingOverview({ params, searchParams }: {
       ) : null}
       <div className="marketing-priority">
         <section aria-labelledby="marketing-priority">
-          <h2 id="marketing-priority">Search recommendations</h2>
-          {search?.state === "ready" ? (
-            <>
-              <p className="marketing-scope">{siteName} · Suggested this month</p>
-              <h3>{search.card.title}</h3>
-              {search.card.thisMonthWhy ? <p>{search.card.thisMonthWhy}</p> : null}
-              {search.card.activeStep?.ownerAction ? <p><strong>Suggested next step:</strong> {search.card.activeStep.ownerAction}</p> : null}
-            </>
-          ) : <p>{search?.state === "empty" ? "There are no open search recommendations for this month."
-            : search?.state === "unavailable" ? "We couldn’t load this website’s search recommendations right now."
-              : search?.state === "unconnected" ? "Search recommendations aren’t connected for this website."
-                : "Choose a website to see its search recommendations."}</p>}
-          <Link href={`${base}/seo${returnScope}`}>Open SEO workspace</Link>
-          <p className="marketing-scope">Combined team recommendations aren’t connected yet.</p>
+          <h2 id="marketing-priority">Team recommendations{siteName ? ` for ${siteName}` : ""}</h2>
+          <MarketingPriorities view={view} customerId={customerId} siteId={siteId} questions={questions} />
         </section>
         <aside aria-labelledby="marketing-research">
           <h2 id="marketing-research">Research and evidence</h2>
-          <p>{search?.state === "ready" && search.card.thisMonthWhy
-            ? "The reason shown comes from the search plan. Open SEO for the full plan and supporting details."
-            : "Browse findings, sources, and questions in the research library."}</p>
+          <p>Browse findings, sources, and questions in the research library.</p>
           <Link href={`${base}/updates${returnScope}`}>Browse research</Link>
         </aside>
       </div>

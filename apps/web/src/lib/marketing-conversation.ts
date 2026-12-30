@@ -34,14 +34,16 @@ export function marketingQuestionHref(customerId: string, siteId: string | null,
 }
 
 export async function readMarketingQuestions(database: D1Database, customerId: string) {
-  return (await database.prepare(`SELECT m.id, m.body, m.site_id, s.name AS site_name
+  return (await database.prepare(`SELECT m.id, m.body, m.site_id, s.name AS site_name,
+      m.question_revision, m.question_fact_id, m.question_base_revision
     FROM marketing_messages m JOIN marketing_facts f
       ON f.customer_id = m.customer_id AND f.site_id = COALESCE(m.site_id, '')
       AND f.fact_id = m.question_fact_id AND f.question_id = m.id AND f.question_revision = m.question_revision
       AND f.revision = m.question_base_revision
     LEFT JOIN sites s ON s.customer_id = m.customer_id AND s.id = m.site_id
     WHERE m.customer_id = ? AND (m.site_id IS NULL OR s.status = 'ready') ORDER BY m.sequence`).bind(customerId)
-    .all<Pick<MarketingMessage, "id" | "body" | "site_id" | "site_name">>()).results;
+    .all<Pick<MarketingMessage, "id" | "body" | "site_id" | "site_name" |
+      "question_revision" | "question_fact_id" | "question_base_revision">>()).results;
 }
 
 export async function readMarketingConversation(database: D1Database, customerId: string) {
