@@ -44,13 +44,14 @@ that touches it. Do not edit it by hand: `npm run docs:extract` rewrites it and
 | `instruction_revisions` | 6 | [`0001_init.sql`](../../migrations/0001_init.sql) |
 | `intake_messages` | 5 | [`0026_business_profiles.sql`](../../migrations/0026_business_profiles.sql) |
 | `integration_cache` | 3 | [`0025_integration_cache.sql`](../../migrations/0025_integration_cache.sql) |
-| `items` | 25 | [`0003_items.sql`](../../migrations/0003_items.sql), [`0078_editorial_owner_actions.sql`](../../migrations/0078_editorial_owner_actions.sql), [`0079_editorial_content_publish.sql`](../../migrations/0079_editorial_content_publish.sql) |
+| `items` | 30 | [`0003_items.sql`](../../migrations/0003_items.sql), [`0078_editorial_owner_actions.sql`](../../migrations/0078_editorial_owner_actions.sql), [`0079_editorial_content_publish.sql`](../../migrations/0079_editorial_content_publish.sql), [`0080_newsletter_owner_actions.sql`](../../migrations/0080_newsletter_owner_actions.sql) |
 | `lane_configs` | 8 | [`0001_init.sql`](../../migrations/0001_init.sql) |
 | `lanes` | 5 | [`0001_init.sql`](../../migrations/0001_init.sql), [`0002_lanes.sql`](../../migrations/0002_lanes.sql) |
 | `login_attempts` | 3 | [`0001_init.sql`](../../migrations/0001_init.sql) |
 | `market_research` | 12 | [`0047_market_research.sql`](../../migrations/0047_market_research.sql), [`0048_market_research_profile_revision.sql`](../../migrations/0048_market_research_profile_revision.sql), [`0051_market_research_scope_source.sql`](../../migrations/0051_market_research_scope_source.sql), [`0073_market_research_request.sql`](../../migrations/0073_market_research_request.sql) |
 | `media_analysis` | 12 | [`0064_media_analysis.sql`](../../migrations/0064_media_analysis.sql) |
 | `model_usage` | 8 | [`0005_webmaster.sql`](../../migrations/0005_webmaster.sql) |
+| `newsletter_actions` | 23 | [`0080_newsletter_owner_actions.sql`](../../migrations/0080_newsletter_owner_actions.sql) |
 | `pending_changes` | 11 | [`0036_pending_changes.sql`](../../migrations/0036_pending_changes.sql) |
 | `photo_catalog` | 9 | [`0019_photo_catalog.sql`](../../migrations/0019_photo_catalog.sql) |
 | `photo_downloads` | 9 | [`0019_photo_catalog.sql`](../../migrations/0019_photo_catalog.sql) |

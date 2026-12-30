@@ -15,6 +15,9 @@ vi.mock("@/app/c/[customerId]/site/[siteId]/feed-actions", () => ({
 vi.mock("@/app/c/[customerId]/site/[siteId]/editorial-actions", () => ({
   runEditorialFeedAction: vi.fn(),
 }));
+vi.mock("@/app/c/[customerId]/site/[siteId]/newsletter-actions", () => ({
+  runNewsletterFeedAction: vi.fn(),
+}));
 vi.mock("@/components/advanced-toggle", () => ({ AdvancedToggle: () => <button>Advanced data</button> }));
 vi.mock("next/link", () => ({
   default: ({ children, ...props }: React.ComponentProps<"a">) => <a {...props}>{children}</a>,

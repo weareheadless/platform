@@ -13,6 +13,7 @@ import type { ContentItemDraft } from "@platform/contracts/content";
 import { readCiceroContent } from "./content/cicero";
 import { readEditorialContent } from "./content/editorial";
 import { readNewsletterContent } from "./content/newsletter";
+import { pullNewsletterActions } from "./newsletter-actions";
 
 const LIVE_WORKER = 4;
 const BATCH_SIZE = 300;
@@ -197,6 +198,10 @@ export async function main(argv: string[] = process.argv.slice(2)): Promise<void
   }
 
   await postGroups(config.ingestUrl, config.ingestToken, groups);
+
+  // The owner's newsletter picks are applied on this pull, before the content readback, with the
+  // composer's own HubSpot token. Nothing here publishes or sends an email.
+  await pullNewsletterActions(config);
 
   await collectContent(config);
 }
