@@ -1,21 +1,22 @@
 import Link from "next/link";
 import { marketingHref, marketingQuestionHref, readMarketingQuestions } from "@/lib/marketing-conversation";
 
-export function MarketingConversationEntry({ customerId, siteId, questions }: {
+export function MarketingConversationEntry({ customerId, siteId, questions, overview = false }: {
   customerId: string;
   siteId: string | null;
   questions: Awaited<ReturnType<typeof readMarketingQuestions>> | null;
+  overview?: boolean;
 }) {
   return (
     <section className="block" aria-label="Marketing conversation">
       <header className="block-head">
-        <h2>Marketing conversation</h2>
-        <Link href={marketingHref(customerId, siteId)}>Message your team</Link>
+        <h2>{overview ? "Waiting for you" : "Marketing conversation"}</h2>
+        {!overview ? <Link href={marketingHref(customerId, siteId)}>Message your team</Link> : null}
       </header>
       {questions === null ? <p role="status">Marketing questions are unavailable right now.</p>
         : questions.length ? (
           <>
-            <h3>Waiting for you</h3>
+            {!overview ? <h3>Waiting for you</h3> : null}
             <ul>
               {questions.map((question) => (
                 <li key={question.id}>
@@ -25,7 +26,7 @@ export function MarketingConversationEntry({ customerId, siteId, questions }: {
               ))}
             </ul>
           </>
-        ) : null}
+        ) : overview ? <p>No questions are waiting for you.</p> : null}
     </section>
   );
 }

@@ -122,7 +122,9 @@ describe("signed-in business marketing conversation", () => {
     }), null]);
     expect(fixture.sqlite.prepare("SELECT COUNT(*) AS total FROM content_jobs").get()).toEqual({ total: 0 });
     expect(fixture.sqlite.prepare("SELECT COUNT(*) AS total FROM marketing_job_intents").get()).toEqual({ total: 0 });
-    expect(renderToStaticMarkup(await MarketingOverview(pageProps(sibling)))).not.toContain("Waiting for you");
+    const updated = renderToStaticMarkup(await MarketingOverview(pageProps(sibling)));
+    expect(updated).toContain("No questions are waiting for you.");
+    expect(updated).not.toContain(`#question-${questionId}`);
     expect(mocks.clerkClient).not.toHaveBeenCalled();
   });
 

@@ -98,6 +98,63 @@
 .ops-filter-tabs a { display:inline-flex; min-height:42px; gap:8px; align-items:center; padding:0 12px; border-radius:9px; color:#c1c9d4; text-decoration:none; }
 .ops-filter-tabs a[aria-current="page"] { color:#10151a; background:#d9f1f6; }
 .ops-filter-tabs span { font: .875rem var(--mono,ui-monospace,monospace); opacity:.8; }
+
+.marketing-overview {
+  display: grid;
+  gap: 1.3rem;
+}
+
+.marketing-heading,
+.marketing-work > header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: start;
+  justify-content: space-between;
+  gap: .75rem 1.5rem;
+}
+
+.marketing-heading h1 { font-size: clamp(2rem, 4vw, 3.25rem); }
+.marketing-overview p { max-width: 66ch; }
+.marketing-heading p,
+.marketing-overview .marketing-scope,
+.marketing-work header p { color: var(--body); }
+
+.marketing-action {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 1rem;
+  border-radius: .6rem;
+  background: #d9f1f6;
+  color: #10151a;
+  font-weight: 650;
+  text-decoration: none;
+}
+
+.marketing-priority {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+  gap: clamp(1.25rem, 5vw, 3rem);
+  padding: clamp(1rem, 3vw, 2rem);
+  border: 1px solid var(--ops-line);
+  border-radius: 1rem;
+  overflow-wrap: anywhere;
+}
+
+.marketing-priority h3 { font-size: clamp(1.25rem, 3vw, 1.85rem); }
+.marketing-priority aside { border-inline-start: 1px solid var(--ops-line); padding-inline-start: 1.25rem; }
+.marketing-priority aside h2 { font-size: 1rem; }
+.marketing-work { border-top: 1px solid var(--ops-line); padding-top: 1.25rem; }
+.marketing-work ul { list-style: none; margin: 1rem 0 0; padding: 0; }
+.marketing-work li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .4rem 1rem; padding: .6rem 0; border-top: 1px solid var(--ops-line); }
+.marketing-work li > * { overflow-wrap: anywhere; }
+.marketing-overview a:focus-visible,
+.workspace-sections a:focus-visible { outline: 2px solid #d9f1f6; outline-offset: 3px; }
+
+@media (max-width: 760px) {
+  .marketing-priority { grid-template-columns: minmax(0, 1fr); }
+  .marketing-priority aside { border-inline-start: 0; padding-inline-start: 0; border-top: 1px solid var(--ops-line); padding-top: 1rem; }
+}
 .ops-actions { padding-top:5px; }
 .ops-mobile-list { display:none; }
 @media (max-width:700px) {

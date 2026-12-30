@@ -447,6 +447,33 @@ main.bare { position: relative; z-index: 1; height: 100dvh; overflow-y: auto; pa
 .rail-brand { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 14px; background: var(--glass-2); box-shadow: var(--hi), 0 0 0 1px var(--hair); transition: transform 0.5s var(--ease); }
 .rail-brand:hover { transform: rotate(-6deg) scale(1.04); }
 .rail-nav { display: flex; flex-direction: column; gap: 0.35rem; flex: 1; }
+
+.workspace-sections {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .25rem .95rem;
+  margin-bottom: 1.25rem;
+  border-bottom: 1px solid var(--hair-2);
+}
+
+.workspace-sections a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--body);
+  text-decoration: none;
+  border-bottom: 2px solid transparent;
+}
+
+.workspace-sections a:hover,
+.workspace-sections a[aria-current="page"] {
+  color: var(--ink);
+}
+
+.workspace-sections a[aria-current="page"] {
+  border-color: currentColor;
+  font-weight: 650;
+}
 .rail-link { display: flex; flex-direction: column; align-items: center; gap: 0.3rem; width: 64px; padding: 0.55rem 0 0.45rem; border-radius: 14px; text-decoration: none; color: var(--muted); position: relative; transition: color 0.4s var(--ease), background 0.4s var(--ease); }
 .rail-link:hover { color: var(--ink); background: var(--glass); }
 .rail-icon { display: grid; place-items: center; width: 36px; height: 30px; border-radius: 10px; transition: transform 0.5s var(--ease); }

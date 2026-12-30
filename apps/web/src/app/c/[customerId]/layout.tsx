@@ -1,4 +1,6 @@
+import { Suspense } from "react";
 import { AssistantDock } from "@/components/assistant-dock";
+import { WorkspaceSections } from "@/components/section-nav";
 import { db } from "@/lib/db";
 import { readProfile } from "@/lib/profile";
 import { recordGaps } from "@/lib/record";
@@ -30,6 +32,7 @@ export default async function CustomerLayout({
   }
   return (
     <div className="page">
+      <Suspense><WorkspaceSections customerId={customerId} /></Suspense>
       {children}
       {hasSite ? <AssistantDock customerId={customerId} needsRecord={needsRecord} /> : null}
     </div>
