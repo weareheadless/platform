@@ -15,7 +15,7 @@ export function MarketingPriorities({ view, customerId, siteId, questions }: {
   if (view.status === "running") return <p>The team is reviewing this website. No decision is needed yet.</p>;
   if (view.status === "unreviewed") return <p>The team hasn’t reviewed this website yet.</p>;
   if (!view.items.length) return <p>The team has no new recommendations from this review.</p>;
-  return <>{view.items.map(item => {
+  return <>{view.items.map((item, index) => {
     const action = item.proposal;
     const open = view.questions.filter(q => item.dependsOn.includes(q.fact) &&
       q.requests.some(r => r.opportunity === item.id && r.opportunityRevision === item.revision));
@@ -27,12 +27,13 @@ export function MarketingPriorities({ view, customerId, siteId, questions }: {
     if (item.status === "stale" || item.status === "unreviewed" || (action && (!action.observation || !action.ownerRole)))
       return <p key={item.id}>This idea needs a fresh review. No action is needed from you.</p>;
     return <article key={item.id}>
-      <h3>{action?.title ?? "Why we recommend waiting"}</h3>
+      <h3>{action?.title ?? `Idea ${index + 1} · Why we recommend waiting`}</h3>
       <p className="marketing-scope">{item.status === "conditional" ? "Needs more information" : action ? "Proposed" : "On hold"} · Evidence through {item.cutoff?.slice(0, 10)}</p>
       {action ? <>
         <p><strong>What we saw:</strong> {action.observation}</p>
         <p><strong>Why it matters:</strong> {action.case}</p>
         <p><strong>What the team would do:</strong> {action.change}</p>
+        <p><strong>How we’d judge success:</strong> {action.measure}</p>
         <p><strong>What’s uncertain:</strong> {action.uncertainty}</p>
         <p className="marketing-owner-role"><strong>Your part:</strong> {action.ownerRole}</p>
       </> : <p>{item.reasoning}</p>}
@@ -40,13 +41,16 @@ export function MarketingPriorities({ view, customerId, siteId, questions }: {
         <p>We need your input. Answering doesn’t approve any work.</p>
         {sent.map(m => <p key={m.id}><Link href={marketingQuestionHref(customerId, siteId, m.id)}>{m.body}</Link></p>)}
       </> : action ?
-        <p><Link href={marketingHref(customerId, siteId)}>Discuss this idea with the team</Link>. Discussion alone won’t approve any work.</p>
+        <p>{questions === null ? "We couldn’t check for questions." : "No reply is due for this idea."} Work requires separate approval.</p>
         : <p>There’s nothing to approve here.</p>}
       {action ? <details>
-        <summary>How we’d decide whether it worked</summary>
+        <summary>How this fits the wider plan</summary>
         <p><strong>Goal:</strong> {item.objective}</p>
-        <p><strong>How we’d judge success:</strong> {action.measure}</p>
       </details> : null}
     </article>;
-  })}</>;
+  })}
+    {view.items.some(item => item.proposal?.ownerRole && item.proposal.observation) ? (
+      <p>To leave a note, <Link href={marketingHref(customerId, siteId)}>open the conversation</Link>, select this website under “About” and include the idea’s title. Notes are saved. Team replies aren’t connected yet.</p>
+    ) : null}
+  </>;
 }

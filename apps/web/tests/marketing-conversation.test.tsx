@@ -186,9 +186,13 @@ describe("signed-in business marketing conversation", () => {
       for (const field of [item.objective, proposal.title, proposal.observation, proposal.ownerRole, proposal.case, proposal.change, proposal.measure, proposal.uncertainty])
         expect(html).toContain(field);
       expect(html).not.toContain("#question-");
-      expect(html).toContain("Discuss this idea with the team");
+      expect(html).toContain("open the conversation");
+      expect(html).toContain("Team replies aren’t connected yet");
+      expect(html).toContain("No reply is due for this idea");
       recordedQuestion();
-      expect(await render()).toContain(`#question-${questionId}`);
+      const delivered = await render();
+      expect(delivered).toContain(`#question-${questionId}`);
+      expect(delivered).not.toContain("No reply is due for this idea");
       view.questions[0]!.revision++;
       expect(await render()).not.toContain("#question-");
       view.status = "failed";

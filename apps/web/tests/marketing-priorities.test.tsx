@@ -18,9 +18,10 @@ function render(raw: unknown) {
 it("distinguishes a reason to wait from a proposal to discuss", () => {
   const hold = render(review("hold"));
   expect(hold).toContain(item.reasoning);
-  expect(hold).not.toContain("Discuss this idea");
+  expect(hold).not.toContain("open the conversation");
   const proposed = render(review("proposed", { proposal }));
-  expect(proposed).toContain("Discuss this idea");
+  expect(proposed).toContain("open the conversation");
+  expect(proposed.split("<details")[0]).toContain(proposal.measure);
   expect(proposed).toContain(proposal.ownerRole);
   expect(proposed).toContain(proposal.observation);
   expect(proposed).toContain("2026-12-01");
@@ -39,7 +40,7 @@ it("withholds incomplete older suggestions without hiding current work", () => {
 });
 
 it.each(["pending", "accepted", "stale", "unreviewed"])("never reoffers %s work", status => {
-  expect(render(review(status))).not.toContain("Discuss this idea");
+  expect(render(review(status))).not.toContain("open the conversation");
   expect(priorities.safeParse(review(status, { proposal })).success).toBe(false);
 });
 

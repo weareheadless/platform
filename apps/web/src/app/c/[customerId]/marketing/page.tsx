@@ -40,7 +40,7 @@ export default async function MarketingOverview({ params, searchParams }: {
     <div className="ops-workspace marketing-overview">
       <header className="marketing-heading">
         <div><h1>Marketing</h1><p>See what’s worth doing, what needs you, and what’s already underway.</p></div>
-        <Link className="marketing-action" href={marketingHref(customerId, siteId)}>Message your team</Link>
+        <Link className="marketing-action" href={marketingHref(customerId, siteId)}>Marketing conversation</Link>
       </header>
       {sites.results.length > 0 ? (
         <nav className="ops-filter-tabs" aria-label="Website">
