@@ -14,8 +14,8 @@ every tenant:
    evidence → a proposed edit → review → publish.
 2. **One website workspace** (`ONE-WEBSITE-WORKSPACE.md`): edit in the tenant's container, preview
    privately, publish the approved version.
-3. **The content platform**: weekly market research → CrawlSEO findings → verified bilingual articles
-   and social posts → the owner's approval.
+3. **One marketing team per business**: specialists investigate and propose, the owner decides,
+   and WAH Jobs carries authorized assignments through existing production and verification paths.
 
 An architecture change that does not unblock one of these, or remove a source of mix-ups for them,
 waits. The single sequence at the end of this file is the order of work for all three plans.
@@ -23,6 +23,28 @@ waits. The single sequence at the end of this file is the order of work for all 
 **Placement.** Customer-facing and stateful-at-request work runs on Cloudflare (high availability).
 This box is a development box. What must stay off Cloudflare moves to one clean production box with
 nothing else on it; legacy is retired completely, not left running beside the new system.
+
+## One marketing team per business
+
+[Owner decision #41](https://github.com/weareheadless/platform/issues/41) governs the target.
+The component inventory below describes existing timers and services. It grants no authority to
+choose work. Use the [proposed handoff and disposable tests](MARKETING-TEAM.md) before changing producers.
+
+- WAH owns business facts, accepted stories, the asynchronous owner conversation, one current
+  plan with decision history, permissions, assignments and delivery records. The owner sets
+  objectives and constraints and decides what proceeds. An answer updates knowledge only.
+- CrawlSEO owns evidence, investigations, strategic reasoning, recommendations and outcome
+  analysis. The director reconciles competing proposals across channels into one living strategy.
+  WAH records the accepted decisions against that reasoning. Neither side keeps a second backlog
+  of independently authorized production.
+- The copywriter, social media manager and website specialist each discover opportunities,
+  challenge priorities, request facts and carry out assigned work. Editorial, Cicero and Site Agent
+  (the existing website tools) supply capabilities. Keep their checks. Do not revive the retired
+  site-agent service. WAH Jobs coordinates authorized execution through existing queues and
+  guarded workflows. A hold is a valid decision. There is no output quota.
+- Share context within its authorized business scope. Verify the specific site and destination
+  separately for each action. One plan never combines permissions across channels or changes
+  the code review, CMS, Publish, rollback or recovery rules below.
 
 ## Rules this architecture enforces
 
