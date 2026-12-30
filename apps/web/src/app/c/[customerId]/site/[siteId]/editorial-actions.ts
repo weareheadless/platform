@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 
 import { requireAccess } from "@/lib/auth";
+import { contentJobQueue } from "@/lib/content-jobs";
 import { db } from "@/lib/db";
 import { performEditorialAction, productionEditorialActionClient } from "@/lib/editorial-actions";
 import type { EditorialActionKind } from "@/lib/editorial-feed";
@@ -34,6 +35,7 @@ export async function runEditorialFeedAction(
   const expectedRevision = Number.isFinite(parsedRevision) && parsedRevision > 0 ? Math.trunc(parsedRevision) : null;
 
   let outcomeCode = "editorial_refused";
+  let outcomeState: string | null = null;
   try {
     const outcome = await performEditorialAction(
       database,
@@ -48,9 +50,13 @@ export async function runEditorialFeedAction(
         expectedRevision,
         actor: session.sub,
       },
-      { editorial: productionEditorialActionClient() },
+      {
+        editorial: productionEditorialActionClient(),
+        contentJobSend: action === "approve" ? await contentJobQueue() : null,
+      },
     );
     outcomeCode = outcome.code;
+    outcomeState = outcome.resultState ?? null;
   } catch (error) {
     console.error("[editorial-actions] action failed", error instanceof Error ? error.message : error);
   }
@@ -60,5 +66,6 @@ export async function runEditorialFeedAction(
   if (filter && filter !== "all") params.set("filter", filter);
   params.set("actionItem", itemId);
   params.set("actionResult", outcomeCode);
+  if (outcomeState) params.set("actionState", outcomeState);
   redirect(`/c/${customerId}/site/${siteId}?${params.toString()}`);
 }

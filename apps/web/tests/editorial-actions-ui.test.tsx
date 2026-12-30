@@ -48,7 +48,18 @@ const item = (over: Partial<Item>): Item => ({
   ...over,
 });
 
-function entry(over: Partial<Item>, approvals: EditorialApprovalRow[] = []): FeedEntry {
+function entry(
+  over: Partial<Item>,
+  approvals: EditorialApprovalRow[] = [],
+  dismissals: {
+    itemId: string;
+    postId: string;
+    reason: string;
+    resultCode: string;
+    resultState?: string | null;
+    at: string;
+  }[] = [],
+): FeedEntry {
   return assembleFeed({
     customerId: "fixture-account",
     siteId: "fixture-site",
@@ -60,10 +71,15 @@ function entry(over: Partial<Item>, approvals: EditorialApprovalRow[] = []): Fee
     messages: [],
     publishes: [],
     editorialApprovals: approvals,
+    editorialDismissals: dismissals,
   })[0]!;
 }
 
-function render(entries: FeedEntry[], actionNotice?: { itemId: string; code: string } | null) {
+function render(
+  entries: FeedEntry[],
+  actionNotice?: { itemId: string; code: string; state?: string | null } | null,
+  stream: FeedEntry[] = [],
+) {
   return renderToStaticMarkup(
     <FeedView
       customerId="fixture-account"
@@ -71,7 +87,7 @@ function render(entries: FeedEntry[], actionNotice?: { itemId: string; code: str
       basePath="/c/fixture-account/site/fixture-site"
       filter="all"
       pinned={entries}
-      stream={[]}
+      stream={stream}
       needsCount={entries.length}
       matters={{ matters: [], ignored: [] }}
       advanced={false}
@@ -105,7 +121,7 @@ describe("owner action controls on the feed", () => {
   });
 
   it("offers Approve this version bound to the exact hash and revision, and Drop, on an article awaiting approval", () => {
-    const html = render([
+    const publishHtml = render([
       entry({
         id: "item-article",
         kind: "article",
@@ -116,17 +132,36 @@ describe("owner action controls on the feed", () => {
         reason: "Written and verified; waiting for approval before it is published.",
         contentHash: "sha256:v1",
         contentRevision: 2,
+        contentPublish: true,
       }),
     ]);
-    expect(html).toContain("Approve this version");
-    expect(html).toContain("Approves this exact version. It isn&#x27;t published yet.");
-    expect(html).toContain('name="expectedHash" value="sha256:v1"');
-    expect(html).toContain('name="expectedRevision" value="2"');
-    expect(html).toContain("Drops this article so it won&#x27;t go out. This can&#x27;t be undone.");
-    expect(html).not.toContain("Try again");
+    expect(publishHtml).toContain("Approve this version");
+    expect(publishHtml).toContain("This publishes it on your site");
+    expect(publishHtml).toContain('name="expectedHash" value="sha256:v1"');
+    expect(publishHtml).toContain('name="expectedRevision" value="2"');
+    expect(publishHtml).toContain("Drops this article so it won&#x27;t go out. This can&#x27;t be undone.");
+    expect(publishHtml).not.toContain("Try again");
+
+    const readyHtml = render([
+      entry({
+        id: "item-article",
+        kind: "article",
+        laneId: "articles",
+        title: "An article waiting for approval",
+        source: "editorial:article",
+        sourceRef: "post-article",
+        reason: "Written and verified; waiting for approval before it is published.",
+        contentHash: "sha256:v1",
+        contentRevision: 2,
+        contentPublish: false,
+      }),
+    ]);
+    expect(readyHtml).toContain("Approve this version");
+    expect(readyHtml).toContain("It&#x27;s approved and ready to go out");
+    expect(readyHtml).not.toContain("This publishes it on your site");
   });
 
-  it("shows the approved state only for the exact artifact hash and locale the owner approved", () => {
+  it("shows Editorial's read-back state only for the exact artifact hash and locale the owner approved", () => {
     const article = {
       id: "item-article",
       kind: "article" as const,
@@ -136,14 +171,68 @@ describe("owner action controls on the feed", () => {
       sourceRef: "post-article",
       contentHash: "sha256:v1",
       contentRevision: 2,
+      contentPublish: true,
     };
-    const approved = render([
+    const published = render([
       entry(article, [
-        { postId: "post-article", artifactHash: "sha256:v1", artifactRevision: 2, locale: "en", approvedAt: "2026-12-20T11:00:00Z" },
+        {
+          postId: "post-article",
+          artifactHash: "sha256:v1",
+          artifactRevision: 2,
+          locale: "en",
+          approvedAt: "2026-12-20T11:00:00Z",
+          resultState: "published",
+        },
       ]),
     ]);
-    expect(approved).toContain("Approved this exact version. It isn&#x27;t published yet.");
-    expect(approved).not.toContain("Approve this version");
+    expect(published).toContain("Editorial says this is published.");
+    expect(published).toContain("Published");
+    expect(published).not.toContain("Approve this version");
+
+    const ready = render([
+      entry({ ...article, contentPublish: false }, [
+        {
+          postId: "post-article",
+          artifactHash: "sha256:v1",
+          artifactRevision: 2,
+          locale: "en",
+          approvedAt: "2026-12-20T11:00:00Z",
+          resultState: "ready",
+        },
+      ]),
+    ]);
+    expect(ready).toContain("Approved. It&#x27;s ready to go out.");
+    expect(ready).not.toContain("Approve this version");
+
+    const publishing = render([
+      entry(article, [
+        {
+          postId: "post-article",
+          artifactHash: "sha256:v1",
+          artifactRevision: 2,
+          locale: "en",
+          approvedAt: "2026-12-20T11:00:00Z",
+          resultState: "publishing",
+        },
+      ]),
+    ]);
+    expect(publishing).toContain("Approved. Editorial is publishing it now.");
+
+    const failed = render([
+      entry(article, [
+        {
+          postId: "post-article",
+          artifactHash: "sha256:v1",
+          artifactRevision: 2,
+          locale: "en",
+          approvedAt: "2026-12-20T11:00:00Z",
+          resultState: "failed",
+        },
+      ]),
+    ]);
+    expect(failed).toContain("Editorial approved it, but it couldn&#x27;t publish it.");
+    expect(failed).toContain('data-tone="bad"');
+    expect(failed).not.toContain("Approve this version");
 
     const otherHash = render([
       entry(article, [
@@ -151,7 +240,58 @@ describe("owner action controls on the feed", () => {
       ]),
     ]);
     expect(otherHash).toContain("Approve this version");
-    expect(otherHash).not.toContain("Approved this exact version.");
+    expect(otherHash).not.toContain("Editorial says this is published.");
+  });
+
+  it("shows a held post dropped by the owner as gone from the needs-you list, with no action buttons", () => {
+    const dismissed = entry({ id: "item-held", sourceRef: "post-held" }, [], [
+      {
+        itemId: "item-held",
+        postId: "post-held",
+        reason: "Does not fit",
+        resultCode: "dismissed_by_owner",
+        resultState: "held",
+        at: "2026-12-20T12:00:00Z",
+      },
+    ]);
+    expect(dismissed.needsYou).toBe(false);
+    expect(dismissed.filters).not.toContain("needs");
+    expect(dismissed.ownerAction?.dropped).toMatchObject({ reason: "Does not fit", resultCode: "dismissed_by_owner" });
+    const html = render([], null, [dismissed]);
+    expect(html).toContain("Dropped by you. It won&#x27;t go out.");
+    expect(html).toContain("Your reason: Does not fit");
+    expect(html).not.toContain("Try again");
+    expect(html).not.toContain("Drop it");
+    expect(html).not.toContain('name="reason"');
+  });
+
+  it("shows a content-job approval as going out and hides its approve button", () => {
+    const job = entry({
+      id: "item-job",
+      kind: "article",
+      laneId: "articles",
+      title: "A job article",
+      source: "platform:content-job",
+      sourceRef: "run-1",
+      editorialPostId: "post-job",
+      reason: "approval_required",
+      contentHash: "sha256:v1",
+      contentRevision: null,
+      contentPublish: true,
+      jobApprovalHash: "sha256:v1",
+    });
+    expect(job.needsYou).toBe(false);
+    const html = render([job]);
+    expect(html).toContain("Approved. It&#x27;s going out now.");
+    expect(html).not.toContain("Approve this version");
+  });
+
+  it("does not say an item was dropped when the cancel was not applied", () => {
+    const held = entry({ id: "item-held" });
+    const html = render([held], { itemId: "item-held", code: "not_cancelled" });
+    expect(html).toContain("Editorial kept this post as it was, so it wasn&#x27;t dropped.");
+    expect(html).toContain("Try again");
+    expect(html).not.toContain("Dropped by you");
   });
 
   it("shows a refusal in plain words on the matching card and leaves other cards alone", () => {

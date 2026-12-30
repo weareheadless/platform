@@ -28,8 +28,12 @@ export type Item = {
   /** The content hash and revision of the exact artifact the owner sees. */
   contentHash?: string | null;
   contentRevision?: number | null;
+  /** Whether approving it publishes it (Editorial policy, or a publish content job). */
+  contentPublish?: boolean | null;
   /** For a projected content-job item, the Editorial post the execution created. */
   editorialPostId?: string | null;
+  /** The content-job run's recorded approval hash, when one was approved. */
+  jobApprovalHash?: string | null;
 };
 
 export type ItemFilter = {
@@ -82,8 +86,8 @@ export async function readItems(db: D1Database, filter: ItemFilter): Promise<Ite
               i.link_status AS linkStatus, i.link_location AS linkLocation, i.action_url AS actionUrl,
               i.reason, i.channel, i.locale, i.happened_at AS happenedAt, i.notes,
               i.source, i.source_ref AS sourceRef, i.content_hash AS contentHash,
-              i.content_revision AS contentRevision,
-              r.editorial_post_id AS editorialPostId
+              i.content_revision AS contentRevision, i.content_publish AS contentPublish,
+              r.editorial_post_id AS editorialPostId, r.approval_hash AS jobApprovalHash
          FROM items i LEFT JOIN customers c ON c.id = i.customer_id
          LEFT JOIN content_job_runs r ON (i.source = 'platform:content-job' AND r.id = i.source_ref)
          ${sql}
@@ -92,7 +96,7 @@ export async function readItems(db: D1Database, filter: ItemFilter): Promise<Ite
         LIMIT ?${params.length - 1} OFFSET ?${params.length}`,
     )
     .bind(...params)
-    .all<Omit<Item, "notes"> & { notes: string }>();
+    .all<Omit<Item, "notes" | "contentPublish"> & { notes: string; contentPublish: number | null }>();
   return rows.results.map((row) => {
     let notes: string[] = [];
     try {
@@ -100,7 +104,7 @@ export async function readItems(db: D1Database, filter: ItemFilter): Promise<Ite
     } catch {
       notes = [];
     }
-    return { ...row, notes };
+    return { ...row, notes, contentPublish: row.contentPublish == null ? null : row.contentPublish === 1 };
   });
 }
 

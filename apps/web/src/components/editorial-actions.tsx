@@ -1,6 +1,6 @@
 import { runEditorialFeedAction } from "@/app/c/[customerId]/site/[siteId]/editorial-actions";
 import type { FeedEntry } from "@/lib/feed";
-import { editorialActionCopy, editorialNotice, type EditorialActionKind } from "@/lib/editorial-feed";
+import { editorialActionCopy, editorialApprovedNotice, editorialNotice, type EditorialActionKind } from "@/lib/editorial-feed";
 
 /**
  * The owner's controls on one Editorial card: Try again or Approve this exact version, and Drop.
@@ -19,33 +19,39 @@ export function EditorialActionPanel({
   customerId: string;
   siteId: string;
   filter: string;
-  actionNotice?: { itemId: string; code: string } | null;
+  actionNotice?: { itemId: string; code: string; state?: string | null } | null;
   variant?: "card" | "hero";
 }) {
   const action = entry.ownerAction;
   if (!action) return null;
   const itemId = entry.id.startsWith("item:") ? entry.id.slice(5) : entry.id;
-  const notice = actionNotice && actionNotice.itemId === itemId ? editorialNotice(actionNotice.code) : null;
+  const notice = actionNotice && actionNotice.itemId === itemId ? editorialNotice(actionNotice.code, actionNotice.state) : null;
+  const dropped = action.dropped;
   const approved =
+    !dropped &&
     action.reason === "awaiting_approval" &&
     Boolean(action.contentHash) &&
     action.approvedHash === action.contentHash;
-  const actions = action.actions.filter(({ kind }) => !(kind === "approve" && approved));
+  const approvedLine = approved ? editorialApprovedNotice(action.approvedState).line : null;
+  const actions = dropped ? [] : action.actions.filter(({ kind }) => !(kind === "approve" && approved));
   const primary = actions.find(({ kind }) => kind !== "cancel");
   const cancel = actions.find(({ kind }) => kind === "cancel");
+  const statusLine = notice?.line ?? (dropped ? editorialNotice(dropped.resultCode).line : approvedLine);
+  const statusTone = notice?.tone ?? (dropped ? editorialNotice(dropped.resultCode).tone : approved ? editorialApprovedNotice(action.approvedState).tone : "good");
   return (
-    <div className={`editorial-actions${variant === "hero" ? " editorial-actions-hero" : ""}`} data-reason={action.reason}>
-      {notice?.line ? (
-        <p className="editorial-action-result" data-tone={notice.tone} role="status">
-          {notice.line}
-        </p>
-      ) : approved ? (
-        <p className="editorial-action-result" data-tone="good" role="status">
-          {editorialNotice("approved").line}
+    <div className={`editorial-actions${variant === "hero" ? " editorial-actions-hero" : ""}`} data-reason={action.reason} data-dropped={dropped ? "true" : undefined}>
+      {statusLine ? (
+        <p className="editorial-action-result" data-tone={statusTone} role="status">
+          {statusLine}
         </p>
       ) : null}
+      {dropped ? (
+        <span className="editorial-action-note">
+          {dropped.reason ? `Your reason: ${dropped.reason}` : "You dropped this item."}
+        </span>
+      ) : null}
 
-      {primary ? <PrimaryAction entry={entry} customerId={customerId} siteId={siteId} filter={filter} itemId={itemId} kind={primary.kind} commandId={primary.commandId} /> : null}
+      {primary ? <PrimaryAction key={primary.commandId} entry={entry} customerId={customerId} siteId={siteId} filter={filter} itemId={itemId} kind={primary.kind} commandId={primary.commandId} /> : null}
 
       {cancel ? (
         <details className="editorial-drop">
@@ -97,7 +103,7 @@ function PrimaryAction({
   commandId: string;
 }) {
   const action = entry.ownerAction!;
-  const copy = editorialActionCopy(kind, action.reason);
+  const copy = editorialActionCopy(kind, action.reason, { publish: action.approvalPublishes });
   return (
     <form
       action={runEditorialFeedAction.bind(null, customerId, siteId, itemId, kind, commandId, filter)}

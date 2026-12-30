@@ -52,7 +52,7 @@ export function postRun(post: PostRow, now = Date.now()): RunDraft {
       status = "succeeded";
       break;
     case "ready":
-      status = lane === "social" ? "succeeded" : "waiting_human";
+      status = "succeeded";
       break;
     case "held":
       status = "waiting_human";

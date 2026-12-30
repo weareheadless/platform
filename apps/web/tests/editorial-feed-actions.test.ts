@@ -4,12 +4,14 @@ import {
   HttpEditorialActionClient,
   performEditorialAction,
   readEditorialApproval,
+  readEditorialDismissals,
   type EditorialActionClient,
   type EditorialActionDeps,
   type EditorialPostSnapshot,
   type EditorialRead,
   type EditorialWrite,
 } from "@/lib/editorial-actions";
+import { queueMessage, readContentJobRun, type ContentJobMessage, type ContentJobSend } from "@/lib/content-jobs";
 import {
   editorialActionCommandId,
   editorialActionCopy,
@@ -29,14 +31,28 @@ import type { D1Database } from "@/lib/d1";
 const NOW = Date.parse("2026-12-20T12:00:00Z");
 const TENANT_A = "fixture-site-editorial";
 
-function snapshot(postId: string, state: string, hash = "sha256:v1", revision = 2, tenant = TENANT_A): EditorialPostSnapshot {
+function snapshot(
+  postId: string,
+  state: string,
+  hash = "sha256:v1",
+  revision = 2,
+  tenant = TENANT_A,
+  extra: { publish?: boolean; approvalHashes?: Record<string, string> } = {},
+): EditorialPostSnapshot {
   return {
     id: postId,
     tenant,
     state,
     locales: ["en"],
+    publish: extra.publish ?? false,
     artifacts: {
       en: { locale: "en", revision, status: state === "awaiting_approval" ? "verified" : "held", hash },
+    },
+    approval: {
+      hashes: extra.approvalHashes ?? {},
+      approvedAt: "",
+      approvedBy: "",
+      reference: "",
     },
     error: "",
   };
@@ -45,9 +61,11 @@ function snapshot(postId: string, state: string, hash = "sha256:v1", revision = 
 class FakeEditorial implements EditorialActionClient {
   posts = new Map<string, EditorialPostSnapshot>();
   reads: string[] = [];
-  writes: { action: "retry" | "cancel"; postId: string; reason: string }[] = [];
+  /** Ordered log of every write call. */
+  calls: { action: "retry" | "cancel" | "approve"; postId: string; reason?: string; reference?: string }[] = [];
   retryMode: "normal" | "uncertain" = "normal";
   cancelMode: "normal" | "uncertain" = "normal";
+  approveMode: "normal" | "uncertain" | "mismatch" | "publish_failed" = "normal";
   readMode: "normal" | "unavailable" | "not_found" = "normal";
 
   async readPost(postId: string): Promise<EditorialRead> {
@@ -59,7 +77,7 @@ class FakeEditorial implements EditorialActionClient {
   }
 
   async retry(postId: string, reason: string): Promise<EditorialWrite> {
-    this.writes.push({ action: "retry", postId, reason });
+    this.calls.push({ action: "retry", postId, reason });
     if (this.retryMode === "uncertain") return { state: "uncertain" };
     const post = this.posts.get(postId);
     if (!post) return { state: "not_found" };
@@ -68,12 +86,49 @@ class FakeEditorial implements EditorialActionClient {
   }
 
   async cancel(postId: string, reason: string): Promise<EditorialWrite> {
-    this.writes.push({ action: "cancel", postId, reason });
+    this.calls.push({ action: "cancel", postId, reason });
     if (this.cancelMode === "uncertain") return { state: "uncertain" };
     const post = this.posts.get(postId);
     if (!post) return { state: "not_found" };
     // The deployed Editorial cancel returns a terminal post unchanged.
     if (!["published", "cancelled", "held", "failed"].includes(post.state)) post.state = "cancelled";
+    return { state: "ok", post };
+  }
+
+  async approve(postId: string, reference: string): Promise<EditorialWrite> {
+    this.calls.push({ action: "approve", postId, reference });
+    if (this.approveMode === "uncertain") return { state: "uncertain" };
+    const post = this.posts.get(postId);
+    if (!post) return { state: "not_found" };
+    if (post.state !== "awaiting_approval") {
+      return { state: "refused", status: 409, detail: `post is ${post.state}, not awaiting_approval` };
+    }
+    const hashes = Object.fromEntries(
+      Object.entries(post.artifacts)
+        .filter(([, artifact]) => Boolean(artifact.hash))
+        .map(([locale, artifact]) => [locale, artifact.hash]),
+    );
+    if (this.approveMode === "mismatch") hashes.en = "sha256:different-version";
+    if (this.approveMode === "publish_failed") {
+      post.approval = {
+        hashes,
+        approvedAt: "2026-12-20T12:00:00.000Z",
+        approvedBy: "platform-worker",
+        reference,
+      };
+      post.state = "failed";
+      post.error = "destination refused the publish";
+      // The real HTTP client treats a 5xx (Editorial's publish-failure answer) as uncertain,
+      // then reads the post back to learn the approval was recorded and the publish failed.
+      return { state: "uncertain" };
+    }
+    post.approval = {
+      hashes,
+      approvedAt: "2026-12-20T12:00:00.000Z",
+      approvedBy: "platform-worker",
+      reference,
+    };
+    post.state = post.publish ? "published" : "ready";
     return { state: "ok", post };
   }
 }
@@ -99,6 +154,7 @@ type ItemSeed = {
   sourceRef?: string;
   contentHash?: string | null;
   contentRevision?: number | null;
+  contentPublish?: number | null;
   locale?: string;
   happenedAt?: string;
 };
@@ -109,8 +165,8 @@ function seedItem(sqlite: ReturnType<typeof testDatabase>["sqlite"], overrides: 
     .prepare(
       `INSERT INTO items
         (id, customer_id, customer_key, lane_id, kind, state, title, body, reason, locale, happened_at,
-         notes, source, source_ref, observed_at, content_hash, content_revision)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, '[]', ?, ?, ?, ?, ?)`,
+         notes, source, source_ref, observed_at, content_hash, content_revision, content_publish)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, '[]', ?, ?, ?, ?, ?, ?)`,
     )
     .run(
       overrides.id,
@@ -130,9 +186,49 @@ function seedItem(sqlite: ReturnType<typeof testDatabase>["sqlite"], overrides: 
       overrides.source ?? "editorial:social",
       overrides.sourceRef ?? "post-held",
       "2026-12-20T10:00:00.000Z",
-      overrides.contentHash ?? (kind === "article" ? "sha256:v1" : "sha256:held"),
-      overrides.contentRevision ?? (kind === "article" ? 2 : 1),
+      overrides.contentHash !== undefined
+        ? overrides.contentHash
+        : (kind === "article" ? "sha256:v1" : "sha256:held"),
+      overrides.contentRevision !== undefined
+        ? overrides.contentRevision
+        : (kind === "article" ? 2 : 1),
+      overrides.contentPublish !== undefined
+        ? overrides.contentPublish
+        : (kind === "article" ? 1 : 0),
     );
+}
+
+function seedContentJob(sqlite: ReturnType<typeof testDatabase>["sqlite"]): { jobId: string; runId: string; itemId: string } {
+  const now = "2026-12-20T10:00:00.000Z";
+  sqlite
+    .prepare(
+      `INSERT INTO content_jobs
+        (id, customer_id, content_kind, instruction, subject, locales_json, destination_ref,
+         delivery, state, revision, created_by, created_at, updated_at)
+       VALUES ('job-1', 'tenant-a', 'article', 'Write a fixture article', 'Fixture article',
+               '["en"]', 'fixture-site', 'publish', 'active', 1, 'fixture-owner', ?, ?)`,
+    )
+    .run(now, now);
+  sqlite
+    .prepare(
+      `INSERT INTO content_job_runs
+        (id, job_id, definition_revision, definition_json, occurrence_key, trigger, stage, outcome,
+         reason_code, generation_key, editorial_post_id, artifact_hash, assessment, created_at, updated_at)
+       VALUES ('run-1', 'job-1', 1, '{}', 'manual:fixture', 'manual', 'draft_projected', 'held',
+               'approval_required', 'fixture-generation', 'post-job', 'sha256:v1', 'verified', ?, ?)`,
+    )
+    .run(now, now);
+  seedItem(sqlite, {
+    id: "item-job",
+    kind: "article",
+    reason: "approval_required",
+    source: "platform:content-job",
+    sourceRef: "run-1",
+    contentHash: "sha256:v1",
+    contentRevision: null,
+    contentPublish: 1,
+  });
+  return { jobId: "job-1", runId: "run-1", itemId: "item-job" };
 }
 
 type RunInput = {
@@ -218,12 +314,12 @@ describe("owner actions on Editorial posts", () => {
 
     const first = await run(ctx, input);
     expect(first).toMatchObject({ ok: true, code: "retry_sent", status: "succeeded", resultState: "queued", commandId });
-    expect(ctx.editorial.writes).toEqual([{ action: "retry", postId: "post-held", reason: "" }]);
+    expect(ctx.editorial.calls).toEqual([{ action: "retry", postId: "post-held", reason: "" }]);
     expect(ctx.editorial.reads).toHaveLength(1);
 
     const second = await run(ctx, input);
     expect(second.code).toBe("retry_sent");
-    expect(ctx.editorial.writes).toHaveLength(1);
+    expect(ctx.editorial.calls).toHaveLength(1);
     expect(ctx.editorial.reads).toHaveLength(1);
     expect(commandRows(ctx.sqlite)).toHaveLength(1);
     // The item is still the collector's record: it changes only when the collector sees it.
@@ -239,7 +335,7 @@ describe("owner actions on Editorial posts", () => {
     ctx.sqlite.prepare("UPDATE items SET happened_at = '2026-12-20T10:01:00.000Z' WHERE id = 'item-held'").run();
     const second = await run(ctx, { itemId: "item-held", action: "retry", commandId: cmd(ctx, { itemId: "item-held", action: "retry" }) });
     expect(second).toMatchObject({ ok: true, code: "already_checking", resultState: "queued" });
-    expect(ctx.editorial.writes).toHaveLength(1);
+    expect(ctx.editorial.calls).toHaveLength(1);
     expect(commandRows(ctx.sqlite)).toHaveLength(2);
   });
 
@@ -256,7 +352,7 @@ describe("owner actions on Editorial posts", () => {
       reason: "Not right for us",
     });
     expect(first).toMatchObject({ ok: true, code: "cancelled", resultState: "cancelled" });
-    expect(ctx.editorial.writes).toEqual([{ action: "cancel", postId: "post-article", reason: "Not right for us" }]);
+    expect(ctx.editorial.calls).toEqual([{ action: "cancel", postId: "post-article", reason: "Not right for us" }]);
     expect(ctx.sqlite.prepare("SELECT status FROM editorial_actions WHERE id = ?").get(commandId)).toEqual({
       status: "succeeded",
     });
@@ -269,7 +365,7 @@ describe("owner actions on Editorial posts", () => {
       reason: "Not right for us",
     });
     expect(second.code).toBe("cancelled");
-    expect(ctx.editorial.writes).toHaveLength(1);
+    expect(ctx.editorial.calls).toHaveLength(1);
   });
 
   it("requires a reason to drop and records nothing without one", async () => {
@@ -278,15 +374,15 @@ describe("owner actions on Editorial posts", () => {
     ctx.editorial.posts.set("post-article", snapshot("post-article", "awaiting_approval"));
     const outcome = await run(ctx, { itemId: "item-article", action: "cancel", commandId: cmd(ctx, { itemId: "item-article", action: "cancel" }), reason: "  " });
     expect(outcome).toMatchObject({ ok: false, code: "reason_required", status: "failed" });
-    expect(ctx.editorial.writes).toHaveLength(0);
+    expect(ctx.editorial.calls).toHaveLength(0);
     expect(commandRows(ctx.sqlite)).toHaveLength(0);
     expect(outcome.notice.line).toBe("Add a short reason so we know why you're dropping it.");
   });
 
-  it("approves this exact artifact hash, locale and revision as the platform's own record, not a publication", async () => {
+  it("approves a publish-policy post: pre-read hash gate, Editorial approve, published read-back", async () => {
     const ctx = setup();
-    seedItem(ctx.sqlite, { id: "item-article", kind: "article", sourceRef: "post-article", contentHash: "sha256:v1", contentRevision: 2 });
-    ctx.editorial.posts.set("post-article", snapshot("post-article", "awaiting_approval", "sha256:v1", 2));
+    seedItem(ctx.sqlite, { id: "item-article", kind: "article", sourceRef: "post-article", contentHash: "sha256:v1", contentRevision: 2, contentPublish: 1 });
+    ctx.editorial.posts.set("post-article", snapshot("post-article", "awaiting_approval", "sha256:v1", 2, TENANT_A, { publish: true }));
     const commandId = cmd(ctx, { itemId: "item-article", action: "approve" });
 
     const first = await run(ctx, {
@@ -296,17 +392,35 @@ describe("owner actions on Editorial posts", () => {
       expectedHash: "sha256:v1",
       expectedRevision: 2,
     });
-    expect(first).toMatchObject({ ok: true, code: "approved", status: "succeeded", resultState: "awaiting_approval" });
-    expect(ctx.editorial.writes).toHaveLength(0);
+    expect(first).toMatchObject({ ok: true, code: "approved", status: "succeeded", resultState: "published" });
+    expect(first.notice.line).toBe("Editorial says this is published.");
+    expect(ctx.editorial.calls).toEqual([{ action: "approve", postId: "post-article", reference: `platform-feed:${commandId}` }]);
+    expect(ctx.editorial.reads).toHaveLength(2);
+    expect(ctx.editorial.posts.get("post-article")!.state).toBe("published");
     expect(await readEditorialApproval(ctx.database, TENANT_A, "post-article", "sha256:v1", "en")).toMatchObject({
       actionId: commandId,
       actor: "operator-1",
       locale: "en",
     });
+    // Platform approval does not mark the item published; the collector does when it sees it.
     expect(ctx.sqlite.prepare("SELECT state FROM items WHERE id = 'item-article'").get()).toEqual({ state: "needs_you" });
     expect(ctx.sqlite.prepare("SELECT COUNT(*) AS n FROM editorial_approvals").get()).toEqual({ n: 1 });
+    expect(commandRows(ctx.sqlite)[0]).toMatchObject({ result_code: "approved", result_state: "published" });
 
-    // A new command id for the same artifact still resolves to the one exact approval.
+    // A double press of the same command is one effect and no second Editorial call.
+    const repeated = await run(ctx, {
+      itemId: "item-article",
+      action: "approve",
+      commandId,
+      expectedHash: "sha256:v1",
+      expectedRevision: 2,
+    });
+    expect(repeated).toMatchObject({ ok: true, code: "approved", resultState: "published" });
+    expect(ctx.editorial.calls).toHaveLength(1);
+    expect(ctx.editorial.reads).toHaveLength(2);
+    expect(commandRows(ctx.sqlite)).toHaveLength(1);
+
+    // A new render names a new command, but the live approved hash still resolves to one approval.
     ctx.sqlite.prepare("UPDATE items SET happened_at = '2026-12-20T10:05:00.000Z' WHERE id = 'item-article'").run();
     const second = await run(ctx, {
       itemId: "item-article",
@@ -315,9 +429,126 @@ describe("owner actions on Editorial posts", () => {
       expectedHash: "sha256:v1",
       expectedRevision: 2,
     });
-    expect(second).toMatchObject({ ok: true, code: "already_approved" });
+    expect(second).toMatchObject({ ok: true, code: "already_approved", resultState: "published" });
+    expect(ctx.editorial.calls).toHaveLength(1);
     expect(ctx.sqlite.prepare("SELECT COUNT(*) AS n FROM editorial_approvals").get()).toEqual({ n: 1 });
     expect(commandRows(ctx.sqlite).filter((row) => row.status === "succeeded")).toHaveLength(2);
+  });
+
+  it("approves a non-publish article to ready and shows Editorial's ready read-back", async () => {
+    const ctx = setup();
+    seedItem(ctx.sqlite, { id: "item-article", kind: "article", sourceRef: "post-article", contentHash: "sha256:v1", contentRevision: 2, contentPublish: 0 });
+    ctx.editorial.posts.set("post-article", snapshot("post-article", "awaiting_approval", "sha256:v1", 2, TENANT_A, { publish: false }));
+    const outcome = await run(ctx, {
+      itemId: "item-article",
+      action: "approve",
+      commandId: cmd(ctx, { itemId: "item-article", action: "approve" }),
+      expectedHash: "sha256:v1",
+      expectedRevision: 2,
+    });
+    expect(outcome).toMatchObject({ ok: true, code: "approved", status: "succeeded", resultState: "ready" });
+    expect(outcome.notice.line).toBe("Approved. It's ready to go out.");
+    expect(ctx.editorial.calls).toEqual([
+      { action: "approve", postId: "post-article", reference: `platform-feed:${cmd(ctx, { itemId: "item-article", action: "approve" })}` },
+    ]);
+    expect(ctx.editorial.reads).toHaveLength(2);
+    expect(ctx.editorial.posts.get("post-article")!.state).toBe("ready");
+    expect(ctx.sqlite.prepare("SELECT COUNT(*) AS n FROM editorial_approvals").get()).toEqual({ n: 1 });
+  });
+
+  it("refuses a read-back approval whose recorded hash differs and never calls approve again", async () => {
+    const ctx = setup();
+    seedItem(ctx.sqlite, { id: "item-article", kind: "article", sourceRef: "post-article", contentHash: "sha256:v1", contentRevision: 2, contentPublish: 1 });
+    ctx.editorial.posts.set("post-article", snapshot("post-article", "awaiting_approval", "sha256:v1", 2, TENANT_A, { publish: true }));
+    ctx.editorial.approveMode = "mismatch";
+    const commandId = cmd(ctx, { itemId: "item-article", action: "approve" });
+    const input = {
+      itemId: "item-article",
+      action: "approve" as const,
+      commandId,
+      expectedHash: "sha256:v1",
+      expectedRevision: 2,
+    };
+
+    const first = await run(ctx, input);
+    expect(first).toMatchObject({ ok: false, code: "approval_hash_mismatch", status: "failed", resultState: "published" });
+    expect(first.notice.line).toBe(
+      "Editorial approved a different version than the one you looked at. We didn't try again; refresh to see the current version.",
+    );
+    expect(ctx.editorial.calls).toHaveLength(1);
+    expect(ctx.editorial.reads).toHaveLength(2);
+    expect(ctx.sqlite.prepare("SELECT COUNT(*) AS n FROM editorial_approvals").get()).toEqual({ n: 0 });
+    expect(commandRows(ctx.sqlite)[0]).toMatchObject({ status: "failed", result_code: "approval_hash_mismatch" });
+
+    const repeated = await run(ctx, input);
+    expect(repeated).toMatchObject({ ok: false, code: "approval_hash_mismatch" });
+    expect(ctx.editorial.calls).toHaveLength(1);
+    expect(ctx.editorial.reads).toHaveLength(2);
+    expect(commandRows(ctx.sqlite)).toHaveLength(1);
+    expect(ctx.sqlite.prepare("SELECT COUNT(*) AS n FROM editorial_approvals").get()).toEqual({ n: 0 });
+  });
+
+  it("reports a failed publish after a recorded approval plainly and never approves again", async () => {
+    const ctx = setup();
+    seedItem(ctx.sqlite, { id: "item-article", kind: "article", sourceRef: "post-article", contentHash: "sha256:v1", contentRevision: 2, contentPublish: 1 });
+    ctx.editorial.posts.set("post-article", snapshot("post-article", "awaiting_approval", "sha256:v1", 2, TENANT_A, { publish: true }));
+    // The real Editorial route answers a failed publish with 502 and records the approval first.
+    ctx.editorial.approveMode = "publish_failed";
+    const commandId = cmd(ctx, { itemId: "item-article", action: "approve" });
+    const input = {
+      itemId: "item-article",
+      action: "approve" as const,
+      commandId,
+      expectedHash: "sha256:v1",
+      expectedRevision: 2,
+    };
+
+    const first = await run(ctx, input);
+    expect(first).toMatchObject({ ok: false, code: "approved_publish_failed", status: "failed", resultState: "failed" });
+    expect(first.notice.line).toBe(
+      "Editorial approved it, but it couldn't publish it. Refresh to see what is wrong.",
+    );
+    expect(ctx.editorial.calls).toHaveLength(1);
+    expect(ctx.sqlite.prepare("SELECT COUNT(*) AS n FROM editorial_approvals").get()).toEqual({ n: 1 });
+    expect(commandRows(ctx.sqlite)[0]).toMatchObject({ status: "failed", result_code: "approved_publish_failed" });
+
+    const repeated = await run(ctx, input);
+    expect(repeated).toMatchObject({ ok: false, code: "approved_publish_failed" });
+    expect(ctx.editorial.calls).toHaveLength(1);
+    expect(ctx.sqlite.prepare("SELECT COUNT(*) AS n FROM editorial_approvals").get()).toEqual({ n: 1 });
+  });
+
+  it("waits for a read-back after an uncertain approval and never replays the approve call", async () => {
+    const ctx = setup();
+    seedItem(ctx.sqlite, { id: "item-article", kind: "article", sourceRef: "post-article", contentHash: "sha256:v1", contentRevision: 2, contentPublish: 0 });
+    const post = snapshot("post-article", "awaiting_approval", "sha256:v1", 2, TENANT_A, { publish: false });
+    ctx.editorial.posts.set("post-article", post);
+    ctx.editorial.approveMode = "uncertain";
+    const commandId = cmd(ctx, { itemId: "item-article", action: "approve" });
+    const input = {
+      itemId: "item-article",
+      action: "approve" as const,
+      commandId,
+      expectedHash: "sha256:v1",
+      expectedRevision: 2,
+    };
+
+    const first = await run(ctx, input);
+    expect(first).toMatchObject({ ok: false, code: "uncertain", status: "uncertain" });
+    expect(ctx.editorial.calls).toHaveLength(1);
+    expect(ctx.editorial.reads).toHaveLength(2);
+
+    const second = await run(ctx, input);
+    expect(second).toMatchObject({ ok: false, code: "uncertain", status: "uncertain" });
+    expect(ctx.editorial.calls).toHaveLength(1);
+
+    // Editorial actually applied it; the read-back settles the same command without a replay.
+    post.approval = { hashes: { en: "sha256:v1" }, approvedAt: "2026-12-20T12:00:00.000Z", approvedBy: "platform-worker", reference: "" };
+    post.state = "ready";
+    const settled = await run(ctx, input);
+    expect(settled).toMatchObject({ ok: true, code: "approved", status: "succeeded", resultState: "ready" });
+    expect(ctx.editorial.calls).toHaveLength(1);
+    expect(ctx.sqlite.prepare("SELECT COUNT(*) AS n FROM editorial_approvals").get()).toEqual({ n: 1 });
   });
 
   it("refuses a stale artifact hash or revision and writes no approval", async () => {
@@ -335,7 +566,7 @@ describe("owner actions on Editorial posts", () => {
     expect(stale).toMatchObject({ ok: false, code: "stale_artifact", status: "failed" });
     expect(stale.notice.line).toBe("This article changed since you looked at it. Look at the new version before approving.");
     expect(ctx.sqlite.prepare("SELECT COUNT(*) AS n FROM editorial_approvals").get()).toEqual({ n: 0 });
-    expect(ctx.editorial.writes).toHaveLength(0);
+    expect(ctx.editorial.calls).toHaveLength(0);
     expect(ctx.sqlite.prepare("SELECT state FROM items WHERE id = 'item-article'").get()).toEqual({ state: "needs_you" });
 
     const tampered = await run(ctx, {
@@ -383,7 +614,7 @@ describe("owner actions on Editorial posts", () => {
     expect(staleForm).toMatchObject({ ok: false, code: "command_mismatch" });
     expect(staleForm.notice.line).toBe("That action doesn't match this post, so nothing was changed.");
 
-    expect(ctx.editorial.writes).toHaveLength(0);
+    expect(ctx.editorial.calls).toHaveLength(0);
     expect(ctx.editorial.reads).toHaveLength(0);
     expect(commandRows(ctx.sqlite)).toHaveLength(0);
     expect(wrongCustomer.notice.line).toBe("That post isn't on this account, so nothing was changed.");
@@ -399,19 +630,19 @@ describe("owner actions on Editorial posts", () => {
 
     const first = await run(ctx, { itemId: "item-held", action: "retry", commandId });
     expect(first).toMatchObject({ ok: false, code: "uncertain", status: "uncertain" });
-    expect(ctx.editorial.writes).toHaveLength(1);
+    expect(ctx.editorial.calls).toHaveLength(1);
     expect(ctx.editorial.reads).toHaveLength(2);
 
     const second = await run(ctx, { itemId: "item-held", action: "retry", commandId });
     expect(second).toMatchObject({ ok: false, code: "uncertain", status: "uncertain" });
-    expect(ctx.editorial.writes).toHaveLength(1);
+    expect(ctx.editorial.calls).toHaveLength(1);
     expect(ctx.editorial.reads).toHaveLength(3);
 
     // The readback later sees Editorial moved the post, so the command settles without a write.
     ctx.editorial.posts.get("post-held")!.state = "queued";
     const settled = await run(ctx, { itemId: "item-held", action: "retry", commandId });
     expect(settled).toMatchObject({ ok: true, code: "retry_sent", status: "succeeded" });
-    expect(ctx.editorial.writes).toHaveLength(1);
+    expect(ctx.editorial.calls).toHaveLength(1);
     expect(ctx.editorial.reads).toHaveLength(4);
   });
 
@@ -424,13 +655,13 @@ describe("owner actions on Editorial posts", () => {
 
     const first = await run(ctx, { itemId: "item-held", action: "retry", commandId });
     expect(first).toMatchObject({ ok: false, code: "editorial_unavailable", status: "failed" });
-    expect(ctx.editorial.writes).toHaveLength(0);
+    expect(ctx.editorial.calls).toHaveLength(0);
     expect(commandRows(ctx.sqlite)).toHaveLength(1);
 
     ctx.editorial.readMode = "normal";
     const second = await run(ctx, { itemId: "item-held", action: "retry", commandId });
     expect(second).toMatchObject({ ok: true, code: "retry_sent", status: "succeeded" });
-    expect(ctx.editorial.writes).toHaveLength(1);
+    expect(ctx.editorial.calls).toHaveLength(1);
     expect(commandRows(ctx.sqlite)).toHaveLength(1);
     expect(commandRows(ctx.sqlite)[0]).toMatchObject({ status: "succeeded", result_code: "retry_sent" });
   });
@@ -449,30 +680,141 @@ describe("owner actions on Editorial posts", () => {
 
     const first = await run(ctx, input);
     expect(first).toMatchObject({ ok: false, code: "uncertain", status: "uncertain" });
-    expect(ctx.editorial.writes).toHaveLength(1);
+    expect(ctx.editorial.calls).toHaveLength(1);
     const second = await run(ctx, input);
     expect(second.status).toBe("uncertain");
-    expect(ctx.editorial.writes).toHaveLength(1);
+    expect(ctx.editorial.calls).toHaveLength(1);
 
     ctx.editorial.posts.get("post-article")!.state = "cancelled";
     const settled = await run(ctx, input);
     expect(settled).toMatchObject({ ok: true, code: "cancelled", status: "succeeded" });
-    expect(ctx.editorial.writes).toHaveLength(1);
+    expect(ctx.editorial.calls).toHaveLength(1);
   });
 
-  it("reports plainly when Editorial kept a terminal held post instead of cancelling it", async () => {
+  it("drops a held post by keeping the platform's own dismissal record and never calling Editorial cancel", async () => {
     const ctx = setup();
     seedItem(ctx.sqlite, { id: "item-held", sourceRef: "post-held" });
     ctx.editorial.posts.set("post-held", snapshot("post-held", "held", "", 1));
-    const outcome = await run(ctx, {
+    const commandId = cmd(ctx, { itemId: "item-held", action: "cancel" });
+    const input = {
       itemId: "item-held",
-      action: "cancel",
-      commandId: cmd(ctx, { itemId: "item-held", action: "cancel" }),
+      action: "cancel" as const,
+      commandId,
       reason: "Does not fit",
+    };
+    const outcome = await run(ctx, input);
+    expect(outcome).toMatchObject({ ok: true, code: "dismissed_by_owner", status: "succeeded", resultState: "held" });
+    expect(outcome.notice.line).toBe("Dropped by you. It won't go out.");
+    expect(ctx.editorial.calls).toHaveLength(0);
+    expect(ctx.editorial.reads).toHaveLength(1);
+    expect(commandRows(ctx.sqlite)[0]).toMatchObject({ status: "succeeded", result_code: "dismissed_by_owner", reason: "Does not fit" });
+    expect(await readEditorialDismissals(ctx.database, "tenant-a")).toEqual([
+      {
+        itemId: "item-held",
+        postId: "post-held",
+        reason: "Does not fit",
+        resultCode: "dismissed_by_owner",
+        resultState: "held",
+        at: "2026-12-20T12:00:00.000Z",
+      },
+    ]);
+
+    // Double press is one durable command and one platform effect.
+    const repeated = await run(ctx, input);
+    expect(repeated).toMatchObject({ ok: true, code: "dismissed_by_owner" });
+    expect(ctx.editorial.calls).toHaveLength(0);
+    expect(ctx.editorial.reads).toHaveLength(1);
+    expect(commandRows(ctx.sqlite)).toHaveLength(1);
+  });
+
+  it("drops a failed post by the platform's own dismissal record, never calling Editorial cancel", async () => {
+    const ctx = setup();
+    seedItem(ctx.sqlite, { id: "item-held", sourceRef: "post-held" });
+    ctx.editorial.posts.set("post-held", snapshot("post-held", "failed", "", 1));
+    const input = {
+      itemId: "item-held",
+      action: "cancel" as const,
+      commandId: cmd(ctx, { itemId: "item-held", action: "cancel" }),
+      reason: "Failed for the wrong reasons",
+    };
+    const outcome = await run(ctx, input);
+    expect(outcome).toMatchObject({ ok: true, code: "dismissed_by_owner", resultState: "failed" });
+    expect(ctx.editorial.calls).toHaveLength(0);
+    expect(ctx.editorial.reads).toHaveLength(1);
+    expect(commandRows(ctx.sqlite)[0]).toMatchObject({
+      status: "succeeded",
+      result_code: "dismissed_by_owner",
+      reason: "Failed for the wrong reasons",
+      result_state: "failed",
     });
-    expect(outcome).toMatchObject({ ok: false, code: "not_cancelled", status: "failed", resultState: "held" });
-    expect(outcome.notice.line).toBe("Editorial kept this post as it was, so it wasn't dropped.");
-    expect(ctx.editorial.writes).toHaveLength(1);
+  });
+
+  it("reports an already cancelled or published post without calling Editorial cancel", async () => {
+    const ctx = setup();
+    seedItem(ctx.sqlite, { id: "item-cancelled", sourceRef: "post-cancelled" });
+    seedItem(ctx.sqlite, { id: "item-published", sourceRef: "post-published", state: "needs_you" });
+    ctx.editorial.posts.set("post-cancelled", snapshot("post-cancelled", "cancelled", "", 1));
+    ctx.editorial.posts.set("post-published", snapshot("post-published", "published", "", 1));
+    const cancelled = await run(ctx, {
+      itemId: "item-cancelled",
+      action: "cancel",
+      commandId: cmd(ctx, { itemId: "item-cancelled", action: "cancel" }),
+      reason: "Already gone",
+    });
+    expect(cancelled).toMatchObject({ ok: true, code: "already_cancelled" });
+    const published = await run(ctx, {
+      itemId: "item-published",
+      action: "cancel",
+      commandId: cmd(ctx, { itemId: "item-published", action: "cancel" }),
+      reason: "Too late",
+    });
+    expect(published).toMatchObject({ ok: false, code: "already_published" });
+    expect(ctx.editorial.calls).toHaveLength(0);
+  });
+
+  it("approves a content-job item through the Jobs page's approval hash and queue dispatch, once", async () => {
+    const ctx = setup();
+    const { itemId, runId } = seedContentJob(ctx.sqlite);
+    const sent: ContentJobMessage[] = [];
+    const send: ContentJobSend = async (message) => {
+      sent.push(message);
+    };
+    const deps: EditorialActionDeps = { editorial: ctx.editorial, contentJobSend: send };
+    const commandId = cmd(ctx, { itemId, action: "approve" });
+    const input = {
+      customerId: "tenant-a",
+      siteId: "fixture-site",
+      actor: "operator-1",
+      nowMs: NOW,
+      itemId,
+      action: "approve" as const,
+      commandId,
+      expectedHash: "sha256:v1",
+      expectedRevision: null,
+    };
+
+    const outcome = await performEditorialAction(ctx.database, input, deps);
+    expect(outcome).toMatchObject({ ok: true, code: "approved", status: "succeeded", resultState: "approved_delivery" });
+    expect(outcome.notice.line).toBe("Approved. It's going out now.");
+    expect(ctx.editorial.calls).toHaveLength(0);
+    expect(ctx.editorial.reads).toHaveLength(0);
+    // The approval binds the artifact hash, runs through the exact Jobs-page functions and
+    // queue message, and hands that same execution to the queue.
+    expect(sent).toHaveLength(1);
+    const leasedRun = (await readContentJobRun(ctx.database, runId))!;
+    expect(sent[0]).toEqual(queueMessage(leasedRun, String(leasedRun.leaseOwner)));
+    expect(sent[0]).toMatchObject({ kind: "content-job", version: 1, executionId: runId, definitionRevision: 1 });
+    const runRow = ctx.sqlite
+      .prepare("SELECT approval_hash, approval_actor, outcome, lease_owner FROM content_job_runs WHERE id = ?")
+      .get(runId) as { approval_hash: string | null; approval_actor: string | null; outcome: string; lease_owner: string | null };
+    expect(runRow).toMatchObject({ approval_hash: "sha256:v1", approval_actor: "operator-1", outcome: "running" });
+    expect(sent[0]!.leaseOwner).toBe(runRow.lease_owner);
+    expect(ctx.sqlite.prepare("SELECT COUNT(*) AS n FROM editorial_approvals").get()).toEqual({ n: 1 });
+    expect(commandRows(ctx.sqlite)[0]).toMatchObject({ status: "succeeded", result_code: "approved", result_state: "approved_delivery" });
+
+    const repeated = await performEditorialAction(ctx.database, input, deps);
+    expect(repeated).toMatchObject({ ok: true, code: "approved", resultState: "approved_delivery" });
+    expect(sent).toHaveLength(1);
   });
 });
 
@@ -654,16 +996,24 @@ describe("feed action classification and plain words", () => {
       label: "Try again",
       note: "Editorial checks it again. Nothing goes out until it passes.",
     });
-    expect(editorialActionCopy("approve", "awaiting_approval").note).toBe("Approves this exact version. It isn't published yet.");
+    expect(editorialActionCopy("approve", "awaiting_approval", { publish: true }).note).toBe("This publishes it on your site");
+    expect(editorialActionCopy("approve", "awaiting_approval", { publish: false }).note).toBe("It's approved and ready to go out");
+    expect(editorialActionCopy("approve", "awaiting_approval").note).toBe("It's approved and ready to go out");
     expect(editorialActionCopy("cancel", "held").note).toBe("Drops this post so it won't go out. This can't be undone.");
     expect(editorialActionCopy("cancel", "awaiting_approval").note).toBe("Drops this article so it won't go out. This can't be undone.");
 
     expect(editorialNotice("stale_artifact").line).toBe("This article changed since you looked at it. Look at the new version before approving.");
     expect(editorialNotice("not_held").line).toBe("This post isn't held any more, so there's nothing to try again.");
     expect(editorialNotice("uncertain").line).toContain("won't send it again");
-    expect(editorialNotice("approved").line).toContain("isn't published yet");
+    expect(editorialNotice("approved", "published").line).toBe("Editorial says this is published.");
+    expect(editorialNotice("approved", "ready").line).toBe("Approved. It's ready to go out.");
+    expect(editorialNotice("approved", "publishing").line).toBe("Approved. Editorial is publishing it now.");
+    expect(editorialNotice("approved", "failed").tone).toBe("bad");
+    expect(editorialNotice("approved", "approved_delivery").line).toBe("Approved. It's going out now.");
     expect(editorialNotice("wrong_site").line).toBe("That post belongs to a different site, so nothing was changed.");
     expect(editorialNotice("not_cancelled").line).toBe("Editorial kept this post as it was, so it wasn't dropped.");
+    expect(editorialNotice("dismissed_by_owner").line).toBe("Dropped by you. It won't go out.");
+    expect(editorialNotice("approval_hash_mismatch").line).toContain("different version");
     for (const code of [
       "stale_artifact",
       "not_awaiting_approval",

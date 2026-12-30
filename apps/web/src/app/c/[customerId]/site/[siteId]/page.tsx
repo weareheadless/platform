@@ -55,7 +55,7 @@ export default async function SiteFeedPage({
   const advanced = (await cookies()).get("wh_advanced")?.value === "1";
   const actionNotice =
     query.actionItem && query.actionResult
-      ? { itemId: query.actionItem, code: query.actionResult }
+      ? { itemId: query.actionItem, code: query.actionResult, state: query.actionState ?? null }
       : null;
   /* A request to the writer that was refused says which, in words; the code stays in the URL so
      a support question has the same record the job layer wrote. */

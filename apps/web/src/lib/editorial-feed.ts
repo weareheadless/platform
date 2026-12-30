@@ -19,9 +19,20 @@ export type EditorialFeedAction = {
   contentHash: string | null;
   contentRevision: number | null;
   contentLocale: string;
+  /** Whether this approval publishes on the site, or leaves the article ready to go out. */
+  approvalPublishes: boolean | null;
   actions: EditorialActionKind[];
   approvedHash?: string | null;
   approvedAt?: string | null;
+  /** Editorial's read-back state after the approval, or the content-job delivery approval. */
+  approvedState?: string | null;
+  /** A platform-recorded drop that takes this item off the owner's needs-you list. */
+  dropped?: {
+    reason: string;
+    at: string;
+    resultCode: string;
+    state: string | null;
+  } | null;
 };
 
 export type EditorialApprovalRow = {
@@ -30,6 +41,18 @@ export type EditorialApprovalRow = {
   artifactRevision: number | null;
   locale: string;
   approvedAt: string;
+  resultState?: string | null;
+};
+
+export type EditorialActionNotice = { itemId: string; code: string; state?: string | null };
+
+export type EditorialDismissalRow = {
+  itemId: string;
+  postId: string;
+  reason: string;
+  resultCode: string;
+  resultState?: string | null;
+  at: string;
 };
 
 function localeKey(value: string | null | undefined): string {
@@ -46,9 +69,10 @@ function localeKey(value: string | null | undefined): string {
 export function editorialFeedAction(
   item: Pick<
     Item,
-    "id" | "kind" | "state" | "reason" | "locale" | "source" | "sourceRef" | "editorialPostId" | "contentHash" | "contentRevision"
+    "id" | "kind" | "state" | "reason" | "locale" | "source" | "sourceRef" | "editorialPostId" | "contentHash" | "contentRevision" | "contentPublish" | "jobApprovalHash"
   >,
   approvals: EditorialApprovalRow[] = [],
+  dismissals: EditorialDismissalRow[] = [],
 ): EditorialFeedAction | null {
   if (item.kind !== "social_post" && item.kind !== "article") return null;
   if (item.state !== "needs_you" && item.state !== "failed") return null;
@@ -64,13 +88,31 @@ export function editorialFeedAction(
   const contentHash = item.contentHash?.trim() || null;
   const contentRevision = typeof item.contentRevision === "number" ? item.contentRevision : null;
   const contentLocale = localeKey(item.locale);
+  const approvalPublishes = typeof item.contentPublish === "boolean" ? item.contentPublish : null;
   const approval = approvals.find(
     (row) =>
       row.postId === postId &&
       contentHash !== null &&
       row.artifactHash === contentHash &&
+      (contentRevision == null || row.artifactRevision == null || row.artifactRevision === contentRevision) &&
       (!contentLocale || localeKey(row.locale) === contentLocale),
   );
+  const jobApproved = item.source === "platform:content-job" && contentHash !== null && item.jobApprovalHash === contentHash;
+  const dismissal = dismissals.find((row) => row.itemId === item.id && row.postId === postId);
+
+  const withDismissal = (action: EditorialFeedAction): EditorialFeedAction => {
+    if (!dismissal) return action;
+    return {
+      ...action,
+      actions: [],
+      dropped: {
+        reason: dismissal.reason,
+        at: dismissal.at,
+        resultCode: dismissal.resultCode,
+        state: dismissal.resultState ?? null,
+      },
+    };
+  };
 
   // An article waiting for approval is the collector's waiting message or a job's approval hold.
   const awaitingApproval =
@@ -79,30 +121,33 @@ export function editorialFeedAction(
     (/waiting for approval/i.test(reason) || /^approval_required\b/i.test(reason));
   if (awaitingApproval) {
     const actions: EditorialActionKind[] = contentHash ? ["approve", "cancel"] : ["cancel"];
-    return {
+    return withDismissal({
       postId,
       reason: "awaiting_approval",
       contentHash,
       contentRevision,
       contentLocale,
+      approvalPublishes,
       actions,
-      approvedHash: approval?.artifactHash ?? null,
+      approvedHash: approval?.artifactHash ?? (jobApproved ? contentHash : null),
       approvedAt: approval?.approvedAt ?? null,
-    };
+      approvedState: approval?.resultState ?? (jobApproved ? "approved_delivery" : null),
+    });
   }
 
   const held =
     item.state === "failed" ||
     (item.state === "needs_you" && /gate held|\bheld\b|editorial_held|artifact_held/i.test(reason));
   if (!held) return null;
-  return {
+  return withDismissal({
     postId,
     reason: "held",
     contentHash,
     contentRevision,
     contentLocale,
+    approvalPublishes,
     actions: ["retry", "cancel"],
-  };
+  });
 }
 
 /**
@@ -152,7 +197,11 @@ function stableHash(input: string): string {
 export type EditorialActionCopy = { label: string; note: string };
 
 /** The button and the one sentence under it that says what will happen. */
-export function editorialActionCopy(kind: EditorialActionKind, reason: EditorialActionReason): EditorialActionCopy {
+export function editorialActionCopy(
+  kind: EditorialActionKind,
+  reason: EditorialActionReason,
+  options: { publish?: boolean | null } = {},
+): EditorialActionCopy {
   if (kind === "retry") {
     return {
       label: "Try again",
@@ -162,7 +211,10 @@ export function editorialActionCopy(kind: EditorialActionKind, reason: Editorial
   if (kind === "approve") {
     return {
       label: "Approve this version",
-      note: "Approves this exact version. It isn't published yet.",
+      note:
+        options.publish === true
+          ? "This publishes it on your site"
+          : "It's approved and ready to go out",
     };
   }
   return {
@@ -176,13 +228,41 @@ export function editorialActionCopy(kind: EditorialActionKind, reason: Editorial
 
 export type EditorialNotice = { line: string; tone: "good" | "bad" | "calm" };
 
+const APPROVED_BY_STATE: Record<string, EditorialNotice> = {
+  published: { tone: "good", line: "Editorial says this is published." },
+  ready: { tone: "good", line: "Approved. It's ready to go out." },
+  publishing: { tone: "good", line: "Approved. Editorial is publishing it now." },
+  failed: { tone: "bad", line: "Editorial approved it, but it couldn't publish it. Refresh to see what is wrong." },
+  approved_delivery: { tone: "good", line: "Approved. It's going out now." },
+  queued: { tone: "good", line: "Approved. It's going out now." },
+};
+
+export function editorialApprovedNotice(state?: string | null): EditorialNotice {
+  return (state && APPROVED_BY_STATE[state]) || { tone: "good", line: "Approved this exact version." };
+}
+
 const NOTICES: Record<string, EditorialNotice> = {
   retry_sent: { tone: "good", line: "Editorial will check it again. Nothing goes out until it passes." },
   already_checking: { tone: "good", line: "Editorial is already checking it again." },
   cancelled: { tone: "good", line: "Dropped. It won't go out." },
+  dismissed_by_owner: { tone: "good", line: "Dropped by you. It won't go out." },
   already_cancelled: { tone: "good", line: "It's already dropped." },
-  approved: { tone: "good", line: "Approved this exact version. It isn't published yet." },
-  already_approved: { tone: "good", line: "You already approved this exact version." },
+  approved_publish_failed: {
+    tone: "bad",
+    line: "Editorial approved it, but it couldn't publish it. Refresh to see what is wrong.",
+  },
+  approval_hash_mismatch: {
+    tone: "bad",
+    line: "Editorial approved a different version than the one you looked at. We didn't try again; refresh to see the current version.",
+  },
+  approval_not_applied: {
+    tone: "bad",
+    line: "Editorial didn't finish approving this article. We didn't try again; refresh to check it.",
+  },
+  delivery_queue_unavailable: {
+    tone: "bad",
+    line: "Approved, but we couldn't send it out. Try again from Jobs.",
+  },
   uncertain: {
     tone: "calm",
     line: "We couldn't confirm whether that reached Editorial. We'll check the post and won't send it again.",
@@ -269,9 +349,13 @@ const NOTICES: Record<string, EditorialNotice> = {
   },
 };
 
-export function editorialNotice(code: string | null | undefined): EditorialNotice {
+export function editorialNotice(code: string | null | undefined, state?: string | null): EditorialNotice {
   if (!code) return { tone: "calm", line: "" };
+  if (code === "approved") return editorialApprovedNotice(state);
+  if (code === "already_approved") {
+    return state ? editorialApprovedNotice(state) : { tone: "good", line: "You already approved this exact version." };
+  }
   return NOTICES[code] ?? { tone: "bad", line: "That action couldn't be used just now. Nothing was changed." };
 }
 
-export const EDITORIAL_NOTICE_CODES = Object.keys(NOTICES);
+export const EDITORIAL_NOTICE_CODES = [...Object.keys(NOTICES), "approved", "already_approved"];

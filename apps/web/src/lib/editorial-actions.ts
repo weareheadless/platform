@@ -10,20 +10,23 @@
  *   press or a retried request finds the row and never repeats the external call.
  * - A call whose answer was lost becomes `uncertain` and is settled only by reading the post
  *   back; it is never replayed. A definite refusal is `failed` with a code the card explains.
- * - Approval is the platform's own record in `editorial_approvals`, bound to the artifact hash
- *   the owner saw. It never calls Editorial's approve or publish route and never marks anything
- *   as published: the collector shows published only when it later sees that state.
+ * - Native Editorial approval calls Editorial's `/approve` route and reads the post back before
+ *   and after; the platform never trusts the acknowledgement alone. A content-job approval uses
+ *   the existing content-job approval hash and queue dispatch, not a second delivery path.
+ *   Published content is still a fact only a receipt or the collector records.
  */
 import { setting } from "./env";
 import type { D1Database } from "./d1";
 import { first, all } from "./db";
 import type { Item } from "./content";
 import { readContentJobMapping } from "./content-job-mapping";
+import { approveContentJobArtifact, dispatchContentJob, type ContentJobSend } from "./content-jobs";
 import {
   editorialActionCommandId,
   editorialFeedAction,
   type EditorialActionKind,
   type EditorialApprovalRow,
+  type EditorialDismissalRow,
   type EditorialNotice,
   editorialNotice,
 } from "./editorial-feed";
@@ -46,7 +49,16 @@ export type EditorialPostSnapshot = {
   tenant: string;
   state: string;
   locales: string[];
+  /** Whether brief.policy.publish is set: approving publishes rather than moving to ready. */
+  publish: boolean;
   artifacts: Record<string, EditorialPostArtifact>;
+  /** Editorial's recorded approval; `hashes` names the exact artifacts it approved. */
+  approval: {
+    hashes: Record<string, string>;
+    approvedAt: string;
+    approvedBy: string;
+    reference: string;
+  };
   error: string;
 };
 
@@ -66,11 +78,12 @@ export type EditorialWrite =
   | { state: "refused"; status: number; detail?: string }
   | { state: "uncertain" };
 
-/** The three calls the owner actions use. Approval is not here: it is a platform record. */
+/** The calls the owner actions use. Approval is Editorial's for native posts, existing job path otherwise. */
 export interface EditorialActionClient {
   readPost(postId: string): Promise<EditorialRead>;
   retry(postId: string, reason: string): Promise<EditorialWrite>;
   cancel(postId: string, reason: string): Promise<EditorialWrite>;
+  approve(postId: string, reference: string): Promise<EditorialWrite>;
 }
 
 type Attempt = { state: "response"; status: number; body: unknown } | { state: "timeout" } | { state: "unreachable"; detail: string };
@@ -131,15 +144,34 @@ function snapshotOf(body: unknown): EditorialPostSnapshot | null {
     }
   }
   const brief = record.brief && typeof record.brief === "object" ? (record.brief as Record<string, unknown>) : null;
+  const policy = brief?.policy && typeof brief.policy === "object" ? (brief.policy as Record<string, unknown>) : null;
   const locales = Array.isArray(brief?.locales)
     ? brief.locales.filter((value): value is string => typeof value === "string")
     : Object.values(artifacts).map((artifact) => artifact.locale);
+  const rawApproval = record.approval && typeof record.approval === "object" ? (record.approval as Record<string, unknown>) : null;
+  const approvalHashes: Record<string, string> = {};
+  const rawHashes = rawApproval?.hashes && typeof rawApproval.hashes === "object"
+    ? (rawApproval.hashes as Record<string, unknown>)
+    : null;
+  if (rawHashes) {
+    for (const [locale, value] of Object.entries(rawHashes)) {
+      if (typeof value !== "string" || !value.trim()) continue;
+      approvalHashes[locale.trim().toLowerCase()] = value.trim();
+    }
+  }
   return {
     id,
     tenant,
     state,
     locales,
+    publish: policy?.publish === true,
     artifacts,
+    approval: {
+      hashes: approvalHashes,
+      approvedAt: typeof rawApproval?.approved_at === "string" ? rawApproval.approved_at : "",
+      approvedBy: typeof rawApproval?.approved_by === "string" ? rawApproval.approved_by : "",
+      reference: typeof rawApproval?.reference === "string" ? rawApproval.reference : "",
+    },
     error: safe(record.error, 500),
   };
 }
@@ -175,29 +207,38 @@ export class HttpEditorialActionClient implements EditorialActionClient {
   }
 
   retry(postId: string, reason: string): Promise<EditorialWrite> {
-    return this.write(postId, "retry", reason);
+    return this.write(postId, "retry", { reason });
   }
 
   cancel(postId: string, reason: string): Promise<EditorialWrite> {
-    return this.write(postId, "cancel", reason);
+    return this.write(postId, "cancel", { reason });
   }
 
-  private async write(postId: string, action: "retry" | "cancel", reason: string): Promise<EditorialWrite> {
+  approve(postId: string, reference: string): Promise<EditorialWrite> {
+    return this.write(postId, "approve", { reference });
+  }
+
+  private async write(
+    postId: string,
+    action: "retry" | "cancel" | "approve",
+    body: { reason: string } | { reference: string },
+  ): Promise<EditorialWrite> {
     const settings = await this.options.settings();
     if (!settings) return { state: "not_configured" };
     if (!postId) return { state: "not_found" };
     const attempt = await this.call(settings, `/v1/posts/${encodeURIComponent(postId)}/${action}`, {
       method: "POST",
-      body: JSON.stringify({ reason }),
+      body: JSON.stringify(body),
     });
     if (attempt.state === "timeout") return { state: "uncertain" };
     if (attempt.state === "unreachable") return { state: "uncertain" };
-    const { status, body } = attempt;
+    const { status, body: responseBody } = attempt;
     if (status === 404) return { state: "not_found" };
-    if (status === 401 || status === 403) return { state: "auth", detail: refusalText(body) };
+    if (status === 401 || status === 403) return { state: "auth", detail: refusalText(responseBody) };
     if (status >= 500) return { state: "uncertain" };
-    if (status < 200 || status > 299) return { state: "refused", status, detail: refusalText(body) };
-    return { state: "ok", post: snapshotOf(body) };
+    if (status < 200 || status > 299) return { state: "refused", status, detail: refusalText(responseBody) };
+    const post = snapshotOf(responseBody);
+    return post ? { state: "ok", post } : { state: "uncertain" };
   }
 
   private async call(
@@ -281,8 +322,25 @@ type ItemActionRow = {
   sourceRef: string;
   contentHash: string | null;
   contentRevision: number | null;
+  contentPublish: number | null;
   jobPostId: string | null;
   jobId: string | null;
+  jobArtifactHash: string | null;
+  jobApprovalHash: string | null;
+  jobOutcome: string | null;
+  jobAssessment: string | null;
+  jobReasonCode: string | null;
+};
+
+export type ContentJobTarget = {
+  jobId: string;
+  runId: string;
+  artifactHash: string | null;
+  approvalHash: string | null;
+  outcome: string;
+  assessment: string | null;
+  reasonCode: string | null;
+  delivery: string;
 };
 
 export type EditorialActionInput = {
@@ -310,6 +368,8 @@ export type EditorialActionOutcome = {
 
 export type EditorialActionDeps = {
   editorial: EditorialActionClient;
+  /** The Worker queue, when this call has one (production passes `await contentJobQueue()`). */
+  contentJobSend?: ContentJobSend | null;
 };
 
 function outcomeOf(row: ActionRow, itemId: string): EditorialActionOutcome {
@@ -326,12 +386,18 @@ function outcomeOf(row: ActionRow, itemId: string): EditorialActionOutcome {
     itemId: row.item_id || itemId,
     commandId: row.id,
     resultState: row.result_state,
-    notice: editorialNotice(code),
+    notice: editorialNotice(code, row.result_state),
   };
 }
 
-function failedOutcome(code: string, itemId: string, commandId: string | null = null, status: EditorialActionOutcome["status"] = "failed"): EditorialActionOutcome {
-  return { ok: false, code, status, itemId, commandId, notice: editorialNotice(code) };
+function failedOutcome(
+  code: string,
+  itemId: string,
+  commandId: string | null = null,
+  status: EditorialActionOutcome["status"] = "failed",
+  state: string | null = null,
+): EditorialActionOutcome {
+  return { ok: false, code, status, itemId, commandId, resultState: state, notice: editorialNotice(code, state) };
 }
 
 function iso(nowMs: number): string {
@@ -372,6 +438,7 @@ type ResolvedTarget =
       itemForAction: Item;
       postId: string;
       tenant: string;
+      contentJob?: ContentJobTarget;
     }
   | { ok: false; code: string };
 
@@ -387,7 +454,10 @@ async function resolveTarget(
         `SELECT i.id, i.customer_id AS customerId, i.customer_key AS customerKey, i.kind, i.state,
                 i.reason, i.locale, i.happened_at AS happenedAt, i.source, i.source_ref AS sourceRef,
                 i.content_hash AS contentHash, i.content_revision AS contentRevision,
-                r.editorial_post_id AS jobPostId, r.job_id AS jobId
+                i.content_publish AS contentPublish,
+                r.editorial_post_id AS jobPostId, r.job_id AS jobId,
+                r.artifact_hash AS jobArtifactHash, r.approval_hash AS jobApprovalHash,
+                r.outcome AS jobOutcome, r.assessment AS jobAssessment, r.reason_code AS jobReasonCode
            FROM items i
            LEFT JOIN content_job_runs r ON (i.source = 'platform:content-job' AND r.id = i.source_ref)
           WHERE i.id = ?1 AND i.customer_id = ?2`,
@@ -402,16 +472,17 @@ async function resolveTarget(
 
   let postId = "";
   let tenant = "";
+  let contentJob: ContentJobTarget | undefined;
   if (item.source.startsWith("editorial:")) {
     postId = item.sourceRef;
     const prefix = "editorial_tenant:";
     tenant = item.customerKey.startsWith(prefix) ? item.customerKey.slice(prefix.length).trim() : "";
   } else if (item.source === "platform:content-job") {
     if (!item.jobId) return { ok: false, code: "wrong_customer" };
-    const job = await first<{ destinationRef: string }>(
+    const job = await first<{ destinationRef: string; delivery: string }>(
       database
         .prepare(
-          `SELECT j.destination_ref AS destinationRef
+          `SELECT j.destination_ref AS destinationRef, j.delivery
              FROM content_jobs j
             WHERE j.id = ?1 AND j.customer_id = ?2`,
         )
@@ -422,6 +493,16 @@ async function resolveTarget(
     if (mapping.state !== "ok") return { ok: false, code: "site_not_mapped" };
     postId = item.jobPostId ?? "";
     tenant = mapping.mapping.editorialTenant;
+    contentJob = {
+      jobId: item.jobId,
+      runId: item.sourceRef,
+      artifactHash: item.jobArtifactHash,
+      approvalHash: item.jobApprovalHash,
+      outcome: item.jobOutcome ?? "",
+      assessment: item.jobAssessment,
+      reasonCode: item.jobReasonCode,
+      delivery: job.delivery,
+    };
   } else {
     return { ok: false, code: "invalid_action" };
   }
@@ -453,9 +534,11 @@ async function resolveTarget(
     sourceRef: item.sourceRef,
     contentHash: item.contentHash,
     contentRevision: item.contentRevision,
+    contentPublish: item.contentPublish == null ? null : item.contentPublish === 1,
     editorialPostId: item.jobPostId,
+    jobApprovalHash: item.jobApprovalHash,
   };
-  return { ok: true, item, itemForAction, postId, tenant };
+  return { ok: true, item, itemForAction, postId, tenant, ...(contentJob ? { contentJob } : {}) };
 }
 
 function targetArtifact(post: EditorialPostSnapshot, locale: string | null, strict = false): EditorialPostArtifact | null {
@@ -470,6 +553,7 @@ function targetArtifact(post: EditorialPostSnapshot, locale: string | null, stri
 }
 
 const ACTIVE_STATES = new Set(["queued", "planning", "researching", "drafting", "verifying", "translating", "correcting", "publishing"]);
+const NON_REPLAYABLE_FAILURES = new Set(["approval_hash_mismatch", "approval_not_applied", "approved_publish_failed"]);
 
 async function updateSendingOrUncertain(
   database: D1Database,
@@ -544,22 +628,20 @@ async function reconcileFromReadback(
   deps: EditorialActionDeps,
   nowMs: number,
 ): Promise<EditorialActionOutcome> {
+  if (row.action === "approve" && row.expected_hash) {
+    const item = await first<{ source: string }>(
+      database.prepare("SELECT source FROM items WHERE id = ?1").bind(row.item_id),
+    );
+    if (item?.source === "platform:content-job") {
+      // A content-job approval is settled through its own run and queue, never through Editorial.
+      return finishRead(database, row, row.item_id, nowMs);
+    }
+  }
   const read = await deps.editorial.readPost(row.post_id);
-  if (read.state === "not_configured") {
-    return settleRow(database, row, "failed", "editorial_not_configured", null, null, nowMs, row.item_id);
-  }
-  if (read.state === "not_found") {
-    return settleRow(database, row, "failed", "post_not_found", null, null, nowMs, row.item_id);
-  }
-  if (read.state === "auth") {
-    return settleRow(database, row, "failed", "editorial_auth", read.detail ?? null, null, nowMs, row.item_id);
-  }
-  if (read.state === "unavailable") {
-    // No answer to the readback: leave the command waiting for the next readback. Never replay.
+  if (read.state !== "ok") {
+    // No usable readback: leave the command waiting. An uncertain write is never replayed,
+    // even when the read itself failed for authentication or availability.
     return finishRead(database, row, row.item_id, nowMs);
-  }
-  if (read.state === "failed") {
-    return settleRow(database, row, "failed", "editorial_unavailable", read.detail ?? null, null, nowMs, row.item_id);
   }
   const post = read.post;
   if (post.tenant !== row.tenant) {
@@ -567,42 +649,7 @@ async function reconcileFromReadback(
   }
 
   if (row.action === "approve") {
-    const approval = await readApprovalForCommand(database, row);
-    if (approval) {
-      return settleRow(
-        database,
-        row,
-        "succeeded",
-        approval.actionId === row.id ? "approved" : "already_approved",
-        null,
-        post.state,
-        nowMs,
-        row.item_id,
-      );
-    }
-    // The approval write is local and idempotent; a crash before it landed left nothing behind.
-    // Check the live artifact again, then record it under this same command.
-    if (post.state !== "awaiting_approval" && post.state !== "ready") {
-      return settleRow(
-        database,
-        row,
-        "failed",
-        post.state === "published" ? "already_published_approve" : "not_awaiting_approval",
-        null,
-        post.state,
-        nowMs,
-        row.item_id,
-      );
-    }
-    const artifact = targetArtifact(post, row.locale || null, true);
-    const current = artifact?.hash ?? "";
-    if (!artifact || !current || current !== (row.expected_hash ?? "")) {
-      return settleRow(database, row, "failed", "stale_artifact", null, post.state, nowMs, row.item_id);
-    }
-    if (row.expected_revision != null && artifact.revision != null && row.expected_revision !== artifact.revision) {
-      return settleRow(database, row, "failed", "stale_artifact", null, post.state, nowMs, row.item_id);
-    }
-    return recordApproval(database, row, post, artifact, nowMs);
+    return settleReadbackApproval(database, row, post, nowMs);
   }
 
   if (row.action === "retry") {
@@ -615,12 +662,16 @@ async function reconcileFromReadback(
     return finishRead(database, row, row.item_id, nowMs);
   }
 
-  // cancel
+  // cancel: Editorial cancels only non-terminal posts. A held or failed post is already terminal,
+  // so the owner's dismissal is the platform's own record; cancelled is the Editor's own state.
   if (post.state === "cancelled") {
     return settleRow(database, row, "succeeded", "cancelled", null, post.state, nowMs, row.item_id);
   }
   if (post.state === "published") {
     return settleRow(database, row, "failed", "already_published", null, post.state, nowMs, row.item_id);
+  }
+  if (post.state === "held" || post.state === "failed") {
+    return recordOwnerDismissal(database, row, post.state, nowMs);
   }
   return finishRead(database, row, row.item_id, nowMs);
 }
@@ -660,17 +711,28 @@ async function readApprovalForCommand(database: D1Database, row: ActionRow): Pro
   );
 }
 
-async function recordApproval(
+type ApprovalVerdict = "match" | "mismatch" | "missing";
+
+function approvalVerdict(post: EditorialPostSnapshot, row: ActionRow): ApprovalVerdict {
+  const expected = (row.expected_hash ?? "").trim();
+  if (!expected) return "missing";
+  const artifact = targetArtifact(post, row.locale || null, false);
+  const locale = (row.locale || artifact?.locale || "").trim().toLowerCase();
+  if (!locale) return Object.keys(post.approval.hashes).length > 0 ? "mismatch" : "missing";
+  const recorded = post.approval.hashes[locale];
+  if (recorded) return recorded === expected ? "match" : "mismatch";
+  return Object.keys(post.approval.hashes).length > 0 ? "mismatch" : "missing";
+}
+
+async function insertApprovalRecord(
   database: D1Database,
   row: ActionRow,
-  post: EditorialPostSnapshot,
-  artifact: EditorialPostArtifact,
+  hash: string,
+  revision: number | null,
+  locale: string,
   nowMs: number,
-): Promise<EditorialActionOutcome> {
+): Promise<ApprovalRow | null> {
   const now = iso(nowMs);
-  const hash = row.expected_hash ?? "";
-  if (!hash) return settleRow(database, row, "failed", "no_artifact_version", null, post.state, nowMs, row.item_id);
-  const locale = artifact.locale.trim().toLowerCase() || row.locale;
   await database
     .prepare(
       `INSERT INTO editorial_approvals
@@ -685,15 +747,152 @@ async function recordApproval(
       row.tenant,
       row.post_id,
       hash,
-      row.expected_revision ?? artifact.revision ?? null,
-      locale,
+      revision,
+      locale.trim().toLowerCase(),
       row.actor,
       now,
     )
     .run();
-  const approval = await readApprovalForCommand(database, row);
+  return readApprovalForCommand(database, row);
+}
+
+async function recordOwnerDismissal(
+  database: D1Database,
+  row: ActionRow,
+  state: string,
+  nowMs: number,
+): Promise<EditorialActionOutcome> {
+  // Held and failed are terminal in Editorial: its /cancel is a no-op. The owner's dismissal is
+  // the platform's own durable record, with its reason on this same command row.
+  return settleRow(database, row, "succeeded", "dismissed_by_owner", null, state, nowMs, row.item_id);
+}
+
+async function settleReadbackApproval(
+  database: D1Database,
+  row: ActionRow,
+  post: EditorialPostSnapshot,
+  nowMs: number,
+): Promise<EditorialActionOutcome> {
+  const verdict = approvalVerdict(post, row);
+  if (verdict === "mismatch") {
+    // Editorial recorded a different artifact hash than the owner saw. Never call approve again.
+    return settleRow(database, row, "failed", "approval_hash_mismatch", null, post.state, nowMs, row.item_id);
+  }
+  if (verdict === "missing") {
+    if (post.state === "awaiting_approval") {
+      if (row.status === "sending") await markUncertain(database, row, "approval is not visible on readback yet", nowMs);
+      return finishRead(database, row, row.item_id, nowMs);
+    }
+    return settleRow(database, row, "failed", "approval_not_applied", null, post.state, nowMs, row.item_id);
+  }
+  const artifact = targetArtifact(post, row.locale || null, true);
+  const locale = (artifact?.locale || row.locale || "").trim().toLowerCase() || artifact?.locale || "";
+  const approval = await insertApprovalRecord(
+    database,
+    row,
+    row.expected_hash ?? "",
+    row.expected_revision ?? artifact?.revision ?? null,
+    locale,
+    nowMs,
+  );
+  if (post.state === "awaiting_approval") {
+    return settleRow(database, row, "failed", "approval_not_applied", null, post.state, nowMs, row.item_id);
+  }
+  if (post.state === "failed") {
+    return settleRow(database, row, "failed", "approved_publish_failed", post.error || null, post.state, nowMs, row.item_id);
+  }
   const code = approval && approval.actionId !== row.id ? "already_approved" : "approved";
   return settleRow(database, row, "succeeded", code, null, post.state, nowMs, row.item_id);
+}
+
+async function executeContentJobApproval(
+  database: D1Database,
+  row: ActionRow,
+  item: ItemActionRow,
+  deps: EditorialActionDeps,
+  nowMs: number,
+): Promise<EditorialActionOutcome> {
+  const expected = (row.expected_hash ?? "").trim();
+  if (!expected) {
+    return settleRow(database, row, "failed", "no_artifact_version", null, item.jobOutcome ?? null, nowMs, row.item_id);
+  }
+  if (!item.jobId) {
+    return settleRow(database, row, "failed", "invalid_action", null, item.jobOutcome ?? null, nowMs, row.item_id);
+  }
+  const readRun = () =>
+    first<{ artifactHash: string | null; approvalHash: string | null; outcome: string; assessment: string | null; reasonCode: string | null }>(
+      database
+        .prepare(
+          `SELECT artifact_hash AS artifactHash, approval_hash AS approvalHash, outcome,
+                  assessment, reason_code AS reasonCode
+             FROM content_job_runs
+            WHERE id = ?1 AND job_id = ?2`,
+        )
+        .bind(item.sourceRef, item.jobId),
+    );
+  let run = await readRun();
+  if (!run) {
+    return settleRow(database, row, "failed", "post_not_found", null, null, nowMs, row.item_id);
+  }
+  if (run.artifactHash !== expected) {
+    return settleRow(database, row, "failed", "stale_artifact", null, run.outcome, nowMs, row.item_id);
+  }
+  if (run.approvalHash === expected && run.outcome !== "held") {
+    const approval = await insertApprovalRecord(
+      database,
+      row,
+      expected,
+      row.expected_revision ?? item.contentRevision ?? null,
+      row.locale,
+      nowMs,
+    );
+    const code = approval && approval.actionId !== row.id ? "already_approved" : "approved";
+    return settleRow(database, row, "succeeded", code, null, "approved_delivery", nowMs, row.item_id);
+  }
+
+  // Exactly the Jobs page's "Approve and deliver": record the platform's approval hash on the
+  // execution, then hand that same execution to the existing content-job queue.
+  const approved = await approveContentJobArtifact(database, row.customer_id, item.jobId, item.sourceRef, row.actor, nowMs);
+  if ("error" in approved) {
+    run = await readRun();
+    if (run && run.artifactHash !== expected) {
+      return settleRow(database, row, "failed", "stale_artifact", null, run.outcome, nowMs, row.item_id);
+    }
+    if (approved.error === "no_artifact") {
+      return settleRow(database, row, "failed", "no_artifact_version", null, run?.outcome ?? null, nowMs, row.item_id);
+    }
+    if (approved.error === "job_not_found" || approved.error === "run_not_found") {
+      return settleRow(database, row, "failed", "post_not_found", null, null, nowMs, row.item_id);
+    }
+    if (approved.error === "run_not_approvable" && run?.approvalHash === expected && run.outcome !== "held") {
+      const approval = await insertApprovalRecord(
+        database,
+        row,
+        expected,
+        row.expected_revision ?? item.contentRevision ?? null,
+        row.locale,
+        nowMs,
+      );
+      const code = approval && approval.actionId !== row.id ? "already_approved" : "approved";
+      return settleRow(database, row, "succeeded", code, null, "approved_delivery", nowMs, row.item_id);
+    }
+    return settleRow(database, row, "failed", "not_awaiting_approval", null, run?.outcome ?? null, nowMs, row.item_id);
+  }
+
+  const dispatched = await dispatchContentJob(database, approved.run, approved.leaseOwner, deps.contentJobSend ?? null, nowMs);
+  const approval = await insertApprovalRecord(
+    database,
+    row,
+    expected,
+    row.expected_revision ?? item.contentRevision ?? null,
+    row.locale,
+    nowMs,
+  );
+  if (dispatched !== "queued") {
+    return settleRow(database, row, "failed", "delivery_queue_unavailable", null, "queue_unavailable", nowMs, row.item_id);
+  }
+  const code = approval && approval.actionId !== row.id ? "already_approved" : "approved";
+  return settleRow(database, row, "succeeded", code, null, "approved_delivery", nowMs, row.item_id);
 }
 
 async function executeFresh(
@@ -703,6 +902,9 @@ async function executeFresh(
   deps: EditorialActionDeps,
   nowMs: number,
 ): Promise<EditorialActionOutcome> {
+  if (row.action === "approve" && item.source === "platform:content-job") {
+    return executeContentJobApproval(database, row, item, deps, nowMs);
+  }
   const read = await deps.editorial.readPost(row.post_id);
   if (read.state === "not_configured") {
     return settleRow(database, row, "failed", "editorial_not_configured", null, null, nowMs, row.item_id);
@@ -725,12 +927,6 @@ async function executeFresh(
   }
 
   if (row.action === "approve") {
-    if (post.state === "published") {
-      return settleRow(database, row, "failed", "already_published_approve", null, post.state, nowMs, row.item_id);
-    }
-    if (post.state !== "awaiting_approval" && post.state !== "ready") {
-      return settleRow(database, row, "failed", "not_awaiting_approval", null, post.state, nowMs, row.item_id);
-    }
     const artifact = targetArtifact(post, item.locale, true);
     if (!artifact || !artifact.hash) {
       return settleRow(database, row, "failed", "no_artifact_version", null, post.state, nowMs, row.item_id);
@@ -742,7 +938,64 @@ async function executeFresh(
     if (row.expected_revision != null && artifact.revision != null && row.expected_revision !== artifact.revision) {
       return settleRow(database, row, "failed", "stale_artifact", null, post.state, nowMs, row.item_id);
     }
-    return recordApproval(database, row, post, artifact, nowMs);
+    if (post.state === "ready" || post.state === "publishing" || post.state === "published" || post.state === "failed") {
+      const verdict = approvalVerdict(post, row);
+      if (verdict === "match") return settleReadbackApproval(database, row, post, nowMs);
+      if (verdict === "mismatch") {
+        return settleRow(database, row, "failed", "approval_hash_mismatch", null, post.state, nowMs, row.item_id);
+      }
+      if (post.state === "failed") {
+        return settleRow(database, row, "failed", "not_awaiting_approval", null, post.state, nowMs, row.item_id);
+      }
+      return settleRow(
+        database,
+        row,
+        "failed",
+        post.state === "published" ? "already_published_approve" : "not_awaiting_approval",
+        null,
+        post.state,
+        nowMs,
+        row.item_id,
+      );
+    }
+    if (post.state !== "awaiting_approval") {
+      return settleRow(database, row, "failed", "not_awaiting_approval", null, post.state, nowMs, row.item_id);
+    }
+
+    // Editorial's approve route takes no expected hash: the pre-read above is the version gate.
+    const write = await deps.editorial.approve(row.post_id, `platform-feed:${row.id}`);
+    if (write.state === "uncertain") {
+      await markUncertain(database, row, "approval response was lost", nowMs);
+      const fresh = await readAction(database, row.id);
+      return fresh ? reconcileFromReadback(database, fresh, deps, nowMs) : failedOutcome("uncertain", row.item_id, row.id, "uncertain");
+    }
+    if (write.state === "not_found") return settleRow(database, row, "failed", "post_not_found", null, null, nowMs, row.item_id);
+    if (write.state === "auth") return settleRow(database, row, "failed", "editorial_auth", write.detail ?? null, null, nowMs, row.item_id);
+    if (write.state === "not_configured") return settleRow(database, row, "failed", "editorial_not_configured", null, null, nowMs, row.item_id);
+    if (write.state === "refused") {
+      return settleRow(
+        database,
+        row,
+        "failed",
+        write.status === 409 || /not awaiting/i.test(write.detail ?? "") ? "not_awaiting_approval" : "editorial_refused",
+        write.detail ?? null,
+        post.state,
+        nowMs,
+        row.item_id,
+      );
+    }
+
+    // Read the post again after the acknowledgement, before claiming any state.
+    const after = await deps.editorial.readPost(row.post_id);
+    if (after.state !== "ok") {
+      await markUncertain(database, row, after.state === "unavailable" ? after.detail ?? null : `readback ${after.state}`, nowMs);
+      const fresh = await readAction(database, row.id);
+      return fresh ? reconcileFromReadback(database, fresh, deps, nowMs) : failedOutcome("uncertain", row.item_id, row.id, "uncertain");
+    }
+    if (after.post.tenant !== row.tenant) {
+      return settleRow(database, row, "failed", "wrong_site", null, null, nowMs, row.item_id);
+    }
+    return settleReadbackApproval(database, row, after.post, nowMs);
   }
 
   if (row.action === "retry") {
@@ -771,12 +1024,16 @@ async function executeFresh(
     return settleRow(database, row, "failed", "not_held", write.detail ?? null, post.state, nowMs, row.item_id);
   }
 
-  // cancel
+  // cancel: /cancel moves non-terminal posts; terminal held/failed posts get the platform's
+  // own owner-dismissal record, and cancelled is already done.
   if (post.state === "cancelled") {
     return settleRow(database, row, "succeeded", "already_cancelled", null, post.state, nowMs, row.item_id);
   }
   if (post.state === "published") {
     return settleRow(database, row, "failed", "already_published", null, post.state, nowMs, row.item_id);
+  }
+  if (post.state === "held" || post.state === "failed") {
+    return recordOwnerDismissal(database, row, post.state, nowMs);
   }
   const write = await deps.editorial.cancel(row.post_id, row.reason ?? "");
   if (write.state === "uncertain") {
@@ -785,11 +1042,11 @@ async function executeFresh(
     return fresh ? reconcileFromReadback(database, fresh, deps, nowMs) : failedOutcome("uncertain", row.item_id, row.id, "uncertain");
   }
   if (write.state === "ok") {
-    const state = write.post?.state ?? "cancelled";
+    const state = write.post?.state ?? "";
     if (state === "cancelled") return settleRow(database, row, "succeeded", "cancelled", null, state, nowMs, row.item_id);
     if (state === "published") return settleRow(database, row, "failed", "already_published", null, state, nowMs, row.item_id);
-    // Editorial keeps a terminal held/failed post as it is; nothing was cancelled.
-    return settleRow(database, row, "failed", "not_cancelled", null, state, nowMs, row.item_id);
+    if (state === "held" || state === "failed") return recordOwnerDismissal(database, row, state, nowMs);
+    return settleRow(database, row, "failed", "not_cancelled", null, state || null, nowMs, row.item_id);
   }
   if (write.state === "not_found") return settleRow(database, row, "failed", "post_not_found", null, null, nowMs, row.item_id);
   if (write.state === "auth") return settleRow(database, row, "failed", "editorial_auth", write.detail ?? null, null, nowMs, row.item_id);
@@ -901,6 +1158,10 @@ export async function performEditorialAction(
   if ((inserted.meta?.changes ?? 0) === 0) {
     if (row.status === "succeeded") return outcomeOf(row, input.itemId);
     if (row.status === "failed") {
+      if (row.result_code && NON_REPLAYABLE_FAILURES.has(row.result_code)) {
+        // Editorial already recorded an approval or approved a different hash. Never call it again.
+        return outcomeOf(row, input.itemId);
+      }
       // A failed command is a definite refusal or an attempted call that never reached Editorial.
       // Pressing the same action again may use the same durable id: reset this row and check the
       // live post again before any write, so a fixed connection or a moved post can succeed
@@ -943,7 +1204,7 @@ export async function performEditorialAction(
   return executeFresh(database, row, resolved.item, deps, nowMs);
 }
 
-/** The approval records a feed page reads to show an article already approved. */
+/** The approval records a feed page reads to show an article already approved and its read-back state. */
 export async function readEditorialApprovals(database: D1Database, customerId: string): Promise<EditorialApprovalRow[]> {
   const rows = await all<{
     postId: string;
@@ -951,14 +1212,17 @@ export async function readEditorialApprovals(database: D1Database, customerId: s
     artifactRevision: number | null;
     locale: string;
     approvedAt: string;
+    resultState: string | null;
   }>(
     database
       .prepare(
-        `SELECT post_id AS postId, artifact_hash AS artifactHash,
-                artifact_revision AS artifactRevision, locale, approved_at AS approvedAt
-           FROM editorial_approvals
-          WHERE customer_id = ?1
-          ORDER BY approved_at DESC, rowid DESC`,
+        `SELECT ap.post_id AS postId, ap.artifact_hash AS artifactHash,
+                ap.artifact_revision AS artifactRevision, ap.locale, ap.approved_at AS approvedAt,
+                act.result_state AS resultState
+           FROM editorial_approvals ap
+           LEFT JOIN editorial_actions act ON act.id = ap.action_id
+          WHERE ap.customer_id = ?1
+          ORDER BY ap.approved_at DESC, ap.rowid DESC`,
       )
       .bind(customerId),
   );
@@ -968,6 +1232,38 @@ export async function readEditorialApprovals(database: D1Database, customerId: s
     artifactRevision: row.artifactRevision,
     locale: row.locale,
     approvedAt: row.approvedAt,
+    resultState: row.resultState,
+  }));
+}
+
+/** The owner's recorded drops: Editorial cancellations and platform-held dismissals. */
+export async function readEditorialDismissals(database: D1Database, customerId: string): Promise<EditorialDismissalRow[]> {
+  const rows = await all<{
+    itemId: string;
+    postId: string;
+    reason: string | null;
+    resultCode: string;
+    resultState: string | null;
+    at: string;
+  }>(
+    database
+      .prepare(
+        `SELECT item_id AS itemId, post_id AS postId, reason, result_code AS resultCode,
+                result_state AS resultState, updated_at AS at
+           FROM editorial_actions
+          WHERE customer_id = ?1 AND action = 'cancel' AND status = 'succeeded'
+            AND result_code IN ('cancelled', 'already_cancelled', 'dismissed_by_owner')
+          ORDER BY updated_at DESC, rowid DESC`,
+      )
+      .bind(customerId),
+  );
+  return rows.map((row) => ({
+    itemId: row.itemId,
+    postId: row.postId,
+    reason: row.reason ?? "",
+    resultCode: row.resultCode,
+    resultState: row.resultState,
+    at: row.at,
   }));
 }
 

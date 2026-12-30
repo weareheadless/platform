@@ -38,7 +38,7 @@ export function editorialState(state: string, format: string): ItemState | null 
   if (state === "failed") return "failed";
   // An article awaiting its owner's approval is the owner's decision, not a finished draft.
   if (state === "awaiting_approval") return "needs_you";
-  if (state === "ready") return format === "article" ? "needs_you" : "approved";
+  if (state === "ready") return format === "article" ? "ready" : "approved";
   if (RUNNING.has(state)) return "in_progress";
   return null; // cancelled, or a state this reader does not know: not content
 }
@@ -50,7 +50,12 @@ export function editorialItem(
   heldReason: string | null,
   artifactMeta?: { contentHash?: string; revision?: number },
 ): ContentItemDraft | null {
-  let brief: { format?: string; locales?: string[]; topic?: { notes?: string; angle?: string; primary_keyword?: string } } = {};
+  let brief: {
+    format?: string;
+    locales?: string[];
+    policy?: { publish?: boolean };
+    topic?: { notes?: string; angle?: string; primary_keyword?: string };
+  } = {};
   try {
     brief = JSON.parse(post.brief) as typeof brief;
   } catch {
@@ -105,6 +110,7 @@ export function editorialItem(
     notes,
     contentHash: artifactMeta?.contentHash?.trim() || null,
     contentRevision: typeof artifactMeta?.revision === "number" ? artifactMeta.revision : null,
+    contentPublish: typeof brief.policy?.publish === "boolean" ? brief.policy.publish : null,
   };
 }
 

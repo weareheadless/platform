@@ -1,7 +1,7 @@
 import { listOpportunities, readBrief, type OpportunityCounts, type OpportunityRow } from "./crawlseo";
 import { readItems, type Item } from "./content";
 import type { D1Database } from "./d1";
-import { readEditorialApprovals } from "./editorial-actions";
+import { readEditorialApprovals, readEditorialDismissals } from "./editorial-actions";
 import { assembleFeed, type FeedEntry, type OpportunityBrief } from "./feed";
 import { readRatings, type RatingRow } from "./ratings";
 import { listResearchFindings, type ResearchFinding } from "./research";
@@ -50,7 +50,7 @@ export async function loadFeed(
   const projectId = refs.project;
   const researchSiteId = refs.site(site.id);
 
-  const [items, researchList, ratings, messages, publishes, editorialApprovals] = await Promise.all([
+  const [items, researchList, ratings, messages, publishes, editorialApprovals, editorialDismissals] = await Promise.all([
     readItems(database, { customerId, limit: 60 }),
     researchSiteId
       ? listResearchFindings(researchSiteId, { limit: 30 })
@@ -59,6 +59,7 @@ export async function loadFeed(
     readFeedMessages(database, site),
     readPublishes(database, site.id),
     readEditorialApprovals(database, customerId).catch(() => []),
+    readEditorialDismissals(database, customerId).catch(() => []),
   ]);
 
   let opportunities: OpportunityRow[] = [];
@@ -95,6 +96,7 @@ export async function loadFeed(
     messages,
     publishes,
     editorialApprovals,
+    editorialDismissals,
   });
 
   return {

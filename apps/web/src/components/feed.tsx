@@ -164,7 +164,7 @@ function FeedCard({
   filter: FeedFilter;
   advanced: boolean;
   showRating: boolean;
-  actionNotice?: { itemId: string; code: string } | null;
+  actionNotice?: { itemId: string; code: string; state?: string | null } | null;
 }) {
   return (
     <li className="feed-item" data-source={entry.source} data-needs={entry.needsYou ? "true" : undefined}>
@@ -378,11 +378,12 @@ function ActivityRow({
   customerId: string;
   siteId: string | null;
   filter: FeedFilter;
-  actionNotice?: { itemId: string; code: string } | null;
+  actionNotice?: { itemId: string; code: string; state?: string | null } | null;
 }) {
+  const noticed = actionNotice && entry.id === `item:${actionNotice.itemId}`;
   return (
     <li>
-      <details className="activity-row">
+      <details className="activity-row" open={noticed ? true : undefined}>
         <summary aria-label={`${entry.title} — expand activity`}>
           <span className="activity-main">
             <span className="activity-title">{entry.title}</span>
@@ -452,7 +453,7 @@ export function FeedView({
   /** A refused request to the writer, already in words; null when there is nothing to say. */
   writeFailure?: string | null;
   /** The result of the owner's last Editorial action, shown on the card it came from. */
-  actionNotice?: { itemId: string; code: string } | null;
+  actionNotice?: { itemId: string; code: string; state?: string | null } | null;
   crawlseoError: string | null;
   briefsSkipped: number;
   items: Item[];
@@ -473,7 +474,12 @@ export function FeedView({
   // The newest finding stands in the rail, and its own tab is one click away. In the history list
   // it buried everything else — 26 of them read as a single line of research and no activity.
   const research = filter === "all" ? stream.find((entry) => entry.source === "research") : undefined;
-  const activity = filter === "all" ? stream.filter((entry) => entry.source !== "research").slice(0, 6) : [];
+  const allActivity = filter === "all" ? stream.filter((entry) => entry.source !== "research") : [];
+  const activity = allActivity.slice(0, 6);
+  const noticedEntry = actionNotice
+    ? allActivity.find((entry) => entry.id === `item:${actionNotice.itemId}`)
+    : undefined;
+  if (noticedEntry && !activity.includes(noticedEntry)) activity.push(noticedEntry);
 
   return (
     <>

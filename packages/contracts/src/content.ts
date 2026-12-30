@@ -53,6 +53,8 @@ export const ContentItem = z.object({
   contentHash: z.string().max(200).nullish(),
   /** The artifact revision the owner sees; an edited artifact increments it. */
   contentRevision: z.number().int().min(1).nullish(),
+  /** Whether approving this exact version publishes it, according to the source's own policy. */
+  contentPublish: z.boolean().nullish(),
 });
 export type ContentItem = z.infer<typeof ContentItem>;
 export type ContentItemDraft = z.input<typeof ContentItem>;

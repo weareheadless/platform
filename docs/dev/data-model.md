@@ -44,7 +44,7 @@ that touches it. Do not edit it by hand: `npm run docs:extract` rewrites it and
 | `instruction_revisions` | 6 | [`0001_init.sql`](../../migrations/0001_init.sql) |
 | `intake_messages` | 5 | [`0026_business_profiles.sql`](../../migrations/0026_business_profiles.sql) |
 | `integration_cache` | 3 | [`0025_integration_cache.sql`](../../migrations/0025_integration_cache.sql) |
-| `items` | 24 | [`0003_items.sql`](../../migrations/0003_items.sql), [`0078_editorial_owner_actions.sql`](../../migrations/0078_editorial_owner_actions.sql) |
+| `items` | 25 | [`0003_items.sql`](../../migrations/0003_items.sql), [`0078_editorial_owner_actions.sql`](../../migrations/0078_editorial_owner_actions.sql), [`0079_editorial_content_publish.sql`](../../migrations/0079_editorial_content_publish.sql) |
 | `lane_configs` | 8 | [`0001_init.sql`](../../migrations/0001_init.sql) |
 | `lanes` | 5 | [`0001_init.sql`](../../migrations/0001_init.sql), [`0002_lanes.sql`](../../migrations/0002_lanes.sql) |
 | `login_attempts` | 3 | [`0001_init.sql`](../../migrations/0001_init.sql) |
