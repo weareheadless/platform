@@ -13,6 +13,10 @@ const PREPARATIONS = Object.freeze({
     destinationRevision: "cms-r12", artifactRevision: "website-draft-r1",
   }),
 });
+const DELIVERY_ACTIONS = Object.freeze({
+  [PREPARATIONS.article.id]: "publish_article",
+  [PREPARATIONS.website.id]: "publish_website_code",
+});
 const PLAN_OBJECTIVE = Object.freeze({
   metric: "qualifiedLeads", unit: "count", windowDays: 28,
   statement: "Increase qualified booking requests without exceeding verified business capacity.",
@@ -21,14 +25,14 @@ export const DEFAULT_PLAN = Object.freeze({
   revision: 2,
   opportunity: "O1",
   recommendationRevision: 2,
-  proposalIndex: 1,
-  objective: PLAN_OBJECTIVE,
+  proposalIndex: 0,
+  objective: PLAN_OBJECTIVE.statement,
   metric: PLAN_OBJECTIVE.metric,
   unit: PLAN_OBJECTIVE.unit,
 });
 const DECISION = Object.freeze({
   id: "D2", owner: "A1", expectedContextRevision: 1, expectedPlanRevision: 1,
-  nextPlanRevision: 2, opportunity: "O1", recommendationRevision: 2, proposalIndex: 1,
+  nextPlanRevision: 2, opportunity: "O1", recommendationRevision: 2, proposalIndex: 0,
   reason: "Keep the booking objective and authorize two preparation drafts for review.",
   dissent: ["Social proposes an outreach post, but it is not selected for preparation."],
   commitments: ["Continue existing service commitments; do not add unapproved outreach."],
@@ -42,7 +46,16 @@ function assertScope(scope) {
 
 function nowIso(now) {
   const value = now instanceof Date ? now.toISOString() : now;
-  if (typeof value !== "string" || !Number.isFinite(Date.parse(value))) throw new Error("Invalid controlled time");
+  const match = typeof value === "string"
+    && /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})(?:\.\d+)?(Z|([+-])(\d{2}):(\d{2}))$/.exec(value);
+  if (!match || !Number.isFinite(Date.parse(value))) throw new Error("Invalid controlled time");
+  const [, year, month, day, hour, minute, second, , , offsetHour, offsetMinute] = match;
+  const calendar = new Date(Date.UTC(Number(year), Number(month) - 1, Number(day)));
+  if (calendar.getUTCFullYear() !== Number(year) || calendar.getUTCMonth() !== Number(month) - 1
+      || calendar.getUTCDate() !== Number(day) || Number(hour) > 23 || Number(minute) > 59
+      || Number(second) > 59 || Number(offsetHour ?? 0) > 23 || Number(offsetMinute ?? 0) > 59) {
+    throw new Error("Invalid controlled time");
+  }
   return value;
 }
 
@@ -65,6 +78,10 @@ function targetFromAssignment(row) {
     action: row.action,
     artifactRevision: row.artifact_revision,
   };
+}
+
+function deliveryTargetFromAssignment(row) {
+  return { ...targetFromAssignment(row), action: DELIVERY_ACTIONS[row.id] };
 }
 
 function assignmentRow(database, assignmentId) {
@@ -102,9 +119,13 @@ function acceptDecision(database, decision, at) {
       || current.context_revision !== decision.expectedContextRevision) {
     throw new Error("Plan decision lost its expected context/plan revision CAS");
   }
+  const recommendation = database.prepare("SELECT revision,status FROM recommendations WHERE business=? AND id=?")
+    .get(SCOPE.business, decision.opportunity);
   if (decision.owner !== SCOPE.owner || decision.nextPlanRevision !== current.revision + 1
       || decision.opportunity !== "O1" || decision.recommendationRevision !== 2
-      || decision.proposalIndex === null || decision.proposalIndex === undefined) {
+      || decision.proposalIndex === null || decision.proposalIndex === undefined
+      || !recommendation || recommendation.status !== "active"
+      || decision.recommendationRevision !== recommendation.revision + 1) {
     throw new Error("Plan decision is not an authorized owner recommendation");
   }
   database.exec("BEGIN IMMEDIATE");
@@ -146,10 +167,9 @@ export function setupPlanSimulation(database, {
 } = {}) {
   const at = nowIso(now);
   if (!plan || plan.revision !== 2 || plan.opportunity !== "O1"
-      || plan.recommendationRevision !== 2 || plan.proposalIndex === null
+      || plan.recommendationRevision !== 2 || plan.proposalIndex !== 0
       || plan.metric !== "qualifiedLeads" || plan.unit !== "count"
-      || plan.objective?.metric !== "qualifiedLeads" || plan.objective?.unit !== "count"
-      || plan.objective?.windowDays !== 28
+      || plan.objective !== PLAN_OBJECTIVE.statement
       || !Array.isArray(grants) || grants.length !== 2
       || grants.some((grant) => !grant || ![PREPARATIONS.article.id, PREPARATIONS.website.id].includes(grant.id)
         || !grant.action || !grant.destination || !grant.destinationRevision || !grant.artifactRevision
@@ -206,18 +226,23 @@ export function setupPlanSimulation(database, {
       PRIMARY KEY (assignment_id,attempt_id)
     );
     CREATE TABLE drafts (assignment_id TEXT PRIMARY KEY, artifact_revision TEXT NOT NULL);
-    CREATE TABLE delivery_approvals (
+    CREATE TABLE artifact_approvals (
       id TEXT PRIMARY KEY, assignment_id TEXT NOT NULL, owner TEXT NOT NULL, plan_revision INTEGER NOT NULL,
       recommendation_revision INTEGER NOT NULL, artifact_revision TEXT NOT NULL, action TEXT NOT NULL,
-      destination TEXT NOT NULL, destination_revision TEXT NOT NULL, at TEXT NOT NULL,
-      expires TEXT NOT NULL, revoked INTEGER NOT NULL DEFAULT 0
+      destination TEXT NOT NULL, destination_revision TEXT NOT NULL, at TEXT NOT NULL, revoked INTEGER NOT NULL DEFAULT 0
+    );
+    CREATE TABLE delivery_approvals (
+      id TEXT PRIMARY KEY, artifact_approval_id TEXT NOT NULL, assignment_id TEXT NOT NULL, owner TEXT NOT NULL,
+      plan_revision INTEGER NOT NULL, recommendation_revision INTEGER NOT NULL, artifact_revision TEXT NOT NULL,
+      action TEXT NOT NULL, destination TEXT NOT NULL, destination_revision TEXT NOT NULL,
+      at TEXT NOT NULL, expires TEXT NOT NULL, revoked INTEGER NOT NULL DEFAULT 0
     );
     CREATE TABLE delivery_attempts (
       id TEXT PRIMARY KEY, assignment_id TEXT NOT NULL, approval_id TEXT NOT NULL, status TEXT NOT NULL,
       at TEXT NOT NULL, reason TEXT, verified_at TEXT
     );
     CREATE TABLE destination_effects (
-      assignment_id TEXT PRIMARY KEY, destination TEXT NOT NULL, destination_revision TEXT NOT NULL,
+      assignment_id TEXT PRIMARY KEY, action TEXT NOT NULL, destination TEXT NOT NULL, destination_revision TEXT NOT NULL,
       artifact_revision TEXT NOT NULL, receipt TEXT NOT NULL, delivered_at TEXT NOT NULL
     );
     CREATE TABLE followups (
@@ -295,7 +320,7 @@ export function setupPlanSimulation(database, {
     target: {
       assignment: article.id, opportunity: "O1", recommendationRevision: 2,
       destination: article.destination, destinationRevision: article.destinationRevision,
-      action: article.action, artifactRevision: article.artifactRevision,
+      action: DELIVERY_ACTIONS[article.id], artifactRevision: article.artifactRevision,
     },
     metric: "qualifiedLeads",
     unit: "count",
@@ -354,13 +379,57 @@ export function prepareAssignment(database, scope, assignmentId, attemptId, now)
 }
 
 function confirmationFor(assignment, approval) {
-  const target = targetFromAssignment(assignment);
+  const target = deliveryTargetFromAssignment(assignment);
   return approval && approval.assignment_id === assignment.id
-    && approval.plan_revision === 2 && approval.recommendation_revision === 2
+    && approval.plan_revision === 2 && approval.recommendation_revision === target.recommendationRevision
     && approval.owner === SCOPE.owner && approval.artifact_revision === target.artifactRevision
     && approval.action === target.action && approval.destination === target.destination
     && approval.destination_revision === target.destinationRevision
     && approval.revoked === 0;
+}
+
+export function approveArtifact(database, scope, approval, now) {
+  assertScope(scope);
+  const at = nowIso(now);
+  const assignment = assignmentRow(database, approval?.assignmentId);
+  checkAssignmentScope(scope, assignment);
+  const target = deliveryTargetFromAssignment(assignment);
+  if (!approval || !["prepared", "approved"].includes(assignment.status)
+      || approval.owner !== scope.owner || approval.planRevision !== 2
+      || approval.recommendationRevision !== assignment.recommendation_revision
+      || approval.artifactRevision !== target.artifactRevision
+      || approval.action !== target.action || approval.destination !== target.destination
+      || approval.destinationRevision !== target.destinationRevision) {
+    throw new Error("Artifact approval does not match the exact prepared delivery target");
+  }
+  const current = database.prepare("SELECT revision FROM current_plan WHERE business=?").get(scope.business);
+  const recommendation = database.prepare("SELECT revision,status FROM recommendations WHERE business=? AND id=?")
+    .get(scope.business, assignment.opportunity);
+  const draft = database.prepare("SELECT artifact_revision FROM drafts WHERE assignment_id=?").get(assignment.id);
+  if (current.revision !== approval.planRevision
+      || recommendation.revision !== approval.recommendationRevision || recommendation.status !== "active"
+      || draft.artifact_revision !== approval.artifactRevision) {
+    throw new Error("Artifact approval is for a superseded plan or changed draft");
+  }
+  const existing = database.prepare("SELECT * FROM artifact_approvals WHERE id=?").get(approval.approvalId);
+  if (existing) {
+    const same = existing.assignment_id === assignment.id && existing.owner === approval.owner
+      && existing.plan_revision === approval.planRevision
+      && existing.recommendation_revision === approval.recommendationRevision
+      && existing.artifact_revision === approval.artifactRevision && existing.action === approval.action
+      && existing.destination === approval.destination
+      && existing.destination_revision === approval.destinationRevision && existing.revoked === 0;
+    if (!same) throw new Error("Artifact approval identity conflicts with its original");
+    return { result: "replay", approvalId: existing.id };
+  }
+  database.prepare(`INSERT INTO artifact_approvals
+    (id,assignment_id,owner,plan_revision,recommendation_revision,artifact_revision,action,destination,
+     destination_revision,at) VALUES (?,?,?,?,?,?,?,?,?,?)`).run(
+    approval.approvalId, assignment.id, approval.owner, approval.planRevision,
+    approval.recommendationRevision, approval.artifactRevision, approval.action,
+    approval.destination, approval.destinationRevision, at,
+  );
+  return { result: "recorded", approvalId: approval.approvalId };
 }
 
 export function confirmDelivery(database, scope, confirmation, now) {
@@ -368,20 +437,37 @@ export function confirmDelivery(database, scope, confirmation, now) {
   const at = nowIso(now);
   const assignment = assignmentRow(database, confirmation?.assignmentId);
   checkAssignmentScope(scope, assignment);
+  const expires = confirmation?.expires === undefined ? NaN : Date.parse(nowIso(confirmation.expires));
   if (!confirmation || confirmation.owner !== scope.owner || confirmation.planRevision !== 2
-      || confirmation.recommendationRevision !== 2 || confirmation.expires <= at
+      || confirmation.recommendationRevision !== assignment.recommendation_revision
+      || !Number.isFinite(expires) || expires <= Date.parse(at)
       || !["prepared", "approved"].includes(assignment.status)) {
     throw new Error("Delivery confirmation is not owner-authorized for the current artifact");
   }
-  const target = targetFromAssignment(assignment);
+  const target = deliveryTargetFromAssignment(assignment);
   for (const key of ["artifactRevision", "action", "destination", "destinationRevision"]) {
     if (confirmation[key] !== target[key]) throw new Error("Delivery confirmation target changed");
+  }
+  const artifactApproval = database.prepare("SELECT * FROM artifact_approvals WHERE id=?")
+    .get(confirmation.artifactApprovalId);
+  if (!artifactApproval || artifactApproval.revoked !== 0
+      || artifactApproval.assignment_id !== assignment.id
+      || artifactApproval.artifact_revision !== confirmation.artifactRevision
+      || artifactApproval.action !== confirmation.action
+      || artifactApproval.destination !== confirmation.destination
+      || artifactApproval.destination_revision !== confirmation.destinationRevision
+      || artifactApproval.owner !== scope.owner
+      || artifactApproval.plan_revision !== confirmation.planRevision
+      || artifactApproval.recommendation_revision !== confirmation.recommendationRevision
+      || Date.parse(at) < Date.parse(artifactApproval.at)) {
+    throw new Error("Delivery permission requires approval of this exact artifact target");
   }
   const current = database.prepare("SELECT revision FROM current_plan WHERE business=?").get(scope.business);
   const rec = database.prepare("SELECT revision,status FROM recommendations WHERE business=? AND id=?")
     .get(scope.business, assignment.opportunity);
   const draft = database.prepare("SELECT artifact_revision FROM drafts WHERE assignment_id=?").get(assignment.id);
   if (current.revision !== confirmation.planRevision || rec.revision !== confirmation.recommendationRevision
+      || assignment.recommendation_revision !== confirmation.recommendationRevision
       || rec.status !== "active" || draft.artifact_revision !== confirmation.artifactRevision) {
     throw new Error("Delivery confirmation was approved for a superseded plan or changed draft");
   }
@@ -393,10 +479,10 @@ export function confirmDelivery(database, scope, confirmation, now) {
     return { result: "replay", approvalId: existing.id };
   }
   database.prepare(`INSERT INTO delivery_approvals
-    (id,assignment_id,owner,plan_revision,recommendation_revision,artifact_revision,action,
+    (id,artifact_approval_id,assignment_id,owner,plan_revision,recommendation_revision,artifact_revision,action,
      destination,destination_revision,at,expires)
-    VALUES (?,?,?,?,?,?,?,?,?,?,?)`).run(
-    confirmation.approvalId, assignment.id, confirmation.owner, confirmation.planRevision,
+    VALUES (?,?,?,?,?,?,?,?,?,?,?,?)`).run(
+    confirmation.approvalId, confirmation.artifactApprovalId, assignment.id, confirmation.owner, confirmation.planRevision,
     confirmation.recommendationRevision, confirmation.artifactRevision, confirmation.action,
     confirmation.destination, confirmation.destinationRevision, at, confirmation.expires,
   );
@@ -411,6 +497,16 @@ function requireCurrentApproval(database, scope, assignment, approvalId, at) {
   if (!confirmationFor(assignment, approval) || approval.expires <= at) {
     throw new Error("Approval is missing, revoked, expired, or mismatched");
   }
+  const recommendation = database.prepare("SELECT revision,status FROM recommendations WHERE business=? AND id=?")
+    .get(assignment.business, assignment.opportunity);
+  const plan = database.prepare("SELECT revision FROM current_plan WHERE business=?").get(assignment.business);
+  const artifactApproval = database.prepare("SELECT revoked FROM artifact_approvals WHERE id=?")
+    .get(approval.artifact_approval_id);
+  if (assignment.recommendation_revision !== approval.recommendation_revision
+      || recommendation?.revision !== approval.recommendation_revision || recommendation.status !== "active"
+      || plan?.revision !== approval.plan_revision || artifactApproval?.revoked !== 0) {
+    throw new Error("Delivery authority is stale or its artifact approval is revoked");
+  }
   const grant = database.prepare("SELECT * FROM preparation_grants WHERE assignment_id=?").get(assignment.id);
   assertGrantCurrent(database, assignment, grant, at);
   return approval;
@@ -419,15 +515,23 @@ function requireCurrentApproval(database, scope, assignment, approvalId, at) {
 export function claimAssignment(database, scope, assignmentId, approvalId, attemptId, now) {
   assertScope(scope);
   const at = nowIso(now);
-  const assignment = assignmentRow(database, assignmentId);
-  checkAssignmentScope(scope, assignment);
-  if (assignment.status !== "approved") throw new Error("Assignment is not claimable");
-  requireCurrentApproval(database, scope, assignment, approvalId, at);
-  database.prepare(`INSERT INTO delivery_attempts (id,assignment_id,approval_id,status,at)
-    VALUES (?,?,?,'claimed',?)`).run(attemptId, assignmentId, approvalId, at);
-  database.prepare("UPDATE assignments SET status='claimed' WHERE id=?").run(assignmentId);
-  transition(database, assignmentId, "approved", "claimed", at, `Claimed with approval ${approvalId}.`);
-  return { result: "claimed", attemptId };
+  database.exec("BEGIN IMMEDIATE");
+  try {
+    const assignment = assignmentRow(database, assignmentId);
+    checkAssignmentScope(scope, assignment);
+    if (assignment.status !== "approved") throw new Error("Assignment is not claimable");
+    const approval = requireCurrentApproval(database, scope, assignment, approvalId, at);
+    if (Date.parse(at) < Date.parse(approval.at)) throw new Error("Claim predates delivery permission");
+    database.prepare(`INSERT INTO delivery_attempts (id,assignment_id,approval_id,status,at)
+      VALUES (?,?,?,'claimed',?)`).run(attemptId, assignmentId, approvalId, at);
+    database.prepare("UPDATE assignments SET status='claimed' WHERE id=?").run(assignmentId);
+    transition(database, assignmentId, "approved", "claimed", at, `Claimed with approval ${approvalId}.`);
+    database.exec("COMMIT");
+    return { result: "claimed", attemptId };
+  } catch (error) {
+    database.exec("ROLLBACK");
+    throw error;
+  }
 }
 
 export function revokeApproval(database, approvalId) {
@@ -459,31 +563,43 @@ export function changeCapacity(database, value, now) {
 export function dispatchAssignment(database, scope, assignmentId, approvalId, attemptId, now, outcome) {
   assertScope(scope);
   const at = nowIso(now);
-  const assignment = assignmentRow(database, assignmentId);
-  checkAssignmentScope(scope, assignment);
-  if (assignment.status !== "claimed") throw new Error("Assignment is not dispatchable");
-  requireCurrentApproval(database, scope, assignment, approvalId, at);
-  const attempt = database.prepare("SELECT status FROM delivery_attempts WHERE id=? AND assignment_id=?")
-    .get(attemptId, assignmentId);
-  if (!attempt || attempt.status !== "claimed") throw new Error("Claim attempt is stale or terminal");
-  if (outcome === "definitive-failure") {
-    database.prepare("UPDATE delivery_attempts SET status='failed',reason='synthetic definitive failure' WHERE id=?")
+  database.exec("BEGIN IMMEDIATE");
+  try {
+    const assignment = assignmentRow(database, assignmentId);
+    checkAssignmentScope(scope, assignment);
+    if (assignment.status !== "claimed") throw new Error("Assignment is not dispatchable");
+    requireCurrentApproval(database, scope, assignment, approvalId, at);
+    const attempt = database.prepare("SELECT status,approval_id,at FROM delivery_attempts WHERE id=? AND assignment_id=?")
+      .get(attemptId, assignmentId);
+    if (!attempt || attempt.status !== "claimed" || attempt.approval_id !== approvalId) {
+      throw new Error("Claim attempt is stale, terminal, or bound to another approval");
+    }
+    if (Date.parse(at) < Date.parse(attempt.at)) throw new Error("Dispatch predates claim");
+    if (outcome === "definitive-failure") {
+      database.prepare("UPDATE delivery_attempts SET status='failed',reason='synthetic definitive failure' WHERE id=?")
+        .run(attemptId);
+      database.prepare("UPDATE assignments SET status='failed' WHERE id=?").run(assignmentId);
+      transition(database, assignmentId, "claimed", "failed", at, "Fake destination definitively refused; no effect recorded.");
+      database.exec("COMMIT");
+      return { result: "failed", effect: false };
+    }
+    if (outcome !== "accept-lost-response") throw new Error("Unknown synthetic destination outcome");
+    const target = deliveryTargetFromAssignment(assignment);
+    const receipt = `receipt-${assignmentId}`;
+    database.prepare(`INSERT OR IGNORE INTO destination_effects
+      (assignment_id,action,destination,destination_revision,artifact_revision,receipt,delivered_at)
+      VALUES (?,?,?,?,?,?,?)`).run(assignmentId, target.action, target.destination, target.destinationRevision,
+      target.artifactRevision, receipt, at);
+    database.prepare("UPDATE delivery_attempts SET status='uncertain',reason='destination response lost' WHERE id=?")
       .run(attemptId);
-    database.prepare("UPDATE assignments SET status='failed' WHERE id=?").run(assignmentId);
-    transition(database, assignmentId, "claimed", "failed", at, "Fake destination definitively refused; no effect recorded.");
-    return { result: "failed", effect: false };
+    database.prepare("UPDATE assignments SET status='uncertain' WHERE id=?").run(assignmentId);
+    transition(database, assignmentId, "claimed", "uncertain", at, "Destination accepted but response was lost.");
+    database.exec("COMMIT");
+    return { result: "uncertain", receipt: null };
+  } catch (error) {
+    database.exec("ROLLBACK");
+    throw error;
   }
-  if (outcome !== "accept-lost-response") throw new Error("Unknown synthetic destination outcome");
-  const receipt = `receipt-${assignmentId}`;
-  database.prepare(`INSERT OR IGNORE INTO destination_effects
-    (assignment_id,destination,destination_revision,artifact_revision,receipt,delivered_at)
-    VALUES (?,?,?,?,?,?)`).run(assignmentId, assignment.destination, assignment.destination_revision,
-    assignment.artifact_revision, receipt, at);
-  database.prepare("UPDATE delivery_attempts SET status='uncertain',reason='destination response lost' WHERE id=?")
-    .run(attemptId);
-  database.prepare("UPDATE assignments SET status='uncertain' WHERE id=?").run(assignmentId);
-  transition(database, assignmentId, "claimed", "uncertain", at, "Destination accepted but response was lost.");
-  return { result: "uncertain", receipt: null };
 }
 
 export function recoverDelivery(database, scope, assignmentId, attemptId, now, observedReceipt) {
@@ -492,15 +608,26 @@ export function recoverDelivery(database, scope, assignmentId, attemptId, now, o
   const assignment = assignmentRow(database, assignmentId);
   checkAssignmentScope(scope, assignment);
   if (assignment.status !== "uncertain") throw new Error("Only uncertain delivery can be recovered");
-  const attempt = database.prepare("SELECT status,approval_id FROM delivery_attempts WHERE id=? AND assignment_id=?")
+  const attempt = database.prepare("SELECT status,approval_id,at FROM delivery_attempts WHERE id=? AND assignment_id=?")
     .get(attemptId, assignmentId);
   if (!attempt || attempt.status !== "uncertain") throw new Error("Recovery attempt is not uncertain");
-  requireCurrentApproval(database, scope, assignment, attempt.approval_id, at);
+  const approval = database.prepare("SELECT * FROM delivery_approvals WHERE id=?").get(attempt.approval_id);
+  const artifactApproval = approval
+    && database.prepare("SELECT * FROM artifact_approvals WHERE id=?").get(approval.artifact_approval_id);
   const effect = database.prepare("SELECT * FROM destination_effects WHERE assignment_id=?").get(assignmentId);
+  const target = deliveryTargetFromAssignment(assignment);
+  if (!approval || approval.assignment_id !== assignmentId || approval.artifact_revision !== target.artifactRevision
+      || approval.action !== target.action || approval.destination !== target.destination
+      || approval.destination_revision !== target.destinationRevision || !artifactApproval
+      || artifactApproval.assignment_id !== assignmentId || artifactApproval.artifact_revision !== target.artifactRevision) {
+    throw new Error("Recovery evidence does not match the original immutable approvals");
+  }
   const exact = effect && observedReceipt === effect.receipt
-    && effect.destination === assignment.destination
-    && effect.destination_revision === assignment.destination_revision
-    && effect.artifact_revision === assignment.artifact_revision;
+    && effect.action === target.action && effect.destination === target.destination
+    && effect.destination_revision === target.destinationRevision
+    && effect.artifact_revision === target.artifactRevision
+    && Date.parse(at) >= Date.parse(effect.delivered_at)
+    && Date.parse(effect.delivered_at) >= Date.parse(attempt.at);
   if (!exact) {
     database.prepare("UPDATE delivery_attempts SET reason='readback did not verify exact receipt' WHERE id=?")
       .run(attemptId);
@@ -521,16 +648,21 @@ export function startFollowup(database, scope, assignmentId, afterEnd, now) {
   const end = nowIso(afterEnd);
   const assignment = assignmentRow(database, assignmentId);
   checkAssignmentScope(scope, assignment);
-  if (assignment.status !== "verified" || Date.parse(at) < Date.parse(end)) {
-    throw new Error("Follow-up requires verified delivery and a mature observation window");
-  }
-  const attempt = database.prepare(`SELECT approval_id FROM delivery_attempts
+  if (assignment.status !== "verified") throw new Error("Follow-up requires verified delivery");
+  const attempt = database.prepare(`SELECT approval_id,verified_at FROM delivery_attempts
     WHERE assignment_id=? AND status='verified'`).get(assignmentId);
   if (!attempt) throw new Error("Follow-up requires a verified delivery receipt");
-  database.prepare("INSERT OR IGNORE INTO followups VALUES (?,?,?)")
+  const minVerifiedMaturity = Date.parse(attempt.verified_at) + 28 * 24 * 60 * 60 * 1000;
+  if (Date.parse(at) < Math.max(Date.parse(end), minVerifiedMaturity)) {
+    throw new Error("Follow-up requires a mature observation window and 28 days after verification");
+  }
+  const inserted = database.prepare("INSERT OR IGNORE INTO followups VALUES (?,?,?)")
     .run(assignmentId, attempt.approval_id, at);
-  transition(database, assignmentId, "verified", "followup_started", at, "Mature post-delivery observation window started.");
-  return { result: "started", at };
+  if (inserted.changes) {
+    transition(database, assignmentId, "verified", "followup_started", at, "Mature post-delivery observation window started.");
+    return { result: "started", at };
+  }
+  return { result: "replay", at: database.prepare("SELECT started_at AS at FROM followups WHERE assignment_id=?").get(assignmentId).at };
 }
 
 function evidenceScope() {
@@ -539,7 +671,7 @@ function evidenceScope() {
 
 function evidenceRecords(database, now) {
   const assignment = assignmentRow(database, PREPARATIONS.article.id);
-  const target = targetFromAssignment(assignment);
+  const target = deliveryTargetFromAssignment(assignment);
   const approval = database.prepare("SELECT * FROM delivery_approvals WHERE assignment_id=?").get(assignment.id);
   const attempt = database.prepare("SELECT * FROM delivery_attempts WHERE assignment_id=? AND status='verified'").get(assignment.id);
   const effect = database.prepare("SELECT * FROM destination_effects WHERE assignment_id=?").get(assignment.id);
@@ -556,7 +688,7 @@ function evidenceRecords(database, now) {
     verification: "Exact synthetic receipt, artifact revision, destination and destination revision read back.",
   };
   const after = {
-    start: "2027-04-01T12:00:00.000Z", end: "2027-04-29T12:00:00.000Z",
+    start: "2027-03-03T12:00:00.000Z", end: "2027-03-31T12:00:00.000Z",
     source: "synthetic-qualified-booking-ledger", value: 15,
   };
   if (Date.parse(after.end) > Date.parse(now)) throw new Error("Synthetic observation window is not mature");
@@ -576,7 +708,7 @@ function evidenceRecords(database, now) {
       delivery: { scope, data: delivery },
       observation: { scope, data: {
         after: { ...after, value: null, missingReason: "Synthetic follow-up value unavailable." },
-        attributionLimits: "No post-delivery value is available; no causal attribution is possible.",
+        attributionLimits: "Observed change is not causally attributed to this delivery.",
       } },
     },
   };
@@ -594,31 +726,41 @@ export function snapshotPlan(database) {
 export function runPlanProof() {
   const database = new DatabaseSync(":memory:");
   const now = DEFAULT_NOW;
+  const setupAt = "2027-01-30T09:00:00.000Z";
   try {
-    setupPlanSimulation(database, { now, plan: DEFAULT_PLAN, grants: Object.values(PREPARATIONS) });
+    setupPlanSimulation(database, { now: setupAt, plan: DEFAULT_PLAN, grants: Object.values(PREPARATIONS) });
     const targetIds = [PREPARATIONS.article.id, PREPARATIONS.website.id];
     for (const id of targetIds) {
-      prepareAssignment(database, SCOPE, id, `prepare-attempt-${id}-1`, now);
-      prepareAssignment(database, SCOPE, id, `prepare-attempt-${id}-2`, now);
+      prepareAssignment(database, SCOPE, id, `prepare-attempt-${id}-1`, "2027-01-30T10:00:00.000Z");
+      prepareAssignment(database, SCOPE, id, `prepare-attempt-${id}-2`, "2027-01-30T10:01:00.000Z");
     }
     const article = assignmentRow(database, PREPARATIONS.article.id);
     const website = assignmentRow(database, PREPARATIONS.website.id);
     for (const row of [article, website]) {
-      const confirmAt = "2027-01-31T12:00:00.000Z";
-      confirmDelivery(database, SCOPE, {
-        assignmentId: row.id, approvalId: `AP-${row.id}`, owner: SCOPE.owner,
-        planRevision: 2, recommendationRevision: 2, artifactRevision: row.artifact_revision,
-        action: row.action, destination: row.destination, destinationRevision: row.destination_revision,
-        expires: "2027-04-30T00:00:00.000Z",
+      const confirmAt = "2027-01-31T10:00:00.000Z";
+      const deliveryTarget = deliveryTargetFromAssignment(row);
+      approveArtifact(database, SCOPE, {
+        assignmentId: row.id, approvalId: `AA-${row.id}`, owner: SCOPE.owner,
+        planRevision: 2, recommendationRevision: 2, artifactRevision: deliveryTarget.artifactRevision,
+        action: deliveryTarget.action, destination: deliveryTarget.destination,
+        destinationRevision: deliveryTarget.destinationRevision,
       }, confirmAt);
+      confirmDelivery(database, SCOPE, {
+        assignmentId: row.id, approvalId: `AP-${row.id}`, artifactApprovalId: `AA-${row.id}`,
+        owner: SCOPE.owner, planRevision: 2, recommendationRevision: 2,
+        artifactRevision: deliveryTarget.artifactRevision, action: deliveryTarget.action,
+        destination: deliveryTarget.destination, destinationRevision: deliveryTarget.destinationRevision,
+        expires: "2027-04-30T00:00:00.000Z",
+      }, "2027-01-31T11:00:00.000Z");
     }
     claimAssignment(database, SCOPE, article.id, `AP-${article.id}`, "delivery-A1", "2027-02-01T12:00:00.000Z");
     dispatchAssignment(database, SCOPE, article.id, `AP-${article.id}`, "delivery-A1",
       "2027-02-01T12:01:00.000Z", "accept-lost-response");
     recoverDelivery(database, SCOPE, article.id, "delivery-A1", "2027-02-01T12:02:00.000Z", "wrong-receipt");
-    recoverDelivery(database, SCOPE, article.id, "delivery-A1", "2027-03-31T12:00:00.000Z",
+    revokeApproval(database, `AP-${article.id}`);
+    recoverDelivery(database, SCOPE, article.id, "delivery-A1", "2027-02-02T12:00:00.000Z",
       `receipt-${article.id}`);
-    startFollowup(database, SCOPE, article.id, "2027-04-29T12:00:00.000Z", "2027-04-30T12:00:00.000Z");
+    startFollowup(database, SCOPE, article.id, "2027-03-31T12:00:00.000Z", "2027-03-31T12:01:00.000Z");
     claimAssignment(database, SCOPE, website.id, `AP-${website.id}`, "delivery-W1", "2027-02-01T12:00:00.000Z");
     dispatchAssignment(database, SCOPE, website.id, `AP-${website.id}`, "delivery-W1",
       "2027-02-01T12:01:00.000Z", "definitive-failure");
@@ -648,7 +790,7 @@ export function runPlanProof() {
         previousRevision: decision.previousRevision, revision: decision.revision, contextRevision: 1,
         opportunity: "O1", recommendationRevision: 2,
         decisionId: decision.id, proposalIndex: DECISION.proposalIndex, reason: decision.reason,
-        dissent: DECISION.dissent, commitments: DECISION.commitments, objective: PLAN_OBJECTIVE,
+        dissent: DECISION.dissent, commitments: DECISION.commitments, objective: PLAN_OBJECTIVE.statement,
         metric: PLAN_OBJECTIVE.metric, unit: PLAN_OBJECTIVE.unit,
       },
       assignments: assignments.map((item) => ({

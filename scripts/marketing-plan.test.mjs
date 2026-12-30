@@ -3,6 +3,7 @@ import { DatabaseSync } from "node:sqlite";
 import test from "node:test";
 import {
   DEFAULT_PLAN,
+  approveArtifact,
   acceptPlanDecision,
   changeCapacity,
   claimAssignment,
@@ -14,7 +15,6 @@ import {
   revokeApproval,
   runPlanProof,
   setupPlanSimulation,
-  snapshotPlan,
   startFollowup,
 } from "./marketing-plan.mjs";
 
@@ -22,7 +22,7 @@ const ARTICLE = "A-O1-article-r2";
 const WEBSITE = "A-O1-website-r2";
 const SOCIAL = "A-O1-social-r2";
 const SCOPE = { business: "B1", project: "P1", site: "S1", owner: "A1" };
-const NOW = "2027-05-01T00:00:00.000Z";
+const NOW = "2027-01-30T09:00:00.000Z";
 
 function fixture() {
   const database = new DatabaseSync(":memory:");
@@ -36,14 +36,22 @@ function prepare(database, id = ARTICLE, now = NOW) {
 
 function approve(database, id = ARTICLE, approvalId = `AP-${id}`, at = "2027-02-01T00:00:00.000Z") {
   const row = database.prepare("SELECT * FROM assignments WHERE id=?").get(id);
+  const deliveryAction = id === ARTICLE ? "publish_article" : "publish_website_code";
+  const artifactApprovalId = `AA-${id}`;
+  approveArtifact(database, SCOPE, {
+    assignmentId: id, approvalId: artifactApprovalId, owner: SCOPE.owner,
+    planRevision: 2, recommendationRevision: 2, artifactRevision: row.artifact_revision,
+    action: deliveryAction, destination: row.destination, destinationRevision: row.destination_revision,
+  }, new Date(Date.parse(at) - 60_000).toISOString());
   return confirmDelivery(database, SCOPE, {
     assignmentId: id,
     approvalId,
+    artifactApprovalId,
     owner: SCOPE.owner,
     planRevision: 2,
     recommendationRevision: 2,
     artifactRevision: row.artifact_revision,
-    action: row.action,
+    action: deliveryAction,
     destination: row.destination,
     destinationRevision: row.destination_revision,
     expires: "2027-05-31T00:00:00.000Z",
@@ -61,6 +69,8 @@ test("runPlanProof reports requested plan, assignment channels, counts and matur
   assert.equal(result.plan.revision, 2);
   assert.equal(result.plan.opportunity, "O1");
   assert.equal(result.plan.recommendationRevision, 2);
+  assert.equal(result.plan.proposalIndex, 0);
+  assert.equal(typeof result.plan.objective, "string");
   assert.equal(result.plan.metric, "qualifiedLeads");
   assert.equal(result.plan.unit, "count");
   assert.deepEqual(result.assignments.map(({ channel }) => channel).sort(), ["article", "social", "website"]);
@@ -82,15 +92,24 @@ test("runPlanProof reports requested plan, assignment channels, counts and matur
   assert.ok(Date.parse(result.now) >= Date.parse(after.end));
   assert.ok(Date.parse(followup) >= Date.parse(after.end));
   assert.equal(result.evidence.baseline.data.target.assignment, ARTICLE);
+  assert.equal(result.evidence.baseline.data.target.action, "publish_article");
   assert.equal(result.evidence.delivery.data.target.artifactRevision,
     result.evidence.baseline.data.target.artifactRevision);
   assert.equal(result.evidence.observation.data.after.value, 15);
   assert.equal(result.missingEvidence.observation.data.after.value, null);
   assert.ok(result.missingEvidence.observation.data.after.missingReason);
+  const missingWithKnownValue = structuredClone(result.missingEvidence.observation.data);
+  missingWithKnownValue.after.value = 15;
+  delete missingWithKnownValue.after.missingReason;
+  assert.deepEqual(
+    missingWithKnownValue,
+    result.evidence.observation.data,
+  );
 });
 
 test("setup accepts only the synthetic plan and two distinct preparation permissions", () => {
   const database = new DatabaseSync(":memory:");
+  assert.throws(() => setupPlanSimulation(database, { now: "2027-02-30T00:00:00.000Z" }), /Invalid controlled time/);
   assert.throws(() => setupPlanSimulation(database, { now: NOW, plan: { ...DEFAULT_PLAN, revision: 9 } }),
     /pinned plan/);
   close(database);
@@ -114,6 +133,11 @@ test("owner decision uses expected plan/context CAS and rejects a competing deci
     reason: "losing CAS", dissent: [], commitments: [],
   }, NOW), /CAS/);
   assert.equal(database.prepare("SELECT COUNT(*) AS count FROM decisions").get().count, 1);
+  assert.throws(() => acceptPlanDecision(database, {
+    id: "D3", owner: "A1", expectedContextRevision: 1, expectedPlanRevision: 2,
+    nextPlanRevision: 3, opportunity: "O1", recommendationRevision: 2, proposalIndex: 0,
+    reason: "stale recommendation", dissent: [], commitments: [],
+  }, "2027-02-01T00:00:00.000Z"), /authorized owner recommendation/);
   close(database);
 });
 
@@ -138,20 +162,52 @@ test("stale approval independently fails at claim and dispatch", () => {
   close(dispatchDb);
 });
 
+test("claim and dispatch enforce chronology and dispatch is bound to its claimed permission", () => {
+  const database = fixture();
+  prepare(database);
+  approve(database);
+  assert.throws(() => claimAssignment(database, SCOPE, ARTICLE, `AP-${ARTICLE}`, "too-early",
+    "2027-01-30T10:59:00.000Z"), /predates/);
+  const row = database.prepare("SELECT * FROM assignments WHERE id=?").get(ARTICLE);
+  confirmDelivery(database, SCOPE, {
+    assignmentId: ARTICLE, approvalId: "AP-SECOND", artifactApprovalId: `AA-${ARTICLE}`,
+    owner: SCOPE.owner, planRevision: 2, recommendationRevision: 2,
+    artifactRevision: row.artifact_revision, action: "publish_article",
+    destination: row.destination, destinationRevision: row.destination_revision,
+    expires: "2027-05-31T00:00:00.000Z",
+  }, "2027-02-01T00:01:00.000Z");
+  claimAssignment(database, SCOPE, ARTICLE, `AP-${ARTICLE}`, "bound-claim", "2027-02-02T00:00:00.000Z");
+  assert.throws(() => dispatchAssignment(database, SCOPE, ARTICLE, `AP-${ARTICLE}`, "bound-claim",
+    "2027-02-01T23:59:00.000Z", "accept-lost-response"), /predates claim/);
+  assert.throws(() => dispatchAssignment(database, SCOPE, ARTICLE, "AP-SECOND", "bound-claim",
+    "2027-02-01T00:02:00.000Z", "accept-lost-response"), /bound to another approval/);
+  assert.equal(database.prepare("SELECT COUNT(*) AS count FROM destination_effects").get().count, 0);
+  close(database);
+});
+
 test("changed draft and wrong destination confirmation cannot be approved", () => {
   const database = fixture();
   prepare(database);
   const row = database.prepare("SELECT * FROM assignments WHERE id=?").get(ARTICLE);
+  const artifactApproval = {
+    assignmentId: ARTICLE, approvalId: `AA-${ARTICLE}`, owner: SCOPE.owner,
+    planRevision: 2, recommendationRevision: 2, artifactRevision: row.artifact_revision,
+    action: "publish_article", destination: row.destination, destinationRevision: row.destination_revision,
+  };
   const confirmation = {
     assignmentId: ARTICLE, approvalId: `AP-${ARTICLE}`, owner: SCOPE.owner,
+    artifactApprovalId: artifactApproval.approvalId,
     planRevision: 2, recommendationRevision: 2, artifactRevision: row.artifact_revision,
-    action: row.action, destination: row.destination, destinationRevision: row.destination_revision,
+    action: artifactApproval.action, destination: row.destination, destinationRevision: row.destination_revision,
     expires: "2027-05-31T00:00:00.000Z",
   };
-  assert.throws(() => confirmDelivery(database, SCOPE, { ...confirmation, destination: "wrong-site" }, NOW),
-    /target changed/);
+  assert.throws(() => confirmDelivery(database, SCOPE, confirmation, NOW), /requires approval/);
+  approveArtifact(database, SCOPE, artifactApproval, "2027-01-31T00:00:00.000Z");
+  assert.throws(() => confirmDelivery(database, SCOPE, { ...confirmation, destination: "wrong-site" },
+    "2027-02-01T00:00:00.000Z"), /target changed|requires approval/);
   editDraft(database, ARTICLE, "article-draft-r2");
-  assert.throws(() => confirmDelivery(database, SCOPE, confirmation, NOW), /superseded|changed draft/);
+  assert.throws(() => confirmDelivery(database, SCOPE, confirmation, "2027-02-01T00:00:00.000Z"),
+    /superseded|changed draft|requires approval/);
   close(database);
 });
 
@@ -184,9 +240,14 @@ test("uncertain delivery recovery verifies by exact readback and never re-dispat
     result: "verified", receipt: `receipt-${ARTICLE}`, followup: false,
   });
   assert.throws(() => startFollowup(database, SCOPE, ARTICLE,
-    "2027-04-29T12:00:00.000Z", "2027-04-28T12:00:00.000Z"), /mature observation/);
+    "2027-02-03T12:00:00.000Z", "2027-03-01T12:00:00.000Z"), /mature observation/);
   assert.equal(startFollowup(database, SCOPE, ARTICLE,
     "2027-04-29T12:00:00.000Z", "2027-04-30T12:00:00.000Z").result, "started");
+  const transitions = database.prepare("SELECT COUNT(*) AS count FROM transitions WHERE to_state='followup_started'").get().count;
+  assert.equal(startFollowup(database, SCOPE, ARTICLE,
+    "2027-04-29T12:00:00.000Z", "2027-05-01T12:00:00.000Z").result, "replay");
+  assert.equal(database.prepare("SELECT COUNT(*) AS count FROM transitions WHERE to_state='followup_started'").get().count,
+    transitions);
   assert.throws(() => dispatchAssignment(database, SCOPE, ARTICLE, `AP-${ARTICLE}`, "delivery-uncertain",
     "2027-03-31T12:01:00.000Z", "accept-lost-response"), /not dispatchable/);
   assert.equal(database.prepare("SELECT COUNT(*) AS count FROM destination_effects").get().count, 1);
