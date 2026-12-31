@@ -105,7 +105,7 @@ export function ProposalCase({ ctx, review, itemId }: Props & { itemId: string }
             {item.cutoff ? <><MkKicker>Evidence through</MkKicker><p><time dateTime={item.cutoff}>{day(item.cutoff)}</time></p></> : null}
             {questions.length ? (
               <div className="mk-question-list">
-                {questions.map((row) => <MarketingQuestion key={row.id} ctx={ctx} row={row} detail />)}
+                {questions.map((row) => <MarketingQuestion key={row.id} ctx={ctx} row={row} detail={item} />)}
               </div>
             ) : waiting || action ? (
               <>

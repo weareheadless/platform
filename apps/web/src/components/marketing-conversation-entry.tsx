@@ -43,36 +43,60 @@ export function ownerQuestions(ctx: MarketingContext, review: Review | null) {
     const delivered = sent.find((message) => q.revision === message.question_revision &&
       q.fact === message.question_fact_id && q.baseRevision === message.question_base_revision &&
       (q.question === message.id || (message.site_id === ctx.siteId && q.question === message.body)));
-    if (delivered) {
-      rows.set(delivered.id, { id: delivered.id, text: delivered.body, sent: delivered, requests });
-      continue;
-    }
     // Earlier review records use `question` as a message ID, not owner-facing wording.
-    if (!requests.some(({ item }) => item.cycle?.startsWith("assessment:"))) continue;
-    const question = questionRef(review, q);
-    const actionable = review.status === "reviewed" && ctx.questions !== null && ctx.responses !== null && q.requests.every((request) =>
+    const assessment = requests.some(({ item }) => item.cycle?.startsWith("assessment:"));
+    const question = assessment ? questionRef(review, q) : undefined;
+    if (!delivered && !question) continue;
+    const actionable = Boolean(question) && review.status === "reviewed" && ctx.questions !== null && ctx.responses !== null && q.requests.every((request) =>
       requests.some(({ item }) => item.id === request.opportunity && item.revision === request.opportunityRevision &&
         item.planRevision === review.planRevision && item.status !== "stale"));
-    rows.set(question.id, { id: question.id, text: question.text, question, requests, actionable: actionable && !rows.has(question.id) });
+    if (delivered) {
+      rows.set(delivered.id, { id: delivered.id, text: delivered.body, sent: delivered, question, requests,
+        actionable: actionable && !rows.get(delivered.id)?.question });
+    } else if (question) {
+      rows.set(question.id, { id: question.id, text: question.text, question, requests, actionable: actionable && !rows.has(question.id) });
+    }
   }
   return [...rows.values()];
 }
 
-export function needsOwner(ctx: MarketingContext, row: OwnerQuestion): boolean {
-  return ctx.owner && (Boolean(row.sent) || (Boolean(row.actionable) && !ctx.responses?.[row.id]));
+function responseFor(ctx: MarketingContext, row: OwnerQuestion) {
+  return row.question ? ctx.responses?.[row.question.id] : undefined;
 }
 
-export function MarketingQuestion({ ctx, row, detail = false }: {
-  ctx: MarketingContext; row: OwnerQuestion; detail?: boolean;
+function followUpFor(response: ReturnType<typeof responseFor>) {
+  // A failed discussion keeps the prior question open. An answer or deferral
+  // already cleared it in readQuestionResponses, even if delivery failed.
+  return response?.state === "answered" || response?.state === "failed" ? response.followUp : undefined;
+}
+
+export function needsOwner(ctx: MarketingContext, row: OwnerQuestion): boolean {
+  const response = responseFor(ctx, row);
+  if (!ctx.owner) return false;
+  if (response) return Boolean(row.actionable && followUpFor(response));
+  return Boolean(row.question ? row.actionable : row.sent);
+}
+
+export function MarketingQuestion({ ctx, row, detail }: {
+  ctx: MarketingContext; row: OwnerQuestion; detail?: ReviewItem;
 }) {
   const { question, sent } = row;
-  const response = question && ctx.responses?.[row.id];
+  const response = responseFor(ctx, row);
+  const followUp = followUpFor(response);
+  const actionQuestion = question && { ...question, previousTurnId: response?.latestTurnId, followUp: response?.followUp };
+  const advice = detail && response?.reconsideration?.find((entry) =>
+    entry.opportunity === detail.id && entry.revision === detail.revision);
+  const unavailable = ctx.responses === null ? "Couldn’t check for an earlier response. Reopen this workspace before replying."
+    : ctx.questions === null ? "Couldn’t check whether this question reached your conversation" : null;
+  const nextOwner = ctx.owner ? "you" : "the designated marketing owner";
+  const offerActions = row.actionable && (!response || followUp);
+  const canReplyToSent = ctx.owner && !response && (!question || row.actionable);
   const recorded = { answer: "Answer recorded", defer: "You’ll check", discuss: "In discussion" } as const;
   const recordDetail = { answer: "Review conversation", defer: "Return to question", discuss: "Review conversation" } as const;
   const replyProgress = {
     queued: "Waiting for a reply from the Marketing Director.",
     working: "The Marketing Director is reviewing this message.",
-    failed: ctx.owner ? "No reply was received. Open the conversation to follow up." : "No reply was received.",
+    failed: ctx.owner && row.actionable ? "No reply was received. Open the conversation to follow up." : "No reply was received.",
     answered: "The Marketing Director replied in the conversation.",
   };
   return (
@@ -91,37 +115,44 @@ export function MarketingQuestion({ ctx, row, detail = false }: {
       {sent ? (
         <>
           <p className="mk-meta">
-            {sent.site_id ? "Website question" : "Whole-business question"} · Next: {ctx.owner ? "you" : "the designated marketing owner"}
+            {sent.site_id ? "Website question" : "Whole-business question"}
+            {!response && (!question || row.actionable) ? ` · Next: ${nextOwner}` : null}
           </p>
+          {unavailable && question && !response ? <p className="mk-meta">{unavailable}</p> : null}
           <Link className="mk-link" href={marketingQuestionHref(ctx.customerId, ctx.siteId, sent.id)}>
-            {ctx.owner ? "Open question to reply" : "View question"}
+            {canReplyToSent ? "Open question to reply" : "View question"}
           </Link>
         </>
-      ) : question ? (
+      ) : null}
+      {actionQuestion && (!sent || response) ? (
         <>
-          <p className="mk-meta">
-            {response ? recorded[response.intent]
-              : ctx.responses === null ? "Couldn’t check for an earlier response. Reopen this workspace before replying."
-              : ctx.questions === null ? "Couldn’t check whether this question reached your conversation"
-              : "From the read-only assessment · no question sent"}
-          </p>
+          <p className="mk-meta">{response ? recorded[response.intent] : unavailable ?? "From the read-only assessment · no question sent"}</p>
           {response ? <p className="mk-meta">{replyProgress[response.state]} The assessment hasn’t changed here.</p> : null}
-          {response?.intent === "defer" || (!response && row.actionable) ? (
-            <p className="mk-meta">Next: {ctx.owner ? "you" : "the designated marketing owner"}</p>
-          ) : !response && ctx.questions !== null && ctx.responses !== null ? <p className="mk-meta">Next: Marketing review. No reply is due from you.</p> : null}
-          {ctx.owner && (row.actionable || response) ? (
+          {followUp ? <p className="mk-question-text"><strong>Marketing Director’s follow-up:</strong> {followUp}</p> : null}
+          {advice ? (
+            <>
+              <p className="mk-meta"><strong>Unapproved advice from the Marketing Director</strong> · The original assessment is unchanged.</p>
+              <p className="mk-question-text">{advice.advice}</p>
+            </>
+          ) : null}
+          {response && unavailable ? <p className="mk-meta">{unavailable}</p> : null}
+          {row.actionable && (offerActions || response?.intent === "defer") ? (
+            <p className="mk-meta">Next: {nextOwner}</p>
+          ) : !response && !unavailable ? <p className="mk-meta">Next: Marketing review. No reply is due from you.</p> : null}
+          {ctx.owner && row.actionable ? (
             <div className="mk-actions">
               {response ? (
-                <SpecialistButton className="mk-cta mk-cta-quiet" siteId={ctx.siteId} role="marketing" question={question}>
+                <SpecialistButton className="mk-cta mk-cta-quiet" siteId={ctx.siteId} role="marketing" question={actionQuestion}>
                   {recordDetail[response.intent]}
                 </SpecialistButton>
-              ) : (
+              ) : null}
+              {offerActions ? (
                 <>
-                  <SpecialistButton className="mk-cta" siteId={ctx.siteId} role="marketing" question={question} intent="answer">Answer</SpecialistButton>
-                  <SpecialistButton className="mk-cta mk-cta-quiet" siteId={ctx.siteId} role="marketing" question={question} intent="discuss">Discuss</SpecialistButton>
-                  <SpecialistButton className="mk-cta mk-cta-quiet" siteId={ctx.siteId} role="marketing" question={question} intent="defer">Defer</SpecialistButton>
+                  <SpecialistButton className="mk-cta" siteId={ctx.siteId} role="marketing" question={actionQuestion} intent="answer">Answer</SpecialistButton>
+                  <SpecialistButton className="mk-cta mk-cta-quiet" siteId={ctx.siteId} role="marketing" question={actionQuestion} intent="discuss">Discuss</SpecialistButton>
+                  <SpecialistButton className="mk-cta mk-cta-quiet" siteId={ctx.siteId} role="marketing" question={actionQuestion} intent="defer">Defer</SpecialistButton>
                 </>
-              )}
+              ) : null}
             </div>
           ) : null}
         </>

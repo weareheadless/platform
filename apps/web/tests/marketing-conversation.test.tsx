@@ -67,7 +67,11 @@ beforeEach(() => {
   insert.run(question.control.site, other, "Different business", "https://other.invalid");
 });
 
-afterEach(() => fixture.sqlite.close());
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+  fixture.sqlite.close();
+});
 
 function recordedQuestion() {
   const { initial } = question;
@@ -202,10 +206,9 @@ describe("signed-in business marketing conversation", () => {
     }
   }
 
-  it("reads the same assessment question and recorded answer on Marketing and Today", async () => {
+  function mockAssessment(text = "Can you staff an extra workshop?") {
     provision();
     const scope = { business, project: "native", site: "native-site" };
-    const text = "Can you staff an extra workshop?";
     const review = priorities.parse({
       status: "reviewed", planRevision: 0, items: [{
         id: "workshop", revision: 3, planRevision: 0, status: "hold", cycle: "assessment:2026-12-31",
@@ -219,11 +222,130 @@ describe("signed-in business marketing conversation", () => {
     });
     const path = `/api/internal/platform/projects/platform%3A${business}/strategy`;
     const query = `?siteId=platform%3A${business}%3A${site}`;
-    vi.stubGlobal("fetch", vi.fn<typeof fetch>(async (url) => {
+    const fetchStub = vi.fn<typeof fetch>(async (url) => {
       if (url === `https://peer.invalid${path}/scope${query}`) return Response.json(scope);
       if (url === `https://peer.invalid${path}${query}`) return Response.json({ ...review, scope });
       throw Error("Fixture route not found");
+    });
+    vi.stubGlobal("fetch", fetchStub);
+    return { review, text, fetchStub };
+  }
+
+  const conversation = async (siteId = site) => renderToStaticMarkup(await MarketingConversationPage(pageProps(siteId)));
+  const proactive = (html: string) => html.match(/<section[^>]*aria-label="Marketing questions"[^>]*>.*?<\/section>/s)?.[0] ?? "";
+  const responseQuery = (sql: string) => sql.includes("follow_up") && sql.includes("topic IS NOT NULL");
+
+  it("offers an unsent assessment question before the ledger, without recording or sending anything", async () => {
+    const { review, text } = mockAssessment();
+    const changes = fixture.sqlite.prepare("SELECT total_changes() AS total");
+    const before = changes.get();
+    const html = await conversation();
+    const section = proactive(html);
+    expect(section).toContain(text);
+    expect(section).toContain("The workshop requires another person.");
+    expect(section).toContain("no question sent");
+    for (const action of ["Answer", "Discuss", "Defer"]) expect(section).toContain(`>${action}</button>`);
+    expect(html.indexOf(section)).toBeLessThan(html.indexOf("No messages yet."));
+    expect(changes.get()).toEqual(before);
+    expect(proactive(await conversation(sibling))).toBe("");
+    review.items[0]!.revision++;
+    expect(proactive(await conversation())).toBe("");
+  });
+
+  it("skips the assessment and earlier responses for a nonowner or when no ready site is selected", async () => {
+    const { fetchStub, text } = mockAssessment();
+    const prepare = vi.spyOn(fixture.database, "prepare");
+    signIn("reader", org, "org:member");
+    const reader = await conversation();
+    expect(reader).not.toContain(text);
+    expect(reader).toContain("Only the business’s designated marketing owner");
+
+    signIn();
+    fixture.sqlite.prepare("DELETE FROM sites WHERE customer_id = ?").run(business);
+    const noSite = renderToStaticMarkup(await MarketingConversationPage({
+      params: Promise.resolve({ customerId: business }), searchParams: Promise.resolve({}),
     }));
+    expect(noSite).toContain("A ready website is needed");
+    expect(proactive(noSite)).toBe("");
+    expect(fetchStub).not.toHaveBeenCalled();
+    expect(prepare.mock.calls.some(([sql]) => responseQuery(sql))).toBe(false);
+  });
+
+  it("withholds proactive questions when the assessment or response check is unavailable", async () => {
+    const { review } = mockAssessment();
+    review.status = "failed";
+    const assessmentUnavailable = await conversation();
+    expect(assessmentUnavailable).toContain("A current Marketing assessment is unavailable.");
+    expect(proactive(assessmentUnavailable)).toBe("");
+
+    review.status = "reviewed";
+    const originalPrepare = fixture.database.prepare.bind(fixture.database);
+    vi.spyOn(fixture.database, "prepare").mockImplementation(sql => {
+      if (responseQuery(sql)) throw Error("Response read failed");
+      return originalPrepare(sql);
+    });
+    const responsesUnavailable = await conversation();
+    expect(responsesUnavailable).toContain("Earlier responses couldn’t be checked.");
+    expect(responsesUnavailable).toContain("No messages yet.");
+    expect(proactive(responsesUnavailable)).toBe("");
+  });
+
+  it("leaves a team question already sent for the same revision in the ledger", async () => {
+    const { review } = mockAssessment(questionId);
+    const { initial } = question;
+    review.questions[0]!.fact = initial.fact.id;
+    review.questions[0]!.revision = initial.question.revision;
+    review.questions[0]!.baseRevision = initial.question.baseRevision;
+    review.items[0]!.dependsOn = [initial.fact.id];
+    recordedQuestion();
+    const html = await conversation();
+    expect(html).toContain(`id="question-${questionId}"`);
+    expect(html).toContain("Record reply");
+    expect(proactive(html)).toBe("");
+  });
+
+  it("keeps a deferral and an answered question out of the proactive section unless the latest reply asks a follow-up", async () => {
+    const { review, text } = mockAssessment();
+    const ref = questionRef(review, review.questions[0]!);
+    const insert = fixture.sqlite.prepare(`INSERT INTO specialist_turns
+      (id,customer_id,site_id,actor,role,designation,organization,topic,question,intent,days,body,created,state,attempt,expires)
+      VALUES (?,?,?,?,'marketing','grant-business',?,?,?,?,28,?,?,'queued','attempt',0)`);
+    const finish = fixture.sqlite.prepare(`UPDATE specialist_turns SET state='answered', answer=?, follow_up=?, finished=? WHERE id=?`);
+    function respond(id: string, intent: "defer" | "answer" | "discuss", body: string, followUp: string | null = null) {
+      insert.run(id, business, site, owner, org, ref.id, text, intent, body, question.events.E1.at);
+      finish.run("Director reviewed the message.", followUp, question.events.E1.at, id);
+    }
+
+    respond("defer", "defer", "I need to check with the team.");
+    const deferred = await conversation();
+    expect(deferred).toContain("Owner needs to check");
+    expect(proactive(deferred)).toBe("");
+
+    const followUp = "Which day would work for the team?";
+    respond("answer", "answer", "We can add one workshop.", followUp);
+    const followedUp = await conversation();
+    const section = proactive(followedUp);
+    expect(section).toContain("Marketing Director’s follow-up:");
+    expect(section).toContain(followUp);
+    expect(section).toContain(">Answer</button>");
+    expect(followedUp.indexOf(section)).toBeLessThan(followedUp.indexOf('aria-label="Conversation messages"'));
+
+    insert.run("expired", business, site, owner, org, ref.id, text, "discuss", "What about Friday?", question.events.E1.at);
+    const stillOpen = proactive(await conversation());
+    expect(stillOpen).toContain(followUp);
+    expect(stillOpen).toContain("No reply was received.");
+    expect(stillOpen).toContain(">Answer</button>");
+    fixture.sqlite.prepare("UPDATE specialist_turns SET state='failed' WHERE id='expired'").run();
+    respond("discuss", "discuss", "The weekend works.");
+    fixture.sqlite.prepare("UPDATE specialist_turns SET previous_turn_id='expired', addressed_follow_up=? WHERE id='discuss'").run(followUp);
+    const settled = await conversation();
+    expect(proactive(settled)).toBe("");
+    expect(settled).toContain(`Reply to follow-up: ${followUp}`);
+    expect(settled).toContain(followUp); // The previous reply is still in the chronological ledger.
+  });
+
+  it("reads the same assessment question and recorded answer on Marketing and Today", async () => {
+    const { review, text } = mockAssessment();
     const today = async (siteId = site) => renderToStaticMarkup(await Today({
       params: Promise.resolve({ customerId: business, siteId }), searchParams: Promise.resolve({}),
     }));

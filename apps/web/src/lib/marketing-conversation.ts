@@ -21,6 +21,7 @@ export type MarketingMessage = {
   recorded_at: string;
   intent?: "defer" | "answer" | "discuss" | null;
   assessment_question?: string | null;
+  addressed_follow_up?: string | null;
   progress?: "failed" | "working" | "queued" | "answered" | null;
   origin?: string | null;
   website_request?: number;
@@ -56,7 +57,8 @@ export async function readMarketingQuestions(database: D1Database, customerId: s
 
 export async function readMarketingConversation(database: D1Database, customerId: string, siteId: string | null) {
   const [messages, facts, questions, savedSources] = await Promise.all([
-    database.prepare(`SELECT m.*, s.name AS site_name, t.intent, t.question AS assessment_question, src.role AS origin,
+    database.prepare(`SELECT m.*, s.name AS site_name, t.intent, t.question AS assessment_question,
+        t.addressed_follow_up, src.role AS origin,
         CASE WHEN t.expires<=? AND t.state IN ('queued','working') THEN 'failed' ELSE t.state END AS progress,
         EXISTS (SELECT 1 FROM chat_messages w WHERE w.specialist_source=t.id AND w.site_id=t.site_id
           AND w.author=t.actor AND w.specialist_dispatch='queued') AS website_request,
