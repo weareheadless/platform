@@ -13,7 +13,7 @@ const status = {
   },
   earlier: {
     label: "Earlier decision",
-    detail: "The plan, business story or context has changed since you made this decision. This is the original record.",
+    detail: "The current plan, Settings story or context no longer matches this decision. This is the original record.",
   },
 };
 

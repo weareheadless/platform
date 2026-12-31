@@ -4,11 +4,10 @@
  */
 import { z } from "zod";
 import type { D1Database } from "./d1";
-import {
-  marketingOwnerAuthority, ownerFenceSql, type MarketingOwnerFence, type MembershipLookup, type RequestIdentity,
-} from "./marketing-owner";
+import type { MarketingOwnerFence, MembershipLookup, RequestIdentity } from "./marketing-owner";
+import { exactPlanGrantSql, planGrantTime, readMarketingPlanOwner, validDecisionTime } from "./marketing-plan-authority";
+import { exactCurrentMarketingStorySql, readMarketingStoryPin } from "./marketing-current-story";
 import { marketingId, marketingRevision, readScopedMarketingStrategy, type MarketingPeer, type MarketingRefs, type MarketingViewer } from "./marketing-strategy";
-import { compareReviewTimes } from "./marketing-time";
 
 if (typeof window !== "undefined") throw new Error("marketing-plan-decision is server-only");
 
@@ -80,27 +79,6 @@ export type StoredMarketingPlanDecision = Receipt & {
   commandJson: string; actorId: string; customerId: string; siteId: string; retryId: string; project: string; site: string;
 };
 
-/** Both ledger timestamps are UTC instants, including any sub-millisecond precision. */
-export function validDecisionTime(value: unknown, earliest?: string): value is string {
-  return typeof value === "string" && z.string().datetime().safeParse(value).success
-    && compareReviewTimes(value, new Date().toISOString()) <= 0
-    && (earliest === undefined || compareReviewTimes(value, earliest) >= 0);
-}
-
-/** Pin the local grant before the first live membership lookup. Recheck it in the final SQL. */
-export async function planGrantTime(db: D1Database, customerId: string, request: RequestIdentity, designationId: string) {
-  const grant = await db.prepare(`SELECT designated_at AS at FROM marketing_owner_designations
-    WHERE customer_id = ?1 AND user_id = ?2 AND organization_id = ?3 AND id = ?4
-      AND revoked_at IS NULL AND replaced_by IS NULL`)
-    .bind(customerId, request.userId, request.orgId, designationId).first<{ at: string }>();
-  return grant && validDecisionTime(grant.at) ? grant.at : null;
-}
-
-export function unchangedPlanGrant(designation: string, at: string) {
-  return `EXISTS (SELECT 1 FROM marketing_owner_designations
-    WHERE id = ${designation} AND designated_at = ${at} AND replaced_by IS NULL)`;
-}
-
 /** Unwrap only a well-formed decision that agrees with its persisted identity and revision. */
 export function parseStoredMarketingPlanDecision(row: StoredMarketingPlanDecision) {
   let raw: unknown;
@@ -129,14 +107,12 @@ export type MarketingPlanDecisionResult =
 const sameOwner = (a: MarketingOwnerFence, b: MarketingOwnerFence) =>
   a.actorId === b.actorId && a.organizationId === b.organizationId && a.designationId === b.designationId;
 const READY_SITE = "EXISTS (SELECT 1 FROM sites WHERE id = ?3 AND customer_id = ?2 AND status = 'ready')";
-const OWNER = ownerFenceSql({ designation: "?5", customer: "?2", actor: "?4", organization: "?6" });
+const OWNER = { designation: "?5", customer: "?2", site: "?3", actor: "?4", organization: "?6" };
 
 const INSERT = `INSERT INTO marketing_decisions
     (id, customer_id, site_id, retry_id, actor_id, command_json, native_project, native_site, plan_revision, created_at)
   SELECT ?1, ?2, ?3, ?7, ?4, ?8, ?9, ?10, ?11 + 1, ?12
-  WHERE ${READY_SITE} AND ${OWNER} AND ${unchangedPlanGrant("?5", "?15")}
-    AND EXISTS (SELECT 1 FROM marketing_plans
-      WHERE customer_id = ?2 AND plan_revision = ?11 AND context_revision = ?13 AND story_revision = ?14)
+  WHERE ${exactCurrentMarketingStorySql({ ...OWNER, designatedAt: "?13" }, "?14")}
     AND EXISTS (SELECT 1 FROM tenant_provisioning WHERE customer_id = ?2 AND step = 'crawlseo_project' AND state = 'done')
     AND EXISTS (SELECT 1 FROM tenant_provisioning WHERE customer_id = ?2 AND step = 'crawlseo_site:' || ?3 AND state = 'done')
   ON CONFLICT DO NOTHING`;
@@ -172,15 +148,14 @@ export async function recordMarketingPlanDecision(
   const commandJson = JSON.stringify(command);
 
   const currentOwner = async () => {
-    if (viewer.actorId !== actorId || !await viewer.canAccess(customerId) || !await viewer.canDecide(customerId)) return null;
-    const owner = await marketingOwnerAuthority(database, customerId, request, membership);
-    return viewer.actorId === actorId && owner?.designationId === designationId ? owner : null;
+    const owner = await readMarketingPlanOwner(database, viewer, request, customerId, membership);
+    return owner?.designationId === designationId ? owner : null;
   };
   // The same local owner and site fence applies to historical receipts, without live peer authority.
   const readExisting = (owner: MarketingOwnerFence, at: string) => database.prepare(
     `SELECT ${marketingPlanDecisionColumns}
-     FROM marketing_decisions WHERE customer_id = ?2 AND retry_id = ?1 AND ${READY_SITE} AND ${OWNER}
-       AND ${unchangedPlanGrant("?5", "?7")}`,
+     FROM marketing_decisions WHERE customer_id = ?2 AND retry_id = ?1 AND ${READY_SITE}
+       AND ${exactPlanGrantSql({ ...OWNER, designatedAt: "?7" })}`,
   ).bind(retryId, customerId, siteId, owner.actorId, owner.designationId, owner.organizationId, at).first<StoredMarketingPlanDecision>();
   const replay = (row: StoredMarketingPlanDecision, owner: MarketingOwnerFence, at: string): MarketingPlanDecisionResult => {
     const saved = parseStoredMarketingPlanDecision(row);
@@ -198,20 +173,36 @@ export async function recordMarketingPlanDecision(
     const existing = await readExisting(owner, at);
     if (existing) return replay(existing, owner, at);
     if (!peer) return { state: "unavailable", reason: "owner_review_source_missing" };
+    const target = { customerId, siteId };
+    const story = await readMarketingStoryPin(database, target, owner, at);
+    if (!story) return { state: "unavailable", reason: "current_story_unavailable" };
+    if (story.planRevision !== planRevision || story.contextRevision !== contextRevision || story.storyRevision !== storyRevision) {
+      return { state: "stale", reason: "story_revisions_moved" };
+    }
 
-    const result = await readScopedMarketingStrategy(database, viewer, { customerId, siteId }, {
-      resolve: refs => peer.resolve(refs),
+    let nativeMismatch = false;
+    let authorityMoved = false;
+    let mapped: Awaited<ReturnType<MarketingPeer["resolve"]>>;
+    const result = await readScopedMarketingStrategy(database, viewer, target, {
+      resolve: async refs => (mapped = await peer.resolve({ ...refs })),
       read: async refs => {
-        // Membership and site resolution both yield. Do not disclose the owner or request
-        // a private review if the original local grant moved during either lookup.
-        const current = await database.prepare(`SELECT 1 WHERE ${ownerFenceSql({
-          customer: "?1", actor: "?2", organization: "?3", designation: "?4",
-        })} AND ${unchangedPlanGrant("?4", "?5")}`)
-          .bind(customerId, actorId, owner.organizationId, designationId, at).first();
-        if (!current || viewer.actorId !== actorId) return null;
+        if (mapped?.project !== command.scope.project || mapped.site !== command.scope.site) {
+          nativeMismatch = true;
+          return null;
+        }
+        // Mapping and membership both yield. Check the exact local pin after both.
+        const candidate = await currentOwner();
+        if (!candidate || !sameOwner(candidate, owner)) {
+          authorityMoved = true;
+          return null;
+        }
+        const current = await readMarketingStoryPin(database, target, owner, at, true);
+        if (current?.pin !== story.pin || viewer.actorId !== actorId) return null;
         return peer.readOwnerReview(refs, { ...owner });
       },
     });
+    if (nativeMismatch) return { state: "refused", reason: "native_scope_mismatch" };
+    if (authorityMoved) return { state: "refused", reason: "owner_required" };
     if (!result) return { state: "unavailable", reason: "scoped_review_unavailable" };
     const view = result.view;
     if (view.scope.project !== command.scope.project || view.scope.site !== command.scope.site) {
@@ -240,7 +231,7 @@ export async function recordMarketingPlanDecision(
     }
 
     const receipt = { id: crypto.randomUUID(), planRevision: planRevision + 1, createdAt: new Date().toISOString() };
-    if (!validDecisionTime(receipt.createdAt, at)) return { state: "unavailable", reason: "clock_regressed" };
+    if (!validDecisionTime(receipt.createdAt, story.confirmedAt)) return { state: "unavailable", reason: "clock_regressed" };
     const frozen: z.infer<typeof frozenDecision> = {
       schemaVersion: "marketing-plan-decision/1",
       command: { ...command, item: { ...command.item, expectedContent: selected.proposal }, measure: selected.measure, unit: selected.unit },
@@ -248,7 +239,7 @@ export async function recordMarketingPlanDecision(
     };
     const batch = [
       database.prepare(INSERT).bind(receipt.id, customerId, siteId, actorId, designationId, owner.organizationId,
-        retryId, JSON.stringify(frozen), view.scope.project, view.scope.site, planRevision, receipt.createdAt, contextRevision, storyRevision, at),
+        retryId, JSON.stringify(frozen), view.scope.project, view.scope.site, planRevision, receipt.createdAt, at, story.pin),
       database.prepare(ADVANCE).bind(planRevision, customerId, contextRevision, storyRevision, receipt.id),
     ];
     // The last async check before D1 writes is live membership, even if the review took time.
