@@ -712,6 +712,16 @@ describe("locale delivery", () => {
 });
 
 describe("listing", () => {
+  it("puts actual runs ahead of future schedules in the marketing brief", async () => {
+    const { database } = setup();
+    const ran = await makeJob(database);
+    await claim(database, ran.id);
+    await makeJob(database, { schedule: { kind: "recurring", timezone: "UTC", cron: "0 9 * * *" } });
+    const [latest] = await listContentJobs(database, { customerId: "tenant-a", limit: 1, latestRunsFirst: true });
+    expect(latest?.id).toBe(ran.id);
+    expect(latest?.latestAt).toBeTruthy();
+  });
+
   it("counts the whole filtered set, not one page", async () => {
     const { database } = setup();
     for (let index = 0; index < 3; index += 1) {

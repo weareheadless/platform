@@ -26,6 +26,14 @@ export async function sendMarketingMessage(customerId: string, selectedSite: str
   returnToThread(customerId, selectedSite, result);
 }
 
+export async function saveIdeaNote(customerId: string, siteId: string, retryId: string, title: string, form: FormData) {
+  const body = form.get("body");
+  if (!siteId || form.get("siteId") !== siteId || typeof body !== "string" || !body.trim())
+    returnToThread(customerId, siteId, "invalid");
+  form.set("body", `About “${title}”\n${body.trim()}`);
+  return sendMarketingMessage(customerId, siteId, retryId, null, form);
+}
+
 export async function saveMarketingKnowledge(
   customerId: string, selectedSite: string | null, messageId: string, form: FormData,
 ) {

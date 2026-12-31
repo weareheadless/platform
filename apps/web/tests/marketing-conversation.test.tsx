@@ -17,7 +17,7 @@ vi.mock("next/navigation", async (importOriginal) => ({
 
 import MarketingOverview from "@/app/c/[customerId]/marketing/page";
 import MarketingConversationPage from "@/app/c/[customerId]/marketing/conversation/page";
-import { removeMarketingKnowledge, saveMarketingKnowledge, sendMarketingMessage } from "@/app/c/[customerId]/marketing/conversation/actions";
+import { removeMarketingKnowledge, saveIdeaNote, saveMarketingKnowledge, sendMarketingMessage } from "@/app/c/[customerId]/marketing/conversation/actions";
 import Today from "@/app/c/[customerId]/site/[siteId]/page";
 import { CrawlSeoRefusal } from "@/lib/crawlseo";
 import { marketingFactProjection, projectMarketingFact, type MarketingFactEvent } from "@/lib/marketing-facts";
@@ -82,6 +82,19 @@ function events() {
 }
 
 describe("signed-in business marketing conversation", () => {
+  it("saves an idea note only for the confirmed website and never as an approval or fact", async () => {
+    const note = (siteId: string) => saveIdeaNote(business, site, "note-1", "Weekend hours", form({ siteId, body: "Check staffing" }));
+    await redirected(note(sibling), "invalid");
+    await redirected(note(site), "saved");
+    await redirected(note(site), "saved");
+    signIn("reader", org, "org:member");
+    await redirected(note(site), "refused");
+    expect(fixture.sqlite.prepare("SELECT body, site_id, reply_to FROM marketing_messages").all()).toEqual([
+      { body: "About “Weekend hours”\nCheck staffing", site_id: site, reply_to: null },
+    ]);
+    expect(events()).toEqual([]);
+  });
+
   it("uses both mounted entries to reach the same durable thread and question across websites", async () => {
     const overview = await MarketingOverview(pageProps(site));
     expect(renderToStaticMarkup(overview)).toContain(`/c/${business}/marketing/conversation?siteId=${site}`);
@@ -123,9 +136,95 @@ describe("signed-in business marketing conversation", () => {
     expect(fixture.sqlite.prepare("SELECT COUNT(*) AS total FROM content_jobs").get()).toEqual({ total: 0 });
     expect(fixture.sqlite.prepare("SELECT COUNT(*) AS total FROM marketing_job_intents").get()).toEqual({ total: 0 });
     const updated = renderToStaticMarkup(await MarketingOverview(pageProps(sibling)));
-    expect(updated).toContain("No questions are waiting for you.");
+    expect(updated).not.toContain('id="marketing-inbox"');
     expect(updated).not.toContain(`#question-${questionId}`);
     expect(mocks.clerkClient).not.toHaveBeenCalled();
+  });
+
+  it("does not read the legacy plan board for marketing priorities", async () => {
+    provision();
+    const originalFetch = globalThis.fetch;
+    const fetchStub = vi.fn<typeof fetch>(async () => new Response(JSON.stringify({
+      board: { thisMonth: [{ title: "LEGACY_BOARD_SENTINEL", open: true }] },
+      retiredAt: null,
+    }), { status: 200, headers: { "content-type": "application/json" } }));
+    globalThis.fetch = fetchStub;
+    try {
+      const html = renderToStaticMarkup(await MarketingOverview(pageProps(site)));
+      expect(fetchStub).not.toHaveBeenCalledWith(expect.stringContaining("/plan"), expect.anything());
+      expect(html).not.toContain("LEGACY_BOARD_SENTINEL");
+      expect(fetchStub).toHaveBeenCalledOnce();
+      expect(html).not.toContain("Suggested this month");
+      expect(html).not.toContain("Open SEO workspace");
+      expect(html).toContain(`/c/${business}/marketing/conversation?siteId=${site}`);
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
+  });
+
+  function provision() {
+    mocks.context.mockResolvedValue({ env: { DB: fixture.database, CRAWLSEO_URL: "https://peer.invalid", PLATFORM_INTERNAL_TOKEN: "dashboard" } });
+    for (const step of ["crawlseo_project", `crawlseo_site:${site}`]) {
+      fixture.sqlite.prepare("INSERT INTO tenant_provisioning (customer_id, step, state, attempts, updated_at) VALUES (?, ?, 'done', 1, ?)")
+        .run(business, step, question.events.E1.at);
+    }
+  }
+
+  it("shows the exact site review and only links a delivered, current question", async () => {
+    provision();
+    const scope = { business, project: "native", site: "native-site" };
+    const { initial } = question;
+    const proposal = { title: "Un atelier le samedi", case: "Trois demandes", change: "Le studio ouvrirait samedi.",
+      observation: "Trois appels vendredi", ownerRole: "Confirmer vos disponibilités",
+      measure: "Réservations", uncertainty: "Disponibilité", sources: ["pages:1"] };
+    const item = { id: "idea", revision: 1, status: "conditional", planRevision: 0, objective: "Plus de visites",
+      cutoff: question.events.E1.at, cycle: "review", reasoning: "Capacity", dependsOn: [initial.fact.id], proposal };
+    const period = { start: "2026-10-01T00:00:00Z", end: "2026-10-08T00:00:00Z", value: 0 };
+    const view = { scope: { ...scope }, status: "reviewed", planRevision: 0, items: [item],
+      outcomes: [{ baseline: { data: { metric: "bookings", unit: "appointments", before: period, comparisonLimits: "Holiday week" } },
+        delivery: { data: { verifiedAt: "2026-10-09T00:00:00Z" } }, causalAttribution: "unestablished",
+        observation: { data: { after: { start: "2026-10-10T00:00:00Z", end: "2026-10-17T00:00:00Z", value: null, missingReason: "Diary unavailable" } } } }],
+      questions: [{
+      question: questionId, revision: initial.question.revision, fact: initial.fact.id, baseRevision: initial.fact.revision,
+      status: "open", requests: [{ opportunity: item.id, opportunityRevision: 1 }],
+    }] };
+    const path = `/api/internal/platform/projects/platform%3A${business}/strategy`;
+    const query = `?siteId=platform%3A${business}%3A${site}`;
+    const fetchStub = vi.fn<typeof fetch>(async (url, init) => {
+      if (init?.cache !== "no-store" || new Headers(init.headers).get("authorization") !== "Bearer dashboard") throw Error();
+      if (url === `https://peer.invalid${path}/scope${query}`) return Response.json(scope);
+      if (url === `https://peer.invalid${path}${query}`) return Response.json(view);
+      throw Error();
+    });
+    vi.stubGlobal("fetch", fetchStub);
+    try {
+      const render = async () => renderToStaticMarkup(await MarketingOverview(pageProps(site)));
+      const html = await render();
+      expect(fetchStub).toHaveBeenCalledTimes(3);
+      for (const field of [item.objective, proposal.title, proposal.observation, proposal.ownerRole, proposal.case, proposal.change, proposal.measure, proposal.uncertainty])
+        expect(html).toContain(field);
+      expect(html).not.toContain("#question-");
+      expect(html).toContain("<dd>0</dd>");
+      expect(html).toContain("Diary unavailable");
+      expect(html).toContain("Holiday week");
+      expect(html).toContain("Leave a note on this idea");
+      expect(html).toContain("Team replies aren’t connected yet");
+      expect(html).toContain("No reply is due for this idea");
+      recordedQuestion();
+      const delivered = await render();
+      expect(delivered).toContain(`#question-${questionId}`);
+      expect(delivered).not.toContain("No reply is due for this idea");
+      view.questions[0]!.revision++;
+      expect((await render()).split("<article").at(-1)).not.toContain("#question-");
+      view.status = "failed";
+      expect(await render()).not.toContain(proposal.title);
+      view.status = "reviewed";
+      view.scope.site = "sibling";
+      expect(await render()).not.toContain(proposal.title);
+      expect(renderToStaticMarkup(await MarketingOverview(pageProps(sibling)))).not.toContain(proposal.title);
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 
   it("uses Clerk organization decisions and never infers website scope from navigation", async () => {

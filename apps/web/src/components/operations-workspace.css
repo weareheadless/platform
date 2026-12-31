@@ -100,8 +100,16 @@
 .ops-filter-tabs span { font: .875rem var(--mono,ui-monospace,monospace); opacity:.8; }
 
 .marketing-overview {
+  --brief-ink:#f2f5fa;
+  --brief-dim:#b6c1cf;
+  --brief-line:#364355;
+  --brief-accent:#9de0dc;
+  --brief-panel:#182434;
   display: grid;
-  gap: 1.3rem;
+  grid-template-columns:minmax(0,1fr);
+  gap:clamp(1.5rem,4vw,3rem);
+  max-width:1100px;
+  overflow-wrap:anywhere;
 }
 
 .marketing-heading,
@@ -113,11 +121,26 @@
   gap: .75rem 1.5rem;
 }
 
-.marketing-heading h1 { font-size: clamp(2rem, 4vw, 3.25rem); }
-.marketing-overview p { max-width: 66ch; }
-.marketing-heading p,
-.marketing-overview .marketing-scope,
-.marketing-work header p { color: var(--body); }
+.marketing-heading { align-items:center; }
+.marketing-heading h1 { font-size:clamp(1.5rem,3vw,2rem); letter-spacing:-.04em; margin:0; }
+.marketing-overview .marketing-label { margin:0 0 .5rem; font:600 .75rem var(--mono,monospace); letter-spacing:.1em; color:var(--brief-accent); text-transform:uppercase; }
+.marketing-controls { display:flex; align-items:baseline; gap:1rem; flex-wrap:wrap; }
+.marketing-controls summary { padding:.75rem 0; cursor:pointer; }
+.marketing-controls nav { display:grid; border-left:2px solid var(--brief-line); }
+.marketing-controls nav a { padding:.75rem; }
+.marketing-controls [aria-current], .marketing-work a, .marketing-library a, #marketing-inbox a { color:var(--brief-accent); text-underline-offset:.25em; }
+.marketing-work h2 { margin:0; font-size:clamp(1.35rem,3vw,1.8rem); letter-spacing:-.03em; }
+.marketing-work p, #marketing-inbox p { max-width:64ch; line-height:1.6; color:var(--brief-dim); }
+.marketing-library { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,16rem),1fr)); gap:1.5rem; }
+.marketing-library a { border-top:1px solid var(--brief-line); padding:1.25rem 0; text-decoration:none; font-weight:650; }
+.marketing-library a:hover { border-color:var(--brief-accent); }
+.marketing-library span { display:block; color:var(--brief-dim); font-weight:400; margin-top:.6rem; line-height:1.5; }
+.marketing-measure dl { display:flex; gap:2rem; flex-wrap:wrap; }
+.marketing-measure dd { margin:.5rem 0; font-size:1.5rem; color:var(--brief-ink); }
+.marketing-note form, .marketing-note label { display:grid; gap:.75rem; min-width:0; }
+.marketing-note form { padding:1rem 0; max-width:46rem; }
+.marketing-note :is(select,textarea) { width:100%; min-width:0; padding:.75rem; background:#101722; color:var(--brief-ink); border:1px solid var(--brief-line); border-radius:.5rem; font:inherit; }
+.marketing-note button { justify-self:start; cursor:pointer; border:0; }
 
 .marketing-action {
   display: inline-flex;
@@ -131,19 +154,6 @@
   text-decoration: none;
 }
 
-.marketing-priority {
-  display: grid;
-  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
-  gap: clamp(1.25rem, 5vw, 3rem);
-  padding: clamp(1rem, 3vw, 2rem);
-  border: 1px solid var(--ops-line);
-  border-radius: 1rem;
-  overflow-wrap: anywhere;
-}
-
-.marketing-priority h3 { font-size: clamp(1.25rem, 3vw, 1.85rem); }
-.marketing-priority aside { border-inline-start: 1px solid var(--ops-line); padding-inline-start: 1.25rem; }
-.marketing-priority aside h2 { font-size: 1rem; }
 .marketing-work { border-top: 1px solid var(--ops-line); padding-top: 1.25rem; }
 .marketing-work ul { list-style: none; margin: 1rem 0 0; padding: 0; }
 .marketing-work li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .4rem 1rem; padding: .6rem 0; border-top: 1px solid var(--ops-line); }
@@ -151,10 +161,6 @@
 .marketing-overview a:focus-visible,
 .workspace-sections a:focus-visible { outline: 2px solid #d9f1f6; outline-offset: 3px; }
 
-@media (max-width: 760px) {
-  .marketing-priority { grid-template-columns: minmax(0, 1fr); }
-  .marketing-priority aside { border-inline-start: 0; padding-inline-start: 0; border-top: 1px solid var(--ops-line); padding-top: 1rem; }
-}
 .ops-actions { padding-top:5px; }
 .ops-mobile-list { display:none; }
 @media (max-width:700px) {

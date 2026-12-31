@@ -10,6 +10,10 @@ vi.mock("next/navigation", () => ({
 }));
 
 describe("owner Marketing navigation", () => {
+  it("leaves the briefing free of duplicate workspace tabs", () => {
+    route.path = "/c/studio/marketing";
+    expect(renderToStaticMarkup(<WorkspaceSections customerId="studio" />)).toBe("");
+  });
   it("puts Marketing in the main rail and keeps operator Activity out of the owner rail", () => {
     route.path = "/c/studio/site/site-a";
     const rail = renderToStaticMarkup(<SectionNav fallbackCustomer="studio" operator={false} />);
