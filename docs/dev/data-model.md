@@ -58,6 +58,7 @@ that touches it. Do not edit it by hand: `npm run docs:extract` rewrites it and
 | `marketing_observations` | 3 | [`0089_marketing_plan.sql`](../../migrations/0089_marketing_plan.sql) |
 | `marketing_owner_designations` | 10 | [`0092_marketing_owner.sql`](../../migrations/0092_marketing_owner.sql) |
 | `marketing_plans` | 4 | [`0089_marketing_plan.sql`](../../migrations/0089_marketing_plan.sql) |
+| `marketing_story_provenance` | 14 | [`0097_marketing_story_provenance.sql`](../../migrations/0097_marketing_story_provenance.sql) |
 | `media_analysis` | 12 | [`0064_media_analysis.sql`](../../migrations/0064_media_analysis.sql) |
 | `model_usage` | 8 | [`0005_webmaster.sql`](../../migrations/0005_webmaster.sql) |
 | `newsletter_actions` | 23 | [`0080_newsletter_owner_actions.sql`](../../migrations/0080_newsletter_owner_actions.sql) |
