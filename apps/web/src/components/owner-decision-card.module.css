@@ -1,0 +1,70 @@
+.record {
+  min-inline-size: 0;
+  padding: clamp(1rem, 3vw, 1.6rem);
+  background: var(--surface, #151b27);
+  color: var(--ink, #f2f4f9);
+  border: 1px solid var(--line-2, #3a485e);
+  border-radius: var(--radius, 14px);
+  font-size: 1rem;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+
+.record :where(p, dl, dd, h2, h3) {
+  margin: 0;
+}
+
+.record .heading {
+  margin-block-end: 0.6rem;
+  color: inherit;
+  font-size: 1.1rem;
+  font-weight: 650;
+}
+
+.status {
+  padding-inline-start: 0.85rem;
+  border-inline-start: 3px solid var(--accent, #6ee7f2);
+}
+
+.record .permission {
+  margin-block: 0.75rem 1.25rem;
+}
+
+.record .proposalHeading {
+  color: inherit;
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
+.record .title {
+  margin-block: 0.25rem 0.9rem;
+  max-inline-size: 54ch;
+  font-size: clamp(1.2rem, 2.5vw, 1.55rem);
+  font-weight: 600;
+  white-space: pre-wrap;
+}
+
+.details {
+  display: grid;
+  gap: 0.85rem;
+  max-inline-size: 68ch;
+}
+
+.details dt,
+.metadata dt {
+  font-size: 0.875rem;
+  font-weight: 650;
+}
+
+.details dd {
+  white-space: pre-wrap;
+}
+
+.record .metadata {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.65rem 2rem;
+  margin-block-start: 1.25rem;
+  padding-block-start: 0.75rem;
+  border-block-start: 1px solid var(--line-2, #3a485e);
+}
