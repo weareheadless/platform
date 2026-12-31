@@ -1,9 +1,11 @@
 import { z } from "zod";
 import type { D1Database } from "./d1";
 import { marketingFactKind, recordMarketingFact, type MarketingFactKind } from "./marketing-facts";
+import { ownerFenceHolds, ownerFenceSql, type MarketingOwnerFence } from "./marketing-owner";
 import { marketingId, marketingRevision } from "./marketing-strategy";
 
-type Owner = { actorId: string; organizationId: string };
+/** The exact designation a command was authorised by; every owner write is fenced on it. */
+type Owner = MarketingOwnerFence;
 
 export type MarketingMessage = {
   id: string;
@@ -76,13 +78,16 @@ export async function postMarketingMessage(database: D1Database, customerId: str
   const row = await database.prepare(`INSERT INTO marketing_messages
       (customer_id, id, author, actor_id, site_id, body, reply_to, recorded_at)
     SELECT ?1, ?2, 'owner', ?3, ?4, ?5, ?6, ?7
-    WHERE EXISTS (SELECT 1 FROM bindings WHERE customer_id = ?1 AND system = 'clerk_org' AND value = ?8)
+    WHERE ${ownerFenceSql({ designation: "?9", customer: "?1", actor: "?3", organization: "?8" })}
       AND (?4 IS NULL OR EXISTS (SELECT 1 FROM sites WHERE customer_id = ?1 AND id = ?4 AND status = 'ready'))
       AND (?6 IS NULL OR EXISTS (SELECT 1 FROM marketing_messages WHERE customer_id = ?1 AND id = ?6
         AND site_id IS ?4 AND author = 'team'))
     ON CONFLICT (customer_id, id) DO NOTHING RETURNING id`)
-    .bind(customerId, retryId, owner.actorId, siteId, body, replyTo, new Date().toISOString(), owner.organizationId).first();
+    .bind(customerId, retryId, owner.actorId, siteId, body, replyTo, new Date().toISOString(), owner.organizationId,
+      owner.designationId).first();
   if (row) return "saved";
+  // A replay answers only to a grant that still holds; a revoked or rebound owner is refused.
+  if (!await ownerFenceHolds(database, customerId, owner)) return "refused";
   const existing = await database.prepare(`SELECT m.* FROM marketing_messages m JOIN bindings b ON b.customer_id = m.customer_id
     WHERE m.customer_id = ? AND m.id = ? AND b.system = 'clerk_org' AND b.value = ?`)
     .bind(customerId, retryId, owner.organizationId).first<MarketingMessage>();
@@ -96,6 +101,7 @@ export async function confirmMarketingMessage(
 ) {
   const kind = marketingFactKind.safeParse(rawKind);
   if (!kind.success || !marketingId.safeParse(messageId).success) return "invalid";
+  if (!await ownerFenceHolds(database, customerId, owner)) return "refused";
   const message = await database.prepare(`SELECT m.*, q.question_revision AS target_revision,
       q.question_fact_id AS target_fact, q.question_base_revision AS target_base
     FROM marketing_messages m LEFT JOIN marketing_messages q ON q.customer_id = m.customer_id AND q.id = m.reply_to
@@ -110,7 +116,7 @@ export async function confirmMarketingMessage(
     customerId, siteId: message.site_id, retryId: `confirm-${messageId}`, factId: message.target_fact ?? `message-${messageId}`,
     question, baseRevision: message.target_base ?? 0, at: new Date().toISOString(),
     value: message.body, sourceId: messageId, kind: kind.data,
-  }, owner.organizationId);
+  }, owner);
 }
 
 export async function withdrawMarketingFact(
@@ -121,12 +127,11 @@ export async function withdrawMarketingFact(
   if (!marketingRevision.safeParse(input.baseRevision).success || input.baseRevision === 0) return "invalid";
   return recordMarketingFact(database, boundViewer(database, customerId, owner), {
     ...input, customerId, at: new Date().toISOString(), question: null, value: null,
-  }, owner.organizationId);
+  }, owner);
 }
 
+/** The owner as a fact-ledger viewer: decides only while its exact grant holds (rechecked at write). */
 function boundViewer(database: D1Database, customerId: string, owner: Owner) {
-  const bound = async (requested: string) => requested === customerId && Boolean(await database.prepare(
-    "SELECT 1 FROM bindings WHERE customer_id = ? AND system = 'clerk_org' AND value = ?",
-  ).bind(customerId, owner.organizationId).first());
+  const bound = async (requested: string) => requested === customerId && ownerFenceHolds(database, customerId, owner);
   return { actorId: owner.actorId, canAccess: bound, canDecide: bound };
 }

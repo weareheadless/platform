@@ -8,10 +8,12 @@
  * projection of it. Nothing is re-asked in a conversation.
  */
 import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
 
-import { requireAccess } from "@/lib/auth";
+import { readCustomerIdentity, requireAccess } from "@/lib/auth";
 import { syncProfile } from "@/lib/context-sync";
 import { db } from "@/lib/db";
+import { designateMarketingOwner, revokeMarketingOwner } from "@/lib/marketing-owner";
 import { BRANDSCRIPT_LIMITS, cleanBrandscript, createProfile, readProfile, saveProfile, type Brandscript } from "@/lib/profile";
 
 const lines = (formData: FormData, name: string): string[] =>
@@ -112,4 +114,32 @@ export async function saveBrandscriptAction(customerId: string, formData: FormDa
   const saved = await saveProfile(database, current.id, { brandscript });
   if (saved) await syncProfile(database, customerId, saved);
   revalidatePath(`/c/${customerId}/settings`);
+}
+
+function returnToMarketingOwner(customerId: string, result: string): never {
+  revalidatePath(`/c/${encodeURIComponent(customerId)}`, "layout");
+  redirect(`/c/${encodeURIComponent(customerId)}/settings?marketingOwner=${encodeURIComponent(result)}#marketing-owner`);
+}
+
+/**
+ * Designate the business's marketing owner. Only a current admin of the business's organisation,
+ * checked with Clerk now, may do it, and only for a current member; `replaces` is the grant the
+ * form showed, so a stale form cannot overwrite someone else's change.
+ */
+export async function designateMarketingOwnerAction(customerId: string, replaces: string | null, formData: FormData): Promise<void> {
+  await requireAccess(customerId);
+  const identity = await readCustomerIdentity(customerId);
+  if (!identity) returnToMarketingOwner(customerId, "refused");
+  const result = await designateMarketingOwner(await db(), customerId, identity, {
+    userId: text(formData, "userId"), replaces,
+  });
+  returnToMarketingOwner(customerId, result);
+}
+
+/** Revoke the current grant: an organisation admin, or the designated person stepping down. */
+export async function revokeMarketingOwnerAction(customerId: string, designationId: string): Promise<void> {
+  await requireAccess(customerId);
+  const identity = await readCustomerIdentity(customerId);
+  if (!identity) returnToMarketingOwner(customerId, "refused");
+  returnToMarketingOwner(customerId, await revokeMarketingOwner(await db(), customerId, identity, designationId));
 }

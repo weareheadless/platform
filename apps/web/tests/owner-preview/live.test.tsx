@@ -4,7 +4,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { FeedView } from "@/components/feed";
-import { OwnerNav } from "@/components/owner-nav";
+import { SectionNav } from "@/components/section-nav";
 import { TodayNotes } from "@/components/owner-today";
 import type { ContentJobListItem } from "@/lib/content-jobs";
 import type { FeedEntry } from "@/lib/feed";
@@ -29,7 +29,7 @@ vi.mock("@/components/advanced-toggle", () => ({ AdvancedToggle: () => <button>A
 function nav(path: string, query = "", operator = false) {
   route.path = path;
   route.query = query;
-  return renderToStaticMarkup(<OwnerNav customerId="acct" operator={operator} />);
+  return renderToStaticMarkup(<SectionNav fallbackCustomer="acct" operator={operator} />);
 }
 
 function job(over: Partial<ContentJobListItem>): ContentJobListItem {
@@ -46,28 +46,42 @@ function priorities(over: Record<string, unknown>): PrioritiesRead {
 }
 
 describe("live owner navigation", () => {
-  it("shows the six destinations as real routes, carrying the site from a site screen", () => {
-    const html = nav("/c/acct/site/s1/leads");
-    for (const href of ["/c/acct/site/s1", "/c/acct/site/s1/leads", "/c/acct/site/s1/edit", "/c/acct/marketing?siteId=s1", "/c/acct/analytics", "/c/acct/settings"]) {
+  const desktop = (html: string) => html.slice(0, html.indexOf("</nav>"));
+
+  it("puts the six destinations in the top bar as real routes, carrying the site from a site screen", () => {
+    const html = desktop(nav("/c/acct/site/s1/leads"));
+    expect(html).toContain('aria-label="Sections"');
+    for (const href of ["/c/acct/site/s1", "/c/acct/site/s1/leads", "/c/acct/site/s1/edit", "/c/acct/marketing?siteId=s1", "/c/acct/analytics?siteId=s1", "/c/acct/settings?siteId=s1"]) {
       expect(html).toContain(`href="${href}"`);
     }
-    expect(html.match(/class="ow-nav-item"/g)).toHaveLength(6);
+    expect(html.match(/class="rail-link"/g)).toHaveLength(6);
     expect(html).toMatch(/href="\/c\/acct\/site\/s1\/leads"[^>]*aria-current="page"/);
     expect(html).not.toContain("Activity");
   });
 
-  it("opens Today on Marketing's site and marks Marketing for its sub-screens", () => {
-    const html = nav("/c/acct/marketing", "siteId=s2");
+  it("keeps Marketing's site in scope for Today, Leads and Website, and marks Marketing for its sub-screens", () => {
+    const html = desktop(nav("/c/acct/marketing", "siteId=s2"));
     expect(html).toContain('href="/c/acct/feed?siteId=s2"');
+    expect(html).toContain('href="/c/acct/site/s2/leads"');
+    expect(html).toContain('href="/c/acct/site/s2/edit"');
     expect(html).toMatch(/href="\/c\/acct\/marketing\?siteId=s2"[^>]*aria-current="page"/);
-    expect(nav("/c/acct/jobs", "marketingSite=s2")).toMatch(/href="\/c\/acct\/marketing\?siteId=s2"[^>]*aria-current="page"/);
-    expect(nav("/c/acct/feed")).toMatch(/href="\/c\/acct\/feed"[^>]*aria-current="page"/);
+    expect(desktop(nav("/c/acct/jobs", "marketingSite=s2"))).toMatch(/href="\/c\/acct\/marketing\?siteId=s2"[^>]*aria-current="page"/);
+    expect(desktop(nav("/c/acct/feed"))).toMatch(/href="\/c\/acct\/feed"[^>]*aria-current="page"/);
+  });
+
+  it("offers the same links, scope and current marker in the phone menu", () => {
+    const html = nav("/c/acct/marketing", "siteId=s2");
+    const phone = html.slice(html.indexOf('class="mobile-sections"'));
+    expect(phone).toContain('aria-label="Sections. Current: Marketing"');
+    expect(phone).toContain('aria-label="Mobile sections"');
+    expect(phone).toContain('href="/c/acct/feed?siteId=s2"');
+    expect(phone).toMatch(/href="\/c\/acct\/marketing\?siteId=s2"[^>]*aria-current="page"/);
   });
 
   it("adds Activity for the operator only", () => {
-    const html = nav("/c/all/feed", "", true);
-    expect(html).toContain('href="/c/acct/runs"');
-    expect(html.match(/class="ow-nav-item"/g)).toHaveLength(7);
+    const html = desktop(nav("/c/all/feed", "", true));
+    expect(html).toContain('href="/c/all/runs"');
+    expect(html.match(/class="rail-link"/g)).toHaveLength(7);
   });
 });
 
@@ -171,20 +185,24 @@ describe("Today in the feed", () => {
   });
 });
 
-describe("live frame styles", () => {
+describe("live workspace layout", () => {
   const css = readFileSync(new URL("../../src/components/owner-preview/shell.css", import.meta.url), "utf8");
-  const live = css.slice(css.indexOf("/* ---------- Live frame")).replace(/\/\*[\s\S]*?\*\//g, "");
+  const live = css.slice(css.indexOf("/* ---------- Live workspace")).replace(/\/\*[\s\S]*?\*\//g, "");
 
   it("keeps the reset below any class and leaves the studio's full screen alone", () => {
     expect(css).not.toMatch(/^\.ow :where\(/m);
     expect(css).toMatch(/^:where\(\.ow\) :where\(h1/m);
-    expect(live.replace(/\/\*[\s\S]*?\*\//g, "")).not.toMatch(/(?:^|[\s;{])(?:transform|filter|backdrop-filter|contain)\s*:/m);
-    expect(live).toContain(".ow-live:has(.viewer[data-expanded]) .ow-nav");
-    expect(live).toContain(".owner-workspace:has(.ow-live) .rail > .desktop-sections");
+    expect(live).not.toMatch(/(?:^|[\s;{])(?:transform|filter|backdrop-filter|contain)\s*:/m);
   });
 
-  it("mounts the frame in the customer layout around .page", () => {
+  it("never hides the top bar's sections or adds a second rail", () => {
+    expect(css).not.toContain("ow-live");
+    expect(css).not.toMatch(/\.desktop-sections|\.mobile-sections/);
+  });
+
+  it("puts .page straight under main, with no side frame", () => {
     const layout = readFileSync(new URL("../../src/app/c/[customerId]/layout.tsx", import.meta.url), "utf8");
-    expect(layout).toMatch(/className="ow ow-live"[\s\S]*<OwnerNav[\s\S]*className="ow-main"[\s\S]*className="page"[\s\S]*\{children\}[\s\S]*AssistantDock/);
+    expect(layout).not.toMatch(/OwnerNav|ow-frame|ow-live|ow-main/);
+    expect(layout).toMatch(/return \(\s*<div className="page">[\s\S]*WorkspaceSections[\s\S]*\{children\}[\s\S]*AssistantDock/);
   });
 });

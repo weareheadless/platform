@@ -13,17 +13,18 @@
   background: radial-gradient(ellipse at 90% 0, #9386f409, transparent 45%), var(--bg);
   color: var(--body);
 }
-.owner-workspace .stage { grid-template-rows: minmax(0, 1fr); grid-template-columns: minmax(0, 1fr); padding-top: 12px; }
+.owner-workspace .stage { grid-template-rows: minmax(0, 1fr); grid-template-columns: minmax(0, 1fr); padding-top: 0; }
 /* The editor is not a document: no gutter, and the site starts right under the bar. */
 .owner-workspace .stage:has(.workspace) { padding-top: 0; }
 .owner-workspace .stage > main { width: 100%; min-width: 0; max-width: none; padding: 0; }
-.owner-workspace .page { width: 100%; min-width: 0; max-width: 1380px; padding: 8px 38px 64px; }
+/* The screen takes the window's width under the bar, capped only where lines would stop reading. */
+.owner-workspace .page { width: 100%; min-width: 0; max-width: 1680px; padding: 16px 28px 48px; }
 .owner-workspace .page:has(> .workspace) { max-width: none; padding: 0; }
 /* The bar is the window's chrome, not a card: flush across the top, so what it holds is all
    that is left to give to the work. */
 .owner-workspace .rail {
-  position: relative; inset: auto; width: 100%; max-width: none; min-height: 56px;
-  margin: 0; padding: 0 16px; gap: 14px; border-radius: 0; border: 0; border-bottom: 1px solid #ffffff12;
+  position: relative; inset: auto; width: 100%; max-width: none; min-height: 52px;
+  margin: 0; padding: 0 12px; gap: 12px; border-radius: 0; border: 0; border-bottom: 1px solid #ffffff12;
   background: linear-gradient(180deg, #1a202b, #121722 88%);
   box-shadow: none;
 }
@@ -34,7 +35,7 @@
 .owner-workspace .rail > .workspace-context { z-index: 3; }
 .owner-workspace .rail-nav { margin-left: auto; margin-right: auto; }
 .owner-workspace .rail-label { font-size: .875rem; }
-.owner-workspace .rail-link { min-height: 44px; padding: 11px 13px; color: #b6bdcb; border-radius: 13px; transition: background 220ms var(--ease), color 220ms var(--ease), transform 220ms var(--ease); }
+.owner-workspace .rail-link { min-height: 40px; padding: 9px 12px; color: #b6bdcb; border-radius: 13px; transition: background 220ms var(--ease), color 220ms var(--ease), transform 220ms var(--ease); }
 .owner-workspace .rail-link[aria-current="page"] { background: linear-gradient(180deg, #3a4454, #2b3442); box-shadow: inset 0 1px 0 #ffffff20, 0 4px 14px #00000038; color: #fff; }
 .owner-workspace .rail-link:hover { background: #ffffff0b; color: #fff; transform: translateY(-1px); }
 .owner-workspace .rail-link[aria-current="page"]:hover { background: linear-gradient(180deg, #414c5e, #303a49); transform: none; }
@@ -62,7 +63,7 @@
 .skip-workspace:focus { transform: none; color: #0b0d12; }
 
 .workspace-context { position: relative; flex-shrink: 0; min-width: 0; max-width: 260px; }
-.workspace-context > summary { display: flex; align-items: center; gap: 10px; padding: 5px 8px; border-radius: 14px; cursor: pointer; list-style: none; min-height: 48px; }
+.workspace-context > summary { display: flex; align-items: center; gap: 10px; padding: 4px 8px; border-radius: 12px; cursor: pointer; list-style: none; min-height: 44px; }
 .workspace-context > summary::-webkit-details-marker, .mobile-sections > summary::-webkit-details-marker { display: none; }
 .workspace-context > summary:hover, .workspace-context[open] > summary { background: #ffffff08; }
 .context-label { display: grid; min-width: 0; }
@@ -338,8 +339,8 @@
 }
 @media (max-width: 1000px) {
   .owner-workspace .desktop-sections { display: none; }
-  .mobile-sections { display: block; position: relative; margin-left: auto; min-width: 200px; z-index: 2; }
-  .mobile-sections > summary { list-style: none; display: flex; align-items: center; justify-content: space-between; gap: 18px; border-radius: 12px; padding: 10px 14px; background: #ffffff07; cursor: pointer; min-height: 48px; font-size: .875rem; }
+  .mobile-sections { display: block; position: relative; margin-left: auto; z-index: 2; }
+  .mobile-sections > summary { list-style: none; display: flex; align-items: center; justify-content: space-between; gap: 10px; border-radius: 12px; padding: 8px 12px; background: #ffffff07; cursor: pointer; min-height: 44px; font-size: .875rem; color: #eff1f5; }
   .mobile-sections-label { color: #adb5c3; }
   .mobile-sections nav { position: absolute; top: calc(100% + 18px); right: 0; width: 280px; padding: 8px; border-radius: 18px; background: #1d2330; box-shadow: 0 16px 44px #0005; max-height: 65dvh; overflow: auto; }
   .mobile-sections nav a { display: flex; align-items: center; gap: 14px; padding: 12px; min-height: 48px; font-size: .9375rem; border-radius: 12px; text-decoration: none; }
@@ -349,10 +350,10 @@
 }
 @media (max-width: 680px) {
   .owner-workspace { height: auto; min-height: 100dvh; }
-  .owner-workspace .rail { position: relative; inset: auto; flex-wrap: nowrap; width: calc(100% - 24px); margin: 12px 12px 0; gap: 8px; padding: 8px; border-radius: 20px; }
-  .owner-workspace .stage { height: auto; padding-top: 22px; }
+  .owner-workspace .rail { position: relative; inset: auto; flex-wrap: nowrap; width: 100%; margin: 0; gap: 6px; padding: 4px 8px; border-radius: 0; }
+  .owner-workspace .stage { height: auto; padding-top: 0; }
   .owner-workspace .stage > main { overflow: visible; padding: 0; }
-  .owner-workspace .page { padding: 0 16px calc(32px + env(safe-area-inset-bottom)); }
+  .owner-workspace .page { padding: 12px 14px calc(28px + env(safe-area-inset-bottom)); }
   .workspace-context { flex: 1; max-width: none; }
   .context-label strong { max-width: 115px; font-size: .8125rem; }
   .context-label small { max-width: 115px; font-size: .75rem; }
@@ -361,10 +362,8 @@
   .context-chevron { display: none; }
   .context-menu { width: calc(100vw - 40px); left: 0; }
   .mobile-sections { min-width: 0; margin: 0; }
-  .mobile-sections > summary { display: grid; gap: 0; padding: 7px 10px; }
-  .mobile-sections > summary > span:first-child { display: block; color: #eff1f5; font-size: .8125rem; line-height: 1.3; }
-  .mobile-sections-label { color: #adb5c3; font-size: .75rem; }
-  .mobile-sections nav { position: fixed; left: 20px; right: 20px; top: 100px; width: auto; }
+  .mobile-sections > summary { gap: 6px; padding: 6px 10px; font-size: .8125rem; }
+  .mobile-sections nav { position: fixed; left: 12px; right: 12px; top: 60px; width: auto; }
   .owner-workspace .rail-foot { order: initial; }
   .owner-workspace .signout button { padding: 8px; min-width: 44px; }
   .owner-workspace .chat-form-hint { display: none; }
@@ -662,3 +661,10 @@
 @media (min-width: 861px) {
   .workspace:not(:has(.viewer[data-expanded])) .assistant-dock-panel { top: 5rem; }
 }
+
+/* Where the other conversations live, one quiet line above the composer. */
+.assistant-dock-elsewhere { margin: 0; padding: 6px 1rem; border-top: 1px solid var(--hair); }
+.assistant-dock-elsewhere a { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
+.assistant-dock-sites { margin: 8px 0 0; padding: 0; list-style: none; display: grid; gap: 6px; }
+.assistant-dock-sites a { display: block; padding: 8px 10px; border-radius: 10px; background: #ffffff0a; color: inherit; text-decoration: none; }
+.assistant-dock-sites a:hover, .assistant-dock-sites a:focus-visible { background: #ffffff14; }

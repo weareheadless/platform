@@ -13,6 +13,7 @@ import type { SiteRow } from "@/lib/sites";
 import type { StoredMessage } from "@/lib/webmaster";
 import { turnStillRunning } from "@/lib/webmaster";
 import { workingLine } from "@/lib/working-lines";
+import { assistantScope } from "@/lib/conversation-roles";
 
 /**
  * True while a turn (or the first build) is running, here or in another tab. The window is the
@@ -83,7 +84,7 @@ export function WebmasterChat({
         <span className="dock-orb" data-working={working ? "true" : undefined} aria-hidden="true" />
         <div>
           <strong>Your assistant</strong>
-          <span className="muted small">{working ? "Working on your site" : "Design, words, photos, code"}</span>
+          <span className="muted small">{working ? "Working on your site" : assistantScope(null)}</span>
         </div>
       </header>
       <ol className="chat-log">

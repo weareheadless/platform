@@ -21,7 +21,7 @@ const ctx = (questions: Questions = []): MarketingContext => ({
 });
 const html = (node: ReactElement) => renderToStaticMarkup(node);
 const parsed = (raw: unknown) => priorities.parse(raw);
-const data = (raw: unknown) => ({ review: reviewState(parsed(raw)), jobs: [], newsletters: [], research: null, search: undefined });
+const data = (raw: unknown) => ({ review: reviewState(parsed(raw)), jobs: [], newsletters: [], research: null, search: undefined, impact: undefined });
 
 it("connects strategy, findings and the decision without exposing internal references", () => {
   const view = parsed({ ...review("proposed", { proposal, contributors: ["search"] }), investigationCycle: "winter",

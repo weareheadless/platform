@@ -1,49 +1,109 @@
 "use client";
 
-import { usePathname } from "next/navigation";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { usePathname, useSearchParams } from "next/navigation";
+import { Suspense, useCallback, useEffect, useRef, useState } from "react";
 
-import { askAssistantAction, readAssistantAction } from "@/app/c/[customerId]/assistant-actions";
+import { askAssistantAction, readAssistantAction, type AssistantView } from "@/app/c/[customerId]/assistant-actions";
 import { ChatForm } from "@/components/chat-form";
 import { Elapsed } from "@/components/elapsed";
 import { ScrollEnd } from "@/components/scroll-end";
+import { scopeOf } from "@/components/section-nav";
 import { TurnTimingLine } from "@/components/turn-timing";
+import { assistantScope, CONVERSATION_ROLES } from "@/lib/conversation-roles";
 
-type Conversation = NonNullable<Awaited<ReturnType<typeof readAssistantAction>>>;
+type Props = { customerId: string; needsRecord: boolean };
+
+/** A view answers the selection it was asked for; a late reply for another website is stale. */
+export function viewFor(requested: string | null, view: AssistantView): AssistantView | null {
+  return view.requested === requested && (view.kind === "choose" || requested === null || view.siteId === requested) ? view : null;
+}
+
+/** What the panel says when the server would not pick a website. */
+export const CHOOSE_LINES: Record<Extract<AssistantView, { kind: "choose" }>["reason"], string> = {
+  choose: "You have more than one website. Choose the one this is about; nothing is sent until you do.",
+  unknown: "That website isn't one of yours, so I can't talk about it here. Choose one of your websites.",
+  not_ready: "That website isn't ready yet. Choose a ready website.",
+  none: "None of your websites is ready yet.",
+};
+
+/**
+ * Where a choice of website leads: the same screen about that site. A screen that names its site
+ * in the path gets that segment swapped; any other screen gets the top bar's own `?siteId=` scope.
+ */
+export function chooseSiteHref(pathname: string, query: URLSearchParams | null, siteId: string): string {
+  if (/\/site\/[^/]+/.test(pathname)) return pathname.replace(/\/site\/[^/]+/, `/site/${encodeURIComponent(siteId)}`);
+  const next = new URLSearchParams(query ?? undefined);
+  next.delete("marketingSite");
+  next.set("siteId", siteId);
+  return `${pathname}?${next.toString()}`;
+}
 
 /**
  * The assistant, available everywhere: a side panel on any dashboard screen.
  *
- * It is the same conversation the Website tab shows beside the site — one thread, one memory, one
- * record — so an owner who asks "what changed this week?" on Today gets the same assistant that
- * edits the site. On the Website tab itself the panel stays closed, because the chat is already on
- * screen; opening the panel there would be two views of one conversation side by side.
+ * It is the selected website's conversation, the same one the Website tab shows beside that site.
+ * The selection is the top bar's: the path's site, else the screen's `?siteId=` / `?marketingSite=`
+ * scope. The server checks it (lib/assistant-site.ts) and, with no selection, uses the only ready
+ * website or asks the owner to choose. On the Website tab itself the panel stays closed, because
+ * the chat is already on screen.
  *
  * Opening is free: the conversation is read when the panel opens, not on every page. A turn that
  * is running elsewhere shows as working and is re-read until it answers.
  */
-export function AssistantDock({ customerId, needsRecord }: { customerId: string; needsRecord: boolean }) {
-  const pathname = usePathname();
+export function AssistantDock(props: Props) {
+  // Reading the query suspends a static render; until it resolves the panel follows the path.
+  return (
+    <Suspense fallback={<DockScope {...props} query={null} />}>
+      <QueryDock {...props} />
+    </Suspense>
+  );
+}
+
+function QueryDock(props: Props) {
+  const query = useSearchParams();
+  return <DockScope {...props} query={query} />;
+}
+
+function DockScope({ query, ...props }: Props & { query: URLSearchParams | null }) {
+  const pathname = usePathname() ?? "";
+  const requested = scopeOf(pathname, query).siteId;
   const [open, setOpen] = useState(false);
-  const [data, setData] = useState<Conversation | null>(null);
+  // A new selection is a new panel: nothing read for the last website (messages, a running turn,
+  // a pending question, an error) survives a switch. Only whether the panel is open carries over.
+  return <DockPanel key={JSON.stringify([props.customerId, requested])} {...props} pathname={pathname} query={query}
+    requested={requested} open={open} setOpen={setOpen} />;
+}
+
+function DockPanel({ customerId, needsRecord, pathname, query, requested, open, setOpen }: Props & {
+  pathname: string;
+  query: URLSearchParams | null;
+  requested: string | null;
+  open: boolean;
+  setOpen: (open: boolean) => void;
+}) {
+  const [data, setData] = useState<AssistantView | null>(null);
   const [failure, setFailure] = useState<string | null>(null);
   const [seed, setSeed] = useState<{ text: string; key: number } | null>(null);
   const seedCount = useRef(0);
   const triggering = useRef(false);
 
   // The Website tab already has this chat open beside the site.
-  const inline = /\/site\/[^/]+\/edit\/?$/.test(pathname ?? "");
+  const inline = /\/site\/[^/]+\/edit\/?$/.test(pathname);
+
+  // A view answers one selection; one for another (a late reply after a switch) is dropped.
+  const accept = useCallback((next: AssistantView) => {
+    const view = viewFor(requested, next);
+    if (view) setData(view);
+  }, [requested]);
 
   const load = useCallback(async () => {
     setFailure(null);
     try {
-      const next = await readAssistantAction(customerId);
-      if (next) setData(next);
-      else setFailure("I couldn't find your site just now. Reload the page and try again.");
+      accept(await readAssistantAction(customerId, requested));
     } catch {
       setFailure("I couldn't reach your assistant just now. Try again in a moment.");
     }
-  }, [customerId]);
+  }, [customerId, requested, accept]);
 
   const show = useCallback((ask?: string) => {
     if (ask) {
@@ -53,6 +113,12 @@ export function AssistantDock({ customerId, needsRecord }: { customerId: string;
     setOpen(true);
     // Always fresh: a turn may have been taken on the Website tab since this panel was last read.
     void load();
+  }, [load, setOpen]);
+
+  // Open across a switch: read the new website's conversation at once.
+  const openOnMount = useRef(open);
+  useEffect(() => {
+    if (openOnMount.current) void load();
   }, [load]);
 
   // Anything on the page can open the conversation — the record call to action does, and a row
@@ -73,29 +139,33 @@ export function AssistantDock({ customerId, needsRecord }: { customerId: string;
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [open]);
+  }, [open, setOpen]);
+
+  const conversation = data?.kind === "conversation" ? data : null;
 
   // A turn running here or in another tab: read again until it has answered.
   useEffect(() => {
-    if (!open || !data?.working) return;
+    if (!open || !conversation?.working) return;
     const timer = setInterval(() => {
-      void readAssistantAction(customerId).then((next) => {
-        if (next) setData(next);
-      });
+      void readAssistantAction(customerId, requested).then(accept).catch(() => undefined);
     }, 3000);
     return () => clearInterval(timer);
-  }, [open, data?.working, customerId]);
+  }, [open, conversation?.working, customerId, requested, accept]);
 
   const send = async (formData: FormData) => {
     const text = String(formData.get("message") ?? "").trim();
-    if (!text) return;
+    if (!text || !conversation) return;
     if (triggering.current) return;
     triggering.current = true;
     setFailure(null);
     try {
-      const next = await askAssistantAction(customerId, text);
-      if (next) setData(next);
-      else throw new Error("no conversation");
+      // Pin even an implicitly selected single website to the thread the owner saw.
+      const next = await askAssistantAction(customerId, conversation.siteId, text);
+      if (!viewFor(conversation.siteId, next)) throw new Error("unexpected website");
+      accept({ ...next, requested });
+      // Refused (no website chosen, or not one of this business's): nothing was stored, so the
+      // draft stays in the composer.
+      if (next.kind !== "conversation") throw new Error("no website selected");
     } catch {
       // ChatForm keeps the draft when the action throws, so nothing the owner typed is lost.
       setFailure(null);
@@ -107,8 +177,9 @@ export function AssistantDock({ customerId, needsRecord }: { customerId: string;
 
   if (inline) return null;
 
-  const working = Boolean(data?.working);
+  const working = Boolean(conversation?.working);
   const gaps = data?.gaps ?? [];
+  const choosing = data?.kind === "choose" ? data : null;
   // The record gaps come from the server render; once the panel has read the record they follow
   // what the owner has just told us, so the label stops asking the moment it is answered.
   const needsIt = data ? data.gaps.length > 0 : needsRecord;
@@ -143,7 +214,7 @@ export function AssistantDock({ customerId, needsRecord }: { customerId: string;
           <div>
             <strong>Your assistant</strong>
             <span className="muted small">
-              {working ? "Working on it" : data?.siteName ? `${data.siteName} · anything about your site or your numbers` : "Anything about your site or your numbers"}
+              {working ? "Working on it" : choosing ? "Choose a website" : assistantScope(conversation?.siteName)}
             </span>
           </div>
           <button type="button" className="assistant-close" onClick={() => setOpen(false)} aria-label="Close the assistant">
@@ -157,15 +228,26 @@ export function AssistantDock({ customerId, needsRecord }: { customerId: string;
               <p className="chat-body">{failure}</p>
             </li>
           ) : null}
-          {data && !data.messages.length && !working ? (
+          {choosing ? (
+            <li className="chat-msg" data-role="assistant">
+              <p className="chat-body">{CHOOSE_LINES[choosing.reason]}</p>
+              {choosing.reason !== "none" && choosing.sites.length ? (
+                <ul className="assistant-dock-sites" aria-label="Your websites">
+                  {choosing.sites.map((site) => (
+                    <li key={site.id}><a href={chooseSiteHref(pathname, query, site.id)}>{site.name}</a></li>
+                  ))}
+                </ul>
+              ) : null}
+            </li>
+          ) : null}
+          {conversation && !conversation.messages.length && !working ? (
             <li className="chat-msg" data-role="assistant">
               <p className="chat-body">
-                Ask me anything about your site, your posts or what happened this week — or tell me what to change, and it
-                changes on the site.
+                {CONVERSATION_ROLES.assistant.does} Ask about your site, your posts or this week, or tell me what to change.
               </p>
             </li>
           ) : null}
-          {data?.messages.map((message, index) => (
+          {conversation?.messages.map((message, index) => (
             <li key={message.id} className="chat-msg" data-role={message.role}>
               <p className="chat-body">{message.body}</p>
               {message.role === "assistant" && message.cards.length ? (
@@ -184,7 +266,7 @@ export function AssistantDock({ customerId, needsRecord }: { customerId: string;
               {message.role === "assistant" ? (
                 <TurnTimingLine
                   timing={message.turn_timing}
-                  askedAt={[...(data?.messages ?? [])].slice(0, index).reverse().find((m) => m.role === "user")?.created_at ?? null}
+                  askedAt={[...(conversation?.messages ?? [])].slice(0, index).reverse().find((m) => m.role === "user")?.created_at ?? null}
                   answeredAt={message.created_at}
                 />
               ) : null}
@@ -194,12 +276,19 @@ export function AssistantDock({ customerId, needsRecord }: { customerId: string;
             <li className="chat-msg" data-role="assistant">
               <p className="chat-body chat-working">
                 Working on it…
-                <Elapsed since={[...(data?.messages ?? [])].reverse().find((message) => message.role === "user")?.created_at} />
+                <Elapsed since={[...(conversation?.messages ?? [])].reverse().find((message) => message.role === "user")?.created_at} />
               </p>
             </li>
           ) : null}
-          <ScrollEnd count={(data?.messages.length ?? 0) + (working ? 1 : 0)} />
+          <ScrollEnd count={(conversation?.messages.length ?? 0) + (working ? 1 : 0)} />
         </ol>
+
+        {conversation ? (
+          <p className="assistant-dock-elsewhere muted small">
+            Not for me: <a href={`/c/${encodeURIComponent(customerId)}/marketing/conversation?siteId=${encodeURIComponent(conversation.siteId)}`}>message your marketing team</a>
+            {" · "}<a href={`/c/${encodeURIComponent(customerId)}/site/${encodeURIComponent(conversation.siteId)}/leads`}>visitor messages in Leads</a>
+          </p>
+        ) : null}
 
         {gaps.length ? (
           <p className="assistant-dock-gaps">
@@ -213,7 +302,7 @@ export function AssistantDock({ customerId, needsRecord }: { customerId: string;
           <ChatForm
             key={seed?.key ?? 0}
             action={send}
-            disabled={working}
+            disabled={working || !conversation}
             initialDraft={seed?.text ?? ""}
             placeholder={needsIt ? "Tell me what the business is called and what it does…" : "Ask anything, or tell me what to change…"}
           />

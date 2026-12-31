@@ -12,6 +12,7 @@ import {
   readOlderInbox,
   type FeedMessage,
 } from "@/lib/submissions";
+import { CONVERSATION_ROLES } from "@/lib/conversation-roles";
 import { readSiteForCustomer } from "@/lib/sites";
 
 import "@/components/owner-preview/spaces.css";
@@ -120,6 +121,7 @@ export default async function SiteLeadsPage({ params, searchParams }: {
             : page
               ? "Messages with failed email notifications."
               : "Recent messages and booking requests (latest 30 records from each source)."}
+          {" "}{CONVERSATION_ROLES.leads.does}
         </p>
 
         <div className="ws-card" aria-labelledby="ws-leads-coverage">

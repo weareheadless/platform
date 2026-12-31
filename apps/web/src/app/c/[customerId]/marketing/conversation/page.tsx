@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { requireAccess, readMarketingOwner } from "@/lib/auth";
 import { resolveDashboardSiteSelection } from "@/lib/dashboard-site-selection";
+import { CONVERSATION_ROLES } from "@/lib/conversation-roles";
 import { db } from "@/lib/db";
 import { marketingHref, marketingQuestionHref, readMarketingConversation } from "@/lib/marketing-conversation";
 import { removeMarketingKnowledge, saveMarketingKnowledge, sendMarketingMessage } from "./actions";
@@ -46,7 +47,7 @@ export default async function MarketingConversationPage({ params, searchParams }
       <header className="ops-head">
         <div>
           <h1>Marketing conversation</h1>
-          <p className="ops-muted">Messages and confirmed knowledge are saved here. Team replies are not connected yet.</p>
+          <p className="ops-muted">{CONVERSATION_ROLES.marketing.does} Messages and confirmed knowledge are saved here; team replies are not connected yet. To change the website, ask your assistant.</p>
         </div>
         <Link href={marketingHref(customerId, siteId, "overview")}>Marketing overview</Link>
       </header>
@@ -104,7 +105,7 @@ export default async function MarketingConversationPage({ params, searchParams }
           <label>Message <textarea name="body" required maxLength={4000} className="theme-input" /></label>
           <button type="submit">Send message</button>
         </form>
-      ) : <p>Only business administrators can message the team or confirm knowledge.</p>}
+      ) : <p>Only the business’s designated marketing owner can message the team or confirm knowledge.</p>}
       {thread.facts.length ? (
         <section className="ops-section" aria-labelledby="conversation-knowledge">
           <h2 id="conversation-knowledge">Confirmed knowledge</h2>

@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { CONVERSATION_ROLES } from "@/lib/conversation-roles";
 import { marketingHref, marketingQuestionHref, readMarketingQuestions } from "@/lib/marketing-conversation";
 
 export function MarketingConversationEntry({ customerId, siteId, questions, overview = false }: {
@@ -13,6 +14,7 @@ export function MarketingConversationEntry({ customerId, siteId, questions, over
         <h2>{overview ? "Waiting for you" : "Marketing conversation"}</h2>
         {!overview ? <Link href={marketingHref(customerId, siteId)}>Message your team</Link> : null}
       </header>
+      {!overview ? <p className="muted small">{CONVERSATION_ROLES.marketing.does}</p> : null}
       {questions === null ? <p role="status">Marketing questions are unavailable right now.</p>
         : questions.length ? (
           <>

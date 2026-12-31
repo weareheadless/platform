@@ -2,26 +2,64 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { usePathname, useSearchParams } from "next/navigation";
+import { Suspense, useEffect, useRef, useState } from "react";
 import type { SwitcherSite } from "@/lib/sites";
 
-/** Business and site selection belong together; a site ID never survives a business change. */
-export function WorkspaceContext({ customers, sites, operator, fallbackCustomer }: {
+/** A site's address without the scheme: what the owner recognises it by. */
+function siteHost(site: SwitcherSite): string {
+  return site.domain ?? site.url.replace(/^https?:\/\//, "").replace(/\/$/, "");
+}
+
+/**
+ * The selector's second line: the site in scope by its address, never a repeat of the business
+ * name (a site is often named after its business), or "All websites" when no site is in scope.
+ */
+export function scopeLine(business: string, site: SwitcherSite | undefined): string {
+  if (!site) return "All websites";
+  const host = siteHost(site);
+  if (host && host.toLowerCase() !== business.toLowerCase()) return host;
+  return site.name && site.name.toLowerCase() !== business.toLowerCase() ? site.name : "Website";
+}
+
+type ContextProps = {
   customers: { id: string; name: string }[];
   sites: SwitcherSite[];
   operator: boolean;
   fallbackCustomer: string;
-}) {
+};
+
+/**
+ * Business and site selection belong together; a site ID never survives a business change.
+ * The site in scope is the one the path names, else Marketing's own `?siteId=` / `?marketingSite=`
+ * scope, the same rule the section links follow, so the selector and the screen agree.
+ */
+export function WorkspaceContext(props: ContextProps) {
+  // Reading the query suspends a static render; until it resolves the selector shows the path's site.
+  return (
+    <Suspense fallback={<ContextSelector {...props} query={null} />}>
+      <ScopedContextSelector {...props} />
+    </Suspense>
+  );
+}
+
+function ScopedContextSelector(props: ContextProps) {
+  const query = useSearchParams();
+  return <ContextSelector {...props} query={query} />;
+}
+
+function ContextSelector({ customers, sites, operator, fallbackCustomer, query }: ContextProps & { query: URLSearchParams | null }) {
   const pathname = usePathname();
   const menu = useRef<HTMLDetailsElement>(null);
   const [search, setSearch] = useState("");
   const customerId = pathname.match(/^\/c\/([^/]+)/)?.[1] ?? fallbackCustomer;
-  const siteId = pathname.match(/\/site\/([^/]+)/)?.[1];
+  const siteId = pathname.match(/\/site\/([^/]+)/)?.[1] ?? query?.get("siteId") ?? query?.get("marketingSite") ?? undefined;
   const customer = customers.find(row => row.id === customerId);
   // A site belongs to one business: /c/A/site/B is not a page, so the header and the current
   // marker must not combine two customers into a context that does not exist.
   const site = sites.find(row => row.id === siteId && row.customer_id === customerId);
+  const businessName = customerId === "all" ? "All customers" : customer?.name ?? "Choose business";
+  const scope = scopeLine(businessName, site);
   const section = pathname.split("/")[3] ?? "feed";
   const keep = ["feed", "website", "seo", "analytics", "content", "jobs", "settings", "runs", "overview", "autopilot", "cms"].includes(section) ? section : "feed";
   const q = search.trim().toLowerCase();
@@ -46,10 +84,10 @@ export function WorkspaceContext({ customers, sites, operator, fallbackCustomer 
         // The shared character's logo-click handler assumes an anchor and cancels its default.
         // Preserve this disclosure's native toggle; the character still starts on its own.
         onClickCapture={event => event.stopPropagation()}
-        aria-label={`Switch business or site. ${customerId === "all" ? "All customers" : customer?.name ?? "Choose business"}${site ? `, ${site.domain ?? site.name ?? "selected site"}` : ""}`}>
+        aria-label={`Switch business or site. ${businessName}, ${scope}`}>
         <Image src="/brand/brand-mark.png" alt="" width={32} height={32} />
-        <span className="context-label"><strong>{customerId === "all" ? "All customers" : customer?.name ?? "Choose business"}</strong>
-          <small>{site ? site.domain ?? site.name ?? "Selected site" : "Workspace"}</small></span>
+        <span className="context-label"><strong>{businessName}</strong>
+          <small>{scope}</small></span>
         <span aria-hidden="true" className="context-chevron">⌄</span>
       </summary>
       <div className="context-menu">

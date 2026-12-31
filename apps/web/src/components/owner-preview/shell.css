@@ -1,7 +1,7 @@
 /*
  * Owner workspace (platform #50). Everything is scoped under .ow and uses ow- classes. The preview
- * orchestrator imports it, and so does the customer layout, which mounts `.ow.ow-live` around all
- * six workspaces (see the "Live frame" section at the end).
+ * orchestrator imports it, and so does the customer layout for the owner pieces its screens mount
+ * (see the "Live workspace" section at the end). Live navigation is the root layout's top bar.
  */
 
 .ow {
@@ -917,46 +917,11 @@ a.ow-recent-row:hover .ow-recent-title {
   }
 }
 
-/* ---------- Live frame ----------
- * `.ow.ow-live` is the customer layout's frame: the six destinations beside the screen. The root
- * layout's top bar stays the header (business and site switcher, studio, sign-out), so the rail
- * sticks to the top of the scrolling area. The frame keeps the workspace's own type and
- * background: a screen opts into the owner look by putting `.ow` on its own root.
- * Nothing here sets transform, filter, backdrop-filter or contain on an ancestor of a screen, so
- * the studio's fixed full screen stays relative to the window. */
-.ow.ow-live {
-  --top: 0px;
-  background: none;
-  color: inherit;
-  font: inherit;
-  min-height: 0;
-}
-.ow-live > .ow-frame {
-  grid-template-columns: var(--rail) minmax(0, 1304px);
-  gap: 8px;
-  padding: 0 0 0 24px;
-}
-.ow-live .ow-main {
-  max-width: none;
-  padding: 0;
-}
-.ow-live .ow-nav {
-  padding-top: 24px;
-}
-/* The top bar's own section links would repeat the six destinations. */
-.owner-workspace:has(.ow-live) .rail > .desktop-sections,
-.owner-workspace:has(.ow-live) .rail > .mobile-sections {
-  display: none;
-}
-/* The studio fills the window's height, as it did before the frame. */
-.ow-live:has(.page > .workspace),
-.ow-live:has(.page > .workspace) > .ow-frame,
-.ow-live:has(.page > .workspace) .ow-main {
-  height: 100%;
-}
-.ow-live:has(.viewer[data-expanded]) .ow-nav {
-  display: none;
-}
+/* ---------- Live workspace ----------
+ * The customer layout has no frame of its own: navigation is the root layout's top bar and the
+ * screen gets the full width under it. These rules cover the owner pieces the live screens mount
+ * (Today's notes, the undo toast). Nothing here sets transform, filter, backdrop-filter or contain
+ * on an ancestor of a screen, so the studio's fixed full screen stays relative to the window. */
 
 /* Today's notes under the decision, inside the feed's decision panel. The panel's entrance keeps
    its last keyframe (a transform) by default, which would make it the box the undo toast is fixed
@@ -1009,35 +974,13 @@ a.ow-recent-row:hover .ow-recent-title {
   color: var(--accent);
 }
 
+/* Below 860px the assistant has its own bar on the bottom edge; the undo toast sits above it. */
+@media (max-width: 860px) {
+  .owner-workspace:has(.assistant-dock-panel) .ow-today-notes .ow-toast {
+    bottom: calc(4.25rem + 12px + env(safe-area-inset-bottom));
+  }
+}
 @media (max-width: 760px) {
-  .ow-live > .ow-frame {
-    padding: 0;
-  }
-  /* The tab bar is the bottom edge; the assistant's own bar sits on top of it, so neither covers
-     the other or the page. */
-  .owner-workspace:has(.ow-live) .stage > main {
-    padding-bottom: calc(80px + env(safe-area-inset-bottom));
-  }
-  .owner-workspace:has(.ow-live):has(.assistant-dock-panel) {
-    padding-bottom: calc(4.25rem + 58px + env(safe-area-inset-bottom));
-  }
-  .owner-workspace:has(.ow-live):has(.assistant-dock-panel) .stage > main {
-    padding-bottom: 12px;
-  }
-  .owner-workspace:has(.ow-live):has(.assistant-dock-panel)::after {
-    bottom: calc(58px + env(safe-area-inset-bottom));
-    height: 4.25rem;
-  }
-  .owner-workspace:has(.ow-live) .assistant-trigger {
-    bottom: calc(58px + 0.85rem + env(safe-area-inset-bottom));
-  }
-  .ow-live .ow-nav {
-    padding-top: 0;
-    z-index: 57;
-  }
-  .ow-live .ow-toast {
-    bottom: calc(58px + 4.25rem + 12px + env(safe-area-inset-bottom));
-  }
   .ow-today-notes .ow-alert {
     grid-template-columns: 30px minmax(0, 1fr);
   }

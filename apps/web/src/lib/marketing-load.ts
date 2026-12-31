@@ -9,6 +9,7 @@ import { crawlseoSiteRef, readCrawlseoRefs } from "./crawlseo-refs";
 import type { D1Database } from "./d1";
 import { assembleFeed } from "./feed";
 import { readPriorities } from "./marketing-priorities";
+import { readPageResult } from "./marketing-impact";
 import type { MarketingViewer } from "./marketing-strategy";
 import { newsletterDecisions, reviewState, type MarketingView } from "./marketing-projection";
 import { readNewsletterActions } from "./newsletter-actions";
@@ -30,13 +31,15 @@ export async function loadMarketingWorkspace(database: D1Database, viewer: Marke
   const work = view === "brief" || view === "delivery";
   const wantsResearch = view === "brief" || view === "investigations";
   const wantsSearch = view === "opportunities";
-  const [read, jobs, items, picks, refs] = await Promise.all([
+  const [read, jobs, items, picks, refs, impact] = await Promise.all([
     readPriorities(database, viewer, customerId, siteId),
     work ? listContentJobs(database, { customerId, limit: MARKETING_JOBS, latestRunsFirst: true }).catch(() => null) : null,
     // The feed's own newsletter read (same bound as the feed): the items it groups into one decision.
     work ? readFeedItems(database, customerId).catch(() => null) : null,
     work ? readNewsletterActions(database, customerId).catch(() => null) : null,
     wantsResearch || wantsSearch ? readCrawlseoRefs(database, customerId).catch(() => null) : null,
+    view === "results" || view === "delivery"
+      ? readPageResult(database, viewer, customerId, siteId, view === "results").catch(() => null) : undefined,
   ]);
   const siteRef = refs?.site(siteId) === crawlseoSiteRef(customerId, siteId) ? refs.site(siteId) : null;
   // A failed reference read is unavailable (null); a business with no mapping is unconnected.
@@ -52,7 +55,7 @@ export async function loadMarketingWorkspace(database: D1Database, viewer: Marke
     customerId, siteId, items: items.filter((item) => item.kind === "newsletter"), newsletterActions: picks,
     opportunities: [], briefs: [], research: [], ratings: [], messages: [], publishes: [],
   })) : null;
-  return { review: reviewState(read), jobs, newsletters, research, search };
+  return { review: reviewState(read), jobs, newsletters, research, search, impact };
 }
 
 export type MarketingWorkspaceData = Awaited<ReturnType<typeof loadMarketingWorkspace>>;

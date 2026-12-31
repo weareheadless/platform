@@ -1,6 +1,7 @@
 import { z } from "zod";
 import type { D1Database } from "./d1";
-import { marketingId, marketingRevision, readMarketingRefs, type MarketingViewer } from "./marketing-strategy";
+import { ownerFenceSql, ownerFenceValues, type MarketingOwnerFence } from "./marketing-owner";
+import { marketingId, marketingRevision, type MarketingViewer } from "./marketing-strategy";
 import { ownerInputProvenance, writeOwnerKnowledgeRevision } from "./owner-knowledge";
 
 export const marketingFactKind = z.enum(["fact", "goal", "constraint"]);
@@ -29,14 +30,15 @@ export type MarketingFactEvent = {
 // Consumes an explicitly scoped owner answer or correction, never an extracted sentence from chat.
 // The accepted event remains available for projection independently of retries and peer health.
 export async function recordMarketingFact(
-  database: D1Database, viewer: MarketingViewer, input: MarketingFactChange, organizationId?: string,
+  database: D1Database, viewer: MarketingViewer, input: MarketingFactChange, owner: MarketingOwnerFence,
 ): Promise<"accepted" | "replay" | "retained_stale" | "conflict" | "refused"> {
   const parsed = factSchema.safeParse(input);
-  if (!parsed.success || !marketingId.safeParse(viewer.actorId).success) return "refused";
+  if (!parsed.success || !marketingId.safeParse(viewer.actorId).success || viewer.actorId !== owner.actorId) return "refused";
   const change = parsed.data;
   const { customerId, siteId, retryId, factId, question, baseRevision, value } = change;
   if (!await viewer.canAccess(customerId) || !await viewer.canDecide(customerId)) return "refused";
-  if (organizationId === undefined && (!siteId || !await readMarketingRefs(database, { customerId, siteId }))) return "refused";
+  const { organizationId } = owner;
+  const fence = ownerFenceValues(customerId, owner);
   const scope = siteId ?? ""; // Empty scope is the business, never a website ID.
   const payload = JSON.stringify(change);
   const sameCommand = (event: MarketingFactEvent) => {
@@ -46,19 +48,22 @@ export async function recordMarketingFact(
   const replay = (event: MarketingFactEvent) => !sameCommand(event) ? "conflict"
     : event.accepted ? "replay" : "retained_stale";
   const load = () => database.prepare(`SELECT e.* FROM marketing_fact_events e WHERE e.customer_id = ? AND e.retry_id = ?
-    AND (? IS NULL OR EXISTS (SELECT 1 FROM bindings b
-      WHERE b.customer_id = e.customer_id AND b.system = 'clerk_org' AND b.value = ?))`)
-    .bind(customerId, retryId, organizationId ?? null, organizationId ?? null).first<MarketingFactEvent>();
+    AND EXISTS (SELECT 1 FROM bindings b
+      WHERE b.customer_id = e.customer_id AND b.system = 'clerk_org' AND b.value = ?)`)
+    .bind(customerId, retryId, organizationId).first<MarketingFactEvent>();
   const existing = await load();
   if (existing) return replay(existing);
 
-  const setup = organizationId && !question && baseRevision === 0 && value !== null ? [
+  // Every write below is fenced in D1 on the exact, unrevoked designation and the business's only
+  // organisation binding, so a grant revoked or rebound after the request's checks writes nothing.
+  const setup = !question && baseRevision === 0 && value !== null ? [
     database.prepare(`INSERT INTO marketing_facts (customer_id, site_id, fact_id, revision)
       SELECT customer_id, ?, ?, 0 FROM bindings WHERE customer_id = ? AND system = 'clerk_org' AND value = ?
+        AND ${ownerFenceSql()}
         AND (? = '' OR EXISTS (SELECT 1 FROM sites WHERE id = ? AND customer_id = ? AND status = 'ready'))
         AND NOT EXISTS (SELECT 1 FROM marketing_fact_events WHERE customer_id = ? AND retry_id = ?)
       ON CONFLICT (customer_id, site_id, fact_id) DO NOTHING`).bind(
-        scope, factId, customerId, organizationId, scope, scope, customerId, customerId, retryId),
+        scope, factId, customerId, organizationId, ...fence, scope, scope, customerId, customerId, retryId),
   ] : [];
 
   const batch = await database.batch([...setup,
@@ -75,17 +80,17 @@ export async function recordMarketingFact(
       ) f LEFT JOIN marketing_plans p ON p.customer_id = f.customer_id
       WHERE (f.site_id = '' OR EXISTS (SELECT 1 FROM sites s
         WHERE s.id = f.site_id AND s.customer_id = f.customer_id AND s.status = 'ready'))
-        AND (? IS NULL OR EXISTS (SELECT 1 FROM bindings b
-          WHERE b.customer_id = f.customer_id AND b.system = 'clerk_org' AND b.value = ?))
+        AND ${ownerFenceSql()}
       ON CONFLICT (customer_id, retry_id) DO NOTHING`)
       .bind(retryId, viewer.actorId, payload, baseRevision, question?.id ?? null, question?.id ?? null,
-        question?.revision ?? null, value, customerId, scope, factId, organizationId ?? null, organizationId ?? null),
+        question?.revision ?? null, value, customerId, scope, factId, ...fence),
     database.prepare(`UPDATE marketing_facts SET revision = revision + 1, value = ?, question_id = NULL,
       question_revision = NULL, last_event = ?
       WHERE customer_id = ? AND site_id = ? AND fact_id = ? AND revision = ?
         AND EXISTS (SELECT 1 FROM marketing_fact_events WHERE customer_id = ? AND retry_id = ?
-          AND actor_id = ? AND payload_json = ? AND accepted = 1 AND fact_revision = marketing_facts.revision + 1)`)
-      .bind(value, retryId, customerId, scope, factId, baseRevision, customerId, retryId, viewer.actorId, payload),
+          AND actor_id = ? AND payload_json = ? AND accepted = 1 AND fact_revision = marketing_facts.revision + 1)
+        AND ${ownerFenceSql()}`)
+      .bind(value, retryId, customerId, scope, factId, baseRevision, customerId, retryId, viewer.actorId, payload, ...fence),
     database.prepare(`UPDATE marketing_plans SET context_revision = e.context_revision
       FROM marketing_facts f JOIN marketing_fact_events e ON e.customer_id = f.customer_id AND e.retry_id = f.last_event
       WHERE marketing_plans.customer_id = f.customer_id AND f.customer_id = ? AND f.site_id = ? AND f.fact_id = ?

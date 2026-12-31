@@ -38,12 +38,27 @@ function signIn(userId = owner, orgId = org, orgRole = "org:admin") {
 beforeEach(() => {
   fixture = testDatabase();
   mocks.context.mockResolvedValue({ env: { DB: fixture.database } });
-  mocks.clerkClient.mockReset().mockRejectedValue(new Error("External Clerk calls are not expected"));
+  // Clerk's current memberships: each business's designated owner and one ordinary member.
+  const memberships: Record<string, string[]> = { [org]: [owner, "reader"], [`org_${other}`]: [question.control.owner] };
+  mocks.clerkClient.mockReset().mockResolvedValue({ organizations: {
+    getOrganizationMembershipList: async ({ organizationId, userId }: { organizationId: string; userId?: string[] }) => ({
+      data: (memberships[organizationId] ?? []).filter((id) => !userId || userId.includes(id)).map((id) => ({
+        role: id === "reader" ? "org:member" : "org:admin",
+        publicUserData: { userId: id, firstName: null, lastName: null, identifier: id },
+      })),
+      totalCount: (memberships[organizationId] ?? []).length,
+    }),
+  } });
   signIn();
   for (const id of [business, other]) {
     seedCustomer(fixture.sqlite, id);
     seedBinding(fixture.sqlite, id, "clerk_org", `org_${id}`);
   }
+  // Marketing authority is an explicit designation, not the admin role.
+  const designate = fixture.sqlite.prepare(`INSERT INTO marketing_owner_designations
+    (id, customer_id, organization_id, user_id, designated_by, designated_at) VALUES (?, ?, ?, ?, ?, '2026-12-01T00:00:00Z')`);
+  designate.run("grant-business", business, org, owner, owner);
+  designate.run("grant-other", other, `org_${other}`, question.control.owner, question.control.owner);
   const insert = fixture.sqlite.prepare(`INSERT INTO sites (id, customer_id, name, url, status)
     VALUES (?, ?, ?, ?, 'ready')`);
   for (const id of [site, sibling]) insert.run(id, business, `Studio ${id}`, `https://${id}.invalid`);
@@ -138,7 +153,9 @@ describe("signed-in business marketing conversation", () => {
     const updated = renderToStaticMarkup(await MarketingOverview(pageProps(sibling)));
     expect(updated).not.toContain('id="marketing-inbox"');
     expect(updated).not.toContain(`#question-${questionId}`);
-    expect(mocks.clerkClient).not.toHaveBeenCalled();
+    // The only Clerk call is the owner's current-membership check: the fake client has no other
+    // method, so any other external Clerk call would fail this test.
+    expect(mocks.clerkClient).toHaveBeenCalled();
   });
 
   it("does not read the legacy plan board for marketing priorities", async () => {

@@ -13,14 +13,14 @@ import SignUpPage from "../src/app/sign-up/[[...sign-up]]/page";
 
 const settingsMocks = vi.hoisted(() => ({
   requireAccess: vi.fn(async () => ({ role: "owner" })),
-  db: vi.fn(async () => ({ prepare: () => ({ bind: () => ({ all: async () => ({ results: [] }) }) }) })),
+  db: vi.fn(async () => ({ prepare: () => ({ bind: () => ({ all: async () => ({ results: [] }), first: async () => null }) }) })),
   crawlseoConfigured: vi.fn(async () => false),
   readSiteContext: vi.fn(),
   readProfile: vi.fn(),
   readBindings: vi.fn(async () => []),
 }));
 
-vi.mock("@/lib/auth", () => ({ requireAccess: settingsMocks.requireAccess }));
+vi.mock("@/lib/auth", () => ({ requireAccess: settingsMocks.requireAccess, readCustomerIdentity: async () => null }));
 vi.mock("@/lib/db", () => ({ db: settingsMocks.db }));
 vi.mock("@/lib/crawlseo", () => ({ crawlseoConfigured: settingsMocks.crawlseoConfigured, readSiteContext: settingsMocks.readSiteContext }));
 vi.mock("@/lib/profile", async () => {
