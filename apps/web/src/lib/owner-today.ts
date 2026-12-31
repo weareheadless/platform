@@ -59,7 +59,7 @@ const OUTCOME_WORDS: Record<string, { verb: string; detail: string }> = {
  * One alert per job whose latest attempt failed, was missed, or ended with an unknown delivery.
  * Archived jobs are left out: nobody is waiting on them. The date is the attempt's own.
  */
-export function jobFailures(jobs: ContentJobListItem[], base: string): TodayAlert[] {
+export function jobFailures(jobs: ContentJobListItem[], base: string, returnScope = ""): TodayAlert[] {
   return jobs
     .filter((job) => job.state !== "archived" && FAILED_OUTCOMES.has(job.latestOutcome))
     .map((job) => {
@@ -81,7 +81,7 @@ export function jobFailures(jobs: ContentJobListItem[], base: string): TodayAler
         title: `${name} ${words.verb}${when ? ` on ${when}` : " (date not recorded)"}`,
         detail: words.detail,
         meta,
-        href: `${base}/jobs/${encodeURIComponent(job.id)}`,
+        href: `${base}/jobs/${encodeURIComponent(job.id)}${returnScope}`,
         actionLabel: "Open the run",
         optional: false,
       };

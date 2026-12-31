@@ -6,29 +6,18 @@ import { redirect } from "next/navigation";
 import { requireAccess } from "@/lib/auth";
 import { recordStep, setStatus } from "@/lib/autopilot-log";
 import { settleChange } from "@/lib/autopilot-settle";
-import { readBrief, readSiteContext, type SiteContext } from "@/lib/crawlseo";
+import { readBrief, readSiteContext } from "@/lib/crawlseo";
 import { db, first, nowIso } from "@/lib/db";
 import { IdeaCheckFailed, checkIdea, type IdeaCheck } from "@/lib/idea-implement";
 import { ownerRecord, readProfile } from "@/lib/profile";
-import { readSiteForPage } from "@/lib/sites";
-import { readBindings } from "@/lib/views";
+import { readSiteForPage, reviewedDestination } from "@/lib/sites";
 import { answerIfUnanswered, askOwner, webmasterTurn } from "@/lib/webmaster";
-import { readCrawlseoRefs } from "@/lib/crawlseo-refs";
+import { crawlseoSiteRef, readCrawlseoRefs } from "@/lib/crawlseo-refs";
+import { withMarketingReturn } from "../marketing-return-context";
 
 const ideaPath = (customerId: string, opportunityId: string) => `/c/${customerId}/opportunities/${opportunityId}`;
 
 type RunVerdict = "accepted" | "adapted" | "held" | "refused" | "failed";
-
-/** The reason recorded when no site can be identified for the idea's page. */
-function noSiteReason(pageUrl: string | null | undefined): string {
-  if (!pageUrl) return "Could not identify the site: this idea names no page, so nothing was changed.";
-  try {
-    const host = new URL(pageUrl).host.toLowerCase();
-    return `No live site under that address (${host}), so nothing was changed.`;
-  } catch {
-    return "Could not identify the site: the idea's page address could not be read, so nothing was changed.";
-  }
-}
 
 /** Whether the turn left a change waiting for the owner: a draft to publish, or a held change. */
 function hasPendingCard(cardsJson: string | null | undefined): boolean {
@@ -85,43 +74,40 @@ async function record(input: {
  * the owner would have typed. A refusal ends here: the site is never touched. A hold asks the
  * owner the one thing the idea needs and waits for the answer.
  */
-export async function implementIdeaAction(customerId: string, opportunityId: string): Promise<void> {
+export async function implementIdeaAction(
+  customerId: string,
+  opportunityId: string,
+  expectedSiteId: string,
+  returnValues: string[] = [],
+): Promise<void> {
   const session = await requireAccess(customerId);
+  const path = ideaPath(customerId, opportunityId);
+  const result = (notice: string) => withMarketingReturn(`${path}?notice=${notice}`, returnValues);
+  if (!expectedSiteId || typeof expectedSiteId !== "string" || expectedSiteId !== expectedSiteId.trim() ||
+      (returnValues.length !== 0 && (returnValues.length !== 1 || returnValues[0] !== expectedSiteId))) {
+    return redirect(result("destination-changed"));
+  }
   const database = await db();
   const refs = await readCrawlseoRefs(database, customerId);
   const projectId = refs.project ?? undefined;
-  const contextSiteId = refs.site(null) ?? undefined;
-  if (!projectId) redirect(`/c/${customerId}/opportunities?notice=no-project`);
+  if (!projectId) redirect(withMarketingReturn(`/c/${customerId}/opportunities?notice=no-project`, returnValues));
 
   const brief = await readBrief(projectId, opportunityId).catch(() => null);
-  if (!brief) redirect(`${ideaPath(customerId, opportunityId)}?notice=no-brief`);
+  if (!brief) redirect(result("no-brief"));
 
-  // The site that serves the page the idea is about, not simply the newest one. When no site
-  // serves that address (or the address is missing or unreadable), nothing is sent to any site.
+  // Re-resolve the page's exact destination. A stale confirmation must not start another
+  // site's check, write a run, or reach an editor.
   const site = await readSiteForPage(database, customerId, brief.pageUrl);
-  if (!site) {
-    await record({
-      customerId,
-      // No site was identified; the empty id keeps the decision without pointing at another site.
-      siteId: "",
-      opportunityId,
-      title: brief.title,
-      verdict: "failed",
-      reason: noSiteReason(brief.pageUrl),
-      instruction: null,
-      model: null,
-    });
-    revalidatePath(ideaPath(customerId, opportunityId));
-    return redirect(`${ideaPath(customerId, opportunityId)}?notice=no-site`);
-  }
-  if (site.status !== "ready") redirect(`${ideaPath(customerId, opportunityId)}?notice=no-site`);
+  if (!site) redirect(result("no-site"));
+  if (site.id !== expectedSiteId) redirect(result("destination-changed"));
+  if (site.status !== "ready") redirect(result("no-site"));
   // An idea without a change and a measure is not a decision yet; sending it to the webmaster
   // would be sending it our own guess at what the engine meant.
-  if (!brief.action || !brief.successMeasure) redirect(`${ideaPath(customerId, opportunityId)}?notice=not-ready`);
+  if (!brief.action || !brief.successMeasure) redirect(result("not-ready"));
 
   const customer = await first<{ name: string }>(database.prepare("SELECT name FROM customers WHERE id = ?1").bind(customerId));
-  let context: SiteContext | null = null;
-  if (contextSiteId) context = await readSiteContext(contextSiteId).catch(() => null);
+  const contextSiteId = crawlseoSiteRef(customerId, site.id);
+  const context = refs.site(site.id) === contextSiteId ? await readSiteContext(contextSiteId).catch(() => null) : null;
   const owner = ownerRecord(await readProfile(database, customerId));
 
   let check: IdeaCheck;
@@ -135,6 +121,7 @@ export async function implementIdeaAction(customerId: string, opportunityId: str
       brief,
     });
   } catch (error) {
+    if (!await reviewedDestination(database, site, brief.pageUrl)) redirect(result("destination-changed"));
     await record({
       customerId,
       siteId: site.id,
@@ -146,9 +133,11 @@ export async function implementIdeaAction(customerId: string, opportunityId: str
       model: null,
     });
     revalidatePath(ideaPath(customerId, opportunityId));
-    redirect(`${ideaPath(customerId, opportunityId)}?notice=check-failed`);
+    redirect(result("check-failed"));
   }
 
+  const reviewedSite = await reviewedDestination(database, site, brief.pageUrl);
+  if (!reviewedSite) redirect(result("destination-changed"));
   if (check.verdict === "hold") {
     const question = check.question ?? check.reason;
     await record({
@@ -165,11 +154,11 @@ export async function implementIdeaAction(customerId: string, opportunityId: str
     await askOwner(
       database,
       site.id,
-      `One thing I need before I can do "${brief.title}": ${question}\n\nAnswer here and I'll pick it up.`,
+      `One thing I need before I can do "${brief.title}": ${question}\n\nAnswer here, then return to the recommendation and select “Send to site editor” to try again.`,
     );
     revalidatePath(ideaPath(customerId, opportunityId));
     revalidatePath(`/c/${customerId}/site/${site.id}/edit`);
-    redirect(`${ideaPath(customerId, opportunityId)}?notice=needs-you`);
+    redirect(result("needs-you"));
   }
 
   if (check.verdict === "refuse" || !check.instruction) {
@@ -184,7 +173,7 @@ export async function implementIdeaAction(customerId: string, opportunityId: str
       model: check.model,
     });
     revalidatePath(ideaPath(customerId, opportunityId));
-    redirect(`${ideaPath(customerId, opportunityId)}?notice=refused`);
+    redirect(result("refused"));
   }
 
   // Recorded before the turn: a turn that dies still leaves the decision, and the owner can
@@ -203,7 +192,7 @@ export async function implementIdeaAction(customerId: string, opportunityId: str
   const started = Date.now();
   const startedIso = new Date(started - 1000).toISOString();
   try {
-    await webmasterTurn(database, site, check.instruction, session.sub);
+    await webmasterTurn(database, reviewedSite, check.instruction, session.sub);
   } catch (error) {
     console.error("[idea] turn failed", error);
     await answerIfUnanswered(database, site.id, "Sorry, something went wrong on my side and I couldn't finish. Nothing was changed on your live site. Try again in a moment.");
@@ -256,12 +245,12 @@ export async function implementIdeaAction(customerId: string, opportunityId: str
       );
       revalidatePath(ideaPath(customerId, opportunityId));
       revalidatePath(`/c/${customerId}/site/${site.id}/edit`);
-      return redirect(`${ideaPath(customerId, opportunityId)}?notice=awaiting-approval`);
+      return redirect(result("awaiting-approval"));
     }
     const said = (reply?.body ?? "it answered nothing").split("\n")[0]?.slice(0, 200) ?? "it answered nothing";
     await database.prepare("UPDATE idea_runs SET verdict = 'failed', reason = ?1 WHERE id = ?2").bind(`nothing went live: ${said}`, runId).run();
     revalidatePath(ideaPath(customerId, opportunityId));
-    return redirect(`${ideaPath(customerId, opportunityId)}?notice=turn-failed`);
+    return redirect(result("turn-failed"));
   }
 
   // Then the same second look the programmatic lane makes: read the site, and correct it once.
@@ -281,5 +270,5 @@ export async function implementIdeaAction(customerId: string, opportunityId: str
   revalidatePath(ideaPath(customerId, opportunityId));
   revalidatePath(`/c/${customerId}/site/${site.id}/edit`);
   revalidatePath(`/c/${customerId}/autopilot`);
-  redirect(`${ideaPath(customerId, opportunityId)}?notice=${settled.state === "implemented" ? "implemented" : settled.state}`);
+  redirect(result(settled.state));
 }

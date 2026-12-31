@@ -189,13 +189,17 @@ describe("Settings designation workflow", () => {
     await expect(designateMarketingOwnerAction(business, null, form({ userId: outsider }))).rejects.toThrow("NEXT_REDIRECT");
     await expect(currentMarketingOwner(fixture.database, business)).resolves.toBeNull();
     signIn(admin, org, "org:admin");
-    await redirected(designateMarketingOwnerAction(business, null, form({ userId: member })), "designated");
+    await expect(designateMarketingOwnerAction(business, null, form({ userId: member, siteId: "site-a" }))).rejects.toMatchObject({
+      digest: expect.stringContaining("settings?siteId=site-a&marketingOwner=designated#marketing-owner"),
+    });
     const grant = (await currentMarketingOwner(fixture.database, business))!;
     expect(grant.userId).toBe(member);
     signIn(member, org);
     await expect(readMarketingOwner(business)).resolves.toEqual({ actorId: member, organizationId: org, designationId: grant.id });
     signIn(admin, org, "org:admin");
-    await redirected(revokeMarketingOwnerAction(business, grant.id), "revoked");
+    await expect(revokeMarketingOwnerAction(business, grant.id, form({ siteId: "site-a" }))).rejects.toMatchObject({
+      digest: expect.stringContaining("settings?siteId=site-a&marketingOwner=revoked#marketing-owner"),
+    });
     signIn(member, org);
     await expect(readMarketingOwner(business)).resolves.toBeNull();
   });

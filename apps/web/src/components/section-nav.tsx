@@ -2,9 +2,11 @@
 
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
-import { Suspense, useEffect, useRef } from "react";
+import { createContext, Suspense, useContext, useEffect, useRef, type ReactNode } from "react";
 
 import { Icon } from "@/components/icon";
+import { resolveDashboardSiteSelection } from "@/lib/dashboard-site-selection";
+import type { SwitcherSite } from "@/lib/sites";
 
 export const PRIMARY = [
   { key: "feed", label: "Today", icon: "inbox", site: true },
@@ -20,6 +22,7 @@ export type SectionItem = (typeof PRIMARY)[number];
 type Item = SectionItem;
 const MARKETING = new Set(["marketing", "seo", "updates", "content", "jobs"]);
 const WEBSITE = new Set(["website", "pages", "autopilot", "history", "editor"]);
+export const SITE_WORKSPACES = new Set(["feed", "leads", "website", "settings", "pages", "updates", "seo", "marketing", "analytics"]);
 
 /** The section a path is in, and the site it names (when it is a site screen). */
 export function sectionOf(pathname: string): { section: string; siteId: string | null } {
@@ -42,10 +45,9 @@ export function hrefFor(item: Item, customerId: string, siteId: string | null): 
   if (!item.site && siteId) return `/c/${customerId}/${item.key}?siteId=${encodeURIComponent(siteId)}`;
   if (!item.site) return `/c/${customerId}/${item.key}`;
   if (siteId) siteId = encodeURIComponent(siteId);
-  // A site screen keeps its site; otherwise the account resolver finds the newest one.
+  // Without an explicit site, the destination handles selection and onboarding.
   if (item.key === "feed") return siteId ? `/c/${customerId}/site/${siteId}` : `/c/${customerId}/feed`;
   if (item.key === "website") return siteId ? `/c/${customerId}/site/${siteId}/edit` : `/c/${customerId}/website`;
-  // Leads belongs to one site; the account resolver finds the newest, as Today does.
   if (item.key === "leads") return siteId ? `/c/${customerId}/site/${siteId}/leads` : `/c/${customerId}/leads`;
   return `/c/${customerId}/${item.key}`;
 }
@@ -55,15 +57,35 @@ export function primaryOf(section: string): string {
   return MARKETING.has(section) ? "marketing" : WEBSITE.has(section) ? "website" : section;
 }
 
-/**
- * The site a screen is about: the one its path names, else the one Marketing carries in its own
- * `?siteId=` / `?marketingSite=` scope. Every destination link keeps it, so moving between the
- * six destinations never drops the website the owner was looking at.
- */
-export function scopeOf(pathname: string, query: URLSearchParams | null): { section: string; siteId: string | null; fromPath: boolean } {
+/** Share the switcher's inventory with navigation and conversations. The server rechecks ownership. */
+const WorkspaceSites = createContext<SwitcherSite[] | undefined>(undefined);
+
+export function WorkspaceSitesProvider({ sites, children }: { sites: SwitcherSite[]; children: ReactNode }) {
+  return <WorkspaceSites value={sites}>{children}</WorkspaceSites>;
+}
+
+export function useWorkspaceScope(pathname: string, query: URLSearchParams | null) {
+  return scopeOf(pathname, query, useContext(WorkspaceSites));
+}
+
+export function scopeOf(pathname: string, query: URLSearchParams | null, sites?: SwitcherSite[]) {
   const { section, siteId: pathSite } = sectionOf(pathname);
-  const siteId = pathSite ?? query?.get("siteId") ?? query?.get("marketingSite") ?? null;
-  return { section, siteId, fromPath: Boolean(pathSite) };
+  const customer = pathname.match(/^\/c\/([^/]+)/)?.[1];
+  const result = (siteId: string | null, refused = false) => ({ section, siteId, fromPath: Boolean(pathSite), refused });
+  if (customer === "all") return result(null);
+  const readyOnly = section === "marketing" || section === "analytics";
+  const eligible = sites?.filter(s => s.customer_id === customer && (!readyOnly || s.status === "ready"));
+  if (pathSite) return eligible && !eligible.some(s => s.id === pathSite) ? result(null, true) : result(pathSite);
+  if (!query) return result(null, true);
+  // Only the legacy Marketing subpages use marketingSite as their return context.
+  const legacy = MARKETING.has(section) && section !== "marketing";
+  const values = query.getAll(legacy && !query.has("siteId") ? "marketingSite" : "siteId");
+  if (eligible && (values.length || SITE_WORKSPACES.has(section))) {
+    const selection = resolveDashboardSiteSelection(eligible.map(s => s.id), values.length > 1 ? values : values[0]);
+    return selection.ok ? result(selection.siteId) : result(null, true);
+  }
+  if (values.length > 1 || values[0] === "" || values[0]?.trim() !== values[0]) return result(null, true);
+  return result(values[0] ?? null);
 }
 
 /** A destination's link. Today lives on /feed; a site carried by query is named there too. */
@@ -96,7 +118,7 @@ function SectionLinks({ fallbackCustomer, operator, query }: NavProps & { query:
   const pathname = usePathname();
   const mobileRef = useRef<HTMLDetailsElement>(null);
   const customerId = pathname.match(/^\/c\/([^/]+)/)?.[1] ?? fallbackCustomer;
-  const { section: active, siteId, fromPath } = scopeOf(pathname, query);
+  const { section: active, siteId, fromPath } = useWorkspaceScope(pathname, query);
   const items = operator ? [...PRIMARY, ACTIVITY] : PRIMARY;
   const primary = primaryOf(active);
   const title = TITLES[active] ?? "Workspace";
@@ -133,13 +155,13 @@ function SectionLinks({ fallbackCustomer, operator, query }: NavProps & { query:
 export function WorkspaceSections({ customerId }: { customerId: string }) {
   const pathname = usePathname();
   const query = useSearchParams();
-  const { section, siteId } = sectionOf(pathname);
+  const { section, siteId } = useWorkspaceScope(pathname, query);
   const base = `/c/${encodeURIComponent(customerId)}`;
   if (MARKETING.has(section)) {
     const conversation = pathname.endsWith("/marketing/conversation");
     // The briefing links to each workspace where it becomes relevant.
     if (section === "marketing" && !conversation) return null;
-    const selected = section === "marketing" ? query.get("siteId") : query.get("marketingSite");
+    const selected = siteId;
     const suffix = selected ? `?siteId=${encodeURIComponent(selected)}` : "";
     const returnScope = selected ? `?marketingSite=${encodeURIComponent(selected)}` : "";
     const items = [
@@ -155,15 +177,13 @@ export function WorkspaceSections({ customerId }: { customerId: string }) {
         {items.map(({ label, href, active }) => <Link key={label} href={href} aria-current={active ? "page" : undefined}>{label}</Link>)}
       </nav>
       {section === "content" || section === "jobs" ? <p className="meta">All websites</p> : null}
-      {selected && (section === "seo" || section === "updates")
-        ? <p className="meta">This workspace uses its own website scope. Returning to Marketing keeps your selection.</p> : null}
     </>;
   }
   if (WEBSITE.has(section)) {
     const items = [
       { label: "Website", href: siteId ? `${base}/site/${siteId}/edit` : `${base}/website`, active: section === "website" },
       { label: "Pages", href: siteId ? `${base}/site/${siteId}/cms` : `${base}/cms`, active: section === "pages" },
-      { label: "Automation history", href: `${base}/autopilot`, active: section === "autopilot" },
+      { label: "Automation history", href: siteId ? `${base}/autopilot?siteId=${encodeURIComponent(siteId)}` : `${base}/autopilot`, active: section === "autopilot" },
     ];
     return <nav className="workspace-sections" aria-label="Website sections">
       {items.map(({ label, href, active }) => <Link key={label} href={href} aria-current={active ? "page" : undefined}>{label}</Link>)}

@@ -188,7 +188,7 @@ describe("signed-in business marketing conversation", () => {
       expect(investigations).toContain("Independent observation");
       expect(investigations).toContain("Showing the newest 1 of 8");
       expect(opportunities).toContain("Showing 1 of 5");
-      expect(opportunities).toContain(`/c/${business}/opportunities/record`);
+      expect(opportunities).toContain(`/c/${business}/opportunities/record?marketingSite=${site}`);
       expect(html).toContain("No team review is connected");
       expect(html).not.toContain("Suggested this month");
       expect(html).not.toContain("Open SEO workspace");

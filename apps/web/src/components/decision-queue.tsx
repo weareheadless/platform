@@ -3,14 +3,16 @@ import type { ReactNode } from "react";
 
 import { EntryExpansion } from "@/components/decision-hero";
 import type { FeedEntry } from "@/lib/feed";
+import { feedHref } from "@/lib/feed-links";
 
 export function DecisionQueue({
-  entries, total, shown, base, renderActions, actionNotice,
+  entries, total, shown, base, siteId, renderActions, actionNotice,
 }: {
   entries: FeedEntry[];
   total: number;
   shown: number;
   base: string;
+  siteId?: string | null;
   actionNotice?: { itemId: string; code: string } | null;
   renderActions?: (entry: FeedEntry) => ReactNode;
 }) {
@@ -30,10 +32,10 @@ export function DecisionQueue({
             </span>
             <span className="decision-row-chevron" aria-hidden="true">+</span>
           </summary>
-          <EntryExpansion entry={entry} base={base} actionsSlot={renderActions?.(entry)} />
+          <EntryExpansion entry={entry} base={base} siteId={siteId} actionsSlot={renderActions?.(entry)} />
         </details>
       ))}
-      {total > shown ? <Link className="decision-more" href={`${base}/content?view=waiting`}><span>All {total} waiting</span><span aria-hidden="true">↗</span></Link> : null}
+      {total > shown ? <Link className="decision-more" href={feedHref(base, `${base}/content?view=waiting`, siteId)}><span>All {total} waiting</span><span aria-hidden="true">↗</span></Link> : null}
     </section>
   );
 }

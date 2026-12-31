@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { feedHref } from "@/lib/feed-links";
 
 import { AskAbout } from "@/components/ask-about";
 import { EntryExpansion } from "@/components/decision-hero";
@@ -91,13 +92,13 @@ function groupByDay(entries: FeedEntry[]): { key: string; label: string; entries
 }
 
 export function UpdatesView({
-  customerId,
+  siteId,
   entries,
   counts,
   filter,
   base,
 }: {
-  customerId: string;
+  siteId: string;
   entries: FeedEntry[];
   counts: Record<UpdateKind, number>;
   filter: UpdateKind;
@@ -107,6 +108,7 @@ export function UpdatesView({
   const days = groupByDay(shown);
   const total = counts.all;
   const sources = (["search", "research", "site"] as const).filter((kind) => counts[kind] > 0).length;
+  const siteQuery = `siteId=${encodeURIComponent(siteId)}`;
 
   return (
     <div className="updates">
@@ -123,7 +125,7 @@ export function UpdatesView({
             {UPDATE_KINDS.map((kind) => (
               <Link
                 key={kind.id}
-                href={`/c/${customerId}/updates?kind=${kind.id === "all" ? "activity" : kind.id}`}
+                href={`${base}/updates?kind=${kind.id === "all" ? "activity" : kind.id}&${siteQuery}`}
                 aria-current={kind.id === filter ? "page" : undefined}
               >
                 {kind.label}
@@ -174,7 +176,7 @@ export function UpdatesView({
                           <EntryExpansion entry={entry} base={base} showActions={false} />
                           <div className="update-ask-row">
                             <AskAbout question={questionFor(entry)} />
-                            {action ? <Link className="update-link" href={action.href}>{action.label} ↗</Link> : null}
+                            {action ? <Link className="update-link" href={action.external ? action.href : feedHref(base, action.href, siteId)}>{action.label} ↗</Link> : null}
                             {entry.rating?.rating ? <span className="update-note">Your call is kept with the finding.</span> : null}
                           </div>
                         </div>
@@ -192,7 +194,7 @@ export function UpdatesView({
           <p>
             This fills as the machine reads, publishes and measures. A quiet stream is a real answer, not a missing one.
           </p>
-          <Link className="quiet-link" href={`/c/${customerId}/seo`}>Open the recommendations ↗</Link>
+          <Link className="quiet-link" href={`${base}/seo?${siteQuery}`}>Open the recommendations ↗</Link>
         </section>
       )}
       {days.length ? (

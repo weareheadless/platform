@@ -85,9 +85,10 @@ export async function writeFindingAction(customerId: string, siteId: string, fin
   const site = await readSiteForCustomer(database, customerId, siteId);
   if (!site) return;
 
+  const unavailable = `/c/${customerId}/updates?write=unavailable&siteId=${encodeURIComponent(site.id)}`;
   const finding = await findingFor(database, customerId, findingId);
   if (!finding || finding.verification?.status === "contradicted") {
-    redirect(`/c/${customerId}/updates?write=unavailable`);
+    redirect(unavailable);
   }
 
   const profile = await readProfile(database, customerId);
@@ -112,10 +113,10 @@ export async function writeFindingAction(customerId: string, siteId: string, fin
       await dispatchContentJob(database, claimed.run, claimed.run.leaseOwner ?? "", await contentJobQueue());
     }
     revalidatePath(`/c/${customerId}/jobs`);
-    redirect(`/c/${customerId}/jobs/${job.id}`);
+    redirect(`/c/${customerId}/jobs/${job.id}?marketingSite=${encodeURIComponent(site.id)}`);
   } catch (error) {
     if (error instanceof ContentJobError) {
-      redirect(`/c/${customerId}/updates?write=unavailable`);
+      redirect(unavailable);
     }
     throw error;
   }
@@ -196,7 +197,7 @@ export async function writeTopicAction(customerId: string, siteId: string, formD
       await dispatchContentJob(database, claimed.run, claimed.run.leaseOwner ?? "", await contentJobQueue());
     }
     revalidatePath(`/c/${customerId}/jobs`);
-    redirect(`/c/${customerId}/jobs/${job.id}`);
+    redirect(`/c/${customerId}/jobs/${job.id}?marketingSite=${encodeURIComponent(site.id)}`);
   } catch (error) {
     if (error instanceof ContentJobError) {
       redirect(`/c/${customerId}/site/${siteId}?filter=research&write=unavailable&code=${encodeURIComponent(error.code)}`);

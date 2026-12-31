@@ -19,14 +19,13 @@ export function SeoPreview({
   brief,
   detailHref,
   briefFailed,
-  send,
+  editor,
 }: {
   row: OpportunityRow;
   brief: WorkBrief | null;
   detailHref: string;
   briefFailed: boolean;
-  /** The bound server action for this row, or null when the row cannot be sent. */
-  send: (() => Promise<void>) | null;
+  editor: { label: string; send: () => Promise<void> } | null;
 }) {
   const priority = priorityOf(row);
   const status = ideaStatus(row.status);
@@ -116,13 +115,14 @@ export function SeoPreview({
         Open full recommendation
         <span className="btn-arrow" aria-hidden="true">→</span>
       </Link>
-      {send ? (
+      {editor ? (
         <div className="preview-send">
-          <ActionButton action={send} label="Send to site editor" busy="Checking…" variant="quiet" />
+          <p>Editor destination: <strong>{editor.label}</strong></p>
+          <ActionButton action={editor.send} label="Send to site editor" busy="Checking…" variant="quiet" />
         </div>
       ) : (
         <p className="preview-note">
-          Not ready to send yet: the change, the page or an open status is missing. The full recommendation says which.
+          This recommendation can’t be sent from this view. Open it to check the change and its destination.
         </p>
       )}
 

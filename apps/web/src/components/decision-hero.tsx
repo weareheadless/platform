@@ -2,6 +2,7 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 
 import type { FeedEntry } from "@/lib/feed";
+import { feedHref } from "@/lib/feed-links";
 
 /**
  * The one decision the page is asking for.
@@ -36,11 +37,11 @@ export function DecisionHero({ entry, base }: { entry: FeedEntry; base: string }
 }
 
 /** The surface's single accent action: the decision itself, always visible on the hero's floor. */
-export function DecisionAction({ entry, base }: { entry: FeedEntry; base: string }) {
+export function DecisionAction({ entry, base, siteId }: { entry: FeedEntry; base: string; siteId?: string | null }) {
   const target = decisionTarget(entry, base);
   const primary = entry.actions.find((action) => action.variant === "primary") ?? entry.actions[0];
   return (
-    <ActionLink href={target.href} external={target.external} primary>
+    <ActionLink href={target.external ? target.href : feedHref(base, target.href, siteId)} external={target.external} primary>
       {primary?.label ?? ctaFor(entry)}<span className="btn-arrow" aria-hidden="true">→</span>
     </ActionLink>
   );
@@ -55,11 +56,13 @@ export function EntryExpansion({
   entry,
   base,
   showActions = true,
+  siteId,
   actionsSlot,
 }: {
   entry: FeedEntry;
   base: string;
   showActions?: boolean;
+  siteId?: string | null;
   actionsSlot?: ReactNode;
 }) {
   const target = decisionTarget(entry, base);
@@ -114,7 +117,7 @@ export function EntryExpansion({
       {showActions ? (
         <div className="decision-actions">
           {actions.map((action, index) => (
-            <ActionLink key={`${action.label}:${action.href}`} href={action.href} external={Boolean(action.external)} primary={action.variant === "primary" && index === 0}>
+            <ActionLink key={`${action.label}:${action.href}`} href={action.external ? action.href : feedHref(base, action.href, siteId)} external={Boolean(action.external)} primary={action.variant === "primary" && index === 0}>
               {action.label}<span className="btn-arrow" aria-hidden="true">→</span>
             </ActionLink>
           ))}

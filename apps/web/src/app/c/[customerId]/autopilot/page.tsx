@@ -5,7 +5,9 @@ import { actionState, readActions, STATE_CHIP, STATE_TEXT, type Action, type Ste
 import { requireAccess } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { shortTime } from "@/lib/format";
-import { readBindings } from "@/lib/views";
+import { SiteChoice } from "@/components/site-choice";
+import { resolveDashboardSiteSelection } from "@/lib/dashboard-site-selection";
+import { listSitesForSwitcher } from "@/lib/sites";
 import "@/components/operations-workspace.css";
 
 import { runAutopilotAction } from "./actions";
@@ -58,7 +60,7 @@ function StepLine({ step }: { step: Step }) {
   );
 }
 
-function Card({ action, customerId }: { action: Action; customerId: string }) {
+function Card({ action, customerId, siteId }: { action: Action; customerId: string; siteId: string | null }) {
   const state = actionState(action);
   return (
     <article className="ops-action">
@@ -93,7 +95,7 @@ function Card({ action, customerId }: { action: Action; customerId: string }) {
         <p className="ops-muted">No change was sent to the site.</p>
       )}
 
-      <Link className="ops-action-link" href={`/c/${customerId}/opportunities/${action.opportunity_id}`}>Open the idea →</Link>
+      <Link className="ops-action-link" href={`/c/${customerId}/opportunities/${action.opportunity_id}${siteId ? `?marketingSite=${encodeURIComponent(siteId)}` : ""}`}>Open the idea →</Link>
     </article>
   );
 }
@@ -103,13 +105,13 @@ export default async function AutopilotPage({
   searchParams,
 }: {
   params: Promise<{ customerId: string }>;
-  searchParams: Promise<{ filter?: string; ran?: string }>;
+  searchParams: Promise<{ filter?: string; ran?: string; siteId?: string | string[] }>;
 }) {
   const { customerId } = await params;
   await requireAccess(customerId);
   const query = await searchParams;
   const filter = FILTERS.some((entry) => entry.id === query.filter) ? query.filter! : "all";
-  const ran = query.ran ? RAN[query.ran] : undefined;
+  const ran = query.siteId === undefined && query.ran ? RAN[query.ran] : undefined;
 
   const database = await db();
   if (customerId === "all") {
@@ -118,7 +120,21 @@ export default async function AutopilotPage({
     );
   }
 
-  const bindings = await readBindings(database, customerId);
+  // The original unfiltered account log owns the account-wide run control.
+  let siteId: string | null = null;
+  if (query.siteId !== undefined) {
+    const sites = await listSitesForSwitcher(database, customerId);
+    const selection = resolveDashboardSiteSelection(sites.map(site => site.id), query.siteId);
+    if (!selection.ok) return <SiteChoice section="autopilot" customerId={customerId} sites={sites} />;
+    siteId = selection.siteId;
+  }
+  const base = `/c/${encodeURIComponent(customerId)}/autopilot`;
+  const filterHref = (id: string) => {
+    const params = new URLSearchParams();
+    if (siteId) params.set("siteId", siteId);
+    if (id !== "all") params.set("filter", id);
+    return params.size ? `${base}?${params}` : base;
+  };
   const projectId = (await readCrawlseoRefs(database, customerId)).project ?? undefined;
   if (!projectId) {
     return (
@@ -126,20 +142,22 @@ export default async function AutopilotPage({
     );
   }
 
-  const actions = await readActions(database, customerId);
+  const actions = await readActions(database, customerId, 60, siteId);
   const counts: Record<string, number> = { all: actions.length };
   for (const action of actions) counts[actionState(action)] = (counts[actionState(action)] ?? 0) + 1;
   const shown = filter === "all" ? actions : actions.filter((action) => actionState(action) === filter);
 
   return (
     <div className="ops-workspace">
-      <header className="ops-head"><div><h1>Autopilot</h1></div><div className="ops-run-once">
+      <header className="ops-head"><div><h1>Autopilot</h1>
+        <p>{siteId ? "Latest 60 actions for this website" : "Latest 60 actions across all websites"}</p></div>
+        {siteId ? <Link href={base}>All websites and account controls →</Link> : <div className="ops-run-once">
           <ActionButton
             action={runAutopilotAction.bind(null, customerId)}
             label="Run it now"
             busy="Working on your site… this can take a few minutes"
           />
-        <p>Run once · processes the next available idea</p></div></header>
+        <p>Run once · processes the next available idea across all websites</p></div>}</header>
 
       {ran ? (
         <p className="ops-run-result">{ran}</p>
@@ -149,7 +167,7 @@ export default async function AutopilotPage({
         {FILTERS.map((entry) => (
           <Link
             key={entry.id}
-            href={`/c/${customerId}/autopilot${entry.id === "all" ? "" : `?filter=${entry.id}`}`}
+            href={filterHref(entry.id)}
             aria-current={filter === entry.id ? "page" : undefined}
           >
             {entry.label}<span>{counts[entry.id] ?? 0}</span>
@@ -164,7 +182,7 @@ export default async function AutopilotPage({
       ) : (
         <div className="ops-actions">
           {shown.map((action) => (
-            <Card key={action.id} action={action} customerId={customerId} />
+            <Card key={action.id} action={action} customerId={customerId} siteId={siteId} />
           ))}
         </div>
       )}

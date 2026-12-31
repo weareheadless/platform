@@ -130,37 +130,47 @@ export async function readSite(database: D1Database, customerId: string): Promis
  * The site an idea is about: the account's site whose domain or platform address serves the
  * brief's page.
  *
- * The match is on the host, never on a path, so an idea about `/pricing` still finds the site
- * that owns the domain. It never guesses: a page URL whose host matches none of the account's
- * sites returns null, and so do a missing or unparseable page URL. Callers that want the
- * account's newest site for a screen (and are not acting on behalf of a named page) use
- * `readSite` instead.
+ * The match is on the exact host, never on a path. It requires exactly one customer site:
+ * a missing or unparseable page URL, or a host with zero or multiple matches, returns null.
+ * Callers that want the account's newest site for a screen (and are not acting on behalf of a
+ * named page) use `readSite` instead.
  */
 export async function readSiteForPage(database: D1Database, customerId: string, pageUrl: string | null | undefined): Promise<SiteRow | null> {
   if (!pageUrl) return null;
   let host: string;
   try {
-    host = new URL(pageUrl).host.toLowerCase();
+    const url = new URL(pageUrl);
+    if ((url.protocol !== "https:" && url.protocol !== "http:") || url.username || url.password) return null;
+    host = url.host.toLowerCase();
   } catch {
     return null;
   }
   if (!host) return null;
   const sites = await database
-    .prepare(`SELECT ${SITE_COLUMNS} FROM sites WHERE customer_id = ?1 ORDER BY created_at DESC`)
+    .prepare(`SELECT ${SITE_COLUMNS} FROM sites WHERE customer_id = ?1`)
     .bind(customerId)
     .all<SiteRow>();
-  const found = (sites.results ?? []).find((site) => {
+  const matches = (sites.results ?? []).filter((site) => {
     for (const candidate of [site.domain, site.url]) {
       if (!candidate) continue;
       try {
-        if (new URL(candidate.includes("://") ? candidate : `https://${candidate}`).host.toLowerCase() === host) return true;
+        const url = new URL(candidate.includes("://") ? candidate : `https://${candidate}`);
+        if ((url.protocol === "https:" || url.protocol === "http:") && !url.username && !url.password && url.host.toLowerCase() === host) return true;
       } catch {
         /* a malformed value is not a match */
       }
     }
     return false;
   });
-  return found ? stale(found) : null;
+  return matches.length === 1 ? stale(matches[0]!) : null;
+}
+
+/** A review can outlast a domain change, a transfer or a second host match. */
+export async function reviewedDestination(database: D1Database, site: SiteRow, pageUrl: string | null | undefined): Promise<SiteRow | null> {
+  const current = await readSiteForPage(database, site.customer_id, pageUrl);
+  return current?.id === site.id && current.status === "ready" && current.url === site.url && current.domain === site.domain
+    ? current
+    : null;
 }
 
 /** One site by its id. */

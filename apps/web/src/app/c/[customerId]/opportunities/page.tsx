@@ -10,12 +10,15 @@ export default async function OpportunitiesRedirect({
   searchParams,
 }: {
   params: Promise<{ customerId: string }>;
-  searchParams: Promise<Record<string, string | undefined>>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const { customerId } = await params;
   const query = await searchParams;
   const search = new URLSearchParams();
-  for (const [key, value] of Object.entries(query)) if (value) search.set(key, value);
+  for (const [key, value] of Object.entries(query)) {
+    if (value === undefined) continue;
+    for (const item of Array.isArray(value) ? value : [value]) search.append(key, item);
+  }
   const text = search.toString();
   redirect(`/c/${customerId}/seo${text ? `?${text}` : ""}`);
 }

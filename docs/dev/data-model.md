@@ -33,7 +33,7 @@ that touches it. Do not edit it by hand: `npm run docs:extract` rewrites it and
 | `feed_stories` | 5 | [`0020_feed.sql`](../../migrations/0020_feed.sql) |
 | `hub_runs` | 10 | [`0076_hub_runs_skipped.sql`](../../migrations/0076_hub_runs_skipped.sql) |
 | `hub_sweep` | 2 | [`0075_hub_sweep.sql`](../../migrations/0075_hub_sweep.sql) |
-| `idea_runs` | 15 | [`0021_idea_runs.sql`](../../migrations/0021_idea_runs.sql), [`0022_idea_runs_question.sql`](../../migrations/0022_idea_runs_question.sql), [`0023_autopilot_verify.sql`](../../migrations/0023_autopilot_verify.sql) |
+| `idea_runs` | 15 | [`0096_idea_runs_held.sql`](../../migrations/0096_idea_runs_held.sql) |
 | `ingest_batch_items` | 19 | [`0065_ingest_api.sql`](../../migrations/0065_ingest_api.sql), [`0067_ingest_warnings.sql`](../../migrations/0067_ingest_warnings.sql) |
 | `ingest_batches` | 16 | [`0065_ingest_api.sql`](../../migrations/0065_ingest_api.sql) |
 | `ingest_events` | 13 | [`0065_ingest_api.sql`](../../migrations/0065_ingest_api.sql) |

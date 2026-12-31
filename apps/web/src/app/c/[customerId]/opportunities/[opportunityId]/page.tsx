@@ -15,6 +15,7 @@ import { ActionButton } from "@/components/action-button";
 import { CopyPrompt } from "./copy-prompt";
 import { implementIdeaAction } from "../implement-action";
 import { writeArticleAction } from "../write-article-action";
+import { marketingReturnValues, withMarketingReturn, type MarketingReturnQuery } from "../../marketing-return-context";
 import "../../seo/evidence-workspace.css";
 import { readCrawlseoRefs } from "@/lib/crawlseo-refs";
 
@@ -31,7 +32,7 @@ export default async function IdeaPage({
   searchParams,
 }: {
   params: Promise<{ customerId: string; opportunityId: string }>;
-  searchParams: Promise<{ kind?: string; evidence?: string; write?: string; code?: string }>;
+  searchParams: Promise<MarketingReturnQuery & { kind?: string; evidence?: string; write?: string; code?: string; notice?: string }>;
 }) {
   const { customerId, opportunityId } = await params;
   await requireAccess(customerId);
@@ -40,6 +41,8 @@ export default async function IdeaPage({
   // them over; a link from anywhere else simply shows less.
   const from = await searchParams;
   if (customerId === "all") notFound();
+  const selectedSite = from.siteId ?? from.marketingSite;
+  const returnValues = marketingReturnValues(customerId, from);
 
   const database = await db();
   const bindings = await readBindings(database, customerId);
@@ -47,7 +50,7 @@ export default async function IdeaPage({
   if (!projectId) notFound();
   const back = (
     <p className="rec-back">
-      <Link href={`/c/${customerId}/seo`}>← SEO recommendations</Link>
+      <Link href={withMarketingReturn(`/c/${customerId}/seo`, returnValues)}>← SEO recommendations</Link>
     </p>
   );
 
@@ -66,16 +69,12 @@ export default async function IdeaPage({
     );
   }
 
-  // Three independent reads: which customer this is, which site the change would land on, and
-  // what the autopilot decided last time. Asking for them one after another made the page wait
-  // three times for facts that never depend on each other.
-  const [customerRow, site, run] = await Promise.all([
+  const [customerRow, site] = await Promise.all([
     database.prepare("SELECT name, domain FROM customers WHERE id = ?1").bind(customerId).first<{
       name: string;
       domain: string | null;
     }>(),
     readSiteForPage(database, customerId, brief.pageUrl),
-    readAction(database, customerId, opportunityId),
   ]);
   const customer = customerRow ?? { name: customerId, domain: null };
   const prompt = renderAgentPrompt(brief, { domain: customer.domain ?? customer.name, platform: platformOf(bindings) });
@@ -91,8 +90,12 @@ export default async function IdeaPage({
   const positioned = searches.reduce((sum, query) => sum + (query.position != null ? query.impressions : 0), 0);
   const position = positioned > 0 ? Math.round((weighted / positioned) * 10) / 10 : null;
 
-  const sendable = Boolean(site && site.status === "ready" && brief.action && brief.successMeasure);
-  const send = sendable ? implementIdeaAction.bind(null, customerId, opportunityId) : null;
+  const matchesSelection = selectedSite === undefined ||
+    (typeof selectedSite === "string" && selectedSite !== "" && selectedSite === selectedSite.trim() && selectedSite === site?.id);
+  const run = site && matchesSelection ? await readAction(database, customerId, opportunityId, site.id) : null;
+  const send = site?.status === "ready" && matchesSelection && brief.action && brief.successMeasure
+    ? implementIdeaAction.bind(null, customerId, opportunityId, site.id, returnValues)
+    : null;
 
   const whyNow = searches.length
     ? `Seen ${impressions.toLocaleString("en-GB")} times in Google${position != null ? `, usually around #${Math.round(position)}` : ""}${
@@ -107,6 +110,7 @@ export default async function IdeaPage({
           {back}
           <header className="rec-header">
             <div className="rec-chips">
+              <span className="rec-chip">Project-wide recommendation</span>
               <span className="rec-chip" data-tone={status.tone}>{status.label}</span>
               {kind ? <span className="rec-chip">{kind.label}</span> : null}
               {evidence ? <span className="rec-chip" title={evidence.what}>{evidence.label}</span> : null}
@@ -139,6 +143,7 @@ export default async function IdeaPage({
             ) : (
               <p className="rec-action rec-missing">No change has been recorded for this recommendation yet.</p>
             )}
+            {site ? <p className="rec-note">Editor destination: <strong>{site.domain || site.url || site.name || site.id}</strong></p> : null}
             <div className="rec-do-actions">
               {send ? (
                 <ActionButton action={send} label="Send to site editor" busy="Checking this recommendation…" />
@@ -147,7 +152,7 @@ export default async function IdeaPage({
                 Copy instructions
               </a>
               <ActionButton
-                action={writeArticleAction.bind(null, customerId, opportunityId)}
+                action={writeArticleAction.bind(null, customerId, opportunityId, returnValues)}
                 label="Write the article"
                 busy="Writing the article…"
                 variant="quiet"
@@ -160,8 +165,13 @@ export default async function IdeaPage({
                   : `The article could not be started (${from.code || "unknown reason"}).`}
               </p>
             ) : null}
+            {from.notice === "destination-changed" || from.notice === "no-site" ? (
+              <p className="rec-note" role="status">The editor destination changed or is no longer available. Nothing was sent.</p>
+            ) : null}
             {!site ? (
-              <p className="rec-note">This site is managed elsewhere. Copy the instructions for your editor.</p>
+              <p className="rec-note">This recommendation doesn&apos;t match exactly one website on this account. Copy the instructions for your editor.</p>
+            ) : !matchesSelection ? (
+              <p className="rec-note">Select the destination website in SEO before sending this recommendation.</p>
             ) : site.status !== "ready" ? (
               <p className="rec-note">This action is available when the site is online.</p>
             ) : !brief.action || !brief.successMeasure ? (
@@ -172,8 +182,9 @@ export default async function IdeaPage({
             {run?.verdict === "held" ? (
               <div className="rec-held">
                 <b>Waiting on you.</b> {run.question || run.reason || "One thing is needed before this can be sent."}
-                {site ? (
-                  <Link href={`/c/${customerId}/site/${site.id}/edit`}>Answer in site conversation</Link>
+                {site && run.site_id === site.id && matchesSelection ? (
+                  <><Link href={`/c/${customerId}/site/${site.id}/edit`}>Answer in site conversation</Link>
+                    <p>Then return here and select “Send to site editor” to review it again.</p></>
                 ) : null}
               </div>
             ) : null}
@@ -328,7 +339,9 @@ export default async function IdeaPage({
           <div className="rec-rail-check">
             <span className="rec-label">Latest check</span>
             <p>
-              {!run
+              {!site || !matchesSelection
+                ? "Select the destination website to see its checks."
+                : !run
                 ? "Not checked yet."
                 : run.verdict === "held"
                   ? `Waiting on you · ${run.created_at.slice(0, 10)}`
@@ -352,7 +365,7 @@ export default async function IdeaPage({
               It went live, but the check found a problem. {run.verification || "The result is not right."}
             </p>
           ) : null}
-          {site ? (
+          {site && matchesSelection ? (
             <Link className="btn-quiet" href={`/c/${customerId}/site/${site.id}/edit`}>
               Review site conversation
             </Link>

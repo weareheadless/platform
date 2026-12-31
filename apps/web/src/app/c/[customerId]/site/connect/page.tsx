@@ -3,7 +3,7 @@ import Link from "next/link";
 import { connectWixAction } from "@/app/c/[customerId]/site/connect/actions";
 import { requireAccess } from "@/lib/auth";
 import { db } from "@/lib/db";
-import { readSite } from "@/lib/sites";
+import { listSitesForSwitcher } from "@/lib/sites";
 
 /**
  * Connect a Wix Headless site.
@@ -34,7 +34,8 @@ export default async function ConnectSitePage({
   const { customerId } = await params;
   const { error } = await searchParams;
   await requireAccess(customerId);
-  const existing = await readSite(await db(), customerId);
+  if (customerId === "all") return <p>Choose a business before connecting a website.</p>;
+  const existing = await listSitesForSwitcher(await db(), customerId);
 
   return (
     <>
@@ -49,13 +50,13 @@ export default async function ConnectSitePage({
         </p>
       ) : null}
 
-      {existing ? (
+      {existing.length ? (
         <section className="panel">
           <h2 className="panel-title">This account already has a site</h2>
-          <p>
-            <Link href={`/c/${customerId}/site/${existing.id}/edit`}>{existing.name ?? existing.url}</Link> is the site this account works on.
-            Connect a Wix site from an account that has none, or disconnect the current one in settings first.
-          </p>
+          <p>Connecting a Wix site requires an account with no websites. Open an existing website:</p>
+          <ul>{existing.map(site => <li key={site.id}>
+            <Link href={`/c/${encodeURIComponent(customerId)}/site/${encodeURIComponent(site.id)}/edit`}>{site.domain ?? site.url}</Link>
+          </li>)}</ul>
         </section>
       ) : (
         <section className="panel">

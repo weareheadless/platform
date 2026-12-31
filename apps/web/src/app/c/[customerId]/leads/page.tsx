@@ -1,16 +1,23 @@
 import { notFound, redirect } from "next/navigation";
 
+import { SiteChoice } from "@/components/site-choice";
 import { YourSite } from "@/components/your-site";
 import { requireAccess } from "@/lib/auth";
+import { resolveDashboardSiteSelection } from "@/lib/dashboard-site-selection";
 import { db } from "@/lib/db";
-import { readDesigns, readSite } from "@/lib/sites";
+import { listSitesForSwitcher, readDesigns } from "@/lib/sites";
 
 /**
- * Leads belong to one site, the same way its Today feed does: this resolves the account's
- * newest site and sends the owner to its Leads page, or offers to make the first site. It is a
- * resolver only, so the nav link works on an account screen that named no site.
+ * Leads belong to one site: send the owner to the selected or sole site's Leads page,
+ * let them choose among sites, or offer to make the first site.
  */
-export default async function AccountLeadsPage({ params }: { params: Promise<{ customerId: string }> }) {
+export default async function AccountLeadsPage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ customerId: string }>;
+  searchParams?: Promise<Record<string, string | string[] | undefined>>;
+}) {
   const { customerId } = await params;
   await requireAccess(customerId);
 
@@ -26,10 +33,16 @@ export default async function AccountLeadsPage({ params }: { params: Promise<{ c
   }
 
   const database = await db();
-  const site = await readSite(database, customerId);
-  if (site) redirect(`/c/${customerId}/site/${site.id}/leads`);
+  const requested = (await searchParams)?.siteId;
+  const sites = await listSitesForSwitcher(database, customerId);
+  const selection = resolveDashboardSiteSelection(sites.map((site) => site.id), requested);
+  if (!selection.ok) {
+    if (sites.length === 0) notFound();
+    return <SiteChoice customerId={customerId} sites={sites} section="leads" />;
+  }
+  if (selection.siteId !== null) redirect(`/c/${customerId}/site/${encodeURIComponent(selection.siteId)}/leads`);
 
-  const customer = await database.prepare("SELECT name FROM customers WHERE id = ?1").bind(customerId).first<{ name: string }>();
+  const customer = await database.prepare("SELECT name FROM customers WHERE id = ?1 AND status != 'retired'").bind(customerId).first<{ name: string }>();
   if (!customer) notFound();
   return <YourSite customerId={customerId} customerName={customer.name} site={null} designs={await readDesigns().catch(() => ({}))} />;
 }

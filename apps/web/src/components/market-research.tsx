@@ -127,7 +127,7 @@ export function MarketResearch({ customerId, siteId, first, ratings, now, writeF
                         label="Draft article" busy="Starting draft…" variant="quiet" />
                       <ResearchEdit customerId={customerId} siteId={siteId}
                         instruction={`Prepare a website change for my review based on this research. Do not publish.\n\n${context}`} />
-                      {item.opportunityId && <Link href={`/c/${customerId}/opportunities/${encodeURIComponent(item.opportunityId)}`}>View opportunity ↗</Link>}
+                      {item.opportunityId && <Link href={`/c/${customerId}/opportunities/${encodeURIComponent(item.opportunityId)}?marketingSite=${encodeURIComponent(siteId)}`}>View opportunity ↗</Link>}
                     </>}
                   </div>
                 </div>

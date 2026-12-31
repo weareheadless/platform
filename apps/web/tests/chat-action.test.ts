@@ -105,6 +105,8 @@ describe("asking the assistant", () => {
     expect(await askAssistantAction("tenant-a", "site-b", "hi")).toMatchObject({ kind: "choose", reason: "not_ready", requested: "site-b" });
     expect(await askAssistantAction("tenant-a", "site-gone", "hi")).toMatchObject({ kind: "choose", reason: "unknown" });
     expect(await askAssistantAction("tenant-a", " ", "hi")).toMatchObject({ kind: "choose", reason: "unknown" });
+    expect(await askAssistantAction("tenant-a", " site-a ", "hi")).toMatchObject({ kind: "choose", reason: "unknown" });
+    expect(await readAssistantAction("tenant-a", "site-a ")).toMatchObject({ kind: "choose", reason: "unknown" });
     expect(await askAssistantAction("tenant-a", ["site-a"] as unknown as string, "hi")).toMatchObject({ kind: "choose", reason: "unknown", requested: null });
     expect(stored(sqlite)).toEqual([]);
     expect(state.queue.send).not.toHaveBeenCalled();

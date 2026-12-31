@@ -169,7 +169,7 @@ export function MarketingBrief({ ctx, data, viewerId }: Props & { viewerId?: str
           <p>{data.review.line}</p>
           <MkLinks>
             <MkLink href={viewHref(ctx, "strategy")}>Review state</MkLink>
-            <MkLink href={`${ctx.base}/settings${ctx.returnScope}`}>Business profile in Settings</MkLink>
+            <MkLink href={`${ctx.base}/settings?siteId=${encodeURIComponent(ctx.siteId)}`}>Business profile in Settings</MkLink>
           </MkLinks>
         </MkCard>
       )}

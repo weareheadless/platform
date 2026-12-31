@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { marketRatingAction, writeFindingAction } from "@/app/c/[customerId]/site/[siteId]/feed-actions";
+import { ContentJobError } from "@/lib/content-jobs";
 
 const mocks = vi.hoisted(() => ({
   requireAccess: vi.fn(),
@@ -119,13 +120,40 @@ describe("market rating action", () => {
     await marketRatingAction("acct", "site-1", "f1", save);
     expect(mocks.saveRating).not.toHaveBeenCalled();
   });
+
+  it("does not read or change market ratings for an unowned site", async () => {
+    mocks.readSiteForCustomer.mockResolvedValueOnce(null);
+    const save = new FormData();
+    save.set("rating", "relevant");
+    await marketRatingAction("acct", "foreign", "f1", save);
+    expect(mocks.readSiteForCustomer).toHaveBeenCalledWith(database, "acct", "foreign");
+    expect(mocks.listResearchFindings).not.toHaveBeenCalled();
+    expect(mocks.saveRating).not.toHaveBeenCalled();
+  });
 });
 
 describe("writing from a market finding", () => {
   it("re-reads the exact market item by id and redirects to updates when it cannot be found", async () => {
     mocks.listResearchFindings.mockResolvedValueOnce({ total: 0, items: [], nextCursor: null, notConfigured: false, failed: false });
-    await expect(writeFindingAction("acct", "site-1", "news-99")).rejects.toThrow("NEXT_REDIRECT:/c/acct/updates?write=unavailable");
+    await expect(writeFindingAction("acct", "site-1", "news-99"))
+      .rejects.toThrow("NEXT_REDIRECT:/c/acct/updates?write=unavailable&siteId=site-1");
     expect(mocks.listResearchFindings).toHaveBeenCalledWith("platform:acct", { market: true, id: "news-99" });
     expect(mocks.createContentJob).not.toHaveBeenCalled();
+  });
+
+  it("keeps the return site on a new draft without assigning a publication destination", async () => {
+    mocks.createContentJob.mockResolvedValueOnce({ id: "job-1" });
+    await expect(writeFindingAction("acct", "site-1", "f1"))
+      .rejects.toThrow("NEXT_REDIRECT:/c/acct/jobs/job-1?marketingSite=site-1");
+    expect(mocks.createContentJob).toHaveBeenCalledWith(database, expect.objectContaining({
+      delivery: "draft", destinationRef: "", target: null,
+    }));
+  });
+
+  it("keeps the exact site on the Updates redirect when the writer declines a draft", async () => {
+    mocks.readSiteForCustomer.mockResolvedValueOnce({ id: "site/a&b", customer_id: "acct" });
+    mocks.createContentJob.mockRejectedValueOnce(new ContentJobError("refused"));
+    await expect(writeFindingAction("acct", "site/a&b", "f1"))
+      .rejects.toThrow("NEXT_REDIRECT:/c/acct/updates?write=unavailable&siteId=site%2Fa%26b");
   });
 });

@@ -36,9 +36,10 @@ export async function readyAssistantSites(database: D1Database, customerId: stri
 export async function resolveAssistantSite(database: D1Database, customerId: string, requested: unknown): Promise<AssistantSite> {
   const sites = await readyAssistantSites(database, customerId);
   if (requested !== null && requested !== undefined) {
-    const id = typeof requested === "string" ? requested.trim() : "";
-    if (!id) return { ok: false, reason: "unknown", sites };
-    const site = await readSiteForCustomer(database, customerId, id);
+    if (typeof requested !== "string" || !requested || requested !== requested.trim()) {
+      return { ok: false, reason: "unknown", sites };
+    }
+    const site = await readSiteForCustomer(database, customerId, requested);
     if (!site) return { ok: false, reason: "unknown", sites };
     if (site.status !== "ready") return { ok: false, reason: "not_ready", sites };
     return { ok: true, site };

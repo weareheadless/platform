@@ -2,6 +2,7 @@
 
 import { useRef, useState } from "react";
 import { useFormStatus } from "react-dom";
+import { MarketingReturnInputs } from "../marketing-return-context";
 
 function SaveButton({ busy }: { busy: boolean }) {
   const { pending } = useFormStatus();
@@ -26,6 +27,7 @@ export function WeeklyDraftSaveForm({
   locales,
   instruction,
   submissionId,
+  returnValues,
 }: {
   action: (formData: FormData) => Promise<void>;
   day: string;
@@ -34,6 +36,7 @@ export function WeeklyDraftSaveForm({
   locales: string;
   instruction: string;
   submissionId: string;
+  returnValues: string[];
 }) {
   const locked = useRef(false);
   const [busy, setBusy] = useState(false);
@@ -57,6 +60,7 @@ export function WeeklyDraftSaveForm({
         if (locked.current) event.preventDefault();
       }}
     >
+      <MarketingReturnInputs values={returnValues} />
       <input type="hidden" name="submissionId" value={submissionId} />
       <input type="hidden" name="day" value={day} />
       <input type="hidden" name="time" value={time} />

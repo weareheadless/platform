@@ -10,6 +10,7 @@ import { db } from "@/lib/db";
 import { readProfile } from "@/lib/profile";
 import { articleInstructionFor } from "@/lib/recommendation-instruction";
 import { readCrawlseoRefs } from "@/lib/crawlseo-refs";
+import { withMarketingReturn } from "../marketing-return-context";
 
 const ideaPath = (customerId: string, opportunityId: string) => `/c/${customerId}/opportunities/${opportunityId}`;
 const jobPath = (customerId: string, jobId: string) => `/c/${customerId}/jobs/${jobId}`;
@@ -22,16 +23,17 @@ const jobPath = (customerId: string, jobId: string) => `/c/${customerId}/jobs/${
  * It has no destination on purpose. Publishing a page is a different decision from writing one,
  * so the draft lands in the account's content list and nothing reaches a site.
  */
-export async function writeArticleAction(customerId: string, opportunityId: string): Promise<void> {
+export async function writeArticleAction(customerId: string, opportunityId: string, returnValues: string[] = []): Promise<void> {
   await requireAccess(customerId);
+  const back = (href: string) => withMarketingReturn(href, returnValues);
   const database = await db();
 
   const projectRef = (await readCrawlseoRefs(database, customerId)).project;
   const project = projectRef ? { value: projectRef } : null;
-  if (!project?.value) redirect(`${ideaPath(customerId, opportunityId)}?notice=no-project`);
+  if (!project?.value) redirect(back(`${ideaPath(customerId, opportunityId)}?notice=no-project`));
 
   const brief = await readBrief(project.value, opportunityId).catch(() => null);
-  if (!brief) redirect(`${ideaPath(customerId, opportunityId)}?notice=no-brief`);
+  if (!brief) redirect(back(`${ideaPath(customerId, opportunityId)}?notice=no-brief`));
 
   // What the owner asked for is the change; the recommendation's own words are the brief, so a
   // person reading the draft can tell which advice it was written from.
@@ -62,11 +64,11 @@ export async function writeArticleAction(customerId: string, opportunityId: stri
       await dispatchContentJob(database, claimed.run, claimed.run.leaseOwner ?? "", await contentJobQueue());
     }
     revalidatePath(`/c/${customerId}/jobs`);
-    redirect(jobPath(customerId, job.id));
+    redirect(back(jobPath(customerId, job.id)));
   } catch (error) {
     if (error instanceof ContentJobError) {
       // A missing Editorial tenant mapping is a real answer, not a broken button: say which.
-      redirect(`${ideaPath(customerId, opportunityId)}?write=unavailable&code=${encodeURIComponent(error.code)}`);
+      redirect(back(`${ideaPath(customerId, opportunityId)}?write=unavailable&code=${encodeURIComponent(error.code)}`));
     }
     throw error;
   }

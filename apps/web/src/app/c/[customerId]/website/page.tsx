@@ -1,21 +1,28 @@
-import { redirect } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 
 import "@/components/owner-preview/spaces.css";
+import { SiteChoice } from "@/components/site-choice";
 import { YourSite } from "@/components/your-site";
 import { requireAccess } from "@/lib/auth";
+import { resolveDashboardSiteSelection } from "@/lib/dashboard-site-selection";
 import { db } from "@/lib/db";
-import { readSite } from "@/lib/sites";
+import { listSitesForSwitcher } from "@/lib/sites";
 import { readBindings } from "@/lib/views";
 
 /**
  * The Website tab: the site itself.
  *
- * An account with a hosted site lands in its workspace — the chat and the live site — because
- * that is where the site is changed. An account whose site lives elsewhere (Wix, WordPress) is
- * told so rather than being offered a site we cannot edit. Everything about search is the SEO
- * tab, which is a different job: there you read what to change, here you change it.
+ * A selected or sole hosted site opens its workspace — the chat and the live site — because
+ * that is where the site is changed. Otherwise the owner chooses a site, or sees the first-site
+ * or externally managed fallback.
  */
-export default async function WebsiteTab({ params }: { params: Promise<{ customerId: string }> }) {
+export default async function WebsiteTab({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ customerId: string }>;
+  searchParams?: Promise<Record<string, string | string[] | undefined>>;
+}) {
   const { customerId } = await params;
   await requireAccess(customerId);
 
@@ -32,12 +39,18 @@ export default async function WebsiteTab({ params }: { params: Promise<{ custome
   }
 
   const database = await db();
-  const [hosted, bindings] = await Promise.all([
-    readSite(database, customerId),
-    readBindings(database, customerId),
-  ]);
-  if (hosted) redirect(`/c/${customerId}/site/${hosted.id}/edit`);
+  const requested = (await searchParams)?.siteId;
+  const sites = await listSitesForSwitcher(database, customerId);
+  const selection = resolveDashboardSiteSelection(sites.map((site) => site.id), requested);
+  if (!selection.ok) {
+    if (sites.length === 0) notFound();
+    return <SiteChoice customerId={customerId} sites={sites} section="website" />;
+  }
+  if (selection.siteId !== null) redirect(`/c/${customerId}/site/${encodeURIComponent(selection.siteId)}/edit`);
 
+  const customer = await database.prepare("SELECT id FROM customers WHERE id = ?1 AND status != 'retired'").bind(customerId).first();
+  if (!customer) notFound();
+  const bindings = await readBindings(database, customerId);
   const elsewhere = bindings.some((binding) => binding.system === "platform" || binding.system === "wix_site");
   return (
     <div className="ws-root">

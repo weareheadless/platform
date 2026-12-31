@@ -4,7 +4,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useRef, useState } from "react";
-import { resolveDashboardSiteSelection } from "@/lib/dashboard-site-selection";
+import { scopeOf, SITE_WORKSPACES } from "@/components/section-nav";
 import type { SwitcherSite } from "@/lib/sites";
 
 /** A site's address without the scheme: what the owner recognises it by. */
@@ -55,16 +55,10 @@ function ContextSelector({ customers, sites, operator, fallbackCustomer, query }
   const [search, setSearch] = useState("");
   const customerId = pathname.match(/^\/c\/([^/]+)/)?.[1] ?? fallbackCustomer;
   const section = pathname.split("/")[3] ?? "feed";
-  const siteScoped = section === "marketing" || section === "analytics";
-  const eligible = siteScoped ? sites.filter(row => row.status === "ready") : sites;
-  const requested = query?.getAll("siteId") ?? [];
-  const selection = siteScoped && query
-    ? resolveDashboardSiteSelection(eligible.filter(row => row.customer_id === customerId).map(row => row.id),
-      requested.length > 1 ? requested : requested[0])
-    : null;
-  const siteId = siteScoped
-    ? selection?.ok ? selection.siteId : null
-    : pathname.match(/\/site\/([^/]+)/)?.[1] ?? query?.get("siteId") ?? query?.get("marketingSite");
+  const readyOnly = section === "marketing" || section === "analytics";
+  const eligible = readyOnly ? sites.filter(row => row.status === "ready") : sites;
+  const { siteId, refused, section: workspace } = scopeOf(pathname, query, sites);
+  const siteScoped = section !== "site" && SITE_WORKSPACES.has(workspace);
   const customer = customers.find(row => row.id === customerId);
   // A site belongs to one business: /c/A/site/B is not a page, so the header and the current
   // marker must not combine two customers into a context that does not exist.
@@ -72,17 +66,17 @@ function ContextSelector({ customers, sites, operator, fallbackCustomer, query }
   const businessName = customerId === "all" ? "All customers" : customer?.name ?? "Choose business";
   const scope = siteScoped && !site && customerId !== "all" ? "Choose a website" : scopeLine(businessName, site);
   const keep = siteScoped
-    ? pathname.endsWith("/marketing/conversation") ? "marketing/conversation" : section
+    ? pathname.endsWith("/marketing/conversation") ? "marketing/conversation" : workspace === "seo" ? "seo" : section
     : ["feed", "website", "seo", "content", "jobs", "settings", "runs", "overview", "autopilot", "cms"].includes(section) ? section : "feed";
   const navigationKey = query?.toString();
   const destination = (businessId: string, nextSiteId?: string) => {
     const base = `/c/${encodeURIComponent(businessId)}`;
-    if (!siteScoped) return nextSiteId ? `${base}/site/${encodeURIComponent(nextSiteId)}` : `${base}/${keep}`;
+    if (!siteScoped && section !== "autopilot") return nextSiteId ? `${base}/site/${encodeURIComponent(nextSiteId)}` : `${base}/${keep}`;
     const params = new URLSearchParams();
     if (nextSiteId) params.set("siteId", nextSiteId);
     const key = section === "analytics" ? "days" : "view";
     const values = query?.getAll(key);
-    if (keep !== "marketing/conversation" && values?.length === 1) params.set(key, values[0]!);
+    if (readyOnly && keep !== "marketing/conversation" && values?.length === 1) params.set(key, values[0]!);
     const suffix = params.toString();
     return `${base}/${keep}${suffix ? `?${suffix}` : ""}`;
   };
@@ -122,7 +116,7 @@ function ContextSelector({ customers, sites, operator, fallbackCustomer, query }
           {operator && !q ? <Link href={destination("all")} aria-current={customerId === "all" ? "page" : undefined}>All customers <span>Operator workspace</span></Link> : null}
           {!groups.length ? <div className="context-empty"><p>No matching businesses or sites.</p><button type="button" onClick={() => setSearch("")}>Clear search</button></div> : null}
           {groups.map(business => <div className="context-group" key={business.id}>
-            <Link href={destination(business.id)} className="context-business" aria-current={customerId === business.id && !siteId ? "page" : undefined}>
+            <Link href={destination(business.id)} className="context-business" aria-current={customerId === business.id && !siteId && !refused ? "page" : undefined}>
               {business.name}<span>Business workspace</span>
             </Link>
             {business.sites.map(row => <Link className="context-site" key={row.id} href={destination(business.id, row.id)} aria-current={customerId === business.id && siteId === row.id ? "page" : undefined}>

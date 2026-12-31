@@ -10,8 +10,10 @@ import type {
   CrawlseoPlanBoardOpportunityGroup,
   CrawlseoPlanBoardStep,
   CrawlseoPlanCardView,
+  CrawlseoPlanDecision,
   CrawlseoPlanItemView,
 } from "@/lib/crawlseo";
+import type { SeoPlanSite } from "@/lib/seo-plan-site";
 
 /**
  * CrawlSEO's plan board, as it answered it.
@@ -123,14 +125,16 @@ function AgentDetails({ label, payload }: { label?: string; payload: unknown }) 
   );
 }
 
+type BindDecision = (itemId: string, decision: CrawlseoPlanDecision) => () => Promise<void>;
+
 function BoardItem({
   entry,
   card,
-  customerId,
+  bindDecision,
 }: {
   entry: CrawlseoPlanBoardItem;
   card: CrawlseoPlanBoardCard;
-  customerId: string;
+  bindDecision: BindDecision | null;
 }) {
   const item = entry.item;
   return (
@@ -153,17 +157,17 @@ function BoardItem({
           {item.decidedAt ? ` · ${item.decidedAt.slice(0, 10)}` : ""}
         </p>
       ) : null}
-      {item.id && (item.status === "proposed" || item.status === "accepted") ? (
+      {bindDecision && item.id && (item.status === "proposed" || item.status === "accepted") ? (
         <div className="seo-plan-actions">
           {item.status === "proposed" ? (
             <ActionButton
-              action={decidePlanItemAction.bind(null, customerId, item.id, "accepted")}
+              action={bindDecision(item.id, "accepted")}
               label="Accept"
               busy="Saving…"
             />
           ) : null}
           <ActionButton
-            action={decidePlanItemAction.bind(null, customerId, item.id, "dismissed")}
+            action={bindDecision(item.id, "dismissed")}
             label="Dismiss"
             busy="Saving…"
             variant="quiet"
@@ -178,12 +182,12 @@ function BoardItem({
 function StepBlock({
   step,
   card,
-  customerId,
+  bindDecision,
   collapsed,
 }: {
   step: CrawlseoPlanBoardStep;
   card: CrawlseoPlanBoardCard;
-  customerId: string;
+  bindDecision: BindDecision | null;
   collapsed?: boolean;
 }) {
   const stepState = step.items.some((entry) => entry.item.status === "accepted") ? "Accepted" : "New";
@@ -201,7 +205,7 @@ function StepBlock({
       ) : null}
       <ul className="seo-plan-items">
         {step.items.map((entry) => (
-          <BoardItem key={entry.item.key} entry={entry} card={card} customerId={customerId} />
+          <BoardItem key={entry.item.key} entry={entry} card={card} bindDecision={bindDecision} />
         ))}
       </ul>
     </div>
@@ -257,7 +261,7 @@ function OpportunityItem({ group, outside }: { group: CrawlseoPlanBoardOpportuni
   );
 }
 
-function BoardCard({ card, customerId }: { card: CrawlseoPlanBoardCard; customerId: string }) {
+function BoardCard({ card, bindDecision }: { card: CrawlseoPlanBoardCard; bindDecision: BindDecision | null }) {
   return (
     <li className="seo-plan-card" data-plan-card-key={card.key}>
       <div className="seo-plan-card-head">
@@ -283,7 +287,7 @@ function BoardCard({ card, customerId }: { card: CrawlseoPlanBoardCard; customer
       ) : null}
 
       {card.activeStep ? (
-        <StepBlock step={card.activeStep} card={card} customerId={customerId} />
+        <StepBlock step={card.activeStep} card={card} bindDecision={bindDecision} />
       ) : (
         <p className="seo-plan-empty">
           {card.status === "done"
@@ -314,7 +318,7 @@ function BoardCard({ card, customerId }: { card: CrawlseoPlanBoardCard; customer
           <summary>Other steps · {card.otherSteps.length}</summary>
           <div className="seo-plan-other-steps-body">
             {card.otherSteps.map((step) => (
-              <StepBlock key={step.key} step={step} card={card} customerId={customerId} collapsed />
+              <StepBlock key={step.key} step={step} card={card} bindDecision={bindDecision} collapsed />
             ))}
           </div>
         </details>
@@ -325,7 +329,7 @@ function BoardCard({ card, customerId }: { card: CrawlseoPlanBoardCard; customer
   );
 }
 
-function OutsideItem({ item, customerId }: { item: CrawlseoPlanItemView; customerId: string }) {
+function OutsideItem({ item, bindDecision }: { item: CrawlseoPlanItemView; bindDecision: BindDecision | null }) {
   const reason = item.pages.find((page) => page.reason)?.reason ?? null;
   return (
     <li className="seo-plan-item" data-plan-item-key={item.key}>
@@ -355,17 +359,17 @@ function OutsideItem({ item, customerId }: { item: CrawlseoPlanItemView; custome
           {item.decidedAt ? ` · ${item.decidedAt.slice(0, 10)}` : ""}
         </p>
       ) : null}
-      {item.id && (item.status === "proposed" || item.status === "accepted") ? (
+      {bindDecision && item.id && (item.status === "proposed" || item.status === "accepted") ? (
         <div className="seo-plan-actions">
           {item.status === "proposed" ? (
             <ActionButton
-              action={decidePlanItemAction.bind(null, customerId, item.id, "accepted")}
+              action={bindDecision(item.id, "accepted")}
               label="Accept"
               busy="Saving…"
             />
           ) : null}
           <ActionButton
-            action={decidePlanItemAction.bind(null, customerId, item.id, "dismissed")}
+            action={bindDecision(item.id, "dismissed")}
             label="Dismiss"
             busy="Saving…"
             variant="quiet"
@@ -415,11 +419,11 @@ function Section({
 export function SeoPlanBoard({
   customerId,
   board,
-  notice,
+  planSite,
 }: {
   customerId: string;
   board: CrawlseoPlanBoard;
-  notice?: string | null;
+  planSite: SeoPlanSite | null;
 }) {
   if (board.reason) {
     return (
@@ -432,7 +436,7 @@ export function SeoPlanBoard({
             <p role="status" className="seo-plan-prompt">
               Accept your story in WAH Settings to build the plan. Until then CrawlSEO proposes no plan.
             </p>
-            <Link className="btn-quiet" href={`/c/${customerId}/settings#brandscript-heading`}>
+            <Link className="btn-quiet" href={`/c/${customerId}/settings${planSite ? `?siteId=${encodeURIComponent(planSite.siteId)}` : ""}#brandscript-heading`}>
               Open WAH Settings: Your customers and story
             </Link>
           </>
@@ -443,6 +447,9 @@ export function SeoPlanBoard({
   }
 
   const outsideCount = board.outside.length + board.outsideCards.length;
+  const bindDecision: BindDecision | null = planSite
+    ? (itemId, decision) => decidePlanItemAction.bind(null, customerId, planSite, itemId, decision)
+    : null;
   return (
     <section className="seo-plan" aria-labelledby="seo-plan-heading">
       <div className="seo-plan-head">
@@ -451,10 +458,9 @@ export function SeoPlanBoard({
           {board.cards.length} cards · {board.rest.length + board.thisMonth.length} open · {board.finished.length} finished
         </p>
       </div>
-      {notice ? <p className="seo-plan-notice" role="status">{notice}</p> : null}
       <p className="seo-plan-intro">
         One card per job in CrawlSEO&apos;s plan order. Each card shows the first unfinished step; later steps stay folded.
-        Accepting records your decision only.
+        {bindDecision ? " Accepting records your decision only." : " This project plan is read-only."}
       </p>
       <p className="seo-plan-intro">
         Link check: {board.linkCoverage.pagesWithSegments} pages in the plan · {board.linkCoverage.complete} fully checked ·{" "}
@@ -470,7 +476,7 @@ export function SeoPlanBoard({
         ) : (
           <ul className="seo-plan-cards">
             {board.thisMonth.map((card) => (
-              <BoardCard key={card.key} card={card} customerId={customerId} />
+              <BoardCard key={card.key} card={card} bindDecision={bindDecision} />
             ))}
           </ul>
         )}
@@ -482,7 +488,7 @@ export function SeoPlanBoard({
         ) : (
           <ul className="seo-plan-cards">
             {board.rest.map((card) => (
-              <BoardCard key={card.key} card={card} customerId={customerId} />
+              <BoardCard key={card.key} card={card} bindDecision={bindDecision} />
             ))}
           </ul>
         )}
@@ -494,7 +500,7 @@ export function SeoPlanBoard({
         ) : (
           <ul className="seo-plan-cards">
             {board.finished.map((card) => (
-              <BoardCard key={card.key} card={card} customerId={customerId} />
+              <BoardCard key={card.key} card={card} bindDecision={bindDecision} />
             ))}
           </ul>
         )}
@@ -504,7 +510,7 @@ export function SeoPlanBoard({
         {board.outside.length > 0 ? (
           <ul className="seo-plan-items">
             {board.outside.map((item) => (
-              <OutsideItem key={item.key} item={item} customerId={customerId} />
+              <OutsideItem key={item.key} item={item} bindDecision={bindDecision} />
             ))}
           </ul>
         ) : null}

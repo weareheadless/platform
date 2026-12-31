@@ -22,7 +22,16 @@ import {
   validateLocales,
 } from "@/lib/content-jobs";
 
+import { withMarketingReturn } from "../marketing-return-context";
+
 const jobPath = (customerId: string, jobId: string) => `/c/${customerId}/jobs/${jobId}`;
+
+function jobReturnHref(href: string, customerId: string, formData?: FormData, ownerId = customerId): string {
+  if (!customerId || customerId === "all" || customerId !== ownerId) return href;
+  // These are navigation values, not job inputs; leave validation to the destination.
+  const values = formData?.getAll("marketingSite").filter((value): value is string => typeof value === "string") ?? [];
+  return withMarketingReturn(href, values);
+}
 
 type WeeklyDraftOutcome = { jobId: string } | { error: string };
 
@@ -122,7 +131,7 @@ export async function createWeeklyArticleDraftAction(customerId: string, formDat
     if (!instruction) throw new ContentJobError("invalid_instruction", "instruction is required");
   } catch (error) {
     back.set("error", error instanceof ContentJobError ? error.message : "The weekly schedule could not be read.");
-    redirect(`/c/${customerId}/jobs?${back.toString()}`);
+    redirect(jobReturnHref(`/c/${customerId}/jobs?${back.toString()}`, customerId, formData));
   }
 
   const localesJson = JSON.stringify(locales);
@@ -189,12 +198,12 @@ export async function createWeeklyArticleDraftAction(customerId: string, formDat
 
   if ("error" in outcome) {
     back.set("error", outcome.error);
-    redirect(`/c/${customerId}/jobs?${back.toString()}`);
+    redirect(jobReturnHref(`/c/${customerId}/jobs?${back.toString()}`, customerId, formData));
   }
 
   revalidatePath(`/c/${customerId}/jobs`);
   revalidatePath(jobPath(customerId, outcome.jobId));
-  redirect(`/c/${customerId}/jobs?view=schedules&saved=1&job=${encodeURIComponent(outcome.jobId)}`);
+  redirect(jobReturnHref(`/c/${customerId}/jobs?view=schedules&saved=1&job=${encodeURIComponent(outcome.jobId)}`, customerId, formData));
 }
 
 /**
@@ -202,32 +211,32 @@ export async function createWeeklyArticleDraftAction(customerId: string, formDat
  * job, which reads the execution. A second click while it runs finds the active execution, so
  * it never starts a parallel generation.
  */
-export async function runContentJobNowAction(customerId: string, jobId: string): Promise<void> {
+export async function runContentJobNowAction(customerId: string, jobId: string, formData?: FormData): Promise<void> {
   await requireAccess(customerId);
   const database = await db();
   const claimed = await claimManualOccurrence(database, customerId, jobId);
-  if (!claimed) redirect(`/c/${customerId}/jobs`);
+  if (!claimed) redirect(jobReturnHref(`/c/${customerId}/jobs`, customerId, formData));
   if (claimed.created) {
     await dispatchContentJob(database, claimed.run, claimed.run.leaseOwner ?? "", await contentJobQueue());
   }
   revalidatePath(jobPath(customerId, jobId));
-  redirect(jobPath(customerId, jobId));
+  redirect(jobReturnHref(jobPath(customerId, jobId), customerId, formData));
 }
 
-export async function pauseContentJobAction(customerId: string, jobId: string): Promise<void> {
+export async function pauseContentJobAction(customerId: string, jobId: string, formData?: FormData): Promise<void> {
   await requireAccess(customerId);
   await setContentJobState(await db(), customerId, jobId, "paused");
   revalidatePath(jobPath(customerId, jobId));
   revalidatePath(`/c/${customerId}/jobs`);
-  redirect(jobPath(customerId, jobId));
+  redirect(jobReturnHref(jobPath(customerId, jobId), customerId, formData));
 }
 
-export async function resumeContentJobAction(customerId: string, jobId: string): Promise<void> {
+export async function resumeContentJobAction(customerId: string, jobId: string, formData?: FormData): Promise<void> {
   await requireAccess(customerId);
   await setContentJobState(await db(), customerId, jobId, "active");
   revalidatePath(jobPath(customerId, jobId));
   revalidatePath(`/c/${customerId}/jobs`);
-  redirect(jobPath(customerId, jobId));
+  redirect(jobReturnHref(jobPath(customerId, jobId), customerId, formData));
 }
 
 /**
@@ -244,15 +253,17 @@ export async function toggleContentJobScheduleAction(
   ownerId: string,
   jobId: string,
   desired: "active" | "paused",
+  formData?: FormData,
 ): Promise<void> {
   await requireAccess(listCustomerId);
   await requireAccess(ownerId);
-  if (!ownerId || ownerId === "all") redirect(`/c/${listCustomerId}/jobs?view=schedules`);
-  if (desired !== "active" && desired !== "paused") redirect(`/c/${listCustomerId}/jobs?view=schedules`);
+  const back = jobReturnHref(`/c/${listCustomerId}/jobs?view=schedules`, listCustomerId, formData, ownerId);
+  if (!ownerId || ownerId === "all") redirect(back);
+  if (desired !== "active" && desired !== "paused") redirect(back);
   await setContentJobState(await db(), ownerId, jobId, desired);
   revalidatePath(`/c/${listCustomerId}/jobs`);
   revalidatePath(jobPath(ownerId, jobId));
-  redirect(`/c/${listCustomerId}/jobs?view=schedules`);
+  redirect(back);
 }
 
 /**
@@ -292,39 +303,39 @@ export async function rescheduleContentJobAction(
     back.set("cron", cron);
     back.set("timezone", timezone);
     back.set("error", failure);
-    redirect(`/c/${listCustomerId}/jobs?${back.toString()}`);
+    redirect(jobReturnHref(`/c/${listCustomerId}/jobs?${back.toString()}`, listCustomerId, formData, ownerId));
   }
   revalidatePath(`/c/${listCustomerId}/jobs`);
   revalidatePath(jobPath(ownerId, jobId));
   back.set("saved", "1");
-  redirect(`/c/${listCustomerId}/jobs?${back.toString()}`);
+  redirect(jobReturnHref(`/c/${listCustomerId}/jobs?${back.toString()}`, listCustomerId, formData, ownerId));
 }
 
 /**
  * Approval binds the artifact hash. Delivery then continues on the same execution; it does not
  * generate again, and a changed artifact invalidates the approval.
  */
-export async function approveContentJobArtifactAction(customerId: string, jobId: string, runId: string): Promise<void> {
+export async function approveContentJobArtifactAction(customerId: string, jobId: string, runId: string, formData?: FormData): Promise<void> {
   const session = await requireAccess(customerId);
   const database = await db();
   const approved = await approveContentJobArtifact(database, customerId, jobId, runId, session.sub);
   if ("error" in approved) {
-    redirect(`${jobPath(customerId, jobId)}?approval=${encodeURIComponent(approved.error)}`);
+    redirect(jobReturnHref(`${jobPath(customerId, jobId)}?approval=${encodeURIComponent(approved.error)}`, customerId, formData));
   }
   await dispatchContentJob(database, approved.run, approved.leaseOwner, await contentJobQueue());
   revalidatePath(jobPath(customerId, jobId));
-  redirect(jobPath(customerId, jobId));
+  redirect(jobReturnHref(jobPath(customerId, jobId), customerId, formData));
 }
 
 /** Check a delivery whose receipt could not be read. The same operation key means no second entry. */
-export async function reconcileContentJobDeliveryAction(customerId: string, jobId: string, runId: string): Promise<void> {
+export async function reconcileContentJobDeliveryAction(customerId: string, jobId: string, runId: string, formData?: FormData): Promise<void> {
   await requireAccess(customerId);
   const database = await db();
   const retried = await retryContentJobDelivery(database, customerId, jobId, runId);
-  if ("error" in retried) redirect(`${jobPath(customerId, jobId)}?approval=${encodeURIComponent(retried.error)}`);
+  if ("error" in retried) redirect(jobReturnHref(`${jobPath(customerId, jobId)}?approval=${encodeURIComponent(retried.error)}`, customerId, formData));
   await dispatchContentJob(database, retried.run, retried.leaseOwner, await contentJobQueue());
   revalidatePath(jobPath(customerId, jobId));
-  redirect(jobPath(customerId, jobId));
+  redirect(jobReturnHref(jobPath(customerId, jobId), customerId, formData));
 }
 
 /**
@@ -332,13 +343,13 @@ export async function reconcileContentJobDeliveryAction(customerId: string, jobI
  * continuation is to keep observing the post that exists, so the page offers this instead of a
  * second "Run now" that would pay for the same article twice.
  */
-export async function keepWaitingOnEditorialAction(customerId: string, jobId: string, runId: string): Promise<void> {
+export async function keepWaitingOnEditorialAction(customerId: string, jobId: string, runId: string, formData?: FormData): Promise<void> {
   await requireAccess(customerId);
   const database = await db();
   const run = await readContentJobRunForCustomer(database, customerId, jobId, runId);
   const resumed = run ? await resumeGenerationObservation(database, run.id) : null;
-  if (!resumed) redirect(`${jobPath(customerId, jobId)}?waiting=not_possible`);
+  if (!resumed) redirect(jobReturnHref(`${jobPath(customerId, jobId)}?waiting=not_possible`, customerId, formData));
   await dispatchContentJob(database, resumed.run, resumed.leaseOwner, await contentJobQueue());
   revalidatePath(jobPath(customerId, jobId));
-  redirect(jobPath(customerId, jobId));
+  redirect(jobReturnHref(jobPath(customerId, jobId), customerId, formData));
 }
