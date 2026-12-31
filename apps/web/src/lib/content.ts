@@ -86,6 +86,11 @@ function where(filter: ItemFilter): { sql: string; params: D1Value[] } {
   return { sql: clauses.length ? `WHERE ${clauses.join(" AND ")}` : "", params };
 }
 
+/** Today and Marketing must group the same drafts, excluding archived alternatives before limiting. */
+export function readFeedItems(db: D1Database, customerId: string) {
+  return readItems(db, { customerId, states: LIVE_STATES, limit: 60 });
+}
+
 export async function readItems(db: D1Database, filter: ItemFilter): Promise<Item[]> {
   const { sql, params } = where(filter);
   params.push(filter.limit, filter.offset ?? 0);

@@ -601,6 +601,14 @@
 /* ----- mobile */
 @media (max-width: 760px) {
   /* All six views readable at once: a compact 3×2 grid instead of a scrolling row. */
+  .mk-first .mk-options {
+    display: none;
+  }
+  .mk-first .mk-card-decision p {
+    font-size: 13px;
+    line-height: 1.3;
+    margin: 4px 0;
+  }
   .mk-tabs {
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
