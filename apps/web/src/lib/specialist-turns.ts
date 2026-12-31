@@ -86,15 +86,59 @@ export async function readQuestionResponses(db: D1Database, customerId: string, 
   return result;
 }
 
-export async function thread(db: D1Database, customer: string, site: string, actor: string, role: Specialist) {
-  return (await db.prepare(`SELECT t.id,t.role,t.intent,t.topic,t.question,t.body,t.created,t.answer,t.days,
+type ThreadRow = Turn & { reconsideration: string | null };
+const threadFields = `t.id,t.role,t.intent,t.topic,t.question,t.body,t.created,t.answer,t.days,
     CASE WHEN t.state IN ('queued','working') AND t.expires<=? THEN 'failed' ELSE t.state END AS state,
     t.previous_turn_id AS previousTurnId,t.addressed_follow_up AS addressedFollowUp,
-    t.follow_up AS followUp,t.reconsideration,t.source,s.role AS origin,s.answer AS shared FROM specialist_turns t
-    LEFT JOIN specialist_turns s ON s.id=t.source AND s.customer_id=t.customer_id AND s.site_id=t.site_id AND s.actor=t.actor
-    WHERE t.customer_id=? AND t.site_id=? AND t.actor=? AND t.role=? ORDER BY t.seq`)
-    .bind(Date.now(), customer, site, actor, role).all<Turn & { reconsideration: string | null }>()).results
-    .map(({ reconsideration: raw, ...turn }) => raw ? { ...turn, advice: reconsideration.parse(JSON.parse(raw)) } : turn);
+    t.follow_up AS followUp,t.reconsideration,t.source,s.role AS origin,s.answer AS shared`;
+const threadFrom = `FROM specialist_turns t
+    LEFT JOIN specialist_turns s ON s.id=t.source AND s.customer_id=t.customer_id AND s.site_id=t.site_id AND s.actor=t.actor`;
+const threadScope = "t.customer_id=? AND t.site_id=? AND t.actor=? AND t.role=?";
+function toTurn({ reconsideration: raw, ...turn }: ThreadRow): Turn {
+  return raw ? { ...turn, advice: reconsideration.parse(JSON.parse(raw)) } : turn;
+}
+
+export async function thread(db: D1Database, customer: string, site: string, actor: string, role: Specialist) {
+  return (await db.prepare(`SELECT ${threadFields} ${threadFrom} WHERE ${threadScope} ORDER BY t.seq`)
+    .bind(Date.now(), customer, site, actor, role).all<ThreadRow>()).results.map(toTurn);
+}
+
+const REPLY_HISTORY_BYTES = 64 * 1024;
+const REPLY_HISTORY_PAGE_SIZE = 8;
+
+/** Provider history only: the exact active turn is separate and never budgeted or clipped. */
+export async function replyThread(db: D1Database, row: Stored) {
+  const now = Date.now();
+  const scope = [row.customer_id, row.site_id, row.actor, row.role] as const;
+  const from = `${threadFrom} AND s.seq<t.seq WHERE ${threadScope}`;
+  const active = await db.prepare(`SELECT ${threadFields} ${from}
+    AND t.seq=? AND t.id=? AND t.attempt=? AND t.state='working' AND t.expires>?`)
+    .bind(now, ...scope, row.seq, row.id, row.attempt, now).first<ThreadRow>();
+  if (!active || (row.source && !active.shared)) throw new Error("Turn unavailable");
+  const turn = toTurn(active);
+  const history: Turn[] = [];
+  const encoder = new TextEncoder();
+  let bytes = 2; // JSON array brackets; each subsequent turn also needs a comma.
+  let before = row.seq;
+  while (true) {
+    const { results } = await db.prepare(`SELECT t.seq,${threadFields} ${from}
+      AND t.seq<? ORDER BY t.seq DESC LIMIT ?`)
+      .bind(now, ...scope, before, REPLY_HISTORY_PAGE_SIZE).all<ThreadRow & { seq: number }>();
+    for (const { seq, ...record } of results) {
+      const earlier = toTurn(record);
+      const nextBytes = bytes + encoder.encode(JSON.stringify(earlier)).byteLength + (history.length ? 1 : 0);
+      if (nextBytes > REPLY_HISTORY_BYTES) {
+        // Count the first turn that did not fit and all older scoped turns, without reading their payloads.
+        const omitted = await db.prepare(`SELECT COUNT(*) AS count FROM specialist_turns t
+          WHERE ${threadScope} AND t.seq<=?`).bind(...scope, seq).first<{ count: number }>();
+        return { history: history.reverse(), historyOmittedCount: omitted!.count, turn };
+      }
+      bytes = nextBytes;
+      history.push(earlier);
+      before = seq;
+    }
+    if (results.length < REPLY_HISTORY_PAGE_SIZE) return { history: history.reverse(), historyOmittedCount: 0, turn };
+  }
 }
 
 export async function assessment(db: D1Database, customer: string, site: string, actor: string) {

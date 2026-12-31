@@ -3,7 +3,7 @@ import type { D1Database, D1PreparedStatement } from "@/lib/d1";
 import { answerSpecialist } from "@/lib/specialist-reply";
 import { daysOf, windowsForRange } from "@/lib/analytics-windows";
 import { questionRef } from "@/lib/specialist";
-import { readQuestionResponses, saveTurn, submission, thread, type Submission } from "@/lib/specialist-turns";
+import { readQuestionResponses, saveTurn, submission, thread, type Submission, type Turn } from "@/lib/specialist-turns";
 import { seedBinding, seedCrawlseo, seedCustomer, testDatabase } from "./fixtures/fake-d1";
 
 const { complete, crawlseoGet, membership, scopedAnalytics } = vi.hoisted(() => ({
@@ -87,6 +87,9 @@ const stored = (id: string) => fixture.sqlite.prepare(
 ).get(id) as { state: string; attempt: string; expires: number; finished: string | null; answer: string | null;
   follow_up: string | null; reconsideration: string | null } | undefined;
 const history = (data: Submission) => thread(db(), customer, data.siteId, actor, data.role);
+const providerContext = (request = complete.mock.calls.at(-1)![0]) =>
+  JSON.parse(request.messages[1]!.content) as { history: Turn[]; historyOmittedCount: number; turn: Turn };
+const serializedBytes = (value: unknown) => Buffer.byteLength(JSON.stringify(value), "utf8");
 const expire = (id: string) => fixture.sqlite.prepare("UPDATE specialist_turns SET expires=? WHERE id=?").run(Date.now(), id);
 const revoke = () => fixture.sqlite.prepare(
   "UPDATE marketing_owner_designations SET revoked_by='user_admin', revoked_at=? WHERE id=?",
@@ -499,6 +502,32 @@ describe("marketing turns and question responses", () => {
     expect(marketingMessages()).toHaveLength(4);
   });
 
+  it("keeps the addressed follow-up on retry even when the nearest older turn cannot fit", async () => {
+    const q = question();
+    const first = turn({ question: q, intent: "answer" });
+    const followUp = "¿Cuándo cambia la capacidad?\n何枠ですか？";
+    await answerSpecialist(db(), await enqueue(turn()));
+    const largeAnswer = "回答 é 🌍\n".repeat(7000).trimEnd();
+    complete.mockResolvedValueOnce(response(JSON.stringify({ ...assessmentReply([advice], followUp), answer: largeAnswer })));
+    await answerSpecialist(db(), await enqueue(first));
+    expect(stored(first.id)?.answer).toBe(largeAnswer);
+    const active = turn({ question: { ...q, previousTurnId: first.id, followUp }, body: "La próxima semana." });
+    const failed = vi.fn().mockResolvedValue(false);
+    await expect(admit(active, failed)).resolves.toBe(true);
+    const job = await enqueue(active);
+    expect(job.attempt).not.toBe(failed.mock.calls[0]![0]);
+    complete.mockClear();
+    await answerSpecialist(db(), { ...job, attempt: failed.mock.calls[0]![0] });
+    expect(complete).not.toHaveBeenCalled();
+    await answerSpecialist(db(), job);
+    expect(providerContext()).toMatchObject({
+      history: [], historyOmittedCount: 2,
+      turn: { id: active.id, question: q.text, previousTurnId: first.id, addressedFollowUp: followUp, body: active.body },
+    });
+    expect((await history(active)).at(-2)?.answer).toBe(largeAnswer);
+    expect(stored(active.id)?.state).toBe("answered");
+  });
+
   it("preserves plain replies from older workers without pretending they have structured advice", async () => {
     const q = question();
     const data = turn({ intent: "answer", question: q });
@@ -830,14 +859,15 @@ describe("specialist thread and source isolation", () => {
     const otherBusiness = turn({ ...settings, siteId: foreign });
     const otherUser = turn(settings);
     const otherRole = turn({ ...settings, role: "leads" });
-    const job = await enqueue(visible);
     await enqueue(otherSite);
     await enqueue(otherBusiness, actor, anotherCustomer);
     await enqueue(otherUser, otherActor);
     await enqueue(otherRole);
+    const job = await enqueue(visible);
     await answerSpecialist(db(), { ...job, siteId: sibling });
     expect(complete).not.toHaveBeenCalled();
     await answerSpecialist(db(), job);
+    expect(providerContext()).toMatchObject({ history: [], historyOmittedCount: 0, turn: { id: visible.id } });
     expect((await history(visible)).map(t => [t.id, t.state])).toEqual([[visible.id, "answered"]]);
     expect((await thread(db(), customer, site, otherActor, "settings")).map(t => t.id)).toEqual([otherUser.id]);
     expect((await thread(db(), customer, sibling, actor, "settings")).map(t => t.id)).toEqual([otherSite.id]);
@@ -845,6 +875,49 @@ describe("specialist thread and source isolation", () => {
     expect((await thread(db(), customer, site, actor, "leads")).map(t => t.id)).toEqual([otherRole.id]);
     expect(await thread(db(), anotherCustomer, site, actor, "settings")).toEqual([]);
     expect(marketingMessages()).toEqual([]);
+  });
+
+  it("sends the maximal whole chronological suffix by serialized UTF-8 bytes, excluding a concurrent later turn", async () => {
+    const settings = { role: "settings", designation: null } as const;
+    const insert = fixture.sqlite.prepare(`INSERT INTO specialist_turns
+      (id,customer_id,site_id,actor,role,intent,days,body,created,state,attempt,expires,answer,finished)
+      VALUES(?,?,?,?,'settings','discuss',28,?,?,'answered','fixture-attempt',0,?,?)`);
+    const olderIds = Array.from({ length: 48 }, (_, i) => {
+      const id = crypto.randomUUID();
+      insert.run(id, customer, site, actor, `Note ${i}: ${"¿Été? 東京 🌍\n\\".repeat(120)}`, now,
+        `Answer ${i}: ${"مرحبا 世界 🐈".repeat(140)}`, now);
+      return id;
+    });
+    // This row is older than the active turn but must not be counted as omitted.
+    insert.run(crypto.randomUUID(), customer, site, otherActor, "Private note", now, "Private answer", now);
+    const active = turn({ ...settings, body: "Aktuelle Frage: 何が変わりましたか？" });
+    const laterId = crypto.randomUUID();
+    const job = await enqueue(active);
+    let pages = 0;
+    const concurrent: D1Database = {
+      prepare(sql) {
+        if (sql.includes("ORDER BY t.seq DESC LIMIT ?") && pages++ === 0)
+          insert.run(laterId, customer, site, actor, "Later note", now, "Later answer", now);
+        return db().prepare(sql);
+      },
+      batch: statements => db().batch(statements),
+    };
+    await answerSpecialist(concurrent, job);
+    const { history: sent, historyOmittedCount, turn: current } = providerContext();
+    const browser = await history(active);
+    expect(browser.map(t => t.id)).toEqual([...olderIds, active.id, laterId]);
+    expect(pages).toBeGreaterThan(1);
+    expect(current).toMatchObject({ id: active.id, body: active.body, state: "working" });
+    const budget = 64 * 1024;
+    const earlier = browser.slice(0, olderIds.length);
+    const firstFit = earlier.findIndex((_, i) => serializedBytes(earlier.slice(i)) <= budget);
+    expect(firstFit).toBeGreaterThan(0);
+    expect(historyOmittedCount).toBe(firstFit);
+    expect(sent).toEqual(earlier.slice(firstFit));
+    expect(serializedBytes(sent)).toBeLessThanOrEqual(budget);
+    expect(serializedBytes(earlier.slice(firstFit - 1))).toBeGreaterThan(budget);
+    expect(JSON.stringify(earlier.slice(firstFit - 1)).length).toBeLessThan(budget);
+    expect(complete.mock.calls[0]![0].messages[0]!.content).toMatch(/historyOmittedCount.*disclose.*ask the owner/);
   });
 
   it("accepts only an answered eligible source in the same actor's site, and shares its whole attributed answer", async () => {
@@ -868,7 +941,7 @@ describe("specialist thread and source isolation", () => {
     expect(dispatch).not.toHaveBeenCalled();
     expect(marketingMessages()).toEqual([]);
 
-    const sourceAnswer = "Coverage is incomplete. " + "All observations belong to the selected website. ".repeat(100)
+    const sourceAnswer = "Coverage is incomplete. " + "Toutes les observations concernent le site sélectionné. ".repeat(1300)
       + "Do not infer a change in qualified enquiries.";
     complete.mockResolvedValueOnce(response(sourceAnswer));
     await answerSpecialist(db(), job);
@@ -876,8 +949,10 @@ describe("specialist thread and source isolation", () => {
     await answerSpecialist(db(), await enqueue(marketing));
     const shared = { source: source.id, origin: "analytics", shared: sourceAnswer };
     expect(await history(marketing)).toEqual([expect.objectContaining({ ...shared, state: "answered" })]);
-    const request = complete.mock.calls.at(-1)![0];
-    expect(JSON.parse(request.messages[1]!.content).turn).toMatchObject(shared);
+    expect(serializedBytes(sourceAnswer)).toBeGreaterThan(64 * 1024);
+    expect(providerContext()).toMatchObject({
+      history: [], historyOmittedCount: 0, turn: { id: marketing.id, ...shared },
+    });
     expect(await thread(db(), customer, site, otherActor, "marketing")).toEqual([]);
     expect(marketingMessages()).toHaveLength(2);
     expectNoFacts();
