@@ -4,11 +4,11 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { FeedView } from "../src/components/feed";
 import { StudioShell } from "../src/components/studio-shell";
-import { WorkspaceContext } from "../src/components/workspace-context";
+import { WorkspaceContext, scopeLine } from "../src/components/workspace-context";
 import { SectionNav } from "../src/components/section-nav";
 import type { FeedEntry } from "../src/lib/feed";
 
-const route = vi.hoisted(() => ({ pathname: "/c/fixture-account/site/fixture-site" }));
+const route = vi.hoisted(() => ({ pathname: "/c/fixture-account/site/fixture-site", query: "" as string | undefined }));
 vi.mock("@/app/c/[customerId]/site/[siteId]/feed-actions", () => ({
   rateFindingAction: vi.fn(),
   writeFindingAction: vi.fn(),
@@ -18,7 +18,10 @@ vi.mock("@/components/advanced-toggle", () => ({ AdvancedToggle: () => <button>A
 vi.mock("next/link", () => ({
   default: ({ children, ...props }: React.ComponentProps<"a">) => <a {...props}>{children}</a>,
 }));
-vi.mock("next/navigation", () => ({ usePathname: () => route.pathname }));
+vi.mock("next/navigation", () => ({
+  usePathname: () => route.pathname,
+  useSearchParams: () => new URLSearchParams(route.query ?? ""),
+}));
 
 const decision: FeedEntry = {
   id: "fixture-decision", source: "item", at: "2026-12-07T12:00:00Z",
@@ -285,13 +288,36 @@ describe("owner workspace design", () => {
       sites={[{ id: "fixture-site", customer_id: "fixture-account", customer_name: "First business",
         name: "First site", url: "https://first.test", status: "ready", domain: "first.test" }, foreign]}
       operator fallbackCustomer="fixture-account" />);
-    expect(html).toContain('aria-label="Switch business or site. First business"');
-    expect(html).not.toContain("Switch business or site. First business, foreign.test");
-    expect(html).toContain("<small>Workspace</small>");
+    expect(html).toContain('aria-label="Switch business or site. First business, All websites"');
+    expect(html).not.toContain("First business, foreign.test");
+    expect(html).toContain("<small>All websites</small>");
     expect(html).not.toContain("<small>foreign.test</small>");
     expect(html).not.toContain('aria-current="page"');
     // The sound link is still offered under the business that owns it.
     expect(html).toContain('href="/c/fixture-other/site/fixture-foreign"');
+  });
+  it("names the site in scope by its address and never repeats the business name", () => {
+    const site = { id: "s", customer_id: "a", customer_name: "Sample studio", name: "Sample studio", url: "https://sample.test/", status: "ready", domain: null };
+    expect(scopeLine("Sample studio", site)).toBe("sample.test");
+    expect(scopeLine("sample.test", { ...site, name: "Sample studio" })).toBe("Sample studio");
+    expect(scopeLine("Sample studio", { ...site, url: "https://Sample studio" })).toBe("Website");
+    expect(scopeLine("Sample studio", undefined)).toBe("All websites");
+  });
+  it("shows Marketing's query scope in the selector, only for the business that owns the site", () => {
+    route.pathname = "/c/fixture-account/marketing";
+    route.query = "siteId=fixture-site";
+    const sites = [{ id: "fixture-site", customer_id: "fixture-account", customer_name: "First business",
+      name: "First business", url: "https://first.test", status: "ready", domain: null }];
+    const html = renderToStaticMarkup(<WorkspaceContext customers={[{ id: "fixture-account", name: "First business" }]}
+      sites={sites} operator={false} fallbackCustomer="fixture-account" />);
+    expect(html).toContain('aria-label="Switch business or site. First business, first.test"');
+    const summary = html.slice(html.indexOf("<summary"), html.indexOf("</summary>"));
+    expect(summary.match(/First business/g)).toHaveLength(2); // the aria-label and the name, never a second line
+    expect(summary).toContain("<small>first.test</small>");
+    route.query = "siteId=elsewhere";
+    expect(renderToStaticMarkup(<WorkspaceContext customers={[{ id: "fixture-account", name: "First business" }]}
+      sites={sites} operator={false} fallbackCustomer="fixture-account" />)).toContain("<small>All websites</small>");
+    route.query = "";
   });
   it("marks the current site only when the path names its own business", () => {
     route.pathname = "/c/fixture-account/site/fixture-site/leads";

@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
-import { useEffect, useRef } from "react";
+import { Suspense, useEffect, useRef } from "react";
 
 import { Icon } from "@/components/icon";
 
@@ -39,8 +39,9 @@ export function sectionOf(pathname: string): { section: string; siteId: string |
 }
 
 export function hrefFor(item: Item, customerId: string, siteId: string | null): string {
-  if (item.key === "marketing" && siteId) return `/c/${customerId}/marketing?siteId=${siteId}`;
+  if (!item.site && siteId) return `/c/${customerId}/${item.key}?siteId=${encodeURIComponent(siteId)}`;
   if (!item.site) return `/c/${customerId}/${item.key}`;
+  if (siteId) siteId = encodeURIComponent(siteId);
   // A site screen keeps its site; otherwise the account resolver finds the newest one.
   if (item.key === "feed") return siteId ? `/c/${customerId}/site/${siteId}` : `/c/${customerId}/feed`;
   if (item.key === "website") return siteId ? `/c/${customerId}/site/${siteId}/edit` : `/c/${customerId}/website`;
@@ -54,13 +55,51 @@ export function primaryOf(section: string): string {
   return MARKETING.has(section) ? "marketing" : WEBSITE.has(section) ? "website" : section;
 }
 
-export function SectionNav({ fallbackCustomer, operator }: { fallbackCustomer: string; operator: boolean }) {
+/**
+ * The site a screen is about: the one its path names, else the one Marketing carries in its own
+ * `?siteId=` / `?marketingSite=` scope. Every destination link keeps it, so moving between the
+ * six destinations never drops the website the owner was looking at.
+ */
+export function scopeOf(pathname: string, query: URLSearchParams | null): { section: string; siteId: string | null; fromPath: boolean } {
+  const { section, siteId: pathSite } = sectionOf(pathname);
+  const siteId = pathSite ?? query?.get("siteId") ?? query?.get("marketingSite") ?? null;
+  return { section, siteId, fromPath: Boolean(pathSite) };
+}
+
+/** A destination's link. Today lives on /feed; a site carried by query is named there too. */
+export function destinationHref(item: Item, customerId: string, siteId: string | null, fromPath: boolean): string {
+  if (item.key === "feed" && siteId && !fromPath) return `/c/${customerId}/feed?siteId=${encodeURIComponent(siteId)}`;
+  return hrefFor(item, customerId, siteId);
+}
+
+type NavProps = { fallbackCustomer: string; operator: boolean };
+
+/**
+ * The six owner destinations (and the operator's Activity) in the top bar: inline links on a wide
+ * screen, a "Sections" menu below 1000px. One component, one rule for scope and the current marker.
+ */
+export function SectionNav(props: NavProps) {
+  // Reading the query suspends a static render; until it resolves the links carry the path's site.
+  return (
+    <Suspense fallback={<SectionLinks {...props} query={null} />}>
+      <ScopedSectionLinks {...props} />
+    </Suspense>
+  );
+}
+
+function ScopedSectionLinks(props: NavProps) {
+  const query = useSearchParams();
+  return <SectionLinks {...props} query={query} />;
+}
+
+function SectionLinks({ fallbackCustomer, operator, query }: NavProps & { query: URLSearchParams | null }) {
   const pathname = usePathname();
   const mobileRef = useRef<HTMLDetailsElement>(null);
   const customerId = pathname.match(/^\/c\/([^/]+)/)?.[1] ?? fallbackCustomer;
-  const { section: active, siteId } = sectionOf(pathname);
+  const { section: active, siteId, fromPath } = scopeOf(pathname, query);
   const items = operator ? [...PRIMARY, ACTIVITY] : PRIMARY;
   const primary = primaryOf(active);
+  const title = TITLES[active] ?? "Workspace";
 
   // A choice closes the menu; so does moving to another page.
   useEffect(() => {
@@ -71,19 +110,18 @@ export function SectionNav({ fallbackCustomer, operator }: { fallbackCustomer: s
     <>
     <nav className="rail-nav desktop-sections" aria-label="Sections">
       {items.map((item) => (
-        <Link key={item.key} href={hrefFor(item, customerId, siteId)} aria-current={primary === item.key ? "page" : undefined} className="rail-link">
+        <Link key={item.key} href={destinationHref(item, customerId, siteId, fromPath)} aria-current={primary === item.key ? "page" : undefined} className="rail-link">
           <span className="rail-icon">
             <Icon name={item.icon} size={21} />
           </span>
           <span className="rail-label">{item.label}</span>
         </Link>
       ))}
-
     </nav>
     <details className="mobile-sections" ref={mobileRef}>
-      <summary><span>{TITLES[active] ?? "Workspace"}</span><span className="mobile-sections-label">Sections <span aria-hidden="true">⌄</span></span></summary>
+      <summary aria-label={`Sections. Current: ${title}`}><span>{title}</span><span className="mobile-sections-label" aria-hidden="true">⌄</span></summary>
       <nav aria-label="Mobile sections">
-        {items.map(item => <Link key={item.key} href={hrefFor(item, customerId, siteId)} aria-current={primary === item.key ? "page" : undefined}>
+        {items.map(item => <Link key={item.key} href={destinationHref(item, customerId, siteId, fromPath)} aria-current={primary === item.key ? "page" : undefined}>
           <Icon name={item.icon} size={18} /><span>{item.label}</span><span aria-hidden="true">{primary === item.key ? "●" : "↗"}</span>
         </Link>)}
       </nav>
