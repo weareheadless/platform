@@ -137,7 +137,11 @@ export const STATE_LABEL: Record<string, string> = {
   needs_you: "Needs you",
   failed: "Failed",
   unsent: "Never sent",
+  expired: "Expired, never made",
 };
+
+/** Every state a person still acts on or reads; an expired idea is kept but no longer offered. */
+export const LIVE_STATES = ["published", "ready", "approved", "in_progress", "needs_you", "failed", "unsent"];
 
 export const LANE_LABEL: Record<string, string> = {
   website: "Website",

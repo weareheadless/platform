@@ -39,6 +39,8 @@ export function editorialState(state: string, format: string): ItemState | null 
   // An article awaiting its owner's approval is the owner's decision, not a finished draft.
   if (state === "awaiting_approval") return "needs_you";
   if (state === "ready") return format === "article" ? "ready" : "approved";
+  // An approved idea nobody made in time: kept, no longer offered, restorable in editorial.
+  if (state === "expired") return "expired";
   if (RUNNING.has(state)) return "in_progress";
   return null; // cancelled, or a state this reader does not know: not content
 }

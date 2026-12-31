@@ -61,6 +61,7 @@ export function postRun(post: PostRow, now = Date.now()): RunDraft {
       status = "failed";
       break;
     case "cancelled":
+    case "expired":
       status = "skipped";
       break;
     default:

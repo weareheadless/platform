@@ -28,6 +28,7 @@ export const STATE_COPY: Record<string, { label: string; tone: "good" | "act" | 
   needs_you: { label: "Needs you", tone: "act" },
   failed: { label: "Didn't go out", tone: "bad" },
   unsent: { label: "Never sent", tone: "bad" },
+  expired: { label: "Expired, never made", tone: "calm" },
 };
 
 /** The tabs of the Content page: a person thinks in these, not in seven states. */
