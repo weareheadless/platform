@@ -115,7 +115,12 @@ export function MarketingBrief({ ctx, data, viewerId }: Props & { viewerId?: str
         </section>
         <section className="mk-lane" aria-labelledby="mk-work-title">
           <h2 className="mk-lane-title" id="mk-work-title">Work underway</h2>
-          {data.review.kind === "running" || data.review.kind === "pending" ? (
+          {data.review.refresh ? (
+            <div className="mk-lane-record">
+              <h3 className="mk-h3">{data.review.refresh.title}</h3>
+              <p className="mk-meta">{data.review.refresh.detail}</p>
+            </div>
+          ) : data.review.kind === "running" || data.review.kind === "pending" ? (
             <p className="mk-meta"><strong>Marketing review:</strong> {data.review.line}</p>
           ) : null}
           {data.jobs === null ? <p className="mk-meta">Work status is unavailable right now.</p>

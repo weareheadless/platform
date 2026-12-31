@@ -8,6 +8,7 @@
  * missing, never zero and never "none exists".
  */
 import type { ContentJobListItem } from "./content-jobs";
+import { compareReviewTimes } from "./marketing-time";
 import type { FeedEntry } from "./feed";
 import type { readMarketingQuestions } from "./marketing-conversation";
 import type { priorities, readPriorities } from "./marketing-priorities";
@@ -102,22 +103,50 @@ export const day = (iso: string | null | undefined) => {
 
 /* ------------------------------------------------------------------ Review */
 
-export type ReviewState =
+export type ReviewState = (
   | { kind: "none" | "unavailable" | "unconnected" | "failed" | "running" | "unreviewed"; line: string }
-  | { kind: "reviewed" | "pending"; line: string; review: Review };
+  | { kind: "reviewed" | "pending"; line: string; review: Review }
+) & { refresh?: NonNullable<ReturnType<typeof reviewRefresh>> };
+
+/** The weekly attempt is separate from the completed review and never proves work is active. */
+export function reviewRefresh(read: Review) {
+  const attempt = read.refresh;
+  if (!attempt) return null;
+  // A partial cycle can cover the attempt without changing the full strategy's date.
+  // Older responses may only have the strategy cutoff.
+  const completed = read.cutoff ?? read.strategy?.cutoff;
+  if (completed && !(compareReviewTimes(attempt.cutoff, completed) > 0)) return null;
+  const when = day(attempt.attemptedAt);
+  return attempt.state === "failed" ? {
+    ...attempt,
+    title: `Marketing review attempt failed on ${when}`,
+    detail: "Marketing is responsible for checking what failed and deciding whether another attempt is needed.",
+    status: "Latest attempt failed",
+  } : {
+    ...attempt,
+    title: `Marketing review attempt started on ${when}`,
+    detail: "Completion is unconfirmed. Marketing is responsible for checking whether it finished.",
+    status: "Completion unconfirmed",
+  };
+}
 
 export function reviewState(read: ReviewRead): ReviewState {
   if (!read) return { kind: "none", line: "Choose a website to see the team’s review." };
   if (read === "unavailable") return { kind: "unavailable", line: "The team’s review couldn’t be loaded. Please try again later." };
   if (read === "unconnected") return { kind: "unconnected", line: "No team review is connected to this website, so none can be shown here." };
-  if (read.status === "failed") return { kind: "failed", line: "The latest review didn’t finish. There’s no new decision for you from it." };
+  const refresh = reviewRefresh(read);
+  const attempt = refresh ? { refresh } : {};
+  if (read.status === "failed") return { kind: "failed", ...attempt, line: "The latest review didn’t finish. There’s no new decision for you from it." };
+  if (refresh && (read.status === "unreviewed" || read.status === "running")) {
+    return { kind: "unreviewed", refresh, line: "No completed Marketing review is recorded for this website." };
+  }
   if (read.status === "running") return { kind: "running", line: "The team is reviewing this website. No decision is needed yet." };
   if (read.status === "unreviewed") return { kind: "unreviewed", line: "The team hasn’t reviewed this website yet." };
   const cutoff = day(read.strategy?.cutoff);
   if (read.status === "pending") {
-    return { kind: "pending", review: read, line: `An update to this review is pending.${cutoff ? ` Showing the review with evidence through ${cutoff}.` : ""}` };
+    return { kind: "pending", review: read, ...attempt, line: `An update to this review is pending.${cutoff ? ` Showing the review with evidence through ${cutoff}.` : ""}` };
   }
-  return { kind: "reviewed", review: read, line: cutoff ? `Team review · evidence through ${cutoff}` : "Team review" };
+  return { kind: "reviewed", review: read, ...attempt, line: cutoff ? `Team review · evidence through ${cutoff}` : "Team review" };
 }
 
 export const reviewOf = (state: ReviewState) => ("review" in state ? state.review : null);

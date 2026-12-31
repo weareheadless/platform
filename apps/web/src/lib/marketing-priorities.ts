@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { crawlseoGet, CrawlSeoHttpError } from "./crawlseo";
 import type { D1Database } from "./d1";
+import { compareReviewTimes } from "./marketing-time";
 import { readScopedMarketingStrategy, marketingRevision, type MarketingRefs, type MarketingViewer } from "./marketing-strategy";
 
 const text = z.string().regex(/\S/);
@@ -11,8 +12,22 @@ const proposal = z.object({
   sources: z.array(text).refine(sources => sources.some(source => source !== "context")),
 });
 const date = z.string().datetime({ offset: true });
+const utc = z.string().datetime().regex(/T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z$/);
+const refresh = z.object({
+  state: z.enum(["started", "failed"]),
+  cutoff: utc,
+  attemptedAt: utc,
+  attempt: z.number().int().positive().safe(),
+}).strict().refine(({ cutoff, attemptedAt }) => {
+  return compareReviewTimes(cutoff, attemptedAt) <= 0 &&
+    compareReviewTimes(attemptedAt, new Date(Date.now()).toISOString()) <= 0;
+});
 const period = z.object({ start: date, end: date, value: z.number().nonnegative().nullable(), missingReason: text.optional() });
 export const priorities = z.object({
+  // An unreadable attempt must not make an otherwise valid review unreadable.
+  refresh: refresh.optional().catch(undefined),
+  // Latest completed cycle, which can be a partial review newer than the full strategy.
+  cutoff: date.optional().catch(undefined),
   investigationCycle: text.optional(),
   strategy: z.object({ objective: text, audience: text, offer: text, channels: z.array(text), rationale: text,
     measure: text, window: text, continuity: text, cutoff: date }).optional(),
