@@ -144,16 +144,24 @@ describe("signed-in business marketing conversation", () => {
   it("does not read the legacy plan board for marketing priorities", async () => {
     provision();
     const originalFetch = globalThis.fetch;
-    const fetchStub = vi.fn<typeof fetch>(async () => new Response(JSON.stringify({
-      board: { thisMonth: [{ title: "LEGACY_BOARD_SENTINEL", open: true }] },
-      retiredAt: null,
-    }), { status: 200, headers: { "content-type": "application/json" } }));
+    const fetchStub = vi.fn<typeof fetch>(async url => {
+      if (String(url).includes("/research/findings")) return Response.json({ total: 8,
+        items: [{ id: "finding", theme: "Buyer research", summary: "Independent observation" }] });
+      if (String(url).includes("/opportunities?")) return Response.json({ total: 5,
+        items: [{ id: "record", title: "Search evidence", decisionReady: true }] });
+      return Response.json({ board: { thisMonth: [{ title: "LEGACY_BOARD_SENTINEL", open: true }] } }, { status: 404 });
+    });
     globalThis.fetch = fetchStub;
     try {
       const html = renderToStaticMarkup(await MarketingOverview(pageProps(site)));
       expect(fetchStub).not.toHaveBeenCalledWith(expect.stringContaining("/plan"), expect.anything());
       expect(html).not.toContain("LEGACY_BOARD_SENTINEL");
-      expect(fetchStub).toHaveBeenCalledOnce();
+      expect(fetchStub).toHaveBeenCalledTimes(3);
+      expect(html).toContain("Independent observation");
+      expect(html).toContain("Showing 1 of 8");
+      expect(html).toContain("Showing 1 of 5");
+      expect(html).toContain(`/c/${business}/opportunities/record`);
+      expect(html).toContain("No team review is connected");
       expect(html).not.toContain("Suggested this month");
       expect(html).not.toContain("Open SEO workspace");
       expect(html).toContain(`/c/${business}/marketing/conversation?siteId=${site}`);
@@ -180,7 +188,14 @@ describe("signed-in business marketing conversation", () => {
     const item = { id: "idea", revision: 1, status: "conditional", planRevision: 0, objective: "Plus de visites",
       cutoff: question.events.E1.at, cycle: "review", reasoning: "Capacity", dependsOn: [initial.fact.id], proposal };
     const period = { start: "2026-10-01T00:00:00Z", end: "2026-10-08T00:00:00Z", value: 0 };
-    const view = { scope: { ...scope }, status: "reviewed", planRevision: 0, items: [item],
+    const strategy = { objective: "Plus de visites", audience: "Les habitants qui cherchent un atelier",
+      offer: "Un accompagnement personnalisé", channels: ["Recherche locale"], rationale: "Les demandes progressent.",
+      measure: "Réservations", window: "Quatre semaines", continuity: "Garder le même accueil personnalisé.",
+      cutoff: question.events.E1.at };
+    const investigation = { role: "website", findings: [{ observation: "Les visiteurs ne trouvent pas les horaires.",
+      implication: "Ils risquent de reporter leur réservation.", uncertainty: "Les données ne montrent pas encore pourquoi.",
+      sources: ["pages:1"] }] };
+    const view = { scope: { ...scope }, status: "reviewed", planRevision: 0, strategy, investigations: [investigation], items: [item],
       outcomes: [{ baseline: { data: { metric: "bookings", unit: "appointments", before: period, comparisonLimits: "Holiday week" } },
         delivery: { data: { verifiedAt: "2026-10-09T00:00:00Z" } }, causalAttribution: "unestablished",
         observation: { data: { after: { start: "2026-10-10T00:00:00Z", end: "2026-10-17T00:00:00Z", value: null, missingReason: "Diary unavailable" } } } }],
@@ -203,6 +218,10 @@ describe("signed-in business marketing conversation", () => {
       expect(fetchStub).toHaveBeenCalledTimes(3);
       for (const field of [item.objective, proposal.title, proposal.observation, proposal.ownerRole, proposal.case, proposal.change, proposal.measure, proposal.uncertainty])
         expect(html).toContain(field);
+      for (const field of [strategy.audience, strategy.continuity, investigation.findings[0]!.observation,
+        investigation.findings[0]!.uncertainty])
+        expect(html).toContain(field);
+      expect(html).toContain('href="#marketing-results"');
       expect(html).not.toContain("#question-");
       expect(html).toContain("<dd>0</dd>");
       expect(html).toContain("Diary unavailable");
