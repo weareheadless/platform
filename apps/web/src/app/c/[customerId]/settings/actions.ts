@@ -116,9 +116,13 @@ export async function saveBrandscriptAction(customerId: string, formData: FormDa
   revalidatePath(`/c/${customerId}/settings`);
 }
 
-function returnToMarketingOwner(customerId: string, result: string): never {
+function returnToMarketingOwner(customerId: string, result: string, form?: FormData): never {
   revalidatePath(`/c/${encodeURIComponent(customerId)}`, "layout");
-  redirect(`/c/${encodeURIComponent(customerId)}/settings?marketingOwner=${encodeURIComponent(result)}#marketing-owner`);
+  // Only a return address. Authority is business-wide; Settings rechecks the website.
+  const query = new URLSearchParams();
+  for (const value of form?.getAll("siteId") ?? []) query.append("siteId", typeof value === "string" ? value : "");
+  query.set("marketingOwner", result);
+  redirect(`/c/${encodeURIComponent(customerId)}/settings?${query}#marketing-owner`);
 }
 
 /**
@@ -129,17 +133,17 @@ function returnToMarketingOwner(customerId: string, result: string): never {
 export async function designateMarketingOwnerAction(customerId: string, replaces: string | null, formData: FormData): Promise<void> {
   await requireAccess(customerId);
   const identity = await readCustomerIdentity(customerId);
-  if (!identity) returnToMarketingOwner(customerId, "refused");
+  if (!identity) returnToMarketingOwner(customerId, "refused", formData);
   const result = await designateMarketingOwner(await db(), customerId, identity, {
     userId: text(formData, "userId"), replaces,
   });
-  returnToMarketingOwner(customerId, result);
+  returnToMarketingOwner(customerId, result, formData);
 }
 
 /** Revoke the current grant: an organisation admin, or the designated person stepping down. */
-export async function revokeMarketingOwnerAction(customerId: string, designationId: string): Promise<void> {
+export async function revokeMarketingOwnerAction(customerId: string, designationId: string, formData?: FormData): Promise<void> {
   await requireAccess(customerId);
   const identity = await readCustomerIdentity(customerId);
-  if (!identity) returnToMarketingOwner(customerId, "refused");
-  returnToMarketingOwner(customerId, await revokeMarketingOwner(await db(), customerId, identity, designationId));
+  if (!identity) returnToMarketingOwner(customerId, "refused", formData);
+  returnToMarketingOwner(customerId, await revokeMarketingOwner(await db(), customerId, identity, designationId), formData);
 }

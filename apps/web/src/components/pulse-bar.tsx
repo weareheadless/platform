@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { feedHref } from "@/lib/feed-links";
 
 /**
  * The week in four facts, one line tall.
@@ -15,6 +16,7 @@ export function PulseBar({
   sessions,
   published,
   base,
+  siteId,
 }: {
   open: number | null;
   ready: number | null;
@@ -22,6 +24,7 @@ export function PulseBar({
   sessions: number | null;
   published: number;
   base: string;
+  siteId?: string | null;
 }) {
   const value = (n: number | null) => (n === null ? "—" : n.toLocaleString("en-GB"));
   const items = [
@@ -43,7 +46,7 @@ export function PulseBar({
   return (
     <nav className="pulse-bar" aria-label="This week in numbers">
       {items.map((item) => (
-        <Link key={item.label} className="pulse-item" href={item.href} title={item.title}>
+        <Link key={item.label} className="pulse-item" href={feedHref(base, item.href, siteId)} title={item.title}>
           <b className="pulse-value">{item.value}</b>
           <span className="pulse-label">{item.label}</span>
         </Link>

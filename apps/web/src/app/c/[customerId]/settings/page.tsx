@@ -1,22 +1,24 @@
 import { saveBrandscriptAction, saveBusinessProfileAction } from "@/app/c/[customerId]/settings/actions";
 import { Icon } from "@/components/icon";
 import { RecordCta } from "@/components/record-cta";
+import { SiteChoice } from "@/components/site-choice";
 import { readCustomerIdentity, requireAccess } from "@/lib/auth";
 import { MarketingOwnerSettings } from "@/components/marketing-owner-settings";
 import { clerkMemberships, currentMarketingOwner, mayDesignateMarketingOwner, type OrganizationMember } from "@/lib/marketing-owner";
 import { crawlseoConfigured, readSiteContext, type SiteContext } from "@/lib/crawlseo";
+import { crawlseoSiteRef } from "@/lib/crawlseo-refs";
+import { resolveDashboardSiteSelection } from "@/lib/dashboard-site-selection";
 import { db } from "@/lib/db";
 import { readDraftBrandscript } from "@/lib/owner-context";
 import { LANES, friendlySchedule } from "@/lib/plain";
 import { readProfile } from "@/lib/profile";
 import { recordGaps } from "@/lib/record";
-import { readBindings } from "@/lib/views";
-import { readTenantProvisioning } from "@/lib/tenant-provisioning";
+import { listSitesForSwitcher } from "@/lib/sites";
+import type { ProvisioningRow } from "@/lib/tenant-provisioning";
 import "@/components/setup-workspace.css";
 import "@/components/owner-preview/spaces.css";
 import { BrandscriptForm } from "@/components/brandscript-form";
 import { ProfileForm } from "@/components/profile-form";
-import { readCrawlseoRefs } from "@/lib/crawlseo-refs";
 
 function field(value: unknown): string | null {
   if (value == null || value === "") return null;
@@ -61,7 +63,8 @@ export default async function SettingsPage({ params, searchParams }: {
   searchParams?: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const { customerId } = await params;
-  const marketingOwnerResult = (await searchParams)?.marketingOwner;
+  const query = await searchParams;
+  const marketingOwnerResult = query?.marketingOwner;
   const session = await requireAccess(customerId);
   if (customerId === "all") {
     return (
@@ -75,7 +78,13 @@ export default async function SettingsPage({ params, searchParams }: {
   }
 
   const database = await db();
-  const bindings = await readBindings(database, customerId);
+  const bindings = session.role === "operator"
+    ? (await database.prepare(
+        `SELECT system, value, note FROM bindings
+          WHERE customer_id = ?1 AND system NOT IN ('crawlseo_site', 'wix_site')
+          ORDER BY system, value`,
+      ).bind(customerId).all<{ system: string; value: string; note: string | null }>()).results
+    : [];
   const configs = (
     await database
       .prepare("SELECT lane_id AS lane, enabled, schedule_text AS scheduleText FROM lane_configs WHERE customer_id = ?1")
@@ -91,22 +100,38 @@ export default async function SettingsPage({ params, searchParams }: {
   // CrawlSEO's draft from the working knowledge document, clearly marked as not yet the owner's.
   const draftBrandscript = profile && !profile.brandscript ? await readDraftBrandscript(database, profile) : null;
   const brandscript = profile?.brandscript ?? null;
-  // Whether the assistant can talk at all: it continues a site's conversation, so an account
-  // with no site is sent to the intake instead. One existence check, not a site read.
-  const siteRows = (
-    await database.prepare("SELECT id FROM sites WHERE customer_id = ?1 ORDER BY created_at DESC").bind(customerId).all<{ id: string }>()
-  ).results;
-  const hasSite = siteRows.length > 0;
-  const siteRowId = siteRows[0]?.id ?? null;
-  const siteId = (await readCrawlseoRefs(database, customerId)).site(siteRowId) ?? undefined;
-  const provisioning = await readTenantProvisioning(database, customerId);
+  const sites = await listSitesForSwitcher(database, customerId);
+  const selection = resolveDashboardSiteSelection(sites.map((site) => site.id), query?.siteId);
+  const siteRowId = selection.ok ? selection.siteId : null;
+  const seoStep = siteRowId ? `crawlseo_site:${siteRowId}` : null;
+  const googleStep = siteRowId ? `google:${siteRowId}` : null;
+  // Read only account steps and exact steps for the chosen website, not sibling setup history.
+  const provisioning = (await database.prepare(
+    `SELECT step, state, last_error AS lastError, detail, updated_at AS updatedAt
+       FROM tenant_provisioning WHERE customer_id = ?1
+        AND (step IN ('crawlseo_project', 'workspace', ?2, ?3, ?4, ?5, ?6)
+          OR substr(step, 1, length('site_deleted:')) = 'site_deleted:')
+       ORDER BY CASE step WHEN 'crawlseo_project' THEN 0 WHEN ?2 THEN 1 ELSE 2 END, step`,
+  ).bind(
+    customerId, seoStep, googleStep,
+    siteRowId ? `site_repo:${siteRowId}` : null,
+    siteRowId ? `workspace:${siteRowId}` : null,
+    siteRowId ? `mail_forward:${siteRowId}` : null,
+  ).all<Pick<ProvisioningRow, "step" | "state" | "lastError" | "detail" | "updatedAt">>()).results;
+  // readCrawlseoRefs().site() may resolve to the project default. Require this website's own
+  // completed mapping and the completed project step instead.
+  const siteRef = siteRowId &&
+    provisioning.some((step) => step.step === "crawlseo_project" && step.state === "done") &&
+    provisioning.some((step) => step.step === seoStep && step.state === "done")
+    ? crawlseoSiteRef(customerId, siteRowId) : null;
   let context: SiteContext | null = null;
-  let contextError: string | null = null;
-  if (siteId && (await crawlseoConfigured())) {
+  let contextUnavailable = false;
+  if (siteRef) {
     try {
-      context = await readSiteContext(siteId);
-    } catch (error) {
-      contextError = String(error);
+      if (await crawlseoConfigured()) context = await readSiteContext(siteRef);
+      else contextUnavailable = true;
+    } catch {
+      contextUnavailable = true;
     }
   }
   const about = context
@@ -139,8 +164,9 @@ export default async function SettingsPage({ params, searchParams }: {
     }
   }
 
-  const google = siteRowId ? googleRecord(provisioning.find((step) => step.step === `google:${siteRowId}`)) : null;
-  const siteSettingsHref = siteRowId ? `/c/${customerId}/site/${siteRowId}/settings` : null;
+  const google = googleRecord(provisioning.find((step) => step.step === googleStep));
+  const base = `/c/${encodeURIComponent(customerId)}`;
+  const siteSettingsHref = siteRowId ? `${base}/site/${encodeURIComponent(siteRowId)}/settings` : null;
   const connections = [
     { name: "Search Console", ...propertyState(google?.gsc, Boolean(google)) },
     { name: "Google Analytics", ...propertyState(google?.ga4, Boolean(google)) },
@@ -156,8 +182,10 @@ export default async function SettingsPage({ params, searchParams }: {
         <section id="connections" className="ws-card" aria-labelledby="ws-connections-title">
           <p className="ws-eyebrow">Connections</p>
           <h2 id="ws-connections-title" className="ws-h3">Google Search Console and Analytics</h2>
-          {!siteRowId ? (
+          {!sites.length ? (
             <p className="ws-empty">This account has no site yet, so there is nothing to connect.</p>
+          ) : !siteRowId ? (
+            <SiteChoice customerId={customerId} sites={sites} section="settings" />
           ) : (
             <>
               <ul className="ws-coverage">
@@ -175,13 +203,14 @@ export default async function SettingsPage({ params, searchParams }: {
               </p>
               <div className="ws-actions">
                 {siteSettingsHref ? <a className="ws-ghost" href={siteSettingsHref}>{google ? "Check access again →" : "Connect Google →"}</a> : null}
-                <a className="ws-ghost" href={`/c/${customerId}/analytics#coverage`}>Analytics coverage →</a>
+                <a className="ws-ghost" href={`${base}/analytics?siteId=${encodeURIComponent(siteRowId)}#coverage`}>Analytics coverage →</a>
               </div>
             </>
           )}
         </section>
         <MarketingOwnerSettings
           customerId={customerId}
+          returnSite={siteRowId ?? (selection.ok ? undefined : "")}
           designation={marketingOwner}
           members={members}
           canDesignate={Boolean(designator)}
@@ -195,7 +224,7 @@ export default async function SettingsPage({ params, searchParams }: {
           <h2>Business profile</h2>
           <p>Saved here first. Downstream sync status is shown after saving.</p>
         </header>
-        {gaps.length ? <RecordCta customerId={customerId} gaps={gaps} hasSite={hasSite} compact /> : null}
+        {gaps.length && selection.ok ? <RecordCta customerId={customerId} gaps={gaps} hasSite={Boolean(siteRowId)} compact /> : null}
         {!profile ? (
           <p className="empty">Nothing is saved yet. Fill in what you know and save it here.</p>
         ) : null}
@@ -310,11 +339,11 @@ export default async function SettingsPage({ params, searchParams }: {
       <section className="block">
         <header className="block-head">
           <h2>Setup</h2>
-          <p>What the platform has recorded while setting up this account. Failed steps are retried automatically.</p>
+          <p>Setup for this account{siteRowId ? " and the selected website" : ""}. Automatic setup steps are retried if they fail.</p>
         </header>
-        {siteRowId ? (
+        {siteSettingsHref ? (
           <p className="muted small">
-            <a href={`/c/${customerId}/site/${siteRowId}/settings`}>Site settings: connect Google Search Console and Analytics</a>
+            <a href={siteSettingsHref}>Site settings: connect Google Search Console and Analytics</a>
           </p>
         ) : null}
         {provisioning.length ? (
@@ -353,9 +382,13 @@ export default async function SettingsPage({ params, searchParams }: {
           <h2>SEO context fallback</h2>
           <p>Read-only CrawlSEO profile data, used when available.</p>
         </header>
-        {!siteId ? (
-          <p className="empty">No CrawlSEO site is connected.</p>
-        ) : contextError ? (
+        {!sites.length ? (
+          <p className="empty">There is no website to show SEO context for yet.</p>
+        ) : !siteRowId ? (
+          <p className="empty">Choose a website under Connections to see its SEO context.</p>
+        ) : !siteRef ? (
+          <p className="empty">This website does not have a recorded CrawlSEO connection yet.</p>
+        ) : contextUnavailable ? (
           <p className="heads-up">We couldn&apos;t load this just now. Try again in a minute.</p>
         ) : context ? (
           <dl className="about">
@@ -371,7 +404,7 @@ export default async function SettingsPage({ params, searchParams }: {
 
       {session.role === "operator" ? (
         <details className="block operator">
-          <summary>For the weareheadless team: connections</summary>
+          <summary>For the weareheadless team: account connections</summary>
           <table>
             <thead>
               <tr>
@@ -390,7 +423,7 @@ export default async function SettingsPage({ params, searchParams }: {
               ))}
             </tbody>
           </table>
-          <p className="muted small">More than one value for a system means this customer&apos;s history arrives under more than one name.</p>
+          <p className="muted small">Website bindings are not listed here. More than one value for a system means this customer&apos;s history arrives under more than one name.</p>
         </details>
       ) : null}
     </div>

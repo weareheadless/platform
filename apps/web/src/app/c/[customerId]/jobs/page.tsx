@@ -20,6 +20,7 @@ import { shortTime } from "@/lib/format";
 import { marketResearchLine, readLatestMarketResearch } from "@/lib/market-research";
 import { KIND_LABEL, OUTCOME_LABEL, STATE_LABEL, outcomeTone } from "@/lib/content-job-labels";
 import { describeOccurrence, describeSchedule, nextOccurrences, type ContentSchedule } from "@/lib/content-job-schedule";
+import { MarketingReturnInputs, marketingReturnValues, withMarketingReturn, type MarketingReturnQuery } from "../marketing-return-context";
 import { createWeeklyArticleDraftAction, rescheduleContentJobAction, toggleContentJobScheduleAction } from "./actions";
 import { WeeklyDraftSaveForm } from "./weekly-draft-form";
 import "@/components/operations-workspace.css";
@@ -48,11 +49,12 @@ export default async function JobsPage({
   searchParams,
 }: {
   params: Promise<{ customerId: string }>;
-  searchParams: Promise<{ kind?: string; state?: string; page?: string; view?: string; edit?: string; cron?: string; timezone?: string; error?: string; saved?: string; job?: string; day?: string; time?: string; locales?: string; instruction?: string }>;
+  searchParams: Promise<MarketingReturnQuery & { kind?: string; state?: string; page?: string; view?: string; edit?: string; cron?: string; timezone?: string; error?: string; saved?: string; job?: string; day?: string; time?: string; locales?: string; instruction?: string }>;
 }) {
   const { customerId } = await params;
   await requireAccess(customerId);
   const query = await searchParams;
+  const returnValues = marketingReturnValues(customerId, query);
   const view = query.view === "schedules" ? "schedules" : "jobs";
   const kind = isKind(query.kind) ? query.kind : undefined;
   // A schedule's state is what the switch changes, so the state filter would only hide the row
@@ -92,8 +94,9 @@ export default async function JobsPage({
     const next = new URLSearchParams();
     for (const [key, value] of Object.entries({ view: view === "jobs" ? undefined : view, kind, state, page: String(page), ...changes })) if (value) next.set(key, value);
     const search = next.toString();
-    return `/c/${customerId}/jobs${search ? `?${search}` : ""}`;
+    return withMarketingReturn(`/c/${customerId}/jobs${search ? `?${search}` : ""}`, returnValues);
   };
+  const jobHref = (jobId: string) => withMarketingReturn(`/c/${customerId}/jobs/${jobId}`, returnValues);
 
   return (
     <div className="ops-workspace">
@@ -142,10 +145,12 @@ export default async function JobsPage({
           preview={weeklyPreview}
           saved={!editable && query.saved === "1"}
           jobId={query.job ?? null}
+          returnValues={returnValues}
         />
       ) : null}
 
       <form className="ops-filters" action={`/c/${customerId}/jobs`} method="get">
+        <MarketingReturnInputs values={returnValues} />
         {scheduledOnly ? <input type="hidden" name="view" value="schedules" /> : null}
         {state ? <input type="hidden" name="state" value={state} /> : null}
         <label>
@@ -176,6 +181,7 @@ export default async function JobsPage({
           preview={preview}
           page={page}
           saved={query.saved === "1"}
+          returnValues={returnValues}
         />
       ) : null}
 
@@ -205,13 +211,13 @@ export default async function JobsPage({
               <tbody>
                 {jobs.map((job) => (
                   <tr key={job.id}>
-                    <td><JobLink customerId={customerId} job={job} /></td>
+                    <td><JobLink href={jobHref(job.id)} job={job} /></td>
                     <td>{KIND_LABEL[job.contentKind]}</td>
                     <td className={scheduledOnly ? undefined : "ops-mono"}>{scheduledOnly ? describeSchedule(job.schedule) : job.destinationRef || "Artifact only"}</td>
                     <td>{scheduledOnly ? <JobState state={job.state} /> : describeSchedule(job.schedule)}</td>
                     <td className="ops-mono">{job.nextDueAt ? shortTime(job.nextDueAt) : "—"}</td>
                     <td><JobOutcome job={job} /></td>
-                    <td>{scheduledOnly ? <ScheduleSwitch customerId={customerId} job={job} page={page} /> : latestActionNeeded(job) ?? "—"}</td>
+                    <td>{scheduledOnly ? <ScheduleSwitch customerId={customerId} job={job} page={page} returnValues={returnValues} /> : latestActionNeeded(job) ?? "—"}</td>
                   </tr>
                 ))}
               </tbody>
@@ -224,11 +230,11 @@ export default async function JobsPage({
                   <span>{KIND_LABEL[job.contentKind]} · {job.state}</span>
                   <JobOutcome job={job} />
                 </div>
-                <Link className="ops-run-summary" href={`/c/${customerId}/jobs/${job.id}`}>{job.subject ?? job.instruction}</Link>
+                <Link className="ops-run-summary" href={jobHref(job.id)}>{job.subject ?? job.instruction}</Link>
                 <p className="ops-run-customer">{describeSchedule(job.schedule)}</p>
                 <p className="ops-muted">Next: {job.nextDueAt ? shortTime(job.nextDueAt) : "—"}</p>
                 {scheduledOnly ? (
-                  <ScheduleSwitch customerId={customerId} job={job} page={page} />
+                  <ScheduleSwitch customerId={customerId} job={job} page={page} returnValues={returnValues} />
                 ) : latestActionNeeded(job) ? (
                   <p className="ops-muted">{latestActionNeeded(job)}</p>
                 ) : null}
@@ -251,9 +257,9 @@ export default async function JobsPage({
   );
 }
 
-function JobLink({ customerId, job }: { customerId: string; job: ContentJobListItem }) {
+function JobLink({ href, job }: { href: string; job: ContentJobListItem }) {
   return (
-    <Link href={`/c/${customerId}/jobs/${job.id}`}>
+    <Link href={href}>
       {job.subject ?? job.instruction}
       {job.subject ? <small>{job.instruction}</small> : null}
     </Link>
@@ -279,12 +285,13 @@ function JobState({ state }: { state: JobState }) {
  * the state change and the view for the redirect, so an operator's fleet list never writes with
  * the fleet id as the owner.
  */
-function ScheduleSwitch({ customerId, job, page }: { customerId: string; job: ContentJobListItem; page: number }) {
+function ScheduleSwitch({ customerId, job, page, returnValues }: { customerId: string; job: ContentJobListItem; page: number; returnValues: string[] }) {
   const turningOn = job.state !== "active";
-  const edit = `/c/${customerId}/jobs?view=schedules&edit=${job.id}${page > 1 ? `&page=${page}` : ""}`;
+  const edit = withMarketingReturn(`/c/${customerId}/jobs?view=schedules&edit=${job.id}${page > 1 ? `&page=${page}` : ""}`, returnValues);
   return (
     <div className="ops-row-actions">
       <form action={toggleContentJobScheduleAction.bind(null, customerId, job.customerId, job.id, turningOn ? "active" : "paused")}>
+        <MarketingReturnInputs values={customerId === job.customerId ? returnValues : []} />
         <button type="submit">{turningOn ? "Turn on" : "Turn off"}</button>
       </form>
       {job.schedule.kind === "recurring" ? <Link href={edit}>Edit cadence</Link> : null}
@@ -381,12 +388,14 @@ function WeeklyArticleDraftSection({
   preview,
   saved,
   jobId,
+  returnValues,
 }: {
   customerId: string;
   values: WeeklyValues;
   preview: WeeklyPreview;
   saved: boolean;
   jobId: string | null;
+  returnValues: string[];
 }) {
   const save = createWeeklyArticleDraftAction.bind(null, customerId);
   const selectedDay = weeklyWeekday(values.day);
@@ -401,10 +410,11 @@ function WeeklyArticleDraftSection({
       {saved ? (
         <p className="ops-result" role="status">
           Weekly article draft scheduled.{" "}
-          {jobId ? <Link href={`/c/${customerId}/jobs/${jobId}`}>Open the job</Link> : null}
+          {jobId ? <Link href={withMarketingReturn(`/c/${customerId}/jobs/${jobId}`, returnValues)}>Open the job</Link> : null}
         </p>
       ) : null}
       <form className="ops-filters" method="get" action={`/c/${customerId}/jobs`}>
+        <MarketingReturnInputs values={returnValues} />
         <input type="hidden" name="view" value="schedules" />
         <label>
           Day
@@ -491,6 +501,7 @@ function WeeklyArticleDraftSection({
             locales={values.locales}
             instruction={values.instruction}
             submissionId={crypto.randomUUID()}
+            returnValues={returnValues}
           />
           <p className="ops-muted">Saving records the schedule without running now. Draft only — no destination and nothing is published.</p>
         </>
@@ -535,14 +546,16 @@ function CadenceEditor({
   preview,
   page,
   saved,
+  returnValues,
 }: {
   customerId: string;
   job: ContentJob;
   preview: CadencePreview;
   page: number;
   saved: boolean;
+  returnValues: string[];
 }) {
-  const cancel = `/c/${customerId}/jobs?view=schedules${page > 1 ? `&page=${page}` : ""}`;
+  const cancel = withMarketingReturn(`/c/${customerId}/jobs?view=schedules${page > 1 ? `&page=${page}` : ""}`, returnValues);
   const save = rescheduleContentJobAction.bind(null, customerId, job.customerId, job.id, page);
   return (
     <section className="ops-facts" aria-label="Edit cadence">
@@ -556,6 +569,7 @@ function CadenceEditor({
         </p>
       ) : null}
       <form className="ops-filters" method="get" action={`/c/${customerId}/jobs`}>
+        <MarketingReturnInputs values={returnValues} />
         <input type="hidden" name="view" value="schedules" />
         <input type="hidden" name="edit" value={job.id} />
         {page > 1 ? <input type="hidden" name="page" value={page} /> : null}
@@ -583,6 +597,7 @@ function CadenceEditor({
           </ol>
           {preview.runs.length === 3 ? (
             <form action={save}>
+              <MarketingReturnInputs values={customerId === job.customerId ? returnValues : []} />
               <input type="hidden" name="cron" value={preview.cron} />
               <input type="hidden" name="timezone" value={preview.timezone} />
               <button className="ops-primary" type="submit">Save cadence</button>

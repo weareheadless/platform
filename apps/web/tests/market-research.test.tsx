@@ -41,7 +41,7 @@ describe("market research", () => {
     const html = render(finding);
     expect(html).toContain("Explain the cutoff");
     expect(html).toContain("Nov 1, 2026");
-    expect(html).toContain("/c/account/opportunities/idea-2");
+    expect(html).toContain("/c/account/opportunities/idea-2?marketingSite=site");
     expect(html).toContain("Draft article");
     const disputed = render({ ...finding, verification: { status: "contradicted", reason: "Present" } });
     expect(disputed).not.toContain("Update website");

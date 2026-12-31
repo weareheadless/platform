@@ -8,7 +8,7 @@
  * A decision that costs no turn — held, refused, failed — does not end the call: the lane takes
  * the next idea. A refusal is a result, not an error: nothing reaches the site, the reason is
  * kept, and the idea is left alone for a month so a model's mood cannot become a loop. A hold is
- * not a refusal: the question is asked of the owner and the idea comes back once they answer.
+ * not a refusal: the question goes to the owner for an explicit retry from the recommendation.
  */
 import { recordStep, setStatus } from "@/lib/autopilot-log";
 import { settleChange } from "@/lib/autopilot-settle";
@@ -18,8 +18,8 @@ import type { D1Database } from "@/lib/d1";
 import { requireSetting } from "@/lib/env";
 import { IdeaCheckFailed, checkIdea, chooseIdea, verifyChange, type IdeaCheck } from "@/lib/idea-implement";
 import { ownerRecord, readProfile } from "@/lib/profile";
-import { readSiteForPage } from "@/lib/sites";
-import { hasCrawlseoProjectSql, readCrawlseoRefs } from "@/lib/crawlseo-refs";
+import { readSiteForPage, reviewedDestination } from "@/lib/sites";
+import { crawlseoSiteRef, hasCrawlseoProjectSql, readCrawlseoRefs } from "@/lib/crawlseo-refs";
 import { answerIfUnanswered, askOwner, webmasterTurn } from "@/lib/webmaster";
 
 /** A refusal is a decision, not a retry target: an idea decided in this window is left alone. */
@@ -94,37 +94,26 @@ export async function fleet(database: D1Database, limit: number): Promise<string
 }
 
 /**
- * The ideas this customer's autopilot should leave alone: decided in the window, or held and
- * still waiting for an answer. A held idea whose question the owner has since answered in the
- * site's chat is not handled — it is the one case where the same idea deserves another look.
+ * Only the latest non-failed decision counts. A hold persists until explicit review:
+ * neither a chat message nor the passage of time authorises an editor turn.
  */
-async function handledIdeas(database: D1Database, customerId: string): Promise<{ handled: Set<string>; asked: Map<string, string | null> }> {
+async function handledIdeas(database: D1Database, customerId: string): Promise<{ handled: Set<string>; held: Set<string> }> {
   const since = new Date(Date.now() - RECENT_DAYS * 86_400_000).toISOString();
   const runs = await database
-    .prepare("SELECT opportunity_id, verdict, question, created_at FROM idea_runs WHERE customer_id = ?1 AND created_at >= ?2 ORDER BY created_at")
+    .prepare(`SELECT opportunity_id, verdict FROM (
+      SELECT opportunity_id, verdict, created_at,
+             ROW_NUMBER() OVER (PARTITION BY opportunity_id ORDER BY created_at DESC, rowid DESC) AS position
+      FROM idea_runs WHERE customer_id = ?1 AND verdict <> 'failed'
+    ) WHERE position = 1 AND (verdict = 'held' OR created_at >= ?2)`)
     .bind(customerId, since)
-    .all<{ opportunity_id: string; verdict: string; question: string | null; created_at: string }>();
-  const owner = await first<{ at: string | null }>(
-    database
-      .prepare(
-        `SELECT max(created_at) AS at FROM chat_messages
-         WHERE role = 'user' AND site_id IN (SELECT id FROM sites WHERE customer_id = ?1)`,
-      )
-      .bind(customerId),
-  );
+    .all<{ opportunity_id: string; verdict: string }>();
   const handled = new Set<string>();
-  const asked = new Map<string, string | null>();
+  const held = new Set<string>();
   for (const run of runs.results ?? []) {
-    // A failed turn is a system fault, not a decision: the idea deserves another go.
-    if (run.verdict === "failed") continue;
-    if (run.verdict === "held") {
-      asked.set(run.opportunity_id, run.question);
-      // Written since the question was asked: the answer may be there now, so look again.
-      if (owner?.at && owner.at > run.created_at) continue;
-    }
+    if (run.verdict === "held") held.add(run.opportunity_id);
     handled.add(run.opportunity_id);
   }
-  return { handled, asked };
+  return { handled, held };
 }
 
 export async function runFor(customerId: string, opportunityId: string | undefined, dryRun: boolean): Promise<Outcome> {
@@ -141,14 +130,14 @@ export async function runFor(customerId: string, opportunityId: string | undefin
   }
 
   const ready = list.items.filter((item) => item.decisionReady).length;
-  const { handled, asked } = await handledIdeas(database, customerId);
+  const { handled, held } = await handledIdeas(database, customerId);
   const customer = await first<{ name: string }>(database.prepare("SELECT name FROM customers WHERE id = ?1").bind(customerId));
   // The CrawlSEO context is per site: it is read for the site each idea lands on, once per site.
   const contexts = new Map<string, SiteContext | null>();
   const contextFor = async (siteId: string): Promise<SiteContext | null> => {
     if (!contexts.has(siteId)) {
       const mapped = refs.site(siteId);
-      contexts.set(siteId, mapped ? await readSiteContext(mapped).catch(() => null) : null);
+      contexts.set(siteId, mapped === crawlseoSiteRef(customerId, siteId) ? await readSiteContext(mapped).catch(() => null) : null);
     }
     return contexts.get(siteId) ?? null;
   };
@@ -183,7 +172,7 @@ export async function runFor(customerId: string, opportunityId: string | undefin
 
   for (let step = 0; step < steps; step += 1) {
     const chosen = opportunityId
-      ? ((list.items.find((item) => item.id === opportunityId && !taken.has(item.id)) as Opportunity | undefined) ?? null)
+      ? ((list.items.find((item) => item.id === opportunityId && !held.has(item.id) && !taken.has(item.id)) as Opportunity | undefined) ?? null)
       : chooseIdea(list.items as Opportunity[], new Set([...handled, ...taken]));
     if (!chosen) break;
     taken.add(chosen.id);
@@ -207,6 +196,10 @@ export async function runFor(customerId: string, opportunityId: string | undefin
     } catch (error) {
       const reason = error instanceof IdeaCheckFailed ? error.message : `the check could not be made: ${error instanceof Error ? error.message : String(error)}`;
       if (dryRun) return { state: "would-refuse", customerId, opportunityId: chosen.id, title: brief.title, reason, ready };
+      if (!await reviewedDestination(database, site, brief.pageUrl)) {
+        decisions.push({ state: "no-site", customerId, opportunityId: chosen.id, title: brief.title });
+        continue;
+      }
       const runId = await record(site.id, chosen, brief.title, "failed", reason, null, null, null);
       decisions.push({ state: "failed", customerId, opportunityId: chosen.id, title: brief.title, reason, runId });
       continue;
@@ -229,18 +222,19 @@ export async function runFor(customerId: string, opportunityId: string | undefin
       };
     }
 
+    const reviewedSite = await reviewedDestination(database, site, brief.pageUrl);
+    if (!reviewedSite) {
+      decisions.push({ state: "no-site", customerId, opportunityId: chosen.id, title: brief.title });
+      continue;
+    }
     if (check.verdict === "hold") {
       const question = check.question ?? check.reason;
       const runId = await record(site.id, chosen, brief.title, "held", check.reason, null, question, check.model);
-      // Asked once. Re-holding the same question would only nag the owner about an answer they
-      // have not given yet.
-      if (asked.get(chosen.id) !== question) {
-        await askOwner(
-          database,
-          site.id,
-          `One thing I need before I can do "${brief.title}": ${question}\n\nAnswer here and I'll pick it up. Until then I've moved on to the next idea.`,
-        );
-      }
+      await askOwner(
+        database,
+        site.id,
+        `One thing I need before I can do "${brief.title}": ${question}\n\nAnswer here, then return to the recommendation and select “Send to site editor” to try again.`,
+      );
       decisions.push({ state: "held", customerId, opportunityId: chosen.id, title: brief.title, reason: check.reason, question, model: check.model, runId, site: site.url });
       continue;
     }
@@ -259,7 +253,7 @@ export async function runFor(customerId: string, opportunityId: string | undefin
     try {
       // Authored as the autopilot, not as a person: the conversation and every snapshot it takes
       // say where the instruction came from.
-      await webmasterTurn(database, site, instruction, "autopilot");
+      await webmasterTurn(database, reviewedSite, instruction, "autopilot");
     } catch (error) {
       console.error("[autopilot] turn failed", error);
       await answerIfUnanswered(database, site.id, "Sorry, something went wrong on my side and I couldn't finish. Nothing was changed on your live site. Try again in a moment.");

@@ -5,6 +5,7 @@ import { requireAccess } from "@/lib/auth";
 import { countItems, readItems } from "@/lib/content";
 import { LANES, VIEWS } from "@/lib/plain";
 import { db } from "@/lib/db";
+import { marketingReturnValues, withMarketingReturn, type MarketingReturnQuery } from "../marketing-return-context";
 import "../seo/evidence-workspace.css";
 
 const PER_PAGE = 24;
@@ -27,11 +28,12 @@ export default async function ContentPage({
   searchParams,
 }: {
   params: Promise<{ customerId: string }>;
-  searchParams: Promise<{ view?: string; state?: string; lane?: string; page?: string }>;
+  searchParams: Promise<MarketingReturnQuery & { view?: string; state?: string; lane?: string; page?: string }>;
 }) {
   const { customerId } = await params;
   await requireAccess(customerId);
   const query = await searchParams;
+  const returnValues = marketingReturnValues(customerId, query);
   const view = VIEWS.find((entry) => entry.id === (query.view ?? STATE_TO_VIEW[query.state ?? ""])) ?? VIEWS[0]!;
   const lane = LANE_IDS.includes(query.lane ?? "") ? query.lane : undefined;
   const page = Math.max(1, Number(query.page ?? "1") || 1);
@@ -55,7 +57,7 @@ export default async function ContentPage({
   const href = (changes: Record<string, string | undefined>) => {
     const next = new URLSearchParams();
     for (const [key, value] of Object.entries({ view: view.id, lane, ...changes })) if (value) next.set(key, value);
-    return `/c/${customerId}/content?${next.toString()}`;
+    return withMarketingReturn(`/c/${customerId}/content?${next.toString()}`, returnValues);
   };
 
   return (

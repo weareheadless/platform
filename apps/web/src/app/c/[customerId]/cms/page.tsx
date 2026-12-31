@@ -1,25 +1,37 @@
 /**
- * The account's Content tab: it sends the account to its most recent site's content manager, or
- * shows the empty state when it has no site.
+ * The account's Content tab opens the selected or sole site's content manager.
  */
 import Link from "next/link";
-import { redirect } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 
 import { Icon } from "@/components/icon";
+import { SiteChoice } from "@/components/site-choice";
 import { requireAccess } from "@/lib/auth";
+import { resolveDashboardSiteSelection } from "@/lib/dashboard-site-selection";
 import { db } from "@/lib/db";
-import { readSite } from "@/lib/sites";
+import { listSitesForSwitcher } from "@/lib/sites";
 
-export default async function ContentPage({ params }: { params: Promise<{ customerId: string }> }) {
+export default async function ContentPage({ params, searchParams }: {
+  params: Promise<{ customerId: string }>;
+  searchParams?: Promise<{ siteId?: string | string[] }>;
+}) {
   const { customerId } = await params;
   await requireAccess(customerId);
-  const site = customerId === "all" ? null : await readSite(await db(), customerId);
-  if (site) redirect(`/c/${customerId}/site/${site.id}/cms`);
+  const account = `/c/${encodeURIComponent(customerId)}`;
+  if (customerId !== "all") {
+    const sites = await listSitesForSwitcher(await db(), customerId);
+    const selection = resolveDashboardSiteSelection(sites.map((site) => site.id), (await searchParams)?.siteId);
+    if (!selection.ok) {
+      if (sites.length === 0) notFound();
+      return <SiteChoice customerId={customerId} sites={sites} section="cms" />;
+    }
+    if (selection.siteId !== null) redirect(`${account}/site/${encodeURIComponent(selection.siteId)}/cms`);
+  }
   return (
     <div className="empty-state">
       <span className="empty-icon"><Icon name="layers" size={22} /></span>
       <p>{customerId === "all" ? "Choose a customer to see their content." : "Your pages, posts and photos appear here once your website is online."}</p>
-      {customerId !== "all" ? <Link className="btn btn-small" href={`/c/${customerId}/site/new`}>Tell us about your business</Link> : null}
+      {customerId !== "all" ? <Link className="btn btn-small" href={`${account}/site/new`}>Tell us about your business</Link> : null}
     </div>
   );
 }

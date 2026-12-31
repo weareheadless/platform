@@ -4,15 +4,17 @@ import { notFound } from "next/navigation";
 import { Icon } from "@/components/icon";
 import { CustomerDirectory } from "@/components/customer-directory";
 import { renderLiveToday } from "@/components/owner-today";
+import { SiteChoice } from "@/components/site-choice";
 import { YourSite } from "@/components/your-site";
 import { requireAccess } from "@/lib/auth";
+import { resolveDashboardSiteSelection } from "@/lib/dashboard-site-selection";
 import { db } from "@/lib/db";
-import { readDesigns, readSite, readSiteForCustomer } from "@/lib/sites";
+import { listSitesForSwitcher, readDesigns, readSiteForCustomer } from "@/lib/sites";
 import { readAttention, readCustomers } from "@/lib/views";
 
 /**
- * The account's Today. It shows the site named by `?siteId=` when that site is this account's,
- * otherwise the newest one, or offers to make the first site. For the operator it is the
+ * The account's Today. It shows the selected site (or the account's only site), or offers to
+ * make the first site. For the operator's all-customers scope it is the
  * "what is on fire" feed — the runs that failed or stalled, live output that isn't live,
  * unmapped work — which no owner screen shows.
  */
@@ -21,11 +23,10 @@ export default async function FeedPage({
   searchParams,
 }: {
   params: Promise<{ customerId: string }>;
-  searchParams: Promise<Record<string, string | undefined>>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const { customerId } = await params;
   const session = await requireAccess(customerId);
-  const query = await searchParams;
   const database = await db();
 
   if (customerId === "all") {
@@ -68,12 +69,25 @@ export default async function FeedPage({
     );
   }
 
-  // A site id from another account is not an error to show: it is ignored, like a missing one.
-  const named = query.siteId ? await readSiteForCustomer(database, customerId, query.siteId) : null;
-  const site = named ?? (await readSite(database, customerId));
-  if (site?.status === "ready") return renderLiveToday({ database, session, customerId, site, query });
+  const query = await searchParams;
+  // Today offers the same sites as the switcher, including sites still being made.
+  const sites = await listSitesForSwitcher(database, customerId);
+  const selection = resolveDashboardSiteSelection(sites.map((site) => site.id), query.siteId);
+  if (!selection.ok) {
+    if (!sites.length) notFound();
+    return <SiteChoice customerId={customerId} sites={sites} section="feed" />;
+  }
 
-  const customer = await database.prepare("SELECT name FROM customers WHERE id = ?1").bind(customerId).first<{ name: string }>();
+  const site = selection.siteId === null ? null : await readSiteForCustomer(database, customerId, selection.siteId);
+  if (selection.siteId !== null && !site) notFound();
+  if (site?.status === "ready") {
+    const todayQuery = Object.fromEntries(Object.entries(query).filter(
+      (entry): entry is [string, string] => typeof entry[1] === "string",
+    ));
+    return renderLiveToday({ database, session, customerId, site, query: todayQuery });
+  }
+
+  const customer = await database.prepare("SELECT name FROM customers WHERE id = ?1 AND status != 'retired'").bind(customerId).first<{ name: string }>();
   if (!customer) notFound();
   return <YourSite customerId={customerId} customerName={customer.name} site={site} designs={await readDesigns().catch(() => ({}))} />;
 }

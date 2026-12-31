@@ -30,6 +30,12 @@ import type { D1Database } from "@/lib/d1";
 import { CmsDestination, FakeEditorial, FakeProvider, depsFor, FIXED_NOW } from "./fixtures/content-jobs-fakes";
 import { seedTenant, testDatabase } from "./fixtures/fake-d1";
 
+function postReturnValues(html: string, button: string): string[][] {
+  return [...html.matchAll(/<form\b([^>]*)>(.*?)<\/form>/gs)]
+    .filter(([, attrs, body]) => !attrs!.includes('method="get"') && body!.includes(`>${button}</button>`))
+    .map(([, , body]) => [...body!.matchAll(/name="marketingSite" value="([^"]*)"/g)].map(([, value]) => value!));
+}
+
 /**
  * The two screens read the same records as the executor: a job shows its request, schedule and
  * latest outcome; the detail shows the hold in plain words and offers Run now, pause and the
@@ -82,7 +88,7 @@ describe("jobs screens", () => {
   it("shows the detail, the plain hold and the controls", async () => {
     const html = renderToStaticMarkup(await JobDetailPage({
       params: Promise.resolve({ customerId: "tenant-a", jobId: mocks.jobId }),
-      searchParams: Promise.resolve({}),
+      searchParams: Promise.resolve({ siteId: ["", "site-a", "site-a"] }),
     }));
     expect(html).toContain("Write an article about the winter menu");
     expect(html).toContain("Run now");
@@ -90,6 +96,14 @@ describe("jobs screens", () => {
     expect(html).toContain("Executions");
     expect(html).toContain("destination needs setup");
     expect(html).not.toContain("stack");
+    expect(postReturnValues(html, "Run now")).toEqual([["", "site-a", "site-a"]]);
+    expect(postReturnValues(html, "Pause schedule")).toEqual([["", "site-a", "site-a"]]);
+
+    const fleet = renderToStaticMarkup(await JobDetailPage({
+      params: Promise.resolve({ customerId: "all", jobId: mocks.jobId }),
+      searchParams: Promise.resolve({ marketingSite: "site-a" }),
+    }));
+    expect(postReturnValues(fleet, "Run now")).toEqual([[]]);
   });
 
   it("shows a successful execution's detail as a Result without inventing a coded reason", async () => {
@@ -127,13 +141,14 @@ describe("jobs screens", () => {
     );
     const html = renderToStaticMarkup(await JobsPage({
       params: Promise.resolve({ customerId: "tenant-a" }),
-      searchParams: Promise.resolve({ view: "schedules" }),
+      searchParams: Promise.resolve({ view: "schedules", marketingSite: "site-a" }),
     }));
     expect(html).toContain("Schedules");
     expect(html).toContain("Weekly market note");
     expect(html).toContain("Monday at 09:00 (Europe/Madrid)");
     // The switch is the point of the screen: one click turns the schedule off without opening it.
     expect(html).toContain("Turn off");
+    expect(postReturnValues(html, "Turn off")).toEqual([["site-a"], ["site-a"]]);
     // A manual job has no schedule to switch, so it is not listed here.
     expect(html).not.toContain("Write an article about the winter menu");
   });
@@ -163,10 +178,11 @@ describe("jobs screens", () => {
     // Preview is a GET: the same calculation the sweep runs, on the draft expression.
     const preview = renderToStaticMarkup(await JobsPage({
       params: Promise.resolve({ customerId: "tenant-a" }),
-      searchParams: Promise.resolve({ view: "schedules", edit: job.id, cron: "0 9 * * 1", timezone: "Europe/Madrid" }),
+      searchParams: Promise.resolve({ view: "schedules", edit: job.id, cron: "0 9 * * 1", timezone: "Europe/Madrid", marketingSite: "site-a" }),
     }));
     expect(preview).toContain("Next three runs");
     expect(preview).toContain("Save cadence");
+    expect(postReturnValues(preview, "Save cadence")).toEqual([["site-a"]]);
     expect(preview).toContain("09:00 (Europe/Madrid)");
     expect(preview.split("<time ").length - 1).toBe(3);
 
@@ -202,6 +218,7 @@ describe("jobs screens", () => {
         timezone: "Europe/Madrid",
         locales: "en, es",
         instruction: "Write a weekly note for the owner",
+        marketingSite: "site-a",
       }),
     }));
     expect(preview).toContain("Next run");
@@ -209,6 +226,7 @@ describe("jobs screens", () => {
     expect(preview).toContain("Monday");
     expect(preview).toContain("09:00 (Europe/Madrid)");
     expect(preview).toContain("Save weekly draft");
+    expect(postReturnValues(preview, "Save weekly draft")).toEqual([["site-a"]]);
     expect(preview).toContain("Draft only");
 
     const refused = renderToStaticMarkup(await JobsPage({

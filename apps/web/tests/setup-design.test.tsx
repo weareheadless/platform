@@ -21,7 +21,10 @@ const settingsMocks = vi.hoisted(() => ({
 }));
 
 vi.mock("@/lib/auth", () => ({ requireAccess: settingsMocks.requireAccess, readCustomerIdentity: async () => null }));
-vi.mock("@/lib/db", () => ({ db: settingsMocks.db }));
+vi.mock("@/lib/db", async original => ({
+  ...await original<typeof import("@/lib/db")>(),
+  db: settingsMocks.db,
+}));
 vi.mock("@/lib/crawlseo", () => ({ crawlseoConfigured: settingsMocks.crawlseoConfigured, readSiteContext: settingsMocks.readSiteContext }));
 vi.mock("@/lib/profile", async () => {
   const actual = await vi.importActual<typeof import("../src/lib/profile")>("../src/lib/profile");

@@ -24,7 +24,7 @@ function NoReview({ ctx, data }: Props) {
   return (
     <MkCard tone="quiet" label="Team review">
       <p>{data.review.line}</p>
-      <MkLinks><MkLink href={`${ctx.base}/settings${ctx.returnScope}`}>Business profile in Settings</MkLink></MkLinks>
+      <MkLinks><MkLink href={`${ctx.base}/settings?siteId=${encodeURIComponent(ctx.siteId)}`}>Business profile in Settings</MkLink></MkLinks>
     </MkCard>
   );
 }
@@ -101,7 +101,7 @@ export function ResearchList({ ctx, data }: Props) {
                       </ul>
                     ) : <p className="mk-muted">No sources were recorded with this finding.</p>}
                   </MkDisclosure>
-                  {finding.opportunityId ? <MkLink href={`${ctx.base}/opportunities/${encodeURIComponent(finding.opportunityId)}`}>Linked search opportunity</MkLink> : null}
+                  {finding.opportunityId ? <MkLink href={`${ctx.base}/opportunities/${encodeURIComponent(finding.opportunityId)}${ctx.returnScope}`}>Linked search opportunity</MkLink> : null}
                 </article>
               );
             })}
@@ -158,7 +158,7 @@ export function OpportunitiesView({ ctx, data, item }: Props & { item: string | 
             <div className="mk-rows">
               <p className="mk-small mk-muted">Showing {search.items.length} of {search.total} open records.</p>
               {search.items.map((row) => (
-                <Link key={row.id} className="mk-row" href={`${ctx.base}/opportunities/${encodeURIComponent(row.id)}`}>
+                <Link key={row.id} className="mk-row" href={`${ctx.base}/opportunities/${encodeURIComponent(row.id)}${ctx.returnScope}`}>
                   <span className="mk-row-kind">{row.evidenceClass ?? "Search"}</span>
                   <span className="mk-row-title">{row.title}</span>
                   <span className="mk-row-note">{row.decisionReady ? "Ready for review" : "Open"}{row.successMeasure ? ` · Success test: ${row.successMeasure}` : ""}</span>
@@ -292,7 +292,7 @@ export function ResultsView({ ctx, data }: Props) {
           </div>
         </section>
       ) : null}
-      <MkLinks><MkLink href={`${ctx.base}/analytics${ctx.returnScope}`}>Analytics</MkLink></MkLinks>
+      <MkLinks><MkLink href={`${ctx.base}/analytics?siteId=${encodeURIComponent(ctx.siteId)}`}>Analytics</MkLink></MkLinks>
       <p className="mk-small mk-muted">{plural(tests.length, "success test")} attached to current ideas.</p>
     </>
   );

@@ -110,14 +110,15 @@ export async function setStatus(
     .run();
 }
 
-/** The account's actions, newest first, each with its steps. */
-export async function readActions(database: D1Database, customerId: string, limit = 60): Promise<Action[]> {
+/** Filter before taking the most recent actions so a busy sibling cannot hide this site's history. */
+export async function readActions(database: D1Database, customerId: string, limit = 60, siteId: string | null = null): Promise<Action[]> {
   const runs = await database
     .prepare(
       `SELECT id, customer_id, site_id, opportunity_id, title, verdict, reason, instruction, question, model, status, verification, corrections, created_at
-       FROM idea_runs WHERE customer_id = ?1 ORDER BY created_at DESC, rowid DESC LIMIT ?2`,
+       FROM idea_runs WHERE customer_id = ?1 AND (?3 IS NULL OR site_id = ?3)
+       ORDER BY created_at DESC, rowid DESC LIMIT ?2`,
     )
-    .bind(customerId, limit)
+    .bind(customerId, limit, siteId)
     .all<Action>();
   const actions = runs.results ?? [];
   if (!actions.length) return [];
@@ -125,10 +126,11 @@ export async function readActions(database: D1Database, customerId: string, limi
   const steps = await database
     .prepare(
       `SELECT run_id, kind, verdict, detail, instruction, message_id, model, created_at
-       FROM autopilot_steps WHERE run_id IN (${ids.map((_, index) => `?${index + 1}`).join(", ")})
+       FROM autopilot_steps WHERE customer_id = ?1 AND (?2 IS NULL OR site_id = ?2)
+         AND run_id IN (${ids.map((_, index) => `?${index + 3}`).join(", ")})
        ORDER BY created_at, rowid`,
     )
-    .bind(...ids)
+    .bind(customerId, siteId, ...ids)
     .all<Step & { run_id: string }>();
   const byRun = new Map<string, Step[]>();
   for (const step of steps.results ?? []) {
@@ -139,23 +141,24 @@ export async function readActions(database: D1Database, customerId: string, limi
   return actions.map((action) => ({ ...action, steps: byRun.get(action.id) ?? [] }));
 }
 
-/** One action, for the idea page: its newest decision and that decision's steps. */
+/** The newest decision and steps for this recommendation on its current website. */
 export async function readAction(
   database: D1Database,
   customerId: string,
   opportunityId: string,
+  siteId: string,
 ): Promise<Action | null> {
   const run = await database
     .prepare(
       `SELECT id, customer_id, site_id, opportunity_id, title, verdict, reason, instruction, question, model, status, verification, corrections, created_at
-       FROM idea_runs WHERE customer_id = ?1 AND opportunity_id = ?2 ORDER BY created_at DESC, rowid DESC LIMIT 1`,
+       FROM idea_runs WHERE customer_id = ?1 AND opportunity_id = ?2 AND site_id = ?3 ORDER BY created_at DESC, rowid DESC LIMIT 1`,
     )
-    .bind(customerId, opportunityId)
+    .bind(customerId, opportunityId, siteId)
     .first<Action>();
   if (!run) return null;
   const steps = await database
-    .prepare("SELECT kind, verdict, detail, instruction, message_id, model, created_at FROM autopilot_steps WHERE run_id = ?1 ORDER BY created_at, rowid")
-    .bind(run.id)
+    .prepare("SELECT kind, verdict, detail, instruction, message_id, model, created_at FROM autopilot_steps WHERE run_id = ?1 AND customer_id = ?2 AND site_id = ?3 ORDER BY created_at, rowid")
+    .bind(run.id, customerId, siteId)
     .all<Step>();
   return { ...run, steps: steps.results ?? [] };
 }

@@ -14,12 +14,15 @@ import {
 } from "@/lib/crawlseo";
 import { ideaKind } from "@/lib/plain";
 import { SEO_SORTS, type SeoSort, sortOpportunities } from "@/lib/priority";
-import { readBindings } from "@/lib/views";
 import { SeoPreview } from "@/components/seo-preview";
 import { SeoRow } from "@/components/seo-board";
 import { SeoPlanBoard } from "@/components/seo-plan-board";
+import { SiteChoice } from "@/components/site-choice";
 import { implementIdeaAction } from "../opportunities/implement-action";
 import { readCrawlseoRefs } from "@/lib/crawlseo-refs";
+import { resolveDashboardSiteSelection } from "@/lib/dashboard-site-selection";
+import { exactSeoPlanSite } from "@/lib/seo-plan-site";
+import { listSitesForSwitcher, readSiteForPage } from "@/lib/sites";
 
 const PER_PAGE = 50;
 
@@ -35,7 +38,7 @@ const VIEWS = [
   { id: "open", label: "Open", empty: "Nothing is open. Every recommendation is done or set aside." },
   { id: "ready", label: "Ready", empty: "Nothing is ready to act on right now." },
   { id: "done", label: "Done", empty: "Nothing is finished yet." },
-  { id: "all", label: "Everything", empty: "Nothing has been found for this site yet." },
+  { id: "all", label: "Everything", empty: "Nothing has been found for this project yet." },
 ] as const;
 
 type ViewId = (typeof VIEWS)[number]["id"];
@@ -54,8 +57,9 @@ function filtersFor(view: ViewId, kind: string | undefined, cursor: string | und
   };
 }
 
-function detailHref(customerId: string, row: OpportunityRow): string {
+function detailHref(customerId: string, row: OpportunityRow, siteId: string | null): string {
   const carried = new URLSearchParams();
+  if (siteId) carried.set("marketingSite", siteId);
   if (row.type) carried.set("kind", row.type);
   if (row.evidenceClass) carried.set("evidence", row.evidenceClass);
   const search = carried.toString();
@@ -68,6 +72,8 @@ export default async function SeoPage({
 }: {
   params: Promise<{ customerId: string }>;
   searchParams: Promise<{
+    siteId?: string | string[];
+    marketingSite?: string | string[];
     view?: string;
     tab?: string;
     kind?: string;
@@ -93,21 +99,34 @@ export default async function SeoPage({
   }
 
   const database = await db();
-  const [bindings, customer, refs, siteRows] = await Promise.all([
-    readBindings(database, customerId),
-    database.prepare("SELECT domain FROM customers WHERE id = ?1").bind(customerId).first<{ domain: string | null }>(),
-    readCrawlseoRefs(database, customerId),
-    database.prepare("SELECT id FROM sites WHERE customer_id = ?1 ORDER BY created_at DESC").bind(customerId).all<{ id: string }>(),
-  ]);
-  const projectId = refs.project ?? undefined;
-  const domain = customer?.domain?.replace(/^https?:\/\//, "").replace(/^www\./, "").replace(/\/$/, "");
+  const sites = await listSitesForSwitcher(database, customerId);
+  const selection = resolveDashboardSiteSelection(sites.map((site) => site.id), query.siteId ?? query.marketingSite);
+  const planNotice =
+    query.plan_notice === "refused"
+      ? "The decision could not be saved in CrawlSEO. Nothing changed here; try again."
+      : query.plan_notice === "no-site"
+        ? "This plan no longer points to a connected website. The decision was not sent."
+        : null;
+  const notice = planNotice ? <p className="seo-plan-notice" role="status">{planNotice}</p> : null;
+  if (!selection.ok) {
+    return <><SiteChoice customerId={customerId} section="seo" sites={sites} />{notice}</>;
+  }
+  const { siteId } = selection;
+  const site = sites.find((entry) => entry.id === siteId);
+  const header = (
+    <header className="head">
+      <h1>SEO</h1>
+      {site ? <p className="meta">Plan for {site.domain || site.url || site.name || site.id}</p> : null}
+    </header>
+  );
+  const refs = await readCrawlseoRefs(database, customerId);
+  const projectId = refs.project;
 
   if (!projectId) {
     return (
       <>
-        <header className="head">
-          <h1>SEO</h1>
-        </header>
+        {header}
+        {notice}
         <p className="empty big">
           This site isn&apos;t connected to our search research yet. When it is, every recommendation we find lands here.
         </p>
@@ -115,25 +134,22 @@ export default async function SeoPage({
     );
   }
 
-  // CrawlSEO's plan board, for the site the rest of the account reads. The board is CrawlSEO's
-  // own order and wording; this page renders the answer and sends decisions back.
-  const siteRef = refs.site(siteRows.results?.[0]?.id ?? null);
+  const planSite = siteId === null ? null : exactSeoPlanSite(refs, customerId, siteId);
+  // An empty switcher can also mean a retired account. The legacy project lookup is read-only
+  // and only for a project with no dashboard website and no named registration.
+  const legacy = siteId === null && refs.site(null) === projectId && !(await database
+    .prepare("SELECT 1 FROM sites WHERE customer_id = ?1 LIMIT 1")
+    .bind(customerId).first());
+  const planRef = legacy ? projectId : planSite?.siteRef;
   let board: CrawlseoPlanBoard | null = null;
   let planError = false;
-  if (siteRef) {
+  if (planRef) {
     try {
-      board = (await readPlanBoard(siteRef)).board;
+      board = (await readPlanBoard(planRef)).board;
     } catch (error) {
-      // A project can exist before its first site. A missing registered site still needs attention.
-      planError = !(siteRef === projectId && !siteRows.results?.length && error instanceof CrawlSeoHttpError && error.status === 404);
+      planError = !(legacy && error instanceof CrawlSeoHttpError && error.status === 404);
     }
   }
-  const planNotice =
-    query.plan_notice === "refused"
-      ? "The decision could not be saved in CrawlSEO. Nothing changed here; try again."
-      : query.plan_notice === "no-site"
-        ? "No SEO site is connected for this account, so the decision was not sent."
-        : null;
   const planSection = planError ? (
     <section className="seo-plan" aria-labelledby="seo-plan-heading">
       <h2 id="seo-plan-heading">Board</h2>
@@ -142,11 +158,11 @@ export default async function SeoPage({
       </p>
     </section>
   ) : board ? (
-    <SeoPlanBoard customerId={customerId} board={board} notice={planNotice} />
+    <SeoPlanBoard customerId={customerId} board={board} planSite={planSite} />
   ) : (
     <section className="seo-plan" aria-labelledby="seo-plan-heading">
       <h2 id="seo-plan-heading">Board</h2>
-      <p className="empty">No CrawlSEO site is connected for this account yet, so there is no plan to show.</p>
+      <p className="empty">No CrawlSEO site is connected {site ? "for this website" : "for this account"} yet, so there is no plan to show.</p>
     </section>
   );
 
@@ -161,14 +177,13 @@ export default async function SeoPage({
     const refused = error instanceof CrawlSeoHttpError && error.refused;
     return (
       <>
-        <header className="head">
-          <h1>SEO</h1>
-        </header>
+        {header}
+        {notice}
         {planSection}
+        <h2>Project-wide recommendations</h2>
         {refused ? (
           <p className="heads-up">
-            Search recommendations are not connected for this site yet. CrawlSEO holds the project,
-            but nothing is measuring the site, so there is nothing to read and nothing has been guessed.
+            Search recommendations are not available for this project yet.
           </p>
         ) : (
           <p className="heads-up">
@@ -203,6 +218,7 @@ export default async function SeoPage({
   const base = `/c/${customerId}/seo`;
   const href = (next: { view?: ViewId; kind?: string | null; cursor?: string; focus?: string | null; sort?: SeoSort }) => {
     const search = new URLSearchParams();
+    if (siteId) search.set("marketingSite", siteId);
     const nextView = next.view ?? view;
     if (nextView !== "open") search.set("view", nextView);
     const nextKind = next.kind === null ? undefined : next.kind ?? kind;
@@ -226,14 +242,22 @@ export default async function SeoPage({
       briefFailed = true;
     }
   }
+  // The list is project-wide. A row can still point at a sibling or have changed
+  // since the list was generated. Only the brief's current destination can be sent.
+  const destination = siteId && focused?.decisionReady && brief?.action && brief.successMeasure &&
+    brief.pageUrl && brief.pageUrl === focused.pageUrl
+    ? await readSiteForPage(database, customerId, brief.pageUrl) : null;
+  const editor = destination?.status === "ready" && destination.id === siteId ? destination : null;
 
   return (
     <>
+      {header}
+      {notice}
+      {planSection}
       <header className="seo-header">
         <div className="seo-title">
-          <h1>SEO</h1>
+          <h2>Project-wide recommendations</h2>
           <p className="seo-counts">
-            {domain ? <span className="seo-domain">{domain}</span> : null}
             <span>{open.toLocaleString("en-GB")} open</span>
             <span>{ready.toLocaleString("en-GB")} ready</span>
             <span>{done.toLocaleString("en-GB")} delivered</span>
@@ -255,7 +279,7 @@ export default async function SeoPage({
           <details className="seo-legend">
             <summary aria-label="How we know">?</summary>
             <dl>
-              <div><dt>Measured</dt><dd>Read from Search Console or Analytics for this site.</dd></div>
+              <div><dt>Measured</dt><dd>Read from Search Console or Analytics.</dd></div>
               <div><dt>Checked</dt><dd>Seen directly in the page, crawl or site configuration.</dd></div>
               <div><dt>Estimated</dt><dd>Inferred from comparable pages or queries, not this page&apos;s own numbers.</dd></div>
               <div><dt>Unconfirmed</dt><dd>A reasoned proposal that still needs measurement.</dd></div>
@@ -263,8 +287,6 @@ export default async function SeoPage({
           </details>
         </div>
       </header>
-
-      {planSection}
 
       <nav className="filters recos-filters" aria-label="Show">
         {VIEWS.map((entry) => (
@@ -307,7 +329,7 @@ export default async function SeoPage({
                   row={item}
                   focused={focused?.id === item.id}
                   focusHref={href({ focus: item.id })}
-                  detailHref={detailHref(customerId, item)}
+                  detailHref={detailHref(customerId, item, siteId)}
                 />
               </li>
             ))}
@@ -316,9 +338,12 @@ export default async function SeoPage({
             <SeoPreview
               row={focused}
               brief={brief}
-              detailHref={detailHref(customerId, focused)}
+              detailHref={detailHref(customerId, focused, siteId)}
               briefFailed={briefFailed}
-              send={focused.decisionReady ? implementIdeaAction.bind(null, customerId, focused.id) : null}
+              editor={editor ? {
+                label: editor.domain || editor.url || editor.name || editor.id,
+                send: implementIdeaAction.bind(null, customerId, focused.id, editor.id, [editor.id]),
+              } : null}
             />
           ) : null}
         </div>

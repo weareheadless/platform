@@ -41,6 +41,6 @@ describe("owner Marketing navigation", () => {
     const tabs = renderToStaticMarkup(<WorkspaceSections customerId="studio" />);
     expect(tabs).toContain('aria-label="Website sections"');
     expect(tabs).toContain('href="/c/studio/site/site-a/cms"');
-    expect(tabs).toContain('href="/c/studio/autopilot"');
+    expect(tabs).toContain('href="/c/studio/autopilot?siteId=site-a"');
   });
 });

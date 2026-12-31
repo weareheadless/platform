@@ -230,7 +230,9 @@ describe("owner workspace design", () => {
     expect(html).toContain('<b class="pulse-value">128</b>');
     expect(html).toContain('<b class="pulse-value">402</b>');
     expect(html).toContain('<b class="pulse-value">12</b>');
-    expect(html).toContain('href="/c/fixture-account/seo"');
+    expect(html).toContain('href="/c/fixture-account/seo?marketingSite=fixture-site"');
+    expect(html.match(/href="\/c\/fixture-account\/analytics\?siteId=fixture-site"/g)).toHaveLength(2);
+    expect(html).toContain('href="/c/fixture-account/content?view=published&amp;marketingSite=fixture-site"');
 
     // The finding: theme and verdict open, the pages it was read from behind a real disclosure.
     expect(html).toContain("Delivery times worry people");
@@ -243,7 +245,8 @@ describe("owner workspace design", () => {
     expect(evidence).toContain("How long is delivery?");
     // A source without a title is named by its provider, never by an id or a raw slug.
     expect(evidence).toContain("trust pilot");
-    expect(html).toContain('href="/c/fixture-account/updates?kind=research"');
+    expect(html).toContain('href="/c/fixture-account/updates?kind=research&amp;siteId=fixture-site"');
+    expect(html).toContain('href="/c/fixture-account/updates?kind=activity&amp;siteId=fixture-site"');
     expect(html).toContain("All research");
 
     // Twenty-six findings used to bury the history; research now belongs to its widget and tab.
@@ -253,6 +256,18 @@ describe("owner workspace design", () => {
     expect(historySection).not.toContain("Delivery times worry people");
     expect(html.match(/Delivery times worry people/g)).toHaveLength(1);
   });
+
+  it.each([["site/a&b", "&amp;siteId=site%2Fa%26b"], [null, ""]] as const)(
+    "keeps quiet Today archive links in scope with siteId %j", (siteId, suffix) => {
+      const html = renderToStaticMarkup(<FeedView customerId="fixture-account" siteId={siteId}
+        basePath="/c/fixture-account/feed" filter="all" pinned={[]} stream={[]} needsCount={0}
+        matters={{ matters: [], ignored: [] }} advanced={false} researchNotConfigured={false}
+        crawlseoError={null} briefsSkipped={0} items={[]} publishedTotal={0} board={null} pulse={null} />);
+      for (const kind of ["activity", "research"]) {
+        expect(html).toContain(`href="/c/fixture-account/updates?kind=${kind}${suffix}"`);
+      }
+    },
+  );
 
   it("renders the front-site character mount without requiring browser APIs on the server", () => {
     const html = renderToStaticMarkup(<StudioShell><span>Navigation</span></StudioShell>);

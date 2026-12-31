@@ -21,11 +21,17 @@ vi.mock("@/lib/db", async (importOriginal) => ({
 }));
 
 import {
+  approveContentJobArtifactAction,
   createWeeklyArticleDraftAction,
+  keepWaitingOnEditorialAction,
+  pauseContentJobAction,
+  reconcileContentJobDeliveryAction,
   rescheduleContentJobAction,
+  resumeContentJobAction,
+  runContentJobNowAction,
   toggleContentJobScheduleAction,
 } from "../src/app/c/[customerId]/jobs/actions";
-import { createContentJob, readContentJob } from "@/lib/content-jobs";
+import { claimManualOccurrence, createContentJob, readContentJob } from "@/lib/content-jobs";
 import type { D1Database } from "@/lib/d1";
 import { FIXED_NOW } from "./fixtures/content-jobs-fakes";
 import { seedTenant, testDatabase } from "./fixtures/fake-d1";
@@ -39,6 +45,17 @@ function weeklyForm(): FormData {
   form.set("instruction", "Write a weekly article about the seasonal menu.");
   form.set("submissionId", "fixture-submission");
   return form;
+}
+
+const returnValues = ["", " site + & ", "site-a", "site-a"];
+
+function withReturnValues(form = new FormData()): FormData {
+  for (const value of returnValues) form.append("marketingSite", value);
+  return form;
+}
+
+function redirectParams(target: string): URLSearchParams {
+  return new URL(target, "https://fixture.test").searchParams;
 }
 
 async function redirected(run: () => Promise<void>): Promise<string> {
@@ -74,8 +91,9 @@ describe("weekly article draft schedules", () => {
   });
 
   it("records a draft-only weekly article schedule with no destination and no immediate run", async () => {
-    const target = await redirected(() => createWeeklyArticleDraftAction("tenant-a", weeklyForm()));
+    const target = await redirected(() => createWeeklyArticleDraftAction("tenant-a", withReturnValues(weeklyForm())));
     expect(target).toContain("/c/tenant-a/jobs?view=schedules&saved=1&job=");
+    expect(redirectParams(target).getAll("marketingSite")).toEqual(returnValues);
 
     const database = state.database;
     const jobs = await database.prepare("SELECT * FROM content_jobs WHERE customer_id = 'tenant-a'").all<Record<string, unknown>>();
@@ -113,14 +131,14 @@ describe("weekly article draft schedules", () => {
   });
 
   it("refuses the fleet view and never creates a job there", async () => {
-    const target = await redirected(() => createWeeklyArticleDraftAction("all", weeklyForm()));
+    const target = await redirected(() => createWeeklyArticleDraftAction("all", withReturnValues(weeklyForm())));
     expect(target).toBe("/c/all/jobs?view=schedules");
     const jobs = await state.database.prepare("SELECT COUNT(*) AS n FROM content_jobs").first<{ n: number }>();
     expect(jobs?.n).toBe(0);
   });
 
   it("returns a refused schedule with its values and no job", async () => {
-    const form = weeklyForm();
+    const form = withReturnValues(weeklyForm());
     form.set("timezone", "Mars/Olympus_Mons");
     const target = await redirected(() => createWeeklyArticleDraftAction("tenant-a", form));
     expect(target).toContain("/c/tenant-a/jobs?");
@@ -128,6 +146,7 @@ describe("weekly article draft schedules", () => {
     expect(target).toContain("error=");
     expect(target).toContain("day=1");
     expect(target).toContain("timezone=Mars");
+    expect(redirectParams(target).getAll("marketingSite")).toEqual(returnValues);
     const jobs = await state.database.prepare("SELECT COUNT(*) AS n FROM content_jobs").first<{ n: number }>();
     expect(jobs?.n).toBe(0);
   });
@@ -163,5 +182,56 @@ describe("weekly article draft schedules", () => {
     expect(target).toBe("/c/tenant-a/jobs?view=schedules");
     const paused = await readContentJob(database, "tenant-a", job.id);
     expect(paused?.state).toBe("paused");
+
+    const switched = await redirected(() => toggleContentJobScheduleAction("tenant-a", "tenant-a", job.id, "active", withReturnValues()));
+    expect(redirectParams(switched).getAll("marketingSite")).toEqual(returnValues);
+    const fleet = await redirected(() => toggleContentJobScheduleAction("all", "tenant-a", job.id, "paused", withReturnValues()));
+    expect(fleet).toBe("/c/all/jobs?view=schedules");
+    state.requireAccess.mockResolvedValue({ sub: "fixture-owner", role: "operator" });
+    const otherList = await redirected(() => toggleContentJobScheduleAction("tenant-b", "tenant-a", job.id, "active", withReturnValues()));
+    expect(otherList).toBe("/c/tenant-b/jobs?view=schedules");
+  });
+
+  it("carries the schedule editor values alongside context on success and refusal", async () => {
+    const created = redirectParams(await redirected(() => createWeeklyArticleDraftAction("tenant-a", weeklyForm())));
+    const jobId = created.get("job")!;
+    const form = withReturnValues();
+    form.set("timezone", "UTC");
+    for (const [cron, status] of [["0 10 * * 2", "saved"], ["bad cron", "error"]] as const) {
+      form.set("cron", cron);
+      const query = redirectParams(await redirected(() => rescheduleContentJobAction("tenant-a", "tenant-a", jobId, 2, form)));
+      expect(query.get("view")).toBe("schedules");
+      expect(query.get("edit")).toBe(jobId);
+      expect(query.get("page")).toBe("2");
+      expect(query.has(status)).toBe(true);
+      expect(query.getAll("marketingSite")).toEqual(returnValues);
+      if (status === "error") expect(query.get("cron")).toBe(cron);
+    }
+    const fleet = await redirected(() => rescheduleContentJobAction("all", "tenant-a", jobId, 2, form));
+    expect(redirectParams(fleet).has("marketingSite")).toBe(false);
+  });
+
+  it("carries context on job detail transitions without changing failure destinations", async () => {
+    const created = redirectParams(await redirected(() => createWeeklyArticleDraftAction("tenant-a", weeklyForm())));
+    const jobId = created.get("job")!;
+    const jobPath = `/c/tenant-a/jobs/${jobId}`;
+    const form = withReturnValues();
+    // An already active execution exercises the success redirect without dispatching anything.
+    await claimManualOccurrence(state.database, "tenant-a", jobId);
+    const transitions: [() => Promise<void>, string, Record<string, string>][] = [
+      [() => pauseContentJobAction("tenant-a", jobId, form), jobPath, {}],
+      [() => resumeContentJobAction("tenant-a", jobId, form), jobPath, {}],
+      [() => runContentJobNowAction("tenant-a", jobId, form), jobPath, {}],
+      [() => runContentJobNowAction("tenant-a", "missing", form), "/c/tenant-a/jobs", {}],
+      [() => approveContentJobArtifactAction("tenant-a", jobId, "missing", form), jobPath, { approval: "run_not_found" }],
+      [() => reconcileContentJobDeliveryAction("tenant-a", jobId, "missing", form), jobPath, { approval: "run_not_found" }],
+      [() => keepWaitingOnEditorialAction("tenant-a", jobId, "missing", form), jobPath, { waiting: "not_possible" }],
+    ];
+    for (const [run, pathname, params] of transitions) {
+      const url = new URL(await redirected(run), "https://fixture.test");
+      expect(url.pathname).toBe(pathname);
+      expect(url.searchParams.getAll("marketingSite")).toEqual(returnValues);
+      for (const [key, value] of Object.entries(params)) expect(url.searchParams.get(key)).toBe(value);
+    }
   });
 });

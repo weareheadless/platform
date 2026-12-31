@@ -8,7 +8,7 @@ import { SpecialistPanel } from "@/components/specialist-panel";
 import { ChatForm } from "@/components/chat-form";
 import { Elapsed } from "@/components/elapsed";
 import { ScrollEnd } from "@/components/scroll-end";
-import { primaryOf, scopeOf } from "@/components/section-nav";
+import { primaryOf, sectionOf, useWorkspaceScope } from "@/components/section-nav";
 import { TurnTimingLine } from "@/components/turn-timing";
 import { ASSISTANT_OPEN, draftFits, readOpenDetail } from "@/lib/ask-handoff";
 import { SPECIALIST_OPEN, specialists, workspaceRole, type Topic } from "@/lib/specialist";
@@ -69,8 +69,10 @@ function QueryDock(props: Props) {
 
 function DockScope({ query, ...props }: Props & { query: URLSearchParams | null }) {
   const pathname = usePathname() ?? "";
-  const requested = scopeOf(pathname, query).siteId;
+  const { siteId: requested, refused } = useWorkspaceScope(pathname, query);
   const [open, setOpen] = useState(false);
+  // A chooser has no conversation yet, even when only one sibling is ready.
+  if (refused) return null;
   // A new selection is a new panel: nothing read for the last website (messages, a running turn,
   // a pending question, an error) survives a switch. Only whether the panel is open carries over.
   return <WorkspaceDock key={JSON.stringify([props.customerId, requested])} {...props} pathname={pathname} query={query}
@@ -87,7 +89,7 @@ type PanelProps = Props & {
 
 function WorkspaceDock(props: PanelProps) {
   const { pathname, query } = props;
-  const role = workspaceRole(primaryOf(scopeOf(pathname, query).section));
+  const role = workspaceRole(primaryOf(sectionOf(pathname).section));
   return <DockPanel key={`${role}:${query?.get("days")}`} {...props} role={role} />;
 }
 

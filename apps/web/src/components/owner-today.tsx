@@ -151,7 +151,7 @@ export async function renderLiveToday({
     ? { ...review, items: currentItems(review).filter((item) => item.status === "proposed"), questions: [] }
     : review, marketingHref);
   const alerts = orderAlerts([
-    ...(jobs ? jobFailures(jobs, base) : []),
+    ...(jobs ? jobFailures(jobs, base, marketingContext.returnScope) : []),
     ...leadsAlerts({ failedNotifications, readable, leadsHref }),
     ...(reviewState.alert ? [reviewState.alert] : []),
   ]);
@@ -159,7 +159,7 @@ export async function renderLiveToday({
   const status: TodayStatus[] = [
     { label: "Marketing review", value: reviewState.status, href: marketingHref },
     { label: "Leads", value: leadsStatus(readable, newestMessage, failedNotifications), href: leadsHref },
-    { label: "Content jobs", value: jobs ? (failedJobs ? `${failedJobs} failed ${failedJobs === 1 ? "attempt" : "attempts"}` : "No failed attempts") : null, href: `${base}/jobs` },
+    { label: "Content jobs", value: jobs ? (failedJobs ? `${failedJobs} failed ${failedJobs === 1 ? "attempt" : "attempts"}` : "No failed attempts") : null, href: `${base}/jobs${marketingContext.returnScope}` },
   ];
 
   return (

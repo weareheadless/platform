@@ -8,11 +8,9 @@ export function resolveDashboardSiteSelection(
   requestedSiteId?: string | string[] | null,
 ): DashboardSiteSelection {
   if (Array.isArray(requestedSiteId)) return { ok: false, reason: "ambiguous" };
-  const requested = requestedSiteId?.trim() || null;
-  if (requestedSiteId != null && !requested) return { ok: false, reason: "unknown" };
-  if (requested) {
-    return ownedSiteIds.includes(requested)
-      ? { ok: true, siteId: requested }
+  if (requestedSiteId != null) {
+    return requestedSiteId !== "" && requestedSiteId === requestedSiteId.trim() && ownedSiteIds.includes(requestedSiteId)
+      ? { ok: true, siteId: requestedSiteId }
       : { ok: false, reason: "unknown" };
   }
   if (ownedSiteIds.length === 0) return { ok: true, siteId: null };

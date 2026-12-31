@@ -1,10 +1,13 @@
 import Link from "next/link";
+import { notFound } from "next/navigation";
 
+import { SiteChoice } from "@/components/site-choice";
 import { UpdatesView, isUpdateKind, kindOf, type UpdateKind } from "@/components/updates-view";
 import { requireAccess } from "@/lib/auth";
+import { resolveDashboardSiteSelection } from "@/lib/dashboard-site-selection";
 import { db, nowIso } from "@/lib/db";
 import { loadFeed } from "@/lib/feed-load";
-import { readSite } from "@/lib/sites";
+import { listSitesForSwitcher, readSiteForCustomer } from "@/lib/sites";
 import { readRatings } from "@/lib/ratings";
 import { MarketResearch } from "@/components/market-research";
 import { marketPage } from "./market-page";
@@ -15,12 +18,13 @@ export default async function UpdatesPage({
   searchParams,
 }: {
   params: Promise<{ customerId: string }>;
-  searchParams: Promise<{ kind?: string; write?: string }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const { customerId } = await params;
   await requireAccess(customerId);
   const query = await searchParams;
-  const filter: UpdateKind = isUpdateKind(query.kind) ? query.kind : "all";
+  const kind = typeof query.kind === "string" ? query.kind : undefined;
+  const filter: UpdateKind = isUpdateKind(kind) ? kind : "all";
 
   if (customerId === "all") {
     return (
@@ -32,8 +36,13 @@ export default async function UpdatesPage({
   }
 
   const database = await db();
-  const site = await readSite(database, customerId);
-  if (!site) {
+  const sites = await listSitesForSwitcher(database, customerId);
+  const selection = resolveDashboardSiteSelection(sites.map((site) => site.id), query.siteId ?? query.marketingSite);
+  if (!selection.ok) {
+    if (!sites.length) notFound();
+    return <SiteChoice customerId={customerId} sites={sites} section="updates" />;
+  }
+  if (selection.siteId === null) {
     return (
       <>
         <header className="head"><h1>Market research</h1></header>
@@ -46,7 +55,11 @@ export default async function UpdatesPage({
     );
   }
 
-  if (!["activity", "site", "search"].includes(query.kind ?? "")) {
+  const site = await readSiteForCustomer(database, customerId, selection.siteId);
+  if (!site) notFound();
+
+  if (!["activity", "site", "search"].includes(kind ?? "")) {
+    // Market evidence is shared across the business; the owner's ratings are not.
     const [first, ratings] = await Promise.all([marketPage(database, customerId), readRatings(database, site.id)]);
     return <MarketResearch key={site.id} customerId={customerId} siteId={site.id} first={first}
       now={Date.parse(nowIso())} writeFailed={query.write === "unavailable"}
@@ -67,7 +80,7 @@ export default async function UpdatesPage({
             : "The research engine did not answer just now, so its latest findings may be behind."}
         </p>
       ) : null}
-      <UpdatesView customerId={customerId} entries={entries} counts={counts} filter={filter} base={`/c/${customerId}`} />
+      <UpdatesView siteId={site.id} entries={entries} counts={counts} filter={filter} base={`/c/${customerId}`} />
     </>
   );
 }

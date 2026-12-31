@@ -205,7 +205,7 @@ export default async function SiteSettingsPage({
           <p className="empty">No provisioning steps are recorded yet.</p>
         )}
         <p className="muted small">
-          <Link href={`/c/${customerId}/settings`}>All account settings</Link>
+          <Link href={`/c/${customerId}/settings?siteId=${encodeURIComponent(site.id)}`}>All account settings</Link>
         </p>
       </section>
     </>

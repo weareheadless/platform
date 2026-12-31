@@ -15,8 +15,9 @@ const RESULTS: Record<string, string> = {
  * Settings: who may make this business's marketing decisions. Admins designate one current member;
  * the designated person may step down. Everyone else sees the state read-only.
  */
-export function MarketingOwnerSettings({ customerId, designation, members, canDesignate, isOwner, result }: {
+export function MarketingOwnerSettings({ customerId, returnSite, designation, members, canDesignate, isOwner, result }: {
   customerId: string;
+  returnSite?: string;
   designation: MarketingOwnerDesignation | null;
   /** The organisation's current members, for an admin; null when not shown or not available. */
   members: OrganizationMember[] | null;
@@ -28,6 +29,7 @@ export function MarketingOwnerSettings({ customerId, designation, members, canDe
     ? members?.find((member) => member.userId === designation.userId)?.name ?? (isOwner ? "You" : "A member of this business")
     : null;
   const message = result ? RESULTS[result] ?? null : null;
+  const selection = returnSite !== undefined ? <input type="hidden" name="siteId" value={returnSite} /> : null;
   return (
     <section id="marketing-owner" className="ws-card" aria-labelledby="ws-marketing-owner-title">
       <p className="ws-eyebrow">Marketing</p>
@@ -47,6 +49,7 @@ export function MarketingOwnerSettings({ customerId, designation, members, canDe
       )}
       {canDesignate && members ? (
         <form action={designateMarketingOwnerAction.bind(null, customerId, designation?.id ?? null)} className="ws-actions">
+          {selection}
           <label>
             <span className="ws-small">Designate</span>{" "}
             <select name="userId" defaultValue={designation?.userId ?? ""} required>
@@ -63,6 +66,7 @@ export function MarketingOwnerSettings({ customerId, designation, members, canDe
       ) : null}
       {designation && (canDesignate || isOwner) ? (
         <form action={revokeMarketingOwnerAction.bind(null, customerId, designation.id)} className="ws-actions">
+          {selection}
           <button type="submit" className="ws-ghost">{isOwner && !canDesignate ? "Step down as marketing owner" : "Remove marketing owner"}</button>
         </form>
       ) : null}

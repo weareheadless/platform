@@ -139,7 +139,7 @@ describe("views", () => {
   it("does not present the business profile as a strategy", () => {
     const out = html(<StrategyView ctx={ctx} data={workspace()} />);
     expect(out).toContain("isn’t a strategy");
-    expect(out).toContain("/c/a/settings?marketingSite=s");
+    expect(out).toContain("/c/a/settings?siteId=s");
   });
 
   it("delivery sends the newsletter choice to the feed and lists work", () => {
@@ -159,5 +159,6 @@ describe("views", () => {
     expect(out).toContain("Not recorded");
     expect(out).toContain("don’t prove the work caused");
     expect(out).toContain("Same month last year.");
+    expect(out).toContain('href="/c/a/analytics?siteId=s"');
   });
 });

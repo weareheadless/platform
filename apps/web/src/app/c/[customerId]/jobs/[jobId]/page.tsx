@@ -14,6 +14,7 @@ import { db } from "@/lib/db";
 import { shortTime, timeAgo } from "@/lib/format";
 import { KIND_LABEL, OUTCOME_LABEL, outcomeTone } from "@/lib/content-job-labels";
 import { describeSchedule } from "@/lib/content-job-schedule";
+import { MarketingReturnInputs, marketingReturnValues, withMarketingReturn, type MarketingReturnQuery } from "../../marketing-return-context";
 import { approveContentJobArtifactAction, keepWaitingOnEditorialAction, pauseContentJobAction, reconcileContentJobDeliveryAction, resumeContentJobAction, runContentJobNowAction } from "../actions";
 import "@/components/operations-workspace.css";
 
@@ -24,11 +25,12 @@ export default async function JobDetailPage({
   searchParams,
 }: {
   params: Promise<{ customerId: string; jobId: string }>;
-  searchParams: Promise<{ page?: string; approval?: string }>;
+  searchParams: Promise<MarketingReturnQuery & { page?: string; approval?: string }>;
 }) {
   const { customerId, jobId } = await params;
   await requireAccess(customerId);
   const query = await searchParams;
+  const returnValues = marketingReturnValues(customerId, query);
   const page = Math.max(1, Number(query.page ?? "1") || 1);
   const database = await db();
   const scope = customerId === "all" ? null : customerId;
@@ -41,17 +43,19 @@ export default async function JobDetailPage({
   const pages = Math.max(1, Math.ceil(total / PER_PAGE));
   const latest = page === 1 ? runs[0] ?? null : (await readContentJobRuns(database, job.id, { limit: 1, offset: 0 }))[0] ?? null;
   const ownerId = job.customerId;
+  const ownerReturnValues = ownerId === customerId ? returnValues : [];
+  const settingsHref = withMarketingReturn(`/c/${ownerId}/settings`, ownerReturnValues, "siteId");
   const action = latest ? plainJobReason(latest.reasonCode) : "Not run yet";
 
   return (
     <div className="ops-workspace">
       {page === 1 && latest?.outcome === "running" ? <RefreshWhile ms={10000} /> : null}
       {latest?.reasonCode === "owner_facts_unconfirmed" ? (
-        <p><Link href={`/c/${ownerId}/settings`}>Confirm business details</Link> before choosing Run now.</p>
+        <p><Link href={settingsHref}>Confirm business details</Link> before choosing Run now.</p>
       ) : null}
       <header className="ops-head">
         <div>
-          <p className="ops-muted"><Link href={`/c/${customerId}/jobs`}>← Jobs</Link></p>
+          <p className="ops-muted"><Link href={withMarketingReturn(`/c/${customerId}/jobs`, returnValues)}>← Jobs</Link></p>
           <h1>{job.subject ?? job.instruction}</h1>
           {job.subject ? <p className="ops-muted">{job.instruction}</p> : null}
         </div>
@@ -83,6 +87,7 @@ export default async function JobDetailPage({
 
       <div className="ops-action-row">
         <form action={runContentJobNowAction.bind(null, ownerId, job.id)}>
+          <MarketingReturnInputs values={ownerReturnValues} />
           <button className={latest && latest.outcome === "failed" && latest.reasonCode === "generation_incomplete" && latest.editorialPostId ? undefined : "ops-primary"} type="submit">
             {latest?.outcome === "running"
               ? "Running now…"
@@ -93,10 +98,12 @@ export default async function JobDetailPage({
         </form>
         {job.state === "paused" ? (
           <form action={resumeContentJobAction.bind(null, ownerId, job.id)}>
+            <MarketingReturnInputs values={ownerReturnValues} />
             <button type="submit">Resume schedule</button>
           </form>
         ) : (
           <form action={pauseContentJobAction.bind(null, ownerId, job.id)}>
+            <MarketingReturnInputs values={ownerReturnValues} />
             <button type="submit">Pause schedule</button>
           </form>
         )}
@@ -118,6 +125,7 @@ export default async function JobDetailPage({
             Approval is for this exact artifact ({latest.artifactHash?.slice(0, 12) ?? "no hash"}). If the draft changes, it must be approved again.
           </p>
           <form action={approveContentJobArtifactAction.bind(null, ownerId, job.id, latest.id)}>
+            <MarketingReturnInputs values={ownerReturnValues} />
             <button className="ops-primary" type="submit">Approve and deliver</button>
           </form>
         </section>
@@ -131,6 +139,7 @@ export default async function JobDetailPage({
             not write a second one.
           </p>
           <form action={keepWaitingOnEditorialAction.bind(null, ownerId, job.id, latest.id)}>
+            <MarketingReturnInputs values={ownerReturnValues} />
             <button className="ops-primary" type="submit">Keep waiting</button>
           </form>
         </section>
@@ -141,6 +150,7 @@ export default async function JobDetailPage({
           <h2>Check whether it reached the site</h2>
           <p className="ops-muted">The write may have happened. Checking reuses the same delivery key, so it cannot create a second entry.</p>
           <form action={reconcileContentJobDeliveryAction.bind(null, ownerId, job.id, latest.id)}>
+            <MarketingReturnInputs values={ownerReturnValues} />
             <button type="submit">Check delivery</button>
           </form>
         </section>
@@ -184,8 +194,8 @@ export default async function JobDetailPage({
         <nav className="ops-pagination" aria-label="Execution pages">
           <span>Page {page} of {pages}</span>
           <span>
-            {page > 1 ? <Link href={`/c/${customerId}/jobs/${job.id}?page=${page - 1}`}>← Previous</Link> : null}
-            {page < pages ? <Link href={`/c/${customerId}/jobs/${job.id}?page=${page + 1}`}>Next →</Link> : null}
+            {page > 1 ? <Link href={withMarketingReturn(`/c/${customerId}/jobs/${job.id}?page=${page - 1}`, returnValues)}>← Previous</Link> : null}
+            {page < pages ? <Link href={withMarketingReturn(`/c/${customerId}/jobs/${job.id}?page=${page + 1}`, returnValues)}>Next →</Link> : null}
           </span>
         </nav>
       ) : null}

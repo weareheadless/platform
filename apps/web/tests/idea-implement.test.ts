@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { WorkBrief } from "@platform/contracts/brief";
+import type { SiteContext } from "@/lib/crawlseo";
 
 const mocks = vi.hoisted(() => ({
   database: null as unknown as import("@/lib/d1").D1Database,
@@ -10,8 +11,8 @@ const mocks = vi.hoisted(() => ({
   answerIfUnanswered: vi.fn(async () => true),
   askOwner: vi.fn(async () => "assistant-message"),
   readBrief: vi.fn(),
-  readSiteContext: vi.fn(async () => null),
-  readBindings: vi.fn(async () => [{ system: "crawlseo_project", value: "project-1" }]),
+  listOpportunities: vi.fn(),
+  readSiteContext: vi.fn<(siteId: string) => Promise<SiteContext | null>>(),
   redirects: [] as string[],
   revalidated: [] as string[],
 }));
@@ -28,11 +29,7 @@ vi.mock("@/lib/db", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/db")>()),
   db: async () => mocks.database,
 }));
-vi.mock("@/lib/views", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@/lib/views")>()),
-  readBindings: mocks.readBindings,
-}));
-vi.mock("@/lib/crawlseo", () => ({ readBrief: mocks.readBrief, readSiteContext: mocks.readSiteContext }));
+vi.mock("@/lib/crawlseo", () => ({ readBrief: mocks.readBrief, readSiteContext: mocks.readSiteContext, listOpportunities: mocks.listOpportunities }));
 vi.mock("@/lib/idea-implement", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../src/lib/idea-implement")>()),
   checkIdea: mocks.checkIdea,
@@ -55,8 +52,9 @@ import {
   ungrounded,
 } from "../src/lib/idea-implement";
 import { readSiteForPage } from "../src/lib/sites";
+import { runFor } from "../src/lib/autopilot-lane";
 import { implementIdeaAction } from "../src/app/c/[customerId]/opportunities/implement-action";
-import { seedTenant, testDatabase } from "./fixtures/fake-d1";
+import { seedCrawlseo, seedTenant, testDatabase } from "./fixtures/fake-d1";
 
 const brief: WorkBrief = {
   schemaVersion: "1.0",
@@ -285,18 +283,26 @@ describe("which site serves an idea's page", () => {
     await expect(readSiteForPage(database, "tenant-a", "https://someone-else.example.test/pricing")).resolves.toBeNull();
   });
 
+  it("returns null when a custom domain and a sibling's platform address match the same host", async () => {
+    const { database } = siteWorld([
+      ...sites,
+      { id: "site-duplicate", url: "https://custom.example.test", createdAt: "2026-03-01T00:00:00Z", status: "failed" },
+    ]);
+    await expect(readSiteForPage(database, "tenant-a", "https://custom.example.test/about")).resolves.toBeNull();
+  });
+
   it("returns null for a missing or malformed page URL instead of guessing another site", async () => {
     const { database } = siteWorld(sites);
-    for (const pageUrl of [null, undefined, "", "not a url", "://bad"]) {
+    for (const pageUrl of [null, undefined, "", "not a url", "://bad", "ftp://old.example.test", "https://name@old.example.test"]) {
       await expect(readSiteForPage(database, "tenant-a", pageUrl)).resolves.toBeNull();
     }
   });
 });
 
 describe("implementing an idea on the site that serves it", () => {
-  async function runAction(customerId = "tenant-a", opportunityId = "op"): Promise<string> {
+  async function runAction(expectedSiteId = "site-own", returnValues: string[] = []): Promise<string> {
     try {
-      await implementIdeaAction(customerId, opportunityId);
+      await implementIdeaAction("tenant-a", "op", expectedSiteId, returnValues);
       return "";
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
@@ -332,45 +338,161 @@ describe("implementing an idea on the site that serves it", () => {
     mocks.answerIfUnanswered.mockResolvedValue(true);
     mocks.askOwner.mockResolvedValue("assistant-message");
     mocks.readSiteContext.mockResolvedValue(null);
-    mocks.readBindings.mockResolvedValue([{ system: "crawlseo_project", value: "project-1" }]);
     mocks.readBrief.mockResolvedValue(briefFor("https://ideas.example.test/pricing"));
+    mocks.listOpportunities.mockResolvedValue({ items: [{ id: "op", title: brief.title, decisionReady: true }] });
     mocks.settleChange.mockResolvedValue({ state: "verified", reason: "The block is there.", corrections: 0, instruction: acceptedCheck.instruction });
   });
 
-  it("records a clear reason and touches no site when the idea's page URL matches none of the account's sites", async () => {
+  it("does not start a run when the rendered destination no longer matches any owned website", async () => {
     const { database, sqlite } = siteWorld([
       { id: "site-own", url: "https://own.example.test", createdAt: "2026-01-01T00:00:00Z" },
     ]);
     mocks.database = database;
     mocks.readBrief.mockResolvedValue(briefFor("https://other.example.test/pricing"));
 
-    const redirected = await runAction();
+    const redirected = await runAction("site-own", ["site-own"]);
 
-    expect(redirected).toBe("/c/tenant-a/opportunities/op?notice=no-site");
+    expect(redirected).toBe("/c/tenant-a/opportunities/op?notice=no-site&marketingSite=site-own");
+    expect(mocks.readSiteContext).not.toHaveBeenCalled();
     expect(mocks.checkIdea).not.toHaveBeenCalled();
     expect(mocks.webmasterTurn).not.toHaveBeenCalled();
     expect(mocks.settleChange).not.toHaveBeenCalled();
-    const run = sqlite.prepare("SELECT verdict, reason, instruction, site_id FROM idea_runs").get() as {
-      verdict: string;
-      reason: string;
-      instruction: string | null;
-      site_id: string;
-    };
-    expect(run.verdict).toBe("failed");
-    expect(run.reason).toMatch(/no live site under that address/i);
-    expect(run.reason).toContain("other.example.test");
-    expect(run.instruction).toBeNull();
-    expect(run.site_id).toBe("");
+    expect(sqlite.prepare("SELECT COUNT(*) AS n FROM idea_runs").get()).toEqual({ n: 0 });
     expect(sqlite.prepare("SELECT COUNT(*) AS n FROM chat_messages").get()).toEqual({ n: 0 });
     expect(sqlite.prepare("SELECT COUNT(*) AS n FROM pending_changes").get()).toEqual({ n: 0 });
     expect(sqlite.prepare("SELECT status FROM sites WHERE id = 'site-own'").get()).toEqual({ status: "ready" });
   });
 
-  it("reports a draft left for the owner as awaiting approval instead of failed", async () => {
+  it("rejects a destination changed to a sibling before any check or write", async () => {
+    const { database, sqlite } = siteWorld([
+      { id: "site-own", url: "https://own.example.test", createdAt: "2026-01-01T00:00:00Z" },
+      { id: "site-sibling", url: "https://ideas.example.test", createdAt: "2026-02-01T00:00:00Z" },
+    ]);
+    mocks.database = database;
+    seedCrawlseo(sqlite, "tenant-a", ["site-own", "site-sibling"]);
+
+    await expect(runAction("site-own", ["site-own"])).resolves.toBe(
+      "/c/tenant-a/opportunities/op?notice=destination-changed&marketingSite=site-own",
+    );
+    expect(mocks.readSiteContext).not.toHaveBeenCalled();
+    expect(mocks.checkIdea).not.toHaveBeenCalled();
+    expect(mocks.webmasterTurn).not.toHaveBeenCalled();
+    expect(mocks.askOwner).not.toHaveBeenCalled();
+    expect(sqlite.prepare("SELECT COUNT(*) AS n FROM idea_runs").get()).toEqual({ n: 0 });
+  });
+
+  it.each([
+    ["missing pin", "", []],
+    ["different return site", "site-own", ["site-sibling"]],
+    ["repeated return site", "site-own", ["site-own", "site-own"]],
+  ] as const)("rejects a submission with %s before even reading the brief", async (_name, expectedSiteId, values) => {
+    const redirect = await runAction(expectedSiteId, [...values]);
+    expect(redirect).toContain("?notice=destination-changed");
+    expect(mocks.readBrief).not.toHaveBeenCalled();
+    expect(mocks.checkIdea).not.toHaveBeenCalled();
+  });
+
+  it.each([{ registered: [] }, { registered: ["site-sibling"] }])("omits context without an exact registration (registered: $registered)", async ({ registered }) => {
+    const { database, sqlite } = siteWorld([
+      { id: "site-own", url: "https://ideas.example.test", createdAt: "2026-01-01T00:00:00Z" },
+      { id: "site-sibling", url: "https://sibling.example.test", createdAt: "2026-02-01T00:00:00Z" },
+    ]);
+    mocks.database = database;
+    seedCrawlseo(sqlite, "tenant-a", registered);
+    mocks.checkIdea.mockResolvedValue({ ...acceptedCheck, verdict: "refuse", instruction: null });
+
+    await expect(runAction()).resolves.toContain("?notice=refused");
+    expect(mocks.readSiteContext).not.toHaveBeenCalled();
+    expect(mocks.checkIdea).toHaveBeenCalledWith(expect.objectContaining({
+      context: null,
+      site: expect.objectContaining({ id: "site-own" }),
+    }));
+  });
+
+  it.each(["accept", "hold"])("stops the %s result if the destination becomes ambiguous during review", async verdict => {
     const { database, sqlite } = siteWorld([
       { id: "site-own", url: "https://ideas.example.test", createdAt: "2026-01-01T00:00:00Z" },
     ]);
     mocks.database = database;
+    mocks.checkIdea.mockImplementationOnce(async () => {
+      addSite(sqlite, { id: "other", url: "https://other.example.test", domain: "ideas.example.test", createdAt: "2026-02-01T00:00:00Z" });
+      return { ...acceptedCheck, verdict };
+    });
+    expect(await runAction()).toContain("notice=destination-changed");
+    expect(mocks.webmasterTurn).not.toHaveBeenCalled();
+    expect(mocks.askOwner).not.toHaveBeenCalled();
+    expect(sqlite.prepare("SELECT COUNT(*) AS n FROM idea_runs").get()).toEqual({ n: 0 });
+  });
+
+  it("records a hold and asks only the selected website, without opening an editor turn", async () => {
+    const { database, sqlite } = siteWorld([
+      { id: "site-own", url: "https://ideas.example.test", createdAt: "2026-01-01T00:00:00Z" },
+      { id: "other", url: "https://other.example.test", createdAt: "2026-02-01T00:00:00Z" },
+    ]);
+    mocks.database = database;
+    const question = "Is this service available now?";
+    mocks.checkIdea.mockResolvedValueOnce({ ...acceptedCheck, verdict: "hold", question, instruction: null });
+    expect(await runAction("site-own", ["site-own"])).toContain("notice=needs-you&marketingSite=site-own");
+    expect(sqlite.prepare("SELECT site_id, verdict, question FROM idea_runs").all()).toEqual([
+      { site_id: "site-own", verdict: "held", question },
+    ]);
+    expect(mocks.askOwner).toHaveBeenCalledExactlyOnceWith(database, "site-own", expect.stringContaining(question));
+    expect(mocks.webmasterTurn).not.toHaveBeenCalled();
+    expect(mocks.settleChange).not.toHaveBeenCalled();
+  });
+
+  it("keeps Automation holds paused across chat and expiry until explicit review", async () => {
+    const { database, sqlite } = siteWorld([
+      { id: "site-own", url: "https://ideas.example.test", createdAt: "2026-01-01T00:00:00Z" },
+      { id: "other", url: "https://other.example.test", createdAt: "2026-02-01T00:00:00Z" },
+    ]);
+    mocks.database = database;
+    seedCrawlseo(sqlite, "tenant-a", ["other"]);
+    const question = "Which hours apply?";
+    mocks.checkIdea.mockResolvedValueOnce({ ...acceptedCheck, verdict: "hold", question, instruction: null });
+    expect(await runFor("tenant-a", undefined, false)).toMatchObject({ state: "held", question });
+    expect(mocks.readSiteContext).not.toHaveBeenCalled();
+    expect(mocks.askOwner).toHaveBeenCalledExactlyOnceWith(database, "site-own", expect.stringContaining(question));
+    for (const id of ["other", "site-own"]) {
+      sqlite.prepare("INSERT INTO chat_messages (id, site_id, role, body, author, created_at) VALUES (?, ?, 'user', 'hello', 'owner', '2099-01-01T00:00:00Z')").run(id, id);
+      expect(await runFor("tenant-a", undefined, false)).toMatchObject({ state: "idle" });
+    }
+    sqlite.exec("UPDATE idea_runs SET created_at = '2000-01-01T00:00:00Z'");
+    expect(await runFor("tenant-a", "op", false)).toMatchObject({ state: "idle" });
+    expect(mocks.checkIdea).toHaveBeenCalledTimes(1);
+    mocks.checkIdea.mockResolvedValueOnce({ ...acceptedCheck, verdict: "refuse", instruction: null });
+    expect(await runAction()).toContain("notice=refused");
+    expect(mocks.checkIdea).toHaveBeenCalledTimes(2);
+    expect(mocks.webmasterTurn).not.toHaveBeenCalled();
+  });
+
+  it("withholds Automation decisions when a website moves during review", async () => {
+    const { database, sqlite } = siteWorld([
+      { id: "site-own", url: "https://ideas.example.test", createdAt: "2026-01-01T00:00:00Z" },
+    ]);
+    mocks.database = database;
+    mocks.checkIdea.mockImplementationOnce(async () => {
+      sqlite.exec("UPDATE sites SET domain = 'new.example.test' WHERE id = 'site-own'");
+      return acceptedCheck;
+    });
+    expect(await runFor("tenant-a", undefined, false)).toMatchObject({ state: "no-site" });
+    expect(sqlite.prepare("SELECT COUNT(*) AS n FROM idea_runs").get()).toEqual({ n: 0 });
+    expect(mocks.webmasterTurn).not.toHaveBeenCalled();
+    expect(mocks.askOwner).not.toHaveBeenCalled();
+  });
+
+  it("reports a draft left for the owner as awaiting approval instead of failed", async () => {
+    const { database, sqlite } = siteWorld([
+      { id: "site-own", url: "https://ideas.example.test", createdAt: "2026-01-01T00:00:00Z" },
+      { id: "site-sibling", url: "https://sibling.example.test", createdAt: "2026-02-01T00:00:00Z" },
+    ]);
+    mocks.database = database;
+    seedCrawlseo(sqlite, "tenant-a", ["site-own", "site-sibling"]);
+    const context = {
+      siteId: "platform:tenant-a:site-own", domain: "ideas.example.test", language: "en",
+      country: null, audience: null, topics: null, services: null, competitors: null, brandVoice: null, updatedAt: null,
+    };
+    mocks.readSiteContext.mockResolvedValue(context);
     mocks.checkIdea.mockResolvedValue(acceptedCheck);
     mocks.webmasterTurn.mockImplementation(async () => {
       const now = new Date().toISOString();
@@ -395,9 +517,12 @@ describe("implementing an idea on the site that serves it", () => {
         .run(cards, now);
     });
 
-    const redirected = await runAction();
+    const redirected = await runAction("site-own", ["site-own"]);
 
-    expect(redirected).toBe("/c/tenant-a/opportunities/op?notice=awaiting-approval");
+    expect(redirected).toBe("/c/tenant-a/opportunities/op?notice=awaiting-approval&marketingSite=site-own");
+    expect(mocks.readSiteContext).toHaveBeenCalledExactlyOnceWith("platform:tenant-a:site-own");
+    expect(mocks.checkIdea).toHaveBeenCalledWith(expect.objectContaining({ context }));
+    expect(mocks.webmasterTurn).toHaveBeenCalledWith(database, expect.objectContaining({ id: "site-own" }), acceptedCheck.instruction, "owner");
     expect(mocks.settleChange).not.toHaveBeenCalled();
     const run = sqlite.prepare("SELECT verdict, status, message_id FROM idea_runs").get() as {
       verdict: string;

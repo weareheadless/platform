@@ -35,7 +35,10 @@ vi.mock("@/lib/crawlseo", () => ({
   platformOf: () => "Hosted website", CrawlSeoNotConfigured: class extends Error {},
 }));
 vi.mock("@/lib/autopilot-log", () => ({ readAction: mocks.action }));
-vi.mock("@/lib/sites", () => ({ readSiteForPage: mocks.site }));
+vi.mock("@/lib/sites", () => ({
+  readSiteForPage: mocks.site,
+  listSitesForSwitcher: async () => [{ id: "sample-site", domain: "sample.example", status: "ready" }],
+}));
 vi.mock("@/lib/content", async (load) => {
   const actual = await load<typeof import("../src/lib/content")>();
   return { ...actual, countItems: mocks.counts, readItems: mocks.items };
@@ -107,7 +110,7 @@ beforeEach(() => {
     created_at: "2026-12-07T10:00:00.000Z", verdict: "held", reason: "The service area needs confirmation.",
     question: "Which nearby towns should this include?", status: "held", verification: null,
   });
-  mocks.site.mockResolvedValue({ id: "sample-site", status: "ready" });
+  mocks.site.mockResolvedValue({ id: "sample-site", status: "ready", domain: "sample.example" });
   mocks.counts.mockResolvedValue({ needs_you: 1, published: 1, ready: 0 });
   mocks.items.mockResolvedValue([post, mediaPost]);
   mocks.analytics.mockResolvedValue({
@@ -164,8 +167,20 @@ describe("evidence and editorial workspace layouts", () => {
     expect(html).toContain("Measured now");
     expect(html).toContain("Do this");
     expect(html).toContain("Open full recommendation");
+    expect(html).toContain("Editor destination: <strong>sample.example</strong>");
+    expect(html).toContain("Send to site editor");
     expect(html).not.toContain("reco-head");
     expect(html).not.toContain("No score");
+  });
+  it("withholds preview Send for ambiguous, sibling, changed or unavailable destinations", async () => {
+    for (const site of [null, { id: "sibling", status: "ready" }, { id: "sample-site", status: "creating" }]) {
+      mocks.site.mockResolvedValueOnce(site);
+      expect(await seo()).not.toContain("Send to site editor");
+    }
+    mocks.brief.mockResolvedValueOnce({ ...sampleBrief, pageUrl: "https://other.example/" });
+    expect(await seo()).not.toContain("Send to site editor");
+    mocks.brief.mockRejectedValueOnce(new Error("offline"));
+    expect(await seo()).not.toContain("Send to site editor");
   });
   it("tells one recommendation as do this, why, proof, next", async () => {
     const html = await opportunity();

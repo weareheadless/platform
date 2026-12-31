@@ -52,7 +52,7 @@ const published: FeedEntry = {
 const counts = { all: 3, search: 1, research: 1, site: 1 };
 
 function updates(entries: FeedEntry[] = [finding, numbers, published]) {
-  return <UpdatesView customerId="fixture-account" entries={entries} counts={counts} filter="all" base="/c/fixture-account" />;
+  return <UpdatesView siteId="site/a&b" entries={entries} counts={counts} filter="all" base="/c/fixture-account" />;
 }
 
 describe("analytics reading", () => {
@@ -141,12 +141,14 @@ describe("updates stream", () => {
     const html = renderToStaticMarkup(updates([]));
     expect(html).toContain("Nothing has come in yet.");
     expect(html).not.toContain("update-row");
+    expect(html).toContain('href="/c/fixture-account/seo?siteId=site%2Fa%26b"');
   });
 
   it("counts what is behind each filter and links them", () => {
     const html = renderToStaticMarkup(updates());
-    expect(html).toContain('href="/c/fixture-account/updates?kind=search"');
-    expect(html).toContain('href="/c/fixture-account/updates?kind=research"');
+    for (const kind of ["activity", "search", "research", "site"]) {
+      expect(html).toContain(`href="/c/fixture-account/updates?kind=${kind}&amp;siteId=site%2Fa%26b"`);
+    }
     expect(html).toContain("3 things from 3 sources");
   });
 

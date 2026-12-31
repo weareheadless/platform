@@ -8,6 +8,7 @@ import { EditorialActionPanel } from "@/components/editorial-actions";
 import { NewsletterCardPanel } from "@/components/newsletter-card";
 import { Icon } from "@/components/icon";
 import { PulseBar } from "@/components/pulse-bar";
+import { feedHref } from "@/lib/feed-links";
 import { FEED_FILTERS, type FeedEntry, type FeedFilter } from "@/lib/feed";
 import { entryIcon } from "@/lib/feed-icon";
 import type { Item } from "@/lib/content";
@@ -217,7 +218,7 @@ function FeedCard({
             {entry.actions.map((action) => (
               <Link
                 key={action.label}
-                href={action.href}
+                href={action.external ? action.href : feedHref(`/c/${customerId}`, action.href, siteId)}
                 className={action.variant === "primary" ? "btn btn-small" : "btn-quiet"}
                 target={action.external ? "_blank" : undefined}
                 rel={action.external ? "noreferrer" : undefined}
@@ -303,7 +304,7 @@ const EMPTY: Record<FeedFilter, string> = {
  * The output strip: one item as itself — the whole picture, centred in its own frame, words
  * underneath — then the next two as thumbnails. Nothing is cropped, nothing is written over.
  */
-function ShowcaseCard({ item, base }: { item: Item; base: string }) {
+function ShowcaseCard({ item, base, siteId }: { item: Item; base: string; siteId: string | null }) {
   const published = item.state === "published";
   const href = item.kind === "newsletter" ? item.actionUrl : item.linkUrl;
   const label = item.kind === "newsletter" ? "Open in HubSpot" : item.kind === "article" ? "Read it" : "See it";
@@ -327,7 +328,7 @@ function ShowcaseCard({ item, base }: { item: Item; base: string }) {
         {item.body ? <p>{excerpt}</p> : null}
         <p className="showcase-date">{published ? dayLabel(item.happenedAt) : "Draft"}</p>
         {href ? <a className="quiet-link" href={href} target="_blank" rel="noreferrer">{label} ↗</a> : null}
-        <Link className="quiet-link" href={`${base}/content?view=${published ? "published" : "waiting"}&lane=${item.laneId}`}>All {laneName(item.laneId).toLowerCase()}s ↗</Link>
+        <Link className="quiet-link" href={feedHref(base, `${base}/content?view=${published ? "published" : "waiting"}&lane=${item.laneId}`, siteId)}>All {laneName(item.laneId).toLowerCase()}s ↗</Link>
       </div>
     </details>
   );
@@ -411,6 +412,7 @@ function ActivityRow({
           <EntryExpansion
             entry={entry}
             base={base}
+            siteId={siteId}
             actionsSlot={
               entry.newsletter && siteId ? (
                 <NewsletterCardPanel
@@ -497,6 +499,8 @@ export function FeedView({
   const total = pinned.length + stream.length;
   const waiting = needsCount + marketingQuestionCount;
   const base = `/c/${customerId}`;
+  const updatesSite = siteId === null ? "" : `&siteId=${encodeURIComponent(siteId)}`;
+  const researchHref = `${base}/updates?kind=research${updatesSite}`;
   const open = board ? (board.byStatus.detected ?? 0) + (board.byStatus.accepted ?? 0) + (board.byStatus.in_progress ?? 0) : null;
   const ready = board?.ready ?? null;
   // A real picture is the strongest preview, so it leads the strip; the rest keep their order.
@@ -607,25 +611,26 @@ export function FeedView({
                         variant="hero"
                       />
                     ) : (
-                      <DecisionAction entry={hero} base={base} />
+                      <DecisionAction entry={hero} base={base} siteId={siteId} />
                     )}
                   </div>
                 </>
               ) : <div className="today-clear">
                 <h2>{marketingQuestionCount ? "No other decisions waiting." : "Nothing waiting on you."}</h2>
                 <p>The next feed decision appears here.</p>
-                <Link href={`${base}/seo`}>Review SEO recommendations ↗</Link>
+                <Link href={feedHref(base, `${base}/seo`, siteId)}>Review SEO recommendations ↗</Link>
               </div>}
               {afterDecision}
             </section>
             <section className="today-panel today-numbers" aria-labelledby="today-glance-title">
               <h2 id="today-glance-title">At a glance</h2>
-              <PulseBar base={base} open={open} ready={ready} clicks={pulse ? pulse.clicks : null} sessions={pulse ? pulse.sessions : null} published={publishedTotal} />
+              <PulseBar base={base} siteId={siteId} open={open} ready={ready} clicks={pulse ? pulse.clicks : null} sessions={pulse ? pulse.sessions : null} published={publishedTotal} />
               <p className="today-numbers-note">Google Search and Analytics · last 28 days</p>
             </section>
             <section className="today-panel today-queue-panel" aria-labelledby="today-queue-title">
               <h2 id="today-queue-title">Waiting on you</h2>
               <DecisionQueue
+                siteId={siteId}
                 entries={queue}
                 total={pinned.length}
                 shown={1 + queue.length}
@@ -653,11 +658,11 @@ export function FeedView({
               />
             </section>
             <section className="today-panel today-went-out" aria-labelledby="showcase-published">
-              <header className="today-panel-head"><h2 id="showcase-published">Went out</h2><Link href={`${base}/content?view=published`}>All posts ↗</Link></header>
-              {publishedItems.length ? <div className="showcase-grid">{publishedItems.slice(0, 3).map((item) => <ShowcaseCard key={item.id} item={item} base={base} />)}</div> : <p className="today-quiet">Nothing has gone out yet.</p>}
+              <header className="today-panel-head"><h2 id="showcase-published">Went out</h2><Link href={feedHref(base, `${base}/content?view=published`, siteId)}>All posts ↗</Link></header>
+              {publishedItems.length ? <div className="showcase-grid">{publishedItems.slice(0, 3).map((item) => <ShowcaseCard key={item.id} item={item} base={base} siteId={siteId} />)}</div> : <p className="today-quiet">Nothing has gone out yet.</p>}
             </section>
             <section className="today-panel today-activity-panel" aria-labelledby="activity-title">
-              <header className="today-panel-head"><h2 id="activity-title">Activity</h2><Link href={`${base}/updates?kind=activity`}>All updates ↗</Link></header>
+              <header className="today-panel-head"><h2 id="activity-title">Activity</h2><Link href={`${base}/updates?kind=activity${updatesSite}`}>All updates ↗</Link></header>
               {activity.length ? <ul className="activity-list">{activity.map((entry) => <ActivityRow key={entry.id} entry={entry} base={base} customerId={customerId} siteId={siteId} filter={filter} actionNotice={actionNotice} newsletterNotice={newsletterNotice} />)}</ul> : <p className="today-quiet">No recent activity.</p>}
               <div className="today-folds">
                 <details className="fold-panel"><summary>Your topics</summary><Matters panel={matters} /></details>
@@ -668,7 +673,7 @@ export function FeedView({
               </div>
             </section>
             <div className="today-panel today-research-panel">
-              {research ? <ResearchWidget entry={research} href={`${base}/updates?kind=research`} /> : <><header className="today-panel-head"><h2>Research</h2><Link href={`${base}/updates?kind=research`}>All research ↗</Link></header><p className="today-quiet">No research has come in yet.</p></>}
+              {research ? <ResearchWidget entry={research} href={researchHref} /> : <><header className="today-panel-head"><h2>Research</h2><Link href={researchHref}>All research ↗</Link></header><p className="today-quiet">No research has come in yet.</p></>}
             </div>
           </div>
           {!total ? <p className="empty big">{EMPTY[filter]}</p> : null}

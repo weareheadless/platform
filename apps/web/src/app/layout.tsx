@@ -1,7 +1,7 @@
 import { ClerkProvider, UserButton } from "@clerk/nextjs";
 import type { Metadata, Viewport } from "next";
 
-import { SectionNav } from "@/components/section-nav";
+import { SectionNav, WorkspaceSitesProvider } from "@/components/section-nav";
 import { WorkspaceContext } from "@/components/workspace-context";
 import { WorkspaceBehaviour } from "@/components/workspace-behaviour";
 import { StudioShell } from "@/components/studio-shell";
@@ -60,6 +60,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         <div className="bg-mesh" aria-hidden="true" />
         <div className="bg-grain" aria-hidden="true" />
         {placed && session ? (
+          <WorkspaceSitesProvider sites={sites}>
           <div className="shell owner-workspace">
             <WorkspaceBehaviour />
             <a href="#workspace-main" className="skip-workspace">Skip to workspace</a>
@@ -83,6 +84,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
               <main id="workspace-main" tabIndex={-1}>{children}</main>
             </div>
           </div>
+          </WorkspaceSitesProvider>
         ) : (
           <main className="bare">{children}</main>
         )}
