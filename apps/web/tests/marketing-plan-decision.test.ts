@@ -109,7 +109,7 @@ beforeEach(() => {
   seedCrawlseo(fixture.sqlite, foreign, [foreignSite]);
   seedBinding(fixture.sqlite, customerId, "clerk_org", owner.organizationId);
   fixture.sqlite.prepare(`INSERT INTO marketing_owner_designations
-    (id, customer_id, organization_id, user_id, designated_by, designated_at) VALUES (?, ?, ?, ?, 'admin', 'now')`)
+    (id, customer_id, organization_id, user_id, designated_by, designated_at) VALUES (?, ?, ?, ?, 'admin', '2025-01-01T00:00:00Z')`)
     .run(owner.designationId, customerId, owner.organizationId, owner.actorId);
   member.mockResolvedValue(currentMember);
   viewer.canAccess.mockResolvedValue(true);
@@ -296,6 +296,30 @@ describe("explicit owner plan decision", () => {
     expect(plan()).toEqual(unchanged);
   });
 
+  it.each(["designated_at = 'bad'", "designated_at = '9999-01-01T00:00:00Z'", "replaced_by = 'new'"])(
+    "withholds new records and historical receipts for %s", async change => {
+      expect(await accept()).toMatchObject({ state: "recorded" });
+      fixture.sqlite.exec(`UPDATE marketing_owner_designations SET ${change}`);
+      expect(await accept()).toMatchObject({ state: "refused" });
+      expect(await accept(command({ retryId: "new" }))).toMatchObject({ state: "refused" });
+      expect(peer.readOwnerReview).toHaveBeenCalledTimes(1);
+    });
+
+  it("withholds a receipt predating the grant by a microsecond", async () => {
+    expect(await accept()).toMatchObject({ state: "recorded" });
+    fixture.sqlite.exec("UPDATE marketing_decisions SET created_at = '2024-12-31T23:59:59.999999Z'");
+    expect(await accept()).toMatchObject({ state: "unavailable" });
+  });
+
+  it.each(["membership", "mapping"])("withholds the owner review if the grant changes during %s", async during => {
+    const move = () => fixture.sqlite.exec("UPDATE marketing_owner_designations SET designated_at = '2025-02-01T00:00:00Z'");
+    if (during === "membership") member.mockImplementationOnce(async () => { move(); return currentMember; });
+    else peer.resolve.mockImplementationOnce(async refs => { move(); return { ...refs, ...scope }; });
+    expect(await accept()).toMatchObject({ state: "unavailable" });
+    expect(peer.readOwnerReview).not.toHaveBeenCalled();
+    expect(decisions()).toEqual([]);
+  });
+
   it("rechecks permission after the peer read", async () => {
     peer.readOwnerReview.mockImplementation(async () => {
       viewer.canDecide.mockResolvedValue(false);
@@ -308,6 +332,8 @@ describe("explicit owner plan decision", () => {
 
   it.each([
     ["revoked grant", "UPDATE marketing_owner_designations SET revoked_at = 'now', revoked_by = 'admin'"],
+    ["replaced grant", "UPDATE marketing_owner_designations SET replaced_by = 'new'"],
+    ["grant date", "UPDATE marketing_owner_designations SET designated_at = '2025-02-01T00:00:00Z'"],
     ["changed actor", "UPDATE marketing_owner_designations SET user_id = 'user_different'"],
     ["changed org", "UPDATE bindings SET value = 'org_different' WHERE system = 'clerk_org'"],
     ["ambiguous org", "INSERT INTO bindings (customer_id, system, value) VALUES ('fixture-business', 'clerk_org', 'org_extra')"],

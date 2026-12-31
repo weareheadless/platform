@@ -7,7 +7,7 @@ import { ownerInputProvenance, writeOwnerKnowledgeRevision } from "./owner-knowl
 export const marketingFactKind = z.enum(["fact", "goal", "constraint"]);
 export type MarketingFactKind = z.infer<typeof marketingFactKind>;
 
-const factSchema = z.object({
+export const marketingFactChangeSchema = z.object({
   customerId: marketingId,
   siteId: marketingId.nullable(),
   retryId: marketingId,
@@ -20,7 +20,7 @@ const factSchema = z.object({
   sourceId: marketingId.optional(),
 }).strict();
 
-export type MarketingFactChange = z.infer<typeof factSchema>;
+export type MarketingFactChange = z.infer<typeof marketingFactChangeSchema>;
 export type MarketingFactEvent = {
   retry_id: string; site_id: string; fact_id: string; actor_id: string; payload_json: string;
   fact_revision: number; context_revision: number; accepted: 0 | 1;
@@ -32,7 +32,7 @@ export type MarketingFactEvent = {
 export async function recordMarketingFact(
   database: D1Database, viewer: MarketingViewer, input: MarketingFactChange, owner: MarketingOwnerFence,
 ): Promise<"accepted" | "replay" | "retained_stale" | "conflict" | "refused"> {
-  const parsed = factSchema.safeParse(input);
+  const parsed = marketingFactChangeSchema.safeParse(input);
   if (!parsed.success || !marketingId.safeParse(viewer.actorId).success || viewer.actorId !== owner.actorId) return "refused";
   const change = parsed.data;
   const { customerId, siteId, retryId, factId, question, baseRevision, value } = change;
@@ -42,7 +42,7 @@ export async function recordMarketingFact(
   const scope = siteId ?? ""; // Empty scope is the business, never a website ID.
   const payload = JSON.stringify(change);
   const sameCommand = (event: MarketingFactEvent) => {
-    const original = factSchema.parse(JSON.parse(event.payload_json));
+    const original = marketingFactChangeSchema.parse(JSON.parse(event.payload_json));
     return event.actor_id === viewer.actorId && JSON.stringify({ ...original, at: change.at }) === payload;
   };
   const replay = (event: MarketingFactEvent) => !sameCommand(event) ? "conflict"
@@ -106,7 +106,7 @@ export async function recordMarketingFact(
 
 export function marketingFactProjection(event: MarketingFactEvent) {
   if (!event.accepted) return null;
-  const change = factSchema.parse(JSON.parse(event.payload_json));
+  const change = marketingFactChangeSchema.parse(JSON.parse(event.payload_json));
   return {
     schemaVersion: "business-knowledge/1" as const,
     business: change.customerId, site: change.siteId, fact: event.fact_id,
