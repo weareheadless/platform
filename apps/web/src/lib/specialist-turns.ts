@@ -31,21 +31,33 @@ export type QuestionResponse = Pick<Turn, "intent" | "state"> & {
   latestTurnId?: string;
   followUp?: string;
   reconsideration?: z.infer<typeof reconsideration>;
+  reminder?: { due: boolean; at: string | null; deferredFollowUp?: string };
 };
 
-/** Keyed by exact questionRef, not fact or opportunity: a superseded assessment cannot inherit a reply. */
-export async function readQuestionResponses(db: D1Database, customerId: string, siteId: string):
+const deferralTime = z.string().datetime();
+const reminderDelay = 24 * 60 * 60_000;
+
+/** Keyed by exact questionRef. Callers must verify owner authority before requesting reminders. */
+export async function readQuestionResponses(db: D1Database, customerId: string, siteId: string,
+  owner?: MarketingOwnerAuthority | null):
   Promise<Record<string, QuestionResponse>> {
+  const now = Date.now();
   const { results } = await db.prepare(`SELECT id,topic,intent,follow_up,reconsideration,
+    created,actor,organization,designation,addressed_follow_up,
     CASE WHEN state IN ('queued','working') AND expires<=? THEN 'failed' ELSE state END AS state
     FROM specialist_turns
     WHERE customer_id=? AND site_id=? AND role='marketing' AND topic IS NOT NULL ORDER BY seq`)
-    .bind(Date.now(), customerId, siteId).all<{
-      id: string; topic: string; intent: Intent; state: Turn["state"]; follow_up: string | null; reconsideration: string | null;
+    .bind(now, customerId, siteId).all<{
+      id: string; topic: string; intent: Intent; state: Turn["state"]; follow_up: string | null;
+      reconsideration: string | null; created: string; actor: string; organization: string | null;
+      designation: string | null; addressed_follow_up: string | null;
     }>();
   const result: Record<string, QuestionResponse> = {};
+  const deferrals = new Map<string, (typeof results)[number]>();
   for (const row of results) {
     const { id: latestTurnId, topic, intent, state } = row;
+    if (owner && intent === "defer") deferrals.set(topic, row);
+    if (intent === "answer") deferrals.delete(topic);
     // Discussion can report new progress without replacing the owner's earlier decision or its advice.
     const response: QuestionResponse = intent === "discuss" ? { ...result[topic], state, latestTurnId,
       intent: result[topic]?.intent ?? intent } : { intent, state, latestTurnId };
@@ -57,6 +69,18 @@ export async function readQuestionResponses(db: D1Database, customerId: string, 
       }
     }
     result[topic] = response;
+  }
+  // Use the original deferral, but only surface its reminder when the latest turn leaves it actionable.
+  if (owner) for (const [topic, deferral] of deferrals) {
+    const response = result[topic];
+    if (!response || response.state === "queued" || response.state === "working" || response.followUp) continue;
+    const created = Date.parse(deferral.created);
+    const sameOwner = deferral.actor === owner.actorId && deferral.organization === owner.organizationId &&
+      deferral.designation === owner.designationId;
+    const dueAt = sameOwner && Number.isFinite(created) && created <= now && deferralTime.safeParse(deferral.created).success
+      ? created + reminderDelay : null;
+    response.reminder = { due: dueAt === null || now >= dueAt, at: dueAt === null ? null : new Date(dueAt).toISOString(),
+      ...(deferral.addressed_follow_up !== null ? { deferredFollowUp: deferral.addressed_follow_up } : {}) };
   }
   return result;
 }

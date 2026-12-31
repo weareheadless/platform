@@ -61,11 +61,18 @@ can manage the designation in Settings.
    discussion the follow-up pauses; it reappears if the discussion fails. If you
    only discussed the question and there is no follow-up, the unanswered original
    returns when the director replies or the attempt fails. An answer
-   or deferral closes that follow-up immediately. There is no scheduled reminder
-   or automatic outreach.
+    or deferral closes that follow-up immediately.
 4. If the attempt fails or expires, reopen the conversation. Retry the latest failed
    turn without creating a second owner note. A changed question or designation requires
-   reviewing the current state first.
+    reviewing the current state first.
+
+**Defer** keeps the question open. Today and Marketing show the return time in
+UTC and let you return early. On the first visit at least 24 hours after the
+deferral, the same unresolved question returns to the owner count and the
+conversation. Discussion keeps the original time. A pending review pauses the
+reminder, and an active follow-up takes priority. Answering clears the reminder;
+deferring again sets a new time. A new owner designation can review the question
+immediately. The dashboard checks this on each read. It sends no notifications.
 
 After **Answer**, the director gives unapproved advice for each proposal revision
 linked to that question. The reply, follow-up and advice are saved together.
