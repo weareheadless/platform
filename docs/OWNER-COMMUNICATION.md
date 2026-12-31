@@ -30,6 +30,16 @@ director replies in the business conversation (`marketing_messages`), visible to
 members with access to the business. Confirmation of knowledge is a separate command.
 An ordinary note on that page stays a note. Use **Talk to Marketing** for a reply.
 
+If the conversation fails to load, **Retry** reads it again and keeps your draft.
+It sends nothing. **Retry reply** asks for another attempt at a saved message
+that received no reply. When the website or owner changes, reload the workspace.
+
+In Marketing Briefing, **Hide** removes an optional finding summary from this
+browser for the signed-in person and selected website. Its evidence link stays
+available. Choose **Undo** immediately, or **Show hidden** and **Restore** later.
+A new investigation or changed finding or evidence makes the summary visible again.
+Questions, decisions, failures and status remain visible.
+
 ## A question from research
 
 Today and Marketing show the same question and the proposals that depend on it.
@@ -48,7 +58,9 @@ can manage the designation in Settings.
    reviewing, failed and replied describe the latest attempt to obtain a director reply.
    A follow-up appears on Today, in Marketing, in the conversation and on the
    affected proposals. Opening the conversation creates no messages. During a
-   discussion the follow-up pauses; it reappears if the discussion fails. An answer
+   discussion the follow-up pauses; it reappears if the discussion fails. If you
+   only discussed the question and there is no follow-up, the unanswered original
+   returns when the director replies or the attempt fails. An answer
    or deferral closes that follow-up immediately. There is no scheduled reminder
    or automatic outreach.
 4. If the attempt fails or expires, reopen the conversation. Retry the latest failed

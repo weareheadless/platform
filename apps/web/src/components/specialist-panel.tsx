@@ -10,6 +10,7 @@ import { ScrollEnd } from "./scroll-end";
 import { SpecialistButton } from "./specialist-button";
 
 type View = Awaited<ReturnType<typeof readSpecialist>>;
+type ReadStatus = "idle" | "reading" | "ready" | "failed" | "retrying" | "reload";
 type Props = {
   customerId: string; requested: string | null; days: 7 | 28 | 90; topic: Topic;
   open: boolean; setOpen: (open: boolean) => void; chooseHref: (site: string) => string;
@@ -21,7 +22,9 @@ export function SpecialistPanel({ customerId, requested, days, topic, open, setO
   const { role, question, source } = topic;
   const specialist = specialists[role];
   const [data, setData] = useState<View | null>(null);
-  const [error, setError] = useState("");
+  // Reading again does not confirm or retry a write whose response was lost.
+  const [readStatus, setReadStatus] = useState<ReadStatus>("idle");
+  const [writeError, setWriteError] = useState("");
   const [sending, setSending] = useState(false);
   const [draft, setDraft] = useState(topic.intent === "defer" ? "I need to check this. Please keep it open." : "");
   const [intent, setIntent] = useState<Intent>(topic.intent ?? "discuss");
@@ -30,6 +33,7 @@ export function SpecialistPanel({ customerId, requested, days, topic, open, setO
   // attach a draft to a different follow-up written while the owner was typing.
   const [sentTurn, setSentTurn] = useState<string>();
   const request = useRef(0);
+  const readGate = useRef<ReadStatus>("idle");
   const pin = useRef<string | null>(null);
   const pending = useRef<Submission | null>(null);
   const lock = useRef(false);
@@ -40,8 +44,17 @@ export function SpecialistPanel({ customerId, requested, days, topic, open, setO
   const target = sent && question ? { ...question, previousTurnId: sent.id,
     followUp: sent.state !== "answered" && sent.intent === "discuss" ? sent.addressedFollowUp : sent.followUp } : question;
   const working = last?.state === "working" || last?.state === "queued";
-  const load = useCallback(async () => {
+  const load = useCallback(async (afterSave = false) => {
+    if (readGate.current === "reload") return;
+    // Reopening while a write is in flight can start a read of the old thread.
+    // Only a confirmed save may supersede that read, using a new request version.
+    if (!afterSave && (readGate.current === "reading" || readGate.current === "retrying")) return;
+    const updateStatus = (status: ReadStatus) => {
+      readGate.current = status;
+      setReadStatus(status);
+    };
     const version = ++request.current;
+    updateStatus(readGate.current === "failed" ? "retrying" : "reading");
     try {
       const view = await readSpecialist(customerId, requested, role, source);
       if (version !== request.current) return;
@@ -50,30 +63,34 @@ export function SpecialistPanel({ customerId, requested, days, topic, open, setO
         if (view.role !== role || (requested !== null && requested !== view.siteId) ||
             (topic.siteId && view.siteId !== topic.siteId) || (pin.current && pin.current !== key)) {
           setData(null);
-          setError("The website or owner changed. Reload this workspace to continue.");
+          updateStatus("reload");
           return;
         }
         pin.current = key;
       }
       setData(view);
-      setError("");
+      updateStatus("ready");
     } catch {
-      if (version === request.current) setError("Couldn’t refresh this conversation. Reopen to try again.");
+      if (version === request.current) updateStatus("failed");
     }
   }, [customerId, requested, role, source, topic.siteId]);
   useEffect(() => {
     if (!open) return;
     const initial = setTimeout(() => void load(), 0);
-    const cancelRead = () => { request.current++; };
+    const cancelRead = () => {
+      request.current++;
+      if (readGate.current === "reading" || readGate.current === "ready") readGate.current = "idle";
+      if (readGate.current === "retrying") readGate.current = "failed";
+    };
     const escape = (event: KeyboardEvent) => { if (event.key === "Escape") setOpen(false); };
     window.addEventListener("keydown", escape);
     return () => { clearTimeout(initial); cancelRead(); window.removeEventListener("keydown", escape); };
   }, [open, load, setOpen]);
   useEffect(() => {
-    if (!open || !working) return;
-    const timer = setTimeout(() => void load(), 3500);
+    if (!open || !working || sending || readStatus !== "ready") return;
+    const timer = setTimeout(() => { if (!lock.current) void load(); }, 3500);
     return () => clearTimeout(timer);
-  }, [open, working, load, data]);
+  }, [open, working, sending, readStatus, load, data]);
   const previousState = useRef(last?.state);
   useEffect(() => {
     if (role === "marketing" && previousState.current && previousState.current !== last?.state) router.refresh();
@@ -81,8 +98,10 @@ export function SpecialistPanel({ customerId, requested, days, topic, open, setO
   }, [role, last?.state, router]);
   const locked = role === "marketing" && !active?.designation;
   const share = !shared && source ? active?.share : null;
+  const canSend = open && readStatus === "ready" && !sending && !working && !locked;
   const send = async (retry?: Turn) => {
-    if (!active || working || lock.current || locked || (!retry && (!draft.trim() || draft.length > 4000))) return;
+    if (!active || !canSend || readGate.current !== "ready" || lock.current ||
+        (!retry && (!draft.trim() || draft.length > 4000))) return;
     const input: Submission = {
       id: retry?.id ?? crypto.randomUUID(), role, siteId: active.siteId, designation: active.designation,
       days: retry ? retry.days as Submission["days"] : days,
@@ -98,10 +117,10 @@ export function SpecialistPanel({ customerId, requested, days, topic, open, setO
     if (!retry) pending.current = input;
     lock.current = true;
     setSending(true);
-    setError("");
+    setWriteError("");
     try {
       if (!await askSpecialist(customerId, input)) {
-        setError("Couldn’t save this. Check the latest question and reply, website and owner before trying again.");
+        setWriteError("Couldn’t save this. Check the latest question and reply, website and owner before trying again.");
         return;
       }
       if (question && (!retry || (retry.topic === question.id && !draft))) setSentTurn(input.id);
@@ -111,10 +130,10 @@ export function SpecialistPanel({ customerId, requested, days, topic, open, setO
         setIntent("discuss");
         setShared(true);
       }
-      await load();
+      await load(true);
       if (role === "marketing") router.refresh();
     } catch {
-      setError("Couldn’t confirm delivery. Try again with the same message.");
+      setWriteError("Couldn’t confirm delivery. Try again with the same message.");
     } finally {
       lock.current = false;
       setSending(false);
@@ -161,7 +180,7 @@ export function SpecialistPanel({ customerId, requested, days, topic, open, setO
                 <SpecialistButton role="marketing" siteId={active.siteId} source={turn.id}>Review with Marketing</SpecialistButton>}
             </> : turn.state === "failed" ? <>
               <p>Message saved. No reply was received.</p>
-              {turn === last && <button type="button" disabled={sending} onClick={() => void send(turn)}>Retry reply</button>}
+              {turn === last && <button type="button" disabled={!canSend} onClick={() => void send(turn)}>Retry reply</button>}
             </> : <p>{turn.state === "queued" ? "Message saved · waiting for a reply" : `${specialist.name} is reviewing this…`}</p>}
           </li>
         </Fragment>)}
@@ -172,7 +191,13 @@ export function SpecialistPanel({ customerId, requested, days, topic, open, setO
         </li>}
         <ScrollEnd count={turns.length * 2 + (working ? 1 : 0)} />
       </ol>
-      {error && <p role="alert">{error}</p>}
+      {writeError && <p role="alert">{writeError}</p>}
+      {(readStatus === "failed" || readStatus === "retrying") && <div className="chat-msg">
+        <p role="alert">Couldn’t refresh this conversation. If Retry doesn’t work, copy any unsent draft and reload this workspace in your browser.</p>
+        <button type="button" disabled={readStatus === "retrying" || sending}
+          onClick={() => void load()}>{readStatus === "retrying" ? "Retrying…" : "Retry"}</button>
+      </div>}
+      {readStatus === "reload" && <p role="alert">The website or owner changed. Reload this workspace in your browser to continue.</p>}
       {active && !locked && (!source || share || shared ? <form className="specialist-compose"
         onSubmit={event => { event.preventDefault(); void send(); }}>
         {question && <label>About this question
@@ -185,7 +210,7 @@ export function SpecialistPanel({ customerId, requested, days, topic, open, setO
           disabled={sending || (!!question && working)} onChange={e => setDraft(e.target.value)} />
         {draft.length > 4000 && <span role="alert">Shorten to 4,000 characters to send.</span>}
         {role === "marketing" && <span className="muted small">Saved in the business conversation. No changes approved.</span>}
-        <button type="submit" disabled={sending || working || !draft.trim() || draft.length > 4000}>
+        <button type="submit" disabled={!canSend || !draft.trim() || draft.length > 4000}>
           {sending ? "Saving…" : share ? "Share and send to Marketing" : intent === "defer" ? "Record deferral" : "Send"}</button>
       </form> : <p role="alert">This handoff is unavailable. Reopen the original reply.</p>)}
     </aside>
