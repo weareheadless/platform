@@ -82,7 +82,8 @@ export async function askAssistantAction(customerId: string, siteId: string | nu
   // No site, a sibling's id, a foreign id or a site that is not ready: nothing is stored or queued.
   if (!resolved.ok) return refusal(database, customerId, requested, resolved);
   const site = resolved.site;
-  const body = typeof text === "string" ? text.trim().slice(0, 4000) : "";
+  const body = typeof text === "string" ? text.trim() : "";
+  if (body.length > 4000) throw new Error("Shorten your message to 4000 characters or fewer.");
   if (body) {
     // Store the words, then hand the turn to the queue and answer this call at once. A chat turn
     // runs model rounds for up to four minutes; holding the panel's request for it left the send

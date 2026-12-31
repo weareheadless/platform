@@ -4,6 +4,7 @@
  * internal source references are never shown, only their categories and counts.
  */
 import Link from "next/link";
+import { AskWebsiteChange } from "@/components/ask-website-change";
 import { marketingQuestionHref } from "@/lib/marketing-conversation";
 import {
   currentItems, day, evidenceFor, itemQuestions, itemStatus, itemTitle, plural, roleLabel, sharedFindings, sourceKinds,
@@ -119,6 +120,9 @@ export function ProposalCase({ ctx, review, itemId }: Props & { itemId: string }
             ) : null}
             <p className="mk-small mk-muted">Any work still needs separate approval. Nothing starts from this page.</p>
           </MkCard>
+          {action ? (
+            <AskWebsiteChange siteId={ctx.siteId} title={itemTitle(item, index)} observation={action.observation} change={action.change} />
+          ) : null}
           {action ? ctx.note?.(action.title) : null}
           <MkLinks>
             <MkLink href={viewHref(ctx, "results")}>Success tests</MkLink>
@@ -165,6 +169,7 @@ export function SpecialistReport({ ctx, review, role }: Props & { role: string }
           <MkDisclosure summary="What remains uncertain"><p>{finding.uncertainty}</p></MkDisclosure>
           <MkEvidence kinds={sourceKinds(finding.sources)} count={finding.sources.length} />
           <MkSources lines={evidenceFor(review, review.investigationCycle, finding.sources)} />
+          <AskWebsiteChange siteId={ctx.siteId} title={`${roleLabel(report.role)}, finding ${i + 1}`} observation={finding.observation} />
         </article>
       ))}
       {!report.findings.length ? <p className="mk-muted">This specialist recorded no findings in this review.</p> : null}

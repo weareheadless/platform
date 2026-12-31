@@ -4,11 +4,13 @@ import { usePathname, useSearchParams } from "next/navigation";
 import { Suspense, useCallback, useEffect, useRef, useState } from "react";
 
 import { askAssistantAction, readAssistantAction, type AssistantView } from "@/app/c/[customerId]/assistant-actions";
+import { AskMarketingHandoff } from "@/components/ask-marketing-handoff";
 import { ChatForm } from "@/components/chat-form";
 import { Elapsed } from "@/components/elapsed";
 import { ScrollEnd } from "@/components/scroll-end";
 import { scopeOf } from "@/components/section-nav";
 import { TurnTimingLine } from "@/components/turn-timing";
+import { ASSISTANT_OPEN, draftFits, readOpenDetail, RESPONDER_ORDER, RESPONDERS, type Responder } from "@/lib/ask-handoff";
 import { assistantScope, CONVERSATION_ROLES } from "@/lib/conversation-roles";
 
 type Props = { customerId: string; needsRecord: boolean };
@@ -83,17 +85,38 @@ function DockPanel({ customerId, needsRecord, pathname, query, requested, open, 
 }) {
   const [data, setData] = useState<AssistantView | null>(null);
   const [failure, setFailure] = useState<string | null>(null);
-  const [seed, setSeed] = useState<{ text: string; key: number } | null>(null);
+  // A draft for the composer, pinned to the website it was written for when it came from a screen.
+  const [seed, setSeed] = useState<{ text: string; key: number; siteId: string | null } | null>(null);
   const seedCount = useRef(0);
+  // Who answers. Switching never sends: the unsent words move with the owner (`carry`), in memory.
+  const [responder, setResponder] = useState<Responder>("website");
+  const [handoffKey, setHandoffKey] = useState(0);
+  const carry = useRef("");
+  // The words as they were when the owner switched: what the next responder starts from.
+  const [carried, setCarried] = useState("");
+  const onDraftChange = useCallback((draft: string) => {
+    carry.current = draft;
+  }, []);
   const triggering = useRef(false);
 
   // The Website tab already has this chat open beside the site.
   const inline = /\/site\/[^/]+\/edit\/?$/.test(pathname);
 
   // A view answers one selection; one for another (a late reply after a switch) is dropped.
+  const confirmedSite = useRef<string | null>(null);
   const accept = useCallback((next: AssistantView) => {
     const view = viewFor(requested, next);
-    if (view) setData(view);
+    if (!view) return;
+    const nextSite = view.kind === "conversation" ? view.siteId : null;
+    if (confirmedSite.current && confirmedSite.current !== nextSite) {
+      carry.current = "";
+      setCarried("");
+      setSeed(null);
+      setResponder("website");
+      setHandoffKey((key) => key + 1);
+    }
+    confirmedSite.current = nextSite;
+    setData(view);
   }, [requested]);
 
   const load = useCallback(async () => {
@@ -105,10 +128,12 @@ function DockPanel({ customerId, needsRecord, pathname, query, requested, open, 
     }
   }, [customerId, requested, accept]);
 
-  const show = useCallback((ask?: string) => {
+  const show = useCallback((ask?: string | null, siteId: string | null = null) => {
     if (ask) {
       seedCount.current += 1;
-      setSeed({ text: ask, key: seedCount.current });
+      setSeed({ text: ask, key: seedCount.current, siteId });
+      // A drafted question is for the website agent; it waits in its composer, unsent.
+      setResponder("website");
     }
     setOpen(true);
     // Always fresh: a turn may have been taken on the Website tab since this panel was last read.
@@ -125,11 +150,11 @@ function DockPanel({ customerId, needsRecord, pathname, query, requested, open, 
   // in the updates stream hands over its own question so the owner does not describe it twice.
   useEffect(() => {
     const listener = (event: Event) => {
-      const ask = (event as CustomEvent<{ ask?: unknown }>).detail?.ask;
-      show(typeof ask === "string" && ask.trim() ? ask : undefined);
+      const { ask, siteId } = readOpenDetail((event as CustomEvent<unknown>).detail);
+      show(ask, siteId);
     };
-    window.addEventListener("assistant:open", listener);
-    return () => window.removeEventListener("assistant:open", listener);
+    window.addEventListener(ASSISTANT_OPEN, listener);
+    return () => window.removeEventListener(ASSISTANT_OPEN, listener);
   }, [show]);
 
   useEffect(() => {
@@ -175,6 +200,25 @@ function DockPanel({ customerId, needsRecord, pathname, query, requested, open, 
     }
   };
 
+  const choose = (next: Responder) => {
+    if (next === responder) return;
+    const text = carry.current;
+    setCarried(text);
+    if (next === "website") {
+      seedCount.current += 1;
+      setSeed(text.trim() ? { text, key: seedCount.current, siteId: conversation?.siteId ?? null } : null);
+    }
+    if (next === "marketing") setHandoffKey((key) => key + 1);
+    setResponder(next);
+  };
+  const backToWebsite = (text: string) => {
+    carry.current = text;
+    setCarried(text);
+    seedCount.current += 1;
+    setSeed(text.trim() ? { text, key: seedCount.current, siteId: conversation?.siteId ?? null } : null);
+    setResponder("website");
+  };
+
   if (inline) return null;
 
   const working = Boolean(conversation?.working);
@@ -183,6 +227,11 @@ function DockPanel({ customerId, needsRecord, pathname, query, requested, open, 
   // The record gaps come from the server render; once the panel has read the record they follow
   // what the owner has just told us, so the label stops asking the moment it is answered.
   const needsIt = data ? data.gaps.length > 0 : needsRecord;
+  const site = conversation?.siteId ?? null;
+  // A draft written for another website never fills this one's composer.
+  const seedFits = seed ? draftFits(seed.siteId, site) : false;
+  const seedElsewhere = Boolean(seed && seed.siteId && site && seed.siteId !== site);
+  const mode: Responder = conversation ? responder : "website";
 
   return (
     <>
@@ -214,7 +263,9 @@ function DockPanel({ customerId, needsRecord, pathname, query, requested, open, 
           <div>
             <strong>Your assistant</strong>
             <span className="muted small">
-              {working ? "Working on it" : choosing ? "Choose a website" : assistantScope(conversation?.siteName)}
+              {mode === "marketing" && conversation ? `Marketing team · ${conversation.siteName}`
+                : mode === "visitors" && conversation ? `Visitor messages · ${conversation.siteName}`
+                : working ? "Working on it" : choosing ? "Choose a website" : assistantScope(conversation?.siteName)}
             </span>
           </div>
           <button type="button" className="assistant-close" onClick={() => setOpen(false)} aria-label="Close the assistant">
@@ -222,6 +273,39 @@ function DockPanel({ customerId, needsRecord, pathname, query, requested, open, 
           </button>
         </header>
 
+        {conversation ? (
+          <div className="ask-responders" role="group" aria-label="Who should answer">
+            {RESPONDER_ORDER.map((option) => (
+              <button key={option} type="button" aria-pressed={mode === option} onClick={() => choose(option)}>
+                {RESPONDERS[option].label}
+              </button>
+            ))}
+          </div>
+        ) : null}
+
+        {conversation && mode === "marketing" ? (
+          <AskMarketingHandoff
+            key={handoffKey}
+            customerId={customerId}
+            siteId={conversation.siteId}
+            siteName={conversation.siteName}
+            initialText={carried}
+            onText={onDraftChange}
+            onBack={backToWebsite}
+          />
+        ) : null}
+
+        {conversation && mode === "visitors" ? (
+          <div className="ask-handoff">
+            <p className="muted small">{RESPONDERS.visitors.line}</p>
+            <p className="ask-handoff-actions">
+              <a href={`/c/${encodeURIComponent(customerId)}/site/${encodeURIComponent(conversation.siteId)}/leads`}>Open Leads for {conversation.siteName}</a>
+            </p>
+            {carried.trim() ? <p className="muted small">Your unsent words wait for you under {RESPONDERS.website.label}.</p> : null}
+          </div>
+        ) : null}
+
+        {mode === "website" ? (<>
         <ol className="chat-log" aria-live="polite">
           {failure ? (
             <li className="chat-msg" data-role="assistant">
@@ -238,6 +322,11 @@ function DockPanel({ customerId, needsRecord, pathname, query, requested, open, 
                   ))}
                 </ul>
               ) : null}
+            </li>
+          ) : null}
+          {seedElsewhere ? (
+            <li className="chat-msg" data-role="assistant">
+              <p className="chat-body">That draft was written for another website, so it isn&apos;t in this composer. Open it from that website&apos;s page.</p>
             </li>
           ) : null}
           {conversation && !conversation.messages.length && !working ? (
@@ -285,7 +374,7 @@ function DockPanel({ customerId, needsRecord, pathname, query, requested, open, 
 
         {conversation ? (
           <p className="assistant-dock-elsewhere muted small">
-            Not for me: <a href={`/c/${encodeURIComponent(customerId)}/marketing/conversation?siteId=${encodeURIComponent(conversation.siteId)}`}>message your marketing team</a>
+            The whole <a href={`/c/${encodeURIComponent(customerId)}/marketing/conversation?siteId=${encodeURIComponent(conversation.siteId)}`}>Marketing conversation</a>
             {" · "}<a href={`/c/${encodeURIComponent(customerId)}/site/${encodeURIComponent(conversation.siteId)}/leads`}>visitor messages in Leads</a>
           </p>
         ) : null}
@@ -297,16 +386,21 @@ function DockPanel({ customerId, needsRecord, pathname, query, requested, open, 
           </p>
         ) : null}
 
-        {/* Mounted only when open: the composer is what takes focus, and a hidden one must not. */}
-        {open ? (
+        {/* Keep edits across close/reopen without replaying the original draft. */}
+        {open || conversation ? (
+          <>
+          {seedFits && seed?.siteId ? <p className="assistant-dock-draft muted small">A draft from Marketing for {conversation?.siteName}. Read and edit it; nothing is sent until you press Send.</p> : null}
           <ChatForm
-            key={seed?.key ?? 0}
+            key={`${seed?.key ?? 0}:${site ?? ""}`}
             action={send}
             disabled={working || !conversation}
-            initialDraft={seed?.text ?? ""}
+            initialDraft={seedFits && seed ? seed.text : ""}
+            onDraftChange={onDraftChange}
             placeholder={needsIt ? "Tell me what the business is called and what it does…" : "Ask anything, or tell me what to change…"}
           />
+          </>
         ) : null}
+        </>) : null}
       </aside>
     </>
   );
