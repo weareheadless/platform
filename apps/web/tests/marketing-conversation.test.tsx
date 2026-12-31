@@ -17,7 +17,7 @@ vi.mock("next/navigation", async (importOriginal) => ({
 
 import MarketingOverview from "@/app/c/[customerId]/marketing/page";
 import MarketingConversationPage from "@/app/c/[customerId]/marketing/conversation/page";
-import { removeMarketingKnowledge, saveMarketingKnowledge, sendMarketingMessage } from "@/app/c/[customerId]/marketing/conversation/actions";
+import { removeMarketingKnowledge, saveIdeaNote, saveMarketingKnowledge, sendMarketingMessage } from "@/app/c/[customerId]/marketing/conversation/actions";
 import Today from "@/app/c/[customerId]/site/[siteId]/page";
 import { CrawlSeoRefusal } from "@/lib/crawlseo";
 import { marketingFactProjection, projectMarketingFact, type MarketingFactEvent } from "@/lib/marketing-facts";
@@ -82,6 +82,19 @@ function events() {
 }
 
 describe("signed-in business marketing conversation", () => {
+  it("saves an idea note only for the confirmed website and never as an approval or fact", async () => {
+    const note = (siteId: string) => saveIdeaNote(business, site, "note-1", "Weekend hours", form({ siteId, body: "Check staffing" }));
+    await redirected(note(sibling), "invalid");
+    await redirected(note(site), "saved");
+    await redirected(note(site), "saved");
+    signIn("reader", org, "org:member");
+    await redirected(note(site), "refused");
+    expect(fixture.sqlite.prepare("SELECT body, site_id, reply_to FROM marketing_messages").all()).toEqual([
+      { body: "About “Weekend hours”\nCheck staffing", site_id: site, reply_to: null },
+    ]);
+    expect(events()).toEqual([]);
+  });
+
   it("uses both mounted entries to reach the same durable thread and question across websites", async () => {
     const overview = await MarketingOverview(pageProps(site));
     expect(renderToStaticMarkup(overview)).toContain(`/c/${business}/marketing/conversation?siteId=${site}`);
@@ -123,7 +136,7 @@ describe("signed-in business marketing conversation", () => {
     expect(fixture.sqlite.prepare("SELECT COUNT(*) AS total FROM content_jobs").get()).toEqual({ total: 0 });
     expect(fixture.sqlite.prepare("SELECT COUNT(*) AS total FROM marketing_job_intents").get()).toEqual({ total: 0 });
     const updated = renderToStaticMarkup(await MarketingOverview(pageProps(sibling)));
-    expect(updated).toContain("No questions are waiting for you.");
+    expect(updated).not.toContain('id="marketing-inbox"');
     expect(updated).not.toContain(`#question-${questionId}`);
     expect(mocks.clerkClient).not.toHaveBeenCalled();
   });
@@ -166,7 +179,12 @@ describe("signed-in business marketing conversation", () => {
       measure: "Réservations", uncertainty: "Disponibilité", sources: ["pages:1"] };
     const item = { id: "idea", revision: 1, status: "conditional", planRevision: 0, objective: "Plus de visites",
       cutoff: question.events.E1.at, cycle: "review", reasoning: "Capacity", dependsOn: [initial.fact.id], proposal };
-    const view = { scope: { ...scope }, status: "reviewed", planRevision: 0, items: [item], questions: [{
+    const period = { start: "2026-10-01T00:00:00Z", end: "2026-10-08T00:00:00Z", value: 0 };
+    const view = { scope: { ...scope }, status: "reviewed", planRevision: 0, items: [item],
+      outcomes: [{ baseline: { data: { metric: "bookings", unit: "appointments", before: period, comparisonLimits: "Holiday week" } },
+        delivery: { data: { verifiedAt: "2026-10-09T00:00:00Z" } }, causalAttribution: "unestablished",
+        observation: { data: { after: { start: "2026-10-10T00:00:00Z", end: "2026-10-17T00:00:00Z", value: null, missingReason: "Diary unavailable" } } } }],
+      questions: [{
       question: questionId, revision: initial.question.revision, fact: initial.fact.id, baseRevision: initial.fact.revision,
       status: "open", requests: [{ opportunity: item.id, opportunityRevision: 1 }],
     }] };
@@ -180,13 +198,16 @@ describe("signed-in business marketing conversation", () => {
     });
     vi.stubGlobal("fetch", fetchStub);
     try {
-      const render = async () => renderToStaticMarkup(await MarketingOverview(pageProps(site))).split("<aside")[0]!;
+      const render = async () => renderToStaticMarkup(await MarketingOverview(pageProps(site)));
       const html = await render();
       expect(fetchStub).toHaveBeenCalledTimes(3);
       for (const field of [item.objective, proposal.title, proposal.observation, proposal.ownerRole, proposal.case, proposal.change, proposal.measure, proposal.uncertainty])
         expect(html).toContain(field);
       expect(html).not.toContain("#question-");
-      expect(html).toContain("open the conversation");
+      expect(html).toContain("<dd>0</dd>");
+      expect(html).toContain("Diary unavailable");
+      expect(html).toContain("Holiday week");
+      expect(html).toContain("Leave a note on this idea");
       expect(html).toContain("Team replies aren’t connected yet");
       expect(html).toContain("No reply is due for this idea");
       recordedQuestion();
@@ -194,7 +215,7 @@ describe("signed-in business marketing conversation", () => {
       expect(delivered).toContain(`#question-${questionId}`);
       expect(delivered).not.toContain("No reply is due for this idea");
       view.questions[0]!.revision++;
-      expect(await render()).not.toContain("#question-");
+      expect((await render()).split("<article").at(-1)).not.toContain("#question-");
       view.status = "failed";
       expect(await render()).not.toContain(proposal.title);
       view.status = "reviewed";

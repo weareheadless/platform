@@ -10,11 +10,29 @@ const proposal = z.object({
   observation: text.optional(), ownerRole: text.optional(),
   sources: z.array(text).refine(sources => sources.some(source => source !== "context")),
 });
+const date = z.string().datetime({ offset: true });
+const period = z.object({ start: date, end: date, value: z.number().nonnegative().nullable(), missingReason: text.optional() });
 export const priorities = z.object({
+  investigationCycle: text.optional(),
+  strategy: z.object({ objective: text, audience: text, offer: text, channels: z.array(text), rationale: text,
+    measure: text, window: text, continuity: text, cutoff: date }).optional(),
+  investigations: z.array(z.object({ role: text, findings: z.array(z.object({
+    observation: text, implication: text, uncertainty: text, sources: z.array(text).min(1),
+  })) })).optional(),
+  outcomes: z.array(z.object({
+    baseline: z.object({ data: z.object({
+      metric: z.enum(["qualifiedVisits", "qualifiedLeads", "bookings", "sales", "revenue", "contribution"]),
+      unit: text, before: period, comparisonLimits: text,
+    }) }),
+    observation: z.object({ data: z.object({ after: period }) }),
+    delivery: z.object({ data: z.object({ verifiedAt: date }) }),
+    causalAttribution: z.literal("unestablished"),
+  })).optional(),
   status: z.enum(["reviewed", "unreviewed", "failed", "running", "pending"]),
   planRevision: marketingRevision,
   items: z.array(z.object({
     id: text, revision: marketingRevision, planRevision: marketingRevision.optional(),
+    contributors: z.array(text).optional(),
     status: z.enum(["conditional", "proposed", "accepted", "pending", "hold", "stale", "unreviewed"]),
     reasoning: text, objective: text.optional(), cutoff: z.string().datetime({ offset: true }).optional(),
     cycle: text.optional(), dependsOn: z.array(text), proposal: proposal.nullable(),

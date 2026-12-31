@@ -93,6 +93,8 @@ export function WorkspaceSections({ customerId }: { customerId: string }) {
   const base = `/c/${encodeURIComponent(customerId)}`;
   if (MARKETING.has(section)) {
     const conversation = pathname.endsWith("/marketing/conversation");
+    // The briefing links to each workspace where it becomes relevant.
+    if (section === "marketing" && !conversation) return null;
     const selected = section === "marketing" ? query.get("siteId") : query.get("marketingSite");
     const suffix = selected ? `?siteId=${encodeURIComponent(selected)}` : "";
     const returnScope = selected ? `?marketingSite=${encodeURIComponent(selected)}` : "";

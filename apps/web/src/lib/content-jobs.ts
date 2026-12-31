@@ -477,7 +477,7 @@ function jobWhere(filter: ContentJobFilter): { sql: string; params: D1Value[] } 
 
 export async function listContentJobs(
   database: D1Database,
-  filter: ContentJobFilter & { limit: number; offset?: number },
+  filter: ContentJobFilter & { limit: number; offset?: number; latestRunsFirst?: boolean },
 ): Promise<ContentJobListItem[]> {
   const { sql, params } = jobWhere(filter);
   params.push(filter.limit, filter.offset ?? 0);
@@ -492,7 +492,7 @@ export async function listContentJobs(
              SELECT id FROM content_job_runs WHERE job_id = j.id ORDER BY created_at DESC, id DESC LIMIT 1
            )
            ${sql}
-          ORDER BY COALESCE(j.next_due_at, j.created_at) DESC
+           ORDER BY ${filter.latestRunsFirst ? "r.created_at DESC, j.created_at" : "COALESCE(j.next_due_at, j.created_at)"} DESC, j.id DESC
           LIMIT ?${params.length - 1} OFFSET ?${params.length}`,
       )
       .bind(...params),
