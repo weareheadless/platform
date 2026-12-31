@@ -102,6 +102,28 @@ describe("views", () => {
     expect(out).not.toMatch(/>0 /);
   });
 
+  it("shows recorded running work and supported findings in the briefing with deep links", () => {
+    const review = priorities.parse({
+      status: "reviewed", planRevision: 0, items: [], questions: [],
+      investigations: [{ role: "analytics", findings: [{
+        observation: "More visitors reach the contact page at weekends.",
+        implication: "Check if more of those visits become enquiries.",
+        uncertainty: "Form coverage is incomplete.",
+        sources: ["analytics:1"],
+      }] }],
+    });
+    const running: ContentJobListItem = { ...failed, id: "running-job", subject: "January newsletter", latestOutcome: "running", latestReasonCode: "editorial_queued" };
+    const out = html(<MarketingBrief ctx={ctx} data={workspace({ jobs: [failed, running], review: reviewState(review) })} />);
+    const first = out.split('class="mk-path"')[0]!;
+    expect(first).toContain('id="mk-work-title">Work underway');
+    expect(first).toContain('href="/c/a/jobs/running-job?marketingSite=s"');
+    expect(first).toContain("Waiting in Editorial");
+    expect(first).toContain("More visitors reach the contact page at weekends.");
+    expect(first).toContain('href="/c/a/marketing?siteId=s&amp;view=investigations&amp;role=analytics#finding-1"');
+    expect(first).toContain('href="/c/a/marketing?siteId=s&amp;view=results"');
+    expect(first).not.toContain("No running attempts");
+  });
+
   it("keeps collected research apart from specialist reports, with source dates and safe links", () => {
     const out = html(<InvestigationsView ctx={ctx} data={workspace()} role={null} />);
     expect(out).toContain("These aren’t the team’s specialist findings");

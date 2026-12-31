@@ -20,10 +20,15 @@ vi.mock("@/lib/crawlseo-refs", async (importOriginal) => {
 vi.mock("@/lib/auth", () => ({ requireAccess: mocks.access }));
 vi.mock("@/lib/db", () => ({
   db: vi.fn(async () => ({
-    prepare: () => ({ bind: () => ({ first: async () => ({ name: "Sample Studio", domain: "sample.example" }), all: async () => ({ results: [] }) }) }),
+    prepare: (sql: string) => ({ bind: () => ({ first: async () => ({ name: "Sample Studio", domain: "sample.example" }),
+      all: async () => ({ results: sql.includes("FROM sites") ? [{ id: "sample-site", domain: "sample.example" }] : [] }) }) }),
   })),
 }));
 vi.mock("@/lib/views", () => ({ readBindings: mocks.bindings }));
+vi.mock("@/lib/scoped-analytics", () => ({
+  scopedAnalytics: async () => [await mocks.analytics(), null],
+  ScopedAnalyticsError: class extends Error {},
+}));
 vi.mock("@/lib/crawlseo", () => ({
   readPlanBoard: async () => ({ board: null }), CrawlSeoHttpError: class extends Error {},
   listOpportunities: mocks.list, readBrief: mocks.brief, readAnalytics: mocks.analytics,

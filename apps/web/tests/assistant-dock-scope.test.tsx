@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 
 const route = vi.hoisted(() => ({ pathname: "/c/acct/feed", query: "" }));
 vi.mock("next/navigation", () => ({
+  useRouter: () => ({ refresh: vi.fn() }),
   usePathname: () => route.pathname,
   useSearchParams: () => new URLSearchParams(route.query),
 }));
@@ -63,7 +64,13 @@ describe("assistant scope in the panel", () => {
     route.query = "siteId=s2";
     const html = renderToStaticMarkup(<AssistantDock customerId="acct" needsRecord={false} />);
     expect(html).toContain('class="assistant-trigger"');
-    expect(html).not.toContain("About ");
+    expect(html).toContain("Talk to Marketing");
+    expect(html).not.toContain("Who should answer");
+    for (const [path, action] of [["feed", "Ask about today"], ["analytics", "Ask Analytics"],
+      ["site/s2/leads", "Ask about leads"], ["settings", "Ask for help"]] as const) {
+      route.pathname = `/c/acct/${path}`;
+      expect(renderToStaticMarkup(<AssistantDock customerId="acct" needsRecord={false} />)).toContain(action);
+    }
     route.pathname = "/c/acct/site/s1/edit";
     expect(renderToStaticMarkup(<AssistantDock customerId="acct" needsRecord={false} />)).toBe("");
   });

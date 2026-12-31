@@ -585,8 +585,10 @@ export type SearchAnalytics = {
 export async function readAnalytics(
   projectId: string,
   range: { startDate: string; endDate: string },
+  siteRef?: string,
 ): Promise<SearchAnalytics> {
   const query = new URLSearchParams({ startDate: range.startDate, endDate: range.endDate });
+  if (siteRef !== undefined) query.set("siteId", siteRef);
   const path = `/api/internal/platform/projects/${encodeURIComponent(projectId)}/analytics?${query.toString()}`;
   // Measurements change when a sync finishes, not between two renders.
   return cached(`crawlseo:${path}`, 300, () => get<SearchAnalytics>(path), STALE_ANALYTICS);

@@ -13,11 +13,14 @@
  * failed read shown as a zero. The reads are bounded and cached upstream, so a slow search project
  * delays no turn: it is dropped, and the turn says it could not be read.
  */
-import { listOpportunities, readAnalytics, type OpportunityRow, type SearchAnalytics } from "./crawlseo";
+import { daysOf, windowsForRange, type DayWindow } from "./analytics-windows";
+import { listOpportunities, type OpportunityRow, type SearchAnalytics } from "./crawlseo";
+import { fullWindowTraffic } from "./dashboard-context";
 import { all } from "./db";
 import type { D1Database } from "./d1";
 import { timeAgo } from "./format";
 import { PRIORITY_LABEL, priorityOf, sortOpportunities } from "./priority";
+import { scopedAnalytics } from "./scoped-analytics";
 import { readCrawlseoRefs } from "./crawlseo-refs";
 
 export type SeoBrief = {
@@ -31,7 +34,6 @@ export type SeoBrief = {
 
 export type TrafficBrief = {
   sessions: number;
-  sessionsDelta: number | null;
   clicks: number;
   impressions: number;
   topPage: { path: string; views: number } | null;
@@ -87,30 +89,20 @@ export function seoBrief(rows: OpportunityRow[], counts?: { byStatus?: Record<st
 }
 
 /** The analytics window, reduced to what a person asks about. */
-export function trafficBrief(read: SearchAnalytics): TrafficBrief | null {
-  const ga4 = read.ga4;
-  if (ga4.status !== "available" || !ga4.data) return null;
-  const week = ga4.data.current_week ?? {};
-  const previous = ga4.data.previous_week ?? {};
-  const gsc = read.gsc.totals ?? null;
-  const sessions = week.sessions ?? 0;
-  const delta =
-    typeof week.sessions === "number" && typeof previous.sessions === "number" && previous.sessions > 0
-      ? Math.round(((week.sessions - previous.sessions) / previous.sessions) * 100)
-      : null;
-  const topPage = ga4.data.top_pages?.[0] ?? null;
-  const topQueryRow = gsc ? read.gsc.queries?.[0] ?? null : null;
-  const start = read.requestedPeriod.startDate;
-  const end = read.requestedPeriod.endDate;
-  const windowDays = Math.max(1, Math.round((Date.parse(end) - Date.parse(start)) / 86_400_000) + 1);
+export function trafficBrief(read: SearchAnalytics, window: DayWindow): TrafficBrief | null {
+  const traffic = fullWindowTraffic(read, window);
+  if (!traffic) return null;
+  const { clicks, impressions, sessions } = traffic;
+  const history = read.ga4.history;
+  // Unlike daily sessions, the page ranking cannot be sliced to a different window.
+  const topPage = history?.coverage.startDate === window.start && history.coverage.endDate === window.end
+    ? history.pages?.[0] : null;
+  const topQueryRow = read.gsc.queries?.[0];
   return {
-    sessions,
-    sessionsDelta: delta,
-    clicks: gsc?.clicks ?? 0,
-    impressions: gsc?.impressions ?? 0,
+    sessions, clicks, impressions,
     topPage: topPage ? { path: topPage.path, views: topPage.views } : null,
     topQuery: topQueryRow?.query ? { query: topQueryRow.query, clicks: topQueryRow.clicks } : null,
-    windowDays,
+    windowDays: daysOf(window).length,
   };
 }
 
@@ -131,14 +123,8 @@ export function briefingText(facts: BriefingFacts): string {
     lines.push("Search board: no search project is connected to this account, so there is no board and no numbers.");
   }
   if (facts.traffic) {
-    const delta =
-      facts.traffic.sessionsDelta === null
-        ? ""
-        : facts.traffic.sessionsDelta === 0
-          ? ", level with the week before"
-          : `, ${facts.traffic.sessionsDelta > 0 ? "up" : "down"} ${Math.abs(facts.traffic.sessionsDelta)}% on the week before`;
     lines.push(
-      `Traffic, last ${facts.traffic.windowDays} days: ${facts.traffic.sessions.toLocaleString("en")} sessions${delta}; ${facts.traffic.clicks.toLocaleString("en")} clicks from ${facts.traffic.impressions.toLocaleString("en")} impressions in search` +
+      `Traffic, last ${facts.traffic.windowDays} days: ${facts.traffic.sessions.toLocaleString("en")} sessions; ${facts.traffic.clicks.toLocaleString("en")} clicks from ${facts.traffic.impressions.toLocaleString("en")} impressions in search` +
         (facts.traffic.topPage ? `; busiest page ${facts.traffic.topPage.path} (${facts.traffic.topPage.views.toLocaleString("en")} views)` : "") +
         (facts.traffic.topQuery ? `; strongest query "${facts.traffic.topQuery.query}" (${facts.traffic.topQuery.clicks.toLocaleString("en")} clicks)` : "") +
         ".",
@@ -160,7 +146,7 @@ export function briefingText(facts: BriefingFacts): string {
 }
 
 /** Read the briefing for one turn. Never throws: a missing block is said, not hidden. */
-export async function readBriefing(database: D1Database, customerId: string): Promise<string> {
+export async function readBriefing(database: D1Database, customerId: string, siteId?: string): Promise<string> {
   const missing: string[] = [];
   const projectId = await readCrawlseoRefs(database, customerId)
     .then((refs) => refs.project)
@@ -168,30 +154,24 @@ export async function readBriefing(database: D1Database, customerId: string): Pr
 
   let seo: SeoBrief | null = null;
   let traffic: TrafficBrief | null = null;
-  if (projectId) {
-    const end = new Date();
-    end.setUTCDate(end.getUTCDate() - 1);
-    const start = new Date(end);
-    start.setUTCDate(start.getUTCDate() - 27);
-    const [board, analytics] = await Promise.allSettled([
-      within(listOpportunities(projectId, { open: true, limit: 25 })),
-      within(
-        readAnalytics(projectId, {
-          startDate: start.toISOString().slice(0, 10),
-          endDate: end.toISOString().slice(0, 10),
-        }),
-      ),
-    ]);
-    if (board.status === "fulfilled") seo = seoBrief(board.value.items, board.value.counts);
-    else {
-      console.error(`[briefing] ${customerId} search board unreadable`, board.reason);
-      missing.push("seo");
-    }
-    if (analytics.status === "fulfilled") traffic = trafficBrief(analytics.value);
-    else {
-      console.error(`[briefing] ${customerId} analytics unreadable`, analytics.reason);
-      missing.push("traffic");
-    }
+  const { current } = windowsForRange(28);
+  // The SEO board is account-wide. Traffic is a website measurement and must not use its scope.
+  const [board, analytics] = await Promise.allSettled([
+    projectId ? within(listOpportunities(projectId, { open: true, limit: 25 })) : null,
+    siteId ? within(scopedAnalytics(database, customerId, siteId, current)) : null,
+  ]);
+  if (board.status === "fulfilled") {
+    if (board.value) seo = seoBrief(board.value.items, board.value.counts);
+  } else {
+    console.error(`[briefing] ${customerId} search board unreadable`, board.reason);
+    missing.push("seo");
+  }
+  if (analytics.status === "fulfilled" && analytics.value) {
+    traffic = trafficBrief(analytics.value[0], current);
+    if (!traffic) missing.push("traffic");
+  } else {
+    if (analytics.status === "rejected") console.error(`[briefing] ${customerId} analytics unreadable`, analytics.reason);
+    if (projectId || siteId) missing.push("traffic");
   }
 
   let social: SocialBrief | null = null;

@@ -1,3 +1,5 @@
+import type { AnalyticsDay, SearchAnalytics } from "./crawlseo";
+
 /**
  * Which days a measurement source has recorded inside a reporting window, and whether two
  * windows can be compared.
@@ -65,6 +67,49 @@ export function recordedDays(window: DayWindow, coverages: Coverage[]): { days: 
     last = day;
   }
   return { days: all.length, recorded, first, last };
+}
+
+/** GA4's history can end before yesterday. Label its two displayed windows separately. */
+export function gaWindows(read: SearchAnalytics | undefined, end: string, days: number) {
+  const through = read?.ga4.status === "available" ? read.ga4.history?.coverage.endDate.slice(0, 10) : null;
+  return windowsEnding(through && through < end && /^\d{4}-\d{2}-\d{2}$/.test(through) &&
+    Number.isFinite(Date.parse(through)) && isoDay(new Date(through)) === through ? through : end, days);
+}
+
+/** A single covered daily row is required; duplicates are ambiguous even if their values agree. */
+function gaRows(history: SearchAnalytics["ga4"]["history"], dates: string[]) {
+  const byDate = new Map<string, AnalyticsDay | null>();
+  for (const row of history?.daily ?? []) {
+    const day = row.date.slice(0, 10);
+    if (!within(day, history?.coverage)) continue;
+    byDate.set(day, byDate.has(day) ? null : row);
+  }
+  return dates.map(day => byDate.get(day) ?? null);
+}
+
+export function gaSeries(history: SearchAnalytics["ga4"]["history"], dates: string[], pick: (row: AnalyticsDay) => number) {
+  return gaRows(history, dates).map(row => {
+    const value = row ? pick(row) : NaN;
+    return Number.isFinite(value) && value >= 0 ? value : null;
+  });
+}
+
+/** Keep source coverage separate from evidence that actually exists for the requested dates. */
+export function trafficEvidence(read: SearchAnalytics, window: DayWindow, gaWindow = window) {
+  const { gsc, ga4 } = read;
+  const search = recordedDays(window, [gsc.coverage]);
+  const totals = gsc.totals;
+  const measured = totals && search.days > 0 && search.recorded === search.days &&
+    Number.isFinite(totals.clicks) && totals.clicks >= 0 && Number.isFinite(totals.impressions) && totals.impressions >= 0 &&
+    (gsc.status === "available" || (gsc.connection?.status === "connected" && totals.clicks === 0 && totals.impressions === 0));
+  const history = ga4.status === "available" ? ga4.history : null;
+  const dates = daysOf(gaWindow);
+  const daily = gaRows(history, dates).filter((row): row is AnalyticsDay =>
+    row !== null && Number.isFinite(row.sessions) && row.sessions >= 0);
+  return {
+    search, totals: measured ? totals : null, daily,
+    coverage: { days: dates.length, recorded: daily.length, first: daily[0]?.date ?? null, last: daily.at(-1)?.date ?? null },
+  };
 }
 
 /**

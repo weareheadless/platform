@@ -1,8 +1,13 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
+import { daysOf } from "@/lib/analytics-windows";
 import type { OpportunityRow, SearchAnalytics } from "@/lib/crawlseo";
 import { briefingText, evidenceLine, readBriefing, seoBrief, trafficBrief } from "@/lib/turn-briefing";
 import { seedTenant, testDatabase } from "./fixtures/fake-d1";
+
+vi.mock("@/lib/crawlseo", () => ({
+  listOpportunities: async () => { throw new Error("unavailable"); },
+}));
 
 /**
  * What the assistant knows about the business before it answers.
@@ -44,6 +49,7 @@ const technical = row({
 });
 const guess = row({ id: "c", title: "A hunch", evidenceClass: "hypothesis", score: null, decisionReady: false });
 
+const window = { start: "2026-11-12", end: "2026-12-09" };
 const analytics: SearchAnalytics = {
   schemaVersion: "1",
   projectId: "p",
@@ -59,7 +65,11 @@ const analytics: SearchAnalytics = {
       previous_week: { sessions: 368 } as never,
       top_pages: [{ path: "/riviera-maya-real-estate", views: 910 }],
     },
-    history: { coverage: { startDate: "2026-11-12", endDate: "2026-12-09", days: 28 } },
+    history: {
+      coverage: { startDate: "2026-11-12", endDate: "2026-12-09", days: 28 },
+      daily: daysOf(window).map((date) => ({ date, sessions: 15 })),
+      pages: [{ path: "/riviera-maya-real-estate", views: 1010, sessions: 420 }],
+    },
     connection: { status: "ok", lastSuccessfulAt: null, errorCode: null },
     latestSync: { status: "ok", observedAt: null, errorCode: null },
   },
@@ -67,7 +77,7 @@ const analytics: SearchAnalytics = {
     status: "available",
     propertyId: "w",
     observedAt: null,
-    coverage: null,
+    coverage: { startDate: "2026-11-12", endDate: "2026-12-09" },
     totals: { clicks: 61, impressions: 4210, position: 6.4 },
     queries: [{ query: "riviera maya real estate", clicks: 61, impressions: 4210, ctr: 0.014, position: 6.4 }],
     pages: [],
@@ -85,18 +95,25 @@ describe("the business briefing", () => {
     expect(brief.open).toBe(15);
   });
 
-  it("reduces the analytics window to sessions, the week before, and the two strongest pages", () => {
-    const brief = trafficBrief(analytics)!;
-    expect(brief.sessions).toBe(412);
-    expect(brief.sessionsDelta).toBe(12);
+  it("uses daily sessions and window rankings, not the weekly snapshot", () => {
+    const brief = trafficBrief(analytics, window)!;
+    expect(brief.sessions).toBe(420);
     expect(brief.clicks).toBe(61);
-    expect(brief.topPage).toEqual({ path: "/riviera-maya-real-estate", views: 910 });
+    expect(brief.topPage).toEqual({ path: "/riviera-maya-real-estate", views: 1010 });
     expect(brief.topQuery).toEqual({ query: "riviera maya real estate", clicks: 61 });
     expect(brief.windowDays).toBe(28);
   });
 
+  it("excludes days and page rankings from a wider GA4 snapshot", () => {
+    const history = analytics.ga4.history!;
+    const wider = { ...history, coverage: { ...history.coverage, startDate: "2026-11-11", days: 29 },
+      daily: [{ ...history.daily![0]!, date: "2026-11-11", sessions: 999 }, ...history.daily!] };
+    expect(trafficBrief({ ...analytics, ga4: { ...analytics.ga4, history: wider } }, window))
+      .toMatchObject({ sessions: 420, topPage: null });
+  });
+
   it("says a number it did not read, instead of a zero", () => {
-    const brief = trafficBrief({ ...analytics, ga4: { ...analytics.ga4, status: "missing" } } as SearchAnalytics);
+    const brief = trafficBrief({ ...analytics, ga4: { ...analytics.ga4, status: "missing" } }, window);
     expect(brief).toBeNull();
     const text = briefingText({ seo: null, traffic: null, social: null, missing: ["seo", "traffic"] });
     expect(text).toContain("could not be read just now");
@@ -107,21 +124,21 @@ describe("the business briefing", () => {
   it("writes the block the turn reads", () => {
     const text = briefingText({
       seo: seoBrief([technical, measured], { byStatus: { open: 15 } }),
-      traffic: trafficBrief(analytics),
+      traffic: trafficBrief(analytics, window),
       social: [{ subject: "New listing in Aldea Zama", kind: "social", at: new Date().toISOString() }],
       missing: [],
     });
     expect(text).toContain("THE REST OF THE BUSINESS AS THIS TURN STARTS");
     expect(text).toContain("1) Now — Riviera Maya — thin page");
-    expect(text).toContain("412 sessions, up 12% on the week before");
-    expect(text).toContain("busiest page /riviera-maya-real-estate (910 views)");
+    expect(text).toContain("Traffic, last 28 days: 420 sessions");
+    expect(text).not.toContain("week before");
+    expect(text).toContain("busiest page /riviera-maya-real-estate (1,010 views)");
     expect(text).toContain('a social post — "New listing in Aldea Zama" just now');
     expect(text).toContain("do not invent a figure");
   });
 
   it("says a read it could not make, and an account with nothing connected", async () => {
-    /* The fixture tenant has a search project mapped but no reachable CrawlSEO in a test, which is
-       the "could not be read" case — the one that must never turn into a zero. */
+    /* A mapped project with an unreadable board must not be shown as zero. */
     const { database, sqlite } = testDatabase();
     seedTenant(sqlite, "tenant-a");
     const unreadable = await readBriefing(database, "tenant-a");

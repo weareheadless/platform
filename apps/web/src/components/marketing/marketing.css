@@ -19,8 +19,10 @@
   --mk-serif: var(--serif, Georgia, serif);
   --mk-mono: var(--mono, ui-monospace, monospace);
   color: var(--mk-ink);
-  max-width: 1100px;
   min-width: 0;
+}
+.owner-workspace .page:has(> .mk-workspace) {
+  max-width: none;
 }
 .mk *,
 .mk *::before,
@@ -224,18 +226,50 @@
 }
 .mk-first {
   display: grid;
-  gap: 10px;
+  gap: 16px;
+  align-items: start;
   margin-bottom: 14px;
 }
-.mk-first .mk-card {
-  margin: 0;
+.mk-lane {
+  min-width: 0;
+  padding: 14px 16px;
+  border-top: 2px solid var(--mk-line);
+  background: var(--mk-panel);
+  border-radius: 0 0 12px 12px;
 }
-@media (min-width: 900px) {
+.mk-lane-input {
+  border-top-color: var(--mk-warm);
+}
+.mk-lane-title {
+  font: 600 19px/1.25 var(--sans, system-ui);
+  margin: 0 0 12px;
+}
+.mk-lane-subtitle {
+  margin-top: 16px;
+}
+.mk-lane-record {
+  margin: 12px 0;
+}
+.mk-lane .mk-card-info {
+  padding: 12px 0 0;
+  border: 0;
+  border-top: 1px solid var(--mk-line);
+  border-radius: 0;
+}
+.mk-jumps {
+  display: none;
+}
+@media (min-width: 761px) and (max-width: 1059px) {
   .mk-first {
-    grid-template-columns: 1.4fr 1fr;
+    grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
   }
-  .mk-first .mk-card-decision {
+  .mk-lane-input {
     grid-row: span 2;
+  }
+}
+@media (min-width: 1060px) {
+  .mk-first {
+    grid-template-columns: minmax(0, 1.35fr) repeat(2, minmax(0, 1fr));
   }
 }
 .mk-grid {
@@ -672,6 +706,15 @@
   .mk-first {
     gap: 8px;
   }
+  .mk-jumps {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 14px;
+    margin-bottom: 12px;
+  }
+  .mk-jumps .mk-link {
+    margin: 0;
+  }
   .mk-h2 {
     font-size: 18px;
   }
@@ -729,32 +772,51 @@
 .mk-site {
   display: flex;
   flex-wrap: wrap;
-  align-items: baseline;
+  align-items: center;
   justify-content: space-between;
   gap: 8px 16px;
   margin-bottom: 10px;
 }
 .mk-site h1 {
   font-family: var(--mk-serif);
-  font-size: 22px;
+  font-size: clamp(25px, 4vw, 36px);
   margin: 0;
 }
-.mk-switch summary {
-  cursor: pointer;
+.mk-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+}
+.mk-site .mk-cta {
+  margin: 0;
+}
+.mk-question {
+  border-top: 1px solid var(--mk-line);
+  padding: 10px 0;
+}
+.mk-question .mk-question-text {
+  font-weight: 650;
+}
+.mk-question-context {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+.mk-question-context li + li {
+  margin-top: 8px;
+}
+.mk-question-context a {
   color: var(--mk-accent);
+}
+.mk-question .mk-cta {
+  padding-inline: 12px;
   font-size: 14px;
 }
-.mk-switch nav {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  margin-top: 6px;
-}
-.mk-switch a {
-  color: var(--mk-ink);
-}
-.mk-switch a[aria-current="page"] {
-  color: var(--mk-accent);
+@media (max-width: 760px) {
+  .mk-site .mk-actions > a {
+    order: 1;
+  }
 }
 .mk-sources {
   list-style: none;
@@ -811,9 +873,6 @@
 }
 .mk-observation {
   font-size: 16px;
-}
-.mk-inbox {
-  margin: 12px 0;
 }
 .mk-research {
   border-top: 1px solid var(--mk-line);

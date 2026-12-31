@@ -29,12 +29,24 @@ export const GATEWAY_PREFIX: Record<string, string> = {
   OPEN_DESIGN: "custom-open-design",
   OPENCODE: "custom-opencode-go",
   COMMANDCODE: "custom-commandcode",
+  OPENKODO: "custom-openkodo",
   OPENROUTER: "openrouter",
 };
 
 // Two of the gateways sit behind Cloudflare and refuse non-browser agents with 1010.
 const USER_AGENT = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
 const GATEWAY_REQUEST_TIMEOUT_MS = "1800000";
+// Even five slow accounts must leave time for evidence, authority and writeback in the 15-minute lease.
+const SPECIALIST_TIMEOUT_MS = 120_000;
+
+function reserveEligible(provider: string, status: number | undefined, reason: string) {
+  if (provider !== "OPENCODE" && provider !== "COMMANDCODE") return false;
+  if (status !== undefined && ![400, 402, 429].includes(status)) return false;
+  const text = reason.toLowerCase().replace(/[_-]+/g, " ");
+  if (/in flight budget exhausted|in flight requests settle/.test(text)) return false;
+  return status === 402 ||
+    /\b(insufficient (credits?|balance|quota|funds)|out of credits?|no credits? (left|remaining)|credit balance exhausted|balance is empty|credits? exhausted|exceeded your current quota|opencode go usage limit reached)\b/.test(text);
+}
 
 const EXHAUSTED_HINTS = [
   "insufficient balance", "insufficient_quota", "balance is empty", "out of credits", "quota", "free usage limit",
@@ -170,15 +182,24 @@ export function assembleSse(chunks: string | Iterable<string>): { message: Recor
  * A chat session over the chain. It stays on the account that last answered, so a tool
  * loop doesn't retry a dead account on every round.
  */
-export async function llmSession() {
+export async function llmSession(mode?: "specialist") {
   const rawUrl = (await setting("AI_GATEWAY_URL"))?.trim() ?? "";
   const gatewayUrl = rawUrl.replace(/\/+$/, "");
   const gatewayToken = (await secretSetting("AI_GATEWAY_TOKEN"))?.trim() ?? "";
   const gateway = Boolean(gatewayUrl && gatewayToken);
   const available: (Provider & { key: string })[] = [];
   if (gateway) {
-    for (const provider of PROVIDERS) available.push({ ...provider, key: "" });
+    for (const provider of PROVIDERS) {
+      if (mode === "specialist" && provider.name === "OPENROUTER") {
+        available.push({ name: "OPENKODO", model: "gpt-6.2-sol", baseUrl: "", key: "" });
+      }
+      const model = mode === "specialist"
+        ? (provider.name === "OPENROUTER" ? "openai/gpt-6.2-sol" : "gpt-6.2-sol")
+        : provider.model;
+      available.push({ ...provider, model, key: "" });
+    }
   } else {
+    if (mode === "specialist") throw new LlmUnavailable("Specialists require AI Gateway");
     for (const provider of PROVIDERS) {
       const key = (await setting(provider.name))?.trim();
       if (key) available.push({ ...provider, key });
@@ -189,9 +210,12 @@ export async function llmSession() {
 
   return async function complete<M>(body: Record<string, unknown>): Promise<Completion<M>> {
     const reasons: string[] = [];
-    for (let index = start; index < available.length; index += 1) {
+    let reserve = false;
+    for (let index = mode === "specialist" ? 0 : start; index < available.length; index += 1) {
       const provider = available[index]!;
+      if (provider.name === "OPENKODO" && !reserve) continue;
       let response: Response;
+      let text: string;
       try {
         const headers: Record<string, string> = {
           "content-type": "application/json",
@@ -208,7 +232,7 @@ export async function llmSession() {
         if (gateway) {
           headers["cf-aig-authorization"] = `Bearer ${gatewayToken}`;
           headers["cf-aig-collect-log"] = "false";
-          headers["cf-aig-request-timeout"] = GATEWAY_REQUEST_TIMEOUT_MS;
+          headers["cf-aig-request-timeout"] = mode ? String(SPECIALIST_TIMEOUT_MS) : GATEWAY_REQUEST_TIMEOUT_MS;
           url = `${gatewayUrl}/compat/chat/completions`;
         } else {
           headers.authorization = `Bearer ${provider.key}`;
@@ -217,14 +241,20 @@ export async function llmSession() {
         response = await fetch(url, {
           method: "POST",
           headers,
+          ...(mode && { signal: AbortSignal.timeout(SPECIALIST_TIMEOUT_MS) }),
           body: JSON.stringify(requestBody(provider, body, gateway)),
         });
+        text = await response.text();
       } catch (error) {
-        reasons.push(`${provider.name}: ${String(error)}`);
+        reasons.push(`${provider.name}: ${mode ? "transport failure" : String(error)}`);
         continue;
       }
-      const text = await response.text();
       if (!response.ok) {
+        if (mode === "specialist") {
+          reserve ||= reserveEligible(provider.name, response.status, text);
+          reasons.push(`${provider.name}: ${response.status}`);
+          continue;
+        }
         if (isExhausted(response.status, text)) {
           reasons.push(`${provider.name}: ${response.status} ${text.slice(0, 160)}`);
           continue;
@@ -239,7 +269,8 @@ export async function llmSession() {
           choice = { message: assembled.message as M, finish_reason: assembled.finishReason };
           usage = assembled.usage;
         } catch (error) {
-          reasons.push(`${provider.name}: ${String(error)}`);
+          if (mode) reserve ||= reserveEligible(provider.name, undefined, String(error));
+          reasons.push(`${provider.name}: ${mode ? "invalid response" : String(error)}`);
           continue;
         }
       } else {
@@ -257,7 +288,13 @@ export async function llmSession() {
         choice = parsed.choices[0];
         usage = parsed.usage ?? null;
       }
-      if (reasons.length) console.warn("[llm] fell through:", reasons.join(" | "));
+      const reply = choice.message as { content?: unknown; tool_calls?: unknown; refusal?: unknown };
+      if (mode === "specialist" && (choice.finish_reason !== "stop" || reply?.refusal || reply?.tool_calls ||
+          typeof reply?.content !== "string" || !reply.content.trim())) {
+        reasons.push(`${provider.name}: incomplete answer`);
+        continue;
+      }
+      if (reasons.length && !mode) console.warn("[llm] fell through:", reasons.join(" | "));
       start = index;
       const shape = choice.message as { content?: string | null; tool_calls?: unknown[] };
       if (!shape.content && !shape.tool_calls?.length) console.warn(`[llm] empty answer from ${provider.name}: finish=${choice.finish_reason ?? "?"}`);

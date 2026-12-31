@@ -10,54 +10,25 @@ import {
   daysOf,
   recordedDays,
   sumRecorded,
-  windowsEnding,
+  gaSeries,
+  gaWindows,
   windowsForRange,
   type Change,
-  type Coverage,
   type DayWindow,
   type Measured,
 } from "@/lib/analytics-windows";
 import { db } from "@/lib/db";
-import { readAnalytics, CrawlSeoHttpError, type AnalyticsDay, type SearchAnalytics, type SearchRow } from "@/lib/crawlseo";
+import { CrawlSeoHttpError, type AnalyticsDay, type SearchAnalytics, type SearchRow } from "@/lib/crawlseo";
+import { resolveDashboardSiteSelection } from "@/lib/dashboard-site-selection";
+import { marketingViewHref } from "@/lib/marketing-projection";
 import { pagePath } from "@/lib/plain";
-import { readCrawlseoRefs } from "@/lib/crawlseo-refs";
+import { scopedAnalytics, ScopedAnalyticsError } from "@/lib/scoped-analytics";
 
 const RANGES = [
   { days: 7, label: "7 days" },
   { days: 28, label: "28 days" },
   { days: 90, label: "90 days" },
 ] as const;
-
-type Totals = { clicks: number; impressions: number; position: number | null };
-
-function aggregate(rows: SearchRow[]): Totals {
-  let clicks = 0;
-  let impressions = 0;
-  let weighted = 0;
-  let weight = 0;
-  for (const row of rows) {
-    clicks += Number.isFinite(row.clicks) ? row.clicks : 0;
-    impressions += Number.isFinite(row.impressions) ? row.impressions : 0;
-    if (typeof row.position === "number" && Number.isFinite(row.position) && row.impressions > 0) {
-      weighted += row.position * row.impressions;
-      weight += row.impressions;
-    }
-  }
-  return { clicks, impressions, position: weight ? weighted / weight : null };
-}
-
-/**
- * The window's own total, never the sum of a bounded list.
- *
- * A read older than the rollup carries only ranked rows, and those are the top of the window:
- * adding them up undercounts (a real site with 216 clicks in 28 days showed 32). The sum of rows
- * is kept only as that older read's answer; it is marked inexact, so no change is computed from it
- * and the footer says which one was used.
- */
-function totalsOf(section: SearchAnalytics["gsc"]): Totals & { exact: boolean } {
-  if (section.totals) return { ...section.totals, exact: true };
-  return { ...aggregate(section.pages.length ? section.pages : section.queries), exact: false };
-}
 
 function groupBy(rows: SearchRow[], key: "query" | "url") {
   const map = new Map<string, { clicks: number; impressions: number; weighted: number; weight: number }>();
@@ -201,6 +172,19 @@ function Frame({ children }: { children: ReactNode }) {
   );
 }
 
+function RangeLinks({ base, siteId, days }: { base: string; siteId: string; days: number }) {
+  return (
+    <span className="ws-segmented" role="group" aria-label="Reporting window">
+      {RANGES.map((range) => (
+        <Link key={range.days} href={`${base}/analytics?${new URLSearchParams({ days: String(range.days), siteId })}`}
+          aria-current={range.days === days ? "page" : undefined}>
+          {range.label}
+        </Link>
+      ))}
+    </span>
+  );
+}
+
 function Missing({ title, children }: { title: string; children: ReactNode }) {
   return (
     <Frame>
@@ -214,9 +198,9 @@ function Missing({ title, children }: { title: string; children: ReactNode }) {
   );
 }
 
-function measuredOf(values: (number | null)[], exact: boolean, total?: number | null): Measured {
+function measuredOf(values: (number | null)[]): Measured {
   const recorded = values.filter((value) => value !== null).length;
-  return { total: total === undefined ? sumRecorded(values) : total, recorded, days: values.length, exact };
+  return { total: sumRecorded(values), recorded, days: values.length, exact: true };
 }
 
 function ratio(top: Measured, bottom: Measured, exact: boolean): Measured {
@@ -233,13 +217,13 @@ export default async function AnalyticsPage({
   searchParams,
 }: {
   params: Promise<{ customerId: string }>;
-  searchParams: Promise<{ days?: string }>;
+  searchParams: Promise<{ days?: string | string[]; siteId?: string | string[] }>;
 }) {
   const { customerId } = await params;
   await requireAccess(customerId);
   const query = await searchParams;
   const days = RANGES.some((range) => String(range.days) === query.days) ? Number(query.days) : 28;
-  const base = `/c/${customerId}`;
+  const base = `/c/${encodeURIComponent(customerId)}`;
 
   if (customerId === "all") {
     return (
@@ -250,78 +234,88 @@ export default async function AnalyticsPage({
   }
 
   const database = await db();
-  const [refs, customer] = await Promise.all([
-    readCrawlseoRefs(database, customerId),
-    database.prepare("SELECT domain FROM customers WHERE id = ?1").bind(customerId).first<{ domain: string | null }>(),
-  ]);
-  const projectId = refs.project ?? undefined;
-  const domain = customer?.domain?.replace(/^https?:\/\//, "").replace(/^www\./, "").replace(/\/$/, "");
-
-  if (!projectId) {
+  const { results: sites } = await database.prepare(
+    "SELECT id, domain, url FROM sites WHERE customer_id = ? AND status = 'ready' ORDER BY created_at, id",
+  ).bind(customerId).all<{ id: string; domain: string | null; url: string }>();
+  const selection = resolveDashboardSiteSelection(sites.map((site) => site.id), query.siteId);
+  const selected = selection.ok ? sites.find((site) => site.id === selection.siteId) : undefined;
+  if (!selected) {
     return (
-      <Missing title="Search data is not connected">
-        <p className="ws-muted">This account has no CrawlSEO project yet, so there are no measurements to read. Recommendations and Analytics both start from that connection.</p>
-        <div className="ws-actions"><Link className="ws-ghost" href={`${base}/settings#connections`}>Open connections →</Link></div>
+      <Missing title="Choose a website">
+        <p className="ws-muted">{sites.length
+          ? "Choose one website in the business selector to see its measurements."
+          : "There is no ready website for this business yet."}</p>
       </Missing>
     );
   }
+  const siteBase = `${base}/site/${encodeURIComponent(selected.id)}`;
+  const settings = `${siteBase}/settings`;
+  const recommendations = marketingViewHref(customerId, selected.id, "opportunities");
+  const research = marketingViewHref(customerId, selected.id, "investigations", { role: "market" });
+  const domain = (selected.domain || selected.url).replace(/^https?:\/\//, "").replace(/^www\./, "").replace(/\/$/, "");
+  const rangeLinks = <RangeLinks base={base} siteId={selected.id} days={days} />;
 
   const { current: window, previous: before } = windowsForRange(days);
   let current: SearchAnalytics;
   let previous: SearchAnalytics | null = null;
   try {
-    [current, previous] = await Promise.all([
-      readAnalytics(projectId, { startDate: window.start, endDate: window.end }),
-      // A comparison that cannot be read is no comparison: it never becomes a zero baseline.
-      readAnalytics(projectId, { startDate: before.start, endDate: before.end }).catch(() => null),
-    ]);
+    [current, previous] = await scopedAnalytics(database, customerId, selected.id, window, before);
   } catch (error) {
-    // A refusal is a state of the connection, not a bad moment at the other end: no reload
-    // advice, and nothing drawn in its place.
+    const scopeError = error instanceof ScopedAnalyticsError ? error.reason : null;
     const refused = error instanceof CrawlSeoHttpError && error.refused;
     return (
-      <Missing title={refused ? "Search measurements are not connected for this site yet" : "Measurements could not be read"}>
+      <Missing title={scopeError === "unmapped" ? "Search data is not connected" : "Measurements could not be read"}>
+        <p className="ws-muted">{domain}</p>
+        {rangeLinks}
         <p className="ws-muted">
-          {refused
-            ? "CrawlSEO holds this site's project but nothing is measuring it, so there is no search or site history to read. Nothing has been replaced with a zero or an estimate."
-            : "CrawlSEO did not answer just now. Nothing has been replaced with a zero or an estimate. Reload to try again."}
+          {scopeError === "unmapped" ? "This website has no verified CrawlSEO connection yet."
+            : scopeError === "scope" || refused ? "CrawlSEO did not provide measurements that could be verified for this website and reporting window."
+            : "CrawlSEO did not answer just now. Reload to try again."}{" "}
+          Nothing has been replaced with a zero or an estimate.
         </p>
-        <div className="ws-actions"><Link className="ws-ghost" href={`${base}/settings#connections`}>Connection details →</Link></div>
+        <div className="ws-actions"><Link className="ws-ghost" href={settings}>Connection details →</Link></div>
       </Missing>
     );
   }
   const unreadComparison = previous ? undefined : "The comparison period could not be read. No comparison made.";
 
   /* Search Console: the selected window, day by day, recorded where the source reports coverage. */
-  const gscCoverages: Coverage[] = [current.gsc.coverage, previous?.gsc.coverage];
-  const gscAvailable = current.gsc.status === "available";
+  // CrawlSEO can report no rows even for recorded days with no activity. Only use its zero
+  // totals when there is a connected source and the completed sync reports coverage.
+  const gscMeasured = (section: SearchAnalytics["gsc"]) =>
+    section.status === "available" || (section.connection.status === "connected" && Boolean(section.totals));
+  const gscAvailable = gscMeasured(current.gsc);
+  const gscPreviousAvailable = Boolean(previous && gscMeasured(previous.gsc));
+  const searchCoverage = gscAvailable ? current.gsc.coverage : null;
+  const searchBeforeCoverage = gscPreviousAvailable ? previous?.gsc.coverage : null;
   const gscRows = current.gsc.pages.length ? current.gsc.pages : current.gsc.queries;
   /* Only the daily rollup gives a day's total; ranked rows are the top of the window, so an older read draws no line. */
-  const hasDaily = Boolean(current.gsc.daily?.length);
-  const searchSeries = (section: SearchAnalytics["gsc"], span: DayWindow, key: "clicks" | "impressions") =>
-    dailySeries(span, section.daily ?? [], (row) => row[key], gscCoverages);
+  const hasDaily = Array.isArray(current.gsc.daily);
+  const searchSeries = (key: "clicks" | "impressions") =>
+    dailySeries(window, current.gsc.daily ?? [], (row) => row[key], [searchCoverage]);
   const dates = daysOf(window);
   const noDays = dates.map(() => null);
-  const search = totalsOf(current.gsc);
-  const searchBefore = previous ? totalsOf(previous.gsc) : null;
-  const clickValues = gscAvailable && hasDaily ? searchSeries(current.gsc, window, "clicks") : noDays;
-  const impressionValues = gscAvailable && hasDaily ? searchSeries(current.gsc, window, "impressions") : noDays;
-  const searchCover = recordedDays(window, gscAvailable ? gscCoverages : []);
-  const searchBeforeCover = recordedDays(before, previous && previous.gsc.status === "available" ? gscCoverages : []);
+  const search = current.gsc.totals;
+  const searchBefore = previous?.gsc.totals;
+  const clickValues = hasDaily ? searchSeries("clicks") : noDays;
+  const impressionValues = hasDaily ? searchSeries("impressions") : noDays;
+  const searchCover = recordedDays(window, [searchCoverage]);
+  const searchBeforeCover = recordedDays(before, [searchBeforeCoverage]);
+  const hasSearchMeasurements = current.gsc.status === "available" || searchCover.recorded > 0;
   const covered = (cover: { recorded: number; days: number }, total: number | null, exact: boolean): Measured => ({
     total: cover.recorded ? total : null,
     recorded: cover.recorded,
     days: cover.days,
     exact,
   });
-  const clicks = covered(searchCover, search.clicks, search.exact);
-  const impressions = covered(searchCover, search.impressions, search.exact);
-  const clicksBefore = searchBefore ? covered(searchBeforeCover, searchBefore.clicks, searchBefore.exact) : null;
-  const impressionsBefore = searchBefore ? covered(searchBeforeCover, searchBefore.impressions, searchBefore.exact) : null;
-  const ctr = ratio(clicks, impressions, search.exact);
+  const clicks = covered(searchCover, search?.clicks ?? null, Boolean(search));
+  const impressions = covered(searchCover, search?.impressions ?? null, Boolean(search));
+  const clicksBefore = previous ? covered(searchBeforeCover, searchBefore?.clicks ?? null, Boolean(searchBefore)) : null;
+  const impressionsBefore = previous ? covered(searchBeforeCover, searchBefore?.impressions ?? null, Boolean(searchBefore)) : null;
+  const ctr = ratio(clicks, impressions, clicks.exact);
   const ctrBefore = clicksBefore && impressionsBefore ? ratio(clicksBefore, impressionsBefore, clicksBefore.exact) : null;
-  const position = covered(searchCover, search.position, search.exact);
-  const positionBefore = searchBefore ? covered(searchBeforeCover, searchBefore.position, searchBefore.exact) : null;
+  const position = covered(searchCover, search?.position ?? null, Boolean(search));
+  const positionBefore = previous ? covered(searchBeforeCover, searchBefore?.position ?? null, Boolean(searchBefore)) : null;
   const compared = formatRange(before);
 
   const queries = groupBy(current.gsc.queries, "query");
@@ -332,44 +326,40 @@ export default async function AnalyticsPage({
   const countries = current.gsc.countries?.length
     ? current.gsc.countries.map((row) => ({ label: row.country.replace(/^\(not set\)$/i, "Not set") || "Not set", value: row.clicks }))
     : groupDimension(current.gsc.queries, "country");
-  const queryTerms = current.gsc.terms?.queries;
-  const pageTerms = current.gsc.terms?.pages;
+  const queryTerms = hasSearchMeasurements ? current.gsc.terms?.queries : undefined;
+  const pageTerms = hasSearchMeasurements ? current.gsc.terms?.pages : undefined;
 
   /*
    * Google Analytics: the saved history ends on its own day. The window ends there rather than
    * draw days nobody measured, and the comparison is the equally long window just before it, so
-   * the two always line up. Both reads' days are pooled: the shifted window may begin in the
-   * earlier read.
+   * the two always line up. Each period uses only its own read's saved daily rows and coverage.
    */
-  const history = current.ga4.history;
-  const gaCoverages: Coverage[] = [history?.coverage, previous?.ga4.history?.coverage];
-  const gaPool: AnalyticsDay[] = [...(history?.daily ?? [])];
-  const seen = new Set(gaPool.map((row) => row.date.slice(0, 10)));
-  for (const row of previous?.ga4.history?.daily ?? []) if (!seen.has(row.date.slice(0, 10))) gaPool.push(row);
-  const gaHasHistory = Boolean(history?.daily?.length);
-  const gaCoverageEnd = history?.coverage.endDate?.slice(0, 10);
-  const gaEnd = gaCoverageEnd && gaCoverageEnd < window.end ? gaCoverageEnd : window.end;
-  const { current: gaWindow, previous: gaBefore } = gaEnd === window.end ? { current: window, previous: before } : windowsEnding(gaEnd, days);
+  const history = current.ga4.status === "available" ? current.ga4.history : null;
+  const previousHistory = previous?.ga4.status === "available" ? previous.ga4.history : null;
+  const { current: gaWindow, previous: gaBefore } = gaWindows(current, window.end, days);
+  const gaEnd = gaWindow.end;
   const gaDates = daysOf(gaWindow);
-  const gaSeries = (span: DayWindow, pick: (row: AnalyticsDay) => number) =>
-    gaHasHistory ? dailySeries(span, gaPool, pick, gaCoverages) : daysOf(span).map(() => null);
-  const sessionValues = gaSeries(gaWindow, (row) => row.sessions);
-  const viewValues = gaSeries(gaWindow, (row) => row.screenPageViews);
-  const userValues = gaSeries(gaWindow, (row) => row.activeUsers);
-  const weekly = current.ga4.data?.current_week;
+  const gaBeforeDates = daysOf(gaBefore);
+  const sessionValues = gaSeries(history, gaDates, (row) => row.sessions);
+  const viewValues = gaSeries(history, gaDates, (row) => row.screenPageViews);
+  const userValues = gaSeries(history, gaDates, (row) => row.activeUsers);
+  const weekly = current.ga4.status === "available" ? current.ga4.data?.current_week : undefined;
   /* Without daily history there is only the source's latest week; it is shown as that week, and no change is computed from it. */
-  const weeklyOnly = !gaHasHistory && Boolean(weekly);
+  const weeklyOnly = !Array.isArray(history?.daily) && Boolean(weekly);
   const weeklyReason = "Only the latest measured week was read, not this window. No comparison made.";
   const gaMeasure = (values: (number | null)[], weeklyValue: number | undefined): Measured =>
-    weeklyOnly ? { total: weeklyValue ?? null, recorded: 0, days: values.length, exact: false } : measuredOf(values, true);
+    weeklyOnly ? { total: weeklyValue ?? null, recorded: 0, days: values.length, exact: false } : measuredOf(values);
   const sessions = gaMeasure(sessionValues, weekly?.sessions);
   const users = gaMeasure(userValues, weekly?.activeUsers);
   const views = gaMeasure(viewValues, weekly?.screenPageViews);
-  const gaPrev = (pick: (row: AnalyticsDay) => number) => (gaHasHistory ? measuredOf(gaSeries(gaBefore, pick), true) : null);
+  const gaPrev = (pick: (row: AnalyticsDay) => number) =>
+    previous ? measuredOf(gaSeries(previousHistory, gaBeforeDates, pick)) : null;
+  const sessionsBefore = gaPrev((row) => row.sessions);
   const gaChange = (now: Measured, then: Measured | null) =>
     weeklyOnly ? { value: null, reason: weeklyReason } : compare(now, then, unreadComparison);
   const gaCompared = formatRange(gaBefore);
-  const gaBeforeCover = recordedDays(gaBefore, gaHasHistory ? gaCoverages : []);
+  const gaComparisonNote = weeklyOnly ? "Not compared" : sessionsBefore
+    ? `${sessionsBefore.recorded}/${sessionsBefore.days}` : "Not read";
 
   const channels = (history?.channels ?? []).map((row) => ({ label: row.channel, value: row.sessions, detail: `${formatNumber(row.users)} users` }));
   const gaDevices = (history?.devices ?? []).map((row) => ({ label: row.device, value: row.sessions, detail: `${formatNumber(row.users)} users` }));
@@ -378,8 +368,6 @@ export default async function AnalyticsPage({
   const gaPages = (history?.pages ?? []).map((row) => ({ label: prettyPath(row.path), value: row.views, detail: `${formatNumber(row.sessions)} sessions` }));
   const historyWindow = history?.coverage ? `${formatDay(history.coverage.startDate)} – ${formatDay(history.coverage.endDate)}` : "window not reported";
 
-  const gscConnected = current.gsc.connection.status === "connected" || gscAvailable;
-  const gaConnected = current.ga4.connection.status === "connected" || current.ga4.status === "available";
   const gscNote = connectionNote(current.gsc, "Search Console");
   const gaNote = connectionNote(current.ga4, "Google Analytics");
   const observed = current.gsc.observedAt ?? current.ga4.observedAt;
@@ -397,17 +385,15 @@ export default async function AnalyticsPage({
       selected: `${formatRange(window)}`,
       selectedCover: searchCover,
       comparison: compared,
-      comparisonCover: searchBeforeCover,
-      comparisonRead: Boolean(previous),
+      comparisonRecorded: previous ? `${searchBeforeCover.recorded}/${searchBeforeCover.days}` : "Not read",
     },
     {
       name: "Google Analytics",
       section: current.ga4,
       selected: `${formatRange(gaWindow)}`,
-      selectedCover: weeklyOnly ? { recorded: 0, days: gaDates.length } : { recorded: sessions.recorded, days: sessions.days },
+      selectedCover: sessions,
       comparison: gaCompared,
-      comparisonCover: gaBeforeCover,
-      comparisonRead: Boolean(previous) || gaBeforeCover.recorded > 0,
+      comparisonRecorded: gaComparisonNote,
     },
   ];
 
@@ -418,13 +404,7 @@ export default async function AnalyticsPage({
           <p className="ws-eyebrow">Analytics · {formatRange(window)}{domain ? ` · ${domain}` : ""}{observed ? ` · measured ${formatDay(observed)}` : ""}</p>
           <h1 id="ws-analytics-title" className="ws-title">{headline}</h1>
         </div>
-        <span className="ws-segmented" role="group" aria-label="Reporting window">
-          {RANGES.map((range) => (
-            <Link key={range.days} href={`${base}/analytics?days=${range.days}`} aria-current={range.days === days ? "page" : undefined}>
-              {range.label}
-            </Link>
-          ))}
-        </span>
+        {rangeLinks}
       </div>
 
       <a className="ws-coverage-strip" href="#coverage">
@@ -436,7 +416,7 @@ export default async function AnalyticsPage({
         <span className="ws-strip-row ws-strip-compare">
           <span className="ws-strip-label">Compared with · {compared}</span>
           <span>Search Console {previous ? `${searchBeforeCover.recorded} of ${searchBeforeCover.days} days recorded` : "not read"}</span>
-          <span>Google Analytics {gaCompared} · {weeklyOnly ? "not compared" : `${gaBeforeCover.recorded} of ${gaBeforeCover.days} days recorded`}</span>
+          <span>Google Analytics {gaCompared} · {weeklyOnly ? "not compared" : sessionsBefore ? `${sessionsBefore.recorded} of ${sessionsBefore.days} days recorded` : "not read"}</span>
           <span className="ws-strip-link">Coverage details →</span>
         </span>
       </a>
@@ -446,16 +426,16 @@ export default async function AnalyticsPage({
         <Kpi label="Impressions" value={formatNumber(impressions.total)} measured={impressions} change={compare(impressions, impressionsBefore, unreadComparison)} compared={compared} source="Google Search" href="#queries" />
         <Kpi label="CTR" value={formatPct(ctr.total)} measured={ctr} change={compare(ctr, ctrBefore, unreadComparison)} compared={compared} source="Google Search" href="#queries" />
         <Kpi label="Average position" value={position.total === null ? "—" : position.total.toFixed(1)} measured={position} change={compare(position, positionBefore, unreadComparison)} compared={compared} source="Google Search" href="#queries" inverse />
-        <Kpi label="Sessions" value={formatNumber(sessions.total)} measured={sessions} change={gaChange(sessions, gaPrev((row) => row.sessions))} compared={gaCompared} source={weeklyOnly ? "On-site · latest week" : "On-site"} href="#onsite" />
-        <Kpi label="Users" value={formatNumber(users.total)} measured={users} change={gaChange(users, gaPrev((row) => row.activeUsers))} compared={gaCompared} source={weeklyOnly ? "On-site · latest week" : "On-site"} href="#onsite" />
+        <Kpi label="Sessions" value={formatNumber(sessions.total)} measured={sessions} change={gaChange(sessions, sessionsBefore)} compared={gaCompared} source={weeklyOnly ? "On-site · latest week" : "On-site"} href="#onsite" />
+        <Kpi label={weeklyOnly ? "Active users" : "Active user-days"} value={formatNumber(users.total)} measured={users} change={gaChange(users, gaPrev((row) => row.activeUsers))} compared={gaCompared} source={weeklyOnly ? "On-site · latest week" : "Daily users added together"} href="#onsite" />
         <Kpi label="Page views" value={formatNumber(views.total)} measured={views} change={gaChange(views, gaPrev((row) => row.screenPageViews))} compared={gaCompared} source={weeklyOnly ? "On-site · latest week" : "On-site"} href="#onsite" />
       </div>
 
-      {!gscConnected && gscNote ? (
-        <div className="ws-alert"><p>{gscNote} Search totals and query rows stay empty until it is connected.</p><Link href={`${base}/settings#connections`}>Connection details →</Link></div>
+      {gscNote ? (
+        <div className="ws-alert"><p>{gscNote}</p><Link href={settings}>Connection details →</Link></div>
       ) : null}
-      {!gaConnected && gaNote ? (
-        <div className="ws-alert"><p>{gaNote} On-site sessions and page views stay empty until it is connected.</p><Link href={`${base}/settings#connections`}>Connection details →</Link></div>
+      {gaNote ? (
+        <div className="ws-alert"><p>{gaNote}</p><Link href={settings}>Connection details →</Link></div>
       ) : null}
 
       <div className="ws-card">
@@ -463,9 +443,9 @@ export default async function AnalyticsPage({
         <h2 className="ws-h3">Did visits produce inquiries?</h2>
         <p className="ws-muted">These measurements show search interest and visits. They do not show that a page or a change caused an inquiry. Leads shows what the website&apos;s forms recorded, and for which days.</p>
         <div className="ws-actions">
-          <Link className="ws-ghost" href={`${base}/leads`}>Check lead coverage →</Link>
-          <Link className="ws-ghost" href={`${base}/seo`}>Recommendations →</Link>
-          <Link className="ws-ghost" href={`${base}/updates`}>Market research →</Link>
+          <Link className="ws-ghost" href={`${siteBase}/leads`}>Check lead coverage →</Link>
+          <Link className="ws-ghost" href={recommendations}>Recommendations →</Link>
+          <Link className="ws-ghost" href={research}>Market research →</Link>
         </div>
       </div>
 
@@ -474,14 +454,14 @@ export default async function AnalyticsPage({
           <h2 id="ws-search-title" className="ws-h2">Search performance</h2>
           <p className="ws-muted ws-small">
             Google Search Console ·{" "}
-            {queryTerms && pageTerms
+            {!hasSearchMeasurements ? "No measurements available" : queryTerms && pageTerms
               ? `${formatNumber(queryTerms.total)} queries · ${formatNumber(pageTerms.total)} pages`
               : `${gscRows.length.toLocaleString("en-GB")} rows`}
-            {" · "}<Link href={`${base}/seo`}>What to change →</Link>
+            {" · "}<Link href={recommendations}>What to change →</Link>
           </p>
         </div>
         {gscAvailable && !hasDaily && gscRows.length ? (
-          <p className="ws-card ws-muted">This read carries only ranked rows, not daily totals, so no daily line is drawn{search.exact ? "" : " and the totals are the top of the window, not all of it"}.</p>
+          <p className="ws-card ws-muted">This read does not carry daily totals, so no daily line is drawn.</p>
         ) : (
           <div className="ws-grid-2">
             <Chart title="Clicks" unit="clicks" illustrative={null} dates={dates} values={clickValues} />
@@ -496,7 +476,7 @@ export default async function AnalyticsPage({
           <div className="ws-bar">
             <h3 id="ws-queries-title" className="ws-h3">Queries</h3>
             <span className="ws-muted ws-small">
-              {queryTerms
+              {!hasSearchMeasurements ? "Not available" : queryTerms
                 ? (queryTerms.shown < queryTerms.total ? `top ${formatNumber(queryTerms.shown)} of ${formatNumber(queryTerms.total)}` : `${formatNumber(queryTerms.total)} terms`)
                 : `${queries.length.toLocaleString("en-GB")} terms`}
             </span>
@@ -519,7 +499,7 @@ export default async function AnalyticsPage({
               </table>
             </div>
           ) : <p className="ws-empty">No query rows were recorded in this window.</p>}
-          <p className="ws-small"><Link href={`${base}/seo`}>Open recommendations →</Link></p>
+          <p className="ws-small"><Link href={recommendations}>Open recommendations →</Link></p>
         </section>
 
         <section id="pages" className="ws-card" aria-labelledby="ws-pages-title">
@@ -527,7 +507,7 @@ export default async function AnalyticsPage({
           <div className="ws-bar">
             <h3 id="ws-pages-title" className="ws-h3">Pages</h3>
             <span className="ws-muted ws-small">
-              {pageTerms
+              {!hasSearchMeasurements ? "Not available" : pageTerms
                 ? (pageTerms.shown < pageTerms.total ? `top ${formatNumber(pageTerms.shown)} of ${formatNumber(pageTerms.total)}` : `${formatNumber(pageTerms.total)} pages`)
                 : `${pages.length.toLocaleString("en-GB")} pages`}
             </span>
@@ -549,7 +529,7 @@ export default async function AnalyticsPage({
               </table>
             </div>
           ) : <p className="ws-empty">No page rows were recorded in this window.</p>}
-          <p className="ws-small"><Link href={`${base}/website`}>Edit the site →</Link></p>
+          <p className="ws-small"><Link href={`${siteBase}/edit`}>Edit the site →</Link></p>
         </section>
       </div>
 
@@ -563,7 +543,7 @@ export default async function AnalyticsPage({
           <h2 id="ws-onsite-title" className="ws-h2">On-site behaviour</h2>
           <p className="ws-muted ws-small">
             Google Analytics · {formatRange(gaWindow)}{gaEnd !== window.end ? ` (history recorded through ${formatDay(gaEnd)})` : ""}
-            {current.ga4.propertyId ? ` · ${current.ga4.propertyId}` : ""}{" · "}<Link href={`${base}/website`}>Edit the site →</Link>
+            {current.ga4.propertyId ? ` · ${current.ga4.propertyId}` : ""}{" · "}<Link href={`${siteBase}/edit`}>Edit the site →</Link>
           </p>
         </div>
         <div className="ws-grid-2">
@@ -586,6 +566,7 @@ export default async function AnalyticsPage({
         <p className="ws-eyebrow">Coverage</p>
         <h2 id="ws-coverage-title" className="ws-h3">Which days are recorded</h2>
         <p className="ws-muted">A change is shown only when every selected day and every day of the comparison period are recorded, the totals are the source&apos;s own window totals, and the comparison period had activity. Otherwise the card says why no change is given.</p>
+        <p className="ws-muted">Google Analytics coverage below counts session days; each card gives the count for its own measurement.</p>
         <div className="ws-table">
           <table>
             <thead>
@@ -599,20 +580,21 @@ export default async function AnalyticsPage({
                   <td>{source.selected}</td>
                   <td>{source.selectedCover.recorded}/{source.selectedCover.days}</td>
                   <td>{source.comparison}</td>
-                  <td>{source.comparisonRead ? `${source.comparisonCover.recorded}/${source.comparisonCover.days}` : "Not read"}</td>
+                  <td>{source.comparisonRecorded}</td>
                   <td>{formatDay(source.section.latestSync.observedAt)}</td>
                 </tr>
               ))}
             </tbody>
           </table>
         </div>
-        <p className="ws-small"><Link href={`${base}/settings#connections`}>Connection details →</Link></p>
+        <p className="ws-small"><Link href={settings}>Connection details →</Link></p>
       </section>
 
       <footer className="ws-provenance">
         <p>
-          Search totals are {search.exact ? "the source's own sums over every row in the window" : "summed over the ranked rows this read carries"}; the query and page tables are rankings of the top{" "}
-          {formatNumber(Math.max(queryTerms?.shown ?? 0, pageTerms?.shown ?? 0) || gscRows.length)} and say how many there are.
+          {hasSearchMeasurements
+            ? `${search && searchCover.recorded ? "Search totals are the source's own sums over every row in the window." : "Search window totals are not available."} Query and page rankings are not site-wide totals.`
+            : "Search measurements are not available for this window."}{" "}
           Nothing is estimated or filled in: a day the source has not recorded is left as a gap.
           {current.ga4.latestSync.observedAt ? ` Analytics synced ${formatDay(current.ga4.latestSync.observedAt)}.` : ""}
           {current.gsc.latestSync.observedAt ? ` Search synced ${formatDay(current.gsc.latestSync.observedAt)}.` : ""}
@@ -620,7 +602,7 @@ export default async function AnalyticsPage({
         <p>
           {current.gsc.coverage ? `Search coverage ${formatDay(current.gsc.coverage.startDate)} → ${formatDay(current.gsc.coverage.endDate)}.` : "Search coverage is not reported."}{" "}
           {history?.coverage ? `Analytics coverage ${formatDay(history.coverage.startDate)} → ${formatDay(history.coverage.endDate)}.` : current.ga4.coverage ? `Analytics coverage ${formatDay(current.ga4.coverage.startDate)} → ${formatDay(current.ga4.coverage.endDate)}.` : "Analytics coverage is not reported."}
-          {gaEnd !== window.end ? ` Analytics reads ${formatRange(gaWindow)} because its saved history ends ${formatDay(gaEnd)}; it is compared with ${gaCompared}.` : ""}
+          {gaEnd !== window.end ? ` Analytics reads ${formatRange(gaWindow)} because its saved history ends ${formatDay(gaEnd)}; the comparison window is ${gaCompared}.` : ""}
         </p>
       </footer>
     </Frame>

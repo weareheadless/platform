@@ -19,6 +19,12 @@ export type MarketingMessage = {
   question_fact_id: string | null;
   question_base_revision: number | null;
   recorded_at: string;
+  intent?: "defer" | "answer" | "discuss" | null;
+  assessment_question?: string | null;
+  progress?: "failed" | "working" | "queued" | "answered" | null;
+  origin?: string | null;
+  website_request?: number;
+  website_unconfirmed?: number;
 };
 
 export type ConversationFact = {
@@ -48,22 +54,33 @@ export async function readMarketingQuestions(database: D1Database, customerId: s
       "question_revision" | "question_fact_id" | "question_base_revision">>()).results;
 }
 
-export async function readMarketingConversation(database: D1Database, customerId: string) {
+export async function readMarketingConversation(database: D1Database, customerId: string, siteId: string | null) {
   const [messages, facts, questions, savedSources] = await Promise.all([
-    database.prepare(`SELECT m.*, s.name AS site_name FROM marketing_messages m
+    database.prepare(`SELECT m.*, s.name AS site_name, t.intent, t.question AS assessment_question, src.role AS origin,
+        CASE WHEN t.expires<=? AND t.state IN ('queued','working') THEN 'failed' ELSE t.state END AS progress,
+        EXISTS (SELECT 1 FROM chat_messages w WHERE w.specialist_source=t.id AND w.site_id=t.site_id
+          AND w.author=t.actor AND w.specialist_dispatch='queued') AS website_request,
+        EXISTS (SELECT 1 FROM chat_messages w WHERE w.specialist_source=t.id AND w.site_id=t.site_id
+          AND w.author=t.actor AND w.specialist_dispatch IS NOT 'queued') AS website_unconfirmed FROM marketing_messages m
       LEFT JOIN sites s ON s.id = m.site_id AND s.customer_id = m.customer_id
-      WHERE m.customer_id = ? ORDER BY m.sequence`).bind(customerId).all<MarketingMessage>(),
+      LEFT JOIN specialist_turns t ON t.customer_id=m.customer_id AND t.site_id=m.site_id
+        AND t.id=m.id AND t.actor=m.actor_id AND t.role='marketing' AND m.author='owner'
+      LEFT JOIN specialist_turns src ON src.id=t.source AND src.customer_id=t.customer_id
+        AND src.site_id=t.site_id AND src.actor=t.actor
+      WHERE m.customer_id = ? AND (m.site_id IS NULL OR m.site_id=?) ORDER BY m.sequence`)
+      .bind(Date.now(), customerId, siteId).all<MarketingMessage>(),
     database.prepare(`SELECT f.site_id, s.name AS site_name, f.fact_id, f.revision, f.value,
         COALESCE(json_extract(e.payload_json, '$.kind'), 'fact') AS kind
       FROM marketing_facts f JOIN marketing_fact_events e ON e.customer_id = f.customer_id AND e.retry_id = f.last_event
       LEFT JOIN sites s ON s.id = f.site_id AND s.customer_id = f.customer_id
-      WHERE f.customer_id = ? ORDER BY e.context_revision`).bind(customerId).all<ConversationFact>(),
+      WHERE f.customer_id = ? AND f.site_id IN ('',?) ORDER BY e.context_revision`).bind(customerId, siteId).all<ConversationFact>(),
     readMarketingQuestions(database, customerId),
     database.prepare(`SELECT json_extract(payload_json, '$.sourceId') AS id
       FROM marketing_fact_events WHERE customer_id = ? AND accepted = 1 AND json_extract(payload_json, '$.sourceId') IS NOT NULL`)
       .bind(customerId).all<{ id: string }>(),
   ]);
-  return { messages: messages.results, facts: facts.results, questions, savedSources: savedSources.results.map(({ id }) => id) };
+  return { messages: messages.results, facts: facts.results, questions: questions.filter(q => !q.site_id || q.site_id === siteId),
+    savedSources: savedSources.results.map(({ id }) => id) };
 }
 
 const messageInput = z.object({

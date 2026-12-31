@@ -30,6 +30,7 @@ import { runIngestBatchJob, runIngestMediaJob, type IngestJob } from "./ingest/r
 import { collectChatTurn, firstBuildTurn, resumeProposalReviewRecord, runChatTurn, setProgress, type ChatFollowUp } from "./webmaster";
 
 export type SiteJob =
+  | { kind: "specialist-turn"; siteId: string; turnId: string; attempt: string }
   | { kind: "site-create"; siteId: string }
   | { kind: "first-build"; siteId: string; author: string }
   | { kind: "chat-turn"; siteId: string; author: string; messageId: string }
@@ -74,6 +75,8 @@ export function isSiteJobMessage(body: unknown): body is SiteJob {
   const value = body as Record<string, unknown>;
   if (value.kind === "tenant-provision") return typeof value.customerId === "string" && Boolean(value.customerId);
   if (typeof value.siteId !== "string" || !value.siteId) return false;
+  if (value.kind === "specialist-turn") return typeof value.turnId === "string" && !!value.turnId &&
+    typeof value.attempt === "string" && !!value.attempt;
   if (value.kind === "site-create") return true;
   if (value.kind === "media-analysis") return typeof value.mediaId === "string" && Boolean(value.mediaId);
   if (value.kind === "ingest-batch") return typeof value.batchId === "string" && Boolean(value.batchId);
@@ -298,6 +301,10 @@ export async function enqueueIngestJob(
  */
 export async function runSiteJob(job: SiteJob, options: { inline?: boolean; database?: D1Database } = {}): Promise<void> {
   const database = options.database ?? (await db());
+  if (job.kind === "specialist-turn") {
+    const { answerSpecialist } = await import("./specialist-reply");
+    return answerSpecialist(database, job);
+  }
   if (job.kind === "tenant-provision") {
     await processDueTenantProvisioning(database, job.customerId);
     return;

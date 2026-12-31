@@ -611,7 +611,11 @@ export function FeedView({
                     )}
                   </div>
                 </>
-              ) : <div className="today-clear"><h2>Nothing waiting on you.</h2><p>The next decision appears here.</p><Link href={`${base}/seo`}>Review SEO recommendations ↗</Link></div>}
+              ) : <div className="today-clear">
+                <h2>{marketingQuestionCount ? "No other decisions waiting." : "Nothing waiting on you."}</h2>
+                <p>The next feed decision appears here.</p>
+                <Link href={`${base}/seo`}>Review SEO recommendations ↗</Link>
+              </div>}
               {afterDecision}
             </section>
             <section className="today-panel today-numbers" aria-labelledby="today-glance-title">

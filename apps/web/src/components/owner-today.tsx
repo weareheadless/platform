@@ -11,20 +11,22 @@ import Link from "next/link";
 import { cookies } from "next/headers";
 
 import { FeedView } from "@/components/feed";
-import { recordedDays } from "@/lib/analytics-windows";
-import { MarketingConversationEntry } from "@/components/marketing-conversation-entry";
+import { windowsForRange } from "@/lib/analytics-windows";
+import { fullWindowTraffic } from "@/lib/dashboard-context";
+import { MarketingConversationEntry, needsOwner, ownerQuestions } from "@/components/marketing-conversation-entry";
+import type { MarketingContext } from "@/components/marketing/MarketingParts";
 import { HiddenNotes, TodayAlertRow } from "@/components/owner-today-hide";
 import { RecordCta } from "@/components/record-cta";
-import { requireAccess } from "@/lib/auth";
+import { readMarketingOwner, requireAccess } from "@/lib/auth";
 import type { D1Database } from "@/lib/d1";
 import type { Session } from "@/lib/session";
 import { countItems, readItems } from "@/lib/content";
 import { listContentJobs } from "@/lib/content-jobs";
-import { readAnalytics } from "@/lib/crawlseo";
 import { feedCounts, isFeedFilter, viewFeed } from "@/lib/feed";
 import { MAX_BRIEFS, TODAY_BRIEFS, loadFeed } from "@/lib/feed-load";
 import { readMarketingQuestions } from "@/lib/marketing-conversation";
 import { readPriorities } from "@/lib/marketing-priorities";
+import { currentItems, reviewOf, reviewState as projectReview } from "@/lib/marketing-projection";
 import {
   hideKey,
   jobFailures,
@@ -40,7 +42,9 @@ import {
 import { readProfile } from "@/lib/profile";
 import { mattersPanel } from "@/lib/ratings";
 import { recordGaps } from "@/lib/record";
+import { scopedAnalytics } from "@/lib/scoped-analytics";
 import type { SiteRow } from "@/lib/sites";
+import { readQuestionResponses } from "@/lib/specialist-turns";
 import { canReadSubmissions, readFailedOwnerNotifications } from "@/lib/submissions";
 
 /**
@@ -97,7 +101,7 @@ export async function renderLiveToday({
     canDecide: async () => false,
   };
 
-  const [loaded, publishedItems, comingItems, tallies, failedNotifications, marketingQuestions, jobs, review] = await Promise.all([
+  const [loaded, publishedItems, comingItems, tallies, failedNotifications, marketingQuestions, jobs, review, owner, responses] = await Promise.all([
     loadFeed(database, customerId, site, { briefs: filter === "numbers" ? MAX_BRIEFS : TODAY_BRIEFS }),
     readItems(database, { customerId, states: ["published"], limit: 8 }),
     readItems(database, { customerId, states: ["ready", "in_progress"], limit: 6 }),
@@ -106,6 +110,8 @@ export async function renderLiveToday({
     readMarketingQuestions(database, customerId).catch(() => null),
     listContentJobs(database, { customerId, limit: RECENT_JOBS, latestRunsFirst: true }).catch(() => null),
     readPriorities(database, viewer, customerId, site.id).catch((): PrioritiesRead => "unavailable"),
+    readMarketingOwner(customerId),
+    readQuestionResponses(database, customerId, site.id).catch(() => null),
   ]);
   const counts = feedCounts(loaded.entries);
   const { pinned, stream } = viewFeed(loaded.entries, filter);
@@ -117,25 +123,10 @@ export async function renderLiveToday({
   // failure is enough for one page.
   let pulse: { clicks: number; impressions: number; sessions: number; observed: string | null } | null = null;
   if (loaded.projectId && !loaded.crawlseoError) {
-    const end = new Date();
-    end.setUTCDate(end.getUTCDate() - 1);
-    const start = new Date(end);
-    start.setUTCDate(start.getUTCDate() - 27);
-    const iso = (date: Date) => date.toISOString().slice(0, 10);
+    const { current: span } = windowsForRange(28);
     try {
-      const analytics = await readAnalytics(loaded.projectId, { startDate: iso(start), endDate: iso(end) });
-      // The window's own total when the read carries one; a bounded ranking summed instead would
-      // show a fraction of the clicks as the four-week figure.
-      const span = { start: iso(start), end: iso(end) };
-      const history = analytics.ga4.history;
-      const days = history?.daily?.filter(d => d.date.slice(0, 10) >= span.start && d.date.slice(0, 10) <= span.end);
-      if (analytics.gsc.status === "available" && analytics.gsc.totals &&
-          recordedDays(span, [analytics.gsc.coverage]).recorded === 28 &&
-          recordedDays(span, [history?.coverage]).recorded === 28 && days?.length === 28 &&
-          new Set(days.map(d => d.date.slice(0, 10))).size === 28) {
-        pulse = { ...analytics.gsc.totals, sessions: days.reduce((sum, d) => sum + d.sessions, 0),
-          observed: analytics.gsc.observedAt ?? analytics.ga4.observedAt };
-      }
+      const [analytics] = await scopedAnalytics(database, customerId, site.id, span);
+      pulse = fullWindowTraffic(analytics, span);
     } catch {
       pulse = null;
     }
@@ -145,9 +136,19 @@ export async function renderLiveToday({
   const siteBase = `${base}/site/${site.id}`;
   const leadsHref = `${siteBase}/leads`;
   const marketingHref = `${base}/marketing?siteId=${encodeURIComponent(site.id)}`;
+  const marketingContext: MarketingContext = {
+    customerId, siteId: site.id, siteName: site.name,
+    base: `/c/${encodeURIComponent(customerId)}`, returnScope: `?marketingSite=${encodeURIComponent(site.id)}`,
+    questions: marketingQuestions, owner: Boolean(owner), responses,
+  };
+  const questions = ownerQuestions(marketingContext, reviewOf(projectReview(review)));
   const readable = canReadSubmissions(site);
   const newestMessage = loaded.entries.find((entry) => entry.source === "message")?.at || null;
-  const reviewState = marketingReview(review, marketingHref);
+  // Open assessment records aren't necessarily owner requests. Their exact status is shown
+  // in the question list above; only proposals for discussion appear in the review alert.
+  const reviewState = marketingReview(review && typeof review !== "string" && review.status === "reviewed"
+    ? { ...review, items: currentItems(review).filter((item) => item.status === "proposed"), questions: [] }
+    : review, marketingHref);
   const alerts = orderAlerts([
     ...(jobs ? jobFailures(jobs, base) : []),
     ...leadsAlerts({ failedNotifications, readable, leadsHref }),
@@ -185,8 +186,8 @@ export async function renderLiveToday({
         publishedTotal={tallies.published ?? 0}
         board={loaded.counts}
         pulse={pulse}
-        marketingConversation={<MarketingConversationEntry customerId={customerId} siteId={site.id} questions={marketingQuestions} />}
-        marketingQuestionCount={marketingQuestions?.length}
+        marketingConversation={<MarketingConversationEntry ctx={marketingContext} rows={questions} />}
+        marketingQuestionCount={questions.filter((row) => needsOwner(marketingContext, row)).length}
         afterDecision={<TodayNotes viewerId={session.sub} customerId={customerId} siteId={site.id} alerts={alerts} status={status} />}
       />
     </div>

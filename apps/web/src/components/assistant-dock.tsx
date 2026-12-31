@@ -4,13 +4,14 @@ import { usePathname, useSearchParams } from "next/navigation";
 import { Suspense, useCallback, useEffect, useRef, useState } from "react";
 
 import { askAssistantAction, readAssistantAction, type AssistantView } from "@/app/c/[customerId]/assistant-actions";
-import { AskMarketingHandoff } from "@/components/ask-marketing-handoff";
+import { SpecialistPanel } from "@/components/specialist-panel";
 import { ChatForm } from "@/components/chat-form";
 import { Elapsed } from "@/components/elapsed";
 import { ScrollEnd } from "@/components/scroll-end";
-import { scopeOf } from "@/components/section-nav";
+import { primaryOf, scopeOf } from "@/components/section-nav";
 import { TurnTimingLine } from "@/components/turn-timing";
-import { ASSISTANT_OPEN, draftFits, readOpenDetail, RESPONDER_ORDER, RESPONDERS, type Responder } from "@/lib/ask-handoff";
+import { ASSISTANT_OPEN, draftFits, readOpenDetail } from "@/lib/ask-handoff";
+import { SPECIALIST_OPEN, specialists, workspaceRole, type Topic } from "@/lib/specialist";
 import { assistantScope, CONVERSATION_ROLES } from "@/lib/conversation-roles";
 
 type Props = { customerId: string; needsRecord: boolean };
@@ -43,7 +44,7 @@ export function chooseSiteHref(pathname: string, query: URLSearchParams | null, 
 /**
  * The assistant, available everywhere: a side panel on any dashboard screen.
  *
- * It is the selected website's conversation, the same one the Website tab shows beside that site.
+ * Each workspace opens its own conversation. Explicit website drafts still open the site agent.
  * The selection is the top bar's: the path's site, else the screen's `?siteId=` / `?marketingSite=`
  * scope. The server checks it (lib/assistant-site.ts) and, with no selection, uses the only ready
  * website or asks the owner to choose. On the Website tab itself the panel stays closed, because
@@ -72,90 +73,103 @@ function DockScope({ query, ...props }: Props & { query: URLSearchParams | null 
   const [open, setOpen] = useState(false);
   // A new selection is a new panel: nothing read for the last website (messages, a running turn,
   // a pending question, an error) survives a switch. Only whether the panel is open carries over.
-  return <DockPanel key={JSON.stringify([props.customerId, requested])} {...props} pathname={pathname} query={query}
+  return <WorkspaceDock key={JSON.stringify([props.customerId, requested])} {...props} pathname={pathname} query={query}
     requested={requested} open={open} setOpen={setOpen} />;
 }
 
-function DockPanel({ customerId, needsRecord, pathname, query, requested, open, setOpen }: Props & {
+type PanelProps = Props & {
   pathname: string;
   query: URLSearchParams | null;
   requested: string | null;
   open: boolean;
   setOpen: (open: boolean) => void;
+};
+
+function WorkspaceDock(props: PanelProps) {
+  const { pathname, query } = props;
+  const role = workspaceRole(primaryOf(scopeOf(pathname, query).section));
+  return <DockPanel key={`${role}:${query?.get("days")}`} {...props} role={role} />;
+}
+
+function DockPanel(props: PanelProps & { role: ReturnType<typeof workspaceRole> }) {
+  const { role, customerId, requested, open, setOpen, pathname, query } = props;
+  const [target, setTarget] = useState<Topic | ({ role: "website" } & ReturnType<typeof readOpenDetail>) | null>(null);
+  const days = query?.get("days") === "7" ? 7 : query?.get("days") === "90" ? 90 : 28;
+  const start = useCallback((topic: NonNullable<typeof target>) => {
+    if (topic.siteId && requested !== null && topic.siteId !== requested) return;
+    setTarget(topic);
+    setOpen(true);
+  }, [requested, setOpen]);
+  useEffect(() => {
+    const specialist = (event: Event) => start((event as CustomEvent<Topic>).detail);
+    const website = (event: Event) => start({ role: "website", ...readOpenDetail((event as CustomEvent).detail) });
+    window.addEventListener(SPECIALIST_OPEN, specialist);
+    window.addEventListener(ASSISTANT_OPEN, website);
+    return () => {
+      window.removeEventListener(SPECIALIST_OPEN, specialist);
+      window.removeEventListener(ASSISTANT_OPEN, website);
+    };
+  }, [start]);
+  if (/\/site\/[^/]+\/edit\/?$/.test(pathname)) return null;
+  const active = target?.role ?? role;
+  return <>
+    {!open && <button type="button" className="assistant-trigger" aria-expanded={false} aria-controls="assistant-panel"
+      onClick={() => setOpen(true)}><span className="dock-orb" aria-hidden="true" />
+      {active === "website" ? "Website agent" : specialists[active].action}
+    </button>}
+    {active === "website" ? <WebsitePanel {...props} seed={target?.role === "website" ? target : null}
+      key={target?.role === "website" ? target.transfer?.requestId : undefined} /> :
+      <SpecialistPanel key={JSON.stringify([active, target?.role !== "website" && target?.question?.id,
+        target?.role !== "website" && target?.source, target?.role !== "website" && target?.intent])}
+        customerId={customerId} requested={requested} days={days} open={open} setOpen={setOpen}
+        chooseHref={site => chooseSiteHref(pathname, query, site)}
+        topic={target && target.role !== "website" ? target : { role: active, siteId: requested }} />}
+    {!open && target && (active !== role || (target.role !== "website" && (target.question || target.source))) &&
+      <button type="button" className="specialist-return" onClick={() => { setTarget(null); setOpen(true); }}>
+        {role === "website" ? "Website agent" : specialists[role].action} · new topic
+      </button>}
+  </>;
+}
+
+function WebsitePanel({ customerId, needsRecord, pathname, query, requested, open, setOpen, seed }: PanelProps & {
+  seed: ReturnType<typeof readOpenDetail> | null;
 }) {
   const [data, setData] = useState<AssistantView | null>(null);
   const [failure, setFailure] = useState<string | null>(null);
-  // A draft for the composer, pinned to the website it was written for when it came from a screen.
-  const [seed, setSeed] = useState<{ text: string; key: number; siteId: string | null } | null>(null);
-  const seedCount = useRef(0);
-  // Who answers. Switching never sends: the unsent words move with the owner (`carry`), in memory.
-  const [responder, setResponder] = useState<Responder>("website");
-  const [handoffKey, setHandoffKey] = useState(0);
-  const carry = useRef("");
-  // The words as they were when the owner switched: what the next responder starts from.
-  const [carried, setCarried] = useState("");
-  const onDraftChange = useCallback((draft: string) => {
-    carry.current = draft;
-  }, []);
   const triggering = useRef(false);
-
-  // The Website tab already has this chat open beside the site.
-  const inline = /\/site\/[^/]+\/edit\/?$/.test(pathname);
+  const [sent, setSent] = useState(false);
+  const pinned = useRef<string | null>(null);
 
   // A view answers one selection; one for another (a late reply after a switch) is dropped.
-  const confirmedSite = useRef<string | null>(null);
   const accept = useCallback((next: AssistantView) => {
     const view = viewFor(requested, next);
     if (!view) return;
-    const nextSite = view.kind === "conversation" ? view.siteId : null;
-    if (confirmedSite.current && confirmedSite.current !== nextSite) {
-      carry.current = "";
-      setCarried("");
-      setSeed(null);
-      setResponder("website");
-      setHandoffKey((key) => key + 1);
+    if (view.kind === "conversation") {
+      if (pinned.current && pinned.current !== view.siteId) {
+        setData(null);
+        setFailure("The website changed. Reload this workspace to continue.");
+        return;
+      }
+      pinned.current = view.siteId;
     }
-    confirmedSite.current = nextSite;
     setData(view);
   }, [requested]);
 
   const load = useCallback(async () => {
-    setFailure(null);
     try {
-      accept(await readAssistantAction(customerId, requested));
+      const next = await readAssistantAction(customerId, requested);
+      setFailure(null);
+      accept(next);
     } catch {
       setFailure("I couldn't reach your assistant just now. Try again in a moment.");
     }
   }, [customerId, requested, accept]);
 
-  const show = useCallback((ask?: string | null, siteId: string | null = null) => {
-    if (ask) {
-      seedCount.current += 1;
-      setSeed({ text: ask, key: seedCount.current, siteId });
-      // A drafted question is for the website agent; it waits in its composer, unsent.
-      setResponder("website");
-    }
-    setOpen(true);
-    // Always fresh: a turn may have been taken on the Website tab since this panel was last read.
-    void load();
-  }, [load, setOpen]);
-
-  // Open across a switch: read the new website's conversation at once.
-  const openOnMount = useRef(open);
   useEffect(() => {
-    if (openOnMount.current) void load();
-  }, [load]);
-
-  // Anything on the page can open the conversation — the record call to action does, and a row
-  // in the updates stream hands over its own question so the owner does not describe it twice.
-  useEffect(() => {
-    const listener = (event: Event) => {
-      const { ask, siteId } = readOpenDetail((event as CustomEvent<unknown>).detail);
-      show(ask, siteId);
-    };
-    window.addEventListener(ASSISTANT_OPEN, listener);
-    return () => window.removeEventListener(ASSISTANT_OPEN, listener);
-  }, [show]);
+    if (!open) return;
+    const initial = setTimeout(() => void load(), 0);
+    return () => clearTimeout(initial);
+  }, [open, load]);
 
   useEffect(() => {
     if (!open) return;
@@ -185,12 +199,15 @@ function DockPanel({ customerId, needsRecord, pathname, query, requested, open, 
     setFailure(null);
     try {
       // Pin even an implicitly selected single website to the thread the owner saw.
-      const next = await askAssistantAction(customerId, conversation.siteId, text);
+      const next = seedFits && seed?.transfer
+        ? await askAssistantAction(customerId, conversation.siteId, text, seed.transfer)
+        : await askAssistantAction(customerId, conversation.siteId, text);
       if (!viewFor(conversation.siteId, next)) throw new Error("unexpected website");
       accept({ ...next, requested });
       // Refused (no website chosen, or not one of this business's): nothing was stored, so the
       // draft stays in the composer.
       if (next.kind !== "conversation") throw new Error("no website selected");
+      if (seedFits) setSent(true);
     } catch {
       // ChatForm keeps the draft when the action throws, so nothing the owner typed is lost.
       setFailure(null);
@@ -200,27 +217,6 @@ function DockPanel({ customerId, needsRecord, pathname, query, requested, open, 
     }
   };
 
-  const choose = (next: Responder) => {
-    if (next === responder) return;
-    const text = carry.current;
-    setCarried(text);
-    if (next === "website") {
-      seedCount.current += 1;
-      setSeed(text.trim() ? { text, key: seedCount.current, siteId: conversation?.siteId ?? null } : null);
-    }
-    if (next === "marketing") setHandoffKey((key) => key + 1);
-    setResponder(next);
-  };
-  const backToWebsite = (text: string) => {
-    carry.current = text;
-    setCarried(text);
-    seedCount.current += 1;
-    setSeed(text.trim() ? { text, key: seedCount.current, siteId: conversation?.siteId ?? null } : null);
-    setResponder("website");
-  };
-
-  if (inline) return null;
-
   const working = Boolean(conversation?.working);
   const gaps = data?.gaps ?? [];
   const choosing = data?.kind === "choose" ? data : null;
@@ -229,26 +225,11 @@ function DockPanel({ customerId, needsRecord, pathname, query, requested, open, 
   const needsIt = data ? data.gaps.length > 0 : needsRecord;
   const site = conversation?.siteId ?? null;
   // A draft written for another website never fills this one's composer.
-  const seedFits = seed ? draftFits(seed.siteId, site) : false;
+  const seedFits = !sent && !!seed && draftFits(seed.siteId, site);
   const seedElsewhere = Boolean(seed && seed.siteId && site && seed.siteId !== site);
-  const mode: Responder = conversation ? responder : "website";
 
   return (
     <>
-      {!open ? (
-        <button
-          type="button"
-          className="assistant-trigger"
-          onClick={() => show()}
-          aria-expanded={false}
-          aria-controls="assistant-panel"
-          data-urgent={needsIt ? "true" : undefined}
-        >
-          <span className="dock-orb" aria-hidden="true" />
-          <span>{needsIt ? "Tell me about your business" : "Ask"}</span>
-        </button>
-      ) : null}
-
       <div className="assistant-dock-scrim" data-open={open ? "true" : undefined} onClick={() => setOpen(false)} aria-hidden="true" />
       <aside
         id="assistant-panel"
@@ -256,16 +237,14 @@ function DockPanel({ customerId, needsRecord, pathname, query, requested, open, 
         data-open={open ? "true" : undefined}
         role="dialog"
         aria-modal="false"
-        aria-label="Your assistant"
+        aria-label="Website agent"
       >
         <header className="dock-head">
           <span className="dock-orb" data-working={working ? "true" : undefined} aria-hidden="true" />
           <div>
-            <strong>Your assistant</strong>
+            <strong>Website agent</strong>
             <span className="muted small">
-              {mode === "marketing" && conversation ? `Marketing team · ${conversation.siteName}`
-                : mode === "visitors" && conversation ? `Visitor messages · ${conversation.siteName}`
-                : working ? "Working on it" : choosing ? "Choose a website" : assistantScope(conversation?.siteName)}
+              {working ? "Working on it" : choosing ? "Choose a website" : assistantScope(conversation?.siteName)}
             </span>
           </div>
           <button type="button" className="assistant-close" onClick={() => setOpen(false)} aria-label="Close the assistant">
@@ -273,39 +252,6 @@ function DockPanel({ customerId, needsRecord, pathname, query, requested, open, 
           </button>
         </header>
 
-        {conversation ? (
-          <div className="ask-responders" role="group" aria-label="Who should answer">
-            {RESPONDER_ORDER.map((option) => (
-              <button key={option} type="button" aria-pressed={mode === option} onClick={() => choose(option)}>
-                {RESPONDERS[option].label}
-              </button>
-            ))}
-          </div>
-        ) : null}
-
-        {conversation && mode === "marketing" ? (
-          <AskMarketingHandoff
-            key={handoffKey}
-            customerId={customerId}
-            siteId={conversation.siteId}
-            siteName={conversation.siteName}
-            initialText={carried}
-            onText={onDraftChange}
-            onBack={backToWebsite}
-          />
-        ) : null}
-
-        {conversation && mode === "visitors" ? (
-          <div className="ask-handoff">
-            <p className="muted small">{RESPONDERS.visitors.line}</p>
-            <p className="ask-handoff-actions">
-              <a href={`/c/${encodeURIComponent(customerId)}/site/${encodeURIComponent(conversation.siteId)}/leads`}>Open Leads for {conversation.siteName}</a>
-            </p>
-            {carried.trim() ? <p className="muted small">Your unsent words wait for you under {RESPONDERS.website.label}.</p> : null}
-          </div>
-        ) : null}
-
-        {mode === "website" ? (<>
         <ol className="chat-log" aria-live="polite">
           {failure ? (
             <li className="chat-msg" data-role="assistant">
@@ -391,17 +337,18 @@ function DockPanel({ customerId, needsRecord, pathname, query, requested, open, 
           <>
           {seedFits && seed?.siteId ? <p className="assistant-dock-draft muted small">A draft from Marketing for {conversation?.siteName}. Read and edit it; nothing is sent until you press Send.</p> : null}
           <ChatForm
-            key={`${seed?.key ?? 0}:${site ?? ""}`}
+            key={JSON.stringify([seed?.ask, site])}
             action={send}
             disabled={working || !conversation}
-            initialDraft={seedFits && seed ? seed.text : ""}
-            onDraftChange={onDraftChange}
+            initialDraft={seedFits ? seed?.ask ?? "" : ""}
+            onDraftChange={noop}
             placeholder={needsIt ? "Tell me what the business is called and what it does…" : "Ask anything, or tell me what to change…"}
           />
           </>
         ) : null}
-        </>) : null}
       </aside>
     </>
   );
 }
+
+function noop() {}
