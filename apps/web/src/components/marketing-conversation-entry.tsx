@@ -64,17 +64,25 @@ function responseFor(ctx: MarketingContext, row: OwnerQuestion) {
   return row.question ? ctx.responses?.[row.question.id] : undefined;
 }
 
+function replySettled(response: ReturnType<typeof responseFor>) {
+  return response?.state === "answered" || response?.state === "failed";
+}
+
 function followUpFor(response: ReturnType<typeof responseFor>) {
   // A failed discussion keeps the prior question open. An answer or deferral
   // already cleared it in readQuestionResponses, even if delivery failed.
-  return response?.state === "answered" || response?.state === "failed" ? response.followUp : undefined;
+  return replySettled(response) ? response?.followUp : undefined;
+}
+
+function canActOnQuestion(response: ReturnType<typeof responseFor>) {
+  // The projected intent retains any earlier answer or deferral.
+  return !response || Boolean(followUpFor(response)) || (response.intent === "discuss" && replySettled(response));
 }
 
 export function needsOwner(ctx: MarketingContext, row: OwnerQuestion): boolean {
   const response = responseFor(ctx, row);
   if (!ctx.owner) return false;
-  if (response) return Boolean(row.actionable && followUpFor(response));
-  return Boolean(row.question ? row.actionable : row.sent);
+  return row.question ? Boolean(row.actionable && canActOnQuestion(response)) : Boolean(row.sent);
 }
 
 export function MarketingQuestion({ ctx, row, detail }: {
@@ -83,15 +91,19 @@ export function MarketingQuestion({ ctx, row, detail }: {
   const { question, sent } = row;
   const response = responseFor(ctx, row);
   const followUp = followUpFor(response);
+  const waiting = response && !replySettled(response);
   const actionQuestion = question && { ...question, previousTurnId: response?.latestTurnId, followUp: response?.followUp };
   const advice = detail && response?.reconsideration?.find((entry) =>
     entry.opportunity === detail.id && entry.revision === detail.revision);
   const unavailable = ctx.responses === null ? "Couldn’t check for an earlier response. Reopen this workspace before replying."
     : ctx.questions === null ? "Couldn’t check whether this question reached your conversation" : null;
   const nextOwner = ctx.owner ? "you" : "the designated marketing owner";
-  const offerActions = row.actionable && (!response || followUp);
+  const offerActions = row.actionable && canActOnQuestion(response);
   const canReplyToSent = ctx.owner && !response && (!question || row.actionable);
-  const recorded = { answer: "Answer recorded", defer: "You’ll check", discuss: "In discussion" } as const;
+  const recorded = {
+    answer: "Answer recorded", defer: "You’ll check",
+    discuss: waiting ? "In discussion" : followUp ? "Discussion recorded" : "Original question unanswered",
+  };
   const recordDetail = { answer: "Review conversation", defer: "Return to question", discuss: "Review conversation" } as const;
   const replyProgress = {
     queued: "Waiting for a reply from the Marketing Director.",
@@ -136,7 +148,8 @@ export function MarketingQuestion({ ctx, row, detail }: {
             </>
           ) : null}
           {response && unavailable ? <p className="mk-meta">{unavailable}</p> : null}
-          {row.actionable && (offerActions || response?.intent === "defer") ? (
+          {waiting ? <p className="mk-meta">Next: Marketing Director</p> :
+          row.actionable && (offerActions || response?.intent === "defer") ? (
             <p className="mk-meta">Next: {nextOwner}</p>
           ) : !response && !unavailable ? <p className="mk-meta">Next: Marketing review. No reply is due from you.</p> : null}
           {ctx.owner && row.actionable ? (

@@ -235,6 +235,14 @@ describe("signed-in business marketing conversation", () => {
   const proactive = (html: string) => html.match(/<section[^>]*aria-label="Marketing questions"[^>]*>.*?<\/section>/s)?.[0] ?? "";
   const responseQuery = (sql: string) => sql.includes("follow_up") && sql.includes("topic IS NOT NULL");
 
+  function insertDiscussion(review: ReturnType<typeof mockAssessment>["review"]) {
+    const ref = questionRef(review, review.questions[0]!);
+    fixture.sqlite.prepare(`INSERT INTO specialist_turns
+      (id,customer_id,site_id,actor,role,designation,organization,topic,question,intent,days,body,created,state,attempt,expires)
+      VALUES ('clarify',?,?,?,'marketing','grant-business',?,?,?,'discuss',28,'How much time would it take?',?,'queued','attempt',?)`)
+      .run(business, site, owner, org, ref.id, ref.text, question.events.E1.at, Date.now() + 60_000);
+  }
+
   it("offers an unsent assessment question before the ledger, without recording or sending anything", async () => {
     const { review, text } = mockAssessment();
     const changes = fixture.sqlite.prepare("SELECT total_changes() AS total");
@@ -302,6 +310,37 @@ describe("signed-in business marketing conversation", () => {
     expect(html).toContain(`id="question-${questionId}"`);
     expect(html).toContain("Record reply");
     expect(proactive(html)).toBe("");
+    insertDiscussion(review);
+    fixture.sqlite.prepare("UPDATE specialist_turns SET state='failed' WHERE id='clarify'").run();
+    const messages = fixture.sqlite.prepare("SELECT id, author FROM marketing_messages ORDER BY id");
+    const before = messages.all();
+    const afterDiscussion = await conversation();
+    expect(proactive(afterDiscussion)).toBe("");
+    expect(afterDiscussion.split(`id="question-${questionId}"`)).toHaveLength(2);
+    expect(afterDiscussion).toContain("Record reply");
+    expect(messages.all()).toEqual(before);
+  });
+
+  it.each(["answered", "failed"] as const)("offers the unsent original again when a pure discussion is %s, without writes", async (state) => {
+    const { review, text } = mockAssessment();
+    insertDiscussion(review);
+    expect(proactive(await conversation())).toBe("");
+    fixture.sqlite.prepare("UPDATE specialist_turns SET state='working' WHERE id='clarify'").run();
+    expect(proactive(await conversation())).toBe("");
+    fixture.sqlite.prepare("UPDATE specialist_turns SET state=?, answer=?, finished=? WHERE id='clarify'")
+      .run(state, state === "answered" ? "It would take two hours." : null, question.events.E1.at);
+    const changes = fixture.sqlite.prepare("SELECT total_changes() AS total");
+    const before = changes.get();
+    const html = await conversation();
+    const section = proactive(html);
+    expect(section).toContain(text);
+    expect(section).toContain("Original question unanswered");
+    expect(section).toContain("Next: you");
+    expect(section).not.toContain("Marketing Director’s follow-up:");
+    for (const action of ["Answer", "Discuss", "Defer"]) expect(section).toContain(`>${action}</button>`);
+    expect(html).toContain("How much time would it take?");
+    expect(html.indexOf(section)).toBeLessThan(html.indexOf('aria-label="Conversation messages"'));
+    expect(changes.get()).toEqual(before);
   });
 
   it("keeps a deferral and an answered question out of the proactive section unless the latest reply asks a follow-up", async () => {
@@ -344,7 +383,7 @@ describe("signed-in business marketing conversation", () => {
     expect(settled).toContain(followUp); // The previous reply is still in the chronological ledger.
   });
 
-  it("reads the same assessment question and recorded answer on Marketing and Today", async () => {
+  it("reads the same assessment question, discussion and recorded answer on Marketing and Today", async () => {
     const { review, text } = mockAssessment();
     const today = async (siteId = site) => renderToStaticMarkup(await Today({
       params: Promise.resolve({ customerId: business, siteId }), searchParams: Promise.resolve({}),
@@ -355,6 +394,21 @@ describe("signed-in business marketing conversation", () => {
       for (const page of await Promise.all([marketing(), today()])) {
         expect(page).toContain(text);
         expect(page).toContain("The workshop requires another person.");
+        expect(page).toContain(">Answer</button>");
+      }
+
+      insertDiscussion(review);
+      for (const page of await Promise.all([marketing(), today()])) {
+        expect(page).toContain("In discussion");
+        expect(page).toContain("Next: Marketing Director");
+        expect(page).not.toMatch(/>Answer<\/button>|1 thing needs you/);
+      }
+      fixture.sqlite.prepare("UPDATE specialist_turns SET state='answered', answer='It takes two hours.', finished=? WHERE id='clarify'")
+        .run(question.events.E1.at);
+      expect(await today()).toContain("1 thing needs you");
+      for (const page of await Promise.all([marketing(), today()])) {
+        expect(page).toContain("Original question unanswered");
+        expect(page).toContain("Next: you");
         expect(page).toContain(">Answer</button>");
       }
 

@@ -4,8 +4,9 @@ import { KIND_LABEL, OUTCOME_LABEL, STATE_LABEL } from "@/lib/content-job-labels
 import { plainJobReason, type ContentJobListItem } from "@/lib/content-jobs";
 import type { MarketingWorkspaceData } from "@/lib/marketing-load";
 import {
-  collectedAt, currentItems, day, findingCount, isFailedWork, plural, researchCollection, reviewOf, roleLabel, type NewsletterDecision,
+  collectedAt, currentItems, day, findingCount, isFailedWork, plural, researchCollection, reviewOf, type NewsletterDecision,
 } from "@/lib/marketing-projection";
+import { FeaturedFinding } from "./FeaturedFinding";
 import { MkCard, MkCta, MkHead, MkKicker, MkLink, MkLinks, MkStatusPath, viewHref, type MarketingContext } from "./MarketingParts";
 
 type Props = { ctx: MarketingContext; data: MarketingWorkspaceData };
@@ -69,7 +70,7 @@ export function ResearchStatus({ ctx, data }: Props) {
   );
 }
 
-export function MarketingBrief({ ctx, data }: Props) {
+export function MarketingBrief({ ctx, data, viewerId }: Props & { viewerId?: string }) {
   const review = reviewOf(data.review);
   const failed = data.jobs?.filter(isFailedWork) ?? [];
   const running = data.jobs?.filter((job) => job.latestOutcome === "running") ?? [];
@@ -77,7 +78,6 @@ export function MarketingBrief({ ctx, data }: Props) {
   const holds = items.filter((item) => item.status === "hold").length;
   const conditional = items.filter((item) => item.status === "conditional").length;
   const reports = review?.investigations ?? [];
-  const featuredReport = reports.find((report) => report.findings.length);
   const known = data.review.kind === "unconnected" || data.review.kind === "unreviewed" || data.review.kind === "failed" || data.review.kind === "running";
   const short = { unconnected: "Not connected", unreviewed: "Not reviewed", failed: "Didn’t finish", running: "In progress" } as const;
   const stateValue = known ? short[data.review.kind as keyof typeof short] : null;
@@ -136,13 +136,7 @@ export function MarketingBrief({ ctx, data }: Props) {
         </section>
         <section className="mk-lane" aria-labelledby="mk-findings-title">
           <h2 className="mk-lane-title" id="mk-findings-title">Findings and results</h2>
-          {featuredReport ? (
-            <div className="mk-lane-record">
-              <h3 className="mk-h3">{roleLabel(featuredReport.role)}</h3>
-              <p>{featuredReport.findings[0]?.observation}</p>
-              <MkLink href={`${viewHref(ctx, "investigations", { role: featuredReport.role })}#finding-1`}>Finding and evidence</MkLink>
-            </div>
-          ) : <p className="mk-meta">{review ? "No specialist findings attached to this review." : data.review.line}</p>}
+          <FeaturedFinding ctx={ctx} review={review} viewerId={viewerId} reviewLine={data.review.line} />
           <ResearchStatus ctx={ctx} data={data} />
           {review?.outcomes ? <p className="mk-meta">{review.outcomes.length ? plural(review.outcomes.length, "measured result") : "No measured results in this review."}</p> : null}
           <MkLink href={viewHref(ctx, "results")}>Open results</MkLink>

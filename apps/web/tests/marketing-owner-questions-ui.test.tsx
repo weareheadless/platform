@@ -69,7 +69,8 @@ describe("Marketing and Today research requests", () => {
     ["answer", "queued", "Answer recorded", "Waiting for a reply from the Marketing Director.", "Review conversation"],
     ["defer", "working", "You’ll check", "The Marketing Director is reviewing this message.", "Return to question"],
     ["answer", "failed", "Answer recorded", "No reply was received. Open the conversation to follow up.", "Review conversation"],
-    ["discuss", "answered", "In discussion", "The Marketing Director replied in the conversation.", "Review conversation"],
+    ["discuss", "queued", "In discussion", "Waiting for a reply from the Marketing Director.", "Review conversation"],
+    ["discuss", "working", "In discussion", "The Marketing Director is reviewing this message.", "Review conversation"],
   ] as const)("keeps a recorded %s when the latest reply is %s", (intent, state, status, progress, action) => {
     const context = { ...ctx, responses: { [ref.id]: { intent, state } } };
     for (const html of renderBoth(context)) {
@@ -78,12 +79,36 @@ describe("Marketing and Today research requests", () => {
       expect(html).toContain(action);
       expect(html).not.toContain('data-intent="answer"');
       expect(html).toContain("The assessment hasn’t changed here.");
-      if (intent === "defer") expect(html).toContain("Next: you");
+      if (state === "queued" || state === "working") {
+        expect(html).toContain("Next: Marketing Director");
+        expect(html).not.toContain("Next: you");
+      }
     }
     expect(ownerQuestions(context, review).filter((row) => needsOwner(context, row))).toHaveLength(0);
   });
 
-  it.each(["answered", "failed"] as const)("counts one follow-up and pins actions after a %s discussion", (state) => {
+  it.each(["answered", "failed"] as const)("restores the original with a pinned reference after a %s pure discussion", (state) => {
+    const context = { ...ctx, responses: { [ref.id]: { intent: "discuss" as const, state, latestTurnId: answered.latestTurnId } } };
+    const originalTopic = ref.id.replaceAll('"', "&quot;");
+    for (const html of [...renderBoth(context), renderDetail(context)]) {
+      expect(html).toContain("Original question unanswered");
+      expect(html).toContain("Next: you");
+      expect(html).not.toMatch(/data-follow-up|Marketing Director’s follow-up|Answer recorded|In discussion/);
+      for (const [intent, label] of [["answer", "Answer"], ["discuss", "Discuss"], ["defer", "Defer"]]) {
+        expect(html).toContain(`data-previous-turn="${answered.latestTurnId}" data-question="${ref.text}" data-topic="${originalTopic}" data-site="website-a" data-role="marketing" data-intent="${intent}" data-revision="0">${label}`);
+      }
+    }
+    expect(ownerQuestions(context, review).filter((row) => needsOwner(context, row)).map((row) => row.question?.id)).toEqual([ref.id]);
+    for (const blocked of [{ ...context, owner: false }, { ...context, questions: null }]) {
+      for (const html of renderBoth(blocked)) {
+        expect(html).toContain("Original question unanswered");
+        expect(html).not.toMatch(/data-intent|Review conversation|Next: you/);
+      }
+      expect(ownerQuestions(blocked, review).some((row) => needsOwner(blocked, row))).toBe(false);
+    }
+  });
+
+  it.each(["answered", "failed"] as const)("counts one follow-up and pins actions after a %s response", (state) => {
     const context = { ...ctx, responses: { [ref.id]: { ...answered, state } } };
     const originalTopic = ref.id.replaceAll('"', "&quot;");
     for (const html of [...renderBoth(context), renderDetail(context)]) {
@@ -190,6 +215,14 @@ describe("Marketing and Today research requests", () => {
       expect(html).toContain("/marketing/conversation?siteId=website-a#question-sent");
       expect(html).not.toMatch(/Sibling question|no question sent|data-intent="answer"/);
     }
+    const discussed = { ...context, responses: { [ref.id]: { intent: "discuss", state: "answered" } } } as const;
+    for (const html of renderBoth(discussed)) {
+      expect(html.split('<article class="mk-question">')).toHaveLength(2);
+      expect(html).toContain("#question-sent");
+      expect(html).toContain("Original question unanswered");
+      expect(html).toContain('data-intent="answer"');
+    }
+    expect(ownerQuestions(discussed, review).filter((row) => needsOwner(discussed, row)).map((row) => row.id)).toEqual(["sent"]);
     const followUpContext = { ...context, responses: { [ref.id]: answered } };
     for (const html of [...renderBoth(followUpContext), renderDetail(followUpContext)]) {
       expect(html.split(followUpText)).toHaveLength(2);

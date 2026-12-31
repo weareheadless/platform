@@ -71,7 +71,7 @@ export default async function MarketingWorkspace({ params, searchParams }: {
         : view === "opportunities" ? <OpportunitiesView ctx={ctx} data={data} item={item} />
         : view === "delivery" ? <DeliveryView ctx={ctx} data={data} />
         : view === "results" ? <ResultsView ctx={ctx} data={data} />
-        : <MarketingBrief ctx={ctx} data={data} />}
+        : <MarketingBrief ctx={ctx} data={data} viewerId={session.sub} />}
     </div>
   );
 }
