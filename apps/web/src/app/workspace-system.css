@@ -668,3 +668,17 @@
 .assistant-dock-sites { margin: 8px 0 0; padding: 0; list-style: none; display: grid; gap: 6px; }
 .assistant-dock-sites a { display: block; padding: 8px 10px; border-radius: 10px; background: #ffffff0a; color: inherit; text-decoration: none; }
 .assistant-dock-sites a:hover, .assistant-dock-sites a:focus-visible { background: #ffffff14; }
+.ask-responders { display: flex; flex-wrap: wrap; gap: 6px; padding: 8px 1rem; border-bottom: 1px solid var(--hair); }
+.ask-responders button { padding: 6px 10px; border-radius: 999px; border: 1px solid var(--hair); background: transparent; color: inherit; font: inherit; font-size: 0.85em; cursor: pointer; }
+.ask-responders button[aria-pressed="true"] { background: #ffffff14; border-color: currentColor; }
+.ask-handoff { display: grid; gap: 8px; padding: 12px 1rem; overflow-y: auto; flex: 1; align-content: start; }
+.ask-handoff p { margin: 0; }
+.ask-handoff-field { display: grid; gap: 4px; }
+.ask-handoff-quote { margin: 0; padding: 8px 10px; border-left: 2px solid currentColor; white-space: pre-wrap; overflow-wrap: anywhere; background: #ffffff0a; border-radius: 6px; }
+.ask-handoff-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.ask-handoff-actions button { padding: 6px 12px; border-radius: 10px; border: 1px solid var(--hair); background: transparent; color: inherit; font: inherit; cursor: pointer; }
+.ask-handoff-actions button.ask-handoff-primary { background: #ffffff1f; border-color: currentColor; }
+.ask-handoff-actions button:disabled { opacity: 0.5; cursor: default; }
+.ask-handoff-actions a { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
+.ask-handoff-notice { color: var(--warn, inherit); }
+.assistant-dock-draft { margin: 0; padding: 6px 1rem 0; }

@@ -2,6 +2,7 @@
 
 import { useContext, useEffect, useRef, useState } from "react";
 import { useFormStatus } from "react-dom";
+import { HANDOFF_MAX } from "@/lib/ask-handoff";
 import { EditorHandoffContext, type EditorHandoff } from "./workspace-surfaces";
 
 function Send({ disabled }: { disabled?: boolean }) {
@@ -21,12 +22,15 @@ export function ChatForm({
   disabled,
   placeholder = "Ask for any change…",
   initialDraft = "",
+  onDraftChange,
 }: {
   action: (formData: FormData) => Promise<void>;
   disabled?: boolean;
   placeholder?: string;
   /** A question another surface has already written; the owner sends it, or edits it. */
   initialDraft?: string;
+  /** Told of every change to the unsent words, so another responder can take them over. */
+  onDraftChange?: (draft: string) => void;
 }) {
   const form = useRef<HTMLFormElement>(null);
   const submitting = useRef(false);
@@ -43,6 +47,9 @@ export function ChatForm({
   useEffect(() => {
     if (handoff && appliedHandoff === handoff) handoff.consume();
   }, [handoff, appliedHandoff]);
+  useEffect(() => {
+    onDraftChange?.(draft);
+  }, [draft, onDraftChange]);
   // Ready to type on a computer; on a phone the keyboard would cover the site.
   useEffect(() => {
     if (!disabled && window.matchMedia("(min-width: 861px)").matches) form.current?.querySelector("textarea")?.focus({ preventScroll: true });
@@ -99,7 +106,10 @@ export function ChatForm({
           }
         }}
       />
-      <Send disabled={disabled || pending} />
+      {onDraftChange && draft.trim().length > HANDOFF_MAX ? (
+        <span role="alert">Shorten to {HANDOFF_MAX} characters to send.</span>
+      ) : null}
+      <Send disabled={disabled || pending || Boolean(onDraftChange && draft.trim().length > HANDOFF_MAX)} />
       <span id="chat-form-hint" className="chat-form-hint">Enter to send · Shift+Enter for a new line</span>
       {failure ? <span className="chat-form-error" role="alert">{failure}</span> : null}
     </form>
