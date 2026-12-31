@@ -172,12 +172,42 @@ export function OpportunitiesView({ ctx, data, item }: Props & { item: string | 
 
 /* ------------------------------------------------------------------ Delivery */
 
+function PublishedPage({ ctx, data, measure = false }: Props & { measure?: boolean }) {
+  const record = data.impact;
+  if (record === undefined) return null;
+  if (!record) return <p className="mk-meta">Publication receipts unavailable.</p>;
+  if (!record.latest) return <p className="mk-meta">No approved publication with a verified page URL for this site yet.</p>;
+  const { latest, result } = record;
+  return <MkCard label="Latest verified publication">
+    <MkKicker>Latest of {record.count} verified page publications · {day(latest.verified)}</MkKicker>
+    <h3 className="mk-h3">{latest.subject || new URL(latest.url).pathname}</h3>
+    {measure && (!result ? <p className="mk-meta">Search measurements unavailable.</p>
+      : !result.mature ? <p className="mk-meta">Collecting 28 days of search data through {result.after.end}.</p>
+      : <>
+        <dl className="mk-counts">
+          {([["Before", result.before], ["After", result.after]] as const).map(([name, p]) =>
+            <div key={name}><dt>{name} · {p.start} – {p.end}</dt>
+              <dd>{p.days === 28 && p.clicks !== null && p.impressions !== null
+                ? `${p.clicks} clicks · ${p.impressions} impressions` : `${p.days}/28 page days available`}</dd>
+            </div>)}
+        </dl>
+        <p className="mk-meta">Search Console for this URL around verification. These counts don’t establish leads or revenue.</p>
+      </>)}
+    <MkLinks>
+      <MkLink href={`${ctx.base}/jobs/${encodeURIComponent(latest.jobId)}${ctx.returnScope}`}>Open job</MkLink>
+      <MkLink href={latest.url} external>Published page</MkLink>
+      {!measure && <MkLink href={viewHref(ctx, "results")}>View results</MkLink>}
+    </MkLinks>
+  </MkCard>;
+}
+
 export function DeliveryView({ ctx, data }: Props) {
   const jobs = data.jobs;
   return (
     <>
       <MkHead small kicker="Delivery · across the business" title="Recent work & schedules"
         lead="Work records aren’t linked to the review’s ideas unless the record says so." />
+      <PublishedPage ctx={ctx} data={data} />
       <section aria-labelledby="mk-newsletters">
         <h2 className="mk-label" id="mk-newsletters">Newsletter choices</h2>
         {data.newsletters === null ? <p className="mk-meta">Newsletter decisions couldn’t be checked right now.</p>
@@ -227,6 +257,7 @@ export function ResultsView({ ctx, data }: Props) {
   return (
     <>
       <MkHead small kicker="Results · this website" title="What changed after delivery" lead="Results compare the same length of time before and after verified delivery. They don’t prove the work caused the change." />
+      <PublishedPage ctx={ctx} data={data} measure />
       {!review ? <NoReview ctx={ctx} data={data} /> : review.outcomes === undefined ? (
         <p className="mk-meta">This review doesn’t include measured results.</p>
       ) : !review.outcomes.length ? (

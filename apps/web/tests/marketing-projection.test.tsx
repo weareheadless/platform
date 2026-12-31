@@ -29,7 +29,7 @@ const finding = (patch: Partial<ResearchFinding> = {}): ResearchFinding => ({
 const researchList = (items: ResearchFinding[]): ResearchList => ({ total: 9, items, nextCursor: null, notConfigured: false, failed: false }) as ResearchList;
 const workspace = (patch: Partial<MarketingWorkspaceData> = {}): MarketingWorkspaceData => ({
   review: reviewState("unconnected"), jobs: [failed], newsletters: newsletterDecisions([newsletter]),
-  research: researchList([finding()]), search: undefined, ...patch,
+  research: researchList([finding()]), search: undefined, impact: undefined, ...patch,
 });
 const html = (node: React.ReactElement) => renderToStaticMarkup(node);
 
