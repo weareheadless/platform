@@ -236,6 +236,7 @@
 .agency-card > p { margin:0; }
 .agency-card > details { margin-top:auto; border-top:1px solid var(--brief-line); }
 .agency-card .briefing-finding { display:block; }
+.agency-card:has(> details[open]) > .agency-excerpt { display:none; }
 .agency-card:has(:target), .agency-card:focus-within { border-color:var(--brief-accent); }
 .agency-grid .agency-card { flex-wrap:nowrap; }
 .agency-grid .agency-card > * { min-width:0; overflow-wrap:anywhere; }

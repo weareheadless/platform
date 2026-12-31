@@ -105,13 +105,13 @@ export function MarketingPriorities({ view, customerId, siteId, questions, note 
         {investigations.map((investigation, roleIndex) => <div className="agency-card" key={investigation.role}>
           <small>{investigation.findings.length} {investigation.findings.length === 1 ? "finding" : "findings"} · {new Set(investigation.findings.flatMap(f => f.sources)).size} distinct references</small>
           <h4>{label(investigation.role)}</h4>
-          <p>{investigation.findings[0]?.observation ?? "No findings recorded"}</p>
+          <p className="agency-excerpt">{investigation.findings[0]?.observation ?? "No findings recorded"}</p>
           {investigation.findings.length ? <details>
           <summary>Findings, evidence &amp; limits</summary>
           {investigation.findings.map((finding, findingIndex) => <div id={`finding-${roleIndex}-${findingIndex}`} className="briefing-finding" key={findingIndex}>
           <div className="briefing-finding-role">Finding {findingIndex + 1}</div>
           <div className="briefing-finding-copy">
-            {findingIndex > 0 && <p className="briefing-observation">{finding.observation}</p>}
+            <p className="briefing-observation">{finding.observation}</p>
             <p><strong>Why it matters</strong>{finding.implication}</p>
             <details className="briefing-caveat">
               <summary>What remains uncertain</summary>
