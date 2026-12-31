@@ -91,23 +91,27 @@ export function MarketingPriorities({ view, customerId, siteId, questions, note 
           <span className="briefing-label">Where to meet them</span>
           <ul className="briefing-channel-list">{strategy.channels.map(channel => <li key={channel}>{channel}</li>)}</ul>
         </div>
+        <div className="briefing-strategy-cell">
+          <span className="briefing-label">What stays in place</span>
+          <p>{strategy.continuity}</p>
+        </div>
       </div>
-      <details className="briefing-continuity">
-        <summary>What stays in place</summary>
-        <p>{strategy.continuity}</p>
-      </details>
+      <a href="#investigations">Inspect the team’s research ↓</a>
     </header> : <h2 id="marketing-priority" className="briefing-fallback-title">The team’s recommendations</h2>}
 
-    {investigations.length > 0 ? <section className="briefing-investigation" aria-labelledby="briefing-investigation-title">
-      <details className="briefing-reports">
-      <summary id="briefing-investigation-title">Explore the team’s research · {investigations.length} {investigations.length === 1 ? "specialist" : "specialists"}</summary>
-      <div className="briefing-findings">
-        {investigations.map((investigation, roleIndex) => <details key={investigation.role}>
-          <summary>{label(investigation.role)} · {investigation.findings.length || "No findings recorded"}</summary>
+    <section id="investigations" className="briefing-investigation briefing-reports" aria-labelledby="briefing-investigation-title">
+      <h3 id="briefing-investigation-title">{investigations.length ? `Explore the team’s research · ${investigations.length} ${investigations.length === 1 ? "specialist" : "specialists"}` : "No specialist reports attached"}</h3>
+      <div className="agency-grid">
+        {investigations.map((investigation, roleIndex) => <div className="agency-card" key={investigation.role}>
+          <small>{investigation.findings.length} {investigation.findings.length === 1 ? "finding" : "findings"} · {new Set(investigation.findings.flatMap(f => f.sources)).size} distinct references</small>
+          <h4>{label(investigation.role)}</h4>
+          <p>{investigation.findings[0]?.observation ?? "No findings recorded"}</p>
+          {investigation.findings.length ? <details>
+          <summary>Findings, evidence &amp; limits</summary>
           {investigation.findings.map((finding, findingIndex) => <div id={`finding-${roleIndex}-${findingIndex}`} className="briefing-finding" key={findingIndex}>
           <div className="briefing-finding-role">Finding {findingIndex + 1}</div>
           <div className="briefing-finding-copy">
-            <p className="briefing-observation">{finding.observation}</p>
+            {findingIndex > 0 && <p className="briefing-observation">{finding.observation}</p>}
             <p><strong>Why it matters</strong>{finding.implication}</p>
             <details className="briefing-caveat">
               <summary>What remains uncertain</summary>
@@ -115,12 +119,11 @@ export function MarketingPriorities({ view, customerId, siteId, questions, note 
             </details>
             <EvidenceSources sources={finding.sources} />
           </div>
-        </div>)}</details>)}
+        </div>)}</details> : null}</div>)}
       </div>
-      </details>
-    </section> : null}
+    </section>
 
-    <section className="briefing-actions" aria-labelledby="briefing-actions-title">
+    <section id="opportunities" className="briefing-actions" aria-labelledby="briefing-actions-title">
       <div className="briefing-section-heading">
         <span className="briefing-section-pin" aria-hidden="true" />
         <div>
@@ -194,14 +197,24 @@ export function MarketingPriorities({ view, customerId, siteId, questions, note 
         ? <p className="briefing-stale-note">An earlier suggestion needs a fresh review. No action is needed from you.</p> : null}
     </section>
 
+    <section id="success-tests" aria-label="Results and success tests">
     {strategy ? <footer className="briefing-measurement">
       <div className="briefing-section-pin" aria-hidden="true" />
       <div className="briefing-measurement-copy">
         <h3>How we’ll judge the strategy</h3>
         <p>{strategy.measure}</p>
         <p className="briefing-window">Review window: {strategy.window}</p>
+        <a href="#marketing-results">View measured results ↓</a>
       </div>
     </footer> : null}
+    <div className="agency-grid">{currentItems.map((item, index) => item.proposal ?
+      <div className="agency-card" key={item.id}>
+        <small>Success test · Proposed work</small>
+        <h4>{item.proposal.title}</h4><p>{item.proposal.measure}</p>
+        <details><summary>What could change the plan</summary><p>{item.proposal.uncertainty}</p></details>
+        <a href={`#decision-${index + 1}`}>Trace the proposal ↑</a>
+      </div> : null)}</div>
+    </section>
 
   </section>;
 }

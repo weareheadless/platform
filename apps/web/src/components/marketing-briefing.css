@@ -208,6 +208,38 @@
 .briefing-note { margin: 1.35rem 0 0 clamp(3.55rem, 7vw, 5.75rem) !important; font-size: .86rem; }
 .briefing-empty { color: var(--brief-dim, #b6c1cf); }
 
+.marketing-overview { --brief-accent:#6ee7f2; --brief-panel:#171c25; --brief-line:#303844; gap:1.6rem; }
+.marketing-overview [id] { scroll-margin-top:6rem; }
+.agency-nav { display:flex; flex-wrap:wrap; gap:.4rem; border-block:1px solid var(--brief-line); padding:.6rem 0; }
+.agency-nav a { padding:.65rem .85rem; color:var(--brief-ink); border-radius:8px; text-decoration:none; }
+.agency-nav a:hover, .agency-nav a:focus-visible { color:var(--brief-accent); background:#173039; }
+.marketing-overview .agency-goal, .marketing-overview .briefing-opening, .marketing-overview .briefing-measurement {
+  border:1px solid #2a4952; background:linear-gradient(110deg,#142e36,#131e2a);
+  padding:clamp(1rem,3vw,2rem); border-radius:16px; margin:0;
+}
+.agency-goal h2, .marketing-overview .briefing-opening h2 { font:normal clamp(1.8rem,3.4vw,2.8rem)/1.12 Georgia,serif; margin:0; letter-spacing:-.035em; }
+.agency-goal a, .agency-card a, .agency-card summary, .agency-card small { color:var(--brief-accent); }
+.agency-card summary { cursor:pointer; padding:.65rem 0; }
+.marketing-overview .briefing-thread { display:none; }
+.marketing-overview .briefing-strategy, .marketing-overview .briefing-investigation, .marketing-overview .briefing-actions {
+  padding:0; border:0; background:none; margin:0 0 2rem;
+}
+.marketing-overview .agency-grid, .marketing-overview .briefing-strategy-grid {
+  display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,22rem),1fr)); gap:1rem;
+  margin:1rem 0; padding:0; border:0;
+}
+.marketing-overview .agency-grid .agency-card, .marketing-overview .briefing-strategy-grid .briefing-strategy-cell {
+  min-width:0; display:flex; flex-direction:column; gap:.75rem; justify-content:flex-start;
+  padding:clamp(1rem,2vw,1.4rem); background:var(--brief-panel); border:1px solid var(--brief-line); border-radius:15px;
+}
+.agency-card :is(h3,h4) { margin:0; font-size:1.2rem; line-height:1.3; letter-spacing:-.02em; }
+.agency-card > p { margin:0; }
+.agency-card > details { margin-top:auto; border-top:1px solid var(--brief-line); }
+.agency-card .briefing-finding { display:block; }
+.agency-card:has(:target), .agency-card:focus-within { border-color:var(--brief-accent); }
+.agency-grid .agency-card { flex-wrap:nowrap; }
+.agency-grid .agency-card > * { min-width:0; overflow-wrap:anywhere; }
+
 @media (max-width: 960px) {
   .briefing-opening { grid-template-columns:44px minmax(0,1fr); }
   .briefing-index { grid-column:2; }
