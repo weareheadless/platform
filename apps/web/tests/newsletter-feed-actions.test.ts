@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import type { Item } from "@/lib/content";
 import { assembleFeed } from "@/lib/feed";
+import { loadMarketingWorkspace } from "@/lib/marketing-load";
 import {
   claimNewsletterActions,
   performNewsletterPick,
@@ -22,6 +23,18 @@ const UPDATED_A = "2026-12-28T14:01:10.345Z";
 const UPDATED_B = "2026-12-28T14:02:16.260Z";
 
 type Sqlite = ReturnType<typeof testDatabase>["sqlite"];
+
+it("keeps the pending pair in Marketing behind 60 newer expired items", async () => {
+  const { database, sqlite } = setup();
+  for (let i = 0; i < 60; i++) {
+    seedNewsletterItem(sqlite, { id: `expired-${i}`, letter: "a", externalId: `old-${i}`, updatedAt: UPDATED_A,
+      state: "expired" });
+  }
+  sqlite.prepare("UPDATE items SET happened_at = ? WHERE state = 'expired'").run(UPDATED_B);
+  const data = await loadMarketingWorkspace(database, { actorId: "viewer", canAccess: async () => false, canDecide: async () => false }, CUSTOMER, SITE, "delivery");
+  expect(data.newsletters).toHaveLength(1);
+  expect(data.newsletters![0]!.options).toHaveLength(2);
+});
 
 function seedNewsletterItem(
   sqlite: Sqlite,
@@ -56,7 +69,7 @@ function seedNewsletterItem(
       `https://app.hubspot.com/email/${PORTAL}/edit/${overrides.externalId}/content`,
       "Composed in HubSpot and not sent.",
       "2026-12-28T14:01:00Z",
-      `newsletter-2026-12-28-${overrides.letter}`,
+      overrides.state === "expired" ? overrides.id : `newsletter-2026-12-28-${overrides.letter}`,
       "2026-12-30T11:55:00Z",
       overrides.externalId,
       overrides.updatedAt,

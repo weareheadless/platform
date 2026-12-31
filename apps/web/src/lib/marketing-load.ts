@@ -3,7 +3,7 @@
  * already makes; a failed read is `null` (shown as unavailable), never an empty list.
  */
 import { listContentJobs } from "./content-jobs";
-import { readItems } from "./content";
+import { readFeedItems } from "./content";
 import { listOpportunities, type OpportunityList } from "./crawlseo";
 import { crawlseoSiteRef, readCrawlseoRefs } from "./crawlseo-refs";
 import type { D1Database } from "./d1";
@@ -34,7 +34,7 @@ export async function loadMarketingWorkspace(database: D1Database, viewer: Marke
     readPriorities(database, viewer, customerId, siteId),
     work ? listContentJobs(database, { customerId, limit: MARKETING_JOBS, latestRunsFirst: true }).catch(() => null) : null,
     // The feed's own newsletter read (same bound as the feed): the items it groups into one decision.
-    work ? readItems(database, { customerId, limit: 60 }).catch(() => null) : null,
+    work ? readFeedItems(database, customerId).catch(() => null) : null,
     work ? readNewsletterActions(database, customerId).catch(() => null) : null,
     wantsResearch || wantsSearch ? readCrawlseoRefs(database, customerId).catch(() => null) : null,
   ]);

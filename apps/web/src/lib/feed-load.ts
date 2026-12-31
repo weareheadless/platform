@@ -1,5 +1,5 @@
 import { listOpportunities, readBrief, type OpportunityCounts, type OpportunityRow } from "./crawlseo";
-import { LIVE_STATES, readItems, type Item } from "./content";
+import { readFeedItems, type Item } from "./content";
 import type { D1Database } from "./d1";
 import { readEditorialApprovals, readEditorialDismissals } from "./editorial-actions";
 import { readNewsletterActions } from "./newsletter-actions";
@@ -52,7 +52,7 @@ export async function loadFeed(
   const researchSiteId = refs.site(site.id);
 
   const [items, researchList, ratings, messages, publishes, editorialApprovals, editorialDismissals, newsletterActions] = await Promise.all([
-    readItems(database, { customerId, states: LIVE_STATES, limit: 60 }),
+    readFeedItems(database, customerId),
     researchSiteId
       ? listResearchFindings(researchSiteId, { limit: 30 })
       : Promise.resolve({ total: 0, items: [], nextCursor: null, notConfigured: true, failed: false }),

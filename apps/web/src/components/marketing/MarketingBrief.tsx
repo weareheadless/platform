@@ -72,7 +72,8 @@ export function MarketingBrief({ ctx, data }: Props) {
   const review = reviewOf(data.review);
   const failed = data.jobs?.filter(isFailedWork) ?? [];
   const items = review ? currentItems(review) : [];
-  const holds = items.filter((item) => item.status === "hold" || item.status === "conditional").length;
+  const holds = items.filter((item) => item.status === "hold").length;
+  const conditional = items.filter((item) => item.status === "conditional").length;
   const reports = review?.investigations ?? [];
   const known = data.review.kind === "unconnected" || data.review.kind === "unreviewed" || data.review.kind === "failed" || data.review.kind === "running";
   const short = { unconnected: "Not connected", unreviewed: "Not reviewed", failed: "Didn’t finish", running: "In progress" } as const;
@@ -99,7 +100,7 @@ export function MarketingBrief({ ctx, data }: Props) {
         { label: "Investigations", value: review ? plural(reports.length, "specialist") : stateValue,
           note: review ? plural(findingCount(review), "finding") : "Research is listed separately", href: viewHref(ctx, "investigations") },
         { label: "Opportunities", value: review ? plural(items.filter((i) => i.proposal).length, "idea") : stateValue,
-          note: review ? `${holds} conditional or on hold` : "Search board kept separate", href: viewHref(ctx, "opportunities") },
+          note: review ? `${conditional} conditional · ${holds} on hold` : "Search board kept separate", href: viewHref(ctx, "opportunities") },
         { label: "Delivery", value: data.jobs ? (failed.length ? `${failed.length} failed` : data.jobs.length ? plural(data.jobs.length, "recent job") : "No work recorded") : null,
           note: data.newsletters?.length ? plural(data.newsletters.length, "newsletter choice") : "Recent work & schedules", href: viewHref(ctx, "delivery") },
         { label: "Results", value: review ? (review.outcomes?.length ? `${review.outcomes.length} measured` : "None recorded") : null,
