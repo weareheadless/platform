@@ -16,9 +16,17 @@ export const priorities = z.object({
   investigationCycle: text.optional(),
   strategy: z.object({ objective: text, audience: text, offer: text, channels: z.array(text), rationale: text,
     measure: text, window: text, continuity: text, cutoff: date }).optional(),
-  investigations: z.array(z.object({ role: text, findings: z.array(z.object({
-    observation: text, implication: text, uncertainty: text, sources: z.array(text).min(1),
-  })) })).optional(),
+  investigations: z.array(z.object({ role: text,
+    // The specialist's own coverage note, including when it found nothing.
+    notes: text.optional(),
+    findings: z.array(z.object({
+      observation: text, implication: text, uncertainty: text, sources: z.array(text).min(1),
+    })) })).optional(),
+  // Readable records behind source references, keyed by the exact cycle and `collection:id` source.
+  evidence: z.array(z.object({
+    cycle: text, source: z.string().regex(/^[^:\s]+:\S+$/), label: text,
+    url: z.string().optional(), date: z.string().optional(),
+  })).optional(),
   outcomes: z.array(z.object({
     baseline: z.object({ data: z.object({
       metric: z.enum(["qualifiedVisits", "qualifiedLeads", "bookings", "sales", "revenue", "contribution"]),
@@ -39,7 +47,7 @@ export const priorities = z.object({
   })),
   questions: z.array(z.object({
     question: text, revision: marketingRevision, fact: text, baseRevision: marketingRevision,
-    status: z.literal("open"), requests: z.array(z.object({ opportunity: text, opportunityRevision: marketingRevision })),
+    status: z.literal("open"), requests: z.array(z.object({ opportunity: text, opportunityRevision: marketingRevision, reason: text.optional() })),
   })),
 }).refine(view => new Set(view.items.map(item => item.id)).size === view.items.length && view.items.every(item => {
   const current = item.planRevision === view.planRevision && item.cycle && item.cutoff && item.objective;

@@ -6,7 +6,7 @@ import { useEffect, useRef } from "react";
 
 import { Icon } from "@/components/icon";
 
-const PRIMARY = [
+export const PRIMARY = [
   { key: "feed", label: "Today", icon: "inbox", site: true },
   { key: "leads", label: "Leads", icon: "newsletter", site: true },
   { key: "website", label: "Website", icon: "website", site: true },
@@ -15,13 +15,14 @@ const PRIMARY = [
   { key: "settings", label: "Settings", icon: "gear", site: false },
 ];
 
-const ACTIVITY = { key: "runs", label: "Activity", icon: "pulse", site: false };
-type Item = (typeof PRIMARY)[number];
+export const ACTIVITY = { key: "runs", label: "Activity", icon: "pulse", site: false };
+export type SectionItem = (typeof PRIMARY)[number];
+type Item = SectionItem;
 const MARKETING = new Set(["marketing", "seo", "updates", "content", "jobs"]);
 const WEBSITE = new Set(["website", "pages", "autopilot", "history", "editor"]);
 
 /** The section a path is in, and the site it names (when it is a site screen). */
-function sectionOf(pathname: string): { section: string; siteId: string | null } {
+export function sectionOf(pathname: string): { section: string; siteId: string | null } {
   const site = pathname.match(/^\/c\/[^/]+\/site\/([^/]+)(?:\/([^/]+))?/);
   if (site) {
     const siteId = site[1]!;
@@ -37,7 +38,7 @@ function sectionOf(pathname: string): { section: string; siteId: string | null }
   return { section, siteId: null };
 }
 
-function hrefFor(item: Item, customerId: string, siteId: string | null): string {
+export function hrefFor(item: Item, customerId: string, siteId: string | null): string {
   if (item.key === "marketing" && siteId) return `/c/${customerId}/marketing?siteId=${siteId}`;
   if (!item.site) return `/c/${customerId}/${item.key}`;
   // A site screen keeps its site; otherwise the account resolver finds the newest one.
@@ -48,13 +49,18 @@ function hrefFor(item: Item, customerId: string, siteId: string | null): string 
   return `/c/${customerId}/${item.key}`;
 }
 
+/** The primary destination a section belongs to: SEO, Posts and Jobs are in Marketing. */
+export function primaryOf(section: string): string {
+  return MARKETING.has(section) ? "marketing" : WEBSITE.has(section) ? "website" : section;
+}
+
 export function SectionNav({ fallbackCustomer, operator }: { fallbackCustomer: string; operator: boolean }) {
   const pathname = usePathname();
   const mobileRef = useRef<HTMLDetailsElement>(null);
   const customerId = pathname.match(/^\/c\/([^/]+)/)?.[1] ?? fallbackCustomer;
   const { section: active, siteId } = sectionOf(pathname);
   const items = operator ? [...PRIMARY, ACTIVITY] : PRIMARY;
-  const primary = MARKETING.has(active) ? "marketing" : WEBSITE.has(active) ? "website" : active;
+  const primary = primaryOf(active);
 
   // A choice closes the menu; so does moving to another page.
   useEffect(() => {

@@ -460,6 +460,7 @@ export function FeedView({
   board,
   pulse,
   marketingConversation,
+  afterDecision,
   marketingQuestionCount = 0,
 }: {
   customerId: string;
@@ -489,6 +490,8 @@ export function FeedView({
   board: OpportunityCounts | null;
   pulse: { clicks: number; impressions: number; sessions: number; observed: string | null } | null;
   marketingConversation?: React.ReactNode;
+  /** Shown in the decision panel, under the decision: Today's dated failures and review state. */
+  afterDecision?: React.ReactNode;
   marketingQuestionCount?: number;
 }) {
   const total = pinned.length + stream.length;
@@ -580,7 +583,7 @@ export function FeedView({
       {filter === "all" ? (
         <>
           <div className="today-bento">
-            <section className="today-panel today-hero-panel" aria-label="One decision">
+            <section className="today-panel today-hero-panel" id="ow-decision" aria-label="One decision">
               {hero ? (
                 <>
                   <DecisionHero entry={hero} base={base} />
@@ -609,6 +612,7 @@ export function FeedView({
                   </div>
                 </>
               ) : <div className="today-clear"><h2>Nothing waiting on you.</h2><p>The next decision appears here.</p><Link href={`${base}/seo`}>Review SEO recommendations ↗</Link></div>}
+              {afterDecision}
             </section>
             <section className="today-panel today-numbers" aria-labelledby="today-glance-title">
               <h2 id="today-glance-title">At a glance</h2>

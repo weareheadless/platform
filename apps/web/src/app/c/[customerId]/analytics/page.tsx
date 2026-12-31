@@ -1,13 +1,25 @@
 import Link from "next/link";
-import "./analytics-workspace.css";
+import type { ReactNode } from "react";
 
-import { BarList, TrendChart, type TrendSeries } from "@/components/analytics-charts";
-import { Kpi } from "@/components/analytics-kpi";
+import "@/components/owner-preview/spaces.css";
+import { Chart } from "@/components/owner-preview/SpacesAnalytics";
 import { requireAccess } from "@/lib/auth";
+import {
+  compare,
+  dailySeries,
+  daysOf,
+  recordedDays,
+  sumRecorded,
+  windowsEnding,
+  windowsForRange,
+  type Change,
+  type Coverage,
+  type DayWindow,
+  type Measured,
+} from "@/lib/analytics-windows";
 import { db } from "@/lib/db";
 import { readAnalytics, CrawlSeoHttpError, type AnalyticsDay, type SearchAnalytics, type SearchRow } from "@/lib/crawlseo";
 import { pagePath } from "@/lib/plain";
-import { readBindings } from "@/lib/views";
 import { readCrawlseoRefs } from "@/lib/crawlseo-refs";
 
 const RANGES = [
@@ -17,39 +29,6 @@ const RANGES = [
 ] as const;
 
 type Totals = { clicks: number; impressions: number; position: number | null };
-
-function isoDay(date: Date): string {
-  return date.toISOString().slice(0, 10);
-}
-
-function windowFor(days: number) {
-  const end = new Date();
-  end.setUTCDate(end.getUTCDate() - 1);
-  const start = new Date(end);
-  start.setUTCDate(start.getUTCDate() - (days - 1));
-  const previousEnd = new Date(start);
-  previousEnd.setUTCDate(previousEnd.getUTCDate() - 1);
-  const previousStart = new Date(previousEnd);
-  previousStart.setUTCDate(previousStart.getUTCDate() - (days - 1));
-  return {
-    start: isoDay(start),
-    end: isoDay(end),
-    previousStart: isoDay(previousStart),
-    previousEnd: isoDay(previousEnd),
-  };
-}
-
-function daysBetween(start: string, end: string): string[] {
-  const out: string[] = [];
-  const cursor = new Date(`${start}T00:00:00Z`);
-  const last = new Date(`${end}T00:00:00Z`);
-  if (Number.isNaN(cursor.getTime()) || Number.isNaN(last.getTime())) return out;
-  for (let guard = 0; cursor <= last && guard < 400; guard += 1) {
-    out.push(isoDay(cursor));
-    cursor.setUTCDate(cursor.getUTCDate() + 1);
-  }
-  return out;
-}
 
 function aggregate(rows: SearchRow[]): Totals {
   let clicks = 0;
@@ -72,82 +51,27 @@ function aggregate(rows: SearchRow[]): Totals {
  *
  * A read older than the rollup carries only ranked rows, and those are the top of the window:
  * adding them up undercounts (a real site with 216 clicks in 28 days showed 32). The sum of rows
- * is kept only as that older read's answer, which is why the footer says which one was used.
+ * is kept only as that older read's answer; it is marked inexact, so no change is computed from it
+ * and the footer says which one was used.
  */
-function totalsOf(section: SearchAnalytics["gsc"]): Totals {
-  if (section.totals) return section.totals;
-  return aggregate(section.pages.length ? section.pages : section.queries);
+function totalsOf(section: SearchAnalytics["gsc"]): Totals & { exact: boolean } {
+  if (section.totals) return { ...section.totals, exact: true };
+  return { ...aggregate(section.pages.length ? section.pages : section.queries), exact: false };
 }
 
-function dailyFromSeries(series: { date: string; clicks: number; impressions: number }[], dates: string[]) {
-  const byDate = new Map(series.map((row) => [row.date, row]));
-  return {
-    clicks: dates.map((date) => byDate.get(date)?.clicks ?? 0),
-    impressions: dates.map((date) => byDate.get(date)?.impressions ?? 0),
-  };
-}
-
-function dailySearch(rows: SearchRow[], dates: string[]): { clicks: number[]; impressions: number[] } {
-  const byDate = new Map<string, { clicks: number; impressions: number }>();
-  for (const row of rows) {
-    if (!row.date) continue;
-    const entry = byDate.get(row.date) ?? { clicks: 0, impressions: 0 };
-    entry.clicks += Number.isFinite(row.clicks) ? row.clicks : 0;
-    entry.impressions += Number.isFinite(row.impressions) ? row.impressions : 0;
-    byDate.set(row.date, entry);
-  }
-  return {
-    clicks: dates.map((date) => byDate.get(date)?.clicks ?? 0),
-    impressions: dates.map((date) => byDate.get(date)?.impressions ?? 0),
-  };
-}
-
-function dailySite(daily: AnalyticsDay[], dates: string[]): { sessions: number[]; views: number[]; users: number[] } {
-  const byDate = new Map(daily.map((row) => [row.date, row]));
-  return {
-    sessions: dates.map((date) => byDate.get(date)?.sessions ?? 0),
-    views: dates.map((date) => byDate.get(date)?.screenPageViews ?? 0),
-    users: dates.map((date) => byDate.get(date)?.activeUsers ?? 0),
-  };
-}
-
-function pctChange(current: number, previous: number): number | null {
-  if (!previous) return null;
-  return ((current - previous) / previous) * 100;
-}
-
-function groupQueries(rows: SearchRow[]) {
+function groupBy(rows: SearchRow[], key: "query" | "url") {
   const map = new Map<string, { clicks: number; impressions: number; weighted: number; weight: number }>();
   for (const row of rows) {
-    const key = row.query ?? "";
-    if (!key) continue;
-    const entry = map.get(key) ?? { clicks: 0, impressions: 0, weighted: 0, weight: 0 };
+    const label = row[key] ?? "";
+    if (!label) continue;
+    const entry = map.get(label) ?? { clicks: 0, impressions: 0, weighted: 0, weight: 0 };
     entry.clicks += row.clicks;
     entry.impressions += row.impressions;
     if (typeof row.position === "number" && row.impressions > 0) {
       entry.weighted += row.position * row.impressions;
       entry.weight += row.impressions;
     }
-    map.set(key, entry);
-  }
-  return [...map.entries()]
-    .map(([label, value]) => ({ label, ...value, position: value.weight ? value.weighted / value.weight : null }))
-    .sort((a, b) => b.clicks - a.clicks || b.impressions - a.impressions);
-}
-
-function groupPages(rows: SearchRow[]) {
-  const map = new Map<string, { clicks: number; impressions: number; weighted: number; weight: number }>();
-  for (const row of rows) {
-    const key = row.url ?? "";
-    if (!key) continue;
-    const entry = map.get(key) ?? { clicks: 0, impressions: 0, weighted: 0, weight: 0 };
-    entry.clicks += row.clicks;
-    entry.impressions += row.impressions;
-    if (typeof row.position === "number" && row.impressions > 0) {
-      entry.weighted += row.position * row.impressions;
-      entry.weight += row.impressions;
-    }
-    map.set(key, entry);
+    map.set(label, entry);
   }
   return [...map.entries()]
     .map(([label, value]) => ({ label, ...value, position: value.weight ? value.weighted / value.weight : null }))
@@ -169,8 +93,13 @@ function formatDay(value: string | null | undefined): string {
   return Number.isNaN(date.getTime()) ? value : date.toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" });
 }
 
-function formatNumber(value: number): string {
-  return value.toLocaleString("en-GB");
+function formatRange(window: DayWindow | { first: string | null; last: string | null }): string {
+  const [first, last] = "start" in window ? [window.start, window.end] : [window.first, window.last];
+  return first && last ? `${formatDay(first)} – ${formatDay(last)}` : "no days";
+}
+
+function formatNumber(value: number | null): string {
+  return value === null ? "—" : value.toLocaleString("en-GB");
 }
 
 /** A stored URL becomes the path a person recognises; an encoded slug is decoded for reading. */
@@ -197,6 +126,108 @@ function connectionNote(section: SearchAnalytics["gsc"] | SearchAnalytics["ga4"]
   return `${label} is currently unavailable.`;
 }
 
+const STATUS_LABEL: Record<string, string> = {
+  connected: "Connected",
+  unconnected: "Not connected",
+  needs_reauth: "Needs reconnecting",
+  revoked: "Access revoked",
+  ambiguous: "Property not chosen",
+};
+
+function Delta({ change, compared, inverse }: { change: Change; compared: string; inverse?: boolean }) {
+  if (change.value === null || !Number.isFinite(change.value)) {
+    return <span className="ws-delta" data-tone="muted">{change.reason}</span>;
+  }
+  const pct = Math.abs(change.value * 100).toFixed(1);
+  const flat = Math.abs(change.value * 100) < 0.05;
+  const good = inverse ? change.value < 0 : change.value > 0;
+  const word = flat ? "unchanged" : change.value > 0 ? "up" : "down";
+  return (
+    <span className="ws-delta" data-tone={flat ? "muted" : good ? "ok" : "bad"} aria-label={`${word} ${pct} per cent against ${compared}`}>
+      <span aria-hidden="true">{flat ? "·" : change.value > 0 ? "▲" : "▼"}</span> {pct}% vs {compared}
+    </span>
+  );
+}
+
+function Kpi({ label, value, measured, change, compared, source, href, inverse }: {
+  label: string;
+  value: string;
+  measured: Measured;
+  change: Change;
+  compared: string;
+  source: string;
+  href: string;
+  inverse?: boolean;
+}) {
+  return (
+    <Link className="ws-kpi" href={href}>
+      <span className="ws-eyebrow">{label}</span>
+      <b>{value}</b>
+      <Delta change={change} compared={compared} inverse={inverse} />
+      <small>{source} · {measured.recorded} of {measured.days} days recorded{inverse ? " · lower is better" : ""}</small>
+    </Link>
+  );
+}
+
+function Bars({ eyebrow, title, rows, note }: { eyebrow: string; title: string; rows: { label: string; value: number; detail?: string }[]; note?: string }) {
+  const max = Math.max(1, ...rows.map((row) => row.value));
+  return (
+    <div className="ws-card ws-tight">
+      <p className="ws-eyebrow">{eyebrow}</p>
+      <h3 className="ws-h3">{title}</h3>
+      {rows.length ? (
+        <ul className="ws-bars">
+          {rows.map((row) => (
+            <li key={row.label}>
+              <span>{row.label}{row.detail ? <small className="ws-muted"> · {row.detail}</small> : null}</span>
+              <span className="ws-bar-track" aria-hidden="true"><span style={{ width: `${(row.value / max) * 100}%` }} /></span>
+              <b>{formatNumber(row.value)}</b>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="ws-empty">Not recorded.</p>
+      )}
+      {note ? <p className="ws-muted ws-small">{note}</p> : null}
+    </div>
+  );
+}
+
+function Frame({ children }: { children: ReactNode }) {
+  return (
+    <div className="ws-root">
+      <section className="ws-space ws-analytics" aria-labelledby="ws-analytics-title">{children}</section>
+    </div>
+  );
+}
+
+function Missing({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <Frame>
+      <p className="ws-eyebrow">Analytics</p>
+      <h1 id="ws-analytics-title" className="ws-title">Analytics</h1>
+      <div className="ws-missing">
+        <h2 className="ws-h3">{title}</h2>
+        {children}
+      </div>
+    </Frame>
+  );
+}
+
+function measuredOf(values: (number | null)[], exact: boolean, total?: number | null): Measured {
+  const recorded = values.filter((value) => value !== null).length;
+  return { total: total === undefined ? sumRecorded(values) : total, recorded, days: values.length, exact };
+}
+
+function ratio(top: Measured, bottom: Measured, exact: boolean): Measured {
+  return {
+    total: top.total !== null && bottom.total ? top.total / bottom.total : null,
+    recorded: Math.min(top.recorded, bottom.recorded),
+    days: top.days,
+    exact,
+  };
+}
+
 export default async function AnalyticsPage({
   params,
   searchParams,
@@ -212,68 +243,89 @@ export default async function AnalyticsPage({
 
   if (customerId === "all") {
     return (
-      <>
-        <header className="head analytics-head"><h1>Analytics</h1></header>
-        <p className="empty big">Choose a customer to see their search and site measurements.</p>
-      </>
+      <Missing title="Choose a customer">
+        <p className="ws-muted">Choose a customer to see their search and site measurements.</p>
+      </Missing>
     );
   }
 
   const database = await db();
-  const [bindings, customer] = await Promise.all([
-    readBindings(database, customerId),
+  const [refs, customer] = await Promise.all([
+    readCrawlseoRefs(database, customerId),
     database.prepare("SELECT domain FROM customers WHERE id = ?1").bind(customerId).first<{ domain: string | null }>(),
   ]);
-  const projectId = (await readCrawlseoRefs(database, customerId)).project ?? undefined;
+  const projectId = refs.project ?? undefined;
   const domain = customer?.domain?.replace(/^https?:\/\//, "").replace(/^www\./, "").replace(/\/$/, "");
 
   if (!projectId) {
     return (
-      <>
-        <header className="head analytics-head"><h1>Analytics</h1></header>
-        <section className="analytics-missing">
-          <h2>Search data is not connected</h2>
-          <p>This account has no CrawlSEO project yet, so there are no measurements to read. Recommendations and Analytics both start from that connection.</p>
-          <Link className="btn" href={`${base}/settings`}>Open settings <span className="btn-arrow">↗</span></Link>
-        </section>
-      </>
+      <Missing title="Search data is not connected">
+        <p className="ws-muted">This account has no CrawlSEO project yet, so there are no measurements to read. Recommendations and Analytics both start from that connection.</p>
+        <div className="ws-actions"><Link className="ws-ghost" href={`${base}/settings#connections`}>Open connections →</Link></div>
+      </Missing>
     );
   }
 
-  const window = windowFor(days);
+  const { current: window, previous: before } = windowsForRange(days);
   let current: SearchAnalytics;
   let previous: SearchAnalytics | null = null;
   try {
     [current, previous] = await Promise.all([
       readAnalytics(projectId, { startDate: window.start, endDate: window.end }),
-      readAnalytics(projectId, { startDate: window.previousStart, endDate: window.previousEnd }).catch(() => null),
+      // A comparison that cannot be read is no comparison: it never becomes a zero baseline.
+      readAnalytics(projectId, { startDate: before.start, endDate: before.end }).catch(() => null),
     ]);
   } catch (error) {
     // A refusal is a state of the connection, not a bad moment at the other end: no reload
     // advice, and nothing drawn in its place.
     const refused = error instanceof CrawlSeoHttpError && error.refused;
     return (
-      <>
-        <header className="head analytics-head"><h1>Analytics</h1></header>
-        <section className="analytics-missing">
-          <h2>{refused ? "Search measurements are not connected for this site yet" : "Measurements could not be read"}</h2>
-          <p>
-            {refused
-              ? "CrawlSEO holds this site's project but nothing is measuring it, so there is no search or site history to read. Nothing has been replaced with a zero or an estimate."
-              : "CrawlSEO did not answer just now. Nothing has been replaced with a zero or an estimate. Reload to try again."}
-          </p>
-        </section>
-      </>
+      <Missing title={refused ? "Search measurements are not connected for this site yet" : "Measurements could not be read"}>
+        <p className="ws-muted">
+          {refused
+            ? "CrawlSEO holds this site's project but nothing is measuring it, so there is no search or site history to read. Nothing has been replaced with a zero or an estimate."
+            : "CrawlSEO did not answer just now. Nothing has been replaced with a zero or an estimate. Reload to try again."}
+        </p>
+        <div className="ws-actions"><Link className="ws-ghost" href={`${base}/settings#connections`}>Connection details →</Link></div>
+      </Missing>
     );
   }
+  const unreadComparison = previous ? undefined : "The comparison period could not be read. No comparison made.";
 
-  const dates = daysBetween(window.start, window.end);
+  /* Search Console: the selected window, day by day, recorded where the source reports coverage. */
+  const gscCoverages: Coverage[] = [current.gsc.coverage, previous?.gsc.coverage];
+  const gscAvailable = current.gsc.status === "available";
   const gscRows = current.gsc.pages.length ? current.gsc.pages : current.gsc.queries;
+  /* Only the daily rollup gives a day's total; ranked rows are the top of the window, so an older read draws no line. */
+  const hasDaily = Boolean(current.gsc.daily?.length);
+  const searchSeries = (section: SearchAnalytics["gsc"], span: DayWindow, key: "clicks" | "impressions") =>
+    dailySeries(span, section.daily ?? [], (row) => row[key], gscCoverages);
+  const dates = daysOf(window);
+  const noDays = dates.map(() => null);
   const search = totalsOf(current.gsc);
-  const searchBefore = previous ? totalsOf(previous.gsc) : { clicks: 0, impressions: 0, position: null };
-  const searchDaily = current.gsc.daily?.length ? dailyFromSeries(current.gsc.daily, dates) : dailySearch(gscRows, dates);
-  const queries = groupQueries(current.gsc.queries);
-  const pages = groupPages(current.gsc.pages);
+  const searchBefore = previous ? totalsOf(previous.gsc) : null;
+  const clickValues = gscAvailable && hasDaily ? searchSeries(current.gsc, window, "clicks") : noDays;
+  const impressionValues = gscAvailable && hasDaily ? searchSeries(current.gsc, window, "impressions") : noDays;
+  const searchCover = recordedDays(window, gscAvailable ? gscCoverages : []);
+  const searchBeforeCover = recordedDays(before, previous && previous.gsc.status === "available" ? gscCoverages : []);
+  const covered = (cover: { recorded: number; days: number }, total: number | null, exact: boolean): Measured => ({
+    total: cover.recorded ? total : null,
+    recorded: cover.recorded,
+    days: cover.days,
+    exact,
+  });
+  const clicks = covered(searchCover, search.clicks, search.exact);
+  const impressions = covered(searchCover, search.impressions, search.exact);
+  const clicksBefore = searchBefore ? covered(searchBeforeCover, searchBefore.clicks, searchBefore.exact) : null;
+  const impressionsBefore = searchBefore ? covered(searchBeforeCover, searchBefore.impressions, searchBefore.exact) : null;
+  const ctr = ratio(clicks, impressions, search.exact);
+  const ctrBefore = clicksBefore && impressionsBefore ? ratio(clicksBefore, impressionsBefore, clicksBefore.exact) : null;
+  const position = covered(searchCover, search.position, search.exact);
+  const positionBefore = searchBefore ? covered(searchBeforeCover, searchBefore.position, searchBefore.exact) : null;
+  const compared = formatRange(before);
+
+  const queries = groupBy(current.gsc.queries, "query");
+  const pages = groupBy(current.gsc.pages, "url");
   const devices = current.gsc.devices?.length
     ? current.gsc.devices.map((row) => ({ label: row.device.replace(/^\(not set\)$/i, "Not set") || "Not set", value: row.clicks }))
     : groupDimension(current.gsc.queries, "device");
@@ -283,246 +335,294 @@ export default async function AnalyticsPage({
   const queryTerms = current.gsc.terms?.queries;
   const pageTerms = current.gsc.terms?.pages;
 
-  const gaDaily = current.ga4.history?.daily ?? [];
-  const gaBeforeDaily = previous?.ga4.history?.daily ?? [];
-  // The saved Analytics history ends on its own day; a window that runs past it would draw
-  // unmeasured days as zero. Read the measured window instead and say where it ends.
-  const gaCoverageEnd = current.ga4.history?.coverage.endDate;
-  const gaEnd = gaCoverageEnd && gaCoverageEnd < window.end ? gaCoverageEnd : window.end;
-  const gaEndDate = new Date(`${gaEnd}T00:00:00Z`);
-  const gaStartDate = new Date(gaEndDate);
-  gaStartDate.setUTCDate(gaStartDate.getUTCDate() - (days - 1));
-  const gaDates = daysBetween(isoDay(gaStartDate), gaEnd);
-  const ga = dailySite(gaDaily, gaDates);
-  const gaBefore = dailySite(gaBeforeDaily, daysBetween(window.previousStart, window.previousEnd));
-  const gaHasHistory = gaDaily.length > 0;
-  const weekly = current.ga4.data?.current_week ?? {};
-  const gaTotals = gaHasHistory
-    ? { sessions: ga.sessions.reduce((a, b) => a + b, 0), views: ga.views.reduce((a, b) => a + b, 0), users: ga.users.reduce((a, b) => a + b, 0) }
-    : { sessions: weekly.sessions ?? 0, views: weekly.screenPageViews ?? 0, users: weekly.activeUsers ?? 0 };
-  const gaBeforeTotals = gaHasHistory
-    ? { sessions: gaBefore.sessions.reduce((a, b) => a + b, 0), views: gaBefore.views.reduce((a, b) => a + b, 0), users: gaBefore.users.reduce((a, b) => a + b, 0) }
-    : { sessions: 0, views: 0, users: 0 };
-  const gaDelta = (key: "sessions" | "screenPageViews" | "activeUsers", currentValue: number, previousValue: number) =>
-    gaHasHistory ? pctChange(currentValue, previousValue) : (current.ga4.data?.delta_pct?.[key] ?? null);
+  /*
+   * Google Analytics: the saved history ends on its own day. The window ends there rather than
+   * draw days nobody measured, and the comparison is the equally long window just before it, so
+   * the two always line up. Both reads' days are pooled: the shifted window may begin in the
+   * earlier read.
+   */
   const history = current.ga4.history;
+  const gaCoverages: Coverage[] = [history?.coverage, previous?.ga4.history?.coverage];
+  const gaPool: AnalyticsDay[] = [...(history?.daily ?? [])];
+  const seen = new Set(gaPool.map((row) => row.date.slice(0, 10)));
+  for (const row of previous?.ga4.history?.daily ?? []) if (!seen.has(row.date.slice(0, 10))) gaPool.push(row);
+  const gaHasHistory = Boolean(history?.daily?.length);
+  const gaCoverageEnd = history?.coverage.endDate?.slice(0, 10);
+  const gaEnd = gaCoverageEnd && gaCoverageEnd < window.end ? gaCoverageEnd : window.end;
+  const { current: gaWindow, previous: gaBefore } = gaEnd === window.end ? { current: window, previous: before } : windowsEnding(gaEnd, days);
+  const gaDates = daysOf(gaWindow);
+  const gaSeries = (span: DayWindow, pick: (row: AnalyticsDay) => number) =>
+    gaHasHistory ? dailySeries(span, gaPool, pick, gaCoverages) : daysOf(span).map(() => null);
+  const sessionValues = gaSeries(gaWindow, (row) => row.sessions);
+  const viewValues = gaSeries(gaWindow, (row) => row.screenPageViews);
+  const userValues = gaSeries(gaWindow, (row) => row.activeUsers);
+  const weekly = current.ga4.data?.current_week;
+  /* Without daily history there is only the source's latest week; it is shown as that week, and no change is computed from it. */
+  const weeklyOnly = !gaHasHistory && Boolean(weekly);
+  const weeklyReason = "Only the latest measured week was read, not this window. No comparison made.";
+  const gaMeasure = (values: (number | null)[], weeklyValue: number | undefined): Measured =>
+    weeklyOnly ? { total: weeklyValue ?? null, recorded: 0, days: values.length, exact: false } : measuredOf(values, true);
+  const sessions = gaMeasure(sessionValues, weekly?.sessions);
+  const users = gaMeasure(userValues, weekly?.activeUsers);
+  const views = gaMeasure(viewValues, weekly?.screenPageViews);
+  const gaPrev = (pick: (row: AnalyticsDay) => number) => (gaHasHistory ? measuredOf(gaSeries(gaBefore, pick), true) : null);
+  const gaChange = (now: Measured, then: Measured | null) =>
+    weeklyOnly ? { value: null, reason: weeklyReason } : compare(now, then, unreadComparison);
+  const gaCompared = formatRange(gaBefore);
+  const gaBeforeCover = recordedDays(gaBefore, gaHasHistory ? gaCoverages : []);
+
   const channels = (history?.channels ?? []).map((row) => ({ label: row.channel, value: row.sessions, detail: `${formatNumber(row.users)} users` }));
   const gaDevices = (history?.devices ?? []).map((row) => ({ label: row.device, value: row.sessions, detail: `${formatNumber(row.users)} users` }));
   const gaCountries = (history?.countries ?? []).map((row) => ({ label: row.country, value: row.sessions, detail: `${formatNumber(row.users)} users` }));
   const events = (history?.events ?? []).map((row) => ({ label: row.event, value: row.count }));
   const gaPages = (history?.pages ?? []).map((row) => ({ label: prettyPath(row.path), value: row.views, detail: `${formatNumber(row.sessions)} sessions` }));
+  const historyWindow = history?.coverage ? `${formatDay(history.coverage.startDate)} – ${formatDay(history.coverage.endDate)}` : "window not reported";
 
-  const gscHasRows = current.gsc.status === "available" && gscRows.length > 0;
-  const gscTrend: TrendSeries[] = [
-    { name: "Clicks", values: gscHasRows ? searchDaily.clicks : [], tone: "primary" },
-  ];
-  const impressionTrend: TrendSeries[] = [
-    { name: "Impressions", values: gscHasRows ? searchDaily.impressions : [], tone: "secondary" },
-  ];
-  const sessionTrend: TrendSeries[] = [
-    { name: "Sessions", values: gaHasHistory ? ga.sessions : [], tone: "primary" },
-  ];
-  const viewTrend: TrendSeries[] = [
-    { name: "Page views", values: gaHasHistory ? ga.views : [], tone: "secondary" },
-  ];
-
-  const gscConnected = current.gsc.connection.status === "connected" || current.gsc.status === "available";
+  const gscConnected = current.gsc.connection.status === "connected" || gscAvailable;
   const gaConnected = current.ga4.connection.status === "connected" || current.ga4.status === "available";
   const gscNote = connectionNote(current.gsc, "Search Console");
   const gaNote = connectionNote(current.ga4, "Google Analytics");
   const observed = current.gsc.observedAt ?? current.ga4.observedAt;
+  const clickChange = compare(clicks, clicksBefore, unreadComparison);
+  const headline = clickChange.value !== null && Math.abs(clickChange.value) >= 0.0005
+    ? `Search clicks ${clickChange.value < 0 ? "fell" : "rose"} against the previous ${days} days.`
+    : "Search and site activity.";
+  const gaRecordedNote = weeklyOnly
+    ? `latest measured week${current.ga4.coverage ? ` (${formatDay(current.ga4.coverage.startDate)} – ${formatDay(current.ga4.coverage.endDate)})` : ""}`
+    : `${sessions.recorded} of ${sessions.days} days recorded`;
+  const sources = [
+    {
+      name: "Search Console",
+      section: current.gsc,
+      selected: `${formatRange(window)}`,
+      selectedCover: searchCover,
+      comparison: compared,
+      comparisonCover: searchBeforeCover,
+      comparisonRead: Boolean(previous),
+    },
+    {
+      name: "Google Analytics",
+      section: current.ga4,
+      selected: `${formatRange(gaWindow)}`,
+      selectedCover: weeklyOnly ? { recorded: 0, days: gaDates.length } : { recorded: sessions.recorded, days: sessions.days },
+      comparison: gaCompared,
+      comparisonCover: gaBeforeCover,
+      comparisonRead: Boolean(previous) || gaBeforeCover.recorded > 0,
+    },
+  ];
 
   return (
-    <div className="analytics">
-      <header className="analytics-top">
+    <Frame>
+      <div className="ws-bar ws-bar-top">
         <div>
-          <p className="analytics-eyebrow">Search &amp; site performance</p>
-          <h1>{domain ?? "Analytics"}</h1>
-          <p className="analytics-sub">
-            {formatDay(window.start)} → {formatDay(window.end)}
-            {observed ? <> · measured {formatDay(observed)}</> : null}
+          <p className="ws-eyebrow">Analytics · {formatRange(window)}{domain ? ` · ${domain}` : ""}{observed ? ` · measured ${formatDay(observed)}` : ""}</p>
+          <h1 id="ws-analytics-title" className="ws-title">{headline}</h1>
+        </div>
+        <span className="ws-segmented" role="group" aria-label="Reporting window">
+          {RANGES.map((range) => (
+            <Link key={range.days} href={`${base}/analytics?days=${range.days}`} aria-current={range.days === days ? "page" : undefined}>
+              {range.label}
+            </Link>
+          ))}
+        </span>
+      </div>
+
+      <a className="ws-coverage-strip" href="#coverage">
+        <span className="ws-strip-row">
+          <span className="ws-strip-label">Selected · {formatRange(window)}</span>
+          <span><b>Search Console</b> {searchCover.recorded} of {searchCover.days} days recorded</span>
+          <span><b>Google Analytics</b> {formatRange(gaWindow)} · {gaRecordedNote}</span>
+        </span>
+        <span className="ws-strip-row ws-strip-compare">
+          <span className="ws-strip-label">Compared with · {compared}</span>
+          <span>Search Console {previous ? `${searchBeforeCover.recorded} of ${searchBeforeCover.days} days recorded` : "not read"}</span>
+          <span>Google Analytics {gaCompared} · {weeklyOnly ? "not compared" : `${gaBeforeCover.recorded} of ${gaBeforeCover.days} days recorded`}</span>
+          <span className="ws-strip-link">Coverage details →</span>
+        </span>
+      </a>
+
+      <div className="ws-kpis" aria-label="Headline measurements">
+        <Kpi label="Clicks" value={formatNumber(clicks.total)} measured={clicks} change={clickChange} compared={compared} source="Google Search" href="#queries" />
+        <Kpi label="Impressions" value={formatNumber(impressions.total)} measured={impressions} change={compare(impressions, impressionsBefore, unreadComparison)} compared={compared} source="Google Search" href="#queries" />
+        <Kpi label="CTR" value={formatPct(ctr.total)} measured={ctr} change={compare(ctr, ctrBefore, unreadComparison)} compared={compared} source="Google Search" href="#queries" />
+        <Kpi label="Average position" value={position.total === null ? "—" : position.total.toFixed(1)} measured={position} change={compare(position, positionBefore, unreadComparison)} compared={compared} source="Google Search" href="#queries" inverse />
+        <Kpi label="Sessions" value={formatNumber(sessions.total)} measured={sessions} change={gaChange(sessions, gaPrev((row) => row.sessions))} compared={gaCompared} source={weeklyOnly ? "On-site · latest week" : "On-site"} href="#onsite" />
+        <Kpi label="Users" value={formatNumber(users.total)} measured={users} change={gaChange(users, gaPrev((row) => row.activeUsers))} compared={gaCompared} source={weeklyOnly ? "On-site · latest week" : "On-site"} href="#onsite" />
+        <Kpi label="Page views" value={formatNumber(views.total)} measured={views} change={gaChange(views, gaPrev((row) => row.screenPageViews))} compared={gaCompared} source={weeklyOnly ? "On-site · latest week" : "On-site"} href="#onsite" />
+      </div>
+
+      {!gscConnected && gscNote ? (
+        <div className="ws-alert"><p>{gscNote} Search totals and query rows stay empty until it is connected.</p><Link href={`${base}/settings#connections`}>Connection details →</Link></div>
+      ) : null}
+      {!gaConnected && gaNote ? (
+        <div className="ws-alert"><p>{gaNote} On-site sessions and page views stay empty until it is connected.</p><Link href={`${base}/settings#connections`}>Connection details →</Link></div>
+      ) : null}
+
+      <div className="ws-card">
+        <p className="ws-eyebrow">Outcomes</p>
+        <h2 className="ws-h3">Did visits produce inquiries?</h2>
+        <p className="ws-muted">These measurements show search interest and visits. They do not show that a page or a change caused an inquiry. Leads shows what the website&apos;s forms recorded, and for which days.</p>
+        <div className="ws-actions">
+          <Link className="ws-ghost" href={`${base}/leads`}>Check lead coverage →</Link>
+          <Link className="ws-ghost" href={`${base}/seo`}>Recommendations →</Link>
+          <Link className="ws-ghost" href={`${base}/updates`}>Market research →</Link>
+        </div>
+      </div>
+
+      <section id="search-performance" aria-labelledby="ws-search-title">
+        <div className="ws-bar">
+          <h2 id="ws-search-title" className="ws-h2">Search performance</h2>
+          <p className="ws-muted ws-small">
+            Google Search Console ·{" "}
+            {queryTerms && pageTerms
+              ? `${formatNumber(queryTerms.total)} queries · ${formatNumber(pageTerms.total)} pages`
+              : `${gscRows.length.toLocaleString("en-GB")} rows`}
+            {" · "}<Link href={`${base}/seo`}>What to change →</Link>
           </p>
         </div>
-        <div className="analytics-controls">
-          <span className="analytics-range" role="group" aria-label="Reporting window">
-            {RANGES.map((range) => (
-              <Link key={range.days} href={`${base}/analytics?days=${range.days}`} aria-current={range.days === days ? "page" : undefined}>
-                {range.label}
-              </Link>
-            ))}
-          </span>
-          <Link className="analytics-seo-link" href={`${base}/updates`}>Market research ↗</Link>
-          <Link className="analytics-seo-link" href={`${base}/seo`}>Recommendations ↗</Link>
-        </div>
-      </header>
-
-      <section className="kpi-row" aria-label="Headline measurements">
-        <Kpi label="Clicks" value={formatNumber(search.clicks)} delta={pctChange(search.clicks, searchBefore.clicks)} note="Google Search" href="#queries" />
-        <Kpi label="Impressions" value={formatNumber(search.impressions)} delta={pctChange(search.impressions, searchBefore.impressions)} note="Google Search" href="#queries" />
-        <Kpi label="CTR" value={formatPct(search.impressions ? search.clicks / search.impressions : null)} delta={pctChange(search.impressions ? search.clicks / search.impressions : 0, searchBefore.impressions ? searchBefore.clicks / searchBefore.impressions : 0)} note="Google Search" href="#queries" />
-        <Kpi label="Average position" value={search.position === null ? "—" : search.position.toFixed(1)} delta={search.position !== null && searchBefore.position !== null ? pctChange(search.position, searchBefore.position) : null} inverse note="Lower is better" href="#queries" />
-        <Kpi label="Sessions" value={formatNumber(gaTotals.sessions)} delta={gaDelta("sessions", gaTotals.sessions, gaBeforeTotals.sessions)} note="On-site" href="#onsite" />
-        <Kpi label="Users" value={formatNumber(gaTotals.users)} delta={gaDelta("activeUsers", gaTotals.users, gaBeforeTotals.users)} note="On-site" href="#onsite" />
-        <Kpi label="Page views" value={formatNumber(gaTotals.views)} delta={gaDelta("screenPageViews", gaTotals.views, gaBeforeTotals.views)} note="On-site" href="#onsite" />
+        {gscAvailable && !hasDaily && gscRows.length ? (
+          <p className="ws-card ws-muted">This read carries only ranked rows, not daily totals, so no daily line is drawn{search.exact ? "" : " and the totals are the top of the window, not all of it"}.</p>
+        ) : (
+          <div className="ws-grid-2">
+            <Chart title="Clicks" unit="clicks" illustrative={null} dates={dates} values={clickValues} />
+            <Chart title="Impressions" unit="impressions" illustrative={null} dates={dates} values={impressionValues} />
+          </div>
+        )}
       </section>
 
-      {!gscConnected && gscNote ? <p className="analytics-warning">{gscNote} Search totals and query rows stay empty until it is connected.</p> : null}
-      {!gaConnected && gaNote ? <p className="analytics-warning">{gaNote} On-site sessions and page views stay empty until it is connected.</p> : null}
-
-      <section id="search-performance" className="analytics-panel analytics-performance">
-        <header className="panel-head">
-          <div>
-            <p className="panel-eyebrow">Google Search Console</p>
-            <h2>Search performance</h2>
+      <div className="ws-grid-2">
+        <section id="queries" className="ws-card" aria-labelledby="ws-queries-title">
+          <p className="ws-eyebrow">What people searched</p>
+          <div className="ws-bar">
+            <h3 id="ws-queries-title" className="ws-h3">Queries</h3>
+            <span className="ws-muted ws-small">
+              {queryTerms
+                ? (queryTerms.shown < queryTerms.total ? `top ${formatNumber(queryTerms.shown)} of ${formatNumber(queryTerms.total)}` : `${formatNumber(queryTerms.total)} terms`)
+                : `${queries.length.toLocaleString("en-GB")} terms`}
+            </span>
           </div>
-          <div className="panel-side">
-            <p className="panel-meta">
-              {queryTerms && pageTerms
-                ? `${formatNumber(queryTerms.total)} queries · ${formatNumber(pageTerms.total)} pages`
-                : `${gscRows.length.toLocaleString("en-GB")} rows`}
-            </p>
-            <Link className="panel-go" href={`${base}/seo`}>What to change ↗</Link>
-          </div>
-        </header>
-        <div className="chart-grid">
-          <div className="chart-cell">
-            <div className="chart-head"><h3>Clicks</h3><b>{formatNumber(search.clicks)}</b></div>
-            <TrendChart labels={dates} series={gscTrend} height={210} />
-          </div>
-          <div className="chart-cell">
-            <div className="chart-head"><h3>Impressions</h3><b>{formatNumber(search.impressions)}</b></div>
-            <TrendChart labels={dates} series={impressionTrend} height={210} />
-          </div>
-        </div>
-      </section>
-
-      <div className="analytics-split">
-        <section id="queries" className="analytics-panel">
-          <header className="panel-head">
-            <div><p className="panel-eyebrow">What people searched</p><h2>Queries</h2></div>
-            <div className="panel-side">
-              <p className="panel-meta">
-                {queryTerms
-                  ? (queryTerms.shown < queryTerms.total
-                    ? `top ${formatNumber(queryTerms.shown)} of ${formatNumber(queryTerms.total)}`
-                    : `${formatNumber(queryTerms.total)} terms`)
-                  : `${queries.length.toLocaleString("en-GB")} terms`}
-              </p>
-              <Link className="panel-go" href={`${base}/seo`}>Open recommendations ↗</Link>
-            </div>
-          </header>
           {queries.length ? (
-            <div className="table-wrap">
-              <table className="analytics-table">
-                <thead><tr><th scope="col">Query</th><th scope="col" className="num">Clicks</th><th scope="col" className="num">Impr.</th><th scope="col" className="num">CTR</th><th scope="col" className="num">Pos.</th></tr></thead>
+            <div className="ws-table">
+              <table>
+                <thead><tr><th scope="col">Query</th><th scope="col">Clicks</th><th scope="col">Impr.</th><th scope="col">CTR</th><th scope="col">Pos.</th></tr></thead>
                 <tbody>
                   {queries.slice(0, 12).map((row) => (
                     <tr key={row.label}>
                       <th scope="row">{row.label}</th>
-                      <td className="num">{formatNumber(row.clicks)}</td>
-                      <td className="num">{formatNumber(row.impressions)}</td>
-                      <td className="num">{row.impressions ? formatPct(row.clicks / row.impressions) : "—"}</td>
-                      <td className="num">{row.position === null ? "—" : row.position.toFixed(1)}</td>
+                      <td>{formatNumber(row.clicks)}</td>
+                      <td>{formatNumber(row.impressions)}</td>
+                      <td>{row.impressions ? formatPct(row.clicks / row.impressions) : "—"}</td>
+                      <td>{row.position === null ? "—" : row.position.toFixed(1)}</td>
                     </tr>
                   ))}
                 </tbody>
               </table>
             </div>
-          ) : <p className="chart-note">No query rows were recorded in this window.</p>}
+          ) : <p className="ws-empty">No query rows were recorded in this window.</p>}
+          <p className="ws-small"><Link href={`${base}/seo`}>Open recommendations →</Link></p>
         </section>
 
-        <section id="pages" className="analytics-panel">
-          <header className="panel-head">
-            <div><p className="panel-eyebrow">Where search landed</p><h2>Pages</h2></div>
-            <div className="panel-side">
-              <p className="panel-meta">
-                {pageTerms
-                  ? (pageTerms.shown < pageTerms.total
-                    ? `top ${formatNumber(pageTerms.shown)} of ${formatNumber(pageTerms.total)}`
-                    : `${formatNumber(pageTerms.total)} pages`)
-                  : `${pages.length.toLocaleString("en-GB")} pages`}
-              </p>
-              <Link className="panel-go" href={`${base}/website`}>Edit the site ↗</Link>
-            </div>
-          </header>
+        <section id="pages" className="ws-card" aria-labelledby="ws-pages-title">
+          <p className="ws-eyebrow">Where search landed</p>
+          <div className="ws-bar">
+            <h3 id="ws-pages-title" className="ws-h3">Pages</h3>
+            <span className="ws-muted ws-small">
+              {pageTerms
+                ? (pageTerms.shown < pageTerms.total ? `top ${formatNumber(pageTerms.shown)} of ${formatNumber(pageTerms.total)}` : `${formatNumber(pageTerms.total)} pages`)
+                : `${pages.length.toLocaleString("en-GB")} pages`}
+            </span>
+          </div>
           {pages.length ? (
-            <div className="table-wrap">
-              <table className="analytics-table">
-                <thead><tr><th scope="col">Page</th><th scope="col" className="num">Clicks</th><th scope="col" className="num">Impr.</th><th scope="col" className="num">Pos.</th></tr></thead>
+            <div className="ws-table">
+              <table>
+                <thead><tr><th scope="col">Page</th><th scope="col">Clicks</th><th scope="col">Impr.</th><th scope="col">Pos.</th></tr></thead>
                 <tbody>
                   {pages.slice(0, 12).map((row) => (
                     <tr key={row.label}>
-                      <th scope="row"><span className="page-path">{prettyPath(row.label)}</span></th>
-                      <td className="num">{formatNumber(row.clicks)}</td>
-                      <td className="num">{formatNumber(row.impressions)}</td>
-                      <td className="num">{row.position === null ? "—" : row.position.toFixed(1)}</td>
+                      <th scope="row"><span className="ws-path">{prettyPath(row.label)}</span></th>
+                      <td>{formatNumber(row.clicks)}</td>
+                      <td>{formatNumber(row.impressions)}</td>
+                      <td>{row.position === null ? "—" : row.position.toFixed(1)}</td>
                     </tr>
                   ))}
                 </tbody>
               </table>
             </div>
-          ) : <p className="chart-note">No page rows were recorded in this window.</p>}
+          ) : <p className="ws-empty">No page rows were recorded in this window.</p>}
+          <p className="ws-small"><Link href={`${base}/website`}>Edit the site →</Link></p>
         </section>
       </div>
 
-      <section id="onsite" className="analytics-panel analytics-performance">
-        <header className="panel-head">
-          <div><p className="panel-eyebrow">Google Analytics</p><h2>On-site behaviour</h2></div>
-          <div className="panel-side">
-            <p className="panel-meta">{formatDay(gaDates[0])} → {formatDay(gaDates[gaDates.length - 1])}{current.ga4.propertyId ? ` · ${current.ga4.propertyId}` : ""}</p>
-            <Link className="panel-go" href={`${base}/website`}>Edit the site ↗</Link>
-          </div>
-        </header>
-        <div className="chart-grid">
-          <div className="chart-cell">
-            <div className="chart-head"><h3>Sessions</h3><b>{formatNumber(gaTotals.sessions)}</b></div>
-            <TrendChart labels={gaDates} series={sessionTrend} height={210} />
-          </div>
-          <div className="chart-cell">
-            <div className="chart-head"><h3>Page views</h3><b>{formatNumber(gaTotals.views)}</b></div>
-            <TrendChart labels={gaDates} series={viewTrend} height={210} />
-          </div>
+      <div className="ws-grid-2">
+        <Bars eyebrow="Search Console" title="Devices" rows={devices.slice(0, 5)} note="Clicks on the queries Google names; Google withholds some, so this is a subset of the site total." />
+        <Bars eyebrow="Search Console" title="Countries" rows={countries.slice(0, 5)} note="Clicks on the queries Google names; Google withholds some, so this is a subset of the site total." />
+      </div>
+
+      <section id="onsite" aria-labelledby="ws-onsite-title">
+        <div className="ws-bar">
+          <h2 id="ws-onsite-title" className="ws-h2">On-site behaviour</h2>
+          <p className="ws-muted ws-small">
+            Google Analytics · {formatRange(gaWindow)}{gaEnd !== window.end ? ` (history recorded through ${formatDay(gaEnd)})` : ""}
+            {current.ga4.propertyId ? ` · ${current.ga4.propertyId}` : ""}{" · "}<Link href={`${base}/website`}>Edit the site →</Link>
+          </p>
         </div>
+        <div className="ws-grid-2">
+          <Chart title="Sessions" unit="sessions" illustrative={null} dates={gaDates} values={sessionValues} />
+          <Chart title="Page views" unit="views" illustrative={null} dates={gaDates} values={viewValues} />
+        </div>
+        {weeklyOnly ? <p className="ws-muted ws-small">No daily history is saved yet; the cards show the latest measured week.</p> : null}
       </section>
 
-      <div className="analytics-triptych">
-        <section className="analytics-panel">
-          <header className="panel-head"><div><p className="panel-eyebrow">Last 90 captured days</p><h2>Channels</h2></div></header>
-          <BarList rows={channels.slice(0, 7)} />
-        </section>
-        <section className="analytics-panel">
-          <header className="panel-head"><div><p className="panel-eyebrow">Search Console</p><h2>Devices</h2></div></header>
-          <BarList rows={devices.slice(0, 5)} />
-          <p className="chart-note">Clicks on the queries Google names; Google withholds some, so this is a subset of the site total.</p>
-        </section>
-        <section className="analytics-panel">
-          <header className="panel-head"><div><p className="panel-eyebrow">Search Console</p><h2>Countries</h2></div></header>
-          <BarList rows={countries.slice(0, 5)} />
-          <p className="chart-note">Clicks on the queries Google names; Google withholds some, so this is a subset of the site total.</p>
-        </section>
+      <p className="ws-muted ws-small">The reports below are Google Analytics&apos;s saved history ({historyWindow}); they do not follow the range above.</p>
+      <div className="ws-grid-2">
+        <Bars eyebrow={`Google Analytics · ${historyWindow}`} title="Channels" rows={channels.slice(0, 7)} />
+        <Bars eyebrow={`Google Analytics · ${historyWindow}`} title="Devices" rows={gaDevices.slice(0, 5)} />
+        <Bars eyebrow={`Google Analytics · ${historyWindow}`} title="Countries" rows={gaCountries.slice(0, 5)} />
+        <Bars eyebrow={`Google Analytics · ${historyWindow}`} title="Top pages" rows={gaPages.slice(0, 8)} />
+        <Bars eyebrow={`Google Analytics · ${historyWindow}`} title="Events" rows={events.slice(0, 8)} />
       </div>
 
-      <div className="analytics-split">
-        <section className="analytics-panel">
-          <header className="panel-head"><div><p className="panel-eyebrow">Google Analytics · last 90 captured days</p><h2>Top pages</h2></div></header>
-          <BarList rows={gaPages.slice(0, 8)} />
-        </section>
-        <section className="analytics-panel">
-          <header className="panel-head"><div><p className="panel-eyebrow">Google Analytics · last 90 captured days</p><h2>Events</h2></div></header>
-          <BarList rows={events.slice(0, 8)} />
-        </section>
-      </div>
+      <section id="coverage" className="ws-card" aria-labelledby="ws-coverage-title">
+        <p className="ws-eyebrow">Coverage</p>
+        <h2 id="ws-coverage-title" className="ws-h3">Which days are recorded</h2>
+        <p className="ws-muted">A change is shown only when every selected day and every day of the comparison period are recorded, the totals are the source&apos;s own window totals, and the comparison period had activity. Otherwise the card says why no change is given.</p>
+        <div className="ws-table">
+          <table>
+            <thead>
+              <tr><th scope="col">Source</th><th scope="col">State</th><th scope="col">Selected</th><th scope="col">Recorded</th><th scope="col">Compared with</th><th scope="col">Recorded</th><th scope="col">Last sync</th></tr>
+            </thead>
+            <tbody>
+              {sources.map((source) => (
+                <tr key={source.name}>
+                  <th scope="row">{source.name}</th>
+                  <td>{STATUS_LABEL[source.section.connection.status] ?? source.section.connection.status}</td>
+                  <td>{source.selected}</td>
+                  <td>{source.selectedCover.recorded}/{source.selectedCover.days}</td>
+                  <td>{source.comparison}</td>
+                  <td>{source.comparisonRead ? `${source.comparisonCover.recorded}/${source.comparisonCover.days}` : "Not read"}</td>
+                  <td>{formatDay(source.section.latestSync.observedAt)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        <p className="ws-small"><Link href={`${base}/settings#connections`}>Connection details →</Link></p>
+      </section>
 
-      <footer className="analytics-foot">
+      <footer className="ws-provenance">
         <p>
-          Search totals are summed over every row in the window; the query and page tables are rankings of the top{" "}
+          Search totals are {search.exact ? "the source's own sums over every row in the window" : "summed over the ranked rows this read carries"}; the query and page tables are rankings of the top{" "}
           {formatNumber(Math.max(queryTerms?.shown ?? 0, pageTerms?.shown ?? 0) || gscRows.length)} and say how many there are.
-          Nothing is estimated or filled in.
+          Nothing is estimated or filled in: a day the source has not recorded is left as a gap.
           {current.ga4.latestSync.observedAt ? ` Analytics synced ${formatDay(current.ga4.latestSync.observedAt)}.` : ""}
           {current.gsc.latestSync.observedAt ? ` Search synced ${formatDay(current.gsc.latestSync.observedAt)}.` : ""}
         </p>
-        <p>{current.gsc.coverage ? `Search coverage ${formatDay(current.gsc.coverage.startDate)} → ${formatDay(current.gsc.coverage.endDate)}.` : "Search coverage is not reported."} {current.ga4.coverage ? `Analytics coverage ${formatDay(current.ga4.coverage.startDate)} → ${formatDay(current.ga4.coverage.endDate)}.` : "Analytics coverage is not reported."}</p>
+        <p>
+          {current.gsc.coverage ? `Search coverage ${formatDay(current.gsc.coverage.startDate)} → ${formatDay(current.gsc.coverage.endDate)}.` : "Search coverage is not reported."}{" "}
+          {history?.coverage ? `Analytics coverage ${formatDay(history.coverage.startDate)} → ${formatDay(history.coverage.endDate)}.` : current.ga4.coverage ? `Analytics coverage ${formatDay(current.ga4.coverage.startDate)} → ${formatDay(current.ga4.coverage.endDate)}.` : "Analytics coverage is not reported."}
+          {gaEnd !== window.end ? ` Analytics reads ${formatRange(gaWindow)} because its saved history ends ${formatDay(gaEnd)}; it is compared with ${gaCompared}.` : ""}
+        </p>
       </footer>
-    </div>
+    </Frame>
   );
 }

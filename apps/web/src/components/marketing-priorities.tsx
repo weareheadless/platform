@@ -1,220 +1,182 @@
+/**
+ * The team's review, as the owner reads it: proposals with their full trace, holds with the fact
+ * they wait on, and each specialist's original findings. Everything comes from `readPriorities`;
+ * internal source references are never shown, only their categories and counts.
+ */
 import Link from "next/link";
-import { marketingQuestionHref, type readMarketingQuestions } from "@/lib/marketing-conversation";
-import type { readPriorities } from "@/lib/marketing-priorities";
+import { marketingQuestionHref } from "@/lib/marketing-conversation";
+import {
+  currentItems, day, evidenceFor, itemQuestions, itemStatus, itemTitle, plural, roleLabel, sharedFindings, sourceKinds,
+  type Review, type ReviewItem,
+} from "@/lib/marketing-projection";
+import {
+  MkBack, MkBlock, MkCard, MkDisclosure, MkEvidence, MkHead, MkKicker, MkLink, MkLinks, MkMissing, MkPill, MkSources,
+  viewHref, type MarketingContext,
+} from "./marketing/MarketingParts";
 
-const roles: Record<string, string> = {
-  competition: "Competitor research", market: "Market research", analytics: "Analytics",
-  search: "Search & AI visibility", website: "Website experience", brand: "Brand & messaging",
-  copywriting: "Copywriting", social: "Social media",
-};
-const label = (role: string) => Object.hasOwn(roles, role) ? roles[role] : "Research";
+type Props = { ctx: MarketingContext; review: Review };
 
-function sourceKinds(sources: string[]) {
-  const kinds = new Set(sources.map(source => {
-    const kind = source.split(":", 1)[0];
-    if (kind === "pages") return "Site pages";
-    if (kind === "competition") return "Search results";
-    if (kind === "search") return "Search data";
-    if (kind === "findings") return "Research synthesis";
-    if (kind === "analytics") return "Analytics";
-    return "Reviewed evidence";
-  }));
-  return [...kinds];
+const number = (index: number) => String(index + 1).padStart(2, "0");
+
+/** The short card for one current item: links to its full trace. */
+export function ProposalCard({ ctx, review, item }: Props & { item: ReviewItem }) {
+  const index = currentItems(review).indexOf(item);
+  const { sent } = itemQuestions(review, item, ctx.questions, ctx.siteId);
+  return (
+    <MkCard label={itemTitle(item, index)}>
+      <div className="mk-bar">
+        <MkKicker tone="warm">Idea {number(index)}</MkKicker>
+        <MkPill tone={item.status === "accepted" ? "ok" : "wait"}>{itemStatus(item, sent?.length ?? 0)}</MkPill>
+      </div>
+      <h3 className="mk-h3">{itemTitle(item, index)}</h3>
+      <p>{item.proposal?.observation ?? item.reasoning}</p>
+      <MkLink href={viewHref(ctx, "opportunities", { item: item.id })}>
+        {item.proposal ? "Evidence, your part & success test" : "Read the reasoning"}
+      </MkLink>
+    </MkCard>
+  );
 }
 
-function EvidenceMark() {
-  return <svg className="briefing-mark" viewBox="0 0 44 44" aria-hidden="true">
-    <path d="M22 3v11m0 16v11M3 22h11m16 0h11" />
-    <circle cx="22" cy="22" r="8" />
-    <circle className="briefing-mark-core" cx="22" cy="22" r="2.5" />
-  </svg>;
-}
-
-function EvidenceSources({ sources }: { sources: string[] }) {
-  const kinds = sourceKinds(sources);
-  return <p className="briefing-sources"><span>Evidence</span> {kinds.join(" · ")} <span className="briefing-source-count">({sources.length} {sources.length === 1 ? "reference" : "references"})</span></p>;
-}
-
-export function MarketingPriorities({ view, customerId, siteId, questions, note }: {
-  note?: (title: string) => React.ReactNode;
-  view: Awaited<ReturnType<typeof readPriorities>> | null;
-  customerId: string;
-  siteId: string | null;
-  questions: Awaited<ReturnType<typeof readMarketingQuestions>> | null;
-}) {
-  if (!siteId || !view) return <p className="briefing-empty">Choose a website to see the team’s recommendations.</p>;
-  if (view === "unavailable") return <p className="briefing-empty" role="status">We couldn’t load the team’s review. Please try again later.</p>;
-  if (view === "unconnected") return <p className="briefing-empty">No team review is connected to this website yet. There’s nothing to approve here.</p>;
-  if (view.status === "failed") return <p className="briefing-empty">The review didn’t finish. There’s no new decision for you here.</p>;
-  if (view.status === "running") return <p className="briefing-empty">The team is reviewing this website. No decision is needed yet.</p>;
-  if (view.status === "unreviewed") return <p className="briefing-empty">The team hasn’t reviewed this website yet.</p>;
-
-  const briefing = view;
-  // The transport schema checks plan and cycle for proposals and holds.
-  const currentItems = briefing.items.filter(item => item.status === "accepted" || item.status === "hold" ||
-    Boolean(item.proposal?.ownerRole && item.proposal.observation));
-  const strategy = briefing.strategy;
-  const investigations = briefing.investigations ?? [];
-
-  return <section className="briefing" aria-labelledby="marketing-priority">
-    <div className="briefing-thread" aria-hidden="true"><span /></div>
-    {strategy ? <header className="briefing-strategy">
-      <div className="briefing-opening">
-        <EvidenceMark />
+/** One item's whole case: observation, reasoning, evidence, the owner's part, the test, and holds. */
+export function ProposalCase({ ctx, review, itemId }: Props & { itemId: string }) {
+  const items = currentItems(review);
+  const item = items.find((candidate) => candidate.id === itemId);
+  const back = { href: viewHref(ctx, "opportunities"), label: "All opportunities" };
+  if (!item) return <MkMissing back={back}>It may belong to an earlier review, or need a fresh one.</MkMissing>;
+  const index = items.indexOf(item);
+  const action = item.proposal;
+  const { open, sent, reasons } = itemQuestions(review, item, ctx.questions, ctx.siteId);
+  const strategy = review.strategy;
+  const shared = sharedFindings(review, item);
+  return (
+    <article className="mk-proposal" id={`idea-${item.id}`}>
+      <MkBack href={back.href}>{back.label}</MkBack>
+      <MkHead small kicker={`Idea ${number(index)} · ${itemStatus(item, sent?.length ?? 0)}`} title={itemTitle(item, index)} />
+      <div className="mk-case">
         <div>
-          <p className="briefing-kicker">Our strategy · Evidence through <time dateTime={strategy.cutoff}>{strategy.cutoff.slice(0, 10)}</time></p>
-          <h2 id="marketing-priority">{strategy.objective}</h2>
-          <p className="briefing-rationale">{strategy.rationale}</p>
-          {questions?.length === 0 && currentItems.some(item => item.proposal) ?
-            <p className="briefing-next">No reply is due. Review your part in each idea before deciding whether to proceed. Nothing starts from this page.</p> : null}
+          {item.objective && item.objective !== strategy?.objective ? <MkBlock title="Goal">{item.objective}</MkBlock> : null}
+          {action ? (
+            <>
+              <MkBlock title="What the team observed">{action.observation}</MkBlock>
+              <MkBlock title="Why this move">{action.case}</MkBlock>
+              <MkBlock title="What the team would do">{action.change}</MkBlock>
+              <div className="mk-owner"><h3>Your part</h3><p>{action.ownerRole}</p></div>
+              <MkBlock title="How we’ll know">{action.measure}</MkBlock>
+              <MkBlock title="What could change this recommendation">{action.uncertainty}</MkBlock>
+              <MkBlock title="The director’s reasoning">{item.reasoning}</MkBlock>
+              <MkEvidence kinds={sourceKinds(action.sources)} count={action.sources.length} />
+              <MkSources lines={evidenceFor(review, item.cycle, action.sources)} />
+              {shared.length ? (
+                <div className="mk-shared">
+                  <p className="mk-muted mk-small">Specialists who reviewed the same evidence. Shared evidence doesn’t mean they endorsed this idea.</p>
+                  <MkLinks>
+                    {shared.map((s) => s.finding === null ? <span key={s.role} className="mk-tag">{s.label}</span> : (
+                      <MkLink key={s.role} href={`${viewHref(ctx, "investigations", { role: s.role })}#finding-${s.finding + 1}`}>
+                        {s.label}
+                      </MkLink>
+                    ))}
+                  </MkLinks>
+                </div>
+              ) : null}
+            </>
+          ) : (
+            <>
+              <MkBlock title={item.status === "hold" ? "Why we’re waiting" : "What was accepted"}>{item.reasoning}</MkBlock>
+              {item.status === "accepted" ? (
+                <p className="mk-muted">The review doesn’t link this plan to a job. <Link href={viewHref(ctx, "delivery")}>Check delivery</Link> for recorded work.</p>
+              ) : null}
+            </>
+          )}
         </div>
-        {currentItems.length ? <nav className="briefing-index" aria-label="Jump to a decision">
-          <p className="briefing-kicker">In this review</p>
-          {currentItems.map((item, index) => <a key={item.id} href={`#decision-${index + 1}`}>
-            <span>{String(index + 1).padStart(2, "0")}</span>
-            {item.proposal?.title ?? (item.status === "accepted" ? "Accepted plan" : `Why idea ${index + 1} is on hold`)}
-            <span aria-hidden="true">↓</span>
-          </a>)}
-          <a href="#marketing-results">Check results <span aria-hidden="true">↓</span></a>
-        </nav> : null}
+        <aside className="mk-case-side" aria-label="Status">
+          <MkCard tone="quiet" label="Status">
+            <MkKicker>Status</MkKicker>
+            <p>{itemStatus(item, sent?.length ?? 0)}</p>
+            {item.cutoff ? <><MkKicker>Evidence through</MkKicker><p><time dateTime={item.cutoff}>{day(item.cutoff)}</time></p></> : null}
+            {open.length ? (
+              <>
+                <MkKicker tone="warm">Waiting on a fact</MkKicker>
+                {item.cycle?.startsWith("assessment:") && open.map(q => (
+                  <p key={q.question}>{q.question}</p>
+                ))}
+                {reasons.map((reason) => <p key={reason} className="mk-small">{reason}</p>)}
+                {sent?.length ? (
+                  <>
+                    <p className="mk-small">{ctx.owner ? "Open the question to reply. Your answer won’t approve work." : "A business administrator can answer this question."}</p>
+                    {sent.map((message) => (
+                      <p key={message.id}><Link href={marketingQuestionHref(ctx.customerId, ctx.siteId, message.id)}>{message.body} ↗</Link></p>
+                    ))}
+                  </>
+                ) : (
+                  <p className="mk-small mk-muted">
+                    {sent === null ? "We couldn’t check whether this question reached your conversation."
+                      : `No reply is due for this idea yet. The review records ${open.length === 1 ? "a question that hasn’t" : `${open.length} questions that haven’t`} reached your conversation.`}
+                  </p>
+                )}
+              </>
+            ) : action ? (
+              <p className="mk-small mk-muted">{ctx.questions === null ? "We couldn’t check whether a reply is due." : "No reply is due for this idea."}</p>
+            ) : null}
+            <p className="mk-small mk-muted">Any work still needs separate approval. Nothing starts from this page.</p>
+          </MkCard>
+          {action ? ctx.note?.(action.title) : null}
+          <MkLinks>
+            <MkLink href={viewHref(ctx, "results")}>Success tests</MkLink>
+            <MkLink href={viewHref(ctx, "delivery")}>Delivery</MkLink>
+          </MkLinks>
+        </aside>
       </div>
-      <div className="briefing-strategy-grid">
-        <div className="briefing-strategy-cell briefing-audience">
-          <span className="briefing-label">Who this is for</span>
-          <p>{strategy.audience}</p>
-        </div>
-        <div className="briefing-strategy-cell">
-          <span className="briefing-label">The offer</span>
-          <p>{strategy.offer}</p>
-        </div>
-        <div className="briefing-strategy-cell">
-          <span className="briefing-label">Where to meet them</span>
-          <ul className="briefing-channel-list">{strategy.channels.map(channel => <li key={channel}>{channel}</li>)}</ul>
-        </div>
-        <div className="briefing-strategy-cell">
-          <span className="briefing-label">What stays in place</span>
-          <p>{strategy.continuity}</p>
-        </div>
-      </div>
-      <a href="#investigations">Inspect the team’s research ↓</a>
-    </header> : <h2 id="marketing-priority" className="briefing-fallback-title">The team’s recommendations</h2>}
+    </article>
+  );
+}
 
-    <section id="investigations" className="briefing-investigation briefing-reports" aria-labelledby="briefing-investigation-title">
-      <h3 id="briefing-investigation-title">{investigations.length ? `Explore the team’s research · ${investigations.length} ${investigations.length === 1 ? "specialist" : "specialists"}` : "No specialist reports attached"}</h3>
-      <div className="agency-grid">
-        {investigations.map((investigation, roleIndex) => <div className="agency-card" key={investigation.role}>
-          <small>{investigation.findings.length} {investigation.findings.length === 1 ? "finding" : "findings"} · {new Set(investigation.findings.flatMap(f => f.sources)).size} distinct references</small>
-          <h4>{label(investigation.role)}</h4>
-          <p className="agency-excerpt">{investigation.findings[0]?.observation ?? "No findings recorded"}</p>
-          {investigation.findings.length ? <details>
-          <summary>Findings, evidence &amp; limits</summary>
-          {investigation.findings.map((finding, findingIndex) => <div id={`finding-${roleIndex}-${findingIndex}`} className="briefing-finding" key={findingIndex}>
-          <div className="briefing-finding-role">Finding {findingIndex + 1}</div>
-          <div className="briefing-finding-copy">
-            <p className="briefing-observation">{finding.observation}</p>
-            <p><strong>Why it matters</strong>{finding.implication}</p>
-            <details className="briefing-caveat">
-              <summary>What remains uncertain</summary>
-              <p>{finding.uncertainty}</p>
-            </details>
-            <EvidenceSources sources={finding.sources} />
-          </div>
-        </div>)}</details> : null}</div>)}
+/** One specialist's card in the team grid. */
+export function SpecialistTile({ ctx, report }: { ctx: MarketingContext; report: NonNullable<Review["investigations"]>[number] }) {
+  const refs = new Set(report.findings.flatMap((f) => f.sources)).size;
+  return (
+    <div className="mk-tile">
+      <small className="mk-muted">{plural(report.findings.length, "finding")} · {plural(refs, "distinct reference")}</small>
+      <h3 className="mk-h3">{roleLabel(report.role)}</h3>
+      <p>{report.findings[0]?.observation ?? report.notes ?? "No findings recorded in this review."}</p>
+      <div className="mk-tile-end">
+        <MkLink href={viewHref(ctx, "investigations", { role: report.role })}>Findings, evidence &amp; limits</MkLink>
       </div>
-    </section>
+    </div>
+  );
+}
 
-    <section id="opportunities" className="briefing-actions" aria-labelledby="briefing-actions-title">
-      <div className="briefing-section-heading">
-        <span className="briefing-section-pin" aria-hidden="true" />
-        <div>
-          <p className="briefing-kicker">The next move</p>
-          <h3 id="briefing-actions-title">{currentItems.length ? "What we recommend" : "No new recommendation is ready"}</h3>
-        </div>
-      </div>
-      {currentItems.length ? <div className="briefing-action-list">{currentItems.map((item, index) => {
-        const action = item.proposal;
-        const open = briefing.questions.filter(q => item.dependsOn.includes(q.fact) &&
-          q.requests.some(r => r.opportunity === item.id && r.opportunityRevision === item.revision));
-        const sent = questions?.filter(m => (!m.site_id || m.site_id === siteId) && open.some(q =>
-          q.question === m.id && q.revision === m.question_revision && q.fact === m.question_fact_id &&
-          q.baseRevision === m.question_base_revision)) ?? [];
-        const title = action?.title ?? (item.status === "hold" ? `Idea ${index + 1} · Why we’re waiting` : "Plan accepted");
-        return <article id={`decision-${index + 1}`} className="briefing-action" key={item.id}>
-          <div className="briefing-action-rail"><span aria-hidden="true">{String(index + 1).padStart(2, "0")}</span></div>
-          <div className="briefing-action-main">
-            <div className="briefing-action-top">
-              <h4>{title}</h4>
-              <span className={`briefing-status briefing-status-${item.status}`}>{item.status === "conditional" ? (sent.length ? "Question open" : "Needs verification") : item.status === "proposed" ? "Proposed" : item.status === "accepted" ? "Accepted" : "On hold"}</span>
-            </div>
-            {item.objective && item.objective !== strategy?.objective ? <p className="briefing-item-objective"><span className="briefing-label">Goal</span>{item.objective}</p> : null}
-            {item.cutoff && item.cutoff !== strategy?.cutoff ? <p className="briefing-item-date">Evidence through {item.cutoff.slice(0, 10)}</p> : null}
-            {action ? <>
-              <p className="briefing-observation">{action.observation}</p>
-              <p><strong>Why this move</strong>{action.case}</p>
-              <div className="briefing-proposed-change">
-                <span className="briefing-label">What the team would do</span>
-                <p>{action.change}</p>
-              </div>
-              <div className="briefing-owner">
-                <span className="briefing-owner-icon" aria-hidden="true">↳</span>
-                <p><strong>Your part</strong>{action.ownerRole}</p>
-              </div>
-              <div className="briefing-measure">
-                <span className="briefing-label">How we’ll know</span>
-                <p>{action.measure}</p>
-              </div>
-              {item.contributors?.length ? <div className="briefing-contributors">
-                <p>Who reviewed the same evidence?</p>
-                {item.contributors.map(role => {
-                  const group = investigations.findIndex(report => report.role === role);
-                  const finding = investigations[group]?.findings.findIndex(f =>
-                    f.sources.some(source => source !== "context" && action.sources.includes(source))) ?? -1;
-                  return item.cycle && item.cycle === briefing.investigationCycle && finding >= 0
-                    ? <a key={role} href={`#finding-${group}-${finding}`}>{label(role)} ↗</a>
-                    : <span key={role}>{label(role)}</span>;
-                })}
-              </div> : null}
-              <details className="briefing-caveat">
-                <summary>What could change this recommendation</summary>
-                <p>{action.uncertainty}</p>
-                <p>{item.reasoning}</p>
-              </details>
-              <EvidenceSources sources={action.sources} />
-              {sent.length ? <div className="briefing-question">
-                <p className="briefing-question-intro">{note ? "Open the question to reply. Your answer won’t approve work." : "A business administrator can answer this question."}</p>
-                {sent.map(message => <p key={message.id}><Link href={marketingQuestionHref(customerId, siteId, message.id)}>{message.body}<span aria-hidden="true"> ↗</span></Link></p>)}
-              </div> : <p className="briefing-no-question">{questions === null ? "We couldn’t check whether a reply is due." : "No reply is due for this idea."} Any work still needs separate approval.</p>}
-              {note?.(action.title)}
-            </> : <>
-              <p>{item.reasoning}</p>
-              {item.status === "accepted" ? <p><a href="#marketing-overview-work">Check recent work &amp; schedules</a> for progress. Publication still needs separate approval.</p> : null}
-            </>}
-          </div>
-        </article>;
-      })}</div> : <p className="briefing-no-recommendations">There is no complete next step to act on in this review.</p>}
-      {briefing.items.some(item => item.status === "stale" || item.status === "unreviewed" || item.status === "pending" ||
-        ((item.status === "proposed" || item.status === "conditional") && !currentItems.includes(item)))
-        ? <p className="briefing-stale-note">An earlier suggestion needs a fresh review. No action is needed from you.</p> : null}
-    </section>
-
-    <section id="success-tests" aria-label="Results and success tests">
-    {strategy ? <footer className="briefing-measurement">
-      <div className="briefing-section-pin" aria-hidden="true" />
-      <div className="briefing-measurement-copy">
-        <h3>How we’ll judge the strategy</h3>
-        <p>{strategy.measure}</p>
-        <p className="briefing-window">Review window: {strategy.window}</p>
-        <a href="#marketing-results">View measured results ↓</a>
-      </div>
-    </footer> : null}
-    <div className="agency-grid">{currentItems.map((item, index) => item.proposal ?
-      <div className="agency-card" key={item.id}>
-        <small>Success test · Proposed work</small>
-        <h4>{item.proposal.title}</h4><p>{item.proposal.measure}</p>
-        <details><summary>What could change the plan</summary><p>{item.proposal.uncertainty}</p></details>
-        <a href={`#decision-${index + 1}`}>Trace the proposal ↑</a>
-      </div> : null)}</div>
-    </section>
-
-  </section>;
+/** One specialist's original findings, each addressable for the proposals that share its evidence. */
+export function SpecialistReport({ ctx, review, role }: Props & { role: string }) {
+  const report = (review.investigations ?? []).find((r) => r.role === role);
+  const back = { href: viewHref(ctx, "investigations"), label: "All investigations" };
+  if (!report) return <MkMissing back={back}>No report for this specialist is attached to the current review.</MkMissing>;
+  const linked = currentItems(review).filter((item) =>
+    sharedFindings(review, item).some((s) => s.role === role && s.finding !== null));
+  return (
+    <>
+      <MkBack href={back.href}>{back.label}</MkBack>
+      <MkHead small kicker={`Specialist report${review.strategy ? ` · evidence through ${day(review.strategy.cutoff)}` : ""}`} title={roleLabel(report.role)} />
+      {report.notes ? <MkBlock title="What this specialist covered">{report.notes}</MkBlock> : null}
+      {report.findings.map((finding, i) => (
+        <article className="mk-report" id={`finding-${i + 1}`} key={i}>
+          <MkKicker>Finding {i + 1}</MkKicker>
+          <p className="mk-observation">{finding.observation}</p>
+          <MkBlock title="Why it matters">{finding.implication}</MkBlock>
+          <MkDisclosure summary="What remains uncertain"><p>{finding.uncertainty}</p></MkDisclosure>
+          <MkEvidence kinds={sourceKinds(finding.sources)} count={finding.sources.length} />
+          <MkSources lines={evidenceFor(review, review.investigationCycle, finding.sources)} />
+        </article>
+      ))}
+      {!report.findings.length ? <p className="mk-muted">This specialist recorded no findings in this review.</p> : null}
+      {linked.length ? (
+        <MkLinks>
+          {linked.map((item) => (
+            <MkLink key={item.id} href={viewHref(ctx, "opportunities", { item: item.id })}>
+              Shares evidence with “{itemTitle(item, currentItems(review).indexOf(item))}”
+            </MkLink>
+          ))}
+        </MkLinks>
+      ) : null}
+    </>
+  );
 }

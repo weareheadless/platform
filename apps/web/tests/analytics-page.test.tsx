@@ -178,15 +178,89 @@ describe("analytics measurement view", () => {
     expect(result).toContain("ghent houseplants");
   });
 
-  it("computes a change only from a real previous window", async () => {
-    const previous = fixture();
-    previous.gsc.pages = [{ url: "https://example.test/plants", date: "2026-10-27", clicks: 2, impressions: 20, ctr: 0.1, position: 4 }];
-    previous.gsc.queries = [];
-    mocks.analytics.mockReset();
-    mocks.analytics.mockResolvedValueOnce(fixture()).mockResolvedValueOnce(previous);
-    const result = await html();
-    expect(result).toContain('aria-label="up 400.0 per cent"');
-    expect(result).toContain("400.0%");
+  it("computes a change only when both windows are fully recorded and carry the source's totals", async () => {
+    // 7 days ending 8 Dec against 25 Nov – 1 Dec; Search coverage 10 Nov – 8 Dec holds both.
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-12-09T12:00:00Z"));
+    try {
+      const now = fixture();
+      const before = fixture();
+      now.gsc = { ...now.gsc, totals: { clicks: 10, impressions: 100, position: 3 } } as typeof now.gsc;
+      before.gsc = { ...before.gsc, totals: { clicks: 2, impressions: 20, position: 4 } } as typeof before.gsc;
+      mocks.analytics.mockReset();
+      mocks.analytics.mockResolvedValueOnce(now).mockResolvedValueOnce(before);
+      const result = await html("test-account", "7");
+      expect(mocks.analytics.mock.calls[0]![1]).toEqual({ startDate: "2026-12-02", endDate: "2026-12-08" });
+      expect(mocks.analytics.mock.calls[1]![1]).toEqual({ startDate: "2026-11-25", endDate: "2026-12-01" });
+      expect(result).toContain('aria-label="up 400.0 per cent against 25 Nov – 1 Dec"');
+      expect(result).toContain("400.0%");
+      expect(result).toContain("Selected · 2 Dec – 8 Dec");
+      expect(result).toContain("Compared with · 25 Nov – 1 Dec");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("makes no change claim from ranked rows, a partly recorded window or an unread comparison", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-12-09T12:00:00Z"));
+    try {
+      // Ranked rows only: the old 400% from summing the top of each window is not a fact.
+      const previous = fixture();
+      previous.gsc.pages = [{ url: "https://example.test/plants", date: "2026-11-27", clicks: 2, impressions: 20, ctr: 0.1, position: 4 }];
+      mocks.analytics.mockReset();
+      mocks.analytics.mockResolvedValueOnce(fixture()).mockResolvedValueOnce(previous);
+      let result = await html("test-account", "7");
+      expect(result).not.toContain("per cent against 25 Nov – 1 Dec");
+      expect(result).toContain("Only ranked rows were read");
+
+      // 28 days from 11 Nov: Search coverage begins 10 Nov, so the comparison window holds 1 recorded day.
+      const now = fixture();
+      now.gsc = { ...now.gsc, totals: { clicks: 10, impressions: 100, position: 3 } } as typeof now.gsc;
+      mocks.analytics.mockReset();
+      mocks.analytics.mockResolvedValueOnce(now).mockResolvedValueOnce({ ...now });
+      result = await html("test-account", "28");
+      expect(result).not.toContain("per cent against 14 Oct – 10 Nov");
+      expect(result).toContain("Comparison period has 1 of 28 days recorded. No comparison made.");
+
+      // An unread comparison is never a zero baseline.
+      mocks.analytics.mockReset();
+      mocks.analytics.mockResolvedValueOnce(now).mockRejectedValueOnce(new Error("down"));
+      result = await html("test-account", "7");
+      expect(result).not.toContain("per cent against 25 Nov – 1 Dec");
+      expect(result).toContain("The comparison period could not be read");
+      expect(result).toContain("Not read");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("leaves days the source has not recorded as gaps and says how many are recorded", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-12-12T12:00:00Z"));
+    try {
+      // 7 days ending 11 Dec; Search coverage ends 8 Dec, so 3 days are not recorded.
+      const now = fixture();
+      now.gsc = { ...now.gsc, totals: { clicks: 1, impressions: 9, position: 5 }, daily: [{ date: "2026-12-05", clicks: 1, impressions: 9 }] } as typeof now.gsc;
+      mocks.analytics.mockReset();
+      mocks.analytics.mockResolvedValue(now);
+      let result = await html("test-account", "7");
+      expect(result).toContain("Search Console</b> 4 of 7 days recorded");
+      expect(result).toContain("Only 4 of 7 days recorded. No comparison made.");
+      expect(result).toContain("Shaded days were not recorded (3)");
+      expect(result).not.toContain("no daily line is drawn");
+      // Analytics history ends 4 Dec: its window ends there and is compared with the 7 days before.
+      expect(result).toContain("Analytics reads 28 Nov – 4 Dec");
+      expect(result).toContain("compared with 21 Nov – 27 Nov");
+
+      // An older read with ranked rows only draws no daily line rather than a partial one.
+      mocks.analytics.mockReset();
+      mocks.analytics.mockResolvedValue(fixture());
+      result = await html("test-account", "7");
+      expect(result).toContain("no daily line is drawn");
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("keeps an unconnected source empty and says why", async () => {

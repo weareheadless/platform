@@ -69,8 +69,8 @@ function form(data: Record<string, string>) {
   return values;
 }
 
-function pageProps(siteId: string, customerId = business) {
-  return { params: Promise.resolve({ customerId }), searchParams: Promise.resolve({ siteId }) };
+function pageProps(siteId: string, customerId = business, query: Record<string, string> = {}) {
+  return { params: Promise.resolve({ customerId }), searchParams: Promise.resolve({ siteId, ...query }) };
 }
 
 async function redirected(action: Promise<unknown>, result: string) {
@@ -153,14 +153,19 @@ describe("signed-in business marketing conversation", () => {
     });
     globalThis.fetch = fetchStub;
     try {
-      const html = renderToStaticMarkup(await MarketingOverview(pageProps(site)));
+      const view = async (query: Record<string, string> = {}) => renderToStaticMarkup(await MarketingOverview(pageProps(site, business, query)));
+      const html = await view();
+      const investigations = await view({ view: "investigations" });
+      const opportunities = await view({ view: "opportunities" });
       expect(fetchStub).not.toHaveBeenCalledWith(expect.stringContaining("/plan"), expect.anything());
-      expect(html).not.toContain("LEGACY_BOARD_SENTINEL");
-      expect(fetchStub).toHaveBeenCalledTimes(3);
-      expect(html).toContain("Independent observation");
-      expect(html).toContain("Showing 1 of 8");
-      expect(html).toContain("Showing 1 of 5");
-      expect(html).toContain(`/c/${business}/opportunities/record`);
+      for (const page of [html, investigations, opportunities]) expect(page).not.toContain("LEGACY_BOARD_SENTINEL");
+      // Each view reads the review scope once and only the records it shows.
+      expect(fetchStub.mock.calls.some(([url]) => String(url).includes("/research/findings"))).toBe(true);
+      expect(fetchStub.mock.calls.filter(([url]) => String(url).includes("/opportunities?"))).toHaveLength(1);
+      expect(investigations).toContain("Independent observation");
+      expect(investigations).toContain("Showing the newest 1 of 8");
+      expect(opportunities).toContain("Showing 1 of 5");
+      expect(opportunities).toContain(`/c/${business}/opportunities/record`);
       expect(html).toContain("No team review is connected");
       expect(html).not.toContain("Suggested this month");
       expect(html).not.toContain("Open SEO workspace");
@@ -213,28 +218,33 @@ describe("signed-in business marketing conversation", () => {
     });
     vi.stubGlobal("fetch", fetchStub);
     try {
-      const render = async () => renderToStaticMarkup(await MarketingOverview(pageProps(site)));
+      const render = async (query: Record<string, string> = {}) => renderToStaticMarkup(await MarketingOverview(pageProps(site, business, query)));
+      const idea = { view: "opportunities", item: item.id };
       const html = await render();
-      expect(fetchStub).toHaveBeenCalledTimes(3);
-      for (const field of [item.objective, proposal.title, proposal.observation, proposal.ownerRole, proposal.case, proposal.change, proposal.measure, proposal.uncertainty])
-        expect(html).toContain(field);
-      for (const field of [strategy.audience, strategy.continuity, investigation.findings[0]!.observation,
-        investigation.findings[0]!.uncertainty])
-        expect(html).toContain(field);
-      expect(html).toContain('href="#marketing-results"');
-      expect(html).not.toContain("#question-");
-      expect(html).toContain("<dd>0</dd>");
-      expect(html).toContain("Diary unavailable");
-      expect(html).toContain("Holiday week");
-      expect(html).toContain("Leave a note on this idea");
-      expect(html).toContain("Team replies aren’t connected yet");
-      expect(html).toContain("No reply is due for this idea");
+      // The review's scope and strategy; research is attempted and reported unavailable here.
+      expect(fetchStub.mock.calls.filter(([url]) => String(url).startsWith(`https://peer.invalid${path}`))).toHaveLength(3);
+      for (const field of [item.objective, proposal.title, proposal.observation]) expect(html).toContain(field);
+      expect(html).toContain("view=results");
+      const trace = await render(idea);
+      for (const field of [proposal.ownerRole, proposal.case, proposal.change, proposal.measure, proposal.uncertainty]) expect(trace).toContain(field);
+      const plan = await render({ view: "strategy" });
+      for (const field of [strategy.audience, strategy.continuity]) expect(plan).toContain(field);
+      const report = await render({ view: "investigations", role: "website" });
+      for (const field of [investigation.findings[0]!.observation, investigation.findings[0]!.uncertainty]) expect(report).toContain(field);
+      const results = await render({ view: "results" });
+      expect(results).toContain("<dd>0</dd>");
+      expect(results).toContain("Diary unavailable");
+      expect(results).toContain("Holiday week");
+      expect(html + trace).not.toContain("#question-");
+      expect(trace).toContain("Leave a note on this idea");
+      expect(trace).toContain("Team replies aren’t connected yet");
+      expect(trace).toContain("No reply is due for this idea");
       recordedQuestion();
-      const delivered = await render();
+      const delivered = await render(idea);
       expect(delivered).toContain(`#question-${questionId}`);
       expect(delivered).not.toContain("No reply is due for this idea");
       view.questions[0]!.revision++;
-      expect((await render()).split("<article").at(-1)).not.toContain("#question-");
+      expect((await render(idea)).split("<article").at(-1)).not.toContain("#question-");
       view.status = "failed";
       expect(await render()).not.toContain(proposal.title);
       view.status = "reviewed";
@@ -244,7 +254,8 @@ describe("signed-in business marketing conversation", () => {
     } finally {
       vi.unstubAllGlobals();
     }
-  });
+  // Renders each Marketing view (briefing, strategy, report, idea, results) several times.
+  }, 30_000);
 
   it("uses Clerk organization decisions and never infers website scope from navigation", async () => {
     await redirected(sendMarketingMessage(business, sibling, "labelled", null,

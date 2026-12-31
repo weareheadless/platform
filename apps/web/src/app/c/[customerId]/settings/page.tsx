@@ -11,6 +11,7 @@ import { recordGaps } from "@/lib/record";
 import { readBindings } from "@/lib/views";
 import { readTenantProvisioning } from "@/lib/tenant-provisioning";
 import "@/components/setup-workspace.css";
+import "@/components/owner-preview/spaces.css";
 import { BrandscriptForm } from "@/components/brandscript-form";
 import { ProfileForm } from "@/components/profile-form";
 import { readCrawlseoRefs } from "@/lib/crawlseo-refs";
@@ -21,6 +22,37 @@ function field(value: unknown): string | null {
   if (typeof value === "object") return JSON.stringify(value);
   return String(value);
 }
+
+type GoogleProperty = { status: "granted" | "refused"; reason?: string } | null | undefined;
+
+/**
+ * The owner's last Google access check for a site, read from its `google:<siteId>` provisioning
+ * row. It records whether the service account could read each property when it was checked; it is
+ * not a sync, and the Analytics coverage section states which days each source holds.
+ */
+function googleRecord(row: { state: string; detail: string | null; lastError: string | null; updatedAt: string } | undefined) {
+  if (!row) return null;
+  let parsed: { gsc?: GoogleProperty; ga4?: GoogleProperty; error?: string | null } = {};
+  if (row.detail) {
+    try {
+      const value = JSON.parse(row.detail) as typeof parsed;
+      if (value && typeof value === "object") parsed = value;
+    } catch {
+      // A malformed detail leaves only the plain reason.
+    }
+  }
+  return { gsc: parsed.gsc ?? null, ga4: parsed.ga4 ?? null, error: parsed.error ?? row.lastError, checkedAt: row.updatedAt, state: row.state };
+}
+
+function propertyState(property: GoogleProperty, checked: boolean): { label: string; tone: string; note: string } {
+  if (!checked) return { label: "Not checked", tone: "muted", note: "No access check has been recorded for this site." };
+  if (!property) return { label: "Not connected", tone: "muted", note: "No property was entered in the last check." };
+  if (property.status === "granted") return { label: "Connected", tone: "ok", note: "The service account could read this property when it was last checked." };
+  return { label: "Refused", tone: "bad", note: property.reason ?? "Google refused access when it was last checked." };
+}
+
+const checkedDay = (iso: string): string =>
+  Number.isNaN(Date.parse(iso)) ? iso : new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
 
 export default async function SettingsPage({ params }: { params: Promise<{ customerId: string }> }) {
   const { customerId } = await params;
@@ -87,11 +119,47 @@ export default async function SettingsPage({ params }: { params: Promise<{ custo
         : profile.sync_state === "not-connected" ? "Saved in platform. No CrawlSEO site is connected."
           : "Saved in platform. CrawlSEO sync status is not confirmed.";
 
+  const google = siteRowId ? googleRecord(provisioning.find((step) => step.step === `google:${siteRowId}`)) : null;
+  const siteSettingsHref = siteRowId ? `/c/${customerId}/site/${siteRowId}/settings` : null;
+  const connections = [
+    { name: "Search Console", ...propertyState(google?.gsc, Boolean(google)) },
+    { name: "Google Analytics", ...propertyState(google?.ga4, Boolean(google)) },
+  ];
+
   return (
-    <>
-      <section className="hero hero-small">
-        <h1 className="display-sm">Settings</h1>
-        <p className="lede">Business profile and service information.</p>
+    <div className="ws-root ws-settings-live">
+      <section className="ws-space" aria-labelledby="ws-settings-title">
+        <p className="ws-eyebrow">Settings</p>
+        <h1 id="ws-settings-title" className="ws-title">Settings</h1>
+        <p className="ws-lede">Business profile, connections and service information.</p>
+
+        <section id="connections" className="ws-card" aria-labelledby="ws-connections-title">
+          <p className="ws-eyebrow">Connections</p>
+          <h2 id="ws-connections-title" className="ws-h3">Google Search Console and Analytics</h2>
+          {!siteRowId ? (
+            <p className="ws-empty">This account has no site yet, so there is nothing to connect.</p>
+          ) : (
+            <>
+              <ul className="ws-coverage">
+                {connections.map((connection) => (
+                  <li key={connection.name} className="ws-coverage-item">
+                    <b>{connection.name}</b>
+                    <span className="ws-badge" data-tone={connection.tone}>{connection.label}</span>
+                    <small>{connection.note}</small>
+                  </li>
+                ))}
+              </ul>
+              <p className="ws-muted ws-small">
+                {google ? `Last access check ${checkedDay(google.checkedAt)}.` : "No access check recorded."}
+                {google?.error ? ` ${google.error}` : ""} Which days each source holds is shown under Analytics coverage.
+              </p>
+              <div className="ws-actions">
+                {siteSettingsHref ? <a className="ws-ghost" href={siteSettingsHref}>{google ? "Check access again →" : "Connect Google →"}</a> : null}
+                <a className="ws-ghost" href={`/c/${customerId}/analytics#coverage`}>Analytics coverage →</a>
+              </div>
+            </>
+          )}
+        </section>
       </section>
 
       <section className="block">
@@ -297,6 +365,6 @@ export default async function SettingsPage({ params }: { params: Promise<{ custo
           <p className="muted small">More than one value for a system means this customer&apos;s history arrives under more than one name.</p>
         </details>
       ) : null}
-    </>
+    </div>
   );
 }
