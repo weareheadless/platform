@@ -8,7 +8,7 @@ import { seedBinding, seedCrawlseo, seedCustomer, testDatabase } from "./fixture
 
 const { complete, crawlseoGet, membership, scopedAnalytics } = vi.hoisted(() => ({
   scopedAnalytics: vi.fn(),
-  complete: vi.fn<(request: { messages: { content: string }[] }) => Promise<{
+  complete: vi.fn<(request: { messages: { content: string }[]; response_format?: { type: string } }) => Promise<{
     message: { content: string }; finishReason: string;
   }>>(),
   crawlseoGet: vi.fn<(path: string) => Promise<unknown>>(),
@@ -32,6 +32,12 @@ const owner = { actorId: actor, organizationId: "org_fixture", designationId: "f
 const now = "2026-12-31T00:00:00Z";
 const fullAnswer = "Keep the current plan on hold until capacity is known. Review again after the next booking window.";
 const response = (content = fullAnswer, finishReason = "stop") => ({ message: { content }, finishReason });
+const advice = { opportunity: "campaign", revision: 2, advice: "Keep the current hold until there is enough capacity." };
+const assessmentReply = (reconsideration: unknown[] = [advice], followUp: string | null = null) => ({
+  answer: fullAnswer, reconsideration, followUp,
+});
+const assessmentResponse = (reconsideration?: unknown[], followUp?: string | null) =>
+  response(JSON.stringify(assessmentReply(reconsideration, followUp)));
 const memberPage = { data: [{ role: "org:member", publicUserData: { userId: actor, identifier: actor } }] };
 const currentReview = (investigationCycle = "cycle-1") => ({
   investigationCycle, planRevision: 0, status: "reviewed" as const,
@@ -77,19 +83,33 @@ const marketingMessages = () => fixture.sqlite.prepare(
   "SELECT id, customer_id, site_id, author, actor_id, body, reply_to FROM marketing_messages ORDER BY sequence",
 ).all() as Array<{ id: string; body: string }>;
 const stored = (id: string) => fixture.sqlite.prepare(
-  "SELECT state, attempt, expires, finished, answer FROM specialist_turns WHERE id=?",
-).get(id) as { state: string; attempt: string; expires: number; finished: string | null; answer: string | null } | undefined;
+  "SELECT state, attempt, expires, finished, answer, follow_up, reconsideration FROM specialist_turns WHERE id=?",
+).get(id) as { state: string; attempt: string; expires: number; finished: string | null; answer: string | null;
+  follow_up: string | null; reconsideration: string | null } | undefined;
 const history = (data: Submission) => thread(db(), customer, data.siteId, actor, data.role);
 const expire = (id: string) => fixture.sqlite.prepare("UPDATE specialist_turns SET expires=? WHERE id=?").run(Date.now(), id);
 const revoke = () => fixture.sqlite.prepare(
   "UPDATE marketing_owner_designations SET revoked_by='user_admin', revoked_at=? WHERE id=?",
 ).run(now, owner.designationId);
+function replaceGrant(actorId: string) {
+  revoke();
+  const replacement = { ...owner, actorId, designationId: "replacement-grant" };
+  fixture.sqlite.prepare(`INSERT INTO marketing_owner_designations
+    (id,customer_id,organization_id,user_id,designated_by,designated_at) VALUES(?,?,?,?,'user_admin',?)`)
+    .run(replacement.designationId, customer, replacement.organizationId, replacement.actorId, now);
+  membership.mockResolvedValue({
+    data: [{ role: "org:member", publicUserData: { userId: actorId, identifier: actorId } }],
+  });
+  return replacement;
+}
 function expectNoFacts() {
   expect(fixture.sqlite.prepare("SELECT * FROM marketing_facts").all()).toEqual([]);
   expect(fixture.sqlite.prepare("SELECT * FROM marketing_fact_events").all()).toEqual([]);
 }
 async function expectFailed(data: Submission) {
-  expect(stored(data.id)).toMatchObject({ state: "failed", finished: null, answer: null });
+  expect(stored(data.id)).toMatchObject({
+    state: "failed", finished: null, answer: null, follow_up: null, reconsideration: null,
+  });
   expect(await history(data)).toEqual([expect.objectContaining({ id: data.id, state: "failed", answer: null })]);
   expect(marketingMessages()).toEqual([expect.objectContaining({ id: data.id, author: "owner", reply_to: null })]);
   expectNoFacts();
@@ -108,7 +128,11 @@ beforeEach(() => {
   fixture.sqlite.prepare(`INSERT INTO marketing_owner_designations
     (id,customer_id,organization_id,user_id,designated_by,designated_at) VALUES(?,?,?,?,'user_admin',?)`)
     .run(owner.designationId, customer, owner.organizationId, actor, now);
-  complete.mockReset().mockResolvedValue(response());
+  complete.mockReset().mockImplementation(async ({ messages, response_format }) => {
+    if (!response_format) return response();
+    const { turn } = JSON.parse(messages[1]!.content);
+    return assessmentResponse(turn.intent === "answer" ? [advice] : []);
+  });
   scopedAnalytics.mockReset().mockResolvedValue(null);
   membership.mockReset().mockResolvedValue(memberPage);
   crawlseoGet.mockReset().mockImplementation(async path => {
@@ -145,6 +169,12 @@ describe("specialist submission", () => {
 
 describe("marketing turns and question responses", () => {
   it("commits a note before dispatch and the full attributed reply on completion, never facts", async () => {
+    const otherAdvice = { opportunity: "another:opportunity", revision: 11, advice: "No change.\n\nKeep measuring demand." };
+    review.items.push({ ...review.items[0]!, id: otherAdvice.opportunity, revision: otherAdvice.revision });
+    review.questions[0]!.requests.push({ opportunity: otherAdvice.opportunity, opportunityRevision: otherAdvice.revision });
+    const followUp = "When will you know more?";
+    const reconsideration = [otherAdvice, advice];
+    complete.mockResolvedValueOnce(assessmentResponse(reconsideration, followUp));
     const data = turn({ intent: "answer", question: question() });
     const note = { id: data.id, customer_id: customer, site_id: site, author: "owner", actor_id: actor,
       body: data.body, reply_to: null };
@@ -161,13 +191,23 @@ describe("marketing turns and question responses", () => {
     await expect(admit(data, dispatch)).resolves.toBe(true);
     expect(complete).toHaveBeenCalledTimes(1);
     expect(dispatch).toHaveBeenCalledTimes(1);
+    const request = complete.mock.calls[0]![0];
+    expect(request.response_format).toEqual({ type: "json_object" });
+    expect(JSON.parse(request.messages[1]!.content).assessmentQuestion).toEqual(review.questions[0]!);
+    expect(stored(data.id)).toMatchObject({ state: "answered", answer: fullAnswer, follow_up: followUp,
+      reconsideration: JSON.stringify(reconsideration) });
+    expect(await readQuestionResponses(db(), customer, site)).toEqual({
+      [data.question!.id]: { intent: "answer", state: "answered", latestTurnId: data.id, followUp, reconsideration },
+    });
     expect(marketingMessages()).toEqual([note, {
       id: `director-${data.id}`, customer_id: customer, site_id: site, author: "team",
-      actor_id: "marketing-director", body: fullAnswer, reply_to: data.id,
+      actor_id: "marketing-director",
+      body: `${fullAnswer}\n\nUnapproved advice:\nanother:opportunity (r11): ${otherAdvice.advice}\n\ncampaign (r2): ${advice.advice}\n\nFollow-up: ${followUp}`,
+      reply_to: data.id,
     }]);
     expect(await history(data)).toEqual([expect.objectContaining({
       id: data.id, topic: data.question!.id, question: data.question!.text, intent: "answer",
-      body: data.body, state: "answered", answer: fullAnswer,
+      body: data.body, state: "answered", answer: fullAnswer, followUp, advice: reconsideration,
     })]);
     expectNoFacts();
   });
@@ -185,8 +225,9 @@ describe("marketing turns and question responses", () => {
   });
 
   it("does not persist the answer if the linked marketing reply write fails", async () => {
-    const data = turn();
+    const data = turn({ intent: "answer", question: question() });
     const job = await enqueue(data);
+    complete.mockResolvedValueOnce(assessmentResponse([advice], "How many slots?"));
     fixture.sqlite.exec(`CREATE TRIGGER fixture_block_reply BEFORE INSERT ON marketing_messages
       WHEN NEW.author='team' BEGIN SELECT RAISE(ABORT, 'fixture reply blocked'); END;`);
     await answerSpecialist(db(), job);
@@ -215,33 +256,178 @@ describe("marketing turns and question responses", () => {
   it("reads recorded decisions per site and exact question, without letting discussion undo a decision", async () => {
     const q = question();
     const siblingQ = question(currentReview(`cycle-${sibling}`));
+    let latestTurnId: string | undefined;
     for (const [intent, expected] of [
       ["discuss", "discuss"], ["defer", "defer"], ["discuss", "defer"], ["answer", "answer"], ["discuss", "answer"],
     ] as const) {
-      const data = turn({ question: q, intent });
+      const data = turn({ question: { ...q, previousTurnId: latestTurnId }, intent });
+      latestTurnId = data.id;
       const job = await enqueue(data);
-      expect(await readQuestionResponses(db(), customer, site)).toEqual({ [q.id]: { intent: expected, state: "queued" } });
+      expect(await readQuestionResponses(db(), customer, site)).toEqual({ [q.id]: {
+        intent: expected, state: "queued", latestTurnId,
+        ...(intent === "discuss" && expected === "answer" ? { reconsideration: [advice] } : {}),
+      } });
       await answerSpecialist(db(), job);
-      expect(await readQuestionResponses(db(), customer, site)).toEqual({ [q.id]: { intent: expected, state: "answered" } });
+      expect(await readQuestionResponses(db(), customer, site)).toEqual({ [q.id]: {
+        intent: expected, state: "answered", latestTurnId, ...(expected === "answer" ? { reconsideration: [advice] } : {}),
+      } });
       expire(data.id);
     }
-    await answerSpecialist(db(), await enqueue(turn({ question: siblingQ, intent: "defer", siteId: sibling })));
+    const siblingTurn = turn({ question: siblingQ, intent: "defer", siteId: sibling });
+    await answerSpecialist(db(), await enqueue(siblingTurn));
     review = currentReview("cycle-2");
-    expect(await readQuestionResponses(db(), customer, sibling)).toEqual({ [siblingQ.id]: { intent: "defer", state: "answered" } });
-    expect(await readQuestionResponses(db(), customer, site)).toEqual({ [q.id]: { intent: "answer", state: "answered" } });
+    expect(await readQuestionResponses(db(), customer, sibling)).toEqual({
+      [siblingQ.id]: { intent: "defer", state: "answered", latestTurnId: siblingTurn.id },
+    });
+    const responses = await readQuestionResponses(db(), customer, site);
+    expect(responses).toEqual({ [q.id]: { intent: "answer", state: "answered", latestTurnId, reconsideration: [advice] } });
+    expect(responses[question().id]).toBeUndefined();
     expect(await readQuestionResponses(db(), anotherCustomer, site)).toEqual({});
     expectNoFacts();
   });
 
+  it("keeps advice across discussion, but only the latest answered turn supplies a follow-up", async () => {
+    const q = question();
+    const read = async () => (await readQuestionResponses(db(), customer, site))[q.id];
+    const answer = async (intent: Submission["intent"], followUp: string | null) => {
+      complete.mockResolvedValueOnce(assessmentResponse(intent === "answer" ? [advice] : [], followUp));
+      const previous = await read();
+      const data = turn({ intent, question: { ...q, previousTurnId: previous?.latestTurnId, followUp: previous?.followUp } });
+      await answerSpecialist(db(), await enqueue(data));
+      return data.id;
+    };
+    const first = await answer("answer", "First follow-up?");
+    expect(await read()).toEqual({
+      intent: "answer", state: "answered", latestTurnId: first, reconsideration: [advice], followUp: "First follow-up?",
+    });
+    const second = await answer("discuss", "Second follow-up?");
+    expect(await read()).toEqual({
+      intent: "answer", state: "answered", latestTurnId: second, reconsideration: [advice], followUp: "Second follow-up?",
+    });
+    const discussion = await enqueue(turn({ intent: "discuss", question: {
+      ...q, previousTurnId: second, followUp: "Second follow-up?",
+    } }));
+    expect(await read()).toEqual({
+      intent: "answer", state: "queued", latestTurnId: discussion.turnId, reconsideration: [advice], followUp: "Second follow-up?",
+    });
+    await answerSpecialist(db(), discussion);
+    expect(await read()).toEqual({ intent: "answer", state: "answered", latestTurnId: discussion.turnId, reconsideration: [advice] });
+    const newAnswer = turn({ intent: "answer", question: { ...q, previousTurnId: discussion.turnId } });
+    const job = await enqueue(newAnswer);
+    expect(await read()).toEqual({ intent: "answer", state: "queued", latestTurnId: newAnswer.id });
+    complete.mockResolvedValueOnce(response("Invalid reassessment"));
+    await answerSpecialist(db(), job);
+    expect(await read()).toEqual({ intent: "answer", state: "failed", latestTurnId: newAnswer.id });
+    const retry = await enqueue(newAnswer);
+    expect(retry.attempt).not.toBe(job.attempt);
+    complete.mockResolvedValueOnce(assessmentResponse([advice], "New follow-up?"));
+    await answerSpecialist(db(), retry);
+    expect(await read()).toEqual({
+      intent: "answer", state: "answered", latestTurnId: newAnswer.id, reconsideration: [advice], followUp: "New follow-up?",
+    });
+    const deferred = await enqueue(turn({ intent: "defer", question: {
+      ...q, previousTurnId: newAnswer.id, followUp: "New follow-up?",
+    } }));
+    expect(await read()).toEqual({ intent: "defer", state: "queued", latestTurnId: deferred.turnId });
+    await answerSpecialist(db(), deferred);
+    expect(await read()).toEqual({ intent: "defer", state: "answered", latestTurnId: deferred.turnId });
+  });
+
+  it("pins the exact follow-up across stale tabs, a failed discussion, and an immutable retry", async () => {
+    const q = question();
+    const first = turn({ question: q, intent: "answer" });
+    const followUp = "When does capacity change?";
+    complete.mockResolvedValueOnce(assessmentResponse([advice], followUp));
+    await answerSpecialist(db(), await enqueue(first));
+    const pinned = { ...q, previousTurnId: first.id, followUp };
+    const dispatch = vi.fn().mockResolvedValue(true);
+    for (const stale of [q, { ...pinned, previousTurnId: crypto.randomUUID() }, { ...pinned, followUp: "Other?" },
+      { ...pinned, followUp: null }]) {
+      expect(await admit(turn({ intent: "answer", question: stale }), dispatch)).toBe(false);
+    }
+    expect(dispatch).not.toHaveBeenCalled();
+    expect(marketingMessages()).toHaveLength(2);
+    const discussion = turn({ question: pinned });
+    expect(await admit(discussion, vi.fn().mockResolvedValue(false))).toBe(true);
+    expect(await admit(turn({ id: discussion.id, question: q }), dispatch)).toBe(false);
+    expect(await admit(turn({ question: pinned }), dispatch)).toBe(false);
+    const answer = turn({ intent: "answer", question: { ...pinned, previousTurnId: discussion.id } });
+    await enqueue(answer);
+    expect(await admit(answer, dispatch)).toBe(true);
+    expect(dispatch).not.toHaveBeenCalled();
+    expect((await history(answer)).at(-1)).toMatchObject({ addressedFollowUp: followUp, previousTurnId: discussion.id });
+    expect(marketingMessages()).toHaveLength(4);
+  });
+
+  it("preserves plain replies from older workers without pretending they have structured advice", async () => {
+    const q = question();
+    const data = turn({ intent: "answer", question: q });
+    await enqueue(data);
+    fixture.sqlite.prepare("UPDATE specialist_turns SET state='answered',answer=?,finished=? WHERE id=?")
+      .run(fullAnswer, now, data.id);
+    expect(await history(data)).toEqual([expect.objectContaining({ answer: fullAnswer })]);
+    expect(await readQuestionResponses(db(), customer, site)).toEqual({
+      [q.id]: { intent: "answer", state: "answered", latestTurnId: data.id },
+    });
+    expect(marketingMessages()).toEqual([expect.objectContaining({ body: data.body }),
+      expect.objectContaining({ body: fullAnswer, reply_to: data.id })]);
+  });
+
+  it.each([
+    ["plain reply", "Not JSON"],
+    ["empty answer", JSON.stringify({ ...assessmentReply(), answer: " \n " })],
+    ["missing follow-up field", JSON.stringify({ answer: fullAnswer, reconsideration: [advice] })],
+    ["empty follow-up", JSON.stringify(assessmentReply([advice], " "))],
+    ["missing reconsideration field", JSON.stringify({ answer: fullAnswer, followUp: null })],
+    ["missing advice", JSON.stringify(assessmentReply([]))],
+    ["missing advice field", JSON.stringify(assessmentReply([{ opportunity: "campaign", revision: 2 }]))],
+    ["empty advice", JSON.stringify(assessmentReply([{ ...advice, advice: " \n " }]))],
+    ["duplicate advice", JSON.stringify(assessmentReply([advice, advice]))],
+    ["unknown opportunity", JSON.stringify(assessmentReply([{ ...advice, opportunity: "other" }]))],
+    ["stale revision", JSON.stringify(assessmentReply([{ ...advice, revision: 1 }]))],
+    ["string revision", JSON.stringify(assessmentReply([{ ...advice, revision: "2" }]))],
+  ])("fails visibly on %s for an answer turn", async (_label, content) => {
+    const data = turn({ intent: "answer", question: question() });
+    complete.mockResolvedValueOnce(response(content));
+    await answerSpecialist(db(), await enqueue(data));
+    await expectFailed(data);
+  });
+
+  it.each([
+    ["discuss", assessmentResponse([advice])], ["defer", assessmentResponse([advice])],
+    ["defer", assessmentResponse([], "Can you revisit this tomorrow?")],
+  ] as const)("rejects out-of-contract content on a %s turn", async (intent, result) => {
+    const data = turn({ intent, question: question() });
+    complete.mockResolvedValueOnce(result);
+    await answerSpecialist(db(), await enqueue(data));
+    await expectFailed(data);
+  });
+
+  it("rejects a valid but unaffected opportunity substituted for one of the requested opportunities", async () => {
+    const requested = { ...review.items[0]!, id: "another-requested", revision: 7 };
+    const unaffected = { ...review.items[0]!, id: "unaffected", revision: 4 };
+    review.items.push(requested, unaffected);
+    review.questions[0]!.requests.push({ opportunity: requested.id, opportunityRevision: requested.revision });
+    const data = turn({ intent: "answer", question: question() });
+    complete.mockResolvedValueOnce(assessmentResponse([advice,
+      { opportunity: unaffected.id, revision: unaffected.revision, advice: "No change." },
+    ]));
+    await answerSpecialist(db(), await enqueue(data));
+    await expectFailed(data);
+  });
+
   it.each(["queued", "working"] as const)("reports an expired %s follow-up as failed without losing the deferral", async (state) => {
     const q = question();
-    await answerSpecialist(db(), await enqueue(turn({ question: q, intent: "defer" })));
-    const followUp = turn({ question: q, intent: "discuss" });
+    const defer = turn({ question: q, intent: "defer" });
+    await answerSpecialist(db(), await enqueue(defer));
+    const followUp = turn({ question: { ...q, previousTurnId: defer.id }, intent: "discuss" });
     await enqueue(followUp);
     fixture.sqlite.prepare("UPDATE specialist_turns SET state=? WHERE id=?").run(state, followUp.id);
-    expect(await readQuestionResponses(db(), customer, site)).toEqual({ [q.id]: { intent: "defer", state } });
+    expect(await readQuestionResponses(db(), customer, site)).toEqual({ [q.id]: { intent: "defer", state, latestTurnId: followUp.id } });
     expire(followUp.id);
-    expect(await readQuestionResponses(db(), customer, site)).toEqual({ [q.id]: { intent: "defer", state: "failed" } });
+    expect(await readQuestionResponses(db(), customer, site)).toEqual({
+      [q.id]: { intent: "defer", state: "failed", latestTurnId: followUp.id },
+    });
     expect(stored(followUp.id)?.state).toBe(state);
   });
 
@@ -268,7 +454,7 @@ describe("delivery, expiry and reply fences", () => {
     await expect(admit(data, dispatch)).resolves.toBe(true);
     await expectFailed(data);
     expect(await readQuestionResponses(db(), customer, site)).toEqual({
-      [data.question!.id]: { intent: "answer", state: "failed" },
+      [data.question!.id]: { intent: "answer", state: "failed", latestTurnId: data.id },
     });
     const oldAttempt = dispatch.mock.calls[0]![0];
     await expect(admit({ ...data, body: "edited on retry" })).resolves.toBe(false);
@@ -280,6 +466,80 @@ describe("delivery, expiry and reply fences", () => {
     expect(complete).toHaveBeenCalledTimes(1);
     expect(marketingMessages().map(message => message.id)).toEqual([data.id, `director-${data.id}`]);
   });
+
+  it("requires a new pinned question turn after a failed turn's grant is replaced for the same actor", async () => {
+    const q = question();
+    const old = turn({ intent: "answer", question: q });
+    const failedDispatch = vi.fn<(attempt: string) => Promise<boolean>>().mockResolvedValue(false);
+    await expect(admit(old, failedDispatch)).resolves.toBe(true);
+    await expectFailed(old);
+    const staleAttempt = failedDispatch.mock.calls[0]![0];
+    const replacement = replaceGrant(actor);
+    const dispatch = vi.fn<(attempt: string) => Promise<boolean>>().mockResolvedValue(true);
+    await expect(saveTurn(db(), customer, actor, replacement, {
+      ...old, designation: replacement.designationId,
+    }, dispatch)).resolves.toBe(false);
+    expect(dispatch).not.toHaveBeenCalled();
+    expect(stored(old.id)).toMatchObject({ state: "failed", attempt: staleAttempt });
+
+    const latest = await readQuestionResponses(db(), customer, site);
+    expect(latest[q.id]).toEqual({ intent: "answer", state: "failed", latestTurnId: old.id });
+    const next = turn({ designation: replacement.designationId, intent: "answer",
+      question: { ...q, previousTurnId: latest[q.id]!.latestTurnId } });
+    await expect(saveTurn(db(), customer, actor, replacement, next, dispatch)).resolves.toBe(true);
+    expect(dispatch).toHaveBeenCalledTimes(1);
+    await answerSpecialist(db(), { siteId: site, turnId: next.id, attempt: dispatch.mock.calls[0]![0] });
+    await answerSpecialist(db(), { siteId: site, turnId: old.id, attempt: staleAttempt });
+    expect(complete).toHaveBeenCalledTimes(1);
+    expect(stored(old.id)).toMatchObject({ state: "failed", finished: null, answer: null, reconsideration: null });
+    expect(await history(next)).toContainEqual(expect.objectContaining({
+      id: next.id, previousTurnId: old.id, state: "answered", advice: [advice],
+    }));
+    expect(marketingMessages().map(message => message.id)).toEqual([old.id, next.id, `director-${next.id}`]);
+  });
+
+  it.each(["working", "expired"] as const)(
+    "fences a replacement owner's pinned question turn while the old review is %s",
+    async leaseState => {
+      const q = question();
+      const old = turn({ intent: "answer", question: q });
+      const job = await enqueue(old);
+      const dispatch = vi.fn<(attempt: string) => Promise<boolean>>().mockResolvedValue(true);
+      let latest: Awaited<ReturnType<typeof readQuestionResponses>>[string] | undefined;
+      let next: Submission | undefined;
+      let admitted: boolean | undefined;
+      complete.mockImplementationOnce(async () => {
+        const replacement = replaceGrant(otherActor);
+        if (leaseState === "expired") expire(old.id);
+        latest = (await readQuestionResponses(db(), customer, site))[q.id];
+        next = turn({ designation: replacement.designationId, intent: "answer",
+          question: { ...q, previousTurnId: latest?.latestTurnId } });
+        admitted = await saveTurn(db(), customer, otherActor, replacement, next, dispatch);
+        return assessmentResponse([advice], "This follow-up belongs to the revoked grant.");
+      });
+      await answerSpecialist(db(), job);
+      expect(complete).toHaveBeenCalledTimes(1);
+      expect(latest).toEqual({ intent: "answer", state: leaseState === "working" ? "working" : "failed", latestTurnId: old.id });
+      expect(stored(old.id)).toMatchObject({
+        state: "failed", finished: null, answer: null, follow_up: null, reconsideration: null,
+      });
+      if (leaseState === "working") {
+        expect(dispatch).not.toHaveBeenCalled();
+        expect(admitted).toBe(false);
+        expect(stored(next!.id)).toBeUndefined();
+        expect(marketingMessages().map(message => message.id)).toEqual([old.id]);
+      } else {
+        expect(admitted).toBe(true);
+        expect(dispatch).toHaveBeenCalledTimes(1);
+        await answerSpecialist(db(), { siteId: site, turnId: next!.id, attempt: dispatch.mock.calls[0]![0] });
+        expect(await thread(db(), customer, site, otherActor, "marketing")).toEqual([
+          expect.objectContaining({ id: next!.id, previousTurnId: old.id, state: "answered", advice: [advice] }),
+        ]);
+        expect(marketingMessages().map(message => message.id)).toEqual([old.id, next!.id, `director-${next!.id}`]);
+      }
+      expectNoFacts();
+    },
+  );
 
   it("rejects a queued delivery at expiry and retries the same row with a fresh nonce and lease", async () => {
     const data = turn();
@@ -363,7 +623,7 @@ describe("delivery, expiry and reply fences", () => {
     const job = await enqueue(data);
     const change = () => { review = currentReview("cycle-2"); };
     if (when === "before delivery") change();
-    else complete.mockImplementationOnce(async () => { change(); return response(); });
+    else complete.mockImplementationOnce(async () => { change(); return assessmentResponse(); });
     await answerSpecialist(db(), job);
     expect(complete).toHaveBeenCalledTimes(when === "before delivery" ? 0 : 1);
     await expectFailed(data);

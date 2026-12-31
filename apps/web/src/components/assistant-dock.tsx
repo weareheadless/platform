@@ -120,6 +120,8 @@ function DockPanel(props: PanelProps & { role: ReturnType<typeof workspaceRole> 
     {active === "website" ? <WebsitePanel {...props} seed={target?.role === "website" ? target : null}
       key={target?.role === "website" ? target.transfer?.requestId : undefined} /> :
       <SpecialistPanel key={JSON.stringify([active, target?.role !== "website" && target?.question?.id,
+        target?.role !== "website" && target?.question?.previousTurnId,
+        target?.role !== "website" && target?.question?.followUp,
         target?.role !== "website" && target?.source, target?.role !== "website" && target?.intent])}
         customerId={customerId} requested={requested} days={days} open={open} setOpen={setOpen}
         chooseHref={site => chooseSiteHref(pathname, query, site)}

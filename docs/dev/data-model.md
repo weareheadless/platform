@@ -84,7 +84,7 @@ that touches it. Do not edit it by hand: `npm run docs:extract` rewrites it and
 | `site_uptime` | 7 | [`0077_site_uptime.sql`](../../migrations/0077_site_uptime.sql) |
 | `site_writes` | 10 | [`0029_site_connections.sql`](../../migrations/0029_site_connections.sql) |
 | `sites` | 21 | [`0004_sites.sql`](../../migrations/0004_sites.sql), [`0007_site_brief.sql`](../../migrations/0007_site_brief.sql), [`0012_site_design.sql`](../../migrations/0012_site_design.sql), [`0013_site_direction.sql`](../../migrations/0013_site_direction.sql), [`0014_site_domain.sql`](../../migrations/0014_site_domain.sql), [`0017_multisite.sql`](../../migrations/0017_multisite.sql), [`0029_site_connections.sql`](../../migrations/0029_site_connections.sql), [`0033_site_code_repo.sql`](../../migrations/0033_site_code_repo.sql), [`0059_site_hosting.sql`](../../migrations/0059_site_hosting.sql) |
-| `specialist_turns` | 20 | [`0094_specialist_turns.sql`](../../migrations/0094_specialist_turns.sql) |
+| `specialist_turns` | 24 | [`0094_specialist_turns.sql`](../../migrations/0094_specialist_turns.sql), [`0095_marketing_reconsideration.sql`](../../migrations/0095_marketing_reconsideration.sql) |
 | `subscriptions` | 9 | [`0017_multisite.sql`](../../migrations/0017_multisite.sql) |
 | `tenant_credentials` | 13 | [`0056_wix_cli_session_and_publish_grants.sql`](../../migrations/0056_wix_cli_session_and_publish_grants.sql) |
 | `tenant_provisioning` | 8 | [`0053_tenant_provisioning.sql`](../../migrations/0053_tenant_provisioning.sql) |

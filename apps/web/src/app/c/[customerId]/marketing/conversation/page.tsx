@@ -1,10 +1,13 @@
 import Link from "next/link";
+import { MarketingConversationEntry, needsOwner, ownerQuestions } from "@/components/marketing-conversation-entry";
+import type { MarketingContext } from "@/components/marketing/MarketingParts";
 import { SpecialistButton } from "@/components/specialist-button";
 import { requireAccess, readMarketingOwner } from "@/lib/auth";
 import { resolveDashboardSiteSelection } from "@/lib/dashboard-site-selection";
 import { CONVERSATION_ROLES } from "@/lib/conversation-roles";
 import { db } from "@/lib/db";
 import { marketingHref, marketingQuestionHref, readMarketingConversation } from "@/lib/marketing-conversation";
+import { assessment, readQuestionResponses } from "@/lib/specialist-turns";
 import { removeMarketingKnowledge, saveMarketingKnowledge, sendMarketingMessage } from "./actions";
 import "@/components/operations-workspace.css";
 
@@ -35,15 +38,41 @@ export default async function MarketingConversationPage({ params, searchParams }
   ]);
   const selection = resolveDashboardSiteSelection(sites.results.map((site) => site.id), query.siteId);
   if (!selection.ok) return <section className="ops-workspace"><h1>Choose a website for Marketing</h1>
+    {!sites.results.length && <p>There is no ready website for this business yet.</p>}
     {sites.results.map(site => <Link key={site.id} href={marketingHref(customerId, site.id)}>{site.name}</Link>)}</section>;
   const siteId = selection.siteId;
-  const thread = await readMarketingConversation(database, customerId, siteId);
+  const [thread, review, responses] = await Promise.all([
+    readMarketingConversation(database, customerId, siteId).catch(() => null),
+    owner && siteId ? assessment(database, customerId, siteId, owner.actorId).catch(() => null) : null,
+    owner && siteId ? readQuestionResponses(database, customerId, siteId).catch(() => null) : null,
+  ]);
   const ready = new Set(sites.results.map((site) => site.id));
-  const openQuestions = new Set(thread.questions.map((question) => question.id));
-  const questions = new Set(thread.messages.filter((message) => message.question_revision !== null).map((message) => message.id));
-  const savedSources = new Set(thread.savedSources);
+  const openQuestions = new Set(thread?.questions.map((question) => question.id));
+  const questions = new Set(thread?.messages.filter((message) => message.question_revision !== null).map((message) => message.id));
+  const savedSources = new Set(thread?.savedSources);
   const status = typeof query.result === "string" && Object.hasOwn(feedback, query.result) ? feedback[query.result] : null;
   const scopeLabel = (id: string | null, name: string | null) => id ? `Website: ${name ?? id}` : "Whole business";
+
+  let directorQuestions = null;
+  if (owner && siteId && thread) {
+    if (!responses || !review || typeof review === "string" || review.status !== "reviewed") {
+      directorQuestions = <p className="ops-muted" role="status">{!responses
+        ? "Earlier responses couldn’t be checked. Assessment questions and follow-ups are hidden for now."
+        : "A current Marketing assessment is unavailable. Assessment questions and follow-ups are hidden for now."}</p>;
+    } else {
+      const ctx: MarketingContext = {
+        customerId, siteId, owner: true, responses,
+        siteName: sites.results.find((site) => site.id === siteId)?.name ?? null,
+        base: `/c/${encodeURIComponent(customerId)}`,
+        returnScope: `?marketingSite=${encodeURIComponent(siteId)}`,
+        // Even a closed team question has already reached the ledger.
+        questions: thread.messages.filter((message) => message.author === "team" && questions.has(message.id)),
+      };
+      const rows = ownerQuestions(ctx, review).filter((row) => row.question && needsOwner(ctx, row) &&
+        (!row.sent || (openQuestions.has(row.sent.id) && responses[row.question.id]?.followUp)));
+      directorQuestions = <MarketingConversationEntry ctx={ctx} rows={rows} />;
+    }
+  }
 
   return (
     <div className="ops-workspace">
@@ -56,7 +85,11 @@ export default async function MarketingConversationPage({ params, searchParams }
         <Link href={marketingHref(customerId, siteId, "overview")}>Marketing overview</Link>
       </header>
       {status ? <p role="status">{status}</p> : null}
-      {!thread.messages.length ? <p className="empty">No messages yet.</p> : (
+      {owner && !siteId ? <p className="ops-muted">A ready website is needed to check assessment questions and follow-ups.</p> : null}
+      {directorQuestions}
+      {!thread ? <p role="status">{owner && siteId
+        ? "The conversation is unavailable. Assessment questions and follow-ups are hidden because sent questions couldn’t be checked."
+        : "The conversation is unavailable right now."}</p> : !thread.messages.length ? <p className="empty">No messages yet.</p> : (
         <ol className="ops-section" aria-label="Conversation messages">
           {thread.messages.map((message) => {
             const question = message.question_revision !== null;
@@ -75,6 +108,7 @@ export default async function MarketingConversationPage({ params, searchParams }
                 {" · "}<time dateTime={message.recorded_at}>{message.recorded_at.slice(0, 10)}</time>
                 {question ? <p>{open ? "Waiting for your answer" : "Question closed"}</p> : null}
                 {message.assessment_question && <p>Assessment question: {message.assessment_question}</p>}
+                {message.addressed_follow_up && <p>Reply to follow-up: {message.addressed_follow_up}</p>}
                 {message.origin && <p>Shared from {message.origin}</p>}
                 {message.progress && message.progress !== "answered" && <p>{message.progress === "failed"
                   ? "Message saved. No reply received. Open Talk to Marketing to follow up."
@@ -121,7 +155,7 @@ export default async function MarketingConversationPage({ params, searchParams }
           <button type="submit">Save note</button>
         </form>
       ) : <p>Only the business’s designated marketing owner can message the team or confirm knowledge.</p>}
-      {thread.facts.length ? (
+      {thread?.facts.length ? (
         <section className="ops-section" aria-labelledby="conversation-knowledge">
           <h2 id="conversation-knowledge">Confirmed knowledge</h2>
           <ul>

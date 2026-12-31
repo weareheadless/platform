@@ -11,7 +11,9 @@ import { questionRef, type Intent, type Question } from "@/lib/specialist";
 vi.mock("@/components/specialist-button", () => ({
   SpecialistButton: ({ siteId, role, intent, question, children }: {
     siteId: string; role: string; intent?: Intent; question?: Question; children: React.ReactNode;
-  }) => <button data-site={siteId} data-role={role} data-intent={intent} data-revision={question?.revision}>{children}</button>,
+  }) => <button data-previous-turn={question?.previousTurnId} data-follow-up={question?.followUp}
+    data-question={question?.text} data-topic={question?.id} data-site={siteId} data-role={role}
+    data-intent={intent} data-revision={question?.revision}>{children}</button>,
 }));
 
 const ctx: MarketingContext = {
@@ -36,6 +38,11 @@ const review = priorities.parse({
 });
 const data = { review: reviewState(review), jobs: [], newsletters: [], research: null, search: undefined, impact: undefined };
 const ref = questionRef(review, review.questions[0]!);
+const followUp = "How many Saturday appointments could you take each week?";
+const followUpText = `</strong> ${followUp}</p>`;
+const answered = { intent: "answer", state: "answered", followUp, latestTurnId: "655fa226-38a3-4cc7-b918-a8f0528b1988" } as const;
+const renderDetail = (context: MarketingContext, itemId = "saturdays", currentReview = review) =>
+  renderToStaticMarkup(<ProposalCase ctx={context} review={currentReview} itemId={itemId} />);
 
 function renderBoth(context: MarketingContext) {
   return [
@@ -76,6 +83,94 @@ describe("Marketing and Today research requests", () => {
     expect(ownerQuestions(context, review).filter((row) => needsOwner(context, row))).toHaveLength(0);
   });
 
+  it.each(["answered", "failed"] as const)("counts one follow-up and pins actions after a %s discussion", (state) => {
+    const context = { ...ctx, responses: { [ref.id]: { ...answered, state } } };
+    const originalTopic = ref.id.replaceAll('"', "&quot;");
+    for (const html of [...renderBoth(context), renderDetail(context)]) {
+      expect(html).toContain(followUpText);
+      expect(html).toContain("Answer recorded");
+      expect(html).toContain("Review conversation");
+      expect(html).toContain("Next: you");
+      for (const [intent, label] of [["answer", "Answer"], ["discuss", "Discuss"], ["defer", "Defer"]]) {
+        expect(html).toContain(`data-previous-turn="${answered.latestTurnId}" data-follow-up="${followUp}" data-question="${ref.text}" data-topic="${originalTopic}" data-site="website-a" data-role="marketing" data-intent="${intent}" data-revision="0">${label}`);
+      }
+      expect(html.split(`data-previous-turn="${answered.latestTurnId}"`)).toHaveLength(5);
+    }
+    const due = ownerQuestions(context, review).filter((row) => needsOwner(context, row));
+    expect(due.map((row) => row.question?.id)).toEqual([ref.id]);
+  });
+
+  it("renders unapproved advice only on the exact proposal revision, separate from the original assessment", () => {
+    const first = review.items[0]!;
+    const sibling = { ...first, id: "weekdays", revision: 5 };
+    const unrelated = { ...first, id: "unrelated", dependsOn: [] };
+    const linked = priorities.parse({
+      ...review, items: [first, sibling, unrelated],
+      questions: [{ ...question, requests: [...question.requests, { opportunity: sibling.id, opportunityRevision: sibling.revision }] }],
+    });
+    const linkedRef = questionRef(linked, linked.questions[0]!);
+    const saturdayAdvice = "Keep the Saturday trial small while staffing is uncertain.";
+    const weekdayAdvice = "Check weekday demand before adding hours.";
+    const staleAdvice = "This advice was for an earlier version.";
+    const unrelatedAdvice = "This advice cannot be linked to the question.";
+    const context = { ...ctx, responses: { [linkedRef.id]: { ...answered, reconsideration: [
+      { opportunity: first.id, revision: first.revision, advice: saturdayAdvice },
+      { opportunity: sibling.id, revision: sibling.revision, advice: weekdayAdvice },
+      { opportunity: first.id, revision: first.revision - 1, advice: staleAdvice },
+      { opportunity: unrelated.id, revision: unrelated.revision, advice: unrelatedAdvice },
+    ] } } };
+    const detail = renderDetail(context, first.id, linked);
+    expect(detail).toContain(saturdayAdvice);
+    expect(detail).toContain("Unapproved advice");
+    expect(detail).toContain(first.proposal!.change);
+    expect(detail).toContain(first.reasoning);
+    expect(detail).not.toContain(weekdayAdvice);
+    expect(detail).not.toContain(staleAdvice);
+    const siblingDetail = renderDetail(context, sibling.id, linked);
+    expect(siblingDetail).toContain(weekdayAdvice);
+    expect(siblingDetail).not.toContain(saturdayAdvice);
+    const unrelatedDetail = renderDetail(context, unrelated.id, linked);
+    expect(unrelatedDetail).not.toContain(unrelatedAdvice);
+    expect(unrelatedDetail).not.toContain(followUp);
+    for (const html of [
+      renderToStaticMarkup(<MarketingBrief ctx={context} data={{ ...data, review: reviewState(linked) }} />),
+      renderToStaticMarkup(<MarketingConversationEntry ctx={context} rows={ownerQuestions(context, linked)} />),
+    ]) {
+      expect(html).toContain(followUp);
+      expect(html).not.toMatch(/Keep the Saturday trial|Check weekday demand|earlier version|cannot be linked/);
+    }
+  });
+
+  it("keeps a follow-up read-only for non-owners, unavailable checks and a pending review", () => {
+    const context = { ...ctx, responses: { [ref.id]: answered } };
+    for (const blocked of [{ ...context, owner: false }, { ...context, questions: null }]) {
+      for (const html of [...renderBoth(blocked), renderDetail(blocked)]) {
+        expect(html).toContain(followUp);
+        expect(html).not.toMatch(/data-intent="(answer|discuss|defer)"|Review conversation/);
+      }
+      expect(ownerQuestions(blocked, review).filter((row) => needsOwner(blocked, row))).toHaveLength(0);
+    }
+    const pending = priorities.parse({ ...review, status: "pending" });
+    expect(renderDetail(context, "saturdays", pending)).toContain(followUp);
+    expect(renderDetail(context, "saturdays", pending)).not.toMatch(/data-intent="(answer|discuss|defer)"/);
+    expect(ownerQuestions(context, pending).filter((row) => needsOwner(context, row))).toHaveLength(0);
+  });
+
+  it("does not reuse an older follow-up when a new turn is queued or the question revision changes", () => {
+    const queued = { ...ctx, responses: { [ref.id]: { ...answered, state: "queued" as const } } };
+    for (const html of [...renderBoth(queued), renderDetail(queued)]) {
+      expect(html).toContain("Answer recorded");
+      expect(html).not.toContain(followUpText);
+      expect(html).not.toMatch(/data-intent="(answer|discuss|defer)"/);
+    }
+    expect(ownerQuestions(queued, review).filter((row) => needsOwner(queued, row))).toHaveLength(0);
+    const changed = priorities.parse({ ...review, questions: [{ ...question, revision: question.revision + 1 }] });
+    const html = renderDetail({ ...ctx, responses: { [ref.id]: answered } }, "saturdays", changed);
+    expect(html).not.toContain(followUp);
+    expect(html).not.toContain("Answer recorded");
+    expect(html).toContain('data-intent="answer"');
+  });
+
   it("shows reply failure without offering a follow-up to someone who cannot open the owner's conversation", () => {
     const context = { ...ctx, owner: false, responses: { [ref.id]: { intent: "defer", state: "failed" } } } as const;
     for (const html of renderBoth(context)) {
@@ -95,6 +190,14 @@ describe("Marketing and Today research requests", () => {
       expect(html).toContain("/marketing/conversation?siteId=website-a#question-sent");
       expect(html).not.toMatch(/Sibling question|no question sent|data-intent="answer"/);
     }
+    const followUpContext = { ...context, responses: { [ref.id]: answered } };
+    for (const html of [...renderBoth(followUpContext), renderDetail(followUpContext)]) {
+      expect(html.split(followUpText)).toHaveLength(2);
+      expect(html).toContain("Answer recorded");
+      expect(html).toContain('data-intent="answer"');
+      expect(html).not.toContain("Sibling question");
+    }
+    expect(ownerQuestions(followUpContext, review).filter((row) => needsOwner(followUpContext, row))).toHaveLength(1);
   });
 
   it("withholds new actions if previous responses could not be checked", () => {

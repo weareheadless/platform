@@ -8,7 +8,10 @@ export const specialists = {
   settings: { name: "Platform support", action: "Ask for help", help: "Get setup guidance. This conversation cannot change your settings." },
 };
 export type Specialist = keyof typeof specialists;
-export type Question = { id: string; text: string; revision: string };
+export type Question = {
+  id: string; text: string; revision: string;
+  previousTurnId?: string; followUp?: string | null;
+};
 export type Intent = "answer" | "discuss" | "defer";
 export type Topic = { role: Specialist; siteId: string | null; question?: Question; intent?: Intent; source?: string };
 export const SPECIALIST_OPEN = "specialist:open";

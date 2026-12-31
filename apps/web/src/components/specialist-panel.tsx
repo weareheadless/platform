@@ -26,6 +26,9 @@ export function SpecialistPanel({ customerId, requested, days, topic, open, setO
   const [draft, setDraft] = useState(topic.intent === "defer" ? "I need to check this. Please keep it open." : "");
   const [intent, setIntent] = useState<Intent>(topic.intent ?? "discuss");
   const [shared, setShared] = useState(false);
+  // Advance only after this panel's own confirmed send. A refresh must never
+  // attach a draft to a different follow-up written while the owner was typing.
+  const [sentTurn, setSentTurn] = useState<string>();
   const request = useRef(0);
   const pin = useRef<string | null>(null);
   const pending = useRef<Submission | null>(null);
@@ -33,6 +36,9 @@ export function SpecialistPanel({ customerId, requested, days, topic, open, setO
   const active = data?.ok ? data : null;
   const turns = active?.turns ?? [];
   const last = turns.at(-1);
+  const sent = sentTurn && question ? turns.find(t => t.id === sentTurn && t.topic === question.id) : undefined;
+  const target = sent && question ? { ...question, previousTurnId: sent.id,
+    followUp: sent.state !== "answered" && sent.intent === "discuss" ? sent.addressedFollowUp : sent.followUp } : question;
   const working = last?.state === "working" || last?.state === "queued";
   const load = useCallback(async () => {
     const version = ++request.current;
@@ -81,7 +87,8 @@ export function SpecialistPanel({ customerId, requested, days, topic, open, setO
       id: retry?.id ?? crypto.randomUUID(), role, siteId: active.siteId, designation: active.designation,
       days: retry ? retry.days as Submission["days"] : days,
       question: retry ? (retry.topic && retry.question ? { id: retry.topic, text: retry.question,
-        revision: String(JSON.parse(retry.topic)[1]) } : undefined) : question,
+        revision: String(JSON.parse(retry.topic)[1]), previousTurnId: retry.previousTurnId ?? undefined,
+        followUp: retry.addressedFollowUp } : undefined) : target,
       source: retry ? retry.source ?? undefined : share?.id, intent: retry?.intent ?? intent, body: retry?.body ?? draft,
     };
     // A lost response must never create a second owner note.
@@ -94,9 +101,10 @@ export function SpecialistPanel({ customerId, requested, days, topic, open, setO
     setError("");
     try {
       if (!await askSpecialist(customerId, input)) {
-        setError("Couldn’t save this. Check the current question, website and owner before trying again.");
+        setError("Couldn’t save this. Check the latest question and reply, website and owner before trying again.");
         return;
       }
+      if (question && (!retry || (retry.topic === question.id && !draft))) setSentTurn(input.id);
       if (!retry) {
         pending.current = null;
         setDraft("");
@@ -133,15 +141,21 @@ export function SpecialistPanel({ customerId, requested, days, topic, open, setO
           <li className="chat-msg" data-role="user">
             {turn.origin && <details><summary>Shared from {specialists[turn.origin].name}</summary><p className="chat-body">{turn.shared}</p></details>}
             {turn.question && <p className="small">{labels[turn.intent]} · {turn.question}</p>}
+            {turn.addressedFollowUp && <p className="small">Reply to: {turn.addressedFollowUp}</p>}
             <p className="chat-body">{turn.body}</p>
           </li>
           <li className="chat-msg" data-role="assistant">
             {turn.answer ? <>
               <p className="chat-body">{turn.answer}</p>
+              {turn.advice?.length ? <><strong>Advice · not approved</strong>
+                {turn.advice.map(entry => <p key={entry.opportunity} className="chat-body">{entry.advice}</p>)}</> : null}
+              {turn.followUp && turn.id !== target?.previousTurnId &&
+                <p className="chat-body"><strong>Follow-up: </strong>{turn.followUp}</p>}
               {role === "marketing" ? <button type="button" disabled={sending} onClick={() => {
                 window.dispatchEvent(new CustomEvent(ASSISTANT_OPEN, { detail: {
                   siteId: active.siteId, source: turn.id, designation: active.designation, requestId: crypto.randomUUID(),
-                  ask: `Prepare a website draft for my review based on this Marketing advice. Do not publish.\n\n${turn.answer}`,
+                  ask: ["Prepare a website draft for my review based on this Marketing advice. Do not publish.",
+                    turn.answer, ...(turn.advice ?? []).map(entry => entry.advice)].join("\n\n"),
                 } }));
               }}>Review a Website draft request</button> : role !== "settings" &&
                 <SpecialistButton role="marketing" siteId={active.siteId} source={turn.id}>Review with Marketing</SpecialistButton>}
@@ -153,20 +167,22 @@ export function SpecialistPanel({ customerId, requested, days, topic, open, setO
         </Fragment>)}
         {share && <li className="chat-msg"><strong>Share this reply from {specialists[share.role].name}?</strong>
           <p className="chat-body">{share.answer}</p><p>Only this reply and your message go to Marketing when you send.</p></li>}
-        {question && <li className="chat-msg"><strong>From the assessment</strong><p className="chat-body">{question.text}</p></li>}
+        {target && <li className="chat-msg"><strong>From the assessment</strong><p className="chat-body">{target.text}</p>
+          {target.followUp && <><strong>Marketing’s follow-up</strong><p className="chat-body">{target.followUp}</p></>}
+        </li>}
         <ScrollEnd count={turns.length * 2 + (working ? 1 : 0)} />
       </ol>
       {error && <p role="alert">{error}</p>}
       {active && !locked && (!source || share || shared ? <form className="specialist-compose"
         onSubmit={event => { event.preventDefault(); void send(); }}>
         {question && <label>About this question
-          <select value={intent} onChange={e => { setIntent(e.target.value as Intent); setDraft(value =>
+          <select value={intent} disabled={sending || working} onChange={e => { setIntent(e.target.value as Intent); setDraft(value =>
             value === "I need to check this. Please keep it open." ? "" : value); }}>
             {Object.entries(labels).map(([key, name]) => <option key={key} value={key}>{name}</option>)}
           </select></label>}
         <textarea className="chat-input" rows={3} aria-label={`Message ${specialist.name}`} value={draft}
           placeholder={share ? "What should Marketing consider?" : `Ask ${specialist.name}…`}
-          disabled={sending} onChange={e => setDraft(e.target.value)} />
+          disabled={sending || (!!question && working)} onChange={e => setDraft(e.target.value)} />
         {draft.length > 4000 && <span role="alert">Shorten to 4,000 characters to send.</span>}
         {role === "marketing" && <span className="muted small">Saved in the business conversation. No changes approved.</span>}
         <button type="submit" disabled={sending || working || !draft.trim() || draft.length > 4000}>

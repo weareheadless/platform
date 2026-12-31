@@ -41,13 +41,26 @@ can manage the designation in Settings.
 1. Choose **Answer**, **Discuss** or **Defer**. Review the wording before sending.
 2. The server checks the investigation cycle, plan, fact, question and related proposal
    revisions. A replaced assessment can invalidate a question even if the plan revision
-   stayed the same.
+   stayed the same. Each send also checks the exact previous message and follow-up.
+   If another tab has already answered, the draft stays editable. Reopen the
+   current question before replying.
 3. The recorded answer or deferral remains visible through later discussion. Waiting,
    reviewing, failed and replied describe the latest attempt to obtain a director reply.
-   A reply may ask another question. There is no scheduled reminder or automatic outreach.
+   A follow-up appears on Today, in Marketing, in the conversation and on the
+   affected proposals. Opening the conversation creates no messages. During a
+   discussion the follow-up pauses; it reappears if the discussion fails. An answer
+   or deferral closes that follow-up immediately. There is no scheduled reminder
+   or automatic outreach.
 4. If the attempt fails or expires, reopen the conversation. Retry the latest failed
    turn without creating a second owner note. A changed question or designation requires
    reviewing the current state first.
+
+After **Answer**, the director gives unapproved advice for each proposal revision
+linked to that question. The reply, follow-up and advice are saved together.
+Missing, repeated or unrelated proposal references cause the reply to fail.
+Discussion can clarify the question without revising advice. A deferral cannot
+ask for another answer. The original assessment and confirmed knowledge stay
+unchanged. Older plain replies remain visible without inferred advice.
 
 ## Explicit handoffs
 
@@ -56,7 +69,8 @@ can manage the designation in Settings.
   Marketing**. The server checks the source role, author, business, website and completed
   reply. The destination keeps the source reference. Other turns stay in the original thread.
 - **Marketing → Website.** Choose **Review a Website draft request** on a director
-  reply. Edit the request and press Send. The Website message stores the source turn
+  reply. The draft includes the reply and any proposal advice. Edit the request
+  and press Send. The Website message stores the source turn
   and the edited words. A retry must match the original request and designation.
   The conversation reports a queued request only after queue acknowledgement.
   Delivery to the queue proves neither preparation nor publication.
