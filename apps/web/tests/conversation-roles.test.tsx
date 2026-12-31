@@ -23,12 +23,12 @@ describe("conversation roles", () => {
     expect(assistantScope(null)).toBe("Changes wait for you");
   });
 
-  it("states the marketing team's role on Today's entry, not on the overview's question list", () => {
-    const today = renderToStaticMarkup(<MarketingConversationEntry customerId="acct" siteId="s1" questions={[]} />);
-    expect(today).toContain(CONVERSATION_ROLES.marketing.does);
-    expect(today).toContain('href="/c/acct/marketing/conversation?siteId=s1"');
-    const overview = renderToStaticMarkup(<MarketingConversationEntry customerId="acct" siteId="s1" questions={[]} overview />);
-    expect(overview).not.toContain(CONVERSATION_ROLES.marketing.does);
+  it("does not render an empty Marketing inbox on Today", () => {
+    const today = renderToStaticMarkup(<MarketingConversationEntry ctx={{
+      customerId: "acct", siteId: "s1", siteName: "Site", base: "/c/acct",
+      returnScope: "?marketingSite=s1", questions: [], owner: true,
+    }} rows={[]} />);
+    expect(today).toBe("");
   });
 
   it("uses the one definition on every chat entry point", () => {

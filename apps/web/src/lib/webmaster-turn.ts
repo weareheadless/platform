@@ -303,13 +303,13 @@ async function turnContext(database: D1Database, site: SiteRow): Promise<string>
       console.error(`[webmaster] ${site.id} could not read the business record for its workspace`, error);
       return null;
     }),
-    readDashboardFacts(database, site.customer_id)
+    readDashboardFacts(database, site.customer_id, site.id)
       .then(dashboardSnapshot)
       .catch((error) => {
         console.error(`[webmaster] ${site.id} could not read the dashboard for its workspace`, error);
         return "";
       }),
-    readBriefing(database, site.customer_id).catch((error) => {
+    readBriefing(database, site.customer_id, site.id).catch((error) => {
       console.error(`[webmaster] ${site.id} could not read the briefing for its workspace`, error);
       return "";
     }),
@@ -917,13 +917,13 @@ export async function webmasterTurn(database: D1Database, site: SiteRow, userTex
      delivered — read beside the dashboard, not after it: two bounded reads in sequence would put
      their latency in front of the turn. */
   const [dashboard, briefing] = await Promise.all([
-    readDashboardFacts(database, site.customer_id)
+    readDashboardFacts(database, site.customer_id, site.id)
       .then(dashboardSnapshot)
       .catch((error) => {
         console.error(`[webmaster] ${site.id} could not read the dashboard`, error);
         return "";
       }),
-    readBriefing(database, site.customer_id).catch((error) => {
+    readBriefing(database, site.customer_id, site.id).catch((error) => {
       console.error(`[webmaster] ${site.id} could not read the briefing`, error);
       return "";
     }),

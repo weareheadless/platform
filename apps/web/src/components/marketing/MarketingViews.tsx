@@ -4,6 +4,7 @@
  * record that could not be read is said to be unavailable, never empty.
  */
 import Link from "next/link";
+import { ownerQuestions } from "@/components/marketing-conversation-entry";
 import { ProposalCard, ProposalCase, SpecialistReport, SpecialistTile } from "@/components/marketing-priorities";
 import { KIND_LABEL, OUTCOME_LABEL, STATE_LABEL } from "@/lib/content-job-labels";
 import { plainJobReason } from "@/lib/content-jobs";
@@ -136,13 +137,14 @@ export function OpportunitiesView({ ctx, data, item }: Props & { item: string | 
   const review = reviewOf(data.review);
   if (item && review) return <ProposalCase ctx={ctx} review={review} itemId={item} />;
   const items = review ? currentItems(review) : [];
+  const questions = ownerQuestions(ctx, review);
   const search = data.search;
   return (
     <>
       <MkHead small kicker="Opportunities · this website" title="Ideas from the team’s review" lead={data.review.line} />
       {!review ? <NoReview ctx={ctx} data={data} /> : (
         <>
-          {items.length ? <div className="mk-grid">{items.map((i) => <ProposalCard key={i.id} ctx={ctx} review={review} item={i} />)}</div>
+          {items.length ? <div className="mk-grid">{items.map((i) => <ProposalCard key={i.id} ctx={ctx} review={review} item={i} questions={questions} />)}</div>
             : <p className="mk-meta">There is no complete next step to act on in this review.</p>}
           {hasWithheld(review) ? <p className="mk-small mk-muted">Some older suggestions are incomplete. They’ll be shown after a fresh review.</p> : null}
         </>

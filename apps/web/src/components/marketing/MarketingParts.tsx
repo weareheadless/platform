@@ -2,6 +2,7 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { MARKETING_VIEWS, VIEW_LABEL, marketingViewHref, type MarketingView } from "@/lib/marketing-projection";
 import { day, type EvidenceLine, type Questions } from "@/lib/marketing-projection";
+import type { readQuestionResponses } from "@/lib/specialist-turns";
 
 /** What every Marketing view needs to build links and offer the owner's actions. */
 export type MarketingContext = {
@@ -13,9 +14,10 @@ export type MarketingContext = {
   /** `?marketingSite=<site>`, so other sections return to this site. */
   returnScope: string;
   questions: Questions;
-  /** A business administrator: may answer questions and leave notes. */
+  responses?: Awaited<ReturnType<typeof readQuestionResponses>> | null;
+  /** The designated marketing owner may answer questions and leave notes. */
   owner: boolean;
-  /** The note form for one idea, offered to an administrator only. */
+  /** The note form for one idea, offered to the designated marketing owner only. */
   note?: (title: string) => ReactNode;
 };
 

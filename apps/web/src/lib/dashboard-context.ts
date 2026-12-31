@@ -10,16 +10,19 @@
  * value the records do not hold is named as missing rather than filled in — and a read that
  * failed is said to have failed, never shown as a quiet zero.
  */
+import { trafficEvidence, windowsForRange, type DayWindow } from "./analytics-windows";
 import { countItems, readItems } from "./content";
-import { readAnalytics } from "./crawlseo";
+import type { SearchAnalytics } from "./crawlseo";
 import { all } from "./db";
 import type { D1Database } from "./d1";
 import { timeAgo } from "./format";
-import { readCrawlseoRefs } from "./crawlseo-refs";
+import { scopedAnalytics, ScopedAnalyticsError } from "./scoped-analytics";
 import { readAttention } from "./views";
 
+type WindowTraffic = { clicks: number; impressions: number; sessions: number; observed: string | null };
+
 export type DashboardTraffic =
-  | { state: "read"; clicks: number; impressions: number; sessions: number; observed: string | null }
+  | ({ state: "read" } & WindowTraffic)
   | { state: "not-connected" }
   | { state: "unreadable" };
 
@@ -38,8 +41,6 @@ export type DashboardFacts = {
   traffic: DashboardTraffic;
 };
 
-const isoDay = (date: Date) => date.toISOString().slice(0, 10);
-
 /** A read that never arrives is a failure to report, not a number to invent. */
 async function withBudget<T>(promise: Promise<T>, ms: number): Promise<T> {
   return Promise.race([
@@ -48,32 +49,34 @@ async function withBudget<T>(promise: Promise<T>, ms: number): Promise<T> {
   ]);
 }
 
-async function readTraffic(database: D1Database, customerId: string): Promise<DashboardTraffic> {
-  const projectId = (await readCrawlseoRefs(database, customerId)).project;
-  if (!projectId) return { state: "not-connected" };
-  const end = new Date();
-  end.setUTCDate(end.getUTCDate() - 1);
-  const start = new Date(end);
-  start.setUTCDate(start.getUTCDate() - 27);
+/** The combined traffic total is reportable only when both sources cover the entire requested window. */
+export function fullWindowTraffic(read: SearchAnalytics, window: DayWindow): WindowTraffic | null {
+  if (read.requestedPeriod?.startDate !== window.start || read.requestedPeriod?.endDate !== window.end) return null;
+  const { gsc, ga4 } = read;
+  const { totals, coverage, daily } = trafficEvidence(read, window);
+  if (!totals || coverage.recorded !== coverage.days) return null;
+  const sessions = daily.reduce((sum, row) => sum + row.sessions, 0);
+  return { clicks: totals.clicks, impressions: totals.impressions, sessions,
+    observed: gsc.observedAt ?? ga4.observedAt };
+}
+
+async function readTraffic(database: D1Database, customerId: string, siteId?: string): Promise<DashboardTraffic> {
+  if (!siteId) return { state: "unreadable" };
+  const { current } = windowsForRange(28);
   try {
     // The same window the Analytics tab shows. Cached by the client, so a conversation costs one
     // measurement, not one per message — and it must never hold the turn open.
-    const analytics = await withBudget(readAnalytics(projectId, { startDate: isoDay(start), endDate: isoDay(end) }), 2_500);
-    const rows = analytics.gsc.pages.length ? analytics.gsc.pages : analytics.gsc.queries;
-    return {
-      state: "read",
-      clicks: analytics.gsc.totals?.clicks ?? rows.reduce((total, row) => total + row.clicks, 0),
-      impressions: analytics.gsc.totals?.impressions ?? rows.reduce((total, row) => total + row.impressions, 0),
-      sessions: (analytics.ga4.history?.daily ?? []).reduce((total, day) => total + day.sessions, 0),
-      observed: analytics.gsc.observedAt ?? analytics.ga4.observedAt,
-    };
-  } catch {
+    const [analytics] = await withBudget(scopedAnalytics(database, customerId, siteId, current), 2_500);
+    const traffic = fullWindowTraffic(analytics, current);
+    return traffic ? { state: "read", ...traffic } : { state: "unreadable" };
+  } catch (error) {
+    if (error instanceof ScopedAnalyticsError && error.reason === "unmapped") return { state: "not-connected" };
     return { state: "unreadable" };
   }
 }
 
 /** Read the account's dashboard from the records the dashboard itself shows. */
-export async function readDashboardFacts(database: D1Database, customerId: string): Promise<DashboardFacts> {
+export async function readDashboardFacts(database: D1Database, customerId: string, siteId?: string): Promise<DashboardFacts> {
   // D1 failures are not caught piecemeal: a block that says "nothing recorded" when the read
   // failed is a quiet lie, so the caller drops the whole block instead.
   const [attention, runs, counts, upcoming, published] = await Promise.all([
@@ -93,7 +96,7 @@ export async function readDashboardFacts(database: D1Database, customerId: strin
     readItems(database, { customerId, states: ["ready", "in_progress"], limit: 4 }),
     readItems(database, { customerId, states: ["published"], limit: 3 }),
   ]);
-  const traffic = await readTraffic(database, customerId);
+  const traffic = await readTraffic(database, customerId, siteId);
   return {
     attention: attention.slice(0, 6).map((item) => item.text),
     runs: runs.map((run) => ({ ...run, at: run.at ?? null })),
@@ -131,7 +134,7 @@ export function dashboardSnapshot(facts: DashboardFacts): string {
       ? `Traffic, last four weeks: ${NUMBER(facts.traffic.clicks)} clicks and ${NUMBER(facts.traffic.impressions)} impressions from search; ${NUMBER(facts.traffic.sessions)} sessions on the site` +
           (facts.traffic.observed ? ` (measured ${facts.traffic.observed}).` : ".")
       : facts.traffic.state === "not-connected"
-        ? "Traffic: no search project is connected, so there are no numbers."
+        ? "Traffic: no search project is connected to this website, so there are no numbers."
         : "Traffic: the numbers could not be read just now. Say that, and offer to look again — never estimate them.",
   );
   return `

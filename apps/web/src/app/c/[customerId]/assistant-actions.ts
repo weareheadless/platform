@@ -1,10 +1,7 @@
 "use server";
 
 /**
- * The assistant, from anywhere in the dashboard.
- *
- * The conversation is the selected website's own (chat_messages), the same one the Website tab
- * shows beside that site, so asking from Today, Marketing or Settings continues that site's thread.
+ * The Website agent, including explicitly reviewed requests from Marketing.
  *
  * Two calls, not one: reading is what opening the panel does, and asking is a whole turn. Both
  * are behind `requireAccess`. The site id the browser sends is a request: `resolveAssistantSite`
@@ -12,7 +9,10 @@
  * sibling. Nothing here publishes; a turn's drafts and proposals wait for the owner.
  */
 import { resolveAssistantSite, type AssistantSiteChoice } from "@/lib/assistant-site";
-import { requireAccess } from "@/lib/auth";
+import { z } from "zod";
+import { readMarketingOwner, requireAccess } from "@/lib/auth";
+import type { WebsiteSource } from "@/lib/ask-handoff";
+import { ownerFenceSql, ownerFenceValues } from "@/lib/marketing-owner";
 import type { D1Database } from "@/lib/d1";
 import { db } from "@/lib/db";
 import { readProfile } from "@/lib/profile";
@@ -74,7 +74,7 @@ export async function readAssistantAction(customerId: string, siteId: string | n
   return conversation(database, customerId, resolved.site, requested);
 }
 
-export async function askAssistantAction(customerId: string, siteId: string | null, text: string): Promise<AssistantView> {
+export async function askAssistantAction(customerId: string, siteId: string | null, text: string, transfer?: WebsiteSource): Promise<AssistantView> {
   const session = await requireAccess(customerId);
   const database = await db();
   const requested = requestedOf(siteId);
@@ -89,12 +89,53 @@ export async function askAssistantAction(customerId: string, siteId: string | nu
     // runs model rounds for up to four minutes; holding the panel's request for it left the send
     // button greyed and the conversation looking stuck. The panel reads the conversation while
     // the turn runs and shows the reply when it lands.
-    const messageId = await saveOwnerMessage(database, site.id, body, session.sub);
+    let messageId: string;
+    if (transfer !== undefined) {
+      const { requestId, designation, source } = z.object({
+        requestId: z.string().uuid(), designation: z.string().min(1), source: z.string().uuid(),
+      }).strict().parse(transfer);
+      const owner = await readMarketingOwner(customerId);
+      if (!owner || owner.actorId !== session.sub || owner.designationId !== designation || siteId !== site.id)
+        throw new Error("Marketing permission changed");
+      // The owner can edit every word. Only the source identity and the reviewed site are fixed.
+      const inserted = await database.prepare(`INSERT INTO chat_messages
+          (id,site_id,role,body,author,created_at,specialist_source)
+        SELECT ?,t.site_id,'user',?,t.actor,?,t.id FROM specialist_turns t
+        JOIN sites s ON s.customer_id=t.customer_id AND s.id=t.site_id AND s.status='ready'
+        WHERE t.customer_id=? AND t.site_id=? AND t.actor=? AND t.id=? AND t.designation=?
+          AND t.role='marketing' AND t.state='answered' AND ${ownerFenceSql()}
+        ON CONFLICT(id) DO NOTHING`)
+        .bind(requestId, body, new Date().toISOString(), customerId, site.id, session.sub, source, designation,
+          ...ownerFenceValues(customerId, owner)).run();
+      if (!inserted.meta.changes) {
+        const replay = await database.prepare(`SELECT w.id FROM chat_messages w
+          JOIN specialist_turns t ON t.id=w.specialist_source AND t.site_id=w.site_id AND t.actor=w.author
+          JOIN sites s ON s.id=t.site_id AND s.customer_id=t.customer_id AND s.status='ready'
+          WHERE w.id=? AND w.site_id=? AND w.author=? AND w.body=? AND w.specialist_source=?
+            AND t.customer_id=? AND t.designation=? AND t.role='marketing' AND t.state='answered' AND ${ownerFenceSql()}`)
+          .bind(requestId, site.id, session.sub, body, source, customerId, designation, ...ownerFenceValues(customerId, owner)).first();
+        if (!replay) throw new Error("Marketing handoff unavailable");
+        return conversation(database, customerId, site, requested);
+      }
+      messageId = requestId;
+    } else {
+      messageId = await saveOwnerMessage(database, site.id, body, session.sub);
+    }
+    let dispatched = false;
     try {
-      await enqueueSiteJob({ kind: "chat-turn", siteId: site.id, author: session.sub, messageId });
+      const job = { kind: "chat-turn" as const, siteId: site.id, author: session.sub, messageId };
+      if (transfer) {
+        if (await enqueueSiteJob(job, { inline: false }) !== "queued") throw new Error("Website queue unavailable");
+      } else await enqueueSiteJob(job);
+      dispatched = true;
     } catch (error) {
       console.error("[assistant] could not queue the turn", error);
       await answerIfUnanswered(database, site.id, "Sorry, something went wrong on my side and I couldn't start. Nothing was changed on your site. Try again in a moment.");
+    }
+    if (transfer) {
+      await database.prepare(`UPDATE chat_messages SET specialist_dispatch=?
+        WHERE id=? AND site_id=? AND specialist_source=? AND specialist_dispatch IS NULL`)
+        .bind(dispatched ? "queued" : "failed", messageId, site.id, transfer.source).run();
     }
   }
   return conversation(database, customerId, site, requested);

@@ -18,7 +18,7 @@ export function MarketingIdeaNote({ customerId, siteId, website, title }: {
         <label>Note for the marketing conversation
           <textarea name="body" required maxLength={4000 - subject.length} rows={4} placeholder="What should the team know?" />
         </label>
-        <p>Saving adds this idea’s title and your note to the conversation. Team replies aren’t connected yet. This won’t approve work.</p>
+        <p>This saves the idea’s title and your note in Conversation records. It does not request a reply or approve work.</p>
         <button type="submit" className="marketing-action">Save note</button>
       </form>
     </details>

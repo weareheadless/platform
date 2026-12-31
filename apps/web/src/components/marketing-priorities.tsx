@@ -5,7 +5,8 @@
  */
 import Link from "next/link";
 import { AskWebsiteChange } from "@/components/ask-website-change";
-import { marketingQuestionHref } from "@/lib/marketing-conversation";
+import { MarketingQuestion, ownerQuestions } from "@/components/marketing-conversation-entry";
+import { SpecialistButton } from "@/components/specialist-button";
 import {
   currentItems, day, evidenceFor, itemQuestions, itemStatus, itemTitle, plural, roleLabel, sharedFindings, sourceKinds,
   type Review, type ReviewItem,
@@ -18,21 +19,23 @@ import {
 type Props = { ctx: MarketingContext; review: Review };
 
 const number = (index: number) => String(index + 1).padStart(2, "0");
+type OwnerQuestions = ReturnType<typeof ownerQuestions>;
 
 /** The short card for one current item: links to its full trace. */
-export function ProposalCard({ ctx, review, item }: Props & { item: ReviewItem }) {
+export function ProposalCard({ ctx, review, item, questions }: Props & { item: ReviewItem; questions: OwnerQuestions }) {
   const index = currentItems(review).indexOf(item);
-  const { sent } = itemQuestions(review, item, ctx.questions, ctx.siteId);
+  const sent = questions.filter((row) => row.sent && row.requests.some((request) => request.item === item)).length;
+  const isHold = item.status === "hold" || item.status === "conditional";
   return (
     <MkCard label={itemTitle(item, index)}>
       <div className="mk-bar">
         <MkKicker tone="warm">Idea {number(index)}</MkKicker>
-        <MkPill tone={item.status === "accepted" ? "ok" : "wait"}>{itemStatus(item, sent?.length ?? 0)}</MkPill>
+        <MkPill tone={item.status === "accepted" ? "ok" : "wait"}>{itemStatus(item, sent)}</MkPill>
       </div>
       <h3 className="mk-h3">{itemTitle(item, index)}</h3>
       <p>{item.proposal?.observation ?? item.reasoning}</p>
       <MkLink href={viewHref(ctx, "opportunities", { item: item.id })}>
-        {item.proposal ? "Evidence, your part & success test" : "Read the reasoning"}
+        {isHold ? "See what’s needed next" : item.proposal ? "Evidence, your part & success test" : "Read the reasoning"}
       </MkLink>
     </MkCard>
   );
@@ -46,13 +49,19 @@ export function ProposalCase({ ctx, review, itemId }: Props & { itemId: string }
   if (!item) return <MkMissing back={back}>It may belong to an earlier review, or need a fresh one.</MkMissing>;
   const index = items.indexOf(item);
   const action = item.proposal;
-  const { open, sent, reasons } = itemQuestions(review, item, ctx.questions, ctx.siteId);
+  const { open, reasons } = itemQuestions(review, item, ctx.questions, ctx.siteId);
+  const questions = ownerQuestions(ctx, review).flatMap((row) => {
+    const requests = row.requests.filter((request) => request.item === item);
+    return requests.length ? [{ ...row, requests }] : [];
+  });
+  const waiting = item.status === "hold" || item.status === "conditional";
+  const sent = questions.filter((question) => question.sent).length;
   const strategy = review.strategy;
   const shared = sharedFindings(review, item);
   return (
     <article className="mk-proposal" id={`idea-${item.id}`}>
       <MkBack href={back.href}>{back.label}</MkBack>
-      <MkHead small kicker={`Idea ${number(index)} · ${itemStatus(item, sent?.length ?? 0)}`} title={itemTitle(item, index)} />
+      <MkHead small kicker={`Idea ${number(index)} · ${itemStatus(item, sent)}`} title={itemTitle(item, index)} />
       <div className="mk-case">
         <div>
           {item.objective && item.objective !== strategy?.objective ? <MkBlock title="Goal">{item.objective}</MkBlock> : null}
@@ -92,33 +101,27 @@ export function ProposalCase({ ctx, review, itemId }: Props & { itemId: string }
         <aside className="mk-case-side" aria-label="Status">
           <MkCard tone="quiet" label="Status">
             <MkKicker>Status</MkKicker>
-            <p>{itemStatus(item, sent?.length ?? 0)}</p>
+            <p>{itemStatus(item, sent)}</p>
             {item.cutoff ? <><MkKicker>Evidence through</MkKicker><p><time dateTime={item.cutoff}>{day(item.cutoff)}</time></p></> : null}
-            {open.length ? (
+            {questions.length ? (
+              <div className="mk-question-list">
+                {questions.map((row) => <MarketingQuestion key={row.id} ctx={ctx} row={row} detail />)}
+              </div>
+            ) : waiting || action ? (
               <>
-                <MkKicker tone="warm">Waiting on a fact</MkKicker>
-                {item.cycle?.startsWith("assessment:") && open.map(q => (
-                  <p key={q.question}>{q.question}</p>
-                ))}
+                {waiting ? <p><strong>Next: Marketing review</strong></p> : <p><strong>Next: discuss the proposal</strong></p>}
                 {reasons.map((reason) => <p key={reason} className="mk-small">{reason}</p>)}
-                {sent?.length ? (
-                  <>
-                    <p className="mk-small">{ctx.owner ? "Open the question to reply. Your answer won’t approve work." : "A business administrator can answer this question."}</p>
-                    {sent.map((message) => (
-                      <p key={message.id}><Link href={marketingQuestionHref(ctx.customerId, ctx.siteId, message.id)}>{message.body} ↗</Link></p>
-                    ))}
-                  </>
-                ) : (
-                  <p className="mk-small mk-muted">
-                    {sent === null ? "We couldn’t check whether this question reached your conversation."
-                      : `No reply is due for this idea yet. The review records ${open.length === 1 ? "a question that hasn’t" : `${open.length} questions that haven’t`} reached your conversation.`}
-                  </p>
-                )}
+                <p className="mk-small mk-muted">
+                  {ctx.questions === null ? "We couldn’t check whether a reply is due."
+                    : open.length ? `No reply is due for this idea yet. The review records ${open.length === 1 ? "a question that hasn’t" : `${open.length} questions that haven’t`} reached your conversation.`
+                    : "No reply is due for this idea."}
+                </p>
+                <SpecialistButton siteId={ctx.siteId} role="marketing" intent="discuss" className="mk-cta mk-cta-quiet">
+                  Talk to Marketing
+                </SpecialistButton>
               </>
-            ) : action ? (
-              <p className="mk-small mk-muted">{ctx.questions === null ? "We couldn’t check whether a reply is due." : "No reply is due for this idea."}</p>
             ) : null}
-            <p className="mk-small mk-muted">Any work still needs separate approval. Nothing starts from this page.</p>
+            <p className="mk-small mk-muted">Any work still needs separate approval.</p>
           </MkCard>
           {action ? (
             <AskWebsiteChange siteId={ctx.siteId} title={itemTitle(item, index)} observation={action.observation} change={action.change} />

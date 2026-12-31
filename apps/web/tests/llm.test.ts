@@ -94,6 +94,42 @@ describe("SSE assembly", () => {
 });
 
 describe("llmSession through the AI Gateway", () => {
+  it("keeps specialists on OpenAI through the gateway, including a single conditional reserve", async () => {
+    envValues.set("OPENCODE", "direct");
+    await expect(llmSession("specialist")).rejects.toThrow("require AI Gateway");
+    envValues.set("AI_GATEWAY_URL", "https://gateway.test");
+    secrets.set("AI_GATEWAY_TOKEN", "test");
+    const models: string[] = [];
+    vi.stubGlobal("fetch", async (url: string, init: RequestInit) => {
+      expect(url).toBe("https://gateway.test/compat/chat/completions");
+      expect(init.signal).toBeInstanceOf(AbortSignal);
+      expect(init.headers).toMatchObject({ "cf-aig-collect-log": "false", "cf-aig-request-timeout": "120000" });
+      models.push(JSON.parse(String(init.body)).model);
+      if (models.length === 1) return new Response("model unsupported", { status: 400 });
+      if (models.length === 2) return { text: async () => { throw Error("lost stream"); } };
+      if (models.length === 3) return new Response("insufficient credits", { status: 400 });
+      return new Response(sse([JSON.stringify({ choices: [{ delta: { content: "reply" } }] })],
+        { finish: models.length === 4 ? "length" : "stop" }));
+    });
+    const complete = await llmSession("specialist");
+    expect(await complete({})).toMatchObject({ provider: "OPENROUTER", message: { content: "reply" } });
+    expect(models).toEqual(["custom-opencode-go/gpt-6.2-sol", "custom-open-design/gpt-6.2-sol",
+      "custom-commandcode/gpt-6.2-sol", "custom-openkodo/gpt-6.2-sol", "openrouter/openai/gpt-6.2-sol"]);
+  });
+
+  it("does not use the reserve for rate limits or an unrelated wallet, or accept an incomplete answer", async () => {
+    envValues.set("AI_GATEWAY_URL", "https://gateway.test");
+    secrets.set("AI_GATEWAY_TOKEN", "test");
+    const mock = vi.fn().mockResolvedValueOnce(new Response("rate limited", { status: 429 }))
+      .mockResolvedValueOnce(new Response("out of credits", { status: 402 }))
+      .mockResolvedValueOnce(new Response("in_flight_budget_exhausted", { status: 402 }))
+      .mockResolvedValueOnce(new Response(sse([JSON.stringify({ choices: [{ delta: { content: "partial" } }] })], { finish: null })));
+    vi.stubGlobal("fetch", mock);
+    const complete = await llmSession("specialist");
+    await expect(complete({})).rejects.toThrow("Every model account refused");
+    expect(mock).toHaveBeenCalledTimes(4);
+  });
+
   it("uses one gateway token, streams, sets headers and falls through an exhausted account", async () => {
     envValues.set("AI_GATEWAY_URL", "https://gateway.test/v1/acct/weareheadless");
     secrets.set("AI_GATEWAY_TOKEN", "gw-token-fake-0123456789");

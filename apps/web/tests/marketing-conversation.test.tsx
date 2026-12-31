@@ -21,6 +21,8 @@ import { removeMarketingKnowledge, saveIdeaNote, saveMarketingKnowledge, sendMar
 import Today from "@/app/c/[customerId]/site/[siteId]/page";
 import { CrawlSeoRefusal } from "@/lib/crawlseo";
 import { marketingFactProjection, projectMarketingFact, type MarketingFactEvent } from "@/lib/marketing-facts";
+import { priorities } from "@/lib/marketing-priorities";
+import { questionRef } from "@/lib/specialist";
 
 let fixture: ReturnType<typeof testDatabase>;
 const { business, site, owner } = question.scope;
@@ -200,6 +202,56 @@ describe("signed-in business marketing conversation", () => {
     }
   }
 
+  it("reads the same assessment question and recorded answer on Marketing and Today", async () => {
+    provision();
+    const scope = { business, project: "native", site: "native-site" };
+    const text = "Can you staff an extra workshop?";
+    const review = priorities.parse({
+      status: "reviewed", planRevision: 0, items: [{
+        id: "workshop", revision: 3, planRevision: 0, status: "hold", cycle: "assessment:2026-12-31",
+        cutoff: question.events.E1.at, objective: "Add weekend capacity", reasoning: "Staffing needs confirmation.",
+        dependsOn: ["staff"], proposal: null,
+      }],
+      questions: [{
+        question: text, revision: 1, fact: "staff", baseRevision: 0, status: "open",
+        requests: [{ opportunity: "workshop", opportunityRevision: 3, reason: "The workshop requires another person." }],
+      }],
+    });
+    const path = `/api/internal/platform/projects/platform%3A${business}/strategy`;
+    const query = `?siteId=platform%3A${business}%3A${site}`;
+    vi.stubGlobal("fetch", vi.fn<typeof fetch>(async (url) => {
+      if (url === `https://peer.invalid${path}/scope${query}`) return Response.json(scope);
+      if (url === `https://peer.invalid${path}${query}`) return Response.json({ ...review, scope });
+      throw Error("Fixture route not found");
+    }));
+    const today = async (siteId = site) => renderToStaticMarkup(await Today({
+      params: Promise.resolve({ customerId: business, siteId }), searchParams: Promise.resolve({}),
+    }));
+    const marketing = async () => renderToStaticMarkup(await MarketingOverview(pageProps(site)));
+    try {
+      expect(await today()).toContain("1 thing needs you");
+      for (const page of await Promise.all([marketing(), today()])) {
+        expect(page).toContain(text);
+        expect(page).toContain("The workshop requires another person.");
+        expect(page).toContain(">Answer</button>");
+      }
+
+      const ref = questionRef(review, review.questions[0]!);
+      fixture.sqlite.prepare(`INSERT INTO specialist_turns
+        (id,customer_id,site_id,actor,role,designation,organization,topic,question,intent,days,body,created,state,attempt,expires)
+        VALUES ('turn-1',?,?,?,'marketing','grant-business',?,?,?,'answer',28,'Yes, we have another person.',?,'queued','attempt-1',0)`)
+        .run(business, site, owner, org, ref.id, ref.text, question.events.E1.at);
+      for (const page of await Promise.all([marketing(), today()])) {
+        expect(page).toContain("Answer recorded");
+        expect(page).toContain("Review conversation");
+        expect(page).not.toMatch(/>Answer<\/button>|1 thing needs you/);
+      }
+      expect(await today(sibling)).not.toMatch(/Can you staff|Answer recorded/);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it("shows the exact site review and only links a delivered, current question", async () => {
     provision();
     const scope = { business, project: "native", site: "native-site" };
@@ -254,7 +306,7 @@ describe("signed-in business marketing conversation", () => {
       expect(results).toContain("Holiday week");
       expect(html + trace).not.toContain("#question-");
       expect(trace).toContain("Leave a note on this idea");
-      expect(trace).toContain("Team replies aren’t connected yet");
+      expect(trace).toContain("It does not request a reply or approve work.");
       expect(trace).toContain("No reply is due for this idea");
       recordedQuestion();
       const delivered = await render(idea);
@@ -282,7 +334,10 @@ describe("signed-in business marketing conversation", () => {
     await redirected(sendMarketingMessage(other, null, "foreign-org", null, form({ siteId: "", body: "Forbidden" })), "refused");
     await expect(MarketingConversationPage(pageProps(question.control.site, other))).rejects.toThrow("NEXT_REDIRECT");
     signIn("reader", org, "org:member");
-    expect(renderToStaticMarkup(await MarketingConversationPage(pageProps(sibling)))).toContain(`Website: Studio ${site}`);
+    const ownThread = renderToStaticMarkup(await MarketingConversationPage(pageProps(site)));
+    expect(ownThread).toContain(`Website: Studio ${site}`);
+    expect(ownThread).toContain("Only for our first website");
+    expect(renderToStaticMarkup(await MarketingConversationPage(pageProps(sibling)))).not.toContain("Only for our first website");
     await redirected(sendMarketingMessage(business, null, "reader-message", null, form({ siteId: "", body: "Forbidden" })), "refused");
     await redirected(saveMarketingKnowledge(business, null, "labelled", form({ kind: "goal" })), "refused");
     signIn(question.control.owner, `org_${other}`);

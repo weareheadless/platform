@@ -1,10 +1,10 @@
-import { MarketingConversationEntry } from "@/components/marketing-conversation-entry";
+import { MarketingConversationEntry, ownerQuestions } from "@/components/marketing-conversation-entry";
 import { ProposalCard } from "@/components/marketing-priorities";
 import { KIND_LABEL, OUTCOME_LABEL, STATE_LABEL } from "@/lib/content-job-labels";
 import { plainJobReason, type ContentJobListItem } from "@/lib/content-jobs";
 import type { MarketingWorkspaceData } from "@/lib/marketing-load";
 import {
-  currentItems, day, findingCount, isFailedWork, plural, researchCollection, reviewOf, type NewsletterDecision, type ReviewState,
+  collectedAt, currentItems, day, findingCount, isFailedWork, plural, researchCollection, reviewOf, roleLabel, type NewsletterDecision,
 } from "@/lib/marketing-projection";
 import { MkCard, MkCta, MkHead, MkKicker, MkLink, MkLinks, MkStatusPath, viewHref, type MarketingContext } from "./MarketingParts";
 
@@ -19,6 +19,7 @@ export function NewsletterCard({ ctx, decision }: { ctx: MarketingContext; decis
     <MkCard tone="decision" label="Newsletter decision">
       <MkKicker>Newsletter{decision.at ? ` · ${day(decision.at)}` : ""} · across the business</MkKicker>
       <h3 className="mk-h2">{decision.title}</h3>
+      <p className="mk-meta"><strong>Next:</strong> choose a draft in Today.</p>
       {decision.line ? <p>{decision.line}</p> : null}
       {decision.options.length > 1 ? (
         <ul className="mk-options">
@@ -52,6 +53,7 @@ export function FailedWorkCard({ ctx, job }: { ctx: MarketingContext; job: Conte
 
 export function ResearchStatus({ ctx, data }: Props) {
   const research = researchCollection(data.research);
+  const finding = research.items[0];
   return (
     <MkCard tone="info" label="Research and review">
       <MkKicker>Research · this website</MkKicker>
@@ -60,42 +62,92 @@ export function ResearchStatus({ ctx, data }: Props) {
           ? research.latest ? `Research collected ${day(research.latest)}` : research.items.length ? "Research collected · date not recorded" : "No research collected yet"
           : research.state === "unconnected" ? "Research isn’t connected for this website" : "Research is unavailable right now"}
       </h3>
-      <p className="mk-meta">{reviewLine(data.review)}</p>
-      <MkLink href={viewHref(ctx, "investigations")}>Inspect research and reports</MkLink>
+      {finding ? <p><strong>{finding.theme}</strong>{finding.summary !== finding.theme ? ` — ${finding.summary}` : null}</p> : null}
+      {finding && collectedAt(finding) !== research.latest ? <p className="mk-meta">Finding collected {day(collectedAt(finding)) ?? "on a date not recorded"}</p> : null}
+      <MkLink href={viewHref(ctx, "investigations")}>Inspect collected research</MkLink>
     </MkCard>
   );
 }
 
-const reviewLine = (state: ReviewState) => state.line;
-
 export function MarketingBrief({ ctx, data }: Props) {
   const review = reviewOf(data.review);
   const failed = data.jobs?.filter(isFailedWork) ?? [];
+  const running = data.jobs?.filter((job) => job.latestOutcome === "running") ?? [];
   const items = review ? currentItems(review) : [];
   const holds = items.filter((item) => item.status === "hold").length;
   const conditional = items.filter((item) => item.status === "conditional").length;
   const reports = review?.investigations ?? [];
+  const featuredReport = reports.find((report) => report.findings.length);
   const known = data.review.kind === "unconnected" || data.review.kind === "unreviewed" || data.review.kind === "failed" || data.review.kind === "running";
   const short = { unconnected: "Not connected", unreviewed: "Not reviewed", failed: "Didn’t finish", running: "In progress" } as const;
   const stateValue = known ? short[data.review.kind as keyof typeof short] : null;
-  const questions = ctx.questions;
+  const questions = ownerQuestions(ctx, review);
+  const proposals = items.filter((item) => item.status === "proposed" && item.proposal);
   return (
     <>
+      <nav className="mk-jumps" aria-label="On this briefing">
+        <a className="mk-link" href="#mk-input-title">Needs your input</a>
+        <a className="mk-link" href="#mk-work-title">Work underway</a>
+        <a className="mk-link" href="#mk-findings-title">Findings and results</a>
+      </nav>
       <div className="mk-first">
-        {data.newsletters === null ? (
-          <MkCard tone="quiet" label="Newsletter decisions"><p className="mk-meta">Newsletter decisions couldn’t be checked right now.</p></MkCard>
-        ) : data.newsletters.map((decision) => <NewsletterCard key={decision.id} ctx={ctx} decision={decision} />)}
-        {data.jobs === null ? (
-          <MkCard tone="quiet" label="Work"><p className="mk-meta">Work status is unavailable right now.</p></MkCard>
-        ) : failed.map((job) => <FailedWorkCard key={job.id} ctx={ctx} job={job} />)}
-        <ResearchStatus ctx={ctx} data={data} />
+        <section className="mk-lane mk-lane-input" aria-labelledby="mk-input-title">
+          <h2 className="mk-lane-title" id="mk-input-title">Needs your input</h2>
+          {data.newsletters === null ? (
+            <p className="mk-meta">Newsletter decisions couldn’t be checked right now.</p>
+          ) : data.newsletters.map((decision) => <NewsletterCard key={decision.id} ctx={ctx} decision={decision} />)}
+          <MarketingConversationEntry ctx={ctx} rows={questions} overview />
+          {!questions.length && !proposals.length && data.newsletters?.length === 0 && ctx.questions !== null && data.review.kind !== "unavailable" ? (
+            <p className="mk-meta">No marketing decision or question is waiting for you here.</p>
+          ) : null}
+          {proposals.length ? (
+            <div className="mk-lane-record">
+              <h3 className="mk-h3">Ready to discuss</h3>
+              {proposals.map((item) => (
+                <div key={item.id}>
+                  <MkLink href={viewHref(ctx, "opportunities", { item: item.id })}>{item.proposal?.title}</MkLink>
+                  <p className="mk-meta">{item.proposal?.ownerRole}</p>
+                </div>
+              ))}
+            </div>
+          ) : null}
+          {data.review.kind === "unavailable" ? <p className="mk-meta">{data.review.line}</p> : null}
+        </section>
+        <section className="mk-lane" aria-labelledby="mk-work-title">
+          <h2 className="mk-lane-title" id="mk-work-title">Work underway</h2>
+          {data.review.kind === "running" || data.review.kind === "pending" ? (
+            <p className="mk-meta"><strong>Marketing review:</strong> {data.review.line}</p>
+          ) : null}
+          {data.jobs === null ? <p className="mk-meta">Work status is unavailable right now.</p>
+            : !running.length ? <p className="mk-meta">No running attempts in the recent content jobs.</p>
+            : running.map((job) => (
+              <div className="mk-lane-record" key={job.id}>
+                <MkLink href={jobHref(ctx, job)}>{job.subject ?? KIND_LABEL[job.contentKind]}</MkLink>
+                <p className="mk-meta">{plainJobReason(job.latestReasonCode) ?? "Latest attempt: running"} · across the business</p>
+              </div>
+            ))}
+          <MkLink href={viewHref(ctx, "delivery")}>Recent work &amp; schedules</MkLink>
+          {failed.length ? (
+            <>
+              <h3 className="mk-h3 mk-lane-subtitle">Needs attention</h3>
+              {failed.map((job) => <FailedWorkCard key={job.id} ctx={ctx} job={job} />)}
+            </>
+          ) : null}
+        </section>
+        <section className="mk-lane" aria-labelledby="mk-findings-title">
+          <h2 className="mk-lane-title" id="mk-findings-title">Findings and results</h2>
+          {featuredReport ? (
+            <div className="mk-lane-record">
+              <h3 className="mk-h3">{roleLabel(featuredReport.role)}</h3>
+              <p>{featuredReport.findings[0]?.observation}</p>
+              <MkLink href={`${viewHref(ctx, "investigations", { role: featuredReport.role })}#finding-1`}>Finding and evidence</MkLink>
+            </div>
+          ) : <p className="mk-meta">{review ? "No specialist findings attached to this review." : data.review.line}</p>}
+          <ResearchStatus ctx={ctx} data={data} />
+          {review?.outcomes ? <p className="mk-meta">{review.outcomes.length ? plural(review.outcomes.length, "measured result") : "No measured results in this review."}</p> : null}
+          <MkLink href={viewHref(ctx, "results")}>Open results</MkLink>
+        </section>
       </div>
-      {questions === null || questions.length ? (
-        <div className="mk-inbox" id="marketing-inbox">
-          <MarketingConversationEntry customerId={ctx.customerId} siteId={ctx.siteId} questions={questions} overview />
-          <p className="mk-small mk-muted">{ctx.owner ? "Answering gives the team context. Work still needs separate approval." : "A business administrator can respond."}</p>
-        </div>
-      ) : null}
       <MkStatusPath label="Marketing status" items={[
         { label: "Investigations", value: review ? plural(reports.length, "specialist") : stateValue,
           note: review ? plural(findingCount(review), "finding") : "Research is listed separately", href: viewHref(ctx, "investigations") },
@@ -112,7 +164,7 @@ export function MarketingBrief({ ctx, data }: Props) {
           {items.length ? (
             <>
               <h2 className="mk-label">In this review</h2>
-              <div className="mk-grid">{items.map((item) => <ProposalCard key={item.id} ctx={ctx} review={review} item={item} />)}</div>
+              <div className="mk-grid">{items.map((item) => <ProposalCard key={item.id} ctx={ctx} review={review} item={item} questions={questions} />)}</div>
             </>
           ) : <p className="mk-muted">There is no complete next step to act on in this review.</p>}
         </section>

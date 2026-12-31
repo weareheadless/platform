@@ -52,6 +52,7 @@ describe("owner workspace design", () => {
   beforeEach(() => {
     vi.stubGlobal("React", React);
     route.pathname = "/c/fixture-account/site/fixture-site";
+    route.query = "";
   });
   it("keeps real actions without brochure headings or duplicated labels", () => {    const html = renderToStaticMarkup(feed([decision]));
     expect(html).toContain("Review change");
@@ -268,13 +269,22 @@ describe("owner workspace design", () => {
     expect(html).toContain('aria-label="Mobile sections"');
     expect(html).not.toContain(">Activity</");
   });
-  it("preserves account-level Analytics when switching businesses without carrying a site id", () => {
+  it("switches websites inside Analytics and keeps the reporting window", () => {
     route.pathname = "/c/fixture-account/analytics";
+    route.query = "siteId=fixture-site&days=90";
     const html = renderToStaticMarkup(<WorkspaceContext
       customers={[{ id: "fixture-account", name: "First business" }, { id: "fixture-other", name: "Second business" }]}
-      sites={[]} operator fallbackCustomer="fixture-account" />);
-    expect(html).toContain('href="/c/fixture-other/analytics"');
-    expect(html).not.toContain("/fixture-other/site/fixture-site");
+      sites={[
+        { id: "fixture-site", customer_id: "fixture-account", customer_name: "First business",
+          name: "First site", url: "https://first.test", status: "ready", domain: "first.test" },
+        { id: "fixture-other-site", customer_id: "fixture-other", customer_name: "Second business",
+          name: "Second site", url: "https://second.test", status: "ready", domain: "second.test" },
+      ]} operator fallbackCustomer="fixture-account" />);
+    expect(html).toContain('href="/c/fixture-other/analytics?days=90"');
+    expect(html).toContain('href="/c/fixture-other/analytics?siteId=fixture-other-site&amp;days=90"');
+    expect(html).toContain('href="/c/fixture-account/analytics?siteId=fixture-site&amp;days=90" aria-current="page"');
+    expect(html).not.toContain("/fixture-other/analytics?siteId=fixture-site");
+    expect(html).not.toContain("/fixture-other/site/fixture-other-site");
   });
   it("does not combine another business's site into the current context", () => {
     // /c/A/site/B is a 404: the header and the current marker must not present it as a real place.
@@ -305,19 +315,27 @@ describe("owner workspace design", () => {
   });
   it("shows Marketing's query scope in the selector, only for the business that owns the site", () => {
     route.pathname = "/c/fixture-account/marketing";
-    route.query = "siteId=fixture-site";
-    const sites = [{ id: "fixture-site", customer_id: "fixture-account", customer_name: "First business",
-      name: "First business", url: "https://first.test", status: "ready", domain: null }];
-    const html = renderToStaticMarkup(<WorkspaceContext customers={[{ id: "fixture-account", name: "First business" }]}
-      sites={sites} operator={false} fallbackCustomer="fixture-account" />);
+    route.query = "siteId=fixture-site&view=opportunities&item=old-site-item";
+    const first = { id: "fixture-site", customer_id: "fixture-account", customer_name: "First business",
+      name: "First business", url: "https://first.test", status: "ready", domain: null };
+    const second = { ...first, id: "second-site", name: "Second website", url: "https://second.test" };
+    const render = (sites = [first, second]) => renderToStaticMarkup(<WorkspaceContext
+      customers={[{ id: "fixture-account", name: "First business" }]} sites={sites} operator={false} fallbackCustomer="fixture-account" />);
+    const html = render();
     expect(html).toContain('aria-label="Switch business or site. First business, first.test"');
+    expect(html).toContain('href="/c/fixture-account/marketing?siteId=second-site&amp;view=opportunities"');
+    expect(html).not.toContain("old-site-item");
     const summary = html.slice(html.indexOf("<summary"), html.indexOf("</summary>"));
     expect(summary.match(/First business/g)).toHaveLength(2); // the aria-label and the name, never a second line
     expect(summary).toContain("<small>first.test</small>");
     route.query = "siteId=elsewhere";
-    expect(renderToStaticMarkup(<WorkspaceContext customers={[{ id: "fixture-account", name: "First business" }]}
-      sites={sites} operator={false} fallbackCustomer="fixture-account" />)).toContain("<small>All websites</small>");
+    expect(render()).toContain("<small>Choose a website</small>");
+    route.query = "siteId=fixture-site&siteId=fixture-site";
+    expect(render([first])).toContain("<small>Choose a website</small>");
     route.query = "";
+    expect(render()).toContain("<small>Choose a website</small>");
+    expect(render([first])).toContain("<small>first.test</small>");
+    expect(render([first, { ...second, status: "failed" }])).not.toContain("second-site");
   });
   it("marks the current site only when the path names its own business", () => {
     route.pathname = "/c/fixture-account/site/fixture-site/leads";

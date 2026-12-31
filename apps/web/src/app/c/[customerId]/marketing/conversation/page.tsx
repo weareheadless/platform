@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { SpecialistButton } from "@/components/specialist-button";
 import { requireAccess, readMarketingOwner } from "@/lib/auth";
 import { resolveDashboardSiteSelection } from "@/lib/dashboard-site-selection";
 import { CONVERSATION_ROLES } from "@/lib/conversation-roles";
@@ -27,14 +28,16 @@ export default async function MarketingConversationPage({ params, searchParams }
   if (customerId === "all") return <p className="empty">Choose a business to see its conversation.</p>;
   const database = await db();
   const query = await searchParams;
-  const [owner, sites, thread] = await Promise.all([
+  const [owner, sites] = await Promise.all([
     readMarketingOwner(customerId),
     database.prepare("SELECT id, name FROM sites WHERE customer_id = ? AND status = 'ready' ORDER BY created_at, id")
       .bind(customerId).all<{ id: string; name: string }>(),
-    readMarketingConversation(database, customerId),
   ]);
   const selection = resolveDashboardSiteSelection(sites.results.map((site) => site.id), query.siteId);
-  const siteId = selection.ok ? selection.siteId : null;
+  if (!selection.ok) return <section className="ops-workspace"><h1>Choose a website for Marketing</h1>
+    {sites.results.map(site => <Link key={site.id} href={marketingHref(customerId, site.id)}>{site.name}</Link>)}</section>;
+  const siteId = selection.siteId;
+  const thread = await readMarketingConversation(database, customerId, siteId);
   const ready = new Set(sites.results.map((site) => site.id));
   const openQuestions = new Set(thread.questions.map((question) => question.id));
   const questions = new Set(thread.messages.filter((message) => message.question_revision !== null).map((message) => message.id));
@@ -47,7 +50,8 @@ export default async function MarketingConversationPage({ params, searchParams }
       <header className="ops-head">
         <div>
           <h1>Marketing conversation</h1>
-          <p className="ops-muted">{CONVERSATION_ROLES.marketing.does} Messages and confirmed knowledge are saved here; team replies are not connected yet. To change the website, ask your assistant.</p>
+          <p className="ops-muted">{CONVERSATION_ROLES.marketing.does} Talk to the director for a reply. Notes stay on file until you choose to confirm them as knowledge.</p>
+          {siteId && <SpecialistButton role="marketing" siteId={siteId}>Talk to Marketing</SpecialistButton>}
         </div>
         <Link href={marketingHref(customerId, siteId, "overview")}>Marketing overview</Link>
       </header>
@@ -63,20 +67,31 @@ export default async function MarketingConversationPage({ params, searchParams }
               (!message.reply_to || !questions.has(message.reply_to) || openQuestions.has(message.reply_to));
             return (
               <li key={message.id} className="ops-action"
-                id={question ? `question-${encodeURIComponent(message.id)}` : undefined}>
-                <strong>{message.author === "team" ? "Marketing team" : "Owner"}</strong>
+                id={`${question ? "question" : "message"}-${encodeURIComponent(message.id)}`}>
+                <strong>{message.author === "team" ? (message.actor_id === "marketing-director" ? "Marketing director" : "Marketing team")
+                  : message.intent === "answer" ? "Owner answer" : message.intent === "defer" ? "Owner needs to check"
+                  : message.intent ? "Owner discussion" : "Owner note"}</strong>
                 {" · "}{scopeLabel(message.site_id, message.site_name)}
                 {" · "}<time dateTime={message.recorded_at}>{message.recorded_at.slice(0, 10)}</time>
                 {question ? <p>{open ? "Waiting for your answer" : "Question closed"}</p> : null}
+                {message.assessment_question && <p>Assessment question: {message.assessment_question}</p>}
+                {message.origin && <p>Shared from {message.origin}</p>}
+                {message.progress && message.progress !== "answered" && <p>{message.progress === "failed"
+                  ? "Message saved. No reply received. Open Talk to Marketing to follow up."
+                  : message.progress === "working" ? "The director is reviewing this." : "Waiting for the director."}</p>}
+                {message.website_request ? <p>Draft request queued for Website. Publication requires separate approval.</p> : null}
+                {message.website_unconfirmed ? <p>A draft request was saved without confirmed delivery. Check the Website conversation before trying again.</p> : null}
+                {message.actor_id === "marketing-director" && message.reply_to &&
+                  <p><a href={`#message-${encodeURIComponent(message.reply_to)}`}>In reply to this message</a></p>}
                 {message.reply_to && questions.has(message.reply_to)
                   ? <p><Link href={marketingQuestionHref(customerId, siteId, message.reply_to)}>In reply to this question</Link></p> : null}
                 <p style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>{message.body}</p>
-                {owner && message.author === "team" && siteReady && (!question || open) ? (
+                {owner && message.author === "team" && message.actor_id !== "marketing-director" && siteReady && (!question || open) ? (
                   <form action={sendMarketingMessage.bind(null, customerId, siteId, crypto.randomUUID(), {
                     id: message.id, siteId: message.site_id,
                   })}>
                     <label>Reply<textarea name="body" required maxLength={4000} className="theme-input" /></label>
-                    <button type="submit">Send reply</button>
+                    <button type="submit">Record reply</button>
                   </form>
                 ) : null}
                 {confirmable ? (
@@ -97,13 +112,13 @@ export default async function MarketingConversationPage({ params, searchParams }
       )}
       {owner ? (
         <form className="ops-section" action={sendMarketingMessage.bind(null, customerId, siteId, crypto.randomUUID(), null)}>
-          <h2>Message your team</h2>
+          <h2>Save a note without requesting a reply</h2>
           <label>About <select name="siteId" defaultValue="">
             <option value="">Whole business</option>
-            {sites.results.map((site) => <option key={site.id} value={site.id}>{site.name}</option>)}
+            {sites.results.filter(site => site.id === siteId).map((site) => <option key={site.id} value={site.id}>{site.name}</option>)}
           </select></label>
           <label>Message <textarea name="body" required maxLength={4000} className="theme-input" /></label>
-          <button type="submit">Send message</button>
+          <button type="submit">Save note</button>
         </form>
       ) : <p>Only the business’s designated marketing owner can message the team or confirm knowledge.</p>}
       {thread.facts.length ? (
