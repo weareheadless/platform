@@ -1,0 +1,219 @@
+/**
+ * Server-only owner acceptance ledger. Nothing calls this writer in production.
+ * This records a decision, not confirmation by the peer or permission to prepare work.
+ */
+import { z } from "zod";
+import type { D1Database } from "./d1";
+import {
+  marketingOwnerAuthority, ownerFenceSql, type MarketingOwnerFence, type MembershipLookup, type RequestIdentity,
+} from "./marketing-owner";
+import { marketingId, marketingRevision, readScopedMarketingStrategy, type MarketingPeer, type MarketingRefs, type MarketingViewer } from "./marketing-strategy";
+
+if (typeof window !== "undefined") throw new Error("marketing-plan-decision is server-only");
+
+const text = z.string().regex(/\S/);
+const identifier = text.refine(value => value === value.trim());
+const scope = z.object({ business: marketingId, project: identifier, site: identifier }).strict();
+const ownerSchema = z.object({ actorId: marketingId, organizationId: marketingId, designationId: marketingId }).strict();
+const content = z.object({
+  title: text, case: text, change: text, uncertainty: text, measure: text,
+  sources: z.array(text).refine(sources => sources.some(source => source !== "context")),
+  observation: text, ownerRole: text,
+}).strict();
+const item = z.object({ id: identifier, revision: marketingRevision.positive(), cycle: identifier, proposalIndex: marketingRevision }).strict();
+const revisions = z.object({
+  planRevision: marketingRevision, contextRevision: marketingRevision, storyRevision: marketingRevision,
+  historyVersion: marketingRevision.positive(),
+});
+const commandSchema = revisions.extend({
+  kind: z.literal("accept"),
+  customerId: marketingId,
+  siteId: marketingId,
+  scope,
+  retryId: marketingId,
+  designationId: marketingId,
+  item: item.extend({ expectedContent: content }),
+  expectedObjective: text,
+  measure: text,
+  unit: text,
+  reason: text,
+}).strict();
+export type AcceptMarketingPlanCommand = z.infer<typeof commandSchema>;
+
+const reviewed = revisions.extend({ owner: ownerSchema, status: z.literal("reviewed"), refresh: z.undefined() });
+const proposed = item.extend({
+  status: z.literal("proposed"),
+  // The original strategy item also carries these evidence fields. Keep unknown
+  // decision fields out of the contract, even when the peer adds a new state.
+  dependsOn: z.array(identifier).optional(),
+  reasoning: text.optional(),
+  cutoff: z.string().datetime({ offset: true }).optional(),
+  contributors: z.array(identifier).optional(),
+  planRevision: marketingRevision,
+  objective: text,
+  proposal: content,
+  // Preserve the director's exact measure; a trusted review must also specify its unit.
+  measure: text,
+  unit: text,
+});
+
+/**
+ * Trusted server seam, not a strategy-view adapter. Resolve independently of the review and
+ * command. Read the current owner-bound review for those refs, not a client-supplied snapshot
+ * or a lookup of the historical revisions requested by the command. There is no issuer here.
+ */
+export type MarketingPlanReviewSource = Pick<MarketingPeer, "resolve"> & {
+  readOwnerReview(refs: MarketingRefs, owner: Readonly<MarketingOwnerFence>): Promise<unknown>;
+};
+
+const frozenDecision = z.object({
+  schemaVersion: z.literal("marketing-plan-decision/1"),
+  command: commandSchema,
+  owner: ownerSchema,
+  objective: text,
+  nextPlanRevision: z.number().int().min(1).safe(),
+}).strict();
+
+type Receipt = { id: string; planRevision: number; createdAt: string };
+type StoredDecision = Receipt & { commandJson: string; actorId: string; siteId: string; project: string; site: string };
+export type MarketingPlanDecisionResult =
+  | { state: "recorded" | "replay"; receipt: Receipt }
+  | { state: "refused" | "stale" | "conflict" | "unavailable"; reason: string };
+
+const sameOwner = (a: MarketingOwnerFence, b: MarketingOwnerFence) =>
+  a.actorId === b.actorId && a.organizationId === b.organizationId && a.designationId === b.designationId;
+const READY_SITE = "EXISTS (SELECT 1 FROM sites WHERE id = ?3 AND customer_id = ?2 AND status = 'ready')";
+const OWNER = ownerFenceSql({ designation: "?5", customer: "?2", actor: "?4", organization: "?6" });
+
+const INSERT = `INSERT INTO marketing_decisions
+    (id, customer_id, site_id, retry_id, actor_id, command_json, native_project, native_site, plan_revision, created_at)
+  SELECT ?1, ?2, ?3, ?7, ?4, ?8, ?9, ?10, ?11 + 1, ?12
+  WHERE ${READY_SITE} AND ${OWNER}
+    AND EXISTS (SELECT 1 FROM marketing_plans
+      WHERE customer_id = ?2 AND plan_revision = ?11 AND context_revision = ?13 AND story_revision = ?14)
+    AND EXISTS (SELECT 1 FROM tenant_provisioning WHERE customer_id = ?2 AND step = 'crawlseo_project' AND state = 'done')
+    AND EXISTS (SELECT 1 FROM tenant_provisioning WHERE customer_id = ?2 AND step = 'crawlseo_site:' || ?3 AND state = 'done')
+  ON CONFLICT DO NOTHING`;
+
+// In the same D1 transaction, changes() belongs to the preceding INSERT. A pre-existing row
+// (even if its id matches) is never authority to move the plan. Keep this immediately after INSERT.
+const ADVANCE = `UPDATE marketing_plans SET plan_revision = ?1 + 1
+  WHERE changes() = 1 AND customer_id = ?2 AND plan_revision = ?1 AND context_revision = ?3 AND story_revision = ?4
+    AND EXISTS (SELECT 1 FROM marketing_decisions
+      WHERE id = ?5 AND customer_id = ?2 AND plan_revision = ?1 + 1)`;
+
+/**
+ * `viewer` and `identity` are server-authenticated. Membership is injected so there is no
+ * production call in this slice. D1 fences its own state, not a cross-service change after
+ * the last peer or membership read. Any future commissioning requires separate confirmation.
+ */
+export async function recordMarketingPlanDecision(
+  database: D1Database, viewer: MarketingViewer, identity: RequestIdentity, membership: MembershipLookup,
+  input: unknown, peer?: MarketingPlanReviewSource,
+): Promise<MarketingPlanDecisionResult> {
+  const parsed = commandSchema.safeParse(input);
+  if (!parsed.success) return { state: "refused", reason: "invalid_command" };
+  const command = parsed.data;
+  const { customerId, siteId, retryId, designationId, planRevision, contextRevision, storyRevision } = command;
+  const actorId = viewer.actorId;
+  const request = { userId: identity.userId, orgId: identity.orgId };
+  if (command.scope.business !== customerId || actorId !== request.userId || !marketingId.safeParse(actorId).success) {
+    return { state: "refused", reason: "scope_or_actor_mismatch" };
+  }
+  // Do not let a missing injection select marketingOwnerAuthority's default live Clerk client.
+  if (typeof membership?.member !== "function") return { state: "unavailable", reason: "membership_source_missing" };
+  const commandJson = JSON.stringify(command);
+
+  const currentOwner = async () => {
+    if (!await viewer.canAccess(customerId) || !await viewer.canDecide(customerId)) return null;
+    const owner = await marketingOwnerAuthority(database, customerId, request, membership);
+    return owner?.designationId === designationId ? owner : null;
+  };
+  // The same local owner and site fence applies to historical receipts, without live peer authority.
+  const readExisting = (owner: MarketingOwnerFence) => database.prepare(
+    `SELECT id, plan_revision AS planRevision, created_at AS createdAt,
+       command_json AS commandJson, actor_id AS actorId, site_id AS siteId, native_project AS project, native_site AS site
+     FROM marketing_decisions WHERE customer_id = ?2 AND retry_id = ?1 AND ${READY_SITE} AND ${OWNER}`,
+  ).bind(retryId, customerId, siteId, owner.actorId, owner.designationId, owner.organizationId).first<StoredDecision>();
+  const replay = (row: StoredDecision, owner: MarketingOwnerFence): MarketingPlanDecisionResult => {
+    const saved = frozenDecision.safeParse(JSON.parse(row.commandJson));
+    if (!saved.success || saved.data.nextPlanRevision !== row.planRevision || saved.data.command.planRevision + 1 !== row.planRevision
+      || saved.data.command.scope.project !== row.project || saved.data.command.scope.site !== row.site
+      || saved.data.command.expectedObjective !== saved.data.objective
+      || saved.data.command.measure !== saved.data.command.item.expectedContent.measure) {
+      return { state: "unavailable", reason: "invalid_stored_decision" };
+    }
+    if (row.actorId !== owner.actorId || row.siteId !== siteId || !sameOwner(saved.data.owner, owner)
+      || JSON.stringify(saved.data.command) !== commandJson) return { state: "conflict", reason: "retry_reused" };
+    return { state: "replay", receipt: { id: row.id, planRevision: row.planRevision, createdAt: row.createdAt } };
+  };
+
+  try {
+    const owner = await currentOwner();
+    if (!owner) return { state: "refused", reason: "owner_required" };
+    const existing = await readExisting(owner);
+    if (existing) return replay(existing, owner);
+    if (!peer) return { state: "unavailable", reason: "owner_review_source_missing" };
+
+    const result = await readScopedMarketingStrategy(database, viewer, { customerId, siteId }, {
+      resolve: refs => peer.resolve(refs),
+      read: refs => peer.readOwnerReview(refs, { ...owner }),
+    });
+    if (!result) return { state: "unavailable", reason: "scoped_review_unavailable" };
+    const view = result.view;
+    if (view.scope.project !== command.scope.project || view.scope.site !== command.scope.site) {
+      return { state: "refused", reason: "native_scope_mismatch" };
+    }
+    const review = reviewed.safeParse(view);
+    if (!review.success || !sameOwner(review.data.owner, owner)) return { state: "stale", reason: "owner_review_required" };
+    if (review.data.historyVersion !== command.historyVersion || review.data.planRevision !== planRevision || review.data.contextRevision !== contextRevision
+      || review.data.storyRevision !== storyRevision) return { state: "stale", reason: "review_revisions_moved" };
+
+    const items = view.items;
+    const candidate = proposed.safeParse(items.find(entry => entry.id === command.item.id));
+    if (!candidate.success || new Set(items.map(entry => entry.id)).size !== items.length) {
+      return { state: "stale", reason: "unique_proposed_item_required" };
+    }
+    const selected = candidate.data;
+    if (items.filter(entry => entry.cycle === selected.cycle && entry.proposalIndex === selected.proposalIndex).length !== 1) {
+      return { state: "stale", reason: "ambiguous_proposal_index" };
+    }
+    if (selected.planRevision !== planRevision || selected.revision !== command.item.revision
+      || selected.cycle !== command.item.cycle || selected.proposalIndex !== command.item.proposalIndex
+      || JSON.stringify(selected.proposal) !== JSON.stringify(command.item.expectedContent)
+      || selected.objective !== command.expectedObjective || selected.measure !== selected.proposal.measure
+      || selected.measure !== command.measure || selected.unit !== command.unit) {
+      return { state: "stale", reason: "proposal_mismatch" };
+    }
+
+    const receipt = { id: crypto.randomUUID(), planRevision: planRevision + 1, createdAt: new Date().toISOString() };
+    const frozen: z.infer<typeof frozenDecision> = {
+      schemaVersion: "marketing-plan-decision/1",
+      command: { ...command, item: { ...command.item, expectedContent: selected.proposal }, measure: selected.measure, unit: selected.unit },
+      owner, objective: selected.objective, nextPlanRevision: receipt.planRevision,
+    };
+    const batch = [
+      database.prepare(INSERT).bind(receipt.id, customerId, siteId, actorId, designationId, owner.organizationId,
+        retryId, JSON.stringify(frozen), view.scope.project, view.scope.site, planRevision, receipt.createdAt, contextRevision, storyRevision),
+      database.prepare(ADVANCE).bind(planRevision, customerId, contextRevision, storyRevision, receipt.id),
+    ];
+    // The last async check before D1 writes is live membership, even if the review took time.
+    const stillOwner = await currentOwner();
+    if (!stillOwner || !sameOwner(stillOwner, owner)) return { state: "refused", reason: "owner_required" };
+    const [insert, advance] = await database.batch(batch);
+    if (insert?.success && advance?.success && insert.meta.changes === 1 && advance.meta.changes === 1) {
+      return { state: "recorded", receipt };
+    }
+    if (!insert?.success || !advance?.success || insert.meta.changes !== 0 || advance.meta.changes !== 0) {
+      return { state: "unavailable", reason: "write_outcome_unknown" };
+    }
+    const replayOwner = await currentOwner();
+    if (!replayOwner || !sameOwner(replayOwner, owner)) return { state: "refused", reason: "owner_required" };
+    const raced = await readExisting(replayOwner);
+    return raced ? replay(raced, replayOwner) : { state: "stale", reason: "write_fence_moved" };
+  } catch {
+    // An unavailable peer/authority or an uncertain database response is never a new acceptance.
+    // The caller can retry only with the original command and retry id.
+    return { state: "unavailable", reason: "decision_unavailable" };
+  }
+}
