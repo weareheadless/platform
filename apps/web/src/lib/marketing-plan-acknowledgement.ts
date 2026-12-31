@@ -1,7 +1,9 @@
 import { z } from "zod";
 import type { D1Database } from "./d1";
-import { marketingOwnerAuthority, ownerFenceSql, type MembershipLookup, type RequestIdentity } from "./marketing-owner";
-import { marketingPlanDecisionColumns, parseStoredMarketingPlanDecision, validDecisionTime, type AcceptMarketingPlanCommand, type StoredMarketingPlanDecision } from "./marketing-plan-decision";
+import { currentMarketingOwner, type MembershipLookup, type RequestIdentity } from "./marketing-owner";
+import { exactPlanGrantSql, readMarketingPlanOwner, validDecisionTime } from "./marketing-plan-authority";
+import { exactCurrentMarketingStorySql, readMarketingStoryPin } from "./marketing-current-story";
+import { marketingPlanDecisionColumns, parseStoredMarketingPlanDecision, type AcceptMarketingPlanCommand, type StoredMarketingPlanDecision } from "./marketing-plan-decision";
 import { compareReviewTimes } from "./marketing-time";
 import { marketingId, readMarketingRefs, type MarketingPeer, type MarketingScope, type MarketingViewer } from "./marketing-strategy";
 
@@ -40,15 +42,13 @@ export type MarketingPlanAcknowledgementResult =
   | { state: "acknowledged" | "replay"; receipt: Receipt }
   | { state: "refused" | "unavailable" | "uncertain"; reason: string };
 
-const OWNER = ownerFenceSql({ designation: "?14", customer: "?2", actor: "?5", organization: "?13" });
-const PLAN = "p.customer_id = ?2 AND p.plan_revision = ?9 AND p.context_revision = ?11 AND p.story_revision = ?12";
+const OWNER = { designation: "?12", customer: "?2", site: "?3", actor: "?5", organization: "?11", designatedAt: "?13" };
 const FENCE = `id = ?1 AND marketing_decisions.customer_id = ?2 AND site_id = ?3 AND retry_id = ?4 AND actor_id = ?5
   AND command_json = ?6 AND native_project = ?7 AND native_site = ?8 AND marketing_decisions.plan_revision = ?9 AND created_at = ?10
   AND EXISTS (SELECT 1 FROM sites WHERE id = ?3 AND customer_id = ?2 AND status = 'ready')
   AND EXISTS (SELECT 1 FROM tenant_provisioning WHERE customer_id = ?2 AND step = 'crawlseo_project' AND state = 'done')
   AND EXISTS (SELECT 1 FROM tenant_provisioning WHERE customer_id = ?2 AND step = 'crawlseo_site:' || ?3 AND state = 'done')
-  AND EXISTS (SELECT 1 FROM marketing_owner_designations WHERE id = ?14 AND designated_at = ?15 AND replaced_by IS NULL)
-  AND ${OWNER}`;
+  AND ${exactPlanGrantSql(OWNER)}`;
 
 /**
  * Reconcile one frozen decision. The receipt says only that the two ledgers correspond;
@@ -68,19 +68,19 @@ export async function acknowledgeMarketingPlanDecision(
     return { state: "unavailable", reason: "trusted_source_missing" };
   }
   const { customerId, siteId, decisionId } = target.data;
-  const currentOwner = async () => {
-    if (viewer.actorId !== request.userId || !await viewer.canAccess(customerId) || !await viewer.canDecide(customerId)) return null;
-    return marketingOwnerAuthority(database, customerId, request, membership);
-  };
+  const currentOwner = () => readMarketingPlanOwner(database, viewer, request, customerId, membership);
   const uncertain = (reason: string) => ({ state: "uncertain" as const, reason });
   try {
+    const grant = await currentMarketingOwner(database, customerId);
     const owner = await currentOwner();
-    if (!owner) return { state: "refused", reason: "owner_required" };
+    if (!owner || grant?.id !== owner.designationId) return { state: "refused", reason: "owner_required" };
     const row = await database.prepare(
       `SELECT ${marketingPlanDecisionColumns},
+         acknowledged_at AS at,
          (SELECT designated_at FROM marketing_owner_designations WHERE id = ?1 AND replaced_by IS NULL) AS designatedAt
        FROM marketing_decisions WHERE id = ?2 AND customer_id = ?3 AND site_id = ?4`,
-    ).bind(owner.designationId, decisionId, customerId, siteId).first<StoredMarketingPlanDecision & { designatedAt: string | null }>();
+    ).bind(owner.designationId, decisionId, customerId, siteId)
+      .first<StoredMarketingPlanDecision & { at: string | null; designatedAt: string | null }>();
     if (!row) return { state: "refused", reason: "scoped_decision_not_found" };
     const saved = parseStoredMarketingPlanDecision(row);
     if (!saved) return { state: "unavailable", reason: "invalid_stored_decision" };
@@ -88,7 +88,7 @@ export async function acknowledgeMarketingPlanDecision(
       candidate?.actorId === saved.owner.actorId && candidate.organizationId === saved.owner.organizationId
       && candidate.designationId === saved.owner.designationId;
     if (!sameOwner(owner)) return { state: "refused", reason: "original_owner_required" };
-    if (!validDecisionTime(row.designatedAt) || !validDecisionTime(row.createdAt, row.designatedAt))
+    if (!validDecisionTime(row.designatedAt) || row.designatedAt !== grant.designatedAt || !validDecisionTime(row.createdAt, row.designatedAt))
       return { state: "unavailable", reason: "invalid_decision_grant" };
     const { command } = saved;
     const resolveScope = async () => {
@@ -101,15 +101,19 @@ export async function acknowledgeMarketingPlanDecision(
       return { business: native.business, project: native.project, site: native.site };
     };
     const values = [row.id, customerId, siteId, row.retryId, owner.actorId, row.commandJson, row.project, row.site,
-      row.planRevision, row.createdAt, command.contextRevision, command.storyRevision, owner.organizationId, owner.designationId, row.designatedAt];
+      row.planRevision, row.createdAt, owner.organizationId, owner.designationId, row.designatedAt];
+    const story = row.at === null ? await readMarketingStoryPin(database, target.data, owner, row.designatedAt, true) : null;
+    if (row.at === null && (!story || story.planRevision !== row.planRevision
+      || story.contextRevision !== command.contextRevision || story.storyRevision !== command.storyRevision
+      || !validDecisionTime(row.createdAt, story.confirmedAt))) return uncertain("local_fence_moved");
     const readExact = () => database.prepare(
-      `SELECT acknowledged_at AS at, p.plan_revision AS planRevision, p.context_revision AS contextRevision,
-         p.story_revision AS storyRevision FROM marketing_decisions JOIN marketing_plans p ON ${PLAN} WHERE ${FENCE}`,
-    ).bind(...values).first<{ at: string | null; planRevision: number; contextRevision: number; storyRevision: number }>();
+      `SELECT acknowledged_at AS at FROM marketing_decisions WHERE ${FENCE}
+       ${story ? `AND ${exactCurrentMarketingStorySql(OWNER, "?14")}` : ""}`,
+    ).bind(...values, ...(story ? [story.pin] : [])).first<{ at: string | null }>();
     const scope = await resolveScope();
     if (!scope || !sameOwner(await currentOwner())) return uncertain("scope_or_authority_moved");
     const current = await readExact();
-    if (!current) return uncertain("local_fence_moved");
+    if (!current || viewer.actorId !== request.userId) return uncertain("local_fence_moved");
 
     const expected = { decisionId: row.id, planRevision: row.planRevision, historyVersion: command.historyVersion + 1 };
     const replay = (at: unknown): MarketingPlanAcknowledgementResult => {
@@ -117,6 +121,7 @@ export async function acknowledgeMarketingPlanDecision(
         : uncertain("invalid_acknowledgement");
     };
     if (current.at !== null) return replay(current.at);
+    if (!story) return uncertain("local_fence_moved");
 
     const wire: ConfirmationCommand = {
       decisionId: row.id, designationId: saved.owner.designationId, actorId: row.actorId, scope: command.scope,
@@ -127,7 +132,7 @@ export async function acknowledgeMarketingPlanDecision(
     };
     const authority: ConfirmationAuthority = {
       scope: { ...scope, owner: owner.actorId }, decisionId, designationId: owner.designationId, organizationId: owner.organizationId,
-      planRevision: current.planRevision, contextRevision: current.contextRevision, storyRevision: current.storyRevision,
+      planRevision: story.planRevision, contextRevision: story.contextRevision, storyRevision: story.storyRevision,
     };
     let rawReply: unknown;
     try { rawReply = await peer.confirm(authority, wire); } catch { return uncertain("peer_outcome_unknown"); }
@@ -141,9 +146,9 @@ export async function acknowledgeMarketingPlanDecision(
     const acknowledgedAt = new Date().toISOString();
     if (compareReviewTimes(acknowledgedAt, row.createdAt) < 0) return uncertain("clock_regressed");
     const result = await database.prepare(
-      `UPDATE marketing_decisions SET acknowledged_at = ?16 WHERE ${FENCE} AND acknowledged_at IS NULL
-       AND EXISTS (SELECT 1 FROM marketing_plans p WHERE ${PLAN})`,
-    ).bind(...values, acknowledgedAt).run();
+      `UPDATE marketing_decisions SET acknowledged_at = ?14 WHERE ${FENCE} AND acknowledged_at IS NULL
+       AND ${exactCurrentMarketingStorySql(OWNER, "?15")}`,
+    ).bind(...values, acknowledgedAt, story.pin).run();
     if (result.success && result.meta.changes === 1) return { state: "acknowledged", receipt: { ...expected, acknowledgedAt } };
     if (!result.success || result.meta.changes !== 0) return uncertain("local_outcome_unknown");
     const raced = await readExact();

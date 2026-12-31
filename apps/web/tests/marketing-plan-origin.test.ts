@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { D1Database, D1PreparedStatement, D1Value } from "@/lib/d1";
 import { recordMarketingFact, type MarketingFactChange } from "@/lib/marketing-facts";
 import type { MembershipLookup } from "@/lib/marketing-owner";
+import { readCurrentMarketingStory } from "@/lib/marketing-current-story";
 import { initialiseMarketingPlan, type ConfirmMarketingStoryCommand } from "@/lib/marketing-plan-origin";
 import { saveProfile, type Brandscript } from "@/lib/profile";
 import { seedBinding, seedCustomer, seedProfile, testDatabase } from "./fixtures/fake-d1";
@@ -108,6 +109,28 @@ beforeEach(async () => {
 afterEach(() => fixture.sqlite.close());
 
 describe("Marketing plan origin", () => {
+  it("reads only the explicitly confirmed story and tracks the accepted ledger, without inferring approval", async () => {
+    const read = (target = { customerId, siteId }) => readCurrentMarketingStory(db, viewer, identity, target, membership);
+    expect(await read()).toBeNull();
+    expect(await fact()).toBe("accepted");
+    expect(await confirm(command({ contextRevision: 1 }))).toMatchObject({ state: "recorded" });
+    const accepted = { story: JSON.parse(storyJson), planRevision: 0, contextRevision: 1, storyRevision: 1 };
+    expect(await read()).toEqual(accepted);
+    expect(await read({ customerId, siteId: sibling })).toBeNull();
+    expect(await read({ customerId: foreign, siteId: foreignSite })).toBeNull();
+    expect(await fact({ retryId: "fact-2", baseRevision: 1, value: "Open tomorrow." })).toBe("accepted");
+    expect(await read()).toEqual({ ...accepted, contextRevision: 2 });
+    viewer.canDecide.mockResolvedValueOnce(false);
+    expect(await read()).toBeNull();
+    member.mockResolvedValueOnce(null);
+    expect(await read()).toBeNull();
+    member.mockImplementationOnce(async () => {
+      execute("UPDATE business_profiles SET revision = revision + 1 WHERE id = ?", profileId);
+      return liveMember;
+    });
+    expect(await read()).toBeNull();
+  });
+
   it("only records on explicit confirmation and pins the true Settings source without side effects", async () => {
     noPlan();
     const profiles = rows("business_profiles");

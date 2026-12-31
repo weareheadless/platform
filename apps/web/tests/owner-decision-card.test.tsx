@@ -5,6 +5,7 @@ import type { MembershipLookup } from "@/lib/marketing-owner";
 import { recordMarketingPlanDecision, type AcceptMarketingPlanCommand } from "@/lib/marketing-plan-decision";
 import { readOwnerDecision, type OwnerDecisionMapping, type OwnerDecisionTarget } from "@/lib/owner-decision-read";
 import { seedBinding, seedCrawlseo, seedCustomer, testDatabase } from "./fixtures/fake-d1";
+import { seedConfirmedStory } from "./fixtures/marketing-story";
 
 vi.mock("server-only", () => ({}));
 
@@ -67,6 +68,7 @@ beforeEach(() => {
     (id, customer_id, organization_id, user_id, designated_by, designated_at) VALUES (?, ?, ?, ?, 'admin', ?)`)
     .run(owner.designationId, customerId, owner.organizationId, owner.actorId, designatedAt);
   sqlite.prepare("INSERT INTO marketing_plans VALUES (?, 7, 9, 5)").run(customerId);
+  seedConfirmedStory(sqlite, { customerId, siteId, owner, designatedAt });
   sqlite.prepare(`INSERT INTO marketing_decisions
     (id, customer_id, site_id, retry_id, actor_id, command_json, native_project, native_site, plan_revision, created_at)
     VALUES (?, ?, ?, ?, ?, ?, ?, ?, 5, ?)`)
@@ -113,6 +115,30 @@ describe("read-only owner decision", () => {
     expect(html).toContain("Match confirmed");
     expect(html).toContain("Preparing work and publishing it each need separate permission.");
     expect(html).not.toMatch(/<(button|a|input|form)(\s|>)/);
+  });
+
+  it("keeps the original as earlier when only the Settings profile moves after mapping and membership", async () => {
+    ack();
+    member.mockResolvedValueOnce(memberData).mockImplementationOnce(async () => {
+      fixture.sqlite.exec("UPDATE business_profiles SET revision = revision + 1");
+      return memberData;
+    });
+    const html = await rendered();
+    expect(html).toContain("Earlier decision");
+    expect(html).toContain("Original proposal");
+    expect(html).not.toContain("Match confirmed");
+  });
+
+  it.each([
+    "DROP TRIGGER marketing_story_provenance_no_delete; DELETE FROM marketing_story_provenance",
+    "DROP TRIGGER marketing_story_provenance_no_update; UPDATE marketing_story_provenance SET confirmed_at = '2025-12-02T00:00:00.000003Z'",
+    "DROP TRIGGER marketing_story_provenance_no_update; UPDATE marketing_story_provenance SET story_json = '{}'",
+    "UPDATE marketing_fact_events SET context_revision = 9 WHERE retry_id = 'fact-7'",
+  ])("cannot show a match on unchanged revisions with invalid provenance or ledger: %s", async sql => {
+    ack();
+    fixture.sqlite.exec(sql);
+    expect(await read()).toEqual(unavailable);
+    expect(await rendered()).not.toContain("Original proposal");
   });
 
   it.each(["plan_revision", "story_revision", "context_revision"])("shows the original as earlier when %s advances", async column => {

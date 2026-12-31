@@ -3,6 +3,7 @@ import type { D1Database, D1PreparedStatement, D1Value } from "@/lib/d1";
 import { recordMarketingPlanDecision, type AcceptMarketingPlanCommand, type MarketingPlanReviewSource } from "@/lib/marketing-plan-decision";
 import type { MembershipLookup } from "@/lib/marketing-owner";
 import { seedBinding, seedCrawlseo, seedCustomer, testDatabase } from "./fixtures/fake-d1";
+import { seedConfirmedStory } from "./fixtures/marketing-story";
 
 const customerId = "fixture-business";
 const siteId = "fixture-site";
@@ -11,6 +12,7 @@ const foreign = "fixture-other";
 const foreignSite = "fixture-other-site";
 const owner = { actorId: "user_owner", designationId: "grant-1", organizationId: "org_fixture" };
 const identity = { userId: owner.actorId, orgId: owner.organizationId };
+const designatedAt = "2025-01-01T00:00:00Z";
 const scope = { business: customerId, project: "native-project", site: "native-site-a" };
 const revisions = { planRevision: 4, contextRevision: 7, storyRevision: 9, historyVersion: 12 };
 const proposal = {
@@ -43,7 +45,7 @@ const command = (overrides: Partial<AcceptMarketingPlanCommand> = {}): AcceptMar
 let fixture: ReturnType<typeof testDatabase>;
 let db: D1Database;
 let reply: unknown;
-let beforeBatch: (() => void) | undefined;
+let beforeBatch: (() => void | Promise<void>) | undefined;
 let afterBatch: (() => void) | undefined;
 const peer = {
   resolve: vi.fn<MarketingPlanReviewSource["resolve"]>(),
@@ -68,7 +70,7 @@ function atomicDatabase(): D1Database {
   return {
     prepare,
     async batch(batch) {
-      beforeBatch?.();
+      await beforeBatch?.();
       const result = fixture.sqlite.transaction(() => batch.map(statement => {
         const { sql, values } = statements.get(statement)!;
         const params = Object.fromEntries(values.map((value, index) => [`p${index + 1}`, value]));
@@ -92,7 +94,7 @@ const effects = () => Object.fromEntries([
 ].map(table => [table, fixture.sqlite.prepare(`SELECT count(*) FROM ${table}`).pluck().get()]));
 let baselineEffects: ReturnType<typeof effects>;
 
-beforeEach(() => {
+function setup(confirmedSite = siteId) {
   vi.resetAllMocks();
   fixture = testDatabase();
   db = atomicDatabase();
@@ -109,8 +111,9 @@ beforeEach(() => {
   seedCrawlseo(fixture.sqlite, foreign, [foreignSite]);
   seedBinding(fixture.sqlite, customerId, "clerk_org", owner.organizationId);
   fixture.sqlite.prepare(`INSERT INTO marketing_owner_designations
-    (id, customer_id, organization_id, user_id, designated_by, designated_at) VALUES (?, ?, ?, ?, 'admin', '2025-01-01T00:00:00Z')`)
-    .run(owner.designationId, customerId, owner.organizationId, owner.actorId);
+    (id, customer_id, organization_id, user_id, designated_by, designated_at) VALUES (?, ?, ?, ?, 'admin', ?)`)
+    .run(owner.designationId, customerId, owner.organizationId, owner.actorId, designatedAt);
+  seedConfirmedStory(fixture.sqlite, { customerId, siteId, owner, designatedAt, confirmedSite });
   member.mockResolvedValue(currentMember);
   viewer.canAccess.mockResolvedValue(true);
   viewer.canDecide.mockResolvedValue(true);
@@ -120,7 +123,8 @@ beforeEach(() => {
   }));
   peer.readOwnerReview.mockImplementation(async () => reply);
   baselineEffects = effects();
-});
+}
+beforeEach(() => setup());
 afterEach(() => {
   try {
     expect(effects()).toEqual(baselineEffects);
@@ -147,7 +151,7 @@ describe("explicit owner plan decision", () => {
     });
     expect(peer.resolve).toHaveBeenCalledTimes(2);
     expect(peer.readOwnerReview).toHaveBeenCalledWith(expect.objectContaining({ customerId, siteId }), owner);
-    expect(member).toHaveBeenCalledTimes(2);
+    expect(member).toHaveBeenCalledTimes(3);
   });
 
   it("replays only the exact historical receipt, with current owner access and no peer calls", async () => {
@@ -168,6 +172,39 @@ describe("explicit owner plan decision", () => {
     expect(peer.readOwnerReview).not.toHaveBeenCalled();
     expect(decisions()).toEqual(saved);
     expect(plan()).toEqual({ ...unchanged, plan_revision: 8, story_revision: 10 });
+  });
+
+  it.each([
+    ["legacy plan without provenance", "DROP TRIGGER marketing_story_provenance_no_delete; DELETE FROM marketing_story_provenance"],
+    ["legacy revision zero", `UPDATE marketing_plans SET story_revision = 0 WHERE customer_id = '${customerId}'`],
+    ["wrong immutable grant date", "DROP TRIGGER marketing_story_provenance_no_update; UPDATE marketing_story_provenance SET designated_at = '2025-01-02T00:00:00Z'"],
+    ["regressed context", "DROP TRIGGER marketing_story_provenance_no_update; UPDATE marketing_story_provenance SET context_revision = 8"],
+    ["confirmation before grant", "DROP TRIGGER marketing_story_provenance_no_update; UPDATE marketing_story_provenance SET confirmed_at = '2024-12-31T23:59:59.999999Z'"],
+    ["future confirmation", "DROP TRIGGER marketing_story_provenance_no_update; UPDATE marketing_story_provenance SET confirmed_at = '9999-01-01T00:00:00Z'"],
+    ["Settings content edited in place", "UPDATE business_profiles SET brandscript_json = json_set(brandscript_json, '$.oneLiner', 'New story')"],
+    ["damaged accepted ledger", "UPDATE marketing_fact_events SET payload_json = '{}' WHERE retry_id = 'fact-7'"],
+    ["noncanonical story despite identical profile and provenance", `DROP TRIGGER marketing_story_provenance_no_update;
+      UPDATE marketing_story_provenance SET story_json = ' ' || story_json;
+      UPDATE business_profiles SET brandscript_json = ' ' || brandscript_json`],
+    ["ambiguous ready profile", `INSERT INTO business_profiles
+      (id, customer_id, site_id, status, name, language, brief, facts_json, revision, created_at, updated_at)
+      SELECT 'sibling-profile', customer_id, '${siteId}', status, name, language, brief, facts_json, revision, created_at, updated_at FROM business_profiles`],
+  ])("requires trusted provenance before any peer call: %s", async (_name, sql) => {
+    fixture.sqlite.exec(sql);
+    expect(await accept()).toMatchObject({ state: "unavailable", reason: "current_story_unavailable" });
+    expect(peer.resolve).not.toHaveBeenCalled();
+    expect(peer.readOwnerReview).not.toHaveBeenCalled();
+    expect(decisions()).toEqual([]);
+  });
+
+  it.each(["membership after mapping", "scope mapping"])("does not disclose a private review when Settings moves in %s", async when => {
+    const change = () => fixture.sqlite.exec("UPDATE business_profiles SET revision = revision + 1");
+    if (when === "scope mapping") peer.resolve.mockImplementationOnce(async refs => { change(); return { ...refs, ...scope }; });
+    else member.mockResolvedValueOnce(currentMember).mockImplementationOnce(async () => { change(); return currentMember; });
+    expect(await accept()).toMatchObject({ state: "unavailable" });
+    expect(peer.resolve).toHaveBeenCalledTimes(1);
+    expect(peer.readOwnerReview).not.toHaveBeenCalled();
+    expect(decisions()).toEqual([]);
   });
 
   it("rejects nonacceptance, extra authority fields, and incomplete commands", async () => {
@@ -261,19 +298,22 @@ describe("explicit owner plan decision", () => {
     expect(decisions()).toEqual([]);
   });
 
-  it("allows the sibling only with its own review and still consumes the same business revision", async () => {
+  it("allows a sibling only when provenance confirms that exact site and the review matches it", async () => {
+    fixture.sqlite.close();
+    setup(sibling);
     const siblingScope = { ...scope, site: "native-site-b" };
     reply = { ...review(), scope: siblingScope };
     expect(await accept(command({ siteId: sibling, scope: siblingScope }))).toMatchObject({ state: "recorded" });
     reply = review();
-    expect(await accept(command({ retryId: "retry-other-site" }))).toMatchObject({ state: "stale" });
+    expect(await accept(command({ retryId: "retry-other-site" }))).toMatchObject({ state: "unavailable" });
     expect(decisions()).toEqual([expect.objectContaining({ site_id: sibling, native_site: siblingScope.site })]);
     expect(plan()).toEqual({ ...unchanged, plan_revision: 5 });
   });
 
   it("does not bootstrap a business plan, even for an exact review", async () => {
     fixture.sqlite.prepare("DELETE FROM marketing_plans WHERE customer_id = ?").run(customerId);
-    expect(await accept()).toMatchObject({ state: "stale", reason: "write_fence_moved" });
+    expect(await accept()).toMatchObject({ state: "unavailable", reason: "current_story_unavailable" });
+    expect(peer.readOwnerReview).not.toHaveBeenCalled();
     expect(plan()).toBeUndefined();
     expect(decisions()).toEqual([]);
   });
@@ -287,7 +327,7 @@ describe("explicit owner plan decision", () => {
     expect(await recordMarketingPlanDecision(db, viewer, { ...identity, userId: "user_different" }, membership, command(), peer))
       .toMatchObject({ state: "refused", reason: "scope_or_actor_mismatch" });
     expect(peer.readOwnerReview).not.toHaveBeenCalled();
-    member.mockResolvedValueOnce(currentMember).mockResolvedValueOnce(null);
+    member.mockResolvedValueOnce(currentMember).mockResolvedValueOnce(currentMember).mockResolvedValueOnce(null);
     expect(await accept()).toMatchObject({ state: "refused", reason: "owner_required" });
     expect(peer.readOwnerReview).toHaveBeenCalledTimes(1);
     fixture.sqlite.exec("DELETE FROM marketing_owner_designations");
@@ -342,10 +382,12 @@ describe("explicit owner plan decision", () => {
     ["plan revision", "UPDATE marketing_plans SET plan_revision = 10 WHERE customer_id = 'fixture-business'"],
     ["context revision", "UPDATE marketing_plans SET context_revision = 10 WHERE customer_id = 'fixture-business'"],
     ["story revision", "UPDATE marketing_plans SET story_revision = 10 WHERE customer_id = 'fixture-business'"],
+    ["Settings story", "UPDATE business_profiles SET brandscript_json = json_set(brandscript_json, '$.oneLiner', 'New story')"],
+    ["provenance", "DROP TRIGGER marketing_story_provenance_no_update; UPDATE marketing_story_provenance SET retry_id = 'another'"],
   ])("writes nothing when the %s moves after live membership was checked", async (_name, sql) => {
     let movedPlan: unknown;
     beforeBatch = () => {
-      expect(member).toHaveBeenCalledTimes(2);
+      expect(member).toHaveBeenCalledTimes(3);
       fixture.sqlite.exec(sql);
       movedPlan = plan();
     };
@@ -363,12 +405,10 @@ describe("explicit owner plan decision", () => {
     let checked = 0;
     let release!: () => void;
     const barrier = new Promise<void>(resolve => { release = resolve; });
-    member.mockResolvedValueOnce(currentMember).mockResolvedValueOnce(currentMember)
-      .mockImplementation(async () => {
-        if (++checked === 2) release();
-        await barrier;
-        return currentMember;
-      });
+    beforeBatch = async () => {
+      if (++checked === 2) release();
+      await barrier;
+    };
     const results = await Promise.all([accept(), accept(command(change))]);
     expect(results.map(result => result.state).sort()).toEqual(["recorded", loser].sort());
     if (loser === "replay") expect(results[0]).toEqual({ ...results[1], state: results[0].state });

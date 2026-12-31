@@ -4,13 +4,12 @@
  */
 import { z } from "zod";
 import type { D1Database } from "./d1";
-import { marketingFactChangeSchema } from "./marketing-facts";
-import { planGrantTime, unchangedPlanGrant, validDecisionTime } from "./marketing-plan-decision";
+import { planGrantTime, unchangedPlanGrant, validDecisionTime } from "./marketing-plan-authority";
+import { acceptedHistory, acceptedRevision, canonicalStory, currentProfile, eligibleProfile } from "./marketing-story-primitives";
 import {
   marketingOwnerAuthority, ownerFenceSql, type MarketingOwnerFence, type MembershipLookup, type RequestIdentity,
 } from "./marketing-owner";
 import { marketingId, marketingRevision, type MarketingViewer } from "./marketing-strategy";
-import { cleanBrandscript } from "./profile";
 
 if (typeof window !== "undefined") throw new Error("marketing-plan-origin is server-only");
 
@@ -43,62 +42,6 @@ export type MarketingPlanOriginResult =
   | { state: "recorded" | "replay"; receipt: Receipt; currentStoryMatch: boolean }
   | { state: "refused" | "stale" | "conflict" | "unavailable"; reason: string };
 
-function parseJson(raw: string): unknown {
-  try { return JSON.parse(raw); } catch { return undefined; }
-}
-
-function canonicalStory(raw: string): boolean {
-  // Validate by equality with the Settings writer's canonical output. Never save a cleaned copy
-  // or silently drop unknown fields, excess entries, duplicate JSON keys, or noncanonical text.
-  const canonical = cleanBrandscript(parseJson(raw));
-  return canonical !== null && JSON.stringify(canonical) === raw &&
-    new Set(canonical.segments.map(segment => segment.key)).size === canonical.segments.length;
-}
-
-// D1 generates the exact ordered accepted-event snapshot in both reads. Validate it with the
-// ledger writer's schema before the batch, then compare it byte-for-byte in the guarded write.
-// Projection acknowledgements and retained (unaccepted) events do not move accepted context.
-const acceptedHistory = (customer: string) => `(
-  SELECT json_group_array(json_array(context_revision, fact_revision, retry_id, site_id, fact_id, actor_id, payload_json))
-  FROM (SELECT context_revision, fact_revision, retry_id, site_id, fact_id, actor_id, payload_json
-    FROM marketing_fact_events WHERE customer_id = ${customer} AND accepted = 1
-    ORDER BY context_revision, retry_id)
-)`;
-const eventRow = z.tuple([
-  marketingRevision.positive(), marketingRevision.positive(), marketingId, z.union([marketingId, z.literal("")]),
-  marketingId, marketingId, z.string(),
-]);
-
-function acceptedRevision(snapshot: string, customerId: string): number | null {
-  const events = parseJson(snapshot);
-  if (!Array.isArray(events)) return null;
-  const facts = new Map<string, { revision: number; value: string | null }>();
-  let revision = 0;
-  for (const event of events) {
-    const row = eventRow.safeParse(event);
-    if (!row.success) return null;
-    const [context, factRevision, retryId, siteId, factId, , payload] = row.data;
-    const parsed = marketingFactChangeSchema.safeParse(parseJson(payload));
-    if (!parsed.success || JSON.stringify(parsed.data) !== payload) return null;
-    const change = parsed.data;
-    const key = JSON.stringify([siteId, factId]);
-    const previous = facts.get(key);
-    if (context !== ++revision || change.customerId !== customerId || (change.siteId ?? "") !== siteId ||
-        change.retryId !== retryId || change.factId !== factId || change.baseRevision !== (previous?.revision ?? 0) ||
-        factRevision !== change.baseRevision + 1 || (change.value === null && previous?.value == null)) return null;
-    facts.set(key, { revision: factRevision, value: change.value });
-  }
-  return revision;
-}
-
-const eligibleProfile = (customer: string, site: string) =>
-  `p.customer_id = ${customer} AND p.status = 'ready' AND (p.site_id IS NULL OR p.site_id = ${site})`;
-function currentProfile(customer: string, site: string, profile: string, scope: string, revision: string, story: string) {
-  const eligible = eligibleProfile(customer, site);
-  return `(SELECT COUNT(*) FROM business_profiles p WHERE ${eligible}) = 1
-    AND EXISTS (SELECT 1 FROM business_profiles p WHERE ${eligible}
-      AND p.id = ${profile} AND p.site_id IS ${scope} AND p.revision = ${revision} AND p.brandscript_json = ${story})`;
-}
 const READY_SITE = "EXISTS (SELECT 1 FROM sites WHERE id = ?2 AND customer_id = ?1 AND status = 'ready')";
 const OWNER = ownerFenceSql({ customer: "?1", actor: "?3", organization: "?4", designation: "?5" });
 const INITIALISE = `INSERT INTO marketing_plans (customer_id, context_revision, story_revision, plan_revision)

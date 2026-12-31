@@ -4,6 +4,7 @@ import { acknowledgeMarketingPlanDecision, type MarketingPlanAcknowledgementPeer
 import { recordMarketingPlanDecision, type AcceptMarketingPlanCommand } from "@/lib/marketing-plan-decision";
 import type { MembershipLookup } from "@/lib/marketing-owner";
 import { seedBinding, seedCrawlseo, seedCustomer, testDatabase } from "./fixtures/fake-d1";
+import { seedConfirmedStory } from "./fixtures/marketing-story";
 
 const customerId = "fixture-business";
 const siteId = "fixture-site";
@@ -66,6 +67,7 @@ beforeEach(async () => {
   fixture.sqlite.prepare(`INSERT INTO marketing_owner_designations
     (id, customer_id, organization_id, user_id, designated_by, designated_at) VALUES (?, ?, ?, ?, 'admin', '2001-01-01T00:00:00Z')`)
     .run(owner.designationId, customerId, owner.organizationId, owner.actorId);
+  seedConfirmedStory(fixture.sqlite, { customerId, siteId, owner, designatedAt: "2001-01-01T00:00:00Z" });
   member.mockResolvedValue(currentMember);
   viewer.canAccess.mockResolvedValue(true);
   viewer.canDecide.mockResolvedValue(true);
@@ -184,12 +186,33 @@ describe("Marketing plan acknowledgement", () => {
       expect(row().acknowledged_at).toBeNull();
     });
 
-  it.each(["2001-01-01T00:00:00.0001Z", "9999-12-31T23:59:59Z", "invalid"])("rejects impossible receipt time %s", async at => {
-    fixture.sqlite.prepare(`UPDATE marketing_decisions SET created_at = '2001-01-01T00:00:00.0002Z',
+  it.each(["2025-12-01T12:00:00.000001Z", "9999-12-31T23:59:59Z", "invalid"])("rejects impossible receipt time %s", async at => {
+    fixture.sqlite.prepare(`UPDATE marketing_decisions SET created_at = '2025-12-01T12:00:00.000002Z',
       acknowledged_at = ? WHERE id = ?`).run(at, decisionId);
     expect(await ack()).toEqual({ state: "uncertain", reason: "invalid_acknowledgement" });
     expect(peer.confirm).not.toHaveBeenCalled();
     expect(row().acknowledged_at).toBe(at);
+  });
+
+  it("does not contact the peer when the confirmation postdates the decision by one microsecond", async () => {
+    fixture.sqlite.exec("DROP TRIGGER marketing_story_provenance_no_update; UPDATE marketing_story_provenance SET confirmed_at = '2025-12-01T12:00:00.000001Z'");
+    fixture.sqlite.prepare("UPDATE marketing_decisions SET created_at = '2025-12-01T12:00:00.000000Z' WHERE id = ?").run(decisionId);
+    expect(await ack()).toEqual({ state: "uncertain", reason: "local_fence_moved" });
+    expect(peer.resolve).not.toHaveBeenCalled();
+    expect(peer.confirm).not.toHaveBeenCalled();
+    expect(row().acknowledged_at).toBeNull();
+  });
+
+  it.each(["mapping", "membership after mapping", "confirmation response"])("keeps the decision pending when Settings moves during %s", async when => {
+    const change = () => fixture.sqlite.exec("UPDATE business_profiles SET revision = revision + 1");
+    if (when === "mapping") peer.resolve.mockImplementationOnce(async refs => { change(); return resolve(refs); });
+    else if (when === "membership after mapping")
+      member.mockResolvedValueOnce(currentMember).mockImplementationOnce(async () => { change(); return currentMember; });
+    else peer.confirm.mockImplementationOnce(async () => { change(); return { state: "recorded", receipt: receipt() }; });
+    expect(await ack()).toEqual({ state: "uncertain", reason: "local_fence_moved" });
+    expect(peer.resolve).toHaveBeenCalledTimes(when === "confirmation response" ? 2 : 1);
+    expect(peer.confirm).toHaveBeenCalledTimes(when === "confirmation response" ? 1 : 0);
+    expect(row().acknowledged_at).toBeNull();
   });
 
   it("requires injected sources, live permissions and the original designation before sending", async () => {
@@ -275,6 +298,8 @@ describe("Marketing plan acknowledgement", () => {
     "UPDATE marketing_plans SET plan_revision = 8 WHERE customer_id = 'fixture-business'",
     "UPDATE marketing_plans SET context_revision = 8 WHERE customer_id = 'fixture-business'",
     "UPDATE marketing_plans SET story_revision = 10 WHERE customer_id = 'fixture-business'",
+    "UPDATE business_profiles SET revision = revision + 1",
+    "DROP TRIGGER marketing_story_provenance_no_update; UPDATE marketing_story_provenance SET retry_id = 'different'",
     "UPDATE marketing_decisions SET command_json = json_set(command_json, '$.command.reason', 'changed') WHERE retry_id = 'retry-1'",
     "UPDATE marketing_decisions SET native_site = 'moved' WHERE retry_id = 'retry-1'",
     "UPDATE marketing_decisions SET site_id = 'fixture-sibling' WHERE retry_id = 'retry-1'",
@@ -342,7 +367,7 @@ describe("Marketing plan acknowledgement", () => {
     member.mockResolvedValueOnce(null);
     expect(await ack()).toMatchObject({ state: "refused" });
     fixture.sqlite.exec("UPDATE marketing_plans SET story_revision = 10 WHERE customer_id = 'fixture-business'");
-    expect(await ack()).toEqual({ state: "uncertain", reason: "local_fence_moved" });
+    expect(await ack()).toEqual({ state: "replay", receipt: { ...receipt(), acknowledgedAt: saved.acknowledged_at } });
     expect(row()).toEqual(saved);
     expect(peer.confirm).toHaveBeenCalledTimes(1);
   });
