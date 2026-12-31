@@ -3,7 +3,8 @@ import type { D1Database } from "./d1";
 import { currentMarketingOwner, type MarketingOwnerFence, type MembershipLookup, type RequestIdentity } from "./marketing-owner";
 import { exactPlanGrantSql, planGrantTime, readMarketingPlanOwner, validDecisionTime } from "./marketing-plan-authority";
 import { marketingId, marketingRevision, type MarketingTarget, type MarketingViewer } from "./marketing-strategy";
-import { acceptedHistory, acceptedRevision, canonicalStory, currentProfile, eligibleProfileCount, parseJson } from "./marketing-story-primitives";
+import { acceptedHistory, acceptedRevision, materializedFacts } from "./marketing-review-facts";
+import { canonicalStory, currentProfile, eligibleProfileCount, parseJson } from "./marketing-story-primitives";
 import { compareReviewTimes } from "./marketing-time";
 
 if (typeof window !== "undefined") throw new Error("marketing-current-story is server-only");
@@ -59,7 +60,7 @@ export function validateMarketingStorySnapshot(
     || s.originContext > s.contextRevision || acceptedRevision(s.history, target.customerId) !== s.contextRevision) return null;
   return {
     current: s.profileCount === 1 && s.profileMatches === 1, profileCount: s.profileCount,
-    confirmedAt: s.confirmedAt,
+    confirmedAt: s.confirmedAt, history: s.history, storyJson: s.storyJson,
     value: { story, planRevision: s.planRevision, contextRevision: s.contextRevision, storyRevision: s.storyRevision },
   };
 }
@@ -68,23 +69,25 @@ const STORE_SCOPE = { customer: "?1", site: "?2", actor: "?3", organization: "?4
 
 /** Internal pin read, only after a fresh authenticated owner check. Do not send the pin to a peer. */
 export async function readMarketingStoryPin(
-  db: D1Database, target: MarketingTarget, owner: MarketingOwnerFence, designatedAt: string, requireProvisioning = false,
+  db: D1Database, target: MarketingTarget, owner: MarketingOwnerFence, designatedAt: string, requireProvisioning: boolean | "review" = false,
 ) {
   const row = await db.prepare(`SELECT ${marketingStorySnapshotSql(STORE_SCOPE)} AS pin
+    ${requireProvisioning === "review" ? `, ${materializedFacts("?1")} AS materialized` : ""}
     ${requireProvisioning ? `WHERE EXISTS (SELECT 1 FROM tenant_provisioning
       WHERE customer_id = ?1 AND step = 'crawlseo_project' AND state = 'done')
     AND EXISTS (SELECT 1 FROM tenant_provisioning
       WHERE customer_id = ?1 AND step = 'crawlseo_site:' || ?2 AND state = 'done')` : ""}`)
     .bind(target.customerId, target.siteId, owner.actorId, owner.organizationId, owner.designationId, designatedAt)
-    .first<{ pin: string | null }>();
+    .first<{ pin: string | null; materialized?: string }>();
   const story = row && validateMarketingStorySnapshot(row.pin, target, designatedAt);
-  return story?.current && row?.pin != null ? { ...story.value, pin: row.pin, confirmedAt: story.confirmedAt } : null;
+  return story?.current && row?.pin != null ? { ...story.value, pin: row.pin, confirmedAt: story.confirmedAt,
+    history: story.history, storyJson: story.storyJson, materialized: row.materialized } : null;
 }
 
 /** Private review input. No command, peer, or approval is involved in establishing this story. */
-export async function readCurrentMarketingStory(
+export async function authenticatedStorySnapshot(
   db: D1Database, viewer: MarketingViewer, identity: RequestIdentity, target: MarketingTarget,
-  membership: Pick<MembershipLookup, "member">,
+  membership: Pick<MembershipLookup, "member">, mode: "story" | "review",
 ) {
   const request = { userId: identity.userId, orgId: identity.orgId };
   const { customerId, siteId } = target;
@@ -97,11 +100,20 @@ export async function readCurrentMarketingStory(
     if (!at) return null;
     const owner = await readMarketingPlanOwner(db, viewer, request, customerId, membership);
     if (!owner || owner.designationId !== grant.id) return null;
-    const result = await readMarketingStoryPin(db, { customerId, siteId }, owner, at);
-    if (!result || viewer.actorId !== request.userId) return null;
-    return { story: result.story, planRevision: result.planRevision,
-      contextRevision: result.contextRevision, storyRevision: result.storyRevision };
+    const result = await readMarketingStoryPin(db, { customerId, siteId }, owner, at, mode === "review" ? mode : false);
+    if (!result || viewer.actorId !== request.userId || identity.userId !== request.userId || identity.orgId !== request.orgId) return null;
+    return { ...result, owner, designatedAt: at };
   } catch {
     return null;
   }
+}
+
+export async function readCurrentMarketingStory(
+  db: D1Database, viewer: MarketingViewer, identity: RequestIdentity, target: MarketingTarget,
+  membership: Pick<MembershipLookup, "member">,
+) {
+  const result = await authenticatedStorySnapshot(db, viewer, identity, target, membership, "story");
+  if (!result) return null;
+  const { story, planRevision, contextRevision, storyRevision } = result;
+  return { story, planRevision, contextRevision, storyRevision };
 }
