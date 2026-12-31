@@ -6,6 +6,7 @@
 import { KIND_LABEL } from "./content-job-labels";
 import type { ContentJobListItem } from "./content-jobs";
 import type { readPriorities } from "./marketing-priorities";
+import { reviewRefresh } from "./marketing-projection";
 
 export type TodayAlertKind = "failure" | "review" | "coverage";
 
@@ -184,6 +185,25 @@ export function marketingReview(read: PrioritiesRead, marketingHref: string): { 
     waiting ? `${waiting} ${waiting === 1 ? "proposal" : "proposals"}` : null,
     questions ? `${questions} open ${questions === 1 ? "question" : "questions"}` : null,
   ].filter(Boolean);
+  const refresh = reviewRefresh(read);
+  if (refresh) {
+    const failed = refresh.state === "failed";
+    return {
+      status: read.status === "reviewed" && asks.length
+        ? `${refresh.status} · Earlier review: ${asks.join(" · ")}`
+        : refresh.status,
+      alert: {
+        id: "marketing:review-attempt",
+        revision: `${refresh.cutoff}:${refresh.attemptedAt}:${refresh.attempt}:${refresh.state}`,
+        kind: failed ? "failure" : "review",
+        title: refresh.title,
+        detail: refresh.detail,
+        href: `${marketingHref}#mk-work-title`,
+        actionLabel: "View Marketing review status",
+        optional: !failed,
+      },
+    };
+  }
   if (read.status === "failed") {
     return {
       status: "Review failed",

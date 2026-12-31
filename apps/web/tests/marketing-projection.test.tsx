@@ -1,16 +1,18 @@
 import { renderToStaticMarkup } from "react-dom/server";
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { MarketingBrief } from "@/components/marketing/MarketingBrief";
 import type { MarketingContext } from "@/components/marketing/MarketingParts";
 import { DeliveryView, InvestigationsView, ResultsView, StrategyView } from "@/components/marketing/MarketingViews";
+import { TodayNotes } from "@/components/owner-today";
 import type { ContentJobListItem } from "@/lib/content-jobs";
 import type { FeedEntry } from "@/lib/feed";
 import type { MarketingWorkspaceData } from "@/lib/marketing-load";
 import { priorities } from "@/lib/marketing-priorities";
 import {
-  evidenceFor, isFailedWork, marketingViewHref, newsletterDecisions, readMarketingLocation, researchCollection, reviewState,
+  evidenceFor, isFailedWork, marketingViewHref, newsletterDecisions, readMarketingLocation, researchCollection, reviewOf, reviewState,
   safeExternalUrl,
 } from "@/lib/marketing-projection";
+import { marketingReview } from "@/lib/owner-today";
 import type { ResearchFinding, ResearchList } from "@/lib/research";
 
 const ctx: MarketingContext = { customerId: "a", siteId: "s", siteName: "Site", base: "/c/a", returnScope: "?marketingSite=s", questions: [], owner: false };
@@ -76,6 +78,135 @@ describe("projection", () => {
     expect(researchCollection(null).state).toBe("unavailable");
     expect(researchCollection({ ...researchList([]), notConfigured: true }).state).toBe("unconnected");
     expect(researchCollection(researchList([finding(), finding({ id: "f2", runCompletedAt: null, createdAt: "2026-12-25T00:00:00Z" })])).latest).toBe("2026-12-25T00:00:00Z");
+  });
+});
+
+describe("weekly review refresh", () => {
+  const cutoff = "2026-12-21T00:00:00Z";
+  const refresh = { state: "failed", cutoff: "2026-12-28T00:00:00Z", attemptedAt: "2026-12-29T03:00:00Z", attempt: 2 };
+  const now = "2026-12-30T00:00:00Z";
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date(now));
+  });
+  afterEach(() => vi.useRealTimers());
+
+  const proposal = { title: "Try weekend hours", case: "Weekend visits grew", change: "Open one Saturday",
+    uncertainty: "One week of data", measure: "Bookings", observation: "More weekend visits",
+    ownerRole: "Marketing reviews the test", sources: ["analytics:1"] };
+  const idea = { id: "weekend", revision: 1, planRevision: 1, cutoff, cycle: "assessment:week",
+    objective: "Understand weekend demand", status: "proposed", reasoning: "Compare to weekday demand", dependsOn: [], proposal };
+  const completed = {
+    status: "reviewed", planRevision: 1, items: [
+      idea,
+      { ...idea, id: "conditional", status: "conditional", dependsOn: ["availability"] },
+      { ...idea, id: "accepted", status: "accepted", proposal: null },
+    ],
+    questions: [{ question: "Are staff available on Saturdays?", revision: 1, baseRevision: 0, status: "open",
+      fact: "availability", requests: [{ opportunity: "conditional", opportunityRevision: 1 }] }],
+    strategy: { objective: idea.objective, audience: "Families", offer: "Appointments", channels: [],
+      rationale: "Compare weekday and weekend visits", measure: "Bookings", window: "One month",
+      continuity: "Keep weekday appointments", cutoff },
+    investigations: [{ role: "analytics", findings: [{ observation: "Weekend visits grew.",
+      implication: "Check demand", uncertainty: "One week of data", sources: ["analytics:1"] }] }],
+  };
+  const marketingHref = marketingViewHref(ctx.customerId, ctx.siteId);
+  const workLane = (out: string) => out.split('aria-labelledby="mk-work-title"')[1]?.split("</section>")[0] ?? "";
+  const today = (view: ReturnType<typeof priorities.parse>) => {
+    const result = marketingReview(view, marketingHref);
+    return html(<TodayNotes viewerId="viewer" customerId={ctx.customerId} siteId={ctx.siteId}
+      alerts={result.alert ? [result.alert] : []}
+      status={[{ label: "Marketing review", value: result.status, href: marketingHref }]} />);
+  };
+
+  it.each(["started", "failed"])("shows a dated %s attempt in both places without replacing a completed review", state => {
+    const read = priorities.parse({ ...completed, refresh: { ...refresh, state } });
+    const projected = reviewState(read);
+    expect(projected.kind).toBe("reviewed");
+    expect(reviewOf(projected)).toEqual(read);
+    const out = html(<MarketingBrief ctx={ctx} data={workspace({ review: projected })} />);
+    expect(out).toContain("evidence through 21 Dec 2026");
+    expect(out).toContain("Weekend visits grew.");
+    expect(out).toContain("Are staff available on Saturdays?");
+    expect(out).toContain('href="/c/a/marketing?siteId=s&amp;view=opportunities&amp;item=weekend"');
+    expect(out).toContain("Plan accepted");
+    expect(out).toContain("Compare drafts");
+    expect(out).not.toContain(">Answer</button>");
+    const owner = html(<MarketingBrief ctx={{ ...ctx, owner: true, responses: {} }} data={workspace({ review: projected })} />);
+    expect(owner).toContain(">Answer</button>");
+    expect(workLane(owner)).not.toContain(">Answer</button>");
+    const todayHtml = today(read);
+    expect(todayHtml).toContain('href="/c/a/marketing?siteId=s#mk-work-title"');
+    expect(todayHtml).toContain("Earlier review:");
+    for (const status of [workLane(out), todayHtml]) {
+      expect(status).toContain(`Marketing review attempt ${state} on 29 Dec 2026`);
+      expect(status).toContain("Marketing is responsible for checking");
+      if (state === "started") expect(status).toContain("Completion is unconfirmed.");
+      expect(status).not.toMatch(/in progress|is reviewing|retry on|next attempt on|Approve|Retry now/i);
+    }
+    if (state === "failed") expect(marketingReview(read, marketingHref).alert).toMatchObject({ kind: "failure", optional: false });
+  });
+
+  it.each([["unreviewed", "started"], ["failed", "failed"]])("shows %s with no completed review and no decisions", (status, state) => {
+    const read = priorities.parse({ status, planRevision: 0, items: [], questions: [], refresh: { ...refresh, state, attempt: 1 } });
+    const projected = reviewState(read);
+    expect(projected.kind).toBe(status);
+    expect(reviewOf(projected)).toBeNull();
+    const out = html(<MarketingBrief ctx={ctx} data={workspace({ review: projected, newsletters: [] })} />);
+    expect(out).toContain("No marketing decision or question is waiting for you here.");
+    expect(workLane(out)).toContain(`Marketing review attempt ${state} on 29 Dec 2026`);
+    expect(today(read)).toContain(`Marketing review attempt ${state} on 29 Dec 2026`);
+  });
+
+  it("suppresses a covered refresh without dating the full strategy to the newer partial cycle", () => {
+    const read = priorities.parse({ ...completed, cutoff: refresh.cutoff, refresh });
+    const projected = reviewState(read);
+    expect(projected.refresh).toBeUndefined();
+    expect(reviewOf(projected)?.cutoff).toBe(refresh.cutoff);
+    expect(reviewOf(projected)?.strategy?.cutoff).toBe(cutoff);
+    const out = html(<MarketingBrief ctx={ctx} data={workspace({ review: projected })} />);
+    expect(out).toContain("evidence through 21 Dec 2026");
+    expect(workLane(out)).not.toContain("Marketing review attempt");
+    expect(today(read)).not.toContain("Marketing review attempt");
+  });
+
+  it("keeps a refresh after the partial cycle, including when its cutoff and attempt equal now", () => {
+    const read = priorities.parse({ ...completed, cutoff: refresh.cutoff,
+      refresh: { ...refresh, cutoff: now, attemptedAt: now } });
+    expect(reviewState(read).refresh).toMatchObject({ cutoff: now, attemptedAt: now });
+  });
+
+  it("ignores stale and malformed attempt metadata without hiding the review or changing legacy reads", () => {
+    const legacy = priorities.parse(completed);
+    for (const stale of [{ ...refresh, cutoff }, { ...refresh, cutoff: "2026-12-14T00:00:00Z" }]) {
+      const read = priorities.parse({ ...completed, refresh: stale });
+      expect(read.refresh).toEqual(stale);
+      expect(reviewState(read).refresh).toBeUndefined();
+      expect(marketingReview(read, marketingHref)).toEqual(marketingReview(legacy, marketingHref));
+    }
+    for (const bad of [
+      { ...refresh, cutoff: "2026-02-30T00:00:00Z" },
+      { ...refresh, attemptedAt: "2026-12-32T03:00:00Z" },
+      { ...refresh, cutoff: "2026-12-28T00:00:00+00:00" },
+      { ...refresh, attemptedAt: "2026-12-29" }, { ...refresh, attemptedAt: "2026-12-29T03:00:00+01:00" },
+      { ...refresh, attemptedAt: "2026-12-27T23:59:59Z" },
+      { ...refresh, attemptedAt: "2026-12-30T00:00:00.001Z" },
+      { ...refresh, attempt: 0 }, { ...refresh, attempt: -1 }, { ...refresh, attempt: 1.5 }, { ...refresh, attempt: "2" },
+      { ...refresh, attempt: Number.MAX_SAFE_INTEGER + 1 },
+      { ...refresh, state: "running" }, { ...refresh, retryAt: "2026-12-30T00:00:00Z" }, null,
+    ]) {
+      const read = priorities.parse({ ...completed, refresh: bad });
+      expect(read.refresh).toBeUndefined();
+      const projected = reviewState(read);
+      expect(projected.refresh).toBeUndefined();
+      expect(reviewOf(projected)?.items).toEqual(legacy.items);
+      expect(reviewOf(projected)?.questions).toEqual(legacy.questions);
+      expect(marketingReview(read, marketingHref)).toEqual(marketingReview(legacy, marketingHref));
+    }
+    expect(reviewState(priorities.parse({ ...completed, status: "running" })).kind).toBe("running");
+    expect(marketingReview(null, marketingHref).alert).toBeNull();
+    expect(marketingReview("unavailable", marketingHref).status).toBeNull();
+    expect(marketingReview("unconnected", marketingHref).status).toBe("No review connected");
   });
 });
 
