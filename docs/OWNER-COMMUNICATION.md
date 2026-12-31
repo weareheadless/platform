@@ -73,6 +73,8 @@ conversation. Discussion keeps the original time. A pending review pauses the
 reminder, and an active follow-up takes priority. Answering clears the reminder;
 deferring again sets a new time. A new owner designation can review the question
 immediately. The dashboard checks this on each read. It sends no notifications.
+Once the team question closes in the conversation, its reminder disappears
+even if the assessment still lists it. An open tab cannot answer it again.
 
 After **Answer**, the director gives unapproved advice for each proposal revision
 linked to that question. The reply, follow-up and advice are saved together.

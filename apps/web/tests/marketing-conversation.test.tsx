@@ -339,6 +339,13 @@ describe("signed-in business marketing conversation", () => {
     const closed = await conversation();
     expect(closed).toContain("Question closed");
     expect(proactive(closed)).toBe("");
+    await redirected(sendMarketingMessage(business, site, "stale-reply", reply, form({ body: statement })), "refused");
+    expect(fixture.sqlite.prepare("SELECT id FROM marketing_messages WHERE id='stale-reply'").get()).toBeUndefined();
+    for (const page of [
+      renderToStaticMarkup(await Today({ params: Promise.resolve({ customerId: business, siteId: site }), searchParams: Promise.resolve({}) })),
+      renderToStaticMarkup(await MarketingOverview(pageProps(site))),
+      renderToStaticMarkup(await MarketingOverview(pageProps(site, business, { view: "opportunities", item: "workshop" }))),
+    ]) expect(page).not.toMatch(/ready to review again|>Answer<\/button>|1 thing needs you|question that hasn’t reached/);
   });
 
   it.each(["answered", "failed"] as const)("offers the unsent original again when a pure discussion is %s, without writes", async (state) => {

@@ -140,12 +140,17 @@ export const findingCount = (review: Review) => (review.investigations ?? []).re
  * The questions this item waits on, and which of them reached the owner's conversation. A
  * question in the review that no message carries was not delivered, and is said so.
  */
+export function sameQuestion(q: Review["questions"][number], m: NonNullable<Questions>[number], siteId: string) {
+  return (m.site_id === null || m.site_id === siteId) && q.revision === m.question_revision &&
+    q.fact === m.question_fact_id && q.baseRevision === m.question_base_revision &&
+    (q.question === m.id || (m.site_id === siteId && q.question === m.body));
+}
+
 export function itemQuestions(review: Review, item: ReviewItem, questions: Questions, siteId: string) {
   const open = review.questions.filter((q) => item.dependsOn.includes(q.fact) &&
-    q.requests.some((r) => r.opportunity === item.id && r.opportunityRevision === item.revision));
-  const sent = questions?.filter((m) => (!m.site_id || m.site_id === siteId) && open.some((q) =>
-    q.question === m.id && q.revision === m.question_revision && q.fact === m.question_fact_id &&
-    q.baseRevision === m.question_base_revision)) ?? null;
+    q.requests.some((r) => r.opportunity === item.id && r.opportunityRevision === item.revision) &&
+    !questions?.some(m => m.closed && sameQuestion(q, m, siteId)));
+  const sent = questions?.filter((m) => !m.closed && open.some((q) => sameQuestion(q, m, siteId))) ?? null;
   // The team's own words for why this item needs the fact, when the review recorded them.
   const reasons = open.flatMap((q) => q.requests.filter((r) => r.opportunity === item.id &&
     r.opportunityRevision === item.revision && r.reason).map((r) => r.reason!));

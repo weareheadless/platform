@@ -66,7 +66,8 @@ export default async function MarketingConversationPage({ params, searchParams }
         base: `/c/${encodeURIComponent(customerId)}`,
         returnScope: `?marketingSite=${encodeURIComponent(siteId)}`,
         // Even a closed team question has already reached the ledger.
-        questions: thread.messages.filter((message) => message.author === "team" && questions.has(message.id)),
+        questions: thread.messages.filter((message) => message.author === "team" && questions.has(message.id))
+          .map(message => ({ ...message, closed: openQuestions.has(message.id) ? 0 : 1 })),
       };
       const rows = ownerQuestions(ctx, review).filter((row) => {
         if (!row.question || !needsOwner(ctx, row)) return false;

@@ -1,5 +1,6 @@
 import { z } from "zod";
 import type { D1Database } from "./d1";
+import { questionFence } from "./marketing-conversation";
 import { ownerFenceSql, ownerFenceValues, type MarketingOwnerAuthority } from "./marketing-owner";
 import { readPriorities } from "./marketing-priorities";
 import { reconsideration } from "./marketing-reconsideration";
@@ -107,7 +108,9 @@ export async function currentQuestion(db: D1Database, customer: string, site: st
   if (!q || matches.length !== 1 || !q.requests.length || !q.requests.every(r => review.items.some(i =>
     i.id === r.opportunity && i.revision === r.opportunityRevision && i.dependsOn.includes(q.fact) &&
     i.planRevision === review.planRevision && i.status !== "stale"))) return null;
-  return { review, question: q, ref: questionRef(review, q) };
+  const ledger = questionFence(customer, site, q);
+  if (!await db.prepare(`SELECT 1 WHERE 1=1${ledger.sql}`).bind(...ledger.values).first()) return null;
+  return { review, question: q, ref: questionRef(review, q), ledger };
 }
 export const readySite = "EXISTS (SELECT 1 FROM sites WHERE id=? AND customer_id=? AND status='ready')";
 const lease = 15 * 60_000;
@@ -117,14 +120,12 @@ export async function saveTurn(db: D1Database, customer: string, actor: string, 
   data: Submission, dispatch: (attempt: string) => Promise<boolean>) {
   const { siteId, id, role, question, source, intent, days, body, designation } = data;
   if (role === "marketing" && (!owner || owner.actorId !== actor || designation !== owner.designationId)) return false;
-  if (question) {
-    const checked = await currentQuestion(db, customer, siteId, actor, question.id);
-    if (!checked || checked.ref.text !== question.text || checked.ref.revision !== question.revision) return false;
-  }
+  const checked = question ? await currentQuestion(db, customer, siteId, actor, question.id) : null;
+  if (question && (!checked || checked.ref.text !== question.text || checked.ref.revision !== question.revision)) return false;
   const attempt = crypto.randomUUID();
   const now = Date.now();
-  const fence = owner ? ` AND ${ownerFenceSql()}` : "";
-  const values = owner ? ownerFenceValues(customer, owner) : [];
+  const fence = (owner ? ` AND ${ownerFenceSql()}` : "") + (checked?.ledger.sql ?? "");
+  const values = [...(owner ? ownerFenceValues(customer, owner) : []), ...(checked?.ledger.values ?? [])];
   const fields = [id, customer, siteId, actor, role, designation, owner?.organizationId ?? null, question?.id ?? null,
     question?.text ?? null, intent, source ?? null, days, body, question?.previousTurnId ?? null, question?.followUp ?? null];
   const match = `id=? AND customer_id=? AND site_id=? AND actor=? AND role=? AND designation IS ? AND organization IS ?

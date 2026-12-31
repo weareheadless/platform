@@ -149,6 +149,60 @@ afterEach(() => {
   fixture.sqlite.close();
 });
 
+describe("local question closure while the remote assessment is still open", () => {
+  function record(siteId: string | null, id: string, revision = 3) {
+    fixture.sqlite.prepare(`INSERT INTO marketing_messages
+      (customer_id,id,author,actor_id,site_id,body,question_revision,question_fact_id,question_base_revision,recorded_at)
+      VALUES (?,?,'team','team',?,?,?,'capacity',1,?)`).run(customer, id, siteId, question().text, revision, now);
+  }
+
+  it("rejects replies by business question ID but ignores a sibling or a different revision", async () => {
+    const data = turn({ question: question(), intent: "answer" });
+    record(sibling, "different-site");
+    record(site, "earlier", 2);
+    record(null, "business-text-only");
+    await enqueue(data);
+    record(null, question().text);
+    await expect(admit(data)).resolves.toBe(false);
+  });
+
+  it.each(["insert", "retry"])("checks the exact site question again at %s time", async mode => {
+    const data = turn({ question: question(), intent: "defer" });
+    record(site, "request");
+    fixture.sqlite.prepare(`INSERT INTO marketing_facts
+      (customer_id,site_id,fact_id,revision,question_id,question_revision)
+      VALUES (?,?,'capacity',1,'request',3)`).run(customer, site);
+    if (mode === "retry") await admit(data, vi.fn().mockResolvedValue(false));
+    const racing: D1Database = {
+      prepare: sql => db().prepare(sql),
+      batch: statements => {
+        fixture.sqlite.prepare("UPDATE marketing_facts SET question_id=NULL").run();
+        return db().batch(statements);
+      },
+    };
+    const dispatch = vi.fn().mockResolvedValue(true);
+    await expect(saveTurn(racing, customer, actor, owner, data, dispatch)).resolves.toBe(false);
+    expect(dispatch).not.toHaveBeenCalled();
+    expect(stored(data.id)?.state).toBe(mode === "retry" ? "failed" : undefined);
+  });
+
+  it("withholds a director reply if the ledger closes after the final check", async () => {
+    const data = turn({ question: question(), intent: "answer" });
+    const job = await enqueue(data);
+    const racing: D1Database = {
+      prepare(sql) {
+        if (sql.includes("SET answer=")) record(site, "closed");
+        return db().prepare(sql);
+      },
+      batch: statements => db().batch(statements),
+    };
+    await answerSpecialist(racing, job);
+    expect(complete).toHaveBeenCalledOnce();
+    expect(stored(data.id)).toMatchObject({ state: "failed", answer: null, reconsideration: null });
+    expect(marketingMessages().map(m => m.id)).toEqual([data.id, "closed"]);
+  });
+});
+
 describe("specialist submission", () => {
   it("accepts scoped inputs and rejects malformed or role-incompatible inputs", () => {
     const base = turn();

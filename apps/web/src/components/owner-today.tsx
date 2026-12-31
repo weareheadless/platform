@@ -108,7 +108,7 @@ export async function renderLiveToday({
     readItems(database, { customerId, states: ["ready", "in_progress"], limit: 6 }),
     countItems(database, { customerId }),
     readFailedOwnerNotifications(database, site),
-    readMarketingQuestions(database, customerId).catch(() => null),
+    readMarketingQuestions(database, customerId, site.id).catch(() => null),
     listContentJobs(database, { customerId, limit: RECENT_JOBS, latestRunsFirst: true }).catch(() => null),
     readPriorities(database, viewer, customerId, site.id).catch((): PrioritiesRead => "unavailable"),
     authority,

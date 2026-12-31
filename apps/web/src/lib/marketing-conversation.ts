@@ -42,17 +42,36 @@ export function marketingQuestionHref(customerId: string, siteId: string | null,
   return `${marketingHref(customerId, siteId)}#question-${encodeURIComponent(questionId)}`;
 }
 
-export async function readMarketingQuestions(database: D1Database, customerId: string) {
+const currentFact = `marketing_facts f
+  ON f.customer_id = m.customer_id AND f.site_id = COALESCE(m.site_id, '')
+  AND f.fact_id = m.question_fact_id AND f.question_id = m.id AND f.question_revision = m.question_revision
+  AND f.revision = m.question_base_revision`;
+
+// A remote assessment may still say "open" after the exact local question closed.
+// With no matching ledger message the assessment is still a genuine unsent question.
+export function questionFence(customer: string, site: string, q: {
+  question: string; revision: number; fact: string; baseRevision: number;
+}) {
+  return {
+    sql: ` AND NOT EXISTS (SELECT 1 FROM marketing_messages m LEFT JOIN ${currentFact}
+      WHERE m.customer_id=? AND m.author='team' AND (m.site_id IS NULL OR m.site_id=?)
+        AND m.question_fact_id=? AND m.question_revision=? AND m.question_base_revision=?
+        AND (m.id=? OR (m.site_id=? AND m.body=?)) AND f.question_id IS NULL)`,
+    values: [customer, site, q.fact, q.revision, q.baseRevision, q.question, site, q.question],
+  };
+}
+
+export async function readMarketingQuestions(database: D1Database, customerId: string, includeClosedForSite?: string) {
   return (await database.prepare(`SELECT m.id, m.body, m.site_id, s.name AS site_name,
-      m.question_revision, m.question_fact_id, m.question_base_revision
-    FROM marketing_messages m JOIN marketing_facts f
-      ON f.customer_id = m.customer_id AND f.site_id = COALESCE(m.site_id, '')
-      AND f.fact_id = m.question_fact_id AND f.question_id = m.id AND f.question_revision = m.question_revision
-      AND f.revision = m.question_base_revision
+      m.question_revision, m.question_fact_id, m.question_base_revision, f.question_id IS NULL AS closed
+    FROM marketing_messages m LEFT JOIN ${currentFact}
     LEFT JOIN sites s ON s.customer_id = m.customer_id AND s.id = m.site_id
-    WHERE m.customer_id = ? AND (m.site_id IS NULL OR s.status = 'ready') ORDER BY m.sequence`).bind(customerId)
+    WHERE m.customer_id = ? AND m.author='team' AND m.question_revision IS NOT NULL
+      AND (m.site_id IS NULL OR s.status = 'ready')
+      AND ${includeClosedForSite ? "(m.site_id IS NULL OR m.site_id=?)" : "f.question_id IS NOT NULL"}
+    ORDER BY m.sequence`).bind(customerId, ...(includeClosedForSite ? [includeClosedForSite] : []))
     .all<Pick<MarketingMessage, "id" | "body" | "site_id" | "site_name" |
-      "question_revision" | "question_fact_id" | "question_base_revision">>()).results;
+      "question_revision" | "question_fact_id" | "question_base_revision"> & { closed?: number }>()).results;
 }
 
 export async function readMarketingConversation(database: D1Database, customerId: string, siteId: string | null) {
@@ -99,8 +118,9 @@ export async function postMarketingMessage(database: D1Database, customerId: str
     SELECT ?1, ?2, 'owner', ?3, ?4, ?5, ?6, ?7
     WHERE ${ownerFenceSql({ designation: "?9", customer: "?1", actor: "?3", organization: "?8" })}
       AND (?4 IS NULL OR EXISTS (SELECT 1 FROM sites WHERE customer_id = ?1 AND id = ?4 AND status = 'ready'))
-      AND (?6 IS NULL OR EXISTS (SELECT 1 FROM marketing_messages WHERE customer_id = ?1 AND id = ?6
-        AND site_id IS ?4 AND author = 'team'))
+      AND (?6 IS NULL OR EXISTS (SELECT 1 FROM marketing_messages m LEFT JOIN ${currentFact}
+        WHERE m.customer_id = ?1 AND m.id = ?6 AND m.site_id IS ?4 AND m.author = 'team'
+          AND (m.question_revision IS NULL OR f.question_id IS NOT NULL)))
     ON CONFLICT (customer_id, id) DO NOTHING RETURNING id`)
     .bind(customerId, retryId, owner.actorId, siteId, body, replyTo, new Date().toISOString(), owner.organizationId,
       owner.designationId).first();

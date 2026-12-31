@@ -44,7 +44,7 @@ export default async function MarketingWorkspace({ params, searchParams }: {
   const authority = readMarketingOwner(customerId);
   const [data, questions, owner, responses] = await Promise.all([
     loadMarketingWorkspace(database, viewer, customerId, siteId, view),
-    readMarketingQuestions(database, customerId).catch(() => null),
+    readMarketingQuestions(database, customerId, siteId).catch(() => null),
     authority,
     authority.then(current => readQuestionResponses(database, customerId, siteId, current)).catch(() => null),
   ]);
