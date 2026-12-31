@@ -39,7 +39,8 @@ export async function verifiedPages(db: D1Database, customer: string, site: stri
         AND json_extract(r.delivery_receipt,'$.state')='ok'
         AND json_type(r.delivery_receipt,'$.live')='true'
         AND json_extract(r.delivery_receipt,'$.entryId')=r.external_entry_id
-        AND json_extract(r.delivery_receipt,'$.revision') IS r.external_revision
+         AND length(r.external_entry_id)>0 AND length(r.external_revision)>0
+         AND json_extract(r.delivery_receipt,'$.revision')=r.external_revision
       ORDER BY verified DESC, r.id DESC`).bind(customer).all<Receipt>(),
   ]);
   return runs.results.filter(row => {
@@ -71,9 +72,14 @@ export async function readPageResult(db: D1Database, viewer: MarketingViewer, cu
     params.set("url", latest.url);
     params.set("verified", latest.verified);
     const result = impact.parse(await crawlseoGet(`${base}/page-impact?${params}`));
+    const pacific = new Intl.DateTimeFormat("sv-SE", {
+      timeZone: "America/Los_Angeles", year: "numeric", month: "2-digit", day: "2-digit",
+    });
+    const anchor = Date.parse(pacific.format(new Date(latest.verified)));
     if (result.scope.site !== native.site || result.scope.project !== native.project ||
       result.scope.business !== customerId || latest.url !== result.url || latest.verified !== result.verified ||
-      Date.parse(result.after.start) - Date.parse(result.before.end) !== 2 * 86400000) return fallback();
+      Date.parse(result.before.end) !== anchor - 86400000 || Date.parse(result.after.start) !== anchor + 86400000 ||
+      result.mature !== (pacific.format(new Date()) > result.after.end)) return fallback();
     if (!await readMarketingRefs(db, target) || !await viewer.canAccess(customerId)) return null;
     return { ...summary, result };
   } catch { return fallback(); }

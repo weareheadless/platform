@@ -7,7 +7,7 @@ import { seedCustomer, testDatabase } from "./fixtures/fake-d1";
 const state = vi.hoisted(() => ({ database: null as unknown, rows: [] as unknown[] }));
 
 vi.mock("next/cache", () => ({ revalidatePath: () => undefined }));
-vi.mock("@/lib/auth", () => ({ requireAccess: async () => ({ role: "customer" }) }));
+vi.mock("@/lib/auth", () => ({ requireAccess: async () => ({ role: "customer" }), readCustomerIdentity: async () => null }));
 vi.mock("@/lib/db", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/db")>()),
   db: async () => state.database,

@@ -10,7 +10,7 @@ const state = vi.hoisted(() => ({
 }));
 
 vi.mock("next/cache", () => ({ revalidatePath: () => undefined }));
-vi.mock("@/lib/auth", () => ({ requireAccess: async () => ({ role: "owner" }) }));
+vi.mock("@/lib/auth", () => ({ requireAccess: async () => ({ role: "owner" }), readCustomerIdentity: async () => null }));
 vi.mock("@/lib/db", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/db")>()),
   db: async () => state.database,

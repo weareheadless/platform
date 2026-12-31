@@ -1,7 +1,9 @@
 import { saveBrandscriptAction, saveBusinessProfileAction } from "@/app/c/[customerId]/settings/actions";
 import { Icon } from "@/components/icon";
 import { RecordCta } from "@/components/record-cta";
-import { requireAccess } from "@/lib/auth";
+import { readCustomerIdentity, requireAccess } from "@/lib/auth";
+import { MarketingOwnerSettings } from "@/components/marketing-owner-settings";
+import { clerkMemberships, currentMarketingOwner, mayDesignateMarketingOwner, type OrganizationMember } from "@/lib/marketing-owner";
 import { crawlseoConfigured, readSiteContext, type SiteContext } from "@/lib/crawlseo";
 import { db } from "@/lib/db";
 import { readDraftBrandscript } from "@/lib/owner-context";
@@ -54,8 +56,12 @@ function propertyState(property: GoogleProperty, checked: boolean): { label: str
 const checkedDay = (iso: string): string =>
   Number.isNaN(Date.parse(iso)) ? iso : new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
 
-export default async function SettingsPage({ params }: { params: Promise<{ customerId: string }> }) {
+export default async function SettingsPage({ params, searchParams }: {
+  params: Promise<{ customerId: string }>;
+  searchParams?: Promise<Record<string, string | string[] | undefined>>;
+}) {
   const { customerId } = await params;
+  const marketingOwnerResult = (await searchParams)?.marketingOwner;
   const session = await requireAccess(customerId);
   if (customerId === "all") {
     return (
@@ -119,6 +125,20 @@ export default async function SettingsPage({ params }: { params: Promise<{ custo
         : profile.sync_state === "not-connected" ? "Saved in platform. No CrawlSEO site is connected."
           : "Saved in platform. CrawlSEO sync status is not confirmed.";
 
+  // Who makes marketing decisions: the explicit designation, and whether this viewer, a current
+  // admin of the business's organisation by Clerk's answer now, may change it.
+  const identity = await readCustomerIdentity(customerId);
+  const marketingOwner = await currentMarketingOwner(database, customerId);
+  const designator = identity ? await mayDesignateMarketingOwner(database, customerId, identity) : null;
+  let members: OrganizationMember[] | null = null;
+  if (designator) {
+    try {
+      members = await clerkMemberships.members(designator.organizationId);
+    } catch (error) {
+      console.error("[settings] organisation members", error instanceof Error ? error.message : error);
+    }
+  }
+
   const google = siteRowId ? googleRecord(provisioning.find((step) => step.step === `google:${siteRowId}`)) : null;
   const siteSettingsHref = siteRowId ? `/c/${customerId}/site/${siteRowId}/settings` : null;
   const connections = [
@@ -160,6 +180,14 @@ export default async function SettingsPage({ params }: { params: Promise<{ custo
             </>
           )}
         </section>
+        <MarketingOwnerSettings
+          customerId={customerId}
+          designation={marketingOwner}
+          members={members}
+          canDesignate={Boolean(designator)}
+          isOwner={Boolean(identity && marketingOwner && marketingOwner.userId === identity.userId && marketingOwner.organizationId === identity.orgId)}
+          result={typeof marketingOwnerResult === "string" ? marketingOwnerResult : null}
+        />
       </section>
 
       <section className="block">

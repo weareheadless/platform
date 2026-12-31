@@ -33,11 +33,17 @@ it("matches only approved, live, read-back publications to a unique site", async
     return readPageResult(database, viewer, "a", "s", true);
   };
   expect((await read(result))?.result).toEqual(result);
+  expect((await read({ ...result, mature: false }))?.result).toBeNull();
+  expect((await read({ ...result,
+    before: { ...result.before, start: "2026-09-03", end: "2026-09-30" },
+    after: { ...result.after, start: "2026-10-02", end: "2026-10-29" },
+  }))?.result).toBeNull();
   expect((await read({ ...result, scope: { ...scope, site: "other" } }))?.result).toBeNull();
   expect((await read({ ...result, after: { ...result.after, clicks: 0 } }))?.result).toBeNull();
   viewer.canAccess.mockResolvedValueOnce(true).mockResolvedValueOnce(false);
   expect(await read(result)).toBeNull();
   for (const change of ["approval_hash='other'", "outcome='delivery_unknown'", "external_revision='3'",
+    "external_revision=NULL, delivery_receipt=json_remove(delivery_receipt,'$.revision')",
     "definition_json=json_set(definition_json,'$.delivery','draft')",
     "delivery_receipt=json_set(delivery_receipt,'$.live',0)"]) {
     sqlite.exec(`SAVEPOINT fixture; UPDATE content_job_runs SET ${change}`);

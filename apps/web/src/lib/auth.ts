@@ -3,6 +3,8 @@ import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 
 import { customerForOrganization, userProfile } from "./accounts";
+import { db } from "./db";
+import { marketingOwnerAuthority, type MarketingOwnerAuthority, type RequestIdentity } from "./marketing-owner";
 import { requireSetting, setting } from "./env";
 import { nextPathFor, REQUEST_PATH_HEADER, safeReturnPath } from "./return-path";
 import { SESSION_COOKIE, canSee as canSeeCustomer, verifySessionValue, type Session } from "./session";
@@ -132,13 +134,38 @@ export async function readSession(): Promise<Session | null> {
   return (await readViewer()).session;
 }
 
-/** Marketing owner commands require the active organization's explicit decision role. */
-export async function readMarketingOwner(customerId: string) {
+/**
+ * The signed-in customer's Clerk identity for this business, or null for an operator, a viewer of
+ * another business, or a request whose Clerk read disagrees with the session it resolved.
+ */
+async function customerIdentity(customerId: string): Promise<RequestIdentity | null> {
   const viewer = await readViewer();
   if (viewer.session?.role !== "customer" || viewer.session.customerId !== customerId || !viewer.userId || !viewer.orgId) return null;
-  const { orgRole, orgId, userId } = await auth();
-  if (orgRole !== "org:admin" || orgId !== viewer.orgId || userId !== viewer.userId) return null;
-  return { actorId: viewer.userId, organizationId: viewer.orgId };
+  const { orgId, userId } = await auth();
+  if (orgId !== viewer.orgId || userId !== viewer.userId) return null;
+  return { userId: viewer.userId, orgId: viewer.orgId };
+}
+
+/**
+ * Marketing owner commands require the business's explicit, current designation (see
+ * lib/marketing-owner.ts), checked against Clerk membership now. The organisation's admin role
+ * alone is not authority; without a designation Marketing is read-only.
+ */
+export async function readMarketingOwner(customerId: string): Promise<MarketingOwnerAuthority | null> {
+  const identity = await customerIdentity(customerId);
+  if (!identity) return null;
+  // An unreadable grant (D1 error, migration not yet applied) is no authority: Marketing stays readable.
+  const authority = await marketingOwnerAuthority(await db(), customerId, identity).catch((error: unknown) => {
+    console.error("[auth] marketing owner", error instanceof Error ? error.message : error);
+    return null;
+  });
+  // The exact grant travels with every command, and each write is fenced on it in D1.
+  return authority;
+}
+
+/** The signed-in customer's identity for this business, for actions that check their own rule. */
+export async function readCustomerIdentity(customerId: string): Promise<RequestIdentity | null> {
+  return customerIdentity(customerId);
 }
 
 /**
