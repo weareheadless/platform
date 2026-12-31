@@ -18,7 +18,7 @@ import { CustomerKey, LaneId } from "./ingest";
  * - failed:      it was attempted and did not happen; `reason` is the source's own words
  * - unsent:      a draft whose week has passed without anyone sending it
  */
-export const ItemState = z.enum(["published", "ready", "approved", "in_progress", "needs_you", "failed", "unsent"]);
+export const ItemState = z.enum(["published", "ready", "approved", "in_progress", "needs_you", "failed", "unsent", "expired"]);
 export type ItemState = z.infer<typeof ItemState>;
 
 export const ItemKind = z.enum(["social_post", "article", "newsletter", "page_change"]);

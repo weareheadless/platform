@@ -55,6 +55,7 @@ describe("editorial content", () => {
     expect(editorialState("ready", "article")).toBe("ready");
     expect(editorialState("awaiting_approval", "article")).toBe("needs_you");
     expect(editorialState("cancelled", "social")).toBeNull();
+    expect(editorialState("expired", "social")).toBe("expired");
   });
 
   it("a held post says why, in the gate's words", () => {
