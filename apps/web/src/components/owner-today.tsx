@@ -128,7 +128,7 @@ export async function renderLiveToday({
       // show a fraction of the clicks as the four-week figure.
       const span = { start: iso(start), end: iso(end) };
       const history = analytics.ga4.history;
-      const days = history?.daily.filter(d => d.date.slice(0, 10) >= span.start && d.date.slice(0, 10) <= span.end);
+      const days = history?.daily?.filter(d => d.date.slice(0, 10) >= span.start && d.date.slice(0, 10) <= span.end);
       if (analytics.gsc.status === "available" && analytics.gsc.totals &&
           recordedDays(span, [analytics.gsc.coverage]).recorded === 28 &&
           recordedDays(span, [history?.coverage]).recorded === 28 && days?.length === 28 &&
