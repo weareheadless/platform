@@ -31,7 +31,7 @@ it("keeps the pending pair in Marketing behind 60 newer expired items", async ()
       state: "expired" });
   }
   sqlite.prepare("UPDATE items SET happened_at = ? WHERE state = 'expired'").run(UPDATED_B);
-  const data = await loadMarketingWorkspace(database, { actorId: "viewer", canAccess: async () => false }, CUSTOMER, SITE, "delivery");
+  const data = await loadMarketingWorkspace(database, { actorId: "viewer", canAccess: async () => false, canDecide: async () => false }, CUSTOMER, SITE, "delivery");
   expect(data.newsletters).toHaveLength(1);
   expect(data.newsletters![0]!.options).toHaveLength(2);
 });
