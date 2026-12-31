@@ -5,7 +5,8 @@
 import { z } from "zod";
 import type { D1Database } from "./d1";
 import { planGrantTime, unchangedPlanGrant, validDecisionTime } from "./marketing-plan-authority";
-import { acceptedHistory, acceptedRevision, canonicalStory, currentProfile, eligibleProfile } from "./marketing-story-primitives";
+import { acceptedHistory, acceptedRevision } from "./marketing-review-facts";
+import { canonicalStory, currentProfile, eligibleProfile } from "./marketing-story-primitives";
 import {
   marketingOwnerAuthority, ownerFenceSql, type MarketingOwnerFence, type MembershipLookup, type RequestIdentity,
 } from "./marketing-owner";
