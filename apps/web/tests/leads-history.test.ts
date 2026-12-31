@@ -307,7 +307,7 @@ describe("the leads page's older view", () => {
     expect(html).toContain(`?${new URLSearchParams({ cursor: SECOND }).toString()}`);
     expect(html).toContain("Show recent messages");
     expect(html).toContain('href="/c/cust-a/site/site-a/leads"');
-    expect((html.match(/leads-item/g) ?? []).length).toBe(2);
+    expect((html.match(/data-lead=/g) ?? []).length).toBe(2);
   });
 
   it("keeps the page's own cursor for a retry when the site cannot answer", async () => {

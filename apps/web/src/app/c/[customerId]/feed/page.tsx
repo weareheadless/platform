@@ -1,23 +1,31 @@
 import Link from "next/link";
-import { notFound, redirect } from "next/navigation";
+import { notFound } from "next/navigation";
 
 import { Icon } from "@/components/icon";
 import { CustomerDirectory } from "@/components/customer-directory";
+import { renderLiveToday } from "@/components/owner-today";
 import { YourSite } from "@/components/your-site";
 import { requireAccess } from "@/lib/auth";
 import { db } from "@/lib/db";
-import { readDesigns, readSite } from "@/lib/sites";
+import { readDesigns, readSite, readSiteForCustomer } from "@/lib/sites";
 import { readAttention, readCustomers } from "@/lib/views";
 
 /**
- * The account's feed. A customer's real feed lives on their site; this resolves the newest
- * site and sends them there, or offers to make the first one. For the operator it is the
+ * The account's Today. It shows the site named by `?siteId=` when that site is this account's,
+ * otherwise the newest one, or offers to make the first site. For the operator it is the
  * "what is on fire" feed — the runs that failed or stalled, live output that isn't live,
  * unmapped work — which no owner screen shows.
  */
-export default async function FeedPage({ params }: { params: Promise<{ customerId: string }> }) {
+export default async function FeedPage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ customerId: string }>;
+  searchParams: Promise<Record<string, string | undefined>>;
+}) {
   const { customerId } = await params;
-  await requireAccess(customerId);
+  const session = await requireAccess(customerId);
+  const query = await searchParams;
   const database = await db();
 
   if (customerId === "all") {
@@ -60,10 +68,12 @@ export default async function FeedPage({ params }: { params: Promise<{ customerI
     );
   }
 
-  const site = await readSite(database, customerId);
-  if (site) redirect(`/c/${customerId}/site/${site.id}`);
+  // A site id from another account is not an error to show: it is ignored, like a missing one.
+  const named = query.siteId ? await readSiteForCustomer(database, customerId, query.siteId) : null;
+  const site = named ?? (await readSite(database, customerId));
+  if (site?.status === "ready") return renderLiveToday({ database, session, customerId, site, query });
 
   const customer = await database.prepare("SELECT name FROM customers WHERE id = ?1").bind(customerId).first<{ name: string }>();
   if (!customer) notFound();
-  return <YourSite customerId={customerId} customerName={customer.name} site={null} designs={await readDesigns().catch(() => ({}))} />;
+  return <YourSite customerId={customerId} customerName={customer.name} site={site} designs={await readDesigns().catch(() => ({}))} />;
 }
