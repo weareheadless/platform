@@ -8,6 +8,7 @@ import {
   marketingOwnerAuthority, ownerFenceSql, type MarketingOwnerFence, type MembershipLookup, type RequestIdentity,
 } from "./marketing-owner";
 import { marketingId, marketingRevision, readScopedMarketingStrategy, type MarketingPeer, type MarketingRefs, type MarketingViewer } from "./marketing-strategy";
+import { compareReviewTimes } from "./marketing-time";
 
 if (typeof window !== "undefined") throw new Error("marketing-plan-decision is server-only");
 
@@ -75,7 +76,38 @@ const frozenDecision = z.object({
 }).strict();
 
 type Receipt = { id: string; planRevision: number; createdAt: string };
-type StoredDecision = Receipt & { commandJson: string; actorId: string; siteId: string; project: string; site: string };
+export type StoredMarketingPlanDecision = Receipt & {
+  commandJson: string; actorId: string; customerId: string; siteId: string; retryId: string; project: string; site: string;
+};
+
+/** Both ledger timestamps are UTC instants, including any sub-millisecond precision. */
+export function validDecisionTime(value: unknown, earliest?: string): value is string {
+  return typeof value === "string" && z.string().datetime().safeParse(value).success
+    && compareReviewTimes(value, new Date().toISOString()) <= 0
+    && (earliest === undefined || compareReviewTimes(value, earliest) >= 0);
+}
+
+/** Unwrap only a well-formed decision that agrees with its persisted identity and revision. */
+export function parseStoredMarketingPlanDecision(row: StoredMarketingPlanDecision) {
+  let raw: unknown;
+  try { raw = JSON.parse(row.commandJson); } catch { return null; }
+  const saved = frozenDecision.safeParse(raw);
+  if (!saved.success) return null;
+  const { command, owner, nextPlanRevision, objective } = saved.data;
+  if (!marketingId.safeParse(row.id).success || !validDecisionTime(row.createdAt)
+    || nextPlanRevision !== row.planRevision || command.planRevision + 1 !== row.planRevision
+    || command.customerId !== row.customerId || command.scope.business !== row.customerId
+    || command.siteId !== row.siteId || command.retryId !== row.retryId || owner.actorId !== row.actorId
+    || command.designationId !== owner.designationId
+    || command.scope.project !== row.project || command.scope.site !== row.site
+    || command.expectedObjective !== objective || command.measure !== command.item.expectedContent.measure) return null;
+  return saved.data;
+}
+
+export const marketingPlanDecisionColumns = `id, plan_revision AS planRevision, created_at AS createdAt,
+  command_json AS commandJson, actor_id AS actorId, customer_id AS customerId, site_id AS siteId,
+  retry_id AS retryId, native_project AS project, native_site AS site`;
+
 export type MarketingPlanDecisionResult =
   | { state: "recorded" | "replay"; receipt: Receipt }
   | { state: "refused" | "stale" | "conflict" | "unavailable"; reason: string };
@@ -131,20 +163,14 @@ export async function recordMarketingPlanDecision(
   };
   // The same local owner and site fence applies to historical receipts, without live peer authority.
   const readExisting = (owner: MarketingOwnerFence) => database.prepare(
-    `SELECT id, plan_revision AS planRevision, created_at AS createdAt,
-       command_json AS commandJson, actor_id AS actorId, site_id AS siteId, native_project AS project, native_site AS site
+    `SELECT ${marketingPlanDecisionColumns}
      FROM marketing_decisions WHERE customer_id = ?2 AND retry_id = ?1 AND ${READY_SITE} AND ${OWNER}`,
-  ).bind(retryId, customerId, siteId, owner.actorId, owner.designationId, owner.organizationId).first<StoredDecision>();
-  const replay = (row: StoredDecision, owner: MarketingOwnerFence): MarketingPlanDecisionResult => {
-    const saved = frozenDecision.safeParse(JSON.parse(row.commandJson));
-    if (!saved.success || saved.data.nextPlanRevision !== row.planRevision || saved.data.command.planRevision + 1 !== row.planRevision
-      || saved.data.command.scope.project !== row.project || saved.data.command.scope.site !== row.site
-      || saved.data.command.expectedObjective !== saved.data.objective
-      || saved.data.command.measure !== saved.data.command.item.expectedContent.measure) {
-      return { state: "unavailable", reason: "invalid_stored_decision" };
-    }
-    if (row.actorId !== owner.actorId || row.siteId !== siteId || !sameOwner(saved.data.owner, owner)
-      || JSON.stringify(saved.data.command) !== commandJson) return { state: "conflict", reason: "retry_reused" };
+  ).bind(retryId, customerId, siteId, owner.actorId, owner.designationId, owner.organizationId).first<StoredMarketingPlanDecision>();
+  const replay = (row: StoredMarketingPlanDecision, owner: MarketingOwnerFence): MarketingPlanDecisionResult => {
+    const saved = parseStoredMarketingPlanDecision(row);
+    if (!saved) return { state: "unavailable", reason: "invalid_stored_decision" };
+    if (row.actorId !== owner.actorId || row.siteId !== siteId || !sameOwner(saved.owner, owner)
+      || JSON.stringify(saved.command) !== commandJson) return { state: "conflict", reason: "retry_reused" };
     return { state: "replay", receipt: { id: row.id, planRevision: row.planRevision, createdAt: row.createdAt } };
   };
 
