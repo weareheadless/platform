@@ -209,6 +209,9 @@ export function SpecialistPanel({ customerId, requested, days, topic, open, setO
           placeholder={share ? "What should Marketing consider?" : `Ask ${specialist.name}…`}
           disabled={sending || (!!question && working)} onChange={e => setDraft(e.target.value)} />
         {draft.length > 4000 && <span role="alert">Shorten to 4,000 characters to send.</span>}
+        {question && intent === "defer" && <span className="muted small">
+          If still open, this question returns on Today and Marketing after 24 hours. You can answer sooner.
+        </span>}
         {role === "marketing" && <span className="muted small">Saved in the business conversation. No changes approved.</span>}
         <button type="submit" disabled={!canSend || !draft.trim() || draft.length > 4000}>
           {sending ? "Saving…" : share ? "Share and send to Marketing" : intent === "defer" ? "Record deferral" : "Send"}</button>

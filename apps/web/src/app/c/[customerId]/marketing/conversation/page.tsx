@@ -44,7 +44,7 @@ export default async function MarketingConversationPage({ params, searchParams }
   const [thread, review, responses] = await Promise.all([
     readMarketingConversation(database, customerId, siteId).catch(() => null),
     owner && siteId ? assessment(database, customerId, siteId, owner.actorId).catch(() => null) : null,
-    owner && siteId ? readQuestionResponses(database, customerId, siteId).catch(() => null) : null,
+    owner && siteId ? readQuestionResponses(database, customerId, siteId, owner).catch(() => null) : null,
   ]);
   const ready = new Set(sites.results.map((site) => site.id));
   const openQuestions = new Set(thread?.questions.map((question) => question.id));
@@ -66,10 +66,15 @@ export default async function MarketingConversationPage({ params, searchParams }
         base: `/c/${encodeURIComponent(customerId)}`,
         returnScope: `?marketingSite=${encodeURIComponent(siteId)}`,
         // Even a closed team question has already reached the ledger.
-        questions: thread.messages.filter((message) => message.author === "team" && questions.has(message.id)),
+        questions: thread.messages.filter((message) => message.author === "team" && questions.has(message.id))
+          .map(message => ({ ...message, closed: openQuestions.has(message.id) ? 0 : 1 })),
       };
-      const rows = ownerQuestions(ctx, review).filter((row) => row.question && needsOwner(ctx, row) &&
-        (!row.sent || (openQuestions.has(row.sent.id) && responses[row.question.id]?.followUp)));
+      const rows = ownerQuestions(ctx, review).filter((row) => {
+        if (!row.question || !needsOwner(ctx, row)) return false;
+        if (!row.sent) return true;
+        const response = responses[row.question.id];
+        return openQuestions.has(row.sent.id) && (response?.followUp || response?.reminder?.due);
+      });
       directorQuestions = <MarketingConversationEntry ctx={ctx} rows={rows} />;
     }
   }

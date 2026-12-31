@@ -41,6 +41,12 @@ const ref = questionRef(review, review.questions[0]!);
 const followUp = "How many Saturday appointments could you take each week?";
 const followUpText = `</strong> ${followUp}</p>`;
 const answered = { intent: "answer", state: "answered", followUp, latestTurnId: "655fa226-38a3-4cc7-b918-a8f0528b1988" } as const;
+const returnAt = "2027-01-03T09:10:11.123Z";
+const deferred = {
+  intent: "defer", state: "answered", latestTurnId: answered.latestTurnId,
+  reminder: { due: true, at: returnAt, deferredFollowUp: followUp },
+} as const;
+const reminderCopy = "This deferred question is ready to review again.";
 const renderDetail = (context: MarketingContext, itemId = "saturdays", currentReview = review) =>
   renderToStaticMarkup(<ProposalCase ctx={context} review={currentReview} itemId={itemId} />);
 
@@ -204,6 +210,103 @@ describe("Marketing and Today research requests", () => {
       expect(html).toContain("Next: the designated marketing owner");
       expect(html).not.toMatch(/Open the conversation to follow up|Return to question/);
     }
+  });
+
+  it("shows the exact UTC return time and lets the owner return early without counting it", () => {
+    const context = { ...ctx, responses: { [ref.id]: { ...deferred, reminder: { ...deferred.reminder, due: false } } } };
+    for (const html of [...renderBoth(context), renderDetail(context)]) {
+      expect(html).toContain("Deferral recorded");
+      expect(html).toContain(`<time dateTime="${returnAt}">2027-01-03 09:10:11.123 UTC</time>`);
+      expect(html).toContain("revisit it early");
+      expect(html).toContain("Return to question");
+      expect(html).toContain(`data-previous-turn="${deferred.latestTurnId}"`);
+      expect(html).toContain(`Previously deferred follow-up:${followUpText}`);
+      expect(html).not.toMatch(/data-intent|data-follow-up|Next: you/);
+      expect(html).not.toContain(reminderCopy);
+    }
+    expect(ownerQuestions(context, review).filter((row) => needsOwner(context, row))).toHaveLength(0);
+  });
+
+  it.each(["answered", "failed"] as const)("reopens a due deferral after a %s reply without reviving the old follow-up", (state) => {
+    const context = { ...ctx, responses: { [ref.id]: { ...deferred, state } } };
+    for (const html of [...renderBoth(context), renderDetail(context)]) {
+      expect(html).toContain(reminderCopy);
+      expect(html).toContain(`Previously deferred follow-up:${followUpText}`);
+      expect(html).not.toMatch(/data-follow-up|Marketing Director’s follow-up/);
+      for (const [intent, label] of [["answer", "Answer"], ["discuss", "Discuss"], ["defer", "Defer"]]) {
+        expect(html).toContain(`data-previous-turn="${deferred.latestTurnId}" data-question="${ref.text}" data-topic="${ref.id.replaceAll('"', "&quot;")}" data-site="website-a" data-role="marketing" data-intent="${intent}" data-revision="0">${label}`);
+      }
+      if (state === "failed") expect(html).toContain("No reply was received. Open the conversation to follow up.");
+    }
+    expect(ownerQuestions(context, review).filter((row) => needsOwner(context, row)).map((row) => row.id)).toEqual([ref.id]);
+  });
+
+  it("counts a due deferral with no known time once even when the assessment question was sent", () => {
+    const sent = { id: "sent", body: question.question, site_id: ctx.siteId, site_name: "Studio",
+      question_revision: question.revision, question_fact_id: question.fact, question_base_revision: question.baseRevision };
+    const context = { ...ctx, questions: [sent], responses: { [ref.id]: { ...deferred, reminder: { due: true, at: null } } } };
+    for (const html of [...renderBoth(context), renderDetail(context)]) {
+      expect(html.split('<article class="mk-question">')).toHaveLength(2);
+      expect(html).toContain("#question-sent");
+      expect(html).toContain(reminderCopy);
+      expect(html).not.toMatch(/Return to this question at|Previously deferred follow-up/);
+      for (const intent of ["answer", "discuss", "defer"]) {
+        expect(html.split(`data-intent="${intent}"`)).toHaveLength(2);
+      }
+    }
+    expect(ownerQuestions(context, review).filter((row) => needsOwner(context, row)).map((row) => row.id)).toEqual(["sent"]);
+  });
+
+  it("suppresses reminder UI for non-owners, queued/working turns, unavailable reads and unreviewed or stale requests", () => {
+    const context = { ...ctx, responses: { [ref.id]: deferred } };
+    for (const blocked of [
+      { ...context, owner: false }, { ...context, questions: null }, { ...context, responses: null },
+      ...(["queued", "working"] as const).map((state) => ({ ...ctx, responses: { [ref.id]: { ...deferred, state } } })),
+    ]) {
+      for (const html of [...renderBoth(blocked), renderDetail(blocked)]) {
+        expect(html).not.toMatch(/data-intent|Previously deferred follow-up|Deferral recorded/);
+        expect(html).not.toContain(reminderCopy);
+      }
+      expect(ownerQuestions(blocked, review).filter((row) => needsOwner(blocked, row))).toHaveLength(0);
+    }
+    const stale = priorities.parse({
+      ...review,
+      questions: [{ ...question, requests: [...question.requests, { opportunity: "replaced", opportunityRevision: 1 }] }],
+    });
+    for (const blocked of [stale, priorities.parse({ ...review, status: "pending" })]) {
+      const html = renderDetail(context, "saturdays", blocked);
+      expect(html).not.toMatch(/data-intent|Previously deferred follow-up|Return to question/);
+      expect(html).not.toContain(reminderCopy);
+      expect(ownerQuestions(context, blocked).filter((row) => needsOwner(context, row))).toHaveLength(0);
+    }
+    const changed = priorities.parse({ ...review, questions: [{ ...question, revision: question.revision + 1 }] });
+    const html = renderDetail(context, "saturdays", changed);
+    expect(html).toContain('data-intent="answer"');
+    expect(html).not.toContain(reminderCopy);
+    expect(html).not.toMatch(/data-previous-turn|Previously deferred follow-up/);
+  });
+
+  it("keeps an active follow-up actionable without showing a reminder", () => {
+    const activeFollowUp = "Would Sunday work instead?";
+    const context = { ...ctx, responses: { [ref.id]: { ...deferred, followUp: activeFollowUp } } };
+    for (const html of [...renderBoth(context), renderDetail(context)]) {
+      expect(html).toContain(`data-follow-up="${activeFollowUp}"`);
+      expect(html).toContain('data-intent="answer"');
+      expect(html).not.toContain(reminderCopy);
+      expect(html).not.toContain(followUp);
+    }
+    expect(ownerQuestions(context, review).filter((row) => needsOwner(context, row))).toHaveLength(1);
+  });
+
+  it("leaves an earlier deferral without reminder metadata unchanged", () => {
+    const context = { ...ctx, responses: { [ref.id]: { intent: "defer", state: "answered" } } } as const;
+    for (const html of [...renderBoth(context), renderDetail(context)]) {
+      expect(html).toContain("You’ll check");
+      expect(html).toContain("Return to question");
+      expect(html).not.toContain(reminderCopy);
+      expect(html).not.toContain("data-intent");
+    }
+    expect(ownerQuestions(context, review).filter((row) => needsOwner(context, row))).toHaveLength(0);
   });
 
   it("keeps sent and assessment questions distinct without counting one twice or leaking another site", () => {

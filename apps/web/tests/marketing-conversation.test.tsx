@@ -321,6 +321,33 @@ describe("signed-in business marketing conversation", () => {
     expect(messages.all()).toEqual(before);
   });
 
+  it("shows a due reminder for an open team question only until its original record closes", async () => {
+    const { review } = mockAssessment(questionId);
+    const { initial } = question;
+    review.questions[0]!.fact = initial.fact.id;
+    review.questions[0]!.revision = initial.question.revision;
+    review.questions[0]!.baseRevision = initial.question.baseRevision;
+    review.items[0]!.dependsOn = [initial.fact.id];
+    recordedQuestion();
+    insertDiscussion(review);
+    fixture.sqlite.prepare("UPDATE specialist_turns SET intent='defer', state='failed' WHERE id='clarify'").run();
+    vi.spyOn(Date, "now").mockReturnValue(Date.parse(question.events.E1.at) + 86_400_000);
+    const page = await conversation();
+    expect(proactive(page)).toContain("ready to review again");
+    expect(page.split('>Answer</button>')).toHaveLength(2);
+    fixture.sqlite.prepare("UPDATE marketing_facts SET question_id=NULL, question_revision=NULL WHERE customer_id=?").run(business);
+    const closed = await conversation();
+    expect(closed).toContain("Question closed");
+    expect(proactive(closed)).toBe("");
+    await redirected(sendMarketingMessage(business, site, "stale-reply", reply, form({ body: statement })), "refused");
+    expect(fixture.sqlite.prepare("SELECT id FROM marketing_messages WHERE id='stale-reply'").get()).toBeUndefined();
+    for (const page of [
+      renderToStaticMarkup(await Today({ params: Promise.resolve({ customerId: business, siteId: site }), searchParams: Promise.resolve({}) })),
+      renderToStaticMarkup(await MarketingOverview(pageProps(site))),
+      renderToStaticMarkup(await MarketingOverview(pageProps(site, business, { view: "opportunities", item: "workshop" }))),
+    ]) expect(page).not.toMatch(/ready to review again|>Answer<\/button>|1 thing needs you|question that hasn’t reached/);
+  });
+
   it.each(["answered", "failed"] as const)("offers the unsent original again when a pure discussion is %s, without writes", async (state) => {
     const { review, text } = mockAssessment();
     insertDiscussion(review);
@@ -343,7 +370,8 @@ describe("signed-in business marketing conversation", () => {
     expect(changes.get()).toEqual(before);
   });
 
-  it("keeps a deferral and an answered question out of the proactive section unless the latest reply asks a follow-up", async () => {
+  it("keeps a recent deferral and an answered question out of the proactive section unless the latest reply asks a follow-up", async () => {
+    vi.spyOn(Date, "now").mockReturnValue(Date.parse(question.events.E1.at));
     const { review, text } = mockAssessment();
     const ref = questionRef(review, review.questions[0]!);
     const insert = fixture.sqlite.prepare(`INSERT INTO specialist_turns
@@ -381,6 +409,43 @@ describe("signed-in business marketing conversation", () => {
     expect(proactive(settled)).toBe("");
     expect(settled).toContain(`Reply to follow-up: ${followUp}`);
     expect(settled).toContain(followUp); // The previous reply is still in the chronological ledger.
+  });
+
+  it("returns the same deferred question on Today, Marketing and the conversation after 24 hours without writing", async () => {
+    const { review, text } = mockAssessment();
+    const ref = questionRef(review, review.questions[0]!);
+    const at = "2026-12-31T12:30:00.000Z";
+    const due = Date.parse(at) + 86_400_000;
+    const clock = vi.spyOn(Date, "now").mockReturnValue(due - 1);
+    fixture.sqlite.prepare(`INSERT INTO specialist_turns
+      (id,customer_id,site_id,actor,role,designation,organization,topic,question,intent,days,body,created,state,attempt,expires)
+      VALUES ('later',?,?,?,'marketing','grant-business',?,?,?,'defer',28,'I need to check.',?,'failed','attempt',0)`)
+      .run(business, site, owner, org, ref.id, text, at);
+    const changes = fixture.sqlite.prepare("SELECT total_changes() AS total");
+    const before = changes.get();
+    const pages = async () => [
+      renderToStaticMarkup(await Today({ params: Promise.resolve({ customerId: business, siteId: site }), searchParams: Promise.resolve({}) })),
+      renderToStaticMarkup(await MarketingOverview(pageProps(site))),
+      proactive(await conversation()),
+    ];
+    const early = await pages();
+    expect(early[2]).toBe("");
+    for (const page of early.slice(0, 2)) {
+      expect(page).toContain("2027-01-01 12:30:00 UTC");
+      expect(page).toContain("Return to question");
+      expect(page).not.toMatch(/>Answer<\/button>|1 thing needs you/);
+    }
+    clock.mockReturnValue(due);
+    const ready = await pages();
+    expect(ready[0]).toContain("1 thing needs you");
+    for (const page of ready) {
+      expect(page).toContain(text);
+      expect(page).toContain("ready to review again");
+      for (const action of ["Answer", "Discuss", "Defer"]) expect(page.split(`>${action}</button>`)).toHaveLength(2);
+    }
+    signIn("reader", org, "org:member");
+    for (const page of await pages()) expect(page).not.toMatch(/ready to review again|>Answer<\/button>|1 thing needs you/);
+    expect(changes.get()).toEqual(before);
   });
 
   it("reads the same assessment question, discussion and recorded answer on Marketing and Today", async () => {

@@ -101,17 +101,18 @@ export async function renderLiveToday({
     canDecide: async () => false,
   };
 
+  const authority = readMarketingOwner(customerId);
   const [loaded, publishedItems, comingItems, tallies, failedNotifications, marketingQuestions, jobs, review, owner, responses] = await Promise.all([
     loadFeed(database, customerId, site, { briefs: filter === "numbers" ? MAX_BRIEFS : TODAY_BRIEFS }),
     readItems(database, { customerId, states: ["published"], limit: 8 }),
     readItems(database, { customerId, states: ["ready", "in_progress"], limit: 6 }),
     countItems(database, { customerId }),
     readFailedOwnerNotifications(database, site),
-    readMarketingQuestions(database, customerId).catch(() => null),
+    readMarketingQuestions(database, customerId, site.id).catch(() => null),
     listContentJobs(database, { customerId, limit: RECENT_JOBS, latestRunsFirst: true }).catch(() => null),
     readPriorities(database, viewer, customerId, site.id).catch((): PrioritiesRead => "unavailable"),
-    readMarketingOwner(customerId),
-    readQuestionResponses(database, customerId, site.id).catch(() => null),
+    authority,
+    authority.then(current => readQuestionResponses(database, customerId, site.id, current)).catch(() => null),
   ]);
   const counts = feedCounts(loaded.entries);
   const { pinned, stream } = viewFeed(loaded.entries, filter);

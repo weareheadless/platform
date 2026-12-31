@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { SpecialistButton } from "@/components/specialist-button";
 import { marketingQuestionHref } from "@/lib/marketing-conversation";
-import { currentItems, itemQuestions, itemTitle, type Review, type ReviewItem } from "@/lib/marketing-projection";
+import { currentItems, itemQuestions, itemTitle, sameQuestion, type Review, type ReviewItem } from "@/lib/marketing-projection";
 import { questionRef } from "@/lib/specialist";
 import { viewHref, type MarketingContext } from "./marketing/MarketingParts";
 import "./marketing/marketing.css";
@@ -25,14 +25,14 @@ type OwnerQuestion = {
 
 /** Only join questions to the exact item revisions that explicitly depend on them. */
 export function ownerQuestions(ctx: MarketingContext, review: Review | null) {
-  const sent = ctx.questions?.filter((message) => message.site_id === null || message.site_id === ctx.siteId) ?? [];
+  const sent = ctx.questions?.filter((message) => !message.closed && (message.site_id === null || message.site_id === ctx.siteId)) ?? [];
   const rows = new Map<string, OwnerQuestion>(sent.map((message) => [message.id, {
     id: message.id, text: message.body, sent: message, requests: [],
   }]));
   if (!review) return [...rows.values()];
 
   const items = currentItems(review);
-  const questionsByItem = items.map((item) => itemQuestions(review, item, [], ctx.siteId).open);
+  const questionsByItem = items.map((item) => itemQuestions(review, item, ctx.questions, ctx.siteId).open);
   for (const q of review.questions) {
     const requests = items.flatMap((item, index) => {
       if (!questionsByItem[index]?.includes(q)) return [];
@@ -40,9 +40,7 @@ export function ownerQuestions(ctx: MarketingContext, review: Review | null) {
       return [{ item, title: itemTitle(item, index), reason: request?.reason }];
     });
     if (!requests.length) continue;
-    const delivered = sent.find((message) => q.revision === message.question_revision &&
-      q.fact === message.question_fact_id && q.baseRevision === message.question_base_revision &&
-      (q.question === message.id || (message.site_id === ctx.siteId && q.question === message.body)));
+    const delivered = sent.find((message) => sameQuestion(q, message, ctx.siteId));
     // Earlier review records use `question` as a message ID, not owner-facing wording.
     const assessment = requests.some(({ item }) => item.cycle?.startsWith("assessment:"));
     const question = assessment ? questionRef(review, q) : undefined;
@@ -79,10 +77,17 @@ function canActOnQuestion(response: ReturnType<typeof responseFor>) {
   return !response || Boolean(followUpFor(response)) || (response.intent === "discuss" && replySettled(response));
 }
 
+function reminderFor(ctx: MarketingContext, row: OwnerQuestion, response: ReturnType<typeof responseFor>) {
+  return ctx.owner && row.actionable && response?.intent === "defer" && replySettled(response) && !response.followUp
+    ? response.reminder : undefined;
+}
+
 export function needsOwner(ctx: MarketingContext, row: OwnerQuestion): boolean {
   const response = responseFor(ctx, row);
   if (!ctx.owner) return false;
-  return row.question ? Boolean(row.actionable && canActOnQuestion(response)) : Boolean(row.sent);
+  return row.question
+    ? Boolean(row.actionable && (canActOnQuestion(response) || reminderFor(ctx, row, response)?.due))
+    : Boolean(row.sent);
 }
 
 export function MarketingQuestion({ ctx, row, detail }: {
@@ -92,16 +97,17 @@ export function MarketingQuestion({ ctx, row, detail }: {
   const response = responseFor(ctx, row);
   const followUp = followUpFor(response);
   const waiting = response && !replySettled(response);
+  const reminder = reminderFor(ctx, row, response);
   const actionQuestion = question && { ...question, previousTurnId: response?.latestTurnId, followUp: response?.followUp };
   const advice = detail && response?.reconsideration?.find((entry) =>
     entry.opportunity === detail.id && entry.revision === detail.revision);
   const unavailable = ctx.responses === null ? "Couldn’t check for an earlier response. Reopen this workspace before replying."
     : ctx.questions === null ? "Couldn’t check whether this question reached your conversation" : null;
   const nextOwner = ctx.owner ? "you" : "the designated marketing owner";
-  const offerActions = row.actionable && canActOnQuestion(response);
+  const offerActions = needsOwner(ctx, row);
   const canReplyToSent = ctx.owner && !response && (!question || row.actionable);
   const recorded = {
-    answer: "Answer recorded", defer: "You’ll check",
+    answer: "Answer recorded", defer: reminder ? "Deferral recorded" : "You’ll check",
     discuss: waiting ? "In discussion" : followUp ? "Discussion recorded" : "Original question unanswered",
   };
   const recordDetail = { answer: "Review conversation", defer: "Return to question", discuss: "Review conversation" } as const;
@@ -141,6 +147,15 @@ export function MarketingQuestion({ ctx, row, detail }: {
           <p className="mk-meta">{response ? recorded[response.intent] : unavailable ?? "From the read-only assessment · no question sent"}</p>
           {response ? <p className="mk-meta">{replyProgress[response.state]} The assessment hasn’t changed here.</p> : null}
           {followUp ? <p className="mk-question-text"><strong>Marketing Director’s follow-up:</strong> {followUp}</p> : null}
+          {reminder?.due ? <p className="mk-meta">This deferred question is ready to review again.</p>
+            : reminder?.at ? (
+              <p className="mk-meta">Return to this question at <time dateTime={reminder.at}>
+                {reminder.at.replace("T", " ").replace(/(?:\.000)?Z$/, " UTC")}
+              </time>, or revisit it early.</p>
+            ) : null}
+          {reminder?.deferredFollowUp ? (
+            <p className="mk-question-text"><strong>Previously deferred follow-up:</strong> {reminder.deferredFollowUp}</p>
+          ) : null}
           {advice ? (
             <>
               <p className="mk-meta"><strong>Unapproved advice from the Marketing Director</strong> · The original assessment is unchanged.</p>
@@ -149,7 +164,7 @@ export function MarketingQuestion({ ctx, row, detail }: {
           ) : null}
           {response && unavailable ? <p className="mk-meta">{unavailable}</p> : null}
           {waiting ? <p className="mk-meta">Next: Marketing Director</p> :
-          row.actionable && (offerActions || response?.intent === "defer") ? (
+          row.actionable && (offerActions || (!reminder && (canActOnQuestion(response) || response?.intent === "defer"))) ? (
             <p className="mk-meta">Next: {nextOwner}</p>
           ) : !response && !unavailable ? <p className="mk-meta">Next: Marketing review. No reply is due from you.</p> : null}
           {ctx.owner && row.actionable ? (

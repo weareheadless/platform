@@ -97,13 +97,14 @@ Disclose gaps, avoid invented figures and respect the owner's right to take no a
     const owner = await authority();
     // Clerk can take long enough for a new assessment to replace this question.
     // Check the review last; the conditional write still fences the designation.
-    if (row.topic && !await currentQuestion(db, row.customer_id, siteId, row.actor, row.topic)) throw new Error("Stale reply");
+    const checked = row.topic ? await currentQuestion(db, row.customer_id, siteId, row.actor, row.topic) : null;
+    if (row.topic && !checked) throw new Error("Stale reply");
     const saved = await db.prepare(`UPDATE specialist_turns SET answer=?,follow_up=?,reconsideration=?,finished=?,state='answered'
-      WHERE id=? AND attempt=? AND state='working' AND expires>? AND ${readySite} ${owner ? `AND ${ownerFenceSql()}` : ""}`)
+      WHERE id=? AND attempt=? AND state='working' AND expires>? AND ${readySite} ${owner ? `AND ${ownerFenceSql()}` : ""}${checked?.ledger.sql ?? ""}`)
       .bind(structured?.answer ?? text, structured?.followUp ?? null,
         structured && row.intent === "answer" ? JSON.stringify(structured.reconsideration) : null,
         new Date().toISOString(), turnId, attempt, Date.now(), siteId, row.customer_id,
-        ...(owner ? ownerFenceValues(row.customer_id, owner) : [])).run();
+        ...(owner ? ownerFenceValues(row.customer_id, owner) : []), ...(checked?.ledger.values ?? [])).run();
     if (saved.meta.changes) return;
   } catch {
     // No provider payloads or customer messages in logs. The owner can retry the same saved turn.

@@ -149,6 +149,60 @@ afterEach(() => {
   fixture.sqlite.close();
 });
 
+describe("local question closure while the remote assessment is still open", () => {
+  function record(siteId: string | null, id: string, revision = 3) {
+    fixture.sqlite.prepare(`INSERT INTO marketing_messages
+      (customer_id,id,author,actor_id,site_id,body,question_revision,question_fact_id,question_base_revision,recorded_at)
+      VALUES (?,?,'team','team',?,?,?,'capacity',1,?)`).run(customer, id, siteId, question().text, revision, now);
+  }
+
+  it("rejects replies by business question ID but ignores a sibling or a different revision", async () => {
+    const data = turn({ question: question(), intent: "answer" });
+    record(sibling, "different-site");
+    record(site, "earlier", 2);
+    record(null, "business-text-only");
+    await enqueue(data);
+    record(null, question().text);
+    await expect(admit(data)).resolves.toBe(false);
+  });
+
+  it.each(["insert", "retry"])("checks the exact site question again at %s time", async mode => {
+    const data = turn({ question: question(), intent: "defer" });
+    record(site, "request");
+    fixture.sqlite.prepare(`INSERT INTO marketing_facts
+      (customer_id,site_id,fact_id,revision,question_id,question_revision)
+      VALUES (?,?,'capacity',1,'request',3)`).run(customer, site);
+    if (mode === "retry") await admit(data, vi.fn().mockResolvedValue(false));
+    const racing: D1Database = {
+      prepare: sql => db().prepare(sql),
+      batch: statements => {
+        fixture.sqlite.prepare("UPDATE marketing_facts SET question_id=NULL").run();
+        return db().batch(statements);
+      },
+    };
+    const dispatch = vi.fn().mockResolvedValue(true);
+    await expect(saveTurn(racing, customer, actor, owner, data, dispatch)).resolves.toBe(false);
+    expect(dispatch).not.toHaveBeenCalled();
+    expect(stored(data.id)?.state).toBe(mode === "retry" ? "failed" : undefined);
+  });
+
+  it("withholds a director reply if the ledger closes after the final check", async () => {
+    const data = turn({ question: question(), intent: "answer" });
+    const job = await enqueue(data);
+    const racing: D1Database = {
+      prepare(sql) {
+        if (sql.includes("SET answer=")) record(site, "closed");
+        return db().prepare(sql);
+      },
+      batch: statements => db().batch(statements),
+    };
+    await answerSpecialist(racing, job);
+    expect(complete).toHaveBeenCalledOnce();
+    expect(stored(data.id)).toMatchObject({ state: "failed", answer: null, reconsideration: null });
+    expect(marketingMessages().map(m => m.id)).toEqual([data.id, "closed"]);
+  });
+});
+
 describe("specialist submission", () => {
   it("accepts scoped inputs and rejects malformed or role-incompatible inputs", () => {
     const base = turn();
@@ -333,6 +387,92 @@ describe("marketing turns and question responses", () => {
     expect(await read()).toEqual({ intent: "defer", state: "answered", latestTurnId: deferred.turnId });
   });
 
+  it("derives the owner-only reminder from the saved UTC time, due at exactly 24 hours", async () => {
+    const created = Date.parse("2026-12-31T12:34:56.789Z");
+    const clock = vi.spyOn(Date, "now").mockReturnValue(created);
+    const data = turn({ question: question(), intent: "defer" });
+    await answerSpecialist(db(), await enqueue(data));
+    const expected = { intent: "defer", state: "answered", latestTurnId: data.id };
+    expect(await readQuestionResponses(db(), customer, site)).toEqual({ [question().id]: expected });
+    expect(await readQuestionResponses(db(), customer, site, null)).toEqual({ [question().id]: expected });
+    const at = "2027-01-01T12:34:56.789Z";
+    for (const offset of [-1, 0, 1]) {
+      clock.mockClear().mockReturnValue(Date.parse(at) + offset);
+      expect(await readQuestionResponses(db(), customer, site, owner)).toEqual({
+        [question().id]: { ...expected, reminder: { at, due: offset >= 0 } },
+      });
+      expect(clock).toHaveBeenCalledTimes(1);
+    }
+  });
+
+  it.each(["not-a-date", "2026-12-30", "2026-02-30T00:00:00.000Z", "2026-12-31T00:00:00.001Z"])(
+    "makes a deferral due immediately when its saved timestamp is invalid or in the future (%s)", async created => {
+      vi.spyOn(Date, "now").mockReturnValue(Date.parse(now));
+      const q = question();
+      const data = turn({ question: q, intent: "defer" });
+      await answerSpecialist(db(), await enqueue(data));
+      fixture.sqlite.prepare("UPDATE specialist_turns SET created=? WHERE id=?").run(created, data.id);
+      expect(await readQuestionResponses(db(), customer, site, owner)).toEqual({
+        [q.id]: { intent: "defer", state: "answered", latestTurnId: data.id, reminder: { due: true, at: null } },
+      });
+    },
+  );
+
+  it("makes a previous owner's deferral due immediately when any part of the grant differs", async () => {
+    vi.spyOn(Date, "now").mockReturnValue(Date.parse(now));
+    const q = question();
+    const data = turn({ question: q, intent: "defer" });
+    await answerSpecialist(db(), await enqueue(data));
+    const replacement = replaceGrant(actor);
+    for (const authority of [replacement, { ...owner, actorId: otherActor }, { ...owner, organizationId: "org_other" }]) {
+      expect(await readQuestionResponses(db(), customer, site, authority)).toEqual({
+        [q.id]: { intent: "defer", state: "answered", latestTurnId: data.id, reminder: { due: true, at: null } },
+      });
+    }
+  });
+
+  it("retains a deferral and its historical follow-up through discussions until another decision", async () => {
+    const created = Date.parse(now);
+    const clock = vi.spyOn(Date, "now").mockReturnValue(created);
+    const q = question();
+    const read = async () => (await readQuestionResponses(db(), customer, site, owner))[q.id];
+    const send = async (intent: Submission["intent"], followUp: string | null = null) => {
+      const previous = await read();
+      const data = turn({ intent, question: { ...q, previousTurnId: previous?.latestTurnId, followUp: previous?.followUp } });
+      complete.mockResolvedValueOnce(assessmentResponse(intent === "answer" ? [advice] : [], followUp));
+      await answerSpecialist(db(), await enqueue(data));
+      return data.id;
+    };
+    const deferredFollowUp = "When will you have capacity?";
+    await send("answer", deferredFollowUp);
+    const deferred = await send("defer");
+    const reminder = { due: false, at: "2027-01-01T00:00:00.000Z", deferredFollowUp };
+    expect(await read()).toEqual({ intent: "defer", state: "answered", latestTurnId: deferred, reminder });
+
+    clock.mockReturnValue(created + 60 * 60_000);
+    const failed = turn({ question: { ...q, previousTurnId: deferred } });
+    await expect(admit(failed, vi.fn().mockResolvedValue(false))).resolves.toBe(true);
+    expect(await read()).toEqual({ intent: "defer", state: "failed", latestTurnId: failed.id, reminder });
+    const followUp = "Can you estimate next month's capacity?";
+    const withFollowUp = await send("discuss", followUp);
+    expect(await read()).toEqual({ intent: "defer", state: "answered", latestTurnId: withFollowUp, followUp });
+    const failedWithFollowUp = turn({ question: { ...q, previousTurnId: withFollowUp, followUp } });
+    await expect(admit(failedWithFollowUp, vi.fn().mockResolvedValue(false))).resolves.toBe(true);
+    expect(await read()).toEqual({ intent: "defer", state: "failed", latestTurnId: failedWithFollowUp.id, followUp });
+    const settled = await send("discuss");
+    expect(await read()).toEqual({ intent: "defer", state: "answered", latestTurnId: settled, reminder });
+
+    const nextDeferral = await send("defer");
+    expect(await read()).toEqual({
+      intent: "defer", state: "answered", latestTurnId: nextDeferral,
+      reminder: { due: false, at: "2027-01-01T01:00:00.000Z" },
+    });
+    const answer = await send("answer");
+    expect(await read()).toEqual({ intent: "answer", state: "answered", latestTurnId: answer, reconsideration: [advice] });
+    const afterAnswer = await send("discuss");
+    expect(await read()).toEqual({ intent: "answer", state: "answered", latestTurnId: afterAnswer, reconsideration: [advice] });
+  });
+
   it("pins the exact follow-up across stale tabs, a failed discussion, and an immutable retry", async () => {
     const q = question();
     const first = turn({ question: q, intent: "answer" });
@@ -417,16 +557,20 @@ describe("marketing turns and question responses", () => {
   });
 
   it.each(["queued", "working"] as const)("reports an expired %s follow-up as failed without losing the deferral", async (state) => {
+    vi.spyOn(Date, "now").mockReturnValue(Date.parse(now));
     const q = question();
     const defer = turn({ question: q, intent: "defer" });
     await answerSpecialist(db(), await enqueue(defer));
     const followUp = turn({ question: { ...q, previousTurnId: defer.id }, intent: "discuss" });
     await enqueue(followUp);
     fixture.sqlite.prepare("UPDATE specialist_turns SET state=? WHERE id=?").run(state, followUp.id);
-    expect(await readQuestionResponses(db(), customer, site)).toEqual({ [q.id]: { intent: "defer", state, latestTurnId: followUp.id } });
+    expect(await readQuestionResponses(db(), customer, site, owner)).toEqual({
+      [q.id]: { intent: "defer", state, latestTurnId: followUp.id },
+    });
     expire(followUp.id);
-    expect(await readQuestionResponses(db(), customer, site)).toEqual({
-      [q.id]: { intent: "defer", state: "failed", latestTurnId: followUp.id },
+    expect(await readQuestionResponses(db(), customer, site, owner)).toEqual({
+      [q.id]: { intent: "defer", state: "failed", latestTurnId: followUp.id,
+        reminder: { due: false, at: "2027-01-01T00:00:00.000Z" } },
     });
     expect(stored(followUp.id)?.state).toBe(state);
   });

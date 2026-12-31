@@ -41,11 +41,12 @@ export default async function MarketingWorkspace({ params, searchParams }: {
     canAccess: async (id: string) => id === customerId && (await requireAccess(id)).sub === session.sub,
     canDecide: async () => false,
   };
+  const authority = readMarketingOwner(customerId);
   const [data, questions, owner, responses] = await Promise.all([
     loadMarketingWorkspace(database, viewer, customerId, siteId, view),
-    readMarketingQuestions(database, customerId).catch(() => null),
-    readMarketingOwner(customerId),
-    readQuestionResponses(database, customerId, siteId).catch(() => null),
+    readMarketingQuestions(database, customerId, siteId).catch(() => null),
+    authority,
+    authority.then(current => readQuestionResponses(database, customerId, siteId, current)).catch(() => null),
   ]);
   const ctx: MarketingContext = {
     customerId, siteId, siteName,
